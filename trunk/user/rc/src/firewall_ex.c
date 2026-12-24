@@ -1096,31 +1096,6 @@ firewall_read_indexed_string_setting(const char *param_name, int idx,
 }
 
 static char *
-protoflag_conv(const char *proto_name, int idx, int isFlag)
-{
-	const char *proto;
-
-	if (firewall_read_indexed_string_setting(proto_name, idx, &proto) != 0)
-		return NULL;
-
-	g_buf_set("");
-
-	if (!isFlag) {
-		if (!strncasecmp(proto, "UDP", 3))
-			g_buf_set("udp");
-		else if (!strncasecmp(proto, "OTHER", 5))
-			g_buf_set("other");
-		else
-			g_buf_set("tcp");
-	} else {
-		if (strlen(proto)>3 && !strncasecmp(proto, "TCP", 3))
-			g_buf_set(proto + 4);
-	}
-
-	return (g_buf_alloc(g_buf));
-}
-
-static char *
 portrange_conv(const char *port_name, int idx)
 {
 	const char *value;
@@ -1971,9 +1946,9 @@ static int
 include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 			int num_entries, int lw_need_drop)
 {
-	int i, lw_items, field_status, field_is_safe;
+	int i, lw_items, field_status, field_is_safe, parse_status;
 	char icmp_ptr[64], icmp_list[128], *icmplist, *filterstr, *ftype;
-	const char *icmp_value;
+	const char *icmp_value, *proto_value, *normalized_proto, *normalized_flags;
 	char *proto, *flag, *srcip, *srcport, *dstip, *dstport;
 	const char *dtype = IPT_CHAIN_NAME_LWF_LIST;
 
@@ -1987,9 +1962,28 @@ include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 	for (i = 0; i < num_entries; ++i) {
 		g_buf_init();
 
-		proto = protoflag_conv("filter_lw_proto_x", i, 0);
-		if (!proto)
+		if (firewall_read_indexed_string_setting(
+			    "filter_lw_proto_x", i, &proto_value) != 0)
 			return firewall_lw_filter_read_failure("protocol", i);
+		parse_status = firewall_lw_protocol_selection_parse(
+			proto_value, &normalized_proto, &normalized_flags);
+		field_is_safe = (parse_status == 0);
+		field_status = firewall_lw_filter_invalid_value_status(
+			lw_need_drop, field_is_safe);
+		if (field_status != 0) {
+			errno = field_status;
+			return firewall_lw_filter_read_failure("protocol", i);
+		}
+		if (!field_is_safe)
+			continue;
+
+		g_buf_set(normalized_proto);
+		proto = g_buf_alloc(g_buf);
+		if (!proto) {
+			if (!errno)
+				errno = ENOMEM;
+			return firewall_lw_filter_read_failure("protocol", i);
+		}
 		if (strcmp(proto, "other") == 0) {
 			proto = portrange_conv("filter_lw_protono_x", i);
 			if (!proto)
@@ -2007,9 +2001,13 @@ include_lw_filter(FILE *fp, char *wan_if, char *logaccept, char *logdrop,
 			if (!field_is_safe)
 				continue;
 		} else {
-			flag = protoflag_conv("filter_lw_proto_x", i, 1);
-			if (!flag)
+			g_buf_set(normalized_flags);
+			flag = g_buf_alloc(g_buf);
+			if (!flag) {
+				if (!errno)
+					errno = ENOMEM;
 				return firewall_lw_filter_read_failure("TCP flags", i);
+			}
 			srcport = portrange_conv("filter_lw_srcport_x", i);
 			if (!srcport)
 				return firewall_lw_filter_read_failure("source port", i);

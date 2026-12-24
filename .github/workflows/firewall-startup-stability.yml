@@ -1005,11 +1005,18 @@ jobs:
           assert "for (i = 0; i < num_entries; ++i)" in lw_filter_builder
           assert 'foreach_x("filter_lw_num_x")' not in lw_filter_builder
           assert 'nvram_match("filter_lw_default_x", "DROP")' not in lw_filter_builder
-          for signature in ("protoflag_conv(const char *proto_name",
-                            "portrange_conv(const char *port_name",
+          for signature in ("portrange_conv(const char *port_name",
                             "iprange_ex_conv(const char *ip_name"):
               assert "firewall_read_indexed_string_setting(" in body(firewall_source, signature), signature
-          assert "firewall_read_string_setting(" in body(firewall_source, "firewall_read_indexed_string_setting(")
+          lw_filter_builder = body(firewall_source, "include_lw_filter(")
+          assert "firewall_read_indexed_string_setting(" in lw_filter_builder
+          assert "firewall_lw_protocol_selection_parse(" in lw_filter_builder
+          assert "firewall_lw_filter_invalid_value_status(" in lw_filter_builder
+          assert "if (!field_is_safe) continue;" in " ".join(lw_filter_builder.split())
+          assert "firewall_lw_protocol_selection_parse" in filter_policy
+          assert "test_lw_protocol_selection_accepts_exact_ui_tokens" in filter_test
+          assert "strncasecmp(proto, \"UDP\", 3)" not in firewall_source
+          assert "strncasecmp(proto, \"OTHER\", 5)" not in firewall_source
           assert 'firewall_read_string_setting("filter_lw_icmp_x", &icmp_value)' in lw_filter_builder
           assert 'nvram_safe_get("filter_lw_icmp_x")' not in lw_filter_builder
           assert "return firewall_lw_filter_read_failure(" in lw_filter_builder

@@ -4,6 +4,7 @@
 #include <arpa/inet.h>
 #include <stdint.h>
 #include <string.h>
+#include <strings.h>
 #include <errno.h>
 #include "firewall_ppp_interface_policy.h"
 #include "ipv4_netmask_policy.h"
@@ -339,6 +340,57 @@ firewall_lw_filter_invalid_value_status(int allowlist_mode, int value_is_safe)
 	if (value_is_safe || allowlist_mode)
 		return 0;
 	return EINVAL;
+}
+
+/*
+ * The lightweight-filter selector is a closed WebUI enum. Prefix matching
+ * used to turn corrupted values such as "UDPjunk" into UDP, or "TCPX" into
+ * plain TCP with no flags. Keep protocol and optional TCP flags as one exact
+ * token decision so malformed values can never widen a rule.
+ */
+static inline int
+firewall_lw_protocol_selection_parse(const char *value,
+                                     const char **protocol,
+                                     const char **tcp_flags)
+{
+	if (!value || !protocol || !tcp_flags)
+		return EINVAL;
+
+	if (!value[0] || !strcasecmp(value, "TCP")) {
+		*protocol = "tcp";
+		*tcp_flags = "";
+	} else if (!strcasecmp(value, "TCP ALL")) {
+		*protocol = "tcp";
+		*tcp_flags = "ALL";
+	} else if (!strcasecmp(value, "TCP SYN")) {
+		*protocol = "tcp";
+		*tcp_flags = "SYN";
+	} else if (!strcasecmp(value, "TCP ACK")) {
+		*protocol = "tcp";
+		*tcp_flags = "ACK";
+	} else if (!strcasecmp(value, "TCP FIN")) {
+		*protocol = "tcp";
+		*tcp_flags = "FIN";
+	} else if (!strcasecmp(value, "TCP RST")) {
+		*protocol = "tcp";
+		*tcp_flags = "RST";
+	} else if (!strcasecmp(value, "TCP URG")) {
+		*protocol = "tcp";
+		*tcp_flags = "URG";
+	} else if (!strcasecmp(value, "TCP PSH")) {
+		*protocol = "tcp";
+		*tcp_flags = "PSH";
+	} else if (!strcasecmp(value, "UDP")) {
+		*protocol = "udp";
+		*tcp_flags = "";
+	} else if (!strcasecmp(value, "OTHER")) {
+		*protocol = "other";
+		*tcp_flags = "";
+	} else {
+		return EINVAL;
+	}
+
+	return 0;
 }
 
 /* TCP flag suffixes are selected from this fixed set by the shipped UI. */

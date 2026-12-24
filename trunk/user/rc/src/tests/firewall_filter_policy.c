@@ -3,9 +3,75 @@
 #include <assert.h>
 #include "../firewall_filter_policy.h"
 
+static void
+test_lw_protocol_selection_accepts_exact_ui_tokens(void)
+{
+	const char *protocol = "unchanged";
+	const char *flags = "unchanged";
+
+	assert(firewall_lw_protocol_selection_parse(
+		"", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "tcp") && !strcmp(flags, ""));
+
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "tcp") && !strcmp(flags, ""));
+	assert(firewall_lw_protocol_selection_parse(
+		"tcp all", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "tcp") && !strcmp(flags, "ALL"));
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP SYN", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "tcp") && !strcmp(flags, "SYN"));
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP ACK", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "tcp") && !strcmp(flags, "ACK"));
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP FIN", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "tcp") && !strcmp(flags, "FIN"));
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP RST", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "tcp") && !strcmp(flags, "RST"));
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP URG", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "tcp") && !strcmp(flags, "URG"));
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP PSH", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "tcp") && !strcmp(flags, "PSH"));
+	assert(firewall_lw_protocol_selection_parse(
+		"udp", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "udp") && !strcmp(flags, ""));
+	assert(firewall_lw_protocol_selection_parse(
+		"OTHER", &protocol, &flags) == 0);
+	assert(!strcmp(protocol, "other") && !strcmp(flags, ""));
+
+	/* Invalid prefixes and suffixes must not broaden protocol matches. */
+	protocol = "unchanged";
+	flags = "unchanged";
+	assert(firewall_lw_protocol_selection_parse(
+		"UDPjunk", &protocol, &flags) == EINVAL);
+	assert(!strcmp(protocol, "unchanged") && !strcmp(flags, "unchanged"));
+	assert(firewall_lw_protocol_selection_parse(
+		"OTHERextra", &protocol, &flags) == EINVAL);
+	assert(firewall_lw_protocol_selection_parse(
+		"TCPX", &protocol, &flags) == EINVAL);
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP SYN-extra", &protocol, &flags) == EINVAL);
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP SYN ", &protocol, &flags) == EINVAL);
+	assert(firewall_lw_protocol_selection_parse(
+		" TCP", &protocol, &flags) == EINVAL);
+	assert(firewall_lw_protocol_selection_parse(
+		NULL, &protocol, &flags) == EINVAL);
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP", NULL, &flags) == EINVAL);
+	assert(firewall_lw_protocol_selection_parse(
+		"TCP", &protocol, NULL) == EINVAL);
+}
+
 int
 main(void)
 {
+	test_lw_protocol_selection_accepts_exact_ui_tokens();
 	assert(firewall_ppp_interface_is_safe("ppp10", 10));
 	assert(firewall_ppp_interface_is_safe("ppp59", 10));
 	assert(firewall_ppp_interface_is_safe("ppp65535", 10));
