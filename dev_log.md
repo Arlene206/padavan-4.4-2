@@ -1,3 +1,14 @@
+## 2026-12-23 — PCP PEER FlowP creation rollback
+
+- PCP PEER creation now records which upstream/downstream FlowP DSCP entries were successfully appended by the current request.
+- If downstream DSCP installation fails, only the upstream entry from this request is selectively removed. If the final PEER SNAT install fails, only the successfully installed FlowP direction(s) from this request are removed. An upstream add failure does not bulk-delete existing same-tuple rules.
+- Refactored the netfilter cleanup path to support both delete-all on PEER teardown and selective rollback by latest matching exact tuple + DSCP + direction. Symmetric endpoint tuples with equal DSCP values select the two latest appended indexes. All selected indexes are removed in descending order and committed once.
+- The original installation errno is restored if compensation fails. Added five PCP_FLOWP sanitizer-harness cases and static source-contract assertions; PCP_FLOWP remains disabled in the firmware default configuration.
+- Exact-SHA Actions and hardware/router validation remain pending.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — PCP PEER bidirectional FlowP teardown
 
 - Added an exact IPv4/TCP-or-UDP tuple-direction matcher for PCP PEER DSCP rules. Wildcards, address prefixes, port ranges, inverted matches and interface-qualified entries are excluded; identical endpoints map to both direction bits.

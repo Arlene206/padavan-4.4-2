@@ -39,7 +39,15 @@ delete = function_body(
 )
 batch = function_body(
     SOURCE,
+    "miniupnpd_modify_peer_dscp_rules2(const char *iaddr, unsigned short iport,",
+)
+delete_wrapper = function_body(
+    SOURCE,
     "delete_peer_dscp_rules2(const char *iaddr, unsigned short iport,",
+)
+rollback_wrapper = function_body(
+    SOURCE,
+    "rollback_peer_dscp_rules2(const char *iaddr, unsigned short iport,",
 )
 peer_scan_start = delete.index("iptc_first_rule(miniupnpd_nat_postrouting_chain")
 peer_scan_end = delete.index("peer_backup = malloc(peer_entry_len)", peer_scan_start)
@@ -97,6 +105,7 @@ for marker in (
 assert "test_peer_dscp_tuple_direction_matches_both_flowp_directions" in POLICY_TEST
 assert "test_peer_dscp_tuple_direction_rejects_unrelated_and_broad_rules" in POLICY_TEST
 assert "delete_peer_dscp_rules2(" in HEADER
+assert "rollback_peer_dscp_rules2(" in HEADER
 assert "iptcrdr_update_policy.h" in MAKEFILE
 
 # Delete in descending order and commit exactly once only after the full batch succeeds.
@@ -105,7 +114,20 @@ assert "iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, &h)" in batch
 assert batch.index("iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, h)") < batch.index("iptc_commit(h)")
 assert batch.index("iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, &h)") < batch.index("iptc_commit(&h)")
 assert "miniupnpd_restore_errno_on_failure(-1, saved_errno)" in batch
-assert "free(indices);" in batch
+assert "free(rules);" in batch
+assert "rules[count].dscp = dscp_info->dscp;" in batch
+assert "rules[count].direction = direction;" in batch
+assert "last_upstream = index;" in batch
+assert "previous_upstream = last_upstream;" in batch
+assert "last_downstream = index;" in batch
+assert "previous_downstream = last_downstream;" in batch
+assert "selected[0] == selected[1]" in batch
+assert "selected[1] = previous_upstream;" in batch
+assert "selected[1] = previous_downstream;" in batch
+assert "dscp_info->dscp == dscp_up" in batch
+assert "dscp_info->dscp == dscp_down" in batch
+assert "proto, 1, 0, 0, 0, 0" in delete_wrapper
+assert "proto, 0, dscp_up, dscp_down" in rollback_wrapper
 
 # A failed DSCP batch must still restore the deleted peer SNAT entry.
 assert "delete_peer_dscp_rules2(" in delete

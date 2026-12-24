@@ -69,5 +69,12 @@ int
 delete_peer_dscp_rules2(const char *iaddr, unsigned short iport,
                         const char *rhost, unsigned short rport, int proto);
 
+
+int
+rollback_peer_dscp_rules2(const char *iaddr, unsigned short iport,
+                          const char *rhost, unsigned short rport, int proto,
+                          unsigned char dscp_up, unsigned char dscp_down,
+                          int remove_upstream, int remove_downstream);
+
 #endif
 

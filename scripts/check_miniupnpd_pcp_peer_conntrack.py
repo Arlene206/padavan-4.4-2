@@ -335,4 +335,30 @@ assert "test_udp_existing_pinhole_refresh_requires_same_nonce();" in map_fw_runn
 assert "test_existing_pinhole_with_different_nonce_is_not_authorized();" in map_fw_runner
 assert "test_pinhole_lookup_error_does_not_create_duplicate();" in map_fw_runner
 
+
+endpoint_runner = (ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py").read_text()
+assert "#define PCP_FLOWP 1" in endpoint_runner
+assert "rollback_peer_dscp_rules2(" in endpoint_runner
+
+flowp_up = peer_nat.index("if (pcp_msg_info->flowp_present && pcp_msg_info->dscp_up)")
+flowp_down = peer_nat.index("if (pcp_msg_info->flowp_present && pcp_msg_info->dscp_down)")
+flowp_snat = peer_nat.index("r = add_peer_redirect_rule2(")
+upstream_block = peer_nat[flowp_up:flowp_down]
+downstream_block = peer_nat[flowp_down:peer_nat.index("#endif", flowp_down)]
+snat_block = peer_nat[flowp_snat:]
+assert "flowp_up_added = 1;" in upstream_block
+assert "flowp_down_added = 1;" in downstream_block
+assert "rollback_peer_dscp_rules2(" not in upstream_block
+assert "rollback_peer_dscp_rules2(" in downstream_block
+assert "rollback_peer_dscp_rules2(" in snat_block[:snat_block.index("pcp_msg_info->ext_port = eport;")]
+for test_name in (
+    "test_flowp_success_installs_both_directions();",
+    "test_flowp_downstream_failure_rolls_back_only_upstream();",
+    "test_flowp_upstream_failure_does_not_remove_preexisting_rules();",
+    "test_flowp_snat_failure_rolls_back_both_directions();",
+    "test_flowp_rollback_failure_preserves_original_errno();",
+):
+    assert test_name in endpoint_runner
+
+
 print("MiniUPnP PCP PEER conntrack lookup fail-closed contract: PASS")

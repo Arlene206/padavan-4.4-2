@@ -104,6 +104,7 @@ C_PRELUDE = r"""
 #define PCP_OPCODE_MAP 1
 #define PCP_OPCODE_PEER 2
 #define PCP_PEER 1
+#define PCP_FLOWP 1
 #define PCP_ALLOWTHIRDPARTYMASK 0
 #define GETFLAG(flag) 0
 
@@ -128,6 +129,9 @@ typedef struct pcp_info {
     const struct in6_addr *mapped_ip;
     char mapped_str[INET6_ADDRSTRLEN];
     int pfailure_present;
+    int flowp_present;
+    uint8_t dscp_up;
+    uint8_t dscp_down;
     struct in6_addr sender_ip;
     int is_fw;
     char desc[64];
@@ -168,6 +172,27 @@ static unsigned short mock_external_port;
 static unsigned short mock_remote_port;
 static unsigned short mock_internal_port;
 static int mock_protocol;
+static int mock_dscp_add_calls;
+static int mock_dscp_fail_on_call;
+static int mock_dscp_errno;
+static int mock_rollback_calls;
+static int mock_rollback_result;
+static int mock_rollback_errno;
+static int mock_rollback_upstream;
+static int mock_rollback_downstream;
+static unsigned char mock_rollback_dscp_up;
+static unsigned char mock_rollback_dscp_down;
+static int mock_add_errno;
+static char mock_dscp_source_ip[2][INET_ADDRSTRLEN];
+static char mock_dscp_destination_ip[2][INET_ADDRSTRLEN];
+static unsigned short mock_dscp_source_port[2];
+static unsigned short mock_dscp_destination_port[2];
+static unsigned char mock_dscp_values[2];
+static char mock_rollback_internal_ip[INET_ADDRSTRLEN];
+static char mock_rollback_peer_ip[INET_ADDRSTRLEN];
+static unsigned short mock_rollback_internal_port;
+static unsigned short mock_rollback_peer_port;
+static int mock_rollback_protocol;
 
 int miniupnpd_lease_expiry_now(unsigned int duration, unsigned int *expiry)
 {
@@ -187,6 +212,14 @@ int add_peer_redirect_rule2(const char *ifname, const char *rhost,
                             unsigned short eport, const char *iaddr,
                             unsigned short iport, int proto,
                             const char *desc, unsigned int timestamp);
+int add_peer_dscp_rule2(const char *ifname, const char *rhost,
+                        unsigned short rport, unsigned char dscp,
+                        const char *iaddr, unsigned short iport, int proto,
+                        const char *desc, unsigned int timestamp);
+int rollback_peer_dscp_rules2(const char *iaddr, unsigned short iport,
+                              const char *rhost, unsigned short rport, int proto,
+                              unsigned char dscp_up, unsigned char dscp_down,
+                              int remove_upstream, int remove_downstream);
 
 static void reset_mocks(void)
 {
@@ -202,6 +235,27 @@ static void reset_mocks(void)
     mock_remote_port = 0;
     mock_internal_port = 0;
     mock_protocol = 0;
+    mock_dscp_add_calls = 0;
+    mock_dscp_fail_on_call = 0;
+    mock_dscp_errno = 0;
+    mock_rollback_calls = 0;
+    mock_rollback_result = 0;
+    mock_rollback_errno = 0;
+    mock_rollback_upstream = 0;
+    mock_rollback_downstream = 0;
+    mock_rollback_dscp_up = 0;
+    mock_rollback_dscp_down = 0;
+    mock_add_errno = 0;
+    memset(mock_dscp_source_ip, 0, sizeof(mock_dscp_source_ip));
+    memset(mock_dscp_destination_ip, 0, sizeof(mock_dscp_destination_ip));
+    memset(mock_dscp_source_port, 0, sizeof(mock_dscp_source_port));
+    memset(mock_dscp_destination_port, 0, sizeof(mock_dscp_destination_port));
+    memset(mock_dscp_values, 0, sizeof(mock_dscp_values));
+    mock_rollback_internal_ip[0] = '\\0';
+    mock_rollback_peer_ip[0] = '\\0';
+    mock_rollback_internal_port = 0;
+    mock_rollback_peer_port = 0;
+    mock_rollback_protocol = 0;
 }
 
 static void set_v4mapped(struct in6_addr *address, const char *text)
@@ -261,7 +315,53 @@ int add_peer_redirect_rule2(const char *ifname, const char *rhost,
     mock_external_port = eport;
     mock_internal_port = iport;
     mock_protocol = proto;
+    if (mock_add_result < 0)
+        errno = mock_add_errno ? mock_add_errno : EIO;
     return mock_add_result;
+}
+
+int add_peer_dscp_rule2(const char *ifname, const char *rhost,
+                        unsigned short rport, unsigned char dscp,
+                        const char *iaddr, unsigned short iport, int proto,
+                        const char *desc, unsigned int timestamp)
+{
+    int call_index = mock_dscp_add_calls++;
+    assert(strcmp(ifname, ext_if_name) == 0);
+    assert(rhost != NULL && iaddr != NULL && desc != NULL);
+    assert(timestamp == 123456U);
+    assert(proto == IPPROTO_TCP || proto == IPPROTO_UDP);
+    if (call_index < 2) {
+        snprintf(mock_dscp_source_ip[call_index], INET_ADDRSTRLEN, "%s", iaddr);
+        snprintf(mock_dscp_destination_ip[call_index], INET_ADDRSTRLEN, "%s", rhost);
+        mock_dscp_source_port[call_index] = iport;
+        mock_dscp_destination_port[call_index] = rport;
+        mock_dscp_values[call_index] = dscp;
+    }
+    if (mock_dscp_fail_on_call == call_index + 1) {
+        errno = mock_dscp_errno ? mock_dscp_errno : EIO;
+        return -1;
+    }
+    return 0;
+}
+
+int rollback_peer_dscp_rules2(const char *iaddr, unsigned short iport,
+                              const char *rhost, unsigned short rport, int proto,
+                              unsigned char dscp_up, unsigned char dscp_down,
+                              int remove_upstream, int remove_downstream)
+{
+    ++mock_rollback_calls;
+    snprintf(mock_rollback_internal_ip, sizeof(mock_rollback_internal_ip), "%s", iaddr);
+    snprintf(mock_rollback_peer_ip, sizeof(mock_rollback_peer_ip), "%s", rhost);
+    mock_rollback_internal_port = iport;
+    mock_rollback_peer_port = rport;
+    mock_rollback_protocol = proto;
+    mock_rollback_dscp_up = dscp_up;
+    mock_rollback_dscp_down = dscp_down;
+    mock_rollback_upstream = remove_upstream;
+    mock_rollback_downstream = remove_downstream;
+    if (mock_rollback_result < 0)
+        errno = mock_rollback_errno ? mock_rollback_errno : EIO;
+    return mock_rollback_result;
 }
 """
 
@@ -796,8 +896,146 @@ static void test_zero_suggested_port_uses_internal_port_on_clean_miss(void)
     assert(info.ext_port == 8080);
 }
 
+
+static void test_flowp_success_installs_both_directions(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32020);
+    info.flowp_present = 1;
+    info.dscp_up = 24;
+    info.dscp_down = 46;
+
+    reset_mocks();
+    assert(CreatePCPPeer_NAT(&info) == PCP_SUCCESS);
+    assert(mock_dscp_add_calls == 2);
+    assert(strcmp(mock_dscp_source_ip[0], "192.0.2.10") == 0);
+    assert(strcmp(mock_dscp_destination_ip[0], "198.51.100.6") == 0);
+    assert(mock_dscp_source_port[0] == 8080);
+    assert(mock_dscp_destination_port[0] == 443);
+    assert(mock_dscp_values[0] == 24);
+    assert(strcmp(mock_dscp_source_ip[1], "198.51.100.6") == 0);
+    assert(strcmp(mock_dscp_destination_ip[1], "192.0.2.10") == 0);
+    assert(mock_dscp_source_port[1] == 443);
+    assert(mock_dscp_destination_port[1] == 8080);
+    assert(mock_dscp_values[1] == 46);
+    assert(mock_rollback_calls == 0);
+    assert(mock_add_calls == 1);
+}
+
+static void test_flowp_downstream_failure_rolls_back_only_upstream(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32021);
+    info.flowp_present = 1;
+    info.dscp_up = 24;
+    info.dscp_down = 46;
+
+    reset_mocks();
+    mock_dscp_fail_on_call = 2;
+    mock_dscp_errno = ENOSPC;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_NO_RESOURCES);
+    assert(mock_dscp_add_calls == 2);
+    assert(mock_rollback_calls == 1);
+    assert(mock_rollback_upstream == 1);
+    assert(mock_rollback_downstream == 0);
+    assert(mock_rollback_dscp_up == 24);
+    assert(mock_rollback_dscp_down == 46);
+    assert(strcmp(mock_rollback_internal_ip, "192.0.2.10") == 0);
+    assert(strcmp(mock_rollback_peer_ip, "198.51.100.6") == 0);
+    assert(mock_rollback_internal_port == 8080);
+    assert(mock_rollback_peer_port == 443);
+    assert(mock_rollback_protocol == IPPROTO_TCP);
+    assert(mock_add_calls == 0);
+    assert(errno == ENOSPC);
+}
+
+static void test_flowp_upstream_failure_does_not_remove_preexisting_rules(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32022);
+    info.flowp_present = 1;
+    info.dscp_up = 24;
+
+    reset_mocks();
+    mock_dscp_fail_on_call = 1;
+    mock_dscp_errno = EIO;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_NO_RESOURCES);
+    assert(mock_dscp_add_calls == 1);
+    assert(mock_rollback_calls == 0);
+    assert(mock_add_calls == 0);
+    assert(errno == EIO);
+}
+
+static void test_flowp_snat_failure_rolls_back_both_directions(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32023);
+    info.flowp_present = 1;
+    info.dscp_up = 24;
+    info.dscp_down = 46;
+
+    reset_mocks();
+    mock_add_result = -1;
+    mock_add_errno = EADDRINUSE;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_NO_RESOURCES);
+    assert(mock_dscp_add_calls == 2);
+    assert(mock_add_calls == 1);
+    assert(mock_rollback_calls == 1);
+    assert(mock_rollback_upstream == 1);
+    assert(mock_rollback_downstream == 1);
+    assert(errno == EADDRINUSE);
+}
+
+static void test_flowp_rollback_failure_preserves_original_errno(void)
+{
+    struct in6_addr internal, peer, suggested;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32024);
+    info.flowp_present = 1;
+    info.dscp_up = 24;
+    info.dscp_down = 46;
+
+    reset_mocks();
+    mock_dscp_fail_on_call = 2;
+    mock_dscp_errno = ENOSPC;
+    mock_rollback_result = -1;
+    mock_rollback_errno = EIO;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_NO_RESOURCES);
+    assert(mock_rollback_calls == 1);
+    assert(errno == ENOSPC);
+}
+
 int main(void)
 {
+    test_flowp_success_installs_both_directions();
+    test_flowp_downstream_failure_rolls_back_only_upstream();
+    test_flowp_upstream_failure_does_not_remove_preexisting_rules();
+    test_flowp_snat_failure_rolls_back_both_directions();
+    test_flowp_rollback_failure_preserves_original_errno();
     test_peer_zero_lifetime_is_rejected_without_mapping_checks();
     test_peer_remote_port_zero_is_rejected();
     test_peer_zero_protocol_and_internal_port_are_rejected();

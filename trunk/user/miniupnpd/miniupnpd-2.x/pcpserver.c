@@ -775,136 +775,49 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 	char peerip_s[INET6_ADDRSTRLEN], extip_s[INET6_ADDRSTRLEN];
 	unsigned int timestamp;
 	int r;
-
-	/*
-	 * The available PEER NAT backends construct only TCP and UDP tuples.
-	 * Never let an unsupported IP protocol fall through the backend's
-	 * non-TCP path, which is a UDP rule.
-	 */
-	if (proto != IPPROTO_TCP && proto != IPPROTO_UDP) {
-		syslog(LOG_ERR, "PCP PEER: unsupported NAT transport protocol %u",
-		       (unsigned int)proto);
-		errno = EPROTONOSUPPORT;
-		return PCP_ERR_UNSUPP_PROTOCOL;
-	}
-
-	if (miniupnpd_lease_expiry_now(pcp_msg_info->lifetime, &timestamp) != 0) {
-		syslog(LOG_ERR, "PCP PEER: could not calculate lease expiry: %m");
-		return PCP_ERR_NO_RESOURCES;
-	}
-
-	FillSA((struct sockaddr*)&intip, pcp_msg_info->mapped_ip,
-	       pcp_msg_info->int_port);
-	FillSA((struct sockaddr*)&peerip, pcp_msg_info->peer_ip,
-	       pcp_msg_info->peer_port);
-	FillSA((struct sockaddr*)&extip, pcp_msg_info->ext_ip,
-	       eport);
-
-	/*
-	 * The available iptables and nft PEER rule backends construct IPv4
-	 * tuples. Never pass an IPv6 or mixed-family endpoint to inet_addr()
-	 * or an IPv4 netfilter rule builder.
-	 */
-	if (intip.ss_family != AF_INET || peerip.ss_family != AF_INET) {
-		syslog(LOG_ERR, "PCP PEER: NAT backend requires IPv4 internal and peer endpoints");
-		errno = EAFNOSUPPORT;
-		return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
-	}
-
-	inet_satop((struct sockaddr*)&peerip, peerip_s, sizeof(peerip_s));
-
-	/*
-	 * A matching implicit outbound mapping owns both its translated address
-	 * and port. The request's suggestion is only used when no conntrack entry
-	 * exists; do not build the SNAT rule or response from stale request data.
-	 */
-	{
-		int conntrack_result;
-		errno = 0;
-		conntrack_result = get_nat_ext_addr((struct sockaddr *)&intip,
-		                                    (struct sockaddr *)&peerip,
-		                                    proto, &ret_extip);
-		if (conntrack_result < 0) {
-			int lookup_errno = errno ? errno : EIO;
-			errno = lookup_errno;
-			syslog(LOG_ERR, "PCP PEER: failed to inspect conntrack state: %s",
-			       strerror(lookup_errno));
-			return PCP_ERR_NETWORK_FAILURE;
-		}
-		if (conntrack_result != 0 && conntrack_result != 1) {
-			errno = EPROTO;
-			syslog(LOG_ERR, "PCP PEER: invalid conntrack lookup result %d",
-			       conntrack_result);
-			return PCP_ERR_NETWORK_FAILURE;
-		}
-		if (conntrack_result == 1) {
-			if (ret_extip.ss_family != AF_INET) {
-				syslog(LOG_ERR, "PCP PEER: conntrack returned a non-IPv4 endpoint");
-				errno = EAFNOSUPPORT;
-				return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
-			}
-			if (miniupnpd_pcp_peer_copy_external_endpoint(
-					&ret_extip, &pcp_msg_info->ext_ip_storage,
-					&eport) != 0)
-				return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
-			if (miniupnpd_pcp_peer_external_port_mismatch(
-					suggested_eport, eport)) {
-				syslog(LOG_ERR,
-				       "PCP PEER: conntrack external port %hu does not match requested port %hu",
-				       eport, suggested_eport);
-				errno = EADDRNOTAVAIL;
-				return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
-			}
-			pcp_msg_info->ext_ip = &pcp_msg_info->ext_ip_storage;
-			extip = ret_extip;
-		}
-	}
-
-	/* A clean conntrack miss retains the suggested IPv4 external address. */
-	if (extip.ss_family != AF_INET) {
-		syslog(LOG_ERR, "PCP PEER: NAT backend requires an IPv4 external endpoint");
-		errno = EAFNOSUPPORT;
-		return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
-	}
-
-	/* Format only after the conntrack result has selected the external IP. */
-	inet_satop((struct sockaddr*)&extip, extip_s, sizeof(extip_s));
-
-	/* Create Peer Mapping */
-	if (eport == 0) {
-		eport = pcp_msg_info->int_port;
-	}
-
 #ifdef PCP_FLOWP
 	if (pcp_msg_info->flowp_present && pcp_msg_info->dscp_up) {
 		if (add_peer_dscp_rule2(ext_if_name, peerip_s,
 					pcp_msg_info->peer_port, pcp_msg_info->dscp_up,
 					pcp_msg_info->mapped_str, pcp_msg_info->int_port,
 					proto, pcp_msg_info->desc, timestamp) < 0 ) {
-			syslog(LOG_ERR, "PCP: failed to add flowp upstream mapping %s:%hu->%s:%hu '%s'",
-			       pcp_msg_info->mapped_str,
-			       pcp_msg_info->int_port,
-			       peerip_s,
-			       pcp_msg_info->peer_port,
-			       pcp_msg_info->desc);
+			flowp_errno = errno ? errno : EIO;
+			pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
+			errno = flowp_errno;
+			syslog(LOG_ERR, "PCP: failed to add flowp upstream mapping %s:%hu->%s:%hu '%s': %s",
+			       pcp_msg_info->mapped_str, pcp_msg_info->int_port,
+			       peerip_s, pcp_msg_info->peer_port, pcp_msg_info->desc,
+			       strerror(flowp_errno));
 			return PCP_ERR_NO_RESOURCES;
 		}
+		flowp_up_added = 1;
 	}
 
 	if (pcp_msg_info->flowp_present && pcp_msg_info->dscp_down) {
-		if (add_peer_dscp_rule2(ext_if_name,  pcp_msg_info->mapped_str,
+		if (add_peer_dscp_rule2(ext_if_name, pcp_msg_info->mapped_str,
 					pcp_msg_info->int_port, pcp_msg_info->dscp_down,
-					peerip_s, pcp_msg_info->peer_port, proto, pcp_msg_info->desc, timestamp)
-		    < 0 ) {
-			syslog(LOG_ERR, "PCP: failed to add flowp downstream mapping %s:%hu->%s:%hu '%s'",
-			       pcp_msg_info->mapped_str,
-			       pcp_msg_info->int_port,
-			       peerip_s,
-			       pcp_msg_info->peer_port,
-			       pcp_msg_info->desc);
+					peerip_s, pcp_msg_info->peer_port, proto,
+					pcp_msg_info->desc, timestamp) < 0 ) {
+			flowp_errno = errno ? errno : EIO;
+			if (flowp_up_added &&
+			    rollback_peer_dscp_rules2(pcp_msg_info->mapped_str,
+						      pcp_msg_info->int_port, peerip_s,
+						      pcp_msg_info->peer_port, proto,
+						      pcp_msg_info->dscp_up,
+						      pcp_msg_info->dscp_down, 1, 0) < 0) {
+				flowp_cleanup_errno = errno ? errno : EIO;
+				syslog(LOG_ERR, "PCP: failed to roll back upstream FlowP rule: %s",
+				       strerror(flowp_cleanup_errno));
+			}
 			pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
+			errno = flowp_errno;
+			syslog(LOG_ERR, "PCP: failed to add flowp downstream mapping %s:%hu->%s:%hu '%s': %s",
+			       pcp_msg_info->mapped_str, pcp_msg_info->int_port,
+			       peerip_s, pcp_msg_info->peer_port, pcp_msg_info->desc,
+			       strerror(flowp_errno));
 			return PCP_ERR_NO_RESOURCES;
 		}
+		flowp_down_added = 1;
 	}
 #endif
 
@@ -918,8 +831,26 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 				    pcp_msg_info->protocol,
 				    pcp_msg_info->desc,
 				    timestamp);
-	if (r < 0)
+	if (r < 0) {
+#ifdef PCP_FLOWP
+		if (flowp_up_added || flowp_down_added) {
+			flowp_errno = errno ? errno : EIO;
+			if (rollback_peer_dscp_rules2(pcp_msg_info->mapped_str,
+						      pcp_msg_info->int_port, peerip_s,
+						      pcp_msg_info->peer_port, proto,
+						      pcp_msg_info->dscp_up,
+						      pcp_msg_info->dscp_down,
+						      flowp_up_added, flowp_down_added) < 0) {
+				flowp_cleanup_errno = errno ? errno : EIO;
+				syslog(LOG_ERR, "PCP: failed to roll back FlowP rules after PEER SNAT failure: %s",
+				       strerror(flowp_cleanup_errno));
+			}
+			errno = flowp_errno;
+		}
+#endif
+		pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
 		return PCP_ERR_NO_RESOURCES;
+	}
 	pcp_msg_info->ext_port = eport;
 	return PCP_SUCCESS;
 }

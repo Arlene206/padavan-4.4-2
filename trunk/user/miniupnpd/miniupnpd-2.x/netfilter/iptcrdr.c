@@ -765,187 +765,302 @@ insert_rule_and_commit(unsigned int index, const struct ipt_entry *entry,
  * PEER teardown owns only DSCP entries for its exact IPv4/TCP-or-UDP tuple.
  * Do not remove interface-qualified, inverted or broad firewall policy.
  */
+struct miniupnpd_peer_dscp_rule {
+	unsigned int index;
+	unsigned char dscp;
+	int direction;
+};
+
 static int
 miniupnpd_peer_dscp_rule_has_unrestricted_interfaces(const struct ipt_ip *ip)
 {
- size_t i;
+	size_t i;
 
- if (ip->flags != 0 || ip->invflags != 0)
-  return 0;
- for (i = 0; i < sizeof(ip->iniface); i++) {
-  if (ip->iniface[i] != '\\0' || ip->outiface[i] != '\\0' ||
-      ip->iniface_mask[i] != '\\0' || ip->outiface_mask[i] != '\\0')
-   return 0;
- }
- return 1;
+	if (ip->flags != 0 || ip->invflags != 0)
+		return 0;
+	for (i = 0; i < sizeof(ip->iniface); i++) {
+		if (ip->iniface[i] != '\0' || ip->outiface[i] != '\0' ||
+		    ip->iniface_mask[i] != '\0' || ip->outiface_mask[i] != '\0')
+			return 0;
+	}
+	return 1;
+}
+
+static int
+miniupnpd_modify_peer_dscp_rules2(const char *iaddr, unsigned short iport,
+                                  const char *rhost, unsigned short rport,
+                                  int proto, int remove_all,
+                                  unsigned char dscp_up, unsigned char dscp_down,
+                                  int remove_upstream, int remove_downstream)
+{
+	IPTC_HANDLE h;
+	const struct ipt_entry *e;
+	const struct ipt_entry_match *match;
+	const struct ipt_entry_target *target;
+	const struct xt_DSCP_info *dscp_info;
+	struct in_addr internal_address;
+	struct in_addr peer_address;
+	struct miniupnpd_peer_dscp_rule *rules = NULL;
+	struct miniupnpd_peer_dscp_rule *new_rules;
+	size_t count = 0;
+	size_t capacity = 0;
+	size_t new_capacity;
+	size_t i;
+	unsigned int index = 0;
+	unsigned int last_upstream = 0;
+	unsigned int previous_upstream = 0;
+	unsigned int last_downstream = 0;
+	unsigned int previous_downstream = 0;
+	unsigned int selected[2];
+	int have_last_upstream = 0;
+	int have_previous_upstream = 0;
+	int have_last_downstream = 0;
+	int have_previous_downstream = 0;
+	int selected_count = 0;
+	int direction;
+	int saved_errno = 0;
+	unsigned short source_port_min;
+	unsigned short source_port_max;
+	unsigned short destination_port_min;
+	unsigned short destination_port_max;
+
+	if (!iaddr || !rhost || iport == 0 || rport == 0 ||
+	    (!remove_all && !remove_upstream && !remove_downstream)) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (proto != IPPROTO_TCP && proto != IPPROTO_UDP) {
+		errno = EPROTONOSUPPORT;
+		return -1;
+	}
+	if (inet_pton(AF_INET, iaddr, &internal_address) != 1 ||
+	    inet_pton(AF_INET, rhost, &peer_address) != 1) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	errno = 0;
+	h = iptc_init("mangle");
+	if (!h) {
+		saved_errno = errno ? errno : EIO;
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+	}
+
+	/* FlowP may be disabled, in which case the custom mangle chain is absent. */
+	errno = 0;
+	if (!iptc_is_chain(miniupnpd_nat_chain, h)) {
+		if (remove_all && (errno == 0 || errno == ENOENT))
+			goto cleanup;
+		saved_errno = errno ? errno : ENOENT;
+		goto cleanup;
+	}
+
+#ifdef IPTABLES_143
+	for (e = iptc_first_rule(miniupnpd_nat_chain, h);
+	     e;
+	     e = iptc_next_rule(e, h), index++)
+#else
+	for (e = iptc_first_rule(miniupnpd_nat_chain, &h);
+	     e;
+	     e = iptc_next_rule(e, &h), index++)
+#endif
+	{
+		if (e->ip.proto != proto ||
+		    !miniupnpd_peer_dscp_rule_has_unrestricted_interfaces(&e->ip))
+			continue;
+
+		match = (const struct ipt_entry_match *)&e->elems;
+		if (proto == IPPROTO_TCP) {
+			const struct ipt_tcp *info;
+
+			if (strncmp(match->u.user.name, "tcp",
+			            IPT_FUNCTION_MAXNAMELEN) != 0)
+				continue;
+			info = (const struct ipt_tcp *)match->data;
+			if (info->flags != 0 || info->invflags != 0)
+				continue;
+			source_port_min = info->spts[0];
+			source_port_max = info->spts[1];
+			destination_port_min = info->dpts[0];
+			destination_port_max = info->dpts[1];
+		} else {
+			const struct ipt_udp *info;
+
+			if (strncmp(match->u.user.name, "udp",
+			            IPT_FUNCTION_MAXNAMELEN) != 0)
+				continue;
+			info = (const struct ipt_udp *)match->data;
+			if (info->invflags != 0)
+				continue;
+			source_port_min = info->spts[0];
+			source_port_max = info->spts[1];
+			destination_port_min = info->dpts[0];
+			destination_port_max = info->dpts[1];
+		}
+
+		target = (const struct ipt_entry_target *)
+		         ((const char *)e + e->target_offset);
+		if (strncmp(target->u.user.name, "DSCP",
+		            IPT_FUNCTION_MAXNAMELEN) != 0 ||
+		    target->u.target_size <
+		     IPT_ALIGN(sizeof(struct ipt_entry_target)) +
+		     IPT_ALIGN(sizeof(struct xt_DSCP_info)))
+			continue;
+
+		direction = miniupnpd_peer_dscp_tuple_direction(
+		        e->ip.src.s_addr, e->ip.smsk.s_addr,
+		        e->ip.dst.s_addr, e->ip.dmsk.s_addr,
+		        source_port_min, source_port_max,
+		        destination_port_min, destination_port_max,
+		        internal_address.s_addr, iport,
+		        peer_address.s_addr, rport);
+		if (direction == 0)
+			continue;
+
+		dscp_info = (const struct xt_DSCP_info *)&target->data[0];
+		if (count == capacity) {
+			if (capacity > (size_t)-1 / 2) {
+				saved_errno = ENOMEM;
+				goto cleanup;
+			}
+			new_capacity = capacity == 0 ? 8 : capacity * 2;
+			if (new_capacity > (size_t)-1 / sizeof(*rules)) {
+				saved_errno = ENOMEM;
+				goto cleanup;
+			}
+			new_rules = realloc(rules, new_capacity * sizeof(*rules));
+			if (!new_rules) {
+				saved_errno = errno ? errno : ENOMEM;
+				goto cleanup;
+			}
+			rules = new_rules;
+			capacity = new_capacity;
+		}
+		rules[count].index = index;
+		rules[count].dscp = dscp_info->dscp;
+		rules[count].direction = direction;
+		count++;
+
+		if ((direction & MINIUPNPD_PEER_DSCP_INTERNAL_TO_PEER) &&
+		    dscp_info->dscp == dscp_up) {
+			previous_upstream = last_upstream;
+			have_previous_upstream = have_last_upstream;
+			last_upstream = index;
+			have_last_upstream = 1;
+		}
+		if ((direction & MINIUPNPD_PEER_DSCP_PEER_TO_INTERNAL) &&
+		    dscp_info->dscp == dscp_down) {
+			previous_downstream = last_downstream;
+			have_previous_downstream = have_last_downstream;
+			last_downstream = index;
+			have_last_downstream = 1;
+		}
+	}
+
+	if (remove_all) {
+		selected_count = 0;
+	} else {
+		if ((remove_upstream && !have_last_upstream) ||
+		    (remove_downstream && !have_last_downstream)) {
+			saved_errno = ENOENT;
+			goto cleanup;
+		}
+		if (remove_upstream)
+			selected[selected_count++] = last_upstream;
+		if (remove_downstream)
+			selected[selected_count++] = last_downstream;
+
+		/*
+		 * Identical internal/peer endpoints make each rule match both
+		 * directions. When both DSCP values are equal, the newest index
+		 * represents the second install; remove the preceding matching
+		 * index as the first install, but never an older unrelated rule.
+		 */
+		if (selected_count == 2 && selected[0] == selected[1]) {
+			if (have_previous_upstream && previous_upstream != selected[0])
+				selected[1] = previous_upstream;
+			else if (have_previous_downstream &&
+			         previous_downstream != selected[0])
+				selected[1] = previous_downstream;
+			else {
+				saved_errno = ENOENT;
+				goto cleanup;
+			}
+		}
+		if (selected_count == 2 && selected[0] < selected[1]) {
+			unsigned int temporary = selected[0];
+			selected[0] = selected[1];
+			selected[1] = temporary;
+		}
+	}
+
+	if (remove_all) {
+		for (i = count; i > 0; i--) {
+			unsigned int delete_index = rules[i - 1].index;
+#ifdef IPTABLES_143
+			if (!iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, h))
+#else
+			if (!iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, &h))
+#endif
+			{
+				saved_errno = errno ? errno : EIO;
+				break;
+			}
+		}
+	} else {
+		for (i = 0; i < (size_t)selected_count; i++) {
+#ifdef IPTABLES_143
+			if (!iptc_delete_num_entry(miniupnpd_nat_chain, selected[i], h))
+#else
+			if (!iptc_delete_num_entry(miniupnpd_nat_chain, selected[i], &h))
+#endif
+			{
+				saved_errno = errno ? errno : EIO;
+				break;
+			}
+		}
+	}
+
+	if (saved_errno == 0 &&
+	    (remove_all ? count > 0 : selected_count > 0)) {
+#ifdef IPTABLES_143
+		if (!iptc_commit(h))
+#else
+		if (!iptc_commit(&h))
+#endif
+			saved_errno = errno ? errno : EIO;
+	}
+
+cleanup:
+	if (h)
+#ifdef IPTABLES_143
+		iptc_free(h);
+#else
+		iptc_free(&h);
+#endif
+	free(rules);
+	if (saved_errno != 0)
+		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
+	return 0;
 }
 
 int
 delete_peer_dscp_rules2(const char *iaddr, unsigned short iport,
                         const char *rhost, unsigned short rport, int proto)
 {
- IPTC_HANDLE h;
- const struct ipt_entry *e;
- const struct ipt_entry_match *match;
- const struct ipt_entry_target *target;
- struct in_addr internal_address;
- struct in_addr peer_address;
- unsigned int index = 0;
- unsigned int *indices = NULL;
- unsigned int *new_indices;
- size_t count = 0;
- size_t capacity = 0;
- size_t new_capacity;
- size_t i;
- unsigned short source_port_min;
- unsigned short source_port_max;
- unsigned short destination_port_min;
- unsigned short destination_port_max;
- int direction;
- int saved_errno = 0;
+	return miniupnpd_modify_peer_dscp_rules2(iaddr, iport, rhost, rport,
+	                                         proto, 1, 0, 0, 0, 0);
+}
 
- if (!iaddr || !rhost || iport == 0 || rport == 0) {
-  errno = EINVAL;
-  return -1;
- }
- if (proto != IPPROTO_TCP && proto != IPPROTO_UDP) {
-  errno = EPROTONOSUPPORT;
-  return -1;
- }
- if (inet_pton(AF_INET, iaddr, &internal_address) != 1 ||
-     inet_pton(AF_INET, rhost, &peer_address) != 1) {
-  errno = EINVAL;
-  return -1;
- }
-
- errno = 0;
- h = iptc_init("mangle");
- if (!h) {
-  saved_errno = errno ? errno : EIO;
-  return miniupnpd_restore_errno_on_failure(-1, saved_errno);
- }
-
- /* When FlowP is disabled there may be no miniupnpd mangle chain at all. */
- errno = 0;
- if (!iptc_is_chain(miniupnpd_nat_chain, h))
-  goto cleanup;
-
-#ifdef IPTABLES_143
- for (e = iptc_first_rule(miniupnpd_nat_chain, h);
-      e;
-      e = iptc_next_rule(e, h), index++)
-#else
- for (e = iptc_first_rule(miniupnpd_nat_chain, &h);
-      e;
-      e = iptc_next_rule(e, &h), index++)
-#endif
- {
-  if (e->ip.proto != proto ||
-      !miniupnpd_peer_dscp_rule_has_unrestricted_interfaces(&e->ip))
-   continue;
-
-  match = (const struct ipt_entry_match *)&e->elems;
-  if (proto == IPPROTO_TCP) {
-   const struct ipt_tcp *info;
-
-   if (strncmp(match->u.user.name, "tcp",
-               IPT_FUNCTION_MAXNAMELEN) != 0)
-    continue;
-   info = (const struct ipt_tcp *)match->data;
-   if (info->flags != 0 || info->invflags != 0)
-    continue;
-   source_port_min = info->spts[0];
-   source_port_max = info->spts[1];
-   destination_port_min = info->dpts[0];
-   destination_port_max = info->dpts[1];
-  } else {
-   const struct ipt_udp *info;
-
-   if (strncmp(match->u.user.name, "udp",
-               IPT_FUNCTION_MAXNAMELEN) != 0)
-    continue;
-   info = (const struct ipt_udp *)match->data;
-   if (info->invflags != 0)
-    continue;
-   source_port_min = info->spts[0];
-   source_port_max = info->spts[1];
-   destination_port_min = info->dpts[0];
-   destination_port_max = info->dpts[1];
-  }
-
-  target = (const struct ipt_entry_target *)
-           ((const char *)e + e->target_offset);
-  if (strncmp(target->u.user.name, "DSCP",
-              IPT_FUNCTION_MAXNAMELEN) != 0 ||
-      target->u.target_size <
-       IPT_ALIGN(sizeof(struct ipt_entry_target)) +
-       IPT_ALIGN(sizeof(struct xt_DSCP_info)))
-   continue;
-
-  direction = miniupnpd_peer_dscp_tuple_direction(
-       e->ip.src.s_addr, e->ip.smsk.s_addr,
-       e->ip.dst.s_addr, e->ip.dmsk.s_addr,
-       source_port_min, source_port_max,
-       destination_port_min, destination_port_max,
-       internal_address.s_addr, iport, peer_address.s_addr, rport);
-  if (direction == 0)
-   continue;
-
-  if (count == capacity) {
-   if (capacity > (size_t)-1 / 2) {
-    saved_errno = ENOMEM;
-    goto cleanup;
-   }
-   new_capacity = capacity == 0 ? 8 : capacity * 2;
-   if (new_capacity > (size_t)-1 / sizeof(*indices)) {
-    saved_errno = ENOMEM;
-    goto cleanup;
-   }
-   new_indices = realloc(indices, new_capacity * sizeof(*indices));
-   if (!new_indices) {
-    saved_errno = errno ? errno : ENOMEM;
-    goto cleanup;
-   }
-   indices = new_indices;
-   capacity = new_capacity;
-  }
-  indices[count++] = index;
- }
-
- /* Delete highest indexes first; one commit publishes the complete cleanup. */
- for (i = count; i > 0; i--) {
-  unsigned int delete_index = indices[i - 1];
-#ifdef IPTABLES_143
-  if (!iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, h))
-#else
-  if (!iptc_delete_num_entry(miniupnpd_nat_chain, delete_index, &h))
-#endif
-  {
-   saved_errno = errno ? errno : EIO;
-   break;
-  }
- }
-
- if (saved_errno == 0 && count > 0) {
-#ifdef IPTABLES_143
-  if (!iptc_commit(h))
-#else
-  if (!iptc_commit(&h))
-#endif
-   saved_errno = errno ? errno : EIO;
- }
-
-cleanup:
- if (h)
-#ifdef IPTABLES_143
-  iptc_free(h);
-#else
-  iptc_free(&h);
-#endif
- free(indices);
- if (saved_errno != 0)
-  return miniupnpd_restore_errno_on_failure(-1, saved_errno);
- return 0;
+int
+rollback_peer_dscp_rules2(const char *iaddr, unsigned short iport,
+                          const char *rhost, unsigned short rport, int proto,
+                          unsigned char dscp_up, unsigned char dscp_down,
+                          int remove_upstream, int remove_downstream)
+{
+	return miniupnpd_modify_peer_dscp_rules2(iaddr, iport, rhost, rport,
+	                                         proto, 0, dscp_up, dscp_down,
+	                                         remove_upstream, remove_downstream);
 }
 
 int
