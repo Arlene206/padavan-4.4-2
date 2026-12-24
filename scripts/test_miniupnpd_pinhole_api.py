@@ -52,6 +52,8 @@ assert "miniupnpd_lease_time_to_uint(time(NULL), &current_time)" in CLEANUP_COMP
 assert CLEANUP_COMPACT.index(
     "miniupnpd_lease_time_to_uint(time(NULL), &current_time)") < CLEANUP_COMPACT.index(
     "p = pinhole_list.lh_first;")
+assert "p->timestamp > 0 && p->timestamp <= current_time" in CLEANUP_COMPACT
+assert "p->timestamp > 0 && p->timestamp < min_ts" in CLEANUP_COMPACT
 RELEASE_BODY = function_body(
     BACKEND_TEXT, "miniupnpd_pinhole_release_entry(struct pinhole_t *p)")
 RELEASE_COMPACT = " ".join(RELEASE_BODY.split())
@@ -468,7 +470,7 @@ struct pinhole_t {
     struct { struct pinhole_t *le_next; } entries;
 };
 static struct { struct pinhole_t *lh_first; } pinhole_list;
-static struct pinhole_t first, second;
+static struct pinhole_t permanent, first, second;
 static time_t fake_now;
 static int fail_time;
 static int delete_calls;
@@ -512,14 +514,18 @@ int clean_pinhole_list(unsigned int * next_timestamp)
 
 static void setup_list(void)
 {
+    memset(&permanent, 0, sizeof(permanent));
     memset(&first, 0, sizeof(first));
     memset(&second, 0, sizeof(second));
+    permanent.uid = 7;
+    permanent.timestamp = 0;
+    permanent.entries.le_next = &first;
     first.uid = 11;
     first.timestamp = 50;
     first.entries.le_next = &second;
     second.uid = 22;
     second.timestamp = 200;
-    pinhole_list.lh_first = &first;
+    pinhole_list.lh_first = &permanent;
     fake_now = 100;
     fail_time = 0;
     delete_calls = 0;
@@ -538,7 +544,9 @@ static void test_clock_failure_preserves_all_pinholes(void)
     assert(delete_calls == 0);
     assert(error_logs == 1);
     assert(next_timestamp == 0);
-    assert(pinhole_list.lh_first == &first);
+    assert(pinhole_list.lh_first == &permanent);
+    assert(permanent.timestamp == 0);
+    assert(permanent.entries.le_next == &first);
     assert(first.entries.le_next == &second);
 }
 
@@ -569,7 +577,8 @@ static void test_unrepresentable_clock_value_fails_closed(void)
     assert(errno == ERANGE);
     assert(delete_calls == 0);
     assert(next_timestamp == 0);
-    assert(pinhole_list.lh_first == &first);
+    assert(pinhole_list.lh_first == &permanent);
+    assert(permanent.entries.le_next == &first);
 }
 
 static void test_valid_clock_removes_only_expired_pinholes(void)
@@ -580,7 +589,9 @@ static void test_valid_clock_removes_only_expired_pinholes(void)
     fake_now = 100;
     assert(clean_pinhole_list(&next_timestamp) == 1);
     assert(delete_calls == 1);
-    assert(pinhole_list.lh_first == &second);
+    assert(pinhole_list.lh_first == &permanent);
+    assert(permanent.timestamp == 0);
+    assert(permanent.entries.le_next == &second);
     assert(next_timestamp == 200);
 }
 

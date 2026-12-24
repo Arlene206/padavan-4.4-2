@@ -554,7 +554,7 @@ clean_pinhole_list(unsigned int * next_timestamp)
 	}
 	p = pinhole_list.lh_first;
 	while(p != NULL) {
-		if(p->timestamp <= current_time) {
+		if(p->timestamp > 0 && p->timestamp <= current_time) {
 			unsigned short uid = p->uid;
 			syslog(LOG_INFO, "removing expired pinhole with uid=%hu", uid);
 			p = p->entries.le_next;
@@ -563,7 +563,7 @@ clean_pinhole_list(unsigned int * next_timestamp)
 			else
 				break;
 		} else {
-			if(p->timestamp < min_ts)
+			if(p->timestamp > 0 && p->timestamp < min_ts)
 				min_ts = p->timestamp;
 			p = p->entries.le_next;
 		}

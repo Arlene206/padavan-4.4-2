@@ -1,3 +1,10 @@
+## 2026-12-23 — Preserve permanent IPv6 pinholes during expiry cleanup
+
+- Pinhole lease timestamp `0` is the established permanent-lease sentinel (`miniupnpd_lease_expiry_from_time()` returns zero for an unlimited lease). Cleanup previously compared zero to the current epoch and treated it as already expired, unlike UPnP redirect cleanup which explicitly skips zero timestamps.
+- Skip timestamp-zero entries both when deciding whether to delete and when selecting the next finite expiry deadline. The expiry cleanup harness now keeps a permanent entry in front of an expired and a future finite entry while deleting only the expired one.
+
+---
+
 ## 2026-12-23 — Match pinhole timestamp overflow assertion to shared policy errno
 
 - The shared `miniupnpd_lease_time_to_uint()` helper reports `ERANGE` for timestamps that are negative or outside the unsigned lease field; aligned the upper-bound regression with that contract.
