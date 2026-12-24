@@ -45,6 +45,28 @@ openvpn_process_stop_parse_pid(const char *text, size_t length, pid_t *pid)
 	return 0;
 }
 
+/* A missing writepid file is not proof that its daemon has stopped:
+ * require a complete inventory scan before permitting resource cleanup. */
+static inline enum process_presence
+openvpn_process_stop_missing_pidfile_presence(
+	enum process_presence inventory_presence, int inventory_error)
+{
+	if (inventory_presence == PROCESS_PRESENCE_ABSENT) {
+		errno = 0;
+		return PROCESS_PRESENCE_ABSENT;
+	}
+	if (inventory_presence == PROCESS_PRESENCE_RUNNING) {
+		errno = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (inventory_presence == PROCESS_PRESENCE_UNKNOWN) {
+		errno = inventory_error > 0 ? inventory_error : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	errno = EINVAL;
+	return PROCESS_PRESENCE_UNKNOWN;
+}
+
 /* Never turn RUNNING or UNKNOWN into a successful teardown postcondition. */
 static inline int
 openvpn_process_stop_result(enum process_presence presence, int operation_status)

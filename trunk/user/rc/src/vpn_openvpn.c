@@ -1709,9 +1709,17 @@ openvpn_read_process_identity(const char *pidfile,
 	}
 	fd = open(pidfile, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
 	if (fd < 0) {
-		if (errno == ENOENT)
-			return PROCESS_PRESENCE_ABSENT;
-		return PROCESS_PRESENCE_UNKNOWN;
+		if (errno != ENOENT)
+			return PROCESS_PRESENCE_UNKNOWN;
+		/* A daemon may still be alive after its writepid authority vanished.
+		 * Do not tear down its tunnel or secrets until procfs proves absence. */
+		errno = 0;
+		state = process_inventory_scan("openvpn", &snapshot);
+		saved_errno = process_inventory_presence_errno(
+			state, snapshot.error, errno);
+		process_snapshot_release(&snapshot);
+		return openvpn_process_stop_missing_pidfile_presence(
+			state, saved_errno);
 	}
 	if (fstat(fd, &before) != 0)
 		goto failed;
