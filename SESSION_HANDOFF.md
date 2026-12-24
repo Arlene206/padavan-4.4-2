@@ -1,7 +1,31 @@
 # SESSION HANDOFF — Padavan 4.4 maintenance
 Updated: 2026-12-24
 
-## Latest checkpoint — 2026-12-24 — PPP rollback callback-generation fence
+## Latest checkpoint — 2026-12-24 — PID record publication and PPP callback regressions
+
+- Live main at this checkpoint: `ae961836f216bc97f1c5a27e3317f845ddc8c806`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. Do not reset, rewrite, or force-update either branch.
+- This checkpoint supersedes the historical PPP rollback checkpoint immediately below. Preserve all rotator commits on main.
+- Production defect fixed in `09a7e7c9fbcaa8895b7f723b85a58e774cc14eee`: `process_pidfile_write()` reused one `length` for both the PID record and the temporary pathname. The second `snprintf()` overwrote the record length, so the writer published the pathname length and appended NUL padding to the PID record. The writer now tracks `record_length` and `temp_path_length` separately and writes exactly `record_length` bytes.
+- Regression coverage now writes two real PID records, parses their PID/start-time tuples, then exercises the multi-link identity-set reader with deterministic fake procfs ops: complete set => RUNNING; one missing link file while the process remains live => UNKNOWN/EAGAIN; malformed member => UNKNOWN/EINVAL. The test-only `PROCESS_PIDFILE_TESTING` entry point leaves the production reader API unchanged. Commits `b6effc9`, `fc024b9`, and `f6a43e0` plus follow-up checker commits establish this coverage.
+- `d8a29d6` bounds consecutive EINTR retries in PPP callback generation-state read/write loops using the shared `process_io_retry_policy.h`; tests inject EINTR exhaustion and recovery. `25f796b` fixes the process-lifecycle workflow's PPP callback state test include path so the regression compiles with the shared policy header.
+- The multi-WAN callback generation contract is wired end-to-end by `a29c3bd`: RC passes the active generation to `mwan.sh`; the helper validates it and writes `ipparam` to every generated PPP options file. Regression checks reject missing/noncanonical generations before side effects and verify per-link options. The PPP rollback/session fencing invariants from the historical section remain in force.
+- Latest main also contains rotator changes `c31a577` (serialize every WAN PPP launch with teardown) and `ae96183` (require the lifecycle lock for every WAN launch). Retain them; do not re-audit or revert without a concrete failure.
+
+## Exact-SHA Actions evidence at this checkpoint
+
+- Main `ae961836`: HTTPD Authentication and Security Regression `51662571912` COMPLETED SUCCESS; WAN route operation status regression `51662571910` COMPLETED SUCCESS.
+- Ancestor `25f796b`: Process inventory and lifecycle fail-closed regression `51662466933` is still IN_PROGRESS at last poll (job `159694944072`). 116 steps had completed successfully; the active step was `Exercise AliDDNS keeper status and lifecycle regression`. The process PID-file identity record regression, PPPD PID-file identity policy regression, PPP stable callback state/lock regression (including bounded EINTR cases), and numerous daemon lifecycle checks had all completed successfully. Continue polling this run; do not report it as PASS until the run itself completes.
+- Ancestor `25f796b`: AI handoff documentation contract `51662466861` SUCCESS; workflow file-size guard `51662466779` SUCCESS. HTTPD run `51662466818` was CANCELLED after a newer commit superseded it.
+- Ancestor `c31a577`: process lifecycle inventory `51662379753` SUCCESS; IPv6 service-type checked-read `51662379760` SUCCESS; NVRAM transaction audit `51662379670` SUCCESS; AP/router checked-consumer regression `51662379669` SUCCESS; PPP options stability `51662379655` SUCCESS; VPN server lifecycle stability `51662379640` SUCCESS; WAN DHCP callback-state stability `51662379621` SUCCESS; XY-C1 firmware validation `51662379820` was IN_PROGRESS at last poll. WAN route status run `51662379647` had failed on this earlier SHA, but the descendant `ae961` run `51662571910` passed.
+- No local firmware build or physical-router validation was performed in this turn. All claimed validations above are from the named Actions runs or source-level checks; do not infer hardware runtime success.
+
+## Next session — first task
+
+1. Poll process lifecycle run `51662466933` / job `159694944072` to completion. On failure, inspect that job's logs and fix the first genuine failing test; on success, record the final result. Its PID writer and PPP callback test milestones have already passed.
+2. Check completion of XY-C1 firmware run `51662379820` and remaining exact-SHA checks. If a newer main SHA exists, treat it as the base and preserve all intervening commits.
+3. Continue with one focused source/test slice; finish with an atomic commit, exact-SHA Actions check, and updated handoff. Never force-push.
+
+## Historical checkpoint — 2026-12-24 — PPP rollback callback-generation fence
 
 - Live main at this checkpoint: `f63fe28478e6c58e19cbc0048eebe5808eefd039` (this handoff/documentation commit); latest source/test/checker head: `64d4be5eef687cffe324196a49d85ae0ce2abcc3`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - This checkpoint supersedes the older 3bef177 checkpoint below. Rotator commits since that checkpoint are retained; do not reset or rewrite them.
