@@ -108,6 +108,34 @@ assert "memcpy(p->ifname_mask, ifname_mask, sizeof(p->ifname_mask));" in PREPARE
 SHUTDOWN_BODY = function_body(BACKEND_TEXT, "shutdown_iptpinhole(void)")
 assert "miniupnpd_pinhole_release_entry(p);" in " ".join(SHUTDOWN_BODY.split())
 
+APPEND_BODY = function_body(BACKEND_TEXT, "append_pinhole_rule(")
+APPEND_COMPACT = " ".join(APPEND_BODY.split())
+assert "record->ifname, sizeof(record->ifname)" in APPEND_COMPACT
+assert "record->ifname_mask, sizeof(record->ifname_mask)" in APPEND_COMPACT
+assert "record->sport, record->dport" in APPEND_COMPACT
+assert "ip6tc_init_verify_append(" in APPEND_COMPACT
+
+REFRESH_BODY = function_body(BACKEND_TEXT, "refresh_iptpinhole(void)")
+REFRESH_COMPACT = " ".join(REFRESH_BODY.split())
+assert REFRESH_COMPACT.index("miniupnpd_lease_time_to_uint(") < REFRESH_COMPACT.index("flush_pinhole_chain()")
+assert "p->timestamp > 0 && p->timestamp <= current_time" in REFRESH_COMPACT
+assert "append_pinhole_rule(p)" in REFRESH_COMPACT
+assert "failed to clear partial IPv6 pinhole firewall rebuild" in REFRESH_COMPACT
+
+DAEMON_TEXT = (ROOT / "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c").read_text()
+DAEMON_COMPACT = " ".join(DAEMON_TEXT.split())
+assert "if (refresh_iptpinhole() != 0)" in DAEMON_COMPACT
+assert DAEMON_COMPACT.index("if(should_send_public_address_change_notif)") < DAEMON_COMPACT.index(
+    "if (refresh_iptpinhole() != 0)")
+
+SERVICE_TEXT = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
+UPNP_UPDATE_BODY = function_body(SERVICE_TEXT, "update_upnp_locked(int allow_start)")
+UPNP_UPDATE_COMPACT = " ".join(UPNP_UPDATE_BODY.split())
+assert "miniupnpd_signal_snapshot(&snapshot, SIGUSR1" in UPNP_UPDATE_COMPACT
+assert "if (!lease_file_exists) process_snapshot_release(&snapshot); return 0;" not in UPNP_UPDATE_COMPACT
+assert UPNP_UPDATE_COMPACT.index("check_if_file_exist_status(") < UPNP_UPDATE_COMPACT.index(
+    "miniupnpd_signal_snapshot(&snapshot, SIGUSR1")
+
 INFO_BODY = function_body(BACKEND_TEXT, "get_pinhole_info(unsigned short uid,")
 INFO_COMPACT = " ".join(INFO_BODY.split())
 assert "if (rem_host && rem_hostlen <= 0) { errno = EINVAL; return -1; }" in INFO_COMPACT

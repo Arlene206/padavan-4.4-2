@@ -97,6 +97,43 @@ error:
 	return -1;
 }
 
+int refresh_iptpinhole(void)
+{
+	struct pinhole_t *p;
+	unsigned int current_time;
+	int saved_errno;
+
+	if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0) {
+		saved_errno = errno ? errno : EIO;
+		syslog(LOG_ERR,
+		       "could not read a valid system time before IPv6 pinhole firewall refresh: %s",
+		       strerror(saved_errno));
+		errno = saved_errno;
+		return -1;
+	}
+	if (flush_pinhole_chain() != 0)
+		return -1;
+
+	for (p = pinhole_list.lh_first; p != NULL; p = p->entries.le_next) {
+		if (p->timestamp > 0 && p->timestamp <= current_time)
+			continue;
+		if (append_pinhole_rule(p) < 0) {
+			saved_errno = errno ? errno : EIO;
+			syslog(LOG_ERR,
+			       "failed to restore IPv6 pinhole uid=%hu; clearing partial rebuild: %s",
+			       p->uid, strerror(saved_errno));
+			if (flush_pinhole_chain() != 0)
+				syslog(LOG_ERR,
+				       "failed to clear partial IPv6 pinhole firewall rebuild: %s",
+				       strerror(errno ? errno : EIO));
+			errno = saved_errno;
+			return -1;
+		}
+	}
+	return 0;
+}
+
+
 int init_iptpinhole(void)
 {
 	if (flush_pinhole_chain() != 0)
@@ -291,6 +328,75 @@ miniupnpd_forward_chain, line_number, proto, ext_if_name, raddr, rport, iaddr, i
 ip6tables -t raw -I PREROUTING %d -p %s -i %s -s %s --sport %hu -d %s --dport %hu -j TRACE
 ip6tables -t raw -I PREROUTING %d -p %s -i %s --sport %hu -d %s --dport %hu -j TRACE
 */
+static int
+append_pinhole_rule(const struct pinhole_t *record)
+{
+	struct ip6t_entry *e;
+	struct ip6t_entry *tmp;
+	struct ip6t_entry_match *match = NULL;
+	struct ip6t_entry_target *target = NULL;
+	int result;
+	int saved_errno;
+
+	if (!record) {
+		errno = EINVAL;
+		return -1;
+	}
+	e = calloc(1, sizeof(*e));
+	if (!e)
+		return -1;
+
+	e->ipv6.proto = record->proto;
+	if (record->proto)
+		e->ipv6.flags |= IP6T_F_PROTO;
+	memcpy(e->ipv6.iniface, record->ifname, sizeof(record->ifname));
+	memcpy(e->ipv6.iniface_mask, record->ifname_mask,
+	       sizeof(record->ifname_mask));
+	memcpy(&e->ipv6.src, &record->saddr, sizeof(record->saddr));
+	/* :: is reserved for the parsed wildcard source ("*"). */
+	if (!IN6_IS_ADDR_UNSPECIFIED(&record->saddr))
+		memset(&e->ipv6.smsk, 0xff, sizeof(e->ipv6.smsk));
+	memcpy(&e->ipv6.dst, &record->daddr, sizeof(record->daddr));
+	memset(&e->ipv6.dmsk, 0xff, sizeof(e->ipv6.dmsk));
+
+	match = new_match(record->proto, record->sport, record->dport);
+	if (!match)
+		goto failure;
+	target = get_accept_target();
+	if (!target)
+		goto failure;
+
+	tmp = realloc(e, sizeof(struct ip6t_entry)
+	               + match->u.match_size
+	               + target->u.target_size);
+	if (!tmp)
+		goto failure;
+	e = tmp;
+	memcpy(e->elems, match, match->u.match_size);
+	memcpy(e->elems + match->u.match_size, target, target->u.target_size);
+	e->target_offset = sizeof(struct ip6t_entry) + match->u.match_size;
+	e->next_offset = sizeof(struct ip6t_entry)
+	                 + match->u.match_size + target->u.target_size;
+	free(match);
+	free(target);
+
+	result = ip6tc_init_verify_append("filter", miniupnpd_v6_filter_chain, e);
+	saved_errno = errno ? errno : EIO;
+	free(e);
+	if (result < 0)
+		errno = saved_errno;
+	return result;
+
+failure:
+	saved_errno = errno ? errno : ENOMEM;
+	free(e);
+	free(match);
+	free(target);
+	errno = saved_errno;
+	return -1;
+}
+
+
 int add_pinhole(const char * ifname,
                 const char * rem_host, unsigned short rem_port,
                 const char * int_client, unsigned short int_port,
@@ -300,12 +406,8 @@ int add_pinhole(const char * ifname,
 	int wildcard_source;
 	struct in6_addr source_address, destination_address;
 	struct pinhole_t *record;
-	struct ip6t_entry *e;
-	struct ip6t_entry *tmp;
 	char input_interface[IFNAMSIZ];
 	char input_interface_mask[IFNAMSIZ];
-	struct ip6t_entry_match *match = NULL;
-	struct ip6t_entry_target *target = NULL;
 
 	if (proto != IPPROTO_TCP && proto != IPPROTO_UDP
 #ifdef IPPROTO_UDPLITE
@@ -336,77 +438,18 @@ int add_pinhole(const char * ifname,
 		return -4;
 	}
 
-	/* Reserve a UID and allocate bookkeeping before installing the rule. */
+	/* The parsed zero source is the only wildcard representation. */
+	UNUSED(wildcard_source);
 	record = prepare_pinhole_list_entry(&source_address, rem_port,
 	                                    &destination_address, int_port,
 	                                    proto, input_interface,
 	                                    input_interface_mask, desc, timestamp);
 	if (!record)
 		return -1;
-
-	e = calloc(1, sizeof(struct ip6t_entry));
-	if (!e) {
-		syslog(LOG_ERR, "%s: calloc(%d) failed",
-		       "add_pinhole", (int)sizeof(struct ip6t_entry));
+	if (append_pinhole_rule(record) < 0) {
 		free(record);
 		return -1;
 	}
-	e->ipv6.proto = proto;
-	if (proto)
-		e->ipv6.flags |= IP6T_F_PROTO;
-
-	/*
-	 * The kernel only applies an interface selector when iniface_mask is
-	 * populated. Copy the validated name and its exact/prefix mask together.
-	 */
-	memcpy(e->ipv6.iniface, input_interface, sizeof(input_interface));
-	memcpy(e->ipv6.iniface_mask, input_interface_mask,
-	       sizeof(input_interface_mask));
-	memcpy(&e->ipv6.src, &source_address, sizeof(source_address));
-	if (!wildcard_source)
-		memset(&e->ipv6.smsk, 0xff, sizeof(e->ipv6.smsk));
-	memcpy(&e->ipv6.dst, &destination_address, sizeof(destination_address));
-	memset(&e->ipv6.dmsk, 0xff, sizeof(e->ipv6.dmsk));
-
-	match = new_match(proto, rem_port, int_port);
-	if (!match) {
-		free(e);
-		free(record);
-		return -1;
-	}
-	target = get_accept_target();
-	if (!target) {
-		free(match);
-		free(e);
-		free(record);
-		return -1;
-	}
-	tmp = realloc(e, sizeof(struct ip6t_entry)
-	               + match->u.match_size
-	               + target->u.target_size);
-	if (!tmp) {
-		syslog(LOG_ERR, "%s: realloc() failed", "add_pinhole");
-		free(e);
-		free(match);
-		free(target);
-		free(record);
-		return -1;
-	}
-	e = tmp;
-	memcpy(e->elems, match, match->u.match_size);
-	memcpy(e->elems + match->u.match_size, target, target->u.target_size);
-	e->target_offset = sizeof(struct ip6t_entry) + match->u.match_size;
-	e->next_offset = sizeof(struct ip6t_entry)
-	                 + match->u.match_size + target->u.target_size;
-	free(match);
-	free(target);
-
-	if (ip6tc_init_verify_append("filter", miniupnpd_v6_filter_chain, e) < 0) {
-		free(e);
-		free(record);
-		return -1;
-	}
-	free(e);
 	uid = publish_pinhole_list_entry(record);
 	return uid;
 }

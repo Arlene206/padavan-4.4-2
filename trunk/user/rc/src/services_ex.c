@@ -3618,7 +3618,7 @@ update_upnp_locked(int allow_start)
 		return stop_upnp_locked();
 	}
 
-	/* Update UPnP forwards from the lease file without changing mapping policy. */
+	/* Refresh firewall-resident pinholes and replay persistent v4 NAT leases. */
 	lease_file_status = check_if_file_exist_status(
 		UPNPD_LEASE_FILE, &lease_file_exists);
 	if (lease_file_status != 0) {
@@ -3631,10 +3631,9 @@ update_upnp_locked(int allow_start)
 			   lease_file_status);
 		return lease_file_status;
 	}
-	if (!lease_file_exists) {
-		process_snapshot_release(&snapshot);
-		return 0;
-	}
+	if (!lease_file_exists)
+		logmessage(LOGNAME,
+			   "UPnP lease file is absent; still requesting IPv6 pinhole firewall refresh");
 
 	result = miniupnpd_signal_snapshot(&snapshot, SIGUSR1,
 					   miniupnpd_validate_identity,

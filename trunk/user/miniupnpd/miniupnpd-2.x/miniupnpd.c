@@ -89,6 +89,7 @@
 #ifdef ENABLE_UPNPPINHOLE
 #ifdef USE_NETFILTER
 int init_iptpinhole(void);
+int refresh_iptpinhole(void);
 void shutdown_iptpinhole(void);
 #endif
 #endif
@@ -2131,6 +2132,13 @@ main(int argc, char * * argv)
 		/* send public address change notifications if needed */
 		if(should_send_public_address_change_notif)
 		{
+#ifdef ENABLE_UPNPPINHOLE
+#ifdef USE_NETFILTER
+			if (refresh_iptpinhole() != 0)
+				syslog(LOG_ERR,
+				       "failed to restore IPv6 pinholes after firewall refresh: %m");
+#endif
+#endif
 			syslog(LOG_INFO, "should send external iface address change notification(s)");
 #ifdef ENABLE_NATPMP
 			if(GETFLAG(ENABLENATPMPMASK))

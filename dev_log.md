@@ -1,3 +1,13 @@
+## 2026-12-24 — Restore live IPv6 pinholes after firewall table rebuilds
+
+- The RC firewall-restart path rebuilt the IPv6 filter table and sent SIGUSR1 to a running MiniUPnP daemon only when the IPv4 NAT lease file existed. SIGUSR1 previously notified public-address changes and replayed IPv4 leases, but never restored the daemon's in-memory IPv6 pinhole registry; active IPv6 pinholes were silently lost until clients renewed.
+- Factored IPv6 ACCEPT-rule construction into `append_pinhole_rule()`. Added `refresh_iptpinhole()` to flush the restored dedicated chain and reinstall every still-live registry entry, preserving exact ingress-interface masks, transport ports and remaining expiry. If an append fails, it clears the partial rebuild and preserves the primary errno.
+- The daemon now runs this refresh in normal event-loop context while handling SIGUSR1, not in the signal handler. RC sends SIGUSR1 even when the v4 lease file is absent, ensuring IPv6-only pinhole state is recovered after firewall rebuilds; missing lease files remain non-fatal to v4 replay.
+- Added source-contract checks for reconstruction, expiry filtering, fail-closed rollback, event-loop integration and unconditional post-firewall signal dispatch.
+- Base main SHA: `180b3143792a5164b12ce1db95374fb56cbaf989`. Exact-SHA Actions: PENDING. Live-router/firewall-restart validation: NOT RUN.
+
+---
+
 ## 2026-12-24 — Repair pinhole lifecycle CI source-signature mismatch
 
 - The exact-SHA configuration regression reached the pinhole API source-contract stage but the test helper searched for a same-line C function signature while the implementation split the return type and identifier across lines.

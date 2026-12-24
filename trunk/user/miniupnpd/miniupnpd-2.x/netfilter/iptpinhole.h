@@ -36,6 +36,10 @@ get_pinhole_info(unsigned short uid,
 
 int get_pinhole_uid_by_index(int index);
 
+#ifdef USE_NETFILTER
+int refresh_iptpinhole(void);
+#endif
+
 int clean_pinhole_list(unsigned int * next_timestamp);
 
 #endif /* ENABLE_UPNPPINHOLE */
