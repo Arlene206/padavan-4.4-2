@@ -590,6 +590,68 @@ test_process_pidfile_missing_file_requires_inventory(const char *argv0)
 	assert(errno == 0);
 }
 
+
+static void
+test_process_pidfile_identity_set(const char *argv0)
+{
+	char first_path[] = "/tmp/process-pidfile-set-first.XXXXXX";
+	char second_path[] = "/tmp/process-pidfile-set-second.XXXXXX";
+	const char *pidfile_paths[2];
+	const char *process_name;
+	const char *slash;
+	int first_fd, second_fd, scan_error;
+	enum process_presence state;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	first_fd = mkstemp(first_path);
+	assert(first_fd >= 0);
+	assert(close(first_fd) == 0);
+	assert(unlink(first_path) == 0);
+	second_fd = mkstemp(second_path);
+	assert(second_fd >= 0);
+	assert(close(second_fd) == 0);
+	assert(unlink(second_path) == 0);
+
+	/* A complete set of published link identities must report RUNNING. */
+	assert(process_pidfile_write(first_path, process_name) == 0);
+	assert(process_pidfile_write(second_path, process_name) == 0);
+	pidfile_paths[0] = first_path;
+	pidfile_paths[1] = second_path;
+	scan_error = -1;
+	errno = EINTR;
+	state = process_pidfile_read_identity_set(
+		pidfile_paths, 2, process_name, &scan_error);
+	assert(state == PROCESS_PRESENCE_RUNNING);
+	assert(scan_error == 0 && errno == 0);
+
+	/*
+	 * Losing one link's not-yet-published PID file while the shared process
+	 * inventory is live is retryable uncertainty, never a false ABSENT.
+	 */
+	assert(unlink(second_path) == 0);
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_set(
+		pidfile_paths, 2, process_name, &scan_error);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EAGAIN && errno == EAGAIN);
+
+	/* A malformed member is permanent uncertainty and must dominate RUNNING. */
+	pidfile_paths[1] = NULL;
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_set(
+		pidfile_paths, 2, process_name, &scan_error);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EINVAL && errno == EINVAL);
+
+	assert(unlink(first_path) == 0);
+}
+
 static void
 test_process_pidfile_set_state_policy(void)
 {
@@ -668,6 +730,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_missing_snapshot_revalidation();
 	assert(argc > 0 && argv != NULL && argv[0] != NULL);
 	test_process_pidfile_missing_file_requires_inventory(argv[0]);
+	test_process_pidfile_identity_set(argv[0]);
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();
 	test_process_pidfile_set_state_policy();
