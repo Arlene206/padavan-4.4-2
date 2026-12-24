@@ -139,6 +139,16 @@ select_endpoint = peer.index("extip = ret_extip;", set_response_address)
 format_endpoint = peer.index("inet_satop((struct sockaddr*)&extip,", select_endpoint)
 flowp_start = peer.index("#ifdef PCP_FLOWP", format_endpoint)
 flowp_end = peer.index("#endif", flowp_start)
+external_family_guard = peer.index("if (extip.ss_family != AF_INET)", select_endpoint)
+external_address_guard = peer.index(
+    "miniupnpd_pcp_peer_ipv4_address_is_usable(", external_family_guard
+)
+external_guard = peer[external_address_guard:format_endpoint]
+assert external_family_guard < external_address_guard < format_endpoint < flowp_start
+assert "invalid IPv4 external address" in external_guard
+assert "errno = EADDRNOTAVAIL;" in external_guard
+assert "return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;" in external_guard
+assert "test_non_unicast_conntrack_external_address_is_rejected_before_flowp_mutation();" in endpoint_runner
 flowp_block = peer[flowp_start:flowp_end]
 assert "flowp_up_added = 1;" in flowp_block
 assert "flowp_down_added = 1;" in flowp_block

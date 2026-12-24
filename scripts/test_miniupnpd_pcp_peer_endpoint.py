@@ -1022,6 +1022,47 @@ static void test_unspecified_conntrack_external_address_fails_closed(void)
     assert(memcmp(info.ext_ip, &suggested, sizeof(suggested)) == 0);
 }
 
+static void test_non_unicast_conntrack_external_address_is_rejected_before_flowp_mutation(void)
+{
+    static const char *const invalid_addresses[] = {
+        "0.0.0.1",
+        "127.0.0.1",
+        "224.0.0.1",
+        "240.0.0.1",
+        "255.255.255.255",
+    };
+    struct in6_addr internal, peer, suggested;
+    struct sockaddr_in *external4;
+    pcp_info_t info;
+    unsigned int i;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+
+    for (i = 0; i < sizeof(invalid_addresses) / sizeof(invalid_addresses[0]); i++) {
+        init_info(&info, &internal, &peer, &suggested, 32051);
+        info.flowp_present = 1;
+        info.dscp_up = 24;
+        info.dscp_down = 46;
+
+        reset_mocks();
+        mock_conntrack_result = 1;
+        external4 = (struct sockaddr_in *)&mock_conntrack_endpoint;
+        external4->sin_family = AF_INET;
+        assert(inet_pton(AF_INET, invalid_addresses[i], &external4->sin_addr) == 1);
+        external4->sin_port = htons(45678);
+
+        errno = 0;
+        assert(CreatePCPPeer_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+        assert(errno == EADDRNOTAVAIL);
+        assert(mock_conntrack_calls == 1);
+        assert(mock_dscp_add_calls == 0);
+        assert(mock_add_calls == 0);
+        assert(mock_rollback_calls == 0);
+    }
+}
+
 static void test_zero_suggested_port_uses_internal_port_on_clean_miss(void)
 {
     struct in6_addr internal, peer, suggested;
@@ -1212,6 +1253,7 @@ int main(void)
     test_unsupported_conntrack_family_is_rejected();
     test_zero_conntrack_external_port_fails_closed();
     test_unspecified_conntrack_external_address_fails_closed();
+    test_non_unicast_conntrack_external_address_is_rejected_before_flowp_mutation();
     test_zero_suggested_port_uses_internal_port_on_clean_miss();
     puts("MiniUPnP production PCP PEER conntrack endpoint integration: PASS");
     return 0;

@@ -888,6 +888,18 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 		errno = EAFNOSUPPORT;
 		return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
 	}
+	/*
+	 * Validate the selected external endpoint before installing FlowP state.
+	 * The backend repeats this check for direct callers, but deferring it
+	 * until add_peer_redirect_rule2() would require a compensating FlowP
+	 * rollback and could leave stale DSCP rules if that rollback also failed.
+	 */
+	if (!miniupnpd_pcp_peer_ipv4_address_is_usable(
+		    ((struct sockaddr_in *)&extip)->sin_addr.s_addr)) {
+		syslog(LOG_ERR, "PCP PEER: invalid IPv4 external address");
+		errno = EADDRNOTAVAIL;
+		return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
+	}
 
 	/* Format only after the conntrack result has selected the external IP. */
 	inet_satop((struct sockaddr*)&extip, extip_s, sizeof(extip_s));

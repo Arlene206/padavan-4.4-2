@@ -1,3 +1,12 @@
+## 2026-12-24 — Validate PCP PEER external endpoint before FlowP mutation
+
+- Base main: `2b6e49b596da3261f8f6622e0d6234e777b33d60`. The exact-parent MiniUPnP config run `51519436474` was still running at the last status check; the older config run on `a8a452581b414a13d06e94cbe87b6b83676c8494` exposed and then repaired stale workflow assertions. A later source checker count failure was fixed at `2b6e49b596da3261f8f6622e0d6234e777b33d60`.
+- `CreatePCPPeer_NAT()` validated the internal and remote IPv4 addresses before mutation, but validated the selected external IPv4 address only inside the backend `add_peer_redirect_rule2()`. With PCP FlowP enabled, both DSCP directions were installed before that final backend check. If the invalid external address caused SNAT rejection and the compensating FlowP rollback also failed, stale FlowP rules could remain.
+- Add the shared IPv4 unicast preflight immediately after external endpoint selection and before formatting/FlowP setup. Add production-function integration coverage for 0/8, loopback, multicast, reserved and limited-broadcast conntrack endpoints; require no FlowP, SNAT or rollback calls. Extend the source checker to enforce this ordering.
+- This is a bounded PCP PEER hardening slice; exact-SHA Actions must validate the code and sanitizer harness. No firmware build or router runtime is claimed.
+
+---
+
 ## 2026-12-23 — Update redirect-description checker for PEER metadata separation
 
 - Exact-SHA MiniUPnP config run `51507367753` confirmed the old redirect-description source contract still required PCP PEER additions to call the MAP `prepare_redirect_desc()`/ `publish_redirect_desc()` list. That assumption is now intentionally false: PEER adds allocate and publish a separate full-tuple metadata record before SNAT mutation.
