@@ -15,7 +15,6 @@ struct fake_channel {
     int send_eintr_once;
     int recv_eintr_once;
     int send_zero;
-    int recv_eof;
 };
 
 static struct fake_channel channel;
@@ -62,8 +61,10 @@ fake_recv(int fd, void *buffer, size_t length, int flags)
         errno = EINTR;
         return -1;
     }
-    if (channel.recv_eof)
-        return 0;
+    /*
+     * Drain buffered bytes even when EOF is scheduled. This lets the
+     * partial-message test observe a truncated frame followed by EOF.
+     */
     available = channel.length - channel.position;
     if (available == 0)
         return 0;
@@ -113,7 +114,6 @@ test_eof_and_partial_eof_fail_closed(void)
     int error_number = 0;
 
     reset_channel();
-    channel.recv_eof = 1;
     errno = 0;
     assert(skipd_daemon_receive_message(
         7, &status, &error_number, fake_recv) == -1);
