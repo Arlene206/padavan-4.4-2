@@ -1,3 +1,12 @@
+## 2026-12-24 — Keep mock PID 1 stat fixtures valid after zero-generation checks
+
+- The exact-SHA shared process lifecycle run for `f3438936235b18e7c2c871e49f99e958aab2711f` passed the new SmartDNS zero-generation regression but failed the shared shell process test at its first confirmed-ABSENT assertion.
+- Root cause was test data, not the new process parser: all three fake PID 1 stat records had extra numeric fields, placing `0` in the Linux `/proc/PID/stat` start_time position and `100` one field later. The stricter parser correctly classified that invalid baseline record as UNKNOWN, so absence could not be proven.
+- Rewrite all three PID 1 fixtures to the canonical field count, with field 22 set to a nonzero generation. Keep production fail-closed logic unchanged.
+- Parent main `f3438936235b18e7c2c871e49f99e958aab2711f`; rerun exact-SHA process lifecycle regression.
+
+---
+
 ## 2026-12-24 — Reject zero SmartDNS process-generation tokens
 
 - The SmartDNS-specific `smartdns_read_process_start_time()` parser still accepted `/proc/PID/stat` field 22 when it was all zero. Unlike the shared shell/C inventory parsers and Ralink IAPPD parser, this private reader only checked that the field was decimal, allowing an unusable generation sentinel to enter SmartDNS PID-scoped signal snapshots.

@@ -118,7 +118,7 @@ export PL_TERM_STATE PL_KILL_STATE PL_TERM_STATUS PL_KILL_STATUS PL_SLEEP_STATUS
 # A complete fake procfs namespace must contain a numeric PID entry even when
 # the target daemon is absent. Keep init present for the baseline ABSENT tests.
 mkdir -p "$PL_PROC_ROOT/1"
-printf '%s\n' '1 (init) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100' > "$PL_PROC_ROOT/1/stat"
+printf '%s\n' '1 (init) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 100' > "$PL_PROC_ROOT/1/stat"
 pl_test_write_process_stat() {
     pl_test_stat_pid="$1"; pl_test_stat_comm="$2"; pl_test_stat_start="$3"
     mkdir -p "$PL_PROC_ROOT/$pl_test_stat_pid"
@@ -505,7 +505,7 @@ rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456" "$PL_PROC_ROOT/654"
 # Model a complete /proc root, including init with an empty cmdline.
 mkdir -p "$PL_PROC_ROOT/1"
 : > "$PL_PROC_ROOT/1/cmdline"
-printf '%s\n' '1 (init) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100' > "$PL_PROC_ROOT/1/stat"
+printf '%s\n' '1 (init) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 100' > "$PL_PROC_ROOT/1/stat"
 
 # A zero start-time token is not a usable process generation. The pgrep
 # fallback must return UNKNOWN even when the command line itself matches.
@@ -539,7 +539,7 @@ rm -rf "$PL_PROC_ROOT/$PL_TEST_CALLER_PID"
 if [ "$PL_TEST_CALLER_PID" = 1 ]; then
     mkdir -p "$PL_PROC_ROOT/1"
     : > "$PL_PROC_ROOT/1/cmdline"
-    printf '%s\n' '1 (init) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100' > "$PL_PROC_ROOT/1/stat"
+    printf '%s\n' '1 (init) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 100' > "$PL_PROC_ROOT/1/stat"
 fi
 echo "procfs fallback excludes its own caller PID: PASS"
 
