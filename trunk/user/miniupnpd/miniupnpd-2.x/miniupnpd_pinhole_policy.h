@@ -186,6 +186,27 @@ miniupnpd_pinhole_format_ipv6(char *destination, int capacity,
 	return 0;
 }
 
+/*
+ * PCP MAP has no remote-host/port filter. The pinhole backend formats its
+ * stored wildcard IPv6 source as "::"; only that zero address plus port zero
+ * is equivalent to an unrestricted PCP MAP pinhole. Invalid text fails closed.
+ */
+static inline int
+miniupnpd_pinhole_remote_endpoint_is_unrestricted(const char *remote_host,
+                                                   unsigned short remote_port)
+{
+	struct in6_addr parsed;
+
+	if (remote_port != 0)
+		return 0;
+	if (!remote_host || remote_host[0] == '\0' ||
+	    strcmp(remote_host, "*") == 0)
+		return 1;
+	if (inet_pton(AF_INET6, remote_host, &parsed) != 1)
+		return 0;
+	return IN6_IS_ADDR_UNSPECIFIED(&parsed);
+}
+
 /* A registry entry may outlive its firewall rule; absent counters are zero. */
 static inline void
 miniupnpd_pinhole_reset_counters(u_int64_t *packets, u_int64_t *bytes)

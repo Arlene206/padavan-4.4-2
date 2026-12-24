@@ -20,6 +20,7 @@ C_PRELUDE = r"""
 #include <stdio.h>
 #include <string.h>
 #include <syslog.h>
+#include "miniupnpd_pinhole_policy.h"
 
 #define ENABLE_UPNPPINHOLE 1
 #define PCP_SUCCESS 0
@@ -52,8 +53,16 @@ static int mock_redirect_lookup_calls;
 static int mock_redirect_delete_calls;
 static unsigned short mock_redirect_internal_port = 8080;
 static char mock_redirect_desc[64] = "PCP MAP nonce";
+static char mock_redirect_remote_host[INET_ADDRSTRLEN];
+static int mock_redirect_second_result = -1;
+static unsigned short mock_redirect_second_internal_port = 8080;
+static unsigned short mock_redirect_second_external_port = 40001;
+static char mock_redirect_second_desc[64] = "PCP MAP nonce";
+static char mock_redirect_second_remote_host[INET_ADDRSTRLEN];
+static unsigned short mock_redirect_deleted_port;
 
 static int mock_pinhole_uid = -1;
+static int mock_pinhole_second_uid = -1;
 static int mock_pinhole_info_result;
 static int mock_pinhole_delete_result;
 static int mock_pinhole_uid_calls;
@@ -61,6 +70,13 @@ static int mock_pinhole_info_calls;
 static int mock_pinhole_delete_calls;
 static unsigned short mock_pinhole_internal_port = 8080;
 static char mock_pinhole_desc[64] = "PCP MAP nonce";
+static char mock_pinhole_remote_address[INET6_ADDRSTRLEN] = "::";
+static unsigned short mock_pinhole_remote_port;
+static unsigned short mock_pinhole_second_internal_port = 8080;
+static char mock_pinhole_second_desc[64] = "PCP MAP nonce";
+static char mock_pinhole_second_remote_address[INET6_ADDRSTRLEN] = "::";
+static unsigned short mock_pinhole_second_remote_port;
+static unsigned short mock_pinhole_deleted_uid;
 
 static const char *use_ext_ip_addr;
 static const char *ext_if_name;
@@ -105,40 +121,44 @@ int get_redirect_rule_by_index(int index, int flags,
                                char *remote_host, int remote_host_len,
                                unsigned int *timestamp, int arg1, int arg2)
 {
-    (void)flags;
-    (void)remote_host;
-    (void)remote_host_len;
-    (void)arg1;
-    (void)arg2;
+    int result;
+    const char *row_remote_host;
+    (void)flags; (void)arg1; (void)arg2;
     ++mock_redirect_lookup_calls;
-    if (index > 0)
-        return -1;
-    errno = mock_redirect_errno;
-    if (mock_redirect_result >= 0) {
-        *external_port = 40000;
-        snprintf(internal_address, (size_t)internal_address_len, "192.0.2.10");
-        *internal_port = mock_redirect_internal_port;
-        *protocol = IPPROTO_TCP;
-        snprintf(description, (size_t)description_len, "%s", mock_redirect_desc);
-        *timestamp = 123;
+    if (index > 1) return -1;
+    result = index == 0 ? mock_redirect_result : mock_redirect_second_result;
+    row_remote_host = index == 0 ? mock_redirect_remote_host : mock_redirect_second_remote_host;
+    if (result < 0) {
+        errno = index == 0 ? mock_redirect_errno : 0;
+        return result;
     }
-    return mock_redirect_result;
+    *external_port = index == 0 ? 40000 : mock_redirect_second_external_port;
+    *internal_port = index == 0 ? mock_redirect_internal_port : mock_redirect_second_internal_port;
+    snprintf(description, (size_t)description_len, "%s",
+             index == 0 ? mock_redirect_desc : mock_redirect_second_desc);
+    snprintf(internal_address, (size_t)internal_address_len, "192.0.2.10");
+    *protocol = IPPROTO_TCP;
+    if (remote_host && remote_host_len > 0)
+        snprintf(remote_host, (size_t)remote_host_len, "%s", row_remote_host);
+    *timestamp = 123;
+    return result;
 }
 
 int _upnp_delete_redir(unsigned short external_port, int protocol)
 {
-    assert(external_port == 40000);
+    assert(external_port == 40000 || external_port == 40001);
     assert(protocol == IPPROTO_TCP);
     ++mock_redirect_delete_calls;
+    mock_redirect_deleted_port = external_port;
     return mock_redirect_delete_result;
 }
 
 int upnp_get_pinhole_uid_by_index(int index)
 {
     ++mock_pinhole_uid_calls;
-    if (index > 0)
-        return -1;
-    return mock_pinhole_uid;
+    if (index == 0) return mock_pinhole_uid;
+    if (index == 1) return mock_pinhole_second_uid;
+    return -1;
 }
 
 int upnp_get_pinhole_info(unsigned short uid,
@@ -149,26 +169,30 @@ int upnp_get_pinhole_info(unsigned short uid,
                           char *description, int description_len,
                           unsigned int *lease_time, unsigned int *packets)
 {
-    (void)remote_address;
-    (void)remote_address_len;
-    (void)remote_port;
+    const char *row_remote_address = uid == 7 ? mock_pinhole_remote_address : mock_pinhole_second_remote_address;
+    const char *row_description = uid == 7 ? mock_pinhole_desc : mock_pinhole_second_desc;
+    unsigned short row_remote_port = uid == 7 ? mock_pinhole_remote_port : mock_pinhole_second_remote_port;
+    unsigned short row_internal_port = uid == 7 ? mock_pinhole_internal_port : mock_pinhole_second_internal_port;
     (void)packets;
-    assert(uid == 7);
+    assert(uid == 7 || uid == 8);
     ++mock_pinhole_info_calls;
-    if (mock_pinhole_info_result < 0)
-        return mock_pinhole_info_result;
+    if (mock_pinhole_info_result < 0) return mock_pinhole_info_result;
+    if (remote_address && remote_address_len > 0 && remote_address[0] != '\0')
+        snprintf(remote_address, (size_t)remote_address_len, "%s", row_remote_address);
+    if (remote_port) *remote_port = row_remote_port;
     snprintf(internal_address, (size_t)internal_address_len, "192.0.2.10");
-    *internal_port = mock_pinhole_internal_port;
+    *internal_port = row_internal_port;
     *protocol = IPPROTO_TCP;
-    snprintf(description, (size_t)description_len, "%s", mock_pinhole_desc);
+    snprintf(description, (size_t)description_len, "%s", row_description);
     *lease_time = 123;
     return mock_pinhole_info_result;
 }
 
 int upnp_delete_inboundpinhole(unsigned short uid)
 {
-    assert(uid == 7);
+    assert(uid == 7 || uid == 8);
     ++mock_pinhole_delete_calls;
+    mock_pinhole_deleted_uid = uid;
     return mock_pinhole_delete_result;
 }
 
@@ -181,7 +205,15 @@ static void reset_mocks(void)
     mock_redirect_delete_calls = 0;
     mock_redirect_internal_port = 8080;
     strcpy(mock_redirect_desc, "PCP MAP nonce");
+    mock_redirect_remote_host[0] = '\0';
+    mock_redirect_second_result = -1;
+    mock_redirect_second_internal_port = 8080;
+    mock_redirect_second_external_port = 40001;
+    strcpy(mock_redirect_second_desc, "PCP MAP nonce");
+    mock_redirect_second_remote_host[0] = '\0';
+    mock_redirect_deleted_port = 0;
     mock_pinhole_uid = -1;
+    mock_pinhole_second_uid = -1;
     mock_pinhole_info_result = 0;
     mock_pinhole_delete_result = 0;
     mock_pinhole_uid_calls = 0;
@@ -189,6 +221,13 @@ static void reset_mocks(void)
     mock_pinhole_delete_calls = 0;
     mock_pinhole_internal_port = 8080;
     strcpy(mock_pinhole_desc, "PCP MAP nonce");
+    strcpy(mock_pinhole_remote_address, "::");
+    mock_pinhole_remote_port = 0;
+    mock_pinhole_second_internal_port = 8080;
+    strcpy(mock_pinhole_second_desc, "PCP MAP nonce");
+    strcpy(mock_pinhole_second_remote_address, "::");
+    mock_pinhole_second_remote_port = 0;
+    mock_pinhole_deleted_uid = 0;
     use_ext_ip_addr = NULL;
     ext_if_name = NULL;
     mock_getifaddr_calls = 0;
@@ -363,6 +402,36 @@ static void test_nat_backend_error_stays_failure(void)
     assert(mock_redirect_delete_calls == 0);
 }
 
+static void test_nat_filtered_mapping_is_not_a_pcp_delete_candidate(void)
+{
+    pcp_info_t info;
+    reset_mocks(); init_info(&info, 0);
+    mock_redirect_result = 0;
+    strcpy(mock_redirect_remote_host, "198.51.100.24");
+    strcpy(mock_redirect_desc, "IGD filtered mapping");
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_redirect_lookup_calls == 2);
+    assert(mock_redirect_delete_calls == 0);
+}
+
+static void test_nat_filtered_mapping_does_not_block_later_owned_wildcard(void)
+{
+    pcp_info_t info;
+    reset_mocks(); init_info(&info, 0);
+    mock_redirect_result = 0;
+    strcpy(mock_redirect_remote_host, "198.51.100.24");
+    strcpy(mock_redirect_desc, "IGD filtered mapping");
+    mock_redirect_second_result = 0;
+    strcpy(mock_redirect_second_remote_host, "0.0.0.0");
+    strcpy(mock_redirect_second_desc, "PCP MAP nonce");
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_redirect_lookup_calls == 3);
+    assert(mock_redirect_delete_calls == 1);
+    assert(mock_redirect_deleted_port == 40001);
+}
+
 static void test_nat_wrong_nonce_stays_not_authorized(void)
 {
     pcp_info_t info;
@@ -500,6 +569,50 @@ static void test_firewall_info_error_stays_failure(void)
     assert(mock_pinhole_delete_calls == 0);
 }
 
+static void test_pinhole_remote_endpoint_wildcard_policy(void)
+{
+    assert(miniupnpd_pinhole_remote_endpoint_is_unrestricted(NULL, 0));
+    assert(miniupnpd_pinhole_remote_endpoint_is_unrestricted("", 0));
+    assert(miniupnpd_pinhole_remote_endpoint_is_unrestricted("*", 0));
+    assert(miniupnpd_pinhole_remote_endpoint_is_unrestricted("::", 0));
+    assert(miniupnpd_pinhole_remote_endpoint_is_unrestricted("0:0:0:0:0:0:0:0", 0));
+    assert(!miniupnpd_pinhole_remote_endpoint_is_unrestricted("2001:db8::24", 0));
+    assert(!miniupnpd_pinhole_remote_endpoint_is_unrestricted("::", 53));
+    assert(!miniupnpd_pinhole_remote_endpoint_is_unrestricted("not-ipv6", 0));
+}
+
+static void test_firewall_filtered_pinhole_does_not_block_later_owned_wildcard(void)
+{
+    pcp_info_t info;
+    reset_mocks(); init_info(&info, 1);
+    mock_pinhole_uid = 7;
+    strcpy(mock_pinhole_remote_address, "2001:db8::24");
+    strcpy(mock_pinhole_desc, "IGD filtered pinhole");
+    mock_pinhole_second_uid = 8;
+    strcpy(mock_pinhole_second_remote_address, "::");
+    strcpy(mock_pinhole_second_desc, "PCP MAP nonce");
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_pinhole_uid_calls == 3);
+    assert(mock_pinhole_info_calls == 2);
+    assert(mock_pinhole_delete_calls == 1);
+    assert(mock_pinhole_deleted_uid == 8);
+}
+
+static void test_firewall_remote_port_filtered_pinhole_is_not_deleted(void)
+{
+    pcp_info_t info;
+    reset_mocks(); init_info(&info, 1);
+    mock_pinhole_uid = 7;
+    strcpy(mock_pinhole_remote_address, "::");
+    mock_pinhole_remote_port = 53;
+    strcpy(mock_pinhole_desc, "PCP MAP nonce");
+    DeletePCPMap(&info);
+    assert(info.result_code == PCP_SUCCESS);
+    assert(mock_pinhole_info_calls == 1);
+    assert(mock_pinhole_delete_calls == 0);
+}
+
 static void test_firewall_wrong_nonce_stays_not_authorized(void)
 {
     pcp_info_t info;
@@ -560,6 +673,8 @@ int main(void)
     test_nat_wildcard_delete_ignores_other_mapping_nonce();
     test_nat_backend_error_stays_failure();
     test_nat_wrong_nonce_stays_not_authorized();
+    test_nat_filtered_mapping_is_not_a_pcp_delete_candidate();
+    test_nat_filtered_mapping_does_not_block_later_owned_wildcard();
     test_nat_delete_failure_stays_failure();
     test_nat_existing_mapping_is_deleted();
     test_firewall_missing_mapping_is_success();
@@ -569,6 +684,9 @@ int main(void)
     test_firewall_wildcard_delete_matches_only_wildcard_pinhole();
     test_firewall_wildcard_delete_ignores_other_pinhole_nonce();
     test_firewall_info_error_stays_failure();
+    test_pinhole_remote_endpoint_wildcard_policy();
+    test_firewall_filtered_pinhole_does_not_block_later_owned_wildcard();
+    test_firewall_remote_port_filtered_pinhole_is_not_deleted();
     test_firewall_wrong_nonce_stays_not_authorized();
     test_firewall_delete_failure_stays_failure();
     test_firewall_delete_missing_rule_is_success();
@@ -598,6 +716,16 @@ def assert_firewall_delete_log_port_is_initialized() -> None:
     assert assignment >= lookup, (
         "IPv6 PCP MAP deletion must initialize eport2 before the shared success log"
     )
+    nat_lookup = body.index("get_redirect_rule_by_index(")
+    nat_filter = body.index("miniupnpd_redirect_remote_host_is_unrestricted(rhost2)")
+    nat_tuple = body.index("strcmp(iaddr2, pcp_msg_info->mapped_str)", nat_filter)
+    assert nat_lookup < nat_filter < nat_tuple
+    fw_lookup = body.index("upnp_get_pinhole_info(")
+    fw_filter = body.index("miniupnpd_pinhole_remote_endpoint_is_unrestricted(")
+    fw_tuple = body.index("strcmp(iaddr2, pcp_msg_info->mapped_str)", fw_filter)
+    assert fw_lookup < fw_filter < fw_tuple
+    assert "remote_address[0] = '?';" in body
+    assert "unsigned short remote_port = 0xffff;" in body
 
 
 def main() -> None:

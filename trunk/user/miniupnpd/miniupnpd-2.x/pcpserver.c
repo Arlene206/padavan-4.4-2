@@ -88,6 +88,7 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "miniupnpd_lease_time_policy.h"
 #ifdef ENABLE_UPNPPINHOLE
 #include "upnppinhole.h"
+#include "miniupnpd_pinhole_policy.h"
 #endif /* ENABLE_UPNPPINHOLE */
 
 
@@ -1483,6 +1484,7 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 	int index;
 	unsigned short eport2, iport2;
 	char iaddr2[INET6_ADDRSTRLEN];
+	char rhost2[INET_ADDRSTRLEN];
 	int proto2;
 	char desc[64];
 	unsigned int timestamp;
@@ -1495,12 +1497,13 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 		for (index = 0; ; index++) {
 			int lookup_result;
 			desc[0] = '\0';
+			rhost2[0] = '\0';
 			errno = 0;
 			lookup_result = get_redirect_rule_by_index(index, 0,
 						  &eport2, iaddr2, sizeof(iaddr2),
 						  &iport2, &proto2,
 						  desc, sizeof(desc),
-						  0, 0, &timestamp, 0, 0);
+						  rhost2, sizeof(rhost2), &timestamp, 0, 0);
 			if (lookup_result < 0) {
 				if (miniupnpd_redirect_query_is_backend_error(lookup_result, errno)) {
 					syslog(LOG_ERR, "PCP delete: failed to read mapping table: %s",
@@ -1510,6 +1513,9 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 				}
 				break;
 			}
+			/* Filtered redirects are not PCP MAP wildcard mappings. */
+			if (!miniupnpd_redirect_remote_host_is_unrestricted(rhost2))
+				continue;
 			if (0 == strcmp(iaddr2, pcp_msg_info->mapped_str) &&
 			    proto2 == proto && iport2 == iport) {
 				mapping_found = 1;
@@ -1539,17 +1545,27 @@ static void DeletePCPMap(pcp_info_t *pcp_msg_info)
 			if (uid < 0)
 				break;
 			desc[0] = '\0';
-			if (upnp_get_pinhole_info((unsigned short)uid,
-					  NULL, 0, NULL,
-					  iaddr2, sizeof(iaddr2), &iport2,
-					  &proto2, desc, sizeof(desc),
-					  &timestamp, NULL) < 0) {
+			{
+				char remote_address[INET6_ADDRSTRLEN];
+				unsigned short remote_port = 0xffff;
+
+				/* Non-empty invalid sentinel requests a populated output. */
+				remote_address[0] = '?';
+				if (upnp_get_pinhole_info((unsigned short)uid,
+						  remote_address, sizeof(remote_address), &remote_port,
+						  iaddr2, sizeof(iaddr2), &iport2,
+						  &proto2, desc, sizeof(desc),
+						  &timestamp, NULL) < 0) {
 				int lookup_errno = errno ? errno : EIO;
 				errno = lookup_errno;
 				syslog(LOG_ERR, "PCP delete: failed to inspect pinhole %d: %s",
 				       uid, strerror(lookup_errno));
-				pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
-				return;
+					pcp_msg_info->result_code = PCP_ERR_NO_RESOURCES;
+					return;
+				}
+				if (!miniupnpd_pinhole_remote_endpoint_is_unrestricted(
+					    remote_address, remote_port))
+					continue;
 			}
 			if (0 == strcmp(iaddr2, pcp_msg_info->mapped_str) &&
 			    proto2 == proto && iport2 == iport) {
