@@ -80,9 +80,19 @@ reset() {
   export TEST_SYNC=0 TEST_PPP_NUM=2 TEST_VLAN_ENABLE=0 TEST_VLAN_ID=35
   export TEST_USER=normal-user TEST_PASS=normal-pass TEST_MTU=1492 TEST_MRU=1492
 }
-run() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked; RC=$?; set -e; }
+run() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 1; RC=$?; set -e; }
 run_cleanup() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked --cleanup; RC=$?; set -e; }
-run_with_path() { set +e; env PATH="$1" /bin/sh "$RUN_SCRIPT" --rc-lifecycle-locked; RC=$?; set -e; }
+run_with_path() { set +e; env PATH="$1" /bin/sh "$RUN_SCRIPT" --rc-lifecycle-locked 1; RC=$?; set -e; }
+run_missing_generation() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked; RC=$?; set -e; }
+run_invalid_generation() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked 01; RC=$?; set -e; }
+
+reset; run_missing_generation
+[ "$RC" -ne 0 ] || fail "startup accepted a missing PPP callback generation"
+[ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "missing callback generation reached side effects"
+reset; run_invalid_generation
+[ "$RC" -eq 2 ] || fail "startup accepted a non-canonical callback generation"
+[ ! -s "$LOG" ] && [ ! -s "$NVRAM_LOG" ] || fail "invalid callback generation reached side effects"
+echo 'PPPoE-MWAN enforces callback generation argument before side effects: PASS'
 
 reset; run
 [ "$RC" -eq 0 ] || fail "normal start status $RC"
@@ -90,6 +100,8 @@ reset; run
 [ -f "$OPTIONS/options.wan0" ] && [ -f "$OPTIONS/options.wan1" ] || fail "per-session files missing"
 [ "$(stat -c '%a' "$OPTIONS/options.wan0")" = 600 ] || fail "options.wan0 mode not 0600"
 [ "$(stat -c '%a' "$OPTIONS/options.wan1")" = 600 ] || fail "options.wan1 mode not 0600"
+grep -Fqx 'ipparam 1' "$OPTIONS/options.wan0" || fail "options.wan0 callback generation missing"
+grep -Fqx 'ipparam 1' "$OPTIONS/options.wan1" || fail "options.wan1 callback generation missing"
 grep -Fqx "user 'normal-user'" "$OPTIONS/options.wan0" || fail "username quoting missing"
 grep -Fqx "password 'normal-pass'" "$OPTIONS/options.wan0" || fail "password quoting missing"
 [ "$(grep -c '^pppd file ' "$LOG")" -eq 2 ] || fail "expected two PPPD launches"
@@ -236,6 +248,7 @@ reset; export TEST_SYNC=1 TEST_PPP_NUM=1; run
 [ "$RC" -eq 0 ] || fail "sync PPP status $RC"
 grep -Fqx 'syncppp 1' "$OPTIONS/options.wan0" || fail "syncppp option missing"
 grep -Fqx 'linkname wan0' "$OPTIONS/options.wan0" || fail "linkname mismatch"
+grep -Fqx 'ipparam 1' "$OPTIONS/options.wan0" || fail "sync PPP callback generation missing"
 echo 'PPPoE-MWAN sync mode keeps per-session link identity: PASS'
 
 reset

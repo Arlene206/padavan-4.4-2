@@ -3,10 +3,11 @@
 # This helper is an RC-internal continuation: the caller owns the shared VPN
 # lifecycle barrier and has already stopped PPPD with a checked postcondition.
 MWAN_CLEANUP_ONLY=0
-if [ "$#" -eq 1 ] && [ "$1" = "--rc-lifecycle-locked" ]; then
-	:
-elif [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--cleanup" ]; then
+MWAN_CALLBACK_GENERATION=
+if [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--cleanup" ]; then
 	MWAN_CLEANUP_ONLY=1
+elif [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ]; then
+	MWAN_CALLBACK_GENERATION="$2"
 else
 	logger -t "MWAN" "refusing direct launch; use the RC WAN PPP lifecycle path"
 	exit 1
@@ -43,6 +44,19 @@ mwan_uint_normalize() {
 	[ -n "$mwan_value" ] || mwan_value=0
 	printf '%s' "$mwan_value"
 }
+
+# Every PPP link must carry the generation selected by the RC lifecycle
+# transaction so ip-up/ip-down callbacks can reject stale sessions.
+if [ "$MWAN_CLEANUP_ONLY" -eq 0 ]; then
+	if MWAN_GENERATION_NORMALIZED="$(mwan_uint_normalize "$MWAN_CALLBACK_GENERATION" 20)" &&
+	   [ "$MWAN_GENERATION_NORMALIZED" = "$MWAN_CALLBACK_GENERATION" ] &&
+	   [ "$MWAN_GENERATION_NORMALIZED" != 0 ]; then
+		:
+	else
+		mwan_die 2 "invalid PPP callback generation"
+	fi
+fi
+
 mwan_mtu_normalize() {
 	mwan_value="$1"
 	case "$mwan_value" in ''|*[!0-9]*) printf '1492'; return 0;; esac
@@ -353,6 +367,7 @@ while [ "$i" -le "$PPP_COUNT" ]; do
 		printf 'usepeerdns\ndefault-asyncmap\nnopcomp\nnoaccomp\nnovj\nnobsdcomp\nnodeflate\nnomppe\nnomppc\n' || exit 1
 		printf 'lcp-echo-interval 20\nlcp-echo-failure 6\nminunit 0\n' || exit 1
 		printf 'linkname wan%s\nktune\n' "$count" || exit 1
+		printf 'ipparam %s\n' "$MWAN_CALLBACK_GENERATION" || exit 1
 	) > "$options_tmp"; then :; else
 		mwan_rc=$?
 		rm -f "$options_tmp"

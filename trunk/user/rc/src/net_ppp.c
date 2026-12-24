@@ -1751,7 +1751,8 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 		}
 	} else {
 		if (launch_mode->multiwan_enabled)
-			launch_status = eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked");
+			launch_status = eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked",
+				      callback_generation_text);
 		else
 			launch_status = eval("/usr/sbin/pppd", "file", options);
 	}

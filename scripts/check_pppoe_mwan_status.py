@@ -303,7 +303,8 @@ require(
     and "PPPoE-MWAN preserves first PPPD launch failure after later success: PASS" in MWAN_TEST
     and "PPPoE-MWAN unlinks stale credential symlinks without following targets before replacement: PASS" in MWAN_TEST
     and "PPPoE-MWAN fails closed on stale non-regular credential paths before creating interfaces or launching PPPD: PASS" in MWAN_TEST
-    and "PPPoE-MWAN credential cleanup refuses non-regular paths and continues independent removals: PASS" in MWAN_TEST,
+    and "PPPoE-MWAN credential cleanup refuses non-regular paths and continues independent removals: PASS" in MWAN_TEST
+    and "PPPoE-MWAN enforces callback generation argument before side effects: PASS" in MWAN_TEST,
     "multi-WAN regression must cover credential escaping/injection, partial launch and symlink paths",
 )
 
@@ -329,6 +330,23 @@ require(
 )
 
 ppp_launch = function_body(PPP, "launch_wan_pppd_locked(int unit, int wan_proto,")
+ppp_launch_compact = "".join(ppp_launch.split())
+require(
+    'eval("/usr/bin/mwan.sh","--rc-lifecycle-locked",callback_generation_text)' in ppp_launch_compact
+    and 'fprintf(fp, "ipparam %s\\n", callback_generation_text)' in ppp_launch,
+    "multi-WAN launcher must pass the current callback generation into the shell helper",
+)
+require(
+    'MWAN_CALLBACK_GENERATION="$2"' in MWAN
+    and 'mwan_uint_normalize "$MWAN_CALLBACK_GENERATION" 20' in MWAN
+    and "printf 'ipparam %s\\n' \"$MWAN_CALLBACK_GENERATION\" || exit 1" in MWAN
+    and "grep -Fqx 'ipparam 1'" in MWAN_TEST
+    and "run_missing_generation()" in MWAN_TEST
+    and "run_invalid_generation()" in MWAN_TEST
+    and "PPPoE-MWAN enforces callback generation argument before side effects: PASS" in MWAN_TEST,
+    "every PPPoE-MWAN link must publish a validated ipparam callback generation",
+)
+
 launch_failure_start = ppp_launch.index("if (launch_status != 0)")
 launch_failure_open = ppp_launch.index("{", launch_failure_start)
 launch_failure, _ = braced_body(ppp_launch, launch_failure_open)
