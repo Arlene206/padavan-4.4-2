@@ -1203,10 +1203,11 @@ jobs:
           recheck = identity_helper.index("recheck_result = process_pidfile_read(")
           decision = identity_helper.index("process_pidfile_missing_snapshot_result(", recheck)
           assert scan >= 0 and recheck < decision
-          batch_start = pidfile.index("enum process_presence\nprocess_pidfile_read_identity_set(")
-          batch_end = pidfile.index("\nstatic int\nprocess_pidfile_write_all(", batch_start)
+          batch_start = pidfile.index("static enum process_presence\nprocess_pidfile_read_identity_set_internal(")
+          batch_end = pidfile.index("\nenum process_presence\nprocess_pidfile_read_identity_set(", batch_start)
           batch = pidfile[batch_start:batch_end]
           assert batch.count("process_inventory_scan(process_name, &snapshot);") == 1
+          assert "process_inventory_scan_with_ops(" in batch
           assert "process_pidfile_read_identity_from_snapshot(" in batch
           assert "process_pidfile_read_identity_set(" in pidfile_header
           assert "inventory_state == PROCESS_PRESENCE_RUNNING" in pidfile_header
