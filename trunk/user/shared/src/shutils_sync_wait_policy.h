@@ -116,7 +116,9 @@ typedef int (*shutils_sync_kill_fn)(pid_t, int, void *);
  * A synchronous _eval() child runs in a private session when it is the
  * process-group leader. If unrelated signals exhaust the bounded wait budget,
  * terminate that group; if it is not a leader, signal only the exact child.
- * Collect the exact child before the caller restores SIGCHLD.
+ * Collect the exact child before restoring SIGCHLD when possible. If repeated
+ * interruptions exhaust the bounded cleanup wait, return EINTR so the caller
+ * can restore SIGCHLD and let PID 1's normal reaper collect the child.
  */
 static inline int
 shutils_sync_wait_cancel_child_with_ops(
