@@ -1,3 +1,13 @@
+## 2026-12-24 — Gate SkipDBv2 daemon success on child readiness
+
+- Reworked `skipd_daemonize()` into a parent/child socketpair handshake. The child now reports readiness only after session creation, working-directory and stdio setup; `skipd.c` then runs `ev_loop_fork()` before sending that ready message. The parent writes the PID file only after receiving ready, and returns success only after the child acknowledges PID publication.
+- Failure paths preserve the child setup errno, close the handshake channel, wait/reap the exact child, remove only the PID-file inode created/opened by this startup attempt, and release SkipDB/socket resources through the main failure cleanup path.
+- Added a strict message protocol with full-write/full-read loops, EINTR retries, short-I/O handling, EOF/protocol validation, and a GNU C regression. CI explicitly builds/runs the regression and runs a source-order checker.
+- Reachable source commit: `not resolved`; source-SHA SkipDBv2 Actions: **NOT FOUND** (no run returned). Workflow checker follow-up: `not resolved`; exact-SHA Actions: **NOT FOUND** (no run returned).
+- Firmware build and physical-router validation are not claimed. Handoff parent before this documentation update: `688fce8f09011b541be56192c1281d166dbb759c`.
+
+---
+
 ## 2026-12-24 — Bind XUPnPD restart PID files to process generation
 
 - XUPnPD restart helper previously relied on numeric PID identity, allowing a stale PID file to become ambiguous after PID reuse. Commit `2e70cb8f92bd50f23e3083d969b8bd9b31b046fe` changes PID files to contain PID plus `/proc/<pid>/stat` start time, publishes them with O_EXCL, and requires an exact generation match before stale cleanup/restart. The focused GNU++98 ASan/UBSan regression `51574361953` PASS.

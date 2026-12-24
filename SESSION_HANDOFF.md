@@ -6,6 +6,18 @@ Updated: 2026-12-24
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head Actions before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
 
+## Latest checkpoint — SkipDBv2 daemon readiness
+
+- Main branch at checkpoint start: `688fce8f09011b541be56192c1281d166dbb759c`.
+- Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- SkipDBv2 source readiness handshake present on main: **yes**.
+- Source task commit: `not found in reachable commit search`.
+- Source task exact-SHA SkipDBv2 Actions: **NOT FOUND** (run IDs: none returned).
+- CI/workflow checker follow-up commit: `not found in reachable commit search`; exact-SHA SkipDBv2 Actions: **NOT FOUND** (run IDs: none returned).
+- No full firmware build or physical-device validation is claimed for this SkipDBv2 change.
+
+The change changes daemon startup from parent-immediate success to a bidirectional socketpair readiness handshake. The child reports success only after setsid/chdir/stdio setup and libev post-fork reinitialization; the parent publishes the PID file only after receiving that readiness message and exits successfully only after the child acknowledges the PID-file publication. Startup failures return to the existing process cleanup path, and parent-side failure reaps the exact child. A GNU C regression exercises partial I/O, EINTR, protocol validation, and premature EOF; the workflow runs the regression and a source-order checker.
+
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
@@ -54,7 +66,7 @@ No latest-SHA firmware completion or physical-router validation is claimed.
 
 ## Exact first action for the next GPT
 
-Check the AI handoff documentation contract triggered by this correction. If it fails, inspect the validator output and adjust the documentation contract without touching source. If it passes, continue with the unreviewed SkipDBv2 `skipd` daemonization investigation and establish a deterministic regression before changing production behavior. Recheck `51574361812`, `51574361819` only if the actual run IDs are confirmed (the process lifecycle run is `51574361918`), and XY-C1 `51574361841` opportunistically; do not wait on PENDING CI.
+Fetch the live `main` and frozen-backup refs; verify the exact-head Actions for the latest main commit and confirm whether the SkipDBv2 readiness and checker follow-up runs are complete. If any relevant run is still pending, continue an independent, unreviewed source task rather than waiting. Do not repeat the completed PPPD lock, rp-l2tp, ebtables, xl2tpd, XUPnPD, or SkipDBv2 daemon-readiness reviews. Continue process-control and resource-lifetime review only where a concrete defect and deterministic regression can be established.
 
 ## Commit and verification discipline
 
