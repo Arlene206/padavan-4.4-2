@@ -492,7 +492,7 @@ static void test_udp_peer_protocol_remains_supported(void)
     assert(mock_protocol == IPPROTO_UDP);
 }
 
-static void test_ipv4_conntrack_hit_replaces_suggested_address_and_port(void)
+static void test_ipv4_conntrack_hit_uses_translated_port_when_no_port_suggested(void)
 {
     struct in6_addr internal, peer, suggested;
     struct sockaddr_in *external4;
@@ -501,7 +501,7 @@ static void test_ipv4_conntrack_hit_replaces_suggested_address_and_port(void)
     set_v4mapped(&internal, "192.0.2.10");
     set_v4mapped(&peer, "198.51.100.6");
     set_v4mapped(&suggested, "203.0.113.77");
-    init_info(&info, &internal, &peer, &suggested, 32000);
+    init_info(&info, &internal, &peer, &suggested, 0);
 
     reset_mocks();
     mock_conntrack_result = 1;
@@ -523,6 +523,59 @@ static void test_ipv4_conntrack_hit_replaces_suggested_address_and_port(void)
     assert(info.ext_ip->s6_addr[11] == 0xff);
     assert(memcmp(&info.ext_ip->s6_addr[12], &external4->sin_addr,
                   sizeof(external4->sin_addr)) == 0);
+}
+
+
+
+static void test_ipv4_conntrack_hit_accepts_matching_suggested_port(void)
+{
+    struct in6_addr internal, peer, suggested;
+    struct sockaddr_in *external4;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 45678);
+
+    reset_mocks();
+    mock_conntrack_result = 1;
+    external4 = (struct sockaddr_in *)&mock_conntrack_endpoint;
+    external4->sin_family = AF_INET;
+    assert(inet_pton(AF_INET, "198.51.100.27", &external4->sin_addr) == 1);
+    external4->sin_port = htons(45678);
+
+    assert(CreatePCPPeer_NAT(&info) == PCP_SUCCESS);
+    assert(mock_add_calls == 1);
+    assert(mock_external_port == 45678);
+    assert(info.ext_port == 45678);
+}
+
+static void test_ipv4_conntrack_hit_rejects_different_suggested_port(void)
+{
+    struct in6_addr internal, peer, suggested;
+    struct sockaddr_in *external4;
+    pcp_info_t info;
+
+    set_v4mapped(&internal, "192.0.2.10");
+    set_v4mapped(&peer, "198.51.100.6");
+    set_v4mapped(&suggested, "203.0.113.77");
+    init_info(&info, &internal, &peer, &suggested, 32000);
+
+    reset_mocks();
+    mock_conntrack_result = 1;
+    external4 = (struct sockaddr_in *)&mock_conntrack_endpoint;
+    external4->sin_family = AF_INET;
+    assert(inet_pton(AF_INET, "198.51.100.27", &external4->sin_addr) == 1);
+    external4->sin_port = htons(45678);
+
+    errno = 0;
+    assert(CreatePCPPeer_NAT(&info) == PCP_ERR_CANNOT_PROVIDE_EXTERNAL);
+    assert(errno == EADDRNOTAVAIL);
+    assert(mock_conntrack_calls == 1);
+    assert(mock_add_calls == 0);
+    assert(info.ext_port == 32000);
+    assert(info.ext_ip == &suggested);
 }
 
 static void test_ipv6_internal_nat_backend_is_rejected(void)
@@ -757,7 +810,9 @@ int main(void)
     test_map_zero_peer_port_is_not_rejected();
     test_unsupported_peer_protocol_fails_before_nat_mutation();
     test_udp_peer_protocol_remains_supported();
-    test_ipv4_conntrack_hit_replaces_suggested_address_and_port();
+    test_ipv4_conntrack_hit_uses_translated_port_when_no_port_suggested();
+    test_ipv4_conntrack_hit_accepts_matching_suggested_port();
+    test_ipv4_conntrack_hit_rejects_different_suggested_port();
     test_ipv6_internal_nat_backend_is_rejected();
     test_mixed_ipv4_internal_ipv6_peer_is_rejected();
     test_ipv6_external_suggestion_on_conntrack_miss_is_rejected();

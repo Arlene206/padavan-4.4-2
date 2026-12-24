@@ -49,6 +49,17 @@ def function_body(source, signature):
 
 
 assert "DeletePCPPeer(" not in PCP
+external_address_check = function_body(
+    PCP, "static int CheckExternalAddress("
+)
+assert "miniupnpd_pcp_external_address_mismatch_requires_failure(" in external_address_check
+assert "pcp_msg_info->opcode == PCP_OPCODE_PEER" in external_address_check
+
+assert "miniupnpd_pcp_external_address_mismatch_requires_failure" in ENDPOINT_POLICY
+assert "miniupnpd_pcp_peer_external_port_mismatch" in ENDPOINT_POLICY
+assert "test_peer_external_address_suggestion_implies_prefer_failure" in ENDPOINT_TEST
+assert "test_peer_external_port_suggestion_must_match_conntrack" in ENDPOINT_TEST
+
 validator = function_body(PCP, "static int ValidatePCPMsg(")
 peer_lifetime_guard = validator[
     validator.index("#ifdef PCP_PEER"):validator.index("/* RFC 6887, section 8.2")
@@ -98,14 +109,23 @@ assert family_guard < lookup
 error_guard = peer.index("if (conntrack_result < 0)", lookup)
 reuse = peer.index("if (conntrack_result == 1)", error_guard)
 copy_endpoint = peer.index("miniupnpd_pcp_peer_copy_external_endpoint(", reuse)
+port_suggestion_check = peer.index(
+    "miniupnpd_pcp_peer_external_port_mismatch(", copy_endpoint
+)
 set_response_address = peer.index(
-    "pcp_msg_info->ext_ip = &pcp_msg_info->ext_ip_storage;", copy_endpoint
+    "pcp_msg_info->ext_ip = &pcp_msg_info->ext_ip_storage;", port_suggestion_check
 )
 select_endpoint = peer.index("extip = ret_extip;", set_response_address)
 format_endpoint = peer.index("inet_satop((struct sockaddr*)&extip,", select_endpoint)
 mutation = peer.index("add_peer_redirect_rule2(", format_endpoint)
 assert lookup < error_guard < reuse < copy_endpoint
-assert copy_endpoint < set_response_address < select_endpoint < format_endpoint < mutation
+assert copy_endpoint < port_suggestion_check < set_response_address
+assert set_response_address < select_endpoint < format_endpoint < mutation
+assert "uint16_t suggested_eport = pcp_msg_info->ext_port;" in peer
+assert "errno = EADDRNOTAVAIL;" in peer[port_suggestion_check:set_response_address]
+assert "return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;" in peer[port_suggestion_check:set_response_address]
+assert "test_ipv4_conntrack_hit_rejects_different_suggested_port();" in endpoint_runner
+assert "test_ipv4_conntrack_hit_accepts_matching_suggested_port();" in endpoint_runner
 assert "if (ret_extip.ss_family != AF_INET)" in peer
 assert "if (extip.ss_family != AF_INET)" in peer
 assert "errno = EAFNOSUPPORT;" in peer

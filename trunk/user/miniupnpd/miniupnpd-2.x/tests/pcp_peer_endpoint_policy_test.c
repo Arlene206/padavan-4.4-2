@@ -10,6 +10,23 @@
 #include "../pcp_peer_endpoint_policy.h"
 
 static void
+test_peer_external_address_suggestion_implies_prefer_failure(void)
+{
+	assert(miniupnpd_pcp_external_address_mismatch_requires_failure(0, 0) == 0);
+	assert(miniupnpd_pcp_external_address_mismatch_requires_failure(1, 0) == 1);
+	assert(miniupnpd_pcp_external_address_mismatch_requires_failure(0, 1) == 1);
+	assert(miniupnpd_pcp_external_address_mismatch_requires_failure(1, 1) == 1);
+}
+
+static void
+test_peer_external_port_suggestion_must_match_conntrack(void)
+{
+	assert(miniupnpd_pcp_peer_external_port_mismatch(0, 45678) == 0);
+	assert(miniupnpd_pcp_peer_external_port_mismatch(45678, 45678) == 0);
+	assert(miniupnpd_pcp_peer_external_port_mismatch(32000, 45678) == 1);
+}
+
+static void
 test_ipv4_conntrack_endpoint_is_mapped_for_pcp(void)
 {
 	struct sockaddr_storage source;
@@ -157,6 +174,8 @@ test_invalid_family_and_null_arguments_fail_without_output_changes(void)
 int
 main(void)
 {
+	test_peer_external_address_suggestion_implies_prefer_failure();
+	test_peer_external_port_suggestion_must_match_conntrack();
 	test_ipv4_conntrack_endpoint_is_mapped_for_pcp();
 	test_ipv6_conntrack_endpoint_is_preserved();
 	test_zero_conntrack_ports_fail_without_output_changes();

@@ -84,9 +84,7 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "miniupnpd_redirect_query_policy.h"
 #include "pcp_msg_struct.h"
 #include "pcp_packet_policy.h"
-#ifdef PCP_PEER
 #include "pcp_peer_endpoint_policy.h"
-#endif /* PCP_PEER */
 #include "miniupnpd_lease_time_policy.h"
 #ifdef ENABLE_UPNPPINHOLE
 #include "upnppinhole.h"
@@ -702,7 +700,9 @@ static int CheckExternalAddress(pcp_info_t* pcp_msg_info)
 		}
 #endif
 
-		if (pcp_msg_info->pfailure_present) {
+		if (miniupnpd_pcp_external_address_mismatch_requires_failure(
+			    pcp_msg_info->pfailure_present,
+			    pcp_msg_info->opcode == PCP_OPCODE_PEER)) {
 			pcp_msg_info->result_code = PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
 			return -1;
 		} else {
@@ -759,7 +759,8 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 	struct sockaddr_storage ret_extip;
 
 	uint8_t  proto = pcp_msg_info->protocol;
-	uint16_t eport = pcp_msg_info->ext_port;  /* public port */
+	uint16_t suggested_eport = pcp_msg_info->ext_port;
+	uint16_t eport = pcp_msg_info->ext_port;  /* selected public port */
 
 	char peerip_s[INET6_ADDRSTRLEN], extip_s[INET6_ADDRSTRLEN];
 	unsigned int timestamp;
@@ -836,6 +837,14 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 					&ret_extip, &pcp_msg_info->ext_ip_storage,
 					&eport) != 0)
 				return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
+			if (miniupnpd_pcp_peer_external_port_mismatch(
+					suggested_eport, eport)) {
+				syslog(LOG_ERR,
+				       "PCP PEER: conntrack external port %hu does not match requested port %hu",
+				       eport, suggested_eport);
+				errno = EADDRNOTAVAIL;
+				return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
+			}
 			pcp_msg_info->ext_ip = &pcp_msg_info->ext_ip_storage;
 			extip = ret_extip;
 		}

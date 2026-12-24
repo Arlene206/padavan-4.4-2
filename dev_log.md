@@ -1,3 +1,13 @@
+## 2026-12-23 — Enforce PEER's implicit PREFER_FAILURE semantics
+
+- RFC 6887 §12.1.1 treats a nonzero PEER external-address or external-port suggestion as an exact request. PEER therefore has PREFER_FAILURE semantics even though the PREFER_FAILURE option itself is not permitted in PEER. The shared external-address checker previously applied exact-match failure only when the MAP-only option flag was present, so a mismatching PEER address could be silently rewritten.
+- The shared mismatch policy now treats PEER as exact-match regardless of the option flag. When conntrack returns a translated external port, a nonzero requested PEER port must match it; a mismatch returns CANNOT_PROVIDE_EXTERNAL before publishing the translated endpoint or installing SNAT state.
+- Updated the conntrack integration test that previously encoded replacement of a nonzero requested port as success. New coverage checks wildcard suggestion, matching suggestion, and mismatching suggestion with no rule mutation. Added pure policy tests and source-contract checks for both address and port semantics.
+- RFC: https://www.rfc-editor.org/rfc/rfc6887.html#section-12.1.1
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Update PCP conntrack checker for nonce-protected IPv6 MAP tests
 
 - The exact `a398156bb91a3a64be27226f0ab60af5e496be0c` MiniUPnP config and nft callback Actions reached and passed the new IPv6 firewall MAP integration step, but the final PCP PEER conntrack static checker still required the old test name `test_udp_existing_pinhole_refresh_is_preserved()`.

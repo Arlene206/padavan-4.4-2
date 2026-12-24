@@ -8,6 +8,25 @@
 #include <netinet/in.h>
 
 /*
+ * RFC 6887 section 12.1.1: PEER implicitly requests the suggested external
+ * endpoint exactly. MAP has the same behavior only with PREFER_FAILURE.
+ */
+static inline int
+miniupnpd_pcp_external_address_mismatch_requires_failure(
+	int prefer_failure_present, int is_peer_opcode)
+{
+	return prefer_failure_present || is_peer_opcode;
+}
+
+/* A zero PEER port is a wildcard; a nonzero suggestion must be exact. */
+static inline int
+miniupnpd_pcp_peer_external_port_mismatch(uint16_t suggested_port,
+                                          uint16_t translated_port)
+{
+	return suggested_port != 0 && suggested_port != translated_port;
+}
+
+/*
  * Copy the externally translated endpoint returned by conntrack into the
  * PCP response's IPv6-form address field and host-order port. IPv4 endpoints
  * are represented on the PCP wire as IPv4-mapped IPv6 addresses.
