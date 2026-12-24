@@ -71,7 +71,7 @@ for forbidden in (
 ):
     assert forbidden not in delete, forbidden
 assert "cleanup_status = r;" in delete
-assert "miniupnpd_select_cleanup_failure_errno( r, primary_failure_errno, 0 );" in delete
+assert "miniupnpd_select_cleanup_failure_errno( r, primary_failure_errno, 0);" in delete
 
 legacy_delete = function_body(
     SOURCE,
