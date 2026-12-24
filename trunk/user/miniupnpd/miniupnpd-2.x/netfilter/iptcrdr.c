@@ -69,6 +69,7 @@
 #include "miniupnpd_redirect_desc_policy.h"
 #include "../upnpglobalvars.h"
 #include "../miniupnpd_redirect_cleanup_policy.h"
+#include "../miniupnpd_peer_metadata_policy.h"
 #include "ipt_tcp_match_policy.h"
 
 /* local functions declarations */
@@ -123,7 +124,7 @@ int init_redirect(void)
 
 void shutdown_redirect(void)
 {
-	return;
+	miniupnpd_peer_metadata_clear(&peer_metadata_list);
 }
 
 /* convert an ip address to string */
@@ -146,6 +147,7 @@ struct rdr_desc {
 
 /* pointer to the chained list where descriptions are stored */
 static struct rdr_desc * rdr_desc_list = 0;
+static struct miniupnpd_peer_metadata *peer_metadata_list;
 
 /* Allocate mapping metadata before touching the firewall tables. */
 static struct rdr_desc *
@@ -289,18 +291,36 @@ add_peer_redirect_rule2(const char * ifname,
                    const char * desc, unsigned int timestamp)
 {
 	int r;
-	struct rdr_desc * desc_entry;
+	struct in_addr external_address, internal_address, remote_address;
+	struct miniupnpd_peer_rule_key peer_key;
+	struct miniupnpd_peer_metadata *metadata;
 	UNUSED(ifname);
 
-	desc_entry = prepare_redirect_desc(eport, proto, desc, timestamp);
-	if(!desc_entry)
+	if ((proto != IPPROTO_TCP && proto != IPPROTO_UDP) ||
+	    eaddr == NULL || iaddr == NULL || rhost == NULL ||
+	    inet_aton(eaddr, &external_address) == 0 ||
+	    inet_aton(iaddr, &internal_address) == 0 ||
+	    inet_aton(rhost, &remote_address) == 0) {
+		errno = EINVAL;
 		return -1;
-	r = addpeernatrule(proto, eaddr, eport, iaddr, iport, rhost, rport);
-	if(r >= 0) {
-		publish_redirect_desc(desc_entry);
-		desc_entry = NULL;
 	}
-	free(desc_entry);
+	peer_key.eaddr = external_address.s_addr;
+	peer_key.iaddr = internal_address.s_addr;
+	peer_key.rhost = remote_address.s_addr;
+	peer_key.eport = eport;
+	peer_key.iport = iport;
+	peer_key.rport = rport;
+	peer_key.proto = (uint8_t)proto;
+	metadata = miniupnpd_peer_metadata_prepare(&peer_key, desc, timestamp);
+	if (metadata == NULL)
+		return -1;
+
+	r = addpeernatrule(proto, eaddr, eport, iaddr, iport, rhost, rport);
+	if (r >= 0) {
+		miniupnpd_peer_metadata_publish(&peer_metadata_list, metadata);
+		metadata = NULL;
+	}
+	free(metadata);
 	return r;
 }
 
@@ -570,6 +590,8 @@ get_peer_rule_by_index(int index,
 	const struct ipt_entry_target * target;
 	const struct ip_nat_multi_range * mr;
 	const struct ipt_entry_match *match;
+	struct miniupnpd_peer_rule_key current_peer_key;
+	const struct miniupnpd_peer_metadata *peer_metadata;
 	unsigned short peer_internal_port = 0;
 	unsigned short peer_remote_port = 0;
 	UNUSED(ifname);
@@ -629,17 +651,30 @@ get_peer_rule_by_index(int index,
 				target = (void *)e + e->target_offset;
 				mr = (const struct ip_nat_multi_range *)&target->data[0];
 				*eport = ntohs(mr->range[0].min.all);
-				if (peer_key != NULL) {
-					memset(peer_key, 0, sizeof(*peer_key));
-					peer_key->eaddr = mr->range[0].min_ip;
-					peer_key->iaddr = e->ip.src.s_addr;
-					peer_key->rhost = e->ip.dst.s_addr;
-					peer_key->eport = *eport;
-					peer_key->iport = peer_internal_port;
-					peer_key->rport = peer_remote_port;
-					peer_key->proto = (uint8_t)e->ip.proto;
+				current_peer_key.eaddr = mr->range[0].min_ip;
+				current_peer_key.iaddr = e->ip.src.s_addr;
+				current_peer_key.rhost = e->ip.dst.s_addr;
+				current_peer_key.eport = *eport;
+				current_peer_key.iport = peer_internal_port;
+				current_peer_key.rport = peer_remote_port;
+				current_peer_key.proto = (uint8_t)e->ip.proto;
+				if (peer_key != NULL)
+					*peer_key = current_peer_key;
+				peer_metadata = miniupnpd_peer_metadata_find(
+					peer_metadata_list, &current_peer_key);
+				if (peer_metadata != NULL) {
+					if (desc != NULL && desclen > 0)
+						(void)miniupnpd_redirect_desc_copy_bounded(
+							desc, (size_t)desclen, peer_metadata->description);
+					if (timestamp != NULL)
+						*timestamp = peer_metadata->timestamp;
+				} else {
+					if (desc != NULL && desclen > 0)
+						(void)miniupnpd_redirect_desc_copy_bounded(
+							desc, (size_t)desclen, "miniupnpd");
+					if (timestamp != NULL)
+						*timestamp = 0;
 				}
-				get_redirect_desc(*eport, *proto, desc, desclen, timestamp);
 				if(packets)
 					*packets = e->counters.pcnt;
 				if(bytes)
@@ -1131,8 +1166,10 @@ delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)
 #else
 		iptc_free(&h);
 #endif
-		if (saved_errno == ENOENT)
+		if (saved_errno == ENOENT) {
+			miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key);
 			return 0;
+		}
 		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
 	}
 
@@ -1220,8 +1257,10 @@ next_entry:
 #else
 	iptc_free(&h);
 #endif
-	if (!found)
+	if (!found) {
+		miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key);
 		return 0;
+	}
 
 	h = iptc_init("nat");
 	if (h == NULL) {
@@ -1246,14 +1285,17 @@ next_entry:
 		rollback_status = insert_rule_and_commit(
 			rule_index, backup, "nat", miniupnpd_nat_postrouting_chain,
 			"delete_peer_redirect_rule_ex");
-		if (rollback_status != 0)
+		if (rollback_status != 0) {
 			syslog(LOG_ERR,
 			       "failed to restore peer SNAT rule after FlowP cleanup failure (external port=%hu proto=%d)",
 			       peer_key->eport, peer_key->proto);
+			miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key);
+		}
 		free(backup);
 		return miniupnpd_restore_errno_on_failure(-1, saved_errno);
 	}
 	free(backup);
+	miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key);
 	return 0;
 }
 
@@ -1296,6 +1338,8 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 	char peer_internal_ip[INET_ADDRSTRLEN] = "";
 	char peer_remote_ip[INET_ADDRSTRLEN] = "";
 	int peer_tuple_valid = 0;
+	int peer_metadata_key_valid = 0;
+	struct miniupnpd_peer_rule_key peer_metadata_key;
 
 	if (primary_removed)
 		*primary_removed = 0;
@@ -1553,6 +1597,14 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 							continue;
 						peer_internal_address.s_addr = e->ip.src.s_addr;
 						peer_remote_address.s_addr = e->ip.dst.s_addr;
+						peer_metadata_key.eaddr = mr->range[0].min_ip;
+						peer_metadata_key.iaddr = e->ip.src.s_addr;
+						peer_metadata_key.rhost = e->ip.dst.s_addr;
+						peer_metadata_key.eport = ntohs(mr->range[0].min.all);
+						peer_metadata_key.iport = peer_internal_port;
+						peer_metadata_key.rport = peer_remote_port;
+						peer_metadata_key.proto = (uint8_t)e->ip.proto;
+						peer_metadata_key_valid = 1;
 						peer_tuple_valid = 1;
 						peer_index = i;
 						peer_entry_len = sizeof(struct ipt_entry) +
@@ -1633,6 +1685,10 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto, int *primar
 				r2 = miniupnpd_peer_delete_failure_result(r2, rollback_status);
 				errno = failure_errno;
 			}
+			if (peer_metadata_key_valid &&
+			    (r2 == 0 || (peer_delete_status == 0 && rollback_status != 0)))
+				miniupnpd_peer_metadata_remove(
+					&peer_metadata_list, &peer_metadata_key);
 			if (r2 != 0 && secondary_failure_errno == 0)
 				secondary_failure_errno = miniupnpd_record_first_failure_errno(secondary_failure_errno, errno);
 			free(peer_backup);

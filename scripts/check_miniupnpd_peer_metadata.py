@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Check PCP PEER sidecars are isolated by the full translated flow key."""
+
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / "trunk/user/miniupnpd/miniupnpd-2.x"
+
+
+def function_body(source: str, name: str) -> str:
+    marker = name + "("
+    start = source.find(marker)
+    if start < 0:
+        raise AssertionError("missing function " + name)
+    brace = source.find("{", start)
+    if brace < 0:
+        raise AssertionError("missing body for " + name)
+    depth = 0
+    state = "code"
+    index = brace
+    while index < len(source):
+        char = source[index]
+        next_char = source[index + 1] if index + 1 < len(source) else ""
+        if state == "code":
+            if char == '"':
+                state = "string"
+            elif char == "'":
+                state = "char"
+            elif char == "/" and next_char == "*":
+                state = "block_comment"
+                index += 1
+            elif char == "/" and next_char == "/":
+                state = "line_comment"
+                index += 1
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[brace:index + 1]
+        elif state in ("string", "char"):
+            if char == "\\":
+                index += 1
+            elif (state == "string" and char == '"') or (state == "char" and char == "'"):
+                state = "code"
+        elif state == "block_comment":
+            if char == "*" and next_char == "/":
+                state = "code"
+                index += 1
+        elif state == "line_comment" and char == "\n":
+            state = "code"
+        index += 1
+    raise AssertionError("unterminated function " + name)
+
+
+ipt = (BASE / "netfilter/iptcrdr.c").read_text()
+nft = (BASE / "netfilter_nft/nftnlrdr.c").read_text()
+header = (BASE / "miniupnpd_peer_metadata_policy.h").read_text()
+workflow = (ROOT / ".github/workflows/miniupnpd-config-stability.yml").read_text()
+
+assert "miniupnpd_peer_rule_key_equal(&head->key, key)" in header
+assert "miniupnpd_peer_metadata_remove(head, &entry->key)" in header
+assert "miniupnpd_peer_metadata_clear" in header
+
+ipt_add = function_body(ipt, "add_peer_redirect_rule2")
+assert "miniupnpd_peer_metadata_prepare" in ipt_add
+assert "miniupnpd_peer_metadata_publish" in ipt_add
+assert "inet_aton" in ipt_add
+assert "prepare_redirect_desc" not in ipt_add
+assert "publish_redirect_desc" not in ipt_add
+
+ipt_get = function_body(ipt, "get_peer_rule_by_index")
+assert "miniupnpd_peer_metadata_find" in ipt_get
+assert "current_peer_key.rhost = e->ip.dst.s_addr" in ipt_get
+assert "peer_metadata->timestamp" in ipt_get
+assert "get_redirect_desc" not in ipt_get
+
+ipt_delete = function_body(ipt, "delete_peer_redirect_rule_ex")
+assert "miniupnpd_peer_metadata_remove" in ipt_delete
+ipt_compat_delete = function_body(ipt, "delete_redirect_and_filter_rules_ex")
+assert "peer_metadata_key.rhost = e->ip.dst.s_addr" in ipt_compat_delete
+assert "miniupnpd_peer_metadata_remove" in ipt_compat_delete
+
+nft_add = function_body(nft, "add_peer_redirect_rule2")
+assert "miniupnpd_peer_metadata_prepare" in nft_add
+assert "miniupnpd_peer_metadata_publish" in nft_add
+assert "miniupnpd_nft_timestamp_prepare" not in nft_add
+
+nft_get = function_body(nft, "get_peer_rule_by_index")
+assert "miniupnpd_peer_metadata_find" in nft_get
+assert "peer_metadata->timestamp" in nft_get
+assert "miniupnpd_nft_timestamp_get" not in nft_get
+
+nft_delete = function_body(nft, "delete_peer_redirect_rule_ex")
+assert "miniupnpd_peer_metadata_remove" in nft_delete
+nft_compat_delete = function_body(nft, "delete_redirect_and_filter_rules_ex")
+assert "miniupnpd_peer_metadata_remove" in nft_compat_delete
+
+push_paths, pr_paths = workflow.split("  pull_request:", 1)
+for path in (
+    "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_peer_metadata_policy.h",
+    "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_peer_metadata_policy_test.c",
+    "scripts/check_miniupnpd_peer_metadata.py",
+):
+    assert path in push_paths, "push filter missing " + path
+    assert path in pr_paths, "pull_request filter missing " + path
+assert "python3 scripts/check_miniupnpd_peer_metadata.py" in workflow
+assert "miniupnpd_peer_metadata_policy_test.c" in workflow
+
+print("MiniUPnP PCP PEER per-flow metadata isolation contract: PASS")

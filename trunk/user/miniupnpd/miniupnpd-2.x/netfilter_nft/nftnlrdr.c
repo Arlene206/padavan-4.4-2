@@ -43,8 +43,10 @@
 #include "nftnlrdr_output_policy.h"
 #include "nftnlrdr_lookup_policy.h"
 #include "nftnlrdr_timestamp_policy.h"
+#include "../miniupnpd_peer_metadata_policy.h"
 
 static struct miniupnpd_nft_redirect_timestamp *redirect_timestamps;
+static struct miniupnpd_peer_metadata *peer_metadata_list;
 
 #ifdef DEBUG
 #define d_printf(x) do { printf x; } while (0)
@@ -56,13 +58,14 @@ static struct miniupnpd_nft_redirect_timestamp *redirect_timestamps;
 int init_redirect(void)
 {
 	miniupnpd_nft_timestamp_clear(&redirect_timestamps);
+	miniupnpd_peer_metadata_clear(&peer_metadata_list);
 	return 0;
 }
 
 void shutdown_redirect(void)
 {
 	miniupnpd_nft_timestamp_clear(&redirect_timestamps);
-	return;
+	miniupnpd_peer_metadata_clear(&peer_metadata_list);
 }
 
 
@@ -117,24 +120,42 @@ add_peer_redirect_rule2(const char * ifname,
 			const char * desc, unsigned int timestamp)
 {
 	struct nft_rule *r;
-	struct miniupnpd_nft_redirect_timestamp *timestamp_entry;
+	struct in_addr external_address, internal_address, remote_address;
+	struct miniupnpd_peer_rule_key peer_key;
+	struct miniupnpd_peer_metadata *metadata;
 	int result;
 	UNUSED(ifname);
-	timestamp_entry = miniupnpd_nft_timestamp_prepare(eport, proto, timestamp);
-	if (timestamp_entry == NULL)
+
+	if ((proto != IPPROTO_TCP && proto != IPPROTO_UDP) ||
+	    eaddr == NULL || iaddr == NULL || rhost == NULL ||
+	    inet_aton(eaddr, &external_address) == 0 ||
+	    inet_aton(iaddr, &internal_address) == 0 ||
+	    inet_aton(rhost, &remote_address) == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	peer_key.eaddr = external_address.s_addr;
+	peer_key.iaddr = internal_address.s_addr;
+	peer_key.rhost = remote_address.s_addr;
+	peer_key.eport = eport;
+	peer_key.iport = iport;
+	peer_key.rport = rport;
+	peer_key.proto = (uint8_t)proto;
+	metadata = miniupnpd_peer_metadata_prepare(&peer_key, desc, timestamp);
+	if (metadata == NULL)
 		return -1;
 
         d_printf(("add peer redirect rule2()!\n"));
-	r = rule_set_snat(NFPROTO_IPV4, proto, 
-			  inet_addr(rhost), rport, 
-			  inet_addr(eaddr), eport, 
-			  inet_addr(iaddr), iport, desc, NULL);
-
+	r = rule_set_snat(NFPROTO_IPV4, proto,
+			  peer_key.rhost, rport,
+			  peer_key.eaddr, eport,
+			  peer_key.iaddr, iport, desc, NULL);
 	result = nft_send_request(r, NFT_MSG_NEWRULE);
-	if (result == 0)
-		miniupnpd_nft_timestamp_publish(&redirect_timestamps, timestamp_entry);
-	else
-		free(timestamp_entry);
+	if (result == 0) {
+		miniupnpd_peer_metadata_publish(&peer_metadata_list, metadata);
+		metadata = NULL;
+	}
+	free(metadata);
 	return result;
 }
 
@@ -471,6 +492,15 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 		}
 	}
 	if (peer_rule != NULL) {
+		struct miniupnpd_peer_rule_key peer_key;
+
+		peer_key.eaddr = peer_rule->eaddr;
+		peer_key.iaddr = peer_rule->iaddr;
+		peer_key.rhost = peer_rule->rhost;
+		peer_key.eport = peer_rule->eport;
+		peer_key.iport = peer_rule->iport;
+		peer_key.rport = peer_rule->rport;
+		peer_key.proto = (uint8_t)peer_rule->proto;
 		deletion = rule_del_handle(peer_rule);
 		if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0) {
 			saved_errno = errno ? errno : EIO;
@@ -478,6 +508,7 @@ delete_redirect_and_filter_rules_ex(unsigned short eport, int proto,
 			errno = saved_errno;
 			return -1;
 		}
+		miniupnpd_peer_metadata_remove(&peer_metadata_list, &peer_key);
 	}
 
 	miniupnpd_nft_timestamp_remove(&redirect_timestamps, eport, proto);
@@ -535,9 +566,11 @@ delete_peer_redirect_rule_ex(const struct miniupnpd_peer_rule_key *peer_key)
 		deletion = rule_del_handle(peer_rule);
 		if (nft_send_request(deletion, NFT_MSG_DELRULE) != 0)
 			return -1;
+		miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key);
 		return 0;
 	}
 	/* Idempotent expiry: no peer with this exact translated flow remains. */
+	miniupnpd_peer_metadata_remove(&peer_metadata_list, peer_key);
 	return 0;
 }
 
@@ -565,6 +598,8 @@ get_peer_rule_by_index(int index,
 	struct in_addr addr;
 	char *addr_str;
 	rule_t *r;
+	struct miniupnpd_peer_rule_key current_peer_key;
+	const struct miniupnpd_peer_metadata *peer_metadata;
 	UNUSED(packets); UNUSED(bytes);
 
         d_printf(("get_peer_rule_by_index()\n"));
@@ -582,18 +617,20 @@ get_peer_rule_by_index(int index,
 	for (i = 0; peer_cache[i] != NULL; i++) {
 		if (index == i) {
 			r = peer_cache[i];
-			if (peer_key != NULL) {
-				peer_key->eaddr = r->eaddr;
-				peer_key->iaddr = r->iaddr;
-				peer_key->rhost = r->rhost;
-				peer_key->eport = r->eport;
-				peer_key->iport = r->iport;
-				peer_key->rport = r->rport;
-				peer_key->proto = (uint8_t)r->proto;
-			}
+			current_peer_key.eaddr = r->eaddr;
+			current_peer_key.iaddr = r->iaddr;
+			current_peer_key.rhost = r->rhost;
+			current_peer_key.eport = r->eport;
+			current_peer_key.iport = r->iport;
+			current_peer_key.rport = r->rport;
+			current_peer_key.proto = (uint8_t)r->proto;
+			if (peer_key != NULL)
+				*peer_key = current_peer_key;
+			peer_metadata = miniupnpd_peer_metadata_find(
+				peer_metadata_list, &current_peer_key);
 			if (timestamp != NULL)
-				*timestamp = miniupnpd_nft_timestamp_get(
-					redirect_timestamps, r->eport, r->proto);
+				*timestamp = peer_metadata != NULL ?
+					peer_metadata->timestamp : 0;
 			if (ifname != NULL) {
 				if_indextoname(r->ingress_ifidx, ifname);
 			}

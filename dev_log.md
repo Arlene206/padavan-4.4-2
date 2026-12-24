@@ -1,3 +1,11 @@
+## 2026-12-23 — Isolate PCP PEER lease and description metadata by translated flow
+
+- Both backends still keyed PEER timestamps by external port/protocol, and iptables also reused the MAP description list. Multiple remote flows sharing an endpoint could inherit or overwrite one another's lease/description and could collide with MAP timestamps.
+- Add a shared full-tuple metadata policy. Iptables PEER metadata now uses the complete external/internal/remote address+port tuple and protocol; nftables PEER timestamps are separated from the MAP timestamp list while descriptions remain attached to their individual nft rule. Exact peer deletion, compatibility deletion and shutdown clean up corresponding peer metadata.
+- Add an ASan/UBSan same-endpoint peer isolation/replacement/removal policy test and a source-contract checker wired into both push and pull-request paths. Exact-SHA Actions must validate this slice.
+
+---
+
 ## 2026-12-23 — Synchronize IPTC indexed PEER lookup regression with full-tuple API
 
 - The exact-SHA MiniUPnP configuration run for `e731bf10f93d328009028cc92f7479053c28e7af` failed in `scripts/test_miniupnpd_iptc_errno.py`: the standalone indexed-lookup harness retained the old `get_peer_rule_by_index()` prototype and 15-argument callers after the production API gained a full-tuple output parameter.

@@ -66,6 +66,9 @@ on:
       - "scripts/test_miniupnpd_pcp_peer_endpoint.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_peer_rule_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_peer_rule_policy_test.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_peer_metadata_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_peer_metadata_policy_test.c"
+      - "scripts/check_miniupnpd_peer_metadata.py"
       - "scripts/test_miniupnpd_pcp_map_firewall.py"
       - "scripts/test_miniupnpd_pcp_map_delete.py"
       - "scripts/test_miniupnpd_natpmp_public_address.py"
@@ -190,6 +193,9 @@ on:
       - "scripts/test_miniupnpd_pcp_peer_endpoint.py"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_peer_rule_policy.h"
       - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_peer_rule_policy_test.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_peer_metadata_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_peer_metadata_policy_test.c"
+      - "scripts/check_miniupnpd_peer_metadata.py"
       - "scripts/test_miniupnpd_pcp_map_firewall.py"
       - "scripts/test_miniupnpd_pcp_map_delete.py"
       - "scripts/test_miniupnpd_natpmp_public_address.py"
@@ -379,6 +385,16 @@ jobs:
             trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_peer_rule_policy_test.c \
             -o /tmp/miniupnpd_peer_rule_policy_test
           ASAN_OPTIONS=detect_leaks=1 /tmp/miniupnpd_peer_rule_policy_test
+      - name: Compile and run PCP PEER full-tuple metadata isolation regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Itrunk/user/miniupnpd/miniupnpd-2.x \
+            trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_peer_metadata_policy_test.c \
+            -o /tmp/miniupnpd_peer_metadata_policy_test
+          ASAN_OPTIONS=detect_leaks=1 /tmp/miniupnpd_peer_metadata_policy_test
+      - name: Verify PCP PEER metadata isolation in both firewall backends
+        run: python3 scripts/check_miniupnpd_peer_metadata.py
       - name: Verify MiniUPnP peer SNAT/DSCP compensation
         run: python3 scripts/check_miniupnpd_iptcrdr_peer_delete.py
       - name: Compile and run MiniUPnP SOAP numeric input policy
