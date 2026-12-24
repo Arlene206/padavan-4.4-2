@@ -111,8 +111,12 @@ for flowp_local in ("int flowp_up_added = 0;", "int flowp_down_added = 0;", "int
 family_guard = peer.index(
     "if (intip.ss_family != AF_INET || peerip.ss_family != AF_INET)"
 )
+address_guard = peer.index("miniupnpd_pcp_peer_ipv4_address_is_usable(")
 lookup = peer.index("conntrack_result = get_nat_ext_addr(")
-assert family_guard < lookup
+assert family_guard < address_guard < lookup
+assert "errno = EINVAL;" in peer[address_guard:lookup]
+assert "return PCP_ERR_MALFORMED_REQUEST;" in peer[address_guard:lookup]
+assert "test_non_unicast_remote_peer_is_rejected_before_nat_mutation();" in endpoint_runner
 error_guard = peer.index("if (conntrack_result < 0)", lookup)
 reuse = peer.index("if (conntrack_result == 1)", error_guard)
 copy_endpoint = peer.index("miniupnpd_pcp_peer_copy_external_endpoint(", reuse)
@@ -169,6 +173,11 @@ assert "uint16_t translated_port = ntohs(source6->sin6_port);" in ENDPOINT_POLIC
 assert ENDPOINT_POLICY.count("if (translated_port == 0)") == 2
 assert "source4->sin_addr.s_addr == INADDR_ANY" in ENDPOINT_POLICY
 assert "IN6_IS_ADDR_UNSPECIFIED(&source6->sin6_addr)" in ENDPOINT_POLICY
+assert "miniupnpd_pcp_peer_ipv4_address_is_usable" in ENDPOINT_POLICY
+assert "IN_LOOPBACK(host_address)" in ENDPOINT_POLICY
+assert "IN_MULTICAST(host_address)" in ENDPOINT_POLICY
+assert "INADDR_BROADCAST" in ENDPOINT_POLICY
+assert "test_pcp_peer_ipv4_remote_address_validation" in ENDPOINT_TEST
 assert "test_unspecified_conntrack_addresses_fail_without_output_changes" in ENDPOINT_TEST
 assert "test_unspecified_conntrack_external_address_fails_closed" in (
     ROOT / "scripts/test_miniupnpd_pcp_peer_endpoint.py"

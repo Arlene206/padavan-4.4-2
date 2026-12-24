@@ -817,6 +817,17 @@ static int CreatePCPPeer_NAT(pcp_info_t *pcp_msg_info)
 		errno = EAFNOSUPPORT;
 		return PCP_ERR_CANNOT_PROVIDE_EXTERNAL;
 	}
+	/*
+	 * Do not create an exact /32 SNAT tuple for a non-unicast destination.
+	 * This follows the destination validation guidance in RFC 6887 section
+	 * 12.3 and prevents meaningless PEER state such as 0.0.0.0 or loopback.
+	 */
+	if (!miniupnpd_pcp_peer_ipv4_address_is_usable(
+		    ((struct sockaddr_in *)&peerip)->sin_addr.s_addr)) {
+		syslog(LOG_ERR, "PCP PEER: invalid IPv4 remote peer address");
+		errno = EINVAL;
+		return PCP_ERR_MALFORMED_REQUEST;
+	}
 
 	inet_satop((struct sockaddr*)&peerip, peerip_s, sizeof(peerip_s));
 

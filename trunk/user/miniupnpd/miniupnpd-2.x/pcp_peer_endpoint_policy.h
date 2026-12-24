@@ -26,6 +26,27 @@ miniupnpd_pcp_peer_external_port_mismatch(uint16_t suggested_port,
 	return suggested_port != 0 && suggested_port != translated_port;
 }
 
+
+/*
+ * RFC 6887 section 12.3 recommends applying the same destination validation
+ * to PEER-created mappings as to implicit outbound mappings. These addresses
+ * cannot represent a usable unicast remote endpoint for the IPv4 NAT backend.
+ * Keep private and link-local unicast addresses usable for routed/local peers.
+ */
+static inline int
+miniupnpd_pcp_peer_ipv4_address_is_usable(uint32_t address)
+{
+	uint32_t host_address = ntohl(address);
+
+	if ((host_address & 0xff000000U) == 0x00000000U || /* this network */
+	    IN_LOOPBACK(host_address) ||
+	    IN_MULTICAST(host_address) ||
+	    host_address == INADDR_BROADCAST ||
+	    (host_address & 0xf0000000U) == 0xf0000000U) /* reserved class E */
+		return 0;
+	return 1;
+}
+
 /*
  * Copy the externally translated endpoint returned by conntrack into the
  * PCP response's IPv6-form address field and host-order port. IPv4 endpoints

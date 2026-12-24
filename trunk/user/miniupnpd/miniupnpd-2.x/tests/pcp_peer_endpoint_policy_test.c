@@ -171,9 +171,36 @@ test_invalid_family_and_null_arguments_fail_without_output_changes(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_pcp_peer_ipv4_remote_address_validation(void)
+{
+	struct in_addr address;
+
+	assert(inet_pton(AF_INET, "198.51.100.20", &address) == 1);
+	assert(miniupnpd_pcp_peer_ipv4_address_is_usable(address.s_addr));
+	assert(inet_pton(AF_INET, "192.168.1.20", &address) == 1);
+	assert(miniupnpd_pcp_peer_ipv4_address_is_usable(address.s_addr));
+	assert(inet_pton(AF_INET, "169.254.1.20", &address) == 1);
+	assert(miniupnpd_pcp_peer_ipv4_address_is_usable(address.s_addr));
+
+	assert(inet_pton(AF_INET, "0.0.0.0", &address) == 1);
+	assert(!miniupnpd_pcp_peer_ipv4_address_is_usable(address.s_addr));
+	assert(inet_pton(AF_INET, "0.1.2.3", &address) == 1);
+	assert(!miniupnpd_pcp_peer_ipv4_address_is_usable(address.s_addr));
+	assert(inet_pton(AF_INET, "127.0.0.1", &address) == 1);
+	assert(!miniupnpd_pcp_peer_ipv4_address_is_usable(address.s_addr));
+	assert(inet_pton(AF_INET, "224.0.0.1", &address) == 1);
+	assert(!miniupnpd_pcp_peer_ipv4_address_is_usable(address.s_addr));
+	assert(inet_pton(AF_INET, "255.255.255.255", &address) == 1);
+	assert(!miniupnpd_pcp_peer_ipv4_address_is_usable(address.s_addr));
+	assert(inet_pton(AF_INET, "240.0.0.1", &address) == 1);
+	assert(!miniupnpd_pcp_peer_ipv4_address_is_usable(address.s_addr));
+}
+
 int
 main(void)
 {
+	test_pcp_peer_ipv4_remote_address_validation();
 	test_peer_external_address_suggestion_implies_prefer_failure();
 	test_peer_external_port_suggestion_must_match_conntrack();
 	test_ipv4_conntrack_endpoint_is_mapped_for_pcp();
