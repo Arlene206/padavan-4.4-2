@@ -696,6 +696,23 @@ static void test_occupied_socket_scans_next_port_without_pfailure(void)
     assert(info.ext_port == 42001);
 }
 
+static void test_zero_port_pfailure_scans_past_occupied_internal_port(void)
+{
+    pcp_info_t info;
+    init_info(&info, 0, 1);
+    reset_mocks(0);
+    mock_port_probe_results[0] = 1; /* Internal-port-derived candidate occupied. */
+    mock_port_probe_results[1] = 0; /* Next dynamically selected port is free. */
+    mock_port_probe_result_count = 2;
+
+    assert(CreatePCPMap_NAT(&info) == PCP_SUCCESS);
+    assert(mock_port_probe_calls == 2);
+    assert(mock_lookup_calls == 1);
+    assert(mock_add_calls == 1);
+    assert(mock_added_external_port == info.ext_port);
+    assert(info.ext_port == 8081);
+}
+
 static void test_pfailure_occupied_socket_fails_without_port_scan(void)
 {
     pcp_info_t info;
@@ -751,6 +768,7 @@ int main(void)
     test_zero_external_port_uses_internal_port();
     test_occupied_socket_scans_next_port_without_pfailure();
     test_pfailure_occupied_socket_fails_without_port_scan();
+    test_zero_port_pfailure_scans_past_occupied_internal_port();
     test_pfailure_collision_does_not_install_another_port();
     puts("MiniUPnP PCP MAP NAT response-port integration: PASS");
     return 0;

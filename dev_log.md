@@ -1,3 +1,11 @@
+## 2026-12-23 — Allow dynamic PCP MAP port selection when zero was suggested
+
+- Refined the local-socket PREFER_FAILURE guard: a nonzero Suggested External Port is an exact request and still fails when occupied, but zero means the client did not request a particular port. When the implementation starts probing from the internal-port-derived candidate and that socket is occupied, a zero-port request may continue to the next available port even with PREFER_FAILURE.
+- Added a production NAT regression with zero external-port suggestion plus PREFER_FAILURE: the initial candidate is occupied, the next candidate is free, and the request succeeds there. The existing nonzero-suggestion PREFER_FAILURE regression still verifies fail-fast behavior.
+- THIS COMMIT.
+
+---
+
 ## 2026-12-23 — Treat zero PCP MAP external-port suggestion as unspecified
 
 - Corrected the existing-mapping PREFER_FAILURE check: a zero Suggested External Port is not an exact port request, so it must not cause CANNOT_PROVIDE_EXTERNAL merely because the existing mapping uses a nonzero assigned port. PREFER_FAILURE still requires an exact match when the client supplied a nonzero port.
