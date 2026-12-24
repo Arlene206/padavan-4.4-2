@@ -3540,8 +3540,11 @@ require("test_sigchld_reaper_clears_killed_group_zombies" in optware_policy_test
         "test_sigchld_reaper_clears_killed_group_zombies();" in optware_policy_test and
         "pid1_signal_reap_available_children(&optware_reap_state, waitpid)" in optware_policy_test,
         "the runtime regression must prove PID 1's shared reaper clears killed adopted-hook zombies")
-require("PID1_SIGNAL_REAP_MAX_CHILDREN + 1U" in optware_policy_test,
-        "the runtime regression must exercise more adopted zombies than one SIGCHLD drain budget")
+require("hook_pids[PID1_SIGNAL_REAP_MAX_CHILDREN + 1U]" in optware_policy_test and
+        "WEXITED | WNOHANG | WNOWAIT" in optware_policy_test and
+        "assert(optware_reap_state.reap_pending == 1);" in optware_policy_test and
+        "assert(optware_reap_state.reap_pending == 0);" in optware_policy_test,
+        "the runtime regression must prove all 33 adopted zombies exceed one drain budget and require two production reaper passes")
 
 
 require("Compile and run checked file and directory presence policy regression" in storage_workflow and

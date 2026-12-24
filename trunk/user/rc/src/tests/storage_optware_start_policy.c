@@ -335,13 +335,16 @@ static void
 test_sigchld_reaper_clears_killed_group_zombies(void)
 {
 	int ready_pipe[2], child_status, old_subreaper;
-	int group_status, attempt;
+	int group_status, attempt, hook_found;
 	unsigned int hook_index;
 	pid_t worker, descendant, waited;
+	pid_t hook_pids[PID1_SIGNAL_REAP_MAX_CHILDREN + 1U];
 	struct sigaction reap_action, old_action, default_action;
 	sigset_t child_mask, old_mask;
+	siginfo_t hook_info;
 	char ready;
 	ssize_t bytes_read;
+	size_t hook_bytes = 0;
 
 	assert(prctl(PR_GET_CHILD_SUBREAPER, &old_subreaper) == 0);
 	assert(prctl(PR_SET_CHILD_SUBREAPER, 1) == 0);
@@ -385,17 +388,29 @@ test_sigchld_reaper_clears_killed_group_zombies(void)
 				for (;;)
 					pause();
 			}
+			if (write(ready_pipe[1], &descendant, sizeof(descendant)) !=
+			    (ssize_t)sizeof(descendant))
+				_exit(104);
 		}
 		ready = 'R';
 		if (write(ready_pipe[1], &ready, sizeof(ready)) !=
 		    (ssize_t)sizeof(ready))
-			_exit(103);
+			_exit(105);
 		close(ready_pipe[1]);
 		for (;;)
 			pause();
 	}
 
 	close(ready_pipe[1]);
+	while (hook_bytes < sizeof(hook_pids)) {
+		bytes_read = read(ready_pipe[0],
+				  (char *)hook_pids + hook_bytes,
+				  sizeof(hook_pids) - hook_bytes);
+		if (bytes_read < 0 && errno == EINTR)
+			continue;
+		assert(bytes_read > 0);
+		hook_bytes += (size_t)bytes_read;
+	}
 	bytes_read = read(ready_pipe[0], &ready, sizeof(ready));
 	close(ready_pipe[0]);
 	assert(bytes_read == (ssize_t)sizeof(ready) && ready == 'R');
@@ -417,23 +432,50 @@ test_sigchld_reaper_clears_killed_group_zombies(void)
 	}
 	assert(waited == worker);
 
-	/* Adopted killed hooks remain group zombies until PID 1 drains them. */
+	/*
+	 * Do not unblock SIGCHLD until every adopted hook is independently proven
+	 * waitable. This makes the first shared reaper invocation hit its exact
+	 * 32-child budget and leave one zombie in the process group.
+	 */
+	for (hook_index = 0;
+	     hook_index < PID1_SIGNAL_REAP_MAX_CHILDREN + 1U;
+	     ++hook_index) {
+		hook_found = 0;
+		for (attempt = 0; attempt < 100; ++attempt) {
+			memset(&hook_info, 0, sizeof(hook_info));
+			errno = 0;
+			if (waitid(P_PID, (id_t)hook_pids[hook_index], &hook_info,
+				   WEXITED | WNOHANG | WNOWAIT) == 0) {
+				if (hook_info.si_pid == hook_pids[hook_index]) {
+					hook_found = 1;
+					break;
+				}
+			} else {
+				assert(errno == EINTR || errno == ECHILD);
+			}
+			optware_test_sleep_milliseconds(10L);
+		}
+		assert(hook_found);
+	}
+
+	/* All 33 adopted killed hooks remain group zombies before the drain. */
 	errno = 0;
 	group_status = kill(-worker, 0);
 	assert(group_status == 0);
 
-	/* PID 1's shared reaper must collect it after the final group signal. */
-	assert(sigprocmask(SIG_UNBLOCK, &child_mask, NULL) == 0);
+	/* One bounded pass must leave reap_pending set and one group zombie. */
 	assert(kill(getpid(), SIGCHLD) == 0);
-	for (attempt = 0; attempt < 3; ++attempt) {
-		errno = 0;
-		group_status = kill(-worker, 0);
-		if (group_status != 0 && errno == ESRCH)
-			break;
-		assert(kill(getpid(), SIGCHLD) == 0);
-		optware_test_sleep_milliseconds(10L);
-	}
-	assert(group_status != 0 && errno == ESRCH);
+	assert(sigprocmask(SIG_UNBLOCK, &child_mask, NULL) == 0);
+	assert(optware_reap_state.reap_pending == 1);
+	errno = 0;
+	group_status = kill(-worker, 0);
+	assert(group_status == 0);
+
+	/* The second production drain reaps the remainder without group signals. */
+	assert(kill(getpid(), SIGCHLD) == 0);
+	errno = 0;
+	group_status = kill(-worker, 0);
+	assert(group_status == -1 && errno == ESRCH);
 	assert(optware_reap_state.reap_pending == 0);
 
 	assert(sigprocmask(SIG_SETMASK, &old_mask, NULL) == 0);
