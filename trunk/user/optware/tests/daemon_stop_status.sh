@@ -317,7 +317,7 @@ LAUNCHER
             storage_path="$storage_mount/$download_path"
             storage_outside="$tmp/unmanaged-aria2-storage"
             command mkdir -p "$storage_outside"
-            printf 'do-not-modify\\n' > "$storage_outside/pinned-marker"
+            printf '%s\n' 'do-not-modify' > "$storage_outside/pinned-marker"
             chmod 755 "$storage_outside"
             for storage_component in share Download Complete; do
                 case "$storage_component" in

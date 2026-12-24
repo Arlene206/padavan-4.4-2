@@ -1,3 +1,10 @@
+## 2026-12-25 05:23 CST (UTC+8) — Correct Aria2 outside-marker fixture newline
+
+- Base SHA: `20ffa2433ed61401fdd6a74d2a0b906b844cbdf0`; test-only follow-up to the Optware Aria2 storage symlink cases.
+- Static inspection found the marker fixture used a doubled backslash in a single-quoted `printf` format, which writes literal backslash-n bytes instead of a line ending. Replaced it with the unambiguous `printf '%s\\n' 'do-not-modify'` form so command-substitution comparisons test marker contents rather than escape spelling.
+- Production checks are unchanged. The 20ffa exact-head Process lifecycle, inventory and XY-C1 jobs are still running; this fix must be exercised by the next exact-SHA process job.
+- Next: inspect this commit's Actions and confirm the shared Optware daemon test executes all three Aria2 symlink cases and the Transmission path cases.
+
 ## 2026-12-25 05:19 CST (UTC+8) — Reject symlinked Optware Aria2 download paths
 
 - The peer Optware Aria2 hook selected `/media/AiDisk_*/share/Download/Complete` using only `-d` and mountpoint text. It followed symlinked `share`, `Download` or `Complete` components, then ran recursive permission changes and launched the daemon against that path. This is the same removable-media trust boundary as the Transmission Optware hook.
