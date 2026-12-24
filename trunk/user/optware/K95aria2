@@ -122,19 +122,30 @@ EOF
 	mkdir -p -m 777 "/opt/home/nobody"
 	export HOME="/opt/home/nobody"
 	
-	# check start-stop-daemon stuff
+	# Capture launch failures explicitly so errexit callers still get a status.
 	if [ -x /sbin/start-stop-daemon ] ; then
-		if [ $SVC_ROOT -eq 0 ] ; then
+		if [ "$SVC_ROOT" -eq 0 ] ; then
 			chown -R nobody "$DIR_CONF"
 			chmod -R 777 "$DIR_DL1"
-			start-stop-daemon -S -N $SVC_PRIORITY -c nobody -x $SVC_PATH -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"
+			if start-stop-daemon -S -N $SVC_PRIORITY -c nobody -x "$SVC_PATH" -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"; then
+				start_status=0
+			else
+				start_status=$?
+			fi
 		else
-			start-stop-daemon -S -N $SVC_PRIORITY -x $SVC_PATH -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"
+			if start-stop-daemon -S -N $SVC_PRIORITY -x "$SVC_PATH" -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"; then
+				start_status=0
+			else
+				start_status=$?
+			fi
 		fi
 	else
-		$SVC_PATH -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"
+		if "$SVC_PATH" -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST"; then
+			start_status=0
+		else
+			start_status=$?
+		fi
 	fi
-	start_status=$?
 	if [ "$start_status" -eq 0 ] ; then
 		echo "[  OK  ]"
 		return 0
