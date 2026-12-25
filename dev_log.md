@@ -1,3 +1,9 @@
+## 2026-12-26 — Retarget WAN VLAN/bridge contract to snapshot-aware SIT implementation
+
+- Base main SHA: `3b277fbaab8ca63717039dbcacec90a0b6caa1da`. Exact-head WAN route run `51831220350`, job `160240269946`, passed all preceding route/VLAN prerequisites but failed at step 48, `Verify WAN VLAN and bridge error propagation`: `scripts/check_wan_vlan_setup.py:1194` still called `body(wan6, "int start_sit_tunnel(")`, a removed implementation signature. The public API is now a compatibility wrapper; tunnel ownership and rollback live in `start_sit_tunnel_with_snapshot()`.
+- Changed only that source-checker extractor. Retained the route-owner, strict gateway normalization, exact cleanup, LAN-address snapshot, mutation ordering and rollback assertions. Source-backed smoke checks passed 14/14; no production C changed and no local compiler run is claimed.
+- On exact SHA `3b277fbaab8ca63717039dbcacec90a0b6caa1da`, WAN route is FAIL only at that stale extractor; IPv6 service-type `51831220431`, AP/router mode `51831220283`, AI handoff `51831220321`, workflow-size `51831220509`, HTTPD `51831220305`, 802.1x `51831220276`, Process inventory `51831220303` and the completed MiniUPnP checks passed. XY-C1 `51831220389` was still IN_PROGRESS at last poll; Build/TRX/artifact and L3 are not yet confirmed.
+
 ## 2026-12-26 — Align WAN6 unit-address and XY-C1 contracts with the startup snapshot
 
 - Base main SHA: `0c943bef3827890bd6826625bfb58c2627b7142c`. On exact SHA `b7c1c6e3dfe0512558edd189dc9d9c9f288fe1ac`, WAN route run `51830799428` passed the new SIT consumer section and then failed at `scripts/check_wan_dns_read_status.py:1416` because it still extracted the removed `wan6_read_unit_address_snapshot()` helper. The WAN DHCP workflow is now valid and its exact `0c943bef3827890bd6826625bfb58c2627b7142c` run `51830921289` PASS.

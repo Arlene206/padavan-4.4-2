@@ -1191,7 +1191,7 @@ for api in ("get_interface_mtu_status", "get_interface_hwaddr_status"):
 wan6 = (rc / "net_wan6.c").read_text()
 wan6_identity_policy = (rc / "wan6_identity_policy.h").read_text()
 wan6_identity_test = (rc / "tests/wan6_identity_policy.c").read_text()
-sit_start = body(wan6, "int start_sit_tunnel(")
+sit_start = body(wan6, "start_sit_tunnel_with_snapshot(")
 sit_start_compact = "".join(sit_start.split())
 sit_failed = sit_start[sit_start.index("failed:"):]
 sit_endpoint_policy = sit_start.index("wan6_sit_endpoint_route_add_status(")
