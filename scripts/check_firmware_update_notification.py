@@ -59,6 +59,7 @@ assert flash.count("return -1;") >= 10, "all preparation abort paths must return
 assert '#include "firmware_update_stop_policy.h"' in rc_source
 assert '#include "firmware_update_service_snapshot_policy.h"' in rc_source
 background_snapshot = block(rc_source, "firmware_update_snapshot_background_services(")
+background_restore = block(rc_source, "firmware_update_restore_background_services(")
 assert all(name in background_snapshot for name in (
     '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"', '"infosvr"', '"crond"',
     '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"',
@@ -459,7 +460,6 @@ assert all('"' + name + '"' in iptv_snapshot for name in (
     "igmpproxy", "udpxy", "msd_lite", "xupnpd"
 ))
 assert "firmware_update_service_group_snapshot_presence" in iptv_snapshot
-background_restore = block(rc_source, "firmware_update_restore_background_services(")
 dns_forwarder_restore_case = background_restore.split(
     "case FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER:", 1
 )[1].split("case FIRMWARE_UPDATE_SERVICE_IPERF3:", 1)[0]
