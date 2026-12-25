@@ -14,6 +14,8 @@ reload_test = (root / "trunk/user/transmission/tests/reload_status.sh").read_tex
 workflow = (root / ".github/workflows/transmission-process-identity.yml").read_text(
     encoding="utf-8"
 )
+lifecycle_helper = (root / "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh").read_text(encoding="utf-8")
+lifecycle_test = (root / "trunk/user/scripts/tests/optware_lifecycle_lock.sh").read_text(encoding="utf-8")
 
 start = source.index("transmission_process_identity_matches()")
 end = source.index("\n}\n\ntransmission_process_state_once", start)
@@ -149,8 +151,26 @@ for path in (
     "trunk/user/transmission/transmission.sh",
     "trunk/user/transmission/tests/stop_pid_snapshot.sh",
     "trunk/user/transmission/tests/reload_status.sh",
+    "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
 ):
     assert workflow.count(f'"{path}"') == 2, f"missing push/PR path filter: {path}"
+
+# Transmission's status/start/stop/reload/restart operations share the
+# same try-lock semantics as Optware unmount and its K95 parent.
+assert "optware_lifecycle_lock_enter_service" in source
+assert "optware_lifecycle_lock_leave_service" in source
+assert "optware_lifecycle_lock_try_acquire" in lifecycle_helper
+assert "K95aria2|K95transmission" in lifecycle_helper
+trans_launch_at = source.index('if "$TRANSMISSION_FILE_OPS"')
+assert "9>&-" in source[trans_launch_at:trans_launch_at + 500]
+trans_lock_at = source.index('if ! optware_lifecycle_lock_enter_service "$transmission_lifecycle_lock_file"; then')
+trans_dispatch_at = source.index('case "$1" in', trans_lock_at)
+assert trans_lock_at < trans_dispatch_at
+assert 'exit 2' in source[trans_lock_at - 160:trans_dispatch_at]
+assert "func_stop || exit 1" not in source
+assert "optware_lifecycle_lock_leave_service" in source
+assert "K95aria2" in lifecycle_test and "K95transmission" in lifecycle_test
 
 print("Transmission executable/PID-reuse source contract: PASS")
 

@@ -17,6 +17,8 @@ storage = (root / "trunk/user/rc/src/services_stor.c").read_text(
 busybox_config = (root / "trunk/configs/boards/busybox.config").read_text(
     encoding="utf-8"
 )
+lifecycle_helper = (root / "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh").read_text(encoding="utf-8")
+lifecycle_test = (root / "trunk/user/scripts/tests/optware_lifecycle_lock.sh").read_text(encoding="utf-8")
 
 start = source.index("aria_process_identity_matches()")
 end = source.index("\n}\n\naria_process_state_once", start)
@@ -195,8 +197,27 @@ required_paths = (
     "trunk/user/aria2/aria.sh",
     "trunk/user/aria2/tests/aria2_process_identity.sh",
     "trunk/user/rc/src/services_stor.c",
+    "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
 )
 for path in required_paths:
     assert workflow.count(f'"{path}"') == 2, f"missing push/PR path filter: {path}"
+
+# The package daemon controller shares the Optware mount/eject lock.
+# Busy/unknown is deliberately status 2, not "confirmed absent" (1).
+assert "optware_lifecycle_lock_enter_service" in source
+assert "optware_lifecycle_lock_leave_service" in source
+assert "optware_lifecycle_lock_try_acquire" in lifecycle_helper
+assert "K95aria2|K95transmission" in lifecycle_helper
+aria_launch_at = source.index('if "$ARIA_FILE_OPS"')
+assert "9>&-" in source[aria_launch_at:aria_launch_at + 350]
+aria_lock_at = source.index('if ! optware_lifecycle_lock_enter_service "$aria_lifecycle_lock_file"; then')
+aria_dispatch_at = source.index('case "$1" in', aria_lock_at)
+assert aria_lock_at < aria_dispatch_at
+assert "aria_lifecycle_action_status=2" in source or 'exit 2' in source[aria_lock_at - 150:aria_dispatch_at]
+assert "func_stop || exit 1" not in source
+assert "optware_lifecycle_lock_leave_service" in source
+assert "K95aria2" in lifecycle_test and "K95transmission" in lifecycle_test
+assert "service controller blocked or bypassed the startup lifecycle lock" in lifecycle_test
 
 print("Aria2 executable/PID-reuse source contract: PASS")
