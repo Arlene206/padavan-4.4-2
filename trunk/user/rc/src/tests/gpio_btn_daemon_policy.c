@@ -108,7 +108,7 @@ struct gpio_btn_signal_setup_fixture {
 };
 
 static int
-gpio_btn_signal_setup_fixture_call(
+gpio_btn_signal_setup_operation(
 	void *context, enum gpio_btn_signal_setup_step step)
 {
 	struct gpio_btn_signal_setup_fixture *fixture =
@@ -136,7 +136,7 @@ test_signal_setup_runs_all_required_operations(void)
 	memset(&fixture, 0, sizeof(fixture));
 	fixture.fail_step = -1;
 	CHECK(gpio_btn_signal_setup_status_with(
-		gpio_btn_signal_setup_fixture_call, &fixture) == 0);
+		gpio_btn_signal_setup_operation, &fixture) == 0);
 	for (step = GPIO_BTN_SIGNAL_SETUP_MASK;
 	     step < GPIO_BTN_SIGNAL_SETUP_STEP_COUNT; step++)
 		CHECK(fixture.calls[step] == 1U);
@@ -159,7 +159,7 @@ test_signal_setup_failure_stops_before_daemonization(void)
 		fixture.fail_error = errors[step];
 		errno = 0;
 		status = gpio_btn_signal_setup_status_with(
-			gpio_btn_signal_setup_fixture_call, &fixture);
+			gpio_btn_signal_setup_operation, &fixture);
 		CHECK(status == errors[step]);
 		CHECK(errno == errors[step]);
 		for (prior = GPIO_BTN_SIGNAL_SETUP_MASK;
@@ -175,7 +175,7 @@ test_signal_setup_failure_stops_before_daemonization(void)
 	fixture.fail_error = 0;
 	errno = 0;
 	CHECK(gpio_btn_signal_setup_status_with(
-		gpio_btn_signal_setup_fixture_call, &fixture) == EIO);
+		gpio_btn_signal_setup_operation, &fixture) == EIO);
 	CHECK(errno == EIO);
 	CHECK(gpio_btn_signal_setup_status_with(NULL, &fixture) == EINVAL);
 	CHECK(errno == EINVAL);

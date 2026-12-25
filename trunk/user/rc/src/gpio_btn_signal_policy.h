@@ -10,12 +10,12 @@ enum gpio_btn_signal_setup_step {
 	GPIO_BTN_SIGNAL_SETUP_STEP_COUNT
 };
 
-typedef int (*gpio_btn_signal_setup_operation)(
+typedef int (*gpio_btn_signal_setup_callback)(
 	void *context, enum gpio_btn_signal_setup_step step);
 
 static inline int
 gpio_btn_signal_setup_status_with(
-	gpio_btn_signal_setup_operation operation, void *context)
+	gpio_btn_signal_setup_callback operation, void *context)
 {
 	enum gpio_btn_signal_setup_step step;
 	int status, error;
