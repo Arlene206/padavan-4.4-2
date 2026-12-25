@@ -1,3 +1,11 @@
+## 2026-12-25 — Snapshot the complete WAN IPv6 activation configuration atomically
+
+- Base SHA: `ce2cacc643d705efc5f9e2d68fae8d21f48c505c`. `wan6_up()` read `ip6_service`, native DHCP/RA/privacy flags, per-unit addresses, SIT relays/6rd inputs, and SIT MTU/TTL through multiple reads or transactions. A concurrent configuration update could combine one service selector with dependent values from another generation.
+- Added `wan6_startup_snapshot_policy.h` to capture mode-dependent fields under a single NVRAM transaction: native DHCP flags; native static address/gateway; SIT addresses/gateways, 6in4/6to4 relay and legacy unit-zero 6rd pair; and SIT MTU/TTL. The snapshot is published only after successful transaction close; backend/parse/close failures clear the whole result.
+- Updated `wan6_up()` to preflight the snapshot before service mutation and pass the exact same snapshot through SIT creation. The public `start_sit_tunnel()` symbol/signature remains available through a wrapper that verifies the caller's service mode.
+- Added callback-backed GNU89 sanitizer-test coverage for generation flips, native DHCP flags, relay snapshots, disabled-mode minimum reads, and read/close error invalidation. Updated IPv6 workflow path filters and source integration checker.
+- No local checkout/compiler is available; exact-head Actions must supply GNU89 and integration verification. No local compile is claimed.
+
 ## 2026-12-25 — Update wireless radio-state contracts for WDS snapshot consumers
 
 - Base SHA: `56691d76fc4f2c21c7031d7a5b350fa230e17c35`. Exact-head `Wireless radio state regression` run `51826015509` passed the mode-range checker, AP/guest scalar consumers, prototype-aware function extractor and the initial WDS band-specific call assertions. It then failed in the broader radio-state publication step at line 93 because a second, older contract block still required WDS mode/apply/count to be independently read with `wireless_nvram_get_int_status()`.

@@ -14,6 +14,8 @@ on:
       - "trunk/user/rc/src/ipv6_boot_policy.h"
       - "trunk/user/rc/src/tests/ipv6_boot_policy.c"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_startup_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c"
       - "trunk/user/rc/src/wan6_teardown_policy.h"
       - "trunk/user/rc/src/tests/wan6_teardown_policy.c"
       - "trunk/user/rc/src/net_lan6.c"
@@ -41,6 +43,8 @@ on:
       - "trunk/user/rc/src/ipv6_boot_policy.h"
       - "trunk/user/rc/src/tests/ipv6_boot_policy.c"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_startup_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c"
       - "trunk/user/rc/src/wan6_teardown_policy.h"
       - "trunk/user/rc/src/tests/wan6_teardown_policy.c"
       - "trunk/user/rc/src/net_lan6.c"
@@ -93,5 +97,13 @@ jobs:
             trunk/user/rc/src/tests/ipv6_boot_policy.c \
             -o /tmp/ipv6-boot-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/ipv6-boot-policy
+      - name: Compile and run transactional WAN IPv6 startup snapshot regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c \
+            -o /tmp/wan6-startup-snapshot-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/wan6-startup-snapshot-policy
       - name: Verify checked IPv6 service-type integration
         run: python3 scripts/check_ipv6_service_type_status.py

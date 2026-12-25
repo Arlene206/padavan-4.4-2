@@ -14,11 +14,11 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Active task
 
-- WDS source snapshot fix is committed at `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; its own marker test `51825281738` PASS.
-- The wireless radio-state workflow's source function extractor skips prototypes, and its AP/guest mode consumer checks were separated from WDS transactional consumers. On exact SHA `56691d76fc4f2c21c7031d7a5b350fa230e17c35`, run `51826015509` passed those checks and the initial band-specific WDS call checks, then failed later at line 93 because a second, older contract block still expected independent scalar WDS mode/apply/count reads.
-- This slice replaces those stale assertions with explicit requirements for both band callers and the actual one-transaction mode/apply/count read → close → resolve sequence (including close-failure propagation). Production C code and policy tests remain unchanged.
-- Inspect the new exact-head wireless-radio-state result. If it reveals further stale assumptions, correct the checker to match current intentional transaction semantics; do not weaken functional safety assertions.
-
+- WDS atomic startup selector snapshot: production SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; dedicated marker regression `51825281738` PASS.
+- Wireless radio-state checker correction: exact SHA `ce2cacc643d705efc5f9e2d68fae8d21f48c505c`, run `51826324483` PASS. Other PASS on that SHA: MiniUPnP select `51826324481`, UDP `51826324496`, NFQUEUE `51826324679`, parser `51826324792`, file-size guard `51826324892`, 802.1x `51826324544`, network/lease text `51826324642`, AI handoff `51826324730`, M-SEARCH `51826324224`. HTTPD `51826324490` and XY-C1 `51826324593` were IN_PROGRESS at last inspection.
+- New P1 WAN6 gap: `wan6_up()` previously read service type, DHCP/RA/privacy flags, unit addresses, SIT relays/6rd parameters and MTU/TTL through multiple NVRAM reads/transactions. Concurrent WAN configuration updates could combine values from different generations.
+- This slice snapshots the mode-dependent configuration under one transaction and passes the same snapshot through `wan6_up()` to SIT tunnel creation. The original public `start_sit_tunnel()` ABI is kept with a validating snapshot wrapper. Backend/parse/close failures invalidate the complete snapshot before service changes.
+- Added callback-backed GNU89/Werror/ASan/UBSan regression for generation flips, native DHCP flags, SIT relay settings, disabled-mode minimal reads, and read/close failures. Workflow filters and source integration checker updated. No local checkout/compiler is available; exact-head Actions must verify compilation and integration.
 
 ## Completed source slice
 
@@ -29,20 +29,16 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- WDS source SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`: `wireless-restart-marker.yml` `51825281738` PASS.
-- Wireless radio-state on SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04` failed at the initial `rindex()` mode resolver check (`51825281710`).
-- SHA `847c2988ac7b7fa790792d51cc3e89879a637d60` failed because `index()` selected the scalar-getter prototype (`51825545378`).
-- SHA `04bba4f24b7994469d11f45058c93fd073333886` passed definition parsing then failed the stale scalar-WDS caller expectation (`51825785355`).
-- SHA `56691d76fc4f2c21c7031d7a5b350fa230e17c35` passed the parser, resolver, scalar/snapshot/iNIC, guest, and earlier source contracts, then failed line 93 on a second stale WDS independent-read contract (`51826015509`). This slice updates it to the atomic snapshot model.
-- On `56691d7...`, XY-C1 `51826015428` and 802.1x `51826015518` were in progress at last poll; HTTPD, MiniUPnP suites, workflow size guard and AI handoff passed. No same-SHA L3 status is established yet; parent evidence does not transfer. Protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical L4 NOT VERIFIED.
-
+- WDS source SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`: dedicated marker regression `51825281738` PASS.
+- Wireless checker SHA `ce2cacc643d705efc5f9e2d68fae8d21f48c505c`: `51826324483` PASS. MiniUPnP select `51826324481`, UDP `51826324496`, NFQUEUE `51826324679`, parser `51826324792`, size guard `51826324892`, 802.1x `51826324544`, network/lease text `51826324642`, AI handoff `51826324730`, M-SEARCH `51826324224` PASS. HTTPD `51826324490` and XY-C1 `51826324593` were IN_PROGRESS at last inspection.
+- WAN6 startup snapshot changes in this commit require exact-head IPv6 workflow and firmware Actions; no local compiler result is claimed.
+- L3 NOT VERIFIED until Build XY-C1, TRX verification and artifact upload all PASS on one exact production SHA. Physical-router L4 remains NOT VERIFIED. Protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head `wireless-radio-state.yml` for the latest main SHA. It must pass the full radio-state publication gate using the coherent WDS snapshot contract; inspect the failing line/log if anything remains.
-2. Inspect exact-SHA XY-C1, including Build, TRX verification and artifact upload; L3 is only for a SHA with all three PASS.
-3. Continue a distinct P1 source fix while unrelated checks are pending. Do not reopen the WDS transaction source change or repeat startup recovery. Never modify the protected backup. Physical-router L4 remains NOT VERIFIED.
-
+1. Inspect exact-head `ipv6-service-type-stability.yml` for the WAN6 startup snapshot commit. Fix any GNU89/test/checker failure using its actual log.
+2. Check parent XY-C1/HTTPD runs as historical evidence only; require Build, TRX and artifact upload to pass on one exact production SHA before L3.
+3. Continue a distinct P1 network/lifecycle caller-backed issue while independent Actions are pending. Do not reopen completed PID1, DBDC, WDS or WAN6 slices without new evidence; never touch the protected backup.
 
 ## Stop conditions
 

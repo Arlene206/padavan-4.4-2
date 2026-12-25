@@ -47,6 +47,8 @@ net6 = (ROOT / "trunk/user/rc/src/net6.c").read_text()
 ipv6_boot_policy = (ROOT / "trunk/user/rc/src/ipv6_boot_policy.h").read_text()
 ipv6_boot_test = (ROOT / "trunk/user/rc/src/tests/ipv6_boot_policy.c").read_text()
 wan6 = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
+wan6_snapshot_policy = (ROOT / "trunk/user/rc/src/wan6_startup_snapshot_policy.h").read_text()
+wan6_snapshot_test = (ROOT / "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c").read_text()
 rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 net_lan6 = (ROOT / "trunk/user/rc/src/net_lan6.c").read_text()
 lan6_policy = (ROOT / "trunk/user/rc/src/lan_addr6_reload_policy.h").read_text()
@@ -120,14 +122,46 @@ assert 'nvram_match("lltd_enable", "1")' not in restart
 assert "wan6_lltd_restart_after_stop(lltd_restart_enabled," in restart
 
 up = function_body(wan6, "int wan6_up(char *wan_ifname, int unit)")
-ur = up.index("get_ipv6_type_status(")
-ue = up.index("if (status != 0)", ur)
-disabled = up.index("if (ipv6_type == IPV6_DISABLED)", ue)
+snapshot_read = up.index("wan6_read_startup_snapshot(unit, &startup_snapshot)")
+snapshot_error = up.index("if (status != 0)", snapshot_read)
+type_copy = up.index("ipv6_type = startup_snapshot.ipv6_type;", snapshot_error)
+disabled = up.index("if (ipv6_type == IPV6_DISABLED)", type_copy)
 disabled_cleanup = up.index("return wan6_down(wan_ifname, unit);", disabled)
-snapshot = up.index("wan6_read_unit_address_snapshot(", disabled_cleanup)
-us = up.index("stop_dhcp6c(", snapshot)
-assert ur < ue < disabled < disabled_cleanup < snapshot < us
-assert "return status;" in up[ue:disabled]
+stop = up.index("stop_dhcp6c(", disabled_cleanup)
+sit_start = up.index("start_sit_tunnel_with_snapshot(", stop)
+assert snapshot_read < snapshot_error < type_copy < disabled < disabled_cleanup < stop < sit_start
+assert "get_ipv6_type_status(" not in up
+assert "wan6_read_nvram_match_status(" not in up
+assert "wan6_read_unit_address_snapshot(" not in up
+assert "start_sit_tunnel(" not in up
+assert "allow_ra = startup_snapshot.allow_ra;" in up
+assert "privacy_enabled = startup_snapshot.privacy_enabled;" in up
+
+startup_reader = function_body(wan6, "wan6_read_startup_snapshot(int unit, struct wan6_startup_snapshot *snapshot)")
+assert "wan6_startup_snapshot_read_with(" in startup_reader
+sit_impl = function_body(wan6, "start_sit_tunnel_with_snapshot(")
+assert "snapshot->sit_remote" in sit_impl
+assert "snapshot->sit_relay" in sit_impl
+assert "snapshot->sixrd_size4" in sit_impl
+assert "snapshot->sit_mtu" in sit_impl and "snapshot->sit_ttl" in sit_impl
+assert "wan6_read_sit_6rd_parameters(" not in sit_impl
+assert "wan6_read_nvram_copy_status(" not in sit_impl
+assert "wan6_read_nvram_int_status(" not in sit_impl
+
+snapshot_reader = function_body(wan6_snapshot_policy, "wan6_startup_snapshot_read_with(")
+service_read = snapshot_reader.index('get_value(context, "ip6_service", &service_value)')
+native_flags = snapshot_reader.index('"ip6_wan_dhcp"')
+address_branch = snapshot_reader.index("candidate.ipv6_type == sixin4_type")
+transaction_close = snapshot_reader.index("end_transaction(context)")
+assert service_read < native_flags < address_branch < transaction_close
+assert 'context, 0, "gate6"' in snapshot_reader
+assert '"ip6_6in4_remote"' in snapshot_reader and '"ip6_6to4_relay"' in snapshot_reader
+assert '"ip6_sit_mtu"' in snapshot_reader and '"ip6_sit_ttl"' in snapshot_reader
+assert '"6rd_size"' in snapshot_reader and '"6rd_relay"' in snapshot_reader
+assert "memset(snapshot, 0" in snapshot_reader
+assert "test_6rd_snapshot_is_coherent_across_generation_change" in wan6_snapshot_test
+assert "test_dhcp_flags_share_service_transaction" in wan6_snapshot_test
+assert "test_read_or_close_failure_invalidates_every_field" in wan6_snapshot_test
 
 wan6_teardown_policy = (ROOT / "trunk/user/rc/src/wan6_teardown_policy.h").read_text()
 wan6_teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text()

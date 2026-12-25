@@ -33,6 +33,7 @@
 #include "route_status_policy.h"
 #include "wan6_teardown_policy.h"
 #include "wan_ipv6_service_policy.h"
+#include "wan6_startup_snapshot_policy.h"
 #include "wan6_identity_policy.h"
 #include "wan_ipv4_endpoint_policy.h"
 #include "wan6_native_route_policy.h"
@@ -88,37 +89,6 @@ static int
 wan6_snapshot_transaction_end(void *context)
 {
 	return nvram_transaction_end((struct nvram_transaction *)context);
-}
-
-/*
- * DHCP 6rd publication updates size and relay together. SIT activation must
- * read the same pair under one lock, otherwise it can combine generations.
- */
-static int
-wan6_read_sit_6rd_parameters(int unit, int *size4, char *relay4,
-			     size_t relay4_size)
-{
-	char size_name[64], relay_name[64];
-	struct nvram_transaction transaction;
-	int length;
-
-	if (unit < 0 || !size4 || !relay4 || relay4_size == 0)
-		return EINVAL;
-	length = snprintf(size_name, sizeof(size_name), "wan%d_6rd_size", unit);
-	if (length < 0)
-		return errno ? errno : EIO;
-	if ((size_t)length >= sizeof(size_name))
-		return ENAMETOOLONG;
-	length = snprintf(relay_name, sizeof(relay_name), "wan%d_6rd_relay", unit);
-	if (length < 0)
-		return errno ? errno : EIO;
-	if ((size_t)length >= sizeof(relay_name))
-		return ENAMETOOLONG;
-
-	return rc_wan_nvram_copy_int_text_snapshot(
-		size_name, relay_name, size4, relay4, relay4_size,
-		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
-		wan6_snapshot_transaction_end, &transaction);
 }
 
 /*
@@ -229,96 +199,24 @@ dhcp6c_callback_session_unlock_safe(int fd)
 }
 
 /*
- * Copy the unit address/gateway fields used by IPv6 activation as one
- * transaction. Do this before stopping the old client or changing routes,
- * so a failed read cannot activate from a mixed or incomplete NVRAM tuple.
+ * Read all values that select and configure this WAN IPv6 activation under
+ * one NVRAM transaction, before any service state is changed.
  */
 static int
-wan6_read_unit_address_snapshot(int unit, int ipv6_type,
-				char *wan_addr4, size_t wan_addr4_size,
-				char *wan_gate4, size_t wan_gate4_size,
-				char *wan_addr6, size_t wan_addr6_size,
-				char *wan_gate6, size_t wan_gate6_size)
+wan6_read_startup_snapshot(int unit, struct wan6_startup_snapshot *snapshot)
 {
-	static const char *const sit_sixin_sixrd_names[3] = {
-		"ipaddr", "gateway", "addr6"
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
 	};
-	static const char *const sit_six_to_four_names[2] = {
-		"ipaddr", "gateway"
-	};
-	static const char *const native_static_names[2] = {
-		"addr6", "gate6"
-	};
-	const char *const *param_suffixes;
-	char param_names[3][64];
-	char *destinations[3];
-	size_t destination_sizes[3];
-	struct rc_wan_nvram_snapshot_field fields[3];
 	struct nvram_transaction transaction;
-	unsigned int count, i;
-	int length;
-
-	if (unit < 0)
-		return EINVAL;
-	if (wan_addr4 && wan_addr4_size)
-		wan_addr4[0] = '\0';
-	if (wan_gate4 && wan_gate4_size)
-		wan_gate4[0] = '\0';
-	if (wan_addr6 && wan_addr6_size)
-		wan_addr6[0] = '\0';
-	if (wan_gate6 && wan_gate6_size)
-		wan_gate6[0] = '\0';
-
-	if (ipv6_type == IPV6_6IN4 || ipv6_type == IPV6_6RD) {
-		if (!wan_addr4 || !wan_addr4_size || !wan_gate4 || !wan_gate4_size ||
-		    !wan_addr6 || !wan_addr6_size)
-			return EINVAL;
-		param_suffixes = sit_sixin_sixrd_names;
-		destinations[0] = wan_addr4;
-		destinations[1] = wan_gate4;
-		destinations[2] = wan_addr6;
-		destination_sizes[0] = wan_addr4_size;
-		destination_sizes[1] = wan_gate4_size;
-		destination_sizes[2] = wan_addr6_size;
-		count = 3;
-	} else if (ipv6_type == IPV6_6TO4) {
-		if (!wan_addr4 || !wan_addr4_size || !wan_gate4 || !wan_gate4_size)
-			return EINVAL;
-		param_suffixes = sit_six_to_four_names;
-		destinations[0] = wan_addr4;
-		destinations[1] = wan_gate4;
-		destination_sizes[0] = wan_addr4_size;
-		destination_sizes[1] = wan_gate4_size;
-		count = 2;
-	} else if (ipv6_type == IPV6_NATIVE_STATIC) {
-		if (!wan_addr6 || !wan_addr6_size || !wan_gate6 || !wan_gate6_size)
-			return EINVAL;
-		param_suffixes = native_static_names;
-		destinations[0] = wan_addr6;
-		destinations[1] = wan_gate6;
-		destination_sizes[0] = wan_addr6_size;
-		destination_sizes[1] = wan_gate6_size;
-		count = 2;
-	} else {
-		return 0;
-	}
-
-	for (i = 0; i < count; ++i) {
-		length = snprintf(param_names[i], sizeof(param_names[i]),
-				  "wan%d_%s", unit, param_suffixes[i]);
-		if (length < 0)
-			return errno ? errno : EIO;
-		if ((size_t)length >= sizeof(param_names[i]))
-			return ENAMETOOLONG;
-		fields[i].param_name = param_names[i];
-		fields[i].destination = destinations[i];
-		fields[i].destination_size = destination_sizes[i];
-	}
-
-	return rc_wan_nvram_copy_snapshot(
-		fields, count, wan6_snapshot_transaction_begin,
-		wan6_snapshot_transaction_get, wan6_snapshot_transaction_end,
-		&transaction);
+	return wan6_startup_snapshot_read_with(
+		unit, service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		IPV6_DISABLED, IPV6_NATIVE_STATIC,
+		IPV6_NATIVE_STATIC, IPV6_NATIVE_DHCP6,
+		IPV6_6IN4, IPV6_6TO4, IPV6_6RD,
+		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
+		wan6_snapshot_transaction_end, &transaction, snapshot);
 }
 
 static int
@@ -1320,21 +1218,6 @@ wan6_sit_publish_lan_addr6(void *context, const char *address)
 }
 
 static int
-wan6_read_nvram_int_status(const char *param_name, int *value)
-{
-	char *stored_value = NULL;
-	int api_result, saved_errno;
-
-	if (!param_name || !param_name[0] || !value)
-		return EINVAL;
-	errno = 0;
-	api_result = nvram_get_checked(param_name, &stored_value);
-	saved_errno = errno;
-	return rc_wan_nvram_read_int_status(api_result, saved_errno,
-					    stored_value, 0, value);
-}
-
-static int
 wan6_interface_presence_read(const char *ifname, int *present)
 {
 	int ifindex, probe_errno;
@@ -1369,8 +1252,11 @@ static int
 wan6_identity_set_value(void *context, int unit,
 			const char *param_name, const char *value);
 
-int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
-		     char *wan_gate4, char *wan_addr6, int unit)
+static int
+start_sit_tunnel_with_snapshot(
+	int ipv6_type, char *wan_ifname, char *wan_addr4, char *wan_gate4,
+	char *wan_addr6, int unit,
+	const struct wan6_startup_snapshot *snapshot)
 {
 	int sit_ttl, sit_mtu, size4, size6, status, cleanup_status, sit_if_exists;
 	int tunnel_created, wan_route_added, route_recorded, record_status, written;
@@ -1381,9 +1267,6 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	const char *route_gateway;
 	char wan_gate4_normalized[WAN6_SIT_ROUTE4_IPV4_SIZE];
 	char wan_addr4_text[INET_ADDRSTRLEN];
-	char sit_remote_value[INET_ADDRSTRLEN];
-	char sit_relay_value[INET_ADDRSTRLEN];
-	char sit_gate6_value[INET6_ADDRSTRLEN + 5];
 	char sit_remote_text[INET_ADDRSTRLEN];
 	char sit_relay_text[INET_ADDRSTRLEN];
 	char wan_gate6_text[INET6_ADDRSTRLEN];
@@ -1422,7 +1305,8 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	sit_6rd_prefix[0] = '\0';
 	sit_6rd_relay_prefix[0] = '\0';
 
-	if (unit < 0 || !wan_ifname || !*wan_ifname ||
+	if (!snapshot || snapshot->ipv6_type != ipv6_type ||
+	    unit < 0 || !wan_ifname || !*wan_ifname ||
 	    format_ipv4_literal(wan_addr4, wan_addr4_text,
 				 sizeof(wan_addr4_text)) < 0 ||
 	    inet_pton(AF_INET, wan_addr4_text, &addr4) != 1) {
@@ -1453,22 +1337,16 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	size4 = 0;
 
 	if (ipv6_type == IPV6_6IN4) {
-		WAN6_SIT_READ_CHECK(wan6_read_nvram_copy_status(
-			"ip6_6in4_remote", sit_remote_value,
-			sizeof(sit_remote_value)), "read 6in4 remote endpoint");
 		if (!wan_addr6 || !*wan_addr6 || size6 < 0 ||
 		    !wan6_address_is_usable_unicast(&addr6) ||
-		    format_ipv4_literal(sit_remote_value, sit_remote_text,
+		    format_ipv4_literal(snapshot->sit_remote, sit_remote_text,
 				       sizeof(sit_remote_text)) < 0) {
 			errno = EINVAL;
 			return -1;
 		}
 		sit_remote = sit_remote_text;
 		sit_ep = sit_remote_text;
-		WAN6_SIT_READ_CHECK(get_wan_unit_value_copy_status(
-			0, "gate6", sit_gate6_value, sizeof(sit_gate6_value)),
-			"read 6in4 IPv6 gateway");
-		wan_gate6 = sit_gate6_value;
+		wan_gate6 = (char *)snapshot->wan_gate6;
 		if (*wan_gate6) {
 			if (format_ipv6_literal(wan_gate6, wan_gate6_text,
 						sizeof(wan_gate6_text), 0) < 0) {
@@ -1478,10 +1356,7 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 			wan_gate6 = wan_gate6_text;
 		}
 	} else if (ipv6_type == IPV6_6TO4) {
-		WAN6_SIT_READ_CHECK(wan6_read_nvram_copy_status(
-			"ip6_6to4_relay", sit_relay_value,
-			sizeof(sit_relay_value)), "read 6to4 relay endpoint");
-		if (format_ipv4_literal(sit_relay_value, sit_relay_text,
+		if (format_ipv4_literal(snapshot->sit_relay, sit_relay_text,
 				       sizeof(sit_relay_text)) < 0) {
 			errno = EINVAL;
 			return -1;
@@ -1528,12 +1403,10 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 			errno = EINVAL;
 			return -1;
 		}
-		WAN6_SIT_READ_CHECK(wan6_read_sit_6rd_parameters(
-			0, &size4, sit_relay_value, sizeof(sit_relay_value)),
-			"snapshot 6rd IPv4 prefix length and relay endpoint");
+		size4 = snapshot->sixrd_size4;
 		if (size4 < 0 || size4 > 32 ||
 		    size6 + 32 - size4 > 128 ||
-		    format_ipv4_literal(sit_relay_value, sit_relay_text,
+		    format_ipv4_literal(snapshot->sit_relay, sit_relay_text,
 			       sizeof(sit_relay_text)) < 0) {
 			errno = EINVAL;
 			return -1;
@@ -1595,10 +1468,8 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 		return -1;
 	}
 
-	WAN6_SIT_READ_CHECK(wan6_read_nvram_int_status(
-		"ip6_sit_mtu", &sit_mtu), "read SIT MTU");
-	WAN6_SIT_READ_CHECK(wan6_read_nvram_int_status(
-		"ip6_sit_ttl", &sit_ttl), "read SIT TTL");
+	sit_mtu = snapshot->sit_mtu;
+	sit_ttl = snapshot->sit_ttl;
 	if (sit_mtu < 1280)
 		sit_mtu = 1280;
 	if (sit_ttl < 1)
@@ -1918,26 +1789,42 @@ wan6_native_route_delete(void *opaque, enum wan6_native_route_kind kind)
 	} \
 } while (0)
 
+/* Keep the exported API while resolving its dependent values coherently. */
+int
+start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
+		 char *wan_gate4, char *wan_addr6, int unit)
+{
+	struct wan6_startup_snapshot snapshot;
+	int status;
+	status = wan6_read_startup_snapshot(unit, &snapshot);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+	if (snapshot.ipv6_type != ipv6_type) {
+		errno = EAGAIN;
+		return EAGAIN;
+	}
+	return start_sit_tunnel_with_snapshot(
+		ipv6_type, wan_ifname, wan_addr4, wan_gate4, wan_addr6,
+		unit, &snapshot);
+}
+
 int wan6_up(char *wan_ifname, int unit)
 {
-	int ipv6_type, allow_ra = 0, status, operation_status;
+	int ipv6_type, allow_ra = 0, privacy_enabled = 0, status, operation_status;
 	int preflight_prefix_len;
-	int wan_dhcp_enabled = 0, wan_priv_enabled = 0, privacy_enabled = 0;
 	int address_added, radv_touched;
 	int autoconf_touched, privacy_touched, dhcp6_client_started;
 	int identity_publish_failed, identity_status, stop_errno, rollback_status;
 	struct wan6_native_route_state native_routes;
 	struct wan6_native_route_delete_context route_delete_context;
-	char wan_addr4_value[INET_ADDRSTRLEN] = {0};
-	char wan_gate4_value[INET_ADDRSTRLEN] = {0};
-	char wan_addr6_value[INET6_ADDRSTRLEN + 5] = {0};
-	char wan_gate6_value[INET6_ADDRSTRLEN + 5] = {0};
+	struct wan6_startup_snapshot startup_snapshot;
 	char wan_addr4_text[INET_ADDRSTRLEN];
 	char wan_gate4_text[INET_ADDRSTRLEN];
 	int wan_gate4_has_value;
 	struct in6_addr preflight_addr6;
-	char *wan_addr6 = wan_addr6_value, *wan_gate6 = wan_gate6_value;
-	char *wan_addr4 = wan_addr4_value, *wan_gate4 = wan_gate4_value;
+	char *wan_addr6, *wan_gate6, *wan_addr4, *wan_gate4;
 	char addr6_text[INET6_ADDRSTRLEN + 5];
 	char gate6_text[INET6_ADDRSTRLEN] = {0};
 	const char *failure = "invalid parameters";
@@ -1947,64 +1834,25 @@ int wan6_up(char *wan_ifname, int unit)
 		return -1;
 	}
 
-	status = get_ipv6_type_status(&ipv6_type);
+	status = wan6_read_startup_snapshot(unit, &startup_snapshot);
 	if (status != 0) {
 		errno = status;
 		logmessage("WAN IPv6",
-			   "refusing IPv6 startup because service configuration cannot be read (status=%d)",
+			   "refusing startup because complete WAN configuration cannot be read (status=%d)",
 			   status);
 		return status;
 	}
-
-	/*
-	 * A start path is not guaranteed to have called stop_wan() first.
-	 * Disabled IPv6 must still fence a residual DHCPv6 callback and remove
-	 * any persisted, still-live interface state. Do this before reading
-	 * per-unit address settings, which are irrelevant in disabled mode.
-	 */
+	ipv6_type = startup_snapshot.ipv6_type;
+	allow_ra = startup_snapshot.allow_ra;
+	privacy_enabled = startup_snapshot.privacy_enabled;
+	wan_addr4 = startup_snapshot.wan_addr4;
+	wan_gate4 = startup_snapshot.wan_gate4;
+	wan_addr6 = startup_snapshot.wan_addr6;
+	wan_gate6 = startup_snapshot.wan_gate6;
+	/* Disabled mode still fences residual DHCPv6/interface state. */
 	if (ipv6_type == IPV6_DISABLED)
 		return wan6_down(wan_ifname, unit);
 
-	/* Read native DHCPv6 RA/privacy controls before stopping or reconfiguring. */
-	if (ipv6_type == IPV6_NATIVE_DHCP6) {
-		status = wan6_read_nvram_match_status(
-			"ip6_wan_dhcp", "1", &wan_dhcp_enabled);
-		if (status != 0) {
-			errno = status;
-			logmessage("WAN IPv6",
-				   "cannot read DHCPv6 RA selector; refusing native startup (status=%d)",
-				   status);
-			return status;
-		}
-		allow_ra = !wan_dhcp_enabled;
-		if (allow_ra) {
-			status = wan6_read_nvram_match_status(
-				"ip6_wan_priv", "1", &wan_priv_enabled);
-			if (status != 0) {
-				errno = status;
-				logmessage("WAN IPv6",
-					   "cannot read DHCPv6 privacy selector; refusing native startup (status=%d)",
-					   status);
-				return status;
-			}
-		}
-		privacy_enabled = allow_ra && wan_priv_enabled;
-	}
-
-	/* Snapshot every per-unit address field needed by this mode before stop. */
-	status = wan6_read_unit_address_snapshot(
-		unit, ipv6_type,
-		wan_addr4_value, sizeof(wan_addr4_value),
-		wan_gate4_value, sizeof(wan_gate4_value),
-		wan_addr6_value, sizeof(wan_addr6_value),
-		wan_gate6_value, sizeof(wan_gate6_value));
-	if (status != 0) {
-		errno = status;
-		logmessage("WAN IPv6",
-			   "cannot read WAN IPv6 address configuration for unit %d (status=%d)",
-			   unit, status);
-		return status;
-	}
 	if (ipv6_type == IPV6_6IN4 || ipv6_type == IPV6_6TO4 ||
 	    ipv6_type == IPV6_6RD) {
 		if (format_ipv4_literal(wan_addr4, wan_addr4_text,
@@ -2079,8 +1927,9 @@ int wan6_up(char *wan_ifname, int unit)
 
 	if (ipv6_type == IPV6_6IN4 || ipv6_type == IPV6_6TO4 ||
 	    ipv6_type == IPV6_6RD) {
-		status = start_sit_tunnel(ipv6_type, wan_ifname, wan_addr4,
-					  wan_gate4, wan_addr6, unit);
+		status = start_sit_tunnel_with_snapshot(
+			ipv6_type, wan_ifname, wan_addr4, wan_gate4, wan_addr6,
+			unit, &startup_snapshot);
 		if (status != 0) {
 			logmessage("WAN IPv6", "SIT setup incomplete on %s (status=%d)",
 				   wan_ifname, status);
