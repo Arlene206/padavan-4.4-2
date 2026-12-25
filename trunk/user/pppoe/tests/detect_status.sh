@@ -247,40 +247,8 @@ reset; printf '201 2010\n' > "$RULES"; printf '2010 192.0.2.10 ppp9\n' > "$ROUTE
 [ "$RC" = 0 ] || fail "foreign leading-zero table status $RC"
 grep -Fxq '201 2010' "$RULES" || fail 'foreign leading-zero policy rule was removed'
 grep -Fxq '2010 192.0.2.10 ppp9' "$ROUTES" || fail 'foreign leading-zero route table was flushed'
-! grep -Fq 
-echo 'PPPoE-MWAN zero PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=000; run; [ "$RC" = 2 ] || fail "zero-padded zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero-padded PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
-reset
-printf 'foreign lock owner\n' > "$LOCK"
-run
-[ "$RC" = 1 ] || fail "contended lock timeout status $RC"
-[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
-[ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
-[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
-echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
-reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
-! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
-echo 'PPPoE detect status and command-safety regression: PASS'
-ip\\troute\\tflush\\ttable\\t2010' "$LOG" || fail 'foreign leading-zero route table was flushed'
-! grep -Fq 
-echo 'PPPoE-MWAN zero PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=000; run; [ "$RC" = 2 ] || fail "zero-padded zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero-padded PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
-reset
-printf 'foreign lock owner\n' > "$LOCK"
-run
-[ "$RC" = 1 ] || fail "contended lock timeout status $RC"
-[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
-[ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
-[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
-echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
-reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
-! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
-echo 'PPPoE detect status and command-safety regression: PASS'
-ip\\trule\\tdel\\tfwmark\\t201\\ttable\\t2010' "$LOG" || fail 'foreign leading-zero policy rule was deleted'
+! grep -Eq '^ip[[:space:]]+route[[:space:]]+flush[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero route table was flushed'
+! grep -Eq '^ip[[:space:]]+rule[[:space:]]+del[[:space:]]+fwmark[[:space:]]+201[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero policy rule was deleted'
 echo 'PPPoE-MWAN preserves foreign leading-zero policy tables: PASS'
 
 reset; export PPP_NUM=0; run; [ "$RC" = 2 ] || fail "zero PPP count status $RC"; assert_config_read_failure_preserves_policy
