@@ -84,7 +84,8 @@ static inline int
 ddns_fqdn_asus_hostname_valid(const char *hostname)
 {
     static const char suffix[] = ".asuscomm.com";
-    size_t length, suffix_length = sizeof(suffix) - 1U;
+    size_t length, suffix_length = sizeof(suffix) - 1U, i;
+    unsigned char ch;
 
     if (!ddns_fqdn_valid_hostname(hostname))
         return 0;
@@ -95,8 +96,15 @@ ddns_fqdn_asus_hostname_valid(const char *hostname)
     if (length <= suffix_length)
         return 0;
 
-    return memcmp(hostname + length - suffix_length,
-                  suffix, suffix_length) == 0;
+    /* DNS labels are case-insensitive; compare the managed suffix likewise. */
+    for (i = 0; i < suffix_length; ++i) {
+        ch = (unsigned char)hostname[length - suffix_length + i];
+        if (ch >= 'A' && ch <= 'Z')
+            ch = (unsigned char)(ch - 'A' + 'a');
+        if (ch != (unsigned char)suffix[i])
+            return 0;
+    }
+    return 1;
 }
 
 

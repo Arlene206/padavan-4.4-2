@@ -1,3 +1,7 @@
+## 2026-12-25 — Compare ASUS DDNS suffix using DNS case rules
+
+- The ASUS managed-suffix check used byte-sensitive `memcmp`, while DNS hostnames are case-insensitive. Valid mixed/uppercase names could be rejected even though the general hostname policy accepts them. Added a bounded ASCII-only case fold for the suffix and regression cases with uppercase/mixed-case names, retaining the exact suffix boundary and existing root-dot handling.
+
 ## 2026-12-25 — Correct the 254-octet unrooted DNS fixture
 
 - The exact-head DDNS regression exposed a fixture arithmetic error: the unrooted test omitted the separator between its final two labels, so its generated length was 251 instead of the asserted 254. Added the missing dot; the test now actually exercises the intended over-limit hostname. Production validator unchanged.

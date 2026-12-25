@@ -569,6 +569,9 @@ assert "ddns_fqdn_valid_hostname" in ddns_policy
 assert "ddns_fqdn_asus_hostname_valid" in ddns_policy
 assert "ddns_fqdn_asus_hostname_valid(hostname1)" in ddns_policy
 assert "length > 253" in ddns_policy and "length > 254" in ddns_policy
+asus_validator = body(ddns_policy, "ddns_fqdn_asus_hostname_valid(const char *hostname)")
+assert "ch >= 'A' && ch <= 'Z'" in asus_validator
+assert "memcmp(" not in asus_validator
 assert "test_unrooted_hostname_cannot_exceed_253_octets" in ddns_test
 assert "ch == '-'" in ddns_policy
 assert "ENAMETOOLONG" in ddns_policy

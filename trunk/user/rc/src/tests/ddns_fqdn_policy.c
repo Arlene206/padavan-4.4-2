@@ -59,6 +59,8 @@ test_asus_provider_requires_managed_suffix(void)
 
 	assert(ddns_fqdn_asus_hostname_valid("router.asuscomm.com"));
 	assert(ddns_fqdn_asus_hostname_valid("router.asuscomm.com."));
+	assert(ddns_fqdn_asus_hostname_valid("router.ASUSCOMM.COM"));
+	assert(ddns_fqdn_asus_hostname_valid("Router.AsUsCoMm.CoM."));
 	assert(!ddns_fqdn_asus_hostname_valid("router.asuscomm.com.attacker.example"));
 	assert(!ddns_fqdn_asus_hostname_valid(
 		"router.asuscomm.com\nremote attacker 1194"));
