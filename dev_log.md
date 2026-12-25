@@ -1,3 +1,8 @@
+## 2026-12-24 — Correct IPv4/IPv6 filter source assertion syntax
+
+- Exact SHA `40b8c9b704a314702712394b8a94c9b05d7f7006` firewall run `51739598060` / job `159947171987` passed the compiled firewall-NVRAM regression (step 9) and preceding policy tests, then failed the new source check at Python line 240. The production `fprintf` uses `, "INPUT",` / `, "FORWARD",` arguments; the checker incorrectly expected an opening parenthesis immediately before the string literal.
+- Corrected only the static assertion spelling. No firmware C source changed in this follow-up. Revalidation is pending.
+
 ## 2026-12-24 — Keep boot firewall defaults restrictive when NVRAM is unreadable
 
 - Traced the paired `fw_enable_x` / `wan_nat_x` boot snapshot through PID 1 and both address-family default-filter builders. On a checked NVRAM/backend failure, the resolver returned an error but set `firewall_enabled=0`; IPv4 consequently installed ACCEPT default policies, while IPv6 independently re-read the failed selector and skipped its default-filter restore. WAN startup was blocked, but the local INPUT policy could still be permissive.

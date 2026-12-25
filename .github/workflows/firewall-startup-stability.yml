@@ -467,8 +467,8 @@ jobs:
           ipv6_filter_wrapper = body(firewall_source_for_ttl, "ip6t_filter_default(void)")
           for filter_body in (ipv4_filter_default, ipv6_filter_default):
               assert "if (is_fw_enabled != 0 && is_fw_enabled != 1)" in filter_body
-              assert '("INPUT", (is_fw_enabled) ? "DROP" : "ACCEPT")' in filter_body
-              assert '("FORWARD", (is_fw_enabled) ? "DROP" : "ACCEPT")' in filter_body
+              assert '"INPUT", (is_fw_enabled) ? "DROP" : "ACCEPT"' in filter_body
+              assert '"FORWARD", (is_fw_enabled) ? "DROP" : "ACCEPT"' in filter_body
           assert 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)' in ipv6_filter_wrapper
           assert "ip6t_filter_default_with_snapshot(is_fw_enabled)" in ipv6_filter_wrapper
           assert "int ip6t_filter_default_with_snapshot(int is_fw_enabled);" in rc_header
