@@ -1,3 +1,10 @@
+## 2026-12-25 — Close exact-SHA wireless rollback regression gate and update handoff
+
+- Latest source SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb` passed Process inventory/lifecycle fail-closed `51822096822`, Process inventory `51822096740`, Firewall Startup `51822096750`, AP/router consumer `51822096805`, AI handoff `51822096817`, SSH detached daemon rollback `51822096838`, 802.1x event-loop/RADIUS `51822096841`, HTTPD lifecycle `51822096801`, AdGuardHome config security `51822096824`, DNSMasq lifecycle `51822096848`, and NVRAM transaction boundary `51822096763`.
+- XY-C1 Firmware Validation `51822096766` remains IN_PROGRESS at Build XY-C1 on the same SHA; no TRX verification/artifact completion is confirmed. L3 stays NOT VERIFIED; no physical router test, so L4 stays NOT VERIFIED.
+- Reviewed AdGuardHome process-identity stop/start and DNS redirect cleanup paths for an independent P1 follow-up; no additional high-confidence defect was confirmed, and no speculative code was changed.
+- Handoff first action is exact-SHA XY-C1 Build/TRX/artifact inspection; while PENDING, continue an independent P1 roadmap slice. No local checkout/toolchain is available, and no local compile/test result is claimed.
+
 ## 2026-12-25 — Abort remaining wireless startup after incomplete 5GHz rollback
 
 - Base SHA: `7a409e990399caf25a5e4f88f5780b6c6951293d`. `start_services_once()` marked the boot fatal when a 5GHz 802.1X launch rollback could not verify authenticator/radio shutdown, but continued into the 2.4GHz authenticator start before checking `fatal_rollback_status` after both bands. This left another security-sensitive daemon launch running after the first band's rollback had already required PID 1 to block router startup.

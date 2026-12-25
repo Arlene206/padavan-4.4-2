@@ -7,16 +7,17 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; current source repair base SHA: `7a409e990399caf25a5e4f88f5780b6c6951293d`.
-- Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit without drift.
+- Active branch: `main`; latest verified source commit: `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb` (`fix(wireless): abort next band after failed rollback`).
+- Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit without drift evidence.
 - Main-only complete-tree atomic commits, expected-SHA non-force updates.
 
 ## Active task
 
-- The prior PID 1 notification retry alarm-fallback fix is already present; this pass found no new safe auto-retry defect in the existing event action completion logic, so no automatic non-idempotent action retry was introduced.
-- New P1 source finding in `start_services_once()`: if 5GHz 802.1X start fails and its authenticator/radio rollback is unconfirmed, the function sets `fatal_rollback_status` but still starts the 2.4GHz authenticator before reaching the fatal gate after both bands.
-- This commit adds a tested inter-band gate. A fully verified 5GHz rollback still allows normal 2.4GHz startup; any nonzero cleanup status aborts before 2.4GHz and remaining boot services, preserving the first service failure and PID 1's fatal rollback status.
+- Latest source slice `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb` fixes a P1 wireless boot-order gap: after 5GHz 802.1X start failure, incomplete authenticator/radio rollback previously set PID 1's fatal rollback status but still launched the 2.4GHz authenticator. A new inter-band policy gate aborts before the second band's authenticator and the remaining startup whenever the first band's rollback is unconfirmed; a clean rollback still permits normal 2.4GHz startup.
+- The gate has GNU89 regression cases for clean rollback (allow) and incomplete rollback (deny), plus an exact source-contract check requiring the early return before `start_8021x_rt()`.
+- A review of AdGuardHome process lifecycle/iptables handling found no additional high-confidence defect, so no speculative source change was made.
+- No local checkout/toolchain is available; local compile and test execution were NOT RUN.
 
 ## Completed source slice
 
@@ -27,16 +28,16 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- Baseline SHA `7a409e990399caf25a5e4f88f5780b6c6951293d`: Firewall Startup `51821389195` PASS; AI handoff `51821389181` PASS. MiniUPnP UDP `51821389185` remained IN_PROGRESS at last poll.
-- This commit changes `services.c`, the 802.1X boot rollback policy and its GNU89 test, and the Process source checker. The Process workflow compiles the test and runs the checker; exact-head results for this commit are pending.
-- No local checkout/compiler is available, so the host binary and Python checker were NOT RUN locally.
-- Firmware L3 remains NOT VERIFIED without same-SHA Build/TRX/artifact; physical-router L4 remains NOT VERIFIED.
+- Exact commit SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb`: Process inventory and lifecycle fail-closed regression `51822096822` PASS; Process lifecycle inventory `51822096740` PASS; Firewall Startup `51822096750` PASS; AP/router checked-consumer `51822096805` PASS; AI handoff `51822096817` PASS; SSH detached-daemon startup rollback `51822096838` PASS; 802.1x event-loop/descriptor/RADIUS `51822096841` PASS; HTTPD lifecycle `51822096801` PASS; AdGuardHome config security `51822096824` PASS; DNSMasq lifecycle `51822096848` PASS; NVRAM transaction boundary `51822096763` PASS.
+- XY-C1 Firmware Validation `51822096766` is still IN_PROGRESS at `Build XY-C1` on that same source SHA. No completed TRX verification/artifact upload is confirmed yet; L3 remains NOT VERIFIED.
+- Physical-router L4 remains NOT VERIFIED. No device test was performed.
+- Exact-head source regression CI covers the new wireless inter-band policy and source contract. No local compiler/test run is claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process inventory/lifecycle Actions for THIS inter-band rollback gate. Verify the GNU89 policy regression and that the source contract proves 2.4GHz startup is unreachable after incomplete 5GHz cleanup.
-2. Diagnose any actual compile/contract failure from its job log; PENDING unrelated workflows do not block independent work.
-3. Once the process gate is green, take a distinct P1 network/IPv6 or service-lifecycle defect from the roadmap. Keep L3/L4 claims evidence-bounded and never touch the protected backup.
+1. Fetch live `main` and inspect XY-C1 run `51822096766` for exact source SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb`. If Build passes, verify TRX verification and artifact upload on that same run/SHA; if Build fails, read the failing job log and fix the actual build issue.
+2. Do not wait on a PENDING firmware job. Continue a distinct P1 item from `REFACTOR_ROADMAP.md`; recent AdGuardHome process/iptables review found no confirmed defect. Avoid repeating the closed VPN/WAN and wireless rollback slices.
+3. Keep L3 unverified until Build/TRX/upload all pass on one SHA, keep L4 unverified until a physical router test, and never modify the protected backup.
 
 ## Stop conditions
 
