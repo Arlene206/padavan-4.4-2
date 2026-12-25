@@ -566,6 +566,7 @@ int restart_wifi_wl(int radio_on, int need_reload_conf);
 int restart_wifi_rt(int radio_on, int need_reload_conf);
 int stop_wifi_all_wl(void);
 int stop_wifi_all_rt(void);
+int wireless_restart_stop_band_with_retry(int is_5g);
 int restart_guest_lan_isolation(void);
 int  manual_toggle_radio_status(int is_5g, int requested_on);
 int  manual_toggle_radio_rt(int radio_on);

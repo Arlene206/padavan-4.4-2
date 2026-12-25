@@ -4221,7 +4221,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				logmessage(LOGNAME,
 					   "5GHz boot rollback could not stop 802.1X authenticator (status=%d)",
 				   wl_auth_stop_status);
-			wl_radio_stop_status = stop_wifi_all_wl();
+			wl_radio_stop_status = wireless_restart_stop_band_with_retry(1);
 			if (wl_radio_stop_status != 0)
 				logmessage(LOGNAME,
 					   "5GHz boot rollback could not stop wireless interfaces (status=%d)",
@@ -4259,7 +4259,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				logmessage(LOGNAME,
 					   "2.4GHz boot rollback could not stop 802.1X authenticator (status=%d)",
 				   rt_auth_stop_status);
-			rt_radio_stop_status = stop_wifi_all_rt();
+			rt_radio_stop_status = wireless_restart_stop_band_with_retry(0);
 			if (rt_radio_stop_status != 0)
 				logmessage(LOGNAME,
 					   "2.4GHz boot rollback could not stop wireless interfaces (status=%d)",

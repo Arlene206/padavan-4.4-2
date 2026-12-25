@@ -1,5 +1,6 @@
 #include "wireless_restart_policy.h"
 #include "wireless_radio_policy.h"
+#include "wireless_auth_start_rollback_policy.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -698,6 +699,29 @@ test_startup_failure_stop_retry_requires_confirmed_shutdown(void)
     return 0;
 }
 
+
+static int
+test_boot_auth_rollback_uses_confirmed_radio_stop_retry(void)
+{
+    int retry_status;
+
+    /* A second full-band stop that succeeds confirms the boot rollback. */
+    retry_status = wireless_restart_stop_retry_status(-EBUSY, 0);
+    if (retry_status != 0 ||
+        wireless_auth_start_rollback_status(-EACCES, 0, retry_status) != 0)
+        return 1;
+
+    /* If both stops fail, preserve the first radio cleanup error. */
+    retry_status = wireless_restart_stop_retry_status(-EBUSY, -ENODEV);
+    if (retry_status != -EBUSY ||
+        wireless_auth_start_rollback_status(-EACCES, 0, retry_status) != -EBUSY)
+        return 1;
+
+    /* Authenticator cleanup remains the first and higher-priority failure. */
+    return wireless_auth_start_rollback_status(
+        -EACCES, -EPERM, retry_status) != -EPERM;
+}
+
 int
 main(void)
 {
@@ -720,7 +744,8 @@ main(void)
         test_authenticator_stop_failure_never_restores_unconfirmed_band() ||
         test_dbdc_peer_restore_runs_auth_and_preserves_restore_error() ||
         test_partial_stop_restore_failure_restarts_full_shutdown() ||
-        test_startup_failure_stop_retry_requires_confirmed_shutdown()) {
+        test_startup_failure_stop_retry_requires_confirmed_shutdown() ||
+        test_boot_auth_rollback_uses_confirmed_radio_stop_retry()) {
         fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
         return 1;
     }

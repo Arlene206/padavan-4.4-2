@@ -3181,7 +3181,7 @@ wireless_restart_recover_after_stop_failure(int is_5g, int radio_on)
  * A failed start can leave the band's VIF set partially active. Retry the
  * full shutdown once before relying on the guest-only fail-closed fallback.
  */
-static int
+int
 wireless_restart_stop_band_with_retry(int is_5g)
 {
     int first_status;
