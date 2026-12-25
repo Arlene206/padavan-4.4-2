@@ -965,7 +965,7 @@ adg_process_identity() {
   case "$adg_identity_start" in
     ''|*[!0-9]*) return 2 ;;
   esac
-  if [ -n "\${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then
+  if [ -n "${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then
     # The PID still exists but belongs to a different generation than the
     # candidate captured by the inventory pass.
     return 2
