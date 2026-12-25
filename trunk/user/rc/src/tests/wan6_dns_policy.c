@@ -193,8 +193,8 @@ fake_dns_snapshot_end(void *opaque)
 	struct fake_dns_nvram *fake = (struct fake_dns_nvram *)opaque;
 
 	++fake->end_calls;
-	if (fake->end_error || fake->fail_end) {
-		errno = fake->end_error > 0 ? fake->end_error : EIO;
+	if (fake->end_error) {
+		errno = fake->end_error;
 		return -1;
 	}
 	return 0;
@@ -446,8 +446,8 @@ fake_dns_mode_end(void *opaque)
 		(struct fake_dns_mode_nvram *)opaque;
 
 	++fake->end_calls;
-	if (fake->end_error) {
-		errno = fake->end_error;
+	if (fake->end_error || fake->fail_end) {
+		errno = fake->end_error > 0 ? fake->end_error : EIO;
 		return -1;
 	}
 	return 0;
