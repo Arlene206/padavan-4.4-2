@@ -1,3 +1,9 @@
+## 2026-12-25 — Normalize WAN auth selector tokens in process integration checker
+
+- Base SHA: `e8827558919a45fb9dcf7ac16d18fbdeb515312f`. Process inventory/lifecycle run `51819445274` on production source `5743b564a259640cb1bd8a48b4c8c56647ec8dac` failed at `check_process_lifecycle_integration.py:1713`. The C implementation correctly wraps the `rc_wan_nvram_auth_mode_status()` call across lines; the checker collapsed whitespace to single spaces but omitted the legal space after `(`, causing a false failure.
+- Updated the assertion to compare whitespace-free C tokens and retained explicit ordering checks for checked NVRAM result → auth-mode validation → EAPOL launch gate → EAPOL call → failure path. Equivalent ordered token predicates passed against live `net_wan.c`.
+- The same production function's EAPOL rollback cleanup and earlier process integration assertions passed before the stale formatting assertion. No production C change is needed for this checker failure. Firewall Startup run `51820166383` and AI handoff `51820166374` passed on base `e8827558919a45fb9dcf7ac16d18fbdeb515312f`; HTTPD run `51820166385` remained in progress at last poll. No local checkout/compiler; full local suite NOT RUN.
+
 ## 2026-12-25 — Align firewall boot VPN-denial contract with locked source
 
 - Base SHA: `c519a02aebd5211e23a55e955c1b813e067f3746`. Exact-head Firewall Startup run `51819867222` failed in the embedded source-contract step at stdin line 124: it searched for a literal `} else if (!is_ap_mode)` branch, whereas `services.c` correctly uses an unconditional `else` to stop VPN Server for all denied cases and gates only the diagnostic log on `!is_ap_mode`.

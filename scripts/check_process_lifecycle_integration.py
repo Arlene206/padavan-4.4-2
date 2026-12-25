@@ -1702,23 +1702,25 @@ wan_up = net_wan.split("wan_up_internal_with_route_status(char *wan_ifname, int 
 wan_down = net_wan.split("wan_down_internal(char *wan_ifname, int unit, int is_static)", 1)[1].split(
     "\nint\nwan_down(", 1
 )[0]
-wan_start_compact = " ".join(wan_start.split())
-assert "auth_status = nvram_status;" in wan_start_compact
+# Compare source tokens rather than relying on indentation after
+# a multiline call's opening parenthesis.
+wan_start_compact = "".join(wan_start.split())
+assert "auth_status=nvram_status;" in wan_start_compact
 wan_auth_mode_guard = (
-    "if (nvram_status == 0) "
-    "auth_status = rc_wan_nvram_auth_mode_status("
-    "nvram_status, wan_auth_mode, &wan_auth_mode);"
+    "if(nvram_status==0)"
+    "auth_status=rc_wan_nvram_auth_mode_status("
+    "nvram_status,wan_auth_mode,&wan_auth_mode);"
 )
-wan_eapol_launch_gate = "if (auth_status == 0 && wan_auth_mode > 1)"
+wan_eapol_launch_gate = "if(auth_status==0&&wan_auth_mode>1)"
 assert wan_auth_mode_guard in wan_start_compact
 assert wan_eapol_launch_gate in wan_start_compact
-assert "auth_status = start_auth_eapol(" in wan_start_compact
+assert "auth_status=start_auth_eapol(" in wan_start_compact
 assert (
-    wan_start_compact.index("auth_status = nvram_status;")
+    wan_start_compact.index("auth_status=nvram_status;")
     < wan_start_compact.index(wan_auth_mode_guard)
     < wan_start_compact.index(wan_eapol_launch_gate)
-    < wan_start_compact.index("auth_status = start_auth_eapol(")
-    < wan_start_compact.index("if (auth_status != 0)")
+    < wan_start_compact.index("auth_status=start_auth_eapol(")
+    < wan_start_compact.index("if(auth_status!=0)")
 )
 wan_eapol_failure = wan_start.split("if (auth_status != 0)", 1)[1].split("/* We are done configuration */", 1)[0]
 wan_eapol_compact = "".join(wan_eapol_failure.split())

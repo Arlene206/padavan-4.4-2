@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (VPN containment and firewall boot contracts)
+# SESSION HANDOFF — 2026-12-25 (WAN source-token and VPN firewall validation)
 
 ## Cross-session execution mandate
 
@@ -7,17 +7,18 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; current repair base SHA: `c519a02aebd5211e23a55e955c1b813e067f3746`.
-- Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Required startup recovery and project-document/branch inventory were completed once. Do not repeat broad audit absent drift.
-- All engineering changes remain on main with complete-tree, expected-SHA, non-force commits.
+- Active branch: `main`; current checker repair base SHA: `e8827558919a45fb9dcf7ac16d18fbdeb515312f`.
+- Protected archival branch `backup/pre-plugin-overhaul-2026-11-14` is at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Startup recovery, required project documents, branch inventory and backup confirmation were completed once. Do not repeat broad audit without drift evidence.
+- Work remains main-only; use complete Git trees, expected-SHA, non-force ref updates.
 
 ## Active task
 
-- Runtime VPN listener authorization/revocation is the source slice. Production SHA `5743b564a259640cb1bd8a48b4c8c56647ec8dac` adds locked AP-mode teardown and disabled VPN start cleanup. VPN lifecycle run `51819445335` passed on that exact production SHA.
-- Firewall Startup run `51819867222` on checker descendant `c519a02aebd5211e23a55e955c1b813e067f3746` passed the new remote VPN listener authorization checks but failed later in its embedded boot-source contract at `stdin:124`. It expected `} else if (!is_ap_mode)`, but `services.c` intentionally uses an unconditional else to stop stale VPN listeners for every denied boot state, while `!is_ap_mode` gates only the log message.
-- This commit corrects that expectation and requires the unconditional stop plus first-error status aggregation. It does not change service production code.
-- No local checkout/toolchain is available; no local test claims.
+- Production WAN IPoE startup validates the NVRAM auth-mode read, passes successful values through `rc_wan_nvram_auth_mode_status()`, and launches EAPOL only for the validated mode. The regression checker had a whitespace-format mismatch in this legal multiline C call.
+- Process inventory/lifecycle run `51819445274` on production SHA `5743b564a259640cb1bd8a48b4c8c56647ec8dac` failed at checker line 1713. It passed EAPOL cleanup, firmware rollback and earlier process integration contracts before failing on the stale single-space formatting expectation. This commit fixes only the checker, preserving token ordering constraints.
+- Firewall Startup `51820166383` PASS and AI handoff `51820166374` PASS on base `e8827558919a45fb9dcf7ac16d18fbdeb515312f`; HTTPD `51820166385` was still IN_PROGRESS at the last poll.
+- VPN production source was changed earlier in `5743b564a259640cb1bd8a48b4c8c56647ec8dac`: serialized AP-mode teardown and cleanup of stale listeners when VPN Server is disabled. Exact VPN lifecycle run `51819445335` PASS on that production SHA.
+- No local checkout/toolchain is available; no local test or compile result is claimed.
 
 ## Completed source slice
 
@@ -28,16 +29,17 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- SHA `c519a02aebd5211e23a55e955c1b813e067f3746`: Firewall Startup `51819867222` FAIL only at the stale boot VPN denial branch assertion; preceding firewall policy regressions and remote VPN authorization checker were reached.
-- Current commit updates the embedded workflow contract and awaits exact-head Firewall Startup / AI handoff rerun. VPN production source remains `5743b564a259640cb1bd8a48b4c8c56647ec8dac`; its exact VPN lifecycle run passed.
-- On `c519a02aebd5211e23a55e955c1b813e067f3746`, MiniUPnP UDP, network/lease, M-SEARCH, options, NFQUEUE, 802.1x and AI handoff passed; MiniUPnP select and HTTPD were in progress at last poll.
-- No local checkout/compiler: local tests NOT RUN. XY-C1 firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Base `e8827558919a45fb9dcf7ac16d18fbdeb515312f`: Firewall Startup `51820166383` PASS, AI handoff `51820166374` PASS; HTTPD `51820166385` IN_PROGRESS at last poll.
+- Process inventory/lifecycle `51819445274` failed on the earlier production-source SHA `5743b564a259640cb1bd8a48b4c8c56647ec8dac` only at the WAN auth checker formatting assertion. This commit updates the checker for exact-head rerun; its source token-order predicate was verified against the live C function.
+- Process inventory companion `51819445220` PASS on SHA `5743b564a259640cb1bd8a48b4c8c56647ec8dac`.
+- XY-C1 Firmware `51819445282` was IN_PROGRESS on that same SHA at last poll. L3 remains NOT VERIFIED until Build/TRX/artifact all pass on one production SHA; physical-router L4 remains NOT VERIFIED.
+- No local checkout/compiler; local test suite NOT RUN.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Firewall Startup Actions for THIS workflow-contract repair; diagnose the first new failure from its log. Check AI handoff and other targeted jobs on the same SHA.
-2. Poll remaining unrelated jobs from checker ancestor `c519a02aebd5211e23a55e955c1b813e067f3746` as historical evidence only; they do not supersede checks attached to this commit.
-3. Resume a separate P1 RC/PID1 or wireless/router-state defect after the VPN/firewall gate is green. Keep L3/L4 evidence-bounded and never touch the protected backup.
+1. Inspect exact-head Process inventory/lifecycle Actions for THIS checker fix. Confirm the WAN auth selector contract plus preceding detached-daemon, procfs, firmware rollback and EAPOL cleanup checks pass; investigate any real failure.
+2. Poll HTTPD `51820166385` on base `e8827558919a45fb9dcf7ac16d18fbdeb515312f` and the XY-C1 run `51819445282` on source SHA `5743b564a259640cb1bd8a48b4c8c56647ec8dac`; keep their evidence scoped to those exact SHAs.
+3. After the Process gate passes, take one distinct P1 RC/PID1 startup, service-lifecycle, or wireless rollback issue from the roadmap. Do not claim current L3/L4 without exact build/artifact or device evidence; never touch the protected backup.
 
 ## Stop conditions
 
