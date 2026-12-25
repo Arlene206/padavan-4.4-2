@@ -1,3 +1,9 @@
+## 2026-12-24 — Trace SSH WAN firewall update event path
+
+- Followed the Basic Firewall page fields `sshd_wopen` and `sshd_wport` into the HTTPD variable/event map. Both independently schedule `EVM_RESTART_FIREWALL`; enabling/disabling sshd follows the SSH restart event and its firewall follow-up.
+- The WAN access/port setting changes therefore do not rely on the start/stop state comparison inside `restart_sshd_unlocked()`. No production defect or source change was justified in this investigation.
+- The d281878 PID-file fake-proc fixture correction still needs exact-SHA Actions verification; no green result is claimed here.
+
 ## 2026-12-24 — Close SSH firewall apply-path review; advance service lifecycle audit
 
 - Traced `Advanced_BasicFirewall_Content.asp` through generic `/start_apply.htm`, `update_variables()`, and `ej_notify_services()`. The SSH firewall selectors `sshd_wopen`, `sshd_wbfp`, and `sshd_wport` each carry `EVM_RESTART_FIREWALL`; the event table maps it to `RCN_RESTART_FIREWALL`. A normal Apply therefore refreshes the firewall even if the SSH daemon restarter's process-state predicate does not request a daemon restart. No source defect or new regression was justified.

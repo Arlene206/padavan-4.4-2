@@ -1,3 +1,11 @@
+## Latest checkpoint — 2026-12-24 — Close SSH WAN firewall event-path investigation
+
+- Main parent: `279a9426b59c2d56eb666feb4eddefd8e79fbb49`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
+- Traced `Advanced_BasicFirewall_Content.asp` through the HTTPD apply/update path and variable event table. `sshd_wopen` and `sshd_wport` are independently mapped to `EVM_RESTART_FIREWALL`; `sshd_enable` maps through the SSH daemon restart event with a firewall follow-up. Therefore changing WAN SSH access/port schedules a firewall rebuild directly and does not depend on `restart_sshd_unlocked()` detecting an sshd running-state transition.
+- No production defect was found in this path; do not add a redundant unconditional firewall restart to the sshd lifecycle handler. No source change was made for this investigation.
+- The latest PID-file batch publication-race fixture correction is on `d28187851c0ca7450047209b4a0fd201c9f548a0`. Exact-SHA push runs currently visible for that commit: AP/router mode checked-consumer regression#51690694009:completed/success; Process lifecycle inventory - d28187851c0ca7450047209b4a0fd201c9f548a0#51690693723:completed/success; HTTPD Authentication and Security Regression#51690693724:completed/success; NVRAM transaction boundary audit#51690693772:completed/success; Process inventory and lifecycle fail-closed regression#51690693768:completed/success. Treat unresolved conclusions as unverified/PENDING; do not infer PASS from workflow creation.
+- Next: verify the exact `d281878` Process/Inventory/Storage Actions, then continue a separate source-backed issue. Keep the frozen backup read-only.
+
 # SESSION HANDOFF — 2026-12-24
 
 ## Current repository state
