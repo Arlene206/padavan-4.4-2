@@ -98,13 +98,20 @@ assert (
 )
 assert 'vpn_server_stop_with_shared_restore_locked("afterAP-modestartrejection")' in vpn_start
 assert 'vpn_server_stop_with_shared_restore_locked("afterremoteVPNauthorizationrejection")' in vpn_start
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverenable-statereadfailure",config_status)' in vpn_start
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverAP-modereadfailure",config_status)' in vpn_start
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNservertypefailure",config_status)' in vpn_start
 
 vpn_restart = compact(body(VPN, "restart_vpn_server(void)"))
 ap_stop_call = 'vpn_server_stop_with_shared_restore_locked("afterAP-moderestartrejection")'
+ap_read_failure_call = 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverrestartAP-modereadfailure",ap_mode_status)'
 assert ap_stop_call in vpn_restart
+assert ap_read_failure_call in vpn_restart
 assert "vpn_server_lifecycle_lock_acquire()" in vpn_restart
 assert "vpn_server_lifecycle_lock_release(lock_fd)" in vpn_restart
-assert vpn_restart.index("vpn_server_lifecycle_lock_acquire()") < vpn_restart.index(ap_stop_call)
+assert vpn_restart.index("vpn_server_lifecycle_lock_acquire()") < vpn_restart.index("get_ap_mode_status(&ap_mode)")
+assert vpn_restart.index("get_ap_mode_status(&ap_mode)") < vpn_restart.index(ap_read_failure_call)
+assert vpn_restart.index(ap_read_failure_call) < vpn_restart.index("vpn_server_lifecycle_lock_release(lock_fd)")
 assert vpn_restart.index(ap_stop_call) < vpn_restart.index("vpn_server_lifecycle_lock_release(lock_fd)")
 assert "stop_vpn_server()" not in vpn_restart
 assert "start_vpn_server()" not in vpn_restart
@@ -115,6 +122,9 @@ assert 'vpn_server_stop_with_shared_restore_locked("afterdisabledVPNreapply")' i
 assert 'vpn_server_stop_with_shared_restore_locked("afterAP-modereapplyrejection")' in vpn_reapply
 assert 'services_remote_listener_start_status("VPN server")' in vpn_reapply_body
 assert 'vpn_server_stop_with_shared_restore_locked("afterremoteVPNreapplyauthorizationrejection")' in vpn_reapply
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplyenable-statereadfailure",config_status)' in vpn_reapply
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplyAP-modereadfailure",config_status)' in vpn_reapply
+assert 'vpn_server_stop_after_policy_read_failure_locked("afterVPNserverreapplytypefailure",config_status)' in vpn_reapply
 
 assert "int services_remote_listener_start_status(const char *service_name);" in HEADER
 remote_policy = compact(body(POLICY, "firewall_startup_policy_remote_service_runtime_refresh_allowed("))

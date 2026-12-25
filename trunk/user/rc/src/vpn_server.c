@@ -97,6 +97,24 @@ static int xl2tpd_stop_attempted_vpns = 0;
 static int restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener);
 static int vpn_server_stop_with_shared_restore_locked(const char *phase);
 
+static int
+vpn_server_stop_after_policy_read_failure_locked(const char *phase,
+                                                 int read_status)
+{
+	int saved_errno, stop_status, stop_errno;
+
+	saved_errno = vpn_server_restart_read_failure_errno(read_status, errno);
+	stop_status = vpn_server_stop_with_shared_restore_locked(phase);
+	if (stop_status != 0) {
+		stop_errno = errno > 0 ? errno : EIO;
+		logmessage(VPNS_LOG_NAME,
+			   "VPN server containment after %s failed (status=%d, errno=%d)",
+			   phase, stop_status, stop_errno);
+	}
+	errno = saved_errno;
+	return -1;
+}
+
 /* Keep the VPN lease index root-private even though the caller uses umask(0000).
  * O_NOFOLLOW, descriptor checks and fchmod prevent shared-/tmp replacement and
  * world-writable lease entries from becoming firewall policy input. */
@@ -1037,8 +1055,8 @@ start_vpn_server_locked(void)
 		logmessage(VPNS_LOG_NAME,
 			   "cannot read VPN server enable state; refusing startup (errno=%d)",
 			   config_status);
-		errno = config_status;
-		return -1;
+		return vpn_server_stop_after_policy_read_failure_locked(
+			"after VPN server enable-state read failure", config_status);
 	}
 	if (!enabled)
 		return vpn_server_stop_with_shared_restore_locked(
@@ -1051,8 +1069,8 @@ start_vpn_server_locked(void)
 		logmessage(VPNS_LOG_NAME,
 			   "cannot determine router/AP mode; refusing VPN server operation (status=%d)",
 			   config_status);
-		errno = config_status;
-		return -1;
+		return vpn_server_stop_after_policy_read_failure_locked(
+			"after VPN server AP-mode read failure", config_status);
 	}
 	if (!should_run_router_service)
 		return vpn_server_stop_with_shared_restore_locked(
@@ -1075,8 +1093,8 @@ start_vpn_server_locked(void)
 		logmessage(VPNS_LOG_NAME,
 			   "cannot read or validate VPN server type; refusing startup (errno=%d)",
 			   config_status);
-		errno = config_status;
-		return -1;
+		return vpn_server_stop_after_policy_read_failure_locked(
+			"after VPN server type read failure", config_status);
 	}
 
 #if defined(APP_OPENVPN)
@@ -1648,23 +1666,33 @@ restart_vpn_server(void)
 	int nfs_reload_status;
 #endif
 
-	ap_mode_status = get_ap_mode_status(&ap_mode);
-	ap_mode_status = vpn_ap_mode_router_service_status(
-		ap_mode_status, ap_mode, &should_run_router_service);
-	if (ap_mode_status != 0) {
-		saved_errno = ap_mode_status;
-		logmessage(VPNS_LOG_NAME,
-			   "cannot determine router/AP mode; refusing VPN server restart (status=%d)",
-			   saved_errno);
-		errno = saved_errno;
-		return -1;
-	}
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
 		saved_errno = errno ? errno : EIO;
 		logmessage(VPNS_LOG_NAME, "cannot lock VPN server lifecycle for restart (errno=%d)", saved_errno);
 		errno = saved_errno;
 		return -1;
+	}
+
+	ap_mode_status = get_ap_mode_status(&ap_mode);
+	ap_mode_status = vpn_ap_mode_router_service_status(
+		ap_mode_status, ap_mode, &should_run_router_service);
+	if (ap_mode_status != 0) {
+		saved_errno = vpn_server_restart_read_failure_errno(
+			ap_mode_status, errno);
+		logmessage(VPNS_LOG_NAME,
+			   "cannot determine router/AP mode; refusing VPN server restart (status=%d)",
+			   ap_mode_status);
+		restart_status = vpn_server_stop_after_policy_read_failure_locked(
+			"after VPN server restart AP-mode read failure", ap_mode_status);
+		release_status = vpn_server_lifecycle_lock_release(lock_fd);
+		if (release_status != 0)
+			logmessage(VPNS_LOG_NAME,
+				   "cannot release VPN server lifecycle lock after AP-mode read failure (errno=%d)",
+				   errno ? errno : EIO);
+		errno = saved_errno;
+		return vpn_server_restart_first_error(
+			restart_status, release_status == 0 ? 0 : -1);
 	}
 
 	if (!should_run_router_service) {
@@ -1788,8 +1816,8 @@ reapply_vpn_server_locked(void)
 		logmessage(VPNS_LOG_NAME,
 			   "cannot read VPN server enable state; refusing reapply (errno=%d)",
 			   config_status);
-		errno = config_status;
-		return -1;
+		return vpn_server_stop_after_policy_read_failure_locked(
+			"after VPN server reapply enable-state read failure", config_status);
 	}
 	if (!enabled)
 		return vpn_server_stop_with_shared_restore_locked(
@@ -1802,8 +1830,8 @@ reapply_vpn_server_locked(void)
 		logmessage(VPNS_LOG_NAME,
 			   "cannot determine router/AP mode; refusing VPN server operation (status=%d)",
 			   config_status);
-		errno = config_status;
-		return -1;
+		return vpn_server_stop_after_policy_read_failure_locked(
+			"after VPN server reapply AP-mode read failure", config_status);
 	}
 	if (!should_run_router_service)
 		return vpn_server_stop_with_shared_restore_locked(
@@ -1814,8 +1842,8 @@ reapply_vpn_server_locked(void)
 		logmessage(VPNS_LOG_NAME,
 			   "cannot read or validate VPN server type; refusing reapply (errno=%d)",
 			   config_status);
-		errno = config_status;
-		return -1;
+		return vpn_server_stop_after_policy_read_failure_locked(
+			"after VPN server reapply type read failure", config_status);
 	}
 #if defined(APP_OPENVPN)
 	if (i_type == 2) {

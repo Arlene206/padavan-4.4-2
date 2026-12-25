@@ -1,3 +1,11 @@
+## 2026-12-25 — Revoke VPN listeners when checked policy state becomes unknown
+
+- Base SHA: `151979157cee6b37a55f8abd84dabdaab121cb25`. `start_vpn_server_locked()` and `reapply_vpn_server_locked()` previously returned on checked enable/AP-mode/type read errors without removing an already-running listener. `restart_vpn_server()` read AP mode before acquiring its lifecycle lock, leaving stale state on read failure and permitting a race with concurrent lifecycle operations.
+- Added a locked fail-closed helper that attempts private VPN stop plus shared-xl2tpd restoration, logs cleanup failure, and preserves the original checked-read errno. Applied it to all three policy reads in both start and reapply.
+- Restart now acquires the VPN lifecycle lock before reading AP mode. Unknown/invalid mode invokes the same stop/restore path under lock, then releases the lock and returns the original read error.
+- Added GNU89 policy-helper regression coverage and updated the VPN lifecycle and Firewall Startup source contracts. Equivalent source-order/helper predicates passed against the live C implementation. No local checkout/toolchain is available; local compilation and full local tests are NOT RUN.
+- Process inventory/lifecycle run `51820329234` completed PASS on base `151979157cee6b37a55f8abd84dabdaab121cb25`. Firewall Startup `51820166383`, AI handoff `51820166374`, and HTTPD `51820166385` passed on previously recorded exact SHAs; this production change awaits its own exact-head Actions.
+
 ## 2026-12-25 — Normalize WAN auth selector tokens in process integration checker
 
 - Base SHA: `e8827558919a45fb9dcf7ac16d18fbdeb515312f`. Process inventory/lifecycle run `51819445274` on production source `5743b564a259640cb1bd8a48b4c8c56647ec8dac` failed at `check_process_lifecycle_integration.py:1713`. The C implementation correctly wraps the `rc_wan_nvram_auth_mode_status()` call across lines; the checker collapsed whitespace to single spaces but omitted the legal space after `(`, causing a false failure.

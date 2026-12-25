@@ -774,6 +774,19 @@ require('nvram_invmatch("vpns_enable", "1")' not in start_gate and
 require('nvram_get_checked("vpns_enable", &value)' in enabled_reader and
         "vpn_server_config_enable_status" in enabled_reader,
         "VPN startup must use the checked enable-state reader")
+require(start_gate.count("vpn_server_stop_after_policy_read_failure_locked(") == 3 and
+        "after VPN server enable-state read failure" in start_gate and
+        "after VPN server AP-mode read failure" in start_gate and
+        "after VPN server type read failure" in start_gate,
+        "VPN startup must revoke listeners when checked policy reads fail")
+policy_read_failure_cleanup = body(vpn, "vpn_server_stop_after_policy_read_failure_locked(const char *phase,")
+ordered(policy_read_failure_cleanup, [
+    "vpn_server_restart_read_failure_errno(read_status, errno)",
+    "vpn_server_stop_with_shared_restore_locked(phase)",
+    "if (stop_status != 0)",
+    "errno = saved_errno;",
+    "return -1;"
+], "VPN policy read failure cleanup must restore while preserving its original errno")
 server_options = body(vpn, "gen_vpns_pppd_options(int vpns_type)")
 ordered(server_options, [
     "hostname = get_our_hostname();",
@@ -809,6 +822,11 @@ ordered(reapply_gate,[
 require('nvram_invmatch("vpns_enable", "1")' not in reapply_gate and
         'nvram_get_int("vpns_type")' not in reapply_gate,
         "VPN reapply must not collapse missing/failed NVRAM reads into implicit defaults")
+require(reapply_gate.count("vpn_server_stop_after_policy_read_failure_locked(") == 3 and
+        "after VPN server reapply enable-state read failure" in reapply_gate and
+        "after VPN server reapply AP-mode read failure" in reapply_gate and
+        "after VPN server reapply type read failure" in reapply_gate,
+        "VPN reapply must revoke listeners when checked policy reads fail")
 
 acl_reader=body(vpn,"vpn_server_read_acl_snapshot(struct vpn_server_acl_entry *entries,")
 acl_copy=body(vpn,"vpn_server_transaction_copy_text(struct nvram_transaction *transaction,")
@@ -1113,7 +1131,9 @@ require(firewall_error_capture < start_call < start_error_branch <
         "VPN restart must preserve the earlier firewall/UPnP errno when VPN startup later fails")
 require("vpn_server_restart_first_error" in restart_policy and
         "vpn_server_restart_first_errno" in restart_policy and
+        "vpn_server_restart_read_failure_errno" in restart_policy and
         "test_first_errno_preserves_chronological_failure" in restart_policy_test and
+        "test_restart_policy_read_failure_errno_is_preserved" in restart_policy_test and
         "vpn_server_restart_first_errno" in restart_policy_test and
         "vpn_server_stop_restore_run" in restart_policy and
         "test_vpn_server_stop_always_attempts_shared_restore" in restart_policy_test and
@@ -1477,13 +1497,15 @@ require("xl2tpd_status < 0" in server_start,
         "L2TP server start must propagate unknown daemon state")
 server_restart=body(vpn,"restart_vpn_server(void)")
 ordered(server_restart,[
+    "vpn_server_lifecycle_lock_acquire()",
+    "if (lock_fd < 0)",
     "ap_mode_status = get_ap_mode_status(&ap_mode);",
     "ap_mode_status = vpn_ap_mode_router_service_status(",
     "if (ap_mode_status != 0)",
-    "vpn_server_lifecycle_lock_acquire()",
+    "vpn_server_stop_after_policy_read_failure_locked(",
+    "vpn_server_lifecycle_lock_release(lock_fd)",
     "if (!should_run_router_service)",
-    "vpn_server_stop_with_shared_restore_locked(",
-    "vpn_server_lifecycle_lock_release(lock_fd)"
+    "vpn_server_stop_with_shared_restore_locked("
 ],"VPN server checked AP-mode restart")
 shared_restore=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)")
 require("vpn_server_read_shared_xl2tpd_dependencies(" in shared_restore and

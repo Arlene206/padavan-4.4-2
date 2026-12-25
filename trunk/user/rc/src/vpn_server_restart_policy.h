@@ -24,6 +24,14 @@ vpn_server_restart_first_errno(int current_status, int current_errno,
         return current_errno > 0 ? current_errno : EIO;
     return next_errno > 0 ? next_errno : EIO;
 }
+/* Preserve a checked-read failure while fail-closed teardown runs. */
+static inline int
+vpn_server_restart_read_failure_errno(int read_status, int read_errno)
+{
+    if (read_status > 0)
+        return read_status;
+    return read_errno > 0 ? read_errno : EIO;
+}
 
 /* A failed core WAN service start must not expose a remote-facing VPN listener. */
 static inline int
