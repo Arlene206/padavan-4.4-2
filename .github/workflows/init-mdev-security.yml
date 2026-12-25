@@ -294,8 +294,12 @@ jobs:
           assert "pid1_signal_alarm_schedule_earliest_with_ops" in pid1_policy
           assert "pid1_signal_itimer_deadline_is_earlier(&current_timer, delay)" in pid1_policy
           assert "test_pid1_alarm_schedule_uses_precise_deadlines" in pid1_test
+          assert "test_pid1_alarm_fallback_expiry_after_interruption" in pid1_test
+          assert "test_pid1_alarm_scheduler_fallback_is_armed_for_notification_retries" in pid1_test
           init_alarm_wrapper = body(init, "init_schedule_alarm_earliest(unsigned int seconds)")
-          assert "pid1_signal_alarm_schedule_earliest(seconds)" in init_alarm_wrapper
+          assert "pid1_signal_alarm_schedule_earliest_with_fallback(" in init_alarm_wrapper
+          assert "&alarm_fallback_state" in init_alarm_wrapper
+          assert "&fallback_status" in init_alarm_wrapper
           assert "cannot schedule PID 1 retry alarm" in init_alarm_wrapper
           assert main_loop.count("init_schedule_alarm_earliest(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
           assert "usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);" in main_loop_compact
