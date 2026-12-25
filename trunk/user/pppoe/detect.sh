@@ -396,13 +396,13 @@ done
 active_packet=0
 for ((i=1; i<=PPP_COUNT; i++)); do
 	[ -n "${PPP_IPS[i]:-}" ] || continue
-	mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr" -m conntrack --ctstate NEW -m statistic --mode nth --every "$active_count" --packet "$active_packet" -j CONNMARK --set-mark "2$i"
+	mwan_run iptables -t mangle -A PREROUTING -i br0 -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr" -m conntrack --ctstate NEW -m statistic --mode nth --every "$active_count" --packet "$active_packet" -j CONNMARK --set-mark "2$i"
 	active_packet=$((active_packet + 1))
 done
 
 if [ "$webrule" -ne 0 ]; then
-	mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -p tcp --dport 443 -m conntrack --ctstate NEW -j CONNMARK --set-mark "2$last"
-	mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -p udp --dport 443 -m conntrack --ctstate NEW -j CONNMARK --set-mark "2$last"
+	mwan_run iptables -t mangle -A PREROUTING -i br0 -m comment --comment "$MWAN_RULE_TAG" -p tcp --dport 443 -m conntrack --ctstate NEW -j CONNMARK --set-mark "2$last"
+	mwan_run iptables -t mangle -A PREROUTING -i br0 -m comment --comment "$MWAN_RULE_TAG" -p udp --dport 443 -m conntrack --ctstate NEW -j CONNMARK --set-mark "2$last"
 fi
 if [ "$rulesenable" -ne 0 ]; then
 	for ((i=0; i<static_count; i++)); do
@@ -412,7 +412,7 @@ if [ "$rulesenable" -ne 0 ]; then
 			mwan_log "skipping static client $ip_value because PPP peer $if_value is unavailable"
 			continue
 		fi
-		mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$ip_value/32" -m conntrack --ctstate NEW -j CONNMARK --set-mark "2$if_value"
+		mwan_run iptables -t mangle -A PREROUTING -i br0 -m comment --comment "$MWAN_RULE_TAG" -s "$ip_value/32" -m conntrack --ctstate NEW -j CONNMARK --set-mark "2$if_value"
 	done
 fi
 

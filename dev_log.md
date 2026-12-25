@@ -1,3 +1,9 @@
+## 2026-12-25 — Restrict PPPoE-MWAN classifiers to LAN bridge ingress
+
+- Caller-backed route review found that the managed mangle PREROUTING rules classified TCP/UDP destination port 443 and source-address selectors without an input-interface gate. Only the later CONNMARK-to-MARK restoration was restricted to `-i br0`; a forwarded HTTPS connection arriving through a WAN PPP peer could therefore acquire the configured last-peer connmark, then have its LAN server reply policy-routed through a different peer, breaking return-path symmetry.
+- Added `-i br0` to the dynamic LAN-subnet, TCP/UDP 443 and static-client classifiers. The existing runtime fixture now verifies that every generated managed mangle PREROUTING rule is bridge-ingress-only; the semantic source contract pins all five rule templates. Existing WAN and XY-C1 workflow path filters already include the production script, test and checker.
+- Local repository checkout was unavailable because the container could not resolve github.com; no local regression PASS is claimed. Exact-head WAN regression and XY-C1 Build/TRX/artifact Actions are required after publication.
+
 ## 2026-12-25 — Align RC firmware-restore and SSH source contracts with guarded service startup
 
 - Exact-head Actions exposed two stale source contracts after the RC service-start refactor at `c43b1ac81ad945239aa407efd512a0ae4df5e77f`. XY-C1 Firmware Validation run `51795811455` passed its preceding host regressions but its firmware-update checker still required the old direct `system()` launch for AliyunDrive WebDAV. Process inventory/lifecycle run `51795811115` passed its preceding checks but its SSH checker did not account for the newly added protected-listener authorization gate before process inventory.

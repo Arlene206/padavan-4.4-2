@@ -330,6 +330,16 @@ require(
     and all('--comment "$MWAN_RULE_TAG"' in line for line in iptables_add_lines),
     "every newly generated multi-WAN iptables rule must carry the exact owner marker",
 )
+mangle_prerouting_lines = [
+    line.strip() for line in DETECT.splitlines()
+    if line.strip().startswith("mwan_run iptables -t mangle -A PREROUTING")
+]
+require(
+    len(mangle_prerouting_lines) == 5
+    and all(" -i br0 " in line for line in mangle_prerouting_lines)
+    and "PPPoE-MWAN limits every managed mangle PREROUTING classifier to br0 ingress: PASS" in DETECT_TEST,
+    "all connection-mark classifiers and restoration must be restricted to LAN bridge ingress",
+)
 require(
     "PPPoE-MWAN mangle snapshot failure blocks new policy: PASS" in DETECT_TEST
     and "PPPoE-MWAN NAT snapshot failure blocks new policy: PASS" in DETECT_TEST
