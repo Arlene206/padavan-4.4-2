@@ -7,6 +7,11 @@
 struct fixture {
     int gateway_status;
     int password_status;
+    int begin_status;
+    int end_status;
+    int transaction_active;
+    int begin_calls;
+    int end_calls;
     int stop_status;
     int start_status;
     const char *gateway;
@@ -27,6 +32,30 @@ record_call(struct fixture *fixture, int call)
 }
 
 static int
+begin_transaction(void *context)
+{
+    struct fixture *fixture = (struct fixture *)context;
+
+    fixture->begin_calls++;
+    if (fixture->begin_status != 0)
+        return fixture->begin_status;
+    fixture->transaction_active = 1;
+    return 0;
+}
+
+static int
+end_transaction(void *context)
+{
+    struct fixture *fixture = (struct fixture *)context;
+
+    fixture->end_calls++;
+    if (!fixture->transaction_active)
+        return EINVAL;
+    fixture->transaction_active = 0;
+    return fixture->end_status;
+}
+
+static int
 read_value(void *context, const char *name, char *value, size_t value_size)
 {
     struct fixture *fixture = (struct fixture *)context;
@@ -34,6 +63,9 @@ read_value(void *context, const char *name, char *value, size_t value_size)
     int status;
     int call;
     size_t length;
+
+    if (!fixture->transaction_active)
+        return EINVAL;
 
     if (strcmp(name, AUTH_KABINET_GATEWAY_KEY) == 0) {
         call = 1;
@@ -67,6 +99,8 @@ validate_gateway(void *context, const char *gateway)
     struct fixture *fixture = (struct fixture *)context;
 
     fixture->gateway_validation_calls++;
+    if (!fixture->transaction_active)
+        return EINVAL;
     if (!gateway)
         return EINVAL;
     if (!gateway[0] || strcmp(gateway, "192.0.2.7") == 0)
@@ -80,6 +114,8 @@ stop_service(void *context)
     struct fixture *fixture = (struct fixture *)context;
 
     fixture->stop_calls++;
+    if (fixture->transaction_active)
+        return EBUSY;
     record_call(fixture, 3);
     return fixture->stop_status;
 }
@@ -90,6 +126,8 @@ start_service(void *context, const char *gateway, const char *password)
     struct fixture *fixture = (struct fixture *)context;
 
     fixture->start_calls++;
+    if (fixture->transaction_active)
+        return EBUSY;
     record_call(fixture, 4);
     fixture->start_received_values =
         strcmp(gateway, fixture->gateway ? fixture->gateway : "") == 0 &&
@@ -110,10 +148,10 @@ run_restart(struct fixture *fixture, enum auth_kabinet_restart_stage *stage,
             char *gateway, size_t gateway_size,
             char *password, size_t password_size)
 {
-    return auth_kabinet_restart_with_ops(read_value, validate_gateway,
-                                         stop_service, start_service,
-                                         fixture, gateway, gateway_size,
-                                         password, password_size, stage);
+    return auth_kabinet_restart_with_ops(
+        begin_transaction, read_value, validate_gateway, end_transaction,
+        stop_service, start_service, fixture,
+        gateway, gateway_size, password, password_size, stage);
 }
 
 static int
@@ -129,6 +167,49 @@ buffers_are_clear(const char *gateway, size_t gateway_size,
         if (password[i] != '\0')
             return 0;
     return 1;
+}
+
+static int
+test_transaction_begin_failure_preserves_daemon(void)
+{
+    struct fixture fixture;
+    enum auth_kabinet_restart_stage stage;
+    char gateway[32] = "stale-gateway", password[32] = "stale-password";
+    int status;
+
+    fixture_init(&fixture);
+    fixture.begin_status = EBUSY;
+    status = run_restart(&fixture, &stage, gateway, sizeof(gateway),
+                         password, sizeof(password));
+    if (status != EBUSY || stage != AUTH_KABINET_RESTART_STAGE_READ_TRANSACTION ||
+        fixture.begin_calls != 1 || fixture.end_calls != 0 ||
+        fixture.call_count != 0 || fixture.stop_calls != 0 ||
+        fixture.start_calls != 0 ||
+        !buffers_are_clear(gateway, sizeof(gateway), password, sizeof(password)))
+        return 1;
+    return 0;
+}
+
+static int
+test_transaction_end_failure_preserves_daemon(void)
+{
+    struct fixture fixture;
+    enum auth_kabinet_restart_stage stage;
+    char gateway[32], password[32];
+    int status;
+
+    fixture_init(&fixture);
+    fixture.end_status = EIO;
+    status = run_restart(&fixture, &stage, gateway, sizeof(gateway),
+                         password, sizeof(password));
+    if (status != EIO || stage != AUTH_KABINET_RESTART_STAGE_READ_TRANSACTION ||
+        fixture.begin_calls != 1 || fixture.end_calls != 1 ||
+        fixture.call_count != 2 || fixture.calls[0] != 1 ||
+        fixture.calls[1] != 2 || fixture.stop_calls != 0 ||
+        fixture.start_calls != 0 || fixture.transaction_active ||
+        !buffers_are_clear(gateway, sizeof(gateway), password, sizeof(password)))
+        return 1;
+    return 0;
 }
 
 static int
@@ -299,7 +380,9 @@ test_start_error_is_propagated(void)
 int
 main(void)
 {
-    if (test_gateway_read_error_preserves_daemon() != 0 ||
+    if (test_transaction_begin_failure_preserves_daemon() != 0 ||
+        test_transaction_end_failure_preserves_daemon() != 0 ||
+        test_gateway_read_error_preserves_daemon() != 0 ||
         test_invalid_gateway_preserves_daemon() != 0 ||
         test_empty_gateway_keeps_legacy_default() != 0 ||
         test_password_read_error_preserves_daemon() != 0 ||

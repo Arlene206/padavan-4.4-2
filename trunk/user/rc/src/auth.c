@@ -38,18 +38,46 @@ int stop_auth_kabinet(void)
 }
 
 static int
+auth_kabinet_nvram_transaction_begin(void *context)
+{
+	int status;
+
+	if (!context)
+		return EINVAL;
+	errno = 0;
+	status = nvram_transaction_begin((struct nvram_transaction *)context);
+	return status == 0 ? 0 : (errno > 0 ? errno : EIO);
+}
+
+static int
 auth_kabinet_nvram_get(void *context, const char *name, char **value)
 {
-	(void)context;
-	return nvram_get_checked(name, value);
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_get((struct nvram_transaction *)context,
+				     name, value);
 }
 
 static int
 auth_kabinet_read_value(void *context, const char *name,
 			char *value, size_t value_size)
 {
-	return rc_wan_nvram_copy_value(auth_kabinet_nvram_get, NULL,
+	return rc_wan_nvram_copy_value(auth_kabinet_nvram_get, context,
 				       name, value, value_size);
+}
+
+static int
+auth_kabinet_nvram_transaction_end(void *context)
+{
+	int status;
+
+	if (!context)
+		return EINVAL;
+	errno = 0;
+	status = nvram_transaction_end((struct nvram_transaction *)context);
+	return status == 0 ? 0 : (errno > 0 ? errno : EIO);
 }
 
 static int
@@ -166,17 +194,24 @@ auth_kabinet_start_service(void *context, const char *gateway,
 int start_auth_kabinet(void)
 {
 	int ret;
+	struct nvram_transaction transaction;
 	enum auth_kabinet_restart_stage failure_stage;
 	char gateip[32], passwd[2048];
 
 	ret = auth_kabinet_restart_with_ops(
+		auth_kabinet_nvram_transaction_begin,
 		auth_kabinet_read_value, auth_kabinet_validate_gateway,
-		auth_kabinet_stop_service,
-		auth_kabinet_start_service, NULL,
-		gateip, sizeof(gateip), passwd, sizeof(passwd),
+		auth_kabinet_nvram_transaction_end,
+		auth_kabinet_stop_service, auth_kabinet_start_service,
+		&transaction, gateip, sizeof(gateip), passwd, sizeof(passwd),
 		&failure_stage);
 	if (ret != 0) {
 		switch (failure_stage) {
+		case AUTH_KABINET_RESTART_STAGE_READ_TRANSACTION:
+			logmessage("lanauth",
+				   "cannot snapshot authentication configuration; preserving current daemon (status=%d)",
+				   ret);
+			break;
 		case AUTH_KABINET_RESTART_STAGE_READ_GATEWAY:
 			logmessage("lanauth",
 				   "cannot read authentication gateway; preserving current daemon (status=%d)",

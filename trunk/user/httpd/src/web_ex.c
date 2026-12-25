@@ -1450,6 +1450,92 @@ httpd_nvram_unset_status(const char *name)
 }
 
 static int
+httpd_auth_nvram_transaction_begin(void *context)
+{
+	int result, status;
+
+	if (!context)
+		return httpd_nvram_status_log("transaction begin", "WAN authentication", EINVAL);
+	errno = 0;
+	result = nvram_transaction_begin((struct nvram_transaction *)context);
+	if (result == 0)
+		return 0;
+	status = errno > 0 ? errno : EIO;
+	httpd_nvram_status_log("transaction begin", "WAN authentication", status);
+	errno = status;
+	return -1;
+}
+
+static int
+httpd_auth_nvram_transaction_get(void *context, const char *name, char **value)
+{
+	char *stored_value = NULL;
+	int result, saved_errno, status;
+
+	if (!context || !name || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	*value = NULL;
+	errno = 0;
+	result = nvram_transaction_get((struct nvram_transaction *)context,
+				       name, &stored_value);
+	saved_errno = errno;
+	status = httpd_auth_nvram_read_status(result, saved_errno);
+	if (status != 0) {
+		httpd_nvram_status_log("transaction read", name, status);
+		errno = status;
+		return -1;
+	}
+	if (result == 1 && !stored_value) {
+		httpd_nvram_status_log("transaction read", name, EIO);
+		errno = EIO;
+		return -1;
+	}
+	*value = stored_value;
+	return result;
+}
+
+static int
+httpd_auth_nvram_transaction_set(void *context, const char *name,
+                                 const char *value)
+{
+	int result, saved_errno, status;
+
+	if (!context || !name) {
+		errno = EINVAL;
+		return -1;
+	}
+	errno = 0;
+	result = nvram_transaction_set((struct nvram_transaction *)context,
+				       name, value, 0);
+	saved_errno = errno;
+	status = httpd_auth_nvram_write_status(result, saved_errno);
+	if (httpd_nvram_status_log("transaction write", name, status) != 0) {
+		errno = status;
+		return -1;
+	}
+	return 0;
+}
+
+static int
+httpd_auth_nvram_transaction_end(void *context)
+{
+	int result, status;
+
+	if (!context)
+		return EINVAL;
+	errno = 0;
+	result = nvram_transaction_end((struct nvram_transaction *)context);
+	if (result == 0)
+		return 0;
+	status = errno > 0 ? errno : EIO;
+	httpd_nvram_status_log("transaction end", "WAN authentication", status);
+	errno = status;
+	return -1;
+}
+
+static int
 validate_asp_apply(webs_t wp, int sid)
 {
 	u64 event_mask;
@@ -1460,10 +1546,19 @@ validate_asp_apply(webs_t wp, int sid)
 	int sw_mode = 0;
 	int sw_mode_update = 0;
 	int wan_nat_value = 0;
+	int auth_pair_pending, auth_pair_applied = 0, auth_pair_changed = 0;
+	int auth_pair_status;
+	struct nvram_transaction auth_pair_transaction;
 	struct variable *v;
 	char *value;
+	char *auth_gateway_value, *auth_password_value;
 	char name[64];
 	char buff[160];
+
+	auth_gateway_value = websGetVar(wp, "wan_auth_host", NULL);
+	auth_password_value = websGetVar(wp, "wan_auth_pass", NULL);
+	auth_pair_pending = (auth_gateway_value != NULL ||
+			      auth_password_value != NULL);
 
 	/* Validate and set variables in table order */
 	for (v = GetVariables(sid); v->name != NULL; ++v) {
@@ -1477,6 +1572,40 @@ validate_asp_apply(webs_t wp, int sid)
 			continue;
 		
 		event_mask = v->event_mask & ~(EVM_BLOCK_UNSAFE);
+
+		/*
+		 * The WAN form may update gateway and password in the same request.
+		 * Apply whichever members were posted as one transaction so lanauth
+		 * cannot observe a new gateway paired with an old password.
+		 */
+		if (auth_pair_pending &&
+		    (!strcmp(v->name, "wan_auth_host") ||
+		     !strcmp(v->name, "wan_auth_pass"))) {
+			if (!auth_pair_applied) {
+				auth_pair_applied = 1;
+				auth_pair_status = httpd_auth_nvram_update_pair(
+					"wan_auth_host", auth_gateway_value,
+					"wan_auth_pass", auth_password_value,
+					httpd_auth_nvram_transaction_begin,
+					httpd_auth_nvram_transaction_get,
+					httpd_auth_nvram_transaction_set,
+					httpd_auth_nvram_transaction_end,
+					&auth_pair_transaction, &auth_pair_changed);
+				if (auth_pair_changed) {
+					nvram_modified = 1;
+					restart_needed_bits |= event_mask;
+				}
+				if (auth_pair_status != 0) {
+					errno = auth_pair_status;
+					httpd_nvram_status_log(
+						"WAN authentication pair update",
+						"wan_auth_host/wan_auth_pass",
+						auth_pair_status);
+					return -1;
+				}
+			}
+			continue;
+		}
 
 		/* Validate this binary input before equality checks or any NVRAM writes. */
 		if (!strcmp(v->name, "wan_nat_x") &&

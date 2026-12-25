@@ -1,0 +1,148 @@
+name: LAN authentication NVRAM pair snapshot regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/lanauth-nvram-snapshot.yml"
+      - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/wan_nvram_status_policy.h"
+      - "trunk/user/shared/src/nvram_linux.h"
+      - "trunk/user/shared/src/nvram_linux.c"
+      - "trunk/user/shared/src/nvram_transaction_lock.h"
+      - "trunk/user/rc/src/auth_kabinet_restart_policy.h"
+      - "trunk/user/rc/src/tests/auth_kabinet_restart_policy.c"
+      - "trunk/user/httpd/src/web_ex.c"
+      - "trunk/user/httpd/src/httpd_auth_nvram_policy.h"
+      - "trunk/user/httpd/src/tests/httpd_auth_nvram_policy.c"
+      - "trunk/user/httpd/src/variables.c"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WAN_Content.asp"
+  pull_request:
+    paths:
+      - ".github/workflows/lanauth-nvram-snapshot.yml"
+      - "trunk/user/rc/src/auth.c"
+      - "trunk/user/shared/src/nvram_transaction_lock.h"
+      - "trunk/user/shared/src/nvram_linux.c"
+      - "trunk/user/shared/src/nvram_linux.h"
+      - "trunk/user/rc/src/wan_nvram_status_policy.h"
+      - "trunk/user/rc/src/auth_kabinet_restart_policy.h"
+      - "trunk/user/rc/src/tests/auth_kabinet_restart_policy.c"
+      - "trunk/user/httpd/src/web_ex.c"
+      - "trunk/user/httpd/src/httpd_auth_nvram_policy.h"
+      - "trunk/user/httpd/src/tests/httpd_auth_nvram_policy.c"
+      - "trunk/user/httpd/src/variables.c"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WAN_Content.asp"
+
+permissions:
+  contents: read
+
+jobs:
+  credential-snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU89 transaction policy regressions
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/auth_kabinet_restart_policy.c \
+            -o "$RUNNER_TEMP/auth-kabinet-restart-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/auth-kabinet-restart-policy"
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/httpd/src \
+            trunk/user/httpd/src/tests/httpd_auth_nvram_policy.c \
+            -o "$RUNNER_TEMP/httpd-auth-nvram-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/httpd-auth-nvram-policy"
+      - name: Verify reader and UI writer share one NVRAM transaction
+        run: |
+          python3 - <<'PY'
+          from fnmatch import fnmatchcase
+          from pathlib import Path
+
+          rc = Path("trunk/user/rc/src")
+          httpd = Path("trunk/user/httpd/src")
+          auth = (rc / "auth.c").read_text()
+          restart = (rc / "auth_kabinet_restart_policy.h").read_text()
+          restart_test = (rc / "tests/auth_kabinet_restart_policy.c").read_text()
+          web = (httpd / "web_ex.c").read_text()
+          policy = (httpd / "httpd_auth_nvram_policy.h").read_text()
+          test = (httpd / "tests/httpd_auth_nvram_policy.c").read_text()
+          variables = (httpd / "variables.c").read_text()
+          page = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_WAN_Content.asp").read_text()
+          workflow = Path(".github/workflows/lanauth-nvram-snapshot.yml").read_text()
+
+          def body(source, signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          assert "nvram_transaction_begin" in auth
+          assert "nvram_transaction_get" in auth
+          assert "nvram_transaction_end" in auth
+          assert "rc_wan_nvram_copy_value(auth_kabinet_nvram_get, context" in auth
+          reader = body(restart, "auth_kabinet_restart_with_ops(")
+          order = (
+              "begin_transaction(context)",
+              "read_value(context, AUTH_KABINET_GATEWAY_KEY",
+              "validate_gateway(context, gateway)",
+              "read_value(context, AUTH_KABINET_PASSWORD_KEY",
+              "end_transaction(context)",
+              "stop_service(context)",
+          )
+          positions = [reader.index(token) for token in order]
+          assert positions == sorted(positions)
+          assert "test_transaction_begin_failure_preserves_daemon" in restart_test
+          assert "test_transaction_end_failure_preserves_daemon" in restart_test
+
+          assert "nvram_transaction_set((struct nvram_transaction *)context" in web
+          apply = body(web, "validate_asp_apply(webs_t wp, int sid)")
+          assert "httpd_auth_nvram_update_pair(" in apply
+          assert apply.index("httpd_auth_nvram_update_pair(") < apply.index("httpd_nvram_value_matches(name, value")
+          assert "auth_pair_pending = (auth_gateway_value != NULL" in apply
+          assert "if (auth_pair_changed)" in apply
+          assert "continue;" in apply[apply.index("httpd_auth_nvram_update_pair("):apply.index("/* Validate this binary input")]
+          assert "httpd_auth_nvram_update_pair(" in policy
+          for marker in (
+              "test_pair_update_writes_both_keys_under_one_transaction",
+              "test_second_pair_write_failure_rolls_back_both_values",
+              "test_pair_read_failure_prevents_all_writes",
+              "test_pair_rollback_failure_reports_possible_partial_change",
+              "test_pair_end_failure_reports_committed_runtime_change",
+              "test_single_posted_pair_member_preserves_other_member",
+          ):
+              assert marker in test and marker + "();" in test
+          assert '{"wan_auth_pass", "", NULL, EVM_RESTART_WAN}' in variables
+          assert '{"wan_auth_host", "", NULL, EVM_RESTART_WAN}' in variables
+          assert 'name="wan_auth_host"' in page and 'name="wan_auth_pass"' in page
+
+          push, pull = workflow.split("  pull_request:", 1)
+          pull = pull.split("permissions:", 1)[0]
+          required = (
+              "trunk/user/rc/src/auth.c",
+              "trunk/user/rc/src/auth_kabinet_restart_policy.h",
+              "trunk/user/rc/src/tests/auth_kabinet_restart_policy.c",
+              "trunk/user/httpd/src/web_ex.c",
+              "trunk/user/httpd/src/httpd_auth_nvram_policy.h",
+              "trunk/user/httpd/src/tests/httpd_auth_nvram_policy.c",
+              "trunk/user/httpd/src/variables.c",
+              "trunk/user/www/n56u_ribbon_fixed/Advanced_WAN_Content.asp",
+          )
+          for path in required:
+              for filters in (push, pull):
+                  patterns = [line.strip()[2:].strip().strip('"').strip("'")
+                              for line in filters.splitlines()
+                              if line.strip().startswith("- ")]
+                  assert any(fnmatchcase(path, pattern) for pattern in patterns), path
+          print("LAN authentication gateway/password atomic snapshot contract: PASS")
+          PY
