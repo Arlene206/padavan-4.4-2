@@ -514,7 +514,7 @@ jobs:
                           return text[opening + 1:pos]
               raise AssertionError("unterminated function: " + signature)
 
-          helper_signature = "int\\nwireless_restart_stop_band_with_retry(int is_5g)"
+          helper_signature = "int" + chr(10) + "wireless_restart_stop_band_with_retry(int is_5g)"
           assert helper_signature in source
           assert "int wireless_restart_stop_band_with_retry(int is_5g);" in header
           startup = "".join(body(
