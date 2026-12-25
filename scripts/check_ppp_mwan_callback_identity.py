@@ -45,6 +45,7 @@ assert "ifindex>=INT_MAX" not in ppp_index_valid
 assert 'max_index_exclusive-1U>(unsignedint)INT_MAX' in compact(policy)
 assert '"ppp2147483647","ppp",(unsignedint)INT_MAX+1U,INT_MAX' in compact(test)
 assert '"ppp2147483648","ppp",(unsignedint)INT_MAX+1U' in compact(test)
+assert '"ppp0","ppp",UINT_MAX' in compact(test)
 
 mapping = compact(function_body(policy, "ppp_callback_parse_wan_link_unit("))
 assert 'ppp_callback_parse_index(value,"wan",max_link_count,&link_index)!=0' in mapping
