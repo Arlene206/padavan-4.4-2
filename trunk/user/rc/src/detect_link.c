@@ -363,6 +363,7 @@ dl_handle_link_wan(void)
 {
 	int front_led_x;
 	int wisp_status, is_wisp_active = 0;
+	int previous_wan_status = dl_status_wan_old;
 
 	dl_publish_wan_nvram_status();
 
@@ -419,7 +420,8 @@ dl_handle_link_wan(void)
 			}
 		}
 		
-		if (dl_counter_total > 1) {
+		if (detect_link_wan_notification_required(
+			    previous_wan_status, dl_status_wan, dl_counter_total)) {
 			logmessage("detect_link", "WAN port link %s!", (dl_status_wan) ? "restored" : "down detected");
 			dl_post_wan_script_pending = 1;
 			dl_post_wan_pending_status = dl_status_wan;

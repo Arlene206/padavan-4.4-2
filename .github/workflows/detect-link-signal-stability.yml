@@ -580,6 +580,10 @@ jobs:
           assert "static int dl_status_wan_old = -1;" in source
           assert "test_first_known_status_forces_refresh" in test
           assert "test_first_known_status_forces_refresh();" in test
+          assert "detect_link_wan_notification_required(" in policy
+          assert "test_wan_notification_is_gated_by_link_transition();" in test
+          assert "detect_link_wan_notification_required(" in wan_handler
+          print("WAN link notification transition and retry deduplication contract: PASS")
           print("WAN first-known PHY sample and NVRAM publication retry contract: PASS")
           print("WAN first-sample unknown-state publication guard: PASS")
           PY

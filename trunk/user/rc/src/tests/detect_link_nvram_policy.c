@@ -91,6 +91,22 @@ test_first_known_status_forces_refresh(void)
 
 
 static void
+test_wan_notification_is_gated_by_link_transition(void)
+{
+	/* Initial known state and real transitions may notify once. */
+	assert(detect_link_wan_notification_required(-1, 0, 2) == 1);
+	assert(detect_link_wan_notification_required(-1, 1, 2) == 1);
+	assert(detect_link_wan_notification_required(0, 1, 2) == 1);
+	assert(detect_link_wan_notification_required(1, 0, 2) == 1);
+	/* A handler retry caused only by LED/NVRAM errors must stay quiet. */
+	assert(detect_link_wan_notification_required(0, 0, 2) == 0);
+	assert(detect_link_wan_notification_required(1, 1, 2) == 0);
+	/* Preserve the existing startup grace period. */
+	assert(detect_link_wan_notification_required(-1, 0, 1) == 0);
+}
+
+
+static void
 test_wan_link_sample_stays_unknown_until_success(void)
 {
 	int known = 0;
@@ -202,6 +218,7 @@ main(void)
 	test_failed_publication_is_retried();
 	test_changed_state_retries_without_replaying_side_effects();
 	test_first_known_status_forces_refresh();
+	test_wan_notification_is_gated_by_link_transition();
 	test_wan_link_sample_stays_unknown_until_success();
 	test_ap_mode_cache_changes_only_after_successful_read();
 	test_post_wan_hook_retries_failed_snapshot();

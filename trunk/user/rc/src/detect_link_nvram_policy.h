@@ -18,6 +18,20 @@ detect_link_wan_sample_known(int was_known, int sample_result)
 
 
 static inline int
+detect_link_wan_notification_required(int previous_link_status,
+				      int current_link_status,
+				      unsigned long poll_count)
+{
+	/*
+	 * NVRAM/LED read failures may keep the handler active after the link
+	 * transition was already processed. Do not replay the user hook unless
+	 * the physical status itself changed; -1 permits one initial snapshot.
+	 */
+	return (previous_link_status != current_link_status && poll_count > 1);
+}
+
+
+static inline int
 detect_link_wan_status_refresh_required(int previous_link_status,
 					int current_link_status,
 					int last_published_status,
