@@ -29,6 +29,7 @@
 #include "lanauth_credential_file_policy.h"
 #include "lanauth_privilege_drop_policy.h"
 #include "lanauth_socket_io_policy.h"
+#include "lanauth_redirect_policy.h"
 #include "lanauth_signal_level_policy.h"
 
 #define LTC_NO_CIPHERS
@@ -275,7 +276,15 @@ int main(int argc, char **argv) {
 					continue;
 				}
 				redirected_gateip[ch] = '\0';
-				memcpy(gateip, redirected_gateip, (size_t)ch + 1);
+				if (lanauth_redirect_gateway_replace(
+					gateip, sizeof(gateip), redirected_gateip,
+					(size_t)ch) != 0) {
+					syslog(LOG_NOTICE,
+					       "redirect: invalid gateway address; reconnecting");
+					close(sock);
+					sleep(5);
+					continue;
+				}
 				syslog(LOG_NOTICE, "gate changed to %s", gateip);
 				close(sock);
 				break;
