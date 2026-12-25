@@ -14,10 +14,10 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Active task
 
-- The transactional WDS startup snapshot is committed in `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; exact marker regression `51825281738` passed.
-- The wireless radio-state workflow's source parser now skips forward declarations and call expressions. Exact-head run `51825785355` confirmed it passed mode resolver, scalar getter, NVRAM transaction getter, and iNIC source checks, then failed only because an older loop still required the WDS callers to use scalar `wireless_nvram_get_int_status()`. That expectation is stale after the transactional WDS fix.
-- This follow-up separates AP/guest scalar consumers from WDS transactional consumers and asserts both band-specific WDS snapshot calls before further checks. It changes workflow contract only; no firmware source is changed.
-- Verify the next exact-head wireless-radio-state run. If it passes, continue an independent P1; if it exposes another stale assertion, fix the actual contract rather than weakening validation.
+- WDS source snapshot fix is committed at `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; its own marker test `51825281738` PASS.
+- The wireless radio-state workflow's source function extractor skips prototypes, and its AP/guest mode consumer checks were separated from WDS transactional consumers. On exact SHA `56691d76fc4f2c21c7031d7a5b350fa230e17c35`, run `51826015509` passed those checks and the initial band-specific WDS call checks, then failed later at line 93 because a second, older contract block still expected independent scalar WDS mode/apply/count reads.
+- This slice replaces those stale assertions with explicit requirements for both band callers and the actual one-transaction mode/apply/count read → close → resolve sequence (including close-failure propagation). Production C code and policy tests remain unchanged.
+- Inspect the new exact-head wireless-radio-state result. If it reveals further stale assumptions, correct the checker to match current intentional transaction semantics; do not weaken functional safety assertions.
 
 
 ## Completed source slice
@@ -29,19 +29,19 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- WDS production/source SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`: dedicated `wireless-restart-marker.yml` `51825281738` PASS, including the GNU89 WDS policy test and WDS/APCLI source checker.
-- SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`: wireless radio-state `51825281710` failed because the checker used `rindex()` and selected a later helper call.
-- SHA `847c2988ac7b7fa790792d51cc3e89879a637d60`: wireless radio-state `51825545378` failed because `index()` selected the earlier forward declaration for the scalar getter (line 44).
-- SHA `04bba4f24b7994469d11f45058c93fd073333886`: wireless radio-state `51825785355` passed the robust definition parser and mode/snapshot/iNIC contracts, then failed line 75 because the WDS caller assertion expected the old scalar getter rather than the new band-specific NVRAM transaction helper. This slice corrects that stale expectation.
-- On `04bba4f...`, XY-C1 `51825785422` and 802.1x `51825785361` were in progress at last poll; HTTPD `51825785348`, MiniUPnP parser/UDP/NFQUEUE/M-SEARCH/text/descriptor suites `51825785376`, `51825785373`, `51825785389`, `51825785350`, `51825785388`, `51825785325`, workflow size guard `51825785406`, and AI handoff `51825785344` passed.
-- L3 is not inherited from parent SHA `bea4d6e62c93229c59088164cd32b10273746f02`; XY-C1 Build, TRX verification and artifact upload must all pass on one exact SHA. Physical-router L4 remains NOT VERIFIED; protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- WDS source SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`: `wireless-restart-marker.yml` `51825281738` PASS.
+- Wireless radio-state on SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04` failed at the initial `rindex()` mode resolver check (`51825281710`).
+- SHA `847c2988ac7b7fa790792d51cc3e89879a637d60` failed because `index()` selected the scalar-getter prototype (`51825545378`).
+- SHA `04bba4f24b7994469d11f45058c93fd073333886` passed definition parsing then failed the stale scalar-WDS caller expectation (`51825785355`).
+- SHA `56691d76fc4f2c21c7031d7a5b350fa230e17c35` passed the parser, resolver, scalar/snapshot/iNIC, guest, and earlier source contracts, then failed line 93 on a second stale WDS independent-read contract (`51826015509`). This slice updates it to the atomic snapshot model.
+- On `56691d7...`, XY-C1 `51826015428` and 802.1x `51826015518` were in progress at last poll; HTTPD, MiniUPnP suites, workflow size guard and AI handoff passed. No same-SHA L3 status is established yet; parent evidence does not transfer. Protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical L4 NOT VERIFIED.
 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head `wireless-radio-state.yml` run. Confirm AP and guest consumers use checked scalar getters while WDS callers use their own band-specific transactional snapshot; inspect the job log for any failure.
-2. Inspect exact-head XY-C1 and all other triggered workflows. Mark L3 only after Build, TRX verification, and artifact upload PASS on the same SHA.
-3. Continue a distinct P1 from `REFACTOR_ROADMAP.md` while unrelated Actions are pending. Do not reopen the completed WDS snapshot or repeat startup audit; never modify the protected backup. Physical-router L4 remains NOT VERIFIED.
+1. Inspect exact-head `wireless-radio-state.yml` for the latest main SHA. It must pass the full radio-state publication gate using the coherent WDS snapshot contract; inspect the failing line/log if anything remains.
+2. Inspect exact-SHA XY-C1, including Build, TRX verification and artifact upload; L3 is only for a SHA with all three PASS.
+3. Continue a distinct P1 source fix while unrelated checks are pending. Do not reopen the WDS transaction source change or repeat startup recovery. Never modify the protected backup. Physical-router L4 remains NOT VERIFIED.
 
 
 ## Stop conditions

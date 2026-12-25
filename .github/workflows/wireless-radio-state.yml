@@ -438,21 +438,31 @@ jobs:
           assert "int wireless_nvram_get_int_status(const char *name, int *value);" in source
           assert "static int wireless_nvram_get_int_status(const char *name, int *value);" not in source
           assert "int wireless_nvram_get_int_status(const char *name, int *value);" in (rc / "rc.h").read_text()
-          for signature, key, getter in (
-              ("start_wifi_ap_wl(int radio_on)", "wl_mode_x", "get_mode_radio_wl()"),
-              ("start_wifi_wds_wl(int radio_on)", "wl_mode_x", "get_mode_radio_wl()"),
-              ("start_wifi_wds_rt(int radio_on)", "rt_mode_x", "get_mode_radio_rt()"),
+          # AP startup still uses the scalar checked mode reader.
+          body = function_body(source, "start_wifi_ap_wl(int radio_on)")
+          assert 'wireless_nvram_get_int_status("wl_mode_x", &i_mode_x)' in body
+          assert "if (mode_status != 0)" in body
+          assert "return -mode_status;" in body
+          assert "get_mode_radio_wl()" not in body
+
+          # WDS callers consume the coherent mode/apply/count transaction instead.
+          for signature, band in (
+              ("start_wifi_wds_wl(int radio_on)", 1),
+              ("start_wifi_wds_rt(int radio_on)", 0),
           ):
               body = function_body(source, signature)
-              read_call = f'wireless_nvram_get_int_status("{key}", &i_mode_x)'
-              assert read_call in body, f"{signature}: mode must be read with status"
-              assert "if (mode_status != 0)" in body
-              assert getter not in body, f"{signature}: legacy getter hides NVRAM errors"
-              assert body.index("if (mode_status != 0)") < body.index("if (radio_on")
-              if signature.startswith("start_wifi_wds_"):
-                  assert "wireless_radio_status_merge(-mode_status," in body
-              else:
-                  assert "return -mode_status;" in body
+              compact = "".join(body.split())
+              snapshot_call = (
+                  f"wireless_wds_start_snapshot_status({band},radio_on,&i_mode_x,&wds_count)"
+              )
+              assert snapshot_call in compact, f"{signature}: must use one WDS NVRAM snapshot"
+              assert "if(snapshot_status!=0)" in compact
+              assert "wireless_nvram_get_int_status(" not in body
+              assert "get_mode_radio_" not in body
+              assert "wireless_radio_status_merge(-snapshot_status," in compact
+              assert "cleanup_wds:" in compact
+              assert compact.index(snapshot_call) < compact.index("if(radio_on&&(i_mode_x==1||i_mode_x==2))")
+              assert compact.index("if(snapshot_status!=0)") < compact.index("wif_control_success(")
 
           for signature, band, need_router_mode, cleanup in (
               ("start_wifi_apcli_wl(int radio_on)", "1", "1", "wireless_apcli_start_fail(ifname_apcli, 1, -mode_status)"),
@@ -475,30 +485,35 @@ jobs:
               if band == "1" or need_router_mode == "bridge_managed":
                   bridge = "wireless_apcli_bridge_attach_status(is_wisp, 0, is_ap_mode, &bridge_attach_to_lan)"
                   assert bridge.replace(" ", "") in compact
-          start_wds_wl = function_body(source, "start_wifi_wds_wl(int radio_on)")
-          start_wds_rt = function_body(source, "start_wifi_wds_rt(int radio_on)")
-          for body, mode_key, apply_key, count_key in (
-              (start_wds_wl, "wl_mode_x", "wl_wdsapply_x", "wl_wdsnum_x"),
-              (start_wds_rt, "rt_mode_x", "rt_wdsapply_x", "rt_wdsnum_x"),
-          ):
-              compact = "".join(body.split())
-              mode_read = f'wireless_nvram_get_int_status("{mode_key}",&i_mode_x)'
-              apply_read = f'wireless_nvram_get_int_status("{apply_key}",&wds_apply)'
-              count_read = f'wireless_nvram_get_int_status("{count_key}",&wds_num)'
-              assert mode_read in compact
-              assert apply_read in compact and count_read in compact
-              assert "wireless_radio_wds_config_resolve(apply_status,wds_apply,count_status,wds_num,&wds_count)" in compact
-              assert "get_mode_radio_" not in body
-              assert "nvram_wlan_get_int(" not in body
-              assert "if(mode_status!=0)" in compact
-              assert "if(config_status!=0)" in compact
-              assert "cleanup_wds:" in compact
-              assert "wireless_radio_status_merge(-mode_status," in compact
-              assert "wireless_radio_status_merge(-config_status," in compact
-              assert "if(apply_status==0&&wds_apply==1)" in compact
-              assert compact.index("if(mode_status!=0)") < compact.index("if(radio_on")
-              assert compact.index(apply_read) < compact.index("if(config_status!=0)")
-              assert compact.index("if(config_status!=0)") < compact.index("wif_control_success(")
+          # Verify the transaction reads all active selectors before resolving the tuple.
+          wds_snapshot = function_body(
+              source, "wireless_wds_start_snapshot_status(int is_5g, int radio_on,"
+          )
+          wds_compact = "".join(wds_snapshot.split())
+          mode_read = "mode_status=wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
+          apply_gate = "if(mode_status==0&&radio_on&&(mode_value==1||mode_value==2))"
+          apply_read = "apply_status=wireless_apcli_snapshot_int(&transaction,apply_key,&apply_value)"
+          count_gate = "if(apply_status==0&&apply_value==1)"
+          count_read = "count_status=wireless_apcli_snapshot_int(&transaction,count_key,&count_value)"
+          transaction_end = "nvram_transaction_end(&transaction)"
+          resolve = "wireless_radio_wds_start_snapshot_resolve("
+          assert "nvram_transaction_begin(&transaction)" in wds_compact
+          assert mode_read in wds_compact
+          assert apply_gate in wds_compact
+          assert apply_read in wds_compact
+          assert count_gate in wds_compact
+          assert count_read in wds_compact
+          assert transaction_end in wds_compact
+          assert resolve in wds_compact
+          assert wds_compact.index("nvram_transaction_begin(&transaction)") < wds_compact.index(mode_read)
+          assert wds_compact.index(mode_read) < wds_compact.index(apply_gate) < wds_compact.index(apply_read)
+          assert wds_compact.index(apply_read) < wds_compact.index(count_gate) < wds_compact.index(count_read)
+          assert wds_compact.index(count_read) < wds_compact.index(transaction_end) < wds_compact.index(resolve)
+          assert "if(status==0&&end_status!=0)status=end_status;" in wds_compact
+          assert 'mode_key=is_5g?"wl_mode_x":"rt_mode_x";' in wds_compact
+          assert 'apply_key=is_5g?"wl_wdsapply_x":"rt_wdsapply_x";' in wds_compact
+          assert 'count_key=is_5g?"wl_wdsnum_x":"rt_wdsnum_x";' in wds_compact
+
           assert "wireless_radio_wds_config_resolve" in notification_policy
           assert "if (apply_value != 0 && apply_value != 1)" in notification_policy
           assert "test_wds_config_defaults_and_checked_count_validation" in notification_test
