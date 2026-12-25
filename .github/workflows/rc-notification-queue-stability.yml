@@ -254,7 +254,12 @@ jobs:
           netfilter_event = function_body(
               handler, "else if (strcmp(entry->d_name, RCN_RESTART_NETFILTER) == 0)")
           assert "nat_module_status = reload_nat_modules();" in netfilter_event
-          assert "firewall_status = restart_firewall();" in netfilter_event
+          assert "int firewall_status = 0;" in netfilter_event
+          assert "int firewall_rules_status = 0;" in netfilter_event
+          assert "firewall_status = restart_firewall_with_upnp_lifecycle_lock_status(" in netfilter_event
+          assert "&firewall_rules_status" in netfilter_event
+          assert "nat_module_status, firewall_rules_status" in netfilter_event
+          assert "rc_conntrack_flush_should_run(router_mode_status, nat_module_status, firewall_status)" in " ".join(netfilter_event.split())
           flush_gate_call = "rc_conntrack_flush_should_run(router_mode_status,"
           assert flush_gate_call in netfilter_event
           assert netfilter_event.index(flush_gate_call) < netfilter_event.index(
