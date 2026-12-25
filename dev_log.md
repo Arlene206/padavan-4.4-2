@@ -1,3 +1,11 @@
+## 2026-12-25 — Restore mandatory handoff checkpoint contract after exact-SHA CI failure
+
+- Exact source SHA `1c109457ee20c0348849998d82e3e110679104bc`: VPN server lifecycle run `51710420680` completed/success, including the new semicolon rejection regression and corrected owner-only `0600` mode assertion. Process lifecycle inventory run `51710420720` also completed/success.
+- AI handoff documentation run `51710420874` failed in `scripts/check_ai_handoff_docs.py` because the condensed `SESSION_HANDOFF.md` omitted the required `Mandatory handoff checkpoint` section and the sentence `The checkpoint is mandatory; a document edit is conditional.` This commit restores the required section, the cross-session execution contract, and the missing verification boundary instead of weakening the validator.
+- On `1c109457...`, process inventory/fail-closed run `51710420695`, NVRAM boundary run `51710420775`, and XY-C1 firmware run `51710420697` were still in progress at the last poll. Reconcile their exact run states before making broader validation claims.
+- This is a documentation-contract repair for a reproduced CI failure; no source/build/firmware/hardware result beyond the cited exact runs is claimed.
+
+---
 ## 2026-12-25 — Reject xl2tpd comment truncation; repair L2TP mode checker
 
 - Atomic base before this update: 54148f2f25fd133454480d46569267c499e97471; resulting commit: THIS COMMIT (resolve on the next recovery).
