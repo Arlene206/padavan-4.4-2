@@ -1,3 +1,7 @@
+## 2026-12-25 — Correct XUPnPD HTTP-worker restart checker operand order
+
+- Exact SHA `77ada6bcc4b3756a6a5fecd9b944dd5ae895056b` XUPnPD restart regression run `51730086883`: GNU++98/ASan/UBSan policy executable PASS; source checker failed only because its new parent-PID assertion reversed the expression's operand order. Production helper correctly checks `pidfile_pid == parent_pid`; corrected the checker to match the implementation without weakening the caller boundary. Exact-SHA rerun pending.
+
 ## 2026-12-25 — Make the XUPnPD UI restart resolve its forked HTTP worker to the daemon
 
 - `process_http()` dispatches HTTP handlers in a forked child, but `core.restart()` previously used `getpid()` as the daemon identity and therefore rejected the UI's `core.restart(cfg.pid_file, ...)` call. Resolve the target only when the pidfile PID is the caller or its immediate parent, then verify the exact `/proc/<pid>/stat` start-time generation before signaling; unrelated callers and reused PIDs remain fail-closed.

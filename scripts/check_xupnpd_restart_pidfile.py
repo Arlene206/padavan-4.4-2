@@ -42,7 +42,7 @@ assert "pid_value != (unsigned long)expected_pid" in stat_parser
 assert "caller_pid <= 1" in restart_caller
 assert "pidfile_pid <= 1" in restart_caller
 assert "pidfile_pid == caller_pid" in restart_caller
-assert "parent_pid == pidfile_pid" in restart_caller
+assert "pidfile_pid == parent_pid" in restart_caller
 assert "fread(contents,1,sizeof(contents),fp)" in read_pidfile
 assert "fgetc(fp)" in read_pidfile and "ferror(fp)" in read_pidfile
 assert "xupnpd_parse_pidfile_identity(contents,length,pid,start_time)" in read_pidfile
