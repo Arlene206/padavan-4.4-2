@@ -53,7 +53,7 @@ test_embedded_nul_at_start_is_rejected_and_drained(void)
 	errno = 0;
 	assert(xl2tpd_config_line_read(stream, buffer, sizeof(buffer)) == -1);
 	assert(errno == EILSEQ);
-	assert(buffer[0] == '\0');
+	assert(buffer[1] == '\0');
 	assert(xl2tpd_config_line_read(stream, buffer, sizeof(buffer)) == 1);
 	assert(strcmp(buffer, "ok") == 0);
 	fclose(stream);

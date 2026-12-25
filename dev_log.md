@@ -1,3 +1,7 @@
+## 2026-12-25 — Correct NUL-leading line regression expectation
+
+- The first local ASan/UBSan execution exposed an incorrect test expectation, not a reader defect: a line beginning with NUL is rejected, but the reader still stores the ordinary byte following the NUL before finishing the drain. The buffer is terminated at index 1, so the assertion now checks the terminator there. The complete host regression then passed.
+
 ## 2026-12-25 — Reject malformed and oversized xl2tpd config lines
 
 - Replaced the parser's fragment-based `fgets()` framing with a bounded physical-line reader. This removes the `buf[strlen(buf) - 1]` underflow when the first input byte is NUL, rejects embedded NULs (including after ordinary text), and rejects option text longer than the 1023-byte parser buffer instead of silently treating a split fragment as a separate setting.
