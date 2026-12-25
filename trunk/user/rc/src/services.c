@@ -285,6 +285,13 @@ optional_daemon_rollback_stop(void *context)
 }
 
 static int
+optional_daemon_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static int
 optional_daemon_rollback_failed_start(const char *service_name,
 				      int start_status, int start_errno)
 {
@@ -294,10 +301,11 @@ optional_daemon_rollback_failed_start(const char *service_name,
 	int result;
 	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
 
-	result = detached_daemon_start_rollback_with_ops(
+	result = detached_daemon_start_rollback_with_grace_ops(
 		start_status, start_errno, optional_daemon_rollback_stop,
-		optional_daemon_rollback_scan, (void *)service_name,
-		&stop_status, &final_state, &scan_error);
+		optional_daemon_rollback_scan, optional_daemon_rollback_wait,
+		(void *)service_name, PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
+		3U, &stop_status, &final_state, &scan_error);
 	saved_errno = errno;
 	if (final_state == PROCESS_PRESENCE_ABSENT) {
 		logmessage(LOGNAME,

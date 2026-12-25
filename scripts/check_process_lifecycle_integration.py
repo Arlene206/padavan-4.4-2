@@ -3382,6 +3382,21 @@ assert "if func_stop; then" in ttyd_restart_arm
 assert ttyd_dispatch.rfind("pl_lifecycle_lock_release") > ttyd_dispatch.index("restart)")
 print("SCUT/MentoHUST/ttyd shell-owned lifecycle transactions and locked detached readiness: PASS")
 
+optional_rollback = c_function_body(
+    services_source, "optional_daemon_rollback_failed_start("
+)
+optional_rollback_compact = "".join(optional_rollback.split())
+optional_wait = c_function_body(
+    services_source,
+    "optional_daemon_rollback_wait(void *context, unsigned int seconds)",
+)
+assert "detached_daemon_start_rollback_with_grace_ops(" in optional_rollback
+assert "optional_daemon_rollback_wait" in optional_rollback
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in optional_rollback
+assert "3U" in optional_rollback
+assert "detached_daemon_start_rollback_with_ops(" not in optional_rollback
+assert "service_wait_seconds(seconds)" in optional_wait
+
 optional_start_contracts = (
     ("start_infosvr_unlocked(void)", "adsc_enable"),
     ("start_lltd_unlocked(void)", "lltd_enable"),
