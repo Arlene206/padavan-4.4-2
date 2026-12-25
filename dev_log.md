@@ -1,3 +1,9 @@
+## 2026-12-25 — Correct escaping in optional FRP checker regexes
+
+- Static review of commit `a029653c9d7214ade469c517ab320e025906a7f9` found the new Python raw regexes were over-escaped: the comment pattern would not remove C comments, and the function-call pattern compiled incorrectly rather than matching a C identifier call.
+- Corrected both raw regex literals to `r"/\*.*?\*/|//[^\n]*"` and `r"\bstart_frp\s*\("`. The regression now strips C block/line comments from the APP_FRP-disabled branch and rejects actual calls while ignoring explanatory comments.
+- Exact XY-C1 run `51805944513` on `a029653...` was still in progress at last inspection before its checker step. The prior run `51805459265` failed on the comment false-positive before Build; this follow-up fixes the regex implementation itself. No target compile result is claimed yet.
+
 ## 2026-12-25 — Ignore C comments when checking the disabled FRP branch
 
 - Exact XY-C1 run `51805459265` on `e621c4ecf9801c59b4ec9187835189cb2590336d` reached `Verify firmware update notification status propagation` and failed at checker line 349. The disabled `APP_FRP` branch correctly returns 0 and contains no call to `start_frp()`; the checker matched the harmless explanatory C comment “this image has no start_frp() symbol” as if it were executable code.

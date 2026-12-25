@@ -1,40 +1,37 @@
-# SESSION HANDOFF — 2026-12-25 (optional FRP linker fix and checker false-positive)
+# SESSION HANDOFF — 2026-12-25 (optional FRP checker regex repair)
 
 # Cross-session execution mandate
 
-Continue the same cross-conversation engineering workstream. Recover once, then execute; do not repeat completed startup recovery or broad audits without new drift evidence. For each logical source/test slice, modify source, test, create all blobs and one complete Git tree, then publish one atomic main commit with the expected current main SHA as its sole parent and advance `main` with `force=false` and `expected_sha`. Check Actions for the exact commit SHA. PASS means continue; FAIL means inspect logs and repair; PENDING is not a gate on independent work. Never force-push or publish a partial multi-file commit. Before context exhaustion, finish the active safe slice, commit and validate it, and leave an accurate handoff.
+Continue the same cross-conversation engineering workstream. Startup recovery and branch review were completed earlier; do not repeat them without new drift evidence. Work in independent source/test slices. For each slice: modify source/test, run available checks, create all complete blobs and one tree, make one commit with the fetched main SHA as its sole parent, then update `main` with `force=false` and `expected_sha`. Inspect Actions for the exact SHA. Repair real failures; do not wait idly on pending unrelated jobs. Never force-push, publish partial multi-file commits, or claim unrun tests/builds.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; source work and validation remain on `main` only.
-- Production commit `e621c4ecf9801c59b4ec9187835189cb2590336d` (`fix(firmware): guard optional FRP rollback launcher`) guards `firmware_update_start_frp()` with `#if defined(APP_FRP)` and returns 0 when FRP is not built, avoiding undefined `start_frp` references in XY-C1's APP_FRP-disabled image.
-- This follow-up changes `scripts/check_firmware_update_notification.py` only in its source assertion: strip C comments from the disabled preprocessor branch before rejecting actual `start_frp(` calls. The parent production source remains unchanged.
-- Protected backup branch `backup/pre-plugin-overhaul-2026-11-14` is `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify or delete it.
-- Initial startup/bootstrap recovery, protocol review, branch inventory and PR #1 port/supersession check were completed earlier. Do not repeat without new drift evidence.
+- Repository: `Arlene206/padavan-4.4-2`; all active changes are on `main`.
+- Production commit `e621c4ecf9801c59b4ec9187835189cb2590336d` fixed the optional-FRP firmware rollback linker error by guarding the `start_frp()` adapter with `#if defined(APP_FRP)` and providing a disabled-feature no-op.
+- `a029653c9d7214ade469c517ab320e025906a7f9` attempted to make the firmware checker ignore C comments in the APP_FRP-disabled branch, but its raw-regex escaping was wrong. This commit corrects the regexes; fetch live `main` to resolve this commit's exact SHA.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify/delete it.
 
 ## Active task
 
-### Clear the XY-C1 optional-FRP build gate
+### Complete XY-C1 build validation of optional-FRP rollback
 
-- The original C compile-order bug was fixed at `5ed5897c54c185d99d3c04d928bfbb1d59064e8b`: declare `services_stop_protected_listeners_on_revoke()` before its first call.
-- Firmware rollback now restores FRP through checked `start_frp()` so it cannot bypass PID1 selector/firewall authorization. The adapter is compiled only for APP_FRP builds; its disabled branch is a no-op because the image has no FRP launcher symbol and the snapshot policy records FRP as ABSENT.
-- In `e621c4e...`, exact XY-C1 run `51805459265` failed only in `Verify firmware update notification status propagation`: the checker counted the explanatory C comment's mention of `start_frp()` as a forbidden function call in the disabled branch. This commit strips comments before checking executable call syntax; production `rc.c` is unchanged.
-- FRP lifecycle run `51805459232`, AI handoff run `51805458992`, and Process inventory run `51805458970` on exact SHA `e621c4e...` completed PASS. Process lifecycle run `51805458962` was still in progress, with the executed checks passing so far.
+- Original XY-C1 link failure: on `d3e346eef8be6ba6c40c7e68c4100389c18397cc`, `rc.c` emitted undefined references to `start_frp()` because the helper was compiled for an image with APP_FRP disabled. Production fix `e621c4e...` guards the reference and returns zero for the absent optional component.
+- Run `51805459265` on `e621c4e...` stopped before Build because its checker counted `start_frp()` in an explanatory comment as a function call. Commit `a029653...` tried to strip comments but over-escaped its regexes.
+- This commit corrects the Python raw regular expressions: `r"/\*.*?\*/|//[^\n]*"` strips C comments and `r"\bstart_frp\s*\("` detects actual disabled-branch calls.
 
 ## Verification boundary
 
-- Prior XY-C1 build run `51804368116` on `d3e346eef8be6ba6c40c7e68c4100389c18397cc` failed at link due to two undefined `start_frp` references from the rollback adapter in an APP_FRP-disabled build. Build did not reach TRX or artifact upload. The production compile guard was added in `e621c4e...`.
-- XY-C1 run `51805459265` on `e621c4e...` failed at checker line 349 due to a comment false-positive, so target compilation was not reached. The new checker fix must be validated on this commit's own XY-C1 run.
-- On `e621c4e...`, FRP `51805459232`, AI docs `51805458992` and Process inventory `51805458970` are PASS. Process lifecycle `51805458962` was in progress with no failures as of last check.
-- No local checkout or local cross-compile was available. No firmware L3 or hardware L4 claim is supported yet. L3 requires Build XY-C1, TRX verification, and artifact upload all PASS on one identical exact production SHA.
+- XY-C1 run `51805944513` on `a029653...` was in progress at last inspection; Build XY-C1/TRX/artifact had not yet started when last queried. Inspect this run and this commit's replacement run separately.
+- FRP lifecycle, AI handoff and Process inventory had passed on `e621c4e...`; the Process lifecycle run on that SHA remained active with no failed steps at the last query.
+- Earlier Process, FRP, and handoff workflow passes on ancestor SHAs are not validation of the new regex change. No local checkout or local execution of Python checker was available. No firmware L3 or hardware L4 is claimed.
+- Firmware L3 requires Build XY-C1, TRX verification and artifact upload all PASS on one identical production SHA. Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-head Actions for THIS COMMIT. Inspect the XY-C1 `Verify firmware update notification status propagation` checker; confirm it passes after stripping C comments and catches real calls in the disabled branch.
-2. If the checker passes, inspect `Build XY-C1`, `Verify TRX output` and artifact upload separately. If Build fails, retrieve the exact job log and fix the actual compile/link cause in a new atomic source/test commit.
-3. Verify Process lifecycle, FRP lifecycle, Process inventory and AI handoff on this exact SHA. Repair any failed job from its own log; PENDING is not a reason to idle.
-4. Once the target build clears, continue the next caller-backed service/PID1 lifecycle issue. Keep work small and test-driven; do not repeat broad startup audits.
+1. Fetch live `main` and exact-head Actions for THIS COMMIT. Check XY-C1's `Verify firmware update notification status propagation` step; ensure corrected regexes pass.
+2. On success, inspect Build XY-C1, Verify TRX output and artifact upload separately. On failure, retrieve the failed job log and repair the concrete cause atomically.
+3. Recheck Process lifecycle, FRP lifecycle, Process inventory and AI handoff status on exact SHA. PENDING is not a reason to idle; continue a concrete independent fix.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state against this handoff before ending. Verify source baseline, active task, exact-SHA Actions, validation boundary, blockers and first next action. Update only when facts materially change. If all are already accurate, explicitly record that the checkpoint needs no file change and create no no-op commit. Never claim tests, builds, artifacts or hardware checks that were not performed.
+Before each handoff, compare live `main`, the production/source baseline, current active Actions, test outcomes, firmware validation boundary, blockers and exact first action with this document. Update it only when facts materially change; otherwise state that no document change or commit is needed. Never invent a commit, test, build, TRX, artifact or hardware result.
