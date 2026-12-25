@@ -63,13 +63,12 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-The current source slice is the shared storage-app failed-start rollback helper. It covered MiniDLNA, Firefly, Transmission and Aria2 while holding `storage.lock`, but previously invoked one service stop then took one immediate process inventory. A detached daemon child could appear just after that ABSENT sample and survive rollback. Production now uses the shared three-pass detached-daemon grace API with a stack-scoped service stop/daemon context, complete inventory snapshots released on every pass, and one-second waits. Late children are stopped through the corresponding locked service callback; UNKNOWN or wait failures remain fail-closed, and the original start status/errno remain authoritative.
+Samba late-daemon rollback is the current source slice. Two callers still used one stop followed by one immediate process inventory: the shared Samba daemon launcher in `services_stor.c`, and the nmbd/WINS failed-start helper in `services_ex.c`. A detached child could appear immediately after the ABSENT sample and outlive rollback. Both paths now use the shared three-pass grace helper while retaining their existing caller-held lifecycle locks, service-specific stop operations, complete procfs inventory snapshots, and original start errno. A late child triggers another targeted stop; UNKNOWN or wait errors cannot be treated as stable absence.
 
-- Parent main SHA: `53a5ef5ee412de42a64d0c551ba680e807668a01`. This source fix, checked-enable workflow regression/contract, handoff and development log are one atomic commit.
-- FTP rollback grace commit `53a5ef5ee412de42a64d0c551ba680e807668a01` is committed atomically; exact-SHA VSFTPD run #51857225281 and attached storage workflows were QUEUED at the last poll. Do not claim FTP validation until exact-SHA Actions complete.
-- MiniUPnP checker correction on `2f3583686535143c63b7e32fe77d127c40913828`: MiniUPnP atomic configuration #51856817531 PASS; process inventory #51856817529 PASS; AI handoff #51856817586 PASS; HTTPD security #51856817595 PASS.
-- After this commit, inspect exact-SHA Storage application checked enable and related Actions, especially the new shared grace C regression + storage callback contract. Also inspect VSFTPD run #51857225281 on its own SHA `53a5ef5`.
-- Next distinct task after storage validation: inspect another detached-daemon rollback caller only with concrete one-shot cleanup evidence; avoid repeating completed grace fixes without new evidence.
+- Parent main SHA: `a665f9b25d8db3ffc18d3a34ab871cbf560b3eec`. The Samba source, workflow regression/contract, handoff and dev log are one atomic commit.
+- Storage application checked-enable and VSFTPD lifecycle checks on the immediately preceding parent `a665f9b25d8db3ffc18d3a34ab871cbf560b3eec` were previously queued; confirm their exact run states alongside this new Samba SHA rather than reusing earlier PASS values.
+- After this commit, inspect the exact-SHA Samba share workflow and all other attached Actions. The Samba job must pass its shared callback C regression and both source-contract checks before the source slice is called verified.
+- Next distinct review: check other remaining service startup rollback callers only when a concrete one-stop/one-scan defect is still present; don't reopen DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP or storage-app fixes without new evidence.
 
 ## Exact-SHA verification
 
@@ -150,10 +149,10 @@ The current source slice is the shared storage-app failed-start rollback helper.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect all Actions for its exact SHA. The Storage checked-enable workflow must compile/run the shared detached-daemon grace C regression and pass its storage stop/scan/wait callback contract.
-2. Inspect VSFTPD configuration publication run #51857225281 on exact source SHA `53a5ef5ee412de42a64d0c551ba680e807668a01`; verify the FTP adapter contract and generic rollback-grace C regression. QUEUED is not PASS.
-3. For any failed job, retrieve its job log and fix the exact regression or source-check failure with a complete atomic commit and expected-SHA non-forced main update.
-4. Continue distinct evidence-backed lifecycle work; do not repeat already fixed DNSMasq/MiniUPnP/DNS Forwarder/Inadyn/FTP grace cases without new evidence.
+1. Fetch live `main` and inspect every exact-SHA Actions run. The Samba share workflow must run the shared detached-daemon grace C regression and pass both the storage Samba and nmbd/WINS adapter contracts.
+2. Check VSFTPD run #51857436172 and Storage checked-enable run #51857436118 on parent SHA `a665f9b25d8db3ffc18d3a34ab871cbf560b3eec`; PENDING is not PASS.
+3. Diagnose every failed job from its exact log and fix the real source, regression or checker cause in a complete atomic tree/commit with expected-SHA non-forced main update.
+4. Continue only distinct evidence-backed daemon lifecycle issues, preserving identity-safe stop, complete inventory, stable ABSENT and UNKNOWN fail-closed semantics.
 5. L3 requires Build XY-C1, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint

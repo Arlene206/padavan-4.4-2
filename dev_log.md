@@ -1,3 +1,10 @@
+## 2026-12-25 — Close Samba detached-daemon rollback race
+
+- Both `samba_rollback_failed_daemon_start()` in `services_stor.c` and `samba_rollback_failed_nmbd_start()` in `services_ex.c` stopped the service once and accepted one immediate process-inventory result. A delayed detached Samba/nmbd child could become visible immediately after that ABSENT sample.
+- Replaced both one-shot paths with `detached_daemon_start_rollback_with_grace_ops()`: preserve the existing `kill_services(...)` or `stop_nmbd()` stop semantics, take complete inventory snapshots and release them, wait one second between three grace passes, and retry stop when a late child is observed. UNKNOWN/wait failures remain fail-closed, and the original start errno is restored.
+- Extended `samba-share-stability.yml` push/PR path filters for the shared helper/test, added GNU89/Werror/ASan/UBSan execution of the generic callback regression, and strengthened its embedded source contract for both Samba rollback call sites.
+- Parent main SHA: `a665f9b25d8db3ffc18d3a34ab871cbf560b3eec`. Source/workflow/handoff/log are one atomic commit. Exact-SHA Actions are pending at commit creation; no firmware L3 or router L4 result is claimed.
+
 ## 2026-12-25 — Close shared storage-app late-daemon rollback race
 
 - The shared `storage_rollback_failed_start()` helper is used by MiniDLNA, Firefly, Transmission and Aria2 launchers under the documented `storage.lock` caller contract. It previously called one service-specific stop and accepted one immediate process inventory. A detached daemon child becoming visible just after that ABSENT sample could survive a failed start.

@@ -2601,28 +2601,55 @@ stop_nmbd(void)
 	return status;
 }
 
-static void
-samba_rollback_failed_nmbd_start(int start_errno, const char *operation)
+static int
+samba_nmbd_rollback_stop(void *context)
 {
-	int stop_status;
-	int scan_error = 0;
+	(void)context;
+	return stop_nmbd();
+}
+
+static enum process_presence
+samba_nmbd_rollback_scan(void *context, int *scan_error)
+{
 	struct process_snapshot snapshot;
 	enum process_presence presence;
 
+	(void)context;
 	memset(&snapshot, 0, sizeof(snapshot));
-	stop_status = stop_nmbd();
 	presence = process_inventory_scan("nmbd", &snapshot);
-	scan_error = snapshot.error;
-	if (samba_failed_start_may_leave_daemon(presence)) {
-		logmessage("Samba Server",
-			   "nmbd may remain active after failed %s (rollback_status=%d, state=%d, scan_error=%d)",
-			   operation, stop_status, presence, scan_error);
-	} else if (stop_status != 0) {
-		logmessage("Samba Server",
-			   "nmbd is absent after failed %s rollback but stop reported status=%d",
-			   operation, stop_status);
-	}
+	if (scan_error)
+		*scan_error = snapshot.error;
 	process_snapshot_release(&snapshot);
+	return presence;
+}
+
+static int
+samba_nmbd_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static void
+samba_rollback_failed_nmbd_start(int start_errno, const char *operation)
+{
+	int stop_status = 0;
+	int scan_error = 0;
+	enum process_presence presence = PROCESS_PRESENCE_UNKNOWN;
+
+	(void)detached_daemon_start_rollback_with_grace_ops(
+		-1, start_errno, samba_nmbd_rollback_stop,
+		samba_nmbd_rollback_scan, samba_nmbd_rollback_wait, NULL,
+		1U, 3U, &stop_status, &presence, &scan_error);
+		if (samba_failed_start_may_leave_daemon(presence)) {
+			logmessage("Samba Server",
+				   "nmbd may remain active after failed %s (rollback_status=%d, state=%d, scan_error=%d)",
+				   operation, stop_status, presence, scan_error);
+		} else if (stop_status != 0) {
+			logmessage("Samba Server",
+				   "nmbd is absent after failed %s rollback but stop reported status=%d",
+				   operation, stop_status);
+		}
 	errno = start_errno > 0 ? start_errno : EIO;
 }
 

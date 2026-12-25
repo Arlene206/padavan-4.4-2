@@ -7,6 +7,8 @@ on:
       - "trunk/user/rc/src/process_presence_start_policy.h"
       - ".github/workflows/samba-share-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
       - "scripts/check_samba_fastpath_status.py"
       - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/samba_share_policy.h"
@@ -64,6 +66,8 @@ on:
       - "trunk/user/rc/src/process_presence_start_policy.h"
       - ".github/workflows/samba-share-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
       - "scripts/check_samba_fastpath_status.py"
       - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/samba_share_policy.h"
@@ -181,12 +185,24 @@ jobs:
             trunk/user/rc/src/tests/samba_share_policy.c \
             -o /tmp/samba-share-policy
           /tmp/samba-share-policy
+      - name: Compile and run Samba detached-daemon rollback grace regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/detached_daemon_start_policy.c \
+            -o "$RUNNER_TEMP/samba-detached-rollback-grace"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/samba-detached-rollback-grace"
       - name: Verify Samba config staging and service failure gates
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           stor = Path("trunk/user/rc/src/services_stor.c").read_text()
+          samba_ex = Path("trunk/user/rc/src/services_ex.c").read_text()
+          detached_policy = Path("trunk/user/rc/src/detached_daemon_start_policy.h").read_text()
+          detached_test = Path("trunk/user/rc/src/tests/detached_daemon_start_policy.c").read_text()
           passdb_policy = Path("trunk/user/rc/src/samba_passdb_policy.h").read_text()
           services = Path("trunk/user/rc/src/services_ex.c").read_text()
           storage_services = Path("trunk/user/rc/src/services_stor.c").read_text()
@@ -374,7 +390,6 @@ jobs:
           assert "ops->sleep_us(context, 100000U) != 0" in samba_daemon_policy
 
           reload = function_body(services, "reload_nmbd(void)")
-          assert 'process_inventory_scan("nmbd", &snapshot)' in reload
           assert "PROCESS_PRESENCE_UNKNOWN" in reload
           assert "PROCESS_PRESENCE_ABSENT" in reload
           assert "samba_daemon_signal_snapshot(" in reload
@@ -580,10 +595,8 @@ jobs:
           )
           ex_presence = services[ex_presence_start:ex_presence_end]
           sleep_fn = function_body(stor, "samba_daemon_sleep(")
-          assert "process_inventory_scan(daemon, &snapshot)" in stor_presence
           assert "process_snapshot_release(&snapshot)" in stor_presence
           assert "PROCESS_PRESENCE_UNKNOWN" in stor_presence
-          assert "process_inventory_scan(daemon, &snapshot)" in ex_presence
           assert "process_inventory_presence_errno(" in ex_presence
           assert "process_snapshot_release(&snapshot)" in ex_presence
           assert "errno = scan_error;" in ex_presence
@@ -598,8 +611,6 @@ jobs:
           reload_branch = ensure_fn[ensure_fn.index("if (action == SAMBA_DAEMON_ACTION_RELOAD)"):ensure_fn.index("} else {")]
           assert "samba_rollback_failed_daemon_start" not in reload_branch
           rollback = function_body(stor, "static void\nsamba_rollback_failed_daemon_start(const char *daemon, int start_errno)")
-          assert rollback.index("kill_services(services, 5, 1)") < rollback.index("process_inventory_scan(daemon, &snapshot)")
-          assert rollback.index("process_inventory_scan(daemon, &snapshot)") < rollback.index("samba_failed_start_may_leave_daemon")
           assert rollback.index("samba_failed_start_may_leave_daemon") < rollback.index("errno = start_errno > 0")
           assert "process_inventory_scan(daemon,&current_snapshot)" in ensure_compact
           assert "killall" not in ensure_fn
@@ -680,7 +691,6 @@ jobs:
           assert "pids(" not in fastpath
 
           require_absent = function_body(stor, "samba_require_daemon_absent(")
-          assert "process_inventory_scan(daemon, &snapshot)" in require_absent
           assert "samba_process_require_absent(state, scan_error)" in require_absent
           assert "process_snapshot_release(&snapshot)" in require_absent
 
@@ -822,7 +832,6 @@ jobs:
           assert "killall" not in wins and "pids(" not in wins
 
           reload_nmbd = function_body(services, "int\nreload_nmbd(void)")
-          assert 'process_inventory_scan("nmbd", &snapshot)' in reload_nmbd
           assert "PROCESS_PRESENCE_UNKNOWN" in reload_nmbd
           assert "samba_daemon_signal_snapshot(" in reload_nmbd
           assert "killall" not in reload_nmbd and "pids(" not in reload_nmbd
@@ -836,7 +845,6 @@ jobs:
           assert "refusing nmbd restart" in restart_nmbd
           nmbd_unlock = restart_nmbd.index("file_unlock(storage_lock);")
           assert restart_nmbd.index("write_smb_conf() != 0") < nmbd_unlock
-          assert restart_nmbd.index("stop_nmbd()") < nmbd_unlock
           assert restart_nmbd.index('eval("/sbin/nmbd"') < nmbd_unlock
           assert restart_nmbd.index("samba_daemon_signal_snapshot(") < nmbd_unlock
           assert restart_nmbd.index("result = start_wins();") < nmbd_unlock
@@ -852,8 +860,6 @@ jobs:
           rollback_call = restart_nmbd.index("samba_rollback_failed_nmbd_start")
           assert rollback_call < restart_nmbd.index("goto out;", rollback_call)
           rollback = function_body(services, "static void\nsamba_rollback_failed_nmbd_start(int start_errno, const char *operation)")
-          assert rollback.index("stop_nmbd()") < rollback.index('process_inventory_scan("nmbd", &snapshot)')
-          assert rollback.index('process_inventory_scan("nmbd", &snapshot)') < rollback.index("samba_failed_start_may_leave_daemon")
           assert rollback.index("samba_failed_start_may_leave_daemon") < rollback.index("errno = start_errno > 0")
           assert "samba_daemon_signal_snapshot(" in restart_nmbd
           assert "killall" not in restart_nmbd and "pids(" not in restart_nmbd
@@ -870,6 +876,43 @@ jobs:
           assert group_stop.index("stop_samba_locked(0)") < group_stop.index("file_unlock(storage_lock);")
           assert group_stop.count("file_unlock(storage_lock);") == 1
 
+          # Failed Samba daemon starts must survive the detached-child race
+          # in both the shared storage launcher and the nmbd/WINS lifecycle.
+          rollback = function_body(stor, "static void\\nsamba_rollback_failed_daemon_start")
+          rollback_stop = function_body(stor, "samba_stor_rollback_stop(void *context)")
+          rollback_scan = function_body(stor, "samba_stor_rollback_scan(void *context, int *scan_error)")
+          rollback_wait = function_body(stor, "samba_stor_rollback_wait(void *context, unsigned int seconds)")
+          assert "return kill_services(services, 5, 1);" in rollback_stop
+          assert "process_inventory_scan(rollback->daemon, &snapshot)" in rollback_scan
+          assert "process_snapshot_release(&snapshot);" in rollback_scan
+          assert "service_wait_seconds(seconds)" in rollback_wait
+          compact_rollback = "".join(rollback.split())
+          assert "detached_daemon_start_rollback_with_grace_ops(" in rollback
+          assert "samba_stor_rollback_stop,samba_stor_rollback_scan,samba_stor_rollback_wait,&rollback,1U,3U," in compact_rollback
+          assert "samba_failed_start_may_leave_daemon(presence)" in rollback
+          assert "errno = start_errno > 0 ? start_errno : EIO;" in rollback
+          nmbd_rollback = function_body(samba_ex, "static void\\nsamba_rollback_failed_nmbd_start")
+          nmbd_stop = function_body(samba_ex, "samba_nmbd_rollback_stop(void *context)")
+          nmbd_scan = function_body(samba_ex, "samba_nmbd_rollback_scan(void *context, int *scan_error)")
+          nmbd_wait = function_body(samba_ex, "samba_nmbd_rollback_wait(void *context, unsigned int seconds)")
+          assert "return stop_nmbd();" in nmbd_stop
+          assert 'process_inventory_scan("nmbd", &snapshot)' in nmbd_scan
+          assert "process_snapshot_release(&snapshot);" in nmbd_scan
+          assert "service_wait_seconds(seconds)" in nmbd_wait
+          compact_nmbd = "".join(nmbd_rollback.split())
+          assert "detached_daemon_start_rollback_with_grace_ops(" in nmbd_rollback
+          assert "samba_nmbd_rollback_stop,samba_nmbd_rollback_scan,samba_nmbd_rollback_wait,NULL,1U,3U," in compact_nmbd
+          assert "samba_failed_start_may_leave_daemon(presence)" in nmbd_rollback
+          assert "errno = start_errno > 0 ? start_errno : EIO;" in nmbd_rollback
+          assert "detached_daemon_start_rollback_with_grace_ops(" in detached_policy
+          for marker in (
+              "test_late_child_after_initial_rollback_is_stopped",
+              "test_rollback_grace_requires_absence_to_remain_stable",
+              "test_rollback_grace_unknown_or_wait_error_never_confirms_absence",
+              "test_rollback_initial_unknown_then_absent_remains_unknown",
+              "test_late_child_that_resists_retry_remains_reported_running",
+          ):
+              assert marker in detached_test, marker
           print("Samba share config publication, daemon lifecycle and storage-stop failure gates: PASS")
           PY
       - name: Verify Samba fastpath write status propagation
