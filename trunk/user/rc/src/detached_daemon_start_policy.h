@@ -122,4 +122,115 @@ detached_daemon_start_rollback_with_ops(
 	return start_status;
 }
 
+
+/*
+ * A child can become visible just after the initial rollback stop observes an
+ * empty process inventory. Keep a bounded grace window after that first stop:
+ * late children are stopped by their newly observed identity, and each stop is
+ * followed by a fresh inventory. ABSENT must remain confirmed through the
+ * entire window before rollback reports the daemon as absent.
+ */
+static inline int
+detached_daemon_start_rollback_with_grace_ops(
+	int start_status, int start_errno,
+	detached_daemon_presence_stop_fn stop,
+	detached_daemon_presence_scan_fn scan,
+	detached_daemon_presence_wait_fn wait, void *context,
+	unsigned int wait_seconds, unsigned int attempts,
+	int *stop_status_out, enum process_presence *final_state_out,
+	int *scan_error_out)
+{
+	int stop_status = 0;
+	int scan_error = 0;
+	int saved_start_errno;
+	int status;
+	unsigned int attempt;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+
+	if (stop_status_out)
+		*stop_status_out = 0;
+	if (final_state_out)
+		*final_state_out = PROCESS_PRESENCE_UNKNOWN;
+	if (scan_error_out)
+		*scan_error_out = 0;
+	if (start_status == 0)
+		return 0;
+	if (!stop || !scan) {
+		if (stop_status_out)
+			*stop_status_out = EINVAL;
+		if (scan_error_out)
+			*scan_error_out = EINVAL;
+		errno = EINVAL;
+		return start_status;
+	}
+
+	detached_daemon_start_rollback_with_ops(
+		start_status, start_errno, stop, scan, context, &stop_status,
+		&final_state, &scan_error);
+	saved_start_errno = start_errno > 0 ? start_errno :
+		(start_status > 0 ? start_status : EIO);
+
+	if (attempts != 0 && (!wait || wait_seconds == 0)) {
+		final_state = PROCESS_PRESENCE_UNKNOWN;
+		scan_error = EINVAL;
+		if (stop_status == 0)
+			stop_status = EINVAL;
+	} else {
+		for (attempt = 0; attempt < attempts; attempt++) {
+			errno = 0;
+			if (wait(context, wait_seconds) != 0) {
+				scan_error = errno > 0 ? errno : EIO;
+				final_state = PROCESS_PRESENCE_UNKNOWN;
+				break;
+			}
+
+			errno = 0;
+			scan_error = 0;
+			final_state = scan(context, &scan_error);
+			if (final_state == PROCESS_PRESENCE_UNKNOWN) {
+				if (scan_error <= 0)
+					scan_error = errno > 0 ? errno : EIO;
+				continue;
+			}
+			if (final_state != PROCESS_PRESENCE_ABSENT &&
+			    final_state != PROCESS_PRESENCE_RUNNING) {
+				final_state = PROCESS_PRESENCE_UNKNOWN;
+				scan_error = EIO;
+				break;
+			}
+			if (final_state == PROCESS_PRESENCE_ABSENT)
+				continue;
+
+			/* A late child is now visible; stop that service again. */
+			errno = 0;
+			status = stop(context);
+			if (status != 0 && stop_status == 0)
+				stop_status = status;
+			errno = 0;
+			scan_error = 0;
+			final_state = scan(context, &scan_error);
+			if (final_state == PROCESS_PRESENCE_UNKNOWN) {
+				if (scan_error <= 0)
+					scan_error = errno > 0 ? errno : EIO;
+				continue;
+			}
+			if (final_state != PROCESS_PRESENCE_ABSENT &&
+			    final_state != PROCESS_PRESENCE_RUNNING) {
+				final_state = PROCESS_PRESENCE_UNKNOWN;
+				scan_error = EIO;
+				break;
+			}
+		}
+	}
+
+	if (stop_status_out)
+		*stop_status_out = stop_status;
+	if (final_state_out)
+		*final_state_out = final_state;
+	if (scan_error_out)
+		*scan_error_out = scan_error;
+	errno = saved_start_errno;
+	return start_status;
+}
+
 #endif /* PADAVAN_DETACHED_DAEMON_START_POLICY_H */

@@ -738,10 +738,11 @@ iptv_proxy_rollback_failed_start(const char *process_name,
 	int result;
 	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
 
-	result = detached_daemon_start_rollback_with_ops(
+	result = detached_daemon_start_rollback_with_grace_ops(
 		start_status, start_errno, iptv_proxy_process_stop,
-		iptv_proxy_process_presence, (void *)process_name, &stop_status,
-		&final_state, &scan_error);
+		iptv_proxy_process_presence, iptv_proxy_process_wait,
+		(void *)process_name, PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
+		3U, &stop_status, &final_state, &scan_error);
 	saved_errno = errno;
 	if (final_state == PROCESS_PRESENCE_ABSENT) {
 		logmessage(LOGNAME,

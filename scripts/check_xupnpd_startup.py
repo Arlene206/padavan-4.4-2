@@ -197,6 +197,19 @@ assert startup.index("xupnpd_process_presence(NULL, &scan_error)") < startup.ind
 assert startup.count("xupnpd_process_presence(NULL, &scan_error)") == 2
 assert "launch_status = xupnpd_confirm_started(launch_status);" in startup
 
+rollback = function_body(source, "iptv_proxy_rollback_failed_start(")
+assert "detached_daemon_start_rollback_with_grace_ops(" in rollback
+assert "iptv_proxy_process_wait" in rollback
+assert "detached_daemon_start_rollback_with_grace_ops(" in detached_policy
+detached_policy_test = (RC / "tests/detached_daemon_start_policy.c").read_text()
+for marker in (
+    "test_late_child_after_initial_rollback_is_stopped",
+    "test_rollback_grace_requires_absence_to_remain_stable",
+    "test_late_child_that_resists_retry_remains_reported_running",
+    "test_rollback_grace_unknown_or_wait_error_never_confirms_absence",
+):
+    assert marker in detached_policy_test, marker
+
 stop = function_body(source, "stop_xupnpd_locked(void)")
 stop_compact = " ".join(stop.split())
 assert "xupnpd_process_presence(NULL, &scan_error)" in stop
