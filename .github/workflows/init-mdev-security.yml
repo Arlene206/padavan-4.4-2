@@ -29,6 +29,8 @@ on:
       - "trunk/user/rc/src/pid1_console_policy.h"
       - "trunk/user/rc/src/tests/pid1_console_policy.c"
       - "trunk/user/rc/src/tests/pid1_signal_policy.c"
+      - "trunk/user/rc/src/pid1_sync_child_wait_policy.h"
+      - "trunk/user/rc/src/tests/pid1_sync_child_wait_policy.c"
       - ".github/workflows/init-mdev-security.yml"
   pull_request:
     paths:
@@ -58,6 +60,8 @@ on:
       - "trunk/user/rc/src/pid1_console_policy.h"
       - "trunk/user/rc/src/tests/pid1_console_policy.c"
       - "trunk/user/rc/src/tests/pid1_signal_policy.c"
+      - "trunk/user/rc/src/pid1_sync_child_wait_policy.h"
+      - "trunk/user/rc/src/tests/pid1_sync_child_wait_policy.c"
       - ".github/workflows/init-mdev-security.yml"
   workflow_dispatch:
 

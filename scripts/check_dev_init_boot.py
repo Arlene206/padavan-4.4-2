@@ -7,6 +7,8 @@ root = Path(__file__).resolve().parents[1]
 init = (root / "trunk/user/rc/src/init.c").read_text()
 signal_policy = (root / "trunk/user/rc/src/pid1_signal_policy.h").read_text()
 signal_test = (root / "trunk/user/rc/src/tests/pid1_signal_policy.c").read_text()
+sync_wait_policy = (root / "trunk/user/rc/src/pid1_sync_child_wait_policy.h").read_text()
+sync_wait_test = (root / "trunk/user/rc/src/tests/pid1_sync_child_wait_policy.c").read_text()
 console_policy = (root / "trunk/user/rc/src/pid1_console_policy.h").read_text()
 console_test = (root / "trunk/user/rc/src/tests/pid1_console_policy.c").read_text()
 net = (root / "trunk/user/rc/src/net.c").read_text()
@@ -564,11 +566,30 @@ assert "state.reap_pending == 1" in signal_test and "state.reap_pending == 0" in
 child_shell = c_function(init, "run_shell(int timeout, int nowait)")
 child_shell_compact = "".join(child_shell.split())
 assert "pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
-assert "waitpid(pid,NULL,WNOHANG)" in child_shell_compact
-assert "pid1_signal_record_child_reaped(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
-assert "errno==EINTR" in child_shell_compact
-assert "waited_pid==0" in child_shell_compact
-assert "signal_state.shutdown_pending" in child_shell_compact
+assert "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)" in child_shell_compact
+assert "waitpid(pid,NULL,WNOHANG)" not in child_shell_compact
+sync_wait = c_function(sync_wait_policy, "pid1_sync_child_wait_with(")
+sync_wait_compact = "".join(sync_wait.split())
+assert "blocking_wait?0:WNOHANG" in sync_wait_compact
+assert "backoff_status!=0" in sync_wait_compact
+assert "blocking_wait=1;" in sync_wait_compact
+assert "blocking_wait&&waited_pid<0&&wait_error==EINTR" in sync_wait_compact
+assert "record_reap_pending_fn(context)" in sync_wait_compact
+sync_backoff = c_function(init, "init_sync_recovery_shell_backoff(")
+sync_reaped = c_function(init, "init_sync_recovery_shell_record_reaped(")
+sync_pending = c_function(init, "init_sync_recovery_shell_record_reap_pending(")
+assert "return init_sync_recovery_shell_wait_backoff();" in sync_backoff
+assert "pid1_signal_record_child_reaped(&signal_state,(sig_atomic_t)pid);" in sync_reaped
+assert "signal_state.reap_pending=1;" in sync_pending
+for case in (
+    "test_interrupted_backoff_switches_to_blocking_wait_for_same_child",
+    "test_interrupted_wnohang_switches_to_blocking_wait",
+    "test_blocking_wait_retries_eintr_without_returning_to_wnohang_polling",
+    "test_shutdown_request_schedules_reap_and_returns",
+    "test_blocking_wait_error_schedules_pid1_reap",
+    "test_echild_is_recorded_as_already_reaped",
+):
+    assert case in sync_wait_test and case + "();" in sync_wait_test
 child_mask_at = child_shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
 child_add_at = child_shell_compact.index("pid1_signal_add_set(sigaddset,&child_mask,SIGCHLD)", child_mask_at)
 child_block_at = child_shell_compact.index(

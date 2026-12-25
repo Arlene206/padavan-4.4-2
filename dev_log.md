@@ -1,3 +1,10 @@
+## 2026-12-25 — Update PID 1 boot and HTTPD source contracts for supervised synchronous wait
+
+- Exact b217 PID 1 emergency-shutdown wait workflow `51864838248` passed, including the new GNU89/Werror/ASan/UBSan synchronous child-wait regression. The 802.1X event-loop job `51864838147` also passed.
+- Two integration contracts still assumed the old inline WNOHANG loop: `scripts/check_dev_init_boot.py` and HTTPD security run `51864838124` expected direct `waitpid(pid,NULL,WNOHANG)` and reap handling inside `run_shell()`. The implementation intentionally moved synchronous wait/reap into `pid1_sync_child_wait_with()` and its callbacks, while retaining asynchronous child tracking/mask ordering in `run_shell()`.
+- Updated both source contracts to assert the new policy integration, bounded-backoff-to-blocking-wait transition, blocking EINTR retry, reap-pending propagation and callback wiring. Added the new policy/test files to the mdev workflow's push/PR path filters; HTTPD already monitors the full RC source tree.
+- No runtime source behavior changed in this checker/workflow-only commit. Exact-head mdev and HTTPD workflows must rerun these contracts. PID1 focused test passed on b217; XY-C1 build run `51864838092` remained in progress at last poll. L3 for the new PID1 source and L4 hardware validation remain NOT VERIFIED.
+
 ## 2026-12-25 — Keep PID 1 synchronous recovery-shell reaping bounded under signal storms
 
 - Confirmed a concrete PID 1 wait-loop bug in `init.c`: when SIGCHLD supervision is unavailable, `run_shell()` polls the exact recovery-shell PID using `waitpid(WNOHANG)`. All three no-child/EINTR/error branches discarded the return from `init_sync_recovery_shell_wait_backoff()`. That helper deliberately returns failure after the bounded `SERVICE_WAIT_MAX_INTERRUPTS` retry budget is exhausted, but the caller immediately restarted WNOHANG polling anyway. Under a sustained signal storm the documented bounded backoff therefore failed open into a CPU-intensive poll loop.

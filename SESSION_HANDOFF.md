@@ -5,14 +5,13 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Parent for the PID 1 synchronous recovery-shell wait fix: `bd5a223a59128d9755e9f8291b9ef1967cea8475`.
+- Repository: `Arlene206/padavan-4.4-2`, active branch `main`.
+- Last product-source commit: `b21741187b4cd4b95a8d9e9fec1f42588b66f734` (PID 1 synchronous recovery-shell wait bounded fallback).
 - Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- PPP rollback-grace source commit `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` has XY-C1 Build + TRX verify + artifact upload PASS.
-- The 802.1X transactional RADIUS source commit `244b7d285e1412d4962629e69b74206be1e05688` includes both signal and driver-triggered reload fixes. XY-C1 Build was still running in `51863924028`, job `160345055563`; TRX and artifact pending. L3 for RADIUS not yet verified.
-- The exact 802.1X workflow on `86c8c40c829325572c72a5a32ecddb143dc06100` passed all RADIUS/FD_SET C regressions and failed at source checker extraction. Checker-only `bd5a223a59128d9755e9f8291b9ef1967cea8475` now selects the actual `auth_reload_configuration()` implementation via the last marker; exact-head Actions pending.
-- New PID 1 source fix addresses ignored sleep-backoff failures in synchronous recovery-shell WNOHANG polling. Exact-head host regression and firmware build have not yet run.
-- L3 requires Build + TRX verification + artifact upload PASS on one identical source SHA. L4 physical-router validation remains NOT VERIFIED.
+- b217 exact Actions: PID1 focused wait run `51864838248` PASS; 802.1X event-loop run `51864838147` PASS; XY-C1 run `51864838092` remained in production Build at last poll; TRX/artifact pending.
+- b217 integration checker failures: mdev boot checker `51864838119` and HTTPD security `51864838124` both asserted the old direct `waitpid(WNOHANG)` loop inside `run_shell()`. Updated checker contracts now inspect the reusable synchronous wait policy and callback wiring; this commit does not change runtime source.
+- RADIUS reload source `244b7d285e1412d4962629e69b74206be1e05688` has both signal and driver-triggered transactional reload paths; its exact XY-C1 run `51863924028` still needs a verified final Build/TRX/artifact result. Do not transfer PPP-only validation to later source.
+- L3 requires Build + TRX verification + artifact upload PASS on one exact production SHA. L4 physical-router validation remains NOT VERIFIED.
 
 ## Completed implementation in this session
 
@@ -160,10 +159,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Check exact push Actions for the resulting main SHA: require the new synchronous recovery-shell wait regression, existing PID 1 signal policy suite, and source checker all PASS. If any fail, inspect the first failing assertion/log and fix it without dropping child tracking.
-2. Poll 802.1X umbrella run created from `bd5a223` to confirm actual `auth_reload_configuration()` body extraction passes.
-3. Continue XY-C1 run `51863924028` for RADIUS source SHA `244b7d2`; require Build + TRX + artifact on that exact SHA before marking L3.
-4. Continue a distinct caller-backed PID1/service lifecycle defect after this slice; L4 remains NOT VERIFIED until physical-router testing.
+1. Check exact-head Actions for the resulting main SHA. Require mdev boot contract and HTTPD signal/reaping contract to pass with the policy-based synchronous wait integration; PID1 focused test was already PASS on b217.
+2. Poll XY-C1 run `51864838092` for PID1 source SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734`; require Build + TRX + artifact on that exact SHA.
+3. Poll XY-C1 run `51863924028` for RADIUS source SHA `244b7d2`; do not transfer PPP-only validation to later source changes.
+4. If all pass, continue the next distinct caller-backed P1 lifecycle defect. L3 requires all three production steps on one SHA; L4 remains NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
