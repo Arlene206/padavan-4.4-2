@@ -121,7 +121,7 @@ require(check.count("need_start=1") == 2,
 require(check.index('if [ "$frpc_enable" = "1" ]') <
         check.index('if [ "$frps_enable" = "1" ]') <
         check.index('if [ "$need_start" = "1" ]') <
-        check.index("frp_start"),
+        check.index("frp_notify_pid1"),
         "the two service states must be checked before a single restart")
 require('if [ "$result_net" = "1" ]' in check,
         "FRP restart must remain gated on successful WAN reachability")
@@ -349,12 +349,12 @@ require(network.index('logger -t "frp"') < network.index("return 2"),
         "WAN failure log must not be unreachable after return")
 
 for marker in (
-    'expect_check_start "both enabled services missing" 1',
-    'expect_check_start "client missing" 1',
-    'expect_check_start "server missing" 1',
-    'expect_check_start "both services alive" 0',
-    'expect_check_start "all services disabled" 0',
-    'expect_check_start "WAN unavailable" 0',
+    'expect_check_notify "both enabled services missing" 1',
+    'expect_check_notify "client missing" 1',
+    'expect_check_notify "server missing" 1',
+    'expect_check_notify "both services alive" 0',
+    'expect_check_notify "all services disabled" 0',
+    'expect_check_notify "WAN unavailable" 0',
     "FRP asynchronous daemon startup uses bounded readiness",
     "Partial startup times out",
     "wrong-config process is not alive FRPC",
@@ -383,6 +383,7 @@ paths = (
     "trunk/user/rc/src/services.c",
     "trunk/user/rc/src/rc.h",
     "trunk/user/rc/src/rc.c",
+    "trunk/user/rc/Makefile",
     "trunk/user/httpd/src/variables.c",
     "trunk/user/www/n56u_ribbon_fixed/Advanced_frp.asp",
     "scripts/check_frp_lifecycle.py",

@@ -1,3 +1,8 @@
+## 2026-12-25 — Correct FRP checker after PID1 watchdog transition
+
+- Exact-head FRP lifecycle run `51803368482` on `2d063359e4533270fb2485296ed2e4d0c22ca76e` passed all shell syntax, asynchronous startup, FRP watchdog notification, selective FRPS stop, NVRAM-independent containment, procfs identity and lock regressions. It failed only in `scripts/check_frp_lifecycle.py`: the watchdog order assertion still searched for the removed `frp_start` call, and the final regression marker list still expected the old `expect_check_start` helper.
+- Updated those source-contract markers to require `frp_notify_pid1`, the new notification-based test helper, and added `trunk/user/rc/Makefile` to the path-filter coverage for the installed `notify_frp` symlink. No production code changed. Re-run FRP/Firewall/Process/XY-C1 Actions on the new SHA.
+
 ## 2026-12-25 — Gate wildcard FRPS listeners through PID1 firewall authorization
 
 - FRP's generated server configuration publishes wildcard `bind_port`, dashboard and HTTP vhost listeners. Its watchdog, boot autostart and firmware-update rollback could start FRPS directly, bypassing the protected-listener policy used by other LAN-facing services.
