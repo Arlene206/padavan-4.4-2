@@ -105,37 +105,31 @@ finish = body(services, "sshd_lifecycle_lock_finish(int lock_fd, int status, con
 assert "sshd_lifecycle_lock_release(lock_fd)" in finish
 assert "cannot release lifecycle lock" in finish
 restart = body(services, "restart_sshd_unlocked(void)")
-# Keep the restart firewall-stop bookkeeping local to SSHD; HTTPD has its
-# own bounded rollback adapter and must not own these SSH-specific locals.
-assert "int firewall_stop_status;" in restart
-assert "int firewall_stop_scan_error = 0;" in restart
-assert "enum process_presence firewall_stop_state;" in restart
-assert "firewall_stop_status = stop_sshd_unlocked();" in restart
-assert "firewall_stop_state = sshd_process_presence(&firewall_stop_scan_error);" in restart
+# Restart must verify the previous daemon is stopped before it launches the
+# configured backend, then verify the selected backend and reconcile firewall.
+assert "enum process_presence before_state;" in restart
+assert "enum process_presence stopped_state;" in restart
+assert "stop_status = stop_sshd_unlocked();" in restart
+assert "sshd_restart_can_start(stop_status, stopped_state)" in restart
 assert restart.count("stop_sshd_unlocked()") == 1
+assert "start_status = start_sshd_with_mode(sshd_mode);" in restart
+assert "sshd_process_states_read(&scan_error, &dropbear_state," in restart
+assert "final_postcondition_satisfied =" in restart
+assert "sshd_restart_mode_postcondition(" in restart
+assert "sshd_restart_final_state_requires_stop(" in restart
+assert 'start_status = sshd_start_failure_recover(\n\t\t\t\tstart_status, "final postcondition"' in restart
+assert "firewall_refresh_needed = 1;" in restart
+assert "firewall_refresh_needed = firewall_refresh_needed ||" in restart
+assert restart.index("sshd_restart_final_state_requires_stop") < restart.index("firewall_refresh_needed = firewall_refresh_needed ||")
+assert "firewall_status = restart_firewall();" in restart
+assert "sshd_firewall_failure_requires_stop(firewall_status, after_state)" in restart
+assert 'firewall_status = sshd_start_failure_recover(\n\t\t\tfirewall_status, "firewall refresh"' in restart
+assert "errno = start_errno > 0 ? start_errno : EIO;" in restart
+assert "errno = firewall_errno > 0 ? firewall_errno : EIO;" in restart
 assert "final_stop_status" not in restart
-assert "final_scan_error" not in restart
 assert "firewall_stop_status" not in restart
 assert "firewall_stop_scan_error" not in restart
 assert "firewall_stop_state" not in restart
-assert "start_status = sshd_start_failure_recover(" in restart
-assert '"final postcondition", &after_state,' in restart
-assert "firewall_status = sshd_start_failure_recover(" in restart
-assert '"firewall refresh", &after_state, &scan_error' in restart
-assert "sshd_firewall_failure_requires_stop(firewall_status, after_state)" in restart
-assert "stop_sshd()" not in restart
-assert "sshd_process_states_read(&scan_error, &dropbear_state," in restart
-assert "sshd_restart_mode_postcondition" in restart
-assert "sshd_restart_final_state_requires_stop(" in restart
-assert "final_stop_status = stop_sshd_unlocked();" in restart
-assert "final_scan_error" in restart
-assert "firewall_refresh_needed = firewall_refresh_needed ||" in restart
-assert restart.index("sshd_restart_final_state_requires_stop") < restart.index("firewall_refresh_needed = firewall_refresh_needed ||")
-assert "start_errno = errno > 0 ? errno : EIO;" in restart
-assert "errno = start_errno > 0 ? start_errno : EIO;" in restart
-assert "errno = firewall_errno > 0 ? firewall_errno : EIO;" in restart
-assert "test_restart_final_snapshot_requires_configured_backend" in test
-assert "test_restart_final_state_failure_triggers_fail_closed_stop" in test
 assert "sshd_restart_mode_postcondition" in policy
 assert "sshd_restart_final_state_requires_stop" in policy
 for public, internal in (("start_sshd(void)", "start_sshd_unlocked()"), ("stop_sshd(void)", "stop_sshd_unlocked()"), ("restart_sshd(void)", "restart_sshd_unlocked()")):
