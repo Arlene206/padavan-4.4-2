@@ -15,6 +15,7 @@ VPN_SERVER_LOCK = (RC / "vpn_server_lifecycle_lock.h").read_text()
 RC_H = (RC / "rc.h").read_text()
 DAEMON_POLICY = (RC / "miniupnpd_daemon_policy.h").read_text()
 DAEMON_TEST = (RC / "tests/miniupnpd_daemon_policy_test.c").read_text()
+UPNP_RESTART_POLICY = (RC / "upnp_restart_policy.h").read_text()
 WANIF_POLICY = (RC / "miniupnpd_wanif_change_policy.h").read_text()
 WANIF_TEST = (RC / "tests/miniupnpd_wanif_change_policy.c").read_text()
 
@@ -144,11 +145,26 @@ for nested_lock_api in (
 ):
     assert nested_lock_api not in restart_callback
 
+preflight = compact(body(SERVICES, "miniupnpd_restart_preflight_locked(void)"))
+assert "miniupnpd_read_stop_policy(&should_stop)" in preflight
+assert "if (should_stop)" in preflight
+assert "miniupnpd_process_presence(&scan_error)" in preflight
+assert "PROCESS_PRESENCE_ABSENT" in preflight
+assert "PROCESS_PRESENCE_RUNNING" in preflight
+assert "miniupnpd_copy_nvram_value(" in preflight
+assert "ipv4_netmask_is_contiguous(lan_mask)" in preflight
+assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in preflight
+assert "miniupnpd_lan_interface_status_error(lan_status)" in preflight
+assert "status = preflight();" in UPNP_RESTART_POLICY
+assert UPNP_RESTART_POLICY.index("status = preflight();") < UPNP_RESTART_POLICY.index("stop_status = stop();")
+
 restart = body(SERVICES, "int\nrestart_upnp(void)")
+restart_dispatch = "rc_upnp_restart_run_with_preflight(miniupnpd_restart_preflight_locked, stop_upnp_locked, restart_firewall_locked)"
 assert restart.index("miniupnpd_lifecycle_lock_acquire()") < restart.index(
-    "rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)"
+    "rc_upnp_restart_run_with_preflight("
 )
-assert restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)") < restart.index(
+assert restart_dispatch in compact(restart)
+assert restart.index("rc_upnp_restart_run_with_preflight(") < restart.index(
     'miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")'
 )
 assert "MiniUPnP restart sequence did not complete (status=%d)" in restart
