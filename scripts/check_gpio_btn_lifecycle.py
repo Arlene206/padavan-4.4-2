@@ -394,7 +394,7 @@ assert '#if defined(APP_SKIPDBV2)\nint start_skipdbv2(void);\n#endif' in header
 assert 'optional_daemon_start_status("SkipDBv2", "skipd")' in skipdb_start
 assert 'doSystem("/usr/sbin/skipd -d /etc/storage/db")' in skipdb_start
 assert "process_presence_start_postcondition" in skipdb_start
-assert "sigaction(SIGTERM, &sa, NULL)" in gpio_source
+assert "sigaction(SIGTERM, sa, NULL)" in gpio_source
 assert "running = 0;" in button_signal_handler
 assert "misc_stop_status = stop_misc();" in shutdown
 assert "misc_stop_status == 0" in shutdown
