@@ -53,6 +53,19 @@ auth_kabinet_read_value(void *context, const char *name,
 }
 
 static int
+auth_kabinet_validate_gateway(void *context, const char *gateway)
+{
+	(void)context;
+	/* Empty retains lanauth's historical 10.0.0.1 default. A malformed,
+	 * non-empty value must not silently redirect authentication there. */
+	if (!gateway)
+		return EINVAL;
+	if (gateway[0] != '\0' && !is_valid_ipv4(gateway))
+		return EINVAL;
+	return 0;
+}
+
+static int
 auth_kabinet_stop_service(void *context)
 {
 	(void)context;
@@ -157,7 +170,8 @@ int start_auth_kabinet(void)
 	char gateip[32], passwd[2048];
 
 	ret = auth_kabinet_restart_with_ops(
-		auth_kabinet_read_value, auth_kabinet_stop_service,
+		auth_kabinet_read_value, auth_kabinet_validate_gateway,
+		auth_kabinet_stop_service,
 		auth_kabinet_start_service, NULL,
 		gateip, sizeof(gateip), passwd, sizeof(passwd),
 		&failure_stage);

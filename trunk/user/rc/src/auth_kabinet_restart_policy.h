@@ -19,6 +19,8 @@ enum auth_kabinet_restart_stage {
 
 typedef int (*auth_kabinet_read_value_fn)(void *context, const char *name,
                                           char *value, size_t value_size);
+typedef int (*auth_kabinet_validate_gateway_fn)(void *context,
+                                                const char *gateway);
 typedef int (*auth_kabinet_stop_service_fn)(void *context);
 typedef int (*auth_kabinet_start_service_fn)(void *context,
                                              const char *gateway,
@@ -31,6 +33,7 @@ typedef int (*auth_kabinet_start_service_fn)(void *context,
  */
 static int
 auth_kabinet_restart_with_ops(auth_kabinet_read_value_fn read_value,
+                              auth_kabinet_validate_gateway_fn validate_gateway,
                               auth_kabinet_stop_service_fn stop_service,
                               auth_kabinet_start_service_fn start_service,
                               void *context,
@@ -46,7 +49,7 @@ auth_kabinet_restart_with_ops(auth_kabinet_read_value_fn read_value,
         gateway[0] = '\0';
     if (password && password_size)
         password[0] = '\0';
-    if (!read_value || !stop_service || !start_service ||
+    if (!read_value || !validate_gateway || !stop_service || !start_service ||
         !gateway || gateway_size == 0 || !password || password_size == 0)
         return EINVAL;
 
@@ -59,6 +62,14 @@ auth_kabinet_restart_with_ops(auth_kabinet_read_value_fn read_value,
     }
     if (!memchr(gateway, '\0', gateway_size)) {
         status = ENAMETOOLONG;
+        if (failure_stage)
+            *failure_stage = AUTH_KABINET_RESTART_STAGE_READ_GATEWAY;
+        goto out;
+    }
+
+    /* Validate before reading credentials or interrupting a working daemon. */
+    status = validate_gateway(context, gateway);
+    if (status != 0) {
         if (failure_stage)
             *failure_stage = AUTH_KABINET_RESTART_STAGE_READ_GATEWAY;
         goto out;

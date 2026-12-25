@@ -1,0 +1,79 @@
+name: LAN authentication gateway validation
+
+on:
+  push:
+    paths:
+      - ".github/workflows/lanauth-gateway-validation.yml"
+      - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/auth_kabinet_restart_policy.h"
+      - "trunk/user/rc/src/tests/auth_kabinet_restart_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/lanauth-gateway-validation.yml"
+      - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/auth_kabinet_restart_policy.h"
+      - "trunk/user/rc/src/tests/auth_kabinet_restart_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  lan-auth-gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU89 LAN authentication restart regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/auth_kabinet_restart_policy.c \
+            -o /tmp/auth-kabinet-restart-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/auth-kabinet-restart-policy
+      - name: Verify malformed gateway is rejected before teardown
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/user/rc/src")
+          auth = (root / "auth.c").read_text()
+          policy = (root / "auth_kabinet_restart_policy.h").read_text()
+          test = (root / "tests/auth_kabinet_restart_policy.c").read_text()
+
+          def body(source, signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          validator = body(auth, "auth_kabinet_validate_gateway(")
+          assert "if (!gateway)" in validator
+          assert "gateway[0] != '\\0'" in validator
+          assert "!is_valid_ipv4(gateway)" in validator
+          assert "return EINVAL;" in validator
+
+          start = body(auth, "int start_auth_kabinet(void)")
+          assert "auth_kabinet_validate_gateway" in start
+          assert '#include "auth_kabinet_restart_policy.h"' in auth
+
+          restart = body(policy, "auth_kabinet_restart_with_ops(")
+          validation = restart.index("validate_gateway(context, gateway)")
+          stop = restart.index("stop_service(context)")
+          assert validation < stop
+          assert "AUTH_KABINET_RESTART_STAGE_READ_GATEWAY" in restart[validation:stop]
+
+          for marker in ("test_invalid_gateway_preserves_daemon",
+                         "test_empty_gateway_keeps_legacy_default",
+                         "test_gateway_read_error_preserves_daemon",
+                         "test_stop_error_blocks_start"):
+              assert marker in test
+          print("LAN authentication gateway validation/source-order contract: PASS")
+          PY
