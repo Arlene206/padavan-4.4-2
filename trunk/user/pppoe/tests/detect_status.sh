@@ -123,7 +123,7 @@ assert_config_read_failure_preserves_policy() {
 	if grep -Eq '^iptables[[:space:]]+-t[[:space:]]+(mangle|nat)[[:space:]]+(-D|-A)([[:space:]]|$)' "$LOG"; then
 		fail 'firewall policy changed after an NVRAM preflight failure'
 	fi
-	if grep -Eq '^ip[[:space:]]+(rule[[:space:]]+add|route[[:space:]]+(add|replace))([[:space:]]|$)' "$LOG"; then
+	if grep -Eq '^ip[[:space:]]+(rule[[:space:]]+(add|del)|route[[:space:]]+(flush|add|replace))([[:space:]]|$)' "$LOG"; then
 		fail 'policy/default routes changed after an NVRAM preflight failure'
 	fi
 	[ ! -e "$LOCK" ] || fail 'NVRAM preflight failure leaked the lock'
@@ -242,6 +242,10 @@ reset; export FAIL_IPTABLES='--dport 443' FAIL_CLEANUP=1; run; [ "$RC" = 37 ] ||
 reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"; grep -Fq '203.0.113.2' "$LOG" || fail 'ppp1 reconciliation stopped after ppp0 probe failure'; ! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'; echo 'PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS'
 reset; /bin/rm -rf "$SYS_NET/ppp1"; run; [ "$RC" = 0 ] || fail "missing ppp1 status $RC"; ! grep -Fq '203.0.113.2' "$LOG" || fail 'absent ppp1 appeared in route'; ! grep -Fq 'ifconfig ppp1' "$LOG" || fail 'ifconfig ran for an interface absent from sysfs'
 reset; export PPP_NUM=08; run; [ "$RC" = 0 ] || fail "decimal 08 status $RC"
+reset; export PPP_NUM=0; run; [ "$RC" = 2 ] || fail "zero PPP count status $RC"; assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN zero PPP count is rejected before old policy cleanup: PASS'
+reset; export PPP_NUM=000; run; [ "$RC" = 2 ] || fail "zero-padded zero PPP count status $RC"; assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN zero-padded PPP count is rejected before old policy cleanup: PASS'
 reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
 reset
 printf 'foreign lock owner\n' > "$LOCK"

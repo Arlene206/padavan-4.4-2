@@ -253,6 +253,7 @@ mwan_log "flush the rules"
 if PPP_NUM=$(nvram get_checked pppoe_num); then :; else mwan_die "$?" "cannot read pppoe_num"; fi
 mwan_uint_max_valid "$PPP_NUM" 255 || mwan_die 2 "invalid pppoe_num: $PPP_NUM"
 PPP_COUNT=$((10#$PPP_NUM))
+[ "$PPP_COUNT" -ge 1 ] || mwan_die 2 "invalid pppoe_num: $PPP_NUM"
 if bridge=$(ifconfig br0); then
 	lanip=$(mwan_ipv4_from_ifconfig "$bridge")
 	lanmask=$(mwan_ipv4_mask_from_ifconfig "$bridge")
