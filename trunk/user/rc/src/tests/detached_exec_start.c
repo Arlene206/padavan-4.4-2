@@ -333,12 +333,76 @@ test_sigchld_fallback_preserves_original_mask(void)
 	return 0;
 }
 
+
+static int injected_partial_frame_seen;
+static pid_t injected_partial_stop_pid;
+static int injected_partial_stop_signal;
+
+static ssize_t
+read_exec_error_frame_truncated(int fd, void *buffer, size_t length)
+{
+	ssize_t count;
+
+	if (injected_partial_frame_seen)
+		return 0;
+
+	count = read(fd, buffer, length > 1 ? 1 : length);
+	if (count <= 0)
+		return count;
+
+	injected_partial_frame_seen = 1;
+	for (;;) {
+		char discard[sizeof(int)];
+		ssize_t discarded = read(fd, discard, sizeof(discard));
+
+		if (discarded > 0)
+			continue;
+		if (discarded < 0 && errno == EINTR)
+			continue;
+		break;
+	}
+	return count;
+}
+
+static int
+record_truncated_frame_stop(pid_t child, int signal_number)
+{
+	injected_partial_stop_pid = child;
+	injected_partial_stop_signal = signal_number;
+	return kill(child, signal_number);
+}
+
+static int
+test_truncated_exec_error_frame_rolls_back_unverified_child(void)
+{
+	char *argv[] = { "/definitely/missing/rc-truncated-error-frame", NULL };
+	pid_t child = (pid_t)-1;
+	int status;
+
+	injected_partial_frame_seen = 0;
+	injected_partial_stop_pid = (pid_t)-1;
+	injected_partial_stop_signal = 0;
+	errno = 0;
+	status = rc_detached_exec_start_with_ops(
+		argv, &child, read_exec_error_frame_truncated,
+		record_truncated_frame_stop);
+	assert(status == EIO);
+	assert(errno == EIO);
+	assert(child > 0);
+	assert(injected_partial_frame_seen == 1);
+	assert(injected_partial_stop_pid == child);
+	assert(injected_partial_stop_signal == SIGKILL);
+	return wait_for_child(child, 127);
+}
+
+
 int
 main(void)
 {
 	assert(test_high_inherited_descriptors_are_closed() == 0);
 	assert(test_exec_success_returns_while_worker_is_running() == 0);
 	assert(test_interrupted_exec_handshake_kills_launched_worker() == 0);
+	assert(test_truncated_exec_error_frame_rolls_back_unverified_child() == 0);
 	assert(test_session_creation_failure_is_reported_before_exec() == 0);
 	assert(test_sigchld_fallback_preserves_original_mask() == 0);
 	assert(test_missing_executable_reports_enoent() == 0);

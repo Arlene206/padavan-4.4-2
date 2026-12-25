@@ -79,8 +79,14 @@ rc_detached_exec_read_error(int fd, int *child_error, size_t *received,
 			*received = completed;
 			return status;
 		}
-		if (count == 0)
+		if (count == 0) {
+			if (completed != 0) {
+				*received = completed;
+				errno = EIO;
+				return EIO;
+			}
 			break;
+		}
 		if ((size_t)count > sizeof(*child_error) - completed) {
 			*received = completed;
 			return EIO;

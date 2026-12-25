@@ -4481,6 +4481,14 @@ assert "assert(getpgid(child) == child);" in detached_exec_test
 assert "injected_read_saw_exec_eof == 1" in detached_exec_test
 assert "sigismember(&after_mask, SIGCHLD)" in detached_exec_test
 assert "wait_for_child_signal(child, SIGKILL)" in detached_exec_test
+detached_read_body = detached_exec.split(
+    "rc_detached_exec_read_error(int fd", 1
+)[1].split("static int\\nrc_detached_exec_block_sigchld", 1)[0]
+assert "if (count == 0)" in detached_read_body
+assert "if (completed != 0)" in detached_read_body
+assert "errno = EIO;" in detached_read_body
+assert "test_truncated_exec_error_frame_rolls_back_unverified_child" in detached_exec_test
+assert "injected_partial_stop_pid == child" in detached_exec_test
 for path in (
     "trunk/user/rc/src/detached_exec_start.h",
     "trunk/user/rc/src/tests/detached_exec_start.c",
