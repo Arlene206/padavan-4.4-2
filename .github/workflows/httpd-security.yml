@@ -2560,8 +2560,8 @@ jobs:
               assert ppp_kill < ppp_gate < ppp_abort < callback_fence
           assert "ppp_config_line_value_copy" in value_policy
           assert "ppp_config_line_value_copy" in value_test
-          xl_start = ppp.index("safe_start_xl2tpd_locked(void)")
-          xl_end = ppp.index("\nint\nsafe_start_xl2tpd(void)", xl_start)
+          xl_start = ppp.index("safe_start_xl2tpd_locked_with_policy(int allow_vpn_server)")
+          xl_end = ppp.index("\nint\nsafe_start_xl2tpd_locked(void)", xl_start)
           xl2tp = ppp[xl_start:xl_end]
           assert "ppp_config_line_value_copy(get_our_hostname(), hostname, sizeof(hostname))" in xl2tp
           assert "get_wan_ppp_peer_copy(unit, wan_peer, sizeof(wan_peer))" in xl2tp
@@ -2573,7 +2573,7 @@ jobs:
           assert 'get_wan_unit_value_copy_status(unit, "ppp_peer", peer, peer_size)' in peer_check
           assert 'get_wan_unit_value_copy_status(unit, "man_gateway", peer, peer_size)' in peer_check
           xl_writer_start = ppp.index("xl2tpd_config_write(FILE *fp, void *opaque)")
-          xl_writer_end = ppp.index("\nint\nsafe_start_xl2tpd_locked(void)", xl_writer_start)
+          xl_writer_end = ppp.index("\nstatic int\nsafe_start_xl2tpd_locked_with_policy(int allow_vpn_server)", xl_writer_start)
           xl_writer = ppp[xl_writer_start:xl_writer_end]
           xl_publish = 'l2tp_config_file_publish("/etc", "xl2tpd.conf",'
           assert '#include "l2tp_config_file.h"' in ppp
