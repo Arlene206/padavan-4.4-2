@@ -1414,11 +1414,13 @@ ordered(server_restart,[
 shared_restore=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)")
 require("vpn_server_read_shared_xl2tpd_dependencies(" in shared_restore and
         "vpn_server_restart_should_attempt_restore_shared_xl2tpd(" in shared_restore and
-        "restore_status = safe_start_xl2tpd_locked();" in shared_restore and
+        "allow_server_listener != 0 && allow_server_listener != 1" in shared_restore and
+        "restore_status = allow_server_listener ? safe_start_xl2tpd_locked() :" in shared_restore and
+        "safe_start_xl2tpd_clients_locked();" in shared_restore and
         "if (dependency_status != 0)" in shared_restore and
         "return -1;" in shared_restore and
         "return restore_status < 0 ? restore_status : 0;" in shared_restore,
-        "shared xl2tpd restore must accept the already-running success sentinel and propagate dependency read errors")
+        "shared xl2tpd restore must preserve the server firewall gate while restoring WAN/VPNC clients")
 require('restore_shared_xl2tpd_locked("after incomplete VPN teardown", 1)' in server_restart and
         'restore_shared_xl2tpd_locked(\n\t\t"after VPN server restart", restore_server_listener)' in server_restart,
         "VPN server restart must restore shared clients after abort and normal restart")

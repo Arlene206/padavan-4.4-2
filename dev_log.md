@@ -1,3 +1,9 @@
+## 2026-12-25 — Align VPN restore checker with clients-only L2TP recovery
+
+- The exact-head VPN server lifecycle run `51782175146` on source SHA `f31fce294e1cdbe2ac24b790a3d1c74a526c610b` passed the preceding compile/runtime regressions and failed only in the source checker: its shared-transport restore assertion still required an unconditional `safe_start_xl2tpd_locked()`.
+- The new restore path deliberately selects full server restoration only when both firewall and server-start gates passed; otherwise it restores WAN/VPNC clients through `safe_start_xl2tpd_clients_locked()`. Updated the checker to assert the validated flag and both branches instead of the superseded unconditional call. No production code changed in this checker-only slice.
+- Exact-head verification is required for this descendant; the f31fce parent run was a checker FAIL, not a production test failure.
+
 ## 2026-12-25 — Correct xl2tpd string-option diagnostic line endings
 
 - Follow-up review of the first bounded-string commit found that its two parser error messages contained a doubled backslash, printing the characters `\\n` rather than ending the diagnostic line. Corrected both C literals; the bounded-copy behavior and test contract are unchanged.
