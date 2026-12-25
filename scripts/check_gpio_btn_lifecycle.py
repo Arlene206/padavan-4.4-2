@@ -353,7 +353,6 @@ paths = (
     "trunk/user/rc/src/gpio_btn_daemon_policy.h",
     "trunk/user/rc/src/gpio_btn_signal_policy.h",
     "trunk/user/rc/src/tests/gpio_btn_daemon_policy.c",
-    "trunk/user/rc/src/tests/gpio_btn_signal_policy.c",
     "trunk/user/rc/src/gpio_btn_timing_policy.h",
     "trunk/user/rc/src/tests/gpio_btn_timing_policy.c",
     "trunk/user/rc/src/rc.c",

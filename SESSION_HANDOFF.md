@@ -1,9 +1,10 @@
 # SESSION HANDOFF — 2026-12-25
 
-## Latest checkpoint — Fail closed on GPIO button termination signal setup
+## Latest checkpoint — Correct GPIO signal regression path filters
 
-- Production PID-file startup fix `4e7d03a21853f6e89ea2bd8856ec332e56fe558d` passed its deterministic C regression and focused static check. Its initial Process/VPN runs failed only on stale one-scan assertions; checker repair is `baa3be14991280c60cfd920e94ce668b3f0f37ca`. Exact checker-repair Actions: Process lifecycle `51713247085` PASS, VPN lifecycle `51713247124` PASS, AI handoff `51713247245` PASS.
-- XY-C1 run `51712656122` for production SHA `4e7d03a...` completed SUCCESS: Build, TRX verification and artifact upload all PASS on that SHA (host firmware L3; physical-router L4 is separate).
+- Source/test fix `c9a0022a8e2a520d911d1cf0b2ae558c4d3f574c` checks `sigemptyset()` and both `sigaction()` results before calling `daemon()`, and returns failure without daemonizing if signal setup fails.
+- Follow-up review found the signal tests live in existing `gpio_btn_daemon_policy.c`, not a separate `gpio_btn_signal_policy.c`; the first workflow edit incorrectly listed a nonexistent test path and duplicated compilation. THIS COMMIT removes the invalid path from static and event filters and keeps one compile/run step for the combined regression.
+- Exact Actions for `c9a0022a...` at last poll: GPIO button lifecycle `51714187784`, AI handoff `51714187814`, XY-C1 `51714187761`, Process inventory `51714187742` were IN_PROGRESS. This correction's own exact-SHA Actions remain pending.
 
 # Cross-session execution mandate
 
@@ -11,34 +12,29 @@ Continue autonomous work across ChatGPT conversations. Preserve main's live adva
 
 ## Current repository state
 
-- The frozen backup branch `backup/pre-plugin-overhaul-2026-11-14` remains read-only and was last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not update or force-push it.
-- Main before this GPIO signal fix was `baa3be14991280c60cfd920e94ce668b3f0f37ca`; THIS COMMIT is its direct source/test/checker/workflow child. The PID inventory source fix remains `4e7d03a...`, verified above. Re-fetch live main before any further write.
-- Startup protocol has already been restored once during this continuous workflow. Re-fetch main and backup at session start; do not repeat completed audits.
-- All Git writes must use complete blobs, one full tree and one commit, then `update_ref(force=false, expected_sha=<live main>)`.
+- Main source/test commit: `c9a0022a8e2a520d911d1cf0b2ae558c4d3f574c`; THIS COMMIT is its direct checker/workflow/docs correction child.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never update or force-push it.
+- Startup protocol was restored once in this ongoing workflow. Re-fetch main and backup each session, but do not repeat already completed audits.
+- Every logical change uses one complete Git tree and one commit, published through `update_ref(force=false, expected_sha=<live main>)`.
 
 ## Active task
 
-1. Fetch all push-event Actions for THIS COMMIT. Verify the GPIO signal policy regression and source checker pass on the exact SHA; inspect exact job logs for any failure before changing implementation or assertions.
-2. PID inventory production SHA `4e7d03a...` has XY-C1 Build, TRX verification and artifact upload PASS on run `51712656122`; this is host firmware L3, not hardware L4, and must not be attributed to this GPIO descendant.
-3. Continue with a distinct caller-backed P1 service/process or router-state defect after the GPIO exact-SHA Actions complete. Do not reopen closed L2TP, wireless rollback, DHCP lease or PID-file slices without new evidence.
+1. Fetch exact push-event Actions for THIS COMMIT. Verify the GPIO button lifecycle checker and combined daemon/signal policy binary pass; inspect exact job logs before changing anything if a step fails.
+2. Reconcile the exact runs on source commit `c9a0022a...`: GPIO `51714187784`, AI handoff `51714187814`, XY-C1 `51714187761`, Process inventory `51714187742`. Record the final status without attributing the build to a later descendant.
+3. After exact-head validation, continue a distinct caller-backed P1 router/service issue. Do not reopen the completed PID-file, DHCP lease, L2TP, or wireless rollback audits without new evidence.
 
 ## Verification boundary
 
-- Parent main SHA `baa3be14991280c60cfd920e94ce668b3f0f37ca`: Process lifecycle `51713247085` PASS, VPN lifecycle `51713247124` PASS, AI handoff docs `51713247245` PASS.
-- PID-file production source SHA `4e7d03a21853f6e89ea2bd8856ec332e56fe558d`: XY-C1 run `51712656122` completed SUCCESS with Build XY-C1, TRX verification and artifact upload all PASS on that source SHA (host firmware L3 only; physical-router L4 remains separate).
-- GPIO signal fix in THIS COMMIT adds fail-closed checked setup and injected GNU89 tests for success, each failure, missing errno and null callback. Exact-head Actions are pending.
-- Earlier source checkpoints remain verified as recorded below:
-- Source SHA `1c109457ee20c0348849998d82e3e110679104bc`: VPN lifecycle `51710420680` PASS; Process lifecycle inventory `51710420720` PASS; Process inventory/fail-closed `51710420695` PASS; NVRAM boundary `51710420775` PASS; WAN route `51710420736` PASS; HTTPD security `51710420837` PASS; 802.1x event-loop `51710420706` PASS; checked consumers `51710421011` PASS; MiniUPnP parser/datagram/select/NFQUEUE/SSDP suites passed.
-- AI handoff validator `51710420874` failed on the abbreviated parent handoff; the required checkpoint contract was restored in `8fc3e0e...`, and exact validator run `51710803460` passed.
-- DHCP fix `3a9b067...` was retained; its first WAN callback run `51711627853` failed on a whitespace-compacted checker false negative, corrected in `162d0ebe...`. Exact WAN callback `51711917882` PASS and AI handoff contract `51711917838` PASS on `162d0ebe...`.
-- No local firmware build or physical-router L4 test is claimed. The checker-only child has no exact-head Actions result yet.
+- Parent main `baa3be14991280c60cfd920e94ce668b3f0f37ca`: Process lifecycle `51713247085` PASS, VPN lifecycle `51713247124` PASS, AI handoff `51713247245` PASS.
+- PID-file production SHA `4e7d03a21853f6e89ea2bd8856ec332e56fe558d`: XY-C1 `51712656122` completed SUCCESS with Build, TRX verification and artifact upload PASS on that exact SHA (host firmware L3 only; physical L4 remains unverified).
+- GPIO source/test commit `c9a0022a...`: signal setup fix committed; its event paths initially included a nonexistent test path and duplicate compile, corrected here. Exact GPIO/AI/XY/Process run statuses listed above were IN_PROGRESS at last poll.
+- No physical-router L4 or direct hardware test is claimed.
 
 ## Exact first action for the next GPT
 
-1. Re-fetch live `main` and frozen backup; keep the backup unchanged.
-2. Resolve THIS COMMIT and inspect all push-event Actions on its exact SHA. Verify GPIO signal setup regression and source checker; fetch logs for failures.
-3. Continue another caller-backed P1 source review after GPIO exact-SHA validation; do not repeat closed PID-file, DHCP lease, L2TP or wireless rollback audits without new evidence.
-4. Use complete Git trees/commits and non-forced expected-SHA updates; keep this handoff current before context exhaustion.
+1. Re-fetch live `main` and the frozen backup; do not modify the backup.
+2. Resolve THIS COMMIT and inspect exact-SHA Actions, especially the GPIO button lifecycle workflow. Confirm the combined existing test executable runs the new signal failure-path cases and the checker no longer expects an absent file.
+3. Continue a separate caller-backed P1 source fix after exact validation; preserve rotator progress and use atomic commits with non-forced expected-SHA updates.
 
 ## Mandatory handoff checkpoint
 

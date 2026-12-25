@@ -1,3 +1,10 @@
+## 2026-12-25 — Correct GPIO signal regression path filters and avoid duplicate compile
+
+- Follow-up review of the GPIO signal commit found the regression had been added to the existing `gpio_btn_daemon_policy.c` binary, but the first workflow/checker edit also listed a nonexistent separate `gpio_btn_signal_policy.c` test path and compiled the same binary twice.
+- Removed the nonexistent test path from the lifecycle checker's watched-file contract and workflow push/PR filters. The existing daemon-policy compile step now explicitly covers both daemon and signal setup policy tests; the redundant second compilation was removed. The new `gpio_btn_signal_policy.h` remains watched in both event filters.
+- Source commit `c9a0022a8e2a520d911d1cf0b2ae558c4d3f574c` exact GPIO run `51714187784`, AI handoff run `51714187814`, XY-C1 firmware run `51714187761`, and Process inventory run `51714187742` were IN_PROGRESS at last poll. This workflow correction commit requires fresh exact-SHA validation.
+
+---
 ## 2026-12-25 — Fail closed when GPIO button shutdown signal setup fails
 
 - Confirmed unchecked startup calls in `gpio_btn.c::btn_main()`: `sigemptyset()` and both `sigaction(SIGTERM/SIGINT)` results were ignored before `daemon(0, 0)`. A setup failure could therefore launch a detached button process without a working termination handler, while `start_gpio_btn()` only observes the launcher and process presence.

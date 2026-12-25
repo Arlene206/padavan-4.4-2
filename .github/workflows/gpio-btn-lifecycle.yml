@@ -4,7 +4,6 @@ on:
   push:
     paths:
       - "trunk/user/rc/src/gpio_btn_signal_policy.h"
-      - "trunk/user/rc/src/tests/gpio_btn_signal_policy.c"
       - "trunk/user/scripts/files/sbin/mtd_storage.sh"
       - "trunk/user/rc/src/tests/factory_reset_policy.c"
       - "trunk/user/rc/src/factory_reset_policy.h"
@@ -31,7 +30,6 @@ on:
   pull_request:
     paths:
       - "trunk/user/rc/src/gpio_btn_signal_policy.h"
-      - "trunk/user/rc/src/tests/gpio_btn_signal_policy.c"
       - "trunk/user/scripts/files/sbin/mtd_storage.sh"
       - "trunk/user/rc/src/tests/factory_reset_policy.c"
       - "trunk/user/rc/src/factory_reset_policy.h"
@@ -64,7 +62,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Compile and run GNU89 GPIO button daemon policy regression
+      - name: Compile and run GNU89 GPIO button daemon and signal policy regression
         run: |
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
@@ -81,15 +79,6 @@ jobs:
             trunk/user/rc/src/tests/factory_reset_policy.c \
             -o /tmp/factory-reset-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/factory-reset-policy
-      - name: Compile and run GNU89 GPIO button signal setup regression
-        run: |
-          set -eu
-          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
-            -I trunk/user/rc/src \
-            -I trunk/user/shared/src \
-            trunk/user/rc/src/tests/gpio_btn_daemon_policy.c \
-            -o /tmp/gpio-btn-signal-policy
-          ASAN_OPTIONS=detect_leaks=1 /tmp/gpio-btn-signal-policy
       - name: Compile and run GNU89 GPIO button hold timing regression
         run: |
           set -eu
