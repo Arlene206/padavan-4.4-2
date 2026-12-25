@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <process_inventory.h>
+#include "process_presence_start_policy.h"
 #include "detached_daemon_start_policy.h"
 
 #define OPENVPN_START_ROLLBACK_CONFIRM_SCANS 2
@@ -114,6 +115,25 @@ openvpn_start_rollback_reconcile_with_ops(
 	if (scan_error_out)
 		*scan_error_out = scan_error;
 	return process_state;
+}
+
+/*
+ * 0 permits a new launch; 1 means this role is already running; -1 means
+ * exact process identity is unknown and startup must fail closed.
+ */
+static inline int
+openvpn_start_role_preflight_status(enum process_presence process_state,
+				    int scan_error)
+{
+	enum process_presence_start_action action;
+
+	action = process_presence_start_action_for_state(process_state);
+	if (action == PROCESS_PRESENCE_START_NEW)
+		return 0;
+	if (action == PROCESS_PRESENCE_START_NOTIFY)
+		return 1;
+	errno = scan_error > 0 ? scan_error : EIO;
+	return -1;
 }
 
 /* Both conditions are mandatory: never remove pre-existing resources, and

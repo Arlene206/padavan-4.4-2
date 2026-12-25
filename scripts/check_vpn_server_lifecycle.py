@@ -2238,6 +2238,13 @@ ordered(tun_stop,[
 ], "OpenVPN TUN stop skips only confirmed absence and checks removal")
 require("is_interface_exist(" not in tap_stop and "is_interface_exist(" not in tun_stop,
         "OpenVPN stop must not report success for unknown interface state")
+vpn_server_start = body(vpn_server, "static int\nstart_vpn_server_locked(void)")
+ordered(vpn_server_start, [
+    "openvpn_server_start_preflight()",
+    "if (openvpn_preflight_status > 0)",
+    "clear_vpns_lease_file()",
+    "return start_openvpn_server();",
+], "OpenVPN server preflight preserves active role and lease inventory")
 for signature,label in (("int\nstart_openvpn_server(void)","server"),
                          ("int\nstart_openvpn_client(void)","client")):
     start_fn=body(openvpn,signature)
@@ -2946,6 +2953,9 @@ require("openvpn_start_rollback_reconcile_with_ops" in openvpn_rollback_policy a
         "detached_daemon_start_rollback_with_grace_ops" in openvpn_rollback_policy and
         "OPENVPN_START_ROLLBACK_GRACE_ATTEMPTS 3U" in openvpn_rollback_policy,
         "launched OpenVPN failures must use bounded detached-daemon grace")
+require("openvpn_start_role_preflight_status" in openvpn_rollback_policy and
+        "PROCESS_PRESENCE_START_NOTIFY" in openvpn_rollback_policy,
+        "OpenVPN startup must leave an existing role instance untouched")
 rollback_presence = body(vpn_openvpn,
     "static enum process_presence\nopenvpn_start_rollback_presence")
 require("openvpn_start_rollback_confirm_absent_with_ops" in rollback_presence,

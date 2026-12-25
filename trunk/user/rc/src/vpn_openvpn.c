@@ -1883,6 +1883,36 @@ openvpn_start_probe_wait(void *context, unsigned int seconds)
 	return service_wait_seconds(seconds);
 }
 
+static int
+openvpn_start_role_preflight(const char *service_name, const char *pidfile)
+{
+	int scan_error = 0, action, saved_errno;
+	enum process_presence process_state;
+
+	process_state = openvpn_start_pidfile_presence((void *)pidfile,
+						       &scan_error);
+	action = openvpn_start_role_preflight_status(process_state, scan_error);
+	if (action == 0)
+		return 0;
+	if (action > 0) {
+		logmessage(service_name,
+			   "OpenVPN role is already running; leaving its process untouched");
+		return 1;
+	}
+	saved_errno = errno > 0 ? errno : EIO;
+	logmessage(service_name,
+		   "cannot verify existing OpenVPN role identity; refusing a second start (errno=%d)",
+		   saved_errno);
+	errno = saved_errno;
+	return -1;
+}
+
+int
+openvpn_server_start_preflight(void)
+{
+	return openvpn_start_role_preflight(SERVER_LOG_NAME, SERVER_PID_FILE);
+}
+
 /* Rollback uses the whole process inventory, never a missing PID-file
  * inference. UNKNOWN/RUNNING prevents resource teardown. */
 static enum process_presence
@@ -2494,6 +2524,14 @@ start_openvpn_server(void)
 		"--config", server_conf,
 		NULL
 	};
+	int preflight_status;
+
+	preflight_status = openvpn_start_role_preflight(SERVER_LOG_NAME,
+							SERVER_PID_FILE);
+	if (preflight_status > 0)
+		return 0;
+	if (preflight_status < 0)
+		return -1;
 
 	snprintf(vpns_cfg, sizeof(vpns_cfg), "%s/%s", SERVER_ROOT_DIR, server_conf);
 	snprintf(vpns_scr, sizeof(vpns_scr), "%s/%s", SERVER_ROOT_DIR, SCRIPT_OVPN_SERVER);
@@ -2603,6 +2641,14 @@ start_openvpn_client(void)
 		"--config", client_conf,
 		NULL
 	};
+	int preflight_status;
+
+	preflight_status = openvpn_start_role_preflight(CLIENT_LOG_NAME,
+							CLIENT_PID_FILE);
+	if (preflight_status > 0)
+		return 0;
+	if (preflight_status < 0)
+		return -1;
 
 	snprintf(vpnc_cfg, sizeof(vpnc_cfg), "%s/%s", CLIENT_ROOT_DIR, client_conf);
 	snprintf(vpnc_scr, sizeof(vpnc_scr), "%s/%s", CLIENT_ROOT_DIR, SCRIPT_OVPN_CLIENT);

@@ -1038,7 +1038,7 @@ start_vpn_server_locked(void)
 {
 	FILE *fp;
 	int i, i_type, xl2tpd_status, pptpd_status, saved_errno;
-	int scan_error;
+	int scan_error, openvpn_preflight_status;
 	enum process_presence process_state;
 	int marker_status, rollback_status;
 	int enabled, config_status, acl_count = 0;
@@ -1099,6 +1099,11 @@ start_vpn_server_locked(void)
 
 #if defined(APP_OPENVPN)
 	if (i_type == 2) {
+		openvpn_preflight_status = openvpn_server_start_preflight();
+		if (openvpn_preflight_status > 0)
+			return 0;
+		if (openvpn_preflight_status < 0)
+			return -1;
 		if (clear_vpns_lease_file() != 0) {
 			logmessage(VPNS_LOG_NAME, "cannot clear VPN lease inventory safely (errno=%d)", errno);
 			return -1;

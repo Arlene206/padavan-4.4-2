@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve an existing OpenVPN role during startup rollback
+
+- Follow-up base SHA: `50df3ab32e7c02599bdaf31bb0855333cfa590e4`. Review found that post-launch rollback must never signal a pre-existing same-role OpenVPN process. The server manager also cleared `/tmp/vpns.leases` before checking whether the OpenVPN server was already running.
+- Added exact PID-file identity preflight status: ABSENT proceeds, RUNNING returns already-running without touching the process, and UNKNOWN/invalid fails closed. Both direct OpenVPN starters preflight before config, runtime-state or interface mutation.
+- Added `openvpn_server_start_preflight()` and invoked it in `start_vpn_server_locked()` before `clear_vpns_lease_file()`, preserving live leases when a server is already active. Added GNU89 regression for ABSENT/RUNNING/UNKNOWN/invalid outcomes and tightened both OpenVPN source-contract checkers.
+- No exact-head Actions are available yet for this follow-up SHA. L3 and physical-router L4 are NOT VERIFIED.
+
 ## 2026-12-26 — Add launch-scoped OpenVPN late-child rollback grace
 
 - Base main SHA: `e5ab77af571c3119ca0f2c285a70d9b8a802e201`. Audit found OpenVPN startup rollback used two full-inventory ABSENT samples one second apart but never stopped a detached child that appeared after the final sample. A late child could outlive owned interface/script/credential cleanup.

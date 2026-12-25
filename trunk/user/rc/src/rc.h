@@ -487,6 +487,7 @@ int ipdown_vpnc_main(int argc, char **argv);
 
 #if defined (APP_OPENVPN)
 /* openvpn.c */
+int openvpn_server_start_preflight(void);
 int start_openvpn_server(void);
 int start_openvpn_client(void);
 int stop_openvpn_server(void);

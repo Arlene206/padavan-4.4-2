@@ -97,6 +97,7 @@ ordered(client_snapshot, [
 
 server_start = body(source, "int\nstart_openvpn_server(void)")
 ordered(server_start, [
+    "openvpn_start_role_preflight(SERVER_LOG_NAME,",
     "openvpn_create_server_conf(vpns_cfg, &network, &options)",
     'openvpn_script_link_ensure(vpns_scr, "/sbin/rc",',
     "openvpn_tunif_start(IFNAME_SERVER_TUN, 1, &interface_created)",
@@ -113,6 +114,7 @@ assert "symlink(\"/sbin/rc\", vpns_scr)" not in server_start
 
 client_start = body(source, "int\nstart_openvpn_client(void)")
 ordered(client_start, [
+    "openvpn_start_role_preflight(CLIENT_LOG_NAME,",
     "openvpn_read_client_config_snapshot(&config)",
     "vpn_client_clear_runtime_state_status()",
     "openvpn_client_config_clear_credentials(&config);",
@@ -151,6 +153,9 @@ assert "CLIENT_PID_FILE, 1," in client_start and "CLIENT_PID_FILE, 0," in client
 assert "openvpn_start_rollback_reconcile_with_ops" in rollback_policy
 assert "detached_daemon_start_rollback_with_grace_ops" in rollback_policy
 assert "OPENVPN_START_ROLLBACK_GRACE_ATTEMPTS 3U" in rollback_policy
+assert "openvpn_start_role_preflight_status" in rollback_policy
+assert "PROCESS_PRESENCE_START_NOTIFY" in rollback_policy
+assert "openvpn_start_role_preflight" in source
 assert "test_started_daemon_rollback_stops_late_child" in rollback_test
 assert "test_unstarted_daemon_rollback_never_stops_process" in rollback_test
 assert "test_openvpn_rollback_unknown_and_wait_errors_fail_closed" in rollback_test
