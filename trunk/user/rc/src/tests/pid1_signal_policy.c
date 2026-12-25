@@ -192,6 +192,46 @@ test_signal_handler(int signal_number)
 	(void)signal_number;
 }
 
+
+static int
+test_pid1_broken_pipe_disposition_is_scoped(void)
+{
+	fake_signal_result = 0;
+	fake_signal_errno = EBUSY;
+	fake_signal_number = 0;
+	fake_signal_handler = NULL;
+	errno = EINTR;
+	if (pid1_signal_ignore_broken_pipe_with_ops(
+		    fake_sigaction, sigemptyset) != 0 ||
+	    fake_signal_number != SIGPIPE ||
+	    fake_signal_handler != SIG_IGN ||
+	    errno != 0)
+		return 1;
+
+	/* The ignored disposition must not leak into an exec'd recovery shell. */
+	fake_signal_number = 0;
+	fake_signal_handler = NULL;
+	if (pid1_signal_reset_broken_pipe_with_ops(
+		    fake_sigaction, sigemptyset) != 0 ||
+	    fake_signal_number != SIGPIPE ||
+	    fake_signal_handler != SIG_DFL ||
+	    errno != 0)
+		return 1;
+
+	fake_signal_result = -1;
+	fake_signal_errno = EACCES;
+	if (pid1_signal_ignore_broken_pipe_with_ops(
+		    fake_sigaction, sigemptyset) != EACCES)
+		return 1;
+	fake_signal_errno = 0;
+	if (pid1_signal_reset_broken_pipe_with_ops(
+		    fake_sigaction, sigemptyset) != EIO)
+		return 1;
+
+	return pid1_signal_ignore_broken_pipe_with_ops(NULL, sigemptyset) != EINVAL ||
+	       pid1_signal_reset_broken_pipe_with_ops(fake_sigaction, NULL) != EINVAL;
+}
+
 static int
 test_pid1_signal_installation_reports_failures(void)
 {
@@ -866,6 +906,7 @@ main(void)
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);
 	assert(test_pid1_signal_installation_reports_failures() == 0);
+	assert(test_pid1_broken_pipe_disposition_is_scoped() == 0);
 	assert(test_pid1_signal_mask_update_reports_failures() == 0);
 	test_pid1_signal_reaper_preserves_errno();
 	test_pid1_signal_reaper_retries_unexpected_wait_errors();

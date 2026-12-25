@@ -69,6 +69,57 @@ pid1_signal_install_action(pid1_signal_action_fn install, int signal_number,
 	return 0;
 }
 
+
+/*
+ * SIGPIPE reports a failed write, not a request to stop PID 1. Keep it out
+ * of the shutdown queue; ordinary child processes restore the default action.
+ */
+static inline int
+pid1_signal_set_broken_pipe_action_with_ops(
+	pid1_signal_action_fn install, pid1_signal_set_empty_fn empty_set,
+	void (*handler)(int))
+{
+	struct sigaction action;
+	int status;
+
+	if (!handler)
+		return EINVAL;
+	memset(&action, 0, sizeof(action));
+	action.sa_handler = handler;
+	status = pid1_signal_empty_set(empty_set, &action.sa_mask);
+	if (status != 0)
+		return status;
+	return pid1_signal_install_action(install, SIGPIPE, &action);
+}
+
+static inline int
+pid1_signal_ignore_broken_pipe_with_ops(
+	pid1_signal_action_fn install, pid1_signal_set_empty_fn empty_set)
+{
+	return pid1_signal_set_broken_pipe_action_with_ops(
+		install, empty_set, SIG_IGN);
+}
+
+static inline int
+pid1_signal_reset_broken_pipe_with_ops(
+	pid1_signal_action_fn install, pid1_signal_set_empty_fn empty_set)
+{
+	return pid1_signal_set_broken_pipe_action_with_ops(
+		install, empty_set, SIG_DFL);
+}
+
+static inline int
+pid1_signal_ignore_broken_pipe(void)
+{
+	return pid1_signal_ignore_broken_pipe_with_ops(sigaction, sigemptyset);
+}
+
+static inline int
+pid1_signal_reset_broken_pipe(void)
+{
+	return pid1_signal_reset_broken_pipe_with_ops(sigaction, sigemptyset);
+}
+
 static inline int
 pid1_signal_status_merge(int first_status, int next_status)
 {

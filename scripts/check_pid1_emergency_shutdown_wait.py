@@ -133,3 +133,16 @@ for marker in (
 ):
     assert marker in test, marker
 
+
+shutdown_signals = init[
+    init.index("static const int signals_shutdown[]"):
+    init.index("};", init.index("static const int signals_shutdown[]")) + 2
+]
+assert "SIGPIPE" not in shutdown_signals
+signal_setup = body(init, "init_signals(")
+assert "pid1_signal_ignore_broken_pipe();" in signal_setup
+reset_child_signals = body(init, "reset_signals(void)\\n{")
+assert "pid1_signal_reset_broken_pipe();" in reset_child_signals
+assert "pid1_signal_set_broken_pipe_action_with_ops(" in policy
+assert "test_pid1_broken_pipe_disposition_is_scoped" in test
+

@@ -71,7 +71,6 @@ static const int signals_fatal[] = {
 
 /* Ordinary termination requests are handled later in the main loop. */
 static const int signals_shutdown[] = {
-	SIGPIPE,
 	SIGPWR,
 	SIGQUIT,
 	SIGTERM
@@ -334,6 +333,9 @@ reset_signals(void)
 		status = pid1_signal_install_action(sigaction, signals_fatal[i], &sa);
 		first_status = pid1_signal_status_merge(first_status, status);
 	}
+
+	status = pid1_signal_reset_broken_pipe();
+	first_status = pid1_signal_status_merge(first_status, status);
 
 	/* A child or emergency path must not inherit PID 1's blocked signals. */
 	errno = 0;
@@ -677,6 +679,12 @@ init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_sig
 	} else {
 		first_status = pid1_signal_status_merge(first_status, mask_status);
 	}
+
+	status = pid1_signal_ignore_broken_pipe();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "failed to ignore PID 1 SIGPIPE (status=%d)", status);
+	first_status = pid1_signal_status_merge(first_status, status);
 
 	/* SIGCHLD reaping performs waitpid only; no stdio in signal context. */
 	memset(&sa, 0, sizeof(sa));
