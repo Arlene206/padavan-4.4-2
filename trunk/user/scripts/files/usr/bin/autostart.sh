@@ -243,8 +243,24 @@ run_optional_start "AdGuardHome" /usr/bin/adguardhome.sh start
 fi
 
 if autostart_nvram_enabled ss_enable; then
-logger -t "自动启动" "正在启动科学上网..."
-run_optional_start "Shadowsocks" /usr/bin/shadowsocks.sh start
+	logger -t "自动启动" "正在检查科学上网服务状态..."
+	if /usr/bin/shadowsocks.sh status; then
+		logger -t "自动启动" "Shadowsocks 已由路由启动阶段启动，跳过重复启动"
+	else
+		_autostart_ss_status=$?
+		case "$_autostart_ss_status" in
+			3)
+				logger -t "自动启动" "Shadowsocks 尚未运行，执行网络就绪后的启动..."
+				run_optional_start "Shadowsocks" /usr/bin/shadowsocks.sh start
+				;;
+			4)
+				logger -t "自动启动" "Shadowsocks 进程状态未知 (status=4)，拒绝重复启动"
+				;;
+			*)
+				logger -t "自动启动" "Shadowsocks 状态检查失败 (status=$_autostart_ss_status)，拒绝启动"
+				;;
+		esac
+	fi
 fi
 
 if autostart_nvram_enabled sdns_enable; then

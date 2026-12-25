@@ -41,6 +41,31 @@ def check_autostart_seed_staging_avoids_unavailable_mktemp():
     print("autostart default seeding without unavailable mktemp applet: PASS")
 
 
+def check_shadowsocks_autostart_avoids_duplicate_boot_start():
+    source = AUTOSTART_SCRIPT.read_text()
+    test = AUTOSTART_TEST.read_text()
+    start = source.index('if autostart_nvram_enabled ss_enable; then')
+    end = source.index('\\nfi', start) + len('\\nfi')
+    block = source[start:end]
+    status_probe = block.index('/usr/bin/shadowsocks.sh status')
+    absent_case = block.index('3)')
+    start_call = block.index('/usr/bin/shadowsocks.sh start')
+    unknown_case = block.index('4)')
+    assert status_probe < absent_case < start_call < unknown_case
+    assert 'Shadowsocks 已由路由启动阶段启动，跳过重复启动' in block
+    assert 'Shadowsocks 进程状态未知 (status=4)，拒绝重复启动' in block
+    for token in (
+        'SHADOWSOCKS_STATUS=0',
+        'SHADOWSOCKS_STATUS=3',
+        'SHADOWSOCKS_STATUS=4',
+        'duplicated the Shadowsocks workers already launched by RC',
+        'confirmed-absent Shadowsocks was not started',
+        'UNKNOWN process inventory',
+    ):
+        assert token in test, 'missing Shadowsocks autostart regression: ' + token
+    print('Shadowsocks late autostart avoids duplicate RC boot workers: PASS')
+
+
 def executable(path, content):
     path.write_text(content)
     path.chmod(0o755)
@@ -1900,6 +1925,7 @@ def check_optional_daemon_stop_errno_preservation():
 
 if __name__ == "__main__":
     check_autostart_seed_staging_avoids_unavailable_mktemp()
+    check_shadowsocks_autostart_avoids_duplicate_boot_start()
     check_dns_forwarder_rc_shutdown_registration()
     check_ralink_iappd_rc_shutdown_registration()
     check_shared_process_lifecycle()

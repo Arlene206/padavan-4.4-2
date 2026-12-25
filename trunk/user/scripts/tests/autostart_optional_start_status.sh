@@ -28,6 +28,7 @@ if [ "${NVRAM_FAIL_KEY:-}" = "$2" ]; then
 fi
 case "$2" in
 	adg_enable) echo "${ENABLE_ADG:-1}" ;;
+	ss_enable) echo "${ENABLE_SS:-0}" ;;
 	ddnsto_enable) echo "${ENABLE_DDNSTO:-1}" ;;
 	sdns_enable) echo "${ENABLE_SMARTDNS:-0}" ;;
 	sdns_port) echo "${SMARTDNS_PORT:-6053}" ;;
@@ -67,6 +68,22 @@ cat > "$TMP_DIR/bin/frp.sh" <<'STUB'
 #!/bin/sh
 printf 'frp:%s\n' "$*" >> "$AUTOSTART_CALLS"
 exit "${FRP_STATUS:-0}"
+STUB
+cat > "$TMP_DIR/bin/shadowsocks.sh" <<'STUB'
+#!/bin/sh
+case "$1" in
+	status)
+		printf 'shadowsocks:status\n' >> "$AUTOSTART_CALLS"
+		exit "${SHADOWSOCKS_STATUS:-3}"
+		;;
+	start)
+		printf 'shadowsocks:start\n' >> "$AUTOSTART_CALLS"
+		exit "${SHADOWSOCKS_START_STATUS:-0}"
+		;;
+	*)
+		exit 2
+		;;
+esac
 STUB
 cat > "$TMP_DIR/bin/smartdns.sh" <<'STUB'
 #!/bin/sh
@@ -161,6 +178,45 @@ if grep -Eq 'AdGuardHome autostart failed|DDNSTO autostart failed|FRP autostart 
 	echo "successful launcher emitted a false failure diagnostic" >&2
 	exit 1
 fi
+
+# RC starts Shadowsocks before the network-ready autostart pass. RUNNING must
+# not start another full proxy worker set.
+: > "$AUTOSTART_LOG"
+: > "$AUTOSTART_CALLS"
+ENABLE_SS=1
+SHADOWSOCKS_STATUS=0
+export ENABLE_SS SHADOWSOCKS_STATUS
+sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted while Shadowsocks was already running"
+grep -Fxq 'shadowsocks:status' "$AUTOSTART_CALLS" || fail "autostart did not inspect Shadowsocks before starting"
+if grep -Fxq 'shadowsocks:start' "$AUTOSTART_CALLS"; then
+	fail "autostart duplicated the Shadowsocks workers already launched by RC"
+fi
+grep -Fq 'Shadowsocks 已由路由启动阶段启动，跳过重复启动' "$AUTOSTART_LOG" || fail "duplicate Shadowsocks startup was not reported"
+
+# A confirmed ABSENT service may still be started by the network-ready pass.
+: > "$AUTOSTART_LOG"
+: > "$AUTOSTART_CALLS"
+SHADOWSOCKS_STATUS=3
+export SHADOWSOCKS_STATUS
+sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted while Shadowsocks was confirmed absent"
+grep -Fxq 'shadowsocks:status' "$AUTOSTART_CALLS" || fail "absent Shadowsocks was not inspected"
+grep -Fxq 'shadowsocks:start' "$AUTOSTART_CALLS" || fail "confirmed-absent Shadowsocks was not started"
+
+# UNKNOWN is not ABSENT: an incomplete process inventory must never authorize
+# a second set of proxy workers.
+: > "$AUTOSTART_LOG"
+: > "$AUTOSTART_CALLS"
+SHADOWSOCKS_STATUS=4
+export SHADOWSOCKS_STATUS
+sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted while Shadowsocks state was unknown"
+grep -Fxq 'shadowsocks:status' "$AUTOSTART_CALLS" || fail "unknown Shadowsocks state was not inspected"
+if grep -Fxq 'shadowsocks:start' "$AUTOSTART_CALLS"; then
+	fail "autostart started Shadowsocks after an UNKNOWN process inventory"
+fi
+grep -Fq 'Shadowsocks 进程状态未知 (status=4)，拒绝重复启动' "$AUTOSTART_LOG" || fail "UNKNOWN Shadowsocks state was not logged fail-closed"
+ENABLE_SS=0
+unset SHADOWSOCKS_STATUS
+export ENABLE_SS
 
 
 : > "$AUTOSTART_LOG"
