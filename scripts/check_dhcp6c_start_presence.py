@@ -11,8 +11,8 @@ TEST = (ROOT / "trunk/user/rc/src/tests/dhcp6c_callback_generation.c").read_text
 DETACHED_POLICY = (ROOT / "trunk/user/rc/src/detached_daemon_start_policy.h").read_text(encoding="utf-8")
 DETACHED_TEST = (ROOT / "trunk/user/rc/src/tests/detached_daemon_start_policy.c").read_text(encoding="utf-8")
 
-start = SOURCE.index("int start_dhcp6c(char *wan_ifname, int *client_started)")
-end = SOURCE.index("int stop_dhcp6c(void)", start)
+start = SOURCE.index("static int\nstart_dhcp6c_with_settings(")
+end = SOURCE.index("int start_dhcp6c(char *wan_ifname, int *client_started)", start)
 body = SOURCE[start:end]
 
 assert '#include "detached_daemon_start_policy.h"' in SOURCE
@@ -24,7 +24,7 @@ assert "process_snapshot_release(&snapshot)" in SOURCE
 assert "return service_wait_seconds(seconds);" in SOURCE
 assert "detached_daemon_start_postcondition_with_ops(" in SOURCE
 rollback_start = SOURCE.index("static int\ndhcp6c_start_failure_recover(")
-rollback_end = SOURCE.index("\nint start_dhcp6c(", rollback_start)
+rollback_end = SOURCE.index("\nstatic int\nstart_dhcp6c_with_settings(", rollback_start)
 rollback_body = SOURCE[rollback_start:rollback_end]
 assert "detached_daemon_start_rollback_with_grace_ops(" in rollback_body
 assert "dhcp6c_start_wait" in rollback_body
@@ -132,7 +132,10 @@ assert SOURCE.count("dhcp6c_callback_session_unlock(session_fd)") == 0
 wan_start = SOURCE.index("int wan6_up(")
 wan_end = SOURCE.index("int wan6_down(", wan_start)
 wan_body = SOURCE[wan_start:wan_end]
-assert "start_dhcp6c(wan_ifname, &dhcp6_client_started)" in wan_body
+assert "start_dhcp6c_with_settings(" in wan_body
+assert "startup_snapshot.wan_dhcp_enabled" in wan_body
+assert "startup_snapshot.dns6_auto" in wan_body
+assert "startup_snapshot.lan6_auto" in wan_body
 assert "if (dhcp6_client_started)" in wan_body
 assert "dhcp6_client_started = 1" not in wan_body
 assert "int start_dhcp6c(char *wan_ifname, int *client_started);" in HEADER

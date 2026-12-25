@@ -1221,8 +1221,8 @@ print("WAN IPv6 and WISP checked interface identity/error propagation: PASS")
 
 # DHCPv6 DUID/IAID hardware address must distinguish missing MAC from NVRAM faults.
 duid_source = open("trunk/user/rc/src/net_wan6.c", encoding="utf-8").read()
-duid_start = duid_source.index("int start_dhcp6c(")
-duid_end = duid_source.find("\nint ", duid_start + 1)
+duid_start = duid_source.index("static int\nstart_dhcp6c_with_settings(")
+duid_end = duid_source.index("\nint start_dhcp6c(", duid_start + 1)
 assert duid_end > duid_start
 duid_body = duid_source[duid_start:duid_end]
 assert 'wan6_hwaddr_field.param_name = "wan_hwaddr";' in duid_body
@@ -1235,12 +1235,17 @@ assert 'nvram_safe_get("wan_hwaddr")' not in duid_body
 
 # Preserve the DHCPv6 no-op path before reading optional DUID identity.
 duid_ifname_guard = duid_body.index("if (!wan_ifname")
-duid_settings_read = duid_body.index("settings_status = wan6_read_dhcp_integer_snapshot(")
+duid_flags_validation = duid_body.index("wan6_dhcp_flags_validate(dhcp_flags, 3U)")
 duid_noop = duid_body.index("if (!wan6_dhcp && !dns6_auto && !lan6_auto)")
 duid_hwaddr_read = duid_body.index('wan6_hwaddr_field.param_name = "wan_hwaddr";')
 duid_hwaddr_error = duid_body.index("if (wan6_hwaddr_status != 0)")
 duid_session_lock = duid_body.index("session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);")
-assert duid_ifname_guard < duid_settings_read < duid_noop < duid_hwaddr_read < duid_hwaddr_error < duid_session_lock
+assert duid_ifname_guard < duid_flags_validation < duid_noop < duid_hwaddr_read < duid_hwaddr_error < duid_session_lock
+duid_wrapper_start = duid_source.index("int start_dhcp6c(")
+duid_wrapper_end = duid_source.index("\nint stop_dhcp6c(", duid_wrapper_start)
+duid_wrapper = duid_source[duid_wrapper_start:duid_wrapper_end]
+assert "wan6_read_dhcp_integer_snapshot(" in duid_wrapper
+assert "start_dhcp6c_with_settings(" in duid_wrapper
 
 # DHCPv6 6rd options must fail closed when the mode selector is unreadable.
 sixrd_start = duid_source.index("store_ip6rd_from_dhcp_status(")
