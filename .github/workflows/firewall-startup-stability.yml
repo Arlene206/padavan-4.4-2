@@ -616,17 +616,26 @@ jobs:
           assert '#include "rc_io_retry_policy.h"' in firewall_source
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in rp_filter_reader
           snapshot_body = body(firewall_source, "firewall_snapshot_core_table(")
+          snapshot_remove = body(firewall_source, "firewall_snapshot_remove_incomplete(")
           snapshot_policy = Path("trunk/user/rc/src/firewall_snapshot_file.h").read_text()
           snapshot_test = Path("trunk/user/rc/src/tests/firewall_snapshot_fd.c").read_text()
+          assert "firewall_snapshot_unlink(path)" in snapshot_remove
+          assert "firewall_snapshot_set_private_mode(fd, S_IRUSR | S_IWUSR)" in snapshot_body
           assert "firewall_snapshot_create_fd(path, path_size)" in snapshot_body
           assert "firewall_snapshot_prepare_writer_fd(fd)" in snapshot_body
-          assert snapshot_policy.count("rc_io_retry_on_eintr(") == 2
-          assert snapshot_policy.count("&interruptions") == 2
+          assert snapshot_policy.count("rc_io_retry_on_eintr(") == 4
+          assert snapshot_policy.count("&interruptions") == 4
           snapshot_retry_policy = Path("trunk/user/rc/src/rc_io_retry_policy.h").read_text()
           assert "RC_IO_MAX_EINTR_RETRIES" in snapshot_retry_policy
           assert "test_snapshot_mkstemp_retries_transient_eintr" in snapshot_test
           assert "test_snapshot_mkstemp_persistent_eintr_is_bounded" in snapshot_test
           assert "test_snapshot_mkstemp_non_eintr_is_not_retried" in snapshot_test
+          assert "test_snapshot_fchmod_retries_transient_eintr" in snapshot_test
+          assert "test_snapshot_fchmod_persistent_eintr_is_bounded" in snapshot_test
+          assert "test_snapshot_fchmod_non_eintr_is_not_retried" in snapshot_test
+          assert "test_snapshot_unlink_retries_transient_eintr" in snapshot_test
+          assert "test_snapshot_unlink_persistent_eintr_is_bounded" in snapshot_test
+          assert "test_snapshot_unlink_non_eintr_is_not_retried" in snapshot_test
           assert "test_snapshot_fcntl_retries_transient_eintr" in snapshot_test
           assert "test_snapshot_fcntl_persistent_eintr_is_bounded" in snapshot_test
           assert "test_snapshot_fcntl_non_eintr_is_not_retried" in snapshot_test

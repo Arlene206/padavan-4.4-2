@@ -4228,7 +4228,7 @@ jobs:
           snapshot_policy = Path("trunk/user/rc/src/firewall_snapshot_file.h").read_text()
           writer_command = 'status = doSystem("%s-save -t %s >&%d", family, table, fd);'
           assert all(token in snapshot_writer for token in ("firewall_snapshot_create_fd(path, path_size)", "firewall_snapshot_prepare_writer_fd(fd)"))
-          assert all(token in snapshot_policy for token in ("return mkstemp(path);", "F_GETFD, 0, fcntl_fn, context", "F_SETFD, flags & ~FD_CLOEXEC, fcntl_fn, context")) and snapshot_policy.count("rc_io_retry_on_eintr(") == 2
+          assert all(token in snapshot_policy for token in ("return mkstemp(path);", "F_GETFD, 0, fcntl_fn, context", "F_SETFD, flags & ~FD_CLOEXEC, fcntl_fn, context")) and snapshot_policy.count("rc_io_retry_on_eintr(") == 4
           writer_position = snapshot_writer.index(writer_command)
           close_position = snapshot_writer.index("close_status = close(fd);", writer_position)
           assert writer_position < close_position

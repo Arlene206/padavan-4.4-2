@@ -6,6 +6,8 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "rc_io_retry_policy.h"
 
 #define FIREWALL_SNAPSHOT_TEMPLATE_MAX 256U
@@ -66,6 +68,100 @@ firewall_snapshot_create_fd_with_ops(char *path, size_t path_size,
 			return -1;
 		}
 	}
+}
+
+typedef int (*firewall_snapshot_fchmod_fn)(int fd, mode_t mode,
+					       void *context);
+
+static inline int
+firewall_snapshot_system_fchmod(int fd, mode_t mode, void *context)
+{
+	(void)context;
+	return fchmod(fd, mode);
+}
+
+static inline int
+firewall_snapshot_fchmod_with_retry(int fd, mode_t mode,
+				    firewall_snapshot_fchmod_fn fchmod_fn,
+				    void *context)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		int status, saved_errno;
+
+		errno = 0;
+		status = fchmod_fn(fd, mode, context);
+		if (status == 0)
+			return 0;
+		saved_errno = errno ? errno : EIO;
+		if (!rc_io_retry_on_eintr(saved_errno, &interruptions)) {
+			errno = saved_errno;
+			return -1;
+		}
+	}
+}
+
+static inline int
+firewall_snapshot_set_private_mode_with_ops(
+	int fd, mode_t mode, firewall_snapshot_fchmod_fn fchmod_fn,
+	void *context)
+{
+	if (fd < 0 || !fchmod_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+	return firewall_snapshot_fchmod_with_retry(fd, mode, fchmod_fn,
+						    context);
+}
+
+static inline int
+firewall_snapshot_set_private_mode(int fd, mode_t mode)
+{
+	return firewall_snapshot_set_private_mode_with_ops(
+		fd, mode, firewall_snapshot_system_fchmod, NULL);
+}
+
+typedef int (*firewall_snapshot_unlink_fn)(const char *path, void *context);
+
+static inline int
+firewall_snapshot_system_unlink(const char *path, void *context)
+{
+	(void)context;
+	return unlink(path);
+}
+
+static inline int
+firewall_snapshot_unlink_with_ops(const char *path,
+				  firewall_snapshot_unlink_fn unlink_fn,
+				  void *context)
+{
+	unsigned int interruptions = 0;
+
+	if (!path || !path[0] || !unlink_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		int status, saved_errno;
+
+		errno = 0;
+		status = unlink_fn(path, context);
+		if (status == 0)
+			return 0;
+		saved_errno = errno ? errno : EIO;
+		if (!rc_io_retry_on_eintr(saved_errno, &interruptions)) {
+			errno = saved_errno;
+			return -1;
+		}
+	}
+}
+
+static inline int
+firewall_snapshot_unlink(const char *path)
+{
+	return firewall_snapshot_unlink_with_ops(
+		path, firewall_snapshot_system_unlink, NULL);
 }
 
 typedef int (*firewall_snapshot_fcntl_fn)(int fd, int command,

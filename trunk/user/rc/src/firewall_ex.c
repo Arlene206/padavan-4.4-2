@@ -215,7 +215,7 @@ firewall_snapshot_remove_incomplete(const char *operation, char *path)
 
 	if (!path || !*path)
 		return;
-	if (unlink(path) == 0 || errno == ENOENT) {
+	if (firewall_snapshot_unlink(path) == 0 || errno == ENOENT) {
 		path[0] = '\0';
 		return;
 	}
@@ -253,7 +253,7 @@ firewall_snapshot_core_table(const char *family, const char *table,
 		errno = saved_errno;
 		return -1;
 	}
-	if (fchmod(fd, S_IRUSR | S_IWUSR) != 0) {
+	if (firewall_snapshot_set_private_mode(fd, S_IRUSR | S_IWUSR) != 0) {
 		saved_errno = errno;
 		close(fd);
 		snprintf(operation, sizeof(operation), "Firewall %s %s snapshot", family, table);

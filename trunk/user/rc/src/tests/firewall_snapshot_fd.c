@@ -16,6 +16,46 @@ static unsigned int snapshot_fcntl_eintr_remaining;
 static unsigned int snapshot_fcntl_calls;
 static int snapshot_fcntl_error_command;
 static int snapshot_fcntl_error;
+static unsigned int snapshot_fchmod_eintr_remaining;
+static unsigned int snapshot_fchmod_calls;
+static int snapshot_fchmod_error;
+static unsigned int snapshot_unlink_eintr_remaining;
+static unsigned int snapshot_unlink_calls;
+static int snapshot_unlink_error;
+
+static int
+test_snapshot_fchmod(int fd, mode_t mode, void *context)
+{
+	(void)context;
+	++snapshot_fchmod_calls;
+	if (snapshot_fchmod_eintr_remaining > 0) {
+		--snapshot_fchmod_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	if (snapshot_fchmod_error != 0) {
+		errno = snapshot_fchmod_error;
+		return -1;
+	}
+	return fchmod(fd, mode);
+}
+
+static int
+test_snapshot_unlink(const char *path, void *context)
+{
+	(void)context;
+	++snapshot_unlink_calls;
+	if (snapshot_unlink_eintr_remaining > 0) {
+		--snapshot_unlink_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	if (snapshot_unlink_error != 0) {
+		errno = snapshot_unlink_error;
+		return -1;
+	}
+	return unlink(path);
+}
 
 static int
 test_snapshot_fcntl(int fd, int command, int argument, void *context)
@@ -194,6 +234,133 @@ test_snapshot_fcntl_non_eintr_is_not_retried(void)
 	assert(unlink(path) == 0);
 }
 
+static void
+test_snapshot_fchmod_retries_transient_eintr(void)
+{
+	char path[] = "/tmp/firewall-snapshot-fchmod-retry.XXXXXX";
+	struct stat st;
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(fchmod(fd, 0644) == 0);
+	snapshot_fchmod_calls = 0;
+	snapshot_fchmod_eintr_remaining = 2;
+	snapshot_fchmod_error = 0;
+	assert(firewall_snapshot_set_private_mode_with_ops(
+		fd, 0600, test_snapshot_fchmod, NULL) == 0);
+	assert(snapshot_fchmod_calls == 3);
+	assert(fstat(fd, &st) == 0 && (st.st_mode & 0777) == 0600);
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_snapshot_fchmod_persistent_eintr_is_bounded(void)
+{
+	char path[] = "/tmp/firewall-snapshot-fchmod-persistent.XXXXXX";
+	struct stat st;
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(fchmod(fd, 0644) == 0);
+	snapshot_fchmod_calls = 0;
+	snapshot_fchmod_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	snapshot_fchmod_error = 0;
+	errno = 0;
+	assert(firewall_snapshot_set_private_mode_with_ops(
+		fd, 0600, test_snapshot_fchmod, NULL) == -1);
+	assert(errno == EINTR);
+	assert(snapshot_fchmod_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(fstat(fd, &st) == 0 && (st.st_mode & 0777) == 0644);
+	snapshot_fchmod_eintr_remaining = 0;
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_snapshot_fchmod_non_eintr_is_not_retried(void)
+{
+	char path[] = "/tmp/firewall-snapshot-fchmod-error.XXXXXX";
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	snapshot_fchmod_calls = 0;
+	snapshot_fchmod_eintr_remaining = 0;
+	snapshot_fchmod_error = EACCES;
+	errno = 0;
+	assert(firewall_snapshot_set_private_mode_with_ops(
+		fd, 0600, test_snapshot_fchmod, NULL) == -1);
+	assert(errno == EACCES);
+	assert(snapshot_fchmod_calls == 1);
+	snapshot_fchmod_error = 0;
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_snapshot_unlink_retries_transient_eintr(void)
+{
+	char path[] = "/tmp/firewall-snapshot-unlink-retry.XXXXXX";
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	snapshot_unlink_calls = 0;
+	snapshot_unlink_eintr_remaining = 2;
+	snapshot_unlink_error = 0;
+	assert(firewall_snapshot_unlink_with_ops(
+		path, test_snapshot_unlink, NULL) == 0);
+	assert(snapshot_unlink_calls == 3);
+	assert(access(path, F_OK) != 0 && errno == ENOENT);
+}
+
+static void
+test_snapshot_unlink_persistent_eintr_is_bounded(void)
+{
+	char path[] = "/tmp/firewall-snapshot-unlink-persistent.XXXXXX";
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	snapshot_unlink_calls = 0;
+	snapshot_unlink_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	snapshot_unlink_error = 0;
+	errno = 0;
+	assert(firewall_snapshot_unlink_with_ops(
+		path, test_snapshot_unlink, NULL) == -1);
+	assert(errno == EINTR);
+	assert(snapshot_unlink_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(access(path, F_OK) == 0);
+	snapshot_unlink_eintr_remaining = 0;
+	assert(unlink(path) == 0);
+}
+
+static void
+test_snapshot_unlink_non_eintr_is_not_retried(void)
+{
+	char path[] = "/tmp/firewall-snapshot-unlink-error.XXXXXX";
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	snapshot_unlink_calls = 0;
+	snapshot_unlink_eintr_remaining = 0;
+	snapshot_unlink_error = EACCES;
+	errno = 0;
+	assert(firewall_snapshot_unlink_with_ops(
+		path, test_snapshot_unlink, NULL) == -1);
+	assert(errno == EACCES);
+	assert(snapshot_unlink_calls == 1);
+	snapshot_unlink_error = 0;
+	assert(unlink(path) == 0);
+}
+
 int
 main(void)
 {
@@ -206,6 +373,12 @@ main(void)
 	test_snapshot_mkstemp_retries_transient_eintr();
 	test_snapshot_mkstemp_persistent_eintr_is_bounded();
 	test_snapshot_mkstemp_non_eintr_is_not_retried();
+	test_snapshot_fchmod_retries_transient_eintr();
+	test_snapshot_fchmod_persistent_eintr_is_bounded();
+	test_snapshot_fchmod_non_eintr_is_not_retried();
+	test_snapshot_unlink_retries_transient_eintr();
+	test_snapshot_unlink_persistent_eintr_is_bounded();
+	test_snapshot_unlink_non_eintr_is_not_retried();
 	test_snapshot_fcntl_retries_transient_eintr();
 	test_snapshot_fcntl_persistent_eintr_is_bounded();
 	test_snapshot_fcntl_non_eintr_is_not_retried();
