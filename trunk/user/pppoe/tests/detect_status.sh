@@ -33,7 +33,7 @@ case "$1" in
 		calls=0
 		[ ! -f "$PPP0_CALLS" ] || calls="$(cat "$PPP0_CALLS")"
 		calls=$((calls + 1))
-		printf '%s\\n' "$calls" > "$PPP0_CALLS"
+		printf '%s\n' "$calls" > "$PPP0_CALLS"
 		if [ "$calls" -eq 1 ]; then ppp0_ip=198.51.100.2; else ppp0_ip=198.51.100.99; fi
 	fi
 	echo " inet addr:$ppp0_ip P-t-P:198.51.100.1 Mask:255.255.255.255"
