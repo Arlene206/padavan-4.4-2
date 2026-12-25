@@ -82,6 +82,19 @@ test_integer_read_status_preserves_defaults_and_checks_bounds(void)
 }
 
 static void
+test_dns_restore_retries_resolver_rebuild_after_marker_clear(void)
+{
+	/* Missing/empty marker still needs idempotent resolver reconciliation. */
+	assert(vpn_client_dns_restore_refresh_required(0, 0) == 1);
+	/* A present marker must be cleared before rebuilding would be safe. */
+	assert(vpn_client_dns_restore_refresh_required(0, EACCES) == 0);
+	/* An unreadable marker cannot safely select a resolver snapshot. */
+	assert(vpn_client_dns_restore_refresh_required(EIO, 0) == 0);
+	assert(vpn_client_dns_restore_refresh_required(-1, 0) == 0);
+}
+
+
+static void
 test_dns_policy_read_status_accepts_all_ui_modes(void)
 {
     int result = 77;
@@ -609,6 +622,7 @@ main(void)
 {
     test_cache_backed_text_is_copied_without_truncation();
     test_integer_read_status_preserves_defaults_and_checks_bounds();
+    test_dns_restore_retries_resolver_rebuild_after_marker_clear();
     test_dns_policy_read_status_accepts_all_ui_modes();
     test_independent_runtime_writes_attempt_all_and_keep_first_error();
     test_write_status_preserves_errno();

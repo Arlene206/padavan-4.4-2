@@ -1331,26 +1331,44 @@ int
 restore_dns_from_vpnc(void)
 {
 	char *vpnc_dns = NULL;
-	int api_result, saved_errno, status, domain_status, refresh_status;
+	int api_result, saved_errno, status, snapshot_read_status;
+	int snapshot_clear_status = 0, domain_status, refresh_status;
 
 	errno = 0;
 	api_result = nvram_get_checked("vpnc_dns_t", &vpnc_dns);
 	saved_errno = errno;
 	status = vpn_client_nvram_read_status(api_result, saved_errno,
 					     vpnc_dns != NULL);
-	if (status != 0) {
+	snapshot_read_status = status;
+	if (snapshot_read_status != 0) {
 		logmessage(VPNC_LOG_NAME,
 			   "cannot read VPN DNS snapshot for resolver cleanup (status=%d)",
-			   status);
-	} else if (api_result == 1 && vpnc_dns[0] != '\0') {
-		status = vpn_client_nvram_set_temp_status(NULL, "vpnc_dns_t", "");
-		if (status != 0) {
-			logmessage(VPNC_LOG_NAME,
-				   "cannot clear VPN DNS snapshot before resolver rebuild (status=%d)",
-				   status);
-		} else {
+			   snapshot_read_status);
+	} else {
+		if (api_result == 1 && vpnc_dns[0] != '\0') {
+			snapshot_clear_status = vpn_client_nvram_set_temp_status(
+				NULL, "vpnc_dns_t", "");
+			if (snapshot_clear_status != 0) {
+				logmessage(VPNC_LOG_NAME,
+					   "cannot clear VPN DNS snapshot before resolver rebuild (status=%d)",
+					   snapshot_clear_status);
+				status = route_status_accumulate(status,
+								 snapshot_clear_status);
+			}
+		}
+
+		/*
+		 * Rebuild even when the snapshot is already empty. A previous
+		 * attempt may have cleared NVRAM successfully but failed to
+		 * publish the resolver file; without this reconciliation retry,
+		 * stale VPN DNS entries would survive every later down/stop call.
+		 * Do not rebuild if clearing a non-empty snapshot failed, or the
+		 * still-published VPN servers would simply be added again.
+		 */
+		if (vpn_client_dns_restore_refresh_required(
+			    snapshot_read_status, snapshot_clear_status)) {
 			refresh_status = refresh_resolvconf_nonfatal(
-				"VPN client DNS removal", 0);
+				"VPN client DNS restoration", 0);
 			status = route_status_accumulate(status, refresh_status);
 		}
 	}

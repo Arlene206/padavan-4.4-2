@@ -94,6 +94,20 @@ vpn_client_nvram_read_int_status(int api_result, int saved_errno,
     return 0;
 }
 
+/*
+ * A resolver rebuild is safe only when the DNS marker was read successfully
+ * and, when present, was cleared. Empty/absent markers still require a
+ * rebuild because an earlier clear may have succeeded while publication
+ * failed, leaving stale VPN upstreams in the last-known-good resolver file.
+ */
+static inline int
+vpn_client_dns_restore_refresh_required(int snapshot_read_status,
+					int snapshot_clear_status)
+{
+	return snapshot_read_status == 0 && snapshot_clear_status == 0;
+}
+
+
 enum vpn_client_dns_policy {
     VPN_CLIENT_DNS_POLICY_DISABLED = 0,
     VPN_CLIENT_DNS_POLICY_ADD_TO_CURRENT = 1,
