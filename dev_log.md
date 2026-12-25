@@ -1,3 +1,8 @@
+## 2026-12-25 — Repair PPPoE-MWAN route helper placement after failing CI
+
+- Exact SHA `46f5c588dcab4f28f10626a1371f0f8322ad961a` exposed a malformed source splice: the generated route-rule parser was split around the lock/main section and its remaining lines were stranded after the script's terminal `exit`, causing Bash syntax failure. Rebuilt `detect.sh` from the intact pre-helper prefix and single intact main-script tail, inserted complete parser/cleanup functions before lock acquisition, and retained cleanup before new policy construction.
+- The stateful regression remains in place; the follow-up exact-head WAN and XY-C1 workflows must pass before this change is considered validated.
+
 ## 2026-12-25 — Reconcile PPPoE-MWAN policy routes on every WAN transition
 
 - `wan_up_internal_with_route_status()` and `wan_down_internal()` both invoke `/usr/bin/detect.sh`. The detector previously removed only owner-tagged iptables rules; it never retired the matching per-peer `ip rule fwmark 2N table 2N0` or the table's default route. A later WAN-up/down event could therefore leave a disconnected peer's route active, retain an obsolete gateway, and make a subsequent `ip route add` fail because the table already had a default route.
