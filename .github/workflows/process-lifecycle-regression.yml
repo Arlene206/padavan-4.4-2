@@ -3796,7 +3796,7 @@ jobs:
 
           assert "auth_kabinet_restart_with_ops(" in restart
           assert "nvram_safe_get(" not in restart
-          assert "nvram_get_checked(name, value)" in nvram_get
+          assert "nvram_transaction_get((struct nvram_transaction *)context" in nvram_get
           assert "rc_wan_nvram_copy_value(auth_kabinet_nvram_get" in read_value
           launch_compact = " ".join(launch.split())
           assert 'eval("/usr/sbin/lanauth", "-f", credential_path)' in launch_compact
