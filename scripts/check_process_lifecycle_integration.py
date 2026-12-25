@@ -2370,8 +2370,8 @@ rt_boot = boot_services.split("int rt_auth_start_status = start_8021x_rt();", 1)
     "start_status = rc_first_service_start_status(start_status, start_httpd(0));", 1
 )[0]
 for band, block, stop_auth, stop_radio, status_var in (
-    ("5GHz", wl_boot, "stop_8021x_wl()", "stop_wifi_all_wl()", "wl_auth_start_status"),
-    ("2.4GHz", rt_boot, "stop_8021x_rt()", "stop_wifi_all_rt()", "rt_auth_start_status"),
+    ("5GHz", wl_boot, "stop_8021x_wl()", "wireless_restart_stop_band_with_retry(1)", "wl_auth_start_status"),
+    ("2.4GHz", rt_boot, "stop_8021x_rt()", "wireless_restart_stop_band_with_retry(0)", "rt_auth_start_status"),
 ):
     assert f"{band} boot startup aborted: 802.1X authenticator launch failed" in block
     assert f"if ({status_var} != 0)" in block
