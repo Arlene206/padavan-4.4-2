@@ -664,6 +664,22 @@ ressp() {
 	printf '%s\n' ressp >> "$CALL_LOG"
 	return 0
 }
+# The CLI's regression stub stands in for the lock runner, but preserves the
+# same close-before-start gate exercised by the real locked action helper.
+ss_lifecycle_lock_run() {
+	case "$1" in
+		stop) ssp_close ;;
+		restart)
+			ssp_close || return $?
+			ssp_start || return $?
+			;;
+		reserver)
+			ssp_close || return $?
+			ressp || return $?
+			;;
+		*) return 2 ;;
+	esac
+}
 EOF_CLI
 sed -n "${case_line},/^esac$/p" "$SCRIPT" |
 	sed 's#echo 3 > /proc/sys/vm/drop_caches#echo drop_caches >> "$CALL_LOG"#g' >> "$CLI_ACTIONS"

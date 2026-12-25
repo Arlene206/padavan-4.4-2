@@ -42,8 +42,7 @@ log() {
 	echo "$(date "+%Y-%m-%d %H:%M:%S") $@" >> "/tmp/ssrplus.log"
 }
 
-ss_load_runtime_state()
-{
+ss_load_runtime_state() {
 	# Snapshot mutable selectors only after the shared lifecycle lock is held.
 	pppoemwan=$(nvram get pppoemwan_enable)
 	http_username=$(nvram get http_username)
@@ -53,8 +52,7 @@ ss_load_runtime_state()
 	return 0
 }
 
-ss_load_enabled_selector()
-{
+ss_load_enabled_selector() {
 	if ss_enable=$(nvram get_checked ss_enable); then
 		:
 	else
@@ -1529,13 +1527,11 @@ ressp() {
 	return 0
 }
 
-ss_drop_caches()
-{
+ss_drop_caches() {
 	echo 3 > /proc/sys/vm/drop_caches
 }
 
-ss_lifecycle_locked_action()
-{
+ss_lifecycle_locked_action() {
 	ss_action="$1"
 	case "$ss_action" in
 		start|start-for-firmware-restore|restart) ss_load_enabled_selector || return $? ;;
@@ -1575,8 +1571,7 @@ ss_lifecycle_locked_action()
 	esac
 }
 
-ss_lifecycle_lock_run()
-{
+ss_lifecycle_lock_run() {
 	[ "$#" -eq 1 ] || return 2
 	case "$1" in
 		start|start-for-firmware-restore|stop|restart|reserver) ;;
