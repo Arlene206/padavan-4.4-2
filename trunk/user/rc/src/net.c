@@ -1748,7 +1748,7 @@ start_iptv_proxies(char *wan_ifname)
 static int
 stop_igmpproxy_with_viptv_locked(char *wan_ifname, const char *viptv_iflast)
 {
-	char *svcs[] = { "xupnpd", "udpxy", "msd_lite", "igmpproxy", NULL };
+	char *svcs[] = { "udpxy", "msd_lite", "igmpproxy", NULL };
 	int vlan_exists = 0;
 	int vlan_status;
 
@@ -1764,6 +1764,22 @@ stop_igmpproxy_with_viptv_locked(char *wan_ifname, const char *viptv_iflast)
 		if (vlan_exists && strcmp(wan_ifname, viptv_iflast))
 			return 0;
 	}
+#if defined(APP_XUPNPD)
+	/*
+	 * Keep the detached-daemon identity preflight/postcondition on every
+	 * stop path. A bulk name-wide kill here would bypass UNKNOWN fail-closed.
+	 */
+	{
+		int xupnpd_status = stop_xupnpd_locked();
+
+		if (xupnpd_status != 0) {
+			logmessage("IPTV",
+				   "refusing proxy group stop because XUPnPD identity-checked stop failed (status=%d)",
+				   xupnpd_status);
+			return xupnpd_status;
+		}
+	}
+#endif
 	return kill_services(svcs, 3, 1);
 }
 

@@ -206,6 +206,19 @@ assert "kill_services(svcs, 3, 1)" in stop
 assert "is_xupnpd_support()" not in stop
 assert stop.index("xupnpd_daemon_stop_preflight(") < stop.index("kill_services(svcs, 3, 1)")
 assert stop.index("kill_services(svcs, 3, 1)") < stop.rindex("xupnpd_process_presence(NULL, &scan_error)")
+
+# Bulk IPTV stop/restart callers must not bypass XUPnPD's identity-aware stop.
+group_stop = function_body(
+    source,
+    "stop_igmpproxy_with_viptv_locked(char *wan_ifname, const char *viptv_iflast)")
+assert 'char *svcs[] = { "udpxy", "msd_lite", "igmpproxy", NULL };' in group_stop
+assert '#if defined(APP_XUPNPD)' in group_stop
+group_xupnpd_guard = group_stop.index("#if defined(APP_XUPNPD)")
+group_xupnpd_stop = group_stop.index("stop_xupnpd_locked()", group_xupnpd_guard)
+group_generic_stop = group_stop.index("kill_services(svcs, 3, 1)")
+assert group_xupnpd_guard < group_xupnpd_stop < group_generic_stop
+assert "if (xupnpd_status != 0)" in group_stop
+assert "return xupnpd_status;" in group_stop
 assert "test_stop_preflight_unknown_refuses_name_wide_kill" in daemon_test
 assert "test_stop_postcondition_requires_confirmed_absence" in daemon_test
 assert "detached_daemon_start_postcondition_with_ops(" in daemon_policy
