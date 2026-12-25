@@ -1,3 +1,8 @@
+## 2026-12-24 — Preserve YAML/Python indentation in HTTPD workflow contract
+
+- Reviewed the `46f4c59e09f9223f2c12b8ba7f4f96837f7236bb` diff immediately after creating the HTTPD firewall-source-check update and caught that the inserted multiline Python block was under-indented in the YAML `run: |` section. Corrected every inserted line to the block's established ten/fourteen-space indentation before treating that workflow revision as validated.
+- No production files changed. The corrected workflow is committed separately so its exact SHA can be checked by Actions.
+
 ## 2026-12-24 — Update HTTPD security workflow for shared IPv6 boot snapshot
 
 - Exact SHA `40b8c9b704a314702712394b8a94c9b05d7f7006` HTTPD Authentication/Security run `51739598035` / job `159947172371` failed only in its firewall source-contract assertions. It still required `init_router()` to call the old NVRAM-reading `ip6t_filter_default()`, and searched that wrapper for the implementation's `return result;`; the implementation now correctly lives in `ip6t_filter_default_with_snapshot()` while the public wrapper retains the checked NVRAM read.
