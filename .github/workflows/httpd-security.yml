@@ -4595,24 +4595,13 @@ jobs:
           assert "return result;" in filter_snapshot
           assert 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)' in filter_wrapper
           assert "return ipt_filter_default_with_snapshot(is_fw_enabled);" in filter_wrapper
-          ip6_filter_default_snapshot_start = firewall.index(
-              "ip6t_filter_default_with_snapshot(int is_fw_enabled)"
-          )
-          ip6_filter_default_wrapper_start = firewall.index(
-              "ip6t_filter_default(void)", ip6_filter_default_snapshot_start
-          )
-          ip6_filter_default_mangle_start = firewall.index(
-              "ip6t_mangle_rules(", ip6_filter_default_wrapper_start
-          )
-          ip6_filter_default_snapshot = firewall[
-              ip6_filter_default_snapshot_start:ip6_filter_default_wrapper_start
-          ]
-          ip6_filter_default_wrapper = firewall[
-              ip6_filter_default_wrapper_start:ip6_filter_default_mangle_start
-          ]
-          assert "return result;" in ip6_filter_default_snapshot
-          assert 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)' in ip6_filter_default_wrapper
-          assert "return ip6t_filter_default_with_snapshot(is_fw_enabled);" in ip6_filter_default_wrapper
+          ip6_snapshot = firewall.index("ip6t_filter_default_with_snapshot(int is_fw_enabled)")
+          ip6_wrapper_start = firewall.index("ip6t_filter_default(void)", ip6_snapshot)
+          ip6_mangle_start = firewall.index("ip6t_mangle_rules(", ip6_wrapper_start)
+          assert "return result;" in firewall[ip6_snapshot:ip6_wrapper_start]
+          ip6_wrapper = firewall[ip6_wrapper_start:ip6_mangle_start]
+          assert 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)' in ip6_wrapper
+          assert "return ip6t_filter_default_with_snapshot(is_fw_enabled);" in ip6_wrapper
           boot_start = rc_source.index("if (!is_ap_mode) {", rc_source.index("start_dns_dhcpd(is_ap_mode);"))
           boot_end = rc_source.index("int service_start_status = start_services_once(", boot_start)
           boot = rc_source[boot_start:boot_end]

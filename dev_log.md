@@ -1,3 +1,8 @@
+## 2026-12-24 — Keep HTTPD security workflow inside file-size budget
+
+- Exact SHA `22e9ef9b3ce364cea867b588802d8aa89c97662f` workflow-size run `51739997082` / job `159948438969` detected `.github/workflows/httpd-security.yml` at 486,456 bytes, 56 bytes above its 486,400-byte budget. Compressed the newly-added IPv6 snapshot/wrapper source check without changing its assertions, leaving room below the enforced limit.
+- This was a workflow-size guard failure, not a firmware or test failure. The compacted workflow will be rechecked on its new SHA.
+
 ## 2026-12-24 — Normalize whitespace in firewall default-policy source check
 
 - Exact SHA `2c7e4509d4bfa7e238fcd96c264ba313b9de30ba` Firewall Startup Stability run `51739765592` / job `159947720940` passed all compiled firewall regressions through the checked NVRAM test (step 9), then failed the source check at Python line 241. IPv6 intentionally retains a legacy extra space before `"ACCEPT"` in the FORWARD default-policy `fprintf`; the new exact-string assertion rejected equivalent C output.
