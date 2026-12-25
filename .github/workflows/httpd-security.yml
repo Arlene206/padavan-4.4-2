@@ -3850,14 +3850,12 @@ jobs:
           # database and is locked out of interactive login.
           assert 'SYS_USER_NOBODY, 99, 99, "/media", "/bin/false"' in accounts_compact
           assert 'SYS_USER_NOBODY, "*", 16000' in accounts_compact
-          # Partition share output must follow path, section-name and comment guards.
-          partition = source[source.index("if (i_smb_mode == 1) {"):
+                    partition = source[source.index("if (i_smb_mode == 1) {"):
                              source.index("} else if (i_smb_mode == 3) {")]
           assert partition.index("samba_share_name_is_safe(mount_folder)") < partition.index('fprintf(fp, "[%s]\\n", mount_folder)')
           assert partition.index("samba_mount_path_is_safe(follow_partition->mount_point)") < partition.index('fprintf(fp, "path = %s\\n", follow_partition->mount_point)')
           assert partition.index("samba_conf_text_is_safe(disk_tag)") < partition.index('fprintf(fp, "comment = %s')
-          # Per-folder names/paths are checked before permission lookup and config output.
-          folder_writer_start = source.index("write_smb_conf_unlocked(const char *router_username,")
+                    folder_writer_start = source.index("write_smb_conf_unlocked(const char *router_username,")
           folder_writer_end = source.index("static void" + chr(10) + "clean_smbd_trash", folder_writer_start)
           folder_writer = source[folder_writer_start:folder_writer_end]
           folder_start = folder_writer.index("// 2. start to get every share")
@@ -3878,8 +3876,7 @@ jobs:
           assert "samba_acl_right_is_denied(right)" in invalid_users_block
           assert "samba_acl_right_can_read(right)" not in invalid_users_block
           assert folder_block.count("samba_acl_right_is_denied(guest_right)") == 2
-          # Anonymous SMB users must map to locked UID 99, never http_username (UID 0).
-          guest_start = source.index("if (i_smb_mode == 1 || i_smb_mode == 3) {")
+                    guest_start = source.index("if (i_smb_mode == 1 || i_smb_mode == 3) {")
           guest_end = source.index("} else if (i_smb_mode == 4)", guest_start)
           guest_mode = source[guest_start:guest_end]
           assert '#define SAMBA_GUEST_ACCOUNT "nobody"' in samba_policy
@@ -3998,9 +3995,7 @@ jobs:
           assert "guest_right >= " not in writer and "right < " not in writer
           assert "samba_config_value_is_safe(p_workgroup)" in service_config
           assert "samba_config_value_is_safe(p_computer_name)" in service_config
-          # The FTP banner is emitted only after rejecting line controls/escapes
-          # and falling back when the checked NVRAM product value is empty.
-          banner_status_guard = ftp_config.index("if (banner_product_status != 0 ||")
+                              banner_status_guard = ftp_config.index("if (banner_product_status != 0 ||")
           banner_safety_guard = ftp_config.index(
               "!samba_conf_text_is_safe(banner_product)", banner_status_guard
           )
@@ -4680,8 +4675,7 @@ jobs:
           assert "printf '#!/bin/sh" in aliddns
           assert ' > "$ALIDDNS_HELPER")' in aliddns
           assert 'chmod 700 "$ALIDDNS_HELPER"' in aliddns
-          # The launcher now terminates only the exact keeper argv and verifies exit.
-          assert "aliddns_stop_keeper" in aliddns
+                    assert "aliddns_stop_keeper" in aliddns
           assert "aliddns_keeper_pid_matches" in aliddns
           assert "kill_ps" not in aliddns
           assert "/tmp/script/_aliddns" not in aliddns
@@ -4855,8 +4849,7 @@ jobs:
           assert 'eval("dbus", "set", dbvar, dbval)' in applydb
           assert 'eval("/etc_ro/ss/ping.sh", dbvar)' in applydb
           assert 'eval("/usr/bin/update_dlink.sh", "start")' in applydb
-          # Every repository UI request to this state-changing endpoint uses POST.
-          shadowsocks_ui = Path("trunk/user/www/n56u_ribbon_fixed/Shadowsocks.asp").read_text()
+                    shadowsocks_ui = Path("trunk/user/www/n56u_ribbon_fixed/Shadowsocks.asp").read_text()
           applydb_urls = list(re.finditer(r'url\s*:\s*["\']/applydb\.cgi', shadowsocks_ui))
           assert applydb_urls
           for match in applydb_urls:
@@ -4867,8 +4860,7 @@ jobs:
               assert re.search(r"type\s*:\s*['\"]post['\"]", call_text, re.IGNORECASE)
           assert "TEST_HTTP_METHOD_HEAD" in method_policy_test
           assert "applydb.cgi" in method_policy_test and "update.cgi" in method_policy_test
-          # update.cgi dispatches mutating EJ callbacks or scripts; require POST.
-          update_routes = [
+                    update_routes = [
               line for line in web.splitlines()
               if '"update.cgi*"' in line and "do_update_cgi" in line
           ]
