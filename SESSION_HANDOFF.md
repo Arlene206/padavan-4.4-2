@@ -41,7 +41,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 - GitHub Actions workflow file size guard `51839610000`: PASS.
 - AI handoff documentation contract `51839610005`: PASS.
 - HTTPD authentication/security regression `51839609995`: PASS.
-- XY-C1 firmware validation `51839609997`: IN_PROGRESS at the last poll (checkout and dependency setup had started; build/TRX result not yet observed).
+- XY-C1 run `51839609997` completed SUCCESS as a host-only validation. The firmware build, TRX verification and artifact upload steps were SKIPPED because this workflow-only follow-up commit contained no production firmware input change; do not count this as an L3 build.
 
 ### Production firmware and hardware evidence
 
@@ -52,7 +52,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 ## Remaining work and exact first action
 
 1. Fetch the live `main` ref and verify it still descends from `4ca1d84...`.
-2. Poll XY-C1 run `51839609997` on `4ca1d84...` and record Build/TRX/upload outcomes. Also poll the earlier source-SHA XY-C1 run `51839475299` and DBDC build run `51839475309` (MT7615 and MT7915 targets); inspect exact failed job logs and fix any reproducible issue in a separate atomic commit.
+2. XY-C1 run `51839609997` on `4ca1d84...` is a host-only SUCCESS with firmware build/TRX/upload SKIPPED. Poll the source-SHA XY-C1 run `51839475299` (its `Build XY-C1` step was IN_PROGRESS) and DBDC run `51839475309` (MT7615 and MT7915 target builds IN_PROGRESS); inspect exact job logs and fix any reproducible issue in a separate atomic commit.
 3. Recheck all Actions triggered by the live main SHA rather than inferring results from a parent SHA.
 4. Continue the remaining P1 network/wireless/router-state review without repeating the completed WDS, APCLI, WAN6, IPTV bridge-preflight, or normal AP bridge-attach rollback work. A useful next review is board-conditional compilation of the new normal-AP rollback helper on non-5GHz RT3352 MII boards, followed by any other uncovered startup/rollback paths.
 5. Keep L4 marked NOT VERIFIED until an actual physical-router test is performed.

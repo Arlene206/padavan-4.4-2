@@ -1,3 +1,11 @@
+## 2026-12-25 — Record exact wireless build follow-up state
+
+- Main before this checkpoint commit: 43b3291c5d8c785664ce19975afe4ca262e871c0.
+- XY-C1 run 51839609997 on workflow-only SHA 4ca1d84ebe6a596a2d68d7955be37650c65460ea completed SUCCESS, but it was host-only: Build XY-C1, TRX verification and artifact upload were SKIPPED because that commit changed only the workflow contract. It is not a firmware build result.
+- The actual source-change XY-C1 run 51839475299 on 5dfcaa1adfcc08ddd6aa7a8329dd76a9f491b559 had reached the Build XY-C1 step and remained IN_PROGRESS at last poll. DBDC run 51839475309 also remained IN_PROGRESS in both MT7615 and MT7915 board builds.
+- On source SHA 5dfcaa1, NVRAM transaction audit 51839475269, process inventory/fail-closed 51839475298 and process lifecycle inventory 51839475305 completed SUCCESS. The initial Wireless radio state run 51839475331 failed only because the new source contract referenced guest-schedule variables; the correction was merged in 4ca1d84 and Wireless radio state run 51839609978 passed.
+- On workflow-correction SHA 4ca1d84, workflow size 51839610000, AI documentation 51839610005 and HTTPD security 51839609995 passed; wireless radio state 51839609978 passed. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Roll back normal AP VIFs after bridge attach failure
 
 - Main source/test/workflow fix: 5dfcaa1adfcc08ddd6aa7a8329dd76a9f491b559. The 5 GHz and non-MII 2.4 GHz normal AP startup paths previously left the main AP VIF up when adding it to br0 failed. They now stop the VIF and only then attempt bridge detach, preserve the attach error, and report compensation failure separately.
