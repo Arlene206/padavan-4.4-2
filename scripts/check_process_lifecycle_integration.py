@@ -680,7 +680,11 @@ assert "goto rollback;" in pppoe_confirm
 assert "return pppoe_relay_rollback_failed_start(failure_status, failure_errno);" in pppoe_confirm
 assert "sleep(1);" not in pppoe_confirm
 assert "pppoe_relay_start_status(launch_status, presence)" in pppoe_confirm
-assert "pppoe_relay_failed_start_rollback_with_ops(" in pppoe_rollback
+assert "detached_daemon_start_rollback_with_grace_ops(" in pppoe_rollback
+assert "pppoe_relay_rollback_wait" in pppoe_rollback
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in pppoe_rollback
+assert "3U" in pppoe_rollback
+assert "service_wait_seconds(seconds)" in net_source
 assert "kill_services(service_names, 3, 1)" in pppoe_rollback_stop
 udpxy_start = c_function_body(net_source, "start_udpxy_locked(char *wan_ifname)")
 assert "rc_wan_nvram_copy_value(net_nvram_get_checked, NULL," in udpxy_start

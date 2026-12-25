@@ -2828,6 +2828,13 @@ pppoe_relay_rollback_stop(void *context)
 }
 
 static int
+pppoe_relay_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static int
 pppoe_relay_rollback_failed_start(int failure_status, int failure_errno)
 {
 	int rollback_status = 0;
@@ -2835,9 +2842,10 @@ pppoe_relay_rollback_failed_start(int failure_status, int failure_errno)
 	int saved_errno;
 	enum process_presence final_presence = PROCESS_PRESENCE_UNKNOWN;
 
-	failure_status = pppoe_relay_failed_start_rollback_with_ops(
-		failure_status, failure_errno, pppoe_relay_rollback_scan,
-		pppoe_relay_rollback_stop, NULL, &rollback_status,
+	failure_status = detached_daemon_start_rollback_with_grace_ops(
+		failure_status, failure_errno, pppoe_relay_rollback_stop,
+		pppoe_relay_rollback_scan, pppoe_relay_rollback_wait, NULL,
+		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS, 3U, &rollback_status,
 		&final_presence, &scan_error);
 	saved_errno = errno;
 	if (final_presence == PROCESS_PRESENCE_ABSENT) {

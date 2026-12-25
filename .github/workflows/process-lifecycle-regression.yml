@@ -1387,7 +1387,11 @@ jobs:
           assert "test_enable_setting_preserves_match_default_and_reports_backend_errors();" in test
           assert "goto rollback" in confirm
           assert "pppoe_relay_rollback_failed_start" in confirm
-          assert "pppoe_relay_failed_start_rollback_with_ops" in rollback
+          assert "detached_daemon_start_rollback_with_grace_ops" in rollback
+          assert "pppoe_relay_rollback_wait" in rollback
+          assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in rollback
+          assert "3U" in rollback
+          assert "service_wait_seconds(seconds)" in source
           assert "kill_services(service_names, 3, 1)" in stop
           assert "presence == PROCESS_PRESENCE_RUNNING" in policy
           for case in (
