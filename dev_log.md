@@ -1,3 +1,11 @@
+## 2026-12-25 — Fix WAN startup checker identifier typo
+
+- Beijing time: 2026-12-26, 00:36:48 (UTC+8). Base SHA: `6e802d44dce59ff80b76dce0a6b2d7d3b612aa6b`; resulting commit: THIS COMMIT.
+- Exact-head Firewall Startup run `51815346282` on `6e802d44dce59ff80b76dce0a6b2d7d3b612aa6b` failed at job `160189620716`, step 26, after the UPnP/firewall C regression passed. The source checker raised `NameError` because two PPPoE assertions referenced misspelled `ppppoe_manual_mode_call` instead of the declared `pppoe_manual_mode_call`.
+- Corrected the two identifier references in `scripts/check_modem_wan_start_status.py`; no product source or policy tests changed. The PPPoE production validation was already moved to both regular PPP and USB RAS by `6e802d44dce59ff80b76dce0a6b2d7d3b612aa6b`.
+- Validation observed on the base SHA: WAN route regression run `51815346088` PASS; AI handoff docs run `51815346257` PASS; Firewall Startup `51815346282` FAIL due solely to the checker NameError. XY-C1 firmware run `51815346082` was still in progress at the last poll. This commit's exact-head Actions are PENDING; local host tests were not run in this environment.
+- Firmware L3 remains verified only on prior production SHA `ad98e691414f32d92007b0e7bc2c6fb87741e26f`; the PPPoE source changes have not yet passed a complete Build/TRX/artifact run. Hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Apply PPPoE mode validation to both WAN launch paths
 
 - Follow-up source inspection found the first insertion had matched the regular PPP branch twice instead of the more deeply indented USB modem RAS branch. The regular path contained a harmless duplicate validation call, while USB RAS still accepted unsupported `pppoe_man` values.
