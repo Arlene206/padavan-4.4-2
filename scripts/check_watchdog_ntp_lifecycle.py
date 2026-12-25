@@ -397,7 +397,15 @@ assert 'service_wait_seconds(1)' in _start_stop
 assert 'kill_services(' not in _start_stop
 assert 'watchdog_process_scan(&snapshot, scan_error)' in _start_scan
 assert 'process_snapshot_release(&snapshot)' in _start_scan
-assert 'detached_daemon_start_rollback_with_ops(' in _start_rollback
+assert 'detached_daemon_start_rollback_with_grace_ops(' in _start_rollback
+assert 'watchdog_start_rollback_wait' in _start_rollback
+assert 'PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS' in _start_rollback
+assert '3U' in _start_rollback
+_start_rollback_wait = function_body(
+    _ntp_watchdog, "watchdog_start_rollback_wait(void *context, unsigned int seconds)"
+)
+assert 'return service_wait_seconds(seconds);' in _start_rollback_wait
+assert 'detached_daemon_start_rollback_with_ops(' not in _start_rollback
 assert 'watchdog_start_rollback_stop' in _start_rollback
 assert 'watchdog_start_rollback_scan' in _start_rollback
 assert 'errno = saved_errno;' in _start_rollback
