@@ -1,3 +1,9 @@
+## 2026-12-25 — Bound late Telnetd child cleanup after failed startup
+
+- BusyBox `telnetd` daemonizes before binding/listening. Its failure recovery used one `stop_telnetd_unlocked()` followed by one process scan. If the launcher returned or a readiness probe timed out before the detached listener became visible, that first stop found no process and the immediate scan could report ABSENT; a child becoming visible a moment later could survive the failed start.
+- Switched the custom Telnetd recovery path to `detached_daemon_start_rollback_with_grace_ops()`. Dedicated stop/scan callbacks remain inside the caller's Telnetd lifecycle lock and reuse the existing stop path; the wait callback uses EINTR-safe `service_wait_seconds()`. Three bounded one-second rescans stop a late RUNNING listener, while UNKNOWN or wait errors remain incomplete and the primary startup status/errno is preserved.
+- Extended the Process lifecycle source contract to assert the new scan/stop/wait adapters and grace policy. Shared GNU89/Werror/ASan/UBSan detached-daemon regression covers late appearance, repeated ABSENT, stubborn processes, UNKNOWN state and interrupted waits; exact-SHA Actions pending.
+
 ## 2026-12-24 — Keep the LAN bridge down when WAN PHY quiesce fails
 
 - `init_bridge()` already retried/checked WAN PHY shutdown after failed switch-topology setup or a partial all-PHY restore, but only recorded a failed shutdown in diagnostics. If the remaining LAN setup steps succeeded, it could still bring up `br0`; the firewall intentionally trusts traffic arriving through that bridge, so an external port whose isolation could not be confirmed must not be allowed to join that trusted segment.

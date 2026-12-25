@@ -3313,6 +3313,26 @@ launch_error_log = telnetd_start.index('logmessage(LOGNAME, "telnetd launcher fa
 assert launch_index < launch_error_capture < launch_error_log
 recovery_signature = "telnetd_start_failure_recover(int failure_status, int failure_errno, const char *phase)"
 assert recovery_signature in services_source
+telnetd_recovery = c_function_body(services_source, recovery_signature)
+telnetd_recovery_scan = c_function_body(
+    services_source, "telnetd_start_rollback_scan(void *context, int *scan_error)"
+)
+telnetd_recovery_stop = c_function_body(
+    services_source, "telnetd_start_rollback_stop(void *context)"
+)
+telnetd_recovery_wait = c_function_body(
+    services_source, "telnetd_start_rollback_wait(void *context, unsigned int seconds)"
+)
+assert "detached_daemon_start_rollback_with_grace_ops(" in telnetd_recovery
+assert "telnetd_start_rollback_scan" in telnetd_recovery
+assert "telnetd_start_rollback_stop" in telnetd_recovery
+assert "telnetd_start_rollback_wait" in telnetd_recovery
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in telnetd_recovery
+assert "3U" in telnetd_recovery
+assert "detached_daemon_start_rollback_with_ops(" not in telnetd_recovery
+assert 'optional_daemon_presence("telnetd", scan_error)' in telnetd_recovery_scan
+assert "return stop_telnetd_unlocked();" in telnetd_recovery_stop
+assert "return service_wait_seconds(seconds);" in telnetd_recovery_wait
 assert "process_presence_start_postcondition" in telnetd_start
 assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in telnetd_start
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in telnetd_start

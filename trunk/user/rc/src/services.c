@@ -1335,31 +1335,61 @@ stop_telnetd_unlocked(void)
 	return optional_daemon_stop_status("telnetd", "telnetd", kill_services(svcs, 3, 1));
 }
 
+static enum process_presence
+telnetd_start_rollback_scan(void *context, int *scan_error)
+{
+	if (!context || strcmp((const char *)context, "telnetd") != 0) {
+		if (scan_error)
+			*scan_error = EINVAL;
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	return optional_daemon_presence("telnetd", scan_error);
+}
+
+static int
+telnetd_start_rollback_stop(void *context)
+{
+	if (!context || strcmp((const char *)context, "telnetd") != 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return stop_telnetd_unlocked();
+}
+
+static int
+telnetd_start_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
 static int
 telnetd_start_failure_recover(int failure_status, int failure_errno, const char *phase)
 {
-	int stop_status;
+	int stop_status = 0;
 	int scan_error = 0;
-	enum process_presence after_stop;
+	int saved_errno;
+	int result;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
 
-	/*
-	 * eval() observes only the daemonizing parent. A launcher or wait error
-	 * does not prove that the detached listener is absent.
-	 */
-	stop_status = stop_telnetd_unlocked();
-	after_stop = optional_daemon_presence("telnetd", &scan_error);
-	if (optional_daemon_failed_start_may_survive(after_stop)) {
+	result = detached_daemon_start_rollback_with_grace_ops(
+		failure_status, failure_errno, telnetd_start_rollback_stop,
+		telnetd_start_rollback_scan, telnetd_start_rollback_wait,
+		(void *)"telnetd", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
+		3U, &stop_status, &final_state, &scan_error);
+	saved_errno = errno;
+	if (final_state == PROCESS_PRESENCE_ABSENT && stop_status == 0) {
 		logmessage(LOGNAME,
-			   "telnetd may remain active after %s startup failure (stop_status=%d, state=%d, scan_error=%d)",
-			   phase, stop_status, after_stop, scan_error);
-	} else if (stop_status != 0) {
+			   "telnetd startup rollback after %s confirmed process absent",
+			   phase);
+	} else {
 		logmessage(LOGNAME,
-			   "telnetd confirmed absent after %s startup failure but stop reported status=%d",
-			   phase, stop_status);
+			   "telnetd startup rollback after %s incomplete (primary_status=%d, stop_status=%d, process_state=%d, scan_error=%d)",
+			   phase, failure_status, stop_status, final_state, scan_error);
 	}
-
-	errno = failure_errno;
-	return failure_status;
+	errno = saved_errno;
+	return result;
 }
 
 static int
