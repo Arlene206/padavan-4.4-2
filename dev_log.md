@@ -1,3 +1,9 @@
+## 2026-12-25 — Update RC CLI firewall refresh source contract
+
+- Exact-head process-lifecycle regression run `51796821690` on `cc6c1dbdc30a82d4231e6e73ee38dea6ca625f73` completed its earlier daemon, WAN, modem and IPv6 checks, then failed in `scripts/check_modem_wan_start_status.py` because its CLI `restart_firewall` assertion still expected the direct `ret = restart_firewall();` form.
+- The current CLI branch captures the firewall result, refreshes the protected-listener runtime authorization from the checked AP/router mode and firewall result, then publishes `ret = firewall_status;`. Updated the source contract to require this order and both status values rather than the obsolete direct call. Production code is unchanged in this repair.
+- The prior exact-head failure remains recorded; the updated regression must pass on a new exact SHA before this contract is considered verified.
+
 ## 2026-12-25 — Restrict PPPoE-MWAN classifiers to LAN bridge ingress
 
 - Caller-backed route review found that the managed mangle PREROUTING rules classified TCP/UDP destination port 443 and source-address selectors without an input-interface gate. Only the later CONNMARK-to-MARK restoration was restricted to `-i br0`; a forwarded HTTPS connection arriving through a WAN PPP peer could therefore acquire the configured last-peer connmark, then have its LAN server reply policy-routed through a different peer, breaking return-path symmetry.
