@@ -1,3 +1,11 @@
+## 2026-12-24 — Close PID-file batch publication race regression with complete fake procfs
+
+- Test-only follow-up commit: `d28187851c0ca7450047209b4a0fd201c9f548a0`, parent `285ca765e3ff45d0cee98a6b77832ffeccb8ab26`. The production ordering fix remains `43da8d7e8726442a46dfa78f0bc71180347a07c5`.
+- Exact Process run `51690212199` originally failed because the fake procfs exposed zero numeric task entries while hiding the target. The inventory correctly rejects an empty enumeration as EIO; the expected EAGAIN race branch could not be reached.
+- Updated the fake directory reader to expose an unrelated numeric PID in the hidden-target case; its stat read returns ENOENT, so the snapshot is a complete no-match. The close callback still publishes the target PID file after authority capture and before snapshot finalization. No production behavior changed.
+- On exact SHA `d28187851c0ca7450047209b4a0fd201c9f548a0`, Process regression `51690693768`, Process inventory `51690693723`, HTTPD auth `51690693724`, NVRAM transaction `51690693772`, and AP/router mode `51690694009` all COMPLETED SUCCESS.
+- No local compiler, MIPS firmware build, TRX artifact, or physical-router test is claimed for this test-only follow-up. The earlier DBDC/XY-C1 L3 evidence remains scoped to production SHA `1ca5eb2`.
+
 ## 2026-12-24 — Make PID batch allocation source contract independent of formatting
 
 - The initial PID-file batch race commit expressed the entry-array allocation as a casted, wrapped calloc call. The workflow source contract accidentally required the literal one-line substring `calloc(path_count, sizeof(*entries))`.
