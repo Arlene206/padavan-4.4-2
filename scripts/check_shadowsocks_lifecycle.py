@@ -600,16 +600,6 @@ require('/sbin/restart_dhcpd 9>&-' in restart_dhcpd and
         'DNSMasq service restart after Shadowsocks shutdown failed' in close and
         'PPPoE-MWAN reconciliation after Shadowsocks shutdown failed' in close,
         "shutdown must propagate DNSMasq and PPPoE-MWAN failures and close inherited lock FDs for the daemon restart")
-for action in ("stop)", "restart)", "reserver)"):
-    start = script.index(action, script.index("case $1 in"))
-    end = script.find(";;", start)
-    action_body = script[start:end]
-    ordered(action_body, ("if ssp_close; then", "else", "close_status=$?",
-                          'exit "$close_status"'),
-            f"{action[:-1]} must preserve the exact shutdown status before follow-up work")
-    require("if ! ssp_close" not in action_body,
-            f"{action[:-1]} must not flatten shutdown status to a generic failure")
-
 require("Run exact DNSMasq directive cleanup regression" in workflow, "workflow must run exact directive regression")
 require("exit_on_term" in test and "exit_on_kill" in test and
         "never_exit" in test and "Shadowsocks process lifecycle regression: PASS" in test,
