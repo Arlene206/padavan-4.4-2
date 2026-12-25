@@ -7439,6 +7439,7 @@ static int get_wan_dns_static_status(int *is_static);
 int
 update_resolvconf(int is_first_run, int do_not_notify)
 {
+	static int dns_servers_reload_pending;
 	FILE *fp;
 	char word[512], *next, *wan_dns;
 	char vpnc_dns_snapshot[512] = {0};
@@ -7456,18 +7457,25 @@ update_resolvconf(int is_first_run, int do_not_notify)
 	int lock, dns_static, dns_static_status, resolv_changed = 0;
 	int dns_restart_status;
 	int dns_servers_ready = 1, dns_servers_error = 0, saved_errno, validation_errno;
+	int dns_servers_changed = 0, dns_servers_status = 0;
 	int wan_dns_config_status = 0;
 	int modem_identity_status, is_modem_wan = 0;
 
-	if (!is_first_run && fill_dnsmasq_servers() != 0) {
-		saved_errno = errno ? errno : EIO;
-		if (dnsmasq_file_is_safe_regular(DNS_SERVERS_FILE) != 0) {
-			validation_errno = errno ? errno : EPERM;
-			dns_servers_ready = 0;
-			dns_servers_error = validation_errno;
-			logmessage(LOGNAME, "DNSMasq reload blocked: unsafe DNS server snapshot (errno=%d)", validation_errno);
-		} else {
-			logmessage(LOGNAME, "DNS server snapshot refresh failed; keeping last-known-good file (errno=%d)", saved_errno);
+	if (!is_first_run) {
+		dns_servers_status = fill_dnsmasq_servers_status(&dns_servers_changed);
+		dns_servers_reload_pending =
+			wan_resolver_refresh_policy_dnsmasq_reload_pending(
+				dns_servers_reload_pending, dns_servers_changed);
+		if (dns_servers_status != 0) {
+			saved_errno = errno ? errno : EIO;
+			if (dnsmasq_file_is_safe_regular(DNS_SERVERS_FILE) != 0) {
+				validation_errno = errno ? errno : EPERM;
+				dns_servers_ready = 0;
+				dns_servers_error = validation_errno;
+				logmessage(LOGNAME, "DNSMasq reload blocked: unsafe DNS server snapshot (errno=%d)", validation_errno);
+			} else {
+				logmessage(LOGNAME, "DNS server snapshot refresh failed; keeping last-known-good file (errno=%d)", saved_errno);
+			}
 		}
 	}
 
@@ -7719,14 +7727,21 @@ update_resolvconf(int is_first_run, int do_not_notify)
 
 	/* Notify DNSMasq only on a complete process snapshot. A failed legacy
 	 * pids() scan is indistinguishable from ABSENT and can leave stale caches. */
-	if (resolv_changed && !do_not_notify && dns_servers_ready) {
+	/*
+	 * Split-DNS rules are independent of resolv.conf. Retry a pending reload
+	 * after later-stage failures even if the server file is unchanged now.
+	 * Suppressed notifications and failed daemon scans/reloads keep it set.
+	 */
+	if (wan_resolver_refresh_policy_dnsmasq_reload_required(
+		    resolv_changed, dns_servers_reload_pending) &&
+	    !do_not_notify && dns_servers_ready) {
 		int dnsmasq_scan_error = 0;
 		int dnsmasq_status = dnsmasq_process_status(&dnsmasq_scan_error);
 
 		if (dnsmasq_status < 0) {
 			saved_errno = dnsmasq_scan_error ? dnsmasq_scan_error : EIO;
 			logmessage(LOGNAME,
-				   "resolver file published but DNSMasq process state is unknown; cache reload not attempted (scan_error=%d)",
+				   "resolver or split-DNS file published but DNSMasq process state is unknown; cache reload not attempted (scan_error=%d)",
 				   saved_errno);
 			errno = saved_errno;
 			return saved_errno;
@@ -7735,11 +7750,13 @@ update_resolvconf(int is_first_run, int do_not_notify)
 			dns_restart_status = restart_dns();
 			if (dns_restart_status != 0) {
 				logmessage(LOGNAME,
-					   "resolver file published but DNSMasq cache reload failed (status=%d)",
+					   "resolver or split-DNS file published but DNSMasq cache reload failed (status=%d)",
 					   dns_restart_status);
 				return dns_restart_status;
 			}
 		}
+		/* An absent daemon will read the new file at its next start. */
+		dns_servers_reload_pending = 0;
 	}
 
 	return 0;

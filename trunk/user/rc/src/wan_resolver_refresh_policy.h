@@ -48,4 +48,25 @@ wan_resolver_refresh_policy_blocked_status(int dns_servers_ready,
 	return validation_status != 0 ? validation_status : EIO;
 }
 
+/*
+ * DNSMasq consumes split-DNS upstream rules separately from resolv.conf.
+ * A changed server snapshot therefore needs a reload even when resolv.conf
+ * itself is byte-for-byte unchanged.
+ */
+static inline int
+wan_resolver_refresh_policy_dnsmasq_reload_required(int resolv_changed,
+						   int dns_servers_reload_pending)
+{
+	return resolv_changed != 0 || dns_servers_reload_pending != 0;
+}
+
+/* Preserve the side effect request after the new file has already been saved. */
+static inline int
+wan_resolver_refresh_policy_dnsmasq_reload_pending(int pending,
+						  int servers_changed)
+{
+	return pending != 0 || servers_changed != 0;
+}
+
+
 #endif /* PADAVAN_WAN_RESOLVER_REFRESH_POLICY_H */

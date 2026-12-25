@@ -54,6 +54,19 @@ main(void)
 	assert(wan_resolver_refresh_policy_blocked_status(0, EACCES) == EACCES);
 	assert(wan_resolver_refresh_policy_blocked_status(0, 0) == EIO);
 
+	/* Split DNS rules can change without changing resolv.conf. */
+	assert(!wan_resolver_refresh_policy_dnsmasq_reload_required(0, 0));
+	assert(wan_resolver_refresh_policy_dnsmasq_reload_required(1, 0));
+	assert(wan_resolver_refresh_policy_dnsmasq_reload_required(0, 1));
+	assert(wan_resolver_refresh_policy_dnsmasq_reload_required(1, 1));
+
+	/* A later retry with unchanged bytes must not lose a pending reload. */
+	assert(wan_resolver_refresh_policy_dnsmasq_reload_pending(0, 1));
+	assert(wan_resolver_refresh_policy_dnsmasq_reload_pending(1, 0));
+	assert(wan_resolver_refresh_policy_dnsmasq_reload_pending(1, 1));
+	/* The updater clears the latch only after process/reload handling succeeds. */
+	assert(!wan_resolver_refresh_policy_dnsmasq_reload_pending(0, 0));
+
 	puts("WAN resolver publication/reload failure preserves active WAN/PPP state: PASS");
 	return 0;
 }

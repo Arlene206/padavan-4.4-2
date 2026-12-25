@@ -720,6 +720,7 @@ int restart_frp(void);
 #endif
 /* services_ex.c */
 int fill_dnsmasq_servers(void);
+int fill_dnsmasq_servers_status(int *changed);
 int is_dns_dhcpd_run(void);
 /* 1=RUNNING, 0=ABSENT, -1=UNKNOWN; UNKNOWN sets errno and scan_error. */
 int dnsmasq_process_status(int *scan_error);

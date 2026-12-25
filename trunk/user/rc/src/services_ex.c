@@ -641,7 +641,7 @@ dnsmasq_split_dns_transaction_end(void *context)
 }
 
 int
-fill_dnsmasq_servers(void)
+fill_dnsmasq_servers_status(int *changed)
 {
 	FILE *fp;
 	int lock, saved_errno, snapshot_status;
@@ -650,6 +650,9 @@ fill_dnsmasq_servers(void)
 	const char *storage_dir = "/etc/storage/dnsmasq";
 	struct nvram_transaction transaction;
 	struct dnsmasq_split_dns_nvram_snapshot nvram_snapshot;
+
+	if (changed)
+		*changed = 0;
 
 	lock = file_lock("dservers");
 	if (lock < 0) {
@@ -732,6 +735,50 @@ fill_dnsmasq_servers(void)
 		return -1;
 	}
 
+	/* Compare only after flushing the stdio buffer. */
+	if (fflush(fp) != 0 || ferror(fp)) {
+		saved_errno = errno ? errno : EIO;
+		if (fclose(fp) != 0)
+			logmessage(LOGNAME, "cannot close failed DNS server snapshot stage (errno=%d)",
+				   errno ? errno : EIO);
+		if (dnsmasq_file_discard(servers_path) != 0)
+			logmessage(LOGNAME, "cannot remove failed DNS server snapshot stage '%s' (errno=%d)",
+				   servers_path, errno ? errno : EIO);
+		logmessage(LOGNAME, "cannot flush DNS server snapshot stage (errno=%d)", saved_errno);
+		file_unlock(lock);
+		errno = saved_errno;
+		return -1;
+	}
+
+	/*
+	 * Split DNS rules are consumed separately from resolv.conf. Avoid
+	 * replacing the active file for an identical snapshot; callers can then
+	 * distinguish a real upstream change from a routine DHCP refresh.
+	 */
+	if (dnsmasq_file_contents_equal(DNS_SERVERS_FILE, servers_path)) {
+		if (fclose(fp) != 0) {
+			saved_errno = errno ? errno : EIO;
+			if (dnsmasq_file_discard(servers_path) != 0)
+				logmessage(LOGNAME, "cannot remove unchanged DNS server stage '%s' (errno=%d)",
+					   servers_path, errno ? errno : EIO);
+			logmessage(LOGNAME, "cannot close unchanged DNS server snapshot stage (errno=%d)",
+				   saved_errno);
+			file_unlock(lock);
+			errno = saved_errno;
+			return -1;
+		}
+		if (dnsmasq_file_discard(servers_path) != 0) {
+			saved_errno = errno ? errno : EIO;
+			logmessage(LOGNAME, "cannot remove unchanged DNS server stage '%s' (errno=%d)",
+				   servers_path, saved_errno);
+			file_unlock(lock);
+			errno = saved_errno;
+			return -1;
+		}
+		file_unlock(lock);
+		return 0;
+	}
+
 	if (dnsmasq_file_publish(fp, servers_path, DNS_SERVERS_FILE, 0644) != 0) {
 		saved_errno = errno ? errno : EIO;
 		if (dnsmasq_file_discard(servers_path) != 0)
@@ -743,8 +790,16 @@ fill_dnsmasq_servers(void)
 		return -1;
 	}
 
+	if (changed)
+		*changed = 1;
 	file_unlock(lock);
 	return 0;
+}
+
+int
+fill_dnsmasq_servers(void)
+{
+	return fill_dnsmasq_servers_status(NULL);
 }
 
 ///////////////////////////////////////////////////////////////////////
