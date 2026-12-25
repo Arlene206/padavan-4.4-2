@@ -1291,7 +1291,7 @@ export TEST_ADG_PID_OUTPUT
   fi
   [ "$TEST_ADG_PROCESS_STATE_CALLS" -eq 2 ] || fail "owner-race fixture did not pass a validated PID snapshot into the signal path"
   [ "$(cat "$TEST_ADG_UID_READS_FILE")" -eq 2 ] ||
-    fail "pre-signal identity did not perform its final UID recheck (uid_reads=$(cat "$TEST_ADG_UID_READS_FILE"))"
+    fail "pre-signal identity did not recheck procfs ownership (uid_reads=$(cat "$TEST_ADG_UID_READS_FILE"))"
   [ -f "$TEST_ADG_UID_RECHECKED_FILE" ] ||
     fail "pre-signal identity did not observe the changed procfs owner"
   [ ! -s "$TEST_ADG_KILL_LOG" ] || fail "owner-changed PID received TERM or SIGKILL"
