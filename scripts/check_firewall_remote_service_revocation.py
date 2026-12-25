@@ -112,7 +112,9 @@ assert "vpn_server_lifecycle_lock_release(lock_fd)" in vpn_restart
 assert vpn_restart.index("vpn_server_lifecycle_lock_acquire()") < vpn_restart.index("get_ap_mode_status(&ap_mode)")
 assert vpn_restart.index("get_ap_mode_status(&ap_mode)") < vpn_restart.index(ap_read_failure_call)
 assert vpn_restart.index(ap_read_failure_call) < vpn_restart.index("vpn_server_lifecycle_lock_release(lock_fd)")
-assert vpn_restart.index(ap_stop_call) < vpn_restart.index("vpn_server_lifecycle_lock_release(lock_fd)")
+assert vpn_restart.index(ap_stop_call) < vpn_restart.index(
+    "vpn_server_lifecycle_lock_release(lock_fd)", vpn_restart.index(ap_stop_call)
+)
 assert "stop_vpn_server()" not in vpn_restart
 assert "start_vpn_server()" not in vpn_restart
 

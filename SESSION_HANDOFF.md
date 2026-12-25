@@ -7,17 +7,16 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; current checker-only repair base SHA: `724f597ff4624fd4225a7cb9f9341a54d34f944d`.
-- Protected archival branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit absent drift.
-- Main-only atomic commits, complete trees, expected-SHA non-force updates.
+- Active branch: `main`; current checker repair base SHA: `9732d3b89a83c980f8b976693e17351b339380d1`.
+- Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Startup recovery and project-document/branch inventory were completed once. Avoid another broad audit absent drift.
+- Main-only, complete-tree atomic commits with expected-SHA non-force updates.
 
 ## Active task
 
-- VPN fail-closed policy-read cleanup is now validated by exact-head VPN server lifecycle run `51821088373` PASS on production SHA `724f597ff4624fd4225a7cb9f9341a54d34f944d`. This includes the new locked stop/shared-xl2tpd-restore path for checked enable/AP-mode/type read failures and AP-mode restart read failure.
-- AP/router checked-consumer regression `51821088291` PASS on the same SHA.
-- Firewall Startup `51821088227` failed only at line 103 in `check_firewall_remote_service_revocation.py`: compacted C phase-label expectation omitted `read` from two type-read cleanup phase strings. This commit fixes only those checker labels; re-run Firewall Startup on its exact commit SHA.
-- No local checkout/toolchain; no local compile/test result is claimed.
+- Production fail-closed VPN policy-read repair is on SHA `724f597ff4624fd4225a7cb9f9341a54d34f944d`; VPN lifecycle `51821088373` PASS and AP/router checked-consumer `51821088291` PASS.
+- Firewall Startup run `51821252575` on checker descendant `9732d3b89a83c980f8b976693e17351b339380d1` passed the corrected type-read phase labels, then exposed an ordering assertion that compared the AP-mode disabled stop with the earlier lock release on the unknown-mode branch. The source is correct: both cleanup paths execute under lock; this correction searches for release after the specific AP-mode stop.
+- This commit only updates the firewall source checker and handoff/log. Exact-head Firewall Startup rerun is pending.
 
 ## Completed source slice
 
@@ -28,15 +27,15 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- Production commit `724f597ff4624fd4225a7cb9f9341a54d34f944d`: VPN server lifecycle `51821088373` PASS; AP/router checked-consumer `51821088291` PASS; Firewall Startup `51821088227` FAIL only on the checker phase label typo. Corrected checker awaits exact-head rerun.
-- The VPN lifecycle workflow compiled and ran its policy/lifecycle regression successfully on this source SHA; no source or runtime failure was reported by that workflow.
-- Firmware L3 remains NOT VERIFIED for this current combined source SHA until Build, TRX verification and artifact upload all pass together. Physical-router L4 NOT VERIFIED.
+- Production SHA `724f597ff4624fd4225a7cb9f9341a54d34f944d`: VPN lifecycle `51821088373` PASS; AP/router checked-consumer `51821088291` PASS.
+- Checker SHA `9732d3b89a83c980f8b976693e17351b339380d1`: Firewall Startup `51821252575` FAIL only at its AP-stop/first-release ordering assertion. The revised checker uses the lock release after the specific AP-mode stop and awaits exact-head execution.
+- Current combined firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Firewall Startup Actions for THIS phase-label correction; investigate any new failure from the first failing job step.
-2. Continue an independent P1 roadmap slice while unrelated checks are pending; prior VPN lifecycle and AP/router gates are already green on `724f597ff4624fd4225a7cb9f9341a54d34f944d`.
-3. Keep L3/L4 claims evidence-bounded and preserve the protected backup.
+1. Inspect exact-head Firewall Startup Actions for THIS assertion correction. Continue only on a genuine next failure; do not weaken private-lock ordering.
+2. While pending, inspect the P1 RC/PID1 notification retry lifecycle for any reproducible read-error retry or completion-marker race not already addressed.
+3. Preserve the protected backup and keep firmware L3/hardware L4 claims evidence-bounded.
 
 ## Stop conditions
 

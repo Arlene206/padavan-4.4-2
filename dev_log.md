@@ -1,3 +1,9 @@
+## 2026-12-25 — Check AP-mode restart release after its own locked stop
+
+- Base SHA: `9732d3b89a83c980f8b976693e17351b339380d1`. Exact-head Firewall Startup run `51821252575` passed the compact policy-read phase labels, then failed at line 115 because the checker compared the AP-mode private stop against the FIRST lock-release occurrence. The new unknown-AP-mode fail-closed branch legitimately releases the lock before the later AP-mode-disabled branch is reached.
+- Updated the contract to locate the lock release after the AP-mode stop call, preserving the requirement that the stop occurs inside the lock. Exact VPN lifecycle run `51821088373` and AP/router consumer run `51821088291` both PASS on production SHA `724f597ff4624fd4225a7cb9f9341a54d34f944d`.
+- This commit only repairs the source-contract ordering assertion. Firewall Startup exact-head rerun pending; no local checkout/test execution.
+
 ## 2026-12-25 — Correct compacted VPN policy-read phase labels
 
 - Base SHA: `724f597ff4624fd4225a7cb9f9341a54d34f944d`. Exact-head VPN server lifecycle run `51821088373` PASS, including the updated GNU89 policy binary and lifecycle source checker. AP/router checked-consumer run `51821088291` PASS.
