@@ -21,6 +21,7 @@ on:
       - "trunk/user/rc/src/tests/detect_link_modem_reconnect_policy.c"
       - "trunk/user/rc/src/service_daemon_wait_policy.h"
       - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
       - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
       - "trunk/user/rc/src/tests/detect_link_dhcp_renew_policy.c"
       - "trunk/user/rc/src/rc.c"
@@ -53,6 +54,7 @@ on:
       - "trunk/user/rc/src/tests/detect_link_modem_reconnect_policy.c"
       - "trunk/user/rc/src/service_daemon_wait_policy.h"
       - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
       - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
       - "trunk/user/rc/src/tests/detect_link_dhcp_renew_policy.c"
       - "trunk/user/rc/src/rc.c"
@@ -226,6 +228,7 @@ jobs:
           assert "DETECT_LINK_MODEM_RECONNECT_RETRY_TICKS 2UL" in modem_policy
           assert '#include "service_daemon_wait_policy.h"' in detect
           assert '#include "service_wait_policy.h"' in detect
+          assert '#include "detached_daemon_start_policy.h"' in detect
           detect_compact = "".join(detect.split())
           assert "#defineDL_START_READY_ATTEMPTS8U" in detect_compact
           pidfile_presence = body(
@@ -237,10 +240,25 @@ jobs:
           ready_wait = body(detect, "detect_link_wait_for_ready(void)")
           assert 'service_daemon_wait_for_stable_presence("detect_link"' in ready_wait
           assert "DL_START_READY_ATTEMPTS" in ready_wait
+          rollback_scan = body(detect, "detect_link_start_rollback_scan(void *context, int *scan_error)")
+          rollback_stop = body(detect, "detect_link_start_rollback_stop(void *context)")
+          rollback_wait = body(detect, "detect_link_start_rollback_wait(void *context, unsigned int seconds)")
+          rollback = body(detect, "detect_link_start_failure_recover(int start_status, int start_errno, const char *phase)")
+          assert 'process_pidfile_read_identity(DL_PID_FILE, daemon, &identity)' in pidfile_presence
+          assert "detached_daemon_start_rollback_with_grace_ops(" in rollback
+          assert "detect_link_start_rollback_stop" in rollback
+          assert "detect_link_start_rollback_scan" in rollback
+          assert "detect_link_start_rollback_wait" in rollback
+          assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in rollback
+          assert "3U" in rollback
+          assert "return service_wait_seconds(seconds);" in rollback_wait
+          assert "return stop_detect_link();" in rollback_stop
+          assert 'detect_link_pidfile_presence(NULL, "detect_link")' in rollback_scan
           start_detect = body(detect, "start_detect_link(void)")
-          assert "eval(\"/sbin/detect_link\")" in start_detect
+          assert 'eval("/sbin/detect_link")' in start_detect
           assert "detect_link_wait_for_ready()" in start_detect
-          assert "return status;" in start_detect
+          assert start_detect.count("detect_link_start_failure_recover") == 2
+          assert '"launcher"' in start_detect and '"readiness"' in start_detect
           reset_notify = body(detect, "notify_reset_detect_link(void)")
           assert "saved_errno == ENOENT" in reset_notify
           assert "detect_link_wait_for_ready()" in reset_notify

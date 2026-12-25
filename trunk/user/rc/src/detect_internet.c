@@ -35,6 +35,7 @@
 #include "detect_internet_host_policy.h"
 #include "process_presence_start_policy.h"
 #include "service_daemon_wait_policy.h"
+#include "detached_daemon_start_policy.h"
 #include "service_wait_policy.h"
 #include "detect_internet_notification_policy.h"
 #include <process_inventory.h>
@@ -678,6 +679,69 @@ detect_internet_wait_for_ready(void)
 	return errno;
 }
 
+static enum process_presence
+detect_internet_start_rollback_scan(void *context, int *scan_error)
+{
+	enum process_presence presence;
+
+	if (!context || strcmp((const char *)context, "detect_internet") != 0) {
+		if (scan_error)
+			*scan_error = EINVAL;
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	errno = 0;
+	presence = detect_internet_pidfile_presence(NULL, "detect_internet");
+	if (scan_error)
+		*scan_error = presence == PROCESS_PRESENCE_UNKNOWN ?
+			(errno > 0 ? errno : EIO) : 0;
+	return presence;
+}
+
+static int
+detect_internet_start_rollback_stop(void *context)
+{
+	if (!context || strcmp((const char *)context, "detect_internet") != 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return stop_detect_internet();
+}
+
+static int
+detect_internet_start_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static int
+detect_internet_start_failure_recover(int start_status, int start_errno, const char *phase)
+{
+	int stop_status = 0;
+	int scan_error = 0;
+	int saved_errno;
+	int result;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+
+	result = detached_daemon_start_rollback_with_grace_ops(
+		start_status, start_errno,
+		detect_internet_start_rollback_stop, detect_internet_start_rollback_scan, detect_internet_start_rollback_wait,
+		(void *)"detect_internet", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
+		3U, &stop_status, &final_state, &scan_error);
+	saved_errno = errno;
+	if (final_state == PROCESS_PRESENCE_ABSENT && stop_status == 0) {
+		logmessage("detect_internet",
+			   "%s rollback confirmed daemon absent", phase);
+	} else {
+		logmessage("detect_internet",
+			   "%s rollback incomplete (primary_status=%d, stop_status=%d, process_state=%d, scan_error=%d)",
+			   phase, start_status, stop_status, final_state, scan_error);
+	}
+	errno = saved_errno;
+	return result;
+}
+
 int
 start_detect_internet(int autorun_time)
 {
@@ -688,22 +752,29 @@ start_detect_internet(int autorun_time)
 		NULL
 	};
 	int status;
+	int start_errno;
 
 	if (autorun_time > 0) {
 		snprintf(arun, sizeof(arun), "-a%u", autorun_time);
 		di_argv[1] = arun;
 	}
 
+	errno = 0;
 	status = _eval(di_argv, NULL, 0, NULL);
-	if (status != 0)
-		return status;
+	if (status != 0) {
+		start_errno = errno > 0 ? errno :
+			(status > 0 ? status : EIO);
+		return detect_internet_start_failure_recover(status, start_errno,
+						     "launcher");
+	}
 
 	status = detect_internet_wait_for_ready();
-	if (status != 0)
-		logmessage("detect_internet",
-			   "daemon did not reach stable PID-file readiness after launch (status=%d)",
-			   status);
-	return status;
+	if (status != 0) {
+		start_errno = errno > 0 ? errno : status;
+		return detect_internet_start_failure_recover(status, start_errno,
+						     "readiness");
+	}
+	return 0;
 }
 
 int

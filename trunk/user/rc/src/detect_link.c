@@ -47,6 +47,7 @@
 #include "wan_ipv4_connectivity_policy.h"
 #include "process_presence_start_policy.h"
 #include "service_daemon_wait_policy.h"
+#include "detached_daemon_start_policy.h"
 #include "service_wait_policy.h"
 #include <process_inventory.h>
 #include <process_pidfile.h>
@@ -765,20 +766,90 @@ detect_link_wait_for_ready(void)
 	return errno;
 }
 
+static enum process_presence
+detect_link_start_rollback_scan(void *context, int *scan_error)
+{
+	enum process_presence presence;
+
+	if (!context || strcmp((const char *)context, "detect_link") != 0) {
+		if (scan_error)
+			*scan_error = EINVAL;
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	errno = 0;
+	presence = detect_link_pidfile_presence(NULL, "detect_link");
+	if (scan_error)
+		*scan_error = presence == PROCESS_PRESENCE_UNKNOWN ?
+			(errno > 0 ? errno : EIO) : 0;
+	return presence;
+}
+
+static int
+detect_link_start_rollback_stop(void *context)
+{
+	if (!context || strcmp((const char *)context, "detect_link") != 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return stop_detect_link();
+}
+
+static int
+detect_link_start_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static int
+detect_link_start_failure_recover(int start_status, int start_errno, const char *phase)
+{
+	int stop_status = 0;
+	int scan_error = 0;
+	int saved_errno;
+	int result;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+
+	result = detached_daemon_start_rollback_with_grace_ops(
+		start_status, start_errno,
+		detect_link_start_rollback_stop, detect_link_start_rollback_scan, detect_link_start_rollback_wait,
+		(void *)"detect_link", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
+		3U, &stop_status, &final_state, &scan_error);
+	saved_errno = errno;
+	if (final_state == PROCESS_PRESENCE_ABSENT && stop_status == 0) {
+		logmessage("detect_link",
+			   "%s rollback confirmed daemon absent", phase);
+	} else {
+		logmessage("detect_link",
+			   "%s rollback incomplete (primary_status=%d, stop_status=%d, process_state=%d, scan_error=%d)",
+			   phase, start_status, stop_status, final_state, scan_error);
+	}
+	errno = saved_errno;
+	return result;
+}
+
 int
 start_detect_link(void)
 {
 	int status;
+	int start_errno;
 
+	errno = 0;
 	status = eval("/sbin/detect_link");
-	if (status != 0)
-		return status;
+	if (status != 0) {
+		start_errno = errno > 0 ? errno :
+			(status > 0 ? status : EIO);
+		return detect_link_start_failure_recover(status, start_errno,
+						 "launcher");
+	}
 	status = detect_link_wait_for_ready();
-	if (status != 0)
-		logmessage("detect_link",
-			   "daemon did not reach stable PID-file readiness after launch (status=%d)",
-			   status);
-	return status;
+	if (status != 0) {
+		start_errno = errno > 0 ? errno : status;
+		return detect_link_start_failure_recover(status, start_errno,
+						 "readiness");
+	}
+	return 0;
 }
 
 int
