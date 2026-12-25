@@ -1,3 +1,8 @@
+## 2026-12-25 — Enforce DNS presentation length with and without the root dot
+
+- Boundary review found the DDNS hostname validator allowed 254 characters even without a terminal root dot. DNS presentation allows at most 253 text characters without the dot, while 254 is valid only when the final character is the root dot.
+- Split the length bound by presentation form and added a sanitizer-backed pair of boundary tests: a 254-character rooted name remains valid; an unrooted 254-character name is rejected. The OpenVPN source checker now pins both bounds.
+
 ## 2026-12-25 — Fix OpenVPN hostname checker source binding
 
 - Exact SHA `fd57bd9dfb555a63dde7c84d4a5f2f535ec868da` OpenVPN run `51744254404` compiled and passed all seven sanitizer-backed policy tests, including the 254-character root-dot fixture, but its source-contract step raised `NameError`: the new assertion referenced `vpn_openvpn` while the checker already names that file's content `source`.

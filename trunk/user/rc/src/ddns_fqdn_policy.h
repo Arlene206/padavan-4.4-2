@@ -21,8 +21,15 @@ ddns_fqdn_valid_hostname(const char *hostname)
 	if (!hostname)
 		return 0;
 	length = strlen(hostname);
-	if (length == 0 || length > 254)
+	if (length == 0)
 		return 0;
+	/* DNS wire names allow 253 text octets, or 254 with the root dot. */
+	if (hostname[length - 1] == '.') {
+		if (length > 254)
+			return 0;
+	} else if (length > 253) {
+		return 0;
+	}
 
 	for (i = 0; i < length; ++i) {
 		ch = (unsigned char)hostname[i];
