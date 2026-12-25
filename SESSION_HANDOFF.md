@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (fail-closed VPN policy read recovery)
+# SESSION HANDOFF — 2026-12-25 (VPN fail-closed policy validation)
 
 ## Cross-session execution mandate
 
@@ -7,18 +7,17 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; source repair base SHA: `151979157cee6b37a55f8abd84dabdaab121cb25`.
+- Active branch: `main`; current checker-only repair base SHA: `724f597ff4624fd4225a7cb9f9341a54d34f944d`.
 - Protected archival branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Startup recovery, project-document review, branch inventory and backup confirmation were completed once. Do not repeat broad audit without drift evidence.
-- Main-only work; complete Git tree, atomic commit, expected-SHA non-force update.
+- Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit absent drift.
+- Main-only atomic commits, complete trees, expected-SHA non-force updates.
 
 ## Active task
 
-- VPN remote-listener containment is the active source task. `start_vpn_server_locked()` and `reapply_vpn_server_locked()` previously returned on checked enable/AP-mode/type read errors without removing a listener that might already be running.
-- `restart_vpn_server()` also read AP mode before acquiring its lifecycle lock, leaving stale listener state untouched on read failure and permitting a race with concurrent lifecycle operations.
-- This commit adds locked stop/shared-xl2tpd-restore cleanup for those unknown/invalid policy results, preserves the original checked-read errno, and moves restart AP-mode validation inside the lock. The GNU89 policy test plus VPN/Firewall source contracts are updated.
-- Process inventory/lifecycle run `51820329234` completed PASS on base `151979157cee6b37a55f8abd84dabdaab121cb25`. Firewall Startup `51820166383`, AI handoff `51820166374` and HTTPD `51820166385` passed on their respective recorded SHAs before this production commit.
-- No local checkout/toolchain is available; local C compilation/full test execution was NOT RUN.
+- VPN fail-closed policy-read cleanup is now validated by exact-head VPN server lifecycle run `51821088373` PASS on production SHA `724f597ff4624fd4225a7cb9f9341a54d34f944d`. This includes the new locked stop/shared-xl2tpd-restore path for checked enable/AP-mode/type read failures and AP-mode restart read failure.
+- AP/router checked-consumer regression `51821088291` PASS on the same SHA.
+- Firewall Startup `51821088227` failed only at line 103 in `check_firewall_remote_service_revocation.py`: compacted C phase-label expectation omitted `read` from two type-read cleanup phase strings. This commit fixes only those checker labels; re-run Firewall Startup on its exact commit SHA.
+- No local checkout/toolchain; no local compile/test result is claimed.
 
 ## Completed source slice
 
@@ -29,16 +28,15 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- This commit changes VPN production C, policy helper/test, and both source-contract scripts. Source-level ordering/helper predicates passed; exact-head Actions are required for compilation and integrated regression.
-- Parent SHA `151979157cee6b37a55f8abd84dabdaab121cb25`: Process inventory/lifecycle `51820329234` PASS. Prior Firewall Startup `51820166383`, AI handoff `51820166374`, and HTTPD `51820166385` PASS; these precede this repair.
-- Earlier VPN Server lifecycle run `51819445335` passed on source SHA `5743b564a259640cb1bd8a48b4c8c56647ec8dac`; the newly added unknown-policy branches need a fresh exact-head run.
-- Firmware L3 remains NOT VERIFIED until Build, TRX verification and artifact upload pass on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
+- Production commit `724f597ff4624fd4225a7cb9f9341a54d34f944d`: VPN server lifecycle `51821088373` PASS; AP/router checked-consumer `51821088291` PASS; Firewall Startup `51821088227` FAIL only on the checker phase label typo. Corrected checker awaits exact-head rerun.
+- The VPN lifecycle workflow compiled and ran its policy/lifecycle regression successfully on this source SHA; no source or runtime failure was reported by that workflow.
+- Firmware L3 remains NOT VERIFIED for this current combined source SHA until Build, TRX verification and artifact upload all pass together. Physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head VPN Server lifecycle and Firewall Startup Actions for THIS repair. Verify lock-before-AP-mode-read ordering, all checked-policy failure stop/restore paths, original errno preservation, and GNU89 unit coverage.
-2. Diagnose any compile or contract failure from the exact job log; do not weaken source checks. PENDING unrelated jobs do not block other tasks.
-3. Once the VPN gate is green, resume a separate highest-priority P1 RC/PID1 startup or wireless rollback defect. Keep L3/L4 evidence-bounded and never touch the protected backup.
+1. Inspect exact-head Firewall Startup Actions for THIS phase-label correction; investigate any new failure from the first failing job step.
+2. Continue an independent P1 roadmap slice while unrelated checks are pending; prior VPN lifecycle and AP/router gates are already green on `724f597ff4624fd4225a7cb9f9341a54d34f944d`.
+3. Keep L3/L4 claims evidence-bounded and preserve the protected backup.
 
 ## Stop conditions
 

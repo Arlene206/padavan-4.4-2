@@ -1,3 +1,9 @@
+## 2026-12-25 — Correct compacted VPN policy-read phase labels
+
+- Base SHA: `724f597ff4624fd4225a7cb9f9341a54d34f944d`. Exact-head VPN server lifecycle run `51821088373` PASS, including the updated GNU89 policy binary and lifecycle source checker. AP/router checked-consumer run `51821088291` PASS.
+- Firewall Startup run `51821088227` failed only at `scripts/check_firewall_remote_service_revocation.py:103`: the C cleanup phase is `after VPN server type read failure`, but the compacted-source assertion omitted the word `read` (the same typo was present in the reapply assertion).
+- Corrected the compact token expectations to `afterVPNservertypereadfailure` and `afterVPNserverreapplytypereadfailure`; the C source is unchanged. Exact-head Firewall Startup rerun is required. No local checkout; local test execution NOT RUN.
+
 ## 2026-12-25 — Revoke VPN listeners when checked policy state becomes unknown
 
 - Base SHA: `151979157cee6b37a55f8abd84dabdaab121cb25`. `start_vpn_server_locked()` and `reapply_vpn_server_locked()` previously returned on checked enable/AP-mode/type read errors without removing an already-running listener. `restart_vpn_server()` read AP mode before acquiring its lifecycle lock, leaving stale state on read failure and permitting a race with concurrent lifecycle operations.
