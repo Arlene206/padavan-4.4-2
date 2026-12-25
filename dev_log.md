@@ -1,3 +1,9 @@
+## 2026-12-26 — Anchor 802.1X reload contract to the function definition, not its prototype
+
+- Exact 802.1X Actions on source/checker commit `244b7d285e1412d4962629e69b74206be1e05688` passed the complete GNU89/Werror/ASan/UBSan regression suite, including the new transactional RADIUS reload test, then failed in the source checker at `auth_config_reload_with_rollback(` not found in `reload_wrapper`.
+- The source change correctly added a forward declaration before the earlier driver-triggered handler. The checker helper `body(source, marker)` uses the first marker occurrence and then searches forward for the next opening brace, so it matched the prototype rather than the later function definition. Updated the checker to slice from the last exact function marker (`RTO.rindex`) before extracting the wrapper body. Production source and runtime semantics are unchanged by this checker-only follow-up.
+- The new source commit `244b7d2` now routes both signal and driver internal-command reloads through the common rollback transaction; the exact-head XY-C1 build for that source SHA was in dependency setup at the last poll, with Build/TRX/artifact still pending. Exact-head 802.1X contract must pass on this checker follow-up. L3 for the RADIUS fixes remains NOT VERIFIED; L4 remains NOT VERIFIED.
+
 ## 2026-12-26 — Route driver-triggered 802.1X reload through transactional RADIUS rollback
 
 - Exact-head Actions for checker commit `13d01514e2c12fb2530e6dc86fbdb818b0f464e2` ran all RADIUS and event-loop GNU89/Werror/ASan/UBSan regressions successfully, then failed in the source checker at the old `Handle_reload_config()` ordering assertion.

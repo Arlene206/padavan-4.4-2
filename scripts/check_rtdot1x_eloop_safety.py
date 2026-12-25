@@ -384,7 +384,8 @@ assert "if (auth_register_event_loop_signals() != 0)" in RTO
 assert 'perror("Ralink 802.1X signal registration")' in RTO
 assert RTO.index("auth_register_event_loop_signals()") < RTO.index("Apd_init(prefix_name)")
 reload_handler = body(RTO, "static void Handle_usr1(")
-reload_wrapper = body(RTO, "static int\nauth_reload_configuration(")
+reload_wrapper_start = RTO.rindex("static int\nauth_reload_configuration(")
+reload_wrapper = body(RTO[reload_wrapper_start:], "static int\nauth_reload_configuration(")
 reload_clear = body(RTO, "static void\nauth_reload_clear_radius(")
 reload_free_stations = body(RTO, "static void\nauth_reload_free_stations(")
 reload_init = body(RTO, "static int\nauth_reload_init_radius(")
