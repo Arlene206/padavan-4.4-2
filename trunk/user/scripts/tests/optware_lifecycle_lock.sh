@@ -119,6 +119,7 @@ if optware_lifecycle_lock_is_inherited "$lock_file"; then
 	exit 1
 fi
 
+(
 # Router daemon controllers move the global lock to fd 0, leaving fd 9
 # available for their pinned removable-media directory.
 optware_lifecycle_lock_enter_daemon_service "$lock_file" || {
@@ -168,6 +169,7 @@ optware_lifecycle_lock_is_inherited "$lock_file" || {
 }
 optware_lifecycle_lock_release
 echo "Optware daemon fd 0 handoff preserves fd 9 storage paths: PASS"
+)
 
 optware_lifecycle_lock_acquire "$lock_file"
 optware_lifecycle_lock_is_inherited "$lock_file" || {
