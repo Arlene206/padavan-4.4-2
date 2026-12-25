@@ -1,3 +1,9 @@
+## 2026-12-25 — Align the second MiniUPnP source checker with grace rollback
+
+- MiniUPnP config workflow #51856406541 on SHA 0de0f22 failed after all backend builds, C regressions and the embedded YAML Python integration contract passed. Its remaining failure was scripts/check_miniupnpd_lifecycle_lock.py:222, a separate source checker still requiring the removed one-shot rollback_status = stop_upnp_locked() and immediate process scan.
+- Updated that checker to verify the production miniupnpd_rollback_stop/scan/wait callbacks, detached_daemon_start_rollback_with_grace_ops(..., NULL, 1U, 3U, ...), fail-closed UNKNOWN gate, original start_errno handling, and generic rollback-grace C regression cases.
+- On exact parent SHA 5b33c957dc20cc09098734a4fa7e4afa9eeee7a5, Inadyn fail-closed lifecycle #51856670174 PASS, MiniUPnP daemon lifecycle signal #51856670170 PASS, AI handoff #51856670146 PASS, and workflow-size guard #51856670196 PASS. Process inventory #51856670299 and DNSMasq lifecycle #51856670166 were IN_PROGRESS; MiniUPnP config #51856670157 was QUEUED.
+- This checker/handoff/dev-log correction is atomic. The resulting MiniUPnP config Actions status is PENDING until inspected on the exact new SHA.
 ## 2026-12-25 — Close DNS Forwarder late-child startup rollback race
 
 - The detached DNS Forwarder launcher's readiness loop had a bounded probe, but its rollback called `func_stop()` only once. If the initial identity inventory found no process and `func_stop()` returned success, a daemon child published just afterward could survive the failed start.

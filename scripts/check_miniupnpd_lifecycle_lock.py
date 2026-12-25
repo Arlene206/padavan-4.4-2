@@ -14,6 +14,8 @@ DNSMASQ_LOCK = (RC / "dnsmasq_lifecycle_lock.h").read_text()
 VPN_SERVER_LOCK = (RC / "vpn_server_lifecycle_lock.h").read_text()
 RC_H = (RC / "rc.h").read_text()
 DAEMON_POLICY = (RC / "miniupnpd_daemon_policy.h").read_text()
+DETACHED_POLICY = (RC / "detached_daemon_start_policy.h").read_text()
+DETACHED_TEST = (RC / "tests/detached_daemon_start_policy.c").read_text()
 DAEMON_TEST = (RC / "tests/miniupnpd_daemon_policy_test.c").read_text()
 UPNP_RESTART_POLICY = (RC / "upnp_restart_policy.h").read_text()
 WANIF_POLICY = (RC / "miniupnpd_wanif_change_policy.h").read_text()
@@ -219,15 +221,33 @@ assert "if (start_status != 0)" in start
 assert "start_errno = errno > 0 ? errno :" in start
 assert "errno = 0;" in start
 assert start.rindex("errno = 0;") < start.index('eval("/usr/bin/miniupnpd")')
-assert "rollback_status = stop_upnp_locked()" in start
-assert "rollback_presence = miniupnpd_process_presence(&rollback_scan_error)" in start
+rollback = start.index("detached_daemon_start_rollback_with_grace_ops(")
+rollback_stop = body(SERVICES, "miniupnpd_rollback_stop(void *context)")
+rollback_scan = body(SERVICES, "miniupnpd_rollback_scan(void *context, int *scan_error)")
+rollback_wait = body(SERVICES, "miniupnpd_rollback_wait(void *context, unsigned int seconds)")
+assert "return stop_upnp_locked();" in rollback_stop
+assert "return miniupnpd_process_presence(scan_error);" in rollback_scan
+assert "service_wait_seconds(seconds)" in rollback_wait
+assert "wait_errno = errno > 0 ? errno : EIO;" in rollback_wait
+assert "errno = wait_errno;" in rollback_wait
+assert "start_status, start_errno, miniupnpd_rollback_stop," in start[rollback:]
+assert "miniupnpd_rollback_scan, miniupnpd_rollback_wait," in start[rollback:]
+assert "NULL, 1U, 3U," in start[rollback:]
+assert "rollback_status = stop_upnp_locked()" not in start
+assert "rollback_presence = miniupnpd_process_presence(&rollback_scan_error)" not in start
 assert "miniupnpd_failed_start_may_leave_daemon(rollback_presence)" in start
 assert "errno = start_errno;" in start
 assert "ret = start_status;" in start
-assert start.index("miniupnpd_confirm_started(launch_status)") < start.index("stop_upnp_locked()")
-assert start.index("stop_upnp_locked()") < start.index("miniupnpd_process_presence(&rollback_scan_error)")
-assert start.index("miniupnpd_process_presence(&rollback_scan_error)") < start.index("miniupnpd_failed_start_may_leave_daemon")
-assert start.index("miniupnpd_failed_start_may_leave_daemon") < start.index("errno = start_errno;")
+assert start.index("miniupnpd_confirm_started(launch_status)") < rollback
+assert rollback < start.index("miniupnpd_failed_start_may_leave_daemon(rollback_presence)") < start.index("errno = start_errno;")
+assert "detached_daemon_start_rollback_with_grace_ops(" in DETACHED_POLICY
+for case in (
+    "test_late_child_after_initial_rollback_is_stopped",
+    "test_rollback_grace_requires_absence_to_remain_stable",
+    "test_rollback_grace_unknown_or_wait_error_never_confirms_absence",
+    "test_rollback_initial_unknown_then_absent_remains_unknown",
+):
+    assert case in DETACHED_TEST, case
 assert "miniupnpd_failed_start_may_leave_daemon(enum process_presence state)" in DAEMON_POLICY
 assert "return state != PROCESS_PRESENCE_ABSENT;" in DAEMON_POLICY
 assert "miniupnpd_test_failed_start_rollback_policy" in DAEMON_TEST

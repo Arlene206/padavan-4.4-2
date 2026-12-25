@@ -63,14 +63,21 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-The active source slice is DNS Forwarder detached-launch rollback. `dns_forwarder_start_rollback()` previously called `func_stop()` only once; a delayed daemon could appear just after that identity-safe stop had observed ABSENT. It now performs three one-second grace passes, stops any late child through the verified PID/start-time snapshot, and latches UNKNOWN so later ABSENT observations cannot clear uncertainty. The shell lifecycle regression now injects a child immediately after the first stop and a transient UNKNOWN procfs sample that later recovers; the Python source checker protects the control flow.
+MiniUPnP failed-start rollback now uses the generic three-pass detached-daemon grace helper. The exact MiniUPnP atomic-configuration run on SHA 0de0f22c2c5091a12327b820a31df0047a540ec7 still failed after its embedded Python block passed: scripts/check_miniupnpd_lifecycle_lock.py:222 retained a second, stale one-shot stop/presence assertion. This commit corrects that independent checker to validate the actual stop/scan/wait adapters, the 1U/3U grace window, the UNKNOWN-aware gate, and the original errno restoration ordering.
 
-- Parent main SHA: `2a4546749447f2baaf793811d35c81627da56f22`. The full launcher, shell regression, source checker, dev log and handoff checkpoint are prepared as one atomic commit.
-- The preceding MiniUPnP source change is on this parent SHA. Its exact MiniUPnP lifecycle run #51856030244 was IN_PROGRESS at the last poll. DNSMasq grace source was already PASS on exact SHA `f6484d2` (run #51855596121), but this does not validate the new MiniUPnP commit.
-- After this commit, inspect every exact-SHA Actions run, especially DNS Forwarder launch path, and resolve any actual shell or Python contract failure from the failed job log before selecting another task.
-- Next separate caller-backed review after DNS Forwarder: MiniUPnP has already received a source fix; verify its exact SHA checks, then move to independent lifecycle launchers rather than repeating this race review.
-
+- Parent main SHA: 5b33c957dc20cc09098734a4fa7e4afa9eeee7a5. This checker fix, handoff and development log are one atomic commit.
+- Inadyn late-daemon rollback source fix on this exact parent SHA: Inadyn fail-closed lifecycle run #51856670174 PASS; its workflow compiles/runs the shared rollback grace regression and checks callback wiring.
+- MiniUPnP daemon lifecycle signal run #51856670170 PASS; AI handoff docs #51856670146 PASS; workflow-size guard #51856670196 PASS. Process lifecycle inventory #51856670299 and DNSMasq lifecycle #51856670166 were IN_PROGRESS at the last poll; MiniUPnP atomic configuration #51856670157 was queued before this checker correction.
+- Earlier MiniUPnP config run #51856406541 on 0de0f22 FAILED only in this stale script checker after both backend builds, C regressions and embedded integration contract passed. The exact-SHA config workflow should rerun because this script is in its path filter.
+- After this commit, inspect exact-SHA MiniUPnP atomic configuration and all other attached Actions. Do not mark the checker green until its own run passes. The next source follow-up can continue on other caller-backed lifecycle work while unrelated jobs are pending.
 ## Exact-SHA verification
+
+### Inadyn rollback grace source checkpoint 5b33c957dc20cc09098734a4fa7e4afa9eeee7a5
+
+- Inadyn fail-closed lifecycle regression #51856670174: PASS; includes the shared detached-daemon late-child/UNKNOWN C regression and updated production source contract.
+- MiniUPnP daemon lifecycle signal regression #51856670170: PASS; AI handoff documentation #51856670146: PASS; workflow-size guard #51856670196: PASS.
+- Process lifecycle inventory #51856670299 and DNSMasq lifecycle #51856670166 were IN_PROGRESS at the last poll. MiniUPnP atomic configuration #51856670157 was QUEUED. These are not PASS results.
+- The earlier MiniUPnP atomic configuration run #51856406541 on 0de0f22 failed at the second stale source contract; its line-222 correction is committed in the current checkpoint and awaits exact-SHA rerun.
 
 ### Previous main checkpoint `f6484d2ba26abec870b3b8fe371a61a1bcf85b7e`
 
@@ -125,12 +132,11 @@ The active source slice is DNS Forwarder detached-launch rollback. `dns_forwarde
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and its exact SHA. Inspect every Actions run attached to the new commit, especially DNS Forwarder launch path; PENDING is not PASS.
-2. If a job fails, fetch its log and separate shell regression failure from Python source-contract failure. Fix the actual cause and make a new complete atomic commit with expected-SHA non-forced main update.
-3. Confirm the added regression catches a daemon that appears only after the initial successful ABSENT stop and confirms UNKNOWN remains latched even after later ABSENT samples.
-4. Confirm MiniUPnP exact-SHA run #51856030244 for source SHA `2a4546749447f2baaf793811d35c81627da56f22` before using its new rollback-grace change as validated; then continue another distinct lifecycle issue.
+1. Fetch live main and inspect the exact-SHA MiniUPnP atomic configuration publication run triggered by scripts/check_miniupnpd_lifecycle_lock.py. Confirm the stale line-222 contract correction passes; do not rely on the earlier failing run.
+2. Inspect all other runs on that exact SHA. Pending runs can be left while another independent review proceeds; failed runs require their exact job log and a real fix.
+3. Inadyn's late-daemon rollback change on parent SHA 5b33c957dc20cc09098734a4fa7e4afa9eeee7a5 already has exact Inadyn lifecycle PASS #51856670174; do not rework it absent new evidence.
+4. Continue the next distinct caller-backed daemon lifecycle issue after the MiniUPnP checker verifies. Preserve stable ABSENT, UNKNOWN fail-closed behavior and identity-scoped stops.
 5. L3 requires Build XY-C1, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
-
 ## Mandatory handoff checkpoint
 
 At every future handoff, inspect the live repository state and compare it with this file. The checkpoint is mandatory; a document edit is conditional. If the next action and all checkpoint facts remain accurate, do not create a documentation-only commit.
