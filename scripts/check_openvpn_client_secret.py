@@ -547,7 +547,11 @@ ordered(export_key_reader, [
 assert "secret_key = (strcmp(key_sect, \"key\") == 0" in export_key_reader
 assert "(st.st_mode & 0077) != 0" in export_key_reader
 assert "if (skip_head || !seen_end)" in export_key_reader
-ddns_resolver = body(services_ex, "int\nget_ddns_fqdn_status(")
+ddns_resolver_start = services_ex.index("int\\nget_ddns_fqdn_status(")
+ddns_resolver_end = services_ex.index(
+    "/* Preserve the legacy API", ddns_resolver_start
+)
+ddns_resolver = services_ex[ddns_resolver_start:ddns_resolver_end]
 ordered(ddns_resolver, [
     "rc_wan_nvram_copy_snapshot(",
     'get_inadyn_system(ddns_server)',

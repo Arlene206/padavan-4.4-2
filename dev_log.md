@@ -1,3 +1,8 @@
+## 2026-12-24 — Fix DDNS resolver source-check extraction
+
+- Exact SHA `3d11923190e726364f9c4dfd9a2576a893a13cda` OpenVPN regression run `51741952437` / job `159954679106` passed all six sanitizer-backed C policy tests, including the new DDNS FQDN test, and passed the existing OpenVPN source contract. The added DDNS source checker then failed because its generic `body()` helper mistakes the `fields[] = {` array initializer (declared before the function's first statement) for the function's opening brace, so it never examined the actual resolver calls.
+- Changed the checker to slice the resolver from its signature to the following compatibility-wrapper comment. This preserves ordering checks over the complete function, including its array declaration and snapshot/selection calls. No firmware source changed in this follow-up.
+
 ## 2026-12-24 — Tighten DDNS resolver invalid-input tests and workflow filters
 
 - Reviewed the first OpenVPN endpoint patch before treating it as validated. The new host policy now clears a valid destination before rejecting a malformed input tuple; its regression explicitly verifies the distinction between a writable buffer with invalid inputs and a zero-length output.
