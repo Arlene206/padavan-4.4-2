@@ -2096,7 +2096,7 @@ jobs:
           assert "probe_errno == ENODEV || probe_errno == ENXIO" in wan6_policy
           assert "return probe_errno > 0 ? probe_errno : EIO;" in wan6_policy
           assert "test_interface_presence_probe_distinguishes_absence_from_errors" in wan6_test
-          sit_start = body(wan6, "int start_sit_tunnel(")
+          sit_start = body(wan6, "start_sit_tunnel_with_snapshot(")
           sit_start_compact = "".join(sit_start.split())
           assert "wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)" in sit_start_compact
           assert "if(sit_if_exists)" in sit_start_compact
