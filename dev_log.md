@@ -1,3 +1,11 @@
+## 2026-12-25 — Correct IPTV lifecycle preflight source-contract return semantics
+
+- Exact base main SHA: 509dc8dbb086e069056d703dfb8cf8b12aa530e2. WAN DHCP callback run 51837687485 and WAN route status run 51837687481 passed on this SHA after their checker updates; AI handoff run 51837687480 also passed.
+- Firewall Startup run 51837687491 failed in scripts/check_iptv_proxy_lifecycle_lock.py after the IPTV NVRAM status contract and ZeroConf stop contract had both passed. The lifecycle checker expected the helper to return iptv_proxy_bridge_start_status(status, 0) directly, but production code correctly assigns that normalized result to status and returns status after logging any failure.
+- Corrected the source contract to require the config_bridge() call, then the assignment status = iptv_proxy_bridge_start_status(status, 0), then the final return status. This preserves the behavioral assertion and matches the actual helper control flow.
+- Process lifecycle run 51837687533 was still IN_PROGRESS at the last poll on the same base SHA. XY-C1 run 51837250359 for production SHA d957446ed3c2304c0b473d81758d887ab48386e7 also remained IN_PROGRESS; Build/TRX/upload not confirmed.
+- This follow-up changes one Python checker and session records only; no production C changed. No local compile, firmware build or hardware test is claimed; L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Align IPTV startup checkers with verified bridge preflight
 
 - Exact base main SHA: d957446ed3c2304c0b473d81758d887ab48386e7. WAN DHCP run 51837250406 (job 160259531195), Firewall Startup run 51837250369 (job 160259531218), Process lifecycle run 51837250426 (job 160259531677) and WAN route run 51837250346 (job 160259531248) each failed at stale checker expectations introduced by the production bridge-preflight change.

@@ -136,8 +136,13 @@ ordered(preflight_compact,
         "iptv_proxy_bridge_start_status(0,lan_interface_readiness_status())",
         "get_ap_mode_status(&is_ap_mode)",
         "iptv_proxy_bridge_start_status(status,0)",
-        "config_bridge(is_ap_mode)",
-        "returniptv_proxy_bridge_start_status(status,0)")
+        "config_bridge(is_ap_mode)")
+config_bridge_status = preflight_compact.index("status=config_bridge(is_ap_mode);")
+bridge_config_gate = preflight_compact.index(
+    "status=iptv_proxy_bridge_start_status(status,0);", config_bridge_status
+)
+assert config_bridge_status < bridge_config_gate
+assert preflight_compact.rindex("returnstatus;") > bridge_config_gate
 assert "LAN interface readiness is not confirmed" in preflight
 assert "AP/router mode cannot be verified" in preflight
 assert "LAN bridge configuration is incomplete" in preflight
