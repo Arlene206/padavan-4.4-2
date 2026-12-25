@@ -2388,18 +2388,18 @@ int dhcp6c_main(int argc, char **argv)
 	dns6_auto = callback_snapshot.dns6_auto;
 
 	if (lan6_auto) {
-			lan_addr_status = wan6_identity_publish_lan_addr6(
-				wan6_lookup_lan_addr6_status,
-				wan6_publish_lan_addr6_status,
-				NULL, addr6s, sizeof(addr6s));
-			if (lan_addr_status != 0) {
-				saved_errno = lan_addr_status;
-				callback_status = -1;
-				logmessage("DHCPv6 WAN Client",
-					   "cannot read or publish automatic LAN address state (status=%d)",
-					   lan_addr_status);
-			}
+		lan_addr_status = wan6_identity_publish_lan_addr6(
+			wan6_lookup_lan_addr6_status,
+			wan6_publish_lan_addr6_status,
+			NULL, addr6s, sizeof(addr6s));
+		if (lan_addr_status != 0) {
+			saved_errno = lan_addr_status;
+			callback_status = -1;
+			logmessage("DHCPv6 WAN Client",
+				   "cannot read or publish automatic LAN address state (status=%d)",
+				   lan_addr_status);
 		}
+	}
 
 	if (dns6_auto) {
 		dns6_new = getenv("new_domain_name_servers");
