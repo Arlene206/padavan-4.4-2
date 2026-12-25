@@ -208,6 +208,15 @@ require(
     "static IPv4 input must reject leading-zero octal aliases before old firewall policy is changed",
 )
 require(
+    "mwan_uint_normalize()" in DETECT
+    and 'if_value="$(mwan_uint_normalize "$if_value" 3)"' in DETECT
+    and 'if [ "$if_value" -lt 1 ] || [ "$if_value" -gt "$PPP_COUNT" ]; then' in DETECT
+    and "PPPoE-MWAN normalizes zero-padded static peer indexes to the generated fwmark: PASS" in DETECT_TEST
+    and "PPPoE-MWAN rejects zero-based static peer indexes before policy cleanup: PASS" in DETECT_TEST
+    and "PPPoE-MWAN rejects unconfigured static peer indexes before policy cleanup: PASS" in DETECT_TEST,
+    "static PPPoE-MWAN client indexes must be canonical 1-based references to a configured PPP peer",
+)
+require(
     "mwan_ipv4_mask_from_ifconfig()" in DETECT
     and "mwan_ipv4_prefix_from_netmask()" in DETECT
     and 'lanmask=$(mwan_ipv4_mask_from_ifconfig "$bridge")' in DETECT

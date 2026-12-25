@@ -39,6 +39,15 @@ mwan_uint_max_valid() {
 	local value="$1" max="$2"
 	mwan_uint_valid "$value" && [ "${#value}" -le 3 ] && [ "$((10#$value))" -le "$max" ]
 }
+mwan_uint_normalize() {
+	local value="$1" maxlen="$2"
+	mwan_uint_valid "$value" && [ "${#value}" -le "$maxlen" ] || return 1
+	while [ "${value#0}" != "$value" ]; do
+		value="${value#0}"
+	done
+	[ -n "$value" ] || value=0
+	printf '%s\n' "$value"
+}
 mwan_ipv4_valid() {
 	local address="$1" octet
 	local -a octets
@@ -284,7 +293,13 @@ if [ "$rulesenable" -ne 0 ]; then
 		if ip_value=$(nvram get_checked "$ipname"); then :; else mwan_die "$?" "cannot read $ipname"; fi
 		if if_value=$(nvram get_checked "$ifname"); then :; else mwan_die "$?" "cannot read $ifname"; fi
 		mwan_ipv4_valid "$ip_value" || mwan_die 2 "invalid $ipname value: $ip_value"
-		mwan_uint_max_valid "$if_value" 255 || mwan_die 2 "invalid $ifname value: $if_value"
+		if if_value="$(mwan_uint_normalize "$if_value" 3)"; then :; else
+			mwan_die 2 "invalid $ifname value"
+		fi
+		# Static-client indexes are 1-based and must map to a configured peer rule.
+		if [ "$if_value" -lt 1 ] || [ "$if_value" -gt "$PPP_COUNT" ]; then
+			mwan_die 2 "$ifname value is outside 1..$PPP_COUNT: $if_value"
+		fi
 		STATIC_IPS[i]="$ip_value"
 		STATIC_INTERFACES[i]="$if_value"
 	done
