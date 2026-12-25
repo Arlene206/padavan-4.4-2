@@ -1,3 +1,44 @@
+# SESSION HANDOFF — 2026-12-25 (latest checkpoint: xl2tpd input hardening)
+
+> This checkpoint supersedes older status notes below. The startup protocol and backup-branch inspection have already been completed once in this work session; do not repeat the full recovery/audit unless a concrete inconsistency appears.
+
+## Current Git state
+
+- Repository: `Arlene206/padavan-4.4-2`
+- `main` at this checkpoint: `5963852ed2b9776f6466a726ec1972cfacf3cf30`
+- The protected backup branch `backup/pre-plugin-overhaul-2026-11-14` remains untouched. Do not write to it, reset it, or use force-push.
+- All commits in this session were created as complete Git trees and moved to `main` with `force:false` and `expected_sha`; no force update was used.
+
+## Implemented work in this segment
+
+- `13ef1671d86bc116abee930128d30d12dc47873f`: corrected the xl2tpd LNS source-checker's compact `fopen()` token.
+- `353ec7b322e0ed365b8bbac9b0ce15eb560f418f` and `6c5ffc9753195838516b97fc259f42c6506fa347`: bounded fixed-size xl2tpd string copies, then corrected two diagnostic newline escapes.
+- `b42df7e971743fa8e2d57bfd4a3854b06c4fb564`, `f39c96449a7a60478499e5442dac8de51c8e4bba`, and `84a10267e7f21448bc9b9549e9b164cbfb9631c9`: aligned VPN/PPP source contracts with the shared L2TP restore policy and ensured its checker triggers WAN route CI.
+- `8540ea4fa7964ae78ebee5ebce038d11b3472ca0` plus `034237298b1b2c2304c2bade054c78432552d291`: hardened xl2tpd auth/LNS/LAC fixed fields; removed the stack overflow and one-past-end read in abbreviated IPv4 range expansion; added sanitizer tests; then corrected the negative test fixture (`10` has no separator, unlike valid `10.2-9`).
+- `a21144832f6e739bf3389d31f3de987490f16ef4` plus `b049525407d5268ce8dc212191964c5a5abc1022`: added a bounded physical config-line reader for `parse_config()`, rejecting embedded NUL bytes and oversized option lines while still allowing long trailing comments. The second commit corrected the leading-NUL regression assertion to check the terminator at index 1.
+- `5963852ed2b9776f6466a726ec1972cfacf3cf30`: routed `read_default_lns_config()` through the same bounded reader so live LNS reload cannot bypass the input contract.
+
+The shared line reader consumes a whole malformed physical line before returning an error, preventing the tail from being parsed as another option. Both config parsing paths reject NUL and oversized option text. Long comments remain accepted only when the semicolon is within the stored prefix; a later semicolon cannot disguise an oversized option.
+
+## Verification at last check
+
+- Local GNU89 `-Wall -Wextra -Werror` ASan/UBSan host regression for config-line framing: PASS (normal and final unterminated lines, capacity boundary, leading/middle NUL, overlong-line drain, long comment, late-comment overflow, invalid arguments).
+- The bounded string-copy and IPv4 range helper regressions also passed local GNU89/ASan/UBSan checks; the IPv4 invalid-prefix fixture was corrected before the final PASS.
+- Exact-head VPN server lifecycle run `51784817871` for `5963852...`: PASS; its `Compile and run xl2tpd config-line framing regression` step passed.
+- Exact-head process-lifecycle and AI handoff documentation checks for `5963852...`: PASS.
+- Exact-head XY-C1 firmware validation run `51784817992`: IN_PROGRESS at last poll. The `Build XY-C1`, TRX verification and artifact upload steps had not completed; do not claim a firmware build or TRX PASS until those steps finish.
+- Exact-head NVRAM transaction-boundary run `51784817813`: IN_PROGRESS at last poll.
+- Physical-router runtime/L4 validation has not been performed; do not infer it from host tests or GitHub Actions.
+
+## First task for the next developer
+
+Poll the exact `5963852ed2b9776f6466a726ec1972cfacf3cf30` Actions runs, prioritizing XY-C1 run `51784817992` and NVRAM run `51784817813`. For XY-C1, verify the actual build, TRX output and artifact-upload steps; inspect failed job logs if any step fails. Continue other independent source work while long-running jobs remain pending. After this handoff commit, inspect its own exact-SHA AI handoff/docs workflow as well.
+
+Do not redo the completed startup audit or ask the user what to do next. After CI is resolved, continue focused xl2tpd/VPN caller review and make only evidence-backed, atomic source/test commits.
+
+---
+
+## Archived checkpoint notes
 # SESSION HANDOFF — 2026-12-25 (latest checkpoint)
 
 ## Execution rules

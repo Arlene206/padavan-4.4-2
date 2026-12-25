@@ -1,3 +1,9 @@
+## 2026-12-25 — Handoff checkpoint: xl2tpd input hardening
+
+- Main checkpoint before this documentation commit: `5963852ed2b9776f6466a726ec1972cfacf3cf30`.
+- Both xl2tpd config parsers now use the shared bounded physical-line reader. Local GNU89 ASan/UBSan line-framing regression passed; the exact-head VPN lifecycle Action also passed, including the new line-framing test.
+- Exact-head XY-C1 firmware run `51784817992` and NVRAM boundary run `51784817813` were still in progress at the last poll. The handoff identifies these as the next verification items; no TRX or physical-router L4 pass is claimed.
+
 ## 2026-12-25 — Use bounded physical-line framing for live LNS reloads
 
 - Follow-up caller audit found the live default-LNS reload parser still had a second, independent `fgets()` loop. It rejected some overlong fragments but silently skipped leading-NUL lines and accepted embedded NULs, so the initial config parser and runtime reload path did not enforce the same input contract.
