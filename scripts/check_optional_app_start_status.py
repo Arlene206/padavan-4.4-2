@@ -14,6 +14,7 @@ PROCESS_LIFECYCLE_TEST = ROOT / "trunk/user/shared/tests/process_lifecycle.sh"
 SHARED_MAKEFILE = ROOT / "trunk/user/shared/Makefile"
 VLM_SCRIPT = ROOT / "trunk/user/vlmcsd/vlmcsd.sh"
 RC_SERVICES_SOURCE = ROOT / "trunk/user/rc/src/services.c"
+SHADOWSOCKS_SCRIPT = ROOT / "trunk/user/shadowsocks/scripts/shadowsocks.sh"
 OPTIONAL_DAEMON_POLICY = ROOT / "trunk/user/rc/src/optional_daemon_policy.h"
 RC_SOURCE = ROOT / "trunk/user/rc/src/rc.c"
 IAPPD_SCRIPT = ROOT / "trunk/user/ralinkiappd/iappd.sh"
@@ -828,8 +829,33 @@ def check_rc_optional_daemon_enable_reads():
             assert token not in restart_body
 
 
+    ss_script = SHADOWSOCKS_SCRIPT.read_text()
+    ss_start = extract_c_function_body(services, "start_ss(void)")
+    ss_restore_start = extract_c_function_body(services, "start_ss_for_firmware_restore(void)")
+    ss_stop = extract_c_function_body(services, "stop_ss(void)")
+    ss_restart = extract_c_function_body(services, "restart_ss(void)")
+    ss_start_compact = "".join(ss_start.split())
+    ss_restore_compact = "".join(ss_restore_start.split())
+    ss_stop_compact = "".join(ss_stop.split())
+    ss_restart_compact = "".join(ss_restart.split())
+    assert 'returneval("/usr/bin/shadowsocks.sh","start");' in ss_start_compact
+    assert 'returneval("/usr/bin/shadowsocks.sh","start-for-firmware-restore");' in ss_restore_compact
+    assert 'returneval("/usr/bin/shadowsocks.sh","stop");' in ss_stop_compact
+    assert 'returneval("/usr/bin/shadowsocks.sh","restart");' in ss_restart_compact
+    assert "service_enabled_mode_status(" not in ss_start_compact
+    assert "service_enabled_mode_status(" not in ss_restore_compact
+    assert "service_enabled_mode_status(" not in ss_restart_compact
+    assert "start_ss_with_mode" not in services
+    assert "stop_ss()" not in ss_restart_compact
+
+    selector_start = ss_script.index("ss_load_enabled_selector() {")
+    selector_end = ss_script.index("\n}", selector_start) + 2
+    selector = ss_script[selector_start:selector_end]
+    assert "nvram get_checked ss_enable" in selector
+    assert "''|0|1" in selector
+    assert "return 22" in selector
+
     for name, service_name, key, mode_var, stop_name, start_helper in (
-        ("ss", "Shadowsocks", "ss_enable", "ss_enable", "stop_ss()", "start_ss_with_mode(ss_enable)"),
         ("ss_tunnel", "Shadowsocks tunnel", "ss-tunnel_enable", "ss_tunnel_mode",
          "stop_ss_tunnel()", "start_ss_tunnel_with_mode(ss_tunnel_mode)"),
     ):

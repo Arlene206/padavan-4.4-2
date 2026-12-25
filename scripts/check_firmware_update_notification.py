@@ -154,9 +154,14 @@ assert "start_ss_for_firmware_restore()" in shadowsocks_starter
 assert "firmware_update_shadowsocks_process_presence" in shadowsocks_starter
 checked_restore_start = block(services_source, "start_ss_for_firmware_restore(void)")
 checked_restore_start_compact = "".join(checked_restore_start.split())
-assert 'service_enabled_mode_status("Shadowsocks","ss_enable",&ss_enable)' in checked_restore_start_compact
-assert "if(ss_enable!=1)" in checked_restore_start_compact
 assert 'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore")' in checked_restore_start_compact
+assert "service_enabled_mode_status(" not in checked_restore_start_compact
+assert "if(ss_enable!=1)" not in checked_restore_start_compact
+checked_selector = block(shadowsocks_source, "ss_load_enabled_selector()")
+checked_selector_compact = "".join(checked_selector.split())
+assert "nvramget_checkedss_enable" in checked_selector_compact
+assert "return22" in checked_selector_compact
+assert "''|0|1" in checked_selector_compact
 assert "start_ss_for_firmware_restore(void)" in rc_header
 shadowsocks_restore_wrapper = block(shadowsocks_source, "ssp_start_for_firmware_restore()")
 assert 'start_status=$?' in shadowsocks_restore_wrapper
