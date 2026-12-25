@@ -1658,14 +1658,32 @@ restart_vpn_server(void)
 		errno = saved_errno;
 		return -1;
 	}
-	if (!should_run_router_service)
-		return stop_vpn_server();
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
 		saved_errno = errno ? errno : EIO;
 		logmessage(VPNS_LOG_NAME, "cannot lock VPN server lifecycle for restart (errno=%d)", saved_errno);
 		errno = saved_errno;
 		return -1;
+	}
+
+	if (!should_run_router_service) {
+		restart_status = vpn_server_stop_with_shared_restore_locked(
+			"after AP-mode restart rejection");
+		if (restart_status != 0)
+			saved_errno = errno > 0 ? errno : EIO;
+		release_status = vpn_server_lifecycle_lock_release(lock_fd);
+		if (release_status != 0) {
+			release_errno = errno ? errno : EIO;
+			logmessage(VPNS_LOG_NAME,
+				   "cannot release VPN server lifecycle lock after AP-mode stop (errno=%d)",
+				   release_errno);
+			if (restart_status == 0)
+				saved_errno = release_errno;
+		}
+		if (saved_errno != 0)
+			errno = saved_errno;
+		return vpn_server_restart_first_error(
+			restart_status, release_status == 0 ? 0 : -1);
 	}
 
 	xl2tpd_stop_attempted_vpns = 0;

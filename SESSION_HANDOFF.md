@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (runtime remote VPN listener containment)
+# SESSION HANDOFF — 2026-12-25 (VPN listener runtime containment)
 
 ## Cross-session execution mandate
 
@@ -7,16 +7,15 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; base SHA for this source slice: `888057691a6336a033b3c28c26a4300751d3154a`; resulting commit is THIS COMMIT.
+- Active branch: `main`; base SHA for this atomic repair: `f19253418b79c8e01827fd935e78fc1bb2ba85d6`; resulting commit is THIS COMMIT.
 - Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, merge from, or delete it.
-- Startup recovery and branch/PR inventory were completed once earlier in this conversation. Do not repeat broad audit without new drift evidence.
+- Startup recovery and branch inventory were already completed once; do not repeat broad audit without new drift evidence.
 
 ## Active task
 
-- Runtime security gap: protected-listener revocation stopped administrative services but omitted VPN Server and WireGuard. WireGuard direct start/restart bypassed common remote authorization; VPN Server AP/disabled/reapply paths could preserve or relaunch stale remote listeners.
-- THIS COMMIT adds immutable-boot + current-router-mode + current-core-firewall authorization for remote VPN listeners, revokes VPN Server/WireGuard on denial, guards WireGuard start/restart and VPN Server start/reapply, and ensures VPN Server AP/disabled start/restart/reapply paths tear down stale listener state.
-- Added GNU89 policy truth-table tests and a Python source-integration checker wired into Firewall Startup push/pull_request workflows. Exact-head Actions for THIS COMMIT are the immediate next verification boundary.
-- Main advanced from `bb62e719ce9f11c083e7f150e08f9c0e40595c00` to `888057691a6336a033b3c28c26a4300751d3154a` with a fast-forward process-checker/handoff repair; those changes are preserved.
+- Runtime VPN authorization/revocation changes from `f19253418b79c8e01827fd935e78fc1bb2ba85d6` were caught by exact-head VPN lifecycle run `51818675188`, job `160200264429`, step 40: the AP-mode restart path called public `stop_vpn_server()` before taking the lifecycle lock. This violated the private non-recursive helper contract.
+- THIS COMMIT acquires the VPN lifecycle lock before AP-mode teardown and calls `vpn_server_stop_with_shared_restore_locked()`; stop errno and lock-release errors are preserved. The source-integration checker asserts lock-before-stop and stop-before-release and rejects public start/stop wrappers inside restart.
+- Next verify exact-head VPN lifecycle plus Firewall Startup's GNU89 policy unit and remote-service integration checker. Other workflows can proceed independently while pending.
 
 ## Completed source slice
 
@@ -27,18 +26,18 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- Base SHA `bb62e719ce9f11c083e7f150e08f9c0e40595c00`: Firewall Startup `51817566061` PASS; Process lifecycle `51817565888` failed only at a stale WAN auth checker assertion; XY-C1 Firmware `51817565918` was still IN_PROGRESS at its Build step.
-- Process checker repair SHA `888057691a6336a033b3c28c26a4300751d3154a`: Process inventory/lifecycle run `51818212468` was IN_PROGRESS at the last poll. This repairs the checker failure but is not the production-source L3 boundary.
-- PPPoE token-checker SHA `a5582be446ac353a892052a457409d87d19de978`: Firewall Startup `51816499575`, USB modem `51816499508`, AI docs `51816499665`, WAN route `51816499657`, WAN DHCP `51816499647`, 802.1x `51816499706`, HTTPD auth `51816499515`, and Process lifecycle `51816499569` passed; XY-C1 `51816499562` was still in progress at last poll.
-- Production L3 for later PPPoE/WAN-auth changes remains unverified until Build, TRX verification and artifact upload pass on one exact production SHA. Prior unrelated L3 evidence applies only to `ad98e691414f32d92007b0e7bc2c6fb87741e26f`, artifact `17858549356`, SHA-256 `17a1d0d45dd429e2cd9926c45acb6c60726df6ad6e167b8da32f75933959a875`.
-- Physical router testing was not performed; L4 remains NOT VERIFIED. No local checkout/tests were available in this environment.
+- Base SHA `f19253418b79c8e01827fd935e78fc1bb2ba85d6`: VPN server lifecycle run `51818675188` FAIL (job `160200264429`, step 40) due to the pre-lock public stop call; THIS COMMIT fixes that path.
+- Base SHA `f19253418b79c8e01827fd935e78fc1bb2ba85d6` exact push runs for Firewall Startup `51818675881` and XY-C1 Firmware `51818675868` were queued; WireGuard lifecycle `51818675774` was in progress; Process lifecycle `51818675564` was queued. Query final outcomes.
+- Base SHA earlier `bb62e719ce9f11c083e7f150e08f9c0e40595c00`: Firewall Startup `51817566061` PASS; Process lifecycle `51817565888` was superseded by checker repair; XY-C1 `51817565918` was pending at last record.
+- Production L3 for later PPPoE/WAN-auth changes remains unverified until Build, TRX verification and artifact upload all pass on one exact production SHA. Prior unrelated L3 evidence applies only to `ad98e691414f32d92007b0e7bc2c6fb87741e26f`, artifact `17858549356`, SHA-256 `17a1d0d45dd429e2cd9926c45acb6c60726df6ad6e167b8da32f75933959a875`.
+- Physical router testing was not performed; L4 remains NOT VERIFIED. No local checkout/tests were available.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact `push` Actions for THIS COMMIT. Confirm the GNU89 firewall policy regression and `scripts/check_firewall_remote_service_revocation.py` pass; inspect logs and fix any demonstrated failure.
-2. Poll Process lifecycle run `51818212468` on base `888057691a6336a033b3c28c26a4300751d3154a` and XY-C1 run `51817565918` on `bb62e719...`; inspect the exact Build/TRX/artifact boundary. L3 requires all firmware stages on one exact production SHA.
-3. Review other remote service paths (especially ZeroTier and optional remote proxies) for proven start/revocation bypasses, with caller-backed regression coverage only.
-4. Continue the highest remaining P1 roadmap task while unrelated checks are pending. Keep hardware L4 NOT VERIFIED until physical testing; never touch the protected backup.
+1. Fetch live `main` and exact push Actions for THIS COMMIT. VPN server lifecycle must pass the non-recursive-helper checker; Firewall Startup must pass the GNU89 policy unit and remote VPN integration checker. Inspect and fix any real failure.
+2. Poll base SHA runs `51818675881` (Firewall Startup), `51818675868` (XY-C1), `51818675774` (WireGuard lifecycle), and `51818675564` (Process lifecycle); do not treat base results as this commit's results.
+3. Inspect XY-C1 Build/TRX/artifact status on the exact production SHA; L3 requires all stages to pass on one SHA.
+4. Continue remaining P1 roadmap work while unrelated Actions are pending. Preserve L4 as NOT VERIFIED; never touch the protected backup.
 
 ## Stop conditions
 

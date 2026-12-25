@@ -1,3 +1,10 @@
+## 2026-12-25 — Keep AP-mode VPN stop inside the lifecycle lock
+
+- Base SHA: `f19253418b79c8e01827fd935e78fc1bb2ba85d6`. Exact-head VPN server lifecycle run `51818675188`, job `160200264429`, step 40 failed in `scripts/check_vpn_server_lifecycle.py`: `restart_vpn_server()` called public `stop_vpn_server()` on the AP-mode path before taking its lifecycle lock, violating the non-recursive serialized-helper contract.
+- Moved AP-mode stop into the acquired VPN lifecycle lock and use `vpn_server_stop_with_shared_restore_locked()` so teardown and shared xl2tpd restoration remain atomic. Lock-release and stop errors preserve the first errno and return status.
+- Updated `check_firewall_remote_service_revocation.py` to assert AP-mode restart uses the private locked helper after lock acquisition and releases the lock afterward; public start/stop wrappers are rejected inside restart.
+- Previous exact-head Firewall Startup, WAN route, WAN DHCP and unrelated checks on `f19253418b79c8e01827fd935e78fc1bb2ba85d6` were still queued/in progress at the last poll; this repair is pending exact-head Actions. No local checkout/compiler was available, so local tests were not run. Firmware L3 and hardware L4 remain unverified.
+
 ## 2026-12-25 — Revoke VPN endpoints after runtime firewall/AP authorization loss
 
 - Base SHA: `888057691a6336a033b3c28c26a4300751d3154a`. Runtime protected-listener revocation stopped administrative services but omitted VPN Server and WireGuard. WireGuard direct start/restart bypassed the common remote boot gate. VPN Server start/restart/reapply paths could return without stopping stale listeners in AP/denied states, and the OpenVPN reapply path could restart independently of the shared authorization check.

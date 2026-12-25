@@ -91,7 +91,14 @@ assert 'vpn_server_stop_with_shared_restore_locked("afterAP-modestartrejection")
 assert 'vpn_server_stop_with_shared_restore_locked("afterremoteVPNauthorizationrejection")' in vpn_start
 
 vpn_restart = compact(body(VPN, "restart_vpn_server(void)"))
-assert "if(!should_run_router_service)returnstop_vpn_server();" in vpn_restart
+ap_stop_call = 'vpn_server_stop_with_shared_restore_locked("afterAP-moderestartrejection")'
+assert ap_stop_call in vpn_restart
+assert "vpn_server_lifecycle_lock_acquire()" in vpn_restart
+assert "vpn_server_lifecycle_lock_release(lock_fd)" in vpn_restart
+assert vpn_restart.index("vpn_server_lifecycle_lock_acquire()") < vpn_restart.index(ap_stop_call)
+assert vpn_restart.index(ap_stop_call) < vpn_restart.index("vpn_server_lifecycle_lock_release(lock_fd)")
+assert "stop_vpn_server()" not in vpn_restart
+assert "start_vpn_server()" not in vpn_restart
 
 vpn_reapply = compact(body(VPN, "reapply_vpn_server_locked(void)"))
 assert 'vpn_server_stop_with_shared_restore_locked("afterdisabledVPNreapply")' in vpn_reapply
