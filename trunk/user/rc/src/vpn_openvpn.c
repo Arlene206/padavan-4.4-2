@@ -2316,7 +2316,8 @@ on_client_ifup(void)
 {
 #define ENV_SCAN_MAX 20
 	int i, i_dns = 0, i_wins = 0, i_dom = 0, vpnc_pdns;
-	int status = 0, write_status, dns_status, api_result, read_errno;
+	int status = 0, write_status, dns_status, refresh_status;
+	int api_result, read_errno;
 	int pdns_status;
 	char *pdns_value = NULL;
 	char buf[256], foption[32], fvalue[128], domain[128], *value;
@@ -2396,9 +2397,15 @@ on_client_ifup(void)
 	if (pdns_status == 0) {
 		dns_status = vpn_client_nvram_set_temp_status(NULL, "vpnc_dns_t", buf);
 		status = route_status_accumulate(status, dns_status);
-		if (dns_status == 0)
-			refresh_resolvconf_nonfatal("OpenVPN client DNS update", 0);
-		else
+		if (dns_status == 0) {
+			refresh_status = refresh_resolvconf_nonfatal(
+				"OpenVPN client DNS update", 0);
+			status = route_status_accumulate(status, refresh_status);
+			if (refresh_status != 0)
+				logmessage(CLIENT_LOG_NAME,
+					   "OpenVPN client DNS resolver reconciliation failed (status=%d)",
+					   refresh_status);
+		} else
 			logmessage(CLIENT_LOG_NAME,
 				   "cannot publish OpenVPN client DNS snapshot (status=%d)",
 				   dns_status);

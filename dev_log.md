@@ -1,3 +1,9 @@
+## 2026-12-25 — Propagate OpenVPN client DNS resolver refresh failures
+
+- `on_client_ifup()` stored the pushed DNS snapshot but ignored the return from `refresh_resolvconf_nonfatal("OpenVPN client DNS update", 0)`, allowing the callback to report success after resolver/DNSMasq publication failed.
+- The callback now accumulates the refresh status after a successful NVRAM write and logs failures without overwriting an earlier error.
+- Added a source-order regression to the VPN server lifecycle checker. The adjacent checker NameError was corrected in `107e111a5f5d47527ef743c45ea34e0adfbf22e7`.
+
 ## 2026-12-25 — Align VPN DNS cleanup contract after resolver-retry change
 
 - The VPN restore source checker had two independent stale contracts. The first expected the old `else if` branch and was repaired in `a451247035c3fcd0342ce8199e7b37c6253f3a22`; its exact HTTPD, workflow-size and AI handoff runs passed.

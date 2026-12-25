@@ -1497,6 +1497,21 @@ resolver_refresh = body(net_wan,
     "int\nrefresh_resolvconf_nonfatal(const char *reason, int is_first_run)")
 resolver_refresh_no_notify = body(net_wan,
     "int\nrefresh_resolvconf_nonfatal_no_notify(const char *reason, int is_first_run)")
+client_openvpn_ifup = body(vpn_openvpn, "on_client_ifup(void)")
+ordered(client_openvpn_ifup, [
+    'dns_status = vpn_client_nvram_set_temp_status(NULL, "vpnc_dns_t", buf);',
+    "status = route_status_accumulate(status, dns_status);",
+    "if (dns_status == 0) {",
+    "refresh_status = refresh_resolvconf_nonfatal(",
+    '"OpenVPN client DNS update", 0);',
+    "status = route_status_accumulate(status, refresh_status);",
+    "if (refresh_status != 0)",
+    '"OpenVPN client DNS resolver reconciliation failed (status=%d)"'
+], "OpenVPN client up callback must surface resolver refresh failures")
+require("refresh_status = refresh_resolvconf_nonfatal(" in client_openvpn_ifup and
+        "status = route_status_accumulate(status, refresh_status);" in client_openvpn_ifup,
+        "OpenVPN client DNS refresh result must be returned to the callback caller")
+
 client_restore_dns = body(vpn_client, "int\nrestore_dns_from_vpnc(void)")
 require("int  refresh_resolvconf_nonfatal(" in rc_header and
         "int  refresh_resolvconf_nonfatal_no_notify(" in rc_header and

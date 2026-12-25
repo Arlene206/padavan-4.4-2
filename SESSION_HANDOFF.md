@@ -1,39 +1,41 @@
 # SESSION HANDOFF — 2026-12-25 (latest checkpoint)
 
-## Cross-session execution mandate
+## Execution rules
 
-Continue the same repository engineering task across chats. Recover live refs and startup protocol once per session, then implement caller-backed defects. Use complete Git blobs, one tree and one atomic commit per logical slice; advance `main` only with a non-forced `expected_sha`. Pending Actions do not block independent work. Never alter the frozen backup, force-push, or create branches/PRs.
+Continue the same cross-chat engineering task. Startup protocol and protected branch state were restored this session; do not repeat completed audits. Fix caller-backed source defects, add regression checks, validate, and commit one logical slice using complete blobs → one tree → one commit. Update `main` only with non-forced `expected_sha`. Never alter the frozen backup, force-push, or create branches/PRs. Pending CI must not block independent work.
 
-## Current repository state
+## Live state
 
-- Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
-- This checker repair is based on live `main` parent `a451247035c3fcd0342ce8199e7b37c6253f3a22`. Re-read the live head before any future write.
+- Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
+- Parent for this OpenVPN callback slice: `107e111a5f5d47527ef743c45ea34e0adfbf22e7`. Re-fetch live `main` before any later write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup protocol was restored once this session. Do not repeat completed PPPoE parser/no-peer, DNSMasq/firewall EINTR, NVRAM open, detect-link, or DHCPv6 DNS resolver work.
+- Startup protocol has been restored once in this session.
 
-## Completed source slices in this continuation
+## Completed source work and exact CI results
 
-- `2cd2886240df4c03878fc0b691c78e1a5ba66f7e`: fixed the NVRAM transaction checker false positive that mistook `nvram_device_open(PATH_DEV_NVRAM)` for a raw `open(PATH_DEV_NVRAM)`. Exact NVRAM audit `51771450224` and HTTPD `51771450290` PASS on this SHA.
-- `30a642c81f86fc556793f6c309224908be84dfae`: fixed VPN client DNS cleanup so an empty marker left by a previous failed resolver publication still triggers reconciliation on the next stop. Read/clear failures fail closed; domain cleanup is independent. Exact GNU89/ASan/UBSan DNS restore policy run `51772033850` PASS on this SHA.
-- `5f9381ae8ff2c73a92d0ee5c0376bdee36e24ed3`: DHCPv6 successful unchanged DNS leases now retry resolver reconciliation, recovering from earlier resolver publication/reload failure. Exact DNS validation `51772358095`, DHCPv6 IA retry `51772358202`, native IPv6 route rollback `51772358134`, Process inventory `51772358181`, AP/router `51772358051`, 6rd `51772358146`, DHCPv6 config `51772358129`, NVRAM `51772358094`, WAN route `51772358089`, and WAN DHCP `51772358084` all PASS on this SHA.
-- `a451247035c3fcd0342ce8199e7b37c6253f3a22`: aligned the HTTPD embedded DNSMasq source contract and primary VPN client source-order contract with the new VPN/DHCPv6 reconciliation paths. HTTPD `51772635542`, workflow-size `51772635663`, and AI handoff `51772635532` PASS on this exact SHA. VPN server lifecycle `51772635543` failed only because a *second* checker assertion still expected the old domain-cleanup ordering; the runtime regression steps preceding that Python source contract passed. This follow-up updates that remaining assertion to check actual snapshot-read → resolver reconciliation → independent domain cleanup → final error publication ordering.
-- PPPoE iproute2 `proto <name>` policy-rule recognition and no-peer cleanup are complete; do not reopen without new reproducible evidence.
+- `2cd2886240df4c03878fc0b691c78e1a5ba66f7e`: NVRAM transaction checker no longer mistakes `nvram_device_open(PATH_DEV_NVRAM)` for raw `open()`; NVRAM audit `51771450224` and HTTPD `51771450290` PASS.
+- `30a642c81f86fc556793f6c309224908be84dfae`: VPN client DNS restore retries resolver reconciliation after a prior marker clear/reload failure; GNU89/ASan/UBSan `51772033850` PASS.
+- `5f9381ae8ff2c73a92d0ee5c0376bdee36e24ed3`: DHCPv6 renew retries resolver reconciliation on unchanged accepted DNS leases; exact suites `51772358095`, `51772358202`, `51772358134`, `51772358181`, `51772358051`, `51772358146`, `51772358129`, `51772358094`, `51772358089`, `51772358084` PASS.
+- `a451247035c3fcd0342ce8199e7b37c6253f3a22`: updated the HTTPD/VPN restore source contracts; HTTPD `51772635542`, workflow-size `51772635663`, and AI handoff `51772635532` PASS.
+- `d299219b6a13653f8e849286c5b6932c54a6bd95`: updated secondary VPN DNS/domain cleanup assertion; AI handoff `51772929304`, HTTPD `51772929346`, 802.1x `51772929335`, and six MiniUPnP regressions PASS.
+- `94f75788bbe51c1a0b371ddbf64c037a4524b95f`: VPN restore ordering contract updated; HTTPD `51773081953` PASS. VPN lifecycle failed from an undefined checker variable.
+- `9a359eb34101006c925dee6c4176fa35242e65fc`: retry resolver refresh on unchanged DHCP renew; numerous WAN/RC suites PASS. VPN lifecycle `51773270560` failed solely on undefined `header` in `scripts/check_vpn_server_lifecycle.py`; detached-daemon regression preceding the source checker passed.
+- `107e111a5f5d47527ef743c45ea34e0adfbf22e7`: fixed that checker NameError by reading `vpn_client_nvram_policy.h` directly. Its VPN server lifecycle run `51773539842` and HTTPD `51773539825` were QUEUED at the last poll.
+- Earlier exact XY-C1 `cea7395` run `51770587722` passed Build, TRX verification and artifact upload (L3 applies only to that SHA). XY-C1 runs `51772358191` (`5f9381a`) and `51773270525` (`9a359eb`) were still pending/in progress when last polled. Physical-router L4 remains unverified.
 
-## Firmware and hardware evidence
+## New caller-backed defect in this slice
 
-- Older exact source `cea73952275b761bddb9286551908d5ebf5bbb88` passed XY-C1 run `51770587722` Build, TRX verification and artifact upload. L3 is verified for `cea7395` only.
-- XY-C1 run `51772358191` on production source `5f9381a` was still in progress at the last poll. Do not transfer the older L3 claim to it; check its final Build/TRX/artifact steps.
-- Physical-router L4 remains NOT VERIFIED. No local firmware build or on-device validation was performed in this continuation.
+`vpn_openvpn.c:on_client_ifup()` saved the pushed DNS snapshot but discarded the return from `refresh_resolvconf_nonfatal("OpenVPN client DNS update", 0)`. The OpenVPN up callback therefore could return success after resolver/DNSMasq publication failed. This slice propagates that refresh result into the callback return status, logs it, and adds a source-order regression to the VPN lifecycle checker.
 
 ## First action for the next GPT
 
-1. Poll all Actions for the checker repair commit from this checkpoint, especially VPN server lifecycle and HTTPD; inspect the first causal log if anything fails. The expected second VPN checker contract now mirrors the current production function: the resolver refresh branch is evaluated before independent domain snapshot clear; status is finally published after both.
-2. Poll XY-C1 run `51772358191` for exact production SHA `5f9381a`; claim L3 only if Build, TRX verification and artifact upload all pass on that SHA.
-3. Continue with another distinct caller-backed RC/PID 1, process lifecycle, network or wireless defect; do not repeat the closed slices above.
+1. Inspect exact-SHA Actions for the OpenVPN callback commit, especially VPN server lifecycle, HTTPD and firmware Build/TRX/artifact. Fix the first causal failure if any.
+2. Poll the outstanding XY-C1 runs `51772358191` and `51773270525`; claim L3 only after Build, TRX verification and artifact upload all pass on one exact SHA. L4 remains unverified.
+3. Continue a distinct caller-backed RC/PID1, process lifecycle, networking or wireless defect; do not repeat the closed PPPoE/NVRAM/detect-link/DNS retry audits.
 
-## Mandatory handoff checkpoint
+## Mandatory final checkpoint
 
-Before ending, verify live `main`, frozen backup, exact-head Actions, and this first action. Keep pending/skipped states accurate. Do not create no-op documentation commits.
+Before ending, verify live `main`, frozen backup, this first action and exact-head Actions. Record PASS/FAIL/PENDING accurately. No no-op documentation commits.
 
 
 # Previous checkpoint records (historical)
