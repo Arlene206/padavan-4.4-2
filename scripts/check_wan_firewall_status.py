@@ -78,6 +78,7 @@ def positions(source, marker):
 
 
 wan = (RC / "net_wan.c").read_text()
+wan_nvram_test = (RC / "tests/wan_nvram_status_policy.c").read_text()
 endpoint_policy = (RC / "wan_ipv4_endpoint_policy.h").read_text()
 endpoint_test = (RC / "tests/wan_ipv4_connectivity_policy.c").read_text()
 wan_renew = body(wan, "udhcpc_renew(char *wan_ifname)")
@@ -809,7 +810,7 @@ for case in (
     "test_ppp_username_and_password_stage_as_one_transaction",
     "test_ppp_password_stage_failure_rolls_back_username",
 ):
-    require(case in wan_test and case + "();" in wan_test,
+    require(case in wan_nvram_test and case + "();" in wan_nvram_test,
             f"PPP credential tuple regression missing: {case}")
 require('set_wan_unit_param_status(unit, "pppoe_idletime")' in reset and
         'set_wan_unit_value_status(\n\t\t\t\tunit, "pppoe_idletime", "0")' in reset,
