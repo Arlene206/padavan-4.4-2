@@ -384,6 +384,130 @@ test_wait_interruption_and_invalid_arguments_fail(void)
 		0, scan_process, wait_seconds, &fixture, 0, 0, 0) == EINVAL);
 }
 
+
+static void
+test_late_child_after_initial_rollback_is_stopped(void)
+{
+	struct fixture fixture;
+	int stop_status = -1;
+	int scan_error = -1;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[1] = PROCESS_PRESENCE_RUNNING;
+	fixture.states[2] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[3] = PROCESS_PRESENCE_ABSENT;
+	fixture.state_count = 4;
+	errno = 0;
+	assert(detached_daemon_start_rollback_with_grace_ops(
+		ETIMEDOUT, ETIMEDOUT, stop_process, scan_process, wait_seconds,
+		&fixture, 1, 2, &stop_status, &final_state, &scan_error) ==
+		ETIMEDOUT);
+	assert(errno == ETIMEDOUT);
+	assert(fixture.stop_count == 2);
+	assert(fixture.wait_count == 2);
+	assert(fixture.waits[0] == 1 && fixture.waits[1] == 1);
+	assert(fixture.state_index == 4);
+	assert(stop_status == 0);
+	assert(final_state == PROCESS_PRESENCE_ABSENT);
+	assert(scan_error == 0);
+}
+
+static void
+test_rollback_grace_requires_absence_to_remain_stable(void)
+{
+	struct fixture fixture;
+	int stop_status = -1;
+	int scan_error = -1;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+	unsigned int i;
+
+	memset(&fixture, 0, sizeof(fixture));
+	for (i = 0; i < 4; i++)
+		fixture.states[i] = PROCESS_PRESENCE_ABSENT;
+	fixture.state_count = 4;
+	assert(detached_daemon_start_rollback_with_grace_ops(
+		ETIMEDOUT, ETIMEDOUT, stop_process, scan_process, wait_seconds,
+		&fixture, 1, 3, &stop_status, &final_state, &scan_error) ==
+		ETIMEDOUT);
+	assert(errno == ETIMEDOUT);
+	assert(fixture.stop_count == 1);
+	assert(fixture.wait_count == 3);
+	assert(fixture.state_index == 4);
+	assert(final_state == PROCESS_PRESENCE_ABSENT);
+	assert(scan_error == 0);
+}
+
+static void
+test_rollback_grace_unknown_or_wait_error_never_confirms_absence(void)
+{
+	struct fixture fixture;
+	int stop_status = -1;
+	int scan_error = -1;
+	enum process_presence final_state = PROCESS_PRESENCE_ABSENT;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[1] = PROCESS_PRESENCE_UNKNOWN;
+	fixture.errors[1] = EACCES;
+	fixture.states[2] = PROCESS_PRESENCE_UNKNOWN;
+	fixture.errors[2] = EACCES;
+	fixture.state_count = 3;
+	assert(detached_daemon_start_rollback_with_grace_ops(
+		ETIMEDOUT, ETIMEDOUT, stop_process, scan_process, wait_seconds,
+		&fixture, 1, 2, &stop_status, &final_state, &scan_error) ==
+		ETIMEDOUT);
+	assert(errno == ETIMEDOUT);
+	assert(fixture.stop_count == 1);
+	assert(fixture.wait_count == 2);
+	assert(final_state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EACCES);
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.state_count = 1;
+	fixture.wait_error = EINTR;
+	final_state = PROCESS_PRESENCE_ABSENT;
+	scan_error = 0;
+	assert(detached_daemon_start_rollback_with_grace_ops(
+		ETIMEDOUT, ETIMEDOUT, stop_process, scan_process, wait_seconds,
+		&fixture, 1, 2, &stop_status, &final_state, &scan_error) ==
+		ETIMEDOUT);
+	assert(errno == ETIMEDOUT);
+	assert(fixture.stop_count == 1);
+	assert(fixture.wait_count == 1);
+	assert(final_state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EINTR);
+}
+
+static void
+test_late_child_that_resists_retry_remains_reported_running(void)
+{
+	struct fixture fixture;
+	int stop_status = 0;
+	int scan_error = 0;
+	enum process_presence final_state = PROCESS_PRESENCE_ABSENT;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[1] = PROCESS_PRESENCE_RUNNING;
+	fixture.states[2] = PROCESS_PRESENCE_RUNNING;
+	fixture.state_count = 3;
+	fixture.stop_status = EBUSY;
+	assert(detached_daemon_start_rollback_with_grace_ops(
+		ETIMEDOUT, ETIMEDOUT, stop_process, scan_process, wait_seconds,
+		&fixture, 1, 1, &stop_status, &final_state, &scan_error) ==
+		ETIMEDOUT);
+	assert(errno == ETIMEDOUT);
+	assert(fixture.stop_count == 2);
+	assert(fixture.wait_count == 1);
+	assert(fixture.state_index == 3);
+	assert(stop_status == EBUSY);
+	assert(final_state == PROCESS_PRESENCE_RUNNING);
+	assert(scan_error == 0);
+}
+
 int
 main(void)
 {
@@ -395,6 +519,10 @@ main(void)
 	test_unknown_rollback_inventory_preserves_primary_status();
 	test_successful_start_skips_rollback();
 	test_invalid_rollback_callbacks_preserve_primary_status();
+	test_late_child_after_initial_rollback_is_stopped();
+	test_rollback_grace_requires_absence_to_remain_stable();
+	test_late_child_that_resists_retry_remains_reported_running();
+	test_rollback_grace_unknown_or_wait_error_never_confirms_absence();
 	test_running_process_is_required_after_launcher();
 	test_delayed_daemon_appearance_is_accepted();
 	test_absent_child_times_out();
