@@ -615,6 +615,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
+          import re
 
           def path_filter_match_count(filters, path):
               matches = 0
@@ -2261,8 +2262,8 @@ jobs:
           assert 'rename(resolv_temp, DNS_RESOLV_CONF)' not in resolver
           assert 'return saved_errno;' in resolver
           assert '#include "wan_resolver_refresh_policy.h"' in net_wan
-          assert 'int refresh_resolvconf_nonfatal(const char *reason, int is_first_run);' in rc_header
-          assert 'int refresh_resolvconf_nonfatal_no_notify(const char *reason, int is_first_run);' in rc_header
+          assert re.search(r"\bint\s+refresh_resolvconf_nonfatal\(const char \*reason, int is_first_run\);", rc_header)
+          assert re.search(r"\bint\s+refresh_resolvconf_nonfatal_no_notify\(const char \*reason, int is_first_run\);", rc_header)
           resolver_refresh = net_wan[net_wan.index("refresh_resolvconf_nonfatal_internal("):resolver_end]
           assert "refresh_status = update_resolvconf(is_first_run, do_not_notify);" in resolver_refresh
           assert "wan_resolver_refresh_policy_action(refresh_status)" in resolver_refresh

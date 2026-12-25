@@ -1,3 +1,10 @@
+## 2026-12-25 — Make HTTPD resolver prototype checker whitespace-tolerant
+
+- Main base SHA: `210ea6c7f82cb7ea9115ef31a206d203bb35db1b`; resulting commit: THIS COMMIT.
+- HTTPD Authentication/Security run #51755436877 on `cb869e0...` and #51755515647 on `210ea6c...` both failed at inline Python line 164. The previous checker-only update compared a literal single space after `int`, while `rc.h` uses two spaces in its existing prototype formatting (`int  refresh_resolvconf_nonfatal(...)`).
+- Replaced both literal checks with `re.search(r"\\bint\\s+...")` assertions for `refresh_resolvconf_nonfatal()` and `refresh_resolvconf_nonfatal_no_notify()`, and imported `re`. This preserves the required return type and exact argument contract without brittle whitespace matching. No production C changed.
+- The same job's DNSMasq generated-file step had passed its C compile/run regressions and earlier source assertions before reaching this prototype assertion; HTTPD tests after the failing step were skipped. On `cb869e0...`, AI docs #51755436882 and 802.1x #51755436917 passed; workflow-size guard #51755436866 passed. Exact HTTPD rerun pending.
+
 ## 2026-12-25 — Align HTTPD security workflow with status-returning resolver API
 
 - Main base SHA: `75a55579ad92aaa25850854db31c45698710083c`; resulting commit: THIS COMMIT.
