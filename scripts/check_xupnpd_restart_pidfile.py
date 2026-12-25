@@ -80,7 +80,7 @@ assert "test_pidfile_identity_parser" in tests
 assert "test_proc_stat_start_time_parser" in tests
 assert "test_stale_restart_decision_requires_exact_generation" in tests
 assert "test_restart_caller_matches_pidfile" in tests
-assert "process_http()'s direct child" in tests
+assert "direct child forked by process_http()" in tests
 assert "expected_start_time + 1ULL" in tests
 assert "XUPNPD_STALE_RESTART_WITH_MISSING_PIDFILE" in tests
 

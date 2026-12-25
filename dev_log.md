@@ -1,3 +1,8 @@
+## 2026-12-25 — Align XUPnPD HTTP-worker regression assertion with its fixture comment
+
+- Exact SHA `2b55e9ed80afd03c8e2d2b80ab0b06679332b046` XUPnPD run `51730205242`: C++ policy regression PASS; source checker next failed only because its test-comment marker did not match the regression's wording (`direct child forked by process_http()`). Adjusted the literal assertion to the exact fixture text; no production logic or test coverage changed. Exact-SHA rerun pending.
+
+
 ## 2026-12-25 — Correct XUPnPD HTTP-worker restart checker operand order
 
 - Exact SHA `77ada6bcc4b3756a6a5fecd9b944dd5ae895056b` XUPnPD restart regression run `51730086883`: GNU++98/ASan/UBSan policy executable PASS; source checker failed only because its new parent-PID assertion reversed the expression's operand order. Production helper correctly checks `pidfile_pid == parent_pid`; corrected the checker to match the implementation without weakening the caller boundary. Exact-SHA rerun pending.
