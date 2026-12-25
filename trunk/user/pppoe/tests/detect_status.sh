@@ -176,7 +176,7 @@ echo 'PPPoE-MWAN static-interface read failure preserves the old policy: PASS'
 
 reset; export LAN_MASK=255.255.0.0; run
 [ "$RC" = 0 ] || fail "configured /16 LAN netmask status $RC"
-grep -Fq $'iptables\t-t\tmangle\t-A\tPREROUTING\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t192.168.50.1/16' "$LOG" || fail "mangle rule did not use the configured /16 LAN prefix"
+grep -Fq $'iptables\t-t\tmangle\t-A\tPREROUTING\t-i\tbr0\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t192.168.50.1/16' "$LOG" || fail "mangle rule did not use the configured /16 LAN prefix"
 grep -Fq $'iptables\t-t\tnat\t-A\tPOSTROUTING\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-o\tppp0\t-s\t192.168.50.1/16' "$LOG" || fail "NAT rule did not use the configured /16 LAN prefix"
 echo 'PPPoE-MWAN uses the configured /16 LAN subnet for mangle and NAT rules: PASS'
 
@@ -193,8 +193,7 @@ grep -Fq $'iptables\t-t\tnat\t-D\tPOSTROUTING\t-o\tppp2\t-m\tcomment\t--comment\
 ! grep -Fq $'iptables\t-t\tmangle\t-D\tINPUT\t-m\tcomment\t--comment\tunrelated br0 rule\t-j\tACCEPT' "$LOG" || fail 'unrelated comment rule was removed'
 ! grep -Fq $'iptables\t-t\tnat\t-D\tPOSTROUTING\t-o\tppp0\t-j\tMASQUERADE' "$LOG" || fail 'primary PPP masquerade rule was removed'
 ! grep -Fq $'iptables\t-t\tnat\t-D\tPREROUTING\t-i\tppp1\t-j\tACCEPT' "$LOG" || fail 'unrelated PPP NAT rule was removed'
-grep -Fq 
-
+grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1\tnexthop\tvia\t203.0.113.2\tdev\tppp1\tweight\t1' "$LOG" || fail 'multipath default route'
 [ "$(wc -l < "$RULES" | tr -d ' ')" -eq 2 ] || fail 'first run did not install exactly two policy rules'
 [ "$(wc -l < "$ROUTES" | tr -d ' ')" -eq 2 ] || fail 'first run did not install exactly two peer routes'
 export PPP0_IP=198.51.100.77
@@ -405,7 +404,7 @@ grep -Eq '^iptables[[:space:]]+-t[[:space:]]+mangle.*--every[[:space:]]+2[[:spac
 ! grep -Eq -- '--every[[:space:]]+3[[:space:]]+--packet' "$LOG" || fail "classifier still uses configured rather than active peer count"
 echo 'PPPoE-MWAN compacts classifier buckets across sparse active PPP peer indexes: PASS'
 
-ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1\tnexthop\tvia\t203.0.113.2\tdev\tppp1\tweight\t1' "$LOG" || fail 'multipath default route'
+grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1\tnexthop\tvia\t203.0.113.2\tdev\tppp1\tweight\t1' "$LOG" || fail 'multipath default route'
 awk -F '\\t' '
 $1 == "iptables" && $2 == "-t" && $3 == "mangle" &&
 $4 == "-A" && $5 == "PREROUTING" {

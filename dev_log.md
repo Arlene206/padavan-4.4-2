@@ -1,3 +1,9 @@
+## 2026-12-25 — Repair PPPoE-MWAN ingress regression fixture
+
+- Exact-head WAN DHCP callback run `51797032824` failed in the PPPoE-MWAN fixture because the new LAN-ingress gate changed the generated mangle rule to include `-i br0`, while the configured-`/16` assertion still expected the old unscoped command.
+- The same fixture file had two malformed multipath-route assertions: one was reduced to a bare `grep -Fq`, and another lost its command prefix. The latter also made `bash -n` fail. Restored both exact route-log checks and updated the /16 assertion to match the guarded rule.
+- This is a test-only repair; exact-head WAN callback and PPPoE-MWAN lifecycle Actions must confirm runtime behavior and shell syntax after publication.
+
 ## 2026-12-25 — Update RC CLI firewall refresh source contract
 
 - Exact-head process-lifecycle regression run `51796821690` on `cc6c1dbdc30a82d4231e6e73ee38dea6ca625f73` completed its earlier daemon, WAN, modem and IPv6 checks, then failed in `scripts/check_modem_wan_start_status.py` because its CLI `restart_firewall` assertion still expected the direct `ret = restart_firewall();` form.
