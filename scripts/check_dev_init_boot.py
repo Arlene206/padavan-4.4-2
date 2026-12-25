@@ -577,10 +577,12 @@ assert "blocking_wait&&waited_pid<0&&wait_error==EINTR" in sync_wait_compact
 assert "record_reap_pending_fn(context)" in sync_wait_compact
 sync_backoff = c_function(init, "init_sync_recovery_shell_backoff(")
 sync_reaped = c_function(init, "init_sync_recovery_shell_record_reaped(")
+sync_reaped_compact = "".join(sync_reaped.split())
 sync_pending = c_function(init, "init_sync_recovery_shell_record_reap_pending(")
+sync_pending_compact = "".join(sync_pending.split())
 assert "return init_sync_recovery_shell_wait_backoff();" in sync_backoff
-assert "pid1_signal_record_child_reaped(&signal_state,(sig_atomic_t)pid);" in sync_reaped
-assert "signal_state.reap_pending=1;" in sync_pending
+assert "pid1_signal_record_child_reaped(&signal_state,(sig_atomic_t)pid);" in sync_reaped_compact
+assert "signal_state.reap_pending=1;" in sync_pending_compact
 for case in (
     "test_interrupted_backoff_switches_to_blocking_wait_for_same_child",
     "test_interrupted_wnohang_switches_to_blocking_wait",

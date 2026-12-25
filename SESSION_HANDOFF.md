@@ -5,13 +5,13 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`, active branch `main`.
-- Last product-source commit: `b21741187b4cd4b95a8d9e9fec1f42588b66f734` (PID 1 synchronous recovery-shell wait bounded fallback).
+- Current main parent for callback-contract correction: `9262158fcce0c3573db8a532d99115c4257bf1b0`.
+- Product-source commit under validation: `b21741187b4cd4b95a8d9e9fec1f42588b66f734` (PID 1 synchronous recovery-shell wait fallback).
 - Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- b217 exact Actions: PID1 focused wait run `51864838248` PASS; 802.1X event-loop run `51864838147` PASS; XY-C1 run `51864838092` remained in production Build at last poll; TRX/artifact pending.
-- b217 integration checker failures: mdev boot checker `51864838119` and HTTPD security `51864838124` both asserted the old direct `waitpid(WNOHANG)` loop inside `run_shell()`. Updated checker contracts now inspect the reusable synchronous wait policy and callback wiring; this commit does not change runtime source.
-- RADIUS reload source `244b7d285e1412d4962629e69b74206be1e05688` has both signal and driver-triggered transactional reload paths; its exact XY-C1 run `51863924028` still needs a verified final Build/TRX/artifact result. Do not transfer PPP-only validation to later source.
-- L3 requires Build + TRX verification + artifact upload PASS on one exact production SHA. L4 physical-router validation remains NOT VERIFIED.
+- PID1 focused wait run `51864838248` and 802.1X run `51864838147` PASS on b217.
+- Checker/workflow-only SHA `9262158`: mdev checker progressed past the outdated inline-WNOHANG assertions, then failed on a whitespace-sensitive callback check; this commit normalizes callback bodies. HTTPD run `51865246982` was still running at last poll.
+- XY-C1 run `51864838092` for b217 was still building at last poll; TRX/artifact pending. RADIUS source SHA `244b7d2` still requires exact XY-C1 Build/TRX/artifact result.
+- L3 needs Build + TRX + artifact on one exact production SHA. L4 physical router remains NOT VERIFIED.
 
 ## Completed implementation in this session
 
@@ -159,10 +159,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Actions for the resulting main SHA. Require mdev boot contract and HTTPD signal/reaping contract to pass with the policy-based synchronous wait integration; PID1 focused test was already PASS on b217.
-2. Poll XY-C1 run `51864838092` for PID1 source SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734`; require Build + TRX + artifact on that exact SHA.
-3. Poll XY-C1 run `51863924028` for RADIUS source SHA `244b7d2`; do not transfer PPP-only validation to later source changes.
-4. If all pass, continue the next distinct caller-backed P1 lifecycle defect. L3 requires all three production steps on one SHA; L4 remains NOT VERIFIED.
+1. Check exact push Actions for this main SHA; require mdev boot-source contract and HTTPD PID1 source contract to pass with whitespace-normalized callback checks.
+2. Continue XY-C1 run `51864838092` for b217 PID1 source; require Build + TRX + artifact on one SHA before L3.
+3. Poll the RADIUS source XY-C1 run `51863924028` separately; no cross-SHA validation transfer.
+4. After current gates pass, continue another independent P1 lifecycle issue. L4 stays NOT VERIFIED until physical-router testing.
 
 
 ## Mandatory handoff checkpoint

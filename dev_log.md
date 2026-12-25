@@ -1,3 +1,9 @@
+## 2026-12-25 — Normalize PID 1 adapter source contracts before matching C statements
+
+- Exact checker-fix SHA `9262158fcce0c3573db8a532d99115c4257bf1b0` re-ran the mdev hotplug boot checker, and the updated contract progressed past the removed inline-WNOHANG assertions. It then failed only because it matched a C callback statement with a whitespace-sensitive Python substring: the actual adapter calls `pid1_signal_record_child_reaped(&signal_state, (sig_atomic_t)pid)` with a space after the comma, while the contract used a compact spelling.
+- Updated both mdev and HTTPD embedded source checks to normalize adapter function bodies with `"".join(body.split())` before checking the child-reaped and reap-pending calls. This preserves semantic assertions and avoids whitespace-only false failures; product source and regression logic are unchanged.
+- The mdev unit-test step on `9262158` had passed before the checker reached this line. HTTPD exact job `51865246982` was still running at the last poll. PID1 focused tests passed on the original product-source SHA `b217411`; XY-C1 build for b217 was still running, so L3/L4 remain NOT VERIFIED.
+
 ## 2026-12-25 — Update PID 1 boot and HTTPD source contracts for supervised synchronous wait
 
 - Exact b217 PID 1 emergency-shutdown wait workflow `51864838248` passed, including the new GNU89/Werror/ASan/UBSan synchronous child-wait regression. The 802.1X event-loop job `51864838147` also passed.
