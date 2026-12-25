@@ -1994,7 +1994,8 @@ ppp_ifindex(char *ifname)
 {
 	int index;
 
-	if (ppp_callback_parse_index(ifname, "ppp", INT_MAX, &index) != 0)
+	if (ppp_callback_parse_index(
+		ifname, "ppp", (unsigned int)INT_MAX + 1U, &index) != 0)
 		return -1;
 
 	return index;
@@ -2020,7 +2021,7 @@ ppp_wan_unit(char *linkname)
 static int
 is_valid_wan_ppp_idx(int ifindex)
 {
-	if (ifindex < 0 || ifindex >= INT_MAX)
+	if (ifindex < 0)
 		return 0;
 	return 1;
 }

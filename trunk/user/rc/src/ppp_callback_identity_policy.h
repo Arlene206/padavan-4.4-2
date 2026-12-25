@@ -8,8 +8,8 @@
 /*
  * Parse exact <prefix><decimal-unit> callback identities. The caller supplies
  * an exclusive upper bound because accepted PPP units and logical WAN units
- * have different ranges. Reject suffixes, signs, empty numbers, leading zeroes
- * and overflow rather than trusting atoi()'s partial parse.
+ * have different ranges. INT_MAX + 1 represents the complete nonnegative int
+ * range without overflowing the parsed result. Reject malformed/overflowed IDs.
  */
 static int
 ppp_callback_parse_index(const char *value, const char *prefix,
@@ -22,7 +22,7 @@ ppp_callback_parse_index(const char *value, const char *prefix,
 	if (index_out)
 		*index_out = -1;
 	if (!value || !prefix || !index_out || max_index_exclusive == 0 ||
-	    max_index_exclusive > (unsigned int)INT_MAX)
+	    max_index_exclusive - 1U > (unsigned int)INT_MAX)
 		return -1;
 
 	prefix_len = strlen(prefix);

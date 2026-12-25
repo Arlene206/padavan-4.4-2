@@ -55,6 +55,9 @@ main(void)
 	expect_valid("ppp254", "ppp", (unsigned int)INT_MAX, 254);
 	expect_valid("ppp2147483646", "ppp", (unsigned int)INT_MAX, INT_MAX - 1);
 	expect_invalid("ppp2147483647", "ppp", (unsigned int)INT_MAX);
+	expect_valid("ppp2147483647", "ppp", (unsigned int)INT_MAX + 1U, INT_MAX);
+	expect_invalid("ppp2147483648", "ppp", (unsigned int)INT_MAX + 1U);
+	expect_invalid("ppp2147483647", "ppp", (unsigned int)INT_MAX + 2U);
 	expect_valid("wan0", "wan", 1, 0);
 
 	expect_invalid(NULL, "ppp", 8);
