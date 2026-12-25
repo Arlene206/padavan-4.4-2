@@ -801,7 +801,6 @@ start_vpn_client_locked(void)
 			errno = saved_errno;
 			return -1;
 		}
-		xl2tpd_status = safe_start_xl2tpd_locked();
 		errno = 0;
 		xl2tpd_status = safe_start_xl2tpd_locked();
 		/*
