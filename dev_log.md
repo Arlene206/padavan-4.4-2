@@ -1,3 +1,8 @@
+## 2026-12-25 — Preserve the exact-capacity option plus trailing-comment boundary
+
+- Final review of the new line reader found a compatibility edge: an option occupying exactly `capacity - 1` bytes is valid, but a semicolon immediately after it was being counted as overflow because the delimiter itself could not be stored in the buffer. Updated the reader to recognize that delimiter at the first byte beyond the stored prefix and discard the rest of the line, while still rejecting any extra option byte before a later semicolon.
+- Added a boundary regression proving a 7-byte option in an 8-byte buffer still accepts a long trailing comment, and that an 8-byte option followed by a semicolon remains rejected. Existing overlong-line draining and long-comment tests remain unchanged.
+
 ## 2026-12-25 — Escalate XUPnPD UI restarts after bounded SIGTERM grace
 
 - Caller-backed review found that `lua_core_restart()` sent SIGTERM, waited five seconds for the exact PID/start-time generation, then exited even if the daemon was still alive. A daemon that ignores SIGTERM could therefore leave the UI restart request accepted but never restart the service.

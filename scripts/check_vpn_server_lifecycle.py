@@ -341,6 +341,7 @@ require('#include "xl2tpd_config_line_policy.h"' in xl2tpd_file and
         "test_embedded_nul_after_text_is_rejected" in xl2tpd_config_line_test and
         "test_overlong_line_is_rejected_and_drained" in xl2tpd_config_line_test and
         "test_long_trailing_comment_is_ignored_without_overflow" in xl2tpd_config_line_test and
+        "test_max_capacity_option_can_have_trailing_comment" in xl2tpd_config_line_test and
         "test_comment_after_oversized_option_does_not_hide_overflow" in xl2tpd_config_line_test,
         "xl2tpd config reader must reject embedded NUL/overlong options and preserve long comment handling")
 require("xl2tpd_config_line_policy.h" in xl2tpd_makefile.split("HDRS=", 1)[1].splitlines()[0] and

@@ -42,6 +42,10 @@ xl2tpd_config_line_read(FILE *stream, char *buffer, size_t capacity)
 			buffer[length++] = (char)character;
 			if (character == ';')
 				comment_started = 1;
+		} else if (character == ';') {
+			/* The option filled the buffer exactly; the delimiter still fits
+			 * logically because everything after it is discarded. */
+			comment_started = 1;
 		} else {
 			overlong = 1;
 		}

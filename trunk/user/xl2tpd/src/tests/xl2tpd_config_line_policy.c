@@ -114,6 +114,20 @@ test_long_trailing_comment_is_ignored_without_overflow(void)
 }
 
 static void
+test_max_capacity_option_can_have_trailing_comment(void)
+{
+	static const char contents[] = "1234567; a long trailing comment\\nnext=ok\\n";
+	char buffer[8];
+	FILE *stream = stream_from_bytes(contents, sizeof(contents) - 1U);
+
+	assert(xl2tpd_config_line_read(stream, buffer, sizeof(buffer)) == 1);
+	assert(strcmp(buffer, "1234567") == 0);
+	assert(xl2tpd_config_line_read(stream, buffer, sizeof(buffer)) == 1);
+	assert(strcmp(buffer, "next=ok") == 0);
+	fclose(stream);
+}
+
+static void
 test_comment_after_oversized_option_does_not_hide_overflow(void)
 {
 	static const char contents[] = "12345678;comment\n";
@@ -154,6 +168,7 @@ main(void)
 	test_embedded_nul_after_text_is_rejected();
 	test_overlong_line_is_rejected_and_drained();
 	test_long_trailing_comment_is_ignored_without_overflow();
+	test_max_capacity_option_can_have_trailing_comment();
 	test_comment_after_oversized_option_does_not_hide_overflow();
 	test_invalid_arguments_are_rejected();
 	puts("xl2tpd config-line framing regression: PASS");
