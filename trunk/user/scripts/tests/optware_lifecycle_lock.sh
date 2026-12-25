@@ -183,14 +183,35 @@ optware_lifecycle_lock_leave_service || exit 54
 optware_lifecycle_lock_is_inherited "$TEST_OPTWARE_LOCK_FILE" || exit 55
 printf 'k95-transmission:%s\n' "$1" >> "$TEST_OPTWARE_SERVICE_CALLS"
 K95_TRANSMISSION
+cat > "$service_dir/S95aria2" <<'S95_ARIA2'
+#!/bin/sh
+. "$TEST_OPTWARE_LOCK_HELPER" || exit 60
+optware_lifecycle_lock_is_inherited "$TEST_OPTWARE_LOCK_FILE" || exit 61
+optware_lifecycle_lock_enter_service "$TEST_OPTWARE_LOCK_FILE" || exit 62
+[ "${optware_lifecycle_service_lock_owned:-1}" = 0 ] || exit 63
+optware_lifecycle_lock_leave_service || exit 64
+optware_lifecycle_lock_is_inherited "$TEST_OPTWARE_LOCK_FILE" || exit 65
+printf 's95-aria2:%s\n' "$1" >> "$TEST_OPTWARE_SERVICE_CALLS"
+S95_ARIA2
+cat > "$service_dir/S95transmission" <<'S95_TRANSMISSION'
+#!/bin/sh
+. "$TEST_OPTWARE_LOCK_HELPER" || exit 70
+optware_lifecycle_lock_is_inherited "$TEST_OPTWARE_LOCK_FILE" || exit 71
+optware_lifecycle_lock_enter_service "$TEST_OPTWARE_LOCK_FILE" || exit 72
+[ "${optware_lifecycle_service_lock_owned:-1}" = 0 ] || exit 73
+optware_lifecycle_lock_leave_service || exit 74
+optware_lifecycle_lock_is_inherited "$TEST_OPTWARE_LOCK_FILE" || exit 75
+printf 's95-transmission:%s\n' "$1" >> "$TEST_OPTWARE_SERVICE_CALLS"
+S95_TRANSMISSION
 chmod 755 "$service_dir/S10lock-aware" "$service_dir/S20ordinary" \
+	"$service_dir/S95aria2" "$service_dir/S95transmission" \
 	"$service_dir/K95aria2" "$service_dir/K95transmission"
 : > "$TEST_OPTWARE_SERVICE_CALLS"
 optware_lifecycle_start_services "$service_dir"
 optware_lifecycle_stop_services "$service_dir"
 optware_lifecycle_run_service "$service_dir/K95aria2" start
 optware_lifecycle_run_service "$service_dir/K95transmission" stop
-for expected in inherited:start closed:start inherited:stop closed:stop k95-aria2:start k95-transmission:stop; do
+for expected in inherited:start closed:start inherited:stop closed:stop s95-aria2:start s95-transmission:start k95-aria2:stop k95-transmission:stop k95-aria2:start k95-transmission:stop; do
 	grep -Fqx "$expected" "$TEST_OPTWARE_SERVICE_CALLS" || {
 		echo "Optware service fd handoff regression missed [$expected]" >&2
 		exit 1

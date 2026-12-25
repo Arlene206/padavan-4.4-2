@@ -190,10 +190,10 @@ optware_lifecycle_mount_matches()
 	esac
 }
 
-# Only explicitly marked hooks and the two known managed K95 daemon
-# wrappers receive fd 9. The K95 wrappers synchronously invoke aria.sh and
-# transmission.sh, whose controllers validate this inherited lock inode.
-# Arbitrary user hooks and all unrecognized hooks keep the descriptor closed.
+# Only explicitly marked hooks and the known aria2/transmission S/K
+# wrappers receive fd 9. These managed hooks synchronously invoke the daemon
+# controllers, which validate this inherited lock inode. Arbitrary user hooks
+# and all unrecognized hooks keep the descriptor closed.
 optware_lifecycle_run_service()
 {
 	[ "$#" -eq 2 ] || return 1
@@ -202,7 +202,7 @@ optware_lifecycle_run_service()
 		"$1" "$2"
 	else
 		case "${1##*/}" in
-		K95aria2|K95transmission)
+		S??aria2|S??transmission|K95aria2|K95transmission)
 			"$1" "$2"
 			;;
 		*)
