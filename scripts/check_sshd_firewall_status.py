@@ -44,8 +44,11 @@ assert "sshd_firewall_refresh_required(before_state, after_state)" in restart
 assert "sshd_firewall_refresh_required(before_state, after_state)" in restart
 assert "firewall_refresh_needed = firewall_refresh_needed ||" in restart
 assert "sshd_restart_final_state_requires_stop(" in restart
-assert "final_stop_status = stop_sshd_unlocked();" in restart
-assert "final_scan_error" in restart
+restart_compact = compact(restart)
+assert "final_stop_status" not in restart
+assert "final_scan_error" not in restart
+assert 'start_status=sshd_start_failure_recover(start_status,"finalpostcondition",&after_state,&scan_error);' in restart_compact
+assert "firewall_refresh_needed=1;" in restart_compact[restart_compact.index('start_status=sshd_start_failure_recover(start_status,"finalpostcondition"'): ]
 assert 'service_nvram_match_status(\n\t\t\t"sshd_wopen", "1", 0, &sshd_public_access)' in restart
 assert 'service_nvram_match_status(\n\t\t\t\t"fw_enable_x", "1", 0, &firewall_enabled)' in restart
 assert "if (firewall_config_status == 0 && sshd_public_access)" in restart
@@ -58,12 +61,12 @@ assert "errno = 0;" in restart
 assert "firewall_status = restart_firewall();" in restart
 assert "firewall_errno = errno > 0 ? errno :" in restart
 assert "sshd_firewall_failure_requires_stop(firewall_status, after_state)" in restart
-assert "firewall_stop_status = stop_sshd_unlocked();" in restart
-assert "firewall_stop_state = sshd_process_presence(&firewall_stop_scan_error);" in restart
-assert "if (firewall_stop_state == PROCESS_PRESENCE_ABSENT)" in restart
-assert "after_state = PROCESS_PRESENCE_ABSENT;" in restart
-assert "SSH listener confirmed stopped after firewall refresh failure" in restart
-assert "SSH listener may remain active after firewall refresh failure" in restart
+assert "firewall_stop_status" not in restart
+assert "firewall_stop_state" not in restart
+assert "firewall_stop_scan_error" not in restart
+assert 'firewall_status=sshd_start_failure_recover(firewall_status,"firewallrefresh",&after_state,&scan_error);' in restart_compact
+assert "SSH listener confirmed stopped after firewall refresh failure" not in restart
+assert "SSH listener may remain active after firewall refresh failure" not in restart
 assert "if (firewall_status != 0)\n\t\terrno = firewall_errno > 0 ? firewall_errno : EIO;" in restart
 assert "start_errno = errno > 0 ? errno : EIO;" in restart
 assert "errno = start_errno > 0 ? start_errno : EIO;" in restart
@@ -71,15 +74,14 @@ assert restart.rindex("if (start_status != 0)") < restart.rindex("if (after_stat
 assert restart.index("if (start_status == 0 && !final_postcondition_satisfied)") < restart.index("if (after_state == PROCESS_PRESENCE_UNKNOWN)")
 assert restart.index("sshd_restart_final_state_requires_stop(") < restart.index("firewall_status = restart_firewall();")
 
-order = [
-    restart.index("firewall_status = restart_firewall();"),
-    restart.index("if (sshd_firewall_failure_requires_stop("),
-    restart.index("firewall_stop_status = stop_sshd_unlocked();"),
-    restart.index("firewall_stop_state = sshd_process_presence("),
-    restart.index("if (firewall_stop_state == PROCESS_PRESENCE_ABSENT)"),
-    restart.rindex("if (start_status != 0)"),
-]
-assert order == sorted(order)
+final_postcondition_recovery = restart_compact.index('start_status=sshd_start_failure_recover(start_status,"finalpostcondition"')
+final_postcondition_reconcile = restart_compact.index("firewall_refresh_needed=1;", final_postcondition_recovery)
+firewall_call = restart_compact.index("firewall_status=restart_firewall();")
+firewall_gate = restart_compact.index("sshd_firewall_failure_requires_stop(firewall_status,after_state)")
+firewall_recovery = restart_compact.index('firewall_status=sshd_start_failure_recover(firewall_status,"firewallrefresh",&after_state,&scan_error);')
+firewall_errno_restore = restart_compact.index("errno=firewall_errno>0?firewall_errno:EIO;", firewall_recovery)
+firewall_return = restart_compact.rindex("if(start_status!=0)")
+assert final_postcondition_recovery < final_postcondition_reconcile < firewall_call < firewall_gate < firewall_recovery < firewall_errno_restore < firewall_return
 
 assert "test_sshd_firewall_config_read_preserves_match_and_backend_errors();" in TEST
 assert "firewall_nvram_match_status" in TEST
@@ -123,11 +125,22 @@ for invalid_mode in ('"-1"', '"3"', '"-2147483648"', '"2147483647"'):
 assert mode_range_test.count("assert(mode == 77);") == 4
 
 assert "process_presence_start_postcondition" in start_policy
-recovery = body(SERVICES, "sshd_start_failure_recover(int failure_status, const char *phase)")
-assert "stop_sshd_unlocked()" in recovery
-assert "sshd_process_presence(&scan_error)" in recovery
+recovery = body(SERVICES, "sshd_start_failure_recover(int failure_status, const char *phase,")
+rollback_stop = body(SERVICES, "sshd_start_rollback_stop(void *context)")
+rollback_scan = body(SERVICES, "sshd_start_rollback_scan(void *context, int *scan_error)")
+rollback_wait = body(SERVICES, "sshd_start_rollback_wait(void *context, unsigned int seconds)")
+assert "detached_daemon_start_rollback_with_grace_ops(" in recovery
+assert "sshd_start_rollback_stop" in recovery
+assert "sshd_start_rollback_scan" in recovery
+assert "sshd_start_rollback_wait" in recovery
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in recovery and "3U" in recovery
+assert "*final_state_out = after_stop;" in recovery
+assert "*final_scan_error_out = scan_error;" in recovery
 assert "sshd_failed_start_preserve_running_state(after_stop)" in recovery
-assert recovery.index("stop_sshd_unlocked()") < recovery.index("sshd_process_presence(&scan_error)") < recovery.index("sshd_failed_start_preserve_running_state(after_stop)") < recovery.index("errno = failure_errno;") < recovery.index("return failure_status;")
+assert "return stop_sshd_unlocked();" in rollback_stop
+assert "return sshd_process_presence(scan_error);" in rollback_scan
+assert "return service_wait_seconds(seconds);" in rollback_wait
+assert recovery.index("detached_daemon_start_rollback_with_grace_ops(") < recovery.index("*final_state_out = after_stop;") < recovery.index("*final_scan_error_out = scan_error;") < recovery.index("sshd_failed_start_preserve_running_state(after_stop)") < recovery.index("errno = failure_errno;") < recovery.index("return rollback_status;")
 assert "test_failed_start_rollback_reports_unconfirmed_absence();" in TEST
 rollback_policy = body(POLICY, "sshd_failed_start_preserve_running_state(")
 rollback_test = body(TEST, "test_failed_start_rollback_reports_unconfirmed_absence(void)")
@@ -153,10 +166,10 @@ assert "state = sshd_process_presence(&scan_error);" in start
 assert 'start_status = eval("/usr/bin/sshd.sh", "start", "-s");' in start
 assert 'start_status = eval("/usr/bin/sshd.sh", "start");' in start
 assert "if (start_status != 0)" in start
-assert 'sshd_start_failure_recover(start_status, "launcher")' in start
-assert 'sshd_start_failure_recover(start_status, "initial startup")' in start
-assert 'sshd_start_failure_recover(-1, "process inventory")' in start
-assert 'sshd_start_failure_recover(start_status, "retry")' in start
+assert 'sshd_start_failure_recover(start_status, "launcher", NULL, NULL)' in start
+assert 'sshd_start_failure_recover(start_status, "initial startup", NULL, NULL)' in start
+assert 'sshd_start_failure_recover(-1, "process inventory", NULL, NULL)' in start
+assert 'sshd_start_failure_recover(start_status, "retry", NULL, NULL)' in start
 assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in start
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in start
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in start
@@ -167,8 +180,8 @@ assert "target_state = openssh_state;" in start
 assert "other_state == PROCESS_PRESENCE_ABSENT" in start
 assert "sshd_start_postcondition(start_status, target_state) == 0" in start
 assert "errno = ETIMEDOUT;" in start
-assert 'return sshd_start_failure_recover(-1, "readiness timeout");' in start
-timeout_recover = start.index('return sshd_start_failure_recover(-1, "readiness timeout");')
+assert 'return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);' in start
+timeout_recover = start.index('return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);')
 assert start.index("errno = ETIMEDOUT;") < timeout_recover
 start_order = (
     start.index("if (sshd_mode != 1 && sshd_mode != 2)"),

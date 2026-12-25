@@ -1593,13 +1593,15 @@ assert "stop_httpd_locked()" not in httpd_firewall
 assert "httpd_process_presence(&firewall_stop_scan_error)" not in httpd_firewall
 assert "httpd_started_state_publish_status(1)" not in httpd_firewall
 assert 'nvram_set_int_temp("httpd_started"' not in httpd_firewall
+firewall_recovery_index = httpd_firewall.index('firewall_status = httpd_start_failure_recover( firewall_status, "firewall refresh");')
+firewall_errno_restore = httpd_firewall.index("errno = firewall_errno;", firewall_recovery_index)
 httpd_firewall_order = (
     httpd_firewall.index("firewall_status = restart_firewall();"),
     httpd_firewall.index("firewall_errno = errno > 0 ?"),
     httpd_firewall.index("httpd_firewall_failure_requires_stop(firewall_status, presence)"),
-    httpd_firewall.index('firewall_status = httpd_start_failure_recover( firewall_status, "firewall refresh");'),
-    httpd_firewall.index("errno = firewall_errno;"),
-    httpd_firewall.index("return firewall_status;"),
+    firewall_recovery_index,
+    firewall_errno_restore,
+    httpd_firewall.index("return firewall_status;", firewall_errno_restore),
 )
 assert httpd_firewall_order == tuple(sorted(httpd_firewall_order))
 assert "firewall_stop_status = stop_httpd_locked();" not in httpd_firewall
