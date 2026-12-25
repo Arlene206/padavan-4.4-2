@@ -1432,6 +1432,12 @@ init_main_loop(void)
 						pid1_signal_alarm_fallback_clear(
 							&alarm_fallback_state);
 						signal_state.alarm_pending = 1;
+					} else if (pid1_signal_alarm_fallback_remaining_expired(
+						   &fallback_remaining)) {
+						/* EINTR can race the deadline; dispatch deferred work now. */
+						pid1_signal_alarm_fallback_clear(
+							&alarm_fallback_state);
+						signal_state.alarm_pending = 1;
 					}
 				} else {
 					fallback_status = errno > 0 ? errno : EIO;

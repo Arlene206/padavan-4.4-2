@@ -198,6 +198,13 @@ pid1_signal_alarm_fallback_update_remaining(
 	return 0;
 }
 
+static inline int
+pid1_signal_alarm_fallback_remaining_expired(const struct timespec *remaining)
+{
+	return remaining && remaining->tv_sec == (time_t)0 &&
+	       remaining->tv_nsec == 0L;
+}
+
 static inline void
 pid1_signal_alarm_fallback_clear(pid1_signal_alarm_fallback_state_t *state)
 {

@@ -1,3 +1,8 @@
+## 2026-12-25 — Service PID 1 fallback deadlines interrupted at expiry
+
+- Reviewed the nanosleep fallback in PID 1's wait loop. An EINTR racing the requested deadline can report a zero remaining interval; the loop previously stored that zero interval and continued without setting alarm_pending, clearing the only retry deadline while leaving deferred work pending.
+- Added an explicit expired-remainder policy predicate, made the interrupted-wait path immediately dispatch deferred work when the returned remainder is zero, and added coverage for zero, nonzero and null remaining intervals. Updated the PID 1 notification workflow source contract. Exact-head Actions validation is pending.
+
 ## 2026-12-25 — Preserve PID 1 fallback when RC notification retry alarms fail
 
 - Traced notification read/dequeue retry through `rc_notify_schedule_read_retry()`, the RC alarm wrapper and PID 1's SIGALRM loop. The RC wrapper called `pid1_signal_alarm_schedule_earliest()` directly and only logged getitimer/setitimer failures; unlike init's scheduler, it did not record a deadline in `alarm_fallback_state`. A queue-read/dequeue failure could therefore leave its retry flag pending with no timer or polling fallback to wake it.

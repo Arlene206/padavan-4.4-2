@@ -799,6 +799,23 @@ test_pid1_alarm_scheduler_fallback_is_armed_for_notification_retries(void)
 }
 
 
+static void
+test_pid1_alarm_fallback_expiry_after_interruption(void)
+{
+	struct timespec remaining;
+
+	assert(!pid1_signal_alarm_fallback_remaining_expired(NULL));
+	remaining.tv_sec = (time_t)1;
+	remaining.tv_nsec = 0L;
+	assert(!pid1_signal_alarm_fallback_remaining_expired(&remaining));
+	remaining.tv_sec = (time_t)0;
+	remaining.tv_nsec = 1L;
+	assert(!pid1_signal_alarm_fallback_remaining_expired(&remaining));
+	remaining.tv_nsec = 0L;
+	assert(pid1_signal_alarm_fallback_remaining_expired(&remaining));
+}
+
+
 int
 main(void)
 {
@@ -812,6 +829,7 @@ main(void)
 	test_pid1_alarm_schedule_uses_precise_deadlines();
 	test_pid1_alarm_scheduler_failure_preserves_interrupted_remainder();
 	test_pid1_alarm_scheduler_fallback_is_armed_for_notification_retries();
+	test_pid1_alarm_fallback_expiry_after_interruption();
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);
 	assert(test_pid1_signal_installation_reports_failures() == 0);
