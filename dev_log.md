@@ -1,5 +1,11 @@
 ## 2026-12-25 — Repair PPPoE-MWAN ingress regression fixture
 
+- Exact-head WAN route run `51797032775` and PPPoE lifecycle run `51797032868` on `43c6698904b2b1c0e02b551195f6bf4395f8e5f6` stopped at `bash -n` because the newly inserted AWK fixture was not preserved as one valid quoted shell command; the original multipath route assertion also lost its `grep -Fq` prefix during replacement. WAN DHCP callback run `51797032824` independently reported that its existing /16 LAN classifier expectation had not been updated for the new `-i br0` argument.
+- Restored the full multipath grep command, updated the expected /16 classifier argv to include `-i br0`, and collapsed the AWK check to a single quoted command. It checks every logged mangle PREROUTING append for a `-i br0` pair, including the restoration rule where the interface selector follows its owner comment.
+- The production route change remains unchanged. Exact-head WAN route, PPPoE lifecycle, WAN DHCP and XY-C1 checks must verify the corrected regression fixture.
+
+## 2026-12-25 — Repair PPPoE-MWAN ingress regression fixture
+
 - Exact-head WAN DHCP callback run `51797032824` failed in the PPPoE-MWAN fixture because the new LAN-ingress gate changed the generated mangle rule to include `-i br0`, while the configured-`/16` assertion still expected the old unscoped command.
 - The same fixture file had two malformed multipath-route assertions: one was reduced to a bare `grep -Fq`, and another lost its command prefix. The latter also made `bash -n` fail. Restored both exact route-log checks and updated the /16 assertion to match the guarded rule.
 - This is a test-only repair; exact-head WAN callback and PPPoE-MWAN lifecycle Actions must confirm runtime behavior and shell syntax after publication.

@@ -176,7 +176,7 @@ echo 'PPPoE-MWAN static-interface read failure preserves the old policy: PASS'
 
 reset; export LAN_MASK=255.255.0.0; run
 [ "$RC" = 0 ] || fail "configured /16 LAN netmask status $RC"
-grep -Fq $'iptables\t-t\tmangle\t-A\tPREROUTING\t-i\tbr0\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t192.168.50.1/16' "$LOG" || fail "mangle rule did not use the configured /16 LAN prefix"
+grep -Fq $'iptables\t-t\tmangle\t-A\tPREROUTING\t-i\tbr0\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t192.168.50.1/16' "$LOG" || fail "mangle rule did not use the configured /16 LAN prefix on br0"
 grep -Fq $'iptables\t-t\tnat\t-A\tPOSTROUTING\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-o\tppp0\t-s\t192.168.50.1/16' "$LOG" || fail "NAT rule did not use the configured /16 LAN prefix"
 echo 'PPPoE-MWAN uses the configured /16 LAN subnet for mangle and NAT rules: PASS'
 
@@ -405,21 +405,7 @@ grep -Eq '^iptables[[:space:]]+-t[[:space:]]+mangle.*--every[[:space:]]+2[[:spac
 echo 'PPPoE-MWAN compacts classifier buckets across sparse active PPP peer indexes: PASS'
 
 grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1\tnexthop\tvia\t203.0.113.2\tdev\tppp1\tweight\t1' "$LOG" || fail 'multipath default route'
-awk -F '\\t' '
-$1 == "iptables" && $2 == "-t" && $3 == "mangle" &&
-$4 == "-A" && $5 == "PREROUTING" {
-    found=1
-    bridge=0
-    for (i=6; i<NF; i++) {
-        if ($i == "-i" && $(i+1) == "br0") bridge=1
-    }
-    if (!bridge) {
-        print "unscoped PPPoE-MWAN mangle PREROUTING rule: " $0 > "/dev/stderr"
-        failed=1
-    }
-}
-END { if (!found || failed) exit 1 }
-' "$LOG" || fail 'managed mangle classifiers must only mark LAN bridge ingress'
+awk -F '\t' '$1 == "iptables" && $2 == "-t" && $3 == "mangle" && $4 == "-A" && $5 == "PREROUTING" { found=1; for (i=6; i<NF; i++) if ($i == "-i" && $(i+1) == "br0") bridge=1; if (!bridge) failed=1 } END { if (!found || failed) exit 1 }' "$LOG" || fail 'managed mangle classifiers must only mark LAN bridge ingress'
 echo 'PPPoE-MWAN limits every managed mangle PREROUTING classifier to br0 ingress: PASS'
 echo 'PPPoE-MWAN cleanup deletes only rules with the exact owner comment: PASS'
 
