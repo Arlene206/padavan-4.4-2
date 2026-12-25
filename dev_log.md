@@ -1,3 +1,9 @@
+## 2026-12-25 — Finish whitespace normalization in WAN auth rollback contracts
+
+- Exact-head runs on `a13e9b9fe16c99d55d18467c68084e76420f6a3c` confirmed the new production logic compiled far enough for the shared WAN checker to execute. The checker still compared token-compacted C bodies to two literals containing spaces: the EAPOL failure gate and the EAPOL/Kabinet rollback mode gates. Both Firewall Startup and USB modem identity failed on this Python `ValueError`, not on a C regression.
+- Normalized those remaining expected gate snippets with `compact_tokens()`. The WAN firewall propagation checker and WAN route workflow passed on `a13e9b9...`; the next checker-repair SHA must rerun the affected workflows and XY-C1.
+- No production C changed in this correction.
+
 ## 2026-12-25 — Repair WAN EAPOL source contracts after selector hardening
 
 - Exact-head Actions on `246cbc06b967f3294a978cfb1eb9f2beae7f450c` exposed two checker assumptions after adding checked auth-mode validation. `check_modem_wan_start_status.py` compared a whitespace-free tokenized branch against a literal containing spaces, raising `ValueError: substring not found`. `check_wan_firewall_status.py` still expected the old `nvram_status == 0 && wan_auth_mode > 1` launch gate and did not recognize the new explicit `rc_wan_nvram_auth_mode_status()` step.

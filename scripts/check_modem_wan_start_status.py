@@ -562,8 +562,9 @@ assert eapol_launch_call in ipoe_auth_branch
 assert ipoe_auth_branch.index(eapol_mode_guard) < ipoe_auth_branch.index(
     eapol_launch_call
 ), "validate WAN auth selector before launching authentication"
+auth_failure_gate = compact_tokens("if (auth_status != 0)")
 assert ipoe_auth_branch.index(eapol_launch_call) < ipoe_auth_branch.index(
-    "if (auth_status != 0)"
+    auth_failure_gate
 ), "EAPOL startup result must be handled before IPoE activation"
 
 eapol_rollback = compact_tokens(
@@ -576,12 +577,14 @@ rollback_auth_guard = compact_tokens(
     "status = rc_wan_nvram_auth_mode_status(status, auth_mode, &auth_mode);"
 )
 assert rollback_auth_guard in eapol_rollback
+eapol_disabled_gate = compact_tokens("if (auth_mode <= 1)")
 assert eapol_rollback.index(rollback_auth_guard) < eapol_rollback.index(
-    "if (auth_mode <= 1)"
+    eapol_disabled_gate
 ), "firmware EAPOL rollback must reject unsupported WAN auth selectors"
 assert rollback_auth_guard in kabinet_rollback
+kabinet_mode_gate = compact_tokens("if (auth_mode != 1)")
 assert kabinet_rollback.index(rollback_auth_guard) < kabinet_rollback.index(
-    "if (auth_mode != 1)"
+    kabinet_mode_gate
 ), "firmware Kabinet rollback must reject unsupported WAN auth selectors"
 
 callback_failure_start = wan_start.index("if (create_cb_links() != 0)")
