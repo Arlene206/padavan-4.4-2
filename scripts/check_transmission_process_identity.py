@@ -158,19 +158,20 @@ for path in (
 
 # Transmission's status/start/stop/reload/restart operations share the
 # same try-lock semantics as Optware unmount and its K95 parent.
-assert "optware_lifecycle_lock_enter_service" in source
-assert "optware_lifecycle_lock_leave_service" in source
+assert "optware_lifecycle_lock_enter_daemon_service" in source
+assert "optware_lifecycle_lock_leave_daemon_service" in source
 assert "optware_lifecycle_lock_try_acquire" in lifecycle_helper
 assert "S??aria2|S??transmission|K95aria2|K95transmission" in lifecycle_helper
 trans_daemon_launch_at = source.index("start-stop-daemon -S")
 trans_daemon_launch_end = source.index("; then", trans_daemon_launch_at)
-assert "9>&-" in source[trans_daemon_launch_at:trans_daemon_launch_end]
-trans_lock_at = source.index('if ! optware_lifecycle_lock_enter_service "$transmission_lifecycle_lock_file"; then')
+assert "0<&-" in source[trans_daemon_launch_at:trans_daemon_launch_end]
+assert "9>&-" not in source[trans_daemon_launch_at:trans_daemon_launch_end]
+trans_lock_at = source.index('if ! optware_lifecycle_lock_enter_daemon_service "$transmission_lifecycle_lock_file"; then')
 trans_dispatch_at = source.index('case "$1" in', trans_lock_at)
 assert trans_lock_at < trans_dispatch_at
 assert 'exit 2' in source[trans_lock_at - 160:trans_dispatch_at]
 assert "func_stop || exit 1" not in source
-assert "optware_lifecycle_lock_leave_service" in source
+assert "optware_lifecycle_lock_leave_daemon_service" in source
 assert "K95aria2" in lifecycle_test and "K95transmission" in lifecycle_test
 
 print("Transmission executable/PID-reuse source contract: PASS")

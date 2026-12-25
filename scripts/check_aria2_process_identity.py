@@ -205,19 +205,20 @@ for path in required_paths:
 
 # The package daemon controller shares the Optware mount/eject lock.
 # Busy/unknown is deliberately status 2, not "confirmed absent" (1).
-assert "optware_lifecycle_lock_enter_service" in source
-assert "optware_lifecycle_lock_leave_service" in source
+assert "optware_lifecycle_lock_enter_daemon_service" in source
+assert "optware_lifecycle_lock_leave_daemon_service" in source
 assert "optware_lifecycle_lock_try_acquire" in lifecycle_helper
 assert "S??aria2|S??transmission|K95aria2|K95transmission" in lifecycle_helper
 aria_daemon_launch_at = source.index('-- start-stop-daemon "$@"')
 aria_daemon_launch_end = source.index("; then", aria_daemon_launch_at)
-assert "9>&-" in source[aria_daemon_launch_at:aria_daemon_launch_end]
-aria_lock_at = source.index('if ! optware_lifecycle_lock_enter_service "$aria_lifecycle_lock_file"; then')
+assert "0<&-" in source[aria_daemon_launch_at:aria_daemon_launch_end]
+assert "9>&-" not in source[aria_daemon_launch_at:aria_daemon_launch_end]
+aria_lock_at = source.index('if ! optware_lifecycle_lock_enter_daemon_service "$aria_lifecycle_lock_file"; then')
 aria_dispatch_at = source.index('case "$1" in', aria_lock_at)
 assert aria_lock_at < aria_dispatch_at
 assert "aria_lifecycle_action_status=2" in source or 'exit 2' in source[aria_lock_at - 150:aria_dispatch_at]
 assert "func_stop || exit 1" not in source
-assert "optware_lifecycle_lock_leave_service" in source
+assert "optware_lifecycle_lock_leave_daemon_service" in source
 assert "K95aria2" in lifecycle_test and "K95transmission" in lifecycle_test
 assert "service controller blocked or bypassed the startup lifecycle lock" in lifecycle_test
 

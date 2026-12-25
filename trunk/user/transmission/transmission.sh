@@ -968,7 +968,7 @@ func_start()
 	# fd 8 without following symlinks, then let the daemon inherit that fd.
 	if "$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log "$transmission_file_owner" -- \
 		start-stop-daemon -S -N $SVC_PRIORITY$svc_user -x "$SVC_PATH" -- \
-		-g "$DIR_CFG" -P "$tr_pport" -p "$tr_rport" -e /proc/self/fd/3 -x "$DIR_CFG/transmission.pid" 9>&-; then
+		-g "$DIR_CFG" -P "$tr_pport" -p "$tr_rport" -e /proc/self/fd/3 -x "$DIR_CFG/transmission.pid" 0<&-; then
 		if transmission_wait_started; then
 			echo "[  OK  ]"
 			# Logging is best-effort: the daemon is already running and ready.
@@ -1117,7 +1117,7 @@ esac
 	exit 2
 }
 transmission_lifecycle_lock_file=/tmp/optware-lifecycle.lock
-if ! optware_lifecycle_lock_enter_service "$transmission_lifecycle_lock_file"; then
+if ! optware_lifecycle_lock_enter_daemon_service "$transmission_lifecycle_lock_file"; then
 	echo "Transmission lifecycle operation is busy or the shared lock is unavailable" >&2
 	exit 2
 fi
@@ -1151,7 +1151,7 @@ restart)
 	fi
 	;;
 esac
-if ! optware_lifecycle_lock_leave_service; then
+if ! optware_lifecycle_lock_leave_daemon_service; then
 	echo "Transmission lifecycle lock release failed" >&2
 	[ "$transmission_lifecycle_action_status" -ne 0 ] || transmission_lifecycle_action_status=2
 fi

@@ -96,21 +96,21 @@ render_transmission_launcher()
 }
 mkdir -p "$STUB_DIR" "$TMP_DIR/aria/config" "$TMP_DIR/Downloads"
 # This integration fixture covers daemon setup/readiness, while lock arbitration
-# is covered separately by optware_lifecycle_lock.sh. Supply the controller's
-# fd-9 contract so generated launcher copies run outside the router root.
+# is covered separately by optware_lifecycle_lock.sh. Use fd 0 for the lock so
+# fd 9 remains available to the pinned removable-media directory.
 cat > "$STUB_DIR/optware_lifecycle_lock.sh" <<'OPTWARE_LOCK_TEST_STUB'
-optware_lifecycle_lock_enter_service()
+optware_lifecycle_lock_enter_daemon_service()
 {
 	[ "$#" -eq 1 ] || return 1
-	exec 9>>"${STORAGE_TEST_OPTWARE_LOCK_FILE:?}" || return 1
-	optware_lifecycle_service_lock_owned=1
+	exec 0>>"${STORAGE_TEST_OPTWARE_LOCK_FILE:?}" || return 1
+	optware_lifecycle_daemon_service_lock_active=1
 	return 0
 }
-optware_lifecycle_lock_leave_service()
+optware_lifecycle_lock_leave_daemon_service()
 {
-	[ "${optware_lifecycle_service_lock_owned:-0}" -eq 1 ] || return 1
-	exec 9>&-
-	optware_lifecycle_service_lock_owned=0
+	[ "${optware_lifecycle_daemon_service_lock_active:-0}" -eq 1 ] || return 1
+	exec 0>&-
+	optware_lifecycle_daemon_service_lock_active=0
 	return 0
 }
 OPTWARE_LOCK_TEST_STUB

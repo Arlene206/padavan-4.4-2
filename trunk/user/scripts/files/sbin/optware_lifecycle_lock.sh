@@ -154,6 +154,48 @@ optware_lifecycle_lock_leave_service()
 	esac
 }
 
+# Router daemon controllers also use fd 9 for a pinned removable-media
+# directory. Move their scoped lifecycle-lock reference to stdin (fd 0) so
+# fd 9 remains available for the download/watch directory and can be inherited
+# by the daemon. The parent K95 hook keeps its own fd 9 copy until it returns.
+optware_lifecycle_lock_enter_daemon_service()
+{
+	[ "$#" -eq 1 ] || return 2
+	[ "${optware_lifecycle_daemon_service_lock_active:-0}" = 0 ] || return 2
+	if optware_lifecycle_lock_enter_service "$1"; then
+		:
+	else
+		optware_daemon_lock_status=$?
+		return "$optware_daemon_lock_status"
+	fi
+
+	# fd 9 was already validated/acquired. Duplicate its open-file description
+	# to fd 0, then free fd 9 for storage path pinning.
+	if ! exec 0>&9; then
+		optware_lifecycle_lock_leave_service || :
+		return 1
+	fi
+	if ! exec 9>&-; then
+		exec 0>&-
+		optware_lifecycle_service_lock_owned=0
+		return 1
+	fi
+	optware_lifecycle_service_lock_owned=0
+	optware_lifecycle_daemon_service_lock_active=1
+	return 0
+}
+
+# Closing this controller's fd 0 copy releases only its reference; a parent
+# K95 fd 9 remains locked until that parent finishes its complete hook run.
+optware_lifecycle_lock_leave_daemon_service()
+{
+	[ "$#" -eq 0 ] || return 2
+	[ "${optware_lifecycle_daemon_service_lock_active:-0}" = 1 ] || return 1
+	exec 0>&- || return 1
+	optware_lifecycle_daemon_service_lock_active=0
+	return 0
+}
+
 optware_lifecycle_mount_matches()
 {
 	[ "$#" -eq 3 ] || return 2

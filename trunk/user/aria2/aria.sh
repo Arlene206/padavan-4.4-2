@@ -1287,7 +1287,7 @@ fi
 		aria_file_owner=current
 	fi
 
-	if "$ARIA_FILE_OPS" "$aria_exec_mode" 7 aria2.conf incomplete.lst "$aria_log_leaf" "$aria_file_owner" -- start-stop-daemon "$@" 9>&-; then
+	if "$ARIA_FILE_OPS" "$aria_exec_mode" 7 aria2.conf incomplete.lst "$aria_log_leaf" "$aria_file_owner" -- start-stop-daemon "$@" 0<&-; then
 		if aria_wait_started; then
 			echo "[  OK  ]"
 			# Logging is best-effort: the daemon is already running and ready.
@@ -1428,7 +1428,7 @@ esac
 	exit 2
 }
 aria_lifecycle_lock_file=/tmp/optware-lifecycle.lock
-if ! optware_lifecycle_lock_enter_service "$aria_lifecycle_lock_file"; then
+if ! optware_lifecycle_lock_enter_daemon_service "$aria_lifecycle_lock_file"; then
 	echo "Aria2 lifecycle operation is busy or the shared lock is unavailable" >&2
 	exit 2
 fi
@@ -1462,7 +1462,7 @@ status)
 	aria_lifecycle_action_status=$?
 	;;
 esac
-if ! optware_lifecycle_lock_leave_service; then
+if ! optware_lifecycle_lock_leave_daemon_service; then
 	echo "Aria2 lifecycle lock release failed" >&2
 	[ "$aria_lifecycle_action_status" -ne 0 ] || aria_lifecycle_action_status=2
 fi

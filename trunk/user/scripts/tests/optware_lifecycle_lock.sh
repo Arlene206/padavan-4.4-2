@@ -119,6 +119,56 @@ if optware_lifecycle_lock_is_inherited "$lock_file"; then
 	exit 1
 fi
 
+# Router daemon controllers move the global lock to fd 0, leaving fd 9
+# available for their pinned removable-media directory.
+optware_lifecycle_lock_enter_daemon_service "$lock_file" || {
+	echo "daemon service entry could not move the lock to fd 0" >&2
+	exit 1
+}
+[ ! -e "/proc/self/fd/9" ] || { echo "daemon service left the lock on fd 9" >&2; exit 1; }
+daemon_fd_identity=$(stat -L -c '%d:%i' "/proc/self/fd/0")
+daemon_path_identity=$(stat -c '%d:%i' "$lock_file")
+[ "$daemon_fd_identity" = "$daemon_path_identity" ] || { echo "daemon fd 0 does not reference the lock inode" >&2; exit 1; }
+exec 9>>"$other_lock_file"
+other_fd_identity=$(stat -L -c '%d:%i' "/proc/self/fd/9")
+[ "$other_fd_identity" = "$(stat -c '%d:%i' "$other_lock_file")" ] || { echo "fd 9 could not be reused for a storage directory" >&2; exit 1; }
+(
+	exec 0>&-
+	exec 9>&-
+	. "$helper"
+	if optware_lifecycle_lock_try_acquire "$lock_file"; then
+		echo "daemon fd 0 did not retain the lifecycle lock" >&2
+		exit 1
+	fi
+)
+optware_lifecycle_lock_leave_daemon_service || { echo "daemon lock leave failed" >&2; exit 1; }
+[ ! -e "/proc/self/fd/0" ] || { echo "daemon lock leave retained fd 0" >&2; exit 1; }
+[ "$(stat -L -c '%d:%i' "/proc/self/fd/9")" = "$other_fd_identity" ] || { echo "daemon lock leave changed fd 9" >&2; exit 1; }
+exec 9>&-
+if optware_lifecycle_lock_try_acquire "$lock_file"; then
+	optware_lifecycle_lock_release
+else
+	echo "daemon lock leave did not release the lifecycle lock" >&2
+	exit 1
+fi
+
+# A child controller moves an inherited K95 fd 9 to fd 0, but releasing
+# that child reference must not release the parent's still-open fd 9.
+optware_lifecycle_lock_acquire "$lock_file"
+(
+	. "$helper"
+	optware_lifecycle_lock_enter_daemon_service "$lock_file" || exit 81
+	[ ! -e "/proc/self/fd/9" ] || exit 82
+	[ "$(stat -L -c '%d:%i' "/proc/self/fd/0")" = "$daemon_path_identity" ] || exit 83
+	optware_lifecycle_lock_leave_daemon_service || exit 84
+)
+optware_lifecycle_lock_is_inherited "$lock_file" || {
+	echo "daemon child unexpectedly released the inherited parent lock" >&2
+	exit 1
+}
+optware_lifecycle_lock_release
+echo "Optware daemon fd 0 handoff preserves fd 9 storage paths: PASS"
+
 optware_lifecycle_lock_acquire "$lock_file"
 optware_lifecycle_lock_is_inherited "$lock_file" || {
 	echo "Optware inherited-lock check rejected the owner's descriptor" >&2

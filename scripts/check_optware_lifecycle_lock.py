@@ -38,6 +38,8 @@ require("if [ -d /opt/etc/init.d ]" not in stop_caller and
         "Optware teardown must fail closed if its required init.d directory disappears")
 aria2_service = (ROOT / "trunk/user/optware/K95aria2").read_text()
 transmission_service = (ROOT / "trunk/user/optware/K95transmission").read_text()
+aria_controller = (ROOT / "trunk/user/aria2/aria.sh").read_text()
+transmission_controller = (ROOT / "trunk/user/transmission/transmission.sh").read_text()
 daemon_stop_test = (ROOT / "trunk/user/optware/tests/daemon_stop_status.sh").read_text()
 process_lib = PROCESS_LIB.read_text()
 process_test = PROCESS_TEST.read_text()
@@ -459,6 +461,25 @@ require("S??aria2|S??transmission|K95aria2|K95transmission" in run_service_polic
         "managed S/K daemon hooks must inherit the verified global lock")
 require('"/proc/$/fd/9"' not in lock_test and '"/proc/$/fd/9"' not in lock_test,
         "lock descriptor fixture must inspect the current process fd table")
+for controller_source, launch_anchor in (
+    (aria_controller, '-- start-stop-daemon "$@"'),
+    (transmission_controller, "start-stop-daemon -S"),
+):
+    require("optware_lifecycle_lock_enter_daemon_service" in controller_source and
+            "optware_lifecycle_lock_leave_daemon_service" in controller_source,
+            "router daemon controller must use the scoped fd-0 lifecycle API")
+    launch_at = controller_source.index(launch_anchor)
+    launch_end = controller_source.index("; then", launch_at)
+    launch = controller_source[launch_at:launch_end]
+    require("0<&-" in launch and "9>&-" not in launch,
+            "daemon launch must close lock fd 0 but preserve the fd 9 storage pin")
+
+require('Optware daemon fd 0 handoff preserves fd 9 storage paths: PASS' in lock_test and
+        'optware_lifecycle_lock_enter_daemon_service "$lock_file"' in lock_test and
+        'optware_lifecycle_lock_leave_daemon_service' in lock_test and
+        '"/proc/self/fd/0"' in lock_test and
+        'daemon child unexpectedly released the inherited parent lock' in lock_test,
+        "missing daemon fd-0 handoff and inherited-parent ownership regression")
 require('Optware service entry, inherited lock, S/K daemon forwarding and ordinary-hook isolation: PASS' in lock_test and
         'optware_lifecycle_lock_is_inherited "$lock_file"' in lock_test,
         "missing inherited-lock identity and service fd inheritance regression")
