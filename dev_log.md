@@ -1,3 +1,9 @@
+## 2026-12-25 — Reject unterminated xl2tpd fixed-size string options
+
+- Caller-backed review found that xl2tpd's shared `set_string()` used `strncpy(ptr, value, len)` and accepted a value of exactly `len` bytes without a terminating NUL. The config reader accepts much longer lines than the 100-byte `STRLEN` fields, so a long LNS/LAC option could turn later string consumers into out-of-bounds readers.
+- Added a bounded, zero-padding-preserving copy policy that rejects values whose length is greater than or equal to the field capacity with `ENAMETOOLONG`; routed `set_string()` through it and added boundary, zero-padding, and invalid-argument regression coverage. The VPN workflow now compiles/runs the test under ASan/UBSan and watches both new paths on push and pull requests.
+- Local standalone host regression compiled with GNU89, `-Wall -Wextra -Werror`, AddressSanitizer and UndefinedBehaviorSanitizer and passed. Full VPN lifecycle and firmware XY-C1 Actions must be checked against the resulting exact commit SHA; no firmware L3 or router L4 claim is made by the local helper test.
+
 ## 2026-12-25 — Fix xl2tpd LNS reload source-check whitespace matcher
 
 - Exact-head VPN server lifecycle run `51780664527` on `0944483609bd8c484c838e4f6cbae6fc4a753730` passed all 36 preceding compile/runtime regressions, including the shared LNS lifetime test, then failed only at `scripts/check_vpn_server_lifecycle.py:262`.

@@ -198,6 +198,9 @@ xl2tpd_file=read("trunk/user/xl2tpd/src/file.c")
 xl2tpd_file_header=read("trunk/user/xl2tpd/src/file.h")
 xl2tpd_lns_policy=read("trunk/user/xl2tpd/src/xl2tpd_lns_reload_policy.h")
 xl2tpd_lns_test=read("trunk/user/xl2tpd/src/tests/xl2tpd_lns_reload_policy.c")
+xl2tpd_string_policy=read("trunk/user/xl2tpd/src/xl2tpd_string_policy.h")
+xl2tpd_string_test=read("trunk/user/xl2tpd/src/tests/xl2tpd_string_policy.c")
+xl2tpd_makefile=read("trunk/user/xl2tpd/src/Makefile")
 workflow=read(".github/workflows/vpn-server-stability.yml")
 dev_init=read("trunk/user/scripts/files/sbin/dev_init.sh")
 
@@ -259,6 +262,26 @@ require(config_publish < lns_refresh_gate < lns_refresh_call < refresh_gate < re
         "running xl2tpd must ACK default-LNS refresh before applying a live VPNC LAC update")
 lns_parser = body(xl2tpd_file, "static int\nread_default_lns_config(struct lns **candidate_out)")
 lns_publish = body(xl2tpd_file, "int\nreload_lns_config(void)")
+string_setter = body(
+    xl2tpd_file, "int set_string (char *word, char *value, char *ptr, int len)"
+)
+require('#include "xl2tpd_string_policy.h"' in xl2tpd_file and
+        "xl2tpd_string_copy(ptr, (size_t)len, value)" in string_setter and
+        "if (len <= 0)" in string_setter and
+        "length >= destination_size" in xl2tpd_string_policy and
+        "errno = ENAMETOOLONG;" in xl2tpd_string_policy and
+        "memset(destination, 0, destination_size);" in xl2tpd_string_policy and
+        "test_largest_terminated_value_is_accepted" in xl2tpd_string_test and
+        "test_exact_capacity_is_rejected_without_mutation" in xl2tpd_string_test and
+        "test_invalid_arguments_are_rejected" in xl2tpd_string_test,
+        "xl2tpd fixed-size string options must reject unterminated overlong values")
+require("xl2tpd_string_policy.h" in xl2tpd_makefile.split("HDRS=", 1)[1].splitlines()[0] and
+        "file.o: xl2tpd_lns_reload_policy.h xl2tpd_string_policy.h" in xl2tpd_makefile and
+        workflow.count("      - 'trunk/user/xl2tpd/src/xl2tpd_string_policy.h'") == 2 and
+        workflow.count("      - 'trunk/user/xl2tpd/src/tests/xl2tpd_string_policy.c'") == 2 and
+        "Compile and run bounded xl2tpd string-copy regression" in workflow,
+        "VPN workflow and xl2tpd Makefile must cover the bounded string-copy contract")
+
 require('fopen(gconfig.configfile,"r")' in "".join(lns_parser.split()) and
         "parse_one_option(s, t, CONTEXT_LNS | CONTEXT_DEFAULT," in lns_parser and
         "read_default_lns_config(&candidate)" in lns_publish and

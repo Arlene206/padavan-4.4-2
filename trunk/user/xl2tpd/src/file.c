@@ -25,6 +25,7 @@
 
 #include "l2tp.h"
 #include "xl2tpd_lns_reload_policy.h"
+#include "xl2tpd_string_policy.h"
 #include <errno.h>
 
 struct lns *lnslist;
@@ -221,7 +222,17 @@ int set_string (char *word, char *value, char *ptr, int len)
 #ifdef DEBUG_FILE
     l2tp_log (LOG_DEBUG, "set_%s: %s  flag to '%s'\n", word, word, value);
 #endif /* ; */
-    strncpy (ptr, value, len);
+    if (len <= 0) {
+        errno = EINVAL;
+        snprintf(filerr, sizeof(filerr), "%s has an invalid string capacity\\n",
+                 word ? word : "string option");
+        return -1;
+    }
+    if (xl2tpd_string_copy(ptr, (size_t)len, value) != 0) {
+        snprintf(filerr, sizeof(filerr), "%s must be shorter than %d bytes\\n",
+                 word ? word : "string option", len);
+        return -1;
+    }
     return 0;
 }
 
