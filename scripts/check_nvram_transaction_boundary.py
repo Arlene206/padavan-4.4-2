@@ -116,6 +116,14 @@ def extract_function(source: str, name: str) -> str:
     raise ValueError(f"unterminated function body: {name}")
 
 
+def uses_raw_nvram_open(body: str) -> bool:
+    """Match direct open/open64 calls, not the nvram_device_open wrapper."""
+    return re.search(
+        r"(?<![A-Za-z0-9_])open(?:64)?\s*\(\s*PATH_DEV_NVRAM\b",
+        body,
+    ) is not None
+
+
 def source_files(root: Path):
     if not root.is_dir():
         return
@@ -135,6 +143,12 @@ def self_test() -> None:
     assert "NVRAM_IOCTL_GET" not in stripped
     assert '"/dev/nvram"' in stripped
     assert extract_function(sample, "sample").count("return 0") == 1
+    # The suffix of nvram_device_open must not be mistaken for raw open().
+    assert not uses_raw_nvram_open(
+        "nvram_fd = nvram_device_open(PATH_DEV_NVRAM);"
+    )
+    assert uses_raw_nvram_open("nvram_fd = open(PATH_DEV_NVRAM, O_RDWR);")
+    assert uses_raw_nvram_open("nvram_fd = open64 ( PATH_DEV_NVRAM, O_RDWR);")
 
 
 def run() -> int:
@@ -518,7 +532,7 @@ def run() -> int:
             body = extract_function(adapter, function)
             if "nvram_device_open(PATH_DEV_NVRAM)" not in body:
                 failures.append(f"{function} does not use the bounded close-on-exec NVRAM open policy")
-            if "open(PATH_DEV_NVRAM" in body:
+            if uses_raw_nvram_open(body):
                 failures.append(f"{function} bypasses bounded NVRAM open policy")
     except ValueError as error:
         failures.append("NVRAM bounded close-on-exec source contract: " + str(error))
