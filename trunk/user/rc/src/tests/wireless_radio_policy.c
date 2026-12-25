@@ -1711,8 +1711,18 @@ test_manual_change_plan_reconciles_persisted_noop(void)
 		    0, 0, 0, &target, &should_write, &should_apply) != 0 ||
 	    target != 0 || should_write != 0 || should_apply != 1)
 		return 1;
+	/* Explicit OFF can still be persisted after an unreadable prior flag. */
+	if (wireless_radio_manual_change_plan_status(
+		    EACCES, 1, 0, &target, &should_write, &should_apply) != 0 ||
+	    target != 0 || should_write != 1 || should_apply != 1)
+		return 1;
+	/* ON and toggle requests still require a trustworthy prior snapshot. */
 	if (wireless_radio_manual_change_plan_status(
 		    EACCES, 1, 1, &target, &should_write, &should_apply) != EACCES ||
+	    should_write != 0 || should_apply != 0)
+		return 1;
+	if (wireless_radio_manual_change_plan_status(
+		    EACCES, 1, -1, &target, &should_write, &should_apply) != EACCES ||
 	    should_write != 0 || should_apply != 0)
 		return 1;
 	return wireless_radio_manual_change_plan_status(

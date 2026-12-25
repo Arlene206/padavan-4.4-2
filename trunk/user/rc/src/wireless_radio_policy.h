@@ -338,14 +338,24 @@ wireless_radio_manual_change_plan_status(int read_status, int current_value,
 {
 	int status;
 
-	if (!should_apply)
+	if (!target_value || !should_write || !should_apply)
 		return EINVAL;
 	*should_apply = 0;
 	status = wireless_radio_nvram_flag_target_status(
 		read_status, current_value, requested_value, target_value,
 		should_write);
-	if (status != 0)
-		return status;
+	if (status != 0) {
+		/*
+		 * An explicit disable is safe to attempt even when the old flag
+		 * cannot be read. Persist OFF first; callers still require a
+		 * successful write or a readback-confirmed OFF before touching
+		 * runtime state. ON and toggle requests remain fail-closed.
+		 */
+		if (requested_value != 0)
+			return status;
+		*target_value = 0;
+		*should_write = 1;
+	}
 	*should_apply = 1;
 	return 0;
 }

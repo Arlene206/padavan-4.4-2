@@ -2884,6 +2884,16 @@ jobs:
                           return text[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
 
+          plan = function_body(policy, "wireless_radio_manual_change_plan_status(")
+          plan_compact = "".join(plan.split())
+          assert "if(requested_value!=0)returnstatus;" in plan_compact
+          assert "*target_value=0;" in plan_compact
+          assert "*should_write=1;" in plan_compact
+          assert "*should_apply=1;" in plan_compact
+          assert "EACCES, 1, 0, &target, &should_write, &should_apply" in test
+          assert "EACCES, 1, -1, &target, &should_write, &should_apply" in test
+          assert "test_manual_change_plan_reconciles_persisted_noop" in test
+
           body = function_body(source, "manual_change_guest_status(int is_5g, int guest_on)")
           compact = "".join(body.split())
           read = "wireless_nvram_get_int_status(nvram_key,&current_enabled)"
