@@ -1,3 +1,9 @@
+## 2026-12-25 — Align Process workflow AdGuardHome rollback contract with guarded service startup
+
+- Exact Process lifecycle run `51798747118` on `35e03b60d6051b9ab0a2703e220867b4ab27c134` passed earlier service snapshot/policy tests and reached the inline firmware rollback contract, then failed at its old assertion that `firmware_update_start_adguardhome()` directly invokes `/usr/bin/adguardhome.sh start`. The current wrapper is feature-guarded and delegates to `start_adguardhome()` in `services.c`, which checked-reads `adg_enable`, skips disabled mode, then applies the protected-listener firewall gate before launching.
+- Replaced the obsolete bypass expectation with assertions for the `APP_ADGUARDHOME` compile-time guard, wrapper delegation, checked enabled-mode read, disabled-mode early return, protected-listener gate ordering, and final service script invocation. The dedicated firmware checker had already been aligned to this service implementation; this closes the duplicate stale contract in the Process workflow.
+- Exact-head Process lifecycle and XY-C1 validations are required after publication; no firmware build or host test result is inferred from this checker edit.
+
 ## 2026-12-25 — Normalize firewall notification branch before ordered assertions
 
 - Exact USB-modem and Firewall Startup Stability runs `51798508222` and `51798508218` on `e66ad6c6d7bffb3bbe8ef7c1381a5baf4fffa168` reached the new branch-specific contract but failed because `compact()` preserves single spaces; its tokens did not match the whitespace-free C fragments the contract intended to test.

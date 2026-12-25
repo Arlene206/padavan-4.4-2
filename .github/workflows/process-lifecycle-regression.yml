@@ -2622,9 +2622,21 @@ jobs:
               "firmware_update_restore_wireguard_service"
           ))
           adguard_starter = rc.split("firmware_update_start_adguardhome(void)", 1)[1].split(
-              "static int\\nfirmware_update_start_detect_internet", 1
+              "\\n}", 1
           )[0]
-          assert '"/usr/bin/adguardhome.sh", "start"' in adguard_starter
+          assert "#if defined(APP_ADGUARDHOME)" in adguard_starter
+          assert "return start_adguardhome();" in adguard_starter
+          assert '"/usr/bin/adguardhome.sh", "start"' not in adguard_starter
+          adguard_service_start = "".join(
+              services.split("start_adguardhome(void)", 1)[1].split("\\n}", 1)[0].split()
+          )
+          assert 'service_enabled_mode_status("AdGuardHome","adg_enable",&adg_mode)' in adguard_service_start
+          assert 'services_protected_listener_start_status("AdGuardHome")' in adguard_service_start
+          assert adguard_service_start.index("if(config_status!=0)") < adguard_service_start.index("if(adg_mode!=1)")
+          assert adguard_service_start.index("if(adg_mode!=1)") < adguard_service_start.index(
+              'services_protected_listener_start_status("AdGuardHome")'
+          )
+          assert 'eval("/usr/bin/adguardhome.sh","start")' in adguard_service_start
           assert '"zerotier-one"' in snapshot
           assert "FIRMWARE_UPDATE_SERVICE_ZEROTIER" in snapshot_policy
           assert "start_zerotier" in restore
