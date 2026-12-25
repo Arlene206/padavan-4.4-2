@@ -4646,7 +4646,7 @@ start_wan(void)
 				unit, "auth_mode", &wan_auth_mode);
 			auth_status = nvram_status;
 			if (nvram_status == 0)
-				auth_status = rc_wan_nvram_eapol_mode_status(
+				auth_status = rc_wan_nvram_auth_mode_status(
 					nvram_status, wan_auth_mode, &wan_auth_mode);
 			if (auth_status == 0 && wan_auth_mode > 1)
 				auth_status = start_auth_eapol(
@@ -5398,6 +5398,9 @@ start_auth_eapol_if_configured(void)
 	status = get_wan_unit_value_int_status(0, "auth_mode", &auth_mode);
 	if (status != 0)
 		goto read_error;
+	status = rc_wan_nvram_auth_mode_status(status, auth_mode, &auth_mode);
+	if (status != 0)
+		goto read_error;
 	if (auth_mode <= 1)
 		return 0;
 
@@ -5451,6 +5454,9 @@ start_auth_kabinet_if_configured(void)
 
 	failed_read = "authentication mode";
 	status = get_wan_unit_value_int_status(0, "auth_mode", &auth_mode);
+	if (status != 0)
+		goto read_error;
+	status = rc_wan_nvram_auth_mode_status(status, auth_mode, &auth_mode);
 	if (status != 0)
 		goto read_error;
 	if (auth_mode != 1)

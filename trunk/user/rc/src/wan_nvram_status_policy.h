@@ -147,11 +147,11 @@ rc_wan_nvram_pppoe_manual_mode_status(int read_status, int configured_mode,
 
 
 /*
- * The WAN UI exposes 0/1 as non-EAPOL modes and 2..7 as EAP methods.
+ * The WAN UI exposes 0/1 as legacy auth modes and 2..7 as EAP methods.
  * Reject malformed selectors instead of silently bypassing configured auth.
  */
 static inline int
-rc_wan_nvram_eapol_mode_status(int read_status, int configured_mode,
+rc_wan_nvram_auth_mode_status(int read_status, int configured_mode,
                                int *effective_mode)
 {
 	if (!effective_mode)

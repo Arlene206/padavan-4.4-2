@@ -1,3 +1,9 @@
+## 2026-12-25 — Validate WAN auth selector during firmware rollback
+
+- Follow-up caller tracing found both firmware rollback helpers in `net_wan.c` independently re-read `auth_mode`. `start_auth_eapol_if_configured()` returned success for every value <=1, and `start_auth_kabinet_if_configured()` returned success for every value other than 1. A malformed negative selector could therefore be mistaken for an intentionally disabled/non-Kabinet mode during service restoration.
+- Generalized the strict 0..7 selector validator to `rc_wan_nvram_auth_mode_status()`, then applied it to the normal IPoE EAPOL start path and both firmware rollback callers. Valid legacy modes 0/1 remain unchanged; values 2..7 remain supported EAP methods. Invalid selectors and backend read errors now take the existing explicit rollback failure path.
+- Renamed the GNU89 policy regressions and extended the source checker to require the validator before the restore helpers' mode gates. Exact-SHA Actions for the preceding production slice remain queued; this independent caller slice is now committed separately for its own exact-SHA validation.
+
 ## 2026-12-25 — Reject invalid IPoE EAPOL mode values
 
 - The WAN UI (`Advanced_WAN_Content.asp`) exposes only `wan_auth_mode` values 0–7: 0 = no 802.1x, 1 = ISP KABiNET, and 2–7 = the supported EAP methods. `start_wan()` previously called `start_auth_eapol()` only when the value was greater than 1, so a malformed negative NVRAM value bypassed authentication and proceeded to IPoE address/lease activation. The EAPOL daemon's own snapshot rejects methods outside 2–7, but it is never called for this negative selector.

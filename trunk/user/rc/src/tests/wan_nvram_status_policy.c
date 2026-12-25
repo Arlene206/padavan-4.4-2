@@ -3171,31 +3171,31 @@ test_ppp_password_stage_failure_rolls_back_username(void)
 
 
 static void
-test_eapol_auth_mode_accepts_all_wan_ui_values(void)
+test_wan_auth_mode_accepts_all_ui_values(void)
 {
 	int mode = -1;
 	int configured;
 
 	for (configured = 0; configured <= 7; ++configured) {
 		mode = -1;
-		assert(rc_wan_nvram_eapol_mode_status(0, configured, &mode) == 0);
+		assert(rc_wan_nvram_auth_mode_status(0, configured, &mode) == 0);
 		assert(mode == configured);
 	}
 }
 
 
 static void
-test_eapol_auth_mode_rejects_invalid_and_unreadable_values(void)
+test_wan_auth_mode_rejects_invalid_and_unreadable_values(void)
 {
 	int mode = 73;
 
-	assert(rc_wan_nvram_eapol_mode_status(0, -1, &mode) == EINVAL);
+	assert(rc_wan_nvram_auth_mode_status(0, -1, &mode) == EINVAL);
 	assert(mode == 73);
-	assert(rc_wan_nvram_eapol_mode_status(0, 8, &mode) == EINVAL);
+	assert(rc_wan_nvram_auth_mode_status(0, 8, &mode) == EINVAL);
 	assert(mode == 73);
-	assert(rc_wan_nvram_eapol_mode_status(EACCES, 2, &mode) == EACCES);
+	assert(rc_wan_nvram_auth_mode_status(EACCES, 2, &mode) == EACCES);
 	assert(mode == 73);
-	assert(rc_wan_nvram_eapol_mode_status(0, 2, NULL) == EINVAL);
+	assert(rc_wan_nvram_auth_mode_status(0, 2, NULL) == EINVAL);
 }
 
 
@@ -3203,8 +3203,8 @@ int
 main(void)
 {
 	test_pppoe_manual_mode_accepts_only_supported_values();
-	test_eapol_auth_mode_accepts_all_wan_ui_values();
-	test_eapol_auth_mode_rejects_invalid_and_unreadable_values();
+	test_wan_auth_mode_accepts_all_ui_values();
+	test_wan_auth_mode_rejects_invalid_and_unreadable_values();
 	test_vpn_dns_policy_accepts_only_documented_modes();
 	test_vpnc_dns_policy_and_servers_share_one_transaction();
 	test_vpnc_dns_snapshot_backend_errors_clear_policy_and_servers();

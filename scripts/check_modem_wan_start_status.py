@@ -540,9 +540,9 @@ pppoe_manual_mode_call = compact_tokens(
 )
 assert "rc_wan_nvram_pppoe_manual_mode_status" in WAN_NVRAM_POLICY_SOURCE
 assert "test_pppoe_manual_mode_accepts_only_supported_values" in WAN_NVRAM_POLICY_TEST
-assert "rc_wan_nvram_eapol_mode_status" in WAN_NVRAM_POLICY_SOURCE
-assert "test_eapol_auth_mode_accepts_all_wan_ui_values" in WAN_NVRAM_POLICY_TEST
-assert "test_eapol_auth_mode_rejects_invalid_and_unreadable_values" in WAN_NVRAM_POLICY_TEST
+assert "rc_wan_nvram_auth_mode_status" in WAN_NVRAM_POLICY_SOURCE
+assert "test_wan_auth_mode_accepts_all_ui_values" in WAN_NVRAM_POLICY_TEST
+assert "test_wan_auth_mode_rejects_invalid_and_unreadable_values" in WAN_NVRAM_POLICY_TEST
 
 wan_start = compact(body(WAN_SOURCE, "start_wan(void)"))
 assert "modem_start_status" not in wan_start
@@ -553,7 +553,7 @@ ipoe_auth_end = wan_start.index("/* We are done configuration */", ipoe_auth_sta
 ipoe_auth_branch = compact_tokens(wan_start[ipoe_auth_start:ipoe_auth_end])
 eapol_mode_guard = compact_tokens(
     "if (nvram_status == 0) "
-    "auth_status = rc_wan_nvram_eapol_mode_status("
+    "auth_status = rc_wan_nvram_auth_mode_status("
     "nvram_status, wan_auth_mode, &wan_auth_mode);"
 )
 assert eapol_mode_guard in ipoe_auth_branch
@@ -563,6 +563,24 @@ assert ipoe_auth_branch.index(eapol_mode_guard) < ipoe_auth_branch.index(
 assert ipoe_auth_branch.index("auth_status = start_auth_eapol(") < ipoe_auth_branch.index(
     "if (auth_status != 0)"
 ), "EAPOL startup result must be handled before IPoE activation"
+
+eapol_rollback = compact_tokens(
+    body(WAN_SOURCE, "start_auth_eapol_if_configured(void)")
+)
+kabinet_rollback = compact_tokens(
+    body(WAN_SOURCE, "start_auth_kabinet_if_configured(void)")
+)
+rollback_auth_guard = compact_tokens(
+    "status = rc_wan_nvram_auth_mode_status(status, auth_mode, &auth_mode);"
+)
+assert rollback_auth_guard in eapol_rollback
+assert eapol_rollback.index(rollback_auth_guard) < eapol_rollback.index(
+    "if (auth_mode <= 1)"
+), "firmware EAPOL rollback must reject unsupported WAN auth selectors"
+assert rollback_auth_guard in kabinet_rollback
+assert kabinet_rollback.index(rollback_auth_guard) < kabinet_rollback.index(
+    "if (auth_mode != 1)"
+), "firmware Kabinet rollback must reject unsupported WAN auth selectors"
 
 callback_failure_start = wan_start.index("if (create_cb_links() != 0)")
 callback_failure_end = wan_start.index("vlan_result = config_vinet_wan();", callback_failure_start)
