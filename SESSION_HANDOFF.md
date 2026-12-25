@@ -12,6 +12,15 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 - Concurrent commits also landed on main, including wireless restart rollback source/contract work; always re-read main before the next write.
 ## Completed implementation in this session
 
+### DNSMasq late-daemon rollback grace window
+
+- Confirmed a lifecycle gap in both failed start_dns_dhcpd() and failed restart_dhcpd(): the launcher-success probe waited for a bounded interval, then rollback issued one DNSMasq stop followed by one immediate process inventory. A daemon child that became visible just after that single ABSENT observation could still be using the replacement configuration while rollback restored the previous generated files and static-ARP set.
+- services_ex.c now routes failed-start cleanup through the existing detached_daemon_start_rollback_with_grace_ops() policy. It performs the original full DNSMasq stop, then three one-second process-presence checks; if a late child appears, it repeats the serialized DNSMasq stop. Configuration and ARP rollback remain blocked unless the complete grace window proves ABSENT. An UNKNOWN observation or failed grace wait remains fail-closed, and the launch failure status/errno remains primary.
+- The DNSMasq lifecycle workflow now compiles and runs the shared late-daemon rollback policy regression under GNU89, -Werror, ASan and UBSan, and the source-contract checker verifies all DNSMasq callback wiring and exact push/PR path filters.
+- Parent main SHA: 78c2a8af9d5e088a7d772a606a05df7b33b5cef9. The source, regression integration, workflow, development log and handoff are in one atomic main commit. Its resulting SHA must be taken from the live main ref after the commit; no self-referential hash is guessed.
+- At commit creation, Actions for this exact resulting SHA are PENDING. No XY-C1 L3 firmware or physical-router L4 validation is claimed.
+
+
 ### Main AP bridge-attach rollback
 
 - Source/test/workflow commit: `5dfcaa1adfcc08ddd6aa7a8329dd76a9f491b559` — `fix(wifi): roll back AP when bridge attach fails`.
@@ -48,27 +57,13 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-The PID 1 retry-alarm fallback signal-starvation defect is fixed on main:
-- Source/policy/test commit: `4103d762527d82d648ba0a5b9f5c464f05481749`.
-- Source-contract follow-up: `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
-- Exact PID 1 emergency-shutdown workflow #51854284775 on `6586cb3`: PASS (GNU89 + ASan/UBSan policy test and Python source-order contract).
-- The first source SHA's PID 1 run #51854167173 failed only because the Python checker still asserted the removed direct nanosleep-remainder helper call. The C compile/runtime step passed. The stale checker expectation was corrected in `6586cb3`; its exact descendant run passed.
-- Exact HTTPD security workflow #51854284833 on `6586cb3`: PASS.
-- On source SHA `4103d76`, USB storage #51854167169, NVRAM transaction audit #51854167146, PID 1 mdev #51854167256, notification queue #51854167239, DNSMasq lifecycle #51854167245, DNS Forwarder #51854167154, AP/router mode #51854167171, timezone NVRAM #51854167184, HTTPD #51854167237, and process lifecycle inventory #51854167232 passed. Process inventory/fail-closed #51854167217 and XY-C1 firmware #51854167234 were still running at this checkpoint; poll them by exact SHA.
-- No firmware L3 claim: exact XY-C1 Build/TRX/artifact must all pass on a single production source SHA. No physical-router L4 test is claimed.
+The most recent source slice is DNSMasq failed-start rollback grace integration. This handoff commit contains the production change, source contract, workflow integration, development log and this checkpoint atomically. Resolve its exact commit SHA by fetching the live main ref before any further work.
 
-Next actions:
-1. Poll exact `4103d76` XY-C1 run #51854167234. Its current job is still at Build XY-C1; verify TRX output and artifact upload before making an L3 claim, and inspect logs if the build fails.
-2. A focused WDS/APCLI startup-cleanup review traced the normal restart callers and both rollback restore paths: AP/WDS/APCLI startup failures are followed by a full-band stop retry, and partial DBDC peer restores are shut down before auth can start. No additional reproducible defect was found, so no source change was warranted. Process PID-file ENOENT handling was also rechecked against the procfs-refresh regressions; the missing authority with a matching live daemon returns UNKNOWN/EAGAIN, while a complete no-match inventory can report ABSENT.
-3. Continue a distinct, caller-backed P1 RC service/process lifecycle review. Do not reopen already closed wireless rollback, WAN6 snapshot, PID-file ENOENT or PID 1 signal slices without new evidence.
-4. Keep main-only atomic Git trees and expected-SHA non-force updates. The protected backup remains read-only.
-
-### Follow-up review and exact-SHA polling
-
-- Process inventory/fail-closed workflow #51854167217 for source SHA `4103d762527d82d648ba0a5b9f5c464f05481749` has now completed PASS.
-- XY-C1 workflow #51854167234 remains PENDING/in progress; its cross-build job is at `Build XY-C1`. TRX validation and artifact upload have not yet completed. Do not claim firmware L3 until they pass on the same SHA.
-- Inspected WDS/APCLI/AP startup cleanup in `net_wifi.c` together with the complete `restart_wifi_wl/rt` caller paths, stop-failure restoration wrapper and DBDC peer restore policy. Startup errors are followed by retried full-band cleanup; a failed peer restore stops its interfaces before authenticator startup. No reproducible source defect was found, so no source change was made.
-- Rechecked `process_pidfile_read_identity()` missing-file handling and its regressions. A matching live process without its PID-file authority returns UNKNOWN/EAGAIN; a complete procfs no-match can establish ABSENT. No additional defect was found.
+- The focused DNSMasq lifecycle workflow runs the existing shared detached-daemon C regression with GNU89, -Werror, ASan and UBSan, then checks the new DNSMasq stop/scan/wait adapters, three one-second grace passes, late-child stop retry and UNKNOWN-preserving rollback order.
+- Exact-SHA Actions for the current checkpoint are PENDING until observed. Inspect every run on the resulting main SHA; on failure fetch the failing job log and repair production/test contract in a new complete atomic commit.
+- The earlier PID 1 fallback fix remains validated by PID 1 run #51854284775 and HTTPD run #51854284833 on SHA 6586cb3; the current main documentation descendant was 4455c42. Do not reuse an old PASS as evidence for the DNSMasq source slice.
+- The previously pending XY-C1 run #51854167234 on production SHA 4103d76 was still at Build XY-C1 at the last poll. It does not validate this DNSMasq change. No current firmware L3 or router L4 claim.
+- Next distinct P1 review: inspect other detached daemon launchers that still have one-shot failed-start cleanup (prioritize DNS Forwarder and MiniUPnP), but do not reopen DNSMasq, PID 1 signal fallback, wireless rollback or WAN6 snapshot without new reproducible evidence.
 
 ## Exact-SHA verification
 
@@ -113,11 +108,12 @@ Next actions:
 
 ## Exact first action for the next GPT
 
-1. Fetch the live main ref. Do not repeat startup recovery or inspect the protected backup again unless drift evidence appears.
-2. Poll the current-main and WAN6/boot-rollback exact-SHA Actions listed above. Inspect failing job logs and distinguish production compile/test failures from source-contract checker failures.
-3. Complete the production cross-build for the newest wireless boot-rollback source SHA; the earlier `d51cbd3...` DBDC and XY-C1 PASS results predate this latest change.
-4. Continue one distinct P1 RC/service/process lifecycle defect from the roadmap only after current CI failures are resolved. Implement source, regression, then atomic commit.
-5. Keep physical-router L4 marked NOT VERIFIED until tested on hardware.
+1. Fetch the live main ref and record its exact SHA. This resolves the self-containing DNSMasq source/handoff checkpoint commit; do not infer its hash from the parent SHA.
+2. Inspect all Actions attached to that exact SHA. The DNSMasq lifecycle run must compile/run the detached-daemon rollback-grace C regression and pass check_dnsmasq_start_rollback.py; inspect all other exact-SHA jobs. Diagnose failed job logs instead of repeating broad startup recovery.
+3. If the DNSMasq workflow fails, determine whether the failure is C runtime, source-contract, workflow size or another independent test; correct the actual cause with a new atomic source/test/workflow commit.
+4. Poll the older XY-C1 run #51854167234 only if its result is still useful; do not wait idle for it. Its SHA predates the DNSMasq source change and cannot establish current firmware L3.
+5. Continue the next distinct caller-backed P1 review on DNS Forwarder or MiniUPnP failed-launch rollback. Preserve tri-state process discovery, stable absence, primary errno and main-only expected-SHA updates.
+6. L3 requires Build XY-C1, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

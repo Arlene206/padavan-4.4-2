@@ -9,6 +9,8 @@ SERVICES = (RC / "services_ex.c").read_text()
 COMMON_EX = (RC / "common_ex.c").read_text()
 POLICY = (RC / "dnsmasq_restart_policy.h").read_text()
 TEST = (RC / "tests/dnsmasq_restart_policy.c").read_text()
+DETACHED_POLICY = (RC / "detached_daemon_start_policy.h").read_text()
+DETACHED_TEST = (RC / "tests/detached_daemon_start_policy.c").read_text()
 RC_H = (RC / "rc.h").read_text()
 DNSMASQ_FILE_HEADER = (RC / "dnsmasq_file.h").read_text()
 LAN6 = (RC / "net_lan6.c").read_text()
@@ -73,13 +75,34 @@ assert "if (presence == PROCESS_PRESENCE_UNKNOWN)" in confirm_started
 assert "return scan_error > 0 ? scan_error : EIO;" in confirm_started
 assert "DNSMASQ_START_WAIT_ATTEMPTS" in confirm_started
 assert "start_errno = start_status > 0 ? start_status :" in rollback
-assert "rollback_status = stop_dns_dhcpd_locked()" in rollback
-assert "presence = dnsmasq_process_presence(&scan_error)" in rollback
+rollback_stop = compact(body(SERVICES, "dnsmasq_rollback_stop(void *context)"))
+rollback_scan = compact(body(SERVICES, "dnsmasq_rollback_scan(void *context, int *scan_error)"))
+rollback_wait = compact(body(SERVICES, "dnsmasq_rollback_wait(void *context, unsigned int seconds)"))
+assert "return stop_dns_dhcpd_locked();" in rollback_stop
+assert "return dnsmasq_process_presence(scan_error);" in rollback_scan
+assert "service_wait_seconds(seconds)" in rollback_wait
+assert "wait_errno = errno > 0 ? errno : EIO;" in rollback_wait
+assert "errno = wait_errno;" in rollback_wait
+assert "detached_daemon_start_rollback_with_grace_ops(" in rollback
+assert "dnsmasq_rollback_stop" in rollback
+assert "dnsmasq_rollback_scan" in rollback
+assert "dnsmasq_rollback_wait" in rollback
+assert "NULL, 1U, 3U" in rollback
+assert "detached_daemon_start_rollback_with_grace_ops(" in DETACHED_POLICY
+for marker in (
+    "test_late_child_after_initial_rollback_is_stopped",
+    "test_rollback_grace_requires_absence_to_remain_stable",
+    "test_late_child_that_resists_retry_remains_reported_running",
+    "test_rollback_grace_unknown_or_wait_error_never_confirms_absence",
+    "test_rollback_grace_unknown_then_absent_remains_unknown",
+    "test_rollback_initial_unknown_then_absent_remains_unknown",
+):
+    assert marker in DETACHED_TEST, marker
 assert "dnsmasq_failed_start_may_leave_daemon(presence)" in rollback
 assert "errno = start_errno;" in rollback
-assert rollback.index("stop_dns_dhcpd_locked()") < rollback.index(
-    "dnsmasq_process_presence(&scan_error)"
-) < rollback.index("dnsmasq_failed_start_may_leave_daemon")
+assert rollback.index("detached_daemon_start_rollback_with_grace_ops(") < rollback.index(
+    "dnsmasq_failed_start_may_leave_daemon(presence)"
+) < rollback.index("dnsmasq_generated_state_restore_previous( files, previous, current)")
 assert rollback.index("dnsmasq_failed_start_may_leave_daemon") < rollback.index(
     "dnsmasq_generated_state_restore_previous( files, previous, current)"
 ) < rollback.index("errno = start_errno;")
@@ -327,7 +350,10 @@ for event in ("push", "pull_request"):
     event_paths = event_section.split(end_marker, 1)[0]
     assert event_paths.count('"trunk/user/rc/src/dnsmasq_nvram_option_policy.h"') == 1
     assert event_paths.count('"trunk/user/rc/src/tests/dnsmasq_nvram_option_policy.c"') == 1
+    assert event_paths.count('"trunk/user/rc/src/detached_daemon_start_policy.h"') == 1
+    assert event_paths.count('"trunk/user/rc/src/tests/detached_daemon_start_policy.c"') == 1
 assert "Compile and run DNSMasq checked option NVRAM regression" in DNSMASQ_WORKFLOW
+assert "Compile and run DNSMasq late-daemon rollback grace regression" in DNSMASQ_WORKFLOW
 print("DNSMasq resolver option NVRAM fail-closed contract: PASS")
 
 # DHCP enablement is a checked decision, not a raw nvram_match/invmatch boolean.

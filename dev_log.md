@@ -1,3 +1,10 @@
+## 2026-12-25 — Keep DNSMasq failed-start rollback inside a daemonization grace window
+
+- Closed a race in both DNSMasq initial start and restart rollback: after the bounded launch probe, cleanup previously stopped DNSMasq once and accepted one immediate ABSENT process scan. A delayed daemon child could appear after that scan while rollback restored the old generated configuration and static-ARP state.
+- The failure path now uses the shared detached-daemon rollback grace helper: issue the existing serialized DNSMasq stop, wait in three one-second intervals, rescan complete process inventory, and repeat the stop whenever a late child is observed. Any UNKNOWN observation or grace-wait error prevents generated-file/ARP restoration; only stable complete ABSENT permits rollback. The original launch failure status and errno remain authoritative.
+- Added DNSMasq workflow integration for the existing GNU89 detached-daemon grace C regression under -Werror, ASan and UBSan; strengthened the DNSMasq source contract for the stop/scan/wait callbacks, retries, and push/PR path filters.
+- Parent main SHA: 78c2a8af9d5e088a7d772a606a05df7b33b5cef9. Source, test integration, workflow, dev log and handoff were written as one atomic main commit. Resolve the resulting commit SHA from the live main ref; no hash is fabricated. Exact-SHA Actions are PENDING at commit creation. No firmware L3 or physical-router L4 result is claimed.
+
 ## 2026-12-25 — Close exact process-inventory check; continue lifecycle review
 
 - Exact process inventory/fail-closed workflow #51854167217 on source SHA `4103d762527d82d648ba0a5b9f5c464f05481749` completed PASS.

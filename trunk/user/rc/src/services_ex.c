@@ -50,6 +50,7 @@
 #include "ddns_fqdn_policy.h"
 #include "inadyn_lifecycle_lock.h"
 #include "ddns_restart_policy.h"
+#include "detached_daemon_start_policy.h"
 #include "dnsmasq_lifecycle_lock.h"
 #include "dnsmasq_restart_policy.h"
 #include "dnsmasq_nvram_option_policy.h"
@@ -2007,6 +2008,36 @@ stop_dns_dhcpd_locked(void)
 }
 
 static int
+dnsmasq_rollback_stop(void *context)
+{
+	(void)context;
+	return stop_dns_dhcpd_locked();
+}
+
+static enum process_presence
+dnsmasq_rollback_scan(void *context, int *scan_error)
+{
+	(void)context;
+	return dnsmasq_process_presence(scan_error);
+}
+
+static int
+dnsmasq_rollback_wait(void *context, unsigned int seconds)
+{
+	int wait_errno;
+
+	(void)context;
+	if (service_wait_seconds(seconds) == 0)
+		return 0;
+	wait_errno = errno > 0 ? errno : EIO;
+	logmessage(LOGNAME,
+		   "DNSMasq failed-start rollback grace wait failed (errno=%d)",
+		   wait_errno);
+	errno = wait_errno;
+	return -1;
+}
+
+static int
 dnsmasq_rollback_failed_start(
 	int start_status, int was_running, const char *operation,
 	struct dnsmasq_generated_files_snapshot *files,
@@ -2014,14 +2045,16 @@ dnsmasq_rollback_failed_start(
 	const struct dnsmasq_static_arp_snapshot *current)
 {
 	int start_errno;
-	int rollback_status, snapshot_status, restore_daemon_status;
+	int stop_status = 0, snapshot_status, restore_daemon_status;
 	int scan_error = 0;
-	enum process_presence presence;
+	enum process_presence presence = PROCESS_PRESENCE_UNKNOWN;
 
 	start_errno = start_status > 0 ? start_status :
 		(errno > 0 ? errno : EIO);
-	rollback_status = stop_dns_dhcpd_locked();
-	presence = dnsmasq_process_presence(&scan_error);
+	(void)detached_daemon_start_rollback_with_grace_ops(
+		start_status, start_errno, dnsmasq_rollback_stop,
+		dnsmasq_rollback_scan, dnsmasq_rollback_wait, NULL, 1U, 3U,
+		&stop_status, &presence, &scan_error);
 	if (dnsmasq_failed_start_may_leave_daemon(presence)) {
 		/*
 		 * Do not replace config or ARP state while a daemon may still be
@@ -2030,7 +2063,7 @@ dnsmasq_rollback_failed_start(
 		 */
 		logmessage(LOGNAME,
 			   "DNSMasq may remain active after failed %s (start_status=%d, rollback_status=%d, state=%d, scan_error=%d); preserving current generated files and ARP state",
-			   operation, start_status, rollback_status, presence,
+			   operation, start_status, stop_status, presence,
 			   scan_error);
 		if (files && files->active)
 			logmessage(LOGNAME,
@@ -2050,12 +2083,12 @@ dnsmasq_rollback_failed_start(
 			logmessage(LOGNAME,
 				   "DNSMasq failed-start rollback could not fully restore previous generated DNSMasq/ARP state (status=%d)",
 				   snapshot_status);
-		else if (rollback_status != 0)
+		else if (stop_status != 0)
 			logmessage(LOGNAME,
 				   "DNSMasq is absent and previous generated DNSMasq/ARP state restored after failed %s; stop reported status=%d",
-				   operation, rollback_status);
+				   operation, stop_status);
 		else if (dnsmasq_failed_start_should_restore_previous_daemon(
-				 was_running, rollback_status, presence, snapshot_status)) {
+				 was_running, stop_status, presence, snapshot_status)) {
 			/*
 			 * Restore the old generated files and ARP ownership before starting
 			 * the daemon that served the previous known-good generation.
