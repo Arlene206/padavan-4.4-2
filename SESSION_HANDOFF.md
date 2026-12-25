@@ -1,19 +1,28 @@
-## Latest checkpoint — 2026-12-24 — Fix Shadowsocks duplicate late startup and AdGuard owner-race regression
+## Latest checkpoint — 2026-12-24 — Preserve rotator advancement after verified source/test fixes
 
-- Main checkpoint: `e69eb356701f168a542cf3122049c1744919f316`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Added a status-aware late Shadowsocks startup guard in `63cd78513cf3d15aa0013050ec3eb33762c01366`: RC's normal boot startup already starts Shadowsocks, so the later network-ready autostart now skips RUNNING, starts only confirmed ABSENT (status 3), and fails closed on UNKNOWN (status 4) or other probe errors. The first Process workflow exposed a static-checker boundary issue; `f2101ba8d8921be33ae905178e77dd1a5fcb1d96` repaired checker block extraction and the exact Process lifecycle run `51695070785` completed SUCCESS.
-- Repaired the AdGuardHome pre-signal owner-race regression: shell variable increments inside `$(stat ...)` command substitutions were lost in subshells. Commit `3560c790ee423789ca029817cfd86c09918c8a82` made the test counter and observed-owner marker file-backed; `e69eb356701f168a542cf3122049c1744919f316` retained the legacy contract diagnostic so the existing static checker remained compatible.
-- Exact-head Actions for `e69eb356701f168a542cf3122049c1744919f316`: AdGuardHome config security `51695958037` SUCCESS; Process lifecycle inventory `51695958043` SUCCESS; XY-C1 Firmware Validation `51695958003` SUCCESS. These are exact SHA results, not merely latest-branch results.
-- No physical-router L4 test is claimed. Next source slice is the storage daemon startup call graph/lock ownership described below; do not wait on completed Actions or repeat closed audits.
+- Live main at checkpoint: `dd19167a7e799b87ca02fce5a1e5f892f9575612`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Since the prior checkpoint `e69eb356701f168a542cf3122049c1744919f316`, the autonomous rotator advanced main. This session did not overwrite those commits. Paths changed in the aggregate delta include: `SESSION_HANDOFF.md`, `dev_log.md`.
+- The Shadowsocks status-aware late-start guard and its exact Process lifecycle regression remain in ancestry; exact Process run `51695070785` passed on `f2101ba8d8921be33ae905178e77dd1a5fcb1d96`.
+- The AdGuardHome owner-race fixture now uses file-backed state for values mutated inside `$(stat ...)` command substitutions. Its latest verified exact-head checkpoint was `e69eb356701f168a542cf3122049c1744919f316`; all three relevant runs there passed (AdGuard config security `51695958037`, Process lifecycle inventory `51695958043`, XY-C1 firmware validation `51695958003`).
+- Exact current-head Actions visible at checkpoint:
+- MiniUPnP SSDP M-SEARCH header bounds regression: run `51696331025` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP NFQUEUE SSDP packet framing regression: run `51696331120` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP network and lease text input safety: run `51696331210` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- AI handoff documentation contract: run `51696331074` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP options parser whitespace and pointer safety: run `51696331152` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP UDP datagram receive framing regression: run `51696331188` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP select descriptor bounds regression: run `51696331132` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- 802.1x event-loop, descriptor and RADIUS safety: run `51696331050` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- Next active slice remains a bounded caller/lock audit of `start_stor_apps()`; details below. No physical-router L4 test is claimed.
 
 # SESSION HANDOFF — 2026-12-24
 
 ## Current repository state
 
-- Main at this checkpoint: `e69eb356701f168a542cf3122049c1744919f316`. Re-fetch before every later write because the rotator may advance it.
+- Main at this checkpoint: `dd19167a7e799b87ca02fce5a1e5f892f9575612`. Re-fetch before every later write because the rotator may advance it.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup protocol was restored once in this session. Historical detail remains in `dev_log.md`, `docs/handoffs/`, and Git history; do not repeat closed audits.
-- The latest exact-head verification set for this checkpoint is AdGuardHome config security PASS, Process lifecycle inventory PASS, and XY-C1 Firmware Validation PASS (run IDs listed below).
+- Startup protocol was restored once in this session. Do not repeat closed audits.
+- The aggregate rotator delta since `e69eb356701f168a542cf3122049c1744919f316` was inspected via compare; no concurrent work was overwritten. The exact current-head Actions status is recorded above.
 
 ## Active task
 
@@ -34,16 +43,19 @@
 
 ## Exact Actions evidence on current source/test checkpoint
 
-All runs below are attached to exact head SHA `e69eb356701f168a542cf3122049c1744919f316` and completed SUCCESS:
+Current exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`:
+- MiniUPnP SSDP M-SEARCH header bounds regression: run `51696331025` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP NFQUEUE SSDP packet framing regression: run `51696331120` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP network and lease text input safety: run `51696331210` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- AI handoff documentation contract: run `51696331074` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP options parser whitespace and pointer safety: run `51696331152` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP UDP datagram receive framing regression: run `51696331188` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP select descriptor bounds regression: run `51696331132` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- 802.1x event-loop, descriptor and RADIUS safety: run `51696331050` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
 
-- AdGuardHome config security regression: run `51695958037` (includes file-backed pre-signal UID/owner-race fixture and static checker).
-- Process lifecycle inventory: run `51695958043`.
-- XY-C1 Firmware Validation: run `51695958003`.
-- Shadowsocks delayed-autostart regression: Process lifecycle run `51695070785` passed on exact predecessor SHA `f2101ba8d8921be33ae905178e77dd1a5fcb1d96`; that source/test change is an ancestor of the current checkpoint.
+The AdGuard owner-race fixture and Shadowsocks late-autostart change were separately verified on their exact SHAs as recorded in the Latest checkpoint section. Earlier PID-file fixture evidence remains exact to `d28187851c0ca7450047209b4a0fd201c9f548a0`: Process inventory/lifecycle `51690693768`, Process lifecycle inventory `51690693723`, HTTPD Authentication and Security `51690693724`, NVRAM transaction `51690693772`, and AP/router mode `51690694009` all completed SUCCESS.
 
-Earlier PID-file fixture evidence remains exact to `d28187851c0ca7450047209b4a0fd201c9f548a0`: Process inventory/lifecycle `51690693768`, Process lifecycle inventory `51690693723`, HTTPD Authentication and Security `51690693724`, NVRAM transaction `51690693772`, and AP/router mode `51690694009` all completed SUCCESS.
-
-The earlier firmware L3 evidence remains scoped to production SHA `1ca5eb21703d6b792aff22305c940c937180d303`: DBDC run `51686480174` passed JCG-Q10Pro and JCG-836PRO Build/TRX/artifact upload; XY-C1 run `51686479961` passed Build/TRX/artifact upload. Current-head XY-C1 run is `51695958003` SUCCESS. No physical-router L4 test was performed.
+Earlier firmware L3 evidence remains scoped to production SHA `1ca5eb21703d6b792aff22305c940c937180d303`: DBDC run `51686480174` passed JCG-Q10Pro and JCG-836PRO Build/TRX/artifact upload; XY-C1 run `51686479961` passed Build/TRX/artifact upload. Current exact-head firmware results above do not imply physical-router execution. Physical-router L4 remains NOT VERIFIED.
 
 ## Completed test failure diagnosis
 

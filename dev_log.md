@@ -1,3 +1,17 @@
+## 2026-12-24 — Reconcile live rotator head and exact-SHA Actions
+
+- The rotator advanced `main` from the previous handoff SHA `e69eb356701f168a542cf3122049c1744919f316` to `dd19167a7e799b87ca02fce5a1e5f892f9575612`; the frozen backup remained `72f4f157a084f8184b9597ca5bf334b8080e5807`. The aggregate compare was inspected and no concurrent work was overwritten.
+- Exact-head Actions returned at this checkpoint:
+- MiniUPnP SSDP M-SEARCH header bounds regression: run `51696331025` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP NFQUEUE SSDP packet framing regression: run `51696331120` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP network and lease text input safety: run `51696331210` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- AI handoff documentation contract: run `51696331074` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP options parser whitespace and pointer safety: run `51696331152` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP UDP datagram receive framing regression: run `51696331188` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- MiniUPnP select descriptor bounds regression: run `51696331132` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- 802.1x event-loop, descriptor and RADIUS safety: run `51696331050` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+- The next bounded implementation task remains tracing every `start_stor_apps()` caller to prove shared storage-operation-lock ownership and early-return release semantics. Partial inspection did not yet establish a defect.
+
 ## 2026-12-24 — Prevent duplicate Shadowsocks startup; repair AdGuard owner-race regression
 
 - `63cd78513cf3d15aa0013050ec3eb33762c01366` added a status-aware guard to the network-ready autostart path. RC already starts Shadowsocks during router boot; delayed autostart now skips status 0/RUNNING, starts only status 3/confirmed ABSENT, and fails closed on status 4/UNKNOWN or probe errors. Initial Process CI exposed a static-checker boundary bug; `f2101ba8d8921be33ae905178e77dd1a5fcb1d96` corrected the checker and exact Process lifecycle run `51695070785` completed SUCCESS.
