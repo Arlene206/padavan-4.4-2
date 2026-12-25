@@ -182,7 +182,12 @@ for token in (
 ):
     assert token in split_dns_snapshot, token
 
-split_dns_publish = function_body(SERVICES, "fill_dnsmasq_servers(void)")
+split_dns_publish = function_body(SERVICES, "fill_dnsmasq_servers_status(int *changed)")
+split_dns_legacy_wrapper = function_body(SERVICES, "fill_dnsmasq_servers(void)")
+assert "return fill_dnsmasq_servers_status(NULL);" in split_dns_legacy_wrapper
+assert "*changed = 0;" in split_dns_publish
+assert "dnsmasq_file_contents_equal(DNS_SERVERS_FILE, servers_path)" in split_dns_publish
+assert "*changed = 1;" in split_dns_publish
 assert "dnsmasq_split_dns_nvram_snapshot_read(" in split_dns_publish
 assert split_dns_publish.index('file_lock("dservers")') < split_dns_publish.index(
     "dnsmasq_split_dns_nvram_snapshot_read("

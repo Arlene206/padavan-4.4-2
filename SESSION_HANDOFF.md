@@ -2,40 +2,40 @@
 
 ## Execution rules
 
-Continue cross-chat development. Startup protocol and protected branch state were restored once this session; do not repeat closed audits. Fix caller-backed source defects with regression checks. Use complete blobs → one tree → one atomic commit; update `main` only with non-forced `expected_sha`. Pending CI does not block independent work. Never touch the frozen backup, force-push, or create branches/PRs.
+Continue the same repository engineering task. Startup recovery and protected-branch verification were completed once for this session. Resume from live GitHub state, not chat summaries. Use one complete Git tree and one atomic commit per logical slice; update `main` only with `force=false` and the freshly fetched `expected_sha`. Pending CI does not block independent work. Never create/use development branches or PRs, force-push, or touch the frozen backup.
 
 ## Live repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
-- Parent for the PPP IPv6-down callback follow-up: `154340d8ad220f01324c95245745124b78969d72`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- Startup protocol restored once in this session.
+- Repository: `Arlene206/padavan-4.4-2`; only authorized development branch: `main`.
+- Main when the current checker-repair slice was prepared: `a5bb534a6c22983ab7e907f46bf38f778a8533eb`.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; sentinel confirms immutable preservation. Do not modify it.
+- Latest production-source change before this checker repair: `a5bb534a6c22983ab7e907f46bf38f778a8533eb`, split-DNS snapshot comparison and retryable DNSMasq reload; immediately prior PPP IPv6-down callback status fix: `a4a35d4f5b606dc440c93010413ce2b96957e06b`.
 
-## Completed source work and exact Actions
+## Active slice — repair exact-head checker failures
 
-- `2cd2886240df4c03878fc0b691c78e1a5ba66f7e`: repaired NVRAM transaction checker false-positive; NVRAM audit `51771450224` and HTTPD `51771450290` PASS.
-- `30a642c81f86fc556793f6c309224908be84dfae`: VPN DNS restoration retries after marker-clear/reload failure; GNU89/ASan/UBSan `51772033850` PASS.
-- `5f9381ae8ff2c73a92d0ee5c0376bdee36e24ed3`: DHCPv6 unchanged accepted DNS leases retry resolver refresh; relevant DNS/IA/route/process/AP/6rd/NVRAM/WAN suites passed. XY-C1 `51772358191` on this exact SHA passed Build, TRX verification and artifact upload (L3 verified for this SHA only).
-- `a451247035c3fcd0342ce8199e7b37c6253f3a22`, `d299219b6a13653f8e849286c5b6932c54a6bd95`, `94f75788bbe51c1a0b371ddbf64c037a4524b95f`, `9a359eb34101006c925dee6c4176fa35242e65fc`, `107e111a5f5d47527ef743c45ea34e0adfbf22e7`: VPN DNS source-checker and helper corrections; VPN lifecycle `51773539842` PASS on exact `107e111`.
-- `97ae9dc7e19fcca01f6c8a2219b0018df5c8a8b1`: OpenVPN client up callback now propagates resolver refresh failure. VPN lifecycle, AI handoff, process inventory, PID authority, credential staging, AP/router, 802.1x and MiniUPnP regressions passed.
-- `c2c3c55ba6e0241a373d81d11001683fa078a577`: aligned HTTPD OpenVPN callback source contract.
-- `9554ecb251ba2554c8e2747b54b2e438834b9a1e`: PPP VPN up callback now captures and returns resolver refresh failures. Its first HTTPD/VPN checks failed on stale source-test assumptions; the follow-up below repaired them.
-- `154340d8ad220f01324c95245745124b78969d72`: corrected the HTTPD PPP callback check to use its declared `function_body` helper, aligned VPN source expectations with the multiline status-propagation code, and removed six redundant duplicate assertions from `httpd-security.yml`. Exact workflow-size guard `51774613276`, HTTPD `51774613168`, VPN server lifecycle `51774613132`, AI handoff `51774613195`, 802.1x `51774613150`, MiniUPnP options `51774613121`, MiniUPnP network/lease `51774613088`, select descriptor `51774613104`, UDP framing `51774613145`, M-SEARCH bounds `51774613177`, and NFQUEUE framing `51774613130` all PASS on this exact SHA.
-- On `9554ecb`, XY-C1 run `51774063329` was still in progress at last poll. Older `9a359eb` and `97ae9dc` XY-C1 runs were pending at earlier polls. L3 only confirmed on `5f9381a` and older `cea7395`; physical-router L4 is NOT VERIFIED.
+The split-DNS change introduced `fill_dnsmasq_servers_status(int *changed)` while retaining `fill_dnsmasq_servers(void)` as a compatibility wrapper. Production behavior and the dedicated split-DNS policy test are already in the source commit. Two exact-head workflows on `a5bb534a6c22983ab7e907f46bf38f778a8533eb` exposed stale contracts:
 
-## Current caller-backed defect
+- HTTPD Authentication/Security run `51775034967`, job `160061130423`, failed at `Verify DNSMasq generated file trust boundaries`: the inline checker still required `if (!is_first_run && fill_dnsmasq_servers() != 0)` and the pre-change resolver error strings. Update it to check the status-returning helper and the new "resolver or split-DNS file" diagnostics.
+- DNSMasq lifecycle run `51775034343`, job `160061098953`, failed in `scripts/check_dnsmasq_integer_options.py:186`: the checker extracted the legacy wrapper and incorrectly expected the NVRAM snapshot body there. It must inspect `fill_dnsmasq_servers_status(int *changed)` and separately verify that the compatibility wrapper delegates.
 
-`net_ppp.c:ipv6down_main()` completed `wan6_down()` and called `refresh_resolvconf_nonfatal("PPP IPv6 down", 0)`, but discarded the resolver refresh result before returning `ipv6_status`. A failed DNSMasq reload/resolver publication could therefore be logged by the helper yet the PPP IPv6-down callback still reported success. The current slice accumulates the resolver status after teardown (without short-circuiting cleanup), before releasing the session lock; the existing WAN route-status Python contract now asserts this ordering.
+The bounded repair updates those two source contracts, plus this handoff and the newest-first development log. It does not change firmware C code. The base SHA's dedicated split-DNS reload test `51775034667`, workflow-size guard `51775034312`, and AI handoff contract `51775034741` passed. The base SHA's two failures above are checker mismatches, not demonstrated runtime defects. No full local checkout/host build was available in this session.
 
-## First action for next GPT
+## Verification boundary
 
-1. Inspect exact Actions for this PPP IPv6-down callback fix, particularly WAN route status and firmware Build/validation if triggered.
-2. Poll XY-C1 `51774063329` for exact `9554ecb`; claim L3 only when Build, TRX validation and artifact upload all pass on one SHA.
-3. Continue another distinct caller-backed RC/PID1/process/network/wireless defect; do not repeat closed DNS retry, PPPoE parser, NVRAM-open or detect-link audits.
+- Re-check push-triggered Actions for the exact checker-repair commit SHA. Prioritize HTTPD Authentication/Security, DNSMasq lifecycle, workflow-size guard and AI handoff docs; then check the independent WAN/route, Process inventory, NVRAM and XY-C1 workflows already triggered by the base source SHA.
+- The base production SHA's split-DNS regression passed, but its HTTPD and DNSMasq lifecycle runs failed at stale checker assumptions and require successful descendant runs before this slice is considered validated.
+- Latest exact-source XY-C1 Build/TRX/artifact result has not been confirmed here. L3 is NOT VERIFIED for `a5bb534` or its descendants until the same source SHA completes all firmware validation steps. Physical-router L4 remains NOT VERIFIED.
+
+## Exact first action for the next GPT
+
+1. Fetch live `main` and inspect exact-head push Actions for the checker-repair commit. Confirm that HTTPD Authentication/Security, DNSMasq lifecycle, workflow-size guard and AI handoff docs pass; investigate the first causal log if any fails.
+2. Resolve any remaining failed checks on `main` before declaring the DNSMasq split-DNS source-contract slice validated. Do not borrow results from `a5bb534` or another ancestor SHA.
+3. Once this contract repair is green, continue a distinct caller-backed P1 networking/service defect from the roadmap. Do not repeat the just-completed split-DNS, VPN DNS retry, PPP IPv6 callback, NVRAM-open or detect-link work.
 
 ## Mandatory checkpoint
 
-Verify live `main`, frozen backup, exact-head Actions and first action before ending. Preserve PASS/FAIL/PENDING accurately. Do not create no-op documentation commits.
+Before ending, compare live `main`, the frozen backup, exact-head Actions, current source baseline and this first action. Preserve PASS/FAIL/PENDING accurately. If this checkpoint remains correct, do not create a no-op handoff commit.
+
 
 
 # Previous checkpoint records (historical)

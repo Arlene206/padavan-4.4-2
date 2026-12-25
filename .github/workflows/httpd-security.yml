@@ -2101,7 +2101,7 @@ jobs:
           assert 'dnsmasq_lease_file_ensure(DHCPD_LEASE_FILE)' in service
           assert 'if (is_dns_used && fill_dnsmasq_servers() != 0)' in service
           assert 'dnsmasq_file_is_safe_regular(DNS_SERVERS_FILE)' in service
-          assert 'if (!is_first_run && fill_dnsmasq_servers() != 0)' in net_wan
+          assert "fill_dnsmasq_servers_status(&dns_servers_changed)" in net_wan
           resolver_start = net_wan.index("update_resolvconf(int is_first_run, int do_not_notify)")
           resolver_end = net_wan.index("\nint\nupdate_hosts_router", resolver_start)
           resolver = net_wan[resolver_start:resolver_end]
@@ -2124,11 +2124,11 @@ jobs:
           assert "dnsmasq_process_status(&dnsmasq_scan_error)" in resolver
           assert "if (dnsmasq_status < 0)" in resolver
           assert "if (dnsmasq_status > 0)" in resolver
-          assert "resolver file published but DNSMasq process state is unknown" in resolver
+          assert "resolver or split-DNS file published but DNSMasq process state is unknown" in resolver
           assert "is_dns_dhcpd_run()" not in resolver
           assert "dns_restart_status = restart_dns();" in resolver
           assert "return dns_restart_status;" in resolver
-          assert "resolver file published but DNSMasq cache reload failed" in resolver
+          assert "resolver or split-DNS file published but DNSMasq cache reload failed" in resolver
           assert "static inline int" in resolver_policy
           assert "refresh_status == 0" in resolver_policy
           assert "EIO" in resolver_test and "ENOSPC" in resolver_test

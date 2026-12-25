@@ -1,3 +1,9 @@
+## 2026-12-25 19:08:47 — Align DNSMasq split-DNS source contracts with the status API
+
+- Main source commit `a5bb534a6c22983ab7e907f46bf38f778a8533eb` added `fill_dnsmasq_servers_status(int *changed)`, compare-before-publish behavior and a sticky DNSMasq reload request. Two exact-head Actions failures were stale source contracts, not production regressions: HTTPD `51775034967` still expected the old resolver call and old log text; DNSMasq lifecycle `51775034343` still extracted the legacy wrapper instead of the status implementation.
+- Updated `scripts/check_dnsmasq_integer_options.py` to validate the implementation helper, legacy wrapper delegation, changed flag and unchanged-content comparison. Updated the HTTPD source contract to the new resolver status call and diagnostic strings. No production C source changed in this checker repair.
+- Base-SHA evidence: split-DNS reload `51775034667`, workflow-size guard `51775034312`, and AI handoff docs `51775034741` PASS on `a5bb534a6c22983ab7e907f46bf38f778a8533eb`; HTTPD `51775034967` and DNSMasq lifecycle `51775034343` failed at the stale assertions above. This commit's exact-head Actions are pending at publication; no local full-checkout host test was available. L3/L4 for the latest source remain NOT VERIFIED.
+
 ## 2026-12-25 — Propagate PPP IPv6-down resolver refresh failures
 
 - `ipv6down_main()` previously called `wan6_down()` and then discarded the result of `refresh_resolvconf_nonfatal("PPP IPv6 down", 0)`. This could return success to the PPP callback after resolver publication or DNSMasq reload failed.
