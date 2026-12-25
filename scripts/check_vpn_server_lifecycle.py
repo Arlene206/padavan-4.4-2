@@ -202,6 +202,8 @@ xl2tpd_string_policy=read("trunk/user/xl2tpd/src/xl2tpd_string_policy.h")
 xl2tpd_string_test=read("trunk/user/xl2tpd/src/tests/xl2tpd_string_policy.c")
 xl2tpd_ipv4_range_policy=read("trunk/user/xl2tpd/src/xl2tpd_ipv4_range_policy.h")
 xl2tpd_ipv4_range_test=read("trunk/user/xl2tpd/src/tests/xl2tpd_ipv4_range_policy.c")
+xl2tpd_config_line_policy=read("trunk/user/xl2tpd/src/xl2tpd_config_line_policy.h")
+xl2tpd_config_line_test=read("trunk/user/xl2tpd/src/tests/xl2tpd_config_line_policy.c")
 xl2tpd_makefile=read("trunk/user/xl2tpd/src/Makefile")
 workflow=read(".github/workflows/vpn-server-stability.yml")
 dev_init=read("trunk/user/scripts/files/sbin/dev_init.sh")
@@ -317,11 +319,34 @@ require("test_single_component_suffix" in xl2tpd_ipv4_range_test and
         "memcpy(replacement, suffix, suffix_length + 1U);" in xl2tpd_ipv4_range_policy,
         "abbreviated IPv4 suffixes need bounded expansion and edge-case regression coverage")
 require("xl2tpd_ipv4_range_policy.h" in xl2tpd_makefile.split("HDRS=",1)[1].splitlines()[0] and
-        "file.o: xl2tpd_lns_reload_policy.h xl2tpd_string_policy.h xl2tpd_ipv4_range_policy.h" in xl2tpd_makefile and
+        "file.o: xl2tpd_lns_reload_policy.h xl2tpd_string_policy.h xl2tpd_ipv4_range_policy.h xl2tpd_config_line_policy.h" in xl2tpd_makefile and
         workflow.count("      - 'trunk/user/xl2tpd/src/xl2tpd_ipv4_range_policy.h'") == 2 and
         workflow.count("      - 'trunk/user/xl2tpd/src/tests/xl2tpd_ipv4_range_policy.c'") == 2 and
         "Compile and run bounded xl2tpd IPv4 range suffix regression" in workflow,
         "VPN workflow and Makefile must cover IPv4 suffix contract")
+
+require('#include "xl2tpd_config_line_policy.h"' in xl2tpd_file and
+        "xl2tpd_config_line_read(f, buf, sizeof(buf))" in config_parser and
+        "fgets (buf, sizeof (buf), f)" not in config_parser and
+        "buf[strlen(buf) - 1]" not in config_parser and
+        "errno == EILSEQ" in config_parser and
+        "errno == EOVERFLOW" in config_parser and
+        "embedded_nul = 1;" in xl2tpd_config_line_policy and
+        "overlong = 1;" in xl2tpd_config_line_policy and
+        "if (comment_started)" in xl2tpd_config_line_policy and
+        "test_embedded_nul_at_start_is_rejected_and_drained" in xl2tpd_config_line_test and
+        "test_embedded_nul_after_text_is_rejected" in xl2tpd_config_line_test and
+        "test_overlong_line_is_rejected_and_drained" in xl2tpd_config_line_test and
+        "test_long_trailing_comment_is_ignored_without_overflow" in xl2tpd_config_line_test and
+        "test_comment_after_oversized_option_does_not_hide_overflow" in xl2tpd_config_line_test,
+        "xl2tpd config reader must reject embedded NUL/overlong options and preserve long comment handling")
+require("xl2tpd_config_line_policy.h" in xl2tpd_makefile.split("HDRS=", 1)[1].splitlines()[0] and
+        "file.o: xl2tpd_lns_reload_policy.h xl2tpd_string_policy.h xl2tpd_ipv4_range_policy.h xl2tpd_config_line_policy.h" in xl2tpd_makefile and
+        workflow.count("      - 'trunk/user/xl2tpd/src/xl2tpd_config_line_policy.h'") == 2 and
+        workflow.count("      - 'trunk/user/xl2tpd/src/tests/xl2tpd_config_line_policy.c'") == 2 and
+        "Compile and run xl2tpd config-line framing regression" in workflow,
+        "xl2tpd line framing helper must be built and exercised in VPN lifecycle workflow")
+
 
 
 

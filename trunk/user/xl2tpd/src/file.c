@@ -27,6 +27,7 @@
 #include "xl2tpd_lns_reload_policy.h"
 #include "xl2tpd_string_policy.h"
 #include "xl2tpd_ipv4_range_policy.h"
+#include "xl2tpd_config_line_policy.h"
 #include <errno.h>
 
 struct lns *lnslist;
@@ -1344,33 +1345,36 @@ int parse_config (FILE * f)
     char *s, *d, *t;
     int linenum = 0;
     int def = 0;
-    int in_comment = 0;
-    int has_lf;
+    int line_status;
     char entry_name[STRLEN];
     void *data = NULL;
     struct lns *tl;
     struct lac *tc;
-    while (!feof (f))
+    while (1)
     {
-        if (NULL == fgets (buf, sizeof (buf), f))
-        {
-            /* Error or EOL */
+        line_status = xl2tpd_config_line_read(f, buf, sizeof(buf));
+        if (line_status == 0)
             break;
-        }
-        /* Watch for continuation comments. */
-        has_lf = buf[strlen(buf) - 1] == '\n';
-        if (in_comment)
-        {
-            in_comment = !has_lf;
-            continue;
+        if (line_status < 0) {
+            if (errno == EILSEQ)
+                snprintf(filerr, sizeof(filerr),
+                         "configuration line contains a NUL byte\n");
+            else if (errno == EOVERFLOW)
+                snprintf(filerr, sizeof(filerr),
+                         "configuration line exceeds %u bytes\n",
+                         (unsigned int)(sizeof(buf) - 1U));
+            else
+                snprintf(filerr, sizeof(filerr),
+                         "configuration stream read failed\n");
+            l2tp_log(LOG_WARNING, "parse_config: line %d: %s",
+                     linenum + 1, filerr);
+            return -1;
         }
         linenum++;
         s = buf;
         /* Strip comments */
         while (*s && *s != ';')
             s++;
-        if (*s == ';' && !has_lf)
-            in_comment = 1;
         *s = 0;
         s = buf;
         if (!strlen (buf))

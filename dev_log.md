@@ -1,3 +1,9 @@
+## 2026-12-25 — Reject malformed and oversized xl2tpd config lines
+
+- Replaced the parser's fragment-based `fgets()` framing with a bounded physical-line reader. This removes the `buf[strlen(buf) - 1]` underflow when the first input byte is NUL, rejects embedded NULs (including after ordinary text), and rejects option text longer than the 1023-byte parser buffer instead of silently treating a split fragment as a separate setting.
+- The reader continues consuming an invalid physical line before returning, so subsequent input cannot be misinterpreted as a fresh option. Long trailing comments remain allowed when the comment marker is inside the bounded option prefix; an oversized option cannot hide behind a later semicolon.
+- Added GNU89 ASan/UBSan regressions for leading/middle NUL, max-length/final unterminated line, overlong-line draining, long comments and invalid-argument handling; wired the helper into xl2tpd Makefile, VPN source-contract checks and push/PR filters. Exact-host and XY-C1 results are pending for this commit.
+
 ## 2026-12-25 — Correct abbreviated IPv4 suffix negative fixture
 
 - The first local sanitizer run caught a test-fixture mistake: `10.2-9` is a valid one-component abbreviation, not a missing-prefix case. Changed the negative fixture to the address `10`, which has no separator to replace. The helper then rejects it with `EINVAL` without mutation; the corrected GNU89 ASan/UBSan host test passes.
