@@ -72,6 +72,9 @@ jobs:
           workflow = Path(".github/workflows/httpd-daemon-lifecycle.yml").read_text()
 
           start = body(services, "start_httpd_locked(int restart_fw)")
+          assert "firewall_stop_status" not in start
+          assert "firewall_stop_scan_error" not in start
+          assert "firewall_stop_state" not in start
           start_recovery = body(services, "httpd_start_failure_recover(int failure_status, const char *phase)")
           nvram_reader = body(services, "httpd_nvram_read_int_adapter(")
           match_reader = body(services, "service_nvram_match_status(")

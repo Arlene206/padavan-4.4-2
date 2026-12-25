@@ -1920,6 +1920,9 @@ restart_sshd_unlocked(void)
 	int sshd_public_access = 0;
 	int firewall_enabled = 0;
 	int firewall_config_status = 0;
+	int firewall_stop_status;
+	int firewall_stop_scan_error = 0;
+	enum process_presence firewall_stop_state;
 	int sshd_mode, config_status;
 
 	config_status = sshd_enabled_mode_read(&sshd_mode);
@@ -2978,9 +2981,6 @@ start_httpd_locked(int restart_fw)
 	int http_proto, argv_index, http_port, restart_fw_need, firewall_enabled = 0;
 	int launch_status, attempt, status, scan_error, firewall_status = 0;
 	int firewall_errno = 0;
-	int firewall_stop_status;
-	int firewall_stop_scan_error = 0;
-	enum process_presence firewall_stop_state;
 	enum process_presence presence;
 	char http_port_s[8];
 #if defined (SUPPORT_HTTPS)

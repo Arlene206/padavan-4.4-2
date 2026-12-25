@@ -103,6 +103,13 @@ finish = body(services, "sshd_lifecycle_lock_finish(int lock_fd, int status, con
 assert "sshd_lifecycle_lock_release(lock_fd)" in finish
 assert "cannot release lifecycle lock" in finish
 restart = body(services, "restart_sshd_unlocked(void)")
+# Keep the restart firewall-stop bookkeeping local to SSHD; HTTPD has its
+# own bounded rollback adapter and must not own these SSH-specific locals.
+assert "int firewall_stop_status;" in restart
+assert "int firewall_stop_scan_error = 0;" in restart
+assert "enum process_presence firewall_stop_state;" in restart
+assert "firewall_stop_status = stop_sshd_unlocked();" in restart
+assert "firewall_stop_state = sshd_process_presence(&firewall_stop_scan_error);" in restart
 assert restart.count("stop_sshd_unlocked()") == 3
 assert "stop_sshd()" not in restart
 assert "sshd_process_states_read(&scan_error, &dropbear_state," in restart

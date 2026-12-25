@@ -1,3 +1,9 @@
+## 2026-12-25 — Keep SSHD and HTTPD firewall locals function-scoped
+
+- Review of the firewall-grace follow-up diff caught a source-edit scope mistake before accepting its CI result: a textual declaration removal matched the first identical local-variable group in `restart_sshd_unlocked()` instead of the intended `start_httpd_locked()`. That temporarily removed three SSHD locals still used by its firewall-failure branch and left now-unused HTTPD locals behind. No PASS is claimed for parent SHA `80bd3c27906a4707ba9850bf8b929af6dc87efe7`.
+- Restored the three declarations in the SSHD restart function and removed them only from the HTTPD start function. Extended the SSHD source checker to assert the SSHD declaration/use contract and the HTTPD checker to reject SSHD-only locals in its own function body.
+- This is a bounded test/source-scope correction; the HTTPD firewall failure grace implementation itself is unchanged. Exact-head SSHD, HTTPD, Process, XY-C1 and AI checks are required before L2/L3 claims.
+
 ## 2026-12-25 — Use bounded rollback after HTTPD firewall refresh failure
 
 - A final caller-path review found that `start_httpd_locked()` still used a one-shot stop plus one immediate inventory scan when firewall refresh failed after an HTTPD listener had been confirmed RUNNING. A detached/reappearing listener could be missed after that scan, unlike the newly hardened launcher/readiness/state-publication failures.
