@@ -4844,7 +4844,7 @@ jobs:
           assert 'eval("dbus", "set", dbvar, dbval)' in applydb
           assert 'eval("/etc_ro/ss/ping.sh", dbvar)' in applydb
           assert 'eval("/usr/bin/update_dlink.sh", "start")' in applydb
-                    shadowsocks_ui = Path("trunk/user/www/n56u_ribbon_fixed/Shadowsocks.asp").read_text()
+          shadowsocks_ui = Path("trunk/user/www/n56u_ribbon_fixed/Shadowsocks.asp").read_text()
           applydb_urls = list(re.finditer(r'url\s*:\s*["\']/applydb\.cgi', shadowsocks_ui))
           assert applydb_urls
           for match in applydb_urls:
@@ -4855,7 +4855,7 @@ jobs:
               assert re.search(r"type\s*:\s*['\"]post['\"]", call_text, re.IGNORECASE)
           assert "TEST_HTTP_METHOD_HEAD" in method_policy_test
           assert "applydb.cgi" in method_policy_test and "update.cgi" in method_policy_test
-                    update_routes = [
+          update_routes = [
               line for line in web.splitlines()
               if '"update.cgi*"' in line and "do_update_cgi" in line
           ]
