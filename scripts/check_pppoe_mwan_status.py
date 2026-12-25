@@ -227,6 +227,30 @@ require(
     and "PPPoE-MWAN static-interface read failure preserves the old policy: PASS" in DETECT_TEST,
     "NVRAM preflight failure matrix is incomplete",
 )
+policy_index = DETECT[DETECT.index("mwan_policy_rule_index()"):DETECT.index("mwan_cleanup_policy_routes()")]
+require(
+    "from[[:space:]]+all[[:space:]]+fwmark" in policy_index
+    and 'table="${BASH_REMATCH[3]}"' in policy_index
+    and 'expected_mark_value=$((10#2${suffix}))' in policy_index,
+    "managed policy-rule matching must require the exact generated fwmark/table pair",
+)
+route_cleanup = DETECT[DETECT.index("mwan_cleanup_policy_routes()"):DETECT.index("# Preserve the shared")]
+require(
+    "ip rule show" in route_cleanup
+    and 'ip rule del fwmark "$mark" table "$table"' in route_cleanup
+    and 'ip route flush table "$table"' in route_cleanup
+    and "mwan_cleanup_policy_routes" in DETECT
+    and 'mwan_run ip route replace default via "$ppp_ip" dev "ppp$count" table "2${i}0"' in DETECT
+    and "PPPoE-MWAN repeated WAN events replace rules and gateways idempotently: PASS" in DETECT_TEST
+    and "PPPoE-MWAN peer-down removes the disconnected peer policy route: PASS" in DETECT_TEST,
+    "PPPoE-MWAN WAN transitions must retire stale per-peer rules/tables and replace current gateways",
+)
+require(
+    "PPPoE-MWAN policy-rule cleanup failure blocks new policy: PASS" in DETECT_TEST
+    and "PPPoE-MWAN policy-table cleanup failure blocks new policy: PASS" in DETECT_TEST,
+    "per-peer route cleanup failure must fail closed before the new firewall policy",
+)
+
 flush_start = DETECT.index("mwan_flush_iptables mangle")
 flush_gate = DETECT.index('if [ "$MWAN_FLUSH_FAILED" -ne 0 ]; then', flush_start)
 new_policy_start = DETECT.index(chr(10) + "last=1", flush_start)

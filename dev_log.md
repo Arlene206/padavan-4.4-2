@@ -1,3 +1,9 @@
+## 2026-12-25 — Reconcile PPPoE-MWAN policy routes on every WAN transition
+
+- `wan_up_internal_with_route_status()` and `wan_down_internal()` both invoke `/usr/bin/detect.sh`. The detector previously removed only owner-tagged iptables rules; it never retired the matching per-peer `ip rule fwmark 2N table 2N0` or the table's default route. A later WAN-up/down event could therefore leave a disconnected peer's route active, retain an obsolete gateway, and make a subsequent `ip route add` fail because the table already had a default route.
+- Added a strict parser for the exact managed fwmark/table tuple shown by `ip rule show`; each matching rule is deleted and only its corresponding private table is flushed. Failure of rule inspection/deletion/table cleanup poisons cleanup and blocks new firewall/routing policy. Per-peer routes use `ip route replace` after cleanup.
+- Extended the stateful shell mock to retain ip-rule and route-table state across invocations. New regressions exercise repeated WAN reconciliation with a changed PPP0 address, peer disappearance, and fail-closed route cleanup errors. Exact-head WAN-route Actions must pass before claiming this slice validated.
+
 ## 2026-12-25 — Compare ASUS DDNS suffix using DNS case rules
 
 - The ASUS managed-suffix check used byte-sensitive `memcmp`, while DNS hostnames are case-insensitive. Valid mixed/uppercase names could be rejected even though the general hostname policy accepts them. Added a bounded ASCII-only case fold for the suffix and regression cases with uppercase/mixed-case names, retaining the exact suffix boundary and existing root-dot handling.

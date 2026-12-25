@@ -3,7 +3,7 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SCRIPT="$HERE/../detect.sh"
 T=$(mktemp -d /tmp/mwan-test.XXXXXX)
-BIN="$T/bin" LOG="$T/log" LOCK="$T/lock" PWNED="$T/pwned" SLEEP_LOG="$T/sleep.log" SYS_NET="$T/sys/class/net"
+BIN="$T/bin" LOG="$T/log" LOCK="$T/lock" PWNED="$T/pwned" SLEEP_LOG="$T/sleep.log" SYS_NET="$T/sys/class/net" RULES="$T/rules" ROUTES="$T/routes"
 mkdir -p "$BIN" "$SYS_NET/ppp0" "$SYS_NET/ppp1"
 trap 'rm -rf "$T"' EXIT HUP INT TERM
 fail() { echo "PPPoE-MWAN regression: FAIL: $*" >&2; exit 1; }
@@ -25,7 +25,7 @@ cat > "$BIN/ifconfig" <<'MOCK'
 #!/bin/sh
 case "$1" in
  br0) [ "${FAIL_BR0:-0}" != 1 ] || exit 32; echo 'br0 Link encap:Ethernet'; echo " inet addr:192.168.50.1 Bcast:192.168.50.255 Mask:${LAN_MASK:-255.255.255.0}";;
- ppp0) echo "ifconfig ppp0" >> "$LOG"; [ "${FAIL_PPP0:-0}" != 1 ] || exit 44; echo ' inet addr:198.51.100.2 P-t-P:198.51.100.1 Mask:255.255.255.255';;
+ ppp0) echo "ifconfig ppp0" >> "$LOG"; [ "${FAIL_PPP0:-0}" != 1 ] || exit 44; echo " inet addr:${PPP0_IP:-198.51.100.2} P-t-P:198.51.100.1 Mask:255.255.255.255";;
  ppp1) echo "ifconfig ppp1" >> "$LOG"; [ "${PPP1_UP:-1}" = 1 ] || exit 1; echo ' inet addr:203.0.113.2 P-t-P:203.0.113.1 Mask:255.255.255.255';;
  *) exit 1;;
 esac
@@ -56,9 +56,46 @@ printf 'iptables' >> "$LOG"; for x in "$@"; do printf '\t%s' "$x" >> "$LOG"; don
 case " $* " in *" ${FAIL_IPTABLES:-__never__} "*) exit 37;; esac
 MOCK
 cat > "$BIN/ip" <<'MOCK'
-#!/bin/sh
+#!/bin/bash
 printf 'ip' >> "$LOG"; for x in "$@"; do printf '\t%s' "$x" >> "$LOG"; done; echo >> "$LOG"
 case " $* " in *" ${FAIL_IP:-__never__} "*) exit 39;; esac
+case "$1 $2" in
+ "rule show")
+	while IFS=' ' read -r mark table; do
+		[ -n "$mark" ] || continue
+		mark_number=$((10#$mark))
+		printf '32765: from all fwmark 0x%x lookup %s\n' "$mark_number" "$table"
+	done < "$RULES"
+	;;
+ "rule add")
+	mark="$4"; table="$6"
+	if awk -v mark="$mark" -v table="$table" '$1 == mark && $2 == table { found=1 } END { exit !found }' "$RULES"; then
+		exit 17
+	fi
+	printf '%s %s\n' "$mark" "$table" >> "$RULES"
+	;;
+ "rule del")
+	mark="$4"; table="$6"; tmp="$RULES.tmp"
+	awk -v mark="$mark" -v table="$table" '$1 != mark || $2 != table' "$RULES" > "$tmp"
+	if cmp -s "$RULES" "$tmp"; then /bin/rm -f "$tmp"; exit 2; fi
+	mv "$tmp" "$RULES"
+	;;
+ "route flush")
+	if [ "${3:-}" = table ]; then
+		table="$4"; tmp="$ROUTES.tmp"
+		awk -v table="$table" '$1 != table' "$ROUTES" > "$tmp"
+		mv "$tmp" "$ROUTES"
+	fi
+	;;
+ "route replace")
+	if [ "${3:-}" = default ] && [ "${4:-}" = via ] && [ "${6:-}" = dev ] && [ "${8:-}" = table ]; then
+		table="$9"; gateway="$5"; iface="$7"; tmp="$ROUTES.tmp"
+		awk -v table="$table" '$1 != table' "$ROUTES" > "$tmp"
+		printf '%s %s %s\n' "$table" "$gateway" "$iface" >> "$tmp"
+		mv "$tmp" "$ROUTES"
+	fi
+	;;
+esac
 MOCK
 cat > "$BIN/logger" <<'MOCK'
 #!/bin/sh
@@ -75,8 +112,8 @@ case " $* " in *" $LOCK "*) [ "${FAIL_CLEANUP:-0}" != 1 ] || exit 41;; esac
 exec /bin/rm "$@"
 MOCK
 chmod +x "$BIN"/*
-export PATH="$BIN:$PATH" LOG LOCK PWNED SLEEP_LOG MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
-reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG"; : > "$LOG"; : > "$SLEEP_LOG"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP STATIC_IP LAN_MASK; }
+export PATH="$BIN:$PATH" LOG LOCK PWNED SLEEP_LOG RULES ROUTES MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
+reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP0_IP STATIC_IP LAN_MASK; }
 run() { set +e; bash "$SCRIPT"; RC=$?; set -e; }
 
 assert_config_read_failure_preserves_policy() {
@@ -136,8 +173,60 @@ grep -Fq $'iptables\t-t\tnat\t-D\tPOSTROUTING\t-o\tppp2\t-m\tcomment\t--comment\
 ! grep -Fq $'iptables\t-t\tmangle\t-D\tINPUT\t-m\tcomment\t--comment\tunrelated br0 rule\t-j\tACCEPT' "$LOG" || fail 'unrelated comment rule was removed'
 ! grep -Fq $'iptables\t-t\tnat\t-D\tPOSTROUTING\t-o\tppp0\t-j\tMASQUERADE' "$LOG" || fail 'primary PPP masquerade rule was removed'
 ! grep -Fq $'iptables\t-t\tnat\t-D\tPREROUTING\t-i\tppp1\t-j\tACCEPT' "$LOG" || fail 'unrelated PPP NAT rule was removed'
-grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1\tnexthop\tvia\t203.0.113.2\tdev\tppp1\tweight\t1' "$LOG" || fail 'multipath default route'
+grep -Fq reset; export FAIL_SAVE=mangle; run; [ "$RC" = 33 ] || fail "iptables-save status $RC"; [ ! -e "$LOCK" ] || fail 'save failure leaked lock'; assert_cleanup_failure_stops_policy
+echo 'PPPoE-MWAN mangle snapshot failure blocks new policy: PASS'
+reset; export FAIL_SAVE=nat; run; [ "$RC" = 33 ] || fail "NAT snapshot status $RC"; assert_cleanup_failure_stops_policy
+echo 'PPPoE-MWAN NAT snapshot failure blocks new policy: PASS'
+reset; export FAIL_IPTABLES='-D'; run; [ "$RC" = 37 ] || fail "old-rule deletion status $RC"; assert_cleanup_failure_stops_policy
+echo 'PPPoE-MWAN old-rule deletion failure blocks new policy: PASS'
+reset; export MALFORMED=1; run; [ "$RC" = 2 ] || fail "malformed saved rule status $RC"; assert_cleanup_failure_stops_policy
+echo 'PPPoE-MWAN malformed saved rule blocks new policy: PASS'
+reset; printf '21 210\n' > "$RULES"; printf '210 198.51.100.2 ppp0\n' > "$ROUTES"; export FAIL_IP='rule del'; run; [ "$RC" = 39 ] || fail "policy rule cleanup status $RC"; assert_cleanup_failure_stops_policy
+echo 'PPPoE-MWAN policy-rule cleanup failure blocks new policy: PASS'
+reset; printf '21 210\n' > "$RULES"; printf '210 198.51.100.2 ppp0\n' > "$ROUTES"; export FAIL_IP='route flush table'; run; [ "$RC" = 39 ] || fail "policy table cleanup status $RC"; assert_cleanup_failure_stops_policy
+echo 'PPPoE-MWAN policy-table cleanup failure blocks new policy: PASS'
+reset; export FAIL_IPTABLES='--dport 443'; run; [ "$RC" = 37 ] || fail "iptables failure status $RC"
+reset; export FAIL_IP='route replace'; run; [ "$RC" = 39 ] || fail "route failure status $RC"; grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail 'cache flush skipped after route failure'
+reset; export FAIL_BR0=1; run; [ "$RC" = 32 ] || fail "br0 failure status $RC"; [ ! -e "$LOCK" ] || fail 'br0 error leaked lock'
+reset; export MALICIOUS=1; run; [ "$RC" = 0 ] || fail "quoted metacharacter status $RC"; [ ! -e "$PWNED" ] || fail 'iptables-save metacharacter executed'
+reset; export FAIL_CLEANUP=1; run; [ "$RC" = 1 ] || fail "cleanup status $RC"; [ -e "$LOCK" ] || fail 'cleanup fixture removed lock'
+reset; export FAIL_IPTABLES='--dport 443' FAIL_CLEANUP=1; run; [ "$RC" = 37 ] || fail "cleanup overwrote first error with $RC"
+reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"; grep -Fq '203.0.113.2' "$LOG" || fail 'ppp1 reconciliation stopped after ppp0 probe failure'; ! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'; echo 'PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS'
+reset; /bin/rm -rf "$SYS_NET/ppp1"; run; [ "$RC" = 0 ] || fail "missing ppp1 status $RC"; ! grep -Fq '203.0.113.2' "$LOG" || fail 'absent ppp1 appeared in route'; ! grep -Fq 'ifconfig ppp1' "$LOG" || fail 'ifconfig ran for an interface absent from sysfs'
+reset; export PPP_NUM=08; run; [ "$RC" = 0 ] || fail "decimal 08 status $RC"
+reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
+reset
+printf 'foreign lock owner\n' > "$LOCK"
+run
+[ "$RC" = 1 ] || fail "contended lock timeout status $RC"
+[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
+[ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
+[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
+echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
+reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
+! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
+echo 'PPPoE detect status and command-safety regression: PASS'
+ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1\tnexthop\tvia\t203.0.113.2\tdev\tppp1\tweight\t1' "$LOG" || fail 'multipath default route'
 echo 'PPPoE-MWAN cleanup deletes only rules with the exact owner comment: PASS'
+
+[ "$(wc -l < "$RULES" | tr -d ' ')" -eq 2 ] || fail 'first run did not install exactly two policy rules'
+[ "$(wc -l < "$ROUTES" | tr -d ' ')" -eq 2 ] || fail 'first run did not install exactly two peer routes'
+export PPP0_IP=198.51.100.77
+run
+[ "$RC" = 0 ] || fail "repeated WAN reconciliation status $RC"
+[ "$(wc -l < "$RULES" | tr -d ' ')" -eq 2 ] || fail 'repeated run accumulated duplicate policy rules'
+[ "$(wc -l < "$ROUTES" | tr -d ' ')" -eq 2 ] || fail 'repeated run accumulated duplicate peer routes'
+grep -Fxq '210 198.51.100.77 ppp0' "$ROUTES" || fail 'repeated run retained a stale PPP0 gateway'
+echo 'PPPoE-MWAN repeated WAN events replace rules and gateways idempotently: PASS'
+
+/bin/rm -rf "$SYS_NET/ppp1"
+run
+[ "$RC" = 0 ] || fail "peer-down reconciliation status $RC"
+[ "$(wc -l < "$RULES" | tr -d ' ')" -eq 1 ] || fail 'peer-down left a stale policy rule'
+[ "$(wc -l < "$ROUTES" | tr -d ' ')" -eq 1 ] || fail 'peer-down left a stale policy route'
+! grep -q '^22 ' "$RULES" || fail 'peer-down retained PPP1 fwmark rule'
+! grep -q '^220 ' "$ROUTES" || fail 'peer-down retained PPP1 route table'
+echo 'PPPoE-MWAN peer-down removes the disconnected peer policy route: PASS'
 reset; export FAIL_SAVE=mangle; run; [ "$RC" = 33 ] || fail "iptables-save status $RC"; [ ! -e "$LOCK" ] || fail 'save failure leaked lock'; assert_cleanup_failure_stops_policy
 echo 'PPPoE-MWAN mangle snapshot failure blocks new policy: PASS'
 reset; export FAIL_SAVE=nat; run; [ "$RC" = 33 ] || fail "NAT snapshot status $RC"; assert_cleanup_failure_stops_policy
