@@ -209,8 +209,9 @@ assert "optware_lifecycle_lock_enter_service" in source
 assert "optware_lifecycle_lock_leave_service" in source
 assert "optware_lifecycle_lock_try_acquire" in lifecycle_helper
 assert "S??aria2|S??transmission|K95aria2|K95transmission" in lifecycle_helper
-aria_launch_at = source.index('if "$ARIA_FILE_OPS" "$aria_exec_mode" 7 aria2.conf incomplete.lst')
-assert "9>&-" in source[aria_launch_at:aria_launch_at + 350]
+aria_daemon_launch_at = source.index('-- start-stop-daemon "$@"')
+aria_daemon_launch_end = source.index("; then", aria_daemon_launch_at)
+assert "9>&-" in source[aria_daemon_launch_at:aria_daemon_launch_end]
 aria_lock_at = source.index('if ! optware_lifecycle_lock_enter_service "$aria_lifecycle_lock_file"; then')
 aria_dispatch_at = source.index('case "$1" in', aria_lock_at)
 assert aria_lock_at < aria_dispatch_at
