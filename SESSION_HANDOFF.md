@@ -63,14 +63,25 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-FTP failed-start rollback is the current source slice. It previously ran one `stop_ftp_locked(NULL)` and accepted one immediate `process_inventory_scan("vsftpd")`; a detached vsftpd child could appear immediately after that ABSENT result and survive the failed launch. Production now delegates rollback to the shared three-pass detached-daemon grace helper under the existing storage-operation lifecycle, using the FTP lock-aware stop, complete process inventory and one-second wait callbacks. A late child is stopped using its observed daemon identity; UNKNOWN or wait errors remain fail-closed, and the original start errno remains authoritative.
+The current source slice is the shared storage-app failed-start rollback helper. It covered MiniDLNA, Firefly, Transmission and Aria2 while holding `storage.lock`, but previously invoked one service stop then took one immediate process inventory. A detached daemon child could appear just after that ABSENT sample and survive rollback. Production now uses the shared three-pass detached-daemon grace API with a stack-scoped service stop/daemon context, complete inventory snapshots released on every pass, and one-second waits. Late children are stopped through the corresponding locked service callback; UNKNOWN or wait failures remain fail-closed, and the original start status/errno remain authoritative.
 
-- Parent main SHA: `2f3583686535143c63b7e32fe77d127c40913828`. The FTP source, VSFTPD workflow regression/contract, development log and this handoff checkpoint are one atomic commit.
-- MiniUPnP atomic configuration publication #51856817531 on `2f3583686535143c63b7e32fe77d127c40913828`: PASS; this closes both stale checker corrections. AI handoff #51856817586 PASS; HTTPD auth/security #51856817595 PASS; other MiniUPnP unit test Actions on the same SHA all PASS. Process inventory #51856817529 was still IN_PROGRESS at the last poll.
-- After this commit, inspect the exact-SHA VSFTPD configuration publication workflow and all other Actions. Do not mark it complete until the generic rollback-grace C regression, FTP adapter contract and existing FTP tests pass on the new SHA.
-- Next distinct source review after FTP: storage's shared `storage_rollback_failed_start()` helper for MiniDLNA/Firefly/Transmission/Aria2 also performs one stop plus one scan; inspect its callers/lock contract and fix that as a separate atomic task with focused workflow coverage.
+- Parent main SHA: `53a5ef5ee412de42a64d0c551ba680e807668a01`. This source fix, checked-enable workflow regression/contract, handoff and development log are one atomic commit.
+- FTP rollback grace commit `53a5ef5ee412de42a64d0c551ba680e807668a01` is committed atomically; exact-SHA VSFTPD run #51857225281 and attached storage workflows were QUEUED at the last poll. Do not claim FTP validation until exact-SHA Actions complete.
+- MiniUPnP checker correction on `2f3583686535143c63b7e32fe77d127c40913828`: MiniUPnP atomic configuration #51856817531 PASS; process inventory #51856817529 PASS; AI handoff #51856817586 PASS; HTTPD security #51856817595 PASS.
+- After this commit, inspect exact-SHA Storage application checked enable and related Actions, especially the new shared grace C regression + storage callback contract. Also inspect VSFTPD run #51857225281 on its own SHA `53a5ef5`.
+- Next distinct task after storage validation: inspect another detached-daemon rollback caller only with concrete one-shot cleanup evidence; avoid repeating completed grace fixes without new evidence.
 
 ## Exact-SHA verification
+
+### MiniUPnP checker correction `2f3583686535143c63b7e32fe77d127c40913828`
+
+- MiniUPnP atomic configuration publication #51856817531: PASS, including both firewall backend builds and the corrected independent source checker.
+- Process inventory/lifecycle regression #51856817529: PASS. AI handoff #51856817586 and HTTPD authentication/security #51856817595: PASS. All attached MiniUPnP unit tests on that SHA completed PASS.
+
+### FTP rollback grace `53a5ef5ee412de42a64d0c551ba680e807668a01`
+
+- VSFTPD configuration publication #51857225281: QUEUED at the last poll. Storage checked-enable #51857225266 and other attached workflows were also QUEUED. No FTP CI result is recorded yet.
+
 
 ### MiniUPnP checker correction `2f3583686535143c63b7e32fe77d127c40913828`
 
@@ -139,10 +150,10 @@ FTP failed-start rollback is the current source slice. It previously ran one `st
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect every Actions run on its exact SHA, especially VSFTPD configuration publication stability. Confirm the shared detached-daemon C regression and FTP callback/source contract pass; PENDING is not PASS.
-2. If a VSFTPD job fails, fetch the failed job log and fix the exact regression or source checker failure in a new complete atomic commit.
-3. Check the outstanding process inventory run #51856817529 on MiniUPnP checker SHA `2f3583686535143c63b7e32fe77d127c40913828`; it does not validate the new FTP source commit.
-4. Once FTP CI is green, review and correct the separate shared storage rollback helper used by MiniDLNA, Firefly, Transmission and Aria2. Preserve the stated storage-lock contract and add a shared grace C regression/source checker to the storage workflow.
+1. Fetch live `main` and inspect all Actions for its exact SHA. The Storage checked-enable workflow must compile/run the shared detached-daemon grace C regression and pass its storage stop/scan/wait callback contract.
+2. Inspect VSFTPD configuration publication run #51857225281 on exact source SHA `53a5ef5ee412de42a64d0c551ba680e807668a01`; verify the FTP adapter contract and generic rollback-grace C regression. QUEUED is not PASS.
+3. For any failed job, retrieve its job log and fix the exact regression or source-check failure with a complete atomic commit and expected-SHA non-forced main update.
+4. Continue distinct evidence-backed lifecycle work; do not repeat already fixed DNSMasq/MiniUPnP/DNS Forwarder/Inadyn/FTP grace cases without new evidence.
 5. L3 requires Build XY-C1, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint

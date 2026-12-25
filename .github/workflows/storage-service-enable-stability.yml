@@ -9,6 +9,8 @@ on:
       - "trunk/user/rc/src/tests/storage_media_link_policy.c"
       - "trunk/user/rc/src/storage_service_enable_policy.h"
       - "trunk/user/rc/src/tests/storage_service_enable_policy.c"
+      - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
   pull_request:
     paths:
       - ".github/workflows/storage-service-enable-stability.yml"
@@ -17,6 +19,8 @@ on:
       - "trunk/user/rc/src/tests/storage_media_link_policy.c"
       - "trunk/user/rc/src/storage_service_enable_policy.h"
       - "trunk/user/rc/src/tests/storage_service_enable_policy.c"
+      - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
 
 permissions:
   contents: read
@@ -34,12 +38,23 @@ jobs:
             trunk/user/rc/src/tests/storage_service_enable_policy.c \
             -o /tmp/storage-service-enable-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/storage-service-enable-policy
+      - name: Compile and run detached-daemon rollback grace regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/detached_daemon_start_policy.c \
+            -o /tmp/storage-detached-rollback-grace
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/storage-detached-rollback-grace
       - name: Verify checked NVRAM enable reads precede storage-service side effects
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
+          detached_policy = Path("trunk/user/rc/src/detached_daemon_start_policy.h").read_text()
+          detached_test = Path("trunk/user/rc/src/tests/detached_daemon_start_policy.c").read_text()
           policy = Path("trunk/user/rc/src/storage_service_enable_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/storage_service_enable_policy.c").read_text()
 
@@ -186,5 +201,31 @@ jobs:
           assert 'storage_service_enabled_status("apps_itunes"' in "".join(firefly_wrapper.split())
           assert "run_itunes_with_enable_state(service_enabled)" in "".join(firefly_wrapper.split())
 
+          # Shared failed-start rollback must keep a complete daemon inventory
+          # stable across the detached-launch grace window for every storage app.
+          rollback = body(source, "storage_rollback_failed_start(const char *apps_name, const char *daemon,")
+          rollback_stop = body(source, "storage_rollback_stop(void *context)")
+          rollback_scan = body(source, "storage_rollback_scan(void *context, int *scan_error)")
+          rollback_wait = body(source, "storage_rollback_wait(void *context, unsigned int seconds)")
+          assert "return rollback->stop_daemon();" in rollback_stop
+          assert "process_inventory_scan(rollback->daemon, &snapshot)" in rollback_scan
+          assert "process_snapshot_release(&snapshot);" in rollback_scan
+          assert "service_wait_seconds(seconds)" in rollback_wait
+          rollback_compact = "".join(rollback.split())
+          assert "detached_daemon_start_rollback_with_grace_ops(" in rollback
+          assert "start_status,start_errno,storage_rollback_stop," in rollback_compact
+          assert "storage_rollback_scan,storage_rollback_wait,&rollback,1U,3U," in rollback_compact
+          assert "storage_service_failed_start_may_leave_daemon(presence)" in rollback
+          assert rollback.index("detached_daemon_start_rollback_with_grace_ops(") < rollback.index("storage_service_failed_start_may_leave_daemon(presence)")
+          assert rollback.index("storage_service_failed_start_may_leave_daemon(presence)") < rollback.index("errno = start_errno > 0")
+          assert "detached_daemon_start_rollback_with_grace_ops(" in detached_policy
+          for marker in (
+              "test_late_child_after_initial_rollback_is_stopped",
+              "test_rollback_grace_requires_absence_to_remain_stable",
+              "test_rollback_grace_unknown_or_wait_error_never_confirms_absence",
+              "test_rollback_initial_unknown_then_absent_remains_unknown",
+              "test_late_child_that_resists_retry_remains_reported_running",
+          ):
+              assert marker in detached_test, marker
           print("Storage service checked enable source contract: PASS")
           PY

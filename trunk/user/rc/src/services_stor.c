@@ -4039,6 +4039,51 @@ out:
 	return 0;
 }
 
+struct storage_rollback_context {
+	const char *daemon;
+	int (*stop_daemon)(void);
+};
+
+static int
+storage_rollback_stop(void *context)
+{
+	struct storage_rollback_context *rollback = context;
+
+	if (!rollback || !rollback->stop_daemon) {
+		errno = EINVAL;
+		return -1;
+	}
+	return rollback->stop_daemon();
+}
+
+static enum process_presence
+storage_rollback_scan(void *context, int *scan_error)
+{
+	struct storage_rollback_context *rollback = context;
+	struct process_snapshot snapshot;
+	enum process_presence presence;
+
+	if (!rollback || !rollback->daemon) {
+		if (scan_error)
+			*scan_error = EINVAL;
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	memset(&snapshot, 0, sizeof(snapshot));
+	presence = process_inventory_scan(rollback->daemon, &snapshot);
+	if (scan_error)
+		*scan_error = snapshot.error;
+	process_snapshot_release(&snapshot);
+	return presence;
+}
+
+static int
+storage_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
 /*
  * Every caller below runs under storage.lock (integrated hotplug startup or
  * a restart wrapper). A failed fresh launch must not leave an untracked
@@ -4050,15 +4095,17 @@ storage_rollback_failed_start(const char *apps_name, const char *daemon,
 			      int start_status, int start_errno,
 			      int (*stop_daemon)(void))
 {
-	int stop_status;
-	int scan_error;
-	struct process_snapshot snapshot;
-	enum process_presence presence;
+	struct storage_rollback_context rollback;
+	int stop_status = 0;
+	int scan_error = 0;
+	enum process_presence presence = PROCESS_PRESENCE_UNKNOWN;
 
-	memset(&snapshot, 0, sizeof(snapshot));
-	stop_status = stop_daemon();
-	presence = process_inventory_scan(daemon, &snapshot);
-	scan_error = snapshot.error;
+	rollback.daemon = daemon;
+	rollback.stop_daemon = stop_daemon;
+	(void)detached_daemon_start_rollback_with_grace_ops(
+		start_status, start_errno, storage_rollback_stop,
+		storage_rollback_scan, storage_rollback_wait, &rollback,
+		1U, 3U, &stop_status, &presence, &scan_error);
 	if (storage_service_failed_start_may_leave_daemon(presence)) {
 		logmessage(apps_name,
 			   "%s may remain active after failed start (rollback_status=%d, state=%d, scan_error=%d)",
@@ -4068,7 +4115,6 @@ storage_rollback_failed_start(const char *apps_name, const char *daemon,
 			   "%s is absent after failed-start rollback but stop reported status=%d",
 			   daemon, stop_status);
 	}
-	process_snapshot_release(&snapshot);
 	errno = start_errno > 0 ? start_errno : EIO;
 	return start_status;
 }

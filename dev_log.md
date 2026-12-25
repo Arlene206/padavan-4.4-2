@@ -1,3 +1,10 @@
+## 2026-12-25 — Close shared storage-app late-daemon rollback race
+
+- The shared `storage_rollback_failed_start()` helper is used by MiniDLNA, Firefly, Transmission and Aria2 launchers under the documented `storage.lock` caller contract. It previously called one service-specific stop and accepted one immediate process inventory. A detached daemon child becoming visible just after that ABSENT sample could survive a failed start.
+- Replaced the one-shot cleanup with `detached_daemon_start_rollback_with_grace_ops()`. A stack-scoped context supplies the service-specific stop callback and daemon name; scan callbacks use complete process inventory and release every temporary snapshot; the wait callback uses the standard service wait. The helper performs the initial stop and three one-second grace scans/re-stops, keeps UNKNOWN fail-closed, and returns the primary start status/errno.
+- Extended `storage-service-enable-stability.yml` to compile and execute the shared detached-daemon grace regression under GNU89, `-Werror`, ASan and UBSan, and added source-contract checks for all storage rollback adapters, helper bounds and gate ordering.
+- Parent main SHA: `53a5ef5ee412de42a64d0c551ba680e807668a01`. The storage source/workflow/handoff/log are one atomic commit. Exact-SHA Actions are pending until checked; no firmware L3 or physical-router L4 result is claimed.
+
 ## 2026-12-25 — Add a daemonization grace window to FTP startup rollback
 
 - Confirmed a second caller-backed race in `ftp_rollback_failed_start()`: a single `stop_ftp_locked(NULL)` plus immediate `process_inventory_scan("vsftpd")` can report ABSENT just before a delayed detached child appears.
