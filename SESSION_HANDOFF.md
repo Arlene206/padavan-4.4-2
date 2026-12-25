@@ -1,5 +1,27 @@
 # SESSION HANDOFF — 2026-12-25 (latest checkpoint: xl2tpd input hardening)
 
+<!-- SESSION CURRENT STATUS START -->
+## 当前接力状态（2026-12-25）
+
+- 仓库：`Arlene206/padavan-4.4-2`；当前 main 源码检查点：`457e52300107bf5806c82c4c31f183b51c7228a6`。
+- 最近 main 提交：`docs: hand off xl2tpd parser hardening and CI status`。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`（未修改）。
+- 本阶段已完成：xl2tpd 默认 LNS 热重载采用候选配置解析、ACK/拒绝、旧 LNS 对象延迟回收和相同配置短路；VPN Server 与 VPN Client 的共享 xl2tpd 恢复均区分 clients-only 与恢复 VPN server listener，并将最终 listener 恢复绑定到 firewall/start 成功状态。
+- Dial-number 路径加固：当前 main 未检出新 dial-policy 文件；不要假定此前构造未确认的变更已提交。下一项应重新从当前 main 核实并实施 local control dial-number 越界与 options 路径拼接修复。
+- 当前 main 的 Actions：
+  - MiniUPnP network and lease text input safety: in_progress (run 51785112348, 457e52300107)
+  - AI handoff documentation contract: in_progress (run 51785112290, 457e52300107)
+  - MiniUPnP select descriptor bounds regression: in_progress (run 51785112340, 457e52300107)
+  - 802.1x event-loop, descriptor and RADIUS safety: in_progress (run 51785112320, 457e52300107)
+  - MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (run 51785112272, 457e52300107)
+  - MiniUPnP SSDP M-SEARCH header bounds regression: completed/success (run 51785112287, 457e52300107)
+  - MiniUPnP UDP datagram receive framing regression: completed/success (run 51785112278, 457e52300107)
+  - MiniUPnP options parser whitespace and pointer safety: completed/success (run 51785112312, 457e52300107)
+- 早前 IPv4 abbreviated-range 回归用例已在 `034237298b1b2c2304c2bade054c78432552d291` 修正为确实无效的前缀；VPN lifecycle 在该 SHA 的 run `51783696577` 为 success。旧 SHA `8540ea4fa7964ae78ebee5ebce038d11b3472ca0` 的对应失败属于测试输入预期错误，不要重复回滚正确的 abbreviated-range 兼容行为。
+- 尚未完成硬件/路由器实机 L3/L4 验证；不得把 CI PASS 表述为实机通过。XY-C1 firmware/TRX/artifact 必须检查实际 build、TRX 校验和上传步骤，而不是只看 workflow 顶层结论。
+- 下一 GPT 第一项：检查当前 `main` SHA 对应的 XY-C1 Build / Verify TRX / artifact 三个步骤；若仍 pending，推进其他独立源码任务，不等待。随后完成 dial-number 边界/路径安全修复，并补单元测试、CI path filter 与 source-contract checker。
+<!-- SESSION CURRENT STATUS END -->
+
 > This checkpoint supersedes older status notes below. The startup protocol and backup-branch inspection have already been completed once in this work session; do not repeat the full recovery/audit unless a concrete inconsistency appears.
 
 ## Current Git state

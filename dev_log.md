@@ -1,5 +1,23 @@
 ## 2026-12-25 — Handoff checkpoint: xl2tpd input hardening
 
+<!-- 2026-12-25 autonomous continuation -->
+## 2026-12-25 — 持续开发接力
+
+- 当前源码检查点：`457e52300107bf5806c82c4c31f183b51c7228a6`；最近提交：`docs: hand off xl2tpd parser hardening and CI status`。
+- 核心实现：xl2tpd 默认 LNS 候选解析后再发布，确认替换时保留旧对象供活动隧道使用，并跳过相同配置生成；VPN Server/VPN Client 恢复共享 xl2tpd 时，防止显式停止或 firewall 失败路径重新开放 VPN listener。
+- Dial-number 路径安全文件未存在于当前 main，仍需重新实施并验证；以当前 main 的实际文件和提交为准，不继承未确认的写入状态。
+- Actions（仅列本 SHA）：
+  - MiniUPnP network and lease text input safety: in_progress (run 51785112348, 457e52300107)
+  - AI handoff documentation contract: in_progress (run 51785112290, 457e52300107)
+  - MiniUPnP select descriptor bounds regression: in_progress (run 51785112340, 457e52300107)
+  - 802.1x event-loop, descriptor and RADIUS safety: in_progress (run 51785112320, 457e52300107)
+  - MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (run 51785112272, 457e52300107)
+  - MiniUPnP SSDP M-SEARCH header bounds regression: completed/success (run 51785112287, 457e52300107)
+  - MiniUPnP UDP datagram receive framing regression: completed/success (run 51785112278, 457e52300107)
+  - MiniUPnP options parser whitespace and pointer safety: completed/success (run 51785112312, 457e52300107)
+- 测试说明：GitHub Actions 结果只证明对应 CI job；尚无路由器实机测试证据。
+
+
 - Main checkpoint before this documentation commit: `5963852ed2b9776f6466a726ec1972cfacf3cf30`.
 - Both xl2tpd config parsers now use the shared bounded physical-line reader. Local GNU89 ASan/UBSan line-framing regression passed; the exact-head VPN lifecycle Action also passed, including the new line-framing test.
 - Exact-head XY-C1 firmware run `51784817992` and NVRAM boundary run `51784817813` were still in progress at the last poll. The handoff identifies these as the next verification items; no TRX or physical-router L4 pass is claimed.
