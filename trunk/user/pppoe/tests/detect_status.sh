@@ -386,7 +386,7 @@ grep -Fxq '21 210' "$RULES" || fail 'active PPP0 selector was not installed'
 ! grep -Fxq '22 220' "$RULES" || fail 'unavailable PPP1 selector was installed'
 grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'active PPP0 route table was not installed'
 ! grep -Eq '^220[[:space:]]' "$ROUTES" || fail 'unavailable PPP1 route table was installed'
-! grep -Fq $'--set-mark\t22' "$LOG" || fail 'static client was marked for a peer without a route'
+! grep -Fq -- \t22' "$LOG" || fail 'static client was marked for a peer without a route'--set-mark\t22' "$LOG" || fail 'static client was marked for a peer without a route'
 echo 'PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS'
 
 # Sparse active peer indexes must still get dense firewall classifier buckets.
@@ -404,7 +404,7 @@ grep -Eq '^iptables[[:space:]]+-t[[:space:]]+mangle.*--every[[:space:]]+2[[:spac
 ! grep -Eq -- '--every[[:space:]]+3[[:space:]]+--packet' "$LOG" || fail "classifier still uses configured rather than active peer count"
 echo 'PPPoE-MWAN compacts classifier buckets across sparse active PPP peer indexes: PASS'
 
-grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1\tnexthop\tvia\t203.0.113.2\tdev\tppp1\tweight\t1' "$LOG" || fail 'multipath default route'
+grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1\tnexthop\tvia\t203.0.113.3\tdev\tppp2\tweight\t1' "$LOG" || fail 'sparse multipath default route'
 awk -F '\t' '$1 == "iptables" && $2 == "-t" && $3 == "mangle" && $4 == "-A" && $5 == "PREROUTING" { found=1; for (i=6; i<NF; i++) if ($i == "-i" && $(i+1) == "br0") bridge=1; if (!bridge) failed=1 } END { if (!found || failed) exit 1 }' "$LOG" || fail 'managed mangle classifiers must only mark LAN bridge ingress'
 echo 'PPPoE-MWAN limits every managed mangle PREROUTING classifier to br0 ingress: PASS'
 echo 'PPPoE-MWAN cleanup deletes only rules with the exact owner comment: PASS'

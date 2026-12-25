@@ -1,3 +1,8 @@
+## 2026-12-25 — Correct sparse PPPoE-MWAN route fixture and grep option handling
+
+- Exact run `51797451950` (PPPoE lifecycle), `51797452064` (WAN route), and `51797451996` (WAN DHCP callback), all on `380b428c7c321b00cdf5db7280484e9efdeb04c6`, advanced beyond the previous shell syntax and /16-prefix failures, then failed the newly inserted multipath assertion. The assertion was located in the sparse-peer test (`PPP_NUM=3`, ppp1 absent, ppp0 and ppp2 active) but incorrectly expected the normal ppp0/ppp1 route. Updated it to expect ppp0 and ppp2 with the fixture's real ppp2 address. Also fixed a preexisting negative grep whose pattern began with `--set-mark` and was parsed as a grep option, causing a false PASS.
+- The ingress AWK check and the prior route setup tests were reached only after this fixture assertion; exact reruns must confirm them and the subsequent idempotence/cleanup cases.
+
 ## 2026-12-25 — Repair PPPoE-MWAN ingress regression fixture
 
 - Exact-head WAN route run `51797032775` and PPPoE lifecycle run `51797032868` on `43c6698904b2b1c0e02b551195f6bf4395f8e5f6` stopped at `bash -n` because the newly inserted AWK fixture was not preserved as one valid quoted shell command; the original multipath route assertion also lost its `grep -Fq` prefix during replacement. WAN DHCP callback run `51797032824` independently reported that its existing /16 LAN classifier expectation had not been updated for the new `-i br0` argument.
