@@ -691,7 +691,7 @@ require('BACKUP_SERVER=$(nvram get backup_server)' in backup_start and
         'start_redir $BACKUP_SERVER' not in backup_start and
         'start_rules $BACKUP_SERVER' not in backup_start,
         "backup startup must use the selected node, real proxy stages and checked failure status")
-require('ressp || exit $?' in script and
+require('ressp || return $?' in locked_action and
         'Backup server is not configured; refusing backup start' in backup_start and
         'FAIL_BACKUP_READ=74' in startup_test and
         'backup TCP start failure' in startup_test and
