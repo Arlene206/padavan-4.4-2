@@ -500,12 +500,14 @@ dnsmasq_tx = script[dnsmasq_tx_start:dnsmasq_tx_end]
 restart_helper_start = script.index("ss_restart_dhcpd() {")
 restart_helper_end = script.index("\n}", restart_helper_start) + 2
 restart_helper = script[restart_helper_start:restart_helper_end]
-require(restart_helper == 'ss_restart_dhcpd() {\n\t/sbin/restart_dhcpd\n}' and
+require("ss_restart_dhcpd() {" in restart_helper and
+        "/sbin/restart_dhcpd 9>&-" in restart_helper and
+        restart_helper.count("/sbin/restart_dhcpd") == 1 and
         "ss_restart_dhcpd" in dnsmasq_tx and
         "ss_stop_named_processes dnsmasq" not in dnsmasq_tx and
         "ss_start_dnsmasq_daemon" not in script and
         "run_bin" not in dnsmasq_tx and "cgroup" not in dnsmasq_tx,
-        "DNSMasq lifecycle must be delegated to the RC service entry point and its cross-process lock")
+        "DNSMasq lifecycle must be delegated to the RC service entry point without leaking the Shadowsocks lock FD")
 ordered(dnsmasq_tx, [
     'cp -p "$config_file" "$tmp_file"',
     '"$dnsmasq_bin" --test -C "$tmp_file"',
