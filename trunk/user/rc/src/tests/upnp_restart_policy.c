@@ -5,6 +5,8 @@
 #include "miniupnpd_firewall_restart_policy.h"
 #include "rc_notify_batch_policy.h"
 
+static int preflight_calls;
+static int preflight_status;
 static int stop_calls;
 static int firewall_calls;
 static int start_calls;
@@ -12,12 +14,15 @@ static int stop_status;
 static int firewall_status;
 static int start_status;
 
+static int mock_preflight(void) { preflight_calls++; return preflight_status; }
 static int mock_stop(void) { stop_calls++; return stop_status; }
 static int mock_firewall_restart(void) { firewall_calls++; return firewall_status; }
 static int mock_start_locked(void) { start_calls++; return start_status; }
 
 static void reset_case(int stop_result, int firewall_result)
 {
+	preflight_calls = 0;
+	preflight_status = 0;
 	stop_calls = 0;
 	firewall_calls = 0;
 	start_calls = 0;
@@ -32,6 +37,37 @@ static void test_success_stops_then_restarts_firewall(void)
 	assert(rc_upnp_restart_run(mock_stop, mock_firewall_restart) == 0);
 	assert(stop_calls == 1 && firewall_calls == 1);
 	assert(rc_notify_merge_action_result(0, 0) == 0);
+}
+
+static void test_preflight_failure_preserves_running_daemon(void)
+{
+	reset_case(0, 0);
+	preflight_status = ENETDOWN;
+	assert(rc_upnp_restart_run_with_preflight(
+		       mock_preflight, mock_stop, mock_firewall_restart) == ENETDOWN);
+	assert(preflight_calls == 1);
+	assert(stop_calls == 0 && firewall_calls == 0);
+}
+
+static void test_preflight_success_precedes_stop_and_firewall_restart(void)
+{
+	reset_case(0, 0);
+	assert(rc_upnp_restart_run_with_preflight(
+		       mock_preflight, mock_stop, mock_firewall_restart) == 0);
+	assert(preflight_calls == 1);
+	assert(stop_calls == 1 && firewall_calls == 1);
+}
+
+static void test_preflight_policy_rejects_missing_callbacks(void)
+{
+	reset_case(0, 0);
+	assert(rc_upnp_restart_run_with_preflight(
+		       NULL, mock_stop, mock_firewall_restart) == EINVAL);
+	assert(rc_upnp_restart_run_with_preflight(
+		       mock_preflight, NULL, mock_firewall_restart) == EINVAL);
+	assert(rc_upnp_restart_run_with_preflight(
+		       mock_preflight, mock_stop, NULL) == EINVAL);
+	assert(preflight_calls == 0 && stop_calls == 0 && firewall_calls == 0);
 }
 
 static void test_stop_failure_aborts_firewall_restart_and_propagates(void)
@@ -112,6 +148,9 @@ static void test_invalid_callbacks_fail_without_side_effects(void)
 
 int main(void)
 {
+	test_preflight_failure_preserves_running_daemon();
+	test_preflight_success_precedes_stop_and_firewall_restart();
+	test_preflight_policy_rejects_missing_callbacks();
 	test_success_stops_then_restarts_firewall();
 	test_stop_failure_aborts_firewall_restart_and_propagates();
 	test_firewall_refresh_failure_is_propagated();
@@ -121,6 +160,6 @@ int main(void)
 	test_locked_restart_rejects_invalid_policy();
 	test_invalid_callbacks_fail_without_side_effects();
 	test_firewall_restart_preflight_rejects_unknown_inventory();
-	puts("RC UPnP/firewall restart serialization and result policy: PASS");
+	puts("RC UPnP/firewall restart preflight, serialization and result policy: PASS");
 	return 0;
 }

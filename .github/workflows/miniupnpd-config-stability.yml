@@ -545,6 +545,15 @@ jobs:
             trunk/user/miniupnpd/miniupnpd-2.x/tests/upnpsoap_xml_policy_test.c \
             -o /tmp/upnpsoap_xml_policy_test
           ASAN_OPTIONS=detect_leaks=1 /tmp/upnpsoap_xml_policy_test
+      - name: Compile and run UPnP restart preflight ordering regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Itrunk/user/rc/src \
+            trunk/user/rc/src/tests/upnp_restart_policy.c \
+            -o /tmp/upnp-restart-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/upnp-restart-policy
       - name: Verify UPnP writer error propagation and daemon start gate
         run: |
           python3 - <<'PY'
@@ -556,6 +565,8 @@ jobs:
           test = Path("trunk/user/rc/src/tests/miniupnpd_config_file.c").read_text()
           policy = Path("trunk/user/rc/src/miniupnpd_daemon_policy.h").read_text()
           firewall_policy = Path("trunk/user/rc/src/miniupnpd_firewall_restart_policy.h").read_text()
+          restart_policy = Path("trunk/user/rc/src/upnp_restart_policy.h").read_text()
+          restart_test = Path("trunk/user/rc/src/tests/upnp_restart_policy.c").read_text()
           daemon_test = Path("trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c").read_text()
           daemon_source = Path("trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c").read_text()
           daemonizer = Path("trunk/user/miniupnpd/miniupnpd-2.x/daemonize.c").read_text()
@@ -1159,8 +1170,19 @@ jobs:
           locked_restart = function_body(service, "restart_firewall_locked(void)")
           firewall_rules = function_body(net, "restart_firewall_rules(int *router_mode)")
           assert '#include "upnp_restart_policy.h"' in service
-          assert restart.index("miniupnpd_lifecycle_lock_acquire()") < restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)")
-          assert restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)") < restart.index('miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")')
+          preflight = function_body(service, "miniupnpd_restart_preflight_locked(void)")
+          restart_dispatch = "rc_upnp_restart_run_with_preflight( miniupnpd_restart_preflight_locked, stop_upnp_locked, restart_firewall_locked)"
+          assert restart.index("miniupnpd_lifecycle_lock_acquire()") < restart.index("rc_upnp_restart_run_with_preflight(")
+          assert restart.index("rc_upnp_restart_run_with_preflight(") < restart.index('miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")')
+          assert restart_dispatch in " ".join(restart.split())
+          assert "status = preflight();" in restart_policy
+          assert restart_policy.index("status = preflight();") < restart_policy.index("stop_status = stop();")
+          assert "if (should_stop)" in preflight and "return 0;" in preflight
+          assert "PROCESS_PRESENCE_ABSENT" in preflight and "PROCESS_PRESENCE_RUNNING" in preflight
+          assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in preflight
+          assert "miniupnpd_lan_interface_status_error(lan_status)" in preflight
+          assert "test_preflight_failure_preserves_running_daemon" in restart_test
+          assert "test_preflight_success_precedes_stop_and_firewall_restart" in restart_test
           assert "MiniUPnP restart sequence did not complete (status=%d)" in restart
           assert "restart_firewall_rules(&router_mode)" in locked_restart
           assert "rc_upnp_restart_after_firewall_locked(" in locked_restart

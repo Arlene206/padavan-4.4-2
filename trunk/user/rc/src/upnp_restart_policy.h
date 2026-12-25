@@ -17,6 +17,22 @@ rc_upnp_restart_run(rc_upnp_stop_fn stop,
     return restart_firewall();
 }
 
+/* Preflight must succeed before any destructive stop/restart callback runs. */
+typedef int (*rc_upnp_preflight_fn)(void);
+static inline int
+rc_upnp_restart_run_with_preflight(rc_upnp_preflight_fn preflight,
+                                   rc_upnp_stop_fn stop,
+                                   rc_upnp_firewall_restart_fn restart_firewall)
+{
+    int status;
+    if (preflight == NULL || stop == NULL || restart_firewall == NULL)
+        return EINVAL;
+    status = preflight();
+    if (status != 0)
+        return status;
+    return rc_upnp_restart_run(stop, restart_firewall);
+}
+
 /* This callback runs under the lifecycle lock and must use a locked start. */
 typedef int (*rc_upnp_start_fn)(void);
 static inline int

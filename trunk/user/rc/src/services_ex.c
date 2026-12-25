@@ -3347,6 +3347,99 @@ miniupnpd_lan_interface_check_live(const char *ifname, const char *expected_ip)
 }
 
 static int
+miniupnpd_lan_interface_status_error(
+	enum miniupnpd_lan_interface_status status)
+{
+	switch (status) {
+	case MINIUPNPD_LAN_INTERFACE_MISSING:
+		return ENODEV;
+	case MINIUPNPD_LAN_INTERFACE_DOWN:
+		return ENETDOWN;
+	case MINIUPNPD_LAN_INTERFACE_NO_IPV4:
+	case MINIUPNPD_LAN_INTERFACE_ADDRESS_MISMATCH:
+		return EADDRNOTAVAIL;
+	case MINIUPNPD_LAN_INTERFACE_UNAVAILABLE:
+		return errno > 0 ? errno : EIO;
+	default:
+		return EINVAL;
+	}
+}
+
+/*
+ * A running miniupnpd instance is bound to the LAN identity captured at
+ * startup. Check the replacement identity before restart_upnp() stops that
+ * instance, so a bridge/address transition cannot turn a recoverable restart
+ * into an avoidable service outage. Disabled or absent daemons need no LAN
+ * preflight; an unknown process inventory remains fail-closed.
+ */
+static int
+miniupnpd_restart_preflight_locked(void)
+{
+	char lan_addr[NVRAM_MAX_VALUE_LEN + 1];
+	char lan_ifname[IFNAMSIZ];
+	char lan_mask[NVRAM_MAX_VALUE_LEN + 1];
+	int should_stop = 0;
+	int status;
+	int scan_error = 0;
+	enum process_presence state;
+	enum miniupnpd_lan_interface_status lan_status;
+
+	status = miniupnpd_read_stop_policy(&should_stop);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "miniupnpd restart aborted before stop: service configuration is unreadable (status=%d)",
+			   status);
+		return status;
+	}
+	if (should_stop)
+		return 0;
+
+	state = miniupnpd_process_presence(&scan_error);
+	if (state == PROCESS_PRESENCE_ABSENT)
+		return 0;
+	if (state != PROCESS_PRESENCE_RUNNING) {
+		status = miniupnpd_presence_error(state, scan_error);
+		errno = status;
+		logmessage(LOGNAME,
+			   "miniupnpd restart aborted before stop: process inventory is unknown (status=%d)",
+			   status);
+		return status;
+	}
+
+	if ((status = miniupnpd_copy_nvram_value(
+		     "lan_ipaddr", lan_addr, sizeof(lan_addr))) != 0 ||
+	    (status = miniupnpd_copy_nvram_value(
+		     "lan_netmask", lan_mask, sizeof(lan_mask))) != 0 ||
+	    (status = miniupnpd_copy_nvram_value(
+		     "lan_ifname", lan_ifname, sizeof(lan_ifname))) != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "miniupnpd restart aborted before stop: cannot read complete LAN identity (status=%d)",
+			   status);
+		return status;
+	}
+	if (!is_valid_ipv4(lan_addr) || !is_valid_ipv4(lan_mask) ||
+	    !ipv4_netmask_is_contiguous(lan_mask)) {
+		errno = EINVAL;
+		logmessage(LOGNAME,
+			   "miniupnpd restart aborted before stop: LAN IPv4 identity is invalid");
+		return EINVAL;
+	}
+
+	lan_status = miniupnpd_lan_interface_check_live(lan_ifname, lan_addr);
+	if (lan_status != MINIUPNPD_LAN_INTERFACE_READY) {
+		status = miniupnpd_lan_interface_status_error(lan_status);
+		errno = status;
+		logmessage(LOGNAME,
+			   "miniupnpd restart aborted before stop: live LAN interface %s is not ready (status=%d, errno=%d)",
+			   lan_ifname, lan_status, status);
+		return status;
+	}
+	return 0;
+}
+
+static int
 start_upnp_locked(void)
 {
 	int ret, launch_status, start_status, start_errno, read_status;
@@ -3467,25 +3560,7 @@ start_upnp_locked(void)
 	}
 	lan_status = miniupnpd_lan_interface_check_live(lan_ifname, lan_addr);
 	if (lan_status != MINIUPNPD_LAN_INTERFACE_READY) {
-		switch (lan_status) {
-		case MINIUPNPD_LAN_INTERFACE_MISSING:
-			lan_identity_status = ENODEV;
-			break;
-		case MINIUPNPD_LAN_INTERFACE_DOWN:
-			lan_identity_status = ENETDOWN;
-			break;
-		case MINIUPNPD_LAN_INTERFACE_NO_IPV4:
-		case MINIUPNPD_LAN_INTERFACE_ADDRESS_MISMATCH:
-			lan_identity_status = EADDRNOTAVAIL;
-			break;
-		case MINIUPNPD_LAN_INTERFACE_UNAVAILABLE:
-			lan_identity_status = errno > 0 ? errno : EIO;
-			break;
-		default:
-			lan_identity_status = EINVAL;
-			break;
-		}
-		errno = lan_identity_status;
+		lan_identity_status = miniupnpd_lan_interface_status_error(lan_status);
 		logmessage(LOGNAME,
 			   "miniupnpd start aborted: live LAN interface %s is not ready (status=%d, errno=%d)",
 			   lan_ifname, lan_status, lan_identity_status);
@@ -3950,7 +4025,9 @@ restart_upnp(void)
 			   lock_errno);
 		return lock_errno;
 	}
-	ret = rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked);
+	ret = rc_upnp_restart_run_with_preflight(
+		miniupnpd_restart_preflight_locked,
+		stop_upnp_locked, restart_firewall_locked);
 	if (ret != 0)
 		logmessage(LOGNAME, "MiniUPnP restart sequence did not complete (status=%d)", ret);
 	return miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart");
