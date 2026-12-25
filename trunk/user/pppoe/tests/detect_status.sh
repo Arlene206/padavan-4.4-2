@@ -401,11 +401,8 @@ run
 grep -Fxq '21 210' "$RULES" || fail "first active sparse peer selector missing"
 grep -Fxq '23 230' "$RULES" || fail "later active sparse peer selector missing"
 ! grep -Fxq '22 220' "$RULES" || fail "absent middle peer selector was installed"
-grep -Fq 
-iptables\t-t\tmangle\t-A\tPREROUTING\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t192.168.50.1/24\t-m\tconntrack\t--ctstate\tNEW\t-m\tstatistic\t--mode\tnth\t--every\t2\t--packet\t0\t-j\tCONNMARK\t--set-mark\t21' "$LOG" || fail "first active peer did not receive classifier bucket 0/2"
-grep -Fq 
-iptables\t-t\tmangle\t-A\tPREROUTING\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t192.168.50.1/24\t-m\tconntrack\t--ctstate\tNEW\t-m\tstatistic\t--mode\tnth\t--every\t2\t--packet\t1\t-j\tCONNMARK\t--set-mark\t23' "$LOG" || fail "later active peer did not receive classifier bucket 1/2"
-! grep -Fq 
-\t--every\t3\t--packet\t' "$LOG" || fail "classifier still uses configured rather than active peer count"
+grep -Eq '^iptables[[:space:]]+-t[[:space:]]+mangle.*--every[[:space:]]+2[[:space:]]+--packet[[:space:]]+0[[:space:]]+-j[[:space:]]+CONNMARK[[:space:]]+--set-mark[[:space:]]+21$' "$LOG" || fail "first active peer did not receive classifier bucket 0/2"
+grep -Eq '^iptables[[:space:]]+-t[[:space:]]+mangle.*--every[[:space:]]+2[[:space:]]+--packet[[:space:]]+1[[:space:]]+-j[[:space:]]+CONNMARK[[:space:]]+--set-mark[[:space:]]+23$' "$LOG" || fail "later active peer did not receive classifier bucket 1/2"
+! grep -Eq -- '--every[[:space:]]+3[[:space:]]+--packet' "$LOG" || fail "classifier still uses configured rather than active peer count"
 echo 'PPPoE-MWAN compacts classifier buckets across sparse active PPP peer indexes: PASS'
 

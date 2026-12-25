@@ -1,3 +1,8 @@
+## 2026-12-25 — Repair sparse-peer regression shell quoting
+
+- Exact-head PPPoE-MWAN run `51777888709` on `f2a19842555bc730212252836dae5f997f60a450` passed `sh -n mwan.sh` and the existing mwan lifecycle test, but Bash syntax validation failed in the new detector test: the generated multiline ANSI-C quoted grep patterns lost their opening quote.
+- Replaced those three brittle matchers with extended regular expressions using `[[:space:]]`, preserving assertions for dense classifier buckets 0/2 and 1/2 and absence of a 3-slot classifier. `bash -n detect.sh` passed; the actual `detect_status.sh` execution was skipped because its syntax check failed.
+- This is a test-only follow-up; no production source changes. Exact-head rerun of PPPoE regression is required.
 ## 2026-12-25 — Balance PPPoE-MWAN classifiers across active peers
 
 - Caller-backed review found a production defect in `trunk/user/pppoe/detect.sh`: private routes/selectors are created only for live peers and counted in `active_count`, but the mangle nth classifiers used configured `PPP_COUNT` plus sparse peer indexes. With PPP0 and PPP2 live while PPP1 is down (configured count 3), classifiers covered buckets 0/3 and 2/3, leaving bucket 1/3 without an owner and allowing those new flows to fall through without a managed CONNMARK.

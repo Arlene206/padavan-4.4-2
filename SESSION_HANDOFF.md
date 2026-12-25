@@ -2,41 +2,31 @@
 
 ## Execution rules
 
-Continue directly on `main`. Startup and protected-branch recovery are complete; do not repeat. One logical slice = one complete Git tree and atomic commit, then update main with `force=false` and freshly fetched `expected_sha`. Do not create branches/PRs, force-push, or modify the frozen backup. Pending CI does not block independent work.
+Continue directly on `main`. Startup and protected-branch recovery are complete; do not repeat. One logical slice uses one complete Git tree and one atomic commit, then updates `main` with `force=false` and freshly fetched `expected_sha`. Do not create branches/PRs, force-push, or modify the frozen backup.
 
 ## Live repository state
 
-- Repository `Arlene206/padavan-4.4-2`; current parent main `0da2aaf26d4afb6ca90c77c9b94cb374cb647706`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch.
-- Last L3-verified product-source SHA is `a5bb534a6c22983ab7e907f46bf38f778a8533eb`; the current change modifies the firmware-installed PPPoE route detector, so exact-SHA XY-C1 Build/TRX/artifact is required again.
+- Main before this regression-syntax repair: `f2a19842555bc730212252836dae5f997f60a450`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Production source fix on parent `f2a1984`: PPPoE-MWAN classifier now uses active peer count and dense packet slots in `trunk/user/pppoe/detect.sh`; no firmware source change is made by this follow-up.
 
-## Prior checks
+## Active verification — sparse PPP peer classifier
 
-- On parent `fb7ff5cd0ce98e1e42754ea32f59e70b19756221`, DNSMasq lifecycle `51777140805`, HTTPD `51777140804`, AI docs `51777140868`, workflow size `51777140871`, 802.1x `51777140922`, and six MiniUPnP checks PASS.
-- On parent `0da2aaf26d4afb6ca90c77c9b94cb374cb647706`, Process inventory run `51777384457` was IN_PROGRESS at last poll; Service ESRCH `51777384333`, HTTPD `51777384496`, AI docs `51777384436`, 802.1x `51777384448`, LLTD `51777384451`, and MiniUPnP runs `51777384291`, `51777384319`, `51777384354`, `51777384402`, `51777384296`, `51777384317` PASS. Check Process run on its original SHA.
-
-## Active production fix — PPPoE-MWAN sparse active-peer distribution
-
-`trunk/user/pppoe/detect.sh` already counted valid live PPP links in `active_count` and created private route tables/marks only for those peers, but it built firewall nth classifiers using configured `PPP_COUNT` and sparse peer slot numbers. With PPP0 and PPP2 up while PPP1 is down, only classifier buckets 0/3 and 2/3 existed, leaving bucket 1/3 unmatched. The current fix uses `--every "$active_count"` and a dense `active_packet` counter (0, 1, ...), preserving real peer marks/tables (21/210, 23/230). The test adds PPP2 mock behavior and an end-to-end PPP0+PPP2/PPP1-absent scenario.
+- Run `51777888709` on `f2a19842555bc730212252836dae5f997f60a450`: `sh -n mwan.sh` and the existing MWAN lifecycle regression PASS; `bash -n detect.sh` PASS; `bash -n tests/detect_status.sh` FAIL because newly added multiline ANSI-C quoted grep patterns lost their opening quote. The actual detector test execution was skipped.
+- Current test-only repair changes matchers to `grep -Eq` expressions with whitespace classes. It keeps the exact requirements: active PPP0/PPP2 selectors, classifier 0/2 for mark 21 and 1/2 for mark 23, and no classifier with denominator 3.
+- Recheck exact-head PPPoE run after publication. Do not claim the regression passed before the execution step completes successfully.
+- XY-C1 run `51777888669` on parent `f2a1984` was IN_PROGRESS at last check; check Build, TRX and artifact upload by exact SHA. This follow-up changes only test/docs.
+- Parent Process inventory run `51777384457` on `0da2aaf` completed PASS (job `160068581977`).
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head PPPoE-MWAN Actions for this commit. Confirm detector Bash syntax and the full `tests/detect_status.sh` regression PASS.
-2. Inspect same-SHA XY-C1 Build, TRX verification and artifact upload before claiming L3. Physical-router L4 remains NOT VERIFIED.
-3. Independently check Process inventory run `51777384457` on parent `0da2aaf`; do not carry results across SHAs.
-4. After this slice is green, continue a distinct caller-backed P1 network/service issue.
-
-## Verification boundary
-
-- No local checkout or local regression result; container could not resolve github.com. Use exact-head Actions.
-- Prior PPPoE detector CI integration `2eba65bd39c3c1a5d377bb40afac37da22948908` passed its previous suite, but not this sparse classifier case.
-- No physical-router run is recorded; L4 NOT VERIFIED.
+1. Inspect exact-head PPPoE-MWAN Actions for this test-syntax repair. Require Bash syntax and full `tests/detect_status.sh` execution PASS.
+2. Check XY-C1 run `51777888669` on production parent `f2a1984`; L3 is only verified if Build, TRX verification and artifact upload all succeed.
+3. Continue with a separate caller-backed P1 network/service defect only after this sparse-peer slice is green. Physical router L4 remains NOT VERIFIED.
 
 ## Mandatory checkpoint
 
-Verify current main, immutable backup, exact-head Actions and first action before ending. Keep status tied to exact SHA; no no-op handoff commit.
-
-
+Verify live main, immutable backup and exact-head Actions. Keep PASS/FAIL/PENDING tied to exact SHA. No no-op handoff commits.
 
 # Previous checkpoint records (historical)
 
