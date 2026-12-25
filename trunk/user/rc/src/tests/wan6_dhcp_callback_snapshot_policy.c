@@ -52,6 +52,8 @@ struct fake_nvram {
 	int outside_reads;
 	int flip_after_first_read;
 	int next_active;
+	int fail_begin;
+	int begin_errno;
 	int fail_end;
 	const char *fail_key;
 	int fail_errno;
@@ -96,9 +98,13 @@ fake_begin(void *context)
 		errno = EBUSY;
 		return -1;
 	}
+	++fake->begin_count;
+	if (fake->fail_begin) {
+		errno = fake->begin_errno > 0 ? fake->begin_errno : EIO;
+		return -1;
+	}
 	fake->open = 1;
 	fake->locked = fake->active;
-	++fake->begin_count;
 	return 0;
 }
 
@@ -219,7 +225,9 @@ test_read_error_invalidates_the_whole_callback_snapshot(void)
 	fake.active = 0;
 	fake.fail_key = "ip6_dns_auto";
 	fake.fail_errno = EACCES;
+	fake.fail_end = 1;
 	memset(&snapshot, 0x5a, sizeof(snapshot));
+	/* A later unlock failure must not replace the primary read error. */
 	assert(read_callback_snapshot(&fake, &snapshot) == EACCES);
 	assert(fake.end_count == 1 && fake.open == 0);
 	assert(snapshot.ipv6_type == V6_DISABLED);
@@ -237,6 +245,23 @@ test_non_boolean_auto_flag_is_rejected(void)
 	memset(&snapshot, 0x5a, sizeof(snapshot));
 	assert(read_callback_snapshot(&fake, &snapshot) == EINVAL);
 	assert(fake.end_count == 1);
+	assert(snapshot.ipv6_type == V6_DISABLED);
+	assert(snapshot.lan6_auto == 0 && snapshot.dns6_auto == 0);
+}
+
+static void
+test_begin_error_leaves_no_open_callback_transaction(void)
+{
+	struct fake_nvram fake;
+	struct wan6_dhcp_callback_snapshot snapshot;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_begin = 1;
+	fake.begin_errno = EACCES;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_callback_snapshot(&fake, &snapshot) == EACCES);
+	assert(fake.begin_count == 1 && fake.end_count == 0);
+	assert(fake.open == 0 && fake.get_count == 0);
 	assert(snapshot.ipv6_type == V6_DISABLED);
 	assert(snapshot.lan6_auto == 0 && snapshot.dns6_auto == 0);
 }
@@ -278,6 +303,7 @@ main(void)
 	test_non_dhcp_mode_does_not_read_callback_flags();
 	test_missing_auto_flags_keep_the_legacy_disabled_default();
 	test_read_error_invalidates_the_whole_callback_snapshot();
+	test_begin_error_leaves_no_open_callback_transaction();
 	test_non_boolean_auto_flag_is_rejected();
 	test_close_error_invalidates_the_whole_callback_snapshot();
 	test_missing_service_selector_means_disabled_without_flag_reads();
