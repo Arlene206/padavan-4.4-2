@@ -401,92 +401,73 @@ int reset_wan6_vars_status(void)
 {
 	struct in6_addr addr6;
 	char addr6s[INET6_ADDRSTRLEN + 5] = {0};
-	char wan_addr6[INET6_ADDRSTRLEN] = {0};
-	char wan_gate6[INET6_ADDRSTRLEN] = {0};
-	char relay6[INET6_ADDRSTRLEN] = {0};
-	char size6[INET6_ADDRSTRLEN] = {0};
-	char wan_size_text[16] = {0};
 	char dns6s[INET6_ADDRSTRLEN * 3 + 4] = {0};
-	static const char *const reset_names[5] = {
-		"ip6_wan_addr", "ip6_wan_size", "ip6_wan_gate",
-		"ip6_6rd_relay", "ip6_6rd_size"
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
 	};
-	char *reset_destinations[5] = {
-		wan_addr6, wan_size_text, wan_gate6, relay6, size6
-	};
-	size_t reset_sizes[5] = {
-		sizeof(wan_addr6), sizeof(wan_size_text), sizeof(wan_gate6),
-		sizeof(relay6), sizeof(size6)
-	};
-	struct rc_wan_nvram_snapshot_field reset_fields[5];
+	struct wan6_runtime_reset_snapshot snapshot;
 	struct nvram_transaction transaction;
-	const char *wan_size_texts[1];
-	int parsed_wan_size[1];
 	struct rc_wan_nvram_value reset_values[7];
-	unsigned int first_field, field_count, i;
-	int wan_size6 = 0;
-	int status, wan_addr6_static;
+	unsigned int i;
+	int status, written;
 
 	status = wan6_sit_route4_cleanup(0);
 	if (status != 0)
 		return status;
-	status = is_wan_addr6_static_status(&wan_addr6_static);
-	if (status != 0)
-		return status;
-	/*
-	 * Read every setting consumed by the active mode in one transaction.
-	 * Static WAN uses address/prefix/gateway and the 6rd pair; dynamic
-	 * modes only consume the 6rd pair.
-	 */
-	first_field = wan_addr6_static == 1 ? 0U : 3U;
-	field_count = wan_addr6_static == 1 ? 5U : 2U;
-	for (i = 0; i < field_count; ++i) {
-		unsigned int index = first_field + i;
 
-		reset_fields[i].param_name = reset_names[index];
-		reset_fields[i].destination = reset_destinations[index];
-		reset_fields[i].destination_size = reset_sizes[index];
-	}
-	status = rc_wan_nvram_copy_snapshot(
-		reset_fields, field_count, wan6_snapshot_transaction_begin,
-		wan6_snapshot_transaction_get, wan6_snapshot_transaction_end,
-		&transaction);
+	status = wan6_runtime_reset_snapshot_read_with(
+		service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		IPV6_DISABLED, IPV6_NATIVE_STATIC,
+		IPV6_NATIVE_STATIC, IPV6_NATIVE_DHCP6,
+		IPV6_6IN4, IPV6_6TO4, IPV6_6RD,
+		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
+		wan6_snapshot_transaction_end, &transaction, &snapshot);
 	if (status != 0)
 		return status;
 
-	if (wan_addr6_static == 1) {
-		wan_size_texts[0] = wan_size_text;
-		status = rc_wan_nvram_parse_int_snapshot(
-			wan_size_texts, 1, parsed_wan_size);
-		if (status != 0)
-			return status;
-		wan_size6 = parsed_wan_size[0];
-		if (*wan_addr6 && wan_size6 >= 0 && wan_size6 <= 128) {
-			memset(&addr6, 0, sizeof(addr6));
-			if (ipv6_from_string(wan_addr6, &addr6) >= 0 &&
-			    inet_ntop(AF_INET6, &addr6, addr6s, INET6_ADDRSTRLEN) &&
-			    wan_size6 > 0 && wan_size6 < 128) {
-				snprintf(addr6s + strlen(addr6s),
-					 sizeof(addr6s) - strlen(addr6s), "/%d", wan_size6);
-			}
+	if (snapshot.address_static == 1 &&
+	    snapshot.wan_size6 >= 0 && snapshot.wan_size6 <= 128 &&
+	    snapshot.wan_addr6[0]) {
+		memset(&addr6, 0, sizeof(addr6));
+		if (ipv6_from_string(snapshot.wan_addr6, &addr6) >= 0 &&
+		    inet_ntop(AF_INET6, &addr6, addr6s, INET6_ADDRSTRLEN) &&
+		    snapshot.wan_size6 > 0 && snapshot.wan_size6 < 128) {
+			snprintf(addr6s + strlen(addr6s),
+				 sizeof(addr6s) - strlen(addr6s), "/%d",
+				 snapshot.wan_size6);
 		}
 	}
-	status = build_dns6_value(dns6s, sizeof(dns6s));
-	if (status != 0)
-		return status;
+
+	if (snapshot.dns_static == 1) {
+		for (i = 0; i < WAN6_DNS_CONFIG_VALUE_COUNT; ++i) {
+			status = wan6_dns_validate_static_server(
+				snapshot.dns_servers[i]);
+			if (status != 0)
+				return status;
+		}
+
+		written = snprintf(dns6s, sizeof(dns6s), "%s %s %s",
+				   snapshot.dns_servers[0],
+				   snapshot.dns_servers[1],
+				   snapshot.dns_servers[2]);
+		if (written < 0 || (size_t)written >= sizeof(dns6s))
+			return ENAMETOOLONG;
+		trim_r(dns6s);
+	}
 
 	/*
-	 * Clear the old interface identity last. If any required configuration
-	 * field fails to publish, the prior ifname6 remains available to teardown.
+	 * Clear the old interface identity last. All configuration published
+	 * below is now derived from one checked NVRAM generation.
 	 */
 	reset_values[0].param_name = "addr6";
 	reset_values[0].value = addr6s;
 	reset_values[1].param_name = "gate6";
-	reset_values[1].value = wan_gate6;
+	reset_values[1].value = snapshot.wan_gate6;
 	reset_values[2].param_name = "6rd_relay";
-	reset_values[2].value = relay6;
+	reset_values[2].value = snapshot.relay6;
 	reset_values[3].param_name = "6rd_size";
-	reset_values[3].value = size6;
+	reset_values[3].value = snapshot.size6;
 	reset_values[4].param_name = "dns6";
 	reset_values[4].value = dns6s;
 	reset_values[5].param_name = "ifname6";

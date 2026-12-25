@@ -730,3 +730,12 @@ assert sit_start.count("wan6_sit_route4_cleanup(unit);") == 1
 assert sit_delete < sit_route_cleanup < sit_create
 
 print("IPv6 service-type checked-read source contract: PASS")
+
+
+# Reset publishes address, 6rd and DNS settings from a single NVRAM snapshot.
+reset_runtime = function_body(wan6, "int reset_wan6_vars_status(void)")
+assert "wan6_runtime_reset_snapshot_read_with(" in reset_runtime
+assert "is_wan_addr6_static_status(" not in reset_runtime
+assert "rc_wan_nvram_copy_snapshot(" not in reset_runtime
+assert "build_dns6_value(" not in reset_runtime
+

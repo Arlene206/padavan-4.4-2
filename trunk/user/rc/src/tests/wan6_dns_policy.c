@@ -372,7 +372,7 @@ test_dhcp_dns_server_list_rejects_malformed_tokens_and_controls(void)
 }
 
 
-#define FAKE_DNS_MODE_READS 5
+#define FAKE_DNS_MODE_READS 10
 
 struct fake_dns_mode_nvram {
 	const char *names[FAKE_DNS_MODE_READS];
@@ -476,6 +476,135 @@ read_fake_dns_mode(struct fake_dns_mode_nvram *fake,
 }
 
 static void
+init_fake_runtime_reset_6rd_manual(struct fake_dns_mode_nvram *fake)
+{
+	memset(fake, 0, sizeof(*fake));
+	fake->names[0] = "ip6_service";
+	fake->values[0] = "6rd";
+	fake->names[1] = "ip6_6rd_dhcp";
+	fake->values[1] = "0";
+	fake->names[2] = "ip6_wan_addr";
+	fake->values[2] = "2001:db8:64::1";
+	fake->names[3] = "ip6_wan_size";
+	fake->values[3] = "64";
+	fake->names[4] = "ip6_wan_gate";
+	fake->values[4] = "2001:db8:64::fe";
+	fake->names[5] = "ip6_6rd_relay";
+	fake->values[5] = "192.0.2.64";
+	fake->names[6] = "ip6_6rd_size";
+	fake->values[6] = "24";
+	fake->names[7] = "ip6_dns1";
+	fake->values[7] = "2001:db8::53";
+	fake->names[8] = "ip6_dns2";
+	fake->values[8] = "2001:db8::54";
+	fake->names[9] = "ip6_dns3";
+	fake->values[9] = "2001:db8::55";
+	fake->read_fail_at = -1;
+}
+
+static void
+init_fake_runtime_reset_6rd_dynamic(struct fake_dns_mode_nvram *fake)
+{
+	memset(fake, 0, sizeof(*fake));
+	fake->names[0] = "ip6_service";
+	fake->values[0] = "6rd";
+	fake->names[1] = "ip6_6rd_dhcp";
+	fake->values[1] = "1";
+	fake->names[2] = "ip6_6rd_relay";
+	fake->values[2] = "192.0.2.65";
+	fake->names[3] = "ip6_6rd_size";
+	fake->values[3] = "24";
+	fake->names[4] = "ip6_dns1";
+	fake->values[4] = "2001:db8::56";
+	fake->names[5] = "ip6_dns2";
+	fake->values[5] = "2001:db8::57";
+	fake->names[6] = "ip6_dns3";
+	fake->values[6] = "2001:db8::58";
+	fake->read_fail_at = -1;
+}
+
+static int
+read_fake_runtime_reset(struct fake_dns_mode_nvram *fake,
+			struct wan6_runtime_reset_snapshot *snapshot)
+{
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+
+	return wan6_runtime_reset_snapshot_read_with(
+		service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		0, 1, 1, 2, 3, 4, 5,
+		fake_dns_mode_begin, fake_dns_mode_get, fake_dns_mode_end,
+		fake, snapshot);
+}
+
+static void
+test_runtime_reset_snapshot_keeps_address_dns_and_mode_coherent(void)
+{
+	struct fake_dns_mode_nvram fake;
+	struct wan6_runtime_reset_snapshot snapshot;
+
+	init_fake_runtime_reset_6rd_manual(&fake);
+	fake.flip = 1;
+	fake.next = 1;
+	assert(read_fake_runtime_reset(&fake, &snapshot) == 0);
+	assert(fake.active == 1 && fake.locked == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1);
+	assert(fake.read_calls == 10);
+	assert(snapshot.ipv6_type == 5);
+	assert(snapshot.address_static == 1 && snapshot.dns_static == 1);
+	assert(snapshot.wan_size6 == 64);
+	assert(strcmp(snapshot.wan_addr6, "2001:db8:64::1") == 0);
+	assert(strcmp(snapshot.wan_gate6, "2001:db8:64::fe") == 0);
+	assert(strcmp(snapshot.relay6, "192.0.2.64") == 0);
+	assert(strcmp(snapshot.size6, "24") == 0);
+	assert(strcmp(snapshot.dns_servers[0], "2001:db8::53") == 0);
+	assert(strcmp(snapshot.dns_servers[2], "2001:db8::55") == 0);
+}
+
+static void
+test_runtime_reset_snapshot_skips_dynamic_address_fields(void)
+{
+	struct fake_dns_mode_nvram fake;
+	struct wan6_runtime_reset_snapshot snapshot;
+
+	init_fake_runtime_reset_6rd_dynamic(&fake);
+	assert(read_fake_runtime_reset(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1);
+	assert(fake.read_calls == 7);
+	assert(snapshot.address_static == 0 && snapshot.dns_static == 1);
+	assert(snapshot.wan_addr6[0] == '\0');
+	assert(strcmp(snapshot.relay6, "192.0.2.65") == 0);
+	assert(strcmp(snapshot.dns_servers[2], "2001:db8::58") == 0);
+}
+
+static void
+test_runtime_reset_snapshot_discards_partial_and_close_failures(void)
+{
+	struct fake_dns_mode_nvram fake;
+	struct wan6_runtime_reset_snapshot snapshot;
+
+	init_fake_runtime_reset_6rd_manual(&fake);
+	fake.fail_key = "ip6_wan_gate";
+	fake.fail_errno = EACCES;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_fake_runtime_reset(&fake, &snapshot) == EACCES);
+	assert(fake.end_calls == 1);
+	assert(snapshot.ipv6_type == 0);
+	assert(snapshot.address_static == 0);
+	assert(snapshot.wan_addr6[0] == '\0');
+
+	init_fake_runtime_reset_6rd_manual(&fake);
+	fake.fail_end = 1;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_fake_runtime_reset(&fake, &snapshot) == EIO);
+	assert(fake.end_calls == 1);
+	assert(snapshot.ipv6_type == 0);
+	assert(snapshot.dns_servers[0][0] == '\0');
+}
+
+static void
 test_dns_mode_and_servers_share_one_nvram_generation(void)
 {
 	struct fake_dns_mode_nvram fake;
@@ -560,6 +689,9 @@ test_dns_mode_snapshot_fails_closed_when_transaction_close_fails(void)
 int
 main(void)
 {
+	test_runtime_reset_snapshot_keeps_address_dns_and_mode_coherent();
+	test_runtime_reset_snapshot_skips_dynamic_address_fields();
+	test_runtime_reset_snapshot_discards_partial_and_close_failures();
 	test_static_dns_server_validation_accepts_ipv6_and_empty_slots();
 	test_static_dns_server_validation_rejects_non_literals_and_injection();
 	test_dhcp_dns_server_list_accepts_valid_literals_and_withdrawal();

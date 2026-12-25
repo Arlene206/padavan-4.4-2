@@ -202,6 +202,166 @@ struct wan6_dns_config_snapshot {
 	char servers[WAN6_DNS_CONFIG_VALUE_COUNT][INET6_ADDRSTRLEN];
 };
 
+struct wan6_runtime_reset_snapshot {
+	int ipv6_type;
+	int address_static;
+	int dns_static;
+	int wan_size6;
+	char wan_addr6[WAN6_STARTUP_VALUE_SIZE];
+	char wan_gate6[WAN6_STARTUP_VALUE_SIZE];
+	char relay6[WAN6_STARTUP_VALUE_SIZE];
+	char size6[WAN6_STARTUP_VALUE_SIZE];
+	char dns_servers[WAN6_DNS_CONFIG_VALUE_COUNT][INET6_ADDRSTRLEN];
+};
+
+/*
+ * Capture every value consumed by reset_wan6_vars_status() from one
+ * configuration generation. The address mode, 6rd manual flag, DNS mode,
+ * and their respective values must never be assembled across transactions.
+ */
+static inline int
+wan6_runtime_reset_snapshot_read_with(
+	const char *const *service_names, unsigned int service_count,
+	int disabled_type, int first_enabled_type,
+	int native_static_type, int native_dhcp_type, int sixin4_type,
+	int six2four_type, int sixrd_type,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context,
+	struct wan6_runtime_reset_snapshot *snapshot)
+{
+	struct wan6_runtime_reset_snapshot candidate;
+	char *service_value = NULL;
+	char sixrd_dhcp_value[WAN6_STARTUP_VALUE_SIZE];
+	char dns_auto_value[WAN6_STARTUP_VALUE_SIZE];
+	unsigned int i;
+	int sixrd_is_manual = 0;
+	int dns_auto_is_manual = 0;
+	int api_result, saved_errno, status, end_status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	memset(&candidate, 0, sizeof(candidate));
+	candidate.ipv6_type = disabled_type;
+	candidate.address_static = -1;
+	candidate.dns_static = -1;
+	if (!service_names || service_count == 0 || !begin_transaction ||
+	    !get_value || !end_transaction)
+		return EINVAL;
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	errno = 0;
+	api_result = get_value(context, "ip6_service", &service_value);
+	saved_errno = errno;
+	status = ipv6_service_type_parse_status(
+		api_result, saved_errno, service_value, service_names, service_count,
+		disabled_type, first_enabled_type, &candidate.ipv6_type);
+	if (status != 0)
+		goto close_transaction;
+
+	if (candidate.ipv6_type == sixrd_type) {
+		status = wan6_startup_snapshot_read_value(
+			get_value, context, "ip6_6rd_dhcp",
+			sixrd_dhcp_value, sizeof(sixrd_dhcp_value));
+		if (status != 0)
+			goto close_transaction;
+		status = rc_wan_nvram_match_status(
+			0, sixrd_dhcp_value, "0", &sixrd_is_manual);
+		if (status != 0)
+			goto close_transaction;
+	}
+
+	status = wan_ipv6_service_addr_static_status(
+		0, candidate.ipv6_type, disabled_type, native_static_type,
+		native_dhcp_type, sixin4_type, six2four_type, sixrd_type,
+		0, sixrd_is_manual, &candidate.address_static);
+	if (status != 0)
+		goto close_transaction;
+
+	if (candidate.ipv6_type == native_dhcp_type) {
+		status = wan6_startup_snapshot_read_value(
+			get_value, context, "ip6_dns_auto",
+			dns_auto_value, sizeof(dns_auto_value));
+		if (status != 0)
+			goto close_transaction;
+		status = rc_wan_nvram_match_status(
+			0, dns_auto_value, "0", &dns_auto_is_manual);
+		if (status != 0)
+			goto close_transaction;
+	}
+
+	status = wan_ipv6_service_dns_static_status(
+		0, candidate.ipv6_type, disabled_type, native_static_type,
+		native_dhcp_type, sixin4_type, six2four_type, sixrd_type,
+		0, dns_auto_is_manual, &candidate.dns_static);
+	if (status != 0)
+		goto close_transaction;
+
+	if (candidate.address_static == 1) {
+		status = wan6_startup_snapshot_read_value(
+			get_value, context, "ip6_wan_addr",
+			candidate.wan_addr6, sizeof(candidate.wan_addr6));
+		if (status != 0)
+			goto close_transaction;
+		status = wan6_startup_snapshot_read_integer(
+			get_value, context, "ip6_wan_size", &candidate.wan_size6);
+		if (status != 0)
+			goto close_transaction;
+		status = wan6_startup_snapshot_read_value(
+			get_value, context, "ip6_wan_gate",
+			candidate.wan_gate6, sizeof(candidate.wan_gate6));
+		if (status != 0)
+			goto close_transaction;
+	}
+
+	status = wan6_startup_snapshot_read_value(
+		get_value, context, "ip6_6rd_relay",
+		candidate.relay6, sizeof(candidate.relay6));
+	if (status != 0)
+		goto close_transaction;
+	status = wan6_startup_snapshot_read_value(
+		get_value, context, "ip6_6rd_size",
+		candidate.size6, sizeof(candidate.size6));
+	if (status != 0)
+		goto close_transaction;
+
+	if (candidate.dns_static == 1) {
+		static const char *const dns_names[WAN6_DNS_CONFIG_VALUE_COUNT] = {
+			"ip6_dns1", "ip6_dns2", "ip6_dns3"
+		};
+
+		for (i = 0; i < WAN6_DNS_CONFIG_VALUE_COUNT; ++i) {
+			status = wan6_startup_snapshot_read_value(
+				get_value, context, dns_names[i],
+				candidate.dns_servers[i],
+				sizeof(candidate.dns_servers[i]));
+			if (status != 0)
+				goto close_transaction;
+		}
+	}
+
+close_transaction:
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+
+	if (status == 0)
+		*snapshot = candidate;
+	else
+		memset(snapshot, 0, sizeof(*snapshot));
+	return status;
+}
+
 /*
  * DNS mode and all static resolver values must come from the same NVRAM
  * generation. Reading ip6_service/ip6_dns_auto first and the DNS tuple in a
