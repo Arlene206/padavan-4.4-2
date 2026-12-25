@@ -181,7 +181,7 @@ require(
     "snapshot, parse and old-rule deletion failures must poison prior-policy cleanup",
 )
 preflight_start = DETECT.index('if webrule=$(nvram get_checked pppoemwan_443)')
-preflight_end = DETECT.index("mwan_flush_iptables mangle")
+preflight_end = DETECT.index("mwan_flush_iptables mangle", preflight_start)
 ppp_count_read = DETECT.index("if PPP_NUM=$(nvram get_checked pppoe_num)")
 require(ppp_count_read < preflight_start < preflight_end,
         "PPP peer count must use a checked NVRAM read before interface setup and policy cleanup")
