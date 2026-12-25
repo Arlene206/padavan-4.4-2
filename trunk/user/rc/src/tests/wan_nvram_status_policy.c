@@ -3106,7 +3106,8 @@ test_ppp_password_stage_failure_rolls_back_username(void)
 	assert(run_fake_ppp_credential_stage(&fake) == ENOSPC);
 	assert(strcmp(fake.values[8], "old-ppp-user") == 0);
 	assert(strcmp(fake.values[9], "old-ppp-secret") == 0);
-	assert(fake.writes == 3);
+	/* One failed write plus rollback of both attempted tuple members. */
+	assert(fake.writes == 4);
 	assert(fake.begins == 1 && fake.ends == 1 && !fake.active);
 }
 
