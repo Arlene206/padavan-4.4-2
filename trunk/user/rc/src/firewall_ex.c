@@ -230,7 +230,7 @@ firewall_snapshot_core_table(const char *family, const char *table,
 			     char *path, size_t path_size, void *context)
 {
 	char operation[128];
-	int length, fd, fd_flags, status, saved_errno;
+	int length, fd, status, saved_errno;
 	int command_errno, close_status, close_errno, snapshot_errno;
 
 	(void)context;
@@ -262,10 +262,8 @@ firewall_snapshot_core_table(const char *family, const char *table,
 		errno = saved_errno;
 		return -1;
 	}
-	fd_flags = fcntl(fd, F_GETFD, 0);
-	if (fd_flags < 0 ||
-	    fcntl(fd, F_SETFD, fd_flags & ~FD_CLOEXEC) != 0) {
-		saved_errno = errno;
+	if (firewall_snapshot_prepare_writer_fd(fd) != 0) {
+		saved_errno = errno ? errno : EIO;
 		close(fd);
 		snprintf(operation, sizeof(operation), "Firewall %s %s snapshot", family, table);
 		firewall_snapshot_remove_incomplete(operation, path);

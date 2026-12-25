@@ -2,6 +2,7 @@
 #define PADAVAN_FIREWALL_SNAPSHOT_FILE_H
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,6 +66,73 @@ firewall_snapshot_create_fd_with_ops(char *path, size_t path_size,
 			return -1;
 		}
 	}
+}
+
+typedef int (*firewall_snapshot_fcntl_fn)(int fd, int command,
+					       int argument, void *context);
+
+static inline int
+firewall_snapshot_system_fcntl(int fd, int command, int argument,
+			       void *context)
+{
+	(void)context;
+	return fcntl(fd, command, argument);
+}
+
+static inline int
+firewall_snapshot_fcntl_with_retry(int fd, int command, int argument,
+				   firewall_snapshot_fcntl_fn fcntl_fn,
+				   void *context)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		int status, saved_errno;
+
+		errno = 0;
+		status = fcntl_fn(fd, command, argument, context);
+		if (status >= 0)
+			return status;
+
+		saved_errno = errno ? errno : EIO;
+		if (!rc_io_retry_on_eintr(saved_errno, &interruptions)) {
+			errno = saved_errno;
+			return -1;
+		}
+	}
+}
+
+/*
+ * Firewall snapshot writers deliberately clear FD_CLOEXEC so system()'s
+ * shell can duplicate the already-open private inode. Do not let a transient
+ * signal turn either fcntl gate into a spurious firewall rebuild failure.
+ */
+static inline int
+firewall_snapshot_prepare_writer_fd_with_ops(int fd,
+					     firewall_snapshot_fcntl_fn fcntl_fn,
+					     void *context)
+{
+	int flags;
+
+	if (fd < 0 || !fcntl_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+	flags = firewall_snapshot_fcntl_with_retry(
+		fd, F_GETFD, 0, fcntl_fn, context);
+	if (flags < 0)
+		return -1;
+	if ((flags & FD_CLOEXEC) == 0)
+		return 0;
+	return firewall_snapshot_fcntl_with_retry(
+		fd, F_SETFD, flags & ~FD_CLOEXEC, fcntl_fn, context);
+}
+
+static inline int
+firewall_snapshot_prepare_writer_fd(int fd)
+{
+	return firewall_snapshot_prepare_writer_fd_with_ops(
+		fd, firewall_snapshot_system_fcntl, NULL);
 }
 
 static inline int

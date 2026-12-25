@@ -12,6 +12,29 @@
 static unsigned int snapshot_mkstemp_eintr_remaining;
 static unsigned int snapshot_mkstemp_calls;
 static int snapshot_mkstemp_errno;
+static unsigned int snapshot_fcntl_eintr_remaining;
+static unsigned int snapshot_fcntl_calls;
+static int snapshot_fcntl_error_command;
+static int snapshot_fcntl_error;
+
+static int
+test_snapshot_fcntl(int fd, int command, int argument, void *context)
+{
+	(void)context;
+	++snapshot_fcntl_calls;
+	if (command == snapshot_fcntl_error_command &&
+	    snapshot_fcntl_eintr_remaining > 0) {
+		--snapshot_fcntl_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	if (command == snapshot_fcntl_error_command &&
+	    snapshot_fcntl_error != 0) {
+		errno = snapshot_fcntl_error;
+		return -1;
+	}
+	return fcntl(fd, command, argument);
+}
 
 static int
 test_snapshot_mkstemp(char *path, void *context)
@@ -89,6 +112,88 @@ test_snapshot_mkstemp_non_eintr_is_not_retried(void)
 	snapshot_mkstemp_errno = 0;
 }
 
+static void
+test_snapshot_fcntl_retries_transient_eintr(void)
+{
+	char path[] = "/tmp/firewall-snapshot-fcntl-retry.XXXXXX";
+	int fd, flags;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(fcntl(fd, F_SETFD, FD_CLOEXEC) == 0);
+
+	snapshot_fcntl_calls = 0;
+	snapshot_fcntl_error_command = F_GETFD;
+	snapshot_fcntl_eintr_remaining = 1;
+	snapshot_fcntl_error = 0;
+	assert(firewall_snapshot_prepare_writer_fd_with_ops(
+		fd, test_snapshot_fcntl, NULL) == 0);
+	assert(snapshot_fcntl_calls == 3);
+	flags = fcntl(fd, F_GETFD, 0);
+	assert(flags >= 0 && (flags & FD_CLOEXEC) == 0);
+
+	assert(fcntl(fd, F_SETFD, FD_CLOEXEC) == 0);
+	snapshot_fcntl_calls = 0;
+	snapshot_fcntl_error_command = F_SETFD;
+	snapshot_fcntl_eintr_remaining = 1;
+	assert(firewall_snapshot_prepare_writer_fd_with_ops(
+		fd, test_snapshot_fcntl, NULL) == 0);
+	assert(snapshot_fcntl_calls == 3);
+	flags = fcntl(fd, F_GETFD, 0);
+	assert(flags >= 0 && (flags & FD_CLOEXEC) == 0);
+
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_snapshot_fcntl_persistent_eintr_is_bounded(void)
+{
+	char path[] = "/tmp/firewall-snapshot-fcntl-persistent.XXXXXX";
+	int fd, flags;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(fcntl(fd, F_SETFD, FD_CLOEXEC) == 0);
+	snapshot_fcntl_calls = 0;
+	snapshot_fcntl_error_command = F_GETFD;
+	snapshot_fcntl_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	snapshot_fcntl_error = 0;
+	errno = 0;
+	assert(firewall_snapshot_prepare_writer_fd_with_ops(
+		fd, test_snapshot_fcntl, NULL) == -1);
+	assert(errno == EINTR);
+	assert(snapshot_fcntl_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+	flags = fcntl(fd, F_GETFD, 0);
+	assert(flags >= 0 && (flags & FD_CLOEXEC) != 0);
+	snapshot_fcntl_eintr_remaining = 0;
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_snapshot_fcntl_non_eintr_is_not_retried(void)
+{
+	char path[] = "/tmp/firewall-snapshot-fcntl-error.XXXXXX";
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(fcntl(fd, F_SETFD, FD_CLOEXEC) == 0);
+	snapshot_fcntl_calls = 0;
+	snapshot_fcntl_error_command = F_GETFD;
+	snapshot_fcntl_eintr_remaining = 0;
+	snapshot_fcntl_error = EACCES;
+	errno = 0;
+	assert(firewall_snapshot_prepare_writer_fd_with_ops(
+		fd, test_snapshot_fcntl, NULL) == -1);
+	assert(errno == EACCES);
+	assert(snapshot_fcntl_calls == 1);
+	snapshot_fcntl_error = 0;
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
 int
 main(void)
 {
@@ -101,6 +206,9 @@ main(void)
 	test_snapshot_mkstemp_retries_transient_eintr();
 	test_snapshot_mkstemp_persistent_eintr_is_bounded();
 	test_snapshot_mkstemp_non_eintr_is_not_retried();
+	test_snapshot_fcntl_retries_transient_eintr();
+	test_snapshot_fcntl_persistent_eintr_is_bounded();
+	test_snapshot_fcntl_non_eintr_is_not_retried();
 
 	fd = mkstemp(path);
 	assert(fd >= 0);
