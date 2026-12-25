@@ -10953,16 +10953,23 @@ udhcpc_renew(char *wan_ifname)
 		++renew_count;
 	}
 
-	snprintf(lease_text, sizeof(lease_text), "%s", previous_state.lease);
+	/*
+	 * BusyBox starts a one-hour lease timer when option 51 is omitted.
+	 * Publish that same effective duration instead of retaining a stale
+	 * value from the previous lease. Reject malformed present values just
+	 * as the initial bound callback does.
+	 */
 	value = getenv("lease");
-	if (value) {
+	if (value)
 		value = trim_r(value);
-		if (!dhcp_lease_decimal_is_valid(value, 0U, 2147483647U, &parsed_value)) {
-			logmessage(log_prefix, "ignoring invalid DHCP lease duration on %s", wan_ifname);
-		} else {
-			snprintf(lease_text, sizeof(lease_text), "%u", parsed_value);
-		}
+	nvram_status = dhcp_lease_effective_duration_seconds(value, &parsed_value);
+	if (nvram_status != 0) {
+		logmessage(log_prefix,
+			   "rejecting invalid DHCP lease duration on %s (status=%d)",
+			   wan_ifname, nvram_status);
+		return nvram_status;
 	}
+	snprintf(lease_text, sizeof(lease_text), "%u", parsed_value);
 	if (strcmp(previous_state.lease, lease_text) != 0) {
 		renew_values[renew_count].name = key_lease;
 		renew_values[renew_count].value = lease_text;

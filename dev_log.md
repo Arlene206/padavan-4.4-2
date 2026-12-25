@@ -1,3 +1,13 @@
+## 2026-12-25 — Align DHCP fast-renew lease duration with BusyBox default
+
+- Source parent: `8fc3e0ec53e487c732c62001799effd58bb8019a`; this fix is one atomic child commit, with its full SHA recorded in the next handoff.
+- Confirmed mismatch in `udhcpc_renew()`: when DHCP option 51 was absent, BusyBox applied its one-hour default, but RC initialized `lease_text` from `previous_state.lease` and preserved that stale duration. `udhcpc_bound()` already used `dhcp_lease_effective_duration_seconds(NULL, ...)`, and the helper contract explicitly requires callbacks to apply the same effective value.
+- Fast renewal now uses `dhcp_lease_effective_duration_seconds()` for both present and omitted option 51, writes the effective value into the grouped NVRAM lease update, and rejects malformed present values consistently with initial bound processing.
+- `scripts/check_wan_dhcp_lease_duration.py` now verifies both bound and fast-renew call paths/order and ensures renewal no longer copies the prior lease duration. Existing GNU89 policy regression covers the absent-option 3600-second default and invalid values; the WAN DHCP callback workflow compiles/runs that regression and invokes the checker.
+- Before this commit, the related XY-C1 run `51710420697` was still building exact source SHA `1c109457ee20c0348849998d82e3e110679104bc`; its Build/TRX/artifact gate is separate from this descendant fix. Exact Actions for this new commit are pending at publication.
+- No local compiler invocation, firmware L3, or physical-router L4 result is claimed.
+
+---
 ## 2026-12-25 — Restore mandatory handoff checkpoint contract after exact-SHA CI failure
 
 - Exact source SHA `1c109457ee20c0348849998d82e3e110679104bc`: VPN server lifecycle run `51710420680` completed/success, including the new semicolon rejection regression and corrected owner-only `0600` mode assertion. Process lifecycle inventory run `51710420720` also completed/success.
