@@ -330,10 +330,12 @@ fi
 
 last=1
 route_replace=(route replace default)
+PPP_IPS=()
 for ((i=1; i<=PPP_COUNT; i++)); do
 	count=$((i-1))
 	if mwan_get_ppp_ipv4 "ppp$count"; then ppp_ip="$MWAN_PPP_IPV4"; else continue; fi
 	if mwan_ipv4_unicast_valid "$ppp_ip"; then
+		PPP_IPS[i]="$ppp_ip"
 		mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr" -m conntrack --ctstate NEW -m statistic --mode nth --every "$PPP_COUNT" --packet "$count" -j CONNMARK --set-mark "2$i"
 		last=$i
 		route_replace+=(nexthop via "$ppp_ip" dev "ppp$count" weight 1)
@@ -354,9 +356,9 @@ fi
 
 for ((i=1; i<=PPP_COUNT; i++)); do
 	count=$((i-1))
-	if mwan_get_ppp_ipv4 "ppp$count"; then ppp_ip="$MWAN_PPP_IPV4"; else continue; fi
-	if mwan_ipv4_unicast_valid "$ppp_ip"; then
-		mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -i br0 -m connmark --mark "2$i" -j MARK --set-mark "2$i"
+	ppp_ip="${PPP_IPS[i]:-}"
+	[ -n "$ppp_ip" ] || continue
+	mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -i br0 -m connmark --mark "2$i" -j MARK --set-mark "2$i"
 		mwan_run iptables -t nat -A POSTROUTING -m comment --comment "$MWAN_RULE_TAG" -o "ppp$count" -s "$lan_cidr" -j FULLCONENAT
 		mwan_run iptables -t nat -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -i "ppp$count" -j FULLCONENAT
 		mwan_run ip rule add fwmark "2$i" table "2${i}0"

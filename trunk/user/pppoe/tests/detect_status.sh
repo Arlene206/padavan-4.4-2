@@ -3,7 +3,7 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SCRIPT="$HERE/../detect.sh"
 T=$(mktemp -d /tmp/mwan-test.XXXXXX)
-BIN="$T/bin" LOG="$T/log" LOCK="$T/lock" PWNED="$T/pwned" SLEEP_LOG="$T/sleep.log" SYS_NET="$T/sys/class/net" RULES="$T/rules" ROUTES="$T/routes"
+BIN="$T/bin" LOG="$T/log" LOCK="$T/lock" PWNED="$T/pwned" SLEEP_LOG="$T/sleep.log" SYS_NET="$T/sys/class/net" RULES="$T/rules" ROUTES="$T/routes" PPP0_CALLS="$T/ppp0-calls"
 mkdir -p "$BIN" "$SYS_NET/ppp0" "$SYS_NET/ppp1"
 trap 'rm -rf "$T"' EXIT HUP INT TERM
 fail() { echo "PPPoE-MWAN regression: FAIL: $*" >&2; exit 1; }
@@ -25,7 +25,19 @@ cat > "$BIN/ifconfig" <<'MOCK'
 #!/bin/sh
 case "$1" in
  br0) [ "${FAIL_BR0:-0}" != 1 ] || exit 32; echo 'br0 Link encap:Ethernet'; echo " inet addr:${LAN_IP:-192.168.50.1} Bcast:192.168.50.255 Mask:${LAN_MASK:-255.255.255.0}";;
- ppp0) echo "ifconfig ppp0" >> "$LOG"; [ "${FAIL_PPP0:-0}" != 1 ] || exit 44; echo " inet addr:${PPP0_IP:-198.51.100.2} P-t-P:198.51.100.1 Mask:255.255.255.255";;
+ ppp0)
+	echo "ifconfig ppp0" >> "$LOG"
+	[ "${FAIL_PPP0:-0}" != 1 ] || exit 44
+	ppp0_ip="${PPP0_IP:-198.51.100.2}"
+	if [ "${CHANGING_PPP0:-0}" = 1 ]; then
+		calls=0
+		[ ! -f "$PPP0_CALLS" ] || calls="$(cat "$PPP0_CALLS")"
+		calls=$((calls + 1))
+		printf '%s\\n' "$calls" > "$PPP0_CALLS"
+		if [ "$calls" -eq 1 ]; then ppp0_ip=198.51.100.2; else ppp0_ip=198.51.100.99; fi
+	fi
+	echo " inet addr:$ppp0_ip P-t-P:198.51.100.1 Mask:255.255.255.255"
+	;;
  ppp1) echo "ifconfig ppp1" >> "$LOG"; [ "${PPP1_UP:-1}" = 1 ] || exit 1; echo ' inet addr:203.0.113.2 P-t-P:203.0.113.1 Mask:255.255.255.255';;
  *) exit 1;;
 esac
@@ -115,8 +127,8 @@ case " $* " in *" $LOCK "*) [ "${FAIL_CLEANUP:-0}" != 1 ] || exit 41;; esac
 exec /bin/rm "$@"
 MOCK
 chmod +x "$BIN"/*
-export PATH="$BIN:$PATH" LOG LOCK PWNED SLEEP_LOG RULES ROUTES MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
-reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK; }
+export PATH="$BIN:$PATH" LOG LOCK PWNED SLEEP_LOG RULES ROUTES PPP0_CALLS MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
+reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
 run() { set +e; bash "$SCRIPT"; RC=$?; set -e; }
 
 assert_config_read_failure_preserves_policy() {
@@ -306,3 +318,4 @@ reset; export PPP0_IP=0.0.0.0; run
 grep -Fxq '22 220' "$RULES" || fail 'usable PPP1 route disappeared with unusable PPP0 address'
 echo 'PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS'
 
+\n# Both route planes must consume the same per-peer address snapshot.\nreset; export CHANGING_PPP0=1; run\n[ "$RC" = 0 ] || fail "changing PPP address snapshot status $RC"\n[ "$(cat "$PPP0_CALLS")" = 1 ] || fail "ppp0 address was fetched more than once"\ngrep -Fq $'ip\\troute\\treplace\\tdefault\\tnexthop\\tvia\\t198.51.100.2\\tdev\\tppp0\\tweight\\t1' "$LOG" || fail 'multipath default did not use the first ppp0 snapshot'\ngrep -Fq $'ip\\troute\\treplace\\tdefault\\tvia\\t198.51.100.2\\tdev\\tppp0\\ttable\\t210' "$LOG" || fail 'peer policy table did not use the same ppp0 snapshot'\n! grep -Fq '198.51.100.99' "$LOG" || fail 'a second PPP address read leaked into the route policy'\necho 'PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS'\n

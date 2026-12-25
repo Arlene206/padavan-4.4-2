@@ -121,8 +121,12 @@ require(
     and 'return 0\n\telse\n\t\trc=$?\n\tfi' in DETECT[
         DETECT.index("mwan_get_ppp_ipv4() {"):DETECT.index("mwan_parse_rule()")
     ]
-    and DETECT.count('if mwan_get_ppp_ipv4 "ppp$count"; then') == 2,
-    "PPP enumeration must distinguish absent interfaces from ifconfig errors",
+    and DETECT.count('if mwan_get_ppp_ipv4 "ppp$count"; then') == 1
+    and "PPP_IPS=()" in DETECT
+    and 'PPP_IPS[i]="$ppp_ip"' in DETECT
+    and 'ppp_ip="${PPP_IPS[i]:-}"' in DETECT
+    and "PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS" in DETECT_TEST,
+    "each PPP peer must use one validated address snapshot for all route planes",
 )
 require(
     "PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS" in DETECT_TEST
