@@ -1690,8 +1690,7 @@ ordered(client_shared_restore, [
     "if (!xl2tpd_killed_vpnc)",
     "vpn_client_read_shared_xl2tpd_dependencies(",
     "vpn_client_restart_should_attempt_restore_shared_xl2tpd(",
-    "restore_status = allow_server_listener ? safe_start_xl2tpd_locked() :",
-    "safe_start_xl2tpd_clients_locked();",
+    "restore_status = safe_start_xl2tpd_locked();",
     "if (dependency_status != 0)",
     "return -1"
 ], "VPN client shared xl2tpd fail-safe restoration")
