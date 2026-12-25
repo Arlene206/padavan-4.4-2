@@ -2206,6 +2206,7 @@ firmware_update_start_pppoe_relay(void)
 static int
 firmware_update_start_frp(void)
 {
+#if defined(APP_FRP)
 	enum process_presence presence;
 	int scan_error = 0, start_status;
 
@@ -2227,6 +2228,11 @@ firmware_update_start_frp(void)
 		return scan_error;
 	}
 	return 0;
+
+#else
+	/* FRP is optional; this image has no start_frp() symbol. */
+	return 0;
+#endif
 }
 
 static int

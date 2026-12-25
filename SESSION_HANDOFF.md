@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (FRP RC applet path-filter repair)
+# SESSION HANDOFF — 2026-12-25 (optional FRP firmware link fix)
 
 # Cross-session execution mandate
 
@@ -7,30 +7,32 @@ Continue the same cross-conversation engineering workstream. Recover once, then 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development and validation remain on `main` only.
-- Parent main SHA: `9889adb198c97fe02160fe201660731b9808c15c` — the Python comment syntax correction for the Process lifecycle source checker. The RC production prototype-order fix is in ancestor `5ed5897c54c185d99d3c04d928bfbb1d59064e8b`.
-- Protected archival branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify or delete it.
-- Startup/bootstrap recovery, protocol review, branch inventory and PR #1 port/supersession checks were completed earlier. Do not repeat them without new drift evidence.
+- Parent main SHA: `65bf86410c040c5ecfcf3a9ba3be441b76597b9a` — `test(autostart): exercise FRP PID1 notification launcher`. The current commit adds the optional-FRP compile guard in the firmware rollback adapter and its source-contract regression; resolve its exact SHA by reading the live `main` ref.
+- Protected backup branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify or delete it.
+- Completed once earlier: bootstrap/startup recovery, protocol review, branch inventory, main/backup check and PR #1 port/supersession review. Do not repeat those audits without new drift evidence.
 
 ## Active task
 
-### Finish exact-SHA validation of the protected-listener compile fix and FRP applet coverage
+### Complete FRP protected-listener rollback validation for optional and enabled builds
 
-- The production C compiler defect is fixed in `5ed5897c54c185d99d3c04d928bfbb1d59064e8b`: the sole static declaration of `services_stop_protected_listeners_on_revoke()` now precedes `services_refresh_protected_listeners_runtime_policy()` and its first call.
-- The Process source checker was corrected in `9889adb198c97fe02160fe201660731b9808c15c` to use Python comment syntax while retaining the declaration-order assertion.
-- This commit adds `trunk/user/rc/Makefile` to the FRP workflow's pull_request path filter. The same path is already present once in the push filter; the FRP source-contract checker requires exactly one occurrence in each.
+- `services.c` protected-listener revocation compile-order fix is in `5ed5897c54c185d99d3c04d928bfbb1d59064e8b`.
+- Firmware rollback now uses `start_frp()` so restoration goes through PID1's selector/firewall/lifecycle gate. However, `start_frp()` is declared and defined only under `APP_FRP`; the firmware rollback adapter was unconditionally compiled and therefore broke images without the optional app.
+- Current source correction wraps the FRP-only adapter body in `#if defined(APP_FRP)` and returns 0 when FRP is absent. This matches `firmware_update_snapshot_frp_service()`, which already records the FRP slot as `PROCESS_PRESENCE_ABSENT` when APP_FRP is disabled. The firmware checker now verifies both guarded and disabled branches.
+- Autostart regression fixture was updated in `65bf86410c040c5ecfcf3a9ba3be441b76597b9a` to model PID1 `/sbin/notify_frp` dispatch instead of the old direct script call.
 
 ## Verification boundary
 
-- The original compile failure is from exact ancestor SHA `10fa460b5d17e1c00da24cded733fd3e936fcb07`, XY-C1 run `51802262422`, job `160147961244`: the compiler rejected the helper's late static declaration. No TRX or artifact resulted from that failed run.
-- XY-C1 run `51803912808` on production fix SHA `5ed5897c54c185d99d3c04d928bfbb1d59064e8b` was still at the ccache step when last inspected; Build XY-C1, TRX verification and artifact upload were pending.
-- Process lifecycle run `51804049450` and AI handoff docs run `51804049519` on parent SHA `9889adb198c97fe02160fe201660731b9808c15c` were queued at last inspection. FRP run `51803912851` on `5ed5897...` failed only because the checker found the RC Makefile path absent from the pull_request filter; the push filter already contained it. This commit corrects that coverage mismatch.
-- No local checkout or target compiler was available. Exact-head Process and AI handoff results remain required for the corrected checker/docs. Exact-head FRP must confirm both path-filter entries and all FRP regressions. XY-C1 Build, TRX verification and artifact upload must all pass on the production fix SHA before firmware L3 can be claimed; physical-router L4 is unverified.
+- XY-C1 run `51804368116` on ancestor source SHA `d3e346eef8be6ba6c40c7e68c4100389c18397cc` passed every pre-build source/policy check, then failed linking `rc`: two `undefined reference to start_frp` errors from `firmware_update_start_frp`. The XY-C1 config disables APP_FRP, while `rc.h` declares `start_frp()` only under APP_FRP. TRX verification and artifact upload were skipped.
+- The compile-order fix before this build is proven at source level and the earlier C declaration checker passed, but firmware L3 is not achieved until Build XY-C1, TRX verification and artifact upload all pass on one exact production SHA.
+- Process lifecycle `51804843534` on parent SHA `65bf86410c040c5ecfcf3a9ba3be441b76597b9a` completed PASS; AI handoff documentation `51804843500` and Process inventory `51804843523` on that same SHA completed PASS. FRP lifecycle `51804587238` on `75a777a3d04e4ff24f166c5c99da203beb7f4039` completed PASS.
+- This commit's exact-head AI docs, Process inventory/lifecycle, FRP lifecycle and XY-C1 workflows have not yet been checked. No local checkout was available; source checks were inspected and structurally validated in this session, but no local compile is claimed. Hardware L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-1. Inspect XY-C1 run `51803912808` on production SHA `5ed5897c54c185d99d3c04d928bfbb1d59064e8b`; confirm `Build XY-C1`, `Verify TRX output` and artifact upload separately. If Build fails, inspect the exact compiler diagnostic.
-2. Check exact-main Process lifecycle run `51804049450` and AI handoff run `51804049519` on parent `9889adb198c97fe02160fe201660731b9808c15c`. Confirm the Python checker parses and the new prototype-order assertion executes.
-3. Inspect the new commit's exact-head FRP lifecycle run and repair any real regression. PENDING is not a reason to idle; continue independent caller-backed service/firewall fixes while checks run.
+1. Fetch the live `main` SHA and exact push-triggered Actions for it. Inspect the XY-C1 build first; require the `undefined reference to start_frp` linker failure to be gone, then verify `Build XY-C1`, `Verify TRX output` and artifact upload separately.
+2. Check exact-head Process lifecycle, FRP lifecycle, Process inventory and AI handoff runs. Repair any failure from its exact job log in a new atomic commit.
+3. If XY-C1 is still building or fails, continue other independent work while it runs; do not claim L3 until the same SHA has Build, TRX and artifact PASS.
+4. Continue with the next caller-backed PID1/service startup result-propagation issue after the FRP compile gate closes. Avoid broad re-audits and repeated analysis.
 
 ## Mandatory handoff checkpoint
 

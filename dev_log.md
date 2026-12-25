@@ -1,3 +1,9 @@
+## 2026-12-25 — Guard firmware rollback FRP launcher for builds without APP_FRP
+
+- XY-C1 firmware run `51804368116` on `d3e346eef8be6ba6c40c7e68c4100389c18397cc` passed all pre-build checks and compiled third-party dependencies, then failed linking `rc`: `rc.c:(.text.firmware_update_restore_background_services+0x420): undefined reference to start_frp` (and a second reference). `rc.h` declares `start_frp()` only under `#if defined(APP_FRP)`, but the newly added firmware rollback adapter referenced it unconditionally; XY-C1 has FRP disabled.
+- Guarded the FRP-specific rollback launch body with `#if defined(APP_FRP)` and return success in the disabled-app branch. This matches the existing firmware snapshot policy, which records FRP as ABSENT when APP_FRP is not selected. Updated the firmware notification source checker to require the compile-time guard and the no-symbol fallback, preventing another optional-app link regression.
+- The Process lifecycle run `51804843534` on `65bf86410c040c5ecfcf3a9ba3be441b76597b9a` passed; AI handoff docs `51804843500` and Process inventory `51804843523` on the same SHA passed; FRP lifecycle `51804587238` on `75a777a3d04e4ff24f166c5c99da203beb7f4039` passed. The new XY-C1 exact-head build must verify this linker fix; TRX/artifact were skipped on the failing run.
+
 ## 2026-12-25 — Update autostart regression for FRP PID1 notification
 
 - Process inventory/lifecycle run `51804368048` on `d3e346eef8be6ba6c40c7e68c4100389c18397cc` failed in `trunk/user/scripts/tests/autostart_optional_start_status.sh`: the fixture still expected `frp:start`, while boot now correctly calls `/sbin/notify_frp`. The `/sbin` path was neither sandboxed nor stubbed, so the test falsely reported that FRP had not been attempted.
