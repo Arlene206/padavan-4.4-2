@@ -168,6 +168,16 @@ detached_daemon_start_rollback_with_grace_ops(
 	detached_daemon_start_rollback_with_ops(
 		start_status, start_errno, stop, scan, context, &stop_status,
 		&final_state, &scan_error);
+	if (final_state == PROCESS_PRESENCE_UNKNOWN) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		grace_scan_error = scan_error;
+	} else if (final_state != PROCESS_PRESENCE_ABSENT &&
+		   final_state != PROCESS_PRESENCE_RUNNING) {
+		final_state = PROCESS_PRESENCE_UNKNOWN;
+		scan_error = EIO;
+		grace_scan_error = EIO;
+	}
 	saved_start_errno = start_errno > 0 ? start_errno :
 		(start_status > 0 ? start_status : EIO);
 
