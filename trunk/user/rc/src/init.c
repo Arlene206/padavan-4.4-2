@@ -1093,16 +1093,15 @@ init_sysctl(void)
 }
 
 /* Main loop */
-static void
+void
 init_schedule_alarm_earliest(unsigned int seconds)
 {
 	int status;
 	int fallback_status;
 
-	status = pid1_signal_alarm_schedule_earliest(seconds);
+	status = pid1_signal_alarm_schedule_earliest_with_fallback(
+		&alarm_fallback_state, seconds, &fallback_status);
 	if (status != 0) {
-		fallback_status = pid1_signal_alarm_fallback_record_failure(
-			&alarm_fallback_state, seconds);
 		logmessage(LOGNAME,
 			   "cannot schedule PID 1 retry alarm (delay=%u, status=%d); bounded polling fallback %s",
 			   seconds, status,

@@ -208,6 +208,37 @@ pid1_signal_alarm_fallback_clear(pid1_signal_alarm_fallback_state_t *state)
 }
 
 static inline int
+pid1_signal_alarm_schedule_earliest_with_fallback_ops(
+	pid1_signal_alarm_fallback_state_t *fallback_state, unsigned int delay,
+	pid1_signal_getitimer_fn get_timer, pid1_signal_setitimer_fn set_timer,
+	int *fallback_status)
+{
+	int schedule_status;
+	int record_status = 0;
+
+	if (fallback_status)
+		*fallback_status = 0;
+	schedule_status = pid1_signal_alarm_schedule_earliest_with_ops(
+		delay, get_timer, set_timer);
+	if (schedule_status != 0) {
+		record_status = pid1_signal_alarm_fallback_record_failure(
+			fallback_state, delay);
+		if (fallback_status)
+			*fallback_status = record_status;
+	}
+	return schedule_status;
+}
+
+static inline int
+pid1_signal_alarm_schedule_earliest_with_fallback(
+	pid1_signal_alarm_fallback_state_t *fallback_state, unsigned int delay,
+	int *fallback_status)
+{
+	return pid1_signal_alarm_schedule_earliest_with_fallback_ops(
+		fallback_state, delay, getitimer, setitimer, fallback_status);
+}
+
+static inline int
 pid1_signal_alarm_schedule_earliest(unsigned int delay)
 {
 	return pid1_signal_alarm_schedule_earliest_with_ops(

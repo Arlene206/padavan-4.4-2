@@ -161,6 +161,7 @@ int erase_nvram(void);
 
 /* init.c */
 void init_main_loop(void);
+void init_schedule_alarm_earliest(unsigned int seconds);
 int  sys_exit(void);
 int  sys_stop(void);
 

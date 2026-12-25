@@ -756,6 +756,49 @@ test_pid1_alarm_scheduler_failure_preserves_interrupted_remainder(void)
 	pid1_signal_alarm_fallback_clear(NULL);
 }
 
+static void
+test_pid1_alarm_scheduler_fallback_is_armed_for_notification_retries(void)
+{
+	pid1_signal_alarm_fallback_state_t state = { { 0, 0L } };
+	int fallback_status = -1;
+	int status;
+
+	fake_pid1_alarm_reset();
+	fake_pid1_get_status = -1;
+	fake_pid1_get_errno = EACCES;
+	status = pid1_signal_alarm_schedule_earliest_with_fallback_ops(
+		&state, 5U, fake_pid1_getitimer, fake_pid1_setitimer,
+		&fallback_status);
+	assert(status == EACCES);
+	assert(fallback_status == 0);
+	assert(fake_pid1_get_calls == 1 && fake_pid1_set_calls == 0);
+	assert(state.remaining.tv_sec == (time_t)5);
+	assert(state.remaining.tv_nsec == 0L);
+
+	/* A later, longer failed request must not postpone the queued retry. */
+	fake_pid1_get_errno = EIO;
+	status = pid1_signal_alarm_schedule_earliest_with_fallback_ops(
+		&state, 10U, fake_pid1_getitimer, fake_pid1_setitimer,
+		&fallback_status);
+	assert(status == EIO && fallback_status == 0);
+	assert(state.remaining.tv_sec == (time_t)5);
+	assert(state.remaining.tv_nsec == 0L);
+
+	/* A failure to arm an inspected timer also enters PID 1 fallback. */
+	memset(&state, 0, sizeof(state));
+	fake_pid1_alarm_reset();
+	fake_pid1_set_status = -1;
+	fake_pid1_set_errno = EPERM;
+	status = pid1_signal_alarm_schedule_earliest_with_fallback_ops(
+		&state, 5U, fake_pid1_getitimer, fake_pid1_setitimer,
+		&fallback_status);
+	assert(status == EPERM && fallback_status == 0);
+	assert(fake_pid1_get_calls == 1 && fake_pid1_set_calls == 1);
+	assert(state.remaining.tv_sec == (time_t)5);
+	assert(state.remaining.tv_nsec == 0L);
+}
+
+
 int
 main(void)
 {
@@ -768,6 +811,7 @@ main(void)
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
 	test_pid1_alarm_schedule_uses_precise_deadlines();
 	test_pid1_alarm_scheduler_failure_preserves_interrupted_remainder();
+	test_pid1_alarm_scheduler_fallback_is_armed_for_notification_retries();
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);
 	assert(test_pid1_signal_installation_reports_failures() == 0);

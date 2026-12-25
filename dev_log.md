@@ -1,3 +1,8 @@
+## 2026-12-25 — Preserve PID 1 fallback when RC notification retry alarms fail
+
+- Traced notification read/dequeue retry through `rc_notify_schedule_read_retry()`, the RC alarm wrapper and PID 1's SIGALRM loop. The RC wrapper called `pid1_signal_alarm_schedule_earliest()` directly and only logged getitimer/setitimer failures; unlike init's scheduler, it did not record a deadline in `alarm_fallback_state`. A queue-read/dequeue failure could therefore leave its retry flag pending with no timer or polling fallback to wake it.
+- Unified both call paths through PID 1's alarm scheduler, factored the getitimer/setitimer failure-to-fallback transition into the tested policy, and added GNU89 regression cases for both failure points plus earliest-deadline preservation. Updated the notification workflow's semantic source contract. Exact-head Actions validation is pending; no target firmware or hardware result is claimed.
+
 ## 2026-12-25 — Restore atomic cross-session execution wording in handoff
 
 - AI documentation run `51806414454` on `514b63abf22cac4025972f6fee8ec6b753fc3a98` passed the end-of-session checkpoint check but failed the next contract: `SESSION_HANDOFF.md` lacked the exact cross-session phrase `one atomic main commit`.

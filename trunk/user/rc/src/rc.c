@@ -4891,13 +4891,8 @@ rc_notify_set_deferred_hotplug_marker(const char *event_name, const char *marker
 static void
 rc_notify_schedule_alarm_earliest(unsigned int delay)
 {
-	int status;
-
-	status = pid1_signal_alarm_schedule_earliest(delay);
-	if (status != 0)
-		logmessage(LOGNAME,
-			   "cannot schedule PID 1 notification retry alarm (delay=%u, status=%d)",
-			   delay, status);
+	/* Notification retries must share PID 1's alarm-failure polling fallback. */
+	init_schedule_alarm_earliest(delay);
 }
 
 
