@@ -1,3 +1,8 @@
+## 2026-12-25 — Correct xl2tpd string-option diagnostic line endings
+
+- Follow-up review of the first bounded-string commit found that its two parser error messages contained a doubled backslash, printing the characters `\\n` rather than ending the diagnostic line. Corrected both C literals; the bounded-copy behavior and test contract are unchanged.
+- The parent `353ec7b322e0ed365b8bbac9b0ce15eb560f418f` has exact-head VPN server lifecycle, XY-C1 and workflow-size Actions queued at publication; this descendant requires its own exact-SHA checks.
+
 ## 2026-12-25 — Reject unterminated xl2tpd fixed-size string options
 
 - Caller-backed review found that xl2tpd's shared `set_string()` used `strncpy(ptr, value, len)` and accepted a value of exactly `len` bytes without a terminating NUL. The config reader accepts much longer lines than the 100-byte `STRLEN` fields, so a long LNS/LAC option could turn later string consumers into out-of-bounds readers.

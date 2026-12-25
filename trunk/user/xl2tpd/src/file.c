@@ -224,12 +224,12 @@ int set_string (char *word, char *value, char *ptr, int len)
 #endif /* ; */
     if (len <= 0) {
         errno = EINVAL;
-        snprintf(filerr, sizeof(filerr), "%s has an invalid string capacity\\n",
+        snprintf(filerr, sizeof(filerr), "%s has an invalid string capacity\n",
                  word ? word : "string option");
         return -1;
     }
     if (xl2tpd_string_copy(ptr, (size_t)len, value) != 0) {
-        snprintf(filerr, sizeof(filerr), "%s must be shorter than %d bytes\\n",
+        snprintf(filerr, sizeof(filerr), "%s must be shorter than %d bytes\n",
                  word ? word : "string option", len);
         return -1;
     }
