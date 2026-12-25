@@ -1645,6 +1645,26 @@ assert "firewall_status = restart_firewall_with_upnp_lifecycle_lock_status( &fir
 assert "vpn_server_restart_firewall_allows_start(firewall_rules_status)" in vpn_restart
 assert vpn_restart.index("restart_firewall_with_upnp_lifecycle_lock_status(") < vpn_restart.index("start_vpn_server_locked()")
 assert "vpn_server_restart_first_error(restart_status, firewall_status)" in vpn_restart
+iptv_stop_policy = compact(body((RC / "iptv_proxy_nvram_policy.h").read_text(), "iptv_proxy_restart_stop_after_preflight("))
+assert "if (bridge_readiness_status != 0)" in iptv_stop_policy
+assert "if (!stop_operation)" in iptv_stop_policy
+assert "return stop_operation(context);" in iptv_stop_policy
+iptv_stop_adapter = compact(body(NET_SOURCE, "iptv_proxy_stop_request_run(void)"))
+assert "stop_igmpproxy_with_viptv_locked( request->wan_ifname, request->viptv_ifname)" in iptv_stop_adapter
+iptv_restart = compact(body(NET_SOURCE, "start_igmpproxy_with_settings_locked("))
+iptv_restart_preflight = iptv_restart.index("bridge_readiness_status = iptv_proxy_bridge_start_status(")
+iptv_restart_stop = iptv_restart.index("iptv_proxy_restart_stop_after_preflight(")
+iptv_restart_launch = iptv_restart.index("start_udpxy_locked(wan_ifname)")
+assert iptv_restart_preflight < iptv_restart_stop < iptv_restart_launch
+iptv_ap_restart = compact(body(NET_SOURCE, "restart_iptv_locked(int is_ap_mode)"))
+iptv_ap_preflight = iptv_ap_restart.index("bridge_readiness_status = iptv_proxy_bridge_start_status(", iptv_ap_restart.index("stop_status ="))
+iptv_ap_stop = iptv_ap_restart.index("iptv_proxy_restart_stop_after_preflight(", iptv_ap_preflight)
+iptv_ap_launch = iptv_ap_restart.index("start_udpxy_locked(IFNAME_BR)", iptv_ap_stop)
+assert iptv_ap_preflight < iptv_ap_stop < iptv_ap_launch
+iptv_test = (RC / "tests/iptv_proxy_nvram_policy.c").read_text()
+assert "test_existing_proxy_is_preserved_when_bridge_config_fails" in iptv_test
+assert "test_existing_proxy_is_preserved_when_live_bridge_is_not_ready" in iptv_test
+assert "test_existing_proxy_stops_only_after_successful_bridge_preflight" in iptv_test
 upnp_preflight = compact(body(SERVICES_EX_SOURCE, "miniupnpd_restart_preflight_locked(void)"))
 assert "miniupnpd_read_stop_policy(&should_stop)" in upnp_preflight
 assert "if (should_stop)" in upnp_preflight

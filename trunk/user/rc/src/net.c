@@ -1786,6 +1786,26 @@ stop_igmpproxy_locked(char *wan_ifname)
 	return stop_igmpproxy_with_viptv_locked(wan_ifname, viptv_iflast);
 }
 
+
+struct iptv_proxy_stop_request {
+	char *wan_ifname;
+	const char *viptv_ifname;
+};
+
+static int
+iptv_proxy_stop_request_run(void *context)
+{
+	struct iptv_proxy_stop_request *request =
+		(struct iptv_proxy_stop_request *)context;
+
+	if (!request) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return stop_igmpproxy_with_viptv_locked(
+		request->wan_ifname, request->viptv_ifname);
+}
+
 int
 stop_igmpproxy(char *wan_ifname)
 {
@@ -1806,7 +1826,8 @@ start_igmpproxy_with_settings_locked(char *wan_ifname,
 	const char *altnet_mask = "0.0.0.0/0";
 	char *igmpproxy_conf = "/etc/igmpproxy.conf";
 	char validated_wan_ifname[IFNAMSIZ];
-	int interface_status, bridge_readiness_status;
+	struct iptv_proxy_stop_request stop_request;
+	int interface_status, bridge_readiness_status, stop_status;
 	int config_status, launch_status, scan_error = 0, saved_errno;
 	int launch_errno, vlan_exists = 0, vlan_status, config_cleanup_status = 0;
 	char *retained_config_path = NULL;
@@ -1839,25 +1860,28 @@ start_igmpproxy_with_settings_locked(char *wan_ifname,
 			return 0;
 	}
 
-	/* Only the validated snapshot is used after the service transition begins. */
-	{
-		int stop_status = stop_igmpproxy_with_viptv_locked(
-			wan_ifname, settings->viptv_ifname);
-		if (stop_status != 0) {
-			logmessage("IPTV", "proxy restart aborted because an existing proxy did not stop (status=%d)",
-				   stop_status);
-			return stop_status;
-		}
-	}
+	/*
+	 * A failed bridge preflight must not stop udpxy/igmpproxy/xupnpd that are
+	 * still serving the old LAN identity. Check readiness before any stop.
+	 */
 	bridge_readiness_status = iptv_proxy_bridge_start_status(
 		bridge_config_status, lan_interface_readiness_status());
+	stop_request.wan_ifname = wan_ifname;
+	stop_request.viptv_ifname = settings->viptv_ifname;
+	stop_status = iptv_proxy_restart_stop_after_preflight(
+		bridge_readiness_status, iptv_proxy_stop_request_run, &stop_request);
 	if (bridge_readiness_status != 0) {
 		errno = bridge_readiness_status;
 		logmessage("IPTV",
-			   "proxy restart aborted because LAN bridge readiness is not confirmed (status=%d)",
+			   "proxy restart aborted before stop because LAN bridge readiness is not confirmed (status=%d)",
 			   bridge_readiness_status);
 		return rc_first_service_start_status(start_status,
 						     bridge_readiness_status);
+	}
+	if (stop_status != 0) {
+		logmessage("IPTV", "proxy restart aborted because an existing proxy did not stop (status=%d)",
+			   stop_status);
+		return stop_status;
 	}
 	start_status = rc_first_service_start_status(start_status, start_udpxy_locked(wan_ifname));
 #if defined(APP_XUPNPD)
@@ -1948,7 +1972,8 @@ restart_iptv_locked(int is_ap_mode)
 	int bridge_config_status;
 	int bridge_readiness_status;
 	int fallback_wan_status = 0;
-	int stop_status;
+	struct iptv_proxy_stop_request stop_request;
+	int stop_status, bridge_readiness_status;
 	int start_status = 0;
 	int vlan_exists = 0;
 	char *wan_ifname = NULL;
@@ -2029,21 +2054,24 @@ restart_iptv_locked(int is_ap_mode)
 		return rc_first_service_start_status(start_status, operation_status);
 	}
 
-	stop_status = stop_igmpproxy_locked(NULL);
+	bridge_readiness_status = iptv_proxy_bridge_start_status(
+		bridge_config_status, lan_interface_readiness_status());
+	stop_request.wan_ifname = NULL;
+	stop_request.viptv_ifname = NULL;
+	stop_status = iptv_proxy_restart_stop_after_preflight(
+		bridge_readiness_status, iptv_proxy_stop_request_run, &stop_request);
+	if (bridge_readiness_status != 0) {
+		errno = bridge_readiness_status;
+		logmessage("IPTV",
+			   "AP-mode proxy restart aborted before stop because LAN bridge readiness is not confirmed (status=%d)",
+		   bridge_readiness_status);
+		return rc_first_service_start_status(start_status,
+						     bridge_readiness_status);
+	}
 	if (stop_status != 0) {
 		logmessage("IPTV", "AP-mode proxy restart aborted because an existing proxy did not stop (status=%d)",
 			   stop_status);
 		return rc_first_service_start_status(start_status, stop_status);
-	}
-	bridge_readiness_status = iptv_proxy_bridge_start_status(
-		bridge_config_status, lan_interface_readiness_status());
-	if (bridge_readiness_status != 0) {
-		errno = bridge_readiness_status;
-		logmessage("IPTV",
-			   "AP-mode proxy restart aborted because LAN bridge readiness is not confirmed (status=%d)",
-			   bridge_readiness_status);
-		return rc_first_service_start_status(start_status,
-						     bridge_readiness_status);
 	}
 	start_status = rc_first_service_start_status(start_status, start_udpxy_locked(IFNAME_BR));
 #if defined(APP_XUPNPD)

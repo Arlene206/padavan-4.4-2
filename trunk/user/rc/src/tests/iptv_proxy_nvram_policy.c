@@ -107,6 +107,74 @@ test_bridge_dependent_proxy_start_requires_complete_readiness(void)
 	assert(iptv_proxy_bridge_start_status(0, -1) == EIO);
 }
 
+struct stop_fixture {
+	int calls;
+	int result;
+};
+
+static int
+fixture_stop_operation(void *context)
+{
+	struct stop_fixture *fixture = (struct stop_fixture *)context;
+
+	if (!fixture)
+		return EINVAL;
+	++fixture->calls;
+	return fixture->result;
+}
+
+static void
+test_existing_proxy_is_preserved_when_bridge_config_fails(void)
+{
+	struct stop_fixture fixture;
+	int readiness_status;
+
+	memset(&fixture, 0, sizeof(fixture));
+	readiness_status = iptv_proxy_bridge_start_status(EACCES, 0);
+	assert(iptv_proxy_restart_stop_after_preflight(
+		       readiness_status, fixture_stop_operation, &fixture) == EACCES);
+	assert(fixture.calls == 0);
+}
+
+static void
+test_existing_proxy_is_preserved_when_live_bridge_is_not_ready(void)
+{
+	struct stop_fixture fixture;
+	int readiness_status;
+
+	memset(&fixture, 0, sizeof(fixture));
+	readiness_status = iptv_proxy_bridge_start_status(0, ENETDOWN);
+	assert(iptv_proxy_restart_stop_after_preflight(
+		       readiness_status, fixture_stop_operation, &fixture) == ENETDOWN);
+	assert(fixture.calls == 0);
+}
+
+static void
+test_existing_proxy_stops_only_after_successful_bridge_preflight(void)
+{
+	struct stop_fixture fixture;
+	int readiness_status;
+
+	memset(&fixture, 0, sizeof(fixture));
+	readiness_status = iptv_proxy_bridge_start_status(0, 0);
+	assert(iptv_proxy_restart_stop_after_preflight(
+		       readiness_status, fixture_stop_operation, &fixture) == 0);
+	assert(fixture.calls == 1);
+
+	fixture.result = EBUSY;
+	assert(iptv_proxy_restart_stop_after_preflight(
+		       readiness_status, fixture_stop_operation, &fixture) == EBUSY);
+	assert(fixture.calls == 2);
+}
+
+static void
+test_proxy_stop_policy_rejects_missing_operation(void)
+{
+	assert(iptv_proxy_restart_stop_after_preflight(0, NULL, NULL) == EINVAL);
+	/* Preserve the readiness error even when no callback is available. */
+	assert(iptv_proxy_restart_stop_after_preflight(ENETDOWN, NULL, NULL) == ENETDOWN);
+}
+
 static void
 test_missing_keys_preserve_legacy_defaults(void)
 {
@@ -285,6 +353,10 @@ main(void)
 {
 	test_msd_lite_marker_tracks_compiled_variant();
 	test_bridge_dependent_proxy_start_requires_complete_readiness();
+	test_existing_proxy_is_preserved_when_bridge_config_fails();
+	test_existing_proxy_is_preserved_when_live_bridge_is_not_ready();
+	test_existing_proxy_stops_only_after_successful_bridge_preflight();
+	test_proxy_stop_policy_rejects_missing_operation();
 	test_missing_keys_preserve_legacy_defaults();
 	test_configured_values_are_copied_to_one_snapshot();
 	test_disabled_proxy_skips_dependent_reads();

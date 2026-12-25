@@ -40,6 +40,28 @@ iptv_proxy_bridge_start_status(int bridge_config_status,
 	return 0;
 }
 
+/* Stop existing listeners only after the replacement bridge is ready. */
+typedef int (*iptv_proxy_restart_stop_operation_fn)(void *context);
+
+static inline int
+iptv_proxy_restart_stop_after_preflight(
+	int bridge_readiness_status,
+	iptv_proxy_restart_stop_operation_fn stop_operation,
+	void *context)
+{
+	if (bridge_readiness_status != 0) {
+		if (bridge_readiness_status < 0)
+			bridge_readiness_status = EIO;
+		errno = bridge_readiness_status;
+		return bridge_readiness_status;
+	}
+	if (!stop_operation) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return stop_operation(context);
+}
+
 typedef int (*iptv_proxy_nvram_copy_fn)(void *context, const char *name,
 					char *destination, size_t size);
 typedef int (*iptv_proxy_nvram_match_fn)(void *context, const char *name,
