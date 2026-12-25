@@ -63,6 +63,8 @@ def body(source, marker):
 
 
 services = (RC / "services.c").read_text()
+wifi_source = (RC / "net_wifi.c").read_text()
+restart_policy = (RC / "wireless_restart_policy.h").read_text()
 rc_source = (RC / "rc.c").read_text()
 rc_header = (RC / "rc.h").read_text()
 policy = (RC / "wireless_auth_start_rollback_policy.h").read_text()
@@ -79,9 +81,9 @@ require("if (!fatal_rollback_status)" in service_body and
 
 for band, start, stop, radio, rollback, stop_auth, stop_radio in (
     ("5GHz", "wl_auth_start_status", "wl_auth_stop_status", "wl_radio_stop_status",
-     "wl_rollback_status", "stop_8021x_wl()", "stop_wifi_all_wl()"),
+     "wl_rollback_status", "stop_8021x_wl()", "wireless_restart_stop_band_with_retry(1)"),
     ("2.4GHz", "rt_auth_start_status", "rt_auth_stop_status", "rt_radio_stop_status",
-     "rt_rollback_status", "stop_8021x_rt()", "stop_wifi_all_rt()"),
+     "rt_rollback_status", "stop_8021x_rt()", "wireless_restart_stop_band_with_retry(0)"),
 ):
     require(f"{start} = start_8021x_" in service_body, band + " start result not captured")
     require(f"{stop} = {stop_auth};" in service_body, band + " auth stop result discarded")
@@ -90,6 +92,19 @@ for band, start, stop, radio, rollback, stop_auth, stop_radio in (
             band + " rollback policy not invoked")
     require(f"*fatal_rollback_status = {rollback};" in service_body,
             band + " fatal result not propagated")
+
+wifi_stop = body(wifi_source, "wireless_restart_stop_band_with_retry(int is_5g)")
+wifi_stop_compact = "".join(wifi_stop.split())
+require("first_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();" in wifi_stop_compact and
+        "retry_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();" in wifi_stop_compact,
+        "wireless rollback stop helper must retry a complete band shutdown")
+require("returnwireless_restart_stop_retry_status(first_status,retry_status);" in wifi_stop_compact,
+        "wireless rollback stop helper must propagate the final retry result")
+retry_policy = body(restart_policy, "wireless_restart_stop_retry_status(")
+require("if (retry_status == 0)" in retry_policy and
+        "return 0;" in retry_policy and
+        "return first_status != 0 ? first_status : retry_status;" in retry_policy,
+        "wireless retry policy must accept successful recovery and preserve the first failure otherwise")
 
 compact = "".join(service_body.split())
 next_band_gate = "if(!wireless_auth_start_next_band_allowed(*fatal_rollback_status))"
