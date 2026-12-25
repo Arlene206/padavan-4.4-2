@@ -1,3 +1,8 @@
+## 2026-12-25 — Update FRP checker for status-returning protected start wrapper
+
+- Exact FRP lifecycle run `51804266664` on `68e4396c888cf4ed0893bdd6f91927db6358b5f4` passed shell syntax, watchdog notification, FRPS-only stop, process identity and lock regressions, then failed its source contract because `scripts/check_frp_lifecycle.py` still looked up `void start_frp(void)`. The FRPS authorization change intentionally changes this API to `int start_frp(void)` and requires a checked selector, firewall authorization and fail-closed FRPS-only stop.
+- Replaced the stale void-wrapper assertion with executable source contracts for the integer-returning start API, the `frps_enable` read, `services_protected_listener_start_status("FRPS")`, stop-server containment and guarded start/restart calls. The failure was in the checker, not the shell lifecycle regression. Exact-head FRP and XY-C1 checks remain required.
+
 ## 2026-12-25 — Align XY-C1 rollback checker with protected FRP startup
 
 - XY-C1 run `51803912808` on `5ed5897c54c185d99d3c04d928bfbb1d59064e8b`, job `160153210621`, failed at `Verify firmware update notification status propagation`. The checker required `system("/usr/bin/frp.sh start")` plus `WIFEXITED(wait_status)`, but firmware rollback had deliberately been moved to `start_frp()` so it shares the PID1 protected-listener authorization and returns its status directly.

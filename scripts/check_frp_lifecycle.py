@@ -621,16 +621,29 @@ require("frp_signal_all TERM" in stop_daemons and "frp_wait_stopped 5" in stop_d
         stop_daemons.index('case "$frp_term_wait_status" in') < stop_daemons.index("frp_signal_all KILL"),
         "FRP owned-daemon stop must escalate only after a verified TERM timeout")
 stop = function_body(services, "int stop_frp(void)")
-start = function_body(services, "void start_frp(void)")
+start = function_body(services, "int start_frp(void)")
 restart = function_body(services, "int restart_frp(void)")
-require("status != 0" in stop and "FRP stop failed" in stop and "return status;" in stop and
-        "status != 0" in start and "FRP start failed" in start,
-        "RC stop/start wrappers must report FRP command failures")
-require('eval("/usr/bin/frp.sh","restart")' in restart and
+frps_authorization = function_body(
+    services, "services_frps_start_authorization_status(void)"
+)
+require("status != 0" in stop and "FRP stop failed" in stop and "return status;" in stop,
+        "RC stop wrapper must report FRP command failures")
+require('service_enabled_mode_status("FRP server", "frps_enable",' in frps_authorization and
+        'services_protected_listener_start_status("FRPS")' in frps_authorization and
+        "services_stop_frps()" in frps_authorization and
+        'eval("/usr/bin/frp.sh", "stop-server")' in services,
+        "FRPS selector and firewall authorization failures must trigger role-scoped containment")
+require("services_frps_start_authorization_status()" in start and
+        'eval("/usr/bin/frp.sh","start")' in start and
+        "status != 0" in start and "FRP start failed" in start and
+        "return status;" in start,
+        "RC FRP start must authorize FRPS and propagate launch failures")
+require("services_frps_start_authorization_status()" in restart and
+        'eval("/usr/bin/frp.sh","restart")' in restart and
         "FRP restart failed" in restart and
         'eval("/usr/bin/frp.sh","stop")' not in restart and
         'eval("/usr/bin/frp.sh","start")' not in restart,
-        "RC restart must use the serialized launcher action and preserve the stop-before-start gate")
+        "RC restart must authorize FRPS and preserve the serialized launcher action")
 for marker in ("locked FRPS-only stop failed", "read NVRAM before stopping",
                "FRPS-only stop killed outbound FRPC", "UNKNOWN FRPC",
                "UNKNOWN server identity before signalling"):
