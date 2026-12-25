@@ -4187,11 +4187,22 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_WIREGUARD)
 	{
-		int wireguard_start_status = start_wireguard();
+		int wireguard_start_status;
 
-		if (wireguard_start_status != 0)
-			logmessage(LOGNAME, "WireGuard boot startup failed (status=%d)",
-				   wireguard_start_status);
+		if (vpn_server_boot_start_allowed) {
+			wireguard_start_status = start_wireguard();
+			if (wireguard_start_status != 0)
+				logmessage(LOGNAME, "WireGuard boot startup failed (status=%d)",
+					   wireguard_start_status);
+		} else {
+			logmessage(LOGNAME,
+				   "WireGuard startup skipped: router firewall or WAN prerequisites were not verified");
+			wireguard_start_status = stop_wireguard();
+			if (wireguard_start_status != 0)
+				logmessage(LOGNAME,
+					   "WireGuard containment after firewall/WAN rejection failed (status=%d)",
+					   wireguard_start_status);
+		}
 		start_status = rc_first_service_start_status(
 			start_status, wireguard_start_status);
 	}

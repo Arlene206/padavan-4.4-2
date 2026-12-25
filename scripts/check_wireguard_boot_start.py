@@ -41,9 +41,16 @@ def main() -> None:
     )
     launcher = (ROOT / "trunk/user/wireguard/wireguard.sh").read_text()
 
+    wireguard_boot = region(
+        boot,
+        "#if defined(APP_WIREGUARD)",
+        "#endif",
+    )
     require("#if defined(APP_WIREGUARD)" in boot and
-            "int wireguard_start_status = start_wireguard();" in boot,
-            "APP_WIREGUARD must start its service in the normal boot path")
+            "wireguard_start_status = start_wireguard();" in wireguard_boot and
+            "if (vpn_server_boot_start_allowed)" in wireguard_boot and
+            "wireguard_start_status = stop_wireguard();" in wireguard_boot,
+            "WireGuard is a WAN-reachable VPN listener and must share the verified firewall/WAN boot gate")
     require('"WireGuard boot startup failed (status=%d)"' in boot and
             "start_status, wireguard_start_status" in boot and
             "rc_first_service_start_status(" in boot,
