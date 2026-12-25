@@ -132,6 +132,18 @@ wan6_dns_store_after_checked_read(int read_status, const char *old_dns,
 
 
 
+/*
+ * A successful DHCPv6 lease read may be unchanged because an earlier resolver
+ * refresh failed after the DNS value was stored. Reconcile on both changed and
+ * unchanged successful leases; do not publish after validation/NVRAM errors.
+ */
+static inline int
+wan6_dns_refresh_required(int store_status)
+{
+	return store_status >= 0;
+}
+
+
 #define WAN6_DNS_CONFIG_VALUE_COUNT 3
 
 /*

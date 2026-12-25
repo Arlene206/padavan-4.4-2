@@ -75,4 +75,31 @@ require("test_dhcp_dns_server_list_accepts_valid_literals_and_withdrawal" in TES
         "test_dhcp_dns_server_list_rejects_malformed_tokens_and_controls" in TEST,
         "DHCPv6 DNS list needs positive and fail-closed tests")
 
+callback_start = SOURCE.index("int dhcp6c_main(")
+callback_open = SOURCE.index("{", callback_start)
+depth = 0
+callback_end = callback_open
+while callback_end < len(SOURCE):
+    if SOURCE[callback_end] == "{":
+        depth += 1
+    elif SOURCE[callback_end] == "}":
+        depth -= 1
+        if depth == 0:
+            break
+    callback_end += 1
+require(depth == 0, "dhcp6c_main body must be complete")
+callback = SOURCE[callback_open + 1:callback_end]
+refresh_gate = "if (wan6_dns_refresh_required(dns_status))"
+require(refresh_gate in callback,
+        "unchanged successful DHCPv6 DNS leases must retry resolver reconciliation")
+require(callback.index("dns_status = store_wan_dns6(dns6_new);") <
+        callback.index(refresh_gate) <
+        callback.index('refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0);'),
+        "resolver reconciliation must follow the checked DNS store result")
+require("wan6_dns_refresh_required" in POLICY,
+        "DHCPv6 resolver retry policy must be explicit")
+require("test_resolver_refresh_retries_after_unchanged_dhcpv6_dns_lease" in TEST and
+        "test_resolver_refresh_retries_after_unchanged_dhcpv6_dns_lease();" in TEST,
+        "unchanged DHCPv6 DNS resolver retry needs regression coverage")
+
 print("WAN IPv6 static and DHCP DNS literal validation contract: PASS")

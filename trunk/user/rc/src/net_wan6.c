@@ -2547,8 +2547,8 @@ int dhcp6c_main(int argc, char **argv)
 		if (dns6_auto) {
 			dns6_new = getenv("new_domain_name_servers");
 			dns_status = store_wan_dns6(dns6_new);
-			if (dns_status > 0)
-				refresh_resolvconf_nonfatal("DHCPv6 DNS update", 0);
+			if (wan6_dns_refresh_required(dns_status))
+				refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0);
 			else if (dns_status < 0) {
 				dns_errno = errno ? errno : EIO;
 				if (callback_status == 0) {
