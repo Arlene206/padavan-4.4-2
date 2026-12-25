@@ -1,3 +1,9 @@
+## 2026-12-25 — Restore mandatory handoff checkpoint wording
+
+- AI handoff documentation run `51806185962` on `d8efad52228d536e720984866440e52b9fd2d840` failed only at the handoff contract check: the current `SESSION_HANDOFF.md` omitted the exact requirement `The checkpoint is mandatory; a document edit is conditional.` even though the protocol itself already enforced an end-of-session checkpoint.
+- Expanded the handoff checkpoint section to require a live-state comparison, materiality-gated edits, an explicit no-change conclusion when accurate, and no no-op commit. This restores the required resumability contract; no product source is changed.
+- On `d8efad5...`, the AI docs failure is exact and recorded; XY-C1 run `51806186126` and Process lifecycle `51806186077` were still in progress at last check. The prior checker regex repair is not yet validated by the XY-C1 pre-build step.
+
 ## 2026-12-25 — Correct escaping in optional FRP checker regexes
 
 - Static review of commit `a029653c9d7214ade469c517ab320e025906a7f9` found the new Python raw regexes were over-escaped: the comment pattern would not remove C comments, and the function-call pattern compiled incorrectly rather than matching a C identifier call.
