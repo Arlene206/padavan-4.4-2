@@ -29,7 +29,7 @@ detect_link_wan_status_refresh_required(int previous_link_status,
 	 * PHY sample enters the handler even when that sample is link-down (zero).
 	 * The NVRAM mirror is tracked independently: a failed publication leaves
 	 * it mismatched and keeps the handler active until the write succeeds.
-	 *//
+	 */
 	return (previous_link_status != current_link_status ||
 		last_published_status != current_link_status ||
 		wan_led_error != 0 || lan_led_error != 0);
