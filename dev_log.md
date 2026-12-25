@@ -1,3 +1,7 @@
+## 2026-12-25 — Correct the 254-octet unrooted DNS fixture
+
+- The exact-head DDNS regression exposed a fixture arithmetic error: the unrooted test omitted the separator between its final two labels, so its generated length was 251 instead of the asserted 254. Added the missing dot; the test now actually exercises the intended over-limit hostname. Production validator unchanged.
+
 ## 2026-12-25 — Enforce DNS presentation length with and without the root dot
 
 - Boundary review found the DDNS hostname validator allowed 254 characters even without a terminal root dot. DNS presentation allows at most 253 text characters without the dot, while 254 is valid only when the final character is the root dot.

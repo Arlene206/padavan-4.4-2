@@ -166,6 +166,7 @@ test_unrooted_hostname_cannot_exceed_253_octets(void)
 	hostname[offset++] = '.';
 	memset(hostname + offset, 'c', 63);
 	offset += 63;
+	hostname[offset++] = '.';
 	memset(hostname + offset, 'd', 62);
 	offset += 62;
 	hostname[offset] = '\0';
