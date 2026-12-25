@@ -1,3 +1,8 @@
+## 2026-12-25 — Correct the APN source-contract command-prefix assertion
+
+- Exact-head COMGT run `51791506204` on `d807e6a2939562f04e66e711dff1588f4c7eb074` passed interpreter compilation and all existing C regressions, then failed the new static source contract on Generic. The checker compared an unescaped AT-parameter fragment against C-style escaped quotes in the COMGT script source; production script command syntax is correct.
+- Narrowed the static source assertions to the command prefixes (the runtime pseudo-modem assertions still match the actual unescaped AT commands). This is a test-only correction; APN runtime behavior remains unverified until the exact-head rerun passes.
+
 ## 2026-12-25 — Validate APNs before interpolating them into modem AT commands
 
 - Traced `modem_apn` into five dynamic COMGT consumers: Generic, TD-SCDMA, T0, Sierra and NCM. The first three only bounded length; Sierra and NCM interpolated the value with no length or character checks. A quote or CR could break out of the quoted AT parameter and inject a modem command.

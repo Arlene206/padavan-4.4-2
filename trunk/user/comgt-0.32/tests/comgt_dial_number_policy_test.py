@@ -29,11 +29,11 @@ CONSUMERS = {
 }
 
 APN_CONSUMERS = {
-    "Generic_conn.scr": ("apnerror", 'AT+CGDCONT=1,"IP","', 'AT+CGDCONT=1,"IP","', True),
-    "td_conn.scr": ("apnerror", 'AT+CGDCONT=1,"IP","', 'AT+CGDCONT=1,"IP","', True),
-    "t0_conn.scr": ("error", 'AT+CGDCONT=1,"IP","', 'AT+CGDCONT=1,"IP","', True),
-    "Sierra_conn.scr": ("apnerror", 'AT+CGDCONT=3,"IP","', 'AT+CGDCONT=3,"IP","', False),
-    "NCM_conn.scr": ("apnerror", 'AT\\^NDISDUP=1,1,"', 'AT^NDISDUP=1,1,"', False),
+    "Generic_conn.scr": ("apnerror", 'AT+CGDCONT=1,', 'AT+CGDCONT=1,"IP","', True),
+    "td_conn.scr": ("apnerror", 'AT+CGDCONT=1,', 'AT+CGDCONT=1,"IP","', True),
+    "t0_conn.scr": ("error", 'AT+CGDCONT=1,', 'AT+CGDCONT=1,"IP","', True),
+    "Sierra_conn.scr": ("apnerror", 'AT+CGDCONT=3,', 'AT+CGDCONT=3,"IP","', False),
+    "NCM_conn.scr": ("apnerror", 'AT\\^NDISDUP=1,1,', 'AT^NDISDUP=1,1,"', False),
 }
 
 
