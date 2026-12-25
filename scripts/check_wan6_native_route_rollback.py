@@ -74,8 +74,12 @@ def main() -> None:
     rollback = body.split("native_failed:", 1)
     assert len(rollback) == 2, "native failure rollback label is missing"
     rollback_body = rollback[1]
-    assert "int ipv6_type, allow_ra = 0, status, operation_status;" in body
-    assert "allow_ra = !wan_dhcp_enabled;" in body
+    assert "int ipv6_type, allow_ra = 0, privacy_enabled = 0, status, operation_status;" in body
+    assert "struct wan6_startup_snapshot startup_snapshot;" in body
+    assert "wan6_read_startup_snapshot(unit, &startup_snapshot)" in body
+    assert "allow_ra = startup_snapshot.allow_ra;" in body
+    assert "privacy_enabled = startup_snapshot.privacy_enabled;" in body
+    assert "allow_ra = !wan_dhcp_enabled;" not in body
     assert "control_if_ipv6_autoconf(wan_ifname, allow_ra)" in body
 
     for route_kind in (

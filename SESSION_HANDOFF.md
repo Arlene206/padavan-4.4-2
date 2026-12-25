@@ -15,10 +15,10 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Active task
 
 - WDS atomic startup selector snapshot: production SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; dedicated marker regression `51825281738` PASS.
-- Wireless radio-state checker correction: exact SHA `ce2cacc643d705efc5f9e2d68fae8d21f48c505c`, run `51826324483` PASS. Other PASS on that SHA: MiniUPnP select `51826324481`, UDP `51826324496`, NFQUEUE `51826324679`, parser `51826324792`, file-size guard `51826324892`, 802.1x `51826324544`, network/lease text `51826324642`, AI handoff `51826324730`, M-SEARCH `51826324224`. HTTPD `51826324490` and XY-C1 `51826324593` were IN_PROGRESS at last inspection.
-- New P1 WAN6 gap: `wan6_up()` previously read service type, DHCP/RA/privacy flags, unit addresses, SIT relays/6rd parameters and MTU/TTL through multiple NVRAM reads/transactions. Concurrent WAN configuration updates could combine values from different generations.
-- This slice snapshots the mode-dependent configuration under one transaction and passes the same snapshot through `wan6_up()` to SIT tunnel creation. The original public `start_sit_tunnel()` ABI is kept with a validating snapshot wrapper. Backend/parse/close failures invalidate the complete snapshot before service changes.
-- Added callback-backed GNU89/Werror/ASan/UBSan regression for generation flips, native DHCP flags, SIT relay settings, disabled-mode minimal reads, and read/close failures. Workflow filters and source integration checker updated. A final checker-only follow-up narrows the no-scalar-read assertion to activation-specific keys because the SIT rollback path still correctly snapshots the previous LAN IPv6 address. No local checkout/compiler is available; exact-head Actions must verify compilation and integration.
+- Wireless radio-state checker correction: exact SHA `ce2cacc643d705efc5f9e2d68fae8d21f48c505c`, run `51826324483` PASS.
+- WAN IPv6 startup snapshot source/test are on main in `b05d71105a31c4e39569565a98ef02a7ca268bc8`; the GNU89/Werror/ASan/UBSan snapshot regression passed in both IPv6 workflow run `51827667879` and follow-up run `51827816149`.
+- Exact-head checker follow-ups exposed several old source-layout expectations after moving SIT operations into `start_sit_tunnel_with_snapshot()`: IPv6 integration run `51827816149` then failed at line 641 because it searched for the old `int start_sit_tunnel(` body; native-route run `51827667882` expected old scalar `allow_ra` initialization; SIT identity run `51827667857` and 6rd run `51827667857` expected the old implementation entry name. This slice updates all four affected checkers to inspect the snapshot consumer while still verifying the public ABI wrapper and route/identity invariants.
+- Production behavior is unchanged in this follow-up. No local checkout/compiler is available; the new exact-head workflows must confirm the updated integration checks and firmware build.
 
 ## Completed source slice
 
@@ -29,16 +29,17 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- WDS source SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`: dedicated marker regression `51825281738` PASS.
-- Wireless checker SHA `ce2cacc643d705efc5f9e2d68fae8d21f48c505c`: `51826324483` PASS. MiniUPnP select `51826324481`, UDP `51826324496`, NFQUEUE `51826324679`, parser `51826324792`, size guard `51826324892`, 802.1x `51826324544`, network/lease text `51826324642`, AI handoff `51826324730`, M-SEARCH `51826324224` PASS. HTTPD `51826324490` and XY-C1 `51826324593` were IN_PROGRESS at last inspection.
-- WAN6 startup snapshot changes in this commit require exact-head IPv6 workflow and firmware Actions; no local compiler result is claimed.
-- L3 NOT VERIFIED until Build XY-C1, TRX verification and artifact upload all PASS on one exact production SHA. Physical-router L4 remains NOT VERIFIED. Protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- WAN IPv6 transaction snapshot test: PASS under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan on both `b05d7110...` run `51827667879` and `a5875df9...` run `51827816149`.
+- `b05d71105a31c4e39569565a98ef02a7ca268bc8`: IPv6 integration `51827667879` failed only at the stale rollback-only `lan_addr6` read assertion (line 148); this was narrowed in `a5875df9608c29622a73aa4da770756e6d2b19dd`.
+- `a5875df9608c29622a73aa4da770756e6d2b19dd`: IPv6 integration `51827816149` progressed through all C tests including the new snapshot regression, then failed at the remaining old SIT function-name lookup (line 641). Parent native-route `51827667882` and 6rd relay `51827667857` also failed at stale source-layout assertions; this follow-up adapts those contracts without removing production checks.
+- Same a587 SHA general suites PASS: M-SEARCH `51827816125`, UDP `51827816132`, parser `51827816232`, network/lease text `51827816205`, select `51827816174`, AI handoff `51827816161`, NFQUEUE `51827816182`, 802.1x `51827816110`, HTTPD `51827816175`.
+- L3 remains NOT VERIFIED until Build XY-C1, TRX verification and artifact upload all PASS on one exact production SHA. Physical-router L4 remains NOT VERIFIED. Protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head `ipv6-service-type-stability.yml` for the WAN6 startup snapshot commit. Fix any GNU89/test/checker failure using its actual log.
-2. Check parent XY-C1/HTTPD runs as historical evidence only; require Build, TRX and artifact upload to pass on one exact production SHA before L3.
-3. Continue a distinct P1 network/lifecycle caller-backed issue while independent Actions are pending. Do not reopen completed PID1, DBDC, WDS or WAN6 slices without new evidence; never touch the protected backup.
+1. Inspect exact-head IPv6, native-route and 6rd/SIT rollback workflows for this checker update. Confirm the new WAN6 regression still passes and fix any real subsequent source/build issue from its exact log.
+2. Inspect XY-C1/HTTPD and the transaction-boundary audit for the latest production SHA; L3 only counts when build, TRX verification and artifact upload all pass on one SHA.
+3. Continue another independent P1 network/lifecycle source task while checks are pending. Do not reopen completed PID1, DBDC, WDS or WAN6 snapshot work without new evidence; never modify the protected backup.
 
 ## Stop conditions
 

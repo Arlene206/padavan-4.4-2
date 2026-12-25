@@ -1,3 +1,10 @@
+## 2026-12-25 — Retarget WAN6 integration contracts to the snapshot-aware SIT implementation
+
+- Exact SHA `b05d71105a31c4e39569565a98ef02a7ca268bc8`: the new WAN6 startup snapshot C regression passed GNU89/`-Werror`/ASan/UBSan, but the IPv6 Python checker failed because it prohibited every NVRAM read in `start_sit_tunnel_with_snapshot()`. The only remaining read is the previous `lan_addr6` value for rollback; the checker was correctly narrowed in child `a5875df9608c29622a73aa4da770756e6d2b19dd`.
+- Exact SHA `a5875df9608c29622a73aa4da770756e6d2b19dd`: C policy tests, including WAN6 transaction-snapshot regression, passed again; the IPv6 checker then failed at line 641 because a later source contract still searched for the old `int start_sit_tunnel(` implementation instead of `start_sit_tunnel_with_snapshot()`.
+- The parent native-route checker also assumed the old declaration and `allow_ra = !wan_dhcp_enabled` scalar path; parent native-route run `51827667882` failed at line 77. The parent SIT identity/6rd checker run `51827667857` also searched for the old implementation signature. Updated all four checkers to inspect the internal snapshot consumer and the new `startup_snapshot` selector fields. Existing route ordering, tunnel replacement rollback, address-class, relay, identity publication and public ABI checks remain.
+- This follow-up changes validation scripts and handoff/log only; production source is unchanged. Exact-head checks must now prove the adapted scripts and firmware build.
+
 ## 2026-12-25 — Keep the WAN6 rollback-only LAN snapshot in the source contract
 
 - The WAN6 integration checker initially asserted that the snapshot-aware SIT function contained no `wan6_read_nvram_copy_status()` call at all. Source review showed the function still needs one independent read of the previous `lan_addr6` value for rollback if the derived LAN address update fails; that value is not part of the WAN activation selector tuple.

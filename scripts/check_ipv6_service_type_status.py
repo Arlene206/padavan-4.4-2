@@ -638,7 +638,8 @@ assert "return wan6_down(wan_ifname, unit);" in disabled_start
 # Preserve the active SIT path if replacing its tunnel fails. The owned IPv4
 # endpoint route may be removed only after successful deletion of the old
 # tunnel; when no tunnel exists, orphaned route cleanup remains permitted.
-sit_start = function_body(wan6, "int start_sit_tunnel(")
+sit_start = function_body(wan6, "start_sit_tunnel_with_snapshot(")
+assert "start_sit_tunnel(int ipv6_type" in wan6  # exported compatibility ABI remains present
 sit_delete = sit_start.index('WAN6_SIT_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT)')
 sit_route_cleanup = sit_start.index("wan6_sit_route4_cleanup(unit)")
 sit_create = sit_start.index('WAN6_SIT_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT')

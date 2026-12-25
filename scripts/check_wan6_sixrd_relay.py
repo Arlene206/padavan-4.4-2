@@ -115,7 +115,7 @@ WAN_UP_START = SOURCE.index("int wan6_up(")
 WAN_UP_END = SOURCE.index("#undef WAN6_NATIVE_CHECK", WAN_UP_START)
 WAN_UP = SOURCE[WAN_UP_START:WAN_UP_END]
 PREFLIGHT = WAN_UP[WAN_UP.index("preflight_prefix_len = ipv6_from_string("):WAN_UP.index("status = stop_dhcp6c();")]
-SIT_START = SOURCE.index("int start_sit_tunnel(")
+SIT_START = SOURCE.index("start_sit_tunnel_with_snapshot(")
 SIT_END = SOURCE.index("#undef WAN6_SIT_CHECK", SIT_START)
 SIT = SOURCE[SIT_START:SIT_END]
 SIT_6IN4_START = SIT.index("if (ipv6_type == IPV6_6IN4)")

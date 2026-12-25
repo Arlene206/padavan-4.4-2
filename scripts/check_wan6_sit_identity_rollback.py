@@ -81,12 +81,12 @@ def main() -> None:
     callback_declarations = [
         match.start() for match in re.finditer(re.escape(identity_callback), SOURCE)
     ]
-    sit_start = SOURCE.index("int start_sit_tunnel(")
+    sit_start = SOURCE.index("start_sit_tunnel_with_snapshot(")
     assert len(callback_declarations) == 2
     assert callback_declarations[0] < sit_start < callback_declarations[1], (
         "SIT startup must see a prototype for its NVRAM identity callback before use"
     )
-    sit = function_body(SOURCE, "int start_sit_tunnel(")
+    sit = function_body(SOURCE, "start_sit_tunnel_with_snapshot(")
     wan_up = function_body(SOURCE, "int wan6_up(")
     assert "identity_publish_attempted = 1;" in sit
     sit_compact = "".join(sit.split())
@@ -118,7 +118,7 @@ def main() -> None:
         'set_wan_unit_value_status(unit, "ifname6", "")'
     )
     assert "wan6_publish_sit_identity(" not in wan_up
-    assert "start_sit_tunnel(ipv6_type" in wan_up
+    assert "start_sit_tunnel_with_snapshot(" in wan_up
     sit_recovery = function_body(
         POLICY, "wan6_sit_identity_retain_after_cleanup_failure("
     )
