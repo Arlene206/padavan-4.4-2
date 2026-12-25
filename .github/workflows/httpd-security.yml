@@ -3876,7 +3876,7 @@ jobs:
           assert "samba_acl_right_is_denied(right)" in invalid_users_block
           assert "samba_acl_right_can_read(right)" not in invalid_users_block
           assert folder_block.count("samba_acl_right_is_denied(guest_right)") == 2
-                    guest_start = source.index("if (i_smb_mode == 1 || i_smb_mode == 3) {")
+          guest_start = source.index("if (i_smb_mode == 1 || i_smb_mode == 3) {")
           guest_end = source.index("} else if (i_smb_mode == 4)", guest_start)
           guest_mode = source[guest_start:guest_end]
           assert '#define SAMBA_GUEST_ACCOUNT "nobody"' in samba_policy
@@ -3995,7 +3995,7 @@ jobs:
           assert "guest_right >= " not in writer and "right < " not in writer
           assert "samba_config_value_is_safe(p_workgroup)" in service_config
           assert "samba_config_value_is_safe(p_computer_name)" in service_config
-                              banner_status_guard = ftp_config.index("if (banner_product_status != 0 ||")
+          banner_status_guard = ftp_config.index("if (banner_product_status != 0 ||")
           banner_safety_guard = ftp_config.index(
               "!samba_conf_text_is_safe(banner_product)", banner_status_guard
           )
