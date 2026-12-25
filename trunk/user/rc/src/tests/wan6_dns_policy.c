@@ -607,10 +607,23 @@ test_runtime_reset_snapshot_skips_dynamic_address_fields(void)
 }
 
 static void
-test_runtime_reset_snapshot_discards_partial_and_close_failures(void)
+test_runtime_reset_snapshot_discards_begin_read_and_close_failures(void)
 {
 	struct fake_dns_mode_nvram fake;
 	struct wan6_runtime_reset_snapshot snapshot;
+
+	init_fake_runtime_reset_6rd_manual(&fake);
+	fake.begin_error = EBUSY;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_fake_runtime_reset(&fake, &snapshot) == EBUSY);
+	assert(fake.begin_calls == 1);
+	assert(fake.read_calls == 0);
+	assert(fake.end_calls == 0);
+	assert(snapshot.ipv6_type == 0);
+	assert(snapshot.address_static == 0);
+	assert(snapshot.dns_static == 0);
+	assert(snapshot.wan_addr6[0] == '\0');
+	assert(snapshot.dns_servers[0][0] == '\0');
 
 	init_fake_runtime_reset_6rd_manual(&fake);
 	fake.fail_key = "ip6_wan_gate";
@@ -623,7 +636,7 @@ test_runtime_reset_snapshot_discards_partial_and_close_failures(void)
 	assert(snapshot.wan_addr6[0] == '\0');
 
 	init_fake_runtime_reset_6rd_manual(&fake);
-fake.fail_end = 1;
+	fake.fail_end = 1;
 	memset(&snapshot, 0x5a, sizeof(snapshot));
 	assert(read_fake_runtime_reset(&fake, &snapshot) == EIO);
 	assert(fake.end_calls == 1);
@@ -718,7 +731,7 @@ main(void)
 {
 	test_runtime_reset_snapshot_keeps_address_dns_and_mode_coherent();
 	test_runtime_reset_snapshot_skips_dynamic_address_fields();
-	test_runtime_reset_snapshot_discards_partial_and_close_failures();
+	test_runtime_reset_snapshot_discards_begin_read_and_close_failures();
 	test_static_dns_server_validation_accepts_ipv6_and_empty_slots();
 	test_static_dns_server_validation_rejects_non_literals_and_injection();
 	test_dhcp_dns_server_list_accepts_valid_literals_and_withdrawal();

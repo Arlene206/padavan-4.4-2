@@ -1012,11 +1012,13 @@ print("WAN route ownership uses a coherent tuple while preserving PPP conntrack 
 # IPv6 service-mode predicates control reset, DNS publication and WAN route
 # selection. Do not let a checked NVRAM failure collapse into "IPv6 disabled".
 wan6_source = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
+wan6_reset_policy = (ROOT / "trunk/user/rc/src/wan6_dns_policy.h").read_text()
 vpn_source = (ROOT / "trunk/user/rc/src/vpn_openvpn.c").read_text()
 wan6_identity_policy = (ROOT / "trunk/user/rc/src/wan6_identity_policy.h").read_text()
 wan6_identity_test = (ROOT / "trunk/user/rc/src/tests/wan6_identity_policy.c").read_text()
 ipv6_policy = (ROOT / "trunk/user/rc/src/wan_ipv6_service_policy.h").read_text()
 ipv6_test = (ROOT / "trunk/user/rc/src/tests/wan_ipv6_service_policy.c").read_text()
+wan6_test = (ROOT / "trunk/user/rc/src/tests/wan6_dns_policy.c").read_text()
 rc_header = (ROOT / "trunk/user/rc/src/rc.h").read_text()
 
 checked_match = body(
@@ -1062,42 +1064,48 @@ require("wan6_service_flag_snapshot_read_with(" in service_flag_reader and
         "mode selector and dependent flag must share one NVRAM transaction")
 
 reset_ipv6 = body(wan6_source, "reset_wan6_vars_status(void)")
-runtime_reset_policy = (ROOT / "trunk/user/rc/src/wan6_dns_policy.h").read_text()
-runtime_reset = body(
-    runtime_reset_policy, "wan6_runtime_reset_snapshot_read_with("
-)
-require("wan6_runtime_reset_snapshot_read_with(" in reset_ipv6 and
-        "if (status != 0)" in reset_ipv6 and
-        reset_ipv6.index("if (status != 0)") <
-        reset_ipv6.index("snapshot.address_static"),
-        "IPv6 reset must abort before using an incomplete service snapshot")
-require("is_wan_addr6_static_status(" not in reset_ipv6 and
+reset_read = reset_ipv6.index("wan6_runtime_reset_snapshot_read_with(")
+reset_error = reset_ipv6.index("if (status != 0)", reset_read)
+reset_publish = reset_ipv6.index("rc_wan_nvram_set_required_values(")
+require("wan6_sit_route4_cleanup(0)" in reset_ipv6 and
+        "is_wan_addr6_static_status(" not in reset_ipv6 and
         "rc_wan_nvram_copy_snapshot(" not in reset_ipv6 and
-        "nvram_safe_get(" not in reset_ipv6 and
-        "nvram_get_int(" not in reset_ipv6,
-        "IPv6 reset must not split its mode selector from dependent values")
-for token in ("begin_transaction(context)", "get_value(context, \"ip6_service\"",
-              "wan_ipv6_service_addr_static_status(",
-              "wan_ipv6_service_dns_static_status(",
-              "end_transaction(context)", "if (candidate.address_static == 1)",
-              "if (candidate.dns_static == 1)"):
-    require(token in runtime_reset,
-            "IPv6 runtime reset snapshot missing " + token)
-for setting in ("ip6_6rd_dhcp", "ip6_dns_auto", "ip6_wan_addr",
-                "ip6_wan_size", "ip6_wan_gate", "ip6_6rd_relay",
-                "ip6_6rd_size", "ip6_dns1", "ip6_dns2", "ip6_dns3"):
-    require(f'"{setting}"' in runtime_reset,
-            "IPv6 runtime reset snapshot missing " + setting)
-require(runtime_reset.index("begin_transaction(context)") <
-        runtime_reset.index("end_transaction(context)"),
-        "IPv6 runtime reset must close its generation transaction")
+        "build_dns6_value(" not in reset_ipv6 and
+        reset_ipv6.index("wan6_sit_route4_cleanup(0)") < reset_read < reset_error < reset_publish,
+        "IPv6 reset must fail closed after one coherent snapshot and preserve SIT cleanup ordering")
+require('reset_values[5].param_name = "ifname6";' in reset_ipv6 and
+        reset_ipv6.index('reset_values[5].param_name = "ifname6";') < reset_publish,
+        "IPv6 reset must invalidate the old interface identity only in the final publication batch")
+require("nvram_safe_get(" not in reset_ipv6 and "nvram_get_int(" not in reset_ipv6,
+        "IPv6 reset must reject legacy error-collapsing NVRAM getters")
+
+reset_snapshot = body(wan6_reset_policy, "wan6_runtime_reset_snapshot_read_with(")
+reset_compact = "".join(reset_snapshot.split())
+require(reset_compact.count("begin_transaction(context)") == 1 and
+        reset_compact.count("end_transaction(context)") == 1,
+        "IPv6 reset selector and dependent values must use exactly one transaction")
+for setting in ("ip6_service", "ip6_6rd_dhcp", "ip6_dns_auto",
+                "ip6_wan_addr", "ip6_wan_size", "ip6_wan_gate",
+                "ip6_6rd_relay", "ip6_6rd_size",
+                "ip6_dns1", "ip6_dns2", "ip6_dns3"):
+    require(f'"{setting}"' in reset_snapshot,
+            "IPv6 reset transaction snapshot missing " + setting)
+for case in ("test_runtime_reset_snapshot_keeps_address_dns_and_mode_coherent",
+             "test_runtime_reset_snapshot_skips_dynamic_address_fields",
+             "test_runtime_reset_snapshot_discards_begin_read_and_close_failures"):
+    require(case in wan6_test and case + "();" in wan6_test,
+            "IPv6 reset generation/failure regression missing " + case)
 
 dns_export = body(wan6_source, "build_dns6_value(char *dns6s, size_t dns6_size)")
-require("is_wan_dns6_static_status(&dns_static)" in dns_export and
+require("wan6_dns_config_snapshot_read_with(" in dns_export and
         "if (status != 0)" in dns_export and
-        dns_export.index("if (status != 0)") <
-        dns_export.index("wan6_dns_copy_config_snapshot("),
-        "DNS publication must stop before mode-dependent DNS reads on error")
+        "snapshot.is_static != 1" in dns_export and
+        "wan6_dns_validate_static_server(snapshot.servers[i])" in dns_export and
+        dns_export.index("wan6_dns_config_snapshot_read_with(") <
+        dns_export.index("wan6_dns_validate_static_server") <
+        dns_export.index("snprintf("),
+        "DNS publication must validate and format only the mode-coherent static DNS snapshot")
+
 
 for name in ("is_wan_addr6_static_status", "is_wan_dns6_static_status",
              "is_wan_ipv6_type_sit_status"):

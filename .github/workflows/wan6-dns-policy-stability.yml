@@ -7,6 +7,11 @@ on:
       - "scripts/check_wan6_dns_policy.py"
       - "trunk/user/rc/src/net_wan6.c"
       - "trunk/user/rc/src/wan6_dns_policy.h"
+      - "trunk/user/shared/src/ipv6_service_type_policy.h"
+      - "trunk/user/rc/src/wan_nvram_status_policy.h"
+      - "trunk/user/rc/src/wan6_dhcp_flags_policy.h"
+      - "trunk/user/rc/src/wan_ipv6_service_policy.h"
+      - "trunk/user/rc/src/wan6_startup_snapshot_policy.h"
       - "trunk/user/rc/src/tests/wan6_dns_policy.c"
   pull_request:
     paths:
@@ -14,6 +19,11 @@ on:
       - "scripts/check_wan6_dns_policy.py"
       - "trunk/user/rc/src/net_wan6.c"
       - "trunk/user/rc/src/wan6_dns_policy.h"
+      - "trunk/user/shared/src/ipv6_service_type_policy.h"
+      - "trunk/user/rc/src/wan_nvram_status_policy.h"
+      - "trunk/user/rc/src/wan6_dhcp_flags_policy.h"
+      - "trunk/user/rc/src/wan_ipv6_service_policy.h"
+      - "trunk/user/rc/src/wan6_startup_snapshot_policy.h"
       - "trunk/user/rc/src/tests/wan6_dns_policy.c"
 
 jobs:
