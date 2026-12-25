@@ -59,6 +59,14 @@
 static int upnp_boot_start_allowed = 1;
 /* Fail closed until PID 1 explicitly verifies the remote-service prerequisites. */
 static int vpn_server_boot_start_allowed;
+/* Wildcard-bound administrative listeners also require a verified router firewall. */
+static int management_services_boot_start_allowed;
+
+void
+services_set_management_services_boot_start_allowed(int allow_management_services)
+{
+	management_services_boot_start_allowed = allow_management_services != 0;
+}
 
 void
 services_set_upnp_boot_start_allowed(int allow_upnp_start)
@@ -4037,11 +4045,36 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		start_status = rc_first_service_start_status(
 			start_status, lan_readiness_error);
 	}
-	start_status = rc_first_service_start_status(start_status, start_httpd(0));
-	start_status = rc_first_service_start_status(start_status, start_telnetd());
+	if (management_services_boot_start_allowed) {
+		start_status = rc_first_service_start_status(start_status, start_httpd(0));
+		start_status = rc_first_service_start_status(start_status, start_telnetd());
 #if defined(APP_SSHD)
-	start_status = rc_first_service_start_status(start_status, start_sshd());
+		start_status = rc_first_service_start_status(start_status, start_sshd());
 #endif
+	} else {
+		int management_stop_status;
+
+		logmessage(LOGNAME,
+			   "administrative listeners skipped: router firewall startup was not verified");
+		management_stop_status = stop_httpd();
+		if (management_stop_status != 0)
+			logmessage(LOGNAME, "HTTPD stop after firewall startup rejection failed (status=%d)",
+				   management_stop_status);
+		start_status = rc_first_service_start_status(start_status, management_stop_status);
+
+		management_stop_status = stop_telnetd();
+		if (management_stop_status != 0)
+			logmessage(LOGNAME, "telnetd stop after firewall startup rejection failed (status=%d)",
+				   management_stop_status);
+		start_status = rc_first_service_start_status(start_status, management_stop_status);
+#if defined(APP_SSHD)
+		management_stop_status = stop_sshd();
+		if (management_stop_status != 0)
+			logmessage(LOGNAME, "SSH stop after firewall startup rejection failed (status=%d)",
+				   management_stop_status);
+		start_status = rc_first_service_start_status(start_status, management_stop_status);
+#endif
+	}
 	if (vpn_server_boot_start_allowed) {
 		int vpn_start_status = start_vpn_server();
 
@@ -4203,9 +4236,17 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_TTYD)
 	{
-		int ttyd_start_status = start_ttyd();
+		int ttyd_start_status;
+
+		if (management_services_boot_start_allowed) {
+			ttyd_start_status = start_ttyd();
+		} else {
+			logmessage(LOGNAME,
+				   "ttyd startup skipped: router firewall startup was not verified");
+			ttyd_start_status = stop_ttyd();
+		}
 		if (ttyd_start_status != 0)
-			logmessage(LOGNAME, "ttyd boot startup failed (status=%d)", ttyd_start_status);
+			logmessage(LOGNAME, "ttyd boot startup/containment failed (status=%d)", ttyd_start_status);
 		start_status = rc_first_service_start_status(start_status, ttyd_start_status);
 	}
 #endif

@@ -4537,6 +4537,9 @@ init_router(void)
 		}
 	}
 
+	services_set_management_services_boot_start_allowed(
+		firewall_startup_policy_management_services_boot_allowed(
+			is_ap_mode, firewall_startup_status));
 	vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(
 		is_ap_mode, firewall_startup_status, wan_start_status);
 	services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);
