@@ -700,7 +700,7 @@ jobs:
           assert "if (nvram_need_commit < 0)" in router_init
           assert "rc_nvram_commit_if_needed" in router_init
           assert router_init.index("rc_nvram_commit_if_needed") < router_init.index("mount_rwfs_partition")
-          # Switch-node gates add legitimate fatal paths; their semantics are checked separately.
+
           assert router_init.count("return INIT_ROUTER_RESULT_FATAL;") >= 6
           assert "nvram_setup_status = nvram_convert_misc_values();" in router_init
           wan0_setup_gate = router_init.split(
@@ -2500,7 +2500,11 @@ jobs:
           assert "launch_status != 0" in ppp
           assert "errno = 0;" in ppp
           assert '#include "ppp_callback_identity_policy.h"' in ppp
-          assert 'ppp_callback_parse_index(ifname, "ppp", INT_MAX, &index)' in ppp
+          assert 'ifname, "ppp", (unsigned int)INT_MAX + 1U, &index' in ppp
+          assert 'if (ifindex < 0)' in ppp
+          assert 'ifindex >= INT_MAX' not in ppp
+          assert 'expect_valid("ppp2147483647", "ppp", (unsigned int)INT_MAX + 1U, INT_MAX)' in identity_test
+          assert 'expect_invalid("ppp2147483648", "ppp", (unsigned int)INT_MAX + 1U)' in identity_test
           assert 'ppp_callback_parse_wan_link_unit(' in ppp
           assert 'linkname, PPP_WAN_MWAN_MAX_LINKS, &unit' in ppp
           assert 'static inline int' in identity_policy
@@ -4647,7 +4651,7 @@ jobs:
           ap = Path("trunk/user/scripts/files/usr/bin/ap_script.sh").read_text()
           aliddns = Path("trunk/user/aliddns/aliddns.sh").read_text()
           dev_init = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text()
-          # The AP daemon is staged with an atomic mkdir under the private /home/root tmpfs parent.
+
           # The private 0700 parent prevents local replacement or modification.
           assert 'ap_auto_candidate="/home/root/.sh_apauto.$RANDOM.$ap_auto_try"' in ap
           assert 'if mkdir "$ap_auto_candidate" 2>/dev/null; then' in ap
@@ -7076,7 +7080,7 @@ jobs:
           assert "get_account_list(&acc_num,&account_list)" in compact_writer
           assert "if (account_list_owned)" in writer
           assert "account_list_snapshot[i]=account_usernames[i];" in compact_run
-          # run_samba publishes smb.conf once inside the four-file journal; standalone writer is outside this function.
+
           assert compact_run.count("write_smb_conf_unlocked(router_username,account_list_snapshot,sh_num)") == 1
           assert compact_run.index("nvram_transaction_end(&account_snapshot)") < compact_run.index("write_smb_conf_unlocked(router_username,account_list_snapshot,sh_num)")
           assert "samba_passdb_account_list_source_status" in policy
