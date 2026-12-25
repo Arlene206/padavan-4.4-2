@@ -193,7 +193,7 @@ stat() {
       # This callback runs after the shell expanded the first scan's /proc
       # glob. The new process must be found by the second complete scan.
       mkdir -p "$ALD_PROC_ROOT/45678" || return 1
-      printf '%s\\n' '45678 (aliyundrive-webdav) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 789' > "$ALD_PROC_ROOT/45678/stat" || return 1
+      printf '%s\n' '45678 (aliyundrive-webdav) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 789' > "$ALD_PROC_ROOT/45678/stat" || return 1
       TEST_PROC_APPEAR_MODE=done
     fi
     if [ "$3" = "$ALD_PROC_ROOT/12345" ]; then
@@ -306,7 +306,7 @@ stat() {
         ald_test_exe_identity_mode=$TEST_SECOND_EXE_IDENTITY_MODE
         ;;
       "$ALD_PROC_ROOT/45678/exe")
-        printf '%s\\n' '8:100'
+        printf '%s\n' '8:100'
         return 0
         ;;
       *) return 2 ;;
@@ -625,7 +625,7 @@ rm -rf "$TEST_PROC_ROOT/45678"
 TEST_PROC_APPEAR_MODE=
 TEST_EXE_IDENTITY_MODE=valid
 TEST_SECOND_EXE_IDENTITY_MODE=impostor
-printf '0\\n' > "$TEST_PROC_STAT_READS_FILE"
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 
 # Reuse the same numeric PID between its first no-image snapshot and the skip.
 # Both pidof and procfs enumeration must return UNKNOWN for the live reuse.
