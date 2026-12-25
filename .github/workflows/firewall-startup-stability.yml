@@ -622,7 +622,8 @@ jobs:
           assert "firewall_snapshot_prepare_writer_fd(fd)" in snapshot_body
           assert snapshot_policy.count("rc_io_retry_on_eintr(") == 2
           assert snapshot_policy.count("&interruptions") == 2
-          assert "RC_IO_MAX_EINTR_RETRIES" in snapshot_policy
+          snapshot_retry_policy = Path("trunk/user/rc/src/rc_io_retry_policy.h").read_text()
+          assert "RC_IO_MAX_EINTR_RETRIES" in snapshot_retry_policy
           assert "test_snapshot_mkstemp_retries_transient_eintr" in snapshot_test
           assert "test_snapshot_mkstemp_persistent_eintr_is_bounded" in snapshot_test
           assert "test_snapshot_mkstemp_non_eintr_is_not_retried" in snapshot_test
