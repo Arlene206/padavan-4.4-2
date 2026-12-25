@@ -1,3 +1,10 @@
+## 2026-12-26 — Add launch-scoped OpenVPN late-child rollback grace
+
+- Base main SHA: `e5ab77af571c3119ca0f2c285a70d9b8a802e201`. Audit found OpenVPN startup rollback used two full-inventory ABSENT samples one second apart but never stopped a detached child that appeared after the final sample. A late child could outlive owned interface/script/credential cleanup.
+- Added `openvpn_start_rollback_reconcile_with_ops()`: failures before daemon launch retain the two-snapshot no-stop path; after `_eval`, rollback targets only the exact server/client writepid identity and applies the shared one-second/three-pass grace. Existing PID/start-time/argv identity validation remains the only signal authority. Resource cleanup remains gated by ownership plus confirmed absence.
+- Added GNU89 regression coverage for late-child second-stop, pre-launch no-stop, sticky UNKNOWN and interrupted wait. Updated both OpenVPN Python source contracts and client-secret workflow dependency filters.
+- PPPD client rollback grace run #51859621299 PASS on exact base SHA `e5ab77a`. XY-C1 #51859621175 was IN_PROGRESS at last poll; no L3 or physical-router L4 result is claimed.
+
 ## 2026-12-26 06:36 CST — Close the PPPD late-child startup rollback gap
 
 - Base main SHA: `870b1bf4d3552851386beb0babe33c197037c51f`. Audited `kill_services_with_pidfiles()` and `service_lifecycle_stop_targets()`: when the configured PPPD PID file is absent during preflight, the transaction captures no identity and returns STOPPED without a grace wait. A detached pppd that publishes `/var/run/ppp-vpnc.pid` afterward can therefore outlive the one-shot startup rollback.

@@ -1932,19 +1932,51 @@ openvpn_client_secret_remove_if_stopped(const char *phase)
 }
 
 static int
+openvpn_stop_pidfile_process(const char *pidfile);
+
+static int
+openvpn_start_rollback_stop(void *context)
+{
+	const char *pidfile = (const char *)context;
+	int stop_status;
+
+	if (!pidfile ||
+	    (strcmp(pidfile, SERVER_PID_FILE) != 0 &&
+	     strcmp(pidfile, CLIENT_PID_FILE) != 0)) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	stop_status = openvpn_stop_pidfile_process(pidfile);
+	if (stop_status == 0)
+		return 0;
+	if (stop_status > 0)
+		return stop_status;
+	return errno > 0 ? errno : EIO;
+}
+
+static int
 openvpn_start_rollback_failed(const char *service_name, const char *ifname,
 			      int is_tun, int interface_created,
 			      const char *script_path, int script_link_created,
-			      int client_secret_created,
+			      int client_secret_created, const char *pidfile,
+			      int daemon_launch_attempted,
 			      int start_status, int start_errno)
 {
 	enum process_presence process_state;
-	int scan_error = 0;
+	int stop_status = 0, scan_error = 0;
 	int cleanup_status;
 	int saved_errno = start_errno > 0 ? start_errno :
 		(start_status > 0 ? start_status : EIO);
 
-	process_state = openvpn_start_rollback_presence(NULL, &scan_error);
+	process_state = openvpn_start_rollback_reconcile_with_ops(
+		daemon_launch_attempted, start_status, saved_errno,
+		openvpn_start_rollback_stop, openvpn_start_rollback_scan,
+		openvpn_start_probe_wait, (void *)pidfile,
+		&stop_status, &scan_error);
+	if (daemon_launch_attempted && stop_status != 0)
+		logmessage(service_name,
+			   "OpenVPN startup rollback stop reported status=%d (process state=%d scan_error=%d)",
+			   stop_status, process_state, scan_error);
 	if (openvpn_start_rollback_cleanup_owned(process_state,
 						 interface_created)) {
 		cleanup_status = is_tun ? openvpn_tunif_stop(ifname) :
@@ -2521,7 +2553,8 @@ start_openvpn_server(void)
 			SERVER_LOG_NAME,
 			network.is_tun ? IFNAME_SERVER_TUN : IFNAME_SERVER_TAP,
 			network.is_tun, interface_created,
-			vpns_scr, script_link_created, 0, interface_status, saved_errno);
+			vpns_scr, script_link_created, 0, SERVER_PID_FILE, 0,
+			interface_status, saved_errno);
 	}
 
 	logmessage(LOGNAME, "starting %s...", SERVER_LOG_NAME);
@@ -2547,7 +2580,8 @@ start_openvpn_server(void)
 			SERVER_LOG_NAME,
 			network.is_tun ? IFNAME_SERVER_TUN : IFNAME_SERVER_TAP,
 			network.is_tun, interface_created,
-			vpns_scr, script_link_created, 0, launch_status, launch_errno);
+			vpns_scr, script_link_created, 0, SERVER_PID_FILE, 1,
+			launch_status, launch_errno);
 	}
 	return 0;
 }
@@ -2634,7 +2668,8 @@ start_openvpn_client(void)
 			CLIENT_LOG_NAME,
 			config.is_tun ? IFNAME_CLIENT_TUN : IFNAME_CLIENT_TAP,
 			config.is_tun, interface_created,
-			vpnc_scr, script_link_created, secret_published, interface_status, saved_errno);
+			vpnc_scr, script_link_created, secret_published, CLIENT_PID_FILE, 0,
+			interface_status, saved_errno);
 	}
 
 	logmessage(LOGNAME, "starting %s...", CLIENT_LOG_NAME);
@@ -2660,7 +2695,8 @@ start_openvpn_client(void)
 			CLIENT_LOG_NAME,
 			config.is_tun ? IFNAME_CLIENT_TUN : IFNAME_CLIENT_TAP,
 			config.is_tun, interface_created,
-			vpnc_scr, script_link_created, secret_published, launch_status, launch_errno);
+			vpnc_scr, script_link_created, secret_published, CLIENT_PID_FILE, 1,
+			launch_status, launch_errno);
 	}
 	return 0;
 }

@@ -3,12 +3,14 @@
 
 #include <errno.h>
 #include <process_inventory.h>
+#include "detached_daemon_start_policy.h"
 
 #define OPENVPN_START_ROLLBACK_CONFIRM_SCANS 2
 #define OPENVPN_START_ROLLBACK_CONFIRM_WAIT_SECONDS 1
 
 typedef enum process_presence (*openvpn_start_rollback_scan_fn)(
 	void *context, int *scan_error);
+typedef int (*openvpn_start_rollback_stop_fn)(void *context);
 typedef int (*openvpn_start_rollback_wait_fn)(void *context,
 					      unsigned int seconds);
 
@@ -66,6 +68,52 @@ openvpn_start_rollback_confirm_absent_with_ops(
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	return PROCESS_PRESENCE_ABSENT;
+}
+
+#define OPENVPN_START_ROLLBACK_GRACE_WAIT_SECONDS 1U
+#define OPENVPN_START_ROLLBACK_GRACE_ATTEMPTS 3U
+
+/*
+ * Before daemon launch, rollback only confirms absence. After launch was
+ * attempted, stop the exact role PID-file identity and watch for a late child.
+ */
+static inline enum process_presence
+openvpn_start_rollback_reconcile_with_ops(
+	int daemon_launch_attempted, int start_status, int start_errno,
+	openvpn_start_rollback_stop_fn stop,
+	openvpn_start_rollback_scan_fn scan,
+	openvpn_start_rollback_wait_fn wait,
+	void *context, int *stop_status_out, int *scan_error_out)
+{
+	int stop_status = 0, scan_error = 0;
+	enum process_presence process_state;
+
+	if (stop_status_out)
+		*stop_status_out = 0;
+	if (scan_error_out)
+		*scan_error_out = 0;
+	if (daemon_launch_attempted != 0 && daemon_launch_attempted != 1) {
+		errno = EINVAL;
+		if (scan_error_out)
+			*scan_error_out = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (!daemon_launch_attempted) {
+		process_state = openvpn_start_rollback_confirm_absent_with_ops(
+			scan, wait, context, &scan_error);
+	} else {
+		process_state = PROCESS_PRESENCE_UNKNOWN;
+		(void)detached_daemon_start_rollback_with_grace_ops(
+			start_status, start_errno, stop, scan, wait, context,
+			OPENVPN_START_ROLLBACK_GRACE_WAIT_SECONDS,
+			OPENVPN_START_ROLLBACK_GRACE_ATTEMPTS,
+			&stop_status, &process_state, &scan_error);
+	}
+	if (stop_status_out)
+		*stop_status_out = stop_status;
+	if (scan_error_out)
+		*scan_error_out = scan_error;
+	return process_state;
 }
 
 /* Both conditions are mandatory: never remove pre-existing resources, and

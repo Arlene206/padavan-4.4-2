@@ -137,13 +137,23 @@ ordered(client_start, [
 assert "symlink(\"/sbin/rc\", vpnc_scr)" not in client_start
 rollback_fn = body(source, "static int\nopenvpn_start_rollback_failed")
 ordered(rollback_fn, [
-    "openvpn_start_rollback_presence(NULL, &scan_error)",
+    "openvpn_start_rollback_reconcile_with_ops(",
+    "daemon_launch_attempted",
     "openvpn_start_rollback_cleanup_owned(process_state,",
     "openvpn_script_link_remove_created(script_path,",
     "if (process_state != PROCESS_PRESENCE_ABSENT)",
-], "OpenVPN callback cleanup requires confirmed process absence and resource ownership")
-assert "OPENVPN_START_ROLLBACK_CONFIRM_SCANS 2" in rollback_policy
-assert "test_two_absent_scans_are_required" in rollback_test
+], "OpenVPN callback cleanup requires launch-scoped rollback, confirmed process absence and resource ownership")
+rollback_stop = body(source, "static int\nopenvpn_start_rollback_stop")
+assert "openvpn_stop_pidfile_process(pidfile)" in rollback_stop
+assert "SERVER_PID_FILE" in rollback_stop and "CLIENT_PID_FILE" in rollback_stop
+assert "SERVER_PID_FILE, 1," in server_start and "SERVER_PID_FILE, 0," in server_start
+assert "CLIENT_PID_FILE, 1," in client_start and "CLIENT_PID_FILE, 0," in client_start
+assert "openvpn_start_rollback_reconcile_with_ops" in rollback_policy
+assert "detached_daemon_start_rollback_with_grace_ops" in rollback_policy
+assert "OPENVPN_START_ROLLBACK_GRACE_ATTEMPTS 3U" in rollback_policy
+assert "test_started_daemon_rollback_stops_late_child" in rollback_test
+assert "test_unstarted_daemon_rollback_never_stops_process" in rollback_test
+assert "test_openvpn_rollback_unknown_and_wait_errors_fail_closed" in rollback_test
 assert "test_second_running_scan_revokes_absence_confirmation" in rollback_test
 
 

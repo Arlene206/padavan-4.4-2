@@ -6,7 +6,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; default branch: `main`.
-- Main immediately before this handoff checkpoint: `870b1bf4d3552851386beb0babe33c197037c51f` (USB storage hotplug checker follow-up passed on this exact SHA; next source slice closes a confirmed PPPD late-child rollback gap).
+- Main immediately before this handoff checkpoint: `e5ab77af571c3119ca0f2c285a70d9b8a802e201` (PPPD grace exact-head test passed; next independent task addresses OpenVPN launched-daemon rollback).
 - Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update or force-push it.
 - This session created the following atomic commits on main: `3b39e8f991c86950845ebcc1772d82b342fc8d3d`, `03b0ad45bf270dece63cb45d128067321e36d4c7`, `df472da615b5abf8ef2f9aa91074bb3b4f6ef77d`, `d2fa178df32564a5dac9fcbec5df9d0b9f94c5e0`, `355605d80c1aa2198ec1ab79178627397b1163fd`, `0b364255830018454e4723dd13fc49b25b98c0c3`, `d4230f8d08f19370c09aae6eb8f13f63dca36e36`, `19f4deb29dde101601040e670a7b399c76927071`, `1e863b061faf15cbe45ba8019c42998399ca313b`, `67e57b36a73daab557ee95d1210ef64d8543a274`, `bab1394b07f518751e1943eb9679749e0beeb46b`, `5a57f22211073316c6ddf979681a38a9ba3518e5`, `ecf2caf1c5f6cb2a52f200c72b31aeeff3c99a04`, and `42329195f3e04f049987da5b564e0c3adcc8fa21`, `4103d762527d82d648ba0a5b9f5c464f05481749`, and `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
 - Concurrent commits also landed on main, including wireless restart rollback source/contract work; always re-read main before the next write.
@@ -63,19 +63,13 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-Current production-source baseline: `8ab27ec0a003be7ee38f03313760b7000664aba0`; latest main before the PPPD slice is `870b1bf4d3552851386beb0babe33c197037c51f`.
+Production baseline before this slice: `8ab27ec0a003be7ee38f03313760b7000664aba0`; main parent: `e5ab77af571c3119ca0f2c285a70d9b8a802e201`.
 
-The PPPD client startup rollback now uses the shared three-pass detached-daemon grace policy. Previously, `vpn_client_pppd_start_policy_wait_for_identity_with_rollback()` invoked one cleanup callback; that callback used `kill_services_with_pidfiles()`. The PID-file stop transaction captures only the identities that exist during its preflight. If the file and process are absent then, its empty target list returns STOPPED without a timed wait, so a detached `pppd` publishing `/var/run/ppp-vpnc.pid` afterward could survive. The replacement callback retains the VPN lifecycle lock and exact PID-file identity check, then performs three one-second PID-file identity scans and repeats the stop if a late process appears. UNKNOWN and wait failures remain fail-closed, while the original readiness failure status/errno remain authoritative.
+The PPPD client failed-start callback now uses the shared three-pass detached-daemon grace policy. Exact-head VPN client run #51859621299 PASS on `e5ab77a`, including GNU89/`-Werror`/ASan/UBSan cases for late PID-file publication, sticky UNKNOWN and interrupted wait. XY-C1 Firmware Validation #51859621175 was IN_PROGRESS at the last observation; no L3 result is claimed.
 
-The new GNU89 regression covers a late PPPD identity appearing after initial ABSENT (it must be stopped on the second stop), an UNKNOWN grace sample followed by ABSENT (it must remain UNKNOWN), and an interrupted grace wait (it must remain UNKNOWN). The existing VPN client workflow retains the xl2tpd attach test and adds PPPD grace compilation/execution plus production callback source-contract checks.
+Current independent change: OpenVPN startup rollback previously used only two full-inventory ABSENT samples, one second apart, and did not stop a child that appeared after the last sample. The new policy preserves the two-snapshot no-stop path before daemon launch. After `_eval` is attempted, it stops only the exact server/client writepid identity using existing PID/start-time/argv validation, then applies the shared one-second/three-pass grace across complete OpenVPN inventory. Late RUNNING samples trigger another role-scoped stop; UNKNOWN or wait failure remains fail-closed, so owned resources are removed only after confirmed absence.
 
-Most recent observed validation before this slice:
-- USB storage hotplug umbrella #51859065694 PASS on exact main SHA `870b1bf4d3552851386beb0babe33c197037c51f`.
-- Samba share configuration #51858620872 PASS on exact SHA `0744a83d47991bec9d6c6381f9bae9d82abc3a94`.
-- Storage app checked-enable #51858164157 PASS on source SHA `8ab27ec`; this is earlier-source evidence only.
-- XY-C1 Firmware Validation #51859065752 was IN_PROGRESS on exact `870b1bf` at the last poll. No current-slice L3 result is claimed.
-- Physical-router L4 remains NOT VERIFIED.
-
+Regression coverage now includes late-child second-stop, pre-launch no-stop, sticky UNKNOWN and interrupted wait. Both OpenVPN source-contract checkers and the client-secret workflow dependencies are updated. L4 physical-router validation remains NOT VERIFIED. L3 requires Build XY-C1, TRX verification and artifact upload on the exact production SHA.
 
 ## Exact-SHA verification
 
@@ -156,10 +150,10 @@ Most recent observed validation before this slice:
 
 ## Exact first action for the next GPT
 
-1. Inspect push Actions for the exact new main SHA. Require both VPN client PPPD grace regression and the existing xl2tpd attach checks to PASS on that SHA; inspect failures rather than weakening assertions. Check the corresponding XY-C1 Build/TRX/upload steps separately.
-2. If VPN tests or the source contract fail, fix the first causal issue while preserving late-child second-stop, sticky UNKNOWN and wait-error fail-closed coverage.
-3. Continue the detached-daemon rollback audit only after exact-head VPN checks complete. Do not reopen DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage apps, Samba/nmbd, or PPPD.
-4. Keep MIPS/uClibc Build, TRX verification and artifact upload tied to one exact production SHA. L4 remains NOT VERIFIED until physical-router evidence exists.
+1. Inspect push Actions on the exact new main SHA. Require OpenVPN client-secret and VPN server lifecycle workflows to PASS, especially the new rollback adapter tests and source contracts. Inspect the first failing step/log if either fails.
+2. Check XY-C1 on that same exact SHA. L3 requires Build XY-C1, TRX verification and artifact upload to complete successfully in that run.
+3. Continue auditing another independent failed-start path only after exact-head OpenVPN CI is green. Do not reopen completed DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage, Samba/nmbd or PPPD paths.
+4. L4 remains NOT VERIFIED until physical-router tests are performed and recorded.
 
 ## Mandatory handoff checkpoint
 

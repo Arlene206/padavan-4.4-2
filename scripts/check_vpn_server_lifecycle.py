@@ -2260,7 +2260,8 @@ for signature,label in (("int\nstart_openvpn_server(void)","server"),
 
 rollback_fn=body(openvpn,"static int\nopenvpn_start_rollback_failed")
 ordered(rollback_fn, [
-    "openvpn_start_rollback_presence(NULL, &scan_error)",
+    "openvpn_start_rollback_reconcile_with_ops(",
+    "daemon_launch_attempted",
     "openvpn_start_rollback_cleanup_owned(process_state,",
     "openvpn_tunif_stop(ifname)",
     "openvpn_tapif_stop(ifname)",
@@ -2915,7 +2916,10 @@ for token in ("OPENVPN_START_ROLLBACK_CONFIRM_SCANS 2",
               "errno = EIO"):
     require(token in openvpn_rollback_policy,
             f"OpenVPN rollback policy missing fail-closed rule {token}")
-for token in ("test_two_absent_scans_are_required",
+for token in ("test_started_daemon_rollback_stops_late_child",
+              "test_unstarted_daemon_rollback_never_stops_process",
+              "test_openvpn_rollback_unknown_and_wait_errors_fail_closed",
+              "test_two_absent_scans_are_required",
               "test_second_running_scan_revokes_absence_confirmation",
               "test_unknown_inventory_propagates_error",
               "test_invalid_inventory_state_fails_closed",
@@ -2932,6 +2936,16 @@ rollback_scan = body(vpn_openvpn,
 require('process_inventory_scan("openvpn", &snapshot)' in rollback_scan and
         "process_snapshot_release(&snapshot)" in rollback_scan,
         "OpenVPN rollback must use and release a complete process inventory")
+openvpn_rollback_stop = body(vpn_openvpn,
+    "static int\nopenvpn_start_rollback_stop")
+require("openvpn_stop_pidfile_process(pidfile)" in openvpn_rollback_stop and
+        "SERVER_PID_FILE" in openvpn_rollback_stop and
+        "CLIENT_PID_FILE" in openvpn_rollback_stop,
+        "OpenVPN rollback must stop only a validated role PID file")
+require("openvpn_start_rollback_reconcile_with_ops" in openvpn_rollback_policy and
+        "detached_daemon_start_rollback_with_grace_ops" in openvpn_rollback_policy and
+        "OPENVPN_START_ROLLBACK_GRACE_ATTEMPTS 3U" in openvpn_rollback_policy,
+        "launched OpenVPN failures must use bounded detached-daemon grace")
 rollback_presence = body(vpn_openvpn,
     "static enum process_presence\nopenvpn_start_rollback_presence")
 require("openvpn_start_rollback_confirm_absent_with_ops" in rollback_presence,
@@ -2939,7 +2953,8 @@ require("openvpn_start_rollback_confirm_absent_with_ops" in rollback_presence,
 rollback_fn = body(vpn_openvpn,
     "static int\nopenvpn_start_rollback_failed")
 ordered(rollback_fn, [
-    "openvpn_start_rollback_presence(NULL, &scan_error)",
+    "openvpn_start_rollback_reconcile_with_ops(",
+    "daemon_launch_attempted",
     "openvpn_start_rollback_cleanup_owned(process_state,",
     "openvpn_tunif_stop(ifname)",
     "openvpn_tapif_stop(ifname)",

@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "openvpn_start_rollback_policy.h"
+#include <string.h>
 
 struct fake_inventory {
 	enum process_presence states[2];
@@ -44,6 +45,170 @@ fake_wait(void *context, unsigned int seconds)
 		return fake->wait_status;
 	}
 	return 0;
+}
+
+#define OPENVPN_GRACE_TEST_STATES 5U
+#define OPENVPN_GRACE_TEST_ATTEMPTS 3U
+
+struct openvpn_grace_fixture {
+	enum process_presence states[OPENVPN_GRACE_TEST_STATES];
+	int scan_errors[OPENVPN_GRACE_TEST_STATES];
+	unsigned int scan_calls;
+	unsigned int stop_calls;
+	unsigned int wait_calls;
+	unsigned int wait_seconds[OPENVPN_GRACE_TEST_ATTEMPTS];
+	int wait_status;
+	int wait_errno;
+};
+
+static int
+openvpn_grace_fake_stop(void *opaque)
+{
+	struct openvpn_grace_fixture *fixture =
+		(struct openvpn_grace_fixture *)opaque;
+
+	fixture->stop_calls++;
+	return 0;
+}
+
+static enum process_presence
+openvpn_grace_fake_scan(void *opaque, int *scan_error)
+{
+	struct openvpn_grace_fixture *fixture =
+		(struct openvpn_grace_fixture *)opaque;
+	unsigned int index = fixture->scan_calls++;
+	enum process_presence state;
+
+	if (index >= OPENVPN_GRACE_TEST_STATES) {
+		if (scan_error)
+			*scan_error = EOVERFLOW;
+		errno = EOVERFLOW;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	state = fixture->states[index];
+	if (scan_error)
+		*scan_error = fixture->scan_errors[index];
+	if (state == PROCESS_PRESENCE_UNKNOWN &&
+	    fixture->scan_errors[index] > 0)
+		errno = fixture->scan_errors[index];
+	return state;
+}
+
+static int
+openvpn_grace_fake_wait(void *opaque, unsigned int seconds)
+{
+	struct openvpn_grace_fixture *fixture =
+		(struct openvpn_grace_fixture *)opaque;
+	unsigned int index = fixture->wait_calls++;
+
+	if (index < OPENVPN_GRACE_TEST_ATTEMPTS)
+		fixture->wait_seconds[index] = seconds;
+	if (seconds != OPENVPN_START_ROLLBACK_GRACE_WAIT_SECONDS) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (fixture->wait_status != 0) {
+		errno = fixture->wait_errno;
+		return fixture->wait_status;
+	}
+	return 0;
+}
+
+static void
+test_started_daemon_rollback_stops_late_child(void)
+{
+	struct openvpn_grace_fixture fixture;
+	enum process_presence state;
+	int stop_status = -1, scan_error = -1;
+	unsigned int i;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[1] = PROCESS_PRESENCE_RUNNING;
+	fixture.states[2] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[3] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[4] = PROCESS_PRESENCE_ABSENT;
+	errno = 0;
+	state = openvpn_start_rollback_reconcile_with_ops(
+		1, -1, ETIMEDOUT, openvpn_grace_fake_stop,
+		openvpn_grace_fake_scan, openvpn_grace_fake_wait,
+		&fixture, &stop_status, &scan_error);
+	assert(state == PROCESS_PRESENCE_ABSENT);
+	assert(fixture.stop_calls == 2U);
+	assert(fixture.scan_calls == OPENVPN_GRACE_TEST_STATES);
+	assert(fixture.wait_calls == OPENVPN_START_ROLLBACK_GRACE_ATTEMPTS);
+	for (i = 0; i < OPENVPN_START_ROLLBACK_GRACE_ATTEMPTS; i++)
+		assert(fixture.wait_seconds[i] == 1U);
+	assert(stop_status == 0);
+	assert(scan_error == 0);
+	assert(errno == ETIMEDOUT);
+}
+
+static void
+test_unstarted_daemon_rollback_never_stops_process(void)
+{
+	struct openvpn_grace_fixture fixture;
+	enum process_presence state;
+	int stop_status = -1, scan_error = -1;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[1] = PROCESS_PRESENCE_ABSENT;
+	errno = 0;
+	state = openvpn_start_rollback_reconcile_with_ops(
+		0, -1, ETIMEDOUT, openvpn_grace_fake_stop,
+		openvpn_grace_fake_scan, openvpn_grace_fake_wait,
+		&fixture, &stop_status, &scan_error);
+	assert(state == PROCESS_PRESENCE_ABSENT);
+	assert(fixture.stop_calls == 0U);
+	assert(fixture.scan_calls == 2U);
+	assert(fixture.wait_calls == 1U);
+	assert(stop_status == 0);
+	assert(scan_error == 0);
+}
+
+static void
+test_openvpn_rollback_unknown_and_wait_errors_fail_closed(void)
+{
+	struct openvpn_grace_fixture fixture;
+	enum process_presence state;
+	int stop_status = -1, scan_error = -1;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[1] = PROCESS_PRESENCE_UNKNOWN;
+	fixture.scan_errors[1] = EACCES;
+	fixture.states[2] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[3] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[4] = PROCESS_PRESENCE_ABSENT;
+	errno = 0;
+	state = openvpn_start_rollback_reconcile_with_ops(
+		1, -1, ETIMEDOUT, openvpn_grace_fake_stop,
+		openvpn_grace_fake_scan, openvpn_grace_fake_wait,
+		&fixture, &stop_status, &scan_error);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EACCES);
+	assert(fixture.stop_calls == 1U);
+	assert(fixture.wait_calls == OPENVPN_START_ROLLBACK_GRACE_ATTEMPTS);
+	assert(errno == ETIMEDOUT);
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.wait_status = -1;
+	fixture.wait_errno = EINTR;
+	stop_status = -1;
+	scan_error = -1;
+	errno = 0;
+	state = openvpn_start_rollback_reconcile_with_ops(
+		1, -1, ETIMEDOUT, openvpn_grace_fake_stop,
+		openvpn_grace_fake_scan, openvpn_grace_fake_wait,
+		&fixture, &stop_status, &scan_error);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EINTR);
+	assert(fixture.stop_calls == 1U);
+	assert(fixture.wait_calls == 1U);
+	assert(fixture.scan_calls == 1U);
+	assert(errno == ETIMEDOUT);
 }
 
 static void
@@ -179,6 +344,9 @@ test_cleanup_requires_absence_and_ownership(void)
 int
 main(void)
 {
+	test_started_daemon_rollback_stops_late_child();
+	test_unstarted_daemon_rollback_never_stops_process();
+	test_openvpn_rollback_unknown_and_wait_errors_fail_closed();
 	test_two_absent_scans_are_required();
 	test_running_process_preserves_resources();
 	test_second_running_scan_revokes_absence_confirmation();
