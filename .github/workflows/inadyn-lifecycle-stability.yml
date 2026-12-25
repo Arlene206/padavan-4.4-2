@@ -12,6 +12,8 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/inadyn_daemon_policy.h"
       - "trunk/user/rc/src/service_lifecycle_policy.h"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
+      - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
       - "trunk/user/rc/src/ddns_enabled_policy.h"
       - "trunk/user/rc/src/ddns_restart_policy.h"
       - "trunk/user/rc/src/tests/ddns_restart_policy.c"
@@ -33,6 +35,8 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/inadyn_daemon_policy.h"
       - "trunk/user/rc/src/service_lifecycle_policy.h"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
+      - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
       - "trunk/user/rc/src/ddns_enabled_policy.h"
       - "trunk/user/rc/src/ddns_restart_policy.h"
       - "trunk/user/rc/src/tests/ddns_restart_policy.c"
@@ -87,5 +91,14 @@ jobs:
             trunk/user/rc/src/tests/ddns_restart_policy.c \
             -o "$RUNNER_TEMP/ddns-restart-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/ddns-restart-policy"
+      - name: Compile and run detached-daemon late-child rollback regression (GNU89, ASan, UBSan)
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/detached_daemon_start_policy.c \
+            -o "$RUNNER_TEMP/inadyn-rollback-grace"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/inadyn-rollback-grace"
       - name: Verify Inadyn production integration
         run: python3 scripts/check_inadyn_lifecycle.py

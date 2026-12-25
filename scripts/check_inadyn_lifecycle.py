@@ -7,6 +7,8 @@ source = (root / "trunk/user/rc/src/services_ex.c").read_text()
 header = (root / "trunk/user/rc/src/rc.h").read_text()
 policy = (root / "trunk/user/rc/src/inadyn_daemon_policy.h").read_text()
 test = (root / "trunk/user/rc/src/tests/inadyn_daemon_policy.c").read_text()
+rollback_policy = (root / "trunk/user/rc/src/detached_daemon_start_policy.h").read_text()
+rollback_test = (root / "trunk/user/rc/src/tests/detached_daemon_start_policy.c").read_text()
 lock_header = (root / "trunk/user/rc/src/inadyn_lifecycle_lock.h").read_text()
 lock_test = (root / "trunk/user/rc/src/tests/inadyn_lifecycle_lock.c").read_text()
 workflow = (root / ".github/workflows/inadyn-lifecycle-stability.yml").read_text()
@@ -315,13 +317,31 @@ assert 'inadyn_rollback_failed_start(\n\t\t\tlaunch_status, start_errno, "launch
 assert 'inadyn_rollback_failed_start(\n\t\t\tstart_status, start_errno, "startup confirmation",\n\t\t\tprevious_running, verbose_idx, &config_snapshot)' in start
 assert start.index("inadyn_confirm_started(launch_status)") < start.index("inadyn_rollback_failed_start(\n\t\t\tstart_status")
 rollback = body("inadyn_rollback_failed_start(int start_status, int start_errno,")
-assert "stop_status = stop_ddns_locked();" in rollback
-assert "presence = inadyn_process_presence(&scan_error);" in rollback
+rollback_stop = body("inadyn_rollback_stop(void *context)")
+rollback_scan = body("inadyn_rollback_scan(void *context, int *scan_error)")
+rollback_wait = body("inadyn_rollback_wait(void *context, unsigned int seconds)")
+assert "return stop_ddns_locked();" in rollback_stop
+assert "return inadyn_process_presence(scan_error);" in rollback_scan
+assert "service_wait_seconds(seconds)" in rollback_wait
+assert "errno = wait_errno;" in rollback_wait
+grace_call = rollback.index("detached_daemon_start_rollback_with_grace_ops(")
+grace_stop = rollback.index("inadyn_rollback_stop", grace_call)
+grace_scan = rollback.index("inadyn_rollback_scan", grace_call)
+grace_wait = rollback.index("inadyn_rollback_wait", grace_call)
+assert grace_stop < grace_scan < grace_wait
+assert "NULL, 1U, 3U," in rollback[grace_call:]
 assert "inadyn_failed_start_may_leave_daemon(presence)" in rollback
 assert "errno = start_errno > 0 ? start_errno : EIO;" in rollback
-assert rollback.index("stop_ddns_locked()") < rollback.index("inadyn_process_presence(&scan_error)")
-assert rollback.index("inadyn_process_presence(&scan_error)") < rollback.index("inadyn_failed_start_may_leave_daemon")
+assert grace_call < rollback.index("inadyn_failed_start_may_leave_daemon")
 assert rollback.index("inadyn_failed_start_may_leave_daemon") < rollback.index("errno = start_errno > 0")
+assert "detached_daemon_start_rollback_with_grace_ops(" in rollback_policy
+for case in (
+    "test_late_child_after_initial_rollback_is_stopped",
+    "test_rollback_grace_requires_absence_to_remain_stable",
+    "test_rollback_grace_unknown_or_wait_error_never_confirms_absence",
+    "test_rollback_initial_unknown_then_absent_remains_unknown",
+):
+    assert case in rollback_test
 assert "inadyn_failed_start_may_leave_daemon(enum process_presence state)" in policy
 assert "return state != PROCESS_PRESENCE_ABSENT;" in policy
 assert "test_failed_start_may_leave_daemon" in test

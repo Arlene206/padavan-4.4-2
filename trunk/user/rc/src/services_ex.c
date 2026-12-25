@@ -5081,6 +5081,36 @@ inadyn_restore_previous_instance(int previous_running, int verbose_idx)
  * preserved for rc's caller.
  */
 static int
+inadyn_rollback_stop(void *context)
+{
+	(void)context;
+	return stop_ddns_locked();
+}
+
+static enum process_presence
+inadyn_rollback_scan(void *context, int *scan_error)
+{
+	(void)context;
+	return inadyn_process_presence(scan_error);
+}
+
+static int
+inadyn_rollback_wait(void *context, unsigned int seconds)
+{
+	int wait_errno;
+
+	(void)context;
+	if (service_wait_seconds(seconds) == 0)
+		return 0;
+	wait_errno = errno > 0 ? errno : EIO;
+	logmessage(LOGNAME,
+		   "Inadyn failed-start rollback grace wait failed (errno=%d)",
+		   wait_errno);
+	errno = wait_errno;
+	return -1;
+}
+
+static int
 inadyn_rollback_failed_start(int start_status, int start_errno,
 			     const char *operation, int previous_running,
 			     int verbose_idx,
@@ -5091,8 +5121,16 @@ inadyn_rollback_failed_start(int start_status, int start_errno,
 	int restore_status;
 	enum process_presence presence;
 
-	stop_status = stop_ddns_locked();
-	presence = inadyn_process_presence(&scan_error);
+	/*
+	 * Inadyn daemonizes after its launcher exits. A child can become visible
+	 * after the first stop and ABSENT sample, so keep the lifecycle lock while
+	 * retrying stop/scan through the shared bounded grace window. Config and
+	 * previous-instance rollback are safe only after stable confirmed absence.
+	 */
+	(void)detached_daemon_start_rollback_with_grace_ops(
+		start_status, start_errno, inadyn_rollback_stop,
+		inadyn_rollback_scan, inadyn_rollback_wait, NULL, 1U, 3U,
+		&stop_status, &presence, &scan_error);
 	if (inadyn_failed_start_may_leave_daemon(presence)) {
 		logmessage(LOGNAME,
 			   "Inadyn may remain active after failed %s (start_status=%d, rollback_status=%d, state=%d, scan_error=%d); preserving current config",
