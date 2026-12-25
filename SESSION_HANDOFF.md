@@ -136,13 +136,13 @@ No product C source changed in this checker-only commit.
 
 ## Exact first action for the next GPT
 
-1. Start from live main `4a26b258f6b70cb22a84b03d79ee01ef42690347`. Do not repeat the static-route teardown investigation or redo its completed regression checks.
+1. Start from the current live `main` HEAD. This handoff checkpoint is a docs-only descendant of source commit `4a26b258f6b70cb22a84b03d79ee01ef42690347`; do not repeat the static-route teardown investigation or redo its completed regression checks.
 2. Continue independent P1 network/router-state work, prioritizing the existing route-table recognition and multi-WAN cleanup path. Select a distinct caller-backed defect and add a focused regression before changing code.
 3. On each new logical change, create one complete tree/commit and update main only with `force=false` plus the expected current SHA. Check Actions for that exact SHA; while runs are pending, continue independent work.
 
 ## Latest continuation checkpoint — 2026-12-25
 
-- Live main: `4a26b258f6b70cb22a84b03d79ee01ef42690347`.
+- Source-code commit immediately before this handoff-only checkpoint: `4a26b258f6b70cb22a84b03d79ee01ef42690347`; the current `main` HEAD is its docs-only descendant carrying this updated handoff. No further source files changed in the documentation checkpoint.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; no backup ref was written.
 - Fixed static IPv4 route teardown in `trunk/user/rc/src/net.c`: `control_static_routes()` now normalizes `route_del()` results through the existing `route_status_idempotent_delete()`, so an already-absent route (`ESRCH`) is a successful cleanup while real errors remain visible.
 - Added `scripts/check_static_route_delete_idempotence.py` and wired it into both push and pull-request path filters and the `wan-route-status` workflow. The checker verifies the caller integration and the existing policy tests for `ESRCH` success and `EIO` preservation.
