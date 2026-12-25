@@ -1,3 +1,10 @@
+## 2026-12-25 rolling-window rotation — part-081
+
+- [part-081.md](2026/12/part-081.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-24 — Revalidate process generation after PID-file I/O before signaling** through **2026-12-24 — Correct IPv4/IPv6 filter source assertion syntax**; 114760 UTF-8 bytes; Git blob `7dd45bb1d8a982e1c9c1f286c3aa40ed836944b1`.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `e351314663af9b19a4184aa443f5b12fae29886e`). The oldest 100 complete records are archived without rewriting; the newest 20 remain at the root.
+
+| `docs/dev-log/2026/12/part-081.md` | 100 | 2026-12-24 — Revalidate process generation after PID-file I/O before signaling → 2026-12-24 — Correct IPv4/IPv6 filter source assertion syntax | 114760 | `7dd45bb1d8a982e1c9c1f286c3aa40ed836944b1` |
+
 ## 2026-12-25 rolling-window rotation
 
 - [part-080.md](2026/12/part-080.md) — 102 complete records preserved verbatim in chronological order, from **2026-12-23 — Synchronize PEER metadata source harnesses** through **2026-12-24 — Align Samba stable-sample timeout with inter-attempt delays**; 112442 UTF-8 bytes; Git blob `2b6c7b1840760a79715f043144861b8b087f8ee4`.
