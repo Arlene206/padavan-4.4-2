@@ -1657,7 +1657,7 @@ iptv_restart_stop = iptv_restart.index("iptv_proxy_restart_stop_after_preflight(
 iptv_restart_launch = iptv_restart.index("start_udpxy_locked(wan_ifname)")
 assert iptv_restart_preflight < iptv_restart_stop < iptv_restart_launch
 iptv_ap_restart = compact(body(NET_SOURCE, "restart_iptv_locked(int is_ap_mode)"))
-iptv_ap_preflight = iptv_ap_restart.index("bridge_readiness_status = iptv_proxy_bridge_start_status(", iptv_ap_restart.index("stop_status ="))
+iptv_ap_preflight = iptv_ap_restart.index("bridge_readiness_status = iptv_proxy_bridge_start_status(")
 iptv_ap_stop = iptv_ap_restart.index("iptv_proxy_restart_stop_after_preflight(", iptv_ap_preflight)
 iptv_ap_launch = iptv_ap_restart.index("start_udpxy_locked(IFNAME_BR)", iptv_ap_stop)
 assert iptv_ap_preflight < iptv_ap_stop < iptv_ap_launch

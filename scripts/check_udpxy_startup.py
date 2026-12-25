@@ -129,6 +129,7 @@ assert "detached_daemon_start_rollback_with_ops(" in rollback
 assert "PROCESS_PRESENCE_ABSENT" in rollback
 igmpproxy_start = function_body(net, "start_igmpproxy_with_settings_locked(char *wan_ifname,")
 igmpproxy_start_wrapper = function_body(net, "start_igmpproxy_locked(char *wan_ifname)")
+iptv_stop_adapter = function_body(net, "iptv_proxy_stop_request_run(void *context)")
 xupnpd_start = function_body(net, "start_xupnpd_locked(char *wan_ifname)")
 
 assert "iptv_proxy_rollback_failed_start(" in startup
@@ -156,9 +157,10 @@ igmp_ifname_validation = igmpproxy_start_compact.index(
 )
 igmp_ifname_binding = igmpproxy_start_compact.index("wan_ifname = validated_wan_ifname")
 igmp_vlan_probe = igmpproxy_start_compact.index("inspect_vlan_iface(settings->viptv_ifname, &vlan_exists)")
-igmp_proxy_stop = igmpproxy_start_compact.index("stop_igmpproxy_with_viptv_locked(")
+igmp_proxy_stop = igmpproxy_start_compact.index("iptv_proxy_restart_stop_after_preflight(")
 igmp_config_publish = igmpproxy_start_compact.index("igmpproxy_config_publish( igmpproxy_conf, &config_values, &retained_config_path, &config_cleanup_status)")
 assert igmp_ifname_validation < igmp_ifname_binding < igmp_vlan_probe < igmp_proxy_stop < igmp_config_publish
+assert "stop_igmpproxy_with_viptv_locked(" in iptv_stop_adapter
 assert "config_values.upstream_interface = wan_ifname;" in igmpproxy_start_compact
 assert "recovery file retained at %s" in igmpproxy_start
 assert "free(retained_config_path);" in igmpproxy_start
@@ -167,7 +169,7 @@ igmp_bridge_gate = igmpproxy_start_compact.index(
     "iptv_proxy_bridge_start_status( bridge_config_status, lan_interface_readiness_status())"
 )
 igmp_listener_start = igmpproxy_start_compact.index("start_udpxy_locked(wan_ifname)")
-assert igmp_proxy_stop < igmp_bridge_gate < igmp_listener_start
+assert igmp_bridge_gate < igmp_proxy_stop < igmp_listener_start
 igmp_signature_start = net.index(
     "start_igmpproxy_with_settings_locked(char *wan_ifname,"
 )

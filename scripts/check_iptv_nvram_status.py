@@ -136,26 +136,29 @@ start_proxies_launch = start_proxies_compact.index("start_udpxy_locked(wan_ifnam
 require(start_proxies_gate < start_proxies_launch and
         'returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status,"startIPTVproxyset")' in start_proxies_compact,
         "AP boot proxy startup must verify br0 readiness before launching bridge-bound listeners")
+stop_adapter = body("iptv_proxy_stop_request_run(void *context)")
 require("settings->enabled" in start_internal and
         "settings->altnet" in start_internal and
         "settings->quickleave" in start_internal and
-        "stop_igmpproxy_with_viptv_locked(" in start_internal and
-        "nvram_" not in start_internal,
-        "proxy start side effects must not perform additional NVRAM reads")
+        "iptv_proxy_restart_stop_after_preflight(" in start_internal and
+        "iptv_proxy_stop_request_run" in start_internal and
+        "nvram_" not in start_internal and
+        "stop_igmpproxy_with_viptv_locked(" in stop_adapter,
+        "proxy restart must reuse the captured VLAN identity without additional NVRAM reads")
 start_internal_compact = "".join(start_internal.split())
-internal_stop = start_internal_compact.index("stop_igmpproxy_with_viptv_locked(")
 internal_bridge_gate = start_internal_compact.index(
     "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())"
 )
+internal_stop = start_internal_compact.index("iptv_proxy_restart_stop_after_preflight(")
 internal_listener = start_internal_compact.index("start_udpxy_locked(wan_ifname)")
 internal_header_start = SOURCE.index("start_igmpproxy_with_settings_locked(char *wan_ifname,")
 internal_header_end = SOURCE.index("{", internal_header_start)
 internal_header = "".join(SOURCE[internal_header_start:internal_header_end].split())
-require(internal_stop < internal_bridge_gate < internal_listener and
+require(internal_bridge_gate < internal_stop < internal_listener and
         "intbridge_config_status" in internal_header,
-        "IGMP restart must stop old listeners, then gate replacement listeners on bridge/config readiness")
-require("proxy restart aborted because LAN bridge readiness is not confirmed" in start_internal,
-        "IGMP readiness failures must be logged and propagated")
+        "IGMP restart must confirm bridge/config readiness before stopping old listeners or starting replacements")
+require("proxy restart aborted before stop because LAN bridge readiness is not confirmed" in start_internal,
+        "IGMP readiness failures must preserve existing listeners, log and propagate the failure")
 start_internal_compact = "".join(start_internal.split())
 require('#include "igmpproxy_config_file.h"' in SOURCE and
         "igmpproxy_config_publish(igmpproxy_conf,&config_values,&retained_config_path,&config_cleanup_status)" in start_internal_compact and
@@ -195,9 +198,9 @@ start_internal_compact = "".join(start_internal.split())
 start_vlan_probe = "inspect_vlan_iface(settings->viptv_ifname,&vlan_exists)"
 require(start_vlan_probe in start_internal_compact and
         start_internal_compact.index(start_vlan_probe) <
-        start_internal_compact.index("stop_igmpproxy_with_viptv_locked(") <
+        start_internal_compact.index("iptv_proxy_restart_stop_after_preflight(") <
         start_internal_compact.index("start_udpxy_locked(wan_ifname)"),
-        "proxy start must preflight VLAN presence before stop/start side effects")
+        "proxy start must preflight VLAN presence and bridge readiness before stop/start side effects")
 require("if(vlan_status!=0)" in start_internal_compact and
         "returnvlan_status;" in start_internal_compact and
         "is_interface_exist(" not in start_internal,
@@ -231,15 +234,14 @@ require("start_igmpproxy_with_settings_locked(" in restart and
 require("bridge_config_status = config_bridge(is_ap_mode)" in restart and
         "start_igmpproxy_with_settings_locked(wan_ifname,&proxy_settings,bridge_config_status)" in restart_compact,
         "router-mode restart must pass config_bridge status to proxy readiness gate")
-restart_stop = restart_compact.index("stop_igmpproxy_locked(NULL)")
 ap_gate = restart_compact.index(
-    "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())",
-    restart_stop,
+    "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())"
 )
-ap_listener = restart_compact.index("start_udpxy_locked(IFNAME_BR)", ap_gate)
-require(restart_stop < ap_gate < ap_listener and
+restart_stop = restart_compact.index("iptv_proxy_restart_stop_after_preflight(", ap_gate)
+ap_listener = restart_compact.index("start_udpxy_locked(IFNAME_BR)", restart_stop)
+require(ap_gate < restart_stop < ap_listener and
         "returnrc_first_service_start_status(start_status,bridge_readiness_status)" in restart_compact,
-        "AP-mode restart must stop old listeners, then gate replacements on bridge readiness")
+        "AP-mode restart must gate bridge readiness before stopping old listeners or starting replacements")
 
 policy_test = (ROOT / "trunk/user/rc/src/tests/iptv_proxy_nvram_policy.c").read_text()
 for marker in ("test_bridge_dependent_proxy_start_requires_complete_readiness",
@@ -249,7 +251,11 @@ for marker in ("test_bridge_dependent_proxy_start_requires_complete_readiness",
                "test_any_required_read_failure_invalidates_snapshot",
                "test_invalid_altnet_values_fail_closed",
                "test_invalid_boolean_selectors_fail_closed",
-               "test_oversized_values_fail_closed"):
+               "test_oversized_values_fail_closed",
+               "test_existing_proxy_is_preserved_when_bridge_config_fails",
+               "test_existing_proxy_is_preserved_when_live_bridge_is_not_ready",
+               "test_existing_proxy_stops_only_after_successful_bridge_preflight",
+               "test_proxy_stop_policy_rejects_missing_operation"):
     require(marker in policy_test, "IPTV snapshot regression is missing: " + marker)
 require('"239.0.0.0/9"' in policy_test and
         'assert(igmpproxy_config_altnet_token("192.0.2.1/9"));' in IGMP_CONFIG_TEST,
