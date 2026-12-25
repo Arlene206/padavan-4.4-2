@@ -1,3 +1,11 @@
+## 2026-12-25 — Use bounded rollback after HTTPD firewall refresh failure
+
+- A final caller-path review found that `start_httpd_locked()` still used a one-shot stop plus one immediate inventory scan when firewall refresh failed after an HTTPD listener had been confirmed RUNNING. A detached/reappearing listener could be missed after that scan, unlike the newly hardened launcher/readiness/state-publication failures.
+- Generalized `httpd_start_failure_recover()` to preserve a generic primary failure status/errno and reused it for firewall refresh failure. The existing firewall failure gate still controls whether listener shutdown is required; when required, the shared three-interval stop/scan grace remains under the HTTPD lifecycle lock. A final RUNNING/UNKNOWN state republishes `httpd_started=1`; the firewall error and errno remain the public result.
+- Removed the duplicate one-shot stop/scan/state-publication path and updated the HTTPD workflow contract to require generic failure preservation and bounded firewall rollback. Exact-head HTTPD and Process runs after publication must pass before L2 can be claimed.
+- Exact parent SHA `742269e575dd11fc5a3d04b85bf1b20b986444e3` had HTTPD `51734719653`, SSHD `51734719641`, Process `51734719480`, GPIO `51734719616`, AI handoff `51734719452`, and XY-C1 `51734719646` queued; NVRAM `51734719457` was pending. No result from that parent is inferred for this follow-up.
+- No local compile or firmware build was performed. Exact-head host checks, then same-SHA MIPS/TRX/artifact, are needed; physical-router L4 remains unverified.
+
 ## 2026-12-25 — Route all HTTPD post-launch failures through bounded rollback
 
 - Follow-up review of `start_httpd_locked()` found two post-launch failure exits that still bypassed the newly added grace recovery: exhausting all readiness probes with ABSENT, and failure to publish `httpd_started=1` after a child had been observed RUNNING. The first could leave a late listener after the final scan; the second used a one-shot stop.

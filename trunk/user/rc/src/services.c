@@ -1920,9 +1920,6 @@ restart_sshd_unlocked(void)
 	int sshd_public_access = 0;
 	int firewall_enabled = 0;
 	int firewall_config_status = 0;
-	int firewall_stop_status;
-	int firewall_stop_scan_error = 0;
-	enum process_presence firewall_stop_state;
 	int sshd_mode, config_status;
 
 	config_status = sshd_enabled_mode_read(&sshd_mode);
@@ -2932,9 +2929,9 @@ httpd_start_rollback_wait(void *context, unsigned int seconds)
 }
 
 static int
-httpd_start_failure_recover(int wait_status, const char *phase)
+httpd_start_failure_recover(int failure_status, const char *phase)
 {
-	int wait_errno = errno > 0 ? errno : EIO;
+	int failure_errno = errno > 0 ? errno : EIO;
 	int rollback_status;
 	int rollback_scan_error = 0;
 	int state_status;
@@ -2942,15 +2939,15 @@ httpd_start_failure_recover(int wait_status, const char *phase)
 	enum process_presence rollback_presence = PROCESS_PRESENCE_UNKNOWN;
 
 	/*
-	 * The listener may daemonize after the launcher exits or become visible
-	 * after an early failed readiness scan. Keep the HTTPD lifecycle lock
-	 * held through a bounded stop/scan grace window. If cleanup cannot prove
-	 * absence, retain the published possibly-running state and primary error.
+	 * A detached listener can appear after an initial failed scan, including
+	 * after firewall refresh fails. Keep the HTTPD lifecycle lock held through
+	 * the bounded stop/scan grace. If cleanup cannot prove absence, retain the
+	 * published possibly-running state and preserve the primary failure.
 	 */
-	if (wait_status == 0)
-		wait_status = -1;
+	if (failure_status == 0)
+		failure_status = -1;
 	rollback_status = detached_daemon_start_rollback_with_grace_ops(
-		wait_status, wait_errno, httpd_start_rollback_stop,
+		failure_status, failure_errno, httpd_start_rollback_stop,
 		httpd_start_rollback_scan, httpd_start_rollback_wait, NULL,
 		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS, 3U, &stop_status,
 		&rollback_presence, &rollback_scan_error);
@@ -2958,19 +2955,19 @@ httpd_start_failure_recover(int wait_status, const char *phase)
 		state_status = httpd_started_state_publish_status(1);
 		if (state_status != 0)
 			logmessage(LOGNAME,
-				   "cannot publish HTTPD possibly-running state after %s startup failure (status=%d)",
+				   "cannot publish HTTPD possibly-running state after %s failure (status=%d)",
 				   phase, state_status);
 		logmessage(LOGNAME,
-			   "HTTPD may remain active after %s startup failure (stop_status=%d, state=%d, scan_error=%d)",
+			   "HTTPD may remain active after %s failure (stop_status=%d, state=%d, scan_error=%d)",
 			   phase, stop_status, rollback_presence,
 			   rollback_scan_error);
 	} else if (stop_status != 0) {
 		logmessage(LOGNAME,
-			   "HTTPD listener is absent after %s startup failure but rollback reported status=%d",
+			   "HTTPD listener is absent after %s failure but rollback reported status=%d",
 			   phase, stop_status);
 	}
 
-	errno = wait_errno;
+	errno = failure_errno;
 	return rollback_status;
 }
 
@@ -3159,23 +3156,9 @@ start_httpd_locked(int restart_fw)
 			firewall_errno = errno > 0 ? errno :
 				(firewall_status > 0 ? firewall_status : EIO);
 			if (httpd_firewall_failure_requires_stop(firewall_status, presence)) {
-				firewall_stop_status = stop_httpd_locked();
-				firewall_stop_state = httpd_process_presence(&firewall_stop_scan_error);
-				if (firewall_stop_state == PROCESS_PRESENCE_ABSENT) {
-					logmessage(LOGNAME,
-						   "HTTPD listener confirmed stopped after firewall refresh failure (stop_status=%d)",
-						   firewall_stop_status);
-				} else {
-					status = httpd_started_state_publish_status(1);
-					if (status != 0)
-						logmessage(LOGNAME,
-							   "cannot publish HTTPD possibly-running state after firewall failure (status=%d)",
-							   status);
-					logmessage(LOGNAME,
-						   "HTTPD listener may remain active after firewall refresh failure (stop_status=%d, state=%d, scan_error=%d)",
-						   firewall_stop_status, firewall_stop_state,
-						   firewall_stop_scan_error);
-				}
+				errno = firewall_errno;
+				firewall_status = httpd_start_failure_recover(
+					firewall_status, "firewall refresh");
 			}
 			errno = firewall_errno;
 			return firewall_status;

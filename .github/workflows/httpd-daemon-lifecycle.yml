@@ -72,7 +72,7 @@ jobs:
           workflow = Path(".github/workflows/httpd-daemon-lifecycle.yml").read_text()
 
           start = body(services, "start_httpd_locked(int restart_fw)")
-          start_recovery = body(services, "httpd_start_failure_recover(int wait_status, const char *phase)")
+          start_recovery = body(services, "httpd_start_failure_recover(int failure_status, const char *phase)")
           nvram_reader = body(services, "httpd_nvram_read_int_adapter(")
           match_reader = body(services, "service_nvram_match_status(")
           start_entry = body(services, "start_httpd(int restart_fw)")
@@ -127,7 +127,7 @@ jobs:
           rollback_helper = start_recovery.index("detached_daemon_start_rollback_with_grace_ops(")
           preserve_state = start_recovery.index("httpd_failed_start_preserve_running_state(rollback_presence)")
           publish_state = start_recovery.index("httpd_started_state_publish_status(1)")
-          assert rollback_helper < preserve_state < publish_state < start_recovery.index("errno = wait_errno;") < start_recovery.index("return rollback_status;")
+          assert rollback_helper < preserve_state < publish_state < start_recovery.index("errno = failure_errno;") < start_recovery.index("return rollback_status;")
           config_snapshot = start.index("httpd_start_config_read(httpd_nvram_read_int_adapter")
           config_read_error = start.index("if (status != 0)", config_snapshot)
           first_port_write = start.index('httpd_nvram_set_int_status("http_lanport", http_port, 0)')
@@ -265,12 +265,13 @@ jobs:
           assert "test_firewall_failure_requires_listener_shutdown();" in test
           firewall_call = start.index("firewall_status = restart_firewall();")
           firewall_gate = start.index("httpd_firewall_failure_requires_stop(firewall_status, presence)")
-          firewall_stop = start.index("firewall_stop_status = stop_httpd_locked();")
-          firewall_scan = start.index("firewall_stop_state = httpd_process_presence(&firewall_stop_scan_error);")
-          firewall_absent = start.index("if (firewall_stop_state == PROCESS_PRESENCE_ABSENT)")
+          firewall_recovery = start.index('firewall_status = httpd_start_failure_recover(firewall_status, "firewall refresh");')
           firewall_return = start.index("return firewall_status;", firewall_call)
-          assert firewall_call < firewall_gate < firewall_stop < firewall_scan < firewall_absent < firewall_return
-          assert "httpd_started_state_publish_status(1)" in start[firewall_absent:firewall_return]
+          firewall_failure = start[firewall_gate:firewall_recovery]
+          assert firewall_call < firewall_gate < firewall_recovery < firewall_return
+          assert "errno = firewall_errno;" in firewall_failure
+          assert "stop_httpd_locked()" not in firewall_failure
+          assert "httpd_started_state_publish_status(1)" in start_recovery
           assert 'nvram_set_int_temp("httpd_started"' not in start
           assert 'httpd_start_failure_recover(status, "running-state publication")' in start[started_publish:]
           assert "firewall_errno = errno > 0 ? errno :" in start
