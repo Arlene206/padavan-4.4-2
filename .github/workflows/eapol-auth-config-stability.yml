@@ -92,6 +92,7 @@ jobs:
               "test_successful_start_discards_only_the_backup(directory);",
               "test_backup_path_length_fails_without_touching_original(directory);",
               "test_fifo_source_fails_without_blocking(directory);",
+              "test_symlink_source_fails_closed(directory);",
               "test_non_regular_source_fails_closed(directory);",
               "test_invalid_arguments_are_rejected();",
           )
@@ -101,6 +102,7 @@ jobs:
               "test_successful_start_discards_only_the_backup",
               "test_backup_path_length_fails_without_touching_original",
               "test_fifo_source_fails_without_blocking",
+              "test_symlink_source_fails_closed",
               "test_non_regular_source_fails_closed",
               "test_invalid_arguments_are_rejected",
           ):

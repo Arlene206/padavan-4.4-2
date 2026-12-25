@@ -163,6 +163,27 @@ static void test_fifo_source_fails_without_blocking(const char *dir)
     assert(unlink(fifo_path) == 0);
 }
 
+static void test_symlink_source_fails_closed(const char *dir)
+{
+    char target_path[256], link_path[256], backup[320];
+    int had_previous = 1;
+    int status;
+
+    assert(snprintf(target_path, sizeof(target_path), "%s/real.conf", dir) > 0);
+    assert(snprintf(link_path, sizeof(link_path), "%s/linked.conf", dir) > 0);
+    write_file(target_path, "target credentials\n", 0600);
+    assert(symlink(target_path, link_path) == 0);
+
+    status = wpa_eapol_config_backup_create(
+        link_path, backup, sizeof(backup), &had_previous);
+    assert(status == ELOOP);
+    assert(had_previous == 0);
+    assert(backup[0] == '\0');
+    assert_file_equals(target_path, "target credentials\n");
+    assert(unlink(link_path) == 0);
+    assert(unlink(target_path) == 0);
+}
+
 static void test_non_regular_source_fails_closed(const char *dir)
 {
     char backup[320];
@@ -202,6 +223,7 @@ int main(void)
     test_successful_start_discards_only_the_backup(directory);
     test_backup_path_length_fails_without_touching_original(directory);
     test_fifo_source_fails_without_blocking(directory);
+    test_symlink_source_fails_closed(directory);
     test_non_regular_source_fails_closed(directory);
     test_invalid_arguments_are_rejected();
     assert(rmdir(directory) == 0);
