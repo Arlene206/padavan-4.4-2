@@ -1,44 +1,62 @@
 # Cross-session execution mandate
 
-Continue the same repository work on `main` only. Startup recovery, branch inventory and protected-backup checks were completed earlier; do not repeat them without drift evidence. Implement bounded source defects with regression coverage. For each logical slice, create all blobs, one complete Git tree and one atomic commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. All completed changes land as one atomic main commit per logical slice. Never create branches or PRs, force-push, or publish partial commits. Check Actions for the exact resulting SHA. PENDING checks do not block independent work. Before context exhaustion, finish the safe slice and preserve an accurate checkpoint. Do not claim a local compile, firmware build, CI result or hardware validation that was not observed.
+Continue autonomous implementation on `main` only. Startup recovery, branch inventory and protected-backup checks have already been completed. Do not repeat them without drift evidence. Work from the current repository state and implement confirmed defects with regression tests.
 
-## Current repository state
+For every logical source slice: create all blobs, one complete Git tree and one atomic commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
-- Repository: `Arlene206/padavan-4.4-2`. Main immediately before THIS atomic checker follow-up: `542a5dc13f75ce802edb1bfe96510c306b68b695`. The next session must fetch the live main ref.
-- Protected archival backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify it.
-- Startup protocol and one-time recovery are complete. Main-only atomic commits; expected-SHA non-force ref updates.
-- Meaningful production source baselines: WDS atomic startup-selector snapshot `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; transactional WAN6 startup snapshot `b05d71105a31c4e39569565a98ef02a7ca268bc8`.
-- L3 production validation remains CONFIRMED on `3b277fbaab8ca63717039dbcacec90a0b6caa1da`: XY-C1 run `51831220389` passed Build, TRX verification and artifact upload. Artifact `17865658984` is 13,030,570 bytes, SHA-256 `64fbdc8931dbd5acad7394d3d2495ba49e0a65ddd5976cb0ad7e6aeda2c316d0`. The same SHA passed IPv6 service-type and GNU89/Werror/ASan/UBSan WAN6 startup-snapshot validation in run `51831220431`.
-- Production IPTV bridge-preflight fix: `d957446ed3c2304c0b473d81758d887ab48386e7`. Standalone UDPXY, XUPnPD, proxy-set and IGMPproxy starts now require live LAN readiness, checked AP/router mode and successful `config_bridge()`.
-- Checker follow-up `509dc8dbb086e069056d703dfb8cf8b12aa530e2`: exact-head WAN DHCP callback `51837687485`, WAN route `51837687481` and AI handoff `51837687480` passed.
-- Checker follow-up `542a5dc13f75ce802edb1bfe96510c306b68b695`: exact-head Firewall Startup `51837945395`, AI handoff `51837945537`, HTTPD security `51837945499`, 802.1x `51837945488`, and triggered MiniUPnP runs `51837945436`, `51837945449`, `51837945481`, `51837945384`, `51837945440`, `51837945503` passed.
-- Process inventory/lifecycle run `51837945498` FAILED at `scripts/check_process_lifecycle_integration.py` lines 794 and 953. Both stale assertions still expected IGMPproxy to call the settings-aware launcher with literal bridge status 0. Production correctly performs a checked NVRAM snapshot, calls `iptv_proxy_bridge_preflight_status()`, and passes `bridge_readiness_status`. Earlier in the same job, the IPTV lifecycle serialization/bridge-preflight checker passed. This commit updates both duplicate Process integration assertions and checks snapshot → preflight → launcher ordering.
-- XY-C1 run `51837250359` for production SHA `d957446ed3c2304c0b473d81758d887ab48386e7` remains IN_PROGRESS at the last poll: Build XY-C1 active, TRX verification and upload pending. Do not assume a firmware result.
-- Physical-router L4 remains NOT VERIFIED.
+## Repository and branch state
 
-## Active task
+- Repository: `Arlene206/padavan-4.4-2`.
+- Main immediately before this handoff checkpoint: `4ca1d84ebe6a596a2d68d7955be37650c65460ea`. The next session must fetch the live main ref before doing anything.
+- Protected archival backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it.
+- Keep changes on main, in small logical commits, with expected-SHA non-force ref updates.
+- Startup protocol and one-time recovery are complete; do not re-audit completed recovery work.
 
-The production IPTV bridge-preflight fix and its targeted checker contracts are complete. The broad Process integration checker contains two additional stale wrapper assumptions (the IGMPproxy lifecycle section and the later IGMPproxy config-publication section). Both must assert the current contract:
+## Completed implementation in this session
 
-1. Read exactly one checked `iptv_proxy_nvram_settings` snapshot.
-2. Call `iptv_proxy_bridge_preflight_status()`.
-3. Pass its actual `bridge_readiness_status` to `start_igmpproxy_with_settings_locked()`.
+### Main AP bridge-attach rollback
 
-This follow-up updates both duplicated source assertions and checks ordering. It changes no production C. The existing Process lifecycle workflow already path-filters `scripts/check_process_lifecycle_integration.py` and `trunk/user/rc/src/net.c`.
+- Source/test/workflow commit: `5dfcaa1adfcc08ddd6aa7a8329dd76a9f491b559` — `fix(wifi): roll back AP when bridge attach fails`.
+- Workflow contract correction: `4ca1d84ebe6a596a2d68d7955be37650c65460ea` — `test(wifi): read radio policy in AP rollback contract`.
+- Confirmed defect: the 5 GHz and non-MII 2.4 GHz normal AP startup paths could raise the main AP VIF, fail to attach it to `br0`, report startup failure, and leave that VIF administratively up outside the LAN bridge.
+- `wireless_bridge_membership_record()` now returns its checked status. Both normal AP startup paths gate subsequent work on the main VIF attach result and immediately compensate on failure.
+- The compensation uses `wireless_stop_interface()`: the interface-down request must be confirmed before the bridge detach is attempted. The original bridge-attach error remains the primary result; rollback failure is separately logged.
+- RT3352 MII startup already has its own `start_inic_mii()` fail/rollback path and was not changed.
+- Added `wireless_radio_bridge_attach_failure_rollback()` policy and `test_main_ap_bridge_attach_failure_rolls_back_interface()` regression coverage for the success no-op, preservation of the attach error, successful compensation, and compensation failure.
+- Extended the Wireless radio state workflow source contract to require the ordered 5 GHz and 2.4 GHz rollback paths and the interface-down-before-detach helper.
 
-## Verification boundary
+## Exact-SHA verification
 
-- This commit changes only the Process integration source-contract checker and handoff/dev-log records; exact-head Actions are PENDING until fetched after publication.
-- On base SHA `542a5dc13f75ce802edb1bfe96510c306b68b695`, Process inventory/lifecycle failed at the two obsolete IGMPproxy wrapper assertions. The targeted IPTV lifecycle bridge-preflight checker itself passed earlier in the same job; Firewall Startup and the other listed exact-head regressions passed.
-- No local checkout/compiler or complete firmware toolchain was available; no local compile or firmware build is claimed. No physical router test was performed; L4 remains NOT VERIFIED.
-- Preserve public RC entry points and GNU89 compatibility. Keep checker scripts and workflow path filters synchronized. Never modify the protected backup.
+### Source commit `5dfcaa1adfcc08ddd6aa7a8329dd76a9f491b559`
 
-## Exact first action for the next GPT
+- The C wireless radio/interface policy regression compiled and ran successfully; it printed `Wireless radio and interface lifecycle policies: PASS`.
+- First Wireless radio state workflow run `51839475331` FAILED later in its Python source-contract step because the newly added assertion used `policy` and `test`, which in that block refer to the guest-schedule files rather than the radio policy header/test.
+- This was a test-harness variable-scope defect, not a production or C policy-test failure. The source assertion was corrected in the next commit to read dedicated `radio_policy` and `radio_test` files.
+- Other observed runs on this SHA passed: Wireless restart marker `51839475316`, AP/router checked-consumer regression `51839475283`, iNIC signal lifecycle `51839475288`, watchdog signal lifecycle `51839475294`, USB modem physical identity `51839475277`, HTTPD security `51839475326`, AI handoff docs `51839475297`, workflow size guard `51839475212`, process lifecycle inventory `51839475305`, process inventory/fail-closed `51839475298`, and NVRAM transaction audit `51839475269`.
+- At the last poll, XY-C1 validation `51839475299` and Wireless DBDC production cross-build `51839475309` were still IN_PROGRESS. DBDC contains separate MT7615 and MT7915 board jobs. Poll their final results before treating either target build as verified.
 
-1. Fetch live `main`, then inspect the exact-head Process inventory/lifecycle run generated by this checker follow-up. Require both updated wrapper assertions, later process lifecycle source checks, and the preceding C policy binaries to pass. Inspect any remaining failure from its exact job log.
-2. Recheck XY-C1 run `51837250359` separately on production SHA `d957446ed3c2304c0b473d81758d887ab48386e7`. Record new L3 evidence only if Build, TRX verification and artifact upload all pass on that same SHA.
-3. Continue with a distinct caller-backed P1 network/wireless/router-state defect; do not repeat completed WAN6/WDS snapshot audits without new evidence.
+### Workflow correction commit `4ca1d84ebe6a596a2d68d7955be37650c65460ea`
 
-## Mandatory handoff checkpoint
+- Wireless radio state regression `51839609978`: PASS, including the new bridge-attach regression and source contract.
+- GitHub Actions workflow file size guard `51839610000`: PASS.
+- AI handoff documentation contract `51839610005`: PASS.
+- HTTPD authentication/security regression `51839609995`: PASS.
+- XY-C1 firmware validation `51839609997`: IN_PROGRESS at the last poll (checkout and dependency setup had started; build/TRX result not yet observed).
 
-Every session MUST inspect the live repository state and compare it with this handoff before ending or handing off. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, explicitly conclude the check with no file change and no commit. Update this file only when a next-session-critical fact materially changes.
+### Production firmware and hardware evidence
+
+- IPTV bridge-preflight production fix is `d957446ed3c2304c0b473d81758d887ab48386e7`. XY-C1 validation run `51837250359` completed SUCCESS with Build, TRX verification and artifact upload all successful. Artifact `17869146140` is 13,030,210 bytes.
+- Previous confirmed L3 baseline on `3b277fbaab8ca63717039dbcacec90a0b6caa1da`: XY-C1 Build/TRX/upload passed in run `51831220389`, artifact `17865658984` (13,030,570 bytes, SHA-256 `64fbdc8931dbd5acad7394d3d2495ba49e0a65ddd5976cb0ad7e6aeda2c316d0`). The same SHA passed IPv6 service-type and GNU89/Werror/ASan/UBSan WAN6 startup-snapshot validation in run `51831220431`.
+- Physical-router L4 validation remains NOT VERIFIED. The GitHub Actions policy tests and build jobs are not a substitute for a physical-router test.
+
+## Remaining work and exact first action
+
+1. Fetch the live `main` ref and verify it still descends from `4ca1d84...`.
+2. Poll XY-C1 run `51839609997` on `4ca1d84...` and record Build/TRX/upload outcomes. Also poll the earlier source-SHA XY-C1 run `51839475299` and DBDC build run `51839475309` (MT7615 and MT7915 targets); inspect exact failed job logs and fix any reproducible issue in a separate atomic commit.
+3. Recheck all Actions triggered by the live main SHA rather than inferring results from a parent SHA.
+4. Continue the remaining P1 network/wireless/router-state review without repeating the completed WDS, APCLI, WAN6, IPTV bridge-preflight, or normal AP bridge-attach rollback work. A useful next review is board-conditional compilation of the new normal-AP rollback helper on non-5GHz RT3352 MII boards, followed by any other uncovered startup/rollback paths.
+5. Keep L4 marked NOT VERIFIED until an actual physical-router test is performed.
+
+## Handoff checkpoint rule
+
+At every future handoff, inspect the live repository state and compare it with this file. The checkpoint is mandatory; editing this document is conditional. If the next action and all checkpoint facts remain accurate, do not create a documentation-only commit.

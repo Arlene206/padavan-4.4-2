@@ -1,3 +1,12 @@
+## 2026-12-25 — Roll back normal AP VIFs after bridge attach failure
+
+- Main source/test/workflow fix: 5dfcaa1adfcc08ddd6aa7a8329dd76a9f491b559. The 5 GHz and non-MII 2.4 GHz normal AP startup paths previously left the main AP VIF up when adding it to br0 failed. They now stop the VIF and only then attempt bridge detach, preserve the attach error, and report compensation failure separately.
+- Added wireless_radio_bridge_attach_failure_rollback() policy coverage for no-op success, original error preservation, successful rollback and rollback failure. Added workflow source assertions for both board-specific startup paths and teardown ordering.
+- Wireless radio/interface C policy suite compiled and ran PASS on the source SHA. Initial Wireless radio state run 51839475331 failed later in the Python contract because the inserted assertion accidentally reused guest-schedule variables; corrected that test-harness scope error in workflow-only commit 4ca1d84ebe6a596a2d68d7955be37650c65460ea.
+- On 4ca1d84, Wireless radio state run 51839609978 PASS, workflow size guard 51839610000 PASS, AI handoff docs 51839610005 PASS, and HTTPD regression 51839609995 PASS. XY-C1 run 51839609997 remained IN_PROGRESS at the last poll.
+- On source SHA 5dfcaa1, Wireless restart marker, AP/router checked-consumer, iNIC/watchdog signal lifecycle, USB modem identity, HTTPD, AI docs, workflow-size, process inventory/lifecycle and NVRAM transaction checks passed. XY-C1 run 51839475299 and DBDC cross-build run 51839475309 (MT7615 and MT7915 board jobs) remained IN_PROGRESS at the last poll.
+- Existing IPTV production commit d957446ed3c2304c0b473d81758d887ab48386e7 passed XY-C1 Build/TRX/upload in run 51837250359; artifact 17869146140 is 13,030,210 bytes. Physical-router L4 remains NOT VERIFIED. No local firmware build or physical-router test is claimed.
+
 ## 2026-12-25 — Update both Process IGMPproxy bridge-preflight contracts
 
 - Exact base main SHA: 542a5dc13f75ce802edb1bfe96510c306b68b695. Process inventory/lifecycle run 51837945498 failed at two assertions in scripts/check_process_lifecycle_integration.py (lines 794 and 953), both requiring the obsolete literal-zero bridge status argument.
