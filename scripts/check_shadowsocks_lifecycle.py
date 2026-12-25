@@ -165,19 +165,25 @@ require('local first_status=0' in kill_process and
         '|| status=1' not in kill_process,
         "kill_process must attempt both process groups while preserving the first tri-state/error status")
 
-stop_cli_start = script.index("\nstop)")
-restart_cli_start = script.index("\nrestart)", stop_cli_start)
-reserver_cli_start = script.index("\nreserver)", restart_cli_start)
-default_cli_start = script.index("\n*)", reserver_cli_start)
-for action, body in (
-    ("stop", script[stop_cli_start:restart_cli_start]),
-    ("restart", script[restart_cli_start:reserver_cli_start]),
-    ("reserver", script[reserver_cli_start:default_cli_start]),
-):
-    ordered(body, ("if ssp_close; then", "close_status=$?", 'exit "$close_status"'),
-            f"Shadowsocks {action} command must propagate the exact shutdown status")
-    require("if ! ssp_close" not in body,
-            f"Shadowsocks {action} command must not flatten shutdown status to 1")
+locked_action = shell_function(script, "ss_lifecycle_locked_action")
+stop_action_start = locked_action.index("\\n\\t\\tstop)")
+restart_action_start = locked_action.index("\\n\\t\\trestart)", stop_action_start)
+reserver_action_start = locked_action.index("\\n\\t\\treserver)", restart_action_start)
+default_action_start = locked_action.index("\\n\\t\\t*)", reserver_action_start)
+stop_action = locked_action[stop_action_start:restart_action_start]
+restart_action = locked_action[restart_action_start:reserver_action_start]
+reserver_action = locked_action[reserver_action_start:default_action_start]
+ordered(stop_action, ("ssp_close || return $?", "ss_drop_caches"),
+        "locked Shadowsocks stop must preserve exact shutdown status")
+ordered(restart_action, ("ssp_close || return $?", 'if [ "$ss_enable" = "1" ]; then ssp_start || return $?; fi',
+                         "ss_drop_caches"),
+        "locked Shadowsocks restart must stop before conditionally starting")
+ordered(reserver_action, ("ssp_close || return $?", "ressp || return $?", "ss_drop_caches"),
+        "locked Shadowsocks reserver must stop before restore")
+require('ss_lifecycle_lock_run "$1"' in script and
+        "case $1 in" in script and
+        "if ! ssp_close" not in script,
+        "CLI dispatch must delegate mutations to the serialized lifecycle wrapper")
 
 for name in ("v2ray", "xray", "ss-redir", "ssr-redir", "ss-local",
              "trojan", "ipt2socks", "srelay", "ssr-server",
