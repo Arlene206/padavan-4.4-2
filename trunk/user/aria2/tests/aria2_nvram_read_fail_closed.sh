@@ -12,6 +12,9 @@ fail() { echo "Aria2 checked-NVRAM regression: FAIL: $*" >&2; exit 1; }
 mkdir -p "$BIN"
 sed '/^case "${1:-}" in/,$d' "$ROOT/trunk/user/aria2/aria.sh" > "$FUNC_FILE"
 [ -s "$FUNC_FILE" ] || fail "could not extract Aria2 functions"
+if grep -F 'case "${1:-}" in' "$FUNC_FILE" >/dev/null; then
+  fail "Aria2 argument validation leaked into the sourced function fixture"
+fi
 . "$FUNC_FILE"
 logger() { :; }
 aria_process_state() { return 1; }
