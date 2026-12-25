@@ -2,42 +2,42 @@
 
 ## Cross-session execution mandate
 
-Continue the same repository engineering task. Recover protocol and live refs once per conversation, then implement clear defects. Use a complete Git tree and one atomic commit per logical slice; advance only `main` with a non-forced expected-SHA update. Pending Actions do not block independent work. Do not create branches or PRs, and keep the preserved backup immutable.
+Continue the same repository engineering task. Recover protocol and live refs once per conversation, then implement concrete defects. Use a complete Git tree and one atomic commit per logical slice; advance only `main` with a non-forced expected-SHA update. Pending Actions do not block independent work. No branches/PRs; keep the frozen backup immutable.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
-- Main before this checkpoint commit: `05c2f8b4640aa5f80bb1f67df4febef358ee2c76` (tree `2439f76569fa8d7b661d7685c531ad9a6b54668e`). Fetch live main before the next write.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, preserved read-only.
-- Legacy PR #1 is closed; its CA/bootstrap content was previously ported to main.
-- Latest production commit `d4e6e28` extends the fail-closed firewall startup gate to administrative and optional wildcard-bound listeners (AliyunDrive WebDAV, vlmcsd and iperf3); its exact-head Firewall Startup Stability workflow passed. Earlier current-main changes include PPPoE-MWAN policy-route reconciliation, DDNS hostname validation, MTK switch port guards, and WireGuard firewall/WAN gating.
-- Concurrent main commit `05c2f8b` repaired the SSHD rollback source contract to match the current shared bounded rollback flow. This checkpoint only changes the PID 1 workflow contract and handoff/log files; no firmware C source changes are made.
+- Base for the current slice: `5b469038077315da65b4a3e13fb270c21eeec56b` (tree `3007468b659403aed24455486d9a3e91c59c59cb`). Fetch live main before the next write.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Legacy PR #1 remains closed.
+- Recent production security source includes firewall readiness gates for HTTPD/telnetd/SSHD, ttyd, AliyunDrive WebDAV, vlmcsd and iperf3; this slice extends it to AdGuardHome, whose default admin/DNS sockets bind wildcard addresses.
+- Earlier current-main changes include PPPoE-MWAN policy-route reconciliation, DDNS hostname validation, MTK switch port guards and WireGuard firewall/WAN prerequisite gating.
 
-## Active task and completed slice
+## Active slice
 
-Repair the remaining reproducible PID 1 notification queue source-check failure:
-- `.github/workflows/rc-notification-queue-stability.yml` expected unconditional APP_TTYD startup and an obsolete log string. Current `start_services_once()` starts ttyd only when `protected_listeners_boot_start_allowed` is true, otherwise stops/contains it, and propagates the resulting status.
-- The workflow contract now asserts that protected-listener gate, start/stop behavior, diagnostic string and aggregate status.
-- The SSHD source contract repair was already committed independently at `05c2f8b4640aa5f80bb1f67df4febef358ee2c76`; its exact-head run status must be checked by its own SHA.
+AdGuardHome default config uses `bind_host: 0.0.0.0` for both web UI port 3030 and DNS port 5335. Its shell helper's firewall work is DNS PREROUTING redirection; it does not replace the router INPUT filter. Previously PID 1 called `start_adguardhome()` even after firewall startup had failed, leaving wildcard listeners unprotected.
+- `services.c` now starts AdGuardHome only when `protected_listeners_boot_start_allowed` is true; otherwise it calls `stop_adguardhome()` to contain any prior listener and propagates containment failure.
+- `firewall-startup-stability.yml` now checks APP_ADGUARDHOME's gate and both start/stop branches.
+- Existing GNU89 policy test `firewall_startup_policy.c` already tests router-mode failure and AP-mode compatibility of the shared protected-listener gate. No policy semantics changed.
 
-## Verification boundary
+## Verification boundary on base SHA 5b469038077315da65b4a3e13fb270c21eeec56b
 
-- PASS on SHA `d4e6e28cf1d47a0ce590a3c626ec2933dd37a140`: Firewall Startup Stability `51750165362` (all steps, including the protected inbound-listener source contract); AI handoff documentation `51750165149`.
-- FAIL on SHA `d4e6e28...`, checker-only: PID 1 notification queue `51750165400`, job `159980998994`; all compiled detached-exec, queue, marker-trust, notification status, conntrack and SSH policy regressions passed before the outdated APP_TTYD assertion.
-- PASS on SHA `d4e6e28...` was not established for SSHD: run `51750165618` failed its old checker assertion. The checker was subsequently repaired in `05c2f8b...`; exact SSH workflow `51750443137` was IN_PROGRESS at last inspection.
-- At the `05c2f8b...` main head, HTTPD authentication/security `51750443224` and SSHD `51750443137` were in progress. NVRAM, XY-C1, WAN route, process lifecycle and other queued tasks must be re-queried after this checkpoint because Actions are head-specific.
-- No local compile/test, MIPS firmware build, TRX/artifact validation or physical-router L4 was performed. Do not claim L3/L4.
+- PASS: PID 1 notification queue regression `51750623335`; the formerly stale APP_TTYD source contract is now green.
+- PASS: AI handoff documentation `51750623221`.
+- PASS: HTTPD authentication/security regression `51750623351`.
+- PASS: SSH detached-daemon rollback `51750443137` on its own exact checker commit `05c2f8b4640aa5f80bb1f67df4febef358ee2c76`.
+- The firewall workflow must be checked for the new C-source SHA after this commit. Base-head workflow included source contracts for other protected wildcard listeners but not AdGuardHome.
+- No local MIPS/uClibc build, firmware/TRX/artifact validation or physical-router L4 was run. Do not claim these levels.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once and enumerate push-triggered Actions for its exact SHA. Confirm PID 1 notification queue and AI handoff docs pass; inspect first causal logs and correct any remaining source-contract mismatch.
-2. Check SSHD run `51750443137` against its own head `05c2f8b...`; if it fails, inspect the log and repair without assuming the later checkpoint SHA is green.
-3. Re-query XY-C1, NVRAM and WAN route on the current exact head. Record firmware L3 only when Build XY-C1, TRX verification and artifact upload all pass on one production-source SHA.
-4. Continue the highest-priority unfinished P1 service/network runtime issue in `REFACTOR_ROADMAP.md`; avoid repeated closed audits and keep independent work moving while Actions are pending.
+1. Fetch live main and inspect exact-head Actions after the AdGuardHome gate commit. Confirm Firewall Startup Stability and AI handoff docs pass; inspect and repair the first actual regression if either fails.
+2. Re-query any NVRAM, XY-C1 and WAN-route runs by current exact SHA. Firmware L3 requires Build, TRX verification and artifact upload all passing for the same production-source SHA; physical L4 remains separate.
+3. Continue the next concrete P1 RC/service lifecycle or network-state defect in `REFACTOR_ROADMAP.md`. Do not revisit completed audits without new evidence; continue independent work while Actions are pending.
 
 ## Mandatory handoff checkpoint
 
-Before ending, verify live main, this checkpoint's active task, exact-head CI, unresolved blockers and next first action. Update only when those facts materially change; leave the frozen backup untouched.
+Before ending, verify live main, current task, exact-head CI, unresolved blockers and next action. Update only when these facts materially change; leave the frozen backup untouched.
 
 
 ---

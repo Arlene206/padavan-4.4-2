@@ -4171,15 +4171,23 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_ADGUARDHOME)
 	{
-		/*
-		 * The launcher owns its DNS/firewall preflight and process lock;
-		 * propagate its result into the aggregate boot startup status.
-		 */
-		int adguardhome_start_status = start_adguardhome();
+		int adguardhome_start_status;
 
+		/*
+		 * The default UI and DNS sockets bind 0.0.0.0. adguardhome.sh manages
+		 * DNS redirection, not the router INPUT filter, so do not launch its
+		 * wildcard listeners until PID 1 has verified the protected firewall.
+		 */
+		if (protected_listeners_boot_start_allowed) {
+			adguardhome_start_status = start_adguardhome();
+		} else {
+			logmessage(LOGNAME,
+				   "AdGuardHome startup skipped: router firewall startup was not verified");
+			adguardhome_start_status = stop_adguardhome();
+		}
 		if (adguardhome_start_status != 0)
 			logmessage(LOGNAME,
-				   "AdGuardHome boot startup failed (status=%d)",
+				   "AdGuardHome boot startup/containment failed (status=%d)",
 				   adguardhome_start_status);
 		start_status = rc_first_service_start_status(
 			start_status, adguardhome_start_status);

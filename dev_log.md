@@ -1,3 +1,10 @@
+## 2026-12-25 — Gate AdGuardHome wildcard listeners on firewall readiness
+
+- Main base SHA: `5b469038077315da65b4a3e13fb270c21eeec56b`; resulting commit: THIS COMMIT.
+- Source review found AdGuardHome's generated default config binds its management UI to `0.0.0.0:3030` and DNS to `0.0.0.0:5335`. Its launcher installs/removes DNS PREROUTING redirection and edits dnsmasq upstream, but does not establish the router INPUT filter protecting the wildcard web UI. Unlike HTTPD, ttyd, AliyunDrive WebDAV, vlmcsd and iperf3, PID 1 started AdGuardHome regardless of `protected_listeners_boot_start_allowed`.
+- Gated `start_adguardhome()` with that shared verified-firewall flag and call `stop_adguardhome()` when the gate is closed, preserving the first startup/containment error. The firewall source-contract workflow now requires both branches for `APP_ADGUARDHOME`; the existing compiled policy test already covers the gate's router/AP-mode semantics.
+- Exact base SHA `5b469038077315da65b4a3e13fb270c21eeec56b`: PID 1 queue run `51750623335` PASS, AI handoff docs run `51750623221` PASS, HTTPD authentication/security run `51750623351` PASS. SSHD checker commit `05c2f8b` run `51750443137` PASS on its own exact SHA. No local toolchain or physical-router test was run; await new-head Firewall Startup workflow for this C-source change.
+
 ## 2026-12-25 — Align PID 1 listener contract with protected-firewall gate
 
 - Beijing time 2026-12-25 15:55 CST (UTC+8); base main SHA: `05c2f8b4640aa5f80bb1f67df4febef358ee2c76`; resulting commit: THIS COMMIT.
