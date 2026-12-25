@@ -2160,7 +2160,9 @@ jobs:
           assert "update_resolvconf(" not in net6
           assert 'refresh_resolvconf_nonfatal_no_notify("IPv6 disabled", 0);' in net6
           assert "update_resolvconf(" not in vpn_openvpn
-          assert 'refresh_resolvconf_nonfatal("OpenVPN client DNS update", 0);' in vpn_openvpn
+          assert "refresh_status = refresh_resolvconf_nonfatal(" in vpn_openvpn
+          assert '"OpenVPN client DNS update", 0);' in vpn_openvpn
+          assert "status = route_status_accumulate(status, refresh_status);" in vpn_openvpn
           assert 'ret = restart_dns();' in rc_main
           ddns_start = service.index("ddns_updated_main(int argc, char *argv[])")
           ddns_end = service.index("\nint\nstop_ddns", ddns_start)
