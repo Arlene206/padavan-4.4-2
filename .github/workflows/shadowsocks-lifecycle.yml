@@ -6,6 +6,7 @@ on:
       - 'trunk/user/shadowsocks/scripts/shadowsocks.sh'
       - 'trunk/user/shadowsocks/scripts/shadowsocks_lifecycle_lock.sh'
       - 'trunk/user/shadowsocks/tests/lifecycle_lock.sh'
+      - 'scripts/check_shadowsocks_lifecycle.py'
       - 'trunk/user/shadowsocks/scripts/ss-monitor'
       - 'trunk/user/shadowsocks/scripts/shadowsocks_process_lifecycle.sh'
       - 'trunk/user/shadowsocks/scripts/ss-rules'
