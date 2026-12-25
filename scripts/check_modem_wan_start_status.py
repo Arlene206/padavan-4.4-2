@@ -1941,8 +1941,9 @@ firewall_refresh = (
     "nat_module_status,firewall_status);"
 )
 listener_refresh = (
+    "action_result=rc_notify_merge_action_result(action_result,"
     "services_refresh_protected_listeners_runtime_policy("
-    "mode_status,current_is_ap_mode,listener_firewall_status);"
+    "mode_status,current_is_ap_mode,listener_firewall_status));"
 )
 for required in (
     nat_capture, firewall_capture, nat_merge, firewall_merge, mode_read,

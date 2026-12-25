@@ -1,3 +1,8 @@
+## 2026-12-25 — Update firewall notification checker for propagated listener teardown errors
+
+- Exact-head Firewall run `51800642806` and USB modem/WAN run `51800642736` on `76ba8dd20cfc8b2e4bb26bf77e74f223ee382450` passed the new listener policy test, the CLI firewall result contract, and the modem/WAN propagation checks. Both then failed on a second stale assertion in the shared checker: the FIREWALL notifier expected a bare runtime-refresh call, while the implementation now correctly nests it in `rc_notify_merge_action_result()` so containment failures are reported.
+- Updated the remaining branch token to require that result-propagating wrapper while retaining notification ordering assertions. Source is unchanged; latest exact-SHA Firewall, USB modem/WAN, XY-C1 and Process Actions must close the regression loop.
+
 ## 2026-12-25 — Order nested CLI status contract by outer return assignment
 
 - Static review of checker commit `72bae050851cdbed563e8b981831468d7fe5241f` found the new order assertion mistakenly placed the inner listener-refresh call before its enclosing `ret = rc_first_service_start_status(` expression. In C source the outer assignment necessarily appears first; the separate compact assertion already verifies the nested argument structure.
