@@ -25,12 +25,30 @@ static void test_missing_errno_falls_back_safely(void)
 	assert(lan_restart_ancillary_stop_error(0, 0, 0, -1, 0, -1, ENOENT, 0, 0) == EIO);
 	assert(lan_restart_ancillary_stop_error(1, 1, 0, -1, EBUSY, 0, 0, 0, 0) == EIO);
 }
+static void test_router_rollback_requires_completed_ap_dhcp_stop(void)
+{
+	/* Failed old AP udhcpc stop: preserve the old bridge and keep DNSMasq down. */
+	assert(lan_restart_router_interface_restore_required(0, 0) == 0);
+	assert(lan_restart_dnsmasq_restore_allowed(0, 0) == 0);
+
+	/* Once stop_lan passed the client-stop gate, partial teardown needs rollback. */
+	assert(lan_restart_router_interface_restore_required(0, 1) == 1);
+	assert(lan_restart_dnsmasq_restore_allowed(0, 1) == 1);
+
+	/* AP-mode recovery remains inside stop_lan(), independent of this flag. */
+	assert(lan_restart_router_interface_restore_required(1, 0) == 0);
+	assert(lan_restart_router_interface_restore_required(1, 1) == 0);
+	assert(lan_restart_dnsmasq_restore_allowed(1, 0) == 1);
+	assert(lan_restart_dnsmasq_restore_allowed(1, 1) == 1);
+}
+
 int main(void)
 {
 	test_successful_stops_allow_restart();
 	test_remote_logger_is_checked_only_when_stopped();
 	test_first_failed_stop_preserves_chronological_error();
 	test_missing_errno_falls_back_safely();
-	puts("LAN restart ancillary stop policy: PASS");
+	test_router_rollback_requires_completed_ap_dhcp_stop();
+	puts("LAN restart stop-stage rollback policy: PASS");
 	return 0;
 }

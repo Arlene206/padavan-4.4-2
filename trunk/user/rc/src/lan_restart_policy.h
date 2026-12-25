@@ -29,4 +29,23 @@ lan_restart_ancillary_stop_error(int log_remote,
 		return networkmap_errno > 0 ? networkmap_errno : EIO;
 	return 0;
 }
+/*
+ * stop_lan() receives the target mode. If the previous AP DHCP client cannot
+ * be stopped, no bridge/address teardown occurred; do not install router-mode
+ * LAN settings or start DNSMasq with the target router configuration.
+ */
+static inline int
+lan_restart_router_interface_restore_required(int is_ap_mode,
+                                              int interface_teardown_started)
+{
+	return !is_ap_mode && interface_teardown_started;
+}
+
+static inline int
+lan_restart_dnsmasq_restore_allowed(int is_ap_mode,
+                                    int interface_teardown_started)
+{
+	return is_ap_mode || interface_teardown_started;
+}
+
 #endif /* PADAVAN_LAN_RESTART_POLICY_H */

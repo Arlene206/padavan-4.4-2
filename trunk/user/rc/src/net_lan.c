@@ -2444,8 +2444,8 @@ lan_ap_teardown_abort_restore(int original_status, const char *reason)
 		resume_status);
 }
 
-int
-stop_lan(int is_ap_mode)
+static int
+stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 {
 	int conntrack_status = 0, route_status = 0, ipv6_status = 0;
 	int ap_dhcp_stop_status = -1;
@@ -2453,6 +2453,9 @@ stop_lan(int is_ap_mode)
 	char ap_gateway[16] = "";
 	char lan_ip[16] = "";
 	int lan_ip_status = 0;
+
+	if (interface_teardown_started)
+		*interface_teardown_started = 0;
 
 	/*
 	 * The mode passed to stop_lan() is the target operating mode, not
@@ -2506,6 +2509,9 @@ stop_lan(int is_ap_mode)
 	ap_dhcp_stop_status = stop_udhcpc_lan();
 	lan_interface_start_status = rc_lan_interface_status_after_client_stop(
 		lan_interface_start_status, ap_dhcp_stop_status);
+	/* Router-mode recovery is safe only after the old AP client stopped. */
+	if (ap_dhcp_stop_status == 0 && interface_teardown_started)
+		*interface_teardown_started = 1;
 
 	if (is_ap_mode) {
 		char *svcs[] = { "detect_wan", NULL };
@@ -2608,6 +2614,13 @@ stop_lan(int is_ap_mode)
 	}
 }
 
+int
+stop_lan(int is_ap_mode)
+{
+	return stop_lan_with_teardown_state(is_ap_mode, NULL);
+}
+
+
 static void
 lan_restart_record_status(int *first_status, const char *operation, int status)
 {
@@ -2671,6 +2684,7 @@ full_restart_lan(void)
 	enum process_presence dnsmasq_presence;
 	int wan_restart_status, wan_start_status;
 	int lan_start_status, wait_status;
+	int lan_interface_teardown_started = 0;
 	int logger_stop_status = 0, lltd_stop_status;
 	int infosvr_stop_status, networkmap_stop_status;
 	int restart_status = 0;
@@ -2920,7 +2934,8 @@ full_restart_lan(void)
 		errno = dnsmasq_abort_errno;
 		return restart_status;
 	}
-	lan_status = stop_lan(is_ap_mode);
+	lan_status = stop_lan_with_teardown_state(
+		is_ap_mode, &lan_interface_teardown_started);
 	lan_restart_record_status(&restart_status, "stop LAN services", lan_status);
 	if (lan_status != 0) {
 		logmessage(LOGNAME, "LAN restart aborted because previous LAN services did not stop (status=%d)",
@@ -2933,14 +2948,25 @@ full_restart_lan(void)
 		 * AP-mode rollback is handled inside stop_lan() because it must
 		 * preserve the DHCP client's stop/lease state.
 		 */
-		if (!is_ap_mode)
+		if (lan_restart_router_interface_restore_required(
+			    is_ap_mode, lan_interface_teardown_started)) {
 			lan_restart_record_status(&restart_status,
 						  "restore LAN interface after aborted router-mode teardown",
 						  start_lan(0, 1));
-		if (dnsmasq_status == 0) {
+		} else if (!is_ap_mode) {
+			logmessage(LOGNAME,
+				   "skipping router LAN reconfiguration because the previous AP DHCP client did not stop; bridge/address state was left untouched");
+		}
+		if (dnsmasq_status == 0 &&
+		    lan_restart_dnsmasq_restore_allowed(
+			    is_ap_mode, lan_interface_teardown_started)) {
 			dnsmasq_start_status = start_dns_dhcpd_locked(is_ap_mode);
 			lan_restart_record_status(&restart_status, "restore DNSMasq after aborted LAN restart",
 						  dnsmasq_start_status);
+		} else if (dnsmasq_status == 0) {
+			logmessage(LOGNAME,
+				   "keeping DNSMasq stopped because the previous AP DHCP client may still own the LAN interface (status=%d)",
+				   lan_status);
 		}
 		release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);
 		if (release_status != 0) {
