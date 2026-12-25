@@ -1,3 +1,11 @@
+## 2026-12-25 — Route all HTTPD post-launch failures through bounded rollback
+
+- Follow-up review of `start_httpd_locked()` found two post-launch failure exits that still bypassed the newly added grace recovery: exhausting all readiness probes with ABSENT, and failure to publish `httpd_started=1` after a child had been observed RUNNING. The first could leave a late listener after the final scan; the second used a one-shot stop.
+- Both paths now capture the primary status in `errno` and call `httpd_start_failure_recover()` with explicit phase names. That preserves the HTTPD lifecycle lock, reuses the shared three-interval late-child stop/scan grace, republishes possibly-running state on final RUNNING/UNKNOWN, and returns the original status/errno.
+- Updated the HTTPD workflow's source contract to require both paths to enter recovery and to reject the previous immediate-return/one-shot-stop implementations. Shared generic rollback behavioral cases remain compiled in Process lifecycle (GNU89/Werror/ASan/UBSan); exact-main Actions for this follow-up are pending after publication.
+- Exact SHA `8a2d8f4cdd7fe74ade10912a451459bab99368ff` SSHD run `51734449809` and HTTPD daemon lifecycle run `51734449746` completed SUCCESS. GPIO run `51734449532` completed SUCCESS. Process lifecycle run `51734449752` and AI handoff run `51734449479` were CANCELLED after a newer push; they are not PASS evidence. XY-C1 run `51734449530` was IN_PROGRESS at last poll; no L3 inference.
+- No local compile or firmware build was performed here. Exact current SHA Actions are required for L2; MIPS build/TRX/artifact are required for L3; physical-router L4 remains unverified.
+
 ## 2026-12-25 — Bound late HTTPD listener cleanup after failed-start rollback
 
 - HTTPD recovery previously called `stop_httpd_locked()` once and immediately scanned `httpd`. A detached listener appearing after that snapshot could survive a failed launcher/readiness path. The caller already holds the HTTPD lifecycle lock; its NVRAM state must continue to say possibly-running whenever final process presence is RUNNING or UNKNOWN.

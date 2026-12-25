@@ -3139,19 +3139,17 @@ start_httpd_locked(int restart_fw)
 
 	if (status != 0) {
 		logmessage(LOGNAME, "HTTPD daemon did not remain running after launch");
-		return status;
+		errno = status > 0 ? status : EIO;
+		return httpd_start_failure_recover(status, "readiness timeout");
 	}
 
 	status = httpd_started_state_publish_status(1);
 	if (status != 0) {
-		int rollback_status;
-
-		rollback_status = stop_httpd_locked();
 		logmessage(LOGNAME,
-			   "cannot publish HTTPD running state; attempted listener rollback (publish_status=%d, stop_status=%d)",
-			   status, rollback_status);
+			   "cannot publish HTTPD running state; attempting listener rollback (publish_status=%d)",
+			   status);
 		errno = status;
-		return status;
+		return httpd_start_failure_recover(status, "running-state publication");
 	}
 
 	if (httpd_firewall_refresh_required(restart_fw, restart_fw_need, firewall_enabled)) {

@@ -182,9 +182,12 @@ jobs:
           assert "HTTPD_START_PROBE_ATTEMPTS" in start
           probe_loop = start.index("status = -1;")
           started_publish = start.index("status = httpd_started_state_publish_status(1)", probe_loop)
-          status_failure = start.index("if (status != 0)", probe_loop)
-          assert status_failure < started_publish
-          assert start.index("return status;", status_failure) < started_publish
+          timeout_log = start.index('logmessage(LOGNAME, "HTTPD daemon did not remain running after launch");', probe_loop)
+          timeout_recovery = start.index('return httpd_start_failure_recover(status, "readiness timeout");', timeout_log)
+          assert probe_loop < timeout_log < timeout_recovery < started_publish
+          timeout_failure = start[timeout_log:timeout_recovery]
+          assert "errno = status > 0 ? status : EIO;" in timeout_failure
+          assert "return status;" not in timeout_failure
           initial_wait = start.index('status = service_start_probe_wait("HTTPD", HTTPD_START_INITIAL_WAIT_SECONDS);')
           initial_wait_failure = start.index("if (status != 0)", initial_wait)
           initial_wait_loop = start.index("status = -1;", initial_wait_failure)
@@ -192,7 +195,11 @@ jobs:
           assert 'httpd_start_failure_recover(status, "initial startup")' in initial_start_recovery
           assert "return status;" not in initial_start_recovery
           # Rollback adapters are validated once above; start/stop/restart lock checks follow.
-          assert started_publish < start.index("restart_firewall();", started_publish)
+          state_publish_recovery = start.index('return httpd_start_failure_recover(status, "running-state publication");', started_publish)
+          state_publish_failure = start[started_publish:state_publish_recovery]
+          assert "errno = status;" in state_publish_failure
+          assert "rollback_status = stop_httpd_locked();" not in state_publish_failure
+          assert started_publish < state_publish_recovery < start.index("restart_firewall();", started_publish)
           assert "return status;" in start
 
           assert "httpd_lifecycle_lock_acquire_status" in start_entry
@@ -265,7 +272,7 @@ jobs:
           assert firewall_call < firewall_gate < firewall_stop < firewall_scan < firewall_absent < firewall_return
           assert "httpd_started_state_publish_status(1)" in start[firewall_absent:firewall_return]
           assert 'nvram_set_int_temp("httpd_started"' not in start
-          assert "rollback_status = stop_httpd_locked();" in start[started_publish:]
+          assert 'httpd_start_failure_recover(status, "running-state publication")' in start[started_publish:]
           assert "firewall_errno = errno > 0 ? errno :" in start
           assert "errno = 0;" in start
           print("HTTPD daemon startup, state publication, stop-before-start and path-filter source contracts: PASS")
