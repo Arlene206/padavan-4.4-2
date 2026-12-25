@@ -110,6 +110,50 @@ optware_lifecycle_lock_try_acquire()
 # Return 0 only for one complete /proc/mounts row matching the exact
 # source device and /opt mountpoint. Return 1 for a different mount entry;
 # return 2 when arguments or the mount inventory cannot be trusted.
+# Enter the global lifecycle lock for a directly invoked package daemon
+# controller. An inherited fd 9 is accepted only when it names the validated
+# lock inode; an unrelated fd 9 is rejected instead of being overwritten.
+# Direct callers use a non-blocking acquisition because storage teardown
+# already owns storage.lock and must never wait in the reverse lock order.
+optware_lifecycle_lock_enter_service()
+{
+	[ "$#" -eq 1 ] || return 2
+	optware_lifecycle_service_lock_owned=0
+
+	if optware_lifecycle_lock_is_inherited "$1"; then
+		return 0
+	fi
+	if [ -e "/proc/$/fd/9" ]; then
+		return 1
+	fi
+	if ! optware_lifecycle_lock_try_acquire "$1"; then
+		return 1
+	fi
+
+	optware_lifecycle_service_lock_owned=1
+	return 0
+}
+
+# Release only a lock acquired by this service controller. A K95 parent that
+# inherited fd 9 remains the owner and releases it after its complete hook run.
+optware_lifecycle_lock_leave_service()
+{
+	[ "$#" -eq 0 ] || return 2
+	case "${optware_lifecycle_service_lock_owned:-0}" in
+	0)
+		return 0
+		;;
+	1)
+		optware_lifecycle_lock_release || return $?
+		optware_lifecycle_service_lock_owned=0
+		return 0
+		;;
+	*)
+		return 2
+		;;
+	esac
+}
+
 optware_lifecycle_mount_matches()
 {
 	[ "$#" -eq 3 ] || return 2
@@ -146,9 +190,10 @@ optware_lifecycle_mount_matches()
 	esac
 }
 
-# Only hooks that explicitly opt into the inherited lifecycle descriptor may
-# see fd 9. User hooks and long-running child processes keep the old closed-fd
-# contract, while the K95 daemon wrappers can recognize their locked parent.
+# Only explicitly marked hooks and the two known managed K95 daemon
+# wrappers receive fd 9. The K95 wrappers synchronously invoke aria.sh and
+# transmission.sh, whose controllers validate this inherited lock inode.
+# Arbitrary user hooks and all unrecognized hooks keep the descriptor closed.
 optware_lifecycle_run_service()
 {
 	[ "$#" -eq 2 ] || return 1
@@ -156,7 +201,14 @@ optware_lifecycle_run_service()
 	if [ "$_optware_service_lock_marker" = "# OPTWARE_LIFECYCLE_LOCK_FD=9" ]; then
 		"$1" "$2"
 	else
-		"$1" "$2" 9>&-
+		case "${1##*/}" in
+		K95aria2|K95transmission)
+			"$1" "$2"
+			;;
+		*)
+			"$1" "$2" 9>&-
+			;;
+		esac
 	fi
 }
 

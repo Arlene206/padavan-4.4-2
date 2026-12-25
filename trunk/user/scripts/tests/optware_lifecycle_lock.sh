@@ -85,9 +85,39 @@ if optware_lifecycle_lock_is_inherited "$lock_file"; then
 fi
 exec 9>&-
 
+# A direct daemon-controller call owns the shared lock for its complete
+# action. A second caller must not acquire it while the first controller runs.
+optware_lifecycle_lock_enter_service "$lock_file" || {
+	echo "direct service entry could not acquire an idle lifecycle lock" >&2
+	exit 1
+}
+[ "${optware_lifecycle_service_lock_owned:-0}" = 1 ]
+(
+	exec 9>&-
+	. "$helper"
+	if optware_lifecycle_lock_try_acquire "$lock_file"; then
+		echo "direct service entry did not retain the lifecycle lock" >&2
+		exit 1
+	fi
+)
+optware_lifecycle_lock_leave_service
+if optware_lifecycle_lock_is_inherited "$lock_file"; then
+	echo "direct service leave retained its private fd 9" >&2
+	exit 1
+fi
+
 optware_lifecycle_lock_acquire "$lock_file"
 optware_lifecycle_lock_is_inherited "$lock_file" || {
 	echo "Optware inherited-lock check rejected the owner's descriptor" >&2
+	exit 1
+}
+
+# Nested daemon controllers must reuse, but never close, their K95 parent's fd.
+optware_lifecycle_lock_enter_service "$lock_file"
+[ "${optware_lifecycle_service_lock_owned:-1}" = 0 ]
+optware_lifecycle_lock_leave_service
+optware_lifecycle_lock_is_inherited "$lock_file" || {
+	echo "service leave closed a parent-owned lifecycle descriptor" >&2
 	exit 1
 }
 
@@ -109,22 +139,49 @@ cat > "$service_dir/S20ordinary" <<'ORDINARY'
 [ ! -e "/proc/$/fd/9" ] || exit 42
 printf 'closed:%s\n' "$1" >> "$TEST_OPTWARE_SERVICE_CALLS"
 ORDINARY
-chmod 755 "$service_dir/S10lock-aware" "$service_dir/S20ordinary"
+cat > "$service_dir/K95aria2" <<'K95_ARIA2'
+#!/bin/sh
+. "$TEST_OPTWARE_LOCK_HELPER" || exit 40
+optware_lifecycle_lock_is_inherited "$TEST_OPTWARE_LOCK_FILE" || exit 41
+optware_lifecycle_lock_enter_service "$TEST_OPTWARE_LOCK_FILE" || exit 42
+[ "${optware_lifecycle_service_lock_owned:-1}" = 0 ] || exit 43
+optware_lifecycle_lock_leave_service || exit 44
+optware_lifecycle_lock_is_inherited "$TEST_OPTWARE_LOCK_FILE" || exit 45
+printf 'k95-aria2:%s\n' "$1" >> "$TEST_OPTWARE_SERVICE_CALLS"
+K95_ARIA2
+cat > "$service_dir/K95transmission" <<'K95_TRANSMISSION'
+#!/bin/sh
+. "$TEST_OPTWARE_LOCK_HELPER" || exit 50
+optware_lifecycle_lock_is_inherited "$TEST_OPTWARE_LOCK_FILE" || exit 51
+optware_lifecycle_lock_enter_service "$TEST_OPTWARE_LOCK_FILE" || exit 52
+[ "${optware_lifecycle_service_lock_owned:-1}" = 0 ] || exit 53
+optware_lifecycle_lock_leave_service || exit 54
+optware_lifecycle_lock_is_inherited "$TEST_OPTWARE_LOCK_FILE" || exit 55
+printf 'k95-transmission:%s\n' "$1" >> "$TEST_OPTWARE_SERVICE_CALLS"
+K95_TRANSMISSION
+chmod 755 "$service_dir/S10lock-aware" "$service_dir/S20ordinary" \
+	"$service_dir/K95aria2" "$service_dir/K95transmission"
 : > "$TEST_OPTWARE_SERVICE_CALLS"
 optware_lifecycle_start_services "$service_dir"
 optware_lifecycle_stop_services "$service_dir"
-for expected in inherited:start closed:start inherited:stop closed:stop; do
+optware_lifecycle_run_service "$service_dir/K95aria2" start
+optware_lifecycle_run_service "$service_dir/K95transmission" stop
+for expected in inherited:start closed:start inherited:stop closed:stop k95-aria2:start k95-transmission:stop; do
 	grep -Fqx "$expected" "$TEST_OPTWARE_SERVICE_CALLS" || {
 		echo "Optware service fd handoff regression missed [$expected]" >&2
 		exit 1
 	}
 done
-echo "Optware managed hooks inherit the verified lifecycle lock while ordinary hooks do not: PASS"
+echo "Optware service entry, inherited lock, K95 forwarding and ordinary-hook isolation: PASS"
 
 
 (
 	exec 9>&-
 	. "$helper"
+	if optware_lifecycle_lock_enter_service "$lock_file"; then
+		echo "service controller blocked or bypassed the startup lifecycle lock" >&2
+		exit 1
+	fi
 	if optware_lifecycle_lock_try_acquire "$lock_file"; then
 		: > "$tmpdir/nonblocking-acquired"
 		optware_lifecycle_lock_release
