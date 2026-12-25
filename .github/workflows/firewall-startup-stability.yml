@@ -34,6 +34,7 @@ on:
       - "trunk/user/rc/src/tests/sfe_config_policy.c"
       - "trunk/user/rc/src/tests/hwnat_config_policy.c"
       - "trunk/user/rc/src/firewall_ex.c"
+      - "trunk/user/rc/src/firewall_snapshot_file.h"
       - "trunk/user/rc/src/rc_io_retry_policy.h"
       - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/firewall_vts_lport_policy.h"
@@ -115,6 +116,7 @@ on:
       - "trunk/user/rc/src/tests/sfe_config_policy.c"
       - "trunk/user/rc/src/tests/hwnat_config_policy.c"
       - "trunk/user/rc/src/firewall_ex.c"
+      - "trunk/user/rc/src/firewall_snapshot_file.h"
       - "trunk/user/rc/src/rc_io_retry_policy.h"
       - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/firewall_vts_lport_policy.h"
@@ -613,6 +615,15 @@ jobs:
           rp_filter_reader = body(firewall_source, "firewall_rp_filter_read_current(")
           assert '#include "rc_io_retry_policy.h"' in firewall_source
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in rp_filter_reader
+          snapshot_body = body(firewall_source, "firewall_snapshot_core_table(")
+          snapshot_policy = Path("trunk/user/rc/src/firewall_snapshot_file.h").read_text()
+          snapshot_test = Path("trunk/user/rc/src/tests/firewall_snapshot_fd.c").read_text()
+          assert "firewall_snapshot_create_fd(path, path_size)" in snapshot_body
+          assert "rc_io_retry_on_eintr(saved_errno, &interruptions)" in snapshot_policy
+          assert "RC_IO_MAX_EINTR_RETRIES" in snapshot_policy
+          assert "test_snapshot_mkstemp_retries_transient_eintr" in snapshot_test
+          assert "test_snapshot_mkstemp_persistent_eintr_is_bounded" in snapshot_test
+          assert "test_snapshot_mkstemp_non_eintr_is_not_retried" in snapshot_test
           firewall_nvram_policy = Path("trunk/user/rc/src/firewall_nvram_match_policy.h").read_text()
           firewall_nvram_test = Path("trunk/user/rc/src/tests/firewall_nvram_match_policy.c").read_text()
           firewall_reconcile = body(firewall_source, "start_firewall_ex_locked(void)")
@@ -1439,6 +1450,7 @@ jobs:
               "trunk/user/rc/src/tests/sfe_config_policy.c",
               "trunk/user/rc/src/tests/hwnat_config_policy.c",
               "trunk/user/rc/src/firewall_ex.c",
+              "trunk/user/rc/src/firewall_snapshot_file.h",
               "trunk/user/rc/src/rc_io_retry_policy.h",
               "trunk/user/rc/src/tests/rc_io_retry_policy.c",
               "trunk/user/rc/src/firewall_nvram_match_policy.h",

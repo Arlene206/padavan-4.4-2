@@ -40,6 +40,7 @@
 #include "firewall_rule_file.h"
 #include "firewall_command_status.h"
 #include "firewall_restore_transaction.h"
+#include "firewall_snapshot_file.h"
 #include "firewall_lifecycle_lock.h"
 #include "firewall_module_table_policy.h"
 #include "firewall_mangle_ttl_policy.h"
@@ -243,7 +244,7 @@ firewall_snapshot_core_table(const char *family, const char *table,
 		errno = ENAMETOOLONG;
 		return -1;
 	}
-	fd = mkstemp(path);
+	fd = firewall_snapshot_create_fd(path, path_size);
 	if (fd < 0) {
 		saved_errno = errno;
 		path[0] = '\0';

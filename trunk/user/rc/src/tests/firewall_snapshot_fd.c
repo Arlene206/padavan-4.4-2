@@ -7,6 +7,87 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "../firewall_snapshot_file.h"
+
+static unsigned int snapshot_mkstemp_eintr_remaining;
+static unsigned int snapshot_mkstemp_calls;
+static int snapshot_mkstemp_errno;
+
+static int
+test_snapshot_mkstemp(char *path, void *context)
+{
+	(void)context;
+	++snapshot_mkstemp_calls;
+	if (snapshot_mkstemp_eintr_remaining > 0) {
+		--snapshot_mkstemp_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	if (snapshot_mkstemp_errno != 0) {
+		errno = snapshot_mkstemp_errno;
+		return -1;
+	}
+	return mkstemp(path);
+}
+
+static void
+test_snapshot_mkstemp_retries_transient_eintr(void)
+{
+	char path[] = "/tmp/firewall-snapshot-retry.XXXXXX";
+	struct stat st;
+	int fd;
+
+	snapshot_mkstemp_calls = 0;
+	snapshot_mkstemp_eintr_remaining = 2;
+	snapshot_mkstemp_errno = 0;
+	fd = firewall_snapshot_create_fd_with_ops(
+		path, sizeof(path), test_snapshot_mkstemp, NULL);
+	assert(fd >= 0);
+	assert(snapshot_mkstemp_calls == 3);
+	assert(fstat(fd, &st) == 0);
+	assert((st.st_mode & 0777) == 0600);
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_snapshot_mkstemp_persistent_eintr_is_bounded(void)
+{
+	char path[] = "/tmp/firewall-snapshot-persistent.XXXXXX";
+	char original[sizeof(path)];
+
+	memcpy(original, path, sizeof(path));
+	snapshot_mkstemp_calls = 0;
+	snapshot_mkstemp_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	snapshot_mkstemp_errno = 0;
+	errno = 0;
+	assert(firewall_snapshot_create_fd_with_ops(
+		path, sizeof(path), test_snapshot_mkstemp, NULL) == -1);
+	assert(errno == EINTR);
+	assert(snapshot_mkstemp_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(strcmp(path, original) == 0);
+	assert(access(path, F_OK) != 0 && errno == ENOENT);
+	snapshot_mkstemp_eintr_remaining = 0;
+}
+
+static void
+test_snapshot_mkstemp_non_eintr_is_not_retried(void)
+{
+	char path[] = "/tmp/firewall-snapshot-error.XXXXXX";
+	char original[sizeof(path)];
+
+	memcpy(original, path, sizeof(path));
+	snapshot_mkstemp_calls = 0;
+	snapshot_mkstemp_eintr_remaining = 0;
+	snapshot_mkstemp_errno = EACCES;
+	errno = 0;
+	assert(firewall_snapshot_create_fd_with_ops(
+		path, sizeof(path), test_snapshot_mkstemp, NULL) == -1);
+	assert(errno == EACCES);
+	assert(snapshot_mkstemp_calls == 1);
+	assert(strcmp(path, original) == 0);
+	snapshot_mkstemp_errno = 0;
+}
 
 int
 main(void)
@@ -16,6 +97,10 @@ main(void)
 	struct stat snapshot_stat;
 	int fd, fd_flags, status, length;
 	ssize_t amount;
+
+	test_snapshot_mkstemp_retries_transient_eintr();
+	test_snapshot_mkstemp_persistent_eintr_is_bounded();
+	test_snapshot_mkstemp_non_eintr_is_not_retried();
 
 	fd = mkstemp(path);
 	assert(fd >= 0);
