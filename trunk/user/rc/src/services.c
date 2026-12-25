@@ -4246,15 +4246,23 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_SHADOWSOCKS)
 	{
-		/*
-		 * Use the local-only-compatible startup entrypoint: an enabled
-		 * Shadowsocks setup without a global node may still serve local SOCKS5.
-		 */
-		int shadowsocks_start_status = start_ss_for_firmware_restore();
+		int shadowsocks_start_status;
 
+		/*
+		 * The local SOCKS inbound binds 0.0.0.0. Its NAT redirect setup does
+		 * not replace the router INPUT filter, so gate it on firewall readiness.
+		 * Keep the firmware-restore entrypoint for supported local-only setups.
+		 */
+		if (protected_listeners_boot_start_allowed) {
+			shadowsocks_start_status = start_ss_for_firmware_restore();
+		} else {
+			logmessage(LOGNAME,
+				   "Shadowsocks startup skipped: router firewall startup was not verified");
+			shadowsocks_start_status = stop_ss();
+		}
 		if (shadowsocks_start_status != 0)
 			logmessage(LOGNAME,
-				   "Shadowsocks boot startup failed (status=%d)",
+				   "Shadowsocks boot startup/containment failed (status=%d)",
 				   shadowsocks_start_status);
 		start_status = rc_first_service_start_status(
 			start_status, shadowsocks_start_status);

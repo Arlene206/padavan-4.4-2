@@ -7,37 +7,33 @@ Continue the same repository engineering task. Recover protocol and live refs on
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
-- Base for the current slice: `5b469038077315da65b4a3e13fb270c21eeec56b` (tree `3007468b659403aed24455486d9a3e91c59c59cb`). Fetch live main before the next write.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Legacy PR #1 remains closed.
-- Recent production security source includes firewall readiness gates for HTTPD/telnetd/SSHD, ttyd, AliyunDrive WebDAV, vlmcsd and iperf3; this slice extends it to AdGuardHome, whose default admin/DNS sockets bind wildcard addresses.
-- Earlier current-main changes include PPPoE-MWAN policy-route reconciliation, DDNS hostname validation, MTK switch port guards and WireGuard firewall/WAN prerequisite gating.
+- Base for this slice: `e3a5758a46463608b0442c303189ff075010429c` (tree `77057f881c5cc0a5166afac885f09abb0000ed09`). Fetch live main before the next write.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. Legacy PR #1 remains closed.
+- Recent security slices now cover HTTPD/telnetd/SSHD, AdGuardHome, Shadowsocks, ttyd, AliyunDrive WebDAV, vlmcsd and iperf3 behind PID 1's verified protected-firewall gate.
+- Earlier current-main changes include PPPoE-MWAN policy-route reconciliation, DDNS hostname validation, MTK switch port guards, and WireGuard firewall/WAN prerequisite gating.
 
 ## Active slice
 
-AdGuardHome default config uses `bind_host: 0.0.0.0` for both web UI port 3030 and DNS port 5335. Its shell helper's firewall work is DNS PREROUTING redirection; it does not replace the router INPUT filter. Previously PID 1 called `start_adguardhome()` even after firewall startup had failed, leaving wildcard listeners unprotected.
-- `services.c` now starts AdGuardHome only when `protected_listeners_boot_start_allowed` is true; otherwise it calls `stop_adguardhome()` to contain any prior listener and propagates containment failure.
-- `firewall-startup-stability.yml` now checks APP_ADGUARDHOME's gate and both start/stop branches.
-- Existing GNU89 policy test `firewall_startup_policy.c` already tests router-mode failure and AP-mode compatibility of the shared protected-listener gate. No policy semantics changed.
+The local Shadowsocks SOCKS5 service is a real wildcard listener: `genssconfig.lua` sets `local_address = "0.0.0.0"`; V2Ray/Xray SOCKS inbound configs use a wildcard default. The launcher manages proxy/NAT policy but does not replace the router INPUT filter. It previously started the local-only-compatible firmware-restore path unconditionally, which could expose the unauthenticated SOCKS listener when router firewall startup failed.
+- `services.c` now calls `start_ss_for_firmware_restore()` only when `protected_listeners_boot_start_allowed` is true; otherwise calls serialized `stop_ss()` to contain an existing instance and preserves first-error aggregation.
+- `firewall-startup-stability.yml` now checks the APP_SHADOWSOCKS gate and start/stop branches.
+- Preceding slice `e3a5758` applied the same protection to AdGuardHome because its generated default config binds admin UI `0.0.0.0:3030` and DNS `0.0.0.0:5335`, while its launcher only manages DNS redirection rather than the router INPUT filter.
 
-## Verification boundary on base SHA 5b469038077315da65b4a3e13fb270c21eeec56b
+## Verification boundary
 
-- PASS: PID 1 notification queue regression `51750623335`; the formerly stale APP_TTYD source contract is now green.
-- PASS: AI handoff documentation `51750623221`.
-- PASS: HTTPD authentication/security regression `51750623351`.
-- PASS: SSH detached-daemon rollback `51750443137` on its own exact checker commit `05c2f8b4640aa5f80bb1f67df4febef358ee2c76`.
-- The firewall workflow must be checked for the new C-source SHA after this commit. Base-head workflow included source contracts for other protected wildcard listeners but not AdGuardHome.
-- No local MIPS/uClibc build, firmware/TRX/artifact validation or physical-router L4 was run. Do not claim these levels.
+- On SHA `e3a5758a46463608b0442c303189ff075010429c`: Firewall Startup Stability run `51750959633` was QUEUED at last poll. PID 1 queue, AI handoff docs and HTTPD security runs had passed on its parent SHA `5b469038077315da65b4a3e13fb270c21eeec56b`.
+- SSHD source-contract repair run `51750443137` PASS on its own exact SHA `05c2f8b4640aa5f80bb1f67df4febef358ee2c76`.
+- No local MIPS/uClibc build, XY-C1/TRX/artifact verification on these listener-gate changes, or physical-router L4 was run. L3/L4 must not be claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head Actions after the AdGuardHome gate commit. Confirm Firewall Startup Stability and AI handoff docs pass; inspect and repair the first actual regression if either fails.
-2. Re-query any NVRAM, XY-C1 and WAN-route runs by current exact SHA. Firmware L3 requires Build, TRX verification and artifact upload all passing for the same production-source SHA; physical L4 remains separate.
-3. Continue the next concrete P1 RC/service lifecycle or network-state defect in `REFACTOR_ROADMAP.md`. Do not revisit completed audits without new evidence; continue independent work while Actions are pending.
+1. Fetch live main and inspect exact-head Firewall Startup Stability, Shadowsocks lifecycle, AdGuardHome config-security and AI handoff Actions for this commit. Diagnose first causal failures from logs, not from old-head runs.
+2. Re-query NVRAM audit, WAN route, and XY-C1 on the exact current SHA. Firmware L3 requires Build, TRX verification and artifact upload all passing on one production-source SHA; physical L4 remains separate.
+3. Continue the next concrete P1 RC/service lifecycle or network-state defect in `REFACTOR_ROADMAP.md`. Do not repeat closed audits without new evidence; pending workflows do not block independent work.
 
 ## Mandatory handoff checkpoint
 
-Before ending, verify live main, current task, exact-head CI, unresolved blockers and next action. Update only when these facts materially change; leave the frozen backup untouched.
+Before ending, verify live main, active task, exact-head CI, unresolved blockers and next action. Update only when these facts materially change; leave the frozen backup untouched.
 
 
 ---

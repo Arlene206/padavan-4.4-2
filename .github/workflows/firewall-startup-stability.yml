@@ -225,18 +225,19 @@ jobs:
           assert gate in boot
           for listener in (
               "start_httpd(0)", "start_telnetd()", "start_sshd()",
-              "start_adguardhome()", "start_ttyd()", "start_aldriver()",
-              "start_vlmcsd()", "start_iperf3()",
+              "start_adguardhome()", "start_ss_for_firmware_restore()",
+              "start_ttyd()", "start_aldriver()", "start_vlmcsd()", "start_iperf3()",
           ):
               assert listener in boot
           for stop_call in (
               "stop_httpd()", "stop_telnetd()", "stop_sshd()", "stop_adguardhome()",
-              "stop_ttyd()", "stop_aldriver()", "stop_vlmcsd()", "stop_iperf3()",
+              "stop_ss()", "stop_ttyd()", "stop_aldriver()", "stop_vlmcsd()", "stop_iperf3()",
           ):
               assert stop_call in boot
           assert "if (protected_listeners_boot_start_allowed)" in boot
           for macro, start_call, stop_call in (
               ("APP_ADGUARDHOME", "start_adguardhome()", "stop_adguardhome()"),
+              ("APP_SHADOWSOCKS", "start_ss_for_firmware_restore()", "stop_ss()"),
               ("APP_ALDRIVER", "start_aldriver()", "stop_aldriver()"),
               ("APP_VLMCSD", "start_vlmcsd()", "stop_vlmcsd()"),
               ("APP_IPERF3", "start_iperf3()", "stop_iperf3()"),

@@ -1,3 +1,10 @@
+## 2026-12-25 — Gate Shadowsocks wildcard SOCKS listener on firewall readiness
+
+- Main base SHA: `e3a5758a46463608b0442c303189ff075010429c`; resulting commit: THIS COMMIT.
+- Review of `trunk/user/shadowsocks/ss/genssconfig.lua` confirmed its SOCKS5 inbound uses `local_address = "0.0.0.0"`; the V2Ray/Xray local inbound also leaves the listen address at its wildcard default. The Shadowsocks shell launcher prepares transparent-proxy NAT rules but does not establish the router's inbound filter. PID 1 previously started the local-only-compatible firmware-restore path even when firewall readiness was unverified.
+- Gated `start_ss_for_firmware_restore()` with `protected_listeners_boot_start_allowed`; on a rejected boot, use the serialized `stop_ss()` path to contain any existing listener. First-error aggregation is preserved. The Firewall Startup source contract now includes `APP_SHADOWSOCKS`.
+- AdGuardHome wildcard UI/DNS gating is committed on parent SHA `e3a5758a46463608b0442c303189ff075010429c`; its Firewall Startup run `51750959633` was QUEUED at this checkpoint. No local MIPS compile or physical-router validation was run; recheck both exact-head workflows after this commit.
+
 ## 2026-12-25 — Gate AdGuardHome wildcard listeners on firewall readiness
 
 - Main base SHA: `5b469038077315da65b4a3e13fb270c21eeec56b`; resulting commit: THIS COMMIT.
