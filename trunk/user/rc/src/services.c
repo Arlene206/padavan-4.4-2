@@ -2911,20 +2911,49 @@ httpd_process_presence(int *scan_error)
 }
 
 static int
+httpd_start_rollback_stop(void *context)
+{
+	(void)context;
+	return stop_httpd_locked();
+}
+
+static enum process_presence
+httpd_start_rollback_scan(void *context, int *scan_error)
+{
+	(void)context;
+	return httpd_process_presence(scan_error);
+}
+
+static int
+httpd_start_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static int
 httpd_start_failure_recover(int wait_status, const char *phase)
 {
 	int wait_errno = errno > 0 ? errno : EIO;
 	int rollback_status;
 	int rollback_scan_error = 0;
 	int state_status;
-	enum process_presence rollback_presence;
+	int stop_status = 0;
+	enum process_presence rollback_presence = PROCESS_PRESENCE_UNKNOWN;
 
 	/*
-	 * The listener may already be active even though a startup probe wait
-	 * failed. Never leave a potentially live listener without published state.
+	 * The listener may daemonize after the launcher exits or become visible
+	 * after an early failed readiness scan. Keep the HTTPD lifecycle lock
+	 * held through a bounded stop/scan grace window. If cleanup cannot prove
+	 * absence, retain the published possibly-running state and primary error.
 	 */
-	rollback_status = stop_httpd_locked();
-	rollback_presence = httpd_process_presence(&rollback_scan_error);
+	if (wait_status == 0)
+		wait_status = -1;
+	rollback_status = detached_daemon_start_rollback_with_grace_ops(
+		wait_status, wait_errno, httpd_start_rollback_stop,
+		httpd_start_rollback_scan, httpd_start_rollback_wait, NULL,
+		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS, 3U, &stop_status,
+		&rollback_presence, &rollback_scan_error);
 	if (httpd_failed_start_preserve_running_state(rollback_presence)) {
 		state_status = httpd_started_state_publish_status(1);
 		if (state_status != 0)
@@ -2933,16 +2962,16 @@ httpd_start_failure_recover(int wait_status, const char *phase)
 				   phase, state_status);
 		logmessage(LOGNAME,
 			   "HTTPD may remain active after %s startup failure (stop_status=%d, state=%d, scan_error=%d)",
-			   phase, rollback_status, rollback_presence,
+			   phase, stop_status, rollback_presence,
 			   rollback_scan_error);
-	} else if (rollback_status != 0) {
+	} else if (stop_status != 0) {
 		logmessage(LOGNAME,
 			   "HTTPD listener is absent after %s startup failure but rollback reported status=%d",
-			   phase, rollback_status);
+			   phase, stop_status);
 	}
 
 	errno = wait_errno;
-	return wait_status;
+	return rollback_status;
 }
 
 static int

@@ -1,14 +1,21 @@
+## 2026-12-25 — Bound late HTTPD listener cleanup after failed-start rollback
+
+- HTTPD recovery previously called `stop_httpd_locked()` once and immediately scanned `httpd`. A detached listener appearing after that snapshot could survive a failed launcher/readiness path. The caller already holds the HTTPD lifecycle lock; its NVRAM state must continue to say possibly-running whenever final process presence is RUNNING or UNKNOWN.
+- Added dedicated stop/scan/wait adapters and switched `httpd_start_failure_recover()` to the shared three-interval `detached_daemon_start_rollback_with_grace_ops()`. Every stop keeps the existing process-stop and `httpd_started` publication behavior; final RUNNING/UNKNOWN republishes state 1, while the original startup status/errno remains authoritative.
+- Updated the HTTPD workflow's inline source contract to require the new adapters and grace helper while retaining the existing push/PR path sets. Its policy regression remains enabled; the Process workflow also compiles the shared GNU89/Werror/ASan/UBSan detached-daemon behavioral regression on `services.c` changes.
+- Exact-main Actions for THIS COMMIT: pending after publication. No local host run was available. L1 review completed; L2/L3/L4 remain unverified until exact push and target gates report results.
+
 ## 2026-12-25 — Bound late-child cleanup after failed SSH startup
 
 - SSHD startup recovery previously called `stop_sshd_unlocked()` once and immediately took one merged Dropbear/OpenSSH process snapshot. A detached child appearing after that ABSENT snapshot could survive launcher, readiness-wait, inventory, or timeout failure.
 - Added SSH-specific stop/scan/wait adapters and switched `sshd_start_failure_recover()` to `detached_daemon_start_rollback_with_grace_ops()`: three bounded one-second scans remain inside the existing SSH lifecycle lock; each newly observed RUNNING backend is stopped again; UNKNOWN/wait errors never confirm absence; the primary startup status and errno are preserved.
 - Extended `scripts/check_sshd_start_rollback.py` to require the bounded helper, all three adapters, their exact operations, and the grace count. The existing Process workflow's GNU89/Werror/ASan/UBSan detached-daemon regression already covers late appearance, stable absence, stubborn children, UNKNOWN scans and interrupted waits; the dedicated SSHD workflow runs its policy/lock regressions and this source contract.
-- Exact-main Actions for THIS COMMIT: pending after publication. Local host tests were not run in this environment. L1 source review completed; L2/L3/L4 remain unverified until the exact push checks and target build/hardware gates report results.
+- Exact main SHA `a8238d6fd54ad1e7c51771a86f741ec7cff81b2f`: SSHD run `51734238105`, Process lifecycle `51734237692`, HTTPD `51734238179`, GPIO `51734237937`, and XY-C1 `51734238115` were all QUEUED at last poll. They are now ancestor-SHA evidence, not exact results for this later HTTPD commit. No L2/L3/L4 result is claimed.
 
 ## 2026-12-25 — Correct GPIO button rollback checker definition lookup
 
 - Product source commit `9892c801ca18f3f2d3a0dc6554cf879c3eef65b9` added bounded late-child cleanup to the GPIO button daemon. Exact-head run `51733733479` passed all four GNU89/ASan/UBSan policy binaries but failed its Python source contract because the checker matched a forward declaration of `gpio_btn_service_wait()` and parsed the next callback body.
-- Follow-up `85b7e47f117f47784fee525a8505eb052667792d` fixed the locator to start at the actual function definition. Its GPIO run `51734038748` was queued at the last poll and is superseded for exact-head validation by the current services.c commit, which also triggers the GPIO workflow.
+- Follow-up `85b7e47f117f47784fee525a8505eb052667792d` fixed the locator to start at the actual function definition. Its exact-head GPIO run `51734038748` subsequently completed SUCCESS, validating the checker correction on `85b7e47...`; the current services.c commit retriggers the workflow at its own SHA.
 - The checker fix is test-only; the GPIO product source is unchanged in this commit. No GPIO target L3 or physical-router L4 is claimed.
 
 ## 2026-12-25 — Bound late Telnetd child cleanup after failed startup

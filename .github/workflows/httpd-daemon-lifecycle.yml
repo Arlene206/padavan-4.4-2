@@ -109,11 +109,25 @@ jobs:
           retry_error_path = retry_wait[retry_error_gate:retry_wait.index("}", retry_error_gate)]
           assert "httpd_start_failure_recover(status, \"retry\")" in retry_error_path
           assert "return status;" not in retry_error_path
-          assert "stop_httpd_locked()" in start_recovery
-          assert "httpd_process_presence(&rollback_scan_error)" in start_recovery
+          rollback_stop = body(services, "httpd_start_rollback_stop(void *context)")
+          rollback_scan = body(services, "httpd_start_rollback_scan(void *context, int *scan_error)")
+          rollback_wait = body(services, "httpd_start_rollback_wait(void *context, unsigned int seconds)")
+          assert "detached_daemon_start_rollback_with_grace_ops(" in start_recovery
+          assert "httpd_start_rollback_stop" in start_recovery
+          assert "httpd_start_rollback_scan" in start_recovery
+          assert "httpd_start_rollback_wait" in start_recovery
+          assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in start_recovery
+          assert "3U" in start_recovery
+          assert "detached_daemon_start_rollback_with_ops(" not in start_recovery
+          assert "return stop_httpd_locked();" in rollback_stop
+          assert "return httpd_process_presence(scan_error);" in rollback_scan
+          assert "return service_wait_seconds(seconds);" in rollback_wait
           assert "httpd_failed_start_preserve_running_state(rollback_presence)" in start_recovery
           assert "httpd_started_state_publish_status(1)" in start_recovery
-          assert start_recovery.index("stop_httpd_locked()") < start_recovery.index("httpd_process_presence") < start_recovery.index("httpd_failed_start_preserve_running_state") < start_recovery.index("httpd_started_state_publish_status(1)") < start_recovery.index("errno = wait_errno;") < start_recovery.index("return wait_status;")
+          rollback_helper = start_recovery.index("detached_daemon_start_rollback_with_grace_ops(")
+          preserve_state = start_recovery.index("httpd_failed_start_preserve_running_state(rollback_presence)")
+          publish_state = start_recovery.index("httpd_started_state_publish_status(1)")
+          assert rollback_helper < preserve_state < publish_state < start_recovery.index("errno = wait_errno;") < start_recovery.index("return rollback_status;")
           config_snapshot = start.index("httpd_start_config_read(httpd_nvram_read_int_adapter")
           config_read_error = start.index("if (status != 0)", config_snapshot)
           first_port_write = start.index('httpd_nvram_set_int_status("http_lanport", http_port, 0)')
@@ -177,12 +191,7 @@ jobs:
           initial_start_recovery = start[initial_wait_failure:initial_wait_loop]
           assert 'httpd_start_failure_recover(status, "initial startup")' in initial_start_recovery
           assert "return status;" not in initial_start_recovery
-          assert "stop_httpd_locked()" in start_recovery
-          assert "httpd_process_presence(&rollback_scan_error)" in start_recovery
-          assert "httpd_failed_start_preserve_running_state(rollback_presence)" in start_recovery
-          assert "httpd_started_state_publish_status(1)" in start_recovery
-          assert start_recovery.index("stop_httpd_locked()") < start_recovery.index("httpd_process_presence") < start_recovery.index("httpd_failed_start_preserve_running_state")
-          assert start_recovery.index("httpd_failed_start_preserve_running_state") < start_recovery.index("httpd_started_state_publish_status(1)") < start_recovery.index("errno = wait_errno;")
+          # Rollback adapters are validated once above; start/stop/restart lock checks follow.
           assert started_publish < start.index("restart_firewall();", started_publish)
           assert "return status;" in start
 
