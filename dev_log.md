@@ -1,3 +1,9 @@
+## 2026-12-25 — Restore atomic cross-session execution wording in handoff
+
+- AI documentation run `51806414454` on `514b63abf22cac4025972f6fee8ec6b753fc3a98` passed the end-of-session checkpoint check but failed the next contract: `SESSION_HANDOFF.md` lacked the exact cross-session phrase `one atomic main commit`.
+- Expanded the execution mandate to state the cross-GPT work loop, one atomic main commit per logical slice, non-forced expected-SHA update, exact-head Actions check, and safe checkpoint before context exhaustion. Existing mandatory end-of-session checkpoint wording is retained.
+- On `d8efad5...`, the XY-C1 checker passed and target Build was running; Process lifecycle was in progress. Those are ancestor-SHA results and must not be represented as exact validation of this documentation commit.
+
 ## 2026-12-25 — Restore mandatory handoff checkpoint wording
 
 - AI handoff documentation run `51806185962` on `d8efad52228d536e720984866440e52b9fd2d840` failed only at the handoff contract check: the current `SESSION_HANDOFF.md` omitted the exact requirement `The checkpoint is mandatory; a document edit is conditional.` even though the protocol itself already enforced an end-of-session checkpoint.

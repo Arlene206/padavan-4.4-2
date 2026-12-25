@@ -2,7 +2,7 @@
 
 # Cross-session execution mandate
 
-Continue the same cross-conversation engineering workstream. Startup recovery and branch review were completed earlier; do not repeat them without new drift evidence. Work in independent source/test slices. For each slice: modify source/test, run available checks, create all complete blobs and one tree, make one commit with the fetched main SHA as its sole parent, then update `main` with `force=false` and `expected_sha`. Inspect Actions for the exact SHA. Repair real failures; do not wait idly on pending unrelated jobs. Never force-push, publish partial multi-file commits, or claim unrun tests/builds.
+Continue the same cross-conversation engineering workstream across GPT sessions. Startup recovery and branch review were completed earlier; do not repeat them without new drift evidence. Work in independent source/test slices. For each logical slice: modify source/test, run available checks, create all complete blobs and one tree, then publish one atomic main commit with the fetched main SHA as its sole parent and advance `main` with `force=false` and `expected_sha`. Inspect Actions for the exact SHA. Repair real failures; do not wait idly on pending unrelated jobs. Never force-push, publish partial multi-file commits, or claim unrun tests/builds. Before context exhaustion, finish and commit the active safe slice, inspect exact-head validation, and leave the next GPT a precise first action.
 
 ## Current repository state
 
