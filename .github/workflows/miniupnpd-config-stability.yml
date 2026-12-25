@@ -1175,8 +1175,9 @@ jobs:
           assert restart.index("miniupnpd_lifecycle_lock_acquire()") < restart.index("rc_upnp_restart_run_with_preflight(")
           assert restart.index("rc_upnp_restart_run_with_preflight(") < restart.index('miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")')
           assert restart_dispatch in " ".join(restart.split())
-          assert "status = preflight();" in restart_policy
-          assert restart_policy.index("status = preflight();") < restart_policy.index("stop_status = stop();")
+          preflight_policy = function_body(restart_policy, "rc_upnp_restart_run_with_preflight(")
+          assert "status = preflight();" in preflight_policy
+          assert preflight_policy.index("status = preflight();") < preflight_policy.index("return rc_upnp_restart_run(stop, restart_firewall);")
           assert "if (should_stop)" in preflight and "return 0;" in preflight
           assert "PROCESS_PRESENCE_ABSENT" in preflight and "PROCESS_PRESENCE_RUNNING" in preflight
           assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in preflight

@@ -155,8 +155,9 @@ assert "miniupnpd_copy_nvram_value(" in preflight
 assert "ipv4_netmask_is_contiguous(lan_mask)" in preflight
 assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in preflight
 assert "miniupnpd_lan_interface_status_error(lan_status)" in preflight
-assert "status = preflight();" in UPNP_RESTART_POLICY
-assert UPNP_RESTART_POLICY.index("status = preflight();") < UPNP_RESTART_POLICY.index("stop_status = stop();")
+preflight_policy = body(UPNP_RESTART_POLICY, "rc_upnp_restart_run_with_preflight(")
+assert "status = preflight();" in preflight_policy
+assert preflight_policy.index("status = preflight();") < preflight_policy.index("return rc_upnp_restart_run(stop, restart_firewall);")
 
 restart = body(SERVICES, "int\nrestart_upnp(void)")
 restart_dispatch = "rc_upnp_restart_run_with_preflight(miniupnpd_restart_preflight_locked, stop_upnp_locked, restart_firewall_locked)"
