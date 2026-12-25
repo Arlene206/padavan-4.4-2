@@ -151,16 +151,28 @@ jobs:
           rejected = inic.index("if (mode_read_status != 0)")
           assert parsed < ranged < rejected
 
+          # AP and guest controls read their mode through the scalar checked getter.
           for signature, key in (
               ("start_wifi_ap_wl(int radio_on)", "wl_mode_x"),
               ("start_wifi_ap_rt(int radio_on)", "rt_mode_x"),
-              ("start_wifi_wds_wl(int radio_on)", "wl_mode_x"),
-              ("start_wifi_wds_rt(int radio_on)", "rt_mode_x"),
               ("control_guest_wl(int guest_on, int manual)", "wl_mode_x"),
               ("control_guest_rt(int guest_on, int manual)", "rt_mode_x"),
           ):
               body = function_body(source, signature)
               assert f'wireless_nvram_get_int_status("{key}", &i_mode_x)' in body
+
+          # WDS mode/apply/count are intentionally read together in one NVRAM transaction.
+          for signature, band in (
+              ("start_wifi_wds_wl(int radio_on)", 1),
+              ("start_wifi_wds_rt(int radio_on)", 0),
+          ):
+              body = function_body(source, signature)
+              compact = "".join(body.split())
+              assert (
+                  f"wireless_wds_start_snapshot_status({band},radio_on,&i_mode_x,&wds_count)"
+                  in compact
+              )
+              assert "wireless_nvram_get_int_status(" not in body
 
           assert "test_wireless_radio_mode_x_status" in tests
           assert "wireless_radio_mode_x_status(-1)" in tests
