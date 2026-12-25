@@ -4598,10 +4598,9 @@ assert 'storage_test_realpath "$transmission_proc_config_fd"' in storage_app_sta
 assert storage_app_start_status_test.count("printf '%s" + chr(92) + "000'") == 2
 assert ("printf '%s" + chr(92) * 2 + "000'") not in storage_app_start_status_test
 
-/* Keep the static listener-revocation declaration before its first call.
- * Otherwise old GNU C rules create an implicit external declaration, which
- * conflicts with the later static definition and breaks target compilation.
- */
+# Keep the static listener-revocation declaration before its first call.
+# Otherwise old GNU C rules create an implicit external declaration, which
+# conflicts with the later static definition and breaks target compilation.
 protected_listener_stop_prototype = (
     "static int services_stop_protected_listeners_on_revoke(int allow_listeners);"
 )

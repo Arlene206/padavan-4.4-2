@@ -1,3 +1,9 @@
+## 2026-12-25 — Fix Python comment syntax in the RC lifecycle regression
+
+- Review of commit `5ed5897c54c185d99d3c04d928bfbb1d59064e8b` caught that the new protected-listener declaration-order assertion had been appended to a Python checker with a C-style block comment. The production prototype-order change is valid, but that comment would make the checker fail to parse.
+- Replaced only the comment delimiters with Python `#` comments; the prototype → runtime-refresh definition → call ordering assertion is unchanged. The Process lifecycle workflow executes this checker, so its exact-head run must confirm the corrected syntax and assertion.
+- The parent commit's Process/XY-C1 and AI handoff runs were still pending at last inspection. No checker PASS or firmware L3 is claimed until exact-SHA Actions complete.
+
 ## 2026-12-25 — Fix RC firewall listener helper declaration order
 
 - Exact XY-C1 run `51802262422` on ancestor production SHA `10fa460b5d17e1c00da24cded733fd3e936fcb07`, job `160147961244`, failed at `Build XY-C1`: `services.c` called `services_stop_protected_listeners_on_revoke()` from `services_refresh_protected_listeners_runtime_policy()` before its static prototype, producing an implicit declaration followed by a conflicting static declaration. TRX verification and artifact upload were skipped.
