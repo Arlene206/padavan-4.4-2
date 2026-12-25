@@ -103,7 +103,7 @@ status_body = source[status_start:status_end]
 assert "if aria_process_state; then" in status_body
 assert "1) return 1 ;;" in status_body
 assert "*) return 2 ;;" in status_body
-assert 'status)\n\taria_status\n\t;;' in source
+assert 'status)\n\taria_status\n\taria_lifecycle_action_status=$?\n\t;;' in source
 assert "aria_expected_config_dir_identity_initial=" in process_scan
 assert "if aria_process_config_dir_identity; then" in process_scan
 assert "Aria2 status proves absence before managed storage publication: PASS" in test

@@ -434,12 +434,12 @@ for token in (
     require(token in validation_policy, "missing Optware lock validation: " + token)
 require('exec 9>>"$optware_lock_file"' in open_policy and
         'stat -L -c' in open_policy and
-        '"/proc/$$/fd/9"' in open_policy and
+        '"/proc/self/fd/9"' in open_policy and
         'optware_lock_fd_identity" != "$optware_lock_path_identity"' in open_policy,
         "opening fd 9 must verify it is still the validated lock inode")
 require('_optware_lifecycle_lock_validate "$1"' in inherited_policy and
         'stat -L -c' in inherited_policy and
-        '"/proc/$$/fd/9"' in inherited_policy and
+        '"/proc/self/fd/9"' in inherited_policy and
         '[ "$optware_lock_fd_identity" = "$optware_lock_path_identity" ]' in inherited_policy,
         "inherited fd 9 must match the validated Optware lock inode")
 for token in (
@@ -452,7 +452,12 @@ require('optware_lifecycle_run_service "$_optware_service" start' in helper and
         'optware_lifecycle_run_service "$_optware_rollback_service" stop' in helper and
         'optware_lifecycle_run_service "$_optware_service" stop' in helper,
         "start, rollback and teardown must use the same fd-aware service adapter")
-require('Optware managed hooks inherit the verified lifecycle lock while ordinary hooks do not: PASS' in lock_test and
+run_service_start = helper.index("optware_lifecycle_run_service()")
+run_service_end = helper.index("\n}", run_service_start)
+run_service_policy = helper[run_service_start:run_service_end]
+require("S??aria2|S??transmission|K95aria2|K95transmission" in run_service_policy,
+        "managed S/K daemon hooks must inherit the verified global lock")
+require('Optware service entry, inherited lock, S/K daemon forwarding and ordinary-hook isolation: PASS' in lock_test and
         'optware_lifecycle_lock_is_inherited "$lock_file"' in lock_test,
         "missing inherited-lock identity and service fd inheritance regression")
 for service_source, process_name in (

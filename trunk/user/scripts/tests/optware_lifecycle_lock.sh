@@ -217,7 +217,7 @@ for expected in inherited:start closed:start inherited:stop closed:stop s95-aria
 		exit 1
 	}
 done
-echo "Optware service entry, inherited lock, K95 forwarding and ordinary-hook isolation: PASS"
+echo "Optware service entry, inherited lock, S/K daemon forwarding and ordinary-hook isolation: PASS"
 
 
 (

@@ -161,9 +161,9 @@ for path in (
 assert "optware_lifecycle_lock_enter_service" in source
 assert "optware_lifecycle_lock_leave_service" in source
 assert "optware_lifecycle_lock_try_acquire" in lifecycle_helper
-assert "K95aria2|K95transmission" in lifecycle_helper
-trans_launch_at = source.index('if "$TRANSMISSION_FILE_OPS"')
-assert "9>&-" in source[trans_launch_at:trans_launch_at + 500]
+assert "S??aria2|S??transmission|K95aria2|K95transmission" in lifecycle_helper
+trans_launch_at = source.index('if "$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log')
+assert "9>&-" in source[trans_launch_at:trans_launch_at + 700]
 trans_lock_at = source.index('if ! optware_lifecycle_lock_enter_service "$transmission_lifecycle_lock_file"; then')
 trans_dispatch_at = source.index('case "$1" in', trans_lock_at)
 assert trans_lock_at < trans_dispatch_at
