@@ -30,7 +30,7 @@ wpa_eapol_config_backup_create(const char *config_path, char *backup_path,
 
     backup_path[0] = '\0';
     *had_previous = 0;
-    source_fd = open(config_path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    source_fd = open(config_path, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
     if (source_fd < 0) {
         if (errno == ENOENT) {
             errno = 0;

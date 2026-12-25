@@ -4,6 +4,9 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <signal.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "eapol_config_backup_policy.h"
@@ -121,6 +124,45 @@ static void test_backup_path_length_fails_without_touching_original(const char *
     assert(unlink(config) == 0);
 }
 
+static void test_fifo_source_fails_without_blocking(const char *dir)
+{
+    char fifo_path[256];
+    pid_t child;
+    pid_t waited = 0;
+    int child_status = 0;
+    unsigned int attempts;
+
+    assert(snprintf(fifo_path, sizeof(fifo_path), "%s/wpa-fifo", dir) > 0);
+    assert(mkfifo(fifo_path, 0600) == 0);
+    child = fork();
+    assert(child >= 0);
+    if (child == 0) {
+        char backup[320];
+        int had_previous = 1;
+        int result = wpa_eapol_config_backup_create(
+            fifo_path, backup, sizeof(backup), &had_previous);
+        _exit(result == EINVAL && had_previous == 0 ? 0 : 1);
+    }
+
+    for (attempts = 0; attempts < 20; ++attempts) {
+        waited = waitpid(child, &child_status, WNOHANG);
+        if (waited == child)
+            break;
+        assert(waited == 0);
+        usleep(100000);
+    }
+    if (waited != child) {
+        (void)kill(child, SIGKILL);
+        (void)waitpid(child, &child_status, 0);
+        (void)unlink(fifo_path);
+        assert(waited == child && "FIFO source open blocked");
+    }
+
+    assert(WIFEXITED(child_status));
+    assert(WEXITSTATUS(child_status) == 0);
+    assert(unlink(fifo_path) == 0);
+}
+
 static void test_non_regular_source_fails_closed(const char *dir)
 {
     char backup[320];
@@ -159,6 +201,7 @@ int main(void)
     test_missing_configuration_is_removed_on_rollback(directory);
     test_successful_start_discards_only_the_backup(directory);
     test_backup_path_length_fails_without_touching_original(directory);
+    test_fifo_source_fails_without_blocking(directory);
     test_non_regular_source_fails_closed(directory);
     test_invalid_arguments_are_rejected();
     assert(rmdir(directory) == 0);

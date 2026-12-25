@@ -91,6 +91,7 @@ jobs:
               "test_missing_configuration_is_removed_on_rollback(directory);",
               "test_successful_start_discards_only_the_backup(directory);",
               "test_backup_path_length_fails_without_touching_original(directory);",
+              "test_fifo_source_fails_without_blocking(directory);",
               "test_non_regular_source_fails_closed(directory);",
               "test_invalid_arguments_are_rejected();",
           )
@@ -99,6 +100,7 @@ jobs:
               "test_missing_configuration_is_removed_on_rollback",
               "test_successful_start_discards_only_the_backup",
               "test_backup_path_length_fails_without_touching_original",
+              "test_fifo_source_fails_without_blocking",
               "test_non_regular_source_fails_closed",
               "test_invalid_arguments_are_rejected",
           ):
@@ -108,7 +110,7 @@ jobs:
           backup_create = body(backup_policy, "wpa_eapol_config_backup_create(")
           backup_restore = body(backup_policy, "wpa_eapol_config_backup_restore(")
           backup_discard = body(backup_policy, "wpa_eapol_config_backup_discard(")
-          assert "O_NOFOLLOW" in backup_create and "backup_created" in backup_create
+          assert "O_NOFOLLOW" in backup_create and "O_NONBLOCK" in backup_create and "backup_created" in backup_create
           assert "fchmod(backup_fd, S_IRUSR | S_IWUSR)" in backup_create
           assert "fsync(backup_fd)" in backup_create and "S_ISREG(st.st_mode)" in backup_create
           assert "rename(backup_path, config_path)" in backup_restore
