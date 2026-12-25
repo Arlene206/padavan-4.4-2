@@ -68,6 +68,31 @@ ddns_fqdn_provider_supported(const char *provider)
  * selector. Provider-specific IPv6 tunnel services do not publish a usable
  * IPv4 hostname; ASUS requires its managed suffix.
  */
+/*
+ * ASUS DDNS hostnames must be valid DNS names ending in the managed suffix.
+ * A substring match alone accepts attacker-controlled suffixes and line
+ * breaks, which can be copied into an OpenVPN remote directive.
+ */
+static inline int
+ddns_fqdn_asus_hostname_valid(const char *hostname)
+{
+    static const char suffix[] = ".asuscomm.com";
+    size_t length, suffix_length = sizeof(suffix) - 1U;
+
+    if (!ddns_fqdn_valid_hostname(hostname))
+        return 0;
+
+    length = strlen(hostname);
+    if (length > 0U && hostname[length - 1U] == '.')
+        --length;
+    if (length <= suffix_length)
+        return 0;
+
+    return memcmp(hostname + length - suffix_length,
+                  suffix, suffix_length) == 0;
+}
+
+
 static inline const char *
 ddns_fqdn_primary_candidate(const char *provider, const char *hostname1,
 			    const char *hostname2, const char *hostname3)
@@ -75,7 +100,7 @@ ddns_fqdn_primary_candidate(const char *provider, const char *hostname1,
 	if (!ddns_fqdn_provider_supported(provider))
 		return NULL;
 	if (strcmp(provider, "update@asus.com") == 0)
-		return strstr(hostname1, ".asuscomm.com") ? hostname1 : NULL;
+		return ddns_fqdn_asus_hostname_valid(hostname1) ? hostname1 : NULL;
 	if (ddns_fqdn_valid_hostname(hostname1))
 		return hostname1;
 	if (ddns_fqdn_valid_hostname(hostname2))

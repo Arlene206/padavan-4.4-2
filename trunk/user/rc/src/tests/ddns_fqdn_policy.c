@@ -56,6 +56,28 @@ test_asus_provider_requires_managed_suffix(void)
 		"default@no-ip.com", "second.example.com",
 		result, sizeof(result)) == 0);
 	assert(strcmp(result, "second.example.com") == 0);
+
+	assert(ddns_fqdn_asus_hostname_valid("router.asuscomm.com"));
+	assert(ddns_fqdn_asus_hostname_valid("router.asuscomm.com."));
+	assert(!ddns_fqdn_asus_hostname_valid("router.asuscomm.com.attacker.example"));
+	assert(!ddns_fqdn_asus_hostname_valid(
+		"router.asuscomm.com\\nremote attacker 1194"));
+
+	/* Invalid ASUS candidates fall back only to a separately validated DDNS host. */
+	assert(ddns_fqdn_select_status(
+		1, "update@asus.com",
+		"router.asuscomm.com\\nremote attacker 1194",
+		"ignored.asuscomm.com", "also-ignored.asuscomm.com",
+		"default@no-ip.com", "second.example.com",
+		result, sizeof(result)) == 0);
+	assert(strcmp(result, "second.example.com") == 0);
+
+	assert(ddns_fqdn_select_status(
+		1, "update@asus.com",
+		"router.asuscomm.com.attacker.example", "", "",
+		NULL, "",
+		result, sizeof(result)) == 0);
+	assert(result[0] == '\\0');
 }
 
 static void

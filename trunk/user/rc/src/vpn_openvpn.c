@@ -3002,6 +3002,13 @@ ovpn_server_expcli_main(int argc, char **argv)
 	}
 	if (!wan_addr)
 		wan_addr = "{wan_address}";
+	if (strcmp(wan_addr, "{wan_address}") != 0 &&
+	    !openvpn_safe_remote_host(wan_addr)) {
+		errno = EINVAL;
+		logmessage(SERVER_LOG_NAME,
+			   "refusing unsafe OpenVPN client export endpoint");
+		goto failed;
+	}
 	fp = openvpn_config_file_open(tmp_ovpn_conf, staged_ovpn_conf,
 				       sizeof(staged_ovpn_conf), &staged_dir_fd);
 	if (!fp)

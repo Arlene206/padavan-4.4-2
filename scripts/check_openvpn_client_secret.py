@@ -566,6 +566,8 @@ assert "inadyn_nvram_snapshot_end" in ddns_resolver
 assert "ddns_fqdn_status" in rc_header
 assert "ddns_fqdn_provider_supported" in ddns_policy
 assert "ddns_fqdn_valid_hostname" in ddns_policy
+assert "ddns_fqdn_asus_hostname_valid" in ddns_policy
+assert "ddns_fqdn_asus_hostname_valid(hostname1)" in ddns_policy
 assert "ch == '-'" in ddns_policy
 assert "ENAMETOOLONG" in ddns_policy
 for token in ("test_primary_provider_hostname_priority",
@@ -607,6 +609,8 @@ assert "staged_dir_fd >= 0" in export_fn
 assert "openvpn_config_file_discard(&fp, staged_ovpn_conf" in export_fn
 assert "get_ddns_fqdn_status(wan_addr_buffer,sizeof(wan_addr_buffer))" in export_compact
 assert "get_ddns_fqdn()" not in export_fn
+assert "openvpn_safe_remote_host(wan_addr)" in export_compact
+assert export_compact.index("openvpn_safe_remote_host(wan_addr)") < export_compact.index('fprintf(fp,"remote%s%d\\n",wan_addr,options.port)')
 assert "get_wan_unit_value(0, \"ipaddr\")" not in export_fn
 assert "get_wan_unit_value_copy_status(0,\"ipaddr\",wan_addr_buffer" in export_compact
 assert "char wan_addr_buffer[NVRAM_MAX_VALUE_LEN + 1]" in export_fn
