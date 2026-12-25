@@ -2310,8 +2310,6 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/xupnpd-daemon-policy-regression"
       - name: Verify XUPnPD process-first startup and identity-checked stop
         run: python3 scripts/check_xupnpd_startup.py
-      - name: Verify XUPnPD process-first startup and identity-checked stop
-        run: python3 scripts/check_xupnpd_startup.py
       - name: Compile and run IPTV proxy lifecycle lock regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

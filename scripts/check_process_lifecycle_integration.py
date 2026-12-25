@@ -4281,6 +4281,7 @@ assert "return kill_services(svcs, 3, 1);" in net_stop_udpxy
 assert "kill_services(svcs, 3, 1);" not in net_stop_udpxy.replace(
     "return kill_services(svcs, 3, 1);", ""
 )
+assert process_workflow.count("Verify XUPnPD process-first startup and identity-checked stop") == 1
 net_stop_xupnpd = c_function_body(net_source, "stop_xupnpd_locked(void)")
 assert "is_xupnpd_support()" not in net_stop_xupnpd
 assert "xupnpd_process_presence(NULL, &scan_error)" in net_stop_xupnpd

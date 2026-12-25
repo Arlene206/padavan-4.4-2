@@ -1,3 +1,8 @@
+## 2026-12-25 — Remove the duplicated XUPnPD startup/stop integration step
+
+- The Process lifecycle workflow contained the exact same `Verify XUPnPD process-first startup and identity-checked stop` step twice consecutively. The exact-head process run `51731080030` still passed all 152 steps, but the duplicate caused the same source checker to execute twice without adding coverage.
+- Removed the redundant invocation and added a source-contract assertion requiring exactly one invocation. The workflow's push/PR filters already include both the workflow and its integration checker. This is CI-only; no production firmware behavior changed. Exact-SHA validation pending.
+
 ## 2026-12-25 — Bound the failed-start rollback window for late IPTV daemons
 
 - Source commit `28c2ccbcff695d5b4022d714c815ae7444bd5034` adds a bounded grace loop to detached-daemon startup rollback and uses it for XUPnPD, UDPXY and IGMPproxy. A late process that appears after the first ABSENT scan is stopped through the existing process-identity lifecycle path; repeated UNKNOWN scans and wait errors remain fail-closed, and the original startup errno is preserved.
