@@ -110,6 +110,12 @@ detached_daemon_start_rollback_with_ops(
 
 	stop_status = stop(context);
 	final_state = scan(context, &scan_error);
+	/* A later ABSENT sample cannot erase an UNKNOWN grace-window sample. */
+	if (final_state == PROCESS_PRESENCE_ABSENT && grace_scan_error != 0) {
+		final_state = PROCESS_PRESENCE_UNKNOWN;
+		scan_error = grace_scan_error;
+	}
+
 	if (stop_status_out)
 		*stop_status_out = stop_status;
 	if (final_state_out)
@@ -143,6 +149,7 @@ detached_daemon_start_rollback_with_grace_ops(
 	int stop_status = 0;
 	int scan_error = 0;
 	int saved_start_errno;
+	int grace_scan_error = 0;
 	int status;
 	unsigned int attempt;
 	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
@@ -190,6 +197,8 @@ detached_daemon_start_rollback_with_grace_ops(
 			if (final_state == PROCESS_PRESENCE_UNKNOWN) {
 				if (scan_error <= 0)
 					scan_error = errno > 0 ? errno : EIO;
+				if (grace_scan_error == 0)
+					grace_scan_error = scan_error;
 				continue;
 			}
 			if (final_state != PROCESS_PRESENCE_ABSENT &&
@@ -212,6 +221,8 @@ detached_daemon_start_rollback_with_grace_ops(
 			if (final_state == PROCESS_PRESENCE_UNKNOWN) {
 				if (scan_error <= 0)
 					scan_error = errno > 0 ? errno : EIO;
+				if (grace_scan_error == 0)
+					grace_scan_error = scan_error;
 				continue;
 			}
 			if (final_state != PROCESS_PRESENCE_ABSENT &&

@@ -212,6 +212,7 @@ for marker in (
     "test_rollback_grace_requires_absence_to_remain_stable",
     "test_late_child_that_resists_retry_remains_reported_running",
     "test_rollback_grace_unknown_or_wait_error_never_confirms_absence",
+    "test_rollback_grace_unknown_then_absent_remains_unknown",
 ):
     assert marker in detached_policy_test, marker
 

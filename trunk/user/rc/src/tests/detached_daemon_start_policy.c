@@ -481,6 +481,35 @@ test_rollback_grace_unknown_or_wait_error_never_confirms_absence(void)
 	assert(scan_error == EINTR);
 }
 
+
+static void
+test_rollback_grace_unknown_then_absent_remains_unknown(void)
+{
+	struct fixture fixture;
+	int stop_status = -1;
+	int scan_error = -1;
+	enum process_presence final_state = PROCESS_PRESENCE_ABSENT;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[1] = PROCESS_PRESENCE_UNKNOWN;
+	fixture.errors[1] = EACCES;
+	fixture.states[2] = PROCESS_PRESENCE_ABSENT;
+	fixture.state_count = 3;
+	errno = 0;
+	assert(detached_daemon_start_rollback_with_grace_ops(
+		ETIMEDOUT, ETIMEDOUT, stop_process, scan_process, wait_seconds,
+		&fixture, 1, 2, &stop_status, &final_state, &scan_error) ==
+		ETIMEDOUT);
+	assert(errno == ETIMEDOUT);
+	assert(fixture.stop_count == 1);
+	assert(fixture.wait_count == 2);
+	assert(fixture.state_index == 3);
+	assert(final_state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EACCES);
+}
+
+
 static void
 test_late_child_that_resists_retry_remains_reported_running(void)
 {
@@ -523,6 +552,7 @@ main(void)
 	test_rollback_grace_requires_absence_to_remain_stable();
 	test_late_child_that_resists_retry_remains_reported_running();
 	test_rollback_grace_unknown_or_wait_error_never_confirms_absence();
+	test_rollback_grace_unknown_then_absent_remains_unknown();
 	test_running_process_is_required_after_launcher();
 	test_delayed_daemon_appearance_is_accepted();
 	test_absent_child_times_out();
