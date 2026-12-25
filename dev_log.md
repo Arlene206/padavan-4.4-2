@@ -1,3 +1,8 @@
+## 2026-12-25 — Count both guarded NAT reload notification paths
+
+- The exact USB modem run `51797904729` on `9917fd8bd0412c47bbf2b988a8bfdaed089af199` exercised the new branch-scoped firewall contract but failed one remaining global count: the checker expected only one `nat_module_status = reload_nat_modules()` call in `rc.c`. Inspection confirmed there are two legitimate calls: one in the guarded `RCN_RESTART_NETFILTER` branch and one in `RCN_RESTART_FIREWALL`, each merging the captured result; no branch uses the obsolete inline reload expression.
+- Corrected the global source-contract counts from one to two. The detailed firewall-branch contract remains scoped to `RCN_RESTART_FIREWALL` and still verifies its first-error and protected-listener refresh order.
+
 ## 2026-12-25 — Isolate normal PPPoE peer-down fixture from sparse-peer case
 
 - Exact WAN DHCP callback run `51797904738` on `9917fd8bd0412c47bbf2b988a8bfdaed089af199` reached the final peer-down assertion after the new sparse topology checks passed, then reported `peer-down left a stale policy rule`. The test had reused the previous sparse case's PPP_NUM=3 / ppp1-absent / ppp2-present topology and then attempted to simulate ppp1-down again, so the expected two-to-one rule transition was invalid.

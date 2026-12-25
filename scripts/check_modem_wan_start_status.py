@@ -1913,11 +1913,11 @@ normalized_rc_source = "".join(RC_SOURCE.split())
 assert normalized_rc_source.count(
     "rc_notify_merge_action_result(action_result,reload_nat_modules())"
 ) == 0, "firewall notification must retain the checked NAT module result"
-assert normalized_rc_source.count("nat_module_status=reload_nat_modules();") == 1
+assert normalized_rc_source.count("nat_module_status=reload_nat_modules();") == 2
 assert normalized_rc_source.count(
     "rc_notify_merge_action_result(action_result,nat_module_status)"
-) == 1
-assert RC_SOURCE.count("reload_nat_modules();") == 1
+) == 2
+assert RC_SOURCE.count("reload_nat_modules();") == 2
 firewall_notify_pos = RC_SOURCE.index(
     "else if (strcmp(entry->d_name, RCN_RESTART_FIREWALL) == 0)"
 )
