@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (APN pseudo-modem label collision)
+# SESSION HANDOFF — 2026-12-25 (APN character-gate label fix applied)
 
 # Cross-session execution mandate
 
@@ -6,29 +6,29 @@ Continue without repeating startup recovery. Use one atomic main commit per logi
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent before this APN label correction: `b00b7e6f492b70a61febdc1259f1947320cff592`; correction publishes all five APN scripts, regression and handoff as one complete Git tree/commit.
+- Repository `Arlene206/padavan-4.4-2`; parent before this source change: `6007921e18998b2cff36b6fea42d347034d12496`; this commit adds the five APN script source changes as one atomic update.
 - Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- Startup protocol/branch recovery was already completed; no broad repeat audit.
+- Startup recovery/protocol/branch audit already completed; do not repeat.
 
 ## Active task
 
-- RAS dial-number hardening: six dynamic COMGT consumers check 1–32 ASCII digits/*/# before ATD. Rogers malformed failure label has been corrected to `:dialerror`.
-- COMGT run `51791079709` on `c914caf...` completed PASS for the dial-only pseudo-modem suite, confirming the Rogers and T0 dial cases after the PTY `tty.setraw()` correction.
-- APN hardening adds 0–32 ASCII letters/digits/dot/hyphen validation in Generic, TD-SCDMA, T0, Sierra and NCM before AT command interpolation. Generic/TD/T0 remain nonempty; Sierra/NCM allow empty. UI matches. All current 226 nonempty ISP presets fit; max 26.
-- The first APN exact-head COMGT run `51791652901` on `b00b7e6...` passed build, old C checks, static contracts and reached runtime. Runtime passed through Generic, TD and T0 APN cases, then Sierra failed with duplicate label because its original success-response handler already defined `:apnok`. This commit renames the newly added character-loop success label to `:apnvalid` in all five scripts and updates the source assertion.
+- Dial-number validation is in six dynamic RAS scripts and tested PASS by COMGT run `51791079709` on parent `c914caf...`; Rogers error label is fixed and PTY raw-mode fixture is working.
+- APN validation is represented in current test/UI/workflow files, but prior runtime attempts exposed integration issues. The test contract now expects `:apnvalid`; run `51792015030` on `6007921...` failed static validation because the five source files still used `:apnok`. This commit now changes all five APN scripts' loop success label to `:apnvalid`, preventing the pre-existing Sierra `:apnok` response-success label collision and aligning source with tests.
+- APN alphabet remains 0–32 ASCII letters/digits/dot/hyphen. Generic/TD/T0 require nonempty; Sierra/NCM preserve optional-empty support. UI and ISP preset checks follow same policy.
 
 ## Verification boundary
 
-- Exact COMGT `51791652901` on `b00b7e6...`: FAIL at Sierra due duplicate APN label; all earlier steps passed. Not an APN PASS yet.
-- AI handoff `51791652818` on `b00b7e6...`: PASS. XY-C1 `51791652888` was still running at last poll; fetch job steps and separate Build, TRX and artifact upload results.
-- The exact-head Actions for this label-correction commit are not known until push runs arrive. No firmware L3 or physical-router L4 is claimed.
+- COMGT run `51791652901` on `b00b7e6...`: build and static checks passed; Generic, TD, T0 runtime APN tests passed; Sierra failed due duplicate `:apnok` label.
+- COMGT run `51792015030` on `6007921...`: build and existing C regressions passed; new source contract failed because the label rename had not yet reached the source files. Do not count APN runtime as passed.
+- AI handoff `51792014965` on `6007921...`: PASS. XY-C1 `51792014961` was still in progress at last poll; inspect Build, TRX and artifact upload individually.
+- This commit's exact-head COMGT, AI handoff and XY-C1 results must be checked. No firmware L3 or hardware L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and exact-head COMGT run for this correction. Confirm Sierra no longer fails duplicate labels, then ensure NCM, Sierra/NCM optional-empty and APN max/overlong boundary regressions all finish PASS.
-2. Check exact-head AI handoff and XY-C1; require Build, TRX verification and artifact upload on the same SHA for firmware L3.
-3. Once APN and dial pseudo-modem tests pass, continue a distinct caller-backed P1 from RC/PID1 result propagation, service rollback or network-state consistency.
+1. Inspect exact-head COMGT for this source change. Confirm dial suite and all five APN consumers reach runtime, including Sierra/NCM optional-empty and NCM length boundary. Repair remaining script/runtime errors from the job log.
+2. Check same-SHA AI handoff and XY-C1 Build/TRX/artifact steps.
+3. After modem regression passes, continue with a distinct caller-backed P1 from RC/PID1 result propagation, rollback or network-state consistency.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository, protected backup, current source/test SHA, exact-head Actions, validation boundary, blockers and first next task. Update material changes only; no no-op commits or unobserved result claims.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository, protected backup, current source/test SHA, exact-head Actions, validation boundary, blockers and first next task. Update material changes only; no no-op commits or unobserved test/build/artifact/hardware claims.

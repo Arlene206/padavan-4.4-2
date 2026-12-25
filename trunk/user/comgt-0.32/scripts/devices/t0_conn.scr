@@ -35,21 +35,21 @@ let c=0
 let $c=$mid($x,c,1)
 if $c<"0" goto apnalpha
 if $c>"9" goto apnalpha
-goto apnok
+goto apnvalid
 :apnalpha
 if $c<"A" goto apnlower
 if $c>"Z" goto apnlower
-goto apnok
+goto apnvalid
 :apnlower
 if $c<"a" goto apnsep
 if $c>"z" goto apnsep
-goto apnok
+goto apnvalid
 :apnsep
 if $c<>"." goto apndash
-goto apnok
+goto apnvalid
 :apndash
 if $c<>"-" goto error
-:apnok
+:apnvalid
 inc c
 if c<a goto apnchk
  send "AT+CGDCONT=1,\"IP\",\""+$x+"\"^m"

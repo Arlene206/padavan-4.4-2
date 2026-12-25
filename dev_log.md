@@ -1,3 +1,8 @@
+## 2026-12-25 — Apply the APN loop label fix to all dynamic modem scripts
+
+- Exact COMGT run `51792015030` on `6007921e18998b2cff36b6fea42d347034d12496` stopped during the APN source contract: the test expected the new unique `:apnvalid` label but the five source files on that commit still used `:apnok`. Previous run `51791652901` had already shown `:apnok` collides with Sierra's original modem-success label.
+- Applied the unique `:apnvalid` loop label and all matching jumps in Generic, TD-SCDMA, T0, Sierra and NCM, leaving Sierra's original response handler untouched. This is the actual source-side part of the regression fix; exact-head runtime verification is still required.
+
 ## 2026-12-25 — Avoid APN validator label collision in Sierra scripts
 
 - Exact COMGT run `51791652901` on `b00b7e6f492b70a61febdc1259f1947320cff592` passed compilation, all legacy C regressions, static source/UI/preset checks, and the runtime dial/Generic/TD/T0 APN cases, then failed when running Sierra: COMGT reported a duplicate `:apnok` label. The pre-existing Sierra script already uses `:apnok` as its modem response-success label.
