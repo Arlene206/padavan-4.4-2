@@ -2,6 +2,7 @@
 """Ensure static-route teardown treats an already-absent kernel route as success."""
 
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/rc/src/net.c"
@@ -19,12 +20,13 @@ def main() -> None:
     control = source[start:end]
 
     assert "route_del(ifname, (int)metric_value, ipaddr, gateway, netmask)" in control
-    assert (
-        "if (is_add)\n"
-        "\t\t\troute_status = route_status_idempotent_add(route_status);\n"
-        "\t\telse\n"
-        "\t\t\troute_status = route_status_idempotent_delete(route_status);"
-    ) in control, "static-route delete must normalize ESRCH independently from add EEXIST"
+    assert re.search(
+        r"if\\s*\\(is_add\\)\\s*"
+        r"route_status\\s*=\\s*route_status_idempotent_add\\(route_status\\)\\s*;\\s*"
+        r"else\\s*"
+        r"route_status\\s*=\\s*route_status_idempotent_delete\\(route_status\\)\\s*;",
+        control,
+    ), "static-route delete must normalize ESRCH independently from add EEXIST"
 
     normalize_at = control.index("route_status_idempotent_delete(route_status)")
     accumulate_at = control.index(
