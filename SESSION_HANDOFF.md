@@ -6,9 +6,9 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; default branch: `main`.
-- Main immediately before this handoff checkpoint: `e8bca3de1d97d0ccac900050bb3bf709bd8d82f5`.
+- Main immediately before this handoff checkpoint: `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
 - Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update or force-push it.
-- This session created the following atomic commits on main: `3b39e8f991c86950845ebcc1772d82b342fc8d3d`, `03b0ad45bf270dece63cb45d128067321e36d4c7`, `df472da615b5abf8ef2f9aa91074bb3b4f6ef77d`, `d2fa178df32564a5dac9fcbec5df9d0b9f94c5e0`, `355605d80c1aa2198ec1ab79178627397b1163fd`, `0b364255830018454e4723dd13fc49b25b98c0c3`, `d4230f8d08f19370c09aae6eb8f13f63dca36e36`, `19f4deb29dde101601040e670a7b399c76927071`, `1e863b061faf15cbe45ba8019c42998399ca313b`, `67e57b36a73daab557ee95d1210ef64d8543a274`, `bab1394b07f518751e1943eb9679749e0beeb46b`, `5a57f22211073316c6ddf979681a38a9ba3518e5`, `ecf2caf1c5f6cb2a52f200c72b31aeeff3c99a04`, and `42329195f3e04f049987da5b564e0c3adcc8fa21`.
+- This session created the following atomic commits on main: `3b39e8f991c86950845ebcc1772d82b342fc8d3d`, `03b0ad45bf270dece63cb45d128067321e36d4c7`, `df472da615b5abf8ef2f9aa91074bb3b4f6ef77d`, `d2fa178df32564a5dac9fcbec5df9d0b9f94c5e0`, `355605d80c1aa2198ec1ab79178627397b1163fd`, `0b364255830018454e4723dd13fc49b25b98c0c3`, `d4230f8d08f19370c09aae6eb8f13f63dca36e36`, `19f4deb29dde101601040e670a7b399c76927071`, `1e863b061faf15cbe45ba8019c42998399ca313b`, `67e57b36a73daab557ee95d1210ef64d8543a274`, `bab1394b07f518751e1943eb9679749e0beeb46b`, `5a57f22211073316c6ddf979681a38a9ba3518e5`, `ecf2caf1c5f6cb2a52f200c72b31aeeff3c99a04`, and `42329195f3e04f049987da5b564e0c3adcc8fa21`, `4103d762527d82d648ba0a5b9f5c464f05481749`, and `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
 - Concurrent commits also landed on main, including wireless restart rollback source/contract work; always re-read main before the next write.
 ## Completed implementation in this session
 
@@ -32,6 +32,15 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ### 2026-12-25 additional implementation slices
 
+### PID 1 retry-alarm fallback signal responsiveness
+
+- Production defect fixed in `4103d762527d82d648ba0a5b9f5c464f05481749`: when getitimer/setitimer failed, PID 1 fell back to nanosleep while its queued-work wait mask still blocked SIGTERM/SIGQUIT, SIGUSR1, SIGALRM and SIGCHLD. Shutdown, notification dispatch and child reaping could therefore be delayed until the full retry interval expired.
+- Fallback polling now temporarily restores PID 1's original signal mask, checks queued work before sleeping, uses at-most-one-second slices, subtracts actual elapsed time (including fractional EINTR remainders), and reblocks the queued-work mask before returning to the main loop.
+- Added GNU89 policy regressions for mask restore/reblock semantics, critical signal unblocking, mask-operation failures, bounded poll slices and fractional deadline advancement. The PID 1 workflow's compile/run step passed on `4103d76` under ASan/UBSan.
+- The first exact PID 1 workflow #51854167173 failed at the Python source contract only: a stale assertion still required `pid1_signal_alarm_fallback_update_remaining` in init.c. The C test had already passed. Checker-only atomic follow-up `6586cb30309061fbfe68a2947b49c7a4113af2a8` updated the assertion to the elapsed-slice advancement helper; exact PID 1 run #51854284775 PASS and exact HTTPD security run #51854284833 PASS.
+- At this checkpoint, unrelated checks on source SHA `4103d76` passed: USB storage #51854167169, NVRAM transaction audit #51854167146, PID 1 mdev #51854167256, PID 1 notification queue #51854167239, DNSMasq #51854167245, DNS Forwarder #51854167154, AP/router mode #51854167171, timezone NVRAM #51854167184, HTTPD #51854167237 and Process lifecycle inventory #51854167232. Process inventory/fail-closed #51854167217 and XY-C1 firmware #51854167234 remained in progress; poll their exact results. Firmware L3 and physical-router L4 are not claimed.
+
+
 - `66e834069ded19d6c40c9eada905577155d82d98` exports the existing full-band wireless stop-retry helper and applies it to both 5GHz and 2.4GHz 802.1X startup rollback paths in `start_services_once()`. Boot rollback therefore receives the same retry behavior already used by `restart_wifi_wl/rt()`; one successful retry confirms shutdown, while two failed stops preserve the first cleanup error and retain the existing fatal-startup gate. The public prototype is in `rc.h`.
 - `wireless_restart_policy.c` now composes the retry status with `wireless_auth_start_rollback_status()` in regression coverage, including retry-success, retry-failure, and authenticator-stop-error priority. `.github/workflows/wireless-restart-marker.yml` watches `services.c` and `rc.h` and checks the boot call sites. A workflow-only follow-up corrected the checker to match the exported function signature.
 - WAN6 reset test coverage was extended for transaction-begin failure (no field reads or close call; output remains zeroed) and native DHCPv6 manual DNS in the unified reset snapshot. The runtime reset snapshot still reads service mode, 6rd mode, DNS mode, address fields, relay data and resolver tuple within a single checked NVRAM generation.
@@ -39,11 +48,19 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-The next bounded task is exact-SHA verification of the latest wireless boot-rollback and WAN6 regression slices, then a distinct caller-backed P1 service/process lifecycle review:
-- Poll the current pre-handoff main Actions listed under Exact-SHA verification. The latest boot-rollback change touches production source and must not be treated as built until its exact SHA has completed the relevant wireless regression and production cross-build checks.
-- Confirm the WAN6 DNS/reset C regression and source-contract workflows on the latest test SHA. Diagnose any failure by reading its failing job log; correct stale checkers separately from production C failures.
-- Continue with a separate P1 RC/service-start or process-lifecycle defect supported by a concrete caller and regression case. The completed wireless rollback, PID1 wait, and WAN6 snapshot slices above are closed unless new reproducible evidence appears.
-- Keep main-only atomic Git tree commits with expected-SHA non-force ref updates. Protected backup remains read-only.
+The PID 1 retry-alarm fallback signal-starvation defect is fixed on main:
+- Source/policy/test commit: `4103d762527d82d648ba0a5b9f5c464f05481749`.
+- Source-contract follow-up: `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
+- Exact PID 1 emergency-shutdown workflow #51854284775 on `6586cb3`: PASS (GNU89 + ASan/UBSan policy test and Python source-order contract).
+- The first source SHA's PID 1 run #51854167173 failed only because the Python checker still asserted the removed direct nanosleep-remainder helper call. The C compile/runtime step passed. The stale checker expectation was corrected in `6586cb3`; its exact descendant run passed.
+- Exact HTTPD security workflow #51854284833 on `6586cb3`: PASS.
+- On source SHA `4103d76`, USB storage #51854167169, NVRAM transaction audit #51854167146, PID 1 mdev #51854167256, notification queue #51854167239, DNSMasq lifecycle #51854167245, DNS Forwarder #51854167154, AP/router mode #51854167171, timezone NVRAM #51854167184, HTTPD #51854167237, and process lifecycle inventory #51854167232 passed. Process inventory/fail-closed #51854167217 and XY-C1 firmware #51854167234 were still running at this checkpoint; poll them by exact SHA.
+- No firmware L3 claim: exact XY-C1 Build/TRX/artifact must all pass on a single production source SHA. No physical-router L4 test is claimed.
+
+Next actions:
+1. Poll exact `4103d76` Process inventory/fail-closed run #51854167217 and XY-C1 run #51854167234 to completion; diagnose any actual failure from its job logs. These are pending independent checks, not a reason to wait idle.
+2. Continue a distinct, caller-backed P1 RC service/process lifecycle review. Do not reopen already closed wireless rollback, WAN6 snapshot, or PID 1 signal slices without new evidence.
+3. Keep main-only atomic Git trees and expected-SHA non-force updates. The protected backup remains read-only.
 
 ## Exact-SHA verification
 

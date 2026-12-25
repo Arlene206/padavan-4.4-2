@@ -1,3 +1,12 @@
+## 2026-12-25 — Fix PID 1 fallback retry signal starvation
+
+- Confirmed a main-loop liveness bug: after ITIMER_REAL scheduling failed, PID 1 used a fallback nanosleep while SIGTERM/SIGQUIT, SIGUSR1, SIGALRM and SIGCHLD remained blocked by the normal queued-work wait mask. Emergency shutdown, queued notifications and child reaping could be held off for the full fallback deadline.
+- Production source, policy helpers and GNU89 regression coverage landed atomically in `4103d762527d82d648ba0a5b9f5c464f05481749` (`fix(pid1): keep fallback retry waits responsive to signals`). The fallback now restores the original mask while polling, checks pending work before sleeping, uses maximum one-second slices, subtracts actual elapsed timespec duration after success/EINTR, and reblocks the work mask.
+- PID 1 C policy test compiled and ran successfully with ASan/UBSan on `4103d76`. The same SHA's PID 1 Python contract step exposed one stale assertion for the removed `pid1_signal_alarm_fallback_update_remaining` init.c call; this was a checker-only mismatch, not a C test failure.
+- Atomic checker follow-up `6586cb30309061fbfe68a2947b49c7a4113af2a8` updated the source contract. Exact PID 1 emergency-shutdown workflow #51854284775 PASS; exact HTTPD authentication/security workflow #51854284833 PASS.
+- Other exact-source `4103d76` checks PASS: USB storage #51854167169, NVRAM audit #51854167146, PID 1 mdev #51854167256, notification queue #51854167239, DNSMasq #51854167245, DNS Forwarder #51854167154, AP/router mode #51854167171, timezone NVRAM #51854167184, HTTPD #51854167237 and Process lifecycle inventory #51854167232. Process inventory/fail-closed #51854167217 and XY-C1 firmware #51854167234 were still running at the last check; poll exact SHA before claiming completion. No firmware L3 or physical-router L4 claim.
+- `SESSION_HANDOFF.md` records the next exact-SHA polling tasks and the next separate P1 service/process review.
+
 ## 2026-12-25 — Extend boot wireless rollback and WAN6 snapshot regressions
 
 - Boot-path recovery: `66e834069ded19d6c40c9eada905577155d82d98` makes `wireless_restart_stop_band_with_retry()` reusable from `services.c` and applies it to initial 802.1X rollback for both bands. The boot path now retries full-band shutdown, recognizes a successful retry as confirmed cleanup, and preserves fatal rollback status when both attempts fail. The wireless rollback policy test now verifies retry-status composition with authenticator rollback; the dedicated workflow tracks the new source/header paths and source-contract calls.
