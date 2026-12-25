@@ -284,3 +284,8 @@ reset; export STATIC_INTERFACE=3; run
 [ "$RC" = 2 ] || fail "out-of-range static interface index status $RC"
 assert_config_read_failure_preserves_policy
 echo 'PPPoE-MWAN rejects unconfigured static peer indexes before policy cleanup: PASS'
+
+reset; export LAN_MASK=0.0.0.0; run
+[ "$RC" = 2 ] || fail "zero bridge netmask status $RC"
+assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS'

@@ -96,6 +96,8 @@ mwan_ipv4_prefix_from_netmask() {
 			fi
 		done
 	done
+	# An all-zero mask is contiguous in bit order but is not a usable LAN mask.
+	[ "$prefix" -gt 0 ] || return 1
 	printf '%s\n' "$prefix"
 }
 

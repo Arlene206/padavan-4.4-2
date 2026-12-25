@@ -225,7 +225,9 @@ require(
     and DETECT.count('-s "$lan_cidr"') == 2
     and '"$lanip/24"' not in DETECT
     and "PPPoE-MWAN uses the configured /16 LAN subnet for mangle and NAT rules: PASS" in DETECT_TEST
-    and "PPPoE-MWAN rejects non-contiguous bridge netmasks before policy cleanup: PASS" in DETECT_TEST,
+    and '[ "$prefix" -gt 0 ] || return 1' in DETECT
+    and "PPPoE-MWAN rejects non-contiguous bridge netmasks before policy cleanup: PASS" in DETECT_TEST
+    and "PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS" in DETECT_TEST,
     "multi-WAN firewall rules must use the active contiguous LAN netmask rather than assuming /24",
 )
 require(
