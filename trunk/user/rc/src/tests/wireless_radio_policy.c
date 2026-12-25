@@ -907,6 +907,41 @@ test_hw_nat_registration_failure_rolls_back_interface_activation(void)
 }
 
 static int
+test_main_ap_bridge_attach_failure_rolls_back_interface(void)
+{
+	struct fake_wireless_interface_down fake;
+	int rollback_status = -1;
+	int status;
+
+	memset(&fake, 0, sizeof(fake));
+	status = wireless_radio_bridge_attach_failure_rollback(
+		"ra0", 0, fake_wireless_interface_down, &fake, &rollback_status);
+	if (status != 0 || fake.calls != 0 || rollback_status != 0)
+		return 1;
+
+	fake.status = 0;
+	status = wireless_radio_bridge_attach_failure_rollback(
+		"ra0", -ENODEV, fake_wireless_interface_down, &fake,
+		&rollback_status);
+	if (status != -ENODEV || fake.calls != 1 ||
+	    strcmp(fake.ifname, "ra0") != 0 || rollback_status != 0)
+		return 1;
+
+	/* Compensation failure is reported separately, never substituted. */
+	fake.status = EBUSY;
+	status = wireless_radio_bridge_attach_failure_rollback(
+		"rai0", -EIO, fake_wireless_interface_down, &fake,
+		&rollback_status);
+	if (status != -EIO || fake.calls != 2 ||
+	    strcmp(fake.ifname, "rai0") != 0 || rollback_status != EBUSY)
+		return 1;
+
+	status = wireless_radio_bridge_attach_failure_rollback(
+		"rai0", -EACCES, NULL, &fake, &rollback_status);
+	return status != -EACCES || rollback_status != EINVAL || fake.calls != 2;
+}
+
+static int
 test_shutdown_failure_is_sticky(void)
 {
 	int all_stopped = 1;
@@ -2081,6 +2116,7 @@ main(void)
 	    test_interface_and_hw_nat_failures_preserve_first_error() ||
     test_early_marker_error_precedes_later_restart_failures() ||
 	    test_hw_nat_registration_failure_rolls_back_interface_activation() ||
+	    test_main_ap_bridge_attach_failure_rolls_back_interface() ||
 	    test_shutdown_failure_is_sticky() ||
 	    test_inic_monitor_shutdown_failure_still_attempts_safe_teardown() ||
 	    test_incomplete_shutdown_is_reported() ||

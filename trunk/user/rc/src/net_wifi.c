@@ -596,7 +596,32 @@ wireless_apcli_start_fail(const char *ifname, int bridge_managed,
 	return cleanup_status;
 }
 
-static void
+static int
+wireless_bridge_attach_rollback_down(void *context, const char *ifname)
+{
+	(void)context;
+	return wireless_stop_interface(ifname, ifname) ? 0 : EIO;
+}
+
+static int
+wireless_bridge_start_failure_rollback(const char *ifname, int attach_status)
+{
+	int rollback_status = 0;
+	int saved_errno = errno;
+
+	(void)wireless_radio_bridge_attach_failure_rollback(
+		ifname, attach_status, wireless_bridge_attach_rollback_down,
+		NULL, &rollback_status);
+	if (rollback_status != 0)
+		logmessage(LOGNAME,
+			   "failed to quiesce %s after LAN bridge attach failure (attach_status=%d, rollback_status=%d)",
+			   ifname, attach_status, rollback_status);
+	if (saved_errno > 0)
+		errno = saved_errno;
+	return attach_status;
+}
+
+static int
 wireless_bridge_membership_record(int *all_started, const char *ifname, int is_add)
 {
 	int status = wireless_radio_bridge_membership_status(
@@ -608,6 +633,7 @@ wireless_bridge_membership_record(int *all_started, const char *ifname, int is_a
 
 	*all_started = wireless_radio_startup_status(
 		*all_started, wireless_radio_status_success(status));
+	return status;
 }
 
 int
@@ -2247,7 +2273,7 @@ start_wifi_ap_wl(int radio_on)
 	int all_started = 1;
 	int i_mode_x = 0, mode_status;
 	int guest_allowed = 0, guest_status, mlme_status;
-	int isolation_status;
+	int isolation_status, bridge_status;
 
 	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
 	if (mode_status != 0) {
@@ -2292,7 +2318,12 @@ start_wifi_ap_wl(int radio_on)
 	{
 		if (!wif_control_success(IFNAME_5G_MAIN, 1))
 			return -EIO;
-		wireless_bridge_membership_record(&all_started, IFNAME_5G_MAIN, 1);
+		bridge_status = wireless_bridge_membership_record(
+			&all_started, IFNAME_5G_MAIN, 1);
+		if (bridge_status != 0) {
+			(void)wireless_bridge_start_failure_rollback(IFNAME_5G_MAIN, bridge_status);
+			return wireless_radio_startup_result(all_started);
+		}
 		all_started = wireless_radio_startup_status(all_started,
 			wireless_radio_status_success(wif_control_m2u(1, IFNAME_5G_MAIN)));
 		
@@ -2332,7 +2363,7 @@ start_wifi_ap_rt(int radio_on)
 	int guest_allowed = 0;
 	int isolation_status;
 #if !defined(USE_RT3352_MII)
-	int guest_status, mlme_status;
+	int guest_status, mlme_status, bridge_status;
 #endif
 #if defined(USE_RT3352_MII)
 	int operation_status;
@@ -2515,7 +2546,12 @@ start_wifi_ap_rt(int radio_on)
 	{
 		if (!wif_control_success(IFNAME_2G_MAIN, 1))
 			return -EIO;
-		wireless_bridge_membership_record(&all_started, IFNAME_2G_MAIN, 1);
+		bridge_status = wireless_bridge_membership_record(
+			&all_started, IFNAME_2G_MAIN, 1);
+		if (bridge_status != 0) {
+			(void)wireless_bridge_start_failure_rollback(IFNAME_2G_MAIN, bridge_status);
+			return wireless_radio_startup_result(all_started);
+		}
 		all_started = wireless_radio_startup_status(all_started,
 			wireless_radio_status_success(wif_control_m2u(0, IFNAME_2G_MAIN)));
 		

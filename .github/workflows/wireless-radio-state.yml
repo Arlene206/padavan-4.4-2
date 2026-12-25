@@ -2557,6 +2557,39 @@ jobs:
           assert nmi.index(rt_publish) < nmi.index(rt_publish_result)
           assert "return-guest_status;" in nmi
 
+          for signature, main_ifname in (
+              ("start_wifi_ap_wl(int radio_on)", "IFNAME_5G_MAIN"),
+              ("start_wifi_ap_rt(int radio_on)", "IFNAME_2G_MAIN"),
+          ):
+              ap_start = function_body(source, signature)
+              ap_compact = "".join(ap_start.split())
+              bridge_record = (
+                  f"bridge_status=wireless_bridge_membership_record("
+                  f"&all_started,{main_ifname},1);"
+              )
+              rollback_call = (
+                  f"wireless_bridge_start_failure_rollback({main_ifname},bridge_status)"
+              )
+              assert bridge_record in ap_compact, signature
+              assert rollback_call in ap_compact, signature
+              attach_pos = ap_compact.index(bridge_record)
+              failure_gate = ap_compact.index("if(bridge_status!=0)", attach_pos)
+              rollback_pos = ap_compact.index(rollback_call, failure_gate)
+              return_pos = ap_compact.index(
+                  "returnwireless_radio_startup_result(all_started);", rollback_pos
+              )
+              assert attach_pos < failure_gate < rollback_pos < return_pos, signature
+
+          rollback_down = function_body(
+              source, "wireless_bridge_attach_rollback_down(void *context, const char *ifname)"
+          )
+          assert "wireless_stop_interface(ifname,ifname)" in "".join(rollback_down.split())
+          rollback_policy = function_body(
+              policy, "wireless_radio_bridge_attach_failure_rollback("
+          )
+          assert "return attach_status;" in rollback_policy
+          assert "test_main_ap_bridge_attach_failure_rolls_back_interface" in test
+
           health = function_body(source, "check_inic_mii_rebooted(void)")
           assert "wireless_guest_allowed_checked(0, &guest_allowed)" in health
           for marker in (

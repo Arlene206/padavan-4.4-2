@@ -517,6 +517,29 @@ wireless_radio_registration_failure_rollback(
 	return registration_status;
 }
 
+/* Keep a normal AP VIF down when its bridge-port attach fails. */
+static inline int
+wireless_radio_bridge_attach_failure_rollback(
+	const char *ifname, int attach_status,
+	wireless_radio_interface_down_fn bring_down, void *context,
+	int *rollback_status)
+{
+	if (rollback_status)
+		*rollback_status = 0;
+	if (attach_status == 0)
+		return 0;
+	if (!ifname || !ifname[0] || !bring_down) {
+		if (rollback_status)
+			*rollback_status = EINVAL;
+		return attach_status;
+	}
+	if (rollback_status)
+		*rollback_status = bring_down(context, ifname);
+	else
+		(void)bring_down(context, ifname);
+	return attach_status;
+}
+
 static inline int
 wireless_radio_status_merge(int first_status, int next_status)
 {
