@@ -1,3 +1,12 @@
+## 2026-12-25 — Refresh absent PID inventories before treating a missing PID file as stopped
+
+- Parent main: `162d0ebe21ace291572ea51479509b64dcdc912e`. Added a second shared procfs inventory only when the first inventory is ABSENT and at least one PID-file authority is ENOENT. The single-reader path refreshes once in the same condition; the batch reader performs one shared refresh for all paths, not one scan per daemon.
+- Reproduced race: the daemon can become visible in procfs after the first complete no-match snapshot but before publishing its PID file. The old code re-read the path, saw ENOENT, and returned ABSENT using the stale first snapshot. The new deterministic fake-proc regression flips the daemon visible after the first scan while leaving the PID file absent; the refreshed snapshot must return UNKNOWN/EAGAIN rather than authorize a duplicate start.
+- Existing publication-after-snapshot regression remains in place. Static workflow contract now asserts single-reader retry ordering, exactly one optional shared batch refresh, and registration of both startup-race cases.
+- Exact `162d0ebe...` WAN DHCP callback run `51711917882` PASS and AI handoff contract run `51711917838` PASS. XY-C1 run `51711628050` still targets production source `3a9b067...`; Build is IN_PROGRESS, TRX and artifact upload PENDING on last poll. It is not L3 yet.
+- New process-lifecycle regression Actions for this commit are pending at publication. No local compiler, firmware L3 on this SHA, or physical-router L4 result is claimed.
+
+---
 ## 2026-12-25 — Correct compact-source assertion in DHCP lease-duration checker
 
 - Exact source SHA `3a9b067943cfad7616dcc9e6613302b723dd6fb6` correctly compiled and passed the DHCP lease policy C tests. WAN DHCP callback run `51711627853` failed only at `scripts/check_wan_dhcp_lease_duration.py:64`: its source was whitespace-compacted, but the new return-token assertion still searched for `return nvram_status;` with spaces. The real `udhcpc_renew()` code has the expected error return; this was a checker false negative, not a C behavior failure.

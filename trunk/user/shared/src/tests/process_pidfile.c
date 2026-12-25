@@ -602,6 +602,7 @@ struct pidfile_identity_fake_context {
 	struct pidfile_identity_fake_process process;
 	int directory_index;
 	int expose_process;
+	int expose_process_after_scan;
 	const char *publish_pidfile_path;
 	pid_t publish_pid;
 	unsigned long long publish_start_time;
@@ -656,40 +657,45 @@ pidfile_identity_fake_dir_close(void *opaque, void *directory)
 	int fd, length, saved_errno;
 
 	assert(opaque == directory);
-	if (!path)
-		return 0;
-	length = snprintf(record, sizeof(record), "%ld %llu\n",
-			  (long)context->publish_pid,
-			  context->publish_start_time);
-	if (length <= 0 || (size_t)length >= sizeof(record)) {
-		errno = EOVERFLOW;
-		return -1;
-	}
-	fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
-	if (fd < 0)
-		return -1;
-	while (offset < (size_t)length) {
-		ssize_t count = write(fd, record + offset,
-				     (size_t)length - offset);
-		if (count < 0 && errno == EINTR)
-			continue;
-		if (count <= 0) {
+	if (path) {
+		length = snprintf(record, sizeof(record), "%ld %llu\n",
+				  (long)context->publish_pid,
+				  context->publish_start_time);
+		if (length <= 0 || (size_t)length >= sizeof(record)) {
+			errno = EOVERFLOW;
+			return -1;
+		}
+		fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+		if (fd < 0)
+			return -1;
+		while (offset < (size_t)length) {
+			ssize_t count = write(fd, record + offset,
+					     (size_t)length - offset);
+			if (count < 0 && errno == EINTR)
+				continue;
+			if (count <= 0) {
+				saved_errno = errno > 0 ? errno : EIO;
+				(void)close(fd);
+				(void)unlink(path);
+				errno = saved_errno;
+				return -1;
+			}
+			offset += (size_t)count;
+		}
+		if (close(fd) != 0) {
 			saved_errno = errno > 0 ? errno : EIO;
-			(void)close(fd);
 			(void)unlink(path);
 			errno = saved_errno;
 			return -1;
 		}
-		offset += (size_t)count;
+		context->publish_pidfile_path = NULL;
+		context->expose_process = 1;
 	}
-	if (close(fd) != 0) {
-		saved_errno = errno > 0 ? errno : EIO;
-		(void)unlink(path);
-		errno = saved_errno;
-		return -1;
+	/* Model a daemon entering procfs before it has published its PID file. */
+	if (context->expose_process_after_scan) {
+		context->expose_process_after_scan = 0;
+		context->expose_process = 1;
 	}
-	context->publish_pidfile_path = NULL;
-	context->expose_process = 1;
 	return 0;
 }
 
@@ -941,6 +947,53 @@ test_process_pidfile_set_publication_after_snapshot(const char *argv0)
 
 
 static void
+test_process_pidfile_set_daemon_appears_before_pidfile_publication(
+	const char *argv0)
+{
+	char pidfile_path[] = "/tmp/process-pidfile-set-startup.XXXXXX";
+	const char *pidfile_paths[1];
+	const char *process_name;
+	const char *slash;
+	struct pidfile_identity_fake_context fake;
+	enum process_presence state;
+	int fd, scan_error, result_errno;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	fd = mkstemp(pidfile_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(pidfile_path) == 0);
+
+	/*
+	 * The first complete procfs snapshot sees no daemon. It starts before
+	 * the PID-file recheck but has not published its authority yet. A second
+	 * shared snapshot must notice the live process and return retryable
+	 * uncertainty instead of falsely reporting the service stopped.
+	 */
+	pidfile_identity_fake_init(&fake, (pid_t)4321, process_name,
+				   argv0, 987654321ULL);
+	fake.expose_process = 0;
+	fake.expose_process_after_scan = 1;
+	pidfile_paths[0] = pidfile_path;
+
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_set_with_ops(
+		pidfile_paths, 1, process_name, &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	result_errno = errno;
+	assert(fake.expose_process == 1);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EAGAIN && result_errno == EAGAIN);
+	assert(access(pidfile_path, F_OK) != 0 && errno == ENOENT);
+}
+
+
+static void
 test_process_pidfile_set_state_policy(void)
 {
 	struct process_pidfile_set_state state;
@@ -1020,6 +1073,8 @@ int main(int argc, char **argv)
 	test_process_pidfile_missing_file_requires_inventory(argv[0]);
 	test_process_pidfile_identity_set(argv[0]);
 	test_process_pidfile_set_publication_after_snapshot(argv[0]);
+	test_process_pidfile_set_daemon_appears_before_pidfile_publication(
+		argv[0]);
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();
 	test_process_pidfile_set_state_policy();

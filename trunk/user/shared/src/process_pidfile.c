@@ -365,6 +365,27 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 		process_snapshot_release(&snapshot);
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
+	/*
+	 * A daemon may become visible in procfs after the first no-match scan
+	 * while it is still creating its PID file. Refresh that point-in-time
+	 * inventory before declaring a missing PID-file service stopped.
+	 */
+	if (state == PROCESS_PRESENCE_ABSENT &&
+	    read_result != 0 && read_error == ENOENT) {
+		process_snapshot_release(&snapshot);
+		state = process_inventory_scan(process_name, &snapshot);
+		if (state == PROCESS_PRESENCE_UNKNOWN) {
+			errno = snapshot.error > 0 ? snapshot.error : EIO;
+			process_snapshot_release(&snapshot);
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		if (state != PROCESS_PRESENCE_RUNNING &&
+		    state != PROCESS_PRESENCE_ABSENT) {
+			errno = EIO;
+			process_snapshot_release(&snapshot);
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+	}
 	state = process_pidfile_read_identity_from_snapshot(
 		path, process_name, &snapshot, read_result, read_error,
 		pid, start_time, identity, NULL, NULL);
@@ -394,7 +415,7 @@ process_pidfile_read_identity_set_internal(
 	enum process_presence state;
 	struct process_identity identity;
 	size_t i;
-	int state_error, saved_errno;
+	int state_error, saved_errno, retry_missing_snapshot = 0;
 
 	if (scan_error)
 		*scan_error = EINVAL;
@@ -455,6 +476,45 @@ process_pidfile_read_identity_set_internal(
 		*scan_error = EIO;
 		errno = EIO;
 		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	/*
+	 * Keep the batch operation to one shared inventory refresh, not one
+	 * procfs scan per PID file. When every process was absent from the first
+	 * snapshot but at least one authority is missing, rescan once before the
+	 * per-path recheck so a just-started, not-yet-published daemon is visible.
+	 */
+	if (state == PROCESS_PRESENCE_ABSENT) {
+		for (i = 0; i < path_count; i++) {
+			if (entries[i].valid && entries[i].read_result != 0 &&
+			    entries[i].read_error == ENOENT) {
+				retry_missing_snapshot = 1;
+				break;
+			}
+		}
+	}
+	if (retry_missing_snapshot) {
+		process_snapshot_release(&snapshot);
+		state = ops ?
+			process_inventory_scan_with_ops(process_name, &snapshot,
+							ops, context) :
+			process_inventory_scan(process_name, &snapshot);
+		if (state == PROCESS_PRESENCE_UNKNOWN) {
+			state_error = snapshot.error > 0 ? snapshot.error : EIO;
+			process_snapshot_release(&snapshot);
+			free(entries);
+			*scan_error = state_error;
+			errno = state_error;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		if (state != PROCESS_PRESENCE_RUNNING &&
+		    state != PROCESS_PRESENCE_ABSENT) {
+			process_snapshot_release(&snapshot);
+			free(entries);
+			*scan_error = EIO;
+			errno = EIO;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
 	}
 
 	process_pidfile_set_state_init(&aggregate);

@@ -1194,27 +1194,39 @@ jobs:
           assert "state = process_inventory_scan(process_name, &snapshot);" in pidfile
           assert "process_pidfile_missing_snapshot_result(" in pidfile
           assert "process_pidfile_missing_snapshot_result(" in pidfile_header
-          identity = pidfile[pidfile.index("process_pidfile_read_identity("):]
+          identity_start = pidfile.index("\nenum process_presence\nprocess_pidfile_read_identity(")
+          identity_end = pidfile.index("\nstruct process_pidfile_read_entry", identity_start)
+          identity = pidfile[identity_start:identity_end]
           scan = identity.index("state = process_inventory_scan(process_name, &snapshot);")
+          retry_guard = identity.index("if (state == PROCESS_PRESENCE_ABSENT &&")
+          retry_scan = identity.index(
+              "state = process_inventory_scan(process_name, &snapshot);", retry_guard
+          )
+          identity_call = identity.index("process_pidfile_read_identity_from_snapshot(")
+          assert scan < retry_guard < retry_scan < identity_call
           assert "process_pidfile_read_identity_from_snapshot(" in identity
           helper_start = pidfile.index("process_pidfile_read_identity_from_snapshot(")
           helper_end = pidfile.index("\nenum process_presence\nprocess_pidfile_read_identity(", helper_start)
           identity_helper = pidfile[helper_start:helper_end]
           recheck = identity_helper.index("recheck_result = process_pidfile_read(")
           decision = identity_helper.index("process_pidfile_missing_snapshot_result(", recheck)
-          assert scan >= 0 and recheck < decision
+          assert recheck < decision
           batch_start = pidfile.index("static enum process_presence\nprocess_pidfile_read_identity_set_internal(")
           batch_end = pidfile.index("\nenum process_presence\nprocess_pidfile_read_identity_set(", batch_start)
           batch = pidfile[batch_start:batch_end]
-          assert batch.count("process_inventory_scan(process_name, &snapshot);") == 1
+          assert batch.count("state = ops ?") == 2
           assert "process_inventory_scan_with_ops(" in batch
           batch_pidfile_read = batch.index("entries[i].read_result = process_pidfile_read(")
           batch_scan = batch.index("state = ops ?")
+          batch_retry = batch.index("if (retry_missing_snapshot)")
+          batch_refresh = batch.index("state = ops ?", batch_retry)
           batch_identity = batch.index("process_pidfile_read_identity_from_snapshot(")
-          assert batch_pidfile_read < batch_scan < batch_identity
+          assert batch_pidfile_read < batch_scan < batch_retry < batch_refresh < batch_identity
+          assert "entries[i].read_error == ENOENT" in batch
           assert "calloc(" in batch and "sizeof(*entries)" in batch
-          assert "process_pidfile_read_identity_from_snapshot(" in batch
           assert "test_process_pidfile_set_publication_after_snapshot" in regression
+          assert "test_process_pidfile_set_daemon_appears_before_pidfile_publication" in regression
+          assert "expose_process_after_scan" in regression
           assert "process_pidfile_read_identity_set(" in pidfile_header
           assert "inventory_state == PROCESS_PRESENCE_RUNNING" in pidfile_header
           assert "inventory_state == PROCESS_PRESENCE_UNKNOWN" in pidfile_header
@@ -1223,7 +1235,7 @@ jobs:
           assert "test_process_pidfile_missing_file_requires_inventory" in regression
           assert "test_process_pidfile_missing_snapshot_revalidation" in regression
 
-          print("shared PID identity open EINTR and missing-authority contract: PASS")
+          print("shared PID identity refreshes absent procfs snapshots before declaring a missing PID file stopped: PASS")
           PY
 
       - name: Compile and run strict LPD PID-file parser regression
