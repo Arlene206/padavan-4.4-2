@@ -6,9 +6,11 @@ on:
       - ".github/workflows/eapol-auth-config-stability.yml"
       - "trunk/user/rc/src/auth.c"
       - "trunk/user/rc/src/eapol_config_policy.h"
+      - "trunk/user/rc/src/eapol_config_backup_policy.h"
       - "trunk/user/rc/src/rc_io_retry_policy.h"
       - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/tests/eapol_config_policy.c"
+      - "trunk/user/rc/src/tests/eapol_config_backup_policy.c"
       - "trunk/user/rc/src/eapol_start_policy.h"
       - "trunk/user/rc/src/tests/eapol_start_policy.c"
   pull_request:
@@ -16,9 +18,11 @@ on:
       - ".github/workflows/eapol-auth-config-stability.yml"
       - "trunk/user/rc/src/auth.c"
       - "trunk/user/rc/src/eapol_config_policy.h"
+      - "trunk/user/rc/src/eapol_config_backup_policy.h"
       - "trunk/user/rc/src/rc_io_retry_policy.h"
       - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/tests/eapol_config_policy.c"
+      - "trunk/user/rc/src/tests/eapol_config_backup_policy.c"
       - "trunk/user/rc/src/eapol_start_policy.h"
       - "trunk/user/rc/src/tests/eapol_start_policy.c"
 
@@ -39,6 +43,10 @@ jobs:
             -o /tmp/eapol-config-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/eapol-config-policy
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src trunk/user/rc/src/tests/eapol_config_backup_policy.c \
+            -o /tmp/eapol-config-backup-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/eapol-config-backup-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -I trunk/user/rc/src trunk/user/rc/src/tests/eapol_start_policy.c \
             -o /tmp/eapol-start-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/eapol-start-policy
@@ -58,6 +66,8 @@ jobs:
           retry_test = (root / "tests/rc_io_retry_policy.c").read_text()
           start_policy = (root / "eapol_start_policy.h").read_text()
           start_test = (root / "tests/eapol_start_policy.c").read_text()
+          backup_policy = (root / "eapol_config_backup_policy.h").read_text()
+          backup_test = (root / "tests/eapol_config_backup_policy.c").read_text()
 
           def body(source, signature):
               start = source.index(signature)
@@ -73,7 +83,24 @@ jobs:
               raise AssertionError("unterminated function: " + signature)
 
           assert '#include "eapol_config_policy.h"' in auth
+          assert '#include "eapol_config_backup_policy.h"' in auth
           assert '#include "eapol_start_policy.h"' in auth
+          for marker in ("test_existing_configuration_is_restored_atomically",
+                         "test_missing_configuration_is_removed_on_rollback",
+                         "test_successful_start_discards_only_the_backup",
+                         "test_backup_path_length_fails_without_touching_original",
+                         "test_non_regular_source_fails_closed",
+                         "test_invalid_arguments_are_rejected"):
+              assert marker in backup_test and marker + "();" in backup_test
+          backup_create = body(backup_policy, "wpa_eapol_config_backup_create(")
+          backup_restore = body(backup_policy, "wpa_eapol_config_backup_restore(")
+          backup_discard = body(backup_policy, "wpa_eapol_config_backup_discard(")
+          assert "O_NOFOLLOW" in backup_create and "backup_created" in backup_create
+          assert "fchmod(backup_fd, S_IRUSR | S_IWUSR)" in backup_create
+          assert "fsync(backup_fd)" in backup_create and "S_ISREG(st.st_mode)" in backup_create
+          assert "rename(backup_path, config_path)" in backup_restore
+          assert "unlink(config_path)" in backup_restore
+          assert "unlink(backup_path)" in backup_discard
           assert "wpa_eapol_start_with_rollback" in start_policy
           for marker in ("test_failed_launch_cleans_up_and_preserves_errno",
                          "test_cleanup_failure_does_not_mask_launch_error",
@@ -99,16 +126,20 @@ jobs:
                          "test_previous_service_restore_rejects_invalid_callbacks"):
               assert marker in start_test and marker + "() == 0" in start_test
 
+          restore_helper = body(auth, "auth_eapol_restore_previous_config(")
+          assert restore_helper.index("wpa_eapol_config_backup_restore(") < restore_helper.index("wpa_eapol_restore_service_pair(")
+          assert "if (status != 0 || !had_previous_config)" in restore_helper
           start = body(auth, "start_auth_eapol(char *ifname, int unit, int eap_algo)")
           snapshot = start.index("auth_eapol_read_config_snapshot(")
           temp_write = start.index("write_wpa_config_temp(")
+          backup = start.index("wpa_eapol_config_backup_create(")
           stop = start.index("ret = stop_auth_eapol();")
           publish = start.index("if (rename(wpa_conf_temp, wpa_conf) != 0)")
           publish_failure = publish
           previous_restore = start.index("restore_status = wpa_eapol_restore_service_pair(", publish_failure)
           previous_restore_return = start.index("return status;", previous_restore)
           launch = start.index("wpa_eapol_start_with_rollback(", publish_failure)
-          assert snapshot < temp_write < stop < publish
+          assert snapshot < temp_write < backup < stop < publish
           assert "configured_mode < 2 || configured_mode > 7" in start
           assert "eap_algo = configured_eap_algo" in start
           assert "get_wan_unit_value_copy_status(" not in start
@@ -131,9 +162,12 @@ jobs:
           assert "eapol_eval_argv, eapol_stop_rollback, cli_argv" in start
           supplicant_call = start.index("wpa_eapol_start_with_rollback(")
           supplicant_failure = start.index("wpa_supplicant launch failed", supplicant_call)
+          supplicant_restore = start.index("restore_status = auth_eapol_restore_previous_config(", supplicant_failure)
           cli_call = start.index("wpa_eapol_start_with_rollback(", supplicant_call + 1)
           cli_failure = start.index("wpa_cli event handler failed to start", cli_call)
-          assert supplicant_call < supplicant_failure < cli_call < cli_failure
+          cli_restore = start.index("restore_status = auth_eapol_restore_previous_config(", cli_failure)
+          assert supplicant_call < supplicant_failure < supplicant_restore < cli_call < cli_failure < cli_restore
+          assert start.rindex("wpa_eapol_config_backup_discard(") > cli_restore
           eval_wrapper = body(auth, "eapol_eval_argv(")
           stop_wrapper = body(auth, "eapol_stop_rollback(")
           assert "return _eval((char **)context, NULL, 0, NULL)" in eval_wrapper
