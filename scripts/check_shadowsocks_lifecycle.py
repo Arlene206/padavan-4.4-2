@@ -166,10 +166,10 @@ require('local first_status=0' in kill_process and
         "kill_process must attempt both process groups while preserving the first tri-state/error status")
 
 locked_action = shell_function(script, "ss_lifecycle_locked_action")
-stop_action_start = locked_action.index("\\n\\t\\tstop)")
-restart_action_start = locked_action.index("\\n\\t\\trestart)", stop_action_start)
-reserver_action_start = locked_action.index("\\n\\t\\treserver)", restart_action_start)
-default_action_start = locked_action.index("\\n\\t\\t*)", reserver_action_start)
+stop_action_start = locked_action.index("\n\t\tstop)")
+restart_action_start = locked_action.index("\n\t\trestart)", stop_action_start)
+reserver_action_start = locked_action.index("\n\t\treserver)", restart_action_start)
+default_action_start = locked_action.index("\n\t\t*)", reserver_action_start)
 stop_action = locked_action[stop_action_start:restart_action_start]
 restart_action = locked_action[restart_action_start:reserver_action_start]
 reserver_action = locked_action[reserver_action_start:default_action_start]
