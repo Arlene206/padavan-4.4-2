@@ -1,3 +1,8 @@
+## 2026-12-25 — Rebuild PPPoE-MWAN stateful regression from intact base
+
+- The exact SHA `255b1e933b1016a8d51519989565a01064d4f693` fixed the production script helper placement, but WAN-route Actions then exposed a second splice error in the test harness: the inserted repeated-run section had landed inside a later test command, producing a shell syntax failure. Rebuilt the test file from its intact pre-change version, then inserted the stateful rule/route mock and scenarios at unique complete-line anchors.
+- The rebuilt regression now checks repeat-event idempotence, stale peer removal, and rule-inspection/deletion/table-flush failures before new policy. CI on the new exact SHA is required; no local shell run is claimed.
+
 ## 2026-12-25 — Repair PPPoE-MWAN route helper placement after failing CI
 
 - Exact SHA `46f5c588dcab4f28f10626a1371f0f8322ad961a` exposed a malformed source splice: the generated route-rule parser was split around the lock/main section and its remaining lines were stranded after the script's terminal `exit`, causing Bash syntax failure. Rebuilt `detect.sh` from the intact pre-helper prefix and single intact main-script tail, inserted complete parser/cleanup functions before lock acquisition, and retained cleanup before new policy construction.
