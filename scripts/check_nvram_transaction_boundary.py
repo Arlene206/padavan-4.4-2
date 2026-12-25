@@ -500,8 +500,14 @@ def run() -> int:
         failures.append("NVRAM adapter does not include the close-on-exec open policy")
     try:
         open_flags_body = extract_function(open_policy, "nvram_device_open_flags")
+        open_ops_body = extract_function(open_policy, "nvram_device_open_with_ops")
+        open_body = extract_function(open_policy, "nvram_device_open")
         if "O_RDWR" not in open_flags_body or "O_CLOEXEC" not in open_flags_body:
             failures.append("NVRAM device open policy must combine O_RDWR and O_CLOEXEC")
+        if "process_io_open_with_retry" not in open_ops_body:
+            failures.append("NVRAM device open policy must use bounded shared EINTR retry")
+        if "process_io_system_open" not in open_body:
+            failures.append("NVRAM device production open policy must use the system open callback")
         for function in (
             "nvram_get_checked_unlocked",
             "nvram_getall_unlocked",
@@ -510,15 +516,20 @@ def run() -> int:
             "nvram_clear_unlocked",
         ):
             body = extract_function(adapter, function)
-            if "nvram_device_open_flags()" not in body:
-                failures.append(f"{function} does not use the close-on-exec NVRAM open policy")
+            if "nvram_device_open(PATH_DEV_NVRAM)" not in body:
+                failures.append(f"{function} does not use the bounded close-on-exec NVRAM open policy")
+            if "open(PATH_DEV_NVRAM" in body:
+                failures.append(f"{function} bypasses bounded NVRAM open policy")
     except ValueError as error:
-        failures.append("NVRAM close-on-exec source contract: " + str(error))
+        failures.append("NVRAM bounded close-on-exec source contract: " + str(error))
     for marker in (
         "test_device_open_flags_preserve_read_write",
+        "test_open_retries_transient_eintr",
+        "test_open_persistent_eintr_is_bounded",
+        "test_open_non_eintr_error_is_not_retried",
         "test_open_descriptor_is_close_on_exec",
         "FD_CLOEXEC",
-        "NVRAM device descriptor close-on-exec policy: PASS",
+        "NVRAM device descriptor close-on-exec and bounded EINTR retry policy: PASS",
     ):
         if marker not in open_policy_test:
             failures.append("NVRAM close-on-exec regression is missing " + marker)

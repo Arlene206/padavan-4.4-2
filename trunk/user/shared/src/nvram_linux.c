@@ -63,7 +63,7 @@ nvram_get_checked_unlocked(const char *name, char **value,
 	}
 
 	*value = NULL;
-	nvram_fd = open(PATH_DEV_NVRAM, nvram_device_open_flags());
+	nvram_fd = nvram_device_open(PATH_DEV_NVRAM);
 	if (nvram_fd < 0) {
 		perror(PATH_DEV_NVRAM);
 		return -1;
@@ -251,7 +251,7 @@ nvram_getall_unlocked(char *buf, int count, int include_temp)
 		return -1;
 	}
 
-	nvram_fd = open(PATH_DEV_NVRAM, nvram_device_open_flags());
+	nvram_fd = nvram_device_open(PATH_DEV_NVRAM);
 	if (nvram_fd < 0) {
 		perror(PATH_DEV_NVRAM);
 		return -1;
@@ -310,7 +310,7 @@ nvram_set_unlocked(const char *name, const char *value, int is_temp)
 		return -1;
 	}
 
-	nvram_fd = open(PATH_DEV_NVRAM, nvram_device_open_flags());
+	nvram_fd = nvram_device_open(PATH_DEV_NVRAM);
 	if (nvram_fd < 0) {
 		perror(PATH_DEV_NVRAM);
 		return -1;
@@ -403,7 +403,7 @@ nvram_commit_unlocked(void)
 
 	int ret, nvram_fd, saved_errno;
 
-	nvram_fd = open(PATH_DEV_NVRAM, nvram_device_open_flags());
+	nvram_fd = nvram_device_open(PATH_DEV_NVRAM);
 	if (nvram_fd < 0) {
 		perror(PATH_DEV_NVRAM);
 		return -1;
@@ -434,7 +434,7 @@ nvram_clear_unlocked(void)
 
 	int ret, nvram_fd, saved_errno;
 
-	nvram_fd = open(PATH_DEV_NVRAM, nvram_device_open_flags());
+	nvram_fd = nvram_device_open(PATH_DEV_NVRAM);
 	if (nvram_fd < 0) {
 		perror(PATH_DEV_NVRAM);
 		return -1;
