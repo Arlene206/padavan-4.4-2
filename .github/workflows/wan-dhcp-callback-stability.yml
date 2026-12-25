@@ -1253,7 +1253,7 @@ jobs:
 
           # DHCPv6 client configuration is staged privately and published only
           # after complete write/flush/close; startup must follow the rename.
-          dhcp6_start = body(wan6_source, "static int\\nstart_dhcp6c_with_settings(")
+          dhcp6_start = body(wan6_source, "static int\nstart_dhcp6c_with_settings(")
           env_cleanup_call = dhcp6_start.index("dhcp6c_callback_environment_clear(")
           env_cleanup_log = dhcp6_start.index("cannot clear temporary callback environment after client start", env_cleanup_call)
           assert dhcp6_start.index("DHCP6C_CALLBACK_IFNAME_ENV, DHCP6C_CALLBACK_GENERATION_ENV, unsetenv", env_cleanup_call) > env_cleanup_call
@@ -1358,7 +1358,7 @@ jobs:
           assert "DHCP6C_CALLBACK_GENERATION_ENV" in callback
           assert "DHCP6C_CALLBACK_IFNAME_ENV" in callback
 
-          start_dhcp6 = body(wan6_source, "static int\\nstart_dhcp6c_with_settings(")
+          start_dhcp6 = body(wan6_source, "static int\nstart_dhcp6c_with_settings(")
           start_lock = start_dhcp6.index("session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);")
           start_advance = start_dhcp6.index("dhcp6c_callback_session_advance(")
           start_config = start_dhcp6.index("dhcp6c_config_file_open_staged(")

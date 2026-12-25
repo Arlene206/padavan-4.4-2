@@ -503,7 +503,7 @@ callback_test = read("trunk/user/rc/src/tests/dhcp6c_callback_generation.c")
 callback_policy = read("trunk/user/rc/src/dhcp6c_callback_generation_policy.h")
 wan_ifname_policy = read("trunk/user/rc/src/wan_ifname_policy.h")
 wan_ifname_test = read("trunk/user/rc/src/tests/wan_ifname_policy.c")
-start_dhcp6c = function_body(wan6, "static int\\nstart_dhcp6c_with_settings(")
+start_dhcp6c = function_body(wan6, "static int\nstart_dhcp6c_with_settings(")
 assert '#include "wan_ifname_policy.h"' in wan6
 ifname_validate = start_dhcp6c.index(
     "ifname_status = wan_ifname_copy(validated_ifname,"
