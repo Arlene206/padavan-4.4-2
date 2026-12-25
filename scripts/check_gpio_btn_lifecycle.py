@@ -58,6 +58,8 @@ factory_reset_policy = read("trunk/user/rc/src/factory_reset_policy.h")
 factory_reset_test = read("trunk/user/rc/src/tests/factory_reset_policy.c")
 storage_script = read("trunk/user/scripts/files/sbin/mtd_storage.sh")
 policy = read("trunk/user/rc/src/gpio_btn_daemon_policy.h")
+signal_policy = read("trunk/user/rc/src/gpio_btn_signal_policy.h")
+signal_test = read("trunk/user/rc/src/tests/gpio_btn_daemon_policy.c")
 wait_policy = read("trunk/user/rc/src/service_wait_policy.h")
 process_inventory = read("trunk/user/shared/src/process_inventory.h")
 test = read("trunk/user/rc/src/tests/gpio_btn_daemon_policy.c")
@@ -125,6 +127,25 @@ assert "Button daemon did not remain running" in start
 assert "Cannot verify button daemon state" in start
 
 main = function_body(gpio, "int btn_main(int argc, char *argv[])")
+signal_setup = function_body(
+    gpio,
+    "gpio_btn_signal_setup_operation(void *context,"
+)
+signal_gate = main.index("signal_status = gpio_btn_signal_setup_status_with(")
+signal_failure = main.index("if (signal_status != 0)", signal_gate)
+signal_return = main.index("return EXIT_FAILURE;", signal_failure)
+daemon_start = main.index("if (daemon(0, 0) < 0)")
+assert signal_gate < signal_failure < signal_return < daemon_start
+assert "sigemptyset(&sa.sa_mask)" not in main
+assert "sigaction(SIGTERM, &sa, NULL)" not in main
+assert "sigaction(SIGINT, &sa, NULL)" not in main
+assert "return sigemptyset(&sa->sa_mask);" in signal_setup
+assert "return sigaction(SIGTERM, sa, NULL);" in signal_setup
+assert "return sigaction(SIGINT, sa, NULL);" in signal_setup
+assert "gpio_btn_signal_setup_status_with(" in signal_policy
+assert "error = errno > 0 ? errno : EIO;" in signal_policy
+assert "test_signal_setup_runs_all_required_operations" in signal_test
+assert "test_signal_setup_failure_stops_before_daemonization" in signal_test
 assert main.index("daemon(0, 0)") < main.index("fd = btn_uevent_init()")
 assert main.index("fd = btn_uevent_init()") < main.index('logmessage("gpio_btn", "service started.")')
 socket_init = function_body(gpio, "static int btn_uevent_init(void)")
@@ -330,7 +351,9 @@ paths = (
     "trunk/user/rc/src/tests/factory_reset_policy.c",
     "trunk/user/scripts/files/sbin/mtd_storage.sh",
     "trunk/user/rc/src/gpio_btn_daemon_policy.h",
+    "trunk/user/rc/src/gpio_btn_signal_policy.h",
     "trunk/user/rc/src/tests/gpio_btn_daemon_policy.c",
+    "trunk/user/rc/src/tests/gpio_btn_signal_policy.c",
     "trunk/user/rc/src/gpio_btn_timing_policy.h",
     "trunk/user/rc/src/tests/gpio_btn_timing_policy.c",
     "trunk/user/rc/src/rc.c",

@@ -1,3 +1,12 @@
+## 2026-12-25 — Fail closed when GPIO button shutdown signal setup fails
+
+- Confirmed unchecked startup calls in `gpio_btn.c::btn_main()`: `sigemptyset()` and both `sigaction(SIGTERM/SIGINT)` results were ignored before `daemon(0, 0)`. A setup failure could therefore launch a detached button process without a working termination handler, while `start_gpio_btn()` only observes the launcher and process presence.
+- Added `gpio_btn_signal_policy.h` to execute mask initialization and both handler installations in order, preserve the failing errno (falling back to EIO if a failed operation supplies none), and stop immediately on the first error. `btn_main()` logs the failure and returns before daemonization; no detached child is launched.
+- Added injected GNU89 regression cases for all-success, each individual failure position, no-errno fallback and null operation. The GPIO workflow compiles/runs the regression under ASan/UBSan, and its source checker proves the failure gate precedes `daemon()`.
+- Parent main `baa3be14991280c60cfd920e94ce668b3f0f37ca` exact Actions: Process lifecycle `51713247085` PASS, VPN lifecycle `51713247124` PASS, AI handoff `51713247245` PASS. PID inventory production SHA `4e7d03a21853f6e89ea2bd8856ec332e56fe558d` XY-C1 run `51712656122` completed SUCCESS: Build, TRX verification and artifact upload all passed (host firmware L3 gate only; physical-router L4 remains unverified).
+- Exact Actions for this GPIO signal fix are pending publication. No local compiler, router hardware, or physical L4 test is claimed.
+
+---
 ## 2026-12-25 — Update PID inventory checker contracts for the conditional shared refresh
 
 - Parent source SHA: `4e7d03a21853f6e89ea2bd8856ec332e56fe558d`. The production change intentionally has an initial shared procfs scan plus one optional shared refresh when the first inventory is ABSENT and at least one captured PID-file read returned ENOENT. The refresh occurs once for the complete batch before per-path identity checks; injected scan operations are used for both passes.

@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "gpio_btn_daemon_policy.h"
+#include "gpio_btn_signal_policy.h"
 
 #define CHECK(condition) do { \
 	if (!(condition)) { \
@@ -100,6 +101,87 @@ test_startup_wait_status_preserves_interruption(void)
 	return 0;
 }
 
+struct gpio_btn_signal_setup_fixture {
+	int fail_step;
+	int fail_error;
+	unsigned int calls[GPIO_BTN_SIGNAL_SETUP_STEP_COUNT];
+};
+
+static int
+gpio_btn_signal_setup_fixture_call(
+	void *context, enum gpio_btn_signal_setup_step step)
+{
+	struct gpio_btn_signal_setup_fixture *fixture =
+		(struct gpio_btn_signal_setup_fixture *)context;
+
+	if (!fixture || step < GPIO_BTN_SIGNAL_SETUP_MASK ||
+	    step >= GPIO_BTN_SIGNAL_SETUP_STEP_COUNT) {
+		errno = EINVAL;
+		return -1;
+	}
+	fixture->calls[step]++;
+	if (fixture->fail_step == (int)step) {
+		errno = fixture->fail_error;
+		return -1;
+	}
+	return 0;
+}
+
+static int
+test_signal_setup_runs_all_required_operations(void)
+{
+	struct gpio_btn_signal_setup_fixture fixture;
+	int step;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fail_step = -1;
+	CHECK(gpio_btn_signal_setup_status_with(
+		gpio_btn_signal_setup_fixture_call, &fixture) == 0);
+	for (step = GPIO_BTN_SIGNAL_SETUP_MASK;
+	     step < GPIO_BTN_SIGNAL_SETUP_STEP_COUNT; step++)
+		CHECK(fixture.calls[step] == 1U);
+	return 0;
+}
+
+static int
+test_signal_setup_failure_stops_before_daemonization(void)
+{
+	struct gpio_btn_signal_setup_fixture fixture;
+	static const int errors[GPIO_BTN_SIGNAL_SETUP_STEP_COUNT] = {
+		EINVAL, EPERM, EIO
+	};
+	int step, prior, status;
+
+	for (step = GPIO_BTN_SIGNAL_SETUP_MASK;
+	     step < GPIO_BTN_SIGNAL_SETUP_STEP_COUNT; step++) {
+		memset(&fixture, 0, sizeof(fixture));
+		fixture.fail_step = step;
+		fixture.fail_error = errors[step];
+		errno = 0;
+		status = gpio_btn_signal_setup_status_with(
+			gpio_btn_signal_setup_fixture_call, &fixture);
+		CHECK(status == errors[step]);
+		CHECK(errno == errors[step]);
+		for (prior = GPIO_BTN_SIGNAL_SETUP_MASK;
+		     prior < GPIO_BTN_SIGNAL_SETUP_STEP_COUNT; prior++) {
+			if (prior <= step)
+				CHECK(fixture.calls[prior] == 1U);
+			else
+				CHECK(fixture.calls[prior] == 0U);
+		}
+	}
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fail_step = GPIO_BTN_SIGNAL_SETUP_TERM;
+	fixture.fail_error = 0;
+	errno = 0;
+	CHECK(gpio_btn_signal_setup_status_with(
+		gpio_btn_signal_setup_fixture_call, &fixture) == EIO);
+	CHECK(errno == EIO);
+	CHECK(gpio_btn_signal_setup_status_with(NULL, &fixture) == EINVAL);
+	CHECK(errno == EINVAL);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -108,6 +190,8 @@ main(void)
 	CHECK(test_launcher_error_is_preserved() == 0);
 	CHECK(test_unknown_inventory_fails_closed() == 0);
 	CHECK(test_startup_wait_status_preserves_interruption() == 0);
-	puts("GPIO button daemon startup postcondition policy: PASS");
+	CHECK(test_signal_setup_runs_all_required_operations() == 0);
+	CHECK(test_signal_setup_failure_stops_before_daemonization() == 0);
+	puts("GPIO button daemon startup and signal setup fail-closed policies: PASS");
 	return 0;
 }

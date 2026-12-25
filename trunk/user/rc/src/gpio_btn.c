@@ -15,6 +15,7 @@
 #include "rc.h"
 #include "gpio_pins.h"
 #include "gpio_btn_daemon_policy.h"
+#include "gpio_btn_signal_policy.h"
 #include "service_wait_policy.h"
 #include "gpio_btn_timing_policy.h"
 #include <gpioutils.h>
@@ -367,21 +368,50 @@ int start_gpio_btn(void)
 	return status;
 }
 
+static int
+gpio_btn_signal_setup_operation(void *context,
+				enum gpio_btn_signal_setup_step step)
+{
+	struct sigaction *sa = (struct sigaction *)context;
+
+	if (!sa) {
+		errno = EINVAL;
+		return -1;
+	}
+	switch (step) {
+	case GPIO_BTN_SIGNAL_SETUP_MASK:
+		return sigemptyset(&sa->sa_mask);
+	case GPIO_BTN_SIGNAL_SETUP_TERM:
+		return sigaction(SIGTERM, sa, NULL);
+	case GPIO_BTN_SIGNAL_SETUP_INT:
+		return sigaction(SIGINT, sa, NULL);
+	default:
+		errno = EINVAL;
+		return -1;
+	}
+}
+
 int btn_main(int argc, char *argv[])
 {
 	char buf[UEVENT_MSG_LEN] = {0};
 	int msglen = 0;
 	int fd;
 	int exit_status = EXIT_SUCCESS;
+	int signal_status;
 	btn_event btn_ev;
 	struct sigaction sa;
 	pid_t pid;
 
 	memset(&sa, 0, sizeof(sa));
 	sa.sa_handler = sig_handle;
-	sigemptyset(&sa.sa_mask);
-	sigaction(SIGTERM, &sa, NULL);
-	sigaction(SIGINT, &sa, NULL);
+	signal_status = gpio_btn_signal_setup_status_with(
+		gpio_btn_signal_setup_operation, &sa);
+	if (signal_status != 0) {
+		logmessage("gpio_btn",
+			   "Failed to install termination signal handlers (status=%d)",
+			   signal_status);
+		return EXIT_FAILURE;
+	}
 
 	if (daemon(0, 0) < 0) {
 		perror("daemon");
