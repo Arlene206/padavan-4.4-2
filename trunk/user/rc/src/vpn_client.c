@@ -1626,7 +1626,7 @@ vpn_client_callback_lifecycle_enter(const char *ifname, int *lifecycle_fd)
 int
 ipup_vpnc_main(int argc, char **argv)
 {
-	int status = 0, route_status, api_result, read_errno;
+	int status = 0, route_status, refresh_status, api_result, read_errno;
 	int pdns_status, vpnc_pdns = 0;
 	int lifecycle_fd, callback_state, route_cleanup_status;
 	int route_lease_published = 0;
@@ -1730,9 +1730,15 @@ ipup_vpnc_main(int argc, char **argv)
 		route_status = vpn_client_nvram_set_temp_status(
 			NULL, "vpnc_dns_t", buf);
 		status = route_status_accumulate(status, route_status);
-		if (route_status == 0)
-			refresh_resolvconf_nonfatal("VPN client DNS update", 0);
-		else
+		if (route_status == 0) {
+			refresh_status = refresh_resolvconf_nonfatal(
+				"VPN client DNS update", 0);
+			status = route_status_accumulate(status, refresh_status);
+			if (refresh_status != 0)
+				logmessage(VPNC_LOG_NAME,
+					   "VPN client DNS resolver reconciliation failed (status=%d)",
+					   refresh_status);
+		} else
 			logmessage(VPNC_LOG_NAME,
 				   "cannot publish VPN client DNS snapshot (status=%d)",
 				   route_status);

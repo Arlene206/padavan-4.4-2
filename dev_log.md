@@ -1,3 +1,9 @@
+## 2026-12-25 — Propagate PPP VPN client DNS resolver refresh failures
+
+- `ipup_vpnc_main()` committed the pushed DNS snapshot but ignored the return from `refresh_resolvconf_nonfatal("VPN client DNS update", 0)`. The callback could therefore report success despite resolver/DNSMasq publication failure.
+- The callback now accumulates the refresh result and logs the failure without replacing an earlier callback error.
+- Added source-order regression checks in VPN lifecycle and HTTPD workflows. The HTTPD contract already checks the OpenVPN multiline status-propagation change from `97ae9dc`.
+
 ## 2026-12-25 — Propagate OpenVPN client DNS resolver refresh failures
 
 - `on_client_ifup()` stored the pushed DNS snapshot but ignored the return from `refresh_resolvconf_nonfatal("OpenVPN client DNS update", 0)`, allowing the callback to report success after resolver/DNSMasq publication failed.

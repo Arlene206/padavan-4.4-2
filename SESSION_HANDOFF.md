@@ -2,40 +2,40 @@
 
 ## Execution rules
 
-Continue the same cross-chat engineering task. Startup protocol and protected branch state were restored this session; do not repeat completed audits. Fix caller-backed source defects, add regression checks, validate, and commit one logical slice using complete blobs → one tree → one commit. Update `main` only with non-forced `expected_sha`. Never alter the frozen backup, force-push, or create branches/PRs. Pending CI must not block independent work.
+Continue cross-chat development. Startup protocol and protected ref state were restored once this session; do not repeat closed audits. Fix caller-backed source defects with regression checks. Use complete blobs → one tree → one atomic commit; update `main` only with non-forced `expected_sha`. Pending CI does not block independent work. Never touch the frozen backup, force-push, or create branches/PRs.
 
-## Live state
+## Live repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
-- Parent for this OpenVPN callback slice: `107e111a5f5d47527ef743c45ea34e0adfbf22e7`. Re-fetch live `main` before any later write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup protocol has been restored once in this session.
+- Parent for the PPP VPN callback slice: `c2c3c55ba6e0241a373d81d11001683fa078a577`; re-fetch main before every further write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, confirmed unchanged/read-only.
 
-## Completed source work and exact CI results
+## Completed source work and exact CI
 
-- `2cd2886240df4c03878fc0b691c78e1a5ba66f7e`: NVRAM transaction checker no longer mistakes `nvram_device_open(PATH_DEV_NVRAM)` for raw `open()`; NVRAM audit `51771450224` and HTTPD `51771450290` PASS.
-- `30a642c81f86fc556793f6c309224908be84dfae`: VPN client DNS restore retries resolver reconciliation after a prior marker clear/reload failure; GNU89/ASan/UBSan `51772033850` PASS.
-- `5f9381ae8ff2c73a92d0ee5c0376bdee36e24ed3`: DHCPv6 renew retries resolver reconciliation on unchanged accepted DNS leases; exact suites `51772358095`, `51772358202`, `51772358134`, `51772358181`, `51772358051`, `51772358146`, `51772358129`, `51772358094`, `51772358089`, `51772358084` PASS.
-- `a451247035c3fcd0342ce8199e7b37c6253f3a22`: updated the HTTPD/VPN restore source contracts; HTTPD `51772635542`, workflow-size `51772635663`, and AI handoff `51772635532` PASS.
-- `d299219b6a13653f8e849286c5b6932c54a6bd95`: updated secondary VPN DNS/domain cleanup assertion; AI handoff `51772929304`, HTTPD `51772929346`, 802.1x `51772929335`, and six MiniUPnP regressions PASS.
-- `94f75788bbe51c1a0b371ddbf64c037a4524b95f`: VPN restore ordering contract updated; HTTPD `51773081953` PASS. VPN lifecycle failed from an undefined checker variable.
-- `9a359eb34101006c925dee6c4176fa35242e65fc`: retry resolver refresh on unchanged DHCP renew; numerous WAN/RC suites PASS. VPN lifecycle `51773270560` failed solely on undefined `header` in `scripts/check_vpn_server_lifecycle.py`; detached-daemon regression preceding the source checker passed.
-- `107e111a5f5d47527ef743c45ea34e0adfbf22e7`: fixed that checker NameError by reading `vpn_client_nvram_policy.h` directly. Its VPN server lifecycle run `51773539842` and HTTPD `51773539825` were QUEUED at the last poll.
-- Earlier exact XY-C1 `cea7395` run `51770587722` passed Build, TRX verification and artifact upload (L3 applies only to that SHA). XY-C1 runs `51772358191` (`5f9381a`) and `51773270525` (`9a359eb`) were still pending/in progress when last polled. Physical-router L4 remains unverified.
+- `2cd2886240df4c03878fc0b691c78e1a5ba66f7e`: NVRAM transaction checker false positive fixed; NVRAM audit `51771450224` and HTTPD `51771450290` PASS.
+- `30a642c81f86fc556793f6c309224908be84dfae`: VPN DNS restore retries resolver reconciliation after marker clear; GNU89/ASan/UBSan `51772033850` PASS.
+- `5f9381ae8ff2c73a92d0ee5c0376bdee36e24ed3`: unchanged accepted DHCPv6 DNS leases retry resolver refresh; relevant DNS/IA/route/process/AP/6rd/NVRAM/WAN regressions PASS. XY-C1 `51772358191` on exact `5f9381a` completed SUCCESS; Build, TRX verification and artifact upload all passed (L3 for this SHA).
+- `a451247035c3fcd0342ce8199e7b37c6253f3a22` / `d299219b6a13653f8e849286c5b6932c54a6bd95`: VPN DNS restore source contracts aligned; HTTPD/AI/802.1x/MiniUPnP regressions passed.
+- `94f75788bbe51c1a0b371ddbf64c037a4524b95f`: HTTPD `51773081953` PASS; VPN lifecycle needed a checker variable fix.
+- `9a359eb34101006c925dee6c4176fa35242e65fc`: DHCPv4 resolver refresh retry; WAN/RC suites passed; VPN test exposed undefined checker variable.
+- `107e111a5f5d47527ef743c45ea34e0adfbf22e7`: fixed the NameError; VPN lifecycle `51773539842` PASS.
+- `97ae9dc7e19fcca01f6c8a2219b0018df5c8a8b1`: OpenVPN `on_client_ifup()` now accumulates resolver refresh failure in the callback status. VPN lifecycle `51773638443`, AI handoff `51773638484`, process inventory `51773638497`, OpenVPN PID authority `51773638574`, credential staging `51773638494`, AP/router `51773638501`, 802.1x `51773638522`, and six MiniUPnP regressions passed. HTTPD `51773638553` failed on a stale single-line assertion for the multiline OpenVPN call; preceding DNSMasq C/policy regressions passed.
+- `c2c3c55ba6e0241a373d81d11001683fa078a577`: aligned the HTTPD OpenVPN callback contract with the multiline status propagation. HTTPD `51773881237`, workflow file-size guard `51773881229`, and AI handoff `51773881225` were still running at the last poll.
+- XY-C1 `51773270525` (`9a359eb`) and `51773638455` (`97ae9dc`) remained in progress at last poll. L3 is verified for `5f9381a` and older `cea7395` only. Physical-router L4 is NOT VERIFIED.
 
-## New caller-backed defect in this slice
+## Current caller-backed defect
 
-`vpn_openvpn.c:on_client_ifup()` saved the pushed DNS snapshot but discarded the return from `refresh_resolvconf_nonfatal("OpenVPN client DNS update", 0)`. The OpenVPN up callback therefore could return success after resolver/DNSMasq publication failed. This slice propagates that refresh result into the callback return status, logs it, and adds a source-order regression to the VPN lifecycle checker.
+PPP VPN up callback `vpn_client.c:ipup_vpnc_main()` wrote the pushed DNS snapshot and called `refresh_resolvconf_nonfatal("VPN client DNS update", 0)` but discarded its return. The callback already aggregates route/NVRAM/hook errors, so this hid resolver publication/DNSMasq reload failure. This slice accumulates and logs the refresh result and adds regression assertions to VPN lifecycle and HTTPD checkers.
 
-## First action for the next GPT
+## First action for next GPT
 
-1. Inspect exact-SHA Actions for the OpenVPN callback commit, especially VPN server lifecycle, HTTPD and firmware Build/TRX/artifact. Fix the first causal failure if any.
-2. Poll the outstanding XY-C1 runs `51772358191` and `51773270525`; claim L3 only after Build, TRX verification and artifact upload all pass on one exact SHA. L4 remains unverified.
-3. Continue a distinct caller-backed RC/PID1, process lifecycle, networking or wireless defect; do not repeat the closed PPPoE/NVRAM/detect-link/DNS retry audits.
+1. Inspect exact Actions for this PPP VPN callback commit, especially HTTPD, VPN server lifecycle, workflow-size, AI handoff and firmware Build/TRX/artifact.
+2. Poll XY-C1 runs `51773270525` and `51773638455`; do not transfer L3 between SHAs.
+3. Continue a distinct caller-backed RC/PID1/process/network/wireless fix; avoid closed DNS retry, NVRAM open, detect-link, and PPPoE parser slices.
 
-## Mandatory final checkpoint
+## Mandatory checkpoint
 
-Before ending, verify live `main`, frozen backup, this first action and exact-head Actions. Record PASS/FAIL/PENDING accurately. No no-op documentation commits.
+Verify live main, immutable backup and exact-head Actions before ending. Record PASS/FAIL/PENDING accurately; no no-op docs commits.
 
 
 # Previous checkpoint records (historical)

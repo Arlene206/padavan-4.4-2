@@ -1512,6 +1512,22 @@ require("refresh_status = refresh_resolvconf_nonfatal(" in client_openvpn_ifup a
         "status = route_status_accumulate(status, refresh_status);" in client_openvpn_ifup,
         "OpenVPN client DNS refresh result must be returned to the callback caller")
 
+client_vpn_ipup = body(vpn_client, "ipup_vpnc_main(int argc, char **argv)")
+ordered(client_vpn_ipup, [
+    'route_status = vpn_client_nvram_set_temp_status(',
+    '"vpnc_dns_t", buf);',
+    "status = route_status_accumulate(status, route_status);",
+    "if (route_status == 0) {",
+    "refresh_status = refresh_resolvconf_nonfatal(",
+    '"VPN client DNS update", 0);',
+    "status = route_status_accumulate(status, refresh_status);",
+    "if (refresh_status != 0)",
+    '"VPN client DNS resolver reconciliation failed (status=%d)"'
+], "PPP VPN client up callback must surface resolver refresh failures")
+require("refresh_status = refresh_resolvconf_nonfatal(" in client_vpn_ipup and
+        "status = route_status_accumulate(status, refresh_status);" in client_vpn_ipup,
+        "PPP VPN client DNS refresh result must reach callback return status")
+
 client_restore_dns = body(vpn_client, "int\nrestore_dns_from_vpnc(void)")
 require("int  refresh_resolvconf_nonfatal(" in rc_header and
         "int  refresh_resolvconf_nonfatal_no_notify(" in rc_header and
