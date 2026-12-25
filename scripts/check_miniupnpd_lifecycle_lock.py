@@ -160,7 +160,7 @@ assert "status = preflight();" in preflight_policy
 assert preflight_policy.index("status = preflight();") < preflight_policy.index("return rc_upnp_restart_run(stop, restart_firewall);")
 
 restart = body(SERVICES, "int\nrestart_upnp(void)")
-restart_dispatch = "rc_upnp_restart_run_with_preflight(miniupnpd_restart_preflight_locked, stop_upnp_locked, restart_firewall_locked)"
+restart_dispatch = "rc_upnp_restart_run_with_preflight( miniupnpd_restart_preflight_locked, stop_upnp_locked, restart_firewall_locked)"
 assert restart.index("miniupnpd_lifecycle_lock_acquire()") < restart.index(
     "rc_upnp_restart_run_with_preflight("
 )
