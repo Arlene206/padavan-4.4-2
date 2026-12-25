@@ -91,7 +91,7 @@ assert "pid1_signal_alarm_schedule_earliest_with_ops(" in fallback_policy
 assert "pid1_signal_alarm_fallback_record_failure(" in fallback_policy
 assert "alarm_fallback_state.remaining.tv_sec != 0" in init
 assert "nanosleep(&fallback_wait_request" in init
-assert "pid1_signal_alarm_fallback_update_remaining" in init
+assert "pid1_signal_alarm_fallback_advance" in init
 assert "pid1_signal_alarm_fallback_clear(&alarm_fallback_state)" in init
 assert "sleep(1U)" in init  # Emergency recovery if nanosleep itself fails.
 for marker in (
@@ -106,7 +106,7 @@ for marker in (
 ):
     assert marker in test, marker
 
-print("PID 1 alarm deadlines preserve exact nanosleep remainder across EINTR: PASS")
+print("PID 1 alarm fallback polling preserves deadlines and remains signal-responsive: PASS")
 
 fallback_wait = body(init, "init_main_loop(void)")
 fallback_wait_start = fallback_wait.index(
