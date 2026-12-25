@@ -690,12 +690,20 @@ restart_infosvr_unlocked(void)
 	int config_status;
 	int stop_status;
 	int scan_error;
+	int readiness_status;
 
 	/* Preserve a working infosvr if its enable configuration is unreadable. */
 	config_status = service_nvram_match_status(
 		"adsc_enable", "1", 0, &enabled);
 	if (config_status != 0)
 		return config_status;
+
+	/* Keep the current daemon alive if br0 cannot accept its replacement. */
+	if (enabled) {
+		readiness_status = services_lan_bound_service_start_status("infosvr");
+		if (readiness_status != 0)
+			return readiness_status;
+	}
 
 	stop_status = stop_infosvr_unlocked();
 	process_state = process_inventory_scan("infosvr", &snapshot);
@@ -1165,7 +1173,12 @@ restart_networkmap_unlocked(void)
 	struct process_snapshot snapshot;
 	enum process_presence state;
 	enum networkmap_daemon_action action;
-	int scan_error, result, saved_errno, attempt;
+	int scan_error, result, saved_errno, attempt, readiness_status;
+
+	/* Refresh is bridge-bound too; don't signal a daemon during bridge loss. */
+	readiness_status = services_lan_bound_service_start_status("networkmap");
+	if (readiness_status != 0)
+		return readiness_status;
 
 	/*
 	 * A daemon can exit after the first inventory but before its identity-
@@ -3512,13 +3525,20 @@ stop_lltd_unlocked(void)
 static int
 restart_lltd_unlocked(void)
 {
-	int enabled = 0, config_status, stop_status;
+	int enabled = 0, config_status, stop_status, readiness_status;
 
 	/* Preserve the current daemon when the enable setting cannot be read. */
 	config_status = service_nvram_match_status(
 		"lltd_enable", "1", 0, &enabled);
 	if (config_status != 0)
 		return config_status;
+
+	/* Keep the current daemon alive if br0 cannot accept its replacement. */
+	if (enabled) {
+		readiness_status = services_lan_bound_service_start_status("LLTD");
+		if (readiness_status != 0)
+			return readiness_status;
+	}
 
 	stop_status = stop_lltd_unlocked();
 	if (stop_status != 0)

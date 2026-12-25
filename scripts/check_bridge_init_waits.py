@@ -158,6 +158,38 @@ for signature, check, launch in (
 readiness_read = boot_start_compact.index("lan_readiness_status=lan_interface_readiness_status();")
 for service_call in ("start_infosvr()", "start_lltd()", "start_networkmap(1)"):
     assert readiness_read < boot_start_compact.index(service_call), service_call
+
+# Restart actions must preflight bridge readiness before stopping or signalling
+# a healthy LAN-bound daemon. A disabled service may still be stopped.
+for signature, service_name, stop_call in (
+    ("restart_infosvr_unlocked(void)", "infosvr", "stop_status = stop_infosvr_unlocked();"),
+    ("restart_lltd_unlocked(void)", "LLTD", "stop_status = stop_lltd_unlocked();"),
+):
+    restart_body = function_body(boot_services, signature)
+    restart_compact = "".join(restart_body.split())
+    readiness_branch = (
+        "if(enabled){readiness_status=services_lan_bound_service_start_status(\"" +
+        service_name + "\");if(readiness_status!=0)returnreadiness_status;}"
+    )
+    assert "readiness_status" in restart_body
+    assert readiness_branch in restart_compact, signature
+    assert restart_compact.index(readiness_branch) < restart_compact.index("stop_status=")
+
+networkmap_restart = function_body(
+    boot_services, "restart_networkmap_unlocked(void)"
+)
+networkmap_restart_compact = "".join(networkmap_restart.split())
+networkmap_readiness_gate = (
+    'readiness_status=services_lan_bound_service_start_status("networkmap");'
+    "if(readiness_status!=0)returnreadiness_status;"
+)
+assert networkmap_readiness_gate in networkmap_restart_compact
+assert networkmap_restart_compact.index(networkmap_readiness_gate) < networkmap_restart_compact.index(
+    'process_inventory_scan("networkmap",&snapshot)'
+)
+assert networkmap_restart_compact.index(networkmap_readiness_gate) < networkmap_restart_compact.index(
+    "networkmap_signal_snapshot(&snapshot,SIGUSR1"
+)
 init_bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
 assert "lan_interface_start_status = EIO;" in init_bridge
 assert "lan_interface_start_status = EIO;" in lan_start_compact
