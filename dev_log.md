@@ -1,3 +1,11 @@
+## 2026-12-25 — Update both Process IGMPproxy bridge-preflight contracts
+
+- Exact base main SHA: 542a5dc13f75ce802edb1bfe96510c306b68b695. Process inventory/lifecycle run 51837945498 failed at two assertions in scripts/check_process_lifecycle_integration.py (lines 794 and 953), both requiring the obsolete literal-zero bridge status argument.
+- The production wrapper correctly reads the checked IPTV NVRAM snapshot, obtains bridge_readiness_status from iptv_proxy_bridge_preflight_status(), and passes that status into start_igmpproxy_with_settings_locked(). The failure was confined to stale test-source assertions; earlier in that job, the targeted IPTV lifecycle serialization/bridge-preflight checker passed.
+- Updated both duplicate Process integration contracts to require the preflight helper and real status propagation, including snapshot → preflight → launcher order. The existing workflow path filters already include this checker and net.c.
+- No production C changed. XY-C1 run 51837250359 for production SHA d957446ed3c2304c0b473d81758d887ab48386e7 remains IN_PROGRESS at last poll, with Build active and TRX/artifact steps pending. No new L3 evidence claimed.
+- No local compile or physical-router test is claimed; L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Correct IPTV lifecycle preflight source-contract return semantics
 
 - Exact base main SHA: 509dc8dbb086e069056d703dfb8cf8b12aa530e2. WAN DHCP callback run 51837687485 and WAN route status run 51837687481 passed on this SHA after their checker updates; AI handoff run 51837687480 also passed.
