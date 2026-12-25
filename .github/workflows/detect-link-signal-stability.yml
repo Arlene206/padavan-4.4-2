@@ -577,8 +577,9 @@ jobs:
           assert "test_wan_link_sample_stays_unknown_until_success();" in test
           wan_handler = body(source, "dl_handle_link_wan(void)")
           assert "detect_link_wan_status_refresh_required(" in wan_handler
-          assert "test_initial_down_status_forces_first_publication" in test
-          assert "test_initial_down_status_forces_first_publication();" in test
-          print("WAN initial-down NVRAM publication and retry contract: PASS")
+          assert "static int dl_status_wan_old = -1;" in source
+          assert "test_first_known_status_forces_refresh" in test
+          assert "test_first_known_status_forces_refresh();" in test
+          print("WAN first-known PHY sample and NVRAM publication retry contract: PASS")
           print("WAN first-sample unknown-state publication guard: PASS")
           PY

@@ -74,7 +74,7 @@ static int dl_instance_lock_fd = -1;
 
 static int dl_wan_status_known = 0;
 static int dl_status_wan = 0;
-static int dl_status_wan_old = 0;
+static int dl_status_wan_old = -1;
 static int dl_status_wan_nvram_old = -1;
 static int dl_status_wan_nvram_error = 0;
 static int dl_post_wan_script_pending = 0;
