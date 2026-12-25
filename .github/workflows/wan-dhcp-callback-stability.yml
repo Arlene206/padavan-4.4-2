@@ -73,6 +73,11 @@ on:
       - "trunk/user/shared/src/shutils.c"
       - "trunk/user/shared/src/file_write_status.h"
       - "trunk/user/rc/src/net_ppp.c"
+      - "trunk/user/rc/src/ppp_callback_identity_policy.h"
+      - "trunk/user/rc/src/tests/ppp_callback_identity_policy.c"
+      - "trunk/user/pppoe/mwan.sh"
+      - "trunk/user/pppoe/tests/mwan_lifecycle.sh"
+      - "scripts/check_ppp_mwan_callback_identity.py"
       - "trunk/user/shared/src/process_io_retry_policy.h"
       - "trunk/user/rc/src/ppp_callback_state_file.h"
       - "trunk/user/rc/src/ppp_callback_generation_policy.h"
@@ -176,6 +181,11 @@ on:
       - "trunk/user/shared/src/shutils.c"
       - "trunk/user/shared/src/file_write_status.h"
       - "trunk/user/rc/src/net_ppp.c"
+      - "trunk/user/rc/src/ppp_callback_identity_policy.h"
+      - "trunk/user/rc/src/tests/ppp_callback_identity_policy.c"
+      - "trunk/user/pppoe/mwan.sh"
+      - "trunk/user/pppoe/tests/mwan_lifecycle.sh"
+      - "scripts/check_ppp_mwan_callback_identity.py"
       - "trunk/user/shared/src/process_io_retry_policy.h"
       - "trunk/user/rc/src/ppp_callback_state_file.h"
       - "trunk/user/rc/src/ppp_callback_generation_policy.h"
@@ -377,6 +387,16 @@ jobs:
             trunk/user/rc/src/tests/ppp_wan_ipup_policy.c \
             -o /tmp/ppp-wan-ipup-policy
           /tmp/ppp-wan-ipup-policy
+      - name: Compile and run PPPoE-MWAN callback link identity regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/ppp_callback_identity_policy.c \
+            -o /tmp/ppp-callback-identity-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/ppp-callback-identity-policy
+          bash trunk/user/pppoe/tests/mwan_lifecycle.sh "$PWD"
+          python3 scripts/check_ppp_mwan_callback_identity.py
       - name: Compile and run detached-daemon startup readiness/rollback regression
         run: |
           set -eu

@@ -102,6 +102,7 @@ reset; run
 [ "$(stat -c '%a' "$OPTIONS/options.wan1")" = 600 ] || fail "options.wan1 mode not 0600"
 grep -Fqx 'ipparam 1' "$OPTIONS/options.wan0" || fail "options.wan0 callback generation missing"
 grep -Fqx 'ipparam 1' "$OPTIONS/options.wan1" || fail "options.wan1 callback generation missing"
+grep -Fqx 'linkname wan1' "$OPTIONS/options.wan1" || fail "second PPPoE-MWAN link identity missing"
 grep -Fqx "user 'normal-user'" "$OPTIONS/options.wan0" || fail "username quoting missing"
 grep -Fqx "password 'normal-pass'" "$OPTIONS/options.wan0" || fail "password quoting missing"
 [ "$(grep -c '^pppd file ' "$LOG")" -eq 2 ] || fail "expected two PPPD launches"

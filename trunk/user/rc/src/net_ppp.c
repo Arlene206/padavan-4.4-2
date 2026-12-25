@@ -2005,9 +2005,13 @@ ppp_wan_unit(char *linkname)
 {
 	int unit;
 
-	/* start_wan() currently manages logical WAN unit 0 only. Reject callbacks
-	 * claiming an unknown WAN unit rather than partially parsing LINKNAME. */
-	if (ppp_callback_parse_index(linkname, "wan", 1, &unit) != 0)
+	/*
+	 * mwan.sh emits one LINKNAME per PPPoE macvlan (wan0..wan254). These
+	 * are link identities, not independent NVRAM WAN units: map every valid
+	 * link to the only logical WAN unit currently managed by start_wan().
+	 */
+	if (ppp_callback_parse_wan_link_unit(
+		linkname, PPP_WAN_MWAN_MAX_LINKS, &unit) != 0)
 		return -1;
 
 	return unit;
