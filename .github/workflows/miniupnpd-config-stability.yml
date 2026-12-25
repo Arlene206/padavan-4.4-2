@@ -1018,13 +1018,23 @@ jobs:
           assert 'fopen("/etc/miniupnpd.conf", "w")' not in start
           assert "start_status = miniupnpd_confirm_started(launch_status);" in start
           assert "errno = 0;" in start
-          assert "rollback_status = stop_upnp_locked();" in start
-          assert "rollback_presence = miniupnpd_process_presence(&rollback_scan_error)" in start
+          rollback = start.index("detached_daemon_start_rollback_with_grace_ops(")
+          rollback_stop = start.index("miniupnpd_rollback_stop", rollback)
+          rollback_scan = start.index("miniupnpd_rollback_scan", rollback)
+          rollback_wait = start.index("miniupnpd_rollback_wait", rollback)
+          assert rollback_stop < rollback_scan < rollback_wait
+          assert "NULL, 1U, 3U," in start[rollback:]
           assert "miniupnpd_failed_start_may_leave_daemon(rollback_presence)" in start
           assert "errno = start_errno;" in start
-          assert start.index("start_status = miniupnpd_confirm_started(launch_status);") < start.index("stop_upnp_locked()")
-          assert start.index("stop_upnp_locked()") < start.index("miniupnpd_process_presence(&rollback_scan_error)")
-          assert start.index("miniupnpd_process_presence(&rollback_scan_error)") < start.index("errno = start_errno;")
+          assert start.index("start_status = miniupnpd_confirm_started(launch_status);") < rollback
+          assert rollback < start.index("miniupnpd_failed_start_may_leave_daemon(rollback_presence)") < start.index("errno = start_errno;")
+          rollback_stop_body = function_body(service, "miniupnpd_rollback_stop(void *context)")
+          rollback_scan_body = function_body(service, "miniupnpd_rollback_scan(void *context, int *scan_error)")
+          rollback_wait_body = function_body(service, "miniupnpd_rollback_wait(void *context, unsigned int seconds)")
+          assert "return stop_upnp_locked();" in rollback_stop_body
+          assert "return miniupnpd_process_presence(scan_error);" in rollback_scan_body
+          assert "service_wait_seconds(seconds)" in rollback_wait_body
+          assert "errno = wait_errno;" in rollback_wait_body
           confirm = function_body(service, "miniupnpd_confirm_started(int launch_status)")
           assert "MINIUPNPD_START_WAIT_ATTEMPTS" in confirm
           assert "miniupnpd_process_presence(&scan_error)" in confirm
