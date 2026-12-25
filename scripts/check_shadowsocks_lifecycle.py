@@ -55,8 +55,11 @@ rules_script = read("trunk/user/shadowsocks/scripts/ss-rules")
 workflow = read(".github/workflows/shadowsocks-lifecycle.yml")
 busybox_config = read("trunk/user/busybox/busybox-1.24.x/procps/Config.src")
 busybox_board_config = read("trunk/configs/boards/busybox.config")
+busybox_util_config = read("trunk/user/busybox/busybox-1.24.x/util-linux/Config.src")
 busybox_pgrep = read("trunk/user/busybox/busybox-1.24.x/procps/pgrep.c")
 
+require("config FLOCK" in busybox_util_config and "CONFIG_FLOCK=y" in busybox_board_config,
+        "target BusyBox must provide the fd-based flock applet required for serialized Shadowsocks transitions")
 require("CONFIG_WC=y" in busybox_board_config and "CONFIG_TR=y" in busybox_board_config,
         "target BusyBox must provide wc and tr for unambiguous procfs argv parsing")
 require("# CONFIG_MKTEMP is not set" in busybox_board_config,
