@@ -1,3 +1,9 @@
+## 2026-12-25 — Bound SSH restart final-postcondition cleanup
+
+- A second one-shot stop remained in `restart_sshd_unlocked()`: after the post-start backend snapshot showed the wrong backend, a missing listener, or UNKNOWN, restart stopped once and rescanned once. A backend child appearing after that scan could survive despite a failed restart postcondition.
+- Replaced that final-postcondition stop/scan with `sshd_start_failure_recover()`, reusing the identity-aware three-interval grace already used for launcher/readiness and firewall failures. The recovery helper returns the final merged presence and scan error so restart retains its existing ABSENT/RUNNING/UNKNOWN result semantics and still forces firewall reconciliation.
+- Extended the SSHD checker to require both bounded final-postcondition and firewall recovery paths and reject direct final/firewall stops. The shared C rollback tests continue to cover late child, stable absence, stubborn child, UNKNOWN and interrupted waits; exact-head Actions remain the validation gate.
+
 ## 2026-12-25 — Bound SSH listener cleanup after firewall refresh failure
 
 - Review of `restart_sshd_unlocked()` found that a failed public-access firewall refresh still stopped Dropbear/OpenSSH once and immediately scanned process state. A detached backend appearing after that snapshot could remain exposed under an unverified firewall ruleset.

@@ -112,10 +112,14 @@ assert "int firewall_stop_scan_error = 0;" in restart
 assert "enum process_presence firewall_stop_state;" in restart
 assert "firewall_stop_status = stop_sshd_unlocked();" in restart
 assert "firewall_stop_state = sshd_process_presence(&firewall_stop_scan_error);" in restart
-assert restart.count("stop_sshd_unlocked()") == 2
+assert restart.count("stop_sshd_unlocked()") == 1
+assert "final_stop_status" not in restart
+assert "final_scan_error" not in restart
 assert "firewall_stop_status" not in restart
 assert "firewall_stop_scan_error" not in restart
 assert "firewall_stop_state" not in restart
+assert "start_status = sshd_start_failure_recover(" in restart
+assert '"final postcondition", &after_state,' in restart
 assert "firewall_status = sshd_start_failure_recover(" in restart
 assert '"firewall refresh", &after_state, &scan_error' in restart
 assert "sshd_firewall_failure_requires_stop(firewall_status, after_state)" in restart

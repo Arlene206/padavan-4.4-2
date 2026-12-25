@@ -1984,7 +1984,6 @@ restart_sshd_unlocked(void)
 	 */
 	{
 		int final_postcondition_satisfied;
-		int final_stop_status, final_scan_error = 0;
 
 		final_postcondition_satisfied =
 			after_state != PROCESS_PRESENCE_UNKNOWN &&
@@ -2007,26 +2006,17 @@ restart_sshd_unlocked(void)
 
 		/*
 		 * Do not merely report a failed final snapshot. A wrong, unexpected,
-		 * or unobservable listener must receive a best-effort stop followed
-		 * by a new inventory. Force firewall reconciliation after this cleanup
-		 * attempt even when the aggregate RUNNING/ABSENT state is unchanged.
+		 * or unobservable listener must receive the bounded identity-aware
+		 * rollback and a fresh merged inventory. Keep the SSH lifecycle lock
+		 * held and force firewall reconciliation after the cleanup attempt.
 		 */
 		if (sshd_restart_final_state_requires_stop(
 			    start_status, final_postcondition_satisfied, after_state)) {
-			final_stop_status = stop_sshd_unlocked();
-			after_state = sshd_process_states_read(
-				&final_scan_error, &dropbear_state, &openssh_state);
-			scan_error = final_scan_error;
+			errno = start_errno > 0 ? start_errno : EIO;
+			start_status = sshd_start_failure_recover(
+				start_status, "final postcondition", &after_state,
+				&scan_error);
 			firewall_refresh_needed = 1;
-			if (after_state == PROCESS_PRESENCE_ABSENT) {
-				logmessage(LOGNAME,
-					   "SSH listener confirmed stopped after failed final postcondition (stop_status=%d)",
-					   final_stop_status);
-			} else {
-				logmessage(LOGNAME,
-					   "SSH listener may remain active after failed final postcondition (stop_status=%d, state=%d, scan_error=%d)",
-					   final_stop_status, after_state, scan_error);
-			}
 		}
 	}
 
