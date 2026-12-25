@@ -1,3 +1,10 @@
+## 2026-12-25 — Retarget remaining WAN route AP gateway cleanup contract
+
+- Exact base main SHA: 813e706f0d891032097eaceebbeaf70b09fde03b. WAN route run 51835569966 passed all compiled/runtime policy steps but failed in its final inline source contract at Python line 503: the AP gateway cleanup extractor still called body() on the exported stop_lan() wrapper, which now only delegates to the private staged implementation. The earlier LAN teardown extractor was already corrected, but the second caller-backed extractor was missed.
+- Changed the AP gateway cleanup source contract to inspect stop_lan_with_teardown_state(); the public wrapper delegation is still checked earlier in the same workflow block. No behavior assertion was weakened.
+- On base SHA 813e706f0d891032097eaceebbeaf70b09fde03b, workflow-size guard, HTTPD security, AI handoff, service-lifecycle ESRCH, LLTD lifecycle, 802.1x and triggered MiniUPnP suites passed. Process lifecycle run 51835569978 and XY-C1 firmware validation run 51835569942 remained IN_PROGRESS at the latest poll.
+- This follow-up changes only a workflow source contract and handoff/log records. No production C changed; exact-head WAN route and other triggered Actions are pending after publication. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Finish LAN stop-stage contract migration across lifecycle and WAN route checks
 
 - Exact base main SHA: 600b4cf2f0012cefd10d5a8c3d65802f46c39206. On this SHA, WAN DHCP callback 51835134800, HTTPD security 51835134821 and AI handoff 51835134901 passed; triggered MiniUPnP and 802.1x suites passed. XY-C1 validation 51835134840 remained IN_PROGRESS at the latest poll. Workflow-size guard 51835134773 failed only because .github/workflows/httpd-security.yml measured 486731 bytes versus its 486400-byte safety budget.

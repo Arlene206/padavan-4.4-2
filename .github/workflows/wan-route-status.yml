@@ -1288,7 +1288,7 @@ jobs:
           assert "if (is_add)" in static[add_selector:normalize_add]
           idempotent_add = body(policy, "route_status_idempotent_add(")
           assert "return operation_status == EEXIST ? 0 : operation_status;" in idempotent_add
-          ap_stop = body(net_lan, "stop_lan(int is_ap_mode)")
+          ap_stop = body(net_lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)")
           ap_gateway_snapshot = ap_stop.index('"lan_gateway_t"')
           ap_gateway_read_failure = ap_stop.index("if (gateway_status != 0)", ap_gateway_snapshot)
           ap_gateway_read_return = ap_stop.index("return gateway_status;", ap_gateway_read_failure)
