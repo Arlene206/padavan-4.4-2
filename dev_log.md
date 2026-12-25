@@ -1,3 +1,8 @@
+## 2026-12-25 — Use bounded physical-line framing for live LNS reloads
+
+- Follow-up caller audit found the live default-LNS reload parser still had a second, independent `fgets()` loop. It rejected some overlong fragments but silently skipped leading-NUL lines and accepted embedded NULs, so the initial config parser and runtime reload path did not enforce the same input contract.
+- Routed `read_default_lns_config()` through the shared bounded physical-line reader; NUL/overlong input now aborts the candidate parse, preserves the current live default-LNS object, and records the precise line. The duplicated fragment/comment continuation and length check are removed. The same regression helper already covers NUL handling, overlong-line draining, comments and EOF semantics.
+
 ## 2026-12-25 — Correct NUL-leading line regression expectation
 
 - The first local ASan/UBSan execution exposed an incorrect test expectation, not a reader defect: a line beginning with NUL is rejected, but the reader still stores the ordinary byte following the NUL before finishing the drain. The buffer is terminated at index 1, so the assertion now checks the terminator there. The complete host regression then passed.

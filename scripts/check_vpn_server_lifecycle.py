@@ -331,6 +331,9 @@ require('#include "xl2tpd_config_line_policy.h"' in xl2tpd_file and
         "buf[strlen(buf) - 1]" not in config_parser and
         "errno == EILSEQ" in config_parser and
         "errno == EOVERFLOW" in config_parser and
+        "xl2tpd_config_line_read(fp, buf, sizeof(buf))" in lns_parser and
+        "fgets(buf, sizeof(buf), fp)" not in lns_parser and
+        "line_status < 0" in lns_parser and
         "embedded_nul = 1;" in xl2tpd_config_line_policy and
         "overlong = 1;" in xl2tpd_config_line_policy and
         "if (comment_started)" in xl2tpd_config_line_policy and

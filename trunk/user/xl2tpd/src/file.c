@@ -1626,9 +1626,9 @@ read_default_lns_config(struct lns **candidate_out)
 	struct lns *candidate = NULL;
 	char buf[1024];
 	char *s, *d, *t;
-	size_t length;
-	int in_comment = 0, has_lf, in_default = 0;
+	int in_default = 0;
 	int line_number = 0, saved_errno = 0;
+	int line_status;
 
 	if (!candidate_out) {
 		errno = EINVAL;
@@ -1639,21 +1639,11 @@ read_default_lns_config(struct lns **candidate_out)
 	if (!fp)
 		return -1;
 
-	while (fgets(buf, sizeof(buf), fp) != NULL) {
-		length = strlen(buf);
-		if (length == 0)
-			continue;
-		has_lf = buf[length - 1U] == '\n';
-		if (in_comment) {
-			in_comment = !has_lf;
-			continue;
-		}
+	while ((line_status = xl2tpd_config_line_read(fp, buf, sizeof(buf))) > 0) {
 		line_number++;
 		s = buf;
 		while (*s && *s != ';')
 			s++;
-		if (*s == ';' && !has_lf)
-			in_comment = 1;
 		*s = '\0';
 		s = buf;
 		if (!buf[0])
@@ -1666,13 +1656,6 @@ read_default_lns_config(struct lns **candidate_out)
 		while (t > s && (unsigned char)t[-1] < 33U)
 			*--t = '\0';
 
-		if (length == sizeof(buf) - 1U && !has_lf) {
-			saved_errno = EMSGSIZE;
-			l2tp_log(LOG_WARNING,
-				 "reload_lns_config: line %d exceeds parser buffer\n",
-				 line_number);
-			break;
-		}
 		if (s[0] == '[') {
 			t = strchr(s, ']');
 			if (!t) {
@@ -1729,6 +1712,21 @@ read_default_lns_config(struct lns **candidate_out)
 				 line_number, filerr);
 			break;
 		}
+	}
+	if (line_status < 0) {
+		saved_errno = errno ? errno : EIO;
+		if (saved_errno == EILSEQ)
+			l2tp_log(LOG_WARNING,
+				 "reload_lns_config: line %d contains a NUL byte\n",
+				 line_number + 1);
+		else if (saved_errno == EOVERFLOW)
+			l2tp_log(LOG_WARNING,
+				 "reload_lns_config: line %d exceeds parser buffer\n",
+				 line_number + 1);
+		else
+			l2tp_log(LOG_WARNING,
+				 "reload_lns_config: failed to read line %d\n",
+				 line_number + 1);
 	}
 	if (!saved_errno && ferror(fp))
 		saved_errno = errno ? errno : EIO;
