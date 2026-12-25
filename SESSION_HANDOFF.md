@@ -136,10 +136,20 @@ No product C source changed in this checker-only commit.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect Actions for the exact SHA. Confirm the corrected HTTPD errno-order and SSHD final-postcondition contracts pass; inspect first causal logs for any new failure.
-2. Recheck XY-C1 and NVRAM results; continue independent P1 networking/router-state work while queued workflows progress.
-3. Keep one complete tree/commit per logical change and update main with a non-forced expected-SHA lease.
+1. Start from live main `4a26b258f6b70cb22a84b03d79ee01ef42690347`. Do not repeat the static-route teardown investigation or redo its completed regression checks.
+2. Continue independent P1 network/router-state work, prioritizing the existing route-table recognition and multi-WAN cleanup path. Select a distinct caller-backed defect and add a focused regression before changing code.
+3. On each new logical change, create one complete tree/commit and update main only with `force=false` plus the expected current SHA. Check Actions for that exact SHA; while runs are pending, continue independent work.
+
+## Latest continuation checkpoint — 2026-12-25
+
+- Live main: `4a26b258f6b70cb22a84b03d79ee01ef42690347`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; no backup ref was written.
+- Fixed static IPv4 route teardown in `trunk/user/rc/src/net.c`: `control_static_routes()` now normalizes `route_del()` results through the existing `route_status_idempotent_delete()`, so an already-absent route (`ESRCH`) is a successful cleanup while real errors remain visible.
+- Added `scripts/check_static_route_delete_idempotence.py` and wired it into both push and pull-request path filters and the `wan-route-status` workflow. The checker verifies the caller integration and the existing policy tests for `ESRCH` success and `EIO` preservation.
+- Exact-main Actions: `WAN route operation status regression` run `51759994262` completed SUCCESS; its source-contract step, route-status C regression, and static-route input C regression all passed. `HTTPD Authentication and Security Regression` run `51759994277` also completed SUCCESS.
+- Local focused contract-check fixture and its negative control both passed. The full repository C tests were executed by the exact-SHA GitHub Actions run above, not by a local firmware build.
+- No target MIPS firmware build/TRX/artifact verification was performed for this change. Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live main, exact-head Actions and the frozen backup. Leave this file unchanged when its first action and resumable facts remain accurate; do not create no-op documentation commits.
+Before ending, inspect live main and exact-head Actions for the newest commit, and preserve the frozen backup. Update this file only when resumable facts or the next action change; do not create no-op documentation commits.
