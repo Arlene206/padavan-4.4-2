@@ -2056,7 +2056,7 @@ jobs:
           assert "goto native_failed;" in native_dhcp6
           wait_at = native_dhcp6.index("service_wait_seconds(2)")
           start_at = native_dhcp6.index(
-              "start_dhcp6c(wan_ifname, &dhcp6_client_started)"
+              "start_dhcp6c_with_settings("
           )
           native_branch = "} else if (ipv6_type == IPV6_NATIVE_DHCP6) {"
           native_branch_offset = wan6_up.index(native_branch) + len(native_branch)
