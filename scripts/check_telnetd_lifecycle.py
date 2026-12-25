@@ -141,6 +141,18 @@ assert "firewall_startup_policy_protected_listener_start_status(" in gate_helper
 assert "protected_listeners_boot_start_allowed" in gate_helper
 assert "errno = status;" in gate_helper
 
+firmware_adguard = function_body(
+    dispatcher, "firmware_update_start_adguardhome(void)"
+)
+assert "return start_adguardhome();" in firmware_adguard
+assert 'eval("/usr/bin/adguardhome.sh", "start")' not in firmware_adguard
+
+firmware_aldriver = function_body(
+    dispatcher, "firmware_update_start_aldriver(void)"
+)
+assert "start_status = start_aldriver();" in firmware_aldriver
+assert 'system("/usr/bin/aliyundrive-webdav.sh start")' not in firmware_aldriver
+
 finish = function_body(
     services, "telnetd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)"
 )

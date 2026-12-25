@@ -129,7 +129,7 @@ firewall_startup_policy_protected_listeners_boot_allowed_checked(
  * Runtime RC notifications must enforce the same authorization as boot.
  * Return a conventional positive errno when a protected listener is denied.
  */
-static int
+static inline int
 firewall_startup_policy_protected_listener_start_status(int start_allowed)
 {
 	return start_allowed ? 0 : EACCES;

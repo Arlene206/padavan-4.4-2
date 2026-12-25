@@ -2177,8 +2177,12 @@ firmware_update_start_adbyby(void)
 static int
 firmware_update_start_adguardhome(void)
 {
-	/* The script owns the enable/config preflight and lifecycle lock. */
-	return eval("/usr/bin/adguardhome.sh", "start");
+#if defined(APP_ADGUARDHOME)
+	/* Reuse the checked service entry point; the direct script path bypasses the firewall gate. */
+	return start_adguardhome();
+#else
+	return 0;
+#endif
 }
 
 static int
@@ -2326,27 +2330,20 @@ firmware_update_start_aliddns(void)
 static int
 firmware_update_start_aldriver(void)
 {
+#if defined(APP_ALDRIVER)
 	enum process_presence presence;
-	int wait_status, scan_error = 0, start_status;
+	int scan_error = 0, start_status;
 
+	/* Reuse the checked service entry point instead of bypassing its firewall gate. */
 	errno = 0;
-	wait_status = system("/usr/bin/aliyundrive-webdav.sh start");
-	if (wait_status == -1) {
-		start_status = errno > 0 ? errno : EIO;
-		errno = start_status;
-		return start_status;
-	}
-	if (!WIFEXITED(wait_status)) {
-		errno = EIO;
-		return EIO;
-	}
-	start_status = WEXITSTATUS(wait_status);
+	start_status = start_aldriver();
 	if (start_status != 0) {
-		errno = EIO;
+		if (errno <= 0)
+			errno = start_status > 0 ? start_status : EIO;
 		return start_status;
 	}
 
-	/* A valid script exit does not prove that HTTP readiness completed. */
+	/* A successful launcher result does not prove that HTTP readiness completed. */
 	presence = firmware_update_aldriver_process_presence(&scan_error);
 	if (presence != PROCESS_PRESENCE_RUNNING) {
 		if (scan_error <= 0)
@@ -2355,6 +2352,9 @@ firmware_update_start_aldriver(void)
 		return scan_error;
 	}
 	return 0;
+#else
+	return 0;
+#endif
 }
 
 #if defined(APP_SHADOWSOCKS)
