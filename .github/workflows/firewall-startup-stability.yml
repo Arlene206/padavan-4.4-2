@@ -216,7 +216,10 @@ jobs:
           header = (root / "rc.h").read_text()
 
           assert "firewall_startup_policy_protected_listeners_boot_allowed" in policy
-          assert "firewall_startup_policy_protected_listeners_boot_allowed(" in router
+          assert "firewall_startup_policy_protected_listeners_boot_allowed_checked" in policy
+          assert "if (ap_mode_read_status != 0)" in policy
+          assert "firewall_startup_policy_protected_listeners_boot_allowed_checked(" in router
+          assert "ap_mode_status, is_ap_mode, firewall_startup_status" in router
           assert "services_set_protected_listeners_boot_start_allowed(" in router
           assert "services_set_protected_listeners_boot_start_allowed" in header
 

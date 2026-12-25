@@ -108,8 +108,22 @@ test_protected_listeners_require_verified_router_firewall(void)
 	assert(firewall_startup_policy_protected_listeners_boot_allowed(1, 0));
 	assert(firewall_startup_policy_protected_listeners_boot_allowed(1, EIO));
 
-	/* A clean startup result includes an explicitly configured-disabled firewall. */
-	assert(firewall_startup_policy_protected_listeners_boot_allowed(0, 0));
+	/* A checked mode read preserves the router/AP distinction. */
+	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 0, 0));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 0, EIO));
+	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 1, 0));
+	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 1, EIO));
+
+	/*
+	 * Unknown mode may use AP-safe bridge setup, but must never inherit AP's
+	 * listener exception: the router INPUT firewall was not verified.
+	 */
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed_checked(EIO, 1, 0));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed_checked(EIO, 1, EIO));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed_checked(-EIO, 1, 0));
+
+	/* An explicitly disabled router firewall remains a verified configuration. */
+	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 0, 0));
 }
 
 static void

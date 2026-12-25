@@ -108,6 +108,21 @@ firewall_startup_policy_protected_listeners_boot_allowed(
 	return is_ap_mode || firewall_startup_status == 0;
 }
 
+/*
+ * get_ap_mode_status() failure is not evidence that this is AP mode. The
+ * caller may select an AP-safe bridge fallback, but wildcard listeners must
+ * remain stopped until the actual operating mode has been verified.
+ */
+static int
+firewall_startup_policy_protected_listeners_boot_allowed_checked(
+	int ap_mode_read_status, int is_ap_mode, int firewall_startup_status)
+{
+	if (ap_mode_read_status != 0)
+		return 0;
+	return firewall_startup_policy_protected_listeners_boot_allowed(
+		is_ap_mode, firewall_startup_status);
+}
+
 /* UPnP installs externally reachable mappings. */
 static int
 firewall_startup_policy_upnp_boot_allowed(int is_ap_mode,
