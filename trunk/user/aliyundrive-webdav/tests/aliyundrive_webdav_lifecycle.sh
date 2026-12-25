@@ -37,6 +37,7 @@ TEST_ENV_LOG="$TEST_DIR/env.log"
 TEST_SIGNAL_LOG="$TEST_DIR/signals.log"
 TEST_ALLOW_SECOND_PID=0
 TEST_SECOND_EXE_IDENTITY_MODE=impostor
+TEST_UNREADABLE_UID_PID=
 : > "$TEST_SIGNAL_LOG"
 export TEST_ARG_LOG TEST_ENV_LOG
 
@@ -88,7 +89,7 @@ kill() {
   }
   case "$2" in
     12345) ;;
-    23456)
+    23456|45678)
       if [ "${TEST_ALLOW_SECOND_PID:-0}" != 1 ]; then
         TEST_UNEXPECTED_SIGNAL_COUNT=$((TEST_UNEXPECTED_SIGNAL_COUNT + 1))
         return 1
@@ -107,10 +108,22 @@ kill() {
       [ "$TEST_TERM_BEHAVIOR" = "immediate" ] && test_mark_stopped
       [ "$TEST_TERM_BEHAVIOR" = "unknown-after-term" ] && TEST_PIDOF_MODE=error
       [ "$TEST_TERM_BEHAVIOR" = "foreign-after-term" ] && TEST_PROCESS_UID_MODE=foreign
+      if [ "$TEST_TERM_BEHAVIOR" = "spawn-after-term" ]; then
+        mkdir -p "$ALD_PROC_ROOT/45678" || return 1
+        printf '%s\n' '45678 (renamed-webdav-worker) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 789' > "$ALD_PROC_ROOT/45678/stat" || return 1
+        TEST_ALLOW_SECOND_PID=1
+        TEST_TERM_BEHAVIOR=stuck
+      fi
       ;;
     -KILL)
       TEST_KILL_COUNT=$((TEST_KILL_COUNT + 1))
-      [ "$TEST_KILL_BEHAVIOR" = "exit" ] && test_mark_stopped
+      if [ "$TEST_KILL_BEHAVIOR" = "exit" ]; then
+        test_mark_stopped
+      elif [ "$TEST_KILL_BEHAVIOR" = "exit-after-two" ] &&
+           [ "$TEST_KILL_COUNT" -eq 2 ]; then
+        rm -rf "$ALD_PROC_ROOT/12345" "$ALD_PROC_ROOT/45678"
+        test_mark_stopped
+      fi
       ;;
     *)
       TEST_UNEXPECTED_SIGNAL_COUNT=$((TEST_UNEXPECTED_SIGNAL_COUNT + 1))
@@ -187,6 +200,10 @@ stat() {
      { [ "$3" = "$ALD_PROC_ROOT/12345" ] ||
        [ "$3" = "$ALD_PROC_ROOT/23456" ] ||
        [ "$3" = "$ALD_PROC_ROOT/45678" ]; }; then
+    if [ -n "$TEST_UNREADABLE_UID_PID" ] &&
+       [ "$3" = "$ALD_PROC_ROOT/$TEST_UNREADABLE_UID_PID" ]; then
+      return 1
+    fi
     ald_test_process_uid_mode=$TEST_PROCESS_UID_MODE
     if [ "$3" = "$ALD_PROC_ROOT/12345" ] &&
        [ "${TEST_PROC_APPEAR_MODE:-}" = "after-enumeration" ]; then
@@ -1051,6 +1068,35 @@ fi
   echo "FAIL: a different executable sharing the truncated comm prefix was not treated as ABSENT" >&2
   exit 1
 }
+
+# A second numeric procfs entry with unreadable owner metadata makes the
+# complete inventory UNKNOWN; a valid pidof hit must not hide that gap.
+mkdir -p "$TEST_PROC_ROOT/45678"
+printf '%s\n' '45678 (unreadable-owner) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 789' > "$TEST_PROC_ROOT/45678/stat"
+TEST_RUNNING=1
+TEST_PIDOF_MODE=normal
+TEST_PROCESS_UID_MODE=owner
+TEST_EXE_IDENTITY_MODE=valid
+TEST_UNREADABLE_UID_PID=45678
+TEST_TERM_COUNT=0
+TEST_KILL_COUNT=0
+TEST_TARGETED_SIGNAL_COUNT=0
+TEST_UNEXPECTED_SIGNAL_COUNT=0
+if kill_ald; then
+  echo "FAIL: procfs scan with unreadable numeric PID owner was treated as complete" >&2
+  exit 1
+fi
+[ "$TEST_TERM_COUNT" -eq 0 ] && [ "$TEST_KILL_COUNT" -eq 0 ] &&
+[ "$TEST_TARGETED_SIGNAL_COUNT" -eq 0 ] && [ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
+  echo "FAIL: incomplete procfs owner metadata caused an unvalidated signal" >&2
+  exit 1
+}
+echo "AliyunDrive procfs incomplete numeric-entry inventory fails closed: PASS"
+TEST_UNREADABLE_UID_PID=
+rm -rf "$TEST_PROC_ROOT/45678"
+TEST_RUNNING=0
+TEST_PIDOF_MODE=false-negative
+TEST_EXE_IDENTITY_MODE=impostor
 ALD_PROC_ROOT=/proc
 TEST_PIDOF_MODE=normal
 TEST_RUNNING=0
@@ -1374,6 +1420,38 @@ kill_ald || { echo "FAIL: KILL escalation did not complete" >&2; exit 1; }
 [ "$TEST_TARGETED_SIGNAL_COUNT" -eq 2 ] && [ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
   echo "FAIL: bounded TERM/KILL sequence did not target only the validated PID" >&2; exit 1;
 }
+
+# A same-binary daemon published after TERM must enter the fresh KILL inventory.
+TEST_RUNNING=1
+TEST_PIDOF_MODE=normal
+TEST_PROCESS_UID_MODE=owner
+TEST_TERM_BEHAVIOR=spawn-after-term
+TEST_KILL_BEHAVIOR=exit-after-two
+TEST_ALLOW_SECOND_PID=0
+TEST_TERM_COUNT=0
+TEST_KILL_COUNT=0
+TEST_SLEEP_COUNT=0
+TEST_TARGETED_SIGNAL_COUNT=0
+TEST_UNEXPECTED_SIGNAL_COUNT=0
+: > "$TEST_SIGNAL_LOG"
+rm -rf "$TEST_PROC_ROOT/45678"
+if ! kill_ald; then
+  echo "FAIL: process appearing after TERM was not included in the fresh KILL inventory" >&2
+  exit 1
+fi
+[ "$TEST_TERM_COUNT" -eq 1 ] && [ "$TEST_KILL_COUNT" -eq 2 ] &&
+[ "$TEST_SLEEP_COUNT" -eq 5 ] && [ "$TEST_TARGETED_SIGNAL_COUNT" -eq 3 ] &&
+[ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] &&
+[ "$(command cat "$TEST_SIGNAL_LOG")" = "$(printf '12345\n12345\n45678')" ] || {
+  echo "FAIL: process appearing after TERM was not included in the fresh KILL inventory" >&2
+  exit 1
+}
+echo "AliyunDrive TERM-to-KILL process appearance reconciliation regression: PASS"
+TEST_ALLOW_SECOND_PID=0
+TEST_SECOND_EXE_IDENTITY_MODE=impostor
+TEST_TERM_BEHAVIOR=stuck
+TEST_KILL_BEHAVIOR=exit
+TEST_RUNNING=0
 
 # If the daemon survives KILL, stop fails and reports no false success.
 TEST_RUNNING=1

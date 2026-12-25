@@ -490,6 +490,10 @@ require('TEST_TARGETED_SIGNAL_COUNT' in test and
         'TEST_UNEXPECTED_SIGNAL_COUNT=0' in sleep_fixture and
         'foreign-after-term' in test and
         'FAIL: foreign UID after TERM received KILL or an unvalidated signal' in test and
+        'spawn-after-term' in test and 'exit-after-two' in test and
+        'AliyunDrive TERM-to-KILL process appearance reconciliation regression: PASS' in test and
+        'TEST_UNREADABLE_UID_PID' in test and
+        'AliyunDrive procfs incomplete numeric-entry inventory fails closed: PASS' in test and
         'FAIL: graceful stop did not signal exactly the validated PID once' in test and
         'FAIL: bounded TERM/KILL sequence did not target only the validated PID' in test and
         'AliyunDrive WebDAV bounded stop and validated-PID signaling regression: PASS' in test,
@@ -653,6 +657,9 @@ for marker in (
     "FAIL: pidof error was accepted as process absence during stop",
     "FAIL: procfs executable-inode fallback missed a daemon hidden by pidof",
     "FAIL: unreadable same-UID process stat was not reported as UNKNOWN",
+    "FAIL: procfs scan with unreadable numeric PID owner was treated as complete",
+    "FAIL: incomplete procfs owner metadata caused an unvalidated signal",
+    "FAIL: process appearing after TERM was not included in the fresh KILL inventory",
     "FAIL: a different executable sharing the truncated comm prefix was not treated as ABSENT",
     "FAIL: UNKNOWN after TERM escalated or signaled an unvalidated PID",
     "FAIL: sleep failure escalated or signaled an unvalidated PID",
@@ -681,6 +688,8 @@ for marker in (
     "AliyunDrive WebDAV private token workdir and umask regression: PASS",
     "AliyunDrive WebDAV serialized lifecycle lock and startup readiness regression: PASS",
     "AliyunDrive WebDAV bounded stop and validated-PID signaling regression: PASS",
+    "AliyunDrive procfs incomplete numeric-entry inventory fails closed: PASS",
+    "AliyunDrive TERM-to-KILL process appearance reconciliation regression: PASS",
     "AliyunDrive WebDAV duplicate-start guard and argv integrity regression: PASS",
     "AliyunDrive WebDAV status query RUNNING/ABSENT/UNKNOWN and fail-closed flock regression: PASS",
     "contended status did not map to UNKNOWN exit 4",
