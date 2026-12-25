@@ -185,6 +185,21 @@ xupnpd_parse_proc_stat_start_time(const char *contents, size_t length,
 }
 
 
+/*
+ * The daemon calls the restart API directly, while its HTTP UI calls it from
+ * process_http()'s direct child. Never treat an unrelated process as the
+ * daemon merely because it can read the same pidfile.
+ */
+static inline int
+xupnpd_restart_caller_matches_pidfile(pid_t caller_pid, pid_t parent_pid,
+                                      pid_t pidfile_pid)
+{
+    if (caller_pid <= 1 || pidfile_pid <= 1)
+        return 0;
+    return pidfile_pid == caller_pid ||
+           (parent_pid > 1 && pidfile_pid == parent_pid);
+}
+
 /* Actions allowed after the original process generation has disappeared. */
 typedef enum {
     XUPNPD_STALE_RESTART_NONE = 0,

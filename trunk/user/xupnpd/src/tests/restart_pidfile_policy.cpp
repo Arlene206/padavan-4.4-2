@@ -138,10 +138,23 @@ static void test_stale_restart_decision_requires_exact_generation(void)
         XUPNPD_STALE_RESTART_NONE);
 }
 
+static void test_restart_caller_matches_pidfile(void)
+{
+    /* Main-loop calls run in the daemon process itself. */
+    assert(xupnpd_restart_caller_matches_pidfile(4242, 1, 4242));
+    /* HTTP UI callbacks run in a direct child forked by process_http(). */
+    assert(xupnpd_restart_caller_matches_pidfile(5151, 4242, 4242));
+    /* A sibling, unrelated process, or invalid PID cannot restart the daemon. */
+    assert(!xupnpd_restart_caller_matches_pidfile(5151, 7, 4242));
+    assert(!xupnpd_restart_caller_matches_pidfile(1, 4242, 4242));
+    assert(!xupnpd_restart_caller_matches_pidfile(5151, 4242, 1));
+}
+
 int main(void)
 {
     test_pidfile_identity_parser();
     test_proc_stat_start_time_parser();
     test_stale_restart_decision_requires_exact_generation();
+    test_restart_caller_matches_pidfile();
     return 0;
 }

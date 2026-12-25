@@ -20,6 +20,7 @@ source = Path("trunk/user/xupnpd/src/luaxcore.cpp").read_text()
 policy = Path("trunk/user/xupnpd/src/restart_pidfile_policy.h").read_text()
 tests = Path("trunk/user/xupnpd/src/tests/restart_pidfile_policy.cpp").read_text()
 
+restart_caller = body(policy, "xupnpd_restart_caller_matches_pidfile(")
 pid_parser = body(policy, "xupnpd_parse_pidfile_identity(")
 stat_parser = body(policy, "xupnpd_parse_proc_stat_start_time(")
 read_pidfile = body(source, "static int lua_core_readpidfile(")
@@ -38,6 +39,10 @@ assert "start_time == 0ULL" in stat_parser
 assert "legacy" in tests and "start_overflow" in tests
 assert "Same numeric PID" in tests
 assert "pid_value != (unsigned long)expected_pid" in stat_parser
+assert "caller_pid <= 1" in restart_caller
+assert "pidfile_pid <= 1" in restart_caller
+assert "pidfile_pid == caller_pid" in restart_caller
+assert "parent_pid == pidfile_pid" in restart_caller
 assert "fread(contents,1,sizeof(contents),fp)" in read_pidfile
 assert "fgetc(fp)" in read_pidfile and "ferror(fp)" in read_pidfile
 assert "xupnpd_parse_pidfile_identity(contents,length,pid,start_time)" in read_pidfile
@@ -52,8 +57,12 @@ assert "contents_length = snprintf(contents,sizeof(contents),\"%ld %llu\\n\"" in
 assert "if(saved_error)" in touchpid and "unlink(s);" in touchpid
 assert "pidfile_start_time == expected_start_time" in policy
 assert "generation_state != 0" in policy
-assert "getpid()" in restart and "file_start_time == main_start_time" in restart
-assert "lua_core_read_proc_start_time(main_pid,&main_start_time)" in restart
+assert "getpid()" in restart and "getppid()" in restart
+assert "xupnpd_restart_caller_matches_pidfile(" in restart
+assert "caller_parent_pid,file_pid" in restart
+assert "file_start_time == main_start_time" in restart
+assert "lua_core_read_proc_start_time(file_pid,&main_start_time)" in restart
+assert "main_pid = file_pid;" in restart
 assert "current_start_time != main_start_time" in restart
 assert "_exit(0);" in restart
 assert "exit(0);" not in restart.replace("_exit(0);", "")
@@ -70,6 +79,8 @@ assert stale.index("current_start_time != expected_start_time") < stale.index("u
 assert "test_pidfile_identity_parser" in tests
 assert "test_proc_stat_start_time_parser" in tests
 assert "test_stale_restart_decision_requires_exact_generation" in tests
+assert "test_restart_caller_matches_pidfile" in tests
+assert "process_http()'s direct child" in tests
 assert "expected_start_time + 1ULL" in tests
 assert "XUPNPD_STALE_RESTART_WITH_MISSING_PIDFILE" in tests
 

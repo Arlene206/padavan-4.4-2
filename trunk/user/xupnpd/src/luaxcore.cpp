@@ -2457,19 +2457,25 @@ static int lua_core_restart(lua_State* L)
 
     if(pidfile && *pidfile && cmd && *cmd)
     {
-        pid_t main_pid = getpid();
+        pid_t caller_pid = getpid();
+        pid_t caller_parent_pid = getppid();
+        pid_t main_pid = -1;
         pid_t file_pid = -1;
         unsigned long long main_start_time = 0;
         unsigned long long file_start_time = 0;
 
         /*
-         * Bind this request to both the pidfile and /proc generation. A PID
-         * alone is not an identity because the kernel may reuse its number.
+         * HTTP handlers run in process_http()'s direct child, not in the
+         * daemon itself. Accept only the daemon PID or its immediate child,
+         * then bind the target to the PID-file and /proc start-time pair.
          */
-        if(lua_core_read_proc_start_time(main_pid,&main_start_time) == 0 &&
-           lua_core_readpidfile(pidfile,&file_pid,&file_start_time) == 0 &&
-           file_pid == main_pid && file_start_time == main_start_time)
+        if(lua_core_readpidfile(pidfile,&file_pid,&file_start_time) == 0 &&
+           xupnpd_restart_caller_matches_pidfile(
+               caller_pid,caller_parent_pid,file_pid) &&
+           lua_core_read_proc_start_time(file_pid,&main_start_time) == 0 &&
+           file_start_time == main_start_time)
         {
+            main_pid = file_pid;
             pid_t pid=fork();
 
             if(pid == 0)

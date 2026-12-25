@@ -1,3 +1,8 @@
+## 2026-12-25 — Make the XUPnPD UI restart resolve its forked HTTP worker to the daemon
+
+- `process_http()` dispatches HTTP handlers in a forked child, but `core.restart()` previously used `getpid()` as the daemon identity and therefore rejected the UI's `core.restart(cfg.pid_file, ...)` call. Resolve the target only when the pidfile PID is the caller or its immediate parent, then verify the exact `/proc/<pid>/stat` start-time generation before signaling; unrelated callers and reused PIDs remain fail-closed.
+- Added GNU++98/ASan/UBSan policy cases for direct-daemon, direct-HTTP-child, unrelated-caller and invalid-PID cases, plus source-contract assertions. Exact-SHA Actions are pending.
+
 ## 2026-12-25 — Repair Aria2/Transmission fixture boundaries and verify exact-main Process suite
 
 - Fixed the Optware daemon-controller lock regression harness path rewrite in `1892e67556fb914026e7fbe376b4f4034ab8bbb5`; fixed duplicate Process workflow path filters in `bc96627ce1ea3018eb73c9e11f9fcdb302c007f7`.
