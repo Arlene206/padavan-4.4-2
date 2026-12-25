@@ -1913,7 +1913,18 @@ bridge_init_compact = "".join(bridge_init_function.split())
 quiesce_status_merge = "rc_bridge_init_setup_status_after_wan_quiesce(bridge_setup_status,switch_wan_quiesce_status)"
 assert quiesce_status_merge in bridge_init_compact
 assert bridge_init_compact.index("rc_bridge_init_switch_phy_reconcile(") < bridge_init_compact.index(quiesce_status_merge)
-assert bridge_init_compact.index(quiesce_status_merge) < bridge_init_compact.index("lan_bridge_start_block_status=")
+quiesce_merge_position = bridge_init_compact.index(quiesce_status_merge)
+bridge_block_status_position = bridge_init_compact.index(
+    "lan_bridge_start_block_status=", quiesce_merge_position
+)
+bridge_block_status_calculation = (
+    "lan_bridge_start_block_status=rc_bridge_init_bridge_up_block_status("
+    "bridge_setup_status,operation_status);"
+)
+assert bridge_init_compact.index("rc_bridge_init_switch_phy_reconcile(") < quiesce_merge_position
+assert quiesce_merge_position < bridge_block_status_position
+assert bridge_block_status_calculation in bridge_init_compact[bridge_block_status_position:]
+assert bridge_init_compact.index("if(lan_bridge_start_block_status==0)", bridge_block_status_position) > bridge_block_status_position
 assert "blocking LAN bridge because WAN PHY quiesce could not be confirmed" in bridge_init_function
 assert lan_preflight_failure < lan_preflight_resume < lan_preflight_return < lan_ifdown
 print("AP LAN detect_internet pause rollback on failed teardown: PASS")

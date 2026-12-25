@@ -1,3 +1,9 @@
+## 2026-12-25 — Fix LAN bridge readiness source-check ordering
+
+- Exact SHA `a9dfddd1614a70ae2ff2fd20256970735f3e1364` Process inventory/lifecycle run `51738004921` / job `159942082546` passed the Telnetd and earlier lifecycle checks, then failed in `scripts/check_process_lifecycle_integration.py:1916`. The assertion compared the WAN-quiesce merge against the *first* `lan_bridge_start_block_status=` occurrence, which is the safe initial `EIO` sentinel at the start of `init_bridge()`; the computed gate is assigned later, after the quiesce merge.
+- Updated the checker to locate the gate assignment only after the merge and verify the actual `rc_bridge_init_bridge_up_block_status()` calculation precedes the bridge-up decision. The production bridge ordering is unchanged; no C source was changed.
+- Main was a documentation-only descendant `6d70aeec0ff83944d448da5dbb0e56215257de4e` when this follow-up was prepared. Validation on the new checker SHA is pending.
+
 ## 2026-12-25 — Record exact-head continuation point after optional-daemon checker update
 
 - Handoff parent main SHA: `a9dfddd1614a70ae2ff2fd20256970735f3e1364`. The prior atomic checker update is `c16a2c26d7d55efe535492536968b0a3cc75fcda`; main subsequently advanced. This checkpoint records the exact next verification sequence without assuming the intervening commit or c16 CI is green.
