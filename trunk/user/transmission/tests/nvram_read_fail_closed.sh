@@ -20,8 +20,11 @@ fail() { echo "Transmission checked-NVRAM regression: FAIL: $*" >&2; exit 1; }
 sed -e 's#transmission_require_storage_root || return 1#transmission_require_storage_root "$TEST_MEDIA_ROOT" || return 1#' \
     -e "s#^TRANSMISSION_FILE_OPS=.*#TRANSMISSION_FILE_OPS=\"$BIN/storage_file\"#" \
     -e "s#^TRANSMISSION_TREE_PERMISSIONS=.*#TRANSMISSION_TREE_PERMISSIONS=\"$BIN/storage_tree_permissions\"#" \
-    -e '/^case "$1" in/,$d' "$ROOT/trunk/user/transmission/transmission.sh" > "$FUNC_FILE"
+    -e '/^case "${1:-}" in/,$d' "$ROOT/trunk/user/transmission/transmission.sh" > "$FUNC_FILE"
 [ -s "$FUNC_FILE" ] || fail "could not extract Transmission functions"
+if grep -F 'case "${1:-}" in' "$FUNC_FILE" >/dev/null; then
+  fail "Transmission argument validation leaked into the sourced function fixture"
+fi
 . "$FUNC_FILE"
 logger() { :; }
 transmission_process_state() { return 1; }
