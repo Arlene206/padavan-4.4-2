@@ -2835,7 +2835,7 @@ ovpn_server_expcli_main(int argc, char **argv)
 	struct openvpn_server_options_config options;
 	int i, i_prot, i_atls, i_tcv2, days_valid, config_status;
 	int cert_status, keygen_status, env_set = 0, temp_dir_created = 0;
-	int protocol_status, days_status;
+	int protocol_status, days_status, endpoint_status;
 #if defined (USE_IPV6)
 	int wan_addr6_status;
 #endif
@@ -2844,6 +2844,7 @@ ovpn_server_expcli_main(int argc, char **argv)
 	char tmp_ovpn_path[] = "/tmp/export_ovpn.XXXXXX";
 	char tmp_ovpn_conf[] = "/tmp/client.ovpn";
 	char staged_ovpn_conf[128] = {0};
+	char wan_addr_buffer[NVRAM_MAX_VALUE_LEN + 1] = {0};
 	char tls_client_key_path[128];
 #if defined (USE_IPV6)
 	char addr6s[INET6_ADDRSTRLEN] = {0};
@@ -2945,7 +2946,16 @@ ovpn_server_expcli_main(int argc, char **argv)
 		p_prot = "tcp4-client";
 	else
 		p_prot = "udp4";
-	wan_addr = get_ddns_fqdn();
+	endpoint_status = get_ddns_fqdn_status(
+		wan_addr_buffer, sizeof(wan_addr_buffer));
+	if (endpoint_status != 0) {
+		errno = endpoint_status;
+		logmessage(SERVER_LOG_NAME,
+			   "cannot read DDNS endpoint for OpenVPN client export (status=%d)",
+			   endpoint_status);
+		goto failed;
+	}
+	wan_addr = wan_addr_buffer[0] ? wan_addr_buffer : NULL;
 	if (!wan_addr) {
 #if defined (USE_IPV6)
 		if (i_prot > 1) {
@@ -2962,16 +2972,32 @@ ovpn_server_expcli_main(int argc, char **argv)
 			/* Dual-stack listeners remain reachable over IPv4 when this router
 			 * has no usable IPv6 endpoint. IPv6-only modes stay IPv6-only. */
 			if (!wan_addr && i_prot > 3) {
-				wan_addr = get_wan_unit_value(0, "ipaddr");
-				if (!is_valid_ipv4(wan_addr))
-					wan_addr = NULL;
+				endpoint_status = get_wan_unit_value_copy_status(
+					0, "ipaddr", wan_addr_buffer, sizeof(wan_addr_buffer));
+				if (endpoint_status != 0) {
+					errno = endpoint_status;
+					logmessage(SERVER_LOG_NAME,
+						   "cannot read WAN IPv4 endpoint for OpenVPN client export (status=%d)",
+						   endpoint_status);
+					goto failed;
+				}
+				if (is_valid_ipv4(wan_addr_buffer))
+					wan_addr = wan_addr_buffer;
 			}
 		} else
 #endif
 		{
-			wan_addr = get_wan_unit_value(0, "ipaddr");
-			if (!is_valid_ipv4(wan_addr))
-				wan_addr = NULL;
+			endpoint_status = get_wan_unit_value_copy_status(
+				0, "ipaddr", wan_addr_buffer, sizeof(wan_addr_buffer));
+			if (endpoint_status != 0) {
+				errno = endpoint_status;
+				logmessage(SERVER_LOG_NAME,
+					   "cannot read WAN IPv4 endpoint for OpenVPN client export (status=%d)",
+					   endpoint_status);
+				goto failed;
+			}
+			if (is_valid_ipv4(wan_addr_buffer))
+				wan_addr = wan_addr_buffer;
 		}
 	}
 	if (!wan_addr)

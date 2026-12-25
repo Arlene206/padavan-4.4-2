@@ -47,6 +47,7 @@
 #include "dnsmasq_resolv_file_policy.h"
 #include "inadyn_config_file.h"
 #include "wan_nvram_status_policy.h"
+#include "ddns_fqdn_policy.h"
 #include "inadyn_lifecycle_lock.h"
 #include "ddns_restart_policy.h"
 #include "dnsmasq_lifecycle_lock.h"
@@ -5535,43 +5536,68 @@ notify_ddns_manual_update(void)
 	return inadyn_lifecycle_lock_finish(lock_fd, status, "manual update");
 }
 
+int
+get_ddns_fqdn_status(char *destination, size_t destination_size)
+{
+	struct nvram_transaction transaction;
+	char ddns_enabled[INADYN_CONFIG_VALUE_SIZE] = {0};
+	char ddns_server[INADYN_CONFIG_VALUE_SIZE] = {0};
+	char ddns_hostname[INADYN_CONFIG_VALUE_SIZE] = {0};
+	char ddns_hostname2[INADYN_CONFIG_VALUE_SIZE] = {0};
+	char ddns_hostname3[INADYN_CONFIG_VALUE_SIZE] = {0};
+	char ddns2_server[INADYN_CONFIG_VALUE_SIZE] = {0};
+	char ddns2_hostname[INADYN_CONFIG_VALUE_SIZE] = {0};
+	struct rc_wan_nvram_snapshot_field fields[] = {
+		{ "ddns_enable_x", ddns_enabled, sizeof(ddns_enabled) },
+		{ "ddns_server_x", ddns_server, sizeof(ddns_server) },
+		{ "ddns_hostname_x", ddns_hostname, sizeof(ddns_hostname) },
+		{ "ddns_hostname2_x", ddns_hostname2, sizeof(ddns_hostname2) },
+		{ "ddns_hostname3_x", ddns_hostname3, sizeof(ddns_hostname3) },
+		{ "ddns2_server", ddns2_server, sizeof(ddns2_server) },
+		{ "ddns2_hname", ddns2_hostname, sizeof(ddns2_hostname) }
+	};
+	int status;
+
+	if (!destination || destination_size == 0)
+		return EINVAL;
+	destination[0] = '\0';
+	memset(&transaction, 0, sizeof(transaction));
+	transaction.lock_fd = -1;
+
+	status = rc_wan_nvram_copy_snapshot(
+		fields, ARRAY_SIZE(fields),
+		inadyn_nvram_snapshot_begin, inadyn_nvram_snapshot_get,
+		inadyn_nvram_snapshot_end, &transaction);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+
+	status = ddns_fqdn_select_status(
+		strcmp(ddns_enabled, "1") == 0,
+		get_inadyn_system(ddns_server),
+		ddns_hostname, ddns_hostname2, ddns_hostname3,
+		get_inadyn_system(ddns2_server), ddns2_hostname,
+		destination, destination_size);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
+
+/* Preserve the legacy API, but never expose a pointer into the NVRAM cache. */
 char *
 get_ddns_fqdn(void)
 {
-	char *ddns_fqdn = NULL;
-	const char *ddns_svc;
+	static char ddns_fqdn[INADYN_CONFIG_VALUE_SIZE];
+	int status;
 
-	if (!nvram_match("ddns_enable_x", "1"))
+	status = get_ddns_fqdn_status(ddns_fqdn, sizeof(ddns_fqdn));
+	if (status != 0) {
+		errno = status;
 		return NULL;
-
-	ddns_svc = get_inadyn_system(nvram_safe_get("ddns_server_x"));
-	if (ddns_svc && strncmp(ddns_svc, "ipv6tb@", 7) != 0 && !strstr(ddns_svc, "tunnelbroker.net")) {
-		ddns_fqdn = nvram_safe_get("ddns_hostname_x");
-		if (strcmp(ddns_svc, "update@asus.com") == 0) {
-			if (!strstr(ddns_fqdn, ".asuscomm.com"))
-				ddns_fqdn = NULL;
-		} else {
-			if (!strchr(ddns_fqdn, '.')) {
-				ddns_fqdn = nvram_safe_get("ddns_hostname2_x");
-				if (!strchr(ddns_fqdn, '.')) {
-					ddns_fqdn = nvram_safe_get("ddns_hostname3_x");
-					if (!strchr(ddns_fqdn, '.'))
-						ddns_fqdn = NULL;
-				}
-			}
-		}
 	}
-
-	if (!ddns_fqdn) {
-		ddns_svc = get_inadyn_system(nvram_safe_get("ddns2_server"));
-		if (ddns_svc && strncmp(ddns_svc, "ipv6tb@", 7) != 0 && !strstr(ddns_svc, "tunnelbroker.net")) {
-			ddns_fqdn = nvram_safe_get("ddns2_hname");
-			if (!strchr(ddns_fqdn, '.'))
-				ddns_fqdn = NULL;
-		}
-	}
-
-	return ddns_fqdn;
+	return ddns_fqdn[0] ? ddns_fqdn : NULL;
 }
 
 int

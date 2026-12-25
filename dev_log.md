@@ -1,3 +1,9 @@
+## 2026-12-24 — Snapshot and own the OpenVPN exported DDNS endpoint
+
+- `get_ddns_fqdn()` returned a pointer into the shared NVRAM cache. The OpenVPN client-profile exporter kept that pointer while opening/writing the staged configuration and running helpers that may read other NVRAM values; the hostname could therefore be overwritten before the `remote` directive was emitted. The same export path also used the unchecked `get_wan_unit_value()` cache pointer for its IPv4 fallback.
+- Added a checked DDNS endpoint API that copies enable/provider/hostname fields under one NVRAM transaction, resolves the legacy provider precedence in a bounded pure policy helper, and returns a caller-owned string. The compatibility API now uses stable static storage. OpenVPN export aborts on DDNS or WAN address read failures and uses checked copied WAN IPv4 values.
+- Added unit coverage for provider precedence, ASUS suffix rules, IPv6-tunnel exclusions, disabled/missing settings, ownership after source mutation, invalid inputs and overflow. The OpenVPN workflow now compiles the policy test with ASan/UBSan and verifies the snapshot/copy call path. Target firmware build remains separate from host policy validation.
+
 ## 2026-12-24 — Align firewall builder contract with IPv6 snapshot helper
 
 - Exact SHA `b9817a9e9702e9bdf824c269b314fb5c14cea93f` Firewall Startup Stability run `51740092197` / job `159948737602` passed its earlier compiled policy and NVRAM tests, then the later generic source check raised `ValueError: substring not found`. The checker still treated `ip6t_filter_default(void)` as a rule-file builder, but it is now the compatibility wrapper that checked-reads NVRAM and delegates; the actual writer is `ip6t_filter_default_with_snapshot(int)`.

@@ -748,6 +748,7 @@ int start_ddns(int clear_cache);
 int stop_ddns(void);
 int restart_ddns(void);
 int stop_ftpsamba(void);
+int get_ddns_fqdn_status(char *destination, size_t destination_size);
 char *get_ddns_fqdn(void);
 int manual_ddns_hostname_check(void);
 int restart_dhcpd(void);

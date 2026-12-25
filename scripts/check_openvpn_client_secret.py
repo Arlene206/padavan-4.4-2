@@ -32,6 +32,9 @@ def ordered(source: str, tokens: tuple[str, ...], label: str) -> None:
 
 
 source = read("trunk/user/rc/src/vpn_openvpn.c")
+services_ex = read("trunk/user/rc/src/services_ex.c")
+ddns_policy = read("trunk/user/rc/src/ddns_fqdn_policy.h")
+ddns_test = read("trunk/user/rc/src/tests/ddns_fqdn_policy.c")
 vpn_server = read("trunk/user/rc/src/vpn_server.c")
 lease_lock_test = read("trunk/user/rc/src/tests/vpn_server_lease_lock.c")
 lease_lock_ppp_test = read("trunk/user/rc/src/tests/vpn_server_lease_lock_ppp.c")
@@ -498,6 +501,9 @@ assert 'count_staged_files(directory, "blocked.tmp.") == 0' in test
 
 paths = (
     "trunk/user/rc/src/rc.h",
+    "trunk/user/rc/src/services_ex.c",
+    "trunk/user/rc/src/ddns_fqdn_policy.h",
+    "trunk/user/rc/src/tests/ddns_fqdn_policy.c",
     "trunk/user/rc/src/vpn_server.c",
     "trunk/user/rc/src/vpn_openvpn.c",
     "trunk/user/rc/src/openvpn_client_secret_file.h",
@@ -541,6 +547,27 @@ ordered(export_key_reader, [
 assert "secret_key = (strcmp(key_sect, \"key\") == 0" in export_key_reader
 assert "(st.st_mode & 0077) != 0" in export_key_reader
 assert "if (skip_head || !seen_end)" in export_key_reader
+ddns_resolver = body(services_ex, "int\nget_ddns_fqdn_status(")
+ordered(ddns_resolver, [
+    "rc_wan_nvram_copy_snapshot(",
+    'get_inadyn_system(ddns_server)',
+    "ddns_fqdn_select_status(",
+], "DDNS hostname selection uses one checked NVRAM snapshot")
+for key in ("ddns_enable_x", "ddns_server_x", "ddns_hostname_x",
+            "ddns_hostname2_x", "ddns_hostname3_x", "ddns2_server", "ddns2_hname"):
+    assert '"' + key + '"' in ddns_resolver, key
+assert "inadyn_nvram_snapshot_begin" in ddns_resolver
+assert "inadyn_nvram_snapshot_end" in ddns_resolver
+assert "ddns_fqdn_status" in rc_header
+assert "ddns_fqdn_provider_supported" in ddns_policy
+assert "ENAMETOOLONG" in ddns_policy
+for token in ("test_primary_provider_hostname_priority",
+              "test_primary_hostname_fallback_order",
+              "test_asus_provider_requires_managed_suffix",
+              "test_unsupported_primary_provider_falls_back_to_secondary",
+              "test_selected_hostname_is_copied_and_never_truncated"):
+    assert token in ddns_test, token
+
 export_fn = body(source, "int\novpn_server_expcli_main(int argc, char **argv)")
 export_compact = "".join(export_fn.split())
 assert "openvpn_config_file_open(tmp_ovpn_conf,staged_ovpn_conf,sizeof(staged_ovpn_conf),&staged_dir_fd)" in export_compact
@@ -570,6 +597,11 @@ assert "chmod(tmp_ovpn_conf" not in export_fn
 assert "if (env_set && unsetenv(" in export_fn
 assert "staged_dir_fd >= 0" in export_fn
 assert "openvpn_config_file_discard(&fp, staged_ovpn_conf" in export_fn
+assert "get_ddns_fqdn_status(wan_addr_buffer, sizeof(wan_addr_buffer))" in export_compact
+assert "get_ddns_fqdn()" not in export_fn
+assert "get_wan_unit_value(0, \"ipaddr\")" not in export_fn
+assert "get_wan_unit_value_copy_status(0, \"ipaddr\", wan_addr_buffer" in export_compact
+assert "char wan_addr_buffer[NVRAM_MAX_VALUE_LEN + 1]" in export_fn
 assert "if (temp_dir_created)" in export_fn
 
 print("OpenVPN client credential and private export source/workflow contracts: PASS")
