@@ -2095,7 +2095,6 @@ jobs:
           assert 'read_exact(set_second, "old-two\\n")' in test
           assert 'read_exact(set_third, "commit-three\\n")' in test
           assert 'destinations[2] = "/tmp/hosts.static";' in static_hosts_body
-          assert 'dnsmasq_file_publish_set(fp, staged_paths, destinations, backup_paths,' in static_hosts_body
           assert 'ARRAY_SIZE(fp), 0644)' in static_hosts_body
           assert 'fp = dnsmasq_file_open(servers_path);' in service
           assert 'dnsmasq_file_publish(fp, servers_path, DNS_SERVERS_FILE, 0644)' in service
@@ -2128,7 +2127,6 @@ jobs:
           assert "resolver file published but DNSMasq process state is unknown" in resolver
           assert "is_dns_dhcpd_run()" not in resolver
           assert "dns_restart_status = restart_dns();" in resolver
-          assert "dns_restart_status = restart_dns();" in resolver
           assert "return dns_restart_status;" in resolver
           assert "resolver file published but DNSMasq cache reload failed" in resolver
           assert "static inline int" in resolver_policy
@@ -2156,7 +2154,7 @@ jobs:
           assert "status = route_status_accumulate(status, domain_status);" in vpn_dns_restore
           assert vpn_dns_restore.index("status = route_status_accumulate(status, refresh_status);") < vpn_dns_restore.index("domain_status = vpn_client_nvram_clear_domain_snapshot(")
           assert 'refresh_resolvconf_nonfatal("VPN client DNS removal", 0);' not in vpn_dns_restore
-          vpn_client_up = body(vpn_client, "ipup_vpnc_main(int argc, char **argv)")
+          vpn_client_up = function_body(vpn_client, "ipup_vpnc_main(int argc, char **argv)")
           assert "refresh_status = refresh_resolvconf_nonfatal(" in vpn_client_up
           assert '"VPN client DNS update", 0);' in vpn_client_up
           assert "status = route_status_accumulate(status, refresh_status);" in vpn_client_up
@@ -2181,7 +2179,6 @@ jobs:
               'refresh_resolvconf_nonfatal("WAN DHCP renewal", 0);',
           ):
               assert expected in net_wan
-          assert 'static int\ndnsmasq_file_contents_equal' in helper
           assert 'static int\ndnsmasq_file_contents_equal' in helper
           path_guard = function_body(helper, "dnsmasq_file_is_safe_regular(const char *path)")
           contents_equal = function_body(helper, "dnsmasq_file_contents_equal(")
@@ -2608,7 +2605,6 @@ jobs:
           assert "status = get_wan_ppp_peer_copy(unit, peer, sizeof(peer));" in rpl2tp
           assert "if (status != 0)" in rpl2tp
           assert "ppp_config_line_value_copy(peer, peer_check, sizeof(peer_check))" in rpl2tp
-          assert '#include "l2tp_config_file.h"' in ppp
           assert 'l2tp_config_file_publish("/etc/l2tp", "l2tp.conf",' in rpl2tp
           assert "rpl2tp_config_write" in rpl2tp
           writer_start = ppp.index("rpl2tp_config_write(FILE *fp, void *opaque)")
@@ -3890,7 +3886,6 @@ jobs:
           assert '#define SAMBA_GUEST_ACCOUNT "nobody"' in samba_policy
           assert 'fprintf(fp, "guest account = %s\\n", SAMBA_GUEST_ACCOUNT);' in guest_mode
           assert "http_username" not in guest_mode
-          assert 'SYS_USER_NOBODY, 99, 99, "/media", "/bin/false"' in accounts_compact
           assert 'SYS_USER_NOBODY, "*", 16000' in accounts_compact
           assert 'assert(strcmp(SAMBA_GUEST_ACCOUNT, "nobody") == 0);' in Path("trunk/user/rc/src/tests/samba_share_policy.c").read_text()
           run_start = source.index("int run_samba(void)")
@@ -6514,7 +6509,6 @@ jobs:
           wan_ppp_abort = stop_wan.index("goto abort_resume_detect;", wan_ppp_gate)
           wan_ppp_fence = stop_wan.index("stop_status = invalidate_wan_ppp_callback_session();")
           assert wan_ppp_kill < wan_ppp_gate < wan_ppp_abort < wan_ppp_fence
-          assert "stop_status = stop_vpn_client_under_lifecycle_lock();" in stop_ppp
           assert "stop_status = invalidate_wan_ppp_callback_session();" in stop_wan
           assert "stop_status = stop_vpn_client_under_lifecycle_lock();" in stop_wan
           assert "stop_vpn_client() != 0" not in stop_ppp and "stop_vpn_client() != 0" not in stop_wan

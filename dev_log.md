@@ -1,3 +1,9 @@
+## 2026-12-25 — Repair PPP VPN DNS source contracts and restore workflow-size headroom
+
+- The PPP VPN up callback fix in `9554ecb` changed the resolver call from a discarded one-line expression to a captured `refresh_status` whose error is accumulated and logged. The VPN client source checker still expected the old one-line form; updated it to assert the ordered status propagation and diagnostic.
+- HTTPD `51774063331` exposed an undefined `body` helper in the DNSMasq source-contract heredoc; use its declared `function_body` helper for the PPP callback.
+- Workflow-size run `51774063318` measured `.github/workflows/httpd-security.yml` at 486681 bytes, 281 bytes over the 475 KiB limit. Removed six assertions duplicated verbatim against the same unchanged source variables; retain each unique safety assertion.
+
 ## 2026-12-25 — Propagate PPP VPN client DNS resolver refresh failures
 
 - `ipup_vpnc_main()` committed the pushed DNS snapshot but ignored the return from `refresh_resolvconf_nonfatal("VPN client DNS update", 0)`. The callback could therefore report success despite resolver/DNSMasq publication failure.

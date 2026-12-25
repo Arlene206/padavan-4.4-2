@@ -244,7 +244,12 @@ ordered(ipup, [
     "if (pdns_status != 0)",
     "if (pdns_status == 0) {",
     'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "vpnc_dns_t", buf)',
-    'refresh_resolvconf_nonfatal("VPN client DNS update", 0);',
+    "if (route_status == 0) {",
+    "refresh_status = refresh_resolvconf_nonfatal(",
+    '"VPN client DNS update", 0);',
+    "status = route_status_accumulate(status, refresh_status);",
+    "if (refresh_status != 0)",
+    '"VPN client DNS resolver reconciliation failed (status=%d)"',
     "check_if_file_exist_status(script_name, &script_exists)",
     "vpn_client_callback_optional_script_status(",
     "else if (run_script)"
