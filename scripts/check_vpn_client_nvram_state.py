@@ -261,12 +261,17 @@ assert "inspection_status > 0 ? inspection_status : EIO" in vpn_callback_policy
 
 restore = body(vpn, "int\nrestore_dns_from_vpnc(void)")
 ordered(restore, [
-    "vpn_client_nvram_read_status(",
-    "if (status != 0)",
-    "vpn_client_nvram_clear_domain_snapshot(",
+    "snapshot_read_status = status;",
+    "if (snapshot_read_status != 0)",
+    "if (vpn_client_dns_restore_refresh_required(",
+    "status = route_status_accumulate(status, refresh_status);",
+    "domain_status = vpn_client_nvram_clear_domain_snapshot(",
     "status = route_status_accumulate(status, domain_status);",
+    "if (status != 0)",
+    "errno = status;",
     "return status;"
 ], "VPN DNS/domain snapshot cleanup")
+assert "vpn_client_nvram_clear_domain_snapshot" in header
 assert "vpn_client_nvram_clear_domain_snapshot" in header
 
 route_build = body(vpn, "static int\nvpn_client_route_lease_build_record(")

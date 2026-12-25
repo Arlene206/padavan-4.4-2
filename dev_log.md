@@ -1,3 +1,9 @@
+## 2026-12-25 — Align VPN DNS cleanup contract after resolver-retry change
+
+- The VPN restore source checker had two independent stale contracts. The first expected the old `else if` branch and was repaired in `a451247035c3fcd0342ce8199e7b37c6253f3a22`; its exact HTTPD, workflow-size and AI handoff runs passed.
+- Exact VPN server lifecycle run `51772635543` then exposed a second stale ordered assertion: it required an old generic `if (status != 0)` before domain snapshot cleanup, although current code first retries resolver reconciliation and then attempts domain cleanup independently. Updated the assertion to verify snapshot-read → retry decision → domain clear → final error publication, without weakening the production contract.
+- The actual DNS retry policy passed its dedicated GNU89/ASan/UBSan workflow `51772033850` on production SHA `30a642c`; DHCPv6 DNS retry and its consumer suites passed on `5f9381a` as recorded in the handoff.
+
 ## 2026-12-25 — Deduplicate WAN post-link hook dispatch across LED/NVRAM retries
 
 - In `dl_handle_link_wan()`, WAN state refresh may repeat while an LED selector read or NVRAM mirror publication is still failing. The previous code queued `post_wan_script.sh` whenever `dl_counter_total > 1`, so a refresh retry with no new physical link transition could replay the user hook every polling cycle.
