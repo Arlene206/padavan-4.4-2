@@ -906,9 +906,18 @@ for marker in ('"auth_mode"', '"auth_user"', '"auth_pass"'):
     position = auth_text.find(marker, cursor)
     require(position >= 0, f"EAPOL authentication field missing/out of order: {marker}")
     cursor = position + len(marker)
-require("rc_wan_nvram_set_required_params(\n\t\tauth_params," in reset and
+require("proto_status = set_wan_unit_auth_params_status(" in reset and
         'reset_failure_context = "WAN authentication mode and credentials";' in reset,
-        "EAPOL mode/user/password must be copied with checked writes before WAN startup")
+        "EAPOL mode/user/password must be copied with one checked transaction before WAN startup")
+auth_stage = wan.split(
+    "static int\\nset_wan_unit_auth_params_status(", 1)[1].split(
+        "\\n\\nstatic int\\nreset_wan_vars_status", 1)[0]
+require("rc_wan_nvram_stage_param_group(" in auth_stage and
+        "wan_nvram_transaction_begin_callback" in auth_stage and
+        "wan_nvram_transaction_get_callback" in auth_stage and
+        "wan_nvram_transaction_set_callback" in auth_stage and
+        "wan_nvram_transaction_end_callback" in auth_stage,
+        "EAPOL mode/user/password staging must snapshot and roll back as one transaction")
 require('set_wan_unit_param(unit, "auth_mode")' not in reset and
         'set_wan_unit_param(unit, "auth_user")' not in reset and
         'set_wan_unit_param(unit, "auth_pass")' not in reset,
