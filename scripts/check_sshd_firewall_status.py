@@ -79,9 +79,11 @@ final_postcondition_reconcile = restart_compact.index("firewall_refresh_needed=1
 firewall_call = restart_compact.index("firewall_status=restart_firewall();")
 firewall_gate = restart_compact.index("sshd_firewall_failure_requires_stop(firewall_status,after_state)")
 firewall_recovery = restart_compact.index('firewall_status=sshd_start_failure_recover(firewall_status,"firewallrefresh",&after_state,&scan_error);')
+start_status_return = restart_compact.rindex("if(start_status!=0)")
+unknown_state_return = restart_compact.rindex("if(after_state==PROCESS_PRESENCE_UNKNOWN)")
 firewall_errno_restore = restart_compact.index("errno=firewall_errno>0?firewall_errno:EIO;", firewall_recovery)
-firewall_return = restart_compact.rindex("if(start_status!=0)")
-assert final_postcondition_recovery < final_postcondition_reconcile < firewall_call < firewall_gate < firewall_recovery < firewall_errno_restore < firewall_return
+firewall_return = restart_compact.rindex("returnfirewall_status;")
+assert final_postcondition_recovery < final_postcondition_reconcile < firewall_call < firewall_gate < firewall_recovery < start_status_return < unknown_state_return < firewall_errno_restore < firewall_return
 
 assert "test_sshd_firewall_config_read_preserves_match_and_backend_errors();" in TEST
 assert "firewall_nvram_match_status" in TEST

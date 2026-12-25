@@ -1,3 +1,9 @@
+## 2026-12-24 — Correct SSHD firewall/restart source-order contract
+
+- Exact commit `69da9e4ff6cc71981c888c8f1450dc4f82341f50` Process lifecycle run `51736890906` failed only in `scripts/check_sshd_firewall_status.py:84`; the shared detached-daemon C regression, 802.1X startup handshake binary and other preceding policy checks passed. The new order assertion incorrectly expected firewall errno restoration before the final startup-status return, while production intentionally preserves a startup failure first, then handles UNKNOWN, and only then restores the firewall error for its own return path.
+- Corrected the checker to assert the actual public return order: bounded final-postcondition recovery → forced firewall reconciliation → firewall failure recovery → primary startup status return → UNKNOWN-state return → firewall errno restore → firewall status return. No product source changed.
+- Exact main `9f432d2de53e955248754d5ae407ad8bc5d9226a` remains a documentation-only descendant of `69da9e4...`. XY-C1 run `51736890921` was still in progress at last poll. Current exact-head checker-fix Actions are pending; no L3 inference is made.
+
 ## 2026-12-24 — Extend bounded failed-start rollback across detached daemons
 
 - Added the shared grace-window rollback to IPTV/XUPnPD/UDPXY/IGMPproxy, PPPoE relay, optional daemons, USB printer, watchdog, GPIO button, SSHD, detect_link, detect_internet, DHCPv6 and PPTP server. A late detached child is re-discovered and stopped; UNKNOWN and wait errors remain fail-closed; the primary launch errno remains authoritative.

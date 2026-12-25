@@ -33,6 +33,13 @@ This checkpoint supersedes older repository-state and first-task sections below.
 - Exact SHA `bd9f36a2105be0409c6ed9989fcff34d61c823e9`: VPN workflow initially exposed a stale checker assertion and the AI handoff workflow exposed the roadmap byte-limit issue. The VPN workflow duplicate path was removed in `43e68be2...`; stale PPTP callback-order assertion was corrected in `b98b0a0a...`; roadmap was trimmed in `24e983...`. Check the exact descendant runs below before describing those workflows as PASS.
 - No physical-router L4 test is claimed. Do not claim firmware L3 for the latest production SHA unless its exact XY-C1 build, TRX verification and artifact-upload steps all pass.
 
+## Latest exact-head failure and repair
+
+- Main descendant `9f432d2de53e955248754d5ae407ad8bc5d9226a` updates only this handoff and `dev_log.md`; its parent source-checker commit is `69da9e4ff6cc71981c888c8f1450dc4f82341f50`.
+- On `69da9e4...`, Firewall Startup Stability `51736890827`, USB modem WDM/NDIS `51736890862`, and AI handoff `51736890815` completed SUCCESS. Process lifecycle `51736890906` failed at the new SSHD checker ordering assertion after the shared detached-daemon rollback C test and SSHD policy binary passed. The checker incorrectly ordered the firewall errno restore before the primary start-status return; the actual source returns the startup error first, then UNKNOWN, then firewall error. The follow-up checker now models that exact order.
+- XY-C1 `51736890921` was IN_PROGRESS at last poll. Do not claim L3 until its Build, TRX verification and artifact upload all complete on the same production SHA. Exact-head Actions for the follow-up commit are pending.
+- The WDS/APCLI/DBDC review is complete with no additional reproducible defect; the next independent queue item remains a distinct caller-backed process/service lifecycle or network/router-state defect.
+
 ## Exact current-head Actions
 
 - Process inventory and lifecycle fail-closed regression (#51736890906): in_progress
