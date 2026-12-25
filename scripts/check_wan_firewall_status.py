@@ -247,6 +247,10 @@ require("test_wan_firewall_failure_blocks_protocol_launch" in policy_test and
 require("test_static_ipoe_eapol_cleanup_failure_forces_interface_down" in policy_test and
         "test_static_ipoe_eapol_cleanup_failure_forces_interface_down();" in policy_test,
         "static IPoE EAPOL address cleanup must have a registered policy regression")
+require("rc_wan_nvram_auth_mode_status" in nvram_policy and
+        "test_wan_auth_mode_accepts_all_ui_values" in nvram_policy_test and
+        "test_wan_auth_mode_rejects_invalid_and_unreadable_values" in nvram_policy_test,
+        "WAN auth selector range and invalid-value failures must have registered policy regressions")
 require("test_static_ipoe_address_cleanup_failure_blocks_eapol" in policy_test and
         "test_static_ipoe_address_cleanup_failure_blocks_eapol();" in policy_test,
         "partial static IPoE address cleanup must have a registered protocol-gating regression")
@@ -663,14 +667,16 @@ require("rc_wan_static_ipoe_clear_failure_requires_ifdown" in policy and
 eapol = start.split("/* Start eapol authenticator */", 1)[1]
 eapol_compact = " ".join(eapol.split())
 require("auth_status = nvram_status;" in eapol_compact and
-        "if (nvram_status == 0 && wan_auth_mode > 1)" in eapol_compact and
+        "if (nvram_status == 0) auth_status = rc_wan_nvram_auth_mode_status(" in eapol_compact and
+        "if (auth_status == 0 && wan_auth_mode > 1)" in eapol_compact and
         "auth_status = start_auth_eapol(" in eapol_compact,
         "EAPOL startup result must be captured after a successful checked mode read")
 require(
     eapol_compact.index("auth_status = nvram_status;") <
+    eapol_compact.index("auth_status = rc_wan_nvram_auth_mode_status(") <
     eapol_compact.index("auth_status = start_auth_eapol(") <
     eapol_compact.index("if (auth_status != 0)"),
-    "EAPOL mode-read/launch errors must converge on the cleanup path",
+    "EAPOL mode-read/validation/launch errors must converge on the cleanup path",
 )
 eapol_order = (
     "wan_start_status = rc_first_service_start_status(",

@@ -1,3 +1,9 @@
+## 2026-12-25 — Repair WAN EAPOL source contracts after selector hardening
+
+- Exact-head Actions on `246cbc06b967f3294a978cfb1eb9f2beae7f450c` exposed two checker assumptions after adding checked auth-mode validation. `check_modem_wan_start_status.py` compared a whitespace-free tokenized branch against a literal containing spaces, raising `ValueError: substring not found`. `check_wan_firewall_status.py` still expected the old `nvram_status == 0 && wan_auth_mode > 1` launch gate and did not recognize the new explicit `rc_wan_nvram_auth_mode_status()` step.
+- Updated the WAN checker to normalize the EAPOL launch token with the same `compact_tokens()` helper, and updated the firewall checker to require the read → range validation → launch condition → result handling order plus regression registration for valid/invalid auth modes. No C production source changed in this repair.
+- Exact-main SHA `84784469ddb2863dc3f831a59b866c6569321266` had not yet completed all dependent Actions; the failures above are from the earlier `246cbc...` run. This checker repair must be verified on its own exact SHA.
+
 ## 2026-12-25 — Validate WAN auth selector during firmware rollback
 
 - Follow-up caller tracing found both firmware rollback helpers in `net_wan.c` independently re-read `auth_mode`. `start_auth_eapol_if_configured()` returned success for every value <=1, and `start_auth_kabinet_if_configured()` returned success for every value other than 1. A malformed negative selector could therefore be mistaken for an intentionally disabled/non-Kabinet mode during service restoration.

@@ -557,10 +557,12 @@ eapol_mode_guard = compact_tokens(
     "nvram_status, wan_auth_mode, &wan_auth_mode);"
 )
 assert eapol_mode_guard in ipoe_auth_branch
+eapol_launch_call = compact_tokens("auth_status = start_auth_eapol(")
+assert eapol_launch_call in ipoe_auth_branch
 assert ipoe_auth_branch.index(eapol_mode_guard) < ipoe_auth_branch.index(
-    "auth_status = start_auth_eapol("
-), "validate WAN EAPOL selector before launching authentication"
-assert ipoe_auth_branch.index("auth_status = start_auth_eapol(") < ipoe_auth_branch.index(
+    eapol_launch_call
+), "validate WAN auth selector before launching authentication"
+assert ipoe_auth_branch.index(eapol_launch_call) < ipoe_auth_branch.index(
     "if (auth_status != 0)"
 ), "EAPOL startup result must be handled before IPoE activation"
 
