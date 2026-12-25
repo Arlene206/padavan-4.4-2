@@ -60,6 +60,14 @@ mwan_ipv4_valid() {
 		[ "$octet" -le 255 ] 2>/dev/null || return 1
 	done
 }
+# Host/interface addresses must be usable unicast, not unspecified, loopback or multicast.
+mwan_ipv4_unicast_valid() {
+	local address="$1" first_octet
+	mwan_ipv4_valid "$address" || return 1
+	first_octet="${address%%.*}"
+	[ "$first_octet" -gt 0 ] && [ "$first_octet" -ne 127 ] &&
+		[ "$first_octet" -lt 224 ]
+}
 mwan_ipv4_mask_from_ifconfig() {
 	printf '%s\n' "$1" | awk '
 		{
@@ -271,7 +279,7 @@ if bridge=$(ifconfig br0); then
 else
 	mwan_die "$?" "cannot inspect br0"
 fi
-mwan_ipv4_valid "$lanip" || mwan_die 2 "invalid br0 IPv4 address: $lanip"
+mwan_ipv4_unicast_valid "$lanip" || mwan_die 2 "invalid br0 IPv4 address: $lanip"
 if lanprefix=$(mwan_ipv4_prefix_from_netmask "$lanmask"); then :; else
 	mwan_die 2 "invalid or non-contiguous br0 IPv4 netmask: $lanmask"
 fi
@@ -294,7 +302,7 @@ if [ "$rulesenable" -ne 0 ]; then
 		ipname="pppoemwan_ip_x$i"; ifname="pppoemwan_interface_x$i"
 		if ip_value=$(nvram get_checked "$ipname"); then :; else mwan_die "$?" "cannot read $ipname"; fi
 		if if_value=$(nvram get_checked "$ifname"); then :; else mwan_die "$?" "cannot read $ifname"; fi
-		mwan_ipv4_valid "$ip_value" || mwan_die 2 "invalid $ipname value: $ip_value"
+		mwan_ipv4_unicast_valid "$ip_value" || mwan_die 2 "invalid $ipname value: $ip_value"
 		if if_value="$(mwan_uint_normalize "$if_value" 3)"; then :; else
 			mwan_die 2 "invalid $ifname value"
 		fi
@@ -325,7 +333,7 @@ route_replace=(route replace default)
 for ((i=1; i<=PPP_COUNT; i++)); do
 	count=$((i-1))
 	if mwan_get_ppp_ipv4 "ppp$count"; then ppp_ip="$MWAN_PPP_IPV4"; else continue; fi
-	if mwan_ipv4_valid "$ppp_ip"; then
+	if mwan_ipv4_unicast_valid "$ppp_ip"; then
 		mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr" -m conntrack --ctstate NEW -m statistic --mode nth --every "$PPP_COUNT" --packet "$count" -j CONNMARK --set-mark "2$i"
 		last=$i
 		route_replace+=(nexthop via "$ppp_ip" dev "ppp$count" weight 1)
@@ -347,7 +355,7 @@ fi
 for ((i=1; i<=PPP_COUNT; i++)); do
 	count=$((i-1))
 	if mwan_get_ppp_ipv4 "ppp$count"; then ppp_ip="$MWAN_PPP_IPV4"; else continue; fi
-	if mwan_ipv4_valid "$ppp_ip"; then
+	if mwan_ipv4_unicast_valid "$ppp_ip"; then
 		mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -i br0 -m connmark --mark "2$i" -j MARK --set-mark "2$i"
 		mwan_run iptables -t nat -A POSTROUTING -m comment --comment "$MWAN_RULE_TAG" -o "ppp$count" -s "$lan_cidr" -j FULLCONENAT
 		mwan_run iptables -t nat -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -i "ppp$count" -j FULLCONENAT

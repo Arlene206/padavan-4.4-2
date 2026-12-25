@@ -227,7 +227,14 @@ require(
     and "PPPoE-MWAN uses the configured /16 LAN subnet for mangle and NAT rules: PASS" in DETECT_TEST
     and '[ "$prefix" -gt 0 ] || return 1' in DETECT
     and "PPPoE-MWAN rejects non-contiguous bridge netmasks before policy cleanup: PASS" in DETECT_TEST
-    and "PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS" in DETECT_TEST,
+    and "mwan_ipv4_unicast_valid()" in DETECT
+    and 'mwan_ipv4_unicast_valid "$lanip"' in DETECT
+    and 'mwan_ipv4_unicast_valid "$ip_value"' in DETECT
+    and 'if mwan_ipv4_unicast_valid "$ppp_ip"; then' in DETECT
+    and "PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS" in DETECT_TEST
+    and "PPPoE-MWAN rejects an unspecified bridge address before old policy cleanup: PASS" in DETECT_TEST
+    and "PPPoE-MWAN rejects multicast static-client addresses before old policy cleanup: PASS" in DETECT_TEST
+    and "PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS" in DETECT_TEST,
     "multi-WAN firewall rules must use the active contiguous LAN netmask rather than assuming /24",
 )
 require(

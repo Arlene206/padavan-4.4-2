@@ -24,7 +24,7 @@ MOCK
 cat > "$BIN/ifconfig" <<'MOCK'
 #!/bin/sh
 case "$1" in
- br0) [ "${FAIL_BR0:-0}" != 1 ] || exit 32; echo 'br0 Link encap:Ethernet'; echo " inet addr:192.168.50.1 Bcast:192.168.50.255 Mask:${LAN_MASK:-255.255.255.0}";;
+ br0) [ "${FAIL_BR0:-0}" != 1 ] || exit 32; echo 'br0 Link encap:Ethernet'; echo " inet addr:${LAN_IP:-192.168.50.1} Bcast:192.168.50.255 Mask:${LAN_MASK:-255.255.255.0}";;
  ppp0) echo "ifconfig ppp0" >> "$LOG"; [ "${FAIL_PPP0:-0}" != 1 ] || exit 44; echo " inet addr:${PPP0_IP:-198.51.100.2} P-t-P:198.51.100.1 Mask:255.255.255.255";;
  ppp1) echo "ifconfig ppp1" >> "$LOG"; [ "${PPP1_UP:-1}" = 1 ] || exit 1; echo ' inet addr:203.0.113.2 P-t-P:203.0.113.1 Mask:255.255.255.255';;
  *) exit 1;;
@@ -116,7 +116,7 @@ exec /bin/rm "$@"
 MOCK
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH" LOG LOCK PWNED SLEEP_LOG RULES ROUTES MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
-reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_MASK; }
+reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK; }
 run() { set +e; bash "$SCRIPT"; RC=$?; set -e; }
 
 assert_config_read_failure_preserves_policy() {
@@ -289,3 +289,20 @@ reset; export LAN_MASK=0.0.0.0; run
 [ "$RC" = 2 ] || fail "zero bridge netmask status $RC"
 assert_config_read_failure_preserves_policy
 echo 'PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS'
+
+reset; export LAN_IP=0.0.0.0; run
+[ "$RC" = 2 ] || fail "unspecified bridge IPv4 address status $RC"
+assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN rejects an unspecified bridge address before old policy cleanup: PASS'
+
+reset; export STATIC_IP=224.0.0.1; run
+[ "$RC" = 2 ] || fail "multicast static-client IP status $RC"
+assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN rejects multicast static-client addresses before old policy cleanup: PASS'
+
+reset; export PPP0_IP=0.0.0.0; run
+[ "$RC" = 0 ] || fail "unusable PPP local address status $RC"
+! grep -Fxq '21 210' "$RULES" || fail 'unspecified PPP local address received a policy route'
+grep -Fxq '22 220' "$RULES" || fail 'usable PPP1 route disappeared with unusable PPP0 address'
+echo 'PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS'
+
