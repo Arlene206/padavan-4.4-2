@@ -92,6 +92,14 @@ for band, start, stop, radio, rollback, stop_auth, stop_radio in (
             band + " fatal result not propagated")
 
 compact = "".join(service_body.split())
+next_band_gate = "if(!wireless_auth_start_next_band_allowed(*fatal_rollback_status))"
+require(next_band_gate in compact, "missing inter-band rollback gate")
+next_band_gate_at = compact.index(next_band_gate)
+next_band_start_at = compact.index("rt_auth_start_status=start_8021x_rt()")
+require(next_band_gate_at < next_band_start_at,
+        "2.4GHz authenticator starts before 5GHz rollback is checked")
+require("returnstart_status;" in compact[next_band_gate_at:next_band_start_at],
+        "incomplete 5GHz rollback does not abort remaining startup")
 gate = "if(*fatal_rollback_status!=0)"
 require(gate in compact, "missing early service-start gate")
 require(compact.index(gate) < compact.index("start_httpd(0)"),
@@ -103,12 +111,17 @@ require("if (start_status == 0)" in policy_body and
         "return auth_stop_status;" in policy_body and
         "return radio_stop_status;" in policy_body,
         "rollback helper does not preserve cleanup errors")
+next_band_body = body(policy, "wireless_auth_start_next_band_allowed(")
+require("return fatal_rollback_status == 0;" in next_band_body,
+        "next-band policy must reject every nonzero rollback result")
 for case in (
     "test_successful_start_is_not_rolled_back",
     "test_complete_rollback_is_recoverable",
     "test_authenticator_stop_failure_is_fatal",
     "test_radio_shutdown_failure_is_fatal",
     "test_first_cleanup_error_is_preserved",
+    "test_next_band_allowed_after_complete_rollback",
+    "test_next_band_blocked_after_incomplete_rollback",
     "Wireless 802.1X failed-start rollback fail-closed policy: PASS",
 ):
     require(case in test, "missing C regression " + case)

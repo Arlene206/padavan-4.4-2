@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (VPN fail-closed policy validation)
+# SESSION HANDOFF — 2026-12-25 (wireless startup rollback inter-band gate)
 
 ## Cross-session execution mandate
 
@@ -7,16 +7,16 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; current checker repair base SHA: `9732d3b89a83c980f8b976693e17351b339380d1`.
+- Active branch: `main`; current source repair base SHA: `7a409e990399caf25a5e4f88f5780b6c6951293d`.
 - Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Startup recovery and project-document/branch inventory were completed once. Avoid another broad audit absent drift.
-- Main-only, complete-tree atomic commits with expected-SHA non-force updates.
+- Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit without drift.
+- Main-only complete-tree atomic commits, expected-SHA non-force updates.
 
 ## Active task
 
-- Production fail-closed VPN policy-read repair is on SHA `724f597ff4624fd4225a7cb9f9341a54d34f944d`; VPN lifecycle `51821088373` PASS and AP/router checked-consumer `51821088291` PASS.
-- Firewall Startup run `51821252575` on checker descendant `9732d3b89a83c980f8b976693e17351b339380d1` passed the corrected type-read phase labels, then exposed an ordering assertion that compared the AP-mode disabled stop with the earlier lock release on the unknown-mode branch. The source is correct: both cleanup paths execute under lock; this correction searches for release after the specific AP-mode stop.
-- This commit only updates the firewall source checker and handoff/log. Exact-head Firewall Startup rerun is pending.
+- The prior PID 1 notification retry alarm-fallback fix is already present; this pass found no new safe auto-retry defect in the existing event action completion logic, so no automatic non-idempotent action retry was introduced.
+- New P1 source finding in `start_services_once()`: if 5GHz 802.1X start fails and its authenticator/radio rollback is unconfirmed, the function sets `fatal_rollback_status` but still starts the 2.4GHz authenticator before reaching the fatal gate after both bands.
+- This commit adds a tested inter-band gate. A fully verified 5GHz rollback still allows normal 2.4GHz startup; any nonzero cleanup status aborts before 2.4GHz and remaining boot services, preserving the first service failure and PID 1's fatal rollback status.
 
 ## Completed source slice
 
@@ -27,15 +27,16 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- Production SHA `724f597ff4624fd4225a7cb9f9341a54d34f944d`: VPN lifecycle `51821088373` PASS; AP/router checked-consumer `51821088291` PASS.
-- Checker SHA `9732d3b89a83c980f8b976693e17351b339380d1`: Firewall Startup `51821252575` FAIL only at its AP-stop/first-release ordering assertion. The revised checker uses the lock release after the specific AP-mode stop and awaits exact-head execution.
-- Current combined firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Baseline SHA `7a409e990399caf25a5e4f88f5780b6c6951293d`: Firewall Startup `51821389195` PASS; AI handoff `51821389181` PASS. MiniUPnP UDP `51821389185` remained IN_PROGRESS at last poll.
+- This commit changes `services.c`, the 802.1X boot rollback policy and its GNU89 test, and the Process source checker. The Process workflow compiles the test and runs the checker; exact-head results for this commit are pending.
+- No local checkout/compiler is available, so the host binary and Python checker were NOT RUN locally.
+- Firmware L3 remains NOT VERIFIED without same-SHA Build/TRX/artifact; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Firewall Startup Actions for THIS assertion correction. Continue only on a genuine next failure; do not weaken private-lock ordering.
-2. While pending, inspect the P1 RC/PID1 notification retry lifecycle for any reproducible read-error retry or completion-marker race not already addressed.
-3. Preserve the protected backup and keep firmware L3/hardware L4 claims evidence-bounded.
+1. Inspect exact-head Process inventory/lifecycle Actions for THIS inter-band rollback gate. Verify the GNU89 policy regression and that the source contract proves 2.4GHz startup is unreachable after incomplete 5GHz cleanup.
+2. Diagnose any actual compile/contract failure from its job log; PENDING unrelated workflows do not block independent work.
+3. Once the process gate is green, take a distinct P1 network/IPv6 or service-lifecycle defect from the roadmap. Keep L3/L4 claims evidence-bounded and never touch the protected backup.
 
 ## Stop conditions
 

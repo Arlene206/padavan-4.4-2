@@ -49,6 +49,19 @@ test_first_cleanup_error_is_preserved(void)
     return expect_status("first cleanup error", -EIO, -EBUSY, -EIO, -EBUSY);
 }
 
+static int
+test_next_band_allowed_after_complete_rollback(void)
+{
+    return wireless_auth_start_next_band_allowed(0) ? 0 : 1;
+}
+
+static int
+test_next_band_blocked_after_incomplete_rollback(void)
+{
+    return !wireless_auth_start_next_band_allowed(-EBUSY) &&
+           !wireless_auth_start_next_band_allowed(EIO) ? 0 : 1;
+}
+
 int
 main(void)
 {
@@ -61,6 +74,10 @@ main(void)
     if (test_radio_shutdown_failure_is_fatal() != 0)
         return 1;
     if (test_first_cleanup_error_is_preserved() != 0)
+        return 1;
+    if (test_next_band_allowed_after_complete_rollback() != 0)
+        return 1;
+    if (test_next_band_blocked_after_incomplete_rollback() != 0)
         return 1;
 
     puts("Wireless 802.1X failed-start rollback fail-closed policy: PASS");

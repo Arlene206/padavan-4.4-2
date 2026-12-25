@@ -1,3 +1,10 @@
+## 2026-12-25 — Abort remaining wireless startup after incomplete 5GHz rollback
+
+- Base SHA: `7a409e990399caf25a5e4f88f5780b6c6951293d`. `start_services_once()` marked the boot fatal when a 5GHz 802.1X launch rollback could not verify authenticator/radio shutdown, but continued into the 2.4GHz authenticator start before checking `fatal_rollback_status` after both bands. This left another security-sensitive daemon launch running after the first band's rollback had already required PID 1 to block router startup.
+- Added a tested inter-band policy gate: a zero rollback status allows normal 2.4GHz startup after a recoverable 5GHz start failure; any nonzero cleanup result returns immediately before starting the next band's authenticator or any remaining boot services. The original first service failure is returned and the existing PID 1 fatal status remains authoritative.
+- Added GNU89 regression cases for allow-after-complete / block-after-incomplete rollback and strengthened `check_wireless_auth_rollback.py` to verify the gate and early return precede `start_8021x_rt()`. The existing Process lifecycle workflow already compiles this policy binary and runs the source contract. Local compiler/test execution is unavailable in this environment; exact-head Actions are pending.
+- Latest known baseline CI: Firewall Startup `51821389195` PASS and AI handoff `51821389181` PASS on SHA `7a409e990399caf25a5e4f88f5780b6c6951293d`; MiniUPnP UDP `51821389185` was still in progress at the last poll. Firmware L3 / router L4 are not verified.
+
 ## 2026-12-25 — Check AP-mode restart release after its own locked stop
 
 - Base SHA: `9732d3b89a83c980f8b976693e17351b339380d1`. Exact-head Firewall Startup run `51821252575` passed the compact policy-read phase labels, then failed at line 115 because the checker compared the AP-mode private stop against the FIRST lock-release occurrence. The new unknown-AP-mode fail-closed branch legitimately releases the lock before the later AP-mode-disabled branch is reached.

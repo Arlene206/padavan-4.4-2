@@ -4238,6 +4238,12 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		}
 		start_status = rc_first_service_start_status(start_status, wl_auth_start_status);
 	}
+	if (!wireless_auth_start_next_band_allowed(*fatal_rollback_status)) {
+		logmessage(LOGNAME,
+			   "2.4GHz 802.1X startup skipped because 5GHz rollback could not verify authenticator/radio shutdown (status=%d)",
+			   *fatal_rollback_status);
+		return start_status;
+	}
 	{
 		int rt_auth_start_status = start_8021x_rt();
 		int rt_auth_stop_status = 0;
