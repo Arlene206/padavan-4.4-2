@@ -151,12 +151,16 @@ static void test_fifo_source_fails_without_blocking(const char *dir)
         assert(waited == 0);
         usleep(100000);
     }
-    if (waited != child) {
+    /* The child may have exited during the final sleep; reap it once more. */
+    if (waited != child)
+        waited = waitpid(child, &child_status, WNOHANG);
+    if (waited == 0) {
         (void)kill(child, SIGKILL);
         (void)waitpid(child, &child_status, 0);
         (void)unlink(fifo_path);
-        assert(waited == child && "FIFO source open blocked");
+        assert(0 && "FIFO source open blocked");
     }
+    assert(waited == child);
 
     assert(WIFEXITED(child_status));
     assert(WEXITSTATUS(child_status) == 0);
