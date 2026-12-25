@@ -1,3 +1,11 @@
+## 2026-12-25 — Align process lifecycle DNSMasq resolver diagnostic contract
+
+- Exact-head Process inventory and lifecycle run `51775034877` on production SHA `a5bb534a6c22983ab7e907f46bf38f778a8533eb` reached its final shared-library/RC integration contract and failed at `scripts/check_process_lifecycle_integration.py:2206`. The sole stale assertion still expected `resolver file published but DNSMasq process state is unknown`; the production diagnostic now correctly covers both the resolver and split-DNS server file: `resolver or split-DNS file published but DNSMasq process state is unknown`.
+- Updated the one source-contract token to the actual diagnostic. No production source changed.
+- Validation state on the source SHA `a5bb534a6c22983ab7e907f46bf38f778a8533eb`: XY-C1 run `51775034426` succeeded end-to-end; its job `160061099599` shows `Build XY-C1`, `Verify TRX output`, and artifact upload all PASS, so firmware L3 is VERIFIED for that exact production source tree. WAN route `51775034461`, DNSMasq split-DNS `51775034667`, detect-link `51775034405`, wireless radio `51775034668`, WAN IPv4 `51775034847`, and many other source workflows PASS. Process lifecycle `51775034877` is checker-only FAIL above. HTTPD `51775034967` and DNSMasq lifecycle `51775034343` are stale checker failures on the source SHA and have since been repaired by descendants.
+- Most recent exact-head SHA `fb7ff5cd0ce98e1e42754ea32f59e70b19756221`: DNSMasq lifecycle `51777140805` PASS; HTTPD `51777140804`, AI handoff `51777140868`, workflow size `51777140871`, 802.1x `51777140922` and all six MiniUPnP runs PASS. The current process-checker correction's exact-head Actions are pending at publication.
+- PPPoE detector CI integration `2eba65bd39c3c1a5d377bb40afac37da22948908` remains independently verified: PPPoE workflow `51776558980` PASS including detector syntax and route-policy regression.
+
 ## 2026-12-25 — Update DNSMasq lifecycle lock-release count for split-DNS branches
 
 - Exact-head DNSMasq lifecycle run `51776874141` on `9fbfb62c1e7a97abbbc8830ee390c9b028012e1a` passed the split-DNS helper binding and earlier lifecycle checks, but failed in inline source-contract step 22, Python line 104. The stale assertion expected exactly five `file_unlock(lock);` calls.

@@ -2203,7 +2203,7 @@ assert "dnsmasq_process_status(&dnsmasq_scan_error)" in resolver_update_body
 assert "if (dnsmasq_status < 0)" in resolver_update_body
 assert "if (dnsmasq_status > 0)" in resolver_update_body
 assert "is_dns_dhcpd_run()" not in resolver_update_body
-assert "resolver file published but DNSMasq process state is unknown" in resolver_update_body
+assert "resolver or split-DNS file published but DNSMasq process state is unknown" in resolver_update_body
 assert "dnsmasq_reload_notification_decision(PROCESS_PRESENCE_RUNNING) == 1" in dnsmasq_notify_test
 assert "dnsmasq_reload_notification_decision(PROCESS_PRESENCE_ABSENT) == 0" in dnsmasq_notify_test
 assert "dnsmasq_reload_notification_decision(PROCESS_PRESENCE_UNKNOWN) == -1" in dnsmasq_notify_test
