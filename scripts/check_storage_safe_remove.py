@@ -2014,6 +2014,24 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
                 "start_aldriver()" not in restart_body,
                 "AliyunDrive must preflight enable state and delegate one locked restart transaction")
         continue
+    if name == "ss":
+        # Shadowsocks moved selector handling and the complete restart transaction
+        # into its serialized shell launcher; its C wrapper has no mode helper.
+        ss_stop = body(services, "int stop_ss(void)")
+        ss_start = body(services, "int start_ss(void)")
+        compact_ss_stop = "".join(ss_stop.split())
+        compact_ss_start = "".join(ss_start.split())
+        compact_ss_restart = "".join(restart_body.split())
+        require('returneval("/usr/bin/shadowsocks.sh","stop");' in compact_ss_stop,
+                "Shadowsocks stop must delegate to its lifecycle launcher")
+        require('returneval("/usr/bin/shadowsocks.sh","start");' in compact_ss_start,
+                "Shadowsocks start must delegate selector handling to its lifecycle launcher")
+        require('returneval("/usr/bin/shadowsocks.sh","restart");' in compact_ss_restart and
+                "stop_ss()" not in restart_body and
+                "start_ss()" not in restart_body and
+                "start_ss_with_mode(" not in restart_body,
+                "Shadowsocks restart must delegate one serialized launcher transaction")
+        continue
     if name in mode_wrappers:
         # Other wrappers retain a validated mode snapshot before their
         # explicit C-level stop/start sequence.
