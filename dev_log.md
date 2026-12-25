@@ -1,3 +1,9 @@
+## 2026-12-25 — Guard MTK switch status and link-control API port IDs
+
+- A follow-up backend parity audit found that the MTK low-level per-port APIs still forwarded arbitrary port IDs to the switch ioctl, while the RTL8367 equivalents rejected unsupported IDs. The guarded CLI did not cover internal callers of `phy_status_port_link()`, `phy_status_port_speed()`, `phy_set_link_port()`, or `phy_status_port_bytes()`.
+- Reused the MTK backend's explicit UAPI-port whitelist in all four public per-port wrappers, returning `-EINVAL` before issuing the ioctl. Negative signed IDs become unsupported when converted to the unsigned lookup key; the existing policy unit test includes the `UINT_MAX` rejection case.
+- Added a source-integration regression to the switch workflow to ensure all four wrappers guard before ioctl. The existing ASan/UBSan policy test exercises whitelist membership. Exact-head Actions must confirm the change.
+
 ## 2026-12-25 — Accept maximum-length fully-qualified OpenVPN hostnames
 
 - Review of the new final OpenVPN endpoint guard found an edge-case incompatibility in `openvpn_safe_remote_host()`: it rejected any text length above 253 before removing a terminal DNS root dot. A valid 253-character DNS name written with its trailing dot is 254 characters and was therefore rejected even though the DDNS policy accepts it.

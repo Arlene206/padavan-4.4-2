@@ -1220,6 +1220,50 @@ jobs:
               assert rf'{label} %d, reg 0x%02X, value: 0x%04X\n' not in function
           print("MTK ESW/RTL8367 device-node, ioctl, IGMP port and unsigned diagnostic formats: PASS")
           PY
+      - name: Verify MTK per-port APIs reject unsupported ports before ioctl
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/switch_mtk_esw.c").read_text()
+          test = Path("trunk/user/rc/src/tests/switch_status_policy.c").read_text()
+
+          def body(signature):
+              start = source.index(signature)
+              opening = source.index("{", start)
+              depth = 0
+              for position in range(opening, len(source)):
+                  if source[position] == "{":
+                      depth += 1
+                  elif source[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[opening + 1:position]
+              raise AssertionError("unterminated function: " + signature)
+
+          guard = "get_port_name((unsigned int)port_id_uapi)"
+          for signature in (
+              "int phy_status_port_link(int port_id_uapi, unsigned int *p_link_on)",
+              "int phy_status_port_speed(int port_id_uapi, unsigned int *p_speed_mode)",
+              "int phy_set_link_port(int port_id_uapi, unsigned int link_mode, unsigned int flow_mode)",
+              "int phy_status_port_bytes(int port_id_uapi, uint64_t *rx, uint64_t *tx)",
+          ):
+              function = body(signature)
+              assert guard in function, signature
+              assert function.index(guard) < function.index("return -EINVAL;")
+              assert function.index("return -EINVAL;") < function.index("mtk_esw_ioctl(")
+
+          for port in (
+              "SWAPI_PORT_WAN", "SWAPI_PORT_LAN1", "SWAPI_PORT_LAN2",
+              "SWAPI_PORT_LAN3", "SWAPI_PORT_LAN4", "SWAPI_PORT_LAN5",
+              "SWAPI_PORT_CPU_LAN", "SWAPI_PORT_CPU_WAN",
+          ):
+              assert port in source[source.index("static const char *get_port_name"):]
+
+          assert "test_switch_port_ids_must_be_whitelisted_before_ioctl" in test
+          print("MTK per-port APIs reject unsupported UAPI ports before hardware ioctls: PASS")
+          PY
+
       - name: Check built switch CLI reports operational failures
         run: |
           python3 - <<'PY'

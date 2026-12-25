@@ -128,8 +128,13 @@ mtk_esw_ioctl(unsigned int cmd, unsigned int par, unsigned int *value)
 // ESW STATUS
 ////////////////////////////////////////////////////////////////////////////////
 
+static const char *get_port_name(unsigned int port_id);
+
 int phy_status_port_link(int port_id_uapi, unsigned int *p_link_on)
 {
+	if (!get_port_name((unsigned int)port_id_uapi))
+		return -EINVAL;
+
 	return mtk_esw_ioctl(MTK_ESW_IOCTL_STATUS_LINK_PORT, port_id_uapi, p_link_on);
 }
 
@@ -152,6 +157,9 @@ int phy_status_port_link_changed(unsigned int *p_link_changed)
 
 int phy_status_port_speed(int port_id_uapi, unsigned int *p_speed_mode)
 {
+	if (!get_port_name((unsigned int)port_id_uapi))
+		return -EINVAL;
+
 	return mtk_esw_ioctl(MTK_ESW_IOCTL_STATUS_SPEED_PORT, port_id_uapi, p_speed_mode);
 }
 
@@ -160,6 +168,9 @@ int phy_status_port_speed(int port_id_uapi, unsigned int *p_speed_mode)
 int phy_set_link_port(int port_id_uapi, unsigned int link_mode, unsigned int flow_mode)
 {
 	unsigned int port_control;
+
+	if (!get_port_name((unsigned int)port_id_uapi))
+		return -EINVAL;
 
 	/* Validate before the flow-mode shift can truncate high bits. */
 	if (!switch_mtk_esw_link_mode_args_are_valid(link_mode, flow_mode))
@@ -177,6 +188,8 @@ int phy_status_port_bytes(int port_id_uapi, uint64_t *rx, uint64_t *tx)
 	int ioctl_result;
 
 	if (!rx || !tx)
+		return -EINVAL;
+	if (!get_port_name((unsigned int)port_id_uapi))
 		return -EINVAL;
 
 	memset(&pb, 0, sizeof(pb));
