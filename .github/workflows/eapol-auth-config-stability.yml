@@ -85,13 +85,26 @@ jobs:
           assert '#include "eapol_config_policy.h"' in auth
           assert '#include "eapol_config_backup_policy.h"' in auth
           assert '#include "eapol_start_policy.h"' in auth
-          for marker in ("test_existing_configuration_is_restored_atomically",
-                         "test_missing_configuration_is_removed_on_rollback",
-                         "test_successful_start_discards_only_the_backup",
-                         "test_backup_path_length_fails_without_touching_original",
-                         "test_non_regular_source_fails_closed",
-                         "test_invalid_arguments_are_rejected"):
-              assert marker in backup_test and marker + "();" in backup_test
+          backup_main = body(backup_test, "int main(void)")
+          backup_calls = (
+              "test_existing_configuration_is_restored_atomically(directory);",
+              "test_missing_configuration_is_removed_on_rollback(directory);",
+              "test_successful_start_discards_only_the_backup(directory);",
+              "test_backup_path_length_fails_without_touching_original(directory);",
+              "test_non_regular_source_fails_closed(directory);",
+              "test_invalid_arguments_are_rejected();",
+          )
+          for marker in (
+              "test_existing_configuration_is_restored_atomically",
+              "test_missing_configuration_is_removed_on_rollback",
+              "test_successful_start_discards_only_the_backup",
+              "test_backup_path_length_fails_without_touching_original",
+              "test_non_regular_source_fails_closed",
+              "test_invalid_arguments_are_rejected",
+          ):
+              assert marker in backup_test
+          for call in backup_calls:
+              assert call in backup_main
           backup_create = body(backup_policy, "wpa_eapol_config_backup_create(")
           backup_restore = body(backup_policy, "wpa_eapol_config_backup_restore(")
           backup_discard = body(backup_policy, "wpa_eapol_config_backup_discard(")
