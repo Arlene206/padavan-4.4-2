@@ -513,15 +513,34 @@ test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 	status = wireless_restart_peer_restore_run(
 		&operations, &context, &auth_start_status,
 		&auth_cleanup_status, &interface_cleanup_status);
-	if (status != -EIO || context.event_count != 4 ||
+	if (status != -EIO || context.event_count != 5 ||
 	    context.events[0] != WIRELESS_PEER_RESTORE_BAND ||
 	    context.events[1] != WIRELESS_PEER_START_AUTH ||
 	    context.events[2] != WIRELESS_PEER_STOP_AUTH ||
 	    context.events[3] != WIRELESS_PEER_STOP_INTERFACES ||
+	    context.events[4] != WIRELESS_PEER_FAIL_CLOSED ||
 	    auth_start_status != -EIO || auth_cleanup_status != -EBUSY ||
-	    interface_cleanup_status != 0 || context.fail_closed_calls != 0)
+	    interface_cleanup_status != 0 || context.fail_closed_calls != 1 ||
+	    context.fail_closed_status != -EBUSY)
 		return 1;
 
+	/* VIF cleanup failure also enters fail-closed when daemon shutdown succeeds. */
+	memset(&context, 0, sizeof(context));
+	context.auth_start_status = -EIO;
+	context.auth_stop_status = 0;
+	context.interface_stop_status = -ENODEV;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	if (status != -EIO || context.event_count != 5 ||
+	    context.events[4] != WIRELESS_PEER_FAIL_CLOSED ||
+	    context.fail_closed_calls != 1 ||
+	    context.fail_closed_status != -ENODEV ||
+	    auth_cleanup_status != 0 ||
+	    interface_cleanup_status != -ENODEV)
+		return 1;
+
+	/* The first cleanup error wins when both cleanup stages fail. */
 	memset(&context, 0, sizeof(context));
 	context.auth_start_status = -EIO;
 	context.auth_stop_status = -EBUSY;
@@ -532,7 +551,7 @@ test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 	if (status != -EIO || context.event_count != 5 ||
 	    context.events[4] != WIRELESS_PEER_FAIL_CLOSED ||
 	    context.fail_closed_calls != 1 ||
-	    context.fail_closed_status != -ENODEV ||
+	    context.fail_closed_status != -EBUSY ||
 	    auth_cleanup_status != -EBUSY ||
 	    interface_cleanup_status != -ENODEV)
 		return 1;

@@ -1,3 +1,10 @@
+## 2026-12-25 — Fail closed on DBDC peer authenticator cleanup errors
+
+- Base SHA: `a142a155e42ee304db576916bd309ed4044c898f`. `wireless_restart_peer_restore_run()` previously entered guest-isolation fail-closed recovery only when peer VIF cleanup failed. If the peer authenticator failed to stop after a partial startup, successful VIF teardown incorrectly bypassed the fail-closed callback; the primary-band rollback path already treats an unconfirmed authenticator shutdown as failed cleanup.
+- The policy now triggers fail-closed recovery on either authenticator-stop or VIF-cleanup failure, exactly once using the first cleanup error. Nonzero cleanup statuses are treated consistently as failures.
+- GNU89 regression coverage includes authenticator-stop failure with successful VIF teardown, VIF-cleanup failure with successful authenticator stop, and both cleanup stages failing. The original authenticator-start error remains the returned primary status.
+- The existing `wireless-restart-marker.yml` workflow compiles/runs this policy test and is path-triggered by both changed files. No local compile is claimed; exact-head Actions are pending at commit time. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
 ## 2026-12-25 — Close exact-SHA wireless rollback regression gate and update handoff
 
 - Latest source SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb` passed Process inventory/lifecycle fail-closed `51822096822`, Process inventory `51822096740`, Firewall Startup `51822096750`, AP/router consumer `51822096805`, AI handoff `51822096817`, SSH detached daemon rollback `51822096838`, 802.1x event-loop/RADIUS `51822096841`, HTTPD lifecycle `51822096801`, AdGuardHome config security `51822096824`, DNSMasq lifecycle `51822096848`, and NVRAM transaction boundary `51822096763`.

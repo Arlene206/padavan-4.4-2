@@ -177,7 +177,7 @@ typedef struct wireless_restart_peer_restore_ops {
 /*
  * Restore the independently stopped DBDC peer without masking the first
  * recovery error. If its authenticator cannot start, stop the partial daemon
- * and all peer VIFs; fail closed if interface cleanup is incomplete.
+ * and all peer VIFs; fail closed if either cleanup cannot be confirmed.
  */
 static inline int
 wireless_restart_peer_restore_run(
@@ -206,7 +206,7 @@ wireless_restart_peer_restore_run(
          * a half-restored radio with an authenticator attached.
          */
         *interface_cleanup_status = operations->stop_interfaces(context);
-        if (*interface_cleanup_status < 0)
+        if (*interface_cleanup_status != 0)
             operations->fail_closed(context, *interface_cleanup_status);
 
         return wireless_restart_rollback_status(
@@ -217,7 +217,14 @@ wireless_restart_peer_restore_run(
     if (*auth_start_status != 0) {
         *auth_cleanup_status = operations->stop_authenticator(context);
         *interface_cleanup_status = operations->stop_interfaces(context);
-        if (*interface_cleanup_status < 0 && operations->fail_closed)
+        /*
+         * Authenticator shutdown is the first cleanup operation. If its
+         * postcondition is unknown, fail closed even when all VIFs stopped.
+         * Otherwise, an interface cleanup failure is the fail-closed trigger.
+         */
+        if (*auth_cleanup_status != 0)
+            operations->fail_closed(context, *auth_cleanup_status);
+        else if (*interface_cleanup_status != 0)
             operations->fail_closed(context, *interface_cleanup_status);
 
         status = wireless_restart_rollback_status(

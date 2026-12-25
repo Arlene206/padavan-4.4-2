@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (wireless startup rollback inter-band gate)
+# SESSION HANDOFF — 2026-12-25 (DBDC peer authenticator cleanup fail-closed)
 
 ## Cross-session execution mandate
 
@@ -7,17 +7,17 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; latest verified source commit: `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb` (`fix(wireless): abort next band after failed rollback`).
+- Active branch: `main`; source base before the current atomic DBDC cleanup-policy slice: `a142a155e42ee304db576916bd309ed4044c898f`. This handoff and the source/test change are committed together; inspect live `main` HEAD for the containing commit SHA.
 - Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
 - Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit without drift evidence.
 - Main-only complete-tree atomic commits, expected-SHA non-force updates.
 
 ## Active task
 
-- Latest source slice `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb` fixes a P1 wireless boot-order gap: after 5GHz 802.1X start failure, incomplete authenticator/radio rollback previously set PID 1's fatal rollback status but still launched the 2.4GHz authenticator. A new inter-band policy gate aborts before the second band's authenticator and the remaining startup whenever the first band's rollback is unconfirmed; a clean rollback still permits normal 2.4GHz startup.
-- The gate has GNU89 regression cases for clean rollback (allow) and incomplete rollback (deny), plus an exact source-contract check requiring the early return before `start_8021x_rt()`.
-- A review of AdGuardHome process lifecycle/iptables handling found no additional high-confidence defect, so no speculative source change was made.
-- No local checkout/toolchain is available; local compile and test execution were NOT RUN.
+- The previous 5GHz-to-2.4GHz PID 1 inter-band rollback gate is already committed on the parent source line; do not reopen that completed slice.
+- Current P1 fix: `wireless_restart_peer_restore_run()` in `wireless_restart_policy.h` previously invoked fail-closed guest-isolation recovery only when peer VIF teardown failed. A failed `stop_authenticator()` could be masked when VIF teardown succeeded. The primary-radio rollback path already fails closed on authenticator shutdown failure, so the peer branch was inconsistent.
+- The current slice makes either authenticator-stop failure or VIF-cleanup failure trigger the fail-closed callback once, passing the first cleanup error. Regressions cover each failure independently and both failing together while preserving the original authenticator-start error.
+- `wireless-restart-marker.yml` already compiles and runs the changed GNU89 policy regression and includes both changed paths in its push filter. No local compiler/test execution is claimed; inspect exact-head Actions first.
 
 ## Completed source slice
 
@@ -28,16 +28,16 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- Exact commit SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb`: Process inventory and lifecycle fail-closed regression `51822096822` PASS; Process lifecycle inventory `51822096740` PASS; Firewall Startup `51822096750` PASS; AP/router checked-consumer `51822096805` PASS; AI handoff `51822096817` PASS; SSH detached-daemon startup rollback `51822096838` PASS; 802.1x event-loop/descriptor/RADIUS `51822096841` PASS; HTTPD lifecycle `51822096801` PASS; AdGuardHome config security `51822096824` PASS; DNSMasq lifecycle `51822096848` PASS; NVRAM transaction boundary `51822096763` PASS.
-- XY-C1 Firmware Validation `51822096766` is still IN_PROGRESS at `Build XY-C1` on that same source SHA. No completed TRX verification/artifact upload is confirmed yet; L3 remains NOT VERIFIED.
-- Physical-router L4 remains NOT VERIFIED. No device test was performed.
-- Exact-head source regression CI covers the new wireless inter-band policy and source contract. No local compiler/test run is claimed.
+- The parent source SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb` has PASS evidence for Process fail-closed `51822096822`, Process inventory `51822096740`, Firewall Startup `51822096750`, AP/router `51822096805`, AI handoff `51822096817`, SSH rollback `51822096838`, 802.1x event-loop/RADIUS `51822096841`, HTTPD `51822096801`, AdGuardHome config `51822096824`, DNSMasq `51822096848`, and NVRAM boundary `51822096763`.
+- The new DBDC peer cleanup policy/test are wired to `wireless-restart-marker.yml`; exact containing-commit Actions are pending at handoff creation. No local compiler/test run is claimed.
+- The earlier XY-C1 run `51822096766` was IN_PROGRESS at Build on parent source SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb`; inspect whether it has progressed, but do not wait on it.
+- Firmware L3 remains NOT VERIFIED without same-SHA Build/TRX/artifact; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect XY-C1 run `51822096766` for exact source SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb`. If Build passes, verify TRX verification and artifact upload on that same run/SHA; if Build fails, read the failing job log and fix the actual build issue.
-2. Do not wait on a PENDING firmware job. Continue a distinct P1 item from `REFACTOR_ROADMAP.md`; recent AdGuardHome process/iptables review found no confirmed defect. Avoid repeating the closed VPN/WAN and wireless rollback slices.
-3. Keep L3 unverified until Build/TRX/upload all pass on one SHA, keep L4 unverified until a physical router test, and never modify the protected backup.
+1. Read live `main` HEAD, derive the containing commit SHA for this handoff, and inspect its `wireless-restart-marker.yml` Actions run. Confirm the GNU89 peer-restore regression passes; inspect failing job logs and repair any actual failure.
+2. Check whether the earlier XY-C1 run `51822096766` on source SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb` has completed. If still pending, continue an independent P1 task instead of waiting. Keep L3 unverified until a single exact production SHA has Build/TRX/artifact PASS.
+3. Continue a distinct P1 network/IPv6 or service-lifecycle item from `REFACTOR_ROADMAP.md`; avoid reopening the completed inter-band and primary/peer rollback slices. Physical-router L4 remains NOT VERIFIED; never modify the protected backup.
 
 ## Stop conditions
 
