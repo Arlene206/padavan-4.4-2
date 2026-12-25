@@ -450,6 +450,19 @@ for token in (
     '"$1" "$2" 9>&-',
 ):
     require(token in helper, "missing explicit service fd-handoff rule: " + token)
+daemon_entry_start = helper.index("optware_lifecycle_lock_enter_daemon_service()")
+daemon_entry_end = helper.index("\n}", daemon_entry_start)
+daemon_entry = helper[daemon_entry_start:daemon_entry_end]
+require('optware_lifecycle_lock_enter_service "$1"' in daemon_entry and
+        "exec 0>&9" in daemon_entry and "exec 9>&-" in daemon_entry and
+        "optware_lifecycle_service_lock_owned=0" in daemon_entry,
+        "router daemon lock entry must move the validated fd 9 lock to fd 0")
+daemon_leave_start = helper.index("optware_lifecycle_lock_leave_daemon_service()")
+daemon_leave_end = helper.index("\n}", daemon_leave_start)
+daemon_leave = helper[daemon_leave_start:daemon_leave_end]
+require("exec 0>&-" in daemon_leave and
+        "optware_lifecycle_daemon_service_lock_active" in daemon_leave,
+        "router daemon lock leave must close only its fd 0 reference")
 require('optware_lifecycle_run_service "$_optware_service" start' in helper and
         'optware_lifecycle_run_service "$_optware_rollback_service" stop' in helper and
         'optware_lifecycle_run_service "$_optware_service" stop' in helper,
