@@ -23,7 +23,14 @@ assert "snapshot.error > 0 ? snapshot.error : EIO" in SOURCE
 assert "process_snapshot_release(&snapshot)" in SOURCE
 assert "return service_wait_seconds(seconds);" in SOURCE
 assert "detached_daemon_start_postcondition_with_ops(" in SOURCE
-assert "detached_daemon_start_rollback_with_ops(" in SOURCE
+rollback_start = SOURCE.index("static int\ndhcp6c_start_failure_recover(")
+rollback_end = SOURCE.index("\nint start_dhcp6c(", rollback_start)
+rollback_body = SOURCE[rollback_start:rollback_end]
+assert "detached_daemon_start_rollback_with_grace_ops(" in rollback_body
+assert "dhcp6c_start_wait" in rollback_body
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in rollback_body
+assert "3U" in rollback_body
+assert "detached_daemon_start_rollback_with_ops(" not in rollback_body
 assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in SOURCE
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in SOURCE
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in SOURCE
@@ -31,6 +38,12 @@ assert "PROCESS_PRESENCE_ABSENT" in SOURCE[SOURCE.index("dhcp6c_start_failure_re
 
 assert "detached_daemon_start_postcondition_with_ops(" in DETACHED_POLICY
 assert "detached_daemon_start_rollback_with_ops(" in DETACHED_POLICY
+for case in ("test_late_child_after_initial_rollback_is_stopped",
+             "test_rollback_grace_requires_absence_to_remain_stable",
+             "test_late_child_that_resists_retry_remains_reported_running",
+             "test_rollback_grace_unknown_or_wait_error_never_confirms_absence"):
+    assert case in DETACHED_TEST and case + "();" in DETACHED_TEST
+
 for case in ("test_running_process_is_required_after_launcher",
              "test_delayed_daemon_appearance_is_accepted",
              "test_absent_child_times_out",

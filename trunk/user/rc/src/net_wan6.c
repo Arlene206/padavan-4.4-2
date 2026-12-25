@@ -2642,9 +2642,10 @@ dhcp6c_start_failure_recover(int start_status, int start_errno,
 	int stop_status = 0, scan_error = 0, saved_errno, result;
 	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
 
-	result = detached_daemon_start_rollback_with_ops(
+	result = detached_daemon_start_rollback_with_grace_ops(
 		start_status, start_errno, dhcp6c_start_rollback_stop,
-		dhcp6c_start_process_scan, NULL,
+		dhcp6c_start_process_scan, dhcp6c_start_wait, NULL,
+		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS, 3U,
 		&stop_status, &final_state, &scan_error);
 	saved_errno = errno > 0 ? errno : EIO;
 	if (final_state == PROCESS_PRESENCE_ABSENT)

@@ -829,15 +829,23 @@ vpn_server_pptpd_rollback_scan(void *context, int *scan_error)
 }
 
 static int
+vpn_server_pptpd_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static int
 vpn_server_pptpd_start_failure_recover(const char *phase)
 {
 	int failure_errno = errno > 0 ? errno : EIO;
 	int stop_status = 0, scan_error = 0;
 	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
 
-	(void)detached_daemon_start_rollback_with_ops(
+	(void)detached_daemon_start_rollback_with_grace_ops(
 		-1, failure_errno, vpn_server_pptpd_rollback_stop,
-		vpn_server_pptpd_rollback_scan, NULL,
+		vpn_server_pptpd_rollback_scan, vpn_server_pptpd_rollback_wait,
+		NULL, PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS, 3U,
 		&stop_status, &final_state, &scan_error);
 	if (final_state == PROCESS_PRESENCE_ABSENT) {
 		logmessage(VPNS_LOG_NAME,

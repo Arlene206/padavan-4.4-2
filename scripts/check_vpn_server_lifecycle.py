@@ -2835,13 +2835,23 @@ pptpd_scan = body(vpn, "static enum process_presence\nvpn_server_pptpd_rollback_
 require("vpn_server_pptpd_presence(scan_error)" in pptpd_scan,
         "PPTP rollback must perform a fresh tri-state process inventory")
 pptpd_recover = body(vpn, "static int\nvpn_server_pptpd_start_failure_recover(const char *phase)")
+pptpd_rollback_wait = body(
+    vpn, "static int\nvpn_server_pptpd_rollback_wait(void *context, unsigned int seconds)"
+)
 ordered(pptpd_recover, [
     "int failure_errno = errno > 0 ? errno : EIO",
-    "detached_daemon_start_rollback_with_ops(",
+    "detached_daemon_start_rollback_with_grace_ops(",
+    "vpn_server_pptpd_rollback_stop",
+    "vpn_server_pptpd_rollback_scan",
+    "vpn_server_pptpd_rollback_wait",
+    "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS",
+    "3U",
     "vpn_server_pptpd_rollback_stop",
     "vpn_server_pptpd_rollback_scan",
     "errno = failure_errno",
 ], "PPTP failure rollback must preserve the primary launch/readiness errno")
+require("return service_wait_seconds(seconds);" in pptpd_rollback_wait,
+        "PPTP rollback grace must use the EINTR-safe service wait adapter")
 require("return -1;" in pptpd_recover and
         "PROCESS_PRESENCE_ABSENT" in pptpd_recover and
         "PROCESS_PRESENCE_UNKNOWN" in pptpd_recover and
@@ -2852,6 +2862,10 @@ require('return vpn_server_pptpd_start_failure_recover("launcher");' in pptpd_st
         "Both PPTP launcher and detached-readiness failures must execute targeted rollback")
 detached_test = read("trunk/user/rc/src/tests/detached_daemon_start_policy.c")
 for token in (
+    "test_late_child_after_initial_rollback_is_stopped",
+    "test_rollback_grace_requires_absence_to_remain_stable",
+    "test_late_child_that_resists_retry_remains_reported_running",
+    "test_rollback_grace_unknown_or_wait_error_never_confirms_absence",
     "test_pptpd_failure_recovery_is_targeted_and_reconciles",
     "test_pptpd_recovery_keeps_primary_errno_when_child_remains",
     'strcmp(fixture->process_name, "pptpd") == 0',
@@ -2862,6 +2876,7 @@ for token in (
             "PPTP rollback policy regression missing: " + token)
 detached_policy = read("trunk/user/rc/src/detached_daemon_start_policy.h")
 require("detached_daemon_start_rollback_with_ops" in detached_policy and
+        "detached_daemon_start_rollback_with_grace_ops" in detached_policy and
         "final_state_out" in detached_policy,
         "PPTP rollback must report post-stop process inventory")
 require("Compile and run PPTP detached-daemon rollback reconciliation regression" in workflow and
