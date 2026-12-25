@@ -554,7 +554,8 @@ ddns_resolver_end = services_ex.index(
 ddns_resolver = services_ex[ddns_resolver_start:ddns_resolver_end]
 ordered(ddns_resolver, [
     "rc_wan_nvram_copy_snapshot(",
-    'get_inadyn_system(ddns_server)',
+    "primary_system = get_inadyn_system(ddns_server);",
+    "secondary_system = get_inadyn_system(ddns2_server);",
     "ddns_fqdn_select_status(",
 ], "DDNS hostname selection uses one checked NVRAM snapshot")
 for key in ("ddns_enable_x", "ddns_server_x", "ddns_hostname_x",

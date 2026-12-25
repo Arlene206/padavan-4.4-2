@@ -1,3 +1,8 @@
+## 2026-12-24 — Make DDNS provider resolution order explicit
+
+- Exact SHA `1327dca81f214a405647acc4aeeb3585c69bf4e0` OpenVPN regression run `51742251802` again passed all sanitizer-backed policy tests and the base OpenVPN checker, but the DDNS source contract still encoded the wrong textual order: it expected the `get_inadyn_system()` calls before `ddns_fqdn_select_status()`, although both were arguments inside that call. C does not guarantee argument evaluation order.
+- Moved primary/secondary provider alias resolution into explicit local assignments after the NVRAM snapshot and before the pure selector call. Updated the static contract to enforce that sequence rather than relying on argument text order. This also makes the runtime evaluation order clear.
+
 ## 2026-12-24 — Correct escaped function-signature delimiter in DDNS checker
 
 - A follow-up review of `50678ece1213d086ffa581b7b097f203ac17c785` found that the checker source encoded the function-signature delimiter as a literal backslash-plus-`n`, not Python's newline escape. Corrected the string literal so it locates the actual two-line C signature. This is a checker-only repair; the source and sanitizer-backed C policy test are unchanged.

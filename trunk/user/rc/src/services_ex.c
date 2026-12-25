@@ -5556,6 +5556,7 @@ get_ddns_fqdn_status(char *destination, size_t destination_size)
 		{ "ddns2_server", ddns2_server, sizeof(ddns2_server) },
 		{ "ddns2_hname", ddns2_hostname, sizeof(ddns2_hostname) }
 	};
+	const char *primary_system, *secondary_system;
 	int status;
 
 	if (!destination || destination_size == 0)
@@ -5573,11 +5574,13 @@ get_ddns_fqdn_status(char *destination, size_t destination_size)
 		return status;
 	}
 
+	primary_system = get_inadyn_system(ddns_server);
+	secondary_system = get_inadyn_system(ddns2_server);
 	status = ddns_fqdn_select_status(
 		strcmp(ddns_enabled, "1") == 0,
-		get_inadyn_system(ddns_server),
+		primary_system,
 		ddns_hostname, ddns_hostname2, ddns_hostname3,
-		get_inadyn_system(ddns2_server), ddns2_hostname,
+		secondary_system, ddns2_hostname,
 		destination, destination_size);
 	if (status != 0)
 		errno = status;
