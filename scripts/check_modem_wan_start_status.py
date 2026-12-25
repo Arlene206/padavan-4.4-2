@@ -1561,8 +1561,9 @@ assert "int firewall_status = restart_firewall();" in cli_firewall
 assert "int mode_status = get_ap_mode_status(&current_is_ap_mode);" in cli_firewall
 assert "services_refresh_protected_listeners_runtime_policy(" in cli_firewall
 assert "mode_status, current_is_ap_mode, firewall_status" in cli_firewall
-assert "ret = firewall_status;" in cli_firewall
-assert cli_firewall.index("firewall_status = restart_firewall();") < cli_firewall.index("get_ap_mode_status(&current_is_ap_mode)") < cli_firewall.index("services_refresh_protected_listeners_runtime_policy(") < cli_firewall.index("ret = firewall_status;")
+cli_firewall_compact = re.sub(r"\\s+", "", cli_firewall)
+assert "ret=rc_first_service_start_status(firewall_status,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_status))" in cli_firewall_compact
+assert cli_firewall.index("firewall_status = restart_firewall();") < cli_firewall.index("get_ap_mode_status(&current_is_ap_mode)") < cli_firewall.index("services_refresh_protected_listeners_runtime_policy(") < cli_firewall.index("ret = rc_first_service_start_status(")
 
 sshd_restart = compact(body(SERVICES_SOURCE, "restart_sshd_unlocked(void)"))
 assert "firewall_status = restart_firewall();" in sshd_restart

@@ -1,3 +1,8 @@
+## 2026-12-25 — Align shared modem/WAN checker with firewall containment result propagation
+
+- Firewall Startup Stability run `51800269806` on exact SHA `103f9b2de30298d1bad709200609f0c7407968d4` passed the firewall policy compile/run, runtime listener revocation source contract, UPnP restart policy, and workflow path contracts. It then failed in the shared `scripts/check_modem_wan_start_status.py` because the CLI firewall branch no longer assigns `ret = firewall_status`: it correctly combines the firewall result with the new listener-containment result via `rc_first_service_start_status()`.
+- Updated the checker to assert that nested status-combination expression and preserve the restart → mode-read → listener-refresh → returned-status order. Production source is unchanged; exact-SHA Firewall and dependent regressions must confirm the updated contract.
+
 ## 2026-12-25 — Bind listener revocation test before workflow source assertions
 
 - Firewall Startup Stability run `51800096403` on exact SHA `2e0ca25bce4b9698e28ea7066946807aac40059e` compiled and executed the new GNU89 ASan/UBSan policy test successfully, then failed in its inline source contract with `NameError: startup_test is not defined`. The newly-added test marker assertion referenced the test file without loading it in this step.
