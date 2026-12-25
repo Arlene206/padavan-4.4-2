@@ -630,7 +630,7 @@ if ald_process_state; then
   :
 else
   TEST_STATE_STATUS=$?
-  echo "FAIL: second procfs scan missed a daemon published after the first enumeration (status=$TEST_STATE_STATUS)" >&2
+  echo "FAIL: second procfs scan missed a daemon published after the first enumeration (status=$TEST_STATE_STATUS root=$ALD_PROC_ROOT dir=${ald_proc_dir-} pid=${ald_proc_pid-} entries=${ald_proc_scan_entries-} identities=${ald_proc_exe_identities-} verified=${ald_proc_verified_identities-} expected_uid=${ald_proc_expected_uid-} actual_uid=${ald_proc_actual_uid-} exe=${ald_proc_actual_exe-} start=${ald_proc_first_starttime-} test_uid_mode=${TEST_PROCESS_UID_MODE-} appear_mode=${TEST_PROC_APPEAR_MODE-})" >&2
   exit 1
 fi
 [ "$ald_process_pids" = "45678:789" ] || {
