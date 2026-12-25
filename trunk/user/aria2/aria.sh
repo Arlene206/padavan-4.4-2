@@ -1287,7 +1287,7 @@ fi
 		aria_file_owner=current
 	fi
 
-	if "$ARIA_FILE_OPS" "$aria_exec_mode" 7 aria2.conf incomplete.lst "$aria_log_leaf" "$aria_file_owner" -- start-stop-daemon "$@"; then
+	if "$ARIA_FILE_OPS" "$aria_exec_mode" 7 aria2.conf incomplete.lst "$aria_log_leaf" "$aria_file_owner" -- start-stop-daemon "$@" 9>&-; then
 		if aria_wait_started; then
 			echo "[  OK  ]"
 			# Logging is best-effort: the daemon is already running and ready.
@@ -1414,25 +1414,56 @@ func_reload()
 }
 
 
-case "$1" in
-start)
-	func_start
-	;;
-stop)
-	func_stop
-	;;
-reload)
-	func_reload
-	;;
-restart)
-	func_stop || exit 1
-	func_start
-	;;
-status)
-	aria_status
+case "${1:-}" in
+start|stop|reload|restart|status)
 	;;
 *)
 	echo "Usage: $0 {start|stop|reload|restart|status}"
 	exit 1
 	;;
 esac
+
+. /sbin/optware_lifecycle_lock.sh || {
+	echo "Aria2 lifecycle lock helper is unavailable" >&2
+	exit 2
+}
+aria_lifecycle_lock_file=/tmp/optware-lifecycle.lock
+if ! optware_lifecycle_lock_enter_service "$aria_lifecycle_lock_file"; then
+	echo "Aria2 lifecycle operation is busy or the shared lock is unavailable" >&2
+	exit 2
+fi
+
+aria_lifecycle_action_status=0
+case "$1" in
+start)
+	func_start
+	aria_lifecycle_action_status=$?
+	;;
+stop)
+	func_stop
+	aria_lifecycle_action_status=$?
+	;;
+reload)
+	func_reload
+	aria_lifecycle_action_status=$?
+	;;
+restart)
+	func_stop
+	aria_lifecycle_stop_status=$?
+	if [ "$aria_lifecycle_stop_status" -eq 0 ]; then
+		func_start
+		aria_lifecycle_action_status=$?
+	else
+		aria_lifecycle_action_status=$aria_lifecycle_stop_status
+	fi
+	;;
+status)
+	aria_status
+	aria_lifecycle_action_status=$?
+	;;
+esac
+if ! optware_lifecycle_lock_leave_service; then
+	echo "Aria2 lifecycle lock release failed" >&2
+	[ "$aria_lifecycle_action_status" -ne 0 ] || aria_lifecycle_action_status=2
+fi
+exit "$aria_lifecycle_action_status"

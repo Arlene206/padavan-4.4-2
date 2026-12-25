@@ -968,7 +968,7 @@ func_start()
 	# fd 8 without following symlinks, then let the daemon inherit that fd.
 	if "$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log "$transmission_file_owner" -- \
 		start-stop-daemon -S -N $SVC_PRIORITY$svc_user -x "$SVC_PATH" -- \
-		-g "$DIR_CFG" -P "$tr_pport" -p "$tr_rport" -e /proc/self/fd/3 -x "$DIR_CFG/transmission.pid"; then
+		-g "$DIR_CFG" -P "$tr_pport" -p "$tr_rport" -e /proc/self/fd/3 -x "$DIR_CFG/transmission.pid" 9>&-; then
 		if transmission_wait_started; then
 			echo "[  OK  ]"
 			# Logging is best-effort: the daemon is already running and ready.
@@ -1103,26 +1103,57 @@ func_status()
 }
 
 
-case "$1" in
-status)
-	func_status
-	;;
-start)
-	func_start
-	;;
-stop)
-	func_stop
-	;;
-reload)
-	func_reload
-	;;
-restart)
-	func_stop || exit 1
-	func_start
+case "${1:-}" in
+status|start|stop|reload|restart)
 	;;
 *)
 	echo "Usage: $0 {status|start|stop|reload|restart}"
 	exit 1
 	;;
 esac
+
+. /sbin/optware_lifecycle_lock.sh || {
+	echo "Transmission lifecycle lock helper is unavailable" >&2
+	exit 2
+}
+transmission_lifecycle_lock_file=/tmp/optware-lifecycle.lock
+if ! optware_lifecycle_lock_enter_service "$transmission_lifecycle_lock_file"; then
+	echo "Transmission lifecycle operation is busy or the shared lock is unavailable" >&2
+	exit 2
+fi
+
+transmission_lifecycle_action_status=0
+case "$1" in
+status)
+	func_status
+	transmission_lifecycle_action_status=$?
+	;;
+start)
+	func_start
+	transmission_lifecycle_action_status=$?
+	;;
+stop)
+	func_stop
+	transmission_lifecycle_action_status=$?
+	;;
+reload)
+	func_reload
+	transmission_lifecycle_action_status=$?
+	;;
+restart)
+	func_stop
+	transmission_lifecycle_stop_status=$?
+	if [ "$transmission_lifecycle_stop_status" -eq 0 ]; then
+		func_start
+		transmission_lifecycle_action_status=$?
+	else
+		transmission_lifecycle_action_status=$transmission_lifecycle_stop_status
+	fi
+	;;
+esac
+if ! optware_lifecycle_lock_leave_service; then
+	echo "Transmission lifecycle lock release failed" >&2
+	[ "$transmission_lifecycle_action_status" -ne 0 ] || transmission_lifecycle_action_status=2
+fi
+exit "$transmission_lifecycle_action_status"
 

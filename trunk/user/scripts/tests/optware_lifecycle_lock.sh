@@ -136,7 +136,7 @@ printf 'inherited:%s\n' "$1" >> "$TEST_OPTWARE_SERVICE_CALLS"
 LOCK_AWARE
 cat > "$service_dir/S20ordinary" <<'ORDINARY'
 #!/bin/sh
-[ ! -e "/proc/$/fd/9" ] || exit 42
+[ ! -e "/proc/self/fd/9" ] || exit 42
 printf 'closed:%s\n' "$1" >> "$TEST_OPTWARE_SERVICE_CALLS"
 ORDINARY
 cat > "$service_dir/K95aria2" <<'K95_ARIA2'
