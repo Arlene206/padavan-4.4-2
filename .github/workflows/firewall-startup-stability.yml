@@ -291,11 +291,17 @@ jobs:
           compact_firewall = "".join(firewall.split())
           compact_wan_firewall = "".join(wan_firewall.split())
           compact_iptv = "".join(iptv.split())
+          assert "firewall_status=restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status);" in compact_netfilter
+          assert "listener_firewall_status=rc_first_service_start_status(nat_module_status,firewall_rules_status);" in compact_netfilter
           assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(listener_mode_status,current_is_ap_mode,listener_firewall_status))" in compact_netfilter
+          assert "firewall_status=restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status);" in compact_firewall
+          assert "listener_firewall_status=rc_first_service_start_status(nat_module_status,firewall_rules_status);" in compact_firewall
           assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,listener_firewall_status))" in compact_firewall
-          assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_status))" in compact_wan_firewall
+          assert "firewall_status=restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status);" in compact_wan_firewall
+          assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_rules_status))" in compact_wan_firewall
           assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(ap_mode_status,is_ap_mode,EIO))" in compact_iptv
-          assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(ap_mode_status,is_ap_mode,firewall_status))" in compact_iptv
+          assert "firewall_status=restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status);" in compact_iptv
+          assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(ap_mode_status,is_ap_mode,firewall_rules_status))" in compact_iptv
 
           cli_firewall = router.split(
               'else if (!strcmp(base, "restart_firewall"))', 1
@@ -304,7 +310,8 @@ jobs:
           )[0]
           assert "services_refresh_protected_listeners_runtime_policy(" in cli_firewall
           compact_cli_firewall = "".join(cli_firewall.split())
-          assert "ret=rc_first_service_start_status(firewall_status,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_status))" in compact_cli_firewall
+          assert "firewall_status=restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status);" in compact_cli_firewall
+          assert "ret=rc_first_service_start_status(firewall_status,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_rules_status))" in compact_cli_firewall
 
           start = services.index("start_services_once(int is_ap_mode")
           stop = services.index("\nint\nstop_services", start)
