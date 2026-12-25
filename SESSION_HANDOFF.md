@@ -1,3 +1,32 @@
+## 2026-12-24 session checkpoint
+
+- Main at checkpoint creation: `d2c6f2ff6fd4230f88dbb6ff9c7052ecee9fb0c4`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not write to it).
+- Startup recovery and branch-state confirmation were completed earlier in this conversation. Do not repeat the repository-wide startup audit.
+
+### Implemented during this work stream
+
+- `ade56ae318545fbffba88dfe641aa4a974b7daae`: removed the duplicate `bridge_readiness_status` declaration in `restart_iptv_locked()` and added a source-contract regression.
+- `2412b9173df7a6bc97c32af663d69090ee641524`: made Aria2/Transmission storage symlink test extraction whitespace-aware and guarded against sourcing command dispatchers.
+- `70d3bb154cb4d5e33fa74d17bec528789861dff9`: separated the scoped daemon lifecycle lock from FD 9. Router Aria2/Transmission use the lock on FD 0, preserving FD 9 for their pinned removable-storage paths; daemon launch closes FD 0, not FD 9.
+- `0d75ef53235f5c92e8828100ceb7008c0e8106fd`: corrected the expected reverse stop order for the S95 daemon hooks in the lifecycle regression.
+- `d6a2d166c5b8edc72409d14fd6a79dfc38cd119c`: added a dispatcher-level Aria2/Transmission lifecycle test covering start, stop failure, restart short-circuit, busy-lock rejection, and inherited K95 lock ownership.
+- `345c8bfbc149b7b03bd90b4117f3b07192faffeb`: fixed the Transmission NVRAM fail-closed test to stop extraction at `case "${1:-}" in`, before the argument-validation dispatcher.
+
+### Validation status and honesty notes
+
+- The current CI must be checked against the exact current main SHA after this handoff commit. Do not infer PASS from a queued or in-progress run.
+- The `768ede58c2b9f666a39ee517ea65024be0e1209a` head had XY-C1 firmware validation, process-lifecycle, and Aria2-related Actions triggered. Their final outcomes were not conclusively recorded at this checkpoint; query the exact current SHA runs and inspect failed job logs before reporting.
+- No local firmware build was run in this environment. Treat GitHub Actions as the firmware/build validation source.
+- The FD 0/FD 9 distinction is intentional: FD 9 is reserved by the daemon controllers for pinned storage paths. Do not revert daemon launch redirection to `9>&-` or move the daemon lock back onto FD 9.
+
+### First task for the next session
+
+1. Fetch `main` and the frozen backup once; use the resulting main SHA as the only CI reference.
+2. Check Actions for that exact SHA. Prioritize the Transmission `nvram_read_fail_closed.sh` and Aria2 process-identity/dispatcher checks after their extraction-boundary fixes. If any job fails, read its logs and fix the concrete failure; if pending, move to an independent task.
+3. Confirm `.github/workflows/gpio-btn-lifecycle.yml` path filters include the GPIO source, signal-policy header, daemon-policy test, checker, and workflow itself for both push and pull request events. Amend only missing paths.
+4. Continue the next still-open P1 item in `REFACTOR_ROADMAP.md`; do not re-audit tasks already listed as completed.
+
 # SESSION HANDOFF — 2026-12-25
 
 ## Latest checkpoint — Repair exact-SHA lifecycle test harness failures
