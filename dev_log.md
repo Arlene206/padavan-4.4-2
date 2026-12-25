@@ -1,3 +1,9 @@
+## 2026-12-25 — Update optional-daemon rollback source contract
+
+- Exact SHA `f06401ca657d79f3324c4a002b0671129c73ade9` Process inventory run `51737230429` failed after all preceding policy binaries passed, including the shared detached-daemon grace regression and the optional-daemon policy test. The final static source checker still required `detached_daemon_start_rollback_with_ops()`, but the production helper has already migrated to `detached_daemon_start_rollback_with_grace_ops()`.
+- Updated `scripts/check_optional_app_start_status.py` to assert the three grace intervals, the stop/scan/wait adapters, tri-state initialization, and saved-errno restoration. The checker now matches the actual late-child cleanup contract rather than the superseded one-shot helper.
+- All other exact-head runs attached to `f06401c...` completed SUCCESS; XY-C1 `51736890921` was last observed in progress and must be checked again. This checker repair has not yet been validated at its own SHA.
+
 ## 2026-12-24 — Correct SSHD firewall/restart source-order contract
 
 - Exact commit `69da9e4ff6cc71981c888c8f1450dc4f82341f50` Process lifecycle run `51736890906` failed only in `scripts/check_sshd_firewall_status.py:84`; the shared detached-daemon C regression, 802.1X startup handshake binary and other preceding policy checks passed. The new order assertion incorrectly expected firewall errno restoration before the final startup-status return, while production intentionally preserves a startup failure first, then handles UNKNOWN, and only then restores the firewall error for its own return path.
