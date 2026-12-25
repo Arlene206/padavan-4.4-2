@@ -7,38 +7,33 @@ Continue the same repository engineering task. Recover protocol and live refs on
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
-- Main before this slice: `cc8d65eb15e5b772b1b1a717e8d3324836b8081e` (tree `274ed5854d1d243b2d82e14fc9e2819ff02388cd`). Fetch live main before any next write.
+- Main before this slice: `828ccfaf24fc4c8f2cfd5addd3082c0a5500f6eb` (tree `842f481049d1f72f6d3b53b702c02a303e75a476`).
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only; legacy PR #1 closed.
-- Recent fail-closed protected-listener boot gates cover HTTPD/telnetd/SSHD, DNS Forwarder, AdGuardHome, Shadowsocks, ttyd, AliyunDrive WebDAV, vlmcsd and iperf3.
-- Other current-main work includes PPPoE-MWAN route reconciliation, DDNS hostname validation, MTK switch port guards, WireGuard firewall/WAN prerequisite gating, and the VPNC/daemon lifecycle checker repairs.
+- Do not repeat prior startup audits or completed listener/process reviews absent new evidence.
 
-## Active production fix
+## Active verification repair
 
-VPN DNS teardown had an error-reporting gap:
-- `restore_dns_from_vpnc()` cleared `vpnc_dns_t` before rebuilding resolver state, then ignored the status from `refresh_resolvconf_nonfatal()`.
-- The resolver updater intentionally keeps WAN online and retains the previous resolver file when publication fails. That previous file can still contain the just-removed VPN DNS server. Because the wrapper returned `void`, VPN stop/ip-down falsely reported successful cleanup.
-- `refresh_resolvconf_nonfatal()` and its no-notify sibling now return the underlying `update_resolvconf()` status without changing their nonfatal WAN semantics. Existing statement-style callers may continue to ignore the result.
-- `restore_dns_from_vpnc()` accumulates the refresh status with the DNS snapshot-clear and domain-snapshot statuses while still attempting independent domain cleanup.
-- `scripts/check_vpn_server_lifecycle.py` now checks the wrapper return contract and VPN teardown propagation order.
-
-## Verification boundary on base SHA cc8d65eb15e5b772b1b1a717e8d3324836b8081e
-
-- PASS: Process lifecycle integration `51752576943` and AI handoff docs `51752577032`.
-- Additional targeted exact-head passes observed on this SHA: 802.1x `51752576948`, LLTD `51752576883`, MiniUPnP M-SEARCH `51752577004`, MiniUPnP select-fd `51752576867`, service-lifecycle ESRCH `51752576924`, MiniUPnP text input `51752576938`, config whitespace `51752577040`, NFQUEUE `51752576976`, HTTPD security `51752576995`, and UDP framing `51752577076`.
-- This resolver/VPN fix is not yet validated; exact-head VPN lifecycle and WAN-route Actions are the next verification boundary.
-- Older XY-C1 workflow `51751813779` belonged to SHA `dfe2733`, not this base. It did not establish same-source Build+TRX+artifact L3. No local MIPS/uClibc build, current-SHA TRX/artifact verification, or physical router L4 was performed.
+The VPN resolver cleanup production fix is on `828ccfaf24fc4c8f2cfd5addd3082c0a5500f6eb`:
+- `refresh_resolvconf_nonfatal()` now returns the resolver update result; `restore_dns_from_vpnc()` captures it as `refresh_status` and accumulates it with independent DNS/domain cleanup status.
+- Exact-head VPN lifecycle run `51754552231` failed only at `scripts/check_vpn_client_nvram_state.py:182`. All earlier compile/policy steps passed. The checker still expected the old void statement `refresh_resolvconf_nonfatal("VPN client DNS removal", 0);`; production now assigns the result and propagates it.
+- This commit updates that stale source contract to require the checked snapshot clear, captured resolver refresh status, first-error aggregation, and continued domain cleanup. No production C code changes in this checker repair.
+- Exact-head WAN route regression `51754551586` PASS, including all 69 route/network policy/source steps.
+- Exact-head NFS lifecycle regression `51754551607` PASS.
+- XY-C1 firmware validation `51754552085` was still in the cross-build stage at last poll; TRX verification and artifact upload had not run. Do not claim L3 until same-SHA Build, TRX verification and artifact upload all PASS.
+- NVRAM audit `51754551510` and AI handoff docs `51754552066` require exact-head status recheck after this checker commit.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and enumerate push-triggered Actions for the exact new SHA. Confirm VPN server lifecycle and WAN route regressions pass; inspect first causal logs for any failure and repair on main.
-2. Check that the changed `rc.h`, `net_wan.c`, `vpn_client.c`, and source checker all trigger the intended VPN workflow. Confirm no other caller expects a void function type (statement-style callers may ignore the int result).
-3. Continue the next concrete P1 service/network defect in `REFACTOR_ROADMAP.md`; avoid repeating passed checker loops absent new evidence and keep independent work moving while Actions queue.
+1. Fetch live main and inspect the exact-head VPN lifecycle and AI handoff Actions for this checker repair. The failed parent run `51754552231` is a stale source-contract failure, not a production C test failure; never relabel it PASS.
+2. Recheck XY-C1 `51754552085` and NVRAM audit `51754551510` for the parent source SHA. Confirm Build + TRX verification + artifact upload together before any L3 statement.
+3. Continue the next distinct caller-backed P1 service/network defect in `REFACTOR_ROADMAP.md`; do not repeat the completed PID-file or listener boot-gate audits without new evidence.
 
 ## Mandatory handoff checkpoint
 
-Before ending, verify live main, active task, exact-head CI and next action. Update only when facts materially change; never modify the frozen backup.
+Before ending, verify live main, active task, exact-head CI and next action. Update only when those facts materially change; leave the backup immutable.
 
 ---
+
 
 
 # Previous checkpoint records (historical)

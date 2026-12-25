@@ -1,3 +1,10 @@
+## 2026-12-25 — Align VPN DNS checker with resolver status propagation
+
+- Main base SHA: `828ccfaf24fc4c8f2cfd5addd3082c0a5500f6eb`; resulting commit: THIS COMMIT.
+- Exact-head VPN server lifecycle run `51754552231` failed at `scripts/check_vpn_client_nvram_state.py:182` after the preceding VPN policy/compile tests passed. The source checker still expected the old statement-style `refresh_resolvconf_nonfatal("VPN client DNS removal", 0);` and therefore did not match the new status-returning resolver cleanup.
+- Updated the checker to require successful clearing of `vpnc_dns_t`, capture of `refresh_resolvconf_nonfatal()` into `refresh_status`, accumulation of that status, and independent domain-snapshot cleanup. No production C code changed in this checker-only repair.
+- Exact-head WAN route regression `51754551586` PASS (69 steps); NFS lifecycle regression `51754551607` PASS. XY-C1 `51754552085` was still in cross-build; TRX verification/artifact upload had not run at last poll. NVRAM audit and AI handoff exact-head runs remain to be checked on the resulting SHA.
+
 ## 2026-12-25 — Propagate resolver refresh errors from VPN DNS teardown
 
 - Main base SHA: `cc8d65eb15e5b772b1b1a717e8d3324836b8081e`; resulting commit: THIS COMMIT.
