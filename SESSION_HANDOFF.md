@@ -6,7 +6,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; default branch: `main`.
-- Main immediately before this handoff checkpoint: `e5ab77af571c3119ca0f2c285a70d9b8a802e201` (PPPD grace exact-head test passed; next independent task addresses OpenVPN launched-daemon rollback).
+- Main immediately before this handoff checkpoint: `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b` (OpenVPN rollback grace plus existing-role preflight compatibility follow-up; exact CI state below).
 - Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update or force-push it.
 - This session created the following atomic commits on main: `3b39e8f991c86950845ebcc1772d82b342fc8d3d`, `03b0ad45bf270dece63cb45d128067321e36d4c7`, `df472da615b5abf8ef2f9aa91074bb3b4f6ef77d`, `d2fa178df32564a5dac9fcbec5df9d0b9f94c5e0`, `355605d80c1aa2198ec1ab79178627397b1163fd`, `0b364255830018454e4723dd13fc49b25b98c0c3`, `d4230f8d08f19370c09aae6eb8f13f63dca36e36`, `19f4deb29dde101601040e670a7b399c76927071`, `1e863b061faf15cbe45ba8019c42998399ca313b`, `67e57b36a73daab557ee95d1210ef64d8543a274`, `bab1394b07f518751e1943eb9679749e0beeb46b`, `5a57f22211073316c6ddf979681a38a9ba3518e5`, `ecf2caf1c5f6cb2a52f200c72b31aeeff3c99a04`, and `42329195f3e04f049987da5b564e0c3adcc8fa21`, `4103d762527d82d648ba0a5b9f5c464f05481749`, and `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
 - Concurrent commits also landed on main, including wireless restart rollback source/contract work; always re-read main before the next write.
@@ -63,15 +63,21 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-Current main before this safety follow-up: `50df3ab32e7c02599bdaf31bb0855333cfa590e4`, which added launch-scoped OpenVPN late-child rollback grace. Review found a second safety condition: rollback must never target a pre-existing same-role OpenVPN process. The server manager also cleared the active lease inventory before checking whether its OpenVPN server was already running.
+Latest production changes on main:
+- OpenVPN failed-start rollback now uses role-scoped PID-file stop plus shared bounded grace after daemon launch; pre-launch failures retain the no-stop absence-confirmation path.
+- Existing OpenVPN server/client roles are preflighted by exact PID-file identity. RUNNING is a no-op, ABSENT permits launch, UNKNOWN/invalid fails closed. Server manager performs this preflight before clearing live VPN leases.
+- The preflight policy maps only the stable `PROCESS_PRESENCE_ABSENT/RUNNING/UNKNOWN` values; explicit log labels avoid dependencies on optional global macros.
+- Regression coverage includes late-child/second-stop, pre-launch no-stop, sticky UNKNOWN, interrupted wait, and existing-role preflight outcomes. Both OpenVPN source-contract checkers enforce the new ordering.
 
-This follow-up adds exact PID-file identity preflight:
-- ABSENT permits a new start; RUNNING reports already active without signalling/relaunching; UNKNOWN/invalid states abort with the scan error.
-- Both direct OpenVPN role starts preflight before config changes, client runtime-state cleanup, or interface creation.
-- `start_vpn_server_locked()` invokes exported server preflight before clearing live VPN leases. Existing server leases remain intact when the role is already running.
-- Added GNU89 regression for ABSENT/RUNNING/UNKNOWN/invalid outcomes and strengthened both OpenVPN source-contract checkers.
+Exact-head CI snapshot:
+Exact push SHA: `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b`
+Workflow count: 61
+PASS (57): AI handoff documentation contract (#51860876135): PASS; OpenVPN PID-file authority regression (#51860876234): PASS; GPIO button daemon startup and press timing stability regression (#51860876162): PASS; MiniUPnP NFQUEUE SSDP packet framing regression (#51860876227): PASS; MiniUPnP SSDP M-SEARCH header bounds regression (#51860875893): PASS; rstats persistence and signal lifecycle stability regression (#51860875899): PASS; MiniUPnP options parser whitespace and pointer safety (#51860876190): PASS; PID 1 mdev hotplug configuration security regression (#51860875830): PASS; Wireless radio state regression (#51860875820): PASS; Adbyby download and dnsmasq configuration stability regression (#51860876199): PASS; NFS daemon start and reload lifecycle regression (#51860876255): PASS; DNS Forwarder launch path stability regression (#51860875900): PASS; DDNSTO lifecycle stability regression (#51860876142): PASS; FRP asynchronous startup lifecycle regression (#51860876240): PASS; HTTPD daemon lifecycle stability (#51860875851): PASS; WAN route operation status regression (#51860875884): PASS; AP/router mode checked-consumer regression (#51860876261): PASS; AliDDNS signed API transport security regression (#51860875868): PASS; IPv6 service-type checked-read regression (#51860875910): PASS; PID 1 notification queue stability regression (#51860876122): PASS; WAN IPv4 connectivity status regression (#51860876396): PASS; OpenVPN client credential staging regression (#51860875877): PASS; USB modem WDM/NDIS physical identity stability (#51860876250): PASS; iNIC signal lifecycle stability regression (#51860876231): PASS; EEPROM MTD exact-read and NAND logical read/write bad-block mapping policy (#51860876330): PASS; PPP options file stability (#51860875887): PASS; DNSMasq split-DNS reload regression (#51860876279): PASS; detect_internet signal lifecycle stability regression (#51860875836): PASS; AliyunDrive WebDAV lifecycle stability regression (#51860876409): PASS; Wireless restart NVRAM marker failure regression (#51860876186): PASS; ZeroTier lifecycle stability regression (#51860876258): PASS; AP-client association status regression (#51860876376): PASS; DNSMasq lifecycle stability regression (#51860876148): PASS; networkmap signal lifecycle stability regression (#51860876169): PASS; LAN bridge and wireless settle wait regression (#51860876150): PASS; 802.1x event-loop, descriptor and RADIUS safety (#51860876406): PASS; detect_link signal lifecycle stability regression (#51860876338): PASS; infosvr packet and signal lifecycle stability regression (#51860876431): PASS; vsftpd configuration publication stability regression (#51860876390): PASS; WAN DHCP callback state stability regression (#51860876284): PASS; AdGuardHome config security regression (#51860876363): PASS; MiniUPnP UDP datagram receive framing regression (#51860876375): PASS; Manual DDNS hostname result failure regression (#51860876379): PASS; Crond daemon lifecycle stability regression (#51860876289): PASS; Telnetd lifecycle serialization regression (#51860876232): PASS; Samba share configuration stability regression (#51860876348): PASS; HTTPD Authentication and Security Regression (#51860876256): PASS; MiniUPnP network and lease text input safety (#51860876369): PASS; miniupnpd atomic configuration publication regression (#51860876435): PASS; Inadyn fail-closed lifecycle regression (#51860876225): PASS; Process lifecycle inventory - e36f15f2ae02ddc0e863bbe50e1eff45bf66326b (#51860876266): PASS; Router mode NVRAM update failure regression (#51860876185): PASS; MiniUPnP select descriptor bounds regression (#51860875857): PASS; Firewall Startup Stability Regression (#51860876412): PASS; watchdog signal lifecycle stability regression (#51860876347): PASS; Process inventory and lifecycle fail-closed regression (#51860875906): PASS; NVRAM transaction boundary audit (#51860876355): PASS
+FAIL (1): VPN server lifecycle stability regression (#51860876198): FAIL
+PENDING (3): USB storage hotplug stability regression (#51860876334): PENDING/in_progress; Wireless DBDC production cross-build (#51860876455): PENDING/in_progress; XY-C1 Firmware Validation (#51860876346): PENDING/in_progress
+Other completed (0): none
 
-After this follow-up is committed, check both OpenVPN client-secret and VPN server lifecycle workflows on the same exact main SHA. Parent PPPD grace run #51859621299 passed on `e5ab77a`. L3 Build/TRX/artifact and L4 physical router remain NOT VERIFIED.
+L3 target Build/TRX/artifact validation and L4 physical-router behavior remain NOT VERIFIED unless a same-SHA run explicitly proves them.
 
 ## Exact-SHA verification
 
@@ -152,10 +158,10 @@ After this follow-up is committed, check both OpenVPN client-secret and VPN serv
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-main push Actions for both OpenVPN client-secret and VPN server lifecycle workflows. Require pre-existing-role preflight regression and late-child grace tests to pass on that same SHA; inspect the first causal failure if not.
-2. Confirm USB hotplug remains green and query the previous XY-C1 run for Build/TRX/artifact state, but do not treat it as current-slice L3.
-3. Continue after the OpenVPN safety follow-up is exact-head green. Do not reopen completed DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage, Samba/nmbd or PPPD paths.
-4. L3 requires MIPS/uClibc build, TRX verification and artifact upload on one exact production SHA. L4 remains NOT VERIFIED until hardware tests exist.
+1. Inspect failures and pending checks above for exact push SHA `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b`. Require OpenVPN client-secret and VPN server lifecycle workflows to PASS on that SHA; repair the first causal failure without weakening regression checks.
+2. Check XY-C1 Build, TRX verification and artifact upload on the same production SHA; do not claim L3 from host tests alone.
+3. After exact-head OpenVPN CI passes, continue to another independent remaining failed-start rollback path. Do not reopen completed DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage, Samba/nmbd or PPPD work.
+4. L4 remains NOT VERIFIED until physical-router testing is recorded.
 
 ## Mandatory handoff checkpoint
 
