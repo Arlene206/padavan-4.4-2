@@ -795,9 +795,22 @@ for array_name, expected in (
         require(position >= 0, f"{array_name} missing or reorders required field {marker}")
         cursor = position + len(marker)
 
-require("rc_wan_nvram_set_required_params(\n\t\t\tppp_credential_params," in reset and
-        "rc_wan_nvram_set_required_params(\n\t\t\tppp_option_params," in reset,
-        "PPP credential and negotiation option copies must use the checked sequence policy")
+credential_stage = body(wan, "set_wan_unit_credential_params_status(")
+require("rc_wan_nvram_stage_param_group(" in credential_stage and
+        "wan_nvram_transaction_begin_callback" in credential_stage and
+        "wan_nvram_transaction_set_callback" in credential_stage,
+        "PPP credential staging must snapshot and publish the username/password tuple in one transaction")
+require("set_wan_unit_credential_params_status(" in reset and
+        "unit, ppp_credential_params," in reset,
+        "PPP username and password copies must use the atomic credential-group staging policy")
+require("rc_wan_nvram_set_required_params(\n\t\t\tppp_option_params," in reset,
+        "PPP peer and negotiation option copies must use the checked sequence policy")
+for case in (
+    "test_ppp_username_and_password_stage_as_one_transaction",
+    "test_ppp_password_stage_failure_rolls_back_username",
+):
+    require(case in wan_test and case + "();" in wan_test,
+            f"PPP credential tuple regression missing: {case}")
 require('set_wan_unit_param_status(unit, "pppoe_idletime")' in reset and
         'set_wan_unit_value_status(\n\t\t\t\tunit, "pppoe_idletime", "0")' in reset,
         "PPP idle-time snapshot must use checked NVRAM writes for both protocol branches")
