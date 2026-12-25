@@ -1,3 +1,8 @@
+## 2026-12-25 — Correct exact-capacity trailing-comment test fixture
+
+- The exact-SHA VPN lifecycle run `51785611146` on `5651046e5767c05616e6ab0150e8a0e38ed17622` passed the preceding xl2tpd LNS, bounded-string and IPv4 range tests, but the new exact-capacity comment regression failed because its C fixture contained literal backslash-n characters (`\\\\n`) rather than line-feed escapes. The line reader correctly treated it as one oversized physical line.
+- Corrected the fixture to use C `\\n` escapes for two physical lines. The production line-reader change is unchanged; rerun the full VPN lifecycle suite on this descendant before treating the boundary as verified.
+
 ## 2026-12-25 — Preserve the exact-capacity option plus trailing-comment boundary
 
 - Final review of the new line reader found a compatibility edge: an option occupying exactly `capacity - 1` bytes is valid, but a semicolon immediately after it was being counted as overflow because the delimiter itself could not be stored in the buffer. Updated the reader to recognize that delimiter at the first byte beyond the stored prefix and discard the rest of the line, while still rejecting any extra option byte before a later semicolon.

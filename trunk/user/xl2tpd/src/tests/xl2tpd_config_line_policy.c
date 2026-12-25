@@ -116,7 +116,7 @@ test_long_trailing_comment_is_ignored_without_overflow(void)
 static void
 test_max_capacity_option_can_have_trailing_comment(void)
 {
-	static const char contents[] = "1234567; a long trailing comment\\nnext=ok\\n";
+	static const char contents[] = "1234567; a long trailing comment\nnext=ok\n";
 	char buffer[8];
 	FILE *stream = stream_from_bytes(contents, sizeof(contents) - 1U);
 
