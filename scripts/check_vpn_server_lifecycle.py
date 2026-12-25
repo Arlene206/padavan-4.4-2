@@ -2846,8 +2846,7 @@ ordered(pptpd_recover, [
     "vpn_server_pptpd_rollback_wait",
     "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS",
     "3U",
-    "vpn_server_pptpd_rollback_stop",
-    "vpn_server_pptpd_rollback_scan",
+    "&stop_status, &final_state, &scan_error",
     "errno = failure_errno",
 ], "PPTP failure rollback must preserve the primary launch/readiness errno")
 require("return service_wait_seconds(seconds);" in pptpd_rollback_wait,
