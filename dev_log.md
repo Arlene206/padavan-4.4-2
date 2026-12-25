@@ -1,3 +1,7 @@
+## 2026-12-25 — Correct abbreviated IPv4 suffix negative fixture
+
+- The first local sanitizer run caught a test-fixture mistake: `10.2-9` is a valid one-component abbreviation, not a missing-prefix case. Changed the negative fixture to the address `10`, which has no separator to replace. The helper then rejects it with `EINVAL` without mutation; the corrected GNU89 ASan/UBSan host test passes.
+
 ## 2026-12-25 — Bound xl2tpd parser strings and abbreviated IPv4 range expansion
 
 - Hardened remaining fixed-size parser destinations: legacy/global auth filenames, LAC remote-host names, and named LNS/LAC section identifiers now use the shared bounded string-copy contract and reject values that cannot fit with a terminating NUL.

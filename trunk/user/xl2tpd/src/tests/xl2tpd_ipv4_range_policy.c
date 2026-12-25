@@ -24,8 +24,8 @@ static void test_three_component_suffix(void)
 }
 static void test_missing_prefix_component_is_rejected_without_mutation(void)
 {
-	char address[16] = "10.2";
-	const char before[16] = "10.2";
+	char address[16] = "10";
+	const char before[16] = "10";
 	errno = 0;
 	assert(xl2tpd_ipv4_range_expand_suffix(address, sizeof(address), "9") == -1);
 	assert(errno == EINVAL);
