@@ -1,3 +1,8 @@
+## 2026-12-24 — Correct C escape sequences in hostname injection regression
+
+- Reviewed the newly added DDNS hostname injection test source and found its generated C literals had one excess backslash: the supposed newline case tested a literal backslash-plus-`n`, and the empty-result assertion used a multi-character constant instead of `'\\0'`. Corrected the C escape sequences so the test passes an actual newline at runtime and compares the real NUL terminator. Added a comment-marker case as well.
+- The hostname validator implementation itself is unchanged. Exact-head Actions will compile this corrected regression under `-Werror`.
+
 ## 2026-12-24 — Reject unsafe DDNS names before OpenVPN remote directive export
 
 - Review of the new caller-owned endpoint showed a separate output-validation gap: a DDNS hostname containing a newline or other configuration syntax was copied verbatim into `fprintf(fp, "remote %s %d\\n", ...)`. This could turn NVRAM-controlled text into additional OpenVPN client directives in an exported profile.

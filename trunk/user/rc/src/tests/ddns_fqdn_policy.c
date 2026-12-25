@@ -138,9 +138,11 @@ test_remote_hostname_rejects_configuration_injection(void)
 	assert(ddns_fqdn_valid_hostname("router.example.com"));
 	assert(ddns_fqdn_valid_hostname("router.example.com."));
 	assert(ddns_fqdn_valid_hostname("xn--bcher-kva.example"));
-	assert(!ddns_fqdn_valid_hostname("evil.example.com\\nroute 10.0.0.0 255.0.0.0"));
+	assert(!ddns_fqdn_valid_hostname("evil.example.com\nroute 10.0.0.0 255.0.0.0"));
 	assert(!ddns_fqdn_valid_hostname("evil.example.com remote attacker 1"));
 	assert(!ddns_fqdn_valid_hostname("evil.example.com;script-security 2"));
+	assert(!ddns_fqdn_valid_hostname("evil.example.com#route 10.0.0.0 255.0.0.0"));
+	assert(!ddns_fqdn_valid_hostname("evil.example.com\"\\\\script-security"));
 	assert(!ddns_fqdn_valid_hostname("bad..example.com"));
 	assert(!ddns_fqdn_valid_hostname("-bad.example.com"));
 	assert(!ddns_fqdn_valid_hostname("bad-.example.com"));
@@ -150,10 +152,10 @@ test_remote_hostname_rejects_configuration_injection(void)
 
 	assert(ddns_fqdn_select_status(
 		1, "default@dyndns.org",
-		"attacker.example.com\\nroute 10.0.0.0 255.0.0.0", "", "",
-		"default@no-ip.com", "also\\nmalicious.example.net",
+		"attacker.example.com\nroute 10.0.0.0 255.0.0.0", "", "",
+		"default@no-ip.com", "also\nmalicious.example.net",
 		result, sizeof(result)) == 0);
-	assert(result[0] == '\\0');
+	assert(result[0] == '\0');
 }
 
 static void
