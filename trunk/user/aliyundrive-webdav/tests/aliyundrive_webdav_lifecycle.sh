@@ -38,6 +38,7 @@ TEST_SIGNAL_LOG="$TEST_DIR/signals.log"
 TEST_ALLOW_SECOND_PID=0
 TEST_SECOND_EXE_IDENTITY_MODE=impostor
 TEST_UNREADABLE_UID_PID=
+TEST_PROC_APPEAR_MARKER="$TEST_DIR/proc-appearance-created"
 : > "$TEST_SIGNAL_LOG"
 export TEST_ARG_LOG TEST_ENV_LOG
 
@@ -206,12 +207,15 @@ stat() {
     fi
     ald_test_process_uid_mode=$TEST_PROCESS_UID_MODE
     if [ "$3" = "$ALD_PROC_ROOT/12345" ] &&
-       [ "${TEST_PROC_APPEAR_MODE:-}" = "after-enumeration" ]; then
-      # This callback runs after the shell expanded the first scan's /proc
-      # glob. The new process must be found by the second complete scan.
+       [ "${TEST_PROC_APPEAR_MODE:-}" = "after-enumeration" ] &&
+       [ ! -e "$TEST_PROC_APPEAR_MARKER" ]; then
+      # stat runs in command substitution, so persist this one-shot injection
+      # with a file rather than a shell variable in the subshell.
+      # The callback runs after the first scan's glob has expanded; the new
+      # process must be found by the second complete snapshot.
+      (umask 077; : > "$TEST_PROC_APPEAR_MARKER") || return 1
       mkdir -p "$ALD_PROC_ROOT/45678" || return 1
       printf '%s\n' '45678 (aliyundrive-webdav) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 789' > "$ALD_PROC_ROOT/45678/stat" || return 1
-      TEST_PROC_APPEAR_MODE=done
     fi
     if [ "$3" = "$ALD_PROC_ROOT/12345" ]; then
       case "$TEST_PRIMARY_PROCESS_UID_MODE" in
@@ -624,13 +628,14 @@ echo "AliyunDrive procfs kernel-thread/zombie inventory regression: PASS"
 # must catch it rather than allowing a duplicate start or false successful stop.
 TEST_EXE_IDENTITY_MODE=impostor
 TEST_SECOND_EXE_IDENTITY_MODE=impostor
+rm -f "$TEST_PROC_APPEAR_MARKER"
 TEST_PROC_APPEAR_MODE=after-enumeration
 TEST_PIDOF_MODE=false-negative
 if ald_process_state; then
   :
 else
   TEST_STATE_STATUS=$?
-  echo "FAIL: second procfs scan missed a daemon published after the first enumeration (status=$TEST_STATE_STATUS root=$ALD_PROC_ROOT dir=${ald_proc_dir-} pid=${ald_proc_pid-} entries=${ald_proc_scan_entries-} identities=${ald_proc_exe_identities-} verified=${ald_proc_verified_identities-} expected_uid=${ald_proc_expected_uid-} actual_uid=${ald_proc_actual_uid-} exe=${ald_proc_actual_exe-} start=${ald_proc_first_starttime-} test_uid_mode=${TEST_PROCESS_UID_MODE-} appear_mode=${TEST_PROC_APPEAR_MODE-})" >&2
+  echo "FAIL: second procfs scan missed a daemon published after the first enumeration (status=$TEST_STATE_STATUS)" >&2
   exit 1
 fi
 [ "$ald_process_pids" = "45678:789" ] || {
@@ -640,6 +645,7 @@ fi
 echo "AliyunDrive confirmed-absence double procfs scan race regression: PASS"
 rm -rf "$TEST_PROC_ROOT/45678"
 TEST_PROC_APPEAR_MODE=
+rm -f "$TEST_PROC_APPEAR_MARKER"
 TEST_EXE_IDENTITY_MODE=valid
 TEST_SECOND_EXE_IDENTITY_MODE=impostor
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
