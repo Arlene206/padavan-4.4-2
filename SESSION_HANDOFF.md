@@ -5,11 +5,14 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`; default branch: `main`.
-- Main immediately before this transactional 802.1X reload fix: `aea0bf27d755ccd9c412ccbeb7f82aec9afa8d1a`. It contains the corrected VPN source checker and the PPP rollback-grace forward declaration in `vpn_client.c`.
-- Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update or force-push it.
-- This session created the following atomic commits on main: `3b39e8f991c86950845ebcc1772d82b342fc8d3d`, `03b0ad45bf270dece63cb45d128067321e36d4c7`, `df472da615b5abf8ef2f9aa91074bb3b4f6ef77d`, `d2fa178df32564a5dac9fcbec5df9d0b9f94c5e0`, `355605d80c1aa2198ec1ab79178627397b1163fd`, `0b364255830018454e4723dd13fc49b25b98c0c3`, `d4230f8d08f19370c09aae6eb8f13f63dca36e36`, `19f4deb29dde101601040e670a7b399c76927071`, `1e863b061faf15cbe45ba8019c42998399ca313b`, `67e57b36a73daab557ee95d1210ef64d8543a274`, `bab1394b07f518751e1943eb9679749e0beeb46b`, `5a57f22211073316c6ddf979681a38a9ba3518e5`, `ecf2caf1c5f6cb2a52f200c72b31aeeff3c99a04`, and `42329195f3e04f049987da5b564e0c3adcc8fa21`, `4103d762527d82d648ba0a5b9f5c464f05481749`, and `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
-- Concurrent commits also landed on main, including wireless restart rollback source/contract work; always re-read main before the next write.
+- Repository: `Arlene206/padavan-4.4-2`; branch: `main`.
+- Current exact parent for the checker correction: `86c8c40c829325572c72a5a32ecddb143dc06100`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
+- This conversation's VPN PPP prototype source SHA `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` has XY-C1 Build + TRX verify + artifact upload PASS. This validates only that SHA.
+- RADIUS transactional source SHA `244b7d285e1412d4962629e69b74206be1e05688`: both signal-driven and driver-internal reload paths use the shared rollback helper. XY-C1 run `51863924028`, job `160345055563`, remained at Build XY-C1 IN_PROGRESS at the latest poll; TRX and artifact pending.
+- Exact 802.1X umbrella run on `86c8c40` passed the transactional RADIUS unit test and signal/FD_SET regression, then failed at stale source extraction of the earlier function prototype. This commit corrects it by selecting the actual implementation definition.
+- L3 for RADIUS remains NOT VERIFIED until Build, TRX and artifact PASS on one identical production-source SHA. L4 physical-router validation remains NOT VERIFIED.
+
 ## Completed implementation in this session
 
 ### MiniUPnP late-daemon rollback grace — main `2a4546749447f2baaf793811d35c81627da56f22`
@@ -156,10 +159,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Check the exact push Actions for this main SHA. The 802.1X workflow must pass the full regression suite and complete all source contracts without the removed global call-count assumption.
-2. Continue XY-C1 run `51863924028` for production source SHA `244b7d2`; require Build, TRX verification and artifact upload PASS on that exact SHA. Investigate the first compiler or TRX failure if necessary.
-3. Once both 802.1X reload entry points pass exact-head CI and the production build, move on to a different caller-backed P1 RC/PID 1 startup-result propagation task.
-4. L3 requires Build + TRX + artifact on one SHA; L4 remains NOT VERIFIED until physical-router testing is recorded.
+1. Check exact push Actions for the resulting main SHA. Confirm `rtdot1x-eloop-safety` completes the transactional RADIUS source contract using the real wrapper definition, not the forward declaration.
+2. Continue XY-C1 run `51863924028` for source SHA `244b7d2`; require Build + TRX verification + artifact upload all PASS on that exact SHA.
+3. After 802.1X exact-head checks are green, continue the concrete PID 1 synchronous recovery-shell wait/backoff defect: `run_shell()` currently discards failures from `init_sync_recovery_shell_wait_backoff()` and immediately continues WNOHANG polling, contradicting the helper's bounded-failure intent. Preserve child reaping and add a tested blocking-wait fallback.
+4. L3 requires Build + TRX + artifact on one SHA; L4 remains NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint

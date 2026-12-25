@@ -840,7 +840,8 @@ print("PASS: EAP responses, Logoff and ASF notifications require an existing sta
 
 
 AUTH_RELOAD_HANDLER = body(RTO, "static void Handle_usr1(")
-AUTH_RELOAD_WRAPPER = body(RTO, "static int\nauth_reload_configuration(")
+reload_wrapper_start = RTO.rindex("static int\nauth_reload_configuration(")
+AUTH_RELOAD_WRAPPER = body(RTO[reload_wrapper_start:], "static int\nauth_reload_configuration(")
 assert '#include "auth_config_reload_policy.h"' in RTO
 assert "auth_config_reload_with_rollback(" in AUTH_RELOAD_WRAPPER
 assert "AUTH_CONFIG_RELOAD_PREVIOUS_RESTORED" in AUTH_RELOAD_WRAPPER

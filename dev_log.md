@@ -1,3 +1,9 @@
+## 2026-12-25 — Extract the 802.1X reload implementation instead of its prototype
+
+- Exact Actions on main `86c8c40c829325572c72a5a32ecddb143dc06100`: the RADIUS transaction regression and deferred-signal/FD-set regressions passed; the source checker failed at `AUTH_RELOAD_WRAPPER` because it selected the earlier forward declaration of `auth_reload_configuration()` and then extracted the wrong brace block. The actual definition is later in `rtdot1x.c` and invokes `auth_config_reload_with_rollback()`.
+- Replaced first-occurrence extraction with `RTO.rindex()` so the contract inspects the implementation body. This is checker-only; runtime RADIUS reload logic and tests are unchanged.
+- The XY-C1 source build on `244b7d285e1412d4962629e69b74206be1e05688` remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are pending. This build SHA includes both transactional reload entry points. L3 remains unverified until all three steps pass on that exact SHA; L4 remains NOT VERIFIED.
+
 ## 2026-12-26 — Remove obsolete global RADIUS teardown call-count assertion
 
 - Exact Actions for checker follow-up `863d3e88699943b26e80e3e6ad7605e6cc2ef275`: all GNU89/Werror/ASan/UBSan tests passed, and the source checker passed its deferred-signal/FD_SET and RADIUS UDP prefix contracts. It then failed only on a leftover global count assertion requiring exactly three direct `Radius_client_clear(rtapd)` occurrences.
