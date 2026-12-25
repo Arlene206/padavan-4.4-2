@@ -359,11 +359,16 @@ manual_positions = [match.start() for match in manual_matches]
 require(len(manual_positions) == 2,
         "both RAS and regular PPP paths must use checked PPPoE manual-mode reads")
 for position, match in zip(manual_positions, manual_matches):
-    failure = wan_start[position + len(match.group(0)):position + len(match.group(0)) + 600]
-    require("if (nvram_status != 0)" in failure and
-            "restore_wan_after_firewall_failure" in failure and
-            "continue;" in failure,
-            "PPPoE manual-mode read failure must restore WAN and skip PPP activation")
+    failure_start = wan_start.find(
+        "if (nvram_status != 0)", position + len(match.group(0))
+    )
+    failure_end = wan_start.find("continue;", failure_start)
+    require(failure_start >= 0 and failure_end >= 0,
+            "PPPoE manual-mode read failure branch must terminate with continue")
+    failure = wan_start[failure_start:failure_end + len("continue;")]
+    require("restore_wan_after_firewall_failure" in failure,
+            "PPPoE manual-mode read failure must restore WAN")
+
 assert 'get_wan_unit_value_int(unit, "pppoe_man")' not in wan_start
 idle_match = re.search(r'nvram_status\s*=\s*get_wan_unit_value_int_status\s*\(\s*unit,\s*"pppoe_idletime",\s*&i_demand\s*\)\s*;', wan_start)
 require(idle_match is not None,

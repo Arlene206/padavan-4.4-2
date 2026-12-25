@@ -1,3 +1,8 @@
+## 2026-12-25 — Expand PPPoE manual-mode checker to the complete failure branch
+
+- Exact-head WAN route regression run `51815051949` on `d28183aa3add19ea0370a20f01976090298bfcd7` compiled and ran the PPPoE policy regression successfully. Its existing WAN DNS checker failed because it inspected only the next fixed 600 characters after the PPPoE NVRAM read; the new validation call shifted the existing restore/continue statements beyond that arbitrary window.
+- Reworked that checker to locate the following `if (nvram_status != 0)` branch and its terminating `continue;`, then verify WAN restoration inside the full branch. Production source and the new policy test are unchanged. Exact-SHA rerun is pending.
+
 ## 2026-12-25 — Reject unsupported PPPoE manual-mode selectors
 
 - Found a caller-backed WAN startup defect in both regular PPP and USB RAS setup: `pppoe_man` was read as an arbitrary integer, but only modes 0, 1 and 2 are implemented. For PPPoE values outside that set, both branches skipped `launch_wanx()` while continuing toward PPP/RAS launch and could report a successful physical-underlay stage.
