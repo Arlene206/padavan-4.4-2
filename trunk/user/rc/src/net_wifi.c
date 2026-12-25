@@ -3106,6 +3106,77 @@ wireless_restart_restore_band(int is_5g, int radio_on)
     return wireless_restart_rollback_status(status, isolation_status);
 }
 
+typedef struct wireless_restart_stop_failure_context {
+    int is_5g;
+    int radio_on;
+} wireless_restart_stop_failure_context_t;
+
+static int
+wireless_restart_stop_failure_restore_band(void *opaque)
+{
+    wireless_restart_stop_failure_context_t *context =
+        (wireless_restart_stop_failure_context_t *)opaque;
+
+    return wireless_restart_restore_band(context->is_5g, context->radio_on);
+}
+
+static int
+wireless_restart_stop_failure_stop_band(void *opaque)
+{
+    wireless_restart_stop_failure_context_t *context =
+        (wireless_restart_stop_failure_context_t *)opaque;
+
+    return context->is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
+}
+
+static void
+wireless_restart_stop_failure_fail_closed(void *opaque, int status)
+{
+    wireless_restart_stop_failure_context_t *context =
+        (wireless_restart_stop_failure_context_t *)opaque;
+    int retry_status;
+
+    /*
+     * The first complete shutdown was not confirmed. Retry all VIFs once,
+     * then reapply the shared guest-isolation fail-closed policy regardless
+     * of the retry result.
+     */
+    retry_status = context->is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
+    if (retry_status != 0)
+        logmessage(LOGNAME,
+                   "%s wireless stop rollback fail-closed retry remains incomplete (restore_status=%d, retry_status=%d)",
+                   context->is_5g ? "5GHz" : "2.4GHz", status, retry_status);
+
+    (void)wireless_guest_restart_fail_closed_with_context(
+        "wireless stop rollback cleanup",
+        "wireless stop rollback fail-closed recovery",
+        status);
+}
+
+static int
+wireless_restart_recover_after_stop_failure(int is_5g, int radio_on)
+{
+    static const wireless_restart_restore_failure_ops_t operations = {
+        wireless_restart_stop_failure_restore_band,
+        wireless_restart_stop_failure_stop_band,
+        wireless_restart_stop_failure_fail_closed
+    };
+    wireless_restart_stop_failure_context_t context;
+    int cleanup_status = 0;
+    int status;
+
+    context.is_5g = !!is_5g;
+    context.radio_on = !!radio_on;
+    status = wireless_restart_restore_after_stop_failure(
+        &operations, &context, &cleanup_status);
+    if (cleanup_status != 0)
+        logmessage(LOGNAME,
+                   "%s wireless stop rollback cleanup failed (restore_status=%d, cleanup_status=%d)",
+                   context.is_5g ? "5GHz" : "2.4GHz", status, cleanup_status);
+
+    return status;
+}
+
 static void
 wireless_restart_reconcile_apcli_wan(int primary_is_5g, int primary_radio_on,
                                      int peer_restarted, int peer_radio_on,
@@ -3293,7 +3364,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #endif
 	if (stop_wifi_all_wl() < 0) {
 		logmessage(LOGNAME, "5GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
-		rollback_status = wireless_restart_restore_band(1, radio_on);
+		rollback_status = wireless_restart_recover_after_stop_failure(1, radio_on);
 		wireless_restart_reconcile_apcli_wan(1, radio_on, 0, 0, rollback_status, 0);
 		(void)rollback_status;
 		return -EIO;
@@ -3302,8 +3373,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	if (need_reload_conf) {
 		if (stop_wifi_all_rt() < 0) {
 			logmessage(LOGNAME, "dual-band wireless restart aborted: 2.4GHz interfaces did not all stop; restoring both radios");
-			rollback_status = wireless_restart_restore_band(1, radio_on);
-			rollback_peer_status = wireless_restart_restore_band(0, rt_radio_on);
+			rollback_status = wireless_restart_recover_after_stop_failure(1, radio_on);
+			rollback_peer_status = wireless_restart_recover_after_stop_failure(0, rt_radio_on);
 			wireless_restart_reconcile_apcli_wan(
 				1, radio_on, need_reload_conf, rt_radio_on,
 				rollback_status, rollback_peer_status);
@@ -3562,7 +3633,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #endif
 	if (stop_wifi_all_rt() < 0) {
 		logmessage(LOGNAME, "2.4GHz wireless restart aborted: previous interfaces did not all stop; restoring them");
-		rollback_status = wireless_restart_restore_band(0, radio_on);
+		rollback_status = wireless_restart_recover_after_stop_failure(0, radio_on);
 		wireless_restart_reconcile_apcli_wan(0, radio_on, 0, 0, rollback_status, 0);
 		(void)rollback_status;
 		return -EIO;
@@ -3571,8 +3642,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	if (need_reload_conf) {
 		if (stop_wifi_all_wl() < 0) {
 			logmessage(LOGNAME, "dual-band wireless restart aborted: 5GHz interfaces did not all stop; restoring both radios");
-			rollback_status = wireless_restart_restore_band(0, radio_on);
-			rollback_peer_status = wireless_restart_restore_band(1, wl_radio_on);
+			rollback_status = wireless_restart_recover_after_stop_failure(0, radio_on);
+			rollback_peer_status = wireless_restart_recover_after_stop_failure(1, wl_radio_on);
 			wireless_restart_reconcile_apcli_wan(
 				0, radio_on, need_reload_conf, wl_radio_on,
 				rollback_status, rollback_peer_status);

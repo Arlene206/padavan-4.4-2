@@ -162,6 +162,45 @@ wireless_restart_rollback_status(int first_status, int later_status)
     return first_status != 0 ? first_status : later_status;
 }
 
+typedef int (*wireless_restart_restore_failure_step)(void *context);
+typedef void (*wireless_restart_restore_failure_cleanup_step)(
+    void *context, int status);
+
+typedef struct wireless_restart_restore_failure_ops {
+    wireless_restart_restore_failure_step restore_band;
+    wireless_restart_restore_failure_step stop_band;
+    wireless_restart_restore_failure_cleanup_step fail_closed;
+} wireless_restart_restore_failure_ops_t;
+
+/*
+ * A stop failure can leave a radio partially shut down. If restoring every
+ * interface and its shared isolation policy is not successful, stop the
+ * entire band again instead of returning a partially reactivated radio.
+ * Keep the restore error primary; escalate only an unconfirmed cleanup.
+ */
+static inline int
+wireless_restart_restore_after_stop_failure(
+    const wireless_restart_restore_failure_ops_t *operations,
+    void *context, int *cleanup_status)
+{
+    int restore_status;
+
+    if (!operations || !operations->restore_band || !operations->stop_band ||
+        !operations->fail_closed || !cleanup_status)
+        return -EINVAL;
+
+    *cleanup_status = 0;
+    restore_status = operations->restore_band(context);
+    if (restore_status == 0)
+        return 0;
+
+    *cleanup_status = operations->stop_band(context);
+    if (*cleanup_status != 0)
+        operations->fail_closed(context, *cleanup_status);
+
+    return wireless_restart_rollback_status(restore_status, *cleanup_status);
+}
+
 typedef int (*wireless_restart_peer_restore_step)(void *context);
 typedef void (*wireless_restart_peer_fail_closed_step)(
     void *context, int status);
