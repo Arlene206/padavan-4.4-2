@@ -6,7 +6,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; default branch: `main`.
-- Main immediately before this handoff checkpoint: `6ad95118ee5695a7644fe54fa55748ab39e62352`.
+- Main immediately before this handoff checkpoint: `e8bca3de1d97d0ccac900050bb3bf709bd8d82f5`.
 - Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update or force-push it.
 - This session created the following atomic commits on main: `3b39e8f991c86950845ebcc1772d82b342fc8d3d`, `03b0ad45bf270dece63cb45d128067321e36d4c7`, `df472da615b5abf8ef2f9aa91074bb3b4f6ef77d`, `d2fa178df32564a5dac9fcbec5df9d0b9f94c5e0`, `355605d80c1aa2198ec1ab79178627397b1163fd`, `0b364255830018454e4723dd13fc49b25b98c0c3`, `d4230f8d08f19370c09aae6eb8f13f63dca36e36`, `19f4deb29dde101601040e670a7b399c76927071`, `1e863b061faf15cbe45ba8019c42998399ca313b`, `67e57b36a73daab557ee95d1210ef64d8543a274`, `bab1394b07f518751e1943eb9679749e0beeb46b`, `5a57f22211073316c6ddf979681a38a9ba3518e5`, `ecf2caf1c5f6cb2a52f200c72b31aeeff3c99a04`, and `42329195f3e04f049987da5b564e0c3adcc8fa21`.
 - Concurrent commits also landed on main, including wireless restart rollback source/contract work; always re-read main before the next write.
@@ -30,10 +30,21 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 - Tests: `wireless_restart_policy.h` adds the restore/stop/fail-closed and first-stop/retry status policies; `tests/wireless_restart_policy.c` covers successful restoration, failed restore with confirmed full stop, failed full stop escalation, invalid callback tables, retry success, and retry failure with first-error preservation.
 - Workflow follow-ups corrected only stale source-contract expectations after the implementation changed the cleanup call sites: `ad095fd737f8821c33055ca05f0cefde27ae4660`, `b6acc09e861fcf60f229a7f9b7f89eaaff1ee7f3`, `2a523823f7756a89e887279f385b827c94009fa1`, and `6e1fca5dcf606429d4966b2b250ad11e8d27a7b7`. No production source was changed by these contract-only descendants.
 
+### 2026-12-25 additional implementation slices
+
+- `66e834069ded19d6c40c9eada905577155d82d98` exports the existing full-band wireless stop-retry helper and applies it to both 5GHz and 2.4GHz 802.1X startup rollback paths in `start_services_once()`. Boot rollback therefore receives the same retry behavior already used by `restart_wifi_wl/rt()`; one successful retry confirms shutdown, while two failed stops preserve the first cleanup error and retain the existing fatal-startup gate. The public prototype is in `rc.h`.
+- `wireless_restart_policy.c` now composes the retry status with `wireless_auth_start_rollback_status()` in regression coverage, including retry-success, retry-failure, and authenticator-stop-error priority. `.github/workflows/wireless-restart-marker.yml` watches `services.c` and `rc.h` and checks the boot call sites. A workflow-only follow-up corrected the checker to match the exported function signature.
+- WAN6 reset test coverage was extended for transaction-begin failure (no field reads or close call; output remains zeroed) and native DHCPv6 manual DNS in the unified reset snapshot. The runtime reset snapshot still reads service mode, 6rd mode, DNS mode, address fields, relay data and resolver tuple within a single checked NVRAM generation.
+- Earlier completed source slices remain: wireless stop-failure compensation `5df1a9c4cc44d03e336d25c2818a0c32e1ba9e41`; wireless startup full-band retry `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e`; PID1 synchronous shell wait pacing/tracking `c51cb5a91eae1b632ae8176b38e902b010ec4b0b` and `81a2eabb094eb7df75324cc14433c2e9c5739dfd`; WAN6 DNS mode+tuple snapshot `4d41563b1469b55b69bc5c88607228e4fb8cac9b`; and unified WAN6 reset snapshot `7309ec718adb659b7a2e66b126598e4b91bc1a2c`.
+
 ## Active task
-- Wireless restart recovery has source and regression coverage in the current main history. The earlier `wireless-radio-state.yml` and `wireless-restart-marker.yml` failures were traced to stale source-contract assertions; follow-up contract changes landed on main. The last observed checks for the wireless-radio and restart-marker workflows were PASS on the subsequent head. The XY-C1 firmware build was still PENDING at the last detailed poll; do not wait idle—poll the exact current SHA and continue independent work.
-- WAN6 source fixes now take service type plus related DHCP/DNS mode flags from one checked NVRAM transaction in the affected callback/startup/static-mode paths. An additional consistency gap remains: `build_dns6_value()` decides DNS static/dynamic mode, then obtains DNS server values in a separate transaction; `reset_wan6_vars_status()` also collects multiple related fields across separate reads. Next implementation slice should make the DNS mode and DNS server tuple one transaction, add race/error regression tests, then evaluate the reset snapshot separately.
-- AliyunDrive procfs race regression was made deterministic with a one-shot marker file, replacing a shell-variable guard that did not persist through command substitution.
+
+The next bounded task is exact-SHA verification of the latest wireless boot-rollback and WAN6 regression slices, then a distinct caller-backed P1 service/process lifecycle review:
+- Poll the current pre-handoff main Actions listed under Exact-SHA verification. The latest boot-rollback change touches production source and must not be treated as built until its exact SHA has completed the relevant wireless regression and production cross-build checks.
+- Confirm the WAN6 DNS/reset C regression and source-contract workflows on the latest test SHA. Diagnose any failure by reading its failing job log; correct stale checkers separately from production C failures.
+- Continue with a separate P1 RC/service-start or process-lifecycle defect supported by a concrete caller and regression case. The completed wireless rollback, PID1 wait, and WAN6 snapshot slices above are closed unless new reproducible evidence appears.
+- Keep main-only atomic Git tree commits with expected-SHA non-force ref updates. Protected backup remains read-only.
+
 ## Exact-SHA verification
 
 ### Current wireless rollback source and checker lineage
@@ -63,17 +74,12 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 - XY-C1 run `51839609997` completed SUCCESS as a host-only validation. The firmware build, TRX verification and artifact upload steps were SKIPPED because this workflow-only follow-up commit contained no production firmware input change; do not count this as an L3 build.
 
 ## Verification boundary
-Known verified results:
-- AliyunDrive lifecycle/process identity regression for `03b0ad45bf270dece63cb45d128067321e36d4c7`: PASS (workflow run `51842164584`).
-- Process inventory regression after the deterministic procfs race test: PASS (workflow run `51842347946`).
-- WAN IPv6 checked-read and DHCPv6 configuration durability checks after the startup-launcher source change: PASS (runs `51844390400` and `51844390539`).
-- Wireless radio/restart-marker contract checks passed on the later main head following the stale-checker fixes; re-check current SHA because concurrent pushes may have triggered new runs.
-- Earlier failures were real: the first deterministic procfs race instrumentation exposed a callback subshell-state issue; initial WAN6 commits exposed stale test source matchers; initial wireless runs exposed stale expected helper names/order. These were corrected in follow-up commits; do not label those earlier failed SHAs PASS.
-- Current main SHA `6ad95118ee5695a7644fe54fa55748ab39e62352` Actions snapshot:
-- AI handoff documentation contract: completed / success (run 51847065723)
-- Combined status snapshot:
-- No combined status contexts were returned for this SHA.
-- No firmware build artifact is claimed here. Any workflow still `queued` or `in_progress` remains PENDING.
+
+- The production-source wireless rollback slice `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e` has exact DBDC (MT7615 + MT7915) and XY-C1 cross-build/TRX/artifact PASS records listed above. These firmware results do not apply to later production changes.
+- The PID1 and previous wireless restart regression PASS records are exact-run references, not proof that the newest boot-startup retry commit has completed CI.
+- The WAN6 reset source has transaction-generation, partial-read, close-failure, begin-failure, and native DHCPv6 manual DNS regression cases. The latest test commit Actions must be checked before marking this slice complete.
+- Do not claim a firmware build for the newest boot rollback changes until the exact latest SHA has a successful production build job. No physical router validation was performed; L4 remains NOT VERIFIED.
+
 ## Production firmware and hardware evidence
 
 - IPTV bridge-preflight production fix is `d957446ed3c2304c0b473d81758d887ab48386e7`. XY-C1 validation run `51837250359` completed SUCCESS with Build, TRX verification and artifact upload all successful. Artifact `17869146140` is 13,030,210 bytes.
@@ -81,9 +87,16 @@ Known verified results:
 - Physical-router L4 validation remains NOT VERIFIED. The GitHub Actions policy tests and build jobs are not a substitute for a physical-router test.
 
 ## Exact first action for the next GPT
-1. Fetch `refs/heads/main` again and query push-triggered Actions for that exact SHA; inspect any failed job log and do not assume the prior SHA result transfers.
-2. Continue the concrete WAN6 DNS race fix: snapshot `ip6_service`, native DHCPv6 `ip6_dns_auto`, and `ip6_dns1..3` in one NVRAM transaction for `build_dns6_value()`; add a fake-NVRAM generation-flip regression plus begin/read/end failure coverage; update the exact source-contract checker; commit as one complete tree and check Actions for that commit SHA.
-3. Only after the DNS slice is verified, assess and address the multi-field generation gap in `reset_wan6_vars_status()`.
+
+1. Fetch the live main ref. Do not repeat startup recovery or inspect the protected backup again unless drift evidence appears.
+2. Poll the current-main and WAN6/boot-rollback exact-SHA Actions listed above. Inspect failing job logs and distinguish production compile/test failures from source-contract checker failures.
+3. Complete the production cross-build for the newest wireless boot-rollback source SHA; the earlier `d51cbd3...` DBDC and XY-C1 PASS results predate this latest change.
+4. Continue one distinct P1 RC/service/process lifecycle defect from the roadmap only after current CI failures are resolved. Implement source, regression, then atomic commit.
+5. Keep physical-router L4 marked NOT VERIFIED until tested on hardware.
+
 ## Mandatory handoff checkpoint
 
 At every future handoff, inspect the live repository state and compare it with this file. The checkpoint is mandatory; a document edit is conditional. If the next action and all checkpoint facts remain accurate, do not create a documentation-only commit.
+
+
+Protected backup branch HEAD: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify this branch.
