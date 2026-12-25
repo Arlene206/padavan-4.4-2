@@ -1,3 +1,8 @@
+## 2026-12-25 — Update PPPoE semantic ordering check for LAN ingress gate
+
+- WAN route operation run `51798426657` on `088cd4b177d7ae233eeaf19e0b58001f474fd891` passed the PPPoE shell regression and the preceding WAN route/PPP lifecycle checks, then failed in `scripts/check_pppoe_mwan_status.py` line 240 because its source-order assertion still searched for the old classifier prefix `PREROUTING -m comment`. The production rule now correctly emits `PREROUTING -i br0 -m comment`.
+- Updated the semantic checker to anchor the order assertion to the LAN-bridge-scoped first classifier, while retaining the private route → fwmark rule → classifier ordering check. Runtime PPPoE and WAN DHCP tests passed on the same SHA; the WAN route workflow's source checker must rerun on the updated checker SHA.
+
 ## 2026-12-25 — Normalize captured-status tokens in modem source checker
 
 - Firewall Startup Stability run `51798318010` on `bc7ec9d59e1daf8d2d782a8a9443f23acef2ea09` passed the corrected workflow notification-function split and ran the shared modem/WAN source checker. It then failed because the new checker compacted the C branch whitespace but its required declaration token still included a space after `int`; the source contains `int nat_module_status = ...`, which compacts to `intnat_module_status=...`.

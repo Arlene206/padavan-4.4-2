@@ -237,7 +237,7 @@ require(
     and "mwan_rollback_new_policy()" in DETECT
     and DETECT.index('mwan_run_checked ip route replace default via')
         < DETECT.index('mwan_run_checked ip rule add')
-        < DETECT.index('mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr"')
+        < DETECT.index('mwan_run iptables -t mangle -A PREROUTING -i br0 -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr"')
     and "if [ \"$MWAN_STATUS\" -ne 0 ]; then" in DETECT
     and "PPPoE-MWAN private route-table failure rolls back before publishing marks or main default: PASS" in DETECT_TEST
     and "PPPoE-MWAN fwmark-rule failure removes orphan tables and blocks partial policy: PASS" in DETECT_TEST
