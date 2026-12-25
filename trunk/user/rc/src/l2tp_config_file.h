@@ -22,6 +22,9 @@ typedef int (*l2tp_config_file_writer_fn)(FILE *fp, void *context);
  * mode 0777: an unprivileged process could plant l2tp.conf as a symlink
  * before the privileged writer opens it. Reject symlinks and foreign owners,
  * and repair permissions through the opened directory descriptor.
+ *
+ * The generated LAC sections include the WAN/VPN PPP account name. Keep the
+ * published file owner-only; xl2tpd is started by the privileged rc process.
  */
 static inline int
 l2tp_config_directory_prepare(const char *directory)
@@ -146,7 +149,7 @@ l2tp_config_file_publish(const char *directory, const char *filename,
 		saved_errno = errno ? errno : EIO;
 		goto failed_with_errno;
 	}
-	if (fchmod(fileno(fp), 0644) != 0) {
+	if (fchmod(fileno(fp), S_IRUSR | S_IWUSR) != 0) {
 		saved_errno = errno ? errno : EIO;
 		goto failed_with_errno;
 	}

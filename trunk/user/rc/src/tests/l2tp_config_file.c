@@ -155,7 +155,7 @@ test_file_symlink_is_replaced_without_touching_target(const char *directory,
 				     write_text, (void *)"new configuration") != 0)
 		return -1;
 	if (lstat(config, &st) != 0 || !S_ISREG(st.st_mode) ||
-	    st.st_nlink != 1 || (st.st_mode & 0777) != 0644)
+	    st.st_nlink != 1 || (st.st_mode & 0777) != 0600)
 		return -1;
 	if (read_path(target, content, sizeof(content)) != 0 ||
 	    strcmp(content, "sentinel must survive") != 0)
