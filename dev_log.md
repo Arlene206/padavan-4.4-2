@@ -1,3 +1,8 @@
+## 2026-12-25 — Order nested CLI status contract by outer return assignment
+
+- Static review of checker commit `72bae050851cdbed563e8b981831468d7fe5241f` found the new order assertion mistakenly placed the inner listener-refresh call before its enclosing `ret = rc_first_service_start_status(` expression. In C source the outer assignment necessarily appears first; the separate compact assertion already verifies the nested argument structure.
+- Corrected the order check to enforce firewall invocation → mode read → combined return assignment, retaining the nested-expression tokens separately. Await exact-head Firewall, XY-C1 and Process Actions after this checker-only fix.
+
 ## 2026-12-25 — Use the shared whitespace normalizer for CLI firewall contract
 
 - Before another Actions run, review of the checker-only commit `22d2d96fe3d6cca1c382c82ce4e45f561d84c44c` caught an over-escaped regular expression in its new normalization line. Replaced it with the checker's existing `compact()` helper and explicit assertions for the nested first-error expression.
