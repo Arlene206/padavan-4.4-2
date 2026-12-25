@@ -1,3 +1,9 @@
+## 2026-12-25 — Align RC firmware-restore and SSH source contracts with guarded service startup
+
+- Exact-head Actions exposed two stale source contracts after the RC service-start refactor at `c43b1ac81ad945239aa407efd512a0ae4df5e77f`. XY-C1 Firmware Validation run `51795811455` passed its preceding host regressions but its firmware-update checker still required the old direct `system()` launch for AliyunDrive WebDAV. Process inventory/lifecycle run `51795811115` passed its preceding checks but its SSH checker did not account for the newly added protected-listener authorization gate before process inventory.
+- Updated the firmware-restore checker to require the compile-time `APP_ALDRIVER` gate and reuse of `start_aldriver()`, preserving the checked NVRAM/firewall-aware service entry point and final readiness check. Updated the SSH checker to pin the protected-listener gate before process inventory, and to distinguish that early gate return from the later launcher-result check. No production source was altered in this checker-only repair.
+- The failures are checker/source-contract mismatches, not failed runtime tests. Exact-head reruns are required; the XY-C1 firmware build was skipped after its pre-build checker failure. Wireless DBDC run `51795811456` was still pending at this checkpoint.
+
 ## 2026-12-25 — Add the mandatory pre-context-exhaustion handoff instruction
 
 - Exact AI handoff run `51794147089` on `53b8569b5f0f79ae6fc900b689888d0e44216434` passed the `one atomic main commit` assertion, then failed the next cross-session contract assertion because `SESSION_HANDOFF.md` did not contain the literal `Before context exhaustion`.

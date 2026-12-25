@@ -157,6 +157,9 @@ assert "test_restart_initial_inventory_gates_name_based_stop();" in TEST
 assert "test_detached_start_requires_running_child();" in TEST
 
 assert "if (sshd_mode != 1 && sshd_mode != 2)" in start
+assert 'start_status = services_protected_listener_start_status("SSH");' in start
+assert "if (start_status != 0)" in start
+assert "return start_status;" in start
 assert "sshd_process_name_for_mode(sshd_mode)" in start
 assert "if (!process_name)" in start
 assert "state = sshd_process_states_read(&scan_error," in start
@@ -185,8 +188,10 @@ assert "errno = ETIMEDOUT;" in start
 assert 'return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);' in start
 timeout_recover = start.index('return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);')
 assert start.index("errno = ETIMEDOUT;") < timeout_recover
+launcher_start = start.index('start_status = eval("/usr/bin/sshd.sh", "start"')
 start_order = (
     start.index("if (sshd_mode != 1 && sshd_mode != 2)"),
+    start.index('start_status = services_protected_listener_start_status("SSH");'),
     start.index("sshd_process_name_for_mode(sshd_mode)"),
     start.index("state = sshd_process_states_read(&scan_error,"),
     start.index("if (state == PROCESS_PRESENCE_UNKNOWN)"),
@@ -194,8 +199,8 @@ start_order = (
     start.index("if (state == PROCESS_PRESENCE_RUNNING)"),
     start.index("stop_sshd_unlocked()"),
     start.index("state = sshd_process_presence(&scan_error);"),
-    start.index('start_status = eval("/usr/bin/sshd.sh", "start"'),
-    start.index("if (start_status != 0)"),
+    launcher_start,
+    start.index("if (start_status != 0)", launcher_start),
     start.index('service_start_probe_wait("SSH", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);'),
     start.index("for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++)"),
     start.index("state = sshd_process_states_read(&scan_error,", start.index("for (attempt")),

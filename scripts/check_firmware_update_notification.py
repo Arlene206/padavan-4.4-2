@@ -315,9 +315,13 @@ assert "firmware_update_aldriver_process_presence" in aldriver_snapshot
 assert "FIRMWARE_UPDATE_SERVICE_ALDRIVER" in aldriver_snapshot
 assert "CONFIG_FIRMWARE_INCLUDE_ALDRIVER" in cflags and "APP_ALDRIVER" in cflags
 aldriver_starter = block(rc_source, "firmware_update_start_aldriver(void)")
-assert 'system("/usr/bin/aliyundrive-webdav.sh start")' in aldriver_starter
-assert "WIFEXITED(wait_status)" in aldriver_starter
+assert "#if defined(APP_ALDRIVER)" in aldriver_starter
+assert "start_status = start_aldriver();" in aldriver_starter
+assert 'system("/usr/bin/aliyundrive-webdav.sh start")' not in aldriver_starter
+assert "if (start_status != 0)" in aldriver_starter
+assert "if (errno <= 0)" in aldriver_starter
 assert "firmware_update_aldriver_process_presence" in aldriver_starter
+assert "#else" in aldriver_starter and "#endif" in aldriver_starter
 aldriver_restore = block(rc_source, "firmware_update_restore_aldriver_service(")
 assert "firmware_update_service_should_restore" in aldriver_restore
 assert "firmware_update_service_restore_action" in aldriver_restore
