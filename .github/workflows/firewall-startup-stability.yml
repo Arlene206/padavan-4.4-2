@@ -19,6 +19,8 @@ on:
       - "trunk/user/rc/src/tests/igmpproxy_config_file.c"
       - "trunk/user/rc/src/tests/iptv_proxy_nvram_policy.c"
       - "scripts/check_iptv_nvram_status.py"
+      - "trunk/user/rc/src/net.c"
+      - "scripts/check_iptv_proxy_lifecycle_lock.py"
       - "trunk/user/rc/src/static_route_policy.h"
       - "trunk/user/rc/src/tests/static_route_policy.c"
       - "scripts/check_forwarding_control_status.py"
@@ -184,6 +186,8 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/igmpproxy-config-file"
           python3 scripts/check_iptv_nvram_status.py
           python3 -m py_compile scripts/check_iptv_nvram_status.py
+          python3 scripts/check_iptv_proxy_lifecycle_lock.py
+          python3 -m py_compile scripts/check_iptv_proxy_lifecycle_lock.py
 
       - name: Compile and run firewall lifecycle interprocess lock regression
         run: |

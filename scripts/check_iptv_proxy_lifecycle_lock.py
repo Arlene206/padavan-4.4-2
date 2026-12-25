@@ -8,6 +8,7 @@ NET = (RC / "net.c").read_text()
 SERVICES = (RC / "services.c").read_text()
 RC_H = (RC / "rc.h").read_text()
 LOCK = (RC / "iptv_proxy_lifecycle_lock.h").read_text()
+IPTV_POLICY = (RC / "iptv_proxy_nvram_policy.h").read_text()
 TEST = (RC / "tests/iptv_proxy_lifecycle_lock.c").read_text()
 RETRY = (RC / "lifecycle_lock_retry_policy.h").read_text()
 
@@ -129,17 +130,42 @@ assert "start_udpxy(IFNAME_BR)" not in SERVICES
 assert "start_xupnpd(IFNAME_BR)" not in SERVICES
 
 composite = body(NET, "start_igmpproxy_with_settings_locked(")
-for token in ("stop_igmpproxy(", "start_udpxy(", "start_xupnpd("):
+for token in ("stop_igmpproxy(", "start_udpxy(", "start_xupnpd(",
+              "stop_igmpproxy_with_viptv_locked("):
     assert token not in composite
-for token in ("stop_igmpproxy_with_viptv_locked(",
+for token in ("iptv_proxy_restart_stop_after_preflight(",
+              "iptv_proxy_stop_request_run",
               "start_udpxy_locked(wan_ifname)", "start_xupnpd_locked(wan_ifname)"):
     assert token in composite
 
+stop_adapter = body(NET, "iptv_proxy_stop_request_run(void *context)")
+assert "stop_igmpproxy_with_viptv_locked(" in stop_adapter
+assert "request->wan_ifname" in stop_adapter
+assert "request->viptv_ifname" in stop_adapter
+
+stop_policy = body(IPTV_POLICY, "iptv_proxy_restart_stop_after_preflight(")
+ordered(stop_policy, "if (bridge_readiness_status != 0)",
+        "if (!stop_operation)", "return stop_operation(context);")
+
+composite_compact = "".join(composite.split())
+ordered(composite_compact,
+        "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())",
+        "iptv_proxy_restart_stop_after_preflight(",
+        "start_udpxy_locked(wan_ifname)")
+
 restart = body(NET, "restart_iptv_locked(int is_ap_mode)")
-for token in ("stop_igmpproxy(", "start_udpxy(", "start_xupnpd(",
+restart_compact = "".join(restart.split())
+for token in ("stop_igmpproxy(", "stop_igmpproxy_locked(",
+              "start_udpxy(", "start_xupnpd(",
               "start_igmpproxy_with_settings("):
     assert token not in restart
-for token in ("stop_igmpproxy_locked(", "start_igmpproxy_with_settings_locked("):
+for token in ("iptv_proxy_restart_stop_after_preflight(",
+              "iptv_proxy_stop_request_run",
+              "start_igmpproxy_with_settings_locked("):
     assert token in restart
+ordered(restart_compact,
+        "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())",
+        "iptv_proxy_restart_stop_after_preflight(",
+        "start_udpxy_locked(IFNAME_BR)")
 
 print("IPTV proxy lifecycle serialization/source contract: PASS")
