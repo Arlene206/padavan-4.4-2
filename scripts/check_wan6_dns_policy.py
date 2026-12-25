@@ -103,3 +103,38 @@ require("test_resolver_refresh_retries_after_unchanged_dhcpv6_dns_lease" in TEST
         "unchanged DHCPv6 DNS resolver retry needs regression coverage")
 
 print("WAN IPv6 static and DHCP DNS literal validation contract: PASS")
+
+
+def extract_body(text: str, signature: str) -> str:
+    start = text.index(signature)
+    opening = text.index("{", start)
+    depth = 0
+    for position in range(opening, len(text)):
+        if text[position] == "{":
+            depth += 1
+        elif text[position] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[opening + 1:position]
+    raise AssertionError(f"unterminated function: {signature}")
+
+# The mode selector and all static DNS values are read under one transaction.
+mode_snapshot = extract_body(POLICY, "wan6_dns_config_snapshot_read_with(")
+mode_compact = "".join(mode_snapshot.split())
+assert 'get_value(context,"ip6_service",&service_value)' in mode_compact
+assert '"ip6_dns_auto"' in mode_compact
+assert 'dns_names[WAN6_DNS_CONFIG_VALUE_COUNT]' in mode_compact
+assert "wan6_startup_snapshot_read_value(" in mode_compact
+assert mode_compact.index('get_value(context,"ip6_service",&service_value)') < mode_compact.index("end_transaction(context)")
+assert "test_dns_mode_and_servers_share_one_nvram_generation" in TEST
+assert "test_automatic_dns_mode_does_not_read_static_servers" in TEST
+assert "test_dns_mode_snapshot_fails_closed_on_partial_read" in TEST
+
+dns_builder = extract_body(SOURCE, "build_dns6_value(char *dns6s, size_t dns6_size)")
+dns_builder_compact = "".join(dns_builder.split())
+assert "wan6_dns_config_snapshot_read_with(" in dns_builder_compact
+assert "is_wan_dns6_static_status(" not in dns_builder_compact
+assert "wan6_dns_copy_config_snapshot(" not in dns_builder_compact
+assert "snapshot.is_static!=1" in dns_builder_compact
+
+print("WAN IPv6 DNS mode and static resolver tuple snapshot contract: PASS")

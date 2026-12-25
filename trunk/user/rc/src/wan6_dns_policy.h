@@ -8,6 +8,8 @@
 #include <stddef.h>
 
 #include "wan_nvram_status_policy.h"
+#include "wan6_startup_snapshot_policy.h"
+#include "wan_ipv6_service_policy.h"
 
 /*
  * Static DNS fields are individual IPv6 literals, not lists or hostnames.
@@ -192,6 +194,108 @@ wan6_dns_copy_config_snapshot(
 	return rc_wan_nvram_copy_snapshot(
 		fields, WAN6_DNS_CONFIG_VALUE_COUNT, begin_transaction,
 		get_value, end_transaction, context);
+}
+
+
+struct wan6_dns_config_snapshot {
+	int is_static;
+	char servers[WAN6_DNS_CONFIG_VALUE_COUNT][INET6_ADDRSTRLEN];
+};
+
+/*
+ * DNS mode and all static resolver values must come from the same NVRAM
+ * generation. Reading ip6_service/ip6_dns_auto first and the DNS tuple in a
+ * later transaction can combine a newly selected mode with stale servers.
+ */
+static inline int
+wan6_dns_config_snapshot_read_with(
+	const char *const *service_names, unsigned int service_count,
+	int disabled_type, int first_enabled_type,
+	int native_static_type, int native_dhcp_type, int sixin4_type,
+	int six2four_type, int sixrd_type,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context,
+	struct wan6_dns_config_snapshot *snapshot)
+{
+	struct wan6_dns_config_snapshot candidate;
+	char *service_value = NULL;
+	char dns_auto_value[WAN6_STARTUP_VALUE_SIZE];
+	unsigned int i;
+	int ipv6_type = disabled_type;
+	int dns_auto_matches = 0;
+	int api_result, saved_errno, status, end_status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	memset(&candidate, 0, sizeof(candidate));
+	if (!service_names || service_count == 0 || !begin_transaction ||
+	    !get_value || !end_transaction)
+		return EINVAL;
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	errno = 0;
+	api_result = get_value(context, "ip6_service", &service_value);
+	saved_errno = errno;
+	status = ipv6_service_type_parse_status(
+		api_result, saved_errno, service_value, service_names, service_count,
+		disabled_type, first_enabled_type, &ipv6_type);
+	if (status != 0)
+		goto close_transaction;
+
+	if (ipv6_type == native_dhcp_type) {
+		status = wan6_startup_snapshot_read_value(
+			get_value, context, "ip6_dns_auto",
+			dns_auto_value, sizeof(dns_auto_value));
+		if (status != 0)
+			goto close_transaction;
+		status = rc_wan_nvram_match_status(
+			0, dns_auto_value, "1", &dns_auto_matches);
+		if (status != 0)
+			goto close_transaction;
+	}
+
+	status = wan_ipv6_service_dns_static_status(
+		0, ipv6_type, disabled_type, native_static_type, native_dhcp_type,
+		sixin4_type, six2four_type, sixrd_type, 0, dns_auto_matches,
+		&candidate.is_static);
+	if (status != 0)
+		goto close_transaction;
+
+	if (candidate.is_static == 1) {
+		static const char *const dns_names[WAN6_DNS_CONFIG_VALUE_COUNT] = {
+			"ip6_dns1", "ip6_dns2", "ip6_dns3"
+		};
+
+		for (i = 0; i < WAN6_DNS_CONFIG_VALUE_COUNT; ++i) {
+			status = wan6_startup_snapshot_read_value(
+				get_value, context, dns_names[i],
+				candidate.servers[i], sizeof(candidate.servers[i]));
+			if (status != 0)
+				goto close_transaction;
+		}
+	}
+
+close_transaction:
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+
+	if (status == 0)
+		*snapshot = candidate;
+	else
+		memset(snapshot, 0, sizeof(*snapshot));
+	return status;
 }
 
 #endif /* PADAVAN_WAN6_DNS_POLICY_H */

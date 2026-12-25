@@ -371,6 +371,192 @@ test_dhcp_dns_server_list_rejects_malformed_tokens_and_controls(void)
 		"2001:db8::53 ff02::1") == EINVAL);
 }
 
+
+#define FAKE_DNS_MODE_READS 5
+
+struct fake_dns_mode_nvram {
+	const char *names[FAKE_DNS_MODE_READS];
+	const char *values[FAKE_DNS_MODE_READS];
+	int read_fail_at;
+	int begin_error;
+	int end_error;
+	int begin_calls;
+	int read_calls;
+	int end_calls;
+	char cache_slot[WAN6_STARTUP_VALUE_SIZE];
+};
+
+static int
+fake_dns_mode_begin(void *opaque)
+{
+	struct fake_dns_mode_nvram *fake =
+		(struct fake_dns_mode_nvram *)opaque;
+
+	++fake->begin_calls;
+	if (fake->begin_error) {
+		errno = fake->begin_error;
+		return -1;
+	}
+	return 0;
+}
+
+static int
+fake_dns_mode_get(void *opaque, const char *name, char **value)
+{
+	struct fake_dns_mode_nvram *fake =
+		(struct fake_dns_mode_nvram *)opaque;
+	int index = fake->read_calls++;
+
+	assert(index < FAKE_DNS_MODE_READS);
+	assert(strcmp(name, fake->names[index]) == 0);
+	if (index == fake->read_fail_at) {
+		*value = NULL;
+		errno = EACCES;
+		return -1;
+	}
+	snprintf(fake->cache_slot, sizeof(fake->cache_slot), "%s",
+		 fake->values[index]);
+	*value = fake->cache_slot;
+	return 1;
+}
+
+static int
+fake_dns_mode_end(void *opaque)
+{
+	struct fake_dns_mode_nvram *fake =
+		(struct fake_dns_mode_nvram *)opaque;
+
+	++fake->end_calls;
+	if (fake->end_error) {
+		errno = fake->end_error;
+		return -1;
+	}
+	return 0;
+}
+
+static void
+init_fake_dns_mode(struct fake_dns_mode_nvram *fake,
+		   const char *service, const char *dns_auto)
+{
+	unsigned int i;
+
+	memset(fake, 0, sizeof(*fake));
+	fake->names[0] = "ip6_service";
+	fake->values[0] = service;
+	if (strcmp(service, "dhcp6") == 0) {
+		fake->names[1] = "ip6_dns_auto";
+		fake->values[1] = dns_auto;
+		i = 2;
+	} else {
+		i = 1;
+	}
+	fake->names[i] = "ip6_dns1";
+	fake->names[i + 1] = "ip6_dns2";
+	fake->names[i + 2] = "ip6_dns3";
+	fake->values[i] = "2001:db8::53";
+	fake->values[i + 1] = "2001:db8::54";
+	fake->values[i + 2] = "2001:db8::55";
+	fake->read_fail_at = -1;
+}
+
+static int
+read_fake_dns_mode(struct fake_dns_mode_nvram *fake,
+		   struct wan6_dns_config_snapshot *snapshot)
+{
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+
+	return wan6_dns_config_snapshot_read_with(
+		service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		0, 1, 1, 2, 3, 4, 5,
+		fake_dns_mode_begin, fake_dns_mode_get, fake_dns_mode_end,
+		fake, snapshot);
+}
+
+static void
+test_dns_mode_and_servers_share_one_nvram_generation(void)
+{
+	struct fake_dns_mode_nvram fake;
+	struct wan6_dns_config_snapshot snapshot;
+
+	init_fake_dns_mode(&fake, "dhcp6", "0");
+	assert(read_fake_dns_mode(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1);
+	assert(fake.read_calls == FAKE_DNS_MODE_READS);
+	assert(fake.end_calls == 1);
+	assert(snapshot.is_static == 1);
+	assert(strcmp(snapshot.servers[0], "2001:db8::53") == 0);
+	assert(strcmp(snapshot.servers[1], "2001:db8::54") == 0);
+	assert(strcmp(snapshot.servers[2], "2001:db8::55") == 0);
+}
+
+static void
+test_automatic_dns_mode_does_not_read_static_servers(void)
+{
+	struct fake_dns_mode_nvram fake;
+	struct wan6_dns_config_snapshot snapshot;
+
+	init_fake_dns_mode(&fake, "dhcp6", "1");
+	assert(read_fake_dns_mode(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1);
+	assert(fake.read_calls == 2);
+	assert(fake.end_calls == 1);
+	assert(snapshot.is_static == 0);
+	assert(snapshot.servers[0][0] == '\0');
+}
+
+static void
+test_non_dhcp_static_mode_reads_servers_without_auto_flag(void)
+{
+	struct fake_dns_mode_nvram fake;
+	struct wan6_dns_config_snapshot snapshot;
+
+	init_fake_dns_mode(&fake, "static", "1");
+	assert(read_fake_dns_mode(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1);
+	assert(fake.read_calls == 4);
+	assert(fake.end_calls == 1);
+	assert(snapshot.is_static == 1);
+	assert(strcmp(snapshot.servers[2], "2001:db8::55") == 0);
+}
+
+static void
+test_dns_mode_snapshot_fails_closed_on_partial_read(void)
+{
+	struct fake_dns_mode_nvram fake;
+	struct wan6_dns_config_snapshot snapshot;
+
+	init_fake_dns_mode(&fake, "dhcp6", "0");
+	fake.read_fail_at = 3;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_fake_dns_mode(&fake, &snapshot) == EACCES);
+	assert(fake.begin_calls == 1);
+	assert(fake.read_calls == 4);
+	assert(fake.end_calls == 1);
+	assert(snapshot.is_static == 0);
+	assert(snapshot.servers[0][0] == '\0');
+	assert(snapshot.servers[1][0] == '\0');
+}
+
+static void
+test_dns_mode_snapshot_fails_closed_when_transaction_close_fails(void)
+{
+	struct fake_dns_mode_nvram fake;
+	struct wan6_dns_config_snapshot snapshot;
+
+	init_fake_dns_mode(&fake, "static", "1");
+	fake.end_error = EIO;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_fake_dns_mode(&fake, &snapshot) == EIO);
+	assert(fake.begin_calls == 1);
+	assert(fake.read_calls == 4);
+	assert(fake.end_calls == 1);
+	assert(snapshot.is_static == 0);
+	assert(snapshot.servers[0][0] == '\0');
+}
+
 int
 main(void)
 {
@@ -395,6 +581,11 @@ main(void)
 	test_dns_config_snapshot_discards_partial_values_on_read_failure();
 	test_dns_config_snapshot_discards_values_on_transaction_close_failure();
 	test_dns_config_snapshot_begin_failure_does_not_read_or_close();
+	test_dns_mode_and_servers_share_one_nvram_generation();
+	test_automatic_dns_mode_does_not_read_static_servers();
+	test_non_dhcp_static_mode_reads_servers_without_auto_flag();
+	test_dns_mode_snapshot_fails_closed_on_partial_read();
+	test_dns_mode_snapshot_fails_closed_when_transaction_close_fails();
 	puts("WAN DHCPv6 DNS withdrawal policy regression: PASS");
 	return 0;
 }

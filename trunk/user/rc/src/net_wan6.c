@@ -291,44 +291,38 @@ format_ipv6_literal(const char *input, char *output, size_t output_size,
 static int
 build_dns6_value(char *dns6s, size_t dns6_size)
 {
-	static const char *const dns_names[WAN6_DNS_CONFIG_VALUE_COUNT] = {
-		"ip6_dns1", "ip6_dns2", "ip6_dns3"
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
 	};
-	char dnsnv[WAN6_DNS_CONFIG_VALUE_COUNT][INET6_ADDRSTRLEN] = {{0}};
-	char *dns_destinations[WAN6_DNS_CONFIG_VALUE_COUNT];
-	size_t dns_sizes[WAN6_DNS_CONFIG_VALUE_COUNT];
 	struct nvram_transaction transaction;
-	int status, written, dns_static;
+	struct wan6_dns_config_snapshot snapshot;
+	int status, written;
 	unsigned int i;
 
 	if (!dns6s || dns6_size == 0)
 		return EINVAL;
 	dns6s[0] = '\0';
-	status = is_wan_dns6_static_status(&dns_static);
+	status = wan6_dns_config_snapshot_read_with(
+		service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		IPV6_DISABLED, IPV6_NATIVE_STATIC, IPV6_NATIVE_STATIC,
+		IPV6_NATIVE_DHCP6, IPV6_6IN4, IPV6_6TO4, IPV6_6RD,
+		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
+		wan6_snapshot_transaction_end, &transaction, &snapshot);
 	if (status != 0)
 		return status;
-	if (dns_static != 1)
+	if (snapshot.is_static != 1)
 		return 0;
 
 	for (i = 0; i < WAN6_DNS_CONFIG_VALUE_COUNT; ++i) {
-		dns_destinations[i] = dnsnv[i];
-		dns_sizes[i] = sizeof(dnsnv[i]);
-	}
-	status = wan6_dns_copy_config_snapshot(
-		dns_names, dns_destinations, dns_sizes,
-		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
-		wan6_snapshot_transaction_end, &transaction);
-	if (status != 0)
-		return status;
-
-	for (i = 0; i < WAN6_DNS_CONFIG_VALUE_COUNT; ++i) {
-		status = wan6_dns_validate_static_server(dnsnv[i]);
+		status = wan6_dns_validate_static_server(snapshot.servers[i]);
 		if (status != 0)
 			return status;
 	}
 
 	written = snprintf(dns6s, dns6_size, "%s %s %s",
-			   dnsnv[0], dnsnv[1], dnsnv[2]);
+			   snapshot.servers[0], snapshot.servers[1],
+			   snapshot.servers[2]);
 	if (written < 0 || (size_t)written >= dns6_size) {
 		dns6s[0] = '\0';
 		return ENAMETOOLONG;
