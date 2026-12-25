@@ -456,8 +456,16 @@ jobs:
           stop_retry = "".join(body(
               source, "wireless_restart_stop_band_with_retry(int is_5g)"
           ).split())
-          assert stop_retry.count("stop_wifi_all_wl()") == 1
-          assert stop_retry.count("stop_wifi_all_rt()") == 1
+          assert stop_retry.count("stop_wifi_all_wl()") == 2
+          assert stop_retry.count("stop_wifi_all_rt()") == 2
+          first_stop = stop_retry.index(
+              "first_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();"
+          )
+          early_return = stop_retry.index("if(first_status==0)return0;")
+          retry_stop = stop_retry.index(
+              "retry_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();"
+          )
+          assert first_stop < early_return < retry_stop
           assert "wireless_restart_stop_retry_status(first_status,retry_status)" in stop_retry
 
           for signature in (
