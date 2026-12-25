@@ -1,3 +1,8 @@
+## 2026-12-25 — Bind listener revocation test before workflow source assertions
+
+- Firewall Startup Stability run `51800096403` on exact SHA `2e0ca25bce4b9698e28ea7066946807aac40059e` compiled and executed the new GNU89 ASan/UBSan policy test successfully, then failed in its inline source contract with `NameError: startup_test is not defined`. The newly-added test marker assertion referenced the test file without loading it in this step.
+- Added the explicit `tests/firewall_startup_policy.c` read next to the other source inputs. The firmware/policy implementation is unchanged; exact-head Firewall and Process Actions must validate the complete contract after this checker-only fix.
+
 ## 2026-12-25 — Stop already-running wildcard listeners when runtime firewall authorization is revoked
 
 - Caller-backed review found that the runtime firewall refresh only cleared the future-start authorization flag. A router-mode transition or failed firewall/NAT refresh could therefore leave HTTPD, telnetd, SSHD and enabled optional wildcard listeners running under the previous authorization.

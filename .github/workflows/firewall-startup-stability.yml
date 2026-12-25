@@ -214,6 +214,7 @@ jobs:
           services = (root / "services.c").read_text()
           router = (root / "rc.c").read_text()
           header = (root / "rc.h").read_text()
+          startup_test = (root / "tests/firewall_startup_policy.c").read_text()
 
           assert "firewall_startup_policy_protected_listeners_boot_allowed" in policy
           assert "firewall_startup_policy_protected_listeners_boot_allowed_checked" in policy
