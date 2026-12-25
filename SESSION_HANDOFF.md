@@ -2,37 +2,47 @@
 
 ## Cross-session execution mandate
 
-Continue the same repository engineering task across chats. Recover live refs and the startup protocol once per session, then implement concrete defects. Use complete blobs and one tree per atomic commit; advance only `main` with non-forced `expected_sha`. Pending CI does not block independent work. Never alter the frozen backup or create branches/PRs.
+Continue the same repository engineering task across chats. Recover live refs and the startup protocol once per session, then implement concrete defects. Use complete blobs and one tree per logical commit; advance only `main` with a non-forced `expected_sha`. A PENDING run is not a gate on independent work. Never alter the frozen backup or create branches/PRs. Before context exhaustion, leave a tested safe slice and an accurate first action for the next GPT.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
-- Main before this documentation-only checkpoint: `cc9ca6f596069487376b2546871c2a9640597839`. This checkpoint commit advances only `SESSION_HANDOFF.md` and `dev_log.md`; re-read live main before any further write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, re-verified unchanged on 2026-12-25. It remains read-only.
-- The prior PPPoE-MWAN leading-zero route-table ownership regression was already repaired and validated on `68cebd4e39f71ec6038f726524d1506ca61dbe6f`; do not repeat that closed audit.
+- Main before this documentation checkpoint: `8121fcdaf3a15c93ea4fc27fb49a50db911ef0cf`. This commit updates only this handoff and the rolling development log; re-read live `main` before any further write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, re-verified unchanged. It is read-only.
+- The earlier PPPoE leading-zero ownership bug is already closed on `68cebd4e39f71ec6038f726524d1506ca61dbe6f`; do not repeat that audit.
+- The prior WAN initial-down NVRAM publication issue is fixed on `e177ffef4216f01d70ba8658cdc39a1feb355523`; the stale RC LED source contract is fixed in `cc9ca6f596069487376b2546871c2a9640597839`.
+
+## Active task
+
+Continue source-first maintenance on uncovered WAN/service paths. Two exact-head validations on source SHA `e177ffef4216f01d70ba8658cdc39a1feb355523` were still PENDING at the last check: XY-C1 firmware run `51768923158` and NVRAM transaction audit `51768923239`. Continue other independent work rather than waiting for either.
 
 ## Completed engineering in this session
 
-- Confirmed HTTPD workflow Python heredoc indentation regressions in the Samba trust-boundary, root-managed script staging, and auth/route-access checker blocks. Each failure was reproduced from the exact Actions job log and repaired in a descendant. Final commit `f0bd4a5fdd619a5d5c5f7cbd70e2c4ea3bf08458` passed HTTPD Authentication/Security run `51768466847`; its AI handoff and workflow-size checks also passed.
-- Found a WAN status initialization defect in `trunk/user/rc/src/detect_link.c`: after the first successful PHY read, a physically-down WAN produced `dl_status_wan == dl_status_wan_old == 0`. The handler therefore skipped `dl_publish_wan_nvram_status()`, leaving the `link_wan` NVRAM mirror at its prior/stale value even though the link was known to be down. This could leave consumers observing a stale “up” state after monitor restart.
-- Production fix `e177ffef4216f01d70ba8658cdc39a1feb355523` adds `detect_link_wan_status_refresh_required()`. It forces publication when the last successfully published NVRAM state differs from the current PHY state, including initial down; a failed write leaves the prior value unchanged so the next poll retries. Existing transition and LED-read-error refreshes remain covered.
-- Added sanitizer-backed regression coverage for initial down/up publication, redundant suppression after success, state changes, LED read errors, and repeated retry while the NVRAM mirror remains unknown. Updated the exact-source caller contract.
-- Exact `e177ffef...` checks already PASS: detect_link signal lifecycle `51768923264`; WAN IPv4 status `51768923433`; AP/router checked consumers `51768923225`; detect_link singleton launch race `51768923276`; HTTPD security `51768923315`; USB storage hotplug `51768923320`; USB modem identity `51768923238`; Process inventory `51768923299`; workflow-size guard `51768923130`; AI handoff documentation `51768923303`.
-- Initial RC LED NVRAM run `51768923241` FAILED only because its workflow asserted the old literal LED-error condition inside `dl_handle_link_wan()`; the production code now routes this through the tested refresh-policy helper. Updated that stale contract in `cc9ca6f596069487376b2546871c2a9640597839`. Exact follow-up RC LED run `51769083178` PASS. On `cc9ca6f...`, workflow-size guard `51769082995`, AI handoff `51769082990`, and HTTPD security `51769083017` also PASS.
-- Exact `e177ffef...` XY-C1 firmware validation `51768923158` was still compiling at last poll: host validation and source checks passed; `Build XY-C1` was IN_PROGRESS, while TRX verification and artifact upload were PENDING. Firmware L3 is therefore NOT YET VERIFIED. NVRAM transaction boundary audit `51768923239` and Process inventory/lifecycle fail-closed regression `51768923335` were also IN_PROGRESS at last poll.
+- PPPoE-MWAN no-peer defect: when every PPP peer is down or has no usable local address, `detect.sh` previously could still attempt an empty multipath default and publish firewall selectors for nonexistent peer tables. Commit `04cc0e12dc0920f94d94a74ef348bc128346daeb` counts usable peers, cleans up only Padavan-owned policy state, leaves the independent main default untouched when none are active, and skips static-client marks targeting an unavailable peer. The regression fixture escape correction is `5ce126d70f6ed6fd0150279fa00002f79a15212e`; exact WAN route operation status run `51768851578` PASS on that SHA.
+- DNSMasq config publishing: `c0095a2bc570aba60145c16763b170477e51db72` bounds EINTR retries for staged-file/directory fsync and unlink; `43e7ad92ba628d2b27c0dee77a384745b7f5b772` also bounds the directory open. Persistent and transient EINTR tests cover the retry budget and preservation of the old config. Follow-up checker repair `8fbc60ad157f614aeb99c47e37fd9d3574d39f97` restored the exact workflow contract; DNSMasq lifecycle run `51765472894` PASS.
+- Firewall private snapshots: `57e2e3ab2640bcf46271fcdd50671119ced4c1d9`, `8543c43b0f1e97122b2e3e2dab882ba0d0582c4d`, and `66b6287d67932cd417b2ba4880179520a44d129d` add bounded EINTR handling for mkstemp, descriptor-flag fcntl, fchmod and unlink. Transient, persistent and non-EINTR fault-injection tests were added; Firewall Startup Stability run `51767836182` PASS.
+- WAN link NVRAM mirror: `e177ffef4216f01d70ba8658cdc39a1feb355523` forces publication when the last successfully published NVRAM state differs from the PHY state, including initial-down, and retries a failed publication. Sanitizer-backed policy cases cover initial down/up, duplicate suppression, transitions and failed writes. Exact detect_link signal lifecycle `51768923264`, WAN IPv4 `51768923433`, AP/router consumer `51768923225`, singleton launch `51768923276`, and Process inventory/lifecycle `51768923335` PASS.
+- CI checker hygiene: exact HTTPD heredoc indentation errors were corrected in descendant `f0bd4a5fdd619a5d5c5f7cbd70e2c4ea3bf08458`; HTTPD workflow file-size pressure was reduced in `c5ff95964cbbff440d23bf2ad1a42b9956c1f636`; firewall snapshot source contracts were updated in `c142b97ba1bf713081f281e1c8da2f7132ee48bf` and `24d8d207ebf57b561e68145ad27cf2652e650c2c`. RC LED's source contract was aligned with the WAN refresh-policy helper in `cc9ca6f596069487376b2546871c2a9640597839`.
+- Exact descendant CI: HTTPD Authentication/Security `51769083017` PASS; RC LED NVRAM `51769083178` PASS; workflow-size guard `51769082995` PASS; AI handoff docs `51769082990` PASS on `cc9ca6f...`. Current main `8121fcdaf3a15c93ea4fc27fb49a50db911ef0cf` AI handoff docs `51769327254`, 802.1x event-loop `51769327307`, and the six MiniUPnP parser/network/SSDP/NFQUEUE regression workflows `51769327248`, `51769327263`, `51769327274`, `51769327275`, `51769327289`, `51769327294` all PASS.
+- Intermediate checker failures were test-contract defects, not evidence of a firmware/runtime failure. Do not describe a failed intermediate SHA as a passing validation.
+
+## Verification boundary
+
+- Firmware L3 is NOT VERIFIED: XY-C1 `51768923158` remained PENDING at its last poll; only claim L3 after Build XY-C1, TRX verification and artifact upload all PASS on one identical production-source SHA.
+- NVRAM audit `51768923239` remained PENDING at its last poll; inspect its first causal log if it fails.
+- Physical-router L4 remains NOT VERIFIED; no on-device router test was performed.
+- No local firmware build or local router validation was run in this session; test evidence above is from exact GitHub Actions runs only.
 
 ## Exact first action for the next GPT
 
-1. Read the live `main` ref once and confirm the frozen backup still equals `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat the completed parser or detect_link NVRAM analysis.
-2. Poll XY-C1 run `51768923158` for source SHA `e177ffef4216f01d70ba8658cdc39a1feb355523`. Claim firmware L3 only if `Build XY-C1`, TRX verification, and artifact upload all PASS on that identical production-source SHA. Also poll NVRAM audit `51768923239` and Process lifecycle `51768923335`; inspect first causal logs if they fail.
-3. Continue a distinct, caller-backed networking/service defect with a focused regression and exact-source CI. Pending jobs are not a reason to wait; keep the backup frozen and use complete-tree, atomic, CAS main updates.
+1. Re-read live `main` and the frozen backup once; the backup must remain `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Recheck XY-C1 `51768923158` and NVRAM audit `51768923239` on source SHA `e177ffef4216f01d70ba8658cdc39a1feb355523`. For XY-C1, verify Build + TRX + artifact all PASS before stating L3; for NVRAM, inspect the first causal failure if any.
+3. Continue a distinct, caller-backed source defect with focused regression coverage and exact-SHA Actions. Do not repeat the PPPoE no-peer, DNSMasq EINTR, firewall snapshot retry, WAN initial-down, or leading-zero ownership fixes.
 
 ## Mandatory handoff checkpoint
 
-Before ending, verify live main, the frozen backup ref, exact-head Actions and this file's first action. Preserve the backup and record PENDING/SKIPPED accurately.
+The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live main, the frozen backup, exact-head Actions and this file's first action. Preserve the backup and record PENDING/SKIPPED accurately. If all checkpoint facts and the first action are already accurate, do not create a no-op commit.
 
-
----
 
 # Previous checkpoint records (historical)
 

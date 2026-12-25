@@ -1,3 +1,11 @@
+## 2026-12-25 — Close PPPoE no-peer, DNSMasq and firewall snapshot interruption gaps
+
+- PPPoE-MWAN: fixed the all-peers-unavailable path so the detector removes only its owned routes/rules, leaves an independent main default untouched, avoids empty default-route replacement and skips static-client marks for absent peer tables. Added no-peer and unavailable-static-peer regressions; exact WAN route run `51768851578` PASS on `5ce126d70f6ed6fd0150279fa00002f79a15212e`.
+- DNSMasq: bounded repeated EINTR on config unlink, staged-file and directory fsync, and directory open. Fault injection covers transient retry, persistent retry exhaustion and preservation of the existing published config. Exact DNSMasq lifecycle run `51765472894` PASS on `8fbc60ad157f614aeb99c47e37fd9d3574d39f97`.
+- Firewall snapshot lifecycle: bounded EINTR around mkstemp, F_GETFD/F_SETFD, fchmod and unlink. Added transient, persistent and non-EINTR fault-injection tests for each operation. Exact Firewall Startup Stability run `51767836182` PASS on `66b6287d67932cd417b2ba4880179520a44d129d`.
+- CI maintenance: repaired exact-source checker expectations after helper extraction and cleaned HTTPD inline-Python indentation regressions; exact HTTPD, RC LED, workflow-size and AI handoff runs `51769083017`, `51769083178`, `51769082995`, `51769082990` PASS on `cc9ca6f596069487376b2546871c2a9640597839`. Current main `8121fcdaf3a15c93ea4fc27fb49a50db911ef0cf` AI handoff, 802.1x and six MiniUPnP regression workflows PASS.
+- Remaining verification boundary: XY-C1 build/TRX/artifact run `51768923158` and NVRAM audit `51768923239` were still IN_PROGRESS on `e177ffef4216f01d70ba8658cdc39a1feb355523`; firmware L3 and physical-router L4 are not verified. No local firmware build was run.
+
 ## 2026-12-25 — Fix initial WAN-down state publication to NVRAM
 
 - The first successful PHY sample can be WAN-down while both `dl_status_wan` and `dl_status_wan_old` are initialized to zero. The existing change-only condition then skipped `dl_handle_link_wan()` and never called `dl_publish_wan_nvram_status()`, leaving the `link_wan` mirror at a stale previous value.
