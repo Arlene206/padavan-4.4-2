@@ -2,37 +2,37 @@
 
 ## Cross-session execution mandate
 
-Continue the same repository engineering task. Recover protocol and live refs once per conversation, then implement concrete defects. Use full Git blobs, one complete tree and one atomic commit per logical task; advance only `main` with a non-forced expected-SHA update. Pending Actions do not block independent work. No branches/PRs; preserve the frozen backup.
+Continue the same repository engineering task. Recover protocol and live refs once per conversation, then implement concrete defects. Use complete Git blobs, one complete tree and one atomic commit per logical task; advance only `main` with a non-forced expected-SHA update. Pending Actions do not block independent work. No branches/PRs; keep the backup immutable.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
-- Main before this slice: `828ccfaf24fc4c8f2cfd5addd3082c0a5500f6eb` (tree `842f481049d1f72f6d3b53b702c02a303e75a476`).
+- Main before this slice: `75a55579ad92aaa25850854db31c45698710083c`; the prior checkpoint base `828ccfaf24fc4c8f2cfd5addd3082c0a5500f6eb` advanced through `ec0ad1716314886149c7266cbf2e3fa0c1e66c80`, then two concurrent main commits `127b4ab4c8949308c950e0df8a85f85c9099a976` and `75a55579ad92aaa25850854db31c45698710083c`.
+- Those concurrent commits add PPPoE-MWAN link identity validation/mapping (`wan0`–`wan254` to logical WAN unit 0), shell and C regressions, and the WAN DHCP callback workflow; the follow-up marks the header helper `static inline`. Do not overwrite those changes.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only; legacy PR #1 closed.
-- Do not repeat prior startup audits or completed listener/process reviews absent new evidence.
+- Do not repeat already-completed PID-file/listener or WDS/APCLI/DBDC reviews without new evidence.
 
 ## Active verification repair
 
-The VPN resolver cleanup production fix is on `828ccfaf24fc4c8f2cfd5addd3082c0a5500f6eb`:
-- `refresh_resolvconf_nonfatal()` now returns the resolver update result; `restore_dns_from_vpnc()` captures it as `refresh_status` and accumulates it with independent DNS/domain cleanup status.
-- Exact-head VPN lifecycle run `51754552231` failed only at `scripts/check_vpn_client_nvram_state.py:182`. All earlier compile/policy steps passed. The checker still expected the old void statement `refresh_resolvconf_nonfatal("VPN client DNS removal", 0);`; production now assigns the result and propagates it.
-- This commit updates that stale source contract to require the checked snapshot clear, captured resolver refresh status, first-error aggregation, and continued domain cleanup. No production C code changes in this checker repair.
-- Exact-head WAN route regression `51754551586` PASS, including all 69 route/network policy/source steps.
-- Exact-head NFS lifecycle regression `51754551607` PASS.
-- XY-C1 firmware validation `51754552085` was still in the cross-build stage at last poll; TRX verification and artifact upload had not run. Do not claim L3 until same-SHA Build, TRX verification and artifact upload all PASS.
-- NVRAM audit `51754551510` and AI handoff docs `51754552066` require exact-head status recheck after this checker commit.
+- Production commit `828ccfaf24fc4c8f2cfd5addd3082c0a5500f6eb` makes the VPN resolver wrappers return status and has VPN DNS teardown accumulate resolver refresh and domain-cleanup status.
+- VPN checker-only repair `ec0ad1716314886149c7266cbf2e3fa0c1e66c80` updated `scripts/check_vpn_client_nvram_state.py` to expect captured `refresh_status`. Its exact VPN run `51754894547` PASS; AI handoff run `51754894634` PASS.
+- A separate exact-head HTTPD Authentication and Security run `51754551700` on parent `828ccfaf...` failed late in the DNSMasq generated-file trust-boundary step at Python line 164. The failing assertion still expected the old `void refresh_resolvconf_nonfatal(...)` prototype, but production correctly changed both resolver wrappers to return `int` in `rc.h`. The compile/policy checks and earlier DNSMasq file/reload/lifecycle checks passed; this is a stale workflow source contract, not a DNSMasq production failure.
+- This slice updates `.github/workflows/httpd-security.yml` to require the current `int` prototypes for both `refresh_resolvconf_nonfatal()` and `refresh_resolvconf_nonfatal_no_notify()`. It changes no production C.
+- Previous exact source `828ccfaf...`: WAN route #51754551586 PASS; NFS lifecycle #51754551607 PASS; Wireless radio state #51754551911 PASS; NVRAM audit #51754551510 PASS; Process lifecycle #51754552019 PASS; 802.1x event-loop/RADIUS #51754551457 PASS. XY-C1 #51754552085 and Wireless DBDC #51754552173 were still running at last inspection; do not claim firmware L3 until Build, TRX verification and artifact upload all PASS for the same production SHA.
+- Main `75a55579...` exact-head Actions were in progress at last poll: HTTPD #51755193777, WAN DHCP callback #51755193824, XY-C1 #51755193739, AP/router #51755193748, Process lifecycle #51755193859, NVRAM #51755193800. These predate this checker repair and are not verification for its new head.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head VPN lifecycle and AI handoff Actions for this checker repair. The failed parent run `51754552231` is a stale source-contract failure, not a production C test failure; never relabel it PASS.
-2. Recheck XY-C1 `51754552085` and NVRAM audit `51754551510` for the parent source SHA. Confirm Build + TRX verification + artifact upload together before any L3 statement.
-3. Continue the next distinct caller-backed P1 service/network defect in `REFACTOR_ROADMAP.md`; do not repeat the completed PID-file or listener boot-gate audits without new evidence.
+1. Fetch live main and inspect the exact-head HTTPD Authentication/Security run triggered by this workflow checker correction. If it fails, read the first failing assertion and fix the source contract without weakening the security checks.
+2. Poll the new head's other matching Actions. Recheck PPPoE-MWAN callback identity, Process lifecycle, AP/router, NVRAM and XY-C1 against their own exact SHAs. Firmware L3 requires Build + TRX + artifact PASS on one exact source SHA.
+3. Continue a distinct caller-backed P1 service/network state defect from `REFACTOR_ROADMAP.md`; do not repeat the completed 802.1X rollback check or closed WDS/APCLI/DBDC review.
 
 ## Mandatory handoff checkpoint
 
-Before ending, verify live main, active task, exact-head CI and next action. Update only when those facts materially change; leave the backup immutable.
+Before ending, verify live main, exact-head CI and next action. Update this file only when those facts materially change; leave the backup immutable.
 
 ---
+
 
 
 

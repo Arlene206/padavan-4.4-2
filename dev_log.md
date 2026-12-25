@@ -1,3 +1,11 @@
+## 2026-12-25 — Align HTTPD security workflow with status-returning resolver API
+
+- Main base SHA: `75a55579ad92aaa25850854db31c45698710083c`; resulting commit: THIS COMMIT.
+- Exact-head HTTPD Authentication and Security run `51754551700` on source `828ccfaf...` completed with failure in the DNSMasq generated-file trust-boundary inline checker at Python line 164. All preceding compile/policy, safe-read, resolver publication, DNSMasq reload, lifecycle and file-safety steps passed.
+- The lone failing assertion expected `void refresh_resolvconf_nonfatal(...)` in `rc.h`. The VPN resolver cleanup production change at `828ccfaf...` intentionally changed the API to `int`, and current `rc.h` declares both `refresh_resolvconf_nonfatal()` and `refresh_resolvconf_nonfatal_no_notify()` as `int`.
+- Updated the workflow source contract to require both current `int` prototypes. No production code or regression fixture changed.
+- On parent `828ccfaf...`, exact VPN checker repair #51754894547 PASS and AI handoff #51754894634 PASS; WAN route, NFS, Wireless radio, Process lifecycle, NVRAM and 802.1x runs on the prior source SHA were PASS. XY-C1 #51754552085 and Wireless DBDC #51754552173 were still running. Main subsequently advanced through PPPoE-MWAN callback identity commits `127b4ab...` and `75a555...`; their exact-head validations were still running at last poll.
+
 ## 2026-12-25 — Align VPN DNS checker with resolver status propagation
 
 - Main base SHA: `828ccfaf24fc4c8f2cfd5addd3082c0a5500f6eb`; resulting commit: THIS COMMIT.
