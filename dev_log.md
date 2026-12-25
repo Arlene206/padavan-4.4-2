@@ -1,3 +1,10 @@
+## 2026-12-25 — Align DNSMasq lifecycle inline checker with split-DNS status helper
+
+- Exact-head DNSMasq lifecycle run `51776297610` on `0912ee2c153a01caa20695a099bf23b9385fb0e4`: failed only at step `Verify daemon start postconditions and RC exit status propagation` (step 22). The prior step `Verify DNSMasq failed-start rollback and lock contract` (step 10) PASSed after the declaration matcher correction.
+- Root cause is another stale matcher in the workflow's inline Python source contract: it extracted `fill_dnsmasq_servers(void)` as `servers_writer` and then searched that compatibility wrapper for split-DNS snapshot and publication logic. Those operations now live in `fill_dnsmasq_servers_status(int *changed)`; the legacy wrapper delegates to that helper.
+- Updated the inline checker to inspect the status implementation, assert the compatibility wrapper delegation, and verify the changed flag plus compare-before-publish guard. No production C code changed. The fix commit's exact-head DNSMasq Actions are pending at publication.
+- PPPoE route-detector coverage integration `2eba65bd39c3c1a5d377bb40afac37da22948908` triggered PPPoE multi-WAN workflow `51776558980` plus workflow-size guard `51776558961`, AI docs `51776558990`, HTTPD `51776559053`, 802.1x `51776559101`, and MiniUPnP jobs; they were IN_PROGRESS at last check. No results are carried forward to this checker-fix SHA.
+
 ## 2026-12-25 — Wire the PPPoE-MWAN route detector regression into Actions
 
 - The repository contains `trunk/user/pppoe/detect.sh` and its substantial `tests/detect_status.sh` harness covering owner-only firewall cleanup, policy table/selector rollback, peer-up/down reconciliation and route snapshots. The dedicated workflow `.github/workflows/pppoe-mwan-lifecycle.yml` previously filtered and executed only `mwan.sh` plus `tests/mwan_lifecycle.sh`; it did not include the route detector or its test in either push/PR filters and never ran the existing route-policy regression.

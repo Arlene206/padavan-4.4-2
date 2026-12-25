@@ -621,7 +621,12 @@ jobs:
           start = function_body(services, "start_dns_dhcpd_locked(int is_ap_mode)")
           restart = function_body(services, "restart_dhcpd_locked(void)")
           confirm = function_body(services, "dnsmasq_confirm_started(int launch_status)")
-          servers_writer = function_body(services, "fill_dnsmasq_servers(void)")
+          servers_writer = function_body(services, "fill_dnsmasq_servers_status(int *changed)")
+          servers_legacy_wrapper = function_body(services, "fill_dnsmasq_servers(void)")
+          assert "return fill_dnsmasq_servers_status(NULL);" in servers_legacy_wrapper
+          assert "*changed = 0;" in servers_writer
+          assert "dnsmasq_file_contents_equal(DNS_SERVERS_FILE, servers_path)" in servers_writer
+          assert "*changed = 1;" in servers_writer
           lock_acquire = servers_writer.index('lock = file_lock("dservers");')
           lock_failure = servers_writer.index("if (lock < 0)", lock_acquire)
           stage_open = servers_writer.index("fp = dnsmasq_file_open(servers_path);")
