@@ -40,6 +40,8 @@ on:
       - "trunk/user/802.1x/src/radius_client_packet_debug_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_debug_bounds.c"
       - "trunk/user/802.1x/src/rtdot1x.c"
+      - "trunk/user/802.1x/src/auth_config_reload_policy.h"
+      - "trunk/user/802.1x/src/tests/auth_config_reload_policy.c"
       - "trunk/user/802.1x/src/rtdot1x_frame_bounds_policy.h"
       - "trunk/user/802.1x/src/tests/rtdot1x_frame_bounds.c"
       - "trunk/user/802.1x/src/config.c"
@@ -88,6 +90,8 @@ on:
       - "trunk/user/802.1x/src/radius_client_packet_debug_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_debug_bounds.c"
       - "trunk/user/802.1x/src/rtdot1x.c"
+      - "trunk/user/802.1x/src/auth_config_reload_policy.h"
+      - "trunk/user/802.1x/src/tests/auth_config_reload_policy.c"
       - "trunk/user/802.1x/src/rtdot1x_frame_bounds_policy.h"
       - "trunk/user/802.1x/src/tests/rtdot1x_frame_bounds.c"
       - "trunk/user/802.1x/src/config.c"
@@ -105,6 +109,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Compile and run transactional RADIUS configuration reload regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -O1 -I trunk/user/802.1x/src trunk/user/802.1x/src/tests/auth_config_reload_policy.c -o /tmp/8021x-auth-config-reload
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/8021x-auth-config-reload
       - name: Compile production eloop with GNU89 Werror and sanitizers
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

@@ -1,3 +1,10 @@
+## 2026-12-26 — Make RADIUS configuration reload transactional
+
+- Confirmed a runtime 802.1X reload failure path in `trunk/user/802.1x/src/rtdot1x.c`: `Handle_usr1()` closed the active RADIUS sockets/timer, immediately freed the active configuration, installed the candidate and freed all stations; if `Radius_client_init()` then failed, it cleared the partial candidate and returned while the long-running authenticator remained alive with no initialized RADIUS client and no previous configuration to restore.
+- Added a reusable transactional reload policy. It keeps the old config alive, clears the old RADIUS runtime and sessions, attempts the candidate, and on candidate failure clears partial state and reinitializes the old config before freeing the candidate. A successful restore preserves service while reporting the rejected candidate; if both initializations fail, it terminates the event loop and makes the daemon exit nonzero rather than continue in a broken state.
+- Added GNU89/ASan/UBSan regression coverage for candidate success, candidate failure with successful restore, double failure, ownership/free order, preserved errors and invalid inputs. The local standalone test was compiled with `-Wall -Wextra -Werror -fsanitize=address,undefined` and passed. Integrated the test and source contract into `rtdot1x-eloop-safety.yml`; the XY-C1 workflow already includes the complete `trunk/user/802.1x/**` tree.
+- Full firmware compile and the integrated workflow for THIS atomic commit are pending. The separate XY-C1 build on source-fix SHA `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` was still in progress at the last poll; build/TRX/artifact status remains unverified, and L3/L4 remain NOT VERIFIED.
+
 ## 2026-12-26 — Correct VPN client source-check string escaping
 
 - Review of the exact diff for `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` caught that the new Python contract encoded newline/tab matchers as double-escaped text. It would compare literal backslash sequences instead of matching the C declaration, causing the source checker to fail before validating the forward declaration.

@@ -8,6 +8,8 @@ HEADER = (ROOT / "eloop.h").read_text()
 RTO = (ROOT / "rtdot1x.c").read_text()
 CONFIG = (ROOT / "config.c").read_text()
 AUTH_STARTUP = (ROOT / "auth_startup_handshake.h").read_text()
+AUTH_CONFIG_RELOAD = (ROOT / "auth_config_reload_policy.h").read_text()
+AUTH_CONFIG_RELOAD_TEST = (ROOT / "tests/auth_config_reload_policy.c").read_text()
 AUTH_STARTUP_TEST = (ROOT / "tests/auth_startup_handshake.c").read_text()
 TEST = (ROOT / "tests/eloop_signal_safety.c").read_text()
 RADIUS_CLIENT = (ROOT / "radius_client.c").read_text()
@@ -809,3 +811,33 @@ assert "s = Ap_find_sta(apd, sa);" in AP_GET_STA
 assert "Ap_find_sta(rtapd *apd, u8 *sa);" in STA_INFO_HEADER
 assert "test_eap_packets_logoff_and_asf_require_existing_station" in FRAME_TEST
 print("PASS: EAP responses, Logoff and ASF notifications require an existing station")
+
+
+AUTH_RELOAD_HANDLER = body(RTO, "static void Handle_usr1(")
+AUTH_RELOAD_WRAPPER = body(RTO, "static int\nauth_reload_configuration(")
+assert '#include "auth_config_reload_policy.h"' in RTO
+assert "auth_config_reload_with_rollback(" in AUTH_RELOAD_WRAPPER
+assert "AUTH_CONFIG_RELOAD_PREVIOUS_RESTORED" in AUTH_RELOAD_WRAPPER
+assert "AUTH_CONFIG_RELOAD_ROLLBACK_FAILED" in AUTH_RELOAD_WRAPPER
+assert "auth_fatal_rollback_failure = 1;" in AUTH_RELOAD_WRAPPER
+assert "eloop_terminate();" in AUTH_RELOAD_WRAPPER
+assert "auth_reload_configuration(rtapd, newconf)" in AUTH_RELOAD_HANDLER
+assert "Radius_client_clear(rtapd);" not in AUTH_RELOAD_HANDLER
+assert "Config_free(rtapd->conf);" not in AUTH_RELOAD_HANDLER
+assert "Apd_free_stas(rtapd);" not in AUTH_RELOAD_HANDLER
+assert "AUTH_CONFIG_RELOAD_ROLLBACK_FAILED" in AUTH_RELOAD_HANDLER
+assert "AUTH_CONFIG_RELOAD_PREVIOUS_RESTORED" in AUTH_RELOAD_HANDLER
+assert "auth_fatal_rollback_failure ? 1 : 0" in RTO
+assert AUTH_CONFIG_RELOAD.index("ops->clear_radius(context);") < AUTH_CONFIG_RELOAD.index("ops->free_stations(context);")
+assert AUTH_CONFIG_RELOAD.index("ops->set_config(context, candidate_config);") < AUTH_CONFIG_RELOAD.index("ops->init_radius(context);")
+assert AUTH_CONFIG_RELOAD.index("ops->set_config(context, previous_config);") < AUTH_CONFIG_RELOAD.rindex("ops->init_radius(context);")
+for marker in (
+    "test_candidate_configuration_replaces_previous_only_after_ready",
+    "test_candidate_failure_restores_previous_configuration",
+    "test_failed_previous_restore_leaves_old_config_owned_and_reports_both_errors",
+    "test_invalid_reload_is_rejected_without_mutating_active_config",
+):
+    assert marker in AUTH_CONFIG_RELOAD_TEST and marker + "()" in AUTH_CONFIG_RELOAD_TEST
+assert "auth_config_reload_policy.h" in WORKFLOW
+assert "tests/auth_config_reload_policy.c" in WORKFLOW
+print("PASS: transactional RADIUS reload retains and restores active configuration")

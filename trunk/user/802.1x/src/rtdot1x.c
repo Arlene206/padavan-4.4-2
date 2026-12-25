@@ -30,6 +30,7 @@
 #include "radius_client.h"
 #include "config.h"
 #include "auth_startup_handshake.h"
+#include "auth_config_reload_policy.h"
 #include "auth_prefix_name_policy.h"
 #include "rtdot1x_frame_bounds_policy.h"
 
@@ -578,41 +579,133 @@ fail:
 
 }
 
+static volatile sig_atomic_t auth_fatal_rollback_failure;
+
+static void
+auth_reload_clear_radius(void *context)
+{
+	Radius_client_clear((rtapd *)context);
+}
+
+static void
+auth_reload_free_stations(void *context)
+{
+	Apd_free_stas((rtapd *)context);
+}
+
+static void
+auth_reload_set_config(void *context, void *config)
+{
+	((rtapd *)context)->conf = (struct rtapd_config *)config;
+}
+
+static int
+auth_reload_init_radius(void *context)
+{
+	return Radius_client_init((rtapd *)context);
+}
+
+static void
+auth_reload_free_config(void *context, void *config)
+{
+	(void)context;
+	Config_free((struct rtapd_config *)config);
+}
+
+static const struct auth_config_reload_ops auth_config_reload_ops = {
+	auth_reload_clear_radius,
+	auth_reload_free_stations,
+	auth_reload_set_config,
+	auth_reload_init_radius,
+	auth_reload_free_config
+};
+
+static int
+auth_reload_configuration(rtapd *rtapd, struct rtapd_config *newconf)
+{
+	int candidate_error = 0;
+	int restore_error = 0;
+	int status;
+
+	if (!rtapd || !rtapd->conf || !newconf) {
+		errno = EINVAL;
+		return AUTH_CONFIG_RELOAD_INVALID;
+	}
+
+	status = auth_config_reload_with_rollback(
+		rtapd->conf, newconf, &auth_config_reload_ops, rtapd,
+		&candidate_error, &restore_error);
+	if (status == AUTH_CONFIG_RELOAD_CANDIDATE_ACTIVE)
+		return status;
+
+	if (status == AUTH_CONFIG_RELOAD_PREVIOUS_RESTORED) {
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "New RADIUS configuration failed (status=%d); previous configuration restored.\n",
+			 candidate_error);
+		errno = candidate_error;
+		return status;
+	}
+
+	if (status == AUTH_CONFIG_RELOAD_ROLLBACK_FAILED) {
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "New RADIUS configuration failed (status=%d) and previous configuration could not be restored (status=%d); stopping authenticator.\n",
+			 candidate_error, restore_error);
+		auth_fatal_rollback_failure = 1;
+		eloop_terminate();
+		errno = candidate_error;
+		return status;
+	}
+
+	return status;
+}
+
 static void Handle_usr1(int sig, void *eloop_ctx, void *signal_ctx)
 {
-	struct hapd_interfaces *rtapds = (struct hapd_interfaces *) eloop_ctx;
+	struct hapd_interfaces *rtapds = (struct hapd_interfaces *)eloop_ctx;
 	struct rtapd_config *newconf;
 	int i;
+	int reload_status;
 
-	DBGPRINT(RT_DEBUG_TRACE,"Reloading configuration\n");
-	for (i = 0; i < rtapds->count; i++)
-	{
+	(void)sig;
+	(void)signal_ctx;
+	DBGPRINT(RT_DEBUG_TRACE, "Reloading configuration\n");
+	for (i = 0; i < rtapds->count; i++) {
 		rtapd *rtapd = rtapds->rtapd[i];
+
 		newconf = Config_read(rtapd->ioctl_sock, rtapd->prefix_wlan_name);
-		if (newconf == NULL)
-		{
-			DBGPRINT(RT_DEBUG_ERROR,"Failed to read new configuration file - continuing with old.\n");
+		if (newconf == NULL) {
+			DBGPRINT(RT_DEBUG_ERROR,
+				 "Failed to read new configuration file - continuing with old.\n");
 			continue;
 		}
-		
-		/* TODO: update other dynamic data based on changed configuration
-	 * items (e.g., stations added to the deny list). */
-		Radius_client_clear(rtapd);
-		Config_free(rtapd->conf);
-		rtapd->conf = newconf;
-		Apd_free_stas(rtapd);
-		
-		if (Radius_client_init(rtapd))
-		{
-			Radius_client_clear(rtapd);
-			DBGPRINT(RT_DEBUG_ERROR,"RADIUS client initialization failed.\n");
-			return;
+
+		/* Station state and outstanding RADIUS requests are invalidated by
+		 * either configuration. Keep the old config object until its RADIUS
+		 * sockets/timer can be restored if the candidate cannot initialize. */
+		reload_status = auth_reload_configuration(rtapd, newconf);
+		if (reload_status == AUTH_CONFIG_RELOAD_INVALID) {
+			if (newconf != rtapd->conf)
+				Config_free(newconf);
+			DBGPRINT(RT_DEBUG_ERROR,
+				 "Rejected invalid RADIUS configuration reload.\n");
+			continue;
 		}
+		if (reload_status == AUTH_CONFIG_RELOAD_ROLLBACK_FAILED)
+			return;
+		if (reload_status == AUTH_CONFIG_RELOAD_PREVIOUS_RESTORED)
+			continue;
+
 #ifdef MULTIPLE_RADIUS
-		for (i = 0; i < rtapd->conf->SsidNum; i++)
-			DBGPRINT(RT_DEBUG_TRACE, "auth_serv_sock[%d] = %d\n", i, rtapd->radius->mbss_auth_serv_sock[i]);
+		{
+			int ssid_index;
+
+			for (ssid_index = 0; ssid_index < rtapd->conf->SsidNum; ssid_index++)
+				DBGPRINT(RT_DEBUG_TRACE, "auth_serv_sock[%d] = %d\n",
+					 ssid_index, rtapd->radius->mbss_auth_serv_sock[ssid_index]);
+		}
 #else
-		DBGPRINT(RT_DEBUG_TRACE,"rtapd->radius->auth_serv_sock = %d\n", rtapd->radius->auth_serv_sock);
+		DBGPRINT(RT_DEBUG_TRACE, "rtapd->radius->auth_serv_sock = %d\n",
+			 rtapd->radius->auth_serv_sock);
 #endif
 	}
 }
@@ -793,7 +886,7 @@ int main(int argc, char *argv[])
 
 		eloop_run();
 		Apd_free_stas(interfaces.rtapd[0]);
-		ret = 0;
+		ret = auth_fatal_rollback_failure ? 1 : 0;
 
 out:
 		if (interfaces.rtapd) {
