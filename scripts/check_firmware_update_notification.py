@@ -462,14 +462,15 @@ adguard_starter = block(rc_source, "firmware_update_start_adguardhome(void)")
 assert "#if defined(APP_ADGUARDHOME)" in adguard_starter
 assert "return start_adguardhome();" in adguard_starter
 assert '"/usr/bin/adguardhome.sh", "start"' not in adguard_starter
-adguard_service_start = block(rc_source, "start_adguardhome(void)")
-assert 'service_enabled_mode_status("AdGuardHome", "adg_enable", &adg_mode)' in adguard_service_start
-assert 'services_protected_listener_start_status("AdGuardHome")' in adguard_service_start
-assert adguard_service_start.index("if (config_status != 0)") < adguard_service_start.index("if (adg_mode != 1)")
-assert adguard_service_start.index("if (adg_mode != 1)") < adguard_service_start.index(
+adguard_service_start = block(services_source, "start_adguardhome(void)")
+adguard_service_compact = "".join(adguard_service_start.split())
+assert 'service_enabled_mode_status("AdGuardHome","adg_enable",&adg_mode)' in adguard_service_compact
+assert 'services_protected_listener_start_status("AdGuardHome")' in adguard_service_compact
+assert adguard_service_compact.index("if(config_status!=0)") < adguard_service_compact.index("if(adg_mode!=1)")
+assert adguard_service_compact.index("if(adg_mode!=1)") < adguard_service_compact.index(
     'services_protected_listener_start_status("AdGuardHome")'
 )
-assert 'eval("/usr/bin/adguardhome.sh","start")' in adguard_service_start
+assert 'eval("/usr/bin/adguardhome.sh","start")' in adguard_service_compact
 detect_internet_starter = block(rc_source, "firmware_update_start_detect_internet(void)")
 networkmap_starter = block(rc_source, "firmware_update_start_networkmap(void)")
 assert "notify_run_detect_internet(0)" in detect_internet_starter

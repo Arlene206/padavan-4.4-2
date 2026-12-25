@@ -1,3 +1,9 @@
+## 2026-12-25 — Read AdGuardHome rollback gate from its service implementation
+
+- XY-C1 run `51797947692` on `b94c4d16871dde4004ee3b0a0f23fe741231c3a0` passed the new feature-guard/delegation checks, then failed because the expanded checker looked for `start_adguardhome()`'s NVRAM/firewall gate in `rc.c`; that implementation is in `services.c`, already loaded as `services_source`. The source call spans multiple lines, so the checker must normalize whitespace before asserting it.
+- Updated the test to extract the service function from `services_source`, normalize it, and verify checked enable-mode read → disabled-mode return → protected-listener firewall gate → script invocation. The wrapper in `rc.c` remains checked for its compile-time feature guard and delegation.
+- Exact-head XY-C1 and process-lifecycle checks remain required.
+
 ## 2026-12-25 — Count both guarded NAT reload notification paths
 
 - The exact USB modem run `51797904729` on `9917fd8bd0412c47bbf2b988a8bfdaed089af199` exercised the new branch-scoped firewall contract but failed one remaining global count: the checker expected only one `nat_module_status = reload_nat_modules()` call in `rc.c`. Inspection confirmed there are two legitimate calls: one in the guarded `RCN_RESTART_NETFILTER` branch and one in `RCN_RESTART_FIREWALL`, each merging the captured result; no branch uses the obsolete inline reload expression.
