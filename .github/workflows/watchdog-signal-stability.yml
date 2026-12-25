@@ -631,7 +631,15 @@ jobs:
           watchdog_start_stop = body(watchdog, "watchdog_start_rollback_stop(void *context)")
           watchdog_start_scan = body(watchdog, "watchdog_start_rollback_scan(void *context, int *scan_error)")
           watchdog_start_rollback = body(watchdog, "watchdog_rollback_failed_start(int start_status, int start_errno,")
-          assert "detached_daemon_start_rollback_with_ops(" in watchdog_start_rollback
+          watchdog_start_rollback_wait = body(
+              watchdog, "watchdog_start_rollback_wait(void *context, unsigned int seconds)"
+          )
+          assert "detached_daemon_start_rollback_with_grace_ops(" in watchdog_start_rollback
+          assert "watchdog_start_rollback_wait" in watchdog_start_rollback
+          assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in watchdog_start_rollback
+          assert "3U" in watchdog_start_rollback
+          assert "detached_daemon_start_rollback_with_ops(" not in watchdog_start_rollback
+          assert "return service_wait_seconds(seconds);" in watchdog_start_rollback_wait
           assert "watchdog_start_rollback_stop" in watchdog_start_rollback
           assert "watchdog_start_rollback_scan" in watchdog_start_rollback
           assert "watchdog_process_signal_instances(SIGTERM" in watchdog_start_stop

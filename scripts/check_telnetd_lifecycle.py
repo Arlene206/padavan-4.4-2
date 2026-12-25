@@ -61,9 +61,21 @@ assert 'kill_services(svcs, 3, 1)' in stop_internal
 recover = function_body(
     services, "telnetd_start_failure_recover(int failure_status, int failure_errno, const char *phase)"
 )
-assert "stop_telnetd_unlocked()" in recover
+recover_stop = function_body(services, "telnetd_start_rollback_stop(void *context)")
+recover_scan = function_body(services, "telnetd_start_rollback_scan(void *context, int *scan_error)")
+recover_wait = function_body(services, "telnetd_start_rollback_wait(void *context, unsigned int seconds)")
+assert "detached_daemon_start_rollback_with_grace_ops(" in recover
+assert "telnetd_start_rollback_stop" in recover
+assert "telnetd_start_rollback_scan" in recover
+assert "telnetd_start_rollback_wait" in recover
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in recover
+assert "3U" in recover
+assert "detached_daemon_start_rollback_with_ops(" not in recover
+assert "return stop_telnetd_unlocked();" in recover_stop
+assert 'optional_daemon_presence("telnetd", scan_error)' in recover_scan
+assert "return service_wait_seconds(seconds);" in recover_wait
 assert "stop_telnetd()" not in recover
-assert "errno = failure_errno;" in recover
+assert "errno = saved_errno;" in recover
 assert "int failure_errno =" not in recover
 
 start = function_body(services, "start_telnetd_unlocked(void)\n{")
