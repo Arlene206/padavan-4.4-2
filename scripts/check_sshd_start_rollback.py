@@ -32,18 +32,18 @@ policy = read("trunk/user/rc/src/sshd_daemon_policy.h")
 sshd_script = read("trunk/user/openssh/sshd.sh")
 
 start = body(services, "start_sshd_with_mode(int sshd_mode)")
-recover = body(services, "sshd_start_failure_recover(int failure_status, const char *phase)")
+recover = body(services, "sshd_start_failure_recover(int failure_status, const char *phase,")
 timeout = start.index("errno = ETIMEDOUT;")
 timeout_log = start.index("SSH daemon did not remain running after launch", timeout)
 timeout_recovery = start.index(
-    'return sshd_start_failure_recover(-1, "readiness timeout");', timeout_log
+    'return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);', timeout_log
 )
 assert timeout < timeout_log < timeout_recovery
 assert "PROCESS_PRESENCE_ABSENT);" not in start[timeout_recovery:]
-assert 'sshd_start_failure_recover(start_status, "launcher")' in start
-assert 'sshd_start_failure_recover(start_status, "initial startup")' in start
-assert 'sshd_start_failure_recover(-1, "process inventory")' in start
-assert 'sshd_start_failure_recover(start_status, "retry")' in start
+assert 'sshd_start_failure_recover(start_status, "launcher", NULL, NULL)' in start
+assert 'sshd_start_failure_recover(start_status, "initial startup", NULL, NULL)' in start
+assert 'sshd_start_failure_recover(-1, "process inventory", NULL, NULL)' in start
+assert 'sshd_start_failure_recover(start_status, "retry", NULL, NULL)' in start
 
 # Dropbear is always installed; OpenSSH can also be installed. Inventory and
 # stop both backends so a mode switch cannot mistake the alternate daemon for
@@ -87,6 +87,8 @@ assert "stop_sshd_unlocked()" in rollback_stop
 assert "sshd_process_presence(scan_error)" in rollback_scan
 assert "return service_wait_seconds(seconds);" in rollback_wait
 assert "sshd_failed_start_preserve_running_state(after_stop)" in recover
+assert "*final_state_out = after_stop;" in recover
+assert "*final_scan_error_out = scan_error;" in recover
 assert "errno = failure_errno;" in recover
 assert "test_failed_start_rollback_reports_unconfirmed_absence" in test
 assert "sshd_start_postcondition" in policy
@@ -110,7 +112,13 @@ assert "int firewall_stop_scan_error = 0;" in restart
 assert "enum process_presence firewall_stop_state;" in restart
 assert "firewall_stop_status = stop_sshd_unlocked();" in restart
 assert "firewall_stop_state = sshd_process_presence(&firewall_stop_scan_error);" in restart
-assert restart.count("stop_sshd_unlocked()") == 3
+assert restart.count("stop_sshd_unlocked()") == 2
+assert "firewall_stop_status" not in restart
+assert "firewall_stop_scan_error" not in restart
+assert "firewall_stop_state" not in restart
+assert "firewall_status = sshd_start_failure_recover(" in restart
+assert '"firewall refresh", &after_state, &scan_error' in restart
+assert "sshd_firewall_failure_requires_stop(firewall_status, after_state)" in restart
 assert "stop_sshd()" not in restart
 assert "sshd_process_states_read(&scan_error, &dropbear_state," in restart
 assert "sshd_restart_mode_postcondition" in restart

@@ -1,23 +1,27 @@
 # SESSION HANDOFF — 2026-12-25
 
-## Latest checkpoint — Correctly scope HTTPD / SSHD firewall rollback locals
+## Latest checkpoint — Bound SSH and HTTPD rollback across firewall failures
 
-Startup recovery and the frozen-backup check were already performed earlier; do not repeat the repository-wide audit.
+Project startup state and the frozen-backup check were already restored earlier; do not repeat the repository-wide audit.
 
 ### Repository state
-- This declaration-scope correction is based on main parent `80bd3c27906a4707ba9850bf8b929af6dc87efe7`; fetch live `main` for the resulting SHA. Do not create a docs-only follow-up.
-- The parent includes SSHD, HTTPD launcher/readiness/publication rollback grace and HTTPD firewall refresh grace, plus rotator-added detect_link/detect_internet grace.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Only `main` is authorized.
+- Current SSHD firewall rollback slice is based on main parent `c1fa9dbd784b6fa2986068073f7fc23f246a74f3`; fetch live main to obtain the resulting SHA. Do not create a docs-only SHA chase.
+- Parent contains: SSH failed-start grace; HTTPD launcher/readiness/UNKNOWN/timeout/state-publication/firewall grace; rotator-added detect_link/detect_internet failed-start grace; and the scoped SSHD/HTTPD local-declaration correction.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, strictly read-only. Only main is a development target.
 
-### Correction and validation honesty
-- The previous HTTPD firewall cleanup patch accidentally removed `firewall_stop_status`, `firewall_stop_scan_error` and `firewall_stop_state` from `restart_sshd_unlocked()` because the common declaration text was matched at its first occurrence. It also left those no-longer-used locals in `start_httpd_locked()`. This was caught by diff review, not by a reported CI failure; parent `80bd3c27906a4707ba9850bf8b929af6dc87efe7` is NOT treated as verified.
-- This commit restores the declarations exactly in SSHD and removes them from HTTPD. SSHD checker now pins its declarations and uses; HTTPD checker verifies those names are not declared in its scoped function body. The production HTTPD firewall rollback adapter/helper calls remain unchanged.
-- Exact-head Actions for this correction are pending after publication. Inspect SSHD, HTTPD, Process lifecycle, AI handoff and XY-C1. No local test/build was run; do not claim L2 before exact host checks pass or L3 before same-SHA MIPS Build/TRX/artifact pass. Physical-router L4 unverified.
+### This slice
+- `restart_sshd_unlocked()` previously used one stop and one immediate process scan after a firewall refresh failure. It now routes the same fail-closed operation through `sshd_start_failure_recover()`, which uses the shared three-interval identity-aware rollback while retaining the SSH lifecycle lock.
+- The SSH recovery helper can now return its final merged presence and scan error to the restart caller. This preserves its existing UNKNOWN/ABSENT decision while retaining the primary firewall error/errno. Launcher/readiness callers pass null outputs and keep their prior behavior.
+- SSHD source checker validates helper output state and the firewall call. Existing HTTPD/SSHD declaration ownership checks remain.
 
-### Exact first action for next session
-1. Fetch live `main` and inspect exact-head SSHD, HTTPD, Process, AI and XY-C1 results. If any source contract or build job fails, inspect the causal log and fix it.
-2. Continue another distinct caller-backed P1 network/service initialization defect while pending jobs run. Do not reopen already-covered late-child rollback slices without new evidence.
-3. Keep changes atomic via full tree/commit and non-forced expected-SHA update.
+### Validation
+- Parent `c1fa9dbd784b6fa2986068073f7fc23f246a74f3` exact Actions had HTTPD `51735061624`, SSHD `51735061505`, Process `51735061252`, GPIO `51735061544`, AI `51735061611`, NVRAM `51735061290`, and XY-C1 `51735061464` queued or pending at last poll. No exact-head PASS is inferred here.
+- This commit's exact-head SSHD, HTTPD, Process, AI handoff and XY-C1 runs must be checked. No local compile or firmware build was performed. L2 requires exact host workflows; L3 requires same-SHA MIPS build/TRX/artifact; hardware L4 is unverified.
+
+### First task next session
+1. Fetch current main and inspect exact-SHA SSHD/HTTPD/Process/AI/XY-C1 workflows. Fix any failure from its first causal log.
+2. Continue a distinct caller-backed P1 network or service initialization defect while queued workflows run; do not revisit already-implemented late-child recovery slices absent new evidence.
+3. Use full-tree atomic commits and non-forced expected-SHA main updates.
 
 ## Mandatory handoff checkpoint
-Before ending, compare current main, this checkpoint and exact-SHA Actions. Only update this file if resumable facts materially change.
+Update this only if resumable state or the next exact action changes; do not create a documentation-only SHA chase.

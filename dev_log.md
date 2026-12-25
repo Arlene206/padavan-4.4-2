@@ -1,3 +1,9 @@
+## 2026-12-25 — Bound SSH listener cleanup after firewall refresh failure
+
+- Review of `restart_sshd_unlocked()` found that a failed public-access firewall refresh still stopped Dropbear/OpenSSH once and immediately scanned process state. A detached backend appearing after that snapshot could remain exposed under an unverified firewall ruleset.
+- Reused the existing identity-aware three-interval rollback helper for this firewall failure path. `sshd_start_failure_recover()` now optionally returns its final merged presence and scan error to its caller; firewall failure therefore preserves the primary firewall status/errno while the restart result also reflects final ABSENT/RUNNING/UNKNOWN state. The existing selected-backend postcondition and public lifecycle lock are unchanged.
+- Removed the one-shot firewall stop/scan locals and extended the SSHD source contract to require the new output state and bounded rollback call. The earlier declaration-scope correction is verified as source text in the SSHD/HTTPD checkers; exact-head Actions remain pending.
+
 ## 2026-12-25 — Keep SSHD and HTTPD firewall locals function-scoped
 
 - Review of the firewall-grace follow-up diff caught a source-edit scope mistake before accepting its CI result: a textual declaration removal matched the first identical local-variable group in `restart_sshd_unlocked()` instead of the intended `start_httpd_locked()`. That temporarily removed three SSHD locals still used by its firewall-failure branch and left now-unused HTTPD locals behind. No PASS is claimed for parent SHA `80bd3c27906a4707ba9850bf8b929af6dc87efe7`.

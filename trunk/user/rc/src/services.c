@@ -1735,7 +1735,9 @@ sshd_start_rollback_wait(void *context, unsigned int seconds)
 }
 
 static int
-sshd_start_failure_recover(int failure_status, const char *phase)
+sshd_start_failure_recover(int failure_status, const char *phase,
+			   enum process_presence *final_state_out,
+			   int *final_scan_error_out)
 {
 	int failure_errno = errno > 0 ? errno : EIO;
 	int stop_status = 0;
@@ -1743,11 +1745,16 @@ sshd_start_failure_recover(int failure_status, const char *phase)
 	int rollback_status;
 	enum process_presence after_stop = PROCESS_PRESENCE_UNKNOWN;
 
+	if (final_state_out)
+		*final_state_out = PROCESS_PRESENCE_UNKNOWN;
+	if (final_scan_error_out)
+		*final_scan_error_out = 0;
+
 	/*
-	 * A selected backend may daemonize before its launcher/readiness path
-	 * fails. Keep the SSH lifecycle lock held while repeatedly checking for
-	 * a late child, stopping it by the existing process-identity path, and
-	 * confirming absence. Preserve the original startup failure.
+	 * A selected backend may daemonize after a failed launcher/readiness
+	 * path or remain exposed after a firewall failure. Keep the SSH lifecycle
+	 * lock held while repeatedly stopping and re-scanning both backends.
+	 * Preserve the original failure status and errno.
 	 */
 	if (failure_status == 0)
 		failure_status = -1;
@@ -1756,13 +1763,17 @@ sshd_start_failure_recover(int failure_status, const char *phase)
 		sshd_start_rollback_scan, sshd_start_rollback_wait, NULL,
 		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS, 3U, &stop_status,
 		&after_stop, &scan_error);
+	if (final_state_out)
+		*final_state_out = after_stop;
+	if (final_scan_error_out)
+		*final_scan_error_out = scan_error;
 	if (sshd_failed_start_preserve_running_state(after_stop)) {
 		logmessage(LOGNAME,
-			   "SSH daemon may remain active after %s startup failure (stop_status=%d, state=%d, scan_error=%d)",
+			   "SSH daemon may remain active after %s failure (stop_status=%d, state=%d, scan_error=%d)",
 			   phase, stop_status, after_stop, scan_error);
 	} else if (stop_status != 0) {
 		logmessage(LOGNAME,
-			   "SSH daemon confirmed absent after %s startup failure but stop reported status=%d",
+			   "SSH daemon confirmed absent after %s failure but stop reported status=%d",
 			   phase, stop_status);
 	}
 
@@ -1829,7 +1840,7 @@ start_sshd_with_mode(int sshd_mode)
 		start_status = eval("/usr/bin/sshd.sh", "start");
 	if (start_status != 0) {
 		logmessage(LOGNAME, "SSH launcher failed (status=%d)", start_status);
-		return sshd_start_failure_recover(start_status, "launcher");
+		return sshd_start_failure_recover(start_status, "launcher", NULL, NULL);
 	}
 
 	/*
@@ -1838,7 +1849,7 @@ start_sshd_with_mode(int sshd_mode)
 	 */
 	start_status = service_start_probe_wait("SSH", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
 	if (start_status != 0)
-		return sshd_start_failure_recover(start_status, "initial startup");
+		return sshd_start_failure_recover(start_status, "initial startup", NULL, NULL);
 	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++) {
 		state = sshd_process_states_read(&scan_error, &dropbear_state,
 						 &openssh_state);
@@ -1848,7 +1859,7 @@ start_sshd_with_mode(int sshd_mode)
 				errno = start_errno;
 				logmessage(LOGNAME, "cannot verify SSH startup (scan_error=%d)",
 					   start_errno);
-				return sshd_start_failure_recover(-1, "process inventory");
+				return sshd_start_failure_recover(-1, "process inventory", NULL, NULL);
 			}
 		}
 		if (sshd_mode == 1) {
@@ -1864,13 +1875,13 @@ start_sshd_with_mode(int sshd_mode)
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
 			start_status = service_start_probe_wait("SSH", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
 			if (start_status != 0)
-				return sshd_start_failure_recover(start_status, "retry");
+				return sshd_start_failure_recover(start_status, "retry", NULL, NULL);
 		}
 	}
 
 	errno = ETIMEDOUT;
 	logmessage(LOGNAME, "selected SSH daemon did not remain running after launch");
-	return sshd_start_failure_recover(-1, "readiness timeout");
+	return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);
 }
 
 static int
@@ -1920,9 +1931,6 @@ restart_sshd_unlocked(void)
 	int sshd_public_access = 0;
 	int firewall_enabled = 0;
 	int firewall_config_status = 0;
-	int firewall_stop_status;
-	int firewall_stop_scan_error = 0;
-	enum process_presence firewall_stop_state;
 	int sshd_mode, config_status;
 
 	config_status = sshd_enabled_mode_read(&sshd_mode);
@@ -2051,19 +2059,9 @@ restart_sshd_unlocked(void)
 	 * exposed under an unverified ruleset. Stop and verify the postcondition.
 	 */
 	if (sshd_firewall_failure_requires_stop(firewall_status, after_state)) {
-		firewall_stop_status = stop_sshd_unlocked();
-		firewall_stop_state = sshd_process_presence(&firewall_stop_scan_error);
-		if (firewall_stop_state == PROCESS_PRESENCE_ABSENT) {
-			after_state = PROCESS_PRESENCE_ABSENT;
-			logmessage(LOGNAME,
-				   "SSH listener confirmed stopped after firewall refresh failure (stop_status=%d)",
-				   firewall_stop_status);
-		} else {
-			logmessage(LOGNAME,
-				   "SSH listener may remain active after firewall refresh failure (stop_status=%d, state=%d, scan_error=%d)",
-				   firewall_stop_status, firewall_stop_state,
-				   firewall_stop_scan_error);
-		}
+		errno = firewall_errno > 0 ? firewall_errno : EIO;
+		firewall_status = sshd_start_failure_recover(
+			firewall_status, "firewall refresh", &after_state, &scan_error);
 	}
 	/* Preserve the startup/postcondition error across firewall work. */
 	if (start_status != 0) {
