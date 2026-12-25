@@ -4478,7 +4478,7 @@ init_router(void)
 		ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);
 #if defined (USE_IPV6)
 		ipv6_filter_required = !ipv6_disable_required;
-		ipv6_filter_status = ip6t_filter_default();
+		ipv6_filter_status = ip6t_filter_default_with_snapshot(firewall_enabled);
 #endif
 		if (nat_restore_status != 0)
 			logmessage(LOGNAME, "Initial IPv4 NAT table restore failed (NAT enabled=%d)",

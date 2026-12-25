@@ -1,3 +1,9 @@
+## 2026-12-24 — Keep boot firewall defaults restrictive when NVRAM is unreadable
+
+- Traced the paired `fw_enable_x` / `wan_nat_x` boot snapshot through PID 1 and both address-family default-filter builders. On a checked NVRAM/backend failure, the resolver returned an error but set `firewall_enabled=0`; IPv4 consequently installed ACCEPT default policies, while IPv6 independently re-read the failed selector and skipped its default-filter restore. WAN startup was blocked, but the local INPUT policy could still be permissive.
+- Changed failed/malformed snapshot defaults to `firewall_enabled=1`, `nat_required=0`: both IPv4 and IPv6 now consume the same paired snapshot and generate DROP INPUT/FORWARD defaults; the error still propagates and blocks WAN start. Explicit valid missing/disabled legacy values remain unchanged.
+- Added regression assertions for error outputs and invalid output pointers, introduced the IPv6 snapshot-taking counterpart while preserving the existing checked public wrapper, and extended the firewall-startup source contract. Exact-head Actions are pending; no local target build is claimed.
+
 ## 2026-12-25 — Fix LAN bridge readiness source-check ordering
 
 - Exact SHA `a9dfddd1614a70ae2ff2fd20256970735f3e1364` Process inventory/lifecycle run `51738004921` / job `159942082546` passed the Telnetd and earlier lifecycle checks, then failed in `scripts/check_process_lifecycle_integration.py:1916`. The assertion compared the WAN-quiesce merge against the *first* `lan_bridge_start_block_status=` occurrence, which is the safe initial `EIO` sentinel at the start of `init_bridge()`; the computed gate is assigned later, after the quiesce merge.

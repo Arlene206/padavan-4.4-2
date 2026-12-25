@@ -238,6 +238,8 @@ jobs:
           policy = Path("trunk/user/rc/src/firewall_startup_policy.h").read_text()
           workflow = Path(".github/workflows/firewall-startup-stability.yml").read_text()
           startup_test = Path("trunk/user/rc/src/tests/firewall_startup_policy.c").read_text()
+          firewall_nvram_policy = Path("trunk/user/rc/src/firewall_nvram_match_policy.h").read_text()
+          firewall_nvram_test = Path("trunk/user/rc/src/tests/firewall_nvram_match_policy.c").read_text()
           bridge_policy = Path("trunk/user/rc/src/bridge_init_policy.h").read_text()
           bridge_test = Path("trunk/user/rc/src/tests/bridge_init_policy.c").read_text()
 
@@ -445,6 +447,38 @@ jobs:
           assert "if (ipv6_filter_required && ipv6_filter_status != 0)" in policy
 
           firewall_source_for_ttl = Path("trunk/user/rc/src/firewall_ex.c").read_text()
+          boot_snapshot_policy = body(
+              firewall_nvram_policy, "firewall_nvram_boot_enabled_snapshot_status("
+          )
+          assert "*firewall_enabled = 1;" in boot_snapshot_policy
+          assert "*nat_required = 0;" in boot_snapshot_policy
+          assert "if (snapshot_status != 0)" in boot_snapshot_policy
+          boot_snapshot_test = body(
+              firewall_nvram_test, "test_boot_enabled_snapshot_fails_closed_as_a_pair(void)"
+          )
+          assert boot_snapshot_test.count("firewall_enabled == 1 && nat_required == 0") == 3
+
+          ipv4_filter_default = body(
+              firewall_source_for_ttl, "ipt_filter_default_with_snapshot(int is_fw_enabled)"
+          )
+          ipv6_filter_default = body(
+              firewall_source_for_ttl, "ip6t_filter_default_with_snapshot(int is_fw_enabled)"
+          )
+          ipv6_filter_wrapper = body(firewall_source_for_ttl, "ip6t_filter_default(void)")
+          for filter_body in (ipv4_filter_default, ipv6_filter_default):
+              assert "if (is_fw_enabled != 0 && is_fw_enabled != 1)" in filter_body
+              assert '("INPUT", (is_fw_enabled) ? "DROP" : "ACCEPT")' in filter_body
+              assert '("FORWARD", (is_fw_enabled) ? "DROP" : "ACCEPT")' in filter_body
+          assert 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)' in ipv6_filter_wrapper
+          assert "ip6t_filter_default_with_snapshot(is_fw_enabled)" in ipv6_filter_wrapper
+          assert "int ip6t_filter_default_with_snapshot(int is_fw_enabled);" in rc_header
+          assert "ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);" in startup
+          assert "ipv6_filter_status = ip6t_filter_default_with_snapshot(firewall_enabled);" in startup
+          assert "ipv6_filter_status = ip6t_filter_default();" not in startup
+          assert startup.index(
+              "ipv6_filter_status = ip6t_filter_default_with_snapshot(firewall_enabled);"
+          ) < startup.index("firewall_startup_policy_wan_failure_status(")
+
           firewall_entry_for_mask = body(firewall_source_for_ttl, "start_firewall_ex_locked(void)")
           mask_read = firewall_entry_for_mask.index('"lan_netmask"')
           mask_check = firewall_entry_for_mask.index("ipv4_netmask_is_contiguous(lan_netmask)", mask_read)

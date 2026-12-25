@@ -43,8 +43,8 @@ firewall_nvram_match_status(int api_result, int saved_errno,
 }
 
 /* Interpret the paired flags only after their shared NVRAM transaction closes.
- * Missing or non-"1" legacy values disable the respective feature; a failed
- * snapshot disables both prerequisites. */
+ * Missing or non-"1" legacy values disable the respective feature. A failed
+ * snapshot must install restrictive firewall defaults, never ACCEPT policies. */
 static inline int
 firewall_nvram_boot_enabled_snapshot_status(
 	int snapshot_status, const char *firewall_value, const char *nat_value,
@@ -52,7 +52,8 @@ firewall_nvram_boot_enabled_snapshot_status(
 {
 	if (!firewall_enabled || !nat_required)
 		return EINVAL;
-	*firewall_enabled = 0;
+	/* Backend and malformed-result failures keep INPUT/FORWARD on DROP. */
+	*firewall_enabled = 1;
 	*nat_required = 0;
 	if (snapshot_status != 0)
 		return snapshot_status > 0 ? snapshot_status : EIO;

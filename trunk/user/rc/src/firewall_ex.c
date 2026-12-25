@@ -4186,16 +4186,17 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 }
 
 int
-ip6t_filter_default(void)
+ip6t_filter_default_with_snapshot(int is_fw_enabled)
 {
 	FILE *fp;
 	char *ftype, *dtype;
-	int is_fw_enabled, result = -1, firewall_status;
+	int result = -1;
 	char ipt_file[] = "/tmp/ip6t_filter.XXXXXX";
 
-	firewall_status = firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled);
-	if (firewall_status != 0)
-		return firewall_status;
+	if (is_fw_enabled != 0 && is_fw_enabled != 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 
 	if (!(fp=firewall_open_rule_file(ipt_file, "IPv6 default filter")))
 		return -1;
@@ -4232,6 +4233,17 @@ ip6t_filter_default(void)
 		result = firewall_apply_core_restore("IPv6 default filter restore", "ip6tables", "filter", ipt_file);
 	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 	return result;
+}
+
+int
+ip6t_filter_default(void)
+{
+	int is_fw_enabled, status;
+
+	status = firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled);
+	if (status != 0)
+		return status;
+	return ip6t_filter_default_with_snapshot(is_fw_enabled);
 }
 
 static void

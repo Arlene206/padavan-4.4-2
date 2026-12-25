@@ -450,6 +450,7 @@ int ipv6down_main(int argc, char **argv);
 
 /* firewall_ex.c */
 int ip6t_filter_default(void);
+int ip6t_filter_default_with_snapshot(int is_fw_enabled);
 #endif
 
 /* vpn_server.c */
