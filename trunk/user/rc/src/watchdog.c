@@ -1708,6 +1708,13 @@ watchdog_start_rollback_scan(void *context, int *scan_error)
 }
 
 static int
+watchdog_start_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static int
 watchdog_rollback_failed_start(int start_status, int start_errno,
 			       const char *operation)
 {
@@ -1721,10 +1728,11 @@ watchdog_rollback_failed_start(int start_status, int start_errno,
 		start_status = -1;
 	if (start_errno <= 0)
 		start_errno = start_status > 0 ? start_status : EIO;
-	result = detached_daemon_start_rollback_with_ops(
+result = detached_daemon_start_rollback_with_grace_ops(
 		start_status, start_errno, watchdog_start_rollback_stop,
-		watchdog_start_rollback_scan, (void *)"watchdog",
-		&stop_status, &final_state, &scan_error);
+		watchdog_start_rollback_scan, watchdog_start_rollback_wait,
+		(void *)"watchdog", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
+		3U, &stop_status, &final_state, &scan_error);
 	saved_errno = errno;
 	if (final_state == PROCESS_PRESENCE_ABSENT && stop_status == 0) {
 		logmessage("watchdog",

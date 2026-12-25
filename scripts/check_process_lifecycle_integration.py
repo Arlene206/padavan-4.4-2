@@ -2882,7 +2882,15 @@ watchdog_start_scan = c_function_body(
 watchdog_start_rollback = c_function_body(
     watchdog_source, "watchdog_rollback_failed_start(int start_status, int start_errno,"
 )
-assert "detached_daemon_start_rollback_with_ops(" in watchdog_start_rollback
+assert "detached_daemon_start_rollback_with_grace_ops(" in watchdog_start_rollback
+assert "watchdog_start_rollback_wait" in watchdog_start_rollback
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in watchdog_start_rollback
+assert "3U" in watchdog_start_rollback
+watchdog_start_rollback_wait = c_function_body(
+    watchdog_source, "watchdog_start_rollback_wait(void *context, unsigned int seconds)"
+)
+assert "return service_wait_seconds(seconds);" in watchdog_start_rollback_wait
+assert "detached_daemon_start_rollback_with_ops(" not in watchdog_start_rollback
 assert "watchdog_start_rollback_stop" in watchdog_start_rollback
 assert "watchdog_start_rollback_scan" in watchdog_start_rollback
 assert "errno = saved_errno;" in watchdog_start_rollback
