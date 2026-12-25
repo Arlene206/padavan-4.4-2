@@ -769,13 +769,22 @@ class FirmwareInputPathTests(unittest.TestCase):
 
     def test_pppoe_mwan_runtime_inputs_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        package_make = (ROOT / "trunk/user/pppoe/Makefile").read_text()
         for path in (
+            "trunk/user/pppoe/detect.sh",
             "trunk/user/pppoe/mwan.sh",
             "trunk/user/pppoe/Makefile",
         ):
             with self.subTest(path=path):
                 self.assertEqual(workflow.count(f'      - "{path}"'), 1)
                 self.assertFalse(is_non_firmware_input(path))
+
+        # The detector is installed into the firmware image by the package
+        # romfs target, so its runtime changes must not be host-only checks.
+        self.assertIn(
+            "$(INSTALL_BIN) ./detect.sh $(ROMFSDIR)/usr/bin/detect.sh",
+            package_make,
+        )
 
     def test_openvpn_start_rollback_policy_header_triggers_xy_c1_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()

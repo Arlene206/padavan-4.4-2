@@ -2,31 +2,44 @@
 
 ## Execution rules
 
-Continue directly on `main`. Startup and protected-branch recovery are complete; do not repeat. One logical slice uses one complete Git tree and one atomic commit, then updates `main` with `force=false` and freshly fetched `expected_sha`. Do not create branches/PRs, force-push, or modify the frozen backup.
+Continue directly on `main`. Startup and protected-branch recovery are complete; do not repeat. Each logical slice uses one complete Git tree and one atomic commit, then updates `main` with `force=false` and freshly fetched `expected_sha`. Do not create branches/PRs, force-push, or modify the frozen backup. Pending CI does not block independent work.
 
 ## Live repository state
 
-- Main before this regression-syntax repair: `f2a19842555bc730212252836dae5f997f60a450`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Production source fix on parent `f2a1984`: PPPoE-MWAN classifier now uses active peer count and dense packet slots in `trunk/user/pppoe/detect.sh`; no firmware source change is made by this follow-up.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Main before this firmware-input contract update: `1b3755265cf67216c787a18d3c48c572118829b0`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
+- Active production source fix is in `trunk/user/pppoe/detect.sh` from ancestor `f2a19842555bc730212252836dae5f997f60a450`: sparse active PPP peers now receive dense firewall nth classifier buckets. The follow-up `1b3755265cf67216c787a18d3c48c572118829b0` repairs the sparse-peer regression quoting.
 
-## Active verification — sparse PPP peer classifier
+## Exact-head results on parent 1b375526
 
-- Run `51777888709` on `f2a19842555bc730212252836dae5f997f60a450`: `sh -n mwan.sh` and the existing MWAN lifecycle regression PASS; `bash -n detect.sh` PASS; `bash -n tests/detect_status.sh` FAIL because newly added multiline ANSI-C quoted grep patterns lost their opening quote. The actual detector test execution was skipped.
-- Current test-only repair changes matchers to `grep -Eq` expressions with whitespace classes. It keeps the exact requirements: active PPP0/PPP2 selectors, classifier 0/2 for mark 21 and 1/2 for mark 23, and no classifier with denominator 3.
-- Recheck exact-head PPPoE run after publication. Do not claim the regression passed before the execution step completes successfully.
-- XY-C1 run `51777888669` on parent `f2a1984` was IN_PROGRESS at last check; check Build, TRX and artifact upload by exact SHA. This follow-up changes only test/docs.
-- Parent Process inventory run `51777384457` on `0da2aaf` completed PASS (job `160068581977`).
+- PPPoE-MWAN lifecycle run `51778132319`: PASS. Both `Check PPPoE-MWAN route detector Bash syntax` and `Exercise PPPoE-MWAN firewall and policy-route reconciliation` passed; the full sparse-peer scenario executed.
+- Process inventory run `51778132357`: PASS.
+- HTTPD, WAN DHCP, WAN route, AI handoff, 802.1x and all six MiniUPnP runs: PASS.
+- XY-C1 run `51778132566`: all host regressions and the PPPoE source-contract check PASS. Firmware production input detector ran; Build XY-C1, TRX verification and artifact upload were SKIPPED because this parent changed only test/docs relative to its source parent. Therefore L3 is NOT VERIFIED for the sparse-peer production script SHA yet. Physical-router L4 is NOT VERIFIED.
+- Parent production source `a5bb534a6c22983ab7e907f46bf38f778a8533eb` had a prior XY-C1 build+TRX+artifact PASS, but do not transfer that L3 status to the later PPPoE `detect.sh` modification.
+
+## Active slice — protect PPPoE detector firmware build coverage
+
+The PPPoE package `trunk/user/pppoe/Makefile` installs `detect.sh` into the firmware rootfs at `/usr/bin/detect.sh`. The XY-C1 workflow already has a path filter for `trunk/user/pppoe/detect.sh`, and the input detector classifies this runtime path as a firmware input. The unit test `scripts/tests/test_xy_c1_firmware_inputs.py` previously checked only `mwan.sh` and the package Makefile, not `detect.sh`. The current atomic repair extends that contract to require the exact workflow path, assert the path is not host-only, and verify the package's install rule. This test file is explicitly in `FIRMWARE_VALIDATION_CHECKERS`, so its change should make the exact-head input detector set `changed=true` and run Build/TRX/artifact on this source tree.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head PPPoE-MWAN Actions for this test-syntax repair. Require Bash syntax and full `tests/detect_status.sh` execution PASS.
-2. Check XY-C1 run `51777888669` on production parent `f2a1984`; L3 is only verified if Build, TRX verification and artifact upload all succeed.
-3. Continue with a separate caller-backed P1 network/service defect only after this sparse-peer slice is green. Physical router L4 remains NOT VERIFIED.
+1. Fetch live `main`; inspect exact-head Actions for the firmware-input contract commit. Confirm the new PPPoE detector test passes and that `Detect firmware production input changes` selects the full build. Require `Build XY-C1`, `Verify TRX output` and artifact upload to PASS before declaring L3 for the sparse-peer fix.
+2. Verify the latest PPPoE lifecycle exact SHA still executes the sparse-peer regression; no result may be borrowed from parent `1b37552`.
+3. After same-SHA firmware validation, continue a distinct caller-backed P1 network/service defect. Physical-router L4 remains NOT VERIFIED.
+
+## Verification boundary
+
+- No local shell/host regression was run in the container because no local checkout was available. Exact GitHub Actions are the source of test status.
+- The sparse-peer production patch is present on `main` through `f2a1984` and the regression passed on `1b3755`; this update strengthens firmware-image build gating.
+- Keep L3 NOT VERIFIED until current exact-source Build/TRX/artifact PASS; keep L4 NOT VERIFIED.
 
 ## Mandatory checkpoint
 
-Verify live main, immutable backup and exact-head Actions. Keep PASS/FAIL/PENDING tied to exact SHA. No no-op handoff commits.
+Before ending, verify current `main`, immutable backup and exact-head Actions. Preserve PASS/FAIL/PENDING against exact SHAs. No no-op handoff commits.
+
+
 
 # Previous checkpoint records (historical)
 

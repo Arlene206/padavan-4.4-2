@@ -1,3 +1,9 @@
+## 2026-12-25 — Cover PPPoE detector as a firmware production input
+
+- `trunk/user/pppoe/Makefile` installs `detect.sh` into `$(ROMFSDIR)/usr/bin/detect.sh`, so changes to the route detector alter shipped firmware content. The XY-C1 path filters already include `trunk/user/pppoe/detect.sh`, and the input detector treats its unknown runtime path as a firmware input; however, `scripts/tests/test_xy_c1_firmware_inputs.py` only protected `mwan.sh` and the package Makefile, leaving this newly modified runtime script without an explicit regression assertion.
+- Extended the PPPoE runtime-input test to require one XY-C1 workflow path entry for `detect.sh`, verify that it is not classified as host-only, and confirm the package's `romfs` install rule. The changed test file is itself listed in `FIRMWARE_VALIDATION_CHECKERS`, so this commit intentionally forces the exact-source XY-C1 Build/TRX/artifact path.
+- Parent exact-SHA verification: PPPoE-MWAN run `51778132319` PASS (including detector Bash syntax and full `tests/detect_status.sh` sparse-peer regression); Process inventory `51778132357` PASS. XY-C1 run `51778132566` passed all host regressions and its PPPoE fail-closed contract, but correctly skipped Build/TRX/artifact because the parent push changed only test/docs relative to its source parent. The current validation-contract commit is expected to force a full build; inspect its exact-head Actions before claiming L3.
+
 ## 2026-12-25 — Repair sparse-peer regression shell quoting
 
 - Exact-head PPPoE-MWAN run `51777888709` on `f2a19842555bc730212252836dae5f997f60a450` passed `sh -n mwan.sh` and the existing mwan lifecycle test, but Bash syntax validation failed in the new detector test: the generated multiline ANSI-C quoted grep patterns lost their opening quote.
