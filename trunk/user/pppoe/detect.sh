@@ -359,11 +359,10 @@ for ((i=1; i<=PPP_COUNT; i++)); do
 	ppp_ip="${PPP_IPS[i]:-}"
 	[ -n "$ppp_ip" ] || continue
 	mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -i br0 -m connmark --mark "2$i" -j MARK --set-mark "2$i"
-		mwan_run iptables -t nat -A POSTROUTING -m comment --comment "$MWAN_RULE_TAG" -o "ppp$count" -s "$lan_cidr" -j FULLCONENAT
-		mwan_run iptables -t nat -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -i "ppp$count" -j FULLCONENAT
-		mwan_run ip rule add fwmark "2$i" table "2${i}0"
-		mwan_run ip route replace default via "$ppp_ip" dev "ppp$count" table "2${i}0"
-	fi
+	mwan_run iptables -t nat -A POSTROUTING -m comment --comment "$MWAN_RULE_TAG" -o "ppp$count" -s "$lan_cidr" -j FULLCONENAT
+	mwan_run iptables -t nat -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -i "ppp$count" -j FULLCONENAT
+	mwan_run ip rule add fwmark "2$i" table "2${i}0"
+	mwan_run ip route replace default via "$ppp_ip" dev "ppp$count" table "2${i}0"
 done
 mwan_run ip "${route_replace[@]}"
 mwan_run ip route flush cache
