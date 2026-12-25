@@ -1,3 +1,10 @@
+## 2026-12-25 — Align AliyunDrive WebDAV boot contract with firewall gate
+
+- Main base SHA: `0120181d7c3e815c606b1809adcb66dd82b99d0b`; resulting commit: THIS COMMIT.
+- Exact-head AliyunDrive WebDAV lifecycle run `51751814181`, job `159986327492`, passed PID 1 required-boot-environment, persistent startup/shutdown script status, system-time and switch-link integration checks, then failed only the checker assertion that expected unconditional `int aldriver_start_status = start_aldriver();`.
+- Current `services.c` correctly starts wildcard-bound WebDAV only when `protected_listeners_boot_start_allowed` is true; on an unverified router INPUT firewall it logs the skip and calls `stop_aldriver()` to contain an existing listener. The source contract now requires both branches, the diagnostic and first-error aggregation; no production C or daemon code changed.
+- VPNC source-contract repair commit `0120181d7c3e815c606b1809adcb66dd82b99d0b` triggered VPN server lifecycle run `51752179683` (QUEUED at last check). Its AI docs companion `51752179729` was IN_PROGRESS. On parent dfe SHA, Firewall Startup `51751813688`, Shadowsocks `51751813695`, DNS Forwarder `51751814001`, PID 1 `51751813691`, WAN route `51751814142`, SSHD `51751814084`, AdGuardHome `51751813990`, and AI docs `51751813942` all PASS. XY-C1 `51751813779` and NVRAM `51751813901` remained in progress; no local MIPS or physical-router test was run.
+
 ## 2026-12-25 — Refresh VPNC startup helper source contract
 
 - Main base SHA: `dfe273352430b405fb755cf7d46812d42d7ff26c`; resulting commit: THIS COMMIT.

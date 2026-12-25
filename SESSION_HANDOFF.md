@@ -2,40 +2,41 @@
 
 ## Cross-session execution mandate
 
-Continue the same repository engineering task. Recover protocol and live refs once per conversation, then implement concrete defects. Use complete Git blobs, one tree and one atomic commit per logical slice; advance only `main` with a non-forced expected-SHA update. Pending Actions do not block independent work. No branches/PRs; preserve the frozen backup.
+Continue this repository's development. Recover protocol/live refs once per conversation, then implement concrete defects. Use full blobs, complete Git tree and one atomic commit per logical task; advance only main with a non-forced expected-SHA update. Pending Actions do not block independent work. No branches/PRs; frozen backup stays immutable.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
-- Main before this checker repair: `dfe273352430b405fb755cf7d46812d42d7ff26c` (tree `ccf05496efa409fccc5f66160e7e951312425f37`). Fetch live main before the next write.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only; legacy PR #1 remains closed.
-- Recent protected-listener boot gates cover HTTPD/telnetd/SSHD, DNS Forwarder, AdGuardHome, Shadowsocks, ttyd, AliyunDrive WebDAV, vlmcsd and iperf3. Earlier work includes PPPoE-MWAN reconciliation, DDNS validation, MTK switch guards and WireGuard prerequisite gating.
-- Current source change immediately preceding this slice is `dfe2733`: DNS Forwarder only starts after verified router firewall readiness, otherwise is stopped/contained.
+- Repository: `Arlene206/padavan-4.4-2`; write branch: `main`.
+- Main before this slice: `0120181d7c3e815c606b1809adcb66dd82b99d0b` (tree `c0c72466448ead36bc604ca6b18bb6b20847dc7a`). Fetch live main before next write.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Legacy PR #1 closed.
+- Recent protected-listener boot gates cover HTTPD/telnetd/SSHD, DNS Forwarder, AdGuardHome, Shadowsocks, ttyd, AliyunDrive WebDAV, vlmcsd and iperf3.
+- Recent commits: `dfe2733` gates DNS Forwarder; `0120181` replaces stale VPNC source-check assumptions with the encapsulated xl2tpd policy helper/test contract.
 
 ## Active slice
 
-Repair a stale exact-head VPN lifecycle source contract:
-- `scripts/check_vpn_server_lifecycle.py` asserted inline `xl2tpd_status == 1` / `xl2tpd_status < 0` tests.
-- Current `vpn_client.c` delegates the decision to `xl2tpd_start_policy_vpnc_connect_required(xl2tpd_status)`.
-- Existing `xl2tpd_start_policy.c` regression covers 0 (freshly started), 1 (already running), -1 (absence/failure), UNKNOWN and invalid positive status. The checker now binds the helper invocation and implementation/test contract; no VPN production source changed in this slice.
+Exact-head AliyunDrive WebDAV workflow on dfe SHA failed only its stale startup assertion. Current `services.c` has:
+- `if (protected_listeners_boot_start_allowed)` → `start_aldriver()`;
+- otherwise log firewall-not-verified and call `stop_aldriver()` to contain any existing wildcard listener;
+- aggregate first startup/containment status.
+The updated `scripts/check_aliyundrive_webdav_lifecycle.py` asserts both branches, the diagnostic and aggregate status. No production C changed in this checker repair.
 
-## Verification boundary on base SHA dfe273352430b405fb755cf7d46812d42d7ff26c
+## Verification boundary
 
-- PASS: Firewall Startup `51751813688`; Shadowsocks lifecycle `51751813695`; DNS Forwarder launch `51751814001`; PID 1 queue `51751813691`; WAN route `51751814142`; AI handoff docs `51751813942`.
-- FAIL, stale checker only: VPN server lifecycle `51751813703`, job `159986217819`, at line 1319. Its GNU89 ASan/UBSan detached-xl2tpd readiness regression passed first; only the old inline VPNC status assertion failed. The updated checker is in this commit; rerun on this exact new SHA.
-- IN_PROGRESS at last poll: XY-C1 Firmware Validation `51751813779`; NVRAM transaction audit `51751813901`.
-- QUEUED at last poll: SSHD rollback `51751814084`; AdGuardHome config security `51751813990`. Other jobs must be refreshed against the new exact head.
-- No local MIPS/uClibc image build, TRX/artifact verification for the current production SHA, or physical-router L4 was run. Do not claim those levels.
+- PASS on dfe SHA `dfe273352430b405fb755cf7d46812d42d7ff26c`: Firewall Startup `51751813688`; Shadowsocks `51751813695`; DNS Forwarder `51751814001`; PID 1 queue `51751813691`; WAN route `51751814142`; SSHD `51751814084`; AdGuardHome `51751813990`; AI handoff docs `51751813942`.
+- FAIL, stale checker only on dfe SHA: AliyunDrive WebDAV `51751814181`, job `159986327492`, at the unconditional boot start source assertion. PID1 environment/startup/shutdown/system-time and switch-link checks preceding it passed; this checker contract repair is in the current commit.
+- FAIL, stale checker only on dfe SHA: VPN lifecycle `51751813703`, job `159986217819`. Repaired separately in `0120181d7c3e815c606b1809adcb66dd82b99d0b`; the exact-new-SHA VPN run `51752179683` was QUEUED at last poll.
+- On SHA `0120181`, AI handoff docs `51752179729` were IN_PROGRESS at last check.
+- XY-C1 Firmware `51751813779` and NVRAM audit `51751813901` on dfe were IN_PROGRESS at last poll; re-query current SHA. No local MIPS build, same-SHA TRX/artifact verification or physical router L4 is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once and inspect push-triggered Actions for its exact SHA. Confirm VPN server lifecycle, SSHD, AdGuardHome and AI handoff documentation pass; inspect causal logs for any new failure.
-2. Re-query XY-C1 and NVRAM on the current exact SHA. Only claim firmware L3 if Build, TRX verification and artifact upload all pass for the same production-source SHA; physical L4 remains separate.
-3. Continue the next P1 caller-backed RC startup-result or lifecycle defect in `REFACTOR_ROADMAP.md`; do not repeat closed audit loops absent new evidence, and do not wait idly on queued workflows.
+1. Fetch live main and inspect exact-head AliyunDrive WebDAV, VPN lifecycle and AI handoff Actions. Fix any causal failure; don't transfer old-head status.
+2. Re-query XY-C1 and NVRAM on the exact current SHA. Firmware L3 requires Build, TRX verification and artifact upload all PASS on one production-source SHA; physical L4 remains separate.
+3. Continue the next P1 caller-backed RC startup-result or service-lifecycle issue in `REFACTOR_ROADMAP.md`; skip completed audits absent new evidence and continue independent work while Actions queue.
 
 ## Mandatory handoff checkpoint
 
-Before ending, verify live main, current task, exact-head CI, unresolved blockers and next first action. Update this file only when facts materially change; keep the frozen backup untouched.
+Before ending, verify live main, active issue, exact-head CI and next action. Update this file only when those facts materially change; leave the backup immutable.
 
 ---
 

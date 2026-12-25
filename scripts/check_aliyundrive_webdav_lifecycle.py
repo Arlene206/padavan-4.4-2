@@ -627,11 +627,15 @@ boot_start = services.index("start_services_once(int is_ap_mode, int *fatal_roll
 boot_end = services.index("\nint\nstop_services(int stopall)", boot_start)
 boot_services = services[boot_start:boot_end]
 require("#if defined(APP_ALDRIVER)" in boot_services and
-        "int aldriver_start_status = start_aldriver();" in boot_services and
-        '"AliyunDrive WebDAV boot startup failed (status=%d)"' in boot_services and
+        "int aldriver_start_status;" in boot_services and
+        "if (protected_listeners_boot_start_allowed)" in boot_services and
+        "aldriver_start_status = start_aldriver();" in boot_services and
+        "aldriver_start_status = stop_aldriver();" in boot_services and
+        "AliyunDrive WebDAV startup skipped: router firewall startup was not verified" in boot_services and
+        '"AliyunDrive WebDAV boot startup/containment failed (status=%d)"' in boot_services and
         "start_status, aldriver_start_status" in boot_services and
         "rc_first_service_start_status(" in boot_services,
-        "enabled AliyunDrive WebDAV must start in normal boot and propagate launcher status")
+        "AliyunDrive WebDAV wildcard listener must start only after router firewall verification and be stopped/contained otherwise")
 
 require('RCN_RESTART_ALDRIVER' in rc and
         'rc_notify_merge_action_result(action_result, restart_aldriver())' in rc and
