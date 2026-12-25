@@ -873,6 +873,51 @@ wireless_radio_wds_config_resolve(int apply_status, int apply_value,
  * WDS indices are numbered from the base interface: count 1 selects WDS0,
  * count 2 selects WDS1 and WDS0, and count 0 selects no WDS VIF.
  */
+/*
+ * Resolve WDS mode, apply selector and interface count captured from one
+ * NVRAM transaction. Radio-off and non-WDS modes retain the legacy four-VIF
+ * default but do not consume WDS-only selectors.
+ */
+static inline int
+wireless_radio_wds_start_snapshot_resolve(
+	int mode_status, int mode_value, int radio_on,
+	int apply_status, int apply_value,
+	int count_status, int count_value,
+	int *mode_x, int *wds_count)
+{
+	int status;
+
+	if (!mode_x || !wds_count)
+		return EINVAL;
+	*mode_x = 0;
+	*wds_count = 0;
+	if (radio_on != 0 && radio_on != 1)
+		return EINVAL;
+	if (mode_status != 0)
+		return mode_status;
+
+	status = wireless_radio_mode_x_resolve(0, mode_value, mode_x);
+	if (status != 0)
+		goto failed;
+
+	/* The WDS selectors are relevant only for an enabled WDS radio. */
+	*wds_count = 4;
+	if (!radio_on || (*mode_x != 1 && *mode_x != 2))
+		return 0;
+
+	*wds_count = 0;
+	status = wireless_radio_wds_config_resolve(
+		apply_status, apply_value, count_status, count_value, wds_count);
+	if (status != 0)
+		goto failed;
+	return 0;
+
+failed:
+	*mode_x = 0;
+	*wds_count = 0;
+	return status;
+}
+
 static inline int
 wireless_radio_wds_interface_selected(int wds_count, int interface_index)
 {

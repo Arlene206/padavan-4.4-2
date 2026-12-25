@@ -1142,6 +1142,76 @@ failed:
 }
 
 /*
+ * WDS mode, apply and count form one startup decision. Read them through the
+ * same NVRAM transaction so a concurrent WebUI commit cannot mix the old
+ * radio mode with a new WDS count (or vice versa).
+ */
+static int
+wireless_wds_start_snapshot_status(int is_5g, int radio_on,
+                                   int *mode_x, int *wds_count)
+{
+	struct nvram_transaction transaction;
+	const char *mode_key, *apply_key, *count_key;
+	int mode_value = 0, apply_value = 0, count_value = 4;
+	int mode_status, apply_status = 0, count_status = 0;
+	int end_status = 0, status;
+
+	if (!mode_x || !wds_count)
+		return EINVAL;
+	*mode_x = 0;
+	*wds_count = 0;
+	if ((is_5g != 0 && is_5g != 1) ||
+	    (radio_on != 0 && radio_on != 1)) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	mode_key = is_5g ? "wl_mode_x" : "rt_mode_x";
+	apply_key = is_5g ? "wl_wdsapply_x" : "rt_wdsapply_x";
+	count_key = is_5g ? "wl_wdsnum_x" : "rt_wdsnum_x";
+
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+
+	mode_status = wireless_apcli_snapshot_int(
+		&transaction, mode_key, &mode_value);
+	if (mode_status == 0 && radio_on &&
+	    (mode_value == 1 || mode_value == 2)) {
+		apply_status = wireless_apcli_snapshot_int(
+			&transaction, apply_key, &apply_value);
+		if (apply_status == 0 && apply_value == 1)
+			count_status = wireless_apcli_snapshot_int(
+				&transaction, count_key, &count_value);
+	}
+
+	/* A close failure invalidates an otherwise successful snapshot. */
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0)
+		end_status = errno > 0 ? errno : EIO;
+
+	status = wireless_radio_wds_start_snapshot_resolve(
+		mode_status, mode_value, radio_on, apply_status, apply_value,
+		count_status, count_value, mode_x, wds_count);
+	if (status == 0 && end_status != 0)
+		status = end_status;
+	if (status != 0)
+		goto failed;
+
+	return 0;
+
+failed:
+	*mode_x = 0;
+	*wds_count = 0;
+	errno = status;
+	return status;
+}
+
+
+
+/*
  * Resolve the configured AP-client WISP identity, not its current radio
  * power. Manual radio changes persist wl_radio_x/rt_radio_x before the
  * restart callback runs; using that target here would erase the selected
@@ -2480,33 +2550,19 @@ start_wifi_wds_wl(int radio_on)
 	int all_started = 1;
 #if BOARD_HAS_5G_RADIO
 	int interface_started;
-	int i_mode_x = 0, mode_status, apply_status = 0, config_status = 0;
-	int wds_apply = 0, wds_num = 4, count_status = 0, wds_count = 4;
+	int i_mode_x = 0, snapshot_status, wds_count = 4;
 
-	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
-	if (mode_status != 0) {
-		errno = mode_status;
+	snapshot_status = wireless_wds_start_snapshot_status(
+		1, radio_on, &i_mode_x, &wds_count);
+	if (snapshot_status != 0) {
+		errno = snapshot_status;
 		logmessage(LOGNAME,
-			   "5GHz WDS startup aborted: cannot read mode_x (status=%d)",
-			   mode_status);
+			   "5GHz WDS startup aborted: cannot verify one coherent mode/apply/count snapshot (status=%d)",
+			   snapshot_status);
 		goto cleanup_wds;
 	}
 
 	if (radio_on && (i_mode_x == 1 || i_mode_x == 2)) {
-		apply_status = wireless_nvram_get_int_status(
-			"wl_wdsapply_x", &wds_apply);
-		if (apply_status == 0 && wds_apply == 1)
-			count_status = wireless_nvram_get_int_status(
-				"wl_wdsnum_x", &wds_num);
-		config_status = wireless_radio_wds_config_resolve(
-			apply_status, wds_apply, count_status, wds_num, &wds_count);
-		if (config_status != 0) {
-			errno = config_status;
-			logmessage(LOGNAME,
-				   "5GHz WDS startup aborted: cannot verify interface count (status=%d)",
-				   config_status);
-			goto cleanup_wds;
-		}
 
 		if (wireless_radio_wds_interface_selected(wds_count, 3)) {
 			interface_started = wif_control_success(IFNAME_5G_WDS3, 1);
@@ -2555,11 +2611,8 @@ cleanup_wds:
 		&all_started, wireless_wl_wds_ifnames,
 		sizeof(wireless_wl_wds_ifnames) / sizeof(wireless_wl_wds_ifnames[0]),
 		1);
-	if (mode_status != 0)
-		return wireless_radio_status_merge(-mode_status,
-					   wireless_radio_startup_result(all_started));
-	if (config_status != 0)
-		return wireless_radio_status_merge(-config_status,
+	if (snapshot_status != 0)
+		return wireless_radio_status_merge(-snapshot_status,
 					   wireless_radio_startup_result(all_started));
 #endif
 
@@ -2571,33 +2624,19 @@ start_wifi_wds_rt(int radio_on)
 {
 	int all_started = 1;
 	int interface_started;
-	int i_mode_x = 0, mode_status, apply_status = 0, config_status = 0;
-	int wds_apply = 0, wds_num = 4, count_status = 0, wds_count = 4;
+	int i_mode_x = 0, snapshot_status, wds_count = 4;
 
-	mode_status = wireless_nvram_get_int_status("rt_mode_x", &i_mode_x);
-	if (mode_status != 0) {
-		errno = mode_status;
+	snapshot_status = wireless_wds_start_snapshot_status(
+		0, radio_on, &i_mode_x, &wds_count);
+	if (snapshot_status != 0) {
+		errno = snapshot_status;
 		logmessage(LOGNAME,
-			   "2.4GHz WDS startup aborted: cannot read mode_x (status=%d)",
-			   mode_status);
+			   "2.4GHz WDS startup aborted: cannot verify one coherent mode/apply/count snapshot (status=%d)",
+			   snapshot_status);
 		goto cleanup_wds;
 	}
 
 	if (radio_on && (i_mode_x == 1 || i_mode_x == 2)) {
-		apply_status = wireless_nvram_get_int_status(
-			"rt_wdsapply_x", &wds_apply);
-		if (apply_status == 0 && wds_apply == 1)
-			count_status = wireless_nvram_get_int_status(
-				"rt_wdsnum_x", &wds_num);
-		config_status = wireless_radio_wds_config_resolve(
-			apply_status, wds_apply, count_status, wds_num, &wds_count);
-		if (config_status != 0) {
-			errno = config_status;
-			logmessage(LOGNAME,
-				   "2.4GHz WDS startup aborted: cannot verify interface count (status=%d)",
-				   config_status);
-			goto cleanup_wds;
-		}
 
 		if (wireless_radio_wds_interface_selected(wds_count, 3)) {
 			interface_started = wif_control_success(IFNAME_2G_WDS3, 1);
@@ -2684,11 +2723,8 @@ cleanup_wds:
 		sizeof(wireless_rt_wds_ifnames) / sizeof(wireless_rt_wds_ifnames[0]),
 		0);
 #endif
-	if (mode_status != 0)
-		return wireless_radio_status_merge(-mode_status,
-					   wireless_radio_startup_result(all_started));
-	if (config_status != 0)
-		return wireless_radio_status_merge(-config_status,
+	if (snapshot_status != 0)
+		return wireless_radio_status_merge(-snapshot_status,
 					   wireless_radio_startup_result(all_started));
 
 	return wireless_radio_startup_result(all_started);

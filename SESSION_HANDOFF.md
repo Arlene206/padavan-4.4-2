@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (DBDC peer authenticator cleanup fail-closed)
+# SESSION HANDOFF — 2026-12-25 (coherent WDS startup NVRAM snapshot)
 
 ## Cross-session execution mandate
 
@@ -7,17 +7,18 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; source base before the current atomic DBDC cleanup-policy slice: `a142a155e42ee304db576916bd309ed4044c898f`. This handoff and the source/test change are committed together; inspect live `main` HEAD for the containing commit SHA.
+- Active branch: `main`; source base before the current atomic WDS snapshot slice: `bea4d6e62c93229c59088164cd32b10273746f02`. The WDS source/test/checker and this handoff are committed together; inspect live `main` HEAD for the containing commit SHA.
 - Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
 - Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit without drift evidence.
 - Main-only complete-tree atomic commits, expected-SHA non-force updates.
 
 ## Active task
 
-- The previous 5GHz-to-2.4GHz PID 1 inter-band rollback gate is already committed on the parent source line; do not reopen that completed slice.
-- Current P1 fix: `wireless_restart_peer_restore_run()` in `wireless_restart_policy.h` previously invoked fail-closed guest-isolation recovery only when peer VIF teardown failed. A failed `stop_authenticator()` could be masked when VIF teardown succeeded. The primary-radio rollback path already fails closed on authenticator shutdown failure, so the peer branch was inconsistent.
-- The current slice makes either authenticator-stop failure or VIF-cleanup failure trigger the fail-closed callback once, passing the first cleanup error. Regressions cover each failure independently and both failing together while preserving the original authenticator-start error.
-- `wireless-restart-marker.yml` already compiles and runs the changed GNU89 policy regression and includes both changed paths in its push filter. No local compiler/test execution is claimed; inspect exact-head Actions first.
+- New P1 network/router-state consistency defect: both `start_wifi_wds_rt()` and `start_wifi_wds_wl()` read `mode_x`, `wdsapply_x`, and conditionally `wdsnum_x` using separate checked NVRAM getter calls. These values define one WDS interface-selection decision, so a concurrent WebUI commit could mix different configuration generations. The neighboring AP-client startup path already uses a single `nvram_transaction` for its equivalent mode/SSID/WISP tuple.
+- The current slice adds a transaction-scoped shared WDS reader, validates the tuple only after transaction close, makes close failure invalidate success, and routes both bands through that helper before any WDS interface operation.
+- GNU89 policy regressions cover mode/apply/count read failures, invalid selector/count values, non-WDS and radio-off gating, default four-VIF behavior, and valid partial counts. The existing `check_wireless_wisp_identity.py` now checks the WDS transaction and both caller-order contracts; the existing wireless workflow watches all modified paths.
+- No local checkout/compiler is available; no local compile/test is claimed. Inspect exact-head workflow results after the containing commit is published.
+
 
 ## Completed source slice
 
@@ -28,16 +29,20 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- The parent source SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb` has PASS evidence for Process fail-closed `51822096822`, Process inventory `51822096740`, Firewall Startup `51822096750`, AP/router `51822096805`, AI handoff `51822096817`, SSH rollback `51822096838`, 802.1x event-loop/RADIUS `51822096841`, HTTPD `51822096801`, AdGuardHome config `51822096824`, DNSMasq `51822096848`, and NVRAM boundary `51822096763`.
-- The new DBDC peer cleanup policy/test are wired to `wireless-restart-marker.yml`; exact containing-commit Actions are pending at handoff creation. No local compiler/test run is claimed.
-- The earlier XY-C1 run `51822096766` was IN_PROGRESS at Build on parent source SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb`; inspect whether it has progressed, but do not wait on it.
-- Firmware L3 remains NOT VERIFIED without same-SHA Build/TRX/artifact; physical-router L4 remains NOT VERIFIED.
+- Parent source SHA `bea4d6e62c93229c59088164cd32b10273746f02`: wireless restart NVRAM marker regression `51823531635` PASS; process lifecycle inventory `51823531572` PASS; 802.1x event-loop/RADIUS `51823531673` PASS; XY-C1 `51823531726` PASS (Build, TRX verification and artifact upload on the same SHA), so firmware L3 is VERIFIED for this SHA only.
+- DBDC production cross-build `51823531618`: JCG-Q10Pro / BOARD_MT7915_DBDC Build+artifact PASS; JCG-836PRO / BOARD_MT7615_DBDC remained in progress at the latest poll. Do not claim the entire DBDC matrix passed.
+- Protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; no physical-router test, so L4 remains NOT VERIFIED.
+
+- The DBDC peer authenticator cleanup fix in parent SHA `bea4d6e62c93229c59088164cd32b10273746f02` has exact marker regression PASS `51823531635`; the new WDS snapshot commit still needs its own exact-head marker/workflow run. Do not carry parent L3 forward to the child SHA.
+- No physical-router test was performed; L4 remains NOT VERIFIED.
+
 
 ## Exact first action for the next GPT
 
-1. Read live `main` HEAD, derive the containing commit SHA for this handoff, and inspect its `wireless-restart-marker.yml` Actions run. Confirm the GNU89 peer-restore regression passes; inspect failing job logs and repair any actual failure.
-2. Check whether the earlier XY-C1 run `51822096766` on source SHA `72e19af2aae8f60caf2daa2f39bb776a31a0e3bb` has completed. If still pending, continue an independent P1 task instead of waiting. Keep L3 unverified until a single exact production SHA has Build/TRX/artifact PASS.
-3. Continue a distinct P1 network/IPv6 or service-lifecycle item from `REFACTOR_ROADMAP.md`; avoid reopening the completed inter-band and primary/peer rollback slices. Physical-router L4 remains NOT VERIFIED; never modify the protected backup.
+1. Fetch the containing commit SHA from live `main` and inspect its exact `wireless-restart-marker.yml` run. It must compile/run the GNU89 policy binary, execute the WDS+APCLI source checker, and pass all assertions; inspect failing job logs and fix any real issue.
+2. Inspect every Actions run returned for that exact SHA, especially the wireless DBDC production cross-build and XY-C1. Parent `bea4d6e62c93229c59088164cd32b10273746f02` had XY-C1 Build/TRX/artifact PASS, but this child needs its own exact-SHA evidence; do not carry L3 forward.
+3. Continue the next distinct P1 in `REFACTOR_ROADMAP.md` while any exact-head jobs remain pending. Avoid reopening the completed DBDC authenticator rollback slice. Physical-router L4 remains NOT VERIFIED; never modify the protected backup.
+
 
 ## Stop conditions
 

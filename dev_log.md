@@ -1,3 +1,10 @@
+## 2026-12-25 — Use one NVRAM generation for WDS startup selectors
+
+- Base SHA: `bea4d6e62c93229c59088164cd32b10273746f02`. Both `start_wifi_wds_rt()` and `start_wifi_wds_wl()` independently fetched `mode_x`, `wdsapply_x` and (when enabled) `wdsnum_x`. A concurrent WebUI NVRAM commit could therefore mix the old WDS mode with the new apply/count pair, unlike AP-client startup which already captures its selector tuple inside one transaction.
+- Added a shared WDS snapshot reader using `nvram_transaction_begin/get/end`; the checked mode/apply/count tuple is resolved only after the transaction closes, and close errors invalidate an otherwise successful read. Radio-off and non-WDS paths retain their legacy four-interface default without consuming WDS-only selectors.
+- Added GNU89 policy regressions for mode/apply/count read failures, invalid values, irrelevant selectors, and default/active WDS counts. Extended the existing wireless source checker to enforce the transaction/read/close/resolve order and require both band startup callers to use the snapshot before interface side effects. `wireless-restart-marker.yml` already watches all changed C/header/test/checker paths.
+- No local checkout/compiler is available; no local test is claimed. Parent `bea4d6e62c93229c59088164cd32b10273746f02` exact-head CI: marker `51823531635`, process inventory `51823531572`, and 802.1x `51823531673` PASS; XY-C1 `51823531726` passed Build/TRX/artifact (L3 for parent SHA only). DBDC production cross-build `51823531618` had JCG-Q10Pro PASS while JCG-836PRO remained in progress. New commit exact-head Actions are pending; physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Fail closed on DBDC peer authenticator cleanup errors
 
 - Base SHA: `a142a155e42ee304db576916bd309ed4044c898f`. `wireless_restart_peer_restore_run()` previously entered guest-isolation fail-closed recovery only when peer VIF cleanup failed. If the peer authenticator failed to stop after a partial startup, successful VIF teardown incorrectly bypassed the fail-closed callback; the primary-band rollback path already treats an unconfirmed authenticator shutdown as failed cleanup.

@@ -133,4 +133,53 @@ assert "wireless_restart_apcli_wan_transition_action(is_5g,radio_on,wisp_id" in 
 assert "test_apcli_wisp_config_resolve_preserves_staged_read_errors" in tests
 assert "resolver deliberately has no radio_x argument" in tests
 assert "test_apcli_wan_action_stops_unavailable_selected_radio" in restart_tests
-print("AP-client WISP identity and radio-disable WAN teardown contract: PASS")
+
+# WDS mode/apply/count must come from one closed NVRAM snapshot. Independent
+# checked getters can still combine fields from different concurrent applies.
+wds_snapshot = function_body(
+    source, "wireless_wds_start_snapshot_status(int is_5g, int radio_on,"
+)
+wds_snapshot_compact = "".join(wds_snapshot.split())
+wds_begin = wds_snapshot_compact.index("nvram_transaction_begin(&transaction)")
+wds_mode = wds_snapshot_compact.index(
+    "mode_status=wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
+)
+wds_apply_gate = wds_snapshot_compact.index(
+    "if(mode_status==0&&radio_on&&(mode_value==1||mode_value==2))"
+)
+wds_apply = wds_snapshot_compact.index(
+    "apply_status=wireless_apcli_snapshot_int(&transaction,apply_key,&apply_value)"
+)
+wds_count_gate = wds_snapshot_compact.index(
+    "if(apply_status==0&&apply_value==1)"
+)
+wds_count = wds_snapshot_compact.index(
+    "count_status=wireless_apcli_snapshot_int(&transaction,count_key,&count_value)"
+)
+wds_end = wds_snapshot_compact.index("nvram_transaction_end(&transaction)")
+wds_resolve = wds_snapshot_compact.index(
+    "wireless_radio_wds_start_snapshot_resolve("
+)
+assert wds_begin < wds_mode < wds_apply_gate < wds_apply < wds_count_gate < wds_count < wds_end < wds_resolve
+assert "if(status==0&&end_status!=0)status=end_status;" in wds_snapshot_compact
+assert "mode_key=is_5g?\"wl_mode_x\":\"rt_mode_x\";" in wds_snapshot_compact
+assert "apply_key=is_5g?\"wl_wdsapply_x\":\"rt_wdsapply_x\";" in wds_snapshot_compact
+assert "count_key=is_5g?\"wl_wdsnum_x\":\"rt_wdsnum_x\";" in wds_snapshot_compact
+assert "wireless_nvram_get_int_status(" not in wds_snapshot_compact
+assert "test_wds_start_snapshot_resolve_uses_one_coherent_active_configuration" in tests
+for signature, band in (
+    ("start_wifi_wds_wl(int radio_on)", 1),
+    ("start_wifi_wds_rt(int radio_on)", 0),
+):
+    wds_start = function_body(source, signature)
+    wds_start_compact = "".join(wds_start.split())
+    snapshot_call = (
+        f"wireless_wds_start_snapshot_status({band},radio_on,&i_mode_x,&wds_count)"
+    )
+    assert snapshot_call in wds_start_compact
+    assert "if(snapshot_status!=0)" in wds_start_compact
+    assert "wireless_radio_status_merge(-snapshot_status,wireless_radio_startup_result(all_started))" in wds_start_compact
+    assert "wireless_nvram_get_int_status(" not in wds_start_compact
+    assert wds_start_compact.index(snapshot_call) < wds_start_compact.index("wif_control_success(")
+
+print("AP-client WISP identity, radio-disable WAN teardown, and coherent WDS startup snapshot contract: PASS")

@@ -494,6 +494,70 @@ test_wds_config_defaults_and_checked_count_validation(void)
 }
 
 static int
+test_wds_start_snapshot_resolve_uses_one_coherent_active_configuration(void)
+{
+	int mode_x = 99, wds_count = 99;
+
+	/* A failed mode read never publishes a partial mode/count tuple. */
+	if (wireless_radio_wds_start_snapshot_resolve(
+		EACCES, 1, 1, 0, 1, 0, 2, &mode_x, &wds_count) != EACCES ||
+	    mode_x != 0 || wds_count != 0)
+		return 1;
+
+	/* Invalid mode selectors are not treated as the non-WDS default. */
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 5, 1, 0, 1, 0, 2, &mode_x, &wds_count) != EINVAL ||
+	    mode_x != 0 || wds_count != 0)
+		return 1;
+
+	/* Radio-off and non-WDS modes do not consume WDS-only fields. */
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 1, 0, EIO, 2, EACCES, -1, &mode_x, &wds_count) != 0 ||
+	    mode_x != 1 || wds_count != 4)
+		return 1;
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 3, 1, EIO, 2, EACCES, -1, &mode_x, &wds_count) != 0 ||
+	    mode_x != 3 || wds_count != 4)
+		return 1;
+
+	/* Active WDS mode must verify both selector and count. */
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 2, 1, EACCES, 1, 0, 2, &mode_x, &wds_count) != EACCES ||
+	    mode_x != 0 || wds_count != 0)
+		return 1;
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 2, 1, 0, 2, 0, 2, &mode_x, &wds_count) != EINVAL ||
+	    mode_x != 0 || wds_count != 0)
+		return 1;
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 1, 1, 0, 1, EIO, 2, &mode_x, &wds_count) != EIO ||
+	    mode_x != 0 || wds_count != 0)
+		return 1;
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 1, 1, 0, 1, 0, 5, &mode_x, &wds_count) != EINVAL ||
+	    mode_x != 0 || wds_count != 0)
+		return 1;
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 1, 1, 0, 0, EIO, 99, &mode_x, &wds_count) != 0 ||
+	    mode_x != 1 || wds_count != 4)
+		return 1;
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 1, 1, 0, 1, 0, 3, &mode_x, &wds_count) != 0 ||
+		    mode_x != 1 || wds_count != 3)
+		return 1;
+
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 1, 2, 0, 0, 0, 4, &mode_x, &wds_count) != EINVAL ||
+	    mode_x != 0 || wds_count != 0)
+		return 1;
+	if (wireless_radio_wds_start_snapshot_resolve(
+		0, 1, 1, 0, 0, 0, 4, NULL, &wds_count) != EINVAL)
+		return 1;
+	return wireless_radio_wds_start_snapshot_resolve(
+		0, 1, 1, 0, 0, 0, 4, &mode_x, NULL) != EINVAL;
+}
+
+static int
 test_inic_start_enable_gate_fails_closed(void)
 {
 	int enabled = 1;
@@ -1984,6 +2048,7 @@ main(void)
 	    test_apcli_wisp_bridge_membership_fails_closed() ||
 	    test_wds_interface_selection_matches_configured_count() ||
 	    test_wds_config_defaults_and_checked_count_validation() ||
+	    test_wds_start_snapshot_resolve_uses_one_coherent_active_configuration() ||
 	    test_radio_state_transition_reads_state_before_power() ||
 	    test_radio_state_transition_restores_previous_power_after_publish_failure() ||
 	    test_radio_state_transition_restores_already_on_state_after_publish_failure() ||
