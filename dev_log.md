@@ -1,3 +1,9 @@
+## 2026-12-24 — Restore mandatory end-of-session accuracy wording in live handoff
+
+- The exact-head AI handoff documentation contract run `51691776749` on `60f25fd0a7d2d373ad6115bbb61751ca577a4f91` failed only because `SESSION_HANDOFF.md` omitted the required sentence `The checkpoint is mandatory; a document edit is conditional.`
+- Restored the validator's exact wording and made the operational rule explicit: inspect live repository and relevant exact-head Actions before ending; if all checkpoint facts are accurate, explicitly conclude without a file change or no-op commit.
+- This is a standalone documentation correction because the missing mandatory contract blocks the required AI handoff Actions; no product source changed.
+
 ## 2026-12-24 — Close PID-file batch publication race regression with complete fake procfs
 
 - Test-only follow-up commit: `d28187851c0ca7450047209b4a0fd201c9f548a0`, parent `285ca765e3ff45d0cee98a6b77832ffeccb8ab26`. The production ordering fix remains `43da8d7e8726442a46dfa78f0bc71180347a07c5`.
