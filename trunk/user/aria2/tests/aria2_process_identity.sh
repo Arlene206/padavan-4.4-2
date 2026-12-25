@@ -6,8 +6,11 @@ TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/aria2-process-identity.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' 0
 trap 'exit 1' HUP INT TERM
 fail() { echo "Aria2 process-identity regression: FAIL: $*" >&2; exit 1; }
-sed '/^case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
+sed '/^[[:space:]]*case "\${1:-}" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
 [ -s "$TMP_DIR/functions.sh" ] || fail "could not extract production lifecycle functions"
+if grep -F 'case "${1:-}" in' "$TMP_DIR/functions.sh" >/dev/null; then
+    fail "lifecycle argument validation must not be sourced by the regression"
+fi
 . "$TMP_DIR/functions.sh"
 TEST_PROC_ROOT="$TMP_DIR/proc"
 TEST_BIN="$TMP_DIR/bin/aria2c"
