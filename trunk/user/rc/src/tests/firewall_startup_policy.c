@@ -173,6 +173,54 @@ test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites(void)
 	assert(!firewall_startup_policy_vpn_boot_allowed(1, 0, 0));
 }
 
+static int runtime_listener_stop_calls;
+
+static int
+runtime_listener_stop_first(void)
+{
+	runtime_listener_stop_calls++;
+	return EIO;
+}
+
+static int
+runtime_listener_stop_second(void)
+{
+	runtime_listener_stop_calls++;
+	return ENOENT;
+}
+
+static int
+runtime_listener_stop_third(void)
+{
+	runtime_listener_stop_calls++;
+	return 0;
+}
+
+static void
+test_runtime_listener_revocation_stops_existing_listeners(void)
+{
+	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
+		runtime_listener_stop_first,
+		runtime_listener_stop_second,
+		runtime_listener_stop_third
+	};
+	size_t stop_count = sizeof(stop_functions) / sizeof(stop_functions[0]);
+
+	runtime_listener_stop_calls = 0;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		1, stop_functions, stop_count) == 0);
+	assert(runtime_listener_stop_calls == 0);
+
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		0, stop_functions, stop_count) == EIO);
+	assert(runtime_listener_stop_calls == 3);
+
+	errno = 0;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		0, NULL, 1) == EINVAL);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -201,6 +249,7 @@ main(void)
 	test_protected_listeners_require_verified_router_firewall();
 	test_runtime_protected_listener_start_requires_verified_firewall();
 	test_runtime_listener_refresh_does_not_reuse_ap_boot_exception();
+	test_runtime_listener_revocation_stops_existing_listeners();
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();

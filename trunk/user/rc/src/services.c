@@ -80,7 +80,7 @@ services_set_protected_listeners_boot_policy(int mode_read_status,
 			mode_read_status, is_ap_mode, firewall_startup_status);
 }
 
-void
+int
 services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 						    int is_ap_mode,
 						    int firewall_status)
@@ -91,8 +91,10 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			protected_listeners_boot_is_ap_mode,
 			protected_listeners_boot_firewall_startup_status,
 			mode_read_status, is_ap_mode, firewall_status);
+	int stop_status;
 
 	protected_listeners_boot_start_allowed = allow_listeners;
+	stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);
 	if (!allow_listeners)
 		logmessage(LOGNAME,
 			   "keeping wildcard-bound listeners blocked after runtime firewall refresh (boot mode status=%d AP=%d firewall=%d; current mode status=%d AP=%d firewall=%d)",
@@ -100,6 +102,11 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			   protected_listeners_boot_is_ap_mode,
 			   protected_listeners_boot_firewall_startup_status,
 			   mode_read_status, is_ap_mode, firewall_status);
+	if (stop_status != 0)
+		logmessage(LOGNAME,
+			   "protected listener containment after runtime firewall authorization revocation failed (status=%d)",
+			   stop_status);
+	return stop_status;
 }
 
 /*
@@ -135,6 +142,7 @@ services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)
 }
 
 static int optional_daemon_start_status(const char *service_name, const char *process_name);
+static int services_stop_protected_listeners_on_revoke(int allow_listeners);
 static int service_enabled_mode_status(const char *service_name, const char *nvram_key, int *enabled);
 static int stop_httpd_locked(void);
 static int optional_daemon_stop_status(const char *service_name, const char *process_name, int command_status);
@@ -4640,4 +4648,46 @@ stop_misc(void)
 	if (stop_status != 0)
 		errno = stop_errno;
 	return stop_status;
+}
+
+/*
+ * Revoke every service that is authorized by protected_listeners_boot_start_allowed.
+ * These are the same wildcard-bound listeners contained during boot when the
+ * router INPUT firewall cannot be verified.
+ */
+static int
+services_stop_protected_listeners_on_revoke(int allow_listeners)
+{
+	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
+		stop_httpd,
+		stop_telnetd,
+#if defined(APP_SSHD)
+		stop_sshd,
+#endif
+#if defined(APP_DNSFORWARDER)
+		stop_dnsforwarder,
+#endif
+#if defined(APP_ADGUARDHOME)
+		stop_adguardhome,
+#endif
+#if defined(APP_SHADOWSOCKS)
+		stop_ss,
+#endif
+#if defined(APP_TTYD)
+		stop_ttyd,
+#endif
+#if defined(APP_ALDRIVER)
+		stop_aldriver,
+#endif
+#if defined(APP_VLMCSD)
+		stop_vlmcsd,
+#endif
+#if defined(APP_IPERF3)
+		stop_iperf3,
+#endif
+	};
+
+	return firewall_startup_policy_stop_protected_listeners_if_denied(
+		allow_listeners, stop_functions,
+		sizeof(stop_functions) / sizeof(stop_functions[0]));
 }

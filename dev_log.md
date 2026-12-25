@@ -1,3 +1,9 @@
+## 2026-12-25 — Stop already-running wildcard listeners when runtime firewall authorization is revoked
+
+- Caller-backed review found that the runtime firewall refresh only cleared the future-start authorization flag. A router-mode transition or failed firewall/NAT refresh could therefore leave HTTPD, telnetd, SSHD and enabled optional wildcard listeners running under the previous authorization.
+- Added a tested stop sweep for every service gated by the protected-listener policy. The sweep attempts all teardown callbacks, preserves the first failure, and the notification/CLI callers now propagate containment errors.
+- Added sanitizer-backed callback coverage plus workflow source contracts for the stop inventory and all caller status paths. Exact-head Actions and production firmware validation remain pending.
+
 ## 2026-12-25 — Align Process workflow AdGuardHome rollback contract with guarded service startup
 
 - Exact Process lifecycle run `51798747118` on `35e03b60d6051b9ab0a2703e220867b4ab27c134` passed earlier service snapshot/policy tests and reached the inline firmware rollback contract, then failed at its old assertion that `firmware_update_start_adguardhome()` directly invokes `/usr/bin/adguardhome.sh start`. The current wrapper is feature-guarded and delegates to `start_adguardhome()` in `services.c`, which checked-reads `adg_enable`, skips disabled mode, then applies the protected-listener firewall gate before launching.

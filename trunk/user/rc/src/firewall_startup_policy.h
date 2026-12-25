@@ -2,6 +2,7 @@
 #define PADAVAN_FIREWALL_STARTUP_POLICY_H
 
 #include <errno.h>
+#include <stddef.h>
 
 /*
  * Return the first status that must block WAN startup, or zero when the
@@ -133,6 +134,38 @@ static inline int
 firewall_startup_policy_protected_listener_start_status(int start_allowed)
 {
 	return start_allowed ? 0 : EACCES;
+}
+
+typedef int (*firewall_startup_policy_listener_stop_fn)(void);
+
+/*
+ * Runtime authorization can be revoked after boot. Blocking future starts is
+ * not enough when wildcard listeners are already running: attempt every stop
+ * and return the first failure so the caller can report incomplete containment.
+ */
+static inline int
+firewall_startup_policy_stop_protected_listeners_if_denied(
+	int start_allowed,
+	const firewall_startup_policy_listener_stop_fn *stop_functions,
+	size_t stop_count)
+{
+	size_t i;
+	int first_status = 0;
+
+	if (start_allowed)
+		return 0;
+	if (stop_count != 0 && stop_functions == NULL) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	for (i = 0; i < stop_count; i++) {
+		int status = stop_functions[i] ? stop_functions[i]() : EINVAL;
+
+		if (status != 0 && first_status == 0)
+			first_status = status;
+	}
+	return first_status;
 }
 
 /*

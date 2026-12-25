@@ -225,6 +225,40 @@ jobs:
           assert "services_refresh_protected_listeners_runtime_policy(" in router
           assert "firewall_startup_policy_protected_listener_runtime_refresh_allowed" in policy
           assert "protected_listeners_boot_mode_read_status" in services
+          assert "firewall_startup_policy_stop_protected_listeners_if_denied" in policy
+          assert "int services_refresh_protected_listeners_runtime_policy(" in header
+
+          runtime_refresh = services.split(
+              "services_refresh_protected_listeners_runtime_policy(", 1
+          )[1].split("\n}", 1)[0]
+          assert "services_stop_protected_listeners_on_revoke(allow_listeners)" in runtime_refresh
+          stop_helper = services.split(
+              "static int\nservices_stop_protected_listeners_on_revoke(int allow_listeners)", 1
+          )[1].split("\n}", 1)[0]
+          for stop_call in (
+              "stop_httpd", "stop_telnetd", "stop_sshd", "stop_dnsforwarder",
+              "stop_adguardhome", "stop_ss", "stop_ttyd", "stop_aldriver",
+              "stop_vlmcsd", "stop_iperf3",
+          ):
+              if stop_call == "stop_sshd":
+                  assert "#if defined(APP_SSHD)" in stop_helper and stop_call in stop_helper
+              elif stop_call == "stop_dnsforwarder":
+                  assert "#if defined(APP_DNSFORWARDER)" in stop_helper and stop_call in stop_helper
+              elif stop_call == "stop_adguardhome":
+                  assert "#if defined(APP_ADGUARDHOME)" in stop_helper and stop_call in stop_helper
+              elif stop_call == "stop_ss":
+                  assert "#if defined(APP_SHADOWSOCKS)" in stop_helper and stop_call in stop_helper
+              elif stop_call == "stop_ttyd":
+                  assert "#if defined(APP_TTYD)" in stop_helper and stop_call in stop_helper
+              elif stop_call == "stop_aldriver":
+                  assert "#if defined(APP_ALDRIVER)" in stop_helper and stop_call in stop_helper
+              elif stop_call == "stop_vlmcsd":
+                  assert "#if defined(APP_VLMCSD)" in stop_helper and stop_call in stop_helper
+              elif stop_call == "stop_iperf3":
+                  assert "#if defined(APP_IPERF3)" in stop_helper and stop_call in stop_helper
+              else:
+                  assert stop_call in stop_helper
+          assert "test_runtime_listener_revocation_stops_existing_listeners" in startup_test
 
           notifications = router.split("void\nhandle_notifications(void)", 1)[1]
           netfilter = notifications.split(
@@ -252,6 +286,15 @@ jobs:
           assert "services_refresh_protected_listeners_runtime_policy(" in firewall
           assert "services_refresh_protected_listeners_runtime_policy(" in wan_firewall
           assert "services_refresh_protected_listeners_runtime_policy(" in iptv
+          compact_netfilter = "".join(netfilter.split())
+          compact_firewall = "".join(firewall.split())
+          compact_wan_firewall = "".join(wan_firewall.split())
+          compact_iptv = "".join(iptv.split())
+          assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(listener_mode_status,current_is_ap_mode,listener_firewall_status))" in compact_netfilter
+          assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,listener_firewall_status))" in compact_firewall
+          assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_status))" in compact_wan_firewall
+          assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(ap_mode_status,is_ap_mode,EIO))" in compact_iptv
+          assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(ap_mode_status,is_ap_mode,firewall_status))" in compact_iptv
 
           cli_firewall = router.split(
               'else if (!strcmp(base, "restart_firewall"))', 1
@@ -259,6 +302,8 @@ jobs:
               'else if (!strcmp(base, "radio2_toggle"))', 1
           )[0]
           assert "services_refresh_protected_listeners_runtime_policy(" in cli_firewall
+          compact_cli_firewall = "".join(cli_firewall.split())
+          assert "ret=rc_first_service_start_status(firewall_status,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_status))" in compact_cli_firewall
 
           start = services.index("start_services_once(int is_ap_mode")
           stop = services.index("\nint\nstop_services", start)
