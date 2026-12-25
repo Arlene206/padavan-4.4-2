@@ -7,7 +7,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main immediately before this handoff checkpoint: `c82f5b4081f13bf6fa3b3d1e2f6696fa0a89bdc4`. The next session must fetch the live main ref before doing anything.
+- Main immediately before this handoff checkpoint: `666595b3a1177931fc014b481128d0a6620bbe52`. The next session must fetch the live main ref before doing anything.
 - Protected archival backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it.
 - Keep changes on main, in small logical commits, with expected-SHA non-force ref updates.
 - Startup protocol and one-time recovery are complete; do not re-audit completed recovery work.
@@ -31,7 +31,7 @@ The current source task is board-conditional wireless AP bridge-rollback compila
 - Commit `c82f5b4081f13bf6fa3b3d1e2f6696fa0a89bdc4` wraps the two static rollback callbacks with `#if BOARD_HAS_5G_RADIO || !defined(USE_RT3352_MII)`.
 - These callbacks are only referenced by the 5 GHz normal AP startup or the non-MII 2.4 GHz normal AP startup. On RT3352 MII boards without a 5 GHz radio, neither caller exists; leaving static callbacks unguarded may create unused-static-function warnings. The source contract now verifies that the helpers are guarded.
 - Await exact c82 Actions for Wireless radio state, DBDC cross-build (MT7615 and MT7915), XY-C1 firmware validation and process/security checks. Do not infer final status from earlier SHA builds.
-- A separate CI documentation issue is active: AI handoff validation rejected the prior handoff because its wording and section names did not match the repository's exact required contract. This handoff now restores the exact required phrases and headings; the new exact-head AI run must confirm it.
+- The exact handoff contract is now confirmed: AI handoff documentation run `51840386606` on SHA `666595b3a1177931fc014b481128d0a6620bbe52` passed after restoring all validator-required literal phrases and section headings.
 
 ## Exact-SHA verification
 
@@ -51,14 +51,15 @@ The current source task is board-conditional wireless AP bridge-rollback compila
 - HTTPD authentication/security regression `51839609995`: PASS.
 - XY-C1 run `51839609997` completed SUCCESS as a host-only validation. The firmware build, TRX verification and artifact upload steps were SKIPPED because this workflow-only follow-up commit contained no production firmware input change; do not count this as an L3 build.
 
-### Verification boundary
+## Verification boundary
 
 - Wireless C policy unit test on source SHA `5dfcaa1adfcc08ddd6aa7a8329dd76a9f491b559` compiled and ran successfully under the workflow's GNU89/Werror/ASan/UBSan command; the log printed `Wireless radio and interface lifecycle policies: PASS`. The initial overall Wireless radio workflow then failed only in a later Python source-contract step because it referenced the guest-schedule `policy` and `test` variables instead of radio-specific files.
 - The variable-scope contract was corrected in `4ca1d84ebe6a596a2d68d7955be37650c65460ea`; Wireless radio state run `51839609978` passed including the bridge rollback C test and source contract.
 - XY-C1 run `51839609997` on workflow-only SHA `4ca1d84...` was a host-only SUCCESS; its firmware build, TRX verify and upload steps were SKIPPED. It is not an L3 firmware build.
 - The actual source SHA `5dfcaa1...` XY-C1 run `51839475299` had Build XY-C1 in progress at the latest poll. DBDC run `51839475309` had both MT7615 and MT7915 cross-build steps in progress. Exact c82 runs must be checked separately.
-- AI handoff documentation run `51839986125` on `f4283d20...` failed because the handoff lacked the exact mandatory checkpoint wording. After the exact checkpoint phrase was added, run `51840145772` on `5dd74cbd...` failed because the handoff also lacked the literal `one atomic main commit` and validator-required section names. The current handoff corrects both; exact-head c82 AI run `51840238617` was also observed FAILED before this current docs correction and must be superseded by the next exact-head run.
-- On exact c82 SHA, watchdog lifecycle run `51840238568`, workflow size guard `51840238608`, and iNIC signal lifecycle run `51840238601` passed. Other exact c82 source workflows were IN_PROGRESS at last poll.
+- AI handoff documentation runs `51839986125` (`f4283d20...`), `51840145772` (`5dd74cbd...`) and `51840238617` (`c82f5b40...`) failed on successive stale handoff wording/section requirements. The repaired handoff passed run `51840386606` on exact SHA `666595b3a1177931fc014b481128d0a6620bbe52`.
+- On exact c82 SHA, watchdog lifecycle `51840238568`, workflow size guard `51840238608`, iNIC signal lifecycle `51840238601`, process lifecycle inventory `51840238613`, Wireless radio state `51840238615`, HTTPD security `51840238626`, wireless restart marker `51840238628`, USB modem identity `51840238652`, and AP/router checked-consumer `51840238682` passed. XY-C1 `51840238644`, DBDC `51840238698` (MT7615 and MT7915), NVRAM transaction `51840238702`, and process fail-closed `51840238603` remained IN_PROGRESS at last poll.
+- Exact-head SHA `666595b3a1177931fc014b481128d0a6620bbe52`: AI handoff documentation `51840386606`, MiniUPnP network/lease safety `51840386601`, 802.1x event-loop/RADIUS `51840386603`, options parser `51840386657`, NFQUEUE SSDP framing `51840386636`, UDP datagram framing `51840386615`, SSDP M-SEARCH bounds `51840386557`, and select descriptor bounds `51840386580` all passed. This SHA changes only handoff/dev-log documentation and must not be counted as a firmware build.
 - No local firmware build is claimed. Physical-router L4 remains NOT VERIFIED.
 
 ## Production firmware and hardware evidence
@@ -69,9 +70,9 @@ The current source task is board-conditional wireless AP bridge-rollback compila
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and confirm it equals or descends from the latest handoff commit. Recheck the AI handoff documentation run on the exact new main SHA; the two prior validator failures were missing literal handoff text/sections, now restored here.
+1. Fetch live `main` and confirm it equals or descends from `666595b3a1177931fc014b481128d0a6620bbe52`; the exact-head AI documentation contract passed in run `51840386606`.
 2. Poll exact c82 Actions (especially Wireless radio state, XY-C1, DBDC MT7615/MT7915, process inventory and HTTPD) and finish the source-SHA 5df XY-C1 run `51839475299` plus DBDC run `51839475309` if still available. Inspect exact logs and fix reproducible failures in separate atomic commits.
-3. Confirm the exact-head AI documentation contract, workflow file-size guard and wireless-radio source contract all pass after this checkpoint.
+3. Recheck the AI handoff documentation and all workflows triggered by the next handoff commit at their exact resulting SHA; do not carry forward statuses from this documentation-only SHA.
 4. Continue the remaining P1 network/wireless/router-state review without repeating the completed WDS, APCLI, WAN6, IPTV bridge-preflight, or normal AP bridge-attach rollback work. A useful next review is board-conditional compilation of the new normal-AP rollback helper on non-5GHz RT3352 MII boards, followed by any other uncovered startup/rollback paths.
 5. Keep L4 marked NOT VERIFIED until an actual physical-router test is performed.
 

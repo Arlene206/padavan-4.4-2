@@ -1,3 +1,11 @@
+## 2026-12-25 — AI handoff validator and wireless source CI checkpoint
+
+- Main before this checkpoint: 666595b3a1177931fc014b481128d0a6620bbe52. The exact handoff contract now passes: AI docs run 51840386606 completed SUCCESS on this SHA.
+- The same exact SHA passed MiniUPnP network/lease safety 51840386601, 802.1x event-loop/RADIUS 51840386603, MiniUPnP parser pointer/whitespace 51840386657, NFQUEUE SSDP framing 51840386636, UDP datagram framing 51840386615, SSDP M-SEARCH bounds 51840386557 and select descriptor bounds 51840386580.
+- The preceding source commit c82f5b4081f13bf6fa3b3d1e2f6696fa0a89bdc4 passed Wireless radio state 51840238615, workflow size 51840238608, process inventory 51840238613, watchdog 51840238568, iNIC 51840238601, AP/router checked-consumer 51840238682, restart marker 51840238628, HTTPD 51840238626 and USB modem identity 51840238652.
+- On c82, XY-C1 51840238644 remained in Build XY-C1; Wireless DBDC 51840238698 had MT7615 and MT7915 builds in progress; NVRAM transaction 51840238702 and Process fail-closed 51840238603 remained in progress at last poll. No result is inferred from these pending jobs.
+- The prior AI handoff failures were literal documentation-contract mismatches and are now resolved. The current 666 SHA changes only documentation; it is not a firmware build. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Match handoff document to exact validator contract
 
 - Main before this commit: c82f5b4081f13bf6fa3b3d1e2f6696fa0a89bdc4.
