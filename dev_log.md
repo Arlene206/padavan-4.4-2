@@ -1,3 +1,10 @@
+## 2026-12-25 — Sync process-lifecycle optional daemon contracts
+
+- Main base SHA: `8bb7107017b511a308f53267cc2690739f21f252`; resulting commit: THIS COMMIT.
+- Exact dfe-head Process inventory/lifecycle run `51751813680`, job `159986218085`, failed in `scripts/check_process_lifecycle_integration.py:3274` with `ValueError: substring not found`. Earlier LLTD PID-file, process inventory, procps bounded-open and daemon startup checks passed; the stale optional-daemon loop still demanded inline declarations such as `int dnsforwarder_start_status = start_dnsforwarder();`.
+- Current PID 1 deliberately gates DNS Forwarder, vlmcsd and iperf3 behind `protected_listeners_boot_start_allowed`, starting behind verified firewall readiness and calling each stop path otherwise. The checker now separates unguarded optional services (SkipDBv2, SCUT, MentoHUST) from protected wildcard listeners and asserts each gate/start/containment/diagnostic/first-error path. No production C changed.
+- AliyunDrive checker contract fix is on main as `8bb7107017b511a308f53267cc2690739f21f252`; its new exact-head workflow `51752345966` and AI docs `51752345940` were IN_PROGRESS at last poll. VPN lifecycle `51752179683` and AI docs `51752179729` on SHA `0120181` both completed PASS. NVRAM audit `51751813901` completed PASS; XY-C1 build/ TRX/artifact job `51751813779` remained IN_PROGRESS. No local MIPS build or physical-router test was run.
+
 ## 2026-12-25 — Align AliyunDrive WebDAV boot contract with firewall gate
 
 - Main base SHA: `0120181d7c3e815c606b1809adcb66dd82b99d0b`; resulting commit: THIS COMMIT.

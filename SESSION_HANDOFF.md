@@ -2,41 +2,41 @@
 
 ## Cross-session execution mandate
 
-Continue this repository's development. Recover protocol/live refs once per conversation, then implement concrete defects. Use full blobs, complete Git tree and one atomic commit per logical task; advance only main with a non-forced expected-SHA update. Pending Actions do not block independent work. No branches/PRs; frozen backup stays immutable.
+Continue the same repository engineering task. Recover protocol and live refs once per conversation, then implement concrete defects. Use full Git blobs, complete Git tree and one atomic commit per logical task; advance only `main` with a non-forced expected-SHA update. Pending Actions do not block independent work. No branches/PRs; frozen backup stays immutable.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; write branch: `main`.
-- Main before this slice: `0120181d7c3e815c606b1809adcb66dd82b99d0b` (tree `c0c72466448ead36bc604ca6b18bb6b20847dc7a`). Fetch live main before next write.
+- Main before this slice: `8bb7107017b511a308f53267cc2690739f21f252` (tree `f6782dd8ccef8b2d4dad106c1c8ea100ec6c6f64`). Fetch live main before next write.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Legacy PR #1 closed.
 - Recent protected-listener boot gates cover HTTPD/telnetd/SSHD, DNS Forwarder, AdGuardHome, Shadowsocks, ttyd, AliyunDrive WebDAV, vlmcsd and iperf3.
-- Recent commits: `dfe2733` gates DNS Forwarder; `0120181` replaces stale VPNC source-check assumptions with the encapsulated xl2tpd policy helper/test contract.
+- Recent commits: `dfe2733` gates DNS Forwarder; `0120181` aligns VPNC helper contract; `8bb7107` aligns AliyunDrive WebDAV contract.
 
 ## Active slice
 
-Exact-head AliyunDrive WebDAV workflow on dfe SHA failed only its stale startup assertion. Current `services.c` has:
-- `if (protected_listeners_boot_start_allowed)` → `start_aldriver()`;
-- otherwise log firewall-not-verified and call `stop_aldriver()` to contain any existing wildcard listener;
-- aggregate first startup/containment status.
-The updated `scripts/check_aliyundrive_webdav_lifecycle.py` asserts both branches, the diagnostic and aggregate status. No production C changed in this checker repair.
+Repair the process-lifecycle integration source checker after its exact dfe-head failure:
+- `scripts/check_process_lifecycle_integration.py` previously assumed all optional daemons use a direct `int name_status = start_foo();` declaration.
+- PID 1's DNS Forwarder, vlmcsd and iperf3 calls are now deliberately fail-closed: they start only when `protected_listeners_boot_start_allowed` is true; otherwise they stop/contain, log, and preserve aggregate status.
+- Checker now has a separate protected-listener table that asserts gate, start/stop, skip/failure diagnostics and first-error aggregation; the old loop remains for SkipDBv2, SCUT and MentoHUST. No production C source changed.
 
 ## Verification boundary
 
-- PASS on dfe SHA `dfe273352430b405fb755cf7d46812d42d7ff26c`: Firewall Startup `51751813688`; Shadowsocks `51751813695`; DNS Forwarder `51751814001`; PID 1 queue `51751813691`; WAN route `51751814142`; SSHD `51751814084`; AdGuardHome `51751813990`; AI handoff docs `51751813942`.
-- FAIL, stale checker only on dfe SHA: AliyunDrive WebDAV `51751814181`, job `159986327492`, at the unconditional boot start source assertion. PID1 environment/startup/shutdown/system-time and switch-link checks preceding it passed; this checker contract repair is in the current commit.
-- FAIL, stale checker only on dfe SHA: VPN lifecycle `51751813703`, job `159986217819`. Repaired separately in `0120181d7c3e815c606b1809adcb66dd82b99d0b`; the exact-new-SHA VPN run `51752179683` was QUEUED at last poll.
-- On SHA `0120181`, AI handoff docs `51752179729` were IN_PROGRESS at last check.
-- XY-C1 Firmware `51751813779` and NVRAM audit `51751813901` on dfe were IN_PROGRESS at last poll; re-query current SHA. No local MIPS build, same-SHA TRX/artifact verification or physical router L4 is claimed.
+- PASS on dfe SHA: Firewall Startup `51751813688`; Shadowsocks `51751813695`; DNS Forwarder `51751814001`; PID 1 queue `51751813691`; WAN route `51751814142`; SSHD `51751814084`; AdGuardHome `51751813990`; AI docs `51751813942`.
+- FAIL, stale checker only on dfe SHA: Process inventory/lifecycle `51751813680`, job `159986218085`; failed at `check_process_lifecycle_integration.py:3274` while looking for the obsolete unconditional DNS Forwarder start declaration. Prior checks passed.
+- The VPNC policy source-check repair is commit `0120181d7c3e815c606b1809adcb66dd82b99d0b`; exact VPN lifecycle `51752179683` PASS and AI docs `51752179729` PASS on that SHA.
+- AliyunDrive WebDAV source-check repair is commit `8bb7107017b511a308f53267cc2690739f21f252`; exact-head AliyunDrive run `51752345966` and AI docs `51752345940` were IN_PROGRESS at last poll.
+- NVRAM audit `51751813901` PASS on dfe. XY-C1 firmware `51751813779` was still building; TRX verification and artifact upload had not completed at last poll.
+- No local MIPS/uClibc image build, exact current-SHA TRX/artifact validation or physical router L4 was performed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head AliyunDrive WebDAV, VPN lifecycle and AI handoff Actions. Fix any causal failure; don't transfer old-head status.
-2. Re-query XY-C1 and NVRAM on the exact current SHA. Firmware L3 requires Build, TRX verification and artifact upload all PASS on one production-source SHA; physical L4 remains separate.
-3. Continue the next P1 caller-backed RC startup-result or service-lifecycle issue in `REFACTOR_ROADMAP.md`; skip completed audits absent new evidence and continue independent work while Actions queue.
+1. Fetch live main and inspect exact-head Process lifecycle regression, AliyunDrive WebDAV, and AI handoff workflows; repair any first causal failure.
+2. Re-query XY-C1 on its own head `dfe2733`; check Build XY-C1, Verify TRX output and artifact upload before claiming anything beyond host tests. Re-query it against newer source only if a new production-source change requires it.
+3. Continue next P1 caller-backed RC startup/lifecycle defect. Avoid closed audits absent new evidence and proceed on independent work while Actions queue.
 
 ## Mandatory handoff checkpoint
 
-Before ending, verify live main, active issue, exact-head CI and next action. Update this file only when those facts materially change; leave the backup immutable.
+Before ending, verify live main, active issue, exact-head CI and next action. Update this file only when facts materially change; leave the backup immutable.
 
 ---
 

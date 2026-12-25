@@ -3259,12 +3259,6 @@ optional_boot_calls = (
      "skipdb_start_status", "SkipDBv2 boot startup failed (status=%d)"),
     ("APP_SCUT", "int scut_start_status = start_scutclient();",
      "scut_start_status", "SCUT client boot startup failed (status=%d)"),
-    ("APP_DNSFORWARDER", "int dnsforwarder_start_status = start_dnsforwarder();",
-     "dnsforwarder_start_status", "DNS Forwarder boot startup failed (status=%d)"),
-    ("APP_VLMCSD", "int vlmcsd_start_status = start_vlmcsd();",
-     "vlmcsd_start_status", "vlmcsd boot startup failed (status=%d)"),
-    ("APP_IPERF3", "int iperf3_start_status = start_iperf3();",
-     "iperf3_start_status", "iperf3 boot startup failed (status=%d)"),
     ("APP_MENTOHUST", "int mentohust_start_status = start_mentohust();",
      "mentohust_start_status", "MentoHUST boot startup failed (status=%d)"),
 )
@@ -3276,8 +3270,45 @@ for feature, assignment, status_name, diagnostic in optional_boot_calls:
     log_at = iappd_boot.index(diagnostic, check_at)
     assert feature_at < call_at < check_at < log_at
     assert "logmessage(LOGNAME," in iappd_boot[check_at:log_at]
+    assert "start_status = rc_first_service_start_status(" in iappd_boot[log_at:]
+    assert "start_status, " + status_name in iappd_boot[log_at:]
     optional_call_positions.append(call_at)
 assert optional_call_positions == sorted(optional_call_positions)
+
+protected_optional_boot_calls = (
+    ("APP_DNSFORWARDER", "dnsforwarder_start_status",
+     "start_dnsforwarder()", "stop_dnsforwarder()",
+     "DNS Forwarder startup skipped: router firewall startup was not verified",
+     "DNS Forwarder boot startup/containment failed (status=%d)"),
+    ("APP_VLMCSD", "vlmcsd_start_status",
+     "start_vlmcsd()", "stop_vlmcsd()",
+     "vlmcsd startup skipped: router firewall startup was not verified",
+     "vlmcsd boot startup/containment failed (status=%d)"),
+    ("APP_IPERF3", "iperf3_start_status",
+     "start_iperf3()", "stop_iperf3()",
+     "iperf3 startup skipped: router firewall startup was not verified",
+     "iperf3 boot startup/containment failed (status=%d)"),
+)
+protected_call_positions = []
+for feature, status_name, start_call, stop_call, skip_log, failure_log in protected_optional_boot_calls:
+    feature_at = iappd_boot.index("#if defined(" + feature + ")")
+    feature_end = iappd_boot.index("#endif", feature_at)
+    feature_block = iappd_boot[feature_at:feature_end]
+    gate_at = feature_block.index("if (protected_listeners_boot_start_allowed)")
+    start_at = feature_block.index(status_name + " = " + start_call)
+    stop_at = feature_block.index(status_name + " = " + stop_call)
+    check_at = feature_block.index("if (" + status_name + " != 0)")
+    skip_at = feature_block.index(skip_log)
+    failure_at = feature_block.index(failure_log)
+    assert "int " + status_name + ";" in feature_block
+    assert gate_at < start_at < stop_at < check_at < failure_at
+    assert skip_at < stop_at
+    assert "start_status = rc_first_service_start_status(" in feature_block
+    assert "start_status, " + status_name in feature_block
+    assert feature_block.count(start_call) == 1
+    assert feature_block.count(stop_call) == 1
+    protected_call_positions.append(feature_at)
+assert protected_call_positions == sorted(protected_call_positions)
 standalone_boot_calls = {line.strip() for line in iappd_boot.splitlines()}
 for statement in (
     'doSystem("/usr/sbin/skipd -d /etc/storage/db");',
