@@ -218,7 +218,7 @@ require('return eval("/usr/bin/ddnsto.sh","restart");' in restart_body and
         "RC must not split DDNSTO restart across independently locked commands")
 
 ddnsto_start_begin = services.index("int start_ddnsto(void){")
-ddnsto_start_end = services.index("\\n}\\n\\nint restart_ddnsto(void)", ddnsto_start_begin)
+ddnsto_start_end = services.index(chr(10) + "}" + chr(10) * 2 + "int restart_ddnsto(void)", ddnsto_start_begin)
 require(ddnsto_start_end > ddnsto_start_begin, "missing complete DDNSTO start wrapper")
 ddnsto_start_body = services[ddnsto_start_begin:ddnsto_start_end]
 require('service_enabled_mode_status(' in ddnsto_start_body and
@@ -232,7 +232,7 @@ require('service_enabled_mode_status(' in ddnsto_start_body and
         "DDNSTO boot wrapper must no-op when disabled and propagate NVRAM/launcher failures")
 
 start_once_begin = services.index("start_services_once(int is_ap_mode")
-start_once_end = services.index("\\nint\\nstop_services(", start_once_begin)
+start_once_end = services.index(chr(10) + "int" + chr(10) + "stop_services(", start_once_begin)
 require(start_once_end > start_once_begin, "missing complete start_services_once body")
 start_once_body = services[start_once_begin:start_once_end]
 ddnsto_boot = start_once_body.split("#if defined(APP_DDNSTO)", 1)[1].split("#endif", 1)[0] if "#if defined(APP_DDNSTO)" in start_once_body else ""
