@@ -664,8 +664,8 @@ require(local_cgroup_fallback < local_start and
 require(startup.rfind('[ "$SS_START_STATUS" -ne 0 ] && return "$SS_START_STATUS"') >
         startup.index('if ssp_run_pppoe_detect; then'),
         "return the first required failure after WAN reconciliation")
-require(script.count("ssp_start || exit $?") == 2,
-        "start/restart CLI actions must preserve ssp_start status before cache dropping")
+require(locked_action.count("ssp_start || return $?") == 2,
+        "serialized start/restart actions must preserve ssp_start status before cache dropping")
 require("FAIL_TCP=31" in startup_test and "FAIL_UDP=32" in startup_test and
         "FAIL_CGROUP_MKDIR=30" in startup_test and
         "FAIL_CGROUP_CPU_WRITE=38" in startup_test and
