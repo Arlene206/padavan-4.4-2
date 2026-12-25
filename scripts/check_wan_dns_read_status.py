@@ -1033,17 +1033,33 @@ addr_mode = body(wan6_source, "is_wan_addr6_static_status(int *is_static)")
 dns_mode = body(wan6_source, "is_wan_dns6_static_status(int *is_static)")
 sit_mode = body(wan6_source, "is_wan_ipv6_type_sit_status(int *is_sit)")
 for name, mode in (("address", addr_mode), ("DNS", dns_mode), ("SIT", sit_mode)):
-    require("get_ipv6_type_status(&ipv6_type)" in mode,
-            name + " mode selector must use the checked IPv6 service API")
     require("get_ipv6_type()" not in mode,
             name + " mode selector must not use the legacy error-collapsing getter")
+require("wan6_read_service_flag_snapshot(" in addr_mode and
+        "get_ipv6_type_status(" not in addr_mode,
+        "address selector and 6rd DHCP mode flag must use one checked transaction")
+require("wan6_read_service_flag_snapshot(" in dns_mode and
+        "get_ipv6_type_status(" not in dns_mode,
+        "DNS selector and native DHCPv6 auto/manual flag must use one checked transaction")
+require("get_ipv6_type_status(&ipv6_type)" in sit_mode,
+        "SIT mode selector must use the checked IPv6 service API")
 
-require('wan6_read_nvram_match_status("ip6_6rd_dhcp","0",&sixrd_is_manual)' in
-        "".join(addr_mode.split()),
-        "6rd address mode must use a checked DHCP-mode read")
-require('wan6_read_nvram_match_status("ip6_dns_auto","0",&dns_auto_is_manual)' in
-        "".join(dns_mode.split()),
-        "native DHCPv6 DNS mode must use a checked auto/manual read")
+addr_compact = "".join(addr_mode.split())
+dns_compact = "".join(dns_mode.split())
+require('IPV6_6RD,"ip6_6rd_dhcp"' in addr_compact,
+        "6rd address selector must snapshot the matching DHCP-mode flag")
+require('IPV6_NATIVE_DHCP6,"ip6_dns_auto"' in dns_compact,
+        "native DHCPv6 DNS selector must snapshot the matching auto/manual flag")
+
+service_flag_reader = body(
+    wan6_source,
+    "wan6_read_service_flag_snapshot(int flag_service_type, const char *flag_name,",
+)
+require("wan6_service_flag_snapshot_read_with(" in service_flag_reader and
+        "wan6_snapshot_transaction_begin" in service_flag_reader and
+        "wan6_snapshot_transaction_get" in service_flag_reader and
+        "wan6_snapshot_transaction_end" in service_flag_reader,
+        "mode selector and dependent flag must share one NVRAM transaction")
 
 reset_ipv6 = body(wan6_source, "reset_wan6_vars_status(void)")
 require("is_wan_addr6_static_status(&wan_addr6_static)" in reset_ipv6 and

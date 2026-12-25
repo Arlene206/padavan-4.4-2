@@ -52,8 +52,8 @@ wan6_snapshot_test = (ROOT / "trunk/user/rc/src/tests/wan6_startup_snapshot_poli
 wan6_service_flag_reader = function_body(
     wan6, "static int" + chr(10) + "wan6_read_service_flag_snapshot("
 )
-wan6_addr_static = function_body(wan6, "int is_wan_addr6_static_status(")
-wan6_dns_static = function_body(wan6, "int is_wan_dns6_static_status(")
+wan6_addr_static = function_body(wan6, "is_wan_addr6_static_status(")
+wan6_dns_static = function_body(wan6, "is_wan_dns6_static_status(")
 wan6_callback_policy = (ROOT / "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h").read_text()
 wan6_callback_test = (ROOT / "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c").read_text()
 rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
