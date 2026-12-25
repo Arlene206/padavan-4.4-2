@@ -810,7 +810,7 @@ function markGroupMDHCP(o, c, b) {
 					document.form.pppoemwan_mac_x_0.select();
 					return false;
 				}
-				if(document.form.pppoemwan_ip_x_0.value.value==m_dhcp[i][1]) {
+				if(document.form.pppoemwan_ip_x_0.value==m_dhcp[i][1]) {
 					alert('<#JS_duplicate#>' + ' (' + m_dhcp[i][1] + ')' );
 					document.form.pppoemwan_ip_x_0.focus();
 					document.form.pppoemwan_ip_x_0.select();

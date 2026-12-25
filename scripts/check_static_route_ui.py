@@ -45,6 +45,17 @@ def main():
     assert 'document.form.action_mode.value = " Restart ";' in apply_body
     assert 'document.form.action_mode.value = " Apply ";' in apply_body
 
+    mwan_add_start = source.index("function markGroupMDHCP(o, c, b) {")
+    mwan_add_end = source.index("\\n}", mwan_add_start)
+    mwan_add_body = source[mwan_add_start:mwan_add_end]
+    assert re.search(
+        r"document\\.form\\.pppoemwan_ip_x_0\\.value\\s*==\\s*m_dhcp\\[i\\]\\[1\\]",
+        mwan_add_body,
+    ), "PPPoE-MWAN static-client duplicate-IP validation must compare the input value"
+    assert "pppoemwan_ip_x_0.value.value" not in mwan_add_body, (
+        "duplicate-IP validation must not dereference the string value twice"
+    )
+
 if __name__ == "__main__":
     main()
     print("Static-route WebUI capacity boundary: OK")
