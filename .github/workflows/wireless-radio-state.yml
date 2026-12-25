@@ -2466,6 +2466,8 @@ jobs:
           source = (root / "net_wifi.c").read_text()
           policy = (root / "wireless_guest_schedule_policy.h").read_text()
           test = (root / "tests/wireless_guest_schedule_policy.c").read_text()
+          radio_policy = (root / "wireless_radio_policy.h").read_text()
+          radio_test = (root / "tests/wireless_radio_policy.c").read_text()
 
           def function_body(text, signature):
               start = text.index(signature)
@@ -2585,10 +2587,10 @@ jobs:
           )
           assert "wireless_stop_interface(ifname,ifname)" in "".join(rollback_down.split())
           rollback_policy = function_body(
-              policy, "wireless_radio_bridge_attach_failure_rollback("
+              radio_policy, "wireless_radio_bridge_attach_failure_rollback("
           )
           assert "return attach_status;" in rollback_policy
-          assert "test_main_ap_bridge_attach_failure_rolls_back_interface" in test
+          assert "test_main_ap_bridge_attach_failure_rolls_back_interface" in radio_test
 
           health = function_body(source, "check_inic_mii_rebooted(void)")
           assert "wireless_guest_allowed_checked(0, &guest_allowed)" in health
