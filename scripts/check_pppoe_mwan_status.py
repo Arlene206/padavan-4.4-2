@@ -265,8 +265,10 @@ require(
 policy_index = DETECT[DETECT.index("mwan_policy_rule_index()"):DETECT.index("mwan_cleanup_policy_routes()")]
 require(
     "from[[:space:]]+all[[:space:]]+fwmark" in policy_index
+    and "[[:space:]]+proto[[:space:]]+" in policy_index
     and 'table="${BASH_REMATCH[3]}"' in policy_index
-    and 'expected_mark_value=$((10#2${suffix}))' in policy_index,
+    and 'expected_mark_value=$((10#2${suffix}))' in policy_index
+    and "PPPoE-MWAN recognizes iproute2 proto-tagged policy rules: PASS" in DETECT_TEST,
     "managed policy-rule matching must require the exact generated fwmark/table pair",
 )
 route_cleanup = DETECT[DETECT.index("mwan_cleanup_policy_routes()"):DETECT.index("# Preserve the shared")]
