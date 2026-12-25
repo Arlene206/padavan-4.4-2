@@ -2959,6 +2959,42 @@ int restart_aliddns(void){
 #endif
 
 #if defined(APP_FRP)
+static int
+services_stop_frps(void)
+{
+	int status = eval("/usr/bin/frp.sh", "stop-server");
+
+	if (status != 0)
+		logmessage(LOGNAME, "FRPS containment stop failed: %d", status);
+	return status;
+}
+
+static int
+services_frps_start_authorization_status(void)
+{
+	int frps_enabled = 0;
+	int status, stop_status;
+
+	status = service_enabled_mode_status("FRP server", "frps_enable",
+					     &frps_enabled);
+	if (status == 0 && !frps_enabled)
+		return 0;
+	if (status == 0)
+		status = services_protected_listener_start_status("FRPS");
+	if (status == 0)
+		return 0;
+
+	/* A failed selector read or revoked firewall authorization must not leave
+	 * a previously running wildcard-bound FRPS reachable. */
+	stop_status = services_stop_frps();
+	if (stop_status != 0)
+		logmessage(LOGNAME,
+			   "FRPS authorization failure could not be fully contained (status=%d)",
+			   stop_status);
+	errno = status;
+	return status;
+}
+
 int stop_frp(void){
 	int status = eval("/usr/bin/frp.sh","stop");
 
@@ -2967,16 +3003,21 @@ int stop_frp(void){
 	return status;
 }
 
-void start_frp(void){
-	int status = eval("/usr/bin/frp.sh","start");
+int start_frp(void){
+	int status = services_frps_start_authorization_status();
 
+	if (status == 0)
+		status = eval("/usr/bin/frp.sh","start");
 	if (status != 0)
 		logmessage(LOGNAME, "FRP start failed: %d", status);
+	return status;
 }
 
 int restart_frp(void){
-	int status = eval("/usr/bin/frp.sh","restart");
+	int status = services_frps_start_authorization_status();
 
+	if (status == 0)
+		status = eval("/usr/bin/frp.sh","restart");
 	if (status != 0)
 		logmessage(LOGNAME, "FRP restart failed: %d", status);
 	return status;
@@ -4686,6 +4727,9 @@ services_stop_protected_listeners_on_revoke(int allow_listeners)
 #endif
 #if defined(APP_XUPNPD)
 		stop_xupnpd,
+#endif
+#if defined(APP_FRP)
+		services_stop_frps,
 #endif
 #if defined(APP_SSHD)
 		stop_sshd,

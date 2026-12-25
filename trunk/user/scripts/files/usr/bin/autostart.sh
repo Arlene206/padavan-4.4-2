@@ -303,7 +303,7 @@ fi
 
 frp_launch()
 {
-	/usr/bin/frp.sh start
+	/sbin/notify_frp
 }
 
 frp_autostart()

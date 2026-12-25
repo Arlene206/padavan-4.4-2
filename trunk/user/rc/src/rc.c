@@ -2207,22 +2207,14 @@ static int
 firmware_update_start_frp(void)
 {
 	enum process_presence presence;
-	int wait_status, scan_error = 0, start_status;
+	int scan_error = 0, start_status;
 
+	/* Use the same PID1 service gate as boot and runtime FRP restarts. */
 	errno = 0;
-	wait_status = system("/usr/bin/frp.sh start");
-	if (wait_status == -1) {
-		start_status = errno > 0 ? errno : EIO;
-		errno = start_status;
-		return start_status;
-	}
-	if (!WIFEXITED(wait_status)) {
-		errno = EIO;
-		return EIO;
-	}
-	start_status = WEXITSTATUS(wait_status);
+	start_status = start_frp();
 	if (start_status != 0) {
-		errno = EIO;
+		if (errno == 0)
+			errno = start_status;
 		return start_status;
 	}
 
@@ -6542,6 +6534,12 @@ main(int argc, char **argv)
 
 	/* Set TZ for all rc programs */
 	setenv_tz();
+
+#if defined(APP_FRP)
+	/* Queue PID1's checked FRP restart path from watchdog and boot launchers. */
+	if (!strcmp(base, "notify_frp"))
+		return notify_rc_status(RCN_RESTART_FRP);
+#endif
 
 	/* Start applets */
 	for (app = applets_rc; app->name; app++) {

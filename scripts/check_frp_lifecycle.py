@@ -30,6 +30,7 @@ shared_makefile = (ROOT / "trunk/user/shared/Makefile").read_text()
 test = (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text()
 services = (ROOT / "trunk/user/rc/src/services.c").read_text()
 rc_header = (ROOT / "trunk/user/rc/src/rc.h").read_text()
+rc_makefile = (ROOT / "trunk/user/rc/Makefile").read_text()
 stop_test = (ROOT / "trunk/user/frp/tests/frp_stop.sh").read_text()
 lock_test = (ROOT / "trunk/user/frp/tests/frp_lock.sh").read_text()
 busybox_config = (ROOT / "trunk/configs/boards/busybox.config").read_text()
@@ -111,8 +112,10 @@ require("run: sh -n trunk/user/frp/frp_extract.sh" in workflow and
         "FRP workflow must syntax-check and run the atomic extraction regression")
 
 check = function_body(source, "check_frp ()")
-require(check.count("frp_start") == 1,
-        "check_frp must dispatch no more than one restart per watchdog pass")
+require(check.count("frp_notify_pid1") == 1 and "frp_start" not in check,
+        "check_frp must queue one PID1 restart instead of launching FRPS directly")
+require("/sbin/notify_frp" in function_body(source, "frp_notify_pid1()"),
+        "FRP watchdog must use the fixed PID1 notification applet")
 require(check.count("need_start=1") == 2,
         "check_frp must aggregate the frpc and frps missing states")
 require(check.index('if [ "$frpc_enable" = "1" ]') <
@@ -135,8 +138,10 @@ require('if _autostart_nvram_value=$(nvram get_checked "$_autostart_nvram_key");
         '[ "$frp_client_enabled" = "1" ] || [ "$frp_server_enabled" = "1" ]' in autostart,
         "boot must check both FRP role reads and start when either valid switch is enabled")
 require("frp_launch" in autostart and
+        "/sbin/notify_frp" in function_body(autostart_source, "frp_launch()") and
+        "/usr/bin/frp.sh start" not in autostart_source and
         "if [ $(nvram get frpc_enable) = 1 ]" not in autostart_source,
-        "FRP boot activation must use the single shared launcher for either role")
+        "FRP boot activation must enter the PID1 authorization gate for either role")
 autostart_test = (ROOT / "trunk/user/frp/tests/frp_autostart.sh").read_text()
 for marker in ("client-only configuration", "server-only configuration",
                "both services enabled", "both services disabled",
@@ -176,6 +181,17 @@ require("frp_manage_watchdog_cron remove" in close,
         "disabling both services must remove the exact managed watchdog")
 services = (ROOT / "trunk/user/rc/src/services.c").read_text()
 restart_services = function_body(services, "int restart_frp(void)")
+start_services = function_body(services, "int start_frp(void)")
+frps_authorization = function_body(services, "services_frps_start_authorization_status(void)")
+require('service_enabled_mode_status("FRP server", "frps_enable",' in frps_authorization and
+        'services_protected_listener_start_status("FRPS")' in frps_authorization and
+        "services_stop_frps()" in frps_authorization and
+        'eval("/usr/bin/frp.sh", "stop-server")' in services and
+        'eval("/usr/bin/frp.sh","start")' in start_services and
+        "services_frps_start_authorization_status()" in start_services and
+        "services_frps_start_authorization_status()" in restart_services and
+        "services_stop_frps," in services,
+        "FRPS start/restart must be gated and stopped on firewall revocation")
 require('return status;' in restart_services and
         'eval("/usr/bin/frp.sh","restart")' in restart_services and
         "FRP restart failed" in restart_services and
@@ -186,6 +202,14 @@ require('eval("/usr/bin/frp.sh","stop")' in services and
         'eval("/usr/bin/frp.sh","start")' in services,
         "RC stop/start must use the installed FRP launcher")
 rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
+firmware_frp_start = function_body(rc, "firmware_update_start_frp(void)")
+require("start_frp()" in firmware_frp_start and '/usr/bin/frp.sh start' not in firmware_frp_start and
+        'if (!strcmp(base, "notify_frp"))' in rc and
+        "notify_rc_status(RCN_RESTART_FRP)" in rc and
+        "int start_frp(void);" in rc_header and
+        "$(LN) rc $(ROMFSDIR)/sbin/notify_frp" in rc_makefile and
+        "CONFIG_FIRMWARE_INCLUDE_FRPS" in rc_makefile,
+        "FRP boot/watchdog/rollback must converge on PID1 authorization")
 require('strcmp(entry->d_name, RCN_RESTART_FRP) == 0' in rc and
         "rc_notify_merge_action_result(action_result, restart_frp())" in rc and
         "int restart_frp(void);" in rc_header and "int stop_frp(void);" in rc_header,
@@ -543,6 +567,13 @@ require(locked_action.index('if [ "$1" = "status" ]') <
         "1) return 3" in locked_action and
         "*) return 4" in locked_action,
         "FRP status must query exact process identity without relying on NVRAM and preserve UNKNOWN")
+locked_action = function_body(source, "frp_lifecycle_locked_action()")
+require('if [ "$1" = "stop-server" ]' in locked_action and
+        locked_action.index('if [ "$1" = "stop-server" ]') < locked_action.index("frp_refresh_nvram_state") and
+        "stop-server" in lock_run and "start|stop|restart|C|status|stop-server" in lock_run and
+        "frp_signal_all TERM frps" in function_body(source, "frp_stop_server_daemon()") and
+        "frp_signal_all KILL frps" in function_body(source, "frp_stop_server_daemon()"),
+        "FRPS selective stop must be locked, role-scoped and NVRAM-independent")
 require("start|stop|restart|C|status" in lock_run and
         'frp_lifecycle_locked_action status' in lock_run and
         'frp_lifecycle_lock_execute "$frp_lock_file" 30' in lock_run and
@@ -552,7 +583,7 @@ require("start|stop|restart|C|status" in lock_run and
         'command -v flock' not in lock_run and
         "*) return 4" in lock_run,
         "FRP public status must serialize and map every lock/setup error to UNKNOWN")
-require('case "${1:-}" in\nstart|stop|restart|C|status)' in source,
+require('case "${1:-}" in\nstart|stop|restart|C|status|stop-server)' in source,
         "FRP command dispatcher must expose the status action")
 for marker in ("locked status query did not preserve RUNNING",
                "locked status query did not preserve ABSENT",
@@ -599,6 +630,15 @@ require('eval("/usr/bin/frp.sh","restart")' in restart and
         'eval("/usr/bin/frp.sh","stop")' not in restart and
         'eval("/usr/bin/frp.sh","start")' not in restart,
         "RC restart must use the serialized launcher action and preserve the stop-before-start gate")
+for marker in ("locked FRPS-only stop failed", "read NVRAM before stopping",
+               "FRPS-only stop killed outbound FRPC", "UNKNOWN FRPC",
+               "UNKNOWN server identity before signalling"):
+    require(marker in stop_test, f"FRPS selective stop regression omits {marker}")
+for marker in ("frp_notify_pid1", "watchdog launched FRP without passing through PID1",
+               "PID1 notification failure", "missing roles and queues one PID1 notification"):
+    require(marker in test, f"FRP watchdog notification regression omits {marker}")
+require(workflow.count('      - "trunk/user/rc/Makefile"\n') == 2,
+        "FRP workflow must run for rc applet packaging changes")
 require("FRP_SCAN_REUSE_EXEC_CALLS=0" in stop_test and
         "FRP_SCAN_REUSE_EXEC_CALLS=$((FRP_SCAN_REUSE_EXEC_CALLS + 1))" in stop_test and
         '[ "$FRP_SCAN_REUSE_EXEC_CALLS" -eq 2 ]' in stop_test,

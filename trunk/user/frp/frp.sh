@@ -7,6 +7,11 @@ FRP_CRON_ROOT="/etc/storage/cron"
 FRP_CRONTAB_DIR="$FRP_CRON_ROOT/crontabs"
 FRP_WATCHDOG_CRON='*/1 * * * * /bin/sh /usr/bin/frp.sh C >/dev/null 2>&1'
 
+frp_notify_pid1()
+{
+	/sbin/notify_frp
+}
+
 check_frp ()
 {
 	check_net
@@ -20,7 +25,7 @@ check_frp ()
 			need_start=1
 		fi
 		if [ "$need_start" = "1" ]; then
-			frp_start || return $?
+			frp_notify_pid1 || return $?
 		fi
 	fi
 	return 0
@@ -570,16 +575,22 @@ frp_any_running()
 
 frp_signal_all()
 {
+	[ "$#" -ge 1 ] && [ "$#" -le 2 ] || return 1
 	frp_signal="$1"
 	case "$frp_signal" in TERM|KILL) ;; *) return 1 ;; esac
+	frp_signal_only=
+	if [ "$#" -eq 2 ]; then
+		case "$2" in frpc|frps) frp_signal_only="$2" ;; *) return 1 ;; esac
+	fi
 
-	# Snapshot both roles before the first signal. A per-role scan is complete,
-	# but signalling FRPC before FRPS has been inspected could leave a partially
-	# stopped pair when the second role's procfs identity is UNKNOWN.
+	# Snapshot every selected role before the first signal. Without a role filter,
+	# preserve all-or-nothing FRPC/FRPS preflight for normal pair shutdown.
 	frp_signal_targets=
 	frp_signal_newline='
 '
 	for frp_signal_service in frpc frps; do
+		[ -z "$frp_signal_only" ] ||
+			[ "$frp_signal_service" = "$frp_signal_only" ] || continue
 		frp_signal_snapshot=$(frp_service_pids "$frp_signal_service") || return $?
 		[ -n "$frp_signal_snapshot" ] || continue
 		while IFS=' ' read -r frp_signal_pid frp_signal_start; do
@@ -707,6 +718,98 @@ frp_stop_daemons()
 	case "$frp_kill_wait_status" in
 		1) logger -t "frp" "匹配配置的FRP进程在有界TERM/KILL后仍未退出。" ;;
 		*) logger -t "frp" "SIGKILL后无法确认FRP进程状态。" ;;
+	esac
+	return 1
+}
+
+frp_server_running()
+{
+	if frp_service_running frps; then
+		return 0
+	else
+		frp_server_status=$?
+		case "$frp_server_status" in
+			1) return 1 ;;
+			*) return 2 ;;
+		esac
+	fi
+}
+
+frp_wait_server_stopped()
+{
+	frp_server_wait_limit="$1"
+	frp_server_waited=0
+	while [ "$frp_server_waited" -lt "$frp_server_wait_limit" ]; do
+		if frp_server_running; then
+			:
+		else
+			frp_server_wait_status=$?
+			case "$frp_server_wait_status" in
+				1) return 0 ;;
+				*) return 2 ;;
+			esac
+		fi
+		if ! sleep 1; then
+			logger -t "frp" "等待FRPS退出时sleep失败，无法确认停止状态。"
+			return 2
+		fi
+		frp_server_waited=$((frp_server_waited + 1))
+	done
+	if frp_server_running; then
+		return 1
+	else
+		frp_server_wait_status=$?
+		case "$frp_server_wait_status" in
+			1) return 0 ;;
+			*) return 2 ;;
+		esac
+	fi
+}
+
+frp_stop_server_daemon()
+{
+	if frp_server_running; then
+		:
+	else
+		frp_server_initial_status=$?
+		case "$frp_server_initial_status" in
+			1) return 0 ;;
+			*)
+				logger -t "frp" "无法可靠读取FRPS进程状态，拒绝发送信号。"
+				return 1
+				;;
+		esac
+	fi
+
+	frp_signal_all TERM frps || {
+		logger -t "frp" "TERM阶段FRPS进程身份变为未知，停止升级信号。"
+		return 1
+	}
+	if frp_wait_server_stopped 5; then
+		return 0
+	else
+		frp_server_term_status=$?
+	fi
+	case "$frp_server_term_status" in
+		1) ;;
+		*)
+			logger -t "frp" "TERM后FRPS进程状态未知，拒绝升级SIGKILL。"
+			return 1
+			;;
+	esac
+
+	frp_signal_all KILL frps || {
+		logger -t "frp" "SIGKILL阶段FRPS进程身份变为未知。"
+		return 1
+	}
+	if frp_wait_server_stopped 2; then
+		return 0
+	else
+		frp_server_kill_status=$?
+	fi
+	case "$frp_server_kill_status" in
+		1) logger -t "frp" "FRPS进程在有界TERM/KILL后仍未退出。" ;;
+		*) logger -t "frp" "SIGKILL后无法确认FRPS进程状态。" ;;
 	esac
 	return 1
 }
@@ -866,6 +969,11 @@ frp_lifecycle_locked_action()
 		fi
 	fi
 
+	if [ "$1" = "stop-server" ]; then
+		frp_stop_server_daemon
+		return $?
+	fi
+
 	frp_refresh_nvram_state || {
 		logger -t "frp" "无法读取有效的FRP角色配置，拒绝执行生命周期操作。"
 		return 1
@@ -892,7 +1000,7 @@ frp_lifecycle_locked_action()
 
 frp_lifecycle_lock_run()
 {
-	case "$1" in start|stop|restart|C|status) ;; *) return 2 ;; esac
+	case "$1" in start|stop|restart|C|status|stop-server) ;; *) return 2 ;; esac
 	if [ "$1" = "status" ]; then
 		# Reserve 0=RUNNING, 3=ABSENT, 4=UNKNOWN. Every lock/setup error
 		# must become UNKNOWN rather than accidentally authorizing a restore.
@@ -919,7 +1027,7 @@ frp_lifecycle_lock_run()
 }
 
 case "${1:-}" in
-start|stop|restart|C|status)
+start|stop|restart|C|status|stop-server)
 	frp_lifecycle_lock_run "$1"
 	;;
 esac

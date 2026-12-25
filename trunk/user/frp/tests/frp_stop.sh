@@ -8,8 +8,10 @@ trap 'rm -rf "$test_root"' EXIT HUP INT TERM
 TEST_FRPC_ENABLE=1
 TEST_FRPS_ENABLE=1
 TEST_HTTP_USERNAME=root
+NVRAM_CALLS=0
 nvram()
 {
+	NVRAM_CALLS=$((NVRAM_CALLS + 1))
 	case "$2" in
 		frpc_enable) printf '%s\n' "$TEST_FRPC_ENABLE" ;;
 		frps_enable) printf '%s\n' "$TEST_FRPS_ENABLE" ;;
@@ -276,6 +278,53 @@ if grep -Fq -- '-KILL:' "$SIGNAL_LOG"; then fail "graceful stop escalated unnece
 [ "$KILLALL_CALLS" -eq 0 ] || fail "name-based killall was invoked"
 expect_watchdog_removed
 expect_operator_cron_preserved
+
+# FRPS containment leaves outbound FRPC and the shared watchdog intact.
+setup_crontab
+clear_processes
+add_process 101 frpc /tmp/frp/myfrpc.ini
+add_process 102 frps /tmp/frp/myfrps.ini
+mkdir -p "$test_root/server-stop-lock"
+chmod 700 "$test_root/server-stop-lock"
+frp_lifecycle_lock_path()
+{
+	printf '%s\n' "$test_root/server-stop-lock/frp.lock"
+}
+: > "$SIGNAL_LOG"
+NVRAM_CALLS=0
+frp_lifecycle_lock_run stop-server || fail "locked FRPS-only stop failed"
+[ "$NVRAM_CALLS" -eq 0 ] || fail "FRPS-only containment read NVRAM before stopping"
+process_exists 101 || fail "FRPS-only stop killed outbound FRPC"
+process_exists 102 && fail "FRPS-only stop left server listener running"
+[ "$(cat "$SIGNAL_LOG")" = '-TERM:102' ] || fail "FRPS-only stop signalled another role"
+grep -Fqx "$watchdog_line" "$crontab" || fail "FRPS-only stop removed shared watchdog"
+expect_operator_cron_preserved
+echo "FRP firewall revocation stops only FRPS without NVRAM dependency: PASS"
+
+# UNKNOWN unrelated FRPC metadata must not block the FRPS-only operation.
+setup_crontab
+clear_processes
+add_process 101 frpc /tmp/frp/myfrpc.ini
+add_process 102 frps /tmp/frp/myfrps.ini
+rm -f "$FRP_PROC_ROOT/101/status"
+: > "$SIGNAL_LOG"
+frp_stop_server_daemon || fail "unknown FRPC metadata blocked FRPS containment"
+process_exists 101 || fail "FRPS-only stop altered UNKNOWN FRPC"
+process_exists 102 && fail "FRPS-only stop did not terminate server"
+[ "$(cat "$SIGNAL_LOG")" = '-TERM:102' ] || fail "FRPS-only stop signalled FRPC"
+echo "FRPS-only stop ignores unrelated UNKNOWN FRPC metadata: PASS"
+
+# UNKNOWN FRPS identity must block every signal.
+setup_crontab
+clear_processes
+add_process 101 frpc /tmp/frp/myfrpc.ini
+add_process 102 frps /tmp/frp/myfrps.ini
+rm -f "$FRP_PROC_ROOT/102/status"
+: > "$SIGNAL_LOG"
+if frp_stop_server_daemon; then fail "FRPS-only stop accepted UNKNOWN server identity"; fi
+[ ! -s "$SIGNAL_LOG" ] || fail "FRPS-only stop signalled before identity verification"
+process_exists 101 && process_exists 102 || fail "UNKNOWN FRPS stop altered process set"
+echo "FRPS-only stop rejects UNKNOWN server identity before signalling: PASS"
 
 # A daemon ignoring TERM is escalated to KILL after five bounded polls.
 setup_crontab

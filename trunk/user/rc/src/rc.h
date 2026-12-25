@@ -719,7 +719,7 @@ int restart_smartdns(void);
 #endif
 #if defined(APP_FRP)
 int stop_frp(void);
-void start_frp(void);
+int start_frp(void);
 int restart_frp(void);
 #endif
 /* services_ex.c */

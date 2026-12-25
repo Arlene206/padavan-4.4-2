@@ -33,6 +33,9 @@ romfs:
 	$(LN) rc $(ROMFSDIR)/sbin/restart_vpn_client
 	$(LN) rc $(ROMFSDIR)/sbin/run_telnetd
 	$(LN) rc $(ROMFSDIR)/sbin/restart_firewall
+ifneq ($(filter y,$(CONFIG_FIRMWARE_INCLUDE_FRPC) $(CONFIG_FIRMWARE_INCLUDE_FRPS)),)
+	$(LN) rc $(ROMFSDIR)/sbin/notify_frp
+endif
 	$(LN) rc $(ROMFSDIR)/sbin/pids
 	$(LN) rc $(ROMFSDIR)/sbin/rstats
 	$(LN) rc $(ROMFSDIR)/sbin/stop_wan

@@ -1,3 +1,9 @@
+## 2026-12-25 — Gate wildcard FRPS listeners through PID1 firewall authorization
+
+- FRP's generated server configuration publishes wildcard `bind_port`, dashboard and HTTP vhost listeners. Its watchdog, boot autostart and firmware-update rollback could start FRPS directly, bypassing the protected-listener policy used by other LAN-facing services.
+- Added `/sbin/notify_frp` as a fixed rc applet that queues the existing PID1 `RCN_RESTART_FRP` path. Watchdog and autostart enqueue instead of launching; firmware rollback calls the checked C start wrapper. FRPS start/restart require a checked `frps_enable` selector and protected-listener authorization; selector-read or authorization failure triggers a role-scoped stop.
+- Runtime firewall revocation stops FRPS under the existing lifecycle lock without depending on NVRAM or terminating outbound FRPC. Exact process identity preflight and verified TERM-to-KILL escalation are retained. Added shell/source-contract regressions for PID1 notification errors, role isolation and UNKNOWN procfs state. Exact-head Actions are pending; no production firmware build or hardware test is claimed.
+
 ## 2026-12-25 — Update UDPXY detached-start checker after firewall gate
 
 - Exact-head WAN route run `51802262177` on `10fa460b5d17e1c00da24cded733fd3e936fcb07` failed only in its shared detached-daemon readiness stage: `scripts/check_udpxy_startup.py` still expected the pre-gate local declaration without `listener_status`. The Process lifecycle run `51802262097` and Firewall Startup Stability run `51802262228` both passed on the same SHA, including the new SmartDNS/UDPXY/XUPnPD paths.

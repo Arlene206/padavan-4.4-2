@@ -84,12 +84,20 @@ mkdir -p "$FRP_PROC_ROOT"
 NETWORK_RESULT=1
 check_net() { return "$NETWORK_RESULT"; }
 LAUNCH_CALLS=0
+NOTIFY_CALLS=0
+NOTIFY_STATUS=0
 WATCHDOG_ADDS=0
 WATCHDOG_REMOVES=0
 SLEEP_CALLS=0
 TEST_LAUNCH_MODE=immediate
 CLIENT_TERM=1
 SERVER_TERM=1
+
+frp_notify_pid1()
+{
+	NOTIFY_CALLS=$((NOTIFY_CALLS + 1))
+	return "$NOTIFY_STATUS"
+}
 
 frp_test_write_stat()
 {
@@ -178,13 +186,16 @@ frp_manage_watchdog_cron()
 	return 0
 }
 fail() { echo "FRP lifecycle regression: FAIL: $*" >&2; exit 1; }
-expect_check_start()
+expect_check_notify()
 {
 	label="$1"
 	expected="$2"
-	check_frp || fail "$label: check_frp propagated a launch failure"
-	[ "$LAUNCH_CALLS" -eq "$expected" ] ||
-		fail "$label: expected $expected launch(es), got $LAUNCH_CALLS"
+	NOTIFY_CALLS=0
+	check_frp || fail "$label: check_frp propagated a notification failure"
+	[ "$NOTIFY_CALLS" -eq "$expected" ] ||
+		fail "$label: expected $expected PID1 notification(s), got $NOTIFY_CALLS"
+	[ "$LAUNCH_CALLS" -eq 0 ] ||
+		fail "$label: watchdog launched FRP without passing through PID1"
 }
 
 clear_processes
@@ -194,27 +205,23 @@ WATCHDOG_ADDS=0
 SLEEP_CALLS=0
 frpc_enable=1
 frps_enable=1
-expect_check_start "both enabled services missing" 1
-frp_service_running frpc || fail "FRPC did not become visible"
-frp_service_running frps || fail "FRPS did not become visible"
-[ "$WATCHDOG_ADDS" -eq 1 ] || fail "watchdog was not published after readiness"
+expect_check_notify "both enabled services missing" 1
+[ "$WATCHDOG_ADDS" -eq 0 ] || fail "watchdog bypassed PID1 and published its own restart"
 
 # Either missing role triggers one replacement, stopping the prior exact peer first.
 clear_processes
 add_process 302 frps /tmp/frp/myfrps.ini
 TEST_LAUNCH_MODE=immediate
 LAUNCH_CALLS=0
-expect_check_start "client missing" 1
-frp_service_running frpc && frp_service_running frps ||
-	fail "combined replacement did not restore both enabled roles"
+expect_check_notify "client missing" 1
+frp_service_running frps || fail "notification changed existing FRPS"
 
 clear_processes
 add_process 301 frpc /tmp/frp/myfrpc.ini
 TEST_LAUNCH_MODE=immediate
 LAUNCH_CALLS=0
-expect_check_start "server missing" 1
-frp_service_running frpc && frp_service_running frps ||
-	fail "combined replacement did not restore both enabled roles"
+expect_check_notify "server missing" 1
+frp_service_running frpc || fail "notification changed existing FRPC"
 
 # Exact-argv live processes suppress restart; unrelated same-name argv does not.
 clear_processes
@@ -222,7 +229,7 @@ add_process 301 frpc /tmp/frp/myfrpc.ini
 add_process 302 frps /tmp/frp/myfrps.ini
 TEST_LAUNCH_MODE=immediate
 LAUNCH_CALLS=0
-expect_check_start "both services alive" 0
+expect_check_notify "both services alive" 0
 [ "$READLINK_CALLS" -eq 0 ] || fail "FRP process matching invoked unavailable readlink"
 clear_processes
 mkdir -p "$FRP_PROC_ROOT/401"
@@ -231,7 +238,7 @@ ln -sfn "$FRP_TEST_FRPC" "$FRP_PROC_ROOT/401/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/401/status"
 frp_test_write_stat 401 frpc 100
 LAUNCH_CALLS=0
-expect_check_start "wrong-config process is not alive FRPC" 1
+expect_check_notify "wrong-config process is not alive FRPC" 1
  
 # argv[0] can be forged by an unrelated executable; it must not count as FRPC.
 clear_processes
@@ -241,7 +248,7 @@ ln -sfn /bin/sleep "$FRP_PROC_ROOT/402/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/402/status"
 frp_test_write_stat 402 sleep 100
 LAUNCH_CALLS=0
-expect_check_start "argv-matching impostor executable is not FRPC" 1
+expect_check_notify "argv-matching impostor executable is not FRPC" 1
 [ -s "$FRP_PROC_ROOT/402/cmdline" ] || fail "impostor process fixture was unexpectedly removed"
 
 # A matching binary and argv tuple owned by another UID is not an FRP daemon.
@@ -255,26 +262,37 @@ else
 	[ "$match_status" -eq 1 ] || fail "non-root exact-argv process was not a definite identity mismatch"
 fi
 LAUNCH_CALLS=0
-expect_check_start "non-root exact-argv process is not FRPC" 1
+expect_check_notify "non-root exact-argv process is not FRPC" 1
 [ -d "$FRP_PROC_ROOT/403" ] || fail "non-root exact-argv process was signalled or altered"
 
 clear_processes
 frpc_enable=0
 frps_enable=0
 LAUNCH_CALLS=0
-expect_check_start "all services disabled" 0
+expect_check_notify "all services disabled" 0
 frpc_enable=0
 frps_enable=1
 add_process 302 frps /tmp/frp/myfrps.ini
 LAUNCH_CALLS=0
-expect_check_start "disabled client is not required" 0
+expect_check_notify "disabled client is not required" 0
 frpc_enable=1
 frps_enable=1
 clear_processes
 NETWORK_RESULT=2
 LAUNCH_CALLS=0
-expect_check_start "WAN unavailable" 0
+expect_check_notify "WAN unavailable" 0
 NETWORK_RESULT=1
+clear_processes
+frpc_enable=1
+frps_enable=1
+NOTIFY_STATUS=73
+if check_frp; then
+	fail "watchdog ignored PID1 notification failure"
+else
+	notify_status=$?
+fi
+[ "$notify_status" -eq 73 ] || fail "watchdog did not preserve PID1 notification status"
+NOTIFY_STATUS=0
 
 # Startup accepts a delayed background daemon, but only after bounded polling.
 clear_processes
@@ -317,5 +335,5 @@ frp_start || fail "server-only readiness failed"
 frp_service_running frps || fail "server-only daemon is absent"
 frp_service_running frpc && fail "disabled client was unexpectedly started"
 
-echo "FRP watchdog detects exact-config daemon state and dispatches one replacement: PASS"
+echo "FRP watchdog detects missing roles and queues one PID1 notification: PASS"
 echo "FRP asynchronous daemon startup uses bounded readiness and fail-closed cleanup: PASS"
