@@ -1,3 +1,9 @@
+## 2026-12-25 — Record exact-head continuation point after optional-daemon checker update
+
+- Handoff parent main SHA: `a9dfddd1614a70ae2ff2fd20256970735f3e1364`. The prior atomic checker update is `c16a2c26d7d55efe535492536968b0a3cc75fcda`; main subsequently advanced. This checkpoint records the exact next verification sequence without assuming the intervening commit or c16 CI is green.
+- Next session must query the actual push runs attached to live main, inspect Process inventory/lifecycle first, and diagnose any source-contract failure from its first causal job log. Do not use guessed run ids or ancestor Actions as current-head PASS evidence.
+- No source/test implementation change or CI PASS claim is made by this handoff-only checkpoint.
+
 ## 2026-12-25 — Align Telnetd rollback checker with bounded grace recovery
 
 - Exact main SHA `c16a2c26d7d55efe535492536968b0a3cc75fcda` Process lifecycle run `51737650297` / job `159940942913` passed the shared policy, optional-daemon and Telnetd shell regressions, then failed in `scripts/check_optional_app_start_status.py:681`. The static contract still expected an inline `stop_telnetd_unlocked()` + process rescan, but production has moved that work into `detached_daemon_start_rollback_with_grace_ops()` with dedicated stop/scan/wait adapters and three bounded retry intervals.
