@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "ipv6_service_type_policy.h"
+#include "wan6_dhcp_flags_policy.h"
 #include "wan_nvram_status_policy.h"
 
 #define WAN6_STARTUP_VALUE_SIZE 64
@@ -12,6 +13,8 @@
 struct wan6_startup_snapshot {
 	int ipv6_type;
 	int wan_dhcp_enabled;
+	int dns6_auto;
+	int lan6_auto;
 	int allow_ra;
 	int wan_priv_enabled;
 	int privacy_enabled;
@@ -122,6 +125,7 @@ wan6_startup_snapshot_read_with(
 	struct wan6_startup_snapshot candidate;
 	char *service_value = NULL;
 	int api_result, saved_errno, status, end_status;
+	int dhcp_flags[3];
 
 	if (!snapshot)
 		return EINVAL;
@@ -148,10 +152,24 @@ wan6_startup_snapshot_read_with(
 		goto close_transaction;
 
 	if (candidate.ipv6_type == native_dhcp_type) {
-		status = wan6_startup_snapshot_read_match(
-			get_value, context, "ip6_wan_dhcp", &candidate.wan_dhcp_enabled);
+		status = wan6_startup_snapshot_read_integer(
+			get_value, context, "ip6_wan_dhcp", &dhcp_flags[0]);
 		if (status != 0)
 			goto close_transaction;
+		status = wan6_startup_snapshot_read_integer(
+			get_value, context, "ip6_dns_auto", &dhcp_flags[1]);
+		if (status != 0)
+			goto close_transaction;
+		status = wan6_startup_snapshot_read_integer(
+			get_value, context, "ip6_lan_auto", &dhcp_flags[2]);
+		if (status != 0)
+			goto close_transaction;
+		status = wan6_dhcp_flags_validate(dhcp_flags, 3U);
+		if (status != 0)
+			goto close_transaction;
+		candidate.wan_dhcp_enabled = dhcp_flags[0];
+		candidate.dns6_auto = dhcp_flags[1];
+		candidate.lan6_auto = dhcp_flags[2];
 		candidate.allow_ra = !candidate.wan_dhcp_enabled;
 		if (candidate.allow_ra) {
 			status = wan6_startup_snapshot_read_match(

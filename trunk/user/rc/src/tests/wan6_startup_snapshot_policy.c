@@ -17,6 +17,14 @@ static const struct entry pstatic[] = {
 	{"wan1_gate6","2001:db8:200::fe"}
 };
 static const struct entry pdhcp[] = {
+	{"ip6_service","dhcp6"},{"ip6_wan_dhcp","0"},
+	{"ip6_dns_auto","1"},{"ip6_lan_auto","0"},{"ip6_wan_priv","1"}
+};
+static const struct entry pdhcp_invalid[] = {
+	{"ip6_service","dhcp6"},{"ip6_wan_dhcp","2"},
+	{"ip6_dns_auto","1"},{"ip6_lan_auto","0"},{"ip6_wan_priv","1"}
+};
+static const struct entry pdhcp_missing[] = {
 	{"ip6_service","dhcp6"},{"ip6_wan_dhcp","0"},{"ip6_wan_priv","1"}
 };
 static const struct entry p6in4[] = {
@@ -47,6 +55,8 @@ profile(struct fake *f, const struct entry **items, unsigned int *count)
 	case 2: *items=pdhcp; *count=sizeof(pdhcp)/sizeof(pdhcp[0]); break;
 	case 3: *items=p6in4; *count=sizeof(p6in4)/sizeof(p6in4[0]); break;
 	case 4: *items=p6to4; *count=sizeof(p6to4)/sizeof(p6to4[0]); break;
+	case 6: *items=pdhcp_invalid; *count=sizeof(pdhcp_invalid)/sizeof(pdhcp_invalid[0]); break;
+	case 7: *items=pdhcp_missing; *count=sizeof(pdhcp_missing)/sizeof(pdhcp_missing[0]); break;
 	default: *items=pdisabled; *count=sizeof(pdisabled)/sizeof(pdisabled[0]); break;
 	}
 }
@@ -120,9 +130,26 @@ static void
 test_dhcp_flags_share_service_transaction(void)
 {
 	struct fake f;struct wan6_startup_snapshot s;
-	memset(&f,0,sizeof(f));f.active=2;
-	assert(read_snapshot(&f,&s)==0&&f.gets==3);
+	memset(&f,0,sizeof(f));f.active=2;f.flip=1;f.next=1;
+	assert(read_snapshot(&f,&s)==0&&f.gets==5);
 	assert(s.ipv6_type==V6_DHCP6&&s.allow_ra&&s.wan_priv_enabled&&s.privacy_enabled);
+	assert(s.wan_dhcp_enabled==0&&s.dns6_auto==1&&s.lan6_auto==0);
+	assert(f.begins==1&&f.ends==1&&f.outside==0);
+
+	memset(&f,0,sizeof(f));f.active=7;
+	assert(read_snapshot(&f,&s)==0);
+	assert(s.dns6_auto==0&&s.lan6_auto==0);
+
+	memset(&f,0,sizeof(f));f.active=2;f.fail_key="ip6_dns_auto";f.fail_errno=EACCES;
+	memset(&s,0x5a,sizeof(s));
+	assert(read_snapshot(&f,&s)==EACCES&&f.ends==1);
+	assert(s.ipv6_type==V6_DISABLED&&s.dns6_auto==0&&s.lan6_auto==0);
+
+	memset(&f,0,sizeof(f));f.active=6;
+	memset(&s,0x5a,sizeof(s));
+	assert(read_snapshot(&f,&s)==EINVAL&&f.ends==1);
+	assert(s.ipv6_type==V6_DISABLED&&s.wan_dhcp_enabled==0);
+	assert(s.dns6_auto==0&&s.lan6_auto==0);
 }
 static void
 test_sit_relay_settings_are_snapshotted(void)

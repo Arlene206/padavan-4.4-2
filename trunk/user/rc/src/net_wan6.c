@@ -1828,6 +1828,10 @@ start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 		unit, &snapshot);
 }
 
+static int start_dhcp6c_with_settings(
+	char *wan_ifname, int *client_started,
+	int wan6_dhcp, int dns6_auto, int lan6_auto);
+
 int wan6_up(char *wan_ifname, int unit)
 {
 	int ipv6_type, allow_ra = 0, privacy_enabled = 0, status, operation_status;
@@ -2029,7 +2033,11 @@ int wan6_up(char *wan_ifname, int unit)
 			failure = "wait for native DHCPv6 interface readiness";
 			goto native_failed;
 		}
-		WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname, &dhcp6_client_started),
+		WAN6_NATIVE_CHECK(start_dhcp6c_with_settings(
+				  wan_ifname, &dhcp6_client_started,
+				  startup_snapshot.wan_dhcp_enabled,
+				  startup_snapshot.dns6_auto,
+				  startup_snapshot.lan6_auto),
 				  "start native DHCPv6 client");
 	} else {
 		errno = EINVAL;
@@ -2518,21 +2526,19 @@ dhcp6c_start_failure_recover(int start_status, int start_errno,
 	return result;
 }
 
-int start_dhcp6c(char *wan_ifname, int *client_started)
+static int start_dhcp6c_with_settings(
+	char *wan_ifname, int *client_started,
+	int wan6_dhcp, int dns6_auto, int lan6_auto)
 {
 	char wan6_hwaddr_snapshot[32] = {0};
 	struct nvram_transaction wan6_hwaddr_transaction;
 	struct rc_wan_nvram_snapshot_field wan6_hwaddr_field;
 	int wan6_hwaddr_status;
-
-	static const char *const setting_names[] = {
-		"ip6_wan_dhcp", "ip6_dns_auto", "ip6_lan_auto"
-	};
 	FILE *fp;
 	int duid_fd, session_fd, start_status, unlock_status;
 	int client_stop_required;
 	int launch_status;
-	int wan6_dhcp, dns6_auto, lan6_auto, setting_values[3], settings_status;
+	int dhcp_flags[3], settings_status;
 	int sla_id, sla_len;
 	int duid_error, saved_errno, start_errno, cleanup_errno;
 	int generation_active, env_cleanup_status;
@@ -2576,18 +2582,20 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 	}
 	wan_ifname = validated_ifname;
 
-	settings_status = wan6_read_dhcp_integer_snapshot(
-		setting_names, 3, setting_values);
+	dhcp_flags[0] = wan6_dhcp;
+	dhcp_flags[1] = dns6_auto;
+	dhcp_flags[2] = lan6_auto;
+	settings_status = wan6_dhcp_flags_validate(dhcp_flags, 3U);
 	if (settings_status != 0) {
 		errno = settings_status;
 		logmessage("DHCPv6 WAN Client",
-			   "cannot read DHCPv6 client configuration flags; refusing startup (status=%d)",
+			   "refusing startup with invalid DHCPv6 configuration snapshot (status=%d)",
 			   settings_status);
 		return -1;
 	}
-	wan6_dhcp = setting_values[0];
-	dns6_auto = setting_values[1];
-	lan6_auto = setting_values[2];
+	wan6_dhcp = dhcp_flags[0];
+	dns6_auto = dhcp_flags[1];
+	lan6_auto = dhcp_flags[2];
 
 	if (!wan6_dhcp && !dns6_auto && !lan6_auto)
 		return 0; /* No DHCPv6 client work is configured. */
@@ -2902,6 +2910,46 @@ session_failed:
 	}
 	errno = saved_errno;
 	return -1;
+}
+
+int start_dhcp6c(char *wan_ifname, int *client_started)
+{
+	static const char *const setting_names[] = {
+		"ip6_wan_dhcp", "ip6_dns_auto", "ip6_lan_auto"
+	};
+	char validated_ifname[IFNAMSIZ];
+	int setting_values[3], settings_status, ifname_status;
+
+	if (!client_started) {
+		errno = EINVAL;
+		return -1;
+	}
+	*client_started = 0;
+	if (!wan_ifname || !wan_ifname[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+	ifname_status = wan_ifname_copy(validated_ifname,
+					 sizeof(validated_ifname), wan_ifname);
+	if (ifname_status != 0) {
+		errno = ifname_status;
+		logmessage("DHCPv6 WAN Client",
+			   "refusing client startup for invalid interface token (status=%d)",
+			   ifname_status);
+		return -1;
+	}
+	settings_status = wan6_read_dhcp_integer_snapshot(
+		setting_names, 3, setting_values);
+	if (settings_status != 0) {
+		errno = settings_status;
+		logmessage("DHCPv6 WAN Client",
+			   "cannot read DHCPv6 client configuration flags; refusing startup (status=%d)",
+			   settings_status);
+		return -1;
+	}
+	return start_dhcp6c_with_settings(
+		validated_ifname, client_started,
+		setting_values[0], setting_values[1], setting_values[2]);
 }
 
 int stop_dhcp6c(void)

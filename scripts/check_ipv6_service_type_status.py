@@ -130,14 +130,34 @@ type_copy = up.index("ipv6_type = startup_snapshot.ipv6_type;", snapshot_error)
 disabled = up.index("if (ipv6_type == IPV6_DISABLED)", type_copy)
 disabled_cleanup = up.index("return wan6_down(wan_ifname, unit);", disabled)
 stop = up.index("stop_dhcp6c(", disabled_cleanup)
+dhcp_start = up.index("start_dhcp6c_with_settings(", stop)
 sit_start = up.index("start_sit_tunnel_with_snapshot(", stop)
-assert snapshot_read < snapshot_error < type_copy < disabled < disabled_cleanup < stop < sit_start
+assert snapshot_read < snapshot_error < type_copy < disabled < disabled_cleanup < stop < dhcp_start < sit_start
+assert "startup_snapshot.wan_dhcp_enabled" in up
+assert "startup_snapshot.dns6_auto" in up
+assert "startup_snapshot.lan6_auto" in up
+assert "start_dhcp6c(" not in up
 assert "get_ipv6_type_status(" not in up
 assert "wan6_read_nvram_match_status(" not in up
 assert "wan6_read_unit_address_snapshot(" not in up
 assert "start_sit_tunnel(" not in up
 assert "allow_ra = startup_snapshot.allow_ra;" in up
 assert "privacy_enabled = startup_snapshot.privacy_enabled;" in up
+
+
+dhcp_start_helper = function_body(
+    wan6, "static int start_dhcp6c_with_settings("
+)
+assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in dhcp_start_helper
+assert "wan6_read_dhcp_integer_snapshot(" not in dhcp_start_helper
+assert "ip6_wan_dhcp" not in dhcp_start_helper
+assert "ip6_dns_auto" not in dhcp_start_helper
+assert "ip6_lan_auto" not in dhcp_start_helper
+dhcp_start_wrapper = function_body(
+    wan6, "int start_dhcp6c(char *wan_ifname, int *client_started)"
+)
+assert "wan6_read_dhcp_integer_snapshot(" in dhcp_start_wrapper
+assert "start_dhcp6c_with_settings(" in dhcp_start_wrapper
 
 startup_reader = function_body(wan6, "wan6_read_startup_snapshot(int unit, struct wan6_startup_snapshot *snapshot)")
 assert "wan6_startup_snapshot_read_with(" in startup_reader
@@ -163,9 +183,15 @@ for activation_key in (
 snapshot_reader = function_body(wan6_snapshot_policy, "wan6_startup_snapshot_read_with(")
 service_read = snapshot_reader.index('get_value(context, "ip6_service", &service_value)')
 native_flags = snapshot_reader.index('"ip6_wan_dhcp"')
+dns_flag = snapshot_reader.index('"ip6_dns_auto"')
+lan_flag = snapshot_reader.index('"ip6_lan_auto"')
 address_branch = snapshot_reader.index("candidate.ipv6_type == sixin4_type")
 transaction_close = snapshot_reader.index("end_transaction(context)")
-assert service_read < native_flags < address_branch < transaction_close
+assert service_read < native_flags < dns_flag < lan_flag < address_branch < transaction_close
+assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in snapshot_reader
+assert "candidate.dns6_auto = dhcp_flags[1]" in snapshot_reader
+assert "candidate.lan6_auto = dhcp_flags[2]" in snapshot_reader
+assert "test_dhcp_flags_share_service_transaction" in wan6_snapshot_test
 assert 'context, 0, "gate6"' in snapshot_reader
 assert '"ip6_6in4_remote"' in snapshot_reader and '"ip6_6to4_relay"' in snapshot_reader
 assert '"ip6_sit_mtu"' in snapshot_reader and '"ip6_sit_ttl"' in snapshot_reader
