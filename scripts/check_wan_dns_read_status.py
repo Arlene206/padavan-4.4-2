@@ -1280,21 +1280,25 @@ nvram_test_source = open("trunk/user/rc/src/tests/wan_nvram_status_policy.c", en
 assert "test_dhcp6_6rd_selector_preserves_missing_value_and_backend_errors" in nvram_test_source
 assert "test_dhcp6_6rd_selector_preserves_missing_value_and_backend_errors();" in nvram_test_source
 
-# Native DHCPv6 RA/privacy selectors must be checked before client stop or runtime mutation.
-native_start = duid_source.index("int wan6_up(")
-native_end = duid_source.index("\nint start_dhcp6c(", native_start)
-native_body = duid_source[native_start:native_end]
+# Native DHCPv6 RA/privacy selectors must come from the same checked startup snapshot.
+native_body = body(duid_source, "int wan6_up(char *wan_ifname, int unit)")
+native_snapshot_read = native_body.index("status = wan6_read_startup_snapshot(unit, &startup_snapshot);")
+native_snapshot_error = native_body.index("if (status != 0)", native_snapshot_read)
+native_snapshot_return = native_body.index("return status;", native_snapshot_error)
+native_service_type = native_body.index("ipv6_type = startup_snapshot.ipv6_type;", native_snapshot_return)
+native_ra_snapshot = native_body.index("allow_ra = startup_snapshot.allow_ra;", native_service_type)
+native_privacy_snapshot = native_body.index("privacy_enabled = startup_snapshot.privacy_enabled;", native_ra_snapshot)
+native_stop_client = native_body.index("status = stop_dhcp6c();", native_privacy_snapshot)
+native_dns_publish = native_body.index("status = publish_dns6_var_status();", native_stop_client)
+assert native_snapshot_read < native_snapshot_error < native_snapshot_return < native_service_type < native_ra_snapshot < native_privacy_snapshot < native_stop_client < native_dns_publish
+assert "wan6_read_nvram_match_status(" not in native_body
 assert "nvram_invmatch(" not in native_body
 assert 'nvram_match("ip6_wan_priv"' not in native_body
-native_dhcp_read = native_body.index('wan6_read_nvram_match_status(\n\t\t\t"ip6_wan_dhcp", "1", &wan_dhcp_enabled)')
-native_ra_error = native_body.index("if (status != 0)", native_dhcp_read)
-native_privacy_read = native_body.index('wan6_read_nvram_match_status(\n\t\t\t\t"ip6_wan_priv", "1", &wan_priv_enabled)')
-native_privacy_error = native_body.index("if (status != 0)", native_privacy_read)
-native_stop_client = native_body.index("status = stop_dhcp6c();")
-native_dns_publish = native_body.index("status = publish_dns6_var_status();")
-assert native_dhcp_read < native_ra_error < native_privacy_read < native_privacy_error < native_stop_client < native_dns_publish
-assert "allow_ra = !wan_dhcp_enabled;" in native_body
-assert "privacy_enabled = allow_ra && wan_priv_enabled;" in native_body
+snapshot_policy_source = open("trunk/user/rc/src/wan6_startup_snapshot_policy.h", encoding="utf-8").read()
+assert "wan6_startup_snapshot_read_match(" in snapshot_policy_source
+snapshot_policy_test = open("trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c", encoding="utf-8").read()
+assert "test_dhcp_flags_share_service_transaction" in snapshot_policy_test
+assert "test_read_or_close_failure_invalidates_every_field" in snapshot_policy_test
 assert "control_if_ipv6_privacy(wan_ifname, privacy_enabled)" in native_body
 assert "control_if_ipv6_autoconf(wan_ifname, allow_ra)" in native_body
 assert "test_checked_string_match_requires_an_exact_value();" in nvram_test_source

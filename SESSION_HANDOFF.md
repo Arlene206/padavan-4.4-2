@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-26 (WAN6 SIT compatibility-wrapper checker)
+# SESSION HANDOFF — 2026-12-26 (WAN6 snapshot consumer contract repair)
 
 ## Cross-session execution mandate
 
@@ -7,7 +7,7 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; the meaningful production baselines remain WDS snapshot `49d1dcd7d0ec14871f089049c9a1bb98f1618c04` and WAN6 startup snapshot `b05d71105a31c4e39569565a98ef02a7ca268bc8`. The current follow-up fixes a false-negative SIT compatibility-wrapper assertion in `scripts/check_modem_wan_start_status.py`; it changes validation only, not firmware C.
+- Active branch: `main`; the meaningful production baselines remain WDS snapshot `49d1dcd7d0ec14871f089049c9a1bb98f1618c04` and WAN6 startup snapshot `b05d71105a31c4e39569565a98ef02a7ca268bc8`. The current follow-up repairs the modem checker's exported-SIT-wrapper regex and migrates two remaining consumer contracts to the already-implemented WAN6 startup snapshot; it changes validation only, not firmware C.
 - Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
 - Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit without drift evidence.
 - Main-only complete-tree atomic commits, expected-SHA non-force updates.
@@ -17,7 +17,8 @@ Continue the same development workstream on `main` only. The startup protocol, b
 - WDS atomic startup selector snapshot: production SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; dedicated marker regression `51825281738` PASS.
 - Wireless radio-state checker correction: exact SHA `ce2cacc643d705efc5f9e2d68fae8d21f48c505c`, run `51826324483` PASS.
 - SIT compatibility-wrapper checker correction: on pre-fix main SHA `fb9d90656895accbea6a7a17a9692b7ad9b9b395`, USB modem identity `51828380614`, Firewall Startup `51828380822`, Process lifecycle `51828380408`, and XY-C1 `51828380429` all failed at the same one-line function-signature assertion. The current commit replaces it with a whitespace-tolerant ABI check and validates the wrapper's snapshot/error/mode/delegation behavior; exact new-SHA reruns are required.
-- Separate pre-fix failures: WAN DHCP callback `51828380839` stopped before the modem checker at inline source contract `<stdin>:960` (`ValueError: substring not found`); WAN route status `51828380399` failed at `scripts/check_wan_dns_read_status.py:1289` because its native DHCP matcher still expects an independent NVRAM read. Triage both after checking the reruns.
+- On exact SHA `e31bf01f299545970331707337707f409fba94fd`: modem identity `51829584565` and Firewall Startup `51829584535` failed because the follow-up regex had an extra escape; WAN DHCP `51829584454` failed at `<stdin>:960` on the obsolete standalone IPv6 selector assertion; WAN route `51829584489` failed at `scripts/check_wan_dns_read_status.py:1289` on obsolete per-field native DHCP NVRAM reads. The current commit fixes all three contracts.
+- The same exact SHA had AI handoff `51829584521`, 802.1x `51829584539`, HTTPD `51829584508`, and the MiniUPnP parser/descriptor/NFQUEUE/text/UDP/M-SEARCH suites `51829584567`, `51829584546`, `51829584476`, `51829584519`, `51829584503`, `51829584540` PASS. Process lifecycle `51829584518` and XY-C1 `51829584499` were IN_PROGRESS at last inspection; XY-C1 has no confirmed Build/TRX/artifact result.
 - WAN6 complete transactional startup snapshot is committed in `b05d71105a31c4e39569565a98ef02a7ca268bc8`; its GNU89/Werror/ASan/UBSan regression passed in IPv6 runs `51827667879` and `51827816149`. On validation SHA `54678be07314b50f52b81153ad80a32c2f73709f`, IPv6 `51828103481`, native-route `51828103498`, 6rd `51828103426`, and HTTPD `51828103508` all PASS.
 - XY-C1 run `51827667890` for production SHA `b05d71105a31c4e39569565a98ef02a7ca268bc8` FAILED before firmware make/build at host step 33. `scripts/check_modem_wan_start_status.py:1129` still searched for the former `int start_sit_tunnel(int ipv6_type` implementation; production now keeps that public ABI as a wrapper while tunnel operations are in `start_sit_tunnel_with_snapshot()`.
 - This checker-only follow-up points the command/status assertions at the internal implementation, preserves an explicit public ABI assertion, and verifies `wan6_up()` passes its owned snapshot to the internal implementation. Firmware source is unchanged.
@@ -40,11 +41,10 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head push Actions for the SIT wrapper checker correction: USB modem identity, Firewall Startup, Process lifecycle, and XY-C1. Confirm the wrapper signature/body contract passes, then fix any later failure from its first causal log.
-2. Repair the independent WAN DHCP callback inline source-contract failure from run `51828380839` at `<stdin>:960`; inspect the actual workflow step and keep its selector/order guarantees intact.
-3. Repair the WAN route status checker failure from run `51828380399` at `scripts/check_wan_dns_read_status.py:1289`; validate the coherent WAN6 startup-snapshot consumer rather than restoring obsolete independent NVRAM reads.
-4. XY-C1 L3 remains NOT VERIFIED: run `51828380429` on pre-fix SHA `fb9d90656895accbea6a7a17a9692b7ad9b9b395` failed during host checks before firmware make. Require Build, TRX verification and artifact upload on one exact production SHA before recording L3. Physical-router L4 remains NOT VERIFIED.
-5. Continue a distinct P1 caller-backed network/lifecycle task while independent Actions are pending. Do not reopen completed PID1, DBDC, WDS or WAN6 snapshots without new evidence; never modify the protected backup.
+1. Inspect exact-head push Actions for the current WAN6 checker-contract commit: USB modem identity, Firewall Startup, WAN DHCP callback, WAN route status, Process lifecycle, and XY-C1. Confirm the regex and transactional-snapshot consumer assertions pass; repair any later failure from its first causal log.
+2. If the snapshot contracts pass, continue the active WAN6 validation queue: inspect any additional exact-head IPv6/6rd/native-route results and confirm the existing snapshot C regression really executed. Do not mark L2 closed on unrelated PASS suites.
+3. XY-C1 L3 remains NOT VERIFIED: pre-fix XY-C1 run `51829584499` on `e31bf01f299545970331707337707f409fba94fd` was IN_PROGRESS at last inspection, and older `51828380429` failed before firmware make. Require Build, TRX verification and artifact upload on one exact production SHA before recording L3. Physical-router L4 remains NOT VERIFIED.
+4. Continue a distinct P1 caller-backed network/lifecycle task while independent Actions are pending. Do not reopen completed PID1, DBDC, WDS or WAN6 snapshots without new evidence; never modify the protected backup.
 
 ## Stop conditions
 
