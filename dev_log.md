@@ -1,3 +1,9 @@
+## 2026-12-25 — Align NAT reload notification contract with runtime firewall refresh
+
+- Exact Process lifecycle run `51797185170` and USB modem WDM/NDIS run `51797185246` on `b1b2ee97e67070b5d3e30a1e1cab18a277c63e3b` passed earlier daemon, PPPoE relay, wireless, and modem checks then failed in `scripts/check_modem_wan_start_status.py`: it still expected `rc_notify_merge_action_result(action_result, reload_nat_modules())`. The live `RCN_RESTART_FIREWALL` branch now captures `nat_module_status`, captures and merges `firewall_status`, reads current AP/router mode, combines the first NAT/firewall error, then refreshes protected-listener authorization.
+- Replaced the obsolete direct-call assertion with a branch-scoped ordered contract for both captured results, first-error selection, checked mode read, and runtime listener refresh. This only updates the checker; the production branch already implements this sequence.
+- Exact-head process-lifecycle, USB-modem, and XY-C1 regressions must execute the new assertion on the next source SHA.
+
 ## 2026-12-25 — Normalize negative grep for static PPP peer mark
 
 - The follow-up fixture commit `1fd8b9ab5b4d20176264914ac50204a9134609fb` correctly changed the sparse-peer route expectation to ppp0+ppp2, but its in-line string replacement malformed the pre-existing negative grep expression. Rewrote that one test line as a complete shell command using `grep -Fq --` so the leading `--set-mark` pattern is handled as data, not an option.

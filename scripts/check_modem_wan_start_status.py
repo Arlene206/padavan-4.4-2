@@ -1912,12 +1912,49 @@ assert "int reload_nat_modules(void);" in HEADER
 normalized_rc_source = "".join(RC_SOURCE.split())
 assert normalized_rc_source.count(
     "rc_notify_merge_action_result(action_result,reload_nat_modules())"
-) == 1
+) == 0, "firewall notification must retain the checked NAT module result"
 assert normalized_rc_source.count("nat_module_status=reload_nat_modules();") == 1
 assert normalized_rc_source.count(
     "rc_notify_merge_action_result(action_result,nat_module_status)"
 ) == 1
 assert RC_SOURCE.count("reload_nat_modules();") == 1
+firewall_notify_pos = RC_SOURCE.index(
+    "else if (strcmp(entry->d_name, RCN_RESTART_FIREWALL) == 0)"
+)
+firewall_notify_end = RC_SOURCE.index(
+    'else if (strcmp(entry->d_name, "restart_firewall_wan") == 0)',
+    firewall_notify_pos,
+)
+firewall_notify = compact(
+    RC_SOURCE[firewall_notify_pos:firewall_notify_end]
+)
+nat_capture = "int nat_module_status=reload_nat_modules();"
+firewall_capture = "int firewall_status=restart_firewall();"
+nat_merge = "action_result=rc_notify_merge_action_result(action_result,nat_module_status);"
+firewall_merge = "action_result=rc_notify_merge_action_result(action_result,firewall_status);"
+mode_read = "mode_status=get_ap_mode_status(&current_is_ap_mode);"
+firewall_refresh = (
+    "listener_firewall_status=rc_first_service_start_status("
+    "nat_module_status,firewall_status);"
+)
+listener_refresh = (
+    "services_refresh_protected_listeners_runtime_policy("
+    "mode_status,current_is_ap_mode,listener_firewall_status);"
+)
+for required in (
+    nat_capture, firewall_capture, nat_merge, firewall_merge, mode_read,
+    firewall_refresh, listener_refresh,
+):
+    assert required in firewall_notify, (
+        "RC firewall notification must retain and refresh protected-listener state: "
+        + required
+    )
+assert firewall_notify.index(nat_capture) < firewall_notify.index(nat_merge)
+assert firewall_notify.index(firewall_capture) < firewall_notify.index(firewall_merge)
+assert firewall_notify.index(nat_merge) < firewall_notify.index(firewall_merge)
+assert firewall_notify.index(firewall_merge) < firewall_notify.index(mode_read)
+assert firewall_notify.index(mode_read) < firewall_notify.index(firewall_refresh)
+assert firewall_notify.index(firewall_refresh) < firewall_notify.index(listener_refresh)
 
 # WAN startup must retain NAT helper/accelerator errors without aborting the
 # independent WAN path: all configured interfaces and services are still tried.
