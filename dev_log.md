@@ -1,3 +1,10 @@
+## 2026-12-25 — Do not block PID 1 after shutdown interrupts child-wait backoff
+
+- A follow-up race review found that the fallback introduced for repeated backoff interruptions could consume the shutdown signal itself: after a failed sleep, the policy immediately switched to blocking `waitpid()`. If the interruption was caused by a shutdown signal and no further signal arrived, PID 1 could block indefinitely waiting for a still-running recovery shell instead of returning to shutdown handling.
+- Added a shutdown-pending check after a failed backoff and before enabling blocking wait. When shutdown is pending, the policy records the exact child as reap-pending, returns `EINTR`, and leaves the normal PID 1 reaper responsible for it.
+- Added a regression that injects shutdown during the backoff callback and proves there is no second (blocking) wait, the child is retained for reaping, and `EINTR` is returned. The previous hard-WNOHANG-error-to-blocking-wait fix and its regression remain in place.
+- Exact-head PID1 Actions and fresh XY-C1 Build/TRX/artifact validation are required for this source update. No L3 or physical-router L4 claim is made.
+
 ## 2026-12-25 — Trigger XY-C1 validation for PID 1 wait-policy dependencies
 
 - Exact-head mdev boot-contract validation on the PID 1 source lineage reported that `trunk/user/rc/src/pid1_sync_child_wait_policy.h` was included directly by `init.c` but was absent from the XY-C1 firmware workflow's changed-path filters. This meant changing the new wait policy could run the source checker without scheduling a matching production firmware build.

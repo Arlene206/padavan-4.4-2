@@ -5,13 +5,12 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent for the XY-C1 path-trigger correction: `dab19902910afe468a7caedd592213787b5b64ff`.
-- Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at its last verified SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PID 1 synchronous recovery-shell wait fallback is implemented in `init.c` with standalone GNU89/Werror/ASan/UBSan regression. The focused PID1 test and 802.1X event-loop test passed on the source commit; mdev's integration checker then exposed that the PID1 policy header was missing from the XY-C1 workflow path filters.
-- This commit adds the policy header and its test source to all XY-C1 push/PR filters. Exact-head production firmware Build + TRX verification + artifact upload are still required for the PID1 source lineage.
-- RADIUS reload is transactional for both signal and driver-triggered reloads; its XY-C1 exact-SHA pipeline status must be checked separately. Do not transfer the earlier PPP-only full build result to these later source changes.
-- L3 requires Build + TRX + artifact PASS on one exact source SHA. L4 physical-router validation remains NOT VERIFIED.
+- Repository `Arlene206/padavan-4.4-2`; active branch `main`; parent for shutdown/backoff race fix: `e4cd89916309bf22d04bf682169b0b35d7c2c7fd`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable (last verified SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`).
+- PID1 synchronous recovery-shell wait policy: bounded WNOHANG polling, blocking fallback after backoff exhaustion or hard WNOHANG errors, blocking EINTR retry, and pending-reap propagation. This commit closes the shutdown-during-backoff race by checking the shutdown flag before switching to blocking wait.
+- New regression covers shutdown arriving during failed backoff; run the complete PID1 wait policy suite and exact source contract on this commit.
+- XY-C1 must run Build + TRX verify + artifact upload on the exact PID1 source SHA. The previous PPP-only SHA validation is not transferable. RADIUS transactional reload requires its own exact-SHA build check.
+- L3 requires all three firmware steps on one SHA; L4 physical-router validation remains NOT VERIFIED.
 
 ## Completed implementation in this session
 
@@ -158,10 +157,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Check the exact push Actions for the resulting main SHA. Require the mdev boot contract and PID1 focused regression to pass, and confirm XY-C1 is triggered by both `pid1_sync_child_wait_policy.h` and its test source.
-2. Require XY-C1 Build, TRX verification and artifact upload to PASS on that same source SHA. If a production build fails, inspect the first target compiler diagnostic before changing source.
-3. Recheck the RADIUS transactional reload XY-C1 pipeline independently; no cross-SHA validation transfer.
-4. Continue the next independent, caller-backed P1 lifecycle defect after these gates. L4 remains NOT VERIFIED pending physical-router testing.
+1. Run exact-head PID1 workflow and verify the shutdown-during-backoff regression, the hard WNOHANG error fallback regression, and the full source contract PASS.
+2. Require XY-C1 Build, TRX verification and artifact upload PASS on this identical source SHA.
+3. Check the earlier RADIUS transactional reload source SHA's production Build/TRX/artifact independently.
+4. Continue an independent P1 service/recovery defect; L4 remains NOT VERIFIED until tested on a physical router.
 
 
 ## Mandatory handoff checkpoint

@@ -179,6 +179,7 @@ for marker in (
     "test_interrupted_backoff_switches_to_blocking_wait_for_same_child",
     "test_interrupted_wnohang_switches_to_blocking_wait",
     "test_blocking_wait_retries_eintr_without_returning_to_wnohang_polling",
+    "test_shutdown_during_backoff_schedules_reap_without_blocking",
     "test_shutdown_request_schedules_reap_and_returns",
     "test_blocking_wait_error_schedules_pid1_reap",
     "test_echild_is_recorded_as_already_reaped",

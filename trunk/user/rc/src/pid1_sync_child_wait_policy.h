@@ -88,6 +88,15 @@ pid1_sync_child_wait_with(
 		if (backoff_status != 0) {
 			backoff_error = errno > 0 ? errno : EIO;
 			ops->report_backoff_error_fn(context, backoff_error);
+			/*
+			 * A shutdown signal may be the event that interrupted the
+			 * backoff. Do not enter blocking wait after consuming it.
+			 */
+			if (ops->shutdown_pending_fn(context)) {
+				ops->record_reap_pending_fn(context);
+				errno = EINTR;
+				return -1;
+			}
 			blocking_wait = 1;
 		}
 	}

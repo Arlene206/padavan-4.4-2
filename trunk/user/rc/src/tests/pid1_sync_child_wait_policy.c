@@ -24,6 +24,7 @@ struct fake_sync_wait {
 	unsigned int backoff_count;
 	unsigned int backoff_index;
 	int shutdown_pending;
+	int shutdown_on_backoff_failure;
 	unsigned int reaped_count;
 	unsigned int reap_pending_count;
 	unsigned int wait_error_count;
@@ -75,6 +76,8 @@ fake_backoff(void *context)
 
 	assert(index < fake->backoff_count);
 	errno = fake->backoff_error[index];
+	if (fake->backoff_status[index] != 0 && fake->shutdown_on_backoff_failure)
+		fake->shutdown_pending = 1;
 	return fake->backoff_status[index];
 }
 
@@ -229,6 +232,25 @@ test_shutdown_request_schedules_reap_and_returns(void)
 }
 
 static void
+test_shutdown_during_backoff_schedules_reap_without_blocking(void)
+{
+	struct fake_sync_wait fake;
+
+	fake_init(&fake);
+	fake.shutdown_on_backoff_failure = 1;
+	fake_add_wait(&fake, 0, 0, WNOHANG);
+	fake_add_backoff(&fake, -1, EINTR);
+
+	errno = 0;
+	assert(pid1_sync_child_wait_with(FAKE_CHILD_PID, &fake_ops, &fake) == -1);
+	assert(errno == EINTR);
+	assert(fake.wait_index == 1U);
+	assert(fake.backoff_index == 1U);
+	assert(fake.reaped_count == 0U);
+	assert(fake.reap_pending_count == 1U);
+}
+
+static void
 test_blocking_wait_error_schedules_pid1_reap(void)
 {
 	struct fake_sync_wait fake;
@@ -285,6 +307,7 @@ main(void)
 	test_interrupted_wnohang_switches_to_blocking_wait();
 	test_blocking_wait_retries_eintr_without_returning_to_wnohang_polling();
 	test_shutdown_request_schedules_reap_and_returns();
+	test_shutdown_during_backoff_schedules_reap_without_blocking();
 	test_blocking_wait_error_schedules_pid1_reap();
 	test_echild_is_recorded_as_already_reaped();
 	test_invalid_pid_or_ops_are_rejected();
