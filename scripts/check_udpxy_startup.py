@@ -88,7 +88,7 @@ assert "return launch_status;" in startup
 # MSD Lite configuration publication, or either daemon launch.
 startup_compact = " ".join(startup.split())
 assert "char port_text[16], validated_wan_ifname[16];" in startup
-assert "int port = 0, port_status, port_enabled, interface_status;" in startup
+assert "int port = 0, port_status, port_enabled, interface_status, listener_status;" in startup
 ifname_validation = startup_compact.index(
     "interface_status = wan_ifname_copy(validated_wan_ifname, sizeof(validated_wan_ifname), wan_ifname)"
 )

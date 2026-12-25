@@ -1,3 +1,8 @@
+## 2026-12-25 — Update UDPXY detached-start checker after firewall gate
+
+- Exact-head WAN route run `51802262177` on `10fa460b5d17e1c00da24cded733fd3e936fcb07` failed only in its shared detached-daemon readiness stage: `scripts/check_udpxy_startup.py` still expected the pre-gate local declaration without `listener_status`. The Process lifecycle run `51802262097` and Firewall Startup Stability run `51802262228` both passed on the same SHA, including the new SmartDNS/UDPXY/XUPnPD paths.
+- Updated the UDPXY checker to require the new `listener_status` local. Its existing ordered assertion already checks disabled → protected-listener firewall gate → interface validation → process inventory. This was a stale source contract, not a runtime or compiler failure; the WAN workflow must rerun on the new SHA.
+
 ## 2026-12-25 — Fail closed for wildcard SmartDNS listeners
 
 - The generated SmartDNS configuration binds its primary UDP listener to `:$sdns_port` (all IPv4 interfaces), or `[::]:$sdns_port` when IPv6 server mode is enabled; TCP listeners use the same wildcard forms. The optional secondary server also defaults to an empty address, producing `bind :$sdnse_port`, with optional `[::]` dual-stack listening. SmartDNS documentation confirms `:port` listens on IPv4 and `[::]:port` listens on IPv4/IPv6; restricting a listener to one interface requires an explicit `@device`. citeturn178410search0turn178410search1
