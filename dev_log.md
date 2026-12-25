@@ -1,3 +1,9 @@
+## 2026-12-25 — Trigger XY-C1 validation for PID 1 wait-policy dependencies
+
+- Exact-head mdev boot-contract validation on the PID 1 source lineage reported that `trunk/user/rc/src/pid1_sync_child_wait_policy.h` was included directly by `init.c` but was absent from the XY-C1 firmware workflow's changed-path filters. This meant changing the new wait policy could run the source checker without scheduling a matching production firmware build.
+- Added both the policy header and its GNU89/ASan/UBSan regression source to every XY-C1 push/pull-request path-filter block adjacent to the existing `init.c` entry. No product C behavior changed; the change ensures future policy/header or unit-test edits trigger the relevant CI.
+- Current head before this workflow-only commit: `dab19902910afe468a7caedd592213787b5b64ff`. Exact-head XY-C1 must now run on the policy source lineage; require Build, TRX verification and artifact upload on one identical SHA before claiming L3. PID 1 source tests passed on their original product SHA; L4 physical-router validation remains NOT VERIFIED.
+
 ## 2026-12-26 — Finish PID 1 helper contract cleanup and move HTTPD source checks below workflow size budget
 
 - Parent main SHA: `55cc53381f4a42fcd4ca1990cab6ce8d68e663f2`. Exact mdev run `51865374142` / job `160349747299` and Process lifecycle fail-closed run `51865374126` / job `160349772384` passed their preceding C and shell regressions, then failed in `scripts/check_dev_init_boot.py:1108`: duplicate legacy checker sections still required the removed inline `waitpid(WNOHANG)` loop in `run_shell()`. The same stale block remained at line 1955.

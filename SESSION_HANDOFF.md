@@ -6,14 +6,12 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent for this source-contract follow-up: `55cc53381f4a42fcd4ca1990cab6ce8d68e663f2`. PID 1 synchronous recovery-shell wait implementation and helper regression remain in product SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734`.
-- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and untouched.
-- Exact main SHA `55cc533`: mdev run `51865374142` / job `160349747299` and Process lifecycle run `51865374126` / job `160349772384` passed preceding C and shell regressions but failed at `scripts/check_dev_init_boot.py:1108`, where a duplicate legacy assertion expected the removed inline `waitpid(WNOHANG)` loop in `run_shell()`. A second duplicate block remained at line 1955. The first checker block and HTTPD contract already inspect the extracted helper.
-- HTTPD security run `51865374267` on `55cc533` passed. Workflow-size guard `51865374216` failed because `.github/workflows/httpd-security.yml` was 488049 bytes, above the 486400-byte budget. This commit retains the complete 168-line PID 1 source contract in `scripts/check_pid1_signal_contract.py` and invokes it from the workflow.
-- PID 1 synchronous wait helper regression passed on product SHA `b217411` in run `51864838248`. XY-C1 run `51864838092` for b217 remained IN_PROGRESS at last poll: preceding host checks passed, while Build XY-C1, TRX verification and artifact upload were still pending. No L3 claim for b217.
-- RADIUS transactional reload source SHA `244b7d285e1412d4962629e69b74206be1e05688` completed exact XY-C1 run `51863924028` with Build, TRX verification and artifact upload all SUCCESS. L3 is VERIFIED for that SHA only; do not transfer it to later product SHAs.
-- Physical-router L4 remains NOT VERIFIED. Local compile was unavailable in this remote-only session; exact-head Actions are the validation evidence.
-
+- Parent for the XY-C1 path-trigger correction: `dab19902910afe468a7caedd592213787b5b64ff`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at its last verified SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PID 1 synchronous recovery-shell wait fallback is implemented in `init.c` with standalone GNU89/Werror/ASan/UBSan regression. The focused PID1 test and 802.1X event-loop test passed on the source commit; mdev's integration checker then exposed that the PID1 policy header was missing from the XY-C1 workflow path filters.
+- This commit adds the policy header and its test source to all XY-C1 push/PR filters. Exact-head production firmware Build + TRX verification + artifact upload are still required for the PID1 source lineage.
+- RADIUS reload is transactional for both signal and driver-triggered reloads; its XY-C1 exact-SHA pipeline status must be checked separately. Do not transfer the earlier PPP-only full build result to these later source changes.
+- L3 requires Build + TRX + artifact PASS on one exact source SHA. L4 physical-router validation remains NOT VERIFIED.
 
 ## Completed implementation in this session
 
@@ -160,10 +158,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Check exact push Actions for the resulting main SHA. Require PID 1 mdev security, Process lifecycle fail-closed, HTTPD security and workflow-size guard to PASS; inspect and fix the first failing assertion without weakening the extracted-helper contract.
-2. Poll XY-C1 run `51864838092` for product SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734`; require Build + TRX verification + artifact upload all SUCCESS on that same SHA before L3.
-3. RADIUS L3 is already verified on exact source SHA `244b7d285e1412d4962629e69b74206be1e05688` (run `51863924028`); do not transfer validation to later commits.
-4. Resume the OpenVPN role-scoped startup/preflight rollback task in **Active task** after these gates. Do not repeat closed wireless, DNSMasq or MiniUPnP audits. Physical-router L4 remains NOT VERIFIED.
+1. Check the exact push Actions for the resulting main SHA. Require the mdev boot contract and PID1 focused regression to pass, and confirm XY-C1 is triggered by both `pid1_sync_child_wait_policy.h` and its test source.
+2. Require XY-C1 Build, TRX verification and artifact upload to PASS on that same source SHA. If a production build fails, inspect the first target compiler diagnostic before changing source.
+3. Recheck the RADIUS transactional reload XY-C1 pipeline independently; no cross-SHA validation transfer.
+4. Continue the next independent, caller-backed P1 lifecycle defect after these gates. L4 remains NOT VERIFIED pending physical-router testing.
 
 
 ## Mandatory handoff checkpoint
