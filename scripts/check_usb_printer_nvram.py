@@ -125,9 +125,15 @@ assert "test_staged_unlink_retries_eintr_and_preserves_errors" in SYNC_TEST
 rollback_stop = body("usb_printer_daemon_rollback_stop(void *context)")
 assert "kill_services(service_names, 3, 1)" in rollback_stop
 recovery = body("usb_printer_daemon_start_failure_recover(const char *process_name,")
-assert "detached_daemon_start_rollback_with_ops(" in recovery
+assert "detached_daemon_start_rollback_with_grace_ops(" in recovery
 assert "usb_printer_daemon_rollback_stop" in recovery
 assert "usb_printer_daemon_scan" in recovery
+assert "usb_printer_daemon_wait" in recovery
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in recovery
+assert "3U" in recovery
+assert "detached_daemon_start_rollback_with_ops(" not in recovery
+rollback_wait = body("usb_printer_daemon_wait(void *context, unsigned int seconds)")
+assert "return service_wait_seconds(seconds);" in rollback_wait
 assert "PROCESS_PRESENCE_ABSENT" in recovery
 assert "startup rollback incomplete" in recovery
 assert "usb_printer_daemon_start_failure_recover(process_name," in launcher
