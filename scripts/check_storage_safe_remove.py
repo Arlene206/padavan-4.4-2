@@ -2136,7 +2136,7 @@ igmp_bridge_gate = igmp_start_compact.index(
 )
 igmp_stop_gate = igmp_start_compact.index("iptv_proxy_restart_stop_after_preflight(", igmp_bridge_gate)
 igmp_listener_start = igmp_start_compact.index("start_udpxy_locked(wan_ifname)")
-iptv_stop_adapter = body(net, "static int\\niptv_proxy_stop_request_run(void *context)")
+iptv_stop_adapter = body(net, "static int\niptv_proxy_stop_request_run(void *context)")
 require("stop_igmpproxy_with_viptv_locked(" in iptv_stop_adapter and
         igmp_bridge_gate < igmp_stop_gate < igmp_listener_start,
         "WAN IGMP restart must preserve old listeners unless bridge/config preflight passes")
