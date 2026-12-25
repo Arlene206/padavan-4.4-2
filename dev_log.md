@@ -1,3 +1,9 @@
+## 2026-12-25 — Correct COMGT pseudo-modem exclusive TTY fixture
+
+- The exact-head COMGT workflow on `7e88da49615d18c04a84037d73c7aa72e5e1bd2b` passed the existing COMGT regressions, compiled the interpreter, and passed the dial-number source/preset/UI checks, but the first valid Generic pseudo-modem runtime case timed out without receiving modem data.
+- The harness had kept the temporary `openpty()` slave descriptor open while COMGT opened the same terminal with `O_EXCL`. Closed the harness descriptor before spawning COMGT so the test no longer competes with the program for exclusive TTY access. This is the suspected fixture cause; the exact-head rerun must confirm the runtime test now passes.
+- No production modem validation logic changed in this correction. Exact-SHA COMGT, handoff and XY-C1 runs remain the required verification boundary; firmware L3 and physical-router L4 are not claimed.
+
 ## 2026-12-25 — Reject unsafe USB modem RAS dial numbers before ATD
 
 - Traced the user-configurable `modem_dialnum` setting from `Advanced_Modem_others.asp` through the COMGT device scripts. Six scripts sent the NVRAM value directly into `ATD`/`ATDT`; none bounded its length or rejected CR, semicolons, whitespace or other modem-command characters.

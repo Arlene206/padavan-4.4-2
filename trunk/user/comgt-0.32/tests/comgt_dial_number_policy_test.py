@@ -150,6 +150,10 @@ def run_comgt(binary: Path, script_path: Path, dial_number: str):
         env = os.environ.copy()
         env["PATH"] = str(temp) + os.pathsep + os.defpath
         env["TEST_MODEM_DIAL_NUMBER"] = dial_number
+        # COMGT opens the tty with O_EXCL; release openpty's temporary
+        # slave descriptor before launching it so the test harness does not
+        # compete with the program for an exclusive serial-device open.
+        os.close(slave_fd)
         process = subprocess.Popen(
             [str(binary), "-s", "-d", slave_path, str(script_path)],
             stdin=subprocess.DEVNULL,
@@ -158,7 +162,6 @@ def run_comgt(binary: Path, script_path: Path, dial_number: str):
             env=env,
             close_fds=True,
         )
-        os.close(slave_fd)
         pending = bytearray()
         commands = []
         deadline = time.monotonic() + 8.0
