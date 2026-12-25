@@ -109,10 +109,11 @@ assert vpn_restart.index(ap_stop_call) < vpn_restart.index("vpn_server_lifecycle
 assert "stop_vpn_server()" not in vpn_restart
 assert "start_vpn_server()" not in vpn_restart
 
-vpn_reapply = compact(body(VPN, "reapply_vpn_server_locked(void)"))
+vpn_reapply_body = body(VPN, "reapply_vpn_server_locked(void)")
+vpn_reapply = compact(vpn_reapply_body)
 assert 'vpn_server_stop_with_shared_restore_locked("afterdisabledVPNreapply")' in vpn_reapply
 assert 'vpn_server_stop_with_shared_restore_locked("afterAP-modereapplyrejection")' in vpn_reapply
-assert 'services_remote_listener_start_status("VPN server")' in vpn_reapply
+assert 'services_remote_listener_start_status("VPN server")' in vpn_reapply_body
 assert 'vpn_server_stop_with_shared_restore_locked("afterremoteVPNreapplyauthorizationrejection")' in vpn_reapply
 
 assert "int services_remote_listener_start_status(const char *service_name);" in HEADER

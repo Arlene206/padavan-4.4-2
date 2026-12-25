@@ -1,3 +1,9 @@
+## 2026-12-25 — Preserve the VPN service label in reapply source check
+
+- Base SHA: 7148cc9e4084bf20a6ee0de839b120714e183314. Exact-head VPN lifecycle run 51819445335 PASS; AI handoff 51819623778 PASS. Firewall Startup 51819623781 failed at line 115 because its whitespace compactor also removed spaces inside the C string literal "VPN server".
+- Kept compact-token checks for multiline call ordering and phase labels, but now verifies the human-readable service label against the un-compacted reapply function body. The exact-head VPN lifecycle run on unchanged VPN source SHA 5743b564a259640cb1bd8a48b4c8c56647ec8dac passed; the 7148-only checker descendant did not change VPN production source.
+- No local checkout is available. Firewall Startup must rerun on the correction SHA; L3/L4 remain unverified.
+
 ## 2026-12-25 — Normalize disabled VPN teardown call in source contract
 
 - Base SHA: `5743b564a259640cb1bd8a48b4c8c56647ec8dac`. Exact-head VPN lifecycle run `51819445335` PASS; AI handoff `51819445320` PASS. Firewall Startup `51819445412` failed only at `check_firewall_remote_service_revocation.py:92`: the newly added disabled-start assertion searched raw source for a one-line call, while C formats the string argument on the following line.
