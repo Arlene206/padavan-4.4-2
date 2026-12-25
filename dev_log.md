@@ -1,3 +1,9 @@
+## 2026-12-25 — Bind PPP WAN option checker to the shared L2TP policy helper
+
+- Exact-head WAN route run `51782175125` on `f31fce294e1cdbe2ac24b790a3d1c74a526c610b` failed only at `scripts/check_ppp_wan_options.py:108`: the checker still extracted the old monolithic `safe_start_xl2tpd_locked()` implementation.
+- The source was refactored into `safe_start_xl2tpd_locked_with_policy(allow_vpn_server)`, with separate wrappers for the full shared daemon and clients-only restore. Updated the WAN checker to inspect the actual policy helper and assert that the public wrappers pass `1` and `0` respectively; this remains a source-contract-only correction.
+- Exact descendant Actions are required; the f31fce run is recorded as a stale-checker FAIL.
+
 ## 2026-12-25 — Align VPN restore checker with clients-only L2TP recovery
 
 - The exact-head VPN server lifecycle run `51782175146` on source SHA `f31fce294e1cdbe2ac24b790a3d1c74a526c610b` passed the preceding compile/runtime regressions and failed only in the source checker: its shared-transport restore assertion still required an unconditional `safe_start_xl2tpd_locked()`.

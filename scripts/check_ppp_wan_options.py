@@ -100,7 +100,12 @@ require("ppp_wan_option_snapshot_get" in text_reader and
         "rc_wan_nvram_copy_value(" in text_reader and
         "get_wan_unit_value_copy_status(" not in text_reader,
         "PPP text options must come from the active transaction")
-l2tp_daemon = body(net_ppp, "safe_start_xl2tpd_locked(void)")
+l2tp_daemon = body(net_ppp, "safe_start_xl2tpd_locked_with_policy(int allow_vpn_server)")
+shared_start_wrapper = body(net_ppp, "safe_start_xl2tpd_locked(void)")
+clients_start_wrapper = body(net_ppp, "safe_start_xl2tpd_clients_locked(void)")
+require("safe_start_xl2tpd_locked_with_policy(1)" in shared_start_wrapper and
+        "safe_start_xl2tpd_locked_with_policy(0)" in clients_start_wrapper,
+        "shared and clients-only L2TP entry points must select their explicit server-listener policy")
 l2tp_proto_read = "get_wan_unit_proto_checked_status(unit, &wan_proto)"
 l2tp_error_gate = l2tp_daemon.find("if (wan_value_status != 0)")
 l2tp_error_return = l2tp_daemon.find("return -1;", l2tp_error_gate)
