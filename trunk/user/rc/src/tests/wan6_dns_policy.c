@@ -626,6 +626,18 @@ test_runtime_reset_snapshot_discards_begin_read_and_close_failures(void)
 	assert(snapshot.dns_servers[0][0] == '\0');
 
 	init_fake_runtime_reset_6rd_manual(&fake);
+	fake.begin_error = EPERM;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_fake_runtime_reset(&fake, &snapshot) == EPERM);
+	assert(fake.begin_calls == 1);
+	assert(fake.read_calls == 0);
+	assert(fake.end_calls == 0);
+	assert(snapshot.ipv6_type == 0);
+	assert(snapshot.address_static == 0);
+	assert(snapshot.dns_static == 0);
+	assert(snapshot.wan_addr6[0] == '\\0');
+
+	init_fake_runtime_reset_6rd_manual(&fake);
 	fake.fail_key = "ip6_wan_gate";
 	fake.fail_errno = EACCES;
 	memset(&snapshot, 0x5a, sizeof(snapshot));
