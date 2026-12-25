@@ -1,3 +1,9 @@
+## 2026-12-25 19:12:48 — Align DNSMasq rollback checker with the split-DNS status helper
+
+- Exact-head DNSMasq lifecycle run `51775626907` on `98387b7626ed150cfa83d306987103e3eb204358` passed the preceding generated-file, GNU89, DNSMasq file, restart-policy and NVRAM-option checks, then failed only in `scripts/check_dnsmasq_start_rollback.py:236`. Its source matcher still extracted the compatibility `fill_dnsmasq_servers(void)` wrapper, so it could not find the overlay loader moved into `fill_dnsmasq_servers_status(int *changed)`.
+- The checker now inspects the status implementation for the last-known-good overlay failure guard and separately verifies that the legacy entry point delegates to it. No firmware C source changed.
+- On the same prior SHA, HTTPD `51775626913`, workflow-size guard `51775626899`, AI handoff `51775626971`, all six triggered MiniUPnP checks and 802.1x `51775626882` PASS; DNSMasq lifecycle is the sole failed check. This descendant's exact-head Actions are pending at publication; no local full-checkout test was available. L3/L4 for the latest source remain NOT VERIFIED.
+
 ## 2026-12-25 19:08:47 — Align DNSMasq split-DNS source contracts with the status API
 
 - Main source commit `a5bb534a6c22983ab7e907f46bf38f778a8533eb` added `fill_dnsmasq_servers_status(int *changed)`, compare-before-publish behavior and a sticky DNSMasq reload request. Two exact-head Actions failures were stale source contracts, not production regressions: HTTPD `51775034967` still expected the old resolver call and old log text; DNSMasq lifecycle `51775034343` still extracted the legacy wrapper instead of the status implementation.

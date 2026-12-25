@@ -2,39 +2,41 @@
 
 ## Execution rules
 
-Continue the same repository engineering task. Startup recovery and protected-branch verification were completed once for this session. Resume from live GitHub state, not chat summaries. Use one complete Git tree and one atomic commit per logical slice; update `main` only with `force=false` and the freshly fetched `expected_sha`. Pending CI does not block independent work. Never create/use development branches or PRs, force-push, or touch the frozen backup.
+Continue cross-chat development directly on `main`. Startup/protected-branch recovery was completed once this session; do not repeat it. Use one complete Git tree and one atomic commit per logical slice. Update `main` only with `force=false` and a freshly fetched `expected_sha`. Pending CI does not block independent work. Never create/use development branches or PRs, force-push, or touch the frozen backup.
 
 ## Live repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; only authorized development branch: `main`.
-- Main when the current checker-repair slice was prepared: `a5bb534a6c22983ab7e907f46bf38f778a8533eb`.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; sentinel confirms immutable preservation. Do not modify it.
-- Latest production-source change before this checker repair: `a5bb534a6c22983ab7e907f46bf38f778a8533eb`, split-DNS snapshot comparison and retryable DNSMasq reload; immediately prior PPP IPv6-down callback status fix: `a4a35d4f5b606dc440c93010413ce2b96957e06b`.
+- Repository: `Arlene206/padavan-4.4-2`; authorized development branch: `main`.
+- Main before the current DNSMasq checker follow-up: `98387b7626ed150cfa83d306987103e3eb204358`.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; sentinel confirms it remains immutable.
+- Latest production-source commit: `a5bb534a6c22983ab7e907f46bf38f778a8533eb` (split-DNS snapshot compare-before-publish and retryable DNSMasq reload). The PPP IPv6-down callback status fix is `a4a35d4f5b606dc440c93010413ce2b96957e06b`. Descendant `98387b7626ed150cfa83d306987103e3eb204358` contains source-contract/documentation fixes only.
 
-## Active slice — repair exact-head checker failures
+## Active slice — DNSMasq failed-start rollback source contract
 
-The split-DNS change introduced `fill_dnsmasq_servers_status(int *changed)` while retaining `fill_dnsmasq_servers(void)` as a compatibility wrapper. Production behavior and the dedicated split-DNS policy test are already in the source commit. Two exact-head workflows on `a5bb534a6c22983ab7e907f46bf38f778a8533eb` exposed stale contracts:
+Exact-head Actions on `98387b7626ed150cfa83d306987103e3eb204358`:
+- HTTPD Authentication/Security `51775626913`: PASS.
+- Workflow-size guard `51775626899`: PASS.
+- AI handoff docs `51775626971`: PASS.
+- DNSMasq lifecycle `51775626907`: FAIL in job `160062980912`, step `Verify DNSMasq failed-start rollback and lock contract`, at `scripts/check_dnsmasq_start_rollback.py:236`. The failure is a stale source matcher: the overlay publication body moved from compatibility wrapper `fill_dnsmasq_servers(void)` into `fill_dnsmasq_servers_status(int *changed)`. Earlier runtime/policy steps in this job, including the GNU89/ASan/UBSan DNSMasq file regression, passed before the source checker failed.
+- All six triggered MiniUPnP regression checks and 802.1x also PASS on this exact SHA.
 
-- HTTPD Authentication/Security run `51775034967`, job `160061130423`, failed at `Verify DNSMasq generated file trust boundaries`: the inline checker still required `if (!is_first_run && fill_dnsmasq_servers() != 0)` and the pre-change resolver error strings. Update it to check the status-returning helper and the new "resolver or split-DNS file" diagnostics.
-- DNSMasq lifecycle run `51775034343`, job `160061098953`, failed in `scripts/check_dnsmasq_integer_options.py:186`: the checker extracted the legacy wrapper and incorrectly expected the NVRAM snapshot body there. It must inspect `fill_dnsmasq_servers_status(int *changed)` and separately verify that the compatibility wrapper delegates.
-
-The bounded repair updates those two source contracts, plus this handoff and the newest-first development log. It does not change firmware C code. The base SHA's dedicated split-DNS reload test `51775034667`, workflow-size guard `51775034312`, and AI handoff contract `51775034741` passed. The base SHA's two failures above are checker mismatches, not demonstrated runtime defects. No full local checkout/host build was available in this session.
+The current bounded repair changes only `scripts/check_dnsmasq_start_rollback.py`, plus this handoff and `dev_log.md`. It inspects the status implementation and verifies the old entry point delegates; no production C is modified. The previous checker repair already made HTTPD and the workflow-size guard green. The exact-head run for this new repair is pending until inspected.
 
 ## Verification boundary
 
-- Re-check push-triggered Actions for the exact checker-repair commit SHA. Prioritize HTTPD Authentication/Security, DNSMasq lifecycle, workflow-size guard and AI handoff docs; then check the independent WAN/route, Process inventory, NVRAM and XY-C1 workflows already triggered by the base source SHA.
-- The base production SHA's split-DNS regression passed, but its HTTPD and DNSMasq lifecycle runs failed at stale checker assumptions and require successful descendant runs before this slice is considered validated.
-- Latest exact-source XY-C1 Build/TRX/artifact result has not been confirmed here. L3 is NOT VERIFIED for `a5bb534` or its descendants until the same source SHA completes all firmware validation steps. Physical-router L4 remains NOT VERIFIED.
+- Re-check push-triggered Actions for the new checker-repair SHA, especially DNSMasq lifecycle, plus AI handoff and workflow-size guard if triggered. The DNSMasq lifecycle run must reach PASS on the exact descendant SHA before the split-DNS/rollback checker slice is called green.
+- Base production SHA `a5bb534` passed the dedicated split-DNS reload workflow `51775034667`; L3 on the newest source is NOT VERIFIED because same-SHA XY-C1 Build/TRX/artifact completion is not confirmed here. Physical-router L4 remains NOT VERIFIED.
+- Do not treat historical/ancestor PASS as current exact-head proof and do not repeat closed PPP DNS retry, NVRAM-open, PPPoE option parser or detect-link audits.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head push Actions for the checker-repair commit. Confirm that HTTPD Authentication/Security, DNSMasq lifecycle, workflow-size guard and AI handoff docs pass; investigate the first causal log if any fails.
-2. Resolve any remaining failed checks on `main` before declaring the DNSMasq split-DNS source-contract slice validated. Do not borrow results from `a5bb534` or another ancestor SHA.
-3. Once this contract repair is green, continue a distinct caller-backed P1 networking/service defect from the roadmap. Do not repeat the just-completed split-DNS, VPN DNS retry, PPP IPv6 callback, NVRAM-open or detect-link work.
+1. Fetch live `main` and inspect exact-head push Actions for this DNSMasq rollback checker follow-up. Open the first failed log if DNSMasq lifecycle does not pass.
+2. Once DNSMasq lifecycle is green, continue a separate caller-backed P1 networking/service defect from the roadmap (the PPPoE multi-WAN route-policy area remains recorded as PARTIAL); do not re-audit closed code without new evidence.
+3. Check pending XY-C1/other independent Actions by exact SHA and make only evidence-backed L3/L4 claims.
 
 ## Mandatory checkpoint
 
-Before ending, compare live `main`, the frozen backup, exact-head Actions, current source baseline and this first action. Preserve PASS/FAIL/PENDING accurately. If this checkpoint remains correct, do not create a no-op handoff commit.
+Before ending, verify live `main`, the frozen backup, exact-head Actions and this first action. Preserve PASS/FAIL/PENDING accurately. Do not create a no-op docs-only follow-up merely to record green results.
 
 
 
