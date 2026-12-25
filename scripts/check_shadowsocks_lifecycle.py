@@ -830,7 +830,7 @@ ss_run_bin = shell_function(script, "run_bin")
 ss_watchcat_launch = shell_function(script, "ss_launch_watchcat")
 ss_dns_restart = shell_function(script, "ss_restart_dhcpd")
 require('. /usr/bin/shadowsocks_lifecycle_lock.sh || exit 1' in script and
-        "ROMFSINST $(THISDIR)/scripts/ /usr/bin/" in makefile,
+        "$(ROMFSINST) $(THISDIR)/scripts/ /usr/bin/" in makefile,
         "the Shadowsocks launcher must install and source its lifecycle lock helper")
 require("nvram get pppoemwan_enable" in ss_load_state and
         "nvram get http_username" in ss_load_state and
