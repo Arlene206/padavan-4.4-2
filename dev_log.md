@@ -1,3 +1,10 @@
+## 2026-12-25 — Update the modem/WAN checker for the snapshot-aware SIT implementation
+
+- XY-C1 run `51827667890` on production SHA `b05d71105a31c4e39569565a98ef02a7ca268bc8` stopped at host step 33, `Compile and run RC LAN restart first-error aggregation regression`. The modem integration script had printed the USB modem WAN startup policy PASS, then failed at `scripts/check_modem_wan_start_status.py:1129` because it looked for the removed `int start_sit_tunnel(int ipv6_type` implementation.
+- Actual tunnel commands and rollback are in `start_sit_tunnel_with_snapshot()`; the public `start_sit_tunnel()` remains as a wrapper. Updated the modem checker to test the internal function body for the status-gated argv commands, explicitly retain the public ABI assertion, and require `wan6_up()` to pass its owned snapshot to the internal implementation.
+- Exact validation SHA `54678be07314b50f52b81153ad80a32c2f73709f` passed IPv6 service-type `51828103481`, native-route rollback `51828103498`, 6rd multi-relay `51828103426`, and HTTPD `51828103508`. Other exact-head host suites also passed.
+- Checker and handoff/log only; no firmware production files changed. Exact-head WAN DHCP and XY-C1 reruns are required. The prior XY-C1 attempt stopped before firmware make, so no L3 evidence is claimed.
+
 ## 2026-12-25 — Retarget WAN6 integration contracts to the snapshot-aware SIT implementation
 
 - Exact SHA `b05d71105a31c4e39569565a98ef02a7ca268bc8`: the new WAN6 startup snapshot C regression passed GNU89/`-Werror`/ASan/UBSan, but the IPv6 Python checker failed because it prohibited every NVRAM read in `start_sit_tunnel_with_snapshot()`. The only remaining read is the previous `lan_addr6` value for rollback; the checker was correctly narrowed in child `a5875df9608c29622a73aa4da770756e6d2b19dd`.

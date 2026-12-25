@@ -16,9 +16,10 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 - WDS atomic startup selector snapshot: production SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; dedicated marker regression `51825281738` PASS.
 - Wireless radio-state checker correction: exact SHA `ce2cacc643d705efc5f9e2d68fae8d21f48c505c`, run `51826324483` PASS.
-- WAN IPv6 startup snapshot source/test are on main in `b05d71105a31c4e39569565a98ef02a7ca268bc8`; the GNU89/Werror/ASan/UBSan snapshot regression passed in both IPv6 workflow run `51827667879` and follow-up run `51827816149`.
-- Exact-head checker follow-ups exposed several old source-layout expectations after moving SIT operations into `start_sit_tunnel_with_snapshot()`: IPv6 integration run `51827816149` then failed at line 641 because it searched for the old `int start_sit_tunnel(` body; native-route run `51827667882` expected old scalar `allow_ra` initialization; SIT identity run `51827667857` and 6rd run `51827667857` expected the old implementation entry name. This slice updates all four affected checkers to inspect the snapshot consumer while still verifying the public ABI wrapper and route/identity invariants.
-- Production behavior is unchanged in this follow-up. No local checkout/compiler is available; the new exact-head workflows must confirm the updated integration checks and firmware build.
+- WAN6 complete transactional startup snapshot is committed in `b05d71105a31c4e39569565a98ef02a7ca268bc8`; its GNU89/Werror/ASan/UBSan regression passed in IPv6 runs `51827667879` and `51827816149`. On validation SHA `54678be07314b50f52b81153ad80a32c2f73709f`, IPv6 `51828103481`, native-route `51828103498`, 6rd `51828103426`, and HTTPD `51828103508` all PASS.
+- XY-C1 run `51827667890` for production SHA `b05d71105a31c4e39569565a98ef02a7ca268bc8` FAILED before firmware make/build at host step 33. `scripts/check_modem_wan_start_status.py:1129` still searched for the former `int start_sit_tunnel(int ipv6_type` implementation; production now keeps that public ABI as a wrapper while tunnel operations are in `start_sit_tunnel_with_snapshot()`.
+- This checker-only follow-up points the command/status assertions at the internal implementation, preserves an explicit public ABI assertion, and verifies `wan6_up()` passes its owned snapshot to the internal implementation. Firmware source is unchanged.
+- No local checkout/compiler is available. Exact-head WAN DHCP and XY-C1 Actions must validate the repair; L3 remains NOT VERIFIED until one exact production SHA passes build, TRX and artifact upload.
 
 ## Completed source slice
 
@@ -29,17 +30,16 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- WAN IPv6 transaction snapshot test: PASS under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan on both `b05d7110...` run `51827667879` and `a5875df9...` run `51827816149`.
-- `b05d71105a31c4e39569565a98ef02a7ca268bc8`: IPv6 integration `51827667879` failed only at the stale rollback-only `lan_addr6` read assertion (line 148); this was narrowed in `a5875df9608c29622a73aa4da770756e6d2b19dd`.
-- `a5875df9608c29622a73aa4da770756e6d2b19dd`: IPv6 integration `51827816149` progressed through all C tests including the new snapshot regression, then failed at the remaining old SIT function-name lookup (line 641). Parent native-route `51827667882` and 6rd relay `51827667857` also failed at stale source-layout assertions; this follow-up adapts those contracts without removing production checks.
-- Same a587 SHA general suites PASS: M-SEARCH `51827816125`, UDP `51827816132`, parser `51827816232`, network/lease text `51827816205`, select `51827816174`, AI handoff `51827816161`, NFQUEUE `51827816182`, 802.1x `51827816110`, HTTPD `51827816175`.
+- On exact validation SHA `54678be07314b50f52b81153ad80a32c2f73709f`: IPv6 service-type `51828103481` PASS; WAN native-route rollback `51828103498` PASS; WAN 6rd multiple-relay `51828103426` PASS; HTTPD `51828103508` PASS; and the other exact-head MiniUPnP, 802.1x and AI handoff host suites passed.
+- XY-C1 `51827667890` on production SHA `b05d71105a31c4e39569565a98ef02a7ca268bc8` FAILED at step 33, before cross-build, because `check_modem_wan_start_status.py` referenced the old SIT function signature. Prior host policy tests in its log passed; this is not evidence of a firmware compiler failure and no Build/TRX/artifact evidence exists for b05.
+- Both XY-C1 and WAN DHCP callback workflows include `scripts/check_modem_wan_start_status.py` in their path filters; this checker-only commit should retrigger both. Inspect exact new SHA results.
 - L3 remains NOT VERIFIED until Build XY-C1, TRX verification and artifact upload all PASS on one exact production SHA. Physical-router L4 remains NOT VERIFIED. Protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head IPv6, native-route and 6rd/SIT rollback workflows for this checker update. Confirm the new WAN6 regression still passes and fix any real subsequent source/build issue from its exact log.
-2. Inspect XY-C1/HTTPD and the transaction-boundary audit for the latest production SHA; L3 only counts when build, TRX verification and artifact upload all pass on one SHA.
-3. Continue another independent P1 network/lifecycle source task while checks are pending. Do not reopen completed PID1, DBDC, WDS or WAN6 snapshot work without new evidence; never modify the protected backup.
+1. Inspect exact-head XY-C1 and WAN DHCP runs for the modem checker repair. Confirm SIT argv commands remain status-gated and the public ABI check passes; fix later failures from their logs.
+2. XY-C1 must complete Build, TRX verification and artifact upload on one exact production SHA before recording L3. The b05 attempt failed before make; do not claim it built.
+3. Continue a distinct P1 caller-backed network/lifecycle task while independent Actions are pending. Do not reopen completed PID1, DBDC, WDS or WAN6 snapshots without new evidence; never modify the protected backup.
 
 ## Stop conditions
 

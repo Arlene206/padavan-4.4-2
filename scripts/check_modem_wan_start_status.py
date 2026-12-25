@@ -1126,8 +1126,13 @@ assert 'doSystem("%s %s %s %s", script_postw, "down"' not in wan_down_internal
 
 # Every WAN IPv6 tunnel and route command must use exec argv rather than a
 # shell-formatted command, and every setup mutation must retain status gating.
-sit_start = body(NET_WAN6_SOURCE, "int start_sit_tunnel(int ipv6_type")
+# Tunnel setup and rollback now live in the snapshot-aware implementation;
+# keep checking that body while preserving the exported compatibility ABI.
+sit_start = body(NET_WAN6_SOURCE, "start_sit_tunnel_with_snapshot(")
+assert "int start_sit_tunnel(int ipv6_type" in NET_WAN6_SOURCE
 native_start = body(NET_WAN6_SOURCE, "int wan6_up(char *wan_ifname, int unit)")
+assert "start_sit_tunnel_with_snapshot(" in native_start
+assert "start_sit_tunnel(ipv6_type" not in native_start
 wan6_down = body(NET_WAN6_SOURCE, "int wan6_down(char *wan_ifname, int unit)")
 stop_sit = body(NET_WAN6_SOURCE, "int stop_sit_tunnel(void)")
 assert "doSystem(" not in NET_WAN6_SOURCE
