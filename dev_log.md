@@ -1,3 +1,8 @@
+## 2026-12-25 — Isolate normal PPPoE peer-down fixture from sparse-peer case
+
+- Exact WAN DHCP callback run `51797904738` on `9917fd8bd0412c47bbf2b988a8bfdaed089af199` reached the final peer-down assertion after the new sparse topology checks passed, then reported `peer-down left a stale policy rule`. The test had reused the previous sparse case's PPP_NUM=3 / ppp1-absent / ppp2-present topology and then attempted to simulate ppp1-down again, so the expected two-to-one rule transition was invalid.
+- Added a fresh normal two-peer setup boundary after the sparse classifier/route checks. The repeated-WAN and peer-down assertions now start from ppp0+ppp1 with default PPP count, then remove ppp1 and verify only the ppp0 rule/table remains.
+
 ## 2026-12-25 — Correct firewall startup contract owner for checked boot policy
 
 - Firewall Startup Stability run `51797185267` on `b1b2ee97e67070b5d3e30a1e1cab18a277c63e3b` compiled and passed the C firewall startup policy test, then its inline Python source contract failed at line 12. It expected `firewall_startup_policy_protected_listeners_boot_allowed_checked()` to be called directly from `rc.c`; the current implementation passes the checked mode/firewall snapshot through `services_set_protected_listeners_boot_policy()` in `rc.c`, and the setter in `services.c` owns the call to the policy helper.

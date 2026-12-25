@@ -409,6 +409,9 @@ awk -F '\t' '$1 == "iptables" && $2 == "-t" && $3 == "mangle" && $4 == "-A" && $
 echo 'PPPoE-MWAN limits every managed mangle PREROUTING classifier to br0 ingress: PASS'
 echo 'PPPoE-MWAN cleanup deletes only rules with the exact owner comment: PASS'
 
+# The following idempotence/peer-down checks use the normal two-peer topology,
+# independent of the sparse-index fixture above.
+reset; run; [ "$RC" = 0 ] || fail "fresh two-peer setup status $RC"
 [ "$(wc -l < "$RULES" | tr -d ' ')" -eq 2 ] || fail 'first run did not install exactly two policy rules'
 [ "$(wc -l < "$ROUTES" | tr -d ' ')" -eq 2 ] || fail 'first run did not install exactly two peer routes'
 export PPP0_IP=198.51.100.77
