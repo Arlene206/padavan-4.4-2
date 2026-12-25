@@ -1,3 +1,9 @@
+## 2026-12-25 — Align Telnetd rollback checker with bounded grace recovery
+
+- Exact main SHA `c16a2c26d7d55efe535492536968b0a3cc75fcda` Process lifecycle run `51737650297` / job `159940942913` passed the shared policy, optional-daemon and Telnetd shell regressions, then failed in `scripts/check_optional_app_start_status.py:681`. The static contract still expected an inline `stop_telnetd_unlocked()` + process rescan, but production has moved that work into `detached_daemon_start_rollback_with_grace_ops()` with dedicated stop/scan/wait adapters and three bounded retry intervals.
+- Updated the checker to inspect each callback body and the helper's retry count, UNKNOWN state, saved-errno restoration and return order. No production C code or behavior changed.
+- Validation on this follow-up SHA is pending; no local full-repository execution or XY-C1 firmware build is claimed.
+
 ## 2026-12-25 — Update optional-daemon rollback source contract
 
 - Exact SHA `f06401ca657d79f3324c4a002b0671129c73ade9` Process inventory run `51737230429` failed after all preceding policy binaries passed, including the shared detached-daemon grace regression and the optional-daemon policy test. The final static source checker still required `detached_daemon_start_rollback_with_ops()`, but the production helper has already migrated to `detached_daemon_start_rollback_with_grace_ops()`.
