@@ -1,3 +1,9 @@
+## 2026-12-25 — Accept maximum-length fully-qualified OpenVPN hostnames
+
+- Review of the new final OpenVPN endpoint guard found an edge-case incompatibility in `openvpn_safe_remote_host()`: it rejected any text length above 253 before removing a terminal DNS root dot. A valid 253-character DNS name written with its trailing dot is 254 characters and was therefore rejected even though the DDNS policy accepts it.
+- Moved the 253-character bound after root-dot normalization. Added a sanitizer-backed 254-character fully-qualified hostname regression and a source-order assertion so the limit remains applied to the DNS name rather than its presentation dot.
+- Exact-head Actions are required to validate this fix; no firmware build or router test is claimed here.
+
 ## 2026-12-25 — Align VPN server lifecycle source check with checked WAN endpoint reads
 
 - The exact SHA `0877c661708505e166e07ac74c64e5ba313a4cb2` VPN server lifecycle run `51743835525` passed its sanitizer-backed C regressions but failed the static source checker because it still expected the retired `get_wan_unit_value()` call and direct-pointer validation.

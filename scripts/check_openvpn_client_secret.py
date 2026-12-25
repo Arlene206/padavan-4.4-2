@@ -570,6 +570,15 @@ assert "ddns_fqdn_asus_hostname_valid" in ddns_policy
 assert "ddns_fqdn_asus_hostname_valid(hostname1)" in ddns_policy
 assert "ch == '-'" in ddns_policy
 assert "ENAMETOOLONG" in ddns_policy
+remote_host_validator = body(vpn_openvpn, "openvpn_safe_remote_host(const char *host)")
+ordered(remote_host_validator, [
+    "len = strlen(host);",
+    "if (host[len - 1] == '.')",
+    "len--;",
+    "if (len == 0 || len > 253)"
+], "OpenVPN host validation must count the terminal DNS root dot outside the 253-character limit")
+assert "test_maximum_length_fqdn_with_root_dot_is_valid" in ddns_test
+
 for token in ("test_primary_provider_hostname_priority",
               "test_primary_hostname_fallback_order",
               "test_asus_provider_requires_managed_suffix",

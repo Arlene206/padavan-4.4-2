@@ -204,11 +204,10 @@ openvpn_safe_remote_host(const char *host)
 #endif
 
 	len = strlen(host);
-	if (len > 253)
-		return 0;
+	/* A terminal root dot is outside the 253-octet DNS wire-name text. */
 	if (host[len - 1] == '.')
 		len--;
-	if (len == 0)
+	if (len == 0 || len > 253)
 		return 0;
 
 	for (i = 0; i < len; i++) {

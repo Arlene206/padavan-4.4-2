@@ -153,6 +153,32 @@ test_selected_hostname_is_copied_and_never_truncated(void)
 }
 
 static void
+test_maximum_length_fqdn_with_root_dot_is_valid(void)
+{
+	char hostname[255];
+	size_t offset = 0;
+
+	memset(hostname + offset, 'a', 63);
+	offset += 63;
+	hostname[offset++] = '.';
+	memset(hostname + offset, 'b', 63);
+	offset += 63;
+	hostname[offset++] = '.';
+	memset(hostname + offset, 'c', 63);
+	offset += 63;
+	hostname[offset++] = '.';
+	memset(hostname + offset, 'd', 61);
+	offset += 61;
+	hostname[offset++] = '.';
+	hostname[offset] = '\0';
+
+	assert(offset == 254);
+	assert(strlen(hostname) == 254);
+	assert(ddns_fqdn_valid_hostname(hostname));
+}
+
+
+static void
 test_remote_hostname_rejects_configuration_injection(void)
 {
 	char result[256];
@@ -209,6 +235,7 @@ main(void)
 	test_unsupported_primary_provider_falls_back_to_secondary();
 	test_missing_or_disabled_endpoint_stays_empty();
 	test_selected_hostname_is_copied_and_never_truncated();
+	test_maximum_length_fqdn_with_root_dot_is_valid();
 	test_remote_hostname_rejects_configuration_injection();
 	test_invalid_destination_and_inputs_are_rejected();
 	puts("DDNS FQDN endpoint selection policy: PASS");
