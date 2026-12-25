@@ -141,7 +141,7 @@ shutdown_signals = init[
 assert "SIGPIPE" not in shutdown_signals
 signal_setup = body(init, "init_signals(")
 assert "pid1_signal_ignore_broken_pipe();" in signal_setup
-reset_child_signals = body(init, "reset_signals(void)\n{")
+reset_child_signals = init.split("static int\nreset_signals(void)\n{", 1)[1].split("\n}", 1)[0]
 assert "pid1_signal_reset_broken_pipe();" in reset_child_signals
 assert "pid1_signal_set_broken_pipe_action_with_ops(" in policy
 assert "test_pid1_broken_pipe_disposition_is_scoped" in test
