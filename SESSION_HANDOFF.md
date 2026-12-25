@@ -17,9 +17,10 @@ Continue the same cross-conversation engineering workstream across GPT sessions.
 ### Finish exact-production-SHA XY-C1 validation
 
 - The firmware notification checker failure on `579dd81d3312cfd4fa6868929cc5886e776ce32f` was an actual Python `NameError`: `background_restore` was referenced before assignment at line 116. The checker repair is in `ad98e691414f32d92007b0e7bc2c6fb87741e26f`.
-- XY-C1 run `51812334663` on exact production source SHA `ad98e691414f32d92007b0e7bc2c6fb87741e26f` has passed the firmware notification status propagation step and all earlier host/source checks. At the last poll, **Build XY-C1 was IN_PROGRESS**; **Verify TRX output** and **artifact upload** were PENDING. Do not claim L3 until those three steps all PASS on this same SHA.
-- The exact run is https://github.com/Arlene206/padavan-4.4-2/actions/runs/51812334663; job ID `160180011102`. Inspect this run first. If Build fails, fetch its job logs, diagnose the real error and make a small tested fix. If it succeeds, inspect TRX and artifact steps separately.
-- Other independent work must continue while this build is pending.
+- XY-C1 run `51812334663` on exact production source SHA `ad98e691414f32d92007b0e7bc2c6fb87741e26f` completed **SUCCESS**. Job `160180011102`: Build XY-C1 PASS (16:11:57–16:20:39 UTC), Verify TRX output PASS, artifact upload PASS; firmware notification status propagation and all preceding host/source checks PASS. This satisfies firmware validation **L3** for this exact production SHA.
+- Uploaded artifact: ID `17858549356`, name `XY-C1-firmware-ad98e691414f32d92007b0e7bc2c6fb87741e26f`, size `13,030,068` bytes, digest `sha256:17a1d0d45dd429e2cd9926c45acb6c60726df6ad6e167b8da32f75933959a875`, not expired; expires `2027-01-01T16:20:39Z`.
+- Exact run: https://github.com/Arlene206/padavan-4.4-2/actions/runs/51812334663. Do not claim hardware L4; no physical router was used.
+- The handoff update that records this resolved firmware gate should be followed by selecting the next distinct caller-backed P1 source/test defect. Continue independent development without reopening the completed network/wireless audit.
 
 ## Verification boundary
 
@@ -38,10 +39,10 @@ After the XY-C1 gate is resolved, continue with a distinct caller-backed defect 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, then inspect XY-C1 run `51812334663` / job `160180011102` for SHA `ad98e691414f32d92007b0e7bc2c6fb87741e26f`. Determine Build, TRX and artifact outcomes from the same run.
-2. If Build fails, retrieve the failing job log and fix only the concrete cause. If Build passes, confirm TRX verification and artifact upload complete successfully; record exact artifact ID/size/digest if supplied.
-3. Continue one independent P1 source/test slice while any unrelated Actions are PENDING. Use current main's fetched SHA as parent and expected update SHA; never touch the protected backup.
-4. Once exact firmware L3 is resolved, select a distinct caller-backed defect in the roadmap and implement source fix + regression test + exact-SHA validation. Keep L4 marked NOT VERIFIED until a real physical-router test exists.
+1. Firmware L3 is complete on `ad98e691414f32d92007b0e7bc2c6fb87741e26f`; don't rerun or reopen it unless firmware inputs change. The artifact and SHA are recorded above.
+2. Read the live Priority queue and pick a distinct, demonstrable P1 issue in RC/PID 1 result propagation, process lifecycle, or privileged network/storage boundaries. Prefer a narrowly scoped defect with a caller-backed invariant and a regression seam; avoid speculative refactors.
+3. Implement source fix + regression test, run the specific local/CI test, commit atomically using the freshly fetched main SHA as parent and expected ref, then inspect exact-head Actions. Keep L4 marked NOT VERIFIED until a physical-router test exists.
+4. Do not modify the protected backup branch. Continue independent tasks when other Actions are PENDING.
 
 ## Mandatory handoff checkpoint
 
