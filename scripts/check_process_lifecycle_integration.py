@@ -2561,8 +2561,17 @@ assert auth_policy_body.index("AUTH_KABINET_GATEWAY_KEY") < auth_policy_body.ind
 assert auth_policy_body.index("AUTH_KABINET_PASSWORD_KEY") < auth_policy_body.index("stop_service(context)") < auth_policy_body.index("start_service(context, gateway, password)")
 assert "memset(password, 0, password_size)" in auth_policy_body
 assert "memset(gateway, 0, gateway_size)" in auth_policy_body
-assert 'get_wan_unit_value_copy_status(' in auth_start_eapol
-assert '"auth_user"' in auth_start_eapol and '"auth_pass"' in auth_start_eapol
+auth_snapshot = auth_source.split(
+    "static int\nauth_eapol_read_config_snapshot(", 1
+)[1].split("\n}\n", 1)[0]
+assert "rc_wan_nvram_copy_snapshot(" in auth_snapshot
+assert "auth_eapol_nvram_transaction_begin" in auth_snapshot
+assert "auth_eapol_nvram_transaction_end" in auth_snapshot
+assert '"wan%d_auth_mode"' in auth_snapshot
+assert '"wan%d_auth_user"' in auth_snapshot
+assert '"wan%d_auth_pass"' in auth_snapshot
+assert auth_snapshot.index('"wan%d_auth_mode"') < auth_snapshot.index('"wan%d_auth_user"')
+assert auth_snapshot.index('"wan%d_auth_user"') < auth_snapshot.index('"wan%d_auth_pass"')
 assert "write_wpa_config_temp(" in auth_start_eapol
 auth_start_begin = auth_source.index("int start_auth_eapol(")
 auth_start_close = auth_source.index("\n}\n", auth_start_begin) + 3
@@ -2572,8 +2581,7 @@ assert not auth_source[auth_start_close:auth_next_function].strip(), (
 )
 assert "ret = stop_auth_eapol();" in auth_start_eapol
 assert "if (ret != 0)" in auth_start_eapol
-auth_user_read = auth_start_eapol.index('"auth_user"')
-auth_pass_read = auth_start_eapol.index('"auth_pass"')
+auth_snapshot_read = auth_start_eapol.index("auth_eapol_read_config_snapshot(")
 auth_temp_write = auth_start_eapol.index("write_wpa_config_temp(")
 auth_stop = auth_start_eapol.index("ret = stop_auth_eapol();")
 auth_stop_gate = auth_start_eapol.index("if (ret != 0)", auth_stop)
@@ -2582,7 +2590,7 @@ auth_launch = auth_start_eapol.index("wpa_eapol_start_with_rollback(")
 auth_cli_launch = auth_start_eapol.index(
     "wpa_eapol_start_with_rollback(", auth_launch + 1
 )
-assert auth_user_read < auth_pass_read < auth_temp_write < auth_stop < auth_stop_gate < auth_publish < auth_launch < auth_cli_launch
+assert auth_snapshot_read < auth_temp_write < auth_stop < auth_stop_gate < auth_publish < auth_launch < auth_cli_launch
 assert auth_start_eapol.count("wpa_eapol_start_with_rollback(") == 2
 assert "eapol_eval_argv, eapol_stop_rollback, wpa_argv" in auth_start_eapol
 assert "eapol_eval_argv, eapol_stop_rollback, cli_argv" in auth_start_eapol
