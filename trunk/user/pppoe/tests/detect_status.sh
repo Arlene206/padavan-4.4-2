@@ -245,511 +245,112 @@ grep -Fxq '210 198.51.100.77 ppp0' "$ROUTES" || fail 'retry did not replace the 
 ! grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'retry retained the stale PPP0 gateway'
 echo 'PPPoE-MWAN failed table flush retains ownership for a successful retry: PASS'
 echo 'PPPoE-MWAN policy-table cleanup failure blocks new policy: PASS'
+reset; export FAIL_IPTABLES='--dport 443'; run; [ "$RC" = 37 ] || fail "iptables failure status $RC"
+reset; export FAIL_IP='route replace'; run; [ "$RC" = 39 ] || fail "route failure status $RC"; grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail 'cache flush skipped after route failure'
+reset; export FAIL_BR0=1; run; [ "$RC" = 32 ] || fail "br0 failure status $RC"; [ ! -e "$LOCK" ] || fail 'br0 error leaked lock'
+reset; export MALICIOUS=1; run; [ "$RC" = 0 ] || fail "quoted metacharacter status $RC"; [ ! -e "$PWNED" ] || fail 'iptables-save metacharacter executed'
+reset; export FAIL_CLEANUP=1; run; [ "$RC" = 1 ] || fail "cleanup status $RC"; [ -e "$LOCK" ] || fail 'cleanup fixture removed lock'
+reset; export FAIL_IPTABLES='--dport 443' FAIL_CLEANUP=1; run; [ "$RC" = 37 ] || fail "cleanup overwrote first error with $RC"
+reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"; grep -Fq '203.0.113.2' "$LOG" || fail 'ppp1 reconciliation stopped after ppp0 probe failure'; ! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'; echo 'PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS'
+reset; /bin/rm -rf "$SYS_NET/ppp1"; run; [ "$RC" = 0 ] || fail "missing ppp1 status $RC"; ! grep -Fq '203.0.113.2' "$LOG" || fail 'absent ppp1 appeared in route'; ! grep -Fq 'ifconfig ppp1' "$LOG" || fail 'ifconfig ran for an interface absent from sysfs'
+reset; export PPP_NUM=08; run; [ "$RC" = 0 ] || fail "decimal 08 status $RC"
+# A leading-zero peer index is never generated; preserve unrelated policy tables.
+reset; printf '201 2010\n' > "$RULES"; printf '2010 192.0.2.10 ppp9\n' > "$ROUTES"; run
+[ "$RC" = 0 ] || fail "foreign leading-zero table status $RC"
+grep -Fxq '201 2010' "$RULES" || fail 'foreign leading-zero policy rule was removed'
+grep -Fxq '2010 192.0.2.10 ppp9' "$ROUTES" || fail 'foreign leading-zero route table was flushed'
+! grep -Eq '^ip[[:space:]]+route[[:space:]]+flush[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero route table was flushed'
+! grep -Eq '^ip[[:space:]]+rule[[:space:]]+del[[:space:]]+fwmark[[:space:]]+201[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero policy rule was deleted'
+echo 'PPPoE-MWAN preserves foreign leading-zero policy tables: PASS'
+
+reset; export PPP_NUM=0; run; [ "$RC" = 2 ] || fail "zero PPP count status $RC"; assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN zero PPP count is rejected before old policy cleanup: PASS'
+reset; export PPP_NUM=000; run; [ "$RC" = 2 ] || fail "zero-padded zero PPP count status $RC"; assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN zero-padded PPP count is rejected before old policy cleanup: PASS'
+reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
+reset
+printf 'foreign lock owner\n' > "$LOCK"
+run
+[ "$RC" = 1 ] || fail "contended lock timeout status $RC"
+[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
+[ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
+[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
+echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
+reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
+! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
+echo 'PPPoE detect status and command-safety regression: PASS'
+
+# Static-client indexes map to the 1-based peer mark/table generated below.
+reset; export STATIC_INTERFACE=02; run
+[ "$RC" = 0 ] || fail "zero-padded static interface status $RC"
+grep -Eq 'iptables[[:space:]]+-t[[:space:]]+mangle.*--set-mark[[:space:]]+22$' "$LOG" || fail 'zero-padded static interface did not normalize to fwmark 22'
+grep -Eq 'ip[[:space:]]+rule[[:space:]]+add[[:space:]]+fwmark[[:space:]]+22[[:space:]]+table[[:space:]]+220$' "$LOG" || fail 'static interface did not map to configured PPP peer route table'
+echo 'PPPoE-MWAN normalizes zero-padded static peer indexes to the generated fwmark: PASS'
+
+reset; export STATIC_INTERFACE=0; run
+[ "$RC" = 2 ] || fail "zero static interface index status $RC"
+assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN rejects zero-based static peer indexes before policy cleanup: PASS'
+
+reset; export STATIC_INTERFACE=3; run
+[ "$RC" = 2 ] || fail "out-of-range static interface index status $RC"
+assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN rejects unconfigured static peer indexes before policy cleanup: PASS'
+
+reset; export LAN_MASK=0.0.0.0; run
+[ "$RC" = 2 ] || fail "zero bridge netmask status $RC"
+assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS'
+
+reset; export LAN_IP=0.0.0.0; run
+[ "$RC" = 2 ] || fail "unspecified bridge IPv4 address status $RC"
+assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN rejects an unspecified bridge address before old policy cleanup: PASS'
+
+reset; export STATIC_IP=224.0.0.1; run
+[ "$RC" = 2 ] || fail "multicast static-client IP status $RC"
+assert_config_read_failure_preserves_policy
+echo 'PPPoE-MWAN rejects multicast static-client addresses before old policy cleanup: PASS'
+
+reset; export PPP0_IP=0.0.0.0; run
+[ "$RC" = 0 ] || fail "unusable PPP local address status $RC"
+! grep -Fxq '21 210' "$RULES" || fail 'unspecified PPP local address received a policy route'
+grep -Fxq '22 220' "$RULES" || fail 'usable PPP1 route disappeared with unusable PPP0 address'
+echo 'PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS'
+
+# Both route planes must consume the same per-peer address snapshot.
+reset; export CHANGING_PPP0=1; run
+[ "$RC" = 0 ] || fail "changing PPP address snapshot status $RC"
+[ "$(cat "$PPP0_CALLS")" = 1 ] || fail "ppp0 address was fetched more than once"
+grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1' "$LOG" || fail 'multipath default did not use the first ppp0 snapshot'
+grep -Fq $'ip\troute\treplace\tdefault\tvia\t198.51.100.2\tdev\tppp0\ttable\t210' "$LOG" || fail 'peer policy table did not use the same ppp0 snapshot'
+! grep -Fq '198.51.100.99' "$LOG" || fail 'a second PPP address read leaked into the route policy'
+echo 'PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS'
+
+# Policy state is published transactionally: routes/rules first, marks last.
 reset; export FAIL_IP='route replace default via'; run
 [ "$RC" = 39 ] || fail "private route-table install failure status $RC"
-[ ! -s "$RULES" ] || fail 'failed private route install created an fwmark rule'
-[ ! -s "$ROUTES" ] || fail 'failed private route install retained a route table'
-! grep -Eq '^ip[[:space:]]+route[[:space:]]+replace[[:space:]]+default[[:space:]]+nexthop' "$LOG" || fail 'main multipath route was published after a peer table failure'
-! grep -Eq '^iptables[[:space:]].*[[:space:]]-A([[:space:]]|$)' "$LOG" || fail 'firewall marks were installed before peer tables were ready'
+[ ! -s "$RULES" ] || fail "failed private route install created an fwmark rule"
+[ ! -s "$ROUTES" ] || fail "failed private route install retained a route table"
+! grep -Eq '^ip[[:space:]]+route[[:space:]]+replace[[:space:]]+default[[:space:]]+nexthop' "$LOG" || fail "main multipath route was published after a peer table failure"
+! grep -Eq '^iptables[[:space:]].*[[:space:]]-A([[:space:]]|$)' "$LOG" || fail "firewall marks were installed before peer tables were ready"
 echo 'PPPoE-MWAN private route-table failure rolls back before publishing marks or main default: PASS'
 
 reset; export FAIL_IP='rule add'; run
 [ "$RC" = 39 ] || fail "private fwmark-rule install failure status $RC"
-[ ! -s "$RULES" ] || fail 'failed fwmark-rule install retained a selector'
-[ ! -s "$ROUTES" ] || fail 'failed fwmark-rule install left an orphan private table'
-grep -Fq 
-reset; export FAIL_BR0=1; run; [ "$RC" = 32 ] || fail "br0 failure status $RC"; [ ! -e "$LOCK" ] || fail 'br0 error leaked lock'
-reset; export MALICIOUS=1; run; [ "$RC" = 0 ] || fail "quoted metacharacter status $RC"; [ ! -e "$PWNED" ] || fail 'iptables-save metacharacter executed'
-reset; export FAIL_CLEANUP=1; run; [ "$RC" = 1 ] || fail "cleanup status $RC"; [ -e "$LOCK" ] || fail 'cleanup fixture removed lock'
-reset; export FAIL_IPTABLES='--dport 443' FAIL_CLEANUP=1; run; [ "$RC" = 37 ] || fail "cleanup overwrote first error with $RC"
-reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"; grep -Fq '203.0.113.2' "$LOG" || fail 'ppp1 reconciliation stopped after ppp0 probe failure'; ! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'; echo 'PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS'
-reset; /bin/rm -rf "$SYS_NET/ppp1"; run; [ "$RC" = 0 ] || fail "missing ppp1 status $RC"; ! grep -Fq '203.0.113.2' "$LOG" || fail 'absent ppp1 appeared in route'; ! grep -Fq 'ifconfig ppp1' "$LOG" || fail 'ifconfig ran for an interface absent from sysfs'
-reset; export PPP_NUM=08; run; [ "$RC" = 0 ] || fail "decimal 08 status $RC"
-# A leading-zero peer index is never generated; preserve unrelated policy tables.
-reset; printf '201 2010\n' > "$RULES"; printf '2010 192.0.2.10 ppp9\n' > "$ROUTES"; run
-[ "$RC" = 0 ] || fail "foreign leading-zero table status $RC"
-grep -Fxq '201 2010' "$RULES" || fail 'foreign leading-zero policy rule was removed'
-grep -Fxq '2010 192.0.2.10 ppp9' "$ROUTES" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+route[[:space:]]+flush[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+rule[[:space:]]+del[[:space:]]+fwmark[[:space:]]+201[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero policy rule was deleted'
-echo 'PPPoE-MWAN preserves foreign leading-zero policy tables: PASS'
-
-reset; export PPP_NUM=0; run; [ "$RC" = 2 ] || fail "zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=000; run; [ "$RC" = 2 ] || fail "zero-padded zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero-padded PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
-reset
-printf 'foreign lock owner\n' > "$LOCK"
-run
-[ "$RC" = 1 ] || fail "contended lock timeout status $RC"
-[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
-[ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
-[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
-echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
-reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
-! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
-echo 'PPPoE detect status and command-safety regression: PASS'
-
-# Static-client indexes map to the 1-based peer mark/table generated below.
-reset; export STATIC_INTERFACE=02; run
-[ "$RC" = 0 ] || fail "zero-padded static interface status $RC"
-grep -Eq 'iptables[[:space:]]+-t[[:space:]]+mangle.*--set-mark[[:space:]]+22$' "$LOG" || fail 'zero-padded static interface did not normalize to fwmark 22'
-grep -Eq 'ip[[:space:]]+rule[[:space:]]+add[[:space:]]+fwmark[[:space:]]+22[[:space:]]+table[[:space:]]+220$' "$LOG" || fail 'static interface did not map to configured PPP peer route table'
-echo 'PPPoE-MWAN normalizes zero-padded static peer indexes to the generated fwmark: PASS'
-
-reset; export STATIC_INTERFACE=0; run
-[ "$RC" = 2 ] || fail "zero static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects zero-based static peer indexes before policy cleanup: PASS'
-
-reset; export STATIC_INTERFACE=3; run
-[ "$RC" = 2 ] || fail "out-of-range static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects unconfigured static peer indexes before policy cleanup: PASS'
-
-reset; export LAN_MASK=0.0.0.0; run
-[ "$RC" = 2 ] || fail "zero bridge netmask status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS'
-
-reset; export LAN_IP=0.0.0.0; run
-[ "$RC" = 2 ] || fail "unspecified bridge IPv4 address status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge address before old policy cleanup: PASS'
-
-reset; export STATIC_IP=224.0.0.1; run
-[ "$RC" = 2 ] || fail "multicast static-client IP status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects multicast static-client addresses before old policy cleanup: PASS'
-
-reset; export PPP0_IP=0.0.0.0; run
-[ "$RC" = 0 ] || fail "unusable PPP local address status $RC"
-! grep -Fxq '21 210' "$RULES" || fail 'unspecified PPP local address received a policy route'
-grep -Fxq '22 220' "$RULES" || fail 'usable PPP1 route disappeared with unusable PPP0 address'
-echo 'PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS'
-
-# Both route planes must consume the same per-peer address snapshot.
-reset; export CHANGING_PPP0=1; run
-[ "$RC" = 0 ] || fail "changing PPP address snapshot status $RC"
-[ "$(cat "$PPP0_CALLS")" = 1 ] || fail "ppp0 address was fetched more than once"
-grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1' "$LOG" || fail 'multipath default did not use the first ppp0 snapshot'
-grep -Fq $'ip\troute\treplace\tdefault\tvia\t198.51.100.2\tdev\tppp0\ttable\t210' "$LOG" || fail 'peer policy table did not use the same ppp0 snapshot'
-! grep -Fq '198.51.100.99' "$LOG" || fail 'a second PPP address read leaked into the route policy'
-echo 'PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS'
-ip\troute\tflush\ttable\t210' "$LOG" || fail 'orphan table for failed fwmark selector was not flushed'
-grep -Fq 
-reset; export FAIL_BR0=1; run; [ "$RC" = 32 ] || fail "br0 failure status $RC"; [ ! -e "$LOCK" ] || fail 'br0 error leaked lock'
-reset; export MALICIOUS=1; run; [ "$RC" = 0 ] || fail "quoted metacharacter status $RC"; [ ! -e "$PWNED" ] || fail 'iptables-save metacharacter executed'
-reset; export FAIL_CLEANUP=1; run; [ "$RC" = 1 ] || fail "cleanup status $RC"; [ -e "$LOCK" ] || fail 'cleanup fixture removed lock'
-reset; export FAIL_IPTABLES='--dport 443' FAIL_CLEANUP=1; run; [ "$RC" = 37 ] || fail "cleanup overwrote first error with $RC"
-reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"; grep -Fq '203.0.113.2' "$LOG" || fail 'ppp1 reconciliation stopped after ppp0 probe failure'; ! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'; echo 'PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS'
-reset; /bin/rm -rf "$SYS_NET/ppp1"; run; [ "$RC" = 0 ] || fail "missing ppp1 status $RC"; ! grep -Fq '203.0.113.2' "$LOG" || fail 'absent ppp1 appeared in route'; ! grep -Fq 'ifconfig ppp1' "$LOG" || fail 'ifconfig ran for an interface absent from sysfs'
-reset; export PPP_NUM=08; run; [ "$RC" = 0 ] || fail "decimal 08 status $RC"
-# A leading-zero peer index is never generated; preserve unrelated policy tables.
-reset; printf '201 2010\n' > "$RULES"; printf '2010 192.0.2.10 ppp9\n' > "$ROUTES"; run
-[ "$RC" = 0 ] || fail "foreign leading-zero table status $RC"
-grep -Fxq '201 2010' "$RULES" || fail 'foreign leading-zero policy rule was removed'
-grep -Fxq '2010 192.0.2.10 ppp9' "$ROUTES" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+route[[:space:]]+flush[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+rule[[:space:]]+del[[:space:]]+fwmark[[:space:]]+201[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero policy rule was deleted'
-echo 'PPPoE-MWAN preserves foreign leading-zero policy tables: PASS'
-
-reset; export PPP_NUM=0; run; [ "$RC" = 2 ] || fail "zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=000; run; [ "$RC" = 2 ] || fail "zero-padded zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero-padded PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
-reset
-printf 'foreign lock owner\n' > "$LOCK"
-run
-[ "$RC" = 1 ] || fail "contended lock timeout status $RC"
-[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
-[ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
-[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
-echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
-reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
-! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
-echo 'PPPoE detect status and command-safety regression: PASS'
-
-# Static-client indexes map to the 1-based peer mark/table generated below.
-reset; export STATIC_INTERFACE=02; run
-[ "$RC" = 0 ] || fail "zero-padded static interface status $RC"
-grep -Eq 'iptables[[:space:]]+-t[[:space:]]+mangle.*--set-mark[[:space:]]+22$' "$LOG" || fail 'zero-padded static interface did not normalize to fwmark 22'
-grep -Eq 'ip[[:space:]]+rule[[:space:]]+add[[:space:]]+fwmark[[:space:]]+22[[:space:]]+table[[:space:]]+220$' "$LOG" || fail 'static interface did not map to configured PPP peer route table'
-echo 'PPPoE-MWAN normalizes zero-padded static peer indexes to the generated fwmark: PASS'
-
-reset; export STATIC_INTERFACE=0; run
-[ "$RC" = 2 ] || fail "zero static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects zero-based static peer indexes before policy cleanup: PASS'
-
-reset; export STATIC_INTERFACE=3; run
-[ "$RC" = 2 ] || fail "out-of-range static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects unconfigured static peer indexes before policy cleanup: PASS'
-
-reset; export LAN_MASK=0.0.0.0; run
-[ "$RC" = 2 ] || fail "zero bridge netmask status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS'
-
-reset; export LAN_IP=0.0.0.0; run
-[ "$RC" = 2 ] || fail "unspecified bridge IPv4 address status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge address before old policy cleanup: PASS'
-
-reset; export STATIC_IP=224.0.0.1; run
-[ "$RC" = 2 ] || fail "multicast static-client IP status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects multicast static-client addresses before old policy cleanup: PASS'
-
-reset; export PPP0_IP=0.0.0.0; run
-[ "$RC" = 0 ] || fail "unusable PPP local address status $RC"
-! grep -Fxq '21 210' "$RULES" || fail 'unspecified PPP local address received a policy route'
-grep -Fxq '22 220' "$RULES" || fail 'usable PPP1 route disappeared with unusable PPP0 address'
-echo 'PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS'
-
-# Both route planes must consume the same per-peer address snapshot.
-reset; export CHANGING_PPP0=1; run
-[ "$RC" = 0 ] || fail "changing PPP address snapshot status $RC"
-[ "$(cat "$PPP0_CALLS")" = 1 ] || fail "ppp0 address was fetched more than once"
-grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1' "$LOG" || fail 'multipath default did not use the first ppp0 snapshot'
-grep -Fq $'ip\troute\treplace\tdefault\tvia\t198.51.100.2\tdev\tppp0\ttable\t210' "$LOG" || fail 'peer policy table did not use the same ppp0 snapshot'
-! grep -Fq '198.51.100.99' "$LOG" || fail 'a second PPP address read leaked into the route policy'
-echo 'PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS'
-ip\troute\tflush\ttable\t220' "$LOG" || fail 'other candidate peer table was not flushed on rollback'
-! grep -Eq '^ip[[:space:]]+route[[:space:]]+replace[[:space:]]+default[[:space:]]+nexthop' "$LOG" || fail 'main multipath route was published after a fwmark-rule failure'
-! grep -Eq '^iptables[[:space:]].*[[:space:]]-A([[:space:]]|$)' "$LOG" || fail 'firewall marks were installed before all fwmark rules were ready'
+[ ! -s "$RULES" ] || fail "failed fwmark-rule install retained a selector"
+[ ! -s "$ROUTES" ] || fail "failed fwmark-rule install left an orphan private table"
+grep -Fq $'ip\troute\tflush\ttable\t210' "$LOG" || fail "orphan table for failed fwmark selector was not flushed"
+grep -Fq $'ip\troute\tflush\ttable\t220' "$LOG" || fail "other candidate peer table was not flushed on rollback"
+! grep -Eq '^ip[[:space:]]+route[[:space:]]+replace[[:space:]]+default[[:space:]]+nexthop' "$LOG" || fail "main multipath route was published after a fwmark-rule failure"
+! grep -Eq '^iptables[[:space:]].*[[:space:]]-A([[:space:]]|$)' "$LOG" || fail "firewall marks were installed before all fwmark rules were ready"
 echo 'PPPoE-MWAN fwmark-rule failure removes orphan tables and blocks partial policy: PASS'
 
 reset; export FAIL_IPTABLES='--set-mark'; run
 [ "$RC" = 37 ] || fail "firewall mark installation failure status $RC"
-[ ! -s "$RULES" ] || fail 'firewall mark failure retained private selectors'
-[ ! -s "$ROUTES" ] || fail 'firewall mark failure retained private tables'
-! grep -Eq '^ip[[:space:]]+route[[:space:]]+replace[[:space:]]+default[[:space:]]+nexthop' "$LOG" || fail 'main multipath route was published after a firewall failure'
-grep -Fq 
-reset; export FAIL_BR0=1; run; [ "$RC" = 32 ] || fail "br0 failure status $RC"; [ ! -e "$LOCK" ] || fail 'br0 error leaked lock'
-reset; export MALICIOUS=1; run; [ "$RC" = 0 ] || fail "quoted metacharacter status $RC"; [ ! -e "$PWNED" ] || fail 'iptables-save metacharacter executed'
-reset; export FAIL_CLEANUP=1; run; [ "$RC" = 1 ] || fail "cleanup status $RC"; [ -e "$LOCK" ] || fail 'cleanup fixture removed lock'
-reset; export FAIL_IPTABLES='--dport 443' FAIL_CLEANUP=1; run; [ "$RC" = 37 ] || fail "cleanup overwrote first error with $RC"
-reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"; grep -Fq '203.0.113.2' "$LOG" || fail 'ppp1 reconciliation stopped after ppp0 probe failure'; ! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'; echo 'PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS'
-reset; /bin/rm -rf "$SYS_NET/ppp1"; run; [ "$RC" = 0 ] || fail "missing ppp1 status $RC"; ! grep -Fq '203.0.113.2' "$LOG" || fail 'absent ppp1 appeared in route'; ! grep -Fq 'ifconfig ppp1' "$LOG" || fail 'ifconfig ran for an interface absent from sysfs'
-reset; export PPP_NUM=08; run; [ "$RC" = 0 ] || fail "decimal 08 status $RC"
-# A leading-zero peer index is never generated; preserve unrelated policy tables.
-reset; printf '201 2010\n' > "$RULES"; printf '2010 192.0.2.10 ppp9\n' > "$ROUTES"; run
-[ "$RC" = 0 ] || fail "foreign leading-zero table status $RC"
-grep -Fxq '201 2010' "$RULES" || fail 'foreign leading-zero policy rule was removed'
-grep -Fxq '2010 192.0.2.10 ppp9' "$ROUTES" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+route[[:space:]]+flush[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+rule[[:space:]]+del[[:space:]]+fwmark[[:space:]]+201[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero policy rule was deleted'
-echo 'PPPoE-MWAN preserves foreign leading-zero policy tables: PASS'
-
-reset; export PPP_NUM=0; run; [ "$RC" = 2 ] || fail "zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=000; run; [ "$RC" = 2 ] || fail "zero-padded zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero-padded PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
-reset
-printf 'foreign lock owner\n' > "$LOCK"
-run
-[ "$RC" = 1 ] || fail "contended lock timeout status $RC"
-[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
-[ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
-[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
-echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
-reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
-! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
-echo 'PPPoE detect status and command-safety regression: PASS'
-
-# Static-client indexes map to the 1-based peer mark/table generated below.
-reset; export STATIC_INTERFACE=02; run
-[ "$RC" = 0 ] || fail "zero-padded static interface status $RC"
-grep -Eq 'iptables[[:space:]]+-t[[:space:]]+mangle.*--set-mark[[:space:]]+22$' "$LOG" || fail 'zero-padded static interface did not normalize to fwmark 22'
-grep -Eq 'ip[[:space:]]+rule[[:space:]]+add[[:space:]]+fwmark[[:space:]]+22[[:space:]]+table[[:space:]]+220$' "$LOG" || fail 'static interface did not map to configured PPP peer route table'
-echo 'PPPoE-MWAN normalizes zero-padded static peer indexes to the generated fwmark: PASS'
-
-reset; export STATIC_INTERFACE=0; run
-[ "$RC" = 2 ] || fail "zero static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects zero-based static peer indexes before policy cleanup: PASS'
-
-reset; export STATIC_INTERFACE=3; run
-[ "$RC" = 2 ] || fail "out-of-range static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects unconfigured static peer indexes before policy cleanup: PASS'
-
-reset; export LAN_MASK=0.0.0.0; run
-[ "$RC" = 2 ] || fail "zero bridge netmask status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS'
-
-reset; export LAN_IP=0.0.0.0; run
-[ "$RC" = 2 ] || fail "unspecified bridge IPv4 address status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge address before old policy cleanup: PASS'
-
-reset; export STATIC_IP=224.0.0.1; run
-[ "$RC" = 2 ] || fail "multicast static-client IP status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects multicast static-client addresses before old policy cleanup: PASS'
-
-reset; export PPP0_IP=0.0.0.0; run
-[ "$RC" = 0 ] || fail "unusable PPP local address status $RC"
-! grep -Fxq '21 210' "$RULES" || fail 'unspecified PPP local address received a policy route'
-grep -Fxq '22 220' "$RULES" || fail 'usable PPP1 route disappeared with unusable PPP0 address'
-echo 'PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS'
-
-# Both route planes must consume the same per-peer address snapshot.
-reset; export CHANGING_PPP0=1; run
-[ "$RC" = 0 ] || fail "changing PPP address snapshot status $RC"
-[ "$(cat "$PPP0_CALLS")" = 1 ] || fail "ppp0 address was fetched more than once"
-grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1' "$LOG" || fail 'multipath default did not use the first ppp0 snapshot'
-grep -Fq $'ip\troute\treplace\tdefault\tvia\t198.51.100.2\tdev\tppp0\ttable\t210' "$LOG" || fail 'peer policy table did not use the same ppp0 snapshot'
-! grep -Fq '198.51.100.99' "$LOG" || fail 'a second PPP address read leaked into the route policy'
-echo 'PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS'
-ip\troute\tflush\ttable\t210' "$LOG" || fail 'private table 210 was not rolled back after firewall failure'
-grep -Fq 
-reset; export FAIL_BR0=1; run; [ "$RC" = 32 ] || fail "br0 failure status $RC"; [ ! -e "$LOCK" ] || fail 'br0 error leaked lock'
-reset; export MALICIOUS=1; run; [ "$RC" = 0 ] || fail "quoted metacharacter status $RC"; [ ! -e "$PWNED" ] || fail 'iptables-save metacharacter executed'
-reset; export FAIL_CLEANUP=1; run; [ "$RC" = 1 ] || fail "cleanup status $RC"; [ -e "$LOCK" ] || fail 'cleanup fixture removed lock'
-reset; export FAIL_IPTABLES='--dport 443' FAIL_CLEANUP=1; run; [ "$RC" = 37 ] || fail "cleanup overwrote first error with $RC"
-reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"; grep -Fq '203.0.113.2' "$LOG" || fail 'ppp1 reconciliation stopped after ppp0 probe failure'; ! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'; echo 'PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS'
-reset; /bin/rm -rf "$SYS_NET/ppp1"; run; [ "$RC" = 0 ] || fail "missing ppp1 status $RC"; ! grep -Fq '203.0.113.2' "$LOG" || fail 'absent ppp1 appeared in route'; ! grep -Fq 'ifconfig ppp1' "$LOG" || fail 'ifconfig ran for an interface absent from sysfs'
-reset; export PPP_NUM=08; run; [ "$RC" = 0 ] || fail "decimal 08 status $RC"
-# A leading-zero peer index is never generated; preserve unrelated policy tables.
-reset; printf '201 2010\n' > "$RULES"; printf '2010 192.0.2.10 ppp9\n' > "$ROUTES"; run
-[ "$RC" = 0 ] || fail "foreign leading-zero table status $RC"
-grep -Fxq '201 2010' "$RULES" || fail 'foreign leading-zero policy rule was removed'
-grep -Fxq '2010 192.0.2.10 ppp9' "$ROUTES" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+route[[:space:]]+flush[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+rule[[:space:]]+del[[:space:]]+fwmark[[:space:]]+201[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero policy rule was deleted'
-echo 'PPPoE-MWAN preserves foreign leading-zero policy tables: PASS'
-
-reset; export PPP_NUM=0; run; [ "$RC" = 2 ] || fail "zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=000; run; [ "$RC" = 2 ] || fail "zero-padded zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero-padded PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
-reset
-printf 'foreign lock owner\n' > "$LOCK"
-run
-[ "$RC" = 1 ] || fail "contended lock timeout status $RC"
-[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
-[ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
-[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
-echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
-reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
-! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
-echo 'PPPoE detect status and command-safety regression: PASS'
-
-# Static-client indexes map to the 1-based peer mark/table generated below.
-reset; export STATIC_INTERFACE=02; run
-[ "$RC" = 0 ] || fail "zero-padded static interface status $RC"
-grep -Eq 'iptables[[:space:]]+-t[[:space:]]+mangle.*--set-mark[[:space:]]+22$' "$LOG" || fail 'zero-padded static interface did not normalize to fwmark 22'
-grep -Eq 'ip[[:space:]]+rule[[:space:]]+add[[:space:]]+fwmark[[:space:]]+22[[:space:]]+table[[:space:]]+220$' "$LOG" || fail 'static interface did not map to configured PPP peer route table'
-echo 'PPPoE-MWAN normalizes zero-padded static peer indexes to the generated fwmark: PASS'
-
-reset; export STATIC_INTERFACE=0; run
-[ "$RC" = 2 ] || fail "zero static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects zero-based static peer indexes before policy cleanup: PASS'
-
-reset; export STATIC_INTERFACE=3; run
-[ "$RC" = 2 ] || fail "out-of-range static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects unconfigured static peer indexes before policy cleanup: PASS'
-
-reset; export LAN_MASK=0.0.0.0; run
-[ "$RC" = 2 ] || fail "zero bridge netmask status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS'
-
-reset; export LAN_IP=0.0.0.0; run
-[ "$RC" = 2 ] || fail "unspecified bridge IPv4 address status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge address before old policy cleanup: PASS'
-
-reset; export STATIC_IP=224.0.0.1; run
-[ "$RC" = 2 ] || fail "multicast static-client IP status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects multicast static-client addresses before old policy cleanup: PASS'
-
-reset; export PPP0_IP=0.0.0.0; run
-[ "$RC" = 0 ] || fail "unusable PPP local address status $RC"
-! grep -Fxq '21 210' "$RULES" || fail 'unspecified PPP local address received a policy route'
-grep -Fxq '22 220' "$RULES" || fail 'usable PPP1 route disappeared with unusable PPP0 address'
-echo 'PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS'
-
-# Both route planes must consume the same per-peer address snapshot.
-reset; export CHANGING_PPP0=1; run
-[ "$RC" = 0 ] || fail "changing PPP address snapshot status $RC"
-[ "$(cat "$PPP0_CALLS")" = 1 ] || fail "ppp0 address was fetched more than once"
-grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1' "$LOG" || fail 'multipath default did not use the first ppp0 snapshot'
-grep -Fq $'ip\troute\treplace\tdefault\tvia\t198.51.100.2\tdev\tppp0\ttable\t210' "$LOG" || fail 'peer policy table did not use the same ppp0 snapshot'
-! grep -Fq '198.51.100.99' "$LOG" || fail 'a second PPP address read leaked into the route policy'
-echo 'PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS'
-ip\troute\tflush\ttable\t220' "$LOG" || fail 'private table 220 was not rolled back after firewall failure'
+[ ! -s "$RULES" ] || fail "firewall mark failure retained private selectors"
+[ ! -s "$ROUTES" ] || fail "firewall mark failure retained private tables"
+! grep -Eq '^ip[[:space:]]+route[[:space:]]+replace[[:space:]]+default[[:space:]]+nexthop' "$LOG" || fail "main multipath route was published after a firewall failure"
+grep -Fq $'ip\troute\tflush\ttable\t210' "$LOG" || fail "private table 210 was not rolled back after firewall failure"
+grep -Fq $'ip\troute\tflush\ttable\t220' "$LOG" || fail "private table 220 was not rolled back after firewall failure"
 echo 'PPPoE-MWAN firewall failure rolls back peer tables before publishing main default: PASS'
-
-reset; export FAIL_IPTABLES='--dport 443'; run; [ "$RC" = 37 ] || fail "iptables failure status $RC"
-reset; export FAIL_IP='route replace'; run; [ "$RC" = 39 ] || fail "route failure status $RC"; grep -Fq 
-reset; export FAIL_BR0=1; run; [ "$RC" = 32 ] || fail "br0 failure status $RC"; [ ! -e "$LOCK" ] || fail 'br0 error leaked lock'
-reset; export MALICIOUS=1; run; [ "$RC" = 0 ] || fail "quoted metacharacter status $RC"; [ ! -e "$PWNED" ] || fail 'iptables-save metacharacter executed'
-reset; export FAIL_CLEANUP=1; run; [ "$RC" = 1 ] || fail "cleanup status $RC"; [ -e "$LOCK" ] || fail 'cleanup fixture removed lock'
-reset; export FAIL_IPTABLES='--dport 443' FAIL_CLEANUP=1; run; [ "$RC" = 37 ] || fail "cleanup overwrote first error with $RC"
-reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"; grep -Fq '203.0.113.2' "$LOG" || fail 'ppp1 reconciliation stopped after ppp0 probe failure'; ! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'; echo 'PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS'
-reset; /bin/rm -rf "$SYS_NET/ppp1"; run; [ "$RC" = 0 ] || fail "missing ppp1 status $RC"; ! grep -Fq '203.0.113.2' "$LOG" || fail 'absent ppp1 appeared in route'; ! grep -Fq 'ifconfig ppp1' "$LOG" || fail 'ifconfig ran for an interface absent from sysfs'
-reset; export PPP_NUM=08; run; [ "$RC" = 0 ] || fail "decimal 08 status $RC"
-# A leading-zero peer index is never generated; preserve unrelated policy tables.
-reset; printf '201 2010\n' > "$RULES"; printf '2010 192.0.2.10 ppp9\n' > "$ROUTES"; run
-[ "$RC" = 0 ] || fail "foreign leading-zero table status $RC"
-grep -Fxq '201 2010' "$RULES" || fail 'foreign leading-zero policy rule was removed'
-grep -Fxq '2010 192.0.2.10 ppp9' "$ROUTES" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+route[[:space:]]+flush[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+rule[[:space:]]+del[[:space:]]+fwmark[[:space:]]+201[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero policy rule was deleted'
-echo 'PPPoE-MWAN preserves foreign leading-zero policy tables: PASS'
-
-reset; export PPP_NUM=0; run; [ "$RC" = 2 ] || fail "zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=000; run; [ "$RC" = 2 ] || fail "zero-padded zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero-padded PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
-reset
-printf 'foreign lock owner\n' > "$LOCK"
-run
-[ "$RC" = 1 ] || fail "contended lock timeout status $RC"
-[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
-[ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
-[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
-echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
-reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
-! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
-echo 'PPPoE detect status and command-safety regression: PASS'
-
-# Static-client indexes map to the 1-based peer mark/table generated below.
-reset; export STATIC_INTERFACE=02; run
-[ "$RC" = 0 ] || fail "zero-padded static interface status $RC"
-grep -Eq 'iptables[[:space:]]+-t[[:space:]]+mangle.*--set-mark[[:space:]]+22$' "$LOG" || fail 'zero-padded static interface did not normalize to fwmark 22'
-grep -Eq 'ip[[:space:]]+rule[[:space:]]+add[[:space:]]+fwmark[[:space:]]+22[[:space:]]+table[[:space:]]+220$' "$LOG" || fail 'static interface did not map to configured PPP peer route table'
-echo 'PPPoE-MWAN normalizes zero-padded static peer indexes to the generated fwmark: PASS'
-
-reset; export STATIC_INTERFACE=0; run
-[ "$RC" = 2 ] || fail "zero static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects zero-based static peer indexes before policy cleanup: PASS'
-
-reset; export STATIC_INTERFACE=3; run
-[ "$RC" = 2 ] || fail "out-of-range static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects unconfigured static peer indexes before policy cleanup: PASS'
-
-reset; export LAN_MASK=0.0.0.0; run
-[ "$RC" = 2 ] || fail "zero bridge netmask status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS'
-
-reset; export LAN_IP=0.0.0.0; run
-[ "$RC" = 2 ] || fail "unspecified bridge IPv4 address status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge address before old policy cleanup: PASS'
-
-reset; export STATIC_IP=224.0.0.1; run
-[ "$RC" = 2 ] || fail "multicast static-client IP status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects multicast static-client addresses before old policy cleanup: PASS'
-
-reset; export PPP0_IP=0.0.0.0; run
-[ "$RC" = 0 ] || fail "unusable PPP local address status $RC"
-! grep -Fxq '21 210' "$RULES" || fail 'unspecified PPP local address received a policy route'
-grep -Fxq '22 220' "$RULES" || fail 'usable PPP1 route disappeared with unusable PPP0 address'
-echo 'PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS'
-
-# Both route planes must consume the same per-peer address snapshot.
-reset; export CHANGING_PPP0=1; run
-[ "$RC" = 0 ] || fail "changing PPP address snapshot status $RC"
-[ "$(cat "$PPP0_CALLS")" = 1 ] || fail "ppp0 address was fetched more than once"
-grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1' "$LOG" || fail 'multipath default did not use the first ppp0 snapshot'
-grep -Fq $'ip\troute\treplace\tdefault\tvia\t198.51.100.2\tdev\tppp0\ttable\t210' "$LOG" || fail 'peer policy table did not use the same ppp0 snapshot'
-! grep -Fq '198.51.100.99' "$LOG" || fail 'a second PPP address read leaked into the route policy'
-echo 'PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS'
-ip\troute\tflush\tcache' "$LOG" || fail 'cache flush skipped after route failure'
-reset; export FAIL_BR0=1; run; [ "$RC" = 32 ] || fail "br0 failure status $RC"; [ ! -e "$LOCK" ] || fail 'br0 error leaked lock'
-reset; export MALICIOUS=1; run; [ "$RC" = 0 ] || fail "quoted metacharacter status $RC"; [ ! -e "$PWNED" ] || fail 'iptables-save metacharacter executed'
-reset; export FAIL_CLEANUP=1; run; [ "$RC" = 1 ] || fail "cleanup status $RC"; [ -e "$LOCK" ] || fail 'cleanup fixture removed lock'
-reset; export FAIL_IPTABLES='--dport 443' FAIL_CLEANUP=1; run; [ "$RC" = 37 ] || fail "cleanup overwrote first error with $RC"
-reset; export FAIL_PPP0=1; run; [ "$RC" = 44 ] || fail "existing ppp0 ifconfig failure status $RC"; grep -Fq '203.0.113.2' "$LOG" || fail 'ppp1 reconciliation stopped after ppp0 probe failure'; ! grep -Fq '198.51.100.2' "$LOG" || fail 'failed ppp0 probe was used in policy'; echo 'PPPoE-MWAN reports ifconfig errors on existing PPP interfaces and continues independent peers: PASS'
-reset; /bin/rm -rf "$SYS_NET/ppp1"; run; [ "$RC" = 0 ] || fail "missing ppp1 status $RC"; ! grep -Fq '203.0.113.2' "$LOG" || fail 'absent ppp1 appeared in route'; ! grep -Fq 'ifconfig ppp1' "$LOG" || fail 'ifconfig ran for an interface absent from sysfs'
-reset; export PPP_NUM=08; run; [ "$RC" = 0 ] || fail "decimal 08 status $RC"
-# A leading-zero peer index is never generated; preserve unrelated policy tables.
-reset; printf '201 2010\n' > "$RULES"; printf '2010 192.0.2.10 ppp9\n' > "$ROUTES"; run
-[ "$RC" = 0 ] || fail "foreign leading-zero table status $RC"
-grep -Fxq '201 2010' "$RULES" || fail 'foreign leading-zero policy rule was removed'
-grep -Fxq '2010 192.0.2.10 ppp9' "$ROUTES" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+route[[:space:]]+flush[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero route table was flushed'
-! grep -Eq '^ip[[:space:]]+rule[[:space:]]+del[[:space:]]+fwmark[[:space:]]+201[[:space:]]+table[[:space:]]+2010$' "$LOG" || fail 'foreign leading-zero policy rule was deleted'
-echo 'PPPoE-MWAN preserves foreign leading-zero policy tables: PASS'
-
-reset; export PPP_NUM=0; run; [ "$RC" = 2 ] || fail "zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=000; run; [ "$RC" = 2 ] || fail "zero-padded zero PPP count status $RC"; assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN zero-padded PPP count is rejected before old policy cleanup: PASS'
-reset; export PPP_NUM=999999999999999999999; run; [ "$RC" = 2 ] || fail "oversized PPP count status $RC"
-reset
-printf 'foreign lock owner\n' > "$LOCK"
-run
-[ "$RC" = 1 ] || fail "contended lock timeout status $RC"
-[ "$(wc -l < "$SLEEP_LOG" | tr -d ' ')" -eq 30 ] || fail "lock wait was not bounded to 30 seconds"
-[ "$(cat "$LOCK")" = 'foreign lock owner' ] || fail 'timed-out waiter removed or modified a foreign lock'
-[ ! -s "$LOG" ] || fail 'commands ran without acquiring the shared lock'
-echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
-reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
-! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
-echo 'PPPoE detect status and command-safety regression: PASS'
-
-# Static-client indexes map to the 1-based peer mark/table generated below.
-reset; export STATIC_INTERFACE=02; run
-[ "$RC" = 0 ] || fail "zero-padded static interface status $RC"
-grep -Eq 'iptables[[:space:]]+-t[[:space:]]+mangle.*--set-mark[[:space:]]+22$' "$LOG" || fail 'zero-padded static interface did not normalize to fwmark 22'
-grep -Eq 'ip[[:space:]]+rule[[:space:]]+add[[:space:]]+fwmark[[:space:]]+22[[:space:]]+table[[:space:]]+220$' "$LOG" || fail 'static interface did not map to configured PPP peer route table'
-echo 'PPPoE-MWAN normalizes zero-padded static peer indexes to the generated fwmark: PASS'
-
-reset; export STATIC_INTERFACE=0; run
-[ "$RC" = 2 ] || fail "zero static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects zero-based static peer indexes before policy cleanup: PASS'
-
-reset; export STATIC_INTERFACE=3; run
-[ "$RC" = 2 ] || fail "out-of-range static interface index status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects unconfigured static peer indexes before policy cleanup: PASS'
-
-reset; export LAN_MASK=0.0.0.0; run
-[ "$RC" = 2 ] || fail "zero bridge netmask status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge netmask before old policy cleanup: PASS'
-
-reset; export LAN_IP=0.0.0.0; run
-[ "$RC" = 2 ] || fail "unspecified bridge IPv4 address status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects an unspecified bridge address before old policy cleanup: PASS'
-
-reset; export STATIC_IP=224.0.0.1; run
-[ "$RC" = 2 ] || fail "multicast static-client IP status $RC"
-assert_config_read_failure_preserves_policy
-echo 'PPPoE-MWAN rejects multicast static-client addresses before old policy cleanup: PASS'
-
-reset; export PPP0_IP=0.0.0.0; run
-[ "$RC" = 0 ] || fail "unusable PPP local address status $RC"
-! grep -Fxq '21 210' "$RULES" || fail 'unspecified PPP local address received a policy route'
-grep -Fxq '22 220' "$RULES" || fail 'usable PPP1 route disappeared with unusable PPP0 address'
-echo 'PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS'
-
-# Both route planes must consume the same per-peer address snapshot.
-reset; export CHANGING_PPP0=1; run
-[ "$RC" = 0 ] || fail "changing PPP address snapshot status $RC"
-[ "$(cat "$PPP0_CALLS")" = 1 ] || fail "ppp0 address was fetched more than once"
-grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1' "$LOG" || fail 'multipath default did not use the first ppp0 snapshot'
-grep -Fq $'ip\troute\treplace\tdefault\tvia\t198.51.100.2\tdev\tppp0\ttable\t210' "$LOG" || fail 'peer policy table did not use the same ppp0 snapshot'
-! grep -Fq '198.51.100.99' "$LOG" || fail 'a second PPP address read leaked into the route policy'
-echo 'PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS'
