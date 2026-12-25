@@ -2896,6 +2896,7 @@ int stop_smartdns(void){
 
 int start_smartdns(void){
 	int smartdns_mode;
+	int listener_status;
 	int config_status = service_enabled_mode_status(
 		"SmartDNS", "sdns_enable", &smartdns_mode);
 
@@ -2903,10 +2904,28 @@ int start_smartdns(void){
 		return config_status;
 	if (smartdns_mode != 1)
 		return 0;
+
+	listener_status = services_protected_listener_start_status("SmartDNS");
+	if (listener_status != 0)
+		return listener_status;
+
 	return eval("/usr/bin/smartdns.sh","start");
 }
 
 int restart_smartdns(void){
+	int smartdns_mode;
+	int listener_status;
+	int config_status = service_enabled_mode_status(
+		"SmartDNS", "sdns_enable", &smartdns_mode);
+
+	if (config_status != 0)
+		return config_status;
+	if (smartdns_mode == 1) {
+		listener_status = services_protected_listener_start_status("SmartDNS");
+		if (listener_status != 0)
+			return listener_status;
+	}
+
 	/* The shell lifecycle lock must cover the complete restart transaction. */
 	return eval("/usr/bin/smartdns.sh","restart");
 }
@@ -4662,6 +4681,9 @@ services_stop_protected_listeners_on_revoke(int allow_listeners)
 		stop_httpd,
 		stop_telnetd,
 		stop_udpxy,
+#if defined(APP_SMARTDNS)
+		stop_smartdns,
+#endif
 #if defined(APP_XUPNPD)
 		stop_xupnpd,
 #endif

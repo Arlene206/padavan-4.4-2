@@ -4,6 +4,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 script = (root / "trunk/user/smartdns/smartdns.sh").read_text()
+services_source = (root / "trunk/user/rc/src/services.c").read_text()
 helper = (root / "trunk/user/smartdns/smartdns_process_lifecycle.sh").read_text()
 config_file = (root / "trunk/user/smartdns/smartdns_config_file.sh").read_text()
 config_test = (root / "trunk/user/smartdns/tests/smartdns_config_file.sh").read_text()
@@ -238,6 +239,39 @@ assert 'sh trunk/user/smartdns/tests/smartdns_process_lifecycle.sh' in process_w
 assert 'python3 scripts/check_smartdns_lifecycle.py' in process_workflow
 assert storage_workflow.count('trunk/user/smartdns/**') == 2
 assert '"$busybox_bin" ash trunk/user/smartdns/tests/smartdns_process_lifecycle.sh' in storage_workflow
+# SmartDNS emits wildcard DNS listeners: ':' binds IPv4 and '[::]' enables
+# dual-stack listening. Require the router's firewall authorization for both
+# initial start and restart, and stop SmartDNS if runtime authorization is revoked.
+assert 'echo "bind" ":$sdns_port $ARGS_1"' in script
+assert 'echo "bind" "[::]:$sdns_port $ARGS_1"' in script
+assert 'echo "bind-tcp" ":$sdns_port $ARGS_1"' in script
+assert 'echo "bind-tcp" "[::]:$sdns_port $ARGS_1"' in script
+assert 'ADDR=""' in script and 'ADDR="[::]"' in script
+assert '"bind $ADDR:$sdnse_port $ARGS_2"' in script
+smartdns_start = body(
+    services_source, 'int start_smartdns(void){', '\n}\n\nint restart_smartdns'
+)
+smartdns_start_compact = "".join(smartdns_start.split())
+assert 'service_enabled_mode_status("SmartDNS","sdns_enable",&smartdns_mode)' in smartdns_start_compact
+assert 'services_protected_listener_start_status("SmartDNS")' in smartdns_start_compact
+assert smartdns_start_compact.index("if(config_status!=0)") < smartdns_start_compact.index("if(smartdns_mode!=1)")
+assert smartdns_start_compact.index("if(smartdns_mode!=1)") < smartdns_start_compact.index(
+    'services_protected_listener_start_status("SmartDNS")'
+) < smartdns_start_compact.index('eval("/usr/bin/smartdns.sh","start")')
+smartdns_restart = body(
+    services_source, 'int restart_smartdns(void){', '\n}\n#endif'
+)
+smartdns_restart_compact = "".join(smartdns_restart.split())
+assert 'service_enabled_mode_status("SmartDNS","sdns_enable",&smartdns_mode)' in smartdns_restart_compact
+assert 'if(smartdns_mode==1)' in smartdns_restart_compact
+assert smartdns_restart_compact.index("if(config_status!=0)") < smartdns_restart_compact.index("if(smartdns_mode==1)") < smartdns_restart_compact.index(
+    'services_protected_listener_start_status("SmartDNS")'
+) < smartdns_restart_compact.index('eval("/usr/bin/smartdns.sh","restart")')
+revoke_start = services_source.rindex("services_stop_protected_listeners_on_revoke(int allow_listeners)")
+revoke = services_source[revoke_start:]
+assert "#if defined(APP_SMARTDNS)" in revoke
+assert "stop_smartdns," in revoke
+
 firewall_add = body(script, 'smartdns_firewall_add () {', '\\n}\\n\\nsmartdns_firewall_delete')
 firewall_delete = body(script, 'smartdns_firewall_delete () {', '\\n}\\n\\nChange_iptable')
 firewall = body(script, 'Change_iptable () {', '\\n}\\n\\nsmartdns_restore_previous_instance')

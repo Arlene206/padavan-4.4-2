@@ -1,3 +1,9 @@
+## 2026-12-25 — Fail closed for wildcard SmartDNS listeners
+
+- The generated SmartDNS configuration binds its primary UDP listener to `:$sdns_port` (all IPv4 interfaces), or `[::]:$sdns_port` when IPv6 server mode is enabled; TCP listeners use the same wildcard forms. The optional secondary server also defaults to an empty address, producing `bind :$sdnse_port`, with optional `[::]` dual-stack listening. SmartDNS documentation confirms `:port` listens on IPv4 and `[::]:port` listens on IPv4/IPv6; restricting a listener to one interface requires an explicit `@device`. citeturn178410search0turn178410search1
+- Added the shared `services_protected_listener_start_status("SmartDNS")` check to both checked boot-start and runtime-restart paths. Disabled SmartDNS may still run its shell restart handler to clean up stale state; enabled SmartDNS cannot bypass firewall authorization. Added `stop_smartdns` to runtime protected-listener revocation under `APP_SMARTDNS`, so a failed firewall refresh also requests shutdown of an already-running instance.
+- Extended the dedicated SmartDNS lifecycle checker to pin wildcard bind configuration, checked enabled-mode ordering, both startup gates, and runtime stop registration. The Process Lifecycle workflow already runs this checker and includes `services.c` in its path filters. No local build/test is claimed because a local checkout remains unavailable; exact-head Actions validation is required.
+
 ## 2026-12-25 — Update shared RC integration contract for protected IPTV listeners
 
 - Exact Process lifecycle run `51800921949` on `ed27edc0836dad4f1bf8e6db5bb681a8eb8aeb0b` passed the earlier lifecycle regressions, including the IPTV-specific stages, then failed in `scripts/check_process_lifecycle_integration.py` because its UDPXY source contract still required the pre-gate local declaration `int port = 0, port_status, port_enabled, interface_status;`.
