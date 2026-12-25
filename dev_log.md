@@ -1,3 +1,11 @@
+## 2026-12-25 — Match handoff document to exact validator contract
+
+- Main before this commit: c82f5b4081f13bf6fa3b3d1e2f6696fa0a89bdc4.
+- AI handoff run 51840145772 on 5dd74cbd21115cd2c9aca079f0ff12a96a2e5d65 failed at scripts/check_ai_handoff_docs.py because the handoff omitted the literal phrase "one atomic main commit" and the required sections "## Current repository state", "## Active task", "## Verification boundary", and "## Exact first action for the next GPT". The prior run on f428 had already exposed the exact required "Mandatory handoff checkpoint" heading and sentence; both are now present alongside the other missing contract fields.
+- Updated SESSION_HANDOFF.md to match the validator's literal cross-session contract and record the outstanding wireless source/build checks. The c82 AI run 51840238617 was also observed fail before this correction; require the next exact-head AI run to pass.
+- On exact c82 source SHA at last poll: watchdog lifecycle 51840238568, workflow-size guard 51840238608 and iNIC lifecycle 51840238601 passed. XY-C1 51840238644, DBDC 51840238698, Wireless radio state 51840238615, process/security checks remained in progress. Source SHA 5df XY-C1 51839475299 and DBDC 51839475309 also remained in progress at last poll.
+- No local firmware build or physical-router validation is claimed; L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Restore exact handoff checkpoint contract
 
 - Main base SHA: f4283d20cecfae99a60dd6234e7df1070689ee07.
