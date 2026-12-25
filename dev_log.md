@@ -1,3 +1,9 @@
+## 2026-12-25 — Fix xl2tpd LNS reload source-check whitespace matcher
+
+- Exact-head VPN server lifecycle run `51780664527` on `0944483609bd8c484c838e4f6cbae6fc4a753730` passed all 36 preceding compile/runtime regressions, including the shared LNS lifetime test, then failed only at `scripts/check_vpn_server_lifecycle.py:262`.
+- The source checker stripped all whitespace from `lns_parser` but searched for a token that still contained spaces (`fopen(gconfig.configfile, "r")`). Changed the expected token to the compact form; production xl2tpd C code is unchanged.
+- This atomic checker repair triggers the VPN server lifecycle workflow. Exact-head rerun and the in-progress parent XY-C1/process/NVRAM checks must be inspected independently; no new L3 claim is made by this test-only change.
+
 ## 2026-12-25 — Cover PPPoE detector as a firmware production input
 
 - `trunk/user/pppoe/Makefile` installs `detect.sh` into `$(ROMFSDIR)/usr/bin/detect.sh`, so changes to the route detector alter shipped firmware content. The XY-C1 path filters already include `trunk/user/pppoe/detect.sh`, and the input detector treats its unknown runtime path as a firmware input; however, `scripts/tests/test_xy_c1_firmware_inputs.py` only protected `mwan.sh` and the package Makefile, leaving this newly modified runtime script without an explicit regression assertion.

@@ -259,7 +259,7 @@ require(config_publish < lns_refresh_gate < lns_refresh_call < refresh_gate < re
         "running xl2tpd must ACK default-LNS refresh before applying a live VPNC LAC update")
 lns_parser = body(xl2tpd_file, "static int\nread_default_lns_config(struct lns **candidate_out)")
 lns_publish = body(xl2tpd_file, "int\nreload_lns_config(void)")
-require('fopen(gconfig.configfile, "r")' in "".join(lns_parser.split()) and
+require('fopen(gconfig.configfile,"r")' in "".join(lns_parser.split()) and
         "parse_one_option(s, t, CONTEXT_LNS | CONTEXT_DEFAULT," in lns_parser and
         "read_default_lns_config(&candidate)" in lns_publish and
         "xl2tpd_lns_reload_publish(&deflns, &retired_deflns, candidate)" in lns_publish and
