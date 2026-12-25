@@ -240,8 +240,8 @@ assert publish.index("dnsmasq_file_fsync_with_retry(fileno(fp))") < publish.rind
 assert "strrchr(parent, '/')" in sync_parent
 assert "dnsmasq_file_sync_directory(parent)" in sync_parent
 assert publish.index("fflush(fp)") < publish.index("fchmod(fileno(fp), mode)")
-assert publish.index("fchmod(fileno(fp), mode)") < publish.index("DNSMASQ_FILE_FSYNC(fileno(fp))")
-assert publish.index("DNSMASQ_FILE_FSYNC(fileno(fp))") < publish.rindex("if (fclose(fp) != 0)")
+assert publish.index("fchmod(fileno(fp), mode)") < publish.index("dnsmasq_file_fsync_with_retry(fileno(fp))")
+assert publish.index("dnsmasq_file_fsync_with_retry(fileno(fp))") < publish.rindex("if (fclose(fp) != 0)")
 assert publish.index("fclose(fp)") < publish.index("rename(path, destination)")
 assert publish.index("rename(path, destination)") < publish.index(
     "dnsmasq_file_sync_parent(destination)")
