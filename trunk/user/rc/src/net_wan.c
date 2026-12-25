@@ -7745,7 +7745,7 @@ update_resolvconf(int is_first_run, int do_not_notify)
 	return 0;
 }
 
-static void
+static int
 refresh_resolvconf_nonfatal_internal(const char *reason, int is_first_run,
 				     int do_not_notify)
 {
@@ -7758,18 +7758,19 @@ refresh_resolvconf_nonfatal_internal(const char *reason, int is_first_run,
 			   "resolver/DNS refresh did not complete after %s (status=%d); keeping WAN state",
 			   (reason && *reason) ? reason : "WAN event", refresh_status);
 	}
+	return refresh_status;
 }
 
-void
+int
 refresh_resolvconf_nonfatal(const char *reason, int is_first_run)
 {
-	refresh_resolvconf_nonfatal_internal(reason, is_first_run, 0);
+	return refresh_resolvconf_nonfatal_internal(reason, is_first_run, 0);
 }
 
-void
+int
 refresh_resolvconf_nonfatal_no_notify(const char *reason, int is_first_run)
 {
-	refresh_resolvconf_nonfatal_internal(reason, is_first_run, 1);
+	return refresh_resolvconf_nonfatal_internal(reason, is_first_run, 1);
 }
 
 int

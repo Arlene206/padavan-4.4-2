@@ -1331,7 +1331,7 @@ int
 restore_dns_from_vpnc(void)
 {
 	char *vpnc_dns = NULL;
-	int api_result, saved_errno, status, domain_status;
+	int api_result, saved_errno, status, domain_status, refresh_status;
 
 	errno = 0;
 	api_result = nvram_get_checked("vpnc_dns_t", &vpnc_dns);
@@ -1344,12 +1344,15 @@ restore_dns_from_vpnc(void)
 			   status);
 	} else if (api_result == 1 && vpnc_dns[0] != '\0') {
 		status = vpn_client_nvram_set_temp_status(NULL, "vpnc_dns_t", "");
-		if (status != 0)
+		if (status != 0) {
 			logmessage(VPNC_LOG_NAME,
 				   "cannot clear VPN DNS snapshot before resolver rebuild (status=%d)",
 				   status);
-		else
-			refresh_resolvconf_nonfatal("VPN client DNS removal", 0);
+		} else {
+			refresh_status = refresh_resolvconf_nonfatal(
+				"VPN client DNS removal", 0);
+			status = route_status_accumulate(status, refresh_status);
+		}
 	}
 
 	/* Domain state is independent: attempt cleanup even after DNS errors. */

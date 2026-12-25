@@ -1490,6 +1490,35 @@ require('control_xl2tpd("c", "VPNC")' in client_start_locked and
         "VPN client start must retain ownership after an unacknowledged connect command")
 require("stop_vpn_client_ppp(0)" in client_stop_locked and "if (stop_status != 0)" in client_stop_locked,
         "VPN client stop must fail closed on unknown PPP link identity")
+
+resolver_refresh_internal = body(net_wan,
+    "static int\nrefresh_resolvconf_nonfatal_internal(")
+resolver_refresh = body(net_wan,
+    "int\nrefresh_resolvconf_nonfatal(const char *reason, int is_first_run)")
+resolver_refresh_no_notify = body(net_wan,
+    "int\nrefresh_resolvconf_nonfatal_no_notify(const char *reason, int is_first_run)")
+client_restore_dns = body(vpn_client, "int\nrestore_dns_from_vpnc(void)")
+require("int  refresh_resolvconf_nonfatal(" in rc_header and
+        "int  refresh_resolvconf_nonfatal_no_notify(" in rc_header and
+        "void refresh_resolvconf_nonfatal(" not in rc_header,
+        "resolver refresh API must expose its nonfatal update result")
+ordered(resolver_refresh_internal, [
+    "refresh_status = update_resolvconf(is_first_run, do_not_notify);",
+    "wan_resolver_refresh_policy_action(refresh_status)",
+    "return refresh_status;"
+], "nonfatal resolver refresh status preservation")
+require("return refresh_resolvconf_nonfatal_internal(reason, is_first_run, 0);" in resolver_refresh and
+        "return refresh_resolvconf_nonfatal_internal(reason, is_first_run, 1);" in resolver_refresh_no_notify,
+        "both resolver refresh wrappers must preserve their update status")
+ordered(client_restore_dns, [
+    'vpn_client_nvram_set_temp_status(NULL, "vpnc_dns_t", "")',
+    'refresh_resolvconf_nonfatal(',
+    "status = route_status_accumulate(status, refresh_status);",
+    "domain_status = vpn_client_nvram_clear_domain_snapshot(",
+    "status = route_status_accumulate(status, domain_status);"
+], "VPN DNS teardown must report resolver refresh failure without skipping domain cleanup")
+require("refresh_status = refresh_resolvconf_nonfatal(" in client_restore_dns,
+        "VPN DNS removal must capture the resolver refresh status")
 require("kill_services_with_pidfiles" in client_pid_plan and
         'pidfile_paths, "pppd", 0, 5, 1' in client_pid_plan,
         "VPN client stop must bind pppd link PID file to process identity")

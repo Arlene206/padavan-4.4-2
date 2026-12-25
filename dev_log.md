@@ -1,3 +1,10 @@
+## 2026-12-25 — Propagate resolver refresh errors from VPN DNS teardown
+
+- Main base SHA: `cc8d65eb15e5b772b1b1a717e8d3324836b8081e`; resulting commit: THIS COMMIT.
+- `restore_dns_from_vpnc()` cleared `vpnc_dns_t` and called the deliberately nonfatal `refresh_resolvconf_nonfatal()` without observing its status. When resolver publication failed, the resolver updater retained the last-known-good file (which could still contain the VPN nameserver), but VPN teardown returned success and hid the incomplete cleanup.
+- The nonfatal resolver wrappers now return the underlying `update_resolvconf()` status while continuing to keep WAN connectivity up; existing callers that do not need the status remain unchanged. VPN DNS teardown captures and accumulates that result while still attempting independent domain-snapshot cleanup, so stop/ip-down paths report an incomplete resolver rebuild without preventing link teardown.
+- Added exact-source regression assertions for the wrapper return path, updated public prototypes, VPN cleanup aggregation, and continued domain cleanup. The VPN workflow is triggered by all changed source/checker paths. No local MIPS build or physical-router test was run; validate the exact commit with VPN lifecycle and WAN route Actions.
+
 ## 2026-12-25 — Sync process-lifecycle optional daemon contracts
 
 - Main base SHA: `8bb7107017b511a308f53267cc2690739f21f252`; resulting commit: THIS COMMIT.
