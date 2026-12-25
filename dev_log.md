@@ -1,3 +1,10 @@
+## 2026-12-24 — Extend bounded failed-start rollback across detached daemons
+
+- Added the shared grace-window rollback to IPTV/XUPnPD/UDPXY/IGMPproxy, PPPoE relay, optional daemons, USB printer, watchdog, GPIO button, SSHD, detect_link, detect_internet, DHCPv6 and PPTP server. A late detached child is re-discovered and stopped; UNKNOWN and wait errors remain fail-closed; the primary launch errno remains authoritative.
+- Added/updated regression and source-contract checks alongside each caller. The shared policy's four core late-child/stable-absence/resistant-child/UNKNOWN-wait tests passed in the exact GNU89/Werror/ASan/UBSan feature run. detect_link and detect_internet exact-SHA Actions passed.
+- Corrected follow-up checker/workflow failures: VPN service-wait path filter duplication (`43e68be2...`) and obsolete PPTP duplicate callback-order assertion (`b98b0a0a...`). Reduced the roadmap queue size under the handoff validator's 131072-byte guard (`24e983...`).
+- Current live main is `69da9e4ff6cc71981c888c8f1450dc4f82341f50`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Exact-head Actions are listed in `SESSION_HANDOFF.md`; pending/failing jobs must be polled and diagnosed before claiming a complete CI pass. No latest-SHA firmware L3 or physical-router L4 is claimed.
+
 ## 2026-12-25 — Align SSHD and HTTPD firewall rollback contracts
 
 - On ancestor `f16159dad2f4c65bdb4da3dd326ae930843175e2`, USB modem WDM/NDIS `51736282470` (job `159936569888`) and Firewall Startup Stability `51736282422` (job `159936569396`) both passed their C policy tests then failed at `scripts/check_modem_wan_start_status.py:1604`: the order assertion selected the first `errno = firewall_errno;` (primary-error capture before rollback) instead of the later restore after `httpd_start_failure_recover()`. The check now anchors the restore search after recovery.

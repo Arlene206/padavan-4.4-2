@@ -1,3 +1,74 @@
+# SESSION HANDOFF — 2026-12-24
+
+## Latest checkpoint — Failed-start rollback coverage and current CI
+
+This checkpoint supersedes older repository-state and first-task sections below. The repository startup protocol and frozen backup verification were completed in this session; do not repeat the full audit.
+
+## Live refs
+
+- `main`: `69da9e4ff6cc71981c888c8f1450dc4f82341f50` (test(services): align SSHD and HTTPD firewall rollback contracts).
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- Latest tested rollback/checker slice: `b98b0a0a335747232b1395c7f57c4a2b31cc757d`. The subsequent commits in this session contain only the VPN workflow filter cleanup and the PPTP rollback checker expectation correction, plus the roadmap size reduction already recorded below.
+
+## Implementation completed in this session
+
+- `28c2ccbcff695d5b4022d714c815ae7444bd5034`: bound failed-start rollback for IPTV/XUPnPD/UDPXY/IGMPproxy; re-scan during a bounded grace interval, stop late children, preserve primary errno, and keep UNKNOWN fail-closed. Added four sanitizer-backed policy regression cases.
+- `0e546dbebffc626eb1d181e507f92888b27a2916`: extended the same rollback guarantee to PPPoE relay.
+- `5a4e35710c9bcbe63b452c794c9776cbb45da9e5`: permit an explicit radio OFF request to persist safely when the prior NVRAM flag cannot be read; ON/toggle remain fail-closed.
+- `33e3fb8c14c42d3cc71a0de91651f677eaee7756`: optional detached daemon startup rollback grace.
+- `1fe567584bffbd4c15259471269c399cee4170b9`: USB printer detached daemon rollback grace.
+- `c6f72b7aa2871012dacc73e78c34e30c374c390e`: watchdog detached daemon rollback grace.
+- `9892c801ca18f3f2d3a0dc6554cf879c3eef65b9`: GPIO button failed-start cleanup, including the late-child window.
+- `a8238d6fd54ad1e7c51771a86f741ec7cff81b2f`: SSHD failed-start cleanup.
+- `ee8d7ccdf52eb5fdd2a2785a482771762d647216`: detect_link and detect_internet rollback grace.
+- `bd9f36a2105be0409c6ed9989fcff34d61c823e9`: DHCPv6 client and PPTP server rollback grace.
+- `43e68be2b3d4f987727eec5b5886a7d6822b8cb9`: remove the duplicate service-wait header path filter from the VPN workflow, retaining one entry in each trigger.
+- `b98b0a0a335747232b1395c7f57c4a2b31cc757d`: correct PPTP rollback checker ordering for the shared grace helper (the new helper receives stop/scan/wait callbacks once, not the obsolete duplicated stop/scan sequence).
+- `24e983be2247904d3c71cde519c429f345f88353`: trimmed the oversized P1 roadmap queue so the handoff validator can pass the hard 131072-byte roadmap guard. This is a docs-only size correction.
+
+## Verification notes and boundaries
+
+- The generic detached-daemon grace policy has four deterministic C regressions: delayed child, stable absence, child resisting a retry, and UNKNOWN/interrupted waits. The exact feature branch compiled/runs under GNU89, Werror, ASan and UBSan.
+- Exact SHA `ee8d7ccdf52eb5fdd2a2785a482771762d647216`: detect_link and detect_internet signal-stability workflows passed (14/14 and 9/9 steps respectively).
+- Exact SHA `bd9f36a2105be0409c6ed9989fcff34d61c823e9`: VPN workflow initially exposed a stale checker assertion and the AI handoff workflow exposed the roadmap byte-limit issue. The VPN workflow duplicate path was removed in `43e68be2...`; stale PPTP callback-order assertion was corrected in `b98b0a0a...`; roadmap was trimmed in `24e983...`. Check the exact descendant runs below before describing those workflows as PASS.
+- No physical-router L4 test is claimed. Do not claim firmware L3 for the latest production SHA unless its exact XY-C1 build, TRX verification and artifact-upload steps all pass.
+
+## Exact current-head Actions
+
+- Process inventory and lifecycle fail-closed regression (#51736890906): in_progress
+- XY-C1 Firmware Validation (#51736890921): in_progress
+- MiniUPnP NFQUEUE SSDP packet framing regression (#51736890848): completed / success
+- Firewall Startup Stability Regression (#51736890827): completed / success
+- WAN DHCP callback state stability regression (#51736890884): completed / success
+- USB modem WDM/NDIS physical identity stability (#51736890862): completed / success
+- MiniUPnP options parser whitespace and pointer safety (#51736890896): completed / success
+- MiniUPnP network and lease text input safety (#51736890821): completed / success
+- MiniUPnP UDP datagram receive framing regression (#51736890838): completed / success
+- MiniUPnP select descriptor bounds regression (#51736890930): completed / success
+- AI handoff documentation contract (#51736890815): completed / success
+- MiniUPnP SSDP M-SEARCH header bounds regression (#51736890912): completed / success
+- HTTPD Authentication and Security Regression (#51736890947): completed / success
+- WAN route operation status regression (#51736890894): completed / success
+- 802.1x event-loop, descriptor and RADIUS safety (#51736890934): completed / success
+
+## Exact checker-fix SHA Actions
+
+- VPN server lifecycle stability regression (#51736717656): completed / success
+- HTTPD Authentication and Security Regression (#51736717637): completed / success
+
+## Exact first action for the next GPT
+
+1. Poll the exact live `main` SHA `69da9e4ff6cc71981c888c8f1450dc4f82341f50` above. Prioritize the Process-lifecycle, VPN-server, AI-handoff/roadmap-size, and XY-C1 firmware workflows. Inspect failed-step logs rather than rerunning whole workflows blindly.
+2. If the VPN checker still fails, inspect the new log against `scripts/check_vpn_server_lifecycle.py`; the duplicate path and duplicated callback-order expectations have already been corrected in commits `43e68be2...` and `b98b0a0a...`.
+3. Resolve any remaining exact-head failures, then continue with a separate caller-backed P1 defect. Do not reopen the completed rollback callsites without new evidence.
+4. At the next session boundary, update the live checkpoint and append the development log. Keep backup frozen and all main updates non-forced with expected SHA.
+
+## Mandatory handoff checkpoint
+
+Every session MUST inspect live `main`, the frozen backup ref, the relevant exact-SHA Actions and this checkpoint's accuracy before ending. Do not create a no-op commit when the facts and first action remain accurate.
+
+---
+
 # SESSION HANDOFF — 2026-12-25
 
 ## Cross-session execution mandate
