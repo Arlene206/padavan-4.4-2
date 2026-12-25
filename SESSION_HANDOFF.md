@@ -7,7 +7,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main immediately before this handoff checkpoint: `666595b3a1177931fc014b481128d0a6620bbe52`. The next session must fetch the live main ref before doing anything.
+- Main immediately before this handoff checkpoint: `ecfc39944d5eef71e3b88ecfae1dea4c1873d8ee`. The next session must fetch the live main ref before doing anything.
 - Protected archival backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it.
 - Keep changes on main, in small logical commits, with expected-SHA non-force ref updates.
 - Startup protocol and one-time recovery are complete; do not re-audit completed recovery work.
