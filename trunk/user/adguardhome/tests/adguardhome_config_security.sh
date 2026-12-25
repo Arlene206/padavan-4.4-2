@@ -1248,8 +1248,13 @@ export TEST_ADG_PID_OUTPUT
 # the second UID read inside the production identity helper. This isolates
 # the exact pre-signal revalidation from procfs enumeration timing.
 (
-  TEST_ADG_UID_READS=0
-  TEST_ADG_UID_RECHECKED=0
+  # stat is called through command substitutions in adg_process_identity.
+  # Persist race state in files because shell-variable mutations would be lost
+  # in those subshells and silently leave this regression unexercised.
+  TEST_ADG_UID_READS_FILE="$TEST_TMP/adg-owner-uid-reads"
+  TEST_ADG_UID_RECHECKED_FILE="$TEST_TMP/adg-owner-uid-rechecked"
+  printf '0\n' > "$TEST_ADG_UID_READS_FILE"
+  rm -f "$TEST_ADG_UID_RECHECKED_FILE"
   TEST_ADG_PROCESS_STATE_CALLS=0
   adg_test_add_proc_pid 24680 "$ADG_EXECUTABLE" "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}" 1000
   adg_process_state() {
@@ -1261,9 +1266,14 @@ export TEST_ADG_PID_OUTPUT
   stat() {
     if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
        [ "$3" = "$ADG_PROC_ROOT/24680" ]; then
-      TEST_ADG_UID_READS=$((TEST_ADG_UID_READS + 1))
-      if [ "$TEST_ADG_UID_READS" -eq 2 ]; then
-        TEST_ADG_UID_RECHECKED=1
+      adg_test_uid_reads=$(cat "$TEST_ADG_UID_READS_FILE") || return 1
+      case "$adg_test_uid_reads" in
+        ''|*[!0-9]*) return 1 ;;
+      esac
+      adg_test_uid_reads=$((adg_test_uid_reads + 1))
+      printf '%s\n' "$adg_test_uid_reads" > "$TEST_ADG_UID_READS_FILE" || return 1
+      if [ "$adg_test_uid_reads" -eq 2 ]; then
+        : > "$TEST_ADG_UID_RECHECKED_FILE" || return 1
         printf '65534\n'
         return 0
       fi
@@ -1280,8 +1290,10 @@ export TEST_ADG_PID_OUTPUT
     fail "signal path sent TERM to a PID after its procfs owner changed"
   fi
   [ "$TEST_ADG_PROCESS_STATE_CALLS" -eq 2 ] || fail "owner-race fixture did not pass a validated PID snapshot into the signal path"
-  [ "$TEST_ADG_UID_READS" -eq 2 ] || fail "pre-signal identity did not perform its final UID recheck"
-  [ "$TEST_ADG_UID_RECHECKED" -eq 1 ] || fail "pre-signal identity did not observe the changed procfs owner"
+  [ "$(cat "$TEST_ADG_UID_READS_FILE")" -eq 2 ] ||
+    fail "pre-signal identity did not perform its final UID recheck (uid_reads=$(cat "$TEST_ADG_UID_READS_FILE"))"
+  [ -f "$TEST_ADG_UID_RECHECKED_FILE" ] ||
+    fail "pre-signal identity did not observe the changed procfs owner"
   [ ! -s "$TEST_ADG_KILL_LOG" ] || fail "owner-changed PID received TERM or SIGKILL"
   [ ! -s "$TEST_ADG_PID_LOG" ] || fail "owner-changed PID received a process signal"
   [ ! -s "$TEST_ADG_SLEEP_LOG" ] || fail "UNKNOWN owner identity waited or escalated"
