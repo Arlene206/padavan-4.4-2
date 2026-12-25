@@ -530,6 +530,27 @@ init_fake_runtime_reset_6rd_manual(struct fake_dns_mode_nvram *fake)
 }
 
 static void
+init_fake_runtime_reset_dhcp6_manual_dns(struct fake_dns_mode_nvram *fake)
+{
+	memset(fake, 0, sizeof(*fake));
+	fake->names[0] = "ip6_service";
+	fake->values[0] = "dhcp6";
+	fake->names[1] = "ip6_dns_auto";
+	fake->values[1] = "0";
+	fake->names[2] = "ip6_6rd_relay";
+	fake->values[2] = "192.0.2.66";
+	fake->names[3] = "ip6_6rd_size";
+	fake->values[3] = "24";
+	fake->names[4] = "ip6_dns1";
+	fake->values[4] = "2001:db8::61";
+	fake->names[5] = "ip6_dns2";
+	fake->values[5] = "2001:db8::62";
+	fake->names[6] = "ip6_dns3";
+	fake->values[6] = "2001:db8::63";
+	fake->read_fail_at = -1;
+}
+
+static void
 init_fake_runtime_reset_6rd_dynamic(struct fake_dns_mode_nvram *fake)
 {
 	memset(fake, 0, sizeof(*fake));
@@ -588,6 +609,23 @@ test_runtime_reset_snapshot_keeps_address_dns_and_mode_coherent(void)
 	assert(strcmp(snapshot.size6, "24") == 0);
 	assert(strcmp(snapshot.dns_servers[0], "2001:db8::53") == 0);
 	assert(strcmp(snapshot.dns_servers[2], "2001:db8::55") == 0);
+}
+
+static void
+test_runtime_reset_snapshot_keeps_manual_dhcp6_dns(void)
+{
+	struct fake_dns_mode_nvram fake;
+	struct wan6_runtime_reset_snapshot snapshot;
+
+	init_fake_runtime_reset_dhcp6_manual_dns(&fake);
+	assert(read_fake_runtime_reset(&fake, &snapshot) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1);
+	assert(fake.read_calls == 7);
+	assert(snapshot.address_static == 0);
+	assert(snapshot.dns_static == 1);
+	assert(snapshot.wan_addr6[0] == 0);
+	assert(strcmp(snapshot.dns_servers[0], "2001:db8::61") == 0);
+	assert(strcmp(snapshot.dns_servers[2], "2001:db8::63") == 0);
 }
 
 static void
@@ -742,6 +780,7 @@ int
 main(void)
 {
 	test_runtime_reset_snapshot_keeps_address_dns_and_mode_coherent();
+	test_runtime_reset_snapshot_keeps_manual_dhcp6_dns();
 	test_runtime_reset_snapshot_skips_dynamic_address_fields();
 	test_runtime_reset_snapshot_discards_begin_read_and_close_failures();
 	test_static_dns_server_validation_accepts_ipv6_and_empty_slots();
