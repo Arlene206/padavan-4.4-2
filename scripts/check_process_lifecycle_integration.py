@@ -1346,7 +1346,7 @@ assert vpn_server_stop_callback.index("xl2tpd_stop_attempted_vpns = 0;") < vpn_s
     "state->stop_status = stop_vpn_server_locked();"
 )
 assert "state->stop_errno = errno > 0 ? errno : EIO;" in vpn_server_stop_callback
-assert "restore_shared_xl2tpd_locked(state->phase)" in vpn_server_restore_callback
+assert "restore_shared_xl2tpd_locked(state->phase, 0)" in vpn_server_restore_callback
 assert "state->restore_errno = errno > 0 ? errno : EIO;" in vpn_server_restore_callback
 assert "if (state.stop_status != 0)" in vpn_server_stop_restore
 assert "errno = state.stop_errno > 0 ? state.stop_errno : EIO;" in vpn_server_stop_restore
