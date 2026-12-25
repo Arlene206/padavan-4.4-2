@@ -652,9 +652,9 @@ jobs:
           assert "return -1;" in snapshot_failure_guard
           publish_call = servers_writer.index("dnsmasq_file_publish(")
           assert servers_writer.index("file_unlock(lock);", publish_call) > publish_call
-          # lock releases cover snapshot failure, stage-open failure, user-overlay
-          # copy failure, publish failure and successful publication.
-          assert servers_writer.count("file_unlock(lock);") == 5
+          # Every post-acquisition exit releases the lock: snapshot, stage open,
+          # overlay, flush, unchanged close/discard/success, publish and success.
+          assert servers_writer.count("file_unlock(lock);") == 9
 
           wan_resolver = function_body(net_wan, "update_resolvconf(int is_first_run, int do_not_notify)")
           wan_lock = wan_resolver.index('lock = file_lock("resolv");')

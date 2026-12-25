@@ -1,3 +1,9 @@
+## 2026-12-25 — Update DNSMasq lifecycle lock-release count for split-DNS branches
+
+- Exact-head DNSMasq lifecycle run `51776874141` on `9fbfb62c1e7a97abbbc8830ee390c9b028012e1a` passed the split-DNS helper binding and earlier lifecycle checks, but failed in inline source-contract step 22, Python line 104. The stale assertion expected exactly five `file_unlock(lock);` calls.
+- The current `fill_dnsmasq_servers_status(int *changed)` body has nine explicit unlock exits: snapshot failure, stage-open failure, overlay failure, flush failure, unchanged-stage close failure, unchanged-stage discard failure, unchanged-content success, publication failure, and changed-content success. Updated the checker comment and expected count to nine. This preserves the exact branch-level lock-release contract; no production C changed.
+- On the same SHA, DNSMasq steps 1–21 preceding the inline contract passed; only step 22 failed. AI handoff `51776874123`, workflow-size guard `51776874119`, HTTPD `51776874127`, 802.1x `51776874151`, and all six MiniUPnP workflows PASS. The workflow-integration parent `2eba65bd39c3c1a5d377bb40afac37da22948908` has PPPoE-MWAN run `51776558980` PASS, including the new detector syntax and `tests/detect_status.sh`; those results do not transfer to this DNSMasq checker descendant. This count-fix commit's Actions are pending at publication.
+
 ## 2026-12-25 — Align DNSMasq lifecycle inline checker with split-DNS status helper
 
 - Exact-head DNSMasq lifecycle run `51776297610` on `0912ee2c153a01caa20695a099bf23b9385fb0e4`: failed only at step `Verify daemon start postconditions and RC exit status propagation` (step 22). The prior step `Verify DNSMasq failed-start rollback and lock contract` (step 10) PASSed after the declaration matcher correction.

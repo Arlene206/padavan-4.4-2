@@ -2,42 +2,41 @@
 
 ## Execution rules
 
-Continue cross-chat development directly on `main`. Startup/protected-branch recovery has already been completed; do not repeat it. Every logical slice uses one complete Git tree and one commit, then a non-force compare-and-swap update of `main` with a fresh `expected_sha`. Pending CI does not block independent work. Do not create/use feature branches or PRs, force-push, or modify the frozen backup.
+Continue cross-chat development directly on `main`. Startup/protected-branch recovery has already been completed; do not repeat it. Every logical slice uses one complete Git tree and one commit, then a non-force compare-and-swap update of `main` with a freshly fetched `expected_sha`. Pending CI does not block independent work. Do not create/use feature branches or PRs, force-push, or modify the frozen backup.
 
 ## Live repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
-- Main before this DNSMasq inline-checker fix: `2eba65bd39c3c1a5d377bb40afac37da22948908`.
+- Main before this DNSMasq lock-contract correction: `9fbfb62c1e7a97abbbc8830ee390c9b028012e1a`.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Latest production-source commit remains `a5bb534a6c22983ab7e907f46bf38f778a8533eb` (split-DNS snapshot compare-before-publish and retryable DNSMasq reload); PPP IPv6-down callback result propagation is `a4a35d4f5b606dc440c93010413ce2b96957e06b`. Current commits are test/source-contract/handoff only.
+- Latest production-source commit remains `a5bb534a6c22983ab7e907f46bf38f778a8533eb` (split-DNS snapshot compare-before-publish and retryable DNSMasq reload); PPP IPv6-down callback result propagation is `a4a35d4f5b606dc440c93010413ce2b96957e06b`. Commits after those are checker, workflow, test wiring and handoff changes only.
 
-## Active slice — DNSMasq split-DNS inline source contract
+## Active slice — DNSMasq split-DNS lock contract
 
-Exact-head run `51776297610` on `0912ee2c153a01caa20695a099bf23b9385fb0e4` failed at step 22, `Verify daemon start postconditions and RC exit status propagation`; the preceding failed-start rollback checker (step 10) passed. The failure was a third stale contract matcher: the large inline checker in `.github/workflows/dnsmasq-lifecycle.yml` extracted legacy `fill_dnsmasq_servers(void)` as the implementation and searched it for the split-DNS snapshot/publish body. Actual behavior is implemented in `fill_dnsmasq_servers_status(int *changed)`; compatibility wrapper delegates via `return fill_dnsmasq_servers_status(NULL);`.
+Exact-head DNSMasq run `51776874141` on `9fbfb62c1e7a97abbbc8830ee390c9b028012e1a` failed only at step 22, `Verify daemon start postconditions and RC exit status propagation`, Python heredoc line 104. Previous helper binding assertions passed: `servers_writer` is correctly extracted from `fill_dnsmasq_servers_status(int *changed)`, and the legacy `fill_dnsmasq_servers(void)` wrapper is separately checked for delegation. The remaining stale assertion counted five `file_unlock(lock);` calls, but the current implementation contains nine explicit lock-release exits, including the new unchanged-content and flush/error branches.
 
-The current atomic repair changes the inline checker to inspect the status implementation, separately assert wrapper delegation, and verify `*changed = 0`, safe compare-before-publish, and `*changed = 1`. No production C changes. Its exact-head Actions must be checked after push.
+The current atomic repair updates the inline workflow checker comment and expected count to nine, corresponding to all nine source branches. No firmware C code is modified. Re-check the exact-head DNSMasq lifecycle run for the new commit; additional stale assertions may still be exposed sequentially.
 
 ## Concurrent task — PPPoE-MWAN route detector CI coverage
 
-A confirmed coverage gap was fixed in `2eba65bd39c3c1a5d377bb40afac37da22948908`: `.github/workflows/pppoe-mwan-lifecycle.yml` previously excluded `trunk/user/pppoe/detect.sh` and `tests/detect_status.sh` from push/PR filters and never ran the route-policy regression. The commit added both filters, Bash syntax checks, and execution of the existing detector harness. Exact-head PPPoE run `51776558980` was IN_PROGRESS at last check; workflow size `51776558961`, AI docs `51776558990`, HTTPD `51776559053`, 802.1x `51776559101`, and MiniUPnP runs were also IN_PROGRESS. Do not claim results on the current DNSMasq fix SHA from that parent.
+Commit `2eba65bd39c3c1a5d377bb40afac37da22948908` adds `trunk/user/pppoe/detect.sh` and `tests/detect_status.sh` to the existing PPPoE lifecycle workflow push/PR filters, runs syntax checks and executes the detector regression. Exact parent run `51776558980` PASSed all steps, including `Check PPPoE-MWAN route detector Bash syntax` and `Exercise PPPoE-MWAN firewall and policy-route reconciliation`. All other triggered runs on that SHA also PASSed: workflow size `51776558961`, AI `51776558990`, HTTPD `51776559053`, 802.1x `51776559101`, and MiniUPnP suites `51776559030`, `51776558982`, `51776559185`, `51776559047`, `51776559045`, `51776559144`. These results apply to that exact workflow-only commit, not newer descendants.
 
 ## Verification boundary
 
-- Re-check exact-head DNSMasq lifecycle for this commit; the inline contract must pass, not merely the earlier rollback checker.
-- Re-check the PPPoE route detector run on its own exact SHA `2eba65b`; confirm the named syntax/test steps execute and pass.
-- The source baseline `a5bb534` passed its dedicated split-DNS reload regression, but latest product firmware L3 remains NOT VERIFIED without same-source XY-C1 Build/TRX/artifact PASS. Physical-router L4 remains NOT VERIFIED.
-- The PPPoE-MWAN production review has not established a new runtime defect. Continue only with a demonstrated caller-backed defect and targeted regression; do not speculate.
-- Avoid repeating completed PPPoE options token guards, VPN DNS retry, PPP IPv6 callback, detect-link and DNSMasq snapshot design.
+- Re-check the exact-head DNSMasq lifecycle Actions for the current count-fix commit. Confirm the source contract reaches PASS; inspect the first causal log on any failure rather than changing production code speculatively.
+- PPPoE detector coverage is PASS on exact SHA `2eba65b`; no production route defect was established during its source review.
+- Current product firmware L3 remains NOT VERIFIED because a same-production-source XY-C1 Build/TRX/artifact PASS has not been confirmed after production SHA `a5bb534`. Physical-router L4 remains NOT VERIFIED.
+- Avoid repeating closed PPPoE option serialization, split-DNS snapshot design, VPN DNS retry, PPP IPv6 callback and detect-link audits absent new evidence.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-head DNSMasq lifecycle Actions for this inline-checker fix, especially steps 10 and 22. Open the first causal error if any remains.
-2. Inspect exact-head PPPoE workflow run `51776558980` only as evidence for its original SHA `2eba65b`; if successful, preserve that distinction and check if its detector regression exposed a code failure.
-3. Continue a distinct caller-backed P1 networking/service defect only after those checks. Inspect pending XY-C1 by exact production SHA; make no L3/L4 claims without same-SHA evidence.
+1. Fetch live `main`; inspect exact-head DNSMasq lifecycle, AI handoff and workflow-size Actions for the current commit. Fix any next specific stale assertion in the same bounded manner.
+2. Preserve the exact-SHA PASS for PPPoE detector test `51776558980` on `2eba65b`; do not attribute it to descendants.
+3. Once the DNSMasq checker is green, continue a distinct caller-backed P1 networking/service issue from the roadmap. Inspect any XY-C1 run against its exact production-source SHA and make no L3/L4 claim without same-SHA evidence.
 
 ## Mandatory checkpoint
 
-Before ending, confirm current `main`, frozen backup SHA, exact-head Actions and these first actions. Preserve PASS/FAIL/PENDING accurately. Do not create no-op handoff commits.
+Before ending, confirm current `main`, frozen backup SHA, exact-head Actions and first action. Preserve PASS/FAIL/PENDING accurately. Do not create no-op handoff commits.
 
 
 
