@@ -428,6 +428,22 @@ static int show_usage(char *cmd)
 
 static const char *get_port_name(unsigned int port_id)
 {
+	static const unsigned int supported_ports[] = {
+		SWAPI_PORT_WAN,
+		SWAPI_PORT_LAN1,
+		SWAPI_PORT_LAN2,
+		SWAPI_PORT_LAN3,
+		SWAPI_PORT_LAN4,
+		SWAPI_PORT_LAN5,
+		SWAPI_PORT_CPU_LAN,
+		SWAPI_PORT_CPU_WAN
+	};
+
+	if (!switch_status_port_id_is_supported(
+		    port_id, supported_ports,
+		    sizeof(supported_ports) / sizeof(supported_ports[0])))
+		return NULL;
+
 	switch (port_id)
 	{
 	case SWAPI_PORT_WAN:
@@ -457,14 +473,12 @@ static int show_status_link(unsigned int cmd, unsigned int port_id)
 	unsigned int link_value = 0;
 	const char *portname = NULL;
 
-	retVal = mtk_esw_ioctl(cmd, port_id, &link_value);
-	if (retVal != 0)
-		return retVal;
-
 	switch (cmd)
 	{
 	case MTK_ESW_IOCTL_STATUS_LINK_PORT:
 		portname = get_port_name(port_id);
+		if (!portname)
+			return -EINVAL;
 		break;
 	case MTK_ESW_IOCTL_STATUS_LINK_PORTS_WAN:
 		portname = "WAN ports";
@@ -472,10 +486,14 @@ static int show_status_link(unsigned int cmd, unsigned int port_id)
 	case MTK_ESW_IOCTL_STATUS_LINK_PORTS_LAN:
 		portname = "LAN ports";
 		break;
+	default:
+		return -EINVAL;
 	}
 
-	if (!portname)
-		return -1;
+	/* Never send an unrecognized port ID to the switch driver. */
+	retVal = mtk_esw_ioctl(cmd, port_id, &link_value);
+	if (retVal != 0)
+		return retVal;
 
 	printf("%s link state: %u\n", portname, link_value);
 
@@ -489,13 +507,13 @@ static int show_status_speed(unsigned int port_id)
 	const char *portname;
 	char linkstate[32];
 
+	portname = get_port_name(port_id);
+	if (!portname)
+		return -EINVAL;
+
 	retVal = mtk_esw_ioctl(MTK_ESW_IOCTL_STATUS_SPEED_PORT, port_id, &link_value);
 	if (retVal != 0)
 		return retVal;
-
-	portname = get_port_name(port_id);
-	if (!portname)
-		return -1;
 
 	if ((link_value >> 16) & 0x01) {
 		int lspeed;
@@ -543,14 +561,14 @@ static int show_mib_counters(unsigned int port_id)
 	esw_mib_counters_t mibc;
 	const char *portname;
 
+	portname = get_port_name(port_id);
+	if (!portname)
+		return -EINVAL;
+
 	memset(&mibc, 0, sizeof(esw_mib_counters_t));
 	retVal = mtk_esw_ioctl(MTK_ESW_IOCTL_STATUS_MIB_PORT, port_id, (unsigned int *)&mibc);
 	if (retVal != 0)
 		return retVal;
-
-	portname = get_port_name(port_id);
-	if (!portname)
-		return -1;
 
 #if defined (USE_MTK_GSW)
 		printf("%s MIB counters:\n"

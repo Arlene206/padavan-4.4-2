@@ -179,6 +179,30 @@ test_link_refresh_retries_failed_switch_reads(void)
 }
 
 static int
+test_switch_port_ids_must_be_whitelisted_before_ioctl(void)
+{
+    static const unsigned int supported_ports[] = { 0U, 1U, 2U, 5U, 6U, 7U };
+    static const unsigned int no_ports[] = { 0U };
+
+    CHECK(switch_status_port_id_is_supported(
+              0U, supported_ports,
+              sizeof(supported_ports) / sizeof(supported_ports[0])));
+    CHECK(switch_status_port_id_is_supported(
+              7U, supported_ports,
+              sizeof(supported_ports) / sizeof(supported_ports[0])));
+    CHECK(!switch_status_port_id_is_supported(
+              8U, supported_ports,
+              sizeof(supported_ports) / sizeof(supported_ports[0])));
+    CHECK(!switch_status_port_id_is_supported(
+              UINT_MAX, supported_ports,
+              sizeof(supported_ports) / sizeof(supported_ports[0])));
+    CHECK(!switch_status_port_id_is_supported(0U, NULL, 1U));
+    CHECK(!switch_status_port_id_is_supported(0U, no_ports, 0U));
+    return 0;
+}
+
+
+static int
 test_igmp_static_port_mask_bounds_and_disable_sentinel(void)
 {
     unsigned int mask = 0x55U;
@@ -222,6 +246,7 @@ main(void)
     CHECK(test_failed_pvid_samples_preserve_first_read_error() == 0);
     CHECK(test_unknown_pvid_after_vlan_change_requires_wan_reconciliation() == 0);
     CHECK(test_link_refresh_retries_failed_switch_reads() == 0);
+    CHECK(test_switch_port_ids_must_be_whitelisted_before_ioctl() == 0);
     CHECK(test_igmp_static_port_mask_bounds_and_disable_sentinel() == 0);
     puts("Switch status error propagation and link-refresh retry policy: PASS");
     return 0;

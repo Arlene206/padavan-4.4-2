@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>
+#include <stddef.h>
 
 /*
  * The switch ABI packs a command in the low command_bits and an argument
@@ -134,6 +135,27 @@ switch_status_link_refresh_failed(int changed_result, int wan_result,
 {
     return (changed_result != 0 || wan_result < 0 || lan_result != 0);
 }
+
+/*
+ * Do not send caller-controlled port identifiers to switch ioctl handlers
+ * until they have been matched against the backend's supported UAPI ports.
+ */
+static inline int
+switch_status_port_id_is_supported(unsigned int port_id,
+                                   const unsigned int *supported_ports,
+                                   size_t supported_port_count)
+{
+    size_t i;
+
+    if (!supported_ports || supported_port_count == 0U)
+        return 0;
+    for (i = 0; i < supported_port_count; ++i) {
+        if (supported_ports[i] == port_id)
+            return 1;
+    }
+    return 0;
+}
+
 
 /*
  * Build the static IGMP router-port mask for a backend with a bounded port
