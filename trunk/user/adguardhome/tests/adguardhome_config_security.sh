@@ -1247,23 +1247,22 @@ export TEST_ADG_PID_OUTPUT
 # notice this and abort before TERM rather than treating the foreign task as
 # the managed daemon.
 (
-  TEST_ADG_UID_EXE_LOOKUPS=0
+  TEST_ADG_UID_READS=0
   TEST_ADG_UID_SWAPPED=0
   TEST_ADG_UID_RECHECKED=0
   TEST_ADG_MODE=stuck
   stat() {
-    if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%N" ] &&
-       [ "$3" = "$ADG_PROC_ROOT/24680/exe" ]; then
-      TEST_ADG_UID_EXE_LOOKUPS=$((TEST_ADG_UID_EXE_LOOKUPS + 1))
-      # Two complete process inventories perform eight executable samples;
-      # sample nine is the direct revalidation immediately before TERM.
-      [ "$TEST_ADG_UID_EXE_LOOKUPS" -ne 9 ] || TEST_ADG_UID_SWAPPED=1
-    fi
     if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
-       [ "$3" = "$ADG_PROC_ROOT/24680" ] && [ "$TEST_ADG_UID_SWAPPED" = 1 ]; then
-      TEST_ADG_UID_RECHECKED=1
-      printf '65534\n'
-      return 0
+       [ "$3" = "$ADG_PROC_ROOT/24680" ]; then
+      TEST_ADG_UID_READS=$((TEST_ADG_UID_READS + 1))
+      # Two complete inventories perform eight UID samples; sample nine is
+      # the direct identity check immediately before the TERM signal.
+      [ "$TEST_ADG_UID_READS" -ne 9 ] || TEST_ADG_UID_SWAPPED=1
+      if [ "$TEST_ADG_UID_SWAPPED" = 1 ]; then
+        TEST_ADG_UID_RECHECKED=1
+        printf '65534\n'
+        return 0
+      fi
     fi
     command stat "$@"
   }
@@ -1276,7 +1275,7 @@ export TEST_ADG_PID_OUTPUT
   if stop_adg; then
     fail "signal path sent TERM to a PID after its procfs owner changed"
   fi
-  [ "$TEST_ADG_UID_EXE_LOOKUPS" -ge 9 ] || fail "owner-race fixture did not reach the pre-signal identity check"
+  [ "$TEST_ADG_UID_READS" -ge 9 ] || fail "owner-race fixture did not reach the pre-signal identity check (uid_reads=$TEST_ADG_UID_READS)"
   [ "$TEST_ADG_UID_SWAPPED" -eq 1 ] || fail "owner-race fixture did not replace the PID owner"
   [ "$TEST_ADG_UID_RECHECKED" -eq 1 ] || fail "pre-signal identity did not recheck procfs ownership"
   [ ! -s "$TEST_ADG_KILL_LOG" ] || fail "owner-changed PID received TERM or SIGKILL"
