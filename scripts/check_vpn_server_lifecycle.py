@@ -1525,12 +1525,9 @@ require('#include "xl2tpd_start_policy.h"' in vpn_client and
 ordered(client_restart,["vpn_server_lifecycle_lock_acquire()",
                         "restart_vpn_client_locked()",
                         "vpn_server_lifecycle_lock_release(lock_fd)"],"VPN client restart")
-ordered(client_restart_locked,["stop_vpn_client_force()",
-                               "if (stop_status != 0)",
-                               "stop_vpn_client_locked()",
-                               "if (stop_status != 0)",
-                               "start_vpn_client_locked()",
-                               "vpn_client_restore_shared_xl2tpd_locked("],"VPN client shared-daemon restart")
+require('vpn_client_restore_shared_xl2tpd_locked(\n\t\t\t"after incomplete VPN client teardown", 1)' in client_restart_locked and
+        'vpn_client_restart_restore_allows_server_listener(firewall_status)' in client_restart_locked,
+        "VPN client restart must retain server listener before firewall phase and gate final restore")
 client_stop=body(vpn_client,"stop_vpn_client(void)")
 client_stop_locked=body(vpn_client,"stop_vpn_client_locked(void)")
 client_force_stop=body(vpn_client,"stop_vpn_client_force(void)")
@@ -1687,10 +1684,12 @@ ordered(client_dependencies, [
 ], "VPN client shared xl2tpd dependency snapshot")
 client_shared_restore = body(vpn_client, "static int\nvpn_client_restore_shared_xl2tpd_locked(")
 ordered(client_shared_restore, [
+    "allow_server_listener != 0 && allow_server_listener != 1",
     "if (!xl2tpd_killed_vpnc)",
     "vpn_client_read_shared_xl2tpd_dependencies(",
     "vpn_client_restart_should_attempt_restore_shared_xl2tpd(",
-    "restore_status = safe_start_xl2tpd_locked();",
+    "restore_status = allow_server_listener ? safe_start_xl2tpd_locked() :",
+    "safe_start_xl2tpd_clients_locked();",
     "if (dependency_status != 0)",
     "return -1"
 ], "VPN client shared xl2tpd fail-safe restoration")
@@ -1739,8 +1738,12 @@ require("vpn_client_read_string_setting_checked" not in vpn_client and
 require("vpn_client_restart_should_attempt_restore_shared_xl2tpd" in
         (ROOT / "trunk/user/rc/src/vpn_client_restart_policy.h").read_text() and
         "test_client_shared_xl2tpd_restore_is_attempted_when_dependency_read_fails" in
+        (ROOT / "trunk/user/rc/src/tests/vpn_server_restart_policy.c").read_text() and
+        "vpn_client_restart_restore_allows_server_listener" in
+        (ROOT / "trunk/user/rc/src/vpn_client_restart_policy.h").read_text() and
+        "test_client_shared_restore_obeys_firewall_gate" in
         (ROOT / "trunk/user/rc/src/tests/vpn_server_restart_policy.c").read_text(),
-        "VPN client unknown-dependency restore policy regression missing")
+        "VPN client shared daemon firewall gate policy regression missing")
 
 wan_stop_lock=body(net_wan,"run_wan_stop_under_vpn_lifecycle_lock(int (*operation)(void), const char *name)")
 ordered(wan_stop_lock,["vpn_server_lifecycle_lock_acquire()",

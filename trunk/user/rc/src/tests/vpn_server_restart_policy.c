@@ -101,6 +101,15 @@ test_shared_daemon_restore_does_not_bypass_server_start_gate(void)
     assert(!vpn_server_restart_restore_allows_server_listener(EIO, EBUSY));
 }
 
+static void
+test_client_shared_restore_obeys_firewall_gate(void)
+{
+    assert(vpn_client_restart_restore_allows_server_listener(0));
+    assert(!vpn_client_restart_restore_allows_server_listener(EIO));
+    assert(!vpn_client_restart_restore_allows_server_listener(EPERM));
+    assert(!vpn_client_restart_restore_allows_server_listener(-1));
+}
+
 static int openvpn_step_order;
 static int openvpn_stop_status;
 static int openvpn_clear_status;
@@ -305,6 +314,7 @@ main(void)
     test_shared_xl2tpd_restore_is_attempted_when_dependency_read_fails();
     test_client_restart_restores_shared_xl2tpd_after_incomplete_stop();
     test_client_shared_xl2tpd_restore_is_attempted_when_dependency_read_fails();
+    test_client_shared_restore_obeys_firewall_gate();
     test_start_failure_is_returned();
     test_restore_failure_is_returned_when_start_succeeded();
     test_first_failure_survives_later_restore_and_unlock_errors();

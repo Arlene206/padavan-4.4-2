@@ -1196,12 +1196,16 @@ vpn_client_read_shared_xl2tpd_dependencies(int *wan_l2tp_enabled,
 }
 
 static int
-vpn_client_restore_shared_xl2tpd_locked(const char *phase)
+vpn_client_restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)
 {
 	int dependency_status, saved_errno = 0;
 	int wan_l2tp_enabled = 0, vpn_server_l2tp_enabled = 0;
 	int restore_status;
 
+	if (allow_server_listener != 0 && allow_server_listener != 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 	if (!xl2tpd_killed_vpnc)
 		return 0;
 
@@ -1216,7 +1220,9 @@ vpn_client_restore_shared_xl2tpd_locked(const char *phase)
 		return 0;
 
 	/* Unknown dependency state requires conservative daemon restoration. */
-	restore_status = safe_start_xl2tpd_locked();
+	/* A client restart must not bypass the shared VPN server firewall gate. */
+	restore_status = allow_server_listener ? safe_start_xl2tpd_locked() :
+		safe_start_xl2tpd_clients_locked();
 	if (restore_status < 0)
 		logmessage(VPNC_LOG_NAME,
 			   "cannot restore shared xl2tpd daemon %s (status=%d, errno=%d)",
@@ -1264,7 +1270,7 @@ restart_vpn_client_locked(void)
 		 * Restore on unreadable dependency state as well as active users.
 		 */
 		restore_status = vpn_client_restore_shared_xl2tpd_locked(
-			"after incomplete VPN client teardown");
+			"after incomplete VPN client teardown", 1);
 		if (restore_status < 0) {
 			int restore_errno = errno ? errno : EIO;
 			logmessage(VPNC_LOG_NAME,
@@ -1291,7 +1297,8 @@ restart_vpn_client_locked(void)
 
 	/* Recreate shared xl2tpd when dependencies are present or unreadable. */
 	restore_status = vpn_client_restore_shared_xl2tpd_locked(
-		"after VPN client restart");
+		"after VPN client restart",
+		vpn_client_restart_restore_allows_server_listener(firewall_status));
 	if (restore_status < 0 && start_status == 0) {
 		start_status = -1;
 		saved_errno = errno ? errno : EIO;
