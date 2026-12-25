@@ -166,7 +166,10 @@ jobs:
               body = detect_function_body(signature)
               for marker in markers:
                   assert marker in body, signature + ": " + marker
-          assert "dl_led_nvram_wan_error != 0" in detect_function_body("dl_handle_link_wan(void)")
+          wan_handler = detect_function_body("dl_handle_link_wan(void)")
+          assert "detect_link_wan_status_refresh_required(" in wan_handler
+          assert "dl_status_wan_old, dl_status_wan, dl_status_wan_nvram_old" in wan_handler
+          assert "dl_led_nvram_wan_error, dl_led_nvram_lan_error" in wan_handler
           assert "dl_led_nvram_lan_error != 0" in detect_function_body("dl_handle_link_lan(void)")
           assert "dl_led_nvram_wan_error != 0" in detect_function_body("dl_handle_link_wisp(void)")
           integer_reader = policy[policy.index("rc_led_nvram_read_int_status("):]
