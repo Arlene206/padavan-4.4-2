@@ -1597,7 +1597,7 @@ ss_lifecycle_lock_run()
 	fi
 }
 
-case "${1:-}" in
+case $1 in
 status)
 	if ss_service_presence; then exit 0; else ss_service_presence_status=$?; fi
 	case "$ss_service_presence_status" in
