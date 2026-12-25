@@ -1,3 +1,16 @@
+## 2026-12-25 — Bound late-child cleanup after failed SSH startup
+
+- SSHD startup recovery previously called `stop_sshd_unlocked()` once and immediately took one merged Dropbear/OpenSSH process snapshot. A detached child appearing after that ABSENT snapshot could survive launcher, readiness-wait, inventory, or timeout failure.
+- Added SSH-specific stop/scan/wait adapters and switched `sshd_start_failure_recover()` to `detached_daemon_start_rollback_with_grace_ops()`: three bounded one-second scans remain inside the existing SSH lifecycle lock; each newly observed RUNNING backend is stopped again; UNKNOWN/wait errors never confirm absence; the primary startup status and errno are preserved.
+- Extended `scripts/check_sshd_start_rollback.py` to require the bounded helper, all three adapters, their exact operations, and the grace count. The existing Process workflow's GNU89/Werror/ASan/UBSan detached-daemon regression already covers late appearance, stable absence, stubborn children, UNKNOWN scans and interrupted waits; the dedicated SSHD workflow runs its policy/lock regressions and this source contract.
+- Exact-main Actions for THIS COMMIT: pending after publication. Local host tests were not run in this environment. L1 source review completed; L2/L3/L4 remain unverified until the exact push checks and target build/hardware gates report results.
+
+## 2026-12-25 — Correct GPIO button rollback checker definition lookup
+
+- Product source commit `9892c801ca18f3f2d3a0dc6554cf879c3eef65b9` added bounded late-child cleanup to the GPIO button daemon. Exact-head run `51733733479` passed all four GNU89/ASan/UBSan policy binaries but failed its Python source contract because the checker matched a forward declaration of `gpio_btn_service_wait()` and parsed the next callback body.
+- Follow-up `85b7e47f117f47784fee525a8505eb052667792d` fixed the locator to start at the actual function definition. Its GPIO run `51734038748` was queued at the last poll and is superseded for exact-head validation by the current services.c commit, which also triggers the GPIO workflow.
+- The checker fix is test-only; the GPIO product source is unchanged in this commit. No GPIO target L3 or physical-router L4 is claimed.
+
 ## 2026-12-25 — Bound late Telnetd child cleanup after failed startup
 
 - BusyBox `telnetd` daemonizes before binding/listening. Its failure recovery used one `stop_telnetd_unlocked()` followed by one process scan. If the launcher returned or a readiness probe timed out before the detached listener became visible, that first stop found no process and the immediate scan could report ABSENT; a child becoming visible a moment later could survive the failed start.

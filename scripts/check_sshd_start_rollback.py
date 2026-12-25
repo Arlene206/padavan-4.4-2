@@ -69,12 +69,26 @@ assert "other_state == PROCESS_PRESENCE_ABSENT" in start_mode
 assert "test_process_name_selection_follows_enabled_mode" in test
 assert "test_start_is_idempotent_only_for_selected_backend" in test
 
-# Recovery is targeted at the selected SSH daemon and followed by a fresh scan.
-assert "stop_sshd_unlocked()" in recover
-assert "stop_sshd()" not in recover
-assert "sshd_process_presence(&scan_error)" in recover
+# Both SSH backends are stopped and re-scanned under the existing public
+# lifecycle lock. A bounded grace window catches detached children that
+# become visible after the first ABSENT snapshot.
+rollback_stop = body(services, "sshd_start_rollback_stop(void *context)")
+rollback_scan = body(services, "sshd_start_rollback_scan(void *context, int *scan_error)")
+rollback_wait = body(services, "sshd_start_rollback_wait(void *context, unsigned int seconds)")
+assert "detached_daemon_start_rollback_with_grace_ops(" in recover
+assert "sshd_start_rollback_stop" in recover
+assert "sshd_start_rollback_scan" in recover
+assert "sshd_start_rollback_wait" in recover
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in recover
+assert "3U" in recover
+assert "detached_daemon_start_rollback_with_ops(" not in recover
+assert "stop_sshd_unlocked()" not in recover
+assert "stop_sshd_unlocked()" in rollback_stop
+assert "sshd_process_presence(scan_error)" in rollback_scan
+assert "return service_wait_seconds(seconds);" in rollback_wait
 assert "sshd_failed_start_preserve_running_state(after_stop)" in recover
 assert "errno = failure_errno;" in recover
+assert "test_failed_start_rollback_reports_unconfirmed_absence" in test
 assert "sshd_start_postcondition" in policy
 assert "test_detached_start_requires_running_child" in test
 assert "test_failed_start_rollback_reports_unconfirmed_absence" in test

@@ -1714,19 +1714,48 @@ sshd_enabled_mode_read(int *sshd_mode)
 }
 
 static int
+sshd_start_rollback_stop(void *context)
+{
+	(void)context;
+	return stop_sshd_unlocked();
+}
+
+static enum process_presence
+sshd_start_rollback_scan(void *context, int *scan_error)
+{
+	(void)context;
+	return sshd_process_presence(scan_error);
+}
+
+static int
+sshd_start_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static int
 sshd_start_failure_recover(int failure_status, const char *phase)
 {
 	int failure_errno = errno > 0 ? errno : EIO;
-	int stop_status;
+	int stop_status = 0;
 	int scan_error = 0;
-	enum process_presence after_stop;
+	int rollback_status;
+	enum process_presence after_stop = PROCESS_PRESENCE_UNKNOWN;
 
 	/*
-	 * The launcher may have forked the daemon before reporting an error, and
-	 * a failed wait/procfs scan does not prove the listener is absent.
+	 * A selected backend may daemonize before its launcher/readiness path
+	 * fails. Keep the SSH lifecycle lock held while repeatedly checking for
+	 * a late child, stopping it by the existing process-identity path, and
+	 * confirming absence. Preserve the original startup failure.
 	 */
-	stop_status = stop_sshd_unlocked();
-	after_stop = sshd_process_presence(&scan_error);
+	if (failure_status == 0)
+		failure_status = -1;
+	rollback_status = detached_daemon_start_rollback_with_grace_ops(
+		failure_status, failure_errno, sshd_start_rollback_stop,
+		sshd_start_rollback_scan, sshd_start_rollback_wait, NULL,
+		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS, 3U, &stop_status,
+		&after_stop, &scan_error);
 	if (sshd_failed_start_preserve_running_state(after_stop)) {
 		logmessage(LOGNAME,
 			   "SSH daemon may remain active after %s startup failure (stop_status=%d, state=%d, scan_error=%d)",
@@ -1738,7 +1767,7 @@ sshd_start_failure_recover(int failure_status, const char *phase)
 	}
 
 	errno = failure_errno;
-	return failure_status;
+	return rollback_status;
 }
 
 static int
