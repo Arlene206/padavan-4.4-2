@@ -635,7 +635,7 @@ test_runtime_reset_snapshot_discards_begin_read_and_close_failures(void)
 	assert(snapshot.ipv6_type == 0);
 	assert(snapshot.address_static == 0);
 	assert(snapshot.dns_static == 0);
-	assert(snapshot.wan_addr6[0] == '\\0');
+	assert(snapshot.wan_addr6[0] == '\0');
 
 	init_fake_runtime_reset_6rd_manual(&fake);
 	fake.fail_key = "ip6_wan_gate";
