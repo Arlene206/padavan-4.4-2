@@ -16,6 +16,7 @@ mkdir -p "$TMP_DIR/bin" "$TMP_DIR/storage" "$TMP_DIR/ssl/certs"
 sed \
 	-e "s|/etc/storage|$TMP_DIR/storage|g" \
 	-e "s|/usr/bin|$TMP_DIR/bin|g" \
+	-e "s|/sbin/notify_frp|$TMP_DIR/bin/notify_frp|g" \
 	-e "s|/etc/ssl|$TMP_DIR/ssl|g" \
 	-e "s|/tmp/dnsmasq.dom|$TMP_DIR/dnsmasq.dom|g" \
 	"$SOURCE" > "$TMP_DIR/autostart.sh"
@@ -67,6 +68,11 @@ STUB
 cat > "$TMP_DIR/bin/frp.sh" <<'STUB'
 #!/bin/sh
 printf 'frp:%s\n' "$*" >> "$AUTOSTART_CALLS"
+exit "${FRP_STATUS:-0}"
+STUB
+cat > "$TMP_DIR/bin/notify_frp" <<'STUB'
+#!/bin/sh
+printf 'frp-notify\n' >> "$AUTOSTART_CALLS"
 exit "${FRP_STATUS:-0}"
 STUB
 cat > "$TMP_DIR/bin/shadowsocks.sh" <<'STUB'
@@ -147,8 +153,8 @@ grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || {
 	echo "DDNSTO start was not attempted after an earlier add-on failure" >&2
 	exit 1
 }
-grep -Fxq 'frp:start' "$AUTOSTART_CALLS" || {
-	echo "FRP start was not attempted after earlier add-on failures" >&2
+grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || {
+	echo "FRP PID1 notification was not attempted after earlier add-on failures" >&2
 	exit 1
 }
 grep -Fq 'AdGuardHome autostart failed (status=41)' "$AUTOSTART_LOG" || {
@@ -258,7 +264,7 @@ grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || {
 	echo "SmartDNS failure blocked independent DDNSTO startup" >&2
 	exit 1
 }
-grep -Fxq 'frp:start' "$AUTOSTART_CALLS" || {
+grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || {
 	echo "SmartDNS failure blocked independent FRP startup" >&2
 	exit 1
 }
@@ -322,7 +328,7 @@ grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || {
 	echo "missing AliDDNS CA bundle incorrectly blocked DDNSTO" >&2
 	exit 1
 }
-grep -Fxq 'frp:start' "$AUTOSTART_CALLS" || {
+grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || {
 	echo "missing AliDDNS CA bundle incorrectly blocked FRP" >&2
 	exit 1
 }
@@ -347,7 +353,7 @@ grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || {
 	echo "symlinked AliDDNS CA bundle incorrectly blocked DDNSTO" >&2
 	exit 1
 }
-grep -Fxq 'frp:start' "$AUTOSTART_CALLS" || {
+grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || {
 	echo "symlinked AliDDNS CA bundle incorrectly blocked FRP" >&2
 	exit 1
 }
@@ -391,7 +397,7 @@ export NVRAM_FAIL_KEY
 sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted on adg_enable read failure"
 if grep -Fxq 'adguardhome:start' "$AUTOSTART_CALLS"; then fail "AdGuardHome launched after NVRAM read failure"; fi
 grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || fail "AdGuardHome read failure blocked DDNSTO"
-grep -Fxq 'frp:start' "$AUTOSTART_CALLS" || fail "AdGuardHome read failure blocked FRP"
+grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || fail "AdGuardHome read failure blocked FRP"
 grep -Fq 'NVRAM read failed for adg_enable (status=9)' "$AUTOSTART_LOG" || fail "AdGuardHome NVRAM failure was not logged"
 
 : > "$AUTOSTART_LOG"
@@ -401,7 +407,7 @@ export NVRAM_FAIL_KEY
 sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted on ddnsto_enable read failure"
 if grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS"; then fail "DDNSTO launched after NVRAM read failure"; fi
 grep -Fxq 'adguardhome:start' "$AUTOSTART_CALLS" || fail "DDNSTO read failure blocked AdGuardHome"
-grep -Fxq 'frp:start' "$AUTOSTART_CALLS" || fail "DDNSTO read failure blocked FRP"
+grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || fail "DDNSTO read failure blocked FRP"
 grep -Fq 'NVRAM read failed for ddnsto_enable (status=9)' "$AUTOSTART_LOG" || fail "DDNSTO NVRAM failure was not logged"
 
 : > "$AUTOSTART_LOG"
@@ -409,7 +415,7 @@ grep -Fq 'NVRAM read failed for ddnsto_enable (status=9)' "$AUTOSTART_LOG" || fa
 NVRAM_FAIL_KEY=frpc_enable
 export NVRAM_FAIL_KEY
 sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart aborted on frpc_enable read failure"
-if grep -Fxq 'frp:start' "$AUTOSTART_CALLS"; then fail "FRP launched after NVRAM read failure"; fi
+if grep -Fxq 'frp-notify' "$AUTOSTART_CALLS"; then fail "FRP launched after NVRAM read failure"; fi
 grep -Fxq 'ddnsto:start' "$AUTOSTART_CALLS" || fail "FRP read failure blocked DDNSTO"
 grep -Fq 'NVRAM read failed for frpc_enable (status=9)' "$AUTOSTART_LOG" || fail "FRP NVRAM failure was not logged"
 grep -Fq 'FRP autostart failed (status=9)' "$AUTOSTART_LOG" || fail "FRP did not preserve NVRAM failure status"

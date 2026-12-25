@@ -1,3 +1,8 @@
+## 2026-12-25 — Update autostart regression for FRP PID1 notification
+
+- Process inventory/lifecycle run `51804368048` on `d3e346eef8be6ba6c40c7e68c4100389c18397cc` failed in `trunk/user/scripts/tests/autostart_optional_start_status.sh`: the fixture still expected `frp:start`, while boot now correctly calls `/sbin/notify_frp`. The `/sbin` path was neither sandboxed nor stubbed, so the test falsely reported that FRP had not been attempted.
+- Rewrote the notifier path to a sandbox executable, added a stub recording `frp-notify` while preserving the simulated FRP failure status, and updated independent-add-on/NVRAM failure assertions. Production code is unchanged; rerun the exact process-lifecycle regression.
+
 ## 2026-12-25 — Update FRP checker for status-returning protected start wrapper
 
 - Exact FRP lifecycle run `51804266664` on `68e4396c888cf4ed0893bdd6f91927db6358b5f4` passed shell syntax, watchdog notification, FRPS-only stop, process identity and lock regressions, then failed its source contract because `scripts/check_frp_lifecycle.py` still looked up `void start_frp(void)`. The FRPS authorization change intentionally changes this API to `int start_frp(void)` and requires a checked selector, firewall authorization and fail-closed FRPS-only stop.
