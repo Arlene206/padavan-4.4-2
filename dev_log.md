@@ -1,3 +1,9 @@
+## 2026-12-25 — Handoff checkpoint: xl2tpd framing boundary and modem follow-up
+
+- Source/test checkpoint: `f6daf1fce63f97d2925e6bf78088b6a4401caca1`; this documentation commit is a child and does not change production code.
+- Exact-head Actions observed at handoff: Process lifecycle inventory - f6daf1fce63f97d2925e6bf78088b6a4401caca1 success (run 51785827868); AI handoff documentation contract success (run 51785827894); VPN server lifecycle stability regression success (run 51785827840); NVRAM transaction boundary audit success (run 51785827913); XY-C1 Firmware Validation success (run 51785827900).
+- Next source task: trace modem local-control dial-number bounds and PPP options path construction, starting from `usb_modem.c` and its checker. Require actual caller and unit bounds; do not infer safety from small buffer truncation.
+
 ## 2026-12-25 — Correct exact-capacity trailing-comment test fixture
 
 - The exact-SHA VPN lifecycle run `51785611146` on `5651046e5767c05616e6ab0150e8a0e38ed17622` passed the preceding xl2tpd LNS, bounded-string and IPv4 range tests, but the new exact-capacity comment regression failed because its C fixture contained literal backslash-n characters (`\\\\n`) rather than line-feed escapes. The line reader correctly treated it as one oversized physical line.
