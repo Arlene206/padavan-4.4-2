@@ -130,9 +130,10 @@ type_copy = up.index("ipv6_type = startup_snapshot.ipv6_type;", snapshot_error)
 disabled = up.index("if (ipv6_type == IPV6_DISABLED)", type_copy)
 disabled_cleanup = up.index("return wan6_down(wan_ifname, unit);", disabled)
 stop = up.index("stop_dhcp6c(", disabled_cleanup)
-dhcp_start = up.index("start_dhcp6c_with_settings(", stop)
 sit_start = up.index("start_sit_tunnel_with_snapshot(", stop)
-assert snapshot_read < snapshot_error < type_copy < disabled < disabled_cleanup < stop < dhcp_start < sit_start
+native_branch = up.index("} else if (ipv6_type == IPV6_NATIVE_DHCP6)", sit_start)
+dhcp_start = up.index("start_dhcp6c_with_settings(", native_branch)
+assert snapshot_read < snapshot_error < type_copy < disabled < disabled_cleanup < stop < sit_start < native_branch < dhcp_start
 assert "startup_snapshot.wan_dhcp_enabled" in up
 assert "startup_snapshot.dns6_auto" in up
 assert "startup_snapshot.lan6_auto" in up
@@ -146,7 +147,7 @@ assert "privacy_enabled = startup_snapshot.privacy_enabled;" in up
 
 
 dhcp_start_helper = function_body(
-    wan6, "static int start_dhcp6c_with_settings("
+    wan6, "static int\nstart_dhcp6c_with_settings("
 )
 assert "wan6_dhcp_flags_validate(dhcp_flags, 3U)" in dhcp_start_helper
 assert "wan6_read_dhcp_integer_snapshot(" not in dhcp_start_helper

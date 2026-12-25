@@ -2526,7 +2526,8 @@ dhcp6c_start_failure_recover(int start_status, int start_errno,
 	return result;
 }
 
-static int start_dhcp6c_with_settings(
+static int
+start_dhcp6c_with_settings(
 	char *wan_ifname, int *client_started,
 	int wan6_dhcp, int dns6_auto, int lan6_auto)
 {
