@@ -2431,7 +2431,7 @@ ipv6up_main(int argc, char **argv)
 int
 ipv6down_main(int argc, char **argv)
 {
-	int unit, ppp_idx, ipv6_status;
+	int unit, ppp_idx, ipv6_status, resolver_status;
 	int callback_fd, callback_state;
 	char *ppp_ifname = safe_getenv("IFNAME");
 	char *ppp_linkname = safe_getenv("LINKNAME");
@@ -2456,7 +2456,9 @@ ipv6down_main(int argc, char **argv)
 
 	ipv6_status = wan6_down(ppp_ifname, unit);
 
-	refresh_resolvconf_nonfatal("PPP IPv6 down", 0);
+	/* Keep IPv6 teardown committed, but report resolver rebuild failures. */
+	resolver_status = refresh_resolvconf_nonfatal("PPP IPv6 down", 0);
+	ipv6_status = route_status_accumulate(ipv6_status, resolver_status);
 
 	if (ppp_wan_session_state_unlock(callback_fd) != 0)
 		return -1;

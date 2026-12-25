@@ -1,3 +1,9 @@
+## 2026-12-25 — Propagate PPP IPv6-down resolver refresh failures
+
+- `ipv6down_main()` previously called `wan6_down()` and then discarded the result of `refresh_resolvconf_nonfatal("PPP IPv6 down", 0)`. This could return success to the PPP callback after resolver publication or DNSMasq reload failed.
+- The callback now accumulates the resolver result after IPv6 teardown, preserving an earlier teardown error and still releasing the session lock before returning.
+- Extended the WAN route-status source contract to require teardown → resolver refresh → status accumulation → unlock → return ordering.
+
 ## 2026-12-25 — Repair PPP VPN DNS source contracts and restore workflow-size headroom
 
 - The PPP VPN up callback fix in `9554ecb` changed the resolver call from a discarded one-line expression to a captured `refresh_status` whose error is accumulated and logged. The VPN client source checker still expected the old one-line form; updated it to assert the ordered status propagation and diagnostic.

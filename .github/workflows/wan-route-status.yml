@@ -1857,6 +1857,16 @@ jobs:
           down_finish = ipdown.index("return route_status_finish(route_status, unlock_status);")
           assert down_teardown < down_restore < down_accumulate < down_unlock < down_finish
           assert "Disconnected but WAN route cleanup/restoration is incomplete" in ipdown
+
+          ipv6down = body(ppp, "ipv6down_main(int argc, char **argv)")
+          ipv6_down_teardown = ipv6down.index("ipv6_status = wan6_down(ppp_ifname, unit);")
+          ipv6_down_refresh = ipv6down.index('resolver_status = refresh_resolvconf_nonfatal("PPP IPv6 down", 0);')
+          ipv6_down_accumulate = ipv6down.index("ipv6_status = route_status_accumulate(ipv6_status, resolver_status);")
+          ipv6_down_unlock = ipv6down.index("if (ppp_wan_session_state_unlock(callback_fd) != 0)")
+          ipv6_down_return = ipv6down.index("return ipv6_status;", ipv6_down_unlock)
+          assert "int unit, ppp_idx, ipv6_status, resolver_status;" in ipv6down
+          assert ipv6_down_teardown < ipv6_down_refresh < ipv6_down_accumulate < ipv6_down_unlock < ipv6_down_return
+
           finish_status = body((rc / "route_status_policy.h").read_text(), "route_status_finish(")
           assert "return unlock_status ? unlock_status : operation_status;" in finish_status
           
