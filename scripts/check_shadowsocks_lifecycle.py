@@ -593,10 +593,13 @@ ordered(close, ["if kill_process; then", "command_status=$?",
                 'if "$SS_RULES" -f; then', "cgroups_cleanup",
                 "if ss_restart_dhcpd; then", 'return "$close_status"'],
         "preserve firewall/cgroup state until processes stop and propagate DNSMasq restart errors")
-require('ss_restart_dhcpd() {\n\t/sbin/restart_dhcpd' in script and
-        'ss_run_detect() {\n\t/usr/bin/detect.sh' in script and
-        'DNSMasq service restart after Shadowsocks shutdown failed' in close,
-        "shutdown must propagate DNSMasq and PPPoE-MWAN failures")
+restart_dhcpd = shell_function(script, "ss_restart_dhcpd")
+run_detect = shell_function(script, "ss_run_detect")
+require('/sbin/restart_dhcpd 9>&-' in restart_dhcpd and
+        '/usr/bin/detect.sh' in run_detect and
+        'DNSMasq service restart after Shadowsocks shutdown failed' in close and
+        'PPPoE-MWAN reconciliation after Shadowsocks shutdown failed' in close,
+        "shutdown must propagate DNSMasq and PPPoE-MWAN failures and close inherited lock FDs for the daemon restart")
 for action in ("stop)", "restart)", "reserver)"):
     start = script.index(action, script.index("case $1 in"))
     end = script.find(";;", start)
