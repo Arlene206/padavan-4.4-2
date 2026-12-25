@@ -1379,7 +1379,11 @@ jobs:
           assert "return dnsmasq_file_backup_discard_with_unlink(backup_path, unlink);" in dnsmasq_file_helper
           assert "dnsmasq_file_backup_discard" in dnsmasq_file_helper
           assert "dnsmasq_file_open_with_ops" in dnsmasq_file_helper
-          assert "while (status != 0 && errno == EINTR)" in dnsmasq_file_helper
+          assert "while (status != 0 && errno == EINTR)" not in dnsmasq_file_helper
+          assert "dnsmasq_file_fsync_with_retry" in dnsmasq_file_helper
+          assert "rc_io_retry_on_eintr(errno, &interruptions)" in dnsmasq_file_helper
+          retry_policy = (ROOT / "trunk/user/rc/src/rc_io_retry_policy.h").read_text()
+          assert "RC_IO_MAX_EINTR_RETRIES" in retry_policy
           assert "test_open_failure_retains_path_for_retry" in static_hosts_test
           assert "test_discard_retries_interrupted_unlink" in static_hosts_test
           assert "dnsmasq_file_backup_discard_with_unlink(stage, mock_discard_unlink) == -1" in static_hosts_test
