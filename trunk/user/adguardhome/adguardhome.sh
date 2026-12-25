@@ -965,11 +965,29 @@ adg_process_identity() {
   case "$adg_identity_start" in
     ''|*[!0-9]*) return 2 ;;
   esac
-  if [ -n "${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then
+  if [ -n "\${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then
     # The PID still exists but belongs to a different generation than the
     # candidate captured by the inventory pass.
     return 2
   fi
+
+  # The initial scan checks ownership, but stop/start signal paths also call
+  # this helper directly. Bind the identity to this launcher UID here and
+  # recheck it after executable, argv and generation validation.
+  adg_identity_expected_uid=$(id -u 2>/dev/null) || return 2
+  case "$adg_identity_expected_uid" in
+    ''|*[!0-9]*) return 2 ;;
+  esac
+  if adg_identity_uid=$(stat -c %u "$adg_identity_dir" 2>/dev/null); then
+    :
+  else
+    [ -d "$adg_identity_dir" ] && return 2
+    return 1
+  fi
+  case "$adg_identity_uid" in
+    ''|*[!0-9]*) return 2 ;;
+  esac
+  [ "$adg_identity_uid" = "$adg_identity_expected_uid" ] || return 2
 
   [ -L "$adg_identity_dir/exe" ] || return 2
   # BusyBox builds this firmware with STAT and %N enabled but no READLINK applet.
@@ -1009,6 +1027,19 @@ adg_process_identity() {
 
   adg_identity_recheck_start=$(adg_read_process_start_time "$adg_identity_pid") || return $?
   [ "$adg_identity_recheck_start" = "$adg_identity_start" ] || return 2
+
+  if adg_identity_final_uid=$(stat -c %u "$adg_identity_dir" 2>/dev/null); then
+    :
+  else
+    [ -d "$adg_identity_dir" ] && return 2
+    return 1
+  fi
+  case "$adg_identity_final_uid" in
+    ''|*[!0-9]*) return 2 ;;
+  esac
+  [ "$adg_identity_final_uid" = "$adg_identity_uid" ] &&
+    [ "$adg_identity_final_uid" = "$adg_identity_expected_uid" ] || return 2
+
   printf '%s\n' "$adg_identity_recheck_start"
 }
 

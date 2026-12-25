@@ -291,6 +291,8 @@ identity_recheck_cmdline = process_identity.rindex(
 identity_recheck_stat = process_identity.rindex(
     'adg_read_process_start_time "$adg_identity_pid"'
 )
+identity_initial_uid = process_identity.index('stat -c %u "$adg_identity_dir"')
+identity_recheck_uid = process_identity.rindex('stat -c %u "$adg_identity_dir"')
 require('adg_read_process_snapshot "$1"' in process_start_time and
         'set -- $adg_stat_summary' in process_start_time and
         '[ "$#" -eq 3 ] || return 2' in process_start_time and
@@ -300,9 +302,13 @@ require('adg_read_process_snapshot "$1"' in process_start_time and
         '[ -s "$adg_cmdline_dir/cmdline" ]' not in process_cmdline and
         process_identity.count('adg_read_process_start_time "$adg_identity_pid"') == 2 and
         process_identity.count("stat -c '%N'") == 2 and
+        process_identity.count('stat -c %u "$adg_identity_dir"') == 2 and
+        'adg_identity_expected_uid=$(id -u' in process_identity and
+        '[ "$adg_identity_uid" = "$adg_identity_expected_uid" ]' in process_identity and
+        '[ "$adg_identity_final_uid" = "$adg_identity_expected_uid" ]' in process_identity and
         process_identity.count('adg_process_cmdline_matches "$adg_identity_pid"') == 2 and
-        identity_initial_stat < identity_exe < identity_initial_cmdline <
-        identity_recheck_exe < identity_recheck_cmdline < identity_recheck_stat and
+        identity_initial_stat < identity_initial_uid < identity_exe < identity_initial_cmdline <
+        identity_recheck_exe < identity_recheck_cmdline < identity_recheck_stat < identity_recheck_uid and
         '[ "$adg_identity_recheck_start" = "$adg_identity_start" ]' in process_identity and
         "'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE'" in process_identity and
         "'$ADG_EXECUTABLE (deleted)'" in process_identity and
@@ -394,6 +400,8 @@ require('nvram get adg_enable' not in restart_body,
         "restart must not use an unchecked enable-state read")
 require("AdGuardHome stop signals only validated PID snapshots: PASS" in test and
         "wrong-exe" in test and "wrong-argv" in test and "bad-stat" in test and
+        "AdGuardHome pre-signal PID owner revalidation fails closed: PASS" in test and
+        "signal path sent TERM to a PID after its procfs owner changed" in test and
         "malformed AdGuardHome proc metadata was not UNKNOWN" in test and
         "'-TERM 12345' '-TERM 23456'" in test and
         "'-TERM 24680' '-9 13579'" in test,
@@ -517,6 +525,9 @@ for marker in (
     "sleep failure triggered SIGKILL",
     "nonzero TERM status overrode confirmed ABSENT",
     "stop reported success while AdGuardHome remained alive after SIGKILL",
+    "signal path sent TERM to a PID after its procfs owner changed",
+    "pre-signal identity did not recheck procfs ownership",
+    "owner-changed PID received TERM or SIGKILL",
     "failed stop did not restore the DNS firewall path",
     "UNKNOWN process identity changed DNS/firewall state before stopping",
     "UNKNOWN inventory changed DNS/firewall state before stop:",
@@ -540,6 +551,7 @@ for marker in (
     "lifecycle flock policy, serialization or stale-owner recovery failed",
     "AdGuardHome lifecycle lock stable inode, permissions and stale-owner recovery: PASS",
     "AdGuardHome lifecycle lock excludes concurrent transitions and releases after failed actions: PASS",
+    "AdGuardHome pre-signal PID owner revalidation fails closed: PASS",
     "restart did not keep stop and conditional start in a single locked action",
     "AdGuardHome restart is a single locked stop/start transaction: PASS",
 ):

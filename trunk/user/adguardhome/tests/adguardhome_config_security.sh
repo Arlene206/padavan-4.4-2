@@ -1242,6 +1242,54 @@ if ! stop_adg; then fail "multi-PID graceful stop failed"; fi
 TEST_ADG_PID_OUTPUT=24680
 export TEST_ADG_PID_OUTPUT
 
+# The PID can retain the same start_time, executable and argv while procfs
+# ownership changes after inventory. The final pre-signal identity check must
+# notice this and abort before TERM rather than treating the foreign task as
+# the managed daemon.
+(
+  TEST_ADG_UID_EXE_LOOKUPS=0
+  TEST_ADG_UID_SWAPPED=0
+  TEST_ADG_UID_RECHECKED=0
+  TEST_ADG_MODE=stuck
+  stat() {
+    if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%N" ] &&
+       [ "$3" = "$ADG_PROC_ROOT/24680/exe" ]; then
+      TEST_ADG_UID_EXE_LOOKUPS=$((TEST_ADG_UID_EXE_LOOKUPS + 1))
+      # Two complete process inventories perform eight executable samples;
+      # sample nine is the direct revalidation immediately before TERM.
+      [ "$TEST_ADG_UID_EXE_LOOKUPS" -ne 9 ] || TEST_ADG_UID_SWAPPED=1
+    fi
+    if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
+       [ "$3" = "$ADG_PROC_ROOT/24680" ] && [ "$TEST_ADG_UID_SWAPPED" = 1 ]; then
+      TEST_ADG_UID_RECHECKED=1
+      printf '65534\n'
+      return 0
+    fi
+    command stat "$@"
+  }
+  : > "$TEST_ADG_KILL_LOG"
+  : > "$TEST_ADG_PID_LOG"
+  : > "$TEST_ADG_SLEEP_LOG"
+  : > "$TEST_ADG_CLEANUP_LOG"
+  : > "$TEST_ADG_EFFECTS_LOG"
+  echo running > "$TEST_ADG_STATE"
+  if stop_adg; then
+    fail "signal path sent TERM to a PID after its procfs owner changed"
+  fi
+  [ "$TEST_ADG_UID_EXE_LOOKUPS" -ge 9 ] || fail "owner-race fixture did not reach the pre-signal identity check"
+  [ "$TEST_ADG_UID_SWAPPED" -eq 1 ] || fail "owner-race fixture did not replace the PID owner"
+  [ "$TEST_ADG_UID_RECHECKED" -eq 1 ] || fail "pre-signal identity did not recheck procfs ownership"
+  [ ! -s "$TEST_ADG_KILL_LOG" ] || fail "owner-changed PID received TERM or SIGKILL"
+  [ ! -s "$TEST_ADG_PID_LOG" ] || fail "owner-changed PID received a process signal"
+  [ ! -s "$TEST_ADG_SLEEP_LOG" ] || fail "UNKNOWN owner identity waited or escalated"
+  [ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns\nset_iptable')" ] ||
+    fail "owner-change refusal did not restore DNS/firewall state"
+  grep -Fqx change_dns "$TEST_ADG_EFFECTS_LOG" ||
+    fail "owner-change refusal did not restore the DNSMasq upstream"
+  rm -rf "$ADG_PROC_ROOT/24680"
+) || fail "pre-signal procfs owner revalidation regression failed"
+echo "AdGuardHome pre-signal PID owner revalidation fails closed: PASS"
+
 # UNKNOWN after TERM blocks SIGKILL escalation.
 : > "$TEST_ADG_EFFECTS_LOG"
 : > "$TEST_ADG_KILL_LOG"
