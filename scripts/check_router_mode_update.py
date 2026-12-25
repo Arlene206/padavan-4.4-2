@@ -109,7 +109,14 @@ branch_end = rc.index("else if (strcmp(entry->d_name, RCN_RESTART_FIREWALL) == 0
 branch = rc[branch_start:branch_end]
 assert "router_mode_status = update_router_mode()" in branch
 assert branch.index("if (router_mode_status == 0)") < branch.index("reload_nat_modules()")
-assert branch.index("if (router_mode_status == 0)") < branch.index("restart_firewall()")
+router_gate = branch.index("if (router_mode_status == 0)")
+firewall_apply = branch.index(
+    "firewall_status = restart_firewall_with_upnp_lifecycle_lock_status("
+)
+assert router_gate < branch.index("reload_nat_modules()") < firewall_apply
+assert "int firewall_rules_status = 0;" in branch
+assert "&firewall_rules_status" in branch
+assert "nat_module_status, firewall_rules_status" in branch
 assert "rc_notify_merge_action_result(action_result, router_mode_status)" in branch
 assert "rc_conntrack_flush_should_run(router_mode_status," in branch
 assert branch.index("rc_conntrack_flush_should_run(") < branch.index("flush_conntrack_table(NULL)")
