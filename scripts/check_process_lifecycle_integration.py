@@ -4483,7 +4483,7 @@ assert "sigismember(&after_mask, SIGCHLD)" in detached_exec_test
 assert "wait_for_child_signal(child, SIGKILL)" in detached_exec_test
 detached_read_body = detached_exec.split(
     "rc_detached_exec_read_error(int fd", 1
-)[1].split("static int\\nrc_detached_exec_block_sigchld", 1)[0]
+)[1].split("static int\nrc_detached_exec_block_sigchld", 1)[0]
 assert "if (count == 0)" in detached_read_body
 assert "if (completed != 0)" in detached_read_body
 assert "errno = EIO;" in detached_read_body
