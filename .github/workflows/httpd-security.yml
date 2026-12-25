@@ -6326,8 +6326,11 @@ jobs:
           assert array_items(init, "signals_fatal") == {
               "SIGILL", "SIGSEGV", "SIGABRT", "SIGFPE", "SIGBUS", "SIGSYS", "SIGTRAP"
           }
-          assert array_items(init, "signals_shutdown") == {"SIGPIPE", "SIGPWR", "SIGQUIT", "SIGTERM"}
+          assert array_items(init, "signals_shutdown") == {"SIGPWR", "SIGQUIT", "SIGTERM"}
           assert "sa.sa_handler = catch_sig_shutdown;" in setup
+          assert "pid1_signal_ignore_broken_pipe();" in setup
+          assert "pid1_signal_set_broken_pipe_action_with_ops(" in policy
+          assert "test_pid1_broken_pipe_disposition_is_scoped" in pid1_test
           setup_compact = "".join(setup.split())
           for token in (
               "init_signal_install_status(first_status,signals_fatal[i],&sa)",
@@ -6382,6 +6385,7 @@ jobs:
           assert "pid1_signal_install_action(sigaction,signals_shutdown[i],&sa)" in reset_compact
           assert "pid1_signal_install_action(sigaction,signals_fatal[i],&sa)" in reset_compact
           assert "pid1_signal_update_mask(sigprocmask,SIG_UNBLOCK,&set,NULL)" in reset_compact
+          assert "pid1_signal_reset_broken_pipe();" in reset_body
           assert "if(sigemptyset(&sa.sa_mask)<0)" in reset_compact
           assert "if(sigfillset(&set)<0)" in reset_compact
           shell = body(init, "run_shell(int timeout, int nowait)")
