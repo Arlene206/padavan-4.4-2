@@ -376,7 +376,7 @@ reset; /bin/rmdir "$SYS_NET/ppp0" "$SYS_NET/ppp1"; run
 [ ! -s "$ROUTES" ] || fail "all-down reconciliation retained a private route table"
 ! grep -Eq '^ip[[:space:]]+route[[:space:]]+replace([[:space:]]|$)' "$LOG" || fail 'empty main default route replacement was attempted'
 ! grep -Eq '^iptables[[:space:]].*[[:space:]]-A([[:space:]]|$)' "$LOG" || fail 'firewall selectors were published without an active peer'
-grep -Fq $'ip\\troute\\tflush\\tcache' "$LOG" || fail 'route cache was not refreshed after all-down cleanup'
+grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail 'route cache was not refreshed after all-down cleanup'
 echo 'PPPoE-MWAN leaves the independent main default untouched when no PPP peers are active: PASS'
 
 # Static-client selections may only target a peer whose route and fwmark
@@ -387,5 +387,5 @@ grep -Fxq '21 210' "$RULES" || fail 'active PPP0 selector was not installed'
 ! grep -Fxq '22 220' "$RULES" || fail 'unavailable PPP1 selector was installed'
 grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'active PPP0 route table was not installed'
 ! grep -Eq '^220[[:space:]]' "$ROUTES" || fail 'unavailable PPP1 route table was installed'
-! grep -Fq $'--set-mark\\t22' "$LOG" || fail 'static client was marked for a peer without a route'
+! grep -Fq $'--set-mark\t22' "$LOG" || fail 'static client was marked for a peer without a route'
 echo 'PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS'
