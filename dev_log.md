@@ -1,3 +1,9 @@
+## 2026-12-25 — Cover RC applet packaging in the FRP pull-request workflow filter
+
+- Exact FRP lifecycle run `51803912851` on `5ed5897c54c185d99d3c04d928bfbb1d59064e8b` passed shell syntax, archive extraction, async startup, watchdog notification, role-scoped stop and process-identity regressions, then failed the final source contract: `trunk/user/rc/Makefile` was present once in the push path filter but absent from the pull_request path filter.
+- Added the missing pull_request filter entry. The checker continues to require exactly one occurrence in each event filter, ensuring the installed `notify_frp` RC applet packaging path is covered for both pushes and PRs.
+- This is workflow/test-coverage alignment only; exact-head FRP Actions must validate this change.
+
 ## 2026-12-25 — Fix Python comment syntax in the RC lifecycle regression
 
 - Review of commit `5ed5897c54c185d99d3c04d928bfbb1d59064e8b` caught that the new protected-listener declaration-order assertion had been appended to a Python checker with a C-style block comment. The production prototype-order change is valid, but that comment would make the checker fail to parse.

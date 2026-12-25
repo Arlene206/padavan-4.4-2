@@ -58,6 +58,7 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/Makefile"
       - "trunk/user/httpd/src/variables.c"
       - "trunk/user/httpd/src/web_ex.c"
       - "trunk/user/httpd/src/httpd_script_policy.h"
