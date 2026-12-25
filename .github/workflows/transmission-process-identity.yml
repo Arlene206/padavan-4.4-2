@@ -19,6 +19,8 @@ on:
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/transmission/tests/stop_pid_snapshot.sh"
       - "trunk/user/transmission/tests/reload_status.sh"
+      - "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
+      - "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
 
 permissions:
   contents: read

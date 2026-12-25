@@ -19,6 +19,8 @@ on:
       - "trunk/configs/boards/busybox.config"
       - "trunk/user/aria2/tests/aria2_process_identity.sh"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
+      - "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
 
 permissions:
   contents: read
