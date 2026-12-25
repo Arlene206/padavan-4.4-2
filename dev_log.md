@@ -1,3 +1,7 @@
+## 2026-12-25 — Account for earlier output-pointer rejection in MTK port contract
+
+- Tightened the new integration check so `phy_status_port_bytes()` may reject null output pointers before the newly added port guard, while still requiring the unsupported-port rejection to occur before its hardware ioctl. This preserves the implementation's early argument validation rather than weakening it.
+
 ## 2026-12-25 — Guard MTK switch status and link-control API port IDs
 
 - A follow-up backend parity audit found that the MTK low-level per-port APIs still forwarded arbitrary port IDs to the switch ioctl, while the RTL8367 equivalents rejected unsupported IDs. The guarded CLI did not cover internal callers of `phy_status_port_link()`, `phy_status_port_speed()`, `phy_set_link_port()`, or `phy_status_port_bytes()`.

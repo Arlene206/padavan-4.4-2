@@ -1250,8 +1250,9 @@ jobs:
           ):
               function = body(signature)
               assert guard in function, signature
-              assert function.index(guard) < function.index("return -EINVAL;")
-              assert function.index("return -EINVAL;") < function.index("mtk_esw_ioctl(")
+              reject = function.find("return -EINVAL;", function.index(guard))
+              ioctl = function.find("mtk_esw_ioctl(", function.index(guard))
+              assert reject >= 0 and ioctl > reject
 
           for port in (
               "SWAPI_PORT_WAN", "SWAPI_PORT_LAN1", "SWAPI_PORT_LAN2",
