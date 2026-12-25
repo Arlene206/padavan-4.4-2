@@ -386,7 +386,7 @@ grep -Fxq '21 210' "$RULES" || fail 'active PPP0 selector was not installed'
 ! grep -Fxq '22 220' "$RULES" || fail 'unavailable PPP1 selector was installed'
 grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'active PPP0 route table was not installed'
 ! grep -Eq '^220[[:space:]]' "$ROUTES" || fail 'unavailable PPP1 route table was installed'
-! grep -Fq -- \t22' "$LOG" || fail 'static client was marked for a peer without a route'--set-mark\t22' "$LOG" || fail 'static client was marked for a peer without a route'
+! grep -Fq -- $'--set-mark\t22' "$LOG" || fail 'static client was marked for a peer without a route'
 echo 'PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS'
 
 # Sparse active peer indexes must still get dense firewall classifier buckets.

@@ -1,3 +1,8 @@
+## 2026-12-25 — Normalize negative grep for static PPP peer mark
+
+- The follow-up fixture commit `1fd8b9ab5b4d20176264914ac50204a9134609fb` correctly changed the sparse-peer route expectation to ppp0+ppp2, but its in-line string replacement malformed the pre-existing negative grep expression. Rewrote that one test line as a complete shell command using `grep -Fq --` so the leading `--set-mark` pattern is handled as data, not an option.
+- Exact-head PPPoE/WAN/DHCP runs must verify the corrected fixture; no runtime PASS claimed here.
+
 ## 2026-12-25 — Correct sparse PPPoE-MWAN route fixture and grep option handling
 
 - Exact run `51797451950` (PPPoE lifecycle), `51797452064` (WAN route), and `51797451996` (WAN DHCP callback), all on `380b428c7c321b00cdf5db7280484e9efdeb04c6`, advanced beyond the previous shell syntax and /16-prefix failures, then failed the newly inserted multipath assertion. The assertion was located in the sparse-peer test (`PPP_NUM=3`, ppp1 absent, ppp0 and ppp2 active) but incorrectly expected the normal ppp0/ppp1 route. Updated it to expect ppp0 and ppp2 with the fixture's real ppp2 address. Also fixed a preexisting negative grep whose pattern began with `--set-mark` and was parsed as a grep option, causing a false PASS.
