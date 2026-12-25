@@ -472,7 +472,7 @@ run_service_end = helper.index("\n}", run_service_start)
 run_service_policy = helper[run_service_start:run_service_end]
 require("S??aria2|S??transmission|K95aria2|K95transmission" in run_service_policy,
         "managed S/K daemon hooks must inherit the verified global lock")
-require('"/proc/$/fd/9"' not in lock_test and '"/proc/$/fd/9"' not in lock_test,
+require('"/proc/$/fd/9"' not in lock_test and '"/proc/$$/fd/9"' not in lock_test,
         "lock descriptor fixture must inspect the current process fd table")
 for controller_source, launch_anchor in (
     (aria_controller, '-- start-stop-daemon "$@"'),
