@@ -809,6 +809,7 @@ require("rc_wan_nvram_set_required_params(\n\t\t\tppp_option_params," in reset,
 for case in (
     "test_ppp_username_and_password_stage_as_one_transaction",
     "test_ppp_password_stage_failure_rolls_back_username",
+    "test_ppp_failed_password_stage_restores_absent_username",
 ):
     require(case in wan_nvram_test and case + "();" in wan_nvram_test,
             f"PPP credential tuple regression missing: {case}")

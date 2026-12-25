@@ -2837,6 +2837,7 @@ test_wan_ip4_lookup_status_preserves_backend_errors(void)
 struct fake_auth_param_stage {
 	char names[10][32];
 	char values[10][128];
+	int present[10];
 	char cache[128];
 	int active;
 	int reads;
@@ -2874,6 +2875,8 @@ fake_auth_stage_init(struct fake_auth_param_stage *fake)
 	snprintf(fake->values[7], sizeof(fake->values[7]), "%s", "new-ppp-secret");
 	snprintf(fake->values[8], sizeof(fake->values[8]), "%s", "old-ppp-user");
 	snprintf(fake->values[9], sizeof(fake->values[9]), "%s", "old-ppp-secret");
+	for (i = 0; i < 10; ++i)
+		fake->present[i] = 1;
 	fake->fail_read_at = -1;
 	fake->fail_write_at = -1;
 	fake->fail_rollback_at = -1;
@@ -2906,6 +2909,10 @@ fake_auth_stage_get(void *opaque, const char *name, char **value)
 	}
 	for (i = 0; i < 10; ++i) {
 		if (strcmp(fake->names[i], name) == 0) {
+			if (!fake->present[i]) {
+				*value = NULL;
+				return 0;
+			}
 			snprintf(fake->cache, sizeof(fake->cache), "%s", fake->values[i]);
 			*value = fake->cache;
 			return 1;
@@ -2929,8 +2936,14 @@ fake_auth_stage_set(void *opaque, const char *name, const char *value,
 	}
 	for (i = 0; i < 10; ++i) {
 		if (strcmp(fake->names[i], name) == 0) {
-			snprintf(fake->values[i], sizeof(fake->values[i]), "%s",
-				 value ? value : "");
+			if (!value) {
+				fake->values[i][0] = '\0';
+				fake->present[i] = 0;
+			} else {
+				snprintf(fake->values[i], sizeof(fake->values[i]),
+					 "%s", value);
+				fake->present[i] = 1;
+			}
 			return 0;
 		}
 	}
@@ -3097,6 +3110,26 @@ test_ppp_username_and_password_stage_as_one_transaction(void)
 }
 
 static void
+test_ppp_failed_password_stage_restores_absent_username(void)
+{
+	struct fake_auth_param_stage fake;
+
+	fake_auth_stage_init(&fake);
+	/* The previous unit had no username key; rollback must unset it again. */
+	fake.present[8] = 0;
+	fake.values[8][0] = '\0';
+	fake.fail_write_at = 1;
+
+	assert(run_fake_ppp_credential_stage(&fake) == ENOSPC);
+	assert(fake.present[8] == 0);
+	assert(fake.values[8][0] == '\0');
+	assert(fake.present[9] == 1);
+	assert(strcmp(fake.values[9], "old-ppp-secret") == 0);
+	assert(fake.writes == 4);
+	assert(fake.begins == 1 && fake.ends == 1 && !fake.active);
+}
+
+static void
 test_ppp_password_stage_failure_rolls_back_username(void)
 {
 	struct fake_auth_param_stage fake;
@@ -3219,6 +3252,7 @@ main(void)
 	test_dhcp6c_hwaddr_snapshot_fails_closed_on_transaction_close_error();
 	test_ppp_username_and_password_stage_as_one_transaction();
 	test_ppp_password_stage_failure_rolls_back_username();
+	test_ppp_failed_password_stage_restores_absent_username();
 	test_auth_param_group_stages_all_credentials_under_one_transaction();
 	test_auth_param_group_write_failure_rolls_back_attempted_targets();
 	test_auth_param_group_read_failure_prevents_writes();
