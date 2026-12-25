@@ -71,10 +71,10 @@ Latest production changes on main:
 
 Exact-head CI snapshot:
 - PPP C-source SHA `64b75c14610aadd6b00e61d90b49a3f4ae4004cc`: XY-C1 Build, TRX verification and artifact upload completed SUCCESS.
-- RADIUS source SHA `ad2236087c3ca00826348c713d420df9917cce22` initially made the signal-driven `Handle_usr1()` reload transactional; successive checker updates corrected stale direct-call and count assumptions.
-- Commit `244b7d285e1412d4962629e69b74206be1e05688` additionally fixes the driver-internal `DOT1X_RELOAD_CONFIG` path in `Handle_reload_config()`, which is called by `Handle_read()`. Both live entry points now call `auth_reload_configuration()`. Its exact umbrella Actions run `51863924179` passed all GNU89/Werror/ASan/UBSan C regressions, then failed only in source-contract extraction because the new prototype appeared before the real wrapper definition. This commit switches the checker to the last marker occurrence.
-- Exact XY-C1 run for `244b7d2`: `51863924028`, job `160345055563`; at last poll dependency setup was running, Build pending, TRX/artifact pending. A full exact-SHA build is required for L3.
-- The current checker-only change needs exact-head 802.1X CI. L4 physical-router validation remains NOT VERIFIED.
+- RADIUS source SHA `ad2236087c3ca00826348c713d420df9917cce22` added transactional reload for signal-driven `Handle_usr1()`; source and unit tests were green but successive checker-only follow-ups discovered and corrected stale assumptions.
+- Source SHA `244b7d285e1412d4962629e69b74206be1e05688` also routes the driver-originated `DOT1X_RELOAD_CONFIG` dispatch in `Handle_reload_config()` through the same rollback helper. Both live callers now have source contracts.
+- Exact 802.1X run `51864100413` on checker SHA `863d3e88699943b26e80e3e6ad7605e6cc2ef275` passed the full GNU89/Werror/ASan/UBSan unit suite and earlier source contracts, then failed only at the obsolete global `Radius_client_clear(rtapd)` count assertion. This commit removes that brittle count; both handlers and the callback adapter are asserted directly.
+- XY-C1 run `51863924028` on source SHA `244b7d2`, job `160345055563`, was still in `Build XY-C1` at last poll; TRX/artifact pending. A result on the earlier PPP-only SHA does not validate the RADIUS change. L3 remains NOT VERIFIED; L4 remains NOT VERIFIED.
 
 
 ## Exact-SHA verification
@@ -156,10 +156,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Check exact push Actions for this main SHA; the 802.1X workflow must pass all unit tests and its source contract after the definition-anchor update.
-2. Continue XY-C1 run `51863924028` for source SHA `244b7d2`; require Build + TRX + artifact to all PASS on that exact SHA. Inspect the first MIPS build error if not.
-3. Once the two live RADIUS reload paths and production build are green, continue another independent P1 lifecycle defect with a reproducible source path and regression.
-4. L3 needs Build + TRX + artifact on one SHA; L4 remains NOT VERIFIED until physical-router testing is recorded.
+1. Check the exact push Actions for this main SHA. The 802.1X workflow must pass the full regression suite and complete all source contracts without the removed global call-count assumption.
+2. Continue XY-C1 run `51863924028` for production source SHA `244b7d2`; require Build, TRX verification and artifact upload PASS on that exact SHA. Investigate the first compiler or TRX failure if necessary.
+3. Once both 802.1X reload entry points pass exact-head CI and the production build, move on to a different caller-backed P1 RC/PID 1 startup-result propagation task.
+4. L3 requires Build + TRX + artifact on one SHA; L4 remains NOT VERIFIED until physical-router testing is recorded.
 
 
 ## Mandatory handoff checkpoint

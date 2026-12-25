@@ -1,3 +1,9 @@
+## 2026-12-26 — Remove obsolete global RADIUS teardown call-count assertion
+
+- Exact Actions for checker follow-up `863d3e88699943b26e80e3e6ad7605e6cc2ef275`: all GNU89/Werror/ASan/UBSan tests passed, and the source checker passed its deferred-signal/FD_SET and RADIUS UDP prefix contracts. It then failed only on a leftover global count assertion requiring exactly three direct `Radius_client_clear(rtapd)` occurrences.
+- The second live reload path is now transactional too: direct RADIUS teardown in both handlers is delegated to the typed callback; on current source there is one unrelated direct legacy call plus one adapter call using `Radius_client_clear((rtapd *)context)`. The checker already inspects both reload bodies to prohibit direct lifecycle calls, and verifies the adapter itself contains the RADIUS clear. The global count has no additional coverage value and is brittle to call-site refactors, so removed it rather than replacing it with another magic count.
+- Exact XY-C1 run for source commit `244b7d285e1412d4962629e69b74206be1e05688`, `51863924028`, remained in Build XY-C1 at the last poll; TRX and artifact upload pending. That source includes both transactional reload entry points and requires a fresh full build. L3 remains NOT VERIFIED for this RADIUS source; L4 remains NOT VERIFIED.
+
 ## 2026-12-26 — Anchor 802.1X reload contract to the function definition, not its prototype
 
 - Exact 802.1X Actions on source/checker commit `244b7d285e1412d4962629e69b74206be1e05688` passed the complete GNU89/Werror/ASan/UBSan regression suite, including the new transactional RADIUS reload test, then failed in the source checker at `auth_config_reload_with_rollback(` not found in `reload_wrapper`.
