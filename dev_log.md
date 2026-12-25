@@ -1,3 +1,10 @@
+## 2026-12-25 — Escalate XUPnPD UI restarts after bounded SIGTERM grace
+
+- Caller-backed review found that `lua_core_restart()` sent SIGTERM, waited five seconds for the exact PID/start-time generation, then exited even if the daemon was still alive. A daemon that ignores SIGTERM could therefore leave the UI restart request accepted but never restart the service.
+- Added a generation-aware signal gate: SIGTERM and the bounded SIGKILL escalation both re-read the PID file and `/proc/<pid>/stat`; a missing PID file is tolerated only while the exact original /proc generation remains live. Reused PIDs, replacement PID files, unreadable state and UNKNOWN procfs state fail closed. After SIGKILL, the helper waits a second bounded five-second interval and restarts only after confirmed disappearance.
+- Added policy regression coverage for exact/missing/replaced/unreadable PID-file states and reused/UNKNOWN generations. Extended the source contract to pin the SIGTERM → wait → SIGKILL → wait ordering. The xupnpd restart workflow and XY-C1 path filter already cover these source/test inputs.
+- No local checkout was available for a host compile in this session. Exact-head XUPnPD ASan/UBSan/source-contract and XY-C1 Build/TRX/artifact results are pending; physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Clarify source-head versus handoff-only main tip
 
 - The previous checkpoint records `5963852ed2b9776f6466a726ec1972cfacf3cf30` as the source head, and then creates a documentation-only commit to update `SESSION_HANDOFF.md` and `dev_log.md`. Clarified that distinction so the next developer resolves the live `main` ref rather than mistaking the pre-handoff source parent for the current tip.

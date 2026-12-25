@@ -29,6 +29,9 @@ generation = body(source, "static int lua_core_pid_generation_state(")
 touchpid = body(source, "static int lua_core_touchpid(")
 stale = body(source, "static void lua_core_restart_if_stale(")
 restart = body(source, "static int lua_core_restart(")
+restart_generation = body(source, "static int lua_core_restart_generation_state(")
+signal_generation = body(source, "static int lua_core_restart_signal_generation(")
+wait_generation = body(source, "static int lua_core_wait_for_generation_exit(")
 
 assert "INT_MAX" in pid_parser and "contents[position] >= '0'" in pid_parser
 assert "contents[position] == '\\n'" in pid_parser
@@ -52,7 +55,7 @@ assert "current_start_time == expected_start_time" in generation
 assert "return 0;" in generation and "return 2;" in generation
 assert "lua_core_read_proc_start_time(getpid(),&start_time)" in touchpid
 assert "O_EXCL|O_NOFOLLOW|O_CLOEXEC" in touchpid
-assert source.count("lua_core_readpidfile(") == 7
+assert source.count("lua_core_readpidfile(") == 6
 assert "contents_length = snprintf(contents,sizeof(contents),\"%ld %llu\\n\"" in touchpid
 assert "if(saved_error)" in touchpid and "unlink(s);" in touchpid
 assert "pidfile_start_time == expected_start_time" in policy
@@ -63,10 +66,24 @@ assert "caller_parent_pid,file_pid" in restart
 assert "file_start_time == main_start_time" in restart
 assert "lua_core_read_proc_start_time(file_pid,&main_start_time)" in restart
 assert "main_pid = file_pid;" in restart
-assert "current_start_time != main_start_time" in restart
 assert "_exit(0);" in restart
 assert "exit(0);" not in restart.replace("_exit(0);", "")
-assert "kill(main_pid,SIGTERM)" in restart
+assert "lua_core_restart_signal_generation(" in restart
+assert "SIGTERM" in restart and "SIGKILL" in restart
+assert "kill(main_pid,SIGTERM)" not in restart
+assert "xupnpd_restart_signal_allowed(" in restart_generation
+assert "lua_core_readpidfile(" in restart_generation
+assert "lua_core_pid_generation_state(" in restart_generation
+assert "errno == ESRCH" in signal_generation
+assert "kill(expected_pid,signal_number)" in signal_generation
+assert "lua_core_restart_generation_state(" in signal_generation
+assert "sleep(1)" in wait_generation
+assert "lua_core_restart_generation_state(" in wait_generation
+term_signal = restart.index("lua_core_restart_signal_generation(")
+term_wait = restart.index("lua_core_wait_for_generation_exit(")
+kill_signal = restart.index("SIGKILL)")
+kill_wait = restart.rindex("lua_core_wait_for_generation_exit(")
+assert term_signal < term_wait < kill_signal < kill_wait
 assert "(void)system(cmd)" not in restart
 
 assert "xupnpd_stale_restart_decide(" in stale
@@ -80,6 +97,7 @@ assert "test_pidfile_identity_parser" in tests
 assert "test_proc_stat_start_time_parser" in tests
 assert "test_stale_restart_decision_requires_exact_generation" in tests
 assert "test_restart_caller_matches_pidfile" in tests
+assert "test_restart_signal_requires_same_generation" in tests
 assert "direct child forked by process_http()" in tests
 assert "expected_start_time + 1ULL" in tests
 assert "XUPNPD_STALE_RESTART_WITH_MISSING_PIDFILE" in tests

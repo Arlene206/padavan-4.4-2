@@ -224,4 +224,21 @@ xupnpd_stale_restart_decide(int generation_state, pid_t pidfile_pid,
     return XUPNPD_STALE_RESTART_NONE;
 }
 
+
+/*
+ * A signal is safe only for the exact live /proc generation. The PID file
+ * may already have been unlinked by the daemon while it completes shutdown;
+ * in that case the independently verified start time remains authoritative.
+ */
+static inline int
+xupnpd_restart_signal_allowed(int generation_state, int pidfile_status,
+                              int pidfile_matches)
+{
+    if (generation_state != 1)
+        return 0;
+    if (pidfile_status == 0)
+        return pidfile_matches != 0;
+    return pidfile_status == ENOENT;
+}
+
 #endif /* XUPNPD_RESTART_PIDFILE_POLICY_H */

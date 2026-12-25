@@ -150,11 +150,28 @@ static void test_restart_caller_matches_pidfile(void)
     assert(!xupnpd_restart_caller_matches_pidfile(5151, 4242, 1));
 }
 
+
+static void test_restart_signal_requires_same_generation(void)
+{
+    assert(xupnpd_restart_signal_allowed(1, 0, 1));
+    /* A daemon may unlink its PID file before its process exits. */
+    assert(xupnpd_restart_signal_allowed(1, ENOENT, 0));
+
+    /* A new PID-file owner, an unreadable file or unknown /proc is never signalled. */
+    assert(!xupnpd_restart_signal_allowed(1, 0, 0));
+    assert(!xupnpd_restart_signal_allowed(1, EACCES, 1));
+    assert(!xupnpd_restart_signal_allowed(0, 0, 1));
+    assert(!xupnpd_restart_signal_allowed(2, 0, 1));
+    assert(!xupnpd_restart_signal_allowed(-1, 0, 1));
+    assert(!xupnpd_restart_signal_allowed(1, EIO, 0));
+}
+
 int main(void)
 {
     test_pidfile_identity_parser();
     test_proc_stat_start_time_parser();
     test_stale_restart_decision_requires_exact_generation();
     test_restart_caller_matches_pidfile();
+    test_restart_signal_requires_same_generation();
     return 0;
 }

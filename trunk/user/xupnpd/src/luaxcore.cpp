@@ -2401,6 +2401,82 @@ static int lua_core_readpidfile(const char* path,pid_t *pid,
     return xupnpd_parse_pidfile_identity(contents,length,pid,start_time);
 }
 
+
+/*
+ * Permit a signal only while /proc still identifies the original generation.
+ * A temporarily absent pidfile is acceptable during shutdown, but a new or
+ * unreadable pidfile must never authorize signaling a numeric PID.
+ */
+static int lua_core_restart_generation_state(const char *pidfile,pid_t expected_pid,
+                                             unsigned long long expected_start_time)
+{
+    pid_t file_pid = -1;
+    unsigned long long file_start_time = 0;
+    int read_status = lua_core_readpidfile(
+        pidfile,&file_pid,&file_start_time);
+    int pidfile_status = read_status == 0 ? 0 : (errno ? errno : EIO);
+    int pidfile_matches = read_status == 0 &&
+        file_pid == expected_pid && file_start_time == expected_start_time;
+    int generation_status = lua_core_pid_generation_state(
+        expected_pid,expected_start_time);
+
+    if(generation_status == 0)
+        return 0;
+    if(!xupnpd_restart_signal_allowed(
+           generation_status,pidfile_status,pidfile_matches))
+    {
+        if(generation_status == 2)
+            errno = EAGAIN;
+        else if(generation_status == 1)
+            errno = pidfile_status != 0 && pidfile_status != ENOENT ?
+                pidfile_status : EAGAIN;
+        else if(errno == 0)
+            errno = pidfile_status != 0 && pidfile_status != ENOENT ?
+                pidfile_status : EIO;
+        return -1;
+    }
+    return 1;
+}
+
+static int lua_core_restart_signal_generation(const char *pidfile,pid_t expected_pid,
+                                               unsigned long long expected_start_time,
+                                               int signal_number)
+{
+    int state = lua_core_restart_generation_state(
+        pidfile,expected_pid,expected_start_time);
+
+    if(state != 1)
+        return state;
+    if(kill(expected_pid,signal_number) == 0)
+        return 1;
+    if(errno == ESRCH)
+    {
+        errno = 0;
+        return 0;
+    }
+    return -1;
+}
+
+/* Return 0 when gone, 1 while the same generation remains, -1 if unverified. */
+static int lua_core_wait_for_generation_exit(const char *pidfile,pid_t expected_pid,
+                                             unsigned long long expected_start_time,
+                                             unsigned int attempts)
+{
+    unsigned int attempt;
+
+    for(attempt = 0; attempt < attempts; attempt++)
+    {
+        int state = lua_core_restart_generation_state(
+            pidfile,expected_pid,expected_start_time);
+
+        if(state != 1)
+            return state;
+        sleep(1);
+    }
+    return lua_core_restart_generation_state(
+        pidfile,expected_pid,expected_start_time);
+}
+
 /* Run the replacement only after the original generation has disappeared. */
 static void lua_core_restart_if_stale(const char *pidfile,pid_t expected_pid,
                                       unsigned long long expected_start_time,
@@ -2480,9 +2556,7 @@ static int lua_core_restart(lua_State* L)
 
             if(pid == 0)
             {
-                int identity_status;
-                pid_t current_pid = -1;
-                unsigned long long current_start_time = 0;
+                int restart_status;
 
                 if(core::http_client_fp)
                     close(fileno(core::http_client_fp));
@@ -2502,69 +2576,49 @@ static int lua_core_restart(lua_State* L)
 
                 sleep(1);
 
-                if(lua_core_readpidfile(pidfile,&current_pid,&current_start_time) != 0)
+                restart_status = lua_core_restart_signal_generation(
+                    pidfile,main_pid,main_start_time,SIGTERM);
+                if(restart_status == 0)
                 {
-                    if(errno != ENOENT)
-                        _exit(0);
                     lua_core_restart_if_stale(
                         pidfile,main_pid,main_start_time,cmd);
                     _exit(0);
                 }
-                if(current_pid != main_pid ||
-                   current_start_time != main_start_time)
+                if(restart_status != 1)
                     _exit(0);
 
-                identity_status = lua_core_pid_generation_state(
-                    main_pid,main_start_time);
-                if(identity_status == 0)
+                restart_status = lua_core_wait_for_generation_exit(
+                    pidfile,main_pid,main_start_time,5U);
+                if(restart_status == 0)
                 {
-                    lua_core_restart_if_stale(pidfile,main_pid,main_start_time,cmd);
+                    lua_core_restart_if_stale(
+                        pidfile,main_pid,main_start_time,cmd);
                     _exit(0);
                 }
-                if(identity_status != 1)
+                if(restart_status != 1)
                     _exit(0);
 
-                if(kill(main_pid,SIGTERM) != 0 && errno != ESRCH)
-                    _exit(0);
-
-                for(int i=0;i<5;i++)
+                /*
+                 * A daemon that ignored SIGTERM must not leave the UI restart
+                 * request silently incomplete. Revalidate both PID-file and
+                 * /proc generation immediately before bounded SIGKILL.
+                 */
+                restart_status = lua_core_restart_signal_generation(
+                    pidfile,main_pid,main_start_time,SIGKILL);
+                if(restart_status == 0)
                 {
-                    if(lua_core_readpidfile(
-                           pidfile,&current_pid,&current_start_time) != 0)
-                    {
-                        if(errno != ENOENT)
-                            _exit(0);
-
-                        identity_status = lua_core_pid_generation_state(
-                            main_pid,main_start_time);
-                        if(identity_status == 0)
-                        {
-                            lua_core_restart_if_stale(
-                                pidfile,main_pid,main_start_time,cmd);
-                            _exit(0);
-                        }
-                        if(identity_status != 1)
-                            _exit(0);
-
-                        sleep(1);
-                        continue;
-                    }
-                    if(current_pid != main_pid ||
-                       current_start_time != main_start_time)
-                        _exit(0);
-
-                    identity_status = lua_core_pid_generation_state(
-                        main_pid,main_start_time);
-                    if(identity_status == 0)
-                    {
-                        lua_core_restart_if_stale(pidfile,main_pid,main_start_time,cmd);
-                        _exit(0);
-                    }
-                    if(identity_status != 1)
-                        _exit(0);
-
-                    sleep(1);
+                    lua_core_restart_if_stale(
+                        pidfile,main_pid,main_start_time,cmd);
+                    _exit(0);
                 }
+                if(restart_status != 1)
+                    _exit(0);
+
+                restart_status = lua_core_wait_for_generation_exit(
+                    pidfile,main_pid,main_start_time,5U);
+                if(restart_status == 0)
+                    lua_core_restart_if_stale(
+                        pidfile,main_pid,main_start_time,cmd);
                 _exit(0);
             }
             else if(pid > 0)
