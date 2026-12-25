@@ -318,4 +318,11 @@ reset; export PPP0_IP=0.0.0.0; run
 grep -Fxq '22 220' "$RULES" || fail 'usable PPP1 route disappeared with unusable PPP0 address'
 echo 'PPPoE-MWAN ignores unusable PPP local addresses when building policy routes: PASS'
 
-\n# Both route planes must consume the same per-peer address snapshot.\nreset; export CHANGING_PPP0=1; run\n[ "$RC" = 0 ] || fail "changing PPP address snapshot status $RC"\n[ "$(cat "$PPP0_CALLS")" = 1 ] || fail "ppp0 address was fetched more than once"\ngrep -Fq $'ip\\troute\\treplace\\tdefault\\tnexthop\\tvia\\t198.51.100.2\\tdev\\tppp0\\tweight\\t1' "$LOG" || fail 'multipath default did not use the first ppp0 snapshot'\ngrep -Fq $'ip\\troute\\treplace\\tdefault\\tvia\\t198.51.100.2\\tdev\\tppp0\\ttable\\t210' "$LOG" || fail 'peer policy table did not use the same ppp0 snapshot'\n! grep -Fq '198.51.100.99' "$LOG" || fail 'a second PPP address read leaked into the route policy'\necho 'PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS'\n
+# Both route planes must consume the same per-peer address snapshot.
+reset; export CHANGING_PPP0=1; run
+[ "$RC" = 0 ] || fail "changing PPP address snapshot status $RC"
+[ "$(cat "$PPP0_CALLS")" = 1 ] || fail "ppp0 address was fetched more than once"
+grep -Fq $'ip\troute\treplace\tdefault\tnexthop\tvia\t198.51.100.2\tdev\tppp0\tweight\t1' "$LOG" || fail 'multipath default did not use the first ppp0 snapshot'
+grep -Fq $'ip\troute\treplace\tdefault\tvia\t198.51.100.2\tdev\tppp0\ttable\t210' "$LOG" || fail 'peer policy table did not use the same ppp0 snapshot'
+! grep -Fq '198.51.100.99' "$LOG" || fail 'a second PPP address read leaked into the route policy'
+echo 'PPPoE-MWAN uses one PPP address snapshot for multipath and per-peer routes: PASS'
