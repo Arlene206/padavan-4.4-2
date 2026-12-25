@@ -1,3 +1,9 @@
+## 2026-12-26 — Fix VPN server lifecycle checker NameError
+
+- Exact push SHA `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b` completed 58 of 61 workflows successfully; the VPN server lifecycle run `51860876198` failed only when its final source-contract script reached line 2241 and referenced undefined `vpn_server`. The file had already loaded `trunk/user/rc/src/vpn_server.c` into `vpn`.
+- Corrected the checker to extract `start_vpn_server_locked()` from the existing `vpn` source buffer. The earlier GNU89/ASan/UBSan OpenVPN rollback, TUN/TAP presence, and dependent VPN policy regressions in that run passed; this is a checker-only fix and does not weaken or remove coverage. No firmware C source changed.
+- Local full-checkout execution: NOT RUN (the 94-file checker input tree is not present locally). Exact-head Actions for THIS COMMIT are required. At last inspection, XY-C1 run `51860876346` was building and DBDC run `51860876455` was still in progress; L3 remains NOT VERIFIED until Build, TRX verification and artifact upload all pass on one production SHA. L4 remains NOT VERIFIED.
+
 ## 2026-12-26 — Exact-head OpenVPN preflight/rollback CI checkpoint
 
 - Main before this checkpoint: `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b`; backup branch `backup/pre-plugin-overhaul-2026-11-14` unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.

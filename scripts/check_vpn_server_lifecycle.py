@@ -2238,7 +2238,7 @@ ordered(tun_stop,[
 ], "OpenVPN TUN stop skips only confirmed absence and checks removal")
 require("is_interface_exist(" not in tap_stop and "is_interface_exist(" not in tun_stop,
         "OpenVPN stop must not report success for unknown interface state")
-vpn_server_start = body(vpn_server, "static int\nstart_vpn_server_locked(void)")
+vpn_server_start = body(vpn, "static int\nstart_vpn_server_locked(void)")
 ordered(vpn_server_start, [
     "openvpn_server_start_preflight()",
     "if (openvpn_preflight_status > 0)",
