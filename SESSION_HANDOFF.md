@@ -13,11 +13,12 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Active task
 
-- Main at the start of this repair: `6ef1791f06d205cad2628af2d33ffb20fe8d3ec0`.
-- The production PPPoE selector changes are present in both regular PPP and USB RAS startup. This pass fixes a whitespace-normalization bug in the Python source checker: `start_wan()` is first passed through `compact()`, but the expected call string was stripped of spaces while the actual branch retained the single normalized spaces. The comparison therefore failed despite the source call being present.
-- Exact-head push run results for `6ef179...`: WAN route status `51815672195` PASS; Firewall Startup `51815672289`, USB modem identity `51815672245`, XY-C1 `51815672284`, and process inventory/lifecycle `51815672263` failed at the same PPPoE checker assertion; AI handoff contract `51815672252` failed because the live handoff lacked its required mandatory checkpoint section.
-- No firmware L3 is claimed for the PPPoE source SHA: the XY-C1 workflow stopped at the source checker before Build/TRX/artifact. The earlier L3 pass applies only to `ad98e691414f32d92007b0e7bc2c6fb87741e26f`.
-- A separate process-inventory workflow script printed parser assertions in the same combined step, but the final failing traceback in run `51815672263` was the PPPoE source checker assertion. Revisit only if its next exact-SHA run still fails after this correction.
+- Active main at the start of this repair: `21987f676147ec9a625d0e673f0c3388cf8bf1c5`.
+- The PPPoE selector production changes are in both regular PPP and USB RAS startup (source SHA `6e802d44dce59ff80b76dce0a6b2d7d3b612aa6b`). Both validate `pppoe_man` before AP-client wait/underlay setup; PPTP/L2TP compatibility is retained.
+- Commit `21987f676147ec9a625d0e673f0c3388cf8bf1c5` corrected a first whitespace check but its exact-head Actions proved the comparison still retained formatting around the opening parenthesis. Firewall Startup `51816180081` (job `160192291837`, step 26) and USB modem identity `51816180138` (job `160192291185`, step 21) both failed at the same `pppoe_manual_mode_call in ppp_branch` assertion. The current repair normalizes both operands at C-token level and keeps ordering checks for PPP and USB RAS.
+- Exact-head results already observed for `21987f6`: WAN route `51816180038` PASS; WAN DHCP callback `51816179950` PASS; AI handoff `51816179989` PASS; all listed MiniUPnP, HTTPD and 802.1x jobs PASS. Firewall/USB failed at the checker as above. Process lifecycle `51816179997` and XY-C1 `51816179967` were in progress at the last poll.
+- Earlier inspection of PID 1 `setsid()/EPERM` gating and process PID-file ENOENT inventory/revalidation found no reproducible defect. Do not reopen those closed slices without new evidence; continue with a distinct caller-backed P1 issue after fixing and validating this checker.
+
 ## Completed source slice
 
 - `d28183aa3add19ea0370a20f01976090298bfcd7` added strict PPPoE manual-mode policy `rc_wan_nvram_pppoe_manual_mode_status()` and GNU89 regression cases for modes 0/1/2, invalid negative/out-of-range values, read errors, and NULL output.
@@ -27,20 +28,18 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- Base SHA `6e802d44dce59ff80b76dce0a6b2d7d3b612aa6b`: WAN route regression `51815346088` SUCCESS; AI handoff docs `51815346257` SUCCESS; Firewall Startup `51815346282` FAILURE due to the above checker NameError. The correction is in THIS COMMIT.
-- XY-C1 firmware run `51815346082` was IN_PROGRESS when last inspected. The previous firmware run `51815051500` on `d28183a...` failed at the same checker typo before Build/TRX, so no L3 is claimed for the new PPPoE source changes.
-- Exact-head push Actions for THIS COMMIT must be fetched next. Verify Firewall Startup, USB modem/WAN source-contract workflows, AI docs, and XY-C1. If the corrected checker fails, fetch its job logs and repair the real cause.
-- A prior exact firmware L3 pass exists only for production SHA `ad98e691414f32d92007b0e7bc2c6fb87741e26f`, artifact `17858549356`, SHA-256 `17a1d0d45dd429e2cd9926c45acb6c60726df6ad6e167b8da32f75933959a875`. That result does not validate later WAN source changes. Require Build + TRX + artifact success on one exact production SHA before advancing the L3 baseline.
-- Physical router validation was not performed. L4 remains NOT VERIFIED.
-- Local source checkout/tests were unavailable in this environment; do not report local tests as run.
+- Base SHA `6ef1791f06d205cad2628af2d33ffb20fe8d3ec0`: WAN route `51815672195` PASS; WAN DHCP `51815672271` PASS; Firewall `51815672289`, USB modem `51815672245`, Process lifecycle `51815672263`, and XY-C1 `51815672284` failed at the then-current PPPoE source checker; AI docs `51815672252` failed because the mandatory checkpoint section was missing.
+- Exact SHA `21987f676147ec9a625d0e673f0c3388cf8bf1c5`: WAN route `51816180038`, WAN DHCP `51816179950`, and AI handoff `51816179989` PASS. Firewall `51816180081` and USB modem `51816180138` FAIL at the same checker whitespace assertion, which this repair addresses. The Process lifecycle `51816179997` and XY-C1 `51816179967` were pending at the last recorded poll; query their final states and inspect exact-head runs for THIS COMMIT.
+- No L3 is claimed for PPPoE production SHA `6e802d44dce59ff80b76dce0a6b2d7d3b612aa6b`; firmware CI had stopped before a successful same-SHA Build/TRX/artifact proof. The prior L3 evidence applies only to production SHA `ad98e691414f32d92007b0e7bc2c6fb87741e26f`, artifact `17858549356`, SHA-256 `17a1d0d45dd429e2cd9926c45acb6c60726df6ad6e167b8da32f75933959a875`.
+- Physical router validation was not performed. L4 remains NOT VERIFIED. No local checkout/tests are available in this environment; do not report local execution.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-head push Actions for the new repair SHA. Confirm WAN route, Firewall Startup, USB modem/WAN, process inventory/lifecycle, AI handoff, and XY-C1 results.
-2. If the PPPoE source checker now passes, let the XY-C1 workflow finish and check Build, TRX verification and artifact upload on that same SHA before claiming L3.
-3. Triage any remaining failing job from its actual last traceback and repair only the demonstrated failure. Continue independent source/test work while unrelated checks are pending.
-4. The earlier setsid/EPERM and pidfile ENOENT paths were inspected; no reproducible defect was found. Select the next caller-backed P1 issue from the roadmap only after these exact-SHA blockers are resolved.
-5. Keep firmware L4 marked NOT VERIFIED until a physical-router test exists; do not touch the protected backup branch.
+1. Fetch live `main` and exact `push` Actions for the new repair SHA. Verify the token-normalized PPP and USB RAS source assertions now pass in Firewall Startup, USB modem identity, Process lifecycle and XY-C1.
+2. Check whether XY-C1 runs Build, TRX verification and artifact upload on the exact production-source SHA. A checker-only SHA does not establish L3; keep the current PPPoE production L3 unverified until all three stages pass on one source SHA.
+3. Diagnose any remaining failure from its final traceback and repair only the demonstrated defect. Continue independent P1 work while unrelated Actions are pending.
+4. Select a distinct caller-backed P1 service lifecycle or network/router-state issue from `REFACTOR_ROADMAP.md`; the earlier setsid/EPERM and pidfile ENOENT review found no reproducible defect.
+5. Keep hardware L4 NOT VERIFIED until physical-router testing is recorded; never touch the protected backup.
 ## Stop conditions
 
 Before handing off, ensure the live handoff contains exact active SHA, validation result, blockers, and the next concrete code action. Record any code/documentation commit in `dev_log.md`; never add a documentation-only commit solely to record CI completion. Do not claim production build or hardware success beyond exact evidence.

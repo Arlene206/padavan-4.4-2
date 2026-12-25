@@ -161,6 +161,11 @@ def compact(source: str) -> str:
     return re.sub(r"\s+", " ", source).strip()
 
 
+def compact_tokens(source: str) -> str:
+    """Remove formatting whitespace when comparing C token sequences."""
+    return "".join(source.split())
+
+
 ras_credential_writer = compact(body(USB_SOURCE, "write_pppd_ras_credential("))
 ras_conf_writer = compact(body(USB_SOURCE, "write_pppd_ras_conf("))
 mtu_reader = compact(body(USB_SOURCE, "get_modem_mtu_status(int *mtu)"))
@@ -528,7 +533,7 @@ for marker in ("wanx_err", "wanx_route_err", "wanx_mtu_err",
     )
 
 
-pppoe_manual_mode_call = compact(
+pppoe_manual_mode_call = compact_tokens(
     "if (nvram_status == 0 && i_pppoe) "
     "nvram_status = rc_wan_nvram_pppoe_manual_mode_status("
     "nvram_status, i_pppoe_man, &i_pppoe_man);"
@@ -619,9 +624,13 @@ assert "return 0;" in wait_ppp[wait_ppp.index(ping_command):]
 ppp_branch_start = wan_start.index("char *proto_desc, *ppp_ifname = IFNAME_PPP;")
 ipoe_branch_start = wan_start.index("else if (wan_proto == IPV4_WAN_PROTO_IPOE_DHCP", ppp_branch_start)
 ppp_branch = wan_start[ppp_branch_start:ipoe_branch_start]
-assert pppoe_manual_mode_call in ppp_branch
-assert ppp_branch.index(pppoe_manual_mode_call) < ppp_branch.index(
+ppp_branch_tokens = compact_tokens(ppp_branch)
+apcli_wait_call = compact_tokens(
     "vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);"
+)
+assert pppoe_manual_mode_call in ppp_branch_tokens
+assert ppp_branch_tokens.index(pppoe_manual_mode_call) < ppp_branch_tokens.index(
+    apcli_wait_call
 ), "invalid PPPoE manual mode must be rejected before PPP underlay setup"
 for operation in (
     "vlan_result = check_upnp_wanif_changed(ppp_ifname);",
@@ -640,9 +649,10 @@ usb_ras_end = wan_start.index(
     usb_ras_start,
 )
 usb_ras_branch = wan_start[usb_ras_start:usb_ras_end]
-assert pppoe_manual_mode_call in usb_ras_branch
-assert usb_ras_branch.index(pppoe_manual_mode_call) < usb_ras_branch.index(
-    "vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);"
+usb_ras_branch_tokens = compact_tokens(usb_ras_branch)
+assert pppoe_manual_mode_call in usb_ras_branch_tokens
+assert usb_ras_branch_tokens.index(pppoe_manual_mode_call) < usb_ras_branch_tokens.index(
+    apcli_wait_call
 ), "invalid PPPoE manual mode must be rejected before USB RAS underlay setup"
 usb_wanx_error = usb_ras_branch.index("if (wanx_status != 0)")
 usb_wanx_abort = usb_ras_branch.index(

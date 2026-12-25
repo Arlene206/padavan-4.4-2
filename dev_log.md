@@ -1,3 +1,10 @@
+## 2026-12-25 — Make PPPoE C source checks whitespace-insensitive at token level
+
+- Base SHA: `21987f676147ec9a625d0e673f0c3388cf8bf1c5`. Exact-head Actions on this SHA exposed one remaining bug in the prior checker adjustment: `compact()` collapses newlines to spaces but intentionally preserves a space after the opening parenthesis. The expected PPPoE fragment omitted that formatting space, so the PPP and USB RAS assertions still failed even though the production C calls were present and correctly ordered.
+- Firewall Startup run `51816180081`, job `160192291837`, step 26, and USB modem identity run `51816180138`, job `160192291185`, step 21, both ended at `assert pppoe_manual_mode_call in ppp_branch`. WAN route `51816180038`, WAN DHCP callback `51816179950`, and AI handoff `51816179989` passed. Process lifecycle `51816179997` and XY-C1 `51816179967` were still in progress at the last poll.
+- Added `compact_tokens()` and compare the expected call plus both branch slices after removing all formatting whitespace. The AP-client wait call uses the same token normalization, so the order assertion remains meaningful and no longer depends on line wrapping or indentation.
+- The PPPoE production C files are unchanged in this commit. This Python source-contract fix is not a production firmware validation. No local checkout was available, so local tests were not run; exact-head CI on THIS COMMIT is required. L3 remains unverified for production SHA `6e802d44dce59ff80b76dce0a6b2d7d3b612aa6b`; L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Normalize PPPoE checker against compacted WAN source and restore mandatory handoff contract
 
 - Exact-head Actions for `6ef1791f06d205cad2628af2d33ffb20fe8d3ec0` showed the PPPoE checker compared a whitespace-stripped expected call with a whitespace-collapsed source body. This failed all workflows that invoke `check_modem_wan_start_status.py`, despite the validated call being present in both PPP branches. Normalize the expected call with the same `compact()` helper and compare both branches consistently.
