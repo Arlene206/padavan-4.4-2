@@ -1,3 +1,8 @@
+## 2026-12-25 — Correct firewall startup contract owner for checked boot policy
+
+- Firewall Startup Stability run `51797185267` on `b1b2ee97e67070b5d3e30a1e1cab18a277c63e3b` compiled and passed the C firewall startup policy test, then its inline Python source contract failed at line 12. It expected `firewall_startup_policy_protected_listeners_boot_allowed_checked()` to be called directly from `rc.c`; the current implementation passes the checked mode/firewall snapshot through `services_set_protected_listeners_boot_policy()` in `rc.c`, and the setter in `services.c` owns the call to the policy helper.
+- Corrected the workflow assertion to verify the helper invocation in the service setter, while retaining its existing checks that RC supplies the mode and firewall snapshot and the public header exposes the setter. Exact workflow Actions validation is required on the next SHA.
+
 ## 2026-12-25 — Align firmware rollback AdGuardHome contract with guarded service entry point
 
 - XY-C1 Firmware Validation run `51797185196` on `b1b2ee97e67070b5d3e30a1e1cab18a277c63e3b` passed earlier firmware source checks then failed at `scripts/check_firmware_update_notification.py` line 462 because it still required the rollback helper to contain a direct `/usr/bin/adguardhome.sh start` call. The current wrapper is compile-time guarded by `APP_ADGUARDHOME` and delegates to `start_adguardhome()`; that service entry point performs checked NVRAM mode validation, skips when disabled, then enforces `services_protected_listener_start_status("AdGuardHome")` before invoking the script.
