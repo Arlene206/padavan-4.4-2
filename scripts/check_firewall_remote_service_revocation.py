@@ -85,8 +85,17 @@ for signature, action in (("int start_wireguard(void)", "start"), ("int restart_
         'eval("/usr/bin/wireguard.sh","' + action + '")'
     )
 
-vpn_start = compact(body(VPN, "start_vpn_server_locked(void)"))
-assert 'services_remote_listener_start_status("VPN server")' in vpn_start
+vpn_start_body = body(VPN, "start_vpn_server_locked(void)")
+vpn_start = compact(vpn_start_body)
+assert 'services_remote_listener_start_status("VPN server")' in vpn_start_body
+disabled_start_call = 'vpn_server_stop_with_shared_restore_locked("after disabled VPN start")'
+assert disabled_start_call in vpn_start_body
+assert (
+    vpn_start_body.index("vpn_server_read_enabled_status(&enabled)")
+    < vpn_start_body.index("if (!enabled)")
+    < vpn_start_body.index(disabled_start_call)
+    < vpn_start_body.index("get_ap_mode_status(&ap_mode)")
+)
 assert 'vpn_server_stop_with_shared_restore_locked("afterAP-modestartrejection")' in vpn_start
 assert 'vpn_server_stop_with_shared_restore_locked("afterremoteVPNauthorizationrejection")' in vpn_start
 

@@ -1480,8 +1480,10 @@ ordered(server_restart,[
     "ap_mode_status = get_ap_mode_status(&ap_mode);",
     "ap_mode_status = vpn_ap_mode_router_service_status(",
     "if (ap_mode_status != 0)",
+    "vpn_server_lifecycle_lock_acquire()",
     "if (!should_run_router_service)",
-    "vpn_server_lifecycle_lock_acquire()"
+    "vpn_server_stop_with_shared_restore_locked(",
+    "vpn_server_lifecycle_lock_release(lock_fd)"
 ],"VPN server checked AP-mode restart")
 shared_restore=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)")
 require("vpn_server_read_shared_xl2tpd_dependencies(" in shared_restore and

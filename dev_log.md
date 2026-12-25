@@ -1,3 +1,10 @@
+## 2026-12-25 — Clean disabled VPN start and align lifecycle source contracts
+
+- Base SHA: `f50e81f23324f77ef2a29b19c4602b6065097c8d`. Exact-head VPN lifecycle run `51819003391` failed at `check_vpn_server_lifecycle.py:1479` because the checker still expected AP-mode rejection before the lifecycle lock; the implementation now correctly acquires the lock first, then performs private teardown and releases it. Firewall Startup run `51819003516` failed at `check_firewall_remote_service_revocation.py:89` because its whitespace compactor also removed spaces inside C string literals (`"VPN server"`).
+- Corrected the VPN lifecycle order contract to require AP-mode read/validation → lock acquire → private stop → lock release. Corrected the remote VPN checker to inspect the service-name literal on the raw function body and added an ordering contract for disabled VPN Server startup.
+- Confirmed a real stale-listener gap: `start_vpn_server_locked()` returned success immediately when VPN Server was disabled, without stopping a listener left running by an earlier configuration. It now uses the existing locked stop/shared-xl2tpd-restore helper and propagates its status. AP-mode and runtime-authorization rejection remain fail-closed.
+- No local checkout is available, so local compile/tests are NOT RUN. Exact-head VPN lifecycle, Firewall Startup and Process workflows must validate this repair. XY-C1 on the previous source SHA remains pending; L3/L4 remain unverified.
+
 ## 2026-12-25 — Keep AP-mode VPN stop inside the lifecycle lock
 
 - Base SHA: `f19253418b79c8e01827fd935e78fc1bb2ba85d6`. Exact-head VPN server lifecycle run `51818675188`, job `160200264429`, step 40 failed in `scripts/check_vpn_server_lifecycle.py`: `restart_vpn_server()` called public `stop_vpn_server()` on the AP-mode path before taking its lifecycle lock, violating the non-recursive serialized-helper contract.

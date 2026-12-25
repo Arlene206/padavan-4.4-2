@@ -1041,7 +1041,8 @@ start_vpn_server_locked(void)
 		return -1;
 	}
 	if (!enabled)
-		return 0;
+		return vpn_server_stop_with_shared_restore_locked(
+			"after disabled VPN start");
 
 	config_status = get_ap_mode_status(&ap_mode);
 	config_status = vpn_ap_mode_router_service_status(
