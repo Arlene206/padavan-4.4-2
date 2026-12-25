@@ -1,3 +1,9 @@
+## 2026-12-25 — Fail closed for wildcard listeners when AP/router mode is unknown
+
+- Found a boot-path security fail-open: `init_router()` uses `is_ap_mode = 1` as an AP-safe bridge fallback when `get_ap_mode_status()` fails, then skips WAN/firewall setup. The same fallback flag reached `firewall_startup_policy_protected_listeners_boot_allowed()`, whose unconditional AP exception enabled HTTPD, telnetd, SSHD and optional wildcard listeners despite an unverified mode/firewall state.
+- Added a checked listener policy that rejects any nonzero AP/router mode read status before applying the confirmed-AP exception. `rc.c` now passes the original `ap_mode_status`; confirmed AP mode remains compatible and confirmed router mode still requires verified firewall startup. The policy regression covers EIO/negative status with the AP-safe fallback and positive router/AP cases. The Firewall Startup workflow source contract now enforces this call path.
+- Source/test/workflow commit: `7669389c446c5f042cd79b04ef2e482de4d97599`. Exact AP-mode checked-consumer, process-inventory, router-mode NVRAM and workflow-size runs PASS (`51793282615`, `51793282672`, `51793282556`, `51793282686`). Firewall Startup `51793282680`, XY-C1 `51793282701`, and AI handoff `51793282726` were still running/queued at checkpoint; no firmware L3 claim.
+
 ## 2026-12-25 — Preserve optional empty APNs in Sierra and NCM scripts
 
 - Exact COMGT run `51792187111` on `5e6bffe000ad7b1cac31c6777d7fc97255061c7d` compiled and passed all prior modem regressions, dial-number runtime cases, APN source contracts, and valid / malicious APN runtime cases for Generic, TD-SCDMA, T0 and Sierra. It failed the Sierra optional-empty compatibility case: the new per-character validator entered `$mid()` with length zero and took the APN error path before the existing empty-APN command behavior.

@@ -1,35 +1,41 @@
-# SESSION HANDOFF — 2026-12-25 (optional empty APN bypass)
+# SESSION HANDOFF — 2026-12-25 (unknown router mode listener gate)
 
-# Cross-session execution mandate
+## Cross-session execution mandate
+Continue on `main`; do not repeat startup recovery or broad audits already completed. For each logical source/test task: create all blobs, one complete Git tree, one commit, then update `main` with `force=false` and `expected_sha`. Inspect Actions on the exact source SHA. PASS → continue; FAIL → inspect logs and repair; PENDING → work on an independent task. No force push and no half-finished commits.
 
-Continue without repeating startup recovery. Use one atomic main commit per logical source/test slice: create all blobs, one complete Git tree and one commit, then update main with force=false and expected parent SHA. Before context exhaustion, update this handoff accurately.
+## Repository state
+- Repository: `Arlene206/padavan-4.4-2`.
+- Latest source commit: `7669389c446c5f042cd79b04ef2e482de4d97599` — `fix(rc): fail closed on unknown router mode`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched.
+- Startup/bootstrap recovery and branch audit were done earlier in this session. Do not rerun them.
 
-## Current repository state
+## Completed source slices
+### Modem argument validation
+- Six RAS dial-number consumers validate 1–32 ASCII digits, `*`, `#` before ATD/ATDT.
+- Generic, TD-SCDMA and T0 require 1–32 ASCII letters/digits/dot/hyphen for APN; Sierra and NCM preserve their optional-empty legacy behavior while validating non-empty APNs with the same allowlist and 32-byte bound.
+- Exact COMGT workflow `51792431888` on source `554cd9389f2a2819a7710c84e4d5f623c5983180`: PASS. Its final pseudo-modem command printed `COMGT dial-number and APN source contracts plus pseudo-modem consumer regressions: PASS`, including empty Sierra/NCM and invalid/boundary cases.
 
-- Repository `Arlene206/padavan-4.4-2`; parent before this APN optional-empty correction: `5e6bffe000ad7b1cac31c6777d7fc97255061c7d`; this source/test/log/handoff change is one atomic main commit.
-- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and untouched.
-- Startup/bootstrap/protocol and branch recovery were completed earlier; do not repeat broad audit.
+### Unknown AP/router mode no longer opens wildcard listeners
+- `init_router()` deliberately falls back to AP-safe bridge setup after `get_ap_mode_status()` fails, and skips the router WAN/firewall path. Before this fix, the same fallback `is_ap_mode=1` flowed to `firewall_startup_policy_protected_listeners_boot_allowed()`, whose AP exception opened HTTPD, telnetd, SSHD and optional wildcard listeners even though the operating mode and router INPUT firewall were unverified.
+- Added `firewall_startup_policy_protected_listeners_boot_allowed_checked(ap_mode_read_status, is_ap_mode, firewall_startup_status)`. A failed mode read always denies those listeners; a confirmed AP remains allowed without a router firewall; a confirmed router still requires successful firewall setup.
+- `rc.c` now passes the original `ap_mode_status` to the checked policy. GNU89 ASan/UBSan policy tests cover confirmed router/AP, firewall failures, and unknown-mode AP-safe fallback. The Firewall Startup workflow's embedded source contract now requires that checked call and fail-closed branch.
 
-## Active task
+## Exact-SHA CI checkpoint for `7669389c446c5f042cd79b04ef2e482de4d97599`
+- `AP/router mode checked-consumer regression` `51793282615`: PASS.
+- `Process lifecycle inventory` `51793282672`: PASS.
+- `Router mode NVRAM update failure regression` `51793282556`: PASS.
+- `Workflow File Size Guard` `51793282686`: PASS.
+- `Firewall Startup Stability Regression` `51793282680`: IN_PROGRESS at checkpoint. Job `160119374061`; the general IPTV regression was running, firewall startup C regression and inbound-listener source contract were still pending. Check exact run; failure logs must be inspected.
+- `XY-C1 Firmware Validation` `51793282701`: IN_PROGRESS at checkout; Build, TRX verification and artifact upload pending. L3 not yet verified.
+- `AI handoff documentation contract` `51793282726`: IN_PROGRESS at checkout. Check after this handoff update.
+- Many other path-filtered workflows were queued/in progress; inspect any relevant failures on this exact SHA before claiming broad PASS.
 
-- Dial-number hardening: six dynamic RAS consumers enforce 1–32 ASCII digits/*/#. Exact COMGT `51791079709` on `c914caf...` passed all dial-number pseudo-modem consumer cases.
-- APN hardening is in five scripts (Generic, TD, T0, Sierra, NCM), 0–32 ASCII letters/digits/dot/hyphen before quoted AT commands. Generic/TD/T0 require nonempty; Sierra/NCM preserve optional-empty behavior. UI regex and ISP preset compatibility checks are present; all 226 nonempty presets passed.
-- Latest APN exact COMGT `51792187111` on `5e6bffe...` passed build, old C/source regressions, dial runtime, APN static contracts, valid/malicious APN tests in Generic/TD/T0/Sierra, then failed when empty APN was tested on Sierra. The new character loop incorrectly called `$mid` with zero-length input and reached `apnerror`. This commit adds `if a=0 goto apnvalid` before the validation loop in both optional-empty scripts (Sierra and NCM), and a static source-contract assertion confirms the bypass. Required APN scripts unchanged.
-- The APN success label collision was corrected in `5e6bffe`: validator loop uses unique `:apnvalid`; Sierra's existing `:apnok` response label remains.
+## Prior exact-head results still relevant
+- Source SHA `554cd9389f2a2819a7710c84e4d5f623c5983180`: COMGT `51792431888`, AI docs `51792431924`, process inventory `51792431967`, 802.1x `51792431934`, MiniUPnP NFQUEUE `51792431941` and MiniUPnP UDP/header/parser/network/select checks `51792431897`, `51792431898`, `51792431909`, `51792431883`, `51792431914` all PASS. Its XY-C1 run `51792431907` was still at Build at last poll; no L3 claim.
 
-## Verification boundary
+## Exact first actions for next GPT
+1. Poll Firewall Startup run `51793282680` for exact source SHA `7669389c446c5f042cd79b04ef2e482de4d97599`; confirm both the ASan/UBSan policy binary and the embedded inbound-listener source contract PASS. If FAIL, fetch job logs, fix the actual cause, add/adjust regression, commit atomically and check new-SHA Actions.
+2. Poll same-SHA XY-C1 `51793282701` through Build, TRX validation and artifact upload; L3 requires all three PASS on this same production SHA. Poll AI docs `51793282726` and inspect any other relevant failures.
+3. Continue with a distinct caller-backed P1 in RC/PID 1 startup propagation, service lifecycle/rollback, or network/router-state consistency. Previously reviewed PID1 result aggregation, notify result merging, process inventory completeness, and wireless restart paths had no new reproducible defect; do not repeat those audits without new evidence.
+4. No physical-router/hardware L4 test has been performed. Do not claim L4.
 
-- `5e6bffe...` exact COMGT `51792187111`: COMGT compile + previous C regressions PASS; dial suite PASS; APN source contract + valid/malicious runtime cases for first four APN consumers PASS; failed Sierra optional-empty regression because validator did not skip zero length. NCM optional-empty and final 33-byte NCM case were not reached.
-- Same-SHA AI handoff `51792187118` PASS; Process inventory `51792187050` PASS; 802.1x `51792187061` PASS; MiniUPnP UDP `51792187076`, select `51792187072`, network/lease `51792187073`, options parser `51792187060`, SSDP `51792187064` PASS; NFQUEUE `51792186961` was in progress at last query and must be refreshed.
-- Same-SHA XY-C1 `51792187047` was in progress with Build XY-C1, Verify TRX and artifact upload still pending at last poll; inspect each step.
-- No same-SHA firmware L3 claim yet; physical hardware L4 not run.
-
-## Exact first action for the next GPT
-
-1. Fetch current main and exact-head COMGT run for this empty-APN fix. Confirm Sierra and NCM optional-empty APN cases pass, then final NCM 33-byte rejection also passes.
-2. Check same-SHA AI, Process inventory, NFQUEUE and XY-C1 Build/TRX/artifact steps; refresh all outstanding runs.
-3. Once the full modem suite passes, continue a distinct caller-backed P1 from RC/PID1 result propagation, service rollback or network-state consistency; avoid repeating modem work.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository, protected backup, current source/test SHA, exact-head Actions, validation boundary, blockers and first next task. Update material changes only; no no-op commits or claims of unobserved tests/builds/artifacts/hardware.
