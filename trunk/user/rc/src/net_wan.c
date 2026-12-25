@@ -10748,6 +10748,7 @@ udhcpc_renew(char *wan_ifname)
 	size_t renew_count = 0;
 	int unit, is_man, resolver_changed = 0;
 	int nvram_status, rollback_status = 0;
+	int lease_snapshot_status, lease_publish_status = 0;
 	int lease_error = 0, route_error = 0, mtu_error = 0, retry_required = 0;
 	int lease_error_read_status, route_error_read_status, mtu_error_read_status;
 	int stored_mtu = DHCP_LEASE_DEFAULT_MTU, dhcp_mtu, mtu_supported, mtu_changed;
@@ -10771,12 +10772,13 @@ udhcpc_renew(char *wan_ifname)
 	}
 	snprintf(log_prefix, sizeof(log_prefix), "%s %s Client", "DHCP", (is_man) ? "MAN" : "WAN");
 
-	nvram_status = wan_dhcp_renew_state_snapshot(prefix, 1, &previous_state);
-	if (nvram_status != 0) {
+	lease_snapshot_status = wan_dhcp_renew_state_snapshot(
+		prefix, 1, &previous_state);
+	if (lease_snapshot_status != 0) {
 		logmessage(LOGNAME,
 			   "cannot snapshot previous DHCP lease state on %s (status=%d)",
-			   wan_ifname, nvram_status);
-		return nvram_status;
+			   wan_ifname, lease_snapshot_status);
+		return lease_snapshot_status;
 	}
 	lease_error_read_status = rc_wan_nvram_parse_int_value(
 		previous_state.lease_error, &lease_error);
@@ -10979,21 +10981,34 @@ udhcpc_renew(char *wan_ifname)
 	}
 
 	if (renew_count != 0) {
-		nvram_status = wan_dhcp_nvram_state_publish(
+		lease_publish_status = wan_dhcp_nvram_state_publish(
 			renew_values, renew_count, &rollback_status);
-		if (nvram_status != 0) {
+		if (lease_publish_status != 0) {
 			logmessage(log_prefix,
 				   "cannot publish complete DHCP renewal option snapshot on %s (status=%d)",
-				   wan_ifname, nvram_status);
+				   wan_ifname, lease_publish_status);
 			if (rollback_status != 0)
 				logmessage(log_prefix,
 					   "DHCP renewal option restoration incomplete on %s (status=%d)",
 					   wan_ifname, rollback_status);
-			return nvram_status;
+			return lease_publish_status;
 		}
 	}
-	if (resolver_changed) {
-		logmessage(log_prefix, "renew (%s), DNS/domain configuration changed", wan_ifname);
+	if (dhcp_lease_resolver_refresh_required(
+		    lease_snapshot_status, lease_publish_status)) {
+		if (resolver_changed)
+			logmessage(log_prefix,
+				   "renew (%s), DNS/domain configuration changed",
+				   wan_ifname);
+		else
+			logmessage(log_prefix,
+				   "renew (%s), reconciling unchanged DNS/domain lease",
+				   wan_ifname);
+		/*
+		 * NVRAM may already contain this lease after a previous resolver
+		 * publication or dnsmasq reload failed. Rebuild on every accepted
+		 * renewal, including unchanged DNS, so that failure is retryable.
+		 */
 		refresh_resolvconf_nonfatal("WAN DHCP renewal", 0);
 	}
 

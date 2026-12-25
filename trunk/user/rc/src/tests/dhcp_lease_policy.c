@@ -1305,6 +1305,18 @@ test_dhcp_classless_default_route_ownership(void)
 		NULL, 0U, "192.0.2.1"));
 }
 
+static void
+test_dhcp_lease_resolver_refresh_retries_unchanged_lease(void)
+{
+	/* Changed and unchanged lease snapshots both reconcile after success. */
+	assert(dhcp_lease_resolver_refresh_required(0, 0) == 1);
+	/* Never publish a resolver snapshot after read or NVRAM commit failure. */
+	assert(dhcp_lease_resolver_refresh_required(EIO, 0) == 0);
+	assert(dhcp_lease_resolver_refresh_required(0, ENOSPC) == 0);
+	assert(dhcp_lease_resolver_refresh_required(EIO, ENOSPC) == 0);
+}
+
+
 int
 main(void)
 {
@@ -1811,6 +1823,7 @@ main(void)
 	test_lan_dhcp_optional_values_keep_last_valid_when_malformed();
 	test_dhcp_lease_nvram_publish_restores_full_wan_bound_tuple();
 	test_dhcp_lease_fast_renew_publishes_dltime_as_one_checked_value();
+	test_dhcp_lease_resolver_refresh_retries_unchanged_lease();
 	puts("DHCP lease input policy regression: OK");
 	return 0;
 }

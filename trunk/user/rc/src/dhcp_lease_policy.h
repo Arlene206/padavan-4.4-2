@@ -1219,4 +1219,18 @@ dhcp_lease_viptv_deconfig_apply(
 	return ops->publish_empty_address(context);
 }
 
+/*
+ * A validated lease snapshot and successful NVRAM publication are the safe
+ * boundary for resolver reconciliation. Reconcile on unchanged DNS too:
+ * the prior renewal may have committed NVRAM but failed to publish/reload
+ * resolv.conf, and the next identical lease must retry that side effect.
+ */
+static inline int
+dhcp_lease_resolver_refresh_required(int snapshot_status,
+				     int publish_status)
+{
+	return snapshot_status == 0 && publish_status == 0;
+}
+
+
 #endif /* PADAVAN_DHCP_LEASE_POLICY_H */

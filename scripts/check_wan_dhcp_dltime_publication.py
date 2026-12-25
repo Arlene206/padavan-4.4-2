@@ -212,10 +212,19 @@ assert "previous_text[WAN_DHCP_BOUND_DLTIME]" in bound[bound_dltime:bound_publis
 assert 'set_wan_unit_value(unit, "dltime", tmp)' not in renew
 renew_dltime = renew.index("wan_dhcp_nvram_publish_values(")
 renew_options = renew.index("if (renew_count != 0)")
+renew_reconcile = renew.index("if (dhcp_lease_resolver_refresh_required(")
 renew_dns = renew.index("if (resolver_changed)")
+renew_refresh = renew.index('refresh_resolvconf_nonfatal("WAN DHCP renewal", 0);')
 assert renew.rfind("if (!is_man)", 0, renew_dltime) >= 0
-assert renew_options < renew_dltime
-assert renew_dns < renew_dltime
+assert renew_options < renew_reconcile < renew_dns < renew_refresh < renew_dltime
+assert "lease_snapshot_status = wan_dhcp_renew_state_snapshot(" in renew
+assert "lease_publish_status = wan_dhcp_nvram_state_publish(" in renew
+assert "dhcp_lease_resolver_refresh_required" in Path(
+    "trunk/user/rc/src/dhcp_lease_policy.h"
+).read_text()
+assert "test_dhcp_lease_resolver_refresh_retries_unchanged_lease" in test_source
+assert "test_dhcp_lease_resolver_refresh_retries_unchanged_lease();" in test_source
+assert "reconciling unchanged DNS/domain lease" in renew
 assert "dltime_names, dltime_values, 1" in renew[renew_dltime:]
 assert "if (nvram_status != 0)" in renew[renew_dltime:]
 assert "return nvram_status;" in renew[renew_dltime:]
