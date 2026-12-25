@@ -307,7 +307,8 @@ jobs:
           assert "void init_schedule_alarm_earliest(unsigned int seconds);" in rc_header
           assert "test_pid1_alarm_scheduler_fallback_is_armed_for_notification_retries();" in pid1_signal_test
           assert "test_pid1_alarm_fallback_expiry_after_interruption();" in pid1_signal_test
-          assert "pid1_signal_alarm_fallback_remaining_expired(&fallback_remaining)" in init
+          assert "pid1_signal_alarm_fallback_remaining_expired(" in init
+          assert "&fallback_remaining" in init
           assert "init_schedule_alarm_earliest(INIT_MDEV_RETRY_DELAY_SECONDS);" in init
           assert init.count("init_schedule_alarm_earliest(INIT_MDEV_RETRY_DELAY_SECONDS);") == 2
           assert "init_schedule_alarm_earliest(5U);" in init

@@ -1,3 +1,8 @@
+## 2026-12-25 — Repair PID 1 fallback regression contract check
+
+- Exact-head PID 1 notification Actions run `51811897940` on `effa8ffbcab392be1ed84241cad5d02e0f7d6a7c` compiled and passed all C regression binaries, but its source-contract step failed at the new assertion requiring a C call with no whitespace between the function's opening parenthesis and its argument. The implementation correctly formats that call across two lines.
+- Relaxed only the source assertion to check the function name and argument independently; no production C behaviour changed. Re-run the full PID 1 queue workflow on the repair SHA.
+
 ## 2026-12-25 — Service PID 1 fallback deadlines interrupted at expiry
 
 - Reviewed the nanosleep fallback in PID 1's wait loop. An EINTR racing the requested deadline can report a zero remaining interval; the loop previously stored that zero interval and continued without setting alarm_pending, clearing the only retry deadline while leaving deferred work pending.
