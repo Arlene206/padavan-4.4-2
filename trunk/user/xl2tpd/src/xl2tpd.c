@@ -1261,6 +1261,20 @@ void do_control ()
             lac_disconnect (tunl);
             write_res (resf, "%02i OK\n", 0);
             break;
+        case 'n':
+            /* Active tunnels keep old LNS objects; new tunnels use the replacement. */
+            if (reload_lns_config () == 0)
+                write_res (resf, "%02i OK\n", 0);
+            else
+            {
+                int saved_errno = errno ? errno : EIO;
+                l2tp_log (LOG_WARNING,
+                    "%s: Unable to reload default LNS configuration: %s\n",
+                    __FUNCTION__, strerror (saved_errno));
+                write_res (resf, "%02i Default LNS reload failed (%d)\n",
+                    1, saved_errno);
+            }
+            break;
         case 's':
             show_status ();
             break;

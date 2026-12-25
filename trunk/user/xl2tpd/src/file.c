@@ -24,12 +24,15 @@
 #include <sys/socket.h>
 
 #include "l2tp.h"
+#include "xl2tpd_lns_reload_policy.h"
+#include <errno.h>
 
 struct lns *lnslist;
 struct lac *laclist;
 struct lns *deflns;
 struct lac *deflac;
 struct global gconfig;
+static struct xl2tpd_lns_retired_config *retired_deflns;
 char filerr[STRLEN];
 
 int parse_config (FILE *);
@@ -1538,6 +1541,177 @@ int parse_one_option(char *word, char *value, int context, void *item)
     }
     return 0;
 }
+
+static void
+free_lns_config(struct lns *config)
+{
+	struct iprange *range, *next;
+
+	if (!config)
+		return;
+	range = config->range;
+	while (range) {
+		next = range->next;
+		free(range);
+		range = next;
+	}
+	range = config->localrange;
+	while (range) {
+		next = range->next;
+		free(range);
+		range = next;
+	}
+	range = config->lacs;
+	while (range) {
+		next = range->next;
+		free(range);
+		range = next;
+	}
+	free(config);
+}
+
+/* Parse only [lns default] into a fresh object; errors leave the live one intact. */
+static int
+read_default_lns_config(struct lns **candidate_out)
+{
+	FILE *fp;
+	struct lns *candidate = NULL;
+	char buf[1024];
+	char *s, *d, *t;
+	size_t length;
+	int in_comment = 0, has_lf, in_default = 0;
+	int line_number = 0, saved_errno = 0;
+
+	if (!candidate_out) {
+		errno = EINVAL;
+		return -1;
+	}
+	*candidate_out = NULL;
+	fp = fopen(gconfig.configfile, "r");
+	if (!fp)
+		return -1;
+
+	while (fgets(buf, sizeof(buf), fp) != NULL) {
+		length = strlen(buf);
+		if (length == 0)
+			continue;
+		has_lf = buf[length - 1U] == '\n';
+		if (in_comment) {
+			in_comment = !has_lf;
+			continue;
+		}
+		line_number++;
+		s = buf;
+		while (*s && *s != ';')
+			s++;
+		if (*s == ';' && !has_lf)
+			in_comment = 1;
+		*s = '\0';
+		s = buf;
+		if (!buf[0])
+			continue;
+		while (*s && (unsigned char)*s < 33U)
+			s++;
+		if (!*s)
+			continue;
+		t = s + strlen(s);
+		while (t > s && (unsigned char)t[-1] < 33U)
+			*--t = '\0';
+
+		if (length == sizeof(buf) - 1U && !has_lf) {
+			saved_errno = EMSGSIZE;
+			l2tp_log(LOG_WARNING,
+				 "reload_lns_config: line %d exceeds parser buffer\n",
+				 line_number);
+			break;
+		}
+		if (s[0] == '[') {
+			t = strchr(s, ']');
+			if (!t) {
+				saved_errno = EINVAL;
+				l2tp_log(LOG_WARNING,
+					 "reload_lns_config: line %d has no closing bracket\n",
+					 line_number);
+				break;
+			}
+			*t = '\0';
+			s++;
+			d = strchr(s, ' ');
+			if (d) {
+				*d = '\0';
+				d++;
+			}
+			in_default = !strcasecmp(s, "lns") &&
+				d && !strcasecmp(d, "default");
+			if (in_default && !candidate) {
+				candidate = new_lns();
+				if (!candidate) {
+					saved_errno = ENOMEM;
+					break;
+				}
+				strncpy(candidate->entname, "default",
+					sizeof(candidate->entname) - 1U);
+			}
+			continue;
+		}
+		if (!in_default)
+			continue;
+
+		t = strchr(s, '=');
+		if (!t) {
+			saved_errno = EINVAL;
+			l2tp_log(LOG_WARNING,
+				 "reload_lns_config: line %d has no '=' in default LNS section\n",
+				 line_number);
+			break;
+		}
+		d = t;
+		while (d > s && (unsigned char)d[-1] < 33U)
+			d--;
+		*d = '\0';
+		t++;
+		while (*t && (unsigned char)*t < 33U)
+			t++;
+		if (!*s || !candidate ||
+		    parse_one_option(s, t, CONTEXT_LNS | CONTEXT_DEFAULT,
+				    candidate) != 0) {
+			saved_errno = EINVAL;
+			l2tp_log(LOG_WARNING,
+				 "reload_lns_config: invalid default LNS option at line %d: %s\n",
+				 line_number, filerr);
+			break;
+		}
+	}
+	if (!saved_errno && ferror(fp))
+		saved_errno = errno ? errno : EIO;
+	if (fclose(fp) != 0 && !saved_errno)
+		saved_errno = errno ? errno : EIO;
+	if (saved_errno) {
+		free_lns_config(candidate);
+		errno = saved_errno;
+		return -1;
+	}
+	*candidate_out = candidate;
+	return 0;
+}
+
+int
+reload_lns_config(void)
+{
+	struct lns *candidate = NULL;
+	int status;
+
+	if (read_default_lns_config(&candidate) != 0)
+		return -1;
+	status = xl2tpd_lns_reload_publish(&deflns, &retired_deflns, candidate);
+	if (status != 0) {
+		free_lns_config(candidate);
+		errno = status;
+		return -1;
+	}
+	return 0;
+}
+
 
 struct keyword words[] = {
     {"listen-addr", &set_listenaddr},

@@ -75,6 +75,10 @@ on:
       - 'scripts/check_vpn_client_route_lease.py'
       - 'trunk/user/rc/src/vpn_client_control_fifo.h'
       - 'trunk/user/xl2tpd/src/xl2tpd.c'
+      - 'trunk/user/xl2tpd/src/file.c'
+      - 'trunk/user/xl2tpd/src/file.h'
+      - 'trunk/user/xl2tpd/src/xl2tpd_lns_reload_policy.h'
+      - 'trunk/user/xl2tpd/src/tests/xl2tpd_lns_reload_policy.c'
       - 'trunk/user/xl2tpd/src/xl2tpd_control_fifo_policy.h'
       - 'trunk/user/xl2tpd/src/tests/xl2tpd_control_fifo_policy.c'
       - 'trunk/user/xl2tpd/src/Makefile'
@@ -177,6 +181,10 @@ on:
       - 'scripts/check_vpn_client_route_lease.py'
       - 'trunk/user/rc/src/vpn_client_control_fifo.h'
       - 'trunk/user/xl2tpd/src/xl2tpd.c'
+      - 'trunk/user/xl2tpd/src/file.c'
+      - 'trunk/user/xl2tpd/src/file.h'
+      - 'trunk/user/xl2tpd/src/xl2tpd_lns_reload_policy.h'
+      - 'trunk/user/xl2tpd/src/tests/xl2tpd_lns_reload_policy.c'
       - 'trunk/user/xl2tpd/src/xl2tpd_control_fifo_policy.h'
       - 'trunk/user/xl2tpd/src/tests/xl2tpd_control_fifo_policy.c'
       - 'trunk/user/xl2tpd/src/Makefile'
@@ -298,6 +306,15 @@ jobs:
             -o /tmp/xl2tpd-control-fifo-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/xl2tpd-control-fifo-policy
+      - name: Compile and run shared xl2tpd LNS reload lifetime regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/xl2tpd/src \
+            trunk/user/xl2tpd/src/tests/xl2tpd_lns_reload_policy.c \
+            -o /tmp/xl2tpd-lns-reload-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/xl2tpd-lns-reload-policy
       - name: Compile and run xl2tpd live VPNC LAC control policy regression
         run: |
           set -eu
