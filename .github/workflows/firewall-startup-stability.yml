@@ -220,8 +220,45 @@ jobs:
           assert "if (ap_mode_read_status != 0)" in policy
           assert "firewall_startup_policy_protected_listeners_boot_allowed_checked(" in router
           assert "ap_mode_status, is_ap_mode, firewall_startup_status" in router
-          assert "services_set_protected_listeners_boot_start_allowed(" in router
-          assert "services_set_protected_listeners_boot_start_allowed" in header
+          assert "services_set_protected_listeners_boot_policy(" in router
+          assert "services_set_protected_listeners_boot_policy" in header
+          assert "services_refresh_protected_listeners_runtime_policy(" in router
+          assert "firewall_startup_policy_protected_listener_runtime_refresh_allowed" in policy
+          assert "protected_listeners_boot_mode_read_status" in services
+
+          notifications = router.split("void\\nhandle_notifications(void)", 1)[1]
+          netfilter = notifications.split(
+              'else if (strcmp(entry->d_name, RCN_RESTART_NETFILTER) == 0)', 1
+          )[1].split(
+              'else if (strcmp(entry->d_name, RCN_RESTART_FIREWALL) == 0)', 1
+          )[0]
+          firewall = notifications.split(
+              'else if (strcmp(entry->d_name, RCN_RESTART_FIREWALL) == 0)', 1
+          )[1].split(
+              'else if (strcmp(entry->d_name, "restart_firewall_wan") == 0)', 1
+          )[0]
+          wan_firewall = notifications.split(
+              'else if (strcmp(entry->d_name, "restart_firewall_wan") == 0)', 1
+          )[1].split(
+              'else if (strcmp(entry->d_name, RCN_RESTART_NTPC) == 0)', 1
+          )[0]
+          iptv = notifications.split(
+              'else if (!strcmp(entry->d_name, RCN_RESTART_IPTV))', 1
+          )[1].split(
+              'else if(!strcmp(entry->d_name, "deferred_wan_connect"))', 1
+          )[0]
+          assert "services_refresh_protected_listeners_runtime_policy(" in netfilter
+          assert "listener_mode_status" in netfilter and "listener_firewall_status" in netfilter
+          assert "services_refresh_protected_listeners_runtime_policy(" in firewall
+          assert "services_refresh_protected_listeners_runtime_policy(" in wan_firewall
+          assert "services_refresh_protected_listeners_runtime_policy(" in iptv
+
+          cli_firewall = router.split(
+              'else if (!strcmp(base, "restart_firewall"))', 1
+          )[1].split(
+              'else if (!strcmp(base, "radio2_toggle"))', 1
+          )[0]
+          assert "services_refresh_protected_listeners_runtime_policy(" in cli_firewall
 
           start = services.index("start_services_once(int is_ap_mode")
           stop = services.index("\nint\nstop_services", start)

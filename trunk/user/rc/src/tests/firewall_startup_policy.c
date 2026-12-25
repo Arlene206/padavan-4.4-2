@@ -134,6 +134,36 @@ test_runtime_protected_listener_start_requires_verified_firewall(void)
 }
 
 static void
+test_runtime_listener_refresh_does_not_reuse_ap_boot_exception(void)
+{
+	/* AP boot is allowed locally, but does not authorize a later router mode. */
+	assert(firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 1, 0, 0, 1, EIO));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 1, 0, 0, 0, 0));
+
+	/* A verified router boot retains access only while refreshes keep passing. */
+	assert(firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, 0, 0, 0, EIO));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, 0, EIO, 0, 0));
+
+	/* An unverified/failed router boot cannot be upgraded by a later refresh. */
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 1, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		EIO, 1, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, EIO, 0, 0, 0));
+
+	/* A currently verified AP remains allowed even after a router boot failure. */
+	assert(firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, EIO, 0, 1, EIO));
+}
+
+static void
 test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites(void)
 {
 	assert(firewall_startup_policy_vpn_boot_allowed(0, 0, 0));
@@ -170,6 +200,7 @@ main(void)
 	test_upnp_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_protected_listeners_require_verified_router_firewall();
 	test_runtime_protected_listener_start_requires_verified_firewall();
+	test_runtime_listener_refresh_does_not_reuse_ap_boot_exception();
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();

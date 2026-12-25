@@ -62,11 +62,44 @@ static int upnp_boot_start_allowed = 1;
 static int vpn_server_boot_start_allowed;
 /* Wildcard-bound administrative listeners also require a verified router firewall. */
 static int protected_listeners_boot_start_allowed;
+/* Immutable boot context prevents the AP exception leaking into router mode. */
+static int protected_listeners_boot_mode_read_status = EIO;
+static int protected_listeners_boot_is_ap_mode;
+static int protected_listeners_boot_firewall_startup_status = EIO;
 
 void
-services_set_protected_listeners_boot_start_allowed(int allow_management_services)
+services_set_protected_listeners_boot_policy(int mode_read_status,
+					     int is_ap_mode,
+					     int firewall_startup_status)
 {
-	protected_listeners_boot_start_allowed = allow_management_services != 0;
+	protected_listeners_boot_mode_read_status = mode_read_status;
+	protected_listeners_boot_is_ap_mode = is_ap_mode;
+	protected_listeners_boot_firewall_startup_status = firewall_startup_status;
+	protected_listeners_boot_start_allowed =
+		firewall_startup_policy_protected_listeners_boot_allowed_checked(
+			mode_read_status, is_ap_mode, firewall_startup_status);
+}
+
+void
+services_refresh_protected_listeners_runtime_policy(int mode_read_status,
+						    int is_ap_mode,
+						    int firewall_status)
+{
+	int allow_listeners =
+		firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+			protected_listeners_boot_mode_read_status,
+			protected_listeners_boot_is_ap_mode,
+			protected_listeners_boot_firewall_startup_status,
+			mode_read_status, is_ap_mode, firewall_status);
+
+	protected_listeners_boot_start_allowed = allow_listeners;
+	if (!allow_listeners)
+		logmessage(LOGNAME,
+			   "keeping wildcard-bound listeners blocked after runtime firewall refresh (boot mode status=%d AP=%d firewall=%d; current mode status=%d AP=%d firewall=%d)",
+			   protected_listeners_boot_mode_read_status,
+			   protected_listeners_boot_is_ap_mode,
+			   protected_listeners_boot_firewall_startup_status,
+			   mode_read_status, is_ap_mode, firewall_status);
 }
 
 /*

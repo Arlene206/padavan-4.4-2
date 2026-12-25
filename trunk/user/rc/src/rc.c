@@ -4537,9 +4537,8 @@ init_router(void)
 		}
 	}
 
-	services_set_protected_listeners_boot_start_allowed(
-		firewall_startup_policy_protected_listeners_boot_allowed_checked(
-			ap_mode_status, is_ap_mode, firewall_startup_status));
+	services_set_protected_listeners_boot_policy(
+		ap_mode_status, is_ap_mode, firewall_startup_status);
 	vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(
 		is_ap_mode, firewall_startup_status, wan_start_status);
 	services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);
@@ -5234,21 +5233,28 @@ handle_notifications(void)
 		}
 		else if (!strcmp(entry->d_name, RCN_RESTART_IPTV))
 		{
-			int is_ap_mode, ap_mode_status;
+			int is_ap_mode = 0, ap_mode_status;
+			int firewall_status = 0;
 
 			ap_mode_status = get_ap_mode_status(&is_ap_mode);
 			if (ap_mode_status != 0) {
+				services_refresh_protected_listeners_runtime_policy(
+					ap_mode_status, is_ap_mode, EIO);
 				logmessage(LOGNAME,
 					   "IPTV restart skipped because AP/router mode cannot be verified (status=%d)",
 					   ap_mode_status);
 				action_result = rc_notify_merge_action_result(
-					action_result, ap_mode_status);
+						action_result, ap_mode_status);
 			} else {
 				action_result = rc_notify_merge_action_result(
-					action_result, restart_iptv(is_ap_mode));
-				if (!is_ap_mode)
+						action_result, restart_iptv(is_ap_mode));
+				if (!is_ap_mode) {
+					firewall_status = restart_firewall();
 					action_result = rc_notify_merge_action_result(
-						action_result, restart_firewall());
+							action_result, firewall_status);
+				}
+				services_refresh_protected_listeners_runtime_policy(
+					ap_mode_status, is_ap_mode, firewall_status);
 			}
 		}
 		else if(!strcmp(entry->d_name, "deferred_wan_connect"))
@@ -5843,6 +5849,10 @@ handle_notifications(void)
 			int conntrack_status;
 			int nat_module_status = 0;
 			int firewall_status = 0;
+			int current_is_ap_mode = 0;
+			int current_mode_status;
+			int listener_mode_status;
+			int listener_firewall_status;
 			int router_mode_status = update_router_mode();
 
 			if (router_mode_status == 0) {
@@ -5858,6 +5868,15 @@ handle_notifications(void)
 					   router_mode_status);
 				action_result = rc_notify_merge_action_result(action_result, router_mode_status);
 			}
+
+			current_mode_status = get_ap_mode_status(&current_is_ap_mode);
+			listener_mode_status = rc_first_service_start_status(
+				router_mode_status, current_mode_status);
+			listener_firewall_status = rc_first_service_start_status(
+				nat_module_status, firewall_status);
+			services_refresh_protected_listeners_runtime_policy(
+				listener_mode_status, current_is_ap_mode,
+				listener_firewall_status);
 
 			/*
 			 * Conntrack entries are invalidated only after a complete mode,
@@ -5880,14 +5899,32 @@ handle_notifications(void)
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_FIREWALL) == 0)
 		{
-			action_result = rc_notify_merge_action_result(action_result, reload_nat_modules());
+			int current_is_ap_mode = 0;
+			int mode_status;
+			int nat_module_status = reload_nat_modules();
+			int firewall_status = restart_firewall();
+			int listener_firewall_status;
+
 			action_result = rc_notify_merge_action_result(
-				action_result, restart_firewall());
+				action_result, nat_module_status);
+			action_result = rc_notify_merge_action_result(
+				action_result, firewall_status);
+			mode_status = get_ap_mode_status(&current_is_ap_mode);
+			listener_firewall_status = rc_first_service_start_status(
+				nat_module_status, firewall_status);
+			services_refresh_protected_listeners_runtime_policy(
+				mode_status, current_is_ap_mode, listener_firewall_status);
 		}
 		else if (strcmp(entry->d_name, "restart_firewall_wan") == 0)
 		{
+			int current_is_ap_mode = 0;
+			int firewall_status = restart_firewall();
+			int mode_status = get_ap_mode_status(&current_is_ap_mode);
+
 			action_result = rc_notify_merge_action_result(
-				action_result, restart_firewall());
+				action_result, firewall_status);
+			services_refresh_protected_listeners_runtime_policy(
+				mode_status, current_is_ap_mode, firewall_status);
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_NTPC) == 0)
 		{
@@ -6628,7 +6665,13 @@ main(int argc, char **argv)
 		ret = restart_networkmap();
 	}
 	else if (!strcmp(base, "restart_firewall")) {
-		ret = restart_firewall();
+		int current_is_ap_mode = 0;
+		int firewall_status = restart_firewall();
+		int mode_status = get_ap_mode_status(&current_is_ap_mode);
+
+		services_refresh_protected_listeners_runtime_policy(
+			mode_status, current_is_ap_mode, firewall_status);
+		ret = firewall_status;
 	}
 	else if (!strcmp(base, "radio2_toggle")) {
 		ret = rc_manual_toggle_radio_status(0, -1);

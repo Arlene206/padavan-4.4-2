@@ -135,6 +135,28 @@ firewall_startup_policy_protected_listener_start_status(int start_allowed)
 	return start_allowed ? 0 : EACCES;
 }
 
+/*
+ * Do not inherit an AP boot exception after switching into router mode.
+ * Router listeners remain eligible only if router-mode firewall prerequisites
+ * were verified at boot and every subsequent mode/firewall refresh succeeds.
+ * A currently verified AP remains eligible without a router INPUT firewall.
+ */
+static inline int
+firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+	int boot_mode_read_status, int boot_is_ap_mode,
+	int boot_firewall_startup_status, int current_mode_read_status,
+	int current_is_ap_mode, int current_firewall_status)
+{
+	if (current_mode_read_status != 0)
+		return 0;
+	if (current_is_ap_mode)
+		return 1;
+	if (boot_mode_read_status != 0 || boot_is_ap_mode ||
+	    boot_firewall_startup_status != 0)
+		return 0;
+	return current_firewall_status == 0;
+}
+
 /* UPnP installs externally reachable mappings. */
 static int
 firewall_startup_policy_upnp_boot_allowed(int is_ap_mode,
