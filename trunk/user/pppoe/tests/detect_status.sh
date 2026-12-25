@@ -210,6 +210,16 @@ echo 'PPPoE-MWAN policy-rule snapshot failure blocks new policy: PASS'
 reset; printf '21 210\n' > "$RULES"; printf '210 198.51.100.2 ppp0\n' > "$ROUTES"; export FAIL_IP='rule del'; run; [ "$RC" = 39 ] || fail "policy rule cleanup status $RC"; assert_cleanup_failure_stops_policy
 echo 'PPPoE-MWAN policy-rule cleanup failure blocks new policy: PASS'
 reset; printf '21 210\n' > "$RULES"; printf '210 198.51.100.2 ppp0\n' > "$ROUTES"; export FAIL_IP='route flush table'; run; [ "$RC" = 39 ] || fail "policy table cleanup status $RC"; assert_cleanup_failure_stops_policy
+grep -Fxq '21 210' "$RULES" || fail 'failed table flush discarded its ownership rule'
+unset FAIL_IP
+export PPP0_IP=198.51.100.77
+run
+[ "$RC" = 0 ] || fail "policy table cleanup retry status $RC"
+[ "$(wc -l < "$RULES" | tr -d ' ')" -eq 2 ] || fail 'retry did not recreate exactly two peer rules'
+[ "$(wc -l < "$ROUTES" | tr -d ' ')" -eq 2 ] || fail 'retry did not recreate exactly two peer routes'
+grep -Fxq '210 198.51.100.77 ppp0' "$ROUTES" || fail 'retry did not replace the stale PPP0 gateway'
+! grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'retry retained the stale PPP0 gateway'
+echo 'PPPoE-MWAN failed table flush retains ownership for a successful retry: PASS'
 echo 'PPPoE-MWAN policy-table cleanup failure blocks new policy: PASS'
 reset; export FAIL_IPTABLES='--dport 443'; run; [ "$RC" = 37 ] || fail "iptables failure status $RC"
 reset; export FAIL_IP='route replace'; run; [ "$RC" = 39 ] || fail "route failure status $RC"; grep -Fq $'ip\troute\tflush\tcache' "$LOG" || fail 'cache flush skipped after route failure'

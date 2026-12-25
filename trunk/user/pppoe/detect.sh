@@ -209,17 +209,18 @@ mwan_cleanup_policy_routes() {
 		if index=$(mwan_policy_rule_index "$line"); then
 			mark="2$index"
 			table="2${index}0"
-			# Delete each matching rule from the snapshot before flushing its
-			# dedicated table. Duplicate rules are handled one at a time.
-			ip rule del fwmark "$mark" table "$table" >/dev/null 2>&1
-			rc=$?
-			if [ "$rc" -ne 0 ]; then
-				mwan_flush_fail "$rc" "ip rule del fwmark $mark table $table"
-				continue
-			fi
+			# Flush the private table before deleting its ownership rule. If
+			# flushing fails, the still-present rule makes the table discoverable
+			# and retryable during the next WAN transition.
 			ip route flush table "$table" >/dev/null 2>&1
 			rc=$?
-			mwan_flush_fail "$rc" "ip route flush table $table"
+			if [ "$rc" -ne 0 ]; then
+				mwan_flush_fail "$rc" "ip route flush table $table"
+				continue
+			fi
+			ip rule del fwmark "$mark" table "$table" >/dev/null 2>&1
+			rc=$?
+			mwan_flush_fail "$rc" "ip rule del fwmark $mark table $table"
 		fi
 	done <<< "$saved"
 }

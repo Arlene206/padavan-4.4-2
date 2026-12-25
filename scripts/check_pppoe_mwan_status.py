@@ -239,6 +239,18 @@ require(
     "ip rule show" in route_cleanup
     and 'ip rule del fwmark "$mark" table "$table"' in route_cleanup
     and 'ip route flush table "$table"' in route_cleanup
+    and route_cleanup.index('ip route flush table "$table"')
+        < route_cleanup.index('ip rule del fwmark "$mark" table "$table"'),
+    "a failed private-table flush must retain its rule so a later WAN event can retry cleanup",
+)
+require(
+    "PPPoE-MWAN failed table flush retains ownership for a successful retry: PASS" in DETECT_TEST,
+    "failed private-table cleanup must retain ownership and pass a later retry",
+)
+require(
+    "ip rule show" in route_cleanup
+    and 'ip rule del fwmark "$mark" table "$table"' in route_cleanup
+    and 'ip route flush table "$table"' in route_cleanup
     and "mwan_cleanup_policy_routes" in DETECT
     and 'mwan_run ip route replace default via "$ppp_ip" dev "ppp$count" table "2${i}0"' in DETECT
     and "PPPoE-MWAN repeated WAN events replace rules and gateways idempotently: PASS" in DETECT_TEST
