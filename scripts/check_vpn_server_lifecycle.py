@@ -2402,12 +2402,21 @@ ordered(dualstack_endpoint,[
     "if (!wan_addr)",
     "wan_addr = get_lan_addr6_host(addr6s);",
     "if (!wan_addr && i_prot > 3)",
-    'wan_addr = get_wan_unit_value(0, "ipaddr");',
-    "if (!is_valid_ipv4(wan_addr))",
-    'wan_addr = "{wan_address}";'
-],"Dual-stack profiles must fail on IPv6 lookup errors and fall back only on clean misses")
+    "endpoint_status = get_wan_unit_value_copy_status(",
+    '0, "ipaddr", wan_addr_buffer, sizeof(wan_addr_buffer));',
+    "if (endpoint_status != 0)",
+    "goto failed;",
+    "if (is_valid_ipv4(wan_addr_buffer))",
+    "wan_addr = wan_addr_buffer;",
+    'wan_addr = "{wan_address}";',
+    "openvpn_safe_remote_host(wan_addr)",
+    'fprintf(fp, "remote %s %d\\n", wan_addr, options.port);'
+],"Dual-stack export must use checked IPv4 fallback only after a clean IPv6 miss and validate the final remote host")
 require("wan_addr = get_wan_addr6_host(addr6s);" not in server_export,
         "OpenVPN export must not collapse WAN IPv6 lookup errors into a clean miss")
+require('wan_addr = get_wan_unit_value(0, "ipaddr");' not in server_export and
+        "get_wan_unit_value_copy_status(" in server_export,
+        "OpenVPN export must not use an unchecked legacy WAN IPv4 NVRAM getter")
 server_cert_flow=body(cert_script,"server()")
 client_cert_flow=body(cert_script,"client()")
 sign_cert_helper=body(cert_script,"sign_cert()")
