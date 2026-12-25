@@ -61,7 +61,7 @@ renew_publish = renew_compact.index("if(renew_count!=0)")
 assert renew_lease_read < renew_lease_resolve < renew_lease_format
 assert renew_lease_format < renew_lease_stage < renew_publish
 assert "if(nvram_status!=0){logmessage(log_prefix," in renew_compact[renew_lease_resolve:]
-assert "return nvram_status;" in renew_compact[renew_lease_resolve:renew_lease_format]
+assert "returnnvram_status;" in renew_compact[renew_lease_resolve:renew_lease_format]
 assert 'snprintf(lease_text,sizeof(lease_text),"%s",previous_state.lease);' not in renew_compact
 assert "ignoring invalid DHCP lease duration" not in renew
 

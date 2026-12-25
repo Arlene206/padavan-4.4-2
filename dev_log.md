@@ -1,3 +1,10 @@
+## 2026-12-25 — Correct compact-source assertion in DHCP lease-duration checker
+
+- Exact source SHA `3a9b067943cfad7616dcc9e6613302b723dd6fb6` correctly compiled and passed the DHCP lease policy C tests. WAN DHCP callback run `51711627853` failed only at `scripts/check_wan_dhcp_lease_duration.py:64`: its source was whitespace-compacted, but the new return-token assertion still searched for `return nvram_status;` with spaces. The real `udhcpc_renew()` code has the expected error return; this was a checker false negative, not a C behavior failure.
+- Corrected the checker to search for the compacted token `returnnvram_status;`. All surrounding source-order and fail-closed assertions remain intact. The exact-SHA AI handoff validation run `51711627938` passed. XY-C1 run `51711628050` on source SHA `3a9b067...` remained in progress at last poll; Build/TRX/artifact must all succeed before L3.
+- This commit is a validation-contract repair only; the DHCP production source change remains in `3a9b067...`. Exact Actions for this checker correction are pending publication.
+
+---
 ## 2026-12-25 — Align DHCP fast-renew lease duration with BusyBox default
 
 - Source parent: `8fc3e0ec53e487c732c62001799effd58bb8019a`; this fix is one atomic child commit, with its full SHA recorded in the next handoff.
