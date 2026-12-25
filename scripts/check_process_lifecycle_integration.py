@@ -1289,6 +1289,18 @@ inadyn_sleep_body = c_function_body(
 usb_sleep_body = c_function_body(
     usb_services, "usb_printer_service_sleep(void *context, unsigned int seconds)"
 )
+usb_daemon_rollback = c_function_body(
+    usb_services, "usb_printer_daemon_start_failure_recover("
+)
+usb_daemon_wait = c_function_body(
+    usb_services, "usb_printer_daemon_wait(void *context, unsigned int seconds)"
+)
+assert "detached_daemon_start_rollback_with_grace_ops(" in usb_daemon_rollback
+assert "usb_printer_daemon_wait" in usb_daemon_rollback
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in usb_daemon_rollback
+assert "3U" in usb_daemon_rollback
+assert "detached_daemon_start_rollback_with_ops(" not in usb_daemon_rollback
+assert "return service_wait_seconds(seconds);" in usb_daemon_wait
 assert "return service_wait_seconds(seconds);" in inadyn_sleep_body
 assert "return service_wait_seconds(seconds);" in usb_sleep_body
 assert "sleep(seconds);" not in inadyn_sleep_body

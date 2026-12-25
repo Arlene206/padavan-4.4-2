@@ -519,10 +519,11 @@ usb_printer_daemon_start_failure_recover(const char *process_name,
 	int stop_status = 0, scan_error = 0, saved_errno, result;
 	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
 
-	result = detached_daemon_start_rollback_with_ops(
+	result = detached_daemon_start_rollback_with_grace_ops(
 		start_status, start_errno, usb_printer_daemon_rollback_stop,
-		usb_printer_daemon_scan, (void *)process_name,
-		&stop_status, &final_state, &scan_error);
+		usb_printer_daemon_scan, usb_printer_daemon_wait,
+		(void *)process_name, PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
+		3U, &stop_status, &final_state, &scan_error);
 	saved_errno = errno;
 	if (final_state == PROCESS_PRESENCE_ABSENT) {
 		logmessage(LOGNAME,
