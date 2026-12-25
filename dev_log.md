@@ -1,3 +1,8 @@
+## 2026-12-25 — Use the shared whitespace normalizer for CLI firewall contract
+
+- Before another Actions run, review of the checker-only commit `22d2d96fe3d6cca1c382c82ce4e45f561d84c44c` caught an over-escaped regular expression in its new normalization line. Replaced it with the checker's existing `compact()` helper and explicit assertions for the nested first-error expression.
+- No production code changed. The exact-head Firewall Startup run `51800479151` must validate the corrected source contract along with the policy suite.
+
 ## 2026-12-25 — Align shared modem/WAN checker with firewall containment result propagation
 
 - Firewall Startup Stability run `51800269806` on exact SHA `103f9b2de30298d1bad709200609f0c7407968d4` passed the firewall policy compile/run, runtime listener revocation source contract, UPnP restart policy, and workflow path contracts. It then failed in the shared `scripts/check_modem_wan_start_status.py` because the CLI firewall branch no longer assigns `ret = firewall_status`: it correctly combines the firewall result with the new listener-containment result via `rc_first_service_start_status()`.
