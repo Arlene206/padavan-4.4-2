@@ -1,3 +1,8 @@
+## 2026-12-25 — Trigger WAN route regression for its source checker
+
+- The f31fce parent exposed a stale signature in `scripts/check_ppp_wan_options.py`; the checker was updated in `f39c96449a7a60478499e5442dac8de51c8e4bba` to inspect the new shared L2TP policy helper, but that script was not in the WAN route workflow's push/pull-request path filters.
+- Added the checker itself to both trigger lists so this and future source-contract changes run the same WAN-route suite. The workflow-file change should trigger the exact-head suite; no PASS is assumed until the new run completes.
+
 ## 2026-12-25 — Bind PPP WAN option checker to the shared L2TP policy helper
 
 - Exact-head WAN route run `51782175125` on `f31fce294e1cdbe2ac24b790a3d1c74a526c610b` failed only at `scripts/check_ppp_wan_options.py:108`: the checker still extracted the old monolithic `safe_start_xl2tpd_locked()` implementation.
