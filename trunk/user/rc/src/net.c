@@ -139,6 +139,50 @@ net_iptv_proxy_lifecycle_lock_finish(int lock_fd, int status,
 
 
 static int
+iptv_proxy_bridge_preflight_status(void)
+{
+	int is_ap_mode = 0;
+	int status;
+
+	/*
+	 * The interface-ready flag only confirms that br0 is configured and
+	 * addressed; it does not prove the multicast bridge settings were
+	 * applied. Do not touch bridge controls until the live interface is
+	 * ready, then re-read operating mode and require config_bridge() itself
+	 * to succeed before any bridge-bound proxy can start.
+	 */
+	status = iptv_proxy_bridge_start_status(
+		0, lan_interface_readiness_status());
+	if (status != 0) {
+		errno = status;
+		logmessage("IPTV",
+			   "refusing proxy startup because LAN interface readiness is not confirmed (status=%d)",
+			   status);
+		return status;
+	}
+
+	status = get_ap_mode_status(&is_ap_mode);
+	status = iptv_proxy_bridge_start_status(status, 0);
+	if (status != 0) {
+		errno = status;
+		logmessage("IPTV",
+			   "refusing proxy startup because AP/router mode cannot be verified (status=%d)",
+			   status);
+		return status;
+	}
+
+	status = config_bridge(is_ap_mode);
+	status = iptv_proxy_bridge_start_status(status, 0);
+	if (status != 0) {
+		errno = status;
+		logmessage("IPTV",
+			   "refusing proxy startup because LAN bridge configuration is incomplete (status=%d)",
+			   status);
+	}
+	return status;
+}
+
+static int
 net_nvram_transaction_begin(void *context)
 {
 	return nvram_transaction_begin((struct nvram_transaction *)context);
@@ -955,12 +999,11 @@ start_udpxy(char *wan_ifname)
 	int lock_fd, status, readiness_status;
 	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start udpxy");
 	if (lock_fd < 0) return errno > 0 ? errno : EIO;
-	readiness_status = iptv_proxy_bridge_start_status(
-		0, lan_interface_readiness_status());
+	readiness_status = iptv_proxy_bridge_preflight_status();
 	if (readiness_status != 0) {
 		errno = readiness_status;
 		logmessage("IPTV",
-			   "refusing udpxy startup because LAN bridge readiness is not confirmed (status=%d)",
+			   "refusing udpxy startup because LAN bridge configuration/readiness is not confirmed (status=%d)",
 			   readiness_status);
 		return net_iptv_proxy_lifecycle_lock_finish(
 			lock_fd, readiness_status, "start udpxy");
@@ -1719,12 +1762,11 @@ start_xupnpd(char *wan_ifname)
 	int lock_fd, status, readiness_status;
 	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start xupnpd");
 	if (lock_fd < 0) return errno > 0 ? errno : EIO;
-	readiness_status = iptv_proxy_bridge_start_status(
-		0, lan_interface_readiness_status());
+	readiness_status = iptv_proxy_bridge_preflight_status();
 	if (readiness_status != 0) {
 		errno = readiness_status;
 		logmessage("IPTV",
-			   "refusing xupnpd startup because LAN bridge readiness is not confirmed (status=%d)",
+			   "refusing xupnpd startup because LAN bridge configuration/readiness is not confirmed (status=%d)",
 			   readiness_status);
 		return net_iptv_proxy_lifecycle_lock_finish(
 			lock_fd, readiness_status, "start xupnpd");
@@ -1742,12 +1784,11 @@ start_iptv_proxies(char *wan_ifname)
 	int lock_fd, status, readiness_status;
 	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start IPTV proxy set");
 	if (lock_fd < 0) return errno > 0 ? errno : EIO;
-	readiness_status = iptv_proxy_bridge_start_status(
-		0, lan_interface_readiness_status());
+	readiness_status = iptv_proxy_bridge_preflight_status();
 	if (readiness_status != 0) {
 		errno = readiness_status;
 		logmessage("IPTV",
-			   "refusing proxy startup because LAN bridge readiness is not confirmed (status=%d)",
+			   "refusing proxy startup because LAN bridge configuration/readiness is not confirmed (status=%d)",
 			   readiness_status);
 		return net_iptv_proxy_lifecycle_lock_finish(
 			lock_fd, readiness_status, "start IPTV proxy set");
@@ -1971,6 +2012,7 @@ start_igmpproxy_locked(char *wan_ifname)
 {
 	struct iptv_proxy_nvram_settings settings;
 	int nvram_status;
+	int bridge_readiness_status;
 
 	if (!wan_ifname || !wan_ifname[0])
 		return EINVAL;
@@ -1981,7 +2023,9 @@ start_igmpproxy_locked(char *wan_ifname)
 			   nvram_status);
 		return nvram_status;
 	}
-	return start_igmpproxy_with_settings_locked(wan_ifname, &settings, 0);
+	bridge_readiness_status = iptv_proxy_bridge_preflight_status();
+	return start_igmpproxy_with_settings_locked(
+		wan_ifname, &settings, bridge_readiness_status);
 }
 
 int
