@@ -1,3 +1,8 @@
+## 2026-12-24 — Normalize whitespace in firewall default-policy source check
+
+- Exact SHA `2c7e4509d4bfa7e238fcd96c264ba313b9de30ba` Firewall Startup Stability run `51739765592` / job `159947720940` passed all compiled firewall regressions through the checked NVRAM test (step 9), then failed the source check at Python line 241. IPv6 intentionally retains a legacy extra space before `"ACCEPT"` in the FORWARD default-policy `fprintf`; the new exact-string assertion rejected equivalent C output.
+- Normalize whitespace in each extracted IPv4/IPv6 filter body before checking INPUT/FORWARD DROP-vs-ACCEPT expressions. Production behavior is unchanged; rerun is pending.
+
 ## 2026-12-24 — Preserve YAML/Python indentation in HTTPD workflow contract
 
 - Reviewed the `46f4c59e09f9223f2c12b8ba7f4f96837f7236bb` diff immediately after creating the HTTPD firewall-source-check update and caught that the inserted multiline Python block was under-indented in the YAML `run: |` section. Corrected every inserted line to the block's established ten/fourteen-space indentation before treating that workflow revision as validated.
