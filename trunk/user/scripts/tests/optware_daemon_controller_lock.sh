@@ -89,7 +89,7 @@ PRELUDE
       END { if (seen != 1) exit 2 }
     ' "$controller_source" > "$dispatch" || fail "$controller_name dispatcher not found exactly once"
     sed \
-      -e 's|^\. /sbin/optware_lifecycle_lock.sh$|. "$TEST_HELPER_PATH"|' \
+      -e "s|/sbin/optware_lifecycle_lock[.]sh|$TEST_HELPER_PATH|g" \
       -e 's|^aria_lifecycle_lock_file=/tmp/optware-lifecycle.lock$|aria_lifecycle_lock_file="$TEST_LOCK_FILE"|' \
       -e 's|^transmission_lifecycle_lock_file=/tmp/optware-lifecycle.lock$|transmission_lifecycle_lock_file="$TEST_LOCK_FILE"|' \
       "$dispatch"
