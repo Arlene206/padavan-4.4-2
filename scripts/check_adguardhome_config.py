@@ -402,7 +402,8 @@ require("AdGuardHome stop signals only validated PID snapshots: PASS" in test an
         "wrong-exe" in test and "wrong-argv" in test and "bad-stat" in test and
         "AdGuardHome pre-signal PID owner revalidation fails closed: PASS" in test and
         "TEST_ADG_UID_READS" in test and
-        "uid_reads=$TEST_ADG_UID_READS" in test and
+        "TEST_ADG_PROCESS_STATE_CALLS" in test and
+        '[ "$TEST_ADG_UID_READS" -eq 2 ]' in test and
         "signal path sent TERM to a PID after its procfs owner changed" in test and
         "malformed AdGuardHome proc metadata was not UNKNOWN" in test and
         "'-TERM 12345' '-TERM 23456'" in test and

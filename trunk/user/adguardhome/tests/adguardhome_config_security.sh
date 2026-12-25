@@ -1242,23 +1242,27 @@ if ! stop_adg; then fail "multi-PID graceful stop failed"; fi
 TEST_ADG_PID_OUTPUT=24680
 export TEST_ADG_PID_OUTPUT
 
-# The PID can retain the same start_time, executable and argv while procfs
-# ownership changes after inventory. The final pre-signal identity check must
-# notice this and abort before TERM rather than treating the foreign task as
-# the managed daemon.
+# A PID can retain its start_time, executable and argv while its procfs
+# directory owner changes between inventory and the per-PID signal check.
+# Feed a previously validated snapshot to stop_adg, then change the owner on
+# the second UID read inside the production identity helper. This isolates
+# the exact pre-signal revalidation from procfs enumeration timing.
 (
   TEST_ADG_UID_READS=0
-  TEST_ADG_UID_SWAPPED=0
   TEST_ADG_UID_RECHECKED=0
-  TEST_ADG_MODE=stuck
+  TEST_ADG_PROCESS_STATE_CALLS=0
+  adg_test_add_proc_pid 24680 "$ADG_EXECUTABLE" "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}" 1000
+  adg_process_state() {
+    TEST_ADG_PROCESS_STATE_CALLS=$((TEST_ADG_PROCESS_STATE_CALLS + 1))
+    adg_process_pids=24680
+    adg_process_ids=24680:1000
+    return 0
+  }
   stat() {
     if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
        [ "$3" = "$ADG_PROC_ROOT/24680" ]; then
       TEST_ADG_UID_READS=$((TEST_ADG_UID_READS + 1))
-      # Two complete inventories perform eight UID samples; sample nine is
-      # the direct identity check immediately before the TERM signal.
-      [ "$TEST_ADG_UID_READS" -ne 9 ] || TEST_ADG_UID_SWAPPED=1
-      if [ "$TEST_ADG_UID_SWAPPED" = 1 ]; then
+      if [ "$TEST_ADG_UID_READS" -eq 2 ]; then
         TEST_ADG_UID_RECHECKED=1
         printf '65534\n'
         return 0
@@ -1275,9 +1279,9 @@ export TEST_ADG_PID_OUTPUT
   if stop_adg; then
     fail "signal path sent TERM to a PID after its procfs owner changed"
   fi
-  [ "$TEST_ADG_UID_READS" -ge 9 ] || fail "owner-race fixture did not reach the pre-signal identity check (uid_reads=$TEST_ADG_UID_READS)"
-  [ "$TEST_ADG_UID_SWAPPED" -eq 1 ] || fail "owner-race fixture did not replace the PID owner"
-  [ "$TEST_ADG_UID_RECHECKED" -eq 1 ] || fail "pre-signal identity did not recheck procfs ownership"
+  [ "$TEST_ADG_PROCESS_STATE_CALLS" -eq 2 ] || fail "owner-race fixture did not pass a validated PID snapshot into the signal path"
+  [ "$TEST_ADG_UID_READS" -eq 2 ] || fail "pre-signal identity did not perform its final UID recheck"
+  [ "$TEST_ADG_UID_RECHECKED" -eq 1 ] || fail "pre-signal identity did not observe the changed procfs owner"
   [ ! -s "$TEST_ADG_KILL_LOG" ] || fail "owner-changed PID received TERM or SIGKILL"
   [ ! -s "$TEST_ADG_PID_LOG" ] || fail "owner-changed PID received a process signal"
   [ ! -s "$TEST_ADG_SLEEP_LOG" ] || fail "UNKNOWN owner identity waited or escalated"
