@@ -82,7 +82,7 @@ pid1_signal_set_broken_pipe_action_with_ops(
 	struct sigaction action;
 	int status;
 
-	if (!handler)
+	if (handler != SIG_IGN && handler != SIG_DFL)
 		return EINVAL;
 	memset(&action, 0, sizeof(action));
 	action.sa_handler = handler;
