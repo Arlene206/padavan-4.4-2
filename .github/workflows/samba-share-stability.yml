@@ -878,7 +878,7 @@ jobs:
 
           # Failed Samba daemon starts must survive the detached-child race
           # in both the shared storage launcher and the nmbd/WINS lifecycle.
-          rollback = function_body(stor, "static void\\nsamba_rollback_failed_daemon_start")
+          rollback = function_body(stor, "static void\nsamba_rollback_failed_daemon_start")
           rollback_stop = function_body(stor, "samba_stor_rollback_stop(void *context)")
           rollback_scan = function_body(stor, "samba_stor_rollback_scan(void *context, int *scan_error)")
           rollback_wait = function_body(stor, "samba_stor_rollback_wait(void *context, unsigned int seconds)")
@@ -891,7 +891,7 @@ jobs:
           assert "samba_stor_rollback_stop,samba_stor_rollback_scan,samba_stor_rollback_wait,&rollback,1U,3U," in compact_rollback
           assert "samba_failed_start_may_leave_daemon(presence)" in rollback
           assert "errno = start_errno > 0 ? start_errno : EIO;" in rollback
-          nmbd_rollback = function_body(samba_ex, "static void\\nsamba_rollback_failed_nmbd_start")
+          nmbd_rollback = function_body(samba_ex, "static void\nsamba_rollback_failed_nmbd_start")
           nmbd_stop = function_body(samba_ex, "samba_nmbd_rollback_stop(void *context)")
           nmbd_scan = function_body(samba_ex, "samba_nmbd_rollback_scan(void *context, int *scan_error)")
           nmbd_wait = function_body(samba_ex, "samba_nmbd_rollback_wait(void *context, unsigned int seconds)")

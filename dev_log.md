@@ -1,3 +1,11 @@
+## 2026-12-26 06:36 CST — Repair detached-daemon rollback CI source contracts
+
+- Base main SHA: `8ab27ec0a003be7ee38f03313760b7000664aba0`. This commit updates workflow contracts and handoff/log only; production source is unchanged.
+- Samba share run #51858164542 failed on the exact base SHA after both C regression steps passed. Its embedded Python contract used literal backslash+n instead of actual newline escapes in the storage Samba and nmbd/WINS function signatures; corrected both.
+- USB hotplug run #51857436140 failed on SHA `a665f9b25d8db3ffc18d3a34ab871cbf560b3eec` because its umbrella checker still required the removed one-shot storage rollback. Replaced those assertions with checks for the generic three-pass helper, stop/scan/wait callbacks, complete snapshot release, grace bounds, fail-closed state and original-error ordering. New exact-base USB run #51858164264 was QUEUED at this checkpoint.
+- Focused storage enable #51858164157 and XY-C1 firmware #51858164124 on exact base SHA `8ab27ec` were IN_PROGRESS at last observation. Earlier focused storage run #51857436118 on exact `a665f9b` passed but does not verify this SHA.
+- New commit's exact-main CI remains PENDING. L3 MIPS/uClibc firmware/TRX and L4 router validation are NOT VERIFIED.
+
 ## 2026-12-25 — Close Samba detached-daemon rollback race
 
 - Both `samba_rollback_failed_daemon_start()` in `services_stor.c` and `samba_rollback_failed_nmbd_start()` in `services_ex.c` stopped the service once and accepted one immediate process-inventory result. A delayed detached Samba/nmbd child could become visible immediately after that ABSENT sample.

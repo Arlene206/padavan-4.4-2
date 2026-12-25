@@ -1739,9 +1739,22 @@ jobs:
               assert "start_status = storage_log_daemon_start_result(" in daemon_start
               assert "return errno ? errno : EIO;" in daemon_start
           rollback = function_body(storage, "storage_rollback_failed_start(")
-          assert "stop_status = stop_daemon();" in rollback
-          assert 'presence = process_inventory_scan(daemon, &snapshot);' in rollback
+          rollback_compact = "".join(rollback.split())
+          assert "detached_daemon_start_rollback_with_grace_ops(" in rollback
+          assert "storage_rollback_stop" in rollback
+          assert "storage_rollback_scan" in rollback
+          assert "storage_rollback_wait" in rollback
+          assert "storage_rollback_stop,storage_rollback_scan,storage_rollback_wait,&rollback,1U,3U," in rollback_compact
           assert "storage_service_failed_start_may_leave_daemon(presence)" in rollback
+          assert rollback.index("detached_daemon_start_rollback_with_grace_ops(") < rollback.index("storage_service_failed_start_may_leave_daemon(presence)")
+          assert rollback.index("storage_service_failed_start_may_leave_daemon(presence)") < rollback.index("errno = start_errno > 0")
+          rollback_stop = function_body(storage, "storage_rollback_stop(void *context)")
+          rollback_scan = function_body(storage, "storage_rollback_scan(void *context, int *scan_error)")
+          rollback_wait = function_body(storage, "storage_rollback_wait(void *context, unsigned int seconds)")
+          assert "return rollback->stop_daemon();" in rollback_stop
+          assert "process_inventory_scan(rollback->daemon, &snapshot)" in rollback_scan
+          assert "process_snapshot_release(&snapshot);" in rollback_scan
+          assert "service_wait_seconds(seconds)" in rollback_wait
           assert "errno = start_errno > 0 ? start_errno : EIO;" in rollback
           for signature, daemon, stopper in (
               ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "minidlnad", "stop_dms_locked"),

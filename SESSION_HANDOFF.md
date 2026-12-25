@@ -6,7 +6,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; default branch: `main`.
-- Main immediately before this handoff checkpoint: `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
+- Main immediately before this handoff checkpoint: `8ab27ec0a003be7ee38f03313760b7000664aba0` (latest product-source baseline; this checkpoint records workflow contract repairs and their CI triage).
 - Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update or force-push it.
 - This session created the following atomic commits on main: `3b39e8f991c86950845ebcc1772d82b342fc8d3d`, `03b0ad45bf270dece63cb45d128067321e36d4c7`, `df472da615b5abf8ef2f9aa91074bb3b4f6ef77d`, `d2fa178df32564a5dac9fcbec5df9d0b9f94c5e0`, `355605d80c1aa2198ec1ab79178627397b1163fd`, `0b364255830018454e4723dd13fc49b25b98c0c3`, `d4230f8d08f19370c09aae6eb8f13f63dca36e36`, `19f4deb29dde101601040e670a7b399c76927071`, `1e863b061faf15cbe45ba8019c42998399ca313b`, `67e57b36a73daab557ee95d1210ef64d8543a274`, `bab1394b07f518751e1943eb9679749e0beeb46b`, `5a57f22211073316c6ddf979681a38a9ba3518e5`, `ecf2caf1c5f6cb2a52f200c72b31aeeff3c99a04`, and `42329195f3e04f049987da5b564e0c3adcc8fa21`, `4103d762527d82d648ba0a5b9f5c464f05481749`, and `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
 - Concurrent commits also landed on main, including wireless restart rollback source/contract work; always re-read main before the next write.
@@ -63,12 +63,17 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-Samba late-daemon rollback is the current source slice. Two callers still used one stop followed by one immediate process inventory: the shared Samba daemon launcher in `services_stor.c`, and the nmbd/WINS failed-start helper in `services_ex.c`. A detached child could appear immediately after the ABSENT sample and outlive rollback. Both paths now use the shared three-pass grace helper while retaining their existing caller-held lifecycle locks, service-specific stop operations, complete procfs inventory snapshots, and original start errno. A late child triggers another targeted stop; UNKNOWN or wait errors cannot be treated as stable absence.
+The latest product-source baseline is `8ab27ec0a003be7ee38f03313760b7000664aba0`. It completes the shared three-pass detached-daemon rollback grace work for Samba: `samba_rollback_failed_daemon_start()` in `services_stor.c` and `samba_rollback_failed_nmbd_start()` in `services_ex.c`. Both callers retain their existing storage lifecycle lock and stop semantics, use complete process-inventory snapshots released on every pass, retry late children across three one-second grace passes, keep UNKNOWN/wait failures fail-closed, and preserve the original start errno.
 
-- Parent main SHA: `a665f9b25d8db3ffc18d3a34ab871cbf560b3eec`. The Samba source, workflow regression/contract, handoff and dev log are one atomic commit.
-- Storage application checked-enable and VSFTPD lifecycle checks on the immediately preceding parent `a665f9b25d8db3ffc18d3a34ab871cbf560b3eec` were previously queued; confirm their exact run states alongside this new Samba SHA rather than reusing earlier PASS values.
-- After this commit, inspect the exact-SHA Samba share workflow and all other attached Actions. The Samba job must pass its shared callback C regression and both source-contract checks before the source slice is called verified.
-- Next distinct review: check other remaining service startup rollback callers only when a concrete one-stop/one-scan defect is still present; don't reopen DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP or storage-app fixes without new evidence.
+Exact-head CI triage on `8ab27ec`:
+- Samba share configuration run #51858164542 FAILED in its embedded Python contract after the Samba configuration and detached-daemon grace C regression steps passed. The checker used a literal backslash+n in the two new `function_body()` signatures, but source contains actual newlines. Correct both storage Samba and nmbd/WINS signatures; do not change production source.
+- USB storage hotplug run #51858164264 was QUEUED at last check. The preceding exact source SHA `a665f9b25d8db3ffc18d3a34ab871cbf560b3eec` failed run #51857436140 because the embedded checker still expected the removed one-shot `stop_daemon()` plus immediate `process_inventory_scan()` in `storage_rollback_failed_start()`. Update the contract to assert the shared three-pass helper, stop/scan/wait callbacks, snapshot release, grace bounds, and fail-closed/original-error ordering.
+- Storage app checked-enable run #51858164157 and XY-C1 firmware run #51858164124 were IN_PROGRESS on exact `8ab27ec` at last observation. Prior storage checked-enable run #51857436118 on exact `a665f9b` passed the GNU89 ASan/UBSan grace regression but does not replace current-head validation.
+- The USB stale-contract and Samba escaped-signature repairs are one checker-only CI milestone; no production code changes are needed. Do not mark either umbrella workflow verified until exact-main push runs pass.
+- VSFTPD grace run #51857225281 on exact source SHA `53a5ef5ee412de42a64d0c551ba680e807668a01` passed.
+- L3 MIPS/uClibc firmware/TRX and L4 physical-router validation remain NOT VERIFIED.
+
+After both checker repairs pass, continue searching for another unconverted detached-daemon failed-start rollback caller with concrete one-stop/one-scan evidence. Exclude DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage apps, Samba and nmbd/WINS. Inspect the full caller graph, identity semantics, lock ownership and rollback ordering before changing source.
 
 ## Exact-SHA verification
 
@@ -149,11 +154,10 @@ Samba late-daemon rollback is the current source slice. Two callers still used o
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect every exact-SHA Actions run. The Samba share workflow must run the shared detached-daemon grace C regression and pass both the storage Samba and nmbd/WINS adapter contracts.
-2. Check VSFTPD run #51857436172 and Storage checked-enable run #51857436118 on parent SHA `a665f9b25d8db3ffc18d3a34ab871cbf560b3eec`; PENDING is not PASS.
-3. Diagnose every failed job from its exact log and fix the real source, regression or checker cause in a complete atomic tree/commit with expected-SHA non-forced main update.
-4. Continue only distinct evidence-backed daemon lifecycle issues, preserving identity-safe stop, complete inventory, stable ABSENT and UNKNOWN fail-closed semantics.
-5. L3 requires Build XY-C1, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
+1. Fetch live `main`; inspect push Actions on its exact SHA. Require Samba share and USB storage hotplug workflows to pass after the checker-only fixes. Also check Storage checked-enable, AI handoff docs, Process lifecycle inventory, and XY-C1 firmware without treating PENDING as PASS.
+2. If either workflow fails again, inspect the first causal failure and repair only the checker or a real defect. Both C regression steps passed on `8ab27ec`; preserve their coverage.
+3. Once exact-head CI is green, identify one distinct remaining failed-start cleanup caller with a concrete detached-child race. Do not reopen DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage apps, or Samba/nmbd.
+4. For the next production fix, use one complete source/test/workflow tree and one non-forced main update with the fetched parent as `expected_sha`. L3/L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
