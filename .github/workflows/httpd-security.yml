@@ -3850,12 +3850,12 @@ jobs:
           # database and is locked out of interactive login.
           assert 'SYS_USER_NOBODY, 99, 99, "/media", "/bin/false"' in accounts_compact
           assert 'SYS_USER_NOBODY, "*", 16000' in accounts_compact
-                    partition = source[source.index("if (i_smb_mode == 1) {"):
-                             source.index("} else if (i_smb_mode == 3) {")]
+          partition = source[source.index("if (i_smb_mode == 1) {"):
+                              source.index("} else if (i_smb_mode == 3) {")]
           assert partition.index("samba_share_name_is_safe(mount_folder)") < partition.index('fprintf(fp, "[%s]\\n", mount_folder)')
           assert partition.index("samba_mount_path_is_safe(follow_partition->mount_point)") < partition.index('fprintf(fp, "path = %s\\n", follow_partition->mount_point)')
           assert partition.index("samba_conf_text_is_safe(disk_tag)") < partition.index('fprintf(fp, "comment = %s')
-                    folder_writer_start = source.index("write_smb_conf_unlocked(const char *router_username,")
+          folder_writer_start = source.index("write_smb_conf_unlocked(const char *router_username,")
           folder_writer_end = source.index("static void" + chr(10) + "clean_smbd_trash", folder_writer_start)
           folder_writer = source[folder_writer_start:folder_writer_end]
           folder_start = folder_writer.index("// 2. start to get every share")
