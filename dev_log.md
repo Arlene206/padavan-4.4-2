@@ -1,3 +1,9 @@
+## 2026-12-25 — Align process-lifecycle WAN checker with checked auth-mode flow
+
+- Exact-head Process inventory/lifecycle run `51817565888` on `bb62e719ce9f11c083e7f150e08f9c0e40595c00` passed all C regression binaries and preceding integration contracts, then failed at `scripts/check_process_lifecycle_integration.py:1707`. The source checker still required the superseded `if (nvram_status == 0 && wan_auth_mode > 1)` gate.
+- The production WAN startup now reads `auth_mode`, validates it with `rc_wan_nvram_auth_mode_status()`, then launches EAPOL only when the validated mode is greater than 1. Updated the checker to require and order the read-result capture → range validation → launch gate → EAPOL call → cleanup gate. No production C code changed.
+- XY-C1 validation run `51817565918` for the same SHA was still running its Build XY-C1 step at the time of this repair. The repaired checker must be validated on its own exact SHA; the process run failure is a source-contract-only failure, not a failing C regression.
+
 ## 2026-12-25 — Finish whitespace normalization in WAN auth rollback contracts
 
 - Exact-head runs on `a13e9b9fe16c99d55d18467c68084e76420f6a3c` confirmed the new production logic compiled far enough for the shared WAN checker to execute. The checker still compared token-compacted C bodies to two literals containing spaces: the EAPOL failure gate and the EAPOL/Kabinet rollback mode gates. Both Firewall Startup and USB modem identity failed on this Python `ValueError`, not on a C regression.

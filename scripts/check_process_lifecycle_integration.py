@@ -1704,10 +1704,19 @@ wan_down = net_wan.split("wan_down_internal(char *wan_ifname, int unit, int is_s
 )[0]
 wan_start_compact = " ".join(wan_start.split())
 assert "auth_status = nvram_status;" in wan_start_compact
-assert "if (nvram_status == 0 && wan_auth_mode > 1)" in wan_start_compact
+wan_auth_mode_guard = (
+    "if (nvram_status == 0) "
+    "auth_status = rc_wan_nvram_auth_mode_status("
+    "nvram_status, wan_auth_mode, &wan_auth_mode);"
+)
+wan_eapol_launch_gate = "if (auth_status == 0 && wan_auth_mode > 1)"
+assert wan_auth_mode_guard in wan_start_compact
+assert wan_eapol_launch_gate in wan_start_compact
 assert "auth_status = start_auth_eapol(" in wan_start_compact
 assert (
     wan_start_compact.index("auth_status = nvram_status;")
+    < wan_start_compact.index(wan_auth_mode_guard)
+    < wan_start_compact.index(wan_eapol_launch_gate)
     < wan_start_compact.index("auth_status = start_auth_eapol(")
     < wan_start_compact.index("if (auth_status != 0)")
 )
