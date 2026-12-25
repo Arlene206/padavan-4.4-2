@@ -1925,8 +1925,8 @@ firewall_notify_end = RC_SOURCE.index(
     'else if (strcmp(entry->d_name, "restart_firewall_wan") == 0)',
     firewall_notify_pos,
 )
-firewall_notify = compact(
-    RC_SOURCE[firewall_notify_pos:firewall_notify_end]
+firewall_notify = "".join(
+    RC_SOURCE[firewall_notify_pos:firewall_notify_end].split()
 )
 nat_capture = "nat_module_status=reload_nat_modules();"
 firewall_capture = "firewall_status=restart_firewall();"

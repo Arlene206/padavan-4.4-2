@@ -1,3 +1,8 @@
+## 2026-12-25 — Normalize firewall notification branch before ordered assertions
+
+- Exact USB-modem and Firewall Startup Stability runs `51798508222` and `51798508218` on `e66ad6c6d7bffb3bbe8ef7c1381a5baf4fffa168` reached the new branch-specific contract but failed because `compact()` preserves single spaces; its tokens did not match the whitespace-free C fragments the contract intended to test.
+- Switched only the extracted `RCN_RESTART_FIREWALL` branch to the same whitespace-free normalization already used for global RC call counts. Its required capture/merge/mode/first-error/listener-refresh tokens are consequently compared consistently, while branch scoping and order checks remain unchanged.
+
 ## 2026-12-25 — Update PPPoE semantic ordering check for LAN ingress gate
 
 - WAN route operation run `51798426657` on `088cd4b177d7ae233eeaf19e0b58001f474fd891` passed the PPPoE shell regression and the preceding WAN route/PPP lifecycle checks, then failed in `scripts/check_pppoe_mwan_status.py` line 240 because its source-order assertion still searched for the old classifier prefix `PREROUTING -m comment`. The production rule now correctly emits `PREROUTING -i br0 -m comment`.
