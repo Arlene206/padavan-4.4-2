@@ -1,3 +1,9 @@
+## 2026-12-25 — Align firmware rollback AdGuardHome contract with guarded service entry point
+
+- XY-C1 Firmware Validation run `51797185196` on `b1b2ee97e67070b5d3e30a1e1cab18a277c63e3b` passed earlier firmware source checks then failed at `scripts/check_firmware_update_notification.py` line 462 because it still required the rollback helper to contain a direct `/usr/bin/adguardhome.sh start` call. The current wrapper is compile-time guarded by `APP_ADGUARDHOME` and delegates to `start_adguardhome()`; that service entry point performs checked NVRAM mode validation, skips when disabled, then enforces `services_protected_listener_start_status("AdGuardHome")` before invoking the script.
+- Updated the checker to pin the compile-time feature guard, the checked service delegation, and NVRAM/firewall gate ordering. The assertion also explicitly rejects the old direct wrapper bypass. No production source was changed.
+- Exact-head XY-C1 and process-lifecycle validation still required after this contract update.
+
 ## 2026-12-25 — Align NAT reload notification contract with runtime firewall refresh
 
 - Exact Process lifecycle run `51797185170` and USB modem WDM/NDIS run `51797185246` on `b1b2ee97e67070b5d3e30a1e1cab18a277c63e3b` passed earlier daemon, PPPoE relay, wireless, and modem checks then failed in `scripts/check_modem_wan_start_status.py`: it still expected `rc_notify_merge_action_result(action_result, reload_nat_modules())`. The live `RCN_RESTART_FIREWALL` branch now captures `nat_module_status`, captures and merges `firewall_status`, reads current AP/router mode, combines the first NAT/firewall error, then refreshes protected-listener authorization.
