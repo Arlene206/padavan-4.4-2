@@ -1,3 +1,8 @@
+## 2026-12-25 — Preserve optional empty APNs in Sierra and NCM scripts
+
+- Exact COMGT run `51792187111` on `5e6bffe000ad7b1cac31c6777d7fc97255061c7d` compiled and passed all prior modem regressions, dial-number runtime cases, APN source contracts, and valid / malicious APN runtime cases for Generic, TD-SCDMA, T0 and Sierra. It failed the Sierra optional-empty compatibility case: the new per-character validator entered `$mid()` with length zero and took the APN error path before the existing empty-APN command behavior.
+- Added an explicit zero-length jump to the already validated loop-exit label in Sierra and NCM. This preserves optional empty APNs while still rejecting values longer than 32 bytes; the required non-empty behavior in Generic/TD/T0 is unchanged. Added source regression coverage for the empty bypass. The same COMGT run must now confirm both Sierra and NCM empty APNs and the remaining NCM rejection boundary.
+
 ## 2026-12-25 — Apply the APN loop label fix to all dynamic modem scripts
 
 - Exact COMGT run `51792015030` on `6007921e18998b2cff36b6fea42d347034d12496` stopped during the APN source contract: the test expected the new unique `:apnvalid` label but the five source files on that commit still used `:apnok`. Previous run `51791652901` had already shown `:apnok` collides with Sierra's original modem-success label.

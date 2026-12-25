@@ -116,6 +116,9 @@ def check_source_contracts() -> None:
         if required:
             require(f"if a=0 goto {error_label}" in lines[start + 1:start + 7],
                     f"{filename}: existing required APN behavior must be preserved")
+        else:
+            require("if a=0 goto apnvalid" in lines[start + 1:start + 7],
+                    f"{filename}: optional empty APNs must bypass the character loop")
         gate = [
             "let c=0", ":apnchk", "let $c=$mid($x,c,1)",
             'if $c<"0" goto apnalpha', 'if $c>"9" goto apnalpha',
