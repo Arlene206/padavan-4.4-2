@@ -1,3 +1,10 @@
+## 2026-12-25 — Retarget final process lifecycle LAN transaction assertion
+
+- Exact base main SHA: d12ae5dcf148806e4eabcd4f3b98db045f135e44. Process inventory run 51835569978 on checker-only SHA 813e706f0d891032097eaceebaf70b09fde03b passed the preceding shared library, process inventory, PPP/DHCP PID-file identity, and WAN/LAN no-force stop contracts, then failed at line 1890 because a second extractor still sliced the public stop_lan(int) wrapper. The missing `notify_pause_detect_internet()` was in the private implementation, not the wrapper.
+- Updated the final transaction parser to extract `stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)` through the public ABI wrapper boundary, preserving the existing AP DHCP stop and monitor-resume ordering assertions. No production source changed.
+- WAN route follow-up commit d12ae5dcf148806e4eabcd4f3b98db045f135e44 has the gateway extractor corrected; its exact-head run 51835853276 was still in progress at step 48 at the last poll. Workflow-size guard passed on d12 (run 51835853201); XY-C1 exact d12 is in progress. Production L3 remains confirmed on 166264abdb84cb6dc6748e764101065aec64a7a1 by run 51834276503, whose Build, TRX verification and upload passed (artifact 17867674282).
+- This is checker-only; no full local compiler or hardware validation is claimed.
+
 ## 2026-12-25 — Retarget remaining WAN route AP gateway cleanup contract
 
 - Exact base main SHA: 813e706f0d891032097eaceebbeaf70b09fde03b. WAN route run 51835569966 passed all compiled/runtime policy steps but failed in its final inline source contract at Python line 503: the AP gateway cleanup extractor still called body() on the exported stop_lan() wrapper, which now only delegates to the private staged implementation. The earlier LAN teardown extractor was already corrected, but the second caller-backed extractor was missed.

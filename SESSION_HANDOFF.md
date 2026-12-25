@@ -6,7 +6,7 @@ Continue the same repository work on main only. Startup recovery, branch invento
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Main immediately before THIS FOLLOW-UP: 813e706f0d891032097eaceebbeaf70b09fde03b. The next session must fetch the live main ref; the handoff intentionally does not self-reference its own commit.
+- Repository: Arlene206/padavan-4.4-2. Main immediately before THIS FOLLOW-UP: d12ae5dcf148806e4eabcd4f3b98db045f135e44. The next session must fetch the live main ref; the handoff intentionally does not self-reference its own commit.
 - Protected archival backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify it.
 - Startup protocol and one-time recovery are complete. Main-only atomic commits; expected-SHA non-force ref updates.
 - Meaningful production source baselines: WDS atomic startup-selector snapshot 49d1dcd7d0ec14871f089049c9a1bb98f1618c04; transactional WAN6 startup snapshot b05d71105a31c4e39569565a98ef02a7ca268bc8.
@@ -20,6 +20,9 @@ Continue the same repository work on main only. Startup recovery, branch invento
 - XY-C1 run 51832149132 passed host validation but correctly skipped Build, TRX and artifact upload because cf847 was checker/workflow-only and had no production-source change. Do not treat it as new L3 evidence; the separate 3b277 production SHA above is the verified build baseline.
 
 ## Active task
+
+- Process inventory exact-head run 51835569978 on checker-only SHA 813e706f0d891032097eaceebaf70b09fde03b failed only in a late LAN transaction assertion: line 1890 still extracted `stop_lan(int is_ap_mode)`, which is now an ABI wrapper and therefore contains no `notify_pause_detect_internet()` call. The preceding process, DHCP identity, WAN/LAN stop-order and stage-aware restart assertions all passed. This follow-up retargets the final transaction slice to the private `stop_lan_with_teardown_state()` body. The production LAN source remains validated at L3 by XY-C1 run 51834276503 on SHA 166264abdb84cb6dc6748e764101065aec64a7a1 (Build/TRX/upload PASS; artifact 17867674282).
+
 
 - Source: trunk/user/rc/src/net_lan.c, stop_lan() and full_restart_lan().
 - stop_lan() receives the target operating mode. During AP-to-router transition it first stops the old AP DHCP client (udhcpc). If stop_udhcpc_lan() fails, stop_lan() returns before routes or the bridge/address are changed. However full_restart_lan() previously treated every router-mode stop_lan() error as a partial teardown and unconditionally called start_lan(0, 1), then restarted DNSMasq in router mode. That could reconfigure an interface still owned by the surviving/unknown old AP DHCP client, defeating the explicit fail-closed stop check.

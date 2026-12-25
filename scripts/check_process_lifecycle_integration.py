@@ -1886,7 +1886,7 @@ assert "goto abort_resume_detect;" in wan_stop[wan_clear_failure_pos:]
 print("USB modem stop-result propagation and WAN restart gate: PASS")
 
 
-lan_stop_transaction = net_lan_dhcp.split("int\nstop_lan(int is_ap_mode)", 1)[1].split("\n}\n", 1)[0]
+lan_stop_transaction = net_lan_dhcp.split("static int\nstop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)", 1)[1].split("\nint\nstop_lan(int is_ap_mode)", 1)[0]
 lan_pause = lan_stop_transaction.index("notify_pause_detect_internet()")
 lan_preflight = lan_stop_transaction.index("ap_dhcp_stop_status = stop_udhcpc_lan();")
 lan_preflight_failure = lan_stop_transaction.index("if (status != 0)", lan_preflight)
