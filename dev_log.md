@@ -1,3 +1,8 @@
+## 2026-12-24 — Correct escaped function-signature delimiter in DDNS checker
+
+- A follow-up review of `50678ece1213d086ffa581b7b097f203ac17c785` found that the checker source encoded the function-signature delimiter as a literal backslash-plus-`n`, not Python's newline escape. Corrected the string literal so it locates the actual two-line C signature. This is a checker-only repair; the source and sanitizer-backed C policy test are unchanged.
+- The previous failure remains documented against its exact SHA; exact-head Actions validation is pending.
+
 ## 2026-12-24 — Fix DDNS resolver source-check extraction
 
 - Exact SHA `3d11923190e726364f9c4dfd9a2576a893a13cda` OpenVPN regression run `51741952437` / job `159954679106` passed all six sanitizer-backed C policy tests, including the new DDNS FQDN test, and passed the existing OpenVPN source contract. The added DDNS source checker then failed because its generic `body()` helper mistakes the `fields[] = {` array initializer (declared before the function's first statement) for the function's opening brace, so it never examined the actual resolver calls.
