@@ -1,3 +1,9 @@
+## 2026-12-25 — Balance PPPoE-MWAN classifiers across active peers
+
+- Caller-backed review found a production defect in `trunk/user/pppoe/detect.sh`: private routes/selectors are created only for live peers and counted in `active_count`, but the mangle nth classifiers used configured `PPP_COUNT` plus sparse peer indexes. With PPP0 and PPP2 live while PPP1 is down (configured count 3), classifiers covered buckets 0/3 and 2/3, leaving bucket 1/3 without an owner and allowing those new flows to fall through without a managed CONNMARK.
+- Changed the classifier denominator to `active_count` and added dense `active_packet` numbering while preserving the actual peer marks/tables (21/210, 23/230). Added an end-to-end sparse-peer regression with PPP0+PPP2 active and PPP1 absent; it asserts two buckets (0/2, 1/2) and no three-slot classifier.
+- Existing PPPoE-MWAN workflow triggers and runs the detector regression; XY-C1 filters both production and test paths. Exact-head Actions for this production change are pending at publication. No local checkout was available; no local test result is claimed.
+
 ## 2026-12-25 — Align process lifecycle DNSMasq resolver diagnostic contract
 
 - Exact-head Process inventory and lifecycle run `51775034877` on production SHA `a5bb534a6c22983ab7e907f46bf38f778a8533eb` reached its final shared-library/RC integration contract and failed at `scripts/check_process_lifecycle_integration.py:2206`. The sole stale assertion still expected `resolver file published but DNSMasq process state is unknown`; the production diagnostic now correctly covers both the resolver and split-DNS server file: `resolver or split-DNS file published but DNSMasq process state is unknown`.

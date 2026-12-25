@@ -391,10 +391,13 @@ for ((i=1; i<=PPP_COUNT; i++)); do
 done
 
 # Only after every selector exists may new flows be assigned to a peer mark.
+# Configured peer slots may be sparse during WAN reconvergence. Distribute
+# new flows evenly across only the peers with usable route tables.
+active_packet=0
 for ((i=1; i<=PPP_COUNT; i++)); do
-	count=$((i-1))
 	[ -n "${PPP_IPS[i]:-}" ] || continue
-	mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr" -m conntrack --ctstate NEW -m statistic --mode nth --every "$PPP_COUNT" --packet "$count" -j CONNMARK --set-mark "2$i"
+	mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr" -m conntrack --ctstate NEW -m statistic --mode nth --every "$active_count" --packet "$active_packet" -j CONNMARK --set-mark "2$i"
+	active_packet=$((active_packet + 1))
 done
 
 if [ "$webrule" -ne 0 ]; then

@@ -39,6 +39,7 @@ case "$1" in
 	echo " inet addr:$ppp0_ip P-t-P:198.51.100.1 Mask:255.255.255.255"
 	;;
  ppp1) echo "ifconfig ppp1" >> "$LOG"; [ "${PPP1_UP:-1}" = 1 ] || exit 1; echo ' inet addr:203.0.113.2 P-t-P:203.0.113.1 Mask:255.255.255.255';;
+ ppp2) echo "ifconfig ppp2" >> "$LOG"; [ "${PPP2_UP:-1}" = 1 ] || exit 1; echo ' inet addr:203.0.113.3 P-t-P:203.0.113.1 Mask:255.255.255.255';;
  *) exit 1;;
 esac
 MOCK
@@ -389,3 +390,22 @@ grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'active PPP0 route table was
 ! grep -Eq '^220[[:space:]]' "$ROUTES" || fail 'unavailable PPP1 route table was installed'
 ! grep -Fq $'--set-mark\t22' "$LOG" || fail 'static client was marked for a peer without a route'
 echo 'PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS'
+
+# Sparse active peer indexes must still get dense firewall classifier buckets.
+reset
+export PPP_NUM=3
+/bin/rmdir "$SYS_NET/ppp1"
+/bin/mkdir "$SYS_NET/ppp2"
+run
+[ "$RC" = 0 ] || fail "sparse active-peer reconciliation status $RC"
+grep -Fxq '21 210' "$RULES" || fail "first active sparse peer selector missing"
+grep -Fxq '23 230' "$RULES" || fail "later active sparse peer selector missing"
+! grep -Fxq '22 220' "$RULES" || fail "absent middle peer selector was installed"
+grep -Fq 
+iptables\t-t\tmangle\t-A\tPREROUTING\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t192.168.50.1/24\t-m\tconntrack\t--ctstate\tNEW\t-m\tstatistic\t--mode\tnth\t--every\t2\t--packet\t0\t-j\tCONNMARK\t--set-mark\t21' "$LOG" || fail "first active peer did not receive classifier bucket 0/2"
+grep -Fq 
+iptables\t-t\tmangle\t-A\tPREROUTING\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t192.168.50.1/24\t-m\tconntrack\t--ctstate\tNEW\t-m\tstatistic\t--mode\tnth\t--every\t2\t--packet\t1\t-j\tCONNMARK\t--set-mark\t23' "$LOG" || fail "later active peer did not receive classifier bucket 1/2"
+! grep -Fq 
+\t--every\t3\t--packet\t' "$LOG" || fail "classifier still uses configured rather than active peer count"
+echo 'PPPoE-MWAN compacts classifier buckets across sparse active PPP peer indexes: PASS'
+
