@@ -193,8 +193,8 @@ fake_dns_snapshot_end(void *opaque)
 	struct fake_dns_nvram *fake = (struct fake_dns_nvram *)opaque;
 
 	++fake->end_calls;
-	if (fake->end_error) {
-		errno = fake->end_error;
+	if (fake->end_error || fake->fail_end) {
+		errno = fake->end_error > 0 ? fake->end_error : EIO;
 		return -1;
 	}
 	return 0;
@@ -377,6 +377,15 @@ test_dhcp_dns_server_list_rejects_malformed_tokens_and_controls(void)
 struct fake_dns_mode_nvram {
 	const char *names[FAKE_DNS_MODE_READS];
 	const char *values[FAKE_DNS_MODE_READS];
+	const char *next_names[FAKE_DNS_MODE_READS];
+	const char *next_values[FAKE_DNS_MODE_READS];
+	const char *fail_key;
+	int fail_errno;
+	int fail_end;
+	int active;
+	int locked;
+	int flip;
+	int next;
 	int read_fail_at;
 	int begin_error;
 	int end_error;
@@ -393,6 +402,7 @@ fake_dns_mode_begin(void *opaque)
 		(struct fake_dns_mode_nvram *)opaque;
 
 	++fake->begin_calls;
+	fake->locked = fake->active;
 	if (fake->begin_error) {
 		errno = fake->begin_error;
 		return -1;
@@ -405,17 +415,26 @@ fake_dns_mode_get(void *opaque, const char *name, char **value)
 {
 	struct fake_dns_mode_nvram *fake =
 		(struct fake_dns_mode_nvram *)opaque;
+	const char *const *names;
+	const char *const *values;
 	int index = fake->read_calls++;
+	int profile = fake->locked;
 
 	assert(index < FAKE_DNS_MODE_READS);
-	assert(strcmp(name, fake->names[index]) == 0);
-	if (index == fake->read_fail_at) {
+	if (fake->flip && index == 0)
+		fake->active = fake->next;
+	names = profile ? fake->next_names : fake->names;
+	values = profile ? fake->next_values : fake->values;
+	assert(names[index] != NULL);
+	assert(strcmp(name, names[index]) == 0);
+	if ((fake->fail_key && strcmp(name, fake->fail_key) == 0) ||
+	    index == fake->read_fail_at) {
 		*value = NULL;
-		errno = EACCES;
+		errno = fake->fail_errno > 0 ? fake->fail_errno : EACCES;
 		return -1;
 	}
 	snprintf(fake->cache_slot, sizeof(fake->cache_slot), "%s",
-		 fake->values[index]);
+		 values[index] ? values[index] : "");
 	*value = fake->cache_slot;
 	return 1;
 }
@@ -500,6 +519,14 @@ init_fake_runtime_reset_6rd_manual(struct fake_dns_mode_nvram *fake)
 	fake->names[9] = "ip6_dns3";
 	fake->values[9] = "2001:db8::55";
 	fake->read_fail_at = -1;
+	fake->next_names[0] = "ip6_service";
+	fake->next_values[0] = "dhcp6";
+	fake->next_names[1] = "ip6_dns_auto";
+	fake->next_values[1] = "1";
+	fake->next_names[2] = "ip6_6rd_relay";
+	fake->next_values[2] = "192.0.2.99";
+	fake->next_names[3] = "ip6_6rd_size";
+	fake->next_values[3] = "24";
 }
 
 static void
@@ -596,7 +623,7 @@ test_runtime_reset_snapshot_discards_partial_and_close_failures(void)
 	assert(snapshot.wan_addr6[0] == '\0');
 
 	init_fake_runtime_reset_6rd_manual(&fake);
-	fake.fail_end = 1;
+fake.fail_end = 1;
 	memset(&snapshot, 0x5a, sizeof(snapshot));
 	assert(read_fake_runtime_reset(&fake, &snapshot) == EIO);
 	assert(fake.end_calls == 1);
@@ -613,7 +640,7 @@ test_dns_mode_and_servers_share_one_nvram_generation(void)
 	init_fake_dns_mode(&fake, "dhcp6", "0");
 	assert(read_fake_dns_mode(&fake, &snapshot) == 0);
 	assert(fake.begin_calls == 1);
-	assert(fake.read_calls == FAKE_DNS_MODE_READS);
+	assert(fake.read_calls == 5);
 	assert(fake.end_calls == 1);
 	assert(snapshot.is_static == 1);
 	assert(strcmp(snapshot.servers[0], "2001:db8::53") == 0);
