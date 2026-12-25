@@ -700,16 +700,17 @@ checked_port = udpxy_start.index('"udpxy_enable_x"')
 port_policy_call = udpxy_start.index("iptv_proxy_enable_port_status(port, &port_enabled)")
 disabled_gate = udpxy_start.index("if (!port_enabled)")
 process_preflight = udpxy_start.index("iptv_proxy_process_presence((void *)process_name, &scan_error)")
-assert checked_port < port_policy_call < disabled_gate < process_preflight
+listener_gate = udpxy_start.index('services_protected_listener_start_status("UDPXY")')
+assert checked_port < port_policy_call < disabled_gate < listener_gate < process_preflight
 assert "cannot read IPTV proxy port selector" in udpxy_start
 assert "configured port is out of range" in udpxy_start
 assert "char port_text[16], validated_wan_ifname[16];" in udpxy_start
-assert "int port = 0, port_status, port_enabled, interface_status;" in udpxy_start
+assert "int port = 0, port_status, port_enabled, interface_status, listener_status;" in udpxy_start
 assert "interface_status = wan_ifname_copy(validated_wan_ifname," in udpxy_start
 interface_snapshot = udpxy_start.index("wan_ifname_copy(validated_wan_ifname,")
 interface_fail_closed = udpxy_start.index("if (interface_status != 0)")
 assert "return interface_status;" in udpxy_start
-assert disabled_gate < interface_snapshot < interface_fail_closed < process_preflight
+assert disabled_gate < listener_gate < interface_snapshot < interface_fail_closed < process_preflight
 assert "msd_lite_config_publish(src_conf, dst_conf, validated_wan_ifname, port)" in udpxy_start
 assert '"-m", validated_wan_ifname' in udpxy_start
 udpxy_launch = udpxy_start.index('launch_status = eval("/usr/sbin/udpxy"')
@@ -816,7 +817,8 @@ xupnpd_disabled_gate = xupnpd_start.index("if (!xport_enabled)")
 xupnpd_lan_snapshot = xupnpd_start.index('"lan_ipaddr_t"')
 xupnpd_preflight = xupnpd_start.index("xupnpd_process_presence(NULL, &scan_error)")
 assert checked_xupnpd_port < xupnpd_port_policy_call < xupnpd_disabled_gate
-assert xupnpd_disabled_gate < xupnpd_lan_snapshot < xupnpd_preflight
+xupnpd_listener_gate = xupnpd_start.index('services_protected_listener_start_status("XUPnPD")')
+assert xupnpd_disabled_gate < xupnpd_listener_gate < xupnpd_lan_snapshot < xupnpd_preflight
 assert "cannot read xupnpd enable-port selector" in xupnpd_start
 assert "configured port is out of range" in xupnpd_start
 assert "int i, xport = 0, xport_status, xport_enabled, has_daemon, launch_status;" in xupnpd_start

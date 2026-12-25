@@ -1,3 +1,9 @@
+## 2026-12-25 — Update shared RC integration contract for protected IPTV listeners
+
+- Exact Process lifecycle run `51800921949` on `ed27edc0836dad4f1bf8e6db5bb681a8eb8aeb0b` passed the earlier lifecycle regressions, including the IPTV-specific stages, then failed in `scripts/check_process_lifecycle_integration.py` because its UDPXY source contract still required the pre-gate local declaration `int port = 0, port_status, port_enabled, interface_status;`.
+- Updated the integration contract to require the new `listener_status` local and assert disabled → protected-listener authorization → interface snapshot → proc inventory ordering for UDPXY. Added the analogous disabled → XUPnPD authorization → LAN snapshot → proc inventory ordering check. The failure was a stale source assertion, not a C compile or runtime regression; exact-head Process lifecycle, Firewall Startup Stability, XUPnPD storage, and XY-C1 validation are still required after this checker update.
+- The exact-head Firewall Startup Stability run `51800922380` passed; XUPnPD trusted storage run `51800921794` passed. XY-C1 firmware validation remained in progress at handoff.
+
 ## 2026-12-25 — Gate wildcard IPTV HTTP listeners on verified firewall state
 
 - Security review found that `start_udpxy_locked()` launches UDPXY without an explicit listen address. UDPXY documents `-a` as the listen-address option and defaults it to `IPv4_ALL`, so an enabled proxy can bind a wildcard HTTP listener while router firewall startup is failed or unverified. XUPnPD also publishes an HTTP port without a matching protected-listener authorization check.
