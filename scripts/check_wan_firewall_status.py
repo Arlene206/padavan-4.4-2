@@ -909,9 +909,9 @@ for marker in ('"auth_mode"', '"auth_user"', '"auth_pass"'):
 require("proto_status = set_wan_unit_auth_params_status(" in reset and
         'reset_failure_context = "WAN authentication mode and credentials";' in reset,
         "EAPOL mode/user/password must be copied with one checked transaction before WAN startup")
-auth_stage = wan.split(
-    "static int\\nset_wan_unit_auth_params_status(", 1)[1].split(
-        "\\n\\nstatic int\\nreset_wan_vars_status", 1)[0]
+auth_start = wan.index("set_wan_unit_auth_params_status(")
+auth_end = wan.index("reset_wan_vars_status(void)", auth_start)
+auth_stage = wan[auth_start:auth_end]
 require("rc_wan_nvram_stage_param_group(" in auth_stage and
         "wan_nvram_transaction_begin_callback" in auth_stage and
         "wan_nvram_transaction_get_callback" in auth_stage and
