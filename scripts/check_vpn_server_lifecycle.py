@@ -1524,7 +1524,8 @@ ordered(client_restore_dns, [
 require("snapshot_clear_status = 0" in client_restore_dns and
         "vpn_client_dns_restore_refresh_required" in client_restore_dns,
         "VPN DNS reconciliation must be gated by a successful read and clear")
-require("vpn_client_dns_restore_refresh_required" in header,
+require("vpn_client_dns_restore_refresh_required" in
+        (ROOT / "trunk/user/rc/src/vpn_client_nvram_policy.h").read_text(),
         "VPN DNS retry helper must be declared in the client policy")
 require("refresh_status = refresh_resolvconf_nonfatal(" in client_restore_dns,
         "VPN DNS cleanup must capture the resolver refresh status")
