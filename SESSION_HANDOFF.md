@@ -6,7 +6,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; default branch: `main`.
-- Main immediately before this handoff checkpoint: `8ab27ec0a003be7ee38f03313760b7000664aba0` (latest product-source baseline; this checkpoint records workflow contract repairs and their CI triage).
+- Main immediately before this handoff checkpoint: `0744a83d47991bec9d6c6381f9bae9d82abc3a94` (checker-only descendant; Samba source-contract correction is green, USB umbrella exposed one further stale checker in check_storage_safe_remove.py).
 - Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update or force-push it.
 - This session created the following atomic commits on main: `3b39e8f991c86950845ebcc1772d82b342fc8d3d`, `03b0ad45bf270dece63cb45d128067321e36d4c7`, `df472da615b5abf8ef2f9aa91074bb3b4f6ef77d`, `d2fa178df32564a5dac9fcbec5df9d0b9f94c5e0`, `355605d80c1aa2198ec1ab79178627397b1163fd`, `0b364255830018454e4723dd13fc49b25b98c0c3`, `d4230f8d08f19370c09aae6eb8f13f63dca36e36`, `19f4deb29dde101601040e670a7b399c76927071`, `1e863b061faf15cbe45ba8019c42998399ca313b`, `67e57b36a73daab557ee95d1210ef64d8543a274`, `bab1394b07f518751e1943eb9679749e0beeb46b`, `5a57f22211073316c6ddf979681a38a9ba3518e5`, `ecf2caf1c5f6cb2a52f200c72b31aeeff3c99a04`, and `42329195f3e04f049987da5b564e0c3adcc8fa21`, `4103d762527d82d648ba0a5b9f5c464f05481749`, and `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
 - Concurrent commits also landed on main, including wireless restart rollback source/contract work; always re-read main before the next write.
@@ -63,17 +63,17 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-The latest product-source baseline is `8ab27ec0a003be7ee38f03313760b7000664aba0`. It completes the shared three-pass detached-daemon rollback grace work for Samba: `samba_rollback_failed_daemon_start()` in `services_stor.c` and `samba_rollback_failed_nmbd_start()` in `services_ex.c`. Both callers retain their existing storage lifecycle lock and stop semantics, use complete process-inventory snapshots released on every pass, retry late children across three one-second grace passes, keep UNKNOWN/wait failures fail-closed, and preserve the original start errno.
+The latest production-source baseline remains `8ab27ec0a003be7ee38f03313760b7000664aba0`; current main `0744a83d47991bec9d6c6381f9bae9d82abc3a94` adds only CI checker corrections plus handoff/log. The Samba three-pass detached-daemon rollback change in `services_stor.c` and `services_ex.c` is source-complete.
 
-Exact-head CI triage on `8ab27ec`:
-- Samba share configuration run #51858164542 FAILED in its embedded Python contract after the Samba configuration and detached-daemon grace C regression steps passed. The checker used a literal backslash+n in the two new `function_body()` signatures, but source contains actual newlines. Correct both storage Samba and nmbd/WINS signatures; do not change production source.
-- USB storage hotplug run #51858164264 was QUEUED at last check. The preceding exact source SHA `a665f9b25d8db3ffc18d3a34ab871cbf560b3eec` failed run #51857436140 because the embedded checker still expected the removed one-shot `stop_daemon()` plus immediate `process_inventory_scan()` in `storage_rollback_failed_start()`. Update the contract to assert the shared three-pass helper, stop/scan/wait callbacks, snapshot release, grace bounds, and fail-closed/original-error ordering.
-- Storage app checked-enable run #51858164157 and XY-C1 firmware run #51858164124 were IN_PROGRESS on exact `8ab27ec` at last observation. Prior storage checked-enable run #51857436118 on exact `a665f9b` passed the GNU89 ASan/UBSan grace regression but does not replace current-head validation.
-- The USB stale-contract and Samba escaped-signature repairs are one checker-only CI milestone; no production code changes are needed. Do not mark either umbrella workflow verified until exact-main push runs pass.
-- VSFTPD grace run #51857225281 on exact source SHA `53a5ef5ee412de42a64d0c551ba680e807668a01` passed.
-- L3 MIPS/uClibc firmware/TRX and L4 physical-router validation remain NOT VERIFIED.
+Exact current-main Actions:
+- Samba share configuration #51858620872 PASS. This confirms the prior escaped-newline checker bug is corrected.
+- USB storage hotplug #51858620903 FAILED in the separate Python checker `scripts/check_storage_safe_remove.py` at line 1318 (and that checker has a duplicate stale assertion at line 1450). All preceding 61 host/ash/regression steps passed, including the USB workflow's updated inlined source contract and the GNU89/ASan/UBSan regressions. The remaining cause is stale one-shot assertions for `storage_rollback_failed_start()`, which now uses the shared three-pass helper. Update both checker blocks to verify callback wiring, grace bounds, full snapshot release and original-error ordering; do not weaken adjacent coverage.
+- AI handoff #51858620916, workflow-size guard #51858620889, hotplug workflow syntax #51858620927, HTTPD #51858620848, MiniUPnP parser/SSDP/UDP/select checks #51858620865/#51858620873/#51858620881/#51858620918/#51858620934/#51858620941, and 802.1x #51858620871 PASS.
+- Exact source SHA `8ab27ec` focused Storage checked-enable #51858164157 and XY-C1 #51858164124 were IN_PROGRESS at the previous poll; query final states rather than assuming success. Earlier Storage enable #51857436118 on `a665f9b` passed but is not current-SHA validation.
+- FTP rollback grace VSFTPD run #51857225281 PASS on exact source SHA `53a5ef5ee412de42a64d0c551ba680e807668a01`.
+- L3 target firmware/TRX/artifact and L4 physical-router validation are NOT VERIFIED for current production source.
 
-After both checker repairs pass, continue searching for another unconverted detached-daemon failed-start rollback caller with concrete one-stop/one-scan evidence. Exclude DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage apps, Samba and nmbd/WINS. Inspect the full caller graph, identity semantics, lock ownership and rollback ordering before changing source.
+After correcting the duplicate storage checker, continue the PPPD/VPN client rollback audit. `vpn_client_pppd_start_policy_wait_for_identity_with_rollback()` invokes `vpn_client_pppd_start_rollback()` once after readiness timeout/UNKNOWN, and that callback calls `stop_vpn_client_ppp(0)` once against the VPNC PID file. Establish whether `kill_services_with_pidfiles()` already supplies a robust late-child grace window before treating this as a defect. Trace implementation, process identity and caller lock first; if it is not already safe, add bounded shared grace callbacks, deterministic regression and the correct VPN workflow checker.
 
 ## Exact-SHA verification
 
@@ -154,10 +154,10 @@ After both checker repairs pass, continue searching for another unconverted deta
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect push Actions on its exact SHA. Require Samba share and USB storage hotplug workflows to pass after the checker-only fixes. Also check Storage checked-enable, AI handoff docs, Process lifecycle inventory, and XY-C1 firmware without treating PENDING as PASS.
-2. If either workflow fails again, inspect the first causal failure and repair only the checker or a real defect. Both C regression steps passed on `8ab27ec`; preserve their coverage.
-3. Once exact-head CI is green, identify one distinct remaining failed-start cleanup caller with a concrete detached-child race. Do not reopen DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage apps, or Samba/nmbd.
-4. For the next production fix, use one complete source/test/workflow tree and one non-forced main update with the fetched parent as `expected_sha`. L3/L4 remain NOT VERIFIED.
+1. Verify the exact-main USB run triggered by this checker correction. If it fails, inspect the first new assertion and correct only the stale storage rollback contract.
+2. Query final exact-`8ab27ec` focused Storage checked-enable and XY-C1 run #51858164157/#51858164124; do not infer PASS from an older SHA or skipped build.
+3. Inspect `kill_services_with_pidfiles()`, PID-file identity semantics and the VPN client lifecycle-lock/caller graph. Decide whether one-shot PPPD rollback can miss a child that publishes its PID file after the final ABSENT sample.
+4. Only with a proven race, implement exact PID-file stop/scan/wait grace under the existing VPN lifecycle lock, expand GNU89/ASan/UBSan regressions and VPN workflow source contracts, then commit one full tree to main with expected SHA. L3/L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

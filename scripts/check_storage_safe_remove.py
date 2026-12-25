@@ -1315,11 +1315,26 @@ for wrapper_signature, helper_name in (
             "public " + wrapper_signature + " wrapper must delegate to checked private helper")
 
 rollback = body(storage, "static int\nstorage_rollback_failed_start(")
-require("stop_status = stop_daemon();" in rollback and
-        "process_inventory_scan(daemon, &snapshot)" in rollback and
+rollback_compact = "".join(rollback.split())
+require("detached_daemon_start_rollback_with_grace_ops(" in rollback and
+        "storage_rollback_stop" in rollback and
+        "storage_rollback_scan" in rollback and
+        "storage_rollback_wait" in rollback and
+        "storage_rollback_stop,storage_rollback_scan,storage_rollback_wait,&rollback,1U,3U," in rollback_compact and
         "storage_service_failed_start_may_leave_daemon(presence)" in rollback and
-        "errno = start_errno > 0 ? start_errno : EIO;" in rollback,
-        "failed fresh-start rollback must stop, re-inventory and preserve the original error")
+        rollback.index("detached_daemon_start_rollback_with_grace_ops(") <
+        rollback.index("storage_service_failed_start_may_leave_daemon(presence)") <
+        rollback.index("errno = start_errno > 0 ? start_errno : EIO;") and
+        "return start_status;" in rollback,
+        "failed fresh-start rollback must use the bounded grace policy and preserve the original error")
+rollback_stop = body(storage, "storage_rollback_stop(void *context)")
+rollback_scan = body(storage, "storage_rollback_scan(void *context, int *scan_error)")
+rollback_wait = body(storage, "storage_rollback_wait(void *context, unsigned int seconds)")
+require("return rollback->stop_daemon();" in rollback_stop and
+        "process_inventory_scan(rollback->daemon, &snapshot)" in rollback_scan and
+        "process_snapshot_release(&snapshot);" in rollback_scan and
+        "service_wait_seconds(seconds)" in rollback_wait,
+        "storage rollback grace adapters must stop, release full inventory snapshots and wait")
 require("PROCESS_PRESENCE_UNKNOWN" in daemon_wait_policy and
         "return -1;" in daemon_wait_policy and "EIO" in daemon_wait_policy,
         "generic detached-daemon wait must fail immediately on unknown process state")
@@ -1447,12 +1462,13 @@ for signature, public_signature, daemon, stopper in (
             "status-bearing daemon prototype missing: " + public_signature)
 
 rollback_body = body(storage, "storage_rollback_failed_start(")
-require("stop_status = stop_daemon();" in rollback_body and
-        "process_inventory_scan(daemon, &snapshot)" in rollback_body and
+rollback_compact = "".join(rollback_body.split())
+require("detached_daemon_start_rollback_with_grace_ops(" in rollback_body and
+        "storage_rollback_stop,storage_rollback_scan,storage_rollback_wait,&rollback,1U,3U," in rollback_compact and
         "storage_service_failed_start_may_leave_daemon(presence)" in rollback_body and
         "return start_status;" in rollback_body and
         "errno = start_errno > 0 ? start_errno : EIO;" in rollback_body,
-        "failed-start rollback must verify daemon identity and preserve the primary error")
+        "failed-start rollback must complete its grace window before preserving the primary error")
 
 daemon_result = body(storage, "storage_log_daemon_start_result(")
 require("status = rc_first_service_start_status(status, ENOENT);" in daemon_result and

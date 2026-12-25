@@ -1,3 +1,10 @@
+## 2026-12-26 06:42 CST — Fix the second stale storage rollback checker
+
+- Base main SHA `0744a83d47991bec9d6c6381f9bae9d82abc3a94`. USB hotplug run #51858620903 failed at `scripts/check_storage_safe_remove.py:1318` after all preceding 61 regression/ash/source steps passed. The updated embedded workflow checker itself passed; an independent checker still asserted the old one-shot `stop_daemon()` and immediate inventory scan, with a duplicate stale requirement at line 1450.
+- Updated both source-contract blocks to require the shared `detached_daemon_start_rollback_with_grace_ops()`, 1-second/3-pass callback tuple, service stop adapter, complete `process_inventory_scan()` plus `process_snapshot_release()`, wait adapter and preservation of original `start_errno`/status. Existing adjacent contracts and workflow path filters remain intact.
+- Exact-main Samba share run #51858620872 PASS; AI handoff #51858620916 PASS; workflow size #51858620889 PASS; hotplug workflow syntax #51858620927 PASS. USB umbrella awaits rerun on this checker-fix commit.
+- No production source changed in this checker-only correction. Target MIPS/uClibc firmware, TRX artifact and router L4 are not claimed.
+
 ## 2026-12-26 06:36 CST — Repair detached-daemon rollback CI source contracts
 
 - Base main SHA: `8ab27ec0a003be7ee38f03313760b7000664aba0`. This commit updates workflow contracts and handoff/log only; production source is unchanged.
