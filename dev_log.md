@@ -1,3 +1,9 @@
+## 2026-12-25 — Normalize PPPoE checker against compacted WAN source and restore mandatory handoff contract
+
+- Exact-head Actions for `6ef1791f06d205cad2628af2d33ffb20fe8d3ec0` showed the PPPoE checker compared a whitespace-stripped expected call with a whitespace-collapsed source body. This failed all workflows that invoke `check_modem_wan_start_status.py`, despite the validated call being present in both PPP branches. Normalize the expected call with the same `compact()` helper and compare both branches consistently.
+- AI handoff workflow `51815672252` also rejected the live handoff because it lacked the required `Mandatory handoff checkpoint` heading and exact conditional-edit statement. Restored the required checkpoint and current/active/verification/next-action sections; recorded exact failures and the new first action.
+- No production C source changed in this repair. Exact-head validation of the checker and handoff correction is pending; local tests were not run in this environment.
+
 ## 2026-12-25 — Fix WAN startup checker identifier typo
 
 - Beijing time: 2026-12-26, 00:36:48 (UTC+8). Base SHA: `6e802d44dce59ff80b76dce0a6b2d7d3b612aa6b`; resulting commit: THIS COMMIT.
