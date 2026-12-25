@@ -29,6 +29,9 @@ on:
       - "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
       - "trunk/user/optware/opt-mount.sh"
       - "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
+      - "trunk/user/scripts/tests/optware_daemon_controller_lock.sh"
+      - "trunk/user/aria2/aria.sh"
+      - "trunk/user/transmission/transmission.sh"
       - "trunk/user/scripts/tests/optware_lifecycle_startup.sh"
       - "trunk/user/scripts/tests/optware_lifecycle_teardown.sh"
       - "trunk/user/optware/K95aria2"
@@ -447,6 +450,9 @@ on:
       - "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
       - "trunk/user/optware/opt-mount.sh"
       - "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
+      - "trunk/user/scripts/tests/optware_daemon_controller_lock.sh"
+      - "trunk/user/aria2/aria.sh"
+      - "trunk/user/transmission/transmission.sh"
       - "trunk/user/scripts/tests/optware_lifecycle_startup.sh"
       - "trunk/user/scripts/tests/optware_lifecycle_teardown.sh"
       - "trunk/user/optware/K95aria2"
@@ -1695,6 +1701,8 @@ jobs:
           sh -n trunk/user/optware/tests/daemon_stop_status.sh
           sh -n trunk/user/optware/tests/daemon_reload_status.sh
           sh trunk/user/scripts/tests/optware_lifecycle_lock.sh
+          sh -n trunk/user/scripts/tests/optware_daemon_controller_lock.sh
+          sh trunk/user/scripts/tests/optware_daemon_controller_lock.sh
           sh trunk/user/scripts/tests/optware_lifecycle_startup.sh
           sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh
           sh trunk/user/optware/tests/daemon_stop_status.sh
