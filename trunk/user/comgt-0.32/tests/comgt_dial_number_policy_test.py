@@ -155,7 +155,7 @@ def run_comgt(binary: Path, script_path: Path, dial_number: str):
         # compete with the program for an exclusive serial-device open.
         os.close(slave_fd)
         process = subprocess.Popen(
-            [str(binary), "-s", "-d", slave_path, str(script_path)],
+            [str(binary), "-v", "-s", "-d", slave_path, str(script_path)],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -164,7 +164,7 @@ def run_comgt(binary: Path, script_path: Path, dial_number: str):
         )
         pending = bytearray()
         commands = []
-        deadline = time.monotonic() + 8.0
+        deadline = time.monotonic() + 20.0
         timed_out = False
 
         def consume(send_replies: bool) -> None:
@@ -192,6 +192,9 @@ def run_comgt(binary: Path, script_path: Path, dial_number: str):
                 except OSError:
                     if process.poll() is not None:
                         break
+                    # A PTY master reports EIO while no process has opened
+                    # its slave side yet. Avoid a busy loop during that gap.
+                    time.sleep(0.01)
                     continue
                 if not data:
                     continue

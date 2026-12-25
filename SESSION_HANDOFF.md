@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (COMGT dial-number pseudo-modem regression)
+# SESSION HANDOFF — 2026-12-25 (COMGT pseudo-modem diagnostic)
 
 # Cross-session execution mandate
 
@@ -7,35 +7,31 @@ Continue the existing development stream without repeating completed recovery or
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- The live `main` parent before this regression-harness correction was `7e88da49615d18c04a84037d73c7aa72e5e1bd2b`. This correction is one atomic test/handoff commit and advances main; the next GPT must resolve live main for the exact new SHA.
-- Protected `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged at the start of this correction and must remain untouched.
-- The one-time startup recovery, bootstrap/protocol review and branch audit were already completed. Do not repeat broad startup audits unless new evidence indicates drift.
-- The source/test correction, dev log and this handoff are published together in one complete Git tree with a non-forced expected-SHA update. No force push or backup-branch write.
+- Live `main` parent before this diagnostic harness update: `860d2f03255e653f70378f464a62e6da8700ba7b`. This atomic test/handoff commit advances main; resolve the live ref for the new exact SHA.
+- Protected `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged. Keep it untouched.
+- Startup protocol recovery, bootstrap review and branch audit have already been completed. Do not repeat broad audits.
 
 ## Active task
 
-The USB modem RAS dial-number security fix remains implemented in `7e88da49615d18c04a84037d73c7aa72e5e1bd2b`:
-
-- The six dynamic COMGT scripts (Generic, EVDO, TD-SCDMA, Verizon, Rogers and T0) reject empty values, values longer than 32 bytes, and all characters except ASCII digits, `*` and `#` before sending `ATD`/`ATDT`. Existing error paths hang up and fail. Fixed dial-script T500 is unchanged.
-- UI field length and format validation match that RAS grammar; runtime COMGT validation remains the security boundary.
-- Added a pseudo-modem test that builds the real COMGT interpreter, checks source integrations and ISP preset compatibility, then tests successful and malicious dial numbers through a pseudo terminal.
-- The first exact-head COMGT run exposed a harness issue: its valid Generic pseudo-modem test timed out before any modem traffic was observed. The harness had retained the `openpty()` slave descriptor while COMGT opened the terminal with `O_EXCL`; the test now closes that descriptor before starting COMGT. This suspected fixture cause is not yet verified.
-- The current atomic correction changes only the Python pseudo-modem harness plus this handoff and dev log; production dial validation is unchanged.
+- Production RAS dial-number validation remains at `7e88da49615d18c04a84037d73c7aa72e5e1bd2b`: six dynamic COMGT scripts bound and allowlist `modem_dialnum` (digits, `*`, `#`, 1–32 bytes), and UI validation matches. The fixed T500 script is unchanged.
+- The new pseudo-modem test compiled and passed source/UI/preset checks but did not complete the first valid Generic case. Exact COMGT runs `51789694477` on `7e88da...` and `51789953353` on `860d2f...` both failed with `Generic_conn.scr: pseudo-modem timed out`, no serial traffic captured; inspect logs before altering production logic.
+- The first PTY adjustment closed the harness's temporary slave fd before COMGT launched but did not fix the timeout. Current test adds COMGT verbose output, gives the script a 20-second full timeout, and sleeps briefly after transient master-side EIO. This should expose whether COMGT opens the PTY and where it stalls.
+- Exact first action is to inspect the new-head COMGT workflow log, use the verbose trace to resolve the PTY test fixture, and rerun until the pseudo-modem test genuinely passes. Avoid claiming that the PTY cause is known.
 
 ## Verification boundary
 
-- Exact source SHA `7e88da49615d18c04a84037d73c7aa72e5e1bd2b`: COMGT build succeeded; pre-existing baud, duration, sleep, integer and bounded modem GET regressions passed; new dial-number source/UI/preset checks passed. New runtime step failed with `Generic_conn.scr: pseudo-modem timed out` (run `51789694477`). Do not mark the new pseudo-modem test PASS based only on static checks.
-- On `7e88da...`, AI handoff contract `51789694542`, workflow file-size guard `51789694481`, MiniUPnP UDP framing `51789694471`, NFQUEUE packet framing `51789694491`, select descriptor bounds `51789694493`, SSDP M-SEARCH bounds `51789694472`, MiniUPnP parser whitespace `51789694553`, and 802.1x regression `51789694551` completed PASS.
-- At last poll on `7e88da...`, XY-C1 `51789694583`, HTTPD `51789694519`, process inventory `51789694704`, and MiniUPnP network/lease `51789694470` were still in progress. Inspect exact job steps before claiming a result.
-- Earlier relevant exact-SHA workflows: USB modem identity `51787410969` and PPP options file stability `51787411052` passed on `60c49e68ef22609047ef040ba3351d9632ca3eb2`; PPPD dial-number/path `51788132072` and PPPD PID-file I/O `51788131938` passed on `3a53eade01368eab53da74d026695916057ddcb8`. XY-C1 runs `51787411181` and `51788131928` were in progress at last observation (Build in progress, TRX/artifact pending).
-- The regression-harness correction's exact-head COMGT workflow, AI handoff contract and XY-C1 run must be fetched after commit. Firmware L3 requires Build, TRX verification and artifact upload all PASS on the same exact source SHA. No physical-router test was performed; L4 remains NOT VERIFIED.
+- `860d2f03255e653f70378f464a62e6da8700ba7b`: all preceding COMGT C regressions and COMGT compile pass; Python static source/UI/preset checks pass; pseudo-modem runtime fails at Generic (run `51789953353`).
+- On `7e88da49615d18c04a84037d73c7aa72e5e1bd2b`, XY-C1 run `51789694583` was still building at last poll. The older XY-C1 runs `51787411181` (`60c49...`) and `51788131928` (`3a53...`) have since completed successfully; each Build XY-C1 and Verify TRX output steps passed.
+- On `7e88da...`, AI handoff `51789694542`, Process inventory `51789694704`, MiniUPnP UDP framing, NFQUEUE framing, select bounds, SSDP bounds and parser whitespace, plus 802.1x completed PASS. MiniUPnP network/lease and HTTPD status must be refreshed if needed.
+- On the test correction SHA, early push workflows were queued; fetch the current exact run list after commit. Do not infer results from parent SHAs.
+- Firmware L3 for a source SHA requires that SHA's Build, TRX verification and artifact upload all complete successfully. No physical-router test was performed; L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Resolve live `main`, then inspect exact-head COMGT run for the harness correction. If it still fails, read the exact job logs and repair the PTY lifecycle/emulation until the runtime behavior is genuinely observed.
-2. Inspect the same SHA's AI handoff and XY-C1 runs. Separately recheck XY-C1 runs `51789694583` for `7e88da...`, `51787411181` for `60c49...`, and `51788131928` for `3a53...`; for each, verify Build, TRX and artifact upload.
-3. Once the modem regression is actually passing and pending CI is accounted for, move to a distinct caller-backed P1 source defect, add a focused regression, and publish one complete atomic main commit. Do not duplicate the modem/PPPD tasks above.
+1. Fetch new live main SHA and inspect its COMGT workflow/job log (the Python pseudo-modem test is the next expected job step). Use the verbose trace to identify why the COMGT process does not produce modem data and fix the PTY fixture or invocation; do not suppress the real failure.
+2. Check the same SHA's AI handoff and XY-C1 run. Also refresh prior XY-C1 run `51789694583` on `7e88da...`, especially Build and TRX.
+3. After pseudo-modem verification is genuinely passing, continue with the next caller-backed P1. A separate modem review found APN NVRAM values inserted into quoted AT command strings in Generic, Sierra, NCM, TD and T0 without consistent character validation; the next distinct source task is to enforce the preset-compatible APN alphabet (current ISP presets all fit ASCII letters/digits/dot/hyphen), preserve optional APN behavior where scripts allow empty, and extend host/pseudo-modem regression coverage.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, protected backup state, current source/test commit, exact-head Actions, validation boundary, blockers and first next task before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. Update this handoff when any of those facts or the first action changes. If all checkpoint facts and the first action remain accurate, explicitly conclude the check with no file change and no commit. Never create a no-op commit or claim an unobserved test, build, artifact or hardware result.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, protected backup state, current source/test commit, exact-head Actions, validation boundary, blockers and first next task before ending. A material exact-head Action change requires updating this handoff. If all facts remain accurate, no doc commit is warranted. Never create a no-op commit or claim an unobserved test, build, artifact or hardware result.

@@ -1,3 +1,8 @@
+## 2026-12-25 — Instrument COMGT pseudo-modem startup after repeat timeout
+
+- The first PTY lifecycle adjustment (closing the test's temporary slave fd before COMGT launch) did not resolve the exact-head Generic timeout on `860d2f03255e653f70378f464a62e6da8700ba7b`. The run still failed at the first valid case with no modem data observed; existing COMGT regressions and interpreter compile passed.
+- Added COMGT verbose output to the harness, allowed a full script timeout to complete, and throttled transient PTY-master `EIO` while COMGT has not opened the slave. This is diagnostic instrumentation, not a claim that the serial-emulation issue is fixed. The next exact-head COMGT run must expose the startup trace and validate the result.
+
 ## 2026-12-25 — Correct COMGT pseudo-modem exclusive TTY fixture
 
 - The exact-head COMGT workflow on `7e88da49615d18c04a84037d73c7aa72e5e1bd2b` passed the existing COMGT regressions, compiled the interpreter, and passed the dial-number source/preset/UI checks, but the first valid Generic pseudo-modem runtime case timed out without receiving modem data.
