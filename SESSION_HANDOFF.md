@@ -1,34 +1,38 @@
-## Latest checkpoint — 2026-12-24 — Preserve rotator advancement after verified source/test fixes
+## Latest checkpoint — 2026-12-24 — Close storage lock audit and guard lanauth redirects
 
-- Live main at checkpoint: `dd19167a7e799b87ca02fce5a1e5f892f9575612`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Since the prior checkpoint `e69eb356701f168a542cf3122049c1744919f316`, the autonomous rotator advanced main. This session did not overwrite those commits. Paths changed in the aggregate delta include: `SESSION_HANDOFF.md`, `dev_log.md`.
-- The Shadowsocks status-aware late-start guard and its exact Process lifecycle regression remain in ancestry; exact Process run `51695070785` passed on `f2101ba8d8921be33ae905178e77dd1a5fcb1d96`.
-- The AdGuardHome owner-race fixture now uses file-backed state for values mutated inside `$(stat ...)` command substitutions. Its latest verified exact-head checkpoint was `e69eb356701f168a542cf3122049c1744919f316`; all three relevant runs there passed (AdGuard config security `51695958037`, Process lifecycle inventory `51695958043`, XY-C1 firmware validation `51695958003`).
-- Exact current-head Actions visible at checkpoint:
-- MiniUPnP SSDP M-SEARCH header bounds regression: run `51696331025` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- MiniUPnP NFQUEUE SSDP packet framing regression: run `51696331120` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- MiniUPnP network and lease text input safety: run `51696331210` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- AI handoff documentation contract: run `51696331074` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- MiniUPnP options parser whitespace and pointer safety: run `51696331152` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- MiniUPnP UDP datagram receive framing regression: run `51696331188` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- MiniUPnP select descriptor bounds regression: run `51696331132` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- 802.1x event-loop, descriptor and RADIUS safety: run `51696331050` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- Next active slice remains a bounded caller/lock audit of `start_stor_apps()`; details below. No physical-router L4 test is claimed.
+- Main code checkpoint before this handoff update: `ae948bbe195d7500c88e0c344332d9197bd8eb07`; the handoff commit will be a direct child of this SHA. Re-fetch live main before every later write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Main advanced from `dd19167a7e799b87ca02fce5a1e5f892f9575612` through the rotator's docs/auth work; this session compared and preserved that work before publishing `ae948bbe195d7500c88e0c344332d9197bd8eb07`.
+- Closed the complete `start_stor_apps()` caller/lock audit in `trunk/user/rc/src/services_stor.c`: physical eject uses `umount_ejected()`'s shared lock; targeted remove and eject-all acquire the lock themselves; `try_start_stor_apps()` acquires it and releases on every inspected early exit; rollback is called only from already-locked paths. Nested NFS startup uses `run_nfsd_locked()`, avoiding public-wrapper recursive locking. No unsynchronized start or lock leak was found; no speculative source change was made.
+- `lanauth` is an outbound WAN client, not a bridge-bound listener: it defaults to `nobind=1`, binds a local address only when `-b` is supplied, and RC starts it with `-s`/`-f` but no `-b`. Its normal WAN-up call occurs after route setup; no extra `br0` gate was justified.
+- `ae948bbe195d7500c88e0c344332d9197bd8eb07` fixes a confirmed remote-input failure in `lanauth.c`: an invalid gateway redirect previously replaced `gateip`, then caused `opensock()` to call `fatal()` and exit the daemon. A new atomic redirect policy rejects invalid, embedded-NUL, or oversized input without changing the current gateway; the client closes the connection, pauses, and reconnects instead of exiting. Added GNU89 ASan/UBSan regression and source-order workflow. The local host regression passed before publication.
+- Exact Actions on code SHA `ae948bbe195d7500c88e0c344332d9197bd8eb07` at this checkpoint:
+  - LAN authentication remote redirect regression: run `51699623330` — in_progress.
+  - Process inventory and lifecycle fail-closed regression: run `51699623346` — in_progress.
+  - XY-C1 Firmware Validation: run `51699623319` — in_progress.
+  - NVRAM transaction boundary audit: run `51699623460` — in_progress.
+  - HTTPD Authentication and Security Regression: run `51699623310` — in_progress.
+  - Process lifecycle inventory: run `51699623361` — completed/success.
+  - GitHub Actions Workflow File Size Guard: run `51699623365` — completed/success.
+  - AI handoff documentation contract: run `51699623474` — completed/success.
+- On parent SHA `fd404cc8038a58d23876a9ddc7820e4600992afb`, LAN authentication gateway validation run `51699168241` completed/success; its other relevant source/security regressions also completed/success. XY-C1 run `51699168356` was still in_progress at last check.
+- No physical-router L4 test is claimed.
 
 # SESSION HANDOFF — 2026-12-24
 
 ## Current repository state
 
-- Main at this checkpoint: `dd19167a7e799b87ca02fce5a1e5f892f9575612`. Re-fetch before every later write because the rotator may advance it.
+- Main code checkpoint: `ae948bbe195d7500c88e0c344332d9197bd8eb07`. This checkpoint update is a single documentation commit parented directly to it; re-fetch live main after publication.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - Startup protocol was restored once in this session. Do not repeat closed audits.
-- The aggregate rotator delta since `e69eb356701f168a542cf3122049c1744919f316` was inspected via compare; no concurrent work was overwritten. The exact current-head Actions status is recorded above.
+- The rotator's advancement through `dd19167a7e799b87ca02fce5a1e5f892f9575612`, `11b425f45b1690df8a48a4d048e53e38029b1774`, and `fd404cc8038a58d23876a9ddc7820e4600992afb` was compared before the source commit. `ae948bbe195d7500c88e0c344332d9197bd8eb07` is one atomic child of the live head `fd404cc...`; no concurrent code was overwritten.
+- Current exact-SHA Actions status is recorded in the Latest checkpoint section. PENDING/in_progress does not block other independent work.
 
 ## Active task
 
-- Shadowsocks duplicate-start defect is addressed: RC boot calls `start_ss_for_firmware_restore()`, then the detached network-ready `autostart.sh` formerly unconditionally called the same start command again. The late path now uses the launcher's 0/RUNNING, 3/ABSENT, 4/UNKNOWN status contract and starts only on confirmed ABSENT. Keep the fail-closed behavior.
-- The AdGuardHome pre-signal owner-race test now persists state across command substitutions with files. Production identity logic was not modified by this regression repair; exact AdGuard config-security Actions on the current head pass.
-- Current bounded engineering task: complete the `start_stor_apps()` call graph and global storage-operation-lock ownership audit in `trunk/user/rc/src/services_stor.c`. At the prior inspected head the call sites were inside physical-eject recovery, `storage_rollback_stor_apps_after_stop_failure()`, hotplug storage startup (while `storage_lock` is still held), and targeted safe removal. Trace every enclosing function and lock acquisition/release, including all early-return paths. If any caller can start a storage daemon without the shared operation lock, add a deterministic concurrency regression and the smallest source fix; do not assume a defect from the partial listing.
+- The complete `start_stor_apps()` caller/lock audit is closed with no confirmed defect. The exact call paths and lock ownership are summarized in the Latest checkpoint section; do not repeat this audit.
+- The `lanauth` redirect hardening is committed at `ae948bbe195d7500c88e0c344332d9197bd8eb07`. Its exact regression is run `51699623330`; inspect the final result and logs before treating it as PASS.
+- Next independent source investigation: verify whether `auth_kabinet_read_value()` reading `wan_auth_host` and `wan_auth_pass` through two separate `nvram_get_checked()` calls can observe different configuration generations during a concurrent UI/config write. Inspect `nvram_transaction` begin/get/end semantics and the actual write path first. Do not change code unless a multi-key inconsistency is demonstrated or a focused deterministic test can reproduce it.
 - Do not re-audit the closed PID-file, K95/Optware, MiniUPnP, SSH firewall apply, WDS/APCLI, DHCP-route, or Shadowsocks duplication investigations.
 
 ## Source work preserved
@@ -43,19 +47,29 @@
 
 ## Exact Actions evidence on current source/test checkpoint
 
-Current exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`:
-- MiniUPnP SSDP M-SEARCH header bounds regression: run `51696331025` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- MiniUPnP NFQUEUE SSDP packet framing regression: run `51696331120` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- MiniUPnP network and lease text input safety: run `51696331210` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- AI handoff documentation contract: run `51696331074` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- MiniUPnP options parser whitespace and pointer safety: run `51696331152` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- MiniUPnP UDP datagram receive framing regression: run `51696331188` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- MiniUPnP select descriptor bounds regression: run `51696331132` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
-- 802.1x event-loop, descriptor and RADIUS safety: run `51696331050` — completed/success (exact head `dd19167a7e799b87ca02fce5a1e5f892f9575612`).
+Code checkpoint `ae948bbe195d7500c88e0c344332d9197bd8eb07`:
+- LAN authentication remote redirect regression: run `51699623330` — in_progress.
+- Process inventory and lifecycle fail-closed regression: run `51699623346` — in_progress.
+- XY-C1 Firmware Validation: run `51699623319` — in_progress.
+- NVRAM transaction boundary audit: run `51699623460` — in_progress.
+- HTTPD Authentication and Security Regression: run `51699623310` — in_progress.
+- Process lifecycle inventory: run `51699623361` — completed/success.
+- GitHub Actions Workflow File Size Guard: run `51699623365` — completed/success.
+- AI handoff documentation contract: run `51699623474` — completed/success.
 
-The AdGuard owner-race fixture and Shadowsocks late-autostart change were separately verified on their exact SHAs as recorded in the Latest checkpoint section. Earlier PID-file fixture evidence remains exact to `d28187851c0ca7450047209b4a0fd201c9f548a0`: Process inventory/lifecycle `51690693768`, Process lifecycle inventory `51690693723`, HTTPD Authentication and Security `51690693724`, NVRAM transaction `51690693772`, and AP/router mode `51690694009` all completed SUCCESS.
+Parent code checkpoint `fd404cc8038a58d23876a9ddc7820e4600992afb`:
+- LAN authentication gateway validation: run `51699168241` — completed/success.
+- Process lifecycle inventory: run `51699168287` — completed/success.
+- Process inventory and lifecycle fail-closed regression: run `51699168298` — completed/success.
+- HTTPD Authentication and Security Regression: run `51699168284` — completed/success.
+- NVRAM transaction boundary audit: run `51699168260` — completed/success.
+- GitHub Actions Workflow File Size Guard: run `51699168359` — completed/success.
+- AI handoff documentation contract: run `51699168239` — completed/success.
+- EAPoL configuration confidentiality and credential escaping: run `51699168272` — completed/success.
+- AP/router mode checked-consumer regression: run `51699168336` — completed/success.
+- XY-C1 Firmware Validation: run `51699168356` — in_progress at last check.
 
-Earlier firmware L3 evidence remains scoped to production SHA `1ca5eb21703d6b792aff22305c940c937180d303`: DBDC run `51686480174` passed JCG-Q10Pro and JCG-836PRO Build/TRX/artifact upload; XY-C1 run `51686479961` passed Build/TRX/artifact upload. Current exact-head firmware results above do not imply physical-router execution. Physical-router L4 remains NOT VERIFIED.
+Earlier verified Actions for `dd19167a7e799b87ca02fce5a1e5f892f9575612`, `e69eb356701f168a542cf3122049c1744919f316`, `f2101ba8d8921be33ae905178e77dd1a5fcb1d96`, and `d28187851c0ca7450047209b4a0fd201c9f548a0` remain historical exact-SHA evidence as listed in the preceding handoff entries. They must not be restated as evidence for the current SHA.
 
 ## Completed test failure diagnosis
 
@@ -66,16 +80,19 @@ Earlier firmware L3 evidence remains scoped to production SHA `1ca5eb21703d6b792
 
 ## Exact first action for the next GPT
 
-1. Re-fetch live `main` and the frozen backup; preserve any rotator advancement.
-2. In `trunk/user/rc/src/services_stor.c`, trace every current `start_stor_apps()` call site and its full caller stack. In particular confirm the physical-eject recovery, `storage_rollback_stor_apps_after_stop_failure()`, hotplug startup, and targeted safe-removal paths all hold the global storage operation lock until integrated daemon start/restart completes. Audit every early return and lock release; do not treat a line-number match or a local lock variable as proof.
-3. If a caller can race USB unmount/eject or another storage start without the shared lock, add a deterministic test reproducing the overlap, fix the lock scope, run the exact storage lifecycle workflow, and check the SHA. If all call paths are already serialized, close this review without a no-op commit and move to an independent source-backed issue.
-4. While exact-SHA Actions are PENDING, continue other independent work; do not wait idly.
+1. Re-fetch live `main` and the frozen backup; preserve any rotator advancement and confirm this handoff commit is the expected child of `ae948bbe195d7500c88e0c344332d9197bd8eb07`.
+2. Inspect exact-SHA Actions for `ae948bbe195d7500c88e0c344332d9197bd8eb07`, beginning with LAN authentication remote redirect run `51699623330`. Fetch failed job logs and fix any regression; do not claim a queued/in-progress run as PASS. Also reconcile the five in-progress runs listed above.
+3. After CI reconciliation, investigate the two-key NVRAM snapshot consistency of `auth_kabinet_read_value()` using the existing transaction APIs and the real config write path. If the race is demonstrable, add a deterministic regression and the smallest source fix; if not, close the investigation with evidence and move on.
+4. While exact-SHA Actions are pending, continue independent source work rather than waiting idly.
 
 ## Reviewed without a new confirmed defect
 
-- Partial storage lifecycle review: `hotplug_stor.c` acquires the per-device lock and shared storage operation lock before mounting, while `services_stor.c` has several `start_stor_apps()` call sites that still require full caller-stack/early-return verification. No confirmed lock omission has been found yet.
+- Partial storage lifecycle review: `hotplug_stor.c` acq## Reviewed without a new confirmed defect
+
+- `start_stor_apps()` call graph and all enclosing storage-operation-lock lifetimes were fully traced in `services_stor.c`; every inspected start/rollback call is under the global lock, every early return releases it, and no recursive public NFS wrapper is used. No source change was warranted.
+- The `lanauth` client defaults to `nobind=1`; the RC launcher does not pass `-b`. It uses the system route to reach the configured gateway rather than binding to `br0`; the WAN-up path starts it after route setup. Do not add a LAN-bridge readiness gate based only on its name.
 - The NFS kernel-module unload path intentionally treats busy/unknown optional module removal as best-effort; `storage_nfs_module_unload_policy.h` and its tests distinguish ABSENT, BUSY, UNKNOWN, REMOVED and FAILED. Do not convert this into a safe-eject failure without new evidence.
-- Inspected the current `init_router()` → `init_bridge()` → `start_lan()` / `start_wan()` readiness flow and portions of the SSH daemon restart/rollback path. No additional reproducible defect was established in those slices; continue from the exact next action above rather than re-auditing them broadly.
+- Inspected the current `init_router()` → `init_bridge()` → `start_lan()` / `start_wan()` readiness flow and portions of the SSH daemon restart/rollback path. No additional reproducible defect was established; do not re-audit them broadly.
 
 ## Verification boundary
 

@@ -1,3 +1,12 @@
+## 2026-12-24 — Close storage lock audit; harden remote lanauth redirects
+
+- Code parent before this checkpoint: `ae948bbe195d7500c88e0c344332d9197bd8eb07`; frozen backup remained `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Completed the full `start_stor_apps()` caller graph in `services_stor.c`: physical eject, targeted safe remove, eject-all, hotplug startup, and rollback are all executed under the shared storage-operation lock. Checked every return/unlock path and internal daemon-start helper; no omission or recursive lock was found, so no speculative source commit was made.
+- Confirmed `lanauth` is an outbound WAN client and does not bind to `br0` by default: `nobind=1`, RC passes no `-b`. Do not add an unneeded bridge-readiness gate.
+- Found that a malformed server-supplied redirect in `lanauth.c` could overwrite `gateip`, then cause `opensock()` to `fatal()` and terminate the daemon. Commit `ae948bbe195d7500c88e0c344332d9197bd8eb07` added atomic validation, rejected embedded NUL/invalid/oversized addresses, preserved the existing gateway on rejection, and reconnects rather than exits. Added a GNU89 ASan/UBSan regression and source-order workflow. Local host regression passed.
+- Exact-head Actions on `ae948bbe195d7500c88e0c344332d9197bd8eb07`: LAN redirect regression `51699623330`, Process fail-closed `51699623346`, XY-C1 `51699623319`, NVRAM transaction `51699623460`, and HTTPD auth `51699623310` were in_progress; Process lifecycle inventory `51699623361`, workflow file-size guard `51699623365`, and AI handoff contract `51699623474` completed SUCCESS. Reconcile exact results next; do not infer PASS from in_progress.
+- Next independent investigation: determine whether the two separate checked NVRAM reads of `wan_auth_host` and `wan_auth_pass` in `auth_kabinet_read_value()` can observe different generations during a concurrent multi-key update. Inspect transaction semantics and the writer before modifying production code.
+
 ## 2026-12-24 — Reconcile live rotator head and exact-SHA Actions
 
 - The rotator advanced `main` from the previous handoff SHA `e69eb356701f168a542cf3122049c1744919f316` to `dd19167a7e799b87ca02fce5a1e5f892f9575612`; the frozen backup remained `72f4f157a084f8184b9597ca5bf334b8080e5807`. The aggregate compare was inspected and no concurrent work was overwritten.
