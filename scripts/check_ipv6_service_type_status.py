@@ -239,12 +239,15 @@ callback = function_body(wan6, "int dhcp6c_main(int argc, char **argv)")
 cr = callback.index("wan6_read_dhcp_callback_snapshot(&callback_snapshot)")
 ce = callback.index("if (settings_status != 0)", cr)
 cu = callback.index("dhcp6c_callback_session_unlock(callback_fd)", ce)
+cle = callback.index("if (unlock_status != 0)", cu)
+cur = callback.index("return -1;", cle)
+cerrno = callback.index("errno = saved_errno;", cur)
+cret = callback.index("return -1;", cerrno)
 ct = callback.index("callback_snapshot.ipv6_type", ce)
 cf = callback.index("if (ipv6_type != IPV6_NATIVE_DHCP6)", ct)
-assert cr < ce < cu < ct < cf
+assert cr < ce < cu < cle < cur < cerrno < cret < ct < cf
 assert "get_ipv6_type_status(" not in callback
 assert "wan6_read_dhcp_integer_snapshot(" not in callback
-assert "return -1;" in callback[ce:cu]
 
 restore = function_body(rc, "nvram_restore_defaults(int *optional_status)")
 ri = restore.index("get_ipv6_type_status(&nvram_ipv6_type)")
