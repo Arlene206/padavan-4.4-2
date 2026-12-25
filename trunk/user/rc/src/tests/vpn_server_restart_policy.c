@@ -90,6 +90,17 @@ test_firewall_failure_blocks_vpn_server_restart(void)
 }
 
 
+static void
+test_shared_daemon_restore_does_not_bypass_server_start_gate(void)
+{
+    assert(vpn_server_restart_restore_allows_server_listener(0, 0));
+    assert(!vpn_server_restart_restore_allows_server_listener(EIO, 0));
+    assert(!vpn_server_restart_restore_allows_server_listener(-1, 0));
+    assert(!vpn_server_restart_restore_allows_server_listener(0, EBUSY));
+    assert(!vpn_server_restart_restore_allows_server_listener(0, -1));
+    assert(!vpn_server_restart_restore_allows_server_listener(EIO, EBUSY));
+}
+
 static int openvpn_step_order;
 static int openvpn_stop_status;
 static int openvpn_clear_status;
@@ -303,6 +314,7 @@ main(void)
     test_wan_restart_failure_blocks_vpn_server_start();
     test_wan_auxiliary_error_does_not_block_vpn_server_start();
     test_firewall_failure_blocks_vpn_server_restart();
+    test_shared_daemon_restore_does_not_bypass_server_start_gate();
     test_openvpn_restart_runs_stop_clear_start_in_order();
     test_openvpn_restart_stop_failure_prevents_lease_clear_and_start();
     test_openvpn_restart_lease_clear_failure_prevents_start();

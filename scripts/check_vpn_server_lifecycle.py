@@ -227,7 +227,7 @@ for token in ("test_symlink_directory_is_rejected",
               "umask(0000)", "ENOSPC", "(st.st_mode & 0777) != 0600"):
     require(token in l2tp_config_file_test,f"rp-l2tp config regression missing {token}")
 
-safe_start_xl2tpd = body(net_ppp, "int\nsafe_start_xl2tpd_locked(void)")
+safe_start_xl2tpd = body(net_ppp, "static int\nsafe_start_xl2tpd_locked_with_policy(int allow_vpn_server)")
 safe_start_xl2tpd_compact = "".join(safe_start_xl2tpd.split())
 require("unsignedintvpn_server_address=0,vpn_server_mask=0;" in
         safe_start_xl2tpd_compact and
@@ -906,12 +906,13 @@ ordered(t,["vpn_server_lifecycle_lock_acquire()","if (lock_fd < 0)",
 require("stop_vpn_server_locked()" not in t,
         "public stop must use the shared xl2tpd restoration barrier")
 require("kill_services_with_pidfiles(svcs, pidfile_paths, \"pppd\", 1, 5, 1)" in tp and "kill_pidfile_s" not in tp,"private stop helper must preflight all PPP clients before signaling")
-restore_helper=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
+restore_helper=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)")
 ordered(restore_helper,[
     "if (!xl2tpd_stop_attempted_vpns)",
     "vpn_server_read_shared_xl2tpd_dependencies(",
     "vpn_server_restart_should_attempt_restore_shared_xl2tpd(",
-    "safe_start_xl2tpd_locked()",
+    "restore_status = allow_server_listener ? safe_start_xl2tpd_locked() :",
+    "safe_start_xl2tpd_clients_locked();",
     "if (dependency_status != 0)",
     "return -1;",
     "return restore_status < 0 ? restore_status : 0;"
@@ -924,16 +925,18 @@ ordered(r,[
     "if (lock_fd < 0)",
     "stop_vpn_server_locked()",
     "if (stop_status != 0)",
-    'restore_shared_xl2tpd_locked("after incomplete VPN teardown")',
+    'restore_shared_xl2tpd_locked("after incomplete VPN teardown", 1)',
     "vpn_server_lifecycle_lock_release(lock_fd)",
     "restart_firewall_with_upnp_lifecycle_lock_status(\n\t\t&firewall_rules_status)",
     "vpn_server_restart_firewall_allows_start(firewall_rules_status)",
     "start_vpn_server_locked()",
+    "restore_server_listener =",
+    "vpn_server_restart_restore_allows_server_listener(",
     "nfs_reload_status = reload_nfsd();",
     "if (nfs_reload_status != 0)",
     "vpn_server_restart_first_error(restart_status,",
     "nfs_reload_status)",
-    'restore_shared_xl2tpd_locked("after VPN server restart")',
+    'restore_shared_xl2tpd_locked(\n\t\t"after VPN server restart", restore_server_listener)',
     "vpn_server_lifecycle_lock_release(lock_fd)",
     "return restart_status;"
 ],"restart")
@@ -988,7 +991,9 @@ require("int restart_vpn_server(void);" in rc_header,
 require('#include "vpn_server_restart_policy.h"' in vpn,
         "restart error policy helper is not integrated")
 require("vpn_server_restart_firewall_allows_start" in restart_policy and
-        "test_firewall_failure_blocks_vpn_server_restart" in restart_policy_test,
+        "test_firewall_failure_blocks_vpn_server_restart" in restart_policy_test and
+        "vpn_server_restart_restore_allows_server_listener" in restart_policy and
+        "test_shared_daemon_restore_does_not_bypass_server_start_gate" in restart_policy_test,
         "VPN server must refuse restart after an unverified core firewall apply")
 require("if (firewall_rules_status_out)" in firewall_restart and
         "*firewall_rules_status_out = preflight_status;" in firewall_restart and
@@ -1085,7 +1090,15 @@ require("test_first_failure_survives_later_restore_and_unlock_errors" in restart
 # Every RC path that starts/stops the shared PPP/L2TP transport must
 # participate in the same lifecycle barrier as server callbacks.
 safe_start=body(net_ppp,"safe_start_xl2tpd(void)")
-safe_start_locked = body(net_ppp, "safe_start_xl2tpd_locked(void)")
+safe_start_locked = body(net_ppp, "safe_start_xl2tpd_locked_with_policy(int allow_vpn_server)")
+public_shared_start = body(net_ppp, "int\nsafe_start_xl2tpd_locked(void)")
+clients_only_start = body(net_ppp, "int\nsafe_start_xl2tpd_clients_locked(void)")
+require("safe_start_xl2tpd_locked_with_policy(1)" in public_shared_start and
+        "safe_start_xl2tpd_locked_with_policy(0)" in clients_only_start and
+        "use_vpn_server = config_flags.use_vpn_server && allow_vpn_server;" in safe_start_locked and
+        "allow_vpn_server != 0 && allow_vpn_server != 1" in safe_start_locked and
+        "safe_start_xl2tpd_clients_locked" in read("trunk/user/rc/src/rc.h"),
+        "shared xl2tpd restore must expose a validated clients-only start path")
 runtime_marker_writer = body(
     net_ppp, "ppp_l2tp_runtime_marker_set_status(const char *name, int enabled)"
 )
@@ -1375,7 +1388,7 @@ ordered(server_restart,[
     "if (!should_run_router_service)",
     "vpn_server_lifecycle_lock_acquire()"
 ],"VPN server checked AP-mode restart")
-shared_restore=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
+shared_restore=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)")
 require("vpn_server_read_shared_xl2tpd_dependencies(" in shared_restore and
         "vpn_server_restart_should_attempt_restore_shared_xl2tpd(" in shared_restore and
         "restore_status = safe_start_xl2tpd_locked();" in shared_restore and
@@ -1383,8 +1396,8 @@ require("vpn_server_read_shared_xl2tpd_dependencies(" in shared_restore and
         "return -1;" in shared_restore and
         "return restore_status < 0 ? restore_status : 0;" in shared_restore,
         "shared xl2tpd restore must accept the already-running success sentinel and propagate dependency read errors")
-require('restore_shared_xl2tpd_locked("after incomplete VPN teardown")' in server_restart and
-        'restore_shared_xl2tpd_locked("after VPN server restart")' in server_restart,
+require('restore_shared_xl2tpd_locked("after incomplete VPN teardown", 1)' in server_restart and
+        'restore_shared_xl2tpd_locked(\n\t\t"after VPN server restart", restore_server_listener)' in server_restart,
         "VPN server restart must restore shared clients after abort and normal restart")
 firmware_stop = body(vpn, "stop_vpn_server_under_lifecycle_lock(void)")
 ordered(firmware_stop, [
@@ -1408,7 +1421,9 @@ ordered(stop_restore_stop, [
     "xl2tpd_stop_attempted_vpns = 0;",
     "stop_vpn_server_locked()"
 ], "VPN stop attempt marker must be reset before every stop")
-require("static int restore_shared_xl2tpd_locked(const char *phase);" in vpn and
+stop_restore_shared = body(vpn, "static int\nvpn_server_stop_restore_shared(void *context)")
+require("restore_shared_xl2tpd_locked(state->phase, 0)" in stop_restore_shared and
+        "static int restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener);" in vpn and
         "static int vpn_server_stop_with_shared_restore_locked(const char *phase);" in vpn,
         "VPN stop wrapper must forward-declare shared restoration helper")
 client_restart=body(vpn_client,"restart_vpn_client_locked(void)")
@@ -1650,7 +1665,8 @@ ordered(client_shared_restore, [
     "if (!xl2tpd_killed_vpnc)",
     "vpn_client_read_shared_xl2tpd_dependencies(",
     "vpn_client_restart_should_attempt_restore_shared_xl2tpd(",
-    "safe_start_xl2tpd_locked()",
+    "restore_status = allow_server_listener ? safe_start_xl2tpd_locked() :",
+    "safe_start_xl2tpd_clients_locked();",
     "if (dependency_status != 0)",
     "return -1"
 ], "VPN client shared xl2tpd fail-safe restoration")
@@ -2354,7 +2370,7 @@ require("peer_lookup_status == 0" in route_callback and
         "valid peer names that exceed the ACL field must skip impossible route lookups without failing VPN callbacks")
 
 shared_dependency_reader=body(vpn,"vpn_server_read_shared_xl2tpd_dependencies(int *wan_l2tp_enabled,")
-shared_restore=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
+shared_restore=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)")
 ordered(shared_dependency_reader,[
     "nvram_transaction_begin(&transaction)",
     '"l2tp_wan_t"',
@@ -2366,7 +2382,8 @@ ordered(shared_restore,[
     "if (!xl2tpd_stop_attempted_vpns)",
     "vpn_server_read_shared_xl2tpd_dependencies(",
     "vpn_server_restart_should_attempt_restore_shared_xl2tpd(",
-    "safe_start_xl2tpd_locked()",
+    "restore_status = allow_server_listener ? safe_start_xl2tpd_locked() :",
+    "safe_start_xl2tpd_clients_locked();",
     "if (dependency_status != 0)",
     "return -1"
 ],"VPN shared xl2tpd fail-safe restoration")

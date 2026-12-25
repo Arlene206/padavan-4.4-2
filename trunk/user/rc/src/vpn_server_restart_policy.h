@@ -39,6 +39,15 @@ vpn_server_restart_firewall_allows_start(int firewall_rules_status)
     return firewall_rules_status == 0;
 }
 
+/* Shared-daemon recovery must not bypass the core firewall or failed server start gate. */
+static inline int
+vpn_server_restart_restore_allows_server_listener(int firewall_rules_status,
+                                                   int server_start_status)
+{
+    return vpn_server_restart_firewall_allows_start(firewall_rules_status) &&
+           server_start_status == 0;
+}
+
 typedef int (*vpn_server_stop_step_fn)(void *context);
 
 /*

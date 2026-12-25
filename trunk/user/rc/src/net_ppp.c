@@ -596,8 +596,8 @@ xl2tpd_refresh_vpnc_lac(const char *peer, const char *username,
 	return 0;
 }
 
-int
-safe_start_xl2tpd_locked(void)
+static int
+safe_start_xl2tpd_locked_with_policy(int allow_vpn_server)
 {
 	struct xl2tpd_config_writer_context writer_context;
 	int unit, wan_proto;
@@ -620,6 +620,10 @@ safe_start_xl2tpd_locked(void)
 	char hostname[256], wan_peer[256], wan_user[256], wan_value_check[256];
 	char vpnc_peer[256], vpnc_user[256];
 
+	if (allow_vpn_server != 0 && allow_vpn_server != 1) {
+		errno = EINVAL;
+		return -1;
+	}
 	hostname[0] = wan_peer[0] = wan_user[0] = '\0';
 	vpnc_peer[0] = vpnc_user[0] = '\0';
 	unit = 0; /* todo */
@@ -661,7 +665,7 @@ safe_start_xl2tpd_locked(void)
 		errno = config_status;
 		return -1;
 	}
-	use_vpn_server = config_flags.use_vpn_server;
+	use_vpn_server = config_flags.use_vpn_server && allow_vpn_server;
 	use_wan_lac = config_flags.use_wan_lac;
 	use_vpnc = config_flags.use_vpnc;
 	vpnc_default_route = config_flags.vpnc_default_route;
@@ -885,6 +889,18 @@ safe_start_xl2tpd_locked(void)
 		return presence_status;
 	}
 	return presence_status;
+}
+
+int
+safe_start_xl2tpd_locked(void)
+{
+	return safe_start_xl2tpd_locked_with_policy(1);
+}
+
+int
+safe_start_xl2tpd_clients_locked(void)
+{
+	return safe_start_xl2tpd_locked_with_policy(0);
 }
 
 int

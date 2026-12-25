@@ -94,7 +94,7 @@ vpn_server_read_ppp_options_snapshot(struct vpn_server_ppp_options *options);
 #define VPNS_PPP_DW_SCRIPT	"/tmp/ppp/ip-down.vpns"
 
 static int xl2tpd_stop_attempted_vpns = 0;
-static int restore_shared_xl2tpd_locked(const char *phase);
+static int restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener);
 static int vpn_server_stop_with_shared_restore_locked(const char *phase);
 
 /* Keep the VPN lease index root-private even though the caller uses umask(0000).
@@ -1503,12 +1503,16 @@ finish_transaction:
 }
 
 static int
-restore_shared_xl2tpd_locked(const char *phase)
+restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)
 {
 	int dependency_status, saved_errno = 0;
 	int wan_l2tp_enabled = 0, vpnc_l2tp_enabled = 0;
 	int restore_status;
 
+	if (allow_server_listener != 0 && allow_server_listener != 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 	if (!xl2tpd_stop_attempted_vpns)
 		return 0;
 
@@ -1524,7 +1528,12 @@ restore_shared_xl2tpd_locked(const char *phase)
 
 	/* If dependency state is unreadable, restore rather than leave a potentially
 	 * shared transport down; still report the configuration-read failure. */
-	restore_status = safe_start_xl2tpd_locked();
+	/*
+	 * A plain VPN stop and a restart whose core firewall/start failed may
+	 * restore WAN/VPNC clients, but must not re-publish the VPN server LNS.
+	 */
+	restore_status = allow_server_listener ? safe_start_xl2tpd_locked() :
+		safe_start_xl2tpd_clients_locked();
 	if (restore_status < 0)
 		logmessage(VPNS_LOG_NAME,
 			   "cannot restore shared xl2tpd daemon %s (status=%d, errno=%d)",
@@ -1580,7 +1589,7 @@ vpn_server_stop_restore_shared(void *context)
 		return EINVAL;
 	}
 	errno = 0;
-	status = restore_shared_xl2tpd_locked(state->phase);
+	status = restore_shared_xl2tpd_locked(state->phase, 0);
 	if (status != 0)
 		state->restore_errno = errno > 0 ? errno : EIO;
 	return status;
@@ -1614,7 +1623,8 @@ vpn_server_stop_with_shared_restore_locked(const char *phase)
 int
 restart_vpn_server(void)
 {
-	int lock_fd, start_status, stop_status, saved_errno = 0, restore_status;
+	int lock_fd, start_status = -1, stop_status, saved_errno = 0, restore_status;
+	int restore_server_listener = 0;
 	int release_status, restart_status = 0, release_errno, firewall_status;
 	int firewall_rules_status = 0;
 	int ap_mode = 0, ap_mode_status, should_run_router_service;
@@ -1654,7 +1664,7 @@ restart_vpn_server(void)
 		 * script or lease cleanup fails. Restore shared L2TP clients even
 		 * when restart cannot proceed to the normal start phase. */
 		restart_status = vpn_server_restart_first_error(stop_status,
-			restore_shared_xl2tpd_locked("after incomplete VPN teardown"));
+			restore_shared_xl2tpd_locked("after incomplete VPN teardown", 1));
 		release_status = vpn_server_lifecycle_lock_release(lock_fd);
 		if (release_status != 0)
 			logmessage(VPNS_LOG_NAME, "cannot release VPN server lifecycle lock after aborted restart (errno=%d)",
@@ -1692,6 +1702,9 @@ restart_vpn_server(void)
 			   "VPN server startup skipped because firewall rules were not verified (status=%d)",
 			   firewall_rules_status);
 	}
+	restore_server_listener =
+		vpn_server_restart_restore_allows_server_listener(
+			firewall_rules_status, start_status);
 #if defined(APP_NFSD)
 	nfs_reload_status = reload_nfsd();
 	if (nfs_reload_status != 0) {
@@ -1707,7 +1720,8 @@ restart_vpn_server(void)
 						 nfs_reload_status);
 #endif
 	/* Restore L2TP WAN client/VPNC before releasing the lifecycle lock. */
-	restore_status = restore_shared_xl2tpd_locked("after VPN server restart");
+	restore_status = restore_shared_xl2tpd_locked(
+		"after VPN server restart", restore_server_listener);
 	if (restore_status < 0) {
 		if (restart_status == 0)
 			saved_errno = errno ? errno : EIO;
