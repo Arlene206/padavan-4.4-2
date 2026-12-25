@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (COMGT pseudo-modem diagnostic)
+# SESSION HANDOFF — 2026-12-25 (COMGT pseudo-modem echo correction)
 
 # Cross-session execution mandate
 
@@ -7,31 +7,30 @@ Continue the existing development stream without repeating completed recovery or
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` parent before this diagnostic harness update: `860d2f03255e653f70378f464a62e6da8700ba7b`. This atomic test/handoff commit advances main; resolve the live ref for the new exact SHA.
-- Protected `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged. Keep it untouched.
-- Startup protocol recovery, bootstrap review and branch audit have already been completed. Do not repeat broad audits.
+- Main parent before this test fix: `344da3b5bc5763f008a12ddbfc8a1627faa3c397`; this atomic test/handoff commit advances main. Resolve the exact live SHA before further writes.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; keep unchanged.
+- Startup recovery and branch audit are already complete; do not repeat unless new evidence of drift appears.
 
 ## Active task
 
-- Production RAS dial-number validation remains at `7e88da49615d18c04a84037d73c7aa72e5e1bd2b`: six dynamic COMGT scripts bound and allowlist `modem_dialnum` (digits, `*`, `#`, 1–32 bytes), and UI validation matches. The fixed T500 script is unchanged.
-- The new pseudo-modem test compiled and passed source/UI/preset checks but did not complete the first valid Generic case. Exact COMGT runs `51789694477` on `7e88da...` and `51789953353` on `860d2f...` both failed with `Generic_conn.scr: pseudo-modem timed out`, no serial traffic captured; inspect logs before altering production logic.
-- The first PTY adjustment closed the harness's temporary slave fd before COMGT launched but did not fix the timeout. Current test adds COMGT verbose output, gives the script a 20-second full timeout, and sleeps briefly after transient master-side EIO. This should expose whether COMGT opens the PTY and where it stalls.
-- Exact first action is to inspect the new-head COMGT workflow log, use the verbose trace to resolve the PTY test fixture, and rerun until the pseudo-modem test genuinely passes. Avoid claiming that the PTY cause is known.
+- Production dial-number validation remains in `7e88da49615d18c04a84037d73c7aa72e5e1bd2b`, protecting all six dynamic RAS scripts with a 1–32 byte ASCII digit/*/# allowlist before ATD/ATDT. UI validation matches.
+- COMGT runtime test failures on `7e88da...` and `860d2f...` were harness-related. Verbose trace on `344da3...` confirms COMGT opened `/dev/pts/0` and transmitted ATZ, APN and ATD. The pseudo-modem harness was echoing its own response bytes into the command parser, causing an echo/reply loop and eventual timeout.
+- Current correction explicitly sets the PTY slave to raw/no-echo mode before releasing it and starting COMGT. Test failure messages now include only bounded command/output tails. Exact-head run must confirm this correction; don't infer PASS.
+- A separate review found `modem_apn` inserted into quoted AT command arguments by Generic, Sierra, NCM, TD and T0 without consistent allowlist validation. Existing 226 non-empty ISP presets fit ASCII letters/digits/dot/hyphen and max length 26. After fixing and verifying the dial pseudo-modem test, validate APN values with this compatible alphabet; retain optional empty APNs in Sierra/NCM and existing non-empty requirements in Generic/TD/T0.
 
 ## Verification boundary
 
-- `860d2f03255e653f70378f464a62e6da8700ba7b`: all preceding COMGT C regressions and COMGT compile pass; Python static source/UI/preset checks pass; pseudo-modem runtime fails at Generic (run `51789953353`).
-- On `7e88da49615d18c04a84037d73c7aa72e5e1bd2b`, XY-C1 run `51789694583` was still building at last poll. The older XY-C1 runs `51787411181` (`60c49...`) and `51788131928` (`3a53...`) have since completed successfully; each Build XY-C1 and Verify TRX output steps passed.
-- On `7e88da...`, AI handoff `51789694542`, Process inventory `51789694704`, MiniUPnP UDP framing, NFQUEUE framing, select bounds, SSDP bounds and parser whitespace, plus 802.1x completed PASS. MiniUPnP network/lease and HTTPD status must be refreshed if needed.
-- On the test correction SHA, early push workflows were queued; fetch the current exact run list after commit. Do not infer results from parent SHAs.
-- Firmware L3 for a source SHA requires that SHA's Build, TRX verification and artifact upload all complete successfully. No physical-router test was performed; L4 NOT VERIFIED.
+- `344da3b5bc5763f008a12ddbfc8a1627faa3c397`: compile and all pre-existing COMGT C/source tests pass. The new PTY runtime step fails because the harness echoed its own responses; verbose trace proves COMGT transmitted ATZ, CGDCONT and ATD. New no-echo fix is unverified until the next exact-head run.
+- `860d2f03255e653f70378f464a62e6da8700ba7b` XY-C1 run `51789953429` completed with overall success but Build XY-C1 and TRX verification were SKIPPED; this was host-only validation, no firmware L3. Older XY-C1 `51787411181` (`60c49...`) and `51788131928` (`3a53...`) passed their actual Build and Verify TRX steps; review their artifact upload/conclusion before describing L3.
+- XY-C1 on `7e88da...` run `51789694583` was still in progress at last poll. On `860d2f...`, exact host workflows except COMGT and exact AI handoff passed; process inventory and MiniUPnP checks passed.
+- Firmware L3 requires Build, TRX and artifact upload all successful on the same exact production SHA. No physical-router test was performed; L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch new live main SHA and inspect its COMGT workflow/job log (the Python pseudo-modem test is the next expected job step). Use the verbose trace to identify why the COMGT process does not produce modem data and fix the PTY fixture or invocation; do not suppress the real failure.
-2. Check the same SHA's AI handoff and XY-C1 run. Also refresh prior XY-C1 run `51789694583` on `7e88da...`, especially Build and TRX.
-3. After pseudo-modem verification is genuinely passing, continue with the next caller-backed P1. A separate modem review found APN NVRAM values inserted into quoted AT command strings in Generic, Sierra, NCM, TD and T0 without consistent character validation; the next distinct source task is to enforce the preset-compatible APN alphabet (current ISP presets all fit ASCII letters/digits/dot/hyphen), preserve optional APN behavior where scripts allow empty, and extend host/pseudo-modem regression coverage.
+1. Fetch live main SHA, inspect its COMGT Action and job log, and verify the no-echo PTY fix through the real COMGT interpreter. If it still fails, diagnose the captured serial bytes and adjust the fixture without bypassing runtime validation.
+2. Check same-SHA AI handoff and XY-C1 Build/TRX/artifact steps; recheck `51789694583` on `7e88da...` and confirm old XY runs' artifact evidence.
+3. Once the dial pseudo-modem tests pass, implement APN validation in the five dynamic consumers and add source/preset plus runtime injection regressions. Do not claim L3 or L4 without same-SHA evidence.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, protected backup state, current source/test commit, exact-head Actions, validation boundary, blockers and first next task before ending. A material exact-head Action change requires updating this handoff. If all facts remain accurate, no doc commit is warranted. Never create a no-op commit or claim an unobserved test, build, artifact or hardware result.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, protected backup state, current source/test commit, exact-head Actions, validation boundary, blockers and first next task before ending. A material exact-head Action change requires updating this handoff. If facts remain accurate, no doc commit is warranted. Never create no-op commits or claim unobserved tests/builds/artifacts/hardware.

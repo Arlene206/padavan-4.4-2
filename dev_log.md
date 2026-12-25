@@ -1,3 +1,9 @@
+## 2026-12-25 — Disable PTY echo in the COMGT pseudo-modem fixture
+
+- The verbose exact-head trace on `344da3b5bc5763f008a12ddbfc8a1627faa3c397` showed COMGT opening the PTY and sending the expected ATZ, APN and dial commands. The test harness was feeding terminal-echoed modem replies back into its command parser, causing an echo/reply loop; this explains the prior timeout.
+- Explicitly place the temporary slave TTY in raw mode (including ECHO off) before closing the harness descriptor and launching COMGT. Keep the descriptor closed for COMGT's O_EXCL open. Failure diagnostics now cap the command/output tail to avoid flooding Action logs.
+- This is a fixture correction only; the exact-head COMGT runtime rerun must confirm all six consumers and rejection cases before the runtime policy is marked verified.
+
 ## 2026-12-25 — Instrument COMGT pseudo-modem startup after repeat timeout
 
 - The first PTY lifecycle adjustment (closing the test's temporary slave fd before COMGT launch) did not resolve the exact-head Generic timeout on `860d2f03255e653f70378f464a62e6da8700ba7b`. The run still failed at the first valid case with no modem data observed; existing COMGT regressions and interpreter compile passed.

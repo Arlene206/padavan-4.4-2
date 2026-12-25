@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tty
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -150,12 +151,13 @@ def run_comgt(binary: Path, script_path: Path, dial_number: str):
         env = os.environ.copy()
         env["PATH"] = str(temp) + os.pathsep + os.defpath
         env["TEST_MODEM_DIAL_NUMBER"] = dial_number
-        # COMGT opens the tty with O_EXCL; release openpty's temporary
-        # slave descriptor before launching it so the test harness does not
-        # compete with the program for an exclusive serial-device open.
+        # COMGT opens the tty with O_EXCL. Configure a raw, no-echo modem
+        # endpoint, then release openpty's temporary slave descriptor before
+        # launching COMGT so the harness does not compete for the tty.
+        tty.setraw(slave_fd)
         os.close(slave_fd)
         process = subprocess.Popen(
-            [str(binary), "-v", "-s", "-d", slave_path, str(script_path)],
+            [str(binary), "-s", "-d", slave_path, str(script_path)],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -243,7 +245,7 @@ def check_runtime(binary: Path) -> None:
         expected = f"{dial_prefix}*99#"
         require(status == 0 and expected in commands,
                 f"{filename}: valid preset did not reach modem; "
-                f"status={status}, commands={commands}, output={output!r}")
+                f"status={status}, commands={commands[-20:]}, output={output[-2000:]!r}")
 
         status, commands, output = run_comgt(
             binary, script_path, "*99#\rATZ"
@@ -252,7 +254,7 @@ def check_runtime(binary: Path) -> None:
                 not any(command.startswith("ATD") for command in commands) and
                 "ATH" in commands,
                 f"{filename}: command-injection dial number reached modem or was not rejected; "
-                f"status={status}, commands={commands}, output={output!r}")
+                f"status={status}, commands={commands[-20:]}, output={output[-2000:]!r}")
 
     for invalid in ("", "9" * 33, "*99#;ATZ", "+*99#", "123 45", "12A45"):
         status, commands, output = run_comgt(
