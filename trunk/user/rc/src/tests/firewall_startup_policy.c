@@ -127,6 +127,13 @@ test_protected_listeners_require_verified_router_firewall(void)
 }
 
 static void
+test_runtime_protected_listener_start_requires_verified_firewall(void)
+{
+	assert(firewall_startup_policy_protected_listener_start_status(1) == 0);
+	assert(firewall_startup_policy_protected_listener_start_status(0) == EACCES);
+}
+
+static void
 test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites(void)
 {
 	assert(firewall_startup_policy_vpn_boot_allowed(0, 0, 0));
@@ -162,6 +169,7 @@ main(void)
 
 	test_upnp_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_protected_listeners_require_verified_router_firewall();
+	test_runtime_protected_listener_start_requires_verified_firewall();
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();

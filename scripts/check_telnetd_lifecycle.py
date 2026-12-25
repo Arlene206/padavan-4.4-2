@@ -108,6 +108,39 @@ launch = run_internal.index("return start_telnetd_unlocked();")
 assert stop < gate < launch
 assert "manual restart aborted" in run_internal
 
+protected_listener_functions = (
+    ("start_httpd_locked(int restart_fw)", "HTTPD"),
+    ("start_telnetd_unlocked(void)\n{", "telnetd"),
+    ("start_sshd_with_mode(int sshd_mode)", "SSH"),
+    ("start_ss(void)", "Shadowsocks"),
+    ("restart_ss(void)", "Shadowsocks"),
+    ("start_ttyd_with_mode(int ttyd_mode)", "ttyd"),
+    ("restart_ttyd(void)", "ttyd"),
+    ("start_vlmcsd_with_mode(int enabled)", "vlmcsd"),
+    ("start_iperf3_with_mode(int enabled)", "iperf3"),
+    ("start_dnsforwarder(void)", "DNS Forwarder"),
+    ("restart_dnsforwarder(void)", "DNS Forwarder"),
+    ("start_adguardhome(void)", "AdGuardHome"),
+    ("restart_adguardhome(void)", "AdGuardHome"),
+    ("start_aldriver(void)", "AliyunDrive WebDAV"),
+    ("restart_aldriver(void)", "AliyunDrive WebDAV"),
+)
+for signature, service_name in protected_listener_functions:
+    body = function_body(services, signature)
+    gate_call = 'services_protected_listener_start_status("' + service_name + '")'
+    assert gate_call in body, "protected listener start gate missing: " + signature
+
+restore_start = function_body(services, "start_ss_for_firmware_restore(void)")
+assert "start-for-firmware-restore" in restore_start
+assert "services_protected_listener_start_status(" not in restore_start
+
+gate_helper = function_body(
+    services, "services_protected_listener_start_status(const char *service_name)"
+)
+assert "firewall_startup_policy_protected_listener_start_status(" in gate_helper
+assert "protected_listeners_boot_start_allowed" in gate_helper
+assert "errno = status;" in gate_helper
+
 finish = function_body(
     services, "telnetd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)"
 )

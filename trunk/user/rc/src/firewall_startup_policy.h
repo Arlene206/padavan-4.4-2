@@ -1,6 +1,8 @@
 #ifndef PADAVAN_FIREWALL_STARTUP_POLICY_H
 #define PADAVAN_FIREWALL_STARTUP_POLICY_H
 
+#include <errno.h>
+
 /*
  * Return the first status that must block WAN startup, or zero when the
  * configured firewall/NAT/IPv6 prerequisites are all satisfied.
@@ -121,6 +123,16 @@ firewall_startup_policy_protected_listeners_boot_allowed_checked(
 		return 0;
 	return firewall_startup_policy_protected_listeners_boot_allowed(
 		is_ap_mode, firewall_startup_status);
+}
+
+/*
+ * Runtime RC notifications must enforce the same authorization as boot.
+ * Return a conventional positive errno when a protected listener is denied.
+ */
+static int
+firewall_startup_policy_protected_listener_start_status(int start_allowed)
+{
+	return start_allowed ? 0 : EACCES;
 }
 
 /* UPnP installs externally reachable mappings. */

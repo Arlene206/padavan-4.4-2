@@ -40,6 +40,7 @@
 #include "watchdog_cpu_restart_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "firewall_nvram_match_policy.h"
+#include "firewall_startup_policy.h"
 #include "service_wait_policy.h"
 #include "infosvr_lifecycle_lock.h"
 #include "infosvr_lifecycle_errno_policy.h"
@@ -66,6 +67,26 @@ void
 services_set_protected_listeners_boot_start_allowed(int allow_management_services)
 {
 	protected_listeners_boot_start_allowed = allow_management_services != 0;
+}
+
+/*
+ * start_services_once() protects these listeners during boot, but individual
+ * RC notifications can start them again later. Enforce the same authorization
+ * at each launch boundary, not only at the boot call site.
+ */
+static int
+services_protected_listener_start_status(const char *service_name)
+{
+	int status = firewall_startup_policy_protected_listener_start_status(
+		protected_listeners_boot_start_allowed);
+
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "refusing %s startup because router firewall readiness is unverified (status=%d)",
+			   service_name ? service_name : "protected listener", status);
+	}
+	return status;
 }
 
 void
@@ -1431,6 +1452,10 @@ start_telnetd_unlocked(void)
 	if (!telnet_enabled)
 		return 0;
 
+	start_status = services_protected_listener_start_status("telnetd");
+	if (start_status != 0)
+		return start_status;
+
 	start_status = optional_daemon_start_status("telnetd", "telnetd");
 	if (start_status > 0)
 		return 0;
@@ -1802,6 +1827,9 @@ start_sshd_with_mode(int sshd_mode)
 
 	if (sshd_mode != 1 && sshd_mode != 2)
 		return 0;
+	start_status = services_protected_listener_start_status("SSH");
+	if (start_status != 0)
+		return start_status;
 	process_name = sshd_process_name_for_mode(sshd_mode);
 	if (!process_name) {
 		errno = EINVAL;
@@ -2208,6 +2236,10 @@ start_ttyd_with_mode(int ttyd_mode)
 	if (ttyd_mode != 1)
 		return 0;
 
+	start_status = services_protected_listener_start_status("ttyd");
+	if (start_status != 0)
+		return start_status;
+
 	/*
 	 * ttyd.sh owns the process probe, detached-child readiness wait and
 	 * targeted rollback while holding the ttyd lifecycle lock.
@@ -2249,6 +2281,11 @@ int restart_ttyd(void)
 			   config_status);
 		return config_status;
 	}
+	if (ttyd_mode == 1) {
+		config_status = services_protected_listener_start_status("ttyd");
+		if (config_status != 0)
+			return config_status;
+	}
 
 	/* The script's restart action performs stop + start under one lock. */
 	if (ttyd_mode != 1)
@@ -2264,6 +2301,10 @@ int stop_ss(void){
 
 int start_ss(void)
 {
+	int status = services_protected_listener_start_status("Shadowsocks");
+
+	if (status != 0)
+		return status;
 	/* The shell launcher checks ss_enable and serializes the complete start. */
 	return eval("/usr/bin/shadowsocks.sh", "start");
 }
@@ -2276,6 +2317,10 @@ int start_ss_for_firmware_restore(void)
 
 int restart_ss(void)
 {
+	int status = services_protected_listener_start_status("Shadowsocks");
+
+	if (status != 0)
+		return status;
 	/* One launcher owns selector read, stop and conditional start under one lock. */
 	return eval("/usr/bin/shadowsocks.sh", "restart");
 }
@@ -2447,6 +2492,9 @@ start_vlmcsd_with_mode(int enabled)
 
 	if (enabled != 1)
 		return 0;
+	start_status = services_protected_listener_start_status("vlmcsd");
+	if (start_status != 0)
+		return start_status;
 	start_status = optional_daemon_start_status("vlmcsd", "vlmcsd");
 	if (start_status > 0)
 		return 0;
@@ -2510,6 +2558,9 @@ start_iperf3_with_mode(int enabled)
 
 	if (enabled != 1)
 		return 0;
+	start_status = services_protected_listener_start_status("iperf3");
+	if (start_status != 0)
+		return start_status;
 	start_status = optional_daemon_start_status("iperf3", "iperf3");
 	if (start_status > 0)
 		return 0;
@@ -2556,10 +2607,18 @@ int stop_dnsforwarder(void){
 }
 
 int start_dnsforwarder(void){
+	int status = services_protected_listener_start_status("DNS Forwarder");
+
+	if (status != 0)
+		return status;
 	return eval("/usr/bin/dns-forwarder.sh","start");
 }
 
 int restart_dnsforwarder(void){
+	int status = services_protected_listener_start_status("DNS Forwarder");
+
+	if (status != 0)
+		return status;
 	/* Stop + conditional start run as one serialized launcher transaction. */
 	return eval("/usr/bin/dns-forwarder.sh","restart");
 }
@@ -2582,10 +2641,24 @@ start_adguardhome(void)
 	if (adg_mode != 1)
 		return 0;
 
+	config_status = services_protected_listener_start_status("AdGuardHome");
+	if (config_status != 0)
+		return config_status;
 	return eval("/usr/bin/adguardhome.sh","start");
 }
 
 int restart_adguardhome(void){
+	int adg_mode = 0;
+	int config_status = service_enabled_mode_status(
+		"AdGuardHome", "adg_enable", &adg_mode);
+
+	if (config_status != 0)
+		return config_status;
+	if (adg_mode == 1) {
+		config_status = services_protected_listener_start_status("AdGuardHome");
+		if (config_status != 0)
+			return config_status;
+	}
 	/* Keep stop + conditional start inside one launcher lifecycle lock. */
 	return eval("/usr/bin/adguardhome.sh","restart");
 }
@@ -2687,6 +2760,9 @@ int start_aldriver(void){
 		return config_status;
 	if (aldriver_enable != 1)
 		return 0;
+	config_status = services_protected_listener_start_status("AliyunDrive WebDAV");
+	if (config_status != 0)
+		return config_status;
 	return eval("/usr/bin/aliyundrive-webdav.sh","start");
 }
 
@@ -2698,6 +2774,11 @@ int restart_aldriver(void){
 	/* Preserve the running daemon when the selector backend is unreadable. */
 	if (config_status != 0)
 		return config_status;
+	if (enabled == 1) {
+		config_status = services_protected_listener_start_status("AliyunDrive WebDAV");
+		if (config_status != 0)
+			return config_status;
+	}
 
 	/* The launcher rechecks and reuses the selector under its lifecycle lock. */
 	return eval("/usr/bin/aliyundrive-webdav.sh", "restart");
@@ -2992,6 +3073,10 @@ start_httpd_locked(int restart_fw)
 	argv_index = 1;
 	http_port = 0;
 	restart_fw_need = 0;
+
+	status = services_protected_listener_start_status("HTTPD");
+	if (status != 0)
+		return status;
 
 	/*
 	 * Configuration normalization and stale-state publication are writes.
