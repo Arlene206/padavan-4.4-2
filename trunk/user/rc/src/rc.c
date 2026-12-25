@@ -5249,7 +5249,14 @@ handle_notifications(void)
 			} else {
 				action_result = rc_notify_merge_action_result(
 						action_result, restart_iptv(is_ap_mode));
-				if (!is_ap_mode) {
+				/* The IPTV restart can overlap a router/AP mode change. Re-read
+				 * the mode before deciding whether firewall rules were applied. */
+				ap_mode_status = get_ap_mode_status(&is_ap_mode);
+				if (ap_mode_status != 0) {
+					action_result = rc_notify_merge_action_result(
+							action_result, ap_mode_status);
+				}
+				if (ap_mode_status == 0 && !is_ap_mode) {
 					firewall_status = restart_firewall_with_upnp_lifecycle_lock_status(
 						&firewall_rules_status);
 					action_result = rc_notify_merge_action_result(

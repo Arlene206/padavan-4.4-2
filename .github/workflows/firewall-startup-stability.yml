@@ -301,6 +301,15 @@ jobs:
           assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_rules_status))" in compact_wan_firewall
           assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(ap_mode_status,is_ap_mode,EIO))" in compact_iptv
           assert "firewall_status=restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status);" in compact_iptv
+          iptv_mode_read = "ap_mode_status=get_ap_mode_status(&is_ap_mode);"
+          iptv_restart = compact_iptv.index("restart_iptv(is_ap_mode)")
+          iptv_mode_recheck = compact_iptv.index(iptv_mode_read, iptv_restart)
+          iptv_router_gate = compact_iptv.index("if(ap_mode_status==0&&!is_ap_mode)", iptv_mode_recheck)
+          iptv_firewall_apply = compact_iptv.index("firewall_status=restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status);", iptv_router_gate)
+          iptv_listener_refresh = compact_iptv.index("services_refresh_protected_listeners_runtime_policy(ap_mode_status,is_ap_mode,firewall_rules_status)", iptv_firewall_apply)
+          assert compact_iptv.count(iptv_mode_read) == 2
+          assert iptv_restart < iptv_mode_recheck < iptv_router_gate < iptv_firewall_apply < iptv_listener_refresh
+          assert "rc_notify_merge_action_result(action_result,ap_mode_status)" in compact_iptv
           assert "action_result=rc_notify_merge_action_result(action_result,services_refresh_protected_listeners_runtime_policy(ap_mode_status,is_ap_mode,firewall_rules_status))" in compact_iptv
 
           cli_firewall = router.split(
