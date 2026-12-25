@@ -42,6 +42,7 @@
 #include "gpio_pins.h"
 #include "pid1_signal_policy.h"
 #include "service_wait_policy.h"
+#include "pid1_sync_child_wait_policy.h"
 #include "pid1_console_policy.h"
 #include "init_mdev_config_file.h"
 #include "init_mdev_device_regex_policy.h"
@@ -349,8 +350,8 @@ reset_signals(void)
 
 /*
  * Preserve a full polling interval when signals interrupt waitpid(WNOHANG).
- * A bounded retry failure returns control to PID 1 instead of spinning while
- * the recovery shell is still running.
+ * The synchronous child-wait policy switches to blocking waitpid if this
+ * bounded sleep cannot make progress, keeping the exact child supervised.
  */
 static int
 init_sync_recovery_shell_wait_backoff(void)
@@ -373,6 +374,69 @@ init_sync_recovery_shell_wait_backoff(void)
 	errno = status;
 	return status;
 }
+
+static pid_t
+init_sync_recovery_shell_waitpid(pid_t pid, int *status, int options,
+				 void *context)
+{
+	(void)context;
+	return waitpid(pid, status, options);
+}
+
+static int
+init_sync_recovery_shell_backoff(void *context)
+{
+	(void)context;
+	return init_sync_recovery_shell_wait_backoff();
+}
+
+static int
+init_sync_recovery_shell_shutdown_pending(void *context)
+{
+	(void)context;
+	return signal_state.shutdown_pending != 0;
+}
+
+static void
+init_sync_recovery_shell_record_reaped(void *context, pid_t pid)
+{
+	(void)context;
+	pid1_signal_record_child_reaped(&signal_state, (sig_atomic_t)pid);
+}
+
+static void
+init_sync_recovery_shell_record_reap_pending(void *context)
+{
+	(void)context;
+	signal_state.reap_pending = 1;
+}
+
+static void
+init_sync_recovery_shell_report_wait_error(void *context, int error)
+{
+	(void)context;
+	logmessage(LOGNAME,
+		   "cannot wait for synchronous recovery shell (status=%d)", error);
+}
+
+static void
+init_sync_recovery_shell_report_backoff_error(void *context, int error)
+{
+	(void)context;
+	logmessage(LOGNAME,
+		   "recovery shell polling backoff failed (status=%d); switching to blocking wait",
+		   error);
+}
+
+static const struct pid1_sync_child_wait_ops init_sync_recovery_shell_wait_ops = {
+	init_sync_recovery_shell_waitpid,
+	init_sync_recovery_shell_backoff,
+	init_sync_recovery_shell_shutdown_pending,
+	init_sync_recovery_shell_record_reaped,
+	init_sync_recovery_shell_record_reap_pending,
+	init_sync_recovery_shell_report_wait_error,
+	init_sync_recovery_shell_report_backoff_error
+};
 
 static pid_t
 run_shell(int timeout, int nowait)
@@ -517,37 +581,8 @@ run_shell(int timeout, int nowait)
 		}
 		/* Without SIGCHLD supervision, synchronously monitor this exact child. */
 		pid1_signal_record_console_shell(&signal_state, (sig_atomic_t)pid);
-		for (;;) {
-			pid_t waited_pid;
-			int wait_error;
-
-			errno = 0;
-			waited_pid = waitpid(pid, NULL, WNOHANG);
-			if (waited_pid == pid ||
-			    (waited_pid < 0 && errno == ECHILD)) {
-				pid1_signal_record_child_reaped(
-					&signal_state, (sig_atomic_t)pid);
-				return 0;
-			}
-			if (waited_pid < 0 && errno == EINTR) {
-				if (signal_state.shutdown_pending)
-					return -1;
-				(void)init_sync_recovery_shell_wait_backoff();
-				continue;
-			}
-			if (signal_state.shutdown_pending)
-				return -1;
-			if (waited_pid == 0) {
-				(void)init_sync_recovery_shell_wait_backoff();
-				continue;
-			}
-
-			wait_error = waited_pid < 0 && errno > 0 ? errno : EIO;
-			logmessage(LOGNAME,
-				   "cannot wait for synchronous recovery shell (status=%d); retrying",
-				   wait_error);
-			(void)init_sync_recovery_shell_wait_backoff();
-		}
+		return pid1_sync_child_wait_with(
+			pid, &init_sync_recovery_shell_wait_ops, NULL);
 	}
 }
 

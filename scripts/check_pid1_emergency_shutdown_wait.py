@@ -22,6 +22,8 @@ def body(source, signature):
 init = (ROOT / "trunk/user/rc/src/init.c").read_text(encoding="utf-8")
 policy = (ROOT / "trunk/user/rc/src/pid1_signal_policy.h").read_text(encoding="utf-8")
 test = (ROOT / "trunk/user/rc/src/tests/pid1_signal_policy.c").read_text(encoding="utf-8")
+sync_wait_policy = (ROOT / "trunk/user/rc/src/pid1_sync_child_wait_policy.h").read_text(encoding="utf-8")
+sync_wait_test = (ROOT / "trunk/user/rc/src/tests/pid1_sync_child_wait_policy.c").read_text(encoding="utf-8")
 workflow = (ROOT / ".github/workflows/pid1-emergency-shutdown-wait.yml").read_text(encoding="utf-8")
 
 assert '#include "pid1_signal_policy.h"' in init
@@ -154,25 +156,34 @@ backoff = body(init, "init_sync_recovery_shell_wait_backoff(void)")
 assert "service_wait_seconds(1U)" in backoff
 assert "recovery shell wait backoff was repeatedly interrupted" in backoff
 assert "errno = status" in backoff
-assert sync_wait.count("init_sync_recovery_shell_wait_backoff()") == 3
-assert "sleep(1)" not in sync_wait
+assert "pid1_sync_child_wait_with(" in sync_wait
+assert "init_sync_recovery_shell_wait_ops" in sync_wait
+assert "waitpid(pid, NULL, WNOHANG)" not in sync_wait
+assert "(void)init_sync_recovery_shell_wait_backoff();" not in init
 
-interrupted = sync_wait.index("if (waited_pid < 0 && errno == EINTR)")
-shutdown_check = sync_wait.index("if (signal_state.shutdown_pending)", interrupted)
-interrupted_backoff = sync_wait.index(
-    "(void)init_sync_recovery_shell_wait_backoff();", interrupted
-)
-interrupted_continue = sync_wait.index("continue;", interrupted_backoff)
-assert interrupted < shutdown_check < interrupted_backoff < interrupted_continue
-assert "return -1" not in sync_wait[interrupted_backoff:interrupted_continue]
-assert sync_wait.count("(void)init_sync_recovery_shell_wait_backoff();") == 3
-
-for marker in (
-    "test_pid1_synchronous_child_wait_backoff_is_bounded",
-    "SERVICE_WAIT_MAX_INTERRUPTS + 1U",
-    "fake_pid1_sync_wait_interrupted_sleep",
+sync_policy_body = body(sync_wait_policy, "pid1_sync_child_wait_with(")
+assert "blocking_wait ? 0 : WNOHANG" in sync_policy_body
+assert "backoff_status != 0" in sync_policy_body
+assert "blocking_wait = 1;" in sync_policy_body
+assert "blocking_wait && waited_pid < 0 && wait_error == EINTR" in sync_policy_body
+assert "record_reap_pending_fn(context)" in sync_policy_body
+for adapter, expected in (
+    ("init_sync_recovery_shell_waitpid(", "return waitpid(pid, status, options);"),
+    ("init_sync_recovery_shell_backoff(", "return init_sync_recovery_shell_wait_backoff();"),
+    ("init_sync_recovery_shell_shutdown_pending(", "return signal_state.shutdown_pending != 0;"),
+    ("init_sync_recovery_shell_record_reaped(", "pid1_signal_record_child_reaped(&signal_state, (sig_atomic_t)pid);"),
+    ("init_sync_recovery_shell_record_reap_pending(", "signal_state.reap_pending = 1;"),
 ):
-    assert marker in test, marker
+    assert expected in body(init, adapter), adapter
+for marker in (
+    "test_interrupted_backoff_switches_to_blocking_wait_for_same_child",
+    "test_interrupted_wnohang_switches_to_blocking_wait",
+    "test_blocking_wait_retries_eintr_without_returning_to_wnohang_polling",
+    "test_shutdown_request_schedules_reap_and_returns",
+    "test_blocking_wait_error_schedules_pid1_reap",
+    "test_echild_is_recorded_as_already_reaped",
+):
+    assert marker in sync_wait_test, marker
 
 
 shutdown_signals = init[

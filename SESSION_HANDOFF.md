@@ -5,13 +5,14 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`; branch: `main`.
-- Current exact parent for the checker correction: `86c8c40c829325572c72a5a32ecddb143dc06100`.
+- Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
+- Parent for the PID 1 synchronous recovery-shell wait fix: `bd5a223a59128d9755e9f8291b9ef1967cea8475`.
 - Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- This conversation's VPN PPP prototype source SHA `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` has XY-C1 Build + TRX verify + artifact upload PASS. This validates only that SHA.
-- RADIUS transactional source SHA `244b7d285e1412d4962629e69b74206be1e05688`: both signal-driven and driver-internal reload paths use the shared rollback helper. XY-C1 run `51863924028`, job `160345055563`, remained at Build XY-C1 IN_PROGRESS at the latest poll; TRX and artifact pending.
-- Exact 802.1X umbrella run on `86c8c40` passed the transactional RADIUS unit test and signal/FD_SET regression, then failed at stale source extraction of the earlier function prototype. This commit corrects it by selecting the actual implementation definition.
-- L3 for RADIUS remains NOT VERIFIED until Build, TRX and artifact PASS on one identical production-source SHA. L4 physical-router validation remains NOT VERIFIED.
+- PPP rollback-grace source commit `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` has XY-C1 Build + TRX verify + artifact upload PASS.
+- The 802.1X transactional RADIUS source commit `244b7d285e1412d4962629e69b74206be1e05688` includes both signal and driver-triggered reload fixes. XY-C1 Build was still running in `51863924028`, job `160345055563`; TRX and artifact pending. L3 for RADIUS not yet verified.
+- The exact 802.1X workflow on `86c8c40c829325572c72a5a32ecddb143dc06100` passed all RADIUS/FD_SET C regressions and failed at source checker extraction. Checker-only `bd5a223a59128d9755e9f8291b9ef1967cea8475` now selects the actual `auth_reload_configuration()` implementation via the last marker; exact-head Actions pending.
+- New PID 1 source fix addresses ignored sleep-backoff failures in synchronous recovery-shell WNOHANG polling. Exact-head host regression and firmware build have not yet run.
+- L3 requires Build + TRX verification + artifact upload PASS on one identical source SHA. L4 physical-router validation remains NOT VERIFIED.
 
 ## Completed implementation in this session
 
@@ -159,10 +160,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Check exact push Actions for the resulting main SHA. Confirm `rtdot1x-eloop-safety` completes the transactional RADIUS source contract using the real wrapper definition, not the forward declaration.
-2. Continue XY-C1 run `51863924028` for source SHA `244b7d2`; require Build + TRX verification + artifact upload all PASS on that exact SHA.
-3. After 802.1X exact-head checks are green, continue the concrete PID 1 synchronous recovery-shell wait/backoff defect: `run_shell()` currently discards failures from `init_sync_recovery_shell_wait_backoff()` and immediately continues WNOHANG polling, contradicting the helper's bounded-failure intent. Preserve child reaping and add a tested blocking-wait fallback.
-4. L3 requires Build + TRX + artifact on one SHA; L4 remains NOT VERIFIED.
+1. Check exact push Actions for the resulting main SHA: require the new synchronous recovery-shell wait regression, existing PID 1 signal policy suite, and source checker all PASS. If any fail, inspect the first failing assertion/log and fix it without dropping child tracking.
+2. Poll 802.1X umbrella run created from `bd5a223` to confirm actual `auth_reload_configuration()` body extraction passes.
+3. Continue XY-C1 run `51863924028` for RADIUS source SHA `244b7d2`; require Build + TRX + artifact on that exact SHA before marking L3.
+4. Continue a distinct caller-backed PID1/service lifecycle defect after this slice; L4 remains NOT VERIFIED until physical-router testing.
 
 
 ## Mandatory handoff checkpoint
