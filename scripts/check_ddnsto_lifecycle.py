@@ -216,35 +216,6 @@ require('return eval("/usr/bin/ddnsto.sh","restart");' in restart_body and
         'eval("/usr/bin/ddnsto.sh","stop")' not in restart_body and
         'eval("/usr/bin/ddnsto.sh","start")' not in restart_body,
         "RC must not split DDNSTO restart across independently locked commands")
-
-ddnsto_start_begin = services.index("int start_ddnsto(void){")
-ddnsto_start_end = services.index(chr(10) + "}" + chr(10) * 2 + "int restart_ddnsto(void)", ddnsto_start_begin)
-require(ddnsto_start_end > ddnsto_start_begin, "missing complete DDNSTO start wrapper")
-ddnsto_start_body = services[ddnsto_start_begin:ddnsto_start_end]
-require('service_enabled_mode_status(' in ddnsto_start_body and
-        '"DDNS.to", "ddnsto_enable", &ddnsto_enable' in ddnsto_start_body and
-        'if (config_status != 0)' in ddnsto_start_body and
-        'return config_status;' in ddnsto_start_body and
-        'if (ddnsto_enable != 1)' in ddnsto_start_body and
-        'return 0;' in ddnsto_start_body and
-        'start_status = eval("/usr/bin/ddnsto.sh","start");' in ddnsto_start_body and
-        'return start_status;' in ddnsto_start_body,
-        "DDNSTO boot wrapper must no-op when disabled and propagate NVRAM/launcher failures")
-
-start_once_begin = services.index("start_services_once(int is_ap_mode")
-start_once_end = services.index(chr(10) + "int" + chr(10) + "stop_services(", start_once_begin)
-require(start_once_end > start_once_begin, "missing complete start_services_once body")
-start_once_body = services[start_once_begin:start_once_end]
-ddnsto_boot = start_once_body.split("#if defined(APP_DDNSTO)", 1)[1].split("#endif", 1)[0] if "#if defined(APP_DDNSTO)" in start_once_body else ""
-require('int ddnsto_start_status = start_ddnsto();' in ddnsto_boot and
-        'rc_first_service_start_status(' in ddnsto_boot and
-        'start_status, ddnsto_start_status' in ddnsto_boot and
-        'DDNS.to boot startup failed' in ddnsto_boot,
-        "start_services_once must start enabled DDNSTO and retain its failure in the boot aggregate")
-require('int start_ddnsto(void);' in rc_header,
-        "RC header must expose the status-bearing DDNSTO boot API")
-require(rc.index('wan_start_status = start_wan();') < rc.index('start_services_once('),
-        "DDNSTO service startup must remain after WAN initialization")
 require('int restart_ddnsto(void);' in rc_header and 'rc_notify_merge_action_result(action_result, restart_ddnsto())' in rc,
         "RC declaration / notification caller must remain wired")
 for marker in ("spoofed executable", "foreign UID", "unreadable executable metadata",

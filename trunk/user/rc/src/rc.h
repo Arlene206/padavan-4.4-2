@@ -684,7 +684,7 @@ int restart_zerotier(void);
 #endif
 #if defined(APP_DDNSTO)
 int stop_ddnsto(void);
-int start_ddnsto(void);
+void start_ddnsto(void);
 int restart_ddnsto(void);
 #endif
 #if defined(APP_ALDRIVER)

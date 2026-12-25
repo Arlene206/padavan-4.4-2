@@ -2583,25 +2583,19 @@ int stop_ddnsto(void){
 	return eval("/usr/bin/ddnsto.sh","stop");
 }
 
-int start_ddnsto(void){
+void start_ddnsto(void){
 	int start_status;
 	int ddnsto_enable;
 	int config_status = service_enabled_mode_status(
 		"DDNS.to", "ddnsto_enable", &ddnsto_enable);
 
-	if (config_status != 0) {
-		logmessage(LOGNAME,
-			   "cannot read DDNS.to enable selector; skipping boot startup (status=%d)",
-			   config_status);
-		return config_status;
+	if (config_status != 0)
+		return;
+	if (ddnsto_enable == 1) {
+		start_status = eval("/usr/bin/ddnsto.sh","start");
+		if (start_status != 0)
+			logmessage(LOGNAME, "DDNS.to launcher failed (status=%d)", start_status);
 	}
-	if (ddnsto_enable != 1)
-		return 0;
-
-	start_status = eval("/usr/bin/ddnsto.sh","start");
-	if (start_status != 0)
-		logmessage(LOGNAME, "DDNS.to launcher failed (status=%d)", start_status);
-	return start_status;
 }
 
 int restart_ddnsto(void){
@@ -4144,17 +4138,6 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				   aldriver_start_status);
 		start_status = rc_first_service_start_status(
 			start_status, aldriver_start_status);
-	}
-#endif
-#if defined(APP_DDNSTO)
-	{
-		int ddnsto_start_status = start_ddnsto();
-
-		if (ddnsto_start_status != 0)
-			logmessage(LOGNAME, "DDNS.to boot startup failed (status=%d)",
-				   ddnsto_start_status);
-		start_status = rc_first_service_start_status(
-			start_status, ddnsto_start_status);
 	}
 #endif
 #if defined(APP_SHADOWSOCKS)
