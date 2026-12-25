@@ -5,6 +5,55 @@
 #include <stddef.h>
 #include <string.h>
 
+/*
+ * Accept only a DNS hostname, not arbitrary configuration-line text. DDNS
+ * hostnames are copied into an OpenVPN "remote" directive, so reject control
+ * characters, whitespace, separators, invalid labels and overlong names.
+ * A trailing root dot is accepted for fully-qualified DNS presentation.
+ */
+static inline int
+ddns_fqdn_valid_hostname(const char *hostname)
+{
+	size_t length, i, label_length = 0;
+	unsigned int labels = 0;
+	unsigned char ch;
+
+	if (!hostname)
+		return 0;
+	length = strlen(hostname);
+	if (length == 0 || length > 254)
+		return 0;
+
+	for (i = 0; i < length; ++i) {
+		ch = (unsigned char)hostname[i];
+		if (ch == '.') {
+			if (label_length == 0 || label_length > 63 ||
+			    hostname[i - 1] == '-')
+				return 0;
+			++labels;
+			label_length = 0;
+			continue;
+		}
+		if (!((ch >= 'A' && ch <= 'Z') ||
+		      (ch >= 'a' && ch <= 'z') ||
+		      (ch >= '0' && ch <= '9') || ch == '-'))
+			return 0;
+		if (label_length == 0 && ch == '-')
+			return 0;
+		++label_length;
+	}
+	if (label_length != 0) {
+		if (label_length > 63 || hostname[length - 1] == '-')
+			return 0;
+		++labels;
+	} else if (hostname[length - 1] != '.') {
+		return 0;
+	}
+
+	return labels >= 2;
+}
+
+
 static inline int
 ddns_fqdn_provider_supported(const char *provider)
 {
@@ -27,11 +76,11 @@ ddns_fqdn_primary_candidate(const char *provider, const char *hostname1,
 		return NULL;
 	if (strcmp(provider, "update@asus.com") == 0)
 		return strstr(hostname1, ".asuscomm.com") ? hostname1 : NULL;
-	if (strchr(hostname1, '.'))
+	if (ddns_fqdn_valid_hostname(hostname1))
 		return hostname1;
-	if (strchr(hostname2, '.'))
+	if (ddns_fqdn_valid_hostname(hostname2))
 		return hostname2;
-	if (strchr(hostname3, '.'))
+	if (ddns_fqdn_valid_hostname(hostname3))
 		return hostname3;
 	return NULL;
 }
@@ -66,7 +115,7 @@ ddns_fqdn_select_status(int enabled, const char *primary_provider,
 		primary_provider, primary_hostname1,
 		primary_hostname2, primary_hostname3);
 	if (!selected && ddns_fqdn_provider_supported(secondary_provider) &&
-	    strchr(secondary_hostname, '.'))
+	    ddns_fqdn_valid_hostname(secondary_hostname))
 		selected = secondary_hostname;
 	if (!selected)
 		return 0;

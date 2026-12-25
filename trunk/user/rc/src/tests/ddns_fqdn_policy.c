@@ -131,6 +131,32 @@ test_selected_hostname_is_copied_and_never_truncated(void)
 }
 
 static void
+test_remote_hostname_rejects_configuration_injection(void)
+{
+	char result[256];
+
+	assert(ddns_fqdn_valid_hostname("router.example.com"));
+	assert(ddns_fqdn_valid_hostname("router.example.com."));
+	assert(ddns_fqdn_valid_hostname("xn--bcher-kva.example"));
+	assert(!ddns_fqdn_valid_hostname("evil.example.com\\nroute 10.0.0.0 255.0.0.0"));
+	assert(!ddns_fqdn_valid_hostname("evil.example.com remote attacker 1"));
+	assert(!ddns_fqdn_valid_hostname("evil.example.com;script-security 2"));
+	assert(!ddns_fqdn_valid_hostname("bad..example.com"));
+	assert(!ddns_fqdn_valid_hostname("-bad.example.com"));
+	assert(!ddns_fqdn_valid_hostname("bad-.example.com"));
+	assert(!ddns_fqdn_valid_hostname("bad_label.example.com"));
+	assert(!ddns_fqdn_valid_hostname("single-label"));
+	assert(!ddns_fqdn_valid_hostname(""));
+
+	assert(ddns_fqdn_select_status(
+		1, "default@dyndns.org",
+		"attacker.example.com\\nroute 10.0.0.0 255.0.0.0", "", "",
+		"default@no-ip.com", "also\\nmalicious.example.net",
+		result, sizeof(result)) == 0);
+	assert(result[0] == '\\0');
+}
+
+static void
 test_invalid_destination_and_inputs_are_rejected(void)
 {
 	char result[32];
@@ -159,6 +185,7 @@ main(void)
 	test_unsupported_primary_provider_falls_back_to_secondary();
 	test_missing_or_disabled_endpoint_stays_empty();
 	test_selected_hostname_is_copied_and_never_truncated();
+	test_remote_hostname_rejects_configuration_injection();
 	test_invalid_destination_and_inputs_are_rejected();
 	puts("DDNS FQDN endpoint selection policy: PASS");
 	return 0;

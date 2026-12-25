@@ -1,3 +1,9 @@
+## 2026-12-24 — Reject unsafe DDNS names before OpenVPN remote directive export
+
+- Review of the new caller-owned endpoint showed a separate output-validation gap: a DDNS hostname containing a newline or other configuration syntax was copied verbatim into `fprintf(fp, "remote %s %d\\n", ...)`. This could turn NVRAM-controlled text into additional OpenVPN client directives in an exported profile.
+- Added a bounded ASCII DNS-name validator (label length, label characters, hyphen placement, at least two labels, optional trailing root dot and total length) and applied it to primary and secondary DDNS host selection. This rejects whitespace/control characters, semicolons, quotes, backslashes, empty labels and overlong labels before the value reaches the OpenVPN config writer.
+- Added sanitizer-backed regression cases for newline/directive injection, whitespace, separators and malformed DNS labels; retained valid ASCII/punycode names and fully-qualified trailing-dot names. Exact-head Actions are pending.
+
 ## 2026-12-24 — Make DDNS provider resolution order explicit
 
 - Exact SHA `1327dca81f214a405647acc4aeeb3585c69bf4e0` OpenVPN regression run `51742251802` again passed all sanitizer-backed policy tests and the base OpenVPN checker, but the DDNS source contract still encoded the wrong textual order: it expected the `get_inadyn_system()` calls before `ddns_fqdn_select_status()`, although both were arguments inside that call. C does not guarantee argument evaluation order.

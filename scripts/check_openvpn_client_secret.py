@@ -565,12 +565,15 @@ assert "inadyn_nvram_snapshot_begin" in ddns_resolver
 assert "inadyn_nvram_snapshot_end" in ddns_resolver
 assert "ddns_fqdn_status" in rc_header
 assert "ddns_fqdn_provider_supported" in ddns_policy
+assert "ddns_fqdn_valid_hostname" in ddns_policy
+assert "ch == '-'" in ddns_policy
 assert "ENAMETOOLONG" in ddns_policy
 for token in ("test_primary_provider_hostname_priority",
               "test_primary_hostname_fallback_order",
               "test_asus_provider_requires_managed_suffix",
               "test_unsupported_primary_provider_falls_back_to_secondary",
-              "test_selected_hostname_is_copied_and_never_truncated"):
+              "test_selected_hostname_is_copied_and_never_truncated",
+              "test_remote_hostname_rejects_configuration_injection"):
     assert token in ddns_test, token
 
 export_fn = body(source, "int\novpn_server_expcli_main(int argc, char **argv)")
