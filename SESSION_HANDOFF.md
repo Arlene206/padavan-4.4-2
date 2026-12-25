@@ -2,35 +2,31 @@
 
 ## Cross-session execution mandate
 
-Continue the same repository engineering task across chats. Recover the live ref/protocol once per session, then implement concrete defects. Use complete blobs and one tree per atomic commit; advance only `main` with non-forced `expected_sha`. Pending CI does not block independent work. Never alter the frozen backup or create branches/PRs.
+Continue the same repository engineering task across chats. Recover live refs and the startup protocol once per session, then implement concrete defects. Use complete blobs and one tree per atomic commit; advance only `main` with non-forced `expected_sha`. Pending CI does not block independent work. Never alter the frozen backup or create branches/PRs.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
-- Main before this slice: `e60f36bd1d4f5f603316bcb5330df41a1873e043`.
-- VPN resolver cleanup production fix `828ccfaf24fc4c8f2cfd5addd3082c0a5500f6eb` returns resolver update failures and aggregates independent DNS/domain snapshot cleanup. Checker repair `ec0ad1716314886149c7266cbf2e3fa0c1e66c80`: exact VPN run #51754894547 PASS and AI docs #51754894634 PASS.
-- HTTPD resolver source-contract repair is currently correct: exact HTTPD #51756256366 PASS and AI handoff docs #51756256384 PASS on `1b52e300b2faa0b0ed3fc4a371e0a1233dbcf36e`. Workflow size guard #51756256456 failed because the workflow file was 664 bytes over budget; concurrent commit `e60f36bd1d4f5f603316bcb5330df41a1873e043` reduced it below the 486400-byte budget, and exact size-guard run #51756467426 PASS. HTTPD #51756467401 and AI docs #51756467398 were still in progress at last poll.
-- Confirmed PPPoE-MWAN defect: `mwan.sh` accepts 1..255 sessions and emits `LINKNAME wan0..wan254`, mapped to logical WAN unit 0. However `net_ppp.c` capped IFNAME parsing and validation at `VPNC_PPP_UNIT=5` in both `ppp_ifindex()` and `is_valid_wan_ppp_idx()`. That constant is the VPN client's `minunit`, not the WAN PPP IFNAME maximum. Kernel `ppp_generic.c` allocates PPP units dynamically with `idr_alloc(..., 0, 0, ...)`; the WAN callbacks therefore rejected `ppp5+` before LINKNAME mapping.
-- This slice changes both WAN callback IFNAME bounds to `INT_MAX`, matching the kernel's signed-int PPP unit namespace while retaining canonical numeric parsing, LINKNAME validation and callback-generation fencing. Regression tests allow `ppp254` and `ppp2147483646`, and reject `ppp2147483647`. The dedicated PPP integration checker now enforces both IFNAME bounds; the HTTPD cross-source assertion follows the updated parser boundary.
-- Concurrent PPPoE-MWAN commits `127b4ab4c8949308c950e0df8a85f85c9099a976` and `75a55579ad92aaa25850854db31c45698710083c` introduced link identity mapping and the header-safe parser. Prior exact-source WAN callback #51755193824, AP/router #51755193748, Process #51755193859 and NVRAM #51755193800 passed on `75a55579...`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only; legacy PR #1 closed.
+- Current main before this handoff-only commit: `68cebd4e39f71ec6038f726524d1506ca61dbe6f`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains unchanged and read-only.
+- Confirmed PPPoE-MWAN policy cleanup defect: `mwan_policy_rule_index()` stripped the trailing zero from generated table names, then accepted a leading-zero index. A foreign `fwmark 201 lookup 2010` rule was therefore mistaken for Padavan's generated index-1 `fwmark 21 lookup 210` pair and its unrelated table/rule could be flushed/deleted.
+- Production fix `c45e6ca7b320b3ef4d2ec29368e8ccbf789862f7` requires canonical peer-index syntax `^[1-9][0-9]{0,2}$` before treating a table as owned. The regression seeds a foreign leading-zero table/rule and verifies both survive cleanup.
+- The first regression insertion in `c45e6ca...` contained a malformed shell block; exact WAN callback #51758561909 and WAN route #51758561903 failed at `detect_status.sh` syntax validation. The failure was isolated to the new test fixture, not production C/source behavior. Descendant `68cebd4e39f71ec6038f726524d1506ca61dbe6f` repairs the fixture cleanly; both exact-head workflows now pass.
+- Exact `68cebd4...` push Actions: WAN route operation status #51758652695 PASS; WAN DHCP callback stability #51758652643 PASS; Process lifecycle inventory #51758652767 PASS. The two WAN logs explicitly report `PPPoE-MWAN preserves foreign leading-zero policy tables: PASS`.
+- Exact `68cebd4...` XY-C1 validation #51758652727 completed SUCCESS for host validation, but `Build XY-C1`, TRX verification, and artifact upload were SKIPPED because this descendant only changed the regression fixture. The production fix's ancestor run #51758562000 failed earlier at the malformed regression before firmware input detection/build. Therefore firmware L3 is NOT VERIFIED for the production fix.
+- Latest AI handoff documentation and workflow-size guard validations previously passed on `435805fb529be4b531ef3f805d3ced9a323dde92`: AI docs #51757788475 PASS and size guard #51757788435 PASS. Recheck the AI documentation workflow on this handoff commit if it is triggered.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head WAN DHCP callback identity and HTTPD Authentication/Security Actions for this PPP IFNAME correction; fix source-contract or test failures without weakening validation. Also verify AI docs and workflow-size guard.
-2. Continue another distinct caller-backed P1 service/network issue. Do not repeat closed PID-file/listener, DHCPv6, WDS/APCLI/DBDC or 802.1x work without new evidence.
-3. Firmware L3 requires Build + TRX verification + artifact upload PASS on one identical production-source SHA.
+1. Read live `main` and frozen backup refs once; verify the AI handoff documentation workflow for this checkpoint commit. Do not repeat the already completed leading-zero parser investigation or the exact-head WAN/Process checks unless new evidence appears.
+2. Continue with a distinct, caller-backed P1 networking/service defect. Prior quick inspection of L2TP config publishing, xl2tpd control/response policy and PPPoE-MWAN did not establish another safe actionable defect; deepen a different uncovered path rather than making speculative edits.
+3. Firmware L3 remains unverified. Claim it only after Build + TRX verification + artifact upload all PASS on one identical production-source SHA. The XY-C1 run on `68cebd4...` is host-only evidence, not L3.
 
 ## Mandatory handoff checkpoint
 
-Before ending, verify live main, exact-head CI and next action. Preserve the frozen backup.
+Before ending, verify live main, the frozen backup ref, exact-head Actions and this file's first action. Preserve the backup and record PENDING/SKIPPED accurately.
 
 ---
-
-
-
-
-
 
 # Previous checkpoint records (historical)
 
