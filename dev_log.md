@@ -1,3 +1,9 @@
+## 2026-12-25 — Bound xl2tpd parser strings and abbreviated IPv4 range expansion
+
+- Hardened remaining fixed-size parser destinations: legacy/global auth filenames, LAC remote-host names, and named LNS/LAC section identifiers now use the shared bounded string-copy contract and reject values that cannot fit with a terminating NUL.
+- Removed a stack overflow and one-past-end read in `set_range()`: the old code copied an unbounded host token into a 16-byte stack buffer and walked from a one-past pointer while dereferencing it. Added a bounded suffix-expansion policy preserving abbreviated ranges (`192.168.1.2-20`, `-17.30`, and `-4.5.6`), with explicit capacity/prefix checks and ASan/UBSan boundary tests.
+- Added the helper/test to the xl2tpd Makefile dependency, VPN workflow push/PR filters and source checker. The local GNU89 `-Wall -Wextra -Werror` ASan/UBSan result and exact-head Actions are recorded after commit. Physical-router L4 is not inferred.
+
 ## 2026-12-25 — Trigger WAN route regression for its source checker
 
 - The f31fce parent exposed a stale signature in `scripts/check_ppp_wan_options.py`; the checker was updated in `f39c96449a7a60478499e5442dac8de51c8e4bba` to inspect the new shared L2TP policy helper, but that script was not in the WAN route workflow's push/pull-request path filters.

@@ -200,6 +200,8 @@ xl2tpd_lns_policy=read("trunk/user/xl2tpd/src/xl2tpd_lns_reload_policy.h")
 xl2tpd_lns_test=read("trunk/user/xl2tpd/src/tests/xl2tpd_lns_reload_policy.c")
 xl2tpd_string_policy=read("trunk/user/xl2tpd/src/xl2tpd_string_policy.h")
 xl2tpd_string_test=read("trunk/user/xl2tpd/src/tests/xl2tpd_string_policy.c")
+xl2tpd_ipv4_range_policy=read("trunk/user/xl2tpd/src/xl2tpd_ipv4_range_policy.h")
+xl2tpd_ipv4_range_test=read("trunk/user/xl2tpd/src/tests/xl2tpd_ipv4_range_policy.c")
 xl2tpd_makefile=read("trunk/user/xl2tpd/src/Makefile")
 workflow=read(".github/workflows/vpn-server-stability.yml")
 dev_init=read("trunk/user/scripts/files/sbin/dev_init.sh")
@@ -276,11 +278,52 @@ require('#include "xl2tpd_string_policy.h"' in xl2tpd_file and
         "test_invalid_arguments_are_rejected" in xl2tpd_string_test,
         "xl2tpd fixed-size string options must reject unterminated overlong values")
 require("xl2tpd_string_policy.h" in xl2tpd_makefile.split("HDRS=", 1)[1].splitlines()[0] and
-        "file.o: xl2tpd_lns_reload_policy.h xl2tpd_string_policy.h" in xl2tpd_makefile and
+        "file.o: xl2tpd_lns_reload_policy.h xl2tpd_string_policy.h xl2tpd_ipv4_range_policy.h" in xl2tpd_makefile and
         workflow.count("      - 'trunk/user/xl2tpd/src/xl2tpd_string_policy.h'") == 2 and
         workflow.count("      - 'trunk/user/xl2tpd/src/tests/xl2tpd_string_policy.c'") == 2 and
         "Compile and run bounded xl2tpd string-copy regression" in workflow,
         "VPN workflow and xl2tpd Makefile must cover the bounded string-copy contract")
+
+range_setter = body(
+    xl2tpd_file, "struct iprange *set_range (char *word, char *value, struct iprange *in)"
+)
+auth_setter = body(xl2tpd_file, "int set_authfile (char *word, char *value, int context, void *item)")
+lns_setter = body(xl2tpd_file, "int set_lns (char *word, char *value, int context, void *item)")
+config_parser = body(xl2tpd_file, "int parse_config (FILE * f)")
+require('#include "xl2tpd_ipv4_range_policy.h"' in xl2tpd_file and
+        "xl2tpd_ipv4_range_expand_suffix(ip_hi, sizeof(ip_hi), d)" in range_setter and
+        "xl2tpd_string_copy(ip_hi, sizeof(ip_hi), value)" in range_setter and
+        "strcpy(ip_hi, value)" not in range_setter and "if (!ipr)" in range_setter and
+        "xl2tpd_string_copy(((struct global *)item)->authfile" in auth_setter and
+        "xl2tpd_string_copy(ipr->hostname, sizeof(ipr->hostname), value)" in lns_setter and
+        "if (!ipr)" in lns_setter and "xl2tpd_string_copy(gconfig.authfile" in xl2tpd_file,
+        "xl2tpd parser must reject overlong auth paths, LNS hosts and unsafe IP-range expansion")
+require("xl2tpd_string_copy(entry_name, sizeof(entry_name), d)" in config_parser and
+        "LNS entry name must be shorter than %d bytes" in config_parser and
+        "LAC entry name must be shorter than %d bytes" in config_parser and
+        "memcpy(((struct lns *)data)->entname, entry_name" in config_parser and
+        "memcpy(((struct lac *)data)->entname, entry_name" in config_parser and
+        "strncpy (((struct lns *) data)->entname" not in config_parser and
+        "strncpy (((struct lac *) data)->entname" not in config_parser,
+        "LNS/LAC section names must be validated before publishing fixed-size fields")
+require("test_single_component_suffix" in xl2tpd_ipv4_range_test and
+        "test_two_component_suffix" in xl2tpd_ipv4_range_test and
+        "test_three_component_suffix" in xl2tpd_ipv4_range_test and
+        "test_missing_prefix_component_is_rejected_without_mutation" in xl2tpd_ipv4_range_test and
+        "test_capacity_failure_is_rejected_without_mutation" in xl2tpd_ipv4_range_test and
+        "test_unterminated_input_is_rejected" in xl2tpd_ipv4_range_test and
+        "dots_to_replace = suffix_dots + 1U;" in xl2tpd_ipv4_range_policy and
+        "remaining = address_size -" in xl2tpd_ipv4_range_policy and
+        "memcpy(replacement, suffix, suffix_length + 1U);" in xl2tpd_ipv4_range_policy,
+        "abbreviated IPv4 suffixes need bounded expansion and edge-case regression coverage")
+require("xl2tpd_ipv4_range_policy.h" in xl2tpd_makefile.split("HDRS=",1)[1].splitlines()[0] and
+        "file.o: xl2tpd_lns_reload_policy.h xl2tpd_string_policy.h xl2tpd_ipv4_range_policy.h" in xl2tpd_makefile and
+        workflow.count("      - 'trunk/user/xl2tpd/src/xl2tpd_ipv4_range_policy.h'") == 2 and
+        workflow.count("      - 'trunk/user/xl2tpd/src/tests/xl2tpd_ipv4_range_policy.c'") == 2 and
+        "Compile and run bounded xl2tpd IPv4 range suffix regression" in workflow,
+        "VPN workflow and Makefile must cover IPv4 suffix contract")
+
+
 
 require('fopen(gconfig.configfile,"r")' in "".join(lns_parser.split()) and
         "parse_one_option(s, t, CONTEXT_LNS | CONTEXT_DEFAULT," in lns_parser and

@@ -26,6 +26,7 @@
 #include "l2tp.h"
 #include "xl2tpd_lns_reload_policy.h"
 #include "xl2tpd_string_policy.h"
+#include "xl2tpd_ipv4_range_policy.h"
 #include <errno.h>
 
 struct lns *lnslist;
@@ -64,8 +65,14 @@ int init_config ()
         {
 	     l2tp_log (LOG_WARNING, "%s: Using old style config files %s and %s\n",
 		__FUNCTION__, gconfig.altconfigfile, gconfig.altauthfile);
-            strncpy (gconfig.authfile, gconfig.altauthfile, 
-            	sizeof (gconfig.authfile));
+            if (xl2tpd_string_copy(gconfig.authfile,
+                                   sizeof(gconfig.authfile),
+                                   gconfig.altauthfile) != 0) {
+                snprintf(filerr, sizeof(filerr),
+                         "legacy authentication filename is too long\n");
+                fclose(f);
+                return -1;
+            }
         }
         else
         {
@@ -404,8 +411,15 @@ int set_authfile (char *word, char *value, int context, void *item)
         l2tp_log (LOG_DEBUG, "set_authfile: Setting global auth file to '%s'\n",
              value);
 #endif /* ; */
-        strncpy (((struct global *) item)->authfile, value,
-                 sizeof (((struct global *)item)->authfile));
+        if (xl2tpd_string_copy(((struct global *)item)->authfile,
+                               sizeof(((struct global *)item)->authfile),
+                               value) != 0) {
+            snprintf(filerr, sizeof(filerr),
+                     "%s must be shorter than %d bytes\n",
+                     word ? word : "auth file",
+                     (int)sizeof(((struct global *)item)->authfile));
+            return -1;
+        }
         break;
     default:
         snprintf (filerr, sizeof (filerr), "'%s' not valid in this context\n",
@@ -893,7 +907,7 @@ int set_assignip (char *word, char *value, int context, void *item)
 
 struct iprange *set_range (char *word, char *value, struct iprange *in)
 {
-    char *c, *d = NULL, *e = NULL;
+    char *c, *d = NULL, *e;
     struct iprange *ipr, *p;
     struct hostent *hp;
 	int count = 0;
@@ -914,6 +928,10 @@ struct iprange *set_range (char *word, char *value, struct iprange *in)
         return NULL;
     }
     ipr = malloc (sizeof (struct iprange));
+    if (!ipr) {
+        errno = ENOMEM;
+        return NULL;
+    }
     ipr->next = NULL;
     hp = gethostbyname (value);
     if (!hp)
@@ -927,25 +945,19 @@ struct iprange *set_range (char *word, char *value, struct iprange *in)
     {
 		char ip_hi[16];
 
-		e = d;
-		while(*e != '\0') {
-			if (*e++ == '.')
+		for (e = d; *e; ++e) {
+			if (*e == '.')
 				count++;
 		}
 		if (count < 3) {
-			strcpy(ip_hi, value);
-			for (e = ip_hi + sizeof(ip_hi); e >= ip_hi; e--) {
-				if (*e == '.') count--;
-				if (count < 0) {
-					e++;
-					break;
-				}
+			if (xl2tpd_string_copy(ip_hi, sizeof(ip_hi), value) != 0 ||
+			    xl2tpd_ipv4_range_expand_suffix(ip_hi, sizeof(ip_hi), d) != 0) {
+				snprintf(filerr, sizeof(filerr),
+					 "invalid abbreviated IP range endpoint\n");
+				free(ipr);
+				return NULL;
 			}
-			/* Copy the last field + null terminator */
-			if (ip_hi + sizeof(ip_hi)-e > strlen(d)) {
-				strcpy(e, d);
-				d = ip_hi;
-			}
+			d = ip_hi;
 		}
         hp = gethostbyname (d);
         if (!hp)
@@ -1174,23 +1186,31 @@ int set_lns (char *word, char *value, int context, void *item)
         }
 #endif
         ipr = malloc (sizeof (struct host));
+        if (!ipr) {
+            errno = ENOMEM;
+            snprintf(filerr, sizeof(filerr), "cannot allocate LNS host entry\n");
+            return -1;
+        }
         ipr->next = NULL;
-        pos = l->lns;
-        if (!pos)
-        {
-            l->lns = ipr;
+        if (xl2tpd_string_copy(ipr->hostname, sizeof(ipr->hostname), value) != 0) {
+            snprintf(filerr, sizeof(filerr),
+                     "LNS hostname must be shorter than %d bytes\n",
+                     (int)sizeof(ipr->hostname));
+            free(ipr);
+            return -1;
         }
-        else
-        {
-            while (pos->next)
-                pos = pos->next;
-            pos->next = ipr;
-        }
-        strncpy (ipr->hostname, value, sizeof (ipr->hostname));
         if (d)
             ipr->port = atoi (d);
         else
             ipr->port = UDP_LISTEN_PORT;
+        pos = l->lns;
+        if (!pos)
+            l->lns = ipr;
+        else {
+            while (pos->next)
+                pos = pos->next;
+            pos->next = ipr;
+        }
         break;
     default:
         snprintf (filerr, sizeof (filerr), "'%s' not valid in this context\n",
@@ -1326,6 +1346,7 @@ int parse_config (FILE * f)
     int def = 0;
     int in_comment = 0;
     int has_lf;
+    char entry_name[STRLEN];
     void *data = NULL;
     struct lns *tl;
     struct lac *tc;
@@ -1406,13 +1427,19 @@ int parse_config (FILE * f)
                     data = deflns;
                     continue;
                 }
+                if (d && xl2tpd_string_copy(entry_name, sizeof(entry_name), d) != 0) {
+                    snprintf(filerr, sizeof(filerr),
+                             "LNS entry name must be shorter than %d bytes\n",
+                             STRLEN);
+                    return -1;
+                }
                 data = NULL;
                 tl = lnslist;
                 if (d)
                 {
                     while (tl)
                     {
-                        if (!strcasecmp (d, tl->entname))
+                        if (!strcasecmp (entry_name, tl->entname))
                             break;
                         tl = tl->next;
                     }
@@ -1428,8 +1455,8 @@ int parse_config (FILE * f)
                     lnslist = (struct lns *) data;
                 }
                 if (d)
-                    strncpy (((struct lns *) data)->entname,
-                             d, sizeof (((struct lns *) data)->entname));
+                    memcpy(((struct lns *)data)->entname, entry_name,
+                           sizeof(entry_name));
 #ifdef DEBUG_FILE
                 l2tp_log (LOG_DEBUG, "parse_config: lns context descriptor %s\n",
                      d ? d : "");
@@ -1449,13 +1476,19 @@ int parse_config (FILE * f)
                     data = deflac;
                     continue;
                 }
+                if (d && xl2tpd_string_copy(entry_name, sizeof(entry_name), d) != 0) {
+                    snprintf(filerr, sizeof(filerr),
+                             "LAC entry name must be shorter than %d bytes\n",
+                             STRLEN);
+                    return -1;
+                }
                 data = NULL;
                 tc = laclist;
                 if (d)
                 {
                     while (tc)
                     {
-                        if (!strcasecmp (d, tc->entname))
+                        if (!strcasecmp (entry_name, tc->entname))
                             break;
                         tc = tc->next;
                     }
@@ -1471,8 +1504,8 @@ int parse_config (FILE * f)
                     laclist = (struct lac *) data;
                 }
                 if (d)
-                    strncpy (((struct lac *) data)->entname,
-                             d, sizeof (((struct lac *) data)->entname));
+                    memcpy(((struct lac *)data)->entname, entry_name,
+                           sizeof(entry_name));
 #ifdef DEBUG_FILE
                 l2tp_log (LOG_DEBUG, "parse_config: lac context descriptor %s\n",
                      d ? d : "");

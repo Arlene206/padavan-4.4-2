@@ -79,6 +79,8 @@ on:
       - 'trunk/user/xl2tpd/src/file.c'
       - 'trunk/user/xl2tpd/src/xl2tpd_string_policy.h'
       - 'trunk/user/xl2tpd/src/tests/xl2tpd_string_policy.c'
+      - 'trunk/user/xl2tpd/src/xl2tpd_ipv4_range_policy.h'
+      - 'trunk/user/xl2tpd/src/tests/xl2tpd_ipv4_range_policy.c'
       - 'trunk/user/xl2tpd/src/file.h'
       - 'trunk/user/xl2tpd/src/xl2tpd_lns_reload_policy.h'
       - 'trunk/user/xl2tpd/src/tests/xl2tpd_lns_reload_policy.c'
@@ -188,6 +190,8 @@ on:
       - 'trunk/user/xl2tpd/src/file.c'
       - 'trunk/user/xl2tpd/src/xl2tpd_string_policy.h'
       - 'trunk/user/xl2tpd/src/tests/xl2tpd_string_policy.c'
+      - 'trunk/user/xl2tpd/src/xl2tpd_ipv4_range_policy.h'
+      - 'trunk/user/xl2tpd/src/tests/xl2tpd_ipv4_range_policy.c'
       - 'trunk/user/xl2tpd/src/file.h'
       - 'trunk/user/xl2tpd/src/xl2tpd_lns_reload_policy.h'
       - 'trunk/user/xl2tpd/src/tests/xl2tpd_lns_reload_policy.c'
@@ -330,6 +334,15 @@ jobs:
             -o /tmp/xl2tpd-string-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/xl2tpd-string-policy
+      - name: Compile and run bounded xl2tpd IPv4 range suffix regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/xl2tpd/src \
+            trunk/user/xl2tpd/src/tests/xl2tpd_ipv4_range_policy.c \
+            -o /tmp/xl2tpd-ipv4-range-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/xl2tpd-ipv4-range-policy
       - name: Compile and run xl2tpd live VPNC LAC control policy regression
         run: |
           set -eu
