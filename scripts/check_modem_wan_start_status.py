@@ -1928,8 +1928,8 @@ firewall_notify_end = RC_SOURCE.index(
 firewall_notify = compact(
     RC_SOURCE[firewall_notify_pos:firewall_notify_end]
 )
-nat_capture = "int nat_module_status=reload_nat_modules();"
-firewall_capture = "int firewall_status=restart_firewall();"
+nat_capture = "nat_module_status=reload_nat_modules();"
+firewall_capture = "firewall_status=restart_firewall();"
 nat_merge = "action_result=rc_notify_merge_action_result(action_result,nat_module_status);"
 firewall_merge = "action_result=rc_notify_merge_action_result(action_result,firewall_status);"
 mode_read = "mode_status=get_ap_mode_status(&current_is_ap_mode);"

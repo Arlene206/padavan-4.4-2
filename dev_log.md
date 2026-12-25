@@ -1,3 +1,8 @@
+## 2026-12-25 — Normalize captured-status tokens in modem source checker
+
+- Firewall Startup Stability run `51798318010` on `bc7ec9d59e1daf8d2d782a8a9443f23acef2ea09` passed the corrected workflow notification-function split and ran the shared modem/WAN source checker. It then failed because the new checker compacted the C branch whitespace but its required declaration token still included a space after `int`; the source contains `int nat_module_status = ...`, which compacts to `intnat_module_status=...`.
+- Removed the unmatched type-prefix space from both captured-status tokens, keeping the remainder of the branch-scoped order assertions against the compact source unchanged.
+
 ## 2026-12-25 — Make PPPoE-MWAN fixture reset deterministic
 
 - Exact WAN/PPPoE runs on `d12afcb734f8f5e367bcc32b688f0fb534ae7a7f` passed the sparse-peer assertions but then stopped when the next sparse test attempted to `mkdir ppp2` while a prior fixture had left that directory behind. The original `reset()` cleared log/state files but never removed extra mocked interfaces, so a ppp2 created in one scenario leaked into the next.
