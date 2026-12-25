@@ -1313,7 +1313,7 @@ jobs:
           rollback_stop = function_body(usb, "usb_printer_daemon_rollback_stop(void *context)")
           recovery = function_body(usb, "usb_printer_daemon_start_failure_recover(const char *process_name,")
           rollback_wait = function_body(usb, "usb_printer_daemon_wait(void *context, unsigned int seconds)")
-          assert "kill_services(service_names, 3, 1)" in rollback_stop
+          assert "usb_printer_kill_services(service_names, 3, 1)" in rollback_stop
           assert "detached_daemon_start_rollback_with_grace_ops(" in recovery
           assert "usb_printer_daemon_rollback_stop" in recovery
           assert "usb_printer_daemon_scan" in recovery

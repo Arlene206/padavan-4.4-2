@@ -123,7 +123,7 @@ assert "unlink(pid_file)" not in launcher
 assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in SYNC_HELPER
 assert "test_staged_unlink_retries_eintr_and_preserves_errors" in SYNC_TEST
 rollback_stop = body("usb_printer_daemon_rollback_stop(void *context)")
-assert "kill_services(service_names, 3, 1)" in rollback_stop
+assert "usb_printer_kill_services(service_names, 3, 1)" in rollback_stop
 recovery = body("usb_printer_daemon_start_failure_recover(const char *process_name,")
 assert "detached_daemon_start_rollback_with_grace_ops(" in recovery
 assert "usb_printer_daemon_rollback_stop" in recovery
