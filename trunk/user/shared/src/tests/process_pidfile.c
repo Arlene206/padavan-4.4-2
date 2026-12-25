@@ -626,11 +626,18 @@ pidfile_identity_fake_dir_read(void *opaque, void *directory,
 	int length;
 
 	assert(directory == context);
+	pid_t listed_pid;
+
 	if (context->directory_index++)
 		return 0;
-	if (!context->expose_process)
-		return 0;
-	length = snprintf(name, capacity, "%ld", (long)context->process.pid);
+	/*
+	 * Keep the fake procfs inventory complete even while the target daemon
+	 * is hidden. The unrelated numeric PID is a valid task entry whose stat
+	 * file returns ENOENT, so the scan can conclusively report ABSENT.
+	 */
+	listed_pid = context->expose_process ?
+		context->process.pid : context->process.pid + 1;
+	length = snprintf(name, capacity, "%ld", (long)listed_pid);
 	if (length < 0 || (size_t)length >= capacity) {
 		errno = ENAMETOOLONG;
 		return -1;
@@ -907,10 +914,10 @@ test_process_pidfile_set_publication_after_snapshot(const char *argv0)
 	assert(unlink(pidfile_path) == 0);
 
 	/*
-	 * Model a daemon that starts and publishes its PID file after procfs
-	 * enumeration has returned ABSENT. The file becomes visible from the
-	 * directory-close callback, immediately before the set reader consumes
-	 * its PID-file observations.
+	 * Model a daemon that starts and publishes its PID file after the batch
+	 * reader captures the missing authority but before the procfs snapshot
+	 * is finalized. A separate fake task keeps the no-match scan complete;
+	 * the directory-close callback publishes the new PID-file generation.
 	 */
 	pidfile_identity_fake_init(&fake, (pid_t)4321, process_name,
 				   argv0, 987654321ULL);
