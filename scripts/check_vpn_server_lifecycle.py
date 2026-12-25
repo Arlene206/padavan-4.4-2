@@ -1528,6 +1528,17 @@ ordered(client_restart,["vpn_server_lifecycle_lock_acquire()",
 require('vpn_client_restore_shared_xl2tpd_locked(\n\t\t\t"after incomplete VPN client teardown", 1)' in client_restart_locked and
         'vpn_client_restart_restore_allows_server_listener(firewall_status)' in client_restart_locked,
         "VPN client restart must retain server listener before firewall phase and gate final restore")
+client_restart_firewall_pos = client_restart_locked.index("firewall_status = restart_firewall();")
+client_restart_incomplete_restore_pos = client_restart_locked.index(
+    'vpn_client_restore_shared_xl2tpd_locked(\n\t\t\t"after incomplete VPN client teardown", 1)')
+client_restart_final_restore_pos = client_restart_locked.index(
+    'vpn_client_restore_shared_xl2tpd_locked(\n\t\t"after VPN client restart",')
+client_restart_final_gate_pos = client_restart_locked.index(
+    "vpn_client_restart_restore_allows_server_listener(firewall_status)",
+    client_restart_final_restore_pos)
+require(client_restart_incomplete_restore_pos < client_restart_firewall_pos <
+        client_restart_final_restore_pos < client_restart_final_gate_pos,
+        "VPN client restart must restore the pre-existing listener only before firewall mutation, then gate it on firewall success")
 client_stop=body(vpn_client,"stop_vpn_client(void)")
 client_stop_locked=body(vpn_client,"stop_vpn_client_locked(void)")
 client_force_stop=body(vpn_client,"stop_vpn_client_force(void)")
