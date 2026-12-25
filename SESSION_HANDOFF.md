@@ -1,12 +1,12 @@
-# SESSION HANDOFF — 2026-12-25 (LAN DHCP-stop rollback safety)
+# Cross-session execution mandate
 
-## Cross-session execution mandate
+## SESSION HANDOFF — 2026-12-25 (LAN DHCP-stop rollback safety)
 
-Continue the same repository work on main only. Startup recovery, branch inventory and protected-backup checks were completed earlier; do not repeat them without drift evidence. Keep implementing bounded source defects with regression coverage. For each logical slice, create all blobs, one complete Git tree and one atomic commit; update main with force=false and expected_sha equal to the fetched parent. Never create branches or PRs, force-push, or publish partial commits. Check Actions for exact resulting main SHA. PENDING checks do not block independent work. Do not claim a local compile, firmware build, CI result or hardware validation that was not observed.
+Continue the same repository work on main only. Startup recovery, branch inventory and protected-backup checks were completed earlier; do not repeat them without drift evidence. Keep implementing bounded source defects with regression coverage. For each logical slice, create all blobs, one complete Git tree and one atomic commit; update main with force=false and expected_sha equal to the fetched parent. Never create branches or PRs, force-push, or publish partial commits. Check Actions for the exact resulting main SHA. PENDING checks do not block independent work. Before context exhaustion, leave one atomic main commit for each completed logical slice and an accurate checkpoint. Do not claim a local compile, firmware build, CI result or hardware validation that was not observed.
 
-## Repository and branch state
+## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Main immediately before THIS COMMIT: cf847d461089b028c8e7cc62400674be80c4e5d5. The next session must fetch the live main ref; the handoff intentionally does not self-reference its own commit.
+- Repository: Arlene206/padavan-4.4-2. Main immediately before THIS FOLLOW-UP: 166264abdb84cb6dc6748e764101065aec64a7a1. The next session must fetch the live main ref; the handoff intentionally does not self-reference its own commit.
 - Protected archival backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify it.
 - Startup protocol and one-time recovery are complete. Main-only atomic commits; expected-SHA non-force ref updates.
 - Meaningful production source baselines: WDS atomic startup-selector snapshot 49d1dcd7d0ec14871f089049c9a1bb98f1618c04; transactional WAN6 startup snapshot b05d71105a31c4e39569565a98ef02a7ca268bc8.
@@ -19,21 +19,25 @@ Continue the same repository work on main only. Startup recovery, branch invento
 - Exact push-head checks for cf847d461089b028c8e7cc62400674be80c4e5d5: 12/12 workflows completed successfully. WAN route run 51832149312 passed step 70, including result propagation and cleanup ordering. AI handoff, HTTPD, 802.1x, workflow-size and all completed MiniUPnP suites also passed.
 - XY-C1 run 51832149132 passed host validation but correctly skipped Build, TRX and artifact upload because cf847 was checker/workflow-only and had no production-source change. Do not treat it as new L3 evidence; the separate 3b277 production SHA above is the verified build baseline.
 
-## Current source defect and implementation in THIS COMMIT
+## Active task
 
 - Source: trunk/user/rc/src/net_lan.c, stop_lan() and full_restart_lan().
 - stop_lan() receives the target operating mode. During AP-to-router transition it first stops the old AP DHCP client (udhcpc). If stop_udhcpc_lan() fails, stop_lan() returns before routes or the bridge/address are changed. However full_restart_lan() previously treated every router-mode stop_lan() error as a partial teardown and unconditionally called start_lan(0, 1), then restarted DNSMasq in router mode. That could reconfigure an interface still owned by the surviving/unknown old AP DHCP client, defeating the explicit fail-closed stop check.
 - The fix moves implementation into private stop_lan_with_teardown_state(), resets an optional out-flag before preflight and sets it only after successful stop_udhcpc_lan(). The exported stop_lan(int) ABI remains as a wrapper. full_restart_lan() now restores router LAN addressing and DNSMasq only when teardown passed that client-stop gate; on early client-stop failure it preserves bridge/address state and leaves DNSMasq stopped. AP-mode restoration remains in its existing in-function recovery path.
 - Regression: lan_restart_policy.h and tests/lan_restart_policy.c cover router/AP target mode and preflight-complete/incomplete combinations. lan-bridge-init-waits.yml compiles the GNU89/Werror/ASan/UBSan policy test and runs scripts/check_lan_restart_dhcp_stop_recovery.py, with both new inputs included in push and PR path filters.
-- Source-structure validation performed before writing Git objects: PASS for stage reset, successful-stop-only transition, public ABI delegation, full_restart stage propagation and both router/DNSMasq gates. No local repository/compiler or full firmware toolchain is available; the C and Python regressions are pending exact-head GitHub Actions for THIS COMMIT.
+- Source-structure validation before this follow-up: PASS for the LAN teardown-stage reset, successful-stop-only transition, public ABI delegation, full_restart propagation and router/DNSMasq recovery gates. On exact SHA 166264abdb84cb6dc6748e764101065aec64a7a1, the new GNU89/Werror/ASan/UBSan LAN stop-stage test PASSED, as did scripts/check_lan_restart_dhcp_stop_recovery.py. Five exact-head workflows then exposed stale source contracts/documentation checks: wan-dhcp-callback-stability run 51834276545 (job 160250013552) expected the old stop_lan body; lan-bridge-init-waits run 51834276562 (job 160250013315) did the same; dnsmasq-lifecycle run 51834276585 (job 160250012533) expected the old direct call; detect-internet-signal-stability run 51834276509 (job 160250012521) expected the old body/local variable; ai-handoff-docs run 51834276456 (job 160250012666) required the mandatory checkpoint and canonical handoff headings. No new production C compile failure was observed in those jobs. This follow-up updates only the affected checkers/workflow contract and handoff structure. No local repository/compiler or full firmware toolchain is available.
 
-## Exact first actions for the next session
+## Exact first action for the next GPT
 
-1. Fetch live main and inspect its exact push-triggered lan-bridge-init-waits.yml run for THIS COMMIT. Confirm GNU89/Werror/ASan/UBSan policy test, Python integration checker, existing bridge-init policy and service-wait regression all PASS. If any step fails, inspect its job log and fix on main.
-2. Inspect all other exact-head push Actions, particularly XY-C1 if it is triggered by net_lan.c. A production-source change can enable Build/TRX/artifact checks; claim L3 only when all three pass on one exact SHA.
-3. Continue P1 network/wireless/router-state consistency review with a distinct caller-backed defect. Do not re-audit completed WAN6/WDS snapshots absent new evidence.
+1. Inspect the exact-head runs generated by this follow-up. Require wan-dhcp-callback-stability, detect-internet-signal-stability, dnsmasq-lifecycle, lan-bridge-init-waits and ai-handoff-docs to pass, including their preserved production contracts and all new handoff checks. On any failure, inspect the exact job log and repair it on main.
+2. Inspect every other exact-head push workflow, especially XY-C1 if it runs for the production net_lan.c change. L3 remains established only by the separate 3b277 production SHA whose build, TRX and artifact all passed; do not infer this from checker-only jobs.
+3. Continue P1 network/wireless/router-state review with a distinct caller-backed defect. Do not re-audit completed WAN6/WDS snapshots absent new evidence.
 
-## Validation and compatibility boundaries
+### Mandatory handoff checkpoint
+
+Every session MUST inspect the live repository state and reconcile exact-head Actions before ending or before context exhaustion. The checkpoint is mandatory; a document edit is conditional. If the handoff, roadmap and dev log remain accurate, leave them untouched and do not create a documentation-only commit. Record a material CI transition or new first action with the next code milestone.
+
+## Verification boundary
 
 - This commit changes production RC C and host policy coverage, not the WDS/WAN6 snapshot baselines. Its full firmware build and all exact-head Actions are pending until observed.
 - No physical router test was performed. L4 remains NOT VERIFIED.

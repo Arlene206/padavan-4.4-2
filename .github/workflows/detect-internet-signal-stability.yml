@@ -452,11 +452,13 @@ jobs:
           assert "notify_pause_detect_internet(" in wan
           assert "int  notify_pause_detect_internet(void);" in header
           assert "notify_run_detect_internet(" in lan
-          lan_stop = body(lan, "stop_lan(int is_ap_mode)")
+          lan_stop = body(lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)")
+          lan_stop_abi = body(lan, "stop_lan(int is_ap_mode)")
+          assert "stop_lan_with_teardown_state(is_ap_mode, NULL)" in lan_stop_abi
           lan_pause_call = lan_stop.index("pause_status = notify_pause_detect_internet();")
           lan_pause_failure = lan_stop.index("if (pause_status != 0)", lan_pause_call)
           lan_pause_return = lan_stop.index("return pause_status;", lan_pause_failure)
-          lan_dhcp_stop_call = lan_stop.index("status = stop_udhcpc_lan();")
+          lan_dhcp_stop_call = lan_stop.index("ap_dhcp_stop_status = stop_udhcpc_lan();")
           assert lan_pause_call < lan_pause_failure < lan_pause_return < lan_dhcp_stop_call
           lan_down_auto = body(lan, "lan_down_auto(char *lan_ifname)")
           assert "(void)notify_pause_detect_internet();" in lan_down_auto
@@ -567,7 +569,9 @@ jobs:
           assert "firmware update aborted: UPnP or checked services did not stop" in flash
           assert "first errno=%d" in flash
 
-          lan_stop = body(lan, "stop_lan(int is_ap_mode)")
+          lan_stop = body(lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)")
+          lan_stop_abi = body(lan, "stop_lan(int is_ap_mode)")
+          assert "stop_lan_with_teardown_state(is_ap_mode, NULL)" in lan_stop_abi
           lan_stop_call = lan_stop.index("ap_dhcp_stop_status = stop_udhcpc_lan();")
           preflight_failure = lan_stop.index("if (status != 0)", lan_stop_call)
           preflight_resume = lan_stop.index("notify_run_detect_internet(2)", preflight_failure)

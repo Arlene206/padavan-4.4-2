@@ -577,7 +577,9 @@ assert wan_stop.index(wan_dhcp_stop) < wan_stop.index(wan_daemon_stop)
 wan_pidfile_stop = compact(c_function_body(wan, "stop_udhcpc_pidfile(const char *path)"))
 assert 'kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)' in wan_pidfile_stop
 
-lan_stop = compact(c_function_body(lan, "stop_lan(int is_ap_mode)"))
+lan_stop = compact(c_function_body(lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)"))
+lan_stop_abi = compact(c_function_body(lan, "stop_lan(int is_ap_mode)"))
+assert "stop_lan_with_teardown_state(is_ap_mode, NULL)" in lan_stop_abi
 lan_dhcp_stop = "ap_dhcp_stop_status = stop_udhcpc_lan();"
 assert lan_dhcp_stop in lan_stop
 assert "kill_services(svcs, 3, 1)" in lan_stop

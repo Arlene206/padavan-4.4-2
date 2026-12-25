@@ -230,7 +230,9 @@ assert lan_restart.count("rc_service_restart_after_stop(networkmap_stop_status)"
 assert 'lan_restart_start_ready_bridge_services( &restart_status, "normal LAN restart", 1, 1, 1);' in lan_restart_compact
 assert "test_lan_interface_bound_services_require_confirmed_readiness();" in test
 assert "rc_lan_interface_bound_services_start_allowed(EBUSY) == 0" in test
-lan_stop = function_body(lan, "stop_lan(int is_ap_mode)")
+lan_stop = function_body(lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)")
+lan_stop_abi = function_body(lan, "stop_lan(int is_ap_mode)")
+assert "stop_lan_with_teardown_state(is_ap_mode, NULL)" in lan_stop_abi
 lan_stop_compact = " ".join(lan_stop.split())
 stop_client = lan_stop_compact.index("ap_dhcp_stop_status = stop_udhcpc_lan();")
 stop_readiness = lan_stop_compact.index("lan_interface_start_status = rc_lan_interface_status_after_client_stop( lan_interface_start_status, ap_dhcp_stop_status);")

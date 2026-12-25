@@ -165,7 +165,7 @@ postcondition = restart.index(
 abort_gate = restart.index(
     "if (dnsmasq_stop_postcondition != 0)", postcondition
 )
-lan_teardown = restart.index("lan_status = stop_lan(is_ap_mode);", abort_gate)
+lan_teardown = restart.index("lan_status = stop_lan_with_teardown_state(", abort_gate)
 assert stop < errno_capture < stop_record < presence_scan < presence_switch
 assert presence_switch < postcondition < abort_gate < lan_teardown
 
