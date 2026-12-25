@@ -112,6 +112,16 @@ vpn_restore = block(rc_source, "firmware_update_restore_vpn_service(")
 assert "firmware_update_service_restore_action" in vpn_restore
 assert "FIRMWARE_UPDATE_RESTORE_UNKNOWN" in vpn_restore
 assert "start_service()" in vpn_restore
+vpn_server_restore_case = background_restore.split(
+    "if (order[i] == FIRMWARE_UPDATE_SERVICE_VPN_SERVER)", 1
+)[1].split("if (order[i] == FIRMWARE_UPDATE_SERVICE_VPN_CLIENT)", 1)[0]
+assert "restart_vpn_server," in vpn_server_restore_case
+assert not re.search(r"(?<!re)\bstart_vpn_server\b", vpn_server_restore_case), (
+    "VPN server rollback must reapply firewall/WAN authorization through restart_vpn_server"
+)
+vpn_restart = block(vpn_server_source, "restart_vpn_server(void)")
+assert "restart_firewall_with_upnp_lifecycle_lock_status" in vpn_restart
+assert "vpn_server_restart_firewall_allows_start(firewall_rules_status)" in vpn_restart
 vpn_restore_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
 assert vpn_restore_order.index("FIRMWARE_UPDATE_SERVICE_VPN_SERVER") < vpn_restore_order.index("FIRMWARE_UPDATE_SERVICE_VPN_CLIENT")
 vpn_stop_failure = block(rc_source, "flash_firmware(void)")

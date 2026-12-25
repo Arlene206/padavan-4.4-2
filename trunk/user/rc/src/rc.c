@@ -3088,9 +3088,14 @@ firmware_update_restore_background_services(
 
 	for (i = 0; i < count; i++) {
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_VPN_SERVER) {
+			/*
+			 * Re-enter the normal VPN lifecycle transaction so rollback
+			 * reapplies and verifies firewall/WAN authorization before the
+			 * remote-facing listener is exposed.
+			 */
 			firmware_update_restore_vpn_service(
 				snapshot, order[i], firmware_update_vpn_server_presence,
-				start_vpn_server, "VPN server");
+				restart_vpn_server, "VPN server");
 			continue;
 		}
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_VPN_CLIENT) {
