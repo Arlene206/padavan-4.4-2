@@ -5,9 +5,70 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "modem_node_identity_policy.h"
+
+/*
+ * start_wan() currently iterates only the primary WAN (unit 0). Reject any
+ * other unit before formatting names or touching a peer file. Check both
+ * snprintf results so no truncated name can be used for create/exec/unlink.
+ */
+static inline int
+modem_wan_ras_peer_paths_format(int unit, const char *peers_dir,
+                                char *call_file, size_t call_file_size,
+                                char *call_path, size_t call_path_size)
+{
+	int length, status;
+
+	if (!call_file || call_file_size == 0 ||
+	    !call_path || call_path_size == 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	call_file[0] = '\0';
+	call_path[0] = '\0';
+
+	if (unit != 0 || !peers_dir || peers_dir[0] != '/') {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	errno = 0;
+	length = snprintf(call_file, call_file_size, "modem.wan%d", unit);
+	if (length < 0) {
+		status = errno > 0 ? errno : EIO;
+		call_file[0] = '\0';
+		errno = status;
+		return status;
+	}
+	if ((size_t)length >= call_file_size) {
+		call_file[0] = '\0';
+		errno = ENAMETOOLONG;
+		return ENAMETOOLONG;
+	}
+
+	errno = 0;
+	length = snprintf(call_path, call_path_size, "%s/%s",
+			  peers_dir, call_file);
+	if (length < 0) {
+		status = errno > 0 ? errno : EIO;
+		call_file[0] = '\0';
+		call_path[0] = '\0';
+		errno = status;
+		return status;
+	}
+	if ((size_t)length >= call_path_size) {
+		call_file[0] = '\0';
+		call_path[0] = '\0';
+		errno = ENAMETOOLONG;
+		return ENAMETOOLONG;
+	}
+
+	return 0;
+}
 
 /*
  * A QMI session is usable only after uqmi succeeded and published a complete,

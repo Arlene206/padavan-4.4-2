@@ -1,3 +1,10 @@
+## 2026-12-25 — Validate USB modem RAS peer filenames before launch
+
+- The latest handoff flagged `launch_wan_modem_ras()` building `call_file[16]` and `call_path[32]` with unchecked `snprintf` calls before any validation. Its only production caller is the `start_wan()` loop, which currently iterates `unit = 0; unit < 1`; the helper now accepts only unit 0, rejects relative peer directories, and checks both formatting results for negative/truncated output.
+- Replaced the small output buffers with sizes derived from the fixed primary-WAN peer name and `PPP_PEERS_DIR`; the helper clears outputs on error, returns errno-style `EINVAL`/`ENAMETOOLONG`/system errors, and the launch path aborts before writing or unlinking a peer file when formatting fails.
+- Added GNU89 policy regressions for the valid peer name/path, negative/out-of-range units (including `INT_MIN`/`INT_MAX`), a relative directory, and both call-file/path truncation cases. Extended the existing modem source-contract checker; the existing USB modem regression workflow already compiles this test with ASan/UBSan and checks the source, and the XY-C1 workflow already watches all affected paths.
+- Exact-head modem policy/source-contract and XY-C1 Build/TRX/artifact results pending. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Handoff checkpoint: xl2tpd framing boundary and modem follow-up
 
 - Source/test checkpoint: `f6daf1fce63f97d2925e6bf78088b6a4401caca1`; this documentation commit is a child and does not change production code.

@@ -1939,12 +1939,21 @@ int
 launch_wan_modem_ras(int unit)
 {
 	char node_name[16] = {0};
-	char call_file[16];
-	char call_path[32];
+	char call_file[sizeof("modem.wan0")];
+	char call_path[sizeof(PPP_PEERS_DIR) + sizeof("modem.wan0")];
 	int saved_errno, launch_status, node_selection_status = 0;
+	int path_status;
 
-	snprintf(call_file, sizeof(call_file), "modem.wan%d", unit);
-	snprintf(call_path, sizeof(call_path), "%s/%s", PPP_PEERS_DIR, call_file);
+	path_status = modem_wan_ras_peer_paths_format(
+		unit, PPP_PEERS_DIR, call_file, sizeof(call_file),
+		call_path, sizeof(call_path));
+	if (path_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing USB modem RAS peer path for unit %d (status=%d)",
+			   unit, path_status);
+		errno = path_status;
+		return 1;
+	}
 
 	/* Fail closed even when this entry point is called outside start_wan(). */
 	if (ppp_options_directory_ready("/tmp/ppp") != 0 ||

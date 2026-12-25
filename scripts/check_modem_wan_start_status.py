@@ -170,6 +170,8 @@ assert "modem_wan_mtu_read_status(api_result,saved_errno,stored_value,mtu)" in m
 assert 'nvram_safe_get_int("modem_mtu"' not in USB_SOURCE
 assert "test_modem_mtu_read_preserves_defaults_and_backend_errors();" in WAN_TEST
 ras_launch = compact(body(USB_SOURCE, "launch_wan_modem_ras(int unit)"))
+ras_peer_path = compact(body(POLICY_SOURCE, "modem_wan_ras_peer_paths_format("))
+
 assert '#include "ppp_option_value_policy.h"' in USB_SOURCE
 assert "ppp_option_value_escape(value, encoded, encoded_size)" in ras_credential_writer
 assert "fprintf(fp, \"%s '%s'\\n\", option, encoded)" in ras_credential_writer
@@ -237,7 +239,25 @@ for key in ("modem_user", "modem_pass", "modem_isp"):
     assert f'nvram_safe_get("{key}")' not in ras_conf_compact
 assert 'nvram_get_checked("modem_type"' not in ras_conf_compact
 assert "test_transactional_snapshot_copies_modem_ras_credentials_before_cache_overwrite" in WAN_NVRAM_POLICY_TEST
+assert "char call_file[sizeof(\"modem.wan0\")]" in ras_launch
+assert "char call_path[sizeof(PPP_PEERS_DIR) + sizeof(\"modem.wan0\")]" in ras_launch
+assert "modem_wan_ras_peer_paths_format(" in ras_launch
+assert "snprintf(call_file" not in ras_launch
+assert "snprintf(call_path" not in ras_launch
+assert "path_status != 0" in ras_launch
+assert "errno = path_status;" in ras_launch
 assert "errno = 0; launch_status = eval(\"/usr/sbin/pppd\", \"call\", call_file);" in ras_launch
+assert "unit != 0" in ras_peer_path
+assert "peers_dir[0] != '/'" in ras_peer_path
+assert "length = snprintf(call_file" in ras_peer_path
+assert "length = snprintf(call_path" in ras_peer_path
+assert "errno = 0;" in ras_peer_path
+assert "length < 0" in ras_peer_path
+assert "(size_t)length >= call_file_size" in ras_peer_path
+assert "(size_t)length >= call_path_size" in ras_peer_path
+assert "return ENAMETOOLONG;" in ras_peer_path
+assert "test_modem_ras_peer_path_format_checks_unit_and_truncation" in WAN_TEST
+
 assert "if (!modem_wan_ras_peer_cleanup_required(launch_status)) return launch_status;" in ras_launch
 assert "saved_errno = errno;" in ras_launch
 assert "unlink(call_path)" in ras_launch

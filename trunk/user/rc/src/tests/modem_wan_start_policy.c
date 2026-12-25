@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -448,6 +449,56 @@ test_dhcp_launch_result_is_returned_after_migration(void)
 	assert(modem_wan_start_status(0, EIO) == EIO);
 	assert(modem_wan_start_status(0, 23) == 23);
 	assert(modem_wan_start_status(0, -1) == -1);
+}
+
+static void
+test_modem_ras_peer_path_format_checks_unit_and_truncation(void)
+{
+	char call_file[sizeof("modem.wan0")];
+	char call_path[sizeof("/tmp/ppp/peers") + sizeof("modem.wan0")];
+	char short_call_file[8];
+	char short_call_path[8];
+
+	assert(modem_wan_ras_peer_paths_format(
+		0, "/tmp/ppp/peers", call_file, sizeof(call_file),
+		call_path, sizeof(call_path)) == 0);
+	assert(strcmp(call_file, "modem.wan0") == 0);
+	assert(strcmp(call_path, "/tmp/ppp/peers/modem.wan0") == 0);
+
+	/* start_wan() currently iterates only unit 0; reject other values. */
+	assert(modem_wan_ras_peer_paths_format(
+		-1, "/tmp/ppp/peers", call_file, sizeof(call_file),
+		call_path, sizeof(call_path)) == EINVAL);
+	assert(call_file[0] == '\0' && call_path[0] == '\0');
+	assert(modem_wan_ras_peer_paths_format(
+		1, "/tmp/ppp/peers", call_file, sizeof(call_file),
+		call_path, sizeof(call_path)) == EINVAL);
+	assert(call_file[0] == '\0' && call_path[0] == '\0');
+	assert(modem_wan_ras_peer_paths_format(
+		INT_MIN, "/tmp/ppp/peers", call_file, sizeof(call_file),
+		call_path, sizeof(call_path)) == EINVAL);
+	assert(modem_wan_ras_peer_paths_format(
+		INT_MAX, "/tmp/ppp/peers", call_file, sizeof(call_file),
+		call_path, sizeof(call_path)) == EINVAL);
+
+	/* A short output buffer must not leave a usable truncated path. */
+	strcpy(short_call_file, "stale");
+	strcpy(short_call_path, "stale");
+	assert(modem_wan_ras_peer_paths_format(
+		0, "/tmp/ppp/peers", short_call_file, sizeof(short_call_file),
+		call_path, sizeof(call_path)) == ENAMETOOLONG);
+	assert(short_call_file[0] == '\0');
+
+	strcpy(short_call_path, "stale");
+	assert(modem_wan_ras_peer_paths_format(
+		0, "/tmp/ppp/peers", call_file, sizeof(call_file),
+		short_call_path, sizeof(short_call_path)) == ENAMETOOLONG);
+	assert(call_file[0] == '\0' && short_call_path[0] == '\0');
+
+	assert(modem_wan_ras_peer_paths_format(
+		0, "relative/peers", call_file, sizeof(call_file),
+		call_path, sizeof(call_path)) == EINVAL);
+	assert(call_file[0] == '\0' && call_path[0] == '\0');
 }
 
 static void
@@ -1288,6 +1339,7 @@ main(void)
 	test_modem_selection_rejects_invalid_probe_and_output();
 	test_dhcp_launch_result_is_returned_after_migration();
 	test_ras_peer_file_cleanup_only_after_failed_launch();
+	test_modem_ras_peer_path_format_checks_unit_and_truncation();
 	test_ndis_interface_bringup_failure_skips_network_start();
 	test_ndis_identity_clear_removes_both_fields();
 	test_ndis_identity_clear_attempts_protocol_after_ifname_failure();
