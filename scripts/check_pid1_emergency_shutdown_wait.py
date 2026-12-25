@@ -119,10 +119,12 @@ assert "sleep(1)" not in sync_wait
 interrupted = sync_wait.index("if (waited_pid < 0 && errno == EINTR)")
 shutdown_check = sync_wait.index("if (signal_state.shutdown_pending)", interrupted)
 interrupted_backoff = sync_wait.index(
-    "init_sync_recovery_shell_wait_backoff()", interrupted
+    "(void)init_sync_recovery_shell_wait_backoff();", interrupted
 )
 interrupted_continue = sync_wait.index("continue;", interrupted_backoff)
 assert interrupted < shutdown_check < interrupted_backoff < interrupted_continue
+assert "return -1" not in sync_wait[interrupted_backoff:interrupted_continue]
+assert sync_wait.count("(void)init_sync_recovery_shell_wait_backoff();") == 3
 
 for marker in (
     "test_pid1_synchronous_child_wait_backoff_is_bounded",

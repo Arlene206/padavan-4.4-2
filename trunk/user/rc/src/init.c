@@ -353,15 +353,21 @@ reset_signals(void)
 static int
 init_sync_recovery_shell_wait_backoff(void)
 {
+	static int warning_logged;
 	int status = service_wait_seconds(1U);
 
-	if (status == 0)
+	if (status == 0) {
+		warning_logged = 0;
 		return 0;
+	}
 
 	status = errno > 0 ? errno : EIO;
-	logmessage(LOGNAME,
-		   "cannot pace synchronous recovery shell wait (status=%d)",
-		   status);
+	if (!warning_logged) {
+		logmessage(LOGNAME,
+			   "recovery shell wait backoff was repeatedly interrupted (status=%d)",
+			   status);
+		warning_logged = 1;
+	}
 	errno = status;
 	return status;
 }
@@ -524,15 +530,13 @@ run_shell(int timeout, int nowait)
 			if (waited_pid < 0 && errno == EINTR) {
 				if (signal_state.shutdown_pending)
 					return -1;
-				if (init_sync_recovery_shell_wait_backoff() != 0)
-					return -1;
+				(void)init_sync_recovery_shell_wait_backoff();
 				continue;
 			}
 			if (signal_state.shutdown_pending)
 				return -1;
 			if (waited_pid == 0) {
-				if (init_sync_recovery_shell_wait_backoff() != 0)
-					return -1;
+				(void)init_sync_recovery_shell_wait_backoff();
 				continue;
 			}
 
@@ -540,8 +544,7 @@ run_shell(int timeout, int nowait)
 			logmessage(LOGNAME,
 				   "cannot wait for synchronous recovery shell (status=%d); retrying",
 				   wait_error);
-			if (init_sync_recovery_shell_wait_backoff() != 0)
-				return -1;
+			(void)init_sync_recovery_shell_wait_backoff();
 		}
 	}
 }
