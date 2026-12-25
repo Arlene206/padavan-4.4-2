@@ -1647,7 +1647,14 @@ wan_stop = c_function_body(net_wan, "stop_wan_locked(void)")
 net_wan_dhcp = net_wan
 net_lan_dhcp = (root / "trunk/user/rc/src/net_lan.c").read_text()
 wan_dhcp_stop = net_wan_dhcp.split("static int\nstop_udhcpc_pidfile", 1)[1].split("\nint renew_udhcpc_wan", 1)[0]
-lan_stop = net_lan_dhcp.split("int\nstop_lan(int is_ap_mode)", 1)[1].split("\nint\nfull_restart_lan", 1)[0]
+lan_stop = net_lan_dhcp.split(
+    "static int\nstop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)", 1
+)[1].split("\nint\nstop_lan(int is_ap_mode)", 1)[0]
+lan_public_stop = c_function_body(net_lan_dhcp, "stop_lan(int is_ap_mode)")
+assert "stop_lan_with_teardown_state(is_ap_mode, NULL)" in lan_public_stop
+assert "*interface_teardown_started = 0;" in lan_stop
+assert "if (ap_dhcp_stop_status == 0 && interface_teardown_started)" in lan_stop
+assert "*interface_teardown_started = 1;" in lan_stop
 lan_restart = net_lan_dhcp.split("int\nfull_restart_lan(void)", 1)[1]
 wan_dhcp_noforce_stop = 'kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)'
 assert wan_dhcp_noforce_stop in wan_dhcp_stop
@@ -1656,15 +1663,15 @@ assert 'process_pidfile_signal(pidfile, "udhcpc", SIGUSR2)' in net_wan_dhcp
 assert "kill_pidfile(" not in net_wan_dhcp[net_wan_dhcp.index("static int\nstop_udhcpc_pidfile"):]
 lan_dhcp_noforce_stop = 'kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)'
 lan_daemon_stop = "kill_services(svcs, 3, 1)"
-assert "status = stop_udhcpc_lan();" in lan_stop
+assert "ap_dhcp_stop_status = stop_udhcpc_lan();" in lan_stop
 assert lan_daemon_stop in lan_stop
 assert "pause_status = notify_pause_detect_internet();" in lan_stop
 lan_pause_call = lan_stop.index("pause_status = notify_pause_detect_internet();")
 lan_pause_failure = lan_stop.index("if (pause_status != 0)", lan_pause_call)
 lan_pause_return = lan_stop.index("return pause_status;", lan_pause_failure)
-lan_dhcp_stop_call = lan_stop.index("status = stop_udhcpc_lan();")
+lan_dhcp_stop_call = lan_stop.index("ap_dhcp_stop_status = stop_udhcpc_lan();")
 assert lan_pause_call < lan_pause_failure < lan_pause_return < lan_dhcp_stop_call
-assert lan_stop.index("status = stop_udhcpc_lan();") < lan_stop.index(lan_daemon_stop)
+assert lan_stop.index("ap_dhcp_stop_status = stop_udhcpc_lan();") < lan_stop.index(lan_daemon_stop)
 lan_pidfile_stop = net_lan_dhcp.split("stop_udhcpc_lan(void)", 1)[1].split("\n}", 1)[0]
 assert '"/var/run/udhcpc_lan.pid"' in lan_pidfile_stop
 assert 'process_pidfile_signal(pidfiles[0], "udhcpc", SIGUSR2)' in lan_pidfile_stop
@@ -1675,6 +1682,8 @@ lan_resume = lan_stop.index("notify_run_detect_internet(2)", lan_abort)
 lan_return = lan_stop.index("return status;", lan_resume)
 lan_bridge_down = lan_stop.index("ifconfig(IFNAME_BR, 0, NULL, NULL);")
 assert lan_abort < lan_resume < lan_return < lan_bridge_down
+assert "lan_status = stop_lan_with_teardown_state(" in lan_restart
+assert "lan_restart_router_interface_restore_required(" in lan_restart
 assert "if (lan_status != 0)" in lan_restart
 assert "LAN restart aborted" in lan_restart
 man_deconfig = c_function_body(

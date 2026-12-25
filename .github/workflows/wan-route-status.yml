@@ -836,7 +836,7 @@ jobs:
           fib_semantics = Path("trunk/linux-4.4.x/net/ipv4/fib_semantics.c").read_text()
           fib_frontend = Path("trunk/linux-4.4.x/net/ipv4/fib_frontend.c").read_text()
           workflow = Path(".github/workflows/wan-route-status.yml").read_text()
-          
+
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -849,10 +849,10 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError(f"unterminated function: {signature}")
-          
+
           def require(condition, message):
               assert condition, message
-          
+
           flush_apply = body(conntrack_policy, "rc_conntrack_flush_apply(")
           assert 'return write_file("/proc/net/nf_conntrack", ip ? ip : "f");' in flush_apply
           flush_entry = body(net, "flush_conntrack_table(char *ip)")
@@ -861,7 +861,7 @@ jobs:
           assert "void flush_conntrack_table(char *ip);" not in header
           assert 'rc_conntrack_flush_apply(NULL, fake_write)' in conntrack_test
           assert '== EACCES' in conntrack_test
-          
+
           switch_vlan = body(net_lan, "switch_config_vlan(int first_call)")
           assert "rc_bridge_vlan_topology_apply(" in switch_vlan
           assert "phy_vlan_rule_set(" not in switch_vlan
@@ -943,8 +943,12 @@ jobs:
           assert full_wan_vlan < full_wan_restore < full_wan_restore_guard
           assert full_wan_restore_guard < full_wan_restore_return < full_wan_start
           assert '#include "bridge_init_policy.h"' in wan
-          
-          stop_lan_body = body(net_lan, "stop_lan(int is_ap_mode)")
+
+          stop_lan_body = body(net_lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)")
+          public_stop_lan_body = body(net_lan, "stop_lan(int is_ap_mode)")
+          assert "stop_lan_with_teardown_state(is_ap_mode, NULL)" in public_stop_lan_body
+          assert "*interface_teardown_started = 0;" in stop_lan_body
+          assert "if (ap_dhcp_stop_status == 0 && interface_teardown_started)" in stop_lan_body
           assert "conntrack_status = flush_conntrack_table(lan_ip);" in stop_lan_body
           stop_lan_compact = "".join(stop_lan_body.split())
           assert "route_status = clear_if_route4(IFNAME_BR);" in stop_lan_body
@@ -972,7 +976,7 @@ jobs:
           ipv6_cleanup_at = stop_lan_compact.index("ipv6_status=clear_lan_addr6();")
           bridge_down_at = stop_lan_compact.index("ifconfig(IFNAME_BR,0,NULL,NULL);")
           assert route_flush_at < ipv6_cleanup_at < bridge_down_at
-          
+
           reload_lan6 = body(net_lan6, "reload_lan_addr6(void)")
           reload_policy = body(
               lan6_reload_policy, "rc_lan_addr6_reload_apply_with_recovery(")
@@ -1095,7 +1099,7 @@ jobs:
           assert "restart_status = rc_first_service_start_status(restart_status, operation_status);" in ipv6_restart
           assert "test_clear_failure_prevents_new_address_publication" in lan6_reload_test
           assert "test_add_failure_is_returned_after_successful_clear" in lan6_reload_test
-          
+
           # Runtime interface names must stay argv elements, never shell syntax.
           ipv6_flush_cases = (
               ("clear_if_addr6(char *ifname)", 'return eval("ip", "-6", "addr", "flush", "dev", ifname, "scope", "global");'),
@@ -1116,8 +1120,8 @@ jobs:
               assert "is_interface_exist(" not in flush_body
               assert argv_call in flush_body
               assert "doSystem(" not in flush_body
-          
-          
+
+
           route_cache = body(net, "flush_route_caches(void)")
           assert 'return eval("ip", "route", "flush", "cache");' in route_cache
           assert 'system("ip route flush cache")' not in route_cache
@@ -1214,20 +1218,20 @@ jobs:
           assert first_restore < retry_restore < second_restore < first_error
           assert "test_transient_route_restore_failure_is_retried" in wan_route_test
           assert "test_persistent_route_restore_failure_preserves_primary_error" in wan_route_test
-          
+
           wan_down_body = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
           assert "route_status = flush_conntrack_table(wan_addr);" in wan_down_body
           assert "status = route_status_accumulate(status, route_status);" in wan_down_body
           deconfig_body = body(wan, "udhcpc_deconfig(char *wan_ifname, int is_zcip)")
           assert "conntrack_status = flush_conntrack_table(man_addr);" in deconfig_body
           assert ("returnroute_status_accumulate(route_status_accumulate(route_status_accumulate(proto_status,interface_status),conntrack_status),cleanup_status);" in "".join(deconfig_body.split()))
-          
+
           netfilter_start = rc_source.index('else if (strcmp(entry->d_name, RCN_RESTART_NETFILTER) == 0)')
           netfilter_end = rc_source.index('else if (strcmp(entry->d_name, RCN_RESTART_FIREWALL) == 0)', netfilter_start)
           netfilter_case = rc_source[netfilter_start:netfilter_end]
           assert "conntrack_status = flush_conntrack_table(NULL);" in netfilter_case
           assert "action_result = rc_notify_merge_action_result(action_result, conntrack_status);" in netfilter_case
-          
+
           assert '#include "route_status_policy.h"' in net
           assert '#include "route_status_policy.h"' in wan
           l2tp_server_merge = body(wan, "merge_l2tp_server_start_status(int wan_status)")
@@ -1305,12 +1309,12 @@ jobs:
           assert "test_manual_lan_gateway_route_retry_after_resolver_failure" in route_status_test
           demand_ready = body(policy, "route_status_demand_ready(")
           assert "return route_status == 0;" in demand_ready
-          
+
           route_manip = body(net, "route_manip(int cmd, char *ifname, int metric, char *dst, char *gateway, char *genmask)")
           route_add = body(net, "route_add(char *ifname, int metric, char *dst, char *gateway, char *genmask)")
           assert "saved_errno = errno;" in route_manip and "return saved_errno;" in route_manip
           assert "route_manip(SIOCADDRT, ifname" in route_add
-          
+
           # Linux 4.4's SIOCADDRT path returns EEXIST only for an identical FIB route.
           rtentry_config = body(fib_frontend, "rtentry_to_fib_config(struct net *net, int cmd, struct rtentry *rt,")
           assert "cfg->fc_nlflags = NLM_F_CREATE;" in rtentry_config
@@ -1329,7 +1333,7 @@ jobs:
           assert "nh_comp(fi, nfi) == 0" in fib_find
           fib_create = body(fib_semantics, "fib_create_info(struct fib_config *cfg)")
           assert "ofi = fib_find_info(fi);" in fib_create and "return ofi;" in fib_create
-          
+
           dynamic = body(wan, "control_dhcp_routes(char *owner,")
           assert "static int\ncontrol_dhcp_routes(" in wan
           # Three error paths are accumulated: legacy add, classless normalization,
@@ -1342,7 +1346,7 @@ jobs:
           assert "route_del(" not in dynamic
           assert "return status;" in dynamic and "errno == ERANGE" in dynamic
           assert "return;" not in dynamic
-          
+
           wrappers = (
               ("add_dhcp_routes(char *rt, char *rt_rfc, char *rt_ms, char *ifname, int metric)",
                'return control_dhcp_routes("manv_", rt, rt_rfc, rt_ms,'),
@@ -1383,7 +1387,7 @@ jobs:
           assert "snapshot_dhcp_route_options(" not in delete_route_compact
           assert "nvram_safe_get(" not in delete_route_wrapper
           assert "control_dhcp_routes(prefix,NULL,NULL,NULL,ifname,metric,0)" in delete_route_compact
-          
+
           man_down = body(wan, "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)")
           dns_loop_start = man_down.index("foreach(word, man_dns, next)")
           dns_loop_end = man_down.index("\n\t\t\t}", dns_loop_start)
@@ -1441,7 +1445,7 @@ jobs:
           public_man_down = body(wan, "man_down(char *man_ifname, int unit)")
           assert "man_down_internal(man_ifname, unit, 0)" in public_man_down
           assert "MAN route teardown incomplete" in public_man_down
-          
+
           wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
           assert "static int" + chr(10) + "wan_down_internal(" in wan
           assert "char wan_addr[16], wan_gate[16], wan_mask[16];" in wan_down
@@ -1492,7 +1496,7 @@ jobs:
           assert "test_transactional_wan_route_snapshot_reads_one_generation" in wan_nvram_test
           assert "route_status_wan_gateway_host_route_required" in route_status_test
           assert "test_wan_gateway_host_route_cleanup_matches_setup_conditions" in route_status_test
-          
+
           wan_bridge_teardown = body(wan, "disassembly_bridges_wan(void)")
           assert "bridge_ifindex = get_interface_index(br_ifname);" in wan_bridge_teardown
           assert "lookup_errno = errno;" in wan_bridge_teardown
@@ -1526,7 +1530,7 @@ jobs:
           public_wan_down = body(wan, "wan_down(char *wan_ifname, int unit, int is_static)")
           assert "wan_down_internal(wan_ifname, unit, is_static)" in public_wan_down
           assert "WAN route teardown incomplete" in public_wan_down
-          
+
           gateway_add = body(wan, "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)")
           assert "static int" + chr(10) + "add_man_gateway_routes(" in wan
           gateway_snapshot_call = gateway_add.index("snapshot_status = wan_man_gateway_snapshot(")
@@ -1558,7 +1562,7 @@ jobs:
           assert "if (gateway_route_status != 0)" in wan
           assert "launch_status = route_status_accumulate(launch_status, route_status);" in wan
           assert "launch_status = route_status_accumulate(launch_status, gateway_route_status);" in wan
-          
+
           man_up = body(wan, "man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,")
           assert "static int" + chr(10) + "man_up_internal_with_route_status(" in wan
           assert man_up.count("route_status_accumulate(status, route_status)") >= 3
@@ -1566,7 +1570,7 @@ jobs:
           assert 'route_status = add_dhcp_routes_by_prefix("wanx_", man_ifname, 0);' in man_up
           assert "route_status = add_man_gateway_routes(man_ifname, unit, 2, gateway_route_status);" in man_up
           assert "return status;" in man_up
-          
+
           notification_status = body(wan, "queue_wan_firewall_restart(const char *context)")
           assert 'notify_rc_status("restart_firewall_wan")' in notification_status
           assert "status != 0" in notification_status
@@ -1589,20 +1593,20 @@ jobs:
           assert "test_wan_vpn_start_notification_failure_is_reported_without_skipping_later_actions" in route_status_test
           assert "int notify_rc_status(const char *event_name)" in notify_api_source
           assert "extern int notify_rc_status(const char *event_name);" in notify_api_header
-          
+
           man_down = body(wan, "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)")
           assert 'queue_wan_firewall_restart("MAN down")' in man_down
           assert "status = route_status_accumulate(status, route_status);" in man_down
           assert "return status;" in man_down
-          
+
           assert 'queue_wan_firewall_restart("MAN up")' in man_up
           assert "status = route_status_accumulate(status, route_status);" in man_up
-          
+
           public_man_up = body(wan, "man_up(char *man_ifname, int unit, int is_static)")
           assert "man_up_internal(man_ifname, unit, is_static, NULL)" in public_man_up
           assert "MAN route setup incomplete" in public_man_up
           assert "void man_up(char *man_ifname, int unit, int is_static);" in header
-          
+
           wan_up = body(wan, "wan_up_internal_with_route_status(char *wan_ifname, int unit,")
           assert "static int" + chr(10) + "wan_up_internal_with_route_status(" in wan
           assert "wan_ipv4_gateway_snapshot_status(wan_gate)" in wan_up
@@ -1657,7 +1661,7 @@ jobs:
           assert "return status;" in public_wan_up
           assert "int wan_up(char *wan_ifname, int unit, int is_static);" in header
           assert "void wan_up(char *wan_ifname, int unit, int is_static);" not in header
-          
+
           public_wan_down = body(wan, "wan_down(char *wan_ifname, int unit, int is_static)")
           assert "wan_down_internal(wan_ifname, unit, is_static)" in public_wan_down
           assert "return status;" in public_wan_down
@@ -1686,7 +1690,7 @@ jobs:
           assert "wan_teardown_ifdown_interfaces(const char *management_ifname" in wan_teardown_policy
           assert "!wan_ifname||!*wan_ifname||!ops||!ops->ifdown" in "".join(wan_teardown_policy.split())
           assert "if (!ifnames[i] || !*ifnames[i])" in wan_teardown_policy
-          
+
           assert '#include "route_status_policy.h"' in ppp
           preset = body(ppp, "preset_wan_ppp_routes(char *ppp_ifname, int unit)")
           assert "int status = 0, route_status, primary = 0;" in preset
@@ -1702,7 +1706,7 @@ jobs:
           assert "return status;" in preset
           assert "int preset_wan_ppp_routes(char *ppp_ifname, int unit);" in header
           assert "void preset_wan_ppp_routes(char *ppp_ifname, int unit);" not in header
-          
+
           assert '#include "route_status_policy.h"' in vpn_client
           assert '#include "vpn_client_route_lease_file.h"' in vpn_client
           route_build = body(vpn_client, "static int\nvpn_client_route_lease_build_record(")
@@ -1750,7 +1754,7 @@ jobs:
           assert "VPN_CLIENT_ROUTE_LEASE_FILE" in route_publish
           assert "vpnc_route_dgw(" not in vpn_client
           assert "vpnc_route_to_remote_lan(" not in vpn_client
-          
+
           vpnc_up = body(vpn_client, "ipup_vpnc_main(int argc, char **argv)")
           vpnc_up_compact = "".join(vpnc_up.split())
           up_tokens = (
@@ -1769,7 +1773,7 @@ jobs:
           assert "if(check_if_file_exist(" not in vpnc_up_compact
           assert "test_optional_script_presence_preserves_inspection_errors" in vpn_callback_test
           assert "inspection_status > 0 ? inspection_status : EIO" in vpn_callback_policy
-          
+
           vpnc_down = body(vpn_client, "ipdown_vpnc_main(int argc, char **argv)")
           vpnc_down_compact = "".join(vpnc_down.split())
           down_tokens = (
@@ -1796,7 +1800,7 @@ jobs:
           assert "if(check_if_file_exist(" not in vpnc_down_compact
           assert "route_status_idempotent_delete(ESRCH) == 0" in route_status_test
           assert "route_status_idempotent_delete(EIO) == EIO" in route_status_test
-          
+
           demand_wait = body(wan, "wait_ppp_up(char *ppp_ifname, int unit)")
           preset_call = demand_wait.index("route_status = preset_wan_ppp_routes(ppp_ifname, unit);")
           ready_gate = demand_wait.index("if (!route_status_demand_ready(route_status))")
@@ -1807,7 +1811,7 @@ jobs:
           assert "PPP demand route preinstallation incomplete" in demand_wait
           assert "EEXIST-normalized entries may predate this" in demand_wait
           assert "return 0;" in demand_wait[demand_ping:]
-          
+
           demand_start = body(wan, "start_wan(void)")
           demand_start_gate = demand_start.index("vlan_result = wait_ppp_up(ppp_ifname, unit);")
           demand_start_error = demand_start.index("if (vlan_result != 0)", demand_start_gate)
@@ -1822,17 +1826,17 @@ jobs:
           assert "set_wan_unit_value_status(unit, param_name, value)" in legacy_value_setter
           assert "cannot publish WAN unit value" in legacy_value_setter
           assert "nvram_set_temp(" not in legacy_value_setter
-          
+
           legacy_integer_setter = body(wan, "set_wan_unit_value_int(int unit")
           assert "set_wan_unit_value_int_status(unit, param_name, value)" in legacy_integer_setter
           assert "cannot publish WAN unit integer" in legacy_integer_setter
           assert "nvram_set_int_temp(" not in legacy_integer_setter
-          
+
           legacy_param_setter = body(wan, "set_wan_unit_param(int unit")
           assert "set_wan_unit_param_status(unit, param_name)" in legacy_param_setter
           assert "cannot copy WAN unit parameter" in legacy_param_setter
           assert "nvram_set_temp(" not in legacy_param_setter
-          
+
           demand_restore = body(wan, "restore_wan_after_ppp_start_failure(int unit, char *wan_ifname)")
           demand_publish = demand_restore.index('nvram_status = set_wan_unit_value_status(unit, "ifname_t", wan_ifname);')
           demand_publish_check = demand_restore.index("if (nvram_status != 0)", demand_publish)
@@ -1841,7 +1845,7 @@ jobs:
           assert demand_publish < demand_publish_check < demand_publish_return < demand_firewall
           assert "kill_services(" not in demand_restore
           assert "successful ip-up callback may switch the active WAN back to ppp0." in wan
-          
+
           ppp_launch = body(ppp, "launch_wan_pppd_locked(int unit, int wan_proto,")
           assert 'fprintf(fp, "demand\\n");' in ppp_launch
           assert 'fprintf(fp, "persist\\n");' in ppp_launch
@@ -1850,7 +1854,7 @@ jobs:
           ipup = body(ppp, "ipup_main(int argc, char **argv)")
           assert "route_status = wan_up(ppp_ifname, unit, 0);" in ipup
           assert "route_status = add_static_wan_routes(ppp_ifname);" in preset
-          
+
           ipdown = body(ppp, "ipdown_main(int argc, char **argv)")
           down_teardown = ipdown.index("teardown_status = wan_down(ppp_ifname, unit, 0);")
           down_restore = ipdown.index("restore_status = preset_wan_ppp_routes(ppp_ifname, unit);")
@@ -1871,7 +1875,7 @@ jobs:
 
           finish_status = body((rc / "route_status_policy.h").read_text(), "route_status_finish(")
           assert "return unlock_status ? unlock_status : operation_status;" in finish_status
-          
+
           wanx = body(wan, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
           assert "address_status = ifconfig(man_ifname, IFUP, man_addr, man_mask);" in wanx
           assert "route_status = man_up_internal(man_ifname, unit, 1, &gateway_route_status);" in wanx
@@ -1880,7 +1884,7 @@ jobs:
           assert "launch_status = route_status_accumulate(launch_status, ipv6_status);" in wanx
           assert "MAN route setup incomplete" in wanx
           assert "WAN physical IPv6 setup incomplete" in wanx
-          
+
           bound = body(wan, "udhcpc_bound(char *wan_ifname, int is_renew_mode)")
           assert "int interface_status, rollback_status, route_setup_status, mtu_status;" in bound
           assert "mtu_status = set_interface_mtu(wan_ifname, dhcp_mtu);" in bound
@@ -1899,12 +1903,12 @@ jobs:
           assert "callback_status = dhcp_bound_callback_status(route_setup_status, mtu_status);" in bound
           assert "callback_status = route_status_accumulate(callback_status, publish_status);" in bound
           assert "return callback_status;" in bound
-          
+
           deconfig = body(wan, "udhcpc_deconfig(char *wan_ifname, int is_zcip)")
           assert "cleanup_status = man_down_internal(wan_ifname, unit, reset_man_address)" in deconfig
           assert "cleanup_status = wan_down_internal(wan_ifname, unit, 0)" in deconfig
           assert "returnroute_status_accumulate(route_status_accumulate(route_status_accumulate(proto_status,interface_status),conntrack_status),cleanup_status);" in "".join(deconfig.split())
-          
+
           paths = (
               ".github/workflows/wan-route-status.yml",
               "scripts/check_modem_wan_start_status.py",
@@ -1970,7 +1974,7 @@ jobs:
           assert "return validation_status != 0 ? validation_status : EIO;" in resolver_policy
           for token in ("(1, 0) == 0", "(0, EPERM) == EPERM", "(0, EACCES) == EACCES", "(0, 0) == EIO"):
               assert token in resolver_test, token
-          
+
           assert '#include "service_start_status.h"' in net6
           assert '#include "ipv6_restart_policy.h"' in rc_source
           assert "int full_restart_ipv6(int ipv6_type_old);" in header
@@ -2041,7 +2045,7 @@ jobs:
               "IPv6 restart runtime-mode commit policy: PASS",
           ):
               assert marker in ipv6_test, marker
-          
+
           wan6_up = body(wan6, "int wan6_up(char *wan_ifname, int unit)")
           native_dhcp6 = wan6_up.split("} else if (ipv6_type == IPV6_NATIVE_DHCP6) {", 1)[1].split("} else {", 1)[0]
           assert '#include "service_wait_policy.h"' in wan6
@@ -2062,7 +2066,7 @@ jobs:
           assert "if (dhcp6_client_started)" in native_failed
           assert "dhcp6_start_attempted" not in wan6_up
           assert "sleep(2);" not in native_dhcp6
-          
+
           wan6_down = body(wan6, "int wan6_down(char *wan_ifname, int unit)")
           wan6_down_compact = "".join(wan6_down.split())
           assert '#include "wan6_teardown_policy.h"' in wan6
@@ -2132,7 +2136,7 @@ jobs:
               "test_reconfiguration_prefers_previous_live_interface",
           ):
               assert case in wan6_test, case
-          
+
           assert 'doSystem("ip -6 addr add %s dev %s"' not in wan6
           assert wan6.count('eval("ip", "-6", "addr", "add",') == 4
           assert 'return eval("ip", "-6", "addr", "add", address_arg, "dev", IFNAME_BR);' in wan6
@@ -2147,7 +2151,7 @@ jobs:
           assert native_start.count("wan6_native_route_note_add(") == 3
           assert native_start.count('eval("ip", "-6", "route", "add"') == 3
           assert 'eval("ip", "-6", "route", "add", "default", "via", gate6_text, "metric", "1")' not in wan6
-          
+
           callback_create = body(wan, "create_cb_links(void)")
           callback_remove = body(wan, "remove_cb_links(void)")
           callback_start = body(wan, "start_wan(void)")
@@ -2172,7 +2176,7 @@ jobs:
           assert "callback_cleanup_status = remove_cb_links();" in callback_stop
           assert "callback_cleanup_status != 0" in callback_stop
           assert "callbacks=%d" in callback_stop
-          
+
           deferred_connect = body(wan, "deferred_wan_connect(void)")
           deferred_compact = "".join(deferred_connect.split())
           script_inspect = deferred_compact.index(

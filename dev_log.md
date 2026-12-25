@@ -1,3 +1,11 @@
+## 2026-12-25 — Finish LAN stop-stage contract migration across lifecycle and WAN route checks
+
+- Exact base main SHA: 600b4cf2f0012cefd10d5a8c3d65802f46c39206. On this SHA, WAN DHCP callback 51835134800, HTTPD security 51835134821 and AI handoff 51835134901 passed; triggered MiniUPnP and 802.1x suites passed. XY-C1 validation 51835134840 remained IN_PROGRESS at the latest poll. Workflow-size guard 51835134773 failed only because .github/workflows/httpd-security.yml measured 486731 bytes versus its 486400-byte safety budget.
+- Process lifecycle integration still sliced net_lan.c at the public stop_lan(int) compatibility wrapper and asserted the removed local assignment form. Retargeted it to stop_lan_with_teardown_state(), preserving checks for successful AP DHCP stop, teardown-stage reset/publication and public ABI delegation. The same checker now confirms full_restart_lan() uses the staged helper and router restore gate.
+- WAN route workflow's inline LAN teardown contract had the same obsolete public-wrapper extraction. Retargeted it to the private implementation and retained the wrapper delegation assertion. Removed trailing whitespace from the workflow to keep its source clean.
+- Reduced duplicated HTTPD checker assertions while retaining checks for the guarded DNSMasq restore condition and both stage-aware LAN restart helpers. The updated workflow measures 486346 bytes, below the 486400-byte budget.
+- This follow-up contains no production C changes. No local compiler or firmware build was available. All exact-head Process lifecycle, WAN route, HTTPD and workflow-size Actions are pending publication of this commit; physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Complete LAN DHCP checker migration and fail-closed DNSMasq contract
 
 - Exact base main SHA: a14956f26f42d513ed950151f9ced1b66b194313. Four previously failing dependent checks now PASS on that SHA: detect-internet-signal-stability (51834841027), lan-bridge-init-waits (51834841023), dnsmasq-lifecycle (51834840893), and ai-handoff-docs (51834841026). The LAN stop-stage policy test and dedicated integration checker had already passed on the earlier exact SHA.
