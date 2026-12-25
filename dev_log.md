@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct VPN client source-check string escaping
+
+- Review of the exact diff for `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` caught that the new Python contract encoded newline/tab matchers as double-escaped text. It would compare literal backslash sequences instead of matching the C declaration, causing the source checker to fail before validating the forward declaration.
+- Corrected the matcher text to use Python's single-escape `\\n` and `\\t` literals. The production forward declaration in `vpn_client.c` is unchanged. The preceding exact-main VPN server checker correction on `a89d304` completed all 10 attached workflows successfully, including VPN server lifecycle and AI handoff documentation.
+- This checker-only correction is included with the log and handoff in one atomic main commit (THIS COMMIT). Full checkout/source-check execution is unavailable in this runtime; require the exact-head VPN client contract and fresh XY-C1/DBDC target builds before closing the compile issue. L3/L4 remain NOT VERIFIED.
+
 ## 2026-12-26 — Declare the VPN client PPP rollback-grace callback before use
 
 - Exact XY-C1 run `51860876346` failed its production MIPS build, and DBDC run `51860876455` failed both MT7615 and MT7915 board builds. The first fatal compiler diagnostic in both logs was `vpn_client.c:879:29: error: 'vpn_client_pppd_start_rollback_with_grace' undeclared`. The callback existed later in the same file (around line 977), but only the non-grace callback had a forward declaration before `start_vpn_client_locked()`.
