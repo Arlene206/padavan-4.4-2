@@ -10,7 +10,7 @@ trap 'rm -rf "$TMP_DIR"' 0
 trap 'exit 1' HUP INT TERM
 fail() { echo "Aria2 checked-NVRAM regression: FAIL: $*" >&2; exit 1; }
 mkdir -p "$BIN"
-sed '/^case "$1" in/,$d' "$ROOT/trunk/user/aria2/aria.sh" > "$FUNC_FILE"
+sed '/^case "${1:-}" in/,$d' "$ROOT/trunk/user/aria2/aria.sh" > "$FUNC_FILE"
 [ -s "$FUNC_FILE" ] || fail "could not extract Aria2 functions"
 . "$FUNC_FILE"
 logger() { :; }
