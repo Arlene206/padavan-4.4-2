@@ -223,10 +223,20 @@ sync_directory = function_body(
     dnsmasq_file_helper, "dnsmasq_file_sync_directory(const char *directory)")
 sync_parent = function_body(
     dnsmasq_file_helper, "dnsmasq_file_sync_parent(const char *path)")
+fsync_retry = function_body(
+    dnsmasq_file_helper, "dnsmasq_file_fsync_with_retry(int fd)")
 publish = function_body(
     dnsmasq_file_helper, "dnsmasq_file_publish_internal(FILE *fp, char *path")
+retry_policy = (ROOT / "trunk/user/rc/src/rc_io_retry_policy.h").read_text()
 assert "O_DIRECTORY | O_NOFOLLOW" in sync_directory
-assert sync_directory.index("DNSMASQ_FILE_FSYNC(fd)") < sync_directory.index("close(fd)")
+assert "dnsmasq_file_sync_directory(parent)" in sync_parent
+assert "dnsmasq_file_fsync_with_retry(fd)" in sync_directory
+assert sync_directory.index("dnsmasq_file_fsync_with_retry(fd)") < sync_directory.index("close(fd)")
+assert "DNSMASQ_FILE_FSYNC(fd)" in fsync_retry
+assert "rc_io_retry_on_eintr(errno, &interruptions)" in fsync_retry
+assert "RC_IO_MAX_EINTR_RETRIES" in retry_policy
+assert "dnsmasq_file_fsync_with_retry(fileno(fp))" in publish
+assert publish.index("dnsmasq_file_fsync_with_retry(fileno(fp))") < publish.rindex("if (fclose(fp) != 0)")
 assert "strrchr(parent, '/')" in sync_parent
 assert "dnsmasq_file_sync_directory(parent)" in sync_parent
 assert publish.index("fflush(fp)") < publish.index("fchmod(fileno(fp), mode)")
