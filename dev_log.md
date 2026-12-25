@@ -1,3 +1,9 @@
+## 2026-12-25 — Normalize disabled VPN teardown call in source contract
+
+- Base SHA: `5743b564a259640cb1bd8a48b4c8c56647ec8dac`. Exact-head VPN lifecycle run `51819445335` PASS; AI handoff `51819445320` PASS. Firewall Startup `51819445412` failed only at `check_firewall_remote_service_revocation.py:92`: the newly added disabled-start assertion searched raw source for a one-line call, while C formats the string argument on the following line.
+- The production disabled-start path is present and ordered correctly. The checker now compares the call in its existing whitespace-compacted C token stream, matching its other multiline-call assertions without discarding the original service-name string checked against the raw body.
+- Exact-head Process inventory/lifecycle `51819445274` and XY-C1 `51819445282` were IN_PROGRESS at last poll. No local checkout exists; full local validation NOT RUN. L3/L4 remain unverified.
+
 ## 2026-12-25 — Clean disabled VPN start and align lifecycle source contracts
 
 - Base SHA: `f50e81f23324f77ef2a29b19c4602b6065097c8d`. Exact-head VPN lifecycle run `51819003391` failed at `check_vpn_server_lifecycle.py:1479` because the checker still expected AP-mode rejection before the lifecycle lock; the implementation now correctly acquires the lock first, then performs private teardown and releases it. Firewall Startup run `51819003516` failed at `check_firewall_remote_service_revocation.py:89` because its whitespace compactor also removed spaces inside C string literals (`"VPN server"`).

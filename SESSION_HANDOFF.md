@@ -7,18 +7,18 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; base SHA for this repair: `f50e81f23324f77ef2a29b19c4602b6065097c8d`; one complete-tree atomic commit will advance it.
+- Active branch: `main`; current base SHA for this checker correction: `5743b564a259640cb1bd8a48b4c8c56647ec8dac`.
 - Protected archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify or delete it.
 - Startup recovery, protocol/handoff/roadmap/log reading, branch inventory, backup confirmation and legacy PR #1 inventory were completed once. Do not repeat broad audits without drift evidence.
-- Current engineering and validation work remains main-only.
+- Continue engineering and validation on main only.
 
 ## Active task
 
-- Current task: close runtime VPN listener authorization/revocation and stale-state cleanup. Main SHA `f50e81f23324f77ef2a29b19c4602b6065097c8d` includes the earlier correction moving AP-mode VPN restart teardown under the lifecycle lock.
-- Exact-head VPN Server lifecycle run `51819003391` (job `160201299871`) failed at `scripts/check_vpn_server_lifecycle.py:1479`: its ordering expectation still placed the AP-mode branch before lock acquisition. The source correctly reads/validates mode, acquires the lock, performs private locked teardown, then releases the lock. This repair updates the contract to match that safe ordering.
-- Exact-head Firewall Startup run `51819003516` (job `160201301108`) failed at `scripts/check_firewall_remote_service_revocation.py:89`: the checker removed whitespace inside string literals before testing the exact `"VPN server"` label. This repair checks that literal on the raw function body.
-- Source review found a related behavior defect: `start_vpn_server_locked()` returned success when VPN Server was disabled without ensuring an already-running listener was stopped. It now calls `vpn_server_stop_with_shared_restore_locked("after disabled VPN start")`, preserving shared xl2tpd clients and propagating stop failure under the existing lifecycle lock.
-- The checker now requires disabled-start cleanup after the checked enable read and before AP-mode handling, alongside the pre-existing runtime authorization and AP-mode gates.
+- Runtime VPN listener containment is the active module. The production fix now stops stale VPN Server listener state when the checked enable flag is false, using the already-held lifecycle lock and shared-xl2tpd restoration path.
+- Exact-head VPN server lifecycle run `51819445335` on `5743b564a259640cb1bd8a48b4c8c56647ec8dac`: PASS. Exact-head AI handoff `51819445320`: PASS.
+- Exact-head Firewall Startup run `51819445412` failed at the new source checker line 92. Its raw-string assertion assumed the C call and quoted phase text were contiguous; the actual source wraps the phase literal onto the next line. This checker-only correction compares the normalized call in the whitespace-compacted code body. The service-name label remains verified against the raw body to preserve spaces inside C string literals.
+- Exact-head Process inventory/lifecycle run `51819445274` and XY-C1 Firmware `51819445282` were IN_PROGRESS at the last poll. Process main-inventory companion `51819445220` was also in progress.
+- Next exact-SHA Actions must confirm Firewall Startup and process suites. No local checkout/toolchain is available; do not claim local test execution.
 
 ## Completed source slice
 
@@ -29,17 +29,15 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- Base SHA `f50e81f23324f77ef2a29b19c4602b6065097c8d`: VPN lifecycle run `51819003391` FAIL only at the stale AP-mode lock-order expectation; Firewall Startup run `51819003516` FAIL only at the checker string-literal whitespace mismatch. Earlier steps in both jobs, including GNU89 policy/test binaries, passed.
-- This repair adds disabled-listener cleanup and source-contract corrections. No local checkout/compiler is available; local test execution is NOT RUN. Exact-head Actions must validate the updated code and contracts.
-- On `f50e81f23324f77ef2a29b19c4602b6065097c8d`, Process inventory/lifecycle run `51819003508` PASS. XY-C1 Firmware run `51819003598` was IN_PROGRESS; NVRAM transaction boundary run `51819003664` was IN_PROGRESS. Those results are specific to `f50e81f23324f77ef2a29b19c4602b6065097c8d`, not this repair.
-- Firmware L3 and physical-router L4 remain NOT VERIFIED. L3 requires Build, TRX verification and artifact upload on one exact production SHA; L4 requires an actual device test.
+- SHA `5743b564a259640cb1bd8a48b4c8c56647ec8dac`: VPN Server lifecycle `51819445335` PASS; AI handoff `51819445320` PASS; Firewall Startup `51819445412` FAIL only at the new disabled-start checker assertion's line-wrap mismatch. The new checker correction is committed separately for exact-head rerun.
+- Process inventory/lifecycle `51819445274`, Process inventory companion `51819445220`, and XY-C1 `51819445282` were IN_PROGRESS at last poll.
+- No local checkout/compiler; local tests are NOT RUN. Firmware L3 remains NOT VERIFIED until Build, TRX verification and artifact upload all pass on one exact production-source SHA; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head push Actions for THIS COMMIT. Verify VPN Server lifecycle, Firewall Startup and Process inventory/lifecycle; diagnose the first failed step from its job log rather than weakening the contract.
-2. Confirm the disabled-start source contract executes, and the GNU89 policy regression plus remote listener revocation contract pass.
-3. Query prior XY-C1 run `51819003598` on `f50e81f23324f77ef2a29b19c4602b6065097c8d` and inspect Build/TRX/artifact. Do not claim L3 unless all three pass on the same production-source SHA.
-4. When this VPN gate is green, resume a distinct highest-priority P1 roadmap issue; keep L4 NOT VERIFIED and never touch the protected backup.
+1. Fetch live `main` and inspect the exact-head Firewall Startup rerun for THIS checker correction; fix any next real failure without weakening production contracts.
+2. Confirm Process inventory/lifecycle `51819445274`, Process inventory companion `51819445220`, and XY-C1 `51819445282` final states on base `5743b564a259640cb1bd8a48b4c8c56647ec8dac`. Check XY Build/TRX/artifact as a same-SHA gate.
+3. Once VPN/Firewall gates are green, resume a distinct P1 module from the roadmap. Keep L3/L4 claims bounded to their evidence and never touch the protected backup.
 
 ## Stop conditions
 
