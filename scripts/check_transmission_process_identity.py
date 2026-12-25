@@ -227,7 +227,7 @@ _process_check = _torrent_start.index("process_state=is_torrent_run();")
 assert _support_check < _no_binary < _process_check
 assert "startupskippedbecauseprocessidentityisunknown" in _torrent_start
 assert workflow.count('"trunk/user/rc/src/services_stor.c"') == 2
-assert "func_status()" in source and 'status)\n\tfunc_status\n\t;;' in source
+assert "func_status()" in source and 'status)\n\tfunc_status\n\ttransmission_lifecycle_action_status=$?\n\t;;' in source
 assert "func_status || fail" in test
 assert 'if func_status > "$TMP_DIR/spoof-status.out"' in test
 assert 'if func_status > "$TMP_DIR/unreadable-config-status.out"' in test

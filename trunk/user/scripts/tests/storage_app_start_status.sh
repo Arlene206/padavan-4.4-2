@@ -49,6 +49,7 @@ sed -e 's|if ! aria_require_storage_root; then|if false; then|' \
     -e 's|if ! aria_pin_start_directories; then|if ! aria_test_storage_pin; then|' \
     -e "s|/sbin/storage_tree_permissions|$STUB_DIR/storage_tree_permissions|g" \
     -e "s|/sbin/storage_file|$STUB_DIR/storage_file|g" \
+    -e "s|/sbin/optware_lifecycle_lock.sh|$STUB_DIR/optware_lifecycle_lock.sh|g" \
     -e "s|/etc/storage/https/server.crt|$ARIA_TLS_CERT_FIXTURE|g" \
     -e "s|/etc/storage/https/server.key|$ARIA_TLS_KEY_FIXTURE|g" \
     "$ARIA_SRC" > "$ARIA_START_STATUS_SOURCE"
@@ -89,10 +90,30 @@ render_transmission_launcher()
 	    -e "s|DIR_LINK=\"/mnt/transmission\"|DIR_LINK=\"$transmission_link_root\"|" \
 	    -e "s|/sbin/storage_tree_permissions|$STUB_DIR/storage_tree_permissions|g" \
 	    -e "s|/sbin/storage_file|$STUB_DIR/storage_file|g" \
+    -e "s|/sbin/optware_lifecycle_lock.sh|$STUB_DIR/optware_lifecycle_lock.sh|g" \
     -e "s|^    transmission_media_root=.*|    transmission_media_root=\"\${1:-$transmission_media_root}\"|" \
 	    "$TRANSMISSION_SRC" > "$transmission_output"
 }
 mkdir -p "$STUB_DIR" "$TMP_DIR/aria/config" "$TMP_DIR/Downloads"
+# This integration fixture covers daemon setup/readiness, while lock arbitration
+# is covered separately by optware_lifecycle_lock.sh. Supply the controller's
+# fd-9 contract so generated launcher copies run outside the router root.
+cat > "$STUB_DIR/optware_lifecycle_lock.sh" <<'OPTWARE_LOCK_TEST_STUB'
+optware_lifecycle_lock_enter_service()
+{
+	[ "$#" -eq 1 ] || return 1
+	exec 9>>"${STORAGE_TEST_OPTWARE_LOCK_FILE:?}" || return 1
+	optware_lifecycle_service_lock_owned=1
+	return 0
+}
+optware_lifecycle_lock_leave_service()
+{
+	[ "${optware_lifecycle_service_lock_owned:-0}" -eq 1 ] || return 1
+	exec 9>&-
+	optware_lifecycle_service_lock_owned=0
+	return 0
+}
+OPTWARE_LOCK_TEST_STUB
 /bin/chmod 755 "$TMP_DIR/Downloads"
 "${CC:-cc}" -std=gnu89 -Wall -Wextra -Werror \
     -I "$ROOT_DIR/trunk/user/rc/src" \
@@ -656,10 +677,10 @@ run_launcher()
 	LAST_LAUNCH_STATE_DIR=$launch_state_dir
 	LAST_LAUNCH_OUTPUT=$output_file
 	if [ -n "${BUSYBOX_BIN:-}" ]; then
-		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_CONFIG_FD_TARGET_FILE="$config_fd_target_file" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHMOD_NOOP="$chmod_noop" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" STORAGE_TEST_HTTP_PROTO="$http_proto" STORAGE_TEST_VALIDATE_FAIL_PATH="$tree_validate_fail_path" CONFIG_TMP="$inherited_config_tmp" \
+		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_CONFIG_FD_TARGET_FILE="$config_fd_target_file" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHMOD_NOOP="$chmod_noop" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" STORAGE_TEST_HTTP_PROTO="$http_proto" STORAGE_TEST_VALIDATE_FAIL_PATH="$tree_validate_fail_path" STORAGE_TEST_OPTWARE_LOCK_FILE="$TMP_DIR/optware-lifecycle-test.lock" CONFIG_TMP="$inherited_config_tmp" \
 "$BUSYBOX_BIN" ash -x "$launcher" start >"$output_file" 2>&1
 	else
-		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_CONFIG_FD_TARGET_FILE="$config_fd_target_file" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHMOD_NOOP="$chmod_noop" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" STORAGE_TEST_HTTP_PROTO="$http_proto" STORAGE_TEST_VALIDATE_FAIL_PATH="$tree_validate_fail_path" CONFIG_TMP="$inherited_config_tmp" \
+		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_CONFIG_FD_TARGET_FILE="$config_fd_target_file" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHMOD_NOOP="$chmod_noop" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" STORAGE_TEST_HTTP_PROTO="$http_proto" STORAGE_TEST_VALIDATE_FAIL_PATH="$tree_validate_fail_path" STORAGE_TEST_OPTWARE_LOCK_FILE="$TMP_DIR/optware-lifecycle-test.lock" CONFIG_TMP="$inherited_config_tmp" \
 sh "$launcher" start >"$output_file" 2>&1
 	fi
 }
