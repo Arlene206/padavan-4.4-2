@@ -4230,10 +4230,14 @@ jobs:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
           snapshot_writer = function_body(firewall, "firewall_snapshot_core_table(")
+          snapshot_policy = Path("trunk/user/rc/src/firewall_snapshot_file.h").read_text()
           writer_command = 'status = doSystem("%s-save -t %s >&%d", family, table, fd);'
-          assert "fd = mkstemp(path);" in snapshot_writer
-          assert "fcntl(fd, F_GETFD, 0)" in snapshot_writer
-          assert "fcntl(fd, F_SETFD, fd_flags & ~FD_CLOEXEC)" in snapshot_writer
+          assert "fd = firewall_snapshot_create_fd(path, path_size);" in snapshot_writer
+          assert "firewall_snapshot_prepare_writer_fd(fd)" in snapshot_writer
+          assert "return mkstemp(path);" in snapshot_policy
+          assert "fd, F_GETFD, 0, fcntl_fn, context" in snapshot_policy
+          assert "fd, F_SETFD, flags & ~FD_CLOEXEC, fcntl_fn, context" in snapshot_policy
+          assert snapshot_policy.count("rc_io_retry_on_eintr(saved_errno, &interruptions)") == 2
           assert writer_command in snapshot_writer
           writer_position = snapshot_writer.index(writer_command)
           close_position = snapshot_writer.index("close_status = close(fd);", writer_position)
