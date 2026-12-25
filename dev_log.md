@@ -1,3 +1,9 @@
+## 2026-12-25 — Ignore C comments when checking the disabled FRP branch
+
+- Exact XY-C1 run `51805459265` on `e621c4ecf9801c59b4ec9187835189cb2590336d` reached `Verify firmware update notification status propagation` and failed at checker line 349. The disabled `APP_FRP` branch correctly returns 0 and contains no call to `start_frp()`; the checker matched the harmless explanatory C comment “this image has no start_frp() symbol” as if it were executable code.
+- Updated the source contract to remove C block/line comments before searching for a disabled-branch function call, while still requiring an executable `return 0;` and rejecting any actual `start_frp(` call. This is a false-positive in the regression checker; production source is unchanged.
+- On the same SHA, FRP lifecycle `51805459232`, AI handoff `51805458992`, and Process inventory `51805458970` passed. The Process lifecycle aggregate `51805458962` remained in progress at last inspection with no failed steps. XY-C1 Build/TRX/artifact had not started because its pre-build checker failed; this new exact-head run must clear the checker before linking can validate the optional-symbol fix.
+
 ## 2026-12-25 — Guard firmware rollback FRP launcher for builds without APP_FRP
 
 - XY-C1 firmware run `51804368116` on `d3e346eef8be6ba6c40c7e68c4100389c18397cc` passed all pre-build checks and compiled third-party dependencies, then failed linking `rc`: `rc.c:(.text.firmware_update_restore_background_services+0x420): undefined reference to start_frp` (and a second reference). `rc.h` declares `start_frp()` only under `#if defined(APP_FRP)`, but the newly added firmware rollback adapter referenced it unconditionally; XY-C1 has FRP disabled.
