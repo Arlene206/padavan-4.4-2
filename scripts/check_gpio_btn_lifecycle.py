@@ -186,7 +186,7 @@ for marker in (
     "test_unknown_inventory_fails_closed",
     "test_startup_wait_status_preserves_interruption",
     "PROCESS_PRESENCE_UNKNOWN",
-    "GPIO button daemon startup postcondition policy: PASS",
+    "GPIO button daemon startup and signal setup fail-closed policies: PASS",
 ):
     assert marker in test, marker
 
