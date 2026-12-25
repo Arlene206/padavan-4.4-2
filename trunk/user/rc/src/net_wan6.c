@@ -539,42 +539,57 @@ wan6_read_nvram_match_status(const char *param_name, const char *expected,
 	return rc_wan_nvram_match_status(0, value, expected, matches);
 }
 
+static int
+wan6_read_service_flag_snapshot(
+	int flag_service_type, const char *flag_name,
+	struct wan6_service_flag_snapshot *snapshot)
+{
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+	struct nvram_transaction transaction;
+
+	return wan6_service_flag_snapshot_read_with(
+		service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		IPV6_DISABLED, IPV6_NATIVE_STATIC, flag_service_type,
+		flag_name, "0", wan6_snapshot_transaction_begin,
+		wan6_snapshot_transaction_get, wan6_snapshot_transaction_end,
+		&transaction, snapshot);
+}
+
 int
 is_wan_addr6_static_status(int *is_static)
 {
-	int ipv6_type, status, sixrd_dhcp_status = 0, sixrd_is_manual = 0;
+	struct wan6_service_flag_snapshot snapshot;
+	int status;
 
 	if (!is_static)
 		return EINVAL;
 	*is_static = -1;
-	status = get_ipv6_type_status(&ipv6_type);
-	if (status == 0 && ipv6_type == IPV6_6RD)
-		sixrd_dhcp_status = wan6_read_nvram_match_status(
-			"ip6_6rd_dhcp", "0", &sixrd_is_manual);
-
+	status = wan6_read_service_flag_snapshot(
+		IPV6_6RD, "ip6_6rd_dhcp", &snapshot);
 	return wan_ipv6_service_addr_static_status(
-		status, ipv6_type, IPV6_DISABLED, IPV6_NATIVE_STATIC,
+		status, snapshot.ipv6_type, IPV6_DISABLED, IPV6_NATIVE_STATIC,
 		IPV6_NATIVE_DHCP6, IPV6_6IN4, IPV6_6TO4, IPV6_6RD,
-		sixrd_dhcp_status, sixrd_is_manual, is_static);
+		status, snapshot.flag_matches, is_static);
 }
 
 int
 is_wan_dns6_static_status(int *is_static)
 {
-	int ipv6_type, status, dns_auto_status = 0, dns_auto_is_manual = 0;
+	struct wan6_service_flag_snapshot snapshot;
+	int status;
 
 	if (!is_static)
 		return EINVAL;
 	*is_static = -1;
-	status = get_ipv6_type_status(&ipv6_type);
-	if (status == 0 && ipv6_type == IPV6_NATIVE_DHCP6)
-		dns_auto_status = wan6_read_nvram_match_status(
-			"ip6_dns_auto", "0", &dns_auto_is_manual);
-
+	status = wan6_read_service_flag_snapshot(
+		IPV6_NATIVE_DHCP6, "ip6_dns_auto", &snapshot);
 	return wan_ipv6_service_dns_static_status(
-		status, ipv6_type, IPV6_DISABLED, IPV6_NATIVE_STATIC,
+		status, snapshot.ipv6_type, IPV6_DISABLED, IPV6_NATIVE_STATIC,
 		IPV6_NATIVE_DHCP6, IPV6_6IN4, IPV6_6TO4, IPV6_6RD,
-		dns_auto_status, dns_auto_is_manual, is_static);
+		status, snapshot.flag_matches, is_static);
 }
 
 int

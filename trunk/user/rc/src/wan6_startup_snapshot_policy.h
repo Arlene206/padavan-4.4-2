@@ -263,4 +263,79 @@ close_transaction:
 		memset(snapshot, 0, sizeof(*snapshot));
 	return status;
 }
+
+struct wan6_service_flag_snapshot {
+	int ipv6_type;
+	int flag_matches;
+};
+
+/*
+ * Read a mode-specific flag with its IPv6 selector under one NVRAM lock.
+ * A caller must not combine an earlier service-type read with a later flag
+ * read: a UI update between those operations can classify the wrong mode.
+ */
+static inline int
+wan6_service_flag_snapshot_read_with(
+	const char *const *service_names, unsigned int service_count,
+	int disabled_type, int first_enabled_type, int flag_service_type,
+	const char *flag_name, const char *flag_expected,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context,
+	struct wan6_service_flag_snapshot *snapshot)
+{
+	struct wan6_service_flag_snapshot candidate;
+	char *service_value = NULL;
+	char flag_value[WAN6_STARTUP_VALUE_SIZE];
+	int api_result, saved_errno, status, end_status;
+
+	if (!snapshot)
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+	snapshot->ipv6_type = disabled_type;
+	memset(&candidate, 0, sizeof(candidate));
+	candidate.ipv6_type = disabled_type;
+
+	if (!service_names || service_count == 0 || !flag_name ||
+	    !flag_name[0] || !flag_expected || !begin_transaction ||
+	    !get_value || !end_transaction)
+		return EINVAL;
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	errno = 0;
+	api_result = get_value(context, "ip6_service", &service_value);
+	saved_errno = errno;
+	status = ipv6_service_type_parse_status(
+		api_result, saved_errno, service_value, service_names, service_count,
+		disabled_type, first_enabled_type, &candidate.ipv6_type);
+	if (status == 0 && candidate.ipv6_type == flag_service_type) {
+		status = wan6_startup_snapshot_read_value(
+			get_value, context, flag_name, flag_value, sizeof(flag_value));
+		if (status == 0)
+			status = rc_wan_nvram_match_status(
+				0, flag_value, flag_expected, &candidate.flag_matches);
+	}
+
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+
+	if (status == 0)
+		*snapshot = candidate;
+	else {
+		memset(snapshot, 0, sizeof(*snapshot));
+		snapshot->ipv6_type = disabled_type;
+	}
+	return status;
+}
+
 #endif

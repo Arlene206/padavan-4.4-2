@@ -38,6 +38,12 @@ static const struct entry p6to4[] = {
 	{"wan1_gateway","198.51.100.1"},{"ip6_6to4_relay","192.0.2.30"},
 	{"ip6_sit_mtu","1480"},{"ip6_sit_ttl","67"}
 };
+static const struct entry p6rd_flag[] = {
+	{"ip6_service","6rd"},{"ip6_6rd_dhcp","0"}
+};
+static const struct entry pdhcp_dns_flag[] = {
+	{"ip6_service","dhcp6"},{"ip6_dns_auto","0"}
+};
 static const struct entry pdisabled[] = {{"ip6_service","unknown"}};
 
 struct fake {
@@ -57,6 +63,8 @@ profile(struct fake *f, const struct entry **items, unsigned int *count)
 	case 4: *items=p6to4; *count=sizeof(p6to4)/sizeof(p6to4[0]); break;
 	case 6: *items=pdhcp_invalid; *count=sizeof(pdhcp_invalid)/sizeof(pdhcp_invalid[0]); break;
 	case 7: *items=pdhcp_missing; *count=sizeof(pdhcp_missing)/sizeof(pdhcp_missing[0]); break;
+	case 8: *items=p6rd_flag; *count=sizeof(p6rd_flag)/sizeof(p6rd_flag[0]); break;
+	case 9: *items=pdhcp_dns_flag; *count=sizeof(pdhcp_dns_flag)/sizeof(pdhcp_dns_flag[0]); break;
 	default: *items=pdisabled; *count=sizeof(pdisabled)/sizeof(pdisabled[0]); break;
 	}
 }
@@ -97,6 +105,73 @@ read_snapshot(struct fake *f,struct wan6_startup_snapshot *s)
 		1,names,5,V6_DISABLED,V6_STATIC,V6_STATIC,V6_DHCP6,
 		V6_6IN4,V6_6TO4,V6_6RD,begin,get,end,f,s);
 }
+static int
+read_service_flag_snapshot(struct fake *f, int flag_service_type,
+			   const char *flag_name,
+			   struct wan6_service_flag_snapshot *snapshot)
+{
+	static const char *const names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+	return wan6_service_flag_snapshot_read_with(
+		names, sizeof(names) / sizeof(names[0]),
+		V6_DISABLED, V6_STATIC, flag_service_type,
+		flag_name, "0", begin, get, end, f, snapshot);
+}
+
+static void
+test_service_flag_snapshot_keeps_mode_and_flag_from_one_generation(void)
+{
+	struct fake f;
+	struct wan6_service_flag_snapshot snapshot;
+
+	memset(&f, 0, sizeof(f));
+	f.active = 8;
+	f.flip = 1;
+	f.next = 1;
+	assert(read_service_flag_snapshot(
+		&f, V6_6RD, "ip6_6rd_dhcp", &snapshot) == 0);
+	assert(f.active == 1 && f.locked == 8);
+	assert(f.begins == 1 && f.ends == 1 && f.gets == 2 && f.outside == 0);
+	assert(snapshot.ipv6_type == V6_6RD && snapshot.flag_matches == 1);
+
+	memset(&f, 0, sizeof(f));
+	f.active = 9;
+	f.flip = 1;
+	f.next = 1;
+	assert(read_service_flag_snapshot(
+		&f, V6_DHCP6, "ip6_dns_auto", &snapshot) == 0);
+	assert(f.active == 1 && f.locked == 9);
+	assert(f.begins == 1 && f.ends == 1 && f.gets == 2 && f.outside == 0);
+	assert(snapshot.ipv6_type == V6_DHCP6 && snapshot.flag_matches == 1);
+
+	memset(&f, 0, sizeof(f));
+	f.active = 1;
+	assert(read_service_flag_snapshot(
+		&f, V6_DHCP6, "ip6_dns_auto", &snapshot) == 0);
+	assert(f.gets == 1 && f.ends == 1);
+	assert(snapshot.ipv6_type == V6_STATIC && snapshot.flag_matches == 0);
+
+	memset(&f, 0, sizeof(f));
+	f.active = 9;
+	f.fail_key = "ip6_dns_auto";
+	f.fail_errno = EACCES;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_service_flag_snapshot(
+		&f, V6_DHCP6, "ip6_dns_auto", &snapshot) == EACCES);
+	assert(f.ends == 1 && snapshot.ipv6_type == V6_DISABLED);
+	assert(snapshot.flag_matches == 0);
+
+	memset(&f, 0, sizeof(f));
+	f.active = 9;
+	f.fail_end = 1;
+	memset(&snapshot, 0x5a, sizeof(snapshot));
+	assert(read_service_flag_snapshot(
+		&f, V6_DHCP6, "ip6_dns_auto", &snapshot) == EIO);
+	assert(f.ends == 1 && snapshot.ipv6_type == V6_DISABLED);
+	assert(snapshot.flag_matches == 0);
+}
+
 static void
 test_6rd_snapshot_is_coherent_across_generation_change(void)
 {
@@ -188,6 +263,7 @@ test_read_or_close_failure_invalidates_every_field(void)
 int
 main(void)
 {
+	test_service_flag_snapshot_keeps_mode_and_flag_from_one_generation();
 	test_6rd_snapshot_is_coherent_across_generation_change();
 	test_native_static_address_pair_is_snapshotted_atomically();
 	test_dhcp_flags_share_service_transaction();

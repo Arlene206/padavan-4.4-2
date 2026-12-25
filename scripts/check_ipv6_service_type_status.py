@@ -49,6 +49,11 @@ ipv6_boot_test = (ROOT / "trunk/user/rc/src/tests/ipv6_boot_policy.c").read_text
 wan6 = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
 wan6_snapshot_policy = (ROOT / "trunk/user/rc/src/wan6_startup_snapshot_policy.h").read_text()
 wan6_snapshot_test = (ROOT / "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c").read_text()
+wan6_service_flag_reader = function_body(
+    wan6, "static int" + chr(10) + "wan6_read_service_flag_snapshot("
+)
+wan6_addr_static = function_body(wan6, "int is_wan_addr6_static_status(")
+wan6_dns_static = function_body(wan6, "int is_wan_dns6_static_status(")
 wan6_callback_policy = (ROOT / "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h").read_text()
 wan6_callback_test = (ROOT / "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c").read_text()
 rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
@@ -62,6 +67,21 @@ net_ppp = (ROOT / "trunk/user/rc/src/net_ppp.c").read_text()
 ppp_policy = (ROOT / "trunk/user/rc/src/ppp_wan_option_policy.h").read_text()
 ppp_policy_test = (ROOT / "trunk/user/rc/src/tests/ppp_wan_option_policy.c").read_text()
 openvpn = (ROOT / "trunk/user/rc/src/vpn_openvpn.c").read_text()
+
+
+assert "wan6_service_flag_snapshot_read_with(" in wan6_service_flag_reader
+assert "wan6_snapshot_transaction_begin" in wan6_service_flag_reader
+assert "wan6_snapshot_transaction_get" in wan6_service_flag_reader
+assert "wan6_snapshot_transaction_end" in wan6_service_flag_reader
+assert "wan6_read_service_flag_snapshot(" in wan6_addr_static
+assert 'IPV6_6RD, "ip6_6rd_dhcp"' in wan6_addr_static
+assert "wan6_read_service_flag_snapshot(" in wan6_dns_static
+assert 'IPV6_NATIVE_DHCP6, "ip6_dns_auto"' in wan6_dns_static
+assert "get_ipv6_type_status(" not in wan6_addr_static
+assert "get_ipv6_type_status(" not in wan6_dns_static
+assert "wan6_read_nvram_match_status(" not in wan6_addr_static
+assert "wan6_read_nvram_match_status(" not in wan6_dns_static
+assert "test_service_flag_snapshot_keeps_mode_and_flag_from_one_generation" in wan6_snapshot_test
 
 reader = function_body(netutils, "int get_ipv6_type_status(")
 assert 'nvram_get_checked("ip6_service", &service_value)' in reader
