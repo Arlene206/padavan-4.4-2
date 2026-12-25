@@ -48,6 +48,7 @@
 #include "modem_wan_start_policy.h"
 #include "usb_hotplug_event_policy.h"
 #include "process_inventory.h"
+#include "detached_daemon_start_policy.h"
 #include "service_wait_policy.h"
 #include "rc_child_signal_reset_policy.h"
 #include "rc_io_retry_policy.h"
@@ -425,20 +426,48 @@ stop_ftp_locked(int *final_presence)
 	return 0;
 }
 
+static int
+ftp_rollback_stop(void *context)
+{
+	(void)context;
+	return stop_ftp_locked(NULL);
+}
+
+static enum process_presence
+ftp_rollback_scan(void *context, int *scan_error)
+{
+	struct process_snapshot snapshot;
+	enum process_presence presence;
+
+	(void)context;
+	memset(&snapshot, 0, sizeof(snapshot));
+	presence = process_inventory_scan("vsftpd", &snapshot);
+	if (scan_error)
+		*scan_error = snapshot.error;
+	process_snapshot_release(&snapshot);
+	return presence;
+}
+
+static int
+ftp_rollback_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
 /* Only a fresh failed start is eligible for rollback; RUNNING was
  * rejected before launch and existing daemons are never torn down here. */
 static void
 ftp_rollback_failed_start(int start_errno, const char *operation)
 {
-	int stop_status;
-	int scan_error;
-	struct process_snapshot snapshot;
-	enum process_presence presence;
+	int stop_status = 0;
+	int scan_error = 0;
+	enum process_presence presence = PROCESS_PRESENCE_UNKNOWN;
 
-	memset(&snapshot, 0, sizeof(snapshot));
-	stop_status = stop_ftp_locked(NULL);
-	presence = process_inventory_scan("vsftpd", &snapshot);
-	scan_error = snapshot.error;
+	(void)detached_daemon_start_rollback_with_grace_ops(
+		-1, start_errno, ftp_rollback_stop, ftp_rollback_scan,
+		ftp_rollback_wait, NULL, 1U, 3U, &stop_status, &presence,
+		&scan_error);
 	if (ftp_failed_start_may_leave_daemon(presence)) {
 		logmessage("FTP server",
 			   "vsftpd may remain active after failed %s (rollback_status=%d, state=%d, scan_error=%d)",
@@ -448,7 +477,6 @@ ftp_rollback_failed_start(int start_errno, const char *operation)
 			   "vsftpd is absent after failed %s rollback but stop reported status=%d",
 			   operation, stop_status);
 	}
-	process_snapshot_release(&snapshot);
 	errno = start_errno > 0 ? start_errno : EIO;
 }
 

@@ -1,3 +1,10 @@
+## 2026-12-25 — Add a daemonization grace window to FTP startup rollback
+
+- Confirmed a second caller-backed race in `ftp_rollback_failed_start()`: a single `stop_ftp_locked(NULL)` plus immediate `process_inventory_scan("vsftpd")` can report ABSENT just before a delayed detached child appears.
+- Replaced the one-shot cleanup with `detached_daemon_start_rollback_with_grace_ops()`, using the existing FTP lock-aware stop callback, full process-inventory scan with snapshot cleanup, and one-second grace wait for three passes. Late children trigger another targeted FTP stop; UNKNOWN inventory and wait errors remain fail-closed. The launch failure errno remains the returned errno.
+- Extended `vsftpd-stability.yml` path filters for the shared rollback policy and its C regression, added the GNU89 `-Werror` ASan/UBSan regression executable, and updated the embedded source contract to verify the FTP callback wiring and grace bounds.
+- Parent main SHA: `2f3583686535143c63b7e32fe77d127c40913828`. Source/workflow/handoff/dev-log changes are committed as one atomic tree. The exact-SHA VSFTPD Actions result is pending until observed; no firmware L3 or physical-router L4 result is claimed.
+
 ## 2026-12-25 — Align the second MiniUPnP source checker with grace rollback
 
 - MiniUPnP config workflow #51856406541 on SHA 0de0f22 failed after all backend builds, C regressions and the embedded YAML Python integration contract passed. Its remaining failure was scripts/check_miniupnpd_lifecycle_lock.py:222, a separate source checker still requiring the removed one-shot rollback_status = stop_upnp_locked() and immediate process scan.
