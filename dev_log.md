@@ -1,3 +1,8 @@
+## 2026-12-25 — Fix firewall workflow notification signature escape
+
+- Firewall Startup Stability run `51797979656` on `9f69a6a3c94871f62b19472ee7301ea8c0ad8ecf` passed the corrected helper-owner assertion, then failed at inline Python line 20 with `IndexError`. The workflow split `rc.c` on the literal two-character sequence `\\n`, although the C function signature contains an actual newline between `void` and `handle_notifications`.
+- Changed the Python string escape to `\n` so the split matches the source signature and the existing per-notification branch checks can run. Earlier firewall C policy compilation and its unit regression passed on the failed run; the rest of that step was skipped after the source-contract exception.
+
 ## 2026-12-25 — Read AdGuardHome rollback gate from its service implementation
 
 - XY-C1 run `51797947692` on `b94c4d16871dde4004ee3b0a0f23fe741231c3a0` passed the new feature-guard/delegation checks, then failed because the expanded checker looked for `start_adguardhome()`'s NVRAM/firewall gate in `rc.c`; that implementation is in `services.c`, already loaded as `services_source`. The source call spans multiple lines, so the checker must normalize whitespace before asserting it.

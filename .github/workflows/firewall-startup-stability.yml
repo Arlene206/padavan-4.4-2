@@ -226,7 +226,7 @@ jobs:
           assert "firewall_startup_policy_protected_listener_runtime_refresh_allowed" in policy
           assert "protected_listeners_boot_mode_read_status" in services
 
-          notifications = router.split("void\\nhandle_notifications(void)", 1)[1]
+          notifications = router.split("void\nhandle_notifications(void)", 1)[1]
           netfilter = notifications.split(
               'else if (strcmp(entry->d_name, RCN_RESTART_NETFILTER) == 0)', 1
           )[1].split(
