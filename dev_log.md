@@ -1,3 +1,10 @@
+## 2026-12-25 — Validate APNs before interpolating them into modem AT commands
+
+- Traced `modem_apn` into five dynamic COMGT consumers: Generic, TD-SCDMA, T0, Sierra and NCM. The first three only bounded length; Sierra and NCM interpolated the value with no length or character checks. A quote or CR could break out of the quoted AT parameter and inject a modem command.
+- Added a 0–32 byte ASCII allowlist (`A-Z`, `a-z`, digits, dot and hyphen) before `AT+CGDCONT` or `AT^NDISDUP` in all five scripts. Generic/TD/T0 retain their existing non-empty requirement; Sierra/NCM retain their optional-empty behavior. All 226 nonempty ISP APN presets were verified compatible, max length 26.
+- Added matching APN UI feedback and extended the COMGT host/pseudo-modem regression to cover all five APN consumers, malicious CR input, the 32-byte bound and optional-empty compatibility. The workflow now watches Sierra/NCM source files.
+- Runtime Actions must confirm the exact pseudo-modem suite; no hardware test or firmware L3 claim is made here.
+
 ## 2026-12-25 — Correct the Rogers COMGT failure label
 
 - Exact-head COMGT run `51790582646` on `5a6e2d30d624dce41a668d3b4ab40f2183b6464a` compiled and passed the previous COMGT suites; the six-script pseudo-modem test exercised valid Generic/EVDO/TD/Verizon/Rogers dials, then failed on the malicious Rogers number with `Label "dialerror" not found`.

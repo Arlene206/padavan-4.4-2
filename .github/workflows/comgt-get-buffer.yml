@@ -16,6 +16,8 @@ on:
       - "trunk/user/comgt-0.32/comgt_sleep_policy.h"
       - "trunk/user/comgt-0.32/comgt_integer_policy.h"
       - "trunk/user/comgt-0.32/scripts/devices/Generic_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/Sierra_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/NCM_conn.scr"
       - "trunk/user/comgt-0.32/scripts/devices/EVDO_conn.scr"
       - "trunk/user/comgt-0.32/scripts/devices/td_conn.scr"
       - "trunk/user/comgt-0.32/scripts/devices/verizon_conn.scr"
@@ -39,6 +41,8 @@ on:
       - "trunk/user/comgt-0.32/comgt_sleep_policy.h"
       - "trunk/user/comgt-0.32/comgt_integer_policy.h"
       - "trunk/user/comgt-0.32/scripts/devices/Generic_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/Sierra_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/NCM_conn.scr"
       - "trunk/user/comgt-0.32/scripts/devices/EVDO_conn.scr"
       - "trunk/user/comgt-0.32/scripts/devices/td_conn.scr"
       - "trunk/user/comgt-0.32/scripts/devices/verizon_conn.scr"
@@ -96,10 +100,10 @@ jobs:
             UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/comgt-integer-policy"
       - name: Run bounded modem GET response regression
         run: sh trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh
-      - name: Build COMGT for modem dial-number pseudo-modem regression
+      - name: Build COMGT for modem AT-parameter pseudo-modem regression
         run: |
           cc -std=gnu89 -D_GNU_SOURCE -I trunk/user/comgt-0.32 \
             trunk/user/comgt-0.32/comgt.c \
             -o "$RUNNER_TEMP/comgt-dial-number"
-      - name: Exercise modem dial-number consumers against a pseudo modem
+      - name: Exercise modem AT-parameter consumers against a pseudo modem
         run: python3 trunk/user/comgt-0.32/tests/comgt_dial_number_policy_test.py "$RUNNER_TEMP/comgt-dial-number"

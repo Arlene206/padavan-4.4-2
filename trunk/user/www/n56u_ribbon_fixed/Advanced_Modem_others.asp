@@ -245,6 +245,12 @@ function validForm(){
 		return false;
 	}
 
+	if (!/^[A-Za-z0-9.-]{0,32}$/.test(document.form.modem_apn.value)) {
+		alert("APN must be at most 32 characters and contain only letters, digits, dots or hyphens.");
+		document.form.modem_apn.focus();
+		return false;
+	}
+
 	if(!document.form.modem_dnsa[0].checked){
 		if(!validate_ipaddr_final(document.form.wan_dns1_x, 'wan_dns_x'))
 			return false;
