@@ -1,3 +1,10 @@
+## 2026-12-25 — Bound the failed-start rollback window for late IPTV daemons
+
+- Source commit `28c2ccbcff695d5b4022d714c815ae7444bd5034` adds a bounded grace loop to detached-daemon startup rollback and uses it for XUPnPD, UDPXY and IGMPproxy. A late process that appears after the first ABSENT scan is stopped through the existing process-identity lifecycle path; repeated UNKNOWN scans and wait errors remain fail-closed, and the original startup errno is preserved.
+- Added four deterministic GNU89 regression cases for a late child, stable absence, a child that resists cleanup, and UNKNOWN/interrupted waits. Exact branch SHA `49e5a8354841c75c226c9d525c17df1dfc7e77e9` compiled and ran the detached-daemon regression successfully under Werror/ASan/UBSan.
+- Exact branch SHA `2b691ba471eb4dfa45fad0340e0232416cabaec9` WAN route workflow `51730611084` PASS; process workflow `51730611100` exposed a stale source-check assertion still expecting the old helper. Follow-up `7a2f1476c5f1f7a297ee27db51ab1a0f132d43e8` updates that assertion; its exact Process/HTTPD/service-ESRCH runs were pending at this log checkpoint, while LLTD run `51731080049` PASS.
+- Exact source SHA `28c2ccbcff695d5b4022d714c815ae7444bd5034` passed WAN route, VPN, daemon-wait EINTR, watchdog, XUPnPD trusted storage, inventory, HTTPD, firewall, AP/router, DNSMasq, WAN DHCP and MiniUPnP publication checks. Its comprehensive Process run was cancelled by the checker-only follow-up push; its NVRAM and XY-C1 runs were pending. No firmware L3 or physical-router L4 is claimed.
+
 ## 2026-12-25 — Align XUPnPD HTTP-worker regression assertion with its fixture comment
 
 - Exact SHA `2b55e9ed80afd03c8e2d2b80ab0b06679332b046` XUPnPD run `51730205242`: C++ policy regression PASS; source checker next failed only because its test-comment marker did not match the regression's wording (`direct child forked by process_http()`). Adjusted the literal assertion to the exact fixture text; no production logic or test coverage changed. Exact-SHA rerun pending.

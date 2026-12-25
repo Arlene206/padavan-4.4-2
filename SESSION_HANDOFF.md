@@ -1,3 +1,45 @@
+# SESSION HANDOFF — 2026-12-25
+
+## Latest checkpoint — Guard late IPTV daemon children during failed-start rollback
+
+This section supersedes older repository-state and first-task sections below. Startup recovery for this work stream was already performed; do not repeat the repository-wide audit.
+
+## Current repository state
+
+- Source implementation commit: `28c2ccbcff695d5b4022d714c815ae7444bd5034`, atomically added on top of `71f1f2f8715a378430543eb16e671e4920cb2dbd`.
+- Checker follow-up: `7a2f1476c5f1f7a297ee27db51ab1a0f132d43e8`, parent `28c2ccbcff695d5b4022d714c815ae7444bd5034`. It fixes the integration checker to recognize the new rollback helper. This checkpoint is committed as a descendant of that source/checker head.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- The startup protocol, handoff log and main/backup recovery were completed earlier in this work stream. Do not repeat completed audits or modify the backup.
+
+## Active task
+
+A delayed detached child could appear after an initial failed-start rollback scan had already reported ABSENT. The old rollback path stopped once and scanned immediately; a child that became visible shortly afterward could escape cleanup.
+
+- `28c2ccbcff695d5b4022d714c815ae7444bd5034` adds `detached_daemon_start_rollback_with_grace_ops()` to `detached_daemon_start_policy.h`, uses it in `iptv_proxy_rollback_failed_start()`, and adds four regression cases. The bounded grace window performs up to three one-second waits/scans, re-stops a late RUNNING child, and keeps UNKNOWN or interrupted waits fail-closed while preserving the primary start errno.
+- The shared rollback caller covers XUPnPD, UDPXY and IGMPproxy. The commit is a single Git tree/commit containing the production source, policy tests, and source-contract updates; it was published with non-forced expected-SHA protection.
+- `7a2f1476c5f1f7a297ee27db51ab1a0f132d43e8` aligns `scripts/check_process_lifecycle_integration.py` with the new guarded helper after the previous checker still required the old call name.
+
+## Verification boundary
+
+- Exact branch SHA `49e5a8354841c75c226c9d525c17df1dfc7e77e9`: GNU89/Werror/ASan/UBSan detached-daemon rollback regression compiled and ran successfully; the workflow printed `Detached-daemon startup postcondition regression: PASS`. The first process workflow was later cancelled by the follow-up branch push, not treated as a full-suite pass.
+- Exact branch SHA `2b691ba471eb4dfa45fad0340e0232416cabaec9`: WAN route workflow `51730611084` completed SUCCESS (71 steps), including the corrected UDPXY source checker. Its process workflow `51730611100` completed with 151 successful steps and one stale checker failure at `Verify shared-library and RC integration boundaries`: `check_process_lifecycle_integration.py` still asserted the old `detached_daemon_start_rollback_with_ops()` call. The source/test compile and XUPnPD/UDPXY caller checks passed; the failure was in that checker assertion, corrected by `7a2f...`.
+- Exact main source SHA `28c2ccbcff695d5b4022d714c815ae7444bd5034`: WAN route `51730946196`, VPN lifecycle `51730946037`, network-daemon wait EINTR `51730945995`, watchdog `51730945906`, XUPnPD trusted storage `51730945870`, Process inventory `51730945873`, HTTPD `51730945852`, Firewall `51730945862`, AP/router `51730945853`, DNSMasq `51730945855`, WAN DHCP `51730945814`, and MiniUPnP config publication `51730945754` completed SUCCESS. Its comprehensive Process workflow `51730945886` was cancelled by the checker follow-up push before it could be treated as a complete result. NVRAM audit `51730945908` and XY-C1 firmware validation `51730946091` were still in progress at the last poll.
+- Exact main checker SHA `7a2f1476c5f1f7a297ee27db51ab1a0f132d43e8`: Process workflow `51731080030`, HTTPD `51731080002`, and service ESRCH race `51731080039` were in progress; LLTD lifecycle `51731080049` completed SUCCESS. These are the relevant exact-SHA runs to poll next.
+- Do not claim firmware L3 unless the exact production SHA's XY-C1 Build, TRX verification and artifact upload all pass. No physical-router L4 test was performed.
+
+## Exact first action for the next GPT
+
+1. Poll exact main SHA `7a2f1476c5f1f7a297ee27db51ab1a0f132d43e8`, especially Process run `51731080030`; verify the updated integration checker passes. Also inspect HTTPD `51731080002` and service ESRCH `51731080039`.
+2. Poll the production SHA `28c2ccbcff695d5b4022d714c815ae7444bd5034` NVRAM run `51730945908` and XY-C1 run `51730946091`. Do not infer firmware L3 from an in-progress or host-only result.
+3. After those independent checks, continue a distinct caller-backed P1 lifecycle or network/router-state defect. Do not re-audit the XUPnPD late-child rollback, XUPnPD PID generation, or the already-green WAN route/UDPXY checker.
+4. At the next session boundary, inspect live main and the frozen backup once before writing. Preserve non-forced expected-SHA updates and atomic source commits.
+
+## Mandatory handoff checkpoint
+
+Every session MUST inspect the live repository state, exact main/backup refs, relevant exact-head Actions, and this handoff's accuracy before ending. The checkpoint is mandatory; a document edit is conditional. Do not create a no-op commit when the facts and first action remain accurate.
+
+---
+
 ## 2026-12-24 session checkpoint
 
 - Main at checkpoint creation: `d2c6f2ff6fd4230f88dbb6ff9c7052ecee9fb0c4`.
