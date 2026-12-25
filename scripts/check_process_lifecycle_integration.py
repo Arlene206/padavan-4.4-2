@@ -4597,3 +4597,27 @@ assert 'ln -s "$config_fd_target" "$STORAGE_TEST_PROC_ROOT/123/fd/$config_fd_num
 assert 'storage_test_realpath "$transmission_proc_config_fd"' in storage_app_start_status_test
 assert storage_app_start_status_test.count("printf '%s" + chr(92) + "000'") == 2
 assert ("printf '%s" + chr(92) * 2 + "000'") not in storage_app_start_status_test
+
+/* Keep the static listener-revocation declaration before its first call.
+ * Otherwise old GNU C rules create an implicit external declaration, which
+ * conflicts with the later static definition and breaks target compilation.
+ */
+protected_listener_stop_prototype = (
+    "static int services_stop_protected_listeners_on_revoke(int allow_listeners);"
+)
+protected_listener_refresh_signature = (
+    "services_refresh_protected_listeners_runtime_policy("
+)
+protected_listener_stop_call = (
+    "stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);"
+)
+prototype_offset = services_stop_source.find(protected_listener_stop_prototype)
+refresh_offset = services_stop_source.find(protected_listener_refresh_signature)
+first_call_offset = services_stop_source.find(protected_listener_stop_call)
+assert prototype_offset >= 0 and prototype_offset < refresh_offset < first_call_offset, (
+    "protected-listener revoke helper must be statically declared before runtime refresh"
+)
+assert services_stop_source.count(protected_listener_stop_prototype) == 1, (
+    "protected-listener revoke helper must have exactly one forward declaration"
+)
+print("RC protected-listener revoke helper declaration precedes first use: PASS")

@@ -80,6 +80,8 @@ services_set_protected_listeners_boot_policy(int mode_read_status,
 			mode_read_status, is_ap_mode, firewall_startup_status);
 }
 
+static int services_stop_protected_listeners_on_revoke(int allow_listeners);
+
 int
 services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 						    int is_ap_mode,
@@ -142,7 +144,6 @@ services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)
 }
 
 static int optional_daemon_start_status(const char *service_name, const char *process_name);
-static int services_stop_protected_listeners_on_revoke(int allow_listeners);
 static int service_enabled_mode_status(const char *service_name, const char *nvram_key, int *enabled);
 static int stop_httpd_locked(void);
 static int optional_daemon_stop_status(const char *service_name, const char *process_name, int command_status);

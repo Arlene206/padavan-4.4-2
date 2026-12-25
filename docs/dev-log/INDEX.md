@@ -1,3 +1,10 @@
+## 2026-12-25 rolling-window rotation — part-082
+
+- [part-082.md](2026/12/part-082.md) — 101 complete records preserved verbatim in chronological order, from **2026-12-24 — Update HTTPD security workflow for shared IPv6 boot snapshot** through **2026-12-25 — Isolate normal PPPoE peer-down fixture from sparse-peer case**; 95060 UTF-8 bytes; Git blob `ed03adbec24d487f8e94b341a6778dbe958605e1`.
+- The pre-rotation root `dev_log.md` contained 121 dated records (source blob `86326b010fd187a64fd42c98cfe2cc0d9e12b60f`). The oldest 101 complete records are archived without rewriting; the newest 20 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-082.md` | 101 | 2026-12-24 — Update HTTPD security workflow for shared IPv6 boot snapshot → 2026-12-25 — Isolate normal PPPoE peer-down fixture from sparse-peer case | 95060 | `ed03adbec24d487f8e94b341a6778dbe958605e1` |
+
 ## 2026-12-25 rolling-window rotation — part-081
 
 - [part-081.md](2026/12/part-081.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-24 — Revalidate process generation after PID-file I/O before signaling** through **2026-12-24 — Correct IPv4/IPv6 filter source assertion syntax**; 114760 UTF-8 bytes; Git blob `7dd45bb1d8a982e1c9c1f286c3aa40ed836944b1`.
