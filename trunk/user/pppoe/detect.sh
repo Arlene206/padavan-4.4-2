@@ -184,7 +184,7 @@ mwan_policy_rule_index() {
 	[ "$suffix" != "$table" ] || return 1
 	suffix="${suffix%0}"
 	[ "$table" = "2${suffix}0" ] || return 1
-	[[ "$suffix" =~ ^[0-9]{1,3}$ ]] || return 1
+	[[ "$suffix" =~ ^[1-9][0-9]{0,2}$ ]] || return 1
 	[ "$((10#$suffix))" -ge 1 ] && [ "$((10#$suffix))" -le 255 ] || return 1
 
 	case "$mark" in
