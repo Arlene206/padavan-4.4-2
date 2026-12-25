@@ -29,7 +29,7 @@ while end < len(SOURCE):
 require(depth == 0, "build_dns6_value body must be complete")
 builder = SOURCE[opening + 1:end]
 
-validation = "status = wan6_dns_validate_static_server(dnsnv[i]);"
+validation = "status = wan6_dns_validate_static_server(snapshot.servers[i]);"
 assertion = "written = snprintf(dns6s, dns6_size,"
 require(validation in builder, "each static DNS slot must be validated")
 require(builder.index(validation) < builder.index(assertion),
