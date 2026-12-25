@@ -1,3 +1,9 @@
+## 2026-12-25 — Wire the PPPoE-MWAN route detector regression into Actions
+
+- The repository contains `trunk/user/pppoe/detect.sh` and its substantial `tests/detect_status.sh` harness covering owner-only firewall cleanup, policy table/selector rollback, peer-up/down reconciliation and route snapshots. The dedicated workflow `.github/workflows/pppoe-mwan-lifecycle.yml` previously filtered and executed only `mwan.sh` plus `tests/mwan_lifecycle.sh`; it did not include the route detector or its test in either push/PR filters and never ran the existing route-policy regression.
+- Added both detector files to push and pull-request path filters; added Bash syntax checks and execution of `tests/detect_status.sh` to the existing dedicated workflow. This turns an orphaned route-policy regression into a required run whenever either the detector or its test changes. No production routing behavior changed.
+- The checker-signature fix at `0912ee2c153a01caa20695a099bf23b9385fb0e4` is currently validating: DNSMasq lifecycle `51776297610` is IN_PROGRESS, alongside HTTPD `51776297577`, 802.1x `51776297578`, and several MiniUPnP checks; completed MiniUPnP checks `51776297587`, `51776297858`, `51776297562`, `51776297533` and AI handoff `51776297583` PASS on that exact SHA. The current workflow-integration commit's exact-head Actions are pending at publication. No local full checkout was available.
+
 ## 2026-12-25 — Correct DNSMasq status-helper declaration matcher
 
 - Exact-head run `51776062100` on `31b9171fe99de14d31853649031d4a537b481d80` again failed only in `Verify DNSMasq failed-start rollback and lock contract`, now at checker line 235. The production declaration is `int\nfill_dnsmasq_servers_status(int *changed)`, not `static int\n...`; previous repair had changed the wrapper selection but assumed the wrong storage class for the implementation.
