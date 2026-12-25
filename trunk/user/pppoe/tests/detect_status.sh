@@ -133,7 +133,7 @@ exec /bin/rm "$@"
 MOCK
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH" LOG LOCK PWNED SLEEP_LOG RULES ROUTES PPP0_CALLS MWAN_LOCKFILE="$LOCK" MWAN_SYS_CLASS_NET="$SYS_NET"
-reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
+reset() { /bin/rm -f "$LOCK" "$LOG" "$PWNED" "$SLEEP_LOG" "$PPP0_CALLS"; /bin/rm -rf "$SYS_NET"; : > "$LOG"; : > "$SLEEP_LOG"; : > "$RULES"; : > "$ROUTES"; mkdir -p "$SYS_NET/ppp0" "$SYS_NET/ppp1"; unset FAIL_BR0 FAIL_SAVE FAIL_IPTABLES FAIL_IP FAIL_CLEANUP FAIL_PPP0 FAIL_NVRAM MALFORMED MALICIOUS PPP_NUM PPP1_UP PPP2_UP PPP0_IP STATIC_IP STATIC_INTERFACE LAN_IP LAN_MASK CHANGING_PPP0; }
 run() { set +e; bash "$SCRIPT"; RC=$?; set -e; }
 
 assert_config_read_failure_preserves_policy() {
@@ -604,7 +604,7 @@ grep -Fxq '21 210' "$RULES" || fail 'active PPP0 selector was not installed'
 ! grep -Fxq '22 220' "$RULES" || fail 'unavailable PPP1 selector was installed'
 grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'active PPP0 route table was not installed'
 ! grep -Eq '^220[[:space:]]' "$ROUTES" || fail 'unavailable PPP1 route table was installed'
-! grep -Fq $'--set-mark\t22' "$LOG" || fail 'static client was marked for a peer without a route'
+! grep -Fq -- \t22' "$LOG" || fail 'static client was marked for a peer without a route'--set-mark\t22' "$LOG" || fail 'static client was marked for a peer without a route'
 echo 'PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS'
 
 # Sparse active peer indexes must still get dense firewall classifier buckets.

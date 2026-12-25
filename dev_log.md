@@ -1,3 +1,9 @@
+## 2026-12-25 — Make PPPoE-MWAN fixture reset deterministic
+
+- Exact WAN/PPPoE runs on `d12afcb734f8f5e367bcc32b688f0fb534ae7a7f` passed the sparse-peer assertions but then stopped when the next sparse test attempted to `mkdir ppp2` while a prior fixture had left that directory behind. The original `reset()` cleared log/state files but never removed extra mocked interfaces, so a ppp2 created in one scenario leaked into the next.
+- Updated `reset()` to recreate the mocked sysfs interface tree from scratch and clear PPP2_UP along with the other scenario overrides. Also fixed the second copy of the unavailable-peer negative grep, which still lacked `--` before its leading `--set-mark` pattern and produced a grep option error/false PASS.
+- The subsequent two-peer tests now get ppp0+ppp1 regardless of which sparse topology ran before; exact WAN/PPPoE/DHCP CI must confirm all cases.
+
 ## 2026-12-25 — Fix firewall workflow notification signature escape
 
 - Firewall Startup Stability run `51797979656` on `9f69a6a3c94871f62b19472ee7301ea8c0ad8ecf` passed the corrected helper-owner assertion, then failed at inline Python line 20 with `IndexError`. The workflow split `rc.c` on the literal two-character sequence `\\n`, although the C function signature contains an actual newline between `void` and `handle_notifications`.
