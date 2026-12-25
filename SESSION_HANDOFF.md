@@ -7,24 +7,30 @@ Continue the same repository engineering task across chats. Recover live refs an
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
-- Current main before this handoff-only commit: `68cebd4e39f71ec6038f726524d1506ca61dbe6f`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains unchanged and read-only.
-- Confirmed PPPoE-MWAN policy cleanup defect: `mwan_policy_rule_index()` stripped the trailing zero from generated table names, then accepted a leading-zero index. A foreign `fwmark 201 lookup 2010` rule was therefore mistaken for Padavan's generated index-1 `fwmark 21 lookup 210` pair and its unrelated table/rule could be flushed/deleted.
-- Production fix `c45e6ca7b320b3ef4d2ec29368e8ccbf789862f7` requires canonical peer-index syntax `^[1-9][0-9]{0,2}$` before treating a table as owned. The regression seeds a foreign leading-zero table/rule and verifies both survive cleanup.
-- The first regression insertion in `c45e6ca...` contained a malformed shell block; exact WAN callback #51758561909 and WAN route #51758561903 failed at `detect_status.sh` syntax validation. The failure was isolated to the new test fixture, not production C/source behavior. Descendant `68cebd4e39f71ec6038f726524d1506ca61dbe6f` repairs the fixture cleanly; both exact-head workflows now pass.
-- Exact `68cebd4...` push Actions: WAN route operation status #51758652695 PASS; WAN DHCP callback stability #51758652643 PASS; Process lifecycle inventory #51758652767 PASS. The two WAN logs explicitly report `PPPoE-MWAN preserves foreign leading-zero policy tables: PASS`.
-- Exact `68cebd4...` XY-C1 validation #51758652727 completed SUCCESS for host validation, but `Build XY-C1`, TRX verification, and artifact upload were SKIPPED because this descendant only changed the regression fixture. The production fix's ancestor run #51758562000 failed earlier at the malformed regression before firmware input detection/build. Therefore firmware L3 is NOT VERIFIED for the production fix.
-- Latest AI handoff documentation and workflow-size guard validations previously passed on `435805fb529be4b531ef3f805d3ced9a323dde92`: AI docs #51757788475 PASS and size guard #51757788435 PASS. Recheck the AI documentation workflow on this handoff commit if it is triggered.
+- Main before this documentation-only checkpoint: `cc9ca6f596069487376b2546871c2a9640597839`. This checkpoint commit advances only `SESSION_HANDOFF.md` and `dev_log.md`; re-read live main before any further write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, re-verified unchanged on 2026-12-25. It remains read-only.
+- The prior PPPoE-MWAN leading-zero route-table ownership regression was already repaired and validated on `68cebd4e39f71ec6038f726524d1506ca61dbe6f`; do not repeat that closed audit.
+
+## Completed engineering in this session
+
+- Confirmed HTTPD workflow Python heredoc indentation regressions in the Samba trust-boundary, root-managed script staging, and auth/route-access checker blocks. Each failure was reproduced from the exact Actions job log and repaired in a descendant. Final commit `f0bd4a5fdd619a5d5c5f7cbd70e2c4ea3bf08458` passed HTTPD Authentication/Security run `51768466847`; its AI handoff and workflow-size checks also passed.
+- Found a WAN status initialization defect in `trunk/user/rc/src/detect_link.c`: after the first successful PHY read, a physically-down WAN produced `dl_status_wan == dl_status_wan_old == 0`. The handler therefore skipped `dl_publish_wan_nvram_status()`, leaving the `link_wan` NVRAM mirror at its prior/stale value even though the link was known to be down. This could leave consumers observing a stale “up” state after monitor restart.
+- Production fix `e177ffef4216f01d70ba8658cdc39a1feb355523` adds `detect_link_wan_status_refresh_required()`. It forces publication when the last successfully published NVRAM state differs from the current PHY state, including initial down; a failed write leaves the prior value unchanged so the next poll retries. Existing transition and LED-read-error refreshes remain covered.
+- Added sanitizer-backed regression coverage for initial down/up publication, redundant suppression after success, state changes, LED read errors, and repeated retry while the NVRAM mirror remains unknown. Updated the exact-source caller contract.
+- Exact `e177ffef...` checks already PASS: detect_link signal lifecycle `51768923264`; WAN IPv4 status `51768923433`; AP/router checked consumers `51768923225`; detect_link singleton launch race `51768923276`; HTTPD security `51768923315`; USB storage hotplug `51768923320`; USB modem identity `51768923238`; Process inventory `51768923299`; workflow-size guard `51768923130`; AI handoff documentation `51768923303`.
+- Initial RC LED NVRAM run `51768923241` FAILED only because its workflow asserted the old literal LED-error condition inside `dl_handle_link_wan()`; the production code now routes this through the tested refresh-policy helper. Updated that stale contract in `cc9ca6f596069487376b2546871c2a9640597839`. Exact follow-up RC LED run `51769083178` PASS. On `cc9ca6f...`, workflow-size guard `51769082995`, AI handoff `51769082990`, and HTTPD security `51769083017` also PASS.
+- Exact `e177ffef...` XY-C1 firmware validation `51768923158` was still compiling at last poll: host validation and source checks passed; `Build XY-C1` was IN_PROGRESS, while TRX verification and artifact upload were PENDING. Firmware L3 is therefore NOT YET VERIFIED. NVRAM transaction boundary audit `51768923239` and Process inventory/lifecycle fail-closed regression `51768923335` were also IN_PROGRESS at last poll.
 
 ## Exact first action for the next GPT
 
-1. Read live `main` and frozen backup refs once; verify the AI handoff documentation workflow for this checkpoint commit. Do not repeat the already completed leading-zero parser investigation or the exact-head WAN/Process checks unless new evidence appears.
-2. Continue with a distinct, caller-backed P1 networking/service defect. Prior quick inspection of L2TP config publishing, xl2tpd control/response policy and PPPoE-MWAN did not establish another safe actionable defect; deepen a different uncovered path rather than making speculative edits.
-3. Firmware L3 remains unverified. Claim it only after Build + TRX verification + artifact upload all PASS on one identical production-source SHA. The XY-C1 run on `68cebd4...` is host-only evidence, not L3.
+1. Read the live `main` ref once and confirm the frozen backup still equals `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not repeat the completed parser or detect_link NVRAM analysis.
+2. Poll XY-C1 run `51768923158` for source SHA `e177ffef4216f01d70ba8658cdc39a1feb355523`. Claim firmware L3 only if `Build XY-C1`, TRX verification, and artifact upload all PASS on that identical production-source SHA. Also poll NVRAM audit `51768923239` and Process lifecycle `51768923335`; inspect first causal logs if they fail.
+3. Continue a distinct, caller-backed networking/service defect with a focused regression and exact-source CI. Pending jobs are not a reason to wait; keep the backup frozen and use complete-tree, atomic, CAS main updates.
 
 ## Mandatory handoff checkpoint
 
 Before ending, verify live main, the frozen backup ref, exact-head Actions and this file's first action. Preserve the backup and record PENDING/SKIPPED accurately.
+
 
 ---
 

@@ -1,3 +1,15 @@
+## 2026-12-25 — Fix initial WAN-down state publication to NVRAM
+
+- The first successful PHY sample can be WAN-down while both `dl_status_wan` and `dl_status_wan_old` are initialized to zero. The existing change-only condition then skipped `dl_handle_link_wan()` and never called `dl_publish_wan_nvram_status()`, leaving the `link_wan` mirror at a stale previous value.
+- Added `detect_link_wan_status_refresh_required()` so a current state differing from the last successfully published NVRAM value triggers the handler even when the physical link did not transition. The NVRAM publication helper only advances its cached value after a successful write, so failed initial publication retries on subsequent polls.
+- Added policy regressions for initial-down and initial-up publication, suppressing duplicates after success, changed state, LED selector read failures, and retry while publication remains unconfirmed. Exact-source detect_link workflow `51768923264` PASS; WAN IPv4 `51768923433`, AP/router `51768923225`, singleton launch `51768923276`, HTTPD `51768923315`, USB hotplug `51768923320`, USB modem `51768923238`, process inventory `51768923299`, size guard `51768923130`, and AI docs `51768923303` PASS on source SHA `e177ffef4216f01d70ba8658cdc39a1feb355523`.
+- The first RC LED integration check failed only because its source assertion encoded the old inline condition; updated it in `cc9ca6f596069487376b2546871c2a9640597839`. Exact RC LED `51769083178`, HTTPD `51769083017`, size guard `51769082995`, and AI docs `51769082990` PASS. XY-C1 #51768923158 was still in Build XY-C1; TRX/artifact pending, so firmware L3 remains unverified. NVRAM #51768923239 and process lifecycle #51768923335 were pending.
+
+## 2026-12-25 — Repair exact HTTPD Python checker indentation
+
+- Repeated exact-head HTTPD runs exposed several over-indented statements in inline Python heredocs (Samba shared-folder boundary, root-managed AliDDNS staging, and Shadowsocks/update-route wiring). Used the first causal job log for each SHA and made small workflow-only descendant fixes; intermediate SHAs with later checker failures were not marked PASS.
+- Final indentation repair is `f0bd4a5fdd619a5d5c5f7cbd70e2c4ea3bf08458`; exact HTTPD `51768466847`, AI handoff `51768466815`, and workflow-size guard `51768466860` PASS.
+
 ## 2026-12-25 — Accept dynamically allocated PPP WAN callback IFNAMEs
 
 - Main base SHA: `e60f36bd1d4f5f603316bcb5330df41a1873e043`; resulting commit: THIS COMMIT.
