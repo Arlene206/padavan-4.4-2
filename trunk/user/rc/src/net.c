@@ -1973,7 +1973,7 @@ restart_iptv_locked(int is_ap_mode)
 	int bridge_readiness_status;
 	int fallback_wan_status = 0;
 	struct iptv_proxy_stop_request stop_request;
-	int stop_status, bridge_readiness_status;
+	int stop_status;
 	int start_status = 0;
 	int vlan_exists = 0;
 	char *wan_ifname = NULL;

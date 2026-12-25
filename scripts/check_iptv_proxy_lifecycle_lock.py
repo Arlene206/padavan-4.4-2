@@ -155,6 +155,9 @@ ordered(composite_compact,
 
 restart = body(NET, "restart_iptv_locked(int is_ap_mode)")
 restart_compact = "".join(restart.split())
+assert restart.count("int bridge_readiness_status") == 1, (
+    "restart_iptv_locked must declare its bridge-readiness status only once"
+)
 for token in ("stop_igmpproxy(", "stop_igmpproxy_locked(",
               "start_udpxy(", "start_xupnpd(",
               "start_igmpproxy_with_settings("):
