@@ -2854,6 +2854,8 @@ struct fake_auth_param_stage {
 static void
 fake_auth_stage_init(struct fake_auth_param_stage *fake)
 {
+	int i;
+
 	memset(fake, 0, sizeof(*fake));
 	snprintf(fake->names[0], sizeof(fake->names[0]), "%s", "wan_auth_mode");
 	snprintf(fake->names[1], sizeof(fake->names[1]), "%s", "wan_auth_user");
