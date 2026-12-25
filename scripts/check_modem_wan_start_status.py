@@ -1129,7 +1129,15 @@ assert 'doSystem("%s %s %s %s", script_postw, "down"' not in wan_down_internal
 # Tunnel setup and rollback now live in the snapshot-aware implementation;
 # keep checking that body while preserving the exported compatibility ABI.
 sit_start = body(NET_WAN6_SOURCE, "start_sit_tunnel_with_snapshot(")
-assert "int start_sit_tunnel(int ipv6_type" in NET_WAN6_SOURCE
+assert re.search(r"(?m)^int\\s+start_sit_tunnel\\(int ipv6_type,", NET_WAN6_SOURCE)
+sit_compat = body(NET_WAN6_SOURCE, "start_sit_tunnel(int ipv6_type,")
+assert "wan6_read_startup_snapshot(unit, &snapshot)" in sit_compat
+assert "if (status != 0)" in sit_compat and "errno = status;" in sit_compat
+assert "return status;" in sit_compat
+assert "if (snapshot.ipv6_type != ipv6_type)" in sit_compat
+assert "errno = EAGAIN;" in sit_compat and "return EAGAIN;" in sit_compat
+assert "return start_sit_tunnel_with_snapshot(" in sit_compat
+assert "unit, &snapshot" in sit_compat
 native_start = body(NET_WAN6_SOURCE, "int wan6_up(char *wan_ifname, int unit)")
 assert "start_sit_tunnel_with_snapshot(" in native_start
 assert "start_sit_tunnel(ipv6_type" not in native_start

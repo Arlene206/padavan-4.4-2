@@ -1,3 +1,10 @@
+## 2026-12-26 — Verify the exported SIT wrapper across split return-type formatting
+
+- Base main SHA: `fb9d90656895accbea6a7a17a9692b7ad9b9b395`. Exact-head USB modem identity `51828380614`, Firewall Startup `51828380822`, Process lifecycle `51828380408`, and XY-C1 `51828380429` all stopped at `scripts/check_modem_wan_start_status.py:1132`: its literal matcher expected `int start_sit_tunnel(...)` on one line, while the exported C definition intentionally puts `int` and `start_sit_tunnel` on separate lines.
+- Replaced the brittle substring assertion with a whitespace-tolerant exported-ABI matcher and checked the compatibility wrapper body: coherent startup snapshot read, error/errno propagation, stale-mode `EAGAIN`, and forwarding the exact snapshot to `start_sit_tunnel_with_snapshot()`. Existing status-gated argv checks on the internal implementation remain unchanged.
+- Checker/test-contract only; no production C or firmware build inputs changed. A source-backed smoke check of the new wrapper predicates passed against `trunk/user/rc/src/net_wan6.c`; local workflow execution is unavailable. Exact-head Actions for the new main SHA are PENDING.
+- Separate failures on the same pre-fix SHA remain: WAN DHCP callback `51828380839` stopped earlier in its inline source contract at `<stdin>:960` (`ValueError: substring not found`); WAN route status `51828380399` stopped at `scripts/check_wan_dns_read_status.py:1289` on an outdated native DHCP getter matcher. These are the next checker-triage items.
+
 ## 2026-12-25 — Update the modem/WAN checker for the snapshot-aware SIT implementation
 
 - XY-C1 run `51827667890` on production SHA `b05d71105a31c4e39569565a98ef02a7ca268bc8` stopped at host step 33, `Compile and run RC LAN restart first-error aggregation regression`. The modem integration script had printed the USB modem WAN startup policy PASS, then failed at `scripts/check_modem_wan_start_status.py:1129` because it looked for the removed `int start_sit_tunnel(int ipv6_type` implementation.
