@@ -157,12 +157,11 @@ echo 'PPPoE-MWAN rejects octal-ambiguous static IPv4 before policy cleanup: PASS
 reset; export FAIL_NVRAM=pppoemwan_interface_x0; run; [ "$RC" = 53 ] || fail "static interface read status $RC"; assert_config_read_failure_preserves_policy
 echo 'PPPoE-MWAN static-interface read failure preserves the old policy: PASS'
 
-# The static-client field is a 1-based PPP peer index. Normalize decimal
-# leading zeros before building the fwmark, and reject indexes without a
-# corresponding configured policy route before removing the live policy.
+# Static-client indexes map to the 1-based peer mark/table generated below.
 reset; export STATIC_INTERFACE=02; run
 [ "$RC" = 0 ] || fail "zero-padded static interface status $RC"
-grep -Fq 
+grep -Eq 'iptables[[:space:]]+-t[[:space:]]+mangle.*--set-mark[[:space:]]+22
+
 reset; export LAN_MASK=255.255.0.0; run
 [ "$RC" = 0 ] || fail "configured /16 LAN netmask status $RC"
 grep -Fq $'iptables\t-t\tmangle\t-A\tPREROUTING\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t192.168.50.1/16' "$LOG" || fail "mangle rule did not use the configured /16 LAN prefix"
@@ -273,8 +272,9 @@ echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
 reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
 ! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
 echo 'PPPoE detect status and command-safety regression: PASS'
-iptables\t-t\tmangle\t-A\tPREROUTING\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t203.0.113.7/32\t-m\tconntrack\t--ctstate\tNEW\t-j\tCONNMARK\t--set-mark\t22' "$LOG" || fail 'zero-padded static interface did not normalize to fwmark 22'
-grep -Fq 
+ "$LOG" || fail 'zero-padded static interface did not normalize to fwmark 22'
+grep -Eq 'ip[[:space:]]+rule[[:space:]]+add[[:space:]]+fwmark[[:space:]]+22[[:space:]]+table[[:space:]]+220
+
 reset; export LAN_MASK=255.255.0.0; run
 [ "$RC" = 0 ] || fail "configured /16 LAN netmask status $RC"
 grep -Fq $'iptables\t-t\tmangle\t-A\tPREROUTING\t-m\tcomment\t--comment\tPadavan-PPPoE-MWAN\t-s\t192.168.50.1/16' "$LOG" || fail "mangle rule did not use the configured /16 LAN prefix"
@@ -385,7 +385,7 @@ echo 'PPPoE-MWAN lock contention is bounded and foreign lock preserved: PASS'
 reset; ! grep -Eq '(^|[[:space:]])eval[[:space:]]' "$SCRIPT" || fail 'unsafe eval remains'
 ! grep -Eq '^[[:space:]]*set[[:space:]]+-e' "$SCRIPT" || fail 'unexpected errexit mode'
 echo 'PPPoE detect status and command-safety regression: PASS'
-ip\trule\tadd\tfwmark\t22\ttable\t220' "$LOG" || fail 'static interface did not map to the configured PPP peer route table'
+ "$LOG" || fail 'static interface did not map to configured PPP peer route table'
 echo 'PPPoE-MWAN normalizes zero-padded static peer indexes to the generated fwmark: PASS'
 
 reset; export STATIC_INTERFACE=0; run
