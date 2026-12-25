@@ -1,5 +1,4 @@
 name: HTTPD Authentication and Security Regression
-
 on:
   push:
     paths:
@@ -48,11 +47,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-
 concurrency:
   group: httpd-security-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   httpd-security:
     name: HTTPD authentication and disclosure policy
@@ -61,7 +58,6 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
       - name: Verify Ralink firmware image uses selected BOARD_PID
         run: |
           set -eu
@@ -79,7 +75,6 @@ jobs:
           sh trunk/user/scripts/tests/ap_script_migration.sh
           python3 - <<'PY'
           from pathlib import Path
-
           source = Path("trunk/user/scripts/files/usr/bin/autostart.sh").read_text()
           helper = Path("trunk/user/scripts/files/usr/bin/ap_script_migrate.sh").read_text()
           migrate = source.index("/usr/bin/ap_script_migrate.sh")
@@ -91,7 +86,6 @@ jobs:
           assert "$(mktemp" not in helper
           print("AP stock-only migration autostart and target-BusyBox integration: OK")
           PY
-
       - name: Compile and run policy regression
         run: |
           set -eu
@@ -197,7 +191,6 @@ jobs:
             trunk/user/rc/src/tests/firewall_hook_file.c \
             -o /tmp/firewall_hook_file
           /tmp/firewall_hook_file
-
       - name: Verify PPP WAN status preserves process-inventory UNKNOWN
         run: |
           set -eu
@@ -209,13 +202,11 @@ jobs:
           python3 - <<'PY'
           from fnmatch import fnmatchcase
           from pathlib import Path
-
           source = Path("trunk/user/httpd/src/web_ex.c").read_text()
           policy = Path("trunk/user/httpd/src/httpd_wan_status_policy.h").read_text()
           test = Path("trunk/user/httpd/src/tests/httpd_wan_status_policy.c").read_text()
           page = Path("trunk/user/www/n56u_ribbon_fixed/device-map/internet.asp").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(text, signature):
               start = text.index(signature)
               brace = text.index("{", start)
@@ -228,7 +219,6 @@ jobs:
                       if depth == 0:
                           return text[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           wanlink = body(source, "wanlink_hook(int eid, webs_t wp, int argc, char **argv)")
           assert "httpd_wan_ppp_status(pids_presence(l2tpd))" in wanlink
           assert 'httpd_wan_ppp_status(pids_presence("pppd"))' in wanlink
@@ -238,13 +228,11 @@ jobs:
           assert "PROCESS_PRESENCE_UNKNOWN" in policy and "return HTTPD_WAN_PPP_STATUS_UNKNOWN;" in policy
           assert "PROCESS_PRESENCE_RUNNING" in test and "PROCESS_PRESENCE_ABSENT" in test
           assert "PROCESS_PRESENCE_UNKNOWN" in test and "(enum process_presence)99" in test
-
           renderer = body(page, "function fill_status(scode,wtype)")
           assert 'var stext = "Unknown";' in renderer
           assert "scode == 10" in renderer and '"default"' in renderer
           assert '"success"' in renderer and '"warning"' in renderer
           assert "label label-' + label_class" in renderer
-
           push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
           pull = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
           required = (
@@ -261,7 +249,6 @@ jobs:
                   assert any(fnmatchcase(path, pattern) for pattern in patterns), path
           print("HTTPD PPP WAN process-inventory UNKNOWN mapping and neutral status UI: PASS")
           PY
-
       - name: Verify HTTPD process status preserves UNKNOWN
         run: |
           set -eu
@@ -273,7 +260,6 @@ jobs:
           python3 - <<'PY'
           from fnmatch import fnmatchcase
           from pathlib import Path
-
           source = Path("trunk/user/httpd/src/web_ex.c").read_text()
           assert "pids(" not in source, "web_ex status hooks must not use the legacy Boolean pids adapter"
           policy = Path("trunk/user/httpd/src/httpd_process_status_policy.h").read_text()
@@ -289,7 +275,6 @@ jobs:
           aliyundrive = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_aliyundrive.asp").read_text()
           dnsforwarder = Path("trunk/user/www/n56u_ribbon_fixed/dns-forwarder.asp").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(text, signature):
               start = text.index(signature)
               brace = text.index("{", start)
@@ -302,7 +287,6 @@ jobs:
                       if depth == 0:
                           return text[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           for signature, process in (
               ("static int scutclient_status_hook(", "bin_scutclient"),
               ("static int mentohust_status_hook(", "bin_mentohust"),
@@ -310,7 +294,6 @@ jobs:
               hook = body(source, signature)
               assert "httpd_process_status_code(pids_presence(" in hook
               assert process in hook and "pids(" not in hook
-
           assert "PROCESS_PRESENCE_RUNNING" in policy
           assert "PROCESS_PRESENCE_ABSENT" in policy and "return -1;" in policy
           assert "PROCESS_PRESENCE_UNKNOWN" in test
@@ -337,7 +320,6 @@ jobs:
               hook = body(source, signature)
               assert "httpd_process_status_code(pids_presence(" in hook
               assert process in hook and "pids(" not in hook
-
           for signature, status_id in (
               ("function fill_ss_status(status_code)", "ss_status"),
               ("function fill_dns2tcp_status(status_code)", "dns2tcp_status"),
@@ -348,7 +330,6 @@ jobs:
               assert "status_code === 0" in renderer and 'label_class = "warning";' in renderer
               assert "status_code === 1" in renderer and 'label_class = "success";' in renderer
               assert "label-' + label_class" in renderer and status_id in renderer
-
           smartdns_hook = body(source, "static int smartdns_status_hook(")
           assert 'httpd_process_status_code(pids_presence("smartdns"))' in smartdns_hook
           assert "pids(" not in smartdns_hook
@@ -357,7 +338,6 @@ jobs:
           assert "status_code === 0" in smartdns_renderer and 'label_class = "warning";' in smartdns_renderer
           assert "status_code === 1" in smartdns_renderer and 'label_class = "success";' in smartdns_renderer
           assert "label-' + label_class" in smartdns_renderer and "smartdns_status" in smartdns_renderer
-
           adbyby_hook = body(source, "static int adbyby_status_hook(")
           assert 'httpd_process_status_code(pids_presence("adbyby"))' in adbyby_hook
           assert "pids(" not in adbyby_hook
@@ -366,7 +346,6 @@ jobs:
           assert "status_code === 0" in adbyby_renderer and 'label_class = "warning";' in adbyby_renderer
           assert "status_code === 1" in adbyby_renderer and 'label_class = "success";' in adbyby_renderer
           assert "label-' + label_class" in adbyby_renderer and "adbyby_status" in adbyby_renderer
-
           zerotier_hook = body(source, "static int zerotier_status_hook(")
           assert 'httpd_process_status_code(pids_presence("zerotier-one"))' in zerotier_hook
           assert "pids(" not in zerotier_hook
@@ -375,7 +354,6 @@ jobs:
           assert "status_code === 0" in zerotier_renderer and 'label_class = "warning";' in zerotier_renderer
           assert "status_code === 1" in zerotier_renderer and 'label_class = "success";' in zerotier_renderer
           assert "label-' + label_class" in zerotier_renderer and "zerotier_status" in zerotier_renderer
-
           ddnsto_hook = body(source, "static int ddnsto_status_hook(")
           assert 'httpd_process_status_code(pids_presence("ddnsto"))' in ddnsto_hook
           assert "pids(" not in ddnsto_hook
@@ -384,7 +362,6 @@ jobs:
           assert "status_code === 0" in ddnsto_renderer and 'label_class = "warning";' in ddnsto_renderer
           assert "status_code === 1" in ddnsto_renderer and 'label_class = "success";' in ddnsto_renderer
           assert "label-' + label_class" in ddnsto_renderer and "ddnsto_status" in ddnsto_renderer
-
           for signature, process in (
               ("static int frpc_status_hook(", "frpc"),
               ("static int frps_status_hook(", "frps"),
@@ -401,7 +378,6 @@ jobs:
               assert "status_code === 0" in renderer and 'label_class = "warning";' in renderer
               assert "status_code === 1" in renderer and 'label_class = "success";' in renderer
               assert "label-' + label_class" in renderer and status_id in renderer
-
           aliyundrive_hook = body(source, "static int aliyundrive_status_hook(")
           assert 'httpd_process_status_code(pids_presence("aliyundrive-webdav"))' in aliyundrive_hook
           assert "pids(" not in aliyundrive_hook
@@ -410,7 +386,6 @@ jobs:
           assert "status_code === 0" in aliyundrive_renderer and 'label_class = "warning";' in aliyundrive_renderer
           assert "status_code === 1" in aliyundrive_renderer and 'label_class = "success";' in aliyundrive_renderer
           assert "label-' + label_class" in aliyundrive_renderer and "aliyundrive_status" in aliyundrive_renderer
-
           dnsforwarder_hook = body(source, "static int dnsforwarder_status_hook(")
           assert 'httpd_process_status_code(pids_presence("dns-forwarder"))' in dnsforwarder_hook
           assert "pids(" not in dnsforwarder_hook
@@ -419,14 +394,12 @@ jobs:
           assert "status_code === 0" in dnsforwarder_renderer and 'label_class = "warning";' in dnsforwarder_renderer
           assert "status_code === 1" in dnsforwarder_renderer and 'label_class = "success";' in dnsforwarder_renderer
           assert "label-' + label_class" in dnsforwarder_renderer and "dnsforwarder_status" in dnsforwarder_renderer
-
           for page, status_id in ((scut, "scutclient_status"), (mento, "mentohust_status")):
               renderer = body(page, "function fill_status(status_code)")
               assert 'var label_class = "default";' in renderer
               assert "status_code === 0" in renderer and 'label_class = "warning";' in renderer
               assert "status_code === 1" in renderer and 'label_class = "success";' in renderer
               assert "label-' + label_class + '" in renderer and status_id in renderer
-
           push = workflow.split("  push:\n    paths:\n", 1)[1].split("  pull_request:\n", 1)[0]
           pull = workflow.split("  pull_request:\n    paths:\n", 1)[1].split("  workflow_dispatch:\n", 1)[0]
           required = (
@@ -452,7 +425,6 @@ jobs:
                   assert any(fnmatchcase(path, pattern) for pattern in patterns), path
           print("HTTPD SCUT/MentoHUST/Shadowsocks/SmartDNS/Adbyby/ZeroTier/DDNSTO/FRP/AliyunDrive/DNSForwarder UNKNOWN UI integration: PASS")
           PY
-
       - name: Verify NVRAM profile I/O fails closed before mutation
         run: |
           set -eu
@@ -474,7 +446,6 @@ jobs:
           python3 - <<'PY'
           from fnmatch import fnmatchcase
           from pathlib import Path
-
           def path_filter_covers(filters, path):
               for line in filters.splitlines():
                   entry = line.strip()
@@ -484,7 +455,6 @@ jobs:
                   if fnmatchcase(path, pattern):
                       return True
               return False
-
           source = Path("trunk/user/nvram/src/nvram.c").read_text()
           assignment = source.split("/* NVRAM utility */", 1)[1]
           settmp = assignment.split('else if (!strcmp(*argv, "settmp"))', 1)[1].split(
@@ -501,14 +471,12 @@ jobs:
           assert "nvram_clear() < 0" in assignment
           assert "nvram_commit() < 0" in assignment
           assert "strncpy(value = buf" not in assignment
-
           save = source.split("static int nvram_save(char *file)", 1)[1].split(
               "static int nvram_restore(char *file)", 1
           )[0]
           restore = source.split("static int nvram_restore(char *file)", 1)[1].split(
               "static int nvram_show(int show_all)", 1
           )[0]
-
           assert "nvram_getall(buf, NVRAM_SPACE, 0) < 0" in save
           assert "nvram_profile_payload_valid" in save
           assert '#include "nvram_profile_file.h"' in source
@@ -519,7 +487,6 @@ jobs:
           assert "header[4] = (unsigned char)(filelen & 0xffUL);" in save
           assert "header[5] = (unsigned char)((filelen >> 8) & 0xffUL);" in save
           assert "header[6] = (unsigned char)((filelen >> 16) & 0xffUL);" in save
-
           profile_file = Path("trunk/user/nvram/src/nvram_profile_file.h").read_text()
           for token in (
               "lstat(path, &existing)", "S_ISREG(existing.st_mode)",
@@ -528,7 +495,6 @@ jobs:
               "ops->rename_fn(temporary, path)", "ops->unlink_fn(temporary)",
           ):
               assert token in profile_file
-
           httpd_source = Path("trunk/user/httpd/src/web_ex.c").read_text()
           download = httpd_source.split("static void\ndo_nvram_file(", 1)[1].split(
               "\nstatic void\ndo_storage_file(", 1
@@ -550,7 +516,6 @@ jobs:
           assert save_call < save_guard < send_profile < report_failure
           assert send_profile < download.rindex("unlink(nvram_file);")
           assert r'"Unable to create a valid NVRAM settings backup.\n"' in download
-
           header_check = restore.index("nvram_profile_parse_header")
           payload_read = restore.index("fread(buf")
           close_check = restore.index("fclose(fp) != 0")
@@ -577,7 +542,6 @@ jobs:
           assert "rollback_failed" in restore
           assert "NVRAM_SPACE + 1024UL" in restore
           assert "(unsigned long *)(header + 4)" not in source
-
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
           push_paths = workflow.split("  push:\n    paths:\n", 1)[1].split(
               "  pull_request:\n", 1
@@ -603,7 +567,6 @@ jobs:
           print("NVRAM profile read/write bounds, validation-before-clear and CI path wiring: OK")
           print("NVRAM profile atomic publication and private HTTPD export path: OK")
           PY
-
       - name: Verify NVRAM restore failure rollback and complete snapshots
         run: |
           set -eu
@@ -616,7 +579,6 @@ jobs:
           from pathlib import Path
           from fnmatch import fnmatchcase
           import re
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -627,10 +589,8 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           app = Path("trunk/user/nvram/src/nvram.c").read_text()
           policy = Path("trunk/user/nvram/src/nvram_restore_transaction.h").read_text()
@@ -639,11 +599,9 @@ jobs:
           shared = Path("trunk/user/shared/src/nvram_linux.c").read_text()
           api = Path("trunk/user/shared/src/nvram_linux.h").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, start_marker, end_marker):
               start = source.index(start_marker)
               return source[start:source.index(end_marker, start)]
-
           restore = body(app, "static int nvram_restore(char *file)", "static int nvram_show(int show_all)")
           getter = body(shared, "nvram_getall_unlocked(char *buf, int count, int include_temp)", "int\nnvram_getall(")
           exporter = body(core, "_nvram_getall(char *buf, int count, int include_temp)", "/* Regenerate NVRAM.")
@@ -672,7 +630,6 @@ jobs:
               assert path_filter_covers(push, path) and path_filter_covers(pull, path)
           print("NVRAM restore rollback, complete snapshot, temporary tuple and overflow contracts: PASS")
           PY
-
       - name: Verify RC NVRAM default restore and erase durability
         run: |
           set -eu
@@ -684,7 +641,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -695,10 +651,8 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           rc = Path("trunk/user/rc/src/rc.c").read_text()
           rc_header = Path("trunk/user/rc/src/rc.h").read_text()
@@ -709,7 +663,6 @@ jobs:
           nvram = Path("trunk/user/shared/src/nvram_linux.c").read_text()
           nvram_header = Path("trunk/user/shared/src/nvram_linux.h").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -722,7 +675,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           getter = body(nvram, "nvram_get_checked_unlocked(const char *name, char **value,")
           restore = body(rc, "nvram_restore_defaults(int *optional_status)")
           erase = body(rc, "erase_nvram(void)")
@@ -738,7 +690,6 @@ jobs:
           assert restore_status_merge < rwfs_status_merge < module_status_merge
           main = body(rc, "int\nmain(int argc, char **argv)")
           main_loop = body(init, "init_main_loop(void)")
-
           assert "extern int nvram_get_checked(const char *name, char **value);" in nvram_header
           assert "return (*value != NULL) ? 1 : 0;" in getter
           assert "if (close(nvram_fd) < 0)" in getter
@@ -814,7 +765,6 @@ jobs:
           assert "if (router_ready)\n\t\t\t\ton_deferred_hotplug_dev();" in main_loop
           assert "rc_nvram_policy_read" in policy
           assert "nvram_commit" in policy
-
           push_paths = workflow.split("  push:\n    paths:\n", 1)[1].split(
               "  pull_request:\n", 1
           )[0]
@@ -829,11 +779,9 @@ jobs:
               "trunk/user/shared/src/nvram_linux.c",
               "trunk/user/shared/src/nvram_linux.h",
           ):
-
               assert path_filter_covers(push_paths, path) and path_filter_covers(pr_paths, path)
           print("RC NVRAM checked reads, failure gates, recovery mode and CI path contracts: OK")
           PY
-
       - name: Verify wireless configuration files publish atomically
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror \
@@ -843,7 +791,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -854,10 +801,8 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           root = Path("trunk/user/rc/src")
           helper = (root / "ralink_config_file.h").read_text()
@@ -867,7 +812,6 @@ jobs:
           rc = (root / "rc.c").read_text()
           rc_header = (root / "rc.h").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           assert '#include "ralink_config_file.h"' in ralink
           assert "ralink_config_open_atomic(dat_file, temp_path" in ralink
           assert "ralink_config_publish_atomic(&fp, temp_path, dat_file)" in ralink
@@ -888,7 +832,6 @@ jobs:
           assert "test_rename_failure_cleans_temp" in regression
           assert "test_delayed_write_error" in regression
           assert 'fopen("/dev/full", "w")' in regression
-
           init_start = rc.index("init_router(void)")
           init_end = rc.index("\nvoid\n", init_start)
           startup = rc[init_start:init_end]
@@ -896,7 +839,6 @@ jobs:
           assert "if (gen_ralink_config_5g(0) < 0)" in startup
           assert startup.index("gen_ralink_config_2g(0) < 0") < startup.index("load_wireless_modules();")
           assert startup.index("gen_ralink_config_5g(0) < 0") < startup.index("load_wireless_modules();")
-
           assert "int restart_wifi_wl(int radio_on, int need_reload_conf);" in rc_header
           assert "int restart_wifi_rt(int radio_on, int need_reload_conf);" in rc_header
           wl_start = wifi.index("restart_wifi_wl(int radio_on, int need_reload_conf)")
@@ -918,7 +860,6 @@ jobs:
               # final status aggregation must preserve that earlier error first.
               assert "returnwireless_radio_restart_status(restart_status,isolation_status);" in compact
               assert "returnwireless_radio_restart_status(isolation_status,restart_status);" not in compact
-
           handler_start = rc.index("handle_notifications(void)")
           handler_end = rc.index("\ntypedef struct {", handler_start)
           handler = rc[handler_start:handler_end]
@@ -933,10 +874,8 @@ jobs:
           failure_branch = handler[failure_start:failure_end]
           assert "completion marker retained" in failure_branch
           assert "unlinkat(incomplete_dir_fd" not in failure_branch
-
           assert "ret = restart_wifi_rt(radio_on, 1);" in rc
           assert "ret = restart_wifi_wl(radio_on, 1);" in rc
-
           push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
           pull_request = workflow.split("  pull_request:", 1)[1].split("\njobs:", 1)[0]
           changed_paths = [
@@ -963,7 +902,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -974,17 +912,14 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           root = Path("trunk/user/rc/src")
           policy = (root / "wireless_restart_policy.h").read_text()
           test = (root / "tests/wireless_restart_policy.c").read_text()
           wifi = (root / "net_wifi.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -997,7 +932,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           assert '#include "wireless_restart_policy.h"' in wifi
           assert "if (!need_reload_conf)" in policy
           assert "if (!generate_config)" in policy
@@ -1010,7 +944,6 @@ jobs:
               "test_nonnegative_generator_status_is_preserved",
           ):
               assert case in test
-
           assert "wireless_restart_publish_marker" in policy
           for case in (
               "test_reload_marker_is_written_only_when_requested",
@@ -1018,7 +951,6 @@ jobs:
               "test_reload_marker_rejects_missing_writer_or_name",
           ):
               assert case in test
-
           restarts = (
               (
                   body(wifi, "restart_wifi_wl(int radio_on, int need_reload_conf)"),
@@ -1037,7 +969,6 @@ jobs:
                   "if (start_wifi_ap_rt(radio_on) < 0 ||",
               ),
           )
-
           for restart, preflight, stop_calls, marker_name, start_call in restarts:
               compact = "".join(restart.split())
               prepare = compact.index("".join(preflight.split()))
@@ -1071,17 +1002,14 @@ jobs:
                   marker_call, "WIRELESS_MARKER_CALL"
               ), "restart must not perform an unchecked reload-marker write"
 
-
           push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
           pr = workflow.split("  pull_request:", 1)[1].split("\njobs:", 1)[0]
           for path in (
               "trunk/user/rc/src/wireless_restart_policy.h",
               "trunk/user/rc/src/tests/wireless_restart_policy.c",
           ):
-
               assert path_filter_covers(push, path), "push filter missing " + path
               assert path_filter_covers(pr, path), "PR filter missing " + path
-
           print("2.4/5GHz and DBDC radio restart preflight ordering contracts: OK")
           PY
       - name: Verify Ralink wireless ioctl error propagation and socket cleanup
@@ -1095,7 +1023,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -1106,17 +1033,14 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           root = Path("trunk/user/rc/src")
           policy = (root / "wireless_ioctl_policy.h").read_text()
           test = (root / "tests/wireless_ioctl_policy.c").read_text()
           ralink = (root / "ralink.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -1129,7 +1053,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           wrapper = body(ralink, "wl_ioctl(const char *ifname, int cmd, struct iwreq *pwrq)")
           caller = body(ralink, "get_apcli_connected_status(const char *ifname, int *connected)")
           legacy = body(ralink, "get_apcli_connected(const char *ifname)")
@@ -1150,7 +1073,6 @@ jobs:
           assert "get_apcli_connected_status(ifname, &connected)" in legacy
           assert "if (status != 0)" in legacy
           assert "test_apcli_status_preserves_ioctl_failures" in test
-
           for case in (
               "test_socket_errno_is_normalized",
               "test_ioctl_failure_wins_over_close_failure",
@@ -1160,17 +1082,14 @@ jobs:
               "test_apcli_status_preserves_ioctl_failures",
           ):
               assert case in test
-
           push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
           pr = workflow.split("  pull_request:", 1)[1].split("\njobs:", 1)[0]
           for path in (
               "trunk/user/rc/src/wireless_ioctl_policy.h",
               "trunk/user/rc/src/tests/wireless_ioctl_policy.c",
           ):
-
               assert path_filter_covers(push, path), "push filter missing " + path
               assert path_filter_covers(pr, path), "PR filter missing " + path
-
           print("Ralink wl_ioctl socket/ioctl/close result contracts: OK")
           PY
       - name: Verify switch port-byte ioctl errors and output publication
@@ -1189,7 +1108,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -1200,10 +1118,8 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           root = Path("trunk/user/rc/src")
           helper = (root / "switch_status_policy.h").read_text()
@@ -1220,7 +1136,6 @@ jobs:
           hwnat_test = (root / "tests/hwnat_config_policy.c").read_text()
           test = (root / "tests/switch_status_policy.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -1233,7 +1148,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           assert "ioctl_result != 0" in helper
           assert "(ioctl_result > 0) ? -ioctl_result : ioctl_result" in helper
           assert "*rx = received;" in helper and "*tx = transmitted;" in helper
@@ -1250,7 +1164,6 @@ jobs:
           assert "switch_status_link_refresh_required" in helper
           assert "switch_status_link_refresh_failed" in helper
           assert "test_link_refresh_retries_failed_switch_reads" in test
-
           for source, ioctl_name, device_ioctl in (
               (mtk, "mtk_esw_ioctl", "MTK_ESW_IOCTL_STATUS_BYTES_PORT"),
               (rtl, "rtl8367_ioctl", "RTL8367_IOCTL_STATUS_BYTES_PORT"),
@@ -1263,18 +1176,15 @@ jobs:
               assert device_ioctl in bytes_body
               assert "switch_status_publish_port_bytes(ioctl_result, pb.RX, pb.TX, rx, tx)" in bytes_body
               assert "if (ioctl_result < 0)" not in bytes_body
-
               pvid_body = body(source, "int phy_vlan_pvid_wan_get(void)")
               assert f"{ioctl_name}( " not in pvid_body
               assert f"{ioctl_name}(" in pvid_body
               assert "switch_status_read_vlan_pvid(ioctl_result, pvid)" in pvid_body
-
               show_body = body(source, "static int show_vlan_pvid_wan(void)")
               assert "if (retVal != 0)" in show_body
               assert 'printf("%u\\n", arg);' in show_body
               assert 'printf("%d\\n", arg);' not in show_body
               assert show_body.index("return retVal;") < show_body.index('printf("%u\\n", arg);')
-
           timer_body = body(detect_link, "static void\ndl_on_timer(void)")
           assert '#include "switch_status_policy.h"' in detect_link
           assert "static int dl_refresh_pending = 0;" in timer_body
@@ -1286,25 +1196,21 @@ jobs:
           assert "if (lan_link_result == 0)" in timer_body
           assert "dl_refresh_pending = switch_status_link_refresh_failed(" in timer_body
           assert "phy_status_port_bytes(i, &counter[0], &counter[1]) < 0" in rstats
-
           get_vlan = body(net_wan, "get_vlan_vid_wan(void)")
           assert "vlan_vid = phy_vlan_pvid_wan_get();" in get_vlan
           assert get_vlan.index("if (vlan_vid < 0)") < get_vlan.index("return vlan_vid;")
           assert "if (!is_vlan_vid_valid(vlan_vid))" in get_vlan
-
           config_vinet = body(net_wan, "config_vinet_wan(void)")
           assert "need_pvid" in config_vinet
           assert "pvid_result < 0 || !is_vlan_vid_valid(pvid_result)" in config_vinet
           assert config_vinet.index("return ret;") < config_vinet.index("hw_vlan_tx_map(")
           assert "switch_status_resolve_vlan_vid" in config_vinet
           assert "return 0;" in config_vinet
-
           launch_iptv = body(net_wan, "launch_viptv_wan(void)")
           assert "pvid_wan < 0 || !is_vlan_vid_valid(pvid_wan)" in launch_iptv
           assert launch_iptv.index("return ret;") < launch_iptv.index("snprintf(viptv_ifname")
           assert "switch_status_resolve_vlan_vid" in launch_iptv
           assert "return ret;" in launch_iptv
-
           start_wan = body(net_wan, "start_wan(void)")
           callback_setup = start_wan.index("if (create_cb_links() != 0)")
           config_start = start_wan.index("vlan_result = config_vinet_wan()")
@@ -1314,7 +1220,6 @@ jobs:
           assert "wan_start_status = rc_first_service_start_status(" in callback_failure
           assert "wan_start_status, callback_status" in callback_failure
           assert "return wan_start_status;" in callback_failure
-
           remove_links = start_wan.index("remove_cb_links();", config_start)
           return_after_config = start_wan.index("return wan_start_status;", config_start)
           config_failure = start_wan[config_start:return_after_config]
@@ -1322,7 +1227,6 @@ jobs:
           assert "wan_start_status, vlan_result" in config_failure
           assert config_start < remove_links < return_after_config
           assert config_start < start_wan.index("launch_viptv_wan()")
-
           hnat_update = body(net, "hwnat_configure(int wan_vid, int hwnat_allow)")
           assert "if (!hwnat_allow)" in hnat_update
           assert "module_loaded = is_hwnat_loaded_status();" in hnat_update
@@ -1360,7 +1264,6 @@ jobs:
           assert 'fput_int("/sys/fast_classifier/skip_to_bridge_ingress", skip)' in net
           assert 'doSystem("echo 0 > /sys/fast_classifier/skip_to_bridge_ingress")' not in sfe_reload
           assert 'doSystem("echo 1 > /sys/fast_classifier/skip_to_bridge_ingress")' not in sfe_reload
-
           lan_restart = body(net_lan, "restart_switch_config_vlan(void)")
           clear_route = body(net, "clear_if_route4(char *ifname)")
           assert 'return eval("ip", "route", "flush", "dev", ifname, "scope", "global")' in " ".join(clear_route.split())
@@ -1467,7 +1370,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -1478,14 +1380,11 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
 
-
           source = Path("trunk/user/httpd/src/web_ex.c").read_text()
           helper = Path("trunk/user/httpd/src/httpd_nvram_restore_policy.h").read_text()
-
           def body(signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -1498,7 +1397,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           restore = body("do_restore_nv_cgi(const char *url")
           restore_call = restore.index('eval("/usr/sbin/nvram", "restore", upload_file)')
           commit_call = restore.index("commit_result = nvram_commit()")
@@ -1516,7 +1414,6 @@ jobs:
           assert restore.count("nvram_commit()") == 1
           assert restore.index("httpd_nvram_restore_is_committed") < restore.index("sys_reboot")
           assert "return (restore_result == 0 && commit_result == 0);" in helper
-
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
           push_paths = workflow.split("  pull_request:\n", 1)[0]
           pr_paths = workflow.split("  pull_request:\n", 1)[1].split("  workflow_dispatch:\n", 1)[0]
@@ -1525,11 +1422,9 @@ jobs:
               "trunk/user/httpd/src/httpd_nvram_restore_policy.h",
               "trunk/user/httpd/src/tests/httpd_nvram_restore_policy.c",
           ):
-
               assert path_filter_covers(push_paths, path) and path_filter_covers(pr_paths, path)
           print("NVRAM restore durability, watchdog recovery, semicolon-safe if/else, and exact workflow triggers: OK")
           PY
-
       - name: Verify watchdog identity stop before NVRAM restore
         run: |
           set -eu
@@ -1542,7 +1437,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -1553,15 +1447,12 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           source = Path("trunk/user/httpd/src/web_ex.c").read_text()
           policy = Path("trunk/user/httpd/src/httpd_watchdog_stop_policy.h").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source_text, signature):
               start = source_text.index(signature)
               brace = source_text.index("{", start)
@@ -1574,7 +1465,6 @@ jobs:
                       if depth == 0:
                           return source_text[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           presence = body(source, "httpd_watchdog_presence(void *context)")
           signal = body(source, "httpd_watchdog_signal(void *context, int signal_number)")
           stop = body(source, "httpd_stop_watchdog_for_nvram_restore(void)")
@@ -1595,7 +1485,6 @@ jobs:
           assert "refusing profile replacement" in stop_failure
           assert 'eval("/usr/sbin/nvram", "restore", upload_file)' not in stop_failure
           assert 'eval("/sbin/watchdog")' not in stop_failure
-
           push = workflow.split("  pull_request:\n", 1)[0]
           rest = workflow.split("  pull_request:\n", 1)[1]
           pr = rest.split("  workflow_dispatch:\n", 1)[0]
@@ -1604,11 +1493,9 @@ jobs:
               "trunk/user/httpd/src/httpd_watchdog_stop_policy.h",
               "trunk/user/httpd/src/tests/httpd_watchdog_stop_policy.c",
           ):
-
               assert path_filter_covers(push, path) and path_filter_covers(pr, path)
           print("NVRAM restore waits for identity-verified watchdog exit; UNKNOWN and timeout fail closed: OK")
           PY
-
       - name: Verify HTTPD group-delete indexes reject truncated values
         run: |
           set -eu
@@ -1619,11 +1506,9 @@ jobs:
           /tmp/httpd_group_delete_policy
           python3 - <<'PY'
           from pathlib import Path
-
           web_ex = Path("trunk/user/httpd/src/web_ex.c").read_text()
           policy = Path("trunk/user/httpd/src/httpd_group_delete_policy.h").read_text()
           tests = Path("trunk/user/httpd/src/tests/httpd_group_delete_policy.c").read_text()
-
           start = web_ex.index("websScan(const char *query)")
           brace = web_ex.index("{", start)
           depth = 0
@@ -1637,7 +1522,6 @@ jobs:
                       break
           else:
               raise AssertionError("unterminated websScan")
-
           assert "raw_value_len = v3 ?" in scan
           assert "httpd_group_delete_index_parse(" in scan
           assert "v2 + 1, raw_value_len, MAX_GROUP_COUNT" in scan
@@ -1648,7 +1532,6 @@ jobs:
           assert "text_len == 2 && text[0] == '-' && text[1] == '1'" in policy
           print("HTTPD group-delete index source contract: PASS")
           PY
-
       - name: Verify NVRAM group compaction fails closed
         run: |
           set -eu
@@ -1660,7 +1543,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -1671,10 +1553,8 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           nvram_x = Path("trunk/user/httpd/src/nvram_x.c").read_text()
           header = Path("trunk/user/httpd/src/nvram_x.h").read_text()
@@ -1682,7 +1562,6 @@ jobs:
           web_ex = Path("trunk/user/httpd/src/web_ex.c").read_text()
           group_tests = Path("trunk/user/httpd/src/tests/httpd_nvram_group_policy.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -1695,7 +1574,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           compact = body(helper, "httpd_nvram_group_compact(")
           add = body(helper, "httpd_nvram_group_add(")
           add_restore = body(helper, "httpd_nvram_group_add_restore(")
@@ -1770,11 +1648,9 @@ jobs:
               "trunk/user/httpd/src/httpd_nvram_group_policy.h",
               "trunk/user/httpd/src/tests/httpd_nvram_group_policy.c",
           ):
-
               assert path_filter_covers(push_paths, path) and path_filter_covers(pr_paths, path)
           print("NVRAM all-column compaction, rollback gate, and CI path contracts: OK")
           PY
-
       - name: Verify HTTPD NVRAM commit failure handling
         run: |
           set -eu
@@ -1786,7 +1662,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -1797,17 +1672,14 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           web_ex = Path("trunk/user/httpd/src/web_ex.c").read_text()
           httpd_h = Path("trunk/user/httpd/src/httpd.h").read_text()
           policy = Path("trunk/user/httpd/src/httpd_nvram_commit_policy.h").read_text()
           test = Path("trunk/user/httpd/src/tests/httpd_nvram_commit_policy.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -1820,7 +1692,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           safe = body(web_ex, "nvram_commit_safe(void)")
           asus = body(web_ex, "asus_nvram_commit(int eid")
           notify = body(web_ex, "ej_notify_services(int eid")
@@ -1841,7 +1712,6 @@ jobs:
           value_matches = body(web_ex, "httpd_nvram_value_matches(const char *name")
           set_status = body(web_ex, "static int\nhttpd_nvram_set_status(const char *name")
           set_int_status = body(web_ex, "static int\nhttpd_nvram_set_int_status(const char *name")
-
           assert 'httpd_nvram_get_int_status("nvram_manual", 0, &manual_mode)' in safe
           assert "httpd_nvram_commit_mode_status(status, manual_mode)" in safe
           assert safe.index('httpd_nvram_get_int_status("nvram_manual", 0, &manual_mode)') < safe.index("httpd_nvram_commit_mode_status(status, manual_mode)") < safe.index("return nvram_commit();")
@@ -1867,7 +1737,6 @@ jobs:
           assert asus.index("nvram_commit_safe()") < asus.index("httpd_nvram_commit_clears_dirty(commit_result)")
           assert asus.index("httpd_nvram_commit_clears_dirty(commit_result)") < asus.index("nvram_modified = 0;")
           assert "pending changes remain dirty" in asus
-
           assert "httpd_nvram_set_status(v->name, value) != 0" in cgi_validate
           assert "return -1;" in cgi_validate
           assert "validate_cgi(wp, sid) != 0" in update
@@ -1940,7 +1809,6 @@ jobs:
           assert 'nvram_set("wl_ssid2", buff)' not in apply
           assert 'nvram_set("rt_ssid2", buff)' not in apply
           assert 'nvram_set_int("sw_mode"' not in apply
-
           assert "httpd_nvram_reboot_requires_commit(manual_mode, nvram_modified)" in notify
           assert "httpd_nvram_reboot_is_safe(commit_required, commit_result)" in notify
           assert notify.index("commit_result = nvram_commit();") < notify.index("httpd_nvram_reboot_is_safe(")
@@ -1950,30 +1818,25 @@ jobs:
           gate = notify.index("httpd_nvram_reboot_is_safe(")
           reset = notify.index("restart_needed_bits = 0;", gate)
           assert "return 0;" in notify[gate:reset]
-
           assert "nvram_result = nvram_commit();" in flash
           assert flash.index("nvram_result = nvram_commit();") < flash.index("httpd_nvram_commit_clears_dirty(nvram_result)")
           assert "httpd_nvram_commit_clears_dirty(int commit_result)" in policy
           assert "manual_mode || nvram_modified" in policy
           assert "!commit_required || commit_result == 0" in policy
-
           push_paths = workflow.split("  pull_request:\n", 1)[0]
           pr_paths = workflow.split("  pull_request:\n", 1)[1].split("  workflow_dispatch:\n", 1)[0]
           for path in (
               "trunk/user/httpd/src/httpd_nvram_commit_policy.h",
               "trunk/user/httpd/src/tests/httpd_nvram_commit_policy.c",
           ):
-
               assert path_filter_covers(push_paths, path) and path_filter_covers(pr_paths, path)
           print("HTTPD checked NVRAM form read/write, dirty-state, manual-commit, reboot-gate and CI path contracts: OK")
           PY
-
       - name: Check privileged staging shell syntax
         run: |
           set -eu
           sh -n trunk/user/scripts/files/sbin/mtd_storage.sh
           sh -n trunk/user/scripts/files/sbin/dev_init.sh
-
       - name: Verify privileged RC notification queue isolation
         run: |
           set -eu
@@ -1991,7 +1854,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -2002,10 +1864,8 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           init = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text()
           notify = Path("trunk/user/shared/src/notify_rc.c").read_text()
@@ -2017,7 +1877,6 @@ jobs:
           shared_make = Path("trunk/user/shared/src/Makefile").read_text()
           rc_make = Path("trunk/user/rc/Makefile").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           create_queue = init.index("required_dir 700 /tmp/rc_notification || exit 1")
           create_incomplete = init.index("required_dir 700 /tmp/rc_action_incomplete || exit 1")
           enumerate_devices = init.index("mdev -s || exit 1")
@@ -2069,7 +1928,6 @@ jobs:
               assert path_filter_covers(pr_paths, changed)
           print("PID 1 privileged notification queue ownership, marker type/mode and symlink/hardlink boundaries: OK")
           PY
-
       - name: Verify DNSMasq generated file trust boundaries
         run: |
           set -eu
@@ -2102,7 +1960,6 @@ jobs:
           from pathlib import Path
           from fnmatch import fnmatchcase
           import re
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -2113,10 +1970,8 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           service = Path("trunk/user/rc/src/services_ex.c").read_text()
           net_wan = Path("trunk/user/rc/src/net_wan.c").read_text()
@@ -2141,7 +1996,6 @@ jobs:
           reload_test = Path("trunk/user/rc/src/tests/dnsmasq_reload_policy.c").read_text()
           lifecycle_lock = Path("trunk/user/rc/src/dnsmasq_lifecycle_lock.h").read_text()
           lifecycle_lock_test = Path("trunk/user/rc/src/tests/dnsmasq_lifecycle_lock.c").read_text()
-
           def function_body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -2154,7 +2008,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           assert '#include "dnsmasq_file.h"' in service
           assert '#include "dnsmasq_lifecycle_lock.h"' in service and '#include "dnsmasq_lifecycle_lock.h"' in net_lan
           assert 'DNSMASQ_LIFECYCLE_LOCK_FILE "/tmp/.dnsmasq.lifecycle.lock"' in lifecycle_lock
@@ -2166,7 +2019,6 @@ jobs:
           assert "errno = EBUSY" in lifecycle_lock
           assert "fork()" in lifecycle_lock_test and "dnsmasq_lifecycle_lock_acquire_path(lock_path, 0)" in lifecycle_lock_test
           assert "errno == EBUSY" in lifecycle_lock_test and "DNSMasq lifecycle lock policy: PASS" in lifecycle_lock_test
-
           start_public = function_body(service, "start_dns_dhcpd(int is_ap_mode)")
           start_locked = function_body(service, "start_dns_dhcpd_locked(int is_ap_mode)")
           stop_public = function_body(service, "stop_dns_dhcpd(void)")
@@ -2477,7 +2329,6 @@ jobs:
               "DNSMasq cache reload identity and tri-state policy: PASS",
           ):
               assert token in reload_test, token
-
           lan_start = net_lan.index("full_restart_lan(void)")
           lan_end = net_lan.index("\n}\n", lan_start)
           lan_restart_body = net_lan[lan_start:lan_end]
@@ -2496,7 +2347,6 @@ jobs:
           assert "DNSMasq restart skipped because the previous process did not stop" in lan_restart_body
           assert "int full_restart_lan(void);" in rc_header
           assert "rc_notify_merge_action_result(action_result, full_restart_lan())" in rc_main
-
           assert "DNSMASQ_RESTART_KEEP_RUNNING" in restart_policy and "DNSMASQ_RESTART_ABORT" in restart_policy
           assert "prepare_status != 0" in restart_policy
           dnsmasq_restart = service.index("\nstatic int\nrestart_dhcpd_locked(void)")
@@ -2553,7 +2403,6 @@ jobs:
           assert 'assert(dnsmasq_lease_file_ensure(fifo_lease) == -1)' in test
           print("DNSMasq file safety and hostname-pair rollback publication regressions: OK")
           PY
-
       - name: Verify PPP credential-file confidentiality
         run: |
           set -eu
@@ -2589,7 +2438,6 @@ jobs:
           /tmp/ppp_callback_generation_policy
           python3 - <<'PY'
           from pathlib import Path
-
           ppp = Path("trunk/user/rc/src/net_ppp.c").read_text()
           wan = Path("trunk/user/rc/src/net_wan.c").read_text()
           modem = Path("trunk/user/rc/src/usb_modem.c").read_text()
@@ -2604,7 +2452,6 @@ jobs:
           generation_test = Path("trunk/user/rc/src/tests/ppp_callback_generation_policy.c").read_text()
           ipcp = Path("trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c").read_text(encoding="latin-1")
           ipv6cp = Path("trunk/user/pppd/ppp-2.4.7/pppd/ipv6cp.c").read_text(encoding="latin-1")
-
           assert '#include "ppp_options_file.h"' in ppp
           assert 'ppp_options_directory_ready("/tmp/ppp")' in ppp
           assert 'ppp_options_file_open(options)' in ppp
@@ -2622,7 +2469,6 @@ jobs:
           assert "original_umask = umask(0000);" in test
           assert "(st.st_mode & 0777) == 0666" in test
           assert '(st.st_mode & (S_IWGRP | S_IWOTH)) == 0' in test
-
           assert '#include "ppp_options_file.h"' in modem
           assert "ppp_options_file_open(call_path)" in modem
           assert "ppp_options_file_finish(fp, call_path)" in modem
@@ -2636,7 +2482,6 @@ jobs:
           assert 'mkdir("/tmp/ppp", 0777)' not in wan
           assert 'mkdir(PPP_PEERS_DIR, 0777)' not in wan
           assert "if (create_cb_links() != 0)" in wan
-
           assert '#include "ppp_option_value_policy.h"' in ppp
           assert "ppp_option_text_escape(line, buf, buf_size)" in ppp
           assert "return (char *)line;" not in ppp
@@ -2654,7 +2499,6 @@ jobs:
           assert 'launch_status = eval("/usr/sbin/pppd", "file", options);' in ppp
           assert "launch_status != 0" in ppp
           assert "errno = 0;" in ppp
-
           assert '#include "ppp_callback_identity_policy.h"' in ppp
           assert 'ppp_callback_parse_index(ifname, "ppp", VPNC_PPP_UNIT, &index)' in ppp
           assert 'ppp_callback_parse_wan_link_unit(' in ppp
@@ -2664,7 +2508,6 @@ jobs:
           assert "return atoi(linkname+3);" not in ppp
           assert "ppp0junk" in identity_test and "wan0garbage" in identity_test
           assert "ppp_callback_parse_index" in identity_policy
-
           assert '#include "ppp_callback_generation_policy.h"' in ppp
           assert "ppp_wan_session_generation_change(&callback_generation)" in ppp
           assert 'fprintf(fp, "ipparam %s\\n", callback_generation_text)' in ppp
@@ -2684,7 +2527,6 @@ jobs:
           assert "stop advances the generation" in generation_test
           assert "argv[6] = ipparam;" in ipcp
           assert "argv[6] = ipparam;" in ipv6cp
-
           for callback, first_effect in (
               ("ipup_main(int argc, char **argv)", "ppp_wan_ipup_apply_address("),
               ("ipdown_main(int argc, char **argv)", "wan_down(ppp_ifname, unit, 0);"),
@@ -2695,7 +2537,6 @@ jobs:
               end = ppp.index("\n}", start)
               body = ppp[start:end]
               assert body.index("ppp_wan_callback_session_enter") < body.index(first_effect)
-
           stop_ppp_start = wan.index("stop_wan_ppp_locked(void)")
           stop_ppp_end = wan.index("\nstatic int\nwan_teardown_ifdown_interface", stop_ppp_start)
           stop_ppp_body = wan[stop_ppp_start:stop_ppp_end]
@@ -2708,7 +2549,6 @@ jobs:
               ppp_abort = stop_body.index("goto abort_resume_detect;", ppp_gate)
               callback_fence = stop_body.index("invalidate_wan_ppp_callback_session()")
               assert ppp_kill < ppp_gate < ppp_abort < callback_fence
-
           assert "ppp_config_line_value_copy" in value_policy
           assert "ppp_config_line_value_copy" in value_test
           xl_start = ppp.index("safe_start_xl2tpd_locked(void)")
@@ -2750,7 +2590,6 @@ jobs:
               assert field in xl_writer
           assert "return -1;" in xl_writer and "fprintf(fp," in xl_writer
           assert "cannot atomically publish xl2tpd configuration" in xl2tp
-
           rp_start = ppp.index("start_rpl2tp(int unit)")
           rp_end = ppp.index("\n#endif", rp_start)
           rpl2tp = ppp[rp_start:rp_end]
@@ -2770,7 +2609,6 @@ jobs:
           assert 'status = eval("/usr/sbin/l2tp-control", "start-session 0.0.0.0");' in rpl2tp
           assert rpl2tp.index('if (status != 0)') < rpl2tp.index('status = eval("/usr/sbin/l2tp-control"')
           assert "refusing unsafe or unreadable rp-l2tp peer" in rpl2tp
-
           assert "vlan_result = launch_wan_pppd(unit, wan_proto);" in wan
           wan_start = wan.index("vlan_result = launch_wan_pppd(unit, wan_proto);")
           wan_end = wan.index("/* Pretend that the WAN interface is up */", wan_start)
@@ -2835,10 +2673,8 @@ jobs:
           assert timeout_pos < timeout_return < socket_pos < socket_status < routes_pos < route_status
           assert "PPP interface %s did not appear before startup timeout" in wait_body
           print("WAN PPP demand-mode timeout/fail-closed regression: OK")
-          
           print("PPP credential-file and fail-closed option escaping/launcher regressions: OK")
           PY
-
       - name: Verify DHCP lease input and renewal reconciliation
         run: |
           set -eu
@@ -2849,7 +2685,6 @@ jobs:
           /tmp/dhcp_lease_policy
           python3 - <<'PY'
           from pathlib import Path
-
           root = Path("trunk/user/rc/src")
           wan = (root / "net_wan.c").read_text()
           lan = (root / "net_lan.c").read_text()
@@ -2863,7 +2698,6 @@ jobs:
           lan_callback_test = (root / "tests/lan_dhcp_callback_policy.c").read_text()
           header = (root / "rc.h").read_text()
           rc_main = (root / "rc.c").read_text()
-
           assert '#include "dhcp_lease_policy.h"' in wan
           assert "dhcp_lease_ipv4_is_valid" in policy
           assert "dhcp_lease_route_destination_is_valid" in policy
@@ -2878,7 +2712,6 @@ jobs:
           assert "dhcp_lease_route_text_is_safe" in policy
           for payload in ("192.0.2.1;reboot", "255.0.255.0", "192.0.2.0/24\\nCOMMIT"):
               assert payload in test
-
           bound_start = wan.index("udhcpc_bound(char *wan_ifname, int is_renew_mode)")
           bound_end = wan.index("udhcpc_viptv_bound(", bound_start)
           bound = wan[bound_start:bound_end]
@@ -2925,7 +2758,6 @@ jobs:
           assert "dhcp_lease_classless_route_list_is_valid(lease_routes_ms, 128U, 1)" in bound
           assert "dhcp_lease_classless_route_list_is_valid(lease_routes_rfc, 128U, 1)" in bound
           assert "dnsmasq_valid_server_domain(lease_domain)" in bound
-
           assert "dnsmasq_valid_server_domain" in domain_policy
           assert "dnsmasq_valid_server_domain" in test
           assert '#include "dnsmasq_domain_policy.h"' in dnsmasq_file
@@ -3012,7 +2844,6 @@ jobs:
           assert "address_touched" in policy and "old_route_deleted" in policy
           assert "dhcp_lease_bound_apply" in test
           assert '"dCSAP"' in test and '"dCSAPDsa"' in test
-
           resolver_start = lan.index("lan_publish_resolver_auto(char *lan_gateway")
           resolver_end = lan.index("struct lan_dhcp_bound_context", resolver_start)
           resolver = lan[resolver_start:resolver_end]
@@ -3143,7 +2974,6 @@ jobs:
           assert "return first_status;" in kernel_name_policy
           assert "test_hostname_failure_does_not_skip_domain_update" in kernel_name_test
           assert "test_domain_failure_is_reported_after_hostname_update" in kernel_name_test
-
           lan_down_start = lan.index("lan_down_auto(char *lan_ifname)")
           lan_down_end = lan.index("struct lan_dhcp_runtime_snapshot", lan_down_start)
           lan_down = lan[lan_down_start:lan_down_end]
@@ -3181,7 +3011,6 @@ jobs:
           assert 'ifconfig(lan_ifname, IFUP' not in deconfig
           assert "status = lan_down_auto(lan_ifname);" in deconfig
           assert "if (status != 0)" in deconfig and "return status;" in deconfig
-
           lan_main_start = lan.index("udhcpc_lan_main(int argc, char **argv)")
           lan_main_end = lan.index("start_udhcpc_lan(", lan_main_start)
           lan_main = lan[lan_main_start:lan_main_end]
@@ -3192,7 +3021,6 @@ jobs:
           assert "dhcp_wan_route_transition_apply(" in bound
           assert "remove_old_dhcp_routes" in bound
           assert "preserving old lease" in bound
-
           tv_start = wan.index("udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)")
           tv_end = wan.index("zcip_bound(", tv_start)
           tv_bound = wan[tv_start:tv_end]
@@ -3210,7 +3038,6 @@ jobs:
           assert "has_routes_rfc || has_routes_ms" in tv_bound
           assert "if (!has_routes_rfc && !has_routes_ms &&" in tv_bound
           assert 'route_context.prefix = "manv_"' in tv_bound
-
           renew_start = wan.index("udhcpc_renew(char *wan_ifname)")
           renew_end = wan.index("udhcpc_viptv_renew(char *man_ifname)", renew_start)
           renew = wan[renew_start:renew_end]
@@ -3262,7 +3089,6 @@ jobs:
           assert "lease_routes_rfc, lease_routes_ms" in wan_router
           assert "value ? trim_r(value) : NULL" in wan_router
           assert "if (value)" not in wan_router
-
           tv_renew_start = wan.index("udhcpc_viptv_renew(char *man_ifname)")
           tv_renew_end = wan.index("udhcpc_leasefail(",tv_renew_start)
           tv_renew = wan[tv_renew_start:tv_renew_end]
@@ -3347,7 +3173,6 @@ jobs:
           assert resolver_publish_failure < resolver_refresh_gate < resolver_refresh_call
           assert "int\ndel_dhcp_routes_by_prefix" in wan
           assert "int  del_dhcp_routes_by_prefix(char *prefix, char *ifname, int metric);" in header
-
           route_start = wan.index("control_dhcp_routes(")
           route_end = wan.index("int\nadd_static_wan_routes(", route_start)
           route_body = wan[route_start:route_end]
@@ -3389,7 +3214,6 @@ jobs:
           assert viptv_deconfig.index("if (status != 0)") < viptv_deconfig.index("stop_igmpproxy(man_ifname)")
           assert "return route_status_accumulate(status, multicast_status);" in viptv_deconfig
           assert "udhcpc_viptv_deconfig_restore_address" not in wan
-
           man_start = wan.index("static int\nman_down_internal(")
           man_end = wan.index("void\nman_down(", man_start)
           man_down = wan[man_start:man_end]
@@ -3407,7 +3231,6 @@ jobs:
           assert "status = route_status_accumulate(status, route_status);" in man_down
           print("DHCP lease normalization, route reconciliation, and resolver refresh contracts: OK")
           PY
-
       - name: Verify USB modem node metadata staging
         run: |
           set -eu
@@ -3418,7 +3241,6 @@ jobs:
           /tmp/modem_node_file
           python3 - <<'PY'
           from pathlib import Path
-
           hotplug = Path("trunk/user/rc/src/hotplug_usb.c").read_text()
           reader = Path("trunk/user/rc/src/usb_modem.c").read_text()
           helper = Path("trunk/user/rc/src/modem_node_file.h").read_text()
@@ -3483,7 +3305,6 @@ jobs:
           assert "symlink(outside_file, link_path)" in regression
           print("USB hotplug metadata identity validation and atomic replacement: OK")
           PY
-
       - name: Verify block-storage whole-disk partition gate
         run: |
           set -eu
@@ -3494,7 +3315,6 @@ jobs:
           /tmp/storage_partition_probe
           python3 - <<'PY'
           from pathlib import Path
-
           hotplug = Path("trunk/user/rc/src/hotplug_stor.c").read_text()
           helper = Path("trunk/user/rc/src/storage_partition_probe.h").read_text()
           regression = Path("trunk/user/rc/src/tests/storage_partition_probe.c").read_text()
@@ -3527,18 +3347,15 @@ jobs:
           assert "mmcblk0p1" in regression and "sdaa1" in regression
           print("Block-storage whole-disk mounting is fail-closed on unavailable partition inventory: OK")
           PY
-
       - name: Verify storage safe-eject failure gates spindown
         run: |
           set -eu
           python3 - <<'PY'
           from pathlib import Path
-
           service = Path("trunk/user/rc/src/services_stor.c").read_text()
           disk_initial = Path("trunk/user/libdisk/src/disk_initial.c").read_text()
           disk_header = Path("trunk/user/libdisk/src/disk_initial.h").read_text()
           rc_header = Path("trunk/user/rc/src/rc.h").read_text()
-
           stage_start = service.index("storage_stage_unmount_mounts(")
           stage_end = service.index("storage_unmount_staged_disk_mounts(", stage_start)
           stage = service[stage_start:stage_end]
@@ -3549,7 +3366,6 @@ jobs:
           assert "storage_ejected_inventory_complete" in stage
           assert stage.index("fclose(procpt)") < stage.index("*staged = head")
           assert "free_storage_unmount_mounts(head)" in stage
-
           unmount_start = service.index("storage_unmount_staged_disk_mounts(")
           unmount_end = service.index("umount_stor_path_range(", unmount_start)
           unmount = service[unmount_start:unmount_end]
@@ -3559,7 +3375,6 @@ jobs:
           assert "result = -1;" in unmount and "continue;" in unmount
           assert unmount.index("eval(\"/usr/bin/opt-umount.sh\"") < unmount.index("if (hook_status != 0)") < unmount.index("if (umount(entry->mountpoint) != 0)")
           assert unmount.index("if (umount(entry->mountpoint) != 0)") < unmount.index("(void)rmdir(entry->mountpoint)")
-
           ejected_start = service.index("umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)")
           ejected_end = service.index("struct storage_unmount_mount_entry", ejected_start)
           ejected = service[ejected_start:ejected_end]
@@ -3627,7 +3442,6 @@ jobs:
           assert "cannot read deferred storage event markers; preserving pending events for retry" in storage_callback
           assert "alarm(5);" in storage_callback
           assert storage_callback_code.index(unplug_read) < storage_callback_code.index(hotplug_read) < storage_callback_code.index(optware_read) < storage_callback_code.index("storage_deferred_start_dispatch_status(") < storage_callback_code.index("storage_start_result=try_start_stor_apps();")
-
           path_start = service.index("umount_stor_path_range(")
           path_end = service.index("umount_stor_path(disk_info_t", path_start)
           unmount_path = service[path_start:path_end]
@@ -3640,7 +3454,6 @@ jobs:
           assert unmount_path.index("if (disk_status == 0)") < unmount_path.index("spindown_hdd(follow_disk->device)")
           assert "skipping spindown" in unmount_path
           assert "umount_dev(" not in service
-
           all_start = disk_initial.index("umount_all_storage(void)")
           all_end = disk_initial.index("try_device_swapoff(const char *dev_name)", all_start)
           global_cleanup = disk_initial[all_start:all_end]
@@ -3662,7 +3475,6 @@ jobs:
           assert "free_storage_cleanup_mount_entries(mount_head)" in global_cleanup
           assert "extern int umount_all_storage(void);" in disk_header
           assert "int umount_stor_path(" in rc_header and "int umount_ejected(void);" in rc_header
-
           safe_start = service.index("safe_remove_stor_device(int port_b, int port_e, const char *dev_name, int do_spindown)")
           safe_end = service.index("safe_remove_all_stor_devices(int do_spindown)", safe_start)
           safe_remove = service[safe_start:safe_end]
@@ -3679,7 +3491,6 @@ jobs:
           assert "if (fallback_status != 0)" in all_remove
           print("Storage safe removal preflights one complete mount snapshot and all swapoffs before unmount/spindown: OK")
           PY
-
       - name: Verify storage mount inventory distinguishes I/O failure from no mounts
         run: |
           set -eu
@@ -3690,12 +3501,10 @@ jobs:
           /tmp/storage_mount_inventory_policy
           python3 - <<'PY'
           from pathlib import Path
-
           service = Path("trunk/user/rc/src/services_stor.c").read_text()
           policy = Path("trunk/user/rc/src/storage_mount_inventory_policy.h").read_text()
           regression = Path("trunk/user/rc/src/tests/storage_mount_inventory_policy.c").read_text()
           rc_header = Path("trunk/user/rc/src/rc.h").read_text()
-
           count_start = service.index("count_stor_mountpoint(void)")
           count_end = service.index("umount_stor_path(", count_start)
           count_fn = service[count_start:count_end]
@@ -3707,13 +3516,11 @@ jobs:
           assert "return io_failed ? -1 : count;" in policy
           assert "storage_mount_inventory_result(0, 1) == -1" in regression
           assert "storage_mount_inventory_result(0, 0) == 0" in regression
-
           helper_start = service.index("storage_has_mounted_devices(const char *operation)")
           helper_end = service.index("#if defined (APP_FTPD)", helper_start)
           helper = service[helper_start:helper_end]
           assert "if (!storage_mount_inventory_is_complete(mount_count))" in helper
           assert "refusing storage-dependent service start" in helper
-
           nfs_start = service.index("int restart_nfsd(void)")
           nfs_end = service.index("#endif", nfs_start)
           nfs = service[nfs_start:nfs_end]
@@ -3725,17 +3532,14 @@ jobs:
           assert lock_pos < inventory_pos < guard_pos < unknown_return_pos < stop_pos
           assert stop_pos < nfs.index("storage_mount_inventory_has_mounts(mount_count)")
           assert "keeping NFS support running" in nfs
-
           safe_start = service.index("safe_remove_stor_device(int port_b")
           safe_end = service.index("safe_remove_all_stor_devices(int do_spindown)", safe_start)
           safe_remove = service[safe_start:safe_end]
           assert "mount_count < 0" in safe_remove
           assert "mount_count == 0 && unmount_status == 0 && ejected_status == 0" in safe_remove
-
           assert "if (count_stor_mountpoint())" not in service
           print("Storage mount inventory I/O failures remain distinct from an empty inventory: OK")
           PY
-
       - name: Verify safe-removal stages one complete inventory before side effects
         run: |
           set -eu
@@ -3746,11 +3550,9 @@ jobs:
           /tmp/storage_ejected_inventory_policy
           python3 - <<'PY'
           from pathlib import Path
-
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
           policy = Path("trunk/user/rc/src/storage_ejected_inventory_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/storage_ejected_inventory_policy.c").read_text()
-
           start = source.index("static int\numount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)")
           end = source.index("\nstruct storage_unmount_mount_entry", start)
           ejected_body = source[start:end]
@@ -3766,7 +3568,6 @@ jobs:
           assert ejected_body.index("storage_stage_ejected_partitions(&partitions)") < ejected_body.index("umount(entry->mountpoint)")
           assert "free_storage_ejected_mounts(head)" in ejected_body
           assert "free_storage_ejected_partitions(partitions)" in ejected_body
-
           start = source.index("static int\nstorage_stage_unmount_mounts(")
           end = source.index("\nstatic int\nstorage_unmount_staged_disk_mounts", start)
           stage_body = source[start:end]
@@ -3777,7 +3578,6 @@ jobs:
           assert stage_body.index("mount_close_error = (fclose(procpt) != 0)") < stage_body.index("storage_ejected_inventory_complete(")
           assert stage_body.index("storage_ejected_inventory_complete(") < stage_body.index("*staged = head")
           assert "free_storage_unmount_mounts(head)" in stage_body
-
           start = source.index("static int\numount_stor_path_range(")
           end = source.index("\nint\numount_stor_path(", start)
           range_body = source[start:end]
@@ -3787,14 +3587,12 @@ jobs:
           disk_unmount = range_body.index("storage_unmount_staged_disk_mounts(follow_disk->device, mounts)")
           assert range_body.index("try_device_swapoff(") < swap_gate < disk_unmount
           assert "free_storage_unmount_mounts(mounts)" in range_body
-
           start = source.index("int\nsafe_remove_stor_device(")
           end = source.index("\nint\nsafe_remove_all_stor_devices", start)
           safe_body = source[start:end]
           assert safe_body.count("umount_stor_path_range(") == 1
           assert "for (port = port_b; port <= port_e; port++)" not in safe_body
           assert "safe removal incomplete" in safe_body
-
           assert "storage_ejected_mount_matches_disk" in policy
           assert "storage_ejected_disk_or_partition" in policy
           assert "storage_ejected_may_unmount_device" in policy
@@ -3804,7 +3602,6 @@ jobs:
           assert 'ext4 rw 0\\n' in test and 'ext4\\n' in test
           print("Safe-removal inventory, swap gate and single-snapshot source contracts: OK")
           PY
-
       - name: Verify storage swap inventory distinguishes inactive, active and unknown
         run: |
           set -eu
@@ -3815,7 +3612,6 @@ jobs:
           /tmp/storage_swap_policy
           python3 - <<'PY'
           from pathlib import Path
-
           libdisk = Path("trunk/user/libdisk/src/disk_initial.c").read_text()
           disk_inventory_policy = Path("trunk/user/libdisk/src/disk_inventory_policy.h").read_text()
           disk_inventory_test = Path("trunk/user/libdisk/src/tests/disk_inventory_policy.c").read_text()
@@ -3823,7 +3619,6 @@ jobs:
           helper = Path("trunk/user/libdisk/src/storage_swap_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/storage_swap_policy.c").read_text()
           hotplug = Path("trunk/user/rc/src/hotplug_stor.c").read_text()
-
           probe_start = libdisk.index("is_device_swapon(const char *dev_name)")
           probe_end = libdisk.index("get_partition_mount_data(", probe_start)
           probe = libdisk[probe_start:probe_end]
@@ -3831,13 +3626,11 @@ jobs:
           assert "storage_swap_header_valid" in probe
           assert "ferror(fp)" in probe and "fclose(fp)" in probe
           assert "STORAGE_SWAP_UNKNOWN" in probe
-
           partition_start = libdisk.index("create_partition(const char *dev_name")
           partition_end = libdisk.index("has_dev_mountpoint(", partition_start)
           partition = libdisk[partition_start:partition_end]
           assert "swap_status == STORAGE_SWAP_UNKNOWN" in partition
           assert "free_partition_data(&part_info)" in partition
-
           read_start = libdisk.index("read_disk_data_checked(disk_info_t **disk_info_out)")
           read_data = libdisk[read_start:]
           assert "if (!create_partition(" in read_data
@@ -3850,7 +3643,6 @@ jobs:
           assert "disk_inventory_parse_decimal" in disk_inventory_policy
           assert "UINT_MAX" in disk_inventory_policy and "ULLONG_MAX" in disk_inventory_policy
           assert " -8 0 10 sda" in disk_inventory_test and "18446744073709551616" in disk_inventory_test
-
           swapoff_start = libdisk.index("try_device_swapoff(const char *dev_name)")
           swapoff_end = libdisk.index("free_disk_data(", swapoff_start)
           swapoff = libdisk[swapoff_start:swapoff_end]
@@ -3858,7 +3650,6 @@ jobs:
           assert "STORAGE_SWAP_ACTIVE" in swapoff
           assert "swapoff(dev_dst)" in swapoff
           assert swapoff.index("STORAGE_SWAP_ACTIVE") < swapoff.index("swapoff(dev_dst)")
-
           cleanup_start = libdisk.index("umount_all_storage(void)")
           cleanup_end = libdisk.index("try_device_swapoff(", cleanup_start)
           cleanup = libdisk[cleanup_start:cleanup_end]
@@ -3876,7 +3667,6 @@ jobs:
           swapoff_gate = cleanup.index("storage_inventory_may_unmount(swapoff_status)")
           first_umount = cleanup.index("umount(mount_entry->mountpoint)")
           assert inventory_gate < mount_gate < first_swapoff < swapoff_gate < first_umount
-
           for function_name in ("mdev_sd_main", "mdev_mmc_main"):
               start = hotplug.index(function_name + "(")
               end = hotplug.index("\n}", start) + 2
@@ -3889,7 +3679,6 @@ jobs:
           assert "STORAGE_SWAP_UNKNOWN" in test and "/dev/sda10" in test
           print("Storage swap removal and inventory failure gates: OK")
           PY
-
       - name: Verify filesystem checker statuses gate read-write automount
         run: |
           set -eu
@@ -3903,14 +3692,12 @@ jobs:
           sh trunk/user/scripts/tests/storage_mountpoint_lock.sh
           python3 - <<'PY'
           from pathlib import Path
-
           automount = Path("trunk/user/scripts/files/sbin/automount.sh").read_text()
           policy = Path("trunk/user/scripts/files/sbin/storage_fsck_status.sh").read_text()
           fat_test = Path("trunk/user/scripts/tests/storage_checker_status.sh").read_text()
           ext_test = Path("trunk/user/scripts/tests/storage_e2fsck_status.sh").read_text()
           lock_test = Path("trunk/user/scripts/tests/storage_mountpoint_lock.sh").read_text()
           scripts_make = Path("trunk/user/scripts/Makefile").read_text()
-
           ext_start = automount.index('elif [ "$ID_FS_TYPE" == "ext4"')
           ext_end = automount.index('elif [ "$ID_FS_TYPE" == "xfs"', ext_start)
           ext_branch = automount[ext_start:ext_end]
@@ -3929,7 +3716,6 @@ jobs:
           assert "0|1) return 0 ;;" in policy
           assert "*) return 1 ;;" in policy
           assert " 2 3 4 8 16 32 128 255 invalid" in ext_test
-
           fat_start = automount.index('if [ "$ID_FS_TYPE" == "msdos" -o "$ID_FS_TYPE" == "vfat" ]')
           fat_end = automount.index('elif [ "$ID_FS_TYPE" == "exfat" ]', fat_start)
           fat_branch = automount[fat_start:fat_end]
@@ -3945,7 +3731,6 @@ jobs:
               if mount in fat_branch:
                   assert final_fat_gate < fat_branch.index(mount), f"FAT status gate occurs after {mount}"
           assert "Refusing to mount $dev_full after fsck.fat status" in fat_branch
-
           ntfs_start = automount.index('elif [ "$ID_FS_TYPE" == "ntfs" ]')
           ntfs_end = automount.index('elif [ "$ID_FS_TYPE" == "hfsplus"', ntfs_start)
           ntfs_branch = automount[ntfs_start:ntfs_end]
@@ -3962,7 +3747,6 @@ jobs:
           assert "storage_chkntfs_status_allows_mount" in policy
           assert "storage_chkntfs_status_allows_mount 0" in fat_test
           assert "storage_fsck_fat_status_allows_mount 1" in fat_test
-
           lock_file = 'automount_lock_file="/tmp/automount_mountpoint.lock"'
           lock_open = automount.index('exec 8>>"$automount_lock_file"')
           lock_wait = automount.index("if ! flock 8;", lock_open)
@@ -3989,7 +3773,6 @@ jobs:
           assert "$(CP) $(PKG_BUILD_DIR)/files/* $(ROMFSDIR)/" in scripts_make
           print("FAT/NTFS checker gates and serialized automount mountpoint ownership: OK")
           PY
-
       - name: Verify Samba share configuration trust boundaries
         run: |
           set -eu
@@ -4011,7 +3794,6 @@ jobs:
           /tmp/samba_passdb_policy
           python3 - <<'PY'
           from pathlib import Path
-
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
           samba_policy = Path("trunk/user/rc/src/samba_share_policy.h").read_text()
           ftp_policy = Path("trunk/user/rc/src/ftp_share_policy.h").read_text()
@@ -4043,7 +3825,6 @@ jobs:
           assert "samba_passdb_password_is_safe" in passdb_policy
           assert "len >= 128" in passdb_policy and "*p == 0x7f" in passdb_policy
           assert "samba_passdb_password_is_safe(overlong_password)" in passdb_test
-
           # Preserve supported UI modes; corrupted values must not fall
           # through to anonymous-enabled FTP mode.
           ftp_start = source.index("write_vsftpd_conf(void)")
@@ -4061,19 +3842,16 @@ jobs:
           assert "return 2;" in ftp_policy
           assert "ftp_share_mode_normalize(INT_MIN) == 2" in ftp_test
           assert "ftp_share_mode_normalize(INT_MAX) == 2" in ftp_test
-
           # The selected non-root account exists in the firmware passwd
           # database and is locked out of interactive login.
           assert 'SYS_USER_NOBODY, 99, 99, "/media", "/bin/false"' in accounts_compact
           assert 'SYS_USER_NOBODY, "*", 16000' in accounts_compact
-
           # Partition share output must follow path, section-name and comment guards.
           partition = source[source.index("if (i_smb_mode == 1) {"):
                              source.index("} else if (i_smb_mode == 3) {")]
           assert partition.index("samba_share_name_is_safe(mount_folder)") < partition.index('fprintf(fp, "[%s]\\n", mount_folder)')
           assert partition.index("samba_mount_path_is_safe(follow_partition->mount_point)") < partition.index('fprintf(fp, "path = %s\\n", follow_partition->mount_point)')
           assert partition.index("samba_conf_text_is_safe(disk_tag)") < partition.index('fprintf(fp, "comment = %s')
-
           # Per-folder names/paths are checked before permission lookup and config output.
           folder_writer_start = source.index("write_smb_conf_unlocked(const char *router_username,")
           folder_writer_end = source.index("static void" + chr(10) + "clean_smbd_trash", folder_writer_start)
@@ -4096,7 +3874,6 @@ jobs:
           assert "samba_acl_right_is_denied(right)" in invalid_users_block
           assert "samba_acl_right_can_read(right)" not in invalid_users_block
           assert folder_block.count("samba_acl_right_is_denied(guest_right)") == 2
-
           # Anonymous SMB users must map to locked UID 99, never http_username (UID 0).
           guest_start = source.index("if (i_smb_mode == 1 || i_smb_mode == 3) {")
           guest_end = source.index("} else if (i_smb_mode == 4)", guest_start)
@@ -4107,7 +3884,6 @@ jobs:
           assert 'SYS_USER_NOBODY, 99, 99, "/media", "/bin/false"' in accounts_compact
           assert 'SYS_USER_NOBODY, "*", 16000' in accounts_compact
           assert 'assert(strcmp(SAMBA_GUEST_ACCOUNT, "nobody") == 0);' in Path("trunk/user/rc/src/tests/samba_share_policy.c").read_text()
-
           run_start = source.index("int run_samba(void)")
           run_body = source[run_start:]
           run_body_compact = "".join(run_body.split())
@@ -4184,7 +3960,6 @@ jobs:
           assert "strdup(password)" not in passdb_patch
           assert "pw = argv[2]" not in passdb_patch
           assert 'doSystem("rm -f %s", "/etc/samba/*")' not in run_body
-
           # A failed disk/account discovery, append open, or stream close must
           # abort configuration generation instead of returning false success.
           writer_start = source.index("write_smb_conf_unlocked(const char *router_username,")
@@ -4219,7 +3994,6 @@ jobs:
           assert "guest_right >= " not in writer and "right < " not in writer
           assert "samba_config_value_is_safe(p_workgroup)" in service_config
           assert "samba_config_value_is_safe(p_computer_name)" in service_config
-
           # The FTP banner is emitted only after rejecting line controls/escapes
           # and falling back when the checked NVRAM product value is empty.
           banner_status_guard = ftp_config.index("if (banner_product_status != 0 ||")
@@ -4236,7 +4010,6 @@ jobs:
           )
           print("Samba share/ACL and FTP configuration trust-boundary contracts: OK")
           PY
-
       - name: Verify add-on firewall hook staging
         run: |
           set -eu
@@ -4352,7 +4125,6 @@ jobs:
           assert "mkdir -p -m 700 /home/root" in dev_init
           print("Root extension hook trust gates, private staging and Adbyby snapshot contracts: OK")
           PY
-
       - name: Check Adbyby firewall setup rollback and private staging
         run: |
           set -eu
@@ -4363,7 +4135,6 @@ jobs:
             trunk/user/rc/src/tests/firewall_adbyby_restore_policy.c \
             -o /tmp/firewall_adbyby_restore_policy
           /tmp/firewall_adbyby_restore_policy
-
       - name: Check firewall command status reporting
         run: |
           set -eu
@@ -4390,7 +4161,6 @@ jobs:
           import re
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -4401,10 +4171,8 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           firewall = Path("trunk/user/rc/src/firewall_ex.c").read_text()
           status_helper = Path("trunk/user/rc/src/firewall_command_status.h").read_text()
@@ -4419,7 +4187,6 @@ jobs:
           adbyby_policy_test = Path("trunk/user/rc/src/tests/firewall_adbyby_restore_policy.c").read_text()
           shutils = Path("trunk/user/shared/src/shutils.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           # doSystem() returns system(3)'s encoded wait status, not a plain
           # shell exit code. Require every built-in and add-on restore to be
           # wrapped so failures are visible in the router log.
@@ -4458,7 +4225,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           snapshot_writer = function_body(firewall, "firewall_snapshot_core_table(")
           writer_command = 'status = doSystem("%s-save -t %s >&%d", family, table, fd);'
           assert "fd = mkstemp(path);" in snapshot_writer
@@ -4549,7 +4315,6 @@ jobs:
           assert "firewall_restore_transaction_prepare_reset" in firewall_main
           assert firewall_main.index("firewall_restore_transaction_prepare_reset") < firewall_main.index("ipt_raw_rules();")
           assert "Refusing firewall rebuild: previous recovery state remains unresolved" in firewall_main
-
           standalone_start = firewall.index("static int" + chr(10) + "firewall_apply_core_restore(")
           standalone_end = firewall.index(chr(10) + "static int" + chr(10) + "firewall_log_hook_stage_failure", standalone_start)
           standalone_restore = firewall[standalone_start:standalone_end]
@@ -4681,7 +4446,6 @@ jobs:
           print("Firewall table restore transaction, reverse rollback and fail-closed recovery contracts: OK")
           print("Firewall restore and extension command failures are reported: OK")
           PY
-
       - name: Check DHCPv6 DUID file safety
         run: |
           set -eu
@@ -4692,7 +4456,6 @@ jobs:
           /tmp/dhcp6c_duid_file_policy
           python3 - <<'PY'
           from pathlib import Path
-
           rc = Path("trunk/user/rc/src/net_wan6.c").read_text()
           busybox = Path("trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c").read_text()
           busybox_makefile = Path("trunk/user/busybox/Makefile").read_text()
@@ -4701,7 +4464,6 @@ jobs:
           get_duid_start = busybox.index("int get_duid(")
           get_duid_end = busybox.index(chr(10) + "void dhcp6_init_options", get_duid_start)
           get_duid = busybox[get_duid_start:get_duid_end]
-
           assert '#include <dhcp6c_duid_file_policy.h>' in rc
           assert '../../shared/src/dhcp6c_duid_file_policy.h' not in rc
           assert '#include "dhcp6c_duid_file_policy.h"' in busybox
@@ -4757,7 +4519,6 @@ jobs:
           print("DHCPv6 DUID symlink, ownership, file-type and short-write contracts: OK")
           PY
 
-
       - name: Check VPN server lease pruning fails closed
         run: |
           set -eu
@@ -4769,7 +4530,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -4780,16 +4540,13 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           source = Path("trunk/user/rc/src/vpn_server.c").read_text()
           firewall = Path("trunk/user/rc/src/firewall_ex.c").read_text()
           lock_header = Path("trunk/user/rc/src/vpn_server_lease_lock.h").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(text, signature):
               start = text.index(signature)
               brace = text.index("{", start)
@@ -4802,7 +4559,6 @@ jobs:
                       if depth == 0:
                           return text[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           prune = body(source, "vpns_prune_lease_file(const char *disconnected_ifname, int *remaining_clients)")
           down = body(source, "ipdown_vpns_main(int argc, char **argv)")
           up = body(source, "ipup_vpns_main(int argc, char **argv)")
@@ -4868,7 +4624,6 @@ jobs:
           restore_remove = filter.index('firewall_remove_rule_file(ipt_file, "Firewall rule file")', restore_apply)
           lock_release = filter.index("vpn_server_lease_lock_release(vpn_lease_lock_fd)", restore_remove)
           assert restore_apply < restore_remove < lock_release
-
           push = workflow.split("  push:" + chr(10) + "    paths:" + chr(10), 1)[1].split("  pull_request:" + chr(10), 1)[0]
           pull = workflow.split("  pull_request:" + chr(10) + "    paths:" + chr(10), 1)[1].split("  workflow_dispatch:" + chr(10), 1)[0]
           for path in (
@@ -4878,11 +4633,9 @@ jobs:
               "trunk/user/rc/src/vpn_server_lease_policy.h",
               "trunk/user/rc/src/tests/vpn_server_lease_policy.c",
           ):
-
               assert path_filter_covers(push, path) and path_filter_covers(pull, path)
           print("VPN lease producer/consumer serialization, fail-closed validation and firewall staging contracts: OK")
           PY
-
       - name: Check root-managed executable script staging
         run: |
           set -eu
@@ -4891,11 +4644,9 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import subprocess
-
           ap = Path("trunk/user/scripts/files/usr/bin/ap_script.sh").read_text()
           aliddns = Path("trunk/user/aliddns/aliddns.sh").read_text()
           dev_init = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text()
-
           # The AP daemon is staged with an atomic mkdir under the private /home/root tmpfs parent.
           # The private 0700 parent prevents local replacement or modification.
           assert 'ap_auto_candidate="/home/root/.sh_apauto.$RANDOM.$ap_auto_try"' in ap
@@ -4912,7 +4663,6 @@ jobs:
           assert 'chmod 777 "/tmp/sh_apauto.sh"' not in ap
           assert 'cat >/tmp/sh_apauto.sh' not in ap
           assert "/tmp/sh_apauto.sh" not in ap
-
           # AliDDNS's launcher lives in a private tmpfs directory.
           assert 'ALIDDNS_HELPER_DIR="/home/root/.aliddns"' in aliddns
           assert 'ALIDDNS_HELPER="$ALIDDNS_HELPER_DIR/_aliddns"' in aliddns
@@ -4931,7 +4681,6 @@ jobs:
           assert "mkdir -p -m 700 /home/root" in dev_init
           print("Root-managed AP and AliDDNS temporary executable staging: OK")
           PY
-
       - name: Compile and run checked HTTPD Basic-auth credential snapshot regression
         run: |
           set -eu
@@ -4941,7 +4690,6 @@ jobs:
             -o /tmp/httpd-auth-nvram-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/httpd-auth-nvram-policy
           python3 scripts/check_httpd_auth_nvram_status.py
-
       - name: Compile and run HTTPD ACL read-failure regression
         run: |
           set -eu
@@ -4951,13 +4699,11 @@ jobs:
             -o /tmp/httpd-acl-nvram-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/httpd-acl-nvram-policy
           python3 scripts/check_httpd_acl_nvram_status.py
-
       - name: Verify HTTPD auth and route-access wiring
         run: |
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -4968,12 +4714,9 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
           import re
-
           root = Path("trunk/user/httpd/src")
           httpd = (root / "httpd.c").read_text()
           web = (root / "web_ex.c").read_text()
@@ -5026,19 +4769,16 @@ jobs:
           firewall_test = (firewall_root / "tests/firewall_filter_policy.c").read_text()
           firewall_rule_file = (firewall_root / "firewall_rule_file.h").read_text()
           firewall_rule_file_test = (firewall_root / "tests/firewall_rule_file.c").read_text()
-
           getter_start = httpd.index("get_login_private_key_access(void)")
           getter_end = httpd.index("\nstatic void\nhttp_login", getter_start)
           getter = httpd[getter_start:getter_end]
           assert "httpd_private_key_access_allowed(login_ip.len != 0, login_safe)" in getter
           assert "http_is_ssl" not in getter
-
           dump_start = web.index("static int\ndump_file(")
           dump_end = web.index("static int\nej_dump", dump_start)
           dump = web[dump_start:dump_end]
           assert 'get_login_private_key_access()' in dump
           assert 'strcmp(extensions, ".key") == 0' in dump
-
           # The Shadowsocks dbconf API returns persisted proxy-node objects.
           # It must pass through the same HTTP authentication gate as its page.
           dbconf_routes = [
@@ -5047,13 +4787,10 @@ jobs:
           ]
           assert len(dbconf_routes) == 1
           assert dbconf_routes[0].rstrip().endswith("do_dbconf, 1 },")
-
           request_start = httpd.index("handle_request(FILE *conn_fp")
           request_end = httpd.index("reset_lang_dict(void)", request_start)
           request = httpd[request_start:request_end]
-
-          # Browser Origin/Referer validation must run for every authenticated
-          # POST before Basic auth can create or refresh the single-IP login.
+          # Validate Origin/Referer before POST refreshes Basic-auth login state.
           csrf_gate = request.index("httpd_csrf_post_allowed(")
           auth_gate = request.index("if (handler->need_auth && login_state > 1")
           assert csrf_gate < auth_gate
@@ -5077,9 +4814,7 @@ jobs:
           output_call = request.index("handler->output(file, conn_fp)")
           assert auth_gate < output_call
           assert "auth_check(authorization)" in request[auth_gate:output_call]
-
-          # Mutating apply/upload endpoints must reject GET/HEAD before query
-          # parsing, input callbacks, or privileged CGI output handlers run.
+          # Mutating routes reject GET/HEAD before privileged input handlers.
           method_guard = request.index(
               "httpd_cgi_method_allowed(file, method_id, HTTP_METHOD_POST)"
           )
@@ -5102,7 +4837,6 @@ jobs:
           assert "upgrade.cgi" in method_policy
           assert "restore_nv.cgi" in method_policy and "restore_st.cgi" in method_policy
           assert "update.cgi" in method_policy
-
           # applydb.cgi is not read-only: GET query data reaches the persistent
           # dbus write/removal and helper-script dispatch code.
           applydb_start = web.index("static int\napplydb_cgi(")
@@ -5113,7 +4847,6 @@ jobs:
           assert 'eval("dbus", "set", dbvar, dbval)' in applydb
           assert 'eval("/etc_ro/ss/ping.sh", dbvar)' in applydb
           assert 'eval("/usr/bin/update_dlink.sh", "start")' in applydb
-
           # Every repository UI request to this state-changing endpoint uses POST.
           shadowsocks_ui = Path("trunk/user/www/n56u_ribbon_fixed/Shadowsocks.asp").read_text()
           applydb_urls = list(re.finditer(r'url\s*:\s*["\']/applydb\.cgi', shadowsocks_ui))
@@ -5126,10 +4859,7 @@ jobs:
               assert re.search(r"type\s*:\s*['\"]post['\"]", call_text, re.IGNORECASE)
           assert "TEST_HTTP_METHOD_HEAD" in method_policy_test
           assert "applydb.cgi" in method_policy_test and "update.cgi" in method_policy_test
-
-          # update.cgi is authenticated but its output parameter chooses any
-          # registered EJ callback. Several callbacks mutate settings/services;
-          # nvram_dump can also dispatch scripts, so this route is not GET-safe.
+          # update.cgi dispatches mutating EJ callbacks or scripts; require POST.
           update_routes = [
               line for line in web.splitlines()
               if '"update.cgi*"' in line and "do_update_cgi" in line
@@ -5141,7 +4871,6 @@ jobs:
           dispatcher = web[dispatch_start:dispatch_end]
           assert 'pattern = get_cgi("output")' in dispatcher
           assert "handler->output(0, stream, argc, argv)" in dispatcher
-
           update_output_guard = dispatcher.index(
               "httpd_update_output_allowed(pattern, get_login_safe())"
           )
@@ -5162,7 +4891,6 @@ jobs:
               "shadowsocks_action", "update_action", "openvpn_srv_cert_hook",
           ):
               assert protected_output in update_policy_test
-
           ej_table_start = web.index("struct ej_handler ej_handlers[]")
           ej_table_end = web.index("\n};", ej_table_start)
           ej_table = web[ej_table_start:ej_table_end]
@@ -5311,13 +5039,11 @@ jobs:
           for caller in parameter_callers:
               template = (ui_root / caller).read_text()
               assert re.search(r"'\s*<%\s*get_parameter\(", template), caller
-
           for name in (
               "nvram_dump", "update_variables", "asus_nvram_commit",
               "notify_services", "wan_action", "wol_action",
           ):
               assert f'"{name}"' in ej_table
-
           privileged_direct_ej = {
               "asus_nvram_commit", "notify_services", "wan_action", "wol_action",
               "scutclient_action", "mentohust_action", "shadowsocks_action",
@@ -5336,7 +5062,6 @@ jobs:
           assert "nvram_set_temp" in bandwidth and "unlink(fname)" in bandwidth
           assert 'process_pidfile_signal(RSTATS_PID_FILE, "rstats", sig)' in bandwidth
           assert "kill_pidfile_s" not in bandwidth
-
           # Direct ASP storage wrappers bypass do_update_cgi's selector guard.
           # Gate both their route/method entry and every EJ callback invocation.
           asp_dispatch_start = ej_dispatch.index("call_asp(char *func, FILE *stream)")
@@ -5352,7 +5077,6 @@ jobs:
           assert "httpd_storage_ej_allowed(name, 0)" in direct_ej_policy
           assert "HTTPD_DIRECT_EJ_UNKNOWN" in direct_ej_policy
           assert "if (classification == HTTPD_DIRECT_EJ_UNKNOWN)" in direct_ej_policy
-
           # Enumerate every direct-template EJ expression, including nested
           # aidisk templates. Each callback must resolve to the registered,
           # explicitly classified web_ex.c handler table.
@@ -5376,7 +5100,6 @@ jobs:
               f"{len(asp_template_files)} templates, "
               f"{len(direct_template_callbacks)} referenced names: OK"
           )
-
           storage_mutators = {
               "set_AiDisk_status", "safely_remove_disk", "set_account_permission",
               "initial_account", "create_account", "delete_account", "modify_account",
@@ -5396,7 +5119,6 @@ jobs:
           for name in storage_readers:
               assert f'"{name}"' in storage_policy_test
               assert f'"{name}"' in ej_table
-
           storage_table_start = ej_table.index("#if defined (USE_STORAGE)")
           storage_table_end = ej_table.index("#endif", storage_table_start)
           registered_storage_ej = set(re.findall(
@@ -5407,7 +5129,6 @@ jobs:
               "classify new USE_STORAGE EJ callbacks before adding them: "
               f"{registered_storage_ej ^ (storage_mutators | storage_readers)}"
           )
-
           storage_routes = {
               "aidisk/initial_account.asp": "initial_account",
               "aidisk/create_account.asp": "create_account",
@@ -5426,12 +5147,10 @@ jobs:
               r'"(aidisk/[^"]+\.asp)"', method_policy[route_start:route_end]
           ))
           assert registered_storage_routes == set(storage_routes)
-
           for route, callback_name in storage_routes.items():
               assert route in method_policy_test
               template = (ui_root / route).read_text()
               assert f"<% {callback_name}(); %>" in template
-
           aidisk_wizard = (ui_root / "aidisk.asp").read_text()
           samba_page = (ui_root / "Advanced_AiDisk_samba.asp").read_text()
           ftp_page = (ui_root / "Advanced_AiDisk_ftp.asp").read_text()
@@ -5440,7 +5159,6 @@ jobs:
               assert 'form method="post" name="aidiskForm"' in page
               assert "/aidisk/set_account_permission.asp" in page
           print("HTTPD direct storage EJ authorization and POST-only route contracts: OK")
-
           # These standalone ASP wrappers dispatch side-effecting EJ callbacks.
           # They bypass update.cgi's selector policy, so require a trusted session
           # at EJ dispatch and reject GET/HEAD before template execution.
@@ -5464,12 +5182,10 @@ jobs:
               assert f'"{route}"' in method_policy
               template = (ui_root / route).read_text()
               assert f"<% {callback_name}(); %>" in template
-
           wol_page = (ui_root / "Advanced_WOL_Content.asp").read_text()
           assert "$j.post('/wol_action.asp'" in wol_page
           assert "$j.getJSON('/wol_action.asp'" not in wol_page
           print("HTTPD direct EJ action privilege and POST-only route contracts: OK")
-
           # All application-owned update.cgi requests must use POST. Keep the
           # complete caller inventory in CI so a new GET caller cannot silently
           # re-open the privileged dynamic callback endpoint.
@@ -5498,7 +5214,6 @@ jobs:
               "Main_TrafficMonitor_realtime.asp",
           ]
           assert sorted(update_outputs) == ["bandwidth", "bandwidth", "netdev"]
-
           # Fixed sys_script handlers that signal daemons, mutate temporary
           # NVRAM or enqueue privileged RC actions must require the
           # existing HTTPD trusted-session predicate, not merely a valid login.
@@ -5528,7 +5243,6 @@ jobs:
           # retaining the separate gate immediately around actual execution.
           assert 'httpd_script_dispatch_allowed("syscmd.sh", 0)' in script_policy_test
           assert "if (SystemCmd[0] && get_login_safe())" in script_dispatch
-
           # Preserve the existing HTTPS allowance for unrelated remote-admin
           # operations; the private-key policy is intentionally narrower.
           assert "if (http_is_ssl)\n\t\treturn 1;" in httpd
@@ -5558,7 +5272,6 @@ jobs:
           assert "static const signed char b64_decode_table[256]" in base64
           assert "base64.o" in makefile
 
-
           # Assert the complete known HTTPD MIME auth boundary in source,
           # including feature-gated handlers. This parses the table rather
           # than depending on formatting or preprocessor configuration.
@@ -5574,14 +5287,12 @@ jobs:
               if match:
                   routes.append((match.group(1), match.group(2), int(match.group(3))))
           assert routes, "failed to parse the HTTPD MIME route table"
-
           def expect_route(pattern, callback, need_auth):
               found = [route for route in routes if route[0] == pattern]
               assert len(found) == 1, f"expected exactly one route for {pattern}: {found}"
               assert found[0][1:] == (callback, need_auth), (
                   f"unexpected route policy for {pattern}: {found[0]}"
               )
-
           # These explicit cached assets are intentionally public and must
           # precede the protected dynamic-JavaScript catch-all.
           public_assets = {
@@ -5607,7 +5318,6 @@ jobs:
           }
           for pattern, callback in public_assets.items():
               expect_route(pattern, callback, 0)
-
           dynamic_js_indices = [i for i, route in enumerate(routes) if route[0] == "**.js"]
           assert len(dynamic_js_indices) == 1, "expected one protected dynamic-JS catch-all"
           for pattern in (
@@ -5620,7 +5330,6 @@ jobs:
               assert explicit_index < dynamic_js_indices[0], (
                   f"public JavaScript route {pattern} is shadowed by the dynamic-JS route"
               )
-
           # Every dynamic page, export, config mutation, firmware/storage
           # upload/restore endpoint and feature-gated API must require auth.
           protected_routes = {
@@ -5643,7 +5352,6 @@ jobs:
           }
           for pattern, callback in protected_routes.items():
               expect_route(pattern, callback, 1)
-
           # Fail closed on future route additions: every MIME handler must be
           # explicitly classified as a public static asset or an authenticated
           # dynamic/API/export route. Also reject duplicate patterns because
@@ -5669,7 +5377,6 @@ jobs:
               for route in routes
           ), "a route's auth flag disagrees with its explicit policy class"
           print("HTTPD exhaustive MIME authorization matrix: OK")
-
           # User-controlled sid_list values must resolve to a real service
           # before any validator/group operation can dereference GetVariables().
           assert "int LookupServiceId(char *serviceId)" in common
@@ -5701,7 +5408,6 @@ jobs:
           assert "sid_list = sid_list+strlen(serviceId)+1;" in apply_handler[apply_invalid:apply_continue]
           assert "while (GetServiceId(sid) != NULL)" not in apply_handler
           print("HTTPD sid_list service-ID validation: OK")
-
           # Ordinary one-shot artifacts retain their previous cleanup behavior.
           # Storage restore stages new bytes without disturbing a retained retry archive.
           upload_start = upload.index("do_upload_file(FILE *stream")
@@ -5733,11 +5439,9 @@ jobs:
           assert "httpd_restore_st_upload_consume_ready" in upload
           assert 'const char *upload_file = STORAGE_RESTORE_FIFO_FILENAME;' in storage_post
           print("HTTPD per-request upload readiness and retry-archive preservation: OK")
-
           restore_start = storage_script.index("func_restore()")
           restore_end = storage_script.index(chr(10) + "func_erase()", restore_start)
           restore = storage_script[restore_start:restore_end]
-
           # Fixed-name outputs live in a 0700 private tmpfs directory; exclusive open
           # prevents a symlink inserted after stale-file cleanup from being followed.
           assert '#include "httpd_upload_file.h"' in upload
@@ -5837,7 +5541,6 @@ jobs:
           output_callback = httpd_request.index("handler->output(file, conn_fp);", pull_body)
           assert post_input < pull_body < output_callback
           print("HTTPD upload exclusive-create, staged publication and per-request callback gate contracts: OK")
-
           # Storage restore executes tar as root into a scratch directory.
           # Require member/source parent descriptors to be pinned with
           # O_NOFOLLOW before unlink/create/link or metadata operations.
@@ -5897,7 +5600,6 @@ jobs:
           assert 'func_remove_private_stage_file "$restore_archive"' in restore
           assert 'if [ -L "$tmp_storage/start_script.sh" ] || [ ! -f "$tmp_storage/start_script.sh" ]' in restore
           print("BusyBox bounded archive extraction symlink-parent guard: OK")
-
           # URL values are written into quoted iptables-restore rules.
           assert "firewall_url_filter_normalized_value_status(" in firewall
           assert "firewall_url_filter_value_status" in firewall_policy
@@ -5921,7 +5623,6 @@ jobs:
           assert "return E2BIG;" in firewall_policy and "return EINVAL;" in firewall_policy
           assert "original_value[0] && !normalized_value[0]" in firewall_policy
           print("Firewall URL pattern config-injection guard: OK")
-
           # filter_lw_icmp_x is copied from NVRAM into --icmp-type tokens.
           # Validate each token before writing any part of it to restore rules.
           lw_start = firewall.index("include_lw_filter(FILE *fp,")
@@ -6025,7 +5726,6 @@ jobs:
           lan_network = firewall_main.index("ip2class(lan_ip,")
           firewall_build = firewall_main.index("ipt_nat_rules(")
           assert lan_copy < lan_read_error < lan_guard < lan_fallback < lan_network < firewall_build
-
           # All network-address settings must be copied through status-bearing
           # NVRAM readers before the first host-network/firewall side effect.
           first_network_write = firewall_main.index("set_interface_conf_int(")
@@ -6041,14 +5741,12 @@ jobs:
               read_error = firewall_main.index("if (status != 0)", checked_read)
               assert checked_read < read_error < first_network_write
               assert 'nvram_safe_get("' + key + '")' not in firewall_main
-
           wan_ip_copy = firewall_main.index(
               'get_wan_unit_value_copy_status(\n\t\tunit, "ipaddr", wan_ip, sizeof(wan_ip));'
           )
           wan_ip_error = firewall_main.index("if (status != 0)", wan_ip_copy)
           assert wan_ip_copy < wan_ip_error < first_network_write
           assert 'get_wan_unit_value(unit, "ipaddr")' not in firewall_main
-
           netmask_copy = firewall_main.index(
               'firewall_read_string_setting_copy_status(\n\t\t"lan_netmask", lan_netmask, sizeof(lan_netmask));'
           )
@@ -6081,7 +5779,6 @@ jobs:
           assert "firewall_ppp_interface_is_safe" in ppp_policy
           assert '#include "firewall_ppp_interface_policy.h"' in firewall_policy
           assert "firewall_ppp_interface_is_safe" not in firewall_policy[firewall_policy.index("/* URL patterns"):]
-
           permission_start = vpn_server.index("vpns_firewall_permission(char *ifname, int add, int *changed)")
           permission_end = vpn_server.index("\nint\nget_vpns_pool", permission_start)
           permission = vpn_server[permission_start:permission_end]
@@ -6092,7 +5789,6 @@ jobs:
           assert "if ((add && status != 1) || (!add && status != 0))" in permission
           assert "if (changed && add)" in permission
           assert "failed to %s firewall permission" in permission
-
           rollback_start = vpn_server.index("rollback_vpns_lease_append(")
           lease_append_start = vpn_server.index("append_vpns_lease_record(const char *record, size_t record_length)")
           lease_clear_start = vpn_server.index("clear_vpns_lease_file(void)", lease_append_start)
@@ -6118,7 +5814,6 @@ jobs:
           assert "unlink(" not in lease_clear
           assert "vpn_server_lease_lock_release(lock_fd)" in lease_clear
           assert "clear_vpns_lease_file()" in vpn_server
-          
           ipup_start = vpn_server.index("ipup_vpns_main(int argc, char **argv)")
           ipdown_start = vpn_server.index("ipdown_vpns_main(int argc, char **argv)", ipup_start)
           ipup = vpn_server[ipup_start:ipdown_start]
@@ -6141,7 +5836,6 @@ jobs:
           assert "vpn_server_lease_lock_release(lock_fd)" in ipdown
           assert "append_vpns_lease_record(lease_record" in ipup
           assert 'fopen(VPN_SERVER_LEASE_FILE, "a+")' not in ipup
-          
           prune_start = vpn_server.index("vpns_prune_lease_file(")
           prune_end = vpn_server.index("\nint\nget_vpns_pool", prune_start)
           prune = vpn_server[prune_start:prune_end]
@@ -6196,7 +5890,6 @@ jobs:
           assert "symlink(sentinel_path, legacy_path)" in firewall_rule_file_test
           assert "(st.st_mode & 0777) == 0600" in firewall_rule_file_test
           print("Firewall IPv4/IPv6 restore files use exclusive 0600 staging and checked cleanup: OK")
-
           # Session ownership is a 30-second idle lock, not a fixed 30 seconds
           # from first login. Preserve the initial-login timestamp for UI use.
           login_policy = (root / "httpd_login_policy.h").read_text()
@@ -6239,7 +5932,6 @@ jobs:
           assert 'if (SystemCmd[0] && get_login_safe())' in syscmd
           assert syscmd.index("SystemCmd[0] =", syscmd.index("} else {")) > syscmd.index("} else {")
           print("HTTPD SystemCmd trusted-session queue and stale-command guard: OK")
-
           # Direct apply.cgi actions and action_script values must pass a
           # per-operation trusted-session gate before any request mutation or
           # privileged sink. update.cgi has a direct eval special case for
@@ -6269,7 +5961,6 @@ jobs:
           assert 'httpd_apply_request_allowed(" Apply ", "networkmap_refresh", 0)' in apply_policy_test
           assert 'httpd_apply_request_allowed(" Apply ", "unknown_script.sh", 0)' in apply_policy_test
           print("HTTPD apply.cgi action and action_script trusted-session policy: OK")
-
           # The generic sys_script fallback executes /tmp/<name> through _eval
           # as root. action_script is POST-controlled on authenticated CGI routes,
           # so the generic fallback must additionally require a trusted session.
@@ -6391,7 +6082,6 @@ jobs:
           assert len(ap_script_entries) == 2
           assert all("EVM_BLOCK_UNSAFE" in line for line in ap_script_entries)
           assert 'if (!strcmp(file_name, "ap_script.sh") && get_login_safe())' in web
-
           # Fixed sys_script handlers are an explicit compatibility allowlist.
           fixed_names = ["syscmd.sh","syslog.sh","wan.sh","printer.sh","lpr_remove","mfp_requeue","mfp_monopolize","wlan11a.sh","wlan11b.sh","eth_wan.sh","eth_lan1.sh","eth_lan2.sh","eth_lan3.sh","eth_lan4.sh","leases.sh","vpns_list.sh","iptable.sh","route.sh","conntrack.sh","ddnsclient","hostname_check","dlna_rescan"]
           for fixed_name in fixed_names:
@@ -6405,12 +6095,9 @@ jobs:
           assert 'httpd_script_dispatch_allowed("unknown_script.sh", 0)' in script_policy_test
           print("HTTPD fixed sys_script dispatch allowlist: OK")
           print("HTTPD executable script write and execution trust boundary: OK")
-
           print("HTTPD strict Basic authentication and decoder wiring: OK")
-
           print("HTTPD private-key access policy and call-site wiring: OK")
           PY
-
       - name: Verify HTTPD NVRAM HTML and JavaScript output contexts
         run: |
           set -eu
@@ -6434,7 +6121,6 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/httpd_ddns_poll_policy"
           python3 scripts/check_httpd_nvram_output_context.py
-
       - name: Verify HTTPD network-device counter snapshots fail closed
         run: |
           set -eu
@@ -6446,7 +6132,6 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/httpd_netdev_policy"
           python3 scripts/check_httpd_netdev_status.py
-
       - name: Verify HTTPD trusted interface-name and address-mask boundaries
         run: |
           set -eu
@@ -6458,12 +6143,10 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/httpd_interface_trust_policy"
           python3 scripts/check_httpd_trusted_interface.py
-
       - name: Verify AiDisk folder names are HTML-escaped before DOM insertion
         run: |
           set -eu
           node scripts/tests/test_aidisk_folder_tree_xss.js
-
       - name: Verify Samba and Unix account identity boundaries
         run: |
           set -eu
@@ -6480,7 +6163,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -6491,10 +6173,8 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           root = Path(".")
           policy = (root / "trunk/user/shared/src/include/router_account_policy.h").read_text()
@@ -6503,7 +6183,6 @@ jobs:
           samba_policy = (root / "trunk/user/rc/src/samba_share_policy.h").read_text()
           services = (root / "trunk/user/rc/src/services_stor.c").read_text()
           workflow = (root / ".github/workflows/httpd-security.yml").read_text()
-
           assert "router_account_name_is_valid" in policy
           assert "router_account_name_is_reserved" in policy
           assert '#include <router_account_policy.h>' in libdisk
@@ -6589,7 +6268,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -6600,16 +6278,13 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           init = Path("trunk/user/rc/src/init.c").read_text()
           policy = Path("trunk/user/rc/src/pid1_signal_policy.h").read_text()
           pid1_test = Path("trunk/user/rc/src/tests/pid1_signal_policy.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -6622,19 +6297,16 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           def array_items(source, name):
               start = source.index("static const int " + name + "[]")
               end = source.index("};", start)
               return set(source[start:end].split("{", 1)[1].replace(",", " ").split())
-
           event = body(init, "catch_sig_event(int sig)")
           shutdown = body(init, "catch_sig_shutdown(int sig)")
           reap = body(init, "catch_sig_reap(int sig)")
           fatal = body(init, "handle_sig_fatal(int sig)")
           main_loop = body(init, "init_main_loop(void)")
           setup = body(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status)")
-
           assert "pid1_signal_record_event(&signal_state, sig);" in event
           assert not any(token in event for token in ("printf(", "dprintf(", "strsignal(", "notify_shutdown", "shutdown_router("))
           assert "pid1_signal_record_shutdown(&signal_state, sig);" in shutdown
@@ -6648,7 +6320,6 @@ jobs:
           assert "errno == EINTR" in reaper_policy
           assert "test_pid1_signal_reaper_preserves_errno" in pid1_test
           assert not any(token in reap for token in ("printf(", "dprintf(", "perror(", "fprintf("))
-
           assert array_items(init, "signals_fatal") == {
               "SIGILL", "SIGSEGV", "SIGABRT", "SIGFPE", "SIGBUS", "SIGSYS", "SIGTRAP"
           }
@@ -6729,7 +6400,6 @@ jobs:
           assert "static inline void" in policy
           assert "volatile sig_atomic_t shutdown_pending;" in policy
           assert "state->shutdown_pending" in policy
-
           triggers = (
               "trunk/user/rc/src/init.c",
               "trunk/user/rc/src/pid1_signal_policy.h",
@@ -6740,10 +6410,8 @@ jobs:
           for path in triggers:
               assert path_filter_covers(push, path)
               assert path_filter_covers(pr, path)
-
           print("PID 1 async signal deferral and SIGCHLD reaping contracts: OK")
           PY
-
       - name: Verify bounded service termination and WAN stop failure gates
         run: |
           set -eu
@@ -6754,7 +6422,6 @@ jobs:
           /tmp/service_lifecycle_policy
           python3 - <<'PY'
           from pathlib import Path
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -6767,7 +6434,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           policy = Path("trunk/user/rc/src/service_lifecycle_policy.h").read_text()
           common = Path("trunk/user/rc/src/common_ex.c").read_text()
           wan = Path("trunk/user/rc/src/net_wan.c").read_text()
@@ -6775,7 +6441,6 @@ jobs:
           rc = Path("trunk/user/rc/src/rc.c").read_text()
           header = Path("trunk/user/rc/src/rc.h").read_text()
           ppp = Path("trunk/user/rc/src/net_ppp.c").read_text()
-
           assert "SERVICE_LIFECYCLE_FORCE_WAIT_SECONDS 3" in policy
           assert "SIGTERM" in policy and "SIGKILL" in policy
           assert "service_lifecycle_wait_for_exit" in policy
@@ -6786,7 +6451,6 @@ jobs:
           assert "service_lifecycle_stop(svc_name, wtimeout, forcekill, &ops, NULL)" in common
           assert "service inventory unknown: %s" in common
           assert "service stop incomplete: %s has %lu process(es)" in common
-
           stop_ppp = body(wan, "stop_wan_ppp_locked(void)")
           stop_wan = body(wan, "stop_wan_locked(void)")
           full_restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
@@ -6891,7 +6555,6 @@ jobs:
           wisp_action = notifications.split('else if(!strcmp(entry->d_name, "manual_wisp_reassoc"))', 1)[1].split('else if(!strcmp(entry->d_name, RCN_MANUAL_DDNS_UPDATE))', 1)[0]
           assert "rc_notify_merge_action_result(" in wisp_action
           assert "manual_wisp_reassoc()" in wisp_action
-
           stop_misc = body(services, "stop_misc(void)")
           assert '"gpio_btn"' in stop_misc
           assert "int stop_status;" in stop_misc
@@ -6938,11 +6601,9 @@ jobs:
           assert "process_presence_start_action_for_state(presence)" in detect_wan_start
           assert "start_detect_wan_with_readiness();" in detect_wan_start
           assert "process_presence_start_status_for_action(" in detect_wan_start
-
           assert "int kill_services(char* svc_name[], int wtimeout, int forcekill);" in header
           assert "int stop_wan(void);" in header
           assert "int stop_misc(void);" in header
-
           launch_pppd = body(ppp, "launch_wan_pppd_locked(int unit, int wan_proto,")
           l2tp_stop = body(launch_pppd, "if (wan_proto == IPV4_WAN_PROTO_L2TP)")
           launch_phase = launch_pppd[launch_pppd.index("errno = 0;"):]
@@ -6965,7 +6626,6 @@ jobs:
           assert "refusing xl2tpd WAN launch: cannot publish WAN ownership marker" in l2tp_start
           print("Service termination, WAN stop gates and L2TP transport startup contracts: OK")
           PY
-
       - name: Verify HTTPD cross-process lifecycle serialization
         run: |
           set -eu
@@ -6977,7 +6637,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -6988,10 +6647,8 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
           root = Path("trunk/user/rc/src")
           services = (root / "services.c").read_text()
           watchdog = (root / "watchdog.c").read_text()
@@ -7077,11 +6734,9 @@ jobs:
                        "trunk/user/rc/src/firewall_nvram_match_policy.h",
                        "trunk/user/rc/src/tests/httpd_daemon_policy.c",
                        ".github/workflows/httpd-security.yml"):
-
               assert path_filter_covers(push, path) and path_filter_covers(pull, path), "path filter missing " + path
           print("HTTPD lifecycle transaction serialization: PASS")
           PY
-
       - name: Verify wireless-tools scan input and event bounds
         run: |
           set -eu
@@ -7102,7 +6757,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -7113,16 +6767,13 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           lib = Path("trunk/user/wireless-tools/src/iwlib.c").read_text()
           scanner = Path("trunk/user/wireless-tools/src/iwlist.c").read_text()
           bounds = Path("trunk/user/wireless-tools/src/iw_scan_bounds.h").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -7135,7 +6786,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           parser = body(lib, "iw_extract_event_stream(struct stream_descr *")
           scan = body(scanner, "print_scanning_info(int")
           assert "iw_scan_event_length_valid" in bounds
@@ -7147,7 +6797,6 @@ jobs:
           assert "iw_scan_essid_length_valid(essid_len, sizeof(scanopt.essid))" in scan
           assert scan.index("iw_scan_essid_length_valid") < scan.index("memcpy(scanopt.essid")
           assert "pointer <= event_end" in parser
-
           paths = (
               "trunk/user/wireless-tools/src/iw_scan_bounds.h",
               "trunk/user/wireless-tools/src/tests/iw_scan_bounds.c",
@@ -7159,10 +6808,8 @@ jobs:
           for path in paths:
               assert path_filter_covers(push, path)
               assert path_filter_covers(pr, path)
-
           print("Wireless-tools scan framing and ESSID bounds contracts: OK")
           PY
-
       - name: Verify HTTPD switch ioctl errors and counter publication
         run: |
           set -eu
@@ -7174,7 +6821,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -7185,17 +6831,14 @@ jobs:
                   if fnmatchcase(path, pattern):
                       matches += 1
               return matches
-
           def path_filter_covers(filters, path):
               return path_filter_match_count(filters, path) > 0
-
 
           mtk = Path("trunk/user/httpd/src/switch_mtk_esw.c").read_text()
           rtl = Path("trunk/user/httpd/src/switch_rtl8367.c").read_text()
           policy = Path("trunk/user/httpd/src/httpd_switch_ioctl_policy.h").read_text()
           web = Path("trunk/user/httpd/src/web_ex.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -7208,7 +6851,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           assert "saved_errno > 0 ? saved_errno : EIO" in policy
           assert "return (operation_result != 0) ? operation_result : close_result;" in policy
           assert "if (status != 0)" in policy
@@ -7223,7 +6865,6 @@ jobs:
               assert wrapper.index("operation_status =") < wrapper.index("close_result = close(fd)") < wrapper.index("close_status =")
               assert wrapper.index("close_errno = errno") < wrapper.index("close_status =")
               assert "httpd_switch_choose_result(operation_status, close_status)" in wrapper
-
               getter = body(source, "int get_eth_port_bytes(")
               assert source.count("int get_eth_port_bytes(") == 1
               assert source.count("int fill_eth_port_status(") == 1
@@ -7231,7 +6872,6 @@ jobs:
               assert "return httpd_switch_publish_port_bytes(ioctl_result, pb.RX, pb.TX, rx, tx);" in getter
               speed = body(source, "int fill_eth_port_status(")
               assert f"if ({speed_name}(" in speed and ") != 0)" in speed
-
           assert "if (get_eth_port_bytes(i, &rx, &tx) < 0)" in web
           paths = (
               "trunk/user/httpd/src/switch_mtk_esw.c",
@@ -7244,7 +6884,6 @@ jobs:
           for path in paths:
               assert path_filter_covers(push, path)
               assert path_filter_covers(pr, path)
-
           print("HTTPD switch ioctl failure and counter publication contracts: OK")
           PY
       - name: Verify NFS exports require a complete mount inventory
@@ -7258,7 +6897,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               count = 0
               for line in filters.splitlines():
@@ -7270,12 +6908,10 @@ jobs:
                       count += 1
               return count
 
-
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
           policy = Path("trunk/user/rc/src/storage_nfs_export_policy.h").read_text()
           regression = Path("trunk/user/rc/src/tests/storage_nfs_export_policy.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -7288,7 +6924,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           writer = body(source, "write_nfsd_exports(void)")
           starter = body(source, "run_nfsd_locked(void)")
           start_impl = body(source, "run_nfsd_enabled_locked(int enabled)")
@@ -7345,10 +6980,8 @@ jobs:
           for path in paths:
               assert path_filter_match_count(push, path) == 1
               assert path_filter_match_count(pr, path) == 1
-
           print("NFS export inventory atomic publication and start/reload failure gates: OK")
           PY
-
       - name: Verify NVRAM shared-userland transaction exclusion
         run: |
           set -eu
@@ -7361,7 +6994,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -7373,13 +7005,11 @@ jobs:
                       matches += 1
               return matches
 
-
           shared = Path("trunk/user/shared/src/nvram_linux.c").read_text()
           api = Path("trunk/user/shared/src/nvram_linux.h").read_text()
           lock = Path("trunk/user/shared/src/nvram_transaction_lock.h").read_text()
           cli = Path("trunk/user/nvram/src/nvram.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(source, signature):
               start = source.index(signature)
               brace = source.index("{", start)
@@ -7392,7 +7022,6 @@ jobs:
                       if depth == 0:
                           return source[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           acquire = body(lock, "nvram_transaction_lock_acquire_path(")
           assert "nvram_transaction_lock_flock_with(" in acquire
           assert "fd, operation | LOCK_NB," in acquire
@@ -7425,17 +7054,14 @@ jobs:
               pr = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
               assert path_filter_match_count(push, path) == 1
               assert path_filter_match_count(pr, path) == 1
-
           print("NVRAM shared-userland API lock and profile-restore transaction source contracts: OK")
           PY
-
       - name: Verify gateway static-route UI capacity boundary
         run: python3 scripts/check_static_route_ui.py
       - name: Verify Samba ACLs consume the passdb credential snapshot
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
           policy = Path("trunk/user/rc/src/samba_passdb_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/samba_passdb_policy.c").read_text()
@@ -7458,7 +7084,6 @@ jobs:
           assert "write_smb_conf_unlocked(NULL,NULL,0)" in "".join(source.split())
           print("Samba passdb/ACL account generation parity: PASS")
           PY
-
       - name: Test bounded HTTPD stdio write interruptions
         run: |
           set -eu
@@ -7471,7 +7096,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -7483,12 +7107,10 @@ jobs:
                       matches += 1
               return matches
 
-
           source = Path("trunk/user/httpd/src/httpd.c").read_text()
           policy = Path("trunk/user/httpd/src/httpd_write_retry_policy.h").read_text()
           test = Path("trunk/user/httpd/src/tests/httpd_write_retry_policy.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(text, signature):
               start = text.index(signature)
               brace = text.index("{", start)
@@ -7501,7 +7123,6 @@ jobs:
                       if depth == 0:
                           return text[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           writer = body(source, "do_fwrite(const char *buffer, int len, FILE *stream)")
           compact = " ".join(writer.split())
           assert '#include "httpd_write_retry_policy.h"' in source
@@ -7524,7 +7145,6 @@ jobs:
               assert path_filter_match_count(pr, path) == 1
           print("HTTPD bounded fwrite retry integration: PASS")
           PY
-
       - name: Test bounded HTTPD stdio read interruptions
         run: |
           set -eu
@@ -7537,7 +7157,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
-
           def path_filter_match_count(filters, path):
               matches = 0
               for line in filters.splitlines():
@@ -7549,12 +7168,10 @@ jobs:
                       matches += 1
               return matches
 
-
           source = Path("trunk/user/httpd/src/httpd.c").read_text()
           policy = Path("trunk/user/httpd/src/httpd_read_retry_policy.h").read_text()
           test = Path("trunk/user/httpd/src/tests/httpd_read_retry_policy.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
-
           def body(text, signature):
               start = text.index(signature)
               brace = text.index("{", start)
@@ -7567,7 +7184,6 @@ jobs:
                       if depth == 0:
                           return text[brace + 1:pos]
               raise AssertionError("unterminated function: " + signature)
-
           reader = body(source, "do_file(const char *url, FILE *stream)")
           compact = " ".join(reader.split())
           assert '#include "httpd_read_retry_policy.h"' in source
