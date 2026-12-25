@@ -1,3 +1,8 @@
+## 2026-12-24 — Close SSH firewall apply-path review; advance service lifecycle audit
+
+- Traced `Advanced_BasicFirewall_Content.asp` through generic `/start_apply.htm`, `update_variables()`, and `ej_notify_services()`. The SSH firewall selectors `sshd_wopen`, `sshd_wbfp`, and `sshd_wport` each carry `EVM_RESTART_FIREWALL`; the event table maps it to `RCN_RESTART_FIREWALL`. A normal Apply therefore refreshes the firewall even if the SSH daemon restarter's process-state predicate does not request a daemon restart. No source defect or new regression was justified.
+- Updated the handoff headings to the exact AI validator contract and recorded the current AliyunDrive WebDAV process inventory/signal-authority review as the next bounded engineering task. This documentation correction is required because the exact-head AI handoff workflow failed on the missing `## Current repository state` section. No product source changed.
+
 ## 2026-12-24 — Restore mandatory end-of-session accuracy wording in live handoff
 
 - The exact-head AI handoff documentation contract run `51691776749` on `60f25fd0a7d2d373ad6115bbb61751ca577a4f91` failed only because `SESSION_HANDOFF.md` omitted the required sentence `The checkpoint is mandatory; a document edit is conditional.`

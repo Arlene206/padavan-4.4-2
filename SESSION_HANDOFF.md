@@ -1,10 +1,17 @@
 # SESSION HANDOFF — 2026-12-24
 
-## Live branch state
+## Current repository state
 
 - Main at this checkpoint: d28187851c0ca7450047209b4a0fd201c9f548a0. Re-fetch before every later write because the rotator may advance it.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
 - Startup protocol was restored once in this session. Historical detail remains in `dev_log.md`, `docs/handoffs/`, and Git history; do not repeat closed audits.
+
+## Active task
+
+- The PID-file publication race production fix is `43da8d7e8726442a46dfa78f0bc71180347a07c5`; its complete fake-procfs regression fixture follow-up is `d28187851c0ca7450047209b4a0fd201c9f548a0`. Exact-head host Actions passed on `d281878`; later commits through `5ff894a` are documentation-only.
+- The previously queued SSH firewall apply-path investigation is closed without a source change: `variables_FirewallConfig[]` assigns `sshd_wopen`, `sshd_wbfp`, and `sshd_wport` to `EVM_RESTART_FIREWALL`; `ej_notify_services()` dispatches that event through `events_desc[]` to `RCN_RESTART_FIREWALL`. The generic `/start_apply.htm` path therefore rebuilds firewall rules on those setting changes independently of the daemon restart predicate.
+- Current engineering task: continue a bounded AliyunDrive WebDAV lifecycle review in `trunk/user/aliyundrive-webdav/aliyundrive-webdav.sh`, its regression `tests/aliyundrive_webdav_lifecycle.sh`, and `scripts/check_aliyundrive_webdav_lifecycle.py`. Focus on full procfs inventory completeness, PID/start-time/executable identity publication, and revalidation immediately before TERM/KILL. Existing code performs multiple generation/UID/executable checks; do not weaken those checks or invent a defect. First identify a concrete uncovered race and add a failing regression before modifying production code.
+- AdGuardHome process/lifecycle review is partial only; its code appears fail-closed in the inspected slices, but no complete audit is claimed.
 
 ## Source work preserved
 
@@ -34,8 +41,8 @@ The earlier firmware L3 evidence remains scoped to production SHA `1ca5eb21703d6
 ## Exact first action for the next GPT
 
 1. Re-fetch live `main` and the frozen backup; preserve any rotator advancement.
-2. Trace the server-side `/start_apply.htm` path for `Advanced_BasicFirewall_Content.asp` and determine whether changing `sshd_wopen`/`sshd_wport` always schedules a firewall rebuild independently of `restart_sshd_unlocked()`'s before/after process-state comparison. The client page posts to the generic apply endpoint and leaves `action_script` empty; the SSH daemon code refreshes firewall only when its state predicate says a refresh is needed. Prove the full server-side trigger before changing either side. Add a focused regression and source fix only if the apply path leaves stale SSH firewall rules.
-3. While any exact-SHA Actions are PENDING, continue a separate independent source-backed task; do not wait idly or repeat the closed PID-file, K95, MiniUPnP, WDS/APCLI, or DHCP-route reviews.
+2. Continue the AliyunDrive WebDAV process inventory/signal-authority review from `ald_scan_proc_executable_pids()`, `ald_process_state()`, `ald_signal_validated_processes()`, and `ald_kill_unlocked()`. Compare the tests with the complete production sequence, especially disappearing/reused PIDs during the full scan, newly appearing matching processes between TERM and KILL, and incomplete procfs directory enumeration. Add a deterministic regression for any demonstrated uncovered race, then make the smallest source fix and run the exact workflow.
+3. While exact-SHA Actions are PENDING, continue independent source-backed work; do not wait idly or repeat the now-closed PID-file, K95, MiniUPnP, SSH firewall apply, WDS/APCLI, or DHCP-route reviews.
 
 ## Reviewed without a new confirmed defect
 
