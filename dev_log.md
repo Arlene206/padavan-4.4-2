@@ -1,3 +1,8 @@
+## 2026-12-25 — Fix OpenVPN hostname checker source binding
+
+- Exact SHA `fd57bd9dfb555a63dde7c84d4a5f2f535ec868da` OpenVPN run `51744254404` compiled and passed all seven sanitizer-backed policy tests, including the 254-character root-dot fixture, but its source-contract step raised `NameError`: the new assertion referenced `vpn_openvpn` while the checker already names that file's content `source`.
+- Corrected the assertion to inspect the existing `source` binding. No firmware code or test fixture changed in this follow-up. Exact-head Actions will confirm the checker correction.
+
 ## 2026-12-25 — Account for earlier output-pointer rejection in MTK port contract
 
 - Tightened the new integration check so `phy_status_port_bytes()` may reject null output pointers before the newly added port guard, while still requiring the unsupported-port rejection to occur before its hardware ioctl. This preserves the implementation's early argument validation rather than weakening it.
