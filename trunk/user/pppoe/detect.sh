@@ -350,6 +350,7 @@ if [ "$MWAN_FLUSH_FAILED" -ne 0 ]; then
 fi
 
 last=1
+active_count=0
 route_replace=(route replace default)
 PPP_IPS=()
 for ((i=1; i<=PPP_COUNT; i++)); do
@@ -357,10 +358,20 @@ for ((i=1; i<=PPP_COUNT; i++)); do
 	if mwan_get_ppp_ipv4 "ppp$count"; then ppp_ip="$MWAN_PPP_IPV4"; else continue; fi
 	if mwan_ipv4_unicast_valid "$ppp_ip"; then
 		PPP_IPS[i]="$ppp_ip"
+		active_count=$((active_count + 1))
 		last=$i
 		route_replace+=(nexthop via "$ppp_ip" dev "ppp$count" weight 1)
 	fi
 done
+
+# Every PPP peer can disappear during WAN reconvergence. After retiring old
+# owned rules/tables above, do not publish empty multipath routes or selectors
+# pointing at nonexistent peers; leave the independent main default untouched.
+if [ "$active_count" -eq 0 ]; then
+	mwan_log "no active PPP interfaces are available; leaving main default route unchanged"
+	mwan_run_checked ip route flush cache || :
+	exit "$MWAN_STATUS"
+fi
 
 # Publish every peer's private route and selector before any rule can assign
 # packets to that table. Failed installs roll back all candidate peer tables.
@@ -394,6 +405,10 @@ if [ "$rulesenable" -ne 0 ]; then
 	for ((i=0; i<static_count; i++)); do
 		ip_value="${STATIC_IPS[i]}"
 		if_value="${STATIC_INTERFACES[i]}"
+		if [ -z "${PPP_IPS[if_value]:-}" ]; then
+			mwan_log "skipping static client $ip_value because PPP peer $if_value is unavailable"
+			continue
+		fi
 		mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$ip_value/32" -m conntrack --ctstate NEW -j CONNMARK --set-mark "2$if_value"
 	done
 fi

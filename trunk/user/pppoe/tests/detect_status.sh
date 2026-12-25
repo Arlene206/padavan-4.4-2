@@ -366,3 +366,26 @@ reset; export FAIL_IPTABLES='--set-mark'; run
 grep -Fq $'ip\troute\tflush\ttable\t210' "$LOG" || fail "private table 210 was not rolled back after firewall failure"
 grep -Fq $'ip\troute\tflush\ttable\t220' "$LOG" || fail "private table 220 was not rolled back after firewall failure"
 echo 'PPPoE-MWAN firewall failure rolls back peer tables before publishing main default: PASS'
+
+# If every PPP interface has disappeared, reconcile old managed state but keep
+# the independent main default route. Never invoke ip route replace default
+# without a usable nexthop or publish marks for nonexistent peer tables.
+reset; /bin/rmdir "$SYS_NET/ppp0" "$SYS_NET/ppp1"; run
+[ "$RC" = 0 ] || fail "all PPP peers unavailable status $RC"
+[ ! -s "$RULES" ] || fail "all-down reconciliation retained a policy selector"
+[ ! -s "$ROUTES" ] || fail "all-down reconciliation retained a private route table"
+! grep -Eq '^ip[[:space:]]+route[[:space:]]+replace([[:space:]]|$)' "$LOG" || fail 'empty main default route replacement was attempted'
+! grep -Eq '^iptables[[:space:]].*[[:space:]]-A([[:space:]]|$)' "$LOG" || fail 'firewall selectors were published without an active peer'
+grep -Fq $'ip\\troute\\tflush\\tcache' "$LOG" || fail 'route cache was not refreshed after all-down cleanup'
+echo 'PPPoE-MWAN leaves the independent main default untouched when no PPP peers are active: PASS'
+
+# Static-client selections may only target a peer whose route and fwmark
+# selector were installed in this invocation.
+reset; /bin/rmdir "$SYS_NET/ppp1"; export STATIC_INTERFACE=2; run
+[ "$RC" = 0 ] || fail "static mapping to unavailable PPP peer status $RC"
+grep -Fxq '21 210' "$RULES" || fail 'active PPP0 selector was not installed'
+! grep -Fxq '22 220' "$RULES" || fail 'unavailable PPP1 selector was installed'
+grep -Fxq '210 198.51.100.2 ppp0' "$ROUTES" || fail 'active PPP0 route table was not installed'
+! grep -Eq '^220[[:space:]]' "$ROUTES" || fail 'unavailable PPP1 route table was installed'
+! grep -Fq $'--set-mark\\t22' "$LOG" || fail 'static client was marked for a peer without a route'
+echo 'PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS'

@@ -134,6 +134,17 @@ require(
     "PPP interface presence/error regression cases are missing",
 )
 
+require(
+    'active_count=0' in DETECT
+    and 'active_count=$((active_count + 1))' in DETECT
+    and 'if [ "$active_count" -eq 0 ]; then' in DETECT
+    and "leaving main default route unchanged" in DETECT
+    and 'if [ -z "${PPP_IPS[if_value]:-}" ]; then' in DETECT
+    and "PPPoE-MWAN leaves the independent main default untouched when no PPP peers are active: PASS" in DETECT_TEST
+    and "PPPoE-MWAN skips static-client marks for unavailable PPP peers: PASS" in DETECT_TEST,
+    "do not publish default-route or static-client marks for missing PPP peers",
+)
+
 # The firewall rebuild also invokes this detector before WAN protocol clients
 # are launched. Its command result must not disappear at this third call site.
 firewall_reconcile = function_body(FIREWALL, "start_firewall_ex_locked(void)")
