@@ -378,6 +378,18 @@ test_detached_xl2tpd_repeated_eagain_times_out_within_budget(void)
 	return 0;
 }
 
+static int
+test_vpnc_connect_runs_after_fresh_or_shared_daemon_start(void)
+{
+	CHECK(xl2tpd_start_policy_vpnc_connect_required(0));
+	CHECK(xl2tpd_start_policy_vpnc_connect_required(1));
+	CHECK(!xl2tpd_start_policy_vpnc_connect_required(-1));
+	CHECK(!xl2tpd_start_policy_vpnc_connect_required(
+		XL2TPD_START_STATUS_UNKNOWN));
+	CHECK(!xl2tpd_start_policy_vpnc_connect_required(2));
+	return 0;
+}
+
 int
 main(void)
 {
@@ -394,6 +406,7 @@ main(void)
 	puts("xl2tpd detached daemon readiness regression: PASS");
 	puts("xl2tpd interrupted startup wait resumes remaining seconds: PASS");
 	CHECK(test_config_flags() == 0);
+	CHECK(test_vpnc_connect_runs_after_fresh_or_shared_daemon_start() == 0);
 	CHECK(xl2tpd_start_policy_result(PROCESS_PRESENCE_RUNNING) == 1);
 	CHECK(xl2tpd_start_policy_result(PROCESS_PRESENCE_ABSENT) == 0);
 	CHECK(xl2tpd_start_policy_result(PROCESS_PRESENCE_UNKNOWN) == -1);

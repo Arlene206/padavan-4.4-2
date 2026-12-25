@@ -236,6 +236,13 @@ xl2tpd_start_policy_wan_marker_rollback_required(int marker_published,
 		launch_status != XL2TPD_START_STATUS_UNKNOWN;
 }
 
+/* A VPNC LAC must attach after either a fresh or an existing daemon start. */
+static inline int
+xl2tpd_start_policy_vpnc_connect_required(int start_status)
+{
+	return start_status == 0 || start_status == 1;
+}
+
 /* Acquire the VPN-client marker only when no caller already owns it. */
 static inline int
 xl2tpd_start_policy_vpnc_marker_publish_required(int use_vpnc,

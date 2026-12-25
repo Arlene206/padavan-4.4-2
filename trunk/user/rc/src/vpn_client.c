@@ -802,7 +802,16 @@ start_vpn_client_locked(void)
 			return -1;
 		}
 		xl2tpd_status = safe_start_xl2tpd_locked();
-		if (xl2tpd_status == 1) {
+		errno = 0;
+		xl2tpd_status = safe_start_xl2tpd_locked();
+		/*
+		 * Status 0 means this call launched xl2tpd and confirmed its child;
+		 * status 1 means a shared daemon was already running. Both states
+		 * require the VPNC connect request. A failed/unknown start must not
+		 * proceed as if the tunnel were attached.
+		 */
+		if (xl2tpd_start_policy_vpnc_connect_required(xl2tpd_status)) {
+			errno = 0;
 			control_status = control_xl2tpd("c", "VPNC");
 			if (control_status != 0) {
 				saved_errno = errno ? errno : EIO;
@@ -824,7 +833,7 @@ start_vpn_client_locked(void)
 				errno = saved_errno;
 				return -1;
 			}
-				} else if (xl2tpd_status < 0) {
+		} else {
 			saved_errno = errno ? errno : EIO;
 			if (xl2tpd_status != XL2TPD_START_STATUS_UNKNOWN) {
 				cleanup_status = vpn_client_nvram_set_temp_status(
@@ -838,7 +847,9 @@ start_vpn_client_locked(void)
 					   "retaining L2TP client ownership marker because xl2tpd presence is unknown (errno=%d)",
 					   saved_errno);
 			}
-			logmessage(VPNC_LOG_NAME, "cannot start or verify shared xl2tpd daemon (errno=%d)", saved_errno);
+			logmessage(VPNC_LOG_NAME,
+				   "cannot start or verify shared xl2tpd daemon (errno=%d)",
+				   saved_errno);
 			errno = saved_errno;
 			return -1;
 		}
