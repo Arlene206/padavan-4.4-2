@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (coherent WDS startup NVRAM snapshot)
+# SESSION HANDOFF — 2026-12-25 (wireless radio-state checker definition lookup)
 
 ## Cross-session execution mandate
 
@@ -7,18 +7,17 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; source base before the current atomic WDS snapshot slice: `bea4d6e62c93229c59088164cd32b10273746f02`. The WDS source/test/checker and this handoff are committed together; inspect live `main` HEAD for the containing commit SHA.
+- Active branch: `main`; WDS production/source-test snapshot baseline is `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`. The current follow-up atomically corrects one stale wireless-radio-state workflow source extractor and refreshes this handoff/log; inspect live `main` HEAD for the containing commit SHA.
 - Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
 - Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit without drift evidence.
 - Main-only complete-tree atomic commits, expected-SHA non-force updates.
 
 ## Active task
 
-- New P1 network/router-state consistency defect: both `start_wifi_wds_rt()` and `start_wifi_wds_wl()` read `mode_x`, `wdsapply_x`, and conditionally `wdsnum_x` using separate checked NVRAM getter calls. These values define one WDS interface-selection decision, so a concurrent WebUI commit could mix different configuration generations. The neighboring AP-client startup path already uses a single `nvram_transaction` for its equivalent mode/SSID/WISP tuple.
-- The current slice adds a transaction-scoped shared WDS reader, validates the tuple only after transaction close, makes close failure invalidate success, and routes both bands through that helper before any WDS interface operation.
-- GNU89 policy regressions cover mode/apply/count read failures, invalid selector/count values, non-WDS and radio-off gating, default four-VIF behavior, and valid partial counts. The existing `check_wireless_wisp_identity.py` now checks the WDS transaction and both caller-order contracts; the existing wireless workflow watches all modified paths.
-- No local checkout/compiler is available; no local compile/test is claimed. Inspect exact-head workflow results after the containing commit is published.
-
+- The WDS startup selector snapshot fix is committed on source SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`. Its dedicated `wireless-restart-marker.yml` exact-head run `51825281738` passed, including the GNU89 policy regression and the WDS/APCLI source checker.
+- Exact-head `Wireless radio state regression` run `51825281710` failed only in its first inline Python source-contract step. The workflow's shared `function_body()` helper used `text.rindex(signature)`; the new WDS snapshot resolver calls `wireless_radio_mode_x_resolve()` after its definition, so the checker selected that call rather than the production function definition. The actual production resolver still resets `*resolved_mode` and validates the selector correctly.
+- This follow-up changes the workflow extractor to use the first function occurrence (`text.index`) and documents why. It does not change firmware behavior. The exact-head workflow must be rerun on the resulting main commit; inspect any later failures rather than assuming this fixes the entire suite.
+- No local checkout/compiler is available. The corrected first-definition extraction was checked against the live policy header in-session; no local C compile or full workflow execution is claimed.
 
 ## Completed source slice
 
@@ -29,20 +28,17 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- Parent source SHA `bea4d6e62c93229c59088164cd32b10273746f02`: wireless restart NVRAM marker regression `51823531635` PASS; process lifecycle inventory `51823531572` PASS; 802.1x event-loop/RADIUS `51823531673` PASS; XY-C1 `51823531726` PASS (Build, TRX verification and artifact upload on the same SHA), so firmware L3 is VERIFIED for this SHA only.
-- DBDC production cross-build `51823531618`: JCG-Q10Pro / BOARD_MT7915_DBDC Build+artifact PASS; JCG-836PRO / BOARD_MT7615_DBDC remained in progress at the latest poll. Do not claim the entire DBDC matrix passed.
+- WDS source snapshot SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`: `wireless-restart-marker.yml` run `51825281738` PASS; 802.1x event-loop/RADIUS `51825281722` PASS; Process lifecycle inventory `51825281778` PASS. HTTPD `51825281717`, AP/router consumers `51825281691`, MiniUPnP descriptor/text/UDP/NFQUEUE/parser suites `51825281850`, `51825281732`, `51825281787`, `51825281774`, `51825281712`, `51825281716`, watchdog `51825281744`, and iNIC `51825281728` also report SUCCESS on this exact SHA.
+- `Wireless radio state regression` run `51825281710` FAILED on the same SHA at step 3, `Verify wireless mode selectors reject values outside 0 through 4`, Python assertion line 23. Logs show the stale `rindex` extractor chose the later WDS resolver call; the C implementation is compliant. This commit fixes that workflow checker only; its replacement run remains to be verified.
+- Still IN_PROGRESS at last exact-head inspection: Process lifecycle fail-closed `51825281730`, NVRAM transaction audit `51825281756`, DBDC production cross-build `51825281672` (both JCG-836PRO / MT7615 and JCG-Q10Pro / MT7915 jobs were building), XY-C1 firmware validation `51825281752`, and USB modem WDM/NDIS `51825281776`. PENDING jobs do not block independent work; no repeated polling is needed.
+- Parent source SHA `bea4d6e62c93229c59088164cd32b10273746f02` had XY-C1 Build/TRX/artifact PASS, but that L3 evidence does not transfer to WDS child SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04` or its descendants. L3 remains NOT VERIFIED until one exact production SHA completes Build, TRX verification and artifact upload.
 - Protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; no physical-router test, so L4 remains NOT VERIFIED.
-
-- The DBDC peer authenticator cleanup fix in parent SHA `bea4d6e62c93229c59088164cd32b10273746f02` has exact marker regression PASS `51823531635`; the new WDS snapshot commit still needs its own exact-head marker/workflow run. Do not carry parent L3 forward to the child SHA.
-- No physical-router test was performed; L4 remains NOT VERIFIED.
-
 
 ## Exact first action for the next GPT
 
-1. Fetch the containing commit SHA from live `main` and inspect its exact `wireless-restart-marker.yml` run. It must compile/run the GNU89 policy binary, execute the WDS+APCLI source checker, and pass all assertions; inspect failing job logs and fix any real issue.
-2. Inspect every Actions run returned for that exact SHA, especially the wireless DBDC production cross-build and XY-C1. Parent `bea4d6e62c93229c59088164cd32b10273746f02` had XY-C1 Build/TRX/artifact PASS, but this child needs its own exact-SHA evidence; do not carry L3 forward.
-3. Continue the next distinct P1 in `REFACTOR_ROADMAP.md` while any exact-head jobs remain pending. Avoid reopening the completed DBDC authenticator rollback slice. Physical-router L4 remains NOT VERIFIED; never modify the protected backup.
-
+1. Fetch the live `main` HEAD and inspect its exact `push` run for `Wireless radio state regression`. Confirm the first mode-selector source contract passes with the definition-based extractor, then check the remaining job steps and compile/run regressions; repair any real follow-on failure.
+2. Inspect any failed exact-head Actions for the same new SHA. The prior WDS marker regression `51825281738` already passed on `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; pending DBDC, XY-C1, NVRAM, Process and modem runs are recorded above and must not be treated as completed.
+3. Continue the next distinct P1 network/wireless/router-state item in `REFACTOR_ROADMAP.md` while relevant checks are pending. Avoid reopening the completed WDS snapshot or DBDC authenticator rollback slices. Physical-router L4 remains NOT VERIFIED; never modify the protected backup.
 
 ## Stop conditions
 

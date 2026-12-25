@@ -1,3 +1,9 @@
+## 2026-12-25 — Fix wireless selector workflow extractor after WDS snapshot
+
+- Exact-head `Wireless radio state regression` run `51825281710` failed at its first inline source-contract step on SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`. The shared Python helper used `text.rindex(signature)`; the newly added WDS snapshot helper contains a later call to `wireless_radio_mode_x_resolve()`, so the checker selected the call rather than the function definition and failed its output-reset assertion.
+- Verified the production resolver definition still sets `*resolved_mode = 0` and calls `wireless_radio_mode_x_status(mode)`. Corrected the workflow extractor to use the first definition occurrence, with an explanatory comment. The WDS change's own `wireless-restart-marker.yml` run `51825281738` passed on the same SHA.
+- No local checkout/compiler is available; the corrected extraction predicate was checked against the live policy header, but no local C compile/full workflow run is claimed. The follow-up exact-head Actions must validate the workflow fix.
+
 ## 2026-12-25 — Use one NVRAM generation for WDS startup selectors
 
 - Base SHA: `bea4d6e62c93229c59088164cd32b10273746f02`. Both `start_wifi_wds_rt()` and `start_wifi_wds_wl()` independently fetched `mode_x`, `wdsapply_x` and (when enabled) `wdsnum_x`. A concurrent WebUI NVRAM commit could therefore mix the old WDS mode with the new apply/count pair, unlike AP-client startup which already captures its selector tuple inside one transaction.
