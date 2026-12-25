@@ -2083,8 +2083,9 @@ require("return stop_status;" in igmp_start and
         'eval("/bin/igmpproxy", igmpproxy_conf)' in igmp_start,
         "snapshot-aware IPTV start must propagate stop and enabled proxy launch status")
 require("net_iptv_proxy_nvram_settings_read(&settings)" in igmp_start_wrapper and
-        "start_igmpproxy_with_settings_locked(wan_ifname, &settings, 0)" in igmp_start_wrapper,
-        "public IPTV start must validate one settings snapshot before service changes")
+        "bridge_readiness_status = iptv_proxy_bridge_preflight_status();" in igmp_start_wrapper and
+        "start_igmpproxy_with_settings_locked(wan_ifname, &settings, bridge_readiness_status)" in igmp_start_wrapper,
+        "public IPTV start must validate one settings snapshot and bridge readiness before proxy launch")
 
 iptv_restart = body(net, "static int\nrestart_iptv_locked(int is_ap_mode)")
 iptv_settings_read = "operation_status = net_iptv_proxy_nvram_settings_read(&proxy_settings);"
