@@ -27,7 +27,7 @@
 ## Current Git state
 
 - Repository: `Arlene206/padavan-4.4-2`
-- `main` at this checkpoint: `5963852ed2b9776f6466a726ec1972cfacf3cf30`
+- Latest production-source commit before the handoff-only documentation commit(s): `5963852ed2b9776f6466a726ec1972cfacf3cf30`. The current `main` tip may be a documentation-only child; always resolve the live ref before source edits.
 - The protected backup branch `backup/pre-plugin-overhaul-2026-11-14` remains untouched. Do not write to it, reset it, or use force-push.
 - All commits in this session were created as complete Git trees and moved to `main` with `force:false` and `expected_sha`; no force update was used.
 
@@ -54,7 +54,7 @@ The shared line reader consumes a whole malformed physical line before returning
 
 ## First task for the next developer
 
-Poll the exact `5963852ed2b9776f6466a726ec1972cfacf3cf30` Actions runs, prioritizing XY-C1 run `51784817992` and NVRAM run `51784817813`. For XY-C1, verify the actual build, TRX output and artifact-upload steps; inspect failed job logs if any step fails. Continue other independent source work while long-running jobs remain pending. After this handoff commit, inspect its own exact-SHA AI handoff/docs workflow as well.
+Poll the exact `5963852ed2b9776f6466a726ec1972cfacf3cf30` Actions runs, prioritizing XY-C1 run `51784817992` and NVRAM run `51784817813`. For XY-C1, verify the actual build, TRX output and artifact-upload steps; inspect failed job logs if any step fails. Continue other independent source work while long-running jobs remain pending. After the latest handoff-only commit, inspect its exact-SHA AI handoff/docs workflow as well.
 
 Do not redo the completed startup audit or ask the user what to do next. After CI is resolved, continue focused xl2tpd/VPN caller review and make only evidence-backed, atomic source/test commits.
 

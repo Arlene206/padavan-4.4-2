@@ -1,3 +1,7 @@
+## 2026-12-25 — Clarify source-head versus handoff-only main tip
+
+- The previous checkpoint records `5963852ed2b9776f6466a726ec1972cfacf3cf30` as the source head, and then creates a documentation-only commit to update `SESSION_HANDOFF.md` and `dev_log.md`. Clarified that distinction so the next developer resolves the live `main` ref rather than mistaking the pre-handoff source parent for the current tip.
+
 ## 2026-12-25 — Handoff checkpoint: xl2tpd input hardening
 
 <!-- 2026-12-25 autonomous continuation -->
