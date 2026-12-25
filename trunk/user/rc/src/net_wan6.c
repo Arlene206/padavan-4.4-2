@@ -48,6 +48,7 @@
 #include "wan6_sixrd_option_policy.h"
 #include "wan6_sixrd_renew_policy.h"
 #include "wan6_dhcp_flags_policy.h"
+#include "wan6_dhcp_callback_snapshot_policy.h"
 #include "dhcp6c_callback_generation_policy.h"
 #include "detached_daemon_start_policy.h"
 #include <process_inventory.h>
@@ -134,6 +135,23 @@ wan6_read_dhcp_integer_snapshot(const char *const *param_names,
 		return status;
 
 	return wan6_dhcp_flags_validate(values, count);
+}
+
+static int
+wan6_read_dhcp_callback_snapshot(
+	struct wan6_dhcp_callback_snapshot *snapshot)
+{
+	static const char *const service_names[] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
+	};
+	struct nvram_transaction transaction;
+
+	return wan6_dhcp_callback_snapshot_read_with(
+		service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		IPV6_DISABLED, IPV6_NATIVE_STATIC, IPV6_NATIVE_DHCP6,
+		wan6_snapshot_transaction_begin, wan6_snapshot_transaction_get,
+		wan6_snapshot_transaction_end, &transaction, snapshot);
 }
 
 static int
@@ -2313,10 +2331,8 @@ wan6_publish_lan_addr6_status(void *context, const char *address)
 
 int dhcp6c_main(int argc, char **argv)
 {
-	static const char *const setting_names[] = {
-		"ip6_lan_auto", "ip6_dns_auto"
-	};
-	int ipv6_type, dns6_auto, lan6_auto, setting_values[2];
+	struct wan6_dhcp_callback_snapshot callback_snapshot;
+	int ipv6_type, dns6_auto, lan6_auto;
 	int callback_fd, unlock_status, callback_status = 0, saved_errno = 0;
 	int dns_status, dns_errno, settings_status, lan_addr_status;
 	unsigned long generation;
@@ -2351,11 +2367,11 @@ int dhcp6c_main(int argc, char **argv)
 		return unlock_status == 0 ? 0 : -1;
 	}
 
-	settings_status = get_ipv6_type_status(&ipv6_type);
+	settings_status = wan6_read_dhcp_callback_snapshot(&callback_snapshot);
 	if (settings_status != 0) {
 		saved_errno = settings_status;
 		logmessage("DHCPv6 WAN Client",
-			   "refusing callback because IPv6 service configuration cannot be read (status=%d)",
+			   "refusing callback because coherent IPv6 and DHCP settings cannot be read (status=%d)",
 			   settings_status);
 		unlock_status = dhcp6c_callback_session_unlock(callback_fd);
 		if (unlock_status != 0)
@@ -2363,23 +2379,15 @@ int dhcp6c_main(int argc, char **argv)
 		errno = saved_errno;
 		return -1;
 	}
+	ipv6_type = callback_snapshot.ipv6_type;
 	if (ipv6_type != IPV6_NATIVE_DHCP6) {
 		unlock_status = dhcp6c_callback_session_unlock(callback_fd);
 		return unlock_status == 0 ? 0 : -1;
 	}
+	lan6_auto = callback_snapshot.lan6_auto;
+	dns6_auto = callback_snapshot.dns6_auto;
 
-	settings_status = wan6_read_dhcp_integer_snapshot(
-		setting_names, 2, setting_values);
-	if (settings_status != 0) {
-		saved_errno = settings_status;
-		callback_status = -1;
-		logmessage("DHCPv6 WAN Client",
-			   "refusing lease-state publication because automatic settings could not be read (status=%d)",
-			   settings_status);
-	} else {
-		lan6_auto = setting_values[0];
-		dns6_auto = setting_values[1];
-		if (lan6_auto) {
+	if (lan6_auto) {
 			lan_addr_status = wan6_identity_publish_lan_addr6(
 				wan6_lookup_lan_addr6_status,
 				wan6_publish_lan_addr6_status,
@@ -2393,21 +2401,20 @@ int dhcp6c_main(int argc, char **argv)
 			}
 		}
 
-		if (dns6_auto) {
-			dns6_new = getenv("new_domain_name_servers");
-			dns_status = store_wan_dns6(dns6_new);
-			if (wan6_dns_refresh_required(dns_status))
-				refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0);
-			else if (dns_status < 0) {
-				dns_errno = errno ? errno : EIO;
-				if (callback_status == 0) {
-					callback_status = dns_status;
-					saved_errno = dns_errno;
-				}
-				logmessage("DHCPv6 WAN Client",
-					   "rejecting invalid DHCPv6 DNS server list (errno=%d)",
-					   dns_errno);
+	if (dns6_auto) {
+		dns6_new = getenv("new_domain_name_servers");
+		dns_status = store_wan_dns6(dns6_new);
+		if (wan6_dns_refresh_required(dns_status))
+			refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0);
+		else if (dns_status < 0) {
+			dns_errno = errno ? errno : EIO;
+			if (callback_status == 0) {
+				callback_status = dns_status;
+				saved_errno = dns_errno;
 			}
+			logmessage("DHCPv6 WAN Client",
+				   "rejecting invalid DHCPv6 DNS server list (errno=%d)",
+				   dns_errno);
 		}
 	}
 

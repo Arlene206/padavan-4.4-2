@@ -49,6 +49,8 @@ ipv6_boot_test = (ROOT / "trunk/user/rc/src/tests/ipv6_boot_policy.c").read_text
 wan6 = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
 wan6_snapshot_policy = (ROOT / "trunk/user/rc/src/wan6_startup_snapshot_policy.h").read_text()
 wan6_snapshot_test = (ROOT / "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c").read_text()
+wan6_callback_policy = (ROOT / "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h").read_text()
+wan6_callback_test = (ROOT / "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c").read_text()
 rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 net_lan6 = (ROOT / "trunk/user/rc/src/net_lan6.c").read_text()
 lan6_policy = (ROOT / "trunk/user/rc/src/lan_addr6_reload_policy.h").read_text()
@@ -172,6 +174,33 @@ assert "memset(snapshot, 0" in snapshot_reader
 assert "test_6rd_snapshot_is_coherent_across_generation_change" in wan6_snapshot_test
 assert "test_dhcp_flags_share_service_transaction" in wan6_snapshot_test
 assert "test_read_or_close_failure_invalidates_every_field" in wan6_snapshot_test
+
+
+callback_snapshot_reader = function_body(
+    wan6_callback_policy, "wan6_dhcp_callback_snapshot_read_with("
+)
+callback_service = callback_snapshot_reader.index(
+    'get_value(context, "ip6_service", &service_value)'
+)
+callback_lan_flag = callback_snapshot_reader.index('"ip6_lan_auto"')
+callback_dns_flag = callback_snapshot_reader.index('"ip6_dns_auto"')
+callback_close = callback_snapshot_reader.index("end_transaction(context)")
+assert callback_service < callback_lan_flag < callback_dns_flag < callback_close
+assert "wan6_dhcp_flags_validate(flags, 2U)" in callback_snapshot_reader
+assert "test_callback_selector_and_flags_share_one_generation" in wan6_callback_test
+assert "test_read_error_invalidates_the_whole_callback_snapshot" in wan6_callback_test
+assert "test_close_error_invalidates_the_whole_callback_snapshot" in wan6_callback_test
+
+callback_reader = function_body(wan6, "wan6_read_dhcp_callback_snapshot(")
+assert "wan6_dhcp_callback_snapshot_read_with(" in callback_reader
+callback_main = function_body(wan6, "int dhcp6c_main(int argc, char **argv)")
+assert "wan6_read_dhcp_callback_snapshot(&callback_snapshot)" in callback_main
+assert "callback_snapshot.ipv6_type" in callback_main
+assert "callback_snapshot.lan6_auto" in callback_main
+assert "callback_snapshot.dns6_auto" in callback_main
+assert "get_ipv6_type_status(" not in callback_main
+assert "wan6_read_dhcp_integer_snapshot(" not in callback_main
+assert "ip6_service" not in callback_main
 
 wan6_teardown_policy = (ROOT / "trunk/user/rc/src/wan6_teardown_policy.h").read_text()
 wan6_teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text()
