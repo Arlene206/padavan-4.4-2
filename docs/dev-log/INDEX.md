@@ -1,3 +1,10 @@
+## 2026-12-26 rolling-window rotation — part-083
+
+- [part-083.md](2026/12/part-083.md) — 102 complete records preserved in chronological order, from **2026-12-25 development log — WAN6 consistency and wireless lifecycle** through **2026-12-26 06:36 CST — Repair detached-daemon rollback CI source contracts**; 129836 UTF-8 bytes; Git blob `e5b9f4f6858593a2c427fd04e48aaa1a302b7517`.
+- The pre-rotation root `dev_log.md` contained 121 dated records (source blob `09f9740882a61e751126b3c3a6939723d19b7274`); this milestone adds the 122nd and archives the oldest 102, leaving the newest 20 at the root.
+
+| `docs/dev-log/2026/12/part-083.md` | 102 | 2026-12-25 development log — WAN6 consistency and wireless lifecycle → 2026-12-26 06:36 CST — Repair detached-daemon rollback CI source contracts | 129836 | `e5b9f4f6858593a2c427fd04e48aaa1a302b7517` |
+
 ## 2026-12-25 rolling-window rotation — part-082
 
 - [part-082.md](2026/12/part-082.md) — 101 complete records preserved verbatim in chronological order, from **2026-12-24 — Update HTTPD security workflow for shared IPv6 boot snapshot** through **2026-12-25 — Isolate normal PPPoE peer-down fixture from sparse-peer case**; 95060 UTF-8 bytes; Git blob `ed03adbec24d487f8e94b341a6778dbe958605e1`.

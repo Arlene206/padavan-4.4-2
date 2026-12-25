@@ -5,13 +5,15 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Current main parent for callback-contract correction: `9262158fcce0c3573db8a532d99115c4257bf1b0`.
-- Product-source commit under validation: `b21741187b4cd4b95a8d9e9fec1f42588b66f734` (PID 1 synchronous recovery-shell wait fallback).
-- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- PID1 focused wait run `51864838248` and 802.1X run `51864838147` PASS on b217.
-- Checker/workflow-only SHA `9262158`: mdev checker progressed past the outdated inline-WNOHANG assertions, then failed on a whitespace-sensitive callback check; this commit normalizes callback bodies. HTTPD run `51865246982` was still running at last poll.
-- XY-C1 run `51864838092` for b217 was still building at last poll; TRX/artifact pending. RADIUS source SHA `244b7d2` still requires exact XY-C1 Build/TRX/artifact result.
-- L3 needs Build + TRX + artifact on one exact production SHA. L4 physical router remains NOT VERIFIED.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
+- Parent for this source-contract follow-up: `55cc53381f4a42fcd4ca1990cab6ce8d68e663f2`. PID 1 synchronous recovery-shell wait implementation and helper regression remain in product SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and untouched.
+- Exact main SHA `55cc533`: mdev run `51865374142` / job `160349747299` and Process lifecycle run `51865374126` / job `160349772384` passed preceding C and shell regressions but failed at `scripts/check_dev_init_boot.py:1108`, where a duplicate legacy assertion expected the removed inline `waitpid(WNOHANG)` loop in `run_shell()`. A second duplicate block remained at line 1955. The first checker block and HTTPD contract already inspect the extracted helper.
+- HTTPD security run `51865374267` on `55cc533` passed. Workflow-size guard `51865374216` failed because `.github/workflows/httpd-security.yml` was 488049 bytes, above the 486400-byte budget. This commit retains the complete 168-line PID 1 source contract in `scripts/check_pid1_signal_contract.py` and invokes it from the workflow.
+- PID 1 synchronous wait helper regression passed on product SHA `b217411` in run `51864838248`. XY-C1 run `51864838092` for b217 remained IN_PROGRESS at last poll: preceding host checks passed, while Build XY-C1, TRX verification and artifact upload were still pending. No L3 claim for b217.
+- RADIUS transactional reload source SHA `244b7d285e1412d4962629e69b74206be1e05688` completed exact XY-C1 run `51863924028` with Build, TRX verification and artifact upload all SUCCESS. L3 is VERIFIED for that SHA only; do not transfer it to later product SHAs.
+- Physical-router L4 remains NOT VERIFIED. Local compile was unavailable in this remote-only session; exact-head Actions are the validation evidence.
+
 
 ## Completed implementation in this session
 
@@ -73,11 +75,10 @@ Latest production changes on main:
 - Regression coverage includes late-child/second-stop, pre-launch no-stop, sticky UNKNOWN, interrupted wait, and existing-role preflight outcomes. Both OpenVPN source-contract checkers enforce the new ordering.
 
 Exact-head CI snapshot:
-- PPP C-source SHA `64b75c14610aadd6b00e61d90b49a3f4ae4004cc`: XY-C1 Build, TRX verification and artifact upload completed SUCCESS.
-- RADIUS source SHA `ad2236087c3ca00826348c713d420df9917cce22` added transactional reload for signal-driven `Handle_usr1()`; source and unit tests were green but successive checker-only follow-ups discovered and corrected stale assumptions.
-- Source SHA `244b7d285e1412d4962629e69b74206be1e05688` also routes the driver-originated `DOT1X_RELOAD_CONFIG` dispatch in `Handle_reload_config()` through the same rollback helper. Both live callers now have source contracts.
-- Exact 802.1X run `51864100413` on checker SHA `863d3e88699943b26e80e3e6ad7605e6cc2ef275` passed the full GNU89/Werror/ASan/UBSan unit suite and earlier source contracts, then failed only at the obsolete global `Radius_client_clear(rtapd)` count assertion. This commit removes that brittle count; both handlers and the callback adapter are asserted directly.
-- XY-C1 run `51863924028` on source SHA `244b7d2`, job `160345055563`, was still in `Build XY-C1` at last poll; TRX/artifact pending. A result on the earlier PPP-only SHA does not validate the RADIUS change. L3 remains NOT VERIFIED; L4 remains NOT VERIFIED.
+- RADIUS transactional reload SHA `244b7d285e1412d4962629e69b74206be1e05688`: exact XY-C1 run `51863924028` PASSed Build, TRX verification and artifact upload. L3 VERIFIED for this SHA only.
+- PID 1 source SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734`: focused synchronous wait regression `51864838248` PASS. XY-C1 run `51864838092` remained IN_PROGRESS at Build XY-C1; TRX/artifact pending. L3 NOT VERIFIED for b217.
+- Checker follow-up parent `55cc53381f4a42fcd4ca1990cab6ce8d68e663f2`: HTTPD security `51865374267` PASS; mdev `51865374142` and Process lifecycle `51865374126` failed at duplicated stale source assertions in `scripts/check_dev_init_boot.py:1108`; workflow-size guard `51865374216` failed on the 486400-byte HTTPD YAML cap. This commit corrects those contracts without changing product C.
+- Exact-head Actions for this commit are pending at creation. L4 remains NOT VERIFIED.
 
 
 ## Exact-SHA verification
@@ -159,10 +160,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Check exact push Actions for this main SHA; require mdev boot-source contract and HTTPD PID1 source contract to pass with whitespace-normalized callback checks.
-2. Continue XY-C1 run `51864838092` for b217 PID1 source; require Build + TRX + artifact on one SHA before L3.
-3. Poll the RADIUS source XY-C1 run `51863924028` separately; no cross-SHA validation transfer.
-4. After current gates pass, continue another independent P1 lifecycle issue. L4 stays NOT VERIFIED until physical-router testing.
+1. Check exact push Actions for the resulting main SHA. Require PID 1 mdev security, Process lifecycle fail-closed, HTTPD security and workflow-size guard to PASS; inspect and fix the first failing assertion without weakening the extracted-helper contract.
+2. Poll XY-C1 run `51864838092` for product SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734`; require Build + TRX verification + artifact upload all SUCCESS on that same SHA before L3.
+3. RADIUS L3 is already verified on exact source SHA `244b7d285e1412d4962629e69b74206be1e05688` (run `51863924028`); do not transfer validation to later commits.
+4. Resume the OpenVPN role-scoped startup/preflight rollback task in **Active task** after these gates. Do not repeat closed wireless, DNSMasq or MiniUPnP audits. Physical-router L4 remains NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint

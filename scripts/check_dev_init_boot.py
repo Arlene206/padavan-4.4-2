@@ -1105,11 +1105,7 @@ assert "pid1_signal_usr1_unblock_allowed(0, EACCES) == 0" in signal_test
 child_shell = c_function(init, "run_shell(int timeout, int nowait)")
 child_shell_compact = "".join(child_shell.split())
 assert "pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
-assert "waitpid(pid,NULL,WNOHANG)" in child_shell_compact
-assert "pid1_signal_record_child_reaped(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
-assert "errno==EINTR" in child_shell_compact
-assert "waited_pid==0" in child_shell_compact
-assert "signal_state.shutdown_pending" in child_shell_compact
+assert "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)" in child_shell_compact
 child_mask_at = child_shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
 child_add_at = child_shell_compact.index("pid1_signal_add_set(sigaddset,&child_mask,SIGCHLD)", child_mask_at)
 child_block_at = child_shell_compact.index(
@@ -1952,11 +1948,7 @@ assert "pid1_signal_usr1_unblock_allowed(0, EACCES) == 0" in signal_test
 child_shell = c_function(init, "run_shell(int timeout, int nowait)")
 child_shell_compact = "".join(child_shell.split())
 assert "pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
-assert "waitpid(pid,NULL,WNOHANG)" in child_shell_compact
-assert "pid1_signal_record_child_reaped(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
-assert "errno==EINTR" in child_shell_compact
-assert "waited_pid==0" in child_shell_compact
-assert "signal_state.shutdown_pending" in child_shell_compact
+assert "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)" in child_shell_compact
 child_mask_at = child_shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
 child_add_at = child_shell_compact.index("pid1_signal_add_set(sigaddset,&child_mask,SIGCHLD)", child_mask_at)
 child_block_at = child_shell_compact.index(
