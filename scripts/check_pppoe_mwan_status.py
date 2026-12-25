@@ -222,6 +222,18 @@ require(
     "static PPPoE-MWAN client indexes must be canonical 1-based references to a configured PPP peer",
 )
 require(
+    "mwan_run_checked()" in DETECT
+    and "mwan_rollback_new_policy()" in DETECT
+    and DETECT.index('mwan_run_checked ip route replace default via')
+        < DETECT.index('mwan_run_checked ip rule add')
+        < DETECT.index('mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr"')
+    and "if [ \"$MWAN_STATUS\" -ne 0 ]; then" in DETECT
+    and "PPPoE-MWAN private route-table failure rolls back before publishing marks or main default: PASS" in DETECT_TEST
+    and "PPPoE-MWAN fwmark-rule failure removes orphan tables and blocks partial policy: PASS" in DETECT_TEST
+    and "PPPoE-MWAN firewall failure rolls back peer tables before publishing main default: PASS" in DETECT_TEST,
+    "PPPoE-MWAN must publish private routes/rules before marks and rollback partial setup",
+)
+require(
     "mwan_ipv4_mask_from_ifconfig()" in DETECT
     and "mwan_ipv4_prefix_from_netmask()" in DETECT
     and 'lanmask=$(mwan_ipv4_mask_from_ifconfig "$bridge")' in DETECT

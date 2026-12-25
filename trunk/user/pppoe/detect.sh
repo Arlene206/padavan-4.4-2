@@ -18,6 +18,7 @@ mwan_fail() {
 	return 0
 }
 mwan_run() { "$@"; local rc=$?; mwan_fail "$rc" "$*"; return 0; }
+mwan_run_checked() { "$@"; local rc=$?; mwan_fail "$rc" "$*"; return "$rc"; }
 mwan_flush_fail() { local rc="$1"; [ "$rc" -ne 0 ] || return 0; MWAN_FLUSH_FAILED=1; mwan_fail "$@"; }
 mwan_die() { local rc="$1"; shift; mwan_fail "$rc" "$*"; exit "$MWAN_STATUS"; }
 mwan_exit() {
@@ -244,6 +245,25 @@ mwan_cleanup_policy_routes() {
 	done <<< "$saved"
 }
 
+mwan_rollback_new_policy() {
+	local i table rc
+
+	mwan_log "rolling back partially installed PPPoE-MWAN policy"
+	mwan_flush_iptables mangle
+	mwan_flush_iptables nat
+
+	# Flush candidate tables even when their matching ip rule was never created.
+	for ((i=1; i<=PPP_COUNT; i++)); do
+		[ -n "${PPP_IPS[i]:-}" ] || continue
+		table="2${i}0"
+		ip route flush table "$table" >/dev/null 2>&1
+		rc=$?
+		mwan_flush_fail "$rc" "ip route flush table $table during rollback"
+	done
+	mwan_cleanup_policy_routes
+	mwan_run ip route flush cache
+}
+
 # Preserve the shared /tmp/lock convention but create it atomically and only
 # remove a lock owned by this invocation. Bound contention so a stale lock
 # left by SIGKILL cannot wedge future WAN up/down transitions indefinitely.
@@ -336,10 +356,33 @@ for ((i=1; i<=PPP_COUNT; i++)); do
 	if mwan_get_ppp_ipv4 "ppp$count"; then ppp_ip="$MWAN_PPP_IPV4"; else continue; fi
 	if mwan_ipv4_unicast_valid "$ppp_ip"; then
 		PPP_IPS[i]="$ppp_ip"
-		mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr" -m conntrack --ctstate NEW -m statistic --mode nth --every "$PPP_COUNT" --packet "$count" -j CONNMARK --set-mark "2$i"
 		last=$i
 		route_replace+=(nexthop via "$ppp_ip" dev "ppp$count" weight 1)
 	fi
+done
+
+# Publish every peer's private route and selector before any rule can assign
+# packets to that table. Failed installs roll back all candidate peer tables.
+for ((i=1; i<=PPP_COUNT; i++)); do
+	count=$((i-1))
+	ppp_ip="${PPP_IPS[i]:-}"
+	[ -n "$ppp_ip" ] || continue
+	table="2${i}0"
+	if mwan_run_checked ip route replace default via "$ppp_ip" dev "ppp$count" table "$table"; then :; else
+		mwan_rollback_new_policy
+		exit "$MWAN_STATUS"
+	fi
+	if mwan_run_checked ip rule add fwmark "2$i" table "$table"; then :; else
+		mwan_rollback_new_policy
+		exit "$MWAN_STATUS"
+	fi
+done
+
+# Only after every selector exists may new flows be assigned to a peer mark.
+for ((i=1; i<=PPP_COUNT; i++)); do
+	count=$((i-1))
+	[ -n "${PPP_IPS[i]:-}" ] || continue
+	mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -s "$lan_cidr" -m conntrack --ctstate NEW -m statistic --mode nth --every "$PPP_COUNT" --packet "$count" -j CONNMARK --set-mark "2$i"
 done
 
 if [ "$webrule" -ne 0 ]; then
@@ -361,9 +404,21 @@ for ((i=1; i<=PPP_COUNT; i++)); do
 	mwan_run iptables -t mangle -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -i br0 -m connmark --mark "2$i" -j MARK --set-mark "2$i"
 	mwan_run iptables -t nat -A POSTROUTING -m comment --comment "$MWAN_RULE_TAG" -o "ppp$count" -s "$lan_cidr" -j FULLCONENAT
 	mwan_run iptables -t nat -A PREROUTING -m comment --comment "$MWAN_RULE_TAG" -i "ppp$count" -j FULLCONENAT
-	mwan_run ip rule add fwmark "2$i" table "2${i}0"
-	mwan_run ip route replace default via "$ppp_ip" dev "ppp$count" table "2${i}0"
 done
-mwan_run ip "${route_replace[@]}"
-mwan_run ip route flush cache
+
+# Do not publish a main-table multipath default if any classifier/NAT command
+# failed; remove all new firewall and peer-table state before returning.
+if [ "$MWAN_STATUS" -ne 0 ]; then
+	mwan_rollback_new_policy
+	exit "$MWAN_STATUS"
+fi
+
+if mwan_run_checked ip route flush cache; then :; else
+	mwan_rollback_new_policy
+	exit "$MWAN_STATUS"
+fi
+if mwan_run_checked ip "${route_replace[@]}"; then :; else
+	mwan_rollback_new_policy
+	exit "$MWAN_STATUS"
+fi
 exit "$MWAN_STATUS"
