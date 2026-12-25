@@ -1549,11 +1549,12 @@ validate_asp_apply(webs_t wp, int sid)
 	int auth_group_pending, auth_group_applied = 0, auth_group_changed = 0;
 	int auth_group_status;
 	struct nvram_transaction auth_group_transaction;
-	struct httpd_auth_nvram_update auth_updates[4];
+	struct httpd_auth_nvram_update auth_updates[6];
 	struct variable *v;
 	char *value;
 	char *auth_mode_value, *auth_user_value;
 	char *auth_gateway_value, *auth_password_value;
+	char *ppp_username_value, *ppp_password_value;
 	char name[64];
 	char buff[160];
 
@@ -1561,10 +1562,14 @@ validate_asp_apply(webs_t wp, int sid)
 	auth_user_value = websGetVar(wp, "wan_auth_user", NULL);
 	auth_gateway_value = websGetVar(wp, "wan_auth_host", NULL);
 	auth_password_value = websGetVar(wp, "wan_auth_pass", NULL);
+	ppp_username_value = websGetVar(wp, "wan_pppoe_username", NULL);
+	ppp_password_value = websGetVar(wp, "wan_pppoe_passwd", NULL);
 	auth_group_pending = (auth_mode_value != NULL ||
 			       auth_user_value != NULL ||
 			       auth_gateway_value != NULL ||
-			       auth_password_value != NULL);
+			       auth_password_value != NULL ||
+			       ppp_username_value != NULL ||
+			       ppp_password_value != NULL);
 	auth_updates[0].name = "wan_auth_mode";
 	auth_updates[0].value = auth_mode_value;
 	auth_updates[1].name = "wan_auth_user";
@@ -1573,6 +1578,10 @@ validate_asp_apply(webs_t wp, int sid)
 	auth_updates[2].value = auth_gateway_value;
 	auth_updates[3].name = "wan_auth_pass";
 	auth_updates[3].value = auth_password_value;
+	auth_updates[4].name = "wan_pppoe_username";
+	auth_updates[4].value = ppp_username_value;
+	auth_updates[5].name = "wan_pppoe_passwd";
+	auth_updates[5].value = ppp_password_value;
 
 	/* Validate and set variables in table order */
 	for (v = GetVariables(sid); v->name != NULL; ++v) {
@@ -1588,18 +1597,20 @@ validate_asp_apply(webs_t wp, int sid)
 		event_mask = v->event_mask & ~(EVM_BLOCK_UNSAFE);
 
 		/*
-		 * Mode, identity, gateway and password form one logical WAN-auth
-		 * configuration. Publish posted fields under one NVRAM transaction.
+		 * WAN authentication and PPP usernames/passwords are related
+		 * credentials. Publish all posted members under one NVRAM transaction.
 		 */
 		if (auth_group_pending &&
 		    (!strcmp(v->name, "wan_auth_mode") ||
 		     !strcmp(v->name, "wan_auth_user") ||
 		     !strcmp(v->name, "wan_auth_host") ||
-		     !strcmp(v->name, "wan_auth_pass"))) {
+		     !strcmp(v->name, "wan_auth_pass") ||
+		     !strcmp(v->name, "wan_pppoe_username") ||
+		     !strcmp(v->name, "wan_pppoe_passwd"))) {
 			if (!auth_group_applied) {
 				auth_group_applied = 1;
 				auth_group_status = httpd_auth_nvram_update_group(
-					auth_updates, 4,
+					auth_updates, 6,
 					httpd_auth_nvram_transaction_begin,
 					httpd_auth_nvram_transaction_get,
 					httpd_auth_nvram_transaction_set,
@@ -1613,7 +1624,7 @@ validate_asp_apply(webs_t wp, int sid)
 					errno = auth_group_status;
 					httpd_nvram_status_log(
 						"WAN authentication group update",
-						"wan_auth_mode/user/host/pass",
+						"WAN auth and PPP credentials",
 						auth_group_status);
 					return -1;
 				}

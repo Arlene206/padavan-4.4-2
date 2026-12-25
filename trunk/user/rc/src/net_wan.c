@@ -1226,7 +1226,7 @@ static int wan_vars_reset_status;
  * copied from different UI configuration generations.
  */
 static int
-set_wan_unit_auth_params_status(int unit, const char *const *params,
+set_wan_unit_credential_params_status(int unit, const char *const *params,
                                 unsigned int count)
 {
 	struct nvram_transaction transaction;
@@ -1361,7 +1361,7 @@ reset_wan_vars_status(void)
 		goto reset_failed;
 	}
 
-	proto_status = set_wan_unit_auth_params_status(
+	proto_status = set_wan_unit_credential_params_status(
 		unit, auth_params,
 		(unsigned int)(sizeof(auth_params) / sizeof(auth_params[0])));
 	if (proto_status != 0) {
@@ -1468,11 +1468,10 @@ reset_wan_vars_status(void)
 			goto reset_failed;
 		}
 		
-		proto_status = rc_wan_nvram_set_required_params(
-			ppp_credential_params,
+		proto_status = set_wan_unit_credential_params_status(
+			unit, ppp_credential_params,
 			(unsigned int)(sizeof(ppp_credential_params) /
-				       sizeof(ppp_credential_params[0])),
-			set_wan_unit_param_status_callback, &unit);
+				       sizeof(ppp_credential_params[0])));
 		if (proto_status != 0) {
 			reset_failure_context = "PPP authentication credentials";
 			goto reset_failed;

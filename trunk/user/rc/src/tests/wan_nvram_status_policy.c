@@ -2835,8 +2835,8 @@ test_wan_ip4_lookup_status_preserves_backend_errors(void)
 
 
 struct fake_auth_param_stage {
-	char names[6][32];
-	char values[6][128];
+	char names[10][32];
+	char values[10][128];
 	char cache[128];
 	int active;
 	int reads;
@@ -2866,6 +2866,14 @@ fake_auth_stage_init(struct fake_auth_param_stage *fake)
 	snprintf(fake->values[3], sizeof(fake->values[3]), "%s", "1");
 	snprintf(fake->values[4], sizeof(fake->values[4]), "%s", "old-user");
 	snprintf(fake->values[5], sizeof(fake->values[5]), "%s", "old-secret");
+	snprintf(fake->names[6], sizeof(fake->names[6]), "%s", "wan_pppoe_username");
+	snprintf(fake->names[7], sizeof(fake->names[7]), "%s", "wan_pppoe_passwd");
+	snprintf(fake->names[8], sizeof(fake->names[8]), "%s", "wan0_pppoe_username");
+	snprintf(fake->names[9], sizeof(fake->names[9]), "%s", "wan0_pppoe_passwd");
+	snprintf(fake->values[6], sizeof(fake->values[6]), "%s", "new-ppp-user");
+	snprintf(fake->values[7], sizeof(fake->values[7]), "%s", "new-ppp-secret");
+	snprintf(fake->values[8], sizeof(fake->values[8]), "%s", "old-ppp-user");
+	snprintf(fake->values[9], sizeof(fake->values[9]), "%s", "old-ppp-secret");
 	fake->fail_read_at = -1;
 	fake->fail_write_at = -1;
 	fake->fail_rollback_at = -1;
@@ -2896,7 +2904,7 @@ fake_auth_stage_get(void *opaque, const char *name, char **value)
 		errno = EACCES;
 		return -1;
 	}
-	for (i = 0; i < 6; ++i) {
+	for (i = 0; i < 10; ++i) {
 		if (strcmp(fake->names[i], name) == 0) {
 			snprintf(fake->cache, sizeof(fake->cache), "%s", fake->values[i]);
 			*value = fake->cache;
@@ -2919,7 +2927,7 @@ fake_auth_stage_set(void *opaque, const char *name, const char *value,
 		errno = index == fake->fail_write_at ? ENOSPC : EIO;
 		return -1;
 	}
-	for (i = 0; i < 6; ++i) {
+	for (i = 0; i < 10; ++i) {
 		if (strcmp(fake->names[i], name) == 0) {
 			snprintf(fake->values[i], sizeof(fake->values[i]), "%s",
 				 value ? value : "");
@@ -3050,6 +3058,59 @@ test_auth_param_group_end_failure_reports_uncertain_publication(void)
 	assert(fake.begins == 1 && fake.ends == 1 && !fake.active);
 }
 
+
+static int
+run_fake_ppp_credential_stage(struct fake_auth_param_stage *fake)
+{
+	struct rc_wan_nvram_param_stage fields[2];
+	char source_values[2][128], previous_values[2][128];
+	unsigned int i;
+
+	memset(source_values, 0, sizeof(source_values));
+	memset(previous_values, 0, sizeof(previous_values));
+	fields[0].source_name = "wan_pppoe_username";
+	fields[0].target_name = "wan0_pppoe_username";
+	fields[1].source_name = "wan_pppoe_passwd";
+	fields[1].target_name = "wan0_pppoe_passwd";
+	for (i = 0; i < 2; ++i) {
+		fields[i].source_value = source_values[i];
+		fields[i].source_value_size = sizeof(source_values[i]);
+		fields[i].previous_value = previous_values[i];
+		fields[i].previous_value_size = sizeof(previous_values[i]);
+	}
+	return rc_wan_nvram_stage_param_group(
+		fields, 2, fake_auth_stage_begin, fake_auth_stage_get,
+		fake_auth_stage_set, fake_auth_stage_end, fake);
+}
+
+static void
+test_ppp_username_and_password_stage_as_one_transaction(void)
+{
+	struct fake_auth_param_stage fake;
+
+	fake_auth_stage_init(&fake);
+	assert(run_fake_ppp_credential_stage(&fake) == 0);
+	assert(strcmp(fake.values[8], "new-ppp-user") == 0);
+	assert(strcmp(fake.values[9], "new-ppp-secret") == 0);
+	assert(fake.begins == 1 && fake.reads == 4 && fake.writes == 2);
+	assert(fake.ends == 1 && !fake.active);
+}
+
+static void
+test_ppp_password_stage_failure_rolls_back_username(void)
+{
+	struct fake_auth_param_stage fake;
+
+	fake_auth_stage_init(&fake);
+	fake.fail_write_at = 1;
+	assert(run_fake_ppp_credential_stage(&fake) == ENOSPC);
+	assert(strcmp(fake.values[8], "old-ppp-user") == 0);
+	assert(strcmp(fake.values[9], "old-ppp-secret") == 0);
+	assert(fake.writes == 3);
+	assert(fake.begins == 1 && fake.ends == 1 && !fake.active);
+}
+
+
 int
 main(void)
 {
@@ -3155,6 +3216,8 @@ main(void)
 	test_dhcp6c_hwaddr_snapshot_keeps_missing_mac_as_empty();
 	test_dhcp6c_hwaddr_snapshot_fails_closed_on_backend_error();
 	test_dhcp6c_hwaddr_snapshot_fails_closed_on_transaction_close_error();
+	test_ppp_username_and_password_stage_as_one_transaction();
+	test_ppp_password_stage_failure_rolls_back_username();
 	test_auth_param_group_stages_all_credentials_under_one_transaction();
 	test_auth_param_group_write_failure_rolls_back_attempted_targets();
 	test_auth_param_group_read_failure_prevents_writes();

@@ -906,10 +906,10 @@ for marker in ('"auth_mode"', '"auth_user"', '"auth_pass"'):
     position = auth_text.find(marker, cursor)
     require(position >= 0, f"EAPOL authentication field missing/out of order: {marker}")
     cursor = position + len(marker)
-require("proto_status = set_wan_unit_auth_params_status(" in reset and
+require("proto_status = set_wan_unit_credential_params_status(" in reset and
         'reset_failure_context = "WAN authentication mode and credentials";' in reset,
         "EAPOL mode/user/password must be copied with one checked transaction before WAN startup")
-auth_start = wan.index("set_wan_unit_auth_params_status(")
+auth_start = wan.index("set_wan_unit_credential_params_status(")
 auth_end = wan.index("reset_wan_vars_status(void)", auth_start)
 auth_stage = wan[auth_start:auth_end]
 require("rc_wan_nvram_stage_param_group(" in auth_stage and
@@ -918,6 +918,14 @@ require("rc_wan_nvram_stage_param_group(" in auth_stage and
         "wan_nvram_transaction_set_callback" in auth_stage and
         "wan_nvram_transaction_end_callback" in auth_stage,
         "EAPOL mode/user/password staging must snapshot and roll back as one transaction")
+ppp_params_start = reset.index('ppp_credential_params[] = {')
+ppp_params_end = reset.index("};", ppp_params_start)
+ppp_params = reset[ppp_params_start:ppp_params_end]
+require(ppp_params.index('"pppoe_username"') < ppp_params.index('"pppoe_passwd"') and
+        "proto_status = set_wan_unit_credential_params_status(" in reset[ppp_params_end:] and
+        "rc_wan_nvram_stage_param_group(" in auth_stage and
+        'rc_wan_nvram_set_required_params(\n\t\t\tppp_credential_params' not in reset,
+        "PPP username/password must be staged together before WAN protocol activation")
 require('set_wan_unit_param(unit, "auth_mode")' not in reset and
         'set_wan_unit_param(unit, "auth_user")' not in reset and
         'set_wan_unit_param(unit, "auth_pass")' not in reset,

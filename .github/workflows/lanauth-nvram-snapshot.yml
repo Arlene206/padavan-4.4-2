@@ -131,9 +131,15 @@ jobs:
           assert "get_wan_unit_value_copy_status(" not in eapol
 
           assert "rc_wan_nvram_stage_param_group(" in net_wan
-          assert "set_wan_unit_auth_params_status(" in net_wan
+          assert "set_wan_unit_credential_params_status(" in net_wan
           reset = body(net_wan, "reset_wan_vars_status(void)")
-          assert "set_wan_unit_auth_params_status(" in reset
+          assert "set_wan_unit_credential_params_status(" in reset
+          ppp_params_start = reset.index("ppp_credential_params[] = {")
+          ppp_params_end = reset.index("};", ppp_params_start)
+          ppp_params = reset[ppp_params_start:ppp_params_end]
+          assert ppp_params.index('"pppoe_username"') < ppp_params.index('"pppoe_passwd"')
+          assert "set_wan_unit_credential_params_status(" in reset[ppp_params_end:]
+          assert 'rc_wan_nvram_set_required_params(\n\t\t\tppp_credential_params' not in reset
           assert "rc_wan_nvram_set_required_params(\n\t\tauth_params" not in reset
           assert "rc_wan_nvram_stage_param_group(" in wan_policy
           for marker in (
@@ -156,6 +162,11 @@ jobs:
           assert 'auth_updates[1].name = "wan_auth_user"' in apply
           assert 'auth_updates[2].name = "wan_auth_host"' in apply
           assert 'auth_updates[3].name = "wan_auth_pass"' in apply
+          assert 'auth_updates[4].name = "wan_pppoe_username"' in apply
+          assert 'auth_updates[5].name = "wan_pppoe_passwd"' in apply
+          assert 'websGetVar(wp, "wan_pppoe_username", NULL)' in apply
+          assert 'websGetVar(wp, "wan_pppoe_passwd", NULL)' in apply
+          assert "auth_updates, 6," in apply
           group_start = apply.index("httpd_auth_nvram_update_group(")
           assert "continue;" in apply[group_start:apply.index("/* Validate this binary input", group_start)]
           assert "httpd_auth_nvram_update_pair(" in policy
@@ -170,9 +181,13 @@ jobs:
               "test_four_auth_fields_second_or_later_write_failure_rolls_back_all",
               "test_four_auth_fields_rollback_failure_reports_possible_partial_update",
               "test_one_auth_field_submission_preserves_other_three",
+              "test_wan_auth_and_ppp_credentials_share_one_transaction",
+              "test_ppp_password_write_failure_rolls_back_all_wan_credentials",
+              "test_ppp_username_submission_preserves_all_other_wan_credentials",
           ):
               assert marker in test and marker + "();" in test
-          for key in ("wan_auth_mode", "wan_auth_user", "wan_auth_host", "wan_auth_pass"):
+          for key in ("wan_auth_mode", "wan_auth_user", "wan_auth_host", "wan_auth_pass",
+                      "wan_pppoe_username", "wan_pppoe_passwd"):
               assert '{"' + key + '", "", NULL, EVM_RESTART_WAN}' in variables
               assert 'name="' + key + '"' in page
 
@@ -194,5 +209,5 @@ jobs:
                               for line in filters.splitlines()
                               if line.strip().startswith("- ")]
                   assert any(fnmatchcase(path, pattern) for pattern in patterns), path
-          print("LAN authentication mode/identity/gateway/password atomic snapshot contract: PASS")
+          print("WAN authentication and PPP credential atomic snapshot contract: PASS")
           PY
