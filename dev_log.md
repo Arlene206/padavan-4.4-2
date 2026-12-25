@@ -1,3 +1,10 @@
+## 2026-12-25 — Reject unsafe USB modem RAS dial numbers before ATD
+
+- Traced the user-configurable `modem_dialnum` setting from `Advanced_Modem_others.asp` through the COMGT device scripts. Six scripts sent the NVRAM value directly into `ATD`/`ATDT`; none bounded its length or rejected CR, semicolons, whitespace or other modem-command characters.
+- Added a 1–32 character allowlist (ASCII digits, `*` and `#`) immediately before the modem dial command in every dynamic dial-number consumer: Generic, EVDO, TD-SCDMA, Verizon, Rogers and T0. Rejected values take the existing hang-up/failure path before any `ATD`/`ATDT` is sent. Fixed-dial T500 remains unchanged.
+- Added matching UI length/format feedback, plus a host regression that builds and runs the real COMGT interpreter against a pseudo modem for all six scripts. The test exercises accepted presets, a CR-based AT-command injection attempt, empty/overlong values and boundary length; it also verifies every current ISP preset remains compatible.
+- The COMGT workflow now watches all affected scripts and UI assets and runs the pseudo-modem regression. Exact-head host Actions, handoff validation and XY-C1 Build/TRX/artifact results must be checked for this atomic commit; no firmware L3 or physical-router L4 is claimed.
+
 ## 2026-12-25 — Bound local-control PPTP dial numbers and PPP peer paths
 
 - Traced the PPTP call-manager path to `pptp_call_open()`: the 64-byte `phone_num` wire field is documented as NUL-terminated, but the old code copied up to all 64 bytes and narrowed `strlen(phonenr)` into a 16-bit field before clamping. A number longer than `UINT16_MAX` could wrap the length, and a 64-byte number left no terminator. The new helper clears the fixed field, caps the copy at 63 bytes, writes NUL, and only then converts the bounded length.

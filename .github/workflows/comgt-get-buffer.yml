@@ -15,6 +15,14 @@ on:
       - "trunk/user/comgt-0.32/comgt_duration_policy.h"
       - "trunk/user/comgt-0.32/comgt_sleep_policy.h"
       - "trunk/user/comgt-0.32/comgt_integer_policy.h"
+      - "trunk/user/comgt-0.32/scripts/devices/Generic_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/EVDO_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/td_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/verizon_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/rogers_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/t0_conn.scr"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_Modem_others.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/modem_isp.js"
       - "trunk/user/comgt-0.32/tests/**"
   pull_request:
     paths:
@@ -30,6 +38,14 @@ on:
       - "trunk/user/comgt-0.32/comgt_duration_policy.h"
       - "trunk/user/comgt-0.32/comgt_sleep_policy.h"
       - "trunk/user/comgt-0.32/comgt_integer_policy.h"
+      - "trunk/user/comgt-0.32/scripts/devices/Generic_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/EVDO_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/td_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/verizon_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/rogers_conn.scr"
+      - "trunk/user/comgt-0.32/scripts/devices/t0_conn.scr"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_Modem_others.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/modem_isp.js"
       - "trunk/user/comgt-0.32/tests/**"
 
 permissions:
@@ -80,3 +96,10 @@ jobs:
             UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/comgt-integer-policy"
       - name: Run bounded modem GET response regression
         run: sh trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh
+      - name: Build COMGT for modem dial-number pseudo-modem regression
+        run: |
+          cc -std=gnu89 -D_GNU_SOURCE -I trunk/user/comgt-0.32 \
+            trunk/user/comgt-0.32/comgt.c \
+            -o "$RUNNER_TEMP/comgt-dial-number"
+      - name: Exercise modem dial-number consumers against a pseudo modem
+        run: python3 trunk/user/comgt-0.32/tests/comgt_dial_number_policy_test.py "$RUNNER_TEMP/comgt-dial-number"

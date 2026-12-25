@@ -238,6 +238,13 @@ function validForm(){
 	if(!validate_range(document.form.modem_mtu, 1000, 1500))
 		return false;
 
+	if (document.form.modem_type.value != "3" &&
+	    !/^[0-9*#]{1,32}$/.test(document.form.modem_dialnum.value)) {
+		alert("Dial number must be 1-32 characters containing only digits, * or #.");
+		document.form.modem_dialnum.focus();
+		return false;
+	}
+
 	if(!document.form.modem_dnsa[0].checked){
 		if(!validate_ipaddr_final(document.form.wan_dns1_x, 'wan_dns_x'))
 			return false;
@@ -377,7 +384,7 @@ function done_validating(action){
                                         <tr id="row_modem_dial">
                                             <th><a class="help_tooltip" href="javascript:void(0);" onmouseover="openTooltip(this,21,11);"><#HSDPAConfig_DialNum_itemname#>:</a></th>
                                             <td>
-                                                <input id="modem_dialnum" name="modem_dialnum" class="input" type="text" value=""/>
+                                                <input id="modem_dialnum" name="modem_dialnum" maxlength="32" class="input" type="text" value=""/>
                                             </td>
                                         </tr>
                                         <tr>
