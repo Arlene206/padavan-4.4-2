@@ -682,6 +682,22 @@ test_partial_stop_restore_failure_restarts_full_shutdown(void)
         NULL, &context, &cleanup_status) != -EINVAL;
 }
 
+
+static int
+test_startup_failure_stop_retry_requires_confirmed_shutdown(void)
+{
+    if (wireless_restart_stop_retry_status(0, 0) != 0)
+        return 1;
+    if (wireless_restart_stop_retry_status(-EIO, 0) != 0)
+        return 1;
+    if (wireless_restart_stop_retry_status(-EBUSY, -ENODEV) != -EBUSY)
+        return 1;
+    if (wireless_restart_stop_retry_status(0, -EACCES) != -EACCES)
+        return 1;
+
+    return 0;
+}
+
 int
 main(void)
 {
@@ -703,7 +719,8 @@ main(void)
         test_rollback_status_preserves_chronological_first_error() ||
         test_authenticator_stop_failure_never_restores_unconfirmed_band() ||
         test_dbdc_peer_restore_runs_auth_and_preserves_restore_error() ||
-        test_partial_stop_restore_failure_restarts_full_shutdown()) {
+        test_partial_stop_restore_failure_restarts_full_shutdown() ||
+        test_startup_failure_stop_retry_requires_confirmed_shutdown()) {
         fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
         return 1;
     }

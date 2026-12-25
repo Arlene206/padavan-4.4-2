@@ -201,6 +201,20 @@ wireless_restart_restore_after_stop_failure(
     return wireless_restart_rollback_status(restore_status, *cleanup_status);
 }
 
+/*
+ * A failed startup rollback gets one full-band shutdown retry. A successful
+ * retry confirms the final stopped state; otherwise preserve the first stop
+ * failure for the caller's guest fail-closed recovery decision.
+ */
+static inline int
+wireless_restart_stop_retry_status(int first_status, int retry_status)
+{
+    if (retry_status == 0)
+        return 0;
+
+    return first_status != 0 ? first_status : retry_status;
+}
+
 typedef int (*wireless_restart_peer_restore_step)(void *context);
 typedef void (*wireless_restart_peer_fail_closed_step)(
     void *context, int status);
