@@ -257,7 +257,7 @@ wan6_dns_config_snapshot_read_with(
 		if (status != 0)
 			goto close_transaction;
 		status = rc_wan_nvram_match_status(
-			0, dns_auto_value, "1", &dns_auto_matches);
+			0, dns_auto_value, "0", &dns_auto_matches);
 		if (status != 0)
 			goto close_transaction;
 	}

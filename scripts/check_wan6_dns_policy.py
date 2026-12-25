@@ -123,6 +123,7 @@ mode_snapshot = extract_body(POLICY, "wan6_dns_config_snapshot_read_with(")
 mode_compact = "".join(mode_snapshot.split())
 assert 'get_value(context,"ip6_service",&service_value)' in mode_compact
 assert '"ip6_dns_auto"' in mode_compact
+assert 'rc_wan_nvram_match_status(0,dns_auto_value,"0",&dns_auto_matches)' in mode_compact
 assert 'dns_names[WAN6_DNS_CONFIG_VALUE_COUNT]' in mode_compact
 assert "wan6_startup_snapshot_read_value(" in mode_compact
 assert mode_compact.index('get_value(context,"ip6_service",&service_value)') < mode_compact.index("end_transaction(context)")
