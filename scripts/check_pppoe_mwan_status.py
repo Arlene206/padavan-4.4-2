@@ -287,7 +287,7 @@ require(
     and 'ip rule del fwmark "$mark" table "$table"' in route_cleanup
     and 'ip route flush table "$table"' in route_cleanup
     and "mwan_cleanup_policy_routes" in DETECT
-    and 'mwan_run ip route replace default via "$ppp_ip" dev "ppp$count" table "2${i}0"' in DETECT
+    and 'mwan_run_checked ip route replace default via "$ppp_ip" dev "ppp$count" table "$table"' in DETECT
     and "PPPoE-MWAN repeated WAN events replace rules and gateways idempotently: PASS" in DETECT_TEST
     and "PPPoE-MWAN peer-down removes the disconnected peer policy route: PASS" in DETECT_TEST,
     "PPPoE-MWAN WAN transitions must retire stale per-peer rules/tables and replace current gateways",
