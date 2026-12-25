@@ -1,3 +1,8 @@
+## 2026-12-25 — Restore mandatory end-of-session handoff checkpoint
+
+- Exact AI handoff run `51793456143` on `86316c36bee3f8e5c26406df84671260d7e32b10` failed because `SESSION_HANDOFF.md` lacked the mandatory end-of-session accuracy checkpoint required by `scripts/check_ai_handoff_docs.py`; its required current-state, active-task, verification-boundary and exact-first-action headings were also absent.
+- Restored the validator-required section structure and checkpoint language, and reconciled the handoff with the current source baseline `7669389c...`, modem regression PASS on `554cd938...`, Firewall Startup PASS on `7669389c...`, plus the still-pending XY-C1 and Wireless DBDC runs. This is a documentation/CI repair; the exact new-SHA AI contract must still confirm it.
+
 ## 2026-12-25 — Fail closed for wildcard listeners when AP/router mode is unknown
 
 - Found a boot-path security fail-open: `init_router()` uses `is_ap_mode = 1` as an AP-safe bridge fallback when `get_ap_mode_status()` fails, then skips WAN/firewall setup. The same fallback flag reached `firewall_startup_policy_protected_listeners_boot_allowed()`, whose unconditional AP exception enabled HTTPD, telnetd, SSHD and optional wildcard listeners despite an unverified mode/firewall state.
