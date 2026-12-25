@@ -219,7 +219,7 @@ jobs:
           assert "services_set_management_services_boot_start_allowed" in header
 
           start = services.index("start_services_once(int is_ap_mode")
-          stop = services.index("\\nint\\nstop_services", start)
+          stop = services.index("\nint\nstop_services", start)
           boot = services[start:stop]
           gate = "if (management_services_boot_start_allowed)"
           assert gate in boot
