@@ -263,7 +263,7 @@ optware_lifecycle_start_services "$service_dir"
 optware_lifecycle_stop_services "$service_dir"
 optware_lifecycle_run_service "$service_dir/K95aria2" start
 optware_lifecycle_run_service "$service_dir/K95transmission" stop
-for expected in inherited:start closed:start inherited:stop closed:stop s95-aria2:start s95-transmission:start k95-aria2:stop k95-transmission:stop k95-aria2:start k95-transmission:stop; do
+for expected in inherited:start closed:start inherited:stop closed:stop s95-aria2:start s95-transmission:start s95-transmission:stop s95-aria2:stop k95-aria2:start k95-transmission:stop; do
 	grep -Fqx "$expected" "$TEST_OPTWARE_SERVICE_CALLS" || {
 		echo "Optware service fd handoff regression missed [$expected]" >&2
 		exit 1
