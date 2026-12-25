@@ -1,3 +1,10 @@
+## 2026-12-25 — Make wireless workflow extractor skip forward declarations
+
+- Base SHA: `847c2988ac7b7fa790792d51cc3e89879a637d60`. The workflow extractor change in `847c2988ac7b7fa790792d51cc3e89879a637d60` replaced `rindex()` with `index()`, but exact-head run `51825545378` still failed at assertion line 37. The first occurrence of `wireless_nvram_get_int_status(const char *name, int *value)` in `net_wifi.c` is a forward declaration at line 44, not its definition; the parser then consumed an unrelated later brace block and returned the wrong body.
+- Reworked the inline `function_body()` helper to scan successive matches, skip any match whose next syntax is terminated by a semicolon before an opening brace (prototype/call), and parse the first actual function body. This supports both later call sites and earlier forward declarations.
+- Ran a source-backed smoke check of the same definition-selection algorithm against live `net_wifi.c` and `wireless_radio_policy.h`: scalar getter, transaction snapshot getter and mode resolver all resolve the intended bodies and required assertions. This is not a CI or C compiler result; exact-head `wireless-radio-state.yml` must validate the correction.
+- WDS marker regression `51825281738` on SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04` passed. The WDS snapshot source remains unchanged; only the workflow parser is being corrected here. No physical-router L4 test has been performed.
+
 ## 2026-12-25 — Fix wireless selector workflow extractor after WDS snapshot
 
 - Exact-head `Wireless radio state regression` run `51825281710` failed at its first inline source-contract step on SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`. The shared Python helper used `text.rindex(signature)`; the newly added WDS snapshot helper contains a later call to `wireless_radio_mode_x_resolve()`, so the checker selected the call rather than the function definition and failed its output-reset assertion.

@@ -94,18 +94,30 @@ jobs:
           tests = (rc / "tests/wireless_radio_policy.c").read_text()
 
           def function_body(text, signature):
-              # Later call sites may reuse a helper name; select its definition.
-              start = text.index(signature)
-              brace = text.index("{", start)
-              depth = 0
-              for pos in range(brace, len(text)):
-                  if text[pos] == "{":
-                      depth += 1
-                  elif text[pos] == "}":
-                      depth -= 1
-                      if depth == 0:
-                          return text[brace + 1:pos]
-              raise AssertionError("unterminated function: " + signature)
+              # Skip prototypes and call expressions; only parse a definition.
+              start = 0
+              while True:
+                  start = text.find(signature, start)
+                  if start < 0:
+                      raise AssertionError("missing function definition: " + signature)
+                  candidate_end = start + len(signature)
+                  brace = text.find("{", candidate_end)
+                  search_end = brace if brace >= 0 else len(text)
+                  semicolon = text.find(";", candidate_end, search_end)
+                  if semicolon >= 0:
+                      start = candidate_end
+                      continue
+                  if brace < 0:
+                      raise AssertionError("missing function body: " + signature)
+                  depth = 0
+                  for pos in range(brace, len(text)):
+                      if text[pos] == "{":
+                          depth += 1
+                      elif text[pos] == "}":
+                          depth -= 1
+                          if depth == 0:
+                              return text[brace + 1:pos]
+                  raise AssertionError("unterminated function: " + signature)
 
           assert "mode >= 0 && mode <= 4" in policy
           mode_resolver = function_body(policy, "wireless_radio_mode_x_resolve(")

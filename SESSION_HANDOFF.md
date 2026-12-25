@@ -7,17 +7,18 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; WDS production/source-test snapshot baseline is `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`. The current follow-up atomically corrects one stale wireless-radio-state workflow source extractor and refreshes this handoff/log; inspect live `main` HEAD for the containing commit SHA.
+- Active branch: `main`; WDS production/source-test snapshot baseline is `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`. The current follow-up hardens the wireless-radio-state workflow source extractor against both later call sites and earlier prototypes; it is committed as a complete-tree atomic slice.
 - Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
 - Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit without drift evidence.
 - Main-only complete-tree atomic commits, expected-SHA non-force updates.
 
 ## Active task
 
-- The WDS startup selector snapshot fix is committed on source SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`. Its dedicated `wireless-restart-marker.yml` exact-head run `51825281738` passed, including the GNU89 policy regression and the WDS/APCLI source checker.
-- Exact-head `Wireless radio state regression` run `51825281710` failed only in its first inline Python source-contract step. The workflow's shared `function_body()` helper used `text.rindex(signature)`; the new WDS snapshot resolver calls `wireless_radio_mode_x_resolve()` after its definition, so the checker selected that call rather than the production function definition. The actual production resolver still resets `*resolved_mode` and validates the selector correctly.
-- This follow-up changes the workflow extractor to use the first function occurrence (`text.index`) and documents why. It does not change firmware behavior. The exact-head workflow must be rerun on the resulting main commit; inspect any later failures rather than assuming this fixes the entire suite.
-- No local checkout/compiler is available. The corrected first-definition extraction was checked against the live policy header in-session; no local C compile or full workflow execution is claimed.
+- WDS startup selector snapshot source is committed in `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; its exact-head marker regression `51825281738` passed the GNU89 policy binary and WDS/APCLI source checker.
+- The first exact-head wireless radio-state run `51825281710` exposed the existing inline source parser's `rindex()` call-site selection bug. Follow-up `847c2988ac7b7fa790792d51cc3e89879a637d60` changed to `index()`, but its exact-head run `51825545378` then exposed the opposite edge: the first scalar-getter match is a forward declaration, not the function definition (assertion line 37).
+- This slice makes the workflow helper skip prototypes/calls (semicolon before brace) and parse the actual definition. A source-backed smoke check was executed against the live scalar getter, transaction getter, and range resolver; it is not a replacement for the exact-head workflow.
+- Next action: verify the new SHA's `wireless-radio-state.yml` and any triggered checks; fix any remaining real assertion/compile failure. Avoid changing production WDS logic for this checker-only regression.
+
 
 ## Completed source slice
 
@@ -28,17 +29,19 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- WDS source snapshot SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`: `wireless-restart-marker.yml` run `51825281738` PASS; 802.1x event-loop/RADIUS `51825281722` PASS; Process lifecycle inventory `51825281778` PASS. HTTPD `51825281717`, AP/router consumers `51825281691`, MiniUPnP descriptor/text/UDP/NFQUEUE/parser suites `51825281850`, `51825281732`, `51825281787`, `51825281774`, `51825281712`, `51825281716`, watchdog `51825281744`, and iNIC `51825281728` also report SUCCESS on this exact SHA.
-- `Wireless radio state regression` run `51825281710` FAILED on the same SHA at step 3, `Verify wireless mode selectors reject values outside 0 through 4`, Python assertion line 23. Logs show the stale `rindex` extractor chose the later WDS resolver call; the C implementation is compliant. This commit fixes that workflow checker only; its replacement run remains to be verified.
-- Still IN_PROGRESS at last exact-head inspection: Process lifecycle fail-closed `51825281730`, NVRAM transaction audit `51825281756`, DBDC production cross-build `51825281672` (both JCG-836PRO / MT7615 and JCG-Q10Pro / MT7915 jobs were building), XY-C1 firmware validation `51825281752`, and USB modem WDM/NDIS `51825281776`. PENDING jobs do not block independent work; no repeated polling is needed.
-- Parent source SHA `bea4d6e62c93229c59088164cd32b10273746f02` had XY-C1 Build/TRX/artifact PASS, but that L3 evidence does not transfer to WDS child SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04` or its descendants. L3 remains NOT VERIFIED until one exact production SHA completes Build, TRX verification and artifact upload.
-- Protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; no physical-router test, so L4 remains NOT VERIFIED.
+- WDS source SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`: `wireless-restart-marker.yml` `51825281738` PASS; the dedicated WDS snapshot GNU89 policy regression and WDS/APCLI checker passed.
+- SHA `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`: `wireless-radio-state.yml` `51825281710` failed because `rindex()` selected a later call site.
+- SHA `847c2988ac7b7fa790792d51cc3e89879a637d60`: `wireless-radio-state.yml` `51825545378` failed because switching to `index()` selected the earlier scalar-getter prototype at line 44 rather than its definition; failing assertion is line 37 checking the `wl_mode_x` case. This slice corrects the parser to skip semicolon-terminated declarations/calls.
+- At last poll on `847c2988...`, XY-C1 `51825545346`, MiniUPnP UDP `51825545275`, AI handoff `51825545363`, 802.1x `51825545325`, MiniUPnP NFQUEUE `51825545343`, MiniUPnP text input `51825545306`, and HTTPD `51825545355` were IN_PROGRESS; MiniUPnP config parser `51825545326`, descriptor `51825545305`, workflow size guard `51825545366`, and M-SEARCH `51825545298` PASS.
+- Parent `bea4d6e62c93229c59088164cd32b10273746f02` had XY-C1 Build/TRX/artifact PASS only for itself. L3 is not inherited by later SHA; physical-router L4 remains NOT VERIFIED. Protected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` HEAD and inspect its exact `push` run for `Wireless radio state regression`. Confirm the first mode-selector source contract passes with the definition-based extractor, then check the remaining job steps and compile/run regressions; repair any real follow-on failure.
-2. Inspect any failed exact-head Actions for the same new SHA. The prior WDS marker regression `51825281738` already passed on `49d1dcd7d0ec14871f089049c9a1bb98f1618c04`; pending DBDC, XY-C1, NVRAM, Process and modem runs are recorded above and must not be treated as completed.
-3. Continue the next distinct P1 network/wireless/router-state item in `REFACTOR_ROADMAP.md` while relevant checks are pending. Avoid reopening the completed WDS snapshot or DBDC authenticator rollback slices. Physical-router L4 remains NOT VERIFIED; never modify the protected backup.
+1. Fetch live `main` and inspect its exact-head `wireless-radio-state.yml` run. Confirm the helper skipped the scalar getter prototype and the mode-range, scalar-getter, snapshot-getter and iNIC contracts all pass; triage any failure from the job log.
+2. Inspect all other exact-head Actions returned for this SHA, particularly XY-C1. L3 requires Build, TRX verification and artifact upload all PASS on this one SHA; do not carry forward parent evidence.
+3. Continue a distinct P1 source task from `REFACTOR_ROADMAP.md` while unrelated jobs are pending. Do not repeat repository startup audit or modify the protected backup. Physical-router L4 remains NOT VERIFIED.
+
 
 ## Stop conditions
 
