@@ -596,6 +596,7 @@ wireless_apcli_start_fail(const char *ifname, int bridge_managed,
 	return cleanup_status;
 }
 
+#if BOARD_HAS_5G_RADIO || !defined(USE_RT3352_MII)
 static int
 wireless_bridge_attach_rollback_down(void *context, const char *ifname)
 {
@@ -620,6 +621,7 @@ wireless_bridge_start_failure_rollback(const char *ifname, int attach_status)
 		errno = saved_errno;
 	return attach_status;
 }
+#endif /* BOARD_HAS_5G_RADIO || !defined(USE_RT3352_MII) */
 
 static int
 wireless_bridge_membership_record(int *all_started, const char *ifname, int is_add)

@@ -2586,6 +2586,13 @@ jobs:
               source, "wireless_bridge_attach_rollback_down(void *context, const char *ifname)"
           )
           assert "wireless_stop_interface(ifname,ifname)" in "".join(rollback_down.split())
+          rollback_guard = "#if BOARD_HAS_5G_RADIO || !defined(USE_RT3352_MII)"
+          assert rollback_guard in source
+          rollback_guard_pos = source.index(rollback_guard)
+          rollback_guard_end = source.index("#endif /* BOARD_HAS_5G_RADIO || !defined(USE_RT3352_MII) */", rollback_guard_pos)
+          membership_helper_pos = source.index("static int\nwireless_bridge_membership_record(", rollback_guard_end)
+          assert rollback_guard_pos < rollback_guard_end < membership_helper_pos
+          assert "wireless_bridge_start_failure_rollback" in source[rollback_guard_pos:rollback_guard_end]
           rollback_policy = function_body(
               radio_policy, "wireless_radio_bridge_attach_failure_rollback("
           )
