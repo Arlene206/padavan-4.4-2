@@ -2694,6 +2694,29 @@ test_internet_loss_action_propagates_nvram_read_errors(void)
 	assert(rc_wan_internet_loss_action_status(0, 1, NULL) == EINVAL);
 }
 static void
+test_pppoe_manual_mode_accepts_only_supported_values(void)
+{
+	int mode = 77;
+
+	assert(rc_wan_nvram_pppoe_manual_mode_status(0, 0, &mode) == 0);
+	assert(mode == 0);
+	assert(rc_wan_nvram_pppoe_manual_mode_status(0, 1, &mode) == 0);
+	assert(mode == 1);
+	assert(rc_wan_nvram_pppoe_manual_mode_status(0, 2, &mode) == 0);
+	assert(mode == 2);
+
+	mode = 77;
+	assert(rc_wan_nvram_pppoe_manual_mode_status(0, -1, &mode) == EINVAL);
+	assert(mode == 77);
+	assert(rc_wan_nvram_pppoe_manual_mode_status(0, 3, &mode) == EINVAL);
+	assert(mode == 77);
+	assert(rc_wan_nvram_pppoe_manual_mode_status(EACCES, 1, &mode) == EACCES);
+	assert(mode == 77);
+	assert(rc_wan_nvram_pppoe_manual_mode_status(0, 1, NULL) == EINVAL);
+}
+
+
+static void
 test_vpn_dns_policy_accepts_only_documented_modes(void)
 {
 	int mode = 77;
@@ -3150,6 +3173,7 @@ test_ppp_password_stage_failure_rolls_back_username(void)
 int
 main(void)
 {
+	test_pppoe_manual_mode_accepts_only_supported_values();
 	test_vpn_dns_policy_accepts_only_documented_modes();
 	test_vpnc_dns_policy_and_servers_share_one_transaction();
 	test_vpnc_dns_snapshot_backend_errors_clear_policy_and_servers();

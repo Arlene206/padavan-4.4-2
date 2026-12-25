@@ -125,6 +125,27 @@ rc_wan_nvram_vpn_dns_mode_status(int read_status, int configured_mode,
 }
 
 
+/*
+ * PPPoE physical-interface setup has three documented selector states:
+ * 0 leaves the WAN underlay automatic, 1 configures a static MAN endpoint,
+ * and 2 uses the ZCIP MAN path. Do not treat unknown NVRAM values as mode 0.
+ */
+static inline int
+rc_wan_nvram_pppoe_manual_mode_status(int read_status, int configured_mode,
+                                      int *effective_mode)
+{
+	if (!effective_mode)
+		return EINVAL;
+	if (read_status != 0)
+		return read_status;
+	if (configured_mode < 0 || configured_mode > 2)
+		return EINVAL;
+
+	*effective_mode = configured_mode;
+	return 0;
+}
+
+
 static inline int
 rc_wan_nvram_parse_int_snapshot(const char *const *texts,
 				unsigned int count, int *values)

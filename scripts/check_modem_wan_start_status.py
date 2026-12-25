@@ -528,6 +528,14 @@ for marker in ("wanx_err", "wanx_route_err", "wanx_mtu_err",
     )
 
 
+pppoe_manual_mode_call = (
+    "if (nvram_status == 0 && i_pppoe) "
+    "nvram_status = rc_wan_nvram_pppoe_manual_mode_status("
+    "nvram_status, i_pppoe_man, &i_pppoe_man);"
+)
+assert "rc_wan_nvram_pppoe_manual_mode_status" in WAN_NVRAM_POLICY_SOURCE
+assert "test_pppoe_manual_mode_accepts_only_supported_values" in WAN_NVRAM_POLICY_TEST
+
 wan_start = compact(body(WAN_SOURCE, "start_wan(void)"))
 assert "modem_start_status" not in wan_start
 assert "return wan_start_status;" in wan_start
@@ -611,6 +619,10 @@ assert "return 0;" in wait_ppp[wait_ppp.index(ping_command):]
 ppp_branch_start = wan_start.index("char *proto_desc, *ppp_ifname = IFNAME_PPP;")
 ipoe_branch_start = wan_start.index("else if (wan_proto == IPV4_WAN_PROTO_IPOE_DHCP", ppp_branch_start)
 ppp_branch = wan_start[ppp_branch_start:ipoe_branch_start]
+assert ppppoe_manual_mode_call.replace(" ", "") in ppp_branch
+assert ppp_branch.index(pppoe_manual_mode_call.replace(" ", "")) < ppp_branch.index(
+    "vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);"
+), "invalid PPPoE manual mode must be rejected before PPP underlay setup"
 for operation in (
     "vlan_result = check_upnp_wanif_changed(ppp_ifname);",
     "vlan_result = launch_wan_pppd(unit, wan_proto);",
@@ -628,6 +640,10 @@ usb_ras_end = wan_start.index(
     usb_ras_start,
 )
 usb_ras_branch = wan_start[usb_ras_start:usb_ras_end]
+assert ppppoe_manual_mode_call.replace(" ", "") in usb_ras_branch
+assert usb_ras_branch.index(pppoe_manual_mode_call.replace(" ", "")) < usb_ras_branch.index(
+    "vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);"
+), "invalid PPPoE manual mode must be rejected before USB RAS underlay setup"
 usb_wanx_error = usb_ras_branch.index("if (wanx_status != 0)")
 usb_wanx_abort = usb_ras_branch.index(
     "if (modem_wan_start_ppp_physical_failure_is_fatal(i_pppoe, wanx_status))", usb_wanx_error

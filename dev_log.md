@@ -1,3 +1,9 @@
+## 2026-12-25 — Reject unsupported PPPoE manual-mode selectors
+
+- Found a caller-backed WAN startup defect in both regular PPP and USB RAS setup: `pppoe_man` was read as an arbitrary integer, but only modes 0, 1 and 2 are implemented. For PPPoE values outside that set, both branches skipped `launch_wanx()` while continuing toward PPP/RAS launch and could report a successful physical-underlay stage.
+- Added strict selector validation before AP-client wait and any PPP/RAS launch. Invalid values now enter the existing error path, record the WAN startup failure and restore the WAN interface/firewall state. PPTP/L2TP retain their existing compatibility behavior because this selector does not control their underlay.
+- Added GNU89-compatible policy tests for all accepted values, negative/too-large values, read errors and invalid output pointers. Extended the WAN source checker to require validation in both regular PPP and USB RAS call paths. Exact-SHA Actions validation is pending.
+
 ## 2026-12-25 — Align PID 1 emergency checker with shared fallback scheduler
 
 - Exact-head PID 1 emergency shutdown run `51811897931` on `effa8ffbcab392be1ed84241cad5d02e0f7d6a7c` compiled and ran the PID 1 signal-policy regression successfully, then failed in the source checker because it still expected `init_schedule_alarm_earliest()` to call the fallback-recording helper directly. That responsibility was intentionally factored into the shared policy helper in the same change.
