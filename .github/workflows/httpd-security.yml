@@ -2293,7 +2293,14 @@ jobs:
           assert "update_resolvconf(" not in net_wan6
           assert 'refresh_resolvconf_nonfatal("DHCPv6 DNS update", 0);' in net_wan6
           assert "update_resolvconf(" not in vpn_client
-          assert 'refresh_resolvconf_nonfatal("VPN client DNS removal", 0);' in vpn_client
+          vpn_dns_restore = function_body(vpn_client, "restore_dns_from_vpnc(void)")
+          assert "refresh_status = refresh_resolvconf_nonfatal(" in vpn_dns_restore
+          assert '"VPN client DNS removal", 0);' in vpn_dns_restore
+          assert "status = route_status_accumulate(status, refresh_status);" in vpn_dns_restore
+          assert "domain_status = vpn_client_nvram_clear_domain_snapshot(" in vpn_dns_restore
+          assert "status = route_status_accumulate(status, domain_status);" in vpn_dns_restore
+          assert vpn_dns_restore.index("status = route_status_accumulate(status, refresh_status);") < vpn_dns_restore.index("domain_status = vpn_client_nvram_clear_domain_snapshot(")
+          assert 'refresh_resolvconf_nonfatal("VPN client DNS removal", 0);' not in vpn_dns_restore
           assert 'refresh_resolvconf_nonfatal("VPN client DNS update", 0);' in vpn_client
           assert "update_resolvconf(" not in net6
           assert 'refresh_resolvconf_nonfatal_no_notify("IPv6 disabled", 0);' in net6
