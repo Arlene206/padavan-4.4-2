@@ -733,9 +733,40 @@ print("IPv6 service-type checked-read source contract: PASS")
 
 
 # Reset publishes address, 6rd and DNS settings from a single NVRAM snapshot.
-reset_runtime = function_body(wan6, "int reset_wan6_vars_status(void)")
+from pathlib import Path
+
+def extract_braced_function(source, signature):
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    for position in range(opening, len(source)):
+        if source[position] == "{":
+            depth += 1
+        elif source[position] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:position]
+    raise AssertionError("unterminated function: " + signature)
+
+repo_root = Path(__file__).resolve().parents[1]
+wan6_source = (repo_root / "trunk/user/rc/src/net_wan6.c").read_text()
+wan6_reset_policy = (repo_root / "trunk/user/rc/src/wan6_dns_policy.h").read_text()
+reset_runtime = extract_braced_function(
+    wan6_source, "int reset_wan6_vars_status(void)"
+)
+runtime_reset = extract_braced_function(
+    wan6_reset_policy, "wan6_runtime_reset_snapshot_read_with("
+)
 assert "wan6_runtime_reset_snapshot_read_with(" in reset_runtime
 assert "is_wan_addr6_static_status(" not in reset_runtime
 assert "rc_wan_nvram_copy_snapshot(" not in reset_runtime
 assert "build_dns6_value(" not in reset_runtime
+for setting in (
+    "ip6_service", "ip6_6rd_dhcp", "ip6_dns_auto",
+    "ip6_wan_addr", "ip6_wan_size", "ip6_wan_gate",
+    "ip6_6rd_relay", "ip6_6rd_size",
+    "ip6_dns1", "ip6_dns2", "ip6_dns3",
+):
+    assert '"' + setting + '"' in runtime_reset, setting
+assert runtime_reset.index("begin_transaction(context)") < runtime_reset.index("end_transaction(context)")
 
