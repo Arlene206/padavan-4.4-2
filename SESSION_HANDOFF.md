@@ -43,11 +43,12 @@ Mandatory handoff checkpoint: Every session MUST inspect the live repository sta
 
 ## 2026-12-24 session checkpoint — Optware daemon lifecycle
 
-本节记录本轮新工作，作为下一对话的首个恢复点。不要重做已完成的启动审计；先读取本节并直接继续第一项任务。
+本节是下一次对话的直接恢复点。启动协议已经执行；不要重复审计 main/backup 或重做已完成的工作。先刷新 main HEAD 和本节记录的 Actions，再继续第一项任务。
 
-- 本节提交前 main: `61e3d4de8364400245512593462deea5589037e7`
-- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`（本轮未改动）
-- 最近主线提交：
+- 本节提交前 main：`bfcdc60de43c1bf9fecc4c9145c3757c8bd7cf32`
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`（未修改）
+- 最近提交：
+- `bfcdc60de43c` docs: refresh Optware lifecycle handoff
 - `61e3d4de8364` test(optware): assert descriptor close on daemon exec
 - `51fc1f65c07e` test(optware): inspect the current shell fd table
 - `b6b432470537` test(daemons): align lifecycle contracts and lock fixtures
@@ -55,24 +56,25 @@ Mandatory handoff checkpoint: Every session MUST inspect the live repository sta
 - `277c70585886` test(optware): align daemon lifecycle source contracts
 - `ef7a401c5f04` test(storage): exclude daemon argument validation from sourced fixtures
 - `31a4c4911e98` fix(optware): pass lifecycle lock to managed S/K daemon hooks
-- `f54cc41577f5` fix(optware): inspect inherited descriptors in current shell
 
-### 本轮实现
-- 为 `aria.sh` 与 `transmission.sh` 的 start/stop/reload/restart/status 统一接入 `/tmp/optware-lifecycle.lock`；直接调用使用非阻塞锁，冲突/锁不可用返回 UNKNOWN（2），避免 storage.lock 与 lifecycle lock 反向等待。
-- 受管的 `S??aria2`、`S??transmission`、`K95aria2`、`K95transmission` hook 可继承父 hook 的 fd 9；未标记且不在白名单内的 hook 仍关闭 fd 9。
-- daemon 启动命令关闭继承的 fd 9，避免常驻进程意外持有生命周期锁；restart 路径捕获 stop 状态，确保退出前释放锁。
-- 扩展 `optware_lifecycle_lock.sh` 回归测试，覆盖直接服务锁、继承锁所有权、S95/K95 hook 转发、普通 hook fd 关闭及锁竞争快速失败；修正普通 hook 的 /proc fd 检查路径。
-- Aria2/Transmission 静态检查和 Actions workflow 已加入共享 helper/test 的验证；push 与 pull_request 都应追踪 helper 和 regression test。
+### 本轮已实施
+- 修复 MiniUPnP 重启顺序：在停止运行中的守护进程之前，先检查启用配置、进程清单、完整 LAN 身份以及实时接口/地址；增加 preflight policy 和 C 回归测试。
+- 修复 IPTV/IGMP/UDPXY/XUPNPD 重启顺序：先确认新 bridge/config readiness，再停止旧代理；增加回调策略及回归测试。
+- Aria2 和 Transmission 的 start/stop/reload/restart/status 已接入共享 `/tmp/optware-lifecycle.lock`。直接调用非阻塞获取锁；竞争/锁不可用以 UNKNOWN（2）返回，不等待，避免和 storage.lock 形成反向死锁。
+- daemon 长驻子进程通过 `9>&-` 关闭继承的 fd 9；restart 不再在 stop 失败时直接 exit，而是记录状态并统一释放生命周期锁。
+- Optware hook runner 仅将 fd 9 传给显式标记的 hook 及受管的 `S??aria2`、`S??transmission`、`K95aria2`、`K95transmission`；其他 hook 仍关闭 fd 9。
+- 扩展 `optware_lifecycle_lock.sh` 测试：直接 service lock、父锁继承/所有权、S95/K95 hook、普通 hook fd 隔离和竞争快速失败。修正了此前错误的 `/proc/$/fd/9` 测试路径。
+- 新增/更新 Aria2、Transmission 静态 checker 与 Actions workflow，挂接共享 lock helper 和 shell regression。
 
-### 当前 HEAD 的 Actions 状态（只针对上述提交前 SHA）
-- No push Actions run was returned for this exact main SHA.
+### 当前 main SHA 的相关 Actions
+- 当前 main SHA 没有返回 push Actions run；不把祖先 SHA 的结果算作当前验证。
 
 ### 验证边界
-本轮没有在目标路由器上执行实际 daemon start/stop 或存储热拔；任何未出现在上述当前 SHA Actions 结果中的测试均不得标记为 PASS。祖先提交的 USB/UPnP/IPTV PASS 不代表当前 HEAD 已 PASS。
+尚未在真实 Padavan 路由器上执行实际 daemon start/stop、mount/unmount 或热拔压力测试。没有出现在本节当前 SHA Actions 结果中的测试，不得记为 PASS。祖先 commit 上的成功结果不等于当前 main 已验证。
 
-### 下一项任务（从这里直接开始）
-1. 查询当前 main 的最新 SHA 和该 SHA 的 Aria2 / Transmission Actions；遇到失败先读 job log，修复精确失败的 checker 或 shell 回归，不要重做已完成的 branch 启动审计。
-2. 在实际 Aria2/Transmission controller 上补充隔离式 shell 回归（fake PATH / 临时锁文件），验证 lock contention 返回 2、stop failure 后 fd 9 被释放、daemon 子进程不继承 fd 9；现有静态 checker 不能替代行为测试。
-3. 独立核查 storage lifecycle 的锁顺序与 S/K hook 调用链；确认 `optware_lifecycle_run_service` 只向受管 hook 传递锁描述符，且 `aria.sh` / `transmission.sh` 不会因嵌套调用错误释放父锁。
+### 下一任务
+1. 先读取当前 main SHA 上 Aria2 / Transmission 两条 Actions 的实际 job/log；优先修复当前 SHA 的失败。重点检查 checker 是否定位到真实的 `start-stop-daemon` 命令（不能从前面的 file-ops wrapper 开始切片），以及 Transmission status 分支断言是否匹配新的锁保护 dispatcher。
+2. 给两个真实 controller 加隔离式 shell 行为测试（fake PATH、临时锁文件）：争锁时返回 2；stop 失败后释放自身 fd 9；daemon 子进程不会继承 fd 9；继承父锁的 S/K hook 不会错误释放父锁。静态字符串断言不能代替这些行为测试。
+3. 复核 Optware storage lifecycle 锁顺序与所有 `S??aria2` / `S??transmission` / `K95aria2` / `K95transmission` 调用链，确认没有其他直接调用绕过同一锁或把 fd 9 泄漏给长驻进程。
 
-交接结束。下一位开发者应先刷新 HEAD 和 Actions，再从上面第一项继续。
+交接结束。下一位开发者从第 1 项开始，不要重新启动项目审计。
