@@ -136,20 +136,21 @@ No product C source changed in this checker-only commit.
 
 ## Exact first action for the next GPT
 
-1. Start from the current live `main` HEAD. This handoff checkpoint is a docs-only descendant of source commit `4a26b258f6b70cb22a84b03d79ee01ef42690347`; do not repeat the static-route teardown investigation or redo its completed regression checks.
-2. Continue independent P1 network/router-state work, prioritizing the existing route-table recognition and multi-WAN cleanup path. Select a distinct caller-backed defect and add a focused regression before changing code.
-3. On each new logical change, create one complete tree/commit and update main only with `force=false` plus the expected current SHA. Check Actions for that exact SHA; while runs are pending, continue independent work.
+1. Start from the current live `main` HEAD. The source fixes below are complete; do not repeat the static-route teardown, PPPoE-MWAN UI duplicate-IP, or static peer-index investigations.
+2. Continue P1 network/router-state work on a new independent slice. Prioritize caller-backed DHCP/WAN route ownership and multi-WAN route-table cleanup; inspect actual `ip rule show` / route lifecycle inputs before changing code, then add a regression for any confirmed mismatch.
+3. Preserve one complete tree/commit per logical change. Move `main` only via `force=false` with the expected current SHA, then inspect Actions for that exact SHA. Treat host-only CI separately from target firmware/TRX validation.
 
 ## Latest continuation checkpoint — 2026-12-25
 
-- Source-code commit immediately before this handoff-only checkpoint: `4a26b258f6b70cb22a84b03d79ee01ef42690347`; the current `main` HEAD is its docs-only descendant carrying this updated handoff. No further source files changed in the documentation checkpoint.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; no backup ref was written.
-- Fixed static IPv4 route teardown in `trunk/user/rc/src/net.c`: `control_static_routes()` now normalizes `route_del()` results through the existing `route_status_idempotent_delete()`, so an already-absent route (`ESRCH`) is a successful cleanup while real errors remain visible.
-- Added `scripts/check_static_route_delete_idempotence.py` and wired it into both push and pull-request path filters and the `wan-route-status` workflow. The checker verifies the caller integration and the existing policy tests for `ESRCH` success and `EIO` preservation.
-- Exact-main Actions: `WAN route operation status regression` run `51759994262` completed SUCCESS; its source-contract step, route-status C regression, and static-route input C regression all passed. `HTTPD Authentication and Security Regression` run `51759994277` also completed SUCCESS.
-- Local focused contract-check fixture and its negative control both passed. The full repository C tests were executed by the exact-SHA GitHub Actions run above, not by a local firmware build.
-- No target MIPS firmware build/TRX/artifact verification was performed for this change. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Source-code baseline for this checkpoint: `3e9cc2e2b5508e6b9576c8b7cf28a95c48936cf6`. The live `main` HEAD immediately before this documentation-only update was exactly that SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`; no backup ref was written.
+- Static IPv4 route teardown fix: `trunk/user/rc/src/net.c` now normalizes `route_del()` through `route_status_idempotent_delete()`. An already-absent route (`ESRCH`) is treated as successful cleanup, while real errors remain visible. Integration checker: `scripts/check_static_route_delete_idempotence.py`. Exact-SHA WAN route workflow run `51759994262` PASS; HTTPD regression run `51759994277` PASS.
+- PPPoE-MWAN WebUI duplicate-IP validation: fixed `Advanced_WAN_Content.asp` from `pppoemwan_ip_x_0.value.value` to `pppoemwan_ip_x_0.value`. Extended `scripts/check_static_route_ui.py` to inspect the actual WAN page and updated `.github/workflows/static-route-ui.yml` push/PR filters so WAN page changes trigger the regression. Exact-SHA runs on `e0654336073f534f8c92e5821d2c0a9593ce827b`: WebUI regression `51760912990` PASS, handoff contract `51760912981` PASS, workflow-size guard `51760912976` PASS.
+- PPPoE-MWAN static peer-index fix: in `trunk/user/pppoe/detect.sh`, canonicalize the configured peer index before using it in fwmark generation and require it to be within `1..PPP_COUNT`. This prevents `02` from producing fwmark `202` instead of the generated peer mark `22`, and rejects index `0` or an unconfigured peer instead of silently creating an unmatched policy mark. Regression coverage in `trunk/user/pppoe/tests/detect_status.sh` checks normalized `02`, zero rejection, and out-of-range rejection while preserving the old policy; `scripts/check_pppoe_mwan_status.py` enforces the caller contract.
+- Latest exact-SHA Actions for `3e9cc2e2b5508e6b9576c8b7cf28a95c48936cf6`: WAN route regression run `51761612935` PASS; WAN DHCP callback regression run `51761613027` PASS; process lifecycle inventory run `51761613031` PASS. XY-C1 firmware validation run `51761612937` completed SUCCESS with all 62 steps successful/skipped as designed, but its production-input detector reported no firmware production inputs changed; `Build XY-C1`, `Verify TRX output`, and artifact upload were SKIPPED, and no workflow artifact was produced. Therefore this is host-only validation, not a target firmware build.
+- Earlier first attempt at the static peer-index regression (`cf4358002824ff7042d0b2b3a1ccd78e501c55af`) exposed a malformed test grep command; the corrected full test file is in `3e9cc2e2b5508e6b9576c8b7cf28a95c48936cf6`. The current exact-SHA WAN route and WAN DHCP workflows both pass. Do not reuse the intermediate broken test state.
+- Physical-router L4 validation remains NOT VERIFIED. No claims of an on-device router test.
 
 ## Mandatory handoff checkpoint
 
-Before ending, inspect live main and exact-head Actions for the newest commit, and preserve the frozen backup. Update this file only when resumable facts or the next action change; do not create no-op documentation commits.
+Before ending, inspect live `main`, exact-head Actions, and the frozen backup. Update this file only when resumable facts or the next action change; do not create no-op documentation commits.
