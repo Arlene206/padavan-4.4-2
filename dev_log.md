@@ -1,3 +1,9 @@
+## 2026-12-25 — Correct the Rogers COMGT failure label
+
+- Exact-head COMGT run `51790582646` on `5a6e2d30d624dce41a668d3b4ab40f2183b6464a` compiled and passed the previous COMGT suites; the six-script pseudo-modem test exercised valid Generic/EVDO/TD/Verizon/Rogers dials, then failed on the malicious Rogers number with `Label "dialerror" not found`.
+- The Rogers script's existing failure label was written `dialerror:` instead of COMGT's required `:dialerror`; invalid numbers therefore produced a parser/runtime error instead of reaching its ATH failure path. Corrected the production label and tightened the source contract to require colon-prefixed syntax.
+- PTY raw-mode fix is otherwise working: this run advanced past the earlier echo-loop failure. Re-run exact-head COMGT to confirm Rogers invalid input and the final T0 cases now pass.
+
 ## 2026-12-25 — Disable PTY echo in the COMGT pseudo-modem fixture
 
 - The verbose exact-head trace on `344da3b5bc5763f008a12ddbfc8a1627faa3c397` showed COMGT opening the PTY and sending the expected ATZ, APN and dial commands. The test harness was feeding terminal-echoed modem replies back into its command parser, causing an echo/reply loop; this explains the prior timeout.

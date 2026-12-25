@@ -35,7 +35,7 @@ if c<a goto dcheck
  print "CONNECTED\n"
  exit 0
 
-dialerror:
+:dialerror
  print "Dial number is wrong!\n"
  send "ATH^m"
  exit 1

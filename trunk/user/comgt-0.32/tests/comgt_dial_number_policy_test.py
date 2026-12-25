@@ -84,7 +84,7 @@ def check_source_contracts() -> None:
         require(sum(line.startswith('send "ATD') for line in lines) == 1,
                 f"{filename}: unexpected additional dynamic ATD command")
         if error_label == "dialerror":
-            require(re.search(r"(?m)^dialerror:\s*$", source) is not None,
+            require(re.search(r"(?m)^:dialerror\s*$", source) is not None,
                     f"{filename}: expected dialerror failure path")
         else:
             require(re.search(r"(?m)^:error\s*$", source) is not None,
