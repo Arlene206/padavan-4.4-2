@@ -11,11 +11,26 @@
 #include <unistd.h>
 #include "dnsmasq_domain_policy.h"
 #include "dnsmasq_safe_read.h"
+#include "rc_io_retry_policy.h"
 
 /* Test builds may inject EINTR; production uses the system fsync directly. */
 #ifndef DNSMASQ_FILE_FSYNC
 #define DNSMASQ_FILE_FSYNC(fd) fsync(fd)
 #endif
+
+/* Stop a repeated signal storm from trapping config publication in fsync(). */
+static inline int
+dnsmasq_file_fsync_with_retry(int fd)
+{
+	unsigned int interruptions = 0;
+	int status;
+
+	do {
+		errno = 0;
+		status = DNSMASQ_FILE_FSYNC(fd);
+	} while (status != 0 && rc_io_retry_on_eintr(errno, &interruptions));
+	return status;
+}
 #ifndef DNSMASQ_FILE_BACKUP_MKSTEMP
 #define DNSMASQ_FILE_BACKUP_MKSTEMP(path) mkstemp(path)
 #endif
@@ -50,6 +65,7 @@ static inline int
 dnsmasq_file_discard_with_unlink(char *path, dnsmasq_file_unlink_fn unlink_fn)
 {
 	int status, saved_errno;
+	unsigned int interruptions = 0;
 
 	if (!path || !path[0])
 		return 0;
@@ -60,7 +76,7 @@ dnsmasq_file_discard_with_unlink(char *path, dnsmasq_file_unlink_fn unlink_fn)
 	do {
 		errno = 0;
 		status = unlink_fn(path);
-	} while (status != 0 && errno == EINTR);
+	} while (status != 0 && rc_io_retry_on_eintr(errno, &interruptions));
 	if (status == 0) {
 		path[0] = '\0';
 		return 0;
@@ -146,10 +162,7 @@ dnsmasq_file_sync_directory(const char *directory)
 	fd = open(directory, flags);
 	if (fd < 0)
 		return -1;
-	do {
-		errno = 0;
-		sync_status = DNSMASQ_FILE_FSYNC(fd);
-	} while (sync_status != 0 && errno == EINTR);
+	sync_status = dnsmasq_file_fsync_with_retry(fd);
 	if (sync_status != 0) {
 		saved_errno = errno ? errno : EIO;
 		close(fd);
@@ -229,10 +242,7 @@ dnsmasq_file_publish_internal(FILE *fp, char *path,
 	}
 	/* Flush data and the selected mode before the atomic name replacement. */
 	if (!failed) {
-		do {
-			errno = 0;
-			sync_status = DNSMASQ_FILE_FSYNC(fileno(fp));
-		} while (sync_status != 0 && errno == EINTR);
+		sync_status = dnsmasq_file_fsync_with_retry(fileno(fp));
 		if (sync_status != 0) {
 			failed = 1;
 			saved_errno = errno ? errno : EIO;

@@ -13,6 +13,7 @@ static int dnsmasq_test_backup_mkstemp(char *path);
 
 /* Inject EINTR through the helper's narrow fsync seam, without linker wrapping. */
 static int fsync_interrupt_call = -1;
+static int fsync_interrupt_remaining;
 static int fsync_fail_call = -1;
 static int fsync_call_count;
 
@@ -20,6 +21,11 @@ static int
 dnsmasq_test_fsync(int fd)
 {
 	fsync_call_count++;
+	if (fsync_interrupt_remaining > 0) {
+		fsync_interrupt_remaining--;
+		errno = EINTR;
+		return -1;
+	}
 	if (fsync_call_count == fsync_interrupt_call) {
 		errno = EINTR;
 		return -1;
@@ -239,6 +245,17 @@ test_discard_retries_interrupted_unlink(void)
 	assert(dnsmasq_file_discard_with_unlink(stage, mock_discard_unlink) == 0);
 	assert(stage[0] == '\0');
 	assert(discard_mock_calls == 2);
+
+	/* Persistent EINTR is bounded and retains the pathname for a later retry. */
+	strcpy(stage, discard_mock_expected_path);
+	discard_mock_eintr_count = RC_IO_MAX_EINTR_RETRIES + 1;
+	discard_mock_calls = 0;
+	errno = 0;
+	assert(dnsmasq_file_discard_with_unlink(stage, mock_discard_unlink) == -1);
+	assert(errno == EINTR);
+	assert(strcmp(stage, discard_mock_expected_path) == 0);
+	assert(discard_mock_calls == RC_IO_MAX_EINTR_RETRIES + 1);
+	discard_mock_eintr_count = 0;
 }
 
 static void
@@ -252,6 +269,34 @@ read_exact(const char *path, const char *expected)
 	assert(fclose(fp) == 0);
 }
 
+
+
+static void
+test_publish_rejects_persistent_fsync_eintr(const char *directory,
+					    const char *destination)
+{
+	char stage[256], staged_path[256];
+	FILE *fp;
+
+	assert(snprintf(stage, sizeof(stage), "%s/persistent-fsync.XXXXXX",
+			directory) > 0);
+	fp = dnsmasq_file_open(stage);
+	assert(fp != NULL);
+	assert(snprintf(staged_path, sizeof(staged_path), "%s", stage) > 0);
+	assert(fputs("must-not-publish\n", fp) >= 0);
+
+	fsync_call_count = 0;
+	fsync_interrupt_call = -1;
+	fsync_interrupt_remaining = RC_IO_MAX_EINTR_RETRIES + 1;
+	errno = 0;
+	assert(dnsmasq_file_publish(fp, stage, destination, 0644) == -1);
+	assert(errno == EINTR);
+	assert(fsync_call_count == RC_IO_MAX_EINTR_RETRIES + 1);
+	assert(stage[0] == '\0');
+	assert(access(staged_path, F_OK) != 0 && errno == ENOENT);
+	fsync_interrupt_remaining = 0;
+	read_exact(destination, "server=/example.test/192.0.2.53\n");
+}
 
 
 static int
@@ -783,6 +828,16 @@ test_dnsmasq_file_directory_sync_helpers(const char *directory)
 	assert(dnsmasq_file_sync_directory(directory) == 0);
 	assert(fsync_call_count == 2);
 	fsync_interrupt_call = -1;
+
+	/* A continuing signal storm must stop after the shared retry budget. */
+	fsync_call_count = 0;
+	fsync_interrupt_remaining = RC_IO_MAX_EINTR_RETRIES + 1;
+	errno = 0;
+	assert(dnsmasq_file_sync_directory(directory) == -1);
+	assert(errno == EINTR);
+	assert(fsync_call_count == RC_IO_MAX_EINTR_RETRIES + 1);
+	fsync_interrupt_remaining = 0;
+
 	assert(dnsmasq_file_sync_parent(directory) == 0);
 
 	assert(snprintf(regular, sizeof(regular), "%s/sync-file", directory) > 0);
@@ -1089,6 +1144,7 @@ main(void)
 	assert(st.st_uid == geteuid() && st.st_nlink == 1);
 	assert((st.st_mode & 0777) == 0644);
 	assert(dnsmasq_file_is_safe_regular(destination) == 0);
+	test_publish_rejects_persistent_fsync_eintr(directory, destination);
 	assert(chmod(destination, 0666) == 0);
 	assert(dnsmasq_file_is_safe_regular(destination) == -1);
 	assert(chmod(destination, 0644) == 0);
