@@ -1,3 +1,16 @@
+## 2026-12-25 — Repair Aria2/Transmission fixture boundaries and verify exact-main Process suite
+
+- Fixed the Optware daemon-controller lock regression harness path rewrite in `1892e67556fb914026e7fbe376b4f4034ab8bbb5`; fixed duplicate Process workflow path filters in `bc96627ce1ea3018eb73c9e11f9fcdb302c007f7`.
+- Updated Aria2's NVRAM test fixture boundary and guard in `db6fbb7b7dac516d354ad685b8e141ea6b976252` and `768ede58c2b9f666a39ee517ea65024be0e1209a`. Updated Transmission's matching boundary and leak guard in `345c8bfbc149b7b03bd90b4117f3b07192faffeb`. These are test/workflow corrections; these commits did not alter the daemon production source.
+- Root cause: both test fixtures still cut source at the pre-validation `case "$1" in` line after the launchers changed to the null-safe `case "${1:-}" in` form. Sourcing the remaining dispatcher executed CLI usage handling instead of exposing only the functions under test.
+- Exact current-main Process workflow `51727128120` on `768ede58c2b9f666a39ee517ea65024be0e1209a` PASS, 152/152 steps. Specifically, Optware lifecycle/controller lock step 52, optional-daemon status step 87, Transmission NVRAM fail-closed step 115, and XUPnPD PID-generation step 150 passed. Exact-main process inventory run `51727127936` PASS.
+- Exact-main XY-C1 run `51727127995` completed as host-only: Build XY-C1, TRX verification and artifact upload were SKIPPED, so no firmware L3 is claimed. Exact-main Aria2 path confinement run `51727128039` was IN_PROGRESS at compile step 7 on the last poll; steps 1–6 passed. Its ancestor run `51726623242` on `db6fbb7...` completed SUCCESS, but exact-head bookkeeping remains pending.
+- The `db6f...` Process run `51726623156` failed only on the stale Transmission fixture at step 115. The `345c...` run `51727010606` was cancelled by the next push before its regression matrix completed; it is not PASS evidence. The later exact-main `768ede...` Process run passed the corrected Transmission step and all 152 steps.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remained at `72f4f157a084f8184b9597ca5bf334b8080e5807`. No physical-router or hardware L4 validation was performed.
+- Next bounded task: poll exact-main Aria2 path-confinement run `51727128039`, then inspect a distinct XUPnPD start/stop/restart caller path without reopening the already-passed PID-generation gate or completed Optware/Aria2/Transmission fixture work.
+
+---
+
 ## 2026-12-25 — Correct GPIO signal regression path filters and avoid duplicate compile
 
 - Follow-up review of the GPIO signal commit found the regression had been added to the existing `gpio_btn_daemon_policy.c` binary, but the first workflow/checker edit also listed a nonexistent separate `gpio_btn_signal_policy.c` test path and compiled the same binary twice.
