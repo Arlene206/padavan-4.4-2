@@ -266,11 +266,12 @@ jobs:
           assert "test_nvram_write_status_preserves_backend_failure();" in test
           assert "httpd_firewall_failure_requires_stop" in test
           assert "test_firewall_failure_requires_listener_shutdown();" in test
-          firewall_call = start.index("firewall_status = restart_firewall();")
-          firewall_gate = start.index("httpd_firewall_failure_requires_stop(firewall_status, presence)")
-          firewall_recovery = start.index('firewall_status = httpd_start_failure_recover(firewall_status, "firewall refresh");')
-          firewall_return = start.index("return firewall_status;", firewall_call)
-          firewall_failure = start[firewall_gate:firewall_recovery]
+          start_compact = " ".join(start.split())
+          firewall_call = start_compact.index("firewall_status = restart_firewall();")
+          firewall_gate = start_compact.index("httpd_firewall_failure_requires_stop(firewall_status, presence)")
+          firewall_recovery = start_compact.index('firewall_status = httpd_start_failure_recover( firewall_status, "firewall refresh");')
+          firewall_return = start_compact.index("return firewall_status;", firewall_call)
+          firewall_failure = start_compact[firewall_gate:firewall_recovery]
           assert firewall_call < firewall_gate < firewall_recovery < firewall_return
           assert "errno = firewall_errno;" in firewall_failure
           assert "stop_httpd_locked()" not in firewall_failure

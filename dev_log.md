@@ -1,3 +1,10 @@
+## 2026-12-25 — Synchronize daemon rollback source contracts
+
+- Inspected exact push Actions for `67ba6b8cce78ed0637f2398c056720ff6132d335`. Three source-contract jobs failed after their C policy regressions had passed: HTTPD daemon lifecycle run `51735328669` (job `159933534853`) raised `ValueError: substring not found` because its checker expected a one-line HTTPD rollback call although production formatting split the call across lines; Firewall Startup Stability run `51735328262` (job `159933532746`) expected the removed one-shot HTTPD stop/scan path in `check_modem_wan_start_status.py`; PID 1 notification queue run `51735328325` (job `159933532930`) expected the old two-argument SSHD recovery call after the helper gained final-state output parameters.
+- Updated the three checks to validate the current bounded rollback helper and normalized multi-line call, rather than obsolete one-shot cleanup implementation details. The production service code is unchanged in this contract-only follow-up.
+- On the same ancestor SHA, LAN bridge/wireless settle wait run `51735328487` completed SUCCESS. Many fan-out runs were queued, in progress or cancelled at the last observation; no PASS is inferred from those states. The current main parent `bd9f36a2105be0409c6ed9989fcff34d61c823e9` also contains a separate rotator change to DHCPv6 IA publication and VPN server lifecycle; its Actions have not yet been checked at the next exact SHA.
+- Exact-head Actions for this checker synchronization commit are pending. No local compile was run in this environment. Target MIPS build/TRX/artifact and physical-router L4 remain unverified.
+
 ## 2026-12-25 — Bound SSH restart final-postcondition cleanup
 
 - A second one-shot stop remained in `restart_sshd_unlocked()`: after the post-start backend snapshot showed the wrong backend, a missing listener, or UNKNOWN, restart stopped once and rescanned once. A backend child appearing after that scan could survive despite a failed restart postcondition.
