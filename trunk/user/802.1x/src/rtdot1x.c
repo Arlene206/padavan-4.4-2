@@ -139,43 +139,48 @@ void dot1x_set_IdleTimeoutAction(
 	}
 }
 
+static int
+auth_reload_configuration(rtapd *rtapd, struct rtapd_config *newconf);
+
 static void Handle_reload_config(
 	rtapd *rtapd)
 {
 	struct rtapd_config *newconf;
-#ifdef MULTIPLE_RADIUS
-	int i;
-#endif
+	int reload_status;
 
-	DBGPRINT(RT_DEBUG_TRACE, "Reloading configuration\n");
+	DBGPRINT(RT_DEBUG_TRACE, "Reloading configuration\\n");
 
-	/* create new config */
+	/* Read a candidate without disturbing the active RADIUS client. */
 	newconf = Config_read(rtapd->ioctl_sock, rtapd->prefix_wlan_name);
-	if (newconf == NULL)
-	{
-		DBGPRINT(RT_DEBUG_ERROR, "Failed to read new configuration file - continuing with old.\n");
+	if (newconf == NULL) {
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "Failed to read new configuration file - continuing with old.\\n");
 		return;
 	}
 
-	/* TODO: update other dynamic data based on changed configuration
-	 * items (e.g., stations added to the deny list). */
-	Radius_client_clear(rtapd);
-	Config_free(rtapd->conf);
-	rtapd->conf = newconf;
-	Apd_free_stas(rtapd);
-
-
-	if (Radius_client_init(rtapd))
-	{
-		Radius_client_clear(rtapd);
-		DBGPRINT(RT_DEBUG_ERROR,"RADIUS client initialization failed.\n");
+	/* Driver-originated and signal-driven reloads share one ownership path. */
+	reload_status = auth_reload_configuration(rtapd, newconf);
+	if (reload_status == AUTH_CONFIG_RELOAD_INVALID) {
+		if (newconf != rtapd->conf)
+			Config_free(newconf);
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "Rejected invalid RADIUS configuration reload.\\n");
 		return;
 	}
+	if (reload_status != AUTH_CONFIG_RELOAD_CANDIDATE_ACTIVE)
+		return;
+
 #ifdef MULTIPLE_RADIUS
-	for (i = 0; i < rtapd->conf->SsidNum; i++)
-		DBGPRINT(RT_DEBUG_TRACE, "auth_serv_sock[%d] = %d\n", i, rtapd->radius->mbss_auth_serv_sock[i]);
+	{
+		int ssid_index;
+
+		for (ssid_index = 0; ssid_index < rtapd->conf->SsidNum; ssid_index++)
+			DBGPRINT(RT_DEBUG_TRACE, "auth_serv_sock[%d] = %d\\n",
+				 ssid_index, rtapd->radius->mbss_auth_serv_sock[ssid_index]);
+	}
 #else
-	DBGPRINT(RT_DEBUG_TRACE,"rtapd->radius->auth_serv_sock = %d\n", rtapd->radius->auth_serv_sock);
+	DBGPRINT(RT_DEBUG_TRACE, "rtapd->radius->auth_serv_sock = %d\\n",
+		 rtapd->radius->auth_serv_sock);
 #endif
 }
 

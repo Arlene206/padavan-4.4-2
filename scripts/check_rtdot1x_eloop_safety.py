@@ -679,8 +679,18 @@ print("PASS: 802.1x RADIUS retry timer failure cleanup contract")
 print("PASS: 802.1x unregister and RADIUS socket lifecycle cleanup contract")
 RELOAD_ONE = body(RTO, "static void Handle_reload_config(")
 RELOAD_SIGNAL = body(RTO, "void Handle_usr1(")
+INTERNAL_RELOAD_DISPATCH = body(RTO, "static void Handle_read(")
+assert "case DOT1X_RELOAD_CONFIG:" in INTERNAL_RELOAD_DISPATCH
+assert "Handle_reload_config(rtapd);" in INTERNAL_RELOAD_DISPATCH
 for reload_body in (RELOAD_ONE, RELOAD_SIGNAL):
-    assert reload_body.index("Radius_client_clear(rtapd);") < reload_body.index("Config_free(rtapd->conf);")
+    assert "Config_read(" in reload_body
+    assert "auth_reload_configuration(rtapd, newconf)" in reload_body
+    assert "AUTH_CONFIG_RELOAD_INVALID" in reload_body
+    assert "Config_free(newconf)" in reload_body
+    assert "Config_free(rtapd->conf)" not in reload_body
+    for token in ("Radius_client_clear(", "Apd_free_stas(", "Radius_client_init("):
+        assert token not in reload_body, "all live reload entry points must use the rollback-safe transaction"
+assert "Radius_client_flush(rtapd);" in body(RADIUS_CLIENT, "void Radius_client_clear(")
 assert "Radius_client_flush(rtapd);" in body(RADIUS_CLIENT, "void Radius_client_clear(")
 
 

@@ -70,11 +70,11 @@ Latest production changes on main:
 - Regression coverage includes late-child/second-stop, pre-launch no-stop, sticky UNKNOWN, interrupted wait, and existing-role preflight outcomes. Both OpenVPN source-contract checkers enforce the new ordering.
 
 Exact-head CI snapshot:
-- PPP C-source SHA `64b75c14610aadd6b00e61d90b49a3f4ae4004cc`: XY-C1 run `51861851772`, job `160338439764`, completed Build, TRX verification and artifact upload SUCCESS.
-- RADIUS reload source SHA `ad2236087c3ca00826348c713d420df9917cce22`: RADIUS transaction regression and the other C unit tests passed in the 802.1X umbrella run, but its source checker still needed adapter-aware contract updates. The first checker correction (e25) failed because it over-banned freeing an unadopted invalid candidate; the second (cf8) corrected that condition, but exact run `51863409588` then failed at a stale hardcoded `Radius_client_clear(rtapd)` call count. The RADIUS reload refactor now has three direct occurrences; the two signal-handler calls are dispatched through `auth_reload_clear_radius()`. This commit updates the assertion to 3 and the adapter is independently checked.
-- At last poll, XY-C1 production validation for `ad223` was still running (`51863064248`, job `160342319839`): Build in progress, TRX and artifact pending. No L3 claim for the RADIUS source until all three pass on this SHA.
-- All other workflows reported PASS or were in progress as recorded in the preceding dev log. Backup branch remains untouched; its recorded ref was `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- L4 physical-router validation remains NOT VERIFIED.
+- PPP C-source SHA `64b75c14610aadd6b00e61d90b49a3f4ae4004cc`: XY-C1 run `51861851772` completed Build, TRX verification and artifact upload SUCCESS.
+- RADIUS source SHA `ad2236087c3ca00826348c713d420df9917cce22` introduced transactional RADIUS reload for signal-driven `Handle_usr1()`. The transaction regression and all 802.1X C unit tests passed; the checker-only updates e25/cf8/13d progressively corrected obsolete source assumptions.
+- Exact `13d01514e2c12fb2530e6dc86fbdb818b0f464e2` umbrella run `51863638981` passed every GNU89/Werror/ASan/UBSan unit test through the frame-bounds tests, then failed because the old checker still expected direct teardown inside `Handle_reload_config()`.
+- This is a second live reload entry point: `Handle_read()` dispatches `DOT1X_RELOAD_CONFIG` to it. It still used the unsafe clear/free/swap/init sequence and was not covered by the first RADIUS patch. This source commit routes it through the same transactional helper and updates the checker to require both reload entry points delegate to that helper.
+- XY-C1 production validation for RADIUS source lineage `ad223` was still in progress at last poll (`51863064248`, job `160342319839`, Build running; TRX/artifact pending). A fresh XY-C1 build on this source commit is required before L3 can be claimed for the complete RADIUS fix. L4 remains NOT VERIFIED.
 
 
 ## Exact-SHA verification
@@ -156,9 +156,9 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Fetch exact push Actions for live main. Confirm the updated 802.1X source contract passes after the RADIUS clear-count assertion was changed to three.
-2. Continue polling XY-C1 run `51863064248` for source SHA `ad2236087c3ca00826348c713d420df9917cce22`; require Build, TRX verification and artifact upload to all pass on that exact SHA. If the build fails, inspect the first compiler diagnostic.
-3. Continue with a distinct caller-backed boot/service readiness defect (AP IPTV bridge readiness is one candidate to verify) and add a regression without weakening the existing fail-closed LAN/firewall gates.
+1. Fetch exact push Actions for resulting main. Require the RADIUS transaction unit test and extended 802.1X source contract to pass, specifically driver-originated `DOT1X_RELOAD_CONFIG` dispatch and signal-driven reload call sites.
+2. Check XY-C1 for this exact source SHA; require Build, TRX verification and artifact upload all PASS on that same SHA. If it fails, inspect the first MIPS compiler diagnostic or TRX failure.
+3. Continue a distinct caller-backed boot/service lifecycle defect only after both RADIUS reload entry points are covered by exact-head validation.
 4. L3 requires Build + TRX + artifact on one SHA; L4 remains NOT VERIFIED until physical-router testing is recorded.
 
 
