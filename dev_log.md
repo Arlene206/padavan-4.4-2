@@ -1,3 +1,9 @@
+## 2026-12-24 — Tighten DDNS resolver invalid-input tests and workflow filters
+
+- Reviewed the first OpenVPN endpoint patch before treating it as validated. The new host policy now clears a valid destination before rejecting a malformed input tuple; its regression explicitly verifies the distinction between a writable buffer with invalid inputs and a zero-length output.
+- Corrected two static-checker expressions to compare the whitespace-compacted C call sites exactly. Also normalized the OpenVPN workflow push and pull-request path filters so each new DDNS source/test path appears exactly once in each block; the initial insertion had duplicated push entries and missed the pull-request block.
+- No firmware behavior changed in this follow-up. Exact-head validation is pending.
+
 ## 2026-12-24 — Snapshot and own the OpenVPN exported DDNS endpoint
 
 - `get_ddns_fqdn()` returned a pointer into the shared NVRAM cache. The OpenVPN client-profile exporter kept that pointer while opening/writing the staged configuration and running helpers that may read other NVRAM values; the hostname could therefore be overwritten before the `remote` directive was emitted. The same export path also used the unchecked `get_wan_unit_value()` cache pointer for its IPv4 fallback.

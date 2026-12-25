@@ -138,13 +138,16 @@ test_invalid_destination_and_inputs_are_rejected(void)
 	assert(ddns_fqdn_select_status(
 		1, NULL, "router.example.com", "", "",
 		NULL, "", NULL, sizeof(result)) == EINVAL);
+	result[0] = 'x';
 	assert(ddns_fqdn_select_status(
 		1, NULL, NULL, "", "",
 		NULL, "", result, sizeof(result)) == EINVAL);
+	assert(result[0] == '\0');
+	result[0] = 'x';
 	assert(ddns_fqdn_select_status(
 		1, NULL, "router.example.com", "", "",
 		NULL, "", result, 0) == EINVAL);
-	assert(result[0] == '\0');
+	assert(result[0] == 'x');
 }
 
 int

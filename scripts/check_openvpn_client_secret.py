@@ -597,10 +597,10 @@ assert "chmod(tmp_ovpn_conf" not in export_fn
 assert "if (env_set && unsetenv(" in export_fn
 assert "staged_dir_fd >= 0" in export_fn
 assert "openvpn_config_file_discard(&fp, staged_ovpn_conf" in export_fn
-assert "get_ddns_fqdn_status(wan_addr_buffer, sizeof(wan_addr_buffer))" in export_compact
+assert "get_ddns_fqdn_status(wan_addr_buffer,sizeof(wan_addr_buffer))" in export_compact
 assert "get_ddns_fqdn()" not in export_fn
 assert "get_wan_unit_value(0, \"ipaddr\")" not in export_fn
-assert "get_wan_unit_value_copy_status(0, \"ipaddr\", wan_addr_buffer" in export_compact
+assert "get_wan_unit_value_copy_status(0,\"ipaddr\",wan_addr_buffer" in export_compact
 assert "char wan_addr_buffer[NVRAM_MAX_VALUE_LEN + 1]" in export_fn
 assert "if (temp_dir_created)" in export_fn
 

@@ -53,11 +53,12 @@ ddns_fqdn_select_status(int enabled, const char *primary_provider,
 	const char *selected = NULL;
 	size_t length;
 
-	if (!destination || destination_size == 0 ||
-	    !primary_hostname1 || !primary_hostname2 || !primary_hostname3 ||
-	    !secondary_hostname)
+	if (!destination || destination_size == 0)
 		return EINVAL;
 	destination[0] = '\0';
+	if (!primary_hostname1 || !primary_hostname2 || !primary_hostname3 ||
+	    !secondary_hostname)
+		return EINVAL;
 	if (enabled != 1)
 		return 0;
 
