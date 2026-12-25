@@ -15,6 +15,7 @@
 #include "rc.h"
 #include "gpio_pins.h"
 #include "gpio_btn_daemon_policy.h"
+#include "detached_daemon_start_policy.h"
 #include "gpio_btn_signal_policy.h"
 #include "service_wait_policy.h"
 #include "gpio_btn_timing_policy.h"
@@ -297,6 +298,65 @@ gpio_btn_process_presence(int *scan_error)
 }
 
 static int
+gpio_btn_service_wait(void *context, unsigned int seconds);
+
+static enum process_presence
+gpio_btn_start_rollback_scan(void *context, int *scan_error)
+{
+	if (!context || strcmp((const char *)context, "gpio_btn") != 0) {
+		if (scan_error)
+			*scan_error = EINVAL;
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	return gpio_btn_process_presence(scan_error);
+}
+
+static int
+gpio_btn_start_rollback_stop(void *context)
+{
+	char *service_names[] = { "gpio_btn", NULL };
+
+	if (!context || strcmp((const char *)context, "gpio_btn") != 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return kill_services(service_names, 3, 1);
+}
+
+static int
+gpio_btn_start_failure_recover(int failure_status, int failure_errno)
+{
+	int stop_status = 0;
+	int scan_error = 0;
+	int saved_errno;
+	int result;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+
+	if (failure_status == 0)
+		failure_status = -1;
+	if (failure_errno <= 0)
+		failure_errno = failure_status > 0 ? failure_status : EIO;
+	result = detached_daemon_start_rollback_with_grace_ops(
+		failure_status, failure_errno, gpio_btn_start_rollback_stop,
+		gpio_btn_start_rollback_scan, gpio_btn_service_wait,
+		(void *)"gpio_btn", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
+		3U, &stop_status, &final_state, &scan_error);
+	saved_errno = errno;
+	if (final_state == PROCESS_PRESENCE_ABSENT && stop_status == 0) {
+		logmessage("gpio_btn",
+			   "startup rollback confirmed button daemon absent (stop_status=%d)",
+			   stop_status);
+	} else {
+		logmessage("gpio_btn",
+			   "startup rollback incomplete (primary_status=%d, stop_status=%d, process_state=%d, scan_error=%d)",
+			   failure_status, stop_status, final_state, scan_error);
+	}
+	errno = saved_errno;
+	return result;
+}
+
+static int
 gpio_btn_service_wait(void *context, unsigned int seconds)
 {
 	(void)context;
@@ -316,6 +376,7 @@ int start_gpio_btn(void)
 	int status;
 	int attempt;
 	int scan_error;
+	int start_errno;
 	enum process_presence presence;
 
 	presence = gpio_btn_process_presence(&scan_error);
@@ -330,8 +391,11 @@ int start_gpio_btn(void)
 
 	launch_status = eval("/sbin/gpio_btn");
 	if (launch_status != 0) {
+		start_errno = errno > 0 ? errno :
+			(launch_status > 0 ? launch_status : EIO);
 		status = gpio_btn_start_policy_status(launch_status,
 					      PROCESS_PRESENCE_UNKNOWN);
+		status = gpio_btn_start_failure_recover(status, start_errno);
 		logmessage("gpio_btn", "Failed to launch button service (status=%d)", status);
 		return status;
 	}
@@ -339,6 +403,8 @@ int start_gpio_btn(void)
 	/* eval() waits for the daemonizing launcher, not the detached child. */
 	status = gpio_btn_startup_wait();
 	if (status != 0) {
+		start_errno = errno > 0 ? errno : status;
+		status = gpio_btn_start_failure_recover(status, start_errno);
 		logmessage("gpio_btn", "Cannot complete button daemon startup grace wait (status=%d)",
 			   status);
 		return status;
@@ -357,6 +423,8 @@ int start_gpio_btn(void)
 		if (attempt + 1 < GPIO_BTN_START_WAIT_ATTEMPTS) {
 			status = gpio_btn_startup_wait();
 			if (status != 0) {
+				start_errno = errno > 0 ? errno : status;
+				status = gpio_btn_start_failure_recover(status, start_errno);
 				logmessage("gpio_btn", "Cannot complete button daemon readiness wait (status=%d)",
 					   status);
 				return status;
@@ -365,6 +433,8 @@ int start_gpio_btn(void)
 	}
 
 	logmessage("gpio_btn", "Button daemon did not remain running after startup (status=%d)", status);
+	start_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
+	status = gpio_btn_start_failure_recover(status, start_errno);
 	return status;
 }
 

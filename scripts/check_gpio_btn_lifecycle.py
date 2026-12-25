@@ -114,6 +114,20 @@ first_probe = start.index("presence = gpio_btn_process_presence(&scan_error);", 
 assert existing < running_gate < unknown_gate < launch < launch_error < grace < grace_error < grace_return < retry < first_probe
 assert 'gpio_btn_start_policy_status(launch_status, presence)' in start
 assert "if (presence == PROCESS_PRESENCE_UNKNOWN)" in start[first_probe:]
+assert start.count("gpio_btn_start_failure_recover(status, start_errno)") == 4
+rollback_stop = function_body(gpio, "gpio_btn_start_rollback_stop(void *context)")
+rollback_scan = function_body(gpio, "gpio_btn_start_rollback_scan(void *context, int *scan_error)")
+rollback = function_body(gpio, "gpio_btn_start_failure_recover(int failure_status, int failure_errno)")
+assert 'kill_services(service_names, 3, 1)' in rollback_stop
+assert 'strcmp((const char *)context, "gpio_btn")' in rollback_stop
+assert 'gpio_btn_process_presence(scan_error)' in rollback_scan
+assert 'detached_daemon_start_rollback_with_grace_ops(' in rollback
+assert 'gpio_btn_start_rollback_stop' in rollback
+assert 'gpio_btn_start_rollback_scan' in rollback
+assert 'gpio_btn_service_wait' in rollback
+assert 'PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS' in rollback
+assert '3U' in rollback
+assert 'errno = saved_errno;' in rollback
 unknown_post = start.index("if (presence == PROCESS_PRESENCE_UNKNOWN)", first_probe)
 unknown_break = start.index("break;", unknown_post)
 retry_wait = start.index("status = gpio_btn_startup_wait();", unknown_break)
