@@ -1,4 +1,50 @@
-# SESSION HANDOFF — 2026-12-24
+# SESSION HANDOFF — 2026-12-25 (latest checkpoint)
+
+## Cross-session execution mandate
+
+Continue the same repository engineering task. Recover protocol and live refs once per conversation, then implement clear defects. Use a complete Git tree and one atomic commit per logical slice; advance only `main` with a non-forced expected-SHA update. Pending Actions do not block independent work. Do not create branches or PRs, and keep the preserved backup immutable.
+
+## Current repository state
+
+- Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
+- Main before this checkpoint commit: `05c2f8b4640aa5f80bb1f67df4febef358ee2c76` (tree `2439f76569fa8d7b661d7685c531ad9a6b54668e`). Fetch live main before the next write.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, preserved read-only.
+- Legacy PR #1 is closed; its CA/bootstrap content was previously ported to main.
+- Latest production commit `d4e6e28` extends the fail-closed firewall startup gate to administrative and optional wildcard-bound listeners (AliyunDrive WebDAV, vlmcsd and iperf3); its exact-head Firewall Startup Stability workflow passed. Earlier current-main changes include PPPoE-MWAN policy-route reconciliation, DDNS hostname validation, MTK switch port guards, and WireGuard firewall/WAN gating.
+- Concurrent main commit `05c2f8b` repaired the SSHD rollback source contract to match the current shared bounded rollback flow. This checkpoint only changes the PID 1 workflow contract and handoff/log files; no firmware C source changes are made.
+
+## Active task and completed slice
+
+Repair the remaining reproducible PID 1 notification queue source-check failure:
+- `.github/workflows/rc-notification-queue-stability.yml` expected unconditional APP_TTYD startup and an obsolete log string. Current `start_services_once()` starts ttyd only when `protected_listeners_boot_start_allowed` is true, otherwise stops/contains it, and propagates the resulting status.
+- The workflow contract now asserts that protected-listener gate, start/stop behavior, diagnostic string and aggregate status.
+- The SSHD source contract repair was already committed independently at `05c2f8b4640aa5f80bb1f67df4febef358ee2c76`; its exact-head run status must be checked by its own SHA.
+
+## Verification boundary
+
+- PASS on SHA `d4e6e28cf1d47a0ce590a3c626ec2933dd37a140`: Firewall Startup Stability `51750165362` (all steps, including the protected inbound-listener source contract); AI handoff documentation `51750165149`.
+- FAIL on SHA `d4e6e28...`, checker-only: PID 1 notification queue `51750165400`, job `159980998994`; all compiled detached-exec, queue, marker-trust, notification status, conntrack and SSH policy regressions passed before the outdated APP_TTYD assertion.
+- PASS on SHA `d4e6e28...` was not established for SSHD: run `51750165618` failed its old checker assertion. The checker was subsequently repaired in `05c2f8b...`; exact SSH workflow `51750443137` was IN_PROGRESS at last inspection.
+- At the `05c2f8b...` main head, HTTPD authentication/security `51750443224` and SSHD `51750443137` were in progress. NVRAM, XY-C1, WAN route, process lifecycle and other queued tasks must be re-queried after this checkpoint because Actions are head-specific.
+- No local compile/test, MIPS firmware build, TRX/artifact validation or physical-router L4 was performed. Do not claim L3/L4.
+
+## Exact first action for the next GPT
+
+1. Fetch live `main` once and enumerate push-triggered Actions for its exact SHA. Confirm PID 1 notification queue and AI handoff docs pass; inspect first causal logs and correct any remaining source-contract mismatch.
+2. Check SSHD run `51750443137` against its own head `05c2f8b...`; if it fails, inspect the log and repair without assuming the later checkpoint SHA is green.
+3. Re-query XY-C1, NVRAM and WAN route on the current exact head. Record firmware L3 only when Build XY-C1, TRX verification and artifact upload all pass on one production-source SHA.
+4. Continue the highest-priority unfinished P1 service/network runtime issue in `REFACTOR_ROADMAP.md`; avoid repeated closed audits and keep independent work moving while Actions are pending.
+
+## Mandatory handoff checkpoint
+
+Before ending, verify live main, this checkpoint's active task, exact-head CI, unresolved blockers and next first action. Update only when those facts materially change; leave the frozen backup untouched.
+
+
+---
+
+# Previous checkpoint records (historical)
+
+## Archived checkpoint — 2026-12-24
 
 ## Cross-session execution mandate
 

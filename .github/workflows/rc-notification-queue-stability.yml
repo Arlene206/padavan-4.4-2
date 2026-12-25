@@ -500,13 +500,16 @@ jobs:
           )
           for name in app_restarts:
               assert "action_result = rc_notify_merge_action_result(action_result, " + name + "())" in handler, name
-          # Restart APIs must preserve launcher failures from their start phase.
-          # The start entry point also serves boot startup, so disabled daemons are
-          # successful no-ops rather than failed starts.
+          # Boot must start ttyd only after protected listeners are authorized;
+          # otherwise contain an existing listener and retain the failure status.
           services_once = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
-          assert "int ttyd_start_status = start_ttyd();" in services_once
+          assert "int ttyd_start_status;" in services_once
+          assert "if (protected_listeners_boot_start_allowed)" in services_once
+          assert "ttyd_start_status = start_ttyd();" in services_once
+          assert "ttyd_start_status = stop_ttyd();" in services_once
           assert "if (ttyd_start_status != 0)" in services_once
-          assert '"ttyd boot startup failed (status=%d)"' in services_once
+          assert '"ttyd boot startup/containment failed (status=%d)"' in services_once
+          assert "rc_first_service_start_status(start_status, ttyd_start_status)" in services_once
           for name, launcher in (
               ("ttyd", 'eval("/usr/bin/ttyd.sh", "start")'),
                         ("ss_tunnel", 'eval("/usr/bin/ss-tunnel.sh","start")'),

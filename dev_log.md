@@ -1,3 +1,10 @@
+## 2026-12-25 — Align PID 1 listener contract with protected-firewall gate
+
+- Beijing time 2026-12-25 15:55 CST (UTC+8); base main SHA: `05c2f8b4640aa5f80bb1f67df4febef358ee2c76`; resulting commit: THIS COMMIT.
+- Main's firewall startup gate now covers administrative and optional wildcard-bound listeners. The exact SHA `d4e6e28cf1d47a0ce590a3c626ec2933dd37a140` Firewall Startup Stability run `51750165362` passed, but PID 1 notification queue run `51750165400` failed at its APP_TTYD source assertion because the workflow still expected an unconditional `int ttyd_start_status = start_ttyd();` and the old log text.
+- Replaced those assertions with the actual `protected_listeners_boot_start_allowed` gate, the start and stop/containment calls, and the aggregated status check. The checker-only SSHD repair landed independently as `05c2f8b4640aa5f80bb1f67df4febef358ee2c76`; its exact-head SSH workflow `51750443137` was in progress at the last poll. No firmware C source or local test was changed/performed in this slice.
+- Recheck PID 1 and AI handoff Actions on the resulting exact SHA; inspect the SSHD run for the checker repair and do not transfer its state to a different SHA. XY-C1/NVRAM and other network workflows remain independently pending; no L3/L4 claim.
+
 ## 2026-12-25 — Rebuild PPPoE-MWAN stateful regression from intact base
 
 - The exact SHA `255b1e933b1016a8d51519989565a01064d4f693` fixed the production script helper placement, but WAN-route Actions then exposed a second splice error in the test harness: the inserted repeated-run section had landed inside a later test command, producing a shell syntax failure. Rebuilt the test file from its intact pre-change version, then inserted the stateful rule/route mock and scenarios at unique complete-line anchors.
