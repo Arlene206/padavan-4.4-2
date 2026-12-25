@@ -1053,7 +1053,7 @@ require('IPV6_NATIVE_DHCP6,"ip6_dns_auto"' in dns_compact,
 
 service_flag_reader = body(
     wan6_source,
-    "wan6_read_service_flag_snapshot(int flag_service_type, const char *flag_name,",
+    "wan6_read_service_flag_snapshot(",
 )
 require("wan6_service_flag_snapshot_read_with(" in service_flag_reader and
         "wan6_snapshot_transaction_begin" in service_flag_reader and
