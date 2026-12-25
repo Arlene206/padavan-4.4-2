@@ -13,6 +13,11 @@
 #include "dnsmasq_safe_read.h"
 #include "rc_io_retry_policy.h"
 
+/* Directory opens are retried through the shared bounded EINTR policy. */
+#ifndef DNSMASQ_FILE_DIRECTORY_OPEN
+#define DNSMASQ_FILE_DIRECTORY_OPEN rc_io_system_open
+#endif
+
 /* Test builds may inject EINTR; production uses the system fsync directly. */
 #ifndef DNSMASQ_FILE_FSYNC
 #define DNSMASQ_FILE_FSYNC(fd) fsync(fd)
@@ -159,7 +164,8 @@ dnsmasq_file_sync_directory(const char *directory)
 #else
 	flags |= O_DIRECTORY | O_NOFOLLOW;
 #endif
-	fd = open(directory, flags);
+	fd = rc_io_open_with_retry(directory, flags,
+				   DNSMASQ_FILE_DIRECTORY_OPEN, NULL);
 	if (fd < 0)
 		return -1;
 	sync_status = dnsmasq_file_fsync_with_retry(fd);

@@ -229,6 +229,8 @@ publish = function_body(
     dnsmasq_file_helper, "dnsmasq_file_publish_internal(FILE *fp, char *path")
 retry_policy = (ROOT / "trunk/user/rc/src/rc_io_retry_policy.h").read_text()
 assert "O_DIRECTORY | O_NOFOLLOW" in sync_directory
+assert "rc_io_open_with_retry(directory, flags," in sync_directory
+assert "DNSMASQ_FILE_DIRECTORY_OPEN" in sync_directory
 assert "dnsmasq_file_sync_directory(parent)" in sync_parent
 assert "dnsmasq_file_fsync_with_retry(fd)" in sync_directory
 assert sync_directory.index("dnsmasq_file_fsync_with_retry(fd)") < sync_directory.index("close(fd)")

@@ -16,6 +16,11 @@ static int fsync_interrupt_call = -1;
 static int fsync_interrupt_remaining;
 static int fsync_fail_call = -1;
 static int fsync_call_count;
+static unsigned int directory_open_interrupt_remaining;
+static unsigned int directory_open_call_count;
+static int dnsmasq_test_open_directory(const char *path, int flags,
+				       void *context);
+#define DNSMASQ_FILE_DIRECTORY_OPEN dnsmasq_test_open_directory
 
 static int
 dnsmasq_test_fsync(int fd)
@@ -39,6 +44,19 @@ dnsmasq_test_fsync(int fd)
 
 #define DNSMASQ_FILE_FSYNC(fd) dnsmasq_test_fsync(fd)
 #include "dnsmasq_file.h"
+
+static int
+dnsmasq_test_open_directory(const char *path, int flags, void *context)
+{
+	(void)context;
+	directory_open_call_count++;
+	if (directory_open_interrupt_remaining > 0) {
+		directory_open_interrupt_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	return open(path, flags);
+}
 
 static int
 dnsmasq_test_backup_mkstemp(char *path)
@@ -822,6 +840,20 @@ test_dnsmasq_file_directory_sync_helpers(const char *directory)
 	char regular[256], directory_link[256], linked_child[320];
 	char missing_child[320];
 	FILE *fp;
+
+	directory_open_call_count = 0;
+	directory_open_interrupt_remaining = 1;
+	assert(dnsmasq_file_sync_directory(directory) == 0);
+	assert(directory_open_call_count == 2);
+	directory_open_interrupt_remaining = 0;
+
+	directory_open_call_count = 0;
+	directory_open_interrupt_remaining = RC_IO_MAX_EINTR_RETRIES + 1;
+	errno = 0;
+	assert(dnsmasq_file_sync_directory(directory) == -1);
+	assert(errno == EINTR);
+	assert(directory_open_call_count == RC_IO_MAX_EINTR_RETRIES + 1);
+	directory_open_interrupt_remaining = 0;
 
 	fsync_call_count = 0;
 	fsync_interrupt_call = 1;
