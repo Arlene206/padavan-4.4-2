@@ -530,7 +530,7 @@ assert multi_init_auth.index("eloop_register_read_sock(") < multi_init_auth.rind
 single_init_auth = body(RADIUS_CLIENT, "static int Radius_client_init_auth(rtapd *rtapd)")
 assert single_init_auth.index("Radius_change_server(") < single_init_auth.index("Radius_client_close_auth_sock")
 assert single_init_auth.index("eloop_register_read_sock(") < single_init_auth.rindex("Radius_client_close_auth_sock")
-assert RTO.count("Radius_client_clear(rtapd);") == 5
+assert RTO.count("Radius_client_clear(rtapd);") == 3  # reload teardown is delegated through auth_reload_clear_radius()
 assert "rtapd->radius->auth_serv_sock = -1;" not in RTO
 assert "rtapd->radius->mbss_auth_serv_sock[i] = -1;" not in RTO
 RECEIVE = body(RADIUS_CLIENT, "static void Radius_client_receive(")

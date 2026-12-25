@@ -70,11 +70,11 @@ Latest production changes on main:
 - Regression coverage includes late-child/second-stop, pre-launch no-stop, sticky UNKNOWN, interrupted wait, and existing-role preflight outcomes. Both OpenVPN source-contract checkers enforce the new ordering.
 
 Exact-head CI snapshot:
-- Source commit `64b75c14610aadd6b00e61d90b49a3f4ae4004cc`: XY-C1 run `51861851772`, job `160338439764`, completed Build, TRX verification and artifact upload SUCCESS; this validates the PPP rollback-grace prototype source fix on that exact SHA.
-- VPN checker commit `aea0bf27d755ccd9c412ccbeb7f82aec9afa8d1a`: all 11 attached push workflows PASS, including VPN server lifecycle.
-- RADIUS reload source commit `ad2236087c3ca00826348c713d420df9917cce22`: the GNU89/Werror/ASan/UBSan RADIUS transactional regression PASSed. Its first umbrella workflow attempt failed at a stale old direct-call contract; the first checker correction `e25aeaa16bf26cfaecc3c72f5a7239b73cce1838` updated call-site ownership assertions but its exact-head run then caught an overbroad negative assertion: it also forbade the necessary `Config_free(newconf)` for an unadopted invalid candidate. This commit narrows that condition to active-config freeing and explicitly checks candidate release.
-- At the last poll, e25 exact-head umbrella Actions failed at the source checker only; all C unit/regression steps including the new RADIUS transaction test had passed. This checker-only follow-up's exact-head run must pass the adjusted source contract before the change is green.
-- The XY-C1 run attached to ad223 `51863064248` was still in its production build at the last observation; fetch its exact job status before any L3 claim for RADIUS source changes. L3 remains NOT VERIFIED for ad223; L4 remains NOT VERIFIED.
+- PPP C-source SHA `64b75c14610aadd6b00e61d90b49a3f4ae4004cc`: XY-C1 run `51861851772`, job `160338439764`, completed Build, TRX verification and artifact upload SUCCESS.
+- RADIUS reload source SHA `ad2236087c3ca00826348c713d420df9917cce22`: RADIUS transaction regression and the other C unit tests passed in the 802.1X umbrella run, but its source checker still needed adapter-aware contract updates. The first checker correction (e25) failed because it over-banned freeing an unadopted invalid candidate; the second (cf8) corrected that condition, but exact run `51863409588` then failed at a stale hardcoded `Radius_client_clear(rtapd)` call count. The RADIUS reload refactor now has three direct occurrences; the two signal-handler calls are dispatched through `auth_reload_clear_radius()`. This commit updates the assertion to 3 and the adapter is independently checked.
+- At last poll, XY-C1 production validation for `ad223` was still running (`51863064248`, job `160342319839`): Build in progress, TRX and artifact pending. No L3 claim for the RADIUS source until all three pass on this SHA.
+- All other workflows reported PASS or were in progress as recorded in the preceding dev log. Backup branch remains untouched; its recorded ref was `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- L4 physical-router validation remains NOT VERIFIED.
 
 
 ## Exact-SHA verification
@@ -156,9 +156,9 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Fetch exact push Actions for live `main`; confirm `rtdot1x-eloop-safety` compiles/runs the transactional RADIUS test and completes the updated source contract.
-2. Check XY-C1 run `51863064248` on RADIUS-source SHA `ad2236087c3ca00826348c713d420df9917cce22`; require Build, TRX verification and artifact upload PASS on that exact SHA, or diagnose the first failure.
-3. Continue a distinct caller-backed P1 RC/service lifecycle or network/router-state defect with focused regression; preserve the boot/status/fail-closed architecture.
+1. Fetch exact push Actions for live main. Confirm the updated 802.1X source contract passes after the RADIUS clear-count assertion was changed to three.
+2. Continue polling XY-C1 run `51863064248` for source SHA `ad2236087c3ca00826348c713d420df9917cce22`; require Build, TRX verification and artifact upload to all pass on that exact SHA. If the build fails, inspect the first compiler diagnostic.
+3. Continue with a distinct caller-backed boot/service readiness defect (AP IPTV bridge readiness is one candidate to verify) and add a regression without weakening the existing fail-closed LAN/firewall gates.
 4. L3 requires Build + TRX + artifact on one SHA; L4 remains NOT VERIFIED until physical-router testing is recorded.
 
 

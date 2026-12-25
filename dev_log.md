@@ -1,3 +1,10 @@
+## 2026-12-26 — Update 802.1X RADIUS clear-count contract for adapter refactor
+
+- Exact `cf8b6837c1ac1042a2bd8c1eb681dd24c58a58b7` umbrella Actions run `51863409588` re-ran every GNU89/Werror/ASan/UBSan test successfully, including the transactional RADIUS reload, event-loop signal/FD safety, retry timer, RADIUS bounds, MPPE and frame tests. The source contract then stopped at the old hardcoded `RTO.count("Radius_client_clear(rtapd);") == 5` assertion.
+- The transaction moved two direct signal-handler teardown calls behind the typed `auth_reload_clear_radius(void *context)` adapter, where the call is deliberately cast as `Radius_client_clear((rtapd *)context)`; the remaining direct production call sites now correctly total three. Updated the source contract from five to three; adapter wiring is separately asserted. No C source/runtime behavior changed.
+- The exact XY-C1 build for RADIUS source SHA `ad2236087c3ca00826348c713d420df9917cce22` remains in progress at the last poll (`51863064248`, job `160342319839`, Build XY-C1 running; TRX/artifact pending). The previous independent PPP C-source SHA `64b75c1` already has a full XY-C1 Build/TRX/artifact PASS. Do not transfer that result to the newer RADIUS source.
+- This checker-only fix requires exact-head 802.1X Actions. L3 for `ad223` remains NOT VERIFIED until its production build, TRX and artifact pass on that exact SHA; L4 remains NOT VERIFIED.
+
 ## 2026-12-26 — Allow freeing an unadopted 802.1X reload candidate
 
 - The callback-aware checker correction on `e25aeaa16bf26cfaecc3c72f5a7239b73cce1838` re-ran the transactional RADIUS unit test successfully, then stopped at the new negative assertion for direct `Config_free()` calls inside `Handle_usr1()`.
