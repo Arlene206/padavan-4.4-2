@@ -111,7 +111,7 @@ print("PID 1 alarm deadlines preserve exact nanosleep remainder across EINTR: PA
 sync_wait = body(init, "run_shell(int timeout, int nowait)")
 backoff = body(init, "init_sync_recovery_shell_wait_backoff(void)")
 assert "service_wait_seconds(1U)" in backoff
-assert "cannot pace synchronous recovery shell wait" in backoff
+assert "recovery shell wait backoff was repeatedly interrupted" in backoff
 assert "errno = status" in backoff
 assert sync_wait.count("init_sync_recovery_shell_wait_backoff()") == 3
 assert "sleep(1)" not in sync_wait
