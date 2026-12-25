@@ -182,23 +182,26 @@ restore = body(vpn, "int\nrestore_dns_from_vpnc(void)")
 ordered(restore, [
     "api_result = nvram_get_checked(\"vpnc_dns_t\", &vpnc_dns);",
     "status = vpn_client_nvram_read_status(",
-    "if (status != 0)",
-    "else if (api_result == 1 && vpnc_dns[0] != '\\0')",
-    "status = vpn_client_nvram_set_temp_status(NULL, \"vpnc_dns_t\", \"\");",
-    "if (status != 0)",
-    "else {",
+    "snapshot_read_status = status;",
+    "if (snapshot_read_status != 0)",
+    "if (api_result == 1 && vpnc_dns[0] != '\\0')",
+    "snapshot_clear_status = vpn_client_nvram_set_temp_status(",
+    "if (snapshot_clear_status != 0)",
+    "if (vpn_client_dns_restore_refresh_required(",
     "refresh_status = refresh_resolvconf_nonfatal(",
-    "\"VPN client DNS removal\", 0);",
-    "status = route_status_accumulate(status, refresh_status);",
+    "\"VPN client DNS restoration\", 0);",
     "domain_status = vpn_client_nvram_clear_domain_snapshot(",
     "status = route_status_accumulate(status, domain_status);",
     "return status;"
 ], "VPN DNS cleanup")
+assert "snapshot_clear_status = 0" in restore
+assert "vpn_client_dns_restore_refresh_required" in vpn
 assert "refresh_resolvconf_nonfatal(\"VPN client DNS removal\", 0);" not in restore
 assert "refresh_status = refresh_resolvconf_nonfatal(" in restore
 assert "status = route_status_accumulate(status, refresh_status);" in restore
+assert "vpn_client_dns_restore_refresh_required" in header
+assert "test_dns_restore_retries_resolver_rebuild_after_marker_clear" in test
 assert "nvram_safe_get(\"vpnc_dns_t\")" not in restore
-
 l2tp_start = start.index('vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "l2tp_cli_t", "1")')
 l2tp_gate = start.index("if (saved_errno != 0)", l2tp_start)
 l2tp_daemon = start.index("xl2tpd_status = safe_start_xl2tpd_locked()", l2tp_gate)

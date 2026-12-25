@@ -2143,11 +2143,14 @@ jobs:
           ppp_refresh_at = ppp_ipv6_down.index('refresh_resolvconf_nonfatal("PPP IPv6 down", 0);')
           assert ppp_ipv6_down.index("wan6_down(ppp_ifname, unit);") < ppp_refresh_at < ppp_ipv6_down.index("ppp_wan_session_state_unlock(callback_fd)", ppp_refresh_at)
           assert "update_resolvconf(" not in net_wan6
-          assert 'refresh_resolvconf_nonfatal("DHCPv6 DNS update", 0);' in net_wan6
+          assert 'refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0);' in net_wan6
           assert "update_resolvconf(" not in vpn_client
           vpn_dns_restore = function_body(vpn_client, "restore_dns_from_vpnc(void)")
           assert "refresh_status = refresh_resolvconf_nonfatal(" in vpn_dns_restore
-          assert '"VPN client DNS removal", 0);' in vpn_dns_restore
+          assert '"VPN client DNS restoration", 0);' in vpn_dns_restore
+          assert "vpn_client_dns_restore_refresh_required(" in vpn_dns_restore
+          assert "snapshot_clear_status = vpn_client_nvram_set_temp_status(" in vpn_dns_restore
+          assert vpn_dns_restore.index("snapshot_clear_status = vpn_client_nvram_set_temp_status(") < vpn_dns_restore.index("if (vpn_client_dns_restore_refresh_required(") < vpn_dns_restore.index("refresh_status = refresh_resolvconf_nonfatal(")
           assert "status = route_status_accumulate(status, refresh_status);" in vpn_dns_restore
           assert "domain_status = vpn_client_nvram_clear_domain_snapshot(" in vpn_dns_restore
           assert "status = route_status_accumulate(status, domain_status);" in vpn_dns_restore
