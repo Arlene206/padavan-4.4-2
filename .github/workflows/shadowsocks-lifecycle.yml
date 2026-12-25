@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'trunk/user/shadowsocks/scripts/shadowsocks.sh'
+      - 'trunk/user/shadowsocks/scripts/shadowsocks_lifecycle_lock.sh'
+      - 'trunk/user/shadowsocks/tests/lifecycle_lock.sh'
       - 'trunk/user/shadowsocks/scripts/ss-monitor'
       - 'trunk/user/shadowsocks/scripts/shadowsocks_process_lifecycle.sh'
       - 'trunk/user/shadowsocks/scripts/ss-rules'
@@ -23,6 +25,8 @@ on:
   pull_request:
     paths:
       - 'trunk/user/shadowsocks/scripts/shadowsocks.sh'
+      - 'trunk/user/shadowsocks/scripts/shadowsocks_lifecycle_lock.sh'
+      - 'trunk/user/shadowsocks/tests/lifecycle_lock.sh'
       - 'trunk/user/shadowsocks/scripts/ss-monitor'
       - 'trunk/user/shadowsocks/scripts/shadowsocks_process_lifecycle.sh'
       - 'trunk/user/shadowsocks/scripts/ss-rules'
@@ -53,6 +57,8 @@ jobs:
       - name: Check shell syntax
         run: |
           sh -n trunk/user/shadowsocks/scripts/shadowsocks.sh
+          sh -n trunk/user/shadowsocks/scripts/shadowsocks_lifecycle_lock.sh
+          sh -n trunk/user/shadowsocks/tests/lifecycle_lock.sh
           sh -n trunk/user/shadowsocks/scripts/ss-monitor
           sh -n trunk/user/shadowsocks/scripts/shadowsocks_process_lifecycle.sh
           sh -n trunk/user/shadowsocks/scripts/ss-rules
@@ -67,6 +73,8 @@ jobs:
         run: sh trunk/user/shadowsocks/tests/dnsmasq_config_cleanup.sh
       - name: Run bounded process lifecycle regression
         run: sh trunk/user/shadowsocks/tests/process_lifecycle.sh
+      - name: Run lifecycle lock and action serialization regression
+        run: sh trunk/user/shadowsocks/tests/lifecycle_lock.sh
       - name: Run adblock config publication regression
         run: sh trunk/user/shadowsocks/tests/adblock_config.sh
       - name: Verify Shadowsocks shutdown ordering and ROMFS integration

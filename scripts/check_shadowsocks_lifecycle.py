@@ -46,6 +46,8 @@ helper = read("trunk/user/shadowsocks/scripts/shadowsocks_process_lifecycle.sh")
 makefile = read("trunk/user/shadowsocks/Makefile")
 test = read("trunk/user/shadowsocks/tests/process_lifecycle.sh")
 start_status_test = read("trunk/user/shadowsocks/tests/start_status.sh")
+lock_helper = read("trunk/user/shadowsocks/scripts/shadowsocks_lifecycle_lock.sh")
+lock_test = read("trunk/user/shadowsocks/tests/lifecycle_lock.sh")
 adblock_test = read("trunk/user/shadowsocks/tests/adblock_config.sh")
 dnsmasq_cleanup = read("trunk/user/shadowsocks/scripts/dnsmasq_config_lifecycle.sh")
 dnsmasq_cleanup_test = read("trunk/user/shadowsocks/tests/dnsmasq_config_cleanup.sh")
@@ -815,6 +817,59 @@ require("stop_ss_tunnel()" in ss_tunnel_restart and
         "start_ss_tunnel_with_mode(ss_tunnel_mode)" in ss_tunnel_restart,
         "legacy tunnel restart must preserve stop-before-start ordering")
 print("Shadowsocks legacy tunnel helper availability contract: PASS")
+
+ss_load_state = shell_function(script, "ss_load_runtime_state")
+ss_load_enable = shell_function(script, "ss_load_enabled_selector")
+ss_locked_action = shell_function(script, "ss_lifecycle_locked_action")
+ss_lock_run = shell_function(script, "ss_lifecycle_lock_run")
+ss_run_bin = shell_function(script, "run_bin")
+ss_watchcat_launch = shell_function(script, "ss_launch_watchcat")
+ss_dns_restart = shell_function(script, "ss_restart_dhcpd")
+require('. /usr/bin/shadowsocks_lifecycle_lock.sh || exit 1' in script and
+        "ROMFSINST $(THISDIR)/scripts/ /usr/bin/" in makefile,
+        "the Shadowsocks launcher must install and source its lifecycle lock helper")
+require("nvram get pppoemwan_enable" in ss_load_state and
+        "nvram get http_username" in ss_load_state and
+        "nvram get ss_run_mode" in ss_load_state and
+        "nvram get lan_con" in ss_load_state and
+        "nvram get global_server" in ss_load_state and
+        "nvram get pppoemwan_enable" not in script[:script.index("ss_load_runtime_state() {")],
+        "mutable Shadowsocks runtime selectors must be snapshotted after lock acquisition")
+require("nvram get_checked ss_enable" in ss_load_enable and "''|0|1" in ss_load_enable and
+        "return 22" in ss_load_enable,
+        "Shadowsocks start/restart must fail closed on unreadable or malformed enable state")
+ordered(ss_locked_action, ["ss_load_enabled_selector", "ss_load_runtime_state", 'case "$ss_action" in',
+                           "restart)", "ssp_close || return $?", 'if [ "$ss_enable" = "1" ]; then',
+                           "ssp_start || return $?", "ss_drop_caches"],
+        "locked Shadowsocks restart order")
+require("ss_lifecycle_lock_prepare" in ss_lock_run and "ss_lifecycle_lock_execute" in ss_lock_run and
+        "ss_lifecycle_locked_action" in ss_lock_run and
+        "start|start-for-firmware-restore|stop|restart|reserver" in ss_lock_run,
+        "all mutating Shadowsocks actions must share one bounded lifecycle lock")
+require("9>&-" in ss_run_bin and "9>&-" in ss_watchcat_launch and
+        script.count(">/dev/null 2>&1 9>&- &") == 3 and "9>&-" in ss_dns_restart,
+        "long-lived proxy, DNS and monitor children must not retain the lifecycle lock FD")
+require("stat -c '%u %a %h'" in lock_helper and "flock -n 9" in lock_helper and
+        "return 127" in lock_helper and "exec 9>>" in lock_helper and "rm -f" not in lock_helper,
+        "the stable lock inode must be private, bounded and fail closed without flock")
+require("lifecycle actions interleaved" in lock_test and "FD 9 leaked" in lock_test and
+        "invalid enable selector was accepted" in lock_test and
+        "restart stopped the service after selector read failure" in lock_test,
+        "Shadowsocks regression must cover contention, FD hygiene and selector failures")
+require("trunk/user/shadowsocks/scripts/shadowsocks_lifecycle_lock.sh" in workflow and
+        "trunk/user/shadowsocks/tests/lifecycle_lock.sh" in workflow and
+        "sh trunk/user/shadowsocks/tests/lifecycle_lock.sh" in workflow,
+        "push and pull-request workflow must run the lifecycle lock regression")
+
+ss_start_c = c_function(services_source, "start_ss(void)")
+ss_restore_start_c = c_function(services_source, "start_ss_for_firmware_restore(void)")
+ss_restart_c = c_function(services_source, "restart_ss(void)")
+require('eval("/usr/bin/shadowsocks.sh", "start")' in ss_start_c and
+        'eval("/usr/bin/shadowsocks.sh", "start-for-firmware-restore")' in ss_restore_start_c and
+        'eval("/usr/bin/shadowsocks.sh", "restart")' in ss_restart_c and
+        "stop_ss()" not in ss_restart_c and "start_ss_with_mode" not in ss_restart_c,
+        "RC callers must delegate complete Shadowsocks transitions to the lock-owning launcher")
+print("Shadowsocks lifecycle serialization and RC integration source contract: PASS")
 
 cgroup_helpers = script[script.index("ss_cgroup_mkdir() {"):script.index("cgroups_cleanup() {")]
 cgroup_init = cgroup_helpers[cgroup_helpers.index("cgroups_init() {"):]

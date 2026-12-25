@@ -12,8 +12,6 @@
 #
 
 NAME=shadowsocksr
-pppoemwan=`nvram get pppoemwan_enable`
-http_username=`nvram get http_username`
 CONFIG_FILE=/tmp/${NAME}.json
 CONFIG_UDP_FILE=/tmp/${NAME}_u.json
 CONFIG_SOCK5_FILE=/tmp/${NAME}_s.json
@@ -31,9 +29,6 @@ wan_bp_ips="/tmp/whiteip.txt"
 wan_fw_ips="/tmp/blackip.txt"
 lan_fp_ips="/tmp/lan_ip.txt"
 lan_gm_ips="/tmp/lan_gmip.txt"
-run_mode=`nvram get ss_run_mode`
-lan_con=`nvram get lan_con`
-GLOBAL_SERVER=`nvram get global_server`
 socks=""
 SS_RULES=/usr/bin/ss-rules
 [ -x /etc/storage/ss-rules ] && SS_RULES=/etc/storage/ss-rules
@@ -47,7 +42,37 @@ log() {
 	echo "$(date "+%Y-%m-%d %H:%M:%S") $@" >> "/tmp/ssrplus.log"
 }
 
+ss_load_runtime_state()
+{
+	# Snapshot mutable selectors only after the shared lifecycle lock is held.
+	pppoemwan=$(nvram get pppoemwan_enable)
+	http_username=$(nvram get http_username)
+	run_mode=$(nvram get ss_run_mode)
+	lan_con=$(nvram get lan_con)
+	GLOBAL_SERVER=$(nvram get global_server)
+	return 0
+}
+
+ss_load_enabled_selector()
+{
+	if ss_enable=$(nvram get_checked ss_enable); then
+		:
+	else
+		ss_enable_status=$?
+		log "Cannot read Shadowsocks enable selector (status=$ss_enable_status)"
+		return "$ss_enable_status"
+	fi
+	case "$ss_enable" in
+		''|0|1) return 0 ;;
+		*)
+			log "Invalid Shadowsocks enable selector; preserving current service state"
+			return 22
+			;;
+	esac
+}
+
 . /usr/bin/shadowsocks_process_lifecycle.sh || exit 1
+. /usr/bin/shadowsocks_lifecycle_lock.sh || exit 1
 . /usr/bin/dnsmasq_config_lifecycle.sh || exit 1
 
 find_bin() {
@@ -136,7 +161,7 @@ run_bin() {
 			log "Proxy worker launch blocked by cgroup attachment failure (status=$cgroup_status)"
 			exit "$cgroup_status"
 		fi
-		exec "$@" > /dev/null 2>&1
+		exec "$@" > /dev/null 2>&1 9>&-
 	) &
 
 	if ss_wait_named_process_count "$process_name" "$expected_count" 5; then
@@ -585,12 +610,12 @@ start_dns_proxy() {
 		log "启动 dns2tcp：5353 端口..."
 		# 将dnsserver (上游国外DNS: 比如 8.8.8.8) 放入ipset:gfwlist，强制走SS_SPEC_WAN_FW代理
 		ipset add gfwlist "$dns_upstream" 2>/dev/null
-		"$dns_process_executable" -L"127.0.0.1#5353" -R"$dns_upstream" >/dev/null 2>&1 &
+		"$dns_process_executable" -L"127.0.0.1#5353" -R"$dns_upstream" >/dev/null 2>&1 9>&- &
 	else
 		log "启动 dnsproxy：5353 端口..."
 		# 将dnsserver (上游国外DNS: 比如 8.8.8.8) 放入ipset:gfwlist，强制走SS_SPEC_WAN_FW代理
 		ipset add gfwlist "$dns_upstream" 2>/dev/null
-		"$dns_process_executable" -d -p 5353 -R "$dns_upstream" >/dev/null 2>&1 &
+		"$dns_process_executable" -d -p 5353 -R "$dns_upstream" >/dev/null 2>&1 9>&- &
 	fi
 
 	if ss_wait_named_process_started "$dns_process" 5; then
@@ -1066,7 +1091,7 @@ rules() {
 }
 
 ss_launch_watchcat() {
-	/usr/bin/ss-monitor "$@" >/dev/null 2>&1 &
+	/usr/bin/ss-monitor "$@" >/dev/null 2>&1 9>&- &
 }
 
 start_watchcat() {
@@ -1141,7 +1166,6 @@ ssp_start() {
 	local cgroups_init_attempted=0
 
 	SS_START_STATUS=0
-	ss_enable=`nvram get ss_enable`
 	if rules; then
 		cgroups_init_attempted=1
 		if cgroups_init; then
@@ -1267,7 +1291,8 @@ ssp_start_for_firmware_restore() {
 
 
 ss_restart_dhcpd() {
-	/sbin/restart_dhcpd
+	# The helper may detach dnsmasq; it must not retain the lifecycle lock FD.
+	/sbin/restart_dhcpd 9>&-
 }
 
 ss_run_detect() {
@@ -1504,64 +1529,86 @@ ressp() {
 	return 0
 }
 
-case $1 in
-status)
-	if ss_service_presence; then
-		exit 0
-	else
-		ss_service_presence_status=$?
+ss_drop_caches()
+{
+	echo 3 > /proc/sys/vm/drop_caches
+}
+
+ss_lifecycle_locked_action()
+{
+	ss_action="$1"
+	case "$ss_action" in
+		start|start-for-firmware-restore|restart) ss_load_enabled_selector || return $? ;;
+	esac
+	case "$ss_action" in
+		start|start-for-firmware-restore)
+			[ "$ss_enable" = "1" ] || return 0
+			;;
+	esac
+	ss_load_runtime_state || return $?
+	case "$ss_action" in
+		start)
+			if [ "$(nvram get ss_adblock)" = "1" ]; then start_AD; fi
+			ssp_start || return $?
+			ss_drop_caches
+			;;
+		start-for-firmware-restore)
+			if [ "$(nvram get ss_adblock)" = "1" ]; then start_AD; fi
+			ssp_start_for_firmware_restore || return $?
+			ss_drop_caches
+			;;
+		stop)
+			ssp_close || return $?
+			ss_drop_caches
+			;;
+		restart)
+			ssp_close || return $?
+			if [ "$ss_enable" = "1" ]; then ssp_start || return $?; fi
+			ss_drop_caches
+			;;
+		reserver)
+			ssp_close || return $?
+			ressp || return $?
+			ss_drop_caches
+			;;
+		*) return 2 ;;
+	esac
+}
+
+ss_lifecycle_lock_run()
+{
+	[ "$#" -eq 1 ] || return 2
+	case "$1" in
+		start|start-for-firmware-restore|stop|restart|reserver) ;;
+		*) return 2 ;;
+	esac
+	ss_lock_file=$(ss_lifecycle_lock_path) || return 1
+	if ss_lifecycle_lock_prepare "$ss_lock_file"; then :; else
+		ss_lock_status=$?
+		log "Shadowsocks lifecycle lock preparation failed (status=$ss_lock_status)"
+		return "$ss_lock_status"
 	fi
+	if ss_lifecycle_lock_execute "$ss_lock_file" 30 ss_lifecycle_locked_action "$1"; then
+		return 0
+	else
+		ss_lock_status=$?
+		log "Shadowsocks lifecycle action failed or lock wait expired (status=$ss_lock_status)"
+		return "$ss_lock_status"
+	fi
+}
+
+case "${1:-}" in
+status)
+	if ss_service_presence; then exit 0; else ss_service_presence_status=$?; fi
 	case "$ss_service_presence_status" in
-		1) exit 3 ;; # Confirmed ABSENT
-		*) exit 4 ;; # UNKNOWN: callers must not treat an incomplete scan as absent
+		1) exit 3 ;;
+		*) exit 4 ;;
 	esac
 	;;
-start)
-	if [ $(nvram get ss_adblock) = "1" ]; then
-		start_AD
-	fi
-	ssp_start || exit $?
-	echo 3 > /proc/sys/vm/drop_caches
-	;;
-start-for-firmware-restore)
-	if [ $(nvram get ss_adblock) = "1" ]; then
-		start_AD
-	fi
-	ssp_start_for_firmware_restore || exit $?
-	echo 3 > /proc/sys/vm/drop_caches
-	;;
-stop)
-	if ssp_close; then
-		:
-	else
-		close_status=$?
-		exit "$close_status"
-	fi
-	echo 3 > /proc/sys/vm/drop_caches
-	;;
-restart)
-	if ssp_close; then
-		:
-	else
-		close_status=$?
-		exit "$close_status"
-	fi
-	ssp_start || exit $?
-	echo 3 > /proc/sys/vm/drop_caches
-	;;
-reserver)
-	if ssp_close; then
-		:
-	else
-		close_status=$?
-		exit "$close_status"
-	fi
-	ressp || exit $?
-	echo 3 > /proc/sys/vm/drop_caches
+start|start-for-firmware-restore|stop|restart|reserver)
+	if ss_lifecycle_lock_run "$1"; then exit 0; else ss_lifecycle_action_status=$?; exit "$ss_lifecycle_action_status"; fi
 	;;
 *)
 	echo "check"
-	#exit 0
 	;;
 esac
-

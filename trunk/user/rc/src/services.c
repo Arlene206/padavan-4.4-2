@@ -2186,62 +2186,22 @@ int stop_ss(void){
 	return eval("/usr/bin/shadowsocks.sh","stop");
 }
 
-static int
-start_ss_with_mode(int ss_enable)
+int start_ss(void)
 {
-	if (ss_enable != 1)
-		return 0;
+	/* The shell launcher checks ss_enable and serializes the complete start. */
 	return eval("/usr/bin/shadowsocks.sh", "start");
 }
 
-int start_ss(void)
-{
-	int ss_enable = 0;
-	int config_status;
-
-	config_status = service_enabled_mode_status(
-		"Shadowsocks", "ss_enable", &ss_enable);
-	if (config_status != 0)
-		return config_status;
-	return start_ss_with_mode(ss_enable);
-}
-
-/* Firmware rollback distinguishes a healthy local-only start from the
- * legacy status 1 returned when no global proxy node is configured. */
+/* Firmware rollback's local-only success mapping lives in the locked launcher. */
 int start_ss_for_firmware_restore(void)
 {
-	int ss_enable = 0;
-	int config_status;
-
-	config_status = service_enabled_mode_status(
-		"Shadowsocks", "ss_enable", &ss_enable);
-	if (config_status != 0)
-		return config_status;
-	if (ss_enable != 1)
-		return 0;
 	return eval("/usr/bin/shadowsocks.sh", "start-for-firmware-restore");
 }
 
 int restart_ss(void)
 {
-	int ss_enable = 0;
-	int config_status, stop_status;
-
-	config_status = service_enabled_mode_status(
-		"Shadowsocks", "ss_enable", &ss_enable);
-	if (config_status != 0) {
-		logmessage(LOGNAME,
-			   "Shadowsocks restart aborted because configuration is unavailable (status=%d)",
-			   config_status);
-		return config_status;
-	}
-
-	stop_status = stop_ss();
-	if (stop_status != 0) {
-		logmessage(LOGNAME, "ss restart aborted because stop failed");
-		return stop_status;
-	}
-	return start_ss_with_mode(ss_enable);
+	/* One launcher owns selector read, stop and conditional start under one lock. */
+	return eval("/usr/bin/shadowsocks.sh", "restart");
 }
 
 /*
