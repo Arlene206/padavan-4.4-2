@@ -6,11 +6,13 @@ on:
     paths:
       - ".github/workflows/static-route-ui.yml"
       - "scripts/check_static_route_ui.py"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WAN_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_GWStaticRoute_Content.asp"
   pull_request:
     paths:
       - ".github/workflows/static-route-ui.yml"
       - "scripts/check_static_route_ui.py"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WAN_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_GWStaticRoute_Content.asp"
   workflow_dispatch:
 
