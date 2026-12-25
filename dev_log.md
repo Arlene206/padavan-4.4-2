@@ -1,3 +1,9 @@
+## 2026-12-26 — Repair YAML indentation in WAN DHCP snapshot contract
+
+- Base main SHA: `b7c1c6e3dfe0512558edd189dc9d9c9f288fe1ac`. The first SIT lifecycle migration commit created a malformed inline workflow block: the newly added `unit, &startup_snapshot` assertion lacked the block's ten-space indentation. GitHub represented the malformed workflow-file parse as a completed failure run `51830796415` with no jobs; no Python regression step ran.
+- Restored the assertion's indentation and checked the edited line remains inside the existing `run: |` script block. The companion WAN route source checker remains on the snapshot-aware contract. This is a workflow-only correction; no C source changed.
+- The corrected workflow and route suites must rerun on this new exact SHA. On parent `b7c1c6e3dfe0512558edd189dc9d9c9f288fe1ac`, the other selected host suites were queued/in progress; no current L3/L4 claim is made.
+
 ## 2026-12-26 — Retarget SIT lifecycle checks to the snapshot-consuming implementation
 
 - Base main SHA: `d165bf615c6dc8ee3ae55d104467a11fdf7b6147`. Exact-head WAN DHCP callback `51830115878` failed at inline `<stdin>:1490` because its detailed SIT lifecycle contract still extracted the old public `start_sit_tunnel()` implementation. Exact-head WAN route status `51830115769` failed at `check_wan_dns_read_status.py:1335` for the same stale function-body lookup.

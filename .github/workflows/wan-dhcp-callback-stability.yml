@@ -1992,7 +1992,7 @@ jobs:
           native_start = body(wan6_source, "int wan6_up(char *wan_ifname, int unit)")
           assert "WAN6_NATIVE_CHECK(" in native_start
           assert "status = start_sit_tunnel_with_snapshot(" in native_start
-assert "unit, &startup_snapshot" in native_start
+          assert "unit, &startup_snapshot" in native_start
           sit_identity_commit = 'status = set_wan_unit_value_status(unit, "ifname6", IFNAME_SIT);'
           assert "wan6_publish_sit_identity(" not in native_start
           assert "identity_publish_attempted = 1;" in sit_start
