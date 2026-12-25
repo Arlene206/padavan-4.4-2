@@ -3010,13 +3010,46 @@ require("count=$((i - 1))" in mwan and
 require("process_pidfile_read_identity_set(" in mwan_identity and
         'context->pidfiles, context->count, "pppd", scan_error' in mwan_identity,
         "Multi-WAN readiness must validate every expected linkname PID identity")
-require(pidfile_batch_compact.count("process_inventory_scan(process_name,&snapshot);") == 1 and
-        "process_inventory_scan_with_ops(" in pidfile_batch and
+pidfile_batch_first_read = pidfile_batch_compact.index(
+    "entries[i].read_result=process_pidfile_read("
+)
+pidfile_batch_first_scan = pidfile_batch_compact.index("state=ops?")
+pidfile_batch_absent_guard = pidfile_batch_compact.index(
+    "if(state==PROCESS_PRESENCE_ABSENT){"
+)
+pidfile_batch_missing_authority = pidfile_batch_compact.index(
+    "entries[i].valid&&entries[i].read_result!=0&&entries[i].read_error==ENOENT",
+    pidfile_batch_absent_guard,
+)
+pidfile_batch_retry_flag = pidfile_batch_compact.index(
+    "retry_missing_snapshot=1;", pidfile_batch_missing_authority
+)
+pidfile_batch_retry_guard = pidfile_batch_compact.index(
+    "if(retry_missing_snapshot){", pidfile_batch_retry_flag
+)
+pidfile_batch_refresh_release = pidfile_batch_compact.index(
+    "process_snapshot_release(&snapshot);", pidfile_batch_retry_guard
+)
+pidfile_batch_refresh_scan = pidfile_batch_compact.index(
+    "state=ops?", pidfile_batch_retry_guard
+)
+pidfile_batch_identity_check = pidfile_batch_compact.index(
+    "process_pidfile_read_identity_from_snapshot(",
+    pidfile_batch_refresh_scan,
+)
+require(pidfile_batch_compact.count("process_inventory_scan(process_name,&snapshot);") == 2 and
+        pidfile_batch_compact.count("state=ops?") == 2 and
+        pidfile_batch_compact.count("process_inventory_scan_with_ops(") == 2 and
+        pidfile_batch_compact.count("if(retry_missing_snapshot){") == 1 and
+        pidfile_batch_first_read < pidfile_batch_first_scan <
+        pidfile_batch_absent_guard < pidfile_batch_missing_authority <
+        pidfile_batch_retry_flag < pidfile_batch_retry_guard <
+        pidfile_batch_refresh_release < pidfile_batch_refresh_scan <
+        pidfile_batch_identity_check and
         "process_identity_validate_with_ops(" in pidfile_identity_validation and
-        "process_pidfile_read_identity_from_snapshot(" in pidfile_batch and
         "process_pidfile_set_state_record(" in pidfile_batch and
         "process_pidfile_set_state_result(" in pidfile_batch,
-        "Multi-WAN PID identity batch must reuse one procfs snapshot and keep injectable validation deterministic")
+        "Multi-WAN PID identity batch must reuse one initial procfs snapshot and at most one ENOENT-gated shared refresh")
 require("state->permanent_error" in pidfile_set_policy and
         "state->saw_retryable_unknown" in pidfile_set_policy and
         "error == EAGAIN" in pidfile_set_policy and

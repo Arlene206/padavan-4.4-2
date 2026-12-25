@@ -1,3 +1,12 @@
+## 2026-12-25 — Update PID inventory checker contracts for the conditional shared refresh
+
+- Parent source SHA: `4e7d03a21853f6e89ea2bd8856ec332e56fe558d`. The production change intentionally has an initial shared procfs scan plus one optional shared refresh when the first inventory is ABSENT and at least one captured PID-file read returned ENOENT. The refresh occurs once for the complete batch before per-path identity checks; injected scan operations are used for both passes.
+- Exact source-SHA process inventory/lifecycle run `51712656038` failed at `scripts/check_process_lifecycle_integration.py:1115` because its old contract required exactly one direct procfs scan. The PID-file C regression binary and the dedicated `process-lifecycle-regression.yml` static check passed, including the daemon-visible-before-PID-publication case; the later broad integration source checker was the failing step.
+- Exact source-SHA VPN lifecycle run `51712656007` failed at `scripts/check_vpn_server_lifecycle.py:3013` on the same obsolete one-scan assertion. All preceding VPN C regressions and lifecycle checks passed. Both checkers are updated here to require exactly two possible scan call sites, one initial scan, and one refresh gated by initial ABSENT plus a valid missing PID-file authority (ENOENT); they also verify the refresh ordering and preserve shared injectable validation.
+- Exact XY-C1 firmware run `51712656122` is still in progress for production source SHA `4e7d03a...`; Build was in progress and TRX verification/artifact upload pending at last poll. It is not L3 until all three gates succeed on the same SHA.
+- No local firmware build, physical-router L4 test, or L3 result for this checker-only commit is claimed. Exact-head Actions must be checked after publication.
+
+---
 ## 2026-12-25 — Refresh absent PID inventories before treating a missing PID file as stopped
 
 - Parent main: `162d0ebe21ace291572ea51479509b64dcdc912e`. Added a second shared procfs inventory only when the first inventory is ABSENT and at least one PID-file authority is ENOENT. The single-reader path refreshes once in the same condition; the batch reader performs one shared refresh for all paths, not one scan per daemon.

@@ -1112,9 +1112,49 @@ pidfile_identity_set_body = c_function_body(
     pidfile_source, "process_pidfile_read_identity_set_internal("
 )
 pidfile_identity_set_compact = "".join(pidfile_identity_set_body.split())
-assert pidfile_identity_set_compact.count("process_inventory_scan(process_name,&snapshot);") == 1
-assert "process_inventory_scan_with_ops(" in pidfile_identity_set_compact
-assert "process_pidfile_read_identity_from_snapshot(" in pidfile_identity_set_compact
+pidfile_batch_first_read = pidfile_identity_set_compact.index(
+    "entries[i].read_result=process_pidfile_read("
+)
+pidfile_batch_first_scan = pidfile_identity_set_compact.index("state=ops?")
+pidfile_batch_absent_guard = pidfile_identity_set_compact.index(
+    "if(state==PROCESS_PRESENCE_ABSENT){"
+)
+pidfile_batch_missing_authority = pidfile_identity_set_compact.index(
+    "entries[i].valid&&entries[i].read_result!=0&&entries[i].read_error==ENOENT",
+    pidfile_batch_absent_guard,
+)
+pidfile_batch_retry_flag = pidfile_identity_set_compact.index(
+    "retry_missing_snapshot=1;", pidfile_batch_missing_authority
+)
+pidfile_batch_retry_guard = pidfile_identity_set_compact.index(
+    "if(retry_missing_snapshot){", pidfile_batch_retry_flag
+)
+pidfile_batch_refresh_release = pidfile_identity_set_compact.index(
+    "process_snapshot_release(&snapshot);", pidfile_batch_retry_guard
+)
+pidfile_batch_refresh_scan = pidfile_identity_set_compact.index(
+    "state=ops?", pidfile_batch_retry_guard
+)
+pidfile_batch_identity_check = pidfile_identity_set_compact.index(
+    "process_pidfile_read_identity_from_snapshot(",
+    pidfile_batch_refresh_scan,
+)
+assert (
+    pidfile_identity_set_compact.count(
+        "process_inventory_scan(process_name,&snapshot);"
+    ) == 2
+    and pidfile_identity_set_compact.count("state=ops?") == 2
+    and pidfile_identity_set_compact.count("process_inventory_scan_with_ops(") == 2
+    and pidfile_identity_set_compact.count("if(retry_missing_snapshot){") == 1
+    and pidfile_batch_first_read < pidfile_batch_first_scan
+    < pidfile_batch_absent_guard < pidfile_batch_missing_authority
+    < pidfile_batch_retry_flag < pidfile_batch_retry_guard
+    < pidfile_batch_refresh_release < pidfile_batch_refresh_scan
+    < pidfile_batch_identity_check
+    and "process_pidfile_read_identity_from_snapshot(" in pidfile_identity_set_compact
+)
+assert "process_pidfile_set_state_record(" in pidfile_identity_set_compact
+assert "process_pidfile_set_state_result(" in pidfile_identity_set_compact
 assert "process_identity_validate_with_ops(" in pidfile_identity_helper_compact
 assert "process_pidfile_set_state_record(" in pidfile_identity_set_compact
 assert "process_pidfile_set_state_result(" in pidfile_identity_set_compact
