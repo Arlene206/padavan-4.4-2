@@ -272,10 +272,17 @@ require("case 'n':" in xl2tpd_source and
         "xl2tpd must ACK or reject the dedicated default-LNS reload command")
 require("xl2tpd_lns_reload_publish" in xl2tpd_lns_policy and
         "entry->config = *active;" in xl2tpd_lns_policy and
+        "xl2tpd_lns_config_equal" in xl2tpd_lns_policy and
+        "xl2tpd_lns_reload_ranges_equal" in xl2tpd_lns_policy and
+        "xl2tpd_lns_config_equal(deflns, candidate)" in lns_publish and
+        lns_publish.index("xl2tpd_lns_config_equal(deflns, candidate)") <
+        lns_publish.index("xl2tpd_lns_reload_publish(") and
         "test_publish_retires_old_config_until_daemon_exit" in xl2tpd_lns_test and
         "test_removing_default_preserves_existing_session_config" in xl2tpd_lns_test and
+        "test_identical_configuration_ignores_runtime_state" in xl2tpd_lns_test and
+        "test_configuration_changes_are_detected" in xl2tpd_lns_test and
         "test_invalid_publish_arguments_fail_closed" in xl2tpd_lns_test,
-        "default-LNS replacement must keep old objects alive for existing tunnels")
+        "default-LNS reload must skip identical snapshots and preserve old objects for active tunnels")
 require("shared xl2tpd LNS reload lifetime regression" in workflow and
         "trunk/user/xl2tpd/src/tests/xl2tpd_lns_reload_policy.c" in workflow and
         "trunk/user/xl2tpd/src/file.c" in workflow and

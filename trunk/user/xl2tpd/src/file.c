@@ -1703,6 +1703,10 @@ reload_lns_config(void)
 
 	if (read_default_lns_config(&candidate) != 0)
 		return -1;
+	if (xl2tpd_lns_config_equal(deflns, candidate)) {
+		free_lns_config(candidate);
+		return 0;
+	}
 	status = xl2tpd_lns_reload_publish(&deflns, &retired_deflns, candidate);
 	if (status != 0) {
 		free_lns_config(candidate);
