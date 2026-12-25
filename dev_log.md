@@ -1,3 +1,8 @@
+## 2026-12-25 — Complete the exact handoff contract phrase required by CI
+
+- Exact AI handoff run `51794006108` on `62f97d68f90c4eb4a2f8db0e94cc1916b5a0e846` progressed past the prior missing checkpoint section, then failed at the next validator assertion: `handoff is missing cross-session execution rule: one atomic main commit`.
+- Restated the existing Git workflow mandate to include the exact atomic-main-commit requirement. This is a documentation-validator compatibility correction; the new commit's AI handoff run must verify the complete checker, including archive inventory and hash integrity.
+
 ## 2026-12-25 — Restore mandatory end-of-session handoff checkpoint
 
 - Exact AI handoff run `51793456143` on `86316c36bee3f8e5c26406df84671260d7e32b10` failed because `SESSION_HANDOFF.md` lacked the mandatory end-of-session accuracy checkpoint required by `scripts/check_ai_handoff_docs.py`; its required current-state, active-task, verification-boundary and exact-first-action headings were also absent.

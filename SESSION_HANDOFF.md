@@ -2,7 +2,7 @@
 
 # Cross-session execution mandate
 
-Continue the same repository workstream across conversations. Do not repeat completed startup recovery or broad audits without new drift evidence. For every logical source/test task, modify source, test it, create all blobs and one complete Git tree, create one commit with the expected current main SHA as its sole parent, then advance `main` with `force=false` and `expected_sha`. Check Actions for the exact commit SHA. PASS → continue; FAIL → inspect logs and fix; PENDING → work on an independent task instead of waiting. Never force-push or publish partial multi-file commits.
+Continue the same repository workstream across conversations. Do not repeat completed startup recovery or broad audits without new drift evidence. For every logical source/test task, modify source, test it, create all blobs and one complete Git tree, then publish one atomic main commit with the expected current main SHA as its sole parent and advance `main` using `force=false` and `expected_sha`. Check Actions for the exact commit SHA. PASS → continue; FAIL → inspect logs and fix; PENDING → work on an independent task instead of waiting. Never force-push or publish partial multi-file commits.
 
 ## Current repository state
 
