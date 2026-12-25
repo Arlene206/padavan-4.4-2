@@ -461,6 +461,22 @@ wan_nvram_transaction_end_callback(void *context)
 
 
 static int
+wan_nvram_transaction_set_callback(void *context, const char *param_name,
+                                   const char *value, int is_temp)
+{
+	struct nvram_transaction *transaction =
+		(struct nvram_transaction *)context;
+
+	if (!transaction || !param_name || !param_name[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_set(transaction, param_name, (char *)value,
+				    is_temp);
+}
+
+
+static int
 wan_dhcp_nvram_transaction_get_value(void *context, const char *param_name,
                                      const char **value)
 {
@@ -1204,6 +1220,61 @@ wan_manual_endpoint_snapshot(char *wan_addr, size_t wan_addr_size,
 
 static int wan_vars_reset_status;
 
+/*
+ * Stage the mode, EAP identity and shared password as one coherent WAN-unit
+ * tuple. Per-key transactions cannot prevent startup from combining members
+ * copied from different UI configuration generations.
+ */
+static int
+set_wan_unit_auth_params_status(int unit, const char *const *params,
+                                unsigned int count)
+{
+	struct nvram_transaction transaction;
+	struct rc_wan_nvram_param_stage fields[3];
+	char source_names[3][64], target_names[3][64];
+	char source_values[3][2048], previous_values[3][2048];
+	unsigned int i;
+	int length, status;
+
+	if (unit < 0 || !params || count == 0 || count > 3)
+		return EINVAL;
+	memset(fields, 0, sizeof(fields));
+	memset(source_values, 0, sizeof(source_values));
+	memset(previous_values, 0, sizeof(previous_values));
+
+	for (i = 0; i < count; ++i) {
+		if (!params[i] || !params[i][0])
+			return EINVAL;
+		length = snprintf(source_names[i], sizeof(source_names[i]),
+				  "wan_%s", params[i]);
+		if (length < 0)
+			return errno ? errno : EIO;
+		if ((size_t)length >= sizeof(source_names[i]))
+			return ENAMETOOLONG;
+		length = snprintf(target_names[i], sizeof(target_names[i]),
+				  "wan%d_%s", unit, params[i]);
+		if (length < 0)
+			return errno ? errno : EIO;
+		if ((size_t)length >= sizeof(target_names[i]))
+			return ENAMETOOLONG;
+
+		fields[i].source_name = source_names[i];
+		fields[i].target_name = target_names[i];
+		fields[i].source_value = source_values[i];
+		fields[i].source_value_size = sizeof(source_values[i]);
+		fields[i].previous_value = previous_values[i];
+		fields[i].previous_value_size = sizeof(previous_values[i]);
+	}
+
+	status = rc_wan_nvram_stage_param_group(
+		fields, count, wan_nvram_transaction_begin_callback,
+		wan_nvram_transaction_get_callback,
+		wan_nvram_transaction_set_callback,
+		wan_nvram_transaction_end_callback, &transaction);
+	return status;
+}
+
+
 static int
 reset_wan_vars_status(void)
 {
@@ -1290,9 +1361,9 @@ reset_wan_vars_status(void)
 		goto reset_failed;
 	}
 
-	proto_status = rc_wan_nvram_set_required_params(
-		auth_params, (unsigned int)(sizeof(auth_params) / sizeof(auth_params[0])),
-		set_wan_unit_param_status_callback, &unit);
+	proto_status = set_wan_unit_auth_params_status(
+		unit, auth_params,
+		(unsigned int)(sizeof(auth_params) / sizeof(auth_params[0])));
 	if (proto_status != 0) {
 		reset_failure_context = "WAN authentication mode and credentials";
 		goto reset_failed;

@@ -2480,7 +2480,10 @@ assert "return kill_services(svcs, 3, 1);" in auth_stop_kabinet
 assert "return kill_services(svcs, 3, 1);" in auth_stop_eapol
 assert "auth_kabinet_restart_with_ops(" in auth_start_kabinet
 assert "nvram_safe_get(" not in auth_start_kabinet
-assert "nvram_get_checked(name, value)" in auth_nvram_get
+assert "nvram_transaction_get((struct nvram_transaction *)context" in auth_nvram_get
+assert "nvram_get_checked(name, value)" not in auth_nvram_get
+assert "auth_eapol_read_config_snapshot(" in auth_start_eapol
+assert "rc_wan_nvram_copy_snapshot(" in auth_source
 assert "rc_wan_nvram_copy_value(auth_kabinet_nvram_get" in auth_read_value
 assert 'eval("/usr/sbin/lanauth", "-f", credential_path)' in auth_start_service
 auth_start_service_compact = " ".join(auth_start_service.split())

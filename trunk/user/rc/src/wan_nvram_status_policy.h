@@ -536,6 +536,156 @@ rc_wan_nvram_copy_snapshot(const struct rc_wan_nvram_snapshot_field *fields,
 }
 
 
+typedef int (*rc_wan_nvram_set_fn)(void *context,
+				       const char *param_name,
+				       const char *value, int is_temp);
+
+struct rc_wan_nvram_param_stage {
+	const char *source_name;
+	const char *target_name;
+	char *source_value;
+	size_t source_value_size;
+	char *previous_value;
+	size_t previous_value_size;
+	int previous_present;
+};
+
+/*
+ * Copy a small related group of shared WAN values into per-unit keys while
+ * one NVRAM transaction excludes concurrent UI updates. Snapshot old targets
+ * first; if a write fails, roll back attempted target writes in reverse order.
+ */
+static inline int
+rc_wan_nvram_stage_param_group(
+	struct rc_wan_nvram_param_stage *fields, unsigned int count,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value, rc_wan_nvram_set_fn set_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context)
+{
+	unsigned int i, j;
+	int api_result, saved_errno, status, end_status;
+	int set_status, rollback_failed;
+	unsigned char attempted[16];
+
+	if (!fields || count == 0 || count > sizeof(attempted) ||
+	    !begin_transaction || !get_value || !set_value || !end_transaction)
+		return EINVAL;
+	memset(attempted, 0, sizeof(attempted));
+	for (i = 0; i < count; ++i) {
+		if (!fields[i].source_name || !fields[i].source_name[0] ||
+		    !fields[i].target_name || !fields[i].target_name[0] ||
+		    !fields[i].source_value || fields[i].source_value_size == 0 ||
+		    !fields[i].previous_value || fields[i].previous_value_size == 0 ||
+		    strcmp(fields[i].source_name, fields[i].target_name) == 0)
+			return EINVAL;
+		for (j = 0; j < i; ++j) {
+			if (strcmp(fields[i].source_name, fields[j].source_name) == 0 ||
+			    strcmp(fields[i].target_name, fields[j].target_name) == 0)
+				return EINVAL;
+		}
+		fields[i].source_value[0] = '\0';
+		fields[i].previous_value[0] = '\0';
+		fields[i].previous_present = 0;
+	}
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		goto done;
+
+	/* Capture every source and prior destination before any write occurs. */
+	for (i = 0; i < count; ++i) {
+		char *value = NULL;
+		int present;
+
+		errno = 0;
+		api_result = get_value(context, fields[i].source_name, &value);
+		saved_errno = errno;
+		status = rc_wan_nvram_read_status(api_result, saved_errno);
+		if (status != 0)
+			goto finish;
+		if (api_result == 1 && !value) {
+			status = EIO;
+			goto finish;
+		}
+		present = (api_result == 1);
+		status = rc_wan_nvram_copy_text(
+			present ? value : "", fields[i].source_value,
+			fields[i].source_value_size);
+		if (status != 0)
+			goto finish;
+
+		value = NULL;
+		errno = 0;
+		api_result = get_value(context, fields[i].target_name, &value);
+		saved_errno = errno;
+		status = rc_wan_nvram_read_status(api_result, saved_errno);
+		if (status != 0)
+			goto finish;
+		if (api_result == 1 && !value) {
+			status = EIO;
+			goto finish;
+		}
+		fields[i].previous_present = (api_result == 1);
+		status = rc_wan_nvram_copy_text(
+			fields[i].previous_present ? value : "",
+			fields[i].previous_value, fields[i].previous_value_size);
+		if (status != 0)
+			goto finish;
+	}
+
+	for (i = 0; i < count; ++i) {
+		attempted[i] = 1;
+		errno = 0;
+		set_status = set_value(context, fields[i].target_name,
+				       fields[i].source_value, 1);
+		saved_errno = errno;
+		status = rc_wan_nvram_write_status(set_status, saved_errno);
+		if (status != 0) {
+			int primary_status = status;
+
+			rollback_failed = 0;
+			for (j = i + 1; j > 0; --j) {
+				if (!attempted[j - 1])
+					continue;
+				errno = 0;
+				set_status = set_value(
+					context, fields[j - 1].target_name,
+					fields[j - 1].previous_present ?
+						fields[j - 1].previous_value : NULL, 1);
+				if (rc_wan_nvram_write_status(
+					set_status, errno) != 0)
+					rollback_failed = 1;
+			}
+			status = rollback_failed ? EIO : primary_status;
+			goto finish;
+		}
+	}
+
+finish:
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+
+done:
+	for (i = 0; i < count; ++i) {
+		if (fields[i].source_value)
+			memset(fields[i].source_value, 0,
+			       fields[i].source_value_size);
+		if (fields[i].previous_value)
+			memset(fields[i].previous_value, 0,
+			       fields[i].previous_value_size);
+		fields[i].previous_present = 0;
+	}
+	memset(attempted, 0, sizeof(attempted));
+	return status;
+}
+
 /*
  * Read an integer selector and its associated text from one NVRAM generation.
  * Parse only after the transaction closes; expose neither member if a read,

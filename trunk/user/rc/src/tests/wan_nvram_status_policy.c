@@ -2833,6 +2833,223 @@ test_wan_ip4_lookup_status_preserves_backend_errors(void)
 }
 
 
+
+struct fake_auth_param_stage {
+	char names[6][32];
+	char values[6][128];
+	char cache[128];
+	int active;
+	int reads;
+	int writes;
+	int begins;
+	int ends;
+	int fail_read_at;
+	int fail_write_at;
+	int fail_rollback_at;
+	int begin_status;
+	int end_status;
+};
+
+static void
+fake_auth_stage_init(struct fake_auth_param_stage *fake)
+{
+	memset(fake, 0, sizeof(*fake));
+	snprintf(fake->names[0], sizeof(fake->names[0]), "%s", "wan_auth_mode");
+	snprintf(fake->names[1], sizeof(fake->names[1]), "%s", "wan_auth_user");
+	snprintf(fake->names[2], sizeof(fake->names[2]), "%s", "wan_auth_pass");
+	snprintf(fake->names[3], sizeof(fake->names[3]), "%s", "wan0_auth_mode");
+	snprintf(fake->names[4], sizeof(fake->names[4]), "%s", "wan0_auth_user");
+	snprintf(fake->names[5], sizeof(fake->names[5]), "%s", "wan0_auth_pass");
+	snprintf(fake->values[0], sizeof(fake->values[0]), "%s", "2");
+	snprintf(fake->values[1], sizeof(fake->values[1]), "%s", "new-user");
+	snprintf(fake->values[2], sizeof(fake->values[2]), "%s", "new-secret");
+	snprintf(fake->values[3], sizeof(fake->values[3]), "%s", "1");
+	snprintf(fake->values[4], sizeof(fake->values[4]), "%s", "old-user");
+	snprintf(fake->values[5], sizeof(fake->values[5]), "%s", "old-secret");
+	fake->fail_read_at = -1;
+	fake->fail_write_at = -1;
+	fake->fail_rollback_at = -1;
+}
+
+static int
+fake_auth_stage_begin(void *opaque)
+{
+	struct fake_auth_param_stage *fake = (struct fake_auth_param_stage *)opaque;
+
+	fake->begins++;
+	if (fake->begin_status != 0)
+		return fake->begin_status;
+	if (fake->active)
+		return EBUSY;
+	fake->active = 1;
+	return 0;
+}
+
+static int
+fake_auth_stage_get(void *opaque, const char *name, char **value)
+{
+	struct fake_auth_param_stage *fake = (struct fake_auth_param_stage *)opaque;
+	int i, index = fake->reads++;
+
+	assert(fake->active);
+	if (index == fake->fail_read_at) {
+		errno = EACCES;
+		return -1;
+	}
+	for (i = 0; i < 6; ++i) {
+		if (strcmp(fake->names[i], name) == 0) {
+			snprintf(fake->cache, sizeof(fake->cache), "%s", fake->values[i]);
+			*value = fake->cache;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static int
+fake_auth_stage_set(void *opaque, const char *name, const char *value,
+                    int is_temp)
+{
+	struct fake_auth_param_stage *fake = (struct fake_auth_param_stage *)opaque;
+	int i, index = fake->writes++;
+
+	assert(fake->active);
+	assert(is_temp == 1);
+	if (index == fake->fail_write_at || index == fake->fail_rollback_at) {
+		errno = index == fake->fail_write_at ? ENOSPC : EIO;
+		return -1;
+	}
+	for (i = 0; i < 6; ++i) {
+		if (strcmp(fake->names[i], name) == 0) {
+			snprintf(fake->values[i], sizeof(fake->values[i]), "%s",
+				 value ? value : "");
+			return 0;
+		}
+	}
+	return EINVAL;
+}
+
+static int
+fake_auth_stage_end(void *opaque)
+{
+	struct fake_auth_param_stage *fake = (struct fake_auth_param_stage *)opaque;
+
+	fake->ends++;
+	if (!fake->active)
+		return EINVAL;
+	fake->active = 0;
+	return fake->end_status;
+}
+
+static int
+run_fake_auth_stage(struct fake_auth_param_stage *fake)
+{
+	struct rc_wan_nvram_param_stage fields[3];
+	char source_values[3][128], previous_values[3][128];
+	unsigned int i;
+
+	memset(source_values, 0, sizeof(source_values));
+	memset(previous_values, 0, sizeof(previous_values));
+	fields[0].source_name = "wan_auth_mode";
+	fields[0].target_name = "wan0_auth_mode";
+	fields[1].source_name = "wan_auth_user";
+	fields[1].target_name = "wan0_auth_user";
+	fields[2].source_name = "wan_auth_pass";
+	fields[2].target_name = "wan0_auth_pass";
+	for (i = 0; i < 3; ++i) {
+		fields[i].source_value = source_values[i];
+		fields[i].source_value_size = sizeof(source_values[i]);
+		fields[i].previous_value = previous_values[i];
+		fields[i].previous_value_size = sizeof(previous_values[i]);
+	}
+	return rc_wan_nvram_stage_param_group(
+		fields, 3, fake_auth_stage_begin, fake_auth_stage_get,
+		fake_auth_stage_set, fake_auth_stage_end, fake);
+}
+
+static void
+test_auth_param_group_stages_all_credentials_under_one_transaction(void)
+{
+	struct fake_auth_param_stage fake;
+	int status;
+
+	fake_auth_stage_init(&fake);
+	status = run_fake_auth_stage(&fake);
+	assert(status == 0);
+	assert(strcmp(fake.values[3], "2") == 0);
+	assert(strcmp(fake.values[4], "new-user") == 0);
+	assert(strcmp(fake.values[5], "new-secret") == 0);
+	assert(fake.begins == 1 && fake.ends == 1 && !fake.active);
+	assert(fake.reads == 6 && fake.writes == 3);
+}
+
+static void
+test_auth_param_group_write_failure_rolls_back_attempted_targets(void)
+{
+	struct fake_auth_param_stage fake;
+	int status;
+
+	fake_auth_stage_init(&fake);
+	fake.fail_write_at = 1;
+	status = run_fake_auth_stage(&fake);
+	assert(status == ENOSPC);
+	assert(strcmp(fake.values[3], "1") == 0);
+	assert(strcmp(fake.values[4], "old-user") == 0);
+	assert(strcmp(fake.values[5], "old-secret") == 0);
+	assert(fake.writes == 4);
+	assert(fake.begins == 1 && fake.ends == 1 && !fake.active);
+}
+
+static void
+test_auth_param_group_read_failure_prevents_writes(void)
+{
+	struct fake_auth_param_stage fake;
+	int status;
+
+	fake_auth_stage_init(&fake);
+	fake.fail_read_at = 4;
+	status = run_fake_auth_stage(&fake);
+	assert(status == EACCES);
+	assert(strcmp(fake.values[3], "1") == 0);
+	assert(strcmp(fake.values[4], "old-user") == 0);
+	assert(strcmp(fake.values[5], "old-secret") == 0);
+	assert(fake.writes == 0);
+	assert(fake.begins == 1 && fake.ends == 1 && !fake.active);
+}
+
+static void
+test_auth_param_group_rollback_failure_is_reported(void)
+{
+	struct fake_auth_param_stage fake;
+	int status;
+
+	fake_auth_stage_init(&fake);
+	fake.fail_write_at = 1;
+	fake.fail_rollback_at = 2;
+	status = run_fake_auth_stage(&fake);
+	assert(status == EIO);
+	assert(strcmp(fake.values[3], "1") == 0);
+	assert(strcmp(fake.values[4], "new-user") == 0);
+	assert(strcmp(fake.values[5], "old-secret") == 0);
+	assert(fake.begins == 1 && fake.ends == 1 && !fake.active);
+}
+
+static void
+test_auth_param_group_end_failure_reports_uncertain_publication(void)
+{
+	struct fake_auth_param_stage fake;
+	int status;
+
+	fake_auth_stage_init(&fake);
+	fake.end_status = EIO;
+	status = run_fake_auth_stage(&fake);
+	assert(status == EIO);
+	assert(strcmp(fake.values[3], "2") == 0);
+	assert(strcmp(fake.values[4], "new-user") == 0);
+	assert(strcmp(fake.values[5], "new-secret") == 0);
+	assert(fake.begins == 1 && fake.ends == 1 && !fake.active);
+}
+
 int
 main(void)
 {
@@ -2938,5 +3155,10 @@ main(void)
 	test_dhcp6c_hwaddr_snapshot_keeps_missing_mac_as_empty();
 	test_dhcp6c_hwaddr_snapshot_fails_closed_on_backend_error();
 	test_dhcp6c_hwaddr_snapshot_fails_closed_on_transaction_close_error();
+	test_auth_param_group_stages_all_credentials_under_one_transaction();
+	test_auth_param_group_write_failure_rolls_back_attempted_targets();
+	test_auth_param_group_read_failure_prevents_writes();
+	test_auth_param_group_rollback_failure_is_reported();
+	test_auth_param_group_end_failure_reports_uncertain_publication();
 	return 0;
 }

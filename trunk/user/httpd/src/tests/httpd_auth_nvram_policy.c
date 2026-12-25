@@ -251,9 +251,13 @@ test_account_update_status_preserves_operation_errors(void)
 
 
 struct fake_pair_nvram {
+	char mode[16];
+	char user[64];
 	char gateway[64];
 	char password[64];
 	char cache[64];
+	int have_mode;
+	int have_user;
 	int have_gateway;
 	int have_password;
 	int active;
@@ -272,8 +276,12 @@ static void
 pair_fixture_init(struct fake_pair_nvram *fake)
 {
 	memset(fake, 0, sizeof(*fake));
+	snprintf(fake->mode, sizeof(fake->mode), "%s", "1");
+	snprintf(fake->user, sizeof(fake->user), "%s", "old-user");
 	snprintf(fake->gateway, sizeof(fake->gateway), "%s", "192.0.2.1");
 	snprintf(fake->password, sizeof(fake->password), "%s", "old-secret");
+	fake->have_mode = 1;
+	fake->have_user = 1;
 	fake->have_gateway = 1;
 	fake->have_password = 1;
 	fake->fail_read_at = -1;
@@ -308,7 +316,13 @@ pair_get(void *opaque, const char *name, char **value)
 		errno = EIO;
 		return -1;
 	}
-	if (strcmp(name, "wan_auth_host") == 0) {
+	if (strcmp(name, "wan_auth_mode") == 0) {
+		stored = fake->mode;
+		present = fake->have_mode;
+	} else if (strcmp(name, "wan_auth_user") == 0) {
+		stored = fake->user;
+		present = fake->have_user;
+	} else if (strcmp(name, "wan_auth_host") == 0) {
 		stored = fake->gateway;
 		present = fake->have_gateway;
 	} else {
@@ -340,7 +354,23 @@ pair_set(void *opaque, const char *name, const char *value)
 		errno = EIO;
 		return -1;
 	}
-	if (strcmp(name, "wan_auth_host") == 0) {
+	if (strcmp(name, "wan_auth_mode") == 0) {
+		if (!value) {
+			fake->have_mode = 0;
+			fake->mode[0] = '\0';
+		} else {
+			snprintf(fake->mode, sizeof(fake->mode), "%s", value);
+			fake->have_mode = 1;
+		}
+	} else if (strcmp(name, "wan_auth_user") == 0) {
+		if (!value) {
+			fake->have_user = 0;
+			fake->user[0] = '\0';
+		} else {
+			snprintf(fake->user, sizeof(fake->user), "%s", value);
+			fake->have_user = 1;
+		}
+	} else if (strcmp(name, "wan_auth_host") == 0) {
 		if (!value) {
 			fake->have_gateway = 0;
 			fake->gateway[0] = '\0';
@@ -496,6 +526,96 @@ test_single_posted_pair_member_preserves_other_member(void)
 	assert(strcmp(fake.password, "replacement-secret") == 0);
 }
 
+
+static int
+run_auth_group_update(struct fake_pair_nvram *fake,
+                      const char *mode, const char *user,
+                      const char *host, const char *password,
+                      int *changed)
+{
+	const struct httpd_auth_nvram_update updates[4] = {
+		{ "wan_auth_mode", mode },
+		{ "wan_auth_user", user },
+		{ "wan_auth_host", host },
+		{ "wan_auth_pass", password }
+	};
+
+	return httpd_auth_nvram_update_group(
+		updates, 4, pair_begin, pair_get, pair_set, pair_end, fake, changed);
+}
+
+static void
+test_four_auth_fields_update_under_one_transaction(void)
+{
+	struct fake_pair_nvram fake;
+	int changed = 0;
+
+	pair_fixture_init(&fake);
+	assert(run_auth_group_update(&fake, "2", "new-user", "198.51.100.5",
+	                             "new-secret", &changed) == 0);
+	assert(changed == 1);
+	assert(strcmp(fake.mode, "2") == 0);
+	assert(strcmp(fake.user, "new-user") == 0);
+	assert(strcmp(fake.gateway, "198.51.100.5") == 0);
+	assert(strcmp(fake.password, "new-secret") == 0);
+	assert(fake.begins == 1 && fake.reads == 4 && fake.writes == 4);
+	assert(fake.ends == 1 && !fake.active);
+}
+
+static void
+test_four_auth_fields_second_or_later_write_failure_rolls_back_all(void)
+{
+	struct fake_pair_nvram fake;
+	int changed = 1;
+
+	pair_fixture_init(&fake);
+	fake.fail_write_at = 2;
+	assert(run_auth_group_update(&fake, "2", "new-user", "198.51.100.6",
+	                             "new-secret", &changed) == EACCES);
+	assert(changed == 0);
+	assert(strcmp(fake.mode, "1") == 0);
+	assert(strcmp(fake.user, "old-user") == 0);
+	assert(strcmp(fake.gateway, "192.0.2.1") == 0);
+	assert(strcmp(fake.password, "old-secret") == 0);
+	assert(fake.writes == 6 && fake.ends == 1 && !fake.active);
+}
+
+static void
+test_four_auth_fields_rollback_failure_reports_possible_partial_update(void)
+{
+	struct fake_pair_nvram fake;
+	int changed = 0;
+
+	pair_fixture_init(&fake);
+	fake.fail_write_at = 2;
+	fake.fail_rollback_at = 4;
+	assert(run_auth_group_update(&fake, "2", "new-user", "198.51.100.7",
+	                             "new-secret", &changed) == EIO);
+	assert(changed == 1);
+	assert(strcmp(fake.mode, "1") == 0);
+	assert(strcmp(fake.user, "new-user") == 0);
+	assert(strcmp(fake.gateway, "192.0.2.1") == 0);
+	assert(strcmp(fake.password, "old-secret") == 0);
+	assert(fake.ends == 1 && !fake.active);
+}
+
+static void
+test_one_auth_field_submission_preserves_other_three(void)
+{
+	struct fake_pair_nvram fake;
+	int changed = 0;
+
+	pair_fixture_init(&fake);
+	assert(run_auth_group_update(&fake, NULL, "replacement-user", NULL,
+	                             NULL, &changed) == 0);
+	assert(changed == 1 && fake.writes == 1);
+	assert(strcmp(fake.mode, "1") == 0);
+	assert(strcmp(fake.user, "replacement-user") == 0);
+	assert(strcmp(fake.gateway, "192.0.2.1") == 0);
+	assert(strcmp(fake.password, "old-secret") == 0);
+	assert(fake.begins == 1 && fake.ends == 1 && !fake.active);
+}
+
 int
 main(void)
 {
@@ -511,6 +631,10 @@ main(void)
 	test_invalid_arguments_fail_closed();
 	test_account_update_status_preserves_operation_errors();
 	test_pair_begin_failure_does_not_read_or_end();
+	test_four_auth_fields_update_under_one_transaction();
+	test_four_auth_fields_second_or_later_write_failure_rolls_back_all();
+	test_four_auth_fields_rollback_failure_reports_possible_partial_update();
+	test_one_auth_field_submission_preserves_other_three();
 	test_pair_update_writes_both_keys_under_one_transaction();
 	test_pair_update_unchanged_values_do_not_write();
 	test_second_pair_write_failure_rolls_back_both_values();

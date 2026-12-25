@@ -81,6 +81,27 @@ auth_kabinet_nvram_transaction_end(void *context)
 }
 
 static int
+auth_eapol_nvram_transaction_begin(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_begin((struct nvram_transaction *)context);
+}
+
+static int
+auth_eapol_nvram_transaction_end(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+
+static int
 auth_kabinet_validate_gateway(void *context, const char *gateway)
 {
 	(void)context;
@@ -375,11 +396,64 @@ failed:
 }
 
 
+static int
+auth_eapol_read_config_snapshot(int unit, char *mode, size_t mode_size,
+                                char *username, size_t username_size,
+                                char *password, size_t password_size)
+{
+	struct nvram_transaction transaction;
+	struct rc_wan_nvram_snapshot_field fields[3];
+	char mode_name[64], username_name[64], password_name[64];
+	int length;
+
+	if (unit < 0 || !mode || mode_size == 0 ||
+	    !username || username_size == 0 ||
+	    !password || password_size == 0)
+		return EINVAL;
+
+	length = snprintf(mode_name, sizeof(mode_name), "wan%d_auth_mode", unit);
+	if (length < 0)
+		return errno ? errno : EIO;
+	if ((size_t)length >= sizeof(mode_name))
+		return ENAMETOOLONG;
+	length = snprintf(username_name, sizeof(username_name),
+			  "wan%d_auth_user", unit);
+	if (length < 0)
+		return errno ? errno : EIO;
+	if ((size_t)length >= sizeof(username_name))
+		return ENAMETOOLONG;
+	length = snprintf(password_name, sizeof(password_name),
+			  "wan%d_auth_pass", unit);
+	if (length < 0)
+		return errno ? errno : EIO;
+	if ((size_t)length >= sizeof(password_name))
+		return ENAMETOOLONG;
+
+	fields[0].param_name = mode_name;
+	fields[0].destination = mode;
+	fields[0].destination_size = mode_size;
+	fields[1].param_name = username_name;
+	fields[1].destination = username;
+	fields[1].destination_size = username_size;
+	fields[2].param_name = password_name;
+	fields[2].destination = password;
+	fields[2].destination_size = password_size;
+
+	return rc_wan_nvram_copy_snapshot(
+		fields, 3, auth_eapol_nvram_transaction_begin,
+		auth_kabinet_nvram_get, auth_eapol_nvram_transaction_end,
+		&transaction);
+}
+
+
 int start_auth_eapol(char *ifname, int unit, int eap_algo)
 {
     int ret, status, cleanup_status, restore_status;
     int restore_supplicant_cleanup_status, restore_cli_cleanup_status;
-    char auth_user[2048], auth_pass[2048];
+    char auth_mode_text[16], auth_user[2048], auth_pass[2048];
+    char *mode_end;
+    long configured_mode;
+    int configured_eap_algo;
     char wpa_conf_temp[128];
     const char *wpa_conf = "/etc/wpa_supplicant.conf";
     char *eap_type = "MD5";
@@ -399,8 +473,41 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
         NULL
     };
 
-    if (!ifname || !*ifname)
+    if (!ifname || !*ifname || unit < 0)
         return EINVAL;
+
+    /*
+     * Mode, identity and password must belong to one NVRAM generation. The
+     * mode argument was selected earlier in WAN-up and may already be stale.
+     */
+    status = auth_eapol_read_config_snapshot(
+        unit, auth_mode_text, sizeof(auth_mode_text),
+        auth_user, sizeof(auth_user), auth_pass, sizeof(auth_pass));
+    if (status != 0) {
+        memset(auth_mode_text, 0, sizeof(auth_mode_text));
+        memset(auth_user, 0, sizeof(auth_user));
+        memset(auth_pass, 0, sizeof(auth_pass));
+        logmessage("EAPoL",
+                   "cannot snapshot WAN EAP mode and credentials; preserving current authentication (status=%d)",
+                   status);
+        return status;
+    }
+
+    errno = 0;
+    configured_mode = strtol(auth_mode_text, &mode_end, 10);
+    if (errno != 0 || mode_end == auth_mode_text || *mode_end != '\0' ||
+        configured_mode < 2 || configured_mode > 7) {
+        memset(auth_user, 0, sizeof(auth_user));
+        memset(auth_pass, 0, sizeof(auth_pass));
+        logmessage("EAPoL",
+                   "invalid WAN EAP mode in credential snapshot; preserving current authentication");
+        return EINVAL;
+    }
+    configured_eap_algo = (int)configured_mode - 2;
+    if (configured_eap_algo != eap_algo)
+        logmessage("EAPoL",
+                   "WAN EAP mode changed during startup selection; using the transactional snapshot");
+    eap_algo = configured_eap_algo;
 
 #if defined(SUPPORT_PEAP_SSL)
     if (eap_algo == 5) {
@@ -413,27 +520,7 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
     }
 #endif
 
-    /*
-     * Capture each credential into owned storage. Do not stop an active
-     * supplicant if either checked NVRAM read is incomplete.
-     */
-    status = get_wan_unit_value_copy_status(
-        unit, "auth_user", auth_user, sizeof(auth_user));
-    if (status != 0) {
-        logmessage("EAPoL",
-                   "cannot read WAN EAP identity; preserving current authentication (status=%d)",
-                   status);
-        return status;
-    }
-    status = get_wan_unit_value_copy_status(
-        unit, "auth_pass", auth_pass, sizeof(auth_pass));
-    if (status != 0) {
-        memset(auth_user, 0, sizeof(auth_user));
-        logmessage("EAPoL",
-                   "cannot read WAN EAP password; preserving current authentication (status=%d)",
-                   status);
-        return status;
-    }
+    /* All three fields above were copied under one NVRAM transaction. */
 
     /*
      * Generate and sync a complete private file before stopping the current

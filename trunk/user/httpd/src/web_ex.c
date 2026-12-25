@@ -1546,19 +1546,33 @@ validate_asp_apply(webs_t wp, int sid)
 	int sw_mode = 0;
 	int sw_mode_update = 0;
 	int wan_nat_value = 0;
-	int auth_pair_pending, auth_pair_applied = 0, auth_pair_changed = 0;
-	int auth_pair_status;
-	struct nvram_transaction auth_pair_transaction;
+	int auth_group_pending, auth_group_applied = 0, auth_group_changed = 0;
+	int auth_group_status;
+	struct nvram_transaction auth_group_transaction;
+	struct httpd_auth_nvram_update auth_updates[4];
 	struct variable *v;
 	char *value;
+	char *auth_mode_value, *auth_user_value;
 	char *auth_gateway_value, *auth_password_value;
 	char name[64];
 	char buff[160];
 
+	auth_mode_value = websGetVar(wp, "wan_auth_mode", NULL);
+	auth_user_value = websGetVar(wp, "wan_auth_user", NULL);
 	auth_gateway_value = websGetVar(wp, "wan_auth_host", NULL);
 	auth_password_value = websGetVar(wp, "wan_auth_pass", NULL);
-	auth_pair_pending = (auth_gateway_value != NULL ||
-			      auth_password_value != NULL);
+	auth_group_pending = (auth_mode_value != NULL ||
+			       auth_user_value != NULL ||
+			       auth_gateway_value != NULL ||
+			       auth_password_value != NULL);
+	auth_updates[0].name = "wan_auth_mode";
+	auth_updates[0].value = auth_mode_value;
+	auth_updates[1].name = "wan_auth_user";
+	auth_updates[1].value = auth_user_value;
+	auth_updates[2].name = "wan_auth_host";
+	auth_updates[2].value = auth_gateway_value;
+	auth_updates[3].name = "wan_auth_pass";
+	auth_updates[3].value = auth_password_value;
 
 	/* Validate and set variables in table order */
 	for (v = GetVariables(sid); v->name != NULL; ++v) {
@@ -1574,33 +1588,33 @@ validate_asp_apply(webs_t wp, int sid)
 		event_mask = v->event_mask & ~(EVM_BLOCK_UNSAFE);
 
 		/*
-		 * The WAN form may update gateway and password in the same request.
-		 * Apply whichever members were posted as one transaction so lanauth
-		 * cannot observe a new gateway paired with an old password.
+		 * Mode, identity, gateway and password form one logical WAN-auth
+		 * configuration. Publish posted fields under one NVRAM transaction.
 		 */
-		if (auth_pair_pending &&
-		    (!strcmp(v->name, "wan_auth_host") ||
+		if (auth_group_pending &&
+		    (!strcmp(v->name, "wan_auth_mode") ||
+		     !strcmp(v->name, "wan_auth_user") ||
+		     !strcmp(v->name, "wan_auth_host") ||
 		     !strcmp(v->name, "wan_auth_pass"))) {
-			if (!auth_pair_applied) {
-				auth_pair_applied = 1;
-				auth_pair_status = httpd_auth_nvram_update_pair(
-					"wan_auth_host", auth_gateway_value,
-					"wan_auth_pass", auth_password_value,
+			if (!auth_group_applied) {
+				auth_group_applied = 1;
+				auth_group_status = httpd_auth_nvram_update_group(
+					auth_updates, 4,
 					httpd_auth_nvram_transaction_begin,
 					httpd_auth_nvram_transaction_get,
 					httpd_auth_nvram_transaction_set,
 					httpd_auth_nvram_transaction_end,
-					&auth_pair_transaction, &auth_pair_changed);
-				if (auth_pair_changed) {
+					&auth_group_transaction, &auth_group_changed);
+				if (auth_group_changed) {
 					nvram_modified = 1;
 					restart_needed_bits |= event_mask;
 				}
-				if (auth_pair_status != 0) {
-					errno = auth_pair_status;
+				if (auth_group_status != 0) {
+					errno = auth_group_status;
 					httpd_nvram_status_log(
-						"WAN authentication pair update",
-						"wan_auth_host/wan_auth_pass",
-						auth_pair_status);
+						"WAN authentication group update",
+						"wan_auth_mode/user/host/pass",
+						auth_group_status);
 					return -1;
 				}
 			}

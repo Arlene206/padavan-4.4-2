@@ -1,10 +1,12 @@
-name: LAN authentication NVRAM pair snapshot regression
+name: LAN authentication NVRAM credential snapshot regression
 
 on:
   push:
     paths:
       - ".github/workflows/lanauth-nvram-snapshot.yml"
       - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
+      - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/shared/src/nvram_linux.h"
       - "trunk/user/shared/src/nvram_linux.c"
@@ -20,6 +22,8 @@ on:
     paths:
       - ".github/workflows/lanauth-nvram-snapshot.yml"
       - "trunk/user/rc/src/auth.c"
+      - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
+      - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/shared/src/nvram_transaction_lock.h"
       - "trunk/user/shared/src/nvram_linux.c"
       - "trunk/user/shared/src/nvram_linux.h"
@@ -51,6 +55,12 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/auth-kabinet-restart-policy"
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wan_nvram_status_policy.c \
+            -o "$RUNNER_TEMP/wan-nvram-status-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/wan-nvram-status-policy"
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -I trunk/user/httpd/src \
             trunk/user/httpd/src/tests/httpd_auth_nvram_policy.c \
             -o "$RUNNER_TEMP/httpd-auth-nvram-policy"
@@ -67,6 +77,9 @@ jobs:
           auth = (rc / "auth.c").read_text()
           restart = (rc / "auth_kabinet_restart_policy.h").read_text()
           restart_test = (rc / "tests/auth_kabinet_restart_policy.c").read_text()
+          net_wan = (rc / "net_wan.c").read_text()
+          wan_policy = (rc / "wan_nvram_status_policy.h").read_text()
+          wan_test = (rc / "tests/wan_nvram_status_policy.c").read_text()
           web = (httpd / "web_ex.c").read_text()
           policy = (httpd / "httpd_auth_nvram_policy.h").read_text()
           test = (httpd / "tests/httpd_auth_nvram_policy.c").read_text()
@@ -105,13 +118,46 @@ jobs:
           assert "test_transaction_begin_failure_preserves_daemon" in restart_test
           assert "test_transaction_end_failure_preserves_daemon" in restart_test
 
+          assert "auth_eapol_read_config_snapshot(" in auth
+          assert "rc_wan_nvram_copy_snapshot(" in auth
+          assert "auth_eapol_nvram_transaction_begin" in auth
+          assert "auth_eapol_nvram_transaction_end" in auth
+          assert "wan%d_auth_mode" in auth
+          assert "wan%d_auth_user" in auth
+          assert "wan%d_auth_pass" in auth
+          assert "configured_mode < 2 || configured_mode > 7" in auth
+          eapol = body(auth, "start_auth_eapol(char *ifname, int unit, int eap_algo)")
+          assert eapol.index("auth_eapol_read_config_snapshot(") < eapol.index("stop_auth_eapol()")
+          assert "get_wan_unit_value_copy_status(" not in eapol
+
+          assert "rc_wan_nvram_stage_param_group(" in net_wan
+          assert "set_wan_unit_auth_params_status(" in net_wan
+          reset = body(net_wan, "reset_wan_vars_status(void)")
+          assert "set_wan_unit_auth_params_status(" in reset
+          assert "rc_wan_nvram_set_required_params(\n\t\tauth_params" not in reset
+          assert "rc_wan_nvram_stage_param_group(" in wan_policy
+          for marker in (
+              "test_auth_param_group_stages_all_credentials_under_one_transaction",
+              "test_auth_param_group_write_failure_rolls_back_attempted_targets",
+              "test_auth_param_group_read_failure_prevents_writes",
+              "test_auth_param_group_rollback_failure_is_reported",
+              "test_auth_param_group_end_failure_reports_uncertain_publication",
+          ):
+              assert marker + "();" in wan_test
+
           assert "nvram_transaction_set((struct nvram_transaction *)context" in web
           apply = body(web, "validate_asp_apply(webs_t wp, int sid)")
-          assert "httpd_auth_nvram_update_pair(" in apply
-          assert apply.index("httpd_auth_nvram_update_pair(") < apply.index("httpd_nvram_value_matches(name, value")
-          assert "auth_pair_pending = (auth_gateway_value != NULL" in apply
-          assert "if (auth_pair_changed)" in apply
-          assert "continue;" in apply[apply.index("httpd_auth_nvram_update_pair("):apply.index("/* Validate this binary input")]
+          assert "httpd_auth_nvram_update_group(" in apply
+          assert "wan_auth_mode" in apply and "wan_auth_user" in apply
+          assert apply.index("httpd_auth_nvram_update_group(") < apply.index("httpd_nvram_value_matches(name, value")
+          assert "auth_group_pending = (auth_mode_value != NULL" in apply
+          assert "if (auth_group_changed)" in apply
+          assert 'auth_updates[0].name = "wan_auth_mode"' in apply
+          assert 'auth_updates[1].name = "wan_auth_user"' in apply
+          assert 'auth_updates[2].name = "wan_auth_host"' in apply
+          assert 'auth_updates[3].name = "wan_auth_pass"' in apply
+          group_start = apply.index("httpd_auth_nvram_update_group(")
+          assert "continue;" in apply[group_start:apply.index("/* Validate this binary input", group_start)]
           assert "httpd_auth_nvram_update_pair(" in policy
           for marker in (
               "test_pair_update_writes_both_keys_under_one_transaction",
@@ -120,11 +166,15 @@ jobs:
               "test_pair_rollback_failure_reports_possible_partial_change",
               "test_pair_end_failure_reports_committed_runtime_change",
               "test_single_posted_pair_member_preserves_other_member",
+              "test_four_auth_fields_update_under_one_transaction",
+              "test_four_auth_fields_second_or_later_write_failure_rolls_back_all",
+              "test_four_auth_fields_rollback_failure_reports_possible_partial_update",
+              "test_one_auth_field_submission_preserves_other_three",
           ):
               assert marker in test and marker + "();" in test
-          assert '{"wan_auth_pass", "", NULL, EVM_RESTART_WAN}' in variables
-          assert '{"wan_auth_host", "", NULL, EVM_RESTART_WAN}' in variables
-          assert 'name="wan_auth_host"' in page and 'name="wan_auth_pass"' in page
+          for key in ("wan_auth_mode", "wan_auth_user", "wan_auth_host", "wan_auth_pass"):
+              assert '{"' + key + '", "", NULL, EVM_RESTART_WAN}' in variables
+              assert 'name="' + key + '"' in page
 
           push, pull = workflow.split("  pull_request:", 1)
           pull = pull.split("permissions:", 1)[0]
@@ -144,5 +194,5 @@ jobs:
                               for line in filters.splitlines()
                               if line.strip().startswith("- ")]
                   assert any(fnmatchcase(path, pattern) for pattern in patterns), path
-          print("LAN authentication gateway/password atomic snapshot contract: PASS")
+          print("LAN authentication mode/identity/gateway/password atomic snapshot contract: PASS")
           PY
