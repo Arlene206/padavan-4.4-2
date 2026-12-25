@@ -36,6 +36,12 @@ assert "ppp_callback_parse_wan_link_unit(linkname,PPP_WAN_MWAN_MAX_LINKS,&unit)!
 assert "returnunit;" in unit_parser
 assert "#define PPP_WAN_MWAN_MAX_LINKS 255U" in net_ppp
 
+ppp_ifindex = compact(function_body(net_ppp, "ppp_ifindex(char *ifname)"))
+assert 'ppp_callback_parse_index(ifname,"ppp",INT_MAX,&index)!=0' in ppp_ifindex
+assert "VPNC_PPP_UNIT" not in ppp_ifindex
+ppp_index_valid = compact(function_body(net_ppp, "is_valid_wan_ppp_idx(int ifindex)"))
+assert "ifindex<0||ifindex>=INT_MAX" in ppp_index_valid
+
 mapping = compact(function_body(policy, "ppp_callback_parse_wan_link_unit("))
 assert 'ppp_callback_parse_index(value,"wan",max_link_count,&link_index)!=0' in mapping
 assert '*logical_unit_out=link_index>=0?0:-1;' in mapping

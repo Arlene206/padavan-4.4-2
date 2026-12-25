@@ -2500,7 +2500,7 @@ jobs:
           assert "launch_status != 0" in ppp
           assert "errno = 0;" in ppp
           assert '#include "ppp_callback_identity_policy.h"' in ppp
-          assert 'ppp_callback_parse_index(ifname, "ppp", VPNC_PPP_UNIT, &index)' in ppp
+          assert 'ppp_callback_parse_index(ifname, "ppp", INT_MAX, &index)' in ppp
           assert 'ppp_callback_parse_wan_link_unit(' in ppp
           assert 'linkname, PPP_WAN_MWAN_MAX_LINKS, &unit' in ppp
           assert 'static inline int' in identity_policy

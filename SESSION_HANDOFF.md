@@ -2,29 +2,31 @@
 
 ## Cross-session execution mandate
 
-Continue the same repository engineering task. Recover the protocol and live refs once per conversation, then implement concrete defects. Use complete Git blobs, one complete tree and one atomic commit per logical task; advance only `main` with a non-forced expected-SHA update. Pending Actions do not block independent work. No branches/PRs; keep the backup immutable.
+Continue the same repository engineering task across chats. Recover the live ref/protocol once per session, then implement concrete defects. Use complete blobs and one tree per atomic commit; advance only `main` with non-forced `expected_sha`. Pending CI does not block independent work. Never alter the frozen backup or create branches/PRs.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized write branch: `main`.
-- Main before this slice: `210ea6c7f82cb7ea9115ef31a206d203bb35db1b`. This includes the PPPoE-MWAN LINKNAME correction and its concurrent HTTPD/VPN/WAN-route workflow path-filter/source-contract follow-up.
-- Earlier checker-only commit `cb869e0a6c1be4be0bc7f63dd480be5b0958cc65` updated the HTTPD workflow to expect `int` resolver prototypes. Its exact HTTPD run #51755436877 still failed at inline Python line 164 because the source-check used a single literal space after `int`, while the real `rc.h` prototype uses two spaces (`int  refresh_resolvconf_nonfatal(...)`). HTTPD run #51755515647 on `210ea6c...` failed at the same assertion. This is a whitespace-brittle checker contract, not a production failure.
-- This slice changes the workflow to use whitespace-tolerant regex checks for both resolver wrapper prototypes and imports `re`. It changes no production C.
+- Main before this slice: `e60f36bd1d4f5f603316bcb5330df41a1873e043`.
+- VPN resolver cleanup production fix `828ccfaf24fc4c8f2cfd5addd3082c0a5500f6eb` returns resolver update failures and aggregates independent DNS/domain snapshot cleanup. Checker repair `ec0ad1716314886149c7266cbf2e3fa0c1e66c80`: exact VPN run #51754894547 PASS and AI docs #51754894634 PASS.
+- HTTPD resolver source-contract repair is currently correct: exact HTTPD #51756256366 PASS and AI handoff docs #51756256384 PASS on `1b52e300b2faa0b0ed3fc4a371e0a1233dbcf36e`. Workflow size guard #51756256456 failed because the workflow file was 664 bytes over budget; concurrent commit `e60f36bd1d4f5f603316bcb5330df41a1873e043` reduced it below the 486400-byte budget, and exact size-guard run #51756467426 PASS. HTTPD #51756467401 and AI docs #51756467398 were still in progress at last poll.
+- Confirmed PPPoE-MWAN defect: `mwan.sh` accepts 1..255 sessions and emits `LINKNAME wan0..wan254`, mapped to logical WAN unit 0. However `net_ppp.c` capped IFNAME parsing and validation at `VPNC_PPP_UNIT=5` in both `ppp_ifindex()` and `is_valid_wan_ppp_idx()`. That constant is the VPN client's `minunit`, not the WAN PPP IFNAME maximum. Kernel `ppp_generic.c` allocates PPP units dynamically with `idr_alloc(..., 0, 0, ...)`; the WAN callbacks therefore rejected `ppp5+` before LINKNAME mapping.
+- This slice changes both WAN callback IFNAME bounds to `INT_MAX`, matching the kernel's signed-int PPP unit namespace while retaining canonical numeric parsing, LINKNAME validation and callback-generation fencing. Regression tests allow `ppp254` and `ppp2147483646`, and reject `ppp2147483647`. The dedicated PPP integration checker now enforces both IFNAME bounds; the HTTPD cross-source assertion follows the updated parser boundary.
+- Concurrent PPPoE-MWAN commits `127b4ab4c8949308c950e0df8a85f85c9099a976` and `75a55579ad92aaa25850854db31c45698710083c` introduced link identity mapping and the header-safe parser. Prior exact-source WAN callback #51755193824, AP/router #51755193748, Process #51755193859 and NVRAM #51755193800 passed on `75a55579...`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only; legacy PR #1 closed.
-- PPPoE-MWAN commits `127b4ab4c8949308c950e0df8a85f85c9099a976` and `75a55579ad92aaa25850854db31c45698710083c` validate `wan0`–`wan254` LINKNAMEs and map those individual link identities to logical WAN unit 0. Callback generation fencing remains common across the batch. Exact WAN callback #51755193824, AP/router #51755193748, Process #51755193859 and NVRAM #51755193800 passed on `75a55579...`.
-- On source `75a55579...`, XY-C1 #51755193739 was still at firmware Build; TRX verification and artifact upload had not run. Do not claim L3 until all three steps pass on one exact source SHA.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head HTTPD Authentication/Security run for this regex contract repair. Fix any remaining source assertion mismatch without weakening the security contract.
-2. Poll matching exact-head Actions: AI handoff docs, WAN route, VPN server, XY-C1, Workflow File Size Guard and HTTPD. Also poll prior source `75a55579...` XY-C1 if still active. Firmware L3 requires Build + TRX verification + artifact upload PASS on one identical source SHA.
-3. Continue a distinct caller-backed P1 service/network state defect from `REFACTOR_ROADMAP.md`; do not repeat closed DHCPv6, wireless WDS/APCLI/DBDC, PID-file or listener reviews.
+1. Fetch live main and inspect exact-head WAN DHCP callback identity and HTTPD Authentication/Security Actions for this PPP IFNAME correction; fix source-contract or test failures without weakening validation. Also verify AI docs and workflow-size guard.
+2. Continue another distinct caller-backed P1 service/network issue. Do not repeat closed PID-file/listener, DHCPv6, WDS/APCLI/DBDC or 802.1x work without new evidence.
+3. Firmware L3 requires Build + TRX verification + artifact upload PASS on one identical production-source SHA.
 
 ## Mandatory handoff checkpoint
 
-Before ending, verify live main, exact-head CI and next action. Update this file only when those facts materially change; leave the backup immutable.
+Before ending, verify live main, exact-head CI and next action. Preserve the frozen backup.
 
 ---
+
 
 
 

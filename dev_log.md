@@ -1,3 +1,11 @@
+## 2026-12-25 — Accept dynamically allocated PPP WAN callback IFNAMEs
+
+- Main base SHA: `e60f36bd1d4f5f603316bcb5330df41a1873e043`; resulting commit: THIS COMMIT.
+- `mwan.sh` supports up to 255 PPPoE-MWAN sessions with `LINKNAME wan0..wan254`, and the kernel PPP generic driver allocates PPP unit IDs dynamically starting at 0. But WAN callbacks passed the numeric `pppN` IFNAME through a parser capped at `VPNC_PPP_UNIT=5` and a second validator with the same cap. The constant is the VPN client's `minunit`, so valid WAN callbacks for `ppp5+` were rejected before the already-correct LINKNAME-to-logical-WAN mapping.
+- Updated both IFNAME gates to `INT_MAX`; strict canonical parsing, link identity checks and callback-generation fencing remain unchanged. Added regression boundaries for `ppp254`, `ppp2147483646` and rejected `ppp2147483647`.
+- Updated `scripts/check_ppp_mwan_callback_identity.py` to enforce both gates and the HTTPD workflow's mirrored source assertion to expect the new parser cap. Current HTTPD workflow size remains 486340 bytes (budget 486400).
+- At the start of this slice, workflow size guard #51756467426 PASS; HTTPD #51756467401 and AI docs #51756467398 were in progress on parent `e60f36bd1d4f5f603316bcb5330df41a1873e043`. New exact-head test results are pending.
+
 ## 2026-12-25 — Make HTTPD resolver prototype checker whitespace-tolerant
 
 - Main base SHA: `210ea6c7f82cb7ea9115ef31a206d203bb35db1b`; resulting commit: THIS COMMIT.
