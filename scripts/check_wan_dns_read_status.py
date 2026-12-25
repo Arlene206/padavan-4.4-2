@@ -1331,62 +1331,55 @@ require("test_ipv6_if_ppp_status_preserves_missing_default_and_errors" in ppp_re
         "test_ipv6_if_ppp_status_preserves_missing_default_and_errors();" in ppp_regression,
         "WAN IPv6 PPP selector missing-default/backend-error regression must be registered")
 
-# SIT tunnel configuration must be read with checked NVRAM APIs before replacing the existing tunnel.
-sit_body = body(wan6_source, "int start_sit_tunnel(")
-sit_copy_helper = body(wan6_source, "wan6_read_nvram_copy_status(const char *param_name,")
-sit_int_helper = body(wan6_source, "wan6_read_nvram_int_status(const char *param_name,")
+# SIT mode-dependent values are consumed from the one checked WAN6 startup snapshot.
+sit_body = body(wan6_source, "start_sit_tunnel_with_snapshot(")
+sit_wrapper = body(wan6_source, "start_sit_tunnel(int ipv6_type,")
 for forbidden in ("nvram_safe_get(", "nvram_get_int(", "get_wan_unit_value(", "get_wan_unit_value_int("):
-    require(forbidden not in sit_body, "SIT startup must not collapse NVRAM read errors: " + forbidden)
-for required in ("rc_wan_nvram_copy_value(", "nvram_get_checked(", "rc_wan_nvram_read_int_status("):
-    require(required in sit_copy_helper + sit_int_helper,
-            "SIT startup checked-read helper missing: " + required)
-for required in ('"ip6_6in4_remote"', '"ip6_6to4_relay"',
-                 '"gate6"', '"ip6_sit_mtu"', '"ip6_sit_ttl"'):
-    require(required in sit_body, "SIT configuration selector missing: " + required)
+    require(forbidden not in sit_body, "SIT startup must not bypass its checked snapshot: " + forbidden)
+for required in ("snapshot->sit_remote", "snapshot->sit_relay", "snapshot->sixrd_size4",
+                 "snapshot->sit_mtu", "snapshot->sit_ttl", "snapshot->wan_gate6"):
+    require(required in sit_body, "SIT startup snapshot field is not consumed: " + required)
 require("get_wan_unit_value_copy_status(" in sit_body,
-        "SIT checked text setting read must be retained")
+        "SIT rollback must retain checked previous interface identity read")
 require("WAN6_SIT_READ_CHECK(" in sit_body,
-        "SIT read errors must be propagated")
-sixrd_snapshot = body(wan6_source, "wan6_read_sit_6rd_parameters(int unit,")
-for required in ('"wan%d_6rd_size"', '"wan%d_6rd_relay"',
-                 "rc_wan_nvram_copy_int_text_snapshot(",
-                 "wan6_snapshot_transaction_begin",
-                 "wan6_snapshot_transaction_get",
-                 "wan6_snapshot_transaction_end"):
-    require(required in sixrd_snapshot, "SIT 6rd pair must use one NVRAM snapshot: " + required)
+        "SIT interface and rollback reads must propagate errors")
+snapshot_policy = (ROOT / "trunk/user/rc/src/wan6_startup_snapshot_policy.h").read_text()
+for required in ('"ip6_6in4_remote"', '"ip6_6to4_relay"', '"ipaddr"',
+                 '"gateway"', '"addr6"', '"6rd_size"', '"6rd_relay"',
+                 '"ip6_sit_mtu"', '"ip6_sit_ttl"'):
+    require(required in snapshot_policy, "WAN6 startup snapshot omits SIT selector: " + required)
+snapshot_test = (ROOT / "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c").read_text()
+for test_name in ("test_6rd_snapshot_is_coherent_across_generation_change",
+                  "test_sit_relay_settings_are_snapshotted",
+                  "test_read_or_close_failure_invalidates_every_field"):
+    require(test_name in snapshot_test and test_name + "();" in snapshot_test,
+            "WAN6 SIT startup snapshot regression must be registered: " + test_name)
+for required in ("wan6_read_startup_snapshot(unit, &snapshot)",
+                 "if (snapshot.ipv6_type != ipv6_type)",
+                 "return start_sit_tunnel_with_snapshot(", "unit, &snapshot"):
+    require(required in sit_wrapper, "exported SIT compatibility wrapper missing: " + required)
 sixrd_start = sit_body.index("} else if (ipv6_type == IPV6_6RD)")
 sixrd_end = sit_body.index("\n\t} else {", sixrd_start)
 sixrd_body = sit_body[sixrd_start:sixrd_end]
-require("wan6_read_sit_6rd_parameters(" in sixrd_body and
-        "get_wan_unit_value_int_status(" not in sixrd_body and
-        "get_wan_unit_value_copy_status(" not in sixrd_body,
-        "SIT 6rd size/relay must be read together, not by separate getters")
-sit_policy_test = (ROOT / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
-for test_name in ("test_wan6_sit_6rd_parameters_share_one_transaction",
-                  "test_wan6_sit_6rd_snapshot_discards_both_values_on_read_errors",
-                  "test_wan6_sit_6rd_snapshot_preserves_missing_and_rejects_bad_size"):
-    require(test_name in sit_policy_test and test_name + "();" in sit_policy_test,
-            "SIT 6rd snapshot regression must be registered: " + test_name)
+require("size4 = snapshot->sixrd_size4;" in sixrd_body and
+        "snapshot->sit_relay" in sixrd_body and
+        "wan6_read_sit_6rd_parameters(" not in sixrd_body,
+        "SIT 6rd must consume the same startup snapshot, not perform independent reads")
 require("#define WAN6_SIT_READ_CHECK" in wan6_source and "errno = status;" in wan6_source,
-        "SIT read macro must preserve the checked NVRAM error code")
+        "SIT checked-read macro must preserve the original failure code")
 sit_compact = "".join(sit_body.split())
-presence_probe = sit_compact.index(
-    "wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)")
-tunnel_delete = sit_compact.index(
-    'if(sit_if_exists){WAN6_SIT_CHECK(eval("ip","tunnel","del",IFNAME_SIT)')
+presence_probe = sit_compact.index("wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)")
+tunnel_delete = sit_compact.index('if(sit_if_exists){WAN6_SIT_CHECK(eval("ip","tunnel","del",IFNAME_SIT)')
 route_cleanup = sit_compact.index("wan6_sit_route4_cleanup(unit)", tunnel_delete)
-tunnel_create = sit_compact.index(
-    'WAN6_SIT_CHECK(eval("ip","tunnel","add",IFNAME_SIT')
+tunnel_create = sit_compact.index('WAN6_SIT_CHECK(eval("ip","tunnel","add",IFNAME_SIT')
 require(presence_probe < tunnel_delete < route_cleanup < tunnel_create,
-        "SIT presence must be checked before tunnel replacement, and its owned route retained until tunnel deletion succeeds")
+        "SIT presence must be checked before replacement; retain the owned route until deletion succeeds")
 require("is_interface_exist(" not in sit_body,
         "SIT startup must not collapse an interface probe error into absence")
-for key in ('"ip6_6in4_remote"', '"ip6_6to4_relay"',
-            '"gate6"', '"ip6_sit_mtu"', '"ip6_sit_ttl"'):
-    require(sit_compact.index(key) < presence_probe,
-            "SIT selector read must precede tunnel mutation: " + key)
-require(sit_compact.index("wan6_read_sit_6rd_parameters(") < presence_probe,
-        "SIT 6rd tuple must be snapshotted before tunnel mutation")
+for selector in ("snapshot->sit_remote", "snapshot->sit_relay", "snapshot->sixrd_size4",
+                 "snapshot->sit_mtu", "snapshot->sit_ttl", "snapshot->wan_gate6"):
+    require(sit_compact.index(selector) < presence_probe,
+            "SIT snapshot consumption must precede tunnel mutation: " + selector)
 stop_sit_body = body(wan6_source, "int stop_sit_tunnel(void)")
 stop_sit_compact = "".join(stop_sit_body.split())
 require("wan6_interface_presence_read(IFNAME_SIT,&interface_present)" in stop_sit_compact and
