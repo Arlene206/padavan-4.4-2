@@ -70,11 +70,11 @@ Latest production changes on main:
 - Regression coverage includes late-child/second-stop, pre-launch no-stop, sticky UNKNOWN, interrupted wait, and existing-role preflight outcomes. Both OpenVPN source-contract checkers enforce the new ordering.
 
 Exact-head CI snapshot:
-- Main SHA `aea0bf27d755ccd9c412ccbeb7f82aec9afa8d1a`: all 11 attached push workflows completed PASS. VPN server lifecycle run `51861998427` passes the corrected server checker and the fixed PPP rollback-grace source contract; AI handoff documentation run `51861998332` also passes.
-- The XY-C1 workflow run attached to `aea0` (`51861998399`) passed its host-only validation, but its production Build, TRX and artifact-upload steps were skipped because this commit only changed checker/docs after the preceding C-source commit. It is NOT a firmware build proof.
-- C-source commit `64b75c14610aadd6b00e61d90b49a3f4ae4004cc`: XY-C1 run `51861851772` / job `160338439764` was still in Build XY-C1 at the last poll; TRX and artifact steps were pending. Its VPN-server workflow failed only because of the checker escape defect, which was fixed on `aea0`; exact `aea0` VPN test passed. DBDC had no fresh build for the C change; the old e36 board failure was the same missing callback declaration.
-- Current transactional RADIUS reload fix adds a new independent regression to `rtdot1x-eloop-safety.yml`. Its local standalone GNU89/ASan/UBSan test passed. Exact-head Actions and the XY-C1 firmware build are required before claiming build validation.
-- L3 remains NOT VERIFIED until Build, TRX verification and artifact upload all pass on one production-source SHA; L4 remains NOT VERIFIED until physical-router testing is recorded.
+- Source commit `64b75c14610aadd6b00e61d90b49a3f4ae4004cc`: XY-C1 run `51861851772`, job `160338439764`, has now completed `Build XY-C1`, `Verify TRX output` and artifact upload all SUCCESS. This exact SHA includes the PPP rollback-grace forward declaration fix in `vpn_client.c`. The subsequent documentation/checker-only `aea0` attached XY run was host-only and skipped firmware Build/TRX/artifact.
+- Checker commit `aea0bf27d755ccd9c412ccbeb7f82aec9afa8d1a`: all 11 attached push workflows PASS; VPN server lifecycle `51861998427` passes corrected source contracts.
+- Production/checker/source commit `ad2236087c3ca00826348c713d420df9917cce22`: transactional RADIUS config reload test compiled and PASSed under GNU89/Werror/ASan/UBSan. 802.1x umbrella run `51863064132` then failed at the final source checker line 388 because its old assertion expected direct teardown/init calls inside `Handle_usr1()`; those calls intentionally moved to the transactional adapter callbacks. This commit updates only those assertions; no firmware source changed.
+- Other observed ad223 outcomes at last poll: HTTPD authentication/security `51863064199` PASS; MiniUPnP M-SEARCH `51863064123`, options parser `51863064154`, NFQUEUE framing `51863064133`, UDP receive framing `51863064148`, select FD bounds `51863064141`, network/lease text input safety `51863064122`, GitHub Actions workflow size guard `51863064119`, and Ralink 802.1X interface prefix `51863064135` PASS. Process inventory/lifecycle, NVRAM transaction boundary, AI docs and XY-C1 were still in progress. Re-poll exact-head runs rather than assume completion.
+- The transactional reload fix is runtime source change on `ad223`; exact-head checker and XY-C1 Build/TRX/artifact on this source lineage are required before L3. L3 is currently VERIFIED for exact `64b75c1` only; L4 remains NOT VERIFIED.
 
 
 ## Exact-SHA verification
@@ -156,10 +156,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` SHA and its exact push workflows. Require the new `802.1x event-loop, descriptor and RADIUS safety` job to compile/run `auth_config_reload_policy.c` and pass the extended `check_rtdot1x_eloop_safety.py` contract.
-2. Check XY-C1 production build for the source commit `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` (run `51861851772`) until Build, TRX and artifact are complete; report the exact result. The `aea0` XY run was host-only and does not close L3.
-3. Review another distinct P1 RC/service lifecycle path after the 802.1X reload gate, with a reproducible failure mode and focused regression; do not reopen completed DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage, Samba/nmbd or PPPD work.
-4. L3 requires one SHA with Build + TRX verification + artifact upload PASS; L4 remains NOT VERIFIED until physical-router testing is recorded.
+1. Fetch exact push runs for live `main`. Confirm the 802.1x umbrella workflow passes the updated callback-aware source contract (not just the new policy unit test).
+2. Check XY-C1 run `51863064248` for this RADIUS reload source commit: require Build, TRX verification and artifact upload PASS on the same SHA. If it fails, inspect the first causal compiler/build diagnostic.
+3. Continue a distinct caller-backed P1 RC/service lifecycle or network/router-state defect; preserve exact first-error and fail-closed behavior and add focused regression.
+4. L3 requires one SHA with Build + TRX + artifact all PASS; L4 remains NOT VERIFIED until physical-router testing is recorded.
 
 
 ## Mandatory handoff checkpoint

@@ -384,8 +384,22 @@ assert "if (auth_register_event_loop_signals() != 0)" in RTO
 assert 'perror("Ralink 802.1X signal registration")' in RTO
 assert RTO.index("auth_register_event_loop_signals()") < RTO.index("Apd_init(prefix_name)")
 reload_handler = body(RTO, "static void Handle_usr1(")
-for token in ("Config_read(", "Radius_client_clear(", "Config_free(", "Apd_free_stas(", "Radius_client_init("):
-    assert token in reload_handler
+reload_wrapper = body(RTO, "static int\nauth_reload_configuration(")
+reload_clear = body(RTO, "static void\nauth_reload_clear_radius(")
+reload_free_stations = body(RTO, "static void\nauth_reload_free_stations(")
+reload_init = body(RTO, "static int\nauth_reload_init_radius(")
+reload_free_config = body(RTO, "static void\nauth_reload_free_config(")
+assert "Config_read(" in reload_handler
+assert "auth_reload_configuration(rtapd, newconf)" in reload_handler
+assert "AUTH_CONFIG_RELOAD_ROLLBACK_FAILED" in reload_handler
+assert "AUTH_CONFIG_RELOAD_PREVIOUS_RESTORED" in reload_handler
+for token in ("Radius_client_clear(", "Apd_free_stas(", "Radius_client_init(", "Config_free("):
+    assert token not in reload_handler, "reload lifecycle work must remain transactionally delegated"
+assert "Radius_client_clear((rtapd *)context);" in reload_clear
+assert "Apd_free_stas((rtapd *)context);" in reload_free_stations
+assert "Radius_client_init((rtapd *)context)" in reload_init
+assert "Config_free((struct rtapd_config *)config);" in reload_free_config
+assert "auth_config_reload_with_rollback(" in reload_wrapper
 
 for marker in (
     "test_descriptor_registration_is_bounded",
