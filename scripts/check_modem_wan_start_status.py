@@ -540,10 +540,29 @@ pppoe_manual_mode_call = compact_tokens(
 )
 assert "rc_wan_nvram_pppoe_manual_mode_status" in WAN_NVRAM_POLICY_SOURCE
 assert "test_pppoe_manual_mode_accepts_only_supported_values" in WAN_NVRAM_POLICY_TEST
+assert "rc_wan_nvram_eapol_mode_status" in WAN_NVRAM_POLICY_SOURCE
+assert "test_eapol_auth_mode_accepts_all_wan_ui_values" in WAN_NVRAM_POLICY_TEST
+assert "test_eapol_auth_mode_rejects_invalid_and_unreadable_values" in WAN_NVRAM_POLICY_TEST
 
 wan_start = compact(body(WAN_SOURCE, "start_wan(void)"))
 assert "modem_start_status" not in wan_start
 assert "return wan_start_status;" in wan_start
+
+ipoe_auth_start = wan_start.index("/* Start eapol authenticator */")
+ipoe_auth_end = wan_start.index("/* We are done configuration */", ipoe_auth_start)
+ipoe_auth_branch = compact_tokens(wan_start[ipoe_auth_start:ipoe_auth_end])
+eapol_mode_guard = compact_tokens(
+    "if (nvram_status == 0) "
+    "auth_status = rc_wan_nvram_eapol_mode_status("
+    "nvram_status, wan_auth_mode, &wan_auth_mode);"
+)
+assert eapol_mode_guard in ipoe_auth_branch
+assert ipoe_auth_branch.index(eapol_mode_guard) < ipoe_auth_branch.index(
+    "auth_status = start_auth_eapol("
+), "validate WAN EAPOL selector before launching authentication"
+assert ipoe_auth_branch.index("auth_status = start_auth_eapol(") < ipoe_auth_branch.index(
+    "if (auth_status != 0)"
+), "EAPOL startup result must be handled before IPoE activation"
 
 callback_failure_start = wan_start.index("if (create_cb_links() != 0)")
 callback_failure_end = wan_start.index("vlan_result = config_vinet_wan();", callback_failure_start)

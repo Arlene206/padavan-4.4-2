@@ -4645,7 +4645,10 @@ start_wan(void)
 			nvram_status = get_wan_unit_value_int_status(
 				unit, "auth_mode", &wan_auth_mode);
 			auth_status = nvram_status;
-			if (nvram_status == 0 && wan_auth_mode > 1)
+			if (nvram_status == 0)
+				auth_status = rc_wan_nvram_eapol_mode_status(
+					nvram_status, wan_auth_mode, &wan_auth_mode);
+			if (auth_status == 0 && wan_auth_mode > 1)
 				auth_status = start_auth_eapol(
 					wan_ifname, unit, wan_auth_mode - 2);
 			if (auth_status != 0) {

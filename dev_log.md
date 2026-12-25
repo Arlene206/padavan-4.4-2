@@ -1,3 +1,9 @@
+## 2026-12-25 — Reject invalid IPoE EAPOL mode values
+
+- The WAN UI (`Advanced_WAN_Content.asp`) exposes only `wan_auth_mode` values 0–7: 0 = no 802.1x, 1 = ISP KABiNET, and 2–7 = the supported EAP methods. `start_wan()` previously called `start_auth_eapol()` only when the value was greater than 1, so a malformed negative NVRAM value bypassed authentication and proceeded to IPoE address/lease activation. The EAPOL daemon's own snapshot rejects methods outside 2–7, but it is never called for this negative selector.
+- Added a strict checked selector policy for the full UI domain 0–7, preserving read errors and the caller's output on invalid values. IPoE startup now validates before EAPOL launch; invalid selectors enter its existing error path, set WAN error state, and skip address/lease activation. Modes 0 and 1 retain legacy behavior.
+- Added GNU89 tests for every valid UI mode, negative and oversized selectors, read errors, and NULL output. Extended the shared WAN source contract checker to pin policy coverage and validation ordering. Actions must confirm the exact production SHA; no local checkout/test execution was available in this connector-only environment.
+
 ## 2026-12-25 — Make PPPoE C source checks whitespace-insensitive at token level
 
 - Base SHA: `21987f676147ec9a625d0e673f0c3388cf8bf1c5`. Exact-head Actions on this SHA exposed one remaining bug in the prior checker adjustment: `compact()` collapses newlines to spaces but intentionally preserves a space after the opening parenthesis. The expected PPPoE fragment omitted that formatting space, so the PPP and USB RAS assertions still failed even though the production C calls were present and correctly ordered.
