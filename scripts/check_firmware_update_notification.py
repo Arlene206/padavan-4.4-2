@@ -340,8 +340,9 @@ frp_snapshot = block(rc_source, "firmware_update_snapshot_frp_service(")
 assert "APP_FRP" in frp_snapshot and "firmware_update_frp_process_presence" in frp_snapshot
 assert "FIRMWARE_UPDATE_SERVICE_FRP" in frp_snapshot
 frp_starter = block(rc_source, "firmware_update_start_frp(void)")
-assert 'system("/usr/bin/frp.sh start")' in frp_starter
-assert "WIFEXITED(wait_status)" in frp_starter
+assert "start_frp()" in frp_starter
+assert 'system("/usr/bin/frp.sh start")' not in frp_starter
+assert "if (start_status != 0)" in frp_starter
 assert "firmware_update_frp_process_presence" in frp_starter
 frp_restore = block(rc_source, "firmware_update_restore_frp_service(")
 assert "firmware_update_service_should_restore" in frp_restore

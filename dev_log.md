@@ -1,3 +1,8 @@
+## 2026-12-25 — Align XY-C1 rollback checker with protected FRP startup
+
+- XY-C1 run `51803912808` on `5ed5897c54c185d99d3c04d928bfbb1d59064e8b`, job `160153210621`, failed at `Verify firmware update notification status propagation`. The checker required `system("/usr/bin/frp.sh start")` plus `WIFEXITED(wait_status)`, but firmware rollback had deliberately been moved to `start_frp()` so it shares the PID1 protected-listener authorization and returns its status directly.
+- Updated the contract to require `start_frp()`, failure return handling and the post-start process-presence check, and to reject the old direct script invocation. No production code changed; rerun XY-C1 on the exact new SHA to establish Build/TRX/artifact results.
+
 ## 2026-12-25 — Cover RC applet packaging in the FRP pull-request workflow filter
 
 - Exact FRP lifecycle run `51803912851` on `5ed5897c54c185d99d3c04d928bfbb1d59064e8b` passed shell syntax, archive extraction, async startup, watchdog notification, role-scoped stop and process-identity regressions, then failed the final source contract: `trunk/user/rc/Makefile` was present once in the push path filter but absent from the pull_request path filter.
