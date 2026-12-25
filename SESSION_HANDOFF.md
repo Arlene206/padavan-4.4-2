@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (VPN listener authorization and stale-state cleanup)
+# SESSION HANDOFF — 2026-12-25 (VPN containment and firewall boot contracts)
 
 ## Cross-session execution mandate
 
@@ -6,19 +6,18 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2.
-- Active branch: main; checker-fix base SHA: 7148cc9e4084bf20a6ee0de839b120714e183314.
-- Protected archival branch: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable.
-- Startup recovery, required docs and branch inventory completed once. Do not repeat broad recovery without drift evidence.
-- Main-only source work; no work branches, PRs or force pushes.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Active branch: `main`; current repair base SHA: `c519a02aebd5211e23a55e955c1b813e067f3746`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- Required startup recovery and project-document/branch inventory were completed once. Do not repeat broad audit absent drift.
+- All engineering changes remain on main with complete-tree, expected-SHA, non-force commits.
 
 ## Active task
 
-- Runtime VPN listener containment remains active. Production SHA 5743b564a259640cb1bd8a48b4c8c56647ec8dac contains the disabled-start teardown fix and AP-mode serialized teardown.
-- VPN Server lifecycle run 51819445335 PASS on that unchanged VPN source SHA. AI handoff 51819623778 PASS on checker descendant 7148cc9e4084bf20a6ee0de839b120714e183314.
-- Firewall Startup run 51819623781 failed at scripts/check_firewall_remote_service_revocation.py:115 because compacted C text removed spaces inside the "VPN server" string literal in the OpenVPN reapply check. This correction checks the service-name literal against the raw body; call/phase ordering remains token-normalized.
-- The prior Firewall Startup failure at line 92 was corrected by checking the disabled-start phase call in the compacted token stream; this exposed the analogous reapply assertion.
-- Next verify exact-head Firewall Startup. PENDING checks do not block independent tasks. No local checkout/compiler is available; local tests NOT RUN.
+- Runtime VPN listener authorization/revocation is the source slice. Production SHA `5743b564a259640cb1bd8a48b4c8c56647ec8dac` adds locked AP-mode teardown and disabled VPN start cleanup. VPN lifecycle run `51819445335` passed on that exact production SHA.
+- Firewall Startup run `51819867222` on checker descendant `c519a02aebd5211e23a55e955c1b813e067f3746` passed the new remote VPN listener authorization checks but failed later in its embedded boot-source contract at `stdin:124`. It expected `} else if (!is_ap_mode)`, but `services.c` intentionally uses an unconditional else to stop stale VPN listeners for every denied boot state, while `!is_ap_mode` gates only the log message.
+- This commit corrects that expectation and requires the unconditional stop plus first-error status aggregation. It does not change service production code.
+- No local checkout/toolchain is available; no local test claims.
 
 ## Completed source slice
 
@@ -29,16 +28,16 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- SHA 7148cc9e4084bf20a6ee0de839b120714e183314: Firewall Startup 51819623781 FAIL at a source-checker assertion for the OpenVPN reapply service label. Prior steps passed; this checker-only repair awaits exact-head rerun.
-- VPN Server lifecycle 51819445335 PASS on production-source SHA 5743b564a259640cb1bd8a48b4c8c56647ec8dac; the following checker/log commits do not alter VPN production source.
-- Exact-head MiniUPnP, HTTPD, 802.1x, and AI handoff checks on 7148cc9e4084bf20a6ee0de839b120714e183314 passed; no local checkout exists, so local tests were not run.
-- XY-C1 51819445282 and Process runs 51819445274 / 51819445220 on 5743b564a259640cb1bd8a48b4c8c56647ec8dac were pending at last poll. L3 and L4 remain NOT VERIFIED.
+- SHA `c519a02aebd5211e23a55e955c1b813e067f3746`: Firewall Startup `51819867222` FAIL only at the stale boot VPN denial branch assertion; preceding firewall policy regressions and remote VPN authorization checker were reached.
+- Current commit updates the embedded workflow contract and awaits exact-head Firewall Startup / AI handoff rerun. VPN production source remains `5743b564a259640cb1bd8a48b4c8c56647ec8dac`; its exact VPN lifecycle run passed.
+- On `c519a02aebd5211e23a55e955c1b813e067f3746`, MiniUPnP UDP, network/lease, M-SEARCH, options, NFQUEUE, 802.1x and AI handoff passed; MiniUPnP select and HTTPD were in progress at last poll.
+- No local checkout/compiler: local tests NOT RUN. XY-C1 firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Firewall Startup Actions for THIS checker correction. If another source-contract assertion fails, verify the live C control flow and preserve literal bytes while normalizing only formatting whitespace.
-2. Check XY-C1 and Process-inventory Actions for production source SHA 5743b564a259640cb1bd8a48b4c8c56647ec8dac; record final Build/TRX/artifact state on the same SHA.
-3. After Firewall and VPN gates pass, select a separate P1 service/network-state defect from the roadmap. Keep L3/L4 claims evidence-bound and preserve the protected backup.
+1. Inspect exact-head Firewall Startup Actions for THIS workflow-contract repair; diagnose the first new failure from its log. Check AI handoff and other targeted jobs on the same SHA.
+2. Poll remaining unrelated jobs from checker ancestor `c519a02aebd5211e23a55e955c1b813e067f3746` as historical evidence only; they do not supersede checks attached to this commit.
+3. Resume a separate P1 RC/PID1 or wireless/router-state defect after the VPN/firewall gate is green. Keep L3/L4 evidence-bounded and never touch the protected backup.
 
 ## Stop conditions
 

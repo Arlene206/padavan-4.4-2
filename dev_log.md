@@ -1,3 +1,9 @@
+## 2026-12-25 — Align firewall boot VPN-denial contract with locked source
+
+- Base SHA: `c519a02aebd5211e23a55e955c1b813e067f3746`. Exact-head Firewall Startup run `51819867222` failed in the embedded source-contract step at stdin line 124: it searched for a literal `} else if (!is_ap_mode)` branch, whereas `services.c` correctly uses an unconditional `else` to stop VPN Server for all denied cases and gates only the diagnostic log on `!is_ap_mode`.
+- Updated the contract to locate the actual `else` branch, require the AP-mode-only diagnostic, and assert unconditional `stop_vpn_server()` plus first-error aggregation using whitespace-normalized C tokens. Equivalent assertions were evaluated against the live `start_services_once()` body and passed.
+- The remote VPN checker now passes its preceding assertions; this run failed only later in an unrelated stale boot-branch expectation. This workflow update awaits exact-head rerun. No local checkout/compiler is available; local tests NOT RUN. Firmware L3 and physical-router L4 remain unverified.
+
 ## 2026-12-25 — Preserve the VPN service label in reapply source check
 
 - Base SHA: 7148cc9e4084bf20a6ee0de839b120714e183314. Exact-head VPN lifecycle run 51819445335 PASS; AI handoff 51819623778 PASS. Firewall Startup 51819623781 failed at line 115 because its whitespace compactor also removed spaces inside the C string literal "VPN server".
