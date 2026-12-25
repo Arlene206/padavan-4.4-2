@@ -2648,7 +2648,9 @@ jobs:
 
           assert '#include "ppp_callback_identity_policy.h"' in ppp
           assert 'ppp_callback_parse_index(ifname, "ppp", VPNC_PPP_UNIT, &index)' in ppp
-          assert 'ppp_callback_parse_index(linkname, "wan", 1, &unit)' in ppp
+          assert 'ppp_callback_parse_wan_link_unit(' in ppp
+          assert 'linkname, PPP_WAN_MWAN_MAX_LINKS, &unit' in ppp
+          assert 'static inline int' in identity_policy
           assert "return atoi(ifname+3);" not in ppp
           assert "return atoi(linkname+3);" not in ppp
           assert "ppp0junk" in identity_test and "wan0garbage" in identity_test
