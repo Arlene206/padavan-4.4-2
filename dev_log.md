@@ -1,3 +1,10 @@
+## 2026-12-25 — Restore exact handoff checkpoint contract
+
+- Main base SHA: f4283d20cecfae99a60dd6234e7df1070689ee07.
+- AI handoff documentation run 51839986125 on this exact SHA failed at scripts/check_ai_handoff_docs.py: it requires the literal heading "Mandatory handoff checkpoint" and exact sentence "The checkpoint is mandatory; a document edit is conditional." The current handoff expressed the idea with different wording, so the validator correctly rejected it.
+- Updated SESSION_HANDOFF.md to include the required heading and exact sentence, and added this failure/repair as the next-session first action. This is a documentation contract mismatch, not a production-code failure.
+- On the same SHA, MiniUPnP network/lease text safety 51839986099, UDP receive framing 51839986077, select descriptor bounds 51839986055, SSDP M-SEARCH bounds 51839986137, parser whitespace/pointer safety 51839986118 had PASS. MiniUPnP NFQUEUE framing 51839986072 and 802.1x event-loop/RADIUS 51839986070 remained IN_PROGRESS at last poll.
+- Source SHA 5dfcaa1adfcc08ddd6aa7a8329dd76a9f491b559 XY-C1 Build XY-C1 step 160266655405 and DBDC builds 160266654855 (MT7615) / 160266655098 (MT7915) remained IN_PROGRESS at last poll. Do not infer their result.
 ## 2026-12-25 — Record exact wireless build follow-up state
 
 - Main before this checkpoint commit: 43b3291c5d8c785664ce19975afe4ca262e871c0.

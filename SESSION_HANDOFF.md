@@ -51,12 +51,12 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Remaining work and exact first action
 
-1. Fetch the live `main` ref and verify it still descends from `4ca1d84...`.
+1. Fetch the live `main` ref and verify it still descends from `4ca1d84...`. The AI handoff check on this SHA failed because this handoff omitted the exact required `Mandatory handoff checkpoint` heading and sentence; the next edit restores the required wording and must be followed by an exact-head rerun.
 2. XY-C1 run `51839609997` on `4ca1d84...` is a host-only SUCCESS with firmware build/TRX/upload SKIPPED. Poll the source-SHA XY-C1 run `51839475299` (its `Build XY-C1` step was IN_PROGRESS) and DBDC run `51839475309` (MT7615 and MT7915 target builds IN_PROGRESS); inspect exact job logs and fix any reproducible issue in a separate atomic commit.
 3. Recheck all Actions triggered by the live main SHA rather than inferring results from a parent SHA.
 4. Continue the remaining P1 network/wireless/router-state review without repeating the completed WDS, APCLI, WAN6, IPTV bridge-preflight, or normal AP bridge-attach rollback work. A useful next review is board-conditional compilation of the new normal-AP rollback helper on non-5GHz RT3352 MII boards, followed by any other uncovered startup/rollback paths.
 5. Keep L4 marked NOT VERIFIED until an actual physical-router test is performed.
 
-## Handoff checkpoint rule
+## Mandatory handoff checkpoint
 
-At every future handoff, inspect the live repository state and compare it with this file. The checkpoint is mandatory; editing this document is conditional. If the next action and all checkpoint facts remain accurate, do not create a documentation-only commit.
+At every future handoff, inspect the live repository state and compare it with this file. The checkpoint is mandatory; a document edit is conditional. If the next action and all checkpoint facts remain accurate, do not create a documentation-only commit.
