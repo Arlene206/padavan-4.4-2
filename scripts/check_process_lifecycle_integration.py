@@ -101,6 +101,11 @@ usb_modem = (root / "trunk/user/rc/src/usb_modem.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
 lifecycle_test = (root / "trunk/user/rc/src/tests/service_lifecycle_policy.c").read_text()
 net_lan_notification = (root / "trunk/user/rc/src/net_lan.c").read_text()
+bridge_init_source = net_lan_notification
+bridge_init_function = c_function_body(
+    bridge_init_source, "init_bridge(int is_ap_mode, int *switch_wan_status)"
+)
+bridge_init_policy = (root / "trunk/user/rc/src/bridge_init_policy.h").read_text()
 bridge_init_regression = (root / "trunk/user/rc/src/tests/bridge_init_policy.c").read_text()
 assert "service_lifecycle_notification_allowed" in policy
 assert "service_lifecycle_notify(" in policy
@@ -1890,6 +1895,14 @@ router_interface_down = lan_stop_compact.index("ifconfig(IFNAME_BR,0,NULL,NULL);
 assert router_ip_read < router_ip_error < router_ip_record < router_route_cleanup < router_interface_down
 assert "test_stop_lan_ap_gateway_snapshot_survives_cache_reuse" in bridge_init_regression
 assert "test_stop_lan_router_address_read_failure_is_preserved" in bridge_init_regression
+assert "test_unconfirmed_wan_quiesce_blocks_lan_bridge" in bridge_init_regression
+assert "rc_bridge_init_setup_status_after_wan_quiesce" in bridge_init_policy
+bridge_init_compact = "".join(bridge_init_function.split())
+quiesce_status_merge = "rc_bridge_init_setup_status_after_wan_quiesce(bridge_setup_status,switch_wan_quiesce_status)"
+assert quiesce_status_merge in bridge_init_compact
+assert bridge_init_compact.index("rc_bridge_init_switch_phy_reconcile(") < bridge_init_compact.index(quiesce_status_merge)
+assert bridge_init_compact.index(quiesce_status_merge) < bridge_init_compact.index("lan_bridge_start_block_status=")
+assert "blocking LAN bridge because WAN PHY quiesce could not be confirmed" in bridge_init_function
 assert lan_preflight_failure < lan_preflight_resume < lan_preflight_return < lan_ifdown
 print("AP LAN detect_internet pause rollback on failed teardown: PASS")
 

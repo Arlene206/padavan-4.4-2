@@ -884,6 +884,31 @@ test_lan_interface_bound_services_require_confirmed_readiness(void)
 }
 
 static void
+test_unconfirmed_wan_quiesce_blocks_lan_bridge(void)
+{
+	int bridge_setup_status;
+
+	/*
+	 * A switch-topology failure with successful WAN power-off still leaves
+	 * the LAN bridge usable; only an unconfirmed power-off blocks it.
+	 */
+	bridge_setup_status = rc_bridge_init_setup_status_after_wan_quiesce(0, 0);
+	assert(bridge_setup_status == 0);
+	assert(rc_bridge_init_bridge_up_allowed(bridge_setup_status, 0));
+
+	bridge_setup_status = rc_bridge_init_setup_status_after_wan_quiesce(0, EACCES);
+	assert(bridge_setup_status == EACCES);
+	assert(rc_bridge_init_bridge_up_block_status(bridge_setup_status, 0) == EACCES);
+	assert(!rc_bridge_init_bridge_up_allowed(bridge_setup_status, 0));
+
+	/* Preserve an earlier LAN setup failure, and normalize negative status at the gate. */
+	assert(rc_bridge_init_setup_status_after_wan_quiesce(EBUSY, EACCES) == EBUSY);
+	bridge_setup_status = rc_bridge_init_setup_status_after_wan_quiesce(0, -1);
+	assert(bridge_setup_status == -1);
+	assert(rc_bridge_init_bridge_up_block_status(bridge_setup_status, 0) == EIO);
+}
+
+static void
 test_bridge_up_requires_core_setup_and_wait(void)
 {
 	assert(rc_bridge_init_bridge_up_allowed(0, 0) == 1);
@@ -1018,6 +1043,7 @@ main(void)
 	test_runtime_vlan_restore_reenables_wan_only_after_success();
 	test_bridge_settle_wait_status_is_fail_closed();
 	test_lan_interface_bound_services_require_confirmed_readiness();
+	test_unconfirmed_wan_quiesce_blocks_lan_bridge();
 	test_bridge_up_requires_core_setup_and_wait();
 	test_inic_isolation_reset_requires_checked_mlme_state();
 	puts("RC bridge/VLAN fail-closed topology policy: PASS");

@@ -874,6 +874,18 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		*switch_wan_status = rc_bridge_init_wan_readiness_status(
 			switch_config_status, switch_power_status);
 
+	/*
+	 * A failed topology setup is compatible with LAN service only when the
+	 * WAN PHY was positively powered down. If power-off itself failed, keep
+	 * br0 down so an unisolated external port cannot enter the trusted LAN.
+	 */
+	bridge_setup_status = rc_bridge_init_setup_status_after_wan_quiesce(
+		bridge_setup_status, switch_wan_quiesce_status);
+	if (switch_wan_quiesce_status != 0)
+		logmessage(LOGNAME,
+			   "blocking LAN bridge because WAN PHY quiesce could not be confirmed (status=%d)",
+			   switch_wan_quiesce_status);
+
 #if defined (USE_SINGLE_MAC)
 	if (!is_ap_mode)
 	{

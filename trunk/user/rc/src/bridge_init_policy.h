@@ -219,6 +219,20 @@ rc_bridge_init_switch_phy_reconcile(int switch_setup_status,
 
 
 /*
+ * Keep the LAN bridge down when WAN PHY shutdown could not be confirmed
+ * after a switch-topology or all-PHY power transition failure. A topology
+ * failure alone does not block LAN when the WAN PHY was positively quiesced.
+ */
+static inline int
+rc_bridge_init_setup_status_after_wan_quiesce(int bridge_setup_status,
+                                               int wan_quiesce_status)
+{
+	if (bridge_setup_status != 0)
+		return bridge_setup_status;
+	return wan_quiesce_status;
+}
+
+/*
  * WAN is ready only after the complete switch configuration (VLAN, base,
  * storm-control and link setup) and PHY reconciliation both succeed.
  * A non-VLAN switch failure deliberately leaves WAN powered down, so it must

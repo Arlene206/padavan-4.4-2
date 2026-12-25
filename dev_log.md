@@ -1,3 +1,8 @@
+## 2026-12-24 — Keep the LAN bridge down when WAN PHY quiesce fails
+
+- `init_bridge()` already retried/checked WAN PHY shutdown after failed switch-topology setup or a partial all-PHY restore, but only recorded a failed shutdown in diagnostics. If the remaining LAN setup steps succeeded, it could still bring up `br0`; the firewall intentionally trusts traffic arriving through that bridge, so an external port whose isolation could not be confirmed must not be allowed to join that trusted segment.
+- The new status merge feeds only the WAN-quiesce failure into the existing bridge-up gate. A switch/VLAN failure whose WAN PHY power-off succeeded remains WAN-degraded but keeps LAN connectivity available. Added GNU89/ASan/UBSan bridge-policy cases for success, quiesce failure, negative status normalization and first-error preservation, plus an integration assertion proving the gate precedes bridge bring-up. Exact-SHA Actions pending.
+
 ## 2026-12-25 — Remove the duplicated XUPnPD startup/stop integration step
 
 - The Process lifecycle workflow contained the exact same `Verify XUPnPD process-first startup and identity-checked stop` step twice consecutively. The exact-head process run `51731080030` still passed all 152 steps, but the duplicate caused the same source checker to execute twice without adding coverage.
