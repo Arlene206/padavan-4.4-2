@@ -1,3 +1,10 @@
+## 2026-12-25 — Complete LAN DHCP checker migration and fail-closed DNSMasq contract
+
+- Exact base main SHA: a14956f26f42d513ed950151f9ced1b66b194313. Four previously failing dependent checks now PASS on that SHA: detect-internet-signal-stability (51834841027), lan-bridge-init-waits (51834841023), dnsmasq-lifecycle (51834840893), and ai-handoff-docs (51834841026). The LAN stop-stage policy test and dedicated integration checker had already passed on the earlier exact SHA.
+- The remaining WAN DHCP checker reached a later assertion at line 816: it still searched for the obsolete direct stop_lan() call, and a second AP teardown extractor still parsed the public ABI wrapper. Repointed both to stop_lan_with_teardown_state(); updated the router rollback assertion to require lan_restart_router_interface_restore_required(), while preserving the stop-order and AP rollback assertions.
+- HTTPD security step 22 failed because its embedded DNSMasq checker expected unconditional "if (dnsmasq_status == 0)", whereas router-mode recovery is now intentionally guarded by the teardown-stage policy. Updated the source contract to require the guarded condition and both LAN restart policy helpers/header declarations.
+- XY-C1 firmware validation run 51834841073 was still IN_PROGRESS at last poll. No production C was changed in this follow-up; exact-head checker and handoff Actions are pending after publication.
+
 ## 2026-12-25 — Align LAN restart source contracts with the stage-aware stop core
 
 - Exact base main SHA: 166264abdb84cb6dc6748e764101065aec64a7a1. The new LAN restart stop-stage GNU89/Werror/ASan/UBSan policy test and scripts/check_lan_restart_dhcp_stop_recovery.py both passed on this exact SHA. Four dependent source checkers failed because they still inspected the old public stop_lan() implementation: WAN DHCP deconfig (run 51834276545), bridge initialization (run 51834276562), DNSMasq stop-gate (run 51834276585), and detect-internet signal stability (run 51834276509). The AI handoff checker (run 51834276456) also rejected the handoff because its required mandatory-checkpoint wording and section headings were absent.

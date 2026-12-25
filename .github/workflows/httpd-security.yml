@@ -1991,6 +1991,7 @@ jobs:
           test = Path("trunk/user/rc/src/tests/dnsmasq_file.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
           restart_policy = Path("trunk/user/rc/src/dnsmasq_restart_policy.h").read_text()
+          lan_restart_policy = Path("trunk/user/rc/src/lan_restart_policy.h").read_text()
           restart_test = Path("trunk/user/rc/src/tests/dnsmasq_restart_policy.c").read_text()
           reload_policy = Path("trunk/user/rc/src/dnsmasq_reload_policy.h").read_text()
           reload_test = Path("trunk/user/rc/src/tests/dnsmasq_reload_policy.c").read_text()
@@ -2338,9 +2339,13 @@ jobs:
           lan_end = net_lan.index("\n}\n", lan_start)
           lan_restart_body = net_lan[lan_start:lan_end]
           assert "dnsmasq_status = stop_dns_dhcpd_locked();" in lan_restart_body
-          assert "if (dnsmasq_status == 0)" in lan_restart_body
+          assert "if (dnsmasq_status == 0 &&" in lan_restart_body
           assert "dnsmasq_start_status = start_dns_dhcpd_locked(is_ap_mode);" in lan_restart_body
           assert "dnsmasq_status = dnsmasq_start_status;" in lan_restart_body
+          assert "lan_restart_router_interface_restore_required(" in lan_restart_body
+          assert "lan_restart_dnsmasq_restore_allowed(" in lan_restart_body
+          assert "lan_restart_router_interface_restore_required" in lan_restart_policy
+          assert "lan_restart_dnsmasq_restore_allowed" in lan_restart_policy
           assert "return restart_status;" in lan_restart_body
           assert "restart_status = dnsmasq_lock_errno;" in lan_restart_body
           assert 'lan_restart_record_status(&restart_status, "restore VPN after DNSMasq lock failure",' in lan_restart_body
@@ -2348,7 +2353,7 @@ jobs:
           assert "return dnsmasq_status;" not in lan_restart_body
           assert "return dnsmasq_lock_errno;" not in lan_restart_body
           assert lan_restart_body.index("dnsmasq_lifecycle_lock_acquire()") < lan_restart_body.index("stop_dns_dhcpd_locked()")
-          assert lan_restart_body.index("if (dnsmasq_status == 0)") < lan_restart_body.index("start_dns_dhcpd_locked(is_ap_mode)")
+          assert lan_restart_body.index("if (dnsmasq_status == 0 &&") < lan_restart_body.index("start_dns_dhcpd_locked(is_ap_mode)")
           assert "DNSMasq restart skipped because the previous process did not stop" in lan_restart_body
           assert "int full_restart_lan(void);" in rc_header
           assert "rc_notify_merge_action_result(action_result, full_restart_lan())" in rc_main

@@ -813,7 +813,7 @@ lan_vpn_stop = lan_restart.index("vpn_status = stop_vpn_server()")
 abort_start = lan_restart.index("if (lan_status != 0)")
 abort_end = lan_restart.index("reset_lan_vars_status()", abort_start)
 abort_path = lan_restart[abort_start:abort_end]
-stop_lan = lan_restart.index("lan_status = stop_lan(is_ap_mode);")
+stop_lan = lan_restart.index("lan_status = stop_lan_with_teardown_state(")
 lan_vpn_stop = lan_restart.index("vpn_status = stop_vpn_server()")
 dns_restore = lan_restart.index("start_dns_dhcpd_locked(is_ap_mode)", abort_start)
 lock_release = lan_restart.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)", abort_start)
@@ -872,12 +872,12 @@ assert "rc_logger_remote_start_deferred(EIO, NULL, &defer_until_lan)" in compact
 router_abort = router_restart[router_restart.index("if (lan_status != 0)"):]
 router_restore = router_abort.index("start_lan(0, 1)")
 router_dns_start = router_abort.index("start_dns_dhcpd_locked(is_ap_mode)")
-assert "if (!is_ap_mode)" in router_abort[:router_restore]
+assert "lan_restart_router_interface_restore_required(" in router_abort[:router_restore]
 assert router_restore < router_dns_start
 assert "restore LAN interface after aborted router-mode teardown" in router_abort
 
 
-ap_teardown = c_function_body(lan, "stop_lan(int is_ap_mode)")
+ap_teardown = c_function_body(lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)")
 ap_restore = c_function_body(lan, "lan_ap_teardown_abort_restore(")
 ap_teardown_compact = "".join(ap_teardown.split())
 assert "rc_lan_ap_teardown_recovery_required(ap_dhcp_stop_status,status)" in ap_teardown_compact
