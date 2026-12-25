@@ -1,3 +1,11 @@
+## 2026-12-25 — Recover wireless stop-failure and startup rollback
+
+- Source commit `5df1a9c4cc44d03e336d25c2818a0c32e1ba9e41` adds a fail-closed compensation after partial wireless stop rollback: attempt to restore the radio band; if any AP/WDS/APCLI or guest-isolation restore fails, stop the whole band again; if that cleanup fails, invoke the guest-isolation fail-closed callback. The policy and regression test cover restore success, restore failure/cleanup success, cleanup failure escalation, invalid callbacks, and preservation of the original error.
+- Source commit `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e` adds a second full-band shutdown attempt for AP/WDS/APCLI or authenticator startup rollback. A successful retry confirms the stopped state; if both attempts fail, the first stop error remains primary and existing fail-closed handling stays active. New GNU89 policy regression cases cover retry success and failure.
+- Workflow-only checker fixes: `ad095fd737f8821c33055ca05f0cefde27ae4660` updates partial-stop rollback expectations; `b6acc09e861fcf60f229a7f9b7f89eaaff1ee7f3` updates the initial+retry count; `2a523823f7756a89e887279f385b827c94009fa1` updates remaining startup rollback call-site expectations; `6e1fca5dcf606429d4966b2b250ad11e8d27a7b7` updates the wireless-radio-state cleanup matcher. No production source was changed in those descendants.
+- Exact verification: restart regression `51846439399`, Wireless radio state `51846645857`, HTTPD security `51846645774`, AI docs `51846645813`, and workflow-size guard `51846645894` PASS. Earlier source runs exposed stale Python checkers, corrected by the workflow-only descendants. Exact d51 DBDC run `51846326014` (MT7615 and MT7915) and XY-C1 run `51846326010` were IN_PROGRESS at last poll; the XY-C1 workflow on `6e1fca5...` was host-only with Build/TRX/artifact SKIPPED. No L3/L4 claim.
+- Next action: poll those exact d51 firmware jobs, then continue a distinct P1 RC/service lifecycle review. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — AI handoff validator and wireless source CI checkpoint
 
 - Main before this checkpoint: 666595b3a1177931fc014b481128d0a6620bbe52. The exact handoff contract now passes: AI docs run 51840386606 completed SUCCESS on this SHA.

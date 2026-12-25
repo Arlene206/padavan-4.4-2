@@ -25,15 +25,32 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 - Added `wireless_radio_bridge_attach_failure_rollback()` policy and `test_main_ap_bridge_attach_failure_rolls_back_interface()` regression coverage for the success no-op, preservation of the attach error, successful compensation, and compensation failure.
 - Extended the Wireless radio state workflow source contract to require the ordered 5 GHz and 2.4 GHz rollback paths and the interface-down-before-detach helper.
 
+### Wireless restart stop-failure and startup rollback recovery
+
+- Source slice A: `5df1a9c4cc44d03e336d25c2818a0c32e1ba9e41` — `fix(wifi): shut down partial stop-failure restores`. A failed stop can leave an arbitrary subset of AP/WDS/APCLI interfaces down. The old rollback restored interfaces sequentially but could leave a partially reactivated band running when one restoration failed. The new `wireless_restart_restore_after_stop_failure()` policy compensates by shutting the whole band down again; if that cleanup also fails, it invokes the explicit guest-isolation fail-closed path. All affected 2.4/5 GHz and DBDC peer rollback callers use the wrapper.
+- Source slice B: `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e` — `fix(wifi): retry full shutdown after startup failure`. Startup rollback previously attempted a full-band stop only once after an AP/WDS/APCLI or authenticator startup error. If it failed, a non-guest interface could remain active while the caller only applied guest-specific fail-closed handling. `wireless_restart_stop_band_with_retry()` now retries the full-band stop once and reports success only when the retry confirms shutdown; if both attempts fail, the first failure remains the returned status and the existing fail-closed path remains active.
+- Tests: `wireless_restart_policy.h` adds the restore/stop/fail-closed and first-stop/retry status policies; `tests/wireless_restart_policy.c` covers successful restoration, failed restore with confirmed full stop, failed full stop escalation, invalid callback tables, retry success, and retry failure with first-error preservation.
+- Workflow follow-ups corrected only stale source-contract expectations after the implementation changed the cleanup call sites: `ad095fd737f8821c33055ca05f0cefde27ae4660`, `b6acc09e861fcf60f229a7f9b7f89eaaff1ee7f3`, `2a523823f7756a89e887279f385b827c94009fa1`, and `6e1fca5dcf606429d4966b2b250ad11e8d27a7b7`. No production source was changed by these contract-only descendants.
+
 ## Active task
 
-The current source task is board-conditional wireless AP bridge-rollback compilation:
-- Commit `c82f5b4081f13bf6fa3b3d1e2f6696fa0a89bdc4` wraps the two static rollback callbacks with `#if BOARD_HAS_5G_RADIO || !defined(USE_RT3352_MII)`.
-- These callbacks are only referenced by the 5 GHz normal AP startup or the non-MII 2.4 GHz normal AP startup. On RT3352 MII boards without a 5 GHz radio, neither caller exists; leaving static callbacks unguarded may create unused-static-function warnings. The source contract now verifies that the helpers are guarded.
-- Await exact c82 Actions for Wireless radio state, DBDC cross-build (MT7615 and MT7915), XY-C1 firmware validation and process/security checks. Do not infer final status from earlier SHA builds.
-- The exact handoff contract is now confirmed: AI handoff documentation run `51840386606` on SHA `666595b3a1177931fc014b481128d0a6620bbe52` passed after restoring all validator-required literal phrases and section headings.
+The active verification boundary is the full-band wireless stop-retry implementation on production source SHA `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e`:
+- Poll the exact-source Wireless DBDC production cross-build run `51846326014` (MT7615 and MT7915) and XY-C1 firmware run `51846326010`. At the last poll both were IN_PROGRESS in their compile/build steps. Inspect final job conclusions and logs; do not treat a host-only workflow-only check as an L3 build.
+- The workflow-only descendant `6e1fca5dcf606429d4966b2b250ad11e8d27a7b7` corrected the wireless radio-state startup rollback source matcher. Its exact Wireless radio state regression, HTTPD security, AI handoff documentation, and workflow-size checks PASS; its XY-C1 validation was a host-only run with Build/TRX/artifact steps SKIPPED because the commit only changed a workflow file.
+- After resolving the pending firmware checks, continue a distinct caller-backed P1 RC/service lifecycle or network/router-state review. Do not reopen the already completed normal AP bridge-attach, WDS/APCLI, WAN6, or the wireless rollback slices above without new reproducible evidence.
+- Keep all implementation on main with complete atomic Git trees and expected-SHA non-force updates. Do not touch the protected backup.
 
 ## Exact-SHA verification
+
+### Current wireless rollback source and checker lineage
+
+- `ad095fd737f8821c33055ca05f0cefde27ae4660` is the workflow-contract follow-up for source SHA `5df1a9c4cc44d03e336d25c2818a0c32e1ba9e41`. Exact Wireless restart regression run `51846003038` PASSed, including the C policy regression and the new partial-stop rollback source contract. Workflow-size guard `51846003061`, AI docs `51846003062`, and HTTPD security `51846003100` were checked; the HTTPD result at the checkpoint was still pending and must not be represented as pass here.
+- `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e` contains the startup full-band stop retry source, policy, tests, and workflow assertion. Its first exact Wireless restart run `51846326003` and Wireless radio state run `51846325994` failed in later Python source contracts after the focused C policy regression had passed. The failures were stale checker expectations for the wrapped cleanup operations, not evidence of a C test failure.
+- Contract corrections were made in atomic workflow-only descendants. `b6acc09e861fcf60f229a7f9b7f89eaaff1ee7f3` corrected the expected initial+retry call count; `2a523823f7756a89e887279f385b827c94009fa1` updated the remaining restart cleanup expectations. Exact Wireless restart run `51846439399` on `2a523...` PASSed; its AI handoff `51846439377`, workflow-size guard `51846439327`, and HTTPD security `51846439296` also PASSed.
+- `6e1fca5dcf606429d4966b2b250ad11e8d27a7b7` corrected the corresponding startup cleanup matcher in `.github/workflows/wireless-radio-state.yml`. Exact Wireless radio state run `51846645857` PASSed, as did HTTPD `51846645774`, AI handoff `51846645813`, and workflow-size guard `51846645894`.
+- Exact production-source DBDC run `51846326014` still had MT7615 and MT7915 cross-build jobs IN_PROGRESS at the last poll. Exact production-source XY-C1 run `51846326010` still had Build XY-C1 IN_PROGRESS. No L3 claim is made until Build, TRX verification, and artifact upload all PASS on one exact production source SHA.
+- The XY-C1 run `51846645803` on workflow-only SHA `6e1fca5...` completed SUCCESS as host-only validation; Build XY-C1, TRX verification and artifact upload were SKIPPED. It is not a production firmware build.
+
 
 ### Source commit `5dfcaa1adfcc08ddd6aa7a8329dd76a9f491b559`
 
@@ -53,13 +70,10 @@ The current source task is board-conditional wireless AP bridge-rollback compila
 
 ## Verification boundary
 
-- Wireless C policy unit test on source SHA `5dfcaa1adfcc08ddd6aa7a8329dd76a9f491b559` compiled and ran successfully under the workflow's GNU89/Werror/ASan/UBSan command; the log printed `Wireless radio and interface lifecycle policies: PASS`. The initial overall Wireless radio workflow then failed only in a later Python source-contract step because it referenced the guest-schedule `policy` and `test` variables instead of radio-specific files.
-- The variable-scope contract was corrected in `4ca1d84ebe6a596a2d68d7955be37650c65460ea`; Wireless radio state run `51839609978` passed including the bridge rollback C test and source contract.
-- XY-C1 run `51839609997` on workflow-only SHA `4ca1d84...` was a host-only SUCCESS; its firmware build, TRX verify and upload steps were SKIPPED. It is not an L3 firmware build.
-- The actual source SHA `5dfcaa1...` XY-C1 run `51839475299` had Build XY-C1 in progress at the latest poll. DBDC run `51839475309` had both MT7615 and MT7915 cross-build steps in progress. Exact c82 runs must be checked separately.
-- AI handoff documentation runs `51839986125` (`f4283d20...`), `51840145772` (`5dd74cbd...`) and `51840238617` (`c82f5b40...`) failed on successive stale handoff wording/section requirements. The repaired handoff passed run `51840386606` on exact SHA `666595b3a1177931fc014b481128d0a6620bbe52`.
-- On exact c82 SHA, watchdog lifecycle `51840238568`, workflow size guard `51840238608`, iNIC signal lifecycle `51840238601`, process lifecycle inventory `51840238613`, Wireless radio state `51840238615`, HTTPD security `51840238626`, wireless restart marker `51840238628`, USB modem identity `51840238652`, and AP/router checked-consumer `51840238682` passed. XY-C1 `51840238644`, DBDC `51840238698` (MT7615 and MT7915), NVRAM transaction `51840238702`, and process fail-closed `51840238603` remained IN_PROGRESS at last poll.
-- Exact-head SHA `666595b3a1177931fc014b481128d0a6620bbe52`: AI handoff documentation `51840386606`, MiniUPnP network/lease safety `51840386601`, 802.1x event-loop/RADIUS `51840386603`, options parser `51840386657`, NFQUEUE SSDP framing `51840386636`, UDP datagram framing `51840386615`, SSDP M-SEARCH bounds `51840386557`, and select descriptor bounds `51840386580` all passed. This SHA changes only handoff/dev-log documentation and must not be counted as a firmware build.
+- The focused wireless restart C policy regression and the added rollback policies were exercised in the exact Wireless restart workflow lineage; the corrected final source/contract descendant `2a523823f7756a89e887279f385b827c94009fa1` passed run `51846439399`.
+- The source changes on `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e` are also covered by the exact Wireless radio state workflow after its checker correction: run `51846645857` on `6e1fca5dcf606429d4966b2b250ad11e8d27a7b7` passed. This descendant changes the workflow contract only, not the wireless production source.
+- HTTPD security, AI handoff documentation, and workflow-size checks PASS on exact SHA `6e1fca5dcf606429d4966b2b250ad11e8d27a7b7` (runs `51846645774`, `51846645813`, and `51846645894`).
+- The exact d51 production-source DBDC cross-build (`51846326014`) and XY-C1 build (`51846326010`) were still IN_PROGRESS at the last poll. XY-C1 workflow run `51846645803` on the later workflow-only SHA is host-only and skipped Build/TRX/artifact; it does not replace the pending d51 production-source build.
 - No local firmware build is claimed. Physical-router L4 remains NOT VERIFIED.
 
 ## Production firmware and hardware evidence
@@ -70,11 +84,10 @@ The current source task is board-conditional wireless AP bridge-rollback compila
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and confirm it equals or descends from `666595b3a1177931fc014b481128d0a6620bbe52`; the exact-head AI documentation contract passed in run `51840386606`.
-2. Poll exact c82 Actions (especially Wireless radio state, XY-C1, DBDC MT7615/MT7915, process inventory and HTTPD) and finish the source-SHA 5df XY-C1 run `51839475299` plus DBDC run `51839475309` if still available. Inspect exact logs and fix reproducible failures in separate atomic commits.
-3. Recheck the AI handoff documentation and all workflows triggered by the next handoff commit at their exact resulting SHA; do not carry forward statuses from this documentation-only SHA.
-4. Continue the remaining P1 network/wireless/router-state review without repeating the completed WDS, APCLI, WAN6, IPTV bridge-preflight, or normal AP bridge-attach rollback work. A useful next review is board-conditional compilation of the new normal-AP rollback helper on non-5GHz RT3352 MII boards, followed by any other uncovered startup/rollback paths.
-5. Keep L4 marked NOT VERIFIED until an actual physical-router test is performed.
+1. Fetch the live main ref and confirm the expected descendant of `6e1fca5dcf606429d4966b2b250ad11e8d27a7b7`; do not repeat startup recovery or backup inspection unless drift evidence appears.
+2. Poll exact production-source DBDC run `51846326014` and XY-C1 run `51846326010` for SHA `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e`. Inspect all final job results and logs. If a build fails, diagnose and repair it in a separate atomic commit. Do not infer L3 from run `51846645803`, which skipped Build/TRX/artifact on workflow-only SHA `6e1fca5...`.
+3. Continue the P1 RC/PID 1 service-start and process-lifecycle review with a distinct caller-backed defect; the current priority queue is in `REFACTOR_ROADMAP.md`. Keep source, regression tests and CI contracts aligned and test exact SHAs.
+4. Keep L4 marked NOT VERIFIED until an actual physical-router test is performed.
 
 ## Mandatory handoff checkpoint
 
