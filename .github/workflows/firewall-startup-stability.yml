@@ -997,13 +997,14 @@ jobs:
               "ipt_filter_rules(char *man_if",
               "ipt_filter_default_with_snapshot(int is_fw_enabled)",
               "ip6t_filter_rules(char *man_if",
-              "ip6t_filter_default(void)",
+              "ip6t_filter_default_with_snapshot(int is_fw_enabled)",
               "ipt_nat_rules(char *man_if",
           ):
               filter_builder = body(firewall_source, signature)
-              if signature == "ipt_filter_default_with_snapshot(int is_fw_enabled)":
-                  assert "is_fw_enabled != 0 && is_fw_enabled != 1" in filter_builder
-                  assert filter_builder.index("is_fw_enabled != 0 && is_fw_enabled != 1") < filter_builder.index("firewall_open_rule_file(")
+              if "_with_snapshot(" in signature:
+                  enabled_gate = "is_fw_enabled != 0 && is_fw_enabled != 1"
+                  assert enabled_gate in filter_builder
+                  assert filter_builder.index(enabled_gate) < filter_builder.index("firewall_open_rule_file(")
               else:
                   enabled_gate = 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)'
                   assert enabled_gate in filter_builder, signature

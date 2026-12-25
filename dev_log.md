@@ -1,3 +1,8 @@
+## 2026-12-24 — Align firewall builder contract with IPv6 snapshot helper
+
+- Exact SHA `b9817a9e9702e9bdf824c269b314fb5c14cea93f` Firewall Startup Stability run `51740092197` / job `159948737602` passed its earlier compiled policy and NVRAM tests, then the later generic source check raised `ValueError: substring not found`. The checker still treated `ip6t_filter_default(void)` as a rule-file builder, but it is now the compatibility wrapper that checked-reads NVRAM and delegates; the actual writer is `ip6t_filter_default_with_snapshot(int)`.
+- Updated the generic check to validate both IPv4/IPv6 snapshot-taking writers for boolean validation before file creation, leaving normal checked-read requirements on the other builders. This changes only the test contract.
+
 ## 2026-12-24 — Keep HTTPD security workflow inside file-size budget
 
 - Exact SHA `22e9ef9b3ce364cea867b588802d8aa89c97662f` workflow-size run `51739997082` / job `159948438969` detected `.github/workflows/httpd-security.yml` at 486,456 bytes, 56 bytes above its 486,400-byte budget. Compressed the newly-added IPv6 snapshot/wrapper source check without changing its assertions, leaving room below the enforced limit.
