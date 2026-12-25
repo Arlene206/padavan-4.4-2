@@ -190,6 +190,21 @@ firewall_startup_policy_protected_listener_runtime_refresh_allowed(
 	return current_firewall_status == 0;
 }
 
+/*
+ * Remote VPN listeners require immutable boot WAN/firewall authorization
+ * and a currently verified router mode and core firewall.
+ */
+static inline int
+firewall_startup_policy_remote_service_runtime_refresh_allowed(
+	int boot_remote_services_allowed, int current_mode_read_status,
+	int current_is_ap_mode, int current_firewall_status)
+{
+	return boot_remote_services_allowed != 0 &&
+	       current_mode_read_status == 0 &&
+	       current_is_ap_mode == 0 &&
+	       current_firewall_status == 0;
+}
+
 /* UPnP installs externally reachable mappings. */
 static int
 firewall_startup_policy_upnp_boot_allowed(int is_ap_mode,

@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-25 (PPPoE selector validation and checker repair)
+# SESSION HANDOFF — 2026-12-25 (runtime remote VPN listener containment)
 
 ## Cross-session execution mandate
 
@@ -7,17 +7,17 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current main before this repair: `bb62e719ce9f11c083e7f150e08f9c0e40595c00`; this repair is committed as one complete tree with that SHA as its parent and expected ref.
-- Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Startup recovery, handoff read, and branch inventory were completed once at the start of this workstream. No broad re-audit is needed absent drift evidence.
-- The previous exact-SHA WAN route, Firewall Startup, USB modem identity, and AI handoff regression workflows all passed on `bb62e719...`; the process integration checker repair in this commit triggers a fresh run.
+- Active branch: `main`; base SHA for this source slice: `888057691a6336a033b3c28c26a4300751d3154a`; resulting commit is THIS COMMIT.
+- Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, merge from, or delete it.
+- Startup recovery and branch/PR inventory were completed once earlier in this conversation. Do not repeat broad audit without new drift evidence.
+
 ## Active task
 
-- Latest validated main before this repair: `bb62e719ce9f11c083e7f150e08f9c0e40595c00`.
-- This repair updates `scripts/check_process_lifecycle_integration.py` to follow the checked WAN authentication selector flow added in the production slice. The old integration assertion at line 1707 expected the pre-hardening `nvram_status == 0 && wan_auth_mode > 1` condition and therefore rejected the correct new read → `rc_wan_nvram_auth_mode_status()` → validated launch-gate sequence.
-- Exact-head Process inventory/lifecycle run `51817565888` on `bb62e719...` completed FAILURE only at that stale Python assertion; all preceding C tests, process fault-injection regressions, lifecycle preflight tests, WAN/LAN policy tests, optional daemon checks, and shared source integration checks passed. Final traceback: `check_process_lifecycle_integration.py:1707`, `assert "if (nvram_status == 0 && wan_auth_mode > 1)" in wan_start_compact`.
-- Exact-head XY-C1 run `51817565918` for `bb62e719...` was still IN_PROGRESS at Build XY-C1 (all earlier host/source steps had completed). It must be checked after this patch; no current-SHA firmware L3 claim is made.
-- Production WAN mode validation in `84784469ddb2863dc3f831a59b866c6569321266` is unchanged: `pppoe_man` is validated for both PPP and USB RAS; WAN auth mode 0–7 is validated in normal IPoE EAPOL startup and both firmware rollback EAPOL/KABINET callers. Current checker-only commit must not be described as a production-source change.
+- Runtime security gap: protected-listener revocation stopped administrative services but omitted VPN Server and WireGuard. WireGuard direct start/restart bypassed common remote authorization; VPN Server AP/disabled/reapply paths could preserve or relaunch stale remote listeners.
+- THIS COMMIT adds immutable-boot + current-router-mode + current-core-firewall authorization for remote VPN listeners, revokes VPN Server/WireGuard on denial, guards WireGuard start/restart and VPN Server start/reapply, and ensures VPN Server AP/disabled start/restart/reapply paths tear down stale listener state.
+- Added GNU89 policy truth-table tests and a Python source-integration checker wired into Firewall Startup push/pull_request workflows. Exact-head Actions for THIS COMMIT are the immediate next verification boundary.
+- Main advanced from `bb62e719ce9f11c083e7f150e08f9c0e40595c00` to `888057691a6336a033b3c28c26a4300751d3154a` with a fast-forward process-checker/handoff repair; those changes are preserved.
+
 ## Completed source slice
 
 - `d28183aa3add19ea0370a20f01976090298bfcd7` added strict PPPoE manual-mode policy `rc_wan_nvram_pppoe_manual_mode_status()` and GNU89 regression cases for modes 0/1/2, invalid negative/out-of-range values, read errors, and NULL output.
@@ -27,18 +27,19 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Verification boundary
 
-- Base SHA `6ef1791f06d205cad2628af2d33ffb20fe8d3ec0`: WAN route `51815672195` PASS; WAN DHCP `51815672271` PASS; Firewall `51815672289`, USB modem `51815672245`, Process lifecycle `51815672263`, and XY-C1 `51815672284` failed at the then-current PPPoE source checker; AI docs `51815672252` failed because the mandatory checkpoint section was missing.
-- Exact SHA `21987f676147ec9a625d0e673f0c3388cf8bf1c5`: WAN route `51816180038`, WAN DHCP `51816179950`, and AI handoff `51816179989` PASS. Firewall `51816180081` and USB modem `51816180138` FAIL at the same checker whitespace assertion, which this repair addresses. The Process lifecycle `51816179997` and XY-C1 `51816179967` were pending at the last recorded poll; query their final states and inspect exact-head runs for THIS COMMIT.
-- No L3 is claimed for PPPoE production SHA `6e802d44dce59ff80b76dce0a6b2d7d3b612aa6b`; firmware CI had stopped before a successful same-SHA Build/TRX/artifact proof. The prior L3 evidence applies only to production SHA `ad98e691414f32d92007b0e7bc2c6fb87741e26f`, artifact `17858549356`, SHA-256 `17a1d0d45dd429e2cd9926c45acb6c60726df6ad6e167b8da32f75933959a875`.
-- Physical router validation was not performed. L4 remains NOT VERIFIED. No local checkout/tests are available in this environment; do not report local execution.
+- Base SHA `bb62e719ce9f11c083e7f150e08f9c0e40595c00`: Firewall Startup `51817566061` PASS; Process lifecycle `51817565888` failed only at a stale WAN auth checker assertion; XY-C1 Firmware `51817565918` was still IN_PROGRESS at its Build step.
+- Process checker repair SHA `888057691a6336a033b3c28c26a4300751d3154a`: Process inventory/lifecycle run `51818212468` was IN_PROGRESS at the last poll. This repairs the checker failure but is not the production-source L3 boundary.
+- PPPoE token-checker SHA `a5582be446ac353a892052a457409d87d19de978`: Firewall Startup `51816499575`, USB modem `51816499508`, AI docs `51816499665`, WAN route `51816499657`, WAN DHCP `51816499647`, 802.1x `51816499706`, HTTPD auth `51816499515`, and Process lifecycle `51816499569` passed; XY-C1 `51816499562` was still in progress at last poll.
+- Production L3 for later PPPoE/WAN-auth changes remains unverified until Build, TRX verification and artifact upload pass on one exact production SHA. Prior unrelated L3 evidence applies only to `ad98e691414f32d92007b0e7bc2c6fb87741e26f`, artifact `17858549356`, SHA-256 `17a1d0d45dd429e2cd9926c45acb6c60726df6ad6e167b8da32f75933959a875`.
+- Physical router testing was not performed; L4 remains NOT VERIFIED. No local checkout/tests were available in this environment.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head push Actions for the process-checker repair SHA. Confirm Process inventory/lifecycle, WAN route, Firewall Startup, USB modem identity, AI handoff and XY-C1 outcomes.
-2. For XY-C1, verify Build XY-C1, TRX output and artifact upload all pass on the same production-source SHA before recording L3. If still pending, continue a distinct task; if failed, use the actual job log.
-3. If the process integration checker still fails, diagnose the next traceback rather than assuming it is the same stale WAN assertion. The prior failure was at line 1707 and all preceding C regression suites passed.
-4. After the exact-SHA gate clears, pick a separate demonstrable P1 source/test issue from `REFACTOR_ROADMAP.md`; do not repeat the closed setsid/EPERM or pidfile ENOENT audits.
-5. Keep L4 NOT VERIFIED until an actual physical-router test is recorded; do not touch the protected backup branch.
+1. Fetch live `main` and exact `push` Actions for THIS COMMIT. Confirm the GNU89 firewall policy regression and `scripts/check_firewall_remote_service_revocation.py` pass; inspect logs and fix any demonstrated failure.
+2. Poll Process lifecycle run `51818212468` on base `888057691a6336a033b3c28c26a4300751d3154a` and XY-C1 run `51817565918` on `bb62e719...`; inspect the exact Build/TRX/artifact boundary. L3 requires all firmware stages on one exact production SHA.
+3. Review other remote service paths (especially ZeroTier and optional remote proxies) for proven start/revocation bypasses, with caller-backed regression coverage only.
+4. Continue the highest remaining P1 roadmap task while unrelated checks are pending. Keep hardware L4 NOT VERIFIED until physical testing; never touch the protected backup.
+
 ## Stop conditions
 
 Before handing off, ensure the live handoff contains exact active SHA, validation result, blockers, and the next concrete code action. Record any code/documentation commit in `dev_log.md`; never add a documentation-only commit solely to record CI completion. Do not claim production build or hardware success beyond exact evidence.

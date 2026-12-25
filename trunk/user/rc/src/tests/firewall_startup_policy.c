@@ -173,6 +173,17 @@ test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites(void)
 	assert(!firewall_startup_policy_vpn_boot_allowed(1, 0, 0));
 }
 
+static void
+test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall(void)
+{
+	assert(firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 0, 0));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(0, 0, 0, 0));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 1, 0));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, EIO, 0, 0));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 0, EIO));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 0, -1));
+}
+
 static int runtime_listener_stop_calls;
 
 static int
@@ -251,6 +262,7 @@ main(void)
 	test_runtime_listener_refresh_does_not_reuse_ap_boot_exception();
 	test_runtime_listener_revocation_stops_existing_listeners();
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
+	test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();
 	test_switch_wan_readiness_is_always_required();

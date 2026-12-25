@@ -1013,6 +1013,8 @@ vpn_server_pptpd_wait_for_start(void)
 	return -1;
 }
 
+static int vpn_server_stop_with_shared_restore_locked(const char *phase);
+
 static int
 start_vpn_server_locked(void)
 {
@@ -1052,7 +1054,20 @@ start_vpn_server_locked(void)
 		return -1;
 	}
 	if (!should_run_router_service)
-		return 0;
+		return vpn_server_stop_with_shared_restore_locked(
+			"after AP-mode start rejection");
+
+	config_status = services_remote_listener_start_status("VPN server");
+	if (config_status != 0) {
+		saved_errno = config_status;
+		if (vpn_server_stop_with_shared_restore_locked(
+			    "after remote VPN authorization rejection") != 0)
+			logmessage(VPNS_LOG_NAME,
+				   "VPN server containment after remote authorization rejection failed (status=%d)",
+				   errno ? errno : EIO);
+		errno = saved_errno;
+		return -1;
+	}
 
 	config_status = vpn_server_read_type_status(&i_type);
 	if (config_status != 0) {
@@ -1644,7 +1659,7 @@ restart_vpn_server(void)
 		return -1;
 	}
 	if (!should_run_router_service)
-		return 0;
+		return stop_vpn_server();
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
 		saved_errno = errno ? errno : EIO;
@@ -1758,7 +1773,8 @@ reapply_vpn_server_locked(void)
 		return -1;
 	}
 	if (!enabled)
-		return 0;
+		return vpn_server_stop_with_shared_restore_locked(
+			"after disabled VPN reapply");
 
 	config_status = get_ap_mode_status(&ap_mode);
 	config_status = vpn_ap_mode_router_service_status(
@@ -1771,7 +1787,8 @@ reapply_vpn_server_locked(void)
 		return -1;
 	}
 	if (!should_run_router_service)
-		return 0;
+		return vpn_server_stop_with_shared_restore_locked(
+			"after AP-mode reapply rejection");
 
 	config_status = vpn_server_read_type_status(&i_type);
 	if (config_status != 0) {
@@ -1782,9 +1799,21 @@ reapply_vpn_server_locked(void)
 		return -1;
 	}
 #if defined(APP_OPENVPN)
-	if (i_type == 2)
+	if (i_type == 2) {
+		config_status = services_remote_listener_start_status("VPN server");
+		if (config_status != 0) {
+			int saved_errno = config_status;
+
+			if (vpn_server_stop_with_shared_restore_locked(
+				    "after remote VPN reapply authorization rejection") != 0)
+				logmessage(VPNS_LOG_NAME,
+					   "VPN server containment after reapply authorization rejection failed (status=%d)",
+					   errno ? errno : EIO);
+			errno = saved_errno;
+			return -1;
+		}
 		return restart_openvpn_server();
-	else
+	} else
 #endif
 		return gen_vpns_pppd_options(i_type);
 }

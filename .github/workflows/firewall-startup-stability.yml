@@ -75,6 +75,7 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "scripts/check_modem_wan_start_status.py"
       - "scripts/check_firewall_ip_nvram_status.py"
+      - "scripts/check_firewall_remote_service_revocation.py"
       - "trunk/user/rc/src/firewall_startup_policy.h"
       - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/init_router_result_policy.h"
@@ -157,6 +158,7 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "scripts/check_modem_wan_start_status.py"
       - "scripts/check_firewall_ip_nvram_status.py"
+      - "scripts/check_firewall_remote_service_revocation.py"
       - "trunk/user/rc/src/firewall_startup_policy.h"
       - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/init_router_result_policy.h"
@@ -173,6 +175,12 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Verify remote VPN listener runtime authorization and revocation
+        run: |
+          set -eu
+          python3 scripts/check_firewall_remote_service_revocation.py
+          python3 -m py_compile scripts/check_firewall_remote_service_revocation.py
 
       - name: Verify firewall IP inputs fail closed on NVRAM errors
         run: python3 scripts/check_firewall_ip_nvram_status.py

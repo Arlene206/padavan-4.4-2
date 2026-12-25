@@ -60,6 +60,8 @@
 static int upnp_boot_start_allowed = 1;
 /* Fail closed until PID 1 explicitly verifies the remote-service prerequisites. */
 static int vpn_server_boot_start_allowed;
+/* Runtime revocation is separate from immutable boot authorization. */
+static int vpn_server_runtime_start_allowed;
 /* Wildcard-bound administrative listeners also require a verified router firewall. */
 static int protected_listeners_boot_start_allowed;
 /* Immutable boot context prevents the AP exception leaking into router mode. */
@@ -81,6 +83,7 @@ services_set_protected_listeners_boot_policy(int mode_read_status,
 }
 
 static int services_stop_protected_listeners_on_revoke(int allow_listeners);
+static int services_stop_remote_listeners_on_revoke(int allow_remote_listeners);
 
 int
 services_refresh_protected_listeners_runtime_policy(int mode_read_status,
@@ -93,10 +96,17 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			protected_listeners_boot_is_ap_mode,
 			protected_listeners_boot_firewall_startup_status,
 			mode_read_status, is_ap_mode, firewall_status);
-	int stop_status;
+	int allow_remote_listeners =
+		firewall_startup_policy_remote_service_runtime_refresh_allowed(
+			vpn_server_boot_start_allowed, mode_read_status,
+			is_ap_mode, firewall_status);
+	int stop_status, remote_stop_status;
 
 	protected_listeners_boot_start_allowed = allow_listeners;
+	vpn_server_runtime_start_allowed = allow_remote_listeners;
 	stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);
+	remote_stop_status =
+		services_stop_remote_listeners_on_revoke(allow_remote_listeners);
 	if (!allow_listeners)
 		logmessage(LOGNAME,
 			   "keeping wildcard-bound listeners blocked after runtime firewall refresh (boot mode status=%d AP=%d firewall=%d; current mode status=%d AP=%d firewall=%d)",
@@ -104,11 +114,20 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			   protected_listeners_boot_is_ap_mode,
 			   protected_listeners_boot_firewall_startup_status,
 			   mode_read_status, is_ap_mode, firewall_status);
+	if (!allow_remote_listeners)
+		logmessage(LOGNAME,
+			   "keeping remote VPN listeners blocked after runtime firewall/mode refresh (boot WAN/firewall allowed=%d; current mode status=%d AP=%d firewall=%d)",
+			   vpn_server_boot_start_allowed, mode_read_status,
+			   is_ap_mode, firewall_status);
 	if (stop_status != 0)
 		logmessage(LOGNAME,
 			   "protected listener containment after runtime firewall authorization revocation failed (status=%d)",
 			   stop_status);
-	return stop_status;
+	if (remote_stop_status != 0)
+		logmessage(LOGNAME,
+			   "remote VPN listener containment after runtime authorization revocation failed (status=%d)",
+			   remote_stop_status);
+	return rc_first_service_start_status(stop_status, remote_stop_status);
 }
 
 /*
@@ -131,6 +150,21 @@ services_protected_listener_start_status(const char *service_name)
 	return status;
 }
 
+int
+services_remote_listener_start_status(const char *service_name)
+{
+	int status = firewall_startup_policy_protected_listener_start_status(
+		vpn_server_runtime_start_allowed);
+
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "refusing %s startup because remote VPN firewall/WAN readiness is unverified (status=%d)",
+			   service_name ? service_name : "remote VPN listener", status);
+	}
+	return status;
+}
+
 void
 services_set_upnp_boot_start_allowed(int allow_upnp_start)
 {
@@ -141,6 +175,7 @@ void
 services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)
 {
 	vpn_server_boot_start_allowed = allow_vpn_server_start != 0;
+	vpn_server_runtime_start_allowed = vpn_server_boot_start_allowed;
 }
 
 static int optional_daemon_start_status(const char *service_name, const char *process_name);
@@ -2832,6 +2867,23 @@ int stop_wireguard(void){
 	return eval("/usr/bin/wireguard.sh","stop");
 }
 
+static int
+wireguard_start_authorization_status(void)
+{
+	int status = services_remote_listener_start_status("WireGuard");
+
+	if (status != 0) {
+		int stop_status = stop_wireguard();
+
+		if (stop_status != 0)
+			logmessage(LOGNAME,
+				   "WireGuard stop after remote authorization rejection failed (status=%d)",
+				   stop_status);
+		errno = status;
+	}
+	return status;
+}
+
 int start_wireguard(void){
 	int wireguard_enable;
 	int config_status = service_enabled_mode_status(
@@ -2841,6 +2893,9 @@ int start_wireguard(void){
 		return config_status;
 	if (wireguard_enable != 1)
 		return 0;
+	config_status = wireguard_start_authorization_status();
+	if (config_status != 0)
+		return config_status;
 	return eval("/usr/bin/wireguard.sh","start");
 }
 
@@ -2854,6 +2909,9 @@ int restart_wireguard(void){
 		return config_status;
 	if (wireguard_enable != 1)
 		return stop_wireguard();
+	config_status = wireguard_start_authorization_status();
+	if (config_status != 0)
+		return config_status;
 
 	/* One launcher lock covers both teardown and startup as a single action. */
 	return eval("/usr/bin/wireguard.sh","restart");
@@ -4269,13 +4327,21 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			logmessage(LOGNAME, "VPN server boot startup failed (status=%d)",
 				   vpn_start_status);
 		start_status = rc_first_service_start_status(start_status, vpn_start_status);
-	} else if (!is_ap_mode) {
-		/*
-		 * Unlike LAN-only helpers, VPN listeners expose remote entry points.
-		 * Do not launch them with an unverified firewall or WAN state.
-		 */
-		logmessage(LOGNAME,
-			   "VPN server boot startup skipped: firewall/WAN prerequisites were not verified");
+	} else {
+		int vpn_stop_status;
+
+		if (!is_ap_mode)
+			logmessage(LOGNAME,
+				   "VPN server boot startup skipped: firewall/WAN prerequisites were not verified");
+		/* Repeated initialization and AP transitions must remove a stale
+		 * remote listener, not merely skip its next launch. */
+		vpn_stop_status = stop_vpn_server();
+		if (vpn_stop_status != 0)
+			logmessage(LOGNAME,
+				   "VPN server containment after boot authorization rejection failed (status=%d)",
+				   vpn_stop_status);
+		start_status = rc_first_service_start_status(start_status,
+							      vpn_stop_status);
 	}
 	start_status = rc_first_service_start_status(start_status, start_watchdog());
 	start_status = rc_first_service_start_status(start_status, start_gpio_btn());
@@ -4716,6 +4782,21 @@ stop_misc(void)
  * These are the same wildcard-bound listeners contained during boot when the
  * router INPUT firewall cannot be verified.
  */
+static int
+services_stop_remote_listeners_on_revoke(int allow_remote_listeners)
+{
+	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
+		stop_vpn_server,
+#if defined(APP_WIREGUARD)
+		stop_wireguard,
+#endif
+	};
+
+	return firewall_startup_policy_stop_protected_listeners_if_denied(
+		allow_remote_listeners, stop_functions,
+		sizeof(stop_functions) / sizeof(stop_functions[0]));
+}
+
 static int
 services_stop_protected_listeners_on_revoke(int allow_listeners)
 {
