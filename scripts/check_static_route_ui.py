@@ -6,10 +6,12 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_GWStaticRoute_Content.asp"
+WAN_PAGE = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_WAN_Content.asp"
 
 
 def main():
     source = PAGE.read_text(encoding="utf-8")
+    wan_source = WAN_PAGE.read_text(encoding="utf-8")
     add_guard = re.search(
         r"document\.form\.sr_num_x_0\.value\s*(>=|>)\s*c",
         source,
@@ -45,9 +47,9 @@ def main():
     assert 'document.form.action_mode.value = " Restart ";' in apply_body
     assert 'document.form.action_mode.value = " Apply ";' in apply_body
 
-    mwan_add_start = source.index("function markGroupMDHCP(o, c, b) {")
-    mwan_add_end = source.index("pageChanged = 0;", mwan_add_start)
-    mwan_add_body = source[mwan_add_start:mwan_add_end]
+    mwan_add_start = wan_source.index("function markGroupMDHCP(o, c, b) {")
+    mwan_add_end = wan_source.index("pageChanged = 0;", mwan_add_start)
+    mwan_add_body = wan_source[mwan_add_start:mwan_add_end]
     compact_mwan_add_body = "".join(mwan_add_body.split())
     assert "document.form.pppoemwan_ip_x_0.value==m_dhcp[i][1]" in compact_mwan_add_body, (
         "PPPoE-MWAN static-client duplicate-IP validation must compare the input value"
