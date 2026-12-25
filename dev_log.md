@@ -1,3 +1,8 @@
+## 2026-12-25 — Avoid APN validator label collision in Sierra scripts
+
+- Exact COMGT run `51791652901` on `b00b7e6f492b70a61febdc1259f1947320cff592` passed compilation, all legacy C regressions, static source/UI/preset checks, and the runtime dial/Generic/TD/T0 APN cases, then failed when running Sierra: COMGT reported a duplicate `:apnok` label. The pre-existing Sierra script already uses `:apnok` as its modem response-success label.
+- Renamed the new APN character-gate success label to the distinct `:apnvalid` in all five APN consumers and updated the source regression. No validation rules or modem response labels changed. The exact-head rerun must verify Sierra, NCM, optional-empty and length-boundary cases.
+
 ## 2026-12-25 — Correct the APN source-contract command-prefix assertion
 
 - Exact-head COMGT run `51791506204` on `d807e6a2939562f04e66e711dff1588f4c7eb074` passed interpreter compilation and all existing C regressions, then failed the new static source contract on Generic. The checker compared an unescaped AT-parameter fragment against C-style escaped quotes in the COMGT script source; production script command syntax is correct.

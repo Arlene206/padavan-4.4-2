@@ -119,14 +119,14 @@ def check_source_contracts() -> None:
         gate = [
             "let c=0", ":apnchk", "let $c=$mid($x,c,1)",
             'if $c<"0" goto apnalpha', 'if $c>"9" goto apnalpha',
-            "goto apnok", ":apnalpha",
+            "goto apnvalid", ":apnalpha",
             'if $c<"A" goto apnlower', 'if $c>"Z" goto apnlower',
-            "goto apnok", ":apnlower",
+            "goto apnvalid", ":apnlower",
             'if $c<"a" goto apnsep', 'if $c>"z" goto apnsep',
-            "goto apnok", ":apnsep",
-            'if $c<>"." goto apndash', "goto apnok",
+            "goto apnvalid", ":apnsep",
+            'if $c<>"." goto apndash', "goto apnvalid",
             ":apndash", f'if $c<>"-" goto {error_label}',
-            ":apnok", "inc c", "if c<a goto apnchk",
+            ":apnvalid", "inc c", "if c<a goto apnchk",
         ]
         gate_start = lines.index("let c=0", start + 1)
         for offset, expected in enumerate(gate):
