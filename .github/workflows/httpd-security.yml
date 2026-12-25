@@ -2101,6 +2101,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from fnmatch import fnmatchcase
+          import re
 
           def path_filter_match_count(filters, path):
               matches = 0
