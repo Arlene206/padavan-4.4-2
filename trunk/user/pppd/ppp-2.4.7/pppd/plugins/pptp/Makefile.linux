@@ -35,6 +35,9 @@ pptp.o: pptp.c
 libplugin.a: dirutil.o orckit_quirks.o pptp_callmgr.o pptp_ctrl.o pptp_quirks.o util.o vector.o
 	$(AR) -rc $@ $^
 
+pptp_ctrl.o: pptp_ctrl.c pptp_phone_policy.h pptp_msg.h
+	$(CC) $(CFLAGS) -c -o $@ -fPIC pptp_ctrl.c
+
 clean:
 	rm -f *.o *.so *.a
 

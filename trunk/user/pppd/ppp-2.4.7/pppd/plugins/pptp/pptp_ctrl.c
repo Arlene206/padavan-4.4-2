@@ -18,6 +18,7 @@
 #include <ctype.h>
 #include <fcntl.h>
 #include "pptp_msg.h"
+#include "pptp_phone_policy.h"
 #include "pptp_ctrl.h"
 #include "pptp_options.h"
 #include "vector.h"
@@ -366,13 +367,11 @@ PPTP_CALL * pptp_call_open(PPTP_CONN * conn, int call_id,pptp_call_cb callback,
         if ((rc = pptp_fixups[idx].out_call_rqst_hook(&packet)))
             warn("calling the out_call_rqst hook failed (%d)", rc);
     }
-    /* fill in the phone number if it was specified */
+    /* Clamp the local-control number before narrowing its wire length. */
     if (phonenr) {
-        strncpy(packet.phone_num, phonenr, sizeof(packet.phone_num));
-        packet.phone_len = strlen(phonenr);
-        if( packet.phone_len > sizeof(packet.phone_num))
-            packet.phone_len = sizeof(packet.phone_num);
-        packet.phone_len = hton16 (packet.phone_len);
+        size_t phone_length = pptp_phone_number_copy(
+            packet.phone_num, sizeof(packet.phone_num), phonenr);
+        packet.phone_len = hton16((u_int16_t)phone_length);
     }
     if (pptp_send_ctrl_packet(conn, &packet, sizeof(packet))) {
         pptp_reset_timer();

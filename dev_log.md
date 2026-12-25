@@ -1,3 +1,10 @@
+## 2026-12-25 — Bound local-control PPTP dial numbers and PPP peer paths
+
+- Traced the PPTP call-manager path to `pptp_call_open()`: the 64-byte `phone_num` wire field is documented as NUL-terminated, but the old code copied up to all 64 bytes and narrowed `strlen(phonenr)` into a 16-bit field before clamping. A number longer than `UINT16_MAX` could wrap the length, and a 64-byte number left no terminator. The new helper clears the fixed field, caps the copy at 63 bytes, writes NUL, and only then converts the bounded length.
+- Replaced PPPD `call <peer>` filename construction's `int`-sized length and `slprintf` concatenation with a checked `size_t` path policy. It preserves the existing rejection of absolute names and exact `..` components, supports nested peer names, checks addition overflow, and copies into an exactly sized allocation.
+- Added GNU89/ASan/UBSan regression cases for empty/short/exact/oversized dial numbers, path traversal, nested valid peer names and length arithmetic overflow. Added a source-contract checker, dedicated host workflow and exact XY-C1 path-filter coverage.
+- Exact-head PPPD host regression and XY-C1 Build/TRX/artifact validation pending. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-25 — Validate USB modem RAS peer filenames before launch
 
 - The latest handoff flagged `launch_wan_modem_ras()` building `call_file[16]` and `call_path[32]` with unchecked `snprintf` calls before any validation. Its only production caller is the `start_wan()` loop, which currently iterates `unit = 0; unit < 1`; the helper now accepts only unit 0, rejects relative peer directories, and checks both formatting results for negative/truncated output.
