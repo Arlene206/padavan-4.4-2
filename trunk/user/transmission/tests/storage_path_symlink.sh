@@ -6,10 +6,10 @@ TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/transmission-storage-path.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' 0
 trap 'exit 1' HUP INT TERM
 fail() { echo "Transmission storage path symlink regression: FAIL: $*" >&2; exit 1; }
-sed '/^[[:space:]]*case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
+sed '/^[[:space:]]*case "\${1:-}" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
 [ -s "$TMP_DIR/functions.sh" ] || fail "could not extract lifecycle functions"
-if grep -F 'case "$1" in' "$TMP_DIR/functions.sh" >/dev/null; then
-    fail "lifecycle command dispatcher must not be sourced by the regression"
+if grep -F 'case "${1:-}" in' "$TMP_DIR/functions.sh" >/dev/null; then
+    fail "lifecycle argument validation must not be sourced by the regression"
 fi
 logger() { :; }
 SVC_NAME=transmission

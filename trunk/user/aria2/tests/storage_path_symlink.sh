@@ -13,10 +13,10 @@ fail()
     exit 1
 }
 
-sed '/^[[:space:]]*case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
+sed '/^[[:space:]]*case "\${1:-}" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
 [ -s "$TMP_DIR/functions.sh" ] || fail "could not extract launcher functions"
-if grep -F 'case "$1" in' "$TMP_DIR/functions.sh" >/dev/null; then
-    fail "lifecycle command dispatcher must not be sourced by the regression"
+if grep -F 'case "${1:-}" in' "$TMP_DIR/functions.sh" >/dev/null; then
+    fail "lifecycle argument validation must not be sourced by the regression"
 fi
 logger() { :; }
 . "$TMP_DIR/functions.sh"
