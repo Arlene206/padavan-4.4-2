@@ -3024,8 +3024,8 @@ test_auth_param_group_rollback_failure_is_reported(void)
 	int status;
 
 	fake_auth_stage_init(&fake);
-	fake.fail_write_at = 1;
-	fake.fail_rollback_at = 2;
+	fake.fail_write_at = 2;
+	fake.fail_rollback_at = 4;
 	status = run_fake_auth_stage(&fake);
 	assert(status == EIO);
 	assert(strcmp(fake.values[3], "1") == 0);
