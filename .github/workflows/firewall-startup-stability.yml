@@ -619,7 +619,8 @@ jobs:
           snapshot_policy = Path("trunk/user/rc/src/firewall_snapshot_file.h").read_text()
           snapshot_test = Path("trunk/user/rc/src/tests/firewall_snapshot_fd.c").read_text()
           assert "firewall_snapshot_create_fd(path, path_size)" in snapshot_body
-          assert "rc_io_retry_on_eintr(saved_errno, &interruptions)" in snapshot_policy
+          assert snapshot_policy.count("rc_io_retry_on_eintr(") == 1
+          assert "saved_errno" in snapshot_policy and "&interruptions" in snapshot_policy
           assert "RC_IO_MAX_EINTR_RETRIES" in snapshot_policy
           assert "test_snapshot_mkstemp_retries_transient_eintr" in snapshot_test
           assert "test_snapshot_mkstemp_persistent_eintr_is_bounded" in snapshot_test
