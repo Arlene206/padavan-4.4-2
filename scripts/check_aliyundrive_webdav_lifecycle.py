@@ -298,6 +298,10 @@ require('pidof "$NAME"' in process_state and
         '$ald_pid:$ald_actual_starttime' in process_state and
         'return 2' in process_state,
         "procfs fallback must bind same-UID candidates to executable inode and stable starttime regardless of comm")
+require(process_state.count("if ! ald_scan_proc_executable_pids; then") == 5 and
+        "TEST_PROC_APPEAR_MODE=after-enumeration" in test and
+        "AliyunDrive confirmed-absence double procfs scan race regression: PASS" in test,
+        "pidof-negative and zombie-only paths must require a second complete procfs snapshot before reporting ABSENT")
 require('for ald_proc_check_identity in $ald_proc_exe_identities; do' in proc_exe_scan and
         'ald_proc_check_starttime=${ald_proc_check_identity#*:}' in proc_exe_scan and
         'ald_proc_check_uid=$(stat -c %u "$ald_proc_check_dir" 2>/dev/null)' in proc_exe_scan and

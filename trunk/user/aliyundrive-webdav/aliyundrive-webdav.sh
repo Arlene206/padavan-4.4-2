@@ -432,8 +432,17 @@ ald_process_state() {
         ald_pid_count=$((ald_pid_count + 1))
       done
       if [ "$ald_pid_count" -eq 0 ]; then
-        # pidof can report only a zombie/kernel task; reconcile all live
-        # userspace executable identities before declaring the daemon absent.
+        # pidof can report only a zombie/kernel task. Reconcile against a
+        # complete procfs inventory, then require a second clean inventory
+        # before declaring ABSENT: a daemon can appear after the first glob
+        # snapshot while unrelated entries are still being inspected.
+        if ! ald_scan_proc_executable_pids; then
+          return 2
+        fi
+        if [ -n "$ald_proc_exe_identities" ]; then
+          ald_process_pids=$ald_proc_exe_identities
+          return 0
+        fi
         if ! ald_scan_proc_executable_pids; then
           return 2
         fi
@@ -519,6 +528,16 @@ ald_process_state() {
       ;;
     1)
       [ -z "$ald_pid_output" ] || return 2
+      if ! ald_scan_proc_executable_pids; then
+        return 2
+      fi
+      if [ -n "$ald_proc_exe_identities" ]; then
+        ald_process_pids=$ald_proc_exe_identities
+        return 0
+      fi
+      # Require two consecutive complete no-match snapshots. pidof's negative
+      # result and one procfs walk can both precede a concurrently published
+      # process directory; only a second clean walk confirms ABSENT.
       if ! ald_scan_proc_executable_pids; then
         return 2
       fi

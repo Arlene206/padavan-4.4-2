@@ -184,8 +184,18 @@ export ALD_WORK_DIR TEST_UMASK_LOG
 stat() {
   if [ "$#" -eq 3 ] && [ "$1" = "-c" ] &&
      [ "$2" = "%u" ] &&
-     { [ "$3" = "$ALD_PROC_ROOT/12345" ] || [ "$3" = "$ALD_PROC_ROOT/23456" ]; }; then
+     { [ "$3" = "$ALD_PROC_ROOT/12345" ] ||
+       [ "$3" = "$ALD_PROC_ROOT/23456" ] ||
+       [ "$3" = "$ALD_PROC_ROOT/45678" ]; }; then
     ald_test_process_uid_mode=$TEST_PROCESS_UID_MODE
+    if [ "$3" = "$ALD_PROC_ROOT/12345" ] &&
+       [ "${TEST_PROC_APPEAR_MODE:-}" = "after-enumeration" ]; then
+      # This callback runs after the shell expanded the first scan's /proc
+      # glob. The new process must be found by the second complete scan.
+      mkdir -p "$ALD_PROC_ROOT/45678" || return 1
+      printf '%s\\n' '45678 (aliyundrive-webdav) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 789' > "$ALD_PROC_ROOT/45678/stat" || return 1
+      TEST_PROC_APPEAR_MODE=done
+    fi
     if [ "$3" = "$ALD_PROC_ROOT/12345" ]; then
       case "$TEST_PRIMARY_PROCESS_UID_MODE" in
         inherit) ;;
@@ -294,6 +304,10 @@ stat() {
         ;;
       "$ALD_PROC_ROOT/23456/exe")
         ald_test_exe_identity_mode=$TEST_SECOND_EXE_IDENTITY_MODE
+        ;;
+      "$ALD_PROC_ROOT/45678/exe")
+        printf '%s\\n' '8:100'
+        return 0
         ;;
       *) return 2 ;;
     esac
@@ -587,6 +601,31 @@ fi
   exit 1
 }
 echo "AliyunDrive procfs kernel-thread/zombie inventory regression: PASS"
+
+# A daemon can publish its procfs directory after the first shell glob has
+# expanded but before that scan returns ABSENT. The independent second scan
+# must catch it rather than allowing a duplicate start or false successful stop.
+TEST_EXE_IDENTITY_MODE=impostor
+TEST_SECOND_EXE_IDENTITY_MODE=impostor
+TEST_PROC_APPEAR_MODE=after-enumeration
+TEST_PIDOF_MODE=false-negative
+if ald_process_state; then
+  :
+else
+  TEST_STATE_STATUS=$?
+  echo "FAIL: second procfs scan missed a daemon published after the first enumeration (status=$TEST_STATE_STATUS)" >&2
+  exit 1
+fi
+[ "$ald_process_pids" = "45678:789" ] || {
+  echo "FAIL: double-scan absence confirmation did not publish the newly appeared daemon: $ald_process_pids" >&2
+  exit 1
+}
+echo "AliyunDrive confirmed-absence double procfs scan race regression: PASS"
+rm -rf "$TEST_PROC_ROOT/45678"
+TEST_PROC_APPEAR_MODE=
+TEST_EXE_IDENTITY_MODE=valid
+TEST_SECOND_EXE_IDENTITY_MODE=impostor
+printf '0\\n' > "$TEST_PROC_STAT_READS_FILE"
 
 # Reuse the same numeric PID between its first no-image snapshot and the skip.
 # Both pidof and procfs enumeration must return UNKNOWN for the live reuse.
