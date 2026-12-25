@@ -1,3 +1,8 @@
+## 2026-12-25 — Add the mandatory pre-context-exhaustion handoff instruction
+
+- Exact AI handoff run `51794147089` on `53b8569b5f0f79ae6fc900b689888d0e44216434` passed the `one atomic main commit` assertion, then failed the next cross-session contract assertion because `SESSION_HANDOFF.md` did not contain the literal `Before context exhaustion`.
+- Added the precise end-of-session requirement to the handoff mandate and changed the first next-session action to verify the complete validator on the new exact SHA. The source code is unchanged; this is a focused handoff contract repair.
+
 ## 2026-12-25 — Complete the exact handoff contract phrase required by CI
 
 - Exact AI handoff run `51794006108` on `62f97d68f90c4eb4a2f8db0e94cc1916b5a0e846` progressed past the prior missing checkpoint section, then failed at the next validator assertion: `handoff is missing cross-session execution rule: one atomic main commit`.

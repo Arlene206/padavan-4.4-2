@@ -2,7 +2,7 @@
 
 # Cross-session execution mandate
 
-Continue the same repository workstream across conversations. Do not repeat completed startup recovery or broad audits without new drift evidence. For every logical source/test task, modify source, test it, create all blobs and one complete Git tree, then publish one atomic main commit with the expected current main SHA as its sole parent and advance `main` using `force=false` and `expected_sha`. Check Actions for the exact commit SHA. PASS → continue; FAIL → inspect logs and fix; PENDING → work on an independent task instead of waiting. Never force-push or publish partial multi-file commits.
+Continue the same repository workstream across conversations. Do not repeat completed startup recovery or broad audits without new drift evidence. For every logical source/test task, modify source, test it, create all blobs and one complete Git tree, then publish one atomic main commit with the expected current main SHA as its sole parent and advance `main` using `force=false` and `expected_sha`. Check Actions for the exact commit SHA. PASS → continue; FAIL → inspect logs and fix; PENDING → work on an independent task instead of waiting. Never force-push or publish partial multi-file commits. Before context exhaustion, finish the active safe slice, commit and verify it, and leave an accurate handoff with the exact first next action.
 
 ## Current repository state
 
@@ -44,7 +44,7 @@ Continue the same repository workstream across conversations. Do not repeat comp
 
 ## Exact first action for the next GPT
 
-1. Resolve live `main` to the exact SHA created by this handoff-contract repair. Inspect its AI handoff documentation workflow and verify the checkpoint/section contract passes. If it fails, inspect the exact job log and repair the missing validator requirement in one atomic commit.
+1. Verify the AI handoff documentation workflow for the latest handoff contract fix (run `51794147089` was the previous exact-head failure for missing the literal `Before context exhaustion`). The new SHA must pass the complete validator; inspect the exact job log and repair any remaining requirement in one atomic commit.
 2. Refresh XY-C1 run `51793282701` and Wireless DBDC cross-build `51793282889` on `7669389c...`; for XY-C1 inspect Build, TRX output verification and artifact upload separately.
 3. Continue with a distinct caller-backed P1 source defect, not another broad audit. The previously inspected PID1 signal/reap, service wait/lifecycle, RC startup status aggregation and wireless restart paths did not yield a new reproducible defect. Search narrowly for an observable source issue, implement its fix plus regression, and keep exact-SHA Actions moving.
 
