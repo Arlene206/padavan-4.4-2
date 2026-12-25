@@ -105,9 +105,22 @@ assert 'return eval("/usr/bin/dns-forwarder.sh","start");' in start
 assert 'return eval("/usr/bin/dns-forwarder.sh","stop");' in stop
 assert 'return eval("/usr/bin/dns-forwarder.sh","restart");' in restart
 assert "stop_dnsforwarder();" not in restart
-assert "start_dnsforwarder();" in function_body(
+dns_boot = function_body(
     services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
 )
+dns_boot_guard = dns_boot.index("#if defined(APP_DNSFORWARDER)")
+dns_boot_end = dns_boot.index("#endif", dns_boot_guard)
+dns_boot_block = dns_boot[dns_boot_guard:dns_boot_end]
+assert "default_listen_addr" in main_core and "0.0.0.0" in main_core
+assert 'name="dns_forwarder_bind"' in dns_forwarder_ui
+assert ' -b "$bind_address" -p "$bind_port" ' in launcher_script
+assert "int dnsforwarder_start_status;" in dns_boot_block
+assert "if (protected_listeners_boot_start_allowed)" in dns_boot_block
+assert "dnsforwarder_start_status = start_dnsforwarder();" in dns_boot_block
+assert "dnsforwarder_start_status = stop_dnsforwarder();" in dns_boot_block
+assert "DNS Forwarder startup skipped: router firewall startup was not verified" in dns_boot_block
+assert "DNS Forwarder boot startup/containment failed (status=%d)" in dns_boot_block
+assert "rc_first_service_start_status(start_status, dnsforwarder_start_status)" in dns_boot_block
 notify = function_body(rc, "handle_notifications(void)")
 assert "action_result = rc_notify_merge_action_result(action_result, restart_dnsforwarder());" in notify
 assert "RCN_RESTART_DNSFORWARDER" in notify

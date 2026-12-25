@@ -1,3 +1,10 @@
+## 2026-12-25 — Gate DNS Forwarder and synchronize protected-listener checks
+
+- Main base SHA: `f9585f5a3bbd2f4a31d0df51bf622854e840223a`; resulting commit: THIS COMMIT.
+- Review of `dns-forwarder-1.2.1/hev-main.c` confirms its listener default is `0.0.0.0`; the web UI exposes a configurable bind-IP field and the launcher passes it to the daemon. PID 1 previously launched DNS Forwarder unconditionally, with no guarantee the configured bind is loopback or LAN-only. It now starts only when `protected_listeners_boot_start_allowed` is true, otherwise calls `stop_dnsforwarder()` to contain a pre-existing process and preserves the first startup/containment error.
+- Exact-head Firewall Startup Stability `51751207603`, PID 1 queue `51751207723`, AI handoff docs `51751207374`, and SSHD rollback `51751207391` PASS on base SHA `f9585f5a3bbd2f4a31d0df51bf622854e840223a`. Shadowsocks lifecycle `51751207463` and AdGuardHome config security `51751207436` failed only at their stale unconditional-boot source assertions after the shell/lifecycle/config tests passed; their checker contracts now assert the firewall gate and containment path. DNS Forwarder launch `51751207611` was IN_PROGRESS at last poll; XY-C1 firmware validation `51751207558` was IN_PROGRESS.
+- The new Firewall Startup source-contract inventory includes APP_DNSFORWARDER, and the DNS, Shadowsocks and AdGuardHome service-specific checkers now enforce the same gate. No local MIPS build or physical-router test was run; exact-head Actions on this commit are the verification boundary.
+
 ## 2026-12-25 — Gate Shadowsocks wildcard SOCKS listener on firewall readiness
 
 - Main base SHA: `e3a5758a46463608b0442c303189ff075010429c`; resulting commit: THIS COMMIT.

@@ -4162,9 +4162,22 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_DNSFORWARDER)
 	{
-		int dnsforwarder_start_status = start_dnsforwarder();
+		int dnsforwarder_start_status;
+
+		/*
+		 * DNS Forwarder defaults to a 0.0.0.0 listener. The UI permits
+		 * alternate bind addresses, but PID 1 must not assume a loopback-only
+		 * configuration before the router INPUT firewall has been verified.
+		 */
+		if (protected_listeners_boot_start_allowed) {
+			dnsforwarder_start_status = start_dnsforwarder();
+		} else {
+			logmessage(LOGNAME,
+				   "DNS Forwarder startup skipped: router firewall startup was not verified");
+			dnsforwarder_start_status = stop_dnsforwarder();
+		}
 		if (dnsforwarder_start_status != 0)
-			logmessage(LOGNAME, "DNS Forwarder boot startup failed (status=%d)",
+			logmessage(LOGNAME, "DNS Forwarder boot startup/containment failed (status=%d)",
 				   dnsforwarder_start_status);
 		start_status = rc_first_service_start_status(start_status, dnsforwarder_start_status);
 	}

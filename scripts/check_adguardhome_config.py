@@ -495,10 +495,14 @@ require('service_enabled_mode_status(' in adguard_start and
         'return eval("/usr/bin/adguardhome.sh","start");' in adguard_start,
         "AdGuardHome boot wrapper must preserve checked enable-read and launcher status")
 require('#if defined(APP_ADGUARDHOME)' in boot_services and
-        'int adguardhome_start_status = start_adguardhome();' in boot_services and
+        'int adguardhome_start_status;' in boot_services and
+        'if (protected_listeners_boot_start_allowed)' in boot_services and
+        'adguardhome_start_status = start_adguardhome();' in boot_services and
+        'adguardhome_start_status = stop_adguardhome();' in boot_services and
+        'AdGuardHome startup skipped: router firewall startup was not verified' in boot_services and
         'rc_first_service_start_status(\n\t\t\tstart_status, adguardhome_start_status)' in boot_services and
-        'AdGuardHome boot startup failed' in boot_services,
-        "enabled AdGuardHome package must start during normal router/AP boot and propagate failures")
+        'AdGuardHome boot startup/containment failed' in boot_services,
+        "AdGuardHome wildcard UI/DNS listeners must start only after router firewall verification and be contained otherwise")
 require('return eval("/usr/bin/adguardhome.sh","restart");' in services and
         'int start_adguardhome(void);' in rc_header and
         'int restart_adguardhome(void);' in rc_header,
