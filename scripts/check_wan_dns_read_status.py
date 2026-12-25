@@ -1412,31 +1412,46 @@ require("test_internet_loss_action_propagates_nvram_read_errors" in sit_policy_t
         "test_internet_loss_action_propagates_nvram_read_errors();" in sit_policy_test,
         "Internet-loss action read-error regression must be registered")
 
-# wan6_up must obtain per-unit address settings as one checked tuple before stopping clients.
-unit_snapshot_body = body(wan6_source, "wan6_read_unit_address_snapshot(int unit, int ipv6_type,")
-wan6_up_body = body(wan6_source, "int wan6_up(")
-for token in ("rc_wan_nvram_copy_snapshot(", "wan6_snapshot_transaction_begin",
-              "wan6_snapshot_transaction_get", "wan6_snapshot_transaction_end",
-              '"wan%d_%s"', "return ENAMETOOLONG"):
-    require(token in unit_snapshot_body, "WAN IPv6 per-unit snapshot must be transactional and bounded: " + token)
-require("wan6_read_unit_address_snapshot(" in wan6_up_body and
-        "errno = status;" in wan6_up_body,
-        "WAN IPv6 startup must fail closed when per-unit snapshot fails")
-require(wan6_up_body.index("wan6_read_unit_address_snapshot(") < wan6_up_body.index("status = stop_dhcp6c();"),
-        "WAN IPv6 per-unit snapshot must precede stopping the DHCPv6 client")
-require(wan6_up_body.index("format_ipv6_literal(wan_addr6, addr6_text") < wan6_up_body.index("status = stop_dhcp6c();"),
-        "native static address must be validated before WAN IPv6 startup side effects")
+# wan6_up must use one checked service-and-address snapshot before changing runtime state.
+snapshot_reader = body(wan6_source, "wan6_read_startup_snapshot(int unit, struct wan6_startup_snapshot *snapshot)")
+wan6_up_body = body(wan6_source, "int wan6_up(char *wan_ifname, int unit)")
+require("wan6_startup_snapshot_read_with(" in snapshot_reader,
+        "WAN IPv6 startup snapshot must use the transactional policy reader")
+snapshot_read = wan6_up_body.index("status = wan6_read_startup_snapshot(unit, &startup_snapshot);")
+snapshot_error = wan6_up_body.index("if (status != 0)", snapshot_read)
+snapshot_return = wan6_up_body.index("return status;", snapshot_error)
+snapshot_assignments = (
+    "ipv6_type = startup_snapshot.ipv6_type;",
+    "allow_ra = startup_snapshot.allow_ra;",
+    "privacy_enabled = startup_snapshot.privacy_enabled;",
+    "wan_addr4 = startup_snapshot.wan_addr4;",
+    "wan_gate4 = startup_snapshot.wan_gate4;",
+    "wan_addr6 = startup_snapshot.wan_addr6;",
+    "wan_gate6 = startup_snapshot.wan_gate6;",
+)
+snapshot_assignment_positions = [wan6_up_body.index(token, snapshot_return) for token in snapshot_assignments]
+snapshot_stop_client = wan6_up_body.index("status = stop_dhcp6c();", snapshot_return)
+require(snapshot_read < snapshot_error < snapshot_return < min(snapshot_assignment_positions) and
+        snapshot_assignment_positions == sorted(snapshot_assignment_positions) and
+        max(snapshot_assignment_positions) < snapshot_stop_client,
+        "WAN IPv6 service, DHCP flags and all per-unit address values must come from the same checked snapshot before stopping DHCPv6")
+require("errno = status;" in wan6_up_body,
+        "WAN IPv6 startup snapshot failure must preserve the original error")
+require(wan6_up_body.index("format_ipv6_literal(wan_addr6, addr6_text") < snapshot_stop_client and
+        wan6_up_body.index("format_ipv6_literal(wan_gate6, gate6_text") < snapshot_stop_client,
+        "native static IPv6 address and gateway must be validated before startup side effects")
 for lossy in ('get_wan_unit_value(unit, "ipaddr")',
               'get_wan_unit_value(unit, "gateway")',
               'get_wan_unit_value(unit, "addr6")',
               'get_wan_unit_value(unit, "gate6")'):
     require(lossy not in wan6_up_body, "WAN IPv6 startup retained a lossy per-unit getter: " + lossy)
-unit_snapshot_tests = (ROOT / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
-for test_name in ("test_wan6_unit_address_snapshot_copies_one_coherent_tuple",
-                  "test_wan6_unit_address_snapshot_discards_partial_tuple_on_each_read_error"):
-    require(test_name in unit_snapshot_tests and test_name + "();" in unit_snapshot_tests,
-            "WAN IPv6 unit tuple regression is not registered: " + test_name)
-
+snapshot_tests = (ROOT / "trunk/user/rc/src/tests/wan6_startup_snapshot_policy.c").read_text()
+for test_name in ("test_native_static_address_pair_is_snapshotted_atomically",
+                  "test_6rd_snapshot_is_coherent_across_generation_change",
+                  "test_sit_relay_settings_are_snapshotted",
+                  "test_read_or_close_failure_invalidates_every_field"):
+    require(test_name in snapshot_tests and test_name + "();" in snapshot_tests,
+            "WAN IPv6 startup snapshot regression is not registered: " + test_name)
 # IPv6 teardown must not substitute a fallback interface when the previous identity read failed.
 wan6_down_body = body(wan6_source, "int wan6_down(char *wan_ifname, int unit)")
 wan6_down_compact = "".join(wan6_down_body.split())

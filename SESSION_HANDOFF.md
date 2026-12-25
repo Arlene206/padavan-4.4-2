@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-26 (WAN DHCP workflow indentation correction)
+# SESSION HANDOFF — 2026-12-26 (WAN6 static snapshot and XY-C1 checker repair)
 
 ## Cross-session execution mandate
 
@@ -7,7 +7,7 @@ Continue the same development workstream on `main` only. The startup protocol, b
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Active branch: `main`; the meaningful production baselines remain WDS snapshot `49d1dcd7d0ec14871f089049c9a1bb98f1618c04` and WAN6 startup snapshot `b05d71105a31c4e39569565a98ef02a7ca268bc8`. The current follow-up migrates the remaining SIT lifecycle contracts to `start_sit_tunnel_with_snapshot()` while separately checking the exported compatibility wrapper; it changes validation only, not firmware C.
+- Active branch: `main`; the meaningful production baselines remain WDS snapshot `49d1dcd7d0ec14871f089049c9a1bb98f1618c04` and WAN6 startup snapshot `b05d71105a31c4e39569565a98ef02a7ca268bc8`. The current follow-up repairs the remaining unit-address snapshot consumer contract, adds native-static address/gateway transaction coverage, and retargets XY-C1 LAN IPv6 checks to the snapshot-consuming SIT implementation. No production C changed.
 - Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
 - Startup recovery and project-document/branch inventory were completed once; do not repeat broad audit without drift evidence.
 - Main-only complete-tree atomic commits, expected-SHA non-force updates.
@@ -21,6 +21,7 @@ Continue the same development workstream on `main` only. The startup protocol, b
 - Exact SHA `d165bf615c6dc8ee3ae55d104467a11fdf7b6147`: USB modem `51830115724` and Firewall Startup `51830115787` PASS; WAN DHCP `51830115878` failed at inline `<stdin>:1490` on an old public SIT body extractor; WAN route `51830115769` failed at `check_wan_dns_read_status.py:1335` on the same removed implementation lookup. The current commit retargets both checks to the internal snapshot consumer and retains a separate public-wrapper contract.
 - On `d165bf`, AI handoff `51830115766`, 802.1x `51830115868`, workflow-size guard `51830115801`, and completed MiniUPnP parser/NFQUEUE/UDP/select/M-SEARCH suites passed. Process lifecycle `51830115867`, XY-C1 `51830115791`, HTTPD `51830115838`, and MiniUPnP network/text `51830115877` were IN_PROGRESS at last inspection.
 - On `b7c1c6e3dfe0512558edd189dc9d9c9f288fe1ac`, the YAML parser generated run `51830796415` with no jobs because the inserted second assertion in the inline WAN DHCP script lacked indentation. The current commit corrects this syntax; it does not claim the WAN DHCP or WAN route Python contracts ran on `b7c1c6e3`.
+- On exact SHA `0c943bef3827890bd6826625bfb58c2627b7142c`, WAN DHCP callback run `51830921289` PASS after the indentation correction. The XY-C1 workflow was not triggered by that workflow-only follow-up; its previous exact-head run `51830115791` failed before Build at step 37 with `IndexError` in the stale public SIT function extractor. WAN route run `51830799428` on `b7c1c6e3` reached the new SIT checks and then failed at line 1416 on the removed `wan6_read_unit_address_snapshot()` helper. Both stale consumers are corrected in the current commit.
 - WAN6 complete transactional startup snapshot is committed in `b05d71105a31c4e39569565a98ef02a7ca268bc8`; its GNU89/Werror/ASan/UBSan regression passed in IPv6 runs `51827667879` and `51827816149`. On validation SHA `54678be07314b50f52b81153ad80a32c2f73709f`, IPv6 `51828103481`, native-route `51828103498`, 6rd `51828103426`, and HTTPD `51828103508` all PASS.
 - XY-C1 run `51827667890` for production SHA `b05d71105a31c4e39569565a98ef02a7ca268bc8` FAILED before firmware make/build at host step 33. `scripts/check_modem_wan_start_status.py:1129` still searched for the former `int start_sit_tunnel(int ipv6_type` implementation; production now keeps that public ABI as a wrapper while tunnel operations are in `start_sit_tunnel_with_snapshot()`.
 - This checker-only follow-up points the command/status assertions at the internal implementation, preserves an explicit public ABI assertion, and verifies `wan6_up()` passes its owned snapshot to the internal implementation. Firmware source is unchanged.
@@ -43,10 +44,10 @@ Continue the same development workstream on `main` only. The startup protocol, b
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the corrected WAN DHCP workflow and WAN route checker. Confirm the inline Python parses and both new `start_sit_tunnel_with_snapshot()` contracts pass; read the first causal failure log if not.
-2. Inspect exact-head modem, firewall, process-lifecycle and XY-C1 Actions. XY-C1 L3 requires Build, TRX verification and artifact upload on the same production SHA; do not claim L3 until all pass.
-3. Verify the WAN6 startup-snapshot GNU89/ASan/UBSan regression on a current exact SHA, then select a distinct caller-backed P1 networking or lifecycle defect. Do not reopen completed PID1, DBDC, WDS or WAN6 snapshots without new evidence.
-4. Physical-router L4 remains NOT VERIFIED. Never modify the protected backup.
+1. Inspect exact-head WAN route and XY-C1 runs for the startup-snapshot consumer migration. Confirm the native-static address/gateway regression passes and XY-C1 no longer fails in the LAN IPv6 checker.
+2. Confirm XY-C1 Build, TRX verification and artifact upload all PASS on the same production SHA before marking L3 verified. Current known XY-C1 failure `51830115791` stopped at host step 37 before Build; physical-router L4 remains NOT VERIFIED.
+3. Inspect the remaining exact-head checks; then verify the WAN6 snapshot GNU89/ASan/UBSan regression on the new SHA and choose a distinct caller-backed P1 networking/lifecycle defect. Do not reopen completed PID1, DBDC, WDS or WAN6 snapshots without new evidence.
+4. Never modify the protected backup.
 
 ## Stop conditions
 

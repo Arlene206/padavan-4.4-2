@@ -1,3 +1,10 @@
+## 2026-12-26 — Align WAN6 unit-address and XY-C1 contracts with the startup snapshot
+
+- Base main SHA: `0c943bef3827890bd6826625bfb58c2627b7142c`. On exact SHA `b7c1c6e3dfe0512558edd189dc9d9c9f288fe1ac`, WAN route run `51830799428` passed the new SIT consumer section and then failed at `scripts/check_wan_dns_read_status.py:1416` because it still extracted the removed `wan6_read_unit_address_snapshot()` helper. The WAN DHCP workflow is now valid and its exact `0c943bef3827890bd6826625bfb58c2627b7142c` run `51830921289` PASS.
+- The per-unit IPv4/IPv6 addresses, gateway, service mode and DHCP selectors are now read through `wan6_read_startup_snapshot()` as one transaction. Replaced the obsolete route-checker contract with ordering/error-propagation assertions over the startup snapshot and `wan6_up()` preflight, and added a GNU89 regression proving native-static address/gateway values share one transaction and partial values are discarded on a gate6 read error.
+- XY-C1 run `51830115791` on `d165bf615c6dc8ee3ae55d104467a11fdf7b6147` failed at step 37 with `IndexError` because its LAN IPv6 publication checker also split on the removed contiguous `int start_sit_tunnel(` signature. It failed before Build. Retargeted only its `sit` body extraction to `start_sit_tunnel_with_snapshot()`; LAN publication/rollback assertions are preserved.
+- Source-backed checks passed for the snapshot reader, all seven snapshot assignments before DHCPv6 stop, static preflight validation, transaction regression registration, and the XY-C1 function extraction. No production C was changed. No local compiler is available; exact-head WAN route and XY-C1 Actions must run the added regression and checker.
+
 ## 2026-12-26 — Repair YAML indentation in WAN DHCP snapshot contract
 
 - Base main SHA: `b7c1c6e3dfe0512558edd189dc9d9c9f288fe1ac`. The first SIT lifecycle migration commit created a malformed inline workflow block: the newly added `unit, &startup_snapshot` assertion lacked the block's ten-space indentation. GitHub represented the malformed workflow-file parse as a completed failure run `51830796415` with no jobs; no Python regression step ran.

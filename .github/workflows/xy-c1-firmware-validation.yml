@@ -1303,7 +1303,7 @@ jobs:
           assert "rc_lan_addr6_nvram_write_status(api_result, saved_errno)" in store
           assert "return -1;" in store
 
-          sit = wan6.split("int start_sit_tunnel(", 1)[1].split("#undef WAN6_SIT_CHECK", 1)[0]
+          sit = wan6.split("start_sit_tunnel_with_snapshot(", 1)[1].split("#undef WAN6_SIT_CHECK", 1)[0]
           assert "if (store_lan_addr6(lan_addr6s) < 0)" in sit
           assert "failure = \"publish derived LAN IPv6 address\"" in sit
           assert "clear_if_addr6(IFNAME_BR)" in sit

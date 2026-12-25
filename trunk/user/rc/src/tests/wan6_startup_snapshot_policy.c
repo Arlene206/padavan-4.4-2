@@ -102,6 +102,21 @@ test_6rd_snapshot_is_coherent_across_generation_change(void)
 	assert(s.sit_mtu==1480&&s.sit_ttl==65);
 }
 static void
+test_native_static_address_pair_is_snapshotted_atomically(void)
+{
+	struct fake f;struct wan6_startup_snapshot s;
+	memset(&f,0,sizeof(f));f.active=1;
+	assert(read_snapshot(&f,&s)==0);
+	assert(f.begins==1&&f.ends==1&&f.gets==3&&f.outside==0);
+	assert(s.ipv6_type==V6_STATIC);
+	assert(strcmp(s.wan_addr6,"2001:db8:200::1/64")==0);
+	assert(strcmp(s.wan_gate6,"2001:db8:200::fe")==0);
+	memset(&f,0,sizeof(f));f.active=1;f.fail_key="wan1_gate6";f.fail_errno=EACCES;
+	memset(&s,0x5a,sizeof(s));
+	assert(read_snapshot(&f,&s)==EACCES&&f.ends==1);
+	assert(s.ipv6_type==V6_DISABLED&&s.wan_addr6[0]=='\0'&&s.wan_gate6[0]=='\0');
+}
+static void
 test_dhcp_flags_share_service_transaction(void)
 {
 	struct fake f;struct wan6_startup_snapshot s;
@@ -147,6 +162,7 @@ int
 main(void)
 {
 	test_6rd_snapshot_is_coherent_across_generation_change();
+	test_native_static_address_pair_is_snapshotted_atomically();
 	test_dhcp_flags_share_service_transaction();
 	test_sit_relay_settings_are_snapshotted();
 	test_disabled_mode_reads_no_address_fields();
