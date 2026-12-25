@@ -123,7 +123,7 @@ optware_lifecycle_lock_enter_service()
 	if optware_lifecycle_lock_is_inherited "$1"; then
 		return 0
 	fi
-	if [ -e "/proc/$/fd/9" ]; then
+	if [ -e "/proc/$$/fd/9" ]; then
 		return 1
 	fi
 	if ! optware_lifecycle_lock_try_acquire "$1"; then

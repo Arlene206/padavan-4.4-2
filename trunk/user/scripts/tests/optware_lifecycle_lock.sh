@@ -85,6 +85,19 @@ if optware_lifecycle_lock_is_inherited "$lock_file"; then
 fi
 exec 9>&-
 
+# A direct controller must reject, and preserve, an unrelated inherited fd 9.
+exec 9>>"$other_lock_file"
+other_fd_identity=$(stat -L -c '%d:%i' "/proc/$/fd/9")
+if optware_lifecycle_lock_enter_service "$lock_file"; then
+	echo "direct service entry overwrote an unrelated fd 9" >&2
+	exit 1
+fi
+[ "$(stat -L -c '%d:%i' "/proc/$/fd/9")" = "$other_fd_identity" ] || {
+	echo "direct service entry changed the unrelated fd 9 inode" >&2
+	exit 1
+}
+exec 9>&-
+
 # A direct daemon-controller call owns the shared lock for its complete
 # action. A second caller must not acquire it while the first controller runs.
 optware_lifecycle_lock_enter_service "$lock_file" || {
