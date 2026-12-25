@@ -57,7 +57,7 @@ _optware_lifecycle_lock_open()
 	# dev_init provisions this inode before mdev. Open only after all
 	# ownership, mode, link-count and directory checks have succeeded.
 	exec 9>>"$optware_lock_file" || return 1
-	optware_lock_fd_identity=$(stat -L -c '%d:%i' "/proc/$$/fd/9" 2>/dev/null) || {
+	optware_lock_fd_identity=$(stat -L -c '%d:%i' "/proc/self/fd/9" 2>/dev/null) || {
 		exec 9>&-
 		return 1
 	}
@@ -76,7 +76,7 @@ optware_lifecycle_lock_is_inherited()
 	if ! _optware_lifecycle_lock_validate "$1"; then
 		return 1
 	fi
-	optware_lock_fd_identity=$(stat -L -c '%d:%i' "/proc/$$/fd/9" 2>/dev/null) || return 1
+	optware_lock_fd_identity=$(stat -L -c '%d:%i' "/proc/self/fd/9" 2>/dev/null) || return 1
 	[ "$optware_lock_fd_identity" = "$optware_lock_path_identity" ]
 }
 
@@ -123,7 +123,7 @@ optware_lifecycle_lock_enter_service()
 	if optware_lifecycle_lock_is_inherited "$1"; then
 		return 0
 	fi
-	if [ -e "/proc/$$/fd/9" ]; then
+	if [ -e "/proc/self/fd/9" ]; then
 		return 1
 	fi
 	if ! optware_lifecycle_lock_try_acquire "$1"; then

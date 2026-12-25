@@ -125,6 +125,17 @@ optware_lifecycle_lock_is_inherited "$lock_file" || {
 	exit 1
 }
 
+# POSIX shells preserve $ in subshells. Closing fd 9 in a child must not
+# inspect the parent's /proc entry and falsely classify the lock as inherited.
+(
+	exec 9>&-
+	. "$helper"
+	if optware_lifecycle_lock_is_inherited "$lock_file"; then
+		echo "child with closed fd 9 was mistaken for its lock-owning parent" >&2
+		exit 1
+	fi
+)
+
 # Nested daemon controllers must reuse, but never close, their K95 parent's fd.
 optware_lifecycle_lock_enter_service "$lock_file"
 [ "${optware_lifecycle_service_lock_owned:-1}" = 0 ]
