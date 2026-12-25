@@ -1,3 +1,20 @@
+## 2026-12-25 — Deduplicate WAN post-link hook dispatch across LED/NVRAM retries
+
+- In `dl_handle_link_wan()`, WAN state refresh may repeat while an LED selector read or NVRAM mirror publication is still failing. The previous code queued `post_wan_script.sh` whenever `dl_counter_total > 1`, so a refresh retry with no new physical link transition could replay the user hook every polling cycle.
+- Captured `dl_status_wan_old` before the handler updates it and added `detect_link_wan_notification_required()`. Notifications now require an actual old/current status difference and the existing startup grace period; the first known state uses the `-1` sentinel and is still notified once. Added GNU89 ASan/UBSan policy tests for initial down/up, real transitions, unchanged retry samples and grace period.
+- Atomic production/test/workflow commit: `cea73952275b761bddb9286551908d5ebf5bbb88`. Exact detect-link run `51770587683` PASS; HTTPD `51770587670`, workflow-size guard `51770587689`, AI handoff `51770587719`, RC LED `51770587710`, AP/router `51770587612`, singleton launch `51770587664`, WAN IPv4 `51770587687`, USB modem identity `51770587686`, and process inventory artifact `51770587688` PASS. XY-C1 `51770587722`, NVRAM audit `51770587661`, Process lifecycle fail-closed `51770587656`, and USB storage hotplug `51770587701` were IN_PROGRESS at last poll.
+
+## 2026-12-25 — Process the first valid WAN PHY sample even when link-down
+
+- The initial implementation `e177ffef4216f01d70ba8658cdc39a1feb355523` already called `dl_publish_wan_nvram_status()` unconditionally; the residual defect was that `dl_status_wan_old` initialized to zero, making the first valid down sample skip the remaining WAN handler.
+- Changed the previous-state sentinel to `-1` in `e3e93703fab60898939e0b753f892d8284fc0382` and expanded the policy regression. Its first exact run failed due to a malformed comment terminator; corrected in `2be5691548888786d7b9b5189b52951ae019dfa5`. Exact detect-link run `51770253396` PASS on `2be569...`; HTTPD `51770253467` and process inventory artifact `51770253420` PASS. The earlier e3 failure is not a passing result.
+- Earlier XY-C1 run `51768923158` on `e177ff...` passed Build XY-C1, TRX verification and artifact upload. Current `cea7395...` build remained pending at last poll; do not extend the earlier L3 claim to the current SHA.
+
+## 2026-12-25 — Bound EINTR retry for NVRAM device opens
+
+- Concurrent commit `dca98151cb57a3091806cffd8db61a5fae324e09` routes the NVRAM adapter's get/getall/set/commit/clear opens through `nvram_device_open()`, combining `O_RDWR|O_CLOEXEC` with the shared finite EINTR retry helper. Added transient EINTR, persistent EINTR exhaustion, non-EINTR single-attempt and CLOEXEC tests.
+- Exact NVRAM audit `51770093385` on `dca981...` was cancelled by a later push; no PASS is claimed. The current-SHA audit `51770587661` was still in progress.
+
 ## 2026-12-25 — Close PPPoE no-peer, DNSMasq and firewall snapshot interruption gaps
 
 - PPPoE-MWAN: fixed the all-peers-unavailable path so the detector removes only its owned routes/rules, leaves an independent main default untouched, avoids empty default-route replacement and skips static-client marks for absent peer tables. Added no-peer and unavailable-static-peer regressions; exact WAN route run `51768851578` PASS on `5ce126d70f6ed6fd0150279fa00002f79a15212e`.
