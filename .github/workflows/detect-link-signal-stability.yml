@@ -172,11 +172,17 @@ jobs:
           assert 'nvram_set_int_temp("link_wan"' not in body(detect, "dl_handle_link_wan(void)")
           wan_handler = body(detect, "dl_handle_link_wan(void)")
           wan_status_retry = wan_handler.index(
-              "if (dl_status_wan_old != dl_status_wan ||"
+              "if (detect_link_wan_status_refresh_required("
           )
           wan_status_guard = wan_handler[wan_status_retry:wan_handler.index("{", wan_status_retry)]
-          assert "dl_led_nvram_wan_error != 0" in wan_status_guard
-          assert "dl_led_nvram_lan_error != 0" in wan_status_guard
+          for marker in (
+              "dl_status_wan_old, dl_status_wan, dl_status_wan_nvram_old",
+              "dl_led_nvram_wan_error, dl_led_nvram_lan_error",
+          ):
+              assert marker in wan_status_guard
+          assert "detect_link_wan_status_refresh_required(" in Path(
+              "trunk/user/rc/src/detect_link_nvram_policy.h"
+          ).read_text()
           assert wan_handler.index("dl_publish_wan_nvram_status();") < wan_status_retry
           assert "dl_post_wan_script_pending = 1;" in wan_handler
           assert "dl_dispatch_post_wan_script_if_pending();" in wan_handler
@@ -569,5 +575,10 @@ jobs:
           assert timer.index("if (dl_wan_status_known)") < timer.index("dl_handle_link_wan();")
           assert "dl_publish_wan_nvram_status();" in body(source, "dl_handle_link_wan(void)")
           assert "test_wan_link_sample_stays_unknown_until_success();" in test
+          wan_handler = body(source, "dl_handle_link_wan(void)")
+          assert "detect_link_wan_status_refresh_required(" in wan_handler
+          assert "test_initial_down_status_forces_first_publication" in test
+          assert "test_initial_down_status_forces_first_publication();" in test
+          print("WAN initial-down NVRAM publication and retry contract: PASS")
           print("WAN first-sample unknown-state publication guard: PASS")
           PY

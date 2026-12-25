@@ -74,6 +74,23 @@ test_changed_state_retries_without_replaying_side_effects(void)
 }
 
 static void
+test_initial_down_status_forces_first_publication(void)
+{
+	/* Initial cached link and sample are both down, but NVRAM is unknown. */
+	assert(detect_link_wan_status_refresh_required(0, 0, -1, 0, 0) == 1);
+	/* A successful initial publication suppresses redundant refreshes. */
+	assert(detect_link_wan_status_refresh_required(0, 0, 0, 0, 0) == 0);
+	/* Initial up is also published; a changed state always refreshes. */
+	assert(detect_link_wan_status_refresh_required(1, 1, -1, 0, 0) == 1);
+	assert(detect_link_wan_status_refresh_required(0, 1, 0, 0, 0) == 1);
+	/* Failed writes leave last_published at -1, so initial down retries. */
+	assert(detect_link_wan_status_refresh_required(0, 0, -1, 0, 0) == 1);
+	assert(detect_link_wan_status_refresh_required(0, 0, 0, EIO, 0) == 1);
+	assert(detect_link_wan_status_refresh_required(0, 0, 0, 0, EIO) == 1);
+}
+
+
+static void
 test_wan_link_sample_stays_unknown_until_success(void)
 {
 	int known = 0;
@@ -184,6 +201,7 @@ main(void)
 {
 	test_failed_publication_is_retried();
 	test_changed_state_retries_without_replaying_side_effects();
+	test_initial_down_status_forces_first_publication();
 	test_wan_link_sample_stays_unknown_until_success();
 	test_ap_mode_cache_changes_only_after_successful_read();
 	test_post_wan_hook_retries_failed_snapshot();

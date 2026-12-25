@@ -18,6 +18,25 @@ detect_link_wan_sample_known(int was_known, int sample_result)
 
 
 static inline int
+detect_link_wan_status_refresh_required(int previous_link_status,
+					int current_link_status,
+					int last_published_status,
+					int wan_led_error,
+					int lan_led_error)
+{
+	/*
+	 * Link state and its NVRAM mirror have separate lifetimes. The monitor
+	 * starts with an unknown mirror (-1), so even an initial down sample
+	 * must publish zero. A failed write leaves the mirror unchanged and
+	 * therefore retries on the next poll.
+	 */
+	return (previous_link_status != current_link_status ||
+		last_published_status != current_link_status ||
+		wan_led_error != 0 || lan_led_error != 0);
+}
+
+
+static inline int
 detect_link_publish_wan_status(int status, int *last_published,
 			       detect_link_wan_status_write_fn write_status,
 			       void *context)

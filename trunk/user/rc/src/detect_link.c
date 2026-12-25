@@ -366,8 +366,9 @@ dl_handle_link_wan(void)
 
 	dl_publish_wan_nvram_status();
 
-	if (dl_status_wan_old != dl_status_wan ||
-	    dl_led_nvram_wan_error != 0 || dl_led_nvram_lan_error != 0) {
+	if (detect_link_wan_status_refresh_required(
+		    dl_status_wan_old, dl_status_wan, dl_status_wan_nvram_old,
+		    dl_led_nvram_wan_error, dl_led_nvram_lan_error)) {
 		dl_status_wan_old = dl_status_wan;
 #if defined (USE_USB_SUPPORT)
 		dl_modem_reconnect_retries = 0;
