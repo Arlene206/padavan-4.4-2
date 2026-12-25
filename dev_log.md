@@ -1,3 +1,10 @@
+## 2026-12-25 — Refresh VPNC startup helper source contract
+
+- Main base SHA: `dfe273352430b405fb755cf7d46812d42d7ff26c`; resulting commit: THIS COMMIT.
+- Exact-head VPN server lifecycle run `51751813703` failed at `scripts/check_vpn_server_lifecycle.py:1319` after the GNU89 ASan/UBSan detached-xl2tpd readiness regression passed. The checker still expected inline comparisons `xl2tpd_status == 1` / `< 0`; current `vpn_client.c` correctly centralizes the fresh-start/already-running decision in `xl2tpd_start_policy_vpnc_connect_required(xl2tpd_status)`.
+- The checker now verifies the production helper call, helper definition, and its existing C regression covering fresh status 0, shared-running status 1, absent/failure, UNKNOWN and invalid positive status. No VPN production C source or policy test changed; this is a source-contract repair only.
+- On base SHA `dfe273352430b405fb755cf7d46812d42d7ff26c`, PASS: Firewall Startup `51751813688`, Shadowsocks `51751813695`, DNS Forwarder `51751814001`, PID 1 queue `51751813691`, WAN route `51751814142`, AI handoff docs `51751813942`. IN_PROGRESS: XY-C1 `51751813779`, NVRAM audit `51751813901`. QUEUED at last poll: SSHD `51751814084`, AdGuardHome `51751813990`. No local MIPS build or physical-router test was run.
+
 ## 2026-12-25 — Gate DNS Forwarder and synchronize protected-listener checks
 
 - Main base SHA: `f9585f5a3bbd2f4a31d0df51bf622854e840223a`; resulting commit: THIS COMMIT.

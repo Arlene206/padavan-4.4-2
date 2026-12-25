@@ -1316,8 +1316,14 @@ ordered(client_start,[
     "if (!should_run_router_service)",
     "vpn_client_read_start_config_snapshot(&config)"
 ],"VPN client checked AP-mode startup")
-require("xl2tpd_status == 1" in client_start and "xl2tpd_status < 0" in client_start,
-        "VPNC control must only target a confirmed running daemon")
+require("xl2tpd_start_policy_vpnc_connect_required(xl2tpd_status)" in client_start and
+        "xl2tpd_start_policy_vpnc_connect_required(int start_status)" in xl2tpd_policy and
+        "test_vpnc_connect_runs_after_fresh_or_shared_daemon_start" in xl2tpd_test and
+        "xl2tpd_start_policy_vpnc_connect_required(0)" in xl2tpd_test and
+        "xl2tpd_start_policy_vpnc_connect_required(1)" in xl2tpd_test and
+        "xl2tpd_start_policy_vpnc_connect_required(-1)" in xl2tpd_test and
+        "XL2TPD_START_STATUS_UNKNOWN" in xl2tpd_test,
+        "VPNC control must only target a confirmed running daemon; policy helper and fresh/shared/failed outcomes must stay covered")
 server_start=body(vpn,"start_vpn_server_locked(void)")
 require("xl2tpd_status < 0" in server_start,
         "L2TP server start must propagate unknown daemon state")
