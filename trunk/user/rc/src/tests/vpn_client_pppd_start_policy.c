@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "vpn_client_pppd_start_policy.h"
+#include "detached_daemon_start_policy.h"
 
 
 struct pppd_rollback_gate_fixture {
@@ -548,6 +549,154 @@ test_openvpn_running_identity_never_requests_a_second_launch(void)
 		action, EIO, EACCES) == 0);
 }
 
+#define PPPD_ROLLBACK_GRACE_TEST_STATES 5U
+#define PPPD_ROLLBACK_GRACE_TEST_ATTEMPTS 3U
+
+struct pppd_rollback_grace_fixture {
+	enum process_presence states[PPPD_ROLLBACK_GRACE_TEST_STATES];
+	int scan_errors[PPPD_ROLLBACK_GRACE_TEST_STATES];
+	unsigned int scan_calls;
+	unsigned int stop_calls;
+	unsigned int wait_calls;
+	unsigned int wait_seconds[PPPD_ROLLBACK_GRACE_TEST_ATTEMPTS];
+	int wait_result;
+	int wait_errno;
+};
+
+static int
+fixture_pppd_rollback_grace_stop(void *opaque)
+{
+	struct pppd_rollback_grace_fixture *fixture =
+		(struct pppd_rollback_grace_fixture *)opaque;
+
+	fixture->stop_calls++;
+	return 0;
+}
+
+static enum process_presence
+fixture_pppd_rollback_grace_scan(void *opaque, int *scan_error)
+{
+	struct pppd_rollback_grace_fixture *fixture =
+		(struct pppd_rollback_grace_fixture *)opaque;
+	unsigned int index = fixture->scan_calls++;
+	enum process_presence state;
+
+	if (index >= PPPD_ROLLBACK_GRACE_TEST_STATES) {
+		if (scan_error)
+			*scan_error = EOVERFLOW;
+		errno = EOVERFLOW;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	state = fixture->states[index];
+	if (scan_error)
+		*scan_error = fixture->scan_errors[index];
+	if (state == PROCESS_PRESENCE_UNKNOWN &&
+	    fixture->scan_errors[index] > 0)
+		errno = fixture->scan_errors[index];
+	return state;
+}
+
+static int
+fixture_pppd_rollback_grace_wait(void *opaque, unsigned int seconds)
+{
+	struct pppd_rollback_grace_fixture *fixture =
+		(struct pppd_rollback_grace_fixture *)opaque;
+	unsigned int index = fixture->wait_calls++;
+
+	if (index < PPPD_ROLLBACK_GRACE_TEST_ATTEMPTS)
+		fixture->wait_seconds[index] = seconds;
+	if (fixture->wait_result != 0) {
+		if (fixture->wait_errno > 0)
+			errno = fixture->wait_errno;
+		return fixture->wait_result;
+	}
+	return 0;
+}
+
+static void
+test_pppd_rollback_grace_stops_a_child_that_appears_after_initial_absence(void)
+{
+	struct pppd_rollback_grace_fixture fixture;
+	int stop_status = -1, scan_error = -1;
+	unsigned int i;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[1] = PROCESS_PRESENCE_RUNNING;
+	fixture.states[2] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[3] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[4] = PROCESS_PRESENCE_ABSENT;
+	errno = 0;
+	assert(detached_daemon_start_rollback_with_grace_ops(
+		-1, ETIMEDOUT, fixture_pppd_rollback_grace_stop,
+		fixture_pppd_rollback_grace_scan,
+		fixture_pppd_rollback_grace_wait, &fixture, 1U,
+		PPPD_ROLLBACK_GRACE_TEST_ATTEMPTS, &stop_status, &final_state,
+		&scan_error) == -1);
+	assert(fixture.stop_calls == 2U);
+	assert(fixture.scan_calls == PPPD_ROLLBACK_GRACE_TEST_STATES);
+	assert(fixture.wait_calls == PPPD_ROLLBACK_GRACE_TEST_ATTEMPTS);
+	for (i = 0; i < PPPD_ROLLBACK_GRACE_TEST_ATTEMPTS; i++)
+		assert(fixture.wait_seconds[i] == 1U);
+	assert(stop_status == 0);
+	assert(final_state == PROCESS_PRESENCE_ABSENT);
+	assert(scan_error == 0);
+	assert(errno == ETIMEDOUT);
+}
+
+static void
+test_pppd_rollback_grace_unknown_and_wait_errors_fail_closed(void)
+{
+	struct pppd_rollback_grace_fixture fixture;
+	int stop_status = -1, scan_error = -1;
+	enum process_presence final_state = PROCESS_PRESENCE_ABSENT;
+
+	/* A later ABSENT sample cannot erase an UNKNOWN grace-window sample. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[1] = PROCESS_PRESENCE_UNKNOWN;
+	fixture.scan_errors[1] = EACCES;
+	fixture.states[2] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[3] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[4] = PROCESS_PRESENCE_ABSENT;
+	errno = 0;
+	assert(detached_daemon_start_rollback_with_grace_ops(
+		-1, ETIMEDOUT, fixture_pppd_rollback_grace_stop,
+		fixture_pppd_rollback_grace_scan,
+		fixture_pppd_rollback_grace_wait, &fixture, 1U,
+		PPPD_ROLLBACK_GRACE_TEST_ATTEMPTS, &stop_status, &final_state,
+		&scan_error) == -1);
+	assert(final_state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EACCES);
+	assert(fixture.stop_calls == 1U);
+	assert(fixture.wait_calls == PPPD_ROLLBACK_GRACE_TEST_ATTEMPTS);
+	assert(errno == ETIMEDOUT);
+
+	/* An interrupted grace wait also prevents a false ABSENT result. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.wait_result = -1;
+	fixture.wait_errno = EINTR;
+	stop_status = -1;
+	scan_error = -1;
+	final_state = PROCESS_PRESENCE_ABSENT;
+	errno = 0;
+	assert(detached_daemon_start_rollback_with_grace_ops(
+		-1, ETIMEDOUT, fixture_pppd_rollback_grace_stop,
+		fixture_pppd_rollback_grace_scan,
+		fixture_pppd_rollback_grace_wait, &fixture, 1U,
+		PPPD_ROLLBACK_GRACE_TEST_ATTEMPTS, &stop_status, &final_state,
+		&scan_error) == -1);
+	assert(final_state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EINTR);
+	assert(fixture.stop_calls == 1U);
+	assert(fixture.wait_calls == 1U);
+	assert(fixture.scan_calls == 1U);
+	assert(errno == ETIMEDOUT);
+}
+
+
 int
 main(void)
 {
@@ -559,6 +708,8 @@ main(void)
 	test_wait_error_and_invalid_arguments_fail_closed();
 	test_invalid_process_state_is_not_treated_as_running();
 	test_start_failure_rolls_back_once_and_preserves_original_status();
+	test_pppd_rollback_grace_stops_a_child_that_appears_after_initial_absence();
+	test_pppd_rollback_grace_unknown_and_wait_errors_fail_closed();
 	test_rollback_fence_failure_never_stops_pppd();
 	test_rollback_stops_only_after_successful_fence();
 	test_running_identity_does_not_trigger_rollback();

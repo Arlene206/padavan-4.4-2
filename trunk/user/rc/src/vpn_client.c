@@ -30,6 +30,7 @@
 #include <nvram_linux.h>
 #include <process_inventory.h>
 #include "process_presence_start_policy.h"
+#include "detached_daemon_start_policy.h"
 #include "vpn_client_restart_policy.h"
 #include "vpn_client_nvram_policy.h"
 #include "vpn_ap_mode_policy.h"
@@ -875,7 +876,7 @@ start_vpn_client_locked(void)
 		if (vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
 			    vpn_client_pppd_start_identity,
 			    vpn_client_pppd_start_wait,
-			    vpn_client_pppd_start_rollback,
+			    vpn_client_pppd_start_rollback_with_grace,
 			    (void *)VPNC_PPP_LINK_PIDFILE, &pppd_wait_status,
 			    &pppd_rollback_status) != 0) {
 			saved_errno = pppd_wait_status > 0 ? pppd_wait_status : EIO;
@@ -956,6 +957,44 @@ vpn_client_pppd_start_rollback(void *context)
 	if (stop_status > 0)
 		return stop_status;
 	return errno > 0 ? errno : EIO;
+}
+
+static int
+vpn_client_pppd_start_grace_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	if (service_wait_seconds(seconds) == 0)
+		return 0;
+	return errno > 0 ? errno : EIO;
+}
+
+/*
+ * The caller holds the VPN lifecycle lock. A PID-file stop can finish with an
+ * empty target set when pppd has not published its linkname PID file yet.
+ * Keep checking that exact PID-file identity so a late detached child is
+ * stopped before a failed startup returns.
+ */
+static int
+vpn_client_pppd_start_rollback_with_grace(void *context)
+{
+	const char *pidfile = (const char *)context;
+	int start_errno = errno > 0 ? errno : EIO;
+	int stop_status = 0, scan_error = 0;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+
+	if (!pidfile || strcmp(pidfile, VPNC_PPP_LINK_PIDFILE) != 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	(void)detached_daemon_start_rollback_with_grace_ops(
+		-1, start_errno, vpn_client_pppd_start_rollback,
+		vpn_client_pppd_start_identity, vpn_client_pppd_start_grace_wait,
+		context, 1U, 3U, &stop_status, &final_state, &scan_error);
+	if (final_state == PROCESS_PRESENCE_ABSENT)
+		return stop_status;
+	if (final_state == PROCESS_PRESENCE_RUNNING)
+		return EBUSY;
+	return scan_error > 0 ? scan_error : EIO;
 }
 
 static int

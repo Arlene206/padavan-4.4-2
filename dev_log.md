@@ -1,3 +1,10 @@
+## 2026-12-26 06:36 CST — Close the PPPD late-child startup rollback gap
+
+- Base main SHA: `870b1bf4d3552851386beb0babe33c197037c51f`. Audited `kill_services_with_pidfiles()` and `service_lifecycle_stop_targets()`: when the configured PPPD PID file is absent during preflight, the transaction captures no identity and returns STOPPED without a grace wait. A detached pppd that publishes `/var/run/ppp-vpnc.pid` afterward can therefore outlive the one-shot startup rollback.
+- `vpn_client_pppd_start_rollback_with_grace()` retains the existing VPN lifecycle lock and strict PID-file identity stop; it applies the shared three-pass, one-second grace checks and repeats the identity-bound stop if a late child appears. UNKNOWN/wait failures fail closed and the original readiness failure remains primary.
+- Extended the PPPD GNU89 regression with late-child/second-stop, sticky-UNKNOWN and interrupted-wait cases. Extended the existing VPN workflow's identical push/PR path filters, added ASan/UBSan test execution, and added production callback/source contract checks while retaining the xl2tpd attach coverage.
+- USB hotplug umbrella #51859065694 PASS on exact base SHA `870b1bf`. XY-C1 run #51859065752 was IN_PROGRESS on that SHA at last observation; no current PPPD-slice L3 or router L4 validation is claimed.
+
 ## 2026-12-26 06:42 CST — Fix the second stale storage rollback checker
 
 - Base main SHA `0744a83d47991bec9d6c6381f9bae9d82abc3a94`. USB hotplug run #51858620903 failed at `scripts/check_storage_safe_remove.py:1318` after all preceding 61 regression/ash/source steps passed. The updated embedded workflow checker itself passed; an independent checker still asserted the old one-shot `stop_daemon()` and immediate inventory scan, with a duplicate stale requirement at line 1450.
