@@ -355,10 +355,19 @@ rollback_pos = launcher_script.index("dns_forwarder_start_rollback() {")
 rollback_end = launcher_script.index("\n}\n\nfunc_start() {", rollback_pos)
 rollback_body = launcher_script[rollback_pos:rollback_end]
 assert "if func_stop; then" in rollback_body
-assert "startup rollback confirmed daemon absence" in rollback_body
-assert "startup rollback could not confirm daemon absence" in rollback_body
+assert "dns_forwarder_rollback_attempt" in rollback_body
+assert '[ "$dns_forwarder_rollback_attempt" -lt 3 ]' in rollback_body
+assert "sleep 1" in rollback_body
+assert "dns_forwarder_rollback_unknown=1" in rollback_body
+assert "dns_forwarder_rollback_state=2" in rollback_body
+assert "startup rollback found a late child" in rollback_body
+assert "startup rollback confirmed daemon absence after grace window" in rollback_body
+assert "startup rollback could not confirm daemon absence after grace window" in rollback_body
 assert 'return "$dns_forwarder_rollback_primary_status"' in rollback_body
 assert "FAKE_START_LATE_PID=1" in lifecycle_test
+assert "FAKE_ROLLBACK_LATE_PID=1" in lifecycle_test
+assert "FAKE_ROLLBACK_UNKNOWN_ONCE=1" in lifecycle_test
+assert "rollback incorrectly cleared an earlier UNKNOWN sample" in lifecycle_test
 assert '[ "$(cat "$FAKE_SIGNAL_LOG")" = "-TERM 123" ]' in lifecycle_test
 
 print("DNS Forwarder launch path working-directory regression: PASS")

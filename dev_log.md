@@ -1,3 +1,10 @@
+## 2026-12-25 — Close DNS Forwarder late-child startup rollback race
+
+- The detached DNS Forwarder launcher's readiness loop had a bounded probe, but its rollback called `func_stop()` only once. If the initial identity inventory found no process and `func_stop()` returned success, a daemon child published just afterward could survive the failed start.
+- `dns_forwarder_start_rollback()` now performs three one-second grace passes after the initial stop. Each pass uses the existing complete identity-aware process inventory; a late daemon is stopped using the captured PID/start-time identity and immediately re-scanned. Process-inventory UNKNOWN and grace-wait failures are latched and cannot be cleared by a later ABSENT sample. The original launcher/readiness status remains the returned status.
+- Extended `dns_forwarder_lifecycle.sh` with deterministic cases for a child appearing only after initial ABSENT and for UNKNOWN procfs followed by later ABSENT; the latter must still log that absence was not confirmed. Updated `check_dns_forwarder_launch.py` to assert the bounded loop and fail-closed state handling. The focused workflow already tracks these paths.
+- Parent main SHA: `2a4546749447f2baaf793811d35c81627da56f22`. This source/test/checker/handoff/dev-log slice is committed atomically. Exact-SHA Actions are pending at commit creation; no result for the new SHA is claimed until observed.
+
 ## 2026-12-25 — Keep DNSMasq failed-start rollback inside a daemonization grace window
 
 - Closed a race in both DNSMasq initial start and restart rollback: after the bounded launch probe, cleanup previously stopped DNSMasq once and accepted one immediate ABSENT process scan. A delayed daemon child could appear after that scan while rollback restored the old generated configuration and static-ARP state.

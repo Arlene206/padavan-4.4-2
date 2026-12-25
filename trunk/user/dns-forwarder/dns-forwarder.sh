@@ -608,14 +608,71 @@ dns_forwarder_read_enable_state() {
 }
 
 # A detached launcher may publish a late child after the final readiness
-# probe. Reconcile with the same identity-safe stop path before returning.
+# probe or even after the first stop observes ABSENT. Keep checking for a
+# bounded grace window and latch UNKNOWN so a later clean scan cannot erase it.
 dns_forwarder_start_rollback() {
   dns_forwarder_rollback_primary_status="$1"
+  dns_forwarder_rollback_unknown=0
+  dns_forwarder_rollback_state=2
+
   if func_stop; then
-    logger -t "DNS Forwarder" "startup rollback confirmed daemon absence"
+    logger -t "DNS Forwarder" "startup rollback initial stop completed"
   else
     dns_forwarder_rollback_cleanup_status=$?
-    logger -t "DNS Forwarder" "startup rollback could not confirm daemon absence (status=$dns_forwarder_rollback_cleanup_status)"
+    [ "$dns_forwarder_rollback_cleanup_status" -ne 2 ] ||
+      dns_forwarder_rollback_unknown=1
+    logger -t "DNS Forwarder" "startup rollback initial stop incomplete (status=$dns_forwarder_rollback_cleanup_status)"
+  fi
+
+  dns_forwarder_rollback_attempt=0
+  while [ "$dns_forwarder_rollback_attempt" -lt 3 ]; do
+    if sleep 1; then
+      :
+    else
+      dns_forwarder_rollback_wait_status=$?
+      dns_forwarder_rollback_unknown=1
+      logger -t "DNS Forwarder" "startup rollback grace wait failed (status=$dns_forwarder_rollback_wait_status)"
+      break
+    fi
+
+    if dns_forwarder_is_running; then
+      dns_forwarder_rollback_state=0
+      logger -t "DNS Forwarder" "startup rollback found a late child; stopping its verified identity snapshot"
+      if func_stop; then
+        :
+      else
+        dns_forwarder_rollback_cleanup_status=$?
+        [ "$dns_forwarder_rollback_cleanup_status" -ne 2 ] ||
+          dns_forwarder_rollback_unknown=1
+        logger -t "DNS Forwarder" "startup rollback late-child stop incomplete (status=$dns_forwarder_rollback_cleanup_status)"
+      fi
+
+      # Re-scan immediately after the PID/start_time-scoped stop. A late child
+      # which resists termination remains visible for the next grace pass.
+      if dns_forwarder_is_running; then
+        dns_forwarder_rollback_state=0
+      else
+        dns_forwarder_rollback_scan_status=$?
+        case "$dns_forwarder_rollback_scan_status" in
+          1) dns_forwarder_rollback_state=1 ;;
+          *) dns_forwarder_rollback_state=2; dns_forwarder_rollback_unknown=1 ;;
+        esac
+      fi
+    else
+      dns_forwarder_rollback_scan_status=$?
+      case "$dns_forwarder_rollback_scan_status" in
+        1) dns_forwarder_rollback_state=1 ;;
+        *) dns_forwarder_rollback_state=2; dns_forwarder_rollback_unknown=1 ;;
+      esac
+    fi
+    dns_forwarder_rollback_attempt=$((dns_forwarder_rollback_attempt + 1))
+  done
+
+  if [ "$dns_forwarder_rollback_unknown" -eq 1 ] ||
+     [ "$dns_forwarder_rollback_state" -ne 1 ]; then
+    logger -t "DNS Forwarder" "startup rollback could not confirm daemon absence after grace window (state=$dns_forwarder_rollback_state)"
+  else
+    logger -t "DNS Forwarder" "startup rollback confirmed daemon absence after grace window"
   fi
   return "$dns_forwarder_rollback_primary_status"
 }

@@ -230,10 +230,24 @@ exit 0
 STUB
 cat > "$tmp/bin/sleep" <<'STUB'
 #!/bin/sh
+if [ "${FAKE_ROLLBACK_UNKNOWN_ONCE:-0}" = 1 ] &&
+   [ -e "${FAKE_ROLLBACK_GRACE_ACTIVE_FILE:-/nonexistent}" ]; then
+  if [ -e "$FAKE_ROLLBACK_WAIT_COUNT_FILE" ]; then
+    rollback_wait_count=$(cat "$FAKE_ROLLBACK_WAIT_COUNT_FILE")
+  else
+    rollback_wait_count=0
+  fi
+  rollback_wait_count=$((rollback_wait_count + 1))
+  printf '%s\n' "$rollback_wait_count" > "$FAKE_ROLLBACK_WAIT_COUNT_FILE"
+  if [ "$rollback_wait_count" -ge 2 ]; then
+    rm -rf "$PL_PROC_ROOT/456"
+  fi
+fi
 exit 0
 STUB
 cat > "$tmp/bin/logger" <<'STUB'
 #!/bin/sh
+printf '%s\n' "$*" >> "$FAKE_LOG_FILE"
 case "$*" in
   *"launcher returned success but no daemon appeared"*)
     if [ "${FAKE_START_LATE_PID:-0}" = 1 ]; then
@@ -249,6 +263,24 @@ case "$*" in
       ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
     fi
     ;;
+  *"startup rollback initial stop completed"*)
+    : > "$FAKE_ROLLBACK_GRACE_ACTIVE_FILE"
+    if [ "${FAKE_ROLLBACK_LATE_PID:-0}" = 1 ]; then
+      printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
+      mkdir -p "$PL_PROC_ROOT/123"
+      printf '%s (dns-forwarder) S' 123 > "$PL_PROC_ROOT/123/stat"
+      fake_index=0
+      while [ "$fake_index" -lt 18 ]; do
+        printf ' 0' >> "$PL_PROC_ROOT/123/stat"
+        fake_index=$((fake_index + 1))
+      done
+      printf ' 1500\n' >> "$PL_PROC_ROOT/123/stat"
+      ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
+    elif [ "${FAKE_ROLLBACK_UNKNOWN_ONCE:-0}" = 1 ]; then
+      mkdir -p "$PL_PROC_ROOT/456"
+      printf 'malformed proc stat\n' > "$PL_PROC_ROOT/456/stat"
+    fi
+    ;;
 esac
 exit 0
 STUB
@@ -259,8 +291,12 @@ export FAKE_LAUNCH_LOG="$tmp/launch.log"
 export FAKE_STOP_LOG="$tmp/stop.log"
 export FAKE_SIGNAL_LOG="$tmp/signal.log"
 export FAKE_PIDOF_CALLS_FILE="$tmp/pidof-calls"
+export FAKE_LOG_FILE="$tmp/logger.log"
+export FAKE_ROLLBACK_GRACE_ACTIVE_FILE="$tmp/rollback-grace-active"
+export FAKE_ROLLBACK_WAIT_COUNT_FILE="$tmp/rollback-grace-waits"
 : > "$FAKE_STOP_LOG"
 : > "$FAKE_SIGNAL_LOG"
+: > "$FAKE_LOG_FILE"
 export FAKE_ENABLED=1 FAKE_KILL_FAIL=0 FAKE_KILL_KEEP=0
 export FAKE_START_FAIL=0 FAKE_START_NO_PID=0
 PATH="$tmp/bin:/usr/bin:/bin"
@@ -614,6 +650,48 @@ export FAKE_START_NO_PID FAKE_START_LATE_PID
 
 
 
+# A daemon may appear only after the initial stop has conclusively observed
+# ABSENT. The rollback grace window must catch and signal that late generation.
+FAKE_START_NO_PID=1 FAKE_START_LATE_PID=0 FAKE_ROLLBACK_LATE_PID=1
+export FAKE_START_NO_PID FAKE_START_LATE_PID FAKE_ROLLBACK_LATE_PID
+: > "$FAKE_SIGNAL_LOG"
+rm -f "$FAKE_ROLLBACK_GRACE_ACTIVE_FILE"
+run_status 1 start
+[ ! -e "$FAKE_RUNNING_FILE" ] && [ ! -d "$PL_PROC_ROOT/123" ] || {
+  echo "DNS Forwarder rollback grace window left a late child running" >&2
+  exit 1
+}
+[ "$(cat "$FAKE_SIGNAL_LOG")" = "-TERM 123" ] || {
+  echo "DNS Forwarder rollback grace window did not stop the late child by identity" >&2
+  exit 1
+}
+grep -F "startup rollback found a late child" "$FAKE_LOG_FILE" >/dev/null || {
+  echo "DNS Forwarder rollback did not report the late-child observation" >&2
+  exit 1
+}
+unset FAKE_ROLLBACK_LATE_PID
+
+# An UNKNOWN grace-window sample must remain latched even if later procfs
+# scans recover and report ABSENT.
+FAKE_ROLLBACK_UNKNOWN_ONCE=1
+export FAKE_ROLLBACK_UNKNOWN_ONCE
+: > "$FAKE_LOG_FILE"
+: > "$FAKE_ROLLBACK_WAIT_COUNT_FILE"
+rm -f "$FAKE_ROLLBACK_GRACE_ACTIVE_FILE"
+run_status 1 start
+[ ! -d "$PL_PROC_ROOT/456" ] || {
+  echo "DNS Forwarder UNKNOWN procfs fixture did not recover" >&2
+  exit 1
+}
+grep -F "startup rollback could not confirm daemon absence after grace window" "$FAKE_LOG_FILE" >/dev/null || {
+  echo "DNS Forwarder rollback incorrectly cleared an earlier UNKNOWN sample" >&2
+  exit 1
+}
+unset FAKE_ROLLBACK_UNKNOWN_ONCE
+FAKE_START_NO_PID=0 FAKE_START_LATE_PID=0
+export FAKE_START_NO_PID FAKE_START_LATE_PID
+rm -f "$FAKE_ROLLBACK_GRACE_ACTIVE_FILE"
+
 # A same-name process with a different executable is UNKNOWN and must never
 # be stopped or treated as an absent daemon eligible for duplicate launch.
 printf '%s\n' 789 > "$FAKE_RUNNING_FILE"
@@ -688,4 +766,4 @@ chmod 777 "$tmp/lock"
 run_status 1 stop
 chmod 700 "$tmp/lock"
 
-echo "DNS Forwarder lifecycle locking, stop gating and start postconditions: PASS"
+echo "DNS Forwarder lifecycle locking, stop gating, late-child rollback grace and start postconditions: PASS"

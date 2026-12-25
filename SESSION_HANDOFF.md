@@ -12,6 +12,12 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 - Concurrent commits also landed on main, including wireless restart rollback source/contract work; always re-read main before the next write.
 ## Completed implementation in this session
 
+### MiniUPnP late-daemon rollback grace — main `2a4546749447f2baaf793811d35c81627da56f22`
+
+- Found the same detached-launch race after the DNSMasq sibling fix: MiniUPnP's failed-start path performed one stop and one immediate process scan after its bounded launcher confirmation. The main commit now routes cleanup through the shared three-pass grace helper while holding the MiniUPnP lifecycle lock; it stops late children and does not treat UNKNOWN as stable absence.
+- The exact MiniUPnP lifecycle workflow run #51856030244 was IN_PROGRESS at the last poll. The other workflows on this exact parent SHA were also still starting/running; do not call this change CI-verified yet.
+
+
 ### DNSMasq late-daemon rollback grace window
 
 - Confirmed a lifecycle gap in both failed start_dns_dhcpd() and failed restart_dhcpd(): the launcher-success probe waited for a bounded interval, then rollback issued one DNSMasq stop followed by one immediate process inventory. A daemon child that became visible just after that single ABSENT observation could still be using the replacement configuration while rollback restored the previous generated files and static-ARP set.
@@ -57,15 +63,26 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-The most recent source slice is DNSMasq failed-start rollback grace integration. This handoff commit contains the production change, source contract, workflow integration, development log and this checkpoint atomically. Resolve its exact commit SHA by fetching the live main ref before any further work.
+The active source slice is DNS Forwarder detached-launch rollback. `dns_forwarder_start_rollback()` previously called `func_stop()` only once; a delayed daemon could appear just after that identity-safe stop had observed ABSENT. It now performs three one-second grace passes, stops any late child through the verified PID/start-time snapshot, and latches UNKNOWN so later ABSENT observations cannot clear uncertainty. The shell lifecycle regression now injects a child immediately after the first stop and a transient UNKNOWN procfs sample that later recovers; the Python source checker protects the control flow.
 
-- The focused DNSMasq lifecycle workflow runs the existing shared detached-daemon C regression with GNU89, -Werror, ASan and UBSan, then checks the new DNSMasq stop/scan/wait adapters, three one-second grace passes, late-child stop retry and UNKNOWN-preserving rollback order.
-- Exact-SHA Actions for the current checkpoint are PENDING until observed. Inspect every run on the resulting main SHA; on failure fetch the failing job log and repair production/test contract in a new complete atomic commit.
-- The earlier PID 1 fallback fix remains validated by PID 1 run #51854284775 and HTTPD run #51854284833 on SHA 6586cb3; the current main documentation descendant was 4455c42. Do not reuse an old PASS as evidence for the DNSMasq source slice.
-- The previously pending XY-C1 run #51854167234 on production SHA 4103d76 was still at Build XY-C1 at the last poll. It does not validate this DNSMasq change. No current firmware L3 or router L4 claim.
-- Next distinct P1 review: inspect other detached daemon launchers that still have one-shot failed-start cleanup (prioritize DNS Forwarder and MiniUPnP), but do not reopen DNSMasq, PID 1 signal fallback, wireless rollback or WAN6 snapshot without new reproducible evidence.
+- Parent main SHA: `2a4546749447f2baaf793811d35c81627da56f22`. The full launcher, shell regression, source checker, dev log and handoff checkpoint are prepared as one atomic commit.
+- The preceding MiniUPnP source change is on this parent SHA. Its exact MiniUPnP lifecycle run #51856030244 was IN_PROGRESS at the last poll. DNSMasq grace source was already PASS on exact SHA `f6484d2` (run #51855596121), but this does not validate the new MiniUPnP commit.
+- After this commit, inspect every exact-SHA Actions run, especially DNS Forwarder launch path, and resolve any actual shell or Python contract failure from the failed job log before selecting another task.
+- Next separate caller-backed review after DNS Forwarder: MiniUPnP has already received a source fix; verify its exact SHA checks, then move to independent lifecycle launchers rather than repeating this race review.
 
 ## Exact-SHA verification
+
+### Previous main checkpoint `f6484d2ba26abec870b3b8fe371a61a1bcf85b7e`
+
+- DNSMasq lifecycle run #51855596121: PASS, including the shared detached-daemon rollback-grace C regression and DNSMasq source checker.
+- Process lifecycle inventory #51855596109: PASS; workflow-size guard #51855596018: PASS; AI handoff documentation #51855596309: PASS.
+- XY-C1 #51855595870 was still at Build XY-C1 when last polled; DBDC #51855596060 and LAN bridge/wireless #51855596000 were IN_PROGRESS. No firmware L3 claim.
+
+### Current MiniUPnP parent checkpoint `2a4546749447f2baaf793811d35c81627da56f22`
+
+- MiniUPnP daemon lifecycle run #51856030244: IN_PROGRESS at the last poll. Its focused workflow now includes the shared rollback-grace C regression and a source contract for MiniUPnP's callbacks, 1U/3U grace window and fail-closed restore decision.
+- DNSMasq lifecycle #51856030261 and AI handoff docs #51856030299 were IN_PROGRESS at the last poll. LAN bridge/wireless #51856030219 completed SUCCESS. The XY-C1 and DBDC exact-parent runs were IN_PROGRESS; no L3 claim.
+
 
 ### Current wireless rollback source and checker lineage
 
@@ -108,12 +125,11 @@ The most recent source slice is DNSMasq failed-start rollback grace integration.
 
 ## Exact first action for the next GPT
 
-1. Fetch the live main ref and record its exact SHA. This resolves the self-containing DNSMasq source/handoff checkpoint commit; do not infer its hash from the parent SHA.
-2. Inspect all Actions attached to that exact SHA. The DNSMasq lifecycle run must compile/run the detached-daemon rollback-grace C regression and pass check_dnsmasq_start_rollback.py; inspect all other exact-SHA jobs. Diagnose failed job logs instead of repeating broad startup recovery.
-3. If the DNSMasq workflow fails, determine whether the failure is C runtime, source-contract, workflow size or another independent test; correct the actual cause with a new atomic source/test/workflow commit.
-4. Poll the older XY-C1 run #51854167234 only if its result is still useful; do not wait idle for it. Its SHA predates the DNSMasq source change and cannot establish current firmware L3.
-5. Continue the next distinct caller-backed P1 review on DNS Forwarder or MiniUPnP failed-launch rollback. Preserve tri-state process discovery, stable absence, primary errno and main-only expected-SHA updates.
-6. L3 requires Build XY-C1, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
+1. Fetch live `main` and its exact SHA. Inspect every Actions run attached to the new commit, especially DNS Forwarder launch path; PENDING is not PASS.
+2. If a job fails, fetch its log and separate shell regression failure from Python source-contract failure. Fix the actual cause and make a new complete atomic commit with expected-SHA non-forced main update.
+3. Confirm the added regression catches a daemon that appears only after the initial successful ABSENT stop and confirms UNKNOWN remains latched even after later ABSENT samples.
+4. Confirm MiniUPnP exact-SHA run #51856030244 for source SHA `2a4546749447f2baaf793811d35c81627da56f22` before using its new rollback-grace change as validated; then continue another distinct lifecycle issue.
+5. L3 requires Build XY-C1, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
