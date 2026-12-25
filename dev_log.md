@@ -1,3 +1,11 @@
+## 2026-12-24 — Prevent duplicate Shadowsocks startup; repair AdGuard owner-race regression
+
+- `63cd78513cf3d15aa0013050ec3eb33762c01366` added a status-aware guard to the network-ready autostart path. RC already starts Shadowsocks during router boot; delayed autostart now skips status 0/RUNNING, starts only status 3/confirmed ABSENT, and fails closed on status 4/UNKNOWN or probe errors. Initial Process CI exposed a static-checker boundary bug; `f2101ba8d8921be33ae905178e77dd1a5fcb1d96` corrected the checker and exact Process lifecycle run `51695070785` completed SUCCESS.
+- AdGuardHome pre-signal owner-race tests initially failed because the shell incremented counters inside `$(stat ...)` command substitutions, losing variable state in subshells. `3560c790ee423789ca029817cfd86c09918c8a82` moved the UID read count and owner-change marker to files. `e69eb356701f168a542cf3122049c1744919f316` preserved the legacy checker diagnostic marker.
+- Exact-head `e69eb356701f168a542cf3122049c1744919f316` Actions: AdGuardHome config security `51695958037` SUCCESS; Process lifecycle inventory `51695958043` SUCCESS; XY-C1 Firmware Validation `51695958003` SUCCESS. Earlier failed attempts remain failures and are not counted as PASS.
+- The current next independent task is to prove shared storage-operation-lock ownership for every `start_stor_apps()` caller in `services_stor.c`; partial inspection found no confirmed race yet.
+- No physical-router L4 test is claimed.
+
 ## 2026-12-24 — Trace SSH WAN firewall update event path
 
 - Followed the Basic Firewall page fields `sshd_wopen` and `sshd_wport` into the HTTPD variable/event map. Both independently schedule `EVM_RESTART_FIREWALL`; enabling/disabling sshd follows the SSH restart event and its firewall follow-up.
