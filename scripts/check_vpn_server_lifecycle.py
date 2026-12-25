@@ -1511,14 +1511,23 @@ require("return refresh_resolvconf_nonfatal_internal(reason, is_first_run, 0);" 
         "return refresh_resolvconf_nonfatal_internal(reason, is_first_run, 1);" in resolver_refresh_no_notify,
         "both resolver refresh wrappers must preserve their update status")
 ordered(client_restore_dns, [
-    'vpn_client_nvram_set_temp_status(NULL, "vpnc_dns_t", "")',
-    'refresh_resolvconf_nonfatal(',
+    "snapshot_read_status = status;",
+    "if (snapshot_read_status != 0)",
+    'if (api_result == 1 && vpnc_dns[0] != \'\\0\')',
+    'snapshot_clear_status = vpn_client_nvram_set_temp_status(',
+    "if (vpn_client_dns_restore_refresh_required(",
+    "refresh_status = refresh_resolvconf_nonfatal(",
     "status = route_status_accumulate(status, refresh_status);",
     "domain_status = vpn_client_nvram_clear_domain_snapshot(",
     "status = route_status_accumulate(status, domain_status);"
-], "VPN DNS teardown must report resolver refresh failure without skipping domain cleanup")
+], "VPN DNS teardown must retry resolver reconciliation and still clean domain state")
+require("snapshot_clear_status = 0" in client_restore_dns and
+        "vpn_client_dns_restore_refresh_required" in client_restore_dns,
+        "VPN DNS reconciliation must be gated by a successful read and clear")
+require("vpn_client_dns_restore_refresh_required" in header,
+        "VPN DNS retry helper must be declared in the client policy")
 require("refresh_status = refresh_resolvconf_nonfatal(" in client_restore_dns,
-        "VPN DNS removal must capture the resolver refresh status")
+        "VPN DNS cleanup must capture the resolver refresh status")
 require("kill_services_with_pidfiles" in client_pid_plan and
         'pidfile_paths, "pppd", 0, 5, 1' in client_pid_plan,
         "VPN client stop must bind pppd link PID file to process identity")
