@@ -66,6 +66,15 @@ pid1_sync_child_wait_with(
 			if (backoff_status != 0) {
 				backoff_error = errno > 0 ? errno : EIO;
 				ops->report_backoff_error_fn(context, backoff_error);
+				/*
+				 * The failed backoff may have consumed the shutdown
+				 * signal. Preserve shutdown instead of blocking here.
+				 */
+				if (ops->shutdown_pending_fn(context)) {
+					ops->record_reap_pending_fn(context);
+					errno = EINTR;
+					return -1;
+				}
 				blocking_wait = 1;
 			}
 			continue;

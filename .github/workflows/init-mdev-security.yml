@@ -180,6 +180,8 @@ jobs:
           pid1_test = Path("trunk/user/rc/src/tests/pid1_signal_policy.c").read_text()
           console_policy = Path("trunk/user/rc/src/pid1_console_policy.h").read_text()
           console_test = Path("trunk/user/rc/src/tests/pid1_console_policy.c").read_text()
+          sync_wait_policy = Path("trunk/user/rc/src/pid1_sync_child_wait_policy.h").read_text()
+          sync_wait_test = Path("trunk/user/rc/src/tests/pid1_sync_child_wait_policy.c").read_text()
           workflow = Path(".github/workflows/init-mdev-security.yml").read_text()
 
           def body(source, signature):
@@ -371,10 +373,13 @@ jobs:
           assert "if(sigfillset(&set)<0)" in reset_compact
           shell = body(init, "run_shell(int timeout, int nowait)")
           shell_compact = "".join(shell.split())
-          assert "waitpid(pid,NULL,WNOHANG)" in shell_compact
-          assert "pid1_signal_record_child_reaped(&signal_state,(sig_atomic_t)pid)" in shell_compact
-          assert "errno==EINTR" in shell_compact
-          assert "waited_pid==0" in shell_compact
+          assert '#include "pid1_sync_child_wait_policy.h"' in init
+          assert "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)" in shell_compact
+          sync_wait = body(sync_wait_policy, "pid1_sync_child_wait_with(")
+          assert "ops->shutdown_pending_fn(context)" in sync_wait
+          assert "ops->record_reap_pending_fn(context)" in sync_wait
+          assert "test_shutdown_during_backoff_schedules_reap_without_blocking" in sync_wait_test
+          assert "test_shutdown_during_wait_error_backoff_schedules_reap_without_blocking" in sync_wait_test
           assert "if(reset_status!=0)" in shell_compact and "_exit(126);" in shell_compact
           fatal = body(init, "handle_sig_fatal(int sig)")
           assert "reset_status = reset_signals();" in fatal
@@ -568,6 +573,8 @@ jobs:
               "trunk/user/rc/src/tests/boot_device_node_policy.c",
               "trunk/user/rc/src/pid1_signal_policy.h",
               "trunk/user/rc/src/tests/pid1_signal_policy.c",
+              "trunk/user/rc/src/pid1_sync_child_wait_policy.h",
+              "trunk/user/rc/src/tests/pid1_sync_child_wait_policy.c",
               "trunk/user/rc/src/pid1_console_policy.h",
               "trunk/user/rc/src/tests/pid1_console_policy.c",
               "trunk/user/rc/src/init_mdev_config_file.h",

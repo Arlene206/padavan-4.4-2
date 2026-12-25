@@ -5,12 +5,14 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository `Arlene206/padavan-4.4-2`; active branch `main`; parent for shutdown/backoff race fix: `e4cd89916309bf22d04bf682169b0b35d7c2c7fd`.
-- Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable (last verified SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`).
-- PID1 synchronous recovery-shell wait policy: bounded WNOHANG polling, blocking fallback after backoff exhaustion or hard WNOHANG errors, blocking EINTR retry, and pending-reap propagation. This commit closes the shutdown-during-backoff race by checking the shutdown flag before switching to blocking wait.
-- New regression covers shutdown arriving during failed backoff; run the complete PID1 wait policy suite and exact source contract on this commit.
-- XY-C1 must run Build + TRX verify + artifact upload on the exact PID1 source SHA. The previous PPP-only SHA validation is not transferable. RADIUS transactional reload requires its own exact-SHA build check.
-- L3 requires all three firmware steps on one SHA; L4 physical-router validation remains NOT VERIFIED.
+- Repository `Arlene206/padavan-4.4-2`; active branch `main`; source-contract and wait-policy correction parent: `01148652c3fe25744bf6ec5c14a45159a1d660f6`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PID 1 synchronous recovery-shell wait policy uses bounded WNOHANG polling and a blocking fallback when backoff is interrupted. Exact Actions on `01148652c3fe25744bf6ec5c14a45159a1d660f6` exposed a missed shutdown check in the `waitpid(WNOHANG)==0/EINTR` backoff path: shutdown arriving during failed backoff was followed by blocking wait. The focused regression aborted after the unexpected second wait. This change adds the same shutdown/reap-pending guard already present in the hard-WNOHANG-error path and adds coverage for both paths.
+- The mdev workflow's inline source contract still required the old inline `waitpid(WNOHANG)` loop in `run_shell()`. It is updated to verify extracted helper integration and shutdown/reap-pending behavior; helper and test sources are included in its trigger contract.
+- Exact parent `01148652c3fe25744bf6ec5c14a45159a1d660f6`: PID 1 emergency wait run `51866371864` failed in the focused C test (new regression exposed the missing poll-branch guard); mdev run `51866371834` failed only at the stale inline-wait source assertion. Process lifecycle `51866371839`, HTTPD security `51866371776`, 802.1X `51866371845`, NVRAM transaction audit `51866371860`, AP/router checked-consumer `51866371995`, and AI handoff documentation `51866371910` passed.
+- XY-C1 run `51866371817` for `01148652c3fe25744bf6ec5c14a45159a1d660f6` was still running Build XY-C1 at last poll; TRX verification and artifact upload remain pending. The older PID 1 product SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734` has verified L3: run `51864838092` passed Build, TRX verification and artifact upload; focused wait regression `51864838248` passed on that SHA. RADIUS source SHA `244b7d285e1412d4962629e69b74206be1e05688` independently has L3 PASS in run `51863924028`.
+- Physical-router L4 remains NOT VERIFIED. No local compile was available in this remote-only session; validation evidence is exact-head Actions only.
+
 
 ## Completed implementation in this session
 
@@ -72,10 +74,11 @@ Latest production changes on main:
 - Regression coverage includes late-child/second-stop, pre-launch no-stop, sticky UNKNOWN, interrupted wait, and existing-role preflight outcomes. Both OpenVPN source-contract checkers enforce the new ordering.
 
 Exact-head CI snapshot:
-- RADIUS transactional reload SHA `244b7d285e1412d4962629e69b74206be1e05688`: exact XY-C1 run `51863924028` PASSed Build, TRX verification and artifact upload. L3 VERIFIED for this SHA only.
-- PID 1 source SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734`: focused synchronous wait regression `51864838248` PASS. XY-C1 run `51864838092` remained IN_PROGRESS at Build XY-C1; TRX/artifact pending. L3 NOT VERIFIED for b217.
-- Checker follow-up parent `55cc53381f4a42fcd4ca1990cab6ce8d68e663f2`: HTTPD security `51865374267` PASS; mdev `51865374142` and Process lifecycle `51865374126` failed at duplicated stale source assertions in `scripts/check_dev_init_boot.py:1108`; workflow-size guard `51865374216` failed on the 486400-byte HTTPD YAML cap. This commit corrects those contracts without changing product C.
-- Exact-head Actions for this commit are pending at creation. L4 remains NOT VERIFIED.
+- PID 1 source SHA `01148652c3fe25744bf6ec5c14a45159a1d660f6`: emergency wait run `51866371864` FAILED in its C regression because the zero-result WNOHANG polling branch lacked the shutdown check after failed backoff. This commit fixes it and covers both WNOHANG-zero and hard-WNOHANG-error branches.
+- The same parent mdev run `51866371834` FAILED only because its inline checker still expected the removed inline waitpid loop. This commit updates the checker to verify extracted-helper integration and the regression cases.
+- Parent `01148652c3fe25744bf6ec5c14a45159a1d660f6` Process lifecycle `51866371839`, HTTPD security `51866371776`, 802.1X `51866371845`, NVRAM transaction audit `51866371860`, AP/router checked-consumer `51866371995`, and handoff docs `51866371910`: PASS.
+- XY-C1 run `51866371817` remained IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are pending. No L3 claim for `01148652c3fe25744bf6ec5c14a45159a1d660f6`.
+- PID 1 SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734`: run `51864838092` PASSed Build + TRX + artifact upload; L3 VERIFIED for b217 only. RADIUS SHA `244b7d285e1412d4962629e69b74206be1e05688`: exact run `51863924028` PASSed the same three firmware steps. L4 remains NOT VERIFIED.
 
 
 ## Exact-SHA verification
@@ -157,10 +160,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Run exact-head PID1 workflow and verify the shutdown-during-backoff regression, the hard WNOHANG error fallback regression, and the full source contract PASS.
-2. Require XY-C1 Build, TRX verification and artifact upload PASS on this identical source SHA.
-3. Check the earlier RADIUS transactional reload source SHA's production Build/TRX/artifact independently.
-4. Continue an independent P1 service/recovery defect; L4 remains NOT VERIFIED until tested on a physical router.
+1. Check exact push Actions for the resulting main SHA. Require PID 1 emergency wait and mdev hotplug security to PASS; also poll XY-C1 Build, TRX verification and artifact upload on that exact SHA. The prior `01148652c3fe25744bf6ec5c14a45159a1d660f6` mdev/PID1 failures are addressed by this commit's source and checker changes.
+2. PID 1 SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734` is already L3 VERIFIED by run `51864838092`; do not transfer that result to this newer product SHA. RADIUS SHA `244b7d2` has separate L3 PASS in run `51863924028`.
+3. Resume the OpenVPN role-identity review in **Active task**: verify the `--daemon openvpn-srv/openvpn-cli` argv contract against the bundled OpenVPN version, then ensure a role PID file cannot authorize stopping the opposite role. Keep this scoped and add focused process-identity regression coverage before changing production logic.
+4. Physical-router L4 remains NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint

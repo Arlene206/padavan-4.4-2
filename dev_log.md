@@ -1,3 +1,12 @@
+## 2026-12-25 — Preserve PID 1 shutdown on both synchronous child-wait backoff paths
+
+- Exact parent main SHA: `01148652c3fe25744bf6ec5c14a45159a1d660f6`. PID 1 emergency wait run `51866371864` failed in its GNU89/Werror/ASan/UBSan regression: the shutdown-during-backoff test set shutdown from the backoff callback after WNOHANG returned zero, but production code entered blocking wait and the fixture rejected the unexpected second wait. The hard-WNOHANG-error branch already checked shutdown; the ordinary empty-poll branch did not.
+- Added the missing shutdown-pending check before the ordinary polling branch switches to blocking wait. On shutdown, the exact child is marked reap-pending and `EINTR` is returned to PID 1's normal shutdown/reaper path.
+- Added a second regression for shutdown during failed backoff after a hard WNOHANG error, and updated the mdev workflow's stale inline-`waitpid` contract to check the extracted PID 1 helper, shutdown handling and both tests.
+- On parent `01148652c3fe25744bf6ec5c14a45159a1d660f6`, mdev run `51866371834` failed at the obsolete source assertion (not a C failure); Process lifecycle `51866371839`, HTTPD `51866371776`, 802.1X `51866371845`, NVRAM transaction audit `51866371860`, AP/router checked-consumer `51866371995` and handoff docs `51866371910` passed. Parent XY-C1 run `51866371817` remained in Build with TRX/artifact pending.
+- PID 1 L3 is verified on SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734` (run `51864838092`, Build/TRX/artifact PASS); RADIUS L3 is separately verified on `244b7d285e1412d4962629e69b74206be1e05688` (run `51863924028`). Neither result transfers to this newer source SHA. L4 remains NOT VERIFIED.
+- Rolling log window: the root had 22 complete records; the two oldest have been appended to `part-083.md`, leaving the newest 20 in the root.
+
 ## 2026-12-25 — Do not block PID 1 after shutdown interrupts child-wait backoff
 
 - A follow-up race review found that the fallback introduced for repeated backoff interruptions could consume the shutdown signal itself: after a failed sleep, the policy immediately switched to blocking `waitpid()`. If the interruption was caused by a shutdown signal and no further signal arrived, PID 1 could block indefinitely waiting for a still-running recovery shell instead of returning to shutdown handling.
@@ -129,25 +138,4 @@
 - Added exact PID-file identity preflight status: ABSENT proceeds, RUNNING returns already-running without touching the process, and UNKNOWN/invalid fails closed. Both direct OpenVPN starters preflight before config, runtime-state or interface mutation.
 - Added `openvpn_server_start_preflight()` and invoked it in `start_vpn_server_locked()` before `clear_vpns_lease_file()`, preserving live leases when a server is already active. Added GNU89 regression for ABSENT/RUNNING/UNKNOWN/invalid outcomes and tightened both OpenVPN source-contract checkers.
 - No exact-head Actions are available yet for this follow-up SHA. L3 and physical-router L4 are NOT VERIFIED.
-
-## 2026-12-26 — Add launch-scoped OpenVPN late-child rollback grace
-
-- Base main SHA: `e5ab77af571c3119ca0f2c285a70d9b8a802e201`. Audit found OpenVPN startup rollback used two full-inventory ABSENT samples one second apart but never stopped a detached child that appeared after the final sample. A late child could outlive owned interface/script/credential cleanup.
-- Added `openvpn_start_rollback_reconcile_with_ops()`: failures before daemon launch retain the two-snapshot no-stop path; after `_eval`, rollback targets only the exact server/client writepid identity and applies the shared one-second/three-pass grace. Existing PID/start-time/argv identity validation remains the only signal authority. Resource cleanup remains gated by ownership plus confirmed absence.
-- Added GNU89 regression coverage for late-child second-stop, pre-launch no-stop, sticky UNKNOWN and interrupted wait. Updated both OpenVPN Python source contracts and client-secret workflow dependency filters.
-- PPPD client rollback grace run #51859621299 PASS on exact base SHA `e5ab77a`. XY-C1 #51859621175 was IN_PROGRESS at last poll; no L3 or physical-router L4 result is claimed.
-
-## 2026-12-26 06:36 CST — Close the PPPD late-child startup rollback gap
-
-- Base main SHA: `870b1bf4d3552851386beb0babe33c197037c51f`. Audited `kill_services_with_pidfiles()` and `service_lifecycle_stop_targets()`: when the configured PPPD PID file is absent during preflight, the transaction captures no identity and returns STOPPED without a grace wait. A detached pppd that publishes `/var/run/ppp-vpnc.pid` afterward can therefore outlive the one-shot startup rollback.
-- `vpn_client_pppd_start_rollback_with_grace()` retains the existing VPN lifecycle lock and strict PID-file identity stop; it applies the shared three-pass, one-second grace checks and repeats the identity-bound stop if a late child appears. UNKNOWN/wait failures fail closed and the original readiness failure remains primary.
-- Extended the PPPD GNU89 regression with late-child/second-stop, sticky-UNKNOWN and interrupted-wait cases. Extended the existing VPN workflow's identical push/PR path filters, added ASan/UBSan test execution, and added production callback/source contract checks while retaining the xl2tpd attach coverage.
-- USB hotplug umbrella #51859065694 PASS on exact base SHA `870b1bf`. XY-C1 run #51859065752 was IN_PROGRESS on that SHA at last observation; no current PPPD-slice L3 or router L4 validation is claimed.
-
-## 2026-12-26 06:42 CST — Fix the second stale storage rollback checker
-
-- Base main SHA `0744a83d47991bec9d6c6381f9bae9d82abc3a94`. USB hotplug run #51858620903 failed at `scripts/check_storage_safe_remove.py:1318` after all preceding 61 regression/ash/source steps passed. The updated embedded workflow checker itself passed; an independent checker still asserted the old one-shot `stop_daemon()` and immediate inventory scan, with a duplicate stale requirement at line 1450.
-- Updated both source-contract blocks to require the shared `detached_daemon_start_rollback_with_grace_ops()`, 1-second/3-pass callback tuple, service stop adapter, complete `process_inventory_scan()` plus `process_snapshot_release()`, wait adapter and preservation of original `start_errno`/status. Existing adjacent contracts and workflow path filters remain intact.
-- Exact-main Samba share run #51858620872 PASS; AI handoff #51858620916 PASS; workflow size #51858620889 PASS; hotplug workflow syntax #51858620927 PASS. USB umbrella awaits rerun on this checker-fix commit.
-- No production source changed in this checker-only correction. Target MIPS/uClibc firmware, TRX artifact and router L4 are not claimed.
 
