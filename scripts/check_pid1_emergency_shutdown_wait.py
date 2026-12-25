@@ -107,3 +107,27 @@ for marker in (
     assert marker in test, marker
 
 print("PID 1 alarm deadlines preserve exact nanosleep remainder across EINTR: PASS")
+
+sync_wait = body(init, "run_shell(int timeout, int nowait)")
+backoff = body(init, "init_sync_recovery_shell_wait_backoff(void)")
+assert "service_wait_seconds(1U)" in backoff
+assert "cannot pace synchronous recovery shell wait" in backoff
+assert "errno = status" in backoff
+assert sync_wait.count("init_sync_recovery_shell_wait_backoff()") == 3
+assert "sleep(1)" not in sync_wait
+
+interrupted = sync_wait.index("if (waited_pid < 0 && errno == EINTR)")
+shutdown_check = sync_wait.index("if (signal_state.shutdown_pending)", interrupted)
+interrupted_backoff = sync_wait.index(
+    "init_sync_recovery_shell_wait_backoff()", interrupted
+)
+interrupted_continue = sync_wait.index("continue;", interrupted_backoff)
+assert interrupted < shutdown_check < interrupted_backoff < interrupted_continue
+
+for marker in (
+    "test_pid1_synchronous_child_wait_backoff_is_bounded",
+    "SERVICE_WAIT_MAX_INTERRUPTS + 1U",
+    "fake_pid1_sync_wait_interrupted_sleep",
+):
+    assert marker in test, marker
+

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "pid1_signal_policy.h"
+#include "service_wait_policy.h"
 
 static int fake_empty_result;
 static int fake_empty_errno;
@@ -816,6 +817,38 @@ test_pid1_alarm_fallback_expiry_after_interruption(void)
 }
 
 
+
+struct fake_pid1_sync_wait_sleep {
+	unsigned int calls;
+};
+
+static unsigned int
+fake_pid1_sync_wait_interrupted_sleep(unsigned int seconds, void *opaque)
+{
+	struct fake_pid1_sync_wait_sleep *fake =
+		(struct fake_pid1_sync_wait_sleep *)opaque;
+
+	assert(seconds > 0);
+	fake->calls++;
+	/* Model each sleep(2) being interrupted before it makes progress. */
+	return seconds;
+}
+
+static void
+test_pid1_synchronous_child_wait_backoff_is_bounded(void)
+{
+	struct fake_pid1_sync_wait_sleep fake;
+	int status;
+
+	fake.calls = 0;
+	errno = 0;
+	status = service_wait_seconds_with(
+		1U, fake_pid1_sync_wait_interrupted_sleep, &fake);
+	assert(status == -1);
+	assert(errno == EINTR);
+	assert(fake.calls == SERVICE_WAIT_MAX_INTERRUPTS + 1U);
+}
+
 int
 main(void)
 {
@@ -838,6 +871,7 @@ main(void)
 	test_pid1_signal_reaper_retries_unexpected_wait_errors();
 	test_pid1_signal_reaper_bounds_and_resumes();
 	test_pid1_signal_reaper_bounds_child_storm_and_resumes();
+	test_pid1_synchronous_child_wait_backoff_is_bounded();
 	pid1_signal_state_t state = { 0, 0, 0, 0, 0, 0, 0 };
 
 	pid1_signal_record_event(&state, SIGUSR1);

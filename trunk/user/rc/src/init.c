@@ -344,6 +344,28 @@ reset_signals(void)
 	return pid1_signal_status_merge(first_status, status);
 }
 
+
+/*
+ * Preserve a full polling interval when signals interrupt waitpid(WNOHANG).
+ * A bounded retry failure returns control to PID 1 instead of spinning while
+ * the recovery shell is still running.
+ */
+static int
+init_sync_recovery_shell_wait_backoff(void)
+{
+	int status = service_wait_seconds(1U);
+
+	if (status == 0)
+		return 0;
+
+	status = errno > 0 ? errno : EIO;
+	logmessage(LOGNAME,
+		   "cannot pace synchronous recovery shell wait (status=%d)",
+		   status);
+	errno = status;
+	return status;
+}
+
 static pid_t
 run_shell(int timeout, int nowait)
 {
@@ -502,12 +524,15 @@ run_shell(int timeout, int nowait)
 			if (waited_pid < 0 && errno == EINTR) {
 				if (signal_state.shutdown_pending)
 					return -1;
+				if (init_sync_recovery_shell_wait_backoff() != 0)
+					return -1;
 				continue;
 			}
 			if (signal_state.shutdown_pending)
 				return -1;
 			if (waited_pid == 0) {
-				sleep(1);
+				if (init_sync_recovery_shell_wait_backoff() != 0)
+					return -1;
 				continue;
 			}
 
@@ -515,7 +540,8 @@ run_shell(int timeout, int nowait)
 			logmessage(LOGNAME,
 				   "cannot wait for synchronous recovery shell (status=%d); retrying",
 				   wait_error);
-			sleep(1);
+			if (init_sync_recovery_shell_wait_backoff() != 0)
+				return -1;
 		}
 	}
 }
