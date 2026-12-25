@@ -1578,7 +1578,7 @@ assert "return rollback_status;" in httpd_recovery
 assert 'httpd_nvram_set_int_status("http_lanport", http_port, 0)' in httpd_start
 assert 'httpd_nvram_set_int_status("https_lport", https_port, 0)' in httpd_start
 assert "httpd_started_state_publish_status(0)" in httpd_start
-assert "httpd_started_state_publish_status(1)" not in httpd_start
+assert "httpd_started_state_publish_status(1)" in httpd_start
 assert "httpd_started_state_publish_status(1)" in httpd_recovery
 assert 'nvram_set_int_temp("httpd_started"' not in httpd_start
 assert httpd_start.index("httpd_process_presence(&scan_error)") < httpd_start.index('httpd_nvram_set_int_status("http_lanport", http_port, 0)')
@@ -1587,9 +1587,11 @@ assert "errno = firewall_errno;" in httpd_start
 assert "return firewall_status;" in httpd_start
 httpd_firewall_start = httpd_start.index("firewall_status = restart_firewall();")
 httpd_firewall = httpd_start[httpd_firewall_start:]
-assert "status = httpd_started_state_publish_status(1);" in httpd_firewall
-assert "if (status != 0)" in httpd_firewall
-assert "cannot publish HTTPD possibly-running state after firewall failure" in httpd_firewall
+assert "firewall_status = httpd_start_failure_recover(" in httpd_firewall
+assert '"firewall refresh"' in httpd_firewall
+assert "stop_httpd_locked()" not in httpd_firewall
+assert "httpd_process_presence(&firewall_stop_scan_error)" not in httpd_firewall
+assert "httpd_started_state_publish_status(1)" not in httpd_firewall
 assert 'nvram_set_int_temp("httpd_started"' not in httpd_firewall
 httpd_firewall_order = (
     httpd_firewall.index("firewall_status = restart_firewall();"),
