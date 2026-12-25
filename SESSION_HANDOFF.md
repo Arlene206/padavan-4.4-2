@@ -70,11 +70,11 @@ Latest production changes on main:
 - Regression coverage includes late-child/second-stop, pre-launch no-stop, sticky UNKNOWN, interrupted wait, and existing-role preflight outcomes. Both OpenVPN source-contract checkers enforce the new ordering.
 
 Exact-head CI snapshot:
-- Source commit `64b75c14610aadd6b00e61d90b49a3f4ae4004cc`: XY-C1 run `51861851772`, job `160338439764`, has now completed `Build XY-C1`, `Verify TRX output` and artifact upload all SUCCESS. This exact SHA includes the PPP rollback-grace forward declaration fix in `vpn_client.c`. The subsequent documentation/checker-only `aea0` attached XY run was host-only and skipped firmware Build/TRX/artifact.
-- Checker commit `aea0bf27d755ccd9c412ccbeb7f82aec9afa8d1a`: all 11 attached push workflows PASS; VPN server lifecycle `51861998427` passes corrected source contracts.
-- Production/checker/source commit `ad2236087c3ca00826348c713d420df9917cce22`: transactional RADIUS config reload test compiled and PASSed under GNU89/Werror/ASan/UBSan. 802.1x umbrella run `51863064132` then failed at the final source checker line 388 because its old assertion expected direct teardown/init calls inside `Handle_usr1()`; those calls intentionally moved to the transactional adapter callbacks. This commit updates only those assertions; no firmware source changed.
-- Other observed ad223 outcomes at last poll: HTTPD authentication/security `51863064199` PASS; MiniUPnP M-SEARCH `51863064123`, options parser `51863064154`, NFQUEUE framing `51863064133`, UDP receive framing `51863064148`, select FD bounds `51863064141`, network/lease text input safety `51863064122`, GitHub Actions workflow size guard `51863064119`, and Ralink 802.1X interface prefix `51863064135` PASS. Process inventory/lifecycle, NVRAM transaction boundary, AI docs and XY-C1 were still in progress. Re-poll exact-head runs rather than assume completion.
-- The transactional reload fix is runtime source change on `ad223`; exact-head checker and XY-C1 Build/TRX/artifact on this source lineage are required before L3. L3 is currently VERIFIED for exact `64b75c1` only; L4 remains NOT VERIFIED.
+- Source commit `64b75c14610aadd6b00e61d90b49a3f4ae4004cc`: XY-C1 run `51861851772`, job `160338439764`, completed Build, TRX verification and artifact upload SUCCESS; this validates the PPP rollback-grace prototype source fix on that exact SHA.
+- VPN checker commit `aea0bf27d755ccd9c412ccbeb7f82aec9afa8d1a`: all 11 attached push workflows PASS, including VPN server lifecycle.
+- RADIUS reload source commit `ad2236087c3ca00826348c713d420df9917cce22`: the GNU89/Werror/ASan/UBSan RADIUS transactional regression PASSed. Its first umbrella workflow attempt failed at a stale old direct-call contract; the first checker correction `e25aeaa16bf26cfaecc3c72f5a7239b73cce1838` updated call-site ownership assertions but its exact-head run then caught an overbroad negative assertion: it also forbade the necessary `Config_free(newconf)` for an unadopted invalid candidate. This commit narrows that condition to active-config freeing and explicitly checks candidate release.
+- At the last poll, e25 exact-head umbrella Actions failed at the source checker only; all C unit/regression steps including the new RADIUS transaction test had passed. This checker-only follow-up's exact-head run must pass the adjusted source contract before the change is green.
+- The XY-C1 run attached to ad223 `51863064248` was still in its production build at the last observation; fetch its exact job status before any L3 claim for RADIUS source changes. L3 remains NOT VERIFIED for ad223; L4 remains NOT VERIFIED.
 
 
 ## Exact-SHA verification
@@ -156,10 +156,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Fetch exact push runs for live `main`. Confirm the 802.1x umbrella workflow passes the updated callback-aware source contract (not just the new policy unit test).
-2. Check XY-C1 run `51863064248` for this RADIUS reload source commit: require Build, TRX verification and artifact upload PASS on the same SHA. If it fails, inspect the first causal compiler/build diagnostic.
-3. Continue a distinct caller-backed P1 RC/service lifecycle or network/router-state defect; preserve exact first-error and fail-closed behavior and add focused regression.
-4. L3 requires one SHA with Build + TRX + artifact all PASS; L4 remains NOT VERIFIED until physical-router testing is recorded.
+1. Fetch exact push Actions for live `main`; confirm `rtdot1x-eloop-safety` compiles/runs the transactional RADIUS test and completes the updated source contract.
+2. Check XY-C1 run `51863064248` on RADIUS-source SHA `ad2236087c3ca00826348c713d420df9917cce22`; require Build, TRX verification and artifact upload PASS on that exact SHA, or diagnose the first failure.
+3. Continue a distinct caller-backed P1 RC/service lifecycle or network/router-state defect with focused regression; preserve the boot/status/fail-closed architecture.
+4. L3 requires Build + TRX + artifact on one SHA; L4 remains NOT VERIFIED until physical-router testing is recorded.
 
 
 ## Mandatory handoff checkpoint

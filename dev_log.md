@@ -1,3 +1,9 @@
+## 2026-12-26 — Allow freeing an unadopted 802.1X reload candidate
+
+- The callback-aware checker correction on `e25aeaa16bf26cfaecc3c72f5a7239b73cce1838` re-ran the transactional RADIUS unit test successfully, then stopped at the new negative assertion for direct `Config_free()` calls inside `Handle_usr1()`.
+- Inspection of the exact handler showed the remaining call is only `Config_free(newconf)` on the `AUTH_CONFIG_RELOAD_INVALID` path, where the candidate was rejected before adoption. That free is required to avoid leaking the unadopted candidate; it does not free the active `rtapd->conf` and does not bypass rollback. Narrowed the contract to forbid direct active-config free and direct RADIUS/station lifecycle operations, while explicitly requiring release of this rejected candidate. Production C code remains unchanged.
+- The ad223 transactional test, event-loop test, retry-timer policy, Radius bounds tests and frame bounds tests all passed before the checker assertion. The e25 checker-only follow-up is pending exact-head Actions. The XY-C1 build for source SHA ad223 is independently still pending at its last observation; L3 for the RADIUS change remains NOT VERIFIED. The earlier XY-C1 full Build/TRX/artifact pipeline on 64b source SHA passed. L4 remains NOT VERIFIED.
+
 ## 2026-12-26 — Align 802.1X reload source contract with transactional callbacks
 
 - Exact Actions for source commit `ad2236087c3ca00826348c713d420df9917cce22`: the new GNU89/Werror/ASan/UBSan transactional RADIUS reload regression compiled and PASSed. The umbrella 802.1x workflow then failed only in `scripts/check_rtdot1x_eloop_safety.py` at the pre-existing assertion block which still expected `Radius_client_clear()`, `Config_free()`, `Apd_free_stas()` and `Radius_client_init()` to be called directly inside `Handle_usr1()`.

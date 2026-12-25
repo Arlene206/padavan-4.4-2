@@ -393,8 +393,10 @@ assert "Config_read(" in reload_handler
 assert "auth_reload_configuration(rtapd, newconf)" in reload_handler
 assert "AUTH_CONFIG_RELOAD_ROLLBACK_FAILED" in reload_handler
 assert "AUTH_CONFIG_RELOAD_PREVIOUS_RESTORED" in reload_handler
-for token in ("Radius_client_clear(", "Apd_free_stas(", "Radius_client_init(", "Config_free("):
+for token in ("Radius_client_clear(", "Apd_free_stas(", "Radius_client_init("):
     assert token not in reload_handler, "reload lifecycle work must remain transactionally delegated"
+assert "Config_free(rtapd->conf)" not in reload_handler
+assert "Config_free(newconf)" in reload_handler, "unadopted candidate must be released on invalid input"
 assert "Radius_client_clear((rtapd *)context);" in reload_clear
 assert "Apd_free_stas((rtapd *)context);" in reload_free_stations
 assert "Radius_client_init((rtapd *)context)" in reload_init
