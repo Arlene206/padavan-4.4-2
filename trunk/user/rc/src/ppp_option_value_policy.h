@@ -326,9 +326,9 @@ ppp_option_text_escape_alloc(const char *value, char **out)
 
 /*
  * Copy one unquoted scalar into line-oriented L2TP config syntax.
- * These values are not shell strings: reject all control bytes, CR/LF and
- * overlong values instead of allowing one configured value to create options
- * or sections on subsequent lines.
+ * xl2tpd treats ';' as an end-of-line comment delimiter. Reject it and all
+ * control bytes so configured values cannot be silently truncated or create
+ * additional options or sections.
  */
 static int
 ppp_config_line_value_copy(const char *value, char *out, size_t out_size)
@@ -348,7 +348,7 @@ ppp_config_line_value_copy(const char *value, char *out, size_t out_size)
 
 	used = 0;
 	for (src = (const unsigned char *)value; *src; ++src) {
-		if (*src < 0x20 || *src == 0x7f) {
+		if (*src < 0x20 || *src == 0x7f || *src == ';') {
 			out[0] = '\0';
 			errno = EINVAL;
 			return -1;

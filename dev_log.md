@@ -1,3 +1,12 @@
+## 2026-12-25 — Reject xl2tpd comment truncation; repair L2TP mode checker
+
+- Atomic base before this update: 54148f2f25fd133454480d46569267c499e97471; resulting commit: THIS COMMIT (resolve on the next recovery).
+- xl2tpd/src/file.c::parse_config() strips each line at the first semicolon. The shared L2TP scalar validator previously rejected control bytes but allowed semicolons, so a configured peer/account value could be silently truncated. ppp_config_line_value_copy() now rejects the parser delimiter; the PPP value regression asserts EINVAL and an empty output for that input.
+- Repaired scripts/check_vpn_server_lifecycle.py to assert the intended owner-only 0600 L2TP config mode. On parent source SHA dbd490b25c35adb324ab45173d3436e339b4b923, L2TP config durability run 51707672341 completed/success. VPN lifecycle run 51707672198 completed/failure only at the stale static expectation 0644; all preceding runtime checks, including the L2TP publication and PPP value-policy binaries, passed. This commit's exact-head Actions must be fetched before claiming PASS.
+- PPP credentials are written to root-owned /tmp/ppp/options.wanN (directory mode 0700, regular single-link file mode 0600, opened with O_NOFOLLOW|O_NONBLOCK). RC launches xl2tpd as root; xl2tpd forks/execs pppd, and pppd requires effective UID 0. The restricted options-file permissions match the consumer context; no permission relaxation is warranted.
+- No local build, firmware L3, or physical-router L4 test is claimed in this connector-only session. Reconcile exact Actions on the resulting SHA before treating the new regression/checker as PASS.
+
+---
 ## 2026-12-24 — Close storage lock audit; harden remote lanauth redirects
 
 - Code parent before this checkpoint: `ae948bbe195d7500c88e0c344332d9197bd8eb07`; frozen backup remained `72f4f157a084f8184b9597ca5bf334b8080e5807`.

@@ -196,6 +196,10 @@ main(void)
 	assert(strcmp(out, "peer.example") == 0);
 	assert(ppp_config_line_value_copy("user name", out, sizeof(out)) == 0);
 	assert(strcmp(out, "user name") == 0);
+	/* xl2tpd strips the first semicolon and the rest of that line. */
+	assert(ppp_config_line_value_copy("user;unexpected", out, sizeof(out)) == -1);
+	assert(errno == EINVAL);
+	assert(out[0] == '\0');
 	assert(ppp_config_line_value_copy("peer\nsection attack", out, sizeof(out)) == -1);
 	assert(errno == EINVAL);
 	assert(out[0] == '\0');
