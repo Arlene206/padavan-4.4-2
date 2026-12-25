@@ -1645,11 +1645,26 @@ assert "firewall_status = restart_firewall_with_upnp_lifecycle_lock_status( &fir
 assert "vpn_server_restart_firewall_allows_start(firewall_rules_status)" in vpn_restart
 assert vpn_restart.index("restart_firewall_with_upnp_lifecycle_lock_status(") < vpn_restart.index("start_vpn_server_locked()")
 assert "vpn_server_restart_first_error(restart_status, firewall_status)" in vpn_restart
+upnp_preflight = compact(body(SERVICES_EX_SOURCE, "miniupnpd_restart_preflight_locked(void)"))
+assert "miniupnpd_read_stop_policy(&should_stop)" in upnp_preflight
+assert "if (should_stop)" in upnp_preflight
+assert "miniupnpd_process_presence(&scan_error)" in upnp_preflight
+assert "PROCESS_PRESENCE_ABSENT" in upnp_preflight
+assert "PROCESS_PRESENCE_RUNNING" in upnp_preflight
+assert "miniupnpd_copy_nvram_value(" in upnp_preflight
+assert "ipv4_netmask_is_contiguous(lan_mask)" in upnp_preflight
+assert "miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)" in upnp_preflight
+assert "miniupnpd_lan_interface_status_error(lan_status)" in upnp_preflight
 upnp_restart = compact(body(SERVICES_EX_SOURCE, "restart_upnp(void)"))
 assert "miniupnpd_lifecycle_lock_acquire()" in upnp_restart
-assert "rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)" in upnp_restart
+upnp_dispatch = "rc_upnp_restart_run_with_preflight( miniupnpd_restart_preflight_locked, stop_upnp_locked, restart_firewall_locked)"
+assert upnp_dispatch in upnp_restart
+assert "rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)" not in upnp_restart
 assert 'miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")' in upnp_restart
-assert upnp_restart.index("miniupnpd_lifecycle_lock_acquire()") < upnp_restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)") < upnp_restart.index('miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")')
+assert upnp_restart.index("miniupnpd_lifecycle_lock_acquire()") < upnp_restart.index("rc_upnp_restart_run_with_preflight(") < upnp_restart.index('miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")')
+preflight_runner = compact(body(UPNP_POLICY_SOURCE, "rc_upnp_restart_run_with_preflight("))
+assert "status = preflight();" in preflight_runner
+assert preflight_runner.index("status = preflight();") < preflight_runner.index("rc_upnp_restart_run(stop, restart_firewall)")
 locked_restart = compact(body(SERVICES_EX_SOURCE, "restart_firewall_locked(void)"))
 assert "restart_firewall_rules(&router_mode)" in locked_restart
 assert "rc_upnp_restart_after_firewall_locked(" in locked_restart
