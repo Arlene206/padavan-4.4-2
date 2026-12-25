@@ -145,8 +145,13 @@ xupnpd_start = function_body(net, "start_xupnpd_locked(char *wan_ifname)")
 
 assert "iptv_proxy_rollback_failed_start(" in startup
 assert "iptv_proxy_rollback_failed_start(" in igmpproxy_start
-assert "net_iptv_proxy_nvram_settings_read(&settings)" in igmpproxy_start_wrapper
-assert "start_igmpproxy_with_settings_locked(wan_ifname, &settings, 0)" in igmpproxy_start_wrapper
+igmpproxy_wrapper_compact = " ".join(igmpproxy_start_wrapper.split())
+assert "net_iptv_proxy_nvram_settings_read(&settings)" in igmpproxy_wrapper_compact
+assert "bridge_readiness_status = iptv_proxy_bridge_preflight_status();" in igmpproxy_start_wrapper
+assert "start_igmpproxy_with_settings_locked( wan_ifname, &settings, bridge_readiness_status)" in igmpproxy_wrapper_compact
+assert igmpproxy_wrapper_compact.index("net_iptv_proxy_nvram_settings_read(&settings)") < \
+    igmpproxy_wrapper_compact.index("bridge_readiness_status = iptv_proxy_bridge_preflight_status();") < \
+    igmpproxy_wrapper_compact.index("start_igmpproxy_with_settings_locked( wan_ifname, &settings, bridge_readiness_status)")
 assert "nvram_" not in igmpproxy_start
 assert "iptv_proxy_rollback_failed_start(" in xupnpd_start
 assert "PKG_VERSION:=0.3" in (ROOT / "trunk/user/igmpproxy/Makefile").read_text()

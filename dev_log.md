@@ -1,3 +1,11 @@
+## 2026-12-25 — Align IPTV startup checkers with verified bridge preflight
+
+- Exact base main SHA: d957446ed3c2304c0b473d81758d887ab48386e7. WAN DHCP run 51837250406 (job 160259531195), Firewall Startup run 51837250369 (job 160259531218), Process lifecycle run 51837250426 (job 160259531677) and WAN route run 51837250346 (job 160259531248) each failed at stale checker expectations introduced by the production bridge-preflight change.
+- WAN DHCP, Firewall and Process lifecycle logs show the GNU89/Werror IPTV NVRAM policy regression compiled and ran successfully with ASan/UBSan before Python `check_iptv_nvram_status.py` failed. Firewall additionally passed VLAN interface and IGMP config publication tests. WAN route passed the detached-daemon C regression before `check_udpxy_startup.py` asserted the old literal-zero wrapper call.
+- Updated `check_iptv_nvram_status.py` to require one checked settings snapshot, call the bridge preflight, propagate its status into the settings-aware IGMP launcher, and use the preflight helper for the AP boot proxy-set gate.
+- Updated `check_udpxy_startup.py` to assert snapshot → bridge preflight → settings-aware launcher ordering, instead of requiring an obsolete literal-zero bridge status. The source-contract assertions are stronger about the required preflight and do not relax runtime policy coverage.
+- No production C source changed. No local compile/firmware build or hardware test is claimed. XY-C1 run 51837250359 was still IN_PROGRESS on base SHA d957446ed3c2304c0b473d81758d887ab48386e7 at the last poll.
+
 ## 2026-12-25 — Gate standalone IPTV proxy starts on confirmed multicast bridge configuration
 
 - Exact base main SHA: 9c1bab242e27fdcf740dfca402d6b273b0c8706c. Process inventory/lifecycle run 51836041274 completed SUCCESS on this SHA; AI handoff 51836041336, HTTPD security 51836041258, LLTD lifecycle 51836041409, 802.1x 51836041293, service lifecycle ESRCH 51836041284 and all observed MiniUPnP exact-head runs also passed.

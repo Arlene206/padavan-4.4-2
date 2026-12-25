@@ -125,17 +125,19 @@ require('net_nvram_copy_setting_status(\n\t\t"viptv_ifname"' in stop and
         "if (nvram_status != 0)" in stop and
         "return nvram_status;" in stop,
         "standalone proxy stop must fail closed when VLAN identity cannot be read")
-require("net_iptv_proxy_nvram_settings_read(&settings)" in start and
-        "start_igmpproxy_with_settings_locked(wan_ifname, &settings, 0)" in start,
-        "standalone proxy start must use one checked settings snapshot")
+start_compact = "".join(start.split())
+require("net_iptv_proxy_nvram_settings_read(&settings)" in start_compact and
+        "bridge_readiness_status=iptv_proxy_bridge_preflight_status();" in start_compact and
+        "start_igmpproxy_with_settings_locked(wan_ifname,&settings,bridge_readiness_status)" in start_compact,
+        "standalone proxy start must use one checked settings snapshot and verified bridge preflight")
 start_proxies_compact = "".join(start_proxies.split())
 start_proxies_gate = start_proxies_compact.index(
-    "iptv_proxy_bridge_start_status(0,lan_interface_readiness_status())"
+    "iptv_proxy_bridge_preflight_status()"
 )
 start_proxies_launch = start_proxies_compact.index("start_udpxy_locked(wan_ifname)")
 require(start_proxies_gate < start_proxies_launch and
         'returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status,"startIPTVproxyset")' in start_proxies_compact,
-        "AP boot proxy startup must verify br0 readiness before launching bridge-bound listeners")
+        "AP boot proxy startup must verify LAN interface and multicast bridge readiness before launching listeners")
 stop_adapter = body("iptv_proxy_stop_request_run(void *context)")
 require("settings->enabled" in start_internal and
         "settings->altnet" in start_internal and
