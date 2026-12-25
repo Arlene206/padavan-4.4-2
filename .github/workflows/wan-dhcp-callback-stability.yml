@@ -283,7 +283,7 @@ jobs:
       - name: Compile and run WAN DHCPv6 DNS withdrawal policy regression
         run: |
           set -eu
-          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/wan6_dns_policy.c -o /tmp/wan6-dns-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src trunk/user/rc/src/tests/wan6_dns_policy.c -o /tmp/wan6-dns-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/wan6-dns-policy
       - name: Compile and run WAN IPv6 identity publication policy regression
         run: |
