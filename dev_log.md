@@ -1,3 +1,10 @@
+## 2026-12-25 — Close exact process-inventory check; continue lifecycle review
+
+- Exact process inventory/fail-closed workflow #51854167217 on source SHA `4103d762527d82d648ba0a5b9f5c464f05481749` completed PASS.
+- Exact XY-C1 workflow #51854167234 is still running at Build XY-C1; TRX verification and artifact upload remain pending. No firmware L3 claim.
+- Reviewed WDS/APCLI/AP startup error propagation through the 2.4/5 GHz restart callers, partial-stop recovery, and DBDC peer restore. All failed startups are followed by full-band shutdown retry or peer-interface cleanup before authenticator start. No additional reproducible defect was established; no source edit was warranted.
+- Rechecked PID-file ENOENT inventory semantics and regression coverage: matching live procfs entry without PID-file authority yields UNKNOWN/EAGAIN; a full scan with no match can report ABSENT. No change warranted.
+
 ## 2026-12-25 — Fix PID 1 fallback retry signal starvation
 
 - Confirmed a main-loop liveness bug: after ITIMER_REAL scheduling failed, PID 1 used a fallback nanosleep while SIGTERM/SIGQUIT, SIGUSR1, SIGALRM and SIGCHLD remained blocked by the normal queued-work wait mask. Emergency shutdown, queued notifications and child reaping could be held off for the full fallback deadline.

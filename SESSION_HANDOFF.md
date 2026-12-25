@@ -38,7 +38,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 - Fallback polling now temporarily restores PID 1's original signal mask, checks queued work before sleeping, uses at-most-one-second slices, subtracts actual elapsed time (including fractional EINTR remainders), and reblocks the queued-work mask before returning to the main loop.
 - Added GNU89 policy regressions for mask restore/reblock semantics, critical signal unblocking, mask-operation failures, bounded poll slices and fractional deadline advancement. The PID 1 workflow's compile/run step passed on `4103d76` under ASan/UBSan.
 - The first exact PID 1 workflow #51854167173 failed at the Python source contract only: a stale assertion still required `pid1_signal_alarm_fallback_update_remaining` in init.c. The C test had already passed. Checker-only atomic follow-up `6586cb30309061fbfe68a2947b49c7a4113af2a8` updated the assertion to the elapsed-slice advancement helper; exact PID 1 run #51854284775 PASS and exact HTTPD security run #51854284833 PASS.
-- At this checkpoint, unrelated checks on source SHA `4103d76` passed: USB storage #51854167169, NVRAM transaction audit #51854167146, PID 1 mdev #51854167256, PID 1 notification queue #51854167239, DNSMasq #51854167245, DNS Forwarder #51854167154, AP/router mode #51854167171, timezone NVRAM #51854167184, HTTPD #51854167237 and Process lifecycle inventory #51854167232. Process inventory/fail-closed #51854167217 and XY-C1 firmware #51854167234 remained in progress; poll their exact results. Firmware L3 and physical-router L4 are not claimed.
+- At this checkpoint, unrelated checks on source SHA `4103d76` passed: USB storage #51854167169, NVRAM transaction audit #51854167146, PID 1 mdev #51854167256, PID 1 notification queue #51854167239, DNSMasq #51854167245, DNS Forwarder #51854167154, AP/router mode #51854167171, timezone NVRAM #51854167184, HTTPD #51854167237, Process lifecycle inventory #51854167232 and Process inventory/fail-closed #51854167217. XY-C1 firmware #51854167234 remains in progress at the Build XY-C1 step; TRX verification and artifact upload are still pending. Firmware L3 and physical-router L4 are not claimed.
 
 
 - `66e834069ded19d6c40c9eada905577155d82d98` exports the existing full-band wireless stop-retry helper and applies it to both 5GHz and 2.4GHz 802.1X startup rollback paths in `start_services_once()`. Boot rollback therefore receives the same retry behavior already used by `restart_wifi_wl/rt()`; one successful retry confirms shutdown, while two failed stops preserve the first cleanup error and retain the existing fatal-startup gate. The public prototype is in `rc.h`.
@@ -58,9 +58,17 @@ The PID 1 retry-alarm fallback signal-starvation defect is fixed on main:
 - No firmware L3 claim: exact XY-C1 Build/TRX/artifact must all pass on a single production source SHA. No physical-router L4 test is claimed.
 
 Next actions:
-1. Poll exact `4103d76` Process inventory/fail-closed run #51854167217 and XY-C1 run #51854167234 to completion; diagnose any actual failure from its job logs. These are pending independent checks, not a reason to wait idle.
-2. Continue a distinct, caller-backed P1 RC service/process lifecycle review. Do not reopen already closed wireless rollback, WAN6 snapshot, or PID 1 signal slices without new evidence.
-3. Keep main-only atomic Git trees and expected-SHA non-force updates. The protected backup remains read-only.
+1. Poll exact `4103d76` XY-C1 run #51854167234. Its current job is still at Build XY-C1; verify TRX output and artifact upload before making an L3 claim, and inspect logs if the build fails.
+2. A focused WDS/APCLI startup-cleanup review traced the normal restart callers and both rollback restore paths: AP/WDS/APCLI startup failures are followed by a full-band stop retry, and partial DBDC peer restores are shut down before auth can start. No additional reproducible defect was found, so no source change was warranted. Process PID-file ENOENT handling was also rechecked against the procfs-refresh regressions; the missing authority with a matching live daemon returns UNKNOWN/EAGAIN, while a complete no-match inventory can report ABSENT.
+3. Continue a distinct, caller-backed P1 RC service/process lifecycle review. Do not reopen already closed wireless rollback, WAN6 snapshot, PID-file ENOENT or PID 1 signal slices without new evidence.
+4. Keep main-only atomic Git trees and expected-SHA non-force updates. The protected backup remains read-only.
+
+### Follow-up review and exact-SHA polling
+
+- Process inventory/fail-closed workflow #51854167217 for source SHA `4103d762527d82d648ba0a5b9f5c464f05481749` has now completed PASS.
+- XY-C1 workflow #51854167234 remains PENDING/in progress; its cross-build job is at `Build XY-C1`. TRX validation and artifact upload have not yet completed. Do not claim firmware L3 until they pass on the same SHA.
+- Inspected WDS/APCLI/AP startup cleanup in `net_wifi.c` together with the complete `restart_wifi_wl/rt` caller paths, stop-failure restoration wrapper and DBDC peer restore policy. Startup errors are followed by retried full-band cleanup; a failed peer restore stops its interfaces before authenticator startup. No reproducible source defect was found, so no source change was made.
+- Rechecked `process_pidfile_read_identity()` missing-file handling and its regressions. A matching live process without its PID-file authority returns UNKNOWN/EAGAIN; a complete procfs no-match can establish ABSENT. No additional defect was found.
 
 ## Exact-SHA verification
 
