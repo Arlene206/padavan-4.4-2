@@ -3255,7 +3255,8 @@ firmware_update_restore_background_services(
 			break;
 		case FIRMWARE_UPDATE_SERVICE_UPNP:
 			process_name = "miniupnpd";
-			start_service = start_upnp;
+			/* Rebuild firewall pinholes before restoring the WAN-facing daemon. */
+			start_service = restart_upnp;
 			break;
 		default:
 			logmessage(LOGNAME,

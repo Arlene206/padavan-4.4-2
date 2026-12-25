@@ -26,6 +26,7 @@ sqm_start_test_source = (ROOT / "trunk/user/sqm-qos/tests/start_status.sh").read
 sqm_stop_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm").read_text()
 sqm_stop_test_source = (ROOT / "trunk/user/sqm-qos/tests/stop_status.sh").read_text()
 services_source = (RC_DIR / "services.c").read_text()
+services_ex_source = (RC_DIR / "services_ex.c").read_text()
 vpn_client_source = (RC_DIR / "vpn_client.c").read_text()
 vpn_server_source = (RC_DIR / "vpn_server.c").read_text()
 vpn_openvpn_source = (RC_DIR / "vpn_openvpn.c").read_text()
@@ -122,6 +123,18 @@ assert not re.search(r"(?<!re)\bstart_vpn_server\b", vpn_server_restore_case), (
 vpn_restart = block(vpn_server_source, "restart_vpn_server(void)")
 assert "restart_firewall_with_upnp_lifecycle_lock_status" in vpn_restart
 assert "vpn_server_restart_firewall_allows_start(firewall_rules_status)" in vpn_restart
+upnp_restore_case = background_restore.split(
+    "case FIRMWARE_UPDATE_SERVICE_UPNP:", 1
+)[1].split("default:", 1)[0]
+assert "start_service = restart_upnp;" in upnp_restore_case
+assert "start_service = start_upnp;" not in upnp_restore_case
+upnp_restart = block(services_ex_source, "restart_upnp(void)")
+assert "rc_upnp_restart_run_with_preflight" in upnp_restart
+assert "stop_upnp_locked" in upnp_restart
+assert "restart_firewall_locked" in upnp_restart
+upnp_firewall = block(services_ex_source, "restart_firewall_locked(void)")
+assert "restart_firewall_rules(&router_mode)" in upnp_firewall
+assert "rc_upnp_restart_after_firewall_locked" in upnp_firewall
 vpn_restore_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
 assert vpn_restore_order.index("FIRMWARE_UPDATE_SERVICE_VPN_SERVER") < vpn_restore_order.index("FIRMWARE_UPDATE_SERVICE_VPN_CLIENT")
 vpn_stop_failure = block(rc_source, "flash_firmware(void)")
