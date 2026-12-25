@@ -125,8 +125,16 @@ assert "test_unknown_rollback_inventory_preserves_primary_status" in test
 rollback_stop = function_body(net, "iptv_proxy_process_stop(void *context)")
 rollback = function_body(net, "iptv_proxy_rollback_failed_start(")
 assert "kill_services(service_names, 3, 1)" in rollback_stop
-assert "detached_daemon_start_rollback_with_ops(" in rollback
+assert "detached_daemon_start_rollback_with_grace_ops(" in rollback
+assert "iptv_proxy_process_wait" in rollback
 assert "PROCESS_PRESENCE_ABSENT" in rollback
+for marker in (
+    "test_late_child_after_initial_rollback_is_stopped",
+    "test_rollback_grace_requires_absence_to_remain_stable",
+    "test_late_child_that_resists_retry_remains_reported_running",
+    "test_rollback_grace_unknown_or_wait_error_never_confirms_absence",
+):
+    assert marker in test, marker
 igmpproxy_start = function_body(net, "start_igmpproxy_with_settings_locked(char *wan_ifname,")
 igmpproxy_start_wrapper = function_body(net, "start_igmpproxy_locked(char *wan_ifname)")
 iptv_stop_adapter = function_body(net, "iptv_proxy_stop_request_run(void *context)")
