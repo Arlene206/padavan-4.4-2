@@ -500,6 +500,53 @@ xl2tpd_start_process_wait(unsigned int seconds, void *context)
 
 
 static int
+xl2tpd_refresh_lns_config(void)
+{
+	char response_path[] = XL2TPD_CONTROL_RESPONSE_PATH_TEMPLATE;
+	const char command[] = "n";
+	char response[128];
+	int command_status, saved_errno = 0, request_sent = 0;
+
+	if (xl2tpd_control_prepare_response_directory() != 0) {
+		saved_errno = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "cannot prepare private xl2tpd LNS response directory (errno=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+	if (vpn_client_control_fifo_request_file_response(
+		    XL2TPD_CONTROL_FIFO_PATH, response_path, command,
+		    response, sizeof(response), 50U, 100000U, 60U, 50000U,
+		    &request_sent) != 0) {
+		saved_errno = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "xl2tpd live default-LNS update received no acknowledgement (errno=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return request_sent ? XL2TPD_START_STATUS_UNKNOWN : -1;
+	}
+	if (xl2tpd_control_parse_response(response, &command_status) != 0) {
+		saved_errno = errno ? errno : EPROTO;
+		logmessage(LOGNAME,
+			   "xl2tpd live default-LNS update returned malformed acknowledgement (errno=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return XL2TPD_START_STATUS_UNKNOWN;
+	}
+	saved_errno = xl2tpd_control_response_errno(command_status);
+	if (saved_errno != 0) {
+		logmessage(LOGNAME,
+			   "xl2tpd rejected live default-LNS update (status=%d, errno=%d): %s",
+			   command_status, saved_errno, response);
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
+}
+
+
+static int
 xl2tpd_refresh_vpnc_lac(const char *peer, const char *username,
 			int default_route)
 {
@@ -788,6 +835,19 @@ safe_start_xl2tpd_locked(void)
 	} else {
 		presence_status = xl2tpd_start_policy_completion_result(
 			presence_status, launch_status);
+		if (presence_status == 1) {
+			refresh_status = xl2tpd_refresh_lns_config();
+			if (refresh_status != 0) {
+				saved_errno = errno ? errno : EIO;
+				logmessage(LOGNAME,
+					   "cannot synchronize live xl2tpd default-LNS configuration (errno=%d, request-outcome=%s)",
+					   saved_errno,
+					   refresh_status == XL2TPD_START_STATUS_UNKNOWN ?
+					   "unknown" : "not-sent-or-rejected");
+				presence_status = refresh_status;
+				errno = saved_errno;
+			}
+		}
 		if (presence_status == 1 && use_vpnc) {
 			refresh_status = xl2tpd_refresh_vpnc_lac(
 				writer_context.vpnc_peer, writer_context.vpnc_user,

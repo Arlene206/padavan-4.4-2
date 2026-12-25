@@ -193,6 +193,11 @@ xl2tpd_control_fifo=read("trunk/user/rc/src/vpn_client_control_fifo.h")
 xl2tpd_control_policy=read("trunk/user/rc/src/xl2tpd_control_policy.h")
 xl2tpd_control_policy_test=read("trunk/user/rc/src/tests/xl2tpd_control_policy.c")
 xl2tpd_control_fifo_test=read("trunk/user/rc/src/tests/vpn_client_control_fifo.c")
+xl2tpd_source=read("trunk/user/xl2tpd/src/xl2tpd.c")
+xl2tpd_file=read("trunk/user/xl2tpd/src/file.c")
+xl2tpd_file_header=read("trunk/user/xl2tpd/src/file.h")
+xl2tpd_lns_policy=read("trunk/user/xl2tpd/src/xl2tpd_lns_reload_policy.h")
+xl2tpd_lns_test=read("trunk/user/xl2tpd/src/tests/xl2tpd_lns_reload_policy.c")
 workflow=read(".github/workflows/vpn-server-stability.yml")
 dev_init=read("trunk/user/scripts/files/sbin/dev_init.sh")
 
@@ -236,18 +241,46 @@ require("unsignedintvpn_server_address=0,vpn_server_mask=0;" in
             )
         ),
         "disabled VPN server must pass initialized zero address-pool values to the writer")
-refresh_gate = safe_start_xl2tpd.index("if (presence_status == 1 && use_vpnc")
+config_publish = safe_start_xl2tpd.index('l2tp_config_file_publish("/etc", "xl2tpd.conf"')
+lns_refresh_gate = safe_start_xl2tpd.index("if (presence_status == 1) {", config_publish)
+lns_refresh_call = safe_start_xl2tpd.index("xl2tpd_refresh_lns_config();", lns_refresh_gate)
+refresh_gate = safe_start_xl2tpd.index("if (presence_status == 1 && use_vpnc", lns_refresh_call)
 refresh_call = safe_start_xl2tpd.index("xl2tpd_refresh_vpnc_lac(", refresh_gate)
 start_failure = safe_start_xl2tpd.index("if (presence_status < 0)", refresh_call)
-config_publish = safe_start_xl2tpd.index('l2tp_config_file_publish("/etc", "xl2tpd.conf"')
-refresh_block = safe_start_xl2tpd[refresh_gate:start_failure]
-require(config_publish < refresh_gate < refresh_call < start_failure and
+refresh_block = safe_start_xl2tpd[lns_refresh_gate:start_failure]
+require(config_publish < lns_refresh_gate < lns_refresh_call < refresh_gate < refresh_call < start_failure and
+        "refresh_status = xl2tpd_refresh_lns_config();" in refresh_block and
+        "cannot synchronize live xl2tpd default-LNS configuration" in refresh_block and
         "writer_context.vpnc_peer" in refresh_block and
         "writer_context.vpnc_user" in refresh_block and
         "refresh_status = xl2tpd_refresh_vpnc_lac(" in refresh_block and
         "presence_status = refresh_status;" in refresh_block and
         "refresh_status == XL2TPD_START_STATUS_UNKNOWN" in refresh_block,
-        "running xl2tpd must preserve the acknowledged, rejected, and indeterminate VPNC LAC update result")
+        "running xl2tpd must ACK default-LNS refresh before applying a live VPNC LAC update")
+lns_parser = body(xl2tpd_file, "static int\nread_default_lns_config(struct lns **candidate_out)")
+lns_publish = body(xl2tpd_file, "int\nreload_lns_config(void)")
+require('fopen(gconfig.configfile, "r")' in "".join(lns_parser.split()) and
+        "parse_one_option(s, t, CONTEXT_LNS | CONTEXT_DEFAULT," in lns_parser and
+        "read_default_lns_config(&candidate)" in lns_publish and
+        "xl2tpd_lns_reload_publish(&deflns, &retired_deflns, candidate)" in lns_publish and
+        "free_lns_config(candidate)" in lns_publish and
+        "extern int reload_lns_config (void);" in xl2tpd_file_header,
+        "default-LNS reload must parse into a candidate and publish only after validation")
+require("case 'n':" in xl2tpd_source and
+        "reload_lns_config () == 0" in xl2tpd_source and
+        '"%02i OK\\n"' in xl2tpd_source,
+        "xl2tpd must ACK or reject the dedicated default-LNS reload command")
+require("xl2tpd_lns_reload_publish" in xl2tpd_lns_policy and
+        "entry->config = *active;" in xl2tpd_lns_policy and
+        "test_publish_retires_old_config_until_daemon_exit" in xl2tpd_lns_test and
+        "test_removing_default_preserves_existing_session_config" in xl2tpd_lns_test and
+        "test_invalid_publish_arguments_fail_closed" in xl2tpd_lns_test,
+        "default-LNS replacement must keep old objects alive for existing tunnels")
+require("shared xl2tpd LNS reload lifetime regression" in workflow and
+        "trunk/user/xl2tpd/src/tests/xl2tpd_lns_reload_policy.c" in workflow and
+        "trunk/user/xl2tpd/src/file.c" in workflow and
+        "trunk/user/xl2tpd/src/xl2tpd_lns_reload_policy.h" in workflow,
+        "VPN workflow must run LNS lifetime regression and watch parser source paths")
 
 require("XL2TPD_START_STATUS_UNKNOWN (-2)" in xl2tpd_policy,
         "shared xl2tpd must expose a distinct unverified-presence status")
