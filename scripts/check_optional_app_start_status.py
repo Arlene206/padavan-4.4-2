@@ -28,9 +28,9 @@ PROCESS_WORKFLOW = ROOT / ".github/workflows/process-lifecycle-regression.yml"
 def check_autostart_seed_staging_avoids_unavailable_mktemp():
     source = AUTOSTART_SCRIPT.read_text()
     start = source.index("autostart_seed_storage_script()")
-    end_marker = "\n\nif autostart_nvram_enabled sdns_enable; then"
-    end = source.index(end_marker, start)
-    block = source[start:end]
+    end = source.index("\n# ap relay monitor", start)
+    helper = source[start:end]
+    test = AUTOSTART_TEST.read_text()
     test = AUTOSTART_TEST.read_text()
     assert "mktemp" not in helper
     assert 'mkdir -m 700 "$_autostart_stage_dir"' in helper
@@ -46,7 +46,8 @@ def check_shadowsocks_autostart_avoids_duplicate_boot_start():
     source = AUTOSTART_SCRIPT.read_text()
     test = AUTOSTART_TEST.read_text()
     start = source.index('if autostart_nvram_enabled ss_enable; then')
-    end = source.index('\\nfi', start) + len('\\nfi')
+    end_marker = "\n\nif autostart_nvram_enabled sdns_enable; then"
+    end = source.index(end_marker, start)
     block = source[start:end]
     status_probe = block.index('/usr/bin/shadowsocks.sh status')
     absent_case = block.index('3)')
