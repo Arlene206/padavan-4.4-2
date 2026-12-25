@@ -4595,7 +4595,24 @@ jobs:
           assert "return result;" in filter_snapshot
           assert 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)' in filter_wrapper
           assert "return ipt_filter_default_with_snapshot(is_fw_enabled);" in filter_wrapper
-          assert "return result;" in firewall[firewall.index("ip6t_filter_default(void)"):firewall.index("ipt_nat_rules(")]
+          ip6_filter_default_snapshot_start = firewall.index(
+    "ip6t_filter_default_with_snapshot(int is_fw_enabled)"
+)
+ip6_filter_default_wrapper_start = firewall.index(
+    "ip6t_filter_default(void)", ip6_filter_default_snapshot_start
+)
+ip6_filter_default_mangle_start = firewall.index(
+    "ip6t_mangle_rules(", ip6_filter_default_wrapper_start
+)
+ip6_filter_default_snapshot = firewall[
+    ip6_filter_default_snapshot_start:ip6_filter_default_wrapper_start
+]
+ip6_filter_default_wrapper = firewall[
+    ip6_filter_default_wrapper_start:ip6_filter_default_mangle_start
+]
+assert "return result;" in ip6_filter_default_snapshot
+assert 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)' in ip6_filter_default_wrapper
+assert "return ip6t_filter_default_with_snapshot(is_fw_enabled);" in ip6_filter_default_wrapper
           boot_start = rc_source.index("if (!is_ap_mode) {", rc_source.index("start_dns_dhcpd(is_ap_mode);"))
           boot_end = rc_source.index("int service_start_status = start_services_once(", boot_start)
           boot = rc_source[boot_start:boot_end]
@@ -4627,7 +4644,7 @@ jobs:
               "ipv6_disable_required, ipv6_init_status"
           )
           assert boot.index("ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);") < boot.index("firewall_startup_status =")
-          assert "ipv6_filter_status = ip6t_filter_default();" in boot
+          assert "ipv6_filter_status = ip6t_filter_default_with_snapshot(firewall_enabled);" in boot
           assert "ipv6_filter_required = !ipv6_disable_required;" in boot
           assert "get_ipv6_type_status(&nvram_ipv6_type)" in rc_source
           router_init_start = rc_source.index("init_router(void)")

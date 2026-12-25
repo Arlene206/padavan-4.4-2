@@ -1,3 +1,8 @@
+## 2026-12-24 — Update HTTPD security workflow for shared IPv6 boot snapshot
+
+- Exact SHA `40b8c9b704a314702712394b8a94c9b05d7f7006` HTTPD Authentication/Security run `51739598035` / job `159947172371` failed only in its firewall source-contract assertions. It still required `init_router()` to call the old NVRAM-reading `ip6t_filter_default()`, and searched that wrapper for the implementation's `return result;`; the implementation now correctly lives in `ip6t_filter_default_with_snapshot()` while the public wrapper retains the checked NVRAM read.
+- Updated the workflow to verify the snapshot helper body, public wrapper delegation, and the boot call using the shared checked snapshot. No production C source changed in this follow-up; exact-head validation is pending.
+
 ## 2026-12-24 — Correct IPv4/IPv6 filter source assertion syntax
 
 - Exact SHA `40b8c9b704a314702712394b8a94c9b05d7f7006` firewall run `51739598060` / job `159947171987` passed the compiled firewall-NVRAM regression (step 9) and preceding policy tests, then failed the new source check at Python line 240. The production `fprintf` uses `, "INPUT",` / `, "FORWARD",` arguments; the checker incorrectly expected an opening parenthesis immediately before the string literal.
