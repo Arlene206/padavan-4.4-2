@@ -1649,7 +1649,7 @@ iptv_stop_policy = compact(body((RC / "iptv_proxy_nvram_policy.h").read_text(), 
 assert "if (bridge_readiness_status != 0)" in iptv_stop_policy
 assert "if (!stop_operation)" in iptv_stop_policy
 assert "return stop_operation(context);" in iptv_stop_policy
-iptv_stop_adapter = compact(body(NET_SOURCE, "iptv_proxy_stop_request_run(void)"))
+iptv_stop_adapter = compact(body(NET_SOURCE, "iptv_proxy_stop_request_run(void *context)"))
 assert "stop_igmpproxy_with_viptv_locked( request->wan_ifname, request->viptv_ifname)" in iptv_stop_adapter
 iptv_restart = compact(body(NET_SOURCE, "start_igmpproxy_with_settings_locked("))
 iptv_restart_preflight = iptv_restart.index("bridge_readiness_status = iptv_proxy_bridge_start_status(")
