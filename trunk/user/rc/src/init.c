@@ -1177,7 +1177,7 @@ init_main_loop(void)
 	int mask_status;
 	int usr1_handler_status = EIO;
 	int fallback_status;
-	struct timespec fallback_remaining;
+	struct timespec fallback_remaining, fallback_wait_request;
 	int sigchld_handler_status = EIO;
 	int usr1_block_status;
 	int wait_mask_build_status = 0;
@@ -1453,38 +1453,95 @@ init_main_loop(void)
 			 */
 			if (alarm_fallback_state.remaining.tv_sec != 0 ||
 			    alarm_fallback_state.remaining.tv_nsec != 0L) {
-				if (nanosleep(&alarm_fallback_state.remaining,
-					      &fallback_remaining) == 0) {
-					pid1_signal_alarm_fallback_clear(&alarm_fallback_state);
-					signal_state.alarm_pending = 1;
-				} else if (errno == EINTR) {
+				/*
+				 * The queued-work wait mask blocks SIGTERM, SIGUSR1, SIGALRM and
+				 * SIGCHLD. Restore the original mask while polling so shutdown,
+				 * notifications and child exits can interrupt the fallback wait.
+				 * One-second slices bound the check-to-sleep race; elapsed time is
+				 * subtracted from the original deadline across every interruption.
+				 */
+				if (original_mask_ready) {
+					mask_status =
+						pid1_signal_alarm_fallback_wait_restore_mask(
+							original_mask_ready, &original_mask,
+							sigprocmask);
+					if (mask_status != 0) {
+						logmessage(LOGNAME,
+							   "cannot unblock PID 1 work signals for retry polling (status=%d)",
+							   mask_status);
+						sleep(1U);
+						continue;
+					}
+					wait_mask_ready = 0;
+				}
+
+				/* A queued signal may have arrived as the original mask was restored. */
+				if (!signal_state.usr1_pending &&
+				    !signal_state.alarm_pending &&
+				    !signal_state.reap_pending &&
+				    !signal_state.shutdown_pending) {
 					fallback_status =
-						pid1_signal_alarm_fallback_update_remaining(
+						pid1_signal_alarm_fallback_wait_slice(
 							&alarm_fallback_state,
-							&fallback_remaining);
+							&fallback_wait_request);
 					if (fallback_status != 0) {
 						logmessage(LOGNAME,
-							   "cannot retain interrupted PID 1 retry deadline (status=%d)",
+							   "invalid PID 1 retry polling deadline (status=%d)",
 							   fallback_status);
 						pid1_signal_alarm_fallback_clear(
 							&alarm_fallback_state);
 						signal_state.alarm_pending = 1;
-					} else if (pid1_signal_alarm_fallback_remaining_expired(
-						   &fallback_remaining)) {
-						/* EINTR can race the deadline; dispatch deferred work now. */
-						pid1_signal_alarm_fallback_clear(
-							&alarm_fallback_state);
-						signal_state.alarm_pending = 1;
+					} else {
+						fallback_remaining.tv_sec = 0;
+						fallback_remaining.tv_nsec = 0L;
+						errno = 0;
+						if (nanosleep(&fallback_wait_request,
+							      &fallback_remaining) == 0 ||
+						    errno == EINTR) {
+							fallback_status =
+								pid1_signal_alarm_fallback_advance(
+									&alarm_fallback_state,
+									&fallback_wait_request,
+									&fallback_remaining);
+							if (fallback_status != 0) {
+								logmessage(LOGNAME,
+									   "cannot retain PID 1 retry polling deadline (status=%d)",
+									   fallback_status);
+								pid1_signal_alarm_fallback_clear(
+									&alarm_fallback_state);
+								signal_state.alarm_pending = 1;
+							} else if (pid1_signal_alarm_fallback_remaining_expired(
+								   &alarm_fallback_state.remaining)) {
+								pid1_signal_alarm_fallback_clear(
+									&alarm_fallback_state);
+								signal_state.alarm_pending = 1;
+							}
+						} else {
+							fallback_status = errno > 0 ? errno : EIO;
+							logmessage(LOGNAME,
+								   "PID 1 retry nanosleep failed (status=%d); using one-second recovery wait",
+								   fallback_status);
+							if (sleep(1U) == 0) {
+								pid1_signal_alarm_fallback_clear(
+									&alarm_fallback_state);
+								signal_state.alarm_pending = 1;
+							}
+						}
 					}
-				} else {
-					fallback_status = errno > 0 ? errno : EIO;
-					logmessage(LOGNAME,
-						   "PID 1 retry nanosleep failed (status=%d); using one-second recovery wait",
-						   fallback_status);
-					if (sleep(1U) == 0) {
-						pid1_signal_alarm_fallback_clear(
-							&alarm_fallback_state);
-						signal_state.alarm_pending = 1;
+				}
+
+				if (original_mask_ready) {
+					mask_status =
+						pid1_signal_alarm_fallback_wait_block_mask(
+							original_mask_ready, &wait_mask,
+							sigprocmask);
+					if (mask_status == 0) {
+						wait_mask_ready = 1;
+					} else {
+						wait_mask_ready = 0;
+						logmessage(LOGNAME,
+							   "cannot reblock PID 1 work signals after retry polling (status=%d)",
+							   mask_status);
 					}
 				}
 				continue;

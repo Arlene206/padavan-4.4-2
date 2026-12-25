@@ -265,6 +265,111 @@ pid1_signal_alarm_fallback_clear(pid1_signal_alarm_fallback_state_t *state)
 	}
 }
 
+/*
+ * A fallback poll is deliberately short so a signal arriving just before
+ * nanosleep cannot defer PID 1 work for the entire retry interval.
+ */
+#define PID1_SIGNAL_ALARM_FALLBACK_POLL_SECONDS 1U
+
+static inline int
+pid1_signal_alarm_fallback_wait_restore_mask(
+	int original_mask_ready, const sigset_t *original_mask,
+	pid1_signal_mask_fn update)
+{
+	if (!original_mask_ready)
+		return 0;
+	return pid1_signal_update_mask(update, SIG_SETMASK, original_mask, NULL);
+}
+
+static inline int
+pid1_signal_alarm_fallback_wait_block_mask(
+	int original_mask_ready, const sigset_t *wait_mask,
+	pid1_signal_mask_fn update)
+{
+	if (!original_mask_ready)
+		return 0;
+	return pid1_signal_update_mask(update, SIG_BLOCK, wait_mask, NULL);
+}
+
+static inline int
+pid1_signal_alarm_fallback_wait_slice(
+	const pid1_signal_alarm_fallback_state_t *state,
+	struct timespec *request)
+{
+	if (!state || !request ||
+	    state->remaining.tv_sec < (time_t)0 ||
+	    state->remaining.tv_nsec < 0L ||
+	    state->remaining.tv_nsec >= 1000000000L ||
+	    pid1_signal_alarm_fallback_remaining_expired(&state->remaining)) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (state->remaining.tv_sec > 0) {
+		request->tv_sec = (time_t)PID1_SIGNAL_ALARM_FALLBACK_POLL_SECONDS;
+		request->tv_nsec = 0L;
+	} else {
+		*request = state->remaining;
+	}
+	return 0;
+}
+
+static inline int
+pid1_signal_timespec_subtract(const struct timespec *left,
+			      const struct timespec *right,
+			      struct timespec *result)
+{
+	struct timespec difference;
+
+	if (!left || !right || !result ||
+	    left->tv_sec < (time_t)0 || right->tv_sec < (time_t)0 ||
+	    left->tv_nsec < 0L || left->tv_nsec >= 1000000000L ||
+	    right->tv_nsec < 0L || right->tv_nsec >= 1000000000L ||
+	    left->tv_sec < right->tv_sec ||
+	    (left->tv_sec == right->tv_sec &&
+	     left->tv_nsec < right->tv_nsec)) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	difference.tv_sec = left->tv_sec - right->tv_sec;
+	difference.tv_nsec = left->tv_nsec - right->tv_nsec;
+	if (difference.tv_nsec < 0L) {
+		--difference.tv_sec;
+		difference.tv_nsec += 1000000000L;
+	}
+	*result = difference;
+	return 0;
+}
+
+/*
+ * Advance the overall fallback deadline by only the time actually spent in
+ * one bounded nanosleep slice. This preserves fractional progress on EINTR.
+ */
+static inline int
+pid1_signal_alarm_fallback_advance(
+	pid1_signal_alarm_fallback_state_t *state,
+	const struct timespec *requested,
+	const struct timespec *sleep_remaining)
+{
+	struct timespec elapsed, next_remaining;
+	int status;
+
+	if (!state) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	status = pid1_signal_timespec_subtract(requested, sleep_remaining,
+					       &elapsed);
+	if (status != 0)
+		return status;
+	status = pid1_signal_timespec_subtract(&state->remaining, &elapsed,
+					       &next_remaining);
+	if (status != 0)
+		return status;
+	state->remaining = next_remaining;
+	return 0;
+}
+
 static inline int
 pid1_signal_alarm_schedule_earliest_with_fallback_ops(
 	pid1_signal_alarm_fallback_state_t *fallback_state, unsigned int delay,

@@ -90,7 +90,7 @@ fallback_policy = body(policy, "pid1_signal_alarm_schedule_earliest_with_fallbac
 assert "pid1_signal_alarm_schedule_earliest_with_ops(" in fallback_policy
 assert "pid1_signal_alarm_fallback_record_failure(" in fallback_policy
 assert "alarm_fallback_state.remaining.tv_sec != 0" in init
-assert "nanosleep(&alarm_fallback_state.remaining" in init
+assert "nanosleep(&fallback_wait_request" in init
 assert "pid1_signal_alarm_fallback_update_remaining" in init
 assert "pid1_signal_alarm_fallback_clear(&alarm_fallback_state)" in init
 assert "sleep(1U)" in init  # Emergency recovery if nanosleep itself fails.
@@ -107,6 +107,47 @@ for marker in (
     assert marker in test, marker
 
 print("PID 1 alarm deadlines preserve exact nanosleep remainder across EINTR: PASS")
+
+fallback_wait = body(init, "init_main_loop(void)")
+fallback_wait_start = fallback_wait.index(
+    "if (alarm_fallback_state.remaining.tv_sec != 0"
+)
+fallback_wait_block = fallback_wait[fallback_wait_start:]
+restore_mask_at = fallback_wait_block.index(
+    "pid1_signal_alarm_fallback_wait_restore_mask("
+)
+pending_check_at = fallback_wait_block.index(
+    "if (!signal_state.usr1_pending &&"
+)
+slice_at = fallback_wait_block.index(
+    "pid1_signal_alarm_fallback_wait_slice("
+)
+sleep_at = fallback_wait_block.index("nanosleep(&fallback_wait_request")
+advance_at = fallback_wait_block.index(
+    "pid1_signal_alarm_fallback_advance("
+)
+reblock_at = fallback_wait_block.index(
+    "pid1_signal_alarm_fallback_wait_block_mask("
+)
+assert restore_mask_at < pending_check_at < slice_at < sleep_at < advance_at < reblock_at
+assert "wait_mask_ready = 0;" in fallback_wait_block[restore_mask_at:pending_check_at]
+assert "wait_mask_ready = 1;" in fallback_wait_block[reblock_at:]
+assert "signal_state.shutdown_pending" in fallback_wait_block[pending_check_at:sleep_at]
+assert "PID1_SIGNAL_ALARM_FALLBACK_POLL_SECONDS" in policy
+restore_policy = body(policy, "pid1_signal_alarm_fallback_wait_restore_mask(")
+reblock_policy = body(policy, "pid1_signal_alarm_fallback_wait_block_mask(")
+slice_policy = body(policy, "pid1_signal_alarm_fallback_wait_slice(")
+advance_policy = body(policy, "pid1_signal_alarm_fallback_advance(")
+assert "SIG_SETMASK" in restore_policy and "pid1_signal_update_mask" in restore_policy
+assert "SIG_BLOCK" in reblock_policy and "pid1_signal_update_mask" in reblock_policy
+assert "PID1_SIGNAL_ALARM_FALLBACK_POLL_SECONDS" in slice_policy
+assert "pid1_signal_timespec_subtract" in advance_policy
+for marker in (
+    "test_pid1_alarm_fallback_unblocks_and_reblocks_work_signals",
+    "test_pid1_alarm_fallback_deadline_advances_in_bounded_slices",
+    "SIGTERM", "SIGUSR1", "SIGALRM", "SIGCHLD",
+):
+    assert marker in test, marker
 
 sync_wait = body(init, "run_shell(int timeout, int nowait)")
 backoff = body(init, "init_sync_recovery_shell_wait_backoff(void)")

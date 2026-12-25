@@ -858,6 +858,169 @@ test_pid1_alarm_fallback_expiry_after_interruption(void)
 
 
 
+struct fake_pid1_alarm_fallback_mask {
+	int calls;
+	int fail_call;
+	int fail_errno;
+	int how[4];
+	sigset_t sets[4];
+	sigset_t current;
+};
+
+static struct fake_pid1_alarm_fallback_mask fake_alarm_fallback_mask;
+
+static int
+fake_pid1_alarm_fallback_mask_update(int how, const sigset_t *set,
+				     sigset_t *old_set)
+{
+	static const int tracked_signals[] = {
+		SIGHUP, SIGUSR1, SIGUSR2, SIGALRM, SIGCHLD,
+		SIGTERM, SIGQUIT, SIGPWR
+	};
+	size_t i;
+	int call_number = ++fake_alarm_fallback_mask.calls;
+
+	if (old_set)
+		*old_set = fake_alarm_fallback_mask.current;
+	if (call_number <= 4) {
+		fake_alarm_fallback_mask.how[call_number - 1] = how;
+		fake_alarm_fallback_mask.sets[call_number - 1] = *set;
+	}
+	if (fake_alarm_fallback_mask.fail_call == call_number) {
+		errno = fake_alarm_fallback_mask.fail_errno;
+		return -1;
+	}
+	if (!set) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (how == SIG_SETMASK) {
+		fake_alarm_fallback_mask.current = *set;
+		return 0;
+	}
+	if (how != SIG_BLOCK && how != SIG_UNBLOCK) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (i = 0; i < sizeof(tracked_signals) / sizeof(tracked_signals[0]); ++i) {
+		int member = sigismember(set, tracked_signals[i]);
+
+		if (member < 0)
+			return -1;
+		if (member == 1) {
+			if (how == SIG_BLOCK)
+				(void)sigaddset(&fake_alarm_fallback_mask.current,
+						tracked_signals[i]);
+			else
+				(void)sigdelset(&fake_alarm_fallback_mask.current,
+					tracked_signals[i]);
+		}
+	}
+	return 0;
+}
+
+static void
+test_pid1_alarm_fallback_unblocks_and_reblocks_work_signals(void)
+{
+	sigset_t original_mask, wait_mask;
+
+	memset(&fake_alarm_fallback_mask, 0,
+	       sizeof(fake_alarm_fallback_mask));
+	assert(sigemptyset(&original_mask) == 0);
+	assert(sigaddset(&original_mask, SIGUSR2) == 0);
+	assert(sigemptyset(&wait_mask) == 0);
+	assert(sigaddset(&wait_mask, SIGUSR1) == 0);
+	assert(sigaddset(&wait_mask, SIGALRM) == 0);
+	assert(sigaddset(&wait_mask, SIGCHLD) == 0);
+	assert(sigaddset(&wait_mask, SIGTERM) == 0);
+	assert(sigaddset(&wait_mask, SIGQUIT) == 0);
+	assert(sigaddset(&wait_mask, SIGPWR) == 0);
+	fake_alarm_fallback_mask.current = wait_mask;
+
+	/* If setup never captured a mask, the helpers leave the process untouched. */
+	assert(pid1_signal_alarm_fallback_wait_restore_mask(
+		       0, NULL, NULL) == 0);
+	assert(pid1_signal_alarm_fallback_wait_block_mask(
+		       0, NULL, NULL) == 0);
+	assert(fake_alarm_fallback_mask.calls == 0);
+
+	/* The original mask lets termination, notifications and reaping interrupt polling. */
+	assert(pid1_signal_alarm_fallback_wait_restore_mask(
+		       1, &original_mask, fake_pid1_alarm_fallback_mask_update) == 0);
+	assert(fake_alarm_fallback_mask.calls == 1);
+	assert(fake_alarm_fallback_mask.how[0] == SIG_SETMASK);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGTERM) == 0);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGQUIT) == 0);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGUSR1) == 0);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGALRM) == 0);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGCHLD) == 0);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGUSR2) == 1);
+
+	assert(pid1_signal_alarm_fallback_wait_block_mask(
+		       1, &wait_mask, fake_pid1_alarm_fallback_mask_update) == 0);
+	assert(fake_alarm_fallback_mask.calls == 2);
+	assert(fake_alarm_fallback_mask.how[1] == SIG_BLOCK);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGTERM) == 1);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGQUIT) == 1);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGUSR1) == 1);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGALRM) == 1);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGCHLD) == 1);
+
+	fake_alarm_fallback_mask.fail_call = 3;
+	fake_alarm_fallback_mask.fail_errno = EPERM;
+	errno = 0;
+	assert(pid1_signal_alarm_fallback_wait_restore_mask(
+		       1, &original_mask, fake_pid1_alarm_fallback_mask_update) == EPERM);
+	assert(errno == EPERM);
+}
+
+static void
+test_pid1_alarm_fallback_deadline_advances_in_bounded_slices(void)
+{
+	pid1_signal_alarm_fallback_state_t state = { { 5, 250000000L } };
+	struct timespec request, interrupted_remainder;
+
+	assert(PID1_SIGNAL_ALARM_FALLBACK_POLL_SECONDS == 1U);
+	assert(pid1_signal_alarm_fallback_wait_slice(&state, &request) == 0);
+	assert(request.tv_sec == 1 && request.tv_nsec == 0L);
+
+	/* 750ms elapsed from the one-second slice; 4.5s remain overall. */
+	interrupted_remainder.tv_sec = 0;
+	interrupted_remainder.tv_nsec = 250000000L;
+	assert(pid1_signal_alarm_fallback_advance(
+		       &state, &request, &interrupted_remainder) == 0);
+	assert(state.remaining.tv_sec == 4);
+	assert(state.remaining.tv_nsec == 500000000L);
+
+	/* A completed one-second slice advances the same absolute deadline. */
+	interrupted_remainder.tv_sec = 0;
+	interrupted_remainder.tv_nsec = 0L;
+	assert(pid1_signal_alarm_fallback_advance(
+		       &state, &request, &interrupted_remainder) == 0);
+	assert(state.remaining.tv_sec == 3);
+	assert(state.remaining.tv_nsec == 500000000L);
+
+	/* The final sub-second slice is not rounded up. */
+	state.remaining.tv_sec = 0;
+	state.remaining.tv_nsec = 750000000L;
+	assert(pid1_signal_alarm_fallback_wait_slice(&state, &request) == 0);
+	assert(request.tv_sec == 0 && request.tv_nsec == 750000000L);
+	interrupted_remainder.tv_sec = 0;
+	interrupted_remainder.tv_nsec = 250000000L;
+	assert(pid1_signal_alarm_fallback_advance(
+		       &state, &request, &interrupted_remainder) == 0);
+	assert(state.remaining.tv_sec == 0);
+	assert(state.remaining.tv_nsec == 250000000L);
+	interrupted_remainder.tv_nsec = 800000000L;
+	errno = 0;
+	assert(pid1_signal_alarm_fallback_advance(
+		       &state, &request, &interrupted_remainder) == EINVAL);
+	assert(errno == EINVAL);
+	assert(state.remaining.tv_nsec == 250000000L);
+}
+
+
+
 struct fake_pid1_sync_wait_sleep {
 	unsigned int calls;
 };
@@ -903,6 +1066,8 @@ main(void)
 	test_pid1_alarm_scheduler_failure_preserves_interrupted_remainder();
 	test_pid1_alarm_scheduler_fallback_is_armed_for_notification_retries();
 	test_pid1_alarm_fallback_expiry_after_interruption();
+	test_pid1_alarm_fallback_unblocks_and_reblocks_work_signals();
+	test_pid1_alarm_fallback_deadline_advances_in_bounded_slices();
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);
 	assert(test_pid1_signal_installation_reports_failures() == 0);
