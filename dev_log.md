@@ -1,3 +1,9 @@
+## 2026-12-25 — Keep the WAN6 rollback-only LAN snapshot in the source contract
+
+- The WAN6 integration checker initially asserted that the snapshot-aware SIT function contained no `wan6_read_nvram_copy_status()` call at all. Source review showed the function still needs one independent read of the previous `lan_addr6` value for rollback if the derived LAN address update fails; that value is not part of the WAN activation selector tuple.
+- Narrowed the assertion to forbid the mode-dependent activation keys (`ip6_6in4_remote`, `ip6_6to4_relay`, `wan0_6rd_size/relay`, and SIT MTU/TTL) from being read inside the tunnel body. The unrelated previous-LAN-address rollback read remains valid.
+- This is a source-checker correction only. The parent WAN6 commit's exact-head IPv6 workflow was queued at run `51827667879` when checked; its outcome must be recorded separately from this follow-up SHA. No local compiler was available.
+
 ## 2026-12-25 — Snapshot the complete WAN IPv6 activation configuration atomically
 
 - Base SHA: `ce2cacc643d705efc5f9e2d68fae8d21f48c505c`. `wan6_up()` read `ip6_service`, native DHCP/RA/privacy flags, per-unit addresses, SIT relays/6rd inputs, and SIT MTU/TTL through multiple reads or transactions. A concurrent configuration update could combine one service selector with dependent values from another generation.

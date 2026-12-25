@@ -145,8 +145,18 @@ assert "snapshot->sit_relay" in sit_impl
 assert "snapshot->sixrd_size4" in sit_impl
 assert "snapshot->sit_mtu" in sit_impl and "snapshot->sit_ttl" in sit_impl
 assert "wan6_read_sit_6rd_parameters(" not in sit_impl
-assert "wan6_read_nvram_copy_status(" not in sit_impl
 assert "wan6_read_nvram_int_status(" not in sit_impl
+# A separate LAN-address rollback snapshot remains a deliberate late read.
+# The activation-specific relay/timer keys must never be fetched in this body.
+for activation_key in (
+    "ip6_6in4_remote",
+    "ip6_6to4_relay",
+    "wan0_6rd_size",
+    "wan0_6rd_relay",
+    "ip6_sit_mtu",
+    "ip6_sit_ttl",
+):
+    assert activation_key not in sit_impl
 
 snapshot_reader = function_body(wan6_snapshot_policy, "wan6_startup_snapshot_read_with(")
 service_read = snapshot_reader.index('get_value(context, "ip6_service", &service_value)')
