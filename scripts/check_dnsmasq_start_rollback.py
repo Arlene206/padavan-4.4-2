@@ -232,7 +232,7 @@ assert "rc_user_config_copy_stream(fp, fp_user, forbid_list, is_param_forbidden)
 assert "if (fclose(fp_user) != 0 && status == 0)" in user_config_loader
 assert "return status;" in user_config_loader
 
-servers_writer = compact(body(SERVICES, "static int\nfill_dnsmasq_servers_status(int *changed)"))
+servers_writer = compact(body(SERVICES, "int\nfill_dnsmasq_servers_status(int *changed)"))
 servers_legacy_wrapper = compact(body(SERVICES, "int\nfill_dnsmasq_servers(void)"))
 assert "return fill_dnsmasq_servers_status(NULL);" in servers_legacy_wrapper
 overlay_load = servers_writer.index(

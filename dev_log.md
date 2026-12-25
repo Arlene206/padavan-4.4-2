@@ -1,3 +1,9 @@
+## 2026-12-25 — Correct DNSMasq status-helper declaration matcher
+
+- Exact-head run `51776062100` on `31b9171fe99de14d31853649031d4a537b481d80` again failed only in `Verify DNSMasq failed-start rollback and lock contract`, now at checker line 235. The production declaration is `int\nfill_dnsmasq_servers_status(int *changed)`, not `static int\n...`; previous repair had changed the wrapper selection but assumed the wrong storage class for the implementation.
+- Corrected the checker to match the actual non-static `int` definition. The same source read independently confirms `int\nfill_dnsmasq_servers(void)` for the compatibility wrapper. No production C source changed.
+- On `31b9171`, HTTPD `51776062114`, AI handoff `51776062113`, 802.1x `51776062155`, and all six triggered MiniUPnP workflows PASS; DNSMasq lifecycle `51776062100` is the sole failure. This follow-up's exact-head Actions are pending at publication; no full local checkout was available.
+
 ## 2026-12-25 19:12:48 — Align DNSMasq rollback checker with the split-DNS status helper
 
 - Exact-head DNSMasq lifecycle run `51775626907` on `98387b7626ed150cfa83d306987103e3eb204358` passed the preceding generated-file, GNU89, DNSMasq file, restart-policy and NVRAM-option checks, then failed only in `scripts/check_dnsmasq_start_rollback.py:236`. Its source matcher still extracted the compatibility `fill_dnsmasq_servers(void)` wrapper, so it could not find the overlay loader moved into `fill_dnsmasq_servers_status(int *changed)`.
