@@ -58,7 +58,7 @@ ppp_callback_parse_index(const char *value, const char *prefix,
  * unit 0, so validate the complete link namespace and map each valid link
  * back to that single logical WAN unit.
  */
-static int
+static inline int
 ppp_callback_parse_wan_link_unit(const char *value,
                                  unsigned int max_link_count,
                                  int *logical_unit_out)
