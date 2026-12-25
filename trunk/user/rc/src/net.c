@@ -796,7 +796,7 @@ static int
 start_udpxy_locked(char *wan_ifname)
 {
 	char port_text[16], validated_wan_ifname[16];
-	int port = 0, port_status, port_enabled, interface_status;
+	int port = 0, port_status, port_enabled, interface_status, listener_status;
 	int launch_status, scan_error = 0, saved_errno, launch_errno, marker_status;
 #if !defined (APP_MSD_LITE)
 	char udpxy_port[16], udpxy_clients[16], udpxy_renew_period[16];
@@ -833,6 +833,11 @@ start_udpxy_locked(char *wan_ifname)
 	}
 	if (!port_enabled)
 		return 0;
+
+	/* UDPXY defaults to IPv4_ALL unless an explicit listen address is supplied. */
+	listener_status = services_protected_listener_start_status("UDPXY");
+	if (listener_status != 0)
+		return listener_status;
 
 	/* Validate the caller's interface before inventory, config writes or launch. */
 	interface_status = wan_ifname_copy(validated_wan_ifname,
@@ -1223,6 +1228,7 @@ static int
 start_xupnpd_locked(char *wan_ifname)
 {
 	int i, xport = 0, xport_status, xport_enabled, has_daemon, launch_status;
+	int listener_status;
 	int config_status, saved_errno, sync_status, config_fd, scan_error, path_length;
 	int launch_errno, binary_status, binary_supported = 0;
 	unsigned int sync_interruptions = 0;
@@ -1262,6 +1268,11 @@ start_xupnpd_locked(char *wan_ifname)
 	}
 	if (!xport_enabled)
 		return 0;
+
+	/* Protect the XUPnPD HTTP listener with the shared firewall authorization. */
+	listener_status = services_protected_listener_start_status("XUPnPD");
+	if (listener_status != 0)
+		return listener_status;
 
 	if (!xupnpd_config_valid_interface(wan_ifname))
 		return EINVAL;

@@ -93,8 +93,9 @@ ifname_validation = startup_compact.index(
     "interface_status = wan_ifname_copy(validated_wan_ifname, sizeof(validated_wan_ifname), wan_ifname)"
 )
 disabled_gate = startup_compact.index("if (!port_enabled)")
+listener_gate = startup_compact.index('services_protected_listener_start_status("UDPXY")')
 process_scan = startup_compact.index("iptv_proxy_process_presence((void *)process_name, &scan_error)")
-assert disabled_gate < ifname_validation < process_scan
+assert disabled_gate < listener_gate < ifname_validation < process_scan
 assert "if (interface_status != 0)" in startup_compact
 assert "invalid WAN interface name" in startup
 assert "msd_lite_config_publish(src_conf, dst_conf, validated_wan_ifname, port)" in startup_compact

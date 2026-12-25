@@ -56,6 +56,11 @@ def function_body(text, signature):
 
 
 startup = function_body(source, "start_xupnpd_locked(char *wan_ifname)")
+startup_compact = "".join(startup.split())
+disabled_gate = startup_compact.index("if(!xport_enabled)")
+listener_gate = startup_compact.index('services_protected_listener_start_status("XUPnPD")')
+process_scan = startup_compact.index("xupnpd_process_presence(NULL,&scan_error)")
+assert disabled_gate < listener_gate < process_scan
 tempfile_open = function_body(header, "xupnpd_config_tempfile_open(")
 assert "xupnpd_config_ensure_directory(dir_dst, 0755)" in startup
 assert "xupnpd_config_directory_trusted_validate(dir_dst, geteuid())" in startup

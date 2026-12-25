@@ -620,6 +620,7 @@ void services_set_upnp_boot_start_allowed(int allow_upnp_start);
 void services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start);
 void services_set_protected_listeners_boot_policy(int mode_read_status, int is_ap_mode, int firewall_startup_status);
 int services_refresh_protected_listeners_runtime_policy(int mode_read_status, int is_ap_mode, int firewall_status);
+int services_protected_listener_start_status(const char *service_name);
 int stop_services(int stopall);
 int stop_services_lan_wan(void);
 int stop_misc(void);

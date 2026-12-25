@@ -1,3 +1,10 @@
+## 2026-12-25 — Gate wildcard IPTV HTTP listeners on verified firewall state
+
+- Security review found that `start_udpxy_locked()` launches UDPXY without an explicit listen address. UDPXY documents `-a` as the listen-address option and defaults it to `IPv4_ALL`, so an enabled proxy can bind a wildcard HTTP listener while router firewall startup is failed or unverified. XUPnPD also publishes an HTTP port without a matching protected-listener authorization check.
+- Routed both enabled launch paths through the shared `services_protected_listener_start_status()` gate before process inventory, storage/config mutations, or daemon launch. Disabled services remain no-ops; AP and verified router-mode behavior continue to be decided by the existing central firewall policy.
+- Added UDPXY/MSD Lite and (when built) XUPnPD to runtime listener revocation, so an unsuccessful runtime firewall refresh attempts to stop already-running IPTV listeners. Exported the shared gate in `rc.h` and extended the UDPXY, XUPnPD, and IPTV lifecycle source contracts to pin disabled → authorization → inventory ordering and revocation coverage.
+- Existing Process Lifecycle and Firewall Startup Stability workflow path filters already include the changed C sources, header, and regression checkers. Exact-head Actions validation is required after publication. The container has no working GitHub DNS/checkout, so no local compilation or regression PASS is claimed.
+
 ## 2026-12-25 — Update firewall notification checker for propagated listener teardown errors
 
 - Exact-head Firewall run `51800642806` and USB modem/WAN run `51800642736` on `76ba8dd20cfc8b2e4bb26bf77e74f223ee382450` passed the new listener policy test, the CLI firewall result contract, and the modem/WAN propagation checks. Both then failed on a second stale assertion in the shared checker: the FIREWALL notifier expected a bare runtime-refresh call, while the implementation now correctly nests it in `rc_notify_merge_action_result()` so containment failures are reported.

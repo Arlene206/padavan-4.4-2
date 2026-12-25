@@ -114,7 +114,7 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
  * RC notifications can start them again later. Enforce the same authorization
  * at each launch boundary, not only at the boot call site.
  */
-static int
+int
 services_protected_listener_start_status(const char *service_name)
 {
 	int status = firewall_startup_policy_protected_listener_start_status(
@@ -4661,6 +4661,10 @@ services_stop_protected_listeners_on_revoke(int allow_listeners)
 	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
 		stop_httpd,
 		stop_telnetd,
+		stop_udpxy,
+#if defined(APP_XUPNPD)
+		stop_xupnpd,
+#endif
 #if defined(APP_SSHD)
 		stop_sshd,
 #endif

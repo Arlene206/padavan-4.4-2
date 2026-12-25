@@ -124,6 +124,18 @@ for signature, internal in (
     assert gate in standalone_compact
     assert standalone_compact.index(gate) < standalone_compact.index(internal)
     assert "returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status" in standalone_compact
+# IPTV HTTP daemons use the common protected-listener firewall gate.
+assert "int services_protected_listener_start_status(const char *service_name);" in RC_H
+assert "static int\\nservices_protected_listener_start_status(" not in SERVICES
+gate_start = SERVICES.rindex("services_protected_listener_start_status(const char *service_name)")
+listener_gate = body(SERVICES[gate_start:], "services_protected_listener_start_status(")
+assert "firewall_startup_policy_protected_listener_start_status(" in listener_gate
+assert 'services_protected_listener_start_status("UDPXY")' in NET
+assert 'services_protected_listener_start_status("XUPnPD")' in NET
+revoke_start = SERVICES.rindex("services_stop_protected_listeners_on_revoke(int allow_listeners)")
+revoke = body(SERVICES[revoke_start:], "services_stop_protected_listeners_on_revoke(int allow_listeners)")
+assert "stop_udpxy" in revoke
+assert "#if defined(APP_XUPNPD)" in revoke and "stop_xupnpd" in revoke
 assert "int start_iptv_proxies(char *wan_ifname);" in RC_H
 assert "start_iptv_proxies(IFNAME_BR)" in SERVICES
 assert "start_udpxy(IFNAME_BR)" not in SERVICES
