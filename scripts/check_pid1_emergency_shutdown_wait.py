@@ -83,8 +83,12 @@ assert "alarm(INIT_MDEV_RETRY_DELAY_SECONDS)" not in init
 assert "alarm(5);" not in init
 
 fallback_scheduler = body(init, "init_schedule_alarm_earliest(unsigned int seconds)")
-assert "pid1_signal_alarm_fallback_record_failure" in fallback_scheduler
+assert "pid1_signal_alarm_schedule_earliest_with_fallback(" in fallback_scheduler
+assert "&alarm_fallback_state" in fallback_scheduler
 assert "bounded polling fallback" in fallback_scheduler
+fallback_policy = body(policy, "pid1_signal_alarm_schedule_earliest_with_fallback_ops(")
+assert "pid1_signal_alarm_schedule_earliest_with_ops(" in fallback_policy
+assert "pid1_signal_alarm_fallback_record_failure(" in fallback_policy
 assert "alarm_fallback_state.remaining.tv_sec != 0" in init
 assert "nanosleep(&alarm_fallback_state.remaining" in init
 assert "pid1_signal_alarm_fallback_update_remaining" in init
@@ -97,6 +101,8 @@ for marker in (
     "remaining.tv_nsec = 250000000L",
     "pid1_signal_alarm_fallback_update_remaining(&state, &remaining)",
     "pid1_signal_alarm_fallback_clear(NULL)",
+    "test_pid1_alarm_scheduler_fallback_is_armed_for_notification_retries",
+    "test_pid1_alarm_fallback_expiry_after_interruption",
 ):
     assert marker in test, marker
 

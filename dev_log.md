@@ -1,3 +1,8 @@
+## 2026-12-25 — Align PID 1 emergency checker with shared fallback scheduler
+
+- Exact-head PID 1 emergency shutdown run `51811897931` on `effa8ffbcab392be1ed84241cad5d02e0f7d6a7c` compiled and ran the PID 1 signal-policy regression successfully, then failed in the source checker because it still expected `init_schedule_alarm_earliest()` to call the fallback-recording helper directly. That responsibility was intentionally factored into the shared policy helper in the same change.
+- Updated the checker to follow the call chain: init wrapper → shared fallback scheduler → policy fallback recording. Also pinned the two new regressions for alarm scheduling failures and expired EINTR remainder. No production behavior changed; exact-head PID1 emergency and notification workflows must rerun.
+
 ## 2026-12-25 — Repair PID 1 fallback regression contract check
 
 - Exact-head PID 1 notification Actions run `51811897940` on `effa8ffbcab392be1ed84241cad5d02e0f7d6a7c` compiled and passed all C regression binaries, but its source-contract step failed at the new assertion requiring a C call with no whitespace between the function's opening parenthesis and its argument. The implementation correctly formats that call across two lines.
