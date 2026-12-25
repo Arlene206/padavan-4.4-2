@@ -4204,6 +4204,9 @@ start_wan(void)
 					i_pppoe = (wan_proto == IPV4_WAN_PROTO_PPPOE) ? 1 : 0;
 					nvram_status = get_wan_unit_value_int_status(
 						unit, "pppoe_man", &i_pppoe_man);
+					if (nvram_status == 0 && i_pppoe)
+						nvram_status = rc_wan_nvram_pppoe_manual_mode_status(
+							nvram_status, i_pppoe_man, &i_pppoe_man);
 					if (nvram_status != 0) {
 						wan_start_status = rc_first_service_start_status(
 							wan_start_status, nvram_status);
@@ -4337,9 +4340,6 @@ start_wan(void)
 			i_pppoe = (wan_proto == IPV4_WAN_PROTO_PPPOE) ? 1 : 0;
 			nvram_status = get_wan_unit_value_int_status(
 				unit, "pppoe_man", &i_pppoe_man);
-			if (nvram_status == 0 && i_pppoe)
-				nvram_status = rc_wan_nvram_pppoe_manual_mode_status(
-					nvram_status, i_pppoe_man, &i_pppoe_man);
 			if (nvram_status == 0 && i_pppoe)
 				nvram_status = rc_wan_nvram_pppoe_manual_mode_status(
 					nvram_status, i_pppoe_man, &i_pppoe_man);

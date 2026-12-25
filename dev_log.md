@@ -1,3 +1,8 @@
+## 2026-12-25 — Apply PPPoE mode validation to both WAN launch paths
+
+- Follow-up source inspection found the first insertion had matched the regular PPP branch twice instead of the more deeply indented USB modem RAS branch. The regular path contained a harmless duplicate validation call, while USB RAS still accepted unsupported `pppoe_man` values.
+- Moved one validation into the USB RAS branch and left exactly one validation in regular PPP. The existing source-contract checker already requires both sites, so the WAN route workflow will exercise this correction on the exact new SHA.
+
 ## 2026-12-25 — Expand PPPoE manual-mode checker to the complete failure branch
 
 - Exact-head WAN route regression run `51815051949` on `d28183aa3add19ea0370a20f01976090298bfcd7` compiled and ran the PPPoE policy regression successfully. Its existing WAN DNS checker failed because it inspected only the next fixed 600 characters after the PPPoE NVRAM read; the new validation call shifted the existing restore/continue statements beyond that arbitrary window.
