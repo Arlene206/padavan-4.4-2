@@ -6,7 +6,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`; default branch: `main`.
-- Main immediately before this checker-fix checkpoint: `62443ce53d18e2ae15983dcbf79deb636922d73f` (documentation-only descendant; product-source baseline remains `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b`).
+- Main immediately before this source/build-fix checkpoint: `a89d304b5c691e59005799d6fc32d0b488c40007`; production source baseline remains `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b` until this commit's forward-declaration fix is built on the target toolchain.
 - Protected backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update or force-push it.
 - This session created the following atomic commits on main: `3b39e8f991c86950845ebcc1772d82b342fc8d3d`, `03b0ad45bf270dece63cb45d128067321e36d4c7`, `df472da615b5abf8ef2f9aa91074bb3b4f6ef77d`, `d2fa178df32564a5dac9fcbec5df9d0b9f94c5e0`, `355605d80c1aa2198ec1ab79178627397b1163fd`, `0b364255830018454e4723dd13fc49b25b98c0c3`, `d4230f8d08f19370c09aae6eb8f13f63dca36e36`, `19f4deb29dde101601040e670a7b399c76927071`, `1e863b061faf15cbe45ba8019c42998399ca313b`, `67e57b36a73daab557ee95d1210ef64d8543a274`, `bab1394b07f518751e1943eb9679749e0beeb46b`, `5a57f22211073316c6ddf979681a38a9ba3518e5`, `ecf2caf1c5f6cb2a52f200c72b31aeeff3c99a04`, and `42329195f3e04f049987da5b564e0c3adcc8fa21`, `4103d762527d82d648ba0a5b9f5c464f05481749`, and `6586cb30309061fbfe68a2947b49c7a4113af2a8`.
 - Concurrent commits also landed on main, including wireless restart rollback source/contract work; always re-read main before the next write.
@@ -70,11 +70,11 @@ Latest production changes on main:
 - Regression coverage includes late-child/second-stop, pre-launch no-stop, sticky UNKNOWN, interrupted wait, and existing-role preflight outcomes. Both OpenVPN source-contract checkers enforce the new ordering.
 
 Exact-head CI snapshot for production SHA `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b`:
-- 61 push workflows: 58 PASS, 1 FAIL, 2 IN_PROGRESS at the last inspection.
-- Failed: VPN server lifecycle stability regression `51860876198`. All preceding compile/run policy steps passed; the final `scripts/check_vpn_server_lifecycle.py` step raised `NameError: name 'vpn_server' is not defined` at line 2241. The source buffer is loaded as `vpn`; this commit corrects that checker reference.
-- In progress at last inspection: XY-C1 Firmware Validation `51860876346` (Build XY-C1 running; TRX/artifact steps pending) and Wireless DBDC cross-build `51860876455`. USB storage hotplug `51860876334` subsequently completed PASS.
-- The current change is checker-only. Local full-checker execution is NOT RUN because the complete repository input tree is unavailable in this runtime. Exact-head Actions must execute the corrected checker.
-- L3 is NOT VERIFIED until Build, TRX verification and artifact upload pass on one production-source SHA; L4 physical-router validation remains NOT VERIFIED.
+- The original 61 push workflows completed: 58 PASS and 3 FAIL. The initial VPN server lifecycle failure was a Python checker `NameError` (fixed in checker-only commit `a89d304b5c691e59005799d6fc32d0b488c40007`).
+- XY-C1 Firmware Validation `51860876346`: FAIL at MIPS RC compile; TRX verification and artifact upload SKIPPED. First fatal error: `vpn_client.c:879`, undeclared `vpn_client_pppd_start_rollback_with_grace`.
+- Wireless DBDC cross-build `51860876455`: both MT7615 and MT7915 board builds FAIL at the same undeclared callback; TRX and artifact upload SKIPPED. Logs confirm a missing forward declaration before `start_vpn_client_locked()`, although the static callback definition appears later in `vpn_client.c`.
+- USB storage hotplug `51860876334`: PASS. Other 58 workflows PASS, including OpenVPN PID authority and client credential staging. The checker NameError and firmware compile issue are separate defects; this source commit fixes the latter and adds an ordering contract.
+- Local full checkout/MIPS build: NOT RUN. Exact-head CI for this commit must recompile XY-C1 and DBDC and execute the VPN client source contract. L3 remains NOT VERIFIED until Build, TRX and artifact all pass on one production SHA; L4 remains NOT VERIFIED.
 
 
 ## Exact-SHA verification
@@ -156,9 +156,9 @@ Exact-head CI snapshot for production SHA `e36f15f2ae02ddc0e863bbe50e1eff45bf663
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the `push` run for `VPN server lifecycle stability regression` whose `head_sha` exactly matches it. Require the corrected `scripts/check_vpn_server_lifecycle.py` step to PASS; if it fails, inspect the first causal failure and repair the actual checker/source contract without weakening the C regressions.
-2. Revisit XY-C1 run `51860876346` and DBDC run `51860876455` for production SHA `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b`. Record Build/TRX/artifact and both board results accurately; L3 applies only if the full firmware pipeline passes on that exact production SHA.
-3. Once the OpenVPN/VPN server checks are green, continue to a different remaining failed-start rollback path from the roadmap. Do not reopen completed DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage, Samba/nmbd or PPPD work.
+1. Fetch the exact `push` runs for the resulting `main` SHA. Require `VPN server lifecycle stability regression` and `VPN client detached pppd identity readiness` to PASS, including the new declaration-order source contract.
+2. Require fresh exact-head XY-C1 and DBDC cross-builds to compile `vpn_client.c`; inspect MT7615 and MT7915 independently, and require Build, TRX verification and artifact upload to PASS on the same production SHA before claiming L3.
+3. If a compiler or source-contract failure remains, repair the first causal issue without weakening existing PPP/OpenVPN cleanup tests. When VPN/build checks close, resume a distinct remaining P1 service-lifecycle or rollback defect from the roadmap; do not reopen completed DNSMasq, MiniUPnP, DNS Forwarder, Inadyn, FTP, storage, Samba/nmbd or PPPD work.
 4. L4 remains NOT VERIFIED until physical-router testing is recorded.
 
 

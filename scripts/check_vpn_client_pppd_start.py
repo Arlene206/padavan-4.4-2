@@ -97,7 +97,17 @@ rollback = body(vpn, "vpn_client_pppd_start_rollback(void *context")
 assert 'strcmp(pidfile, VPNC_PPP_LINK_PIDFILE)' in rollback
 assert "stop_vpn_client_ppp(0)" in rollback
 assert "kill_services_with_pidfiles" not in rollback
-assert "vpn_client_pppd_start_rollback" in start
+grace_prototype = (
+    "static int\\n"
+    "vpn_client_pppd_start_rollback_with_grace\\n"
+    "\\t(void *context);"
+)
+start_definition = vpn.index("static int\\nstart_vpn_client_locked(void)")
+assert grace_prototype in vpn[:start_definition], "grace rollback callback must be declared before startup uses it"
+assert vpn.index("vpn_client_pppd_start_rollback_with_grace,", start_definition) > start_definition
+grace_rollback = body(vpn, "vpn_client_pppd_start_rollback_with_grace(void *context")
+assert "detached_daemon_start_rollback_with_grace_ops(" in grace_rollback
+assert "vpn_client_pppd_start_rollback," in grace_rollback
 assert "pppd_rollback_status" in start
 assert "pppd startup rollback incomplete" in start
 

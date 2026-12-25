@@ -531,6 +531,9 @@ vpn_client_pppd_start_wait(unsigned int seconds, void *context)
 static int
 vpn_client_pppd_start_rollback
 	(void *context);
+static int
+vpn_client_pppd_start_rollback_with_grace
+	(void *context);
 
 static int
 vpn_client_pppd_start_replay_route_lease(void *context)

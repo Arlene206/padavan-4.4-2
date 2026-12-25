@@ -1,3 +1,9 @@
+## 2026-12-26 — Declare the VPN client PPP rollback-grace callback before use
+
+- Exact XY-C1 run `51860876346` failed its production MIPS build, and DBDC run `51860876455` failed both MT7615 and MT7915 board builds. The first fatal compiler diagnostic in both logs was `vpn_client.c:879:29: error: 'vpn_client_pppd_start_rollback_with_grace' undeclared`. The callback existed later in the same file (around line 977), but only the non-grace callback had a forward declaration before `start_vpn_client_locked()`.
+- Added the missing static forward declaration before the startup function and strengthened the already-invoked `scripts/check_vpn_client_pppd_start.py` contract to require that declaration before the callback's first use and verify that the later wrapper still uses the shared bounded detached-daemon rollback helper. No behavior or cleanup policy was changed.
+- The exact builds did not reach TRX verification or artifact upload; L3 remains NOT VERIFIED for `e36f15f`. This fix is included with the source contract, log and handoff in one atomic main commit (THIS COMMIT). Local MIPS build and full checkout test are NOT RUN in this runtime; exact-main XY-C1/DBDC Actions must recompile the changed C source.
+
 ## 2026-12-26 — Fix VPN server lifecycle checker NameError
 
 - Exact push SHA `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b` completed 58 of 61 workflows successfully; the VPN server lifecycle run `51860876198` failed only when its final source-contract script reached line 2241 and referenced undefined `vpn_server`. The file had already loaded `trunk/user/rc/src/vpn_server.c` into `vpn`.
