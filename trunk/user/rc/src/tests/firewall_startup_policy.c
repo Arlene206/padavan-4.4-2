@@ -97,19 +97,19 @@ test_upnp_boot_requires_verified_wan_and_firewall_prerequisites(void)
 }
 
 static void
-test_management_services_require_verified_router_firewall(void)
+test_protected_listeners_require_verified_router_firewall(void)
 {
 	/* Router management listeners can run while WAN is down if filtering is verified. */
-	assert(firewall_startup_policy_management_services_boot_allowed(0, 0));
-	assert(!firewall_startup_policy_management_services_boot_allowed(0, EIO));
-	assert(!firewall_startup_policy_management_services_boot_allowed(0, -1));
+	assert(firewall_startup_policy_protected_listeners_boot_allowed(0, 0));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed(0, EIO));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed(0, -1));
 
 	/* AP-mode management stays available without a router-side firewall. */
-	assert(firewall_startup_policy_management_services_boot_allowed(1, 0));
-	assert(firewall_startup_policy_management_services_boot_allowed(1, EIO));
+	assert(firewall_startup_policy_protected_listeners_boot_allowed(1, 0));
+	assert(firewall_startup_policy_protected_listeners_boot_allowed(1, EIO));
 
 	/* A clean startup result includes an explicitly configured-disabled firewall. */
-	assert(firewall_startup_policy_management_services_boot_allowed(0, 0));
+	assert(firewall_startup_policy_protected_listeners_boot_allowed(0, 0));
 }
 
 static void
@@ -147,7 +147,7 @@ main(void)
 	assert(!firewall_startup_policy_allows_wan(1, -1, 1, 0, 0, 0, 0, 0, 0));
 
 	test_upnp_boot_requires_verified_wan_and_firewall_prerequisites();
-	test_management_services_require_verified_router_firewall();
+	test_protected_listeners_require_verified_router_firewall();
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();

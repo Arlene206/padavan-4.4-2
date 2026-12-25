@@ -202,7 +202,7 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/firewall_startup_policy"
 
 
-      - name: Verify administrative listeners remain closed when router firewall is unverified
+      - name: Verify inbound listeners remain closed when router firewall is unverified
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -213,24 +213,38 @@ jobs:
           router = (root / "rc.c").read_text()
           header = (root / "rc.h").read_text()
 
-          assert "firewall_startup_policy_management_services_boot_allowed" in policy
-          assert "firewall_startup_policy_management_services_boot_allowed(" in router
-          assert "services_set_management_services_boot_start_allowed(" in router
-          assert "services_set_management_services_boot_start_allowed" in header
+          assert "firewall_startup_policy_protected_listeners_boot_allowed" in policy
+          assert "firewall_startup_policy_protected_listeners_boot_allowed(" in router
+          assert "services_set_protected_listeners_boot_start_allowed(" in router
+          assert "services_set_protected_listeners_boot_start_allowed" in header
 
           start = services.index("start_services_once(int is_ap_mode")
           stop = services.index("\nint\nstop_services", start)
           boot = services[start:stop]
-          gate = "if (management_services_boot_start_allowed)"
+          gate = "if (protected_listeners_boot_start_allowed)"
           assert gate in boot
-          for listener in ("start_httpd(0)", "start_telnetd()", "start_sshd()"):
+          for listener in (
+              "start_httpd(0)", "start_telnetd()", "start_sshd()",
+              "start_ttyd()", "start_aldriver()", "start_vlmcsd()", "start_iperf3()",
+          ):
               assert listener in boot
-          for stop_call in ("stop_httpd()", "stop_telnetd()", "stop_sshd()"):
+          for stop_call in (
+              "stop_httpd()", "stop_telnetd()", "stop_sshd()", "stop_ttyd()",
+              "stop_aldriver()", "stop_vlmcsd()", "stop_iperf3()",
+          ):
               assert stop_call in boot
-          assert "ttyd_start_status = start_ttyd();" in boot
-          assert "ttyd_start_status = stop_ttyd();" in boot
+          assert "if (protected_listeners_boot_start_allowed)" in boot
+          for macro, start_call, stop_call in (
+              ("APP_ALDRIVER", "start_aldriver()", "stop_aldriver()"),
+              ("APP_VLMCSD", "start_vlmcsd()", "stop_vlmcsd()"),
+              ("APP_IPERF3", "start_iperf3()", "stop_iperf3()"),
+          ):
+              section = boot[boot.index("#if defined(" + macro + ")"):]
+              section = section[:section.index("#endif")]
+              assert "if (protected_listeners_boot_start_allowed)" in section
+              assert start_call in section and stop_call in section
           assert boot.index(gate) < boot.index("start_httpd(0)")
-          print("Router admin listeners require verified firewall; AP-mode management remains available: PASS")
+          print("Router inbound listeners require verified firewall; AP-mode listeners remain available: PASS")
           PY
 
       - name: Compile and run switch bridge WAN-readiness regression

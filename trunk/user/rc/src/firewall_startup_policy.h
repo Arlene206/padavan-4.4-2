@@ -96,13 +96,13 @@ firewall_startup_policy_remote_service_boot_allowed(int is_ap_mode,
 }
 
 /*
- * HTTPD, telnetd, SSH and ttyd bind wildcard addresses and can be reached
- * from WAN when the router INPUT policy is missing or incomplete. They may
+ * Administrative and optional service listeners can bind wildcard addresses
+ * and be reached from WAN when the router INPUT policy is missing or incomplete. They may
  * still serve LAN clients when WAN is down, so only verified firewall state
  * is required in router mode. AP mode has no router-side WAN firewall.
  */
 static int
-firewall_startup_policy_management_services_boot_allowed(
+firewall_startup_policy_protected_listeners_boot_allowed(
 	int is_ap_mode, int firewall_startup_status)
 {
 	return is_ap_mode || firewall_startup_status == 0;

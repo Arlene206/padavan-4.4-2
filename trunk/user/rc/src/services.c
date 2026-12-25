@@ -60,12 +60,12 @@ static int upnp_boot_start_allowed = 1;
 /* Fail closed until PID 1 explicitly verifies the remote-service prerequisites. */
 static int vpn_server_boot_start_allowed;
 /* Wildcard-bound administrative listeners also require a verified router firewall. */
-static int management_services_boot_start_allowed;
+static int protected_listeners_boot_start_allowed;
 
 void
-services_set_management_services_boot_start_allowed(int allow_management_services)
+services_set_protected_listeners_boot_start_allowed(int allow_management_services)
 {
-	management_services_boot_start_allowed = allow_management_services != 0;
+	protected_listeners_boot_start_allowed = allow_management_services != 0;
 }
 
 void
@@ -4045,7 +4045,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		start_status = rc_first_service_start_status(
 			start_status, lan_readiness_error);
 	}
-	if (management_services_boot_start_allowed) {
+	if (protected_listeners_boot_start_allowed) {
 		start_status = rc_first_service_start_status(start_status, start_httpd(0));
 		start_status = rc_first_service_start_status(start_status, start_telnetd());
 #if defined(APP_SSHD)
@@ -4055,7 +4055,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		int management_stop_status;
 
 		logmessage(LOGNAME,
-			   "administrative listeners skipped: router firewall startup was not verified");
+			   "firewall-protected listeners skipped: router firewall startup was not verified");
 		management_stop_status = stop_httpd();
 		if (management_stop_status != 0)
 			logmessage(LOGNAME, "HTTPD stop after firewall startup rejection failed (status=%d)",
@@ -4220,10 +4220,17 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_ALDRIVER)
 	{
-		int aldriver_start_status = start_aldriver();
+		int aldriver_start_status;
 
+		if (protected_listeners_boot_start_allowed) {
+			aldriver_start_status = start_aldriver();
+		} else {
+			logmessage(LOGNAME,
+				   "AliyunDrive WebDAV startup skipped: router firewall startup was not verified");
+			aldriver_start_status = stop_aldriver();
+		}
 		if (aldriver_start_status != 0)
-			logmessage(LOGNAME, "AliyunDrive WebDAV boot startup failed (status=%d)",
+			logmessage(LOGNAME, "AliyunDrive WebDAV boot startup/containment failed (status=%d)",
 				   aldriver_start_status);
 		start_status = rc_first_service_start_status(
 			start_status, aldriver_start_status);
@@ -4249,7 +4256,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	{
 		int ttyd_start_status;
 
-		if (management_services_boot_start_allowed) {
+		if (protected_listeners_boot_start_allowed) {
 			ttyd_start_status = start_ttyd();
 		} else {
 			logmessage(LOGNAME,
@@ -4263,20 +4270,38 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_VLMCSD)
 	{
-		int vlmcsd_start_status = start_vlmcsd();
+		int vlmcsd_start_status;
+
+		if (protected_listeners_boot_start_allowed) {
+			vlmcsd_start_status = start_vlmcsd();
+		} else {
+			logmessage(LOGNAME,
+				   "vlmcsd startup skipped: router firewall startup was not verified");
+			vlmcsd_start_status = stop_vlmcsd();
+		}
 		if (vlmcsd_start_status != 0)
-			logmessage(LOGNAME, "vlmcsd boot startup failed (status=%d)",
+			logmessage(LOGNAME, "vlmcsd boot startup/containment failed (status=%d)",
 				   vlmcsd_start_status);
-		start_status = rc_first_service_start_status(start_status, vlmcsd_start_status);
+		start_status = rc_first_service_start_status(
+			start_status, vlmcsd_start_status);
 	}
 #endif
 #if defined(APP_IPERF3)
 	{
-		int iperf3_start_status = start_iperf3();
+		int iperf3_start_status;
+
+		if (protected_listeners_boot_start_allowed) {
+			iperf3_start_status = start_iperf3();
+		} else {
+			logmessage(LOGNAME,
+				   "iperf3 startup skipped: router firewall startup was not verified");
+			iperf3_start_status = stop_iperf3();
+		}
 		if (iperf3_start_status != 0)
-			logmessage(LOGNAME, "iperf3 boot startup failed (status=%d)",
+			logmessage(LOGNAME, "iperf3 boot startup/containment failed (status=%d)",
 				   iperf3_start_status);
-		start_status = rc_first_service_start_status(start_status, iperf3_start_status);
+		start_status = rc_first_service_start_status(
+			start_status, iperf3_start_status);
 	}
 #endif
 	if (lan_bound_services_start_allowed) {
