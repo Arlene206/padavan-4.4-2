@@ -3529,6 +3529,36 @@ miniupnpd_restart_preflight_locked(void)
 }
 
 static int
+miniupnpd_rollback_stop(void *context)
+{
+	(void)context;
+	return stop_upnp_locked();
+}
+
+static enum process_presence
+miniupnpd_rollback_scan(void *context, int *scan_error)
+{
+	(void)context;
+	return miniupnpd_process_presence(scan_error);
+}
+
+static int
+miniupnpd_rollback_wait(void *context, unsigned int seconds)
+{
+	int wait_errno;
+
+	(void)context;
+	if (service_wait_seconds(seconds) == 0)
+		return 0;
+	wait_errno = errno > 0 ? errno : EIO;
+	logmessage(LOGNAME,
+		   "MiniUPnP failed-start rollback grace wait failed (errno=%d)",
+		   wait_errno);
+	errno = wait_errno;
+	return -1;
+}
+
+static int
 start_upnp_locked(void)
 {
 	int ret, launch_status, start_status, start_errno, read_status;
@@ -3737,8 +3767,17 @@ start_upnp_locked(void)
 		 */
 		start_errno = errno > 0 ? errno :
 			(start_status > 0 ? start_status : EIO);
-		rollback_status = stop_upnp_locked();
-		rollback_presence = miniupnpd_process_presence(&rollback_scan_error);
+		/*
+		 * The launcher can leave a child that becomes visible after the first
+		 * stop/ABSENT sample. Keep the lifecycle lock across a bounded grace
+		 * window and require stable, complete ABSENT observations before the
+		 * failed-start caller is allowed to treat rollback as complete.
+		 */
+		(void)detached_daemon_start_rollback_with_grace_ops(
+			start_status, start_errno, miniupnpd_rollback_stop,
+			miniupnpd_rollback_scan, miniupnpd_rollback_wait,
+			NULL, 1U, 3U, &rollback_status, &rollback_presence,
+			&rollback_scan_error);
 		if (miniupnpd_failed_start_may_leave_daemon(rollback_presence)) {
 			logmessage(LOGNAME,
 				   "miniupnpd may remain active after failed start (start_status=%d, rollback_status=%d, state=%d, scan_error=%d)",
