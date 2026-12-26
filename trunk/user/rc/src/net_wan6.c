@@ -1714,18 +1714,33 @@ failed:
 				   cleanup_status, cleanup_error_errno);
 	}
 	if (tunnel_created) {
+		errno = 0;
 		cleanup_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");
+		cleanup_error_errno = cleanup_status != 0 ?
+			(cleanup_status > 0 ? cleanup_status :
+			 (errno > 0 ? errno : EIO)) : 0;
 		if (cleanup_status != 0)
-			logmessage("WAN IPv6", "failed to lower incomplete SIT tunnel (status=%d)",
-				   cleanup_status);
+			logmessage("WAN IPv6",
+				   "failed to lower incomplete SIT tunnel (status=%d, errno=%d)",
+				   cleanup_status, cleanup_error_errno);
+		errno = 0;
 		cleanup_status = clear_if_route6(IFNAME_SIT);
+		cleanup_error_errno = cleanup_status != 0 ?
+			(cleanup_status > 0 ? cleanup_status :
+			 (errno > 0 ? errno : EIO)) : 0;
 		if (cleanup_status != 0)
-			logmessage("WAN IPv6", "failed to clear incomplete SIT routes (status=%d)",
-				   cleanup_status);
+			logmessage("WAN IPv6",
+				   "failed to clear incomplete SIT routes (status=%d, errno=%d)",
+				   cleanup_status, cleanup_error_errno);
+		errno = 0;
 		cleanup_status = clear_if_addr6(IFNAME_SIT);
+		cleanup_error_errno = cleanup_status != 0 ?
+			(cleanup_status > 0 ? cleanup_status :
+			 (errno > 0 ? errno : EIO)) : 0;
 		if (cleanup_status != 0)
-			logmessage("WAN IPv6", "failed to clear incomplete SIT addresses (status=%d)",
-				   cleanup_status);
+			logmessage("WAN IPv6",
+				   "failed to clear incomplete SIT addresses (status=%d, errno=%d)",
+				   cleanup_status, cleanup_error_errno);
 	}
 	/*
 	 * ip tunnel add can fail after removing the previous interface, and can

@@ -504,3 +504,49 @@ assert (
     sit_stop < sit_stop_failure < sit_stop_capture < recovery_identity
     < recovery_identity_capture < recovery_identity_log < sit_stop_log
 )
+
+
+# Partial-tunnel link, route and address cleanup each preserve the callback
+# errno for diagnostics without changing the original startup failure errno.
+partial_link = sit_direct_compact.index(
+    'errno=0;cleanup_status=eval("ip","link","set","dev",IFNAME_SIT,"down");'
+)
+partial_link_capture = sit_direct_compact.index(
+    "cleanup_error_errno=cleanup_status!=0?(cleanup_status>0?cleanup_status:(errno>0?errno:EIO)):0;",
+    partial_link,
+)
+partial_link_log = sit_direct_compact.index(
+    'logmessage("WANIPv6","failedtolowerincompleteSITtunnel(status=%d,errno=%d)",cleanup_status,cleanup_error_errno);',
+    partial_link_capture,
+)
+partial_route = sit_direct_compact.index(
+    "errno=0;cleanup_status=clear_if_route6(IFNAME_SIT);", partial_link_log
+)
+partial_route_capture = sit_direct_compact.index(
+    "cleanup_error_errno=cleanup_status!=0?(cleanup_status>0?cleanup_status:(errno>0?errno:EIO)):0;",
+    partial_route,
+)
+partial_route_log = sit_direct_compact.index(
+    'logmessage("WANIPv6","failedtoclearincompleteSITroutes(status=%d,errno=%d)",cleanup_status,cleanup_error_errno);',
+    partial_route_capture,
+)
+partial_address = sit_direct_compact.index(
+    "errno=0;cleanup_status=clear_if_addr6(IFNAME_SIT);", partial_route_log
+)
+partial_address_capture = sit_direct_compact.index(
+    "cleanup_error_errno=cleanup_status!=0?(cleanup_status>0?cleanup_status:(errno>0?errno:EIO)):0;",
+    partial_address,
+)
+partial_address_log = sit_direct_compact.index(
+    'logmessage("WANIPv6","failedtoclearincompleteSITaddresses(status=%d,errno=%d)",cleanup_status,cleanup_error_errno);',
+    partial_address_capture,
+)
+primary_failure_errno_restore = sit_direct_compact.index(
+    "errno=failure_errno>0?failure_errno:EIO;", partial_address_log
+)
+assert (
+    partial_link < partial_link_capture < partial_link_log
+    < partial_route < partial_route_capture < partial_route_log
+    < partial_address < partial_address_capture < partial_address_log
+    < primary_failure_errno_restore
+)

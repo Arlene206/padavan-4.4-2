@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve errno in partial SIT tunnel cleanup
+
+- The SIT startup rollback now clears errno before each independent partial-tunnel link-down, IPv6-route clear and IPv6-address clear operation, captures each operation's positive status or negative-operation errno/EIO before logging, and continues all later cleanup.
+- Each secondary cleanup diagnostic now includes status and errno; the common failure exit still restores the original SIT startup failure errno.
+- Extended check_wan6_sit_identity_rollback.py with source-order checks for all three callbacks and the final primary-errno restoration. The existing WAN IPv6 native route rollback workflow executes this checker.
+- No local checker, C tests, firmware build, TRX validation or hardware test was performed; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Correct SIT rollback checker main() lookup
 
 - Corrected a double-escaped newline in the newest SIT route-cleanup regression loop so the checker resolves the C identity test's actual main() body and verifies all three test registrations.
