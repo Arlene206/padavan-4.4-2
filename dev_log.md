@@ -1,3 +1,9 @@
+## 2026-12-26 — Restore single-copy handoff after lock-test follow-up
+
+- The test-fixture correction commit `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072` was created with an unexpected duplicate of the first two handoff sections; this was detected by re-reading the committed file and counting headings.
+- Rebuilt `SESSION_HANDOFF.md` from the known-good single-copy file at parent `9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b`, then re-applied the current state, prior completed slices, active IAPP validation, and exact next actions using position-based section replacement. All eight top-level headings are verified unique.
+- This is a documentation repair only; no source or regression changes. Exact AI handoff validation on this new SHA is required.
+
 ## 2026-12-26 — Correct IAPP lifecycle lock test fixture scope and owner PID
 
 - Parent main SHA: e8400cf7a84ecfac58f30343f8a584c00b481756. Exact IAPP run `51869969724` failed because the world-writable-lock fixture directly called `iappd_lifecycle_lock_acquire()` before its function definitions were sourced.
