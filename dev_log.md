@@ -1,3 +1,7 @@
+## 2026-12-26 — Keep an earlier handshake failure primary when mask restoration also fails
+
+- Tightened the detached-exec multiple-failure path before CI completed: a parent read/exec-handshake error occurs before SIGCHLD-mask restoration. When both fail, the handshake error must remain the returned primary status; the mask restoration or rollback error is reported through `cleanup_status_out`. The initial implementation already preserved the handshake error when mask restoration succeeded, but the double-failure branch still returned the later mask error.
+- Updated the static integration contract to require the same first-error ordering in the mask-failure path. This is a narrow follow-up to `2a9fe87a440c35ea3ea40af2e26430ea82514292`; exact-SHA validation for both steps will be inspected, without claiming a completed run for the earlier SHA.
 ## 2026-12-26 — Preserve detached-worker startup errors and report failed rollback separately
 
 - Found a concrete cleanup-reporting defect in `rc_detached_exec_start_with_session_ops()`: after a successful exec but a parent handshake failure, a failed targeted SIGKILL replaced the primary handshake errno; after parent SIGCHLD-mask restoration failed, the helper attempted to kill the launched worker but discarded the stop result entirely, and also discarded failure of the emergency SIGCHLD unblock. The `start_detached_script()` caller could not report those secondary outcomes.

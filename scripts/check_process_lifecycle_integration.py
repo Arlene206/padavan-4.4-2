@@ -4554,6 +4554,10 @@ detached_mask_failure = detached_exec[
 assert "cleanup_status = rc_detached_exec_stop_unverified_child(" in detached_mask_failure
 assert "*cleanup_status_out = cleanup_status;" in detached_mask_failure
 assert "fallback_status = rc_detached_exec_fallback_restore_sigchld(" in detached_mask_failure
+assert "if (read_status != 0)" in detached_mask_failure
+assert "errno = read_status;" in detached_mask_failure
+assert "return read_status;" in detached_mask_failure
+assert "if (cleanup_status == 0)" in detached_mask_failure
 assert "signal_child(child, SIGKILL)" in detached_exec
 assert "sigprocmask(SIG_BLOCK, blocked_mask, original_mask)" in detached_exec
 assert "sigprocmask(SIG_SETMASK, original_mask, NULL)" in detached_exec

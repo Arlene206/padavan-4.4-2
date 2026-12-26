@@ -418,6 +418,15 @@ rc_detached_exec_start_with_session_ops_report_cleanup(
 			&original_mask, &blocked_mask);
 		if (cleanup_status == 0)
 			cleanup_status = fallback_status;
+		/* A handshake failure happened first and remains the primary error. */
+		if (read_status != 0) {
+			if (cleanup_status == 0)
+				cleanup_status = mask_status;
+			if (cleanup_status_out)
+				*cleanup_status_out = cleanup_status;
+			errno = read_status;
+			return read_status;
+		}
 		if (cleanup_status_out)
 			*cleanup_status_out = cleanup_status;
 		errno = mask_status;
