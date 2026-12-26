@@ -180,6 +180,7 @@ fd = body(netutils, "br_set_fd(")
 require("INT_MAX / 100" in fd and "return br_set_param_int(" in fd,
         "bridge forward-delay conversion must reject integer overflow")
 
+wan_start = body(wan, "start_wan(void)")
 wan_start_abort = body(wan, "wan_start_abort_with_error_state(int failure_status)")
 require("if (failure_status == 0)" in wan_start_abort and
         "failure_status = EIO;" in wan_start_abort and
@@ -209,7 +210,6 @@ require(wan_start.count("wan_start_abort_with_error_state(") == 6,
         "every pre-unit WAN startup abort must use the checked error-state publisher")
 print("WAN early startup error-state publication contract: PASS")
 
-wan_start = body(wan, "start_wan(void)")
 static_mtu_start = wan_start.index("if (wan_mtu >= 1300 && wan_mtu < 1500)")
 static_mtu_end = wan_start.index('set_wan_unit_error_status(unit, wan_err);',
                                 static_mtu_start)
