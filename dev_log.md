@@ -1,3 +1,13 @@
+## 2026-12-26 — Close WAN callback and iNIC contracts; XY-C1 L3 completed
+
+- Exact `a8b5d9a40a36e2c4b30343daeb7fe8a5579b42fa` Actions: WAN route #51960318175, HTTPD #51960318151, AI handoff #51960318185, MiniUPnP select #51960318184, M-SEARCH #51960318166, UDP #51960318191, NFQUEUE #51960318334, options #51960318402, network/lease #51960318223, 802.1x #51960318219 and workflow-size #51960318196 — SUCCESS.
+- Process inventory/lifecycle fail-closed #51960110031 on `a6519ada5b908e4906ce38310f39d1e198798b2a` — SUCCESS, closing the iNIC diagnostic contract correction.
+- XY-C1 Build, TRX verification and artifact upload all completed SUCCESS on production-source SHA `9bb7954149078c4619763e2985a92e8d507344bc` (run #51959493608). Artifact #17916881445 is `XY-C1-firmware-9bb7954149078c4619763e2985a92e8d507344bc`, 13,043,215 bytes. Only post-build ccache cleanup remained in progress at last poll. Descendant commits through a8 changed no firmware inputs; exact-a8 detector correctly skipped redundant Build/TRX/upload.
+- WAN callback product regression #51959493448/#51959493574 and WAN route source contract #51960318175 passed. The regular-file/foreign-symlink callback collision is closed. Physical-router L4 remains NOT VERIFIED.
+- Base `main` SHA: `a8b5d9a40a36e2c4b30343daeb7fe8a5579b42fa`. No local toolchain execution is claimed.
+
+---
+
 ## 2026-12-26 — Align WAN route workflow with managed deferred callback identity
 
 - The WAN route operation run #51959884422 on exact SHA `608b41f9dfc0803c52925e318ca83042f29c2b7e` passed the updated standalone checker, then failed at line 1395 in the workflow's embedded source contract. A duplicate assertion still required the old generic `check_if_file_exist_status(SCRIPT_UDHCPC_WAN,...)` call.
