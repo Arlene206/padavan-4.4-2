@@ -21,6 +21,18 @@ samba_failed_start_may_leave_daemon(enum process_presence state)
 	return state != PROCESS_PRESENCE_ABSENT;
 }
 
+/*
+ * A nonzero stop-command result is compensated only by a complete inventory
+ * proving that the old daemon is absent. Other states remain fail-closed.
+ */
+static int
+samba_stop_error_compensated_by_absence(int stop_status,
+					enum process_presence final_state)
+{
+	return stop_status != 0 && final_state == PROCESS_PRESENCE_ABSENT;
+}
+
+
 static int
 samba_daemon_wait_for_stable_presence(const char *daemon,
 				      unsigned int attempts,

@@ -854,6 +854,29 @@ jobs:
           assert 'process_inventory_scan("smbd", &smbd_snapshot)' in restart_nmbd
           assert restart_nmbd.index('process_inventory_scan("smbd", &smbd_snapshot)') < restart_nmbd.index("write_smb_conf() != 0")
           assert "samba_ex_require_absent" in restart_nmbd
+          assert restart_nmbd.count("command_status = stop_nmbd();") == 2
+          assert restart_nmbd.count(
+              "samba_stop_error_compensated_by_absence("
+          ) == 2
+          assert "if (stop_nmbd() != 0)" not in restart_nmbd
+          first_stop = restart_nmbd.index("command_status = stop_nmbd();")
+          first_absence_gate = restart_nmbd.index(
+              'samba_ex_require_absent("nmbd", "after stop and before restart")',
+              first_stop,
+          )
+          first_recovery_log = restart_nmbd.index(
+              "samba_stop_error_compensated_by_absence(",
+              first_absence_gate,
+          )
+          assert first_stop < first_absence_gate < first_recovery_log
+          wins_stop = restart_nmbd.index(
+              "command_status = stop_nmbd();", first_recovery_log
+          )
+          wins_absence_gate = restart_nmbd.index(
+              'samba_ex_require_absent("nmbd", "after stop and before WINS start")',
+              wins_stop,
+          )
+          assert wins_stop < wins_absence_gate
           assert "launched_new_daemon = 1;" in restart_nmbd
           assert "samba_rollback_failed_nmbd_start(failure_errno, \"restart\")" in restart_nmbd
           assert restart_nmbd.index("launched_new_daemon = 1;") < restart_nmbd.index('eval("/sbin/nmbd"')

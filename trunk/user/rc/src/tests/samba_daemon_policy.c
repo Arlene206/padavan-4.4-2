@@ -112,6 +112,18 @@ main(void)
 	test_eagain_exhaustion_returns_bounded_timeout();
 
 	assert(!samba_failed_start_may_leave_daemon(PROCESS_PRESENCE_ABSENT));
+	assert(samba_stop_error_compensated_by_absence(
+		-1, PROCESS_PRESENCE_ABSENT));
+	assert(samba_stop_error_compensated_by_absence(
+		EPERM, PROCESS_PRESENCE_ABSENT));
+	assert(!samba_stop_error_compensated_by_absence(
+		0, PROCESS_PRESENCE_ABSENT));
+	assert(!samba_stop_error_compensated_by_absence(
+		-1, PROCESS_PRESENCE_RUNNING));
+	assert(!samba_stop_error_compensated_by_absence(
+		EPERM, PROCESS_PRESENCE_UNKNOWN));
+	assert(!samba_stop_error_compensated_by_absence(
+		-1, (enum process_presence)9));
 	assert(samba_failed_start_may_leave_daemon(PROCESS_PRESENCE_RUNNING));
 	assert(samba_failed_start_may_leave_daemon(PROCESS_PRESENCE_UNKNOWN));
 	assert(samba_failed_start_may_leave_daemon((enum process_presence)9));

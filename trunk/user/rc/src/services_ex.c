@@ -3032,10 +3032,14 @@ restart_nmbd(void)
 			logmessage("Samba Server", "configuration publication failed; nmbd/smbd reload skipped");
 			goto out;
 		}
-		if (stop_nmbd() != 0)
-			goto out;
+		command_status = stop_nmbd();
 		if (samba_ex_require_absent("nmbd", "after stop and before restart") != 0)
 			goto out;
+		if (samba_stop_error_compensated_by_absence(
+			    command_status, PROCESS_PRESENCE_ABSENT))
+			logmessage("Samba Server",
+				   "nmbd stop command reported status=%d, but process inventory confirms absence; continuing restart",
+				   command_status);
 		errno = 0;
 		launched_new_daemon = 1;
 		command_status = eval("/sbin/nmbd", "-D", "-s", "/etc/smb.conf");
@@ -3071,10 +3075,14 @@ restart_nmbd(void)
 	}
 #endif
 
-	if (stop_nmbd() != 0)
-		goto out;
+	command_status = stop_nmbd();
 	if (samba_ex_require_absent("nmbd", "after stop and before WINS start") != 0)
 		goto out;
+	if (samba_stop_error_compensated_by_absence(
+		    command_status, PROCESS_PRESENCE_ABSENT))
+		logmessage("Samba Server",
+			   "nmbd stop command reported status=%d, but process inventory confirms absence; continuing restart",
+			   command_status);
 	result = start_wins();
 
 out:
