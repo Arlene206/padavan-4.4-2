@@ -709,6 +709,10 @@ jobs:
           assert "storage_service_restart_preflight_status(" in restart_smbd
           assert 'samba_require_daemon_absent("nmbd"' in restart_smbd
           assert 'samba_require_daemon_absent("wsdd2"' in restart_smbd
+          assert "stop_errno = errno;" in restart_smbd
+          assert "samba_stop_error_compensated_by_absence(" in restart_smbd
+          assert "fastpath_status = samba_fastpath_config_status(" in restart_smbd
+          assert "clean_smbd_trash();" in restart_smbd
           assert "pids(" not in restart_smbd
           assert "start_wins()" in restart_smbd
           assert restart_smbd.index("storage_has_mounted_devices") < restart_smbd.index("samba_status = run_samba()")
@@ -809,6 +813,9 @@ jobs:
           assert "nvram_match(" not in restart_smbd
           assert "if (mount_status > 0)" not in restart_smbd
           assert "samba_status = start_wins()" in restart_smbd
+          assert "samba_stop_error_compensated_by_absence(" in restart_smbd
+          assert "fastpath_status = samba_fastpath_config_status(" in restart_smbd
+          assert "clean_smbd_trash();" in restart_smbd
 
           stop_nmbd = function_body(services, "int\nstop_nmbd(void)")
           assert "status = kill_services(svcs, 3, 1)" in stop_nmbd

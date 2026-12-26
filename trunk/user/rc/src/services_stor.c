@@ -2905,7 +2905,8 @@ out:
 int restart_smbd(void)
 {
 	int storage_lock, samba_status = 0;
-	int stop_status, mount_status = 0, restart_status = -1;
+	int stop_status, stop_errno = 0, fastpath_status;
+	int mount_status = 0, restart_status = -1;
 	int samba_enabled, wins_enabled;
 	int mount_errno = 0, preflight_status;
 	enum samba_storage_restart_action restart_action;
@@ -2956,20 +2957,51 @@ int restart_smbd(void)
 	}
 
 	stop_status = stop_samba_locked(1);
-	if (stop_status != 0) {
-		logmessage("Samba Server", "restart aborted because existing daemons did not stop");
-		restart_status = stop_status;
+	stop_errno = errno;
+
+	/* A fresh inventory is authoritative even when the stop command errored. */
+	if (samba_require_daemon_absent("smbd", "after restart stop") != 0 ||
+	    samba_require_daemon_absent("nmbd", "after restart stop") != 0) {
+		if (stop_status != 0)
+			restart_status = stop_status;
 		goto out;
 	}
-
-	/* kill_services() success is not a substitute for complete procfs absence. */
-	if (samba_require_daemon_absent("smbd", "after restart stop") != 0 ||
-	    samba_require_daemon_absent("nmbd", "after restart stop") != 0)
-		goto out;
 #if defined (APP_SMBD36)
-	if (samba_require_daemon_absent("wsdd2", "after restart stop") != 0)
+	if (samba_require_daemon_absent("wsdd2", "after restart stop") != 0) {
+		if (stop_status != 0)
+			restart_status = stop_status;
 		goto out;
+	}
 #endif
+
+	/*
+	 * A bounded stop can report a compensated failure after all requested
+	 * daemons have exited. Match restart_nmbd(): only a complete ABSENT
+	 * inventory permits replacement, and stale SMB fastpath state must also
+	 * be cleared before any new listener is launched.
+	 */
+	if (stop_status != 0) {
+		if (!samba_stop_error_compensated_by_absence(
+			    stop_status, PROCESS_PRESENCE_ABSENT)) {
+			errno = stop_errno > 0 ? stop_errno : EIO;
+			restart_status = stop_status;
+			goto out;
+		}
+		fastpath_status = samba_fastpath_config_status(
+			fput_int("/proc/net/netfilter/nf_fp_smb", 0));
+		if (fastpath_status != 0) {
+			errno = fastpath_status;
+			logmessage("Samba Server",
+				   "restart aborted because SMB fastpath could not be cleared after compensated stop (status=%d)",
+				   fastpath_status);
+			restart_status = fastpath_status;
+			goto out;
+		}
+		clean_smbd_trash();
+		logmessage("Samba Server",
+			   "Samba stop command reported status=%d (errno=%d), but all daemon inventories confirm absence; continuing restart",
+			   stop_status, stop_errno);
+	}
 
 	restart_action = samba_storage_restart_action_for(samba_enabled,
 						  mount_status);

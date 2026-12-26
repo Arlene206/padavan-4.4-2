@@ -2991,6 +2991,13 @@ jobs:
           samba_stop = samba_restart.index("stop_status = stop_samba_locked(1)")
           samba_absent = samba_restart.index('samba_require_daemon_absent("smbd", "after restart stop")')
           samba_action = samba_restart.index("samba_storage_restart_action_for(samba_enabled,")
+          samba_stop_errno = samba_restart.index("stop_errno = errno;", samba_stop)
+          samba_recovery = samba_restart.index("samba_stop_error_compensated_by_absence(", samba_absent)
+          samba_fastpath_clear = samba_restart.index("fastpath_status = samba_fastpath_config_status(", samba_recovery)
+          samba_cleanup = samba_restart.index("clean_smbd_trash();", samba_fastpath_clear)
+          assert samba_stop < samba_stop_errno < samba_absent < samba_recovery < samba_fastpath_clear < samba_cleanup < samba_action < samba_unlock
+          assert "if (stop_status != 0)" in samba_restart
+          assert "samba_stop_error_compensated_by_absence(" in samba_restart
           samba_unlock = samba_restart.index("file_unlock(storage_lock);")
           assert samba_restart.index("storage_operation_lock_acquire(file_lock)") < samba_enable < samba_wins < samba_mount < samba_preflight < samba_stop
           assert samba_stop < samba_absent < samba_action < samba_unlock
@@ -3645,6 +3652,13 @@ jobs:
           samba_stop = samba_restart.index("stop_status = stop_samba_locked(1)")
           samba_absent = samba_restart.index('samba_require_daemon_absent("smbd", "after restart stop")')
           samba_action = samba_restart.index("samba_storage_restart_action_for(samba_enabled,")
+          samba_stop_errno = samba_restart.index("stop_errno = errno;", samba_stop)
+          samba_recovery = samba_restart.index("samba_stop_error_compensated_by_absence(", samba_absent)
+          samba_fastpath_clear = samba_restart.index("fastpath_status = samba_fastpath_config_status(", samba_recovery)
+          samba_cleanup = samba_restart.index("clean_smbd_trash();", samba_fastpath_clear)
+          assert samba_stop < samba_stop_errno < samba_absent < samba_recovery < samba_fastpath_clear < samba_cleanup < samba_action < samba_unlock
+          assert "if (stop_status != 0)" in samba_restart
+          assert "samba_stop_error_compensated_by_absence(" in samba_restart
           samba_unlock = samba_restart.index("file_unlock(storage_lock);")
           assert samba_restart.index("storage_operation_lock_acquire(file_lock)") < samba_enable < samba_wins < samba_mount < samba_preflight < samba_stop
           assert samba_stop < samba_absent < samba_action < samba_unlock
