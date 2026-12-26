@@ -64,6 +64,68 @@ cat > "$bin/ip" <<'STUB'
 #!/bin/sh
 printf 'ip %s\n' "$*" >> "$WG_TEST_EVENTS"
 case "$*" in
+	"-4 route show table "*)
+		table=$5
+		if [ "${WG_TEST_OCCUPIED_TABLE-}" = "$table" ] && [ -n "${WG_TEST_OCCUPIED_TABLE-}" ]; then
+			echo "198.51.100.0/24 dev eth0"
+		fi
+		if [ -f "$WG_TEST_ROUTE_TABLE" ] && [ "$(cat "$WG_TEST_ROUTE_TABLE")" = "$table" ]; then
+			echo "default dev wg0 scope link"
+		fi
+		exit 0
+		;;
+	"-4 route add default dev wg0 table "*)
+		status=${WG_TEST_IP_ROUTE_ADD_STATUS:-0}
+		[ "$status" -eq 0 ] || exit "$status"
+		printf '%s\n' "$8" > "$WG_TEST_ROUTE_TABLE"
+		exit 0
+		;;
+	"-4 route del default dev wg0 table "*)
+		status=${WG_TEST_IP_ROUTE_DEL_STATUS:-0}
+		[ "$status" -eq 0 ] || exit "$status"
+		[ -f "$WG_TEST_ROUTE_TABLE" ] && [ "$(cat "$WG_TEST_ROUTE_TABLE")" = "$8" ] || exit 1
+		rm -f "$WG_TEST_ROUTE_TABLE"
+		exit 0
+		;;
+	"-4 rule show")
+		if [ -f "$WG_TEST_ROUTE_RULE" ]; then
+			mark=$(cat "$WG_TEST_ROUTE_RULE")
+			pref=$((10000 + mark - 51820))
+			printf '%s: not from all fwmark 0xca6c lookup %s\n' "$pref" "$mark"
+		fi
+		if [ -f "$WG_TEST_SUPPRESS_RULE" ]; then
+			mark=$(cat "$WG_TEST_SUPPRESS_RULE")
+			pref=$((10000 + mark - 51820 + 1))
+			printf '%s: from all lookup main suppress_prefixlength 0\n' "$pref"
+		fi
+		exit 0
+		;;
+	"-4 rule add pref "*" not fwmark "*" table "*")
+		status=${WG_TEST_IP_RULE_ADD_STATUS:-0}
+		[ "$status" -eq 0 ] || exit "$status"
+		printf '%s\n' "$8" > "$WG_TEST_ROUTE_RULE"
+		exit 0
+		;;
+	"-4 rule add pref "*" table main suppress_prefixlength 0")
+		status=${WG_TEST_IP_SUPPRESS_ADD_STATUS:-0}
+		[ "$status" -eq 0 ] || exit "$status"
+		printf '%s\n' "$(cat "$WG_TEST_ROUTE_MARK")" > "$WG_TEST_SUPPRESS_RULE"
+		exit 0
+		;;
+	"-4 rule del pref "*)
+		status=${WG_TEST_IP_RULE_DEL_STATUS:-0}
+		[ "$status" -eq 0 ] || exit "$status"
+		pref=$5
+		if [ -f "$WG_TEST_ROUTE_RULE" ]; then
+			mark=$(cat "$WG_TEST_ROUTE_RULE")
+			[ "$pref" -ne $((10000 + mark - 51820)) ] || rm -f "$WG_TEST_ROUTE_RULE"
+		fi
+		if [ -f "$WG_TEST_SUPPRESS_RULE" ]; then
+			mark=$(cat "$WG_TEST_SUPPRESS_RULE")
+			[ "$pref" -ne $((10000 + mark - 51820 + 1)) ] || rm -f "$WG_TEST_SUPPRESS_RULE"
+		fi
+		exit 0
+		;;
 	"link show dev wg0")
 		if [ "${WG_TEST_IP_SHOW_STATUS+x}" = x ]; then
 			exit "$WG_TEST_IP_SHOW_STATUS"
@@ -102,7 +164,27 @@ STUB
 cat > "$bin/wg" <<'STUB'
 #!/bin/sh
 printf 'wg %s\n' "$*" >> "$WG_TEST_EVENTS"
-[ "$1" = set ] && [ "$2" = wg0 ] || exit 2
+[ "$2" = wg0 ] || exit 2
+if [ "$1" = show ]; then
+	case "$3" in
+		fwmark)
+			if [ -f "$WG_TEST_ROUTE_MARK" ]; then cat "$WG_TEST_ROUTE_MARK"; else echo off; fi
+			exit 0
+			;;
+		allowed-ips)
+			echo "test-peer 0.0.0.0/0"
+			exit 0
+			;;
+	 esac
+	exit 2
+fi
+[ "$1" = set ] || exit 2
+if [ "$3" = fwmark ]; then
+	status=${WG_TEST_WG_FWMARK_STATUS:-0}
+	[ "$status" -eq 0 ] || exit "$status"
+	printf '%s\n' "$4" > "$WG_TEST_ROUTE_MARK"
+	exit 0
+fi
 if [ "$3" = private-key ]; then
 	key_file=$4
 	[ -f "$key_file" ] || exit 91
@@ -172,6 +254,10 @@ chmod 755 "$bin/"*
 export PATH="$bin:$PATH:"
 export WG_TEST_INTERFACE="$tmp/interface"
 export WG_TEST_FIREWALL="$tmp/firewall"
+export WG_TEST_ROUTE_TABLE="$tmp/route-table"
+export WG_TEST_ROUTE_MARK="$tmp/route-mark"
+export WG_TEST_ROUTE_RULE="$tmp/route-rule"
+export WG_TEST_SUPPRESS_RULE="$tmp/suppress-rule"
 export WG_TEST_EVENTS="$tmp/events"
 export WG_TEST_KEY_PATH="$tmp/key-path"
 export WG_TEST_NVRAM_LOG="$tmp/nvram.log"
@@ -268,6 +354,13 @@ key_file=$(cat "$WG_TEST_KEY_PATH")
 [ ! -e "$key_file" ] || fail "private-key staging file was not removed"
 [ "$(grep -c '^ip link add dev wg0 type wireguard$' "$WG_TEST_EVENTS")" -eq 1 ] || fail "interface creation count mismatch"
 [ "$(grep -c '^iptables -t nat -A POSTROUTING -o wg0 -j MASQUERADE$' "$WG_TEST_EVENTS")" -eq 1 ] || fail "NAT rule append count mismatch"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "full-tunnel fwmark was not assigned"
+[ "$(cat "$WG_TEST_ROUTE_TABLE")" = 51820 ] || fail "default route was not installed in the fwmark table"
+[ "$(cat "$WG_TEST_ROUTE_RULE")" = 51820 ] || fail "not-fwmark policy rule was not installed"
+[ "$(cat "$WG_TEST_SUPPRESS_RULE")" = 51820 ] || fail "main-table default suppression rule was not installed"
+grep -F 'ip -4 route add default dev wg0 table 51820' "$WG_TEST_EVENTS" >/dev/null || fail "full-tunnel default route command missing"
+grep -F 'ip -4 rule add pref 10000 not fwmark 51820 table 51820' "$WG_TEST_EVENTS" >/dev/null || fail "endpoint-bypass policy rule command missing"
+grep -F 'ip -4 rule add pref 10001 table main suppress_prefixlength 0' "$WG_TEST_EVENTS" >/dev/null || fail "main default suppression rule command missing"
 
 # Repeated start updates the existing device without duplicating resources.
 : > "$WG_TEST_EVENTS"
@@ -275,6 +368,9 @@ if /bin/sh "$script" start; then status=0; else status=$?; fi
 assert_status 0 "$status"
 [ "$(grep -c '^ip link add dev wg0 type wireguard$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "duplicate interface creation"
 [ "$(grep -c '^iptables -t nat -A POSTROUTING -o wg0 -j MASQUERADE$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "duplicate NAT rule"
+
+[ "$(grep -c '^ip -4 route add default dev wg0 table 51820$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "repeated start duplicated default route"
+[ "$(grep -c '^ip -4 rule add pref ' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "repeated start duplicated policy rules"
 
 # A concurrent start cannot inspect configuration or mutate resources until
 # the existing lifecycle lock is available.
@@ -302,6 +398,19 @@ assert_status 0 "$status"
 [ "$(grep -c '^ip link add dev wg0 type wireguard$' "$WG_TEST_EVENTS")" -eq 1 ] || fail "restart did not recreate the interface exactly once"
 [ "$(cat "$WG_TEST_FIREWALL")" -eq 1 ] || fail "restart left duplicate NAT rules"
 
+# Route teardown failure keeps wg0 and NAT until the exact route deletion can
+# be retried successfully.
+if WG_TEST_IP_ROUTE_DEL_STATUS=45 /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 45 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "failed policy-route teardown deleted wg0"
+[ -f "$WG_TEST_FIREWALL" ] || fail "failed policy-route teardown removed NAT state"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "failed policy-route teardown cleared fwmark"
+[ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed policy-route teardown lost retry state"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "successful policy-route retry left wg0"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "successful policy-route retry did not clear fwmark"
+
 # Missing configuration fails before interface or private-key side effects.
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
 if WG_TEST_PEERIP= /bin/sh "$script" start; then status=0; else status=$?; fi
@@ -324,6 +433,17 @@ assert_status 29 "$status"
 [ ! -e "$WG_TEST_INTERFACE" ] || fail "link-up failure left interface behind"
 [ ! -e "$WG_TEST_FIREWALL" ] || fail "link-up failure left added NAT rule behind"
 assert_key_removed
+
+# A failure installing the second policy rule rolls back the default route,
+# both policy rules and fwmark before deleting this attempt's new interface.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE"
+if WG_TEST_IP_SUPPRESS_ADD_STATUS=53 /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 53 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "failed policy-route setup left a new interface"
+[ ! -e "$WG_TEST_ROUTE_TABLE" ] || fail "failed policy-route setup left a default route"
+[ ! -e "$WG_TEST_ROUTE_RULE" ] || fail "failed policy-route setup left its fwmark rule"
+[ ! -e "$WG_TEST_SUPPRESS_RULE" ] || fail "failed policy-route setup left its suppress rule"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "failed policy-route setup left a non-off fwmark"
 
 # Failed in-place updates must not delete a pre-existing interface.
 : > "$WG_TEST_INTERFACE"
@@ -395,4 +515,16 @@ assert_status 47 "$status"
 [ ! -e "$WG_TEST_INTERFACE" ] || fail "failed interface creation changed interface state"
 assert_key_removed
 
-echo "WireGuard checked NVRAM reads, startup, key confinement, rollback and stop regressions: PASS"
+# When the default route table is occupied, use the next table and derived
+# policy-rule priorities rather than replacing existing network state.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE"
+if WG_TEST_OCCUPIED_TABLE=51820 /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51821 ] || fail "route-table collision did not select next fwmark"
+[ "$(cat "$WG_TEST_ROUTE_TABLE")" = 51821 ] || fail "default route did not use replacement table"
+[ "$(cat "$WG_TEST_ROUTE_RULE")" = 51821 ] || fail "fwmark rule did not use replacement table"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "collision-case teardown did not clear fwmark"
+
+echo "WireGuard checked NVRAM, full-tunnel routing, key confinement, rollback and stop regressions: PASS"

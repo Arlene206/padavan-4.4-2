@@ -10,6 +10,10 @@ WG_FIREWALL_CHECK="-t nat -C POSTROUTING -o wg0 -j MASQUERADE"
 WG_FIREWALL_DELETE="-t nat -D POSTROUTING -o wg0 -j MASQUERADE"
 WG_LIFECYCLE_LOCK_WAIT_SECONDS=10
 WG_LIFECYCLE_LOCK_FILE=/tmp/.wireguard.lifecycle.lock
+WG_ROUTE_MARK_START=51820
+WG_ROUTE_MARK_END=59999
+WG_ROUTE_PREF_BASE=10000
+WG_ROUTE_STATE_OWNED=0
 
 log()
 {
@@ -241,8 +245,174 @@ create_private_key_file()
 	return 0
 }
 
+# The client advertises 0.0.0.0/0. Use a dedicated policy table so
+# marked WireGuard UDP endpoint packets still follow the physical WAN route.
+# Derive both rule preferences from the chosen fwmark for deterministic teardown.
+wg_route_read_mark()
+{
+	wg_route_value=$(wg show "$WG_IFACE" fwmark 2>/dev/null) || return $?
+	case "$wg_route_value" in
+		off) WG_ROUTE_MARK=off; return 0 ;;
+		0x[0-9a-fA-F]*) WG_ROUTE_MARK=$(printf '%d' "$wg_route_value") || return 1 ;;
+		''|*[!0-9]*) return 1 ;;
+		*) WG_ROUTE_MARK=$wg_route_value ;;
+	esac
+	case "$WG_ROUTE_MARK" in ''|*[!0-9]*) return 1 ;; esac
+	[ "$WG_ROUTE_MARK" -ge "$WG_ROUTE_MARK_START" ] &&
+		[ "$WG_ROUTE_MARK" -le "$WG_ROUTE_MARK_END" ]
+}
+
+wg_route_preferences()
+{
+	WG_ROUTE_PREF=$((WG_ROUTE_PREF_BASE + $1 - WG_ROUTE_MARK_START))
+	WG_ROUTE_SUPPRESS_PREF=$((WG_ROUTE_PREF + 1))
+}
+
+wg_route_table_available()
+{
+	wg_route_candidate=$1
+	wg_route_preferences "$wg_route_candidate"
+	wg_route_table=$(ip -4 route show table "$wg_route_candidate" 2>/dev/null) || return $?
+	[ -z "$wg_route_table" ] || return 1
+	wg_route_rules=$(ip -4 rule show 2>/dev/null) || return $?
+	wg_route_pattern="(^$WG_ROUTE_PREF:|^$WG_ROUTE_SUPPRESS_PREF:|lookup $wg_route_candidate([[:space:]]|$))"
+	if printf '%s\n' "$wg_route_rules" | grep -Eq "$wg_route_pattern"; then return 1; fi
+	return 0
+}
+
+wg_route_choose_mark()
+{
+	wg_route_candidate=$WG_ROUTE_MARK_START
+	while [ "$wg_route_candidate" -le "$WG_ROUTE_MARK_END" ]; do
+		if wg_route_table_available "$wg_route_candidate"; then
+			WG_ROUTE_MARK=$wg_route_candidate
+			return 0
+		fi
+		wg_route_candidate=$((wg_route_candidate + 1))
+	done
+	log "no unused WireGuard route table and policy-rule pair is available"
+	return 1
+}
+
+wg_route_is_installed()
+{
+	wg_route_preferences "$1"
+	wg_route_table=$(ip -4 route show table "$1" 2>/dev/null) || return $?
+	printf '%s\n' "$wg_route_table" | grep -Eq "^default .*dev $WG_IFACE([[:space:]]|$)" || return 1
+	wg_route_rules=$(ip -4 rule show 2>/dev/null) || return $?
+	wg_route_pattern="^$WG_ROUTE_PREF:.*not .*fwmark .*lookup $1([[:space:]]|$)"
+	printf '%s\n' "$wg_route_rules" | grep -Eq "$wg_route_pattern" || return 1
+	wg_route_pattern="^"$WG_ROUTE_SUPPRESS_PREF":.*lookup main suppress_prefixlength 0([[:space:]]|$)"
+	printf '%s\n' "$wg_route_rules" | grep -Eq "$wg_route_pattern"
+}
+
+wg_route_cleanup_mark()
+{
+	wg_route_cleanup_mark_value=$1
+	wg_route_preferences "$wg_route_cleanup_mark_value"
+	wg_route_cleanup_status=0
+	wg_route_rules=$(ip -4 rule show 2>/dev/null) || return $?
+	wg_route_table=$(ip -4 route show table "$wg_route_cleanup_mark_value" 2>/dev/null) || return $?
+
+	if printf '%s\n' "$wg_route_rules" | grep -Eq "^"$WG_ROUTE_PREF":"; then
+		if ip -4 rule del pref "$WG_ROUTE_PREF"; then :; else wg_route_cleanup_status=$?; fi
+	fi
+	if printf '%s\n' "$wg_route_rules" | grep -Eq "^"$WG_ROUTE_SUPPRESS_PREF":"; then
+		if ip -4 rule del pref "$WG_ROUTE_SUPPRESS_PREF"; then
+			:
+		else
+			wg_route_delete_status=$?
+			[ "$wg_route_cleanup_status" -ne 0 ] || wg_route_cleanup_status=$wg_route_delete_status
+		fi
+	fi
+	if printf '%s\n' "$wg_route_table" | grep -Eq "^default .*dev $WG_IFACE([[:space:]]|$)"; then
+		if ip -4 route del default dev "$WG_IFACE" table "$wg_route_cleanup_mark_value"; then
+			:
+		else
+			wg_route_delete_status=$?
+			[ "$wg_route_cleanup_status" -ne 0 ] || wg_route_cleanup_status=$wg_route_delete_status
+		fi
+	fi
+
+	if [ "$wg_route_cleanup_status" -eq 0 ]; then
+		if wg set "$WG_IFACE" fwmark off; then return 0; else wg_route_cleanup_status=$?; fi
+	fi
+	log "WireGuard route cleanup incomplete (status=$wg_route_cleanup_status); retaining fwmark"
+	return "$wg_route_cleanup_status"
+}
+
+wg_route_up()
+{
+	wg_route_allowed_ips=$(wg show "$WG_IFACE" allowed-ips 2>/dev/null) || return $?
+	case "$wg_route_allowed_ips" in
+		*"0.0.0.0/0"*) ;;
+		*) log "full-tunnel IPv4 AllowedIPs is missing"; return 1 ;;
+	esac
+	if wg_route_read_mark; then :; else
+		log "cannot inspect WireGuard routing fwmark"
+		return 1
+	fi
+	if [ "$WG_ROUTE_MARK" != off ]; then
+		if wg_route_is_installed "$WG_ROUTE_MARK"; then return 0; fi
+		log "existing WireGuard fwmark has incomplete policy routing; refusing to overwrite it"
+		return 1
+	fi
+
+	wg_route_choose_mark || return $?
+	WG_ROUTE_STATE_OWNED=1
+	if wg set "$WG_IFACE" fwmark "$WG_ROUTE_MARK"; then :; else
+		wg_route_start_status=$?
+		wg_route_cleanup_mark "$WG_ROUTE_MARK" || :
+		return "$wg_route_start_status"
+	fi
+	if ip -4 route add default dev "$WG_IFACE" table "$WG_ROUTE_MARK"; then :; else
+		wg_route_start_status=$?
+		wg_route_cleanup_mark "$WG_ROUTE_MARK" || :
+		return "$wg_route_start_status"
+	fi
+	wg_route_preferences "$WG_ROUTE_MARK"
+	if ip -4 rule add pref "$WG_ROUTE_PREF" not fwmark "$WG_ROUTE_MARK" table "$WG_ROUTE_MARK"; then :; else
+		wg_route_start_status=$?
+		wg_route_cleanup_mark "$WG_ROUTE_MARK" || :
+		return "$wg_route_start_status"
+	fi
+	if ip -4 rule add pref "$WG_ROUTE_SUPPRESS_PREF" table main suppress_prefixlength 0; then :; else
+		wg_route_start_status=$?
+		wg_route_cleanup_mark "$WG_ROUTE_MARK" || :
+		return "$wg_route_start_status"
+	fi
+	WG_ROUTE_STATE_OWNED=0
+	return 0
+}
+
+wg_route_down()
+{
+	if wg_route_read_mark; then :; else
+		log "cannot inspect WireGuard routing fwmark during stop"
+		return 1
+	fi
+	[ "$WG_ROUTE_MARK" != off ] || return 0
+	if wg_route_cleanup_mark "$WG_ROUTE_MARK"; then
+		WG_ROUTE_STATE_OWNED=0
+		return 0
+	else
+		wg_route_stop_status=$?
+		return "$wg_route_stop_status"
+	fi
+}
+
 rollback_start()
 {
+	if [ "$WG_ROUTE_STATE_OWNED" -eq 1 ]; then
+		if wg_route_down; then
+			WG_ROUTE_STATE_OWNED=0
+		else
+			rollback_status=$?
+			log "failed to roll back WireGuard policy routing (status=$rollback_status); keeping the interface"
+			return "$rollback_status"
+		fi
+	fi
+
 	if [ "$WG_FIREWALL_ADDED" -eq 1 ]; then
 		if iptables -t nat -D POSTROUTING -o wg0 -j MASQUERADE; then
 			WG_FIREWALL_ADDED=0
@@ -283,8 +453,9 @@ start_wg()
 	firewall_status=0
 	WG_INTERFACE_CREATED=0
 	WG_FIREWALL_ADDED=0
+	WG_ROUTE_STATE_OWNED=0
 
-	require_commands nvram ip wg iptables chmod rm mkdir rmdir || return $?
+	require_commands nvram ip wg iptables grep chmod rm mkdir rmdir || return $?
 
 	if localip=$(required_setting wireguard_localip); then
 		:
@@ -402,11 +573,18 @@ start_wg()
 	fi
 
 	if ip link set dev "$WG_IFACE" up; then
-		log "WireGuard interface is running"
-		return 0
+		:
 	else
 		start_status=$?
 		fail_start "$start_status" "cannot bring interface up"
+		return $?
+	fi
+	if wg_route_up; then
+		log "WireGuard interface and full-tunnel routes are running"
+		return 0
+	else
+		start_status=$?
+		fail_start "$start_status" "cannot install full-tunnel policy routes"
 		return $?
 	fi
 }
@@ -469,7 +647,18 @@ stop_wg()
 	stop_status=0
 	interface_status=0
 	firewall_status=0
-	require_commands ip iptables || return $?
+	require_commands ip wg iptables grep || return $?
+
+	if ip link show dev "$WG_IFACE" >/dev/null 2>&1; then
+		if wg_route_down; then :; else
+			stop_status=$?
+			log "refusing to remove WireGuard interface while policy-route cleanup is incomplete (status=$stop_status)"
+			return "$stop_status"
+		fi
+	else
+		interface_status=$?
+		[ "$interface_status" -eq 1 ] || return "$interface_status"
+	fi
 
 	if remove_firewall_rules; then
 		:
