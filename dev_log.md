@@ -1,3 +1,9 @@
+## 2026-12-26 — Align final IPv6 teardown checker call forms
+
+- Exact-head IPv6 service-type run `52020032321` on `963ecc74f79031019ca28cbd1d5c07ab3e5b2171` passed its earlier source contracts, then raised ValueError at `check_ipv6_service_type_status.py:1013`. The checker concatenated `errno=0;` directly with the function name, but `wan6_down()` assigns the result to `presence_status` between those tokens: `errno=0; presence_status=wan6_interface_presence_read(...)`. Updated both previous-interface and SIT-interface assertions to match the real assignment and still enforce errno reset before the call, failure capture, diagnostic, errno restoration and return.
+- Exact-head AI documentation run `52020032405` on the same SHA failed because SESSION_HANDOFF.md used “document changes are conditional” instead of the validator's required exact sentence “The checkpoint is mandatory; a document edit is conditional.” The handoff now carries the exact mandatory checkpoint wording.
+- These changes are a CI checker correction and required handoff repair; no production source changed. No local checker/C test was executed. THIS COMMIT.
+
 ## 2026-12-26 — Correct LAN RADV errno-order checker
 
 - Exact-head IPv6 service-type run `52019877929` on `44e6c8f913abacbbcbc9701ad7ea57dc62d0a76d` passed all compiled C regressions, including WAN IPv6 teardown, startup snapshot and DHCPv6 callback snapshot. Its source checker then raised ValueError at line 828 because it searched for `errno = status;` starting after the diagnostic log, despite current `is_lan_radv_on()` correctly assigning errno before logging and restoring it afterward.

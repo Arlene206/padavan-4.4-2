@@ -1006,11 +1006,11 @@ for call, diagnostic in (
     ret_at = down_compact.index("returnstatus;", restore_at)
     assert call_at < fail_at < capture_at < log_at < restore_at < ret_at
 
-for needle, diagnostic in (
-    ("wan6_interface_presence_read(previous_ifname,&previous_if_exists)", 'logmessage("WANIPv6","cannotdeterminewhetherpreviousIPv6interface%sstillexists(status=%d);retainingruntimeidentity",previous_ifname,presence_status);'),
-    ("wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)", 'logmessage("WANIPv6","cannotdetermineSITinterfacepresenceduringteardown(status=%d);retainingruntimeidentity",presence_status);'),
+for call, diagnostic in (
+    ("presence_status=wan6_interface_presence_read(previous_ifname,&previous_if_exists)", 'logmessage("WANIPv6","cannotdeterminewhetherpreviousIPv6interface%sstillexists(status=%d);retainingruntimeidentity",previous_ifname,presence_status);'),
+    ("presence_status=wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)", 'logmessage("WANIPv6","cannotdetermineSITinterfacepresenceduringteardown(status=%d);retainingruntimeidentity",presence_status);'),
 ):
-    call_at = down_compact.index("errno=0;" + needle)
+    call_at = down_compact.index("errno=0;" + call)
     fail_at = down_compact.index("if(presence_status!=0){", call_at)
     capture_at = down_compact.index(
         "failure_errno=presence_status>0?presence_status:(errno>0?errno:EIO);",
