@@ -541,6 +541,38 @@ optware_lifecycle_validate_opt_path()
 }
 
 
+# Revalidate the complete path from the mounted /opt root immediately before
+# executing removable-media service hooks. Mount-time validation alone is not
+# sufficient: /opt/etc or /opt/etc/init.d may have been replaced afterwards.
+optware_lifecycle_run_services_checked()
+{
+	local _optware_checked_root _optware_checked_path _optware_checked_action
+
+	[ "$#" -eq 3 ] || return 2
+	_optware_checked_root=$1
+	_optware_checked_path=$2
+	_optware_checked_action=$3
+
+	if ! optware_lifecycle_validate_opt_path \
+		"$_optware_checked_root" "$_optware_checked_path" directory; then
+		logger -t "optware" "refusing service hooks through an unsafe path: $_optware_checked_path" || :
+		return 1
+	fi
+	if [ ! -d "$_optware_checked_path" ] ||
+	   [ ! -r "$_optware_checked_path" ] ||
+	   [ ! -x "$_optware_checked_path" ]; then
+		logger -t "optware" "service hook directory is unavailable: $_optware_checked_path" || :
+		return 1
+	fi
+
+	case "$_optware_checked_action" in
+		start) optware_lifecycle_start_services "$_optware_checked_path" ;;
+		stop) optware_lifecycle_stop_services "$_optware_checked_path" ;;
+		*) return 2 ;;
+	esac
+}
+
+
 # Remove a staged default hook and its private sibling directory.
 _optware_lifecycle_remove_default_stage()
 {

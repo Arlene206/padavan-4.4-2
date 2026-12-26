@@ -5,7 +5,7 @@ Continue on live `main` as the same autonomous developer. Recover repository sta
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized development branch: `main`.
-- Current `main` HEAD: `639a211686258dcda136f854ac3f604c687ef10a`. The WireGuard connmark ownership fix is commit `639a211686258dcda136f854ac3f604c687ef10a`, parent `f191082e506b88de4b5911af5691c123e22ae6f3`.
+- Current `main` HEAD at the previous checkpoint: `639a211686258dcda136f854ac3f604c687ef10a`; it has since advanced through docs checkpoint `4e2a1de4ce2fe1e851d608e2a7eb33d1fe554f8f`, Optware revoke-worker cleanup `3393cca549a53b28982dad4bbbbe0a55adcdd4b9`, and its syntax correction `bbcb2ce0439eee05f87eb8007a6da9c78b325f93`. The WireGuard connmark ownership fix is commit `639a211686258dcda136f854ac3f604c687ef10a`, parent `f191082e506b88de4b5911af5691c123e22ae6f3`.
 - That commit updates `trunk/user/wireguard/wireguard.sh`, `trunk/user/wireguard/tests/wireguard_lifecycle.sh`, and the top validation record in `dev_log.md`.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, recreate, delete, rename or develop from it.
 - Other legacy `work/*` refs exist; do not use them. All code, tests, commits and validation remain on `main` only.
@@ -56,3 +56,20 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Before context exhaustion
 
 Finish the current safe atomic slice before handing off. Record exact commit SHA, test evidence and run IDs/head SHAs. Keep pending, failed and unverified checks explicit. Preserve the frozen backup and main-only development rule.
+
+
+## Active implementation — Optware service-hook path ancestry
+
+The next source slice hardens privileged Optware hook execution. Mount-time path checks alone did not protect later calls: `opt-revoke.sh` checked only the leaf `/opt/etc/init.d`, while `opt-umount.sh` relied on the original mount-time validation. A replaced `/opt/etc` symlink could redirect root-run stop hooks outside the mounted Optware tree.
+
+The source commit based on `bbcb2ce0439eee05f87eb8007a6da9c78b325f93` adds `optware_lifecycle_run_services_checked()`, which validates each existing component below the real `/opt` root and checks that the final directory remains readable/searchable before invoking hooks. All four relevant callers use it:
+- `trunk/user/optware/opt-mount.sh` — MTD startup.
+- `trunk/user/optware/opt-start.sh` — removable startup.
+- `trunk/user/optware/opt-umount.sh` — safe removal.
+- `trunk/user/optware/opt-revoke.sh` — firewall-revoke teardown.
+
+The BusyBox lifecycle regression places an executable start/stop hook behind a symlinked `etc` ancestor and asserts neither action executes it. The Storage Hotplug workflow source contract checks all callers. Exact-head Actions are pending until this source commit is pushed; no local shell or firmware result is claimed.
+
+## Next action
+
+Poll Storage Hotplug Stability and its BusyBox Optware lifecycle regression on the exact source commit SHA. Inspect failure logs and fix reproducible failures. On PASS, resume an independent P1 WAN/wireless/router-state caller-backed defect; do not repeat this path-ancestry fix or completed Optware/PID-file audits. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain untouched.

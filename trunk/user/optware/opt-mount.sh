@@ -411,8 +411,9 @@ logger -t "${self_name}" "call /opt/etc/init.d"
 # extend path to /opt
 export PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
+# Revalidate every mounted-tree component immediately before user hooks run.
 # Use the same supervised, rollback-capable startup contract as opt-start.sh.
-if ! optware_lifecycle_start_services /opt/etc/init.d; then
+if ! optware_lifecycle_run_services_checked /opt /opt/etc/init.d start; then
 	logger -t "${self_name}" "MTD Optware service startup failed; retaining /opt because hook rollback may be incomplete"
 	optware_release_lifecycle_lock
 	exit 1

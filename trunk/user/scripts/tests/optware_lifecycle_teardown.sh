@@ -294,6 +294,33 @@ if ! optware_lifecycle_stop_services "$tmpdir/services-empty"; then
 	exit 1
 fi
 
+# A valid-looking init.d leaf is unsafe when an ancestor redirects the path
+# outside the mounted tree. Reject it before either start or stop hooks execute.
+checked_root="$tmpdir/checked-opt"
+checked_outside="$tmpdir/checked-outside"
+checked_log="$tmpdir/checked-service.log"
+mkdir -p "$checked_root" "$checked_outside/init.d"
+ln -s "$checked_outside" "$checked_root/etc"
+write_mock "$checked_outside/init.d/S01-escaped" <<'MOCK'
+printf 'escaped hook ran\n' >> "$SERVICE_LOG"
+exit 0
+MOCK
+SERVICE_LOG="$checked_log"
+export SERVICE_LOG
+: > "$SERVICE_LOG"
+for checked_action in start stop; do
+	if optware_lifecycle_run_services_checked \
+		"$checked_root" "$checked_root/etc/init.d" "$checked_action"; then
+		echo "Optware service runner accepted a symlinked ancestor for $checked_action" >&2
+		exit 1
+	fi
+done
+[ ! -s "$SERVICE_LOG" ] || {
+	echo "Optware service runner executed a hook outside the mounted tree" >&2
+	exit 1
+}
+echo "Optware checked service runner rejects symlinked ancestors before hooks: PASS"
+
 # The teardown caller must keep host links intact until its unmount has
 # succeeded. Exercise the extracted restoration helper with isolated paths.
 opt_umount="$script_dir/../../optware/opt-umount.sh"

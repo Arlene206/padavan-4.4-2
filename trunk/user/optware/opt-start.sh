@@ -34,8 +34,9 @@ logger -t "${self_name}" "call /opt/etc/init.d"
 # extend path to /opt
 export PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
+# Revalidate all /opt ancestors because removable media can change after mount.
 # Start services in order and undo partial startup if any hook fails.
-if ! optware_lifecycle_start_services /opt/etc/init.d; then
+if ! optware_lifecycle_run_services_checked /opt /opt/etc/init.d start; then
 	logger -t "${self_name}" "Optware service startup failed; see hook and rollback errors"
 	optware_lifecycle_lock_release
 	exit 1

@@ -35,18 +35,13 @@ case "$optware_mount_state" in
   exit 1
   ;;
 esac
-if [ -L /opt/etc/init.d ] || [ ! -d /opt/etc/init.d ] || [ ! -r /opt/etc/init.d ] || [ ! -x /opt/etc/init.d ]; then
- logger -t "$self_name" "cannot verify Optware init.d directory"
- optware_revoke_release_lock
- exit 1
-fi
 export PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
-if optware_lifecycle_stop_services /opt/etc/init.d; then
+if optware_lifecycle_run_services_checked /opt /opt/etc/init.d stop; then
  if ! optware_revoke_release_lock; then
   exit 1
  fi
  exit 0
 fi
-logger -t "$self_name" "one or more Optware stop hooks failed; /opt remains mounted"
+logger -t "$self_name" "Optware init.d path validation or one or more stop hooks failed; /opt remains mounted"
 optware_revoke_release_lock || :
 exit 1

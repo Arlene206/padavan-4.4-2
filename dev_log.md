@@ -1,3 +1,12 @@
+## 2026-12-26 — Revalidate Optware service-hook path ancestry before execution
+
+- Found a privileged path-redirection gap: the firewall-revoke path checked only whether the final `/opt/etc/init.d` component was a symlink, and safe-removal relied on mount-time validation. Replacing an ancestor such as `/opt/etc` after mount could redirect root-run stop hooks outside the mounted Optware tree.
+- Added `optware_lifecycle_run_services_checked()` to validate every existing path component below the verified `/opt` root and require a readable/searchable real directory immediately before dispatch. Applied it to removable startup, MTD startup, safe removal and firewall-revoke stop.
+- Added a functional shell regression that plants an executable hook behind a symlinked `etc` ancestor and proves both start and stop dispatch fail before the outside hook executes. Updated the Storage Hotplug source contract for all four callsites.
+- Base `main` SHA: `bbcb2ce0439eee05f87eb8007a6da9c78b325f93`. No local shell/BusyBox execution is claimed; exact-head Storage Hotplug Actions provide runtime evidence. Firmware L3 and physical-router L4 are not claimed.
+
+---
+
 ## 2026-12-26 21:07 CST (UTC+8) — Scope WireGuard connmark restore to its routing mark
 
 - Base main SHA: `f191082e506b88de4b5911af5691c123e22ae6f3`.

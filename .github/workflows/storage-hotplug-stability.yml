@@ -1639,6 +1639,7 @@ jobs:
           dev_init = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text()
           opt_start = Path("trunk/user/optware/opt-start.sh").read_text()
           opt_umount = Path("trunk/user/optware/opt-umount.sh").read_text()
+          opt_revoke = Path("trunk/user/optware/opt-revoke.sh").read_text()
           opt_lock = Path("trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh").read_text()
           opt_lock_test = Path("trunk/user/scripts/tests/optware_lifecycle_lock.sh").read_text()
           opt_teardown_test = Path("trunk/user/scripts/tests/optware_lifecycle_teardown.sh").read_text()
@@ -2094,10 +2095,10 @@ jobs:
           assert 'exec 9>>"$optware_lock_file"' in opt_lock
           assert "optware_lifecycle_lock_try_acquire" in opt_lock_test
           assert opt_start.index("optware_lifecycle_lock_acquire") < opt_start.index("mountpoint -q /opt")
-          assert opt_start.index("mountpoint -q /opt") < opt_start.index("optware_lifecycle_start_services")
-          assert opt_start.index("optware_lifecycle_start_services") < opt_start.rindex("optware_lifecycle_lock_release")
+          assert opt_start.index("mountpoint -q /opt") < opt_start.index("optware_lifecycle_run_services_checked")
+          assert opt_start.index("optware_lifecycle_run_services_checked") < opt_start.rindex("optware_lifecycle_lock_release")
 
-          start_gate = "if ! optware_lifecycle_start_services /opt/etc/init.d; then"
+          start_gate = "if ! optware_lifecycle_run_services_checked /opt /opt/etc/init.d start; then"
           start_gate_pos = opt_start.index(start_gate)
           start_abort_release = opt_start.index("optware_lifecycle_lock_release", start_gate_pos)
           start_abort_exit = opt_start.index("exit 1", start_abort_release)
@@ -2133,7 +2134,7 @@ jobs:
           assert 'expect_mount_status /dev/sda1 /opt 1' in opt_teardown_test
           assert 'expect_mount_status /dev/sda10 /opt 0' in opt_teardown_test
           assert 'expect_mount_status /dev/sda10 /opt 2' in opt_teardown_test
-          assert opt_umount.index("optware_lifecycle_stop_services") < opt_umount.index("optware_lifecycle_umount_opt")
+          assert opt_umount.index("optware_lifecycle_run_services_checked /opt /opt/etc/init.d stop") < opt_umount.index("optware_lifecycle_umount_opt")
           assert 'optware_lifecycle_run_service "$_optware_service" stop' in opt_lock
           assert opt_umount.index("optware_lifecycle_umount_opt") < opt_umount.rindex("optware_lifecycle_lock_release")
 
@@ -2152,7 +2153,7 @@ jobs:
           assert "if umount /opt 9>&-; then" in opt_lock
           assert "if umount /opt 2>/dev/null 9>&-; then" in opt_lock
           assert "return 1" in opt_lock[opt_lock.index("optware_lifecycle_umount_opt()"):]
-          stop_gate = "if ! optware_lifecycle_stop_services /opt/etc/init.d; then"
+          stop_gate = "if ! optware_lifecycle_run_services_checked /opt /opt/etc/init.d stop; then"
           stop_gate_pos = opt_umount.index(stop_gate)
           stop_abort_pos = opt_umount.index("exit 1", stop_gate_pos)
           swapoff_pos = opt_umount.index("if ! optware_lifecycle_swapoff_file /opt/.swap; then")
@@ -2445,12 +2446,24 @@ jobs:
           assert opt_mount.index(". /sbin/optware_lifecycle_lock.sh", mtd_branch) < opt_mount.index("optware_lifecycle_lock_acquire", mtd_branch)
           assert opt_mount.index("optware_lifecycle_lock_acquire", mtd_branch) < opt_mount.index("mountpoint -q /opt")
           assert opt_mount.index("optware_lifecycle_lock_acquire", mtd_branch) < opt_mount.index('mount -o bind "$2/opt" /opt')
-          assert "optware_lifecycle_start_services /opt/etc/init.d" in opt_mount
+          assert "optware_lifecycle_run_services_checked /opt /opt/etc/init.d start" in opt_mount
           assert "for i in `ls /opt/etc/init.d/S??* 2>/dev/null`" not in opt_mount
           assert "${i} start" not in opt_mount
-          assert opt_mount.index("optware_lifecycle_start_services /opt/etc/init.d") < opt_mount.rindex("optware_release_lifecycle_lock")
+          assert opt_mount.index("optware_lifecycle_run_services_checked /opt /opt/etc/init.d start") < opt_mount.rindex("optware_release_lifecycle_lock")
           assert "optware_release_lifecycle_lock" in opt_mount
           assert "optware_lifecycle_validate_opt_path()" in opt_lock
+          assert "optware_lifecycle_run_services_checked()" in opt_lock
+          checked_runner = opt_lock[opt_lock.index("optware_lifecycle_run_services_checked()"): ]
+          assert "optware_lifecycle_validate_opt_path" in checked_runner
+          assert '$_optware_checked_root" "$_optware_checked_path" directory' in checked_runner
+          assert 'start) optware_lifecycle_start_services "$_optware_checked_path"' in checked_runner
+          assert 'stop) optware_lifecycle_stop_services "$_optware_checked_path"' in checked_runner
+          assert "Optware checked service runner rejects symlinked ancestors before hooks: PASS" in opt_teardown_test
+          assert "optware_lifecycle_run_services_checked /opt /opt/etc/init.d start" in opt_start
+          assert "optware_lifecycle_run_services_checked /opt /opt/etc/init.d stop" in opt_umount
+          assert "optware_lifecycle_run_services_checked /opt /opt/etc/init.d stop" in opt_revoke
+          assert "optware_lifecycle_start_services /opt/etc/init.d" not in opt_start
+          assert "optware_lifecycle_stop_services /opt/etc/init.d" not in opt_umount
           assert '[ ! -L "$_optware_path_current" ]' in opt_lock
           assert 'case "$_optware_path_component" in' in opt_lock
           assert 'optware_lifecycle_validate_opt_path /opt "$optware_dir" directory' in opt_mount
