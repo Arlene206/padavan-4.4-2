@@ -171,6 +171,10 @@ assert "state = sshd_process_presence(&scan_error);" in start
 assert 'start_status = eval("/usr/bin/sshd.sh", "start", "-s");' in start
 assert 'start_status = eval("/usr/bin/sshd.sh", "start");' in start
 assert "if (start_status != 0)" in start
+assert "start_errno = rc_service_start_failure_errno(start_status, errno);" in start
+assert "errno = start_errno;" in start
+assert 'logmessage(LOGNAME, "SSH launcher failed (status=%d, errno=%d)",' in start
+assert "start_status, start_errno);" in start
 assert 'sshd_start_failure_recover(start_status, "launcher", NULL, NULL)' in start
 assert 'sshd_start_failure_recover(start_status, "initial startup", NULL, NULL)' in start
 assert 'sshd_start_failure_recover(-1, "process inventory", NULL, NULL)' in start
@@ -189,6 +193,26 @@ assert 'return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);'
 timeout_recover = start.index('return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);')
 assert start.index("rc_service_lifecycle_restore_errno(ETIMEDOUT);") < timeout_recover
 launcher_start = start.index('start_status = eval("/usr/bin/sshd.sh", "start"')
+launcher_failure = start.index("if (start_status != 0)", launcher_start)
+launcher_errno_capture = start.index(
+    "start_errno = rc_service_start_failure_errno(start_status, errno);",
+    launcher_failure,
+)
+launcher_errno_restore_before_log = start.index("errno = start_errno;", launcher_errno_capture)
+launcher_log = start.index(
+    '"SSH launcher failed (status=%d, errno=%d)"',
+    launcher_errno_restore_before_log,
+)
+launcher_errno_restore_after_log = start.index("errno = start_errno;", launcher_log)
+launcher_recovery = start.index(
+    'return sshd_start_failure_recover(start_status, "launcher", NULL, NULL);',
+    launcher_errno_restore_after_log,
+)
+assert (
+    launcher_start < launcher_failure < launcher_errno_capture
+    < launcher_errno_restore_before_log < launcher_log
+    < launcher_errno_restore_after_log < launcher_recovery
+)
 start_order = (
     start.index("if (sshd_mode != 1 && sshd_mode != 2)"),
     start.index('start_status = services_protected_listener_start_status("SSH");'),

@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve SSH launcher errno across failure logging
+
+- `start_sshd_with_mode()` called `logmessage()` before `sshd_start_failure_recover()` captured errno. Since the recovery helper treats its entry errno as the primary launcher failure, logging could replace the original exec/wait cause and make rollback report a logging-side error.
+- The caller now converts the launcher failure into a stable errno immediately, restores it across the diagnostic, logs status plus that errno, then restores it again before entering the rollback helper.
+- Extended `check_sshd_firewall_status.py` to enforce capture → restore → log → restore → recovery ordering and both diagnostic arguments. The SSH workflow already runs this checker and watches `services.c`.
+- Exact-SHA SSH/Process Actions must validate the change. No local cross-compile, firmware image or router runtime is claimed.
 ## 2026-12-26 — Expose saved errno in optional-daemon launch diagnostics
 
 - Auditing errno-aware start/rollback paths found several launch failures that already captured errno before logging and passed it to rollback, but emitted only the status: crond, networkmap, telnetd, rstats and LLTD. Telnetd's process-inventory preflight abort also restored its error but omitted it from the message.

@@ -2034,7 +2034,11 @@ start_sshd_with_mode(int sshd_mode)
 	else
 		start_status = eval("/usr/bin/sshd.sh", "start");
 	if (start_status != 0) {
-		logmessage(LOGNAME, "SSH launcher failed (status=%d)", start_status);
+		start_errno = rc_service_start_failure_errno(start_status, errno);
+		errno = start_errno;
+		logmessage(LOGNAME, "SSH launcher failed (status=%d, errno=%d)",
+			   start_status, start_errno);
+		errno = start_errno;
 		return sshd_start_failure_recover(start_status, "launcher", NULL, NULL);
 	}
 
