@@ -978,6 +978,20 @@ require(mtd_auth < mtd_worker and
         "return 0;" in mtd_start[mtd_auth:mtd_worker],
         "unauthorized MTD Optware startup must remain pending and retry without failing boot")
 
+result_poll_declaration = rc_common.index(
+    "static void rwfs_optware_schedule_result_poll(void);"
+)
+result_poll_definition = rc_common.index(
+    "static void\nrwfs_optware_schedule_result_poll(void)"
+)
+result_poll_first_call = rc_common.index("rwfs_optware_schedule_result_poll();")
+retry_entry = rc_common.index("retry_rwfs_optware(void)")
+require(result_poll_declaration < retry_entry < result_poll_first_call < result_poll_definition,
+        "Optware result poll must have a static prototype before its first GNU89 call")
+require(rc_common.count("static void rwfs_optware_schedule_result_poll(void);") == 1 and
+        rc_common.count("rwfs_optware_schedule_result_poll(void)") == 2,
+        "Optware result poll must have exactly one prototype and one definition")
+
 mtd_retry = c_function_body(rc_common, "retry_rwfs_optware(void)")
 mtd_retry_auth = mtd_retry.index(
     'services_protected_listener_start_status("MTD Optware services")'

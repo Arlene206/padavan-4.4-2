@@ -1607,6 +1607,12 @@ failed:
 }
 
 /*
+ * The deferred result poll is called by retry_rwfs_optware() before its
+ * implementation below; keep the prototype visible to GNU89 compilers.
+ */
+static void rwfs_optware_schedule_result_poll(void);
+
+/*
  * Called only in PID 1's deferred event loop; never blocks on external hooks.
  * Poll every five seconds, but exponentially back off actual relaunch attempts.
  */
