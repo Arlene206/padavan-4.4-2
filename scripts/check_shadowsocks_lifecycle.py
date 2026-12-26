@@ -143,7 +143,7 @@ require("Shadowsocks shutdown preserves temporary CDN cleanup errors: PASS" in s
         "shutdown regression must inject CDN removal failure and prove later independent stages still run")
 production_kill_extract = start_status_test.index("-e '/^kill_process() {/,/^}/p'")
 shutdown_fixture_start = start_status_test.index(
-    "# Failed temporary CDN cleanup must remain visible while independent shutdown stages still run"
+    "# Failed temporary CDN cleanup must remain visible while independent shutdown"
 )
 shutdown_monitor_mock = start_status_test.index(
     "ss_stop_process_pattern() { record stop_monitor; return 0; }",
