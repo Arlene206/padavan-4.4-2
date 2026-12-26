@@ -187,7 +187,7 @@ require("rc_network_sysctl_tcp_syncookies_allows_wan( tcp_syncookies_enabled, tc
         "configured SYN-cookie failure must block WAN")
 require(wan_start.index("sysctl_status = set_tcp_syncookies") < wan_start.index("if (create_cb_links() != 0)"),
         "SYN-cookie admission must run before callback links and WAN side effects")
-require("return rc_first_service_start_status(wan_start_status, tcp_syncookies_status);" in wan_start,
+require("return wan_start_abort_with_error_state(\n\t\t\trc_first_service_start_status(wan_start_status, tcp_syncookies_status));" in wan_start,
         "WAN rejection must preserve exact SYN-cookie error")
 require(wan_start.count("set_tcp_syncookies(")==1,
         "WAN startup must not duplicate or defer SYN-cookie setting")
