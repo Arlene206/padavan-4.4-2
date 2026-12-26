@@ -23,7 +23,9 @@ The production fix stores the attach/detach status and returns immediately on fa
 - Artifact: ID `17908603560`, name `XY-C1-firmware-80c328daf45499f257dc8e5f0dcad681e83920db`, 13,039,698 bytes, unexpired at observation. This establishes exact-SHA firmware build/TRX/artifact (L3) evidence only; hardware L4 remains NOT VERIFIED.
 - AI handoff documentation contract on the same SHA: run `51940154752` SUCCESS. Other push workflows observed on that SHA (HTTPD, 802.1x and MiniUPnP regression suite) also completed SUCCESS.
 - Concurrent independent commits `02eaed6dca187bf120e79d861e40718a8efb8d1f` and `4e9400d72e5690662fb77bf0ee88dfcc417a08d8` propagated syslog timezone configuration failures and aligned the source checker; they did not touch OpenVPN TAP or bridge helpers. Their latest observed Actions were partly IN_PROGRESS.
-- OpenVPN and XY-C1 exact-head Actions for this descendant fix have not yet been observed. Do not carry the parent SHA's L3 or policy PASS status forward without checking its own runs.
+- Exact-head OpenVPN PID-file authority run `51941971507` on `77d89723da1093be28bacec0ed30633e88a20be8`: SUCCESS, including the new TAP attach/detach source contract. Workflow file size guard run `51941971424`: SUCCESS.
+- Exact-head XY-C1 run `51941971423` remains IN_PROGRESS; its production build/TRX/artifact result is pending. The prior L3 artifact above belongs only to SHA `80c328daf45499f257dc8e5f0dcad681e83920db`.
+- Exact-head AI handoff docs run `51941971457` failed because this handoff omitted the required end-of-session rule heading and sentence. This correction adds the validator-required mandatory checkpoint section. Recheck its descendant run before considering documentation CI green.
 - No local checkout or target toolchain is available; no local firmware build/test is claimed.
 
 ## Current implementation checkpoint
@@ -34,7 +36,11 @@ The MTD/RWFS result and process-group retirement audit, PID 1 service-start resu
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-SHA OpenVPN PID-file-authority run(s) and XY-C1 build run(s) triggered by this change. Confirm the new TAP bridge source-contract check passes and the production firmware cross-build/TRX/artifact steps run successfully when included. Diagnose failures from their exact run/job logs. Continue with another caller-backed service/network lifecycle defect only after these checks; no physical-router L4 claim.
+Fetch live `main` and inspect the AI handoff documentation run triggered by this correction; confirm it passes on its exact SHA. Recheck XY-C1 run `51941971423` and confirm Build, TRX verification and artifact upload finish on the production source SHA. OpenVPN PID-file authority and workflow-size guard already passed on `77d89723da1093be28bacec0ed30633e88a20be8`. If XY-C1 remains pending, continue an independent, caller-backed service/network lifecycle task. No physical-router L4 claim.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every GPT must inspect live `main`, compare the current engineering baseline and active task with this handoff, verify relevant exact-head Actions and the validation boundary, and confirm the first action for the next session before ending. Update this file only when those resumable facts materially change. If all checkpoint facts and the first action remain accurate, explicitly conclude the check with no file change and no commit; never manufacture a no-op documentation commit.
 
 ## Before context exhaustion
 

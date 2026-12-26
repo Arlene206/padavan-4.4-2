@@ -6,6 +6,7 @@
 - Added `scripts/check_openvpn_tap_bridge_status.py` and wired it into both push and pull_request paths of `.github/workflows/openvpn-pidfile-authority.yml`. It checks attach/detach error ordering and the bridge helper's idempotent short-circuit.
 - Previous exact-SHA L3 reference: XY-C1 run `51940154829` on `80c328daf45499f257dc8e5f0dcad681e83920db` SUCCESS; Build, TRX verification and artifact upload SUCCESS; artifact `17908603560` (13,039,698 bytes). This result predates this OpenVPN source change. Current descendant Actions remain pending until observed.
 - Concurrent syslog configuration result propagation and checker alignment: `02eaed6dca187bf120e79d861e40718a8efb8d1f`, `4e9400d72e5690662fb77bf0ee88dfcc417a08d8`; preserved as this task's parent history.
+- Exact descendant CI on `77d89723da1093be28bacec0ed30633e88a20be8`: OpenVPN PID-file-authority `51941971507` PASS, including the new TAP error-propagation checker; workflow-size guard `51941971424` PASS; XY-C1 `51941971423` IN_PROGRESS (Build/TRX/artifact pending); AI handoff docs `51941971457` FAIL because the handoff omitted the mandatory end-of-session checkpoint section. This docs correction adds the required exact heading/sentence; its descendant validator result is pending.
 - No local checkout/toolchain or physical router was available; no local build or L4 validation is claimed.
 
 ---
