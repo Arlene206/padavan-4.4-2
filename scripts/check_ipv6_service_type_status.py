@@ -367,9 +367,14 @@ dhcp_irt = function_body(
 irt_service_read = dhcp_irt.index("get_lan6_service_type(&ipv6_type)")
 irt_service_error = dhcp_irt.index("if (status != 0)", irt_service_read)
 irt_static_read = dhcp_irt.index("lan_addr6_static_for_type(ipv6_type)", irt_service_error)
-irt_snapshot_error = dhcp_irt.index("if (is_static < 0)", irt_static_read)
-assert irt_service_read < irt_service_error < irt_static_read < irt_snapshot_error
-assert "return errno > 0 ? errno : EIO;" in dhcp_irt
+irt_status_resolve = dhcp_irt.index(
+    "status = is_static < 0 ? (errno > 0 ? errno : EIO) : 0;",
+    irt_static_read)
+irt_policy_apply = dhcp_irt.index(
+    "return rc_lan_addr6_lifetime_status(status, is_static, irt);",
+    irt_status_resolve)
+assert irt_service_read < irt_service_error < irt_static_read < irt_status_resolve < irt_policy_apply
+assert "rc_lan_addr6_lifetime_status(" in lan6_policy
 irt_wrapper = function_body(net_lan6, "int get_lan_dhcp6s_irt(void)")
 assert "get_lan_dhcp6s_irt_status(&irt)" in irt_wrapper
 assert "if (status != 0)" in irt_wrapper and "return -1;" in irt_wrapper
