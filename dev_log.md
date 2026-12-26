@@ -1,3 +1,10 @@
+## 2026-12-26 — Align L2TP route-readiness source contracts
+
+- Updated the modem startup, deferred reconnect, VLAN restart and WAN route workflow checks for the dual-status L2TP path. The checks now require each reconnect caller to use `start_wan_with_remote_service_status()`, verify the remote-readiness argument reaches the L2TP gate, and independently verify that the aggregate WAN status remains the result returned to the caller.
+- The full restart source contract still asserts the original WAN error-marker abort ordering. No source/test result is claimed until exact-head Actions complete.
+
+---
+
 ## 2026-12-26 — Keep L2TP server readiness independent of optional WAN diagnostics
 
 - Followed the startup-status contract into runtime reconnect paths. `full_restart_wan_with_start_status()`, `try_wan_reconnect()` and `deferred_wan_connect()` previously passed the aggregate WAN result into `merge_l2tp_server_start_status()`. That aggregate also contains best-effort post-route actions and `detect_link` reset notifications, so an unrelated notification/script error could suppress a remote-facing L2TP server despite a verified static-IPoE route.

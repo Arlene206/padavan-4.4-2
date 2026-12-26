@@ -222,7 +222,7 @@ stop_wan_call = full_restart.index("status = stop_wan();")
 stop_wan_gate = full_restart.index("if (status != 0)", stop_wan_call)
 post_stop_restart = full_restart.index(
     "route_flush_status = rc_wan_route_flush_and_cache_apply(", stop_wan_gate)
-wan_activation = full_restart.index("wan_start_status = start_wan();", post_stop_restart)
+wan_activation = full_restart.index("wan_start_status = start_wan_with_remote_service_status(", post_stop_restart)
 post_stop_abort_region = full_restart[post_stop_restart:wan_activation]
 require(stop_wan_call < stop_wan_gate < post_stop_restart < wan_activation and
         post_stop_abort_region.count("return wan_start_abort_with_error_state(") == 9 and

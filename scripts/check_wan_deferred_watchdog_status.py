@@ -208,14 +208,20 @@ deadline_clear = deferred_compact.index(
 )
 clear_gate = deferred_compact.index("if(status!=0){", deadline_clear)
 clear_return = deferred_compact.index("returnstatus;", clear_gate)
-wan_start = deferred_compact.index("status=start_wan();")
+wan_start = deferred_compact.index("status=start_wan_with_remote_service_status(&wan_remote_service_status);")
+require("int wan_remote_service_status = 0;" in deferred_connect,
+        "deferred L2TP gate must use the separately captured WAN route readiness")
+l2tp_merge = deferred_compact.index(
+    "returnmerge_l2tp_server_start_status(status,wan_remote_service_status);",
+    wan_start,
+)
 deferred_positions = (
     deadline_read, deadline_policy, due_guard, mode_read, mode_action,
     mode_gate, mode_error, mode_return, cancel_gate, cancel_call,
     cancel_error_gate, cancel_return, router_guard, script_check,
     script_errno, script_decision, script_error, script_return, script_guard,
     modem_select, select_gate, select_return,
-    deadline_clear, clear_gate, clear_return, wan_start,
+    deadline_clear, clear_gate, clear_return, wan_start, l2tp_merge,
 )
 require(deferred_positions == tuple(sorted(deferred_positions)),
         "deferred reconnect must verify current router/AP mode before inspecting DHCP state or selecting a modem")

@@ -914,19 +914,19 @@ assert "modem_start_status" not in wan_start
 assert wan_start.index("set_passthrough_pppoe(1)") < wan_start.rindex("return wan_start_status;")
 
 l2tp_start_merge = compact(
-    body(WAN_SOURCE, "merge_l2tp_server_start_status(int wan_status)")
+    body(WAN_SOURCE, "merge_l2tp_server_start_status(int wan_status, int remote_service_status)")
 )
 assert re.search(
     r'get_nvram_match_checked_status\s*\(\s*"l2tp_srv_t"\s*,\s*"1"\s*,\s*&l2tp_enabled\s*\)',
     l2tp_start_merge,
 ), "L2TP server selector must use the checked NVRAM reader"
 assert "route_status_l2tp_server_start_allowed(" in l2tp_start_merge
-assert "wan_status, l2tp_config_status, l2tp_enabled" in l2tp_start_merge
+assert "remote_service_status, l2tp_config_status, l2tp_enabled" in l2tp_start_merge
 assert "xl2tp_status = safe_start_xl2tpd();" in l2tp_start_merge
 assert "route_status_l2tp_server_start_requested(" not in l2tp_start_merge
 assert "route_status_l2tp_server_start_result(" in l2tp_start_merge
 assert "cannot read L2TP server enable setting after WAN start" in l2tp_start_merge
-assert "L2TP server startup skipped because WAN startup failed" in l2tp_start_merge
+assert "L2TP server startup skipped because WAN route readiness was not verified" in l2tp_start_merge
 assert l2tp_start_merge.index("get_nvram_match_checked_status(") < l2tp_start_merge.index("route_status_l2tp_server_start_allowed(") < l2tp_start_merge.index("safe_start_xl2tpd()")
 assert 'nvram_match("l2tp_srv_t", "1")' not in l2tp_start_merge
 assert "test_l2tp_server_start_selector_failure_is_fail_closed" in ROUTE_STATUS_TEST
@@ -1283,12 +1283,15 @@ for signature in (
     "deferred_wan_connect(void)",
 ):
     function = compact(body(WAN_SOURCE, signature))
+    assert "int wan_remote_service_status = 0;" in function
     if signature == full_restart_signature:
-        assert "wan_start_status = start_wan();" in function
+        assert "wan_start_status = start_wan_with_remote_service_status(" in function
+        assert "&wan_remote_service_status);" in function
         assert "status = rc_first_service_start_status(detect_link_status, wan_start_status);" in function
     else:
-        assert "status = start_wan();" in function
-    assert "return merge_l2tp_server_start_status(status);" in function
+        assert "status = start_wan_with_remote_service_status(" in function
+        assert "&wan_remote_service_status);" in function
+    assert "return merge_l2tp_server_start_status(status, wan_remote_service_status);" in function
 
 wan_stop = compact(body(WAN_SOURCE, "stop_wan_locked(void)"))
 assert "stop_status = wan_down(man_ifname, unit, 1);" in wan_stop

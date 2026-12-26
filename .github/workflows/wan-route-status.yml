@@ -948,10 +948,11 @@ jobs:
               "returnwan_start_abort_with_error_state(status);", full_wan_restore_guard
           )
           full_wan_start = full_wan_restart_compact.index(
-              "wan_start_status=start_wan();", full_wan_restore_return
+              "wan_start_status=start_wan_with_remote_service_status(&wan_remote_service_status);", full_wan_restore_return
           )
           assert full_wan_vlan < full_wan_restore < full_wan_restore_guard
           assert full_wan_restore_guard < full_wan_restore_return < full_wan_start
+          assert "merge_l2tp_server_start_status(status,wan_remote_service_status)" in full_wan_restart_compact
           assert '#include "bridge_init_policy.h"' in wan
 
           stop_lan_body = body(net_lan, "stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)")
@@ -1209,17 +1210,25 @@ jobs:
           reset_abort = full_wan_restart.index("aborting full WAN restart because configured WAN protocol staging failed")
           assert reset_stage < reset_restore < reset_recovery_log < reset_abort
           assert full_wan_restart.index("return wan_start_abort_with_error_state(status);", reset_abort) > reset_abort
-          l2tp_server_start = body(wan, "merge_l2tp_server_start_status(int wan_status)")
+          l2tp_server_start = body(wan, "merge_l2tp_server_start_status(int wan_status, int remote_service_status)")
           l2tp_server_compact = "".join(l2tp_server_start.split())
           assert 'get_nvram_match_checked_status("l2tp_srv_t","1",&l2tp_enabled)' in l2tp_server_compact
-          assert "route_status_l2tp_server_start_allowed(wan_status,l2tp_config_status,l2tp_enabled)" in l2tp_server_compact
+          assert "route_status_l2tp_server_start_allowed(remote_service_status,l2tp_config_status,l2tp_enabled)" in l2tp_server_compact
           assert "xl2tp_status=safe_start_xl2tpd();" in l2tp_server_compact
           assert "route_status_l2tp_server_start_requested(" not in l2tp_server_compact
-          assert "L2TPserverstartupskippedbecauseWANstartupfailed" in l2tp_server_compact
+          assert "L2TPserverstartupskippedbecauseWANroutereadinesswasnotverified" in l2tp_server_compact
           assert "route_status_l2tp_server_start_result(wan_status,l2tp_config_status,xl2tp_status)" in l2tp_server_compact
           assert l2tp_server_compact.index("get_nvram_match_checked_status(") < l2tp_server_compact.index("route_status_l2tp_server_start_allowed(") < l2tp_server_compact.index("safe_start_xl2tpd()")
           assert 'nvram_match("l2tp_srv_t","1")' not in l2tp_server_compact
           assert "test_l2tp_server_start_selector_failure_is_fail_closed" in route_status_test
+          full_restart_l2tp = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
+          reconnect_l2tp = body(wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)")
+          deferred_l2tp = body(wan, "deferred_wan_connect(void)")
+          for caller in (full_restart_l2tp, reconnect_l2tp, deferred_l2tp):
+              compact_caller = "".join(caller.split())
+              assert "start_wan_with_remote_service_status(" in compact_caller
+              assert "&wan_remote_service_status);" in compact_caller
+              assert "merge_l2tp_server_start_status(status,wan_remote_service_status)" in compact_caller
           restore_policy = body(wan_route_policy, "rc_wan_restore_lan_routes_after_failed_step(")
           first_restore = restore_policy.index("route_status = restore(lan_ifname);")
           retry_restore = restore_policy.index("if (route_status != 0)", first_restore)
@@ -1244,10 +1253,10 @@ jobs:
 
           assert '#include "route_status_policy.h"' in net
           assert '#include "route_status_policy.h"' in wan
-          l2tp_server_merge = body(wan, "merge_l2tp_server_start_status(int wan_status)")
+          l2tp_server_merge = body(wan, "merge_l2tp_server_start_status(int wan_status, int remote_service_status)")
           assert "route_status_l2tp_server_start_allowed(" in l2tp_server_merge
           assert "xl2tp_status = safe_start_xl2tpd();" in l2tp_server_merge
-          assert "L2TP server startup skipped because WAN startup failed" in l2tp_server_merge
+          assert "L2TP server startup skipped because WAN route readiness was not verified" in l2tp_server_merge
           assert "route_status_l2tp_server_start_requested(" not in l2tp_server_merge
           static = body(net, "control_static_routes(char *ift, char *ifname, int is_add)")
           firewall_static_routes = body(firewall_source, "fill_static_routes(char *buf, int len, const char *ift)")
