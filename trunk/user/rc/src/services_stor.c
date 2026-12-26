@@ -7336,7 +7336,7 @@ static int
 storage_optware_start_async(void)
 {
 	int pipe_fd[2], command_status, signal_reset_status;
-	int authorization_status;
+	int authorization_status, failure_errno;
 	unsigned char child_result;
 	ssize_t written;
 	unsigned int interruptions = 0;
@@ -7355,15 +7355,21 @@ storage_optware_start_async(void)
 	authorization_status =
 		services_protected_listener_start_status("removable-storage Optware services");
 	if (authorization_status != 0) {
-		errno = authorization_status > 0 ? authorization_status : EIO;
+		failure_errno = authorization_status > 0 ? authorization_status : EIO;
+		errno = failure_errno;
 		logmessage("Storage",
 			   "deferring removable-storage Optware startup until router firewall authorization is verified (status=%d)",
-			   errno);
+			   failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
 	if (pipe(pipe_fd) != 0) {
-		logmessage("Storage", "cannot create deferred Optware startup result pipe (errno %d)", errno);
+		failure_errno = errno > 0 ? errno : EIO;
+		logmessage("Storage",
+			   "cannot create deferred Optware startup result pipe (errno %d)",
+			   failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
@@ -7410,9 +7416,13 @@ storage_optware_start_async(void)
 	return 0;
 
 failed:
-	logmessage("Storage", "cannot launch deferred Optware startup worker (errno %d)", errno);
+	failure_errno = errno > 0 ? errno : EIO;
+	logmessage("Storage",
+		   "cannot launch deferred Optware startup worker (errno %d)",
+		   failure_errno);
 	close(pipe_fd[0]);
 	close(pipe_fd[1]);
+	rc_service_lifecycle_restore_errno(failure_errno);
 	return -1;
 }
 

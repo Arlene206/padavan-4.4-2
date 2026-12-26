@@ -138,6 +138,21 @@ safe_invalid_restore = safe_unmount.index(
 )
 assert safe_invalid_restore < safe_unmount.index("return-1;", safe_invalid_restore)
 
+optware_async = "".join(body("storage_optware_start_async(void)").split())
+for diagnostic in (
+    "deferringremovable-storageOptwarestartupuntilrouterfirewallauthorizationisverified(status=%d)",
+    "cannotcreatedeferredOptwarestartupresultpipe(errno%d)",
+    "cannotlaunchdeferredOptwarestartupworker(errno%d)",
+):
+    log_at = optware_async.index(diagnostic)
+    restore_at = optware_async.index(
+        "rc_service_lifecycle_restore_errno(failure_errno);", log_at
+    )
+    return_at = optware_async.index("return-1;", restore_at)
+    assert log_at < restore_at < return_at
+assert "failure_errno=errno>0?errno:EIO;" in optware_async
+assert "close(pipe_fd[0]);close(pipe_fd[1]);rc_service_lifecycle_restore_errno(failure_errno);return-1;" in optware_async
+
 compact_policy = "".join(policy.split())
 assert "command_errno>0?command_errno:EIO" in compact_policy
 assert "switch(final_presence)" in compact_policy
