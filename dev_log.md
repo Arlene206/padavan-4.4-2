@@ -1,3 +1,10 @@
+## 2026-12-26 — Validate cross-process DNSMasq reload retry and finish WAN callback audit
+
+- Confirmed the cross-process defect and product fix in `702f487a38a46cc841f2fdc134501c8a22a3c82c`: the local static pending bit could not survive separate BusyBox `udhcpc.script` applet processes. A shared volatile NVRAM marker now spans resolver/split-DNS publication, checked reads, ordered-lock clearing, and restart-failure re-arming.
+- Follow-up commit `5375482...` corrected the DNSMasq lifecycle lock-unlock source-check count; `7c76dd8...` fixed a declaration-bound checker contract; `e04b53f...` made the checked shared-key read assertion explicit. Exact PASS: DNSMasq lifecycle #51884914427 (26/26), WAN DHCP callback #51884914624 (35/35), Process lifecycle #51884914605 (151/151), process inventory #51884914512 (5/5), Wireless radio #51884914397 (25/25), NVRAM audit #51884914620 (25/25) on source lineage 7c76dd8; live-head e04 DNS split marker #51885073043 (7/7) and HTTPD #51885073079 (59/59).
+- A bounded source review of WAN `udhcpc_deconfig/bound/renew`, route-snapshot/rollback flow and DHCP start argv composition found no additional reproducible defect; no source changes were made in that audit.
+- XY-C1 run #51884914420 was IN_PROGRESS at 55/62, in Build XY-C1. No L3 result is claimed until it completes; no physical L4 testing was performed. No local checkout/test execution was available.
+
 ## 2026-12-26 — Persist DNSMasq reload requests across DHCP callback processes
 
 - Confirmed that `update_resolvconf()`'s function-local static pending bit was not persistent across WAN DHCP callbacks: `udhcpc.script` is a standalone RC applet invoked for each DHCP event. A first callback could publish changed split-DNS bytes and then fail to scan/restart DNSMasq; on a later unchanged renewal, the new process reset the static bit and regenerated identical files, suppressing the needed retry.
