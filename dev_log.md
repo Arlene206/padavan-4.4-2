@@ -1,3 +1,12 @@
+## 2026-12-25 — Detached-daemon rollback and exact-SHA CI follow-up
+
+- Main before this log entry: `9a4e21cdbb023b38c3cc1d05578fa0034e225a65`; backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Implemented bounded, identity-safe rollback grace handling for Aria2 (`e06134e8`), Transmission (`49c3301c`), iperf3 (`7fc0e100`), vlmcsd (`68b8387f`), and Dropbear (`4c308dd2`). Added regression coverage for late detached children, sticky UNKNOWN states, launch/readiness status preservation, and shell globbing restoration.
+- Fixed associated regression expectations: storage grace-sleep accounting (`d2bc3a3a`), SSHD confirmed-absence helper assertion (`789a83de`), and vlmcsd static/dynamic grace expectations (`4acf0eb6`).
+- Exact PASS Actions observed: Aria2 `51894310852`; Transmission `51894474681`; storage hotplug `51894632555`; process inventory `51894632557`; iperf3 `51895048673` and inventory `51895048717`; vlmcsd inventory `51895793024`; Dropbear lifecycle `51896719635`, inventory `51896719668`, and fail-closed suite `51896719664`; PID1 queue `51896998077`; HTTPD auth `51896998019`; workflow-size guard `51896998041`.
+- XY-C1 runs `51895048668` (iperf3 SHA) and `51896719753` (Dropbear SHA) were still in progress at their last checks; no firmware PASS is claimed.
+- AI handoff-doc workflow `51896998002` failed because SESSION_HANDOFF lacked the required mandatory checkpoint section. This commit adds the required heading and exact checkpoint sentence; check its new run against the resulting commit SHA.
+- Next: poll the two pending XY-C1 runs, verify the new handoff-doc workflow, then continue the next independently actionable source defect from `REFACTOR_ROADMAP.md`. Never wait idle for a pending workflow.
 ## 2026-12-26 — Reject leading whitespace in USB modeswitch integer tokens
 
 - Current-main source commit `6216543c50543c226e4a0e99735cd3b425f18f0d` closes a strict-token gap: `strtol()` accepts and skips leading C-locale whitespace, but USB modeswitch numeric CLI/config values must be exact. The parser now rejects a leading byte for which `isspace((unsigned char)text[0])` is true before calling `strtol()`.
