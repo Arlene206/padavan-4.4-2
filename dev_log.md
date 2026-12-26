@@ -1,3 +1,9 @@
+## 2026-12-26 — Update remaining WAN route source probes to the implementation body
+
+- Parent `main` `29800014bc06afa8e62be6f56e2222d5ce7de92e` retained three exact-source probes in `.github/workflows/wan-route-status.yml` that still extracted `start_wan(void)`. That public function is now only the compatibility wrapper; the PPP demand-connect, TCP-syncookie preflight, and DHCP callback checks must inspect `start_wan_internal(int *remote_service_status_out)`.
+- Updated all three probes. The adjacent `29800014` commit already corrected the firewall/HTTPD/USB-modem/ifname contracts and removed an unnecessary firewall-policy include from the focused route test to keep its strict `-Werror` compile clean.
+- Exact-head WAN route Actions must be checked on this commit; the run on `29800014bc06afa8e62be6f56e2222d5ce7de92e` was still in progress at inspection. No local toolchain, firmware, or hardware result is claimed.
+
 ## 2026-12-26 — Repair exact-head CI contracts after WAN startup split
 
 - Exact `f2b5d100a1c340494414a61169ef0a11a3860e8a` Actions exposed source/test contract failures after the `start_wan_internal()` extraction: the route-policy test pulled unrelated static firewall helpers into a `-Werror` translation unit (unused-function errors); firewall-startup still expected the old boot gate argument; HTTPD switch/VLAN and USB modem workflow probes extracted the compatibility wrapper instead of the implementation; and the DHCP workflow plus standalone interface-name checker still located the old definition.

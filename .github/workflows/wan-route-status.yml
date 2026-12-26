@@ -1196,7 +1196,7 @@ jobs:
           reconnect_reset_guard = try_reconnect.index("if (status != 0)", reconnect_reset)
           reconnect_abort = try_reconnect.index("return wan_start_abort_with_error_state(status);", reconnect_reset_guard)
           assert reconnect_stop < reconnect_reset < reconnect_reset_guard < reconnect_abort
-          wan_start = body(wan, "start_wan(void)")
+          wan_start = body(wan, "start_wan_internal(int *remote_service_status_out)")
           wan_start_compact = "".join(wan_start.split())
           reset_gate = wan_start_compact.index("if(wan_vars_reset_status!=0)")
           security_read = wan_start_compact.index('get_nvram_int_checked_status("fw_syn_cook"')
@@ -1823,7 +1823,7 @@ jobs:
           assert "EEXIST-normalized entries may predate this" in demand_wait
           assert "return 0;" in demand_wait[demand_ping:]
 
-          demand_start = body(wan, "start_wan(void)")
+          demand_start = body(wan, "start_wan_internal(int *remote_service_status_out)")
           demand_start_gate = demand_start.index("vlan_result = wait_ppp_up(ppp_ifname, unit);")
           demand_start_error = demand_start.index("if (vlan_result != 0)", demand_start_gate)
           demand_status = demand_start.index("wan_start_status = rc_first_service_start_status(", demand_start_error)
@@ -2182,7 +2182,7 @@ jobs:
 
           callback_create = body(wan, "create_cb_links(void)")
           callback_remove = body(wan, "remove_cb_links(void)")
-          callback_start = body(wan, "start_wan(void)")
+          callback_start = body(wan, "start_wan_internal(int *remote_service_status_out)")
           callback_stop = body(wan, "stop_wan_locked(void)")
           cb_paths = wan.split("static const char *const wan_callback_link_paths[] = {", 1)[1].split("};", 1)[0]
           assert '#include "ppp_callback_link_policy.h"' in wan
