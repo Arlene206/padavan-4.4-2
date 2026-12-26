@@ -218,6 +218,7 @@ for begin, end, label in (
 require(wan_start.count("wan_start_abort_with_remote_service_status(") == 6,
         "every pre-unit WAN startup abort must use the checked error-state publisher")
 wan_start_compact = " ".join(wan_start.split())
+wan_start_no_whitespace = "".join(wan_start.split())
 empty_ifname_skip = wan_start.index("if (!wan_ifname_nvram[0])")
 interface_copy = wan_start.index("ifname_status = wan_ifname_copy(", empty_ifname_skip)
 interface_failure = wan_start.index("if (ifname_status != 0)", interface_copy)
@@ -235,7 +236,7 @@ require("route_status_wan_remote_service_status(int wan_start_status," in route_
 static_remote_status = "remote_service_status = route_status_static_wan_remote_service_status("
 static_remote_ready = wan_start.index(static_remote_status)
 static_remote_ready_publish = wan_start.index("remote_service_status_ready = 1;", static_remote_ready)
-require("route_status_static_wan_remote_service_status(static_wan_pre_route_status, wan_err, wan_route_status)" in wan_start_compact and
+require("route_status_static_wan_remote_service_status(static_wan_pre_route_status,wan_err,wan_route_status)" in wan_start_no_whitespace and
         static_remote_ready < static_remote_ready_publish and
         "test_static_wan_remote_service_gate_ignores_optional_startup_failures" in route_status_test,
         "static IPoE remote readiness must use mandatory route prerequisites, not aggregate optional WAN diagnostics")

@@ -1,3 +1,8 @@
+## 2026-12-26 — Fix WAN static-readiness whitespace contract
+
+- Exact WAN route run `#51989039763` on `0db2bb4` passed every sanitizer-backed C regression and earlier integration check, but the final `check_wan_vlan_setup.py` step failed because the new static-IPoE call assertion used single-space normalization while the C call wraps after the opening parenthesis. The implementation and regression were present; only the checker expression failed.
+- Normalize all whitespace for that helper-call match, consistent with the Process C-source contracts. Re-run WAN on the next exact SHA.
+
 ## 2026-12-26 — Normalize the current WAN-start assertion in Process CI
 
 - The exact `0db2bb4` Process run exposed a formatting-sensitive assertion added while removing the stale `start_wan()` contract: production wraps the readiness API's argument onto the next line. Keep the semantic assertion, but normalize C whitespace before matching. The next exact-head Process run must confirm the workflow step.
