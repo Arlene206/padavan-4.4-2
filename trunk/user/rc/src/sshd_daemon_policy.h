@@ -92,11 +92,15 @@ sshd_start_postcondition(int launcher_status,
 	return process_presence_start_postcondition(launcher_status, process_state);
 }
 
-/* Restart only after both the stop command and process inventory confirm absence. */
+/*
+ * A bounded stop operation can report a compensated error after both
+ * backends have exited. A complete merged inventory is authoritative.
+ */
 static inline int
 sshd_restart_can_start(int stop_status, enum process_presence process_state)
 {
-	return stop_status == 0 && process_state == PROCESS_PRESENCE_ABSENT;
+	(void)stop_status;
+	return process_state == PROCESS_PRESENCE_ABSENT;
 }
 
 /* Preserve a conservative warning when startup rollback cannot prove absence. */

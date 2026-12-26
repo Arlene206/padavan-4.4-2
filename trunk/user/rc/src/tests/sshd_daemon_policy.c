@@ -146,11 +146,13 @@ static void test_detached_start_requires_running_child(void)
 	assert(sshd_start_postcondition(EACCES, PROCESS_PRESENCE_RUNNING) == EACCES);
 }
 
-static void test_stop_failure_blocks_start(void)
+static void test_stop_error_is_compensated_only_by_confirmed_absence(void)
 {
-	assert(!sshd_restart_can_start(-1, PROCESS_PRESENCE_ABSENT));
+	assert(sshd_restart_can_start(-1, PROCESS_PRESENCE_ABSENT));
+	assert(sshd_restart_can_start(EPERM, PROCESS_PRESENCE_ABSENT));
 	assert(!sshd_restart_can_start(-1, PROCESS_PRESENCE_RUNNING));
 	assert(!sshd_restart_can_start(-1, PROCESS_PRESENCE_UNKNOWN));
+	assert(!sshd_restart_can_start(-1, (enum process_presence)9));
 }
 
 static void test_running_or_unknown_blocks_start(void)
@@ -291,7 +293,7 @@ int main(void)
 	test_direct_start_requires_confirmed_absence();
 	test_restart_initial_inventory_gates_name_based_stop();
 	test_detached_start_requires_running_child();
-	test_stop_failure_blocks_start();
+	test_stop_error_is_compensated_only_by_confirmed_absence();
 	test_running_or_unknown_blocks_start();
 	test_confirmed_absence_allows_start();
 	test_failed_start_rollback_reports_unconfirmed_absence();

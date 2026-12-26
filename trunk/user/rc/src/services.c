@@ -2071,6 +2071,7 @@ restart_sshd_unlocked(void)
 	int scan_error;
 	int start_errno = 0;
 	int stop_status;
+	int stop_errno = 0;
 	int start_status;
 	int firewall_status = 0;
 	int firewall_errno = 0;
@@ -2098,25 +2099,30 @@ restart_sshd_unlocked(void)
 	}
 
 	stop_status = 0;
+	stop_errno = 0;
 	if (sshd_restart_requires_stop(before_state)) {
+		errno = 0;
 		stop_status = stop_sshd_unlocked();
-		if (stop_status != 0) {
-			logmessage(LOGNAME, "SSH restart aborted because the previous daemon did not stop (status=%d)",
-				   stop_status);
-			return stop_status;
-		}
+		stop_errno = errno;
 	}
 
+	/* A fresh two-backend inventory is authoritative after bounded stop. */
 	stopped_state = sshd_process_presence(&scan_error);
 	if (!sshd_restart_can_start(stop_status, stopped_state)) {
-		if (stopped_state == PROCESS_PRESENCE_UNKNOWN)
+		if (stop_status != 0)
+			errno = stop_errno > 0 ? stop_errno : EIO;
+		else if (stopped_state == PROCESS_PRESENCE_UNKNOWN)
 			errno = scan_error > 0 ? scan_error : EIO;
 		else
 			errno = EBUSY;
-		logmessage(LOGNAME, "SSH restart aborted: previous daemon absence is unconfirmed (state=%d, scan_error=%d)",
-			   stopped_state, scan_error);
-		return -1;
+		logmessage(LOGNAME, "SSH restart aborted: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
+			   stop_status, stopped_state, scan_error);
+		return stop_status != 0 ? stop_status : -1;
 	}
+	if (stop_status != 0)
+		logmessage(LOGNAME,
+			   "SSH stop command reported status=%d (errno=%d), but both daemon inventories confirm absence; continuing restart",
+			   stop_status, stop_errno);
 
 	start_status = start_sshd_with_mode(sshd_mode);
 	if (start_status != 0)
