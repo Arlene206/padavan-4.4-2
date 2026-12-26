@@ -4043,7 +4043,11 @@ stop_lltd_unlocked(void)
 {
 	char pidfile_path[80];
 	const char *pidfiles[2];
+	struct process_snapshot snapshot;
+	enum process_presence process_state;
 	int pidfile_status;
+	int command_status, command_errno;
+	int scan_error, result, failure_errno;
 
 	pidfile_status = snprintf(pidfile_path, sizeof(pidfile_path),
 				  "/var/run/lld2d-%s.pid", IFNAME_BR);
@@ -4059,8 +4063,33 @@ stop_lltd_unlocked(void)
 	pidfiles[0] = pidfile_path;
 	pidfiles[1] = NULL;
 
-	/* Stop only the daemon identity bound to this bridge's PID file. */
-	return kill_services_with_pidfiles(NULL, pidfiles, "lld2d", 0, 2, 1);
+	/*
+	 * The PID file authorizes stopping the specific br0 daemon generation.
+	 * A stale PID file must not make stop report success while another
+	 * lld2d generation remains alive; LLTD is a singleton in this RC path.
+	 */
+	errno = 0;
+	command_status = kill_services_with_pidfiles(
+		NULL, pidfiles, "lld2d", 0, 2, 1);
+	command_errno = errno;
+	process_state = process_inventory_scan("lld2d", &snapshot);
+	scan_error = snapshot.error;
+	process_snapshot_release(&snapshot);
+
+	result = optional_daemon_stop_complete(command_status, process_state);
+	if (result != 0) {
+		failure_errno = optional_daemon_stop_failure_errno(
+			command_status, command_errno, process_state, scan_error);
+		errno = failure_errno;
+		logmessage(LOGNAME,
+			   "lld2d stop did not confirm process absence (presence=%d errno=%d)",
+			   process_state, failure_errno);
+		errno = failure_errno;
+		return result;
+	}
+
+	errno = 0;
+	return 0;
 }
 
 static int

@@ -1,3 +1,9 @@
+## 2026-12-26 — Confirm global LLTD absence after PID-file-targeted stop
+
+- Applied the same singleton postcondition fix to LLTD after tracing its complete RC lifecycle: `start_lltd_enabled_unlocked()` launches only the `br0` instance and considers `lld2d` a process-name singleton, while `restart_lltd_unlocked()` already performs a global `process_inventory_scan("lld2d")` before starting a replacement. `stop_lltd_unlocked()` previously stopped only the br0 PID-file identity and returned success without checking for another live `lld2d` generation.
+- LLTD stop now preserves the targeted PID/start-time signaling boundary, then requires a complete global inventory to confirm ABSENT before returning success. RUNNING maps to EBUSY, UNKNOWN preserves the scan errno, and a primary command failure remains primary. No non-PID-file generation is signaled.
+- Updated both LLTD source-contract sections in `check_process_lifecycle_integration.py` to enforce command → global scan → stop postcondition ordering, snapshot release and first-error mapping. Existing `optional_daemon_policy.c` host regression already tests RUNNING/UNKNOWN/ABSENT postconditions and primary errno preservation; the process lifecycle workflow compiles/runs it and the integration checker.
+- Exact-SHA process-lifecycle and lifecycle-inventory Actions are pending. No local compile or physical-router L4 is claimed.
 ## 2026-12-26 — Repair MiniUPnP heredoc assertion indentation
 
 - Firewall Startup checker refresh on `e7eb91f91eccb2563899611c92efad43f45faaf2` passed (`51904166034`). MiniUPnP config run `51904166080` failed because the first inserted Python assertion line had 20 spaces while its heredoc peers had 10, causing `IndentationError` before the regression script executed. The C and all preceding MiniUPnP tests passed.
