@@ -107,6 +107,7 @@ case "$*" in
 			pref=$((10000 + mark - 51820 + 1))
 			printf '%s: from all lookup main suppress_prefixlength 0\n' "$pref"
 		fi
+		[ ! -f "$WG_TEST_FOREIGN_RULE" ] || cat "$WG_TEST_FOREIGN_RULE"
 		exit 0
 		;;
 	-4\ rule\ add\ pref\ *\ not\ fwmark\ *\ table\ *)
@@ -260,6 +261,7 @@ export WG_TEST_ROUTE_TABLE="$tmp/route-table"
 export WG_TEST_ROUTE_MARK="$tmp/route-mark"
 export WG_TEST_ROUTE_RULE="$tmp/route-rule"
 export WG_TEST_SUPPRESS_RULE="$tmp/suppress-rule"
+export WG_TEST_FOREIGN_RULE="$tmp/foreign-rule"
 export WG_TEST_EVENTS="$tmp/events"
 export WG_TEST_IP_SHOW_STATUS_FILE="$tmp/ip-show-status"
 export WG_TEST_KEY_PATH="$tmp/key-path"
@@ -405,6 +407,148 @@ assert_status 0 "$status"
 [ "$(grep -c '^ip link del dev wg0$' "$WG_TEST_EVENTS")" -eq 1 ] || fail "restart did not remove the old interface exactly once"
 [ "$(grep -c '^ip link add dev wg0 type wireguard$' "$WG_TEST_EVENTS")" -eq 1 ] || fail "restart did not recreate the interface exactly once"
 [ "$(cat "$WG_TEST_FIREWALL")" -eq 1 ] || fail "restart left duplicate NAT rules"
+
+# A different rule reusing our preference must not be deleted by
+# priority-only cleanup; preserve the interface and retry after the conflict is gone.
+printf '10000: from all lookup 1234\n' > "$WG_TEST_FOREIGN_RULE"
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "foreign rule conflict removed wg0"
+[ -f "$WG_TEST_FIREWALL" ] || fail "foreign rule conflict removed NAT state"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "foreign rule conflict cleared fwmark"
+[ -f "$WG_TEST_ROUTE_TABLE" ] || fail "foreign rule conflict removed managed route"
+grep -F '10000: from all lookup 1234' "$WG_TEST_EVENTS" >/dev/null || fail "foreign rule was not observed"
+[ "$(grep -c '^ip -4 rule del pref 10000
+assert_status 45 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "failed policy-route teardown deleted wg0"
+[ -f "$WG_TEST_FIREWALL" ] || fail "failed policy-route teardown removed NAT state"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "failed policy-route teardown cleared fwmark"
+[ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed policy-route teardown lost retry state"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "successful policy-route retry left wg0"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "successful policy-route retry did not clear fwmark"
+
+# Missing configuration fails before interface or private-key side effects.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
+if WG_TEST_PEERIP= /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 2 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "missing endpoint created wg0"
+[ ! -e "$WG_TEST_KEY_PATH" ] || fail "missing endpoint staged private key"
+
+# Peer setup failure preserves its exact status and rolls back only this
+# invocation's newly-created interface.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
+if WG_TEST_WG_PEER_STATUS=23 /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 23 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "peer failure left newly-created interface behind"
+assert_key_removed
+
+# Link activation failure cleans both resources created during this startup.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
+if WG_TEST_IP_UP_STATUS=29 /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 29 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "link-up failure left interface behind"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "link-up failure left added NAT rule behind"
+assert_key_removed
+
+# A failure installing the second policy rule rolls back the default route,
+# both policy rules and fwmark before deleting this attempt's new interface.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE"
+if WG_TEST_IP_SUPPRESS_ADD_STATUS=53 /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 53 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "failed policy-route setup left a new interface"
+[ ! -e "$WG_TEST_ROUTE_TABLE" ] || fail "failed policy-route setup left a default route"
+[ ! -e "$WG_TEST_ROUTE_RULE" ] || fail "failed policy-route setup left its fwmark rule"
+[ ! -e "$WG_TEST_SUPPRESS_RULE" ] || fail "failed policy-route setup left its suppress rule"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "failed policy-route setup left a non-off fwmark"
+
+# Failed in-place updates must not delete a pre-existing interface.
+: > "$WG_TEST_INTERFACE"
+rm -f "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
+if WG_TEST_IP_MTU_STATUS=31 /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 31 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "failed update deleted a pre-existing interface"
+assert_key_removed
+
+# Stop removes every exact rule left by legacy starts, not just the first.
+# The old startup command appended the same MASQUERADE rule on each restart.
+set_firewall_count 4
+: > "$WG_TEST_INTERFACE"
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "stop left wg0 behind"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "stop left duplicate masquerade rules behind"
+[ "$(grep -c '^iptables -t nat -D POSTROUTING -o wg0 -j MASQUERADE$' "$WG_TEST_EVENTS")" -eq 4 ] || fail "stop did not remove every duplicate NAT rule"
+
+# Repeated stop is safe when both resources are already absent.
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+
+# Restart must not start again if firewall teardown failed.
+: > "$WG_TEST_INTERFACE"
+set_firewall_count 1
+: > "$WG_TEST_EVENTS"
+if WG_TEST_IPTABLES_DEL_STATUS=43 /bin/sh "$script" restart; then status=0; else status=$?; fi
+assert_status 43 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "restart did not attempt the expected interface teardown"
+[ -f "$WG_TEST_FIREWALL" ] || fail "failed restart unexpectedly removed the firewall rule"
+[ "$(grep -c '^ip link add dev wg0 type wireguard$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "restart created a new interface after teardown failed"
+
+# Interface deletion failure remains visible even after all firewall rules are removed.
+: > "$WG_TEST_INTERFACE"
+set_firewall_count 1
+if WG_TEST_IP_DEL_STATUS=41 /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 41 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "failed delete unexpectedly removed interface"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "stop skipped firewall cleanup after interface failure"
+
+# Stop is serialized by the same lock as start and restart.
+: > "$WG_TEST_INTERFACE"
+set_firewall_count 1
+exec 8>>"$WG_TEST_LOCK_FILE"
+flock -n 8 || fail "could not reserve lifecycle lock for stop contention test"
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "contending stop changed the interface"
+[ -f "$WG_TEST_FIREWALL" ] || fail "contending stop changed firewall state"
+if grep -Eq '^(ip|wg|iptables) ' "$WG_TEST_EVENTS"; then fail "contending stop performed a lifecycle side effect"; fi
+flock -u 8
+exec 8>&-
+
+# Firewall deletion failure is returned while interface teardown still runs.
+set_firewall_count 1
+: > "$WG_TEST_INTERFACE"
+if WG_TEST_IPTABLES_DEL_STATUS=43 /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 43 "$status"
+[ -f "$WG_TEST_FIREWALL" ] || fail "failed firewall deletion unexpectedly removed rule"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "stop skipped interface deletion after firewall failure"
+
+# Interface creation failure must not continue with key or firewall setup.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
+if WG_TEST_IP_ADD_STATUS=47 /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 47 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "failed interface creation changed interface state"
+assert_key_removed
+
+# When the default route table is occupied, use the next table and derived
+# policy-rule priorities rather than replacing existing network state.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE"
+if WG_TEST_OCCUPIED_TABLE=51820 /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51821 ] || fail "route-table collision did not select next fwmark"
+[ "$(cat "$WG_TEST_ROUTE_TABLE")" = 51821 ] || fail "default route did not use replacement table"
+[ "$(cat "$WG_TEST_ROUTE_RULE")" = 51821 ] || fail "fwmark rule did not use replacement table"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "collision-case teardown did not clear fwmark"
+
+echo "WireGuard checked NVRAM, full-tunnel routing, key confinement, rollback and stop regressions: PASS"
+ "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "cleanup deleted an unrelated rule sharing our priority"
+rm -f "$WG_TEST_FOREIGN_RULE"
 
 # Route teardown failure keeps wg0 and NAT until the exact route deletion can
 # be retried successfully.
