@@ -528,7 +528,8 @@ export DROPBEAR_TEST_LATE_PID DROPBEAR_TEST_LATE_START DROPBEAR_TEST_LATE_AFTER_
 if func_start ""; then start_status=0; else start_status=$?; fi
 [ "$start_status" -eq 1 ] || fail "late-child readiness timeout changed status to $start_status"
 [ -e "$DROPBEAR_TEST_LATE_MARKER" ] || fail "late child was not injected after initial rollback ABSENT scan"
-[ "$(cat "$TEST_SIGNALS")" = "-TERM 811" ] || fail "late child did not receive one identity-checked TERM"
+if dropbear_process_state; then late_scan_status=0; else late_scan_status=$?; fi
+[ "$(cat "$TEST_SIGNALS")" = "-TERM 811" ] || fail "late child did not receive one identity-checked TERM (signals=$(cat "$TEST_SIGNALS"); scan=$late_scan_status; pids=$dropbear_process_pids; stat=$(cat "$TEST_PROC_ROOT/811/stat" 2>/dev/null); exe=$(readlink "$TEST_PROC_ROOT/811/exe" 2>/dev/null); expected=$(stat -L -c '%d:%i' "$TEST_BIN" 2>/dev/null); sleeps=$(cat "$DROPBEAR_TEST_SLEEP_COUNT"))"
 [ ! -d "$TEST_PROC_ROOT/811" ] || fail "late Dropbear child survived the rollback grace window"
 unset DROPBEAR_TEST_LATE_PID DROPBEAR_TEST_LATE_START DROPBEAR_TEST_LATE_AFTER_SLEEP
 echo "Dropbear startup rollback stops a child that appears after the initial ABSENT scan: PASS"
