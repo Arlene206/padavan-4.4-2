@@ -1,3 +1,8 @@
+## 2026-12-26 — Restore Process checker and add management-stop errno regression
+
+- A previous management-stop source-check insertion truncated the final TPROXY regex assertion and duplicated the checker tail. Rebuilt `check_process_lifecycle_integration.py` from the verified intact `be591e4` blob; inserted the HTTPD/telnetd/SSH firewall-containment assertions with a line-index splice, avoiding broad text replacement. The current source has one copy of each downstream checker section and a complete TPROXY assertion.
+- Production management-stop capture changes remain in `11b05b5`; this commit only restores/extends static regression coverage. Exact descendant Process lifecycle Actions are the verification source.
+
 ## 2026-12-26 — SSH errno restoration and cross-session handoff
 
 - Commit `4b72d60e54e1e702637c1f1aa416d11a1175e139` restores saved SSH process-inventory, mode-switch/stop verification, and readiness-timeout errors after `logmessage()`, before returning or invoking startup recovery. Extended `check_sshd_start_rollback.py` with ordered source assertions for seven paths. This is a source-level reliability change; no hardware result is claimed.
