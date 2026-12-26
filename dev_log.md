@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve protected listener startup and containment errno
+
+- Three firewall-gated services had the same lossy PID 1 aggregation. DNS Forwarder can return the `-1` result of its script launcher; vlmcsd and iperf3 can return legacy `-1` when optional-daemon process inventory is unknown. Their boot callers logged these statuses and used `rc_first_service_start_status()`, discarding a concrete errno. The firewall-rejected containment-stop branch also lacked explicit errno capture.
+- DNS Forwarder, vlmcsd and iperf3 now clear/capture errno immediately in both the allowed start branch and the blocked-firewall stop branch, before any failure diagnostic, then merge through `rc_service_start_status_with_errno()`. Process lifecycle and DNS-forwarder source contracts verify both branch captures and reject raw aggregation.
+- Parent main: `fea3c84c3b2c135efee5a96aafbcf533aac2bf2b`. Exact-SHA DNS Forwarder and Process lifecycle Actions pending; no local compile, firmware, or hardware validation is claimed.
+
 ## 2026-12-26 — Align Crond and networkmap lifecycle checkers with checked boot status
 
 - Exact `41da7fe` Actions revealed two stale source-contract assertions: Crond lifecycle (`#51997334196`) still expected direct `rc_first_service_start_status(..., start_crond())`, and networkmap signals (`#51997334053`) still expected the old one-variable declaration. Both GNU89/ASan/UBSan policy tests in the failing jobs had passed before these checker-only assertions.

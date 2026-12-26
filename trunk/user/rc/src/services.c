@@ -4791,7 +4791,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_DNSFORWARDER)
 	{
-		int dnsforwarder_start_status;
+		int dnsforwarder_start_status, dnsforwarder_start_errno;
 
 		/*
 		 * DNS Forwarder defaults to a 0.0.0.0 listener. The UI permits
@@ -4799,16 +4799,21 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		 * configuration before the router INPUT firewall has been verified.
 		 */
 		if (protected_listeners_boot_start_allowed) {
+			errno = 0;
 			dnsforwarder_start_status = start_dnsforwarder();
+			dnsforwarder_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
 				   "DNS Forwarder startup skipped: router firewall startup was not verified");
+			errno = 0;
 			dnsforwarder_start_status = stop_dnsforwarder();
+			dnsforwarder_start_errno = errno;
 		}
 		if (dnsforwarder_start_status != 0)
 			logmessage(LOGNAME, "DNS Forwarder boot startup/containment failed (status=%d)",
 				   dnsforwarder_start_status);
-		start_status = rc_first_service_start_status(start_status, dnsforwarder_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, dnsforwarder_start_status, dnsforwarder_start_errno);
 	}
 #endif
 #if defined(APP_ADGUARDHOME)
@@ -4928,38 +4933,46 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_VLMCSD)
 	{
-		int vlmcsd_start_status;
+		int vlmcsd_start_status, vlmcsd_start_errno;
 
 		if (protected_listeners_boot_start_allowed) {
+			errno = 0;
 			vlmcsd_start_status = start_vlmcsd();
+			vlmcsd_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
 				   "vlmcsd startup skipped: router firewall startup was not verified");
+			errno = 0;
 			vlmcsd_start_status = stop_vlmcsd();
+			vlmcsd_start_errno = errno;
 		}
 		if (vlmcsd_start_status != 0)
 			logmessage(LOGNAME, "vlmcsd boot startup/containment failed (status=%d)",
 				   vlmcsd_start_status);
-		start_status = rc_first_service_start_status(
-			start_status, vlmcsd_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, vlmcsd_start_status, vlmcsd_start_errno);
 	}
 #endif
 #if defined(APP_IPERF3)
 	{
-		int iperf3_start_status;
+		int iperf3_start_status, iperf3_start_errno;
 
 		if (protected_listeners_boot_start_allowed) {
+			errno = 0;
 			iperf3_start_status = start_iperf3();
+			iperf3_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
 				   "iperf3 startup skipped: router firewall startup was not verified");
+			errno = 0;
 			iperf3_start_status = stop_iperf3();
+			iperf3_start_errno = errno;
 		}
 		if (iperf3_start_status != 0)
 			logmessage(LOGNAME, "iperf3 boot startup/containment failed (status=%d)",
 				   iperf3_start_status);
-		start_status = rc_first_service_start_status(
-			start_status, iperf3_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, iperf3_start_status, iperf3_start_errno);
 	}
 #endif
 	if (lan_bound_services_start_allowed) {

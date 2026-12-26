@@ -114,13 +114,18 @@ dns_boot_block = dns_boot[dns_boot_guard:dns_boot_end]
 assert "default_listen_addr" in main_core and "0.0.0.0" in main_core
 assert 'name="dns_forwarder_bind"' in dns_forwarder_ui
 assert ' -b "$bind_address" -p "$bind_port" ' in launcher_script
-assert "int dnsforwarder_start_status;" in dns_boot_block
+assert "int dnsforwarder_start_status, dnsforwarder_start_errno;" in dns_boot_block
 assert "if (protected_listeners_boot_start_allowed)" in dns_boot_block
 assert "dnsforwarder_start_status = start_dnsforwarder();" in dns_boot_block
 assert "dnsforwarder_start_status = stop_dnsforwarder();" in dns_boot_block
 assert "DNS Forwarder startup skipped: router firewall startup was not verified" in dns_boot_block
 assert "DNS Forwarder boot startup/containment failed (status=%d)" in dns_boot_block
-assert "rc_first_service_start_status(start_status, dnsforwarder_start_status)" in dns_boot_block
+dns_boot_block_compact = "".join(dns_boot_block.split())
+assert "errno=0;dnsforwarder_start_status=start_dnsforwarder();dnsforwarder_start_errno=errno;" in dns_boot_block_compact
+assert "errno=0;dnsforwarder_start_status=stop_dnsforwarder();dnsforwarder_start_errno=errno;" in dns_boot_block_compact
+assert ("start_status=rc_service_start_status_with_errno("
+        "start_status,dnsforwarder_start_status,dnsforwarder_start_errno);") in dns_boot_block_compact
+assert "rc_first_service_start_status(start_status,dnsforwarder_start_status)" not in dns_boot_block_compact
 notify = function_body(rc, "handle_notifications(void)")
 assert "action_result = rc_notify_merge_action_result(action_result, restart_dnsforwarder());" in notify
 assert "RCN_RESTART_DNSFORWARDER" in notify

@@ -3410,11 +3410,29 @@ for feature, status_name, start_call, stop_call, skip_log, failure_log in protec
     check_at = feature_block.index("if (" + status_name + " != 0)")
     skip_at = feature_block.index(skip_log)
     failure_at = feature_block.index(failure_log)
-    assert "int " + status_name + ";" in feature_block
+    errno_name = status_name.replace("_start_status", "_start_errno")
+    feature_compact = "".join(feature_block.split())
+    assert "int " + status_name + ", " + errno_name + ";" in feature_block
+    start_capture = (
+        "errno=0;" + status_name + "=" + start_call + ";" +
+        errno_name + "=errno;"
+    )
+    stop_capture = (
+        "errno=0;" + status_name + "=" + stop_call + ";" +
+        errno_name + "=errno;"
+    )
+    assert start_capture in feature_compact
+    assert stop_capture in feature_compact
     assert gate_at < start_at < stop_at < check_at < failure_at
     assert skip_at < stop_at
-    assert "start_status = rc_first_service_start_status(" in feature_block
-    assert "start_status, " + status_name in feature_block
+    assert (
+        "start_status=rc_service_start_status_with_errno("
+        "start_status," + status_name + "," + errno_name + ");"
+    ) in feature_compact
+    assert (
+        "rc_first_service_start_status(start_status," + status_name + ")"
+        not in feature_compact
+    )
     assert feature_block.count(start_call) == 1
     assert feature_block.count(stop_call) == 1
     protected_call_positions.append(feature_at)
