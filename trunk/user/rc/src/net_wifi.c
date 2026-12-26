@@ -3486,7 +3486,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #else
 		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0, 1);
 #endif
-		return -1;
+		return wireless_restart_rollback_status(restart_status, -1);
 	}
 
 	auth_start_status = start_8021x_wl();
@@ -3516,7 +3516,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #else
 		(void)check_apcli_wan_reconcile(1, radio_on, 0, 0, 0, 1);
 #endif
-		return -1;
+		return wireless_restart_rollback_status(restart_status, -1);
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
@@ -3546,7 +3546,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 					rollback_status);
 			/* The rollback above stopped both radios; neither APCLI is available. */
 			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 0, 0);
-			return -1;
+			return wireless_restart_rollback_status(restart_status, -1);
 		}
 
 		auth_start_status = start_8021x_rt();
@@ -3580,7 +3580,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 					rollback_status);
 			/* The rollback above stopped both radios; neither APCLI is available. */
 			(void)check_apcli_wan_reconcile(1, radio_on, 1, rt_radio_on, 0, 0);
-			return -1;
+			return wireless_restart_rollback_status(restart_status, -1);
 		}
 	}
 #endif
@@ -3755,7 +3755,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #else
 		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0, 1);
 #endif
-		return -1;
+		return wireless_restart_rollback_status(restart_status, -1);
 	}
 
 	auth_start_status = start_8021x_rt();
@@ -3785,7 +3785,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #else
 		(void)check_apcli_wan_reconcile(0, radio_on, 0, 0, 0, 1);
 #endif
-		return -1;
+		return wireless_restart_rollback_status(restart_status, -1);
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
@@ -3815,7 +3815,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 					rollback_status);
 			/* The rollback above stopped both radios; neither APCLI is available. */
 			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 0, 0);
-			return -1;
+			return wireless_restart_rollback_status(restart_status, -1);
 		}
 
 		auth_start_status = start_8021x_wl();
@@ -3849,7 +3849,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 					rollback_status);
 			/* The rollback above stopped both radios; neither APCLI is available. */
 			(void)check_apcli_wan_reconcile(0, radio_on, 1, wl_radio_on, 0, 0);
-			return -1;
+			return wireless_restart_rollback_status(restart_status, -1);
 		}
 	}
 #endif

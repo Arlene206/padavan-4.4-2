@@ -102,6 +102,11 @@ jobs:
               start_pos = compact.index("".join(start_call.split()))
               assert last_stop < marker_pos < error_pos < merge_pos < start_pos, signature
               assert "returnmarker_status;" not in compact[marker_pos:start_pos]
+              post_marker = compact[marker_pos:]
+              assert post_marker.count(
+                  "returnwireless_restart_rollback_status(restart_status,-1);"
+              ) == 4, signature
+              assert "return-1;" not in post_marker, signature
               assert "nvram_set_int_temp(" not in compact.replace(
                   call, "WIRELESS_MARKER_CALL"
               ), signature

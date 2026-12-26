@@ -145,6 +145,22 @@ test_marker_failure_is_reported_without_suppressing_radio_recovery(void)
 }
 
 static int
+test_marker_failure_remains_primary_on_later_start_failure(void)
+{
+    int restart_status = wireless_radio_restart_status(0, -EIO);
+
+    if (restart_status != -EIO)
+        return 1;
+
+    /* The later startup/rollback error must not replace the earlier marker error. */
+    if (wireless_restart_rollback_status(restart_status, -1) != -EIO)
+        return 1;
+
+    /* Preserve the existing startup failure when marker publication succeeded. */
+    return wireless_restart_rollback_status(0, -1) != -1;
+}
+
+static int
 test_reload_marker_rejects_missing_writer_or_name(void)
 {
     marker_calls = 0;
@@ -733,6 +749,7 @@ main(void)
         test_reload_marker_is_written_only_when_requested() ||
         test_reload_marker_write_failure_is_propagated() ||
         test_marker_failure_is_reported_without_suppressing_radio_recovery() ||
+        test_marker_failure_remains_primary_on_later_start_failure() ||
         test_reload_marker_rejects_missing_writer_or_name() ||
         test_apcli_wan_action_stops_unavailable_selected_radio() ||
         test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands() ||
