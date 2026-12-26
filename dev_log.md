@@ -1,3 +1,11 @@
+## 2026-12-26 — Restore the previous DNSMasq daemon after compensated failed-start rollback
+
+- Parent main SHA: `cc9c96e07ce2875a1ba3e0a41ae91e060c05362c`. Confirmed that `dnsmasq_rollback_failed_start()` restored previous generated DNS/ARP state and confirmed the process ABSENT, but a nonzero stop command status was an `else if` that suppressed restarting the previous daemon. This left the last known-good resolver down after a failed refresh even when the complete rollback postconditions were satisfied.
+- Commit `c6b8b7f6e2d322f5dff6b23d1352aa0a6980e21e` updates the rollback decision so process ABSENT + successful prior-state restoration + previously-running daemon authorize recovery; stop status is retained as a diagnostic and the primary start failure is preserved. Updated the policy helper, GNU89 tests (including invalid inventory values) and source checker.
+- Exact DNSMasq run #51874554948 first failed after all C policy tests passed because the checker searched for the helper signature in a body-only extraction. Checker correction `15c32f7f3a62cbbcf5dd789d0f3f6fd397c517ad` moved signature checking to the whole policy file; exact run #51874656586 on that descendant PASSed the full DNSMasq workflow.
+- Current main at this checkpoint: `56e744eff2a25c76131cdaa257390e2ac4158e78`; it is a descendant with only an additional storage checker change after `15c32f7...`. Current-main HTTPD regression #51874748804 PASSed; XY-C1 #51874748785 and USB storage #51874748808 remained IN_PROGRESS. Source-SHA `c6b8b7f...` XY-C1 #51874554943, DBDC #51874554981 and process inventory #51874555016 were also IN_PROGRESS at last poll.
+- No local tests or router validation were performed. The DNSMasq C regression and source checker passed in GitHub Actions. Do not claim current-main L3 or physical L4.
+
 ## 2026-12-26 — Protect IAPP lifecycle lock from parent-directory replacement
 
 - Parent main SHA: `53a950dabcfcfe8a26daf97f65535e7eb97cee2d`. Previous IAPP hardening created/validated a mode-0700 lock directory and mode-0600 owner file, but its parent `/var/run` is explicitly mode 0777 without sticky bit (`dev_init.sh: required_dir 777 /var/run`). Unprivileged users can unlink/replace the lock directory entry through that parent; child metadata checks do not protect the parent entry.

@@ -6,15 +6,27 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active development remains on `main` only. Current main SHA: `0b89773d34927f44a0df70358a944aacd8df7110`.
-- Protected backup `backup/pre-plugin-overhaul-2026-11-14` last verified at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
-- Startup protocol, relay records, branch inventory and protected-backup check were completed previously. Do not repeat startup recovery/audit absent drift evidence.
-- Main currently contains the VPN client AP-mode containment fix (`af988966a3981d2b54f15550c77bc3fb42ed275e`), HTTPD rollback-state publication fix (`437b09c2a49ff1d613743c94d9a401d9360c06ae`), and storage event-marker exact-semantics fix (`0b89773d34927f44a0df70358a944aacd8df7110`).
-- The intermediate commit `886c203a6bec47a898e4c68fbc86f355c2773b4c` had an incomplete Git tree. Its normal descendant `5c4c8af9eaaaa45008287652058c11ed6f8d8c12` restored the full repository tree and retained the intended three-line process-checker improvement. Compare `52f9a074fac12799b231036c2e2dd58392f85f24...5c4c8af9eaaaa45008287652058c11ed6f8d8c12` to confirm only `scripts/check_process_lifecycle_integration.py` changed in the repaired state. The current tree is complete; preserve history and do not force-push.
-- Exact HTTPD lifecycle workflow on `437b09c2a49ff1d613743c94d9a401d9360c06ae` passed. Storage marker and current-main checks are listed below and have not all completed yet.
-- No local checkout, local C test, firmware build or router hardware test was performed in this session. Do not claim these.
+- Repository: `Arlene206/padavan-4.4-2`; active development remains on `main` only. Current main SHA: `56e744eff2a25c76131cdaa257390e2ac4158e78`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14` was last verified at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged. Startup protocol, relay records and branch inventory were completed earlier; do not repeat recovery absent drift evidence.
+- Main contains the VPN client AP-mode containment fix (`af988966a3981d2b54f15550c77bc3fb42ed275e`), HTTPD stopped-state rollback fix (`437b09c2a49ff1d613743c94d9a401d9360c06ae`), storage deferred-event exact-string fix (`0b89773d34927f44a0df70358a944aacd8df7110`), DNSMasq failed-start recovery fix (`c6b8b7f6e2d322f5dff6b23d1352aa0a6980e21e`), and its checker correction (`15c32f7f3a62cbbcf5dd789d0f3f6fd397c517ad`). Current main `56e744e...` adds a storage checker-only follow-up; comparison from `15c32f7...` confirms only `scripts/check_storage_safe_remove.py` changed.
+- DNSMasq workflow #51874554948 on source commit `c6b8b7f...` initially failed at the Python source contract after all focused C regressions passed: the checker expected a function signature inside `body()`, which returns only the braced function body. The checker was corrected in `15c32f7...`; exact DNSMasq workflow #51874656586 on that descendant completed SUCCESS, including the policy C test and source contract. The DNSMasq production change is unchanged between those SHAs.
+- On `c6b8b7f...`, 16/21 workflow runs completed SUCCESS; the single DNSMasq checker failure was corrected as above, one HTTPD run was cancelled, and XY-C1 #51874554943, DBDC cross-build #51874554981 and process inventory #51874555016 were still IN_PROGRESS at last poll.
+- On current main `56e744e...`, HTTPD authentication/security run #51874748804 completed SUCCESS; XY-C1 #51874748785 and USB storage hotplug #51874748808 were IN_PROGRESS at last poll. No current-main L3 claim is made until the exact production SHA has Build, TRX verification and artifact upload all PASS.
+- The intermediate commit `886c203a6bec47a898e4c68fbc86f355c2773b4c` had an incomplete Git tree. Its normal descendant `5c4c8af9eaaaa45008287652058c11ed6f8d8c12` restored the full tree and retained the intended process-checker fix; history was preserved without force updates. The current tree is complete.
+- No local checkout or local C test was run in this connector-only session. GitHub Actions did execute the focused tests noted above. Physical-router L4 remains NOT VERIFIED.
 
 ## Completed implementation in this session
+
+### 2026-12-26 current implementation checkpoint
+
+#### DNSMasq failed-start rollback recovery — `c6b8b7f6e2d322f5dff6b23d1352aa0a6980e21e`
+
+- Confirmed rollback bug in `dnsmasq_rollback_failed_start()`: when the previous DNSMasq daemon had been running, a failed replacement was stopped, the complete inventory confirmed `PROCESS_PRESENCE_ABSENT`, and the old generated DNS/ARP state restored successfully, a nonzero stop-command status still entered an `else if` branch that suppressed relaunch of the known-good previous daemon. This could leave DNS/DHCP unavailable even though rollback had proved the daemon absent and restored the previous generation.
+- Decoupled the diagnostic stop status from the recovery decision. The command failure is still logged, but previous-daemon restoration now depends on the saved `was_running` state, confirmed final ABSENT inventory, and successful generated-state restoration. The original replacement-start status/errno remain authoritative.
+- Updated `dnsmasq_failed_start_should_restore_previous_daemon()`, its GNU89 policy test (including RUNNING/UNKNOWN/invalid states and failed generated-state restoration), and `scripts/check_dnsmasq_start_rollback.py` to require the independent diagnostic branch, decision ordering and absence of stop-status gating.
+- First exact DNSMasq workflow #51874554948 on `c6b8b7f...` executed all compiled policy regressions successfully, then failed the Python source contract because the new signature assertion searched for a function declaration inside the extracted body. Checker-only correction `15c32f7...` moved signature validation to the compact full header while retaining body checks. Exact DNSMasq run #51874656586 on `15c32f7...` PASSed all workflow steps.
+- No local tests were run; the focused C regression and Python contract were executed by Actions. The source fix is on current main via the descendant chain. The current main XY-C1 and USB-storage workflows are still pending; no L3/L4 claim.
+
 
 ### 2026-12-25 current implementation checkpoint
 
@@ -242,11 +254,11 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Exact first action for the next GPT
 
-1. Poll the exact `0b89773d34927f44a0df70358a944aacd8df7110` runs: Storage application checked-enable #51874167086, storage workflow syntax #51874167091, USB hotplug #51874167076, NVRAM audit #51874167042, process fail-closed #51874167225, process inventory #51874167242, and XY-C1 #51874167095. Inspect any failed job logs and fix the root cause in a new atomic commit.
-2. Verify the existing exact-string policy C regression and the new USB-storage source contract both PASS before marking the storage slice validated. Do not substitute a parent-SHA result.
-3. For L3, require Build XY-C1, TRX verification and artifact upload all PASS on the same production-source SHA. Physical-router L4 remains NOT VERIFIED.
-4. Continue the next independent P1 network/wireless/router-state or service-lifecycle task without repeating startup recovery or waiting on PENDING checks.
-5. Work on `main` only. Build complete Git trees for multi-file commits and update the ref with `force=false` plus the fetched `expected_sha`. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+1. Poll current-main `56e744eff2a25c76131cdaa257390e2ac4158e78` XY-C1 run #51874748785 and USB storage hotplug run #51874748808. HTTPD authentication/security run #51874748804 on that SHA already PASSed.
+2. Poll the source-SHA `c6b8b7f6e2d322f5dff6b23d1352aa0a6980e21e` XY-C1 #51874554943, DBDC cross-build #51874554981 and process inventory/fail-closed #51874555016. Inspect logs for any failures; do not treat pending runs as failures.
+3. Keep DNSMasq lifecycle regression #51874656586 (PASS on descendant `15c32f7...`) as the validation for the DNSMasq source fix. Its earlier #51874554948 failure was checker-only and is corrected. Do not claim a current-main firmware build until the exact current production-source SHA has Build, TRX and artifact upload all PASS.
+4. Continue an independent P1 network/wireless/router-state or service-lifecycle task without repeating completed startup audits or waiting on PENDING CI.
+5. Work on `main` only. For source changes, create every blob, one complete tree and one atomic commit, then update with `force=false` and `expected_sha` equal to the fetched parent. Preserve protected backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Mandatory handoff checkpoint
 
