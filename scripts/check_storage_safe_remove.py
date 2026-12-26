@@ -2056,6 +2056,45 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
                 "start_ss_with_mode(" not in restart_body,
                 "Shadowsocks restart must delegate one serialized launcher transaction")
         continue
+    if name in ("ss_tunnel", "vlmcsd", "iperf3"):
+        # These optional daemons may recover from a failed stop command only
+        # after a fresh, complete process inventory confirms ABSENT.
+        display_name, option_name, mode_variable = mode_wrappers[name]
+        daemon_name = "ss-tunnel" if name == "ss_tunnel" else name
+        stop_call = "stop_status = stop_" + name + "();"
+        presence_call = (
+            'process_state = optional_daemon_presence("' + daemon_name +
+            '", &scan_error);'
+        )
+        restart_gate = "optional_daemon_restart_can_start(stop_status, process_state)"
+        failure_errno = "optional_daemon_stop_failure_errno(stop_status, stop_errno, process_state, scan_error)"
+        disabled_gate = "if (" + mode_variable + " != 1)"
+        start_call = "return start_" + name + "_with_mode(" + mode_variable + ");"
+        compact_restart = "".join(restart_body.split())
+        read_call = (
+            'service_enabled_mode_status("' + display_name + '", "' +
+            option_name + '", &' + mode_variable + ');'
+        )
+        require("intconfig_status,stop_status,stop_errno=0,scan_error=0;" in compact_restart and
+                "enumprocess_presenceprocess_state;" in compact_restart and
+                read_call.replace(" ", "") in compact_restart and
+                compact_restart.index(read_call.replace(" ", "")) <
+                compact_restart.index("if(config_status!=0)") <
+                compact_restart.index(stop_call.replace(" ", "")),
+                "optional daemon mode must be checked before stopping " + name)
+        stop_at = compact_restart.index(stop_call.replace(" ", ""))
+        presence_at = compact_restart.index(presence_call.replace(" ", ""), stop_at)
+        gate_at = compact_restart.index(restart_gate.replace(" ", ""), presence_at)
+        disabled_at = compact_restart.index(disabled_gate.replace(" ", ""), gate_at)
+        start_at = compact_restart.index(start_call.replace(" ", ""), disabled_at)
+        require(stop_at < presence_at < gate_at < disabled_at < start_at and
+                failure_errno.replace(" ", "") in compact_restart and
+                "if(!optional_daemon_restart_can_start(stop_status,process_state))" in compact_restart and
+                compact_restart.index("returnstop_status;", gate_at) < disabled_at and
+                compact_restart.index("returnstop_status;", disabled_at) < start_at and
+                "complete process inventory confirms absence; continuing restart" in restart_body,
+                "optional daemon restart must fail closed on RUNNING/UNKNOWN and compensate only after confirmed absence: " + name)
+        continue
     if name in mode_wrappers:
         # Other wrappers retain a validated mode snapshot before their
         # explicit C-level stop/start sequence.
