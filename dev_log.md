@@ -1,3 +1,13 @@
+## 2026-12-26 21:20 CST (UTC+8) — Improve WireGuard lifecycle failure diagnostics
+
+- Base main SHA: `6636f14284e05a7d62846fd8b58cf89ecfdecd40`; packet-marking source/test commit `6636f14284e05a7d62846fd8b58cf89ecfdecd40`.
+- Exact-head WireGuard workflow #51950874124 FAILED: shell syntax checks passed, but `wireguard_lifecycle.sh` reported `expected status 0, got 1`; downstream private-key/boot steps were skipped. The failure output did not identify which assertion or command caused it.
+- Added failure-only diagnostic output to the lifecycle test's shared `assert_status()`: on mismatch it prints the accumulated command event log and relevant interface, firewall, route, mark, rule, raw/mangle and sysctl fixture states. This is a test-only diagnostic improvement; no source behavior changed.
+- XY-C1 #51950874160, handoff docs #51950874199, Process inventory #51950874121, fail-closed suite #51950874211 and several unrelated regression suites were still IN_PROGRESS at last observation. No L3 build/TRX evidence yet.
+- No local checkout or host regression run; exact new-head Actions required.
+
+---
+
 ## 2026-12-26 21:10 CST (UTC+8) — Add missing packet-mark lifecycle to the custom WireGuard launcher
 
 - Base main SHA: `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`; preceding transactional route teardown commit: `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`.

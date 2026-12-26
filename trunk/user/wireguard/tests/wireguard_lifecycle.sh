@@ -34,7 +34,22 @@ assert_status()
 {
 	expected=$1
 	actual=$2
-	[ "$actual" -eq "$expected" ] || fail "expected status $expected, got $actual"
+	if [ "$actual" -ne "$expected" ]; then
+		echo "WireGuard lifecycle status context: expected=$expected actual=$actual" >&2
+		if [ -f "$WG_TEST_EVENTS" ]; then
+			echo "WireGuard lifecycle command events:" >&2
+			cat "$WG_TEST_EVENTS" >&2
+		fi
+		for state_file in "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE" "$WG_TEST_SRC_VALID_MARK_FILE"; do
+			if [ -f "$state_file" ]; then
+				printf 'state %s: ' "$state_file" >&2
+				cat "$state_file" >&2
+			else
+				printf 'state %s: absent\n' "$state_file" >&2
+			fi
+		done
+		fail "expected status $expected, got $actual"
+	fi
 }
 
 assert_packet_mark_rules()

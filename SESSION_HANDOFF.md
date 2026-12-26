@@ -33,7 +33,7 @@ The new helpers parse wg0's IPv4 address, add three exact rules idempotently, se
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect push Actions whose `head_sha` exactly equals the current commit. Prioritize WireGuard lifecycle and check all new address, CONNMARK, sysctl, idempotence and rollback cases. Inspect exact-head XY-C1 and AI handoff docs runs. The preceding XY firmware run failed before build at the unrelated Samba shared-header staging check; inspect the step log and fix its first reproducible cause in an independent atomic commit if it remains broken. If CI is pending, proceed with independent work rather than waiting.
+Fetch live main and inspect push Actions whose `head_sha` exactly equals the current commit. Prioritize WireGuard lifecycle. Parent SHA `6636f14284e05a7d62846fd8b58cf89ecfdecd40` failed after POSIX syntax passed, with `expected status 0, got 1`; this commit adds failure-only event/state diagnostics to locate the exact failing invocation. Inspect its exact-head run and repair the first causal defect. Check all new address, CONNMARK, sysctl, idempotence and rollback cases. Inspect exact-head XY-C1 and AI handoff docs runs. The preceding XY firmware run failed before build at the unrelated Samba shared-header staging check; inspect the step log and fix its first reproducible cause in an independent atomic commit if it remains broken. If CI is pending, proceed with independent work rather than waiting.
 
 ## Mandatory handoff checkpoint
 
