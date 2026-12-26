@@ -1,3 +1,10 @@
+## 2026-12-26 — Capture syslogd launcher errno before logging
+
+- The syslogd failure branch called `logmessage()` before reading `errno`; logging can overwrite errno, so the subsequent rollback received an unrelated or zero cause. It now maps the launcher failure with `rc_service_start_failure_errno()`, restores that errno, logs status and saved errno, then performs rollback.
+- The klogd path already saved errno before logging, but omitted it from the diagnostic; its launcher log now includes the captured errno too.
+- Extended the Process lifecycle integration checker to assert exact call → capture → restore → log → rollback ordering for syslogd and capture-before-log/errno arguments for klogd. The existing workflow tracks the modified source and checker.
+- No cross-compile or router runtime test is claimed; exact-SHA Actions will provide the available regression verification.
+
 ## 2026-12-26 — Preserve errno for ttyd boot startup and containment
 
 - The notification queue workflow caught a boot path where PID 1 captured `ttyd_start_errno` from both `start_ttyd()` and the firewall-rejected `stop_ttyd()`, and aggregated it with `rc_service_start_status_with_errno()`, but the failure diagnostic printed only status.

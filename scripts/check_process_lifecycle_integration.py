@@ -1674,6 +1674,36 @@ assert "if (remote_config_status != 0)" in syslogd_start
 assert "log_ipaddr[0] = '\\0';" in syslogd_start
 assert "return remote_config_status;" not in syslogd_start
 assert "process_presence_start_retryable_unknown(process_state, start_errno)" in syslogd_start
+syslogd_launch_call = "start_status = _eval(syslogd_argv, NULL, 0, NULL);"
+syslogd_launch_at = syslogd_start.index(syslogd_launch_call)
+syslogd_errno_at = syslogd_start.index(
+    "start_errno = rc_service_start_failure_errno(start_status, errno);",
+    syslogd_launch_at,
+)
+syslogd_restore_at = syslogd_start.index("errno = start_errno;", syslogd_errno_at)
+syslogd_log_at = syslogd_start.index(
+    '"syslogd launcher failed (status=%d, errno=%d)"',
+    syslogd_restore_at,
+)
+syslogd_rollback_at = syslogd_start.index(
+    'optional_daemon_rollback_failed_start("syslogd", start_status, start_errno)',
+    syslogd_log_at,
+)
+assert (
+    syslogd_launch_at < syslogd_errno_at < syslogd_restore_at
+    < syslogd_log_at < syslogd_rollback_at
+)
+assert "start_status, start_errno);" in syslogd_start[syslogd_log_at:syslogd_rollback_at]
+klogd_start = c_function_body(services_source, "start_klogd_unlocked(void)")
+klogd_call = 'start_status = eval("/sbin/klogd");'
+klogd_call_at = klogd_start.index(klogd_call)
+klogd_errno_at = klogd_start.index("start_errno = errno > 0 ? errno :", klogd_call_at)
+klogd_log_at = klogd_start.index(
+    '"klogd launcher failed (status=%d, errno=%d)"',
+    klogd_errno_at,
+)
+assert klogd_call_at < klogd_errno_at < klogd_log_at
+assert "start_status, start_errno);" in klogd_start[klogd_log_at:]
 assert syslogd_start.index("process_presence_start_postcondition") < syslogd_start.index("return syslog_config_status;")
 assert 'nvram_safe_get("log_ipaddr")' not in syslogd_start
 assert 'nvram_safe_get_int("log_port"' not in syslogd_start

@@ -541,8 +541,10 @@ start_syslogd_unlocked(void)
 	errno = 0;
 	start_status = _eval(syslogd_argv, NULL, 0, NULL);
 	if (start_status != 0) {
-		logmessage(LOGNAME, "syslogd launcher failed (status=%d)", start_status);
-		start_errno = errno;
+		start_errno = rc_service_start_failure_errno(start_status, errno);
+		errno = start_errno;
+		logmessage(LOGNAME, "syslogd launcher failed (status=%d, errno=%d)",
+			   start_status, start_errno);
 		return optional_daemon_rollback_failed_start("syslogd", start_status, start_errno);
 	}
 
@@ -609,7 +611,7 @@ start_klogd_unlocked(void)
 		if (start_status != 0) {
 			start_errno = errno > 0 ? errno :
 				(start_status > 0 ? start_status : EIO);
-			logmessage(LOGNAME, "klogd launcher failed (status=%d)", start_status);
+			logmessage(LOGNAME, "klogd launcher failed (status=%d, errno=%d)", start_status, start_errno);
 			return optional_daemon_rollback_failed_start(
 				"klogd", start_status, start_errno);
 		}
