@@ -1,3 +1,9 @@
+## 2026-12-26 — Scope WAN readiness-abort contract to the startup helper
+
+- Source inspection after the exact-head checker update confirmed that `wan_start_abort_with_remote_service_status(failure, out)` is intentionally limited to the six early failures in `start_wan_internal()`. Full WAN restart/reconnect and LAN bridge recovery still call the legacy one-argument error-marker helper; their source behavior was not changed.
+- Corrected the remaining source-contract assertions to match those actual call boundaries, and added an explicit check that the readiness wrapper preserves the marker helper's first error and copies the same status to the optional output pointer. This avoids both false failures and silently omitting coverage of the new output contract.
+- Parent `main`: `fcd31a8a03bda05c8df75c2a202eab74def32b65`. The WAN route workflow on that parent was still pending when this correction was prepared; exact-head Actions on the new commit remain required.
+
 ## 2026-12-26 — Follow WAN VLAN startup abort checks through readiness adapter
 
 - WAN route Actions on exact SHA `59efef6fd7c213639eefa48bb67a0b02ca8bb77c` passed DNS-mode checked reads, PPPoE/manual-mode, WAN MTU, EAPOL, route flush, and other earlier checks, then failed only in `scripts/check_wan_vlan_setup.py`. The six early aborts inside `start_wan_internal()` now publish the WAN error marker through `wan_start_abort_with_remote_service_status()`, but the checker still expected the removed direct `wan_start_abort_with_error_state()` call.

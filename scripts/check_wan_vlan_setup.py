@@ -182,11 +182,18 @@ require("INT_MAX / 100" in fd and "return br_set_param_int(" in fd,
 
 wan_start = body(wan, "start_wan_internal(int *remote_service_status_out)")
 wan_start_abort = body(wan, "wan_start_abort_with_error_state(int failure_status)")
+remote_start_abort = body(wan, "wan_start_abort_with_remote_service_status(int failure_status,")
+remote_start_abort_compact = "".join(remote_start_abort.split())
 require("if (failure_status == 0)" in wan_start_abort and
         "failure_status = EIO;" in wan_start_abort and
         "set_wan_unit_error_status(0, 1)" in wan_start_abort and
         "rc_first_service_start_status(failure_status, publish_status)" in wan_start_abort,
         "pre-unit WAN startup abort must publish err=1 while preserving the original failure")
+require("wan_start_abort_with_error_state(failure_status)" in remote_start_abort and
+        "if (remote_service_status_out)" in remote_start_abort and
+        "*remote_service_status_out = status;" in remote_start_abort and
+        "return status;" in remote_start_abort,
+        "WAN startup abort wrapper must preserve the first failure and publish remote-service readiness")
 
 reset_abort = wan_start.index("if (wan_vars_reset_status != 0)")
 security_read = wan_start.index('get_nvram_int_checked_status(\n\t\t"fw_syn_cook"')
@@ -218,7 +225,7 @@ post_stop_restart = full_restart.index(
 wan_activation = full_restart.index("wan_start_status = start_wan();", post_stop_restart)
 post_stop_abort_region = full_restart[post_stop_restart:wan_activation]
 require(stop_wan_call < stop_wan_gate < post_stop_restart < wan_activation and
-        post_stop_abort_region.count("return wan_start_abort_with_remote_service_status(") == 9 and
+        post_stop_abort_region.count("return wan_start_abort_with_error_state(") == 9 and
         "return status;" not in post_stop_abort_region and
         "return switch_vlan_status;" not in post_stop_abort_region,
         "full WAN restart must republish err=1 after every post-teardown abort, before start_wan()")
@@ -230,7 +237,7 @@ reconnect_reset = reconnect.index("status = reset_wan_vars_status();", reconnect
 reconnect_detection = reconnect.index("detect_link_status = notify_reset_detect_link();", reconnect_reset)
 reconnect_prestart_region = reconnect[reconnect_reset:reconnect_detection]
 require(reconnect_stop < reconnect_stop_gate < reconnect_reset < reconnect_detection and
-        reconnect_prestart_region.count("return wan_start_abort_with_remote_service_status(") == 4 and
+        reconnect_prestart_region.count("return wan_start_abort_with_error_state(") == 4 and
         "return status;" not in reconnect_prestart_region and
         "return 0;" in reconnect_prestart_region,
         "failed reconnect preparation after stop_wan() must republish err=1 while preserving the intentional delay return")
@@ -570,7 +577,7 @@ full_wan_requiesce = full_wan_restart.index(
     "switch_vlan_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(",
     full_wan_vlan_failure)
 full_wan_requiesce_return = full_wan_restart.index(
-    "return wan_start_abort_with_remote_service_status(switch_vlan_status);", full_wan_requiesce)
+    "return wan_start_abort_with_error_state(switch_vlan_status);", full_wan_requiesce)
 full_wan_start = full_wan_restart.index("wan_start_status = start_wan();")
 full_wan_restore = full_wan_restart.index(
     "status = rc_bridge_vlan_topology_restore_wan(", full_wan_requiesce_return)
@@ -580,7 +587,7 @@ full_wan_restore_requiesce = full_wan_restart.index(
     "wan_restore_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(",
     full_wan_restore_failure)
 full_wan_restore_return = full_wan_restart.index(
-    "return wan_start_abort_with_remote_service_status(status);", full_wan_restore_requiesce)
+    "return wan_start_abort_with_error_state(status);", full_wan_restore_requiesce)
 require(full_wan_vlan_failure < full_wan_requiesce < full_wan_requiesce_return <
         full_wan_restore < full_wan_restore_failure < full_wan_restore_requiesce <
         full_wan_restore_return < full_wan_start and
@@ -953,7 +960,7 @@ restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_ou
 lan_bridge_call = restart.index("status = config_soft_bridge_lan();")
 lan_bridge_gate = restart.index("if (status != 0)", lan_bridge_call)
 lan_bridge_log = restart.index("LAN bridge VLAN setup failed (status=%d)", lan_bridge_gate)
-lan_bridge_return = restart.index("return wan_start_abort_with_remote_service_status(status);", lan_bridge_log)
+lan_bridge_return = restart.index("return wan_start_abort_with_error_state(status);", lan_bridge_log)
 wan_restart = restart.index("wan_start_status = start_wan();")
 require(lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_return < wan_restart,
         "full WAN restart must preserve LAN-side VLAN bridge setup failure before WAN startup")
