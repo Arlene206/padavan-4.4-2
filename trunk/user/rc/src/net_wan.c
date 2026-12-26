@@ -53,6 +53,7 @@
 #include "route_status_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "wan_vlan_vid_policy.h"
+#include "vlan_interface_policy.h"
 #include "modem_wan_start_policy.h"
 #include "detect_internet_notification_policy.h"
 #include "dnsmasq_file.h"
@@ -3206,7 +3207,7 @@ launch_viptv_wan(void)
 	int vlan_vid[2], vlan_pri, pvid_wan = 0;
 	int need_pvid, ret;
 	int is_vlan_filter, viptv_mode;
-	int vlan_flags, saved_errno, rollback_status;
+	int vlan_flags, vlan_exists, saved_errno, rollback_status;
 	char viptv_ifname[24], viptv_addr[16], viptv_mask[16], viptv_gate[16];
 	char viptv_iflast[24], vinet_iflast[24], wan_hwaddr[24];
 	char viptv_addr_setting[16], viptv_mask_setting[16], viptv_gate_setting[16];
@@ -3361,11 +3362,16 @@ launch_viptv_wan(void)
 	snprintf(rollback_entry.port_ifname, sizeof(rollback_entry.port_ifname),
 		 "%s", viptv_ifname);
 	vlan_flags = get_interface_flags(viptv_ifname);
-	if (vlan_flags < 0 && errno != ENODEV && errno != ENXIO)
-		return -1;
-	rollback_entry.port_vlan_existed = vlan_flags >= 0;
+	ret = vlan_interface_probe_result(vlan_flags, errno, &vlan_exists);
+	if (ret != 0) {
+		logmessage(LOGNAME,
+			   "cannot inspect IPTV VLAN interface %s (status=%d)",
+			   viptv_ifname, ret);
+		return ret;
+	}
+	rollback_entry.port_vlan_existed = vlan_exists;
 	rollback_entry.port_vlan_was_up =
-		rollback_entry.port_vlan_existed && ((vlan_flags & IFF_UP) != 0);
+		vlan_exists && ((vlan_flags & IFF_UP) != 0);
 
 
 	/* Remove a no-longer-used VLAN without losing its recovery handle. */

@@ -839,6 +839,20 @@ for key in ("viptv_ipaddr", "viptv_netmask", "viptv_gateway"):
     assert f'nvram_safe_get("{key}")' not in viptv
 
 snapshot_pos = iptv_setup.index("vlan_flags = get_interface_flags(viptv_ifname);")
+probe_result_pos = iptv_setup.index(
+    "ret = vlan_interface_probe_result(vlan_flags, errno, &vlan_exists);",
+    snapshot_pos
+)
+probe_error_gate = iptv_setup.index("if (ret != 0)", probe_result_pos)
+probe_error_return = iptv_setup.index("return ret;", probe_error_gate)
+ownership_commit = iptv_setup.index(
+    "rollback_entry.port_vlan_existed = vlan_exists;", probe_error_return
+)
+require(snapshot_pos < probe_result_pos < probe_error_gate < probe_error_return < ownership_commit,
+        "IPTV VLAN probe must distinguish absent interfaces from real inspection errors and preserve errno status before publishing ownership")
+require("return -1;" not in iptv_setup[probe_result_pos:ownership_commit],
+        "IPTV VLAN probe must not collapse interface inspection errors")
+
 create_pos = iptv_setup.index("ret = create_vlan_iface_tracked(")
 bridge_pos = iptv_setup.index("ret = config_soft_bridge_wan_internal(")
 rp_filter_pos = iptv_setup.index('ret = set_interface_conf_int("ipv4", viptv_ifname, "rp_filter", 0);')
