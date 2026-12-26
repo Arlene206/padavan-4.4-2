@@ -145,7 +145,8 @@ function validForm(){
 		if(!validate_range(document.form.vpnc_mru, 1000, 1460))
 			return false;
 		
-		if (document.form.vpnc_rnet.value.length > 0)
+		if (document.form.vpnc_rnet.value.length > 0 ||
+		    document.form.vpnc_rmsk.value.length > 0)
 			return valid_rlan_subnet(document.form.vpnc_rnet, document.form.vpnc_rmsk);
 	}
 

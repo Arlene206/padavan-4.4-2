@@ -27,6 +27,13 @@ policy = read("trunk/user/rc/src/vpn_client_route_lease_policy.h")
 test = read("trunk/user/rc/src/tests/vpn_client_route_lease_policy.c")
 vpn = read("trunk/user/rc/src/vpn_client.c")
 workflow = read(".github/workflows/vpn-server-stability.yml")
+ui = read("trunk/user/www/n56u_ribbon_fixed/vpncli.asp")
+ui_form = body(ui, "function validForm()")
+ui_subnet = body(ui, "function valid_rlan_subnet(")
+assert "document.form.vpnc_rnet.value.length > 0 ||" in ui_form
+assert "document.form.vpnc_rmsk.value.length > 0)" in ui_form
+assert "return valid_rlan_subnet(document.form.vpnc_rnet, document.form.vpnc_rmsk)" in ui_form
+assert "if (ip4rm == null || isMask(om.value) <= 0)" in ui_subnet
 
 default_route = body(policy, "vpn_client_route_lease_default_route_config_status(")
 assert "vpn_client_nvram_read_bool_status(1, 0, value, 0, enabled)" in default_route
