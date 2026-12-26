@@ -410,6 +410,20 @@ IAPPD_TEST_FULL_SCAN_REUSE_DURING_EXE_LOOKUP=1
 export IAPPD_TEST_FULL_SCAN_REUSE_DURING_EXE_LOOKUP
 (
   . "$tmp/iappd-functions.sh"
+
+# PID 1 invokes iappd.sh with umask 0000. Keep its transaction lock private.
+IAPPD_LIFECYCLE_LOCK_DIR="$tmp/zero-umask-iappd-lock"
+export IAPPD_LIFECYCLE_LOCK_DIR
+(
+  umask 0000
+  iappd_lifecycle_lock_acquire
+) || fail "could not acquire lifecycle lock under zero umask"
+[ "$(stat -c %a "$IAPPD_LIFECYCLE_LOCK_DIR")" = "700" ] ||
+  fail "lifecycle lock directory inherited the permissive caller umask"
+[ "$(stat -c %a "$IAPPD_LIFECYCLE_LOCK_DIR/pid")" = "600" ] ||
+  fail "lifecycle lock owner file is not private"
+rm -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+rmdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not remove zero-umask lock fixture"
   if process_state; then
     scan_status=0
   else

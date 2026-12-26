@@ -10,6 +10,8 @@ POLICY = ROOT / "trunk/user/ralinkiappd/src/iapp_select_fd_policy.h"
 DEADLINE_POLICY = ROOT / "trunk/user/ralinkiappd/src/iapp_tcp_deadline_policy.h"
 DEADLINE_TEST = ROOT / "trunk/user/ralinkiappd/tests/iapp_select_fd_policy.c"
 EVENT_LOG_POLL_POLICY = ROOT / "trunk/user/ralinkiappd/src/iapp_event_log_poll_policy.h"
+IAPPD_SCRIPT = ROOT / "trunk/user/ralinkiappd/iappd.sh"
+IAPPD_LIFECYCLE_TEST = ROOT / "trunk/user/ralinkiappd/tests/iappd_lifecycle.sh"
 
 
 def extract_function(source: str, name: str) -> str:
@@ -74,10 +76,18 @@ def require(condition: bool, message: str) -> None:
 def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     policy = POLICY.read_text(encoding="utf-8")
+    iappd_script = IAPPD_SCRIPT.read_text(encoding="utf-8")
+    iappd_lifecycle_test = IAPPD_LIFECYCLE_TEST.read_text(encoding="utf-8")
     require('#include "iapp_select_fd_policy.h"' in source,
             "Linux event loop must include the checked select descriptor policy")
     require("fd >= FD_SETSIZE" in policy,
             "policy must reject descriptors at and above FD_SETSIZE")
+    require("umask 077" in iappd_script and "iappd_lifecycle_lock_path" in iappd_script,
+            "IAPP lifecycle lock directory must be created under a private umask")
+    require("zero-umask-iappd-lock" in iappd_lifecycle_test and
+            "umask 0000" in iappd_lifecycle_test and
+            '"700"' in iappd_lifecycle_test,
+            "IAPP lifecycle regression must enforce a private lock under PID 1 umask")
 
     body = extract_function(source, "IAPP_RcvHandler")
     loop_start = body.find("while(1)")

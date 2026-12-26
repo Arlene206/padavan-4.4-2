@@ -5,14 +5,26 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository `Arlene206/padavan-4.4-2`; development branch `main` only. Current main: `51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2`; product changes include the CA trust-store zero-umask fix in this commit.
-- Exact `push` Actions attached to `51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2` were all QUEUED at the last poll (15 runs). AliDDNS signed API transport security regression `51869151971` and AI handoff documentation `51869151982` are among them. No run for this SHA is yet recorded as PASS.
-- Previous exact `push` Actions on `5fb74001d23ea6c5e1dd101a6d5e6c348afa6dd7` all 11 completed SUCCESS, including OpenVPN PID-file authority `51868587239`, AI handoff documentation `51868587298`, and workflow-size guard `51868587286`.
-- Protected archival branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Legacy PR #1 is CLOSED but UNMERGED (`ba48e22609e0c81ad757b06756fe91d05f39cbf6`). Its CA bootstrap and stdin-fed HMAC-SHA1 core are already represented in current main through `copyscripts.sh`, AliDDNS HMAC helper/package integration, and regression tests; do not duplicate-port the old PR delta.
-- Confirmed and fixed in `51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2`: PID 1 sets `umask(0000)` before `init_router()` invokes `/usr/bin/copyscripts.sh`. Bare mkdir on a fresh missing `/etc/ssl` hierarchy created 0777 directories, rejected by the installer’s own permission gate. Trusted-child creation now scopes `umask 022` to a subshell; regression checks both new directory levels are 0755 under caller umask 0000.
+- Repository Arlene206/padavan-4.4-2; development branch main only. Current main: f06c8e35e9f804a48fe1576c270f868ff0fe15c6; latest production slice: 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2.
+- Exact push Actions for production SHA 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2: 13 workflows PASS, including AliDDNS signed API transport regression 51869151971 (CA zero-umask runtime regression and updated Python contract both PASS), AI handoff 51869151982, HTTPD 51869151942, and Process lifecycle inventory 51869151988. Process inventory fail-closed 51869151992 and XY-C1 firmware 51869151967 were still IN_PROGRESS at the last poll; no L3 claim yet.
+- Documentation-only main commit f06c8e35e9f804a48fe1576c270f868ff0fe15c6 repaired the handoff file single-copy structure. Its AI handoff documentation workflow 51869224379 PASSed.
+- Previous OpenVPN contract-validation SHA 5fb74001d23ea6c5e1dd101a6d5e6c348afa6dd7 had all 11 exact push runs PASS.
+- Protected archival branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Legacy PR #1 is CLOSED but UNMERGED (ba48e22609e0c81ad757b06756fe91d05f39cbf6). Its CA bootstrap and stdin-fed HMAC-SHA1 core are already represented in current main; do not duplicate-port.
+- Fixed boot-time CA trust-store directory creation under PID 1 umask(0000) in source SHA 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2: copyscripts.sh scopes umask 022 to mkdir; the zero-mask runtime regression passed in AliDDNS run 51869151971.
+- New confirmed defect under repair: the Ralink IAPP daemon lifecycle lock uses bare mkdir from an iappd.sh command launched by PID 1, also inheriting umask(0000). This creates the supposedly private /var/run/ralinkiappd.lifecycle.lock as 0777, allowing local users to alter lock directory entries and undermine transaction exclusion. The active slice sets umask 077 in a subshell and tests 0700 directory / 0600 owner file under zero caller umask.
 - Firmware L3 for the active source tree is NOT VERIFIED. Physical-router L4 remains NOT VERIFIED.
 ## Completed implementation in this session
+
+### CA trust-store directory creation under PID 1 umask — 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2
+
+- init_main_loop() sets umask(0000) before init_router() synchronously executes /usr/bin/copyscripts.sh. On fresh rootfs, the old bare mkdir created /etc/ssl and /etc/ssl/certs as 0777, then CA bootstrap rejected them.
+- copyscripts.sh now scopes umask 022 to trusted-child mkdir; the caller mask is unchanged. copyscripts_ca_status.sh installs to a fresh path under umask 0000 and asserts both directories are 0755. AliDDNS exact run 51869151971 PASSed the full shell regression and source checker, including this case.
+
+### Ralink IAPP lifecycle lock directory private-mode fix — in flight
+
+- start_services_once() launches /usr/bin/iappd.sh restart from PID 1. Since PID 1 uses umask(0000), iappd_lifecycle_lock_acquire() created the transaction lock directory with mode 0777 using bare mkdir. The owner file itself is created under umask 077, but the writable directory permits unlink/replace of that file by local users and defeats lifecycle serialization.
+- The active source slice changes lock-directory creation to (umask 077; mkdir ...); its lifecycle regression acquires the lock inside a umask 0000 subshell and asserts mode 0700 for the directory and 0600 for the owner file. The IAPP workflow already watches the implementation, test and checker. Local tests were not run here; exact-head Actions are required.
 
 ### OpenVPN argv2 role-contract exact-head validation
 
@@ -80,11 +92,12 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-The production slice at `51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2` is complete and pushed. Its exact push Actions were QUEUED at the last poll, especially AliDDNS signed API transport security regression `51869151971`. Poll exact-head Actions and inspect logs for any failure; do not re-run startup recovery or repeat the already-passed OpenVPN role-source audit.
+Current source task is the Ralink IAPP lifecycle lock directory permission fix, based on current main parent f06c8e35e9f804a48fe1576c270f868ff0fe15c6.
 
-The zero-umask regression is in `trunk/user/scripts/tests/copyscripts_ca_status.sh`; source and semantic checker updates are in `trunk/user/scripts/files/usr/bin/copyscripts.sh` and `scripts/check_aliddns_api_transport.py`. The existing `.github/workflows/aliddns-api-transport.yml` runs both the test and checker on these paths. Local shell execution was NOT RUN in this connector-only session.
+- PID 1 sets umask 0000 and invokes iappd.sh restart through system(). The IAPP lock helper must create its directory under umask 077; otherwise the lock is world-writable despite a 0600 pid file.
+- Regression is added to trunk/user/ralinkiappd/tests/iappd_lifecycle.sh; the source contract is updated in scripts/check_iappd_select_fd.py. Existing .github/workflows/iappd-lifecycle.yml already watches all changed files and runs both test and checker.
+- The prior CA zero-umask source slice is green on exact AliDDNS run 51869151971. Process fail-closed run 51869151992 and XY-C1 build 51869151967 for source SHA 51fd4dc... were in progress at last poll.
 
-After the CI checkpoint, continue the repository P1 queue from `REFACTOR_ROADMAP.md`, selecting a distinct caller-backed RC/PID1, service lifecycle, or network-state defect. Do not claim L3 without Build + TRX verification + artifact upload on one exact production SHA; physical-router L4 remains NOT VERIFIED.
 ## Exact-SHA verification
 
 ### MiniUPnP checker correction `2f3583686535143c63b7e32fe77d127c40913828`
@@ -164,10 +177,10 @@ After the CI checkpoint, continue the repository P1 queue from `REFACTOR_ROADMAP
 
 ## Exact first action for the next GPT
 
-1. Check exact `push` Actions for `51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2`. Require AliDDNS API transport (`51869151971`) to pass its CA bootstrap runtime regression and Python source contract; inspect the failed job log if it does not.
-2. Also verify the AI handoff documentation workflow and any other exact-head checks; the 15 runs attached to this SHA were QUEUED at the last poll, not PASS.
-3. Once the CA zero-umask regression is green, continue the repository P1 queue from `REFACTOR_ROADMAP.md` without reopening completed slices. Keep atomic complete-tree commits and update `main` only through `force=false` plus the exact expected parent SHA.
-4. Preserve the archival backup branch at `72f4f157a084f8184b9597ca5bf334b8080e5807`. L3 requires Build + TRX verification + artifact upload on one exact production SHA; physical-router L4 remains NOT VERIFIED.
+1. Verify exact push Actions for the newest main SHA; require Ralink IAPP daemon firewall lifecycle (iappd-lifecycle.yml) to compile/run its zero-umask lock test and pass the Python source checker. Inspect logs if any job fails.
+2. Poll prior source SHA 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2 runs 51869151992 (process fail-closed) and 51869151967 (XY-C1 build/TRX/upload). AliDDNS run 51869151971 already PASSed, including the new CA regression; docs-only descendant AI handoff check 51869224379 PASSed.
+3. Continue the P1 queue from REFACTOR_ROADMAP.md only after completing this exact-SHA checkpoint. Use complete-tree atomic commits and compare-and-swap main; never touch the protected backup branch.
+4. L3 requires Build + TRX verification + artifact upload on one exact production SHA; physical-router L4 remains NOT VERIFIED.
 ## Mandatory handoff checkpoint
 
 At every future handoff, inspect the live repository state and compare it with this file. The checkpoint is mandatory; a document edit is conditional. If the next action and all checkpoint facts remain accurate, do not create a documentation-only commit.

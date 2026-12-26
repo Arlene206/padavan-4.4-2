@@ -1,3 +1,9 @@
+## 2026-12-26 — Keep the Ralink IAPP lifecycle lock private under PID 1 umask
+
+- Parent main SHA: f06c8e35e9f804a48fe1576c270f868ff0fe15c6. init_main_loop() sets process umask to 0000, and services.c invokes /usr/bin/iappd.sh restart synchronously from PID 1.
+- Confirmed defect: iappd_lifecycle_lock_acquire() used bare mkdir for /var/run/ralinkiappd.lifecycle.lock. With inherited umask 0000 this creates a mode-0777 lock directory. Although its pid owner file is mode 0600, a local user can write the parent directory and unlink/replace that entry, undermining start/stop/restart transaction exclusion.
+- Changed lock-directory creation to (umask 077; mkdir ...), preserving the caller mask. Added a lifecycle regression that acquires the lock inside a zero-umask subshell and requires mode 0700 for the directory and 0600 for its owner file. Updated check_iappd_select_fd.py to require both fix and regression.
+- iappd-lifecycle.yml already path-filters all three changed files and runs the lifecycle script and checker. Local tests were NOT RUN in this remote-only session; exact-head push Actions are PENDING at commit creation. No L3/L4 claim.
 ## 2026-12-26 — Make CA trust-store directory creation independent of PID 1 umask
 
 - Parent main SHA: `5fb74001d23ea6c5e1dd101a6d5e6c348afa6dd7`. Startup sets `umask(0000)` in PID 1 before `init_router()` synchronously runs `/usr/bin/copyscripts.sh`.
