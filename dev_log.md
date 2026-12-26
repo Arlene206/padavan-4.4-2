@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve networkmap startup and refresh errno across diagnostics
+
+- The networkmap controller already snapshots errno around its lifecycle-lock wrappers, but three inner paths still logged before preserving the operation error: initial process-inventory rejection, a failed `eval()` launch (errno was captured after `logmessage()`), and restart/refresh inventory or signal failures. The wrapper therefore could receive a stale diagnostic errno rather than the real failure.
+- Capture launch errno with `rc_service_start_failure_errno()` before logging, use the scanner's recorded `snapshot.error` as the post-launch inventory source, and restore inventory/signal/`EAGAIN` errors after diagnostics. Keep detached-start rollback responsible for returning the captured primary startup status.
+- Added ordered source assertions to `check_networkmap_signals.py`; its workflow already covers `services.c` and the checker, so no workflow path expansion was needed. Parent `0296db5`; validate the exact descendant networkmap and process-lifecycle Actions. This is source-level verification only, not router/hardware testing.
+
 ## 2026-12-26 — Preserve VPN startup errno across lease diagnostics and timeout logs
 
 - Audited the complete `start_vpn_server_locked()` error paths after the boot caller began capturing VPN startup errno. Found two lease-inventory failure branches that logged the current errno then returned `-1` without restoring it, plus the PPTP readiness timeout path that set `ETIMEDOUT` before its log call.

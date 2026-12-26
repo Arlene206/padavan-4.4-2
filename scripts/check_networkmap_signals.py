@@ -494,6 +494,41 @@ compact_probe_decide = re.sub(r"\s+", " ", probe_decide)
 assert "errno = process_state == PROCESS_PRESENCE_UNKNOWN && scan_error > 0 ? scan_error : EIO;" in compact_probe_decide
 assert "errno = ETIMEDOUT;" in start
 assert "return eval(" not in start
+
+# Every diagnostic on a failed process inventory or signal path must preserve
+# the original errno before the lifecycle wrapper observes the return value.
+start_inventory_log = start.index("networkmap start aborted: process inventory unknown")
+start_inventory_restore = start.index("rc_service_lifecycle_restore_errno(scan_error);", start_inventory_log)
+start_inventory_return = start.index("return -1;", start_inventory_restore)
+assert start_inventory_log < start_inventory_restore < start_inventory_return
+
+launch_eval = start.index('launch_status = eval("/usr/sbin/networkmap"')
+launch_error = start.index("launch_errno = rc_service_start_failure_errno(launch_status, errno);", launch_eval)
+launch_log = start.index('logmessage(LOGNAME, "networkmap launch failed (status=%d)", launch_status);', launch_eval)
+launch_rollback = start.index('return optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno);', launch_eval)
+assert launch_eval < launch_error < launch_log < launch_rollback
+
+probe_abort = start.index("if (probe_decision == NETWORKMAP_START_PROBE_ABORT)")
+probe_snapshot_error = start.index("scan_error = snapshot.error > 0 ? snapshot.error :", probe_abort)
+probe_errno_capture = start.index("launch_errno = scan_error;", probe_abort)
+probe_log = start.index("networkmap startup inventory unavailable", probe_abort)
+probe_rollback = start.index('return optional_daemon_rollback_failed_start("networkmap", -1, launch_errno);', probe_abort)
+assert probe_snapshot_error < probe_errno_capture < probe_log < probe_rollback
+
+restart_inventory_log = restart.index("networkmap restart aborted: process inventory unknown")
+restart_inventory_restore = restart.index("rc_service_lifecycle_restore_errno(scan_error);", restart_inventory_log)
+restart_inventory_return = restart.index("return -1;", restart_inventory_restore)
+assert restart_inventory_log < restart_inventory_restore < restart_inventory_return
+
+restart_signal_log = restart.index("networkmap refresh signal failed")
+restart_signal_restore = restart.index("rc_service_lifecycle_restore_errno(saved_errno);", restart_signal_log)
+restart_signal_return = restart.index("return -1;", restart_signal_restore)
+assert restart_signal_log < restart_signal_restore < restart_signal_return
+
+restart_exhaustion_log = restart.index("networkmap restart could not refresh a stable process generation")
+restart_exhaustion_restore = restart.index("rc_service_lifecycle_restore_errno(EAGAIN);", restart_exhaustion_log)
+restart_exhaustion_return = restart.index("return -1;", restart_exhaustion_restore)
+assert restart_exhaustion_log < restart_exhaustion_restore < restart_exhaustion_return
 launch = start.index('launch_status = eval("/usr/sbin/networkmap"')
 initial_wait = start.index('service_start_probe_wait("networkmap", NETWORKMAP_START_INITIAL_WAIT_SECONDS)')
 post_launch_inventory = start.index('state = process_inventory_scan("networkmap", &snapshot);', launch)

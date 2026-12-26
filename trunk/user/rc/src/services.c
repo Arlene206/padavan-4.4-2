@@ -1267,9 +1267,9 @@ start_networkmap_unlocked(int first_call)
 	if (!networkmap_start_allowed(state)) {
 		scan_error = snapshot.error > 0 ? snapshot.error : EIO;
 		process_snapshot_release(&snapshot);
-		errno = scan_error;
 		logmessage(LOGNAME, "networkmap start aborted: process inventory unknown (errno=%d)",
 			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	process_snapshot_release(&snapshot);
@@ -1285,14 +1285,14 @@ start_networkmap_unlocked(int first_call)
 	errno = 0;
 	launch_status = eval("/usr/sbin/networkmap", (first_call) ? "-w" : "");
 	if (launch_status != 0) {
+		launch_errno = rc_service_start_failure_errno(launch_status, errno);
 		logmessage(LOGNAME, "networkmap launch failed (status=%d)", launch_status);
-		launch_errno = errno;
 		return optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno);
 	}
 
 	launch_status = service_start_probe_wait("networkmap", NETWORKMAP_START_INITIAL_WAIT_SECONDS);
 	if (launch_status != 0) {
-		launch_errno = errno;
+		launch_errno = rc_service_start_failure_errno(launch_status, errno);
 		return optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno);
 	}
 	for (attempt = 0; attempt < NETWORKMAP_START_PROBE_ATTEMPTS; attempt++) {
@@ -1303,13 +1303,13 @@ start_networkmap_unlocked(int first_call)
 			return 0;
 		}
 		if (probe_decision == NETWORKMAP_START_PROBE_ABORT) {
-			scan_error = errno > 0 ? errno : EIO;
+			scan_error = snapshot.error > 0 ? snapshot.error :
+				(errno > 0 ? errno : EIO);
 			process_snapshot_release(&snapshot);
-			errno = scan_error;
+			launch_errno = scan_error;
 			logmessage(LOGNAME,
 				   "networkmap startup inventory unavailable (state=%d, errno=%d)",
 				   state, scan_error);
-			launch_errno = scan_error;
 			return optional_daemon_rollback_failed_start("networkmap", -1, launch_errno);
 		}
 		process_snapshot_release(&snapshot);
@@ -1318,14 +1318,14 @@ start_networkmap_unlocked(int first_call)
 			launch_status = service_start_probe_wait(
 				"networkmap", NETWORKMAP_START_RETRY_WAIT_SECONDS);
 			if (launch_status != 0) {
-				launch_errno = errno;
+				launch_errno = rc_service_start_failure_errno(launch_status, errno);
 				return optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno);
 			}
 		}
 	}
 
-	errno = ETIMEDOUT;
 	logmessage(LOGNAME, "networkmap daemon did not remain running after launch");
+	errno = ETIMEDOUT;
 	return optional_daemon_rollback_failed_start("networkmap", -1, ETIMEDOUT);
 }
 
@@ -1360,10 +1360,10 @@ restart_networkmap_unlocked(void)
 		if (action == NETWORKMAP_DAEMON_ABORT) {
 			scan_error = snapshot.error > 0 ? snapshot.error : EIO;
 			process_snapshot_release(&snapshot);
-			errno = scan_error;
 			logmessage(LOGNAME,
 				   "networkmap restart aborted: process inventory unknown (errno=%d)",
 				   scan_error);
+			rc_service_lifecycle_restore_errno(scan_error);
 			return -1;
 		}
 		if (action == NETWORKMAP_DAEMON_START) {
@@ -1379,16 +1379,17 @@ restart_networkmap_unlocked(void)
 		if (result == 0)
 			return 0;
 		if (saved_errno != ESRCH) {
-			errno = saved_errno > 0 ? saved_errno : EIO;
+			saved_errno = saved_errno > 0 ? saved_errno : EIO;
 			logmessage(LOGNAME,
-				   "networkmap refresh signal failed (errno=%d)", errno);
+				   "networkmap refresh signal failed (errno=%d)", saved_errno);
+			rc_service_lifecycle_restore_errno(saved_errno);
 			return -1;
 		}
 	}
 
-	errno = EAGAIN;
 	logmessage(LOGNAME,
 		   "networkmap restart could not refresh a stable process generation");
+	rc_service_lifecycle_restore_errno(EAGAIN);
 	return -1;
 }
 
