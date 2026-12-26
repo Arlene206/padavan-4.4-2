@@ -325,6 +325,18 @@ rc_bridge_init_bridge_up_allowed(int required_setup_status, int wait_status)
 }
 
 /*
+ * The temporary AP main interface must be shut down after every settle wait,
+ * including a bounded EINTR failure. Reconfigure its driver state only after
+ * the full interval completed and the interface-down operation succeeded.
+ */
+static inline int
+rc_bridge_init_radio_config_restore_allowed(int settle_status,
+					   int main_down_status)
+{
+	return settle_status == 0 && main_down_status == 0;
+}
+
+/*
  * A failed runtime VLAN apply may have failed during its initial WAN quiesce,
  * or a multi-port restore may have enabled some WAN PHYs before reporting an
  * error. Retry power-off before returning to preserve fail-closed behavior.

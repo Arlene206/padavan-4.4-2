@@ -346,24 +346,31 @@ bridge_status_gate = bridge.index("if (lan_bridge_start_block_status == 0)", ini
 bridge_up = bridge.index("ifconfig(IFNAME_BR, IFUP, NULL, NULL)", bridge_status_gate)
 assert initial_wait < initial_status < initial_record < bridge_status_gate < bridge_up
 
-five_wait = bridge.index("operation_status = service_wait_microseconds(500000U);")
-five_status = bridge.index("operation_status = rc_bridge_init_wait_status(operation_status, errno);", five_wait)
-five_record = bridge.index('rc_bridge_init_record(&bridge_status, "wait for 5GHz radio settle", operation_status);', five_status)
-five_gate = bridge.index("if (operation_status == 0) {", five_record)
-five_down = bridge.index("ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL)", five_gate)
-five_config = bridge.index("gen_ralink_config_5g(0)", five_down)
-assert five_wait < five_status < five_record < five_gate < five_down < five_config
+five_wait = bridge_compact.index("radio_settle_status = service_wait_microseconds(500000U);")
+five_status = bridge_compact.index("radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);", five_wait)
+five_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "wait for 5GHz radio settle", radio_settle_status);', five_status)
+five_down = bridge_compact.index("operation_status = ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL);", five_record)
+five_down_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "restore 5GHz main interface down", operation_status);', five_down)
+five_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed(radio_settle_status, operation_status))", five_down_record)
+five_config = bridge_compact.index("gen_ralink_config_5g(0)", five_restore_gate)
+assert five_wait < five_status < five_record < five_down < five_down_record < five_restore_gate < five_config
 
-two_wait = bridge.index("operation_status = service_wait_microseconds(500000U);", five_wait + 1)
-two_status = bridge.index("operation_status = rc_bridge_init_wait_status(operation_status, errno);", two_wait)
-two_record = bridge.index('rc_bridge_init_record(&bridge_status, "wait for 2.4GHz radio settle", operation_status);', two_status)
-two_gate = bridge.index("if (operation_status == 0) {", two_record)
-two_down = bridge.index("ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL)", two_gate)
-two_config = bridge.index("gen_ralink_config_2g(0)", two_down)
-assert two_wait < two_status < two_record < two_gate < two_down < two_config
+two_wait = bridge_compact.index("radio_settle_status = service_wait_microseconds(500000U);", five_wait + 1)
+two_status = bridge_compact.index("radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);", two_wait)
+two_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "wait for 2.4GHz radio settle", radio_settle_status);', two_status)
+two_down = bridge_compact.index("operation_status = ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL);", two_record)
+two_down_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "restore 2.4GHz main interface down", operation_status);', two_down)
+two_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed(radio_settle_status, operation_status))", two_down_record)
+two_config = bridge_compact.index("gen_ralink_config_2g(0)", two_restore_gate)
+assert five_wait < five_status < five_record < five_down < five_down_record < five_restore_gate < five_config
+assert two_wait < two_status < two_record < two_down < two_down_record < two_restore_gate < two_config
+assert bridge_compact.count("rc_bridge_init_radio_config_restore_allowed(radio_settle_status, operation_status)") == 2
 
 assert "wait_status == 0" in policy and "return wait_errno > 0 ? wait_errno : EIO;" in policy
 for marker in (
+    "test_radio_config_restore_requires_settle_and_interface_shutdown",
+    "rc_bridge_init_radio_config_restore_allowed(EINTR, 0) == 0",
+    "rc_bridge_init_radio_config_restore_allowed(0, EIO) == 0",
     "test_bridge_settle_wait_status_is_fail_closed",
     "rc_bridge_init_wait_status(-1, EINTR)",
     "rc_bridge_init_wait_status(-1, 0) == EIO",

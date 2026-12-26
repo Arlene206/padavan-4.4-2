@@ -691,6 +691,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 {
 	rc_bridge_init_status_t bridge_status;
 	int operation_status;
+	int radio_settle_status;
 	int bridge_setup_status = 0;
 	int switch_config_status = 0;
 	int switch_power_status;
@@ -1135,12 +1136,15 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 #if BOARD_HAS_5G_RADIO
 	if (!wl_radio_on || (wl_mode_x == 1 || wl_mode_x == 3)) {
 		/* Preserve the hardware settle interval across handled signals. */
-		operation_status = service_wait_microseconds(500000U);
-		operation_status = rc_bridge_init_wait_status(operation_status, errno);
-		rc_bridge_init_record(&bridge_status, "wait for 5GHz radio settle", operation_status);
-		if (operation_status == 0) {
-			operation_status = ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL);
-			rc_bridge_init_record(&bridge_status, "restore 5GHz main interface down", operation_status);
+		radio_settle_status = service_wait_microseconds(500000U);
+		radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);
+		rc_bridge_init_record(&bridge_status, "wait for 5GHz radio settle", radio_settle_status);
+
+		/* Even a failed settle wait must not leave the temporary AP interface up. */
+		operation_status = ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL);
+		rc_bridge_init_record(&bridge_status, "restore 5GHz main interface down", operation_status);
+		if (rc_bridge_init_radio_config_restore_allowed(
+			radio_settle_status, operation_status)) {
 			operation_status = gen_ralink_config_5g(0);
 			rc_bridge_init_record(&bridge_status, "restore 5GHz wireless configuration", operation_status);
 		}
@@ -1153,12 +1157,15 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 #if !defined(USE_RT3352_MII)
 	if (!rt_radio_on || (rt_mode_x == 1 || rt_mode_x == 3)) {
 		/* Do not reconfigure the band until its full settle interval passes. */
-		operation_status = service_wait_microseconds(500000U);
-		operation_status = rc_bridge_init_wait_status(operation_status, errno);
-		rc_bridge_init_record(&bridge_status, "wait for 2.4GHz radio settle", operation_status);
-		if (operation_status == 0) {
-			operation_status = ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL);
-			rc_bridge_init_record(&bridge_status, "restore 2.4GHz main interface down", operation_status);
+		radio_settle_status = service_wait_microseconds(500000U);
+		radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);
+		rc_bridge_init_record(&bridge_status, "wait for 2.4GHz radio settle", radio_settle_status);
+
+		/* Always quiesce the temporary AP interface, even if the wait failed. */
+		operation_status = ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL);
+		rc_bridge_init_record(&bridge_status, "restore 2.4GHz main interface down", operation_status);
+		if (rc_bridge_init_radio_config_restore_allowed(
+			radio_settle_status, operation_status)) {
 			operation_status = gen_ralink_config_2g(0);
 			rc_bridge_init_record(&bridge_status, "restore 2.4GHz wireless configuration", operation_status);
 		}

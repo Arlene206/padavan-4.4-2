@@ -982,6 +982,18 @@ test_inic_isolation_reset_requires_checked_mlme_state(void)
 }
 
 static void
+test_radio_config_restore_requires_settle_and_interface_shutdown(void)
+{
+	assert(rc_bridge_init_radio_config_restore_allowed(0, 0) == 1);
+	assert(rc_bridge_init_radio_config_restore_allowed(EINTR, 0) == 0);
+	assert(rc_bridge_init_radio_config_restore_allowed(EIO, 0) == 0);
+	assert(rc_bridge_init_radio_config_restore_allowed(-1, 0) == 0);
+	assert(rc_bridge_init_radio_config_restore_allowed(0, EIO) == 0);
+	assert(rc_bridge_init_radio_config_restore_allowed(0, -1) == 0);
+	assert(rc_bridge_init_radio_config_restore_allowed(EINTR, EIO) == 0);
+}
+
+static void
 test_bridge_settle_wait_status_is_fail_closed(void)
 {
 	rc_bridge_init_status_t status;
@@ -1041,6 +1053,7 @@ main(void)
 	test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness();
 	test_runtime_vlan_failure_retries_wan_quiesce();
 	test_runtime_vlan_restore_reenables_wan_only_after_success();
+	test_radio_config_restore_requires_settle_and_interface_shutdown();
 	test_bridge_settle_wait_status_is_fail_closed();
 	test_lan_interface_bound_services_require_confirmed_readiness();
 	test_unconfirmed_wan_quiesce_blocks_lan_bridge();
