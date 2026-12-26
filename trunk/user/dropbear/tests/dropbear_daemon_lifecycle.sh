@@ -529,7 +529,12 @@ if func_start ""; then start_status=0; else start_status=$?; fi
 [ "$start_status" -eq 1 ] || fail "late-child readiness timeout changed status to $start_status"
 [ -e "$DROPBEAR_TEST_LATE_MARKER" ] || fail "late child was not injected after initial rollback ABSENT scan"
 if dropbear_process_state; then late_scan_status=0; else late_scan_status=$?; fi
-[ "$(cat "$TEST_SIGNALS")" = "-TERM 811" ] || fail "late child did not receive one identity-checked TERM (signals=$(cat "$TEST_SIGNALS"); scan=$late_scan_status; pids=$dropbear_process_pids; stat=$(cat "$TEST_PROC_ROOT/811/stat" 2>/dev/null); exe=$(readlink "$TEST_PROC_ROOT/811/exe" 2>/dev/null); expected=$(stat -L -c '%d:%i' "$TEST_BIN" 2>/dev/null); sleeps=$(cat "$DROPBEAR_TEST_SLEEP_COUNT"))"
+dropbear_identity_pid=811
+dropbear_identity_dir="$TEST_PROC_ROOT/811"
+if dropbear_process_stat_identity_read; then late_stat_status=0; else late_stat_status=$?; fi
+late_stat_start=$dropbear_identity_start_time
+if dropbear_process_identity_matches 811 18011; then late_identity_status=0; else late_identity_status=$?; fi
+[ "$(cat "$TEST_SIGNALS")" = "-TERM 811" ] || fail "late child did not receive one identity-checked TERM (signals=$(cat "$TEST_SIGNALS"); scan=$late_scan_status; direct_identity=$late_identity_status; stat_read=$late_stat_status; parsed_start=$late_stat_start; expected_exe=$dropbear_expected_exe; actual_exe=$(stat -L -c '%d:%i' "$TEST_PROC_ROOT/811/exe" 2>/dev/null); expected_path=$dropbear_expected_exe_path; exe=$(readlink "$TEST_PROC_ROOT/811/exe" 2>/dev/null); stat=$(cat "$TEST_PROC_ROOT/811/stat" 2>/dev/null); sleeps=$(cat "$DROPBEAR_TEST_SLEEP_COUNT"))"
 [ ! -d "$TEST_PROC_ROOT/811" ] || fail "late Dropbear child survived the rollback grace window"
 unset DROPBEAR_TEST_LATE_PID DROPBEAR_TEST_LATE_START DROPBEAR_TEST_LATE_AFTER_SLEEP
 echo "Dropbear startup rollback stops a child that appears after the initial ABSENT scan: PASS"
