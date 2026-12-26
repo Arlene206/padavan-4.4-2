@@ -1,3 +1,9 @@
+## 2026-12-26 — Make infosvr launcher errno visible and align its source contract
+
+- The infosvr daemon launcher already mapped a failed `eval()` to a stable errno with `rc_service_start_failure_errno()` and passed that errno into rollback. Its failure message displayed only the raw launcher status, hiding the cause. Updated the log to include the normalized/saved errno.
+- The previous lifecycle checker expected a direct `start_errno = errno` assignment, but the real implementation deliberately distinguishes positive wait statuses (mapped to `EIO`) from a negative launch result (mapped from the saved errno). Updated the checker to assert that mapping and the errno-bearing log arguments.
+- Rollback and optional-daemon failure semantics are unchanged. Exact-SHA infosvr workflow must validate the checker update; no local firmware/router test is claimed.
+
 ## 2026-12-26 — Include captured errno in VPN server boot failure diagnostics
 
 - PID 1 already clears/captures errno around `start_vpn_server()` and preserves it in `rc_service_start_status_with_errno()`, but the boot diagnostic omitted the captured value. Updated the message and arguments to report both status and errno.

@@ -767,8 +767,8 @@ start_infosvr_enabled_unlocked(void)
 	if (start_status != 0) {
 		start_errno = start_status > 0 ? EIO :
 			rc_service_start_failure_errno(start_status, errno);
-		logmessage("infosvr", "infosvr launch failed (status=%d)",
-			   start_status);
+		logmessage("infosvr", "infosvr launch failed (status=%d, errno=%d)",
+			   start_status, start_errno);
 		return optional_daemon_rollback_failed_start("infosvr", -1, start_errno);
 	}
 
