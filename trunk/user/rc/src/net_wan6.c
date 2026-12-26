@@ -3146,7 +3146,8 @@ int stop_dhcp6c(void)
 {
 	char *svcs[] = { "dhcp6c", NULL };
 	unsigned long generation;
-	int session_fd, stop_status, stop_errno, unlock_status, saved_errno, unlock_errno;
+	int session_fd, stop_status, stop_errno, unlock_status, saved_errno;
+	int unlock_errno = 0;
 	int callback_lock_retained = 0;
 
 	errno = 0;
@@ -3203,8 +3204,8 @@ int stop_dhcp6c(void)
 	}
 	if (stop_status != 0)
 		logmessage("DHCPv6 WAN Client",
-			   "client stop or callback-lock release incomplete (status=%d)",
-			   stop_status);
+			   "client stop or callback-lock release incomplete (status=%d, stop_errno=%d, unlock_errno=%d)",
+			   stop_status, stop_errno, unlock_errno);
 	if (stop_status < 0)
 		errno = stop_errno;
 	return stop_status;

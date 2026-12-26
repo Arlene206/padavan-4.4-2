@@ -1,3 +1,9 @@
+## 2026-12-26 — Report DHCPv6 stop and unlock errors separately
+
+- stop_dhcp6c() already preserved the daemon-stop errno as the primary failure and logged a callback-lock release failure separately, but its final aggregate diagnostic only exposed the status and hid both errno values. It now logs stop_errno and unlock_errno independently; unlock_errno is initialized to zero so a successful release has deterministic diagnostics.
+- Extended the source checker to enforce the initialized secondary errno and the expanded final log arguments. No runtime policy changed.
+- No local checker/C test execution, firmware build, TRX validation or router test was performed; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Fix missing-state test fixture setup
 
 - Corrected the first-token publication regression fixture: the shared state-file helper requires non-NULL content, so the test now creates a unique temporary pathname and removes the seed file before acquiring the session lock. This preserves the intended missing-state/lstat(ENOENT) scenario without dereferencing NULL.

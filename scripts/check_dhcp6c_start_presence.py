@@ -169,7 +169,7 @@ stop_errno_capture = stop_body_compact.index(
     stop_kill,
 )
 stop_final_log = stop_body_compact.index(
-    'logmessage("DHCPv6WANClient","clientstoporcallback-lockreleaseincomplete(status=%d)",stop_status);',
+    'logmessage("DHCPv6WANClient","clientstoporcallback-lockreleaseincomplete(status=%d,stop_errno=%d,unlock_errno=%d)",stop_status,stop_errno,unlock_errno);',
     stop_errno_capture,
 )
 stop_errno_restore = stop_body_compact.index(
@@ -417,5 +417,16 @@ write_errno_reset = write_body.index("errno=0;return0;", rename_success)
 assert lstat_expected_missing < rename_success < write_errno_reset
 assert "test_session_state_write_first_publication_clears_expected_enoent" in TEST
 assert "test_session_state_write_first_publication_clears_expected_enoent();" in TEST
+
+# The final stop diagnostic distinguishes the primary daemon-stop errno from
+# a secondary lock-release errno, and the latter is initialized on success.
+stop_decl = stop_body.index("int session_fd, stop_status, stop_errno, unlock_status, saved_errno;")
+unlock_init = stop_body.index("int unlock_errno = 0;", stop_decl)
+final_log = stop_body.index(
+    'clientstoporcallback-lockreleaseincomplete(status=%d,stop_errno=%d,unlock_errno=%d)',
+    unlock_init,
+)
+assert stop_decl < unlock_init < final_log
+assert "stop_errno, unlock_errno" in SOURCE
 
 print("DHCPv6 start readiness and rollback contract: PASS")
