@@ -605,8 +605,12 @@ for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
     assert token in signal_test, "PID 1 signal mask unit case missing: " + token
 assert "return first_status;" in signal_init
 assert "!signal_state.reap_pending" in loop
-assert "if (signal_state.reap_pending && !signal_state.shutdown_pending)" in loop
+assert "if ((signal_state.reap_pending || pid1_sigchld_reap_polling) &&" in loop
 assert "pid1_signal_reap_available_children(&signal_state, waitpid);" in loop
+assert "if (pid1_sigchld_reap_polling)" in loop
+assert loop.index("if (pid1_sigchld_reap_polling)") < loop.index("pid1_signal_take_console_shell_reaped(")
+assert "init_signal_mask_update( SIG_UNBLOCK, &child_reap_mask, NULL," in " ".join(loop.split())
+assert "pid1_sigchld_reap_polling = 0;" in loop
 assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)" in loop
 assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status))" in " ".join(loop.split())
