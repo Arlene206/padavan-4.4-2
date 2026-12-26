@@ -1,9 +1,15 @@
-## 2026-12-26 — Preserve LAN bridge STP and forward-delay write errno at PID 1
+## 2026-12-26 — Preserve IAPPD shell-launch errno during LAN restart
 
-- Confirmed `br_set_stp()` and `br_set_fd()` propagate `fput_int()` write failures using `-1` plus errno. PID 1's boot path logged each failure before using the raw first-error merge, which could erase the actionable sysfs error.
-- The STP-enable and forward-delay branches now clear/capture errno immediately around each setter and merge with `rc_service_start_status_with_errno()`, preserving first-error semantics and their existing diagnostic messages.
-- Extended the Process lifecycle integration checker to require both setter capture-before-log ordering and errno-aware aggregation. The existing GNU89 service-start regression covers negative result conversion and first-error preservation.
-- Parent main: `8a3c63bdfb0ec59b79a7edf4c70dfd96b26d0822`. Exact-SHA Process lifecycle inventory/fail-closed and XY-C1, plus the 802.1X and related lifecycle workflows, must be checked after push. No local test, firmware build or physical-router result is claimed.
+- `full_restart_lan()` used `system("/usr/bin/iappd.sh restart")` as the final LAN-restart operation. POSIX `system()` can return `-1` with errno when it cannot start or wait for the shell; the old first-error recorder stored raw `-1`, and subsequent HTTPD notification work could replace errno before the caller observed the result.
+- The call now clears/captures errno immediately and normalizes the status through `rc_service_start_status_with_errno()` before logging/recording. Normal positive shell wait statuses are unchanged; negative launcher failures become the saved errno or `EIO`.
+- Extended the existing Process lifecycle checker to assert the call/capture/normalize/record ordering. The workflow already runs this checker and watches `net_lan.c`; the GNU89 service-start regression exercises the normalization helper.
+- Parent main: `9c975a1150eb8ea383d057b779c48f71c31d19b2`. Exact-SHA Process lifecycle/fail-closed and XY-C1 results must be checked after push. No local test, firmware build or physical-router result is claimed.
+
+## 2026-12-26 — Harden LAN bridge STP and forward-delay status boundaries
+
+- PID 1 now clears/captures errno around the boot-time `br_set_stp()` and `br_set_fd()` setters and uses the shared errno-aware aggregate; the Process lifecycle checker asserts the ordering.
+- Later inspection showed `fput_string()` returns positive errno for `fopen()` failures, while these callers pass fixed validated bridge/interface names. No negative sysfs-write failure was demonstrated. Record this as defensive status-boundary hardening, not a confirmed reproduced failure.
+- The checked `service_nvram_match_status()` path returns positive errno-style status, so it did not require the same change.
 
 ## 2026-12-26 — Repair compact-source assertions in 802.1X lifecycle checker
 

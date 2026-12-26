@@ -2717,6 +2717,7 @@ full_restart_lan(void)
 	int logger_stop_status = 0, lltd_stop_status;
 	int infosvr_stop_status, networkmap_stop_status;
 	int restart_status = 0;
+	int iappd_restart_status, iappd_restart_errno;
 	char *lan_stp_value = NULL;
 
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
@@ -3130,8 +3131,13 @@ full_restart_lan(void)
 		&restart_status, "normal LAN restart", 1, 1, 1);
 
 	/* force httpd logout */
+	errno = 0;
+	iappd_restart_status = system("/usr/bin/iappd.sh restart");
+	iappd_restart_errno = errno;
+	iappd_restart_status = rc_service_start_status_with_errno(
+		0, iappd_restart_status, iappd_restart_errno);
 	lan_restart_record_status(&restart_status, "restart IAPP daemon",
-				  system("/usr/bin/iappd.sh restart"));
+				  iappd_restart_status);
 	{
 		char *httpd_services[] = { "httpd", NULL };
 		lan_restart_record_status(&restart_status, "notify HTTPD logout",

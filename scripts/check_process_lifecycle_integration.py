@@ -1708,6 +1708,23 @@ assert "lan_status = stop_lan_with_teardown_state(" in lan_restart
 assert "lan_restart_router_interface_restore_required(" in lan_restart
 assert "if (lan_status != 0)" in lan_restart
 assert "LAN restart aborted" in lan_restart
+
+lan_restart_body = c_function_body(net_lan_dhcp, "full_restart_lan(void)")
+iappd_system = 'iappd_restart_status = system("/usr/bin/iappd.sh restart");'
+iappd_errno_capture = "iappd_restart_errno = errno;"
+iappd_errno_normalize = (
+    "iappd_restart_status = rc_service_start_status_with_errno("
+    "0, iappd_restart_status, iappd_restart_errno);"
+)
+iappd_record = (
+    'lan_restart_record_status(&restart_status, "restart IAPP daemon",'
+)
+iappd_call_at = lan_restart_body.index(iappd_system)
+iappd_errno_at = lan_restart_body.index(iappd_errno_capture, iappd_call_at)
+iappd_normalize_at = lan_restart_body.index(iappd_errno_normalize, iappd_errno_at)
+iappd_record_at = lan_restart_body.index(iappd_record, iappd_normalize_at)
+assert iappd_call_at < iappd_errno_at < iappd_normalize_at < iappd_record_at
+assert 'system("/usr/bin/iappd.sh restart")' not in lan_restart_body[iappd_record_at:]
 man_deconfig = c_function_body(
     net_wan, "udhcpc_deconfig(char *wan_ifname, int is_zcip)"
 )
