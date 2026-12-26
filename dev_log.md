@@ -1,3 +1,9 @@
+## 2026-12-26 — Normalize whitespace in timezone command dispatch checker
+
+- Exact Actions run `#51993738394` on `2594035a` confirmed the global `main()` anchor now resolves correctly. Both GNU89/ASan/UBSan C regression executables PASS, but the checker next failed because `" ".join(...)` preserved a space immediately after the multi-line C call's opening parenthesis.
+- Changed only this extracted-function comparison to remove all whitespace and expressed the expected dispatch calls in the same normalized form. This checks the command-result wrapping independent of formatting.
+- The exact run on `2594035a` is a FAIL from this checker assertion. Re-check the next descendant SHA; no production compile/build result is claimed from that failure.
+
 ## 2026-12-26 — Correct newline escape in timezone main() checker anchor
 
 - The follow-up checker commit `9bcdcf9` anchored to the main entrypoint, but its Python literal contained a double-escaped `\\n`; that searches for the two characters backslash+n instead of the newline before the function.

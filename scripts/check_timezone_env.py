@@ -145,12 +145,12 @@ assert "}else{errno=0;tz_read_result=nvram_get_checked(\"time_zone_x\",&time_zon
 assert 'nvram_safe_get("time_zone_x")' not in recovery_compact
 
 rc_main = body(rc, "\nmain(int argc, char **argv)")
-rc_main_compact = " ".join(rc_main.split())
-assert "timezone_status = setenv_tz();" in rc_main_compact
-assert "rc_timezone_command_result(notify_rc_status(RCN_RESTART_FRP), timezone_status)" in rc_main_compact
-assert "rc_timezone_command_result(app->main(argc, argv), timezone_status)" in rc_main_compact
-assert "return rc_timezone_command_result(ret, timezone_status);" in rc_main_compact
-assert "return app->main(argc, argv);" not in rc_main_compact
+rc_main_compact = "".join(rc_main.split())
+assert "timezone_status=setenv_tz();" in rc_main_compact
+assert "rc_timezone_command_result(notify_rc_status(RCN_RESTART_FRP),timezone_status)" in rc_main_compact
+assert "rc_timezone_command_result(app->main(argc,argv),timezone_status)" in rc_main_compact
+assert "return rc_timezone_command_result(ret,timezone_status);" in rc_main_compact
+assert "return app->main(argc,argv);" not in rc_main_compact
 assert "return notify_rc_status(RCN_RESTART_FRP);" not in rc_main_compact
 
 startup_timezone = body(rc, "set_timezone(void)")
