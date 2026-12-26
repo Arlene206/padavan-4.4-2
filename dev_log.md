@@ -1,3 +1,12 @@
+## 2026-12-26 17:37 CST (UTC+8) — Align Process lifecycle checker with detached-helper argv contract
+
+- Parent main: `248b4969b2ba24ab0ebdc04e313aca724d3283ed`. Exact-head Process inventory run `51928368865` failed on this SHA at `scripts/check_process_lifecycle_integration.py:4582`; the production detached helper had already changed to the two-argument form, but this final source-contract locator still searched for the old one-argument signature.
+- Corrected the locator to match `start_detached_script(const char *script_path, const char *script_argument)` and added an explicit assertion that `(char *)script_argument` is present in the helper body. Live `rc.c` confirms argv forwarding as `{ script_path, script_argument, NULL }`. No production firmware source changed.
+- Exact-head CI on the parent SHA: Process inventory/lifecycle `51928368865` FAIL (source-contract locator only); the other 12 triggered push workflows PASS, including AI handoff docs `51928369113`, USB storage `51928368880`, HTTPD `51928368920`, AliyunDrive `51928369003`, PID 1 mdev `51928368999`, 802.1x `51928368871` and six MiniUPnP checks.
+- Local checker execution: NOT RUN (no local checkout). L1 live-source/contract comparison PASS. Exact-head Actions for THIS COMMIT: PENDING. No L3/L4 claim; earlier storage L3 evidence remains scoped to production SHA `5d32cc3`.
+- Next: inspect exact-head Process inventory and AI handoff Actions on THIS COMMIT; then continue the roadmap's P1 RC/PID 1 startup-result propagation work.
+
+---
 ## 2026-12-26 17:48 CST — Complete detached-helper and canonical handoff assertions
 
 - Exact checker-contract commit 829ccf15c9d446306d388912c026db38c4eb03ae successfully published four validation updates and triggered 17 workflows. Workflow-size guard 51928236521 PASS.

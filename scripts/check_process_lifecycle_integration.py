@@ -4579,7 +4579,10 @@ assert "test_interrupted_exec_handshake_kills_launched_worker" in detached_exec_
 assert "test_exec_handshake_error_remains_primary_when_rollback_fails" in detached_exec_test
 assert "assert(cleanup_status == EPERM);" in detached_exec_test
 detached_rc = Path("trunk/user/rc/src/rc.c").read_text()
-detached_caller = detached_rc.split("start_detached_script(const char *script_path)", 1)[1].split("\n}", 1)[0]
+detached_caller = detached_rc.split(
+    "start_detached_script(const char *script_path, const char *script_argument)", 1
+)[1].split("\n}", 1)[0]
+assert "(char *)script_argument" in detached_caller
 assert "rc_detached_exec_start_report_cleanup(" in detached_caller
 assert "if (cleanup_status != 0)" in detached_caller
 assert "rollback cleanup or SIGCHLD recovery incomplete (status=%d)" in detached_caller

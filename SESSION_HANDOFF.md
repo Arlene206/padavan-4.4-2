@@ -4,47 +4,39 @@ Continue on live main as the same autonomous developer. Recover repository state
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Only main is authorized for development.
-- Parent for the current validation-contract repair: 7bfe7b6eb77a23e6980acbb097915e2ba43a320b. Fetch live main before every write.
-- Frozen archive: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify, recreate, delete, rename, or develop from it.
-- Legacy PR #1 is closed/unmerged; its CA bootstrap work is already on main. Do not create or use PRs.
+- Repository: Arlene206/padavan-4.4-2. Only `main` is authorized for development.
+- Parent for the current Process lifecycle source-contract repair: `248b4969b2ba24ab0ebdc04e313aca724d3283ed`. The repair is published in THIS COMMIT; fetch live main before every later write.
+- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Its root preservation notice was checked. Never modify, recreate, delete, rename, or develop from it.
+- Legacy PR #1 is closed/unmerged; the CA bootstrap/HMAC helper changes cited in its final comment are already on main. Do not create or use PRs.
 - Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash. Physical-router L4 is not verified.
 
 ## Active task
 
-Commit 7bfe7b6eb77a23e6980acbb097915e2ba43a320b fixes a remote WireGuard autostart bypass. PID 1 passes its already checked vpn_server_start_allowed decision to /usr/bin/autostart.sh as an explicit second argv entry. The shell defaults missing/malformed arguments to deny and only starts WireGuard when the argument is exactly "1". The persistent /etc/storage/started_script.sh remains argument-free. This preserves the regular RC service authorization while removing the direct launch bypass in autostart.
+The production fix `7bfe7b6eb77a23e6980acbb097915e2ba43a320b` passes the checked `vpn_server_start_allowed` decision from PID 1 to `/usr/bin/autostart.sh` as an explicit second argv entry. The persistent `/etc/storage/started_script.sh` remains argument-free. Missing/malformed arguments deny WireGuard autostart; only the exact value `1` permits it.
 
-### Exact-head CI failures and repair in progress
+The remaining current-main failure was validation-only. Process inventory run `51928368865` on exact head `248b4969b2ba24ab0ebdc04e313aca724d3283ed` failed at `scripts/check_process_lifecycle_integration.py:4582`: its detached-helper locator still searched for the old one-argument `start_detached_script(const char *script_path)` signature. The live implementation in `trunk/user/rc/src/rc.c` is two-argument and builds argv as `{ script_path, script_argument, NULL }`. The helper locator is corrected in THIS COMMIT to match the signature and assert the forwarded argument. No production C or shell source was changed by this checker repair.
 
-The 59 push workflows for 7bfe7b6 were polled. Confirmed PASS include Wireless radio state 51927770337, 802.1x 51927770000, AI handoff docs 51927769962, HTTPD 51927770254, Process lifecycle inventory 51927770094, NFS 51927769943, workflow file-size guard 51927770307, WAN route 51927770385, AdGuardHome config security 51927770313, plus the other completed lifecycle/security jobs except those explicitly listed below.
+## Exact-head CI state before this repair
 
-Four validation-contract roots caused six workflow failures:
-1. PID 1 notification queue run 51927770076: inline checker still looked for the old one-argument start_detached_script(const char *script_path) signature and old launch call strings. The production helper now takes script_path and script_argument and forwards the argument through argv. The notification workflow is updated to assert the new helper signature, forwarded argument and checked VPN gate.
-2. PID 1 firewall startup run 51927770315: scripts/check_firewall_autostart_gate.py still looked for no-argument startup helper calls inside the gated PID 1 block. Updated to the exact started_script(..., NULL) and autostart(..., vpn_server_start_allowed ? "1" : "0") call forms.
-3. scripts/check_dev_init_boot.py line 835: stale no-argument launch markers caused three workflow failures: mdev config run 51927769970, AliyunDrive WebDAV lifecycle run 51927769947, and Process inventory fail-closed run 51927770317. The checker now asserts both actual argument-bearing PID 1 launch calls. Those workflows reported a checker ValueError: substring not found; preceding test steps did not establish a production regression.
-4. AliDDNS transport run 51927770397: scripts/check_aliddns_api_transport.py verified the CA bundle copy happened before the old no-argument autostart call. Updated the order assertion to expect the actual call carrying vpn_server_start_allowed. No CA trust-store or daemon production source change is made here.
-
-These four checker/workflow changes are prepared as one complete atomic commit; verify publication and exact-head Actions before considering the repair complete.
-
-Other current 7bfe7b6 runs still pending at last poll:
-- XY-C1 firmware validation 51927770097 (required same-SHA Build, TRX and artifact check; do not claim L3 until all pass).
-- Wireless DBDC production cross-build 51927770300.
-- NVRAM transaction boundary audit 51927770242.
-- USB storage hotplug stability 51927770012.
-
-The remaining completed push workflows (including DNS, route, signal, telnetd, FRP, VPN, ZeroTier, MiniUPnP and HTTPD checks) were PASS unless explicitly listed among the six failures above.
+On `248b4969b2ba24ab0ebdc04e313aca724d3283ed`, 12 of 13 push-triggered workflows completed successfully. The sole failure was Process inventory/lifecycle fail-closed regression:
+- Run `51928368865`, job `160551538964`, failing step 127, “Verify shared-library and RC integration boundaries”.
+- First causal error: `IndexError: list index out of range` at the stale one-argument signature split. All preceding process lifecycle runtime regressions and source-contract assertions in that job passed.
+- The other 12 exact-head runs passed, including USB storage `51928368880`, AI handoff documentation `51928369113`, PID 1 mdev `51928368999`, HTTPD `51928368920`, AliyunDrive `51928369003`, 802.1x `51928368871`, and the six listed MiniUPnP suites.
+- The new repair commit's exact-head push runs must be checked before considering this validation slice complete.
 
 ## Verification boundary
 
-- Storage rollback snapshot fix: 5d32cc3be2a54a32255cf4e4bae271e12b5e59b5. Exact production XY-C1 run 51924033563 passed Build, TRX verification and artifact upload. This L3 evidence applies only to that production source SHA.
-- Storage checker syntax repair: 858f390f6eb1dc5fe8ff540ec5fc24f145bdc419. USB storage run 51926091421 PASS and all 11 triggered push workflows PASS; XY-C1 was host-only on that SHA because no firmware production inputs changed.
-- Firewall/autostart containment: f32edef397f6ec4ad84d6f7e1581bcfcda20ff02; checker/handoff fixes 33bdeb63885c3ff7cf19e7259d806dfed73e51a1 and 2166c5a897d54bd670a767c557bb25a4610fba78 yielded Firewall Startup 51927185282 PASS, NFS 51927482634 PASS, AI docs 51927482638 PASS, HTTPD 51927482656 PASS, and 802.1x 51927482693 PASS.
-- No hardware-router L4 claim.
+- L1: live `rc.c` signature/argv forwarding was compared with the checker contract; the checker now asserts both.
+- Local execution of `scripts/check_process_lifecycle_integration.py` and `scripts/check_ai_handoff_docs.py`: NOT RUN (no local checkout is available in this session). Exact-head GitHub Actions are the required L2 gate.
+- Storage rollback snapshot fix `5d32cc3be2a54a32255cf4e4bae271e12b5e59b5`: XY-C1 run `51924033563` passed Build, TRX verification and artifact upload. This L3 evidence applies only to that exact production source SHA, not later production changes.
+- No new L3 firmware build or L4 hardware validation is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-SHA Actions for the current checker-contract commit. Confirm notification queue 51927770076, Firewall Startup 51927770315, AliDDNS 51927770397, mdev config 51927769970, AliyunDrive 51927769947 and Process inventory 51927770317 all re-run and pass on the new SHA. Recheck XY-C1 Build/TRX/artifact 51927770097, Wireless DBDC 51927770300, NVRAM audit 51927770242 and USB storage 51927770012. Do not claim L3 without the same-SHA Build/TRX/artifact all PASS. Then continue a distinct caller-backed P1 networking or service lifecycle defect.
+Fetch live `main`, then inspect every push-triggered Actions run whose `head_sha` exactly equals THIS COMMIT. Confirm the Process inventory/lifecycle regression and AI handoff documentation contract pass; diagnose the first causal failure from its job log if either fails. Also confirm all other relevant exact-head runs pass. Do not treat a green older SHA as validation of this commit.
+
+After the exact-head gate is green, resume the roadmap's P1 RC/PID 1 startup-result propagation work, then rotate to a distinct caller-backed service lifecycle or network/router-state defect. Do not repeat the completed storage rollback or process-inventory audits without new evidence.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state before ending, including main and frozen backup refs, active task, exact-head Actions, source SHA covered by each test, and the precise first action for the next GPT. Before context exhaustion, record truthful commit/test/CI evidence and any real blocker. Update the handoff only when facts or the next action materially change; if it remains accurate, leave it untouched. Do not create a no-op commit merely to restate an unchanged handoff.
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, compare live main, the last meaningful production-source baseline, exact-head Actions, validation boundaries, blockers and the next first action. Update this file only if those resumable facts materially change; never create a no-op commit merely to restate an unchanged handoff.
