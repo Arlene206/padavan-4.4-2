@@ -124,6 +124,7 @@ safe_remove_usb_device(int port, const char *dev_name)
 		usb_info_t *usb_info, *follow_usb;
 		int has_modem_port = 0, modem_remove_status, wan_reconnect_status;
 		int modem_identity_status, is_selected_modem = 0;
+		int modem_remove_errno, wan_reconnect_errno;
 
 		usb_info = get_usb_info();
 		for (follow_usb = usb_info; follow_usb != NULL; follow_usb = follow_usb->next) {
@@ -147,6 +148,7 @@ safe_remove_usb_device(int port, const char *dev_name)
 			logmessage(LOGNAME,
 				   "cannot verify selected USB modem identity before eject (status=%d)",
 				   modem_identity_status);
+			rc_service_lifecycle_restore_errno(modem_identity_status);
 			return -1;
 		}
 		if (!is_selected_modem) {
@@ -156,25 +158,25 @@ safe_remove_usb_device(int port, const char *dev_name)
 
 		modem_remove_status = safe_remove_usb_modem();
 		if (modem_remove_status != 0) {
-			if (modem_remove_status > 0)
-				errno = modem_remove_status;
-			else if (!errno)
-				errno = EIO;
+			modem_remove_errno = modem_remove_status > 0 ?
+				modem_remove_status : (errno > 0 ? errno : EIO);
+			errno = modem_remove_errno;
 			logmessage(LOGNAME,
-				   "skipping WAN reconnect after incomplete USB modem removal (status=%d)",
-				   modem_remove_status);
+				   "skipping WAN reconnect after incomplete USB modem removal (status=%d, errno=%d)",
+				   modem_remove_status, modem_remove_errno);
+			rc_service_lifecycle_restore_errno(modem_remove_errno);
 			return -1;
 		}
 		errno = 0;
 		wan_reconnect_status = try_wan_reconnect(0, 0);
 		if (wan_reconnect_status != 0) {
-			if (wan_reconnect_status > 0)
-				errno = wan_reconnect_status;
-			else if (!errno)
-				errno = EIO;
+			wan_reconnect_errno = wan_reconnect_status > 0 ?
+				wan_reconnect_status : (errno > 0 ? errno : EIO);
+			errno = wan_reconnect_errno;
 			logmessage(LOGNAME,
 				   "USB modem was removed but WAN reconnect failed (status=%d, errno=%d)",
-				   wan_reconnect_status, errno);
+				   wan_reconnect_status, wan_reconnect_errno);
+			rc_service_lifecycle_restore_errno(wan_reconnect_errno);
 			return -1;
 		}
 		errno = 0;

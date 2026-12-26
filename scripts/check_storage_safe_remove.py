@@ -1039,12 +1039,36 @@ reconnect_failure_return = usb_remove_contract.index("return -1;", reconnect_gat
 reconnect_success_return = usb_remove_contract.index("return 0;", reconnect_failure_return)
 require(
     "errno = 0; wan_reconnect_status = try_wan_reconnect(0, 0);" in usb_remove_contract
-    and "if (wan_reconnect_status > 0) errno = wan_reconnect_status;" in usb_remove_contract
-    and "else if (!errno) errno = EIO;" in usb_remove_contract
+    and "if (wan_reconnect_status > 0) wan_reconnect_errno = wan_reconnect_status;" in usb_remove_contract
+    and "else" not in usb_remove_contract[reconnect_gate:reconnect_failure_return]
     and reconnect_call < reconnect_gate < reconnect_failure_return < reconnect_success_return
     and "USB modem was removed but WAN reconnect failed" in usb_remove_contract,
     "USB modem removal must propagate WAN stop/start/reconnect failures instead of reporting success",
 )
+identity_log = usb_remove_contract.index(
+    "cannot verify selected USB modem identity before eject (status=%d)"
+)
+identity_restore = usb_remove_contract.index(
+    "rc_service_lifecycle_restore_errno(modem_identity_status);", identity_log
+)
+assert identity_restore < usb_remove_contract.index("return -1;", identity_restore)
+
+modem_remove_log = usb_remove_contract.index(
+    "skipping WAN reconnect after incomplete USB modem removal (status=%d, errno=%d)"
+)
+modem_remove_restore = usb_remove_contract.index(
+    "rc_service_lifecycle_restore_errno(modem_remove_errno);", modem_remove_log
+)
+assert modem_remove_restore < usb_remove_contract.index("return -1;", modem_remove_restore)
+
+wan_reconnect_log = usb_remove_contract.index(
+    "USB modem was removed but WAN reconnect failed (status=%d, errno=%d)"
+)
+wan_reconnect_restore = usb_remove_contract.index(
+    "rc_service_lifecycle_restore_errno(wan_reconnect_errno);", wan_reconnect_log
+)
+assert wan_reconnect_restore < usb_remove_contract.index("return -1;", wan_reconnect_restore)
+
 require(
     "storage_hotplug_parse_decimal_token(" in usb_main
     and "0, BOARD_NUM_USB_PORTS," in usb_main
