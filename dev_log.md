@@ -1,3 +1,15 @@
+## 2026-12-26 19:35 CST (UTC+8) — Propagate OpenVPN TAP bridge membership failures
+
+- Parent main SHA: `4e9400d72e5690662fb77bf0ee88dfcc417a08d8`. The OpenVPN TAP helpers ignored the integer result of `br_add_del_if()`: startup could continue to ifconfig/OpenVPN after a failed bridge attach, and stop could attempt `--rmtun` after a failed bridge detach.
+- `br_add_del_if()` is an idempotent state-transition helper: `netutils.c` returns success when the requested membership is already satisfied, and rechecks an idempotent race after ioctl. Propagating errors therefore does not make repeated attach/detach calls fail merely because the desired membership already exists.
+- Updated `openvpn_tapif_start()` to return a failed bridge attach before interface configuration, and `openvpn_tapif_stop()` to return a failed detach before device removal. Existing callers already treat nonzero helper status as incomplete startup/stop and retain fail-closed rollback behavior.
+- Added `scripts/check_openvpn_tap_bridge_status.py` and wired it into both push and pull_request paths of `.github/workflows/openvpn-pidfile-authority.yml`. It checks attach/detach error ordering and the bridge helper's idempotent short-circuit.
+- Previous exact-SHA L3 reference: XY-C1 run `51940154829` on `80c328daf45499f257dc8e5f0dcad681e83920db` SUCCESS; Build, TRX verification and artifact upload SUCCESS; artifact `17908603560` (13,039,698 bytes). This result predates this OpenVPN source change. Current descendant Actions remain pending until observed.
+- Concurrent syslog configuration result propagation and checker alignment: `02eaed6dca187bf120e79d861e40718a8efb8d1f`, `4e9400d72e5690662fb77bf0ee88dfcc417a08d8`; preserved as this task's parent history.
+- No local checkout/toolchain or physical router was available; no local build or L4 validation is claimed.
+
+---
+
 ## 2026-12-26 — Make RWFS integration checker trigger the target firmware build
 
 - Parent main SHA: `6632d369d7281c429e766045a750f903d0aa48c4`. Exact-parent AI handoff documentation run `51939600786` failed because the current handoff lacked the validator-required `## Active task` section; this checkpoint adds that and the required `## Verification boundary` section and refreshes the stale main/Actions facts.

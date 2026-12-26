@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Keep OpenVPN TAP bridge membership failures on the startup/stop result path."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def function_body(source: str, signature: str) -> str:
+    """Return a C definition body, skipping a possible forward declaration."""
+    cursor = 0
+    while True:
+        start = source.find(signature, cursor)
+        if start < 0:
+            raise AssertionError(f"function definition not found: {signature}")
+        after = start + len(signature)
+        brace = source.find("{", after)
+        semicolon = source.find(";", after)
+        if brace < 0:
+            raise AssertionError(f"function body not found: {signature}")
+        if semicolon >= 0 and semicolon < brace:
+            cursor = after
+            continue
+        depth = 0
+        for position in range(brace, len(source)):
+            if source[position] == "{":
+                depth += 1
+            elif source[position] == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[brace + 1:position]
+        raise AssertionError(f"unterminated function: {signature}")
+
+
+def main() -> None:
+    openvpn = (ROOT / "trunk/user/rc/src/vpn_openvpn.c").read_text()
+    netutils = (ROOT / "trunk/user/shared/src/netutils.c").read_text()
+    netutils_header = (ROOT / "trunk/user/shared/src/netutils.h").read_text()
+
+    assert "extern int       br_add_del_if(" in netutils_header
+
+    tap_start = function_body(openvpn, "openvpn_tapif_start(const char *ifname")
+    attach = tap_start.index("status = br_add_del_if(IFNAME_BR, ifname, 1);")
+    attach_guard = tap_start.rindex("if (insert_to_bridge)", 0, attach)
+    attach_check = tap_start.index("if (status != 0)", attach)
+    attach_return = tap_start.index("return status;", attach_check)
+    configure = tap_start.index('status = doSystem("ifconfig', attach)
+    assert tap_start.count("br_add_del_if(") == 1
+    assert attach_guard < attach < attach_check < attach_return < configure
+
+    tap_stop = function_body(openvpn, "openvpn_tapif_stop(const char *ifname")
+    interface_down = tap_stop.index("status = ifconfig(ifname, 0, NULL, NULL);")
+    down_check = tap_stop.index("if (status != 0)", interface_down)
+    detach = tap_stop.index("status = br_add_del_if(IFNAME_BR, ifname, 0);")
+    detach_check = tap_stop.index("if (status != 0)", detach)
+    detach_return = tap_stop.index("return status;", detach_check)
+    remove_device = tap_stop.index('return doSystem("%s %s --dev %s"', detach)
+    assert tap_stop.count("br_add_del_if(") == 1
+    assert interface_down < down_check < detach < detach_check < detach_return < remove_device
+
+    helper = function_body(netutils, "br_add_del_if_internal(const char *brname")
+    satisfied = helper.index("if (bridge_membership_request_satisfied(is_add, membership))")
+    idempotent_return = helper.index("return 0;", satisfied)
+    bridge_ioctl = helper.index("ret = ioctl(sockfd, (is_add) ? SIOCBRADDIF : SIOCBRDELIF", satisfied)
+    assert satisfied < idempotent_return < bridge_ioctl
+
+    print("OpenVPN TAP bridge attach/detach failures propagate: PASS")
+
+
+if __name__ == "__main__":
+    main()

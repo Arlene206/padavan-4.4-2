@@ -10,6 +10,7 @@ on:
       - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/shared/src/process_inventory.c"
       - "trunk/user/shared/src/tests/process_inventory.c"
+      - "scripts/check_openvpn_tap_bridge_status.py"
   pull_request:
     paths:
       - ".github/workflows/openvpn-pidfile-authority.yml"
@@ -19,6 +20,7 @@ on:
       - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/shared/src/process_inventory.c"
       - "trunk/user/shared/src/tests/process_inventory.c"
+      - "scripts/check_openvpn_tap_bridge_status.py"
 
 permissions:
   contents: read
@@ -112,3 +114,6 @@ jobs:
           assert client_stop.index("if (status != 0)") < client_stop.index("openvpn_tapif_stop")
           print("OpenVPN missing writepid authority remains UNKNOWN while a daemon may still run: PASS")
           PY
+
+      - name: Verify TAP bridge attach and detach errors propagate
+        run: python3 scripts/check_openvpn_tap_bridge_status.py

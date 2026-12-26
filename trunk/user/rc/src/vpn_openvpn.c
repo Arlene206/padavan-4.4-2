@@ -1609,11 +1609,14 @@ openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,
 			return status;
 		created = 1;
 	}
-	/* Expose ownership even if a later ifconfig step fails. */
+	/* Expose ownership even if a later bridge/ifconfig step fails. */
 	*interface_created = created;
 
-	if (insert_to_bridge)
-		br_add_del_if(IFNAME_BR, ifname, 1);
+	if (insert_to_bridge) {
+		status = br_add_del_if(IFNAME_BR, ifname, 1);
+		if (status != 0)
+			return status;
+	}
 	status = doSystem("ifconfig %s %s %s", ifname, "0.0.0.0", "promisc up");
 	if (status != 0) {
 		/* Keep any newly-created device/bridge membership until the caller
@@ -1638,7 +1641,9 @@ openvpn_tapif_stop(const char *ifname)
 	status = ifconfig(ifname, 0, NULL, NULL);
 	if (status != 0)
 		return status;
-	br_add_del_if(IFNAME_BR, ifname, 0);
+	status = br_add_del_if(IFNAME_BR, ifname, 0);
+	if (status != 0)
+		return status;
 	return doSystem("%s %s --dev %s", OPENVPN_EXE, "--rmtun", ifname);
 }
 
