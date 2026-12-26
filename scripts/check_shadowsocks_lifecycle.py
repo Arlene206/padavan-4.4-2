@@ -141,23 +141,28 @@ require("Shadowsocks shutdown preserves temporary CDN cleanup errors: PASS" in s
         "FAIL_CDN_REMOVE=75" in start_status_test and
         'called restart_dhcpd' in start_status_test,
         "shutdown regression must inject CDN removal failure and prove later independent stages still run")
-kill_process_test_stub = start_status_test.index("kill_process() { record kill_process; return 0; }")
-restore_kill_process = start_status_test.index(
-    "sed -n '/^kill_process() {/,/^}/p' \"$SCRIPT\" > \"$TMP_DIR/kill-process.sh\"",
-    kill_process_test_stub,
+production_kill_extract = start_status_test.index("-e '/^kill_process() {/,/^}/p'")
+shutdown_fixture_start = start_status_test.index(
+    "# Failed temporary CDN cleanup must remain visible while independent shutdown stages still run"
 )
-source_restored_kill_process = start_status_test.index(
-    '. "$TMP_DIR/kill-process.sh"', restore_kill_process,
+shutdown_monitor_mock = start_status_test.index(
+    "ss_stop_process_pattern() { record stop_monitor; return 0; }",
+    shutdown_fixture_start,
+)
+shutdown_named_mock = start_status_test.index(
+    'ss_stop_named_processes() { record "stop_named:$*"; return 0; }',
+    shutdown_monitor_mock,
 )
 kill_process_regression = start_status_test.index(
-    "# kill_process must retain the first helper failure", source_restored_kill_process,
+    "# kill_process must retain the first helper failure", shutdown_named_mock,
 )
-require(kill_process_test_stub < restore_kill_process < source_restored_kill_process <
-        kill_process_regression and
+require(production_kill_extract < shutdown_fixture_start < shutdown_monitor_mock <
+        shutdown_named_mock < kill_process_regression and
+        "kill_process() { record kill_process; return 0; }" not in start_status_test and
         'FAIL_MONITOR_STOP=2' in start_status_test and
         'FAIL_NAMED_STOP=73' in start_status_test and
         'FAIL_NAMED_STOP=74' in start_status_test,
-        "kill_process regression must reload production code after the CDN stub and exercise first-error/UNKNOWN preservation")
+        "shutdown fixture must keep the extracted production kill_process and mock only its dependencies")
 
 clear_iptable_fn = shell_function(script, "clear_iptable")
 remove_input_rules = shell_function(script, "ss_remove_socks5_input_rules")
