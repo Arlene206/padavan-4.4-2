@@ -285,3 +285,31 @@ restart_return = restart_body.index("returnrestart_status;", restart_restore)
 assert restart_stop < restart_capture < restart_log < restart_aggregate < restart_restore < restart_return
 
 print("DHCPv6 start readiness and rollback contract: PASS")
+
+
+# Startup rollback retains the first stop errno independently of later procfs
+# scans, while the DHCPv6 caller logs that secondary errno and restores primary.
+assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in DETACHED_POLICY
+assert "detached_daemon_start_rollback_with_ops_and_errno(" in DETACHED_POLICY
+grace_start = DETACHED_POLICY.index("detached_daemon_start_rollback_with_grace_ops_and_errno(")
+grace_end = DETACHED_POLICY.index("Preserve the original grace rollback API", grace_start)
+grace_body = "".join(DETACHED_POLICY[grace_start:grace_end].split())
+base_call = grace_body.index("detached_daemon_start_rollback_with_ops_and_errno(")
+late_stop = grace_body.index("status=stop(context);")
+late_capture = grace_body.index("status_errno=status!=0?(status>0?status:(errno>0?errno:EIO)):0;", late_stop)
+late_assign = grace_body.index("stop_errno=status_errno;", late_capture)
+scan_after_stop = grace_body.index("final_state=scan(context,&scan_error);", late_assign)
+stop_output = grace_body.index("*stop_errno_out=stop_errno;", scan_after_stop)
+assert base_call < late_stop < late_capture < late_assign < scan_after_stop < stop_output
+assert "test_initial_stop_errno_survives_grace_inventory_scans" in DETACHED_TEST
+assert "test_initial_stop_errno_survives_grace_inventory_scans();" in DETACHED_TEST
+assert "stop_errno == EBUSY" in DETACHED_TEST
+
+recover_start = SOURCE.index("static int\\ndhcp6c_start_failure_recover(")
+recover_end = SOURCE.index("\\nstatic int\\nstart_dhcp6c_with_settings(", recover_start)
+recover_body = "".join(SOURCE[recover_start:recover_end].split())
+assert "intstop_status=0,stop_errno=0,scan_error=0;" in recover_body
+assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in recover_body
+assert "&stop_status,&stop_errno,&final_state,&scan_error" in recover_body
+assert "stop_status=%d,stop_errno=%d" in recover_body
+assert "errno=saved_errno;" in recover_body

@@ -2677,23 +2677,24 @@ static int
 dhcp6c_start_failure_recover(int start_status, int start_errno,
 			     enum process_presence *final_state_out)
 {
-	int stop_status = 0, scan_error = 0, saved_errno, result;
+	int stop_status = 0, stop_errno = 0, scan_error = 0;
+	int saved_errno, result;
 	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
 
-	result = detached_daemon_start_rollback_with_grace_ops(
+	result = detached_daemon_start_rollback_with_grace_ops_and_errno(
 		start_status, start_errno, dhcp6c_start_rollback_stop,
 		dhcp6c_start_process_scan, dhcp6c_start_wait, NULL,
 		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS, 3U,
-		&stop_status, &final_state, &scan_error);
+		&stop_status, &stop_errno, &final_state, &scan_error);
 	saved_errno = errno > 0 ? errno : EIO;
 	if (final_state == PROCESS_PRESENCE_ABSENT)
 		logmessage("DHCPv6 WAN Client",
-			   "startup rollback confirmed dhcp6c absent (stop_status=%d)",
-			   stop_status);
+			   "startup rollback confirmed dhcp6c absent (stop_status=%d, stop_errno=%d)",
+			   stop_status, stop_errno);
 	else
 		logmessage("DHCPv6 WAN Client",
-			   "startup rollback incomplete (primary_status=%d, stop_status=%d, process_state=%d, scan_error=%d)",
-			   start_status, stop_status, final_state, scan_error);
+			   "startup rollback incomplete (primary_status=%d, stop_status=%d, stop_errno=%d, process_state=%d, scan_error=%d)",
+			   start_status, stop_status, stop_errno, final_state, scan_error);
 	if (final_state_out)
 		*final_state_out = final_state;
 	errno = saved_errno;

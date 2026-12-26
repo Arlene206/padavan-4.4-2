@@ -84,19 +84,22 @@ detached_daemon_start_postcondition_with_ops(
  * outcomes separately so callers can log an incomplete rollback.
  */
 static inline int
-detached_daemon_start_rollback_with_ops(
+detached_daemon_start_rollback_with_ops_and_errno(
 	int start_status, int start_errno,
 	detached_daemon_presence_stop_fn stop,
 	detached_daemon_presence_scan_fn scan, void *context,
-	int *stop_status_out, enum process_presence *final_state_out,
-	int *scan_error_out)
+	int *stop_status_out, int *stop_errno_out,
+	enum process_presence *final_state_out, int *scan_error_out)
 {
 	int stop_status = 0;
+	int stop_errno = 0;
 	int scan_error = 0;
 	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
 
 	if (stop_status_out)
 		*stop_status_out = 0;
+	if (stop_errno_out)
+		*stop_errno_out = 0;
 	if (final_state_out)
 		*final_state_out = PROCESS_PRESENCE_UNKNOWN;
 	if (scan_error_out)
@@ -104,14 +107,29 @@ detached_daemon_start_rollback_with_ops(
 	if (start_status == 0)
 		return 0;
 	if (!stop || !scan) {
+		if (stop_status_out)
+			*stop_status_out = EINVAL;
+		if (stop_errno_out)
+			*stop_errno_out = EINVAL;
+		if (scan_error_out)
+			*scan_error_out = EINVAL;
 		errno = EINVAL;
 		return start_status;
 	}
 
+	errno = 0;
 	stop_status = stop(context);
+	if (stop_status != 0)
+		stop_errno = stop_status > 0 ? stop_status :
+			(errno > 0 ? errno : EIO);
+	errno = 0;
 	final_state = scan(context, &scan_error);
+	if (final_state == PROCESS_PRESENCE_UNKNOWN && scan_error <= 0)
+		scan_error = errno > 0 ? errno : EIO;
 	if (stop_status_out)
 		*stop_status_out = stop_status;
+	if (stop_errno_out)
+		*stop_errno_out = stop_errno;
 	if (final_state_out)
 		*final_state_out = final_state;
 	if (scan_error_out)
@@ -122,6 +140,19 @@ detached_daemon_start_rollback_with_ops(
 	return start_status;
 }
 
+/* Preserve the original status-only helper API. */
+static inline int
+detached_daemon_start_rollback_with_ops(
+	int start_status, int start_errno,
+	detached_daemon_presence_stop_fn stop,
+	detached_daemon_presence_scan_fn scan, void *context,
+	int *stop_status_out, enum process_presence *final_state_out,
+	int *scan_error_out)
+{
+	return detached_daemon_start_rollback_with_ops_and_errno(
+		start_status, start_errno, stop, scan, context, stop_status_out,
+		NULL, final_state_out, scan_error_out);
+}
 
 /*
  * A child can become visible just after the initial rollback stop observes an
@@ -131,25 +162,28 @@ detached_daemon_start_rollback_with_ops(
  * entire window before rollback reports the daemon as absent.
  */
 static inline int
-detached_daemon_start_rollback_with_grace_ops(
+detached_daemon_start_rollback_with_grace_ops_and_errno(
 	int start_status, int start_errno,
 	detached_daemon_presence_stop_fn stop,
 	detached_daemon_presence_scan_fn scan,
 	detached_daemon_presence_wait_fn wait, void *context,
 	unsigned int wait_seconds, unsigned int attempts,
-	int *stop_status_out, enum process_presence *final_state_out,
-	int *scan_error_out)
+	int *stop_status_out, int *stop_errno_out,
+	enum process_presence *final_state_out, int *scan_error_out)
 {
 	int stop_status = 0;
+	int stop_errno = 0;
 	int scan_error = 0;
 	int saved_start_errno;
 	int grace_scan_error = 0;
-	int status;
+	int status, status_errno;
 	unsigned int attempt;
 	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
 
 	if (stop_status_out)
 		*stop_status_out = 0;
+	if (stop_errno_out)
+		*stop_errno_out = 0;
 	if (final_state_out)
 		*final_state_out = PROCESS_PRESENCE_UNKNOWN;
 	if (scan_error_out)
@@ -159,15 +193,17 @@ detached_daemon_start_rollback_with_grace_ops(
 	if (!stop || !scan) {
 		if (stop_status_out)
 			*stop_status_out = EINVAL;
+		if (stop_errno_out)
+			*stop_errno_out = EINVAL;
 		if (scan_error_out)
 			*scan_error_out = EINVAL;
 		errno = EINVAL;
 		return start_status;
 	}
 
-	detached_daemon_start_rollback_with_ops(
+	detached_daemon_start_rollback_with_ops_and_errno(
 		start_status, start_errno, stop, scan, context, &stop_status,
-		&final_state, &scan_error);
+		&stop_errno, &final_state, &scan_error);
 	if (final_state == PROCESS_PRESENCE_UNKNOWN) {
 		if (scan_error <= 0)
 			scan_error = EIO;
@@ -184,8 +220,10 @@ detached_daemon_start_rollback_with_grace_ops(
 	if (attempts != 0 && (!wait || wait_seconds == 0)) {
 		final_state = PROCESS_PRESENCE_UNKNOWN;
 		scan_error = EINVAL;
-		if (stop_status == 0)
+		if (stop_status == 0) {
 			stop_status = EINVAL;
+			stop_errno = EINVAL;
+		}
 	} else {
 		for (attempt = 0; attempt < attempts; attempt++) {
 			errno = 0;
@@ -217,8 +255,12 @@ detached_daemon_start_rollback_with_grace_ops(
 			/* A late child is now visible; stop that service again. */
 			errno = 0;
 			status = stop(context);
-			if (status != 0 && stop_status == 0)
+			status_errno = status != 0 ?
+				(status > 0 ? status : (errno > 0 ? errno : EIO)) : 0;
+			if (status != 0 && stop_status == 0) {
 				stop_status = status;
+				stop_errno = status_errno;
+			}
 			errno = 0;
 			scan_error = 0;
 			final_state = scan(context, &scan_error);
@@ -246,12 +288,30 @@ detached_daemon_start_rollback_with_grace_ops(
 
 	if (stop_status_out)
 		*stop_status_out = stop_status;
+	if (stop_errno_out)
+		*stop_errno_out = stop_errno;
 	if (final_state_out)
 		*final_state_out = final_state;
 	if (scan_error_out)
 		*scan_error_out = scan_error;
 	errno = saved_start_errno;
 	return start_status;
+}
+
+/* Preserve the original grace rollback API for status-only callers. */
+static inline int
+detached_daemon_start_rollback_with_grace_ops(
+	int start_status, int start_errno,
+	detached_daemon_presence_stop_fn stop,
+	detached_daemon_presence_scan_fn scan,
+	detached_daemon_presence_wait_fn wait, void *context,
+	unsigned int wait_seconds, unsigned int attempts,
+	int *stop_status_out, enum process_presence *final_state_out,
+	int *scan_error_out)
+{
+	return detached_daemon_start_rollback_with_grace_ops_and_errno(
+		start_status, start_errno, stop, scan, wait, context, wait_seconds,
+		attempts, stop_status_out, NULL, final_state_out, scan_error_out);
 }
 
 #endif /* PADAVAN_DETACHED_DAEMON_START_POLICY_H */

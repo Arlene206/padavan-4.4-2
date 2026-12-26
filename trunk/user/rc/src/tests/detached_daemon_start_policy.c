@@ -14,6 +14,7 @@ struct fixture {
 	unsigned int wait_count;
 	int wait_error;
 	int stop_status;
+	int stop_errno;
 	unsigned int stop_count;
 	const char *process_name;
 	unsigned int operation_order;
@@ -29,6 +30,8 @@ scan_process(void *context, int *scan_error)
 	fixture->state_index++;
 	if (scan_error)
 		*scan_error = fixture->errors[index];
+	if (fixture->errors[index] > 0)
+		errno = fixture->errors[index];
 	return fixture->states[index];
 }
 
@@ -53,6 +56,8 @@ stop_process(void *context)
 	struct fixture *fixture = (struct fixture *)context;
 
 	fixture->stop_count++;
+	if (fixture->stop_errno > 0)
+		errno = fixture->stop_errno;
 	return fixture->stop_status;
 }
 
@@ -133,6 +138,7 @@ test_pptpd_recovery_keeps_primary_errno_when_child_remains(void)
 	assert(fixture.operation_order == 12);
 	assert(fixture.stop_count == 1 && fixture.state_index == 1);
 	assert(stop_status == EBUSY);
+	assert(stop_errno == EBUSY);
 	assert(final_state == PROCESS_PRESENCE_RUNNING);
 	assert(scan_error == EACCES);
 }
@@ -386,6 +392,37 @@ test_wait_interruption_and_invalid_arguments_fail(void)
 
 
 static void
+test_initial_stop_errno_survives_grace_inventory_scans(void)
+{
+	struct fixture fixture;
+	int stop_status = 0;
+	int stop_errno = 0;
+	int scan_error = 0;
+	enum process_presence final_state = PROCESS_PRESENCE_ABSENT;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.stop_status = -1;
+	fixture.stop_errno = ENOSPC;
+	fixture.states[0] = PROCESS_PRESENCE_UNKNOWN;
+	fixture.errors[0] = EAGAIN;
+	fixture.states[1] = PROCESS_PRESENCE_ABSENT;
+	fixture.state_count = 2;
+	errno = 0;
+
+	assert(detached_daemon_start_rollback_with_grace_ops_and_errno(
+		ETIMEDOUT, ETIMEDOUT, stop_process, scan_process, wait_seconds,
+		&fixture, 1, 1, &stop_status, &stop_errno,
+		&final_state, &scan_error) == ETIMEDOUT);
+	assert(errno == ETIMEDOUT);
+	assert(stop_status == -1);
+	assert(stop_errno == ENOSPC);
+	assert(final_state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EAGAIN);
+	assert(fixture.stop_count == 1);
+	assert(fixture.wait_count == 1);
+}
+
+static void
 test_late_child_after_initial_rollback_is_stopped(void)
 {
 	struct fixture fixture;
@@ -544,6 +581,7 @@ test_late_child_that_resists_retry_remains_reported_running(void)
 {
 	struct fixture fixture;
 	int stop_status = 0;
+	int stop_errno = 0;
 	int scan_error = 0;
 	enum process_presence final_state = PROCESS_PRESENCE_ABSENT;
 
@@ -553,9 +591,10 @@ test_late_child_that_resists_retry_remains_reported_running(void)
 	fixture.states[2] = PROCESS_PRESENCE_RUNNING;
 	fixture.state_count = 3;
 	fixture.stop_status = EBUSY;
-	assert(detached_daemon_start_rollback_with_grace_ops(
+	assert(detached_daemon_start_rollback_with_grace_ops_and_errno(
 		ETIMEDOUT, ETIMEDOUT, stop_process, scan_process, wait_seconds,
-		&fixture, 1, 1, &stop_status, &final_state, &scan_error) ==
+		&fixture, 1, 1, &stop_status, &stop_errno,
+		&final_state, &scan_error) ==
 		ETIMEDOUT);
 	assert(errno == ETIMEDOUT);
 	assert(fixture.stop_count == 2);
@@ -577,6 +616,7 @@ main(void)
 	test_unknown_rollback_inventory_preserves_primary_status();
 	test_successful_start_skips_rollback();
 	test_invalid_rollback_callbacks_preserve_primary_status();
+	test_initial_stop_errno_survives_grace_inventory_scans();
 	test_late_child_after_initial_rollback_is_stopped();
 	test_rollback_grace_requires_absence_to_remain_stable();
 	test_late_child_that_resists_retry_remains_reported_running();

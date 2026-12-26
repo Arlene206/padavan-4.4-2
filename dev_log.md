@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve DHCPv6 startup rollback stop errno
+
+- Added errno-reporting detached-daemon rollback helpers that snapshot the first stop callback's paired errno before process-inventory scans can overwrite it, and preserve that first error across late-child retry stops. Existing status-only helper entry points remain compatibility wrappers.
+- DHCPv6 startup rollback now logs both stop_status and stop_errno for confirmed-absent and incomplete cleanup; its return errno remains the original startup failure.
+- Added regressions for a negative initial stop errno surviving an EAGAIN/absent grace scan and for paired errno from late-child retries. Extended check_dhcp6c_start_presence.py.
+- No local GNU89/ASan tests, static checker, firmware build or physical-router validation were run. Exact-head WAN DHCP callback stability Actions are the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Keep successful WAN IPv6 cleanup errno-neutral
 
 - wan6_clear_runtime_metadata() now clears errno on full success after both independent NVRAM updates; callbacks that succeed but leave errno set can no longer pollute the next caller's failure diagnostics.
