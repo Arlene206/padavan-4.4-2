@@ -171,6 +171,7 @@ on:
       - "scripts/check_manual_lan_resolver_route.py"
       - ".github/workflows/manual-lan-resolver-route.yml"
       - "trunk/user/rc/src/iptv_proxy_enable_port_policy.h"
+      - "trunk/user/rc/src/iptv_proxy_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/nat_offload_settings_policy.c"
       - "trunk/user/rc/src/nat_offload_settings_policy.h"
       - "trunk/user/rc/src/tests/nat_helper_settings_policy.c"
