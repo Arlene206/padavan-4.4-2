@@ -4663,27 +4663,36 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		}
 #endif
 	} else {
-		int management_stop_status;
+		int management_stop_status, management_stop_errno;
 
 		logmessage(LOGNAME,
 			   "firewall-protected listeners skipped: router firewall startup was not verified");
+		errno = 0;
 		management_stop_status = stop_httpd();
+		management_stop_errno = errno;
 		if (management_stop_status != 0)
 			logmessage(LOGNAME, "HTTPD stop after firewall startup rejection failed (status=%d)",
 				   management_stop_status);
-		start_status = rc_first_service_start_status(start_status, management_stop_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, management_stop_status, management_stop_errno);
 
+		errno = 0;
 		management_stop_status = stop_telnetd();
+		management_stop_errno = errno;
 		if (management_stop_status != 0)
 			logmessage(LOGNAME, "telnetd stop after firewall startup rejection failed (status=%d)",
 				   management_stop_status);
-		start_status = rc_first_service_start_status(start_status, management_stop_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, management_stop_status, management_stop_errno);
 #if defined(APP_SSHD)
+		errno = 0;
 		management_stop_status = stop_sshd();
+		management_stop_errno = errno;
 		if (management_stop_status != 0)
 			logmessage(LOGNAME, "SSH stop after firewall startup rejection failed (status=%d)",
 				   management_stop_status);
-		start_status = rc_first_service_start_status(start_status, management_stop_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, management_stop_status, management_stop_errno);
 #endif
 	}
 	if (vpn_server_boot_start_allowed) {

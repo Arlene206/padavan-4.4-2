@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve stop errno when firewall rejection contains management listeners
+
+- When firewall initialization is unverified, PID 1 actively stops HTTPD, telnetd and (when built) SSH. These public stop functions can return legacy `-1` when their lifecycle lock cannot be acquired/released, with the concrete error in `errno`. The containment branch logged each status and fed it to `rc_first_service_start_status()`, discarding the actionable cause.
+- The three stop calls now clear and capture errno immediately before diagnostics and aggregate through `rc_service_start_status_with_errno()`. The Process lifecycle source checker verifies each call/capture/aggregate pair and ensures the previous raw helper is absent. Earlier boot errors still win; positive stop statuses remain unchanged.
+- Parent main: `be591e43b0ebb8d3527c4123d347b9e84abe34b1`. Exact-SHA Process lifecycle Actions pending; no local compile or router test is claimed.
+
 ## 2026-12-26 — Repair IAPPD checker block after malformed replacement
 
 - The first IAPPD/TProxy errno commit correctly changed the three C call sites, but a faulty text replacement duplicated the downstream portion of `check_process_lifecycle_integration.py` and left an unterminated regex assertion. Reconstructed the checker from the verified parent blob, then reapplied the complete IAPPD block with exact capture, aggregate, and negative-call assertions. The duplicate tail is removed.
