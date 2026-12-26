@@ -199,7 +199,14 @@ disabled_return = restart.index("return stop_status;", stop_only)
 launch = restart.index("return start_crond_enabled_unlocked(1);", disabled_return)
 assert restart_enable_read < restart_action < restart_timezone < stop_call < stop_errno_capture < presence_scan < gate < unconfirmed < stop_return < unknown_errno < snapshot_busy < stop_diagnostic < stop_only < disabled_return < launch
 assert "CROND_RESTART_ABORT" in restart and "CROND_RESTART_STOP_ONLY" in restart
-assert "PROCESS_PRESENCE_RUNNING" in restart and "PROCESS_PRESENCE_UNKNOWN" in restart
+assert "crond_process_presence(&scan_error)" in restart
+assert "return process_state == PROCESS_PRESENCE_ABSENT;" in policy
+assert "assert(!crond_restart_can_start(0, PROCESS_PRESENCE_RUNNING));" in (
+    ROOT / "trunk/user/rc/src/tests/crond_daemon_policy.c"
+).read_text()
+assert "assert(!crond_restart_can_start(0, PROCESS_PRESENCE_UNKNOWN));" in (
+    ROOT / "trunk/user/rc/src/tests/crond_daemon_policy.c"
+).read_text()
 assert "complete process inventory confirms absence" in restart
 assert "stop_errno > 0" in restart
 assert "return stop_status;" in restart
