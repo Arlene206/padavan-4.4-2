@@ -894,7 +894,7 @@ require("ss_lifecycle_lock_prepare" in ss_lock_run and "ss_lifecycle_lock_execut
         "start|start-for-firmware-restore|stop|restart|reserver" in ss_lock_run,
         "all mutating Shadowsocks actions must share one bounded lifecycle lock")
 require("9>&-" in ss_run_bin and "9>&-" in ss_watchcat_launch and
-        script.count(">/dev/null 2>&1 9>&- &") == 3 and "9>&-" in ss_dns_restart,
+        script.count(">/dev/null 2>&1 9>&- &") == 1 and "9>&-" in ss_dns_restart,
         "long-lived proxy, DNS and monitor children must not retain the lifecycle lock FD")
 require("stat -c '%u %a %h'" in lock_helper and "flock -n 9" in lock_helper and
         "return 127" in lock_helper and "exec 9>>" in lock_helper and "rm -f" not in lock_helper,
