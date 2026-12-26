@@ -139,11 +139,21 @@ assert "if ! transmission_wait_started" not in start_body
 rollback_pos = source.index("transmission_start_rollback()")
 rollback_end = source.index("\n}\n\nfunc_start()", rollback_pos)
 rollback_body = source[rollback_pos:rollback_end]
-assert "if func_stop; then" in rollback_body
-assert "Startup rollback confirmed daemon absence" in rollback_body
+assert rollback_body.count("if func_stop; then") == 2
+assert 'while [ "$transmission_rollback_attempt" -lt 3 ]' in rollback_body
+assert "if sleep 1; then" in rollback_body
+assert "if transmission_process_state; then" in rollback_body
+assert "transmission_rollback_grace_unknown" in rollback_body
+assert "UNKNOWN is sticky" in rollback_body
+assert "Startup rollback confirmed daemon absence after grace window" in rollback_body
 assert "Startup rollback could not confirm daemon absence" in rollback_body
 assert 'return "$transmission_rollback_primary_status"' in rollback_body
-assert "Transmission detached-start rollback preserves readiness failure and records cleanup result: PASS" in test
+launch_command_at = start_body.index('if "$TRANSMISSION_FILE_OPS" exec-leaf')
+launch_failure_at = start_body.index("transmission_launch_status=$?", launch_command_at)
+launch_rollback_at = start_body.index('transmission_start_rollback "$transmission_launch_status"', launch_failure_at)
+launch_return_at = start_body.index('return "$transmission_launch_status"', launch_rollback_at)
+assert launch_command_at < launch_failure_at < launch_rollback_at < launch_return_at
+assert "Transmission detached-start rollback stops late children and fails closed on unknown inventory: PASS" in test
 
 for path in (
     ".github/workflows/transmission-process-identity.yml",

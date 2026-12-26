@@ -316,29 +316,65 @@ if grep -F 'pidof transmission-daemon' "$SCRIPT" >/dev/null 2>&1; then fail "pid
 if grep -F 'killall' "$SCRIPT" >/dev/null 2>&1; then fail "process-name-wide signaling remains"; fi
 echo "Transmission PID-only lifecycle control removed: PASS"
 
-# A successful daemonizer followed by a failed readiness probe must roll back
-# a late child, while retaining the original timeout/UNKNOWN status.
+# Exercise a detached child becoming visible just after the initial stop.
 ROLLBACK_LOG="$TMP_DIR/start-rollback.log"
 : > "$ROLLBACK_LOG"
-logger() { printf '%s\\n' "$*" >> "$ROLLBACK_LOG"; }
+logger() { printf '%s\n' "$*" >> "$ROLLBACK_LOG"; }
 TEST_ROLLBACK_CALLS=0
 TEST_ROLLBACK_STOP_STATUS=0
+TEST_ROLLBACK_SCAN_CALLS=0
+TEST_ROLLBACK_SLEEP_CALLS=0
+TEST_ROLLBACK_SCENARIO=late_child
 func_stop()
 {
 	TEST_ROLLBACK_CALLS=$((TEST_ROLLBACK_CALLS + 1))
 	return "$TEST_ROLLBACK_STOP_STATUS"
 }
+transmission_process_state()
+{
+	TEST_ROLLBACK_SCAN_CALLS=$((TEST_ROLLBACK_SCAN_CALLS + 1))
+	case "$TEST_ROLLBACK_SCENARIO:$TEST_ROLLBACK_SCAN_CALLS" in
+		late_child:1) return 0 ;;
+		unknown:1) return 2 ;;
+		stubborn:*) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+sleep()
+{
+	TEST_ROLLBACK_SLEEP_CALLS=$((TEST_ROLLBACK_SLEEP_CALLS + 1))
+	return 0
+}
 if transmission_start_rollback 2; then rollback_status=0; else rollback_status=$?; fi
-[ "$rollback_status" -eq 2 ] && [ "$TEST_ROLLBACK_CALLS" -eq 1 ] ||
-	fail "successful startup rollback changed UNKNOWN readiness status or skipped stop"
-grep -F "Startup rollback confirmed daemon absence" "$ROLLBACK_LOG" >/dev/null ||
-	fail "successful startup rollback was not logged"
+[ "$rollback_status" -eq 2 ] && [ "$TEST_ROLLBACK_CALLS" -eq 2 ] &&
+[ "$TEST_ROLLBACK_SCAN_CALLS" -eq 4 ] && [ "$TEST_ROLLBACK_SLEEP_CALLS" -eq 3 ] ||
+	fail "late child was not stopped through all three grace probes"
+grep -F "Startup rollback confirmed daemon absence after grace window" "$ROLLBACK_LOG" >/dev/null ||
+	fail "late-child rollback did not confirm stable absence"
+
+# UNKNOWN remains sticky even when later scans report ABSENT.
+TEST_ROLLBACK_SCENARIO=unknown
 TEST_ROLLBACK_CALLS=0
+TEST_ROLLBACK_SCAN_CALLS=0
+TEST_ROLLBACK_SLEEP_CALLS=0
 TEST_ROLLBACK_STOP_STATUS=23
 if transmission_start_rollback 1; then rollback_status=0; else rollback_status=$?; fi
-[ "$rollback_status" -eq 1 ] && [ "$TEST_ROLLBACK_CALLS" -eq 1 ] ||
-	fail "failed startup rollback masked timeout status or skipped stop"
-grep -F "Startup rollback could not confirm daemon absence (status=23)" "$ROLLBACK_LOG" >/dev/null ||
-	fail "incomplete startup rollback status was not logged"
+[ "$rollback_status" -eq 1 ] && [ "$TEST_ROLLBACK_CALLS" -eq 1 ] &&
+[ "$TEST_ROLLBACK_SCAN_CALLS" -eq 3 ] && [ "$TEST_ROLLBACK_SLEEP_CALLS" -eq 3 ] ||
+	fail "UNKNOWN rollback scan did not retain the primary error and complete grace probes"
+grep -F "Startup rollback could not confirm daemon absence (status=23 state=1 unknown=1)" "$ROLLBACK_LOG" >/dev/null ||
+	fail "later ABSENT samples incorrectly erased an UNKNOWN grace sample"
+
+# A process that survives each cleanup retry remains explicitly unconfirmed.
+TEST_ROLLBACK_SCENARIO=stubborn
+TEST_ROLLBACK_CALLS=0
+TEST_ROLLBACK_SCAN_CALLS=0
+TEST_ROLLBACK_SLEEP_CALLS=0
+if transmission_start_rollback 2; then rollback_status=0; else rollback_status=$?; fi
+[ "$rollback_status" -eq 2 ] && [ "$TEST_ROLLBACK_CALLS" -eq 4 ] &&
+[ "$TEST_ROLLBACK_SCAN_CALLS" -eq 6 ] && [ "$TEST_ROLLBACK_SLEEP_CALLS" -eq 3 ] ||
+	fail "persistent late daemon did not receive bounded repeated cleanup"
+grep -F "Startup rollback could not confirm daemon absence (status=23 state=0 unknown=0)" "$ROLLBACK_LOG" >/dev/null ||
+	fail "persistent late daemon was incorrectly reported absent"
 logger() { :; }
-echo "Transmission detached-start rollback preserves readiness failure and records cleanup result: PASS"
+echo "Transmission detached-start rollback stops late children and fails closed on unknown inventory: PASS"

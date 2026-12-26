@@ -765,11 +765,87 @@ transmission_publish_settings_file()
 transmission_start_rollback()
 {
 	transmission_rollback_primary_status="$1"
+	transmission_rollback_cleanup_status=0
+	transmission_rollback_grace_unknown=0
+	transmission_rollback_final_state=2
+
+	# A detached daemon can become visible just after the first stop sees
+	# ABSENT. Keep a bounded grace window under the lifecycle lock.
 	if func_stop; then
-		logger -t "$SVC_NAME" "Startup rollback confirmed daemon absence" >/dev/null 2>&1 || true
+		:
 	else
-		transmission_rollback_cleanup_status=$?
-		logger -t "$SVC_NAME" "Startup rollback could not confirm daemon absence (status=$transmission_rollback_cleanup_status)" >/dev/null 2>&1 || true
+		transmission_rollback_initial_stop_status=$?
+		transmission_rollback_cleanup_status=$transmission_rollback_initial_stop_status
+		[ "$transmission_rollback_initial_stop_status" -eq 2 ] &&
+			transmission_rollback_grace_unknown=1
+	fi
+
+	transmission_rollback_attempt=0
+	while [ "$transmission_rollback_attempt" -lt 3 ]; do
+		if sleep 1; then
+			:
+		else
+			transmission_rollback_wait_status=$?
+			[ "$transmission_rollback_cleanup_status" -ne 0 ] ||
+				transmission_rollback_cleanup_status=$transmission_rollback_wait_status
+			transmission_rollback_grace_unknown=1
+			transmission_rollback_final_state=2
+			break
+		fi
+
+		if transmission_process_state; then
+			transmission_rollback_probe_state=0
+		else
+			transmission_rollback_probe_state=$?
+		fi
+		case "$transmission_rollback_probe_state" in
+			1)
+				transmission_rollback_final_state=1
+				;;
+			0)
+				# A late child is visible; stop its freshly verified identity.
+				transmission_rollback_final_state=0
+				if func_stop; then
+					:
+				else
+					transmission_rollback_retry_stop_status=$?
+					[ "$transmission_rollback_cleanup_status" -ne 0 ] ||
+						transmission_rollback_cleanup_status=$transmission_rollback_retry_stop_status
+					[ "$transmission_rollback_retry_stop_status" -eq 2 ] &&
+						transmission_rollback_grace_unknown=1
+				fi
+				if transmission_process_state; then
+					transmission_rollback_after_stop_state=0
+				else
+					transmission_rollback_after_stop_state=$?
+				fi
+				case "$transmission_rollback_after_stop_state" in
+					1) transmission_rollback_final_state=1 ;;
+					0) transmission_rollback_final_state=0 ;;
+					*)
+						transmission_rollback_final_state=2
+						transmission_rollback_grace_unknown=1
+						[ "$transmission_rollback_cleanup_status" -ne 0 ] ||
+							transmission_rollback_cleanup_status=$transmission_rollback_after_stop_state
+						;;
+				esac
+				;;
+			*)
+				transmission_rollback_final_state=2
+				transmission_rollback_grace_unknown=1
+				[ "$transmission_rollback_cleanup_status" -ne 0 ] ||
+					transmission_rollback_cleanup_status=$transmission_rollback_probe_state
+				;;
+		esac
+		transmission_rollback_attempt=$((transmission_rollback_attempt + 1))
+	done
+
+	# UNKNOWN is sticky: a later ABSENT sample cannot prove the whole window.
+	if [ "$transmission_rollback_grace_unknown" -eq 0 ] &&
+	   [ "$transmission_rollback_final_state" -eq 1 ]; then
+		logger -t "$SVC_NAME" "Startup rollback confirmed daemon absence after grace window (stop status=$transmission_rollback_cleanup_status)" >/dev/null 2>&1 || true
+	else
+		logger -t "$SVC_NAME" "Startup rollback could not confirm daemon absence (status=$transmission_rollback_cleanup_status state=$transmission_rollback_final_state unknown=$transmission_rollback_grace_unknown)" >/dev/null 2>&1 || true
 	fi
 	return "$transmission_rollback_primary_status"
 }
@@ -981,9 +1057,11 @@ func_start()
 			return "$transmission_readiness_status"
 		fi
 	else
+		transmission_launch_status=$?
 		echo "[FAILED]"
-		logger -t "$SVC_NAME" "daemon start command failed" >/dev/null 2>&1
-		return 1
+		logger -t "$SVC_NAME" "daemon start command failed (status=$transmission_launch_status)" >/dev/null 2>&1 || true
+		transmission_start_rollback "$transmission_launch_status"
+		return "$transmission_launch_status"
 	fi
 }
 
