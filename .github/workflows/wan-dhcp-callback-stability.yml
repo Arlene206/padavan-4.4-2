@@ -1794,7 +1794,7 @@ jobs:
           launch_wanx = body(source, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
           assert "int ipv6_status = wan6_up(man_ifname, unit);" in launch_wanx
           assert "WAN physical IPv6 setup incomplete" in launch_wanx
-          start_wan = body_at_column_zero_terminator(source, "start_wan(void)")
+          start_wan = body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)")
           assert "int ipv6_status = wan6_up(wan_ifname, unit);" in start_wan
           assert "WAN IPv6 setup incomplete" in start_wan
           wan_up_internal = body(source, "wan_up_internal_with_route_status(char *wan_ifname, int unit,")
@@ -2148,7 +2148,7 @@ jobs:
           assert 'strcmp(fake.events, "ABCDEedcba") == 0' in deconfig_policy_test
           assert "dhcp_lease_viptv_deconfig_apply" in deconfig_policy_test
 
-          wan_start = body_at_column_zero_terminator(source, "start_wan(void)")
+          wan_start = body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)")
           apcli_wisp = body(source, "static int" + chr(10) + "config_apcli_wisp(void)")
           assert "static int man_up_internal(char *, int, int, int *);" in source
           gateway_helper = body(source, "static int" + chr(10) + "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)")

@@ -18,8 +18,8 @@ assert "wan_ifname_copy(char *destination, size_t destination_size" in policy
 assert "length == destination_size" in policy
 assert "c == '_' || c == '-' || c == '.'" in policy
 
-wan_start_at = net_wan.index("\nstart_wan(void)\n{")
-wan_start_end = net_wan.index("\nstatic int\nstop_wan_ppp_locked", wan_start_at)
+wan_start_at = net_wan.index("\nstart_wan_internal(int *remote_service_status_out)\n{")
+wan_start_end = net_wan.index("\nint\nstart_wan_with_remote_service_status", wan_start_at)
 wan_start = net_wan[wan_start_at:wan_start_end]
 wan_start_compact = " ".join(wan_start.split())
 assert "char wan_ifname[16], wan_ifname_nvram[16];" in wan_start

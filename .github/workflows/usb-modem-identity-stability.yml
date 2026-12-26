@@ -1125,7 +1125,7 @@ jobs:
           assert "if (modem_status == 0 && !modem_unit_id && proto_status == 0" in teardown
 
 
-          startup = body(wan_network, "start_wan(void)")
+          startup = body(wan_network, "start_wan_internal(int *remote_service_status_out)")
           startup_read = startup.index("get_usb_modem_wan_status(unit, &is_usb_modem)")
           startup_failed = startup.index("if (nvram_status != 0)", startup_read)
           startup_continue = startup.index("continue;", startup_failed)

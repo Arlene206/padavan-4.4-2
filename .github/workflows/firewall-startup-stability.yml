@@ -499,12 +499,14 @@ jobs:
           assert "void services_set_upnp_boot_start_allowed(int allow_upnp_start);" in rc_header
           assert "upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(" in startup
           assert "int wan_start_status = 0;" in startup
-          assert "wan_start_status = start_wan();" in startup
-          assert startup.index("wan_start_status = start_wan();") < startup.index(
+          assert "int wan_remote_service_status = 0;" in startup
+          assert "wan_remote_service_status);" in startup
+          assert "wan_start_status = start_wan_with_remote_service_status(" in startup
+          assert startup.index("wan_start_status = start_wan_with_remote_service_status(") < startup.index(
               "upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed("
           )
           startup_compact_for_upnp = " ".join(startup.split())
-          assert "is_ap_mode, firewall_startup_status, wan_start_status);" in startup_compact_for_upnp
+          assert "is_ap_mode, firewall_startup_status, wan_remote_service_status);" in startup_compact_for_upnp
           assert "boot_services_status, wan_start_status" in startup_compact_for_upnp
           assert "services_set_upnp_boot_start_allowed(upnp_start_allowed);" in startup
           assert "services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);" in startup
@@ -555,24 +557,24 @@ jobs:
           assert "ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);" in startup_compact_for_ipv6
           assert "ipv6_init_status=init_ipv6();" not in startup_compact_for_ipv6
           assert startup_compact_for_ipv6.index("ipv6_init_status=init_ipv6_with_type(nvram_ipv6_type);") < startup_compact_for_ipv6.index("firewall_startup_policy_wan_failure_status(")
-          assert startup.index("if (firewall_startup_status != 0)") < startup.index("start_wan();")
+          assert startup.index("if (firewall_startup_status != 0)") < startup.index("start_wan_with_remote_service_status(")
           assert "set_ipv4_forward(0);" in startup
           # A failed firewall/WAN-readiness preflight must not fall through
           # to start_wan(); keep the only WAN start inside the success branch.
           firewall_start_gate = startup.index("if (firewall_startup_status != 0)")
           firewall_start_else = startup.index("} else {", firewall_start_gate)
           wan_start_assignment = startup.index(
-              "wan_start_status = start_wan();", firewall_start_else
+              "wan_start_status = start_wan_with_remote_service_status(", firewall_start_else
           )
           wan_start_else_end = startup.index("}", wan_start_assignment)
           assert firewall_start_gate < firewall_start_else < wan_start_assignment < wan_start_else_end
-          assert "wan_start_status = start_wan();" not in startup[
+          assert "wan_start_status = start_wan_with_remote_service_status(" not in startup[
               firewall_start_gate:firewall_start_else
           ]
           assert "set_ipv4_forward(0);" in startup[
               firewall_start_gate:firewall_start_else
           ]
-          assert startup.count("wan_start_status = start_wan();") == 1
+          assert startup.count("wan_start_status = start_wan_with_remote_service_status(") == 1
           assert "required NAT table or restrictive IPv4/IPv6 firewall filters" in startup
           assert "switch VLAN isolation or WAN PHY readiness could not be verified" in startup
 
@@ -608,7 +610,7 @@ jobs:
           assert "init_bridge(is_ap_mode, &switch_wan_status)" in router_compact
           policy_call = router_compact.index("firewall_startup_status = firewall_startup_policy_wan_failure_status(")
           policy_wan_arg = router_compact.index("switch_wan_status", policy_call)
-          wan_start = router_compact.index("start_wan();")
+          wan_start = router_compact.index("start_wan_with_remote_service_status(")
           status_merge = router_compact.index("boot_services_status = rc_first_service_start_status(", policy_call)
           status_merge_end = router_compact.index(";", status_merge)
           assert "boot_services_status, firewall_startup_status" in router_compact[status_merge:status_merge_end]

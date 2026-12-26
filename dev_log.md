@@ -1,3 +1,11 @@
+## 2026-12-26 — Repair exact-head CI contracts after WAN startup split
+
+- Exact `f2b5d100a1c340494414a61169ef0a11a3860e8a` Actions exposed source/test contract failures after the `start_wan_internal()` extraction: the route-policy test pulled unrelated static firewall helpers into a `-Werror` translation unit (unused-function errors); firewall-startup still expected the old boot gate argument; HTTPD switch/VLAN and USB modem workflow probes extracted the compatibility wrapper instead of the implementation; and the DHCP workflow plus standalone interface-name checker still located the old definition.
+- Removed the firewall-header dependency from the focused route test while retaining first-error route-readiness assertions; the WAN route workflow separately verifies that PID 1 passes readiness to VPN and UPnP gates. Updated identified workflow/checker extraction points and the firewall contract to use the checked readiness out-parameter, while retaining full WAN status for DEGRADED boot.
+- Exact-head reruns are required. The prior f2 SHA had failures in WAN route #51982517134, Firewall Startup #51982517147, HTTPD security #51982517231, USB modem #51982517252 and WAN DHCP callback #51982517277. These are not PASS results. No local checkout/compiler run or hardware validation is claimed.
+
+---
+
 ## 2026-12-26 — Follow WAN startup implementation split across source-contract checkers
 
 - The new static-WAN readiness out-parameter keeps the public `start_wan()` as a compatibility wrapper and moves its implementation body to `start_wan_internal()`. Exact-source checkers that intentionally inspect the implementation still anchored to the wrapper and would consequently validate an empty function or fail to find the early-abort, firewall, MTU, DNS, and VLAN setup paths.

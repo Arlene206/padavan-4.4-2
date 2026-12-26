@@ -2,7 +2,6 @@
 #include <errno.h>
 #include <stddef.h>
 #include "../route_status_policy.h"
-#include "../firewall_startup_policy.h"
 #include "service_start_status.h"
 
 static int
@@ -294,31 +293,19 @@ test_static_wan_remote_service_gate_ignores_post_route_optional_failures(void)
 
 	assert(overall_wan_status != 0);
 	assert(remote_service_status == 0);
-	assert(firewall_startup_policy_upnp_boot_allowed(
-		0, 0, remote_service_status));
-	assert(firewall_startup_policy_vpn_boot_allowed(
-		0, 0, remote_service_status));
 
 	/* Earlier WAN preparation and static configuration failures remain fatal. */
 	remote_service_status = route_status_static_wan_remote_service_status(
 		EBUSY, 0, 0);
 	assert(remote_service_status == EBUSY);
-	assert(!firewall_startup_policy_upnp_boot_allowed(
-		0, 0, remote_service_status));
-	assert(!firewall_startup_policy_vpn_boot_allowed(
-		0, 0, remote_service_status));
 
 	remote_service_status = route_status_static_wan_remote_service_status(
 		0, 1, 0);
 	assert(remote_service_status == EIO);
-	assert(!firewall_startup_policy_upnp_boot_allowed(
-		0, 0, remote_service_status));
 
 	remote_service_status = route_status_static_wan_remote_service_status(
 		0, 0, EHOSTUNREACH);
 	assert(remote_service_status == EHOSTUNREACH);
-	assert(!firewall_startup_policy_vpn_boot_allowed(
-		0, 0, remote_service_status));
 
 	/* Chronological first-error order is retained across all required stages. */
 	assert(route_status_static_wan_remote_service_status(
