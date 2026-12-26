@@ -915,6 +915,8 @@ test_sit_endpoint_route_requires_ownership_output(void)
 struct fake_sit_route4_state {
 	int delete_status;
 	int clear_status;
+	int delete_errno;
+	int clear_errno;
 	int delete_calls;
 	int clear_calls;
 	int clear_unit;
@@ -934,6 +936,7 @@ fake_sit_route4_delete(void *context, const char *ifname,
 	snprintf(state->ifname, sizeof(state->ifname), "%s", ifname);
 	snprintf(state->endpoint, sizeof(state->endpoint), "%s", endpoint);
 	snprintf(state->gateway, sizeof(state->gateway), "%s", gateway);
+	errno = state->delete_errno;
 	return state->delete_status;
 }
 
@@ -945,6 +948,7 @@ fake_sit_route4_clear(void *context, int unit)
 
 	state->clear_calls++;
 	state->clear_unit = unit;
+	errno = state->clear_errno;
 	return state->clear_status;
 }
 
@@ -1217,6 +1221,53 @@ test_sit_route4_record_rejects_ambiguous_delimiters(void)
 }
 
 static void
+test_sit_route4_cleanup_preserves_delete_errno(void)
+{
+	struct fake_sit_route4_state state = {0};
+
+	state.delete_status = -1;
+	state.delete_errno = ENOSPC;
+	errno = EDOM;
+	assert(wan6_sit_route4_cleanup_record(
+		3, "eth2|192.0.2.1|192.0.2.254",
+		fake_sit_route4_delete, fake_sit_route4_clear, &state) == -1);
+	assert(errno == ENOSPC);
+	assert(state.delete_calls == 1);
+	assert(state.clear_calls == 0);
+}
+
+static void
+test_sit_route4_cleanup_positive_delete_status_controls_errno(void)
+{
+	struct fake_sit_route4_state state = {0};
+
+	state.delete_status = EBUSY;
+	state.delete_errno = ERANGE;
+	assert(wan6_sit_route4_cleanup_record(
+		3, "eth2|192.0.2.1|192.0.2.254",
+		fake_sit_route4_delete, fake_sit_route4_clear, &state) == EBUSY);
+	assert(errno == EBUSY);
+	assert(state.delete_calls == 1);
+	assert(state.clear_calls == 0);
+}
+
+static void
+test_sit_route4_cleanup_clear_errno_is_not_stale_from_delete(void)
+{
+	struct fake_sit_route4_state state = {0};
+
+	state.delete_errno = EDOM;
+	state.clear_status = -1;
+	state.clear_errno = ENOSPC;
+	assert(wan6_sit_route4_cleanup_record(
+		3, "eth2|192.0.2.1|192.0.2.254",
+		fake_sit_route4_delete, fake_sit_route4_clear, &state) == -1);
+	assert(errno == ENOSPC);
+	assert(state.delete_calls == 1);
+	assert(state.clear_calls == 1);
+}
+
+static void
 test_sit_route4_cleanup_deletes_exact_owned_route_then_clears_record(void)
 {
 	struct fake_sit_route4_state state = {0};
@@ -1341,6 +1392,9 @@ main(void)
 	test_sit_route4_record_parse_rejects_unsafe_ifname_tokens();
 	test_sit_route4_record_allows_direct_endpoint_route();
 	test_sit_route4_record_rejects_ambiguous_delimiters();
+	test_sit_route4_cleanup_preserves_delete_errno();
+	test_sit_route4_cleanup_positive_delete_status_controls_errno();
+	test_sit_route4_cleanup_clear_errno_is_not_stale_from_delete();
 	test_sit_route4_cleanup_deletes_exact_owned_route_then_clears_record();
 	test_sit_route4_cleanup_preserves_record_when_route_delete_fails();
 	test_sit_route4_cleanup_clears_record_when_route_is_already_absent();

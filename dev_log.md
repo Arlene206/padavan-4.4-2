@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve SIT endpoint-route cleanup errno
+
+- The owned IPv4 endpoint route cleanup helper now clears stale errno before route deletion and ownership-record clearing, and returns the errno belonging to a failed callback (positive status wins; negative status falls back to EIO).
+- SIT startup rollback now captures and logs both the route cleanup error and any failed recovery-record publication error before subsequent cleanup callbacks. Failed tunnel removal similarly captures its error before trying to publish sit1 recovery identity; recovery-identity publication and identity-clear failures now include errno in their diagnostics.
+- Added three route-record cleanup errno regressions; extended check_wan6_sit_identity_rollback.py to enforce callback and logging order. The existing native-route rollback workflow runs the GNU89 ASan/UBSan identity test and checker.
+- No local checkout/test execution, firmware build, TRX validation or router test was performed. Exact-head Actions are the validation gate; THIS COMMIT.
+
 ## 2026-12-26 — Preserve first errno in SIT LAN-address rollback
 
 - wan6_sit_restore_lan_addr6() now clears stale errno before each independent clear/add/publish callback, preserves the first failure's positive status or negative-operation errno (falling back to EIO), continues remaining compensation, and restores the paired errno at return.

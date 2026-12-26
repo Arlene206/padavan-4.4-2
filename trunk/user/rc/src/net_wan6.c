@@ -1276,6 +1276,7 @@ start_sit_tunnel_with_snapshot(
 	int lan_address_touched, lan_rollback_status, lan_rollback_errno;
 	int identity_publish_attempted, previous_identity_is_sit;
 	int identity_status, tunnel_cleanup_required, wan_gate4_has_gateway;
+	int cleanup_error_errno, record_error_errno, identity_error_errno;
 	int failure_errno = 0;
 	char *sit_remote, *sit_relay, *sit_ep, *wan_gate6;
 	const char *route_gateway;
@@ -1669,29 +1670,48 @@ failed:
 	}
 	if (wan_route_added) {
 		if (route_recorded) {
+			errno = 0;
 			cleanup_status = wan6_sit_route4_cleanup(unit);
+			cleanup_error_errno = cleanup_status != 0 ?
+				(cleanup_status > 0 ? cleanup_status :
+				 (errno > 0 ? errno : EIO)) : 0;
 		} else {
+			errno = 0;
 			cleanup_status = route_del(
 			wan_ifname, 0, sit_ep,
 			(char *)wan6_sit_route4_gateway_argument(route_gateway),
 			"255.255.255.255");
-			if (cleanup_status == ESRCH || cleanup_status == ENODEV)
+			cleanup_error_errno = cleanup_status != 0 ?
+				(cleanup_status > 0 ? cleanup_status :
+				 (errno > 0 ? errno : EIO)) : 0;
+			if (cleanup_status == ESRCH || cleanup_status == ENODEV) {
 				cleanup_status = 0;
+				cleanup_error_errno = 0;
+			}
 			if (cleanup_status == 0) {
+				errno = 0;
 				record_status = wan6_sit_route4_clear_record(NULL, unit);
+				cleanup_error_errno = record_status != 0 ?
+					(record_status > 0 ? record_status :
+					 (errno > 0 ? errno : EIO)) : 0;
 				cleanup_status = record_status;
 			} else {
+				errno = 0;
 				record_status = wan6_sit_route4_publish(
 					unit, wan_ifname, sit_ep, route_gateway);
+				record_error_errno = record_status != 0 ?
+					(record_status > 0 ? record_status :
+					 (errno > 0 ? errno : EIO)) : 0;
 				if (record_status != 0)
 					logmessage("WAN IPv6",
-						   "failed to preserve SIT endpoint route recovery identity (status=%d)",
-						   record_status);
+						   "failed to preserve SIT endpoint route recovery identity (status=%d, errno=%d)",
+						   record_status, record_error_errno);
 			}
 		}
 		if (cleanup_status != 0)
-			logmessage("WAN IPv6", "failed to roll back SIT endpoint route (status=%d)",
-				   cleanup_status);
+			logmessage("WAN IPv6",
+				   "failed to roll back SIT endpoint route (status=%d, errno=%d)",
+				   cleanup_status, cleanup_error_errno);
 	}
 	if (tunnel_created) {
 		cleanup_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");
@@ -1715,23 +1735,34 @@ failed:
 	if (tunnel_cleanup_required) {
 		cleanup_status = stop_sit_tunnel();
 		if (cleanup_status != 0) {
+			cleanup_error_errno = cleanup_status > 0 ? cleanup_status :
+				(errno > 0 ? errno : EIO);
+			errno = 0;
 			identity_status = wan6_sit_identity_retain_after_cleanup_failure(
 				wan6_identity_set_value, NULL, unit, IFNAME_SIT,
 				previous_identity_is_sit, identity_publish_attempted,
 				cleanup_status);
+			identity_error_errno = identity_status != 0 ?
+				(identity_status > 0 ? identity_status :
+				 (errno > 0 ? errno : EIO)) : 0;
 			if (identity_status != 0)
 				logmessage("WAN IPv6",
-					   "failed to publish SIT recovery interface identity after tunnel cleanup failure (status=%d)",
-					   identity_status);
-			logmessage("WAN IPv6", "failed to remove incomplete SIT tunnel (status=%d)",
-				   cleanup_status);
+					   "failed to publish SIT recovery interface identity after tunnel cleanup failure (status=%d, errno=%d)",
+					   identity_status, identity_error_errno);
+			logmessage("WAN IPv6",
+				   "failed to remove incomplete SIT tunnel (status=%d, errno=%d)",
+				   cleanup_status, cleanup_error_errno);
 		} else if (wan6_sit_identity_cleanup_should_clear(
 				   previous_identity_is_sit, identity_publish_attempted)) {
+			errno = 0;
 			cleanup_status = set_wan_unit_value_status(unit, "ifname6", "");
+			identity_error_errno = cleanup_status != 0 ?
+				(cleanup_status > 0 ? cleanup_status :
+				 (errno > 0 ? errno : EIO)) : 0;
 			if (cleanup_status != 0)
 				logmessage("WAN IPv6",
-					   "failed to clear SIT interface identity after rollback (status=%d)",
-					   cleanup_status);
+					   "failed to clear SIT interface identity after rollback (status=%d, errno=%d)",
+					   cleanup_status, identity_error_errno);
 		}
 	}
 	logmessage("WAN IPv6", "SIT startup failed at %s (status=%d)",

@@ -512,11 +512,18 @@ wan6_sit_route4_cleanup_record(int unit, const char *record,
 	if (status != 0)
 		return status;
 
+	errno = 0;
 	status = delete_route(context, ifname, endpoint, gateway);
-	if (status != 0 && status != ESRCH && status != ENODEV)
+	if (status != 0 && status != ESRCH && status != ENODEV) {
+		errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		return status;
+	}
 
-	return clear_record(context, unit);
+	errno = 0;
+	status = clear_record(context, unit);
+	if (status != 0)
+		errno = status > 0 ? status : (errno > 0 ? errno : EIO);
+	return status;
 }
 
 #endif /* WAN6_IDENTITY_POLICY_H */

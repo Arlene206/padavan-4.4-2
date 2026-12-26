@@ -416,3 +416,91 @@ assert (
     sit_lan_failure < sit_lan_if_failure < sit_lan_errno_capture
     < sit_lan_log < sit_primary_restore
 )
+
+
+# SIT-owned IPv4 route cleanup clears stale errno before each callback and
+# preserves the callback's failure errno (or a deterministic EIO) on return.
+route_cleanup = function_body(POLICY, "wan6_sit_route4_cleanup_record(")
+route_cleanup_compact = "".join(route_cleanup.split())
+route_delete = route_cleanup_compact.index(
+    "errno=0;status=delete_route(context,ifname,endpoint,gateway);"
+)
+route_delete_error = route_cleanup_compact.index(
+    "errno=status>0?status:(errno>0?errno:EIO);", route_delete
+)
+route_delete_return = route_cleanup_compact.index("returnstatus;", route_delete_error)
+route_clear = route_cleanup_compact.index(
+    "errno=0;status=clear_record(context,unit);", route_delete_return
+)
+route_clear_error = route_cleanup_compact.index(
+    "errno=status>0?status:(errno>0?errno:EIO);", route_clear
+)
+route_return = route_cleanup_compact.index("returnstatus;", route_clear_error)
+assert (
+    route_delete < route_delete_error < route_delete_return
+    < route_clear < route_clear_error < route_return
+)
+for regression in (
+    "test_sit_route4_cleanup_preserves_delete_errno",
+    "test_sit_route4_cleanup_positive_delete_status_controls_errno",
+    "test_sit_route4_cleanup_clear_errno_is_not_stale_from_delete",
+):
+    assert regression in TEST
+    assert regression + "();" in function_body(TEST, "int\\nmain(void)")
+
+# Startup rollback must capture each secondary route/recovery-identity errno
+# before attempting another callback or emitting a diagnostic.
+route_direct_delete = sit_direct_compact.index(
+    "errno=0;cleanup_status=route_del("
+)
+route_direct_capture = sit_direct_compact.index(
+    "cleanup_error_errno=cleanup_status!=0?(cleanup_status>0?cleanup_status:(errno>0?errno:EIO)):0;",
+    route_direct_delete,
+)
+route_recovery_publish = sit_direct_compact.index(
+    "errno=0;record_status=wan6_sit_route4_publish(",
+    route_direct_capture,
+)
+route_recovery_capture = sit_direct_compact.index(
+    "record_error_errno=record_status!=0?(record_status>0?record_status:(errno>0?errno:EIO)):0;",
+    route_recovery_publish,
+)
+route_recovery_log = sit_direct_compact.index(
+    'logmessage("WANIPv6","failedtopreserveSITendpointrouterecoveryidentity(status=%d,errno=%d)",record_status,record_error_errno);',
+    route_recovery_capture,
+)
+route_cleanup_log = sit_direct_compact.index(
+    'logmessage("WANIPv6","failedtorollbackSITendpointroute(status=%d,errno=%d)",cleanup_status,cleanup_error_errno);',
+    route_recovery_log,
+)
+assert (
+    route_direct_delete < route_direct_capture < route_recovery_publish
+    < route_recovery_capture < route_recovery_log < route_cleanup_log
+)
+
+sit_stop = sit_direct_compact.index("cleanup_status=stop_sit_tunnel();")
+sit_stop_failure = sit_direct_compact.index("if(cleanup_status!=0){", sit_stop)
+sit_stop_capture = sit_direct_compact.index(
+    "cleanup_error_errno=cleanup_status>0?cleanup_status:(errno>0?errno:EIO);",
+    sit_stop_failure,
+)
+recovery_identity = sit_direct_compact.index(
+    "errno=0;identity_status=wan6_sit_identity_retain_after_cleanup_failure(",
+    sit_stop_capture,
+)
+recovery_identity_capture = sit_direct_compact.index(
+    "identity_error_errno=identity_status!=0?(identity_status>0?identity_status:(errno>0?errno:EIO)):0;",
+    recovery_identity,
+)
+recovery_identity_log = sit_direct_compact.index(
+    'logmessage("WANIPv6","failedtopublishSITrecoveryinterfaceidentityaftertunnelcleanupfailure(status=%d,errno=%d)",identity_status,identity_error_errno);',
+    recovery_identity_capture,
+)
+sit_stop_log = sit_direct_compact.index(
+    'logmessage("WANIPv6","failedtoremoveincompleteSITtunnel(status=%d,errno=%d)",cleanup_status,cleanup_error_errno);',
+    recovery_identity_log,
+)
+assert (
+    sit_stop < sit_stop_failure < sit_stop_capture < recovery_identity
+    < recovery_identity_capture < recovery_identity_log < sit_stop_log
+)
