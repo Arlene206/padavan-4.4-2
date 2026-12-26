@@ -12,6 +12,16 @@ test_runtime = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/daemonize_runtime.c")
 cmake = (ROOT / "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt").read_text(encoding="utf-8")
 services = (ROOT / "trunk/user/rc/src/services.c").read_text(encoding="utf-8")
 skipdb_start = services.split("int\nstart_skipdbv2(void)", 1)[1].split("\n}", 1)[0]
+services_compact = "".join(services.split())
+skipdb_boot_contract = (
+    "errno=0;skipdb_start_status=start_skipdbv2();skipdb_start_errno=errno;"
+    "if(skipdb_start_status!=0)"
+    'logmessage(LOGNAME,"SkipDBv2 boot startup failed (status=%d)",skipdb_start_status);'
+    "start_status=rc_service_start_status_with_errno("
+    "start_status,skipdb_start_status,skipdb_start_errno);"
+)
+assert skipdb_boot_contract in services_compact
+assert "rc_first_service_start_status(start_status,skipdb_start_status)" not in services_compact
 
 assert "socketpair(AF_UNIX, SOCK_STREAM, 0, handshake)" in daemon
 assert "skipd_daemon_receive_message(handshake[0]" in daemon

@@ -4769,11 +4769,16 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	}
 #if defined(APP_SKIPDBV2)
 	{
-		int skipdb_start_status = start_skipdbv2();
+		int skipdb_start_status, skipdb_start_errno;
+
+		errno = 0;
+		skipdb_start_status = start_skipdbv2();
+		skipdb_start_errno = errno;
 		if (skipdb_start_status != 0)
 			logmessage(LOGNAME, "SkipDBv2 boot startup failed (status=%d)",
 				   skipdb_start_status);
-		start_status = rc_first_service_start_status(start_status, skipdb_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, skipdb_start_status, skipdb_start_errno);
 	}
 #endif
 #if defined(APP_SCUT)

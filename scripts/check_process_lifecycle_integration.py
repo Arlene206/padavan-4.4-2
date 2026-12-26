@@ -3357,13 +3357,21 @@ assert not re.search(r'(?m)^\s*system\("modprobe xt_TPROXY"\);$', iappd_boot)
 print("IAPPD RC restart, TPROXY load and post-start test status propagation: PASS")
 
 optional_boot_calls = (
-    ("APP_SKIPDBV2", "int skipdb_start_status = start_skipdbv2();",
-     "skipdb_start_status", "SkipDBv2 boot startup failed (status=%d)"),
     ("APP_SCUT", "int scut_start_status = start_scutclient();",
      "scut_start_status", "SCUT client boot startup failed (status=%d)"),
     ("APP_MENTOHUST", "int mentohust_start_status = start_mentohust();",
      "mentohust_start_status", "MentoHUST boot startup failed (status=%d)"),
 )
+skipdb_boot_call = (
+    "errno=0;skipdb_start_status=start_skipdbv2();skipdb_start_errno=errno;"
+    "if(skipdb_start_status!=0)"
+    'logmessage(LOGNAME,"SkipDBv2 boot startup failed (status=%d)",skipdb_start_status);'
+    "start_status=rc_service_start_status_with_errno("
+    "start_status,skipdb_start_status,skipdb_start_errno);"
+)
+assert skipdb_boot_call in "".join(iappd_boot.split())
+assert "rc_first_service_start_status(start_status,skipdb_start_status)" not in "".join(iappd_boot.split())
+
 optional_call_positions = []
 for feature, assignment, status_name, diagnostic in optional_boot_calls:
     feature_at = iappd_boot.index("#if defined(" + feature + ")")

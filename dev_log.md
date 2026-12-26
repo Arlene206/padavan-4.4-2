@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve SkipDBv2 process-inventory errno in PID 1 boot status
+
+- `start_skipdbv2()` propagates an unknown optional-daemon process inventory as legacy `-1` with the concrete failure in `errno`. Its `APP_SKIPDBV2` boot caller previously logged that negative status and passed it to `rc_first_service_start_status()`, discarding the actionable errno.
+- PID 1 now clears and captures errno immediately around `start_skipdbv2()`, retains the existing diagnostic, and aggregates via `rc_service_start_status_with_errno()` so the first-failure rule and positive status behavior remain unchanged. Added exact source contracts to both the Process lifecycle checker and SkipDBv2 daemon-readiness checker; both workflows already watch the changed source/checker paths.
+- Parent main: `41da7fe55d733095f6d8b2af8727ea6c9af2a865`. Existing `service_start_status.c` covers negative-status errno mapping and first-error preservation. No local compile/CMake/firmware/hardware validation is claimed; exact-SHA Actions are pending after commit.
+
 ## 2026-12-26 — Preserve networkmap startup and refresh errno across diagnostics
 
 - The networkmap controller already snapshots errno around its lifecycle-lock wrappers, but three inner paths still logged before preserving the operation error: initial process-inventory rejection, a failed `eval()` launch (errno was captured after `logmessage()`), and restart/refresh inventory or signal failures. The wrapper therefore could receive a stale diagnostic errno rather than the real failure.
