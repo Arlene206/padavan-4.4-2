@@ -409,7 +409,7 @@ jobs:
           safe_remove = function_body(service, "safe_remove_stor_device(")
           assert safe_remove.index("storage_operation_lock_acquire(file_lock)") < safe_remove.index("stop_stor_apps()")
           assert safe_remove.index("storage_operation_lock_acquire(file_lock)") < safe_remove.index("start_stor_apps()")
-          safe_remove_all = function_body(service, "safe_remove_all_stor_devices(")
+          safe_remove_all = function_body(service, "safe_remove_all_stor_devices_with_snapshot(")
           assert safe_remove_all.index("storage_operation_lock_acquire(file_lock)") < safe_remove_all.index("stop_stor_apps()")
           try_start = function_body(service, "try_start_stor_apps(void)")
           assert try_start.index("storage_operation_lock_acquire(file_lock)") < try_start.index("start_stor_apps()")

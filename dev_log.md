@@ -1,3 +1,13 @@
+## 2026-12-26 17:24 CST — Repair stale NFS implementation locator and complete handoff checkpoint
+
+- Exact checker-fix SHA 33bdeb63885c3ff7cf19e7259d806dfed73e51a1: Firewall Startup run 51927185282 PASS; HTTPD run 51927185283 PASS; six MiniUPnP checks 51927185195/51927185214/51927185219/51927185229/51927185264/51927185273 PASS; 802.1x run 51927185295 PASS.
+- AI handoff docs run 51927185311 failed with a precise missing-string error: handoff must contain "Before context exhaustion". The previous exact mandatory checkpoint sentence was present, but the cross-session execution guard also requires that phrase. SESSION_HANDOFF.md is corrected with the required exact heading/content and complete current-state/active-task/verification/first-action sections.
+- Prior NFS run 51926784139 failed only in the final source contract at its safe_remove_all locator. The old public safe_remove_all_stor_devices() is now a compatibility wrapper; the implementation is safe_remove_all_stor_devices_with_snapshot(), where the storage lock is acquired before stop_stor_apps(). The workflow assertion is updated to inspect that real implementation.
+- Exact production XY-C1 run 51926784001 on production source SHA f32edef was still IN_PROGRESS at last poll (detector PASS, Build IN_PROGRESS, TRX/artifact pending). Wireless DBDC cross-build 51926784014 was also IN_PROGRESS; NVRAM transaction audit 51926783958 PASS. No new firmware L3 or hardware L4 is claimed.
+- This commit changes the NFS workflow contract and session handoff/log only; it does not alter firmware production source. Exact-head NFS and handoff Actions are pending.
+
+---
+
 ## 2026-12-26 17:18 CST — Correct firewall source-check order and handoff contract
 
 - Exact main SHA f32edef397f6ec4ad84d6f7e1581bcfcda20ff02 exposed two validation-contract defects, not a production compile failure. Firewall Startup run 51926783883 passed its pre-existing runtime-policy and source checks, then the new integration checker asserted that copyscripts.sh ran before the checked firewall predicate assignment. The actual PID 1 order is deliberate: calculate the checked firewall gate, run start_services_once(), install the CA trust store, then branch to the persistent/autostart scripts. Correct the checker to assert assignment < CA copy < gated-script branch.

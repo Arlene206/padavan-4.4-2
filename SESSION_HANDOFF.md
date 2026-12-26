@@ -1,45 +1,46 @@
 # Cross-session execution mandate
 
-Continue on live main as the same autonomous developer. Recover repository state once, then implement concrete defects. Every logical source/test/workflow slice is one atomic main commit: create every required blob, one complete Git tree and one commit, then update main using expected_sha and force=false. Pending Actions do not block independent work. Never force-push, mutate the frozen backup, create development branches or PRs, publish partial multi-file changes, ask what to do next, or claim unobserved results.
+Continue on live main as the same autonomous developer. Recover repository state once, then implement concrete defects. Every logical slice is one atomic main commit: create all required blobs, one complete Git tree and one commit, then update main using expected_sha and force=false. Pending Actions do not block independent work. Never force-push, mutate the frozen backup, create development branches or PRs, publish partial multi-file changes, ask what to do next, or claim unobserved results.
 
-## Repository and compatibility
+## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2. Only main is authorized for development.
-- Parent of the current firewall/autostart source slice: 858f390f6eb1dc5fe8ff540ec5fc24f145bdc419. Fetch live main before further writes.
-- Frozen archive: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify, recreate, delete, rename or develop from it.
+- Current parent for the next write: 33bdeb63885c3ff7cf19e7259d806dfed73e51a1. Fetch live main before every commit.
+- Frozen archive: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify, recreate, delete, rename, or develop from it.
 - Legacy PR #1 is closed/unmerged; its CA bootstrap work is already on main. Do not create or use PRs.
-- Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash. No physical-router L4 validation is available or claimed.
+- Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash. Physical-router L4 is not verified.
 
-## Completed storage validation repair
+## Active task
 
-Production storage rollback snapshot fix: 5d32cc3be2a54a32255cf4e4bae271e12b5e59b5. It moved removable-device inventory capture under the shared storage operation lock, held the snapshot through eject/unmount/postconditions, and transferred ownership only after verified eject. Firmware-abort restore replays only the pre-eject active devices. The exact production source SHA 5d32cc3 has a successful XY-C1 Build/TRX/artifact run 51924033563.
+### Firewall/autostart containment change
 
-Validation checker repair commit: 858f390f6eb1dc5fe8ff540ec5fc24f145bdc419. It replaced invalid Python && with and in scripts/check_storage_safe_remove.py while retaining both declaration assertions. Exact-head USB storage run 51926091421 PASSED every step, including checked eject and persistence gates. All 11 push-triggered workflows on that SHA succeeded. XY-C1 run 51926091480 was host-only because the production-input detector found no firmware production changes; Build/TRX/artifact were skipped. Do not call that a new L3 firmware build.
+Commit f32edef397f6ec4ad84d6f7e1581bcfcda20ff02 fixed a PID 1 boot bypass: init_router() previously launched /etc/storage/started_script.sh and /usr/bin/autostart.sh even when checked firewall/AP-mode policy rejected protected listeners. It now derives boot_scripts_start_allowed from firewall_startup_policy_protected_listeners_boot_allowed_checked(ap_mode_status, is_ap_mode, firewall_startup_status), and both persistent and optional startup scripts run only behind that checked predicate.
 
-## Active firewall/autostart containment fix
+The integration checker scripts/check_firewall_autostart_gate.py verifies the actual PID 1 branch and startup script contents. The firewall workflow watches the checker and autostart script. On exact SHA f32edef, Firewall Startup first failed due to the new checker asserting the wrong source ordering for copyscripts.sh. Actual valid order is checked-gate assignment, copyscripts.sh CA trust-store preparation, then gated script launch. Commit 33bdeb63885c3ff7cf19e7259d806dfed73e51a1 corrected that assertion. Exact Firewall Startup run 51927185282 on 33b PASS, and HTTPD run 51927185283 PASS.
 
-A caller-backed security flaw was found in PID 1 boot sequencing. init_router() calls start_services_once(), which properly gates or stops wildcard listeners when checked firewall or AP-mode prerequisites fail. However, it then unconditionally launched both /etc/storage/started_script.sh and /usr/bin/autostart.sh. The optional autostart script can launch AdGuardHome, Shadowsocks and WireGuard, and executes the persistent ap_script.sh. This bypassed the same firewall containment gate used by built-in listeners and could reopen wildcard listeners after containment.
+### Current workflow contract repair
 
-The new source slice reuses the exact checked predicate:
-firewall_startup_policy_protected_listeners_boot_allowed_checked(ap_mode_status, is_ap_mode, firewall_startup_status).
-Both persistent user startup and firmware optional autostart run only if this predicate allows them. Unknown AP-mode state and failed router firewall prerequisites skip both; a verified AP boot retains its existing policy. The existing firewall_startup_policy.c GNU89/ASan/UBSan regression already tests the predicate truth table. Added scripts/check_firewall_autostart_gate.py to assert the real PID 1 caller uses the checked gate, keeps both detached launch calls inside its allowed branch, logs the denial branch, and checks that autostart includes wildcard-sensitive daemons and persistent script execution. The firewall workflow now triggers on the checker and autostart script and executes this integration test.
+NFS run 51926784139 on f32edef failed only in its final inline source contract, after shell syntax, NFS start/reload/rollback tests, IPv4/IPv6 ACL policy, EINTR wait and module-unload checks passed. The failure was a stale function locator: it inspected safe_remove_all_stor_devices(), which is now a compatibility wrapper. The lock-protected implementation and stop_stor_apps() call live in safe_remove_all_stor_devices_with_snapshot(). Update the workflow source check to inspect that implementation, not the wrapper. This is a test-contract repair, not evidence of an NFS production regression. The NFS workflow file itself is changed in the current pending commit so exact-head Actions re-run the corrected validation.
 
-This multi-file source/test/workflow/handoff slice is published atomically with parent 858f390f6eb1dc5fe8ff540ec5fc24f145bdc419. Fetch live main to establish the resulting commit SHA and exact Actions state; do not infer publication or CI status from this note.
+### Follow-up security item
 
-## Verification and exact first action
+The new top-level boot script gate protects persistent script startup when firewall/mode authorization is unknown or rejected. Follow up on the direct WireGuard launch in autostart.sh: the optional script calls /usr/bin/wireguard.sh start, whereas services.c::start_wireguard() separately checks services_remote_listener_start_status("WireGuard"), which includes remote/WAN authorization. Determine a fail-closed way to pass the already computed vpn_server_start_allowed decision to autostart and gate only the remote listener start without breaking AP/client compatibility. frp autostart uses /sbin/notify_frp and passes through RC's checked start_frp/restart_frp wrappers. Inspect detached_exec_start.h before choosing any child-environment implementation. Do not weaken the existing firewall gate or allow an absent authorization flag to mean allowed.
 
-For the completed checker-repair SHA 858f390f6eb1dc5fe8ff540ec5fc24f145bdc419:
-- USB storage run 51926091421: SUCCESS, including all checked-storage/eject/persistence assertions.
-- AI handoff documentation run 51926091464: SUCCESS.
-- HTTPD security run 51926091532: SUCCESS.
-- MiniUPnP runs 51926091424, 51926091380, 51926091407, 51926091402, 51926091427, 51926091426 and 51926091428: SUCCESS.
-- XY-C1 run 51926091480: host-only SUCCESS; Build, TRX and artifact steps SKIPPED because no firmware production input changed.
-- Production L3 remains attached to 5d32cc3 and run 51924033563. Router hardware L4 NOT VERIFIED.
+## Verification boundary
 
-Exact first action for the next GPT: fetch live main and push-triggered Actions for that exact SHA. Confirm the Firewall Startup workflow actually runs scripts/check_firewall_autostart_gate.py and that its policy/source tests pass. Also inspect Process lifecycle and HTTPD runs. Since rc.c is a production source change, inspect the XY-C1 detector; require Build XY-C1, TRX verification and artifact upload all PASS on the same exact production SHA before claiming new L3. If detector says no production input changed, report host-only validation and skip L3 claims. Do not infer status from the parent SHA.
+- Production storage rollback snapshot fix: 5d32cc3be2a54a32255cf4e4bae271e12b5e59b5. Exact production XY-C1 run 51924033563 passed Build, TRX verification and artifact upload. This L3 evidence applies only to that storage source SHA.
+- Storage checker syntax repair: 858f390f6eb1dc5fe8ff540ec5fc24f145bdc419. USB storage run 51926091421 and all 11 push workflows passed; this SHA was host-only for XY-C1 because no firmware production inputs changed.
+- Firewall source commit: f32edef397f6ec4ad84d6f7e1581bcfcda20ff02. Firewall run 51926783883 initially failed only at the now-corrected checker source-order assertion. AI handoff run 51926783285 initially failed because the canonical checkpoint wording was absent. HTTPD 51926783849 and Process lifecycle inventory 51926783356 passed. NFS run 51926784139 hit the stale wrapper locator described above.
+- Firewall checker/handoff correction: 33bdeb63885c3ff7cf19e7259d806dfed73e51a1. Firewall run 51927185282 PASS; HTTPD run 51927185283 PASS; MiniUPnP runs 51927185219, 51927185229, 51927185214, 51927185273, 51927185264, 51927185195 PASS; 802.1x run 51927185295 PASS. AI handoff docs run 51927185311 still failed because the handoff omitted the required exact phrase "Before context exhaustion"; this is corrected in the current handoff content.
+- XY-C1 production run 51926784001 on f32edef was still IN_PROGRESS at last poll, with Detect firmware production input changes PASS and Build XY-C1 IN_PROGRESS; TRX and artifact upload were pending. Do not claim L3 until Build, TRX and artifact all pass on the same production SHA.
+- Wireless DBDC production cross-build 51926784014 was still IN_PROGRESS at last poll.
+- NVRAM transaction boundary audit 51926783958 PASS.
+- No hardware L4 claim.
 
-After these checks, continue a distinct caller-backed P1 lifecycle/rollback defect. PID 1 boot-result propagation, SIGCHLD retry/reaping, shutdown stop_services()/stop_services_lan_wan() caller review, detached-daemon cleanup status, 802.1X rollback readiness and storage-eject snapshot race have already been covered. Avoid repeating closed work without new evidence.
+## Exact first action for the next GPT
+
+Fetch live main and the current commit's exact-SHA Actions. Confirm the NFS daemon start/reload workflow runs the corrected safe_remove_all_stor_devices_with_snapshot() source contract and all lifecycle/mount/ACL/module regressions pass. Confirm the AI handoff documentation contract passes with the exact "Before context exhaustion" checkpoint rule. Then inspect the still-pending exact production XY-C1 and Wireless DBDC runs, confirming TRX/artifact gates before making any L3 claim. After those gates, address the WireGuard direct-autostart remote/WAN authorization bypass as a new isolated source/test/workflow slice.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending each session, inspect live main and the frozen backup refs, the current active task, exact-SHA Actions, the source SHA covered by each test, and the precise first action for the next GPT. Update this handoff only when facts or the next action materially change. Record truthful commit/test/CI evidence and blockers. Do not create a no-op handoff commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state before ending, including main and frozen backup refs, active task, exact-head Actions, source SHA covered by each test, and the precise first action for the next GPT. Before context exhaustion, record truthful commit/test/CI evidence and any real blocker. Update the handoff only when facts or the next action materially change; if it remains accurate, leave it untouched. Do not create a no-op commit merely to restate an unchanged handoff.
