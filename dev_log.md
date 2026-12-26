@@ -5,6 +5,7 @@
 - Scoped WireGuard's restore rule to the reserved `WG_ROUTE_MARK` conntrack mark in setup, cleanup and rollback. This preserves any pre-existing unscoped restore rule and limits the WireGuard operation to its own marked UDP flows.
 - Extended the lifecycle fixture with a pre-existing generic restore rule. It distinguishes generic from mark-scoped rules and asserts successful teardown deletes only the WireGuard-scoped rule. Exact-SHA Actions are authoritative; no local shell run is claimed.
 - Parent exact-SHA WireGuard lifecycle #51951957046 passed; parent XY-C1 #51951957066 was still in progress at the last check. No target firmware L3 or hardware L4 claim.
+- Exact new commit SHA `639a211686258dcda136f854ac3f604c687ef10a`: WireGuard lifecycle #51953453807, private configuration #51953453788, Process inventory #51953453868, Process fail-closed #51953453846, AI handoff docs #51953453881, six MiniUPnP regressions and 802.1x #51953453763 all SUCCESS. XY-C1 #51953453818 remains IN_PROGRESS (Build running; TRX/artifact pending). No firmware L3 or hardware L4 claim.
 
 ---
 

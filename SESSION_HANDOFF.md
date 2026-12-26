@@ -5,35 +5,49 @@ Continue on live `main` as the same autonomous developer. Recover repository sta
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized development branch: `main`.
-- Parent main SHA for this packet-marking source/test slice: `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`. The preceding transactional policy-route teardown fix is `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`; earlier route/test baseline is `45544a0471877082d2048a13b6227945fedfad24`. Re-fetch live main before every later write.
+- Current `main` HEAD: `639a211686258dcda136f854ac3f604c687ef10a`. The WireGuard connmark ownership fix is commit `639a211686258dcda136f854ac3f604c687ef10a`, parent `f191082e506b88de4b5911af5691c123e22ae6f3`.
+- That commit updates `trunk/user/wireguard/wireguard.sh`, `trunk/user/wireguard/tests/wireguard_lifecycle.sh`, and the top validation record in `dev_log.md`.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, recreate, delete, rename or develop from it.
 - Other legacy `work/*` refs exist; do not use them. All code, tests, commits and validation remain on `main` only.
 - PR #1 is CLOSED and unmerged with a stale head; its AliDDNS work is already represented on main.
 
 ## Active task
 
-The custom startup launcher `trunk/user/wireguard/wireguard.sh` has its own IPv4 full-tunnel fwmark and policy routing path. Do not confuse it with the separate `trunk/user/wg-quick/src/wg-quick.sh` implementation: the latter already has CONNMARK/raw anti-spoof/sysctl behavior, but the custom launcher did not.
+The custom launcher `trunk/user/wireguard/wireguard.sh` owns IPv4 policy routing and UDP packet/conntrack marks. A cross-subsystem ownership bug was found: its PREROUTING `CONNMARK --restore-mark` rule had no connmark selector, so teardown/rollback could delete a generic rule installed earlier by another routing consumer.
 
-The XY-C1 Linux 4.4.198 kernel config explicitly enables `NF_CONNTRACK`, `NF_CONNTRACK_MARK`, `NETFILTER_XT_CONNMARK=y`, `NETFILTER_XT_TARGET_CONNMARK=y`, `NETFILTER_XT_MATCH_ADDRTYPE=y`, `IP_NF_MANGLE=m`, `IP_NF_RAW=m`, and `PROC_SYSCTL=y`. Several other sampled board configs (DIR-878, EA7500 and JCG-AC860M) contain the same relevant options. This slice adds to the custom launcher:
-- Raw PREROUTING source-address guard for packets targeting the tunnel's configured IPv4 address from non-local sources.
-- UDP POSTROUTING CONNMARK save, scoped to the WireGuard endpoint fwmark, and UDP PREROUTING CONNMARK restore.
-- Enable `net.ipv4.conf.all.src_valid_mark=1` via procfs. This global compatibility setting is intentionally left enabled after stop, rather than restoring a possibly shared sysctl to zero.
-- Idempotent `iptables -C` checks avoid duplicates. Partial setup rolls back only rules appended by this invocation. Stop removes packet-mark rules before policy-route teardown and restores them if later cleanup fails, keeping the interface and routing retryable.
+Commit `639a211686258dcda136f854ac3f604c687ef10a` scopes the WireGuard restore rule to the reserved tunnel fwmark in every mutation path:
+- Setup `-C` and `-A` use `-m connmark --mark "$wg_packet_mark_value"`.
+- Setup rollback deletes only the rule scoped to `"$wg_packet_mark_remove_mark"`.
+- Teardown checks and deletes only the rule scoped to `"$wg_packet_mark_value"`.
+- The lifecycle fixture seeds a pre-existing unscoped generic UDP restore rule, distinguishes it from the WireGuard-scoped rule, and asserts teardown removes only the latter.
+
+Do not repeat this completed fix or undo the shared-rule preservation behavior. The separate `trunk/user/wg-quick/src/wg-quick.sh` launcher is not the target of this change.
 
 ## Verification boundary
 
-- Exact-source parent SHA `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`: WireGuard lifecycle/key staging #51949973489 SUCCESS; AI handoff contract #51949973476 SUCCESS; Process inventory #51949973465 SUCCESS; private config staging #51949973466 SUCCESS.
-- XY-C1 run #51950874160 on exact source SHA `6636f14284e05a7d62846fd8b58cf89ecfdecd40` FAILED before build: `scripts/check_samba_shared_header.py` found `.github/workflows/xy-c1-firmware-validation.yml` duplicated in its own push-filter list (lines 29 and 183). This commit removes the second occurrence. The new exact-head XY run must pass the contract and proceed through Build/TRX/artifact before L3 can be claimed.
-- A historical dev-log statement says CONNMARK and `src_valid_mark` were added. That note describes the separate `wg-quick` code path, not custom `trunk/user/wireguard/wireguard.sh`; this commit addresses the audited custom launcher.
-- The old parent's Actions do not validate this packet-marking source/test slice. Current exact-head Actions are pending. No local checkout is available, so no local `sh -n` or manual shell test has run. No MIPS firmware/TRX L3 or physical-router L4 is claimed.
+All listed runs below have `head_sha=639a211686258dcda136f854ac3f604c687ef10a`:
+- WireGuard lifecycle and key staging regression #51953453807 — SUCCESS.
+- WireGuard private configuration staging security #51953453788 — SUCCESS.
+- Process lifecycle inventory #51953453868 — SUCCESS.
+- Process inventory and lifecycle fail-closed regression #51953453846 — SUCCESS.
+- AI handoff documentation contract #51953453881 — SUCCESS.
+- MiniUPnP SSDP M-SEARCH header bounds #51953453785, NFQUEUE SSDP packet framing #51953453845, options parser #51953453799, network/lease text input #51953453820, UDP datagram receive framing #51953453792 and select descriptor bounds #51953453798 — SUCCESS.
+- 802.1x event-loop/descriptor/RADIUS safety #51953453763 — SUCCESS.
+- XY-C1 Firmware Validation #51953453818 — IN_PROGRESS at the last poll. Its `Build XY-C1` step was in progress; TRX verification and artifact upload were pending. Re-fetch this run; do not infer a build result from the workflow still running.
+
+No exact-head failure was observed in the completed runs above. No local checkout/toolchain was available, so no local shell syntax or lifecycle execution is claimed. Firmware L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS on the same exact production SHA. No firmware L3 or physical-router L4 result is claimed for `639a211686258dcda136f854ac3f604c687ef10a`.
 
 ## Current implementation checkpoint
 
-The new helpers parse wg0's IPv4 address, add three exact rules idempotently, set src_valid_mark, and remove only newly appended rules on failed setup. Teardown preflights exact rules, removes restore/save/raw entries, and re-adds earlier removals if a later delete fails. `wg_route_down()` now removes packet-mark rules before routing and restores them if route cleanup fails. The lifecycle suite adds raw/save/restore installation failures and save/raw teardown failures, asserting rollback, retryability and no duplicates.
+The source fix and regression are committed together in `639a211686258dcda136f854ac3f604c687ef10a`; the ref update to `main` used `force=false` and `expected_sha=f191082e506b88de4b5911af5691c123e22ae6f3`. The exact-head WireGuard and private-key workflows passed. The new regression's ownership fixture is included in that same commit. CI, not an unrun local shell command, is the test evidence.
+
+The recent review of PID-1/process inventory, RC notification aggregation, firewall startup gating, wireless restart status and removable Optware revocation found no additional confirmed defect to commit. The repo priority queue remains authoritative: continue distinct caller-backed P1 RC/PID-1 startup-result propagation, service lifecycle/rollback, and network/wireless/router-state consistency work.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect push Actions whose `head_sha` exactly equals the current commit. Prioritize WireGuard lifecycle. Parent SHA `6636f14284e05a7d62846fd8b58cf89ecfdecd40` failed after POSIX syntax passed, with `expected status 0, got 1`; this commit adds failure-only event/state diagnostics to locate the exact failing invocation. Inspect its exact-head run and repair the first causal defect. Check all new address, CONNMARK, sysctl, idempotence and rollback cases. Inspect exact-head XY-C1 and AI handoff docs runs. The preceding XY firmware run failed before build at the unrelated Samba shared-header staging check; inspect the step log and fix its first reproducible cause in an independent atomic commit if it remains broken. If CI is pending, proceed with independent work rather than waiting.
+1. Fetch live `main` and confirm it is `639a211686258dcda136f854ac3f604c687ef10a` or a fast-forward descendant. Poll XY-C1 run #51953453818, whose head must remain `639a211686258dcda136f854ac3f604c687ef10a`. If it fails, inspect the failing job log and fix the first reproducible cause in a separate atomic source/test commit. If it passes, verify Build, TRX and artifact upload all passed on this same SHA before recording L3.
+2. While that build is pending, continue an independent P1 source slice from `REFACTOR_ROADMAP.md` priority queue item 2: trace a still-unverified RC/PID-1 startup-to-service caller path and preserve first-error, checked-NVRAM and rollback status semantics. Avoid repeating completed process-inventory/PID-file audits; modify source and add a focused regression only when a distinct defect is reproduced.
+3. Then continue P1 service lifecycle/rollback and WAN/wireless/router-state consistency. Keep each task atomic and inspect Actions attached to its exact SHA.
 
 ## Mandatory handoff checkpoint
 
