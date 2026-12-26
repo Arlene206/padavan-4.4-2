@@ -4531,7 +4531,8 @@ int
 start_services_once(int is_ap_mode, int *fatal_rollback_status)
 {
 	int start_status = 0;
-	int bridge_stp_status, bridge_forward_delay_status;
+	int bridge_stp_status, bridge_stp_errno;
+	int bridge_forward_delay_status, bridge_forward_delay_errno;
 	int lan_stp_disabled = 0, lan_stp_read_status;
 	int lan_readiness_status, lan_readiness_error;
 	int lan_bound_services_start_allowed;
@@ -4797,19 +4798,23 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			start_status = rc_first_service_start_status(
 				start_status, lan_stp_read_status);
 		} else if (!lan_stp_disabled) {
+			errno = 0;
 			bridge_stp_status = br_set_stp(IFNAME_BR, 1);
+			bridge_stp_errno = errno;
 			if (bridge_stp_status != 0)
 				logmessage(LOGNAME, "LAN bridge STP enable failed (status=%d)",
 					   bridge_stp_status);
-			start_status = rc_first_service_start_status(
-				start_status, bridge_stp_status);
+			start_status = rc_service_start_status_with_errno(
+				start_status, bridge_stp_status, bridge_stp_errno);
 
+			errno = 0;
 			bridge_forward_delay_status = br_set_fd(IFNAME_BR, 15);
+			bridge_forward_delay_errno = errno;
 			if (bridge_forward_delay_status != 0)
 				logmessage(LOGNAME, "LAN bridge forward-delay configuration failed (status=%d)",
 					   bridge_forward_delay_status);
-			start_status = rc_first_service_start_status(
-				start_status, bridge_forward_delay_status);
+			start_status = rc_service_start_status_with_errno(
+				start_status, bridge_forward_delay_status, bridge_forward_delay_errno);
 		}
 	} else {
 		{

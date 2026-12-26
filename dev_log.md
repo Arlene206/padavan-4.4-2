@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve LAN bridge STP and forward-delay write errno at PID 1
+
+- Confirmed `br_set_stp()` and `br_set_fd()` propagate `fput_int()` write failures using `-1` plus errno. PID 1's boot path logged each failure before using the raw first-error merge, which could erase the actionable sysfs error.
+- The STP-enable and forward-delay branches now clear/capture errno immediately around each setter and merge with `rc_service_start_status_with_errno()`, preserving first-error semantics and their existing diagnostic messages.
+- Extended the Process lifecycle integration checker to require both setter capture-before-log ordering and errno-aware aggregation. The existing GNU89 service-start regression covers negative result conversion and first-error preservation.
+- Parent main: `8a3c63bdfb0ec59b79a7edf4c70dfd96b26d0822`. Exact-SHA Process lifecycle inventory/fail-closed and XY-C1, plus the 802.1X and related lifecycle workflows, must be checked after push. No local test, firmware build or physical-router result is claimed.
+
 ## 2026-12-26 — Repair compact-source assertions in 802.1X lifecycle checker
 
 - The 802.1X production fix `9521ba3bbb070570319eb9d911546931a6411e27` was pushed and the exact-SHA Actions query showed 51 queued and 3 pending, with no completed run. Its Process lifecycle and XY-C1 checks had not reached a conclusion.

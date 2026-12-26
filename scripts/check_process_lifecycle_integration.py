@@ -2455,6 +2455,27 @@ for band, block, stop_auth, stop_radio, status_var, errno_var, call in (
 # LAN STP is a boot-time bridge mutation: an unreadable selector must not be
 # collapsed into the legacy "not disabled" result and must skip both writes.
 boot_services_compact = "".join(boot_services.split())
+
+for status_var, errno_var, setter, diagnostic in (
+    ("bridge_stp_status", "bridge_stp_errno", "br_set_stp(IFNAME_BR, 1)",
+     "LAN bridge STP enable failed"),
+    ("bridge_forward_delay_status", "bridge_forward_delay_errno", "br_set_fd(IFNAME_BR, 15)",
+     "LAN bridge forward-delay configuration failed"),
+):
+    call_at = boot_services.index(f"{status_var} = {setter};")
+    clear_at = boot_services.rfind("errno = 0;", 0, call_at)
+    capture_at = boot_services.index(f"{errno_var} = errno;", call_at)
+    log_at = boot_services.index(diagnostic, capture_at)
+    aggregate_at = boot_services.index(
+        "rc_service_start_status_with_errno(", log_at
+    )
+    assert clear_at < call_at < capture_at < log_at < aggregate_at
+    assert (
+        f"start_status, {status_var}, {errno_var});"
+    ) in boot_services[aggregate_at:aggregate_at + 220]
+assert "rc_first_service_start_status(start_status, bridge_stp_status)" not in boot_services
+assert "rc_first_service_start_status(start_status, bridge_forward_delay_status)" not in boot_services
+
 lan_stp_read = 'lan_stp_read_status=service_nvram_match_status("lan_stp","0",0,&lan_stp_disabled);'
 assert boot_services_compact.count(lan_stp_read) == 1
 lan_stp_read_at = boot_services_compact.index(lan_stp_read)
