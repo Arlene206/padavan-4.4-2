@@ -1611,7 +1611,6 @@ failed:
  * Poll every five seconds, but exponentially back off actual relaunch attempts.
  */
 int
-int
 retry_rwfs_optware(void)
 {
 	int child_result, saved_errno, stop_status, start_status;

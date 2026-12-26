@@ -1,3 +1,13 @@
+## 2026-12-26 19:07 CST (UTC+8) — Repair duplicate return type in MTD Optware retry worker
+
+- Parent main SHA: `b20885d0e43b91f64b555eac4f9e009ef15b8d47`. While correcting the Optware policy-header collision, a source scan found a second compile-blocking defect in `trunk/user/rc/src/common_ex.c`: `retry_rwfs_optware(void)` was preceded by two consecutive `int` tokens. This is invalid C and had been masked because the earlier XY-C1 run stopped at a source-check assertion before compiling the firmware.
+- Removed the duplicated return-type token. Extended `scripts/check_rwfs_mount_integration.py` with a focused declaration contract that requires one valid `int retry_rwfs_optware(void)` declaration and rejects the duplicate-token form.
+- Parent SHA `2b47cace218b269e06a08c34d58855ae8bd10165`: Process inventory/fail-closed `51938476977` failed compiling the removable revoke policy C test due to the header collision now fixed in `b20885d0e43b91f64b555eac4f9e009ef15b8d47`; XY-C1 `51938476913` completed PASS at checker steps but skipped Build/TRX/artifact because the parent was checker/test/documentation-only. The current repair commit triggers production-source Actions; results must be checked against its exact SHA.
+- No local checkout/compiler is mounted. No L3/L4 claim is made until exact-current-SHA Build, TRX and artifact verification completes.
+- Next: inspect current exact-SHA Process, USB hotplug, XY-C1 and handoff Actions; fix any new concrete failure before resuming P1 PID 1 startup-result propagation.
+
+---
+
 ## 2026-12-26 19:06 CST (UTC+8) — Fix conflicting Optware revoke policy APIs
 
 - Parent main SHA: `2b47cace218b269e06a08c34d58855ae8bd10165`. Process fail-closed run `51938476977` failed at `Compile and run removable Optware runtime-revocation policy regression`; USB storage hotplug run `51938347701` also failed compiling the same test at its previous SHA.
