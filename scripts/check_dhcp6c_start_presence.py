@@ -284,7 +284,6 @@ restart_restore = restart_body.index("rc_service_lifecycle_restore_errno(restart
 restart_return = restart_body.index("returnrestart_status;", restart_restore)
 assert restart_stop < restart_capture < restart_log < restart_aggregate < restart_restore < restart_return
 
-print("DHCPv6 start readiness and rollback contract: PASS")
 
 
 # Startup rollback retains the first stop errno independently of later procfs
@@ -305,11 +304,14 @@ assert "test_initial_stop_errno_survives_grace_inventory_scans" in DETACHED_TEST
 assert "test_initial_stop_errno_survives_grace_inventory_scans();" in DETACHED_TEST
 assert "stop_errno == EBUSY" in DETACHED_TEST
 
-recover_start = SOURCE.index("static int\\ndhcp6c_start_failure_recover(")
-recover_end = SOURCE.index("\\nstatic int\\nstart_dhcp6c_with_settings(", recover_start)
+recover_start = SOURCE.index("static int\ndhcp6c_start_failure_recover(")
+recover_end = SOURCE.index("\nstatic int\nstart_dhcp6c_with_settings(", recover_start)
 recover_body = "".join(SOURCE[recover_start:recover_end].split())
 assert "intstop_status=0,stop_errno=0,scan_error=0;" in recover_body
 assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in recover_body
 assert "&stop_status,&stop_errno,&final_state,&scan_error" in recover_body
 assert "stop_status=%d,stop_errno=%d" in recover_body
 assert "errno=saved_errno;" in recover_body
+
+
+print("DHCPv6 start readiness and rollback contract: PASS")

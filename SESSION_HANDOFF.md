@@ -1,29 +1,28 @@
-## 2026-12-26 — DHCPv6 startup rollback stop-error provenance
+## 2026-12-26 — DHCPv6 rollback checker correction
 
 - Repository: Arlene206/padavan-4.4-2; active ref main.
-- Source baseline before this slice: 414eae568f171d7d29bb4751fa0fc7238bf95e17 (WAN IPv6 cleanup success paths no longer leak callback errno).
+- Source baseline: 4224cbbec827b9e1970d6e713e3db0e400670e4d (DHCPv6 detached-daemon rollback retains and reports the first stop status/errno separately from the primary startup error).
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
 - Main-only atomic commits; no feature branches, PRs or force-push.
 
 ## Current completed slice
 
-- detached_daemon_start_rollback_with_ops_and_errno() captures the first stop status and paired errno before process scans can overwrite errno. The extended grace variant preserves that first error across later retry stops and exposes it through a new output; existing status-only helper signatures remain compatibility wrappers.
-- dhcp6c_start_failure_recover() uses the extended helper and logs stop_status plus stop_errno while the helper's return errno remains the original startup failure.
-- Added detached-daemon regression coverage for negative stop errno across an EAGAIN procfs scan and for late-child retries; extended scripts/check_dhcp6c_start_presence.py. The WAN DHCP callback stability workflow includes all changed paths and the GNU89 sanitizer test.
+- Corrected the Python checker function-boundary literals to match real newline-delimited C declarations and moved the PASS output to the very end, after all DHCPv6 stop-errno assertions.
+- The detached-daemon regression and DHCPv6 caller source were not changed in this checker-only follow-up.
 
 ## Validation boundary
 
-- The exact 414eae main WAN IPv6 native route rollback run was 52014533618, queued when checked; this DHCP callback stability workflow must be queried for the new SHA.
-- No local C/Python tests, firmware cross-build/TRX validation or physical-router test is claimed.
+- Previous exact-head checks on 4224cbb were queued: WAN IPv6 native route rollback run 52015039524 and WAN DHCP callback state stability run 52015039589. They are superseded for this checker correction; query fresh exact-head runs.
+- No local C/Python execution, firmware L3 build/TRX validation or physical-router L4 test is claimed.
 
 ## Next actions
 
-1. Query exact-head WAN DHCP callback stability and WAN IPv6 native route rollback workflows; inspect detached-daemon and SIT tests/checkers and fix failures.
-2. Continue DHCPv6 callback/metadata cleanup audits for secondary stop/retry errors without replacing the primary startup failure.
-3. Continue independent source-backed work while checks are pending.
+1. Query exact-head WAN DHCP callback state stability and WAN IPv6 native route rollback Actions; inspect compile, C regression and Python checker steps/logs.
+2. Continue DHCPv6 startup/stop callback error-provenance audit, especially environment cleanup, process scans and callback generation invalidation; preserve secondary errors without replacing the primary.
+3. Keep progressing independent source-backed atomic fixes while workflows are pending.
 
 ## Standing invariants
 
-- Re-fetch main before every write; construct one full Git tree/commit and update with force=false plus expected_sha.
+- Re-fetch live main before every write; construct one complete Git tree/commit and update with force=false and expected_sha.
 - Never force-push, create feature branches, or modify the frozen backup.
-- Do not claim host tests, target firmware L3 or hardware L4 validation until performed.
+- Do not claim local host tests, target firmware L3 or physical-router L4 validation unless actually run.

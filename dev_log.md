@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct DHCPv6 rollback checker function-boundary lookup
+
+- Fixed the escaped-newline literals delimiting dhcp6c_start_failure_recover() in check_dhcp6c_start_presence.py. The checker now searches for the actual C function boundary rather than a literal backslash sequence.
+- Moved the checker PASS banner after the newly added rollback errno assertions so a later assertion failure cannot be preceded by a misleading success message.
+- This is a checker-only correction; no production C behavior changed. No local checker execution is claimed; exact-head Actions are the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Preserve DHCPv6 startup rollback stop errno
 
 - Added errno-reporting detached-daemon rollback helpers that snapshot the first stop callback's paired errno before process-inventory scans can overwrite it, and preserve that first error across late-child retry stops. Existing status-only helper entry points remain compatibility wrappers.
