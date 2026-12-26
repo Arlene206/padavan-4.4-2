@@ -128,6 +128,7 @@ case "$*" in
 		exit 0
 		;;
 	"link show dev wg0")
+		printf 'ip-show-status-file=%s exists=%s value=%s interface=%s\\n' "$WG_TEST_IP_SHOW_STATUS_FILE" "[ -f "$WG_TEST_IP_SHOW_STATUS_FILE" ] && echo yes || echo no" "$(cat "$WG_TEST_IP_SHOW_STATUS_FILE" 2>/dev/null)" "$WG_TEST_INTERFACE" >> "$WG_TEST_EVENTS"
 		if [ -f "$WG_TEST_IP_SHOW_STATUS_FILE" ]; then
 			exit "$(cat "$WG_TEST_IP_SHOW_STATUS_FILE")"
 		fi
@@ -310,7 +311,11 @@ sh -n "$script"
 : > "$WG_TEST_EVENTS"
 : > "$WG_TEST_NVRAM_LOG"
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
+[ ! -e "$WG_TEST_IP_SHOW_STATUS_FILE" ] || fail "unexpected status injection file before absent-state probe"
 if /bin/sh "$script" status; then status=0; else status=$?; fi
+if [ "$status" -ne 3 ]; then
+	echo "status probe events: $(cat "$WG_TEST_EVENTS")" >&2
+fi
 assert_status 3 "$status"
 [ ! -e "$WG_TEST_FIREWALL" ] || fail "status changed firewall state while absent"
 [ ! -e "$WG_TEST_KEY_PATH" ] || fail "status staged a private key while absent"
