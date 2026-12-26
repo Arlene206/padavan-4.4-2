@@ -18,7 +18,16 @@ rc_logger_start_status(int syslog_status, int klog_status)
 static inline int
 rc_logger_syslog_config_status(int remote_config_status, int timezone_status)
 {
-	return remote_config_status != 0 ? remote_config_status : timezone_status;
+	/*
+	 * setenv_tz() follows the legacy -1/errno convention on some failures.
+	 * Convert negative results before the caller publishes errno; preserve
+	 * positive errno-style results and the chronological first failure.
+	 */
+	if (remote_config_status != 0)
+		return remote_config_status > 0 ? remote_config_status : EIO;
+	if (timezone_status > 0)
+		return timezone_status;
+	return timezone_status < 0 ? EIO : 0;
 }
 
 /*

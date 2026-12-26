@@ -12,7 +12,9 @@ test_syslog_timezone_status_is_propagated(void)
 	assert(rc_logger_syslog_config_status(0, EACCES) == EACCES);
 	assert(rc_logger_syslog_config_status(ENODATA, 0) == ENODATA);
 	assert(rc_logger_syslog_config_status(ENODATA, EACCES) == ENODATA);
-	assert(rc_logger_syslog_config_status(-1, 0) == -1);
+	/* Legacy -1 failures must never become an invalid negative errno. */
+	assert(rc_logger_syslog_config_status(0, -1) == EIO);
+	assert(rc_logger_syslog_config_status(-1, 0) == EIO);
 }
 
 int
