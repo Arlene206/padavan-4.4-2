@@ -2443,6 +2443,40 @@ int restart_ttyd(void)
 #endif
 
 #if defined(APP_SHADOWSOCKS)
+static int
+start_detached_ss_worker(const char *script_path, char *const argv[])
+{
+	int launch_status;
+	int cleanup_status = 0;
+	int result_status;
+	int saved_errno;
+
+	errno = 0;
+	launch_status = rc_detached_exec_start_report_cleanup(
+		argv, NULL, &cleanup_status);
+	saved_errno = errno;
+	result_status = rc_first_service_start_status(
+		launch_status, cleanup_status);
+
+	if (cleanup_status != 0)
+		logmessage(LOGNAME,
+			   "Shadowsocks worker %s rollback cleanup or SIGCHLD recovery incomplete (status=%d)",
+			   script_path, cleanup_status);
+	if (launch_status != 0)
+		logmessage(LOGNAME,
+			   "Shadowsocks worker %s could not be launched (status=%d)",
+			   script_path, launch_status);
+
+	if (result_status != 0) {
+		if (saved_errno <= 0)
+			saved_errno = result_status > 0 ? result_status : EIO;
+		errno = saved_errno;
+	} else {
+		errno = saved_errno;
+	}
+	return result_status;
+}
+
 int stop_ss(void){
 	return eval("/usr/bin/shadowsocks.sh","stop");
 }
@@ -2613,28 +2647,28 @@ int update_chnroute(void)
 {
 	char *argv[] = { "/usr/bin/update_chnroute.sh", "force", NULL };
 
-	return rc_detached_exec_start(argv, NULL);
+	return start_detached_ss_worker(argv[0], argv);
 }
 
 int update_gfwlist(void)
 {
 	char *argv[] = { "/usr/bin/update_gfwlist.sh", "force", NULL };
 
-	return rc_detached_exec_start(argv, NULL);
+	return start_detached_ss_worker(argv[0], argv);
 }
 
 int update_dlink(void)
 {
 	char *argv[] = { "/usr/bin/update_dlink.sh", "start", NULL };
 
-	return rc_detached_exec_start(argv, NULL);
+	return start_detached_ss_worker(argv[0], argv);
 }
 
 int reset_dlink(void)
 {
 	char *argv[] = { "/usr/bin/update_dlink.sh", "reset", NULL };
 
-	return rc_detached_exec_start(argv, NULL);
+	return start_detached_ss_worker(argv[0], argv);
 }
 #endif
 

@@ -2007,6 +2007,43 @@ def check_optional_daemon_stop_errno_preservation():
         assert body.index("errno=0;") < body.index(launcher)
         assert body.index(launcher) < body.index("optional_daemon_stop_status(")
 
+
+def check_shadowsocks_detached_worker_rollback_diagnostics():
+    services = RC_SERVICES_SOURCE.read_text()
+    helper = extract_c_function_body(
+        services,
+        "start_detached_ss_worker(const char *script_path, char *const argv[])",
+    )
+    compact_helper = "".join(helper.split())
+
+    assert (
+        "rc_detached_exec_start_report_cleanup(argv,NULL,&cleanup_status)"
+        in compact_helper
+    )
+    assert (
+        "rc_first_service_start_status(launch_status,cleanup_status)"
+        in compact_helper
+    )
+    assert "if(cleanup_status!=0)" in compact_helper
+    assert "rollback cleanup or SIGCHLD recovery incomplete" in helper
+    assert "if(launch_status!=0)" in compact_helper
+    assert 'errno=saved_errno;' in compact_helper
+
+    for signature in (
+        "update_chnroute(void)",
+        "update_gfwlist(void)",
+        "update_dlink(void)",
+        "reset_dlink(void)",
+    ):
+        body = extract_c_function_body(services, signature)
+        compact_body = "".join(body.split())
+        assert "returnstart_detached_ss_worker(argv[0],argv);" in compact_body, (
+            signature + " must preserve cleanup diagnostics from detached worker launch"
+        )
+        assert "rc_detached_exec_start(" not in body
+
+    print("Shadowsocks detached worker rollback diagnostics source contract: PASS")
+
 if __name__ == "__main__":
     check_autostart_seed_staging_avoids_unavailable_mktemp()
     check_shadowsocks_autostart_avoids_duplicate_boot_start()
@@ -2025,4 +2062,5 @@ if __name__ == "__main__":
     check_aria2_reload()
     check_optional_daemon_start_errno_preservation()
     check_optional_daemon_stop_errno_preservation()
+    check_shadowsocks_detached_worker_rollback_diagnostics()
     print("optional app launch/lifecycle status regressions: PASS")
