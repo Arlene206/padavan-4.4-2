@@ -1,3 +1,9 @@
+## 2026-12-26 — Finish downstream WAN remote-readiness checker migration
+
+- Exact Actions on `4819810` exposed four remaining source contracts still bound to the old full-WAN-restart output parameter. WAN route run `#51991360726` failed in `check_wan_dns_read_status.py`; modem selection run `#51991360733` failed in `check_usb_modem_dev_wan_status.py`; XY-C1 firmware run `#51991360600` failed in `check_wan_firewall_status.py`; and HTTPD security run `#51991360628` failed in its embedded source contract in `.github/workflows/httpd-security.yml`.
+- Updated each contract to accept `remote_service_status_out` and assert the `EIO` early-abort default plus publication of `wan_remote_service_status`. No production code changed in this checker-only repair.
+- On `4819810`, the workflow-file-size guard and AI handoff documentation contract passed; other unrelated checks also passed. Process lifecycle run `#51991360810` was still in progress at the last poll. The four failures above were stale checker names/contracts, not C compiler/test failures.
+
 ## 2026-12-26 — Align WAN restart CI contracts with remote-readiness output
 
 - Updated the modem/WAN checker, WAN VLAN checker, WAN route workflow, and Process lifecycle workflow to use the `remote_service_status_out` parameter and verify that `full_restart_wan_with_start_status()` publishes `wan_remote_service_status` while retaining the `EIO` early-abort default.
