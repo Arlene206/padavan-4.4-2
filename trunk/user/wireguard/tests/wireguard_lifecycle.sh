@@ -72,7 +72,7 @@ if [ "$1" = link ] && [ "$2" = show ] && [ "$3" = dev ] && [ "$4" = wg0 ]; then
 	exit 1
 fi
 case "$*" in
-	"-4 route show table "*)
+	-4\ route\ show\ table\ *)
 		table=$5
 		if [ "${WG_TEST_OCCUPIED_TABLE-}" = "$table" ] && [ -n "${WG_TEST_OCCUPIED_TABLE-}" ]; then
 			echo "198.51.100.0/24 dev eth0"
@@ -82,20 +82,20 @@ case "$*" in
 		fi
 		exit 0
 		;;
-	"-4 route add default dev wg0 table "*)
+	-4\ route\ add\ default\ dev\ wg0\ table\ *)
 		status=${WG_TEST_IP_ROUTE_ADD_STATUS:-0}
 		[ "$status" -eq 0 ] || exit "$status"
 		printf '%s\n' "$8" > "$WG_TEST_ROUTE_TABLE"
 		exit 0
 		;;
-	"-4 route del default dev wg0 table "*)
+	-4\ route\ del\ default\ dev\ wg0\ table\ *)
 		status=${WG_TEST_IP_ROUTE_DEL_STATUS:-0}
 		[ "$status" -eq 0 ] || exit "$status"
 		[ -f "$WG_TEST_ROUTE_TABLE" ] && [ "$(cat "$WG_TEST_ROUTE_TABLE")" = "$8" ] || exit 1
 		rm -f "$WG_TEST_ROUTE_TABLE"
 		exit 0
 		;;
-	"-4 rule show")
+	-4\ rule\ show)
 		if [ -f "$WG_TEST_ROUTE_RULE" ]; then
 			mark=$(cat "$WG_TEST_ROUTE_RULE")
 			pref=$((10000 + mark - 51820))
@@ -109,19 +109,19 @@ case "$*" in
 		fi
 		exit 0
 		;;
-	"-4 rule add pref "*" not fwmark "*" table "*")
+	-4\ rule\ add\ pref\ *\ not\ fwmark\ *\ table\ *)
 		status=${WG_TEST_IP_RULE_ADD_STATUS:-0}
 		[ "$status" -eq 0 ] || exit "$status"
 		printf '%s\n' "$8" > "$WG_TEST_ROUTE_RULE"
 		exit 0
 		;;
-	"-4 rule add pref "*" table main suppress_prefixlength 0")
+	-4\ rule\ add\ pref\ *\ table\ main\ suppress_prefixlength\ 0)
 		status=${WG_TEST_IP_SUPPRESS_ADD_STATUS:-0}
 		[ "$status" -eq 0 ] || exit "$status"
 		printf '%s\n' "$(cat "$WG_TEST_ROUTE_MARK")" > "$WG_TEST_SUPPRESS_RULE"
 		exit 0
 		;;
-	"-4 rule del pref "*)
+	-4\ rule\ del\ pref\ *)
 		status=${WG_TEST_IP_RULE_DEL_STATUS:-0}
 		[ "$status" -eq 0 ] || exit "$status"
 		pref=$5
@@ -144,7 +144,7 @@ case "$*" in
 	"link set dev wg0 mtu 1420")
 		exit "${WG_TEST_IP_MTU_STATUS:-0}"
 		;;
-	"address replace "*" dev wg0")
+	address\ replace\ *\ dev\ wg0)
 		exit "${WG_TEST_IP_ADDRESS_STATUS:-0}"
 		;;
 	"link set dev wg0 up")
