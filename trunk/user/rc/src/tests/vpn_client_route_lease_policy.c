@@ -196,6 +196,8 @@ test_route_lease_supports_route_less_sessions(void)
 	memset(&record, 0, sizeof(record));
 	strcpy(record.ifname, "ppp10");
 	strcpy(record.gateway, "192.0.2.1");
+	strcpy(record.remote_network, "0.0.0.0");
+	strcpy(record.remote_netmask, "0.0.0.0");
 	assert(vpn_client_route_lease_has_routes(&record) == 0);
 	assert(vpn_client_route_lease_record_valid(&record));
 
