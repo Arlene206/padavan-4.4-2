@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve errno from IAPPD and TPROXY system() boot commands
+
+- PID 1 runs three synchronous commands during router startup: IAPPD restart, loading `xt_TPROXY`, and IAPPD post-start test. Each used `system()` and fed its result into the generic first-status helper. POSIX `system()` returns `-1` with errno on process creation or wait failure; the old caller retained only `-1` and then could further overwrite errno while logging.
+- Each command now resets and snapshots errno immediately after `system()`, before diagnostics, then merges through `rc_service_start_status_with_errno()`. Positive shell wait statuses remain unchanged, and the first boot failure still wins. The Process lifecycle source checker validates capture/order/helper usage for all three commands and rejects raw first-status aggregation.
+- Parent main: `0720c1a4f9c0ed5a55e3ea477ac88420f4d75d88`. Exact-SHA Process lifecycle and firmware Actions pending; existing generic boot errno regression covers negative-status mapping. No local compile or router validation is claimed.
+
 ## 2026-12-26 — Preserve errno for firewall-gated optional listener boot paths
 
 - Four additional protected listeners had the same lossy PID 1 aggregation: AdGuardHome, AliyunDrive WebDAV, Shadowsocks, and ttyd. Their start/stop entrypoints include shell `eval()` launchers, so a fork/wait failure can return legacy `-1` with the concrete cause in `errno`.
