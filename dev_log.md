@@ -1,3 +1,9 @@
+## 2026-12-26 — Fix timezone checker entrypoint anchor collision
+
+- Exact Actions run `#51993433652` showed the GNU89/ASan/UBSan timezone policy regression and shared timezone mapping regression both PASS, but the source checker failed at its new `main()` assertion. The generic signature search had matched `storage_file_ops_main()` first because `main(int argc, char **argv)` is also its suffix.
+- Anchored the checker on the newline-prefixed actual `main()` definition. Production source and policy test were correct; this is a regression-checker locator correction.
+- Re-run the timezone check on the descendant exact SHA; do not carry the earlier failed run forward as a PASS. XY-C1 and Process jobs on `05fb4bad` were still queued at the last poll.
+
 ## 2026-12-26 — Propagate per-process timezone setup failure through RC command results
 
 - Found a result-propagation hole in the common `rc` entrypoint: it invoked checked `setenv_tz()` before dispatching every RC applet and service command, but discarded the returned status. A command could therefore report success even when it ran with stale/inherited timezone state after an NVRAM read or environment update failure.
