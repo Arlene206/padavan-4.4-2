@@ -378,7 +378,11 @@ jobs:
           assert "sshd_start_already_satisfied(sshd_mode, dropbear_state," in sshd_start
           assert "stop_sshd_unlocked()" in sshd_start
           assert "state = sshd_process_presence(&scan_error);" in sshd_start
-          assert "if (state != PROCESS_PRESENCE_ABSENT)" in sshd_start
+          mode_stop = sshd_start.index("stop_status = stop_sshd_unlocked();")
+          mode_inventory = sshd_start.index("state = sshd_process_presence(&scan_error);", mode_stop)
+          mode_gate = sshd_start.index("if (!sshd_start_after_stop_allowed(stop_status, state))", mode_inventory)
+          mode_launch = sshd_start.index('start_status = eval("/usr/bin/sshd.sh", "start", "-s");', mode_gate)
+          assert mode_stop < mode_inventory < mode_gate < mode_launch
           assert 'start_status = eval("/usr/bin/sshd.sh", "start", "-s");' in sshd_start
           assert 'start_status = eval("/usr/bin/sshd.sh", "start");' in sshd_start
           assert "if (start_status != 0)" in sshd_start
@@ -415,7 +419,7 @@ jobs:
           assert "sshd_lifecycle_lock_finish(lock_fd, status, \"restart\")" in sshd_restart_wrapper
           assert "sshd_enabled_mode_read(&sshd_mode)" in sshd_restart
           assert "sshd_restart_before_state_allows_stop(before_state)" in sshd_restart
-          assert "sshd_restart_can_start(stop_status, stopped_state)" in sshd_restart
+          assert "sshd_start_after_stop_allowed(stop_status, stopped_state)" in sshd_restart
           assert "PROCESS_PRESENCE_UNKNOWN" in sshd_restart
           assert "sshd_firewall_refresh_required(before_state, after_state)" in sshd_restart
           assert "return start_status;" in sshd_restart
