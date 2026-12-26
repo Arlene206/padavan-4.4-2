@@ -456,7 +456,7 @@ test_truncated_exec_error_frame_rolls_back_unverified_child(void)
 	assert(injected_partial_frame_seen == 1);
 	assert(injected_partial_stop_pid == child);
 	assert(injected_partial_stop_signal == SIGKILL);
-	return wait_for_child(child, 127);
+	return wait_for_child_signal(child, SIGKILL);
 }
 
 

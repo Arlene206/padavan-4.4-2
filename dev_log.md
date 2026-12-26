@@ -1,3 +1,10 @@
+## 2026-12-26 — Correct truncated-frame worker rollback wait expectation
+
+- The exact process-lifecycle Action `51906734084` on `491cdb53cf5beabe17deae3a47995522d85b8b3` passed its first 125 workflow steps and failed only in the detached worker GNU89/ASan/UBSan test. The assertion was `WIFEXITED(status)` in `wait_for_child()` after `test_truncated_exec_error_frame_rolls_back_unverified_child()`.
+- The test already verifies the rollback callback was invoked for the child with `SIGKILL`, and `record_truncated_frame_stop()` performs the actual `kill(child, signal_number)`. Therefore this child's correct wait result is signal termination, not a normal exit code 127. The previous assertion contradicted the behavior being tested.
+- Changed only that final wait to `wait_for_child_signal(child, SIGKILL)`, reusing the existing helper that asserts `WIFSIGNALED` and the exact signal. The exact-SHA process-lifecycle rerun is pending; no PASS is claimed.
+- The preceding process checker repair in `491cdb53cf5beabe17deae3a47995522d85b8b3` aligned the raw source assertion to the production message `rollback cleanup or SIGCHLD recovery incomplete (status=%d)`. Its process workflow reached and failed at the above unit test, so the integration checker had not yet been reached.
+- This is a test expectation correction, not a runtime product-source change. No local compile/device test was performed. The latest meaningful product-source baseline remains `239177c88e1f1b97d0fa791c47a09a8e40ce5284`.
 ## 2026-12-26 — Match the full canonical handoff checkpoint wording
 
 - AI handoff-doc run `51906733955` on `491cdb53cf5beabe17deae3a47995522d85b8b3a` reported that `SESSION_HANDOFF.md` did not explicitly require the mandatory end-of-session accuracy checkpoint. The validator also requires exact canonical section names, the `one atomic main commit` wording, and an explicit `Before context exhaustion` checkpoint.
