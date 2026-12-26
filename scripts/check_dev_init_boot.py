@@ -1291,7 +1291,7 @@ assert "WAN0 NVRAM setup failed" in wan0_setup_gate
 assert "return INIT_ROUTER_RESULT_FATAL;" in wan0_setup_gate
 assert "return -1;" not in router
 router_compact = "".join(router.split())
-assert 'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in router
+assert "int copyscripts_status, copyscripts_errno;" in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
@@ -1723,7 +1723,7 @@ assert "smp_affinity_policy.h" in workflow and "smp_affinity_policy.c" in workfl
 assert "Compile and run SMP affinity status regression" in workflow
 assert 'trunk/user/rc/src/smp.c' in workflow
 
-assert 'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in router
+assert "int copyscripts_status, copyscripts_errno;" in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
@@ -2134,7 +2134,7 @@ assert "WAN0 NVRAM setup failed" in wan0_setup_gate
 assert "return INIT_ROUTER_RESULT_FATAL;" in wan0_setup_gate
 assert "return -1;" not in router
 router_compact = "".join(router.split())
-assert 'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in router
+assert "int copyscripts_status, copyscripts_errno;" in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact

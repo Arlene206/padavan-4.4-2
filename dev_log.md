@@ -1,3 +1,9 @@
+## 2026-12-26 — Remove duplicate stale Copyscripts declaration checks
+
+- Exact-SHA 38782 run failures in both PID 1 mdev security and AliyunDrive WebDAV lock provisioning reduced to the same duplicated assertion in `check_dev_init_boot.py`: three later sections still demanded `int copyscripts_status = system(...)`, despite the errno-preserving declaration/capture/normalize block already being asserted earlier in that checker.
+- Updated all three duplicate declaration expectations to the current status/errno pair. The full call → saved errno → normalization → diagnostic → boot aggregate ordering check remains in place; no production code change was necessary.
+- The checker runs in both workflows, so a new exact-SHA push will retest both paths. Earlier dev_init shell policy cases passed on 38782; only this duplicate source assertion failed.
+
 ## 2026-12-26 — Correct IPTV proxy errno declaration source assertion
 
 - The earlier Firewall Startup Stability run passed the VLAN, IGMP proxy, IPTV NVRAM and ZeroConf regressions, then failed because `check_iptv_proxy_lifecycle_lock.py` looked for a standalone `int udpxy_start_errno;` declaration. The actual function correctly declares it in the combined local declaration `int lock_fd, status, readiness_status, udpxy_start_errno;`.
