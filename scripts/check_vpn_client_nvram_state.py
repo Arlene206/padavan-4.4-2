@@ -329,9 +329,10 @@ ordered(ipdown, [
     "vpn_client_route_lease_file_read(",
     "if (route_cleanup_status == 0 && !route_lease_present)",
     "vpn_client_route_lease_build_record(",
+    "route_lease_present =",
+    "vpn_client_route_lease_has_routes(&route_lease)",
     "vpn_client_route_lease_publish_record_ex(",
     "if (route_lease_publish_status != 0 && !route_lease_published)",
-    "route_lease_present =",
     "if (route_cleanup_status == 0 && route_lease_present)",
     "vpn_client_route_lease_apply_record(",
     "vpn_client_route_lease_file_remove(",
@@ -342,6 +343,7 @@ ordered(ipdown, [
     "vpn_client_callback_optional_script_status(",
     "else if (run_script)"
 ], "VPN down retains route lease until exact cleanup succeeds")
+assert "vpn_client_route_lease_has_routes(&route_lease)" in ipdown
 assert "check_if_file_exist_status(script_name, &script_exists)" in ipdown
 assert "vpn_client_callback_optional_script_status(" in ipdown
 assert "else if (run_script)" in ipdown
