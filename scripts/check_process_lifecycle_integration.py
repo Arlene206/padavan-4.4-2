@@ -2572,9 +2572,23 @@ for band, block, stop_auth, stop_radio, status_var, errno_var, call in (
      "rt_auth_start_status", "rt_auth_start_errno", "start_8021x_rt()"),
 ):
     compact = "".join(block.split())
-    assert f"{band} boot startup aborted: 802.1X authenticator launch failed" in block
+    diagnostic = (
+        f"{band} boot startup aborted: 802.1X authenticator launch failed "
+        "(status=%d, errno=%d)"
+    )
+    assert diagnostic in block
     assert f"if ({status_var} != 0)" in block
     assert f"errno=0;{status_var}={call};{errno_var}=errno;" in compact
+    diagnostic_at = block.index(diagnostic)
+    saved_errno_at = compact.index(f"{errno_var}=errno;")
+    normalized_errno = (
+        f"rc_service_start_failure_errno({status_var},{errno_var})"
+    )
+    assert saved_errno_at < diagnostic_at
+    assert normalized_errno in compact
+    assert compact.index(normalized_errno) > compact.index(
+        f'logmessage(LOGNAME,"{band} boot startup aborted:'
+    )
     aggregate = (
         f"start_status=rc_service_start_status_with_errno("
         f"start_status,{status_var},{errno_var});"
