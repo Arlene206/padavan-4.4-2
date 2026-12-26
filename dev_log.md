@@ -1,3 +1,10 @@
+## 2026-12-26 — Capture direct SIT startup operation errno
+
+- Continued the SIT startup audit beyond the common operation macros. The ownership-sensitive endpoint route add, route-identity publication, pointer-returning WAN address formatting, LAN address persistence and final interface-identity publication bypassed the macro and could enter rollback with stale errno.
+- Each direct operation now clears errno before invocation and captures positive status or negative-operation errno/EIO before rollback. The three preflight `inet_ntop()` calls also clear stale errno and use deterministic EIO only when libc fails without setting errno.
+- Extended `check_wan6_sit_identity_rollback.py` to require direct route/publish/store/identity capture order and all four `inet_ntop()` error contracts. The existing native route rollback workflow already runs this checker.
+- No local Python/C tests, MIPS build or physical-router test was run; exact-SHA Actions remain the validation gate.
+
 ## 2026-12-26 — Preserve first errno in native route rollback
 
 - `wan6_native_route_rollback()` already returned the first failed route-delete status and continued independent deletes, but later callbacks could overwrite errno belonging to that first failure.

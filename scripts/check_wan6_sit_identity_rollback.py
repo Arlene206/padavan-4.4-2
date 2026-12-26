@@ -292,3 +292,64 @@ for regression in (
 ):
     assert regression in TEST
     assert regression + "();" in function_body(TEST, "int\nmain(void)")
+
+
+# Direct SIT operations which intentionally bypass WAN6_SIT_CHECK (to retain
+# ownership state or translate pointer/negative returns) must capture their
+# own errno before entering common rollback.
+sit_direct = function_body(SOURCE, "start_sit_tunnel_with_snapshot(")
+sit_direct_compact = "".join(sit_direct.split())
+
+direct_route = sit_direct_compact.index(
+    'errno=0;status=wan6_sit_endpoint_route_add_status(route_add(wan_ifname,0,sit_ep,(char*)wan6_sit_route4_gateway_argument(route_gateway),"255.255.255.255"),&wan_route_added);'
+)
+direct_route_failure = sit_direct_compact.index("if(status!=0){", direct_route)
+direct_route_capture = sit_direct_compact.index(
+    "failure_errno=status>0?status:(errno>0?errno:EIO);", direct_route_failure
+)
+direct_route_goto = sit_direct_compact.index("gotofailed;", direct_route_capture)
+assert direct_route < direct_route_failure < direct_route_capture < direct_route_goto
+
+direct_publish = sit_direct_compact.index(
+    'errno=0;status=wan6_sit_route4_publish(unit,wan_ifname,sit_ep,route_gateway);'
+)
+direct_publish_failure = sit_direct_compact.index("if(status!=0){", direct_publish)
+direct_publish_capture = sit_direct_compact.index(
+    "failure_errno=status>0?status:(errno>0?errno:EIO);", direct_publish_failure
+)
+direct_publish_goto = sit_direct_compact.index("gotofailed;", direct_publish_capture)
+assert direct_publish < direct_publish_failure < direct_publish_capture < direct_publish_goto
+
+wan_ntop = sit_direct_compact.index(
+    "errno=0;if(!inet_ntop(AF_INET6,&addr6,addr6s,INET6_ADDRSTRLEN)){"
+)
+wan_ntop_failure = sit_direct_compact.index("status=-1;", wan_ntop)
+wan_ntop_capture = sit_direct_compact.index(
+    "failure_errno=errno>0?errno:EIO;", wan_ntop_failure
+)
+wan_ntop_goto = sit_direct_compact.index("gotofailed;", wan_ntop_capture)
+assert wan_ntop < wan_ntop_failure < wan_ntop_capture < wan_ntop_goto
+
+lan_store = sit_direct_compact.index(
+    "errno=0;if(store_lan_addr6(lan_addr6s)<0){"
+)
+lan_store_capture = sit_direct_compact.index(
+    "failure_errno=errno>0?errno:EIO;", lan_store
+)
+lan_store_goto = sit_direct_compact.index("gotofailed;", lan_store_capture)
+assert lan_store < lan_store_capture < lan_store_goto
+
+identity_publish = sit_direct_compact.index(
+    'identity_publish_attempted=1;errno=0;status=set_wan_unit_value_status(unit,"ifname6",IFNAME_SIT);'
+)
+identity_failure = sit_direct_compact.index("if(status!=0){", identity_publish)
+identity_capture = sit_direct_compact.index(
+    "failure_errno=status>0?status:(errno>0?errno:EIO);", identity_failure
+)
+identity_goto = sit_direct_compact.index("gotofailed;", identity_capture)
+assert identity_publish < identity_failure < identity_capture < identity_goto
+
+# All pointer-returning inet_ntop preflights clear errno and supply deterministic
+# EIO only when the libc call fails without setting it.
+assert sit_direct_compact.count("errno=0;if(!inet_ntop(") == 4
+assert sit_direct_compact.count("if(errno==0)errno=EIO;return-1;") == 3

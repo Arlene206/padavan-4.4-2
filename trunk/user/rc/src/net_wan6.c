@@ -1404,8 +1404,12 @@ start_sit_tunnel_with_snapshot(
 		}
 		lan_addr6.s6_addr16[3] = htons(0x0001);
 		lan_addr6.s6_addr16[7] = htons(0x0001);
-		if (!inet_ntop(AF_INET6, &lan_addr6, lan_addr6s, INET6_ADDRSTRLEN))
+		errno = 0;
+		if (!inet_ntop(AF_INET6, &lan_addr6, lan_addr6s, INET6_ADDRSTRLEN)) {
+			if (errno == 0)
+				errno = EIO;
 			return -1;
+		}
 		{
 			size_t used = strlen(lan_addr6s);
 			size_t available = sizeof(lan_addr6s) - used;
@@ -1438,8 +1442,12 @@ start_sit_tunnel_with_snapshot(
 
 		memcpy(&net6, &addr6, sizeof(net6));
 		ipv6_to_net(&net6, size6);
-		if (!inet_ntop(AF_INET6, &net6, sit_6rd_prefix, INET6_ADDRSTRLEN))
+		errno = 0;
+		if (!inet_ntop(AF_INET6, &net6, sit_6rd_prefix, INET6_ADDRSTRLEN)) {
+			if (errno == 0)
+				errno = EIO;
 			return -1;
+		}
 		{
 			size_t used = strlen(sit_6rd_prefix);
 			size_t available = sizeof(sit_6rd_prefix) - used;
@@ -1462,8 +1470,12 @@ start_sit_tunnel_with_snapshot(
 			return -1;
 		}
 		lan_addr6.s6_addr16[7] = htons(0x0001);
-		if (!inet_ntop(AF_INET6, &lan_addr6, lan_addr6s, INET6_ADDRSTRLEN))
+		errno = 0;
+		if (!inet_ntop(AF_INET6, &lan_addr6, lan_addr6s, INET6_ADDRSTRLEN)) {
+			if (errno == 0)
+				errno = EIO;
 			return -1;
+		}
 		{
 			size_t used = strlen(lan_addr6s);
 			size_t available = sizeof(lan_addr6s) - used;
@@ -1544,27 +1556,33 @@ start_sit_tunnel_with_snapshot(
 			       "configure 6rd tunnel");
 
 	/* Route the IPv4 tunnel endpoint through the physical WAN first. */
+	errno = 0;
 	status = wan6_sit_endpoint_route_add_status(
 		route_add(wan_ifname, 0, sit_ep,
 			(char *)wan6_sit_route4_gateway_argument(route_gateway),
 			"255.255.255.255"),
 		&wan_route_added);
 	if (status != 0) {
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		failure = "route SIT IPv4 endpoint";
 		goto failed;
 	}
 	if (wan_route_added) {
+		errno = 0;
 		status = wan6_sit_route4_publish(
 			unit, wan_ifname, sit_ep, route_gateway);
 		if (status != 0) {
+			failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 			failure = "publish owned SIT endpoint route identity";
 			goto failed;
 		}
 		route_recorded = 1;
 	}
 
+	errno = 0;
 	if (!inet_ntop(AF_INET6, &addr6, addr6s, INET6_ADDRSTRLEN)) {
 		status = -1;
+		failure_errno = errno > 0 ? errno : EIO;
 		failure = "format SIT WAN IPv6 address";
 		goto failed;
 	}
@@ -1607,8 +1625,10 @@ start_sit_tunnel_with_snapshot(
 			       "clear previous LAN IPv6 address");
 		WAN6_SIT_CHECK(eval("ip", "-6", "addr", "add", lan_addr6s, "dev", IFNAME_BR),
 			       "add derived LAN IPv6 address");
+		errno = 0;
 		if (store_lan_addr6(lan_addr6s) < 0) {
-			status = errno ? errno : EIO;
+			failure_errno = errno > 0 ? errno : EIO;
+			status = failure_errno;
 			failure = "publish derived LAN IPv6 address";
 			goto failed;
 		}
@@ -1620,8 +1640,10 @@ start_sit_tunnel_with_snapshot(
 	 * this function's full rollback while the previous LAN snapshot is local.
 	 */
 	identity_publish_attempted = 1;
+	errno = 0;
 	status = set_wan_unit_value_status(unit, "ifname6", IFNAME_SIT);
 	if (status != 0) {
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		failure = "publish SIT interface identity";
 		goto failed;
 	}
