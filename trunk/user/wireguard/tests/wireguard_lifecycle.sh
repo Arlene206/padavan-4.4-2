@@ -42,7 +42,7 @@ assert_status()
 			cat "$WG_TEST_EVENTS" >&2
 			grep -n "^WG_SRC_VALID_MARK_PATH=" "$script" >&2 || :
 		fi
-		for state_file in "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE" "$WG_TEST_SRC_VALID_MARK_FILE"; do
+		for state_file in "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE" "$WG_TEST_CONNMARK_RESTORE_GENERIC" "$WG_TEST_SRC_VALID_MARK_FILE"; do
 			if [ -f "$state_file" ]; then
 				printf 'state %s: ' "$state_file" >&2
 				cat "$state_file" >&2
@@ -247,7 +247,12 @@ case "$*" in
 	-t\ nat\ *) rule_file=$WG_TEST_FIREWALL; rule_kind=NAT ;;
 	-t\ raw\ *) rule_file=$WG_TEST_RAW_FILTER; rule_kind=RAW ;;
 	-t\ mangle\ *POSTROUTING*--save-mark*) rule_file=$WG_TEST_CONNMARK_SAVE; rule_kind=SAVE ;;
-	-t\ mangle\ *PREROUTING*--restore-mark*) rule_file=$WG_TEST_CONNMARK_RESTORE; rule_kind=RESTORE ;;
+	-t\ mangle\ *PREROUTING*--restore-mark*)
+		case " $* " in
+			*" -m connmark --mark "*) rule_file=$WG_TEST_CONNMARK_RESTORE; rule_kind=RESTORE ;;
+			*) rule_file=$WG_TEST_CONNMARK_RESTORE_GENERIC; rule_kind=RESTORE_GENERIC ;;
+		esac
+		;;
 	*) echo "unexpected iptables invocation: $*" >&2; exit 90 ;;
 esac
 if [ -f "$rule_file" ]; then
@@ -265,7 +270,7 @@ case " $* " in
 			NAT) status=${WG_TEST_IPTABLES_NAT_ADD_STATUS:-${WG_TEST_IPTABLES_ADD_STATUS:-0}} ;;
 			RAW) status=${WG_TEST_IPTABLES_RAW_ADD_STATUS:-${WG_TEST_IPTABLES_ADD_STATUS:-0}} ;;
 			SAVE) status=${WG_TEST_IPTABLES_SAVE_ADD_STATUS:-${WG_TEST_IPTABLES_ADD_STATUS:-0}} ;;
-			RESTORE) status=${WG_TEST_IPTABLES_RESTORE_ADD_STATUS:-${WG_TEST_IPTABLES_ADD_STATUS:-0}} ;;
+			RESTORE|RESTORE_GENERIC) status=${WG_TEST_IPTABLES_RESTORE_ADD_STATUS:-${WG_TEST_IPTABLES_ADD_STATUS:-0}} ;;
 		esac
 		[ "$status" -eq 0 ] || exit "$status"
 		count=$((count + 1))
@@ -277,7 +282,7 @@ case " $* " in
 			NAT) status=${WG_TEST_IPTABLES_NAT_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
 			RAW) status=${WG_TEST_IPTABLES_RAW_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
 			SAVE) status=${WG_TEST_IPTABLES_SAVE_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
-			RESTORE) status=${WG_TEST_IPTABLES_RESTORE_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
+			RESTORE|RESTORE_GENERIC) status=${WG_TEST_IPTABLES_RESTORE_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
 		esac
 		[ "$status" -eq 0 ] || exit "$status"
 		[ "$count" -gt 0 ] || exit 1
@@ -320,6 +325,7 @@ export WG_TEST_FIREWALL="$tmp/firewall"
 export WG_TEST_RAW_FILTER="$tmp/raw-filter"
 export WG_TEST_CONNMARK_SAVE="$tmp/connmark-save"
 export WG_TEST_CONNMARK_RESTORE="$tmp/connmark-restore"
+export WG_TEST_CONNMARK_RESTORE_GENERIC="$tmp/connmark-restore-generic"
 export WG_TEST_SRC_VALID_MARK_FILE
 export WG_TEST_ROUTE_TABLE="$tmp/route-table"
 export WG_TEST_ROUTE_MARK="$tmp/route-mark"
@@ -414,6 +420,10 @@ assert_status 1 "$status"
 [ "$(cat "$WG_TEST_LOCK_VICTIM")" = "sentinel" ] || fail "symlinked lock target was modified"
 [ ! -e "$WG_TEST_INTERFACE" ] || fail "unsafe lock path allowed interface creation"
 rm -f "$WG_TEST_LOCK_FILE" "$WG_TEST_LOCK_VICTIM"
+
+# A generic UDP connmark-restore rule may belong to another routing consumer.
+# Keep it present while WireGuard installs and removes its mark-scoped rule.
+printf '1\n' > "$WG_TEST_CONNMARK_RESTORE_GENERIC"
 
 # Startup proves the daemon commands succeeded, writes a 0600 private key,
 # creates one NAT rule, and deletes the staged key immediately afterwards.
@@ -565,7 +575,8 @@ assert_status 0 "$status"
 [ ! -e "$WG_TEST_SUPPRESS_RULE" ] || fail "successful teardown retry left its suppress rule"
 [ ! -e "$WG_TEST_RAW_FILTER" ] || fail "successful teardown retry left raw source guard"
 [ ! -e "$WG_TEST_CONNMARK_SAVE" ] || fail "successful teardown retry left connmark save rule"
-[ ! -e "$WG_TEST_CONNMARK_RESTORE" ] || fail "successful teardown retry left connmark restore rule"
+[ ! -e "$WG_TEST_CONNMARK_RESTORE" ] || fail "successful teardown retry left WireGuard-scoped connmark restore rule"
+[ "$(cat "$WG_TEST_CONNMARK_RESTORE_GENERIC")" -eq 1 ] || fail "WireGuard teardown removed a pre-existing generic connmark restore rule"
 [ "$(cat "$WG_TEST_SRC_VALID_MARK_FILE")" = 1 ] || fail "successful teardown reset the shared src_valid_mark sysctl"
 
 # Missing configuration fails before interface or private-key side effects.

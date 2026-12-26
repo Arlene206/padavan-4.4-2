@@ -455,7 +455,7 @@ wg_packet_mark_remove_added()
 	wg_packet_mark_remove_status=0
 
 	if [ "$wg_packet_mark_remove_restore" -eq 1 ]; then
-		if iptables -t mangle -D PREROUTING -p udp -j CONNMARK --restore-mark; then :; else
+		if iptables -t mangle -D PREROUTING -p udp -m connmark --mark "$wg_packet_mark_remove_mark" -j CONNMARK --restore-mark; then :; else
 			wg_packet_mark_remove_error=$?
 			[ "$wg_packet_mark_remove_status" -ne 0 ] || wg_packet_mark_remove_status=$wg_packet_mark_remove_error
 			log "failed to roll back WireGuard connmark restore rule (status=$wg_packet_mark_remove_error)"
@@ -517,7 +517,8 @@ wg_packet_mark_up()
 		fi
 	fi
 
-	if iptables -t mangle -C PREROUTING -p udp -j CONNMARK --restore-mark; then
+	# Restore only conntracks carrying this tunnel's reserved fwmark.
+	if iptables -t mangle -C PREROUTING -p udp -m connmark --mark "$wg_packet_mark_value" -j CONNMARK --restore-mark; then
 		:
 	else
 		wg_packet_mark_up_status=$?
@@ -525,7 +526,7 @@ wg_packet_mark_up()
 			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
 			return "$wg_packet_mark_up_status"
 		fi
-		if iptables -t mangle -A PREROUTING -p udp -j CONNMARK --restore-mark; then
+		if iptables -t mangle -A PREROUTING -p udp -m connmark --mark "$wg_packet_mark_value" -j CONNMARK --restore-mark; then
 			wg_packet_mark_restore_added=1
 		else
 			wg_packet_mark_up_status=$?
@@ -569,7 +570,8 @@ wg_packet_mark_down()
 	wg_packet_mark_save_present=0
 	wg_packet_mark_raw_present=0
 
-	if iptables -t mangle -C PREROUTING -p udp -j CONNMARK --restore-mark; then
+	# Teardown is scoped so a pre-existing generic restore rule remains untouched.
+	if iptables -t mangle -C PREROUTING -p udp -m connmark --mark "$wg_packet_mark_value" -j CONNMARK --restore-mark; then
 		wg_packet_mark_restore_present=1
 	else
 		wg_packet_mark_down_status=$?
@@ -589,7 +591,7 @@ wg_packet_mark_down()
 	fi
 
 	if [ "$wg_packet_mark_restore_present" -eq 1 ]; then
-		if iptables -t mangle -D PREROUTING -p udp -j CONNMARK --restore-mark; then :; else
+		if iptables -t mangle -D PREROUTING -p udp -m connmark --mark "$wg_packet_mark_value" -j CONNMARK --restore-mark; then :; else
 			return $?
 		fi
 	fi

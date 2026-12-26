@@ -1,3 +1,13 @@
+## 2026-12-26 21:07 CST (UTC+8) — Scope WireGuard connmark restore to its routing mark
+
+- Base main SHA: `f191082e506b88de4b5911af5691c123e22ae6f3`.
+- Reviewed packet-mark setup, teardown and rollback. The PREROUTING `CONNMARK --restore-mark` rule was global to every UDP conntrack, but WireGuard removed it whenever it found the rule, even when it predated WireGuard and belonged to another routing consumer.
+- Scoped WireGuard's restore rule to the reserved `WG_ROUTE_MARK` conntrack mark in setup, cleanup and rollback. This preserves any pre-existing unscoped restore rule and limits the WireGuard operation to its own marked UDP flows.
+- Extended the lifecycle fixture with a pre-existing generic restore rule. It distinguishes generic from mark-scoped rules and asserts successful teardown deletes only the WireGuard-scoped rule. Exact-SHA Actions are authoritative; no local shell run is claimed.
+- Parent exact-SHA WireGuard lifecycle #51951957046 passed; parent XY-C1 #51951957066 was still in progress at the last check. No target firmware L3 or hardware L4 claim.
+
+---
+
 ## 2026-12-26 21:43 CST (UTC+8) — Preserve original packet-rule teardown errno across rollback
 
 - Base main SHA: `e8122b30e0b4d957481673059c3abdfb2b145138`; current exact-head WireGuard lifecycle run #51951773328 failed after POSIX shell syntax passed.
