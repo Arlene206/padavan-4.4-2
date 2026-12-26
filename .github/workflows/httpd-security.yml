@@ -3497,7 +3497,7 @@ jobs:
           assert "mount_count == 0 && unmount_status == 0 && ejected_status == 0" in safe_remove
           assert "if (storage_ejected_may_restart_apps(unmount_status, ejected_status, mount_count))" in safe_remove
           assert "safe removal did not complete" in safe_remove
-          all_remove_start = service.index("safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)")
+          all_remove_start = service.index("safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,")
           all_remove = service[all_remove_start:]
           assert "if (path_status == 0)" in all_remove
           assert all_remove.index("if (path_status == 0)") < all_remove.index("fallback_status = umount_all_storage();")
@@ -6457,7 +6457,7 @@ jobs:
           assert "if (release_status != 0)" in flash
           assert "firmware update aborted: cannot lock VPN server lifecycle" in flash
           assert "misc_stop_status = stop_misc();" in flash
-          assert flash.index("safe_remove_all_stor_devices_with_status(0, &storage_eject_complete)") < flash.index("stop_usb_printer_spoolers()") < flash.index("stop_igmpproxy(NULL)") < flash.index("misc_stop_status = stop_misc();") < flash.index("storage_save_time(60)") < flash.index("write_storage_to_mtd()")
+          assert flash.index("safe_remove_all_stor_devices_with_snapshot(0, &storage_eject_complete, &snapshot)") < flash.index("stop_usb_printer_spoolers()") < flash.index("stop_igmpproxy(NULL)") < flash.index("misc_stop_status = stop_misc();") < flash.index("storage_save_time(60)") < flash.index("write_storage_to_mtd()")
           misc_restore = body(rc, "firmware_update_restore_misc_services(int restore_detect_wan)")
           assert "watchdog_status = start_watchdog();" in misc_restore
           assert "button_status = start_gpio_btn();" in misc_restore

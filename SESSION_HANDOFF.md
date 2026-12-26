@@ -1,44 +1,47 @@
-# Session handoff — 2026-12-26
+# Cross-session execution mandate
 
-## Cross-session execution mandate
+Continue on live `main` as the same autonomous developer. Recover the repository state once, then implement concrete defects. Every logical source/test/workflow slice must be published as one atomic main commit: create all required blobs, one complete Git tree and one commit, then update main using `expected_sha` and `force=false`. Pending Actions do not block independent work. Do not force-push, create development branches or PRs, publish partial multi-file changes, ask the user what to do next, or claim unobserved results.
 
-Continue on live `main` as the same autonomous developer. Recover branch/handoff once, then implement the next concrete defect. For each logical slice: inspect source/callers/tests; modify source; add regression coverage; run focused checks; create all blobs and one complete tree; create one atomic commit; update `main` with `expected_sha` and `force=false`. Pending Actions do not block independent work. Never force-push, create/use development branches or PRs, publish incomplete multi-file changes, or claim unobserved results.
+## Current repository state
 
-## Repository checkpoint
-
-- Repository `Arlene206/padavan-4.4-2`; development is authorized only on `main`.
-- This checkpoint is committed with the current storage-race fix; parent main SHA `d05f1806bfbff8b6fa184c185567da91c42c4f38`. Re-fetch live main at next takeover.
+- Repository: `Arlene206/padavan-4.4-2`; only `main` is authorized for development.
+- This checkpoint's parent main SHA: `5d32cc3be2a54a32255cf4e4bae271e12b5e59b5`; re-fetch live main on takeover.
 - Immutable archive: `backup/pre-plugin-overhaul-2026-11-14`, last confirmed SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, recreate, delete, rename or develop from it.
-- Legacy PR #1 remains closed/unmerged; its CA trust-store bootstrap work is already on main. Do not create/use PRs.
-- No local target toolchain/build or physical-router test is claimed. Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash compatibility.
+- Legacy PR #1 is closed/unmerged; its CA trust-store bootstrap work is already on main. Do not create or use PRs.
+- Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash compatibility. No local firmware build or physical-router test is claimed.
 
-## Active storage fix — committed with this checkpoint
+## Active task
 
-`flash_firmware()` previously took `read_disk_data_checked(&snapshot)` before entering the safe-eject routine. The eject routine then acquired the shared `storage` operation lock, also used by `mdev_sd_main()` and `mdev_mmc_main()`. A hotplug ADD/REMOVE could alter topology between rollback snapshot and eject; abort could restore stale mounted/swap state.
+The production commit `5d32cc3be2a54a32255cf4e4bae271e12b5e59b5` fixes the firmware storage snapshot race. `flash_firmware()` used to read `read_disk_data_checked(&snapshot)` before the eject routine acquired the shared `storage` operation lock used by mdev ADD/REMOVE. The new `safe_remove_all_stor_devices_with_snapshot()` captures checked inventory after lock acquisition, retains it through per-device unmount/fallback/final postcondition, and transfers ownership only after physical eject completion is verified. A later `restore_home_dir()` housekeeping failure still returns that exact snapshot for rollback; incomplete/unknown eject transfers nothing. Existing checked-status and legacy APIs are preserved as wrappers.
 
-Added `safe_remove_all_stor_devices_with_snapshot()`. It acquires the shared lock before the checked inventory read, retains that inventory through staged per-device unmount, generic fallback and final mount postcondition, and transfers ownership only after physical eject completion is verified. Transfer occurs before unlock; a later independent `restore_home_dir()` failure still returns the exact pre-eject snapshot. Incomplete/unknown ejects transfer nothing. Existing checked-status and historical eject APIs remain compatibility wrappers. Firmware update now receives its snapshot from the lock-owning eject call and uses it for immediate and later abort rollback.
+The current follow-up commit updates the inline workflow contracts to verify this new implementation without weakening storage tests, and repairs the handoff's required structure.
 
-### Changed paths
+### Changed in the validation-repair slice
 
-- `trunk/user/rc/src/services_stor.c` — lock-boundary inventory capture, retained ownership, verified transfer and compatibility wrappers.
-- `trunk/user/rc/src/rc.c` — remove unlocked snapshot and use exact locked inventory for rollback.
-- `trunk/user/rc/src/rc.h` — declare snapshot-aware API.
-- `scripts/check_storage_safe_remove.py` — assert lock → inventory → stop → unmount/fallback → postcondition → transfer and no unlocked flash snapshot.
-- `dev_log.md`, `REFACTOR_ROADMAP.md`, `SESSION_HANDOFF.md` — milestone, dashboard and checkpoint.
+- `.github/workflows/httpd-security.yml` — inspect snapshot-aware eject implementation and updated firmware caller.
+- `.github/workflows/storage-hotplug-stability.yml` — inspect snapshot implementation, verify both compatibility wrappers, and update firmware call assertions.
+- `SESSION_HANDOFF.md` — add required state/task/verification/first-action headings and the mandatory accuracy checkpoint.
+- `dev_log.md` — record exact-head failures and their confirmed validation-contract causes.
 
-## Validation boundary
+## Verification boundary
 
-- L1 source-order/ownership review: PASS. The repository Python regression and exact-head Actions have not yet executed on this commit; do not call L1 an L2 pass.
-- Storage hotplug run `51921996764` passed on earlier b446 source only; not evidence for this change.
-- XY-C1 `51921541717` passed Build, TRX verification and artifact upload on earlier production SHA `b67a0f634a79aa6fc9cb0e68d3081ef81217e801`; artifact `17902450474`, 13,038,501 bytes, SHA-256 `bf412ca07f974e13fbec632540a679c922c56a4347f7ab4ae7f87b765ca07603`. Later production changes mean current source is NOT L3 verified.
-- Current commit's exact-head Actions: PENDING until queried after publication. Record actual run IDs, head SHA and outcomes after lookup. Router hardware L4 NOT VERIFIED.
+Exact-head push Actions for `5d32cc3be2a54a32255cf4e4bae271e12b5e59b5`:
 
-## First action for the next GPT
+- HTTPD run `51924033770`: FAIL at step `Verify storage safe-eject failure gates spindown`. Root cause: its inline source check still inspected `safe_remove_all_stor_devices_with_status()` as the implementation after this function became a compatibility wrapper. Update its locator to `safe_remove_all_stor_devices_with_snapshot()` and its firmware-call assertion.
+- AI handoff run `51924033788`: FAIL because the handoff lacked the exact mandatory-checkpoint phrase and required section headings. This commit restores that contract.
+- USB storage run `51924033764`: IN_PROGRESS when recorded.
+- XY-C1 firmware validation run `51924033563`: IN_PROGRESS when recorded; this is the exact production-source build/TRX result to verify.
+- Process lifecycle run `51924033769`: IN_PROGRESS when recorded.
+- NVRAM transaction audit run `51924035441`: IN_PROGRESS when recorded.
 
-1. Fetch live main and list push-triggered Actions for that exact SHA. Check storage hotplug first; inspect the first causal failure and fix genuine code defects or stale contracts without weakening coverage. Also verify AI handoff, HTTPD, workflow-size, Process/NVRAM and XY-C1 runs. Do not wait idly on pending checks.
-2. Ensure the checker proves inventory read occurs only after `storage_operation_lock_acquire(file_lock)`, and the same snapshot is transferred only after the complete eject postcondition. If exact-head storage validation fails, inspect its first causal log.
-3. Once this slice passes, continue P1 RC/PID 1 startup-result propagation from the roadmap: trace `init.c` boot entry points and service-start callers through `rc.c`, optional/fatal prerequisites, checked NVRAM, cleanup, retries and first-error preservation. The `stop_services()` / `stop_services_lan_wan()` firmware/shutdown caller review is complete; do not repeat without new evidence.
+The new workflow/handoff commit does not modify production source. Until the `5d32cc3` XY-C1 Build, TRX verification and artifact upload finish successfully, current production-source L3 remains NOT VERIFIED. Router hardware L4 is NOT VERIFIED. Do not treat older `b67a0f6` or `b446b06` test results as evidence for this production fix.
 
-## Mandatory end-of-session checkpoint
+## Exact first action for the next GPT
 
-Before stopping, re-fetch live main; distinguish current commit from the last verified product-source SHA; record exact Actions outcomes or pending run IDs/head SHA; keep the active task and first action accurate. Update roadmap only for material global status/priority changes; keep root dev log between 20 and 119 records. Never claim a current L3/L4 pass from an older SHA.
+Fetch live `main` and push-triggered Actions for its exact SHA. Check the storage-hotplug workflow first, then HTTPD and AI handoff; inspect first causal logs for any remaining contract failures. Record actual run IDs/conclusions. Also track the original `5d32cc3` XY-C1 run `51924033563` because it builds the production source unchanged by this follow-up workflow/documentation commit. Do not wait idly on pending runs.
+
+After this validation slice passes, continue P1 RC/PID 1 startup-result propagation from the roadmap: trace `init.c` entry points and service-start callers through `rc.c`, optional/fatal prerequisites, checked NVRAM, cleanup, retry behavior and first-error preservation. The `stop_services()` / `stop_services_lan_wan()` firmware/shutdown caller review is already complete; do not repeat it without new evidence.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state before ending: verify current main and frozen backup refs, current active task, exact-head Actions status, the source SHA covered by each test, and the exact first action for the next GPT. Update the handoff only when a fact or next action materially changes; if it remains accurate, leave it untouched. Before context exhaustion, record truthful commit/test/CI evidence and any real blocker. Do not create a no-op commit merely to restate an unchanged handoff.

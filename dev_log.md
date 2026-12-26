@@ -1,3 +1,12 @@
+## 2026-12-26 16:51 CST (UTC+8) — Repair exact-head storage and handoff CI contracts
+
+- Exact main SHA `5d32cc3be2a54a32255cf4e4bae271e12b5e59b5` published the snapshot-under-lock storage fix. Its first exact-head Actions exposed two validation-contract mismatches, not a demonstrated runtime regression: HTTPD run `51924033770` failed at `Verify storage safe-eject failure gates spindown` because the workflow inspected the old checked-status wrapper after its implementation moved behind `safe_remove_all_stor_devices_with_snapshot()`; AI handoff run `51924033788` rejected the handoff because the mandatory checkpoint phrase/headings and conditional-document-edit rule were not present.
+- Updated both HTTPD and storage-hotplug workflow source checks to inspect the snapshot-aware implementation, explicitly verify the checked-status/legacy compatibility wrappers, and assert `flash_firmware()` uses the snapshot-returning API. Existing assertions remain; no storage test was removed or weakened.
+- Reworked `SESSION_HANDOFF.md` to satisfy the repository's exact cross-session contract (current-state/task/verification/first-action sections plus mandatory accuracy checkpoint); it records the two failures and the still-running exact-head storage/XY-C1/Process/NVRAM runs.
+- Parent main `5d32cc3be2a54a32255cf4e4bae271e12b5e59b5`; resulting workflow/handoff/log commit: THIS COMMIT. This is a validation repair only; no production source changes. Exact-head reruns are pending. The original `5d32cc3` XY-C1 full build/TRX run remains pending at this checkpoint; no L3/L4 claim.
+
+---
+
 ## 2026-12-26 16:48 CST (UTC+8) — Fence firmware-eject rollback snapshot against hotplug races
 
 - Confirmed race: `flash_firmware()` read removable-disk state before the safe-eject path acquired the shared storage-operation lock. An mdev ADD/REMOVE event could change mounted/swap state between snapshot and eject, leaving rollback with stale topology.

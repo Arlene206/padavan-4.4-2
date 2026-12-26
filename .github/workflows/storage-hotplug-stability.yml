@@ -1117,10 +1117,13 @@ jobs:
           assert "home_status = restore_home_dir()" in eject
           assert "if (home_status != 0)" in eject
           assert "return restore_home_dir() == 0 ? 0 : -1;" in eject
-          eject_all = function_body(storage, "safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)")
+          eject_all = function_body(storage, "safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,")
+          status_eject_all = function_body(storage, "safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,")
           legacy_eject_all = function_body(storage, "safe_remove_all_stor_devices(int do_spindown)")
+          assert "return safe_remove_all_stor_devices_with_snapshot(do_spindown, eject_complete, NULL);" in status_eject_all
           assert "return safe_remove_all_stor_devices_with_status(do_spindown, NULL);" in legacy_eject_all
           assert "*eject_complete = 0;" in eject_all
+          assert "*snapshot_out = NULL;" in eject_all
           assert "storage_safe_remove_eject_completed(" in eject_all
           assert eject_all.index("storage_safe_remove_eject_completed(") < eject_all.index("home_status = restore_home_dir()")
           assert "home_status = restore_home_dir()" in eject_all
@@ -1667,7 +1670,7 @@ jobs:
           assert safe_remove.count("file_unlock(storage_lock);") == 1
           assert "umount_ejected();" not in safe_remove
 
-          remove_all = function_body(storage, "safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)")
+          remove_all = function_body(storage, "safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,")
           assert remove_all.index("storage_operation_lock_acquire(file_lock)") < remove_all.index("read_disk_data_checked(&disks_info)")
           assert remove_all.index("read_disk_data_checked(&disks_info)") < remove_all.index("stop_stor_apps()")
           assert "path_status = disks_info ?" in remove_all
@@ -2301,7 +2304,7 @@ jobs:
           assert "unmount_status != 0 || ejected_status != 0" in safe_remove
           assert "mount_count < 0 || unmount_status != 0 || ejected_status != 0" in safe_remove
 
-          remove_all = function_body(storage, "safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)")
+          remove_all = function_body(storage, "safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,")
           inventory_gate = remove_all.index("read_disk_data_checked(&disks_info)")
           stop_gate = remove_all.index("stop_status = stop_stor_apps();")
           rollback_gate = remove_all.index("storage_rollback_stor_apps_after_stop_failure(", stop_gate)
@@ -2626,7 +2629,7 @@ jobs:
           assert 'else if (!strcmp(entry->d_name, "on_unplug_mass_storage"))' in notifications
           assert 'ret = safe_remove_stor_device(ATA_VIRT_PORT_ID, ATA_VIRT_PORT_ID, devn, 1);' in rc
           assert 'ret = safe_remove_stor_device(MMC_VIRT_PORT_ID, MMC_VIRT_PORT_ID, NULL, 0);' in rc
-          assert "if (safe_remove_all_stor_devices_with_status(0, &storage_eject_complete) != 0)" in rc
+          assert "if (safe_remove_all_stor_devices_with_snapshot(0, &storage_eject_complete, &snapshot) != 0)" in rc
           assert "storage_remove_status = safe_remove_all_stor_devices(use_halt);" in rc
           assert 'ret = safe_remove_all_stor_devices(1);' in rc
           assert 'else if (!strcmp(base, "ejall"))' in rc
@@ -3297,7 +3300,7 @@ jobs:
           assert 'else if (!strcmp(entry->d_name, "on_unplug_mass_storage"))' in notifications
           assert 'ret = safe_remove_stor_device(ATA_VIRT_PORT_ID, ATA_VIRT_PORT_ID, devn, 1);' in rc
           assert 'ret = safe_remove_stor_device(MMC_VIRT_PORT_ID, MMC_VIRT_PORT_ID, NULL, 0);' in rc
-          assert "if (safe_remove_all_stor_devices_with_status(0, &storage_eject_complete) != 0)" in rc
+          assert "if (safe_remove_all_stor_devices_with_snapshot(0, &storage_eject_complete, &snapshot) != 0)" in rc
           assert "storage_remove_status = safe_remove_all_stor_devices(use_halt);" in rc
           assert 'ret = safe_remove_all_stor_devices(1);' in rc
           assert 'else if (!strcmp(base, "ejall"))' in rc
