@@ -938,7 +938,7 @@ jobs:
           assert "full_restart_wan() owns the WAN PHY restore on this path" in restart_vlan
           assert "test_runtime_vlan_restore_reenables_wan_only_after_success" in bridge_init_test
           assert "return power_wan(1);" in bridge_init_policy
-          full_wan_restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
+          full_wan_restart = body(wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
           full_wan_restart_compact = "".join(full_wan_restart.split())
           full_wan_vlan = full_wan_restart_compact.index("switch_vlan_status=switch_config_vlan(0);")
           full_wan_restore = full_wan_restart_compact.index(
@@ -1154,7 +1154,7 @@ jobs:
           assert "test_empty_optional_interface_selects_only_required_bridge" in wan_route_test
           assert "test_manual_interface_and_bridge_are_both_selected_in_order" in wan_route_test
           assert "test_route_interface_selection_rejects_missing_bridge_and_small_buffer" in wan_route_test
-          full_wan_restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
+          full_wan_restart = body(wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
           assert "route_ifname_count" in full_wan_restart
           route_selection = full_wan_restart.index("rc_wan_route_flush_select_interfaces(")
           stop_wan_at = full_wan_restart.index("status = stop_wan();")
@@ -1225,7 +1225,7 @@ jobs:
           assert l2tp_server_compact.index("get_nvram_match_checked_status(") < l2tp_server_compact.index("route_status_l2tp_server_start_allowed(") < l2tp_server_compact.index("safe_start_xl2tpd()")
           assert 'nvram_match("l2tp_srv_t","1")' not in l2tp_server_compact
           assert "test_l2tp_server_start_selector_failure_is_fail_closed" in route_status_test
-          full_restart_l2tp = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
+          full_restart_l2tp = body(wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
           reconnect_l2tp = body(wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)")
           deferred_l2tp = body(wan, "deferred_wan_connect(void)")
           for caller in (full_restart_l2tp, reconnect_l2tp, deferred_l2tp):

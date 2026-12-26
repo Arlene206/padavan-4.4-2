@@ -953,7 +953,7 @@ assert "rc_first_service_start_status(first_status, status)" in route_policy
 assert "if (!ifnames[i] || !ifnames[i][0])" in route_policy
 assert "test_all_interfaces_are_attempted_and_first_error_is_preserved" in ROUTE_FLUSH_POLICY_TEST
 assert "test_invalid_interface_does_not_skip_other_cleanup" in ROUTE_FLUSH_POLICY_TEST
-full_restart_routes = compact(body(WAN_SOURCE, "full_restart_wan_with_start_status(int *wan_start_status_out)"))
+full_restart_routes = compact(body(WAN_SOURCE, "full_restart_wan_with_start_status(int *remote_service_status_out)"))
 route_select = compact(body(ROUTE_FLUSH_POLICY_SOURCE, "rc_wan_route_flush_select_interfaces("))
 assert "optional_ifname && optional_ifname[0]" in route_select
 assert "!required_ifname || !required_ifname[0]" in route_select
@@ -1279,7 +1279,7 @@ assert wan_route_cleanup < wan_neigh_cleanup < wan_addr_cleanup
 assert wan6_down.count("status = route_status_accumulate(status, operation_status);") == 11
 assert 'return eval("ip", "tunnel", "del", IFNAME_SIT);' in stop_sit
 
-full_restart_signature = "full_restart_wan_with_start_status(int *wan_start_status_out)"
+full_restart_signature = "full_restart_wan_with_start_status(int *remote_service_status_out)"
 for signature in (
     full_restart_signature,
     "try_wan_reconnect(int try_use_modem, long pause_in_seconds)",
@@ -1290,6 +1290,8 @@ for signature in (
     if signature == full_restart_signature:
         assert "wan_start_status = start_wan_with_remote_service_status(" in function
         assert "&wan_remote_service_status);" in function
+        assert "if (remote_service_status_out) *remote_service_status_out = EIO;" in function
+        assert "*remote_service_status_out = wan_remote_service_status;" in function
         assert "status = rc_first_service_start_status(detect_link_status, wan_start_status);" in function
     else:
         assert "status = start_wan_with_remote_service_status(" in function
@@ -1357,7 +1359,7 @@ for declaration in (
     "int start_wan(void);",
     "int start_wan_with_remote_service_status(int *remote_service_status_out);",
     "int full_restart_wan(void);",
-    "int full_restart_wan_with_start_status(int *wan_start_status_out);",
+    "int full_restart_wan_with_start_status(int *remote_service_status_out);",
     "int try_wan_reconnect(int try_use_modem, long pause_in_seconds);",
     "int deferred_wan_connect(void);",
     "int auto_wan_reconnect(void);",

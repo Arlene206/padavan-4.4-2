@@ -1,3 +1,9 @@
+## 2026-12-26 — Align WAN restart CI contracts with remote-readiness output
+
+- Updated the modem/WAN checker, WAN VLAN checker, WAN route workflow, and Process lifecycle workflow to use the `remote_service_status_out` parameter and verify that `full_restart_wan_with_start_status()` publishes `wan_remote_service_status` while retaining the `EIO` early-abort default.
+- Updated LAN restart checks to require `vpn_server_restart_wan_allows_start(wan_remote_service_status)`; stale assertions still expected the aggregate `wan_start_status` and would otherwise reject the intended fix.
+- This is CI-contract synchronization for `da2f59f`; exact-head Actions must be checked on the resulting SHA.
+
 ## 2026-12-26 — Gate LAN-restart VPN startup on current WAN remote readiness
 
 - Found a caller-specific readiness propagation gap. `start_wan_with_remote_service_status()` already distinguished a successful aggregate WAN no-op from an actually configured WAN interface, and `full_restart_wan_with_start_status()` used that result for L2TP policy. However, its output parameter still returned only `wan_start_status`. The LAN-restart caller then used that zero aggregate status to authorize `start_vpn_server()`, even when the current remote-service status was `ENODEV` because the WAN interface was unconfigured.
