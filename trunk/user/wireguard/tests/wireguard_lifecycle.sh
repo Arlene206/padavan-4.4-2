@@ -63,6 +63,14 @@ STUB
 cat > "$bin/ip" <<'STUB'
 #!/bin/sh
 printf 'ip %s\n' "$*" >> "$WG_TEST_EVENTS"
+# Match this probe by argv elements, not the IFS-joined $* used below.
+if [ "$1" = link ] && [ "$2" = show ] && [ "$3" = dev ] && [ "$4" = wg0 ]; then
+	if [ -f "$WG_TEST_IP_SHOW_STATUS_FILE" ]; then
+		exit "$(cat "$WG_TEST_IP_SHOW_STATUS_FILE")"
+	fi
+	[ -f "$WG_TEST_INTERFACE" ] && exit 0
+	exit 1
+fi
 case "$*" in
 	"-4 route show table "*)
 		table=$5
@@ -126,14 +134,6 @@ case "$*" in
 			[ "$pref" -ne $((10000 + mark - 51820 + 1)) ] || rm -f "$WG_TEST_SUPPRESS_RULE"
 		fi
 		exit 0
-		;;
-	"link show dev wg0")
-		printf 'ip-show-status-file=%s exists=%s value=%s interface=%s\\n' "$WG_TEST_IP_SHOW_STATUS_FILE" "[ -f "$WG_TEST_IP_SHOW_STATUS_FILE" ] && echo yes || echo no" "$(cat "$WG_TEST_IP_SHOW_STATUS_FILE" 2>/dev/null)" "$WG_TEST_INTERFACE" >> "$WG_TEST_EVENTS"
-		if [ -f "$WG_TEST_IP_SHOW_STATUS_FILE" ]; then
-			exit "$(cat "$WG_TEST_IP_SHOW_STATUS_FILE")"
-		fi
-		[ -f "$WG_TEST_INTERFACE" ] && exit 0
-		exit 1
 		;;
 	"link add dev wg0 type wireguard")
 		status=${WG_TEST_IP_ADD_STATUS:-0}
