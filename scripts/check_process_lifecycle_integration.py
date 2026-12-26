@@ -1475,6 +1475,25 @@ wan_source = (root / "trunk/user/rc/src/net_wan.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
 shutdown = rc_source.split("shutdown_router(int level)", 1)[1].split("\n}\n", 1)[0]
 flash = c_function_body(rc_source, "flash_firmware(void)")
+compact_flash = "".join(flash.split())
+vpn_lock_acquire = compact_flash.index(
+    "lock_fd= vpn_server_lifecycle_lock_acquire();".replace(" ", "")
+)
+vpn_lock_failure = compact_flash.index("if(lock_fd<0)", vpn_lock_acquire)
+vpn_lock_capture = compact_flash.index(
+    "lock_errno=errno>0?errno:EIO;", vpn_lock_failure
+)
+vpn_lock_log = compact_flash.index(
+    "cannotlockVPNserverlifecycle(errno=%d)", vpn_lock_capture
+)
+vpn_lock_restore = compact_flash.index(
+    "rc_service_lifecycle_restore_errno(lock_errno);", vpn_lock_log
+)
+vpn_lock_return = compact_flash.index("return-1;", vpn_lock_restore)
+assert (
+    vpn_lock_acquire < vpn_lock_failure < vpn_lock_capture
+    < vpn_lock_log < vpn_lock_restore < vpn_lock_return
+)
 firmware_snapshot = c_function_body(
     rc_source, "firmware_update_snapshot_background_services("
 )

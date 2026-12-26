@@ -3324,7 +3324,7 @@ static int
 flash_firmware(void)
 {
 	const char *script_name = SCRIPT_SHUTDOWN;
-	int lock_fd, stop_status = 0, release_status, release_errno, saved_errno = 0;
+	int lock_fd, lock_errno, stop_status = 0, release_status, release_errno, saved_errno = 0;
 	int vpn_client_stop_status, vpn_server_stop_status;
 	int eapol_stop_status, kabinet_stop_status, auth_stop_status, pppoe_stop_status;
 	int upnp_stop_status, service_stop_status;
@@ -3367,7 +3367,11 @@ flash_firmware(void)
 	 */
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		logmessage(LOGNAME, "firmware update aborted: cannot lock VPN server lifecycle (errno=%d)", errno);
+		lock_errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot lock VPN server lifecycle (errno=%d)",
+			   lock_errno);
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
