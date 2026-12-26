@@ -1,3 +1,8 @@
+## 2026-12-26 — Repair exact atomic-main wording in handoff contract
+
+- Exact-head AI handoff run `52020271885` on SHA `2a989b435fc6f33a2fe42e39a07e861de6d09de1` failed in `scripts/check_ai_handoff_docs.py`: SESSION_HANDOFF.md lacked the validator's literal phrase `one atomic main commit`. Added the precise atomic-main rule and recorded the exact-head result/next action in the handoff. The same SHA's IPv6 service-type regression `52020271894` passed; MiniUPnP UDP framing and HTTPD auth/security were still in progress at the last observation.
+- Handoff/checker contract correction only; production source unchanged. No local Python checker was executed. The AI handoff workflow must validate the next main SHA. THIS COMMIT.
+
 ## 2026-12-26 — Align final IPv6 teardown checker call forms
 
 - Exact-head IPv6 service-type run `52020032321` on `963ecc74f79031019ca28cbd1d5c07ab3e5b2171` passed its earlier source contracts, then raised ValueError at `check_ipv6_service_type_status.py:1013`. The checker concatenated `errno=0;` directly with the function name, but `wan6_down()` assigns the result to `presence_status` between those tokens: `errno=0; presence_status=wan6_interface_presence_read(...)`. Updated both previous-interface and SIT-interface assertions to match the real assignment and still enforce errno reset before the call, failure capture, diagnostic, errno restoration and return.

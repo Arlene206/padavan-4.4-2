@@ -59,6 +59,7 @@ This repository is developed continuously across GPT conversations. Recover once
 3. XY-C1 run `52019235660` on `d693307...` failed at an obsolete firmware stop errno assertion. Production uses `rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO)`; the current `check_firmware_update_notification.py` verifies both the call and the helper implementation in `service_start_status.h`. That checker change has not yet been confirmed by an exact-head XY-C1 run.
 4. WAN callback and DHCPv6 IA on older SHAs exposed checker/test-only failures that were corrected by commits `d693307...`, `f95cd5a...`, and `599f328...`. Their predecessor run results must not be transferred to current main.
 5. After exact-head CI triage, continue only with a concrete IPv6 startup/callback defect supported by source and a focused regression. Do not repeat the already-covered retained-lock audit.
+6. Exact-head AI handoff run `52020271885` on main SHA `2a989b435fc6f33a2fe42e39a07e861de6d09de1` failed because the handoff omitted the validator's literal requirement `one atomic main commit`. This checkpoint now states that exact contract; rerun the AI handoff workflow on the next main SHA. On the same SHA, IPv6 service-type run `52020271894` passed. MiniUPnP UDP framing (`52020271927`) and HTTPD auth/security (`52020271936`) were still in progress at the last check; do not block independent work on them.
 
 ## Verification boundary
 
@@ -67,6 +68,7 @@ This repository is developed continuously across GPT conversations. Recover once
 - On SHA `44e6c8f...`, the IPv6 C regression binaries passed before the LAN RADV source matcher failed. On earlier `d693307...`, DHCPv6 IA and WAN callback C test binaries passed until the respective stale checker assertions failed.
 - On SHA `62ee71a...`, WAN 6rd and process-lifecycle workflows passed; do not infer current firmware status from those runs.
 - No local Python checker or C regression was run during this session. No target MIPS/uClibc firmware build, TRX/artifact validation or physical-router test is claimed.
+- On main SHA `2a989b435fc6f33a2fe42e39a07e861de6d09de1`, IPv6 service-type run `52020271894` passed; AI handoff run `52020271885` failed on the missing literal atomic-main wording now corrected above. MiniUPnP UDP framing (`52020271927`) and HTTPD auth/security (`52020271936`) were in progress at the last check.
 - A PASS on an older SHA does not validate this commit. Only exact-head main push Actions can close the active gates.
 
 ## Mandatory handoff checkpoint
@@ -77,7 +79,7 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` ref and inspect exact-head push runs for:
+Fetch the live `main` ref and inspect exact-head push runs for the AI handoff documentation contract first, then the other required gates:
 - `IPv6 service-type checked-read regression`;
 - `AI handoff documentation contract`;
 - `XY-C1 firmware validation`;
@@ -89,7 +91,7 @@ Inspect any failed job logs rather than guessing from a summary. Fix the first r
 ## Standing rules
 
 - Modify source, add or extend the focused regression, commit one logical slice atomically, then inspect Actions for that exact SHA. If PASS, continue. If FAIL, read the job log and correct the cause. If PENDING, continue independent work.
-- Every multi-file change must be assembled as a complete Git tree and a single commit; never create file-by-file half-state commits.
+- Every multi-file change must be assembled as a complete Git tree and a single commit; each logical change lands as one atomic main commit, never as file-by-file half-state commits.
 - Re-fetch main immediately before every write. Use the expected SHA with non-forced update. On rejection, inspect the live ref and rebuild on the new parent; never force.
 - Do not create or use branches/PRs. Never modify the frozen backup.
 - Keep `SESSION_HANDOFF.md` as one current checkpoint. The checkpoint is mandatory, but document edits are made only for materially changed next-session facts; no no-op commits.
