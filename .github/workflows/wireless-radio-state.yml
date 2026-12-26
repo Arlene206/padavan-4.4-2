@@ -1882,8 +1882,8 @@ jobs:
               assert len(guards) == len(calls) == 4
               for guard, call in zip(guards, calls):
                   assert guard < call < restart_compact.index(
-    "returnwireless_restart_rollback_status(restart_status,-1);", call
-), (
+                      "returnwireless_restart_rollback_status(restart_status,-1);", call
+                  ), (
                       f"{name}: fail-closed guest cleanup must run before returning startup failure"
                   )
 
