@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- This checkpoint starts from main SHA `e2cd3a40fa177b95c3c2470f128b63a96db2f0e1`; read the live ref for the current HEAD.
+- This checkpoint starts from main SHA `e64f40f57e1607030c7ff65b03b2c5f22d308a9d`; read the live ref for the current HEAD.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,17 +51,21 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact-head Actions on `ff940cada2683dba52d0d35e42ee359fb785da24` exposed two brittle MiniUPnP source-contract assertions, not production defects. Process run `52021228968` passed the GNU89/ASan/UBSan lifecycle-lock binary, then the checker matched the normal-release `errno = saved_errno` before the operation-error branch. MiniUPnP config run `52021228922` inspected the thin `start_wan(void)` wrapper instead of `start_wan_internal()`. Both assertions were corrected in `e2cd3a40fa177b95c3c2470f128b63a96db2f0e1`. The GitHub connector did not yet return exact-head runs for e2cd when checked; no PASS is claimed.
-2. New source-backed WAN interface defect: `wan_ifname_copy()` accepted the reserved Linux sysctl selector names `all` and `default`. `set_igmp_mld_version()` then passed the configured name to `set_interface_conf_int("ipv4"/"ipv6", context.ifname, ...)`, which resolves under `/proc/sys/net/*/conf/<name>`. Those names target global or future-interface virtual selector directories, not a concrete WAN device; the intended per-WAN multicast setting could therefore alter global/default behavior and leave the real WAN interface unchanged. Current commit rejects these exact selectors and adds GNU89 regression inputs plus a source-contract check.
-3. Next: inspect exact-head WAN DHCP callback stability and WAN route status runs (including host policy and path checker), the MiniUPnP Process/config correction reruns if emitted, and AI handoff. XY-C1 is triggered by the production header path; require Build, TRX and artifact upload on the same exact source SHA before claiming L3.
+1. Exact-head SHA `e64f40f57e1607030c7ff65b03b2c5f22d308a9d` validates the new reserved WAN sysctl selector guard through the path-filtered WAN callback job up to later unrelated static-checker steps; inspect per-step summaries on the next check. Process inventory `52021802322`, WAN route operation status `52021802007`, HTTPD test prerequisites not yet complete, and the MiniUPnP packet suites listed below have run on this SHA.
+2. Three exact-head workflows failed on source-checker spelling mismatches after their relevant GNU89 test steps:
+   - DHCPv6 IA publication `52021801971` and WAN DHCP callback `52021802286`: `scripts/check_dhcp6c_start_presence.py:148` searched for the literal backslash+n sequence because its Python source contained `\\n`; the C source correctly has a real declaration newline. Changed the checker string to a real newline escape.
+   - WAN IPv6 native route rollback `52021802050`: compacting the policy removes whitespace but retains C parentheses; the checker searched for `elseiffirst_status==0{` while the real compact form is `elseif(first_status==0){`. Corrected the matcher; policy code and regression binary were not changed.
+3. Main SHA e64 exact-head passes: Process inventory `52021802322`, WAN route operation status `52021802007`, MiniUPnP SSDP M-SEARCH `52021802271`, select bounds `52021801992`, UDP framing `52021801952`, NFQUEUE framing `52021802013`, options parser `52021802029`, network/lease text `52021801966`, detect_link signal lifecycle `52021801981`, and 802.1x event-loop/RADIUS `52021802035`.
+4. At last observation, HTTPD auth/security `52021801989`, XY-C1 `52021801996`, NVRAM transaction audit `52021802001`, wireless DBDC cross-build `52021801988`, and AI handoff `52021802627` were in progress. Do not transfer their results to later SHAs. XY-C1 must complete Build, TRX and artifact upload on the same source SHA for L3.
+5. This correction changes only two source checkers plus this handoff/log. No production source or C tests changed here. Inspect the next exact-head reruns and continue the next independent P1 task rather than re-auditing the closed WAN IPv6, sysctl or interface-name slices.
 
 ## Verification boundary
 
-- Main SHA `ff940cada2683dba52d0d35e42ee359fb785da24`: AI handoff `52021228996`, MiniUPnP select bounds `52021229027`, SSDP M-SEARCH `52021228967`, UDP framing `52021228997`, NFQUEUE framing `52021229017`, 802.1x event-loop/RADIUS `52021229014`, network/lease text `52021229004`, options parser `52021229003`, and HTTPD auth/security `52021228963` PASS. Process lifecycle `52021228968` and MiniUPnP config `52021228922` FAILed on the two source-contract mismatches corrected in e2cd.
-- Main SHA `e2cd3a40fa177b95c3c2470f128b63a96db2f0e1`: the GitHub connector returned no exact-head push runs at the time of the checkpoint. The correction is not validated until Actions results are available.
-- Current source commit adds reserved sysctl-selector rejection in `wan_ifname_policy.h` and GNU89 regression/checker coverage for `all`/ `default`. No local C/Python execution is claimed.
-- The WAN DHCP callback/route path-filtered jobs and XY-C1 firmware validation should be triggered by this source-header/test/checker change; verify exact current SHA. No target build, TRX, artifact, or physical-router result is claimed yet.
-- A PASS on an older SHA does not validate a newer source SHA. Check Actions associated with the exact current main HEAD.
+- Main SHA `e64f40f57e1607030c7ff65b03b2c5f22d308a9d`: Process inventory `52021802322`, WAN route operation status `52021802007`, MiniUPnP SSDP M-SEARCH `52021802271`, select descriptor bounds `52021801992`, UDP framing `52021801952`, NFQUEUE `52021802013`, options parser `52021802029`, network/lease text `52021801966`, detect_link lifecycle `52021801981`, and 802.1x event-loop/RADIUS `52021802035` PASS.
+- Same SHA failures: DHCPv6 IA publication `52021801971` and WAN DHCP callback `52021802286` failed only in `check_dhcp6c_start_presence.py:148` on an incorrectly double-escaped newline literal; WAN6 native route rollback `52021802050` failed only in the static checker because its compacted-source matcher omitted the actual parentheses. The related C/policy regressions executed before those checker failures; the DHCP generation regression explicitly printed PASS, and WAN6 identity policy printed PASS.
+- Same SHA pending at capture: HTTPD auth/security `52021801989`, XY-C1 `52021801996`, NVRAM transaction audit `52021802001`, wireless DBDC cross-build `52021801988`, AI handoff `52021802627`.
+- This commit is checker/handoff-only; no local execution is claimed. Rerun both DHCP gates and native route rollback on this exact SHA. Recheck the pending workflow results only for e64.
+- No target firmware L3 or physical-router L4 claim is made here.
 
 ## Mandatory handoff checkpoint
 
@@ -71,13 +75,13 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` ref and inspect exact-head Actions for the current commit:
-- `WAN DHCP callback stability`: confirm the GNU89 `wan_ifname_policy.c` test rejects reserved `all` and `default` selectors and `check_wan_ifname_bounds.py` passes.
-- `WAN route status`: confirm network-policy/checker regressions.
-- `XY-C1 Firmware Validation`: require Build XY-C1, TRX verification and artifact upload on the same production SHA.
-- `Process inventory and lifecycle fail-closed regression`, `MiniUPnP config stability`, and `AI handoff documentation contract`: confirm both checker corrections and this checkpoint.
+Fetch the live `main` ref and inspect exact-head Actions for the checker correction:
+- `DHCPv6 IA publication and delegated-prefix retry regression`;
+- `WAN DHCP callback state stability regression`;
+- `WAN IPv6 native route rollback regression`;
+- `AI handoff documentation contract`.
 
-Read failed logs. If all source and firmware checks pass, continue with a distinct P1 RC/network-state defect; do not repeat the recently completed WAN-interface/IPv6/sysctl reviews without new evidence.
+Also refresh the e64-only pending HTTPD, XY-C1 Build/TRX/artifact, NVRAM and DBDC results. Read each failed job log. If the corrected checks pass, continue with a distinct P1 task from the roadmap; retain the no-repeat boundary for WAN IPv6, WAN sysctl and interface-name validation.
 
 ## Standing rules
 

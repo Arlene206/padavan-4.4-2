@@ -145,7 +145,7 @@ assert "int start_dhcp6c(char *wan_ifname);" not in HEADER
 
 # stop_dhcp6c() returns negative status for callback-session/daemon failures.
 # Its errno must survive both lock-failure logging and unlock/log cleanup.
-assert "static int\\ndhcp6c_callback_negative_status_errno(int status, int operation_errno)" in POLICY
+assert "static int\ndhcp6c_callback_negative_status_errno(int status, int operation_errno)" in POLICY
 assert "return operation_errno > 0 ? operation_errno : EIO;" in POLICY
 assert "test_negative_status_errno_uses_operation_errno_or_eio" in TEST
 assert "test_negative_status_errno_uses_operation_errno_or_eio();" in TEST

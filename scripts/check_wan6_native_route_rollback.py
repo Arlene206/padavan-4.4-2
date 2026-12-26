@@ -146,7 +146,7 @@ def main() -> None:
     )
     route_compact = "".join(route_rollback_policy.split())
     route_loop_call = route_compact.index("errno=0;status=delete_route(context,kind);")
-    route_first_failure = route_compact.index("elseiffirst_status==0{", route_loop_call)
+    route_first_failure = route_compact.index("elseif(first_status==0){", route_loop_call)
     route_first_capture = route_compact.index(
         "first_errno=status>0?status:(errno>0?errno:EIO);",
         route_first_failure,

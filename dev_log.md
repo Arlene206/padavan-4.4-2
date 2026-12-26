@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct DHCPv6 and native-route checker matchers
+
+- Exact-head SHA `e64f40f57e1607030c7ff65b03b2c5f22d308a9d`: DHCPv6 IA publication `52021801971` and WAN DHCP callback `52021802286` reached GNU89 regression stages (DHCPv6 callback generation printed PASS) then failed at `check_dhcp6c_start_presence.py:148`, whose Python string contained a double-escaped `\\n` and therefore searched for a literal slash+n instead of the C declaration newline. Corrected the string literal.
+- WAN IPv6 native route rollback `52021802050` compiled/ran the policy tests (WAN6 identity regression printed PASS) and failed at the source checker because normalized C text is `elseif(first_status==0){`, not `elseiffirst_status==0{`. Corrected the exact compact matcher.
+- No production C or policy tests changed. This is a checker-only atomic fix; no local tests were run. Rerun the three exact-head workflows before closing these gates. THIS COMMIT.
+
 ## 2026-12-26 — Reject reserved sysctl selectors as WAN interfaces
 
 - Source trace: `set_igmp_mld_version()` validates the checked NVRAM interface via `wan_ifname_copy()`, then `write_igmp_mld_operation()` writes both IPv4 and IPv6 multicast settings using `set_interface_conf_int(..., context->ifname, ...)`. The helper accepted the kernel's virtual `all` and `default` sysctl selector directory names, so a bad WAN ifname could target global or future-interface configuration rather than a concrete interface.
