@@ -20,7 +20,8 @@ tested_script="$tmp/wireguard.no-command-builtin.sh"
 # so lock-contention assertions complete deterministically.
 WG_TEST_LOCK_FILE="$tmp/wireguard.lifecycle.lock"
 WG_TEST_SRC_VALID_MARK_FILE="$tmp/src-valid-mark"
-sed -i "s|/tmp/.wireguard.lifecycle.lock|$WG_TEST_LOCK_FILE|; s|WG_LIFECYCLE_LOCK_WAIT_SECONDS=10|WG_LIFECYCLE_LOCK_WAIT_SECONDS=0|; s|^WG_SRC_VALID_MARK_PATH=/proc/sys/net/ipv4/conf/all/src_valid_mark$|WG_SRC_VALID_MARK_PATH=$WG_TEST_SRC_VALID_MARK_FILE|" "$tested_script"
+sed -i "s|/tmp/.wireguard.lifecycle.lock|$WG_TEST_LOCK_FILE|; s|WG_LIFECYCLE_LOCK_WAIT_SECONDS=10|WG_LIFECYCLE_LOCK_WAIT_SECONDS=0|; s|^WG_SRC_VALID_MARK_PATH=.*$|WG_SRC_VALID_MARK_PATH=$WG_TEST_SRC_VALID_MARK_FILE|" "$tested_script"
+grep -Fqx "WG_SRC_VALID_MARK_PATH=$WG_TEST_SRC_VALID_MARK_FILE" "$tested_script" || fail "test fixture did not redirect src_valid_mark to its temporary file"
 chmod 755 "$tested_script"
 script="$tested_script"
 
@@ -39,6 +40,7 @@ assert_status()
 		if [ -f "$WG_TEST_EVENTS" ]; then
 			echo "WireGuard lifecycle command events:" >&2
 			cat "$WG_TEST_EVENTS" >&2
+			grep -n "^WG_SRC_VALID_MARK_PATH=" "$script" >&2 || :
 		fi
 		for state_file in "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE" "$WG_TEST_SRC_VALID_MARK_FILE"; do
 			if [ -f "$state_file" ]; then
@@ -97,7 +99,7 @@ if [ "$1" = link ] && [ "$2" = show ] && [ "$3" = dev ] && [ "$4" = wg0 ]; then
 fi
 case "$*" in
 	-o\ -4\ address\ show\ dev\ wg0)
-		printf '8: wg0 inet %s scope global wg0\\n' "${WG_TEST_LOCALIP-10.7.0.2/24}"
+		printf '8: wg0 inet %s scope global wg0\n' "${WG_TEST_LOCALIP-10.7.0.2/24}"
 		exit 0
 		;;
 	-4\ route\ show\ table\ *)
@@ -335,7 +337,7 @@ export WG_TEST_IP_ADD_STATUS=0 WG_TEST_IP_MTU_STATUS=0
 export WG_TEST_IP_ADDRESS_STATUS=0 WG_TEST_IP_UP_STATUS=0 WG_TEST_IP_DEL_STATUS=0
 export WG_TEST_IPTABLES_ADD_STATUS=0 WG_TEST_IPTABLES_DEL_STATUS=0
 export WG_TEST_WG_KEY_STATUS=0 WG_TEST_WG_PEER_STATUS=0
-printf '0\\n' > "$WG_TEST_SRC_VALID_MARK_FILE"
+printf '0\n' > "$WG_TEST_SRC_VALID_MARK_FILE"
 
 set_firewall_count()
 {

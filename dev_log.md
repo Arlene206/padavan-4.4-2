@@ -1,3 +1,13 @@
+## 2026-12-26 21:31 CST (UTC+8) — Make WireGuard src_valid_mark test redirection explicit
+
+- Base main SHA: `e2a9321f2ebfaffcb5ab5628b4c65afd53d3a43f`; workflow self-path duplicate was removed in `e2a9321f2ebfaffcb5ab5628b4c65afd53d3a43f`.
+- WireGuard diagnostic run #51951113643 on `82355d240990cc04630e7ebb2691baf6ae9d68bb` failed after syntax passed: start installed raw/CONNMARK rules then rolled them back, while the fixture's `src-valid-mark` file remained at its initial value. This commit changes the test's sed expression to replace any `WG_SRC_VALID_MARK_PATH` assignment, asserts the temporary path appears exactly in the generated script before execution, fixes the fixture's printf newline escaping, and prints the generated assignment on later status failures.
+- The source file itself is unchanged in this diagnostic/fix slice; verify the new lifecycle Actions before assuming the root cause is resolved.
+- The XY-C1 self-filter duplicate was exactly the second entry for its own workflow; its removal is committed but the resulting build is pending. Check exact-head XY-C1 for staged-header PASS, target build, TRX validation and artifact upload.
+- AI handoff docs #51951113624 on parent `82355d240990cc04630e7ebb2691baf6ae9d68bb` PASS. No local shell tests, firmware L3 or physical-router L4 claimed.
+
+---
+
 ## 2026-12-26 21:25 CST (UTC+8) — Remove duplicate XY-C1 workflow self-trigger
 
 - Base main SHA: `82355d240990cc04630e7ebb2691baf6ae9d68bb`.
