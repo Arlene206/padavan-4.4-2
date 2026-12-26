@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve IAPPD system errno during wireless radio restarts
+
+- Both `restart_wifi_wl()` and `restart_wifi_rt()` call `system("/usr/bin/iappd.sh restart")` after radio restart and feed the raw result into `wireless_radio_restart_status()` after logging. If the system call fails to spawn/wait, it returns `-1` with errno; the old path kept only `-1` and diagnostics could overwrite the underlying error.
+- Added `wireless_restart_system_status()`: nonnegative wait statuses are unchanged, while negative system results become negative saved errno (or `-EIO`) to preserve wireless restart's negative-error/fail-closed convention. Both band call sites now clear/capture errno immediately and normalize before logging/aggregation.
+- Added GNU89 regression cases for success, positive wait status, negative errno mapping, and fallback. Extended the Process lifecycle source checker and workflow to compile/run the test with ASan/UBSan and watch its path.
+- Parent main: `7e68eb61a60f8d188984c4fc7d0f166a783c89ee`. Exact-SHA Process lifecycle inventory/fail-closed, Wireless radio state, XY-C1 and related lifecycle Actions must be checked after push. No local test, firmware build or physical-router result is claimed.
+
 ## 2026-12-26 — Preserve IAPPD shell-launch errno during LAN restart
 
 - `full_restart_lan()` used `system("/usr/bin/iappd.sh restart")` as the final LAN-restart operation. POSIX `system()` can return `-1` with errno when it cannot start or wait for the shell; the old first-error recorder stored raw `-1`, and subsequent HTTPD notification work could replace errno before the caller observed the result.

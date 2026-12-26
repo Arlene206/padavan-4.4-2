@@ -3621,7 +3621,13 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		LED_CONTROL(LED_SW5G, LED_ON);
 	}
 	{
-		int iappd_restart_status = system("/usr/bin/iappd.sh restart");
+		int iappd_restart_status, iappd_restart_errno;
+
+		errno = 0;
+		iappd_restart_status = system("/usr/bin/iappd.sh restart");
+		iappd_restart_errno = errno;
+		iappd_restart_status = wireless_restart_system_status(
+			iappd_restart_status, iappd_restart_errno);
 
 		if (iappd_restart_status != 0)
 			logmessage(LOGNAME,
@@ -3890,7 +3896,13 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		LED_CONTROL(LED_SW2G, LED_ON);
 	}
 	{
-		int iappd_restart_status = system("/usr/bin/iappd.sh restart");
+		int iappd_restart_status, iappd_restart_errno;
+
+		errno = 0;
+		iappd_restart_status = system("/usr/bin/iappd.sh restart");
+		iappd_restart_errno = errno;
+		iappd_restart_status = wireless_restart_system_status(
+			iappd_restart_status, iappd_restart_errno);
 
 		if (iappd_restart_status != 0)
 			logmessage(LOGNAME,

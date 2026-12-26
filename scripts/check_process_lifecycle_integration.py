@@ -2634,20 +2634,38 @@ assert "auth_start_status = start_8021x_rt();" in restart_wifi_rt
 assert "wireless restart aborted: 802.1X authenticator launch failed" in restart_wifi_wl
 assert "wireless restart aborted: 802.1X authenticator launch failed" in restart_wifi_rt
 for band, block in (("5GHz", restart_wifi_wl), ("2.4GHz", restart_wifi_rt)):
-    assert 'int iappd_restart_status = system("/usr/bin/iappd.sh restart");' in block
+    assert "int iappd_restart_status, iappd_restart_errno;" in block
+    system_call = 'iappd_restart_status = system("/usr/bin/iappd.sh restart");'
+    errno_capture = "iappd_restart_errno = errno;"
+    status_normalize = (
+        "iappd_restart_status = wireless_restart_system_status("
+        "iappd_restart_status, iappd_restart_errno);"
+    )
+    assert system_call in block
+    assert errno_capture in block
+    assert status_normalize in block
     assert "if (iappd_restart_status != 0)" in block
     assert "Ralink IAPP restart after " + band + " wireless restart failed (wait status=%d)" in block
     assert "isolation_status = wireless_radio_restart_status(" in block
     assert "iappd_restart_status);" in block
     assert block.count('system("/usr/bin/iappd.sh restart")') == 1
-    assert block.index("int iappd_restart_status = system(") < block.index("if (iappd_restart_status != 0)")
-    iappd_failure = block.index("if (iappd_restart_status != 0)")
-    iappd_merge = block.index("isolation_status = wireless_radio_restart_status(", iappd_failure)
+    system_at = block.index(system_call)
+    clear_at = block.rfind("errno = 0;", 0, system_at)
+    capture_at = block.index(errno_capture, system_at)
+    normalize_at = block.index(status_normalize, capture_at)
+    failure_at = block.index("if (iappd_restart_status != 0)", normalize_at)
+    merge_at = block.index("isolation_status = wireless_radio_restart_status(", failure_at)
     return_status = block.index(
         "return wireless_radio_restart_status(restart_status, isolation_status);",
-        iappd_merge,
+        merge_at,
     )
-    assert iappd_failure < iappd_merge < return_status
+    assert clear_at < system_at < capture_at < normalize_at < failure_at < merge_at < return_status
+assert "wireless_restart_system_status(int system_status, int saved_errno)" in (
+    root / "trunk/user/rc/src/wireless_restart_policy.h"
+).read_text()
+restart_policy_test = (root / "trunk/user/rc/src/tests/wireless_restart_policy.c").read_text()
+assert "test_system_status_preserves_wait_status_and_errno" in restart_policy_test
+assert "test_system_status_preserves_wait_status_and_errno()" in restart_policy_test
 radio_policy_test = (root / "trunk/user/rc/src/tests/wireless_radio_policy.c").read_text()
 radio_policy_header = (root / "trunk/user/rc/src/wireless_radio_policy.h").read_text()
 assert "wireless_radio_restart_status(int previous_status, int operation_status)" in radio_policy_header

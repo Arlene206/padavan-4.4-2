@@ -738,10 +738,26 @@ test_boot_auth_rollback_uses_confirmed_radio_stop_retry(void)
         -EACCES, -EPERM, retry_status) != -EPERM;
 }
 
+static int
+test_system_status_preserves_wait_status_and_errno(void)
+{
+    if (wireless_restart_system_status(0, EACCES) != 0)
+        return 1;
+    if (wireless_restart_system_status(256, EACCES) != 256)
+        return 1;
+    if (wireless_restart_system_status(-1, EACCES) != -EACCES)
+        return 1;
+    if (wireless_restart_system_status(-1, 0) != -EIO)
+        return 1;
+
+    return 0;
+}
+
 int
 main(void)
 {
-    if (test_no_reload_skips_generator() ||
+    if (test_system_status_preserves_wait_status_and_errno() ||
+        test_no_reload_skips_generator() ||
         test_reload_generates_once_before_caller_continues() ||
         test_generation_failure_is_propagated() ||
         test_missing_generator_fails_closed() ||

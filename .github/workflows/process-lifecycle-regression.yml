@@ -204,6 +204,7 @@ on:
       - "trunk/user/rc/src/net_wifi.c"
       - "trunk/user/rc/src/wireless_auth_start_rollback_policy.h"
       - "trunk/user/rc/src/wireless_restart_policy.h"
+      - "trunk/user/rc/src/tests/wireless_restart_policy.c"
       - "trunk/user/rc/src/tests/wireless_auth_start_rollback_policy.c"
       - "scripts/check_wireless_auth_rollback.py"
       - "trunk/user/802.1x/src/rtdot1x.c"
@@ -630,6 +631,7 @@ on:
       - "trunk/user/rc/src/net_wifi.c"
       - "trunk/user/rc/src/wireless_auth_start_rollback_policy.h"
       - "trunk/user/rc/src/wireless_restart_policy.h"
+      - "trunk/user/rc/src/tests/wireless_restart_policy.c"
       - "trunk/user/rc/src/tests/wireless_auth_start_rollback_policy.c"
       - "scripts/check_wireless_auth_rollback.py"
       - "trunk/user/802.1x/src/rtdot1x.c"
@@ -4202,3 +4204,13 @@ jobs:
 
       - name: Verify xupnpd restart PID-file process-generation gate
         run: python3 scripts/check_xupnpd_restart_pidfile.py
+
+      - name: Compile and run wireless restart system-status regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wireless_restart_policy.c \
+            -o "$RUNNER_TEMP/wireless-restart-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/wireless-restart-policy"

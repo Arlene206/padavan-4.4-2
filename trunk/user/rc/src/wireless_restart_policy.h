@@ -4,6 +4,21 @@
 #include <errno.h>
 
 /*
+ * system(3) returns a wait status on success and -1 with errno when the
+ * command could not be started or waited for. Preserve the radio-restart
+ * convention: wait statuses stay non-negative, while launcher failures are
+ * returned as negative errno values for fail-closed callers.
+ */
+static inline int
+wireless_restart_system_status(int system_status, int saved_errno)
+{
+    if (system_status >= 0)
+        return system_status;
+
+    return -(saved_errno > 0 ? saved_errno : EIO);
+}
+
+/*
  * Prepare a replacement radio configuration before any running radio
  * services are stopped. Preserve the generator's status convention:
  * negative values are failures, while non-negative values retain their
