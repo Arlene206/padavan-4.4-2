@@ -1,3 +1,12 @@
+## 2026-12-26 — Keep Optware service-hook symlinks inside the mounted tree
+
+- Found a distinct privileged execution gap after parent-directory validation: the hook loop followed executable leaf symlinks without constraining their target. A link such as `/opt/etc/init.d/S02-foo -> /etc/rc.local` could execute a host-root script.
+- Preserve intentional package links (including `S10iptables -> /opt/bin/update_iptables.sh`) while resolving each hook with BusyBox `readlink -f -n`, requiring the canonical executable to remain below the mounted `/opt` root, and executing that resolved target. The root is passed through start, stop and partial-start rollback.
+- Added a BusyBox lifecycle regression: an in-tree symlink target containing spaces must start/stop; an external target must never execute. Startup rollback must stop the internal hook after rejecting the external hook. Added source-contract assertions.
+- Base `main` SHA: `61e486b1078b8fa3c7b3d6da7d1b6f9ae4ef7fc7`. No local shell execution is claimed; exact-head Storage Hotplug and Process lifecycle Actions are authoritative. Firmware L3/L4 not claimed.
+
+---
+
 ## 2026-12-26 — Revalidate Optware service-hook path ancestry before execution
 
 - Found a privileged path-redirection gap: the firewall-revoke path checked only whether the final `/opt/etc/init.d` component was a symlink, and safe-removal relied on mount-time validation. Replacing an ancestor such as `/opt/etc` after mount could redirect root-run stop hooks outside the mounted Optware tree.

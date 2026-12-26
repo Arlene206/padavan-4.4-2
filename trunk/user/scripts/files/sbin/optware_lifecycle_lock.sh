@@ -279,6 +279,34 @@ optware_lifecycle_mount_matches()
 # and all unrecognized hooks keep the descriptor closed.
 optware_lifecycle_run_service()
 {
+	local _optware_service_exec _optware_service_root
+
+	[ "$#" -ge 2 ] && [ "$#" -le 3 ] || return 1
+	_optware_service_exec=$1
+	_optware_service_root=${3:-}
+	if [ -n "$_optware_service_root" ]; then
+		if ! optware_lifecycle_resolve_service_hook "$_optware_service_root" "$1"; then
+			logger -t "optware" "refusing service hook outside mounted tree: $1" || :
+			return 1
+		fi
+		_optware_service_exec=$optware_lifecycle_resolved_service_hook
+	fi
+
+	_optware_service_lock_marker=$(sed -n '2p' "$_optware_service_exec" 2>/dev/null) || return 1
+	if [ "$_optware_service_lock_marker" = "# OPTWARE_LIFECYCLE_LOCK_FD=9" ]; then
+		"$_optware_service_exec" "$2"
+	else
+		case "${1##*/}" in
+		S??aria2|S??transmission|K95aria2|K95transmission)
+			"$_optware_service_exec" "$2"
+			;;
+		*)
+			"$_optware_service_exec" "$2" 9>&-
+			;;
+		esac
+	fi
+}
+
 	[ "$#" -eq 2 ] || return 1
 	_optware_service_lock_marker=$(sed -n '2p' "$1" 2>/dev/null) || return 1
 	if [ "$_optware_service_lock_marker" = "# OPTWARE_LIFECYCLE_LOCK_FD=9" ]; then
@@ -303,19 +331,20 @@ optware_lifecycle_run_service()
 optware_lifecycle_start_services()
 {
 	_optware_service_dir=
-	[ "$#" -eq 1 ] || return 1
+	[ "$#" -ge 1 ] && [ "$#" -le 2 ] || return 1
 	_optware_service_dir=$1
+	_optware_service_root=${2:-}
 	if [ -z "$_optware_service_dir" ] || [ ! -d "$_optware_service_dir" ] ||
 	   [ ! -r "$_optware_service_dir" ] || [ ! -x "$_optware_service_dir" ]; then
 		logger -t "opt-start.sh" "cannot access Optware service directory: $_optware_service_dir" || :
 		return 1
 	fi
-	shift
+	set --
 
 	for _optware_service in "$_optware_service_dir"/S??*; do
 		[ -e "$_optware_service" ] || continue
 		[ -f "$_optware_service" ] && [ -x "$_optware_service" ] || continue
-		if optware_lifecycle_run_service "$_optware_service" start; then
+		if optware_lifecycle_run_service "$_optware_service" start "$_optware_service_root"; then
 			# Prepend so the list is already in reverse start order.
 			set -- "$_optware_service" "$@"
 			continue
@@ -326,7 +355,7 @@ optware_lifecycle_start_services()
 		set -- "$_optware_service" "$@"
 		_optware_rollback_failed=0
 		for _optware_rollback_service in "$@"; do
-			if ! optware_lifecycle_run_service "$_optware_rollback_service" stop; then
+			if ! optware_lifecycle_run_service "$_optware_rollback_service" stop "$_optware_service_root"; then
 				logger -t "opt-start.sh" "service rollback failed: $_optware_rollback_service" || :
 				_optware_rollback_failed=1
 			fi
@@ -339,15 +368,15 @@ optware_lifecycle_start_services()
 
 	return 0
 }
-
 # Stop every executable service in reverse startup order. Continue after an
 # individual failure so remaining services still get a chance to release state.
 # The caller must keep /opt mounted if any stop operation cannot complete.
 optware_lifecycle_stop_services()
 {
 	_optware_service_dir=
-	[ "$#" -gt 0 ] || return 1
+	[ "$#" -ge 1 ] && [ "$#" -le 2 ] || return 1
 	_optware_service_dir=$1
+	_optware_service_root=${2:-}
 	_optware_stop_failed=0
 
 	if [ -z "$_optware_service_dir" ] || [ ! -d "$_optware_service_dir" ]; then
@@ -364,7 +393,7 @@ optware_lifecycle_stop_services()
 	done
 
 	for _optware_service in "$@"; do
-		if ! optware_lifecycle_run_service "$_optware_service" stop; then
+		if ! optware_lifecycle_run_service "$_optware_service" stop "$_optware_service_root"; then
 			logger -t "opt-umount.sh" "service stop failed: $_optware_service" || :
 			_optware_stop_failed=1
 		fi
@@ -372,7 +401,6 @@ optware_lifecycle_stop_services()
 
 	return "$_optware_stop_failed"
 }
-
 # Return 0 when the exact path is active, 1 when inactive, and 2 when the
 # procfs inventory is unreadable or malformed. Never interpret an unknown
 # inventory as proof that a swap file is inactive.
@@ -566,8 +594,8 @@ optware_lifecycle_run_services_checked()
 	fi
 
 	case "$_optware_checked_action" in
-		start) optware_lifecycle_start_services "$_optware_checked_path" ;;
-		stop) optware_lifecycle_stop_services "$_optware_checked_path" ;;
+		start) optware_lifecycle_start_services "$_optware_checked_path" "$_optware_checked_root" ;;
+		stop) optware_lifecycle_stop_services "$_optware_checked_path" "$_optware_checked_root" ;;
 		*) return 2 ;;
 	esac
 }

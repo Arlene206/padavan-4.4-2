@@ -15,6 +15,7 @@ RC_HEADER = ROOT / "trunk/user/rc/src/rc.h"
 OPTWARE_POLICY = ROOT / "trunk/user/rc/src/storage_optware_start_policy.h"
 OPTWARE_POLICY_TEST = ROOT / "trunk/user/rc/src/tests/storage_optware_start_policy.c"
 HELPER = ROOT / "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
+BUSYBOX_CONFIG = ROOT / "trunk/configs/boards/busybox.config"
 DEV_INIT = ROOT / "trunk/user/scripts/files/sbin/dev_init.sh"
 DEV_INIT_CHECK = ROOT / "scripts/check_dev_init_boot.py"
 LOCK_TEST = ROOT / "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
@@ -34,6 +35,7 @@ def require(condition: bool, message: str) -> None:
 
 
 helper = HELPER.read_text()
+busybox_config = BUSYBOX_CONFIG.read_text()
 rc_common = RC_COMMON.read_text()
 rc_storage = RC_STORAGE.read_text()
 rc_services = RC_SERVICES.read_text()
@@ -59,6 +61,33 @@ require("if [ -d /opt/etc/init.d ]" not in stop_caller and
         '[ ! -r "$_optware_checked_path" ]' in checked_runner and
         '[ ! -x "$_optware_checked_path" ]' in checked_runner,
         "Optware teardown must revalidate and require an accessible init.d directory before stop hooks")
+
+resolver_start = helper.index("optware_lifecycle_resolve_service_hook()")
+resolver_end = helper.index(chr(10) + "}", resolver_start)
+resolver_body = helper[resolver_start:resolver_end]
+run_service_start = helper.index("optware_lifecycle_run_service()")
+run_service_end = helper.index(chr(10) + "}", run_service_start)
+run_service_body = helper[run_service_start:run_service_end]
+start_services_start = helper.index("optware_lifecycle_start_services()")
+start_services_end = helper.index(chr(10) + "}", start_services_start)
+start_services_body = helper[start_services_start:start_services_end]
+stop_services_start = helper.index("optware_lifecycle_stop_services()")
+stop_services_end = helper.index(chr(10) + "}", stop_services_start)
+stop_services_body = helper[stop_services_start:stop_services_end]
+require("readlink -f -n" in resolver_body and
+        'case "$_optware_hook_resolved" in' in resolver_body and
+        '"$_optware_hook_root"/*)' in resolver_body and
+        'optware_lifecycle_resolved_service_hook=$_optware_hook_resolved' in resolver_body and
+        'optware_lifecycle_resolve_service_hook "$_optware_service_root" "$1"' in run_service_body and
+        '"$_optware_service_exec" "$2"' in run_service_body and
+        'optware_lifecycle_run_service "$_optware_service" start "$_optware_service_root"' in start_services_body and
+        'optware_lifecycle_run_service "$_optware_rollback_service" stop "$_optware_service_root"' in start_services_body and
+        'optware_lifecycle_run_service "$_optware_service" stop "$_optware_service_root"' in stop_services_body and
+        'start) optware_lifecycle_start_services "$_optware_checked_path" "$_optware_checked_root" ;;' in checked_runner and
+        'stop) optware_lifecycle_stop_services "$_optware_checked_path" "$_optware_checked_root" ;;' in checked_runner and
+        "CONFIG_FEATURE_READLINK_FOLLOW=y" in busybox_config and
+        "Optware service hooks accept in-tree symlinks and reject external targets: PASS" in start_test,
+        "Optware service hooks must resolve symlinks inside the mounted tree and reject external targets")
 aria2_service = (ROOT / "trunk/user/optware/K95aria2").read_text()
 transmission_service = (ROOT / "trunk/user/optware/K95transmission").read_text()
 aria_controller = (ROOT / "trunk/user/aria2/aria.sh").read_text()
