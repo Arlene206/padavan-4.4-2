@@ -5528,7 +5528,8 @@ wait_wifi_watchdog_update(const char *radio_name)
 	logmessage(LOGNAME,
 		   "watchdog Wi-Fi notification settling wait failed for %s (status=%d)",
 		   radio_name, status);
-	return -1;
+	rc_service_lifecycle_restore_errno(status);
+	return -status;
 }
 
 int

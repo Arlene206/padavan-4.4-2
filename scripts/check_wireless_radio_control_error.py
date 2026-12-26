@@ -100,6 +100,27 @@ def main() -> None:
         require("return-EIO;" not in branch,
                 f"{signature}: must not collapse a backend error to generic EIO")
 
+    # The watchdog-notification settling wait is consumed by the manual
+    # radio/guest state-change APIs. Preserve the wait's exact errno in both
+    # the negative RC return value and errno after logging.
+    wait_update = compact(function_body(
+        source, "wait_wifi_watchdog_update(const char *radio_name)"
+    ))
+    wait_error = "status=errno>0?errno:EIO;"
+    wait_log = wait_update.index(
+        'logmessage(LOGNAME,"watchdogWi-Finotificationsettlingwaitfailed'
+    )
+    wait_restore = wait_update.index(
+        "rc_service_lifecycle_restore_errno(status);", wait_log
+    )
+    wait_return = wait_update.index("return-status;", wait_restore)
+    require(
+        wait_update.index(wait_error) < wait_log < wait_restore < wait_return,
+        "watchdog notification settling wait must preserve its exact errno after logging",
+    )
+    require("return-1;" not in wait_update,
+            "watchdog notification settling wait must not collapse errno to generic -1")
+
     require("wireless_radio_normalize_error" in policy,
             "missing positive-errno to negative-RC status normalizer")
     for regression in (
