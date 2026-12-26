@@ -1,3 +1,12 @@
+## 2026-12-26 — WireGuard IPv4 full-tunnel and policy-rule ownership
+
+- Current `main` HEAD: `45544a0471877082d2048a13b6227945fedfad24`.
+- Added managed IPv4 full-tunnel policy routing for the custom WireGuard launcher: choose a free fwmark/table and rule-priority pair; route unmarked IPv4 traffic through `wg0`; allow marked endpoint UDP traffic to keep using the physical default route.
+- Added conservative teardown: refuse to delete rules whose priority has been reused by unrelated policy; preserve the interface and NAT state when route cleanup fails.
+- Added stateful lifecycle regressions for route installation, idempotent start, table collision, foreign rule conflict, teardown retry, and rollback.
+- Follow-up work includes validating the exact-head WireGuard/Process Actions and XY-C1 TRX build. No router hardware validation was performed.
+- Exact-head Actions: 51948601167 WireGuard lifecycle and key staging regression=completed/success; 51948601108 Process lifecycle inventory - 45544a0471877082d2048a13b6227945fedfad24=completed/success; 51948601164 Process inventory and lifecycle fail-closed regression=completed/success.
+
 ## 2026-12-26 — Propagate and normalize RC syslog timezone startup status
 
 - Production change `02eaed6dca187bf120e79d861e40718a8efb8d1f`: `start_syslogd_unlocked()` now captures `setenv_tz()`, preserves the first remote-destination/timezone configuration error, still launches local syslog, and returns the configuration status after its RUNNING postcondition. Added a policy regression and source contract.
