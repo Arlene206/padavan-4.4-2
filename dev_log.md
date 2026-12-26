@@ -1,3 +1,13 @@
+## 2026-12-26 21:36 CST (UTC+8) — Isolate WireGuard packet-rule deletion fault injections
+
+- Base main SHA: `f1dfdcc71eb77585e3c615bcf2a1534c9e93beb9`; test-path rewrite fix `f1dfdcc71eb77585e3c615bcf2a1534c9e93beb9`.
+- Exact-head WireGuard run #51951404213 passed POSIX syntax and the successful-start checks, confirming the temporary src_valid_mark path was redirected and set to 1. It then failed at packet-rule deletion fault injection (expected 61, got 1).
+- The event log shows a foreign policy-rule collision during route teardown; prior foreign-rule test records may be mixed into later diagnostics. This test-only update explicitly asserts the foreign fixture file has been removed, clears the event file before each injected failure, and logs selected iptables delete-injection environment values to verify SAVE/RAW statuses reach the stub.
+- Check the next exact-head log for the iptables delete injection diagnostics and either fix the actual rule-kind/environment issue or, if the foreign-fixture assertion fails, repair test-state sequencing. No production source change is justified until the test pinpoints the cause.
+- AI docs on parent f1dfdcc71eb77585e3c615bcf2a1534c9e93beb9 and XY-C1 on parent e2a9321f2ebfaffcb5ab5628b4c65afd53d3a43f were pending at last observation. No local tests or firmware L3/L4 claimed.
+
+---
+
 ## 2026-12-26 21:31 CST (UTC+8) — Make WireGuard src_valid_mark test redirection explicit
 
 - Base main SHA: `e2a9321f2ebfaffcb5ab5628b4c65afd53d3a43f`; workflow self-path duplicate was removed in `e2a9321f2ebfaffcb5ab5628b4c65afd53d3a43f`.

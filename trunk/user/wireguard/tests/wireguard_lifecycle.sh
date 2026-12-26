@@ -279,6 +279,7 @@ case " $* " in
 			SAVE) status=${WG_TEST_IPTABLES_SAVE_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
 			RESTORE) status=${WG_TEST_IPTABLES_RESTORE_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
 		esac
+		printf 'iptables delete injection: kind=%s save=%s raw=%s restore=%s selected=%s\n' "$rule_kind" "${WG_TEST_IPTABLES_SAVE_DEL_STATUS-unset}" "${WG_TEST_IPTABLES_RAW_DEL_STATUS-unset}" "${WG_TEST_IPTABLES_RESTORE_DEL_STATUS-unset}" "$status" >> "$WG_TEST_EVENTS"
 		[ "$status" -eq 0 ] || exit "$status"
 		[ "$count" -gt 0 ] || exit 1
 		count=$((count - 1))
@@ -494,12 +495,15 @@ rm -f "$WG_TEST_FOREIGN_RULE"
 
 # Packet-mark rule deletion is transactional: if a later rule cannot be
 # removed, earlier rules are restored and the active tunnel remains intact.
+[ ! -e "$WG_TEST_FOREIGN_RULE" ] || fail "foreign-rule fixture survived its dedicated conflict test"
+: > "$WG_TEST_EVENTS"
 if WG_TEST_IPTABLES_SAVE_DEL_STATUS=61 /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 61 "$status"
 [ -f "$WG_TEST_INTERFACE" ] || fail "packet-mark cleanup failure removed wg0"
 [ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "packet-mark cleanup failure cleared fwmark"
 assert_packet_mark_rules
 
+: > "$WG_TEST_EVENTS"
 if WG_TEST_IPTABLES_RAW_DEL_STATUS=62 /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 62 "$status"
 [ -f "$WG_TEST_INTERFACE" ] || fail "source-guard cleanup failure removed wg0"
