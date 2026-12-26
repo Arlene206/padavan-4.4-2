@@ -172,6 +172,10 @@ frp_run_script()
 		partial)
 			[ "$frpc_enable" != "1" ] || add_process 301 frpc /tmp/frp/myfrpc.ini
 			;;
+		partial-fail)
+			[ "$frpc_enable" != "1" ] || add_process 301 frpc /tmp/frp/myfrpc.ini
+			return 23
+			;;
 		*) return 2 ;;
 	esac
 	return 0
@@ -305,6 +309,27 @@ SLEEP_CALLS=0
 frp_start || fail "delayed daemons did not satisfy readiness"
 [ "$SLEEP_CALLS" -eq 2 ] || fail "readiness did not tolerate delayed PID publication"
 [ "$WATCHDOG_ADDS" -eq 1 ] || fail "watchdog was not added after delayed readiness"
+
+# The launcher can start one role and then fail while starting the other.
+# Roll back any process it created, preserve its original exit status, and
+# never enter readiness polling or publish the watchdog.
+clear_processes
+TEST_LAUNCH_MODE=partial-fail
+frpc_enable=1
+frps_enable=1
+LAUNCH_CALLS=0
+WATCHDOG_ADDS=0
+SLEEP_CALLS=0
+if frp_start; then
+	fail "partially failed launch was incorrectly reported as successful"
+else
+	launch_status=$?
+fi
+[ "$launch_status" -eq 23 ] || fail "partial launch failure status changed to $launch_status"
+frp_service_running frpc && fail "partial launch failure left frpc running"
+[ "$SLEEP_CALLS" -eq 0 ] || fail "partial launch failure entered readiness polling"
+[ "$WATCHDOG_ADDS" -eq 0 ] || fail "watchdog was published after partial launch failure"
+echo "FRP launcher failure rolls back partially started roles and preserves exit status: PASS"
 
 # Partial startup times out, stops the surviving daemon and never publishes watchdog.
 clear_processes

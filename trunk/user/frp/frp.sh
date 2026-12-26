@@ -535,9 +535,13 @@ frp_start ()
 		logger -t "frp" "旧FRP进程未能安全停止，拒绝启动替代实例。"
 		return 1
 	fi
-	if ! frp_run_script; then
-		logger -t "frp" "FRP启动脚本执行失败，保留现有crontab。"
-		return 1
+	if frp_run_script; then
+		:
+	else
+		frp_launch_status=$?
+		logger -t "frp" "FRP启动脚本执行失败(status=$frp_launch_status)，保留现有crontab。"
+		frp_stop_daemons || logger -t "frp" "启动脚本失败后的FRP残留进程清理未完成。"
+		return "$frp_launch_status"
 	fi
 	if ! frp_wait_started; then
 		logger -t "frp" "FRP守护进程未在有界时间内就绪，拒绝报告启动成功。"

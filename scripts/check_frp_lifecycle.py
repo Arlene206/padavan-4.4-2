@@ -172,6 +172,14 @@ require(disabled_guard in start and
 require(start.index("frp_stop_daemons") < start.index("frp_run_script") <
         start.index("frp_wait_started") < start.index("frp_manage_watchdog_cron add"),
         "FRP start must stop owned daemons, launch, verify bounded readiness, then publish watchdog")
+launch_failure = start[start.index("if frp_run_script; then"):start.index("if ! frp_wait_started; then")]
+require('frp_launch_status=$?' in launch_failure and
+        'frp_stop_daemons || logger' in launch_failure and
+        'return "$frp_launch_status"' in launch_failure,
+        "FRP launcher failure must roll back partially started roles and preserve the launcher status")
+require("FRP launcher failure rolls back partially started roles and preserves exit status: PASS" in
+        (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text(),
+        "FRP lifecycle regression must cover partial launcher failure cleanup")
 require("FRP_START_WAIT_ATTEMPTS=5" in source and
         "frp_service_running frpc" in function_body(source, "frp_wait_started()") and
         "frp_service_running frps" in function_body(source, "frp_wait_started()"),
