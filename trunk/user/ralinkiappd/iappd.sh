@@ -550,13 +550,13 @@ rollback_start_failure() {
  restart() { stop; rc=$?; [ "$rc" -eq 0 ] || return "$rc"; start; }
 test_running() { process_state; rc=$?; [ "$rc" -ne 1 ] && return "$rc"; log_iapp "daemon is not running"; return 1; }
 
-# Serialize all mutating daemon/firewall transactions. mkdir is atomic on
-# the shared /var/run filesystem. The owner PID is used only to reject active
-# owners and verify release; stale-looking locks fail closed and are never
-# automatically reclaimed because PID checks and directory removal are not atomic.
+# Serialize mutating daemon/firewall transactions under a root-owned private
+# child of sticky /var/lock. PID1 provisions this directory before mdev coldplug;
+# unlike non-sticky world-writable /var/run, unprivileged users cannot replace
+# the lock directory entry. Stale-looking locks fail closed and are never reclaimed.
 iappd_lifecycle_lock_acquire() {
   local lock_owner lock_uid lock_dir_info lock_file_info
-  iappd_lifecycle_lock_path=${IAPPD_LIFECYCLE_LOCK_DIR:-/var/run/ralinkiappd.lifecycle.lock}
+  iappd_lifecycle_lock_path=${IAPPD_LIFECYCLE_LOCK_DIR:-/var/lock/ralinkiappd/lifecycle.lock}
   iappd_lifecycle_lock_owned=0
 
   if (umask 077; mkdir "$iappd_lifecycle_lock_path") 2>/dev/null; then

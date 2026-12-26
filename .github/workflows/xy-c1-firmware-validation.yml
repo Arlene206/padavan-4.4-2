@@ -924,6 +924,7 @@ on:
       - "trunk/user/rc/src/tests/tun_device_node_policy.c"
       - ".github/workflows/init-mdev-security.yml"
       - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/scripts/files/usr/bin/ap_script_migrate.sh"
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptcrdr.c"
@@ -1414,6 +1415,11 @@ jobs:
           set -eu
           sh -n trunk/user/ralinkiappd/iappd.sh
           sh trunk/user/ralinkiappd/tests/iappd_lifecycle.sh
+      - name: Verify PID1 reserves the private IAPP lock namespace
+        run: |
+          set -eu
+          sh -n trunk/user/scripts/files/sbin/dev_init.sh
+          sh trunk/user/scripts/tests/dev_init_boot_policy.sh
       - name: Compile and run NVRAM NULL set-value rejection regression
         run: |
           set -eu

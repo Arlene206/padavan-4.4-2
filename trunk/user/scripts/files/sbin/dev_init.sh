@@ -276,6 +276,8 @@ required_dir 777 /var/run || exit 1
 # file_lock() stores privileged storage-operation locks under /var/lock.
 # Sticky ownership prevents unrelated users from unlinking a held lock inode.
 required_dir 1777 /var/lock || exit 1
+# Reserve a root-owned private namespace for the IAPP lifecycle transaction lock.
+required_dir 700 /var/lock/ralinkiappd || exit 1
 
 required_dir 755 /dev/pts || exit 1
 required_mount -t devpts devpts /dev/pts || exit 1

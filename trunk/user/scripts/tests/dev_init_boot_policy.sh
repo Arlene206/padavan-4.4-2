@@ -119,6 +119,10 @@ required_dir 1777 /var/lock
 [ "$mkdir_calls" -eq 5 ] && [ "$chmod_calls" -eq 3 ] || exit 17
 [ "$mkdir_last_args" = "-p /var/lock" ] || exit 18
 [ "$chmod_last_args" = "1777 /var/lock" ] || exit 19
+required_dir 700 /var/lock/ralinkiappd
+[ "$mkdir_calls" -eq 6 ] && [ "$chmod_calls" -eq 4 ] || exit 45
+[ "$mkdir_last_args" = "-p /var/lock/ralinkiappd" ] || exit 46
+[ "$chmod_last_args" = "700 /var/lock/ralinkiappd" ] || exit 47
 
 # Lock creation is exclusive, private and umask-preserving. Existing files
 # and symlinks are rejected rather than truncated or followed.

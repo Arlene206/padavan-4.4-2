@@ -12,6 +12,8 @@ DEADLINE_TEST = ROOT / "trunk/user/ralinkiappd/tests/iapp_select_fd_policy.c"
 EVENT_LOG_POLL_POLICY = ROOT / "trunk/user/ralinkiappd/src/iapp_event_log_poll_policy.h"
 IAPPD_SCRIPT = ROOT / "trunk/user/ralinkiappd/iappd.sh"
 IAPPD_LIFECYCLE_TEST = ROOT / "trunk/user/ralinkiappd/tests/iappd_lifecycle.sh"
+DEV_INIT_SCRIPT = ROOT / "trunk/user/scripts/files/sbin/dev_init.sh"
+DEV_INIT_BOOT_TEST = ROOT / "trunk/user/scripts/tests/dev_init_boot_policy.sh"
 
 
 def extract_function(source: str, name: str) -> str:
@@ -78,6 +80,8 @@ def main() -> None:
     policy = POLICY.read_text(encoding="utf-8")
     iappd_script = IAPPD_SCRIPT.read_text(encoding="utf-8")
     iappd_lifecycle_test = IAPPD_LIFECYCLE_TEST.read_text(encoding="utf-8")
+    dev_init = DEV_INIT_SCRIPT.read_text(encoding="utf-8")
+    dev_init_boot_test = DEV_INIT_BOOT_TEST.read_text(encoding="utf-8")
     require('#include "iapp_select_fd_policy.h"' in source,
             "Linux event loop must include the checked select descriptor policy")
     require("fd >= FD_SETSIZE" in policy,
@@ -96,6 +100,18 @@ def main() -> None:
             "insecure-owner-iappd-lock" in iappd_lifecycle_test and
             "pid-link" in iappd_lifecycle_test,
             "IAPP lifecycle regression must enforce a private lock under PID 1 umask")
+    require("iappd_lifecycle_lock_path=${IAPPD_LIFECYCLE_LOCK_DIR:-/var/lock/ralinkiappd/lifecycle.lock}" in iappd_script,
+            "IAPP lifecycle lock must live below the protected /var/lock namespace")
+    sticky_lock_parent = "required_dir 1777 /var/lock || exit 1"
+    private_iapp_lock_dir = "required_dir 700 /var/lock/ralinkiappd || exit 1"
+    coldplug_start = "mdev -s || exit 1"
+    require(sticky_lock_parent in dev_init and private_iapp_lock_dir in dev_init and
+            dev_init.index(sticky_lock_parent) < dev_init.index(private_iapp_lock_dir) < dev_init.index(coldplug_start),
+            "PID1 must provision the private IAPP lock directory under sticky /var/lock before mdev coldplug")
+    require("required_dir 700 /var/lock/ralinkiappd" in dev_init_boot_test and
+            '"-p /var/lock/ralinkiappd"' in dev_init_boot_test and
+            '"700 /var/lock/ralinkiappd"' in dev_init_boot_test,
+            "dev_init boot regression must cover private IAPP lock namespace provisioning")
 
     body = extract_function(source, "IAPP_RcvHandler")
     loop_start = body.find("while(1)")

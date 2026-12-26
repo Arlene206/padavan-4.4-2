@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/iappd-lifecycle.yml"
       - "trunk/user/ralinkiappd/iappd.sh"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/ralinkiappd/src/rtmpiapp.c"
       - "trunk/user/ralinkiappd/src/mt_iapp_util.c"
       - "trunk/user/ralinkiappd/src/rt_config.h"
@@ -30,6 +32,8 @@ on:
     paths:
       - ".github/workflows/iappd-lifecycle.yml"
       - "trunk/user/ralinkiappd/iappd.sh"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/ralinkiappd/src/rtmpiapp.c"
       - "trunk/user/ralinkiappd/src/mt_iapp_util.c"
       - "trunk/user/ralinkiappd/src/rt_config.h"
@@ -61,6 +65,10 @@ jobs:
         run: sh -n trunk/user/ralinkiappd/iappd.sh
       - name: Run Ralink IAPP daemon lifecycle regression
         run: sh trunk/user/ralinkiappd/tests/iappd_lifecycle.sh
+      - name: Verify PID1 reserves the private IAPP lock namespace
+        run: |
+          sh -n trunk/user/scripts/files/sbin/dev_init.sh
+          sh trunk/user/scripts/tests/dev_init_boot_policy.sh
       - name: Test Ralink IAPP header dependency rebuilds
         run: sh trunk/user/ralinkiappd/tests/iappd_make_dependencies.sh
       - name: Run select descriptor boundary regression

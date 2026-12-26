@@ -1,3 +1,11 @@
+## 2026-12-26 — Protect IAPP lifecycle lock from parent-directory replacement
+
+- Parent main SHA: `53a950dabcfcfe8a26daf97f65535e7eb97cee2d`. Previous IAPP hardening created/validated a mode-0700 lock directory and mode-0600 owner file, but its parent `/var/run` is explicitly mode 0777 without sticky bit (`dev_init.sh: required_dir 777 /var/run`). Unprivileged users can unlink/replace the lock directory entry through that parent; child metadata checks do not protect the parent entry.
+- Changed default to `/var/lock/ralinkiappd/lifecycle.lock`. PID1 provisions sticky `/var/lock` mode 1777 and a root-owned private child `/var/lock/ralinkiappd` mode 0700 before `mdev -s` coldplug starts unprivileged workers.
+- Extended `dev_init_boot_policy.sh` to assert the private directory creation and exact mode; extended `check_iappd_select_fd.py` to enforce the new runtime path and ensure provisioning order precedes coldplug.
+- Added `dev_init.sh` and its boot regression to both dedicated IAPP path filters, and added the boot regression step to the IAPP workflow. XY-C1 workflow now also watches and runs the boot regression so the production source change triggers current-SHA build/TRX/artifact verification.
+- Local tests were NOT run in this connector-only session. Exact-head Actions are pending at commit creation. Previous L3 is verified on SHA `51fd4dc...` only; no new-SHA L3/L4 claim.
+
 ## 2026-12-26 — Match IAPP source checker to path-token text
 
 - Parent main SHA: `aa4896d80ef9fc0e8c450a87d810ea47a39bbc14`. Exact IAPP run `51870195706` on e4 descendant showed POSIX syntax PASS, all lifecycle shell cases PASS (including new existing-lock metadata cases), header dependency PASS and select policy tests PASS; the Python source checker failed at its final IAPP fixture contract.
