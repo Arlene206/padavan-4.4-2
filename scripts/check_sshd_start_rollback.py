@@ -111,12 +111,13 @@ assert "cannot release lifecycle lock" in finish
 config_start = body(services, "start_sshd_unlocked(void)")
 config_reader = body(services, "sshd_enabled_mode_read(int *sshd_mode)")
 config_start_compact = "".join(config_start.split())
+config_reader_compact = "".join(config_reader.split())
 finish_compact = "".join(finish.split())
 assert "config_status=sshd_enabled_mode_read(&sshd_mode);" in config_start_compact
 assert "if(config_status!=0)returnconfig_status;" in config_start_compact
 assert "return-1;" not in config_start_compact
-assert "errno=status;" in config_reader
-assert "returnstatus;" in config_reader
+assert "errno=status;" in config_reader_compact
+assert "returnstatus;" in config_reader_compact
 assert "intsaved_errno=status>0?status:errno;" in finish_compact
 assert "errno=saved_errno;" in finish_compact
 assert "returnstatus;" in finish_compact
