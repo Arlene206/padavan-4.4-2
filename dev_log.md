@@ -1,3 +1,12 @@
+## 2026-12-26 — Align Optware source contract with resolved hook execution
+
+- Exact Process fail-closed run #51957692217 on `685e6c83239d5fcaa431a1911aeed846901f86b7` reached and passed the Optware shell regressions, including the new in-tree/external hook-symlink case, then failed in `scripts/check_optware_lifecycle_lock.py` with `missing explicit service fd-handoff rule: sed -n '2p' "$1"`.
+- The checker still expected the pre-resolver runner to inspect/execute the original `$1`. The corrected runner first canonicalizes an in-tree symlink into `$_optware_service_exec`, then inspects the second-line lock marker on that resolved executable and closes fd 9 for ordinary hooks. Updated the contract to assert this ordering and resolved-path use instead of the obsolete argument spelling.
+- Exact-head Storage Hotplug #51957692264 was still running its firmware BusyBox ash lifecycle suite at the last poll; its earlier shell syntax, startup, teardown and symlink-hook tests passed. XY-C1 #51957297681 on production source SHA `1d6284b4ec49b6f6e4baca50ff827d53884c995e` was still building; no L3 result is claimed.
+- Base `main` SHA: `685e6c83239d5fcaa431a1911aeed846901f86b7`. This is a checker/test-contract correction only. New Process and Storage Actions must validate the corrected tree. No local test execution, firmware L3, or router L4 is claimed.
+
+---
+
 ## 2026-12-26 — Remove duplicate terminator in Optware startup fixture
 
 - Follow-up inspection after reordering the hook-symlink test found the original missing-directory guard's closing `fi` was retained twice. Removed the duplicate terminator; the complete missing-directory guard now precedes the symlink test as a balanced block.

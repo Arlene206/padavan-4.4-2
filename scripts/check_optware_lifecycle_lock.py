@@ -504,11 +504,15 @@ require('_optware_lifecycle_lock_validate "$1"' in inherited_policy and
         '[ "$optware_lock_fd_identity" = "$optware_lock_path_identity" ]' in inherited_policy,
         "inherited fd 9 must match the validated Optware lock inode")
 for token in (
-    'sed -n \'2p\' "$1"',
+    "sed -n '2p' \"$_optware_service_exec\"",
     '# OPTWARE_LIFECYCLE_LOCK_FD=9',
-    '"$1" "$2" 9>&-',
+    '"$_optware_service_exec" "$2" 9>&-',
 ):
-    require(token in helper, "missing explicit service fd-handoff rule: " + token)
+    require(token in run_service_body,
+            "missing resolved-path service fd-handoff rule: " + token)
+require(run_service_body.index("optware_lifecycle_resolve_service_hook") <
+        run_service_body.index("sed -n '2p'"),
+        "service-hook symlinks must be resolved before marker inspection")
 daemon_entry_start = helper.index("optware_lifecycle_lock_enter_daemon_service()")
 daemon_entry_end = helper.index("\n}", daemon_entry_start)
 daemon_entry = helper[daemon_entry_start:daemon_entry_end]

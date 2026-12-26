@@ -1,75 +1,49 @@
 # Cross-session execution mandate
 
-Continue on live `main` as the same autonomous developer. Recover repository state once, then implement concrete defects. Each logical task is one atomic main commit: create all required blobs, one complete Git tree and one commit, then update `main` with `expected_sha` and `force=false`. Pending Actions do not block independent work. Never force-push, mutate the frozen backup, create development branches or PRs, publish partial multi-file changes, or claim unobserved results.
+Continue as the same autonomous maintainer on live `main`. Recover repository state once per conversation, then implement concrete defects. Each logical task is one atomic main commit: create all blobs, one complete Git tree and one commit, then update `main` with `force=false` and `expected_sha`. Never force-push, create development branches or PRs, publish partial multi-file changes, modify the frozen backup, or claim unobserved results.
 
-## Current repository state
+## Repository invariants
 
-- Repository: `Arlene206/padavan-4.4-2`; authorized development branch: `main`.
-- Current `main` HEAD at the previous checkpoint: `639a211686258dcda136f854ac3f604c687ef10a`; it has since advanced through docs checkpoint `4e2a1de4ce2fe1e851d608e2a7eb33d1fe554f8f`, Optware revoke-worker cleanup `3393cca549a53b28982dad4bbbbe0a55adcdd4b9`, and its syntax correction `bbcb2ce0439eee05f87eb8007a6da9c78b325f93`. The WireGuard connmark ownership fix is commit `639a211686258dcda136f854ac3f604c687ef10a`, parent `f191082e506b88de4b5911af5691c123e22ae6f3`.
-- That commit updates `trunk/user/wireguard/wireguard.sh`, `trunk/user/wireguard/tests/wireguard_lifecycle.sh`, and the top validation record in `dev_log.md`.
-- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, recreate, delete, rename or develop from it.
-- Other legacy `work/*` refs exist; do not use them. All code, tests, commits and validation remain on `main` only.
-- PR #1 is CLOSED and unmerged with a stale head; its AliDDNS work is already represented on main.
+- Repository: `Arlene206/padavan-4.4-2`; development ref: `main` only.
+- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, recreate, rename, delete or develop from it.
+- Legacy `work/*` refs are not workspaces. Closed PR #1 remains closed/unmerged; its valid AliDDNS work is already on main.
+- Re-fetch live main immediately before each commit/ref update. Pending Actions do not block independent work.
+- Work loop: source/test change, focused regression, atomic commit, inspect Actions attached to exact SHA, diagnose genuine failures. Keep L3 (target firmware build, TRX verification and artifact) separate from L4 (physical router).
 
-## Active task
+## Active implementation — confined Optware service-hook execution
 
-The custom launcher `trunk/user/wireguard/wireguard.sh` owns IPv4 policy routing and UDP packet/conntrack marks. A cross-subsystem ownership bug was found: its PREROUTING `CONNMARK --restore-mark` rule had no connmark selector, so teardown/rollback could delete a generic rule installed earlier by another routing consumer.
+The safety change prevents a root-run service hook under mounted `/opt/etc/init.d` from following a leaf symlink to a host file outside `/opt`. In-tree package symlinks remain allowed. The helper resolves the full target using `readlink -f -n`, checks the canonical path is beneath the mounted root, then executes the resolved file. Start, stop and rollback share this root-aware path. Relevant files:
+- `trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh`
+- `trunk/user/scripts/tests/optware_lifecycle_startup.sh`
+- `scripts/check_optware_lifecycle_lock.py`
+- callers `trunk/user/optware/opt-mount.sh`, `opt-start.sh`, `opt-umount.sh`, `opt-revoke.sh`
 
-Commit `639a211686258dcda136f854ac3f604c687ef10a` scopes the WireGuard restore rule to the reserved tunnel fwmark in every mutation path:
-- Setup `-C` and `-A` use `-m connmark --mark "$wg_packet_mark_value"`.
-- Setup rollback deletes only the rule scoped to `"$wg_packet_mark_remove_mark"`.
-- Teardown checks and deletes only the rule scoped to `"$wg_packet_mark_value"`.
-- The lifecycle fixture seeds a pre-existing unscoped generic UDP restore rule, distinguishes it from the WireGuard-scoped rule, and asserts teardown removes only the latter.
+History and exact defects found:
+- `91a95fedef18601f0785d6d48154a62622b60d5e`: initial resolver insertion was malformed; do not treat as verified.
+- `1d6284b4ec49b6f6e4baca50ff827d53884c995e`: made the resolver a standalone function before the runner and corrected the checker’s function-signature newline.
+- `ea36d2c4f2ed08a2ff4bd37a57f4f8f1fa8f4b43`: checker-only newline correction.
+- `1d897f873f98b6876a7561a66537b5ce69fc967b` and `685e6c83239d5fcaa431a1911aeed846901f86b7`: repaired startup test placement and removed an extra `fi`. The exact shell startup test now runs the missing-directory guard separately from the symlink regression.
 
-Do not repeat this completed fix or undo the shared-rule preservation behavior. The separate `trunk/user/wg-quick/src/wg-quick.sh` launcher is not the target of this change.
+The current checker correction based on `685e6c83239d5fcaa431a1911aeed846901f86b7` updates the old fd-handoff assertion: the runner must resolve the in-tree hook before reading its marker, inspect the marker from `$_optware_service_exec`, and execute non-managed hooks with fd 9 closed through that same resolved path. This updates validation only; it does not change product behavior.
 
-## Verification boundary
+## Exact-SHA validation boundary
 
-All listed runs below have `head_sha=639a211686258dcda136f854ac3f604c687ef10a`:
-- WireGuard lifecycle and key staging regression #51953453807 — SUCCESS.
-- WireGuard private configuration staging security #51953453788 — SUCCESS.
-- Process lifecycle inventory #51953453868 — SUCCESS.
-- Process inventory and lifecycle fail-closed regression #51953453846 — SUCCESS.
-- AI handoff documentation contract #51953453881 — SUCCESS.
-- MiniUPnP SSDP M-SEARCH header bounds #51953453785, NFQUEUE SSDP packet framing #51953453845, options parser #51953453799, network/lease text input #51953453820, UDP datagram receive framing #51953453792 and select descriptor bounds #51953453798 — SUCCESS.
-- 802.1x event-loop/descriptor/RADIUS safety #51953453763 — SUCCESS.
-- XY-C1 Firmware Validation #51953453818 — IN_PROGRESS at the last poll. Its `Build XY-C1` step was in progress; TRX verification and artifact upload were pending. Re-fetch this run; do not infer a build result from the workflow still running.
+On `685e6c83239d5fcaa431a1911aeed846901f86b7`:
+- Process inventory fail-closed #51957692217 — FAIL in the final Optware source-contract checker after the lifecycle shell tests passed. The cause was an obsolete assertion expecting `sed -n '2p' "$1"`; the resolver intentionally inspects the canonical executable path.
+- Storage Hotplug #51957692264 — IN_PROGRESS at last poll, running firmware BusyBox 1.24.2 ash lifecycle tests. Earlier syntax checks and host Optware startup/teardown/symlink-hook regressions passed.
+- Process inventory (non-umbrella) #51957692250 — SUCCESS.
+- AI handoff #51957692255, HTTPD #51957692236, 802.1x #51957692235, MiniUPnP UDP #51957692210, M-SEARCH #51957692197, NFQUEUE #51957692258, options #51957692229, network/lease #51957692290 and select #51957692254 — SUCCESS.
 
-No exact-head failure was observed in the completed runs above. No local checkout/toolchain was available, so no local shell syntax or lifecycle execution is claimed. Firmware L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS on the same exact production SHA. No firmware L3 or physical-router L4 result is claimed for `639a211686258dcda136f854ac3f604c687ef10a`.
+XY-C1 #51957297681 is tied to product source SHA `1d6284b4ec49b6f6e4baca50ff827d53884c995e` and was still at Build XY-C1 when last polled; TRX verification and artifact upload had not completed. It is not evidence of L3 yet. The latest checker/test change requires new exact-head Actions.
 
-## Current implementation checkpoint
+No local checkout/toolchain was available; no local shell run is claimed. No firmware L3 or physical-router L4 is claimed.
 
-The source fix and regression are committed together in `639a211686258dcda136f854ac3f604c687ef10a`; the ref update to `main` used `force=false` and `expected_sha=f191082e506b88de4b5911af5691c123e22ae6f3`. The exact-head WireGuard and private-key workflows passed. The new regression's ownership fixture is included in that same commit. CI, not an unrun local shell command, is the test evidence.
+## First action for next continuation
 
-The recent review of PID-1/process inventory, RC notification aggregation, firewall startup gating, wireless restart status and removable Optware revocation found no additional confirmed defect to commit. The repo priority queue remains authoritative: continue distinct caller-backed P1 RC/PID-1 startup-result propagation, service lifecycle/rollback, and network/wireless/router-state consistency work.
+1. Fetch live `main`; poll the exact-head Process fail-closed and Storage Hotplug runs for the resolved-path checker update. If either fails, inspect the first causal log and repair only that defect. Confirm the BusyBox ash tests exercise both in-tree positive and outside-root negative symlinks.
+2. Poll XY-C1 for its exact production source SHA. L3 requires Build, TRX verification and artifact upload to all pass on the same source SHA.
+3. After closing this Optware slice, resume a distinct P1 WAN/wireless/router-state consistency defect with a concrete caller-backed failure and focused regression. Do not repeat completed PID-file, procfs inventory, Optware ancestor-validation or hook-resolver audits. The roadmap priority queue remains authoritative: P0 exact-SHA CI; P1 RC/PID 1 startup-result propagation; P1 service lifecycle/rollback; P1 network/wireless/router-state consistency.
 
-## Exact first action for the next GPT
+## Handoff discipline
 
-1. Fetch live `main` and confirm it is `639a211686258dcda136f854ac3f604c687ef10a` or a fast-forward descendant. Poll XY-C1 run #51953453818, whose head must remain `639a211686258dcda136f854ac3f604c687ef10a`. If it fails, inspect the failing job log and fix the first reproducible cause in a separate atomic source/test commit. If it passes, verify Build, TRX and artifact upload all passed on this same SHA before recording L3.
-2. While that build is pending, continue an independent P1 source slice from `REFACTOR_ROADMAP.md` priority queue item 2: trace a still-unverified RC/PID-1 startup-to-service caller path and preserve first-error, checked-NVRAM and rollback status semantics. Avoid repeating completed process-inventory/PID-file audits; modify source and add a focused regression only when a distinct defect is reproduced.
-3. Then continue P1 service lifecycle/rollback and WAN/wireless/router-state consistency. Keep each task atomic and inspect Actions attached to its exact SHA.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session MUST compare live main, the source/test baseline, exact-head Actions, the validation boundary and the precise next task before ending. If these facts remain accurate, explicitly conclude the checkpoint with no file change and no commit. Update this file only when a resumable fact materially changes; never create a no-op commit solely to synchronize a SHA.
-
-## Before context exhaustion
-
-Finish the current safe atomic slice before handing off. Record exact commit SHA, test evidence and run IDs/head SHAs. Keep pending, failed and unverified checks explicit. Preserve the frozen backup and main-only development rule.
-
-
-## Active implementation — Optware service-hook path ancestry
-
-The next source slice hardens privileged Optware hook execution. Mount-time path checks alone did not protect later calls: `opt-revoke.sh` checked only the leaf `/opt/etc/init.d`, while `opt-umount.sh` relied on the original mount-time validation. A replaced `/opt/etc` symlink could redirect root-run stop hooks outside the mounted Optware tree.
-
-The source commit based on `bbcb2ce0439eee05f87eb8007a6da9c78b325f93` adds `optware_lifecycle_run_services_checked()`, which validates each existing component below the real `/opt` root and checks that the final directory remains readable/searchable before invoking hooks. All four relevant callers use it:
-- `trunk/user/optware/opt-mount.sh` — MTD startup.
-- `trunk/user/optware/opt-start.sh` — removable startup.
-- `trunk/user/optware/opt-umount.sh` — safe removal.
-- `trunk/user/optware/opt-revoke.sh` — firewall-revoke teardown.
-
-The BusyBox lifecycle regression places an executable start/stop hook behind a symlinked `etc` ancestor and asserts neither action executes it. The Storage Hotplug workflow source contract checks all callers. Exact-head Actions are pending until this source commit is pushed; no local shell or firmware result is claimed.
-
-## Next action
-
-Poll Storage Hotplug Stability and its BusyBox Optware lifecycle regression on the exact source commit SHA. Inspect failure logs and fix reproducible failures. On PASS, resume an independent P1 WAN/wireless/router-state caller-backed defect; do not repeat this path-ancestry fix or completed Optware/PID-file audits. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain untouched.
+Before ending, compare live main, source/test baseline, exact-head Actions, validation boundary and precise next task with this file. The checkpoint is mandatory; editing this file is conditional on a material change. Keep `dev_log.md` newest-first, and update `REFACTOR_ROADMAP.md` only when module status, evidence or priority materially changes. Never create a docs-only commit merely to synchronize a SHA.
