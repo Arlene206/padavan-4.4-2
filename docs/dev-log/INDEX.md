@@ -1,3 +1,9 @@
+## 2026-12-26 rolling-window rotation — part-084
+
+- [part-084.md](2026/12/part-084.md) — 101 complete records preserved verbatim in chronological order, from **2026-12-26 — Fix VPN server lifecycle checker NameError** through **2026-12-26 19:35 CST (UTC+8) — Propagate OpenVPN TAP bridge membership failures**; 142609 UTF-8 bytes; Git blob `8d52dcdb988174e2fd76eebf470c2d29867fded0`.
+- The pre-rotation root `dev_log.md` contained 121 dated records (source blob `090f4add7a2478906a57dbe8d6a8b9cd798c8e9a`). The oldest 101 complete records are archived without rewriting; the newest 20 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-084.md` | 101 | 2026-12-26 — Fix VPN server lifecycle checker NameError → 2026-12-26 19:35 CST (UTC+8) — Propagate OpenVPN TAP bridge membership failures | 142609 | `8d52dcdb988174e2fd76eebf470c2d29867fded0` |
 ## 2026-12-26 rolling-window rotation — part-083
 
 - [part-083.md](2026/12/part-083.md) — 106 complete records preserved chronologically, from **2026-12-25 development log — WAN6 consistency and wireless lifecycle** through **2026-12-26 — Exact-head OpenVPN preflight/rollback CI checkpoint**; 138247 UTF-8 bytes; Git blob `a2f9a71184da02a2a62a96cf1a0aca224cd388a6`.
