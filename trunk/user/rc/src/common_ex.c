@@ -1300,6 +1300,9 @@ static int rwfs_optware_control_fd = -1;
 static int rwfs_optware_start_pending = 0;
 static int rwfs_optware_revoke_pending = 0;
 static int rwfs_optware_revoke_restart_pending = 0;
+static int rwfs_optware_revoke_worker_active = 0;
+static int rwfs_optware_revoke_worker_result = STORAGE_OPTWARE_START_CHILD_NONE;
+static int rwfs_optware_revoke_retry_backoff = 0;
 static pid_t rwfs_optware_worker_pid = -1;
 static unsigned int rwfs_optware_retry_delay =
 	STORAGE_OPTWARE_RETRY_INITIAL_SECONDS;
@@ -1427,7 +1430,7 @@ rwfs_optware_start_result_read(void)
 }
 
 static int
-rwfs_optware_start_worker(void)
+rwfs_optware_start_worker(int revoke_mode)
 {
 	int pipe_fd[2] = { -1, -1 };
 	int control_pipe_fd[2] = { -1, -1 };
@@ -1446,9 +1449,13 @@ rwfs_optware_start_worker(void)
 	    rwfs_optware_worker_pid > 0)
 		return -1;
 
-	command_len = snprintf(command, sizeof(command),
-			       "/usr/bin/opt-mount.sh %s %s",
-			       rwfs_optware_device, MP_MTD_RWFS);
+	if (revoke_mode)
+		command_len = snprintf(command, sizeof(command), "%s",
+				       "/usr/bin/opt-revoke.sh");
+	else
+		command_len = snprintf(command, sizeof(command),
+				       "/usr/bin/opt-mount.sh %s %s",
+				       rwfs_optware_device, MP_MTD_RWFS);
 	if (command_len < 0 || command_len >= (int)sizeof(command)) {
 		logmessage(LOGNAME, "MTD Optware startup command is too long");
 		return -1;
@@ -1543,6 +1550,10 @@ child_wait_for_release:
 	rwfs_optware_result_fd = pipe_fd[0];
 	rwfs_optware_control_fd = control_pipe_fd[1];
 	rwfs_optware_worker_pid = child;
+	if (revoke_mode) {
+		rwfs_optware_revoke_worker_active = 1;
+		rwfs_optware_revoke_worker_result = STORAGE_OPTWARE_START_CHILD_RUNNING;
+	}
 
 	if (sigprocmask(SIG_SETMASK, &old_mask, NULL) != 0) {
 		saved_errno = errno > 0 ? errno : EIO;
@@ -1563,7 +1574,8 @@ child_wait_for_release:
 		return -1;
 	}
 	child_mask_blocked = 0;
-	logmessage(LOGNAME, "started MTD Optware startup worker (pid %d)", (int)child);
+	logmessage(LOGNAME, "started MTD Optware %s worker (pid %d)",
+		   revoke_mode ? "firewall-revocation" : "startup", (int)child);
 	return 0;
 
 failed:
@@ -1599,26 +1611,113 @@ failed:
  * Poll every five seconds, but exponentially back off actual relaunch attempts.
  */
 int
+int
 retry_rwfs_optware(void)
 {
 	int child_result, saved_errno, stop_status, start_status;
+	long now;
 
 	/*
-	 * Firewall revocation is handled before reading a stale startup result or
-	 * considering a replacement launch. The stop routine only signals the
-	 * owned private process group; arbitrary init.d stop hooks are never run.
+	 * Firewall revocation must run user-owned init.d stop hooks, not merely
+	 * terminate the worker that launched opt-mount.sh. PID 1 retires the old
+	 * startup worker, runs opt-revoke.sh in a fresh private worker, and only
+	 * clears revoke state after hook success and worker-group retirement.
 	 */
 	if (rwfs_optware_revoke_pending) {
+		if (!rwfs_optware_revoke_worker_active) {
+			if (rwfs_optware_worker_pid > 0 ||
+			    rwfs_optware_result_fd >= 0 ||
+			    rwfs_optware_control_fd >= 0) {
+				stop_status = stop_rwfs_optware();
+				if (stop_status != 0) {
+					logmessage(LOGNAME,
+						   "MTD Optware startup worker is not yet retired for firewall revocation (status=%d); refusing restart",
+						   stop_status);
+					rwfs_optware_schedule_retry();
+					rwfs_optware_schedule_result_poll();
+					return 1;
+				}
+				rwfs_optware_retry_at = 0;
+				rwfs_optware_retry_delay = STORAGE_OPTWARE_RETRY_INITIAL_SECONDS;
+				rwfs_optware_revoke_retry_backoff = 0;
+			} else if (rwfs_optware_revoke_retry_backoff) {
+				now = uptime();
+				if (now < rwfs_optware_retry_at) {
+					rwfs_optware_schedule_result_poll();
+					return 1;
+				}
+				rwfs_optware_retry_at = 0;
+				rwfs_optware_revoke_retry_backoff = 0;
+			} else {
+				/* The initial callback wakeup is not a retry backoff. */
+				rwfs_optware_retry_at = 0;
+				rwfs_optware_retry_delay = STORAGE_OPTWARE_RETRY_INITIAL_SECONDS;
+			}
+
+			start_status = rwfs_optware_start_worker(1);
+			if (start_status != 0) {
+				saved_errno = errno > 0 ? errno : EIO;
+				logmessage(LOGNAME,
+					   "cannot launch MTD Optware firewall-revocation worker (status=%d)",
+					   saved_errno);
+				/* A restore error may be reported after child publication. */
+				if (!rwfs_optware_revoke_worker_active) {
+					rwfs_optware_revoke_retry_backoff = 1;
+					rwfs_optware_schedule_retry();
+				}
+			}
+			rwfs_optware_schedule_result_poll();
+			return 1;
+		}
+
+		if (rwfs_optware_revoke_worker_result == STORAGE_OPTWARE_START_CHILD_RUNNING) {
+			child_result = rwfs_optware_start_result_read();
+			if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING) {
+				rwfs_optware_schedule_result_poll();
+				return 1;
+			}
+			if (child_result == STORAGE_OPTWARE_START_CHILD_UNKNOWN) {
+				saved_errno = errno > 0 ? errno : EIO;
+				logmessage(LOGNAME,
+					   "MTD Optware firewall-revocation result is unreadable; retaining worker identity (status=%d)",
+					   saved_errno);
+				rwfs_optware_schedule_retry();
+				rwfs_optware_schedule_result_poll();
+				errno = saved_errno;
+				return 1;
+			}
+			rwfs_optware_revoke_worker_result =
+				child_result == STORAGE_OPTWARE_START_CHILD_SUCCESS ?
+				STORAGE_OPTWARE_START_CHILD_SUCCESS :
+				STORAGE_OPTWARE_START_CHILD_FAILURE;
+		}
+
+		/* Hook execution ended; retire the private worker group as well. */
 		stop_status = stop_rwfs_optware();
 		if (stop_status != 0) {
 			logmessage(LOGNAME,
-				   "MTD Optware firewall-revocation stop is not yet confirmed (status=%d); refusing restart",
+				   "MTD Optware firewall-revocation worker group is not confirmed absent (status=%d); refusing restart",
 				   stop_status);
 			rwfs_optware_schedule_retry();
 			rwfs_optware_schedule_result_poll();
 			return 1;
 		}
+		if (!storage_optware_revoke_hooks_complete(
+			    rwfs_optware_revoke_worker_result, stop_status)) {
+			logmessage(LOGNAME,
+				   "MTD Optware init.d stop hooks failed (worker=%d, status=%d); preserving revoke state for retry",
+				   rwfs_optware_revoke_worker_result, stop_status);
+			rwfs_optware_revoke_worker_active = 0;
+			rwfs_optware_revoke_worker_result = STORAGE_OPTWARE_START_CHILD_NONE;
+			rwfs_optware_revoke_retry_backoff = 1;
+			rwfs_optware_schedule_retry();
+			rwfs_optware_schedule_result_poll();
+			return 1;
+		}
 
+		rwfs_optware_revoke_worker_active = 0;
+		rwfs_optware_revoke_worker_result = STORAGE_OPTWARE_START_CHILD_NONE;
+		rwfs_optware_revoke_retry_backoff = 0;
 		rwfs_optware_revoke_pending = 0;
 		rwfs_optware_start_pending =
 			storage_optware_revoke_resume_allowed(
@@ -1686,7 +1785,7 @@ retry_rwfs_optware(void)
 		rwfs_optware_schedule_retry();
 		return 1;
 	}
-	if (rwfs_optware_start_worker() != 0) {
+	if (rwfs_optware_start_worker(0) != 0) {
 		logmessage(LOGNAME, "MTD Optware startup worker could not be relaunched; will retry");
 		rwfs_optware_schedule_retry();
 	}
@@ -1717,6 +1816,7 @@ int start_rwfs_optware(void)
 
 	/* No RWFS mount, pending attempt, or unretired worker group is a no-op. */
 	if (!rwfs_mount_ready || rwfs_optware_start_pending ||
+	    rwfs_optware_revoke_pending || rwfs_optware_revoke_worker_active ||
 	    rwfs_optware_worker_pid > 0)
 		return 0;
 
@@ -1756,7 +1856,7 @@ int start_rwfs_optware(void)
 		return 0;
 	}
 	rwfs_optware_start_pending = 1;
-	start_status = rwfs_optware_start_worker();
+	start_status = rwfs_optware_start_worker(0);
 	if (start_status != 0) {
 		logmessage(LOGNAME, "initial MTD Optware startup launch failed; will retry");
 		rwfs_optware_schedule_retry();

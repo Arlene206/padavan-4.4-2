@@ -923,7 +923,7 @@ mtd_start = c_function_body(rc_common, "int start_rwfs_optware(void)")
 mtd_auth = mtd_start.index(
     'services_protected_listener_start_status("MTD Optware services")'
 )
-mtd_worker = mtd_start.index("rwfs_optware_start_worker()")
+mtd_worker = mtd_start.index("rwfs_optware_start_worker(0)")
 require(mtd_auth < mtd_worker and
         "rwfs_optware_start_pending = 1;" in mtd_start[mtd_auth:mtd_worker] and
         "rwfs_optware_schedule_retry();" in mtd_start[mtd_auth:mtd_worker] and
@@ -935,7 +935,7 @@ mtd_retry = c_function_body(rc_common, "retry_rwfs_optware(void)")
 mtd_retry_auth = mtd_retry.index(
     'services_protected_listener_start_status("MTD Optware services")'
 )
-mtd_retry_worker = mtd_retry.index("rwfs_optware_start_worker()")
+mtd_retry_worker = mtd_retry.index("rwfs_optware_start_worker(0)")
 require(mtd_retry_auth < mtd_retry_worker and
         "rwfs_optware_schedule_retry();" in mtd_retry[mtd_retry_auth:mtd_retry_worker] and
         "return 1;" in mtd_retry[mtd_retry_auth:mtd_retry_worker],
@@ -971,16 +971,31 @@ require("rwfs_optware_revoke_pending = 1;" in revoke_request and
         "optware_lifecycle_stop_services" not in revoke_request,
         "firewall callback must only queue MTD Optware revocation work")
 
+mtd_worker = c_function_body(rc_common, "rwfs_optware_start_worker(int revoke_mode)")
+require('"/usr/bin/opt-revoke.sh"' in mtd_worker and
+        "if (revoke_mode)" in mtd_worker and
+        "rwfs_optware_revoke_worker_active = 1;" in mtd_worker,
+        "MTD revoke hooks must run through a distinct private Optware worker")
 mtd_retry_revoke = c_function_body(rc_common, "retry_rwfs_optware(void)")
 revoke_branch = mtd_retry_revoke.index("if (rwfs_optware_revoke_pending)")
-revoke_stop = mtd_retry_revoke.index("stop_status = stop_rwfs_optware();", revoke_branch)
-revoke_resume = mtd_retry_revoke.index("storage_optware_revoke_resume_allowed(", revoke_stop)
+revoke_startup_stop = mtd_retry_revoke.index("stop_status = stop_rwfs_optware();", revoke_branch)
+revoke_launch = mtd_retry_revoke.index("rwfs_optware_start_worker(1)", revoke_branch)
+revoke_result_read = mtd_retry_revoke.index("rwfs_optware_start_result_read()", revoke_launch)
+revoke_worker_stop = mtd_retry_revoke.index("stop_status = stop_rwfs_optware();", revoke_result_read)
+revoke_hooks_complete = mtd_retry_revoke.index("storage_optware_revoke_hooks_complete(", revoke_worker_stop)
+revoke_pending_clear = mtd_retry_revoke.index("rwfs_optware_revoke_pending = 0;", revoke_hooks_complete)
+revoke_resume = mtd_retry_revoke.index("storage_optware_revoke_resume_allowed(", revoke_pending_clear)
 ordinary_pending = mtd_retry_revoke.index("if (!rwfs_optware_start_pending)")
-result_read = mtd_retry_revoke.index("rwfs_optware_start_result_read()")
-require(revoke_branch < revoke_stop < revoke_resume < ordinary_pending < result_read and
-        "if (stop_status != 0)" in mtd_retry_revoke[revoke_stop:revoke_resume] and
-        "refusing restart" in mtd_retry_revoke[revoke_stop:revoke_resume],
-        "deferred revoke must confirm the private process group absent before restart/result processing")
+require(revoke_branch < revoke_startup_stop < revoke_launch < revoke_result_read <
+        revoke_worker_stop < revoke_hooks_complete < revoke_pending_clear < revoke_resume < ordinary_pending and
+        "rwfs_optware_revoke_worker_result" in mtd_retry_revoke[revoke_hooks_complete:revoke_pending_clear] and
+        "rwfs_optware_revoke_retry_backoff = 1;" in mtd_retry_revoke[revoke_hooks_complete:revoke_pending_clear] and
+        "optware_lifecycle_stop_services" not in mtd_retry_revoke,
+        "MTD revoke must stop old worker, run hooks in a private worker, confirm the result and group, then resume")
+require("storage_optware_revoke_hooks_complete" in optware_policy and
+        "hook_result == STORAGE_OPTWARE_START_CHILD_SUCCESS" in optware_policy and
+        "worker_stop_status == 0" in optware_policy,
+        "MTD revoke completion policy must fail closed on hook or worker errors")
 
 revoke_callback = c_function_body(
     rc_services, "services_stop_protected_listeners_on_revoke(int allow_listeners)\n{"
@@ -1084,9 +1099,17 @@ for forbidden in ("umount ","ubidetach","swapoff","optware_lifecycle_umount_opt"
 require("$(ROMFSINST) -p +x /usr/bin/opt-revoke.sh" in optware_makefile,
         "firmware must install the removable Optware revoke worker")
 revoke_test_compact = "".join(revoke_test.split())
-for marker in ("test_revoke_start_gate","test_deadline_and_process_group_ownership","test_retry_and_resume_gates"):
+require('#include "storage_optware_start_policy.h"' in revoke_test,
+        "MTD revoke regression must include the worker lifecycle policy")
+for marker in ("test_revoke_start_gate","test_deadline_and_process_group_ownership",
+               "test_retry_and_resume_gates","test_mtd_revoke_worker_completion"):
     require(marker+"();" in revoke_test_compact,
             "revoke policy regression does not execute "+marker)
+for marker in ("storage_optware_revoke_hooks_complete(STORAGE_OPTWARE_START_CHILD_SUCCESS,0)",
+               "storage_optware_revoke_hooks_complete(STORAGE_OPTWARE_START_CHILD_FAILURE,0)",
+               "storage_optware_revoke_hooks_complete(STORAGE_OPTWARE_START_CHILD_SUCCESS,EIO)"):
+    require(marker in revoke_test_compact,
+            "MTD revoke hook-completion regression missing "+marker)
 for marker in ("storage_optware_revoke_authorization_poll_required(1,1,-1)",
                "storage_optware_revoke_authorization_poll_required(1,1,0)",
                "storage_optware_revoke_authorization_poll_required(0,1,1)"):

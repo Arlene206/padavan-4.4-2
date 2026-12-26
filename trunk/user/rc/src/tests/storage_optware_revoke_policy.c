@@ -1,7 +1,9 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 
 #include "storage_optware_revoke_policy.h"
+#include "storage_optware_start_policy.h"
 
 static void
 test_revoke_start_gate(void)
@@ -26,6 +28,16 @@ test_deadline_and_process_group_ownership(void)
         assert(!storage_optware_revoke_group_signal_allowed(9, 1));
         assert(!storage_optware_revoke_group_signal_allowed(-1, 1));
         assert(!storage_optware_revoke_group_signal_allowed(0, 0));
+}
+
+static void
+test_mtd_revoke_worker_completion(void)
+{
+        assert(storage_optware_revoke_hooks_complete(STORAGE_OPTWARE_START_CHILD_SUCCESS, 0));
+        assert(!storage_optware_revoke_hooks_complete(STORAGE_OPTWARE_START_CHILD_FAILURE, 0));
+        assert(!storage_optware_revoke_hooks_complete(STORAGE_OPTWARE_START_CHILD_RUNNING, 0));
+        assert(!storage_optware_revoke_hooks_complete(STORAGE_OPTWARE_START_CHILD_NONE, 0));
+        assert(!storage_optware_revoke_hooks_complete(STORAGE_OPTWARE_START_CHILD_SUCCESS, EIO));
 }
 
 static void
@@ -54,6 +66,7 @@ main(void)
         test_revoke_start_gate();
         test_deadline_and_process_group_ownership();
         test_retry_and_resume_gates();
+        test_mtd_revoke_worker_completion();
         puts("Removable Optware revoke ownership, deadline, retry and resume gates: PASS");
         return 0;
 }

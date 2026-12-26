@@ -179,6 +179,17 @@ storage_optware_revoke_resume_allowed(int restart_pending, int stop_status)
 }
 
 /*
+ * MTD firewall revocation completes only after opt-revoke.sh succeeds and
+ * PID 1 confirms that the private hook worker group is gone.
+ */
+static inline int
+storage_optware_revoke_hooks_complete(int hook_result, int worker_stop_status)
+{
+	return hook_result == STORAGE_OPTWARE_START_CHILD_SUCCESS &&
+		worker_stop_status == 0;
+}
+
+/*
  * UBI detach is complete only when the pre-state is known and the post-state
  * confirms that the RWFS UBI device is absent.
  */

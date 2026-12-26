@@ -1330,7 +1330,7 @@ jobs:
           assert "test_control_pipe_keeps_worker_group_alive_until_release" in optware_policy_test
           rwfs_result_read = function_body(common_ex, "rwfs_optware_start_result_read(void)")
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in rwfs_result_read
-          rwfs_start_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
+          rwfs_start_worker = function_body(common_ex, "rwfs_optware_start_worker(int revoke_mode)")
           assert rwfs_start_worker.count("rc_io_retry_on_eintr(errno, &interruptions)") == 1
           assert "control_bytes < 0 && errno == EINTR" in rwfs_start_worker
           xupnpd_start = function_body(net_source, "start_xupnpd_locked(char *wan_ifname)")
@@ -2480,7 +2480,7 @@ jobs:
           assert "rwfs_optware_result_fd = -1" not in rwfs_read_error_block
           assert "rwfs_optware_worker_pid = -1" not in rwfs_read_error_block
           assert "storage_optware_start_decode_result" in rwfs_result_reader
-          rwfs_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
+          rwfs_worker = function_body(common_ex, "rwfs_optware_start_worker(int revoke_mode)")
           assert "pipe(pipe_fd)" in rwfs_worker
           assert "storage_optware_configure_result_pipe(pipe_fd[0], pipe_fd[1])" in rwfs_worker
           assert "storage_optware_configure_result_pipe" in optware_policy
@@ -2509,7 +2509,7 @@ jobs:
           assert "kill(1, SIGALRM)" in rwfs_worker
           rwfs_start = function_body(common_ex, "int start_rwfs_optware(void)")
           assert "rwfs_optware_start_pending = 1" in rwfs_start
-          assert "rwfs_optware_start_worker()" in rwfs_start
+          assert "rwfs_optware_start_worker(0)" in rwfs_start
           assert "rwfs_optware_schedule_result_poll();" in rwfs_start
           assert "alarm(5);" not in rwfs_start
           rwfs_alarm = function_body(common_ex, "rwfs_optware_schedule_result_poll(void)")
@@ -2528,7 +2528,8 @@ jobs:
           assert "rwfs_optware_schedule_retry();" in rwfs_unknown_block
           assert "errno = saved_errno;" in rwfs_unknown_block
           assert "return 1;" in rwfs_unknown_block
-          assert "rwfs_optware_start_worker()" not in rwfs_unknown_block
+          assert "rwfs_optware_start_worker(0)" not in rwfs_unknown_block
+          assert "rwfs_optware_start_worker(1)" not in rwfs_unknown_block
           assert "rwfs_optware_schedule_retry()" in rwfs_retry
           assert "uptime() < rwfs_optware_retry_at" in rwfs_retry
           assert "rwfs_optware_retry_delay = STORAGE_OPTWARE_RETRY_INITIAL_SECONDS" in rwfs_retry
@@ -2595,7 +2596,17 @@ jobs:
           assert "STORAGE_OPTWARE_START_CHILD_SUCCESS" in rwfs_retry
           assert "rwfs_optware_start_pending = 0" in rwfs_retry
           assert "STORAGE_OPTWARE_START_CHILD_FAILURE" in rwfs_retry
-          assert "rwfs_optware_start_worker()" in rwfs_retry
+          revoke_startup_stop = rwfs_retry.index("stop_status = stop_rwfs_optware();")
+          revoke_worker_launch = rwfs_retry.index("rwfs_optware_start_worker(1)")
+          revoke_result_read = rwfs_retry.index("rwfs_optware_start_result_read()", revoke_worker_launch)
+          revoke_worker_retire = rwfs_retry.index("stop_status = stop_rwfs_optware();", revoke_result_read)
+          revoke_hooks_complete = rwfs_retry.index("storage_optware_revoke_hooks_complete(", revoke_worker_retire)
+          revoke_pending_clear = rwfs_retry.index("rwfs_optware_revoke_pending = 0;", revoke_hooks_complete)
+          assert revoke_startup_stop < revoke_worker_launch < revoke_result_read < revoke_worker_retire < revoke_hooks_complete < revoke_pending_clear
+          assert '"/usr/bin/opt-revoke.sh"' in rwfs_worker
+          assert "rwfs_optware_revoke_worker_active = 1;" in rwfs_worker
+          assert "storage_optware_revoke_hooks_complete" in optware_policy
+          assert "rwfs_optware_revoke_retry_backoff = 1;" in rwfs_retry
           assert "return 1;" in rwfs_retry
           alarm_event = init_source.index("if (signal_state.alarm_pending)")
           retry_call = init_source.index("retry_rwfs_optware()", alarm_event)
@@ -3156,7 +3167,7 @@ jobs:
           assert "rwfs_optware_result_fd = -1" not in rwfs_read_error_block
           assert "rwfs_optware_worker_pid = -1" not in rwfs_read_error_block
           assert "storage_optware_start_decode_result" in rwfs_result_reader
-          rwfs_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
+          rwfs_worker = function_body(common_ex, "rwfs_optware_start_worker(int revoke_mode)")
           assert "pipe(pipe_fd)" in rwfs_worker
           assert "storage_optware_configure_result_pipe(pipe_fd[0], pipe_fd[1])" in rwfs_worker
           assert "storage_optware_configure_result_pipe" in optware_policy
@@ -3185,7 +3196,7 @@ jobs:
           assert "kill(1, SIGALRM)" in rwfs_worker
           rwfs_start = function_body(common_ex, "int start_rwfs_optware(void)")
           assert "rwfs_optware_start_pending = 1" in rwfs_start
-          assert "rwfs_optware_start_worker()" in rwfs_start
+          assert "rwfs_optware_start_worker(0)" in rwfs_start
           assert "rwfs_optware_schedule_result_poll();" in rwfs_start
           assert "alarm(5);" not in rwfs_start
           rwfs_alarm = function_body(common_ex, "rwfs_optware_schedule_result_poll(void)")
@@ -3204,7 +3215,8 @@ jobs:
           assert "rwfs_optware_schedule_retry();" in rwfs_unknown_block
           assert "errno = saved_errno;" in rwfs_unknown_block
           assert "return 1;" in rwfs_unknown_block
-          assert "rwfs_optware_start_worker()" not in rwfs_unknown_block
+          assert "rwfs_optware_start_worker(0)" not in rwfs_unknown_block
+          assert "rwfs_optware_start_worker(1)" not in rwfs_unknown_block
           assert "rwfs_optware_schedule_retry()" in rwfs_retry
           assert "uptime() < rwfs_optware_retry_at" in rwfs_retry
           assert "rwfs_optware_retry_delay = STORAGE_OPTWARE_RETRY_INITIAL_SECONDS" in rwfs_retry
@@ -3266,7 +3278,17 @@ jobs:
           assert "STORAGE_OPTWARE_START_CHILD_SUCCESS" in rwfs_retry
           assert "rwfs_optware_start_pending = 0" in rwfs_retry
           assert "STORAGE_OPTWARE_START_CHILD_FAILURE" in rwfs_retry
-          assert "rwfs_optware_start_worker()" in rwfs_retry
+          revoke_startup_stop = rwfs_retry.index("stop_status = stop_rwfs_optware();")
+          revoke_worker_launch = rwfs_retry.index("rwfs_optware_start_worker(1)")
+          revoke_result_read = rwfs_retry.index("rwfs_optware_start_result_read()", revoke_worker_launch)
+          revoke_worker_retire = rwfs_retry.index("stop_status = stop_rwfs_optware();", revoke_result_read)
+          revoke_hooks_complete = rwfs_retry.index("storage_optware_revoke_hooks_complete(", revoke_worker_retire)
+          revoke_pending_clear = rwfs_retry.index("rwfs_optware_revoke_pending = 0;", revoke_hooks_complete)
+          assert revoke_startup_stop < revoke_worker_launch < revoke_result_read < revoke_worker_retire < revoke_hooks_complete < revoke_pending_clear
+          assert '"/usr/bin/opt-revoke.sh"' in rwfs_worker
+          assert "rwfs_optware_revoke_worker_active = 1;" in rwfs_worker
+          assert "storage_optware_revoke_hooks_complete" in optware_policy
+          assert "rwfs_optware_revoke_retry_backoff = 1;" in rwfs_retry
           assert "return 1;" in rwfs_retry
           alarm_event = init_source.index("if (signal_state.alarm_pending)")
           retry_call = init_source.index("retry_rwfs_optware()", alarm_event)
