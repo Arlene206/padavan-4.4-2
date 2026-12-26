@@ -1079,8 +1079,15 @@ for forbidden in ("umount ","ubidetach","swapoff","optware_lifecycle_umount_opt"
             "firewall revocation must not unmount/remount/detach removable storage")
 require("$(ROMFSINST) -p +x /usr/bin/opt-revoke.sh" in optware_makefile,
         "firmware must install the removable Optware revoke worker")
-for marker in ("test_revoke_start_gate","test_deadline_and_process_group_ownership","test_retry_and_resume_gates","storage_optware_revoke_authorization_poll_required(1,1,-1)"):
-    require(marker in revoke_test,"revoke policy regression missing "+marker)
+revoke_test_compact = "".join(revoke_test.split())
+for marker in ("test_revoke_start_gate","test_deadline_and_process_group_ownership","test_retry_and_resume_gates"):
+    require(marker+"();" in revoke_test_compact,
+            "revoke policy regression does not execute "+marker)
+for marker in ("storage_optware_revoke_authorization_poll_required(1,1,-1)",
+               "storage_optware_revoke_authorization_poll_required(1,1,0)",
+               "storage_optware_revoke_authorization_poll_required(0,1,1)"):
+    require(marker in revoke_test_compact,
+            "revoke authorization-poll regression missing "+marker)
 for marker in ("STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS 30U","STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS 3U","storage_optware_revoke_group_signal_allowed"):
     require(marker in revoke_policy,"revoke policy is missing "+marker)
 for path in ("trunk/user/optware/opt-revoke.sh","trunk/user/rc/src/storage_optware_revoke_policy.h","trunk/user/rc/src/tests/storage_optware_revoke_policy.c"):
