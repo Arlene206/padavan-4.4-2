@@ -3939,6 +3939,7 @@ restart_lltd_unlocked(void)
 {
 	int enabled = 0, config_status, stop_status, stop_errno;
 	int scan_error = 0;
+	int readiness_status;
 	enum process_presence process_state;
 	struct process_snapshot snapshot;
 
@@ -3947,6 +3948,13 @@ restart_lltd_unlocked(void)
 		"lltd_enable", "1", 0, &enabled);
 	if (config_status != 0)
 		return config_status;
+
+	/* Keep the existing daemon alive until br0 can accept its replacement. */
+	if (enabled) {
+		readiness_status = services_lan_bound_service_start_status("LLTD");
+		if (readiness_status != 0)
+			return readiness_status;
+	}
 
 	errno = 0;
 	stop_status = stop_lltd_unlocked();
