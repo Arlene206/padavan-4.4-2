@@ -807,4 +807,27 @@ for path in (BASE + "dhcp6c_config_cleanup_policy.h",
              "trunk/user/busybox/busybox-1.24.x/libbb/tests/udp_io_pktinfo_policy.c"):
     quoted = '"' + path + '"'
     assert xy_push.count(quoted) == 1, "XY-C1 push filter missing/duplicate: " + path
+
+# An expected-benign interface-index failure (for example, removing an
+# address from an interface that has already disappeared) is a completed
+# operation. Do not leak the ioctl errno after converting it to success.
+socket_compact = "".join(socket_body.split())
+ifindex_complete_success = socket_compact.index(
+    "if(dhcp6c_ia_ifaddr_change_complete(cmd==IFADDRCONF_ADD,"
+    "ifindex_errno,already_owned)){"
+)
+ifindex_success_reset = socket_compact.index("errno=0;return0;", ifindex_complete_success)
+ifindex_error_log = socket_compact.index(
+    'bb_perror_msg("can\\'tgetinterfaceindexfor%s",ifname);',
+    ifindex_success_reset,
+)
+assert ifindex_close < ifindex_complete_success < ifindex_success_reset < ifindex_error_log
+
+# All successful ifaddrconf operations share the close path. close() errors
+# remain non-fatal as before, but must not leave errno on a successful return.
+success_exit = socket_compact.index("out:close(sk);errno=0;return0;")
+assert success_exit > socket_compact.index("free(a);")
+assert "return0;" in socket_compact[success_exit:]
+
+
 print("DHCPv6 IA, required packet-info and config-cleanup source contracts: PASS")

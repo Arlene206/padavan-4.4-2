@@ -175,8 +175,10 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 		ifindex_errno = udhcp_socket_operation_errno(-1, errno);
 		close(sk);
 		if (dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD,
-						      ifindex_errno, already_owned))
+						      ifindex_errno, already_owned)) {
+			errno = 0;
 			return 0;
+		}
 		errno = ifindex_errno;
 		bb_perror_msg("can't get interface index for %s", ifname);
 		errno = ifindex_errno;
@@ -205,5 +207,6 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 
  out:
 	close(sk);
+	errno = 0;
 	return 0;
 }

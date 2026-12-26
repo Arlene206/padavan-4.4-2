@@ -1,28 +1,29 @@
-## 2026-12-26 — DHCPv6 stop diagnostic errno handoff
+## 2026-12-26 — DHCPv6 address-operation errno neutrality
 
 - Repository: Arlene206/padavan-4.4-2; active ref main.
-- Source baseline before this slice: 460362d1267baf50302234dd0f5d0b85fa08db8c (first-generation callback token test fixture corrected).
+- Source baseline before this slice: d30982b6a1b8e9a46ff0762eb3f3628f98b215ac (WAN DHCP stop diagnostics now expose primary stop and secondary unlock errno separately).
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
 - Main-only atomic commits; no feature branches, PRs or force-push.
 
 ## Current completed slice
 
-- stop_dhcp6c() aggregate failure log now reports status, primary stop_errno and secondary unlock_errno separately; unlock_errno defaults to zero when lock release succeeds.
-- Existing status/errno return precedence is unchanged. Static checker updated to require the new log and initialization.
+- dhcp6c_socket.c::ifaddrconf() now clears errno when a SIOGIFINDEX failure is converted into a benign completed address-removal result by dhcp6c_ia_ifaddr_change_complete().
+- The common successful ioctl/close exit also returns errno=0. Existing close-error semantics are unchanged (close failure is ignored after successful address completion); error paths continue preserving the original socket/ioctl error.
+- Extended scripts/check_dhcp6c_ia_publication.py to assert the errno reset ordering in both branches. Existing IA publication tests cover duplicate-add and absent-address/interface completion decisions.
 
 ## Validation boundary
 
-- Exact 460362 main runs remained queued at last query: WAN DHCP callback stability 52016153534, DHCPv6 IA/delegated-prefix 52016153624, XY-C1 firmware validation 52016153520. These previous-SHA runs do not validate this follow-up.
-- No local tests/checker, MIPS firmware build, TRX validation or physical-router test is claimed.
+- Before this new commit, exact d30982b Actions showed DHCPv6 IA publication/delegated-prefix run 52016467686 queued, WAN DHCP callback run 52016467660 queued, XY-C1 firmware validation 52016467740 queued, and process inventory 52016467763 pending. The new socket/checker commit needs its own exact-head IA run.
+- No local C/Python execution, firmware L3 build/TRX validation or physical-router L4 test is claimed.
 
 ## Next actions
 
-1. Query current exact-head WAN DHCP callback, DHCPv6 IA/delegated-prefix and XY-C1 Actions; inspect logs and fix any actual failures.
-2. Continue DHCPv6 session lifecycle audit around failed invalidation, retained descriptor recovery and callback lock release.
-3. Continue independent source-backed tasks while workflows remain queued.
+1. Query the exact-head DHCPv6 IA publication/delegated-prefix run and inspect compilation, IA policy tests and checker output; fix any failure.
+2. Continue the IA address lifecycle audit around add/remove retries, benign kernel outcomes and cleanup after partial prefix publication.
+3. Continue the DHCPv6 callback/session audit in parallel if IA Actions remain queued.
 
 ## Standing invariants
 
-- Re-fetch main before every write; build one complete Git tree/commit and update with force=false and expected_sha.
-- Never force-push, create feature branches or modify the frozen backup.
-- Do not claim unrun local tests, firmware L3 or hardware L4 validation.
+- Re-fetch main before every write; create one complete Git tree/commit and update with force=false and expected_sha.
+- Never force-push, create feature branches, or modify the frozen backup.
+- Do not claim local host tests, target firmware L3 or physical-router L4 validation unless performed.

@@ -1,3 +1,10 @@
+## 2026-12-26 — Clear errno after completed DHCPv6 address operations
+
+- ifaddrconf() deliberately treats certain failed kernel probes as completed address operations: for example, removing an address after the interface has disappeared, or receiving an already-completed add/remove result from the IA policy. The SIOGIFINDEX benign-completion branch returned success while retaining the probe errno; it now clears errno before returning.
+- The shared successful ioctl exit also ignored close() errors and returned success, but could leak errno from the address ioctl or close. It now normalizes errno to zero after close. Error paths continue to restore the primary socket/ioctl errno.
+- Extended check_dhcp6c_ia_publication.py with ordering assertions for both benign-success paths. Existing IA policy regressions continue to verify duplicate-add/removal completion rules.
+- No local checker/C tests, firmware build, TRX validation or physical-router test was performed; exact-head IA Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Report DHCPv6 stop and unlock errors separately
 
 - stop_dhcp6c() already preserved the daemon-stop errno as the primary failure and logged a callback-lock release failure separately, but its final aggregate diagnostic only exposed the status and hid both errno values. It now logs stop_errno and unlock_errno independently; unlock_errno is initialized to zero so a successful release has deterministic diagnostics.
