@@ -1,3 +1,9 @@
+## 2026-12-26 — Make required iNIC bridge source contract formatting-tolerant
+
+- LAN bridge workflow #51980207719 on exact SHA `c4d416f75f70952cf05914b3c1f24dc697987eea` passed all three GNU89 ASan/UBSan policy binaries and the LAN DHCP-stop integration checker, then failed at the generic bridge required-operation string matcher for `required iNIC MII module`. The production status merge was present and correctly ordered, but its multiline call had a space after the opening parenthesis that the generic single-line capture template did not allow.
+- Removed this block-wrapped required module from the generic capture tuple and added a dedicated ordered source contract for load → record → merge into `bridge_setup_status`. No product source changed in this checker-only correction.
+- Parent `main`: `c4d416f75f70952cf05914b3c1f24dc697987eea`. Rerun LAN bridge/wireless wait Actions on the new exact SHA; no local execution or hardware validation is claimed.
+
 ## 2026-12-26 — Correct LAN bridge regression marker after exact-SHA test failure
 
 - LAN bridge/wireless wait run #51980016771 on `a6c8f963f6e6b901e75a2ec4b845b13d6781eacf` compiled and passed both GNU89 policy binaries plus the LAN restart source contract, then failed in `scripts/check_bridge_init_waits.py:80`: the new regression invocation was split across lines, while the source checker expected a single-line argument prefix. This was a checker formatting mismatch, not a production or C-test failure.

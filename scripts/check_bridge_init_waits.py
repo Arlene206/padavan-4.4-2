@@ -298,10 +298,25 @@ for call, operation in (
     ("br_add_del_if(IFNAME_BR, IFNAME_MAC, 1)", "attach AP MAC port"),
     ("ifconfig(IFNAME_MAC2, IFUP, NULL, NULL)", "bring up GMAC2 secondary interface"),
     ("br_add_del_if(IFNAME_BR, IFNAME_MAC2, 1)", "attach GMAC2 secondary interface"),
-    ('init_bridge_load_module_verified("iNIC_mii", inic_param)', "required iNIC MII module"),
 ):
     capture = "operation_status = " + call + '; rc_bridge_init_record(&bridge_status, "' + operation + '", operation_status); bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);'
     assert capture in bridge_compact, operation
+
+# The required iNIC MII prerequisite is intentionally wrapped in a block;
+# assert its status merge independently so multiline formatting is harmless.
+inic_load = bridge_compact.index(
+    'operation_status = init_bridge_load_module_verified("iNIC_mii", inic_param);'
+)
+inic_record = bridge_compact.index(
+    'rc_bridge_init_record(&bridge_status, "required iNIC MII module", operation_status);',
+    inic_load,
+)
+inic_merge = bridge_compact.index(
+    "bridge_setup_status = rc_first_service_start_status( bridge_setup_status, operation_status);",
+    inic_record,
+)
+assert inic_load < inic_record < inic_merge
+
 for optional_operation in (
     'rc_bridge_init_record(&bridge_status, "create MAC VLAN2", operation_status);',
     'rc_bridge_init_record(&bridge_status, "create iNIC guest VLAN", operation_status);',
