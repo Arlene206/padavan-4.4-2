@@ -829,5 +829,12 @@ success_exit = socket_compact.index("out:close(sk);errno=0;return0;")
 assert success_exit > socket_compact.index("free(a);")
 assert "return0;" in socket_compact[success_exit:]
 
+# ifaddrconf() only accepts ADD/REMOVE. An invalid enum must report EINVAL
+# rather than leaking an unrelated errno from the caller.
+command_switch = socket_compact.index("switch(cmd){")
+invalid_command = socket_compact.index("default:errno=EINVAL;return-1;", command_switch)
+socket_open = socket_compact.index("errno=0;sk=socket(PF_INET6", invalid_command)
+assert command_switch < invalid_command < socket_open
+
 
 print("DHCPv6 IA, required packet-info and config-cleanup source contracts: PASS")

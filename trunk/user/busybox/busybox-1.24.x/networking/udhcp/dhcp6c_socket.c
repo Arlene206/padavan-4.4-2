@@ -148,6 +148,7 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 		ioctl_cmd = SIOCDIFADDR;
 		break;
 	default:
+		errno = EINVAL;
 		return -1;
 	}
 

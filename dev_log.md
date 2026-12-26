@@ -1,3 +1,9 @@
+## 2026-12-26 — Normalize invalid DHCPv6 address-operation commands
+
+- ifaddrconf() returned -1 from its default command-switch branch without setting errno, leaving callers with unrelated stale error state. The invalid enum path now reports EINVAL, matching the function's other argument/operation failure contracts.
+- Extended the IA integration checker to assert invalid-command rejection occurs before socket creation and sets EINVAL. The valid ADD/REMOVE paths are unchanged.
+- No local checker/C tests, firmware build, TRX validation or router test was run; exact-head IA Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Correct DHCPv6 IA checker quote escaping
 
 - The new ifaddrconf checker assertion contained two backslashes before the apostrophe in a single-quoted Python literal; that would terminate the literal incorrectly. Reduced it to the single escape used by the existing checker assertion. The production C change from 51b4c9e remains unchanged.
