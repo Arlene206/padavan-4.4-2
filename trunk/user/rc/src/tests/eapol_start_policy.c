@@ -143,7 +143,24 @@ static int test_previous_service_restore_rejects_invalid_callbacks(void) {
     return 0;
 }
 
+
+static int
+test_failed_start_recovery_requires_confirmed_cleanup(void)
+{
+    CHECK(wpa_eapol_should_restore_previous_after_cleanup(0) == 1);
+    CHECK(wpa_eapol_should_restore_previous_after_cleanup(EBUSY) == 0);
+    CHECK(wpa_eapol_should_restore_previous_after_cleanup(-1) == 0);
+
+    CHECK(wpa_eapol_failed_start_result(EIO, 0, 0) == EIO);
+    CHECK(wpa_eapol_failed_start_result(EIO, EBUSY, 0) == EBUSY);
+    CHECK(wpa_eapol_failed_start_result(EIO, 0, EACCES) == EACCES);
+    CHECK(wpa_eapol_failed_start_result(EIO, EBUSY, EACCES) == EBUSY);
+    CHECK(wpa_eapol_failed_start_result(0, 0, 0) == EINVAL);
+    return 0;
+}
+
 int main(void) {
+    CHECK(test_failed_start_recovery_requires_confirmed_cleanup() == 0);
     CHECK(test_failed_launch_cleans_up_and_preserves_errno() == 0);
     CHECK(test_cleanup_failure_does_not_mask_launch_error() == 0);
     CHECK(test_success_skips_cleanup() == 0);

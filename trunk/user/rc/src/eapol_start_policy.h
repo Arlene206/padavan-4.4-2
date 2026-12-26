@@ -71,4 +71,29 @@ wpa_eapol_restore_service_pair(wpa_eapol_start_operation start_supplicant,
         start_cli, stop, cli_context, cli_cleanup_status);
 }
 
+/*
+ * A prior daemon pair may be restored only after the failed new launch has
+ * been fully cleaned up. Otherwise an orphaned process could keep using the
+ * newly published configuration while a competing pair is started.
+ */
+static inline int
+wpa_eapol_should_restore_previous_after_cleanup(int cleanup_status)
+{
+    return cleanup_status == 0;
+}
+
+/* Report recovery failures before the original launch error. */
+static inline int
+wpa_eapol_failed_start_result(int launch_status, int cleanup_status,
+                              int restore_status)
+{
+    if (launch_status == 0)
+        return EINVAL;
+    if (cleanup_status != 0)
+        return cleanup_status;
+    if (restore_status != 0)
+        return restore_status;
+    return launch_status;
+}
+
 #endif /* PADAVAN_EAPOL_START_POLICY_H */

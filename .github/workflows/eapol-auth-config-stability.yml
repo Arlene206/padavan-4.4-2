@@ -121,6 +121,7 @@ jobs:
           assert "wpa_eapol_start_with_rollback" in start_policy
           for marker in ("test_failed_launch_cleans_up_and_preserves_errno",
                          "test_cleanup_failure_does_not_mask_launch_error",
+                         "test_failed_start_recovery_requires_confirmed_cleanup",
                          "test_success_skips_cleanup"):
               assert marker in start_test and marker + "() == 0" in start_test
           assert "wpa_eapol_config_write_quoted(" in policy
@@ -137,6 +138,8 @@ jobs:
               assert marker in test and marker + "() == 0" in test
 
           assert "wpa_eapol_restore_service_pair" in start_policy
+          assert "wpa_eapol_should_restore_previous_after_cleanup" in start_policy
+          assert "wpa_eapol_failed_start_result" in start_policy
           for marker in ("test_previous_service_pair_restores_in_order",
                          "test_supplicant_restore_failure_skips_cli_and_rolls_back",
                          "test_cli_restore_failure_rolls_back_both_daemons",
@@ -179,11 +182,15 @@ jobs:
           assert "eapol_eval_argv, eapol_stop_rollback, cli_argv" in start
           supplicant_call = start.index("wpa_eapol_start_with_rollback(")
           supplicant_failure = start.index("wpa_supplicant launch failed", supplicant_call)
-          supplicant_restore = start.index("restore_status = auth_eapol_restore_previous_config(", supplicant_failure)
+          supplicant_gate = start.index("if (wpa_eapol_should_restore_previous_after_cleanup(cleanup_status))", supplicant_failure)
+          supplicant_restore = start.index("restore_status = auth_eapol_restore_previous_config(", supplicant_gate)
           cli_call = start.index("wpa_eapol_start_with_rollback(", supplicant_call + 1)
           cli_failure = start.index("wpa_cli event handler failed to start", cli_call)
-          cli_restore = start.index("restore_status = auth_eapol_restore_previous_config(", cli_failure)
-          assert supplicant_call < supplicant_failure < supplicant_restore < cli_call < cli_failure < cli_restore
+          cli_gate = start.index("if (wpa_eapol_should_restore_previous_after_cleanup(cleanup_status))", cli_failure)
+          cli_restore = start.index("restore_status = auth_eapol_restore_previous_config(", cli_gate)
+          assert supplicant_call < supplicant_failure < supplicant_gate < supplicant_restore < cli_call < cli_failure < cli_gate < cli_restore
+          assert start.count("wpa_eapol_failed_start_result(ret, cleanup_status, restore_status)") == 2
+          assert "recovery backup retained at %s" in start
           assert start.rindex("wpa_eapol_config_backup_discard(") > cli_restore
           eval_wrapper = body(auth, "eapol_eval_argv(")
           stop_wrapper = body(auth, "eapol_stop_rollback(")

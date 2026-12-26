@@ -480,7 +480,7 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
     int ret, status, cleanup_status, restore_status;
     int restore_supplicant_cleanup_status, restore_cli_cleanup_status;
     int had_previous_config = 0, backup_status, backup_cleanup_status;
-    int launch_errno;
+    int launch_errno, restore_errno;
     char auth_mode_text[16], auth_user[2048], auth_pass[2048];
     char *mode_end;
     long configured_mode;
@@ -643,27 +643,42 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
         launch_errno = errno;
         logmessage("EAPoL",
                    "wpa_supplicant launch failed (status=%d)", ret);
-        if (cleanup_status != 0)
+        if (wpa_eapol_should_restore_previous_after_cleanup(cleanup_status)) {
+            errno = 0;
+            restore_status = auth_eapol_restore_previous_config(
+                wpa_conf, wpa_conf_backup, had_previous_config,
+                wpa_argv, cli_argv,
+                &restore_supplicant_cleanup_status,
+                &restore_cli_cleanup_status);
+            restore_errno = errno;
+        } else {
+            restore_status = 0;
+            restore_errno = 0;
             logmessage("EAPoL",
-                       "wpa_supplicant startup rollback incomplete (status=%d)",
-                       cleanup_status);
-        restore_status = auth_eapol_restore_previous_config(
-            wpa_conf, wpa_conf_backup, had_previous_config,
-            wpa_argv, cli_argv,
-            &restore_supplicant_cleanup_status,
-            &restore_cli_cleanup_status);
+                       "new supplicant may still be running (cleanup=%d); previous configuration restore skipped; recovery backup retained at %s",
+                       cleanup_status,
+                       had_previous_config ? wpa_conf_backup :
+                         "(no prior configuration; active config retained)");
+        }
         if (restore_status != 0)
             logmessage("EAPoL",
                        "cannot restore previous EAP configuration/service pair (status=%d, supplicant cleanup=%d, CLI cleanup=%d)",
                        restore_status, restore_supplicant_cleanup_status,
                        restore_cli_cleanup_status);
-        else if (had_previous_config)
+        else if (cleanup_status == 0 && had_previous_config)
             logmessage("EAPoL",
                        "new supplicant launch failed; previous authentication restored");
-        else
+        else if (cleanup_status == 0)
             logmessage("EAPoL",
                        "new supplicant launch failed; newly published configuration removed");
-        errno = launch_errno;
+        ret = wpa_eapol_failed_start_result(ret, cleanup_status, restore_status);
+        if (cleanup_status != 0)
+            errno = cleanup_status > 0 ? cleanup_status : EIO;
+        else if (restore_status != 0)
+            errno = restore_errno > 0 ? restore_errno :
+                    (restore_status > 0 ? restore_status : EIO);
+        else
+            errno = launch_errno;
         return ret;
     }
 
@@ -674,27 +689,42 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
         launch_errno = errno;
         logmessage("EAPoL",
                    "wpa_cli event handler failed to start (status=%d)", ret);
-        if (cleanup_status != 0)
+        if (wpa_eapol_should_restore_previous_after_cleanup(cleanup_status)) {
+            errno = 0;
+            restore_status = auth_eapol_restore_previous_config(
+                wpa_conf, wpa_conf_backup, had_previous_config,
+                wpa_argv, cli_argv,
+                &restore_supplicant_cleanup_status,
+                &restore_cli_cleanup_status);
+            restore_errno = errno;
+        } else {
+            restore_status = 0;
+            restore_errno = 0;
             logmessage("EAPoL",
-                       "cannot roll back incomplete EAP authentication startup (status=%d)",
-                       cleanup_status);
-        restore_status = auth_eapol_restore_previous_config(
-            wpa_conf, wpa_conf_backup, had_previous_config,
-            wpa_argv, cli_argv,
-            &restore_supplicant_cleanup_status,
-            &restore_cli_cleanup_status);
+                       "new EAPoL process may still be running (cleanup=%d); previous configuration restore skipped; recovery backup retained at %s",
+                       cleanup_status,
+                       had_previous_config ? wpa_conf_backup :
+                         "(no prior configuration; active config retained)");
+        }
         if (restore_status != 0)
             logmessage("EAPoL",
                        "cannot restore previous EAP configuration/service pair (status=%d, supplicant cleanup=%d, CLI cleanup=%d)",
                        restore_status, restore_supplicant_cleanup_status,
                        restore_cli_cleanup_status);
-        else if (had_previous_config)
+        else if (cleanup_status == 0 && had_previous_config)
             logmessage("EAPoL",
                        "new CLI launch failed; previous authentication restored");
-        else
+        else if (cleanup_status == 0)
             logmessage("EAPoL",
                        "new CLI launch failed; newly published configuration removed");
-        errno = launch_errno;
+        ret = wpa_eapol_failed_start_result(ret, cleanup_status, restore_status);
+        if (cleanup_status != 0)
+            errno = cleanup_status > 0 ? cleanup_status : EIO;
+        else if (restore_status != 0)
+            errno = restore_errno > 0 ? restore_errno :
+                    (restore_status > 0 ? restore_status : EIO);
+        else
+            errno = launch_errno;
     } else {
         backup_cleanup_status = wpa_eapol_config_backup_discard(
             wpa_conf_backup, had_previous_config);
