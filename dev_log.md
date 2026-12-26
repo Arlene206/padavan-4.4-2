@@ -1,3 +1,11 @@
+## 2026-12-26 — Repair WAN startup helper boundary before CI acceptance
+
+- Diff review of `bae39b3f0b15dd435a0d6094bb33bd33f9e80c3a` caught a source-edit boundary error: the new `start_wan_internal()` wrapper split had left a duplicate fragment of the PPPoE passthrough tail after the public wrapper and omitted the abort-status adapter definition. The existing complete passthrough block remained in the internal body, but the trailing fragment made the translation unit invalid.
+- Restored the abort-status adapter before `start_wan_internal()`, removed only the stray duplicate tail, and rechecked that PPPoE passthrough remains inside the implementation before the readiness output and return. This corrective commit must pass the same exact-head WAN route workflow before the original readiness fix is accepted.
+- Parent `main`: `bae39b3f0b15dd435a0d6094bb33bd33f9e80c3a`. No local compiler run is available; exact-SHA Actions provide the next compiler/test result.
+
+---
+
 ## 2026-12-26 — Separate static WAN route readiness from optional post-route failures
 
 - Found a startup-gate mismatch: static IPoE already exposes its core IPv4 route result separately and uses it to decide whether UPnP may be refreshed, but `init_router()` gated both VPN server and UPnP startup on the full `start_wan()` diagnostic status. A later best-effort post-route failure (for example, a custom post-up hook or optional service) therefore denied remote listeners even when static IPv4 configuration and routing had succeeded. The full WAN status remains important for reporting DEGRADED boot and is not discarded.

@@ -3910,6 +3910,17 @@ wan_start_abort_with_error_state(int failure_status)
 }
 
 static int
+wan_start_abort_with_remote_service_status(int failure_status,
+					   int *remote_service_status_out)
+{
+	int status = wan_start_abort_with_error_state(failure_status);
+
+	if (remote_service_status_out)
+		*remote_service_status_out = status;
+	return status;
+}
+
+static int
 start_wan_internal(int *remote_service_status_out)
 {
 	int unit, wan_proto, wan_mtu;
@@ -4808,17 +4819,6 @@ int
 start_wan(void)
 {
 	return start_wan_internal(NULL);
-}
-);
-		if (passthrough_status != 0) {
-			wan_start_status = rc_first_service_start_status(
-				wan_start_status, passthrough_status);
-			logmessage(LOGNAME, "PPPoE passthrough startup incomplete (status=%d)",
-				   passthrough_status);
-		}
-	}
-
-	return wan_start_status;
 }
 
 static int
