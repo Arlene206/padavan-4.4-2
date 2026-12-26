@@ -165,16 +165,23 @@ require(". /usr/bin/shadowsocks_process_lifecycle.sh || exit 1" in monitor and
         "killall -q -9 $bin" not in monitor and
         "kill -9 chinadns-ng" not in monitor,
         "watchcat restarts must use the shared tri-state lifecycle helper")
+monitor_dns_start = shell_function(monitor, "start_dns_proxy")
+monitor_chinadns_start = shell_function(monitor, "ss_monitor_start_chinadns")
 require("if ss_stop_named_processes ssr-server; then" in monitor and
         monitor.index("if ss_stop_named_processes ssr-server; then") < monitor.index("run_bin /usr/bin/ssr-server") and
         'if ss_stop_named_processes "$bin"; then' in monitor and
         monitor.index('if ss_stop_named_processes "$bin"; then') < monitor.index('run_bin "/usr/bin/$bin"') and
         "if ! ss_stop_named_processes chinadns-ng; then" in monitor and
-        monitor.index("if ! ss_stop_named_processes chinadns-ng; then") < monitor.index("chinadns-ng -b 0.0.0.0") and
-        monitor.count("if stop_dns_proxy; then") == 2 and
+        "run_bin dnsproxy -d -p 5353 -R \"$remote_ip\"" in monitor_dns_start and
+        "run_bin dns2tcp -L\"127.0.0.1#5353\" -R\"$remote_ip\"" in monitor_dns_start and
+        'run_bin "$chinadns_bin" -b 0.0.0.0 -l 65353 -c "$china_dns"' in monitor_chinadns_start and
+        "ss_wait_named_process_count" in shell_function(monitor, "run_bin") and
+        "dnsproxy -d -p 5353" not in monitor and
+        "dns2tcp -L" not in monitor and
+        "chinadns-ng -b 0.0.0.0" not in monitor.replace('run_bin "$chinadns_bin" -b 0.0.0.0 -l 65353 -c "$china_dns"', "") and
         "if ! stop_dns_proxy; then" in monitor and
-        monitor.index("if ! stop_dns_proxy; then") < monitor.index("chinadns-ng -b 0.0.0.0"),
-        "watchcat must verify daemon and DNS proxy absence before launching replacements")
+        "if ss_monitor_start_chinadns /usr/bin/chinadns-ng" in monitor,
+        "watchcat DNS and ChinaDNS-ng replacements must use cgroup-aware readiness-checked run_bin")
 require(". /usr/bin/shadowsocks_process_lifecycle.sh || exit 1" in script,
         "runtime script must load the installed lifecycle helper")
 require("$(ROMFSINST) $(THISDIR)/scripts/ /usr/bin/" in makefile,
@@ -461,8 +468,11 @@ require('ss_process_pid_count "$process_name"' in monitor_run and
 require("run_bin child exits before readiness" in test and
         "run_bin unknown process inventory" in test and
         "pre-existing sibling" in test and
-        "gensocks.lua starts ipt2socks" in test,
-        "readiness regression must cover immediate exit, UNKNOWN, siblings and Lua child")
+        "gensocks.lua starts ipt2socks" in test and
+        "Shadowsocks watchcat restart cgroup regression: PASS" in test and
+        "watchcat DNS proxy CPU cgroup failure blocks launch" in test and
+        "watchcat ChinaDNS-ng memory cgroup failure blocks launch" in test,
+        "readiness regression must cover immediate exit, UNKNOWN, siblings, Lua child and watchdog restarts")
 
 require('ss_find_executable() {/,/^}/p' in start_status_test and
         "command -v" not in helper and

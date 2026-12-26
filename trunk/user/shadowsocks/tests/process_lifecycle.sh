@@ -209,6 +209,7 @@ nvram() {
 			echo "${MOCK_SS_CGROUPS:-0}"
 			;;
 		get:ss_watchcat) echo "${WATCHCAT_ENABLED:-0}" ;;
+		get:china_dns) echo "${CHINA_DNS_UPSTREAM:-223.5.5.5}" ;;
 		*) return 90 ;;
 	esac
 }
@@ -238,6 +239,9 @@ sed -n \
 	"$TEST_DIR/../scripts/ss-monitor" >> "$TMP_DIR/dns-proxy-functions.sh"
 sed -n '/^run_bin() {/,/^}/p' "$TEST_DIR/../scripts/ss-monitor" |
 	sed '1s/^run_bin()/ss_monitor_run_bin()/' >> "$TMP_DIR/dns-proxy-functions.sh"
+sed -n '/^start_dns_proxy() {/,/^}/p' "$TEST_DIR/../scripts/ss-monitor" |
+	sed '1s/^start_dns_proxy()/ss_monitor_start_dns_proxy()/' >> "$TMP_DIR/dns-proxy-functions.sh"
+sed -n '/^ss_monitor_start_chinadns() {/,/^}/p' "$TEST_DIR/../scripts/ss-monitor" >> "$TMP_DIR/dns-proxy-functions.sh"
 . "$TMP_DIR/dns-proxy-functions.sh"
 NAME=shadowsocksr
 
@@ -1234,5 +1238,89 @@ expect_status 2 "unknown monitor inventory poisons visible daemon state" ss_serv
 rm -f "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"
 reset_proc_fixture
 echo "Shadowsocks aggregate process-presence regression: PASS"
+
+# Watchcat DNS proxy recovery must use the cgroup gate and readiness check.
+(
+	run_bin() { ss_monitor_run_bin "$@"; }
+	MOCK_SS_CGROUPS=1
+	DNS_PDNSD_ENABLE=0
+	DNS_UPSTREAM='8.8.8.8#53'
+	DNS_START_MODE=ready
+	CHINADNS_START_MODE=ready
+	rm -f "$PROCESS_STATE_DIR/dnsproxy" "$PROCESS_STATE_DIR/dns2tcp" \
+		"$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids" \
+		"$PROCESS_STATE_DIR/chinadns_launches" "$PROCESS_STATE_DIR/pidof_unknown"
+	rm -rf "$SS_PROC_ROOT/4247"
+	: > "$MONITOR_CGROUP_LOG"
+	if ss_monitor_start_dns_proxy; then
+		:
+	else
+		fail "watchcat dnsproxy replacement did not become ready"
+	fi
+	[ -f "$PROCESS_STATE_DIR/dnsproxy" ] || fail "watchcat dnsproxy replacement was not observed"
+	grep -Fqx 'write:/sys/fs/cgroup/cpu/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+		fail "watchcat dnsproxy replacement skipped CPU cgroup attachment"
+	grep -Fqx 'write:/sys/fs/cgroup/memory/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+		fail "watchcat dnsproxy replacement skipped memory cgroup attachment"
+
+	# An attachment failure must prevent the daemon itself from being executed.
+	rm -f "$PROCESS_STATE_DIR/dnsproxy"
+	: > "$MONITOR_CGROUP_LOG"
+	FAIL_MONITOR_CGROUP_ATTACH=cpu
+	expect_status 1 "watchcat DNS proxy CPU cgroup failure blocks launch" ss_monitor_start_dns_proxy
+	[ ! -f "$PROCESS_STATE_DIR/dnsproxy" ] || fail "watchcat launched dnsproxy after CPU cgroup failure"
+	grep -Fqx 'write:/sys/fs/cgroup/cpu/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+		fail "watchcat DNS proxy did not attempt CPU cgroup attachment"
+	if grep -Fq 'write:/sys/fs/cgroup/memory/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG"; then
+		fail "watchcat DNS proxy attempted memory attachment after CPU attachment failed"
+	fi
+	unset FAIL_MONITOR_CGROUP_ATTACH
+
+	# The alternate dns2tcp backend must share the same gate.
+	DNS_PDNSD_ENABLE=1
+	: > "$MONITOR_CGROUP_LOG"
+	if ss_monitor_start_dns_proxy; then
+		:
+	else
+		fail "watchcat dns2tcp replacement did not become ready"
+	fi
+	[ -f "$PROCESS_STATE_DIR/dns2tcp" ] || fail "watchcat dns2tcp replacement was not observed"
+	grep -Fqx 'write:/sys/fs/cgroup/cpu/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+		fail "watchcat dns2tcp replacement skipped CPU cgroup attachment"
+	grep -Fqx 'write:/sys/fs/cgroup/memory/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+		fail "watchcat dns2tcp replacement skipped memory cgroup attachment"
+	rm -f "$PROCESS_STATE_DIR/dns2tcp"
+
+	# ChinaDNS-ng watchdog recovery must also go through the monitor launcher.
+	: > "$MONITOR_CGROUP_LOG"
+	if ss_monitor_start_chinadns "$TMP_DIR/bin/chinadns-ng" ""; then
+		:
+	else
+		fail "watchcat ChinaDNS-ng replacement did not become ready"
+	fi
+	[ -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "watchcat ChinaDNS-ng child was not observed"
+	grep -Fqx 'write:/sys/fs/cgroup/cpu/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+		fail "watchcat ChinaDNS-ng replacement skipped CPU cgroup attachment"
+	grep -Fqx 'write:/sys/fs/cgroup/memory/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+		fail "watchcat ChinaDNS-ng replacement skipped memory cgroup attachment"
+
+	# A failed ChinaDNS-ng cgroup attach leaves the old service absent and
+	# must never publish a new daemon identity.
+	rm -f "$PROCESS_STATE_DIR/chinadns-ng" "$PROCESS_STATE_DIR/chinadns-ng.pids" \
+		"$PROCESS_STATE_DIR/chinadns_complete" "$PROCESS_STATE_DIR/chinadns_launches"
+	rm -rf "$SS_PROC_ROOT/4247"
+	: > "$MONITOR_CGROUP_LOG"
+	FAIL_MONITOR_CGROUP_ATTACH=memory
+	expect_status 1 "watchcat ChinaDNS-ng memory cgroup failure blocks launch" \
+		ss_monitor_start_chinadns "$TMP_DIR/bin/chinadns-ng" ""
+	[ ! -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "watchcat launched ChinaDNS-ng after memory cgroup failure"
+	[ ! -s "$PROCESS_STATE_DIR/chinadns_launches" ] ||
+		fail "ChinaDNS-ng mock executed despite memory cgroup failure"
+	grep -Fqx 'write:/sys/fs/cgroup/cpu/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+		fail "watchcat ChinaDNS-ng did not attempt CPU attachment first"
+	grep -Fqx 'write:/sys/fs/cgroup/memory/shadowsocksr/tasks' "$MONITOR_CGROUP_LOG" ||
+		fail "watchcat ChinaDNS-ng did not expose memory attachment failure"
+)
+echo "Shadowsocks watchcat restart cgroup regression: PASS"
 
 echo "Shadowsocks process lifecycle regression: PASS"

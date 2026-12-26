@@ -181,18 +181,112 @@ stop_dns_proxy() {
 }
 
 start_dns_proxy() {
-	pdnsd_enable=$(nvram get pdnsd_enable) # 0: dnsproxy , 1: dns2tcp
-	pdnsd_enable_flag=$pdnsd_enable
-	if [ $pdnsd_enable = 1 ]; then
-	    log "启动 dns2tcp：5353 端口..."
-		dns2tcp -L"127.0.0.1#5353" -R"$(nvram get tunnel_forward)" >/dev/null 2>&1 &
-	elif [ $pdnsd_enable = 0 ]; then
-		remote_ip=`echo "$(nvram get tunnel_forward)" | awk -F '#' '{print $1}'`
-		log "启动 dnsproxy：5353 端口..."
-		dnsproxy -d -p 5353 -R $remote_ip >/dev/null 2>&1 &
+	local pdnsd_enable=""
+	local dns_upstream=""
+	local remote_ip=""
+	local dns_process=""
+	local launch_status=0
+
+	if pdnsd_enable=$(nvram get pdnsd_enable); then
+		:
 	else
-		log "DNS解析方式不支持该选项: $pdnsd_enable , 建议选择dnsproxy"
+		launch_status=$?
+		log "Cannot read DNS proxy selector during watchdog recovery (status=$launch_status)"
+		return "$launch_status"
 	fi
+	if dns_upstream=$(nvram get tunnel_forward); then
+		:
+	else
+		launch_status=$?
+		log "Cannot read DNS upstream during watchdog recovery (status=$launch_status)"
+		return "$launch_status"
+	fi
+	remote_ip=${dns_upstream%%#*}
+	[ -n "$remote_ip" ] && [ "$remote_ip" != "nil" ] || {
+		log "DNS upstream is empty; refusing watchdog restart"
+		return 1
+	}
+	case "$remote_ip" in
+		*[[:space:]]*)
+			log "DNS upstream contains whitespace; refusing watchdog restart"
+			return 1
+			;;
+	esac
+
+	case "$pdnsd_enable" in
+		1) dns_process=dns2tcp ;;
+		0) dns_process=dnsproxy ;;
+		*)
+			log "DNS解析方式不支持该选项: $pdnsd_enable , refusing watchdog restart"
+			return 1
+			;;
+	esac
+
+	ipset add gfwlist "$remote_ip" 2>/dev/null
+	if [ "$dns_process" = "dns2tcp" ]; then
+		log "启动 dns2tcp：5353 端口..."
+		if run_bin dns2tcp -L"127.0.0.1#5353" -R"$remote_ip"; then
+			return 0
+		else
+			launch_status=$?
+		fi
+	else
+		log "启动 dnsproxy：5353 端口..."
+		if run_bin dnsproxy -d -p 5353 -R "$remote_ip"; then
+			return 0
+		else
+			launch_status=$?
+		fi
+	fi
+
+	log "DNS proxy watchdog replacement failed: $dns_process (status=$launch_status)"
+	if ! ss_stop_named_processes "$dns_process"; then
+		log "DNS proxy watchdog cleanup could not verify $dns_process shutdown"
+	fi
+	return "$launch_status"
+}
+
+ss_monitor_start_chinadns() {
+	[ "$#" -eq 2 ] || return 2
+	local chinadns_bin="$1"
+	local local_chnlist_file="$2"
+	local china_dns=""
+	local launch_status=0
+
+	[ -x "$chinadns_bin" ] || return 127
+	if china_dns=$(nvram get china_dns); then
+		:
+	else
+		launch_status=$?
+		log "Cannot read ChinaDNS-ng upstream during watchdog recovery (status=$launch_status)"
+		return "$launch_status"
+	fi
+	[ -n "$china_dns" ] && [ "$china_dns" != "nil" ] || {
+		log "ChinaDNS-ng upstream is empty; refusing watchdog restart"
+		return 1
+	}
+
+	if [ -n "$local_chnlist_file" ] && [ -f "$local_chnlist_file" ]; then
+		if run_bin "$chinadns_bin" -b 0.0.0.0 -l 65353 -c "$china_dns" \
+			-t 127.0.0.1#5353 -4 china -M -m "$local_chnlist_file"; then
+			return 0
+		else
+			launch_status=$?
+		fi
+	else
+		if run_bin "$chinadns_bin" -b 0.0.0.0 -l 65353 -c "$china_dns" \
+			-t 127.0.0.1#5353 -4 china; then
+			return 0
+		else
+			launch_status=$?
+		fi
+	fi
+
+	log "ChinaDNS-ng watchdog replacement failed (status=$launch_status)"
+	if ! ss_stop_named_processes chinadns-ng; then
+		log "ChinaDNS-ng watchdog cleanup could not verify shutdown"
+	fi
+	return "$launch_status"
 }
 
 #TODO 这个监控还可以优化！
@@ -317,14 +411,26 @@ do
 				log "chinadns-ng tunnel error.restart!"
 				if ! ss_stop_named_processes chinadns-ng; then log "chinadns-ng stop unverified; refusing replacement launch"; continue; fi
 				if ! stop_dns_proxy; then log "DNS proxy stop unverified; refusing chinadns-ng restart"; continue; fi
-				start_dns_proxy
+				if start_dns_proxy; then
+					:
+				else
+					launch_status=$?
+					log "DNS proxy restart failed; refusing ChinaDNS-ng replacement (status=$launch_status)"
+					continue
+				fi
 				local_chnlist_file='/etc/storage/chinadns/chnlist_mini.txt'
 				if [ -f "$local_chnlist_file" ]; then
-				  log "启动chinadns分流，仅国外域名走DNS代理..."
-				  chinadns-ng -b 0.0.0.0 -l 65353 -c "$(nvram get china_dns)" -t 127.0.0.1#5353 -4 china -M -m "$local_chnlist_file" >/dev/null 2>&1 &
+					log "启动chinadns分流，仅国外域名走DNS代理..."
 				else
-				  log "启动chinadns分流，全部域名走DNS代理...本次不使用本地cdn域名文件$local_chnlist_file, 下次你自已可以创建它，文件中每行表示一个域名（不用要子域名）"
-				  chinadns-ng -b 0.0.0.0 -l 65353 -c "$(nvram get china_dns)" -t 127.0.0.1#5353 -4 china >/dev/null 2>&1 &
+					log "启动chinadns分流，全部域名走DNS代理...本次不使用本地cdn域名文件$local_chnlist_file, 下次你自已可以创建它，文件中每行表示一个域名（不用要子域名）"
+					local_chnlist_file=""
+				fi
+				if ss_monitor_start_chinadns /usr/bin/chinadns-ng "$local_chnlist_file"; then
+					:
+				else
+					launch_status=$?
+					log "ChinaDNS-ng restart failed; DNSMasq configuration was not replaced (status=$launch_status)"
+					continue
 				fi
 				sed -i '/no-resolv/d' /etc/storage/dnsmasq/dnsmasq.conf
 				sed -i '/server=127.0.0.1/d' /etc/storage/dnsmasq/dnsmasq.conf
