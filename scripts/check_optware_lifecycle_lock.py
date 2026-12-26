@@ -1041,7 +1041,8 @@ require("storage_optware_revoke_retry_allowed(storage_optware_revoke_pending,sto
         "storage_optware_revoke_start_allowed(storage_optware_revoke_pending," in revoke_retry,
         "removable Optware stop retries must use pending revocation state, including after reauthorization")
 
-require("storage_optware_revoke_authorization_poll_required(" in revoke_retry and
+require("storage_optware_revoke_resume_allowed(" in revoke_retry and
+        "storage_optware_revoke_authorization_poll_required(" in revoke_retry and
         "storage_optware_revoke_complete ||" in revoke_retry and
         "start_result=storage_optware_revoke_start_worker();" in "".join(revoke_retry.split()) and
         "storage_optware_revoke_retry_at=uptime()+STORAGE_OPTWARE_REVOKE_RETRY_SECONDS;" in "".join(revoke_retry.split()) and

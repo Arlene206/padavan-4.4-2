@@ -397,7 +397,10 @@ static void storage_optware_revoke_retry(void)
   init_schedule_alarm_earliest(1U);
   return;
  }
- if(auth_status==0 && storage_optware_revoke_complete) {
+ if(storage_optware_revoke_complete &&
+    storage_optware_revoke_resume_allowed(
+     storage_optware_revoke_restart_pending,auth_status,
+     storage_optware_revoke_pid>0)) {
   (void)storage_optware_revoke_publish_restart();
   return;
  }
