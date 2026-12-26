@@ -91,8 +91,10 @@ require("int fill_dnsmasq_servers_status(int *changed);" in rc_header,
         "status-returning generator must be declared in rc.h")
 
 require("static int dns_servers_reload_pending;" not in update and
-        "int dns_servers_reload_pending = 0;" in update,
-        "reload pending state must not live only in a short-lived applet process")
+        "int dns_servers_reload_pending = 0;" in update and
+        "get_nvram_int_checked_status(" in update and
+        "DNSMASQ_RELOAD_PENDING, &dns_servers_reload_pending" in update,
+        "resolver applet must read the shared pending marker through checked NVRAM; its local integer is only an output buffer")
 require("fill_dnsmasq_servers_status(&dns_servers_changed)" in update,
         "resolver update must regenerate the independent split-DNS snapshot")
 require("DNSMASQ_RELOAD_PENDING" in update and
