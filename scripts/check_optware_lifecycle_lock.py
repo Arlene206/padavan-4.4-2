@@ -329,7 +329,7 @@ require(opt_source_guard < opt_source_status < opt_bind and
         "opt-mount must reject symlinked removable /opt sources before binding")
 
 mount_setup_start = mount_caller.index("# The filesystem under /opt belongs")
-mount_services_start = mount_caller.index("if ! optware_lifecycle_start_services /opt/etc/init.d; then")
+mount_services_start = mount_caller.index("if ! optware_lifecycle_run_services_checked /opt /opt/etc/init.d start; then")
 pre_service_setup = mount_caller[mount_setup_start:mount_services_start]
 require("optware_mount_owned=1" in mount_caller and
         mount_caller.index("optware_mount_owned=1") > opt_bind and
