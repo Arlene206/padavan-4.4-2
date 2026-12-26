@@ -1,3 +1,8 @@
+## 2026-12-26 — Align compact-source postcondition assertions
+
+- RStats policy run `51904389229` on `7b42581195750528578c03a0324e45d03eec9691` completed PASS: the GNU89/ASan/UBSan RStats test compiled and ran, and deferred dispatch/storage plus optional-daemon recovery checks passed. The process-lifecycle run `51904389201` executed its compile/runtime tests and all integration checks up to the RStats source contract, then failed only because the newly added checker searched a whitespace-compacted C function for the spaced token `return result;`; the actual compact token is `returnresult;`.
+- LLTD source commit `4b39e3f6c20f3ef80eb295d49de23dee63435238` also introduced the same spaced-token assertion against a compact source string in two LLTD contract sections. This commit corrects all three checker assertions; no production C changes are made in this checker-only follow-up.
+- MiniUPnP config workflow run `51904502677` on `f7578fbd3647ff55714b15b344a8f53d0da41d49` had reached its final regression steps and was still IN_PROGRESS at this poll. Exact-SHA result must be checked separately. 4b39 process-lifecycle rerun follows from the corrected static contract.
 ## 2026-12-26 — Confirm global LLTD absence after PID-file-targeted stop
 
 - Applied the same singleton postcondition fix to LLTD after tracing its complete RC lifecycle: `start_lltd_enabled_unlocked()` launches only the `br0` instance and considers `lld2d` a process-name singleton, while `restart_lltd_unlocked()` already performs a global `process_inventory_scan("lld2d")` before starting a replacement. `stop_lltd_unlocked()` previously stopped only the br0 PID-file identity and returned success without checking for another live `lld2d` generation.

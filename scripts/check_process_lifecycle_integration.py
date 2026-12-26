@@ -3095,7 +3095,7 @@ assert "optional_daemon_stop_complete(command_status,process_state)" in compact_
 assert compact_lltd_stop.index('kill_services_with_pidfiles(NULL,pidfiles,"lld2d",0,2,1)') < compact_lltd_stop.index('process_inventory_scan("lld2d",&snapshot)') < compact_lltd_stop.index("optional_daemon_stop_complete(command_status,process_state)")
 assert "process_snapshot_release(&snapshot)" in compact_lltd_stop
 assert "optional_daemon_stop_failure_errno(" in compact_lltd_stop
-assert "return result;" in compact_lltd_stop
+assert "returnresult;" in compact_lltd_stop
 assert "kill_services(" not in lltd_stop
 lltd_restart = c_function_body(services_source, "restart_lltd_unlocked(void)")
 compact_lltd_restart = "".join(lltd_restart.split())
@@ -3133,7 +3133,7 @@ assert "optional_daemon_stop_complete(command_status,process_state)" in compact_
 assert compact_lltd_stop.index('kill_services_with_pidfiles(NULL,pidfiles,"lld2d",0,2,1)') < compact_lltd_stop.index('process_inventory_scan("lld2d",&snapshot)') < compact_lltd_stop.index("optional_daemon_stop_complete(command_status,process_state)")
 assert "process_snapshot_release(&snapshot)" in compact_lltd_stop
 assert "optional_daemon_stop_failure_errno(" in compact_lltd_stop
-assert "return result;" in compact_lltd_stop
+assert "returnresult;" in compact_lltd_stop
 assert "kill_services(" not in lltd_stop
 lltd_restart = c_function_body(services_source, "restart_lltd_unlocked(void)")
 assert "stop_lltd_unlocked()" in lltd_restart
@@ -3162,7 +3162,7 @@ assert rstats_stop_postcondition in compact_rstats_stop
 assert compact_rstats_stop.index(rstats_stop_command) < compact_rstats_stop.index(rstats_stop_scan) < compact_rstats_stop.index(rstats_stop_postcondition)
 assert "process_snapshot_release(&snapshot)" in compact_rstats_stop
 assert "optional_daemon_stop_failure_errno(" in compact_rstats_stop
-assert "return result;" in compact_rstats_stop
+assert "returnresult;" in compact_rstats_stop
 assert "RSTATS_PID_FILE" in rstats_stop
 assert "kill_services(" not in rstats_stop
 
