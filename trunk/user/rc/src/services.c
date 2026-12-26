@@ -3665,9 +3665,39 @@ static int
 stop_rstats_unlocked(void)
 {
 	const char *pidfiles[] = { RSTATS_PID_FILE, NULL };
+	struct process_snapshot snapshot;
+	enum process_presence process_state;
+	int command_status, command_errno;
+	int scan_error, result, failure_errno;
 
-	/* Stop only the start-time identity published by the monitor itself. */
-	return kill_services_with_pidfiles(NULL, pidfiles, "rstats", 0, 3, 1);
+	/*
+	 * The PID file authorizes stopping one process generation. A stale
+	 * PID file can name an absent generation while a replacement rstats
+	 * process is already alive. RStats is a singleton, so report success
+	 * only after a complete process-name scan confirms global absence.
+	 */
+	errno = 0;
+	command_status = kill_services_with_pidfiles(
+		NULL, pidfiles, "rstats", 0, 3, 1);
+	command_errno = errno;
+	process_state = process_inventory_scan("rstats", &snapshot);
+	scan_error = snapshot.error;
+	process_snapshot_release(&snapshot);
+
+	result = optional_daemon_stop_complete(command_status, process_state);
+	if (result != 0) {
+		failure_errno = optional_daemon_stop_failure_errno(
+			command_status, command_errno, process_state, scan_error);
+		errno = failure_errno;
+		logmessage(LOGNAME,
+			   "rstats stop did not confirm process absence (presence=%d errno=%d)",
+			   process_state, failure_errno);
+		errno = failure_errno;
+		return result;
+	}
+
+	errno = 0;
+	return 0;
 }
 
 static int

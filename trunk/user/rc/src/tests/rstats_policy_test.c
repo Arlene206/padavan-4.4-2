@@ -15,6 +15,7 @@
 #include "rstats_speed_ring_policy.h"
 #include "rstats_ap_mode_policy.h"
 #include "rstats_wisp_history_policy.h"
+#include "optional_daemon_policy.h"
 
 static char last_temp[PATH_MAX];
 static int write_mode, write_calls;
@@ -859,7 +860,27 @@ static void test_wisp_history_skips_unknown_state(void)
 }
 
 
+static void test_pidfile_targeted_singleton_stop_requires_global_absence(void)
+{
+  /*
+   * A stale PID file can identify an absent generation while a different
+   * rstats generation remains live. The targeted stop is not complete until
+   * the singleton process-name inventory confirms ABSENT.
+   */
+  assert(optional_daemon_stop_complete(0, PROCESS_PRESENCE_ABSENT) == 0);
+  assert(optional_daemon_stop_complete(0, PROCESS_PRESENCE_RUNNING) == -1);
+  assert(optional_daemon_stop_failure_errno(
+      0, 0, PROCESS_PRESENCE_RUNNING, 0) == EBUSY);
+  assert(optional_daemon_stop_complete(0, PROCESS_PRESENCE_UNKNOWN) == -1);
+  assert(optional_daemon_stop_failure_errno(
+      0, 0, PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
+  assert(optional_daemon_stop_complete(-1, PROCESS_PRESENCE_ABSENT) == -1);
+  assert(optional_daemon_stop_failure_errno(
+      -1, EPERM, PROCESS_PRESENCE_ABSENT, 0) == EPERM);
+}
+
 int main(void) {
+  test_pidfile_targeted_singleton_stop_requires_global_absence();
   test_wisp_history_skips_unknown_state();
   test_ap_mode_cache_is_invalidated_on_read_failure();
   test_speed_counter_delta_tracks_interface_epochs_and_rollover();

@@ -3141,7 +3141,16 @@ for public_name, unlocked_name in (
 
 rstats_stop = c_function_body(services_source, "stop_rstats_unlocked(void)")
 compact_rstats_stop = "".join(rstats_stop.split())
-assert "returnkill_services_with_pidfiles(NULL,pidfiles,\"rstats\",0,3,1);" in compact_rstats_stop
+rstats_stop_command = 'kill_services_with_pidfiles(NULL,pidfiles,"rstats",0,3,1);'
+rstats_stop_scan = 'process_inventory_scan("rstats",&snapshot);'
+rstats_stop_postcondition = "optional_daemon_stop_complete(command_status,process_state)"
+assert rstats_stop_command in compact_rstats_stop
+assert rstats_stop_scan in compact_rstats_stop
+assert rstats_stop_postcondition in compact_rstats_stop
+assert compact_rstats_stop.index(rstats_stop_command) < compact_rstats_stop.index(rstats_stop_scan) < compact_rstats_stop.index(rstats_stop_postcondition)
+assert "process_snapshot_release(&snapshot)" in compact_rstats_stop
+assert "optional_daemon_stop_failure_errno(" in compact_rstats_stop
+assert "return result;" in compact_rstats_stop
 assert "RSTATS_PID_FILE" in rstats_stop
 assert "kill_services(" not in rstats_stop
 

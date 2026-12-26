@@ -1,3 +1,9 @@
+## 2026-12-26 — Verify singleton RStats absence after PID-file-targeted stop
+
+- Fixed a confirmed false-success path in `stop_rstats_unlocked()`: a stale PID file can identify a vanished process generation while a different `rstats` generation remains alive. The PID-file stop helper correctly avoids signaling an unowned generation, but the wrapper previously returned success without checking the singleton service's global postcondition.
+- The stop path now performs a complete `process_inventory_scan("rstats")` after the targeted stop and only reports success when the command succeeded and the postcondition is ABSENT. RUNNING becomes `EBUSY`; UNKNOWN preserves the procfs scan error; a primary stop-command error remains primary. The inventory snapshot is always released.
+- Added `test_pidfile_targeted_singleton_stop_requires_global_absence` to the GNU89 ASan/UBSan RStats policy test and updated the process-lifecycle integration checker to require command → global scan → stop postcondition ordering. `rstats-stability.yml` now includes the shared-header search path and asserts the regression is present.
+- Exact-SHA RStats, process-lifecycle and compiler/checker Actions are pending for this commit. No local compilation or physical-router L4 is claimed.
 ## 2026-12-26 — Repair YAML heredoc indentation in the UPnP checker refresh
 
 - The first checker-update commit `0c2b2cfc9ca4f430212dea5db1b7bb358c030ae2` created the intended assertion changes but omitted YAML block indentation on inserted heredoc lines. GitHub recorded Firewall run `51904100341` and MiniUPnP config run `51904101771` as failed with zero jobs; no test job ran and no product behavior was evaluated.
