@@ -232,14 +232,88 @@ is_running() {
 }
 
 # A detached launcher can succeed before the child becomes visible in procfs.
-# Reconcile with the identity-bound stop path and preserve readiness failure.
+# Keep checking under the caller's lifecycle lock so a late child is stopped
+# using a fresh executable/argv/start_time snapshot.
 iperf3_start_rollback() {
     iperf3_rollback_primary_status="$1"
+    iperf3_rollback_cleanup_status=0
+    iperf3_rollback_grace_unknown=0
+    iperf3_rollback_final_state=2
+
     if func_stop; then
-        log_message "startup rollback confirmed server absence"
+        :
     else
-        iperf3_rollback_cleanup_status=$?
-        log_message "startup rollback could not confirm server absence (status=$iperf3_rollback_cleanup_status)"
+        iperf3_rollback_initial_stop_status=$?
+        iperf3_rollback_cleanup_status=$iperf3_rollback_initial_stop_status
+        [ "$iperf3_rollback_initial_stop_status" -eq 2 ] &&
+            iperf3_rollback_grace_unknown=1
+    fi
+
+    iperf3_rollback_attempt=0
+    while [ "$iperf3_rollback_attempt" -lt 3 ]; do
+        if sleep 1; then
+            :
+        else
+            iperf3_rollback_wait_status=$?
+            [ "$iperf3_rollback_cleanup_status" -ne 0 ] ||
+                iperf3_rollback_cleanup_status=$iperf3_rollback_wait_status
+            iperf3_rollback_grace_unknown=1
+            iperf3_rollback_final_state=2
+            break
+        fi
+
+        if iperf3_process_state; then
+            iperf3_rollback_probe_state=0
+        else
+            iperf3_rollback_probe_state=$?
+        fi
+        case "$iperf3_rollback_probe_state" in
+            1)
+                iperf3_rollback_final_state=1
+                ;;
+            0)
+                iperf3_rollback_final_state=0
+                if func_stop; then
+                    :
+                else
+                    iperf3_rollback_retry_stop_status=$?
+                    [ "$iperf3_rollback_cleanup_status" -ne 0 ] ||
+                        iperf3_rollback_cleanup_status=$iperf3_rollback_retry_stop_status
+                    [ "$iperf3_rollback_retry_stop_status" -eq 2 ] &&
+                        iperf3_rollback_grace_unknown=1
+                fi
+                if iperf3_process_state; then
+                    iperf3_rollback_after_stop_state=0
+                else
+                    iperf3_rollback_after_stop_state=$?
+                fi
+                case "$iperf3_rollback_after_stop_state" in
+                    1) iperf3_rollback_final_state=1 ;;
+                    0) iperf3_rollback_final_state=0 ;;
+                    *)
+                        iperf3_rollback_final_state=2
+                        iperf3_rollback_grace_unknown=1
+                        [ "$iperf3_rollback_cleanup_status" -ne 0 ] ||
+                            iperf3_rollback_cleanup_status=$iperf3_rollback_after_stop_state
+                        ;;
+                esac
+                ;;
+            *)
+                iperf3_rollback_final_state=2
+                iperf3_rollback_grace_unknown=1
+                [ "$iperf3_rollback_cleanup_status" -ne 0 ] ||
+                    iperf3_rollback_cleanup_status=$iperf3_rollback_probe_state
+                ;;
+        esac
+        iperf3_rollback_attempt=$((iperf3_rollback_attempt + 1))
+    done
+
+    # UNKNOWN is sticky: later ABSENT samples cannot prove the whole window.
+    if [ "$iperf3_rollback_grace_unknown" -eq 0 ] &&
+       [ "$iperf3_rollback_final_state" -eq 1 ]; then
+        log_message "startup rollback confirmed server absence after grace window (stop status=$iperf3_rollback_cleanup_status)"
+    else
+        log_message "startup rollback could not confirm server absence (status=$iperf3_rollback_cleanup_status state=$iperf3_rollback_final_state unknown=$iperf3_rollback_grace_unknown)"
     fi
     return "$iperf3_rollback_primary_status"
 }
@@ -267,6 +341,7 @@ func_start() {
     else
         launch_status=$?
         log_message "server launcher failed (status=$launch_status)"
+        iperf3_start_rollback "$launch_status"
         return "$launch_status"
     fi
 

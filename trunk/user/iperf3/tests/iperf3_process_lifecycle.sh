@@ -48,23 +48,30 @@ STUB
 
 cat > "$BIN_DIR/sleep" <<'STUB'
 #!/bin/sh
+sleep_count=0
+[ ! -r "$IPERF3_TEST_SLEEP_COUNT" ] ||
+    IFS= read -r sleep_count < "$IPERF3_TEST_SLEEP_COUNT"
+sleep_count=$((sleep_count + 1))
+printf '%s\n' "$sleep_count" > "$IPERF3_TEST_SLEEP_COUNT"
+if [ "${IPERF3_TEST_LATE_AFTER_SLEEP:-0}" -eq "$sleep_count" ] &&
+   [ -n "${IPERF3_TEST_LATE_PID:-}" ] &&
+   [ ! -e "$IPERF3_TEST_LATE_MARKER" ]; then
+    : > "$IPERF3_TEST_LATE_MARKER"
+    mkdir -p "$IPERF3_TEST_PROC_ROOT/$IPERF3_TEST_LATE_PID"
+    printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
+        "$IPERF3_TEST_LATE_PID" iperf3 "${IPERF3_TEST_LATE_PID}00" > \
+        "$IPERF3_TEST_PROC_ROOT/$IPERF3_TEST_LATE_PID/stat"
+    ln -s "$IPERF3_TEST_BIN" \
+        "$IPERF3_TEST_PROC_ROOT/$IPERF3_TEST_LATE_PID/exe"
+    printf '%s\000-s\000' "$IPERF3_TEST_BIN" > \
+        "$IPERF3_TEST_PROC_ROOT/$IPERF3_TEST_LATE_PID/cmdline"
+fi
 exit 0
 STUB
 
 cat > "$BIN_DIR/logger" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$IPERF3_TEST_LOGS"
-case "$*" in
-    *"launcher returned success but no server process appeared"*)
-        if [ "${IPERF3_TEST_LATE_PID:-0}" = 1 ]; then
-            mkdir -p "$IPERF3_PROC_ROOT/398"
-            printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
-                398 iperf3 39800 > "$IPERF3_PROC_ROOT/398/stat"
-            ln -s "$IPERF3_BIN" "$IPERF3_PROC_ROOT/398/exe"
-            printf '%s\000-s\000' "$IPERF3_BIN" > "$IPERF3_PROC_ROOT/398/cmdline"
-        fi
-        ;;
-esac
 exit 0
 STUB
 chmod 700 "$BIN_DIR/"*
@@ -72,6 +79,12 @@ chmod 700 "$BIN_DIR/"*
 : > "$TMP_DIR/iperf3"
 chmod 700 "$TMP_DIR/iperf3"
 export IPERF3_TEST_EVENTS="$EVENTS" IPERF3_PROC_ROOT="$PROC_ROOT"
+IPERF3_TEST_SLEEP_COUNT="$TMP_DIR/sleep-count"
+IPERF3_TEST_LATE_MARKER="$TMP_DIR/late-child-created"
+IPERF3_TEST_PROC_ROOT="$PROC_ROOT"
+IPERF3_TEST_BIN="$TMP_DIR/iperf3"
+export IPERF3_TEST_SLEEP_COUNT IPERF3_TEST_LATE_MARKER
+export IPERF3_TEST_PROC_ROOT IPERF3_TEST_BIN
 export IPERF3_BIN="$TMP_DIR/iperf3"
 PATH="$BIN_DIR:$PATH"
 export PATH
@@ -305,22 +318,49 @@ fi
 echo "iperf3 lifecycle works without optional ash command -v builtin: PASS"
 
 
-# A daemon that becomes visible only after the final readiness probe is still
-# owned by this launcher attempt and must be stopped by its verified identity.
+# The initial rollback stop sees ABSENT; a detached child appears during
+# the grace window and must be stopped from a fresh identity snapshot.
 rm -rf "$PROC_ROOT/329" "$PROC_ROOT/398"
 : > "$EVENTS"
-IPERF3_TEST_LATE_PID=1
-export IPERF3_TEST_LATE_PID
+: > "$TMP_DIR/sleep-count"
+rm -f "$IPERF3_TEST_LATE_MARKER"
+IPERF3_TEST_LATE_PID=398
+IPERF3_TEST_LATE_AFTER_SLEEP=4
+export IPERF3_TEST_LATE_PID IPERF3_TEST_LATE_AFTER_SLEEP
 if run_action start; then
     action_status=0
 else
     action_status=$?
 fi
 [ "$action_status" -eq 1 ] || fail "late-child startup timeout returned $action_status, expected 1"
+[ -e "$IPERF3_TEST_LATE_MARKER" ] || fail "late child was not injected after the initial rollback stop"
 grep -Fqx 'signal:-TERM 398' "$EVENTS" || fail "late child did not receive identity-checked TERM rollback"
-[ ! -d "$PROC_ROOT/398" ] || fail "late child survived failed-start rollback"
-grep -Fq 'startup rollback confirmed server absence' "$IPERF3_TEST_LOGS" || fail "successful startup rollback was not logged"
-unset IPERF3_TEST_LATE_PID
-echo "iperf3 failed readiness rolls back a late detached child: PASS"
+[ ! -d "$PROC_ROOT/398" ] || fail "late child survived the rollback grace window"
+grep -Fq 'startup rollback confirmed server absence after grace window' "$IPERF3_TEST_LOGS" || fail "grace-window startup rollback was not logged"
+unset IPERF3_TEST_LATE_PID IPERF3_TEST_LATE_AFTER_SLEEP
+echo "iperf3 failed readiness stops a child that appears after initial ABSENT rollback scan: PASS"
+
+# A nonzero daemonizer result still owns any child that becomes visible in its
+# rollback grace window; preserve the launcher's original status after cleanup.
+rm -rf "$PROC_ROOT/398" "$PROC_ROOT/399"
+: > "$EVENTS"
+: > "$TMP_DIR/sleep-count"
+rm -f "$IPERF3_TEST_LATE_MARKER"
+IPERF3_LAUNCH_STATUS=7
+IPERF3_TEST_LATE_PID=399
+IPERF3_TEST_LATE_AFTER_SLEEP=1
+export IPERF3_LAUNCH_STATUS IPERF3_TEST_LATE_PID IPERF3_TEST_LATE_AFTER_SLEEP
+if run_action start; then
+    action_status=0
+else
+    action_status=$?
+fi
+[ "$action_status" -eq 7 ] || fail "launcher failure cleanup changed original status to $action_status"
+[ -e "$IPERF3_TEST_LATE_MARKER" ] || fail "launcher-failure late child was not injected"
+grep -Fqx 'signal:-TERM 399' "$EVENTS" || fail "launcher-failure late child did not receive identity-checked TERM"
+[ ! -d "$PROC_ROOT/399" ] || fail "launcher-failure late child survived rollback"
+grep -Fq 'server launcher failed (status=7)' "$IPERF3_TEST_LOGS" || fail "original launcher failure status was not logged"
+unset IPERF3_LAUNCH_STATUS IPERF3_TEST_LATE_PID IPERF3_TEST_LATE_AFTER_SLEEP
+echo "iperf3 launcher failure preserves status and rolls back late detached child: PASS"
 
 echo "iperf3 exact executable/argv stop, start_time identity, UNKNOWN inventory, bounded TERM/KILL and startup readiness: PASS"
