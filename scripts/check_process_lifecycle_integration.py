@@ -3381,7 +3381,7 @@ for signature, daemon, stop_name, start_name, label in (
     )
     start_call = restart_body.index(start_name, restart_gate)
     assert stop_call < presence_check < restart_gate < start_call
-    assert "optional_daemon_stop_failure_errno(" in restart_body[presence_check:restart_gate]
+    assert "optional_daemon_stop_failure_errno(" in restart_body[restart_gate:start_call]
     assert "PROCESS_PRESENCE_ABSENT" in restart_body
     assert "PROCESS_PRESENCE_UNKNOWN" in restart_body or "process_state" in restart_body
     disabled_gate = "if (ss_tunnel_mode != 1)" if daemon == "ss-tunnel" else "if (enabled != 1)"
