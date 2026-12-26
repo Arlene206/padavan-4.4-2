@@ -90,10 +90,16 @@ compact_restart = "".join(restart.split())
 config_read = compact_restart.index('service_nvram_match_status("lltd_enable","1",0,&enabled);')
 config_error = compact_restart.index("if(config_status!=0)returnconfig_status;")
 stop_call = compact_restart.index("stop_lltd_unlocked()")
-stop_error = compact_restart.index("if(stop_status!=0)returnstop_status;")
-disabled = compact_restart.index("if(!enabled)return0;")
-start_call = compact_restart.index("returnstart_lltd_enabled_unlocked();")
-assert config_read < config_error < stop_call < stop_error < disabled < start_call
+stop_errno = compact_restart.index("stop_errno=errno;", stop_call)
+inventory = compact_restart.index('process_state=process_inventory_scan("lld2d",&snapshot);', stop_errno)
+scan_error = compact_restart.index("scan_error=snapshot.error;", inventory)
+gate = compact_restart.index("optional_daemon_restart_can_start(stop_status,process_state)", scan_error)
+release = compact_restart.index("process_snapshot_release(&snapshot);", gate)
+stop_diagnostic = compact_restart.index("if(stop_status!=0)logmessage(", release)
+disabled = compact_restart.index("if(!enabled)return0;", stop_diagnostic)
+start_call = compact_restart.index("returnstart_lltd_enabled_unlocked();", disabled)
+assert config_read < config_error < stop_call < stop_errno < inventory < scan_error < gate < release < stop_diagnostic < disabled < start_call
+assert "if(stop_status!=0)returnstop_status;" not in compact_restart
 assert "start_lltd_unlocked()" not in compact_restart
 assert "stop_lltd()" not in compact_restart
 
