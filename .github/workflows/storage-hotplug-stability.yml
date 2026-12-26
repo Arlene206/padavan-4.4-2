@@ -976,17 +976,31 @@ jobs:
           init_source = (rc_dir / "init.c").read_text()
 
           def function_body(text, signature):
-              start = text.index(signature)
-              brace = text.index("{", start)
-              depth = 0
-              for pos in range(brace, len(text)):
-                  if text[pos] == "{":
-                      depth += 1
-                  elif text[pos] == "}":
-                      depth -= 1
-                      if depth == 0:
-                          return text[brace + 1:pos]
-              raise AssertionError(f"unterminated function: {signature}")
+              # Skip prototypes: the first following brace may belong to a
+              # different function, so select an occurrence whose opening
+              # brace precedes the next declaration terminator.
+              search_from = 0
+              while True:
+                  start = text.find(signature, search_from)
+                  if start < 0:
+                      break
+                  brace = text.find("{", start + len(signature))
+                  semicolon = text.find(";", start + len(signature))
+                  if brace < 0:
+                      break
+                  if semicolon >= 0 and semicolon < brace:
+                      search_from = start + len(signature)
+                      continue
+                  depth = 0
+                  for pos in range(brace, len(text)):
+                      if text[pos] == "{":
+                          depth += 1
+                      elif text[pos] == "}":
+                          depth -= 1
+                          if depth == 0:
+                              return text[brace + 1:pos]
+                  raise AssertionError(f"unterminated function: {signature}")
+              raise AssertionError(f"function definition not found: {signature}")
 
           get_action = function_body(common_ex, "get_hotplug_action(")
           assert "return hotplug_action_parse(action);" in get_action
