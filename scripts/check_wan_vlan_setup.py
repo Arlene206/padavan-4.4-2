@@ -180,6 +180,35 @@ fd = body(netutils, "br_set_fd(")
 require("INT_MAX / 100" in fd and "return br_set_param_int(" in fd,
         "bridge forward-delay conversion must reject integer overflow")
 
+wan_start_abort = body(wan, "wan_start_abort_with_error_state(int failure_status)")
+require("if (failure_status == 0)" in wan_start_abort and
+        "failure_status = EIO;" in wan_start_abort and
+        "set_wan_unit_error_status(0, 1)" in wan_start_abort and
+        "rc_first_service_start_status(failure_status, publish_status)" in wan_start_abort,
+        "pre-unit WAN startup abort must publish err=1 while preserving the original failure")
+
+reset_abort = wan_start.index("if (wan_vars_reset_status != 0)")
+security_read = wan_start.index('get_nvram_int_checked_status(\n\t\t"fw_syn_cook"')
+security_abort = wan_start.index("if (nvram_status != 0)", security_read)
+tcp_policy_abort = wan_start.index("if (!rc_network_sysctl_tcp_syncookies_allows_wan(")
+callback_abort = wan_start.index("if (create_cb_links() != 0)")
+vinet_setup = wan_start.index("vlan_result = config_vinet_wan();")
+wisp_setup = wan_start.index("vlan_result = config_apcli_wisp();")
+viptv_setup = wan_start.index("vlan_result = launch_viptv_wan();")
+for begin, end, label in (
+    (reset_abort, security_read, "WAN protocol staging"),
+    (security_abort, tcp_policy_abort, "TCP SYN-cookie setting read"),
+    (tcp_policy_abort, callback_abort, "TCP SYN-cookie policy"),
+    (callback_abort, vinet_setup, "PPP callback-link preparation"),
+    (vinet_setup, wisp_setup, "WAN VLAN setup"),
+    (wisp_setup, viptv_setup, "AP-client WISP migration"),
+):
+    require("return wan_start_abort_with_error_state(" in wan_start[begin:end],
+            label + " failure must publish the WAN error marker before returning")
+require(wan_start.count("wan_start_abort_with_error_state(") == 6,
+        "every pre-unit WAN startup abort must use the checked error-state publisher")
+print("WAN early startup error-state publication contract: PASS")
+
 wan_start = body(wan, "start_wan(void)")
 static_mtu_start = wan_start.index("if (wan_mtu >= 1300 && wan_mtu < 1500)")
 static_mtu_end = wan_start.index('set_wan_unit_error_status(unit, wan_err);',

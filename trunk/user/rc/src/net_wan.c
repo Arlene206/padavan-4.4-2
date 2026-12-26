@@ -3882,6 +3882,22 @@ remove_cb_links(void)
 static int
 wan_up_internal_with_route_status(char *, int, int, int *);
 
+/*
+ * reset_wan_vars_status() clears the prior error marker before staging the
+ * next WAN attempt. Any pre-unit startup abort must republish err=1, or the
+ * UI and retry logic can mistake an unstarted WAN for a healthy connection.
+ */
+static int
+wan_start_abort_with_error_state(int failure_status)
+{
+	int publish_status;
+
+	if (failure_status == 0)
+		failure_status = EIO;
+	publish_status = set_wan_unit_error_status(0, 1);
+	return rc_first_service_start_status(failure_status, publish_status);
+}
+
 int
 start_wan(void)
 {
@@ -3904,7 +3920,7 @@ start_wan(void)
 		logmessage(LOGNAME,
 			   "aborting WAN startup because configured WAN protocol staging failed (status=%d)",
 			   wan_start_status);
-		return wan_start_status;
+		return wan_start_abort_with_error_state(wan_start_status);
 	}
 
 	/* Read the security policy before any WAN setup side effects. */
@@ -3914,7 +3930,7 @@ start_wan(void)
 		logmessage(LOGNAME,
 			   "aborting WAN startup: cannot read TCP SYN-cookie setting (status=%d)",
 			   nvram_status);
-		return nvram_status;
+		return wan_start_abort_with_error_state(nvram_status);
 	}
 	tcp_syncookies_enabled = tcp_syncookies_enabled ? 1 : 0;
 	sysctl_status = set_tcp_syncookies(tcp_syncookies_enabled, &tcp_syncookies_status);
@@ -3927,7 +3943,8 @@ start_wan(void)
 		logmessage(LOGNAME,
 			   "aborting WAN startup: configured TCP SYN cookies could not be applied (status=%d)",
 			   tcp_syncookies_status);
-		return rc_first_service_start_status(wan_start_status, tcp_syncookies_status);
+		return wan_start_abort_with_error_state(
+			rc_first_service_start_status(wan_start_status, tcp_syncookies_status));
 	}
 
 	/* Secure PPP callback/peer storage before publishing callback links. */
@@ -3937,7 +3954,7 @@ start_wan(void)
 			wan_start_status, callback_status);
 		logmessage(LOGNAME, "aborting WAN startup: PPP callback/peer directory setup failed (errno=%d)",
 			   callback_status);
-		return wan_start_status;
+		return wan_start_abort_with_error_state(wan_start_status);
 	}
 
 	vlan_result = config_vinet_wan();
@@ -3948,7 +3965,7 @@ start_wan(void)
 		cleanup_status = remove_cb_links();
 		if (cleanup_status != 0)
 			logmessage(LOGNAME, "WAN startup callback cleanup incomplete (status=%d)", cleanup_status);
-		return wan_start_status;
+		return wan_start_abort_with_error_state(wan_start_status);
 	}
 
 	/*
@@ -3965,7 +3982,7 @@ start_wan(void)
 		cleanup_status = remove_cb_links();
 		if (cleanup_status != 0)
 			logmessage(LOGNAME, "WAN startup callback cleanup incomplete (status=%d)", cleanup_status);
-		return wan_start_status;
+		return wan_start_abort_with_error_state(wan_start_status);
 	}
 
 	vlan_result = launch_viptv_wan();
