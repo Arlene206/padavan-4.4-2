@@ -1,3 +1,10 @@
+## 2026-12-26 — Align the handoff checkpoint with the mandatory docs contract
+
+- Exact docs SHA `0b5f2ed74bb348050db5f8fbeb42a64715385863` passed the MiniUPnP descriptor, UDP receive, NFQUEUE framing, SSDP header, text-policy, config-line, 802.1x event-loop/RADIUS and bounds checks. The AI handoff docs contract failed only because the handoff section omitted the required explicit end-of-session accuracy-checkpoint wording.
+- Updated `SESSION_HANDOFF.md` to state the mandatory checkpoint and conditional document-edit rule explicitly, preserving the active VPN/XY-C1 first action. No source changes.
+- XY-C1 run `51917704666` on source SHA `684fd210d69b5b4a4a72fa7bfed333b14bfeace1` remained in Build XY-C1 at last poll; TRX verification and artifact upload were pending. No L3 claim.
+- The next exact-head handoff Actions must pass on this docs-only descendant; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 ## 2026-12-26 — Validate VPN client route selectors at backend and UI boundaries
 
 - Product commit `745a73f3b38935431d1a47076c4dbeb9b7f80fb9` fixes a confirmed fail-open interpretation of `vpnc_dgw`: a direct string comparison treated malformed values as "disabled". The route-lease builder now uses the existing strict NVRAM boolean parser and rejects malformed values before publishing the route lease. Added GNU89 policy coverage for empty/default-off, 0, 1, whitespace-padded 1, malformed strings and null arguments.
