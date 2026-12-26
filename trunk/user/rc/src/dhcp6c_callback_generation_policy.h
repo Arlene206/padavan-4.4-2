@@ -52,11 +52,17 @@ dhcp6c_callback_read_retry_with(dhcp6c_callback_read_operation read_operation,
 		return -1;
 	}
 	for (;;) {
+		errno = 0;
 		count = read_operation(fd, buffer, length);
-		if (count >= 0)
+		if (count >= 0) {
+			errno = 0;
 			return count;
-		if (errno != EINTR)
+		}
+		if (errno != EINTR) {
+			if (errno <= 0)
+				errno = EIO;
 			return -1;
+		}
 		if (++interruptions >= DHCP6C_CALLBACK_IO_EINTR_RETRIES) {
 			errno = EINTR;
 			return -1;
@@ -76,11 +82,17 @@ dhcp6c_callback_write_retry_with(dhcp6c_callback_write_operation write_operation
 		return -1;
 	}
 	for (;;) {
+		errno = 0;
 		count = write_operation(fd, buffer, length);
-		if (count >= 0)
+		if (count >= 0) {
+			errno = 0;
 			return count;
-		if (errno != EINTR)
+		}
+		if (errno != EINTR) {
+			if (errno <= 0)
+				errno = EIO;
 			return -1;
+		}
 		if (++interruptions >= DHCP6C_CALLBACK_IO_EINTR_RETRIES) {
 			errno = EINTR;
 			return -1;
@@ -628,11 +640,14 @@ dhcp6c_callback_session_advance_with(
 		errno = EINVAL;
 		return -1;
 	}
+	errno = 0;
 	if (dhcp6c_callback_generation_next(*generation, &next) != 0)
 		goto failed;
+	errno = 0;
 	if (write_operation(path, lock_fd, next) != 0)
 		goto failed;
 	*generation = next;
+	errno = 0;
 	return 0;
 
 failed:

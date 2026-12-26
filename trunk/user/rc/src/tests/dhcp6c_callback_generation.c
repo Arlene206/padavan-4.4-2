@@ -603,6 +603,83 @@ test_callback_state_write_progress_resets_eintr_budget(void)
 }
 
 
+static unsigned int callback_test_errno_retry_calls;
+
+static ssize_t
+callback_test_read_failure_without_errno(int fd, void *buffer, size_t length)
+{
+	(void)fd;
+	(void)buffer;
+	(void)length;
+	callback_test_errno_retry_calls++;
+	return -1;
+}
+
+static ssize_t
+callback_test_write_failure_without_errno(int fd, const void *buffer,
+					  size_t length)
+{
+	(void)fd;
+	(void)buffer;
+	(void)length;
+	callback_test_errno_retry_calls++;
+	return -1;
+}
+
+static ssize_t
+callback_test_read_success_with_errno(int fd, void *buffer, size_t length)
+{
+	(void)fd;
+	(void)buffer;
+	(void)length;
+	errno = EBUSY;
+	return 0;
+}
+
+static ssize_t
+callback_test_write_success_with_errno(int fd, const void *buffer,
+				       size_t length)
+{
+	(void)fd;
+	(void)buffer;
+	errno = EACCES;
+	return (ssize_t)length;
+}
+
+static void
+test_retry_callbacks_do_not_reuse_stale_errno(void)
+{
+	char byte[1];
+
+	callback_test_errno_retry_calls = 0;
+	errno = EINTR;
+	assert(dhcp6c_callback_read_retry_with(
+		callback_test_read_failure_without_errno, -1, byte,
+		sizeof(byte)) == -1);
+	assert(callback_test_errno_retry_calls == 1);
+	assert(errno == EIO);
+
+	callback_test_errno_retry_calls = 0;
+	errno = EINTR;
+	assert(dhcp6c_callback_write_retry_with(
+		callback_test_write_failure_without_errno, -1, byte,
+		sizeof(byte)) == -1);
+	assert(callback_test_errno_retry_calls == 1);
+	assert(errno == EIO);
+
+	errno = EDOM;
+	assert(dhcp6c_callback_read_retry_with(
+		callback_test_read_success_with_errno, -1, byte,
+		sizeof(byte)) == 0);
+	assert(errno == 0);
+
+	errno = EDOM;
+	assert(dhcp6c_callback_write_retry_with(
+		callback_test_write_success_with_errno, -1, byte,
+		sizeof(byte)) == (ssize_t)sizeof(byte));
+	assert(errno == 0);
+}
+
 static void
 test_callback_io_retry_rejects_invalid_arguments(void)
 {
@@ -650,6 +727,76 @@ callback_test_write_generation_failure(const char *path, int fd,
 	(void)generation;
 	errno = ENOSPC;
 	return -1;
+}
+
+static unsigned int callback_test_generation_write_calls;
+static unsigned int callback_test_generation_unlink_calls;
+
+static int
+callback_test_write_generation_failure_without_errno(
+	const char *path, int fd, unsigned long generation)
+{
+	(void)path;
+	(void)fd;
+	(void)generation;
+	callback_test_generation_write_calls++;
+	return -1;
+}
+
+static int
+callback_test_write_generation_success_with_errno(
+	const char *path, int fd, unsigned long generation)
+{
+	(void)path;
+	(void)fd;
+	(void)generation;
+	callback_test_generation_write_calls++;
+	errno = ERANGE;
+	return 0;
+}
+
+static int
+callback_test_unlink_success_with_errno(const char *path)
+{
+	(void)path;
+	callback_test_generation_unlink_calls++;
+	errno = EACCES;
+	return 0;
+}
+
+static void
+test_generation_advance_isolates_callback_errno(void)
+{
+	unsigned long generation = 7UL;
+	int retain_lock = -1;
+
+	callback_test_generation_write_calls = 0;
+	callback_test_generation_unlink_calls = 0;
+	errno = EDOM;
+	assert(dhcp6c_callback_session_advance_with(
+		"unused-session", 9, &generation,
+		callback_test_write_generation_success_with_errno,
+		callback_test_unlink_success_with_errno, &retain_lock) == 0);
+	assert(generation == 8UL);
+	assert(retain_lock == 0);
+	assert(callback_test_generation_write_calls == 1);
+	assert(callback_test_generation_unlink_calls == 0);
+	assert(errno == 0);
+
+	generation = 8UL;
+	retain_lock = -1;
+	callback_test_generation_write_calls = 0;
+	callback_test_generation_unlink_calls = 0;
+	errno = EINTR;
+	assert(dhcp6c_callback_session_advance_with(
+		"unused-session", 9, &generation,
+		callback_test_write_generation_failure_without_errno,
+		callback_test_unlink_success_with_errno, &retain_lock) == -1);
+	assert(generation == 8UL);
+	assert(retain_lock == 0);
+	assert(callback_test_generation_write_calls == 1);
+	assert(callback_test_generation_unlink_calls == 1);
+	assert(errno == EIO);
 }
 
 static int
@@ -825,7 +972,9 @@ int main(void)
 	test_callback_state_write_eintr_budget_exhaustion();
 	test_callback_state_partial_write_failure_preserves_previous_generation();
 	test_callback_state_write_progress_resets_eintr_budget();
+	test_retry_callbacks_do_not_reuse_stale_errno();
 	test_callback_io_retry_rejects_invalid_arguments();
+	test_generation_advance_isolates_callback_errno();
 	test_generation_publish_failure_removes_old_callback_authority();
 	test_generation_invalidation_retries_eintr_with_a_bound();
 	test_unlink_failure_retains_lock_against_waiting_callbacks();

@@ -1,3 +1,10 @@
+## 2026-12-26 — Isolate errno for DHCPv6 callback I/O and generation publication
+
+- The injected read/write retry adapters previously trusted errno left by the preceding caller when a callback returned a negative result without setting errno; a stale EINTR could trigger spurious retries and other stale errors could be misreported. Each callback now starts with errno=0, an errno-less failure becomes EIO, and successful reads/writes return with errno=0.
+- dhcp6c_callback_session_advance_with() now clears errno before generation calculation and the generation-write callback, captures EIO rather than stale errno when a failed write callback omits an error, and returns errno=0 after successful publication.
+- Added C regressions for stale EINTR on errno-less read/write failures, success callbacks that deliberately set errno, and generation publication success/failure error isolation. Extended the DHCPv6 source checker.
+- No local GNU89/sanitizer or Python execution, firmware build, TRX validation or physical router test was performed; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Clear errno after successful DHCPv6 callback environment cleanup
 
 - dhcp6c_callback_environment_clear() already captured the first failed unsetenv callback's errno while attempting both removals, but a successful callback that left errno nonzero could leak that stale value to the caller. The all-success path now explicitly returns with errno=0; the first-failure path still returns its original errno.

@@ -327,3 +327,31 @@ assert environment_error < environment_success_errno
 assert "fake_unsetenv_success_with_errno" in TEST
 assert "test_environment_cleanup_success_discards_callback_errno" in TEST
 assert "test_environment_cleanup_success_discards_callback_errno();" in TEST
+
+
+# Callback I/O adapters must not treat stale errno as a new callback failure:
+# clear it before each injected operation, map errno-less failure to EIO, and
+# clear it after successful callbacks.
+read_retry_start = POLICY.index("dhcp6c_callback_read_retry_with(")
+write_retry_start = POLICY.index("dhcp6c_callback_write_retry_with(", read_retry_start)
+write_retry_end = POLICY.index("/* Keep the operation failure primary", write_retry_start)
+read_retry = "".join(POLICY[read_retry_start:write_retry_start].split())
+write_retry = "".join(POLICY[write_retry_start:write_retry_end].split())
+assert "errno=0;count=read_operation(fd,buffer,length);" in read_retry
+assert "if(count>=0){errno=0;returncount;}" in read_retry
+assert "if(errno<=0)errno=EIO;" in read_retry
+assert "errno=0;count=write_operation(fd,buffer,length);" in write_retry
+assert "if(count>=0){errno=0;returncount;}" in write_retry
+assert "if(errno<=0)errno=EIO;" in write_retry
+assert "test_retry_callbacks_do_not_reuse_stale_errno" in TEST
+assert "test_retry_callbacks_do_not_reuse_stale_errno();" in TEST
+
+advance_start = POLICY.index("dhcp6c_callback_session_advance_with(")
+advance_end = POLICY.index("\nstatic int\ndhcp6c_callback_generation_matches(", advance_start)
+advance_body = "".join(POLICY[advance_start:advance_end].split())
+generation_next = advance_body.index("errno=0;if(dhcp6c_callback_generation_next(")
+write_callback = advance_body.index("errno=0;if(write_operation(", generation_next)
+advance_success = advance_body.index("*generation=next;errno=0;return0;", write_callback)
+assert generation_next < write_callback < advance_success
+assert "test_generation_advance_isolates_callback_errno" in TEST
+assert "test_generation_advance_isolates_callback_errno();" in TEST
