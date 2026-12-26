@@ -134,6 +134,8 @@ for case in (
     "test_complete_rollback_is_recoverable",
     "test_authenticator_stop_failure_is_fatal",
     "test_radio_shutdown_failure_is_fatal",
+    "test_positive_authenticator_stop_failure_is_fatal",
+    "test_positive_radio_shutdown_failure_is_fatal",
     "test_first_cleanup_error_is_preserved",
     "test_next_band_allowed_after_complete_rollback",
     "test_next_band_blocked_after_incomplete_rollback",

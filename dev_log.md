@@ -1,3 +1,9 @@
+## 2026-12-26 — Extend wireless 802.1X rollback status regression
+
+- Bounded review of current `net_wan6.c` startup/teardown, SIT route ownership and DHCPv6 callback/start/stop paths found no further source-backed IPv6 defect; the retained-lock slice remains closed. The earlier IPv6 exact-head service workflow passed on the code-equivalent SHA `2a989b4`.
+- The next distinct validation gap is the 802.1X boot rollback source change: `services.c` errno-preservation commit `3ea12d6` had XY-C1 and DBDC cross-build PASS, but its exact Process workflow `52007686890` was CANCELLED. Added positive errno-style authenticator and radio cleanup cases to the GNU89 policy regression and pinned both in `check_wireless_auth_rollback.py`, so Process lifecycle is retriggered on the checkpoint tree.
+- This is regression/checker/handoff work only; no production source changed and no local C/Python test was run. Await exact-head Process and AI Actions. THIS COMMIT.
+
 ## 2026-12-26 — Repair exact atomic-main wording in handoff contract
 
 - Exact-head AI handoff run `52020271885` on SHA `2a989b435fc6f33a2fe42e39a07e861de6d09de1` failed in `scripts/check_ai_handoff_docs.py`: SESSION_HANDOFF.md lacked the validator's literal phrase `one atomic main commit`. Added the precise atomic-main rule and recorded the exact-head result/next action in the handoff. The same SHA's IPv6 service-type regression `52020271894` passed; MiniUPnP UDP framing and HTTPD auth/security were still in progress at the last observation.

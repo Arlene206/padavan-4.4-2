@@ -38,9 +38,21 @@ test_authenticator_stop_failure_is_fatal(void)
 }
 
 static int
+test_positive_authenticator_stop_failure_is_fatal(void)
+{
+    return expect_status("positive authenticator stop failure", -EIO, EBUSY, 0, EBUSY);
+}
+
+static int
 test_radio_shutdown_failure_is_fatal(void)
 {
     return expect_status("radio shutdown failure", -EIO, 0, -EIO, -EIO);
+}
+
+static int
+test_positive_radio_shutdown_failure_is_fatal(void)
+{
+    return expect_status("positive radio shutdown failure", -EIO, 0, EIO, EIO);
 }
 
 static int
@@ -72,6 +84,10 @@ main(void)
     if (test_authenticator_stop_failure_is_fatal() != 0)
         return 1;
     if (test_radio_shutdown_failure_is_fatal() != 0)
+        return 1;
+    if (test_positive_authenticator_stop_failure_is_fatal() != 0)
+        return 1;
+    if (test_positive_radio_shutdown_failure_is_fatal() != 0)
         return 1;
     if (test_first_cleanup_error_is_preserved() != 0)
         return 1;

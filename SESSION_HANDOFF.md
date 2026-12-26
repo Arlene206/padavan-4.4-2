@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Parent SHA for the current IPv6 checker and handoff correction: `963ecc74f79031019ca28cbd1d5c07ab3e5b2171`. Read the live main ref to obtain the resulting SHA.
+- This checkpoint starts from main SHA `4da56165dd1f6bf69cab5e1ea4e45b708ce8d33e`; read the live ref for the current HEAD.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,25 +51,19 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Query the exact-head Actions for the new main SHA. Primary gates: IPv6 service-type checked-read, AI handoff documentation, XY-C1 firmware host validation, WAN DHCP callback, and DHCPv6 IA publication if triggered.
-2. On parent SHA `963ecc74f79031019ca28cbd1d5c07ab3e5b2171`:
-   - IPv6 service-type run `52020032321` reached all source checks then failed only at the LAN/SIT interface-presence assertion. The checker expected `errno=0;wan6_interface_presence_read(...)`, but current source correctly uses `errno=0; presence_status=wan6_interface_presence_read(...)`. This exact call form is fixed in the current commit; verify on new SHA.
-   - AI handoff run `52020032405` failed solely because the handoff did not contain the exact sentence `The checkpoint is mandatory; a document edit is conditional.`. The current handoff uses that exact required sentence.
-   - The preceding exact-head IPv6 service run `52019877929` on `44e6c8f...` passed compiled C regression binaries but failed source-checker assertions; the callback primary-error matcher and LAN RADV errno order were corrected in the next commits.
-3. XY-C1 run `52019235660` on `d693307...` failed at an obsolete firmware stop errno assertion. Production uses `rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO)`; the current `check_firmware_update_notification.py` verifies both the call and the helper implementation in `service_start_status.h`. That checker change has not yet been confirmed by an exact-head XY-C1 run.
-4. WAN callback and DHCPv6 IA on older SHAs exposed checker/test-only failures that were corrected by commits `d693307...`, `f95cd5a...`, and `599f328...`. Their predecessor run results must not be transferred to current main.
-5. After exact-head CI triage, continue only with a concrete IPv6 startup/callback defect supported by source and a focused regression. Do not repeat the already-covered retained-lock audit.
-6. Exact-head AI handoff run `52020271885` on main SHA `2a989b435fc6f33a2fe42e39a07e861de6d09de1` failed because the handoff omitted the validator's literal requirement `one atomic main commit`. This checkpoint now states that exact contract; rerun the AI handoff workflow on the next main SHA. On the same SHA, IPv6 service-type run `52020271894` passed. MiniUPnP UDP framing (`52020271927`) and HTTPD auth/security (`52020271936`) were still in progress at the last check; do not block independent work on them.
+1. The exact-head CI recovery on main SHA `4da56165dd1f6bf69cab5e1ea4e45b708ce8d33e` is complete for the workflows it triggered: AI handoff, six MiniUPnP regressions and 802.1x event-loop/RADIUS safety all PASS. The earlier exact-head IPv6 service-type workflow `52020271894` PASSed on source-equivalent SHA `2a989b435fc6f33a2fe42e39a07e861de6d09de1`; the docs-only descendants did not retrigger it.
+2. A bounded source review of the current `net_wan6.c` startup/teardown, SIT route ownership, DHCPv6 start/stop and callback publication paths found no additional reproducible defect beyond the already fixed handoff items. Do not make speculative IPv6 edits or repeat the retained-lock audit.
+3. Next actionable validation: complete the 802.1X boot rollback gate after the latest `services.c` errno-preservation correction `3ea12d62b405641ae14a974bebc45c30c8fe229d`. Its exact Process workflow run `52007686890` was CANCELLED; do not transfer the earlier passing Process run on `72e19af...` to this later source. This atomic checkpoint extends `wireless_auth_start_rollback_policy.c` and its checker to cover positive errno-style authenticator/radio cleanup results as well as negative statuses, triggering the Process lifecycle workflow again.
+4. On SHA `3ea12d6...`, wireless DBDC cross-build `52007686804` and XY-C1 `52007686524` completed PASS; these results apply to that source tree only. The next exact-main Process and AI handoff results are still pending until Actions run for this checkpoint.
+5. If the 802.1X policy and source-contract gates PASS, continue with the next distinct P1 network/router-state defect from `REFACTOR_ROADMAP.md`; do not re-audit the already closed WDS/APCLI restart slice without new evidence.
 
 ## Verification boundary
 
-- On SHA `963ecc74...`, the IPv6 workflow failed in Python integration-checker execution after the earlier C and source-contract step had passed. The next traceback was `ValueError: substring not found` at the interface-presence call matcher; this is a checker failure, not evidence of a production C failure.
-- The AI handoff job on the same SHA rejected the missing exact checkpoint sentence before any code/test result was claimed.
-- On SHA `44e6c8f...`, the IPv6 C regression binaries passed before the LAN RADV source matcher failed. On earlier `d693307...`, DHCPv6 IA and WAN callback C test binaries passed until the respective stale checker assertions failed.
-- On SHA `62ee71a...`, WAN 6rd and process-lifecycle workflows passed; do not infer current firmware status from those runs.
-- No local Python checker or C regression was run during this session. No target MIPS/uClibc firmware build, TRX/artifact validation or physical-router test is claimed.
-- On main SHA `2a989b435fc6f33a2fe42e39a07e861de6d09de1`, IPv6 service-type run `52020271894` passed; AI handoff run `52020271885` failed on the missing literal atomic-main wording now corrected above. MiniUPnP UDP framing (`52020271927`) and HTTPD auth/security (`52020271936`) were in progress at the last check.
-- A PASS on an older SHA does not validate this commit. Only exact-head main push Actions can close the active gates.
+- Main SHA `4da56165dd1f6bf69cab5e1ea4e45b708ce8d33e`: exact-head AI handoff `52020462807`, MiniUPnP SSDP M-SEARCH `52020462795`, UDP framing `52020462804`, select descriptor bounds `52020462812`, NFQUEUE framing `52020463159`, network/lease input `52020462790`, options parser `52020462776`, and 802.1x event-loop/RADIUS `52020462793` all PASS.
+- Main SHA `2a989b435fc6f33a2fe42e39a07e861de6d09de1`: IPv6 service-type checked-read run `52020271894` PASS; AI handoff `52020271885` FAILed only on the subsequently corrected missing literal phrase `one atomic main commit`. The docs-only descendant fixed the requirement, and its exact AI run PASSed above.
+- Source commit `3ea12d62b405641ae14a974bebc45c30c8fe229d`: Wireless DBDC cross-build `52007686804` and XY-C1 `52007686524` PASS; Process workflow `52007686890` CANCELLED. This checkpoint adds C regression cases but does not claim those binaries ran locally; await the new exact-head Process job.
+- No local Python checker or C regression was executed. No new production-source fix was justified by the bounded IPv6 review. No new MIPS firmware/TRX or physical-router result is claimed by this checkpoint.
+- A PASS on an older SHA does not validate a newer source SHA. Check the workflows associated with the exact current main HEAD.
 
 ## Mandatory handoff checkpoint
 
@@ -79,14 +73,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` ref and inspect exact-head push runs for the AI handoff documentation contract first, then the other required gates:
-- `IPv6 service-type checked-read regression`;
-- `AI handoff documentation contract`;
-- `XY-C1 firmware validation`;
-- `WAN DHCP callback stability`;
-- `DHCPv6 IA publication/delegated-prefix stability`, if triggered.
+Fetch the live `main` ref and inspect the exact-head Actions for this checkpoint, starting with:
+- `Process inventory and lifecycle fail-closed regression` (includes `check_wireless_auth_rollback.py` and the GNU89/ASan/UBSan policy binary);
+- `AI handoff documentation contract`.
 
-Inspect any failed job logs rather than guessing from a summary. Fix the first real failure with its focused source regression or checker-contract correction. Do not wait for PENDING workflows; use time for an independent source-backed task. Re-fetch main before every write, create every changed blob, one full tree and one commit, then update the ref with `force=false` and the exact expected SHA.
+Read any failed job logs. If PASS, continue to a separate P1 network/router-state task; if FAIL, fix the specific regression/checker issue without weakening the contract. Do not wait for PENDING work. Re-fetch main before every write and use one complete Git tree/commit plus a non-forced expected-SHA ref update.
 
 ## Standing rules
 
