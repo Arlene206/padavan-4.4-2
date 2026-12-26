@@ -7525,13 +7525,16 @@ out:
 }
 
 int
-safe_remove_all_stor_devices(int do_spindown)
+safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)
 {
 	int storage_lock;
 	disk_info_t *disks_info = NULL;
 	int path_status, fallback_status, mount_count;
 	int stop_status, rollback_status, home_status;
 	int result = -1, saved_errno = 0;
+
+	if (eject_complete)
+		*eject_complete = 0;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock == -1) {
@@ -7580,6 +7583,9 @@ safe_remove_all_stor_devices(int do_spindown)
 	errno = 0;
 	mount_count = count_stor_mountpoint();
 	result = storage_safe_remove_complete(path_status, fallback_status, mount_count);
+	if (eject_complete)
+		*eject_complete = storage_safe_remove_eject_completed(
+			path_status, fallback_status, mount_count);
 	if (result != 0) {
 		if (saved_errno == 0)
 			saved_errno = errno ? errno : EIO;
@@ -7606,5 +7612,12 @@ out:
 	else
 		errno = 0;
 	return result;
+}
+
+/* Preserve the historical API for shutdown and interactive eject callers. */
+int
+safe_remove_all_stor_devices(int do_spindown)
+{
+	return safe_remove_all_stor_devices_with_status(do_spindown, NULL);
 }
 

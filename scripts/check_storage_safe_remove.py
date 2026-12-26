@@ -1071,7 +1071,14 @@ require(
     "targeted safe-remove must not restart apps after either unmount stage fails or inventory is unknown",
 )
 
-eject = body(storage, "safe_remove_all_stor_devices(int do_spindown)")
+eject = body(storage, "safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)")
+legacy_eject = body(storage, "safe_remove_all_stor_devices(int do_spindown)")
+require("*eject_complete = 0;" in eject and
+        "storage_safe_remove_eject_completed(" in eject and
+        eject.index("storage_safe_remove_eject_completed(") < eject.index("restore_home_dir()"),
+        "eject completion must be reported before independent home-link housekeeping")
+require("return safe_remove_all_stor_devices_with_status(do_spindown, NULL);" in legacy_eject,
+        "legacy eject API must preserve shutdown and interactive callers")
 require("read_disk_data_checked(&disks_info)" in eject and
         eject.index("read_disk_data_checked(&disks_info)") < eject.index("stop_stor_apps()"),
         "obtain a complete inventory before stopping services")
@@ -1128,6 +1135,14 @@ require('ret = safe_remove_all_stor_devices(1);' in rc,
 complete = body(policy, "storage_safe_remove_complete(")
 require("path_status != 0" in complete and "fallback_status != 0" in complete and "remaining_mounts != 0" in complete,
         "safe eject must reject unmount failures and residual/unknown mounts")
+eject_completion_policy = body(policy, "storage_safe_remove_eject_completed(")
+require("storage_safe_remove_complete(" in eject_completion_policy,
+        "eject completion reporting must be derived only from the physical unmount postcondition")
+require("storage_safe_remove_eject_completed(0, 0, 0)" in storage_start_test and
+        "storage_safe_remove_eject_completed(-1, 0, 0)" in storage_start_test and
+        "storage_safe_remove_eject_completed(0, -1, 0)" in storage_start_test and
+        "storage_safe_remove_eject_completed(0, 0, -1)" in storage_start_test,
+        "eject completion policy must distinguish success from incomplete or unknown results")
 require("storage_service_start_firewall_refresh_needed" in policy and
         "final_presence != PROCESS_PRESENCE_RUNNING" in policy,
         "unknown final daemon state must not authorize broad firewall reconciliation")
@@ -2224,7 +2239,7 @@ flash = body(rc, "flash_firmware(void)")
 require("service_stop_status = stop_services(0);" in flash and
         "if (upnp_stop_status != 0 || service_stop_status != 0)" in flash,
         "firmware write must be blocked by failed printer or IPTV proxy stop")
-flash_gate = flash.index("if (safe_remove_all_stor_devices(0) != 0)")
+flash_gate = flash.index("if (safe_remove_all_stor_devices_with_status(0, &storage_eject_complete) != 0)")
 system_time_save = body(rc, "storage_save_time(time_t delta)")
 system_time_save_compact = "".join(system_time_save.split())
 require('#include "config_file_sync.h"' in rc and
@@ -3916,15 +3931,23 @@ require("restore_storage_devices_after_firmware_update_abort(" in restore_wrappe
         "errno = saved_errno;" in restore_wrapper,
         "storage rollback must consume the pre-eject snapshot and preserve the original failure errno")
 storage_snapshot_read = flash_update.index("read_disk_data_checked(&snapshot)")
-eject_start = flash_update.index("if (safe_remove_all_stor_devices(0) != 0)")
+eject_start = flash_update.index("if (safe_remove_all_stor_devices_with_status(0, &storage_eject_complete) != 0)")
 require(storage_snapshot_read < eject_start and
-        "storage_snapshot = snapshot;" in flash_update,
-        "firmware preparation must capture mounted and swap state before storage eject")
+        "storage_snapshot = snapshot;" in flash_update and
+        "int storage_eject_complete = 0;" in flash_update,
+        "firmware preparation must capture storage state and initialize the eject-completion result")
 eject_failure_end = flash_update.index("#endif", eject_start)
-post_eject_abort = flash_update[eject_failure_end + len("#endif"):]
-require("firmware_update_restore_storage_devices(" not in flash_update[eject_start:eject_failure_end] and
-        "free_disk_data((disk_info_t *)storage_snapshot)" in flash_update[eject_start:eject_failure_end],
-        "an incomplete safe eject must retain fail-closed behavior and release its unused snapshot")
+eject_failure = flash_update[eject_start:eject_failure_end]
+complete_eject_branch = body(eject_failure, "if (storage_eject_complete)")
+incomplete_eject_branch = eject_failure[eject_failure.index("else", eject_failure.index("if (storage_eject_complete)")):]
+require("firmware_update_restore_storage_devices(storage_snapshot);" in complete_eject_branch and
+        "storage_snapshot = NULL;" in complete_eject_branch and
+        "free_disk_data((disk_info_t *)storage_snapshot)" not in complete_eject_branch,
+        "a completed eject followed by housekeeping failure must restore and consume the snapshot")
+require("firmware_update_restore_storage_devices(" not in incomplete_eject_branch and
+        "free_disk_data((disk_info_t *)storage_snapshot)" in incomplete_eject_branch and
+        "storage_snapshot = NULL;" in incomplete_eject_branch,
+        "an incomplete or unknown eject must remain fail-closed and release its unused snapshot")
 require(post_eject_abort.count("firmware_update_restore_storage_devices(storage_snapshot);") ==
         post_eject_abort.count("return -1;") and
         post_eject_abort.count("return -1;") == 6,

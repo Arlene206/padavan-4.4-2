@@ -171,6 +171,17 @@ main(void)
 	    storage_safe_remove_complete(0, 0, 1) == 0 ||
 	    storage_safe_remove_complete(0, 0, -1) == 0)
 		return 1;
+
+	/*
+	 * A failed /home/admin housekeeping step happens after eject completion;
+	 * it must not turn an already verified unmount into an incomplete eject.
+	 */
+	if (!storage_safe_remove_eject_completed(0, 0, 0) ||
+	    storage_safe_remove_eject_completed(-1, 0, 0) ||
+	    storage_safe_remove_eject_completed(0, -1, 0) ||
+	    storage_safe_remove_eject_completed(0, 0, 1) ||
+	    storage_safe_remove_eject_completed(0, 0, -1))
+		return 1;
 	puts("storage daemon start/stop and tri-state firewall policies: PASS");
 	return 0;
 }

@@ -124,4 +124,17 @@ storage_safe_remove_complete(int path_status, int fallback_status, int remaining
 	return 0;
 }
 
+/*
+ * Report the storage eject itself separately from later ancillary work such
+ * as restoring /home/admin. A completed unmount remains completed even when
+ * that independent housekeeping step fails.
+ */
+static inline int
+storage_safe_remove_eject_completed(int path_status, int fallback_status,
+				     int remaining_mounts)
+{
+	return storage_safe_remove_complete(
+		path_status, fallback_status, remaining_mounts) == 0;
+}
+
 #endif
