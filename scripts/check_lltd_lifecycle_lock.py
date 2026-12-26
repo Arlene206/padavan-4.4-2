@@ -96,7 +96,7 @@ scan_error = compact_restart.index("scan_error=snapshot.error;", inventory)
 gate = compact_restart.index("optional_daemon_restart_can_start(stop_status,process_state)", scan_error)
 release = compact_restart.index("process_snapshot_release(&snapshot);", gate)
 stop_diagnostic = compact_restart.index("if(stop_status!=0)logmessage(", release)
-disabled = compact_restart.index("if(!enabled)return0;", stop_diagnostic)
+disabled = compact_restart.index("if(!enabled){", stop_diagnostic)
 start_call = compact_restart.index("returnstart_lltd_enabled_unlocked();", disabled)
 assert config_read < config_error < stop_call < stop_errno < inventory < scan_error < gate < release < stop_diagnostic < disabled < start_call
 assert "if(stop_status!=0)returnstop_status;" not in compact_restart
