@@ -4864,13 +4864,16 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_SQM)
 	{
-		int sqm_start_status = start_sqm();
+		int sqm_start_status, sqm_start_errno;
 
+		errno = 0;
+		sqm_start_status = start_sqm();
+		sqm_start_errno = errno;
 		if (sqm_start_status != 0)
 			logmessage(LOGNAME, "SQM boot startup failed (status=%d)",
 				   sqm_start_status);
-		start_status = rc_first_service_start_status(
-			start_status, sqm_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, sqm_start_status, sqm_start_errno);
 	}
 #endif
 #if defined(APP_ALDRIVER)

@@ -37,10 +37,13 @@ def main() -> None:
     workflow = (ROOT / ".github/workflows/sqm-qos-lifecycle.yml").read_text()
 
     assert "#if defined(APP_SQM)" in boot
-    assert "int sqm_start_status = start_sqm();" in boot
+    assert "int sqm_start_status, sqm_start_errno;" in boot
     assert '"SQM boot startup failed (status=%d)"' in boot
-    assert "start_status, sqm_start_status" in boot
-    assert "rc_first_service_start_status(" in boot
+    boot_compact = "".join(boot.split())
+    assert "errno=0;sqm_start_status=start_sqm();sqm_start_errno=errno;" in boot_compact
+    assert ("start_status=rc_service_start_status_with_errno("
+            "start_status,sqm_start_status,sqm_start_errno);") in boot_compact
+    assert "rc_first_service_start_status(start_status,sqm_start_status)" not in boot_compact
     assert '"SQM", "sqm_enable", &sqm_mode' in wrapper
     assert "if (config_status != 0)" in wrapper
     assert "if (sqm_mode != 1)" in wrapper

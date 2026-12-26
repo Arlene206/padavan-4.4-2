@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve SQM launcher errno in boot aggregation
+
+- `start_sqm()` delegates to `eval("/usr/lib/sqm/run.sh")`, so a launcher/wait failure can return `-1` with the cause in `errno`. PID 1 logged the status and aggregated the raw negative value without preserving that errno.
+- The SQM boot caller now clears and captures errno immediately after `start_sqm()`, keeps the existing diagnostic, and merges with `rc_service_start_status_with_errno()`. Updated the SQM normal-boot source checker to enforce the exact capture and reject the old raw aggregator.
+- Parent main: `97b833586380d1149ed822fa66893522ae4c791a`. Exact-SHA SQM and shared Process lifecycle Actions pending; no local firmware or hardware test is claimed.
+
 ## 2026-12-26 — Preserve protected listener startup and containment errno
 
 - Three firewall-gated services had the same lossy PID 1 aggregation. DNS Forwarder can return the `-1` result of its script launcher; vlmcsd and iperf3 can return legacy `-1` when optional-daemon process inventory is unknown. Their boot callers logged these statuses and used `rc_first_service_start_status()`, discarding a concrete errno. The firewall-rejected containment-stop branch also lacked explicit errno capture.
