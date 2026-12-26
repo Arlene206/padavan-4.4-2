@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve errno from deferred HDD tuning system call
+
+- The `RCN_RESTART_HDDTUNE` handler uses `system("/sbin/hddtune.sh")` and merges the result into the notification action. A shell launch/wait failure returns `-1`; the old code logged that as a wait status, discarding the immediately available errno.
+- The handler now clears and captures errno, normalizes negative `system()` results with `rc_service_start_status_with_errno()`, and logs the normalized status plus saved errno before merging the result. Page-cache reclaim still runs independently and the notification remains pending on any failure.
+- Extended the Process lifecycle checker to enforce call/capture/normalize/log/merge ordering. Existing GNU89 policy coverage verifies negative-status errno mapping and first-error preservation.
+- Parent main: `1d637223cf1a408f19be2119757dc3eb36e1d23a`. Exact-SHA Process lifecycle and XY-C1 runs must be checked after push; no local compile or target runtime is claimed.
+
 ## 2026-12-26 — Preserve CA trust-store preparation errno during PID 1 boot
 
 - `init_router()` installs the firmware CA trust store with `system("/usr/bin/copyscripts.sh")` before user autostart. The old caller merged the raw `system()` result: a shell-launch/wait failure returned `-1`, so the boot first-error state lost the underlying errno even though later diagnostics and startup work continued.

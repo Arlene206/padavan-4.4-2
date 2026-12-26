@@ -4667,6 +4667,27 @@ assert "boot_services_status = rc_first_service_start_status(" in pagecache_boot
 hddtune_event = rc_source.split(
     "strcmp(entry->d_name, RCN_RESTART_HDDTUNE) == 0", 1
 )[1].split("#if defined(APP_FTPD)", 1)[0]
+hddtune_call = 'hddtune_status = system("/sbin/hddtune.sh");'
+hddtune_call_at = hddtune_event.index(hddtune_call)
+hddtune_errno_clear_at = hddtune_event.rfind("errno = 0;", 0, hddtune_call_at)
+hddtune_errno_capture_at = hddtune_event.index(
+    "hddtune_errno = errno;", hddtune_call_at
+)
+hddtune_normalize_at = hddtune_event.index(
+    "hddtune_status = rc_service_start_status_with_errno(",
+    hddtune_errno_capture_at,
+)
+hddtune_log_at = hddtune_event.index(
+    "HDD tuning script failed (status=%d, errno=%d)",
+    hddtune_normalize_at,
+)
+hddtune_merge_at = hddtune_event.index(
+    "action_result = rc_notify_merge_action_result(", hddtune_log_at
+)
+assert (
+    hddtune_errno_clear_at < hddtune_call_at < hddtune_errno_capture_at
+    < hddtune_normalize_at < hddtune_log_at < hddtune_merge_at
+)
 assert "int pagecache_status = set_pagecache_reclaim();" in hddtune_event
 assert "action_result = rc_notify_merge_action_result(" in hddtune_event
 assert "return status;" in pagecache_apply
