@@ -4147,7 +4147,7 @@ start_detached_script(const char *script_path)
 		argv, NULL, &cleanup_status);
 	if (cleanup_status != 0)
 		logmessage(LOGNAME,
-			   "optional startup script %s rollback cleanup incomplete (status=%d)",
+			   "optional startup script %s rollback cleanup or SIGCHLD recovery incomplete (status=%d)",
 			   script_path, cleanup_status);
 	if (launch_status != 0) {
 		saved_errno = errno > 0 ? errno : launch_status;

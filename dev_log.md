@@ -1,3 +1,7 @@
+## 2026-12-26 — Preserve secondary cleanup error ordering
+
+- Refined the detached-exec secondary status selection: when the handshake already failed, the child-stop result is first, mask-restore failure is next, and emergency SIGCHLD-unblock failure is last. The reported secondary status now retains the earliest nonzero outcome rather than accidentally preferring the later fallback result. The RC log label now covers either rollback or signal-mask recovery.
+- Tightened the source contract to check this order. No primary error precedence changed; the handshake error remains the return value if it occurred before mask restoration.
 ## 2026-12-26 — Keep an earlier handshake failure primary when mask restoration also fails
 
 - Tightened the detached-exec multiple-failure path before CI completed: a parent read/exec-handshake error occurs before SIGCHLD-mask restoration. When both fail, the handshake error must remain the returned primary status; the mask restoration or rollback error is reported through `cleanup_status_out`. The initial implementation already preserved the handshake error when mask restoration succeeded, but the double-failure branch still returned the later mask error.

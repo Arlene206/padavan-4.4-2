@@ -416,14 +416,15 @@ rc_detached_exec_start_with_session_ops_report_cleanup(
 				child, signal_child);
 		fallback_status = rc_detached_exec_fallback_restore_sigchld(
 			&original_mask, &blocked_mask);
+		/* Preserve secondary failures in the order they occurred. */
+		if (read_status != 0 && cleanup_status == 0)
+			cleanup_status = mask_status;
 		if (cleanup_status == 0)
 			cleanup_status = fallback_status;
-		/* A handshake failure happened first and remains the primary error. */
+		if (cleanup_status_out)
+			*cleanup_status_out = cleanup_status;
 		if (read_status != 0) {
-			if (cleanup_status == 0)
-				cleanup_status = mask_status;
-			if (cleanup_status_out)
-				*cleanup_status_out = cleanup_status;
+			/* A handshake failure happened first and remains primary. */
 			errno = read_status;
 			return read_status;
 		}
