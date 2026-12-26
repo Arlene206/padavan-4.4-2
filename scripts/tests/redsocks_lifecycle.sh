@@ -433,7 +433,7 @@ reset absent
 TEST_LAUNCH_STATUS=23
 if func_start; then fail "launcher error status 23 was accepted"; else launch_result=$?; fi
 [[ "$launch_result" == 23 ]] || fail "launcher status was changed to $launch_result"
-[[ ! -s "$TEST_SLEEP_LOG" ]] || fail "readiness polling ran after launcher failure"
+[[ "$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" == 3 ]] || fail "launcher failure must skip readiness polling but run three rollback grace probes"
 
 # A daemonizer may fork its child and still return nonzero. The child remains
 # owned by this failed start and must be reclaimed even if it appears late.
