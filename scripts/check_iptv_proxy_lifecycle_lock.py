@@ -226,7 +226,7 @@ wan_stop_wrapper = body(NET_WAN, "stop_wan(void)")
 wan_stop_wrapper_compact = "".join(wan_stop_wrapper.split())
 ordered(wan_stop_wrapper_compact,
         "iptv_proxy_lifecycle_lock_acquire()",
-        'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WAN stop")',
+        'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")',
         "iptv_proxy_lifecycle_lock_release(lock_fd)")
 assert "if(lock_fd<0)" in wan_stop_wrapper_compact
 assert "if(result==0)" in wan_stop_wrapper_compact
