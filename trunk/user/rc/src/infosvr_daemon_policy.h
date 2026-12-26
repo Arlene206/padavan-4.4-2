@@ -4,11 +4,15 @@
 #include <errno.h>
 #include "process_inventory.h"
 
-/* Do not launch a replacement until the process inventory confirms absence. */
+/*
+ * The stop command is diagnostic once a complete inventory confirms absence.
+ * A failed signal/wait operation must not strand an already-exited daemon.
+ */
 static inline int
 infosvr_restart_can_start(int stop_status, enum process_presence process_state)
 {
-	return stop_status == 0 && process_state == PROCESS_PRESENCE_ABSENT;
+	(void)stop_status;
+	return process_state == PROCESS_PRESENCE_ABSENT;
 }
 
 

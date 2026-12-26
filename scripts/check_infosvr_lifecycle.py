@@ -164,16 +164,24 @@ restart = function_body(services, "restart_infosvr_unlocked(void)")
 config_read = restart.index('"adsc_enable", "1", 0, &enabled')
 config_failure = restart.index("if (config_status != 0)", config_read)
 stop_call = restart.index("stop_status = stop_infosvr_unlocked();")
+stop_errno_capture = restart.index("stop_errno = errno;", stop_call)
 presence_check = restart.index('process_state = process_inventory_scan("infosvr", &snapshot);')
 gate = restart.index("infosvr_restart_can_start(stop_status, process_state)")
-stop_error = restart.index("if (stop_status != 0)")
+stop_error = restart.index("if (stop_status != 0)", gate)
 stop_return = restart.index("return stop_status;", stop_error)
 busy_errno = restart.index("errno = EBUSY;", stop_return)
 failure = restart.index("return -1;", busy_errno)
 snapshot_release = restart.index("process_snapshot_release(&snapshot);", failure)
-disabled = restart.index("if (!enabled)", snapshot_release)
-launch = restart.index("return start_infosvr_enabled_unlocked();", disabled)
-assert config_read < config_failure < stop_call < presence_check < gate < stop_error < stop_return < busy_errno < failure < snapshot_release < disabled < launch
+stop_diagnostic = restart.index(
+    'logmessage(LOGNAME, "infosvr stop command reported status=',
+    snapshot_release,
+)
+disabled = restart.index("if (!enabled)", stop_diagnostic)
+disabled_return = restart.index("return stop_status;", disabled)
+launch = restart.index("return start_infosvr_enabled_unlocked();", disabled_return)
+assert config_read < config_failure < stop_call < stop_errno_capture < presence_check < gate < stop_error < stop_return < busy_errno < failure < snapshot_release < stop_diagnostic < disabled < disabled_return < launch
+assert "stop_errno > 0" in restart
+assert "complete process inventory confirms absence" in restart
 assert "return start_infosvr_unlocked();" not in restart
 assert "refusing infosvr restart: previous daemon absence is unconfirmed" in restart
 assert "process_state == PROCESS_PRESENCE_UNKNOWN" in restart
@@ -201,7 +209,7 @@ assert "if (action_result < 0)" in dispatcher
 assert "completion marker retained" in dispatcher
 
 for marker in (
-    "test_failed_stop_never_starts_replacement",
+    "test_failed_stop_does_not_override_confirmed_absence",
     "test_remaining_process_blocks_replacement",
     "test_unknown_inventory_blocks_replacement",
     "test_confirmed_absence_allows_start",

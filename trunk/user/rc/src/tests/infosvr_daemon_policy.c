@@ -4,10 +4,12 @@
 
 #include "infosvr_daemon_policy.h"
 
-static void test_failed_stop_never_starts_replacement(void)
+static void test_failed_stop_does_not_override_confirmed_absence(void)
 {
+	/* The full inventory, not a compensated stop-command error, gates start. */
+	assert(infosvr_restart_can_start(-1, PROCESS_PRESENCE_ABSENT));
+	assert(infosvr_restart_can_start(1, PROCESS_PRESENCE_ABSENT));
 	assert(!infosvr_restart_can_start(-1, PROCESS_PRESENCE_RUNNING));
-	assert(!infosvr_restart_can_start(-1, PROCESS_PRESENCE_ABSENT));
 	assert(!infosvr_restart_can_start(-1, PROCESS_PRESENCE_UNKNOWN));
 }
 
@@ -58,7 +60,7 @@ static void test_start_probe_retries_transient_proc_identity_races(void)
 
 int main(void)
 {
-	test_failed_stop_never_starts_replacement();
+	test_failed_stop_does_not_override_confirmed_absence();
 	test_remaining_process_blocks_replacement();
 	test_unknown_inventory_blocks_replacement();
 	test_confirmed_absence_allows_start();

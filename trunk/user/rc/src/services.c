@@ -803,6 +803,7 @@ restart_infosvr_unlocked(void)
 	int enabled = 0;
 	int config_status;
 	int stop_status;
+	int stop_errno;
 	int scan_error;
 	int readiness_status;
 
@@ -820,14 +821,18 @@ restart_infosvr_unlocked(void)
 	}
 
 	stop_status = stop_infosvr_unlocked();
+	stop_errno = errno;
 	process_state = process_inventory_scan("infosvr", &snapshot);
 	scan_error = snapshot.error;
 	if (!infosvr_restart_can_start(stop_status, process_state)) {
 		process_snapshot_release(&snapshot);
 		logmessage(LOGNAME, "refusing infosvr restart: previous daemon absence is unconfirmed (status=%d, state=%d, scan_error=%d)",
 			   stop_status, process_state, scan_error);
-		if (stop_status != 0)
+		if (stop_status != 0) {
+			if (stop_errno > 0)
+				errno = stop_errno;
 			return stop_status;
+		}
 
 		/* PID 1 treats negative action_result as a failed notification. */
 		if (process_state == PROCESS_PRESENCE_UNKNOWN)
@@ -838,8 +843,14 @@ restart_infosvr_unlocked(void)
 	}
 	process_snapshot_release(&snapshot);
 
-	if (!enabled)
-		return 0;
+	if (stop_status != 0)
+		logmessage(LOGNAME, "infosvr stop command reported status=%d (errno=%d), but complete process inventory confirms absence%s",
+			   stop_status, stop_errno, enabled ? "; continuing restart" : "; service remains disabled");
+	if (!enabled) {
+		if (stop_status != 0 && stop_errno > 0)
+			errno = stop_errno;
+		return stop_status;
+	}
 	return start_infosvr_enabled_unlocked();
 }
 
