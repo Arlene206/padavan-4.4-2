@@ -141,6 +141,23 @@ require("Shadowsocks shutdown preserves temporary CDN cleanup errors: PASS" in s
         "FAIL_CDN_REMOVE=75" in start_status_test and
         'called restart_dhcpd' in start_status_test,
         "shutdown regression must inject CDN removal failure and prove later independent stages still run")
+kill_process_test_stub = start_status_test.index("kill_process() { record kill_process; return 0; }")
+restore_kill_process = start_status_test.index(
+    "sed -n '/^kill_process() {/,/^}/p' \"$SCRIPT\" > \"$TMP_DIR/kill-process.sh\"",
+    kill_process_test_stub,
+)
+source_restored_kill_process = start_status_test.index(
+    '. "$TMP_DIR/kill-process.sh"', restore_kill_process,
+)
+kill_process_regression = start_status_test.index(
+    "# kill_process must retain the first helper failure", source_restored_kill_process,
+)
+require(kill_process_test_stub < restore_kill_process < source_restored_kill_process <
+        kill_process_regression and
+        'FAIL_MONITOR_STOP=2' in start_status_test and
+        'FAIL_NAMED_STOP=73' in start_status_test and
+        'FAIL_NAMED_STOP=74' in start_status_test,
+        "kill_process regression must reload production code after the CDN stub and exercise first-error/UNKNOWN preservation")
 
 clear_iptable_fn = shell_function(script, "clear_iptable")
 remove_input_rules = shell_function(script, "ss_remove_socks5_input_rules")

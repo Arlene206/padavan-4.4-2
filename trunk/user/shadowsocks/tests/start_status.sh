@@ -606,6 +606,11 @@ backup_local_line=$(grep -n -F -x start_local "$CALL_LOG" | head -n 1 | cut -d: 
 [ "$backup_cgroup_line" -lt "$backup_local_line" ] ||
 	fail "backup local worker was launched before its cgroup setup"
 # Exercise the shutdown contract with injected service and cleanup failures.
+# The CDN-cleanup cases above deliberately stub kill_process(). Reload the
+# production implementation before asserting its tri-state aggregation contract.
+sed -n '/^kill_process() {/,/^}/p' "$SCRIPT" > "$TMP_DIR/kill-process.sh"
+. "$TMP_DIR/kill-process.sh"
+
 SS_RULES=mock_ss_rules
 mock_ss_rules() { record "ss_rules:$1"; return "${FAIL_SS_RULES:-0}"; }
 ss_stop_process_pattern() {
