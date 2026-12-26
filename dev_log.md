@@ -1,3 +1,9 @@
+## 2026-12-26 — Include captured errno in VPN server boot failure diagnostics
+
+- PID 1 already clears/captures errno around `start_vpn_server()` and preserves it in `rc_service_start_status_with_errno()`, but the boot diagnostic omitted the captured value. Updated the message and arguments to report both status and errno.
+- Updated the VPN lifecycle source contract to require the errno-bearing log while retaining its existing checks for the immediate capture, errno-aware aggregation and no legacy first-status merge.
+- This addresses the earlier VPN workflow failure at the matching stale logger contract and makes launch failures diagnosable. No VPN lifecycle semantics changed; exact-SHA VPN Actions must confirm. No local build/router test is claimed.
+
 ## 2026-12-26 — Include saved errno in rejected-boot MiniUPnP containment log
 
 - The firewall/WAN-rejected boot path calls `stop_upnp()`, snapshots its errno, and includes it in the errno-aware first-error aggregate, but the diagnostic displayed only the status. Updated the log to include the captured errno as well.

@@ -4711,8 +4711,8 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		vpn_start_status = start_vpn_server();
 		vpn_start_errno = errno;
 		if (vpn_start_status != 0)
-			logmessage(LOGNAME, "VPN server boot startup failed (status=%d)",
-				   vpn_start_status);
+			logmessage(LOGNAME, "VPN server boot startup failed (status=%d, errno=%d)",
+				   vpn_start_status, vpn_start_errno);
 		start_status = rc_service_start_status_with_errno(
 			start_status, vpn_start_status, vpn_start_errno);
 	} else {
