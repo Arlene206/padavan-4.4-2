@@ -42,8 +42,13 @@ assert "test_route_lease_has_routes_handles_empty_and_partial_intents" in test
 assert "assert(!vpn_client_route_lease_has_routes(NULL));" in test
 assert "assert(!vpn_client_route_lease_has_routes(&record));" in test
 assert "assert(vpn_client_route_lease_has_routes(&record));" in test
+assert "test_route_lease_supports_route_less_sessions" in test
+assert "assert(vpn_client_route_lease_record_valid(&record));" in test
+assert "assert(vpn_client_route_lease_apply(&parsed, 0," in test
+assert "assert(mock.calls == 0);" in test
 
 record_validator = body(policy, "vpn_client_route_lease_record_valid(")
+assert "(!record->default_route && !record->remote_route)" not in record_validator
 assert "vpn_client_route_lease_ipv4_netmask_valid(record->remote_netmask)" in record_validator
 assert "vpn_client_route_lease_ipv4_valid(record->remote_netmask)" not in record_validator
 assert "errno = EINVAL;" in selector
@@ -137,40 +142,34 @@ assert "route_lease_file_publish_ex(" in route_file_test
 
 publish_record = body(vpn, "vpn_client_route_lease_publish_record_ex(")
 assert "vpn_client_route_lease_file_publish_ex(" in publish_record
+assert "if (!record->default_route && !record->remote_route)" not in publish_record
+apply_record = body(vpn, "vpn_client_route_lease_apply_record(")
+assert "vpn_client_route_lease_has_routes(record)" in apply_record
+assert "vpn_client_route_lease_apply(" in apply_record
+
 up = body(vpn, "ipup_vpnc_main(")
-up_gate = up.index("if (vpn_client_route_lease_has_routes(&route_lease))")
-up_publish = up.index("vpn_client_route_lease_publish_record_ex(", up_gate)
+up_publish = up.index("vpn_client_route_lease_publish_record_ex(")
 up_published_gate = up.index("if (!route_lease_published)", up_publish)
 up_apply = up.index("vpn_client_route_lease_apply_record(&route_lease, 1)", up_publish)
-up_route_block = up[up_gate:up.index("set_vpn_balancing(ifname, 0);", up_gate)]
-assert up_gate < up_publish < up_published_gate < up_apply
+assert up_publish < up_published_gate < up_apply
 assert up.count("vpn_client_route_lease_publish_record_ex(") == 1
 assert up.count("vpn_client_route_lease_apply_record(&route_lease, 1)") == 1
-assert "VPN up callback has no default or remote route; skipping route lease publication" in up
-assert "vpn_client_route_lease_publish_record_ex(" in up_route_block
-assert "vpn_client_route_lease_apply_record(&route_lease, 1)" in up_route_block
-assert "continuing route setup to match the visible lease" in up
 
 down = body(vpn, "ipdown_vpnc_main(")
 down_build = down.index("vpn_client_route_lease_build_record(")
-down_mark_present = down.index("route_lease_present =", down_build)
-down_has_routes = down.index("vpn_client_route_lease_has_routes(&route_lease)", down_mark_present)
-down_publish = down.index("vpn_client_route_lease_publish_record_ex(", down_has_routes)
+down_publish = down.index("vpn_client_route_lease_publish_record_ex(", down_build)
 down_published_gate = down.index(
     "route_lease_publish_status != 0 && !route_lease_published", down_publish
 )
-down_route_block_end = down.index(
+down_mark_present = down.index("route_lease_present = 1;", down_published_gate)
+down_apply_gate = down.index(
     "if (route_cleanup_status == 0 && route_lease_present)", down_mark_present
 )
-down_route_block = down[down_mark_present:down_route_block_end]
-down_apply = down.index("vpn_client_route_lease_apply_record(", down_route_block_end)
-assert down_build < down_mark_present < down_has_routes < down_publish < down_published_gate < down_route_block_end < down_apply
-assert "vpn_client_route_lease_has_routes(&route_lease)" in down_route_block
-assert "vpn_client_route_lease_publish_record_ex(" in down_route_block
-assert "route_lease.default_route || route_lease.remote_route" not in down
+down_apply = down.index("vpn_client_route_lease_apply_record(", down_apply_gate)
+assert down_build < down_publish < down_published_gate < down_mark_present < down_apply_gate < down_apply
 assert "&route_lease, 0" in down[down_apply:down_apply + 160]
 assert "route_status_accumulate(" in down
 assert "route_lease_publish_status" in down
 assert "continuing down cleanup" in down
 
-print("VPN client route-less sessions skip empty journal publication while routed sessions retain exact lease cleanup: PASS")
+print("VPN client route-less sessions retain an explicit empty journal marker and skip only route operations: PASS")

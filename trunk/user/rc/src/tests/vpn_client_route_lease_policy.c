@@ -186,6 +186,33 @@ test_route_lease_has_routes_handles_empty_and_partial_intents(void)
 
 
 static void
+test_route_lease_supports_route_less_sessions(void)
+{
+	struct vpn_client_route_lease_record record, parsed;
+	struct route_mock mock;
+	char line[VPN_CLIENT_ROUTE_LEASE_LINE_SIZE];
+	int length;
+
+	memset(&record, 0, sizeof(record));
+	strcpy(record.ifname, "ppp10");
+	strcpy(record.gateway, "192.0.2.1");
+	assert(vpn_client_route_lease_has_routes(&record) == 0);
+	assert(vpn_client_route_lease_record_valid(&record));
+
+	length = vpn_client_route_lease_format(&record, line, sizeof(line));
+	assert(length > 0);
+	assert(vpn_client_route_lease_parse(line, (size_t)length, &parsed) == 0);
+	assert(parsed.default_route == 0U && parsed.remote_route == 0U);
+	assert(vpn_client_route_lease_has_routes(&parsed) == 0);
+
+	memset(&mock, 0, sizeof(mock));
+	assert(vpn_client_route_lease_apply(&parsed, 0,
+					    mock_route_operation, &mock) == 0);
+	assert(mock.calls == 0);
+}
+
+
+static void
 test_route_lease_apply_replays_exact_route_intents(void)
 {
 	struct vpn_client_route_lease_record record;
@@ -250,6 +277,7 @@ main(void)
 	test_remote_route_configuration_requires_a_valid_pair();
 	test_lan_route_snapshot_requires_a_contiguous_local_netmask();
 	test_route_lease_has_routes_handles_empty_and_partial_intents();
+	test_route_lease_supports_route_less_sessions();
 	test_route_lease_apply_replays_exact_route_intents();
 	test_route_lease_supports_default_only_sessions();
 	puts("VPN client persistent route lease policy: PASS");

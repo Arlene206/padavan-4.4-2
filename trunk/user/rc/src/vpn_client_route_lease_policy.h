@@ -90,7 +90,7 @@ vpn_client_route_lease_remote_config_status(const char *network,
 	return 0;
 }
 
-/* Empty route selections are valid sessions but must not be journaled. */
+/* Empty route intents are valid journal records for callback ownership. */
 static inline int
 vpn_client_route_lease_has_routes(
 	const struct vpn_client_route_lease_record *record)
@@ -110,8 +110,7 @@ vpn_client_route_lease_record_valid(
 	    !memchr(record->remote_netmask, '\0', sizeof(record->remote_netmask)) ||
 	    !vpn_client_callback_interface_is_valid(record->ifname) ||
 	    !vpn_client_route_lease_ipv4_valid(record->gateway) ||
-	    record->default_route > 1U || record->remote_route > 1U ||
-	    (!record->default_route && !record->remote_route))
+	    record->default_route > 1U || record->remote_route > 1U)
 		return 0;
 
 	if (record->remote_route)
