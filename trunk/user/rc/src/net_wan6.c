@@ -374,10 +374,14 @@ wan6_sit_route4_cleanup(int unit)
 	char record[WAN6_SIT_ROUTE4_RECORD_SIZE] = {0};
 	int status;
 
+	errno = 0;
 	status = get_wan_unit_value_copy_status(
 		unit, "sit_route4", record, sizeof(record));
-	if (status != 0)
+	if (status != 0) {
+		errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		return status;
+	}
+	errno = 0;
 	return wan6_sit_route4_cleanup_record(
 		unit, record, wan6_sit_route4_delete,
 		wan6_sit_route4_clear_record, NULL);

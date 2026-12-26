@@ -559,3 +559,21 @@ stop_delete = stop_sit_compact.index(
 )
 stop_absent = stop_sit_compact.index("if(!interface_present)return0;")
 assert stop_absent < stop_delete
+
+
+# The route-record wrapper also separates the NVRAM read errno from all
+# subsequent cleanup callbacks, including an empty-record no-op.
+route_wrapper = function_body(SOURCE, "wan6_sit_route4_cleanup(")
+route_wrapper_compact = "".join(route_wrapper.split())
+route_read = route_wrapper_compact.index(
+    'errno=0;status=get_wan_unit_value_copy_status(unit,"sit_route4",record,sizeof(record));'
+)
+route_read_failure = route_wrapper_compact.index("if(status!=0){", route_read)
+route_read_errno = route_wrapper_compact.index(
+    "errno=status>0?status:(errno>0?errno:EIO);", route_read_failure
+)
+route_policy_call = route_wrapper_compact.index(
+    "errno=0;returnwan6_sit_route4_cleanup_record(",
+    route_read_errno,
+)
+assert route_read < route_read_failure < route_read_errno < route_policy_call

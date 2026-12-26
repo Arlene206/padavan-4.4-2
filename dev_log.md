@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve errno in SIT route-record read wrapper
+
+- wan6_sit_route4_cleanup() now clears errno before reading the persisted ownership record, returns a deterministic errno on read failure, and clears errno again before invoking policy cleanup. This prevents a successful read (or a failed read without errno) from contaminating route-delete/record-clear diagnostics; an empty record remains a clean no-op.
+- Extended check_wan6_sit_identity_rollback.py to verify read-failure normalization and the second clear before policy cleanup.
+- No local checker/C tests, firmware build or physical-router test was run; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Clear stale errno before SIT tunnel deletion
 
 - stop_sit_tunnel() already cleared errno before probing interface presence, but its subsequent ip-tunnel deletion reused whatever errno the successful probe left behind. The deletion now clears errno independently before eval(), so a negative delete result cannot be misreported with stale probe errno.
