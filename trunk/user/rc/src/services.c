@@ -4783,8 +4783,8 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			upnp_stop_errno = errno;
 			if (upnp_stop_status != 0)
 				logmessage(LOGNAME,
-					   "UPnP was stopped because boot firewall/WAN prerequisites were not verified (status=%d)",
-					   upnp_stop_status);
+					   "UPnP was stopped because boot firewall/WAN prerequisites were not verified (status=%d, errno=%d)",
+					   upnp_stop_status, upnp_stop_errno);
 			start_status = rc_service_start_status_with_errno(
 				start_status, upnp_stop_status, upnp_stop_errno);
 		}

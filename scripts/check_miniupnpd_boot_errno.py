@@ -68,12 +68,14 @@ def main() -> None:
     stop_call = compact.index("upnp_stop_status=stop_upnp();")
     stop_errno = compact.index("upnp_stop_errno=errno;", stop_call)
     stop_log = compact.index(
-        '"UPnP was stopped because boot firewall/WAN prerequisites were not verified (status=%d)"',
+        '"UPnP was stopped because boot firewall/WAN prerequisites were not verified (status=%d, errno=%d)"',
         stop_errno,
     )
     stop_merge = compact.index(stop_aggregate, stop_log)
+    stop_log_end = compact.index(");", stop_log)
     require(
-        start_call < start_errno < start_merge
+        "upnp_stop_status,upnp_stop_errno);" in compact[stop_log:stop_log_end + 2]
+        and start_call < start_errno < start_merge
         and stop_call < stop_errno < stop_log < stop_merge,
         "MiniUPnP operation errno must be captured before diagnostics and aggregation",
     )

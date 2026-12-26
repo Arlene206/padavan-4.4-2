@@ -1,3 +1,9 @@
+## 2026-12-26 — Include saved errno in rejected-boot MiniUPnP containment log
+
+- The firewall/WAN-rejected boot path calls `stop_upnp()`, snapshots its errno, and includes it in the errno-aware first-error aggregate, but the diagnostic displayed only the status. Updated the log to include the captured errno as well.
+- Updated `check_miniupnpd_boot_errno.py` to require both values and preserve the capture → diagnostic → aggregation order. This also fixes the ValueError in the earlier MiniUPnP workflow run, which expected the shorter obsolete message.
+- No lifecycle policy changed. Exact-SHA MiniUPnP Actions must confirm the new source contract; no local firmware/router test is claimed.
+
 ## 2026-12-26 — Update notification queue HDD tuning contract for errno normalization
 
 - Exact-SHA PID 1 notification queue run failed in its embedded production-source assertion because it still expected the removed inline `int hddtune_status = system(...)` and raw status-argument form. `RCN_RESTART_HDDTUNE` already captures errno immediately, normalizes negative launcher failures, and logs both status and errno.
