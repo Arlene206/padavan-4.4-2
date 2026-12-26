@@ -3194,6 +3194,7 @@ int stop_aliddns(void){
 
 int start_aliddns(void){
 	int start_status;
+	int start_errno;
 	int aliddns_mode;
 	int config_status = service_enabled_mode_status(
 		"AliDDNS", "aliddns_enable", &aliddns_mode);
@@ -3203,9 +3204,16 @@ int start_aliddns(void){
 	if (aliddns_mode != 1)
 		return 0;
 
+	errno = 0;
 	start_status = eval("/usr/bin/aliddns.sh","start");
-	if (start_status != 0)
-		logmessage(LOGNAME, "AliDDNS launcher failed (status=%d)", start_status);
+	if (start_status != 0) {
+		start_errno = rc_service_start_failure_errno(start_status, errno);
+		errno = start_errno;
+		logmessage(LOGNAME,
+			   "AliDDNS launcher failed (status=%d, errno=%d)",
+			   start_status, start_errno);
+		rc_service_lifecycle_restore_errno(start_errno);
+	}
 	return start_status;
 }
 

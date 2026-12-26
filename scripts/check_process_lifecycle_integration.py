@@ -1510,6 +1510,21 @@ assert "return config_status;" in aliddns_start
 assert "if (aliddns_mode != 1)" in aliddns_start
 assert 'eval("/usr/bin/aliddns.sh","start")' in aliddns_start
 assert "return start_status;" in aliddns_start
+aliddns_launch_call = 'start_status = eval("/usr/bin/aliddns.sh","start");'
+aliddns_launch_at = aliddns_start.index(aliddns_launch_call)
+aliddns_errno_at = aliddns_start.index(
+    "start_errno = rc_service_start_failure_errno(start_status, errno);",
+    aliddns_launch_at,
+)
+aliddns_log_at = aliddns_start.index(
+    '"AliDDNS launcher failed (status=%d, errno=%d)"', aliddns_errno_at
+)
+aliddns_restore_errno_at = aliddns_start.index(
+    "rc_service_lifecycle_restore_errno(start_errno);", aliddns_log_at
+)
+assert aliddns_start.index("errno = 0;") < aliddns_launch_at
+assert aliddns_launch_at < aliddns_errno_at < aliddns_log_at < aliddns_restore_errno_at
+assert "start_status, start_errno);" in aliddns_start[aliddns_log_at:aliddns_restore_errno_at]
 aliddns_restore_start = c_function_body(
     rc_source, "firmware_update_start_aliddns(void)"
 )
