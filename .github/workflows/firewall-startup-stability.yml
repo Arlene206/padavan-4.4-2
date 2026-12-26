@@ -537,8 +537,13 @@ jobs:
           assert "if (!is_ap_mode)" in vpn_denial_branch
           assert "VPN server boot startup skipped: firewall/WAN prerequisites were not verified" in vpn_denial_branch
           vpn_denial_compact = "".join(vpn_denial_branch.split())
-          assert "vpn_stop_status=stop_vpn_server();" in vpn_denial_compact
-          assert "start_status=rc_first_service_start_status(start_status,vpn_stop_status);" in vpn_denial_compact
+          assert "int vpn_stop_status, vpn_stop_errno;" in vpn_denial_branch
+          assert "errno=0;vpn_stop_status=stop_vpn_server();vpn_stop_errno=errno;" in vpn_denial_compact
+          assert (
+              "start_status=rc_service_start_status_with_errno("
+              "start_status,vpn_stop_status,vpn_stop_errno);"
+          ) in vpn_denial_compact
+          assert "rc_first_service_start_status(start_status,vpn_stop_status)" not in vpn_denial_compact
           deny_branch = service_start[service_start.index("} else {", service_start.index("if (upnp_boot_start_allowed)")):]
           assert "stop_upnp()" in deny_branch
           assert "boot firewall/WAN prerequisites were not verified" in deny_branch

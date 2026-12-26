@@ -1,3 +1,13 @@
+## 2026-12-27 — Align WAN, VPN and firewall boot source contracts
+
+- On parent SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`, WAN DHCP callback `52024680427` passed the earlier SIT teardown matcher and tests but failed a stale check that expected native static address addition to use `WAN6_NATIVE_CHECK`. Production instead uses explicit eval status handling, records successful address ownership, and routes failures to `native_failed`; the workflow now asserts that guarded sequence and errno/rollback path.
+- VPN server lifecycle `52024680385` passed the earlier FIFO and C regressions but failed because its source checker compacted all whitespace, including inside the C diagnostic string, while expecting un-compacted words. Corrected the expected compact diagnostic string.
+- Firewall Startup `52024680359` passed preceding C regressions and the IPTV lock-release errno contract, then failed because the boot-denial checker expected `rc_first_service_start_status()`. Production captures `vpn_stop_errno` and calls `rc_service_start_status_with_errno()`; updated the contract to assert that exact behavior.
+- Same SHA PASS: AI docs `52024680402`, HTTPD `52024680441`, workflow-size guard `52024680434`, 802.1x `52024680330`, and the MiniUPnP network/lease, options, SSDP, UDP, NFQUEUE and select suites (`52024680443`, `52024680387`, `52024680371`, `52024680405`, `52024680454`, `52024680419`). XY-C1 `52024680368` and Process `52024680420` were in progress.
+- Workflow/checker/handoff/log-only repair. No production C or local tests claimed. Revalidate all affected gates on this exact SHA; firmware L3 and router L4 remain unverified. THIS COMMIT.
+
+---
+
 ## 2026-12-27 — Repair DHCP, VPN, firewall and XY-C1 validation contracts
 
 - Parent SHA `6153b9ff11a0112406107021e25a54e95843218e`: WAN DHCP callback `52024219342` failed at inline SIT teardown matching because the contract omitted production's `errno=0;`; VPN server lifecycle `52024219415` failed with `NameError: require is not defined`; Firewall Startup `52024219411` failed because the lock-release checker expected a global errno write before logging even though production correctly preserves the saved release errno locally and restores global errno after logging.

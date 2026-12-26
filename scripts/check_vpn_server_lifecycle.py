@@ -187,7 +187,7 @@ services_ex=read("trunk/user/rc/src/services_ex.c")
 boot_services=body(services,"int\nstart_services_once(int is_ap_mode, int *fatal_rollback_status)")
 boot_services_compact = "".join(boot_services.split())
 require("errno=0;vpn_start_status=start_vpn_server();vpn_start_errno=errno;" in boot_services_compact and
-        "if(vpn_start_status!=0)logmessage(LOGNAME,\"VPN server boot startup failed (status=%d, errno=%d)\",vpn_start_status,vpn_start_errno);" in boot_services_compact and
+        "if(vpn_start_status!=0)logmessage(LOGNAME,\"VPNserverbootstartupfailed(status=%d,errno=%d)\",vpn_start_status,vpn_start_errno);" in boot_services_compact and
         "start_status=rc_service_start_status_with_errno(start_status,vpn_start_status,vpn_start_errno);" in boot_services_compact and
         "rc_first_service_start_status(start_status,vpn_start_status)" not in boot_services_compact,
         "boot must log VPN startup failures and preserve captured errno in first-error aggregation")
