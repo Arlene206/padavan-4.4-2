@@ -1206,7 +1206,7 @@ jobs:
           reset_gate = wan_start_compact.index("if(wan_vars_reset_status!=0)")
           security_read = wan_start_compact.index('get_nvram_int_checked_status("fw_syn_cook"')
           assert reset_gate < security_read
-          assert "returnwan_start_abort_with_error_state(wan_start_status);" in wan_start_compact[reset_gate:security_read]
+          assert "returnwan_start_abort_with_remote_service_status(wan_start_status,remote_service_status_out);" in wan_start_compact[reset_gate:security_read]
 
           reset_stage = full_wan_restart.index("reset_status = reset_wan_vars_status();")
           reset_restore = full_wan_restart.index("rc_wan_restore_lan_routes_after_failed_reset(")

@@ -1,3 +1,11 @@
+## 2026-12-26 — Align WAN reset-abort contract with readiness-aware publisher
+
+- Exact-head WAN route run #51985085745 on `e33fad7232f407fdd85539ee9dc988ba703b4e1b` passed the source/policy suites through the final WAN reset/security ordering checks, then failed at the source contract for `start_wan_internal()`: it still expected the old `wan_start_abort_with_error_state()` return after a configured WAN reset failure. The implementation correctly uses `wan_start_abort_with_remote_service_status()` so the out-parameter is populated on this early abort too.
+- Updated only the embedded workflow assertion to require the readiness-aware abort helper and its `remote_service_status_out` argument. No production source or policy behavior changed. A new exact-head WAN route run is required; the previous run is a FAIL, not a PASS.
+- Parent `main`: `c44c2f674e861e89807814091143f4bc24e125c3`. No local firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-26 — Retarget WAN lifecycle contracts to the startup implementation
 
 - Three independent workflow runs on exact SHA `23dc7b941e7273f183b8f611ba440f3d0fa5ff60` completed FAIL: Wireless radio state `#51984705686`, WAN teardown stability `#51984705680`, and detect-internet signal lifecycle `#51984705658`. Their failures were stale source-contract anchors left behind when WAN startup moved from `start_wan(void)` to `start_wan_internal(int *remote_service_status_out)` and its readiness-aware adapter.
