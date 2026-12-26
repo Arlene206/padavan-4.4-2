@@ -1,3 +1,9 @@
+## 2026-12-26 — Repair compact-source assertions in 802.1X lifecycle checker
+
+- The 802.1X production fix `9521ba3bbb070570319eb9d911546931a6411e27` was pushed and the exact-SHA Actions query showed 51 queued and 3 pending, with no completed run. Its Process lifecycle and XY-C1 checks had not reached a conclusion.
+- Review of the newly extended checker found that its whitespace-compaction helper also removes spaces inside C string literals. Corrected the expected compact forms for the authenticator failure diagnostic and `iwpriv` command format strings; no firmware source changes were needed.
+- This is a test-contract correction only. Validate its own exact SHA and then resume the 802.1X/Process lifecycle run inspection. No local script execution, local compile, firmware build or physical-router test is claimed.
+
 ## 2026-12-26 — Preserve 802.1X authenticator errno through radio startup and PID 1
 
 - Confirmed a result-loss path in both `start_8021x_wl()` and `start_8021x_rt()`: the `eval()` authenticator launch could return a negative legacy result with errno, then logging and two subsequent RSSI `doSystem()` calls ran before the wrapper returned. The first-error merge retained the negative value but not the launcher errno.

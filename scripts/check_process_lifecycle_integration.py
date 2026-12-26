@@ -2408,7 +2408,7 @@ for band, function_body, daemon, interface_name in (
         "start_status=rc_service_start_status_with_errno(0,start_status,operation_errno);",
         errno_at,
     )
-    log_at = compact.index(f"802.1X {band} authenticator launch failed (status=%d)", normalize_at)
+    log_at = compact.index(f"802.1X{band}authenticatorlaunchfailed(status=%d)", normalize_at)
     assert launch_at < errno_at < normalize_at < log_at
 
     prefix = "wl" if band == "5GHz" else "rt"
@@ -2417,7 +2417,7 @@ for band, function_body, daemon, interface_name in (
         ("AssocReqRssiThres", f"{prefix}_AssocReqRssiThres"),
     ):
         operation = (
-            f'errno=0;status=doSystem("iwpriv %s set %s=%d",'
+            f'errno=0;status=doSystem("iwpriv%sset%s=%d",'
             f'wifname,"{setting}",{variable});'
             "operation_errno=errno;"
             "status=rc_service_start_status_with_errno(0,status,operation_errno);"
