@@ -1,3 +1,9 @@
+## 2026-12-26 — Align LLTD readiness diagnostic matcher
+
+- Process run `52023431885` on SHA 229 failed at `scripts/check_optional_app_start_status.py:639` after earlier SCUT/MentoHUST checked-NVRAM, SCUTClient credential-parser, ttyd lifecycle and optional app recovery assertions passed. The checker expected `cannotverifyLLTDreadiness(status=%d)`, but production `services.c` emits `cannot verify LLTD readiness (errno=%d)`. Updated only the source contract matcher after confirming the actual log format.
+- The independent source linker correction is already on main as `6153b9f`; its XY-C1 and related exact-head workflows were queued at first poll. The 6c DHCPv6 IA/WAN callback gates separately fail at a later ifaddrconf errno/ordering matcher.
+- This is checker/handoff-only; no local test or firmware result claimed. THIS COMMIT.
+
 ## 2026-12-26 — Fix RC inline errno helper visibility for XY-C1 link
 
 - XY-C1 Build job `52022778343` on production SHA `5a9ac680a34288f2655aec72c93b72ee804d404e` failed at final RC link: undefined `rc_service_lifecycle_restore_errno` references from `vpn_server.o`, `vpn_client.o`, and `net_lan6.o`. The helper is `static inline` in `service_start_status.h`; the referring translation units lacked a direct include. Added direct includes after `rc.h` in `net_lan6.c`, `net_wan6.c`, `vpn_client.c`, and `vpn_server.c`.

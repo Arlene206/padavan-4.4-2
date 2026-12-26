@@ -636,7 +636,7 @@ def check_rc_optional_daemon_enable_reads():
     assert "if(!already_running)" in compact_lltd_start_impl
     assert "if(already_running)" in compact_lltd_start_impl
     assert "process_presence_start_retryable_unknown(process_state,start_errno)" in compact_lltd_start_impl
-    assert "cannotverifyLLTDreadiness(status=%d)" in compact_lltd_start_impl
+    assert "cannotverifyLLTDreadiness(errno=%d)" in compact_lltd_start_impl
     assert "existingLLTDdaemondidnotpublishavalidPIDidentity" in compact_lltd_start_impl
     assert compact_lltd_start_impl.index("service_start_probe_wait(") < compact_lltd_start_impl.index("process_pidfile_read_identity(")
 
