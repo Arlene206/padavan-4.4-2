@@ -757,7 +757,9 @@ jobs:
           httpd_restart = function_body(services, "int\nrestart_httpd(void)")
           assert 'httpd_lifecycle_lock_acquire_status("restart", &lock_fd)' in httpd_restart
           assert "stop_status = stop_httpd_locked();" in httpd_restart
-          assert "httpd_restart_can_start(stop_status)" in httpd_restart
+          assert "stopped_state = httpd_process_presence(&scan_error);" in httpd_restart
+          assert "httpd_restart_can_start(stop_status, stopped_state)" in httpd_restart
+          assert "if (!httpd_restart_can_start(stop_status, stopped_state))" in httpd_restart
           assert "status = start_httpd_locked(1);" in httpd_restart
           assert 'httpd_lifecycle_lock_finish(lock_fd, status, "restart")' in httpd_restart
           assert "stop_httpd();" not in httpd_restart
