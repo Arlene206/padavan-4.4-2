@@ -1,3 +1,8 @@
+## 2026-12-25 — Wire the IPTV port test into the XUPnPD workflow
+
+- Exact WAN-route run 51908994560 for source SHA 8f88084bcece71129047ddd78a4d9437ea569e1d passed the preceding route and XUPnPD C regressions, then failed only when scripts/check_xupnpd_startup.py searched for a double-escaped newline delimiter (ValueError at line 208). Checker-only commit 82f8df3b825818e19e399805552c369c1a610cef changed the endpoint to the direct next-branch marker.
+- The process-lifecycle run for the first source SHA was cancelled after 152/152 job steps completed; its new IPTV-port test step was marked skipped. The separate XUPnPD trusted-storage run 51908994545 passed, but it does not compile the new port policy.
+- Added an explicit GNU89/ASan/UBSan compile-and-run of iptv_proxy_enable_port_policy.c to wan-route-status.yml and added both the header and test to its path filters. Its existing XUPnPD source checker runs immediately after those tests. This ensures the current policy and checker are tested together on the resulting exact head.
 ## 2026-12-25 — Correct XUPnPD source-checker branch delimiter
 
 - Product implementation and policy regressions were committed as 8f88084bcece71129047ddd78a4d9437ea569e1d. Review of the generated Python checker found that its slice endpoint used a double-escaped newline and would search for literal backslash-n characters instead of the next source branch.

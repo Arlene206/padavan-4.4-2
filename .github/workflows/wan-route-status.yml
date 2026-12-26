@@ -53,6 +53,8 @@ on:
       - "trunk/user/rc/src/tests/xupnpd_config_file.c"
       - "trunk/user/rc/src/xupnpd_config_directory_copy_policy.h"
       - "trunk/user/rc/src/tests/xupnpd_config_directory_copy_policy.c"
+      - "trunk/user/rc/src/iptv_proxy_enable_port_policy.h"
+      - "trunk/user/rc/src/tests/iptv_proxy_enable_port_policy.c"
       - "scripts/check_xupnpd_startup.py"
       - "trunk/user/rc/src/xupnpd_daemon_policy.h"
       - "trunk/user/rc/src/tests/xupnpd_daemon_policy.c"
@@ -671,19 +673,24 @@ jobs:
             -o /tmp/detached-daemon-start-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/detached-daemon-start-policy
           python3 scripts/check_udpxy_startup.py
-      - name: Compile and run XUPnPD storage preparation regression
+      - name: Compile and run XUPnPD and IPTV proxy startup regressions
         run: |
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
             -fno-omit-frame-pointer -I trunk/user/rc/src \
             trunk/user/rc/src/tests/xupnpd_config_file.c \
             -o /tmp/xupnpd-config-file
-          ASAN_OPTIONS=detect_leaks=1 /tmp/xupnpd-config-file
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/xupnpd-config-file
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
             -fno-omit-frame-pointer -I trunk/user/rc/src \
             trunk/user/rc/src/tests/xupnpd_config_directory_copy_policy.c \
             -o /tmp/xupnpd-directory-copy-policy
-          ASAN_OPTIONS=detect_leaks=1 /tmp/xupnpd-directory-copy-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/xupnpd-directory-copy-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/iptv_proxy_enable_port_policy.c \
+            -o /tmp/iptv-proxy-enable-port-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/iptv-proxy-enable-port-policy
           python3 scripts/check_xupnpd_startup.py
       - name: Verify WAN VLAN and bridge error propagation
         run: python3 scripts/check_wan_vlan_setup.py
