@@ -446,7 +446,7 @@ for regression in (
     "test_sit_route4_cleanup_clear_errno_is_not_stale_from_delete",
 ):
     assert regression in TEST
-    assert regression + "();" in function_body(TEST, "int\\nmain(void)")
+    assert regression + "();" in function_body(TEST, "int\nmain(void)")
 
 # Startup rollback must capture each secondary route/recovery-identity errno
 # before attempting another callback or emitting a diagnostic.

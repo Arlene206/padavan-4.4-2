@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct SIT rollback checker main() lookup
+
+- Corrected a double-escaped newline in the newest SIT route-cleanup regression loop so the checker resolves the C identity test's actual main() body and verifies all three test registrations.
+- The source and unit-test implementation from ac345356159f8e75c487dc42f2d53c467aeb5767 are unchanged; the fresh exact-head native-route rollback Actions run must validate the corrected checker.
+- No local checker execution or target firmware/router validation is claimed; THIS COMMIT.
+
 ## 2026-12-26 — Preserve SIT endpoint-route cleanup errno
 
 - The owned IPv4 endpoint route cleanup helper now clears stale errno before route deletion and ownership-record clearing, and returns the errno belonging to a failed callback (positive status wins; negative status falls back to EIO).
