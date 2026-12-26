@@ -1,3 +1,7 @@
+## 2026-12-26 — Correct compact launcher diagnostic spelling
+
+- The `0ad1e3d6f00159e1148e312adb378cc5f640c2e3` mdev rerun `51906433054` executed all preceding PID 1 tests successfully and failed only because the new compact assertion incorrectly inserted underscores between words. The actual compacted source is `optionalstartupscript%scouldnotbelaunched(status=%d)`; whitespace removal concatenates words but does not add underscores. The notification-queue checker carried the same typo and was still queued at the last poll.
+- Corrected both compact literals. This is a checker-only correction; the separate raw-source assertions remain unchanged. Exact mdev, AliyunDrive and notification-queue reruns are pending.
 ## 2026-12-26 — Fix remaining compact-string diagnostic checks for PID 1 startup
 
 - The `c12291246c3fe27852499641441af4919c84170d` reruns confirmed one final stale checker literal in each independent PID 1 contract: mdev run `51906048567` and AliyunDrive run `51906048588` both failed in `scripts/check_dev_init_boot.py` at the compact `diagnostic.index(...)`; notification queue run `51906048578` failed at the corresponding embedded workflow `diagnostic.index(...)`. The raw diagnostic still has spaces, but each searched string was being taken from a whitespace-compacted function body.
