@@ -994,17 +994,17 @@ restart_ftpd(void)
 	}
 
 	stop_status = stop_ftp_locked(&final_presence);
-	if (stop_status != 0) {
-		logmessage("FTP server", "restart aborted because existing daemon did not stop");
-		if (ftp_stop_should_reconcile_firewall(final_presence)) {
-			firewall_status = control_ftp_fw();
-			if (firewall_status != 0)
-				logmessage("FTP server", "firewall/UPnP refresh failed after incomplete FTP stop (status=%d)",
-					   firewall_status);
-		}
-		restart_status = rc_first_service_start_status(stop_status, firewall_status);
+	if (!ftp_restart_can_continue(stop_status, final_presence)) {
+		logmessage("FTP server",
+			   "restart aborted because previous daemon absence is unconfirmed (stop_status=%d, state=%d)",
+			   stop_status, final_presence);
+		restart_status = stop_status != 0 ? stop_status : -1;
 		goto out;
 	}
+	if (stop_status != 0)
+		logmessage("FTP server",
+			   "stop command reported status=%d, but process inventory confirms absence; continuing restart",
+			   stop_status);
 
 	if (mount_status > 0) {
 		start_status = run_ftp_with_enable_state(NULL, ftp_enabled);

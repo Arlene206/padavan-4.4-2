@@ -91,6 +91,16 @@ main(void)
 	assert(ftp_stop_status_result(0, PROCESS_PRESENCE_UNKNOWN) == -1);
 	assert(ftp_stop_status_result(0, (enum process_presence)9) == -1);
 
+	/* A stop command error is compensated only by a complete ABSENT scan. */
+	assert(ftp_restart_can_continue(0, PROCESS_PRESENCE_ABSENT));
+	assert(ftp_restart_can_continue(-1, PROCESS_PRESENCE_ABSENT));
+	assert(ftp_restart_can_continue(EIO, PROCESS_PRESENCE_ABSENT));
+	assert(!ftp_restart_can_continue(0, PROCESS_PRESENCE_RUNNING));
+	assert(!ftp_restart_can_continue(-1, PROCESS_PRESENCE_RUNNING));
+	assert(!ftp_restart_can_continue(0, PROCESS_PRESENCE_UNKNOWN));
+	assert(!ftp_restart_can_continue(EIO, PROCESS_PRESENCE_UNKNOWN));
+	assert(!ftp_restart_can_continue(0, (enum process_presence)9));
+
 	/*
 	 * Broad firewall/UPnP rebuilds can interrupt live FTP data sessions.
 	 * Confirmed ABSENT is safe for stale-rule cleanup; known ABSENT->RUNNING
@@ -119,21 +129,18 @@ main(void)
 		PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_UNKNOWN, 1));
 	assert(!ftp_start_firewall_reconcile_needed(
 		(enum process_presence)9, PROCESS_PRESENCE_RUNNING, 0));
-	/* A completed restart must reconcile both a still-absent service and a
-	 * successfully relaunched service, but UNKNOWN or failed-stop states
-	 * must never authorize a broad firewall/UPnP restart. */
+	/* A completed restart reconciles a known final state regardless of a
+	 * compensated stop command error; UNKNOWN never permits global refresh. */
 	assert(ftp_restart_firewall_reconcile_needed(
 		0, PROCESS_PRESENCE_ABSENT));
 	assert(ftp_restart_firewall_reconcile_needed(
-		0, PROCESS_PRESENCE_RUNNING));
+		-1, PROCESS_PRESENCE_ABSENT));
+	assert(ftp_restart_firewall_reconcile_needed(
+		EIO, PROCESS_PRESENCE_RUNNING));
 	assert(!ftp_restart_firewall_reconcile_needed(
 		0, PROCESS_PRESENCE_UNKNOWN));
 	assert(!ftp_restart_firewall_reconcile_needed(
 		0, (enum process_presence)9));
-	assert(!ftp_restart_firewall_reconcile_needed(
-		-1, PROCESS_PRESENCE_ABSENT));
-	assert(!ftp_restart_firewall_reconcile_needed(
-		EIO, PROCESS_PRESENCE_RUNNING));
 
 	/* A pre-stop difference or UNKNOWN sample cannot authorize stop cleanup. */
 	assert(!ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_UNKNOWN));

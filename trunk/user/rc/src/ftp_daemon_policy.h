@@ -57,16 +57,28 @@ ftp_start_firewall_reconcile_needed(int before, int after,
 }
 
 /*
- * restart_ftpd() first confirms the old daemon is ABSENT, then may publish a
- * replacement. Reconcile firewall state for a known final ABSENT or RUNNING
- * state. UNKNOWN must not authorize a broad firewall restart.
+ * restart_ftpd() may recover from a stop-command error only when a complete
+ * post-stop inventory confirms ABSENT. RUNNING, UNKNOWN and invalid states
+ * must not authorize a replacement launch.
+ */
+static inline int
+ftp_restart_can_continue(int stop_status, int final_presence)
+{
+	(void)stop_status;
+	return final_presence == PROCESS_PRESENCE_ABSENT;
+}
+
+/*
+ * Once the old daemon's absence was confirmed, reconcile for a known final
+ * ABSENT or RUNNING state. UNKNOWN must never authorize a broad firewall
+ * restart; the caller uses this only after ftp_restart_can_continue().
  */
 static inline int
 ftp_restart_firewall_reconcile_needed(int stop_status, int final_presence)
 {
-	return stop_status == 0 &&
-	       (final_presence == PROCESS_PRESENCE_ABSENT ||
-		final_presence == PROCESS_PRESENCE_RUNNING);
+	(void)stop_status;
+	return final_presence == PROCESS_PRESENCE_ABSENT ||
+	       final_presence == PROCESS_PRESENCE_RUNNING;
 }
 
 /* Never reconcile FTP firewall/UPnP state while the daemon may still
