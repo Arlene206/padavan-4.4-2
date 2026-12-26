@@ -5,14 +5,14 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository `Arlene206/padavan-4.4-2`; development branch `main` only. Parent before active lock-root fix: `53a950dabcfcfe8a26daf97f65535e7eb97cee2d`.
-- Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify. Legacy PR #1 is closed/unmerged and its CA/HMAC functionality is already ported.
-- IAPP lock was hardened to mode 0700 with a mode 0600 owner file, but still lived below `/var/run`, explicitly provisioned mode 0777 without sticky bit. Local users could replace the child directory entry via the parent; child-mode/owner validation did not protect the parent entry.
-- Current fix moves the default lock to `/var/lock/ralinkiappd/lifecycle.lock`. PID1 provisions `/var/lock` mode 1777 and a root-owned `/var/lock/ralinkiappd` mode 0700 before `mdev -s` coldplug. Dedicated IAPP and XY-C1 workflows now execute the dev_init boot-policy regression.
-- Exact IAPP run `51870391258` on `53a950dabcfcfe8a26daf97f65535e7eb97cee2d` passed all lifecycle, Python source guard, host sanitizer, optional branch and XY-C1 MIPS compile steps. AI handoff run `51870391328` passed; other exact-head MiniUPnP/802.1x/HTTPD suites passed.
-- CA zero-umask boot regression and process inventory fail-closed passed on `51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2`. XY-C1 firmware run `51869151967` passed Build XY-C1, TRX verification and artifact upload on that SHA only (artifact `17882055030`, SHA256 `87e18c59f105238ac7e2f6df89c1ba4c54ac5d363a8bffc7836f7c00b22feb78`). It does not certify newer production sources.
-- XY-C1 firmware `51869591799` and process inventory run `51869591851` on `9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b` were still in progress at last poll; recheck.
-- OpenVPN exact push SHA `5fb74001d23ea6c5e1dd101a6d5e6c348afa6dd7` had all 11 workflows PASS. Physical-router L4 remains NOT VERIFIED.
+
+- Repository: `Arlene206/padavan-4.4-2`; active development is on `main` only. Current main SHA: `af988966a3981d2b54f15550c77bc3fb42ed275e`; its parent was `035938750527cb40a6a178399eb71272793112e7`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14` last verified at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
+- Startup protocol, relay records, branch inventory and protected-backup check were completed earlier in this handoff. Do not repeat that recovery/audit absent drift evidence.
+- The IAPP lifecycle lock relocation under `/var/lock/ralinkiappd` remains in main; its dedicated workflow passed on an earlier exact SHA. This new checkpoint must not confuse that historical result with the current commit.
+- The current source change below has focused exact-SHA CI PASS results, but XY-C1 firmware Build is still in progress and NVRAM transaction audit is still running. No new-SHA L3 firmware or physical-router L4 validation is claimed.
+- No local checkout or local build/test was performed in this session; rely on the listed exact-SHA Actions evidence only.
+
 ## Completed implementation in this session
 ### Ralink IAPP lock creation and existing-lock metadata
 
@@ -120,11 +120,17 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 - Earlier completed source slices remain: wireless stop-failure compensation `5df1a9c4cc44d03e336d25c2818a0c32e1ba9e41`; wireless startup full-band retry `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e`; PID1 synchronous shell wait pacing/tracking `c51cb5a91eae1b632ae8176b38e902b010ec4b0b` and `81a2eabb094eb7df75324cc14433c2e9c5739dfd`; WAN6 DNS mode+tuple snapshot `4d41563b1469b55b69bc5c88607228e4fb8cac9b`; and unified WAN6 reset snapshot `7309ec718adb659b7a2e66b126598e4b91bc1a2c`.
 
 ## Active task
-Current production change moves Ralink IAPP's lifecycle transaction lock to `/var/lock/ralinkiappd/lifecycle.lock`.
 
-- `/var/run` is mode 0777 and non-sticky; a child 0700 directory can still be replaced through its parent. `/var/lock` is mode 1777, and PID1 now creates `/var/lock/ralinkiappd` mode 0700 before `mdev -s`.
-- The boot-policy regression asserts the extra directory/mode; the Python checker requires the exact default path and sticky-parent/private-child-before-coldplug ordering. Both dedicated IAPP and XY-C1 workflows run that regression.
-- After commit, verify exact-head IAPP and XY-C1 Actions. Current-source L3 requires Build XY-C1 + TRX verification + artifact upload on this exact SHA; no local test run is claimed.
+### VPN client teardown when router-only mode is disabled or unreadable — `af988966a3981d2b54f15550c77bc3fb42ed275e`
+
+- Confirmed defect: `start_vpn_client_locked()` and `restart_vpn_client_locked()` returned early when AP mode was active or the checked router/AP mode read failed. That blocked a new start but could leave an already-running router-only VPN client (including its OpenVPN component) alive after a mode transition.
+- Added `vpn_ap_mode_router_service_stop_required()` to distinguish valid AP-mode teardown from checked-read failure. Both client start and restart now invoke `vpn_client_stop_locked()` while the shared VPN lifecycle lock is already held. They do not call the public wrapper or release the caller's process-associated lock.
+- Cleanup failure is logged and returned as a failure. When the router/AP mode read itself failed, that original error remains primary even if the containment attempt also fails.
+- Added policy regressions for router-mode no-op, AP-mode stop requirement, read-error normalization, malformed mode and null output. Extended `scripts/check_vpn_server_lifecycle.py` to enforce both start/restart call ordering and the locked teardown/error-preservation helper.
+- Exact SHA `af988966a3981d2b54f15550c77bc3fb42ed275e`: VPN server lifecycle #51872788494 PASS; AP/router checked-consumer #51872788581 PASS; process lifecycle inventory #51872788411 PASS; VPNC attach-after-xl2tpd #51872788530 PASS; firewall startup #51872788462 PASS; HTTPD security #51872788582 PASS; VPN client DNS restore #51872788532 PASS; DNSMasq lifecycle #51872788602 PASS; WAN route status #51872788472 PASS.
+- Still pending at last poll on the same SHA: NVRAM transaction boundary audit #51872788506 (auditing raw userland ioctl/kernel NVRAM paths) and XY-C1 firmware #51872788452 (at `Build XY-C1`). Poll both; diagnose any failure from its job logs. Do not wait on either before continuing unrelated P1 work.
+- No local test/build was performed. Focused C policy test, Python source contract and related tests are covered by the exact PASS workflows above. Firmware L3 and hardware L4 are not verified by this checkpoint.
+
 ## Exact-SHA verification
 
 ### MiniUPnP checker correction `2f3583686535143c63b7e32fe77d127c40913828`
@@ -203,10 +209,13 @@ Current production change moves Ralink IAPP's lifecycle transaction lock to `/va
 - Physical-router L4 validation remains NOT VERIFIED. The GitHub Actions policy tests and build jobs are not a substitute for a physical-router test.
 
 ## Exact first action for the next GPT
-1. Verify exact push Actions for the latest main SHA. Require IAPP lifecycle plus PID1 lock namespace boot-policy regression to pass; inspect failure logs.
-2. Require XY-C1 `Build XY-C1`, `Verify TRX output`, and artifact upload to pass on this exact production SHA. The prior L3 artifact only certifies SHA `51fd4dc...`.
-3. Poll older `9b52dfd...` process inventory run `51869591851` and XY-C1 run `51869591799` if still useful; continue independent P1 service/RC fixes without waiting.
-4. Preserve backup branch `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; use complete-tree atomic commits and non-force expected-SHA updates. Physical-router L4 remains NOT VERIFIED.
+
+1. Poll the two still-pending Actions for exact main SHA `af988966a3981d2b54f15550c77bc3fb42ed275e`: NVRAM audit #51872788506 and XY-C1 firmware #51872788452. If either fails, inspect the corresponding job logs and fix the root cause in a new small atomic commit.
+2. For XY-C1, only claim a production-source L3 build after `Build XY-C1`, `Verify TRX output`, and artifact upload all pass on the same exact SHA. The previous L3 artifact on SHA `51fd4dc...` does not certify `af988966...`.
+3. Continue the P1 network/wireless/router-state and service-lifecycle queue without waiting for pending checks. The AP-mode VPN client containment slice is committed and its focused VPN/AP-mode/process checks are PASS.
+4. Keep working on `main` only. Create every multi-file change as a complete Git tree and one atomic commit; update main with `force=false` and the fetched `expected_sha`. Preserve the backup branch at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+5. Physical-router L4 remains NOT VERIFIED.
+
 ## Mandatory handoff checkpoint
 
 At every future handoff, inspect the live repository state and compare it with this file. The checkpoint is mandatory; a document edit is conditional. If the next action and all checkpoint facts remain accurate, do not create a documentation-only commit.
