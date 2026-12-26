@@ -2897,9 +2897,17 @@ assert "system(" not in watchdog_httpd
 # than reacquiring the process-associated record lock between public calls.
 httpd_restart = c_function_body(services_source, "restart_httpd(void)")
 assert 'httpd_lifecycle_lock_acquire_status("restart", &lock_fd)' in httpd_restart
-assert httpd_restart.index("stop_httpd_locked();") < httpd_restart.index(
-    "httpd_restart_can_start(stop_status)"
-) < httpd_restart.index("start_httpd_locked(1);")
+httpd_stop = httpd_restart.index("stop_httpd_locked();")
+httpd_inventory = httpd_restart.index(
+    "stopped_state = httpd_process_presence(&scan_error);", httpd_stop
+)
+httpd_restart_gate = httpd_restart.index(
+    "httpd_restart_can_start(stop_status, stopped_state)", httpd_inventory
+)
+assert httpd_stop < httpd_inventory < httpd_restart_gate < httpd_restart.index(
+    "start_httpd_locked(1);"
+)
+assert "enum process_presence stopped_state;" in httpd_restart
 assert "httpd_lifecycle_lock_finish(lock_fd, status, \"restart\")" in httpd_restart
 assert "PROCESS_PRESENCE_START_ABORT" in watchdog_dnsmasq
 assert "PROCESS_PRESENCE_START_NEW" in watchdog_dnsmasq
