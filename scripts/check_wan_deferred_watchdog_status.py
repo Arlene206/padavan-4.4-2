@@ -108,14 +108,14 @@ watchdog_call = "status = start_watchdog();"
 schedule_pos = deferred.index(schedule_call)
 schedule_gate = deferred.index("if (status != 0)", schedule_pos)
 schedule_error = deferred.index("cannot publish deferred WAN reconnect deadline", schedule_gate)
-schedule_return = deferred.index("return status;", schedule_error)
+schedule_return = deferred.index("return wan_start_abort_with_error_state(status);", schedule_error)
 watchdog_pos = deferred.index(watchdog_call, schedule_return)
 watchdog_gate = deferred.index("if (status != 0)", watchdog_pos)
 watchdog_error = deferred.index(
     "cannot schedule deferred WAN reconnect because watchdog startup failed",
     watchdog_gate,
 )
-watchdog_return = deferred.index("return status;", watchdog_error)
+watchdog_return = deferred.index("return wan_start_abort_with_error_state(status);", watchdog_error)
 success_log = deferred.index(
     'logmessage(LOGNAME, "WAN up delay: %lds.", pause_in_seconds);',
     watchdog_return,
