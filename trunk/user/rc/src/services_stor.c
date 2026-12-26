@@ -169,7 +169,7 @@ static int storage_optware_revoke_publish_restart(void)
   storage_optware_revoke_unpinned_logged=0;
   return 0;
  }
- if (!storage_optware_revoke_complete {
+ if (!storage_optware_revoke_complete) {
   logmessage("Storage","refusing to restart removable Optware after an incomplete runtime stop");
   return EBUSY;
  }
@@ -506,8 +506,8 @@ static void storage_optware_revoke_retry(void)
    if(read_status!=EAGAIN && read_status!=EWOULDBLOCK && read_status!=EINTR) {
     (void)storage_optware_revoke_finish(read_status);
     if(!storage_optware_revoke_cleanup_pending &&
-      storage_optware_revoke_complete && auth_status==0)
-    (void)storage_optware_revoke_publish_restart();
+       storage_optware_revoke_complete && auth_status==0)
+     (void)storage_optware_revoke_publish_restart();
     return;
    }
   } else if(bytes==0) {
