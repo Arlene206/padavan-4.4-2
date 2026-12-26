@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct macro line-splice normalization in IPv6 checker
+
+- Review of checker follow-up 02c5fae854c5b74400388cc2e0247979a6d4fa56 caught an escaping mistake in its new CRLF normalizer before claiming validation: the Python literal did not reliably express backslash+CR+LF.
+- Replaced that literal-based normalization with explicit character construction using chr(92), chr(13) and chr(10), then removes both CRLF and LF C line splices before whitespace compaction.
+- Parent 02c5fae also updated the LAN IAPP checker to match current status/errno capture and normalization ordering. Both affected workflows must run on the new exact SHA. No local script/test execution is claimed. THIS COMMIT.
+
 ## 2026-12-26 — Repair two stale source-checker assumptions
 
 - Exact SHA `62ee71a7f106e6f607a13c1dfaf06888589c91e7` produced two CI script-only failures:
