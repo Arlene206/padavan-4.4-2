@@ -848,6 +848,19 @@ test_early_wan_abort_preserves_first_error(void)
 }
 
 static void
+test_early_wan_error_marker_failure_preserves_primary_status(void)
+{
+	int status;
+
+	/* A failed err=1 write must not hide the original WAN startup failure. */
+	status = rc_first_service_start_status(ENOMEM, EIO);
+	assert(status == ENOMEM);
+
+	/* When publication is the only failure, keep it visible to the caller. */
+	assert(rc_first_service_start_status(0, EIO) == EIO);
+}
+
+static void
 test_ppp_physical_failure_policy_truth_table(void)
 {
 	assert(!modem_wan_start_ppp_physical_failure_is_fatal(0, 0));
@@ -1362,6 +1375,7 @@ main(void)
 	test_first_modem_error_survives_best_effort_followup();
 	test_first_wan_error_survives_usb_modem_and_later_wan_failures();
 	test_early_wan_abort_preserves_first_error();
+	test_early_wan_error_marker_failure_preserves_primary_status();
 	test_ppp_physical_failure_policy_truth_table();
 	test_ras_pppoe_physical_setup_error_survives_ras_launch();
 	test_ras_tunnel_physical_setup_error_aborts_before_ras_launch();
