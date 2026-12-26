@@ -125,6 +125,22 @@ storage_optware_preserve_earlier_alarm(unsigned int previous_remaining,
 	return requested_delay;
 }
 
+/*
+ * Negative MTD lookup results are errors, not evidence that Optware is absent.
+ * Only valid system partitions below index 3 are an intentional no-Optware case.
+ */
+static inline int
+storage_optware_mtd_start_status(int mtd_index, int *start_allowed)
+{
+	if (!start_allowed)
+		return EINVAL;
+	*start_allowed = 0;
+	if (mtd_index < 0)
+		return ENODEV;
+	*start_allowed = mtd_index >= 3;
+	return 0;
+}
+
 #define STORAGE_OPTWARE_RETRY_INITIAL_SECONDS 5U
 #define STORAGE_OPTWARE_RETRY_MAX_SECONDS 300U
 

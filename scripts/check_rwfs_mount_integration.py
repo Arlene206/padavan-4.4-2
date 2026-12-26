@@ -11,6 +11,8 @@ policy = (RC / "storage_rwfs_mount_policy.h").read_text()
 test = (RC / "tests/storage_rwfs_mount_policy.c").read_text()
 presence_policy = (RC / "file_presence_policy.h").read_text()
 presence_test = (RC / "tests/file_presence_policy.c").read_text()
+start_policy = (RC / "storage_optware_start_policy.h").read_text()
+revoke_test = (RC / "tests/storage_optware_revoke_policy.c").read_text()
 process_workflow = (ROOT / ".github/workflows/process-lifecycle-regression.yml").read_text()
 xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 def body(source, signature):
@@ -52,6 +54,21 @@ assert "start_status = rwfs_optware_start_worker(0);" in start
 assert "rwfs_optware_start_worker(1)" not in start
 assert "if (start_status != 0)" in start
 assert "return start_status;" in start
+
+# A failed MTD lookup is an error; only a valid unsupported index is optional.
+assert "storage_optware_mtd_start_status" in start_policy
+assert "storage_optware_mtd_start_status" in start
+assert "test_mtd_lookup_errors_are_not_optional_absence" in revoke_test
+assert '"trunk/user/rc/src/storage_optware_start_policy.h"' in process_workflow
+assert '"trunk/user/rc/src/tests/storage_optware_revoke_policy.c"' in process_workflow
+assert "storage-optware-revoke-policy" in process_workflow
+mtd_lookup = start.index("mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);")
+mtd_policy = start.index("storage_optware_mtd_start_status(", mtd_lookup)
+mtd_error = start.index("if (start_status != 0)", mtd_policy)
+mtd_optional = start.index("if (!mtd_start_allowed)", mtd_error)
+mtd_worker = start.index("rwfs_optware_start_worker(0)", mtd_optional)
+assert mtd_lookup < mtd_policy < mtd_error < mtd_optional < mtd_worker
+assert "if (mtd_rwfs < 3)" not in start
 
 # Unexpected mountpoint stat failures must never be collapsed into absence.
 start_inspect = start.index("check_if_dir_exist_status(")

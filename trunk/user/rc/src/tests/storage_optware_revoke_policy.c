@@ -60,6 +60,26 @@ test_retry_and_resume_gates(void)
         assert(!storage_optware_revoke_authorization_poll_required(1, 0, 1));
 }
 
+static void
+test_mtd_lookup_errors_are_not_optional_absence(void)
+{
+	int start_allowed = -1;
+
+	assert(storage_optware_mtd_start_status(-1, &start_allowed) == ENODEV);
+	assert(start_allowed == 0);
+	assert(storage_optware_mtd_start_status(-2, &start_allowed) == ENODEV);
+	assert(start_allowed == 0);
+	assert(storage_optware_mtd_start_status(0, &start_allowed) == 0);
+	assert(start_allowed == 0);
+	assert(storage_optware_mtd_start_status(2, &start_allowed) == 0);
+	assert(start_allowed == 0);
+	assert(storage_optware_mtd_start_status(3, &start_allowed) == 0);
+	assert(start_allowed == 1);
+	assert(storage_optware_mtd_start_status(7, &start_allowed) == 0);
+	assert(start_allowed == 1);
+	assert(storage_optware_mtd_start_status(3, NULL) == EINVAL);
+}
+
 int
 main(void)
 {
@@ -67,6 +87,7 @@ main(void)
         test_deadline_and_process_group_ownership();
         test_retry_and_resume_gates();
         test_mtd_revoke_worker_completion();
+        test_mtd_lookup_errors_are_not_optional_absence();
         puts("Removable Optware revoke ownership, deadline, retry and resume gates: PASS");
         return 0;
 }

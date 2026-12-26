@@ -1810,7 +1810,8 @@ rwfs_optware_schedule_result_poll(void)
 int start_rwfs_optware(void)
 {
 	int mtd_rwfs;
-	int start_status;
+	int start_status, mtd_lookup_errno;
+	int mtd_start_allowed;
 	int mountpoint_check_status, rwfs_is_dir = 0;
 
 	/* No RWFS mount, pending attempt, or unretired worker group is a no-op. */
@@ -1833,8 +1834,22 @@ int start_rwfs_optware(void)
 	if (!rwfs_is_dir)
 		return 0;
 
+	/* A failed lookup is not the same as a valid unsupported MTD index. */
+	errno = 0;
 	mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);
-	if (mtd_rwfs < 3)
+	mtd_lookup_errno = errno;
+	start_status = storage_optware_mtd_start_status(
+		mtd_rwfs, &mtd_start_allowed);
+	if (start_status != 0) {
+		if (mtd_lookup_errno > 0)
+			start_status = mtd_lookup_errno;
+		errno = start_status;
+		logmessage(LOGNAME,
+			   "cannot identify RWFS MTD partition; refusing Optware startup (status=%d)",
+			   start_status);
+		return start_status;
+	}
+	if (!mtd_start_allowed)
 		return 0;
 
 	snprintf(rwfs_optware_device, sizeof(rwfs_optware_device),
