@@ -653,19 +653,22 @@ start_dns_proxy() {
 		log "启动 dns2tcp：5353 端口..."
 		# 将dnsserver (上游国外DNS: 比如 8.8.8.8) 放入ipset:gfwlist，强制走SS_SPEC_WAN_FW代理
 		ipset add gfwlist "$dns_upstream" 2>/dev/null
-		"$dns_process_executable" -L"127.0.0.1#5353" -R"$dns_upstream" >/dev/null 2>&1 9>&- &
+		if run_bin "$dns_process_executable" -L"127.0.0.1#5353" -R"$dns_upstream"; then
+			return 0
+		else
+			launch_status=$?
+		fi
 	else
 		log "启动 dnsproxy：5353 端口..."
 		# 将dnsserver (上游国外DNS: 比如 8.8.8.8) 放入ipset:gfwlist，强制走SS_SPEC_WAN_FW代理
 		ipset add gfwlist "$dns_upstream" 2>/dev/null
-		"$dns_process_executable" -d -p 5353 -R "$dns_upstream" >/dev/null 2>&1 9>&- &
+		if run_bin "$dns_process_executable" -d -p 5353 -R "$dns_upstream"; then
+			return 0
+		else
+			launch_status=$?
+		fi
 	fi
 
-	if ss_wait_named_process_started "$dns_process" 5; then
-		return 0
-	else
-		launch_status=$?
-	fi
 	log "DNS proxy did not become available: $dns_process (status=$launch_status)"
 	if ! ss_stop_named_processes "$dns_process"; then
 		log "DNS proxy launch cleanup could not verify $dns_process shutdown"

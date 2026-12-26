@@ -737,13 +737,17 @@ require("ss_stop_named_processes dns2tcp dnsproxy" in dns_stop,
         "DNS proxy teardown must use fail-closed process inventory")
 ordered(dns_start, [
     'if [ "$dns_process" = "dns2tcp" ]; then',
-    '"$dns_process_executable" -L"127.0.0.1#5353" -R"$dns_upstream"',
+    'run_bin "$dns_process_executable" -L"127.0.0.1#5353" -R"$dns_upstream"',
     'else',
-    '"$dns_process_executable" -d -p 5353 -R "$dns_upstream"',
-    'ss_wait_named_process_started "$dns_process" 5',
+    'run_bin "$dns_process_executable" -d -p 5353 -R "$dns_upstream"',
     'ss_stop_named_processes "$dns_process"',
     'return "$launch_status"',
-], "DNS proxy startup readiness and rollback")
+], "DNS proxy cgroup-aware startup readiness and rollback")
+require('run_bin "$dns_process_executable" -L"127.0.0.1#5353" -R"$dns_upstream"' in dns_start and
+        'run_bin "$dns_process_executable" -d -p 5353 -R "$dns_upstream"' in dns_start and
+        'ss_cgroup_attach_worker' in shell_function(script, "run_bin"),
+        "DNS proxy workers must use the shared cgroup-enforcing launcher")
+
 require('if stop_dns_proxy; then' in script and
         'if start_dns_proxy; then' in script,
         "router/GFW DNS startup must propagate cleanup and launch failures")
@@ -967,7 +971,7 @@ require("nvram get pdnsd_enable" in dns_proxy_config and
         "SS_DNS_PROXY_SERVER=$dnsserver" in dns_proxy_config and
         "nvram get" not in dns_proxy_start and
         'local dns_process_executable="$SS_DNS_PROXY_EXECUTABLE"' in dns_proxy_start and
-        '"$dns_process_executable" -d -p 5353 -R "$dns_upstream"' in dns_proxy_start and
+        'run_bin "$dns_process_executable" -d -p 5353 -R "$dns_upstream"' in dns_proxy_start and
         "SS_DNS_PROXY_SERVER" in dns_proxy_start,
         "DNS proxy selector/upstream and executable path must be validated before service stop and reused for launch")
 ordered(dns_proxy_restart, ("ss_dns_proxy_config_read", "stop_dns_proxy", "start_dns_proxy"),

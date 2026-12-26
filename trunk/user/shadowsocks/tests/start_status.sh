@@ -26,6 +26,7 @@ sed -n \
 	-e '/^ressp() {/,/^}/p' \
 	-e '/^ss_find_executable() {/,/^}/p' \
 	-e '/^ss_dns_proxy_config_read() {/,/^}/p' \
+	-e '/^start_dns_proxy() {/,/^}/p' \
 	-e '/^ss_restart_dns_proxy() {/,/^}/p' \
 	-e '/^ss_publish_and_restart_dnsmasq() {/,/^}/p' \
 	-e '/^ss_restart_dhcpd() {/,/^}/p' \
@@ -169,7 +170,8 @@ start_dns() { record start_dns; return "${FAIL_DNS:-0}"; }
 start_local() { record start_local; record "local_global_server:$GLOBAL_SERVER"; return "${FAIL_LOCAL:-0}"; }
 start_watchcat() { record start_watchcat; return "${FAIL_WATCHCAT:-0}"; }
 stop_dns_proxy() { record stop_dns_proxy; return "${FAIL_DNS_PROXY_STOP:-0}"; }
-start_dns_proxy() { record "start_dns_proxy:$SS_DNS_PROXY_PROCESS:$SS_DNS_PROXY_SERVER"; return "${FAIL_DNS_PROXY_START:-0}"; }
+run_bin() { record "run_bin:$*"; return "${FAIL_DNS_PROXY_START:-0}"; }
+ipset() { record "ipset:$*"; return 0; }
 auto_update() { record auto_update; return "${FAIL_AUTO_UPDATE:-0}"; }
 ssp_run_pppoe_detect() { record pppoe_detect; return "${FAIL_DETECT:-0}"; }
 
@@ -798,7 +800,8 @@ expect_dns_proxy_restart_status 0 "valid dns2tcp restart"
 called get:pdnsd_enable
 called get:tunnel_forward
 called stop_dns_proxy
-called start_dns_proxy:dns2tcp:9.9.9.9
+called "ipset:add gfwlist 9.9.9.9"
+called "run_bin:$MOCK_BIN/dns2tcp -L127.0.0.1#5353 -R9.9.9.9"
 selector_line=$(grep -n "^get:pdnsd_enable$" "$CALL_LOG" | head -n 1 | cut -d: -f1)
 upstream_line=$(grep -n "^get:tunnel_forward$" "$CALL_LOG" | head -n 1 | cut -d: -f1)
 stop_line=$(grep -n "^stop_dns_proxy$" "$CALL_LOG" | head -n 1 | cut -d: -f1)
@@ -814,7 +817,9 @@ reset
 FAIL_DNS_PROXY_START=31
 expect_dns_proxy_restart_status 31 "DNS proxy start failure"
 called stop_dns_proxy
-called start_dns_proxy:dnsproxy:8.8.8.8
+called "ipset:add gfwlist 8.8.8.8"
+called "run_bin:$MOCK_BIN/dnsproxy -d -p 5353 -R 8.8.8.8"
+called 'stop_named:dnsproxy'
 
 # A missing selected executable must be detected before touching the live daemon.
 reset
