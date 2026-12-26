@@ -1831,6 +1831,7 @@ int wan6_up(char *wan_ifname, int unit)
 	int address_added, radv_touched;
 	int autoconf_touched, privacy_touched, dhcp6_client_started;
 	int identity_publish_failed, identity_status, stop_errno, rollback_status;
+	int failure_errno;
 	struct wan6_native_route_state native_routes;
 	struct wan6_native_route_delete_context route_delete_context;
 	struct wan6_startup_snapshot startup_snapshot;
@@ -2047,6 +2048,7 @@ int wan6_up(char *wan_ifname, int unit)
 	return 0;
 
 native_failed:
+	failure_errno = status < 0 ? (errno > 0 ? errno : EIO) : 0;
 	if (dhcp6_client_started) {
 		operation_status = stop_dhcp6c();
 		if (operation_status != 0) {
@@ -2125,6 +2127,8 @@ native_failed:
 	}
 	logmessage("WAN IPv6", "native startup failed at %s on %s (status=%d)",
 		   failure, wan_ifname, status);
+	if (status < 0)
+		errno = failure_errno;
 	return status ? status : -1;
 }
 #undef WAN6_NATIVE_CHECK

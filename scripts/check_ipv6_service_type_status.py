@@ -165,6 +165,29 @@ assert "start_sit_tunnel(" not in up
 assert "allow_ra = startup_snapshot.allow_ra;" in up
 assert "privacy_enabled = startup_snapshot.privacy_enabled;" in up
 
+# Negative native-startup results expose their primary failure through errno.
+# Snapshot before teardown/rollback and restore after the final diagnostic.
+up_compact = "".join(up.split())
+native_failed = up_compact.index("native_failed:")
+native_failure_capture = up_compact.index(
+    "failure_errno=status<0?(errno>0?errno:EIO):0;", native_failed
+)
+native_rollback = up_compact.index("if(dhcp6_client_started)", native_failure_capture)
+native_failure_log = up_compact.index(
+    'logmessage("WANIPv6","nativestartupfailedat%son%s(status=%d)",',
+    native_rollback,
+)
+native_failure_restore = up_compact.index(
+    "if(status<0)errno=failure_errno;", native_failure_log
+)
+native_failure_return = up_compact.index(
+    "returnstatus?status:-1;", native_failure_restore
+)
+assert (
+    native_failed < native_failure_capture < native_rollback
+    < native_failure_log < native_failure_restore < native_failure_return
+)
+
 
 dhcp_start_helper = function_body(
     wan6, "static int\nstart_dhcp6c_with_settings("

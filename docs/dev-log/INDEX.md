@@ -1,3 +1,10 @@
+## 2026-12-26 rolling-window rotation — part-085
+
+- [part-085.md](2026/12/part-085.md) — 123 complete records preserved verbatim in chronological order, from **2026-12-26 — Propagate and normalize RC syslog timezone startup status** through **2026-12-26 — Preserve errno from PID 1 device initialization and emergency MTD helper**; 126599 UTF-8 bytes; Git blob `7a59ce1caab2f0d662a2b91b895638403121f966`.
+- The pre-rotation root contained 143 dated records after this new milestone. The oldest 123 complete records are archived without rewriting; the newest 20 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-085.md` | 123 | 2026-12-26 — Propagate and normalize RC syslog timezone startup status → 2026-12-26 — Preserve errno from PID 1 device initialization and emergency MTD helper | 126599 | `7a59ce1caab2f0d662a2b91b895638403121f966` |
+
 ## 2026-12-26 rolling-window rotation — part-084
 
 - [part-084.md](2026/12/part-084.md) — 101 complete records preserved verbatim in chronological order, from **2026-12-26 — Fix VPN server lifecycle checker NameError** through **2026-12-26 19:35 CST (UTC+8) — Propagate OpenVPN TAP bridge membership failures**; 142609 UTF-8 bytes; Git blob `8d52dcdb988174e2fd76eebf470c2d29867fded0`.
