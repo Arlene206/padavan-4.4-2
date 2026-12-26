@@ -220,7 +220,7 @@ assert "if (sshd_restart_requires_stop(before_state))" in restart
 assert "stop_status = 0;" in restart
 assert "stop_status = stop_sshd_unlocked();" in restart
 assert "stopped_state = sshd_process_presence(&scan_error);" in restart
-assert "sshd_restart_can_start(stop_status, stopped_state)" in restart
+assert "sshd_start_after_stop_allowed(stop_status, stopped_state)" in restart
 restart_order = (
     restart.index("before_state = sshd_process_presence(&scan_error);"),
     restart.index("if (!sshd_restart_before_state_allows_stop(before_state))"),
