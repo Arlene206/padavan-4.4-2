@@ -1,3 +1,11 @@
+## 2026-12-26 — OpenSSH 9.7 host-key startup and regression alignment
+
+- OpenSSH 9.7p1 upstream `ssh-keygen -A` does not generate DSA. `sshd.sh` still configured and required RSA, DSA and ED25519, so a fresh install could generate all supported keys and then fail required validation because DSA was absent. Commit `e1951189d34b40013b3545394861e85f254e676a` removed DSA from active host-key validation/configuration while preserving migration of a legacy DSA file.
+- Added an end-to-end startup test with a mock `ssh-keygen -A` that creates RSA/ECDSA/ED25519 and no DSA; SSH starts and generated config only advertises RSA/ED25519. Workflow filters and steps include the test.
+- First SSH workflow #51875758124 failed because the test mock produced empty placeholder files; `81e09b36a8ee96d1322aa32d61a35f2384823288` corrected the fixture to be nonempty. Exact SSH run #51875855326 on that commit PASSed.
+- The broader process checker #51875758235 then exposed stale test assumptions that DSA was still required. Commit `b2b83276cf775f61b9c6cd44cdb06692ab4f4caf` moved symlink/hardlink checks to ED25519, requires ED25519 when the mock generator omits a key, and explicitly asserts DSA is neither generated nor in a fresh config. Exact process workflow #51876131550 on this SHA was IN_PROGRESS at the checkpoint; #51876131549 HTTPD and #51876131597 LLTD passed.
+- XY-C1 run #51875758154 on production-source SHA `e195118...` had completed host checks and was in the firmware build step; TRX verification and artifact upload remained pending. The later b2 changes are test/checker-only. Exact source-SHA `c6b8b7f...` XY-C1 build/TRX/artifact, DBDC, process inventory and DNSMasq focused workflow have all passed. No exact-current-main L3 or physical-router L4 claim.
+
 ## 2026-12-26 — Restore the previous DNSMasq daemon after compensated failed-start rollback
 
 - Parent main SHA: `cc9c96e07ce2875a1ba3e0a41ae91e060c05362c`. Confirmed that `dnsmasq_rollback_failed_start()` restored previous generated DNS/ARP state and confirmed the process ABSENT, but a nonzero stop command status was an `else if` that suppressed restarting the previous daemon. This left the last known-good resolver down after a failed refresh even when the complete rollback postconditions were satisfied.
