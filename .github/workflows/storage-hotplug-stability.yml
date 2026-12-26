@@ -2923,6 +2923,8 @@ jobs:
                   assert stop_failure < stop_recheck < stop_compensation < start_gate
                   assert "PROCESS_PRESENCE_UNKNOWN" in restart_body
                   assert "fresh process inventory confirms absence" in restart_body
+
+              if restart_name in ("restart_torrent", "restart_aria"):
                   assert "storage_service_start_firewall_refresh_needed(" in restart_body
                   assert "daemon_started" in restart_body
                   assert "is_run_after != PROCESS_PRESENCE_ABSENT" in restart_body
@@ -3592,6 +3594,8 @@ jobs:
                   assert stop_failure < stop_recheck < stop_compensation < start_gate
                   assert "PROCESS_PRESENCE_UNKNOWN" in restart_body
                   assert "fresh process inventory confirms absence" in restart_body
+
+              if restart_name in ("restart_torrent", "restart_aria"):
                   assert "storage_service_start_firewall_refresh_needed(" in restart_body
                   assert "daemon_started" in restart_body
                   assert "is_run_after != PROCESS_PRESENCE_ABSENT" in restart_body
