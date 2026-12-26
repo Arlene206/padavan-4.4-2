@@ -1,3 +1,9 @@
+## 2026-12-26 — Align reconnect lifecycle contract with separate remote readiness
+
+- Process lifecycle run #51986356329 on `6355cc115f8d87d64812dd2b67ef5591859d93fe` passed the WAN-auth implementation-body contract after the preceding checker correction, then failed in the following reconnect contract: it still required `status = start_wan()` and the obsolete one-argument `merge_l2tp_server_start_status(status)`.
+- `try_wan_reconnect()` now correctly calls `start_wan_with_remote_service_status(&wan_remote_service_status)`, preserves the detect-link notification's first status with `rc_first_service_start_status()`, then merges the dedicated remote readiness status for L2TP. Updated the process checker to assert this exact flow; verified each token against the implementation body. No production code changed.
+- Parent `main`: 7137f60d4ba18f6b280a2c1ad47fc181c3e3bedd. The process-lifecycle regression is expected to rerun because its checker is in the workflow's path filters; previous run #51986356329 remains a checker-contract FAIL.
+
 ## 2026-12-26 — Restore indentation of embedded WAN route workflow assertion
 
 - The first exact-head run for `c5a0f2af20ca902d7e722418709a4cd57c6057f9` was created with zero jobs and failed immediately. Inspection showed the previous checker-only edit inserted a second Python line without the 10-space YAML block indentation, so the workflow document itself was malformed; the assertion's whitespace normalization was correct but its YAML indentation was not.
