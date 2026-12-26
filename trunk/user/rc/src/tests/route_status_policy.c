@@ -233,8 +233,10 @@ test_l2tp_server_start_selector_failure_is_fail_closed(void)
 	assert(!route_status_l2tp_server_start_requested(EIO, 1));
 	assert(!route_status_l2tp_server_start_requested(ENODEV, 1));
 
-	/* A failed WAN start is also a hard gate for the remote-facing L2TP server. */
+	/* Only an unverified core WAN route is a hard gate for remote-facing L2TP. */
 	assert(route_status_l2tp_server_start_allowed(0, 0, 1));
+	/* Later optional-service errors remain visible without blocking a ready route. */
+	assert(route_status_l2tp_server_start_result(EIO, 0, 1) == EIO);
 	assert(!route_status_l2tp_server_start_allowed(EIO, 0, 1));
 	assert(!route_status_l2tp_server_start_allowed(ENETUNREACH, 0, 1));
 	assert(!route_status_l2tp_server_start_allowed(0, EIO, 1));

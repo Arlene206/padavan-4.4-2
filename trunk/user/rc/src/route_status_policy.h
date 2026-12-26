@@ -70,11 +70,12 @@ route_status_l2tp_server_start_requested(int selector_status, int enabled)
 	return selector_status == 0 && enabled;
 }
 
+/* Gate remote-facing L2TP on verified WAN route readiness, not diagnostics. */
 static inline int
-route_status_l2tp_server_start_allowed(int wan_status, int selector_status,
-                                       int enabled)
+route_status_l2tp_server_start_allowed(int remote_service_status,
+                                       int selector_status, int enabled)
 {
-	return wan_status == 0 &&
+	return remote_service_status == 0 &&
 		route_status_l2tp_server_start_requested(selector_status, enabled);
 }
 

@@ -1,3 +1,11 @@
+## 2026-12-26 — Keep L2TP server readiness independent of optional WAN diagnostics
+
+- Followed the startup-status contract into runtime reconnect paths. `full_restart_wan_with_start_status()`, `try_wan_reconnect()` and `deferred_wan_connect()` previously passed the aggregate WAN result into `merge_l2tp_server_start_status()`. That aggregate also contains best-effort post-route actions and `detect_link` reset notifications, so an unrelated notification/script error could suppress a remote-facing L2TP server despite a verified static-IPoE route.
+- These paths now obtain the separate readiness result from `start_wan_with_remote_service_status()` and gate only L2TP authorization on that result. Public return values and `wan_start_status_out` still preserve the full diagnostic result, and L2TP selector/daemon failures remain chronologically merged. The policy regression covers aggregate `EIO` with successful route readiness.
+- Dependent source contracts and exact-head Actions are the next verification step; no local firmware toolchain or hardware test is claimed.
+
+---
+
 ## 2026-12-26 — Scope WAN readiness-abort contract to the startup helper
 
 - Source inspection after the exact-head checker update confirmed that `wan_start_abort_with_remote_service_status(failure, out)` is intentionally limited to the six early failures in `start_wan_internal()`. Full WAN restart/reconnect and LAN bridge recovery still call the legacy one-argument error-marker helper; their source behavior was not changed.

@@ -6783,7 +6783,7 @@ wan_down(char *wan_ifname, int unit, int is_static)
 }
 
 static int
-merge_l2tp_server_start_status(int wan_status)
+merge_l2tp_server_start_status(int wan_status, int remote_service_status)
 {
 	int l2tp_enabled = 0;
 	int l2tp_config_status;
@@ -6798,21 +6798,21 @@ merge_l2tp_server_start_status(int wan_status)
 
 	/*
 	 * The shared xl2tpd instance can expose the configured L2TP VPN server.
-	 * A failed WAN start must not restart that remote-facing daemon, even
+	 * An unverified WAN route must not start that remote-facing daemon, even
 	 * when a previous VPN-server invocation left its ownership marker set.
 	 */
 	if (route_status_l2tp_server_start_allowed(
-		    wan_status, l2tp_config_status, l2tp_enabled)) {
+		    remote_service_status, l2tp_config_status, l2tp_enabled)) {
 		/* safe_start_xl2tpd() returns 1 when the shared daemon is already running. */
 		xl2tp_status = safe_start_xl2tpd();
 		if (xl2tp_status < 0)
 			logmessage(LOGNAME,
 				   "L2TP server start failed after WAN start (status=%d)",
 				   xl2tp_status);
-	} else if (wan_status != 0 && l2tp_config_status == 0 && l2tp_enabled) {
+	} else if (remote_service_status != 0 && l2tp_config_status == 0 && l2tp_enabled) {
 		logmessage(LOGNAME,
-			   "L2TP server startup skipped because WAN startup failed (status=%d)",
-			   wan_status);
+			   "L2TP server startup skipped because WAN route readiness was not verified (status=%d)",
+			   remote_service_status);
 	}
 
 	return route_status_l2tp_server_start_result(
@@ -6824,6 +6824,7 @@ full_restart_wan_with_start_status(int *wan_start_status_out)
 {
 	int status;
 	int wan_start_status;
+	int wan_remote_service_status = 0;
 	int detect_link_status;
 	int reset_status;
 	int static_lan_route_status;
@@ -7027,11 +7028,12 @@ full_restart_wan_with_start_status(int *wan_start_status_out)
 			   status, wan_restore_quiesce_status);
 		return wan_start_abort_with_error_state(status);
 	}
-	wan_start_status = start_wan();
+	wan_start_status = start_wan_with_remote_service_status(
+		&wan_remote_service_status);
 	if (wan_start_status_out)
 		*wan_start_status_out = wan_start_status;
 	status = rc_first_service_start_status(detect_link_status, wan_start_status);
-	return merge_l2tp_server_start_status(status);
+	return merge_l2tp_server_start_status(status, wan_remote_service_status);
 }
 
 int
@@ -7044,6 +7046,7 @@ int
 try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 {
 	int status, detect_link_status;
+	int wan_remote_service_status = 0;
 	int is_ap_mode, ap_mode_status;
 
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
@@ -7104,15 +7107,17 @@ try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 		logmessage(LOGNAME,
 			   "WAN reconnect continues after detect_link reset notification failed (status=%d)",
 			   detect_link_status);
-	status = start_wan();
+	status = start_wan_with_remote_service_status(
+		&wan_remote_service_status);
 	status = rc_first_service_start_status(detect_link_status, status);
-	return merge_l2tp_server_start_status(status);
+	return merge_l2tp_server_start_status(status, wan_remote_service_status);
 }
 
 int
 deferred_wan_connect(void)
 {
 	int status, detect_link_status, script_status, script_exists = 0;
+	int wan_remote_service_status = 0;
 	int script_link_state, script_link_errno;
 	int deferred_deadline = 0, deferred_due = 0;
 	int ap_mode_status, is_ap_mode = 0;
@@ -7214,9 +7219,10 @@ deferred_wan_connect(void)
 		logmessage(LOGNAME,
 			   "deferred WAN startup continues after detect_link reset notification failed (status=%d)",
 			   detect_link_status);
-	status = start_wan();
+	status = start_wan_with_remote_service_status(
+		&wan_remote_service_status);
 	status = rc_first_service_start_status(detect_link_status, status);
-	return merge_l2tp_server_start_status(status);
+	return merge_l2tp_server_start_status(status, wan_remote_service_status);
 }
 
 int
