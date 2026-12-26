@@ -172,6 +172,38 @@ test_route_lease_file_read_bounds_eintr_retries(const char *directory)
 }
 
 static void
+test_route_less_session_marker_round_trips_and_removes(const char *directory)
+{
+	char path[PATH_MAX];
+	struct vpn_client_route_lease_record record, parsed;
+	int present = 0;
+
+	assert(snprintf(path, sizeof(path), "%s/route.lease", directory) <
+	       (int)sizeof(path));
+	memset(&record, 0, sizeof(record));
+	strcpy(record.ifname, "ppp10");
+	strcpy(record.gateway, "192.0.2.1");
+	strcpy(record.remote_network, "0.0.0.0");
+	strcpy(record.remote_netmask, "0.0.0.0");
+	assert(vpn_client_route_lease_record_valid(&record));
+	assert(!vpn_client_route_lease_has_routes(&record));
+
+	assert(vpn_client_route_lease_file_publish(path, &record) == 0);
+	assert(vpn_client_route_lease_file_read(path, &parsed, &present) == 0);
+	assert(present);
+	assert(parsed.default_route == 0U && parsed.remote_route == 0U);
+	assert(strcmp(parsed.ifname, record.ifname) == 0);
+	assert(strcmp(parsed.gateway, record.gateway) == 0);
+	assert(!vpn_client_route_lease_has_routes(&parsed));
+
+	assert(vpn_client_route_lease_file_remove(path) == 0);
+	present = 1;
+	assert(vpn_client_route_lease_file_read(path, &parsed, &present) == 0);
+	assert(!present);
+}
+
+
+static void
 test_atomic_publish_read_replace_and_remove(const char *directory)
 {
 	char path[PATH_MAX];
@@ -319,6 +351,7 @@ main(void)
 	test_publish_reports_post_rename_directory_sync_failure(created);
 	test_route_lease_file_read_bounds_eintr_retries(created);
 	test_atomic_publish_read_replace_and_remove(created);
+	test_route_less_session_marker_round_trips_and_removes(created);
 	test_refuse_symlink_and_non_private_state(created);
 	test_refuse_hardlinked_and_malformed_state(created);
 	assert(rmdir(created) == 0);

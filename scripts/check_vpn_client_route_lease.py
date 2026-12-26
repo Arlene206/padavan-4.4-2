@@ -138,6 +138,7 @@ route_publish = body(route_file, "vpn_client_route_lease_file_publish_ex(")
 assert "if (published)" in route_publish
 assert "openvpn_config_file_publish_ex(" in route_publish
 assert "test_publish_reports_post_rename_directory_sync_failure" in route_file_test
+assert "test_route_less_session_marker_round_trips_and_removes" in route_file_test
 assert "route_lease_file_publish_ex(" in route_file_test
 
 publish_record = body(vpn, "vpn_client_route_lease_publish_record_ex(")
