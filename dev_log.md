@@ -1,3 +1,8 @@
+## 2026-12-26 — Correct LAN bridge regression marker after exact-SHA test failure
+
+- LAN bridge/wireless wait run #51980016771 on `a6c8f963f6e6b901e75a2ec4b845b13d6781eacf` compiled and passed both GNU89 policy binaries plus the LAN restart source contract, then failed in `scripts/check_bridge_init_waits.py:80`: the new regression invocation was split across lines, while the source checker expected a single-line argument prefix. This was a checker formatting mismatch, not a production or C-test failure.
+- Relaxed only that assertion to match the distinctive argument/result fragment while retaining the exact `ENODEV` bridge-gate expectation. Parent `main`: `2808531378eb16fc76d34ad975ef528929dfeeb1`; the LAN bridge workflow must be rerun on the new exact head.
+
 ## 2026-12-27 01:08 CST (UTC+8) — Align LAN DHCP teardown regression with first-error preservation
 
 - Exact-head WAN DHCP callback run #51979753591 on `3b2882f902586b7e3d314625ba89025dbcfb3811` passed the USB modem and WAN interface policy regressions and compiled/ran the LAN DHCP policy tests, then failed in `scripts/check_lan_dhcp_deconfig.py:610`. Its source contract still required the old direct `return ap_dhcp_stop_status;`.

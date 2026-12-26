@@ -67,7 +67,7 @@ assert "radio_read_status != 0" in policy
 assert "return reset_status > 0 ? reset_status : EIO;" in policy
 for marker in (
     "test_required_inic_module_failure_blocks_bridge_up",
-    "rc_bridge_init_bridge_up_block_status_after_guest_rollback( bridge_setup_status, 0, 0) == ENODEV",
+    "bridge_setup_status, 0, 0) == ENODEV",
     "test_inic_isolation_reset_requires_checked_mlme_state",
     "rc_bridge_init_inic_interface_probe_status(-1, EACCES) == EACCES",
     "rc_bridge_init_inic_interface_probe_status(-1, 0) == EIO",
