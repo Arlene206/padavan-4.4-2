@@ -302,7 +302,7 @@ for marker in (
 ):
     require(marker in restore, f"PPP physical-WAN recovery must preserve {marker}")
 
-start = body(wan, "start_wan(void)")
+start = body(wan, "start_wan_internal(int *remote_service_status_out)")
 
 # Protocol selection must consume only a successfully copied configured value.
 # Keep reset_wan_vars() as the legacy ABI and expose only the narrow read-only
@@ -382,7 +382,7 @@ require("return wan_vars_reset_status;" in reset_getter and
 reset_gate = "if (wan_vars_reset_status != 0)"
 sysctl_start = start.index("sysctl_status = set_tcp_syncookies(")
 require(reset_gate in start and start.index(reset_gate) < sysctl_start and
-        "return wan_start_abort_with_error_state(wan_start_status);" in body(start[start.index(reset_gate):], reset_gate),
+        "return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);" in body(start[start.index(reset_gate):], reset_gate),
         "WAN startup must stop before any setup side effect when protocol staging failed")
 restore_policy = body(route_policy, "rc_wan_restore_lan_routes_after_failed_reset(")
 for marker in (
@@ -1341,7 +1341,7 @@ print("WAN firewall rebuild fail-closed protocol gates, PPP recovery and runtime
 
 # WAN startup must preserve protocol-read errors and must not configure an
 # interface when a required unit protocol cannot be read.
-wan_start = body(wan, "start_wan(void)")
+wan_start = body(wan, "start_wan_internal(int *remote_service_status_out)")
 wan_start_code = " ".join(wan_start.split())
 start_proto_read = "nvram_status = get_wan_unit_proto_checked_status(unit, &wan_proto)"
 start_proto_read_at = wan_start_code.find(start_proto_read)

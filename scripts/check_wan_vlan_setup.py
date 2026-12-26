@@ -180,7 +180,7 @@ fd = body(netutils, "br_set_fd(")
 require("INT_MAX / 100" in fd and "return br_set_param_int(" in fd,
         "bridge forward-delay conversion must reject integer overflow")
 
-wan_start = body(wan, "start_wan(void)")
+wan_start = body(wan, "start_wan_internal(int *remote_service_status_out)")
 wan_start_abort = body(wan, "wan_start_abort_with_error_state(int failure_status)")
 require("if (failure_status == 0)" in wan_start_abort and
         "failure_status = EIO;" in wan_start_abort and

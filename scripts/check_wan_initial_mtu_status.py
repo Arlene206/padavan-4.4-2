@@ -145,7 +145,7 @@ for marker in ("if (value)", "if (!value)", "return value;"):
             "preprocessor-aware function extraction regression: " + marker)
 
 
-start_wan = body_at_column_zero_terminator(WAN, "start_wan(void)")
+start_wan = body_at_column_zero_terminator(WAN, "start_wan_internal(int *remote_service_status_out)")
 require("int unit, wan_proto, wan_mtu;" in start_wan,
         "configured WAN MTU must be available to both initial and static setup")
 proto = start_wan.index("nvram_status = get_wan_unit_proto_checked_status(unit, &wan_proto);")

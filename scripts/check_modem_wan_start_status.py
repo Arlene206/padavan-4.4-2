@@ -544,7 +544,7 @@ assert "rc_wan_nvram_auth_mode_status" in WAN_NVRAM_POLICY_SOURCE
 assert "test_wan_auth_mode_accepts_all_ui_values" in WAN_NVRAM_POLICY_TEST
 assert "test_wan_auth_mode_rejects_invalid_and_unreadable_values" in WAN_NVRAM_POLICY_TEST
 
-wan_start = compact(body(WAN_SOURCE, "start_wan(void)"))
+wan_start = compact(body(WAN_SOURCE, "start_wan_internal(int *remote_service_status_out)"))
 assert "modem_start_status" not in wan_start
 assert "return wan_start_status;" in wan_start
 
@@ -592,7 +592,7 @@ callback_failure_end = wan_start.index("vlan_result = config_vinet_wan();", call
 callback_failure = wan_start[callback_failure_start:callback_failure_end]
 assert "callback_status = errno ? errno : EIO;" in callback_failure
 assert "wan_start_status = rc_first_service_start_status( wan_start_status, callback_status);" in callback_failure
-assert "return wan_start_abort_with_error_state(wan_start_status);" in callback_failure
+assert "return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);" in callback_failure
 assert "return errno ? errno : EIO;" not in callback_failure
 
 for setup_call, next_call, diagnostic in (
@@ -607,7 +607,7 @@ for setup_call, next_call, diagnostic in (
     aggregate = "wan_start_status = rc_first_service_start_status( wan_start_status, vlan_result);"
     assert aggregate in setup_failure, diagnostic + " must be merged before abort"
     assert setup_failure.index(aggregate) < setup_failure.index("cleanup_status = remove_cb_links();")
-    assert "return wan_start_abort_with_error_state(wan_start_status);" in setup_failure
+    assert "return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);" in setup_failure
     assert "return vlan_result;" not in setup_failure
 
 assert "test_early_wan_abort_preserves_first_error();" in WAN_TEST
@@ -1323,7 +1323,11 @@ assert pause_positions == tuple(sorted(pause_positions))
 assert 'nvram_get_int("di_recon_pause")' not in pause_reconnect
 
 init = compact(body(RC_SOURCE, "init_router(void)"))
-assert "wan_start_status = start_wan();" in init
+assert "wan_start_status = start_wan_with_remote_service_status(" in init
+assert "&wan_remote_service_status);" in init
+assert "firewall_startup_policy_vpn_boot_allowed(" in init
+assert "firewall_startup_policy_upnp_boot_allowed(" in init
+assert "wan_remote_service_status" in init
 assert re.search(
     r"boot_services_status\s*=\s*rc_first_service_start_status\s*\(\s*boot_services_status\s*,\s*wan_start_status\s*\)\s*;",
     init,
@@ -1345,6 +1349,7 @@ for call in (
 
 for declaration in (
     "int start_wan(void);",
+    "int start_wan_with_remote_service_status(int *remote_service_status_out);",
     "int full_restart_wan(void);",
     "int full_restart_wan_with_start_status(int *wan_start_status_out);",
     "int try_wan_reconnect(int try_use_modem, long pause_in_seconds);",
@@ -2069,7 +2074,7 @@ assert firewall_notify.index(firewall_refresh) < firewall_notify.index(listener_
 
 # WAN startup must retain NAT helper/accelerator errors without aborting the
 # independent WAN path: all configured interfaces and services are still tried.
-wan_start = compact(body(WAN_SOURCE, "start_wan(void)"))
+wan_start = compact(body(WAN_SOURCE, "start_wan_internal(int *remote_service_status_out)"))
 nat_reload_call = "vlan_result = reload_nat_modules();"
 assert nat_reload_call in wan_start
 nat_reload_pos = wan_start.index(nat_reload_call)

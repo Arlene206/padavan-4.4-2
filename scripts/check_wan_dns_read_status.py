@@ -352,7 +352,7 @@ print("WAN DNS-mode checked-read and resolver fail-closed contract: PASS")
 
 # PPPoE manual mode and demand are control-plane decisions: backend errors
 # must abort and restore WAN state, while missing keys retain their zero default.
-wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan(void)").split())
+wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 manual_pattern = r'nvram_status\s*=\s*get_wan_unit_value_int_status\s*\(\s*unit,\s*"pppoe_man",\s*&i_pppoe_man\s*\)\s*;'
 manual_matches = list(re.finditer(manual_pattern, wan_start))
 manual_positions = [match.start() for match in manual_matches]
@@ -407,7 +407,7 @@ require(wanx_start.index("if (nvram_status != 0)") < wanx_start.index("wan_stati
         "MAN MTU read errors must stop before address snapshot/client setup")
 require("return nvram_status" in wanx_start,
         "MAN MTU read errors must propagate to the launch caller")
-wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan(void)").split())
+wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
 mtu_read_call = 'get_wan_unit_value_int_status(unit,"mtu",&wan_mtu)'
 mtu_ifup_call = 'ifconfig(wan_ifname,IFUP,"0.0.0.0",NULL)'
@@ -425,7 +425,7 @@ print("WAN MTU reads fail closed before MAN/physical interface activation: PASS"
 
 
 # EAPOL and IPoE/Kabinet authentication-mode decisions must use checked reads.
-wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan(void)").split())
+wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
 require('get_wan_unit_value_int_status(unit,"auth_mode",&wan_auth_mode)' in wan_start_compact,
         "EAPOL mode must use checked NVRAM reads")
@@ -525,7 +525,7 @@ checked_global = body(source, "get_nvram_int_checked_status(const char *param_na
 for token in ("nvram_get_checked(param_name, &stored_value)",
               "rc_wan_nvram_read_int_status(api_result, saved_errno"):
     require(token in checked_global, "global checked NVRAM getter missing " + token)
-wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan(void)").split())
+wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
 syncookie_read = 'get_nvram_int_checked_status("fw_syn_cook",&tcp_syncookies_enabled)'
 require(syncookie_read in wan_start_compact,
@@ -540,7 +540,7 @@ print("WAN SYN-cookie security policy read fails closed before activation: PASS"
 
 
 # USB modem startup must not silently interpret NVRAM read failure as RAS mode.
-wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan(void)").split())
+wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
 modem_read = 'get_nvram_int_checked_status("modem_type",&modem_type)'
 require(modem_read in wan_start_compact,
@@ -819,7 +819,7 @@ require("test_viptv_settings_survive_shared_cache_overwrite" in test,
 # The EAPOL read/start failure guard must close before the WAN protocol's
 # success path; otherwise start_wan() becomes syntactically unbalanced.# The EAPOL read/start failure guard must close before the WAN protocol's
 # success path; otherwise start_wan() becomes syntactically unbalanced.
-wan_start = function_body_at_column_zero_terminator(source, "start_wan(void)")
+wan_start = function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)")
 require("if (auth_status != 0) {" in wan_start and
         "continue;\n\t\t\t\t}\n\n\t\t\t/* We are done configuration */" in wan_start,
         "EAPOL failure branch must close before WAN protocol activation")
@@ -1130,7 +1130,7 @@ for case in ("test_service_read_error_is_not_mapped_to_disabled",
 
 wan_ipv6_callers = (
     ("launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)", "route_status_accumulate"),
-    ("start_wan(void)", "rc_first_service_start_status"),
+    ("start_wan_internal(int *remote_service_status_out)", "rc_first_service_start_status"),
     ("stop_wan_locked(void)", "goto abort_resume_detect"),
     ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "route_status_accumulate"),
     ("wan_down_internal(char *wan_ifname, int unit, int is_static)", "wan6_down"),

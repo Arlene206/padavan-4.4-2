@@ -1,3 +1,11 @@
+## 2026-12-26 — Follow WAN startup implementation split across source-contract checkers
+
+- The new static-WAN readiness out-parameter keeps the public `start_wan()` as a compatibility wrapper and moves its implementation body to `start_wan_internal()`. Exact-source checkers that intentionally inspect the implementation still anchored to the wrapper and would consequently validate an empty function or fail to find the early-abort, firewall, MTU, DNS, and VLAN setup paths.
+- Updated the modem/WAN, DNS-read, WAN-firewall, initial-MTU and VLAN-setup checkers to inspect the implementation body, and updated the init-router caller contract for the new out-parameter while preserving the full `wan_start_status` boot aggregation. The IPv6 service-type checker already received the same anchor adjustment in `c98dede020b9c282561d8b812fdd1b485281731d`.
+- Parent `main`: `c98dede020b9c282561d8b812fdd1b485281731d`. Exact-head WAN, IPv6, modem, DNS, firewall, MTU and VLAN Actions must verify these contracts; no local execution is claimed.
+
+---
+
 ## 2026-12-26 — Follow WAN startup refactor in IPv6 source contract
 
 - IPv6 service-type run #51982007658 on `bae39b3f0b15dd435a0d6094bb33bd33f9e80c3a` passed all six GNU89 ASan/UBSan policy binaries, then failed only because `scripts/check_ipv6_service_type_status.py` still extracted the IPoE IPv6 block from `start_wan(void)`. The static IPoE implementation now lives in `start_wan_internal(int *remote_service_status_out)`; the public `start_wan()` wrapper only delegates, so the old source-check anchor was stale.
