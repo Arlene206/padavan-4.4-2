@@ -1,3 +1,9 @@
+## 2026-12-26 — Normalize DHCPv6 callback session unlock errno
+
+- dhcp6c_callback_session_unlock() now clears errno independently before the fcntl unlock and close operations, preserves the first operation error (falling back to EIO), and returns with errno=0 after complete success.
+- Added a C regression that enters with unrelated errno, unlocks a valid descriptor, and verifies the success path clears errno. Extended the DHCPv6 source checker and moved its PASS banner after every assertion.
+- No local test/checker execution, firmware build, TRX validation or physical-router test was performed; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Isolate errno for DHCPv6 callback I/O and generation publication
 
 - The injected read/write retry adapters previously trusted errno left by the preceding caller when a callback returned a negative result without setting errno; a stale EINTR could trigger spurious retries and other stale errors could be misreported. Each callback now starts with errno=0, an errno-less failure becomes EIO, and successful reads/writes return with errno=0.

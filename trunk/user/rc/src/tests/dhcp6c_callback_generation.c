@@ -707,6 +707,20 @@ test_callback_io_retry_rejects_invalid_arguments(void)
 }
 
 static void
+test_session_unlock_success_clears_errno(void)
+{
+	char path[] = "/tmp/dhcp6c-callback-unlock-XXXXXX";
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	errno = EDOM;
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+	assert(errno == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
 test_failed_stop_preserves_waiting_old_callback_generation(void)
 {
 	run_stop_fencing_case(EBUSY, 1, 1);
@@ -978,6 +992,7 @@ int main(void)
 	test_generation_publish_failure_removes_old_callback_authority();
 	test_generation_invalidation_retries_eintr_with_a_bound();
 	test_unlink_failure_retains_lock_against_waiting_callbacks();
+	test_session_unlock_success_clears_errno();
 	test_failed_stop_preserves_waiting_old_callback_generation();
 	test_successful_stop_invalidates_waiting_old_callback_generation();
 	puts("DHCPv6 callback generation/stop fencing regression: PASS");

@@ -314,7 +314,7 @@ assert "stop_status=%d,stop_errno=%d" in recover_body
 assert "errno=saved_errno;" in recover_body
 
 
-print("DHCPv6 start readiness and rollback contract: PASS")
+
 
 
 # Successful environment cleanup must not leak errno set by an injected
@@ -355,3 +355,16 @@ advance_success = advance_body.index("*generation=next;errno=0;return0;", write_
 assert generation_next < write_callback < advance_success
 assert "test_generation_advance_isolates_callback_errno" in TEST
 assert "test_generation_advance_isolates_callback_errno();" in TEST
+
+# Session lock release preserves the first syscall error and leaves a clean
+# errno on success, even when the caller entered with unrelated errno state.
+unlock_start = POLICY.index("static int\\ndhcp6c_callback_session_unlock(")
+unlock_end = POLICY.index("\\n#endif /* PADAVAN_DHCP6C_CALLBACK_GENERATION_POLICY_H */", unlock_start)
+unlock_body = "".join(POLICY[unlock_start:unlock_end].split())
+assert "errno=0;if(fcntl(fd,F_SETLK,&file_lock)!=0)" in unlock_body
+assert "errno=0;if(close(fd)!=0&&result==0)" in unlock_body
+assert "if(result!=0)errno=saved_errno;elseerrno=0;returnresult;" in unlock_body
+assert "test_session_unlock_success_clears_errno" in TEST
+assert "test_session_unlock_success_clears_errno();" in TEST
+
+print("DHCPv6 start readiness and rollback contract: PASS")

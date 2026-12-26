@@ -689,16 +689,20 @@ dhcp6c_callback_session_unlock(int fd)
 	file_lock.l_whence = SEEK_SET;
 	file_lock.l_start = 0;
 	file_lock.l_len = 0;
+	errno = 0;
 	if (fcntl(fd, F_SETLK, &file_lock) != 0) {
 		result = -1;
-		saved_errno = errno ? errno : EIO;
+		saved_errno = errno > 0 ? errno : EIO;
 	}
+	errno = 0;
 	if (close(fd) != 0 && result == 0) {
 		result = -1;
-		saved_errno = errno ? errno : EIO;
+		saved_errno = errno > 0 ? errno : EIO;
 	}
 	if (result != 0)
 		errno = saved_errno;
+	else
+		errno = 0;
 	return result;
 }
 
