@@ -115,15 +115,17 @@ dnsmasq_failed_start_may_leave_daemon(enum process_presence state)
 }
 
 /*
- * Restore the previous daemon only after a failed replacement was stopped,
- * its absence was confirmed, and the previous generated state was restored.
+ * The stop command may report a compensated cleanup error even when the
+ * complete inventory proves absence. Once the previous generated state is
+ * restored, that authoritative postcondition—not the command status—decides
+ * whether the previously running daemon may be relaunched.
  */
 static int
 dnsmasq_failed_start_should_restore_previous_daemon(
-	int was_running, int stop_status, enum process_presence final_presence,
+	int was_running, enum process_presence final_presence,
 	int generated_state_restore_status)
 {
-	return was_running && stop_status == 0 &&
+	return was_running &&
 	       final_presence == PROCESS_PRESENCE_ABSENT &&
 	       generated_state_restore_status == 0;
 }

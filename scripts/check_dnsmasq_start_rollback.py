@@ -112,11 +112,20 @@ assert "failed-start rollback links retained" in rollback
 assert "int start_status, int was_running, const char *operation" in SERVICES
 assert "dnsmasq_failed_start_should_restore_previous_daemon(" in rollback
 assert "dnsmasq_restore_previous_daemon_if_stopped( was_running, presence)" in rollback
+restore_policy = compact(body(
+    POLICY,
+    "dnsmasq_failed_start_should_restore_previous_daemon(",
+))
+assert "int was_running, enum process_presence final_presence, int generated_state_restore_status" in restore_policy
+assert "return was_running && final_presence == PROCESS_PRESENCE_ABSENT && generated_state_restore_status == 0;" in restore_policy
+assert "stop_status" not in restore_policy
 assert rollback.index("dnsmasq_generated_state_restore_previous(") < rollback.index(
-    "dnsmasq_failed_start_should_restore_previous_daemon("
-) < rollback.index(
+    "if (stop_status != 0)"
+) < rollback.index("dnsmasq_failed_start_should_restore_previous_daemon(") < rollback.index(
     "dnsmasq_restore_previous_daemon_if_stopped( was_running, presence)"
 ) < rollback.index("errno = start_errno;")
+assert "else if (stop_status != 0)" not in rollback
+assert "stop reported status=%d" in rollback
 assert 'dnsmasq_rollback_failed_start( status, 0, "start", &static_hosts_snapshot' in compact(SERVICES)
 assert 'dnsmasq_rollback_failed_start( start_status, was_running, "restart", &static_hosts_snapshot' in compact(SERVICES)
 assert "dnsmasq_failed_start_should_restore_previous_daemon(" in POLICY

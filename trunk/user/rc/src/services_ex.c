@@ -2083,22 +2083,30 @@ dnsmasq_rollback_failed_start(
 			logmessage(LOGNAME,
 				   "DNSMasq failed-start rollback could not fully restore previous generated DNSMasq/ARP state (status=%d)",
 				   snapshot_status);
-		else if (stop_status != 0)
-			logmessage(LOGNAME,
-				   "DNSMasq is absent and previous generated DNSMasq/ARP state restored after failed %s; stop reported status=%d",
-				   operation, stop_status);
-		else if (dnsmasq_failed_start_should_restore_previous_daemon(
-				 was_running, stop_status, presence, snapshot_status)) {
+		else {
 			/*
-			 * Restore the old generated files and ARP ownership before starting
-			 * the daemon that served the previous known-good generation.
+			 * A nonzero stop command is diagnostic once the complete inventory
+			 * proves absence and the previous generated files/ARP state are
+			 * restored. Do not leave a previously running resolver offline
+			 * solely because its cleanup command reported a compensated error.
 			 */
-			restore_daemon_status = dnsmasq_restore_previous_daemon_if_stopped(
-				was_running, presence);
-			if (restore_daemon_status != 0)
+			if (stop_status != 0)
 				logmessage(LOGNAME,
-					   "DNSMasq previous daemon could not be restored after failed %s (status=%d)",
-					   operation, restore_daemon_status);
+					   "DNSMasq is absent and previous generated DNSMasq/ARP state restored after failed %s; stop reported status=%d",
+					   operation, stop_status);
+			if (dnsmasq_failed_start_should_restore_previous_daemon(
+				 was_running, presence, snapshot_status)) {
+				/*
+				 * Restore the old generated files and ARP ownership before starting
+				 * the daemon that served the previous known-good generation.
+				 */
+				restore_daemon_status = dnsmasq_restore_previous_daemon_if_stopped(
+					was_running, presence);
+				if (restore_daemon_status != 0)
+					logmessage(LOGNAME,
+						   "DNSMasq previous daemon could not be restored after failed %s (status=%d)",
+						   operation, restore_daemon_status);
+			}
 		}
 	}
 	/* Keep stop/rollback diagnostics from replacing the startup failure. */
