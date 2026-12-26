@@ -123,7 +123,6 @@ if optware_lifecycle_start_services "$tmpdir/missing"; then
 	echo "missing service directory was treated as successful startup" >&2
 	exit 1
 fi
-fi
 
 # In-tree symlinked hooks are supported, but links escaping /opt must
 # not execute host-root files during either startup or teardown.

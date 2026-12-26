@@ -1,3 +1,10 @@
+## 2026-12-26 — Remove duplicate terminator in Optware startup fixture
+
+- Follow-up inspection after reordering the hook-symlink test found the original missing-directory guard's closing `fi` was retained twice. Removed the duplicate terminator; the complete missing-directory guard now precedes the symlink test as a balanced block.
+- Base `main` SHA: `1d897f873f98b6876a7561a66537b5ce69fc967b`. The previous exact-head Storage Hotplug / Process lifecycle runs failed on earlier fixture structure. New Actions must be validated on this commit's own SHA.
+
+---
+
 ## 2026-12-26 — Repair Optware hook-symlink regression placement
 
 - Exact-head Storage Hotplug #51957297678 failed at shell parsing: the new in-tree/external symlink regression had been inserted immediately after the missing-directory `then`, concatenating the first comment to the `if` line and placing its diagnostic body after the regression. This was a test-harness placement defect, not a firmware result.
