@@ -1,3 +1,9 @@
+## 2026-12-26 — Align SSH firewall checker with shared timeout-errno restoration
+
+- Exact-SHA process inventory/fail-closed run on 38782 passed the SSH tri-state policy unit test and firewall shutdown source check, then failed only because `check_sshd_firewall_status.py` still expected a direct `errno = ETIMEDOUT` assignment.
+- The SSH start path calls `rc_service_lifecycle_restore_errno(ETIMEDOUT)` before rollback so the timeout errno survives cleanup/logging. Updated the checker assertion and its ordering lookup to the shared helper contract; production code was already correct.
+- The next exact-SHA process lifecycle run must validate this checker-only correction. No local firmware build or router run is claimed.
+
 ## 2026-12-26 — Remove duplicate stale Copyscripts declaration checks
 
 - Exact-SHA 38782 run failures in both PID 1 mdev security and AliyunDrive WebDAV lock provisioning reduced to the same duplicated assertion in `check_dev_init_boot.py`: three later sections still demanded `int copyscripts_status = system(...)`, despite the errno-preserving declaration/capture/normalize block already being asserted earlier in that checker.

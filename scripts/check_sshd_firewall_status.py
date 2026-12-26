@@ -184,10 +184,10 @@ assert "target_state = dropbear_state;" in start
 assert "target_state = openssh_state;" in start
 assert "other_state == PROCESS_PRESENCE_ABSENT" in start
 assert "sshd_start_postcondition(start_status, target_state) == 0" in start
-assert "errno = ETIMEDOUT;" in start
+assert "rc_service_lifecycle_restore_errno(ETIMEDOUT);" in start
 assert 'return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);' in start
 timeout_recover = start.index('return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);')
-assert start.index("errno = ETIMEDOUT;") < timeout_recover
+assert start.index("rc_service_lifecycle_restore_errno(ETIMEDOUT);") < timeout_recover
 launcher_start = start.index('start_status = eval("/usr/bin/sshd.sh", "start"')
 start_order = (
     start.index("if (sshd_mode != 1 && sshd_mode != 2)"),
