@@ -2391,35 +2391,66 @@ wifi_source = (root / "trunk/user/rc/src/net_wifi.c").read_text()
 rc_source = (root / "trunk/user/rc/src/rc.c").read_text()
 start_8021x_wl = wifi_source.split("int\nstart_8021x_wl(void)", 1)[1].split("\n}", 1)[0]
 start_8021x_rt = wifi_source.split("int\nstart_8021x_rt(void)", 1)[1].split("\n}", 1)[0]
-assert 'start_status = eval("rt2860apd", "-i", IFNAME_5G_MAIN);' in start_8021x_wl
-assert 'if (start_status != 0)' in start_8021x_wl
-assert '802.1X 5GHz authenticator launch failed (status=%d)' in start_8021x_wl
-assert start_8021x_wl.index('start_status = eval("rt2860apd"') < start_8021x_wl.index(
-    '802.1X 5GHz authenticator launch failed'
-)
-assert 'start_status = eval("rtinicapd", "-i", IFNAME_2G_MAIN);' in start_8021x_rt
-assert 'if (start_status != 0)' in start_8021x_rt
-assert '802.1X 2.4GHz authenticator launch failed (status=%d)' in start_8021x_rt
-assert "return start_status;" in start_8021x_wl
-assert "return start_status;" in start_8021x_rt
+for band, function_body, daemon, interface_name in (
+    ("5GHz", start_8021x_wl, "rt2860apd", "IFNAME_5G_MAIN"),
+    ("2.4GHz", start_8021x_rt, "rtinicapd", "IFNAME_2G_MAIN"),
+):
+    compact = "".join(function_body.split())
+    launch = (
+        f'errno=0;start_status=eval("{daemon}", "-i", {interface_name});'
+        "operation_errno=errno;"
+        "start_status=rc_service_start_status_with_errno(0,start_status,operation_errno);"
+    )
+    assert launch in compact, f"{band} authenticator launch must preserve errno before diagnostics"
+    launch_at = compact.index(f'start_status=eval("{daemon}"')
+    errno_at = compact.index("operation_errno=errno;", launch_at)
+    normalize_at = compact.index(
+        "start_status=rc_service_start_status_with_errno(0,start_status,operation_errno);",
+        errno_at,
+    )
+    log_at = compact.index(f"802.1X {band} authenticator launch failed (status=%d)", normalize_at)
+    assert launch_at < errno_at < normalize_at < log_at
+
+    prefix = "wl" if band == "5GHz" else "rt"
+    for setting, variable in (
+        ("KickStaRssiLow", f"{prefix}_KickStaRssiLow"),
+        ("AssocReqRssiThres", f"{prefix}_AssocReqRssiThres"),
+    ):
+        operation = (
+            f'errno=0;status=doSystem("iwpriv %s set %s=%d",'
+            f'wifname,"{setting}",{variable});'
+            "operation_errno=errno;"
+            "status=rc_service_start_status_with_errno(0,status,operation_errno);"
+        )
+        assert operation in compact, f"{band} {setting} command must preserve errno"
+    assert "return start_status;" in function_body
 services_source = (root / "trunk/user/rc/src/services.c").read_text()
 boot_services = services_source.split("start_services_once(int is_ap_mode, int *fatal_rollback_status)", 1)[1].split("\n}", 1)[0]
-wl_boot = boot_services.split("int wl_auth_start_status = start_8021x_wl();", 1)[1].split(
-    "int rt_auth_start_status = start_8021x_rt();", 1
+wl_boot = boot_services.split("int wl_auth_start_status, wl_auth_start_errno;", 1)[1].split(
+    "int rt_auth_start_status, rt_auth_start_errno;", 1
 )[0]
-rt_boot = boot_services.split("int rt_auth_start_status = start_8021x_rt();", 1)[1].split(
+rt_boot = boot_services.split("int rt_auth_start_status, rt_auth_start_errno;", 1)[1].split(
     "start_status = rc_first_service_start_status(start_status, start_httpd(0));", 1
 )[0]
-for band, block, stop_auth, stop_radio, status_var in (
-    ("5GHz", wl_boot, "stop_8021x_wl()", "wireless_restart_stop_band_with_retry(1)", "wl_auth_start_status"),
-    ("2.4GHz", rt_boot, "stop_8021x_rt()", "wireless_restart_stop_band_with_retry(0)", "rt_auth_start_status"),
+for band, block, stop_auth, stop_radio, status_var, errno_var, call in (
+    ("5GHz", wl_boot, "stop_8021x_wl()", "wireless_restart_stop_band_with_retry(1)",
+     "wl_auth_start_status", "wl_auth_start_errno", "start_8021x_wl()"),
+    ("2.4GHz", rt_boot, "stop_8021x_rt()", "wireless_restart_stop_band_with_retry(0)",
+     "rt_auth_start_status", "rt_auth_start_errno", "start_8021x_rt()"),
 ):
+    compact = "".join(block.split())
     assert f"{band} boot startup aborted: 802.1X authenticator launch failed" in block
     assert f"if ({status_var} != 0)" in block
-    assert block.index(f"if ({status_var} != 0)") < block.index(stop_auth) < block.index(stop_radio)
-    assert block.index(stop_radio) < block.index(
-        f"rc_first_service_start_status(start_status, {status_var})"
-    ), f"{band} boot status must be aggregated after rollback is attempted"
+    assert f"errno=0;{status_var}={call};{errno_var}=errno;" in compact
+    aggregate = (
+        f"start_status=rc_service_start_status_with_errno("
+        f"start_status,{status_var},{errno_var});"
+    )
+    assert aggregate in compact
+    assert compact.index(f"if({status_var}!=0)") < compact.index(stop_auth) < compact.index(stop_radio)
+    assert compact.index(stop_radio) < compact.index(aggregate), (
+        f"{band} boot status must be aggregated after rollback is attempted"
+    )
 
 # LAN STP is a boot-time bridge mutation: an unreadable selector must not be
 # collapsed into the legacy "not disabled" result and must skip both writes.

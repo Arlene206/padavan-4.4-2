@@ -4543,11 +4543,14 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	*fatal_rollback_status = 0;
 
 	{
-		int wl_auth_start_status = start_8021x_wl();
+		int wl_auth_start_status, wl_auth_start_errno;
 		int wl_auth_stop_status = 0;
 		int wl_radio_stop_status = 0;
 		int wl_rollback_status = 0;
 
+		errno = 0;
+		wl_auth_start_status = start_8021x_wl();
+		wl_auth_start_errno = errno;
 		if (wl_auth_start_status != 0) {
 			logmessage(LOGNAME,
 				   "5GHz boot startup aborted: 802.1X authenticator launch failed (status=%d)",
@@ -4572,7 +4575,8 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 					   wl_rollback_status);
 			}
 		}
-		start_status = rc_first_service_start_status(start_status, wl_auth_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, wl_auth_start_status, wl_auth_start_errno);
 	}
 	if (!wireless_auth_start_next_band_allowed(*fatal_rollback_status)) {
 		logmessage(LOGNAME,
@@ -4581,11 +4585,14 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		return start_status;
 	}
 	{
-		int rt_auth_start_status = start_8021x_rt();
+		int rt_auth_start_status, rt_auth_start_errno;
 		int rt_auth_stop_status = 0;
 		int rt_radio_stop_status = 0;
 		int rt_rollback_status = 0;
 
+		errno = 0;
+		rt_auth_start_status = start_8021x_rt();
+		rt_auth_start_errno = errno;
 		if (rt_auth_start_status != 0) {
 			logmessage(LOGNAME,
 				   "2.4GHz boot startup aborted: 802.1X authenticator launch failed (status=%d)",
@@ -4610,7 +4617,8 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 					   rt_rollback_status);
 			}
 		}
-		start_status = rc_first_service_start_status(start_status, rt_auth_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, rt_auth_start_status, rt_auth_start_errno);
 	}
 	if (*fatal_rollback_status != 0) {
 		logmessage(LOGNAME,

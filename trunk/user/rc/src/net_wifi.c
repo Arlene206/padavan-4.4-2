@@ -36,6 +36,7 @@
 #include "wan_nvram_status_policy.h"
 #include "wan_ifname_policy.h"
 #include "service_wait_policy.h"
+#include "service_start_status.h"
 #include "wireless_guest_isolation_policy.h"
 #include "wireless_guest_schedule_policy.h"
 #include "switch.h"
@@ -3963,7 +3964,7 @@ start_8021x_wl(void)
 {
 	int start_status = 0;
 	int wl_KickStaRssiLow = 0, wl_AssocReqRssiThres = 0;
-	int status, read_status = 0;
+	int status, read_status = 0, operation_errno;
 #if BOARD_HAS_5G_RADIO
 	int auth_mode_status, requires_8021x = 0;
 	int interface_flags, interface_error, interface_status, main_ap_ready = 0;
@@ -4089,7 +4090,11 @@ start_8021x_wl(void)
 					   bridge_start_error);
 				return bridge_start_error;
 			}
+			errno = 0;
 			start_status = eval("rt2860apd", "-i", IFNAME_5G_MAIN);
+			operation_errno = errno;
+			start_status = rc_service_start_status_with_errno(
+				0, start_status, operation_errno);
 			if (start_status != 0)
 				logmessage(LOGNAME, "802.1X 5GHz authenticator launch failed (status=%d)", start_status);
 		}
@@ -4097,15 +4102,21 @@ start_8021x_wl(void)
 #endif
 
 
+	errno = 0;
 	status = doSystem("iwpriv %s set %s=%d",
 			  wifname, "KickStaRssiLow", wl_KickStaRssiLow);
+	operation_errno = errno;
+	status = rc_service_start_status_with_errno(0, status, operation_errno);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "5GHz RSSI kick threshold update failed (status=%d)", status);
 	start_status = wireless_radio_status_merge(start_status, status);
 
+	errno = 0;
 	status = doSystem("iwpriv %s set %s=%d",
 			  wifname, "AssocReqRssiThres", wl_AssocReqRssiThres);
+	operation_errno = errno;
+	status = rc_service_start_status_with_errno(0, status, operation_errno);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "5GHz association RSSI threshold update failed (status=%d)", status);
@@ -4119,7 +4130,7 @@ start_8021x_rt(void)
 {
 	int start_status = 0;
 	int rt_KickStaRssiLow = 0, rt_AssocReqRssiThres = 0;
-	int status, read_status = 0;
+	int status, read_status = 0, operation_errno;
 	int auth_mode_status, requires_8021x = 0;
 	int interface_flags, interface_error, interface_status, main_ap_ready = 0;
 	int main_ap_was_ready = 0;
@@ -4240,22 +4251,32 @@ start_8021x_rt(void)
 					   bridge_start_error);
 				return bridge_start_error;
 			}
+			errno = 0;
 			start_status = eval("rtinicapd", "-i", IFNAME_2G_MAIN);
+			operation_errno = errno;
+			start_status = rc_service_start_status_with_errno(
+				0, start_status, operation_errno);
 			if (start_status != 0)
 				logmessage(LOGNAME, "802.1X 2.4GHz authenticator launch failed (status=%d)", start_status);
 		}
 	}
 
 
+	errno = 0;
 	status = doSystem("iwpriv %s set %s=%d",
 			  wifname, "KickStaRssiLow", rt_KickStaRssiLow);
+	operation_errno = errno;
+	status = rc_service_start_status_with_errno(0, status, operation_errno);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "2.4GHz RSSI kick threshold update failed (status=%d)", status);
 	start_status = wireless_radio_status_merge(start_status, status);
 
+	errno = 0;
 	status = doSystem("iwpriv %s set %s=%d",
 			  wifname, "AssocReqRssiThres", rt_AssocReqRssiThres);
+	operation_errno = errno;
+	status = rc_service_start_status_with_errno(0, status, operation_errno);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "2.4GHz association RSSI threshold update failed (status=%d)", status);

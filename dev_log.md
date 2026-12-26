@@ -1,3 +1,11 @@
+## 2026-12-26 — Preserve 802.1X authenticator errno through radio startup and PID 1
+
+- Confirmed a result-loss path in both `start_8021x_wl()` and `start_8021x_rt()`: the `eval()` authenticator launch could return a negative legacy result with errno, then logging and two subsequent RSSI `doSystem()` calls ran before the wrapper returned. The first-error merge retained the negative value but not the launcher errno.
+- Both band launchers now clear/capture errno around `eval()` and normalize the result before logging. The two RSSI `doSystem()` results per band are also captured and normalized before diagnostics, preserving each operation's cause and the first-error result.
+- PID 1 now snapshots errno immediately around each 5 GHz/2.4 GHz wrapper, keeps the existing authenticator/radio rollback order, and aggregates using `rc_service_start_status_with_errno()`.
+- Extended the existing Process lifecycle integration checker to enforce both bands' launch/RSSI capture ordering and PID 1 aggregation. The existing GNU89 `service_start_status.c` regression covers the errno-aware aggregator; the workflow already runs the checker and tracks all touched source paths.
+- Parent main: `f463162f4fef225f03714437f81b9f81b725d199`. Exact-SHA Process lifecycle/fail-closed, XY-C1, GPIO, MiniUPnP, WireGuard, VPN and IPTV workflows must be checked after push. No local test, firmware build or physical-router result is claimed.
+
 ## 2026-12-26 — Preserve IPTV proxy launcher errno across nested boot aggregation
 
 - `start_udpxy_locked()` and `start_xupnpd_locked()` return a failed `eval()`/daemon readiness result unchanged after rollback while restoring the launch errno. The old combined `start_iptv_proxies()` wrapper raw-merged UDPXY and XUPnPD; if the first failed and the second succeeded/failed, the first negative status could survive while its errno did not. The PID 1 caller also raw-merged the combined result.
