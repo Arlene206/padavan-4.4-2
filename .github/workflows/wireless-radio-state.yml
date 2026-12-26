@@ -1655,17 +1655,17 @@ jobs:
                   cleanup_pos,
               )
               cleanup_return = body.index(
-    "return wireless_restart_rollback_status(restart_status, -1);",
-    cleanup_guard,
-)
+                  "return wireless_restart_rollback_status(restart_status, -1);",
+                  cleanup_guard,
+              )
               assert cleanup_pos < cleanup_guard < cleanup_return
               peer_gate = "if (" + peer_helpers[0] + " < 0 ||"
               assert peer_gate in body, f"{name}: DBDC peer startup failures must be propagated"
               peer_pos = body.index(peer_gate)
               peer_failure = body.index(
-    "return wireless_restart_rollback_status(restart_status, -1);",
-    peer_pos,
-)
+                  "return wireless_restart_rollback_status(restart_status, -1);",
+                  peer_pos,
+              )
               # The primary authenticator is already running when peer
               # interface startup begins. Its stop result must be merged with
               # the peer-interface cleanup before any fail-closed decision.
@@ -1707,9 +1707,9 @@ jobs:
                   own_auth_cleanup, peer_auth_cleanup_pos
               )
               peer_auth_return = body.index(
-    "return wireless_restart_rollback_status(restart_status, -1);",
-    peer_auth_failure_pos,
-)
+                  "return wireless_restart_rollback_status(restart_status, -1);",
+                  peer_auth_failure_pos,
+              )
               assert (
                   peer_auth_start_pos < peer_auth_failure_pos
                   < peer_auth_cleanup_pos < own_auth_cleanup_pos < peer_auth_return
