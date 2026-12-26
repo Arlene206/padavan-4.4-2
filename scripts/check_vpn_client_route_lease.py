@@ -28,6 +28,13 @@ test = read("trunk/user/rc/src/tests/vpn_client_route_lease_policy.c")
 vpn = read("trunk/user/rc/src/vpn_client.c")
 workflow = read(".github/workflows/vpn-server-stability.yml")
 
+default_route = body(policy, "vpn_client_route_lease_default_route_config_status(")
+assert "vpn_client_nvram_read_bool_status(1, 0, value, 0, enabled)" in default_route
+assert "if (!value || !enabled)" in default_route
+assert "test_default_route_configuration_requires_a_boolean_selector" in test
+assert 'default_route_config_status("2", &enabled) == EINVAL' in test
+assert 'default_route_config_status("-1", &enabled) == EINVAL' in test
+
 selector = body(policy, "vpn_client_route_lease_remote_config_status(")
 assert "if (!network[0] && !netmask[0])" in selector
 assert "vpn_client_route_lease_ipv4_valid(network)" in selector
@@ -60,11 +67,19 @@ mask_read = builder.index('"vpnc_rmsk"')
 local_read = builder.index('"lan_ipaddr"')
 local_mask_read = builder.index('"lan_netmask"')
 snapshot = builder.index("vpn_client_nvram_copy_snapshot(")
+default_validation = builder.index("vpn_client_route_lease_default_route_config_status(")
+default_assignment = builder.index("record->default_route = default_route ? 1U : 0U;")
 validation = builder.index("vpn_client_route_lease_remote_config_status(")
 local_validation = builder.index("vpn_client_route_lease_lan_config_status(")
 overlap = builder.index("is_same_subnet2(")
 assert default_read < network_read < mask_read < local_read < local_mask_read
-assert local_mask_read < snapshot < validation < local_validation < overlap
+assert local_mask_read < snapshot < default_validation < default_assignment < validation < local_validation < overlap
+default_validation_tail = builder[default_validation:default_assignment]
+assert "default_gateway, &default_route" in default_validation_tail
+assert "if (status != 0)" in default_validation_tail
+assert "errno = status;" in default_validation_tail
+assert "return status;" in default_validation_tail
+
 validation_tail = builder[validation:local_validation]
 assert "if (status != 0)" in validation_tail
 assert "errno = status;" in validation_tail

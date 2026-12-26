@@ -1507,7 +1507,7 @@ vpn_client_route_lease_build_record(
 	char remote_netmask[VPN_CLIENT_ROUTE_IPV4_SIZE];
 	char local_address[64];
 	char local_netmask[64];
-	int status, remote_configured = 0;
+	int status, default_route = 0, remote_configured = 0;
 
 	if (!record || !vpn_client_callback_interface_is_valid(ifname) ||
 	    !vpn_client_route_lease_ipv4_valid(gateway)) {
@@ -1547,7 +1547,16 @@ vpn_client_route_lease_build_record(
 			   status);
 		return status;
 	}
-	record->default_route = strcmp(default_gateway, "1") == 0 ? 1U : 0U;
+	status = vpn_client_route_lease_default_route_config_status(
+		default_gateway, &default_route);
+	if (status != 0) {
+		errno = status;
+		logmessage(VPNC_LOG_NAME,
+			   "invalid VPN client default-route selector (status=%d)",
+			   status);
+		return status;
+	}
+	record->default_route = default_route ? 1U : 0U;
 
 	status = vpn_client_route_lease_remote_config_status(
 		remote_network, remote_netmask, &remote_configured);

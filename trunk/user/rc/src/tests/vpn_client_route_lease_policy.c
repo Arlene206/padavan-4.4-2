@@ -101,6 +101,30 @@ test_route_lease_rejects_malformed_or_unsafe_records(void)
 }
 
 static void
+test_default_route_configuration_requires_a_boolean_selector(void)
+{
+	int enabled = -1;
+
+	assert(vpn_client_route_lease_default_route_config_status("", &enabled) == 0);
+	assert(enabled == 0);
+	assert(vpn_client_route_lease_default_route_config_status("0", &enabled) == 0);
+	assert(enabled == 0);
+	assert(vpn_client_route_lease_default_route_config_status("1", &enabled) == 0);
+	assert(enabled == 1);
+	assert(vpn_client_route_lease_default_route_config_status(" 01 \t", &enabled) == 0);
+	assert(enabled == 1);
+
+	assert(vpn_client_route_lease_default_route_config_status("2", &enabled) == EINVAL);
+	assert(enabled == 0);
+	assert(vpn_client_route_lease_default_route_config_status("-1", &enabled) == EINVAL);
+	assert(enabled == 0);
+	assert(vpn_client_route_lease_default_route_config_status("1x", &enabled) == EINVAL);
+	assert(enabled == 0);
+	assert(vpn_client_route_lease_default_route_config_status(NULL, &enabled) == EINVAL);
+	assert(vpn_client_route_lease_default_route_config_status("1", NULL) == EINVAL);
+}
+
+static void
 test_remote_route_configuration_requires_a_valid_pair(void)
 {
 	int configured = -1;
@@ -287,6 +311,7 @@ main(void)
 {
 	test_route_lease_format_parse_round_trip();
 	test_route_lease_rejects_malformed_or_unsafe_records();
+	test_default_route_configuration_requires_a_boolean_selector();
 	test_remote_route_configuration_requires_a_valid_pair();
 	test_lan_route_snapshot_requires_a_contiguous_local_netmask();
 	test_route_lease_has_routes_handles_empty_and_partial_intents();

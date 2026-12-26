@@ -9,6 +9,7 @@
 
 #include "route_status_policy.h"
 #include "vpn_client_callback_policy.h"
+#include "vpn_client_nvram_policy.h"
 
 #define VPN_CLIENT_ROUTE_LEASE_DIRECTORY "/tmp/vpnc"
 #define VPN_CLIENT_ROUTE_LEASE_FILE VPN_CLIENT_ROUTE_LEASE_DIRECTORY "/route.lease"
@@ -61,6 +62,25 @@ vpn_client_route_lease_lan_config_status(const char *address,
 		return EINVAL;
 	}
 	return 0;
+}
+
+/* vpnc_dgw is a boolean selector; malformed values must not silently
+ * disable the VPN default route and create an incomplete connected session. */
+static inline int
+vpn_client_route_lease_default_route_config_status(const char *value,
+						    int *enabled)
+{
+	int status;
+
+	if (!value || !enabled) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*enabled = 0;
+	status = vpn_client_nvram_read_bool_status(1, 0, value, 0, enabled);
+	if (status != 0)
+		errno = status;
+	return status;
 }
 
 /* A missing remote subnet is optional only when both selectors are empty.
