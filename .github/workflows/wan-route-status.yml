@@ -1163,7 +1163,7 @@ jobs:
           route_flush_restore = full_wan_restart.index(
               "status = rc_wan_restore_lan_routes_after_failed_step(", route_flush_failure
           )
-          route_flush_return = full_wan_restart.index("return status;", route_flush_restore)
+          route_flush_return = full_wan_restart.index("return wan_start_abort_with_error_state(status);", route_flush_restore)
           mac_clear = full_wan_restart.index("status = phy_clear_mac_table();")
           mac_clear_failure = full_wan_restart.index("if (status != 0)", mac_clear)
           mac_clear_restore = full_wan_restart.index(
@@ -1172,7 +1172,7 @@ jobs:
           mac_clear_restore_target = full_wan_restart.index(
               "status, IFNAME_BR, add_static_lan_routes,", mac_clear_restore
           )
-          mac_clear_return = full_wan_restart.index("return status;", mac_clear_restore_target)
+          mac_clear_return = full_wan_restart.index("return wan_start_abort_with_error_state(status);", mac_clear_restore_target)
           assert route_flush_failure < route_flush_restore < route_flush_return < mac_clear < mac_clear_failure
           assert mac_clear_failure < mac_clear_restore < mac_clear_restore_target < mac_clear_return
           assert "test_failed_route_flush_restores_lan_routes_and_preserves_first_error" in wan_route_test
@@ -1186,7 +1186,7 @@ jobs:
           initial_route_recovery_target = full_wan_restart.index(
               "status, IFNAME_BR, add_static_lan_routes,", initial_route_recovery
           )
-          initial_route_return = full_wan_restart.index("return status;", initial_route_recovery_target)
+          initial_route_return = full_wan_restart.index("return wan_start_abort_with_error_state(status);", initial_route_recovery_target)
           assert initial_route_add < initial_route_failure < initial_route_recovery < initial_route_recovery_target < initial_route_return
           assert "test_failed_initial_static_route_install_retries_recovery" in wan_route_test
 
@@ -1194,21 +1194,21 @@ jobs:
           reconnect_stop = try_reconnect.index("status = stop_wan();")
           reconnect_reset = try_reconnect.index("status = reset_wan_vars_status();")
           reconnect_reset_guard = try_reconnect.index("if (status != 0)", reconnect_reset)
-          reconnect_abort = try_reconnect.index("return status;", reconnect_reset_guard)
+          reconnect_abort = try_reconnect.index("return wan_start_abort_with_error_state(status);", reconnect_reset_guard)
           assert reconnect_stop < reconnect_reset < reconnect_reset_guard < reconnect_abort
           wan_start = body(wan, "start_wan(void)")
           wan_start_compact = "".join(wan_start.split())
           reset_gate = wan_start_compact.index("if(wan_vars_reset_status!=0)")
           security_read = wan_start_compact.index('get_nvram_int_checked_status("fw_syn_cook"')
           assert reset_gate < security_read
-          assert "returnwan_start_status;" in wan_start_compact[reset_gate:security_read]
+          assert "returnwan_start_abort_with_error_state(wan_start_status);" in wan_start_compact[reset_gate:security_read]
 
           reset_stage = full_wan_restart.index("reset_status = reset_wan_vars_status();")
           reset_restore = full_wan_restart.index("rc_wan_restore_lan_routes_after_failed_reset(")
           reset_recovery_log = full_wan_restart.index("static LAN route restoration also failed after WAN protocol staging error")
           reset_abort = full_wan_restart.index("aborting full WAN restart because configured WAN protocol staging failed")
           assert reset_stage < reset_restore < reset_recovery_log < reset_abort
-          assert full_wan_restart.index("return status;", reset_abort) > reset_abort
+          assert full_wan_restart.index("return wan_start_abort_with_error_state(status);", reset_abort) > reset_abort
           l2tp_server_start = body(wan, "merge_l2tp_server_start_status(int wan_status)")
           l2tp_server_compact = "".join(l2tp_server_start.split())
           assert 'get_nvram_match_checked_status("l2tp_srv_t","1",&l2tp_enabled)' in l2tp_server_compact
