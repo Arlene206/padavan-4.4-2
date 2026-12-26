@@ -1508,7 +1508,7 @@ def check_sshd():
         storage.mkdir()
         old_path = base / "old-storage"
         old_path.mkdir()
-        for name in ("ssh_host_rsa_key", "ssh_host_dsa_key", "ssh_host_ed25519_key"):
+        for name in ("ssh_host_rsa_key", "ssh_host_ed25519_key"):
             (storage / name).write_text("test-key")
         config = storage / "sshd_config"
         config.write_text("Port 22\\n")
@@ -1531,8 +1531,8 @@ exit "${MOCK_KILLALL_STATUS:-0}"
         executable(bin_dir / "ssh-keygen", """#!/bin/sh
 case "$1" in
   -A)
-    for path in "$SSHD_RSA_KEY" "$SSHD_DSA_KEY" "$SSHD_ED25519_KEY"; do
-      if [ "$path" = "$SSHD_DSA_KEY" ] && [ "${MOCK_KEYGEN_OMIT_DSA:-0}" = 1 ]; then
+    for path in "$SSHD_RSA_KEY" "$SSHD_ED25519_KEY"; do
+      if [ "$path" = "$SSHD_ED25519_KEY" ] && [ "${MOCK_KEYGEN_OMIT_ED25519:-0}" = 1 ]; then
         continue
       fi
       [ -f "$path" ] || printf '%s\\n' generated-key > "$path" || exit 1
@@ -1561,7 +1561,6 @@ esac
             "SSHD_STORAGE_DIR": str(storage),
             "SSHD_CONFIG_FILE": str(config),
             "SSHD_RSA_KEY": str(storage / "ssh_host_rsa_key"),
-            "SSHD_DSA_KEY": str(storage / "ssh_host_dsa_key"),
             "SSHD_ED25519_KEY": str(storage / "ssh_host_ed25519_key"),
             "SSHD_OLD_PATH": str(old_path),
             "SSHD_BIN": str(bin_dir / "sshd"),
@@ -1569,9 +1568,8 @@ esac
             "SSHD_UTMP_FILE": str(run_dir / "utmp"),
             "SSHD_PID_FILE": str(run_dir / "sshd.pid"),
         })
-        # Existing host keys must be parseable, private and single-linked.
+        # Existing supported host keys must be parseable, private and single-linked.
         rsa_key = storage / "ssh_host_rsa_key"
-        dsa_key = storage / "ssh_host_dsa_key"
         ed25519_key = storage / "ssh_host_ed25519_key"
         base_calls = sshd_log.read_text().splitlines() if sshd_log.exists() else []
         rsa_key.write_text("truncated-private-key")
@@ -1581,47 +1579,49 @@ esac
         assert (sshd_log.read_text().splitlines() if sshd_log.exists() else []) == base_calls
 
         rsa_key.write_text("test-key")
-        dsa_key.write_text("test-key")
-        dsa_key.chmod(0o644)
+        ed25519_key.write_text("test-key")
+        ed25519_key.chmod(0o644)
         external_key = base / "external-host-key"
         external_key.write_text("test-key")
-        dsa_key.unlink()
-        dsa_key.symlink_to(external_key)
+        ed25519_key.unlink()
+        ed25519_key.symlink_to(external_key)
         linked_key = run(["/bin/sh", str(SSHD_SCRIPT), "start"], env)
         assert linked_key.returncode != 0, "sshd accepted a symlinked host key"
         assert external_key.stat().st_mode & 0o777 == 0o644, "symlink target permissions changed"
         assert (sshd_log.read_text().splitlines() if sshd_log.exists() else []) == base_calls
 
-        dsa_key.unlink()
-        dsa_key.write_text("test-key\\n")
-        dsa_key.chmod(0o644)
+        ed25519_key.unlink()
+        ed25519_key.write_text("test-key\\n")
+        ed25519_key.chmod(0o644)
         hardlink_key = base / "external-hardlink-host-key"
         if hardlink_key.exists():
             hardlink_key.unlink()
-        os.link(dsa_key, hardlink_key)
+        os.link(ed25519_key, hardlink_key)
         multiply_linked = run(["/bin/sh", str(SSHD_SCRIPT), "start"], env)
         assert multiply_linked.returncode != 0, "sshd accepted a multiply-linked host key"
-        assert dsa_key.stat().st_mode & 0o777 == 0o644, "multiply-linked key permissions changed"
+        assert ed25519_key.stat().st_mode & 0o777 == 0o644, "multiply-linked key permissions changed"
         assert (sshd_log.read_text().splitlines() if sshd_log.exists() else []) == base_calls
 
-        # Missing keys are generated and validated before the daemon is launched.
+        # OpenSSH 9.7 ssh-keygen -A creates the supported key set; DSA is not required.
         hardlink_key.unlink()
-        dsa_key.unlink()
+        ed25519_key.unlink()
         generated_env = env.copy()
         generated_env["MOCK_SSHD_STATUS"] = "0"
         generated = run(["/bin/sh", str(SSHD_SCRIPT), "start"], generated_env)
         assert generated.returncode == 0, generated.stderr
-        assert dsa_key.read_text().strip() == "generated-key"
-        assert dsa_key.stat().st_mode & 0o777 == 0o600
+        assert ed25519_key.read_text().strip() == "generated-key"
+        assert ed25519_key.stat().st_mode & 0o777 == 0o600
+        assert not (storage / "ssh_host_dsa_key").exists(), "OpenSSH 9.7 unexpectedly generated a DSA key"
+        assert "ssh_host_dsa_key" not in config.read_text(), "fresh sshd_config advertises a DSA host key"
 
-        # A successful generator exit is not proof that every required key exists.
-        dsa_key.unlink()
+        # A successful generator exit is not proof that each supported key exists.
+        ed25519_key.unlink()
         before_omitted_launch = sshd_log.read_text().splitlines()
         omitted_env = generated_env.copy()
-        omitted_env["MOCK_KEYGEN_OMIT_DSA"] = "1"
+        omitted_env["MOCK_KEYGEN_OMIT_ED25519"] = "1"
         omitted = run(["/bin/sh", str(SSHD_SCRIPT), "start"], omitted_env)
         assert omitted.returncode != 0, "sshd accepted incomplete host-key generation"
-        assert not dsa_key.exists(), "mock generator unexpectedly created the omitted key"
+        assert not ed25519_key.exists(), "mock generator unexpectedly created the omitted ED25519 key"
         assert sshd_log.read_text().splitlines() == before_omitted_launch, "sshd launched without all required host keys"
 
         # The config path is privileged input: reject symlinks (including dangling
@@ -1653,7 +1653,6 @@ esac
         external_storage.mkdir()
         external_keys = {
             "ssh_host_rsa_key": "test-key",
-            "ssh_host_dsa_key": "test-key",
             "ssh_host_ed25519_key": "test-key",
         }
         for name, value in external_keys.items():
@@ -1667,7 +1666,6 @@ esac
             "SSHD_STORAGE_DIR": str(linked_storage),
             "SSHD_CONFIG_FILE": str(linked_storage / "sshd_config"),
             "SSHD_RSA_KEY": str(linked_storage / "ssh_host_rsa_key"),
-            "SSHD_DSA_KEY": str(linked_storage / "ssh_host_dsa_key"),
             "SSHD_ED25519_KEY": str(linked_storage / "ssh_host_ed25519_key"),
         })
         before_linked_storage_calls = (
