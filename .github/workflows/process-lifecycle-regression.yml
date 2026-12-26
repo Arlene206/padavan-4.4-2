@@ -3162,10 +3162,10 @@ jobs:
           wan_restart_impl = body(net_wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
           wan_restart_impl_compact = " ".join(wan_restart_impl.split())
           assert "if (wan_start_status_out) *wan_start_status_out = EIO;" in wan_restart_impl_compact
-          assert "wan_start_status = start_wan();" in wan_restart_impl_compact
+          assert "wan_start_status = start_wan_with_remote_service_status(" in wan_restart_impl_compact
           assert "*wan_start_status_out = wan_start_status;" in wan_restart_impl_compact
           assert "rc_first_service_start_status(detect_link_status, wan_start_status)" in wan_restart_impl_compact
-          assert "merge_l2tp_server_start_status(status)" in wan_restart_impl_compact
+          assert "merge_l2tp_server_start_status(status, wan_remote_service_status)" in wan_restart_impl_compact
           assert "int full_restart_wan_with_start_status(int *wan_start_status_out);" in header
           restart = body(lan, "full_restart_lan(void)")
           assert 'lan_restart_record_status(&restart_status, "disable LAN bridge STP",' in restart
@@ -3260,7 +3260,7 @@ jobs:
           switch_storm = body(lan, "switch_config_storm(void)")
           switch_link = body(lan, "switch_config_link(void)")
           full_wan_restart = body(net_wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
-          l2tp_start_merge = body(net_wan, "merge_l2tp_server_start_status(int wan_status)")
+          l2tp_start_merge = body(net_wan, "merge_l2tp_server_start_status(int wan_status, int remote_service_status)")
           try_wan_reconnect = body(net_wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)")
           deferred_wan_connect = body(net_wan, "deferred_wan_connect(void)")
           bridge_create = body(lan, "init_bridge_add_bridge(const char *bridge_ifname)")
@@ -3574,7 +3574,7 @@ jobs:
           full_wan_requiesce_return = full_wan_restart.index(
               "return wan_start_abort_with_error_state(switch_vlan_status);", full_wan_requiesce
           )
-          full_wan_start = full_wan_restart.index("wan_start_status = start_wan();")
+          full_wan_start = full_wan_restart.index("wan_start_status = start_wan_with_remote_service_status(")
           assert full_wan_vlan_apply < full_wan_vlan_failure < full_wan_requiesce
           assert full_wan_requiesce < full_wan_requiesce_return < full_wan_start
           assert "WAN PHY quiesce retry also failed after VLAN reconfiguration error" in full_wan_restart
@@ -3597,19 +3597,19 @@ jobs:
           assert "test_runtime_vlan_failure_retries_wan_quiesce();" in bridge_init_regression
           assert "status = add_static_lan_routes(IFNAME_BR);" in full_wan_restart
           assert "static LAN routes could not be restored" in full_wan_restart
-          assert full_wan_restart.index("return status;") < full_wan_restart.index("wan_start_status = start_wan();")
+          assert full_wan_restart.index("return status;") < full_wan_restart.index("wan_start_status = start_wan_with_remote_service_status(")
           assert "status = phy_clear_mac_table();" in full_wan_restart
           assert "switch MAC table could not be cleared" in full_wan_restart
-          assert full_wan_restart.index("switch MAC table could not be cleared") < full_wan_restart.index("wan_start_status = start_wan();")
+          assert full_wan_restart.index("switch MAC table could not be cleared") < full_wan_restart.index("wan_start_status = start_wan_with_remote_service_status(")
           l2tp_start_merge_compact = " ".join(l2tp_start_merge.split())
           assert "get_nvram_match_checked_status(" in l2tp_start_merge
           assert '"l2tp_srv_t", "1", &l2tp_enabled' in l2tp_start_merge_compact
           assert "l2tp_config_status != 0" in l2tp_start_merge
           assert "route_status_l2tp_server_start_allowed(" in l2tp_start_merge
-          assert "wan_status, l2tp_config_status, l2tp_enabled" in l2tp_start_merge_compact
+          assert "remote_service_status, l2tp_config_status, l2tp_enabled" in l2tp_start_merge_compact
           assert "route_status_l2tp_server_start_requested(" not in l2tp_start_merge
           assert "xl2tp_status = safe_start_xl2tpd();" in l2tp_start_merge
-          assert "L2TP server startup skipped because WAN startup failed" in l2tp_start_merge
+          assert "L2TP server startup skipped because WAN route readiness was not verified" in l2tp_start_merge
           assert "return route_status_l2tp_server_start_result(" in l2tp_start_merge
           l2tp_gate = l2tp_start_merge.index("route_status_l2tp_server_start_allowed(")
           l2tp_launch = l2tp_start_merge.index("safe_start_xl2tpd()", l2tp_gate)
@@ -3618,7 +3618,7 @@ jobs:
           assert "test_l2tp_server_start_selector_failure_is_fail_closed" in route_status_regression
           assert "route_status_l2tp_server_start_result(0, EIO, 0) == EIO" in route_status_regression
           for caller in (full_wan_restart, try_wan_reconnect, deferred_wan_connect):
-              assert "return merge_l2tp_server_start_status(status);" in caller
+              assert "return merge_l2tp_server_start_status(status, wan_remote_service_status);" in caller
           print("LAN bridge initialization status and caller aggregation: PASS")
           print("LAN startup error propagation and caller aggregation: PASS")
           PY

@@ -3930,6 +3930,7 @@ start_wan_internal(int *remote_service_status_out)
 	int static_address_clear_status;
 	int wan_start_status = 0, wan_up_status, wan_route_status = 0, sysctl_status;
 	int remote_service_status = 0, remote_service_status_ready = 0;
+	int wan_interface_configured = 0;
 	int tcp_syncookies_enabled = 0;
 	int tcp_syncookies_status = 0;
 	int nvram_status, modem_type, ifname_status;
@@ -4103,6 +4104,8 @@ start_wan_internal(int *remote_service_status_out)
 				wan_start_status, vlan_result);
 			continue;
 		}
+		/* A valid interface is required before remote listeners can be authorized. */
+		wan_interface_configured = 1;
 
 #if defined (USE_USB_SUPPORT)
 		/* Do not configure ordinary PPP/Ethernet when modem identity is unknown. */
@@ -4807,7 +4810,9 @@ start_wan_internal(int *remote_service_status_out)
 
 	if (remote_service_status_out)
 		*remote_service_status_out = remote_service_status_ready ?
-			remote_service_status : wan_start_status;
+			remote_service_status :
+			route_status_wan_remote_service_status(wan_start_status,
+							      wan_interface_configured);
 	return wan_start_status;
 }
 

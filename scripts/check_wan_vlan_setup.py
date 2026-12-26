@@ -47,6 +47,8 @@ wan_nvram_policy = (rc / "wan_nvram_status_policy.h").read_text()
 dhcp_retry_policy = (rc / "dhcp_wan_route_transition_policy.h").read_text()
 dhcp_retry_test = (rc / "tests/dhcp_wan_route_transition_policy.c").read_text()
 wan_nvram_test = (rc / "tests/wan_nvram_status_policy.c").read_text()
+route_status_policy = (rc / "route_status_policy.h").read_text()
+route_status_test = (rc / "tests/route_status_policy.c").read_text()
 viptv_policy = (rc / "wan_viptv_static_policy.h").read_text()
 workflow = (ROOT / ".github/workflows/wan-route-status.yml").read_text()
 
@@ -215,6 +217,21 @@ for begin, end, label in (
             label + " failure must publish the WAN error marker before returning")
 require(wan_start.count("wan_start_abort_with_remote_service_status(") == 6,
         "every pre-unit WAN startup abort must use the checked error-state publisher")
+wan_start_compact = " ".join(wan_start.split())
+empty_ifname_skip = wan_start.index("if (!wan_ifname_nvram[0])")
+interface_copy = wan_start.index("ifname_status = wan_ifname_copy(", empty_ifname_skip)
+interface_failure = wan_start.index("if (ifname_status != 0)", interface_copy)
+interface_ready = wan_start.index("wan_interface_configured = 1;", interface_failure)
+require("int wan_interface_configured = 0;" in wan_start and
+        empty_ifname_skip < interface_copy < interface_failure < interface_ready and
+        "route_status_wan_remote_service_status(wan_start_status, wan_interface_configured)" in wan_start_compact and
+        "return wan_start_status;" in wan_start,
+        "legacy empty WAN startup must remain a no-op while remote readiness opens only after interface validation")
+require("route_status_wan_remote_service_status(int wan_start_status," in route_status_policy and
+        "return wan_interface_configured ? 0 : ENODEV;" in route_status_policy and
+        "test_unconfigured_wan_does_not_authorize_remote_services" in route_status_test and
+        "test_unconfigured_wan_does_not_authorize_remote_services();" in route_status_test,
+        "unconfigured WAN remote-listener authorization requires a fail-closed policy regression")
 print("WAN early startup error-state publication contract: PASS")
 
 full_restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")

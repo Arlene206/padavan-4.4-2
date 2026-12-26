@@ -1,3 +1,10 @@
+## 2026-12-26 — Fail closed remote listeners when WAN interface is unconfigured
+
+- Traced the legacy empty `wan0_ifname` path through `start_wan_internal()` and its remote-readiness consumers. The empty setting intentionally skips per-interface startup without failing the aggregate WAN startup, but the final out-parameter previously reused that zero aggregate status and falsely authorized L2TP/other remote-facing service startup despite there being no validated WAN interface.
+- Added a separate readiness policy: an otherwise successful no-interface startup now publishes `ENODEV` to remote-service gates while preserving the legacy aggregate `start_wan()` result; an earlier startup error remains the reported readiness error. The configured flag is set only after the interface name passes validation.
+- Added a GNU89 policy regression for the unconfigured, configured, and pre-existing-error cases; extended the WAN VLAN/bridge source checker; and corrected stale Process workflow contracts that still expected the prior one-argument L2TP startup path.
+- Exact parent `main`: `5eb18721894f29197ff614ffabb56613ece97371`. Its Process lifecycle run `#51987323594` failed in the final embedded source-contract step because that workflow still asserted `start_wan()` and the old one-argument L2TP merge; all preceding job steps passed. The source checker and workflow corrections are part of this atomic commit. Exact-head Actions for the resulting commit remain to be checked.
+
 ## 2026-12-26 — Correct escaped newline in reconnect source assertion
 
 - Review of the `check_process_lifecycle_integration.py` follow-up found the new reconnect assertion contained `\\n`/`\\t` in its Python string literal. Python would therefore search for literal backslash characters instead of the actual newline and tabs in `try_wan_reconnect()`, making the contract fail when reached.

@@ -315,6 +315,19 @@ test_static_wan_remote_service_gate_ignores_optional_startup_failures(void)
 		EBUSY, 1, EHOSTUNREACH) == EBUSY);
 }
 
+static void
+test_unconfigured_wan_does_not_authorize_remote_services(void)
+{
+	int remote_service_status;
+
+	remote_service_status = route_status_wan_remote_service_status(0, 0);
+	assert(remote_service_status == ENODEV);
+	assert(!route_status_l2tp_server_start_allowed(remote_service_status, 0, 1));
+	assert(route_status_wan_remote_service_status(0, 1) == 0);
+	assert(route_status_wan_remote_service_status(EIO, 0) == EIO);
+	assert(route_status_wan_remote_service_status(-1, 0) == -1);
+}
+
 int
 main(void)
 {
@@ -332,6 +345,7 @@ main(void)
 	test_static_wan_error_flag_tracks_core_route_phase_only();
 	test_static_wan_upnp_start_uses_core_route_status_only();
 	test_static_wan_remote_service_gate_ignores_optional_startup_failures();
+	test_unconfigured_wan_does_not_authorize_remote_services();
 	test_vpn_route_idempotence_does_not_hide_real_failures();
 	test_vpn_server_remote_route_failure_survives_later_callback_work();
 	test_vpn_server_custom_hook_failure_is_not_hidden();

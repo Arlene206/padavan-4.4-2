@@ -111,6 +111,20 @@ route_status_static_wan_upnp_start_allowed(int configuration_error, int route_st
 }
 
 /*
+ * A legacy empty WAN interface is a successful startup no-op, not proof of
+ * WAN readiness. Keep aggregate startup status unchanged while failing closed
+ * for remote-facing listeners when no configured interface was validated.
+ */
+static inline int
+route_status_wan_remote_service_status(int wan_start_status,
+                                       int wan_interface_configured)
+{
+	if (wan_start_status != 0)
+		return wan_start_status;
+	return wan_interface_configured ? 0 : ENODEV;
+}
+
+/*
  * Static IPoE remote listeners need a verified IPv4 configuration and core
  * route phase. pre_route_status is reserved for mandatory prerequisites only;
  * it must not be copied from the aggregate WAN diagnostic status, which also
