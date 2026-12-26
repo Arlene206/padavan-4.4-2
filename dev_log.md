@@ -1,3 +1,11 @@
+## 2026-12-26 — Correct bridge-wait index contract and handoff checkpoint
+
+- Follow-up to d0cab64825c6890738d5d82a8964092a700cf517: the bridge wait checker now calculates every source position from bridge_compact, avoiding raw-source/compacted-source offset mixing while enforcing the new wait/radio/guest-isolation/rollback/br0 order.
+- Exact production SHA a133f2f688fd393cb6b9ceff60dd382f7442bbe4 had one additional CI failure: AI handoff run 51930270623 rejected the handoff because it lacked the exact required Active task heading and mandatory end-of-session checkpoint sentence. Restored those contract elements and retained the current task/validation boundary.
+- This is checker/documentation-only. No production firmware source changed. Local Python execution NOT RUN; exact-head Actions for THIS COMMIT PENDING.
+- Next: inspect exact-head bridge wait and AI handoff workflows, plus Process check results on the production SHA; then continue P1 PID 1 status propagation.
+
+---
 ## 2026-12-26 — Align bridge-wait contract with deferred fail-closed br0 activation
 
 - Production commit a133f2f688fd393cb6b9ceff60dd382f7442bbe4 implemented the guest-isolation-before-br0 gate. On that exact SHA, dedicated bridge-wait workflow 51930270705 failed only at scripts/check_bridge_init_waits.py:97, whose source contract still required the previous rc_bridge_init_bridge_up_block_status(bridge_setup_status, operation_status) assignment.
