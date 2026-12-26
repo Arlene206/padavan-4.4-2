@@ -81,7 +81,7 @@ assert "errno = ENOENT;" in PROC_POLICY
 assert "strtol(index_text, &end, 10)" in PROC_POLICY
 assert "index_value > INT_MAX" in PROC_POLICY
 assert "errno = ERANGE;" in PROC_POLICY
-assert 'if (*end != \':\')' in PROC_POLICY
+assert "end == index_text || *end != ':'" in PROC_POLICY
 assert "if (errno != 0)" in PROC_POLICY
 TEST = (ROOT / "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c").read_text(encoding="utf-8")
 for marker in (
