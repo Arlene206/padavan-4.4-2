@@ -493,7 +493,7 @@ stale_unlock_errno = callback_compact.index(
 )
 stale_failure = callback_compact.index("if(unlock_status!=0){", stale_unlock_errno)
 stale_log = callback_compact.index(
-    'logmessage("DHCP6cWANClient","cannotreleasecallbacksessionlockafterrejectingstalecallback(unlock_errno=%d)",unlock_errno);',
+    'logmessage("DHCPv6WANClient","cannotreleasecallbacksessionlockafterrejectingstalecallback(unlock_errno=%d)",unlock_errno);',
     stale_failure,
 )
 stale_primary = callback_compact.index(
@@ -511,7 +511,7 @@ non_native_errno = callback_compact.index(
 )
 non_native_failure = callback_compact.index("if(unlock_status!=0){", non_native_errno)
 non_native_log = callback_compact.index(
-    'logmessage("DHCP6cWANClient","cannotreleasecallbacksessionlockfornon-DHCP6callback(ipv6_type=%d,unlock_errno=%d)",ipv6_type,unlock_errno);',
+    'logmessage("DHCPv6WANClient","cannotreleasecallbacksessionlockfornon-DHCPv6callback(ipv6_type=%d,unlock_errno=%d)",ipv6_type,unlock_errno);',
     non_native_failure,
 )
 non_native_primary = callback_compact.index(

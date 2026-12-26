@@ -1,3 +1,7 @@
+## 2026-12-26 — Correct early-callback checker log literals
+
+- Static review of `cae05499f0200491ba8aa4fb46f20ce1c1b92257` found two newly added source-checker expected log strings used `DHCP6c` / `non-DHCP6`, while production correctly spells `DHCPv6`. This would fail the checker despite correct C behavior.
+- Corrected both expected literals to match whitespace-compacted production messages exactly. No production source changed. The source checker workflow must still confirm the fix. THIS COMMIT.
 ## 2026-12-26 — Report early DHCPv6 callback unlock failures
 
 - The stale-generation and non-DHCPv6-mode branches in `dhcp6c_main()` acquired the callback session lock, attempted cleanup, then returned `-1` on unlock failure without logging which early-exit path had failed. They also did not explicitly normalize an empty errno.
