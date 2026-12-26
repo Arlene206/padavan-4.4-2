@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve WireGuard launcher errno in PID 1 boot aggregation
+
+- `start_wireguard()` and `stop_wireguard()` return the WireGuard shell-launcher result. A fork/wait failure can be `-1` with its cause in `errno`; the PID 1 boot caller previously logged and merged the raw status, losing that cause. Both firewall-authorized startup and firewall-rejected containment now clear/capture errno immediately around the launcher call and aggregate through `rc_service_start_status_with_errno()`. Existing firewall gating and first-error behavior remain unchanged.
+- The dedicated WireGuard boot checker now verifies both capture-before-diagnostic paths and rejects raw aggregation. The existing GNU89 service-start policy regression covers negative status to saved errno mapping and preservation of the first failure.
+- Parent main: `b51998e6a5f162f0e3f1697e2fc59a3469484533`. Exact-SHA WireGuard lifecycle, Process lifecycle and XY-C1 Actions for the resulting commit must be checked after push. No local compile, firmware L3, or physical-router L4 result is claimed.
+
 ## 2026-12-26 — Restore Process checker and add management-stop errno regression
 
 - A previous management-stop source-check insertion truncated the final TPROXY regex assertion and duplicated the checker tail. Rebuilt `check_process_lifecycle_integration.py` from the verified intact `be591e4` blob; inserted the HTTPD/telnetd/SSH firewall-containment assertions with a line-index splice, avoiding broad text replacement. The current source has one copy of each downstream checker section and a complete TPROXY assertion.

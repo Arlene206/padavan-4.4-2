@@ -51,10 +51,33 @@ def main() -> None:
             "if (vpn_server_boot_start_allowed)" in wireguard_boot and
             "wireguard_start_status = stop_wireguard();" in wireguard_boot,
             "WireGuard is a WAN-reachable VPN listener and must share the verified firewall/WAN boot gate")
+    wireguard_boot_compact = "".join(wireguard_boot.split())
+    start_capture = (
+        "errno=0;wireguard_start_status=start_wireguard();"
+        "wireguard_start_errno=errno;"
+    )
+    stop_capture = (
+        "errno=0;wireguard_start_status=stop_wireguard();"
+        "wireguard_start_errno=errno;"
+    )
     require('"WireGuard boot startup failed (status=%d)"' in boot and
-            "start_status, wireguard_start_status" in boot and
-            "rc_first_service_start_status(" in boot,
-            "WireGuard boot failure must be logged and merged into the first-error status")
+            '"WireGuard containment after firewall/WAN rejection failed (status=%d)"' in boot and
+            "intwireguard_start_status,wireguard_start_errno;" in wireguard_boot_compact and
+            start_capture in wireguard_boot_compact and
+            stop_capture in wireguard_boot_compact and
+            "start_status=rc_service_start_status_with_errno("
+            "start_status,wireguard_start_status,wireguard_start_errno);" in wireguard_boot_compact and
+            "rc_first_service_start_status(start_status,wireguard_start_status)" not in wireguard_boot_compact,
+            "WireGuard boot and containment results must retain launcher errno in the first-error aggregate")
+    start_call_at = wireguard_boot_compact.index("wireguard_start_status=start_wireguard();")
+    start_errno_at = wireguard_boot_compact.index("wireguard_start_errno=errno;", start_call_at)
+    start_log_at = wireguard_boot_compact.index('"WireGuard boot startup failed (status=%d)"', start_errno_at)
+    stop_call_at = wireguard_boot_compact.index("wireguard_start_status=stop_wireguard();")
+    stop_errno_at = wireguard_boot_compact.index("wireguard_start_errno=errno;", stop_call_at)
+    stop_log_at = wireguard_boot_compact.index('"WireGuard containment after firewall/WAN rejection failed (status=%d)"', stop_errno_at)
+    require(start_call_at < start_errno_at < start_log_at and
+            stop_call_at < stop_errno_at < stop_log_at,
+            "WireGuard launcher errno must be captured before diagnostics can overwrite it")
     require('"WireGuard", "wireguard_enable", &wireguard_enable' in wrapper and
             "if (config_status != 0)" in wrapper and
             "if (wireguard_enable != 1)" in wrapper and
