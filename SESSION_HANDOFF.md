@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `a17cdcf65f05624db11a64930a6e1266c8cff29b`; fetch live `main` on takeover because this commit changes a CI source checker and handoff/log records only.
+- Active source/test baseline at this checkpoint: main SHA `431fd11fdeefd24d719bdb1e4b0041803bd9a3f7`; fetch live `main` on takeover because this commit changes a CI source checker and handoff/log records only.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,19 +51,18 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Main parent SHA `a17cdcf65f05624db11a64930a6e1266c8cff29b` includes the compacted WAN rollback token, the compacted VPN lease-clear diagnostic, and the valid Samba checker literal. On this exact SHA, WAN DHCP callback run `52025395788` PASS and VPN server lifecycle run `52025395725` PASS.
-2. Process inventory run `52025395801` on SHA `a17cdcf` passed the preceding 127 workflow steps, including scanner fault injection, procfs/PID identity, service lifecycle, startup/rollback, storage and daemon regressions. Step 128 `Verify shared-library and RC integration boundaries` failed before executing the checker because `scripts/check_process_lifecycle_integration.py:4304` had an unterminated Python string in the RStats lock-release diagnostic matcher. The checker compares a whitespace-compacted C function body, so the expected text must also be compacted. This commit fixes that exact matcher and closes its Python expression.
-3. Same SHA PASS: AI handoff `52025395761`, Service lifecycle ESRCH race `52025395830`, LLTD lifecycle `52025395769`, HTTPD `52025395872`, 802.1x `52025395751`, workflow-size guard `52025395736`, and MiniUPnP network/lease `52025395709`, options `52025395748`, UDP `52025395763`, NFQUEUE `52025395796`, select `52025395798`, and SSDP bounds `52025395754`.
-4. The prior checker correction at line 2561 (Samba matcher) is confirmed by the current Process run reaching step 128; that syntax error is resolved. The RStats matcher is the next Python parse error and is now fixed.
-5. XY-C1 run `52024680368` remains on ancestor SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging and RC helper include-scope steps 16 and 28 PASS; Build step 57 was still in progress at last poll, TRX step 58 and artifact step 59 pending. Do not infer L3 success for current main.
-6. This follow-up changes one CI checker plus handoff/log only. No production C changed. No local checkout or local tests were available; exact-head Process revalidation is pending. MIPS firmware L3 and router/hardware L4 remain unverified.
+1. Current parent main SHA `431fd11fdeefd24d719bdb1e4b0041803bd9a3f7` contains the corrected RStats lock diagnostic matcher, but its exact-head Process inventory run `52025807982` still failed at step 128 `Verify shared-library and RC integration boundaries`. The failure is a second malformed construct at `scripts/check_process_lifecycle_integration.py:4322-4323`: a stray quote at the end of `assert diagnostic in services_source` and an extra closing parenthesis after the `for diagnostic in (...):` loop. This commit removes both.
+2. Process run `52025807982` passed workflow steps 1–127, including procfs/PID identity, service lifecycle, startup/rollback, storage, BusyBox procps, firmware-update rollback and detached worker exec handshake. Step 128 failed before executing the remainder of the Python checker; steps 129 onward were skipped.
+3. On exact SHA `431fd11`, AI handoff documentation `52025807976`, 802.1x `52025808014`, HTTPD `52025808101`, LLTD lifecycle `52025807936`, MiniUPnP SSDP bounds `52025807963`, network/lease `52025808013`, select bounds `52025808077`, NFQUEUE `52025807986`, service ESRCH race `52025807973`, options `52025807993`, and UDP framing `52025807988` all PASS.
+4. XY-C1 firmware-validation run `52024680368` is on ancestor SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`. DUID staged-header gate (step 16), RC static-inline helper include-scope (step 28), Build (step 57), TRX verification (step 58), and artifact upload (step 59) all completed successfully. A compare from `2d27400` to `431fd11` shows no production firmware source changes; later commits in this chain are workflow/checker/handoff/log only. The production source content therefore has successful Build+TRX+artifact evidence, but exact full tree SHA `431fd11` did not run XY-C1.
+5. L4 router/hardware validation remains NOT VERIFIED. No local checkout/test execution is available; do not claim local tests.
 
 ## Verification boundary
 
-- Exact SHA `a17cdcf65f05624db11a64930a6e1266c8cff29b`: WAN DHCP callback `52025395788` PASS; VPN server lifecycle `52025395725` PASS; AI handoff `52025395761` PASS; Service lifecycle ESRCH race `52025395830` PASS; LLTD lifecycle `52025395769` PASS; HTTPD `52025395872` PASS; 802.1x `52025395751` PASS; workflow-size `52025395736` PASS; MiniUPnP network/lease `52025395709`, options `52025395748`, UDP `52025395763`, NFQUEUE `52025395796`, select `52025395798`, and SSDP bounds `52025395754` PASS.
-- Same SHA Process inventory `52025395801` FAIL only at step 128 because of the unterminated Python RStats matcher in `check_process_lifecycle_integration.py:4304`; all preceding workflow steps 1–127 passed. This commit repairs the checker; its new exact-head run is pending.
-- XY-C1 run `52024680368` is on ancestor SHA `2d27400`; staged-header and helper include-scope checks PASS, Build still IN_PROGRESS at last poll, TRX/artifact pending. No current-tip Build/TRX/artifact success is claimed.
-- This commit contains no production C change. Local tests NOT RUN. Current-main firmware L3 and router hardware L4 NOT VERIFIED.
+- Exact parent SHA `431fd11fdeefd24d719bdb1e4b0041803bd9a3f7`: Process inventory run `52025807982` FAILED at step 128 due to the malformed Python loop tail described above; workflow steps 1–127 passed. This commit repairs that syntax. New exact-head Process run PENDING.
+- Same SHA PASS: AI handoff `52025807976`, 802.1x `52025808014`, HTTPD `52025808101`, LLTD `52025807936`, MiniUPnP SSDP `52025807963`, network/lease `52025808013`, select `52025808077`, NFQUEUE `52025807986`, service ESRCH race `52025807973`, options `52025807993`, and UDP framing `52025807988`.
+- Ancestor XY-C1 run `52024680368` on source-equivalent SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging, RC helper include-scope, Build, TRX verification and artifact upload all PASS. No production firmware source changed through `431fd11`, but exact full tree SHA `431fd11` has no XY-C1 run.
+- This commit changes only the Process source checker and handoff/log records. Local tests NOT RUN. Source-equivalent firmware L3 evidence exists as qualified above; L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -74,10 +73,9 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 ## Exact first action for the next GPT
 
 Fetch live `main`, then inspect push Actions whose `head_sha` exactly equals it:
-- Process inventory: confirm the corrected RStats matcher parses and the full `Verify shared-library and RC integration boundaries` step completes. Inspect any next source-contract failure from the full log rather than relaxing the assertion.
-- Reconfirm WAN callback, VPN server, AI handoff, LLTD, ESRCH race and the other exact-head checks if any workflow was rerun or superseded.
-- Follow XY-C1 run `52024680368` to its Build/TRX/artifact conclusion, but require a same-production-source exact-SHA Build + TRX + artifact before marking L3 verified.
-- Once current red gates pass, continue with the next distinct caller-backed P1 RC/PID1 startup-result or service-lifecycle issue from `REFACTOR_ROADMAP.md`; avoid reopening already closed WAN IPv6/native-route, selector/sysctl, DHCPv6 IA and WDS/APCLI slices without new evidence.
+- Process inventory: confirm the RStats diagnostic loop now parses and step 128 completes; inspect the next full-log failure if any, and reach all later steps 129–152.
+- Once Process passes, resume the next distinct caller-backed P1 startup-result propagation defect from `REFACTOR_ROADMAP.md`. The PID-file ENOENT refresh appears implemented in `process_pidfile_read_identity()`; do not duplicate it without a failing regression or an uncovered race.
+- Treat XY-C1 L3 as source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`, not an exact full-tree `431fd11` Build. L4 remains open until router hardware is tested.
 
 ## Standing rules
 

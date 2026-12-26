@@ -4319,8 +4319,7 @@ for diagnostic in (
     "LLTD startup refused: cannot acquire lifecycle lock (errno=%d)",
     "logger startup refused: cannot acquire lifecycle lock (errno=%d)",
 ):
-    assert diagnostic in services_source'
-)
+    assert diagnostic in services_source
 rstats_release_restore = rstats_lock_finish_compact.index(
     "rc_service_lifecycle_restore_errno(release_errno);"
 )

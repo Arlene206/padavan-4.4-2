@@ -1,3 +1,13 @@
+## 2026-12-27 — Repair the Process integration checker's RStats loop tail
+
+- Exact parent SHA `431fd11fdeefd24d719bdb1e4b0041803bd9a3f7`: Process inventory run `52025807982` passed steps 1–127, then Python parsing failed at checker lines 4322–4323. The diagnostic loop's body ended with an unterminated quote and an orphaned closing parenthesis followed the already-closed `for ...:` loop.
+- Removed both malformed tokens while preserving the per-diagnostic assertion. This follows the prior RStats literal correction; step 128 had advanced past the previous syntax failure and encountered this next malformed tail.
+- Exact-head SHA `431fd11` PASS: AI handoff `52025807976`, 802.1x `52025808014`, HTTPD `52025808101`, LLTD `52025807936`, MiniUPnP SSDP `52025807963`, network/lease `52025808013`, select `52025808077`, NFQUEUE `52025807986`, service ESRCH race `52025807973`, options `52025807993`, and UDP framing `52025807988`.
+- XY-C1 ancestor run `52024680368` on `2d27400`: DUID staging, RC helper include-scope, Build, TRX and artifact upload all PASS. The later chain through `431fd11` has no production firmware source changes; exact full-tree `431fd11` did not run XY-C1. L4 remains NOT VERIFIED.
+- Checker/handoff/log-only. No production C change and no local tests run. Revalidate Process on the new exact SHA. THIS COMMIT.
+
+---
+
 ## 2026-12-27 — Fix the next Process lifecycle checker parse failure
 
 - Exact parent SHA `a17cdcf65f05624db11a64930a6e1266c8cff29b`: WAN DHCP callback `52025395788` PASS, VPN server lifecycle `52025395725` PASS, AI handoff `52025395761` PASS, Service lifecycle ESRCH race `52025395830` PASS, LLTD lifecycle `52025395769` PASS, HTTPD `52025395872` PASS, 802.1x `52025395751` PASS, workflow-size `52025395736` PASS and the listed MiniUPnP regressions PASS.
