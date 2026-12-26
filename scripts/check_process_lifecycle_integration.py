@@ -3688,10 +3688,28 @@ assert '"adsc_enable"' not in infosvr_start
 infosvr_launch = infosvr_start.index('start_status = eval("/usr/sbin/infosvr", IFNAME_BR);')
 infosvr_failure = infosvr_start.index("if (start_status != 0)", infosvr_launch)
 infosvr_failure_branch = infosvr_start[infosvr_failure:].split("\n\t}", 1)[0]
-assert "errno = EIO;" in infosvr_failure_branch
-assert "start_errno = errno;" in infosvr_failure_branch
-assert 'optional_daemon_rollback_failed_start("infosvr", -1, start_errno)' in infosvr_failure_branch
+infosvr_errno_capture = infosvr_failure_branch.index(
+    "start_errno = start_status > 0 ? EIO : rc_service_start_failure_errno(start_status, errno);"
+)
+infosvr_failure_log = infosvr_failure_branch.index("logmessage(")
+infosvr_failure_rollback = infosvr_failure_branch.index(
+    'optional_daemon_rollback_failed_start("infosvr", -1, start_errno)'
+)
+assert infosvr_errno_capture < infosvr_failure_log < infosvr_failure_rollback
 assert "return start_status;" not in infosvr_failure_branch
+
+crond_start = c_function_body(services_source, "start_crond_enabled_unlocked(int timezone_prepared)")
+crond_launch = crond_start.index("launch_status = _eval(crond_argv, NULL, 0, NULL);")
+crond_failure = crond_start.index("if (launch_status != 0)", crond_launch)
+crond_failure_branch = crond_start[crond_failure:].split("\n\t}", 1)[0]
+crond_errno_capture = crond_failure_branch.index(
+    "launch_errno = rc_service_start_failure_errno(launch_status, errno);"
+)
+crond_failure_log = crond_failure_branch.index('logmessage(LOGNAME, "crond launcher failed: %d", launch_status);')
+crond_failure_rollback = crond_failure_branch.index(
+    'optional_daemon_rollback_failed_start("crond", -1, launch_errno)'
+)
+assert crond_errno_capture < crond_failure_log < crond_failure_rollback
 
 infosvr_restart = c_function_body(services_source, "restart_infosvr_unlocked(void)")
 infosvr_restart_compact = "".join(infosvr_restart.split())

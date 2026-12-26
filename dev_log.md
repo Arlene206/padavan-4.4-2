@@ -1,3 +1,9 @@
+## 2026-12-26 — Capture Crond and infosvr launcher errno before diagnostics
+
+- A focused review of daemon launcher error paths found the same ordering defect in two boot-critical starts. Crond called `logmessage()` before saving `errno` from `_eval()`; infosvr also logged first, then read errno for a negative launcher result. The subsequent rollback wrapper therefore received a potentially overwritten error.
+- Both paths now snapshot/normalize the launch error before logging, then pass that saved value to `optional_daemon_rollback_failed_start()`. Infosvr retains its prior rule that positive launcher statuses map to `EIO`; negative statuses preserve their actual errno, falling back to `EIO`.
+- Extended the Process lifecycle source integration checker with explicit capture → diagnostic → rollback ordering for both launchers. Existing GNU89 service-status tests cover the normalization helper. Parent: `e7b29841f14c57a7107644e6263540c299094d9d`; validate exact-SHA Process, Crond, infosvr and firmware Actions before claiming completion.
+
 ## 2026-12-26 — Preserve SkipDBv2 process-inventory errno in PID 1 boot status
 
 - `start_skipdbv2()` propagates an unknown optional-daemon process inventory as legacy `-1` with the concrete failure in `errno`. Its `APP_SKIPDBV2` boot caller previously logged that negative status and passed it to `rc_first_service_start_status()`, discarding the actionable errno.

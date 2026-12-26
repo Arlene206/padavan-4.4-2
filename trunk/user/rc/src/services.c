@@ -765,11 +765,10 @@ start_infosvr_enabled_unlocked(void)
 	errno = 0;
 	start_status = eval("/usr/sbin/infosvr", IFNAME_BR);
 	if (start_status != 0) {
+		start_errno = start_status > 0 ? EIO :
+			rc_service_start_failure_errno(start_status, errno);
 		logmessage("infosvr", "infosvr launch failed (status=%d)",
 			   start_status);
-		if (start_status > 0)
-			errno = EIO;
-		start_errno = errno;
 		return optional_daemon_rollback_failed_start("infosvr", -1, start_errno);
 	}
 
@@ -1052,8 +1051,8 @@ start_crond_enabled_unlocked(int timezone_prepared)
 	errno = 0;
 	launch_status = _eval(crond_argv, NULL, 0, NULL);
 	if (launch_status != 0) {
+		launch_errno = rc_service_start_failure_errno(launch_status, errno);
 		logmessage(LOGNAME, "crond launcher failed: %d", launch_status);
-		launch_errno = errno;
 		return optional_daemon_rollback_failed_start("crond", -1, launch_errno);
 	}
 
