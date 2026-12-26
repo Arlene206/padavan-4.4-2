@@ -3563,7 +3563,7 @@ start_inspect = rwfs_optware_start.index("check_if_dir_exist_status(")
 start_error = rwfs_optware_start.index("if (mountpoint_check_status != 0)", start_inspect)
 start_return = rwfs_optware_start.index("return mountpoint_check_status;", start_error)
 start_mtd = rwfs_optware_start.index("mtd_rwfs = mtd_dev_idx", start_return)
-start_worker = rwfs_optware_start.index("rwfs_optware_start_worker()", start_mtd)
+start_worker = rwfs_optware_start.index("rwfs_optware_start_worker(0)", start_mtd)
 require(rwfs_optware_start.index("if (!rwfs_mount_ready || rwfs_optware_start_pending ||") < start_inspect and
         start_inspect < start_error < start_return < start_mtd < start_worker and
         "!check_if_dir_exist(MP_MTD_RWFS)" not in rwfs_optware_start and
@@ -3574,7 +3574,7 @@ require(rwfs_optware_start.index("if (!rwfs_mount_ready || rwfs_optware_start_pe
 # PID 1 may reap the worker via its generic SIGCHLD handler while daemonized
 # hooks still run. The PGID must survive result consumption and failed retries.
 rwfs_optware_result_read = body(common_ex_source, "rwfs_optware_start_result_read(void)")
-rwfs_optware_worker_start = body(common_ex_source, "rwfs_optware_start_worker(void)")
+rwfs_optware_worker_start = body(common_ex_source, "rwfs_optware_start_worker(int revoke_mode)")
 rwfs_optware_retry = body(common_ex_source, "retry_rwfs_optware(void)")
 rwfs_optware_stop = body(common_ex_source, "stop_rwfs_optware(void)")
 require("rwfs_optware_worker_pid = -1;" not in rwfs_optware_result_read and
@@ -3619,7 +3619,7 @@ require("rwfs_optware_result_fd >= 0 || rwfs_optware_control_fd >= 0" in rwfs_op
         "rwfs_optware_worker_pid > 0" in rwfs_optware_start,
         "a new Optware worker must not overwrite an unretired process-group identity")
 retry_stop = rwfs_optware_retry.index("stop_status = stop_rwfs_optware();")
-retry_relaunch = rwfs_optware_retry.index("rwfs_optware_start_worker()", retry_stop)
+retry_relaunch = rwfs_optware_retry.index("rwfs_optware_start_worker(0)", retry_stop)
 require("rwfs_optware_start_pending = 1;" in rwfs_optware_retry[retry_stop:retry_relaunch] and
         "if (stop_status != 0)" in rwfs_optware_retry[retry_stop:retry_relaunch] and
         retry_stop < retry_relaunch,
