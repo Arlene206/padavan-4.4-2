@@ -5042,7 +5042,7 @@ start_firewall_ex_locked(void)
 #if defined (APP_XUPNPD)
 	int is_xupnpd_disabled = 0;
 #endif
-	int hook_error, forward_status, rp_filter_write_status;
+	int hook_error, hook_stage_status, forward_status, rp_filter_write_status;
 	int rp_filter_write_errno, rp_filter_restore_status;
 	int rp_filter_snapshot_valid = 0, rp_filter_write_attempted = 0;
 	int rp_filter_operation_failed = 0, rp_filter_rollback_failed = 0;
@@ -5478,9 +5478,17 @@ firewall_restore_complete:
 						       shadowsocks_staged, errno);
 			status = rc_first_service_start_status(status, hook_error);
 		}
-	} else if (errno != ENOENT) {
-		hook_error = firewall_log_hook_stage_failure("Shadowsocks firewall hook", errno);
-		status = rc_first_service_start_status(status, hook_error);
+	} else {
+		hook_stage_status = errno ? errno : EIO;
+		if (hook_stage_status != ENOENT) {
+			hook_error = firewall_log_hook_stage_failure("Shadowsocks firewall hook", hook_stage_status);
+			status = rc_first_service_start_status(status, hook_error);
+		}
+		if (shadowsocks_staged[0] && firewall_hook_file_remove(shadowsocks_staged) != 0) {
+			hook_error = firewall_log_hook_cleanup_failure(
+				"Shadowsocks firewall hook", shadowsocks_staged, errno);
+			status = rc_first_service_start_status(status, hook_error);
+		}
 	}
 #endif
 #if defined (APP_ADBYBY)
@@ -5538,9 +5546,17 @@ firewall_restore_complete:
 						       int_iptables_staged, errno);
 			status = rc_first_service_start_status(status, hook_error);
 		}
-	} else if (errno != ENOENT) {
-		hook_error = firewall_log_hook_stage_failure("Persistent post-firewall hook", errno);
-		status = rc_first_service_start_status(status, hook_error);
+	} else {
+		hook_stage_status = errno ? errno : EIO;
+		if (hook_stage_status != ENOENT) {
+			hook_error = firewall_log_hook_stage_failure("Persistent post-firewall hook", hook_stage_status);
+			status = rc_first_service_start_status(status, hook_error);
+		}
+		if (int_iptables_staged[0] && firewall_hook_file_remove(int_iptables_staged) != 0) {
+			hook_error = firewall_log_hook_cleanup_failure(
+				"Persistent post-firewall hook", int_iptables_staged, errno);
+			status = rc_first_service_start_status(status, hook_error);
+		}
 	}
 
 	/* /opt is externally managed storage; apply the same root-hook trust gate. */
@@ -5554,9 +5570,17 @@ firewall_restore_complete:
 						       opt_iptables_staged, errno);
 			status = rc_first_service_start_status(status, hook_error);
 		}
-	} else if (errno != ENOENT) {
-		hook_error = firewall_log_hook_stage_failure("Optware iptables update hook", errno);
-		status = rc_first_service_start_status(status, hook_error);
+	} else {
+		hook_stage_status = errno ? errno : EIO;
+		if (hook_stage_status != ENOENT) {
+			hook_error = firewall_log_hook_stage_failure("Optware iptables update hook", hook_stage_status);
+			status = rc_first_service_start_status(status, hook_error);
+		}
+		if (opt_iptables_staged[0] && firewall_hook_file_remove(opt_iptables_staged) != 0) {
+			hook_error = firewall_log_hook_cleanup_failure(
+				"Optware iptables update hook", opt_iptables_staged, errno);
+			status = rc_first_service_start_status(status, hook_error);
+		}
 	}
 	} else {
 		logmessage(LOGNAME, "Skipping extension firewall hooks after built-in table restore failure");

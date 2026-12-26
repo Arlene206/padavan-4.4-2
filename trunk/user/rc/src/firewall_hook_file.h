@@ -161,10 +161,14 @@ fail:
         close(source_fd);
     if (staged_fd >= 0)
         close(staged_fd);
-    if (created)
-        (void)firewall_hook_file_remove_with(
-            template_path, FIREWALL_HOOK_FILE_UNLINK);
-    staged_path[0] = '\0';
+    if (created &&
+        firewall_hook_file_remove_with(
+            template_path, FIREWALL_HOOK_FILE_UNLINK) != 0) {
+        /* Keep ownership visible so the caller can make a second cleanup attempt. */
+        memcpy(staged_path, template_path, strlen(template_path) + 1);
+    } else {
+        staged_path[0] = '\0';
+    }
     errno = saved_errno;
     return -1;
 }

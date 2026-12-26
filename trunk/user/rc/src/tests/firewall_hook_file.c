@@ -162,6 +162,17 @@ test_bounded_io_retries(const char *src, const char *dir,
  assert(errno == EIO);
  assert(staged[0] == '\0' && unlink_calls == 3);
  assert(test_directory_entry_count(dir) == 0);
+
+ read_fail_errno = EIO;
+ fail_unlink_count = 1;
+ unlink_calls = 0;
+ errno = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-retained-",staged,staged_size) == -1);
+ assert(errno == EIO);
+ assert(staged[0] != '\0' && access(staged,F_OK) == 0);
+ assert(unlink_calls == 1);
+ assert(firewall_hook_file_remove(staged) == 0);
+ assert(staged[0] == '\0' && test_directory_entry_count(dir) == 0);
  read_eintr_remaining = 0;
  write_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
  read_eintr_seen = write_eintr_seen = 0;

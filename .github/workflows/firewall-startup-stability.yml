@@ -1707,12 +1707,17 @@ jobs:
 
           remove = body(policy, "static int\nfirewall_hook_file_remove_with(")
           stage = body(policy, "firewall_hook_file_stage(")
+          source = Path("trunk/user/rc/src/firewall_ex.c").read_text()
           assert "rc_io_retry_on_eintr(saved_errno, &interruptions)" in remove
           assert "FIREWALL_HOOK_FILE_UNLINK" in stage
           assert "firewall_hook_file_remove_with(" in stage
+          assert "memcpy(staged_path, template_path, strlen(template_path) + 1)" in stage
           assert "unlink(template_path)" not in stage
           assert "RC_IO_MAX_EINTR_RETRIES + 1U" in tests
           assert "read_fail_errno = EIO" in tests
+          assert "fail_unlink_count = 1" in tests
+          for path in ("shadowsocks_staged", "int_iptables_staged", "opt_iptables_staged"):
+              assert "if (%s[0] && firewall_hook_file_remove(%s) != 0)" % (path, path) in source
           print("Firewall hook cleanup bounded EINTR retry contract: PASS")
           PY
 
