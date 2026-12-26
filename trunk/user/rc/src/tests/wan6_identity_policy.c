@@ -7,6 +7,7 @@
 
 struct fake_identity_backend {
 	int set_status[4];
+	int set_errno[4];
 	int set_calls;
 	int stop_status;
 	int stop_calls;
@@ -26,6 +27,8 @@ fake_set_value(void *opaque, int unit, const char *param_name,
 	fake->unit[call] = unit;
 	snprintf(fake->names[call], sizeof(fake->names[call]), "%s", param_name);
 	snprintf(fake->values[call], sizeof(fake->values[call]), "%s", value);
+	if (fake->set_errno[call] > 0)
+		errno = fake->set_errno[call];
 	return fake->set_status[call];
 }
 
@@ -558,6 +561,54 @@ test_metadata_clear_attempts_both_fields_and_preserves_first_error(void)
 	assert(strcmp(fake.values[0], "") == 0);
 	assert(strcmp(fake.names[1], "ifname6") == 0);
 	assert(strcmp(fake.values[1], "") == 0);
+}
+
+static void
+test_metadata_clear_preserves_first_negative_errno_across_second_clear(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.set_status[0] = -1;
+	fake.set_errno[0] = EACCES;
+	fake.set_status[1] = 0;
+	fake.set_errno[1] = ENOSPC;
+	errno = ERANGE;
+
+	assert(wan6_clear_runtime_metadata(fake_set_value, &fake, 3, 1) == -1);
+	assert(errno == EACCES);
+	assert(fake.set_calls == 2);
+}
+
+static void
+test_metadata_clear_positive_first_status_wins_over_later_failure(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.set_status[0] = EBUSY;
+	fake.set_errno[0] = ERANGE;
+	fake.set_status[1] = -1;
+	fake.set_errno[1] = ENOSPC;
+
+	assert(wan6_clear_runtime_metadata(fake_set_value, &fake, 3, 1) == EBUSY);
+	assert(errno == EBUSY);
+	assert(fake.set_calls == 2);
+}
+
+static void
+test_metadata_clear_second_failure_errno_is_returned_when_first_succeeds(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.set_errno[0] = ERANGE;
+	fake.set_status[1] = -1;
+	fake.set_errno[1] = ENOSPC;
+
+	assert(wan6_clear_runtime_metadata(fake_set_value, &fake, 3, 1) == -1);
+	assert(errno == ENOSPC);
+	assert(fake.set_calls == 2);
 }
 
 static void
@@ -1233,6 +1284,9 @@ main(void)
 	test_startup_failure_clears_only_an_uncommitted_identity_after_full_rollback();
 	test_startup_failure_identity_reconciliation_rejects_invalid_flags();
 	test_metadata_clear_attempts_both_fields_and_preserves_first_error();
+	test_metadata_clear_preserves_first_negative_errno_across_second_clear();
+	test_metadata_clear_positive_first_status_wins_over_later_failure();
+	test_metadata_clear_second_failure_errno_is_returned_when_first_succeeds();
 	test_metadata_clear_can_preserve_dns_when_requested();
 	test_metadata_clear_rejects_invalid_arguments_before_side_effects();
 	test_sit_lan_addr6_failure_restores_previous_address();

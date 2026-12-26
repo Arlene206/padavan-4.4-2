@@ -1,3 +1,11 @@
+## 2026-12-26 — Preserve first errno in IPv6 runtime metadata cleanup
+
+- `wan6_clear_runtime_metadata()` attempted both independent NVRAM clears and correctly returned the first nonzero status, but the second callback could overwrite errno from the first negative failure.
+- The helper now clears stale errno before each callback, snapshots the errno associated with the first failure, still attempts the independent second clear, and restores the first failure errno with unchanged first-status return semantics.
+- Added three regression cases for negative-first/second-success-with-different-errno, positive-first/later-negative, and first-success/second-negative behavior.
+- Extended `check_wan6_sit_identity_rollback.py` to enforce capture-before-second-clear and final restore. The existing native-route rollback workflow compiles/runs `wan6_identity_policy.c` and runs this checker under its normal CI job.
+- No local C/Python tests, firmware build or router test was run; exact-SHA Actions remain the verification gate.
+
 ## 2026-12-26 — Preserve SIT presence-probe errno
 
 - `stop_sit_tunnel()` translated a failed SIT interface-presence probe to `-1`, but its diagnostic could overwrite the positive probe errno or the underlying errno from a negative probe result.

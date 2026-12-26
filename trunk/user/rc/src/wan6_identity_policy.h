@@ -116,19 +116,29 @@ wan6_clear_runtime_metadata(wan6_identity_set_value_fn set_value,
 			    void *context, int unit, int clear_dns)
 {
 	int status = 0;
-	int operation_status;
+	int operation_status, first_errno = 0;
 
 	if (!set_value || unit < 0)
 		return EINVAL;
 
 	if (clear_dns) {
+		errno = 0;
 		operation_status = set_value(context, unit, "dns6", "");
-		if (status == 0)
+		if (operation_status != 0) {
 			status = operation_status;
+			first_errno = operation_status > 0 ? operation_status :
+				(errno > 0 ? errno : EIO);
+		}
 	}
+	errno = 0;
 	operation_status = set_value(context, unit, "ifname6", "");
-	if (status == 0)
+	if (status == 0 && operation_status != 0) {
 		status = operation_status;
+		first_errno = operation_status > 0 ? operation_status :
+			(errno > 0 ? errno : EIO);
+	}
+	if (status != 0)
+		errno = first_errno > 0 ? first_errno : EIO;
 
 	return status;
 }

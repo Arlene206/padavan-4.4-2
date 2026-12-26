@@ -249,3 +249,46 @@ stop_log = stop_sit_compact.index(
 stop_restore = stop_sit_compact.index("errno=failure_errno;", stop_log)
 stop_return = stop_sit_compact.index("return-1;", stop_restore)
 assert stop_probe < stop_failure < stop_capture < stop_log < stop_restore < stop_return
+
+
+# Runtime metadata cleanup preserves the errno paired with its first nonzero
+# status even though it always attempts the independent interface-name clear.
+metadata_clear = function_body(POLICY, "wan6_clear_runtime_metadata(")
+metadata_compact = "".join(metadata_clear.split())
+metadata_dns = metadata_compact.index(
+    'errno=0;operation_status=set_value(context,unit,"dns6","");'
+)
+metadata_dns_failure = metadata_compact.index("if(operation_status!=0){", metadata_dns)
+metadata_dns_capture = metadata_compact.index(
+    "first_errno=operation_status>0?operation_status:(errno>0?errno:EIO);",
+    metadata_dns_failure,
+)
+metadata_ifname = metadata_compact.index(
+    'errno=0;operation_status=set_value(context,unit,"ifname6","");',
+    metadata_dns_capture,
+)
+metadata_ifname_first = metadata_compact.index(
+    "if(status==0&&operation_status!=0){", metadata_ifname
+)
+metadata_ifname_capture = metadata_compact.index(
+    "first_errno=operation_status>0?operation_status:(errno>0?errno:EIO);",
+    metadata_ifname_first,
+)
+metadata_restore = metadata_compact.index(
+    "errno=first_errno>0?first_errno:EIO;", metadata_ifname_capture
+)
+metadata_return = metadata_compact.index("returnstatus;", metadata_restore)
+assert (
+    metadata_dns < metadata_dns_failure < metadata_dns_capture
+    < metadata_ifname < metadata_ifname_first < metadata_ifname_capture
+    < metadata_restore < metadata_return
+)
+assert "int set_errno[4];" in TEST
+assert "fake->set_errno[call] > 0" in TEST
+for regression in (
+    "test_metadata_clear_preserves_first_negative_errno_across_second_clear",
+    "test_metadata_clear_positive_first_status_wins_over_later_failure",
+    "test_metadata_clear_second_failure_errno_is_returned_when_first_succeeds",
+):
+    assert regression in TEST
+    assert regression + "();" in function_body(TEST, "int\nmain(void)")
