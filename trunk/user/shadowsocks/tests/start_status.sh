@@ -201,6 +201,8 @@ reset() {
 	unset MOCK_PDNSD_ENABLE MOCK_TUNNEL_FORWARD
 	unset FAIL_SOCKS5_PORT_READ FAIL_IPV4_CHECK FAIL_IPV4_DELETE
 	unset FAIL_IPV6_CHECK FAIL_IPV6_DELETE FAIL_CLEAR_IPTABLE
+	unset FAIL_CDN_REMOVE FAIL_RULES_CLEANUP FAIL_CGROUPS_CLEANUP
+	unset FAIL_DNSMASQ_CLEANUP FAIL_DHCP_RESTART
 }
 expect_ressp_status() {
 	expected=$1
@@ -219,6 +221,12 @@ expect_clear_iptable_status() {
 	expected=$1
 	label=$2
 	if clear_iptable; then actual=0; else actual=$?; fi
+	[ "$actual" -eq "$expected" ] || fail "$label returned $actual, expected $expected"
+}
+expect_ssp_close_status() {
+	expected=$1
+	label=$2
+	if ssp_close; then actual=0; else actual=$?; fi
 	[ "$actual" -eq "$expected" ] || fail "$label returned $actual, expected $expected"
 }
 
@@ -276,6 +284,56 @@ expect_clear_iptable_status 1 "bounded duplicate cleanup"
 [ "$MOCK_IPV4_RULES" -eq 1 ] || fail "duplicate cleanup exceeded its 32-attempt bound"
 
 echo "Shadowsocks INPUT rule cleanup regression: PASS"
+
+# Failed temporary CDN cleanup must remain visible while independent shutdown
+# stages still run; later errors must not replace the first cleanup failure.
+record() { printf '%s\n' "$*" >> "$CALL_LOG"; }
+kill_process() { record kill_process; return 0; }
+rm() {
+	if [ "$#" -eq 2 ] && [ "$1" = "-rf" ] && [ "$2" = "/tmp/cdn" ]; then
+		record rm_cdn
+		return "${FAIL_CDN_REMOVE:-0}"
+	fi
+	command rm "$@"
+}
+ss_test_rules() {
+	record "ss_rules:$*"
+	return "${FAIL_RULES_CLEANUP:-0}"
+}
+cgroups_cleanup() {
+	record cgroups_cleanup
+	return "${FAIL_CGROUPS_CLEANUP:-0}"
+}
+ss_dnsmasq_remove_exact_directive() {
+	record "dnsmasq_remove:$2"
+	return "${FAIL_DNSMASQ_CLEANUP:-0}"
+}
+ss_restart_dhcpd() {
+	record restart_dhcpd
+	return "${FAIL_DHCP_RESTART:-0}"
+}
+
+reset
+SS_RULES=ss_test_rules
+FAIL_CDN_REMOVE=75
+FAIL_RULES_CLEANUP=76
+FAIL_CGROUPS_CLEANUP=77
+FAIL_DNSMASQ_CLEANUP=78
+FAIL_IPV4_CHECK=79
+FAIL_DHCP_RESTART=80
+MOCK_IPV4_RULES=1
+expect_ssp_close_status 75 "temporary CDN cleanup failure remains first"
+called kill_process
+called rm_cdn
+called ss_rules:-f
+called cgroups_cleanup
+called "dnsmasq_remove:no-resolv"
+called "iptables:ipv4:-C:1080"
+called restart_dhcpd
+grep -Fq 'Temporary CDN directory cleanup failed (status=75)' "$LOG_FILE" ||
+	fail "temporary CDN cleanup failure was not logged"
+echo "Shadowsocks shutdown preserves temporary CDN cleanup errors: PASS"
+
 
 expect_dns_proxy_restart_status() {
 	expected=$1

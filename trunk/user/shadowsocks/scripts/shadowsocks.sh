@@ -1360,7 +1360,13 @@ ssp_close() {
 		log "Proxy process stop incomplete (status=$command_status); preserving Shadowsocks firewall and cgroup state"
 		return "$command_status"
 	fi
-	rm -rf /tmp/cdn
+	if rm -rf /tmp/cdn; then
+		:
+	else
+		command_status=$?
+		close_status=$command_status
+		log "Temporary CDN directory cleanup failed (status=$command_status)"
+	fi
 	if "$SS_RULES" -f; then
 		:
 	else

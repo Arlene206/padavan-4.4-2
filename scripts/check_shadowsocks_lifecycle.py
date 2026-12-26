@@ -123,6 +123,19 @@ require('if kill_process; then' in close and
         'return "$command_status"' in close and
         'Proxy process stop incomplete (status=$command_status)' in close,
         "shutdown must preserve and log the process stop status while keeping shared state intact")
+cdn_cleanup_start = close.index("if rm -rf /tmp/cdn; then")
+cdn_cleanup_failure = close.index("close_status=command_status", cdn_cleanup_start)
+cdn_cleanup_log = close.index(
+    'Temporary CDN directory cleanup failed (status=$command_status)',
+    cdn_cleanup_start,
+)
+firewall_cleanup_start = close.index('if "$SS_RULES" -f; then')
+require(cdn_cleanup_start < cdn_cleanup_failure < cdn_cleanup_log < firewall_cleanup_start,
+        "temporary CDN removal must preserve its failure before continuing later shutdown stages")
+require("Shadowsocks shutdown preserves temporary CDN cleanup errors: PASS" in start_status_test and
+        "FAIL_CDN_REMOVE=75" in start_status_test and
+        'called restart_dhcpd' in start_status_test,
+        "shutdown regression must inject CDN removal failure and prove later independent stages still run")
 
 clear_iptable_fn = shell_function(script, "clear_iptable")
 remove_input_rules = shell_function(script, "ss_remove_socks5_input_rules")
