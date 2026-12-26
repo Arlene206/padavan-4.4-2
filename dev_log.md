@@ -1,3 +1,9 @@
+## 2026-12-26 — Synchronize VPN and LAN boot source contracts with errno-aware aggregation
+
+- Exact `a4808ada` Actions found two stale source assertions after earlier boot-start errno fixes. VPN lifecycle #51995530835 failed because its checker still expected the old inline `int vpn_start_status = ...` declaration; LAN bridge #51995530456 still expected networkmap's old direct `rc_first_service_start_status` call.
+- Updated both semantic checkers to validate the current compact call-site contracts: clear/capture errno, preserve existing failure diagnostics, and merge via `rc_service_start_status_with_errno()` without the old lossy aggregation. The corresponding workflows already watch these scripts for push and pull_request.
+- These are checker-only corrections. At discovery, all compiled/runtime policy steps in both jobs passed; only the final source-contract assertion failed. The next descendant exact-SHA Actions must be checked before closing either regression.
+
 ## 2026-12-26 — Preserve watchdog startup errno through diagnostics and PID 1 aggregation
 
 - `start_watchdog()` returns legacy `-1` for existing-daemon inventory/readiness failures. Several branches set `errno` before `logmessage()`, allowing diagnostics to overwrite the cause before PID 1 received it. The boot caller also aggregated the negative result without its saved errno.

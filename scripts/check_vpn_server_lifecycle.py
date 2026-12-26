@@ -185,10 +185,12 @@ rc=read("trunk/user/rc/src/rc.c")
 services=read("trunk/user/rc/src/services.c")
 services_ex=read("trunk/user/rc/src/services_ex.c")
 boot_services=body(services,"int\nstart_services_once(int is_ap_mode, int *fatal_rollback_status)")
-require("int vpn_start_status = start_vpn_server();" in boot_services and
-        "if (vpn_start_status != 0)" in boot_services and
-        'logmessage(LOGNAME, "VPN server boot startup failed (status=%d)",' in boot_services,
-        "boot must log VPN server startup failures instead of discarding the status")
+boot_services_compact = "".join(boot_services.split())
+require("errno=0;vpn_start_status=start_vpn_server();vpn_start_errno=errno;" in boot_services_compact and
+        "if(vpn_start_status!=0)logmessage(LOGNAME,\"VPN server boot startup failed (status=%d)\",vpn_start_status);" in boot_services_compact and
+        "start_status=rc_service_start_status_with_errno(start_status,vpn_start_status,vpn_start_errno);" in boot_services_compact and
+        "rc_first_service_start_status(start_status,vpn_start_status)" not in boot_services_compact,
+        "boot must log VPN startup failures and preserve captured errno in first-error aggregation")
 net_ppp=read("trunk/user/rc/src/net_ppp.c")
 xl2tpd_control_fifo=read("trunk/user/rc/src/vpn_client_control_fifo.h")
 xl2tpd_control_policy=read("trunk/user/rc/src/xl2tpd_control_policy.h")

@@ -144,7 +144,12 @@ for service_call in ("start_infosvr()", "start_lltd()"):
         service_call + ");}"
     )
     assert guarded_call in boot_start_compact, service_call
-assert "if(lan_bound_services_start_allowed){networkmap_start_status=start_networkmap(1);" in boot_start_compact
+assert ("if(lan_bound_services_start_allowed){errno=0;"
+        "networkmap_start_status=start_networkmap(1);networkmap_start_errno=errno;"
+        "if(networkmap_start_status!=0)" in boot_start_compact)
+assert ("start_status=rc_service_start_status_with_errno("
+        "start_status,networkmap_start_status,networkmap_start_errno);" in boot_start_compact)
+assert "rc_first_service_start_status(start_status,networkmap_start_status)" not in boot_start_compact
 
 # Public lifecycle entrypoints are also used by firmware-update restoration
 # and notification recovery, so each daemon launcher enforces this gate.
