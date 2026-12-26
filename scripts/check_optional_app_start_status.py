@@ -585,8 +585,16 @@ def check_rc_optional_daemon_enable_reads():
     compact_rstats_restart = "".join(rstats_restart.split())
     assert compact_rstats_restart.index('service_nvram_match_status("rstats_enable","1",0,&enabled);') < compact_rstats_restart.index("stop_rstats_unlocked()")
     assert compact_rstats_restart.index("if(config_status!=0)returnconfig_status;") < compact_rstats_restart.index("stop_rstats_unlocked()")
-    assert "if(!enabled)return0;" in compact_rstats_restart
-    assert "returnstart_rstats_enabled_unlocked();" in compact_rstats_restart
+    stop_call = compact_rstats_restart.index("stop_rstats_unlocked()")
+    inventory = compact_rstats_restart.index('process_state=process_inventory_scan("rstats",&snapshot);', stop_call)
+    scan_error = compact_rstats_restart.index("scan_error=snapshot.error;", inventory)
+    gate = compact_rstats_restart.index("optional_daemon_restart_can_start(stop_status,process_state)", scan_error)
+    snapshot_release = compact_rstats_restart.index("process_snapshot_release(&snapshot);", gate)
+    blocked_error = compact_rstats_restart.index("optional_daemon_stop_failure_errno(stop_status,stop_errno,process_state,scan_error)", gate)
+    disabled = compact_rstats_restart.index("if(!enabled){", snapshot_release)
+    start_call = compact_rstats_restart.index("returnstart_rstats_enabled_unlocked();", disabled)
+    assert stop_call < inventory < scan_error < gate < snapshot_release < blocked_error < disabled < start_call
+    assert "if(stop_status!=0)returnstop_status;" not in compact_rstats_restart
     assert "start_rstats_unlocked()" not in compact_rstats_restart
 
 
@@ -618,8 +626,16 @@ def check_rc_optional_daemon_enable_reads():
     compact_lltd_restart = "".join(lltd_restart.split())
     assert compact_lltd_restart.index('service_nvram_match_status("lltd_enable","1",0,&enabled);') < compact_lltd_restart.index("stop_lltd_unlocked()")
     assert compact_lltd_restart.index("if(config_status!=0)returnconfig_status;") < compact_lltd_restart.index("stop_lltd_unlocked()")
-    assert "if(!enabled)return0;" in compact_lltd_restart
-    assert "returnstart_lltd_enabled_unlocked();" in compact_lltd_restart
+    stop_call = compact_lltd_restart.index("stop_lltd_unlocked()")
+    inventory = compact_lltd_restart.index('process_state=process_inventory_scan("lld2d",&snapshot);', stop_call)
+    scan_error = compact_lltd_restart.index("scan_error=snapshot.error;", inventory)
+    gate = compact_lltd_restart.index("optional_daemon_restart_can_start(stop_status,process_state)", scan_error)
+    snapshot_release = compact_lltd_restart.index("process_snapshot_release(&snapshot);", gate)
+    blocked_error = compact_lltd_restart.index("optional_daemon_stop_failure_errno(stop_status,stop_errno,process_state,scan_error)", gate)
+    disabled = compact_lltd_restart.index("if(!enabled){", snapshot_release)
+    start_call = compact_lltd_restart.index("returnstart_lltd_enabled_unlocked();", disabled)
+    assert stop_call < inventory < scan_error < gate < snapshot_release < blocked_error < disabled < start_call
+    assert "if(stop_status!=0)returnstop_status;" not in compact_lltd_restart
     assert "start_lltd_unlocked()" not in compact_lltd_restart
 
 
