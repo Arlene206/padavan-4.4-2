@@ -1,3 +1,9 @@
+## 2026-12-26 — Restore RStats lifecycle unlock errno after diagnostics
+
+- A follow-up scan of RC lifecycle-lock finish helpers found that `rstats_lifecycle_lock_finish()` still set `errno` before `logmessage()` then returned `-1` without restoring it. This bypassed the new boot caller's immediate errno capture whenever the RStats lifecycle lock could not be released after a successful start.
+- Restore the release error after logging, matching the checked LLTD, telnetd, SSH and crond patterns. Added an ordered source assertion to the process-lifecycle integration checker; the existing GNU89/ASan/UBSan status policy cases already verify conversion of negative statuses into captured errno.
+- Exact parent: `e52641b19cf9326d607f003f404d18c5dc8c80c3`. Validate the new Process, RStats and XY-C1 exact-SHA workflows; no physical-router result is inferred.
+
 ## 2026-12-26 — Preserve LLTD lifecycle-lock release errno through PID 1 startup
 
 - Found another concrete boot-result propagation hole: when `lltd_lifecycle_lock_finish()` failed to unlock after a successful LLTD start, it logged the release error then returned `-1` without restoring errno after `logmessage()`. The boot path also fed `start_lltd()` directly to `rc_first_service_start_status()`, losing a negative-status operation's errno.

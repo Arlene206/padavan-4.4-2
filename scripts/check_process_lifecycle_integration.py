@@ -3647,6 +3647,18 @@ for public_name, unlocked_name in (
     assert "status = " + unlocked_name + "();" in wrapper
     assert "rstats_lifecycle_lock_finish(" in wrapper
 
+rstats_lock_finish = c_function_body(services_source, "rstats_lifecycle_lock_finish(")
+rstats_lock_finish_compact = "".join(rstats_lock_finish.split())
+rstats_release_error = rstats_lock_finish_compact.index("release_errno=errno>0?errno:EIO;")
+rstats_release_log = rstats_lock_finish_compact.index(
+    'logmessage(LOGNAME,"rstats%sfailed: cannot release lifecycle lock (status=%d)",operation,release_errno);'
+)
+rstats_release_restore = rstats_lock_finish_compact.index(
+    "rc_service_lifecycle_restore_errno(release_errno);"
+)
+rstats_release_return = rstats_lock_finish_compact.index("return-1;")
+assert rstats_release_error < rstats_release_log < rstats_release_restore < rstats_release_return
+
 infosvr_start_public = c_function_body(services_source, "start_infosvr(void)")
 infosvr_start_public_compact = "".join(infosvr_start_public.split())
 assert infosvr_start_public_compact.index("infosvr_lifecycle_lock_acquire();") < infosvr_start_public_compact.index("start_infosvr_unlocked();")

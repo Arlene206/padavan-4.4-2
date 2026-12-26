@@ -3858,6 +3858,7 @@ rstats_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 			logmessage(LOGNAME,
 				   "rstats %s failed: cannot release lifecycle lock (status=%d)",
 				   operation, release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}
