@@ -452,29 +452,66 @@ if grep -F 'check-certificate=false' "$SCRIPT" >/dev/null 2>&1; then fail "defau
 grep -F 'check-certificate=true' "$SCRIPT" >/dev/null 2>&1 || fail "default config does not enable HTTPS certificate verification"
 echo "Aria2 default HTTPS certificate verification is enabled: PASS"
 
-# Failed detached startup always attempts identity-safe cleanup and retains the
-# original readiness status whether cleanup succeeds or remains incomplete.
+# Exercise the detached-child race: a child can become visible just after
+# the launcher's one-shot stop observed ABSENT.
 ROLLBACK_LOG="$TMP_DIR/start-rollback.log"
 : > "$ROLLBACK_LOG"
-logger() { printf '%s\\n' "$*" >> "$ROLLBACK_LOG"; }
+logger() { printf '%s\n' "$*" >> "$ROLLBACK_LOG"; }
 TEST_ROLLBACK_CALLS=0
 TEST_ROLLBACK_STOP_STATUS=0
+TEST_ROLLBACK_SCAN_CALLS=0
+TEST_ROLLBACK_SLEEP_CALLS=0
+TEST_ROLLBACK_SCENARIO=late_child
 func_stop()
 {
 	TEST_ROLLBACK_CALLS=$((TEST_ROLLBACK_CALLS + 1))
 	return "$TEST_ROLLBACK_STOP_STATUS"
 }
+aria_process_state()
+{
+	TEST_ROLLBACK_SCAN_CALLS=$((TEST_ROLLBACK_SCAN_CALLS + 1))
+	case "$TEST_ROLLBACK_SCENARIO:$TEST_ROLLBACK_SCAN_CALLS" in
+		late_child:1) return 0 ;;
+		unknown:1) return 2 ;;
+		stubborn:*) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+sleep()
+{
+	TEST_ROLLBACK_SLEEP_CALLS=$((TEST_ROLLBACK_SLEEP_CALLS + 1))
+	return 0
+}
 if aria_start_rollback 2; then rollback_status=0; else rollback_status=$?; fi
-[ "$rollback_status" -eq 2 ] && [ "$TEST_ROLLBACK_CALLS" -eq 1 ] ||
-	fail "successful startup rollback changed readiness status or skipped stop"
-grep -F "Startup rollback confirmed daemon absence" "$ROLLBACK_LOG" >/dev/null ||
-	fail "successful startup rollback was not logged"
+[ "$rollback_status" -eq 2 ] && [ "$TEST_ROLLBACK_CALLS" -eq 2 ] &&
+[ "$TEST_ROLLBACK_SCAN_CALLS" -eq 4 ] && [ "$TEST_ROLLBACK_SLEEP_CALLS" -eq 3 ] ||
+	fail "late child was not stopped through all three grace probes"
+grep -F "Startup rollback confirmed daemon absence after grace window" "$ROLLBACK_LOG" >/dev/null ||
+	fail "late-child rollback did not confirm stable absence"
+
+# UNKNOWN remains sticky even if the remaining grace scans report ABSENT.
+TEST_ROLLBACK_SCENARIO=unknown
 TEST_ROLLBACK_CALLS=0
+TEST_ROLLBACK_SCAN_CALLS=0
+TEST_ROLLBACK_SLEEP_CALLS=0
 TEST_ROLLBACK_STOP_STATUS=23
 if aria_start_rollback 1; then rollback_status=0; else rollback_status=$?; fi
-[ "$rollback_status" -eq 1 ] && [ "$TEST_ROLLBACK_CALLS" -eq 1 ] ||
-	fail "failed startup rollback masked timeout status or skipped stop"
-grep -F "Startup rollback could not confirm daemon absence (status=23)" "$ROLLBACK_LOG" >/dev/null ||
-	fail "incomplete startup rollback status was not logged"
+[ "$rollback_status" -eq 1 ] && [ "$TEST_ROLLBACK_CALLS" -eq 1 ] &&
+[ "$TEST_ROLLBACK_SCAN_CALLS" -eq 3 ] && [ "$TEST_ROLLBACK_SLEEP_CALLS" -eq 3 ] ||
+	fail "UNKNOWN rollback scan did not retain the primary error and complete grace probes"
+grep -F "Startup rollback could not confirm daemon absence (status=23 state=1 unknown=1)" "$ROLLBACK_LOG" >/dev/null ||
+	fail "later ABSENT samples incorrectly erased an UNKNOWN grace sample"
+
+# A child that survives each stop remains explicitly unconfirmed.
+TEST_ROLLBACK_SCENARIO=stubborn
+TEST_ROLLBACK_CALLS=0
+TEST_ROLLBACK_SCAN_CALLS=0
+TEST_ROLLBACK_SLEEP_CALLS=0
+if aria_start_rollback 2; then rollback_status=0; else rollback_status=$?; fi
+[ "$rollback_status" -eq 2 ] && [ "$TEST_ROLLBACK_CALLS" -eq 4 ] &&
+[ "$TEST_ROLLBACK_SCAN_CALLS" -eq 6 ] && [ "$TEST_ROLLBACK_SLEEP_CALLS" -eq 3 ] ||
+	fail "persistent late child did not receive bounded repeated cleanup"
+grep -F "Startup rollback could not confirm daemon absence (status=23 state=0 unknown=0)" "$ROLLBACK_LOG" >/dev/null ||
+	fail "persistent late child was incorrectly reported absent"
 logger() { :; }
-echo "Aria2 detached-start rollback preserves readiness failure and records cleanup result: PASS"
+echo "Aria2 detached-start rollback stops late children and fails closed on unknown inventory: PASS"

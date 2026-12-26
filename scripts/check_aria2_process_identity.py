@@ -167,11 +167,21 @@ assert 'if ! aria_wait_started' not in start_body
 rollback_pos = source.index("aria_start_rollback()")
 rollback_end = source.index("\n}\n\nfunc_start()", rollback_pos)
 rollback_body = source[rollback_pos:rollback_end]
-assert "if func_stop; then" in rollback_body
-assert "Startup rollback confirmed daemon absence" in rollback_body
+assert rollback_body.count("if func_stop; then") == 2
+assert 'while [ "$aria_rollback_attempt" -lt 3 ]' in rollback_body
+assert "if sleep 1; then" in rollback_body
+assert "if aria_process_state; then" in rollback_body
+assert "aria_rollback_grace_unknown" in rollback_body
+assert "UNKNOWN is sticky" in rollback_body
+assert "Startup rollback confirmed daemon absence after grace window" in rollback_body
 assert "Startup rollback could not confirm daemon absence" in rollback_body
 assert 'return "$aria_rollback_primary_status"' in rollback_body
-assert "Aria2 detached-start rollback preserves readiness failure and records cleanup result: PASS" in test
+launch_command_at = start_body.index('if "$ARIA_FILE_OPS"')
+launch_failure_at = start_body.index("aria_launch_status=$?", launch_command_at)
+launch_rollback_at = start_body.index('aria_start_rollback "$aria_launch_status"', launch_failure_at)
+launch_return_at = start_body.index('return "$aria_launch_status"', launch_rollback_at)
+assert launch_command_at < launch_failure_at < launch_rollback_at < launch_return_at
+assert "Aria2 detached-start rollback stops late children and fails closed on unknown inventory: PASS" in test
 
 # C storage management must query and stop only the strict shell identity.
 aria_presence_start = storage.index("int is_aria_run(void)")
