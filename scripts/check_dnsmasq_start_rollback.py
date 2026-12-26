@@ -116,7 +116,7 @@ restore_policy = compact(body(
     POLICY,
     "dnsmasq_failed_start_should_restore_previous_daemon(",
 ))
-assert "int was_running, enum process_presence final_presence, int generated_state_restore_status" in restore_policy
+assert "dnsmasq_failed_start_should_restore_previous_daemon( int was_running, enum process_presence final_presence, int generated_state_restore_status)" in compact(POLICY)
 assert "return was_running && final_presence == PROCESS_PRESENCE_ABSENT && generated_state_restore_status == 0;" in restore_policy
 assert "stop_status" not in restore_policy
 assert rollback.index("dnsmasq_generated_state_restore_previous(") < rollback.index(
