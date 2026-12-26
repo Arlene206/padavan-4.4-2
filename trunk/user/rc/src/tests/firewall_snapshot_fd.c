@@ -312,10 +312,25 @@ test_snapshot_unlink_retries_transient_eintr(void)
 	snapshot_unlink_calls = 0;
 	snapshot_unlink_eintr_remaining = 2;
 	snapshot_unlink_error = 0;
-	assert(firewall_snapshot_unlink_with_ops(
+	assert(firewall_snapshot_unlink_if_present_with_ops(
 		path, test_snapshot_unlink, NULL) == 0);
 	assert(snapshot_unlink_calls == 3);
 	assert(access(path, F_OK) != 0 && errno == ENOENT);
+}
+
+static void
+test_snapshot_unlink_missing_path_is_success(void)
+{
+	char path[] = "/tmp/firewall-snapshot-unlink-missing.XXXXXX";
+
+	snapshot_unlink_calls = 0;
+	snapshot_unlink_eintr_remaining = 0;
+	snapshot_unlink_error = 0;
+	errno = 0;
+	assert(firewall_snapshot_unlink_if_present_with_ops(
+		path, test_snapshot_unlink, NULL) == 0);
+	assert(snapshot_unlink_calls == 1);
+	assert(errno == ENOENT);
 }
 
 static void
@@ -331,7 +346,7 @@ test_snapshot_unlink_persistent_eintr_is_bounded(void)
 	snapshot_unlink_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
 	snapshot_unlink_error = 0;
 	errno = 0;
-	assert(firewall_snapshot_unlink_with_ops(
+	assert(firewall_snapshot_unlink_if_present_with_ops(
 		path, test_snapshot_unlink, NULL) == -1);
 	assert(errno == EINTR);
 	assert(snapshot_unlink_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
@@ -353,7 +368,7 @@ test_snapshot_unlink_non_eintr_is_not_retried(void)
 	snapshot_unlink_eintr_remaining = 0;
 	snapshot_unlink_error = EACCES;
 	errno = 0;
-	assert(firewall_snapshot_unlink_with_ops(
+	assert(firewall_snapshot_unlink_if_present_with_ops(
 		path, test_snapshot_unlink, NULL) == -1);
 	assert(errno == EACCES);
 	assert(snapshot_unlink_calls == 1);
@@ -377,6 +392,7 @@ main(void)
 	test_snapshot_fchmod_persistent_eintr_is_bounded();
 	test_snapshot_fchmod_non_eintr_is_not_retried();
 	test_snapshot_unlink_retries_transient_eintr();
+	test_snapshot_unlink_missing_path_is_success();
 	test_snapshot_unlink_persistent_eintr_is_bounded();
 	test_snapshot_unlink_non_eintr_is_not_retried();
 	test_snapshot_fcntl_retries_transient_eintr();

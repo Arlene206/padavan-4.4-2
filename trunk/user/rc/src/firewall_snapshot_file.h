@@ -164,6 +164,26 @@ firewall_snapshot_unlink(const char *path)
 		path, firewall_snapshot_system_unlink, NULL);
 }
 
+/* Transaction cleanup treats an already-absent snapshot as completed. */
+static inline int
+firewall_snapshot_unlink_if_present_with_ops(
+	const char *path, firewall_snapshot_unlink_fn unlink_fn, void *context)
+{
+	int status;
+
+	status = firewall_snapshot_unlink_with_ops(path, unlink_fn, context);
+	if (status == 0 || errno == ENOENT)
+		return 0;
+	return -1;
+}
+
+static inline int
+firewall_snapshot_unlink_if_present(const char *path)
+{
+	return firewall_snapshot_unlink_if_present_with_ops(
+		path, firewall_snapshot_system_unlink, NULL);
+}
+
 typedef int (*firewall_snapshot_fcntl_fn)(int fd, int command,
 					       int argument, void *context);
 

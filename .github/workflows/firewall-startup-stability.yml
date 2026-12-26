@@ -732,9 +732,16 @@ jobs:
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in rp_filter_reader
           snapshot_body = body(firewall_source, "firewall_snapshot_core_table(")
           snapshot_remove = body(firewall_source, "firewall_snapshot_remove_incomplete(")
+          transaction_snapshot_remove = body(
+              firewall_source, "firewall_remove_restore_snapshot("
+          )
           snapshot_policy = Path("trunk/user/rc/src/firewall_snapshot_file.h").read_text()
           snapshot_test = Path("trunk/user/rc/src/tests/firewall_snapshot_fd.c").read_text()
           assert "firewall_snapshot_unlink(path)" in snapshot_remove
+          assert "firewall_snapshot_unlink_if_present(path)" in transaction_snapshot_remove
+          assert "unlink(path)" not in transaction_snapshot_remove
+          assert "firewall_snapshot_unlink_if_present_with_ops" in snapshot_policy
+          assert "test_snapshot_unlink_missing_path_is_success" in snapshot_test
           assert "firewall_snapshot_set_private_mode(fd, S_IRUSR | S_IWUSR)" in snapshot_body
           assert "firewall_snapshot_create_fd(path, path_size)" in snapshot_body
           assert "firewall_snapshot_prepare_writer_fd(fd)" in snapshot_body

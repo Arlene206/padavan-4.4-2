@@ -320,7 +320,7 @@ static int
 firewall_remove_restore_snapshot(const char *path, void *context)
 {
 	(void)context;
-	if (unlink(path) == 0 || errno == ENOENT)
+	if (firewall_snapshot_unlink_if_present(path) == 0)
 		return 0;
 	logmessage(LOGNAME, "Cannot remove firewall snapshot %s (errno=%d)", path, errno);
 	return -1;
