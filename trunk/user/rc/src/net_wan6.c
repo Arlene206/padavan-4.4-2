@@ -1802,8 +1802,10 @@ wan6_native_route_delete(void *opaque, enum wan6_native_route_kind kind)
 }
 
 #define WAN6_NATIVE_CHECK(operation, description) do { \
+	errno = 0; \
 	status = (operation); \
 	if (status != 0) { \
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO); \
 		failure = (description); \
 		goto native_failed; \
 	} \
@@ -2014,10 +2016,15 @@ int wan6_up(char *wan_ifname, int unit)
 
 		WAN6_NATIVE_CHECK(clear_if_addr6(wan_ifname),
 				  "clear previous native static IPv6 addresses");
+		errno = 0;
 		status = eval("ip", "-6", "addr", "add", addr6_text, "dev", wan_ifname);
 		if (status == 0)
 			address_added = 1;
-		WAN6_NATIVE_CHECK(status, "add native static IPv6 address");
+		if (status != 0) {
+			failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
+			failure = "add native static IPv6 address";
+			goto native_failed;
+		}
 
 		if (*wan_gate6) {
 			WAN6_NATIVE_CHECK(wan6_native_route_note_add(
@@ -2052,8 +2059,10 @@ int wan6_up(char *wan_ifname, int unit)
 				  "enable native DHCPv6 router advertisements");
 
 		/* Complete the full readiness interval even when a signal interrupts it. */
+		errno = 0;
 		if (service_wait_seconds(2) != 0) {
 			status = errno > 0 ? errno : EIO;
+			failure_errno = status;
 			errno = status;
 			failure = "wait for native DHCPv6 interface readiness";
 			goto native_failed;
@@ -2067,10 +2076,12 @@ int wan6_up(char *wan_ifname, int unit)
 	} else {
 		errno = EINVAL;
 		status = -1;
+		failure_errno = EINVAL;
 		failure = "unsupported IPv6 WAN type";
 		goto native_failed;
 	}
 
+	errno = 0;
 	status = set_wan_unit_value_status(unit, "ifname6", wan_ifname);
 	if (status != 0) {
 		identity_publish_failed = 1;
@@ -2080,15 +2091,17 @@ int wan6_up(char *wan_ifname, int unit)
 	return 0;
 
 native_failed:
-	failure_errno = status < 0 ? (errno > 0 ? errno : EIO) : 0;
+	if (failure_errno == 0)
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 	if (dhcp6_client_started) {
+		errno = 0;
 		operation_status = stop_dhcp6c();
 		if (operation_status != 0) {
 			/*
 			 * The client may still run callbacks; retain kernel state and
 			 * publish the interface as a recovery handle for the next teardown.
 			 */
-			stop_errno = errno;
+			stop_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 			identity_status = wan6_native_identity_retain(
 				wan6_identity_set_value, NULL, unit, wan_ifname);
 			if (identity_status != 0)
@@ -2159,8 +2172,7 @@ native_failed:
 	}
 	logmessage("WAN IPv6", "native startup failed at %s on %s (status=%d)",
 		   failure, wan_ifname, status);
-	if (status < 0)
-		errno = failure_errno;
+	errno = failure_errno > 0 ? failure_errno : EIO;
 	return status ? status : -1;
 }
 #undef WAN6_NATIVE_CHECK

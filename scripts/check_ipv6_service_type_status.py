@@ -165,12 +165,29 @@ assert "start_sit_tunnel(" not in up
 assert "allow_ra = startup_snapshot.allow_ra;" in up
 assert "privacy_enabled = startup_snapshot.privacy_enabled;" in up
 
-# Negative native-startup results expose their primary failure through errno.
-# Snapshot before teardown/rollback and restore after the final diagnostic.
+# Native startup failures may be positive errno-style statuses or negative
+# errno-style returns. Capture the operation's actual error before rollback.
 up_compact = "".join(up.split())
+native_macro = wan6[wan6.index("#define WAN6_NATIVE_CHECK"):wan6.index("/* Keep the exported API")]
+native_macro_compact = "".join(native_macro.split())
+assert "errno=0;status=(operation);" in native_macro_compact
+assert "failure_errno=status>0?status:(errno>0?errno:EIO);" in native_macro_compact
+
+native_address_eval = up_compact.index(
+    'errno=0;status=eval("ip","-6","addr","add",addr6_text,"dev",wan_ifname);'
+)
+native_address_failure = up_compact.index("if(status!=0){", native_address_eval)
+native_address_capture = up_compact.index(
+    "failure_errno=status>0?status:(errno>0?errno:EIO);",
+    native_address_failure,
+)
+native_address_goto = up_compact.index("gotonative_failed;", native_address_capture)
+assert native_address_eval < native_address_failure < native_address_capture < native_address_goto
+
 native_failed = up_compact.index("native_failed:")
 native_failure_capture = up_compact.index(
-    "failure_errno=status<0?(errno>0?errno:EIO):0;", native_failed
+    "if(failure_errno==0)failure_errno=status>0?status:(errno>0?errno:EIO);",
+    native_failed,
 )
 native_rollback = up_compact.index("if(dhcp6_client_started)", native_failure_capture)
 native_failure_log = up_compact.index(
@@ -178,7 +195,7 @@ native_failure_log = up_compact.index(
     native_rollback,
 )
 native_failure_restore = up_compact.index(
-    "if(status<0)errno=failure_errno;", native_failure_log
+    "errno=failure_errno>0?failure_errno:EIO;", native_failure_log
 )
 native_failure_return = up_compact.index(
     "returnstatus?status:-1;", native_failure_restore
@@ -187,6 +204,19 @@ assert (
     native_failed < native_failure_capture < native_rollback
     < native_failure_log < native_failure_restore < native_failure_return
 )
+
+native_partial_stop = up_compact.index("operation_status=stop_dhcp6c();", native_rollback)
+native_stop_capture = up_compact.index(
+    "stop_errno=operation_status>0?operation_status:(errno>0?errno:EIO);",
+    native_partial_stop,
+)
+native_stop_log = up_compact.index(
+    'logmessage("WANIPv6","failedtostoppartiallystartedDHCPv6client;retainingnativestate(status=%d)",operation_status);',
+    native_stop_capture,
+)
+native_stop_restore = up_compact.index("errno=stop_errno;", native_stop_log)
+native_stop_return = up_compact.index("returnoperation_status;", native_stop_restore)
+assert native_partial_stop < native_stop_capture < native_stop_log < native_stop_restore < native_stop_return
 
 
 dhcp_start_helper = function_body(

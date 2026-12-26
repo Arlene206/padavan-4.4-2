@@ -1,3 +1,11 @@
+## 2026-12-26 — Preserve native WAN startup status and errno
+
+- Fixed `WAN6_NATIVE_CHECK` to clear stale errno before every fallible operation and snapshot either a positive status or a negative operation errno before native rollback. The static-address `eval()` result was computed before macro expansion, so that path now captures its errno explicitly rather than clearing it after the operation.
+- Native readiness wait, unsupported-mode and interface-identity publication failures now set or capture a deterministic primary errno; native rollback restores it after its last diagnostic for both positive and negative status results.
+- Partial DHCPv6 client-stop failure now chooses the positive stop status or the preserved negative-operation errno before recovery-identity logging, then restores it before returning.
+- Updated `check_ipv6_service_type_status.py` to enforce macro capture, the pre-evaluated address operation, rollback order, and partial-stop errno retention. Existing IPv6 service-type workflow runs the checker.
+- No local checker/C tests, firmware cross-build or physical-router test was executed; exact-SHA Actions remain the verification gate.
+
 ## 2026-12-26 — Preserve early WAN IPv6 startup errno
 
 - Fixed the logged preflight exits in `wan6_up()`: WAN configuration snapshot failure, invalid SIT IPv4 address/gateway or IPv6 prefix, invalid native-static address/gateway, DNS-state publication failure, and bridge/WAN DAD setup failure.
