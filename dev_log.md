@@ -1,3 +1,9 @@
+## 2026-12-26 — Align embedded WAN workflow with independent remote-readiness policy
+
+- Exact-head WAN route run #51984849414 on `ded5a11418a65e2a0fde53442edd33d6065d6f32` passed its compiled policy suites, the standalone WAN VLAN/bridge and network-sysctl checks, and related route/firewall assertions, then failed in the workflow's final embedded source contract. That embedded contract still required `static_wan_pre_route_status = wan_start_status`, the aggregate-status coupling intentionally removed by `23dc7b9`.
+- Updated the embedded workflow assertion to require the mandatory-prerequisite-only initialization (`int static_wan_pre_route_status = 0`) and reject copying the aggregate WAN diagnostic status. No production source behavior changed.
+- Parent `main`: `b36683c3ca4b10c0252f3c28afaa729bb7ec840a`. Exact-head WAN route rerun and the remote-readiness source regression remain required; no firmware/hardware validation is inferred from this checker-only change.
+
 ## 2026-12-26 — Preserve crond lock-acquisition errno across logging
 
 - Found a caller-visible error propagation defect in `start_crond()`, `stop_crond()` and `restart_crond()`: each captured the lifecycle-lock acquisition errno, assigned it before `logmessage()`, then returned `-1` without restoring it. Logging may alter errno, so callers could observe an unrelated error while the diagnostic message reported the original lock failure.

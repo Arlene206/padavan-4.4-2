@@ -1913,7 +1913,8 @@ jobs:
           # route readiness so later optional post-route failures do not
           # suppress otherwise-authorized remote VPN and UPnP startup.
           wan_start_internal = body(wan, "start_wan_internal(int *remote_service_status_out)")
-          assert "static_wan_pre_route_status = wan_start_status;" in wan_start_internal
+          assert "int static_wan_pre_route_status = 0;" in wan_start_internal
+          assert "static_wan_pre_route_status = wan_start_status;" not in wan_start_internal
           assert "route_status_static_wan_remote_service_status(" in wan_start_internal
           assert "remote_service_status_ready = 1;" in wan_start_internal
           assert "remote_service_status_ready ? remote_service_status : wan_start_status" in "".join(wan_start_internal.split())
