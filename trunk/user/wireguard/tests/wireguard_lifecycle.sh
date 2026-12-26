@@ -91,7 +91,8 @@ case "$*" in
 		if [ -f "$WG_TEST_ROUTE_RULE" ]; then
 			mark=$(cat "$WG_TEST_ROUTE_RULE")
 			pref=$((10000 + mark - 51820))
-			printf '%s: not from all fwmark 0xca6c lookup %s\n' "$pref" "$mark"
+			mark_hex=$(printf '0x%x' "$mark")
+			printf '%s: not from all fwmark %s lookup %s\n' "$pref" "$mark_hex" "$mark"
 		fi
 		if [ -f "$WG_TEST_SUPPRESS_RULE" ]; then
 			mark=$(cat "$WG_TEST_SUPPRESS_RULE")
@@ -309,6 +310,9 @@ sh -n "$script"
 : > "$WG_TEST_NVRAM_LOG"
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
 if /bin/sh "$script" status; then status=0; else status=$?; fi
+if [ "$status" -ne 3 ]; then
+	echo "status diagnostic: events=$(cat "$WG_TEST_EVENTS"); PATH=$PATH; fake-ip=$bin/ip" >&2
+fi
 assert_status 3 "$status"
 [ ! -e "$WG_TEST_FIREWALL" ] || fail "status changed firewall state while absent"
 [ ! -e "$WG_TEST_KEY_PATH" ] || fail "status staged a private key while absent"

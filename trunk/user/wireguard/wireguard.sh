@@ -297,10 +297,11 @@ wg_route_choose_mark()
 wg_route_is_installed()
 {
 	wg_route_preferences "$1"
+	wg_route_hex=$(printf '0x%x' "$1") || return 1
 	wg_route_table=$(ip -4 route show table "$1" 2>/dev/null) || return $?
 	printf '%s\n' "$wg_route_table" | grep -Eq "^default .*dev $WG_IFACE([[:space:]]|$)" || return 1
 	wg_route_rules=$(ip -4 rule show 2>/dev/null) || return $?
-	wg_route_pattern="^$WG_ROUTE_PREF:.*not .*fwmark .*lookup $1([[:space:]]|$)"
+	wg_route_pattern="^$WG_ROUTE_PREF:.*not .*fwmark $wg_route_hex .*lookup $1([[:space:]]|$)"
 	printf '%s\n' "$wg_route_rules" | grep -Eq "$wg_route_pattern" || return 1
 	wg_route_pattern="^"$WG_ROUTE_SUPPRESS_PREF":.*lookup main suppress_prefixlength 0([[:space:]]|$)"
 	printf '%s\n' "$wg_route_rules" | grep -Eq "$wg_route_pattern"
@@ -343,6 +344,7 @@ wg_route_cleanup_mark()
 
 wg_route_up()
 {
+	require_commands grep || return $?
 	wg_route_allowed_ips=$(wg show "$WG_IFACE" allowed-ips 2>/dev/null) || return $?
 	case "$wg_route_allowed_ips" in
 		*"0.0.0.0/0"*) ;;
@@ -455,7 +457,7 @@ start_wg()
 	WG_FIREWALL_ADDED=0
 	WG_ROUTE_STATE_OWNED=0
 
-	require_commands nvram ip wg iptables grep chmod rm mkdir rmdir || return $?
+	require_commands nvram ip wg iptables chmod rm mkdir rmdir || return $?
 
 	if localip=$(required_setting wireguard_localip); then
 		:
