@@ -153,18 +153,19 @@ assert "continuing route setup to match the visible lease" in up
 
 down = body(vpn, "ipdown_vpnc_main(")
 down_build = down.index("vpn_client_route_lease_build_record(")
-down_has_routes = down.index("vpn_client_route_lease_has_routes(&route_lease)", down_build)
+down_mark_present = down.index("route_lease_present =", down_build)
+down_has_routes = down.index("vpn_client_route_lease_has_routes(&route_lease)", down_mark_present)
 down_publish = down.index("vpn_client_route_lease_publish_record_ex(", down_has_routes)
 down_published_gate = down.index(
     "route_lease_publish_status != 0 && !route_lease_published", down_publish
 )
 down_route_block_end = down.index(
-    "if (route_cleanup_status == 0 && route_lease_present)", down_has_routes
+    "if (route_cleanup_status == 0 && route_lease_present)", down_mark_present
 )
-down_route_block = down[down_has_routes:down_route_block_end]
+down_route_block = down[down_mark_present:down_route_block_end]
 down_apply = down.index("vpn_client_route_lease_apply_record(", down_route_block_end)
-assert down_build < down_has_routes < down_publish < down_published_gate < down_route_block_end < down_apply
-assert "route_lease_present =" in down_route_block
+assert down_build < down_mark_present < down_has_routes < down_publish < down_published_gate < down_route_block_end < down_apply
+assert "vpn_client_route_lease_has_routes(&route_lease)" in down_route_block
 assert "vpn_client_route_lease_publish_record_ex(" in down_route_block
 assert "route_lease.default_route || route_lease.remote_route" not in down
 assert "&route_lease, 0" in down[down_apply:down_apply + 160]
