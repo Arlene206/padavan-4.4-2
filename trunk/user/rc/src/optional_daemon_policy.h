@@ -14,6 +14,19 @@ optional_daemon_start_allowed(enum process_presence state)
 }
 
 /*
+ * A complete post-stop inventory is authoritative. A nonzero stop command
+ * may be compensated by a later ABSENT observation; RUNNING/UNKNOWN never
+ * authorize starting a replacement.
+ */
+static inline int
+optional_daemon_restart_can_start(int stop_status,
+				  enum process_presence process_state)
+{
+	(void)stop_status;
+	return optional_daemon_start_allowed(process_state);
+}
+
+/*
  * An UNKNOWN inventory aborts optional-daemon startup. Keep its diagnostic
  * from replacing the errno that explains why the process snapshot failed.
  */

@@ -3704,7 +3704,10 @@ start_rstats(void)
 static int
 restart_rstats_unlocked(void)
 {
-	int enabled = 0, config_status, stop_status;
+	int enabled = 0, config_status, stop_status, stop_errno;
+	int scan_error = 0;
+	enum process_presence process_state;
+	struct process_snapshot snapshot;
 
 	/* Read restart policy before stopping the last known-good daemon. */
 	config_status = service_nvram_match_status(
@@ -3712,11 +3715,33 @@ restart_rstats_unlocked(void)
 	if (config_status != 0)
 		return config_status;
 
+	errno = 0;
 	stop_status = stop_rstats_unlocked();
+	stop_errno = errno;
+	process_state = process_inventory_scan("rstats", &snapshot);
+	scan_error = snapshot.error;
+	if (!optional_daemon_restart_can_start(stop_status, process_state)) {
+		process_snapshot_release(&snapshot);
+		logmessage(LOGNAME,
+			   "rstats restart refused: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
+			   stop_status, process_state, scan_error);
+		errno = optional_daemon_stop_failure_errno(
+			stop_status, stop_errno, process_state, scan_error);
+		return stop_status != 0 ? stop_status : -1;
+	}
+	process_snapshot_release(&snapshot);
+
 	if (stop_status != 0)
+		logmessage(LOGNAME,
+			   "rstats stop command reported status=%d (errno=%d), but complete process inventory confirms absence%s",
+			   stop_status, stop_errno,
+			   enabled ? "; continuing restart" : "; service remains disabled");
+	if (!enabled) {
+		if (stop_status != 0)
+			errno = optional_daemon_stop_failure_errno(
+				stop_status, stop_errno, process_state, scan_error);
 		return stop_status;
-	if (!enabled)
-		return 0;
+	}
 	return start_rstats_enabled_unlocked();
 }
 
@@ -3883,26 +3908,44 @@ stop_lltd_unlocked(void)
 static int
 restart_lltd_unlocked(void)
 {
-	int enabled = 0, config_status, stop_status, readiness_status;
+	int enabled = 0, config_status, stop_status, stop_errno;
+	int scan_error = 0;
+	enum process_presence process_state;
+	struct process_snapshot snapshot;
 
-	/* Preserve the current daemon when the enable setting cannot be read. */
+	/* Read restart policy before stopping the last known-good daemon. */
 	config_status = service_nvram_match_status(
 		"lltd_enable", "1", 0, &enabled);
 	if (config_status != 0)
 		return config_status;
 
-	/* Keep the current daemon alive if br0 cannot accept its replacement. */
-	if (enabled) {
-		readiness_status = services_lan_bound_service_start_status("LLTD");
-		if (readiness_status != 0)
-			return readiness_status;
-	}
-
+	errno = 0;
 	stop_status = stop_lltd_unlocked();
+	stop_errno = errno;
+	process_state = process_inventory_scan("lld2d", &snapshot);
+	scan_error = snapshot.error;
+	if (!optional_daemon_restart_can_start(stop_status, process_state)) {
+		process_snapshot_release(&snapshot);
+		logmessage(LOGNAME,
+			   "lld2d restart refused: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
+			   stop_status, process_state, scan_error);
+		errno = optional_daemon_stop_failure_errno(
+			stop_status, stop_errno, process_state, scan_error);
+		return stop_status != 0 ? stop_status : -1;
+	}
+	process_snapshot_release(&snapshot);
+
 	if (stop_status != 0)
+		logmessage(LOGNAME,
+			   "lld2d stop command reported status=%d (errno=%d), but complete process inventory confirms absence%s",
+			   stop_status, stop_errno,
+			   enabled ? "; continuing restart" : "; service remains disabled");
+	if (!enabled) {
+		if (stop_status != 0)
+			errno = optional_daemon_stop_failure_errno(
+				stop_status, stop_errno, process_state, scan_error);
 		return stop_status;
-	if (!enabled)
-		return 0;
+	}
 	return start_lltd_enabled_unlocked();
 }
 

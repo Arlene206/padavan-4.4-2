@@ -6,6 +6,9 @@ on:
       - ".github/workflows/rstats-stability.yml"
       - "trunk/user/rc/src/rstats.c"
       - "trunk/user/rc/src/services.c"
+      - "scripts/check_optional_daemon_restart_recovery.py"
+      - "trunk/user/rc/src/tests/optional_daemon_policy.c"
+      - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/process_presence_start_policy.h"
       - "trunk/user/rc/src/tests/process_presence_start_policy.c"
       - "trunk/user/rc/src/rstats_lifecycle_lock.h"
@@ -27,6 +30,9 @@ on:
       - ".github/workflows/rstats-stability.yml"
       - "trunk/user/rc/src/rstats.c"
       - "trunk/user/rc/src/services.c"
+      - "scripts/check_optional_daemon_restart_recovery.py"
+      - "trunk/user/rc/src/tests/optional_daemon_policy.c"
+      - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/rstats_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/rstats_lifecycle_lock.c"
       - "trunk/user/rc/src/rstats_file_policy.h"
@@ -499,6 +505,9 @@ jobs:
               "trunk/user/rc/src/rc.h",
               "trunk/user/rc/src/Makefile",
               "trunk/user/rc/Makefile",
+               "trunk/user/rc/src/optional_daemon_policy.h",
+               "trunk/user/rc/src/tests/optional_daemon_policy.c",
+               "scripts/check_optional_daemon_restart_recovery.py",
           )
           for path in watched:
               entry = f'"{path}"'
@@ -507,3 +516,5 @@ jobs:
 
           print("RStats persistence, signal dispatch and applet contracts: PASS")
           PY
+      - name: Verify optional daemon restart recovery after confirmed absence
+        run: python3 scripts/check_optional_daemon_restart_recovery.py

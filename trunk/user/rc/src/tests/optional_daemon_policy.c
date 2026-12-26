@@ -49,6 +49,19 @@ static void test_start_failure_errno_survives_logging(void)
 		EACCES, "crond", NULL) == -EINVAL);
 }
 
+static void test_restart_after_stop_error_requires_confirmed_absence(void)
+{
+	/* The stop command is diagnostic only after a complete ABSENT scan. */
+	assert(optional_daemon_restart_can_start(0, PROCESS_PRESENCE_ABSENT));
+	assert(optional_daemon_restart_can_start(-1, PROCESS_PRESENCE_ABSENT));
+	assert(optional_daemon_restart_can_start(EPERM, PROCESS_PRESENCE_ABSENT));
+	assert(!optional_daemon_restart_can_start(0, PROCESS_PRESENCE_RUNNING));
+	assert(!optional_daemon_restart_can_start(-1, PROCESS_PRESENCE_RUNNING));
+	assert(!optional_daemon_restart_can_start(0, PROCESS_PRESENCE_UNKNOWN));
+	assert(!optional_daemon_restart_can_start(EPERM, PROCESS_PRESENCE_UNKNOWN));
+	assert(!optional_daemon_restart_can_start(0, (enum process_presence)9));
+}
+
 static void test_stop_failure_preserves_primary_errno(void)
 {
 	/* A secondary UNKNOWN scan must not overwrite the stop command's error. */
@@ -69,6 +82,7 @@ int main(void)
 	assert(optional_daemon_start_allowed(PROCESS_PRESENCE_ABSENT));
 	test_start_failure_errno_survives_logging();
 	test_stop_failure_preserves_primary_errno();
+	test_restart_after_stop_error_requires_confirmed_absence();
 	assert(!optional_daemon_start_allowed(PROCESS_PRESENCE_RUNNING));
 	assert(!optional_daemon_start_allowed(PROCESS_PRESENCE_UNKNOWN));
 	assert(!optional_daemon_start_allowed((enum process_presence)9));

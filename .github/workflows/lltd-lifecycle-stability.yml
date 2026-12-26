@@ -6,6 +6,8 @@ on:
     paths:
       - ".github/workflows/lltd-lifecycle-stability.yml"
       - "trunk/user/rc/src/services.c"
+      - "scripts/check_optional_daemon_restart_recovery.py"
+      - "trunk/user/rc/src/tests/optional_daemon_policy.c"
       - "trunk/user/lldt/src/band.c"
       - "scripts/check_lldt_band_time_format.py"
       - "trunk/user/rc/src/lltd_lifecycle_lock.h"
@@ -26,6 +28,8 @@ on:
     paths:
       - ".github/workflows/lltd-lifecycle-stability.yml"
       - "trunk/user/rc/src/services.c"
+      - "scripts/check_optional_daemon_restart_recovery.py"
+      - "trunk/user/rc/src/tests/optional_daemon_policy.c"
       - "trunk/user/lldt/src/band.c"
       - "scripts/check_lldt_band_time_format.py"
       - "trunk/user/rc/src/lltd_lifecycle_lock.h"
@@ -62,5 +66,7 @@ jobs:
             "$RUNNER_TEMP/lltd-lifecycle-lock"
       - name: Verify LLTD RC lifecycle contract
         run: python3 scripts/check_lltd_lifecycle_lock.py
+      - name: Verify optional daemon restart recovery after confirmed absence
+        run: python3 scripts/check_optional_daemon_restart_recovery.py
       - name: Verify LLTD timeval debug format portability
         run: python3 scripts/check_lldt_band_time_format.py
