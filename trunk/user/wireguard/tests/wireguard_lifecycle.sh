@@ -330,7 +330,18 @@ STUB
 
 cat > "$bin/grep" <<'STUB'
 #!/bin/sh
-printf 'grep %s\n' "$*" >> "$WG_TEST_EVENTS"
+# Do not append an audit command to the very event log it is inspecting.
+# Otherwise fixed-string negative assertions match their own grep arguments.
+wg_grep_log_event=1
+for wg_grep_arg do
+	if [ "$wg_grep_arg" = "$WG_TEST_EVENTS" ]; then
+		wg_grep_log_event=0
+		break
+	fi
+done
+if [ "$wg_grep_log_event" -eq 1 ]; then
+	printf 'grep %s\n' "$*" >> "$WG_TEST_EVENTS"
+fi
 status=0
 case "$*" in
 	*"-E ^10000:"*) status=${WG_TEST_GREP_PRIMARY_CAPTURE_STATUS:-0} ;;
