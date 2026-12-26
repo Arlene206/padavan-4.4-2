@@ -162,11 +162,13 @@ session_setup_at = main_loop_compact.index("setsid_result=setsid();")
 session_identity_at = main_loop_compact.index(
     "init_router_session_identity_matches(pid1_id", session_setup_at
 )
-console_setup_at = main_loop_compact.index(
-    "console_status=session_status==0?init_console(0):session_status;",
-    session_setup_at,
+session_failure_gate_at = main_loop_compact.index(
+    "if(session_status!=0){console_status=session_status;", session_identity_at
 )
-assert session_setup_at < session_identity_at < console_setup_at
+console_setup_at = main_loop_compact.index(
+    "console_status=init_console(0);", session_failure_gate_at
+)
+assert session_setup_at < session_identity_at < session_failure_gate_at < console_setup_at
 assert "PID 1 console setup skipped because session setup failed" in main_loop
 
 triggers = (

@@ -1307,20 +1307,24 @@ init_main_loop(void)
 	 * session before opening the console so the terminal can be claimed by
 	 * the final session and foreground process group.
 	 */
-	console_status = session_status == 0 ? init_console(0) : session_status;
-	if (console_status != 0) {
+	if (session_status != 0) {
+		console_status = session_status;
 		noconsole = 1;
-		if (session_status != 0)
-			logmessage(LOGNAME,
-				   "PID 1 console setup skipped because session setup failed (status=%d); recovery shell disabled",
-				   session_status);
-		else
+		logmessage(LOGNAME,
+			   "PID 1 console setup skipped because session setup failed (status=%d); recovery shell disabled",
+			   session_status);
+	} else {
+		console_status = init_console(0);
+		if (console_status != 0) {
+			noconsole = 1;
 			logmessage(LOGNAME,
 				   "PID 1 console setup failed (status=%d); recovery shell disabled",
 				   console_status);
+		}
+	}
+	if (console_status != 0)
 		early_boot_status = init_router_result_first_error(early_boot_status,
 						       console_status);
-	}
 
 	/* Publish PATH first; optional identity variables only degrade startup. */
 	{
