@@ -7503,7 +7503,8 @@ update_resolvconf(int is_first_run, int do_not_notify)
 	int dns_restart_status;
 	int dns_servers_ready = 1, dns_servers_error = 0, saved_errno, validation_errno;
 	int dns_servers_changed = 0, dns_servers_status = 0;
-	int dns_servers_reload_pending = 0, pending_status;
+	int dns_servers_reload_pending = 0;
+	int pending_status;
 	int wan_dns_config_status = 0;
 	int modem_identity_status, is_modem_wan = 0;
 

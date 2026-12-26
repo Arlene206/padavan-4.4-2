@@ -146,4 +146,4 @@ renew = body(wan, "udhcpc_renew(char *wan_ifname)")
 require('refresh_resolvconf_nonfatal("WAN DHCP renewal", 0);' in renew,
         "unchanged DHCP renewals must re-enter resolver reconciliation")
 
-print("DNSMasq split-DNS change detection and sticky reload retry contract: PASS")
+print("DNSMasq split-DNS cross-process pending marker and retry contract: PASS")
