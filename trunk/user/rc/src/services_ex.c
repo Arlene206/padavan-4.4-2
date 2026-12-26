@@ -780,6 +780,27 @@ fill_dnsmasq_servers_status(int *changed)
 		return 0;
 	}
 
+	/*
+	 * update_resolvconf() is invoked by short-lived DHCP callback applets.
+	 * Persist the reload request in volatile NVRAM before publishing so a
+	 * later callback can retry even when the staged bytes are now identical.
+	 */
+	if (changed) {
+		errno = 0;
+		if (nvram_set_int_temp(DNSMASQ_RELOAD_PENDING, 1) != 0) {
+			saved_errno = errno ? errno : EIO;
+			if (fclose(fp) != 0)
+				logmessage(LOGNAME, "cannot close DNS server stage after pending-marker failure (errno=%d)",
+					   errno ? errno : EIO);
+			if (dnsmasq_file_discard(servers_path) != 0)
+				logmessage(LOGNAME, "cannot remove DNS server stage after pending-marker failure (errno=%d)",
+					   errno ? errno : EIO);
+			file_unlock(lock);
+			errno = saved_errno;
+			return -1;
+		}
+	}
+
 	if (dnsmasq_file_publish(fp, servers_path, DNS_SERVERS_FILE, 0644) != 0) {
 		saved_errno = errno ? errno : EIO;
 		if (dnsmasq_file_discard(servers_path) != 0)

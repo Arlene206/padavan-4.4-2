@@ -60,12 +60,23 @@ main(void)
 	assert(wan_resolver_refresh_policy_dnsmasq_reload_required(0, 1));
 	assert(wan_resolver_refresh_policy_dnsmasq_reload_required(1, 1));
 
-	/* A later retry with unchanged bytes must not lose a pending reload. */
-	assert(wan_resolver_refresh_policy_dnsmasq_reload_pending(0, 1));
-	assert(wan_resolver_refresh_policy_dnsmasq_reload_pending(1, 0));
-	assert(wan_resolver_refresh_policy_dnsmasq_reload_pending(1, 1));
-	/* The updater clears the latch only after process/reload handling succeeds. */
-	assert(!wan_resolver_refresh_policy_dnsmasq_reload_pending(0, 0));
+	/* The pending marker is shared across short-lived DHCP callback processes. */
+	{
+		int pending = -1;
+
+		assert(wan_resolver_refresh_policy_dnsmasq_pending_value(
+			0, 0, &pending) == 0 && pending == 0);
+		assert(wan_resolver_refresh_policy_dnsmasq_pending_value(
+			0, 1, &pending) == 0 && pending == 1);
+		assert(wan_resolver_refresh_policy_dnsmasq_pending_value(
+			EACCES, 1, &pending) == EACCES && pending == 0);
+		assert(wan_resolver_refresh_policy_dnsmasq_pending_value(
+			0, -1, &pending) == EINVAL && pending == 0);
+		assert(wan_resolver_refresh_policy_dnsmasq_pending_value(
+			0, 2, &pending) == EINVAL && pending == 0);
+		assert(wan_resolver_refresh_policy_dnsmasq_pending_value(
+			0, 0, NULL) == EINVAL);
+	}
 
 	puts("WAN resolver publication/reload failure preserves active WAN/PPP state: PASS");
 	return 0;

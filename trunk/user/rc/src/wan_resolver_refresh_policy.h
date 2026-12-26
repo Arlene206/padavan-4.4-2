@@ -60,12 +60,25 @@ wan_resolver_refresh_policy_dnsmasq_reload_required(int resolv_changed,
 	return resolv_changed != 0 || dns_servers_reload_pending != 0;
 }
 
-/* Preserve the side effect request after the new file has already been saved. */
+/*
+ * A reload request is stored in shared volatile NVRAM because resolver
+ * refreshes may run in separate udhcpc.script processes. Treat missing keys
+ * as zero at the checked-read boundary; reject malformed stored values.
+ */
 static inline int
-wan_resolver_refresh_policy_dnsmasq_reload_pending(int pending,
-						  int servers_changed)
+wan_resolver_refresh_policy_dnsmasq_pending_value(int read_status,
+						 int configured_pending,
+						 int *pending)
 {
-	return pending != 0 || servers_changed != 0;
+	if (!pending)
+		return EINVAL;
+	*pending = 0;
+	if (read_status != 0)
+		return read_status;
+	if (configured_pending != 0 && configured_pending != 1)
+		return EINVAL;
+	*pending = configured_pending;
+	return 0;
 }
 
 

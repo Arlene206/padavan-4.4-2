@@ -62,12 +62,14 @@ def require(ok: bool, message: str) -> None:
 services = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
 wan = (ROOT / "trunk/user/rc/src/net_wan.c").read_text()
 rc_header = (ROOT / "trunk/user/rc/src/rc.h").read_text()
+rc_main = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 policy = (ROOT / "trunk/user/rc/src/wan_resolver_refresh_policy.h").read_text()
 tests = (ROOT / "trunk/user/rc/src/tests/wan_resolver_refresh_policy.c").read_text()
 
 generate = body(services, "fill_dnsmasq_servers_status(int *changed)")
 legacy = body(services, "fill_dnsmasq_servers(void)")
 update = body(wan, "update_resolvconf(int is_first_run, int do_not_notify)")
+pending_store = body(wan, "dnsmasq_reload_pending_store(int pending)")
 
 flush = generate.index("fflush(fp)")
 compare = generate.index("dnsmasq_file_contents_equal(DNS_SERVERS_FILE, servers_path)")
@@ -80,36 +82,68 @@ require(flush < compare < publish < changed,
 require("fclose(fp)" in generate[compare:publish] and
         "dnsmasq_file_discard(servers_path)" in generate[compare:publish],
         "identical snapshots must discard their stage without replacing the live file")
+server_mark = generate.index("nvram_set_int_temp(DNSMASQ_RELOAD_PENDING, 1)")
+require(server_mark < publish and "if (changed)" in generate[server_mark - 120:server_mark],
+        "changed split-DNS bytes must set the shared marker before publication")
 require("return fill_dnsmasq_servers_status(NULL);" in legacy,
         "existing start_dnsmasq caller must keep the original API")
 require("int fill_dnsmasq_servers_status(int *changed);" in rc_header,
         "status-returning generator must be declared in rc.h")
 
-require("static int dns_servers_reload_pending;" in update,
-        "reload request must survive later failures in the same rc process")
+require("static int dns_servers_reload_pending;" not in update and
+        "int dns_servers_reload_pending = 0;" in update,
+        "reload pending state must not live only in a short-lived applet process")
 require("fill_dnsmasq_servers_status(&dns_servers_changed)" in update,
-        "resolver update must collect the independent split-DNS change result")
-require("wan_resolver_refresh_policy_dnsmasq_reload_pending(" in update,
-        "pending reload bit must be sticky across unchanged retries")
+        "resolver update must regenerate the independent split-DNS snapshot")
+require("DNSMASQ_RELOAD_PENDING" in update and
+        "get_nvram_int_checked_status(" in update,
+        "resolver update must read the shared reload marker through checked NVRAM")
+require("wan_resolver_refresh_policy_dnsmasq_pending_value(" in update,
+        "stored pending marker must be validated as a strict 0/1 value")
 require("wan_resolver_refresh_policy_dnsmasq_reload_required(" in update,
         "split-DNS changes must independently trigger DNSMasq reload")
+require('#define DNSMASQ_RELOAD_PENDING' in rc_header,
+        "shared reload marker key must be declared once in rc.h")
 require("!do_not_notify && dns_servers_ready" in update,
         "do_not_notify and unsafe server state must suppress reload")
+resolver_mark = update.index("wan_nvram_int_temp_status(")
+resolver_publish = update.index("dnsmasq_file_publish(fp, resolv_temp, DNS_RESOLV_CONF, 0644)")
+pending_read = update.index("get_nvram_int_checked_status(")
 scan = update.index("dnsmasq_process_status(&dnsmasq_scan_error)")
 restart = update.index("dns_restart_status = restart_dns();")
-clear = update.index("dns_servers_reload_pending = 0;")
-require(scan < restart < clear,
-        "pending bit may be cleared only after daemon inspection and restart handling")
-require("if (dnsmasq_status < 0)" in update[scan:clear] and
-        "if (dns_restart_status != 0)" in update[restart:clear],
-        "scan/restart failures must return while the pending bit is still set")
-
+clear_running = update.index("dnsmasq_reload_pending_store(0)", scan)
+rearm = update.index("dnsmasq_reload_pending_store(1)", restart)
+clear_absent = update.index("dnsmasq_reload_pending_store(0)", restart)
+require(resolver_mark < resolver_publish < pending_read < scan,
+        "resolver changes must be marked before publish and read after publication")
+require(scan < clear_running < restart < rearm,
+        "running daemon reload must clear before restart and re-arm after restart failure")
+require("if (dnsmasq_status < 0)" in update[scan:clear_running] and
+        "if (dns_restart_status != 0)" in update[restart:rearm],
+        "unknown process state and restart failures must preserve/re-arm the marker")
+require("else if (dns_servers_reload_pending)" in update[restart:clear_absent],
+        "confirmed-absent daemon may clear a pending request after file publication")
+require('file_lock("resolv")' in pending_store and
+        'file_lock("dservers")' in pending_store and
+        pending_store.index('file_lock("resolv")') < pending_store.index('file_lock("dservers")'),
+        "marker clear/re-arm must serialize against both publishers in fixed lock order")
+require("wan_nvram_int_temp_status(DNSMASQ_RELOAD_PENDING, pending)" in pending_store,
+        "shared marker writes must use checked volatile NVRAM status")
 require("wan_resolver_refresh_policy_dnsmasq_reload_required" in policy and
-        "wan_resolver_refresh_policy_dnsmasq_reload_pending" in policy,
-        "pure DNSMasq reload policy helpers are missing")
+        "wan_resolver_refresh_policy_dnsmasq_pending_value" in policy,
+        "shared marker validation/reload policy helpers are missing")
 require("wan_resolver_refresh_policy_dnsmasq_reload_required(0, 1)" in tests,
         "test must cover split-DNS-only changes")
-require("wan_resolver_refresh_policy_dnsmasq_reload_pending(1, 0)" in tests,
-        "test must cover retry with an unchanged regenerated file")
+require("wan_resolver_refresh_policy_dnsmasq_pending_value(" in tests and
+        "EACCES" in tests and "EINVAL" in tests,
+        "test must cover backend errors and malformed persisted marker values")
+
+applet_table = rc_main[rc_main.index("static const applet_rc_t applets_rc[]"):
+                       rc_main.index("{ NULL, NULL }")]
+require('"udhcpc.script"' in applet_table and "udhcpc_main" in applet_table,
+        "the WAN DHCP callback must be verified as an independent RC applet")
+renew = body(wan, "udhcpc_renew(char *wan_ifname)")
+require('refresh_resolvconf_nonfatal("WAN DHCP renewal", 0);' in renew,
+        "unchanged DHCP renewals must re-enter resolver reconciliation")
 
 print("DNSMasq split-DNS change detection and sticky reload retry contract: PASS")

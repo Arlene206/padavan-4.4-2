@@ -7451,10 +7451,40 @@ notify_on_internet_state_changed(int has_internet, long elapsed)
 
 static int get_wan_dns_static_status(int *is_static);
 
+/*
+ * All pending-marker clears are serialized against both resolver and
+ * split-DNS publishers. Writers hold one of these locks while setting 1;
+ * acquiring both in this fixed order makes a clear a boundary after every
+ * earlier publication, while later publications can set a fresh request.
+ */
+static int
+dnsmasq_reload_pending_store(int pending)
+{
+	int resolver_lock, servers_lock, saved_errno, status;
+
+	if (pending != 0 && pending != 1)
+		return EINVAL;
+
+	resolver_lock = file_lock("resolv");
+	if (resolver_lock < 0)
+		return errno ? errno : EIO;
+
+	servers_lock = file_lock("dservers");
+	if (servers_lock < 0) {
+		saved_errno = errno ? errno : EIO;
+		file_unlock(resolver_lock);
+		return saved_errno;
+	}
+
+	status = wan_nvram_int_temp_status(DNSMASQ_RELOAD_PENDING, pending);
+	file_unlock(servers_lock);
+	file_unlock(resolver_lock);
+	return status;
+}
+
 int
 update_resolvconf(int is_first_run, int do_not_notify)
 {
-	static int dns_servers_reload_pending;
 	FILE *fp;
 	char word[512], *next, *wan_dns;
 	char vpnc_dns_snapshot[512] = {0};
@@ -7473,14 +7503,12 @@ update_resolvconf(int is_first_run, int do_not_notify)
 	int dns_restart_status;
 	int dns_servers_ready = 1, dns_servers_error = 0, saved_errno, validation_errno;
 	int dns_servers_changed = 0, dns_servers_status = 0;
+	int dns_servers_reload_pending = 0, pending_status;
 	int wan_dns_config_status = 0;
 	int modem_identity_status, is_modem_wan = 0;
 
 	if (!is_first_run) {
 		dns_servers_status = fill_dnsmasq_servers_status(&dns_servers_changed);
-		dns_servers_reload_pending =
-			wan_resolver_refresh_policy_dnsmasq_reload_pending(
-				dns_servers_reload_pending, dns_servers_changed);
 		if (dns_servers_status != 0) {
 			saved_errno = errno ? errno : EIO;
 			if (dnsmasq_file_is_safe_regular(DNS_SERVERS_FILE) != 0) {
@@ -7701,6 +7729,20 @@ update_resolvconf(int is_first_run, int do_not_notify)
 			return saved_errno;
 		}
 	} else {
+		pending_status = wan_nvram_int_temp_status(
+			DNSMASQ_RELOAD_PENDING, 1);
+		if (pending_status != 0) {
+			saved_errno = pending_status;
+			if (fclose(fp) != 0)
+				logmessage(LOGNAME, "cannot close resolver stage after pending-marker failure (errno=%d)",
+					   errno ? errno : EIO);
+			if (dnsmasq_file_discard(resolv_temp) != 0)
+				logmessage(LOGNAME, "cannot remove resolver stage after pending-marker failure (errno=%d)",
+					   errno ? errno : EIO);
+			file_unlock(lock);
+			errno = saved_errno;
+			return saved_errno;
+		}
 		if (dnsmasq_file_publish(fp, resolv_temp, DNS_RESOLV_CONF, 0644) != 0) {
 			saved_errno = errno ? errno : EIO;
 			if (dnsmasq_file_discard(resolv_temp) != 0)
@@ -7715,6 +7757,19 @@ update_resolvconf(int is_first_run, int do_not_notify)
 	}
 
 	file_unlock(lock);
+
+	pending_status = get_nvram_int_checked_status(
+		DNSMASQ_RELOAD_PENDING, &dns_servers_reload_pending);
+	if (pending_status == 0)
+		pending_status = wan_resolver_refresh_policy_dnsmasq_pending_value(
+			0, dns_servers_reload_pending, &dns_servers_reload_pending);
+	if (pending_status != 0) {
+		logmessage(LOGNAME,
+			   "cannot read/validate DNSMasq reload-pending marker (status=%d)",
+			   pending_status);
+		errno = pending_status;
+		return pending_status;
+	}
 
 /* Do not report success when an unsafe upstream snapshot prevented the
  * DNSMasq cache refresh. The resolver file is published, but the daemon
@@ -7762,16 +7817,39 @@ update_resolvconf(int is_first_run, int do_not_notify)
 			return saved_errno;
 		}
 		if (dnsmasq_status > 0) {
+			/*
+			 * Clear before signalling: a concurrent publisher after this
+			 * point sets a new marker that must survive this reload.
+			 */
+			pending_status = dnsmasq_reload_pending_store(0);
+			if (pending_status != 0) {
+				int rearm_status = dnsmasq_reload_pending_store(1);
+				logmessage(LOGNAME,
+					   "cannot clear DNSMasq reload-pending marker before restart (status=%d, rearm=%d)",
+					   pending_status, rearm_status);
+				errno = pending_status;
+				return pending_status;
+			}
 			dns_restart_status = restart_dns();
 			if (dns_restart_status != 0) {
+				int rearm_status = dnsmasq_reload_pending_store(1);
 				logmessage(LOGNAME,
-					   "resolver or split-DNS file published but DNSMasq cache reload failed (status=%d)",
-					   dns_restart_status);
+					   "resolver or split-DNS file published but DNSMasq cache reload failed (status=%d, rearm=%d)",
+					   dns_restart_status, rearm_status);
 				return dns_restart_status;
 			}
+		} else if (dns_servers_reload_pending) {
+			/* An absent daemon will consume the latest files at next start. */
+			pending_status = dnsmasq_reload_pending_store(0);
+			if (pending_status != 0) {
+				int rearm_status = dnsmasq_reload_pending_store(1);
+				logmessage(LOGNAME,
+					   "cannot clear DNSMasq reload-pending marker while daemon is absent (status=%d, rearm=%d)",
+					   pending_status, rearm_status);
+				errno = pending_status;
+				return pending_status;
+			}
 		}
-		/* An absent daemon will read the new file at its next start. */
-		dns_servers_reload_pending = 0;
 	}
 
 	return 0;
