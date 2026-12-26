@@ -2,7 +2,7 @@
 
 ## Cross-session execution mandate
 
-Continue as the same autonomous developer across conversations. Recover live repository state once, read this handoff, then implement the next concrete issue rather than repeating broad audits. For each logical slice: inspect source, callers and tests; fix a confirmed defect; add a focused regression; perform the narrowest useful validation; create all changed blobs and one complete Git tree; create one atomic commit; and update `main` with `expected_sha` and `force=false`. Pending Actions do not block independent work. Do not force-push, create/use development branches or PRs, create partial multi-file commits, or claim unobserved test results.
+Continue as the same autonomous developer across conversations. Recover live repository state once, read this handoff, then implement the next concrete issue rather than repeating broad audits. For each logical slice: inspect source, callers and tests; fix a confirmed defect; add a focused regression; perform the narrowest useful validation; create all changed blobs and one complete Git tree; create one atomic main commit; and update `main` with `expected_sha` and `force=false`. Pending Actions do not block independent work. Do not force-push, create/use development branches or PRs, create partial multi-file commits, or claim unobserved test results.
 
 ## Current repository state
 
@@ -13,7 +13,7 @@ Continue as the same autonomous developer across conversations. Recover live rep
 - No local checkout, local clean-tree state or local build is claimed. This session uses GitHub Git Database objects and non-forced compare-and-swap ref updates.
 - Preserve Linux 4.4 / MIPS / uClibc firmware and BusyBox ash compatibility; avoid newer libc and shell assumptions.
 
-## Active work
+## Active task
 
 ### Detached worker launch and rollback
 
@@ -46,12 +46,14 @@ The firewall staged-hook cleanup registry is intentionally bounded (eight valida
 - On `aad714a`, mdev `51906549125` PASS, notification queue `51906549095` PASS, AI handoff docs `51906549150` PASS, 802.1x `51906549103` PASS. Process-lifecycle `51906549081` and AliyunDrive `51906549093` remained in progress; see Active work for other in-progress runs. The process-lifecycle run did not yet reach its final source checker.
 - No local compile/build or physical router test was performed. Host Actions do not establish hardware behavior; no physical-router/L4 validation is claimed.
 
-## Exact first actions for the next GPT
+## Exact first action for the next GPT
 
 1. Fetch the live `main` SHA and inspect exact push runs triggered by the current process-checker correction. Verify `process-lifecycle-regression` reaches the updated source-contract step and passes; triage any earlier causal failure before declaring the slice validated.
 2. Check remaining exact-head run outcomes, especially AliyunDrive and any cancelled/superseded process regression. Do not wait idly on pending work.
 3. Resume the next bounded P1 source task: inspect `trunk/user/rc/src/init_router_result_policy.h`, `trunk/user/rc/src/init.c`, their result aggregation callers, and the corresponding tests. Trace concrete result precedence and rollback behavior; implement only a caller-backed defect with a focused GNU89 regression. Do not repeat the completed WDS/APCLI/DBDC lifecycle review or detached-exec fixes.
 
-## End-of-session checkpoint
+## Mandatory handoff checkpoint
 
-Before handing off, re-fetch live main and its parent/tree. Record the engineering/source baseline separately from checker-only commits; record exact push statuses and the first concrete next action. If all handoff facts remain accurate, leave this file unchanged and make no no-op commit.
+The checkpoint is mandatory; a document edit is conditional.
+
+Before context exhaustion, refresh this handoff when source baseline, exact Actions evidence, or the first action changes materially. Before handing off, re-fetch live main and its parent/tree. Record the engineering/source baseline separately from checker-only commits; record exact push statuses and the first concrete next action. If all handoff facts remain accurate, leave this file unchanged and make no no-op commit.

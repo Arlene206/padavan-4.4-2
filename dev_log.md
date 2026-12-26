@@ -1,3 +1,8 @@
+## 2026-12-26 — Match the full canonical handoff checkpoint wording
+
+- AI handoff-doc run `51906733955` on `491cdb53cf5beabe17deae3a47995522d85b8b3a` reported that `SESSION_HANDOFF.md` did not explicitly require the mandatory end-of-session accuracy checkpoint. The validator also requires exact canonical section names, the `one atomic main commit` wording, and an explicit `Before context exhaustion` checkpoint.
+- Added the exact required section headings and the sentence `The checkpoint is mandatory; a document edit is conditional.`, and clarified the context-exhaustion update gate. This is a documentation-contract correction, not a product-source change.
+- Exact rerun is required; no AI-doc PASS is claimed for the previous failed SHA.
 ## 2026-12-26 — Align detached rollback checker with the production diagnostic
 
 - The live `start_detached_script()` caller reports `rollback cleanup or SIGCHLD recovery incomplete (status=%d)`, but `scripts/check_process_lifecycle_integration.py` still asserted the former shorter `rollback cleanup incomplete` text. This made the required process-lifecycle gate reject the current implementation even though the helper/caller contract was intentionally expanded to include signal-mask recovery failures.
