@@ -52,7 +52,7 @@ sleep()
 	if [ -n "${DROPBEAR_TEST_LATE_AFTER_SLEEP:-}" ]; then
 		dropbear_test_sleep_count=$(cat "$DROPBEAR_TEST_SLEEP_COUNT") || return 1
 		dropbear_test_sleep_count=$((dropbear_test_sleep_count + 1))
-		printf '%s\\n' "$dropbear_test_sleep_count" > "$DROPBEAR_TEST_SLEEP_COUNT" || return 1
+		printf '%s\n' "$dropbear_test_sleep_count" > "$DROPBEAR_TEST_SLEEP_COUNT" || return 1
 		if [ "$dropbear_test_sleep_count" -eq "$DROPBEAR_TEST_LATE_AFTER_SLEEP" ] &&
 		   [ ! -e "$DROPBEAR_TEST_LATE_MARKER" ]; then
 			make_proc "$DROPBEAR_TEST_LATE_PID" dropbear "$TEST_BIN" "$DROPBEAR_TEST_LATE_START"
