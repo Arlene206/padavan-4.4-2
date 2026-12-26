@@ -10,6 +10,9 @@ on:
       - "trunk/user/rc/src/detached_daemon_start_policy.h"
       - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
       - "trunk/user/rc/src/services_ex.c"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/tests/firewall_startup_policy.c"
   pull_request:
     paths:
       - ".github/workflows/miniupnpd-daemon-lifecycle.yml"
@@ -19,6 +22,9 @@ on:
       - "trunk/user/rc/src/detached_daemon_start_policy.h"
       - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
       - "trunk/user/rc/src/services_ex.c"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/tests/firewall_startup_policy.c"
 
 permissions:
   contents: read
@@ -153,4 +159,58 @@ jobs:
           assert "errno = saved_errno ? saved_errno : EIO;" in body
           assert "return -1;" in body
           print("MiniUPnP update refuses to report success when no daemon accepts SIGUSR1: PASS")
+          PY
+      - name: Verify UPnP runtime launch preserves boot firewall/WAN authorization
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          services = Path("trunk/user/rc/src/services.c").read_text()
+          services_ex = Path("trunk/user/rc/src/services_ex.c").read_text()
+          header = Path("trunk/user/rc/src/rc.h").read_text()
+          policy_test = Path("trunk/user/rc/src/tests/firewall_startup_policy.c").read_text()
+
+          def function_body(source, marker):
+              start = source.index(marker)
+              brace = source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:pos]
+              raise AssertionError("incomplete function: " + marker)
+
+          assert "static int upnp_boot_start_allowed;" in services
+          assert "static int upnp_boot_start_allowed = 1;" not in services
+          authorization = function_body(
+              services, "services_upnp_start_authorization_status(void)"
+          )
+          assert "firewall_startup_policy_protected_listener_start_status(" in authorization
+          assert "upnp_boot_start_allowed" in authorization
+          assert "errno = status;" in authorization
+
+          start = function_body(services_ex, "start_upnp_locked(void)")
+          service_policy = start.index("miniupnpd_read_stop_policy(&should_stop)")
+          authorization_check = start.index("services_upnp_start_authorization_status()")
+          process_scan = start.index("miniupnpd_process_presence(&scan_error)")
+          assert service_policy < authorization_check < process_scan
+          assert "return service_policy_status;" in start[authorization_check:process_scan]
+
+          update = function_body(services_ex, "update_upnp_locked(int allow_start)")
+          start_branch = update.index("return start_upnp_locked();")
+          running_gate = update.index("services_upnp_start_authorization_status()")
+          signal = update.index("miniupnpd_signal_snapshot(")
+          assert start_branch < running_gate < signal
+          denied = update[running_gate:signal]
+          assert "state != PROCESS_PRESENCE_RUNNING" in denied
+          assert "stop_upnp_locked()" in denied
+          assert "return service_policy_status;" in denied
+
+          assert "int services_upnp_start_authorization_status(void);" in header
+          assert "firewall_startup_policy_upnp_boot_allowed(0, EIO, 0)" in policy_test
+          assert "firewall_startup_policy_protected_listener_start_status(" in policy_test
+          print("MiniUPnP immutable boot authorization gates launch and runtime update: PASS")
           PY

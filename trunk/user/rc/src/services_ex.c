@@ -3660,6 +3660,12 @@ start_upnp_locked(void)
 	if (should_stop)
 		return 0;
 
+	service_policy_status = services_upnp_start_authorization_status();
+	if (service_policy_status != 0) {
+		errno = service_policy_status;
+		return service_policy_status;
+	}
+
 	state = miniupnpd_process_presence(&scan_error);
 	if (state == PROCESS_PRESENCE_RUNNING) {
 		logmessage(LOGNAME, "miniupnpd is already running; duplicate start skipped");
@@ -4018,6 +4024,24 @@ update_upnp_locked(int allow_start)
 	if (action == MINIUPNPD_DAEMON_START) {
 		process_snapshot_release(&snapshot);
 		return start_upnp_locked();
+	}
+
+	service_policy_status = services_upnp_start_authorization_status();
+	if (service_policy_status != 0) {
+		if (state != PROCESS_PRESENCE_RUNNING) {
+			process_snapshot_release(&snapshot);
+			errno = miniupnpd_presence_error(state, EIO);
+			return errno;
+		}
+		process_snapshot_release(&snapshot);
+		result = stop_upnp_locked();
+		if (result != 0)
+			return result;
+		errno = service_policy_status;
+		logmessage(LOGNAME,
+			   "UPnP update refused and daemon stopped because boot firewall/WAN authorization was denied (status=%d)",
+			   service_policy_status);
+		return service_policy_status;
 	}
 
 	service_policy_status = miniupnpd_read_stop_policy(&should_stop);

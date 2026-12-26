@@ -57,7 +57,7 @@
 #endif
 
 /* Boot-only gates set by init_router() after firewall/WAN readiness is known. */
-static int upnp_boot_start_allowed = 1;
+static int upnp_boot_start_allowed;
 /* Fail closed until PID 1 explicitly verifies the remote-service prerequisites. */
 static int vpn_server_boot_start_allowed;
 /* Runtime revocation is separate from immutable boot authorization. */
@@ -169,6 +169,21 @@ void
 services_set_upnp_boot_start_allowed(int allow_upnp_start)
 {
 	upnp_boot_start_allowed = allow_upnp_start != 0;
+}
+
+int
+services_upnp_start_authorization_status(void)
+{
+	int status = firewall_startup_policy_protected_listener_start_status(
+		upnp_boot_start_allowed);
+
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "refusing UPnP startup because boot firewall/WAN authorization was not granted (status=%d)",
+			   status);
+	}
+	return status;
 }
 
 void
