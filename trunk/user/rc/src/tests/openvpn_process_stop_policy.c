@@ -52,10 +52,22 @@ main(void)
 		inventory_identity.start_time = other_identity.start_time = 99;
 		inventory_identity.argv0_hash = other_identity.argv0_hash = 11;
 		inventory_identity.argv1_hash = other_identity.argv1_hash = 22;
+		inventory_identity.argv2_hash =
+			process_inventory_argument_hash("openvpn-srv", 11);
+		other_identity.argv2_hash = inventory_identity.argv2_hash;
 		strcpy(inventory_identity.comm, "openvpn");
 		strcpy(other_identity.comm, "openvpn");
+		assert(openvpn_process_stop_identity_matches_role(
+			&inventory_identity, "openvpn-srv"));
+		assert(!openvpn_process_stop_identity_matches_role(
+			&inventory_identity, "openvpn-cli"));
 		assert(openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
 			1, &inventory_identity, &other_identity));
+		other_identity.argv2_hash =
+			process_inventory_argument_hash("openvpn-cli", 11);
+		assert(!openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
+			1, &inventory_identity, &other_identity));
+		other_identity.argv2_hash = inventory_identity.argv2_hash;
 		other_identity.start_time++;
 		assert(!openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
 			1, &inventory_identity, &other_identity));

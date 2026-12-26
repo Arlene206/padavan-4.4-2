@@ -1,9 +1,9 @@
 ## 2026-12-26 rolling-window rotation — part-083
 
-- [part-083.md](2026/12/part-083.md) — 104 complete records preserved in chronological order, from **2026-12-25 development log — WAN6 consistency and wireless lifecycle** through **2026-12-26 06:36 CST — Close the PPPD late-child startup rollback gap**; 132347 UTF-8 bytes; Git blob `4cbf9292ba696d3ae709f3a51516e8c6fede4e0c`.
-- The root `dev_log.md` retains its newest 20 complete records; older displaced entries are appended here in chronological order.
+- [part-083.md](2026/12/part-083.md) — 105 complete records preserved chronologically, from **2026-12-25 development log — WAN6 consistency and wireless lifecycle** through **2026-12-26 — Preserve an existing OpenVPN role during startup rollback**; 133368 UTF-8 bytes; Git blob `361f42763a65c0c7158208738dadd075ff619b9f`.
+- Root `dev_log.md` retains its newest 20 complete records; each displaced oldest entry is appended here in chronological order.
 
-| `docs/dev-log/2026/12/part-083.md` | 104 | 2026-12-25 development log — WAN6 consistency and wireless lifecycle → 2026-12-26 06:36 CST — Close the PPPD late-child startup rollback gap | 132347 | `4cbf9292ba696d3ae709f3a51516e8c6fede4e0c` |
+| `docs/dev-log/2026/12/part-083.md` | 105 | 2026-12-25 development log — WAN6 consistency and wireless lifecycle → 2026-12-26 — Preserve an existing OpenVPN role during startup rollback | 133368 | `361f42763a65c0c7158208738dadd075ff619b9f` |
 
 ## 2026-12-25 rolling-window rotation — part-082
 

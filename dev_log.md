@@ -1,3 +1,12 @@
+## 2026-12-26 — Bind OpenVPN PID-file authority to the daemon role argv
+
+- Parent main SHA: `76c51bff379912232be447c43da8c60a2d1ed5cd`. The server and client exec with `--daemon openvpn-srv` / `--daemon openvpn-cli`. OpenVPN 2.5.10 uses the progname as a syslog label; POSIX `daemon(3)` does not rewrite argv, so the role remains visible in procfs argv[2].
+- The defect: shared inventory recorded argv[0]/argv[1] only, so an opposite-role PID from the other writepid file could pass generic `openvpn` identity checks and authorize a signal. The same generic identity was used to recognize the opposite role during missing-PID-file recovery.
+- Added argv[2] hashing to process identity, capture and revalidation. Added fake-procfs regression proving server/client argv[2] differs and a same-PID role change invalidates the saved identity.
+- Bound server PID file to `openvpn-srv` and client PID file to `openvpn-cli` before stop authority is returned. Unknown PID-file mappings and wrong-role processes fail closed; missing-PID-file role comparison includes argv[2]. Added policy tests and made PID-authority Actions compile/run procfs inventory tests under GNU89, `-Werror`, ASan and UBSan.
+- Parent exact Actions: PID1, mdev, Process lifecycle, HTTPD, 802.1X, NVRAM, workflow-size, AP/router, MiniUPnP and handoff checks passed. Parent XY-C1 run `51866963480` remained IN_PROGRESS at Build XY-C1; TRX/artifact pending, so no L3 claim for parent. Exact-head Actions for this role-identity commit are pending at creation; physical-router L4 remains NOT VERIFIED.
+- Rolling root log: previous root contained 20 records. Its oldest complete record is appended chronologically to `part-083.md`; newest 20 remain in root.
+
 ## 2026-12-25 — Preserve PID 1 shutdown on both synchronous child-wait backoff paths
 
 - Exact parent main SHA: `01148652c3fe25744bf6ec5c14a45159a1d660f6`. PID 1 emergency wait run `51866371864` failed in its GNU89/Werror/ASan/UBSan regression: the shutdown-during-backoff test set shutdown from the backoff callback after WNOHANG returned zero, but production code entered blocking wait and the fixture rejected the unexpected second wait. The hard-WNOHANG-error branch already checked shutdown; the ordinary empty-poll branch did not.
@@ -131,11 +140,4 @@
 - Other completed (0): none
 - No PASS is inferred for a PENDING or missing workflow. OpenVPN code remains subject to exact-SHA C regression and source-contract validation.
 - L3 MIPS/uClibc Build/TRX/artifact and L4 physical-router checks remain NOT VERIFIED unless explicitly completed on this SHA.
-
-## 2026-12-26 — Preserve an existing OpenVPN role during startup rollback
-
-- Follow-up base SHA: `50df3ab32e7c02599bdaf31bb0855333cfa590e4`. Review found that post-launch rollback must never signal a pre-existing same-role OpenVPN process. The server manager also cleared `/tmp/vpns.leases` before checking whether the OpenVPN server was already running.
-- Added exact PID-file identity preflight status: ABSENT proceeds, RUNNING returns already-running without touching the process, and UNKNOWN/invalid fails closed. Both direct OpenVPN starters preflight before config, runtime-state or interface mutation.
-- Added `openvpn_server_start_preflight()` and invoked it in `start_vpn_server_locked()` before `clear_vpns_lease_file()`, preserving live leases when a server is already active. Added GNU89 regression for ABSENT/RUNNING/UNKNOWN/invalid outcomes and tightened both OpenVPN source-contract checkers.
-- No exact-head Actions are available yet for this follow-up SHA. L3 and physical-router L4 are NOT VERIFIED.
 

@@ -1706,6 +1706,7 @@ openvpn_read_process_identity_internal(const char *pidfile,
 	enum process_presence state, other_state;
 	struct process_identity other_identity;
 	const char *other_pidfile = NULL;
+	const char *expected_daemon_name;
 	pid_t pid;
 	int fd, saved_errno, scan_error, only_other_role_process = 0;
 	size_t used = 0, i;
@@ -1713,6 +1714,14 @@ openvpn_read_process_identity_internal(const char *pidfile,
 	unsigned int read_interruptions = 0;
 
 	if (!pidfile || !identity) {
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (strcmp(pidfile, SERVER_PID_FILE) == 0)
+		expected_daemon_name = "openvpn-srv";
+	else if (strcmp(pidfile, CLIENT_PID_FILE) == 0)
+		expected_daemon_name = "openvpn-cli";
+	else {
 		errno = EINVAL;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
@@ -1804,6 +1813,15 @@ openvpn_read_process_identity_internal(const char *pidfile,
 			continue;
 		*identity = snapshot.items[i];
 		process_snapshot_release(&snapshot);
+		/*
+		 * A PID from the other role's writepid file must never authorize
+		 * a signal, even though both daemons have comm "openvpn".
+		 */
+		if (!openvpn_process_stop_identity_matches_role(
+			identity, expected_daemon_name)) {
+			errno = EPROTO;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
 		state = process_identity_validate("openvpn", identity);
 		if (state == PROCESS_PRESENCE_UNKNOWN)
 			errno = EIO;

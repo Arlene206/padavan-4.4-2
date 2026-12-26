@@ -336,6 +336,24 @@ fake_add(struct fake_context *context, pid_t pid, const char *comm,
 	process->cmdline_length = length + 1;
 }
 
+static void
+fake_set_argv(struct fake_context *context, pid_t pid,
+	      const char *const argv[], size_t argc)
+{
+	struct fake_process *process = fake_find(context, pid);
+	size_t i, used = 0;
+
+	assert(process != NULL);
+	for (i = 0; i < argc; i++) {
+		size_t length = strlen(argv[i]);
+		assert(used + length + 1 <= sizeof(process->cmdline));
+		memcpy(process->cmdline + used, argv[i], length);
+		used += length;
+		process->cmdline[used++] = '\0';
+	}
+	process->cmdline_length = used;
+}
+
 static enum process_presence
 run_scan_for(struct fake_context *context, struct process_snapshot *snapshot,
 	     const char *process_name)
@@ -1139,6 +1157,43 @@ test_process_io_close_preserves_operation_error(void)
 }
 
 
+
+static void
+test_argv2_role_argument_is_captured_and_revalidated(void)
+{
+	const char *entries[] = { "4242" };
+	const char *server_argv[] = {
+		"/usr/sbin/openvpn", "--daemon", "openvpn-srv",
+		"--cd", "/etc/openvpn/server", "--config", "server.conf"
+	};
+	const char *client_argv[] = {
+		"/usr/sbin/openvpn", "--daemon", "openvpn-cli",
+		"--cd", "/etc/openvpn/client", "--config", "client.conf"
+	};
+	struct fake_context context;
+	struct process_snapshot snapshot;
+	const struct process_identity *identity;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 4242, "openvpn", "/usr/sbin/openvpn");
+	fake_set_argv(&context, 4242, server_argv,
+		      sizeof(server_argv) / sizeof(server_argv[0]));
+	assert(run_scan_for(&context, &snapshot, "openvpn") ==
+	       PROCESS_PRESENCE_RUNNING);
+	assert(snapshot.count == 1);
+	identity = &snapshot.items[0];
+	assert(process_identity_argv2_matches(identity, "openvpn-srv"));
+	assert(!process_identity_argv2_matches(identity, "openvpn-cli"));
+
+	/* A same-PID, same-comm role change invalidates the original identity. */
+	fake_set_argv(&context, 4242, client_argv,
+		      sizeof(client_argv) / sizeof(client_argv[0]));
+	assert(process_identity_validate_with_ops(
+		"openvpn", identity, &fake_ops, &context) ==
+	       PROCESS_PRESENCE_ABSENT);
+	process_snapshot_release(&snapshot);
+}
+
 static void
 test_process_inventory_presence_errno(void)
 {
@@ -1180,6 +1235,7 @@ main(void)
 	test_process_io_close_preserves_operation_error();
 	test_process_inventory_null_snapshot_sets_einval();
 	test_process_inventory_presence_errno();
+	test_argv2_role_argument_is_captured_and_revalidated();
 	test_argv1_argument_does_not_spoof_truncated_comm();
 	test_long_truncated_comm_requires_matching_argv1();
 	test_long_truncated_comm_rejects_unmatched_argv1();

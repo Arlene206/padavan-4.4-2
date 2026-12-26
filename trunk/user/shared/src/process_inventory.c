@@ -157,14 +157,7 @@ proc_ops_valid(const struct process_inventory_ops *ops)
 static unsigned long long
 proc_hash(const char *value, size_t length)
 {
-	unsigned long long hash = 1469598103934665603ULL;
-	size_t i;
-
-	for (i = 0; i < length; i++) {
-		hash ^= (unsigned char)value[i];
-		hash *= 1099511628211ULL;
-	}
-	return hash;
+	return process_inventory_argument_hash(value, length);
 }
 
 static const char *
@@ -351,8 +344,8 @@ proc_read_identity(const char *process_name, pid_t pid,
 	struct process_identity verified_identity;
 	size_t stat_length, cmdline_length, verified_cmdline_length;
 	char *cmdline_snapshot = NULL;
-	char *argv0, *first_end, *second, *second_end;
-	size_t argv0_length, argv1_length;
+	char *argv0, *first_end, *second, *second_end, *third, *third_end;
+	size_t argv0_length, argv1_length, argv2_length;
 	int path_length;
 	int matched = 0;
 	int comm_matches;
@@ -393,6 +386,7 @@ proc_read_identity(const char *process_name, pid_t pid,
 
 	identity->argv0_hash = 0;
 	identity->argv1_hash = 0;
+	identity->argv2_hash = 0;
 	comm_matches = identity->comm_truncated ?
 		!strncmp(identity->comm, process_name, sizeof(identity->comm) - 1) :
 		!strcmp(identity->comm, process_name);
@@ -429,6 +423,7 @@ proc_read_identity(const char *process_name, pid_t pid,
 		identity->argv0_hash = proc_hash(argv0, argv0_length);
 
 		second = first_end + 1;
+		second_end = cmdline + cmdline_length;
 		argv1_length = 0;
 		if (second < cmdline + cmdline_length) {
 			second_end = (char *)memchr(second, '\0',
@@ -437,6 +432,17 @@ proc_read_identity(const char *process_name, pid_t pid,
 				second_end = cmdline + cmdline_length;
 			argv1_length = (size_t)(second_end - second);
 			identity->argv1_hash = proc_hash(second, argv1_length);
+		}
+		/* OpenVPN's --daemon progname is the third NUL-delimited argument. */
+		if (second_end < cmdline + cmdline_length &&
+		    second_end + 1 < cmdline + cmdline_length) {
+			third = second_end + 1;
+			third_end = (char *)memchr(third, '\0',
+				(size_t)(cmdline + cmdline_length - third));
+			if (!third_end)
+				third_end = cmdline + cmdline_length;
+			argv2_length = (size_t)(third_end - third);
+			identity->argv2_hash = proc_hash(third, argv2_length);
 		}
 		/* argv1 is only a fallback for a genuinely matching long comm prefix. */
 		matched = !strcmp(proc_basename(argv0), process_name) ||
@@ -791,6 +797,7 @@ process_identity_validate_with_ops(const char *process_name,
 	if (current.start_time != identity->start_time ||
 	    current.argv0_hash != identity->argv0_hash ||
 	    current.argv1_hash != identity->argv1_hash ||
+	    current.argv2_hash != identity->argv2_hash ||
 	    current.comm_truncated != identity->comm_truncated ||
 	    strcmp(current.comm, identity->comm) != 0) {
 		errno = 0;

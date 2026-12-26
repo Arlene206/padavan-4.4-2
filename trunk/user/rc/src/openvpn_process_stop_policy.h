@@ -46,6 +46,14 @@ openvpn_process_stop_parse_pid(const char *text, size_t length, pid_t *pid)
 	return 0;
 }
 
+/* OpenVPN 2.5 --daemon progname remains argv[2] after POSIX daemon(). */
+static inline int
+openvpn_process_stop_identity_matches_role(
+	const struct process_identity *identity, const char *daemon_name)
+{
+	return process_identity_argv2_matches(identity, daemon_name);
+}
+
 /* A missing writepid file is not proof that its daemon has stopped:
  * require a complete inventory scan before permitting resource cleanup. */
 static inline int
@@ -59,6 +67,7 @@ openvpn_process_stop_missing_pidfile_other_identity_is_only_process(
 	       inventory_identity->start_time == other_identity->start_time &&
 	       inventory_identity->argv0_hash == other_identity->argv0_hash &&
 	       inventory_identity->argv1_hash == other_identity->argv1_hash &&
+	       inventory_identity->argv2_hash == other_identity->argv2_hash &&
 	       inventory_identity->comm_truncated == other_identity->comm_truncated &&
 	       strcmp(inventory_identity->comm, other_identity->comm) == 0;
 }

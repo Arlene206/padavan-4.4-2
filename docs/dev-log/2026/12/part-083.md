@@ -671,3 +671,10 @@
 - Extended the PPPD GNU89 regression with late-child/second-stop, sticky-UNKNOWN and interrupted-wait cases. Extended the existing VPN workflow's identical push/PR path filters, added ASan/UBSan test execution, and added production callback/source contract checks while retaining the xl2tpd attach coverage.
 - USB hotplug umbrella #51859065694 PASS on exact base SHA `870b1bf`. XY-C1 run #51859065752 was IN_PROGRESS on that SHA at last observation; no current PPPD-slice L3 or router L4 validation is claimed.
 
+## 2026-12-26 — Preserve an existing OpenVPN role during startup rollback
+
+- Follow-up base SHA: `50df3ab32e7c02599bdaf31bb0855333cfa590e4`. Review found that post-launch rollback must never signal a pre-existing same-role OpenVPN process. The server manager also cleared `/tmp/vpns.leases` before checking whether the OpenVPN server was already running.
+- Added exact PID-file identity preflight status: ABSENT proceeds, RUNNING returns already-running without touching the process, and UNKNOWN/invalid fails closed. Both direct OpenVPN starters preflight before config, runtime-state or interface mutation.
+- Added `openvpn_server_start_preflight()` and invoked it in `start_vpn_server_locked()` before `clear_vpns_lease_file()`, preserving live leases when a server is already active. Added GNU89 regression for ABSENT/RUNNING/UNKNOWN/invalid outcomes and tightened both OpenVPN source-contract checkers.
+- No exact-head Actions are available yet for this follow-up SHA. L3 and physical-router L4 are NOT VERIFIED.
+

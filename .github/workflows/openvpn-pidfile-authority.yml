@@ -7,12 +7,18 @@ on:
       - "trunk/user/rc/src/vpn_openvpn.c"
       - "trunk/user/rc/src/openvpn_process_stop_policy.h"
       - "trunk/user/rc/src/tests/openvpn_process_stop_policy.c"
+      - "trunk/user/shared/src/process_inventory.h"
+      - "trunk/user/shared/src/process_inventory.c"
+      - "trunk/user/shared/src/tests/process_inventory.c"
   pull_request:
     paths:
       - ".github/workflows/openvpn-pidfile-authority.yml"
       - "trunk/user/rc/src/vpn_openvpn.c"
       - "trunk/user/rc/src/openvpn_process_stop_policy.h"
       - "trunk/user/rc/src/tests/openvpn_process_stop_policy.c"
+      - "trunk/user/shared/src/process_inventory.h"
+      - "trunk/user/shared/src/process_inventory.c"
+      - "trunk/user/shared/src/tests/process_inventory.c"
 
 permissions:
   contents: read
@@ -32,12 +38,26 @@ jobs:
             -o "$RUNNER_TEMP/openvpn-process-stop-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/openvpn-process-stop-policy"
+      - name: Compile and run shared procfs argv identity regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/process_inventory.c \
+            trunk/user/shared/src/tests/process_inventory.c \
+            -o "$RUNNER_TEMP/process-inventory-argv2"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/process-inventory-argv2"
       - name: Verify missing PID-file authority is checked against procfs before cleanup
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           source = Path("trunk/user/rc/src/vpn_openvpn.c").read_text()
+          role_policy = Path("trunk/user/rc/src/openvpn_process_stop_policy.h").read_text()
+          inventory_header = Path("trunk/user/shared/src/process_inventory.h").read_text()
+          inventory_test = Path("trunk/user/shared/src/tests/process_inventory.c").read_text()
 
           def function_body(signature):
               start = source.index(signature)
@@ -73,6 +93,17 @@ jobs:
           assert "openvpn_process_stop_missing_pidfile_presence(" in missing_block
           assert "openvpn_process_stop_missing_pidfile_other_identity_is_only_process(" in missing_block
           assert "return PROCESS_PRESENCE_ABSENT;" not in missing_block
+
+          server_role = reader.index('expected_daemon_name = "openvpn-srv"')
+          client_role = reader.index('expected_daemon_name = "openvpn-cli"')
+          role_check = reader.index("openvpn_process_stop_identity_matches_role(")
+          identity_validation = reader.index('process_identity_validate("openvpn", identity)')
+          assert server_role < client_role < role_check < identity_validation
+          assert "argv2_hash" in inventory_header
+          assert "process_identity_argv2_matches" in inventory_header
+          assert "process_inventory_argument_hash" in role_policy
+          assert "inventory_identity->argv2_hash == other_identity->argv2_hash" in role_policy
+          assert "test_argv2_role_argument_is_captured_and_revalidated" in inventory_test
 
           server_stop = function_body("stop_openvpn_server(void)")
           client_stop = function_body("stop_openvpn_client(void)")

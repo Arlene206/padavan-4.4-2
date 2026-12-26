@@ -36,10 +36,34 @@ struct process_identity {
 	unsigned long long start_time;
 	unsigned long long argv0_hash;
 	unsigned long long argv1_hash;
+	unsigned long long argv2_hash;
 	char comm[16];
 	/* Full 15-byte Linux comm may be truncated and needs argv evidence. */
 	unsigned char comm_truncated;
 };
+
+/* Stable hash shared by procfs snapshots and callers checking a known argv item. */
+static inline unsigned long long
+process_inventory_argument_hash(const char *value, size_t length)
+{
+	unsigned long long hash = 1469598103934665603ULL;
+	size_t i;
+
+	for (i = 0; i < length; i++) {
+		hash ^= (unsigned char)value[i];
+		hash *= 1099511628211ULL;
+	}
+	return hash;
+}
+
+static inline int
+process_identity_argv2_matches(const struct process_identity *identity,
+			       const char *expected)
+{
+	return identity && expected && *expected &&
+	       identity->argv2_hash ==
+	       process_inventory_argument_hash(expected, strlen(expected));
+}
 
 struct process_snapshot {
 	enum process_presence state;
