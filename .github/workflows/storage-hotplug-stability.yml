@@ -3832,15 +3832,16 @@ jobs:
               assert push_filters.count(header_path) == 1
               assert pr_filters.count(header_path) == 1
 
+          # Keep function_body() signatures brace-free; it finds the opening brace.
           # Standalone stop wrappers report the transaction result observed
           # while the storage operation lock is held. A second procfs query
           # after unlock races a concurrent start/restart and can falsely fail
           # a stop that already completed successfully.
           for public_signature, locked_signature, presence_query in (
-              ("stop_dms(void)\n{", "stop_dms_locked(void)\n{", "is_dms_run"),
-              ("stop_itunes(void)\n{", "stop_itunes_locked(void)\n{", "is_itunes_run"),
-              ("stop_torrent(void)\n{", "stop_torrent_locked(void)\n{", "is_torrent_run"),
-              ("stop_aria(void)\n{", "stop_aria_locked(void)\n{", "is_aria_run"),
+              ("stop_dms(void)", "stop_dms_locked(void)", "is_dms_run"),
+              ("stop_itunes(void)", "stop_itunes_locked(void)", "is_itunes_run"),
+              ("stop_torrent(void)", "stop_torrent_locked(void)", "is_torrent_run"),
+              ("stop_aria(void)", "stop_aria_locked(void)", "is_aria_run"),
           ):
               public_body = function_body(storage, public_signature)
               compact_public = "".join(public_body.split())
