@@ -1,3 +1,9 @@
+## 2026-12-26 — Align WAN route workflow event path filters
+
+- Compared current WAN route workflow dependencies: `push` contained 6 paths absent from `pull_request`; no paths were present only on the PR side. Added every missing push dependency to the PR filter without removing any trigger.
+- Strengthened `check_wan_vlan_setup.py` to reject duplicate path entries, require its own checker plus bridge IPv6 policy/test in both event filters, and enforce exact push/PR path-set equality.
+- Parent `main`: `ad44d8e93bd304ebc759b76ca33a25511be2ac6f`. Exact-head WAN route run #51984138850 was QUEUED at inspection; no result is inferred from another SHA.
+
 ## 2026-12-26 — Point AP-client association regression at the WAN implementation body
 
 - WAN route run #51983861752 on exact SHA `9bed02e70e5413c8cadc355f51acb90dc8a13977` passed the WAN VLAN/bridge and service-result checks, then failed only in `scripts/check_apcli_wait_status.py`. The checker extracted `start_wan(void)`, which is now a thin compatibility wrapper, so the three actual USB-RAS/regular-PPP/IPoE association gates were invisible to the test contract.

@@ -1412,12 +1412,26 @@ for call in ("control_if_ipv6(wan_ifname, 0)", "control_if_ipv6(bwan_ifname, 0)"
              "control_if_ipv6(br_ifname, 0)"):
     require(call not in soft_wan_compact, "WAN bridge contains unchecked operation " + call)
 
+workflow_event_paths = {}
 for event in ("push", "pull_request"):
     part = workflow.split("  " + event + ":", 1)[1]
     end = "  pull_request:" if event == "push" else "jobs:"
     paths = part.split(end, 1)[0]
-    for path in ("trunk/user/rc/src/bridge_ipv6_policy.h", "trunk/user/rc/src/tests/bridge_ipv6_policy.c"):
-        require(paths.count('"' + path + '"') == 1, "missing/duplicate workflow path " + path)
+    event_paths = [
+        line.strip()[3:-1]
+        for line in paths.splitlines()
+        if line.strip().startswith('- "') and line.strip().endswith('"')
+    ]
+    require(len(event_paths) == len(set(event_paths)),
+            event + " path filter must not contain duplicate entries")
+    workflow_event_paths[event] = set(event_paths)
+    for path in ("trunk/user/rc/src/bridge_ipv6_policy.h",
+                 "trunk/user/rc/src/tests/bridge_ipv6_policy.c",
+                 "scripts/check_wan_vlan_setup.py"):
+        require(paths.count('"' + path + '"') == 1,
+                event + " path filter missing/duplicates " + path)
+require(workflow_event_paths["push"] == workflow_event_paths["pull_request"],
+        "WAN route push and pull_request path filters must remain aligned")
 require("Compile and run bridge IPv6 disable gate regression" in workflow and
         "ASAN_OPTIONS=detect_leaks=1 /tmp/bridge-ipv6-policy" in workflow,
         "workflow must execute bridge IPv6 regression")

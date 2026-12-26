@@ -341,6 +341,12 @@ on:
       - "trunk/user/pppoe/tests/detect_status.sh"
       - "trunk/user/pppoe/mwan.sh"
       - "trunk/user/pppoe/tests/mwan_lifecycle.sh"
+      - "scripts/check_static_route_delete_idempotence.py"
+      - "trunk/user/rc/src/iptv_proxy_enable_port_policy.h"
+      - "trunk/user/rc/src/tests/iptv_proxy_enable_port_policy.c"
+      - "trunk/user/rc/src/tests/wan_ipv4_connectivity_policy.c"
+      - "trunk/user/rc/src/wan_vlan_vid_policy.h"
+      - "trunk/user/rc/src/tests/wan_vlan_vid_policy.c"
 
 jobs:
   wan-route-status:
