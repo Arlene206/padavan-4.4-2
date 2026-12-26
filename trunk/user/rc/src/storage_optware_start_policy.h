@@ -169,6 +169,16 @@ storage_optware_stop_policy_result(int worker_presence, int group_presence,
 }
 
 /*
+ * A revoked Optware worker may resume only after its private process group
+ * has been confirmed absent. Unknown/error stop results stay fail closed.
+ */
+static inline int
+storage_optware_revoke_resume_allowed(int restart_pending, int stop_status)
+{
+	return restart_pending != 0 && stop_status == 0;
+}
+
+/*
  * UBI detach is complete only when the pre-state is known and the post-state
  * confirms that the RWFS UBI device is absent.
  */

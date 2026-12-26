@@ -5119,6 +5119,9 @@ static int
 services_stop_protected_listeners_on_revoke(int allow_listeners)
 {
 	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
+#if defined(USE_NAND_FLASH)
+		request_rwfs_optware_firewall_revoke,
+#endif
 		stop_httpd,
 		stop_telnetd,
 		stop_udpxy,

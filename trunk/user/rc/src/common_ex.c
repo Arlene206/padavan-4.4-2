@@ -1298,6 +1298,8 @@ static int rwfs_optware_result_fd = -1;
 /* Hold the worker alive as the private process-group identity until stop. */
 static int rwfs_optware_control_fd = -1;
 static int rwfs_optware_start_pending = 0;
+static int rwfs_optware_revoke_pending = 0;
+static int rwfs_optware_revoke_restart_pending = 0;
 static pid_t rwfs_optware_worker_pid = -1;
 static unsigned int rwfs_optware_retry_delay =
 	STORAGE_OPTWARE_RETRY_INITIAL_SECONDS;
@@ -1600,6 +1602,36 @@ int
 retry_rwfs_optware(void)
 {
 	int child_result, saved_errno, stop_status, start_status;
+
+	/*
+	 * Firewall revocation is handled before reading a stale startup result or
+	 * considering a replacement launch. The stop routine only signals the
+	 * owned private process group; arbitrary init.d stop hooks are never run.
+	 */
+	if (rwfs_optware_revoke_pending) {
+		stop_status = stop_rwfs_optware();
+		if (stop_status != 0) {
+			logmessage(LOGNAME,
+				   "MTD Optware firewall-revocation stop is not yet confirmed (status=%d); refusing restart",
+				   stop_status);
+			rwfs_optware_schedule_retry();
+			rwfs_optware_schedule_result_poll();
+			return 1;
+		}
+
+		rwfs_optware_revoke_pending = 0;
+		rwfs_optware_start_pending =
+			storage_optware_revoke_resume_allowed(
+				rwfs_optware_revoke_restart_pending, stop_status);
+		rwfs_optware_revoke_restart_pending = 0;
+		rwfs_optware_retry_at = 0;
+		rwfs_optware_retry_delay = STORAGE_OPTWARE_RETRY_INITIAL_SECONDS;
+		if (rwfs_optware_start_pending) {
+			rwfs_optware_schedule_retry();
+			rwfs_optware_schedule_result_poll();
+		}
+		return 1;
+	}
 
 	if (!rwfs_optware_start_pending)
 		return 0;
@@ -1933,12 +1965,37 @@ stop_rwfs_optware(void)
 			   worker_presence, group_presence, result);
 	return result;
 }
+
+/*
+ * Firewall callbacks only queue work. PID 1's deferred retry loop later
+ * retires the owned private process group without executing user stop hooks.
+ */
+int
+request_rwfs_optware_firewall_revoke(void)
+{
+	if (rwfs_optware_revoke_pending)
+		return 0;
+
+	rwfs_optware_revoke_restart_pending =
+		rwfs_optware_start_pending || rwfs_optware_worker_pid > 0 ||
+		rwfs_optware_result_fd >= 0 || rwfs_optware_control_fd >= 0;
+	if (!rwfs_optware_revoke_restart_pending)
+		return 0;
+
+	rwfs_optware_revoke_pending = 1;
+	logmessage(LOGNAME,
+		   "queuing deferred MTD Optware stop after protected-listener authorization was revoked");
+	rwfs_optware_schedule_retry();
+	rwfs_optware_schedule_result_poll();
+	return 0;
+}
 #else
 inline int mount_rwfs_partition(void) { return 0; }
 inline int umount_rwfs_partition(void) { return 0; }
 inline int start_rwfs_optware(void) { return 0; }
 inline int retry_rwfs_optware(void) { return 0; }
 inline int stop_rwfs_optware(void) { return 0; }
+inline int request_rwfs_optware_firewall_revoke(void) { return 0; }
 #endif
 
 static enum process_presence

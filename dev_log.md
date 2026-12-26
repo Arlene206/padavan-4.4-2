@@ -1,3 +1,13 @@
+## 2026-12-26 — Queue MTD Optware teardown on runtime firewall revocation
+
+- Parent main: `9fb44ea12fb6eafa1039ae53863b8dabb599be62`; the previous Optware-start authorization commit had 38/39 push Actions completed successfully at last poll. Process inventory/lifecycle `51932523994`, AI handoff docs `51932523919`, and USB hotplug `51932523641` passed. XY-C1 validation `51932523678` was still building; no artifact/L3 result was available.
+- Closed the MTD/RWFS runtime-revocation gap: protected-listener revocation now calls `request_rwfs_optware_firewall_revoke()`, which only captures pending restart intent and schedules deferred work. It never runs arbitrary Optware service stop hooks or the blocking stop routine from the firewall callback.
+- PID 1's deferred `retry_rwfs_optware()` gives revoke state priority over normal result/start handling, invokes the existing private-process-group stop routine, and keeps the request fail closed on any unconfirmed stop. Only a confirmed stop can restore a pending startup; the normal MTD launch path rechecks firewall authorization.
+- Added `storage_optware_revoke_resume_allowed()` policy and regression cases for success, no restart intent, positive errors and negative/unknown errors. Extended Process source contracts and push/PR path filters for the policy header and C test.
+- L1 source ordering and callback-boundary review PASS in the edited content. Local C/Python execution NOT RUN (no checkout/toolchain). Exact-head Actions for THIS COMMIT PENDING; no L3/L4 claim.
+- Remaining: removable-storage Optware is startup-gated but lacks retained worker process-group ownership for runtime revoke. Next design bounded deferred ownership/cleanup; do not call arbitrary stop scripts synchronously.
+
+---
 ## 2026-12-26 — Gate Optware startup on protected-listener authorization
 
 - Parent main: `5d120d004b8b93ee0b3ad898d3fe2821e6ed6c95`. Its 8 exact-head push Actions all completed successfully: MiniUPnP options `51930740067`, UDP framing `51930740144`, AI handoff docs `51930740171`, 802.1x `51930740111`, NFQUEUE `51930740101`, select bounds `51930740129`, SSDP header bounds `51930740123`, and network/lease text safety `51930740169`.

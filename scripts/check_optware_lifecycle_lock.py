@@ -6,6 +6,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RC_COMMON = ROOT / "trunk/user/rc/src/common_ex.c"
 RC_STORAGE = ROOT / "trunk/user/rc/src/services_stor.c"
+RC_SERVICES = ROOT / "trunk/user/rc/src/services.c"
+RC_HEADER = ROOT / "trunk/user/rc/src/rc.h"
+OPTWARE_POLICY = ROOT / "trunk/user/rc/src/storage_optware_start_policy.h"
+OPTWARE_POLICY_TEST = ROOT / "trunk/user/rc/src/tests/storage_optware_start_policy.c"
 HELPER = ROOT / "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
 DEV_INIT = ROOT / "trunk/user/scripts/files/sbin/dev_init.sh"
 DEV_INIT_CHECK = ROOT / "scripts/check_dev_init_boot.py"
@@ -28,6 +32,10 @@ def require(condition: bool, message: str) -> None:
 helper = HELPER.read_text()
 rc_common = RC_COMMON.read_text()
 rc_storage = RC_STORAGE.read_text()
+rc_services = RC_SERVICES.read_text()
+rc_header = RC_HEADER.read_text()
+optware_policy = OPTWARE_POLICY.read_text()
+optware_policy_test = OPTWARE_POLICY_TEST.read_text()
 dev_init = DEV_INIT.read_text()
 dev_check = DEV_INIT_CHECK.read_text()
 lock_test = LOCK_TEST.read_text()
@@ -946,4 +954,48 @@ stor_retry = c_function_body(rc_storage, "try_start_stor_apps(void)")
 require("storage_optware_start_async() != 0" in stor_retry and
         "need_optware ? -1 : 0" in stor_retry,
         "blocked removable Optware startup must retain its pending marker for deferred retry")
+# Runtime revocation of MTD Optware must be deferred and must not execute
+# arbitrary init.d stop hooks in the synchronous firewall callback.
+revoke_request = c_function_body(
+    rc_common, "request_rwfs_optware_firewall_revoke(void)"
+)
+require("rwfs_optware_revoke_pending = 1;" in revoke_request and
+        "rwfs_optware_revoke_restart_pending =" in revoke_request and
+        "rwfs_optware_schedule_retry();" in revoke_request and
+        "rwfs_optware_schedule_result_poll();" in revoke_request and
+        "stop_rwfs_optware()" not in revoke_request and
+        "optware_lifecycle_stop_services" not in revoke_request,
+        "firewall callback must only queue MTD Optware revocation work")
+
+mtd_retry_revoke = c_function_body(rc_common, "retry_rwfs_optware(void)")
+revoke_branch = mtd_retry_revoke.index("if (rwfs_optware_revoke_pending)")
+revoke_stop = mtd_retry_revoke.index("stop_status = stop_rwfs_optware();", revoke_branch)
+revoke_resume = mtd_retry_revoke.index("storage_optware_revoke_resume_allowed(", revoke_stop)
+ordinary_pending = mtd_retry_revoke.index("if (!rwfs_optware_start_pending)")
+result_read = mtd_retry_revoke.index("rwfs_optware_start_result_read()")
+require(revoke_branch < revoke_stop < revoke_resume < ordinary_pending < result_read and
+        "if (stop_status != 0)" in mtd_retry_revoke[revoke_stop:revoke_resume] and
+        "refusing restart" in mtd_retry_revoke[revoke_stop:revoke_resume],
+        "deferred revoke must confirm the private process group absent before restart/result processing")
+
+revoke_callback = c_function_body(
+    rc_services, "services_stop_protected_listeners_on_revoke(int allow_listeners)"
+)
+require("#if defined(USE_NAND_FLASH)\n\t\trequest_rwfs_optware_firewall_revoke,\n#endif" in
+        revoke_callback,
+        "protected-listener revoke callback must queue the NAND Optware worker stop")
+require("int request_rwfs_optware_firewall_revoke(void);" in rc_header,
+        "rc.h must expose the deferred firewall-revocation request")
+require("storage_optware_revoke_resume_allowed" in optware_policy and
+        "restart_pending != 0 && stop_status == 0" in optware_policy and
+        "storage_optware_revoke_resume_allowed(1, EBUSY) == 0" in optware_policy_test and
+        "storage_optware_revoke_resume_allowed(1, -1) == 0" in optware_policy_test,
+        "Optware revoke resume policy must fail closed on every stop error")
+
+for path in (
+    "trunk/user/rc/src/storage_optware_start_policy.h",
+    "trunk/user/rc/src/tests/storage_optware_start_policy.c",
+):
+    require(workflow.count('      - "' + path + '"') == 2,
+            "both Process workflow events must watch " + path)
 

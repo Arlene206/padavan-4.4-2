@@ -200,6 +200,7 @@ int umount_rwfs_partition(void);
 int start_rwfs_optware(void);
 int retry_rwfs_optware(void);
 int stop_rwfs_optware(void);
+int request_rwfs_optware_firewall_revoke(void);
 int kill_services(char* svc_name[], int wtimeout, int forcekill);
 int signal_services_by_identity(char *svc_name[], int signal_number);
 int signal_services_with_pidfiles(const char *pidfile_paths[], const char *pidfile_process_name, int signal_number);

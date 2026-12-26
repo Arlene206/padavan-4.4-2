@@ -5,43 +5,35 @@ Continue on live main as the same autonomous developer. Recover repository state
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2. Only main is authorized for development.
-- Parent before this Optware authorization repair: `5d120d004b8b93ee0b3ad898d3fe2821e6ed6c95`. The source and regression-contract changes are published together in the single commit immediately following this parent; fetch live main before every subsequent write.
-- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, recreate, delete, rename, or develop from it.
-- Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash. Physical-router L4 is not verified.
+- Parent for the current MTD Optware runtime-revocation repair: `9fb44ea12fb6eafa1039ae53863b8dabb599be62`. The implementation, policy regression, source checker and CI filters are published together in THIS COMMIT. Fetch live main before each later write.
+- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, recreate, delete, rename, or develop from it.
+- Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash. No physical-router L4 validation is claimed.
 
 ## Active task
 
-Optware custom `/opt/etc/init.d` hooks bypassed the router's existing protected-listener boot authorization. Such hooks are user-controlled and can start wildcard-bound listeners, while the built-in listener startup paths are gated by `services_protected_listener_start_status()`.
+The previous Optware startup hardening prevented MTD/RWFS and removable-storage init.d worker creation while protected-listener firewall authorization was denied, but already-running MTD Optware hooks were not stopped on runtime revocation.
 
-This commit adds authorization checks before both MTD/RWFS and removable-storage Optware worker creation. MTD denial preserves the pending request and uses PID 1's existing deferred retry/poll; every relaunch rechecks authorization. Removable-storage denial returns before pipe/fork creation; the existing `try_start_stor_apps()` path keeps `usb_opt_start` pending for retry. The existing Optware lifecycle lock and no-external-hook-under-storage-lock contract are unchanged.
+This commit wires MTD/RWFS Optware into `services_stop_protected_listeners_on_revoke()` using a nonblocking request callback. The callback records whether a worker/start request needs resuming and schedules PID 1 deferred work; it does not invoke arbitrary `/opt/etc/init.d` stop hooks and does not synchronously wait in the firewall notification path. The deferred retry path uses the existing owned private process-group stop routine, refuses restart while child/group absence is not confirmed, and only then restores a pending start request. Reauthorization is rechecked by the existing MTD start retry before a new worker is launched.
 
-This does NOT stop Optware services that were already running when runtime firewall authorization is revoked. The built-in `services_stop_protected_listeners_on_revoke()` does not include arbitrary Optware hooks. The next security task is a bounded asynchronous teardown design; do not call arbitrary user stop hooks synchronously from PID 1 or claim they are contained.
+The pure policy helper `storage_optware_revoke_resume_allowed()` and C regression cases pin successful resume and fail-closed stop-error behavior. The Process source checker validates callback wiring, deferred ordering and the no-synchronous-stop boundary.
+
+Scope boundary: this closes runtime revocation only for the tracked MTD/RWFS Optware worker. Removable-storage Optware has no equivalent retained process-group ownership after daemonized hooks start; it remains startup-gated, but runtime teardown on revoke is not implemented. Do not claim otherwise or call arbitrary user stop scripts synchronously from PID 1.
 
 ## Previous validated checkpoint
 
-On parent `5d120d004b8b93ee0b3ad898d3fe2821e6ed6c95`, all 8 push-triggered Actions completed successfully:
-- MiniUPnP options parser: `51930740067`
-- MiniUPnP UDP datagram receive framing: `51930740144`
-- AI handoff documentation: `51930740171`
-- 802.1x event-loop/descriptor/RADIUS: `51930740111`
-- MiniUPnP NFQUEUE SSDP framing: `51930740101`
-- MiniUPnP select descriptor bounds: `51930740129`
-- MiniUPnP SSDP M-SEARCH header bounds: `51930740123`
-- MiniUPnP network/lease text input safety: `51930740169`
-
-The prior LAN bridge guest-isolation gate and bridge-wait source-contract repairs are complete; do not repeat their audits without new failure evidence.
+On parent `9fb44ea12fb6eafa1039ae53863b8dabb599be62`, 38 of 39 push-triggered workflows had completed successfully at the last observation. Process inventory/lifecycle run `51932523994`, AI handoff docs `51932523919`, and USB storage hotplug `51932523641` passed. XY-C1 firmware validation run `51932523678` remained in progress (Build XY-C1 job `160564555737`); no artifact or L3 result was available. Recheck that result if useful, but do not wait for it before independent development.
 
 ## Verification boundary
 
-- L1: live sources show MTD start and retry check authorization before `rwfs_optware_start_worker()`; removable storage checks before pipe/fork. Source-contract assertions verify both paths and pending retry behavior.
-- The existing Process lifecycle workflow already watches `common_ex.c`, `services_stor.c`, and `check_optware_lifecycle_lock.py` on push and pull request events.
-- Local Python/C execution: NOT RUN (no local checkout/toolchain in this session). Exact-head Actions for THIS COMMIT are required.
-- No L3 firmware build or L4 hardware validation is claimed.
+- L1: source review confirms the runtime firewall callback only queues revoke work; deferred retry calls the existing bounded stop routine before resetting pending state and before normal result/start processing. C policy regression and source-contract checks were added.
+- Local C/Python execution: NOT RUN (no local checkout/toolchain in this session).
+- Exact-head push Actions for THIS COMMIT: PENDING. Prioritize Process/Optware lifecycle and AI handoff checks; diagnose failures from exact-SHA job logs.
+- No L3 firmware build or L4 hardware validation is claimed for this commit.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect every push-triggered Actions run whose `head_sha` exactly equals THIS COMMIT. Confirm the Process/Optware regression and AI handoff documentation checks pass. Fix any first-causal failure in a separate atomic commit. After green, investigate a bounded asynchronous runtime-revocation teardown for already-running Optware hooks; avoid blocking PID 1 on user-controlled stop scripts.
+Fetch live main, inspect every push-triggered Action whose `head_sha` exactly equals THIS COMMIT, and confirm Process/Optware lifecycle plus AI handoff docs pass. Fix any first-causal failure in a separate atomic commit. Then continue the remaining USB/removable-storage runtime-revocation gap using retained process ownership and bounded deferred cleanup; do not invoke arbitrary stop scripts synchronously.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, compare live main, production-source baseline, exact-head Actions, validation boundaries, blockers and next task. Update this file only if facts materially change; do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, compare live main, exact-head Actions, production-source baseline, validation limits, blockers and next task. Update this file only if resumable facts materially change; do not create a no-op commit.
