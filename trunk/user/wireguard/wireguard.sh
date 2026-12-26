@@ -467,17 +467,37 @@ wg_route_cleanup_mark()
 	# alone if any rule at that priority no longer matches our exact route.
 	wg_route_primary_pattern="^$WG_ROUTE_PREF:.*not .*fwmark $wg_route_hex .*lookup $wg_route_cleanup_mark_value([[:space:]]|$)"
 	wg_route_suppress_pattern="^$WG_ROUTE_SUPPRESS_PREF:.*lookup main suppress_prefixlength 0([[:space:]]|$)"
-	wg_route_primary_rules=$(printf '%s\n' "$wg_route_rules" | grep -E "^$WG_ROUTE_PREF:" || :)
-	wg_route_suppress_rules=$(printf '%s\n' "$wg_route_rules" | grep -E "^$WG_ROUTE_SUPPRESS_PREF:" || :)
-	if [ -n "$wg_route_primary_rules" ] &&
-	   printf '%s\n' "$wg_route_primary_rules" | grep -Ev "$wg_route_primary_pattern" >/dev/null; then
-		log "WireGuard fwmark rule priority $WG_ROUTE_PREF is owned by another route; refusing cleanup"
-		return 1
+	if wg_route_primary_rules=$(printf '%s\n' "$wg_route_rules" | grep -E "^$WG_ROUTE_PREF:"); then
+		:
+	else
+		wg_route_cleanup_status=$?
+		[ "$wg_route_cleanup_status" -eq 1 ] || return "$wg_route_cleanup_status"
+		wg_route_primary_rules=
 	fi
-	if [ -n "$wg_route_suppress_rules" ] &&
-	   printf '%s\n' "$wg_route_suppress_rules" | grep -Ev "$wg_route_suppress_pattern" >/dev/null; then
-		log "WireGuard suppress rule priority $WG_ROUTE_SUPPRESS_PREF is owned by another route; refusing cleanup"
-		return 1
+	if wg_route_suppress_rules=$(printf '%s\n' "$wg_route_rules" | grep -E "^$WG_ROUTE_SUPPRESS_PREF:"); then
+		:
+	else
+		wg_route_cleanup_status=$?
+		[ "$wg_route_cleanup_status" -eq 1 ] || return "$wg_route_cleanup_status"
+		wg_route_suppress_rules=
+	fi
+	if [ -n "$wg_route_primary_rules" ]; then
+		if printf '%s\n' "$wg_route_primary_rules" | grep -Ev "$wg_route_primary_pattern" >/dev/null; then
+			log "WireGuard fwmark rule priority $WG_ROUTE_PREF is owned by another route; refusing cleanup"
+			return 1
+		else
+			wg_route_cleanup_status=$?
+			[ "$wg_route_cleanup_status" -eq 1 ] || return "$wg_route_cleanup_status"
+		fi
+	fi
+	if [ -n "$wg_route_suppress_rules" ]; then
+		if printf '%s\n' "$wg_route_suppress_rules" | grep -Ev "$wg_route_suppress_pattern" >/dev/null; then
+			log "WireGuard suppress rule priority $WG_ROUTE_SUPPRESS_PREF is owned by another route; refusing cleanup"
+			return 1
+		else
+			wg_route_cleanup_status=$?
+			[ "$wg_route_cleanup_status" -eq 1 ] || return "$wg_route_cleanup_status"
+		fi
 	fi
 
 	wg_route_route_deleted=0
@@ -495,6 +515,9 @@ wg_route_cleanup_mark()
 			log "WireGuard route deletion failed (status=$wg_route_cleanup_status); retaining policy rules and fwmark"
 			return "$wg_route_cleanup_status"
 		fi
+	else
+		wg_route_cleanup_status=$?
+		[ "$wg_route_cleanup_status" -eq 1 ] || return "$wg_route_cleanup_status"
 	fi
 
 	if [ -n "$wg_route_primary_rules" ]; then

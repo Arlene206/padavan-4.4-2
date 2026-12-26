@@ -330,12 +330,16 @@ STUB
 
 cat > "$bin/grep" <<'STUB'
 #!/bin/sh
+status=0
 case "$*" in
-	*"lookup 51820"*)
-		status=${WG_TEST_GREP_ROUTE_STATUS:-0}
-		[ "$status" -eq 0 ] || exit "$status"
-		;;
+	*"lookup 51820"*) status=${WG_TEST_GREP_ROUTE_STATUS:-0} ;;
+	*"-E ^10000:"*) status=${WG_TEST_GREP_PRIMARY_CAPTURE_STATUS:-0} ;;
+	*"-E ^10001:"*) status=${WG_TEST_GREP_SUPPRESS_CAPTURE_STATUS:-0} ;;
+	*"-Ev ^10000:"*) status=${WG_TEST_GREP_PRIMARY_OWNER_STATUS:-0} ;;
+	*"-Ev ^10001:"*) status=${WG_TEST_GREP_SUPPRESS_OWNER_STATUS:-0} ;;
+	*"^default .*dev wg0"*) status=${WG_TEST_GREP_ROUTE_CLEANUP_STATUS:-0} ;;
 esac
+[ "$status" -eq 0 ] || exit "$status"
 exec /bin/grep "$@"
 STUB
 
@@ -1016,5 +1020,77 @@ assert_status 42 "$status"
 [ ! -e "$WG_TEST_ROUTE_MARK" ] || fail "start selected a fwmark after policy-rule inspection failed"
 unset WG_TEST_GREP_ROUTE_STATUS
 echo "WireGuard route candidate selection fails closed on policy-rule inspection errors: PASS"
+
+# A teardown query error must preserve the entire active route transaction.
+# Re-run stop after each injected error to prove the same state remains retryable.
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 0 "$status"
+WG_TEST_GREP_PRIMARY_CAPTURE_STATUS=44
+export WG_TEST_GREP_PRIMARY_CAPTURE_STATUS
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 44 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "stop removed wg0 after primary-rule enumeration failed"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "stop reset fwmark after primary-rule enumeration failed"
+[ -f "$WG_TEST_ROUTE_TABLE" ] && [ -f "$WG_TEST_ROUTE_RULE" ] && [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "stop partially removed routing state after primary-rule enumeration failed"
+assert_packet_mark_rules
+unset WG_TEST_GREP_PRIMARY_CAPTURE_STATUS
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+echo "WireGuard teardown fails closed on primary-rule enumeration errors: PASS"
+
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 0 "$status"
+WG_TEST_GREP_SUPPRESS_CAPTURE_STATUS=47
+export WG_TEST_GREP_SUPPRESS_CAPTURE_STATUS
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 47 "$status"
+[ -f "$WG_TEST_INTERFACE" ] && [ -f "$WG_TEST_ROUTE_TABLE" ] && [ -f "$WG_TEST_ROUTE_RULE" ] && [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "stop changed routing state after suppress-rule enumeration failed"
+unset WG_TEST_GREP_SUPPRESS_CAPTURE_STATUS
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+echo "WireGuard teardown fails closed on suppress-rule enumeration errors: PASS"
+
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 0 "$status"
+WG_TEST_GREP_PRIMARY_OWNER_STATUS=45
+export WG_TEST_GREP_PRIMARY_OWNER_STATUS
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 45 "$status"
+[ -f "$WG_TEST_INTERFACE" ] && [ -f "$WG_TEST_ROUTE_TABLE" ] && [ -f "$WG_TEST_ROUTE_RULE" ] && [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "stop changed routing state after primary-rule ownership inspection failed"
+assert_packet_mark_rules
+unset WG_TEST_GREP_PRIMARY_OWNER_STATUS
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+echo "WireGuard teardown fails closed on primary-rule ownership probe errors: PASS"
+
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 0 "$status"
+WG_TEST_GREP_SUPPRESS_OWNER_STATUS=48
+export WG_TEST_GREP_SUPPRESS_OWNER_STATUS
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 48 "$status"
+[ -f "$WG_TEST_INTERFACE" ] && [ -f "$WG_TEST_ROUTE_TABLE" ] && [ -f "$WG_TEST_ROUTE_RULE" ] && [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "stop changed routing state after suppress-rule ownership inspection failed"
+unset WG_TEST_GREP_SUPPRESS_OWNER_STATUS
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+echo "WireGuard teardown fails closed on suppress-rule ownership probe errors: PASS"
+
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 0 "$status"
+WG_TEST_GREP_ROUTE_CLEANUP_STATUS=46
+export WG_TEST_GREP_ROUTE_CLEANUP_STATUS
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 46 "$status"
+[ -f "$WG_TEST_INTERFACE" ] && [ -f "$WG_TEST_ROUTE_TABLE" ] && [ -f "$WG_TEST_ROUTE_RULE" ] && [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "stop changed routing state after route-presence inspection failed"
+assert_packet_mark_rules
+unset WG_TEST_GREP_ROUTE_CLEANUP_STATUS
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+echo "WireGuard teardown fails closed on default-route inspection errors: PASS"
 
 echo "WireGuard checked NVRAM, full-tunnel routing, key confinement, rollback and stop regressions: PASS"
