@@ -4186,9 +4186,9 @@ rc_read_firewall_boot_enabled_snapshot(int *firewall_enabled, int *nat_required)
 }
 
 static int
-start_detached_script(const char *script_path)
+start_detached_script(const char *script_path, const char *script_argument)
 {
-	char *argv[] = { (char *)script_path, NULL };
+	char *argv[] = { (char *)script_path, (char *)script_argument, NULL };
 	int launch_status;
 	int cleanup_status = 0;
 	int saved_errno;
@@ -4700,7 +4700,7 @@ init_router(void)
 					boot_services_status, started_script_check_status);
 			} else if (started_script_exists) {
 				int started_script_status =
-					start_detached_script("/etc/storage/started_script.sh");
+					start_detached_script("/etc/storage/started_script.sh", NULL);
 
 				if (started_script_status != 0)
 					logmessage(LOGNAME,
@@ -4712,7 +4712,7 @@ init_router(void)
 		}
 		{
 			int autostart_status =
-				start_detached_script("/usr/bin/autostart.sh");
+				start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0");
 
 			if (autostart_status != 0)
 				logmessage(LOGNAME,

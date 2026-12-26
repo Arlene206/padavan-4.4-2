@@ -1,3 +1,12 @@
+## 2026-12-26 17:31 CST — Carry checked WAN authorization into WireGuard autostart
+
+- Exact validation SHA 2166c5a897d54bd670a767c557bb25a4610fba78: NFS daemon lifecycle run 51927482634 PASS, AI handoff documentation 51927482638 PASS, workflow size guard 51927482606 PASS, HTTPD security 51927482656 PASS, 802.1x 51927482693 PASS, and six MiniUPnP runs 51927482574/51927482591/51927482650/51927482661/51927482669/51927482598 PASS.
+- Follow-on source review found autostart.sh directly launching WireGuard after its connectivity wait, while RC's start_wireguard()/restart_wireguard() paths enforce services_remote_listener_start_status("WireGuard") from the checked firewall/WAN authorization. Direct invocation could bypass the WAN/AP-mode gate despite firewall readiness.
+- PID 1 now passes the already computed vpn_server_start_allowed as a dedicated autostart argument through the detached-exec argv. The autostart script defaults missing or malformed arguments to deny and only calls wireguard.sh start for an exact "1". The persistent custom started_script remains without arguments. FRP already dispatches through notify_frp and RC authorization.
+- Extended the existing firewall source-contract checker and added BusyBox-compatible sh syntax validation to Firewall Startup workflow. This source/test/workflow/handoff slice is published as one atomic main commit; exact-head Firewall, XY-C1, Process and HTTPD checks are pending. No hardware L4 is claimed.
+
+---
+
 ## 2026-12-26 17:24 CST — Repair stale NFS implementation locator and complete handoff checkpoint
 
 - Exact checker-fix SHA 33bdeb63885c3ff7cf19e7259d806dfed73e51a1: Firewall Startup run 51927185282 PASS; HTTPD run 51927185283 PASS; six MiniUPnP checks 51927185195/51927185214/51927185219/51927185229/51927185264/51927185273 PASS; 802.1x run 51927185295 PASS.

@@ -374,6 +374,7 @@ jobs:
       - name: Verify persistent and optional boot scripts require firewall authorization
         run: |
           set -eu
+          sh -n trunk/user/scripts/files/usr/bin/autostart.sh
           python3 scripts/check_firewall_autostart_gate.py
           python3 -m py_compile scripts/check_firewall_autostart_gate.py
 

@@ -95,6 +95,22 @@ else_opening = trailing.index("{")
 else_body = block_body(trailing, else_opening)
 assert "Skipping persistent user startup and optional-service autostart scripts" in else_body
 
+# The WireGuard launcher is distinct from ordinary protected listeners: it
+# also requires PID 1's checked WAN authorization. The launcher argument is
+# explicit and the script defaults absent/malformed values to deny.
+assert "vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(" in router
+autostart_launch = 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0")'
+assert autostart_launch in router
+assert "char *argv[] = { (char *)script_path, (char *)script_argument, NULL };" in RC
+assert 'start_detached_script("/etc/storage/started_script.sh", NULL)' in router
+assert 'remote_services_boot_allowed=0' in AUTOSTART
+assert 'case "${1:-}" in\n\t1) remote_services_boot_allowed=1 ;;\nesac' in AUTOSTART
+wireguard_gate = AUTOSTART.index('if [ "$remote_services_boot_allowed" = "1" ]; then')
+wireguard_start = AUTOSTART.index('/usr/bin/wireguard.sh start')
+assert wireguard_gate < wireguard_start
+assert 'Skipping WireGuard autostart: remote firewall/WAN authorization was not granted' in AUTOSTART
+assert AUTOSTART.count('/usr/bin/wireguard.sh start') == 1
+
 for marker in (
     "/etc/storage/ap_script.sh >/dev/null 2>&1 &",
     "/usr/bin/adguardhome.sh start",

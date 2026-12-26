@@ -4,6 +4,13 @@
 #
 #nvram set ntp_ready=0
 
+# PID 1 passes its checked WAN/firewall authorization for remote VPN services.
+# Missing or malformed arguments must never authorize a remote listener.
+remote_services_boot_allowed=0
+case "${1:-}" in
+	1) remote_services_boot_allowed=1 ;;
+esac
+
 if /sbin/dnsmasq_dom_dir.sh; then
 	logger -t "防止 DNSmasq 启动失败，已安全创建/tmp/dnsmasq.dom/"
 else
@@ -296,9 +303,13 @@ logger -t "自动启动" "正在启动 zerotier..."
 run_optional_start "ZeroTier" /usr/bin/zerotier.sh start
 fi
 
-if autostart_nvram_enabled wireguard_enable; then
-logger -t "自动启动" "正在启动 wireguard..."
-run_optional_start "WireGuard" /usr/bin/wireguard.sh start
+if [ "$remote_services_boot_allowed" = "1" ]; then
+	if autostart_nvram_enabled wireguard_enable; then
+		logger -t "自动启动" "正在启动 wireguard..."
+		run_optional_start "WireGuard" /usr/bin/wireguard.sh start
+	fi
+else
+	logger -t "自动启动" "Skipping WireGuard autostart: remote firewall/WAN authorization was not granted"
 fi
 
 frp_launch()
