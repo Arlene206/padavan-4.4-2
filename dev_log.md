@@ -1,3 +1,12 @@
+## 2026-12-26 — Normalize firmware-update abort markers in Process checker
+
+- Exact parent SHA `8c0f5450bb35afbd9043e55854e19d284ec00dbf`: Process inventory run `52026212505` passed the preceding 127 workflow steps, then failed at `scripts/check_process_lifecycle_integration.py:1512` with `ValueError: substring not found`.
+- The checker searched the whitespace-compacted `flash_firmware()` body for three human-readable abort diagnostics that still contained spaces. Production C strings are present; the checker’s `compact_flash` transformation strips whitespace inside literals too. It now compacts the expected marker using the same operation before lookup. The subsequent restoration, errno and return ordering assertions are retained.
+- Exact SHA `8c0f545` PASS: AI docs `52026212508`, HTTPD `52026212519`, LLTD `52026212495`, 802.1x `52026212571`, MiniUPnP network/lease `52026212570`, options `52026212612`, UDP `52026212584`, NFQUEUE `52026212527`, select `52026212516`, and SSDP bounds `52026212521`.
+- Checker/handoff/log-only change; no production C modification and no local tests run. Revalidate Process on the resulting exact SHA; later test steps 129–152 remain to be reached. Ancestor XY-C1 Build/TRX/artifact evidence is source-equivalent only; L4 remains NOT VERIFIED. THIS COMMIT.
+
+---
+
 ## 2026-12-27 — Repair the Process integration checker's RStats loop tail
 
 - Exact parent SHA `431fd11fdeefd24d719bdb1e4b0041803bd9a3f7`: Process inventory run `52025807982` passed steps 1–127, then Python parsing failed at checker lines 4322–4323. The diagnostic loop's body ended with an unterminated quote and an orphaned closing parenthesis followed the already-closed `for ...:` loop.

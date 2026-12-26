@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `431fd11fdeefd24d719bdb1e4b0041803bd9a3f7`; fetch live `main` on takeover because this commit changes a CI source checker and handoff/log records only.
+- Active source/test baseline at this checkpoint: main SHA `8c0f5450bb35afbd9043e55854e19d284ec00dbf`; fetch live `main` on takeover because this commit changes a CI source checker and handoff/log records only.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,18 +51,19 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Current parent main SHA `431fd11fdeefd24d719bdb1e4b0041803bd9a3f7` contains the corrected RStats lock diagnostic matcher, but its exact-head Process inventory run `52025807982` still failed at step 128 `Verify shared-library and RC integration boundaries`. The failure is a second malformed construct at `scripts/check_process_lifecycle_integration.py:4322-4323`: a stray quote at the end of `assert diagnostic in services_source` and an extra closing parenthesis after the `for diagnostic in (...):` loop. This commit removes both.
-2. Process run `52025807982` passed workflow steps 1–127, including procfs/PID identity, service lifecycle, startup/rollback, storage, BusyBox procps, firmware-update rollback and detached worker exec handshake. Step 128 failed before executing the remainder of the Python checker; steps 129 onward were skipped.
-3. On exact SHA `431fd11`, AI handoff documentation `52025807976`, 802.1x `52025808014`, HTTPD `52025808101`, LLTD lifecycle `52025807936`, MiniUPnP SSDP bounds `52025807963`, network/lease `52025808013`, select bounds `52025808077`, NFQUEUE `52025807986`, service ESRCH race `52025807973`, options `52025807993`, and UDP framing `52025807988` all PASS.
-4. XY-C1 firmware-validation run `52024680368` is on ancestor SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`. DUID staged-header gate (step 16), RC static-inline helper include-scope (step 28), Build (step 57), TRX verification (step 58), and artifact upload (step 59) all completed successfully. A compare from `2d27400` to `431fd11` shows no production firmware source changes; later commits in this chain are workflow/checker/handoff/log only. The production source content therefore has successful Build+TRX+artifact evidence, but exact full tree SHA `431fd11` did not run XY-C1.
-5. L4 router/hardware validation remains NOT VERIFIED. No local checkout/test execution is available; do not claim local tests.
+1. Current parent main SHA `8c0f5450bb35afbd9043e55854e19d284ec00dbf` fixed the malformed RStats diagnostic loop, allowing the exact-head Process inventory workflow `52026212505` to pass its Python parsing and reach the next firmware-update teardown contract.
+2. Process run `52026212505` passed the preceding 127 workflow steps, including detached worker exec handshake, process inventory, PPPD/PPP PID-file identity, VPN client PID-file lifecycle, BusyBox udhcpc identity, PID1/recovery-shell setsid policy, and RC notification retry. It then failed at `scripts/check_process_lifecycle_integration.py:1512` with `ValueError: substring not found`: the checker searched `compact_flash` (which strips all whitespace, including inside C string literals) for three un-compacted firmware-update abort diagnostic markers. The current change normalizes each expected marker with the same whitespace compaction before lookup; the following rollback/errno/return ordering assertions remain intact.
+3. Exact SHA `8c0f545` PASS: AI handoff `52026212508`, HTTPD `52026212519`, LLTD lifecycle `52026212495`, 802.1x `52026212571`, and MiniUPnP network/lease `52026212570`, options `52026212612`, UDP `52026212584`, NFQUEUE `52026212527`, select `52026212516`, and SSDP bounds `52026212521`.
+4. The Process job reached the checker after step 91 (91 earlier steps passed; later test steps 129–152 were skipped after the assertion). This new fix must be validated by a fresh exact-head Process run; there may be additional source contracts later in the checker.
+5. XY-C1 run `52024680368` is still on ancestor SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging, RC static-inline helper include-scope, Build, TRX verification and artifact upload passed. Commits after that SHA through current parent `8c0f545` change only CI/checker/handoff/log files, not production firmware source. This is qualified source-equivalent L3 evidence, not a current full-tree exact-head workflow. L4 router/hardware validation remains NOT VERIFIED.
+6. This commit changes one Python source checker plus handoff/log only. No production C changes. No local checkout/test execution is available; do not claim local tests.
 
 ## Verification boundary
 
-- Exact parent SHA `431fd11fdeefd24d719bdb1e4b0041803bd9a3f7`: Process inventory run `52025807982` FAILED at step 128 due to the malformed Python loop tail described above; workflow steps 1–127 passed. This commit repairs that syntax. New exact-head Process run PENDING.
-- Same SHA PASS: AI handoff `52025807976`, 802.1x `52025808014`, HTTPD `52025808101`, LLTD `52025807936`, MiniUPnP SSDP `52025807963`, network/lease `52025808013`, select `52025808077`, NFQUEUE `52025807986`, service ESRCH race `52025807973`, options `52025807993`, and UDP framing `52025807988`.
-- Ancestor XY-C1 run `52024680368` on source-equivalent SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging, RC helper include-scope, Build, TRX verification and artifact upload all PASS. No production firmware source changed through `431fd11`, but exact full tree SHA `431fd11` has no XY-C1 run.
-- This commit changes only the Process source checker and handoff/log records. Local tests NOT RUN. Source-equivalent firmware L3 evidence exists as qualified above; L4 NOT VERIFIED.
+- Exact parent SHA `8c0f5450bb35afbd9043e55854e19d284ec00dbf`: Process inventory `52026212505` FAILED at the firmware-update abort marker lookup in `check_process_lifecycle_integration.py:1512`; the preceding 127 workflow steps completed successfully. The failure is in the source checker’s whitespace normalization, not in a C regression.
+- Same SHA PASS: AI handoff `52026212508`, HTTPD `52026212519`, LLTD lifecycle `52026212495`, 802.1x `52026212571`, MiniUPnP network/lease `52026212570`, options `52026212612`, UDP `52026212584`, NFQUEUE `52026212527`, select `52026212516`, SSDP bounds `52026212521`.
+- Ancestor XY-C1 run `52024680368` on source-equivalent SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging, RC helper include-scope, Build, TRX verification and artifact upload all PASS. No production firmware source changes occurred after that SHA through `8c0f545`; exact full-tree `8c0f545` did not run XY-C1.
+- This commit changes only the Process source checker and handoff/log. Local tests NOT RUN. Source-equivalent firmware L3 evidence exists as qualified above; L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -73,9 +74,9 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 ## Exact first action for the next GPT
 
 Fetch live `main`, then inspect push Actions whose `head_sha` exactly equals it:
-- Process inventory: confirm the RStats diagnostic loop now parses and step 128 completes; inspect the next full-log failure if any, and reach all later steps 129–152.
-- Once Process passes, resume the next distinct caller-backed P1 startup-result propagation defect from `REFACTOR_ROADMAP.md`. The PID-file ENOENT refresh appears implemented in `process_pidfile_read_identity()`; do not duplicate it without a failing regression or an uncovered race.
-- Treat XY-C1 L3 as source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`, not an exact full-tree `431fd11` Build. L4 remains open until router hardware is tested.
+- Process inventory: verify the firmware-update teardown abort marker loop now matches compacted source text and its rollback/errno-preservation order checks pass. Inspect the full job log for the next failed assertion, then continue through later workflow steps 129–152.
+- If Process passes, resume the next distinct caller-backed P1 startup-result propagation item from `REFACTOR_ROADMAP.md`; avoid repeating already-covered PID-file ENOENT, PID identity, service lifecycle or wireless slices without new evidence.
+- XY-C1 has source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`, not an exact full-tree `8c0f545` run. L4 remains open until router hardware is tested.
 
 ## Standing rules
 

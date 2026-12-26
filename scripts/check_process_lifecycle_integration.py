@@ -1509,7 +1509,8 @@ for failure_marker in (
     "firmware update aborted: UPnP or checked services did not stop",
     "firmware update aborted: WAN/AP authentication or PPPoE relay daemons did not stop",
 ):
-    failure_at = compact_flash.index(failure_marker)
+    compact_failure_marker = "".join(failure_marker.split())
+    failure_at = compact_flash.index(compact_failure_marker)
     rollback_at = compact_flash.index(
         "firmware_update_restore_background_services(&background_services);",
         failure_at,
