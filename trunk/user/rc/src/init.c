@@ -51,6 +51,7 @@
 #include "tun_device_node_policy.h"
 #include "boot_device_node_policy.h"
 #include "pid1_clock_policy.h"
+#include "service_start_status.h"
 
 #define CONSOLE_TERMINAL	"vt100"
 #define INIT_HOME_PATH		"/home/root"
@@ -141,7 +142,7 @@ static void
 handle_sig_fatal(int sig)
 {
 #ifdef MTD_FLASH_32M_REBOOT_BUG
-	int mtd_unlock_status;
+	int mtd_unlock_status, mtd_unlock_errno;
 #endif
 	int reset_status;
 	int shutdown_wait_status;
@@ -170,10 +171,14 @@ handle_sig_fatal(int sig)
 	sync();
 
 #ifdef MTD_FLASH_32M_REBOOT_BUG
+	errno = 0;
 	mtd_unlock_status = system("/bin/mtd_write -r unlock mtd1");
+	mtd_unlock_errno = errno;
+	mtd_unlock_status = rc_service_start_status_with_errno(
+		0, mtd_unlock_status, mtd_unlock_errno);
 	if (mtd_unlock_status != 0)
-		printf("MTD unlock/reboot helper failed (wait status=%d); trying reboot syscall\n",
-		       mtd_unlock_status);
+		printf("MTD unlock/reboot helper failed (status=%d, errno=%d); trying reboot syscall\n",
+		       mtd_unlock_status, mtd_unlock_errno);
 	/*
 	 * The helper is expected to reboot after unlocking the flash. If it
 	 * returns for any reason, do not strand PID 1 in the fatal-signal loop.
@@ -1240,7 +1245,7 @@ init_main_loop(void)
 	int router_init_status = INIT_ROUTER_RESULT_FATAL;
 	int nvram_node_result;
 	int optional_node_status = 0;
-	int dev_init_status;
+	int dev_init_status, dev_init_errno;
 	int early_boot_status;
 	int early_sysctl_status;
 	int console_status;
@@ -1272,15 +1277,19 @@ init_main_loop(void)
 
 	/* Basic initialization */
 	early_boot_status = init_time();
+	errno = 0;
 #if BOARD_RAM_SIZE > 32
 	dev_init_status = system("dev_init.sh");
 #else
 	dev_init_status = system("dev_init.sh -l");
 #endif
+	dev_init_errno = errno;
+	dev_init_status = rc_service_start_status_with_errno(
+		0, dev_init_status, dev_init_errno);
 	if (dev_init_status != 0)
 		logmessage(LOGNAME,
-			   "required device/filesystem initialization failed (system status=%d); router startup disabled",
-			   dev_init_status);
+			   "required device/filesystem initialization failed (status=%d, errno=%d); router startup disabled",
+			   dev_init_status, dev_init_errno);
 	nvram_node_result = init_nodes(&optional_node_status);
 	if (nvram_node_result != 0)
 		logmessage(LOGNAME, "NVRAM device is unavailable or unsafe; router startup remains in recovery mode");

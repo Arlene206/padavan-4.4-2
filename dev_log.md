@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve errno from PID 1 device initialization and emergency MTD helper
+
+- PID 1's early `dev_init.sh` result and the conditional emergency `mtd_write -r unlock` fallback both came directly from `system()`. A shell-launch failure therefore surfaced as raw `-1`, while the logs lacked the saved errno; the device-init readiness gate correctly failed closed but its status was needlessly opaque.
+- Both call sites now clear/capture errno immediately, normalize negative `system()` returns through `rc_service_start_status_with_errno()`, and log status plus the saved errno. Positive shell wait statuses remain authoritative. The existing router-ready and emergency reboot fallback decisions are unchanged.
+- Extended the Process lifecycle checker to enforce capture/normalize/log ordering for both call sites. The workflow already path-filters `init.c`; the shared status helper's GNU89 regression covers errno normalization. No local compile, firmware build, or physical-router test is claimed.
+- Parent main: `9285bfd42a8509d62951d4c7c2fdac1db732a716`. Inspect exact-SHA Process lifecycle and XY-C1 Actions after push.
+
 ## 2026-12-26 — Report saved errno in wireless and boot IAPPD system diagnostics
 
 - The 5 GHz/2.4 GHz wireless radio restart paths already normalized a failed `system()` call into negative saved errno, but their log messages still mislabeled that value as a shell wait status. PID 1's initial IAPPD restart, `xt_TPROXY` module load, and IAPPD post-start test also captured errno for aggregation while omitting it from diagnostics.

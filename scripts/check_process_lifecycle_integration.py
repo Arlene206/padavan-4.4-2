@@ -58,6 +58,50 @@ def c_function_body(source, signature):
 
 
 root = Path(__file__).resolve().parents[1]
+init_source = (root / "trunk/user/rc/src/init.c").read_text()
+# PID 1 system() helpers must capture errno before diagnostics and expose
+# launch failures as a concrete errno without changing the fail-closed boot gate.
+fatal_handler = c_function_body(init_source, "handle_sig_fatal(int sig)")
+mtd_unlock_call = 'mtd_unlock_status = system("/bin/mtd_write -r unlock mtd1");'
+mtd_unlock_at = fatal_handler.index(mtd_unlock_call)
+mtd_errno_clear_at = fatal_handler.rfind("errno = 0;", 0, mtd_unlock_at)
+mtd_errno_capture_at = fatal_handler.index("mtd_unlock_errno = errno;", mtd_unlock_at)
+mtd_normalize_at = fatal_handler.index(
+    "mtd_unlock_status = rc_service_start_status_with_errno(",
+    mtd_errno_capture_at,
+)
+mtd_log_at = fatal_handler.index(
+    "MTD unlock/reboot helper failed (status=%d, errno=%d)",
+    mtd_normalize_at,
+)
+assert (
+    mtd_errno_clear_at < mtd_unlock_at < mtd_errno_capture_at
+    < mtd_normalize_at < mtd_log_at
+)
+assert "mtd_unlock_status, mtd_unlock_errno);" in fatal_handler[mtd_log_at:]
+
+pid1_main_loop = c_function_body(init_source, "init_main_loop(void)")
+dev_init_call = 'dev_init_status = system("dev_init.sh");'
+dev_init_alt_call = 'dev_init_status = system("dev_init.sh -l");'
+dev_init_call_at = pid1_main_loop.index(dev_init_call)
+dev_init_alt_at = pid1_main_loop.index(dev_init_alt_call)
+dev_init_clear_at = pid1_main_loop.rfind("errno = 0;", 0, dev_init_call_at)
+dev_init_capture_at = pid1_main_loop.index("dev_init_errno = errno;", dev_init_alt_at)
+dev_init_normalize_at = pid1_main_loop.index(
+    "dev_init_status = rc_service_start_status_with_errno(",
+    dev_init_capture_at,
+)
+dev_init_log_at = pid1_main_loop.index(
+    "required device/filesystem initialization failed (status=%d, errno=%d)",
+    dev_init_normalize_at,
+)
+assert (
+    dev_init_clear_at < dev_init_call_at < dev_init_alt_at
+    < dev_init_capture_at < dev_init_normalize_at < dev_init_log_at
+)
+assert "dev_init_status, dev_init_errno);" in pid1_main_loop[dev_init_log_at:]
+assert "dev_init_status == 0" in pid1_main_loop
+
 storage_app_start_status_test = (root / "trunk/user/scripts/tests/storage_app_start_status.sh").read_text()
 syslogd_source = (root / "trunk/user/busybox/busybox-1.24.x/sysklogd/syslogd.c").read_text()
 klogd_source = (root / "trunk/user/busybox/busybox-1.24.x/sysklogd/klogd.c").read_text()
