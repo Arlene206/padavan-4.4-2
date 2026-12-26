@@ -3130,13 +3130,21 @@ miniupnpd_lifecycle_lock_finish(int lock_fd, int operation_status,
                                 const char *operation)
 {
 	int lock_errno;
+	int saved_errno = errno;
 
-	if (miniupnpd_lifecycle_lock_release(lock_fd) == 0)
+	if (miniupnpd_lifecycle_lock_release(lock_fd) == 0) {
+		errno = saved_errno;
 		return operation_status;
+	}
 	lock_errno = errno ? errno : EIO;
 	logmessage(LOGNAME, "cannot release miniupnpd lifecycle lock after %s (errno=%d)",
 		   operation, lock_errno);
-	return operation_status != 0 ? operation_status : lock_errno;
+	if (operation_status != 0) {
+		errno = saved_errno;
+		return operation_status;
+	}
+	errno = lock_errno;
+	return lock_errno;
 }
 
 static enum process_presence
@@ -4012,11 +4020,13 @@ update_upnp_locked(int allow_start)
 	if (action == MINIUPNPD_DAEMON_ABORT) {
 		scan_error = snapshot.error > 0 ? snapshot.error : EIO;
 		process_snapshot_release(&snapshot);
-		errno = miniupnpd_presence_error(state, scan_error);
+		saved_errno = miniupnpd_presence_error(state, scan_error);
+		errno = saved_errno;
 		logmessage(LOGNAME,
 			   "UPnP update aborted: process inventory unknown (errno %d)",
-			   errno);
-		return errno;
+			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
+		return saved_errno;
 	}
 	if (action == MINIUPNPD_DAEMON_SKIP) {
 		process_snapshot_release(&snapshot);
@@ -4044,6 +4054,7 @@ update_upnp_locked(int allow_start)
 		logmessage(LOGNAME,
 			   "UPnP update refused and daemon stopped because boot firewall/WAN authorization was denied (status=%d)",
 			   service_policy_status);
+		rc_service_lifecycle_restore_errno(service_policy_status);
 		return service_policy_status;
 	}
 
@@ -4054,6 +4065,7 @@ update_upnp_locked(int allow_start)
 		logmessage(LOGNAME,
 			   "UPnP update aborted: service configuration is unreadable; daemon remains active (errno=%d)",
 			   service_policy_status);
+		rc_service_lifecycle_restore_errno(service_policy_status);
 		return service_policy_status;
 	}
 	if (should_stop) {
@@ -4072,6 +4084,7 @@ update_upnp_locked(int allow_start)
 		logmessage(LOGNAME,
 			   "UPnP mapping reload aborted: cannot inspect lease file (errno=%d); keeping existing mappings",
 			   lease_file_status);
+		rc_service_lifecycle_restore_errno(lease_file_status);
 		return lease_file_status;
 	}
 	if (!lease_file_exists)
@@ -4084,8 +4097,10 @@ update_upnp_locked(int allow_start)
 	saved_errno = errno;
 	process_snapshot_release(&snapshot);
 	if (result != 0) {
-		errno = saved_errno ? saved_errno : EIO;
-		logmessage(LOGNAME, "miniupnpd mapping reload signal failed (errno %d)", errno);
+		saved_errno = saved_errno ? saved_errno : EIO;
+		errno = saved_errno;
+		logmessage(LOGNAME, "miniupnpd mapping reload signal failed (errno %d)", saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 

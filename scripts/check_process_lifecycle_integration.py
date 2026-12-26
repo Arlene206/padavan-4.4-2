@@ -2477,6 +2477,36 @@ assert "process_presence_start_retryable_unknown(state, start_errno)" in miniupn
 assert "state != PROCESS_PRESENCE_ABSENT" in miniupnpd_confirm_started
 assert "miniupnpd startup inventory remained unknown after %d probes" in miniupnpd_confirm_started
 assert "return start_errno;" in miniupnpd_confirm_started
+
+miniupnpd_lock_finish = c_function_body(
+    lifecycle_services_ex,
+    "miniupnpd_lifecycle_lock_finish(int lock_fd, int operation_status,"
+)
+miniupnpd_lock_finish_compact = "".join(miniupnpd_lock_finish.split())
+assert "intsaved_errno=errno;" in miniupnpd_lock_finish_compact
+assert "errno=saved_errno;" in miniupnpd_lock_finish_compact
+assert "errno=lock_errno;" in miniupnpd_lock_finish_compact
+
+upnp_update_locked = c_function_body(
+    lifecycle_services_ex, "update_upnp_locked(int allow_start)"
+)
+upnp_update_compact = "".join(upnp_update_locked.split())
+for diagnostic, saved_name in (
+    ("UPnPupdateaborted:processinventoryunknown(errnod)", "saved_errno"),
+    ("UPnPupdaterefusedanddaemonstoppedbecausebootfirewall/WANauthorizationwasdenied(status=%d)", "service_policy_status"),
+    ("UPnPupdateaborted:serviceconfigurationisunreadable;daemonremainsactive(errno=%d)", "service_policy_status"),
+    ("UPnPmappingreloadaborted:cannotinspectleasefile(errno=%d);keepingexistingmappings", "lease_file_status"),
+    ("miniupnpdmappingreloadsignalfailed(errnod)", "saved_errno"),
+):
+    log_at = upnp_update_compact.index(diagnostic)
+    restore_at = upnp_update_compact.index(
+        f"rc_service_lifecycle_restore_errno({saved_name});", log_at
+    )
+    return_at = upnp_update_compact.index(
+        "return" + saved_name + ";" if saved_name != "saved_errno" else "return-1;",
+        restore_at,
+    )
+    assert log_at < restore_at < return_at
 inadyn_presence_body = c_function_body(
     lifecycle_services_ex, "inadyn_process_presence(int *scan_error)"
 )
