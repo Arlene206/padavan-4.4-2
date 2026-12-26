@@ -1,3 +1,9 @@
+## 2026-12-26 — Fix DHCP and LLTD source-checker whitespace/diagnostic matches
+
+- Exact-head `5a9ac680a34288f2655aec72c93b72ee804d404e`: DHCPv6 IA `52022778486` passed the GNU89 detached-daemon rollback and callback-generation regressions, then failed because `check_dhcp6c_start_presence.py` compared the un-compacted test source against the token `errno=ERANGE;`; the real test has `errno = ERANGE;`. WAN callback `52022778455` hit the same readiness matcher. Corrected the checker to match the actual source.
+- LLTD lifecycle `52022778380` passed its GNU89/ASan/UBSan cross-process lock test, then the checker expected a `status=%d` release error although production logs `errno=%d`. Updated the log contract to the real emitted diagnostic.
+- 802.1x event-loop/RADIUS `52022778350` PASS. Process lifecycle, AI, HTTPD and XY-C1 were in progress at last poll; XY had not reached Build/TRX/artifact. No production code or C tests changed and no local test execution is claimed. THIS COMMIT.
+
 ## 2026-12-26 — Repair DHCPv6, boot lifecycle and firmware checker contracts
 
 - Exact-head main SHA `699c74aea970ad6e05fef8d3cf10ff9af5f0030c`: DHCPv6 IA `52022506382` and WAN callback `52022506439` reached and passed their GNU89 C policy regressions, including detached-daemon rollback and callback-generation tests, then failed because `check_dhcp6c_start_presence.py` called an undefined `function_body()`. Added the comment/string-aware C body extractor used by its subsequent assertions.

@@ -454,7 +454,7 @@ retained_success = owner_body.index("*generation=retained_generation;errno=0;ret
 lock_call = owner_body.index("fd=lock_operation(path,generation,allow_empty);", retained_success)
 lock_success = owner_body.index("if(fd>=0)errno=0;returnfd;", lock_call)
 assert retained_success < lock_call < lock_success
-assert "errno=ERANGE;" in TEST
+assert "errno = ERANGE;" in TEST
 assert "assert(errno==0);" in "".join(TEST.split())
 
 # When a locked session read fails, preserve that primary read error before
