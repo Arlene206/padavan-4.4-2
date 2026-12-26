@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve MiniUPnP boot errno through PID 1 start and containment
+
+- `start_upnp_locked()` can return the raw negative `_eval()` status with its captured errno restored; the lifecycle-lock finish wrapper preserves a nonzero operation status. PID 1 previously merged that value with `rc_first_service_start_status()`, losing the concrete errno. The firewall/WAN-rejected `stop_upnp()` branch also logged before the raw merge. Both branches now clear/capture errno around the public lifecycle wrapper and use `rc_service_start_status_with_errno()`, retaining first-error and firewall-gate semantics.
+- Added `scripts/check_miniupnpd_boot_errno.py` to assert both start/stop capture paths, capture-before-diagnostic ordering, and errno-aware aggregation; the MiniUPnP daemon lifecycle workflow now runs this checker on the existing services.c path.
+- The separately traced WAN `notify_run_detect_internet(60)` call was already safe: its helper snapshots and normalizes NVRAM/launch/signal failures to positive errno before returning, so no source change was warranted there.
+- Parent main: `f0db316c1a80ea21d77efe7a6aef8f11ba8ac2da`. Exact-SHA MiniUPnP, Process lifecycle, WireGuard/VPN and XY-C1 Actions must be checked after push. No local compile, firmware L3 or physical-router L4 result is claimed.
+
 ## 2026-12-26 — Preserve VPN stop lock errno through PID 1 containment
 
 - `stop_vpn_server()` restored the errno from the locked teardown path, but its public lifecycle-lock acquisition failure logged the ambient errno before returning `-1`. A logging call could overwrite the original error. The wrapper now normalizes and snapshots the lock error before logging, then restores it immediately before the return.

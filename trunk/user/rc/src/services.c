@@ -4746,20 +4746,30 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 
 	if (!is_ap_mode) {
 		if (upnp_boot_start_allowed) {
+			int upnp_start_status, upnp_start_errno;
+
 			/*
 			 * start_upnp() owns the MiniUPnP lifecycle lock and rechecks
 			 * process presence under it. A pre-lock is_upnp_run() check can
 			 * race with stop_upnp() and leave UPnP stopped after boot.
 			 */
-			start_status = rc_first_service_start_status(start_status, start_upnp());
+			errno = 0;
+			upnp_start_status = start_upnp();
+			upnp_start_errno = errno;
+			start_status = rc_service_start_status_with_errno(
+				start_status, upnp_start_status, upnp_start_errno);
 		} else {
-			int upnp_stop_status = stop_upnp();
+			int upnp_stop_status, upnp_stop_errno;
 
+			errno = 0;
+			upnp_stop_status = stop_upnp();
+			upnp_stop_errno = errno;
 			if (upnp_stop_status != 0)
 				logmessage(LOGNAME,
 					   "UPnP was stopped because boot firewall/WAN prerequisites were not verified (status=%d)",
 					   upnp_stop_status);
-			start_status = rc_first_service_start_status(start_status, upnp_stop_status);
+			start_status = rc_service_start_status_with_errno(
+				start_status, upnp_stop_status, upnp_stop_errno);
 		}
 
 		lan_stp_read_status = service_nvram_match_status(

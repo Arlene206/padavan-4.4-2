@@ -11,6 +11,7 @@ on:
       - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
       - "trunk/user/rc/src/services_ex.c"
       - "trunk/user/rc/src/services.c"
+      - "scripts/check_miniupnpd_boot_errno.py"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/tests/firewall_startup_policy.c"
   pull_request:
@@ -23,6 +24,7 @@ on:
       - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
       - "trunk/user/rc/src/services_ex.c"
       - "trunk/user/rc/src/services.c"
+      - "scripts/check_miniupnpd_boot_errno.py"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/tests/firewall_startup_policy.c"
 
@@ -214,3 +216,5 @@ jobs:
           assert "firewall_startup_policy_protected_listener_start_status(" in policy_test
           print("MiniUPnP immutable boot authorization gates launch and runtime update: PASS")
           PY
+      - name: Verify PID 1 preserves MiniUPnP boot launcher errno
+        run: python3 scripts/check_miniupnpd_boot_errno.py
