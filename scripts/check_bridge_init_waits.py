@@ -137,13 +137,24 @@ assert "lan_readiness_status=lan_interface_readiness_status();" in boot_start_co
 assert "lan_bound_services_start_allowed=rc_lan_interface_bound_services_start_allowed(lan_readiness_status);" in boot_start_compact
 assert "if(!lan_bound_services_start_allowed)" in boot_start_compact
 assert "start_status=rc_first_service_start_status(start_status,lan_readiness_error);" in boot_start_compact
-for service_call in ("start_infosvr()", "start_lltd()"):
-    guarded_call = (
-        "if(lan_bound_services_start_allowed){"
-        "start_status=rc_first_service_start_status(start_status," +
-        service_call + ");}"
-    )
-    assert guarded_call in boot_start_compact, service_call
+infosvr_guarded_call = (
+    "if(lan_bound_services_start_allowed){"
+    "intinfosvr_start_status,infosvr_start_errno;"
+    "errno=0;infosvr_start_status=start_infosvr();infosvr_start_errno=errno;"
+    "start_status=rc_service_start_status_with_errno("
+    "start_status,infosvr_start_status,infosvr_start_errno);}"
+)
+lltd_guarded_call = (
+    "if(lan_bound_services_start_allowed){"
+    "intlltd_start_status,lltd_start_errno;"
+    "errno=0;lltd_start_status=start_lltd();lltd_start_errno=errno;"
+    "start_status=rc_service_start_status_with_errno("
+    "start_status,lltd_start_status,lltd_start_errno);}"
+)
+assert infosvr_guarded_call in boot_start_compact
+assert lltd_guarded_call in boot_start_compact
+assert "rc_first_service_start_status(start_status,start_infosvr())" not in boot_start_compact
+assert "rc_first_service_start_status(start_status,start_lltd())" not in boot_start_compact
 assert ("if(lan_bound_services_start_allowed){errno=0;"
         "networkmap_start_status=start_networkmap(1);networkmap_start_errno=errno;"
         "if(networkmap_start_status!=0)" in boot_start_compact)

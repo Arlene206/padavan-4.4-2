@@ -115,7 +115,7 @@ assert "lltd_lifecycle_lock_release(lock_fd)" in finish
 assert "if (status == 0)" in finish and "errno = release_errno;" in finish
 release_error = finish_compact.index("release_errno=errno>0?errno:EIO;")
 release_log = finish_compact.index(
-    'logmessage(LOGNAME,"LLTD%sfailed: cannot release lifecycle lock (status=%d)",operation,release_errno);'
+    'logmessage(LOGNAME,"LLTD %s failed: cannot release lifecycle lock (status=%d)",operation,release_errno);'
 )
 release_restore = finish_compact.index("rc_service_lifecycle_restore_errno(release_errno);")
 release_return = finish_compact.index("return-1;")

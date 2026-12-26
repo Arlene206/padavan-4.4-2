@@ -3732,6 +3732,7 @@ for contract in (
     "errno=0;networkmap_start_status=start_networkmap(1);networkmap_start_errno=errno;",
     "start_status=rc_service_start_status_with_errno(start_status,networkmap_start_status,networkmap_start_errno);",
     "errno=0;rstats_start_status=start_rstats();rstats_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,rstats_start_status,rstats_start_errno);",
+    "errno=0;infosvr_start_status=start_infosvr();infosvr_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,infosvr_start_status,infosvr_start_errno);",
     "errno=0;lltd_start_status=start_lltd();lltd_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,lltd_start_status,lltd_start_errno);",
 ):
     assert contract in boot_services_compact, "missing boot startup errno propagation: " + contract
@@ -3739,6 +3740,7 @@ assert "test_boot_start_errno_aggregation_preserves_errno_and_first_failure" in 
 assert "rc_service_start_status_with_errno" in service_status_header
 assert "rc_first_service_start_status(start_status,start_watchdog())" not in boot_services_compact
 assert "rc_first_service_start_status(start_status,start_lltd())" not in boot_services_compact
+assert "rc_first_service_start_status(start_status,start_infosvr())" not in boot_services_compact
 upnp_boot_gate = boot_services.split("if (upnp_boot_start_allowed)", 1)[1].split("} else {", 1)[0]
 assert "start_upnp()" in upnp_boot_gate
 assert "if (!is_upnp_run())" not in upnp_boot_gate, (

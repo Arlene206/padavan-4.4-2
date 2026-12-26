@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve infosvr boot errno and repair LLTD source contract
+
+- `start_infosvr()` can return legacy `-1` when its serialized optional-daemon startup cannot establish a trustworthy process inventory; its lifecycle wrapper preserves the originating errno, but PID 1 previously discarded it through `rc_first_service_start_status()`. The LAN-readiness-gated caller now clears/captures errno immediately and aggregates with `rc_service_start_status_with_errno()`.
+- Updated Process lifecycle and LAN bridge source contracts to require the guarded errno-aware infosvr and LLTD startup blocks (LLTD's call-site change came from `e52641b`). Exact-parent LLTD Actions exposed a checker-only typo: its compact string assertion omitted the literal spaces in `"LLTD %s failed"`; corrected that expected diagnostic.
+- Exact parent: `bb8a589283af99b56d774e6a6ea6c8c72930ea8d`. The `e52641b` LLTD job failed only in its source checker after its GNU89 ASan/UBSan lifecycle-lock regression passed. The LAN bridge run at that parent was still queued at the last poll. New descendant exact-SHA Actions are required; no local compile, firmware, or hardware run is claimed.
+
 ## 2026-12-26 — Restore RStats lifecycle unlock errno after diagnostics
 
 - A follow-up scan of RC lifecycle-lock finish helpers found that `rstats_lifecycle_lock_finish()` still set `errno` before `logmessage()` then returned `-1` without restoring it. This bypassed the new boot caller's immediate errno capture whenever the RStats lifecycle lock could not be released after a successful start.
