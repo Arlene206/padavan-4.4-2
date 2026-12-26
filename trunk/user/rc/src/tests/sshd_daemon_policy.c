@@ -148,23 +148,35 @@ static void test_detached_start_requires_running_child(void)
 
 static void test_stop_error_is_compensated_only_by_confirmed_absence(void)
 {
-	assert(sshd_restart_can_start(-1, PROCESS_PRESENCE_ABSENT));
-	assert(sshd_restart_can_start(EPERM, PROCESS_PRESENCE_ABSENT));
-	assert(!sshd_restart_can_start(-1, PROCESS_PRESENCE_RUNNING));
-	assert(!sshd_restart_can_start(-1, PROCESS_PRESENCE_UNKNOWN));
-	assert(!sshd_restart_can_start(-1, (enum process_presence)9));
+	assert(sshd_start_after_stop_allowed(-1, PROCESS_PRESENCE_ABSENT));
+	assert(sshd_start_after_stop_allowed(EPERM, PROCESS_PRESENCE_ABSENT));
+	assert(!sshd_start_after_stop_allowed(-1, PROCESS_PRESENCE_RUNNING));
+	assert(!sshd_start_after_stop_allowed(-1, PROCESS_PRESENCE_UNKNOWN));
+	assert(!sshd_start_after_stop_allowed(-1, (enum process_presence)9));
+}
+
+static void
+test_mode_switch_start_requires_confirmed_absence_after_stop(void)
+{
+	assert(sshd_start_after_stop_allowed(EPERM, PROCESS_PRESENCE_ABSENT));
+	assert(sshd_start_after_stop_allowed(-1, PROCESS_PRESENCE_ABSENT));
+	assert(!sshd_start_after_stop_allowed(0, PROCESS_PRESENCE_RUNNING));
+	assert(!sshd_start_after_stop_allowed(EPERM, PROCESS_PRESENCE_RUNNING));
+	assert(!sshd_start_after_stop_allowed(0, PROCESS_PRESENCE_UNKNOWN));
+	assert(!sshd_start_after_stop_allowed(EPERM, PROCESS_PRESENCE_UNKNOWN));
+	assert(!sshd_start_after_stop_allowed(0, (enum process_presence)9));
 }
 
 static void test_running_or_unknown_blocks_start(void)
 {
-	assert(!sshd_restart_can_start(0, PROCESS_PRESENCE_RUNNING));
-	assert(!sshd_restart_can_start(0, PROCESS_PRESENCE_UNKNOWN));
-	assert(!sshd_restart_can_start(0, (enum process_presence)9));
+	assert(!sshd_start_after_stop_allowed(0, PROCESS_PRESENCE_RUNNING));
+	assert(!sshd_start_after_stop_allowed(0, PROCESS_PRESENCE_UNKNOWN));
+	assert(!sshd_start_after_stop_allowed(0, (enum process_presence)9));
 }
 
 static void test_confirmed_absence_allows_start(void)
 {
-	assert(sshd_restart_can_start(0, PROCESS_PRESENCE_ABSENT));
+	assert(sshd_start_after_stop_allowed(0, PROCESS_PRESENCE_ABSENT));
 }
 
 static void
@@ -294,6 +306,7 @@ int main(void)
 	test_restart_initial_inventory_gates_name_based_stop();
 	test_detached_start_requires_running_child();
 	test_stop_error_is_compensated_only_by_confirmed_absence();
+	test_mode_switch_start_requires_confirmed_absence_after_stop();
 	test_running_or_unknown_blocks_start();
 	test_confirmed_absence_allows_start();
 	test_failed_start_rollback_reports_unconfirmed_absence();

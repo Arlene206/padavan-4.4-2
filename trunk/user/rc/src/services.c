@@ -1966,21 +1966,37 @@ start_sshd_with_mode(int sshd_mode)
 	 * before launching the selected daemon.
 	 */
 	if (state == PROCESS_PRESENCE_RUNNING) {
-		int stop_status = stop_sshd_unlocked();
+		int stop_status;
+		int stop_errno;
 
-		if (stop_status != 0)
-			return stop_status;
+		/*
+		 * kill_services() can report a compensated stop error after the
+		 * daemon has exited. Re-scan both backends before deciding whether
+		 * the replacement mode is safe to launch.
+		 */
+		errno = 0;
+		stop_status = stop_sshd_unlocked();
+		stop_errno = errno;
 		state = sshd_process_presence(&scan_error);
-		if (state != PROCESS_PRESENCE_ABSENT) {
-			errno = state == PROCESS_PRESENCE_UNKNOWN &&
-				scan_error > 0 ? scan_error : EBUSY;
+		if (!sshd_start_after_stop_allowed(stop_status, state)) {
+			if (stop_status != 0)
+				errno = stop_errno > 0 ? stop_errno : EIO;
+			else if (state == PROCESS_PRESENCE_UNKNOWN)
+				errno = scan_error > 0 ? scan_error : EIO;
+			else
+				errno = EBUSY;
 			logmessage(LOGNAME,
-				   "SSH mode switch aborted: previous backend absence is unconfirmed (errno=%d)",
-				   errno);
-			return -1;
+				   "SSH mode switch aborted: previous backend absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
+				   stop_status, state, scan_error);
+			return stop_status != 0 ? stop_status : -1;
 		}
+		if (stop_status != 0)
+			logmessage(LOGNAME,
+				   "SSH mode switch stop reported status=%d (errno=%d), but both daemon inventories confirm absence; continuing mode switch",
+				   stop_status, stop_errno);
 	}
 
+	errno = 0;
 	if (sshd_mode == 2)
 		start_status = eval("/usr/bin/sshd.sh", "start", "-s");
 	else
@@ -2108,7 +2124,7 @@ restart_sshd_unlocked(void)
 
 	/* A fresh two-backend inventory is authoritative after bounded stop. */
 	stopped_state = sshd_process_presence(&scan_error);
-	if (!sshd_restart_can_start(stop_status, stopped_state)) {
+	if (!sshd_start_after_stop_allowed(stop_status, stopped_state)) {
 		if (stop_status != 0)
 			errno = stop_errno > 0 ? stop_errno : EIO;
 		else if (stopped_state == PROCESS_PRESENCE_UNKNOWN)

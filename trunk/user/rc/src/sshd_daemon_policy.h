@@ -93,11 +93,13 @@ sshd_start_postcondition(int launcher_status,
 }
 
 /*
- * A bounded stop operation can report a compensated error after both
- * backends have exited. A complete merged inventory is authoritative.
+ * A bounded stop operation can report a compensated error after the
+ * previous daemon has exited. A complete merged inventory is authoritative
+ * before either restart or mode-switch startup launches a replacement.
  */
 static inline int
-sshd_restart_can_start(int stop_status, enum process_presence process_state)
+sshd_start_after_stop_allowed(int stop_status,
+			      enum process_presence process_state)
 {
 	(void)stop_status;
 	return process_state == PROCESS_PRESENCE_ABSENT;

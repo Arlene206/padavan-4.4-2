@@ -112,11 +112,11 @@ assert "enum process_presence stopped_state;" in restart
 assert "stop_status = stop_sshd_unlocked();" in restart
 assert "stop_errno = errno;" in restart
 assert "stopped_state = sshd_process_presence(&scan_error);" in restart
-assert "sshd_restart_can_start(stop_status, stopped_state)" in restart
+assert "sshd_start_after_stop_allowed(stop_status, stopped_state)" in restart
 assert restart.count("stop_sshd_unlocked()") == 1
 stop_call = restart.index("stop_status = stop_sshd_unlocked();")
 stop_inventory = restart.index("stopped_state = sshd_process_presence(&scan_error);", stop_call)
-stop_gate = restart.index("sshd_restart_can_start(stop_status, stopped_state)", stop_inventory)
+stop_gate = restart.index("sshd_start_after_stop_allowed(stop_status, stopped_state)", stop_inventory)
 launch = restart.index("start_status = start_sshd_with_mode(sshd_mode);")
 assert stop_call < stop_inventory < stop_gate < launch
 assert "both daemon inventories confirm absence; continuing restart" in restart
@@ -197,5 +197,23 @@ assert "Verify OpenSSH 9.7 host-key generation does not require DSA" in workflow
 assert "Compile and run SSH lifecycle lock regression" in workflow
 assert "sshd_lifecycle_lock.c" in workflow
 assert "python3 scripts/check_sshd_start_rollback.py" in workflow
+
+# Direct mode-switch starts must treat the complete post-stop inventory as
+# authoritative just like explicit restarts. A compensated stop error may
+# proceed only after both SSH backend inventories confirm ABSENT.
+mode_switch = body(services, "start_sshd_with_mode(int sshd_mode)")
+mode_stop = mode_switch.index("stop_status = stop_sshd_unlocked();")
+mode_scan = mode_switch.index("state = sshd_process_presence(&scan_error);", mode_stop)
+mode_gate = mode_switch.index(
+    "sshd_start_after_stop_allowed(stop_status, state)", mode_scan
+)
+mode_launch = mode_switch.index('start_status = eval("/usr/bin/sshd.sh", "start", "-s")')
+assert mode_stop < mode_scan < mode_gate < mode_launch
+assert "both daemon inventories confirm absence; continuing mode switch" in mode_switch
+assert "return stop_status != 0 ? stop_status : -1;" in mode_switch
+assert "return stop_status;" not in mode_switch[mode_stop:mode_scan]
+assert "test_mode_switch_start_requires_confirmed_absence_after_stop" in test
+assert "test_mode_switch_start_requires_confirmed_absence_after_stop();" in test
+
 print("SSHD lifecycle operations are cross-process serialized: PASS")
 print("SSHD detached startup timeout performs targeted rollback and rescan: PASS")
