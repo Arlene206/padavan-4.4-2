@@ -1501,6 +1501,26 @@ firmware_restore = c_function_body(
     rc_source, "firmware_update_restore_background_services("
 )
 
+# Teardown failures abort the firmware update and run best-effort background
+# service restoration. That rollback can change errno, so restore the first
+# stop failure only after rollback has completely finished.
+for failure_marker in (
+    "firmware update aborted: VPN client/server endpoint stop incomplete",
+    "firmware update aborted: UPnP or checked services did not stop",
+    "firmware update aborted: WAN/AP authentication or PPPoE relay daemons did not stop",
+):
+    failure_at = compact_flash.index(failure_marker)
+    rollback_at = compact_flash.index(
+        "firmware_update_restore_background_services(&background_services);",
+        failure_at,
+    )
+    errno_restore_at = compact_flash.index(
+        "rc_service_lifecycle_restore_errno(saved_errno>0?saved_errno:EIO);",
+        rollback_at,
+    )
+    return_at = compact_flash.index("return-1;", errno_restore_at)
+    assert failure_at < rollback_at < errno_restore_at < return_at
+
 # Fatal router-configuration and firmware time-persistence helpers return
 # -1 and expose the concrete failure through errno. Keep that errno intact
 # after their diagnostic calls.

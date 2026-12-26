@@ -3432,9 +3432,8 @@ flash_firmware(void)
 			   "firmware update aborted: VPN client/server endpoint stop incomplete (client=%d, server=%d, first errno=%d)",
 			   vpn_client_stop_status, vpn_server_stop_status,
 			   saved_errno ? saved_errno : EIO);
-		if (saved_errno)
-			errno = saved_errno;
 		firmware_update_restore_background_services(&background_services);
+		rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);
 		return -1;
 	}
 	/*
@@ -3461,8 +3460,8 @@ flash_firmware(void)
 			   "firmware update aborted: UPnP or checked services did not stop (UPnP=%d, services=%d, first errno=%d)",
 			   upnp_stop_status, service_stop_status,
 			   saved_errno ? saved_errno : EIO);
-		errno = saved_errno > 0 ? saved_errno : EIO;
 		firmware_update_restore_background_services(&background_services);
+		rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);
 		return -1;
 	}
 	/*
@@ -3491,8 +3490,8 @@ flash_firmware(void)
 			   "firmware update aborted: WAN/AP authentication or PPPoE relay daemons did not stop (EAPOL=%d, kabinet=%d, 802.1X=%d, relay=%d, first errno=%d)",
 			   eapol_stop_status, kabinet_stop_status, auth_stop_status,
 			   pppoe_stop_status, saved_errno ? saved_errno : EIO);
-		errno = saved_errno > 0 ? saved_errno : EIO;
 		firmware_update_restore_background_services(&background_services);
+		rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);
 		return -1;
 	}
 	{
