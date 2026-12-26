@@ -1,3 +1,9 @@
+## 2026-12-26 — Remove the last whitespace from normalized timezone return assertion
+
+- Exact Actions run `#51993907035` on `8edbc3a` passed both GNU89/ASan/UBSan policy binaries but failed the source checker at its final-result assertion: the checker normalized all C whitespace, while that single expected string still retained a space between `return` and the helper name.
+- Corrected that assertion to the actual whitespace-free spelling. The extraction was verified against the checked-in `rc.c` source: the global `main()` is unique and contains the capture, FRP/app applet wrappers and final return.
+- Run `#51993907035` remains a FAIL; verify the next exact-SHA descendant before claiming the regression suite passes.
+
 ## 2026-12-26 — Normalize whitespace in timezone command dispatch checker
 
 - Exact Actions run `#51993738394` on `2594035a` confirmed the global `main()` anchor now resolves correctly. Both GNU89/ASan/UBSan C regression executables PASS, but the checker next failed because `" ".join(...)` preserved a space immediately after the multi-line C call's opening parenthesis.

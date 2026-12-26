@@ -149,7 +149,7 @@ rc_main_compact = "".join(rc_main.split())
 assert "timezone_status=setenv_tz();" in rc_main_compact
 assert "rc_timezone_command_result(notify_rc_status(RCN_RESTART_FRP),timezone_status)" in rc_main_compact
 assert "rc_timezone_command_result(app->main(argc,argv),timezone_status)" in rc_main_compact
-assert "return rc_timezone_command_result(ret,timezone_status);" in rc_main_compact
+assert "returnrc_timezone_command_result(ret,timezone_status);" in rc_main_compact
 assert "return app->main(argc,argv);" not in rc_main_compact
 assert "return notify_rc_status(RCN_RESTART_FRP);" not in rc_main_compact
 
