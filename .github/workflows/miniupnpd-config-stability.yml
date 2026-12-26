@@ -1101,7 +1101,7 @@ jobs:
           assert 'nvram_get_int("upnp_enable_x")' not in update
           assert 'nvram_get_int("wan_nat_x")' not in update
           assert "get_ap_mode()" not in update
-                    authorization = update.index("services_upnp_start_authorization_status()")
+          authorization = update.index("services_upnp_start_authorization_status()")
           authorization_failure = update.index("if (service_policy_status != 0)", authorization)
           authorization_stop = update.index("result = stop_upnp_locked();", authorization_failure)
           authorization_return = update.index("return service_policy_status;", authorization_stop)

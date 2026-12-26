@@ -1,3 +1,7 @@
+## 2026-12-26 — Repair MiniUPnP heredoc assertion indentation
+
+- Firewall Startup checker refresh on `e7eb91f91eccb2563899611c92efad43f45faaf2` passed (`51904166034`). MiniUPnP config run `51904166080` failed because the first inserted Python assertion line had 20 spaces while its heredoc peers had 10, causing `IndentationError` before the regression script executed. The C and all preceding MiniUPnP tests passed.
+- This commit fixes only that heredoc line's indentation. The semantic assertions still distinguish boot-authorization revocation from the ordinary service selector path; exact-SHA MiniUPnP validation is pending.
 ## 2026-12-26 — Verify singleton RStats absence after PID-file-targeted stop
 
 - Fixed a confirmed false-success path in `stop_rstats_unlocked()`: a stale PID file can identify a vanished process generation while a different `rstats` generation remains alive. The PID-file stop helper correctly avoids signaling an unowned generation, but the wrapper previously returned success without checking the singleton service's global postcondition.
