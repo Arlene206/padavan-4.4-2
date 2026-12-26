@@ -351,7 +351,7 @@ five_status = bridge_compact.index("radio_settle_status = rc_bridge_init_wait_st
 five_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "wait for 5GHz radio settle", radio_settle_status);', five_status)
 five_down = bridge_compact.index("operation_status = ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL);", five_record)
 five_down_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "restore 5GHz main interface down", operation_status);', five_down)
-five_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed(radio_settle_status, operation_status))", five_down_record)
+five_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed( radio_settle_status, operation_status))", five_down_record)
 five_config = bridge_compact.index("gen_ralink_config_5g(0)", five_restore_gate)
 assert five_wait < five_status < five_record < five_down < five_down_record < five_restore_gate < five_config
 
@@ -360,11 +360,11 @@ two_status = bridge_compact.index("radio_settle_status = rc_bridge_init_wait_sta
 two_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "wait for 2.4GHz radio settle", radio_settle_status);', two_status)
 two_down = bridge_compact.index("operation_status = ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL);", two_record)
 two_down_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "restore 2.4GHz main interface down", operation_status);', two_down)
-two_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed(radio_settle_status, operation_status))", two_down_record)
+two_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed( radio_settle_status, operation_status))", two_down_record)
 two_config = bridge_compact.index("gen_ralink_config_2g(0)", two_restore_gate)
 assert five_wait < five_status < five_record < five_down < five_down_record < five_restore_gate < five_config
 assert two_wait < two_status < two_record < two_down < two_down_record < two_restore_gate < two_config
-assert bridge_compact.count("rc_bridge_init_radio_config_restore_allowed(radio_settle_status, operation_status)") == 2
+assert bridge_compact.count("rc_bridge_init_radio_config_restore_allowed( radio_settle_status, operation_status)") == 2
 
 assert "wait_status == 0" in policy and "return wait_errno > 0 ? wait_errno : EIO;" in policy
 for marker in (
