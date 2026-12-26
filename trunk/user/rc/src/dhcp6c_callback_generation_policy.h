@@ -460,19 +460,25 @@ dhcp6c_callback_session_owner_lock_with(
 	const char *path, unsigned long *generation, int allow_empty,
 	dhcp6c_callback_session_lock_operation lock_operation)
 {
+	int fd;
+
 	if (!path || !path[0] || !generation || !lock_operation) {
 		errno = EINVAL;
 		return -1;
 	}
 	if (retained_fd >= 0) {
 		*generation = retained_generation;
+		errno = 0;
 		return retained_fd;
 	}
 	if (poisoned) {
 		errno = EBUSY;
 		return -1;
 	}
-	return lock_operation(path, generation, allow_empty);
+	fd = lock_operation(path, generation, allow_empty);
+	if (fd >= 0)
+		errno = 0;
+	return fd;
 }
 
 /*

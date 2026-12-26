@@ -1,3 +1,9 @@
+## 2026-12-26 — Normalize DHCPv6 retained owner-lock success errno
+
+- dhcp6c_callback_session_owner_lock_with() could return a retained descriptor or a newly acquired descriptor while leaving the caller/injected lock callback's errno intact. Both successful paths now return with errno=0; poisoned/unowned and validation failures retain their existing explicit errors.
+- Extended the owner-lock test callback to deliberately set errno on success and added assertions for both retained-descriptor reuse and newly acquired lock success. Extended the source checker; PASS banner remains last.
+- No local C/Python test execution, firmware build, TRX validation or router test is claimed; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Keep DHCPv6 initial callback-state read errno-neutral
 
 - A missing callback-generation data file is a valid generation-zero state when allow_missing is set, but dhcp6c_callback_session_read_with() previously returned success while leaving errno=ENOENT. It now clears errno on that accepted initial-state path and after a successful read/close; close failure gets deterministic EIO fallback if needed.

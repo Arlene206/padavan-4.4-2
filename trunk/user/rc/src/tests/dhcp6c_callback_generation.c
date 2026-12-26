@@ -27,6 +27,7 @@ callback_test_owner_lock(const char *path, unsigned long *generation,
 	assert(allow_empty == 1);
 	callback_test_owner_lock_calls++;
 	*generation = callback_test_owner_lock_generation;
+	errno = ERANGE;
 	return callback_test_owner_lock_result;
 }
 
@@ -38,11 +39,13 @@ test_owner_lock_reuses_retained_fd_and_rejects_unowned_poison(void)
 
 	generation = 0UL;
 	callback_test_owner_lock_calls = 0;
+	errno = EDOM;
 	fd = dhcp6c_callback_session_owner_lock_with(
 		91, 17UL, 1, "/tmp/dhcp6c-owner-test.state", &generation, 1,
 		callback_test_owner_lock);
 	assert(fd == 91 && generation == 17UL);
 	assert(callback_test_owner_lock_calls == 0);
+	assert(errno == 0);
 
 	generation = 0UL;
 	errno = 0;
@@ -53,11 +56,13 @@ test_owner_lock_reuses_retained_fd_and_rejects_unowned_poison(void)
 	assert(callback_test_owner_lock_calls == 0);
 
 	generation = 0UL;
+	errno = EDOM;
 	assert(dhcp6c_callback_session_owner_lock_with(
 		-1, 0UL, 0, "/tmp/dhcp6c-owner-test.state", &generation, 1,
 		callback_test_owner_lock) == callback_test_owner_lock_result);
 	assert(generation == callback_test_owner_lock_generation);
 	assert(callback_test_owner_lock_calls == 1);
+	assert(errno == 0);
 
 	errno = 0;
 	assert(dhcp6c_callback_session_owner_lock_with(

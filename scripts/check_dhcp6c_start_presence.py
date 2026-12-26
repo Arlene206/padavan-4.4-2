@@ -381,4 +381,16 @@ assert read_close < read_close_errno < read_success_errno
 assert "errno=EDOM;fd=dhcp6c_callback_session_lock(path,&generation,1);" in "".join(TEST.split())
 assert "assert(errno==0);" in "".join(TEST.split())
 
+# Owner-lock reuse and a successful injected lock callback both return a clean
+# errno, regardless of stale state left by the caller or lock implementation.
+owner_start = POLICY.index("dhcp6c_callback_session_owner_lock_with(")
+owner_end = POLICY.index("\n/*\n * Publish the generation", owner_start)
+owner_body = "".join(POLICY[owner_start:owner_end].split())
+retained_success = owner_body.index("*generation=retained_generation;errno=0;returnretained_fd;")
+lock_call = owner_body.index("fd=lock_operation(path,generation,allow_empty);", retained_success)
+lock_success = owner_body.index("if(fd>=0)errno=0;returnfd;", lock_call)
+assert retained_success < lock_call < lock_success
+assert "errno=ERANGE;" in TEST
+assert "assert(errno==0);" in "".join(TEST.split())
+
 print("DHCPv6 start readiness and rollback contract: PASS")
