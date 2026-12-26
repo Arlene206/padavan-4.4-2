@@ -51,7 +51,7 @@ wan6_native_route_rollback(struct wan6_native_route_state *state,
 		WAN6_NATIVE_ROUTE_STATIC_GATEWAY
 	};
 	unsigned int i;
-	int status, first_status = 0;
+	int status, first_status = 0, first_errno = 0;
 	enum wan6_native_route_kind kind;
 
 	if (rollback_status)
@@ -63,14 +63,20 @@ wan6_native_route_rollback(struct wan6_native_route_state *state,
 		kind = rollback_order[i];
 		if (!state->added[kind])
 			continue;
+		errno = 0;
 		status = delete_route(context, kind);
 		if (status == 0)
 			state->added[kind] = 0;
-		else if (first_status == 0)
+		else if (first_status == 0) {
 			first_status = status;
+			first_errno = status > 0 ? status :
+				(errno > 0 ? errno : EIO);
+		}
 	}
 	if (rollback_status)
 		*rollback_status = first_status;
+	if (first_status != 0)
+		errno = first_errno > 0 ? first_errno : EIO;
 	return first_status;
 }
 

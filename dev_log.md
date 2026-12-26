@@ -1,3 +1,11 @@
+## 2026-12-26 — Preserve first errno in native route rollback
+
+- `wan6_native_route_rollback()` already returned the first failed route-delete status and continued independent deletes, but later callbacks could overwrite errno belonging to that first failure.
+- The helper now clears stale errno before each delete, captures errno only with the first nonzero status (positive status remains authoritative; negative status uses operation errno or EIO), continues all remaining deletes, and restores the first failure errno before returning. Failed route ownership flags remain set for retry.
+- Added three GNU89 regression cases: first negative failure survives later errno changes, first positive status controls errno despite a later negative failure, and a last-operation negative failure preserves its own errno.
+- Extended `check_wan6_native_route_rollback.py` to verify capture/restore ordering and registration of all new unit cases. Existing `wan6-native-route-rollback.yml` compiles/runs this unit with ASan/UBSan and executes the checker.
+- No local C/Python test or target firmware/router verification was run; exact-SHA Actions remain the validation gate.
+
 ## 2026-12-26 — Preserve first errno in IPv6 runtime metadata cleanup
 
 - `wan6_clear_runtime_metadata()` attempted both independent NVRAM clears and correctly returned the first nonzero status, but the second callback could overwrite errno from the first negative failure.

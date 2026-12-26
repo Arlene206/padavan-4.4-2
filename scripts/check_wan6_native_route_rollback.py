@@ -61,6 +61,8 @@ def function_body(source: str, signature: str) -> str:
 def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     identity = (ROOT / "trunk/user/rc/src/wan6_identity_policy.h").read_text(encoding="utf-8")
+    route_policy = (ROOT / "trunk/user/rc/src/wan6_native_route_policy.h").read_text(encoding="utf-8")
+    route_test = (ROOT / "trunk/user/rc/src/tests/wan6_native_route_policy.c").read_text(encoding="utf-8")
     identity_test = (ROOT / "trunk/user/rc/src/tests/wan6_identity_policy.c").read_text(encoding="utf-8")
     format_record = function_body(identity, "wan6_sit_route4_record_format(")
     parse_record = function_body(identity, "wan6_sit_route4_record_parse(")
@@ -139,6 +141,37 @@ def main() -> None:
     assert "identity_publish_failed, rollback_status" in rollback_body[reconcile_call:reconcile_call + 300]
     assert "wan6_native_identity_reconcile_startup_failure(" in rollback_body
     assert "wan6_native_identity_retain" in source
+    route_rollback_policy = function_body(
+        route_policy, "wan6_native_route_rollback("
+    )
+    route_compact = "".join(route_rollback_policy.split())
+    route_loop_call = route_compact.index("errno=0;status=delete_route(context,kind);")
+    route_first_failure = route_compact.index("elseiffirst_status==0{", route_loop_call)
+    route_first_capture = route_compact.index(
+        "first_errno=status>0?status:(errno>0?errno:EIO);",
+        route_first_failure,
+    )
+    route_rollback_status = route_compact.index(
+        "*rollback_status=first_status;", route_first_capture
+    )
+    route_final_restore = route_compact.index(
+        "errno=first_errno>0?first_errno:EIO;", route_rollback_status
+    )
+    route_return = route_compact.index("returnfirst_status;", route_final_restore)
+    assert (
+        route_loop_call < route_first_failure < route_first_capture
+        < route_rollback_status < route_final_restore < route_return
+    )
+    assert "int delete_errno[WAN6_NATIVE_ROUTE_COUNT];" in route_test
+    assert "fake->delete_errno[kind] > 0" in route_test
+    route_test_main = function_body(route_test, "int\nmain(void)")
+    for regression in (
+        "test_rollback_preserves_first_negative_errno_across_later_deletes",
+        "test_rollback_positive_first_status_controls_errno",
+        "test_rollback_last_delete_failure_preserves_its_errno",
+    ):
+        assert regression in route_test
+        assert regression + "();" in route_test_main
     print("WAN6 native rollback retains a teardown identity when DHCPv6 may remain active or kernel rollback is incomplete")
 
 

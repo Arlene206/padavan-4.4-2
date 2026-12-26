@@ -6,6 +6,7 @@
 
 struct fake_route_backend {
 	int status[WAN6_NATIVE_ROUTE_COUNT];
+	int delete_errno[WAN6_NATIVE_ROUTE_COUNT];
 	enum wan6_native_route_kind calls[WAN6_NATIVE_ROUTE_COUNT * 2];
 	unsigned int call_count;
 };
@@ -22,6 +23,8 @@ fake_delete_route(void *opaque, enum wan6_native_route_kind kind)
 	assert(fake->call_count <
 	       sizeof(fake->calls) / sizeof(fake->calls[0]));
 	fake->calls[fake->call_count++] = kind;
+	if (fake->delete_errno[kind] > 0)
+		errno = fake->delete_errno[kind];
 	return fake->status[kind];
 }
 
@@ -116,6 +119,89 @@ test_rollback_attempts_all_routes_and_keeps_failed_deletes_retryable(void)
 }
 
 static void
+test_rollback_preserves_first_negative_errno_across_later_deletes(void)
+{
+	struct wan6_native_route_state state;
+	struct fake_route_backend fake;
+	int rollback_status;
+
+	memset(&state, 0, sizeof(state));
+	memset(&fake, 0, sizeof(fake));
+	state.added[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] = 1;
+	state.added[WAN6_NATIVE_ROUTE_STATIC_DEFAULT] = 1;
+	state.added[WAN6_NATIVE_ROUTE_DHCP_FALLBACK] = 1;
+	fake.status[WAN6_NATIVE_ROUTE_DHCP_FALLBACK] = -1;
+	fake.delete_errno[WAN6_NATIVE_ROUTE_DHCP_FALLBACK] = ENOSPC;
+	fake.delete_errno[WAN6_NATIVE_ROUTE_STATIC_DEFAULT] = ERANGE;
+	fake.status[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] = -1;
+	fake.delete_errno[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] = EACCES;
+	errno = EDOM;
+
+	assert(wan6_native_route_rollback(
+		&state, fake_delete_route, &fake, &rollback_status) == -1);
+	assert(rollback_status == -1);
+	assert(errno == ENOSPC);
+	assert(fake.call_count == 3);
+	assert(fake.calls[0] == WAN6_NATIVE_ROUTE_DHCP_FALLBACK);
+	assert(fake.calls[1] == WAN6_NATIVE_ROUTE_STATIC_DEFAULT);
+	assert(fake.calls[2] == WAN6_NATIVE_ROUTE_STATIC_GATEWAY);
+	assert(state.added[WAN6_NATIVE_ROUTE_DHCP_FALLBACK] == 1);
+	assert(state.added[WAN6_NATIVE_ROUTE_STATIC_DEFAULT] == 0);
+	assert(state.added[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] == 1);
+}
+
+static void
+test_rollback_positive_first_status_controls_errno(void)
+{
+	struct wan6_native_route_state state;
+	struct fake_route_backend fake;
+	int rollback_status;
+
+	memset(&state, 0, sizeof(state));
+	memset(&fake, 0, sizeof(fake));
+	state.added[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] = 1;
+	state.added[WAN6_NATIVE_ROUTE_STATIC_DEFAULT] = 1;
+	state.added[WAN6_NATIVE_ROUTE_DHCP_FALLBACK] = 1;
+	fake.status[WAN6_NATIVE_ROUTE_DHCP_FALLBACK] = EIO;
+	fake.delete_errno[WAN6_NATIVE_ROUTE_DHCP_FALLBACK] = ERANGE;
+	fake.status[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] = -1;
+	fake.delete_errno[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] = ENOSPC;
+
+	assert(wan6_native_route_rollback(
+		&state, fake_delete_route, &fake, &rollback_status) == EIO);
+	assert(rollback_status == EIO);
+	assert(errno == EIO);
+	assert(fake.call_count == 3);
+	assert(state.added[WAN6_NATIVE_ROUTE_DHCP_FALLBACK] == 1);
+	assert(state.added[WAN6_NATIVE_ROUTE_STATIC_DEFAULT] == 0);
+	assert(state.added[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] == 1);
+}
+
+static void
+test_rollback_last_delete_failure_preserves_its_errno(void)
+{
+	struct wan6_native_route_state state;
+	struct fake_route_backend fake;
+	int rollback_status;
+
+	memset(&state, 0, sizeof(state));
+	memset(&fake, 0, sizeof(fake));
+	state.added[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] = 1;
+	state.added[WAN6_NATIVE_ROUTE_STATIC_DEFAULT] = 1;
+	fake.delete_errno[WAN6_NATIVE_ROUTE_STATIC_DEFAULT] = ERANGE;
+	fake.status[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] = -1;
+	fake.delete_errno[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] = ENOSPC;
+
+	assert(wan6_native_route_rollback(
+		&state, fake_delete_route, &fake, &rollback_status) == -1);
+	assert(rollback_status == -1);
+	assert(errno == ENOSPC);
+	assert(fake.call_count == 2);
+	assert(state.added[WAN6_NATIVE_ROUTE_STATIC_DEFAULT] == 0);
+	assert(state.added[WAN6_NATIVE_ROUTE_STATIC_GATEWAY] == 1);
+}
+
+static void
 test_invalid_arguments_fail_closed(void)
 {
 	struct wan6_native_route_state state;
@@ -137,6 +223,9 @@ main(void)
 	test_failed_adds_do_not_claim_preexisting_routes();
 	test_rollback_deletes_only_successfully_added_routes_in_reverse_order();
 	test_rollback_attempts_all_routes_and_keeps_failed_deletes_retryable();
+	test_rollback_preserves_first_negative_errno_across_later_deletes();
+	test_rollback_positive_first_status_controls_errno();
+	test_rollback_last_delete_failure_preserves_its_errno();
 	test_invalid_arguments_fail_closed();
 	return 0;
 }
