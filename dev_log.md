@@ -1,3 +1,10 @@
+## 2026-12-26 — Shadowsocks INPUT firewall cleanup
+
+- Product commit `7603c358ab64ecfc64150662ecd2b5e1150ef008` replaces four blind `iptables -D` calls with validated SOCKS5 port parsing and exact rule check/delete loops for IPv4 and available IPv6, bounded to 32 removals per family. Missing rules are success; backend/NVRAM/invalid-port errors are returned and logged.
+- `ssp_close()` now records INPUT cleanup failure as the first shutdown error if applicable while still attempting DNSMasq restart and PPPoE detection. Regression coverage includes duplicates, absent rules, invalid/injected/out-of-range ports, NVRAM errors, family failure continuation, bounded retries and shutdown propagation.
+- First Actions run #51890893655 failed in a stale source-check literal (expected a missing space in the zero-trim shell condition), not because the source behavior was found failing. Checker-only commit `748d780e36c7406333114714088b3601f9927d79` fixes the literal. Corrected run #51891084417 needs final status poll; do not report PASS until verified.
+- No local shell test execution or physical-router validation. L4 remains NOT VERIFIED.
+
 ## 2026-12-26 — HTTPD HTTPS fallback port collision
 
 - Product commit `6a6ec05157dc355554ce44140a40432907998d3c` fixes the bundled HTTPD equal-port behavior: if HTTP and HTTPS both resolve to 443, the daemon disables HTTPS. RC now chooses HTTPS fallback 8443 when HTTP is already on 443; otherwise it uses 443. Valid distinct ports remain unchanged, and normalization precedes NVRAM publication.

@@ -1,3 +1,21 @@
+## Latest execution checkpoint — 2026-12-25
+
+- Current `main` at this documentation pass: `748d780e36c7406333114714088b3601f9927d79`. Protected backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Work remains on `main`, no force push or PR.
+- Product source commit `7603c358ab64ecfc64150662ecd2b5e1150ef008`: Shadowsocks SOCKS5 INPUT cleanup now validates the NVRAM port (strict numeric/range check and leading-zero normalization), checks/deletes all exact matching IPv4/IPv6 rules (up to 32 removals per family), distinguishes absent rules from backend failures, and propagates/logs cleanup failures through `ssp_close()` while continuing DNSMasq/PPPoE cleanup.
+- Added regression cases in `trunk/user/shadowsocks/tests/start_status.sh` for duplicate/absent rules, malformed/injected/out-of-range ports, NVRAM read failure, IPv4 check failure with IPv6 continuation, IPv6 delete failure, bounded duplicate removal, close-status propagation and continued shutdown work.
+- First exact-head Shadowsocks lifecycle run `#51890893655` exposed a checker-only expectation typo (missing space before `]` in the leading-zero trim expression); product shell regression had already been added. Checker follow-up `748d780e36c7406333114714088b3601f9927d79` fixes that assertion. Corrected exact-head run `#51891084417` was triggered; final conclusion must be re-polled before claiming PASS. Do not mistake the first failed checker run for a product test failure.
+- Previous HTTPD HTTPS listener fix is product commit `6a6ec05157dc355554ce44140a40432907998d3c`; its workflow/path follow-up is `98cd22b0417c7db6be760f255519870b68bd8d4e`. The bundled HTTPD equal-port behavior is avoided by selecting HTTPS 8443 when HTTP already uses 443. The first HTTPD exact-source lifecycle run was repaired through the PR path filter; corrected daemon lifecycle #51889126297 and HTTPD auth/security #51889126272 were reported PASS.
+- Earlier source fixes remain: DHCPv6 RA-only preferred lifetime fail-closed `bd829872c630ca4d2313f872586237c04c504a6f`; LAN DHCP post-commit route replay retry / BusyBox lease consistency `79122d9989b383acd3d81ff472e46ac7ed3e9d5e`.
+- Firmware L3 must remain SHA-scoped. XY-C1 run `#51888829893` was tied to product SHA `6a6ec051...`; its last confirmed state in the previous handoff was in-progress at Build, with TRX and artifact steps outstanding. Re-poll exact build and artifacts before asserting a new L3 result. No physical-router L4 has been performed.
+- Local shell/C execution was unavailable; report GitHub Actions outcomes only. Startup/branch recovery was already completed earlier; do not repeat without drift evidence.
+
+## Exact first action for the next GPT
+
+1. Poll corrected Shadowsocks lifecycle run `#51891084417` on checker SHA `748d780e36c7406333114714088b3601f9927d79`; inspect all steps. If it fails, use the failing step/log and fix only that issue with a small atomic commit.
+2. Re-poll XY-C1 `#51888829893` for product SHA `6a6ec051...`; record build, TRX verification and artifact upload outcomes. Keep L3 claims bound to exact product SHA.
+3. Continue the next independent, caller-backed source defect after CI is checked; don't re-audit startup, closed DHCP slices or protected backup.
+4. For each source task: all blobs -> one complete tree -> one commit -> non-forced `main` ref update with exact-parent `expected_sha`. Preserve backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 ## Latest takeover update — 2026-12-25
 
 - Live `main`: `98cd22b0417c7db6be760f255519870b68bd8d4e`. Work remains on `main` only.
