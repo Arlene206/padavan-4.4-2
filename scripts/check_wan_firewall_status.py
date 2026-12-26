@@ -382,7 +382,7 @@ require("return wan_vars_reset_status;" in reset_getter and
 reset_gate = "if (wan_vars_reset_status != 0)"
 sysctl_start = start.index("sysctl_status = set_tcp_syncookies(")
 require(reset_gate in start and start.index(reset_gate) < sysctl_start and
-        "return wan_start_status;" in body(start[start.index(reset_gate):], reset_gate),
+        "return wan_start_abort_with_error_state(wan_start_status);" in body(start[start.index(reset_gate):], reset_gate),
         "WAN startup must stop before any setup side effect when protocol staging failed")
 restore_policy = body(route_policy, "rc_wan_restore_lan_routes_after_failed_reset(")
 for marker in (
@@ -414,7 +414,7 @@ route_flush_restore = full_restart.index(
     "status = rc_wan_restore_lan_routes_after_failed_step(", route_flush_gate)
 route_flush_restore_check = full_restart.index(
     "if (static_lan_route_status != 0)", route_flush_restore)
-route_flush_abort = full_restart.index("return status;", route_flush_restore_check)
+route_flush_abort = full_restart.index("return wan_start_abort_with_error_state(status);", route_flush_restore_check)
 mac_clear_at = full_restart.index("status = phy_clear_mac_table();")
 require(route_flush_at < route_flush_gate < route_flush_restore <
         route_flush_restore_check < route_flush_abort < mac_clear_at,
@@ -432,7 +432,7 @@ mac_route_restore = full_restart.index(
     "status = rc_wan_restore_lan_routes_after_failed_step(", mac_clear_gate)
 mac_route_restore_check = full_restart.index(
     "if (static_lan_route_status != 0)", mac_route_restore)
-mac_abort = full_restart.index("return status;", mac_route_restore_check)
+mac_abort = full_restart.index("return wan_start_abort_with_error_state(status);", mac_route_restore_check)
 reset_proto_at = full_restart.index("reset_status = reset_wan_vars_status();")
 require(mac_clear_at < mac_clear_gate < mac_route_restore <
         mac_route_restore_check < mac_abort < reset_proto_at,
@@ -445,7 +445,7 @@ require("static LAN route restoration also failed after switch MAC table clear e
 reset_proto_gate = full_restart.index("if (reset_status != 0)", reset_proto_at)
 lan_restore = full_restart.index("status = rc_wan_restore_lan_routes_after_failed_reset(", reset_proto_gate)
 lan_restore_check = full_restart.index("if (static_lan_route_status != 0)", lan_restore)
-reset_abort = full_restart.index("return status;", lan_restore_check)
+reset_abort = full_restart.index("return wan_start_abort_with_error_state(status);", lan_restore_check)
 normal_lan_restore = full_restart.index("status = add_static_lan_routes(IFNAME_BR);", reset_abort)
 wan_reactivation = full_restart.index("select_usb_modem_to_wan();", reset_abort)
 require(
