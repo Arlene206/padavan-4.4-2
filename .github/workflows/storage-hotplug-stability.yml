@@ -1632,7 +1632,8 @@ jobs:
           mdev_scan = dev_init_normalized.index("mdev -s || exit 1")
           assert var_mount < var_lock < mdev_scan
 
-          for signature in ("mdev_sd_main(", "mdev_mmc_main("):
+          for signature in ("mdev_sd_main(int argc, char **argv)",
+                            "mdev_mmc_main(int argc, char **argv)"):
               body = function_body(hotplug, signature)
               assert body.index("file_lock(device_name)") < body.index("storage_operation_lock_acquire(file_lock)")
               assert body.count("file_unlock(storage_lock);") == 1
@@ -2153,7 +2154,8 @@ jobs:
           assert "could not verify or disable swap" in report_swapoff
           assert "return status;" in report_swapoff
 
-          for signature in ("mdev_sd_main(", "mdev_mmc_main("):
+          for signature in ("mdev_sd_main(int argc, char **argv)",
+                            "mdev_mmc_main(int argc, char **argv)"):
               body = function_body(hotplug, signature)
               operation_lock = body.index("storage_operation_lock_acquire(file_lock)")
               invalid_action = body.index("if (hotplug_action < 0)")
