@@ -1,3 +1,9 @@
+## 2026-12-26 — Retarget process-lifecycle WAN auth contract to startup implementation
+
+- Process lifecycle regression #51985856297 on exact source SHA `b4139c94a6b551e67d9bbd7aaf2ab3041f98e84c` failed only in `scripts/check_process_lifecycle_integration.py` at line 1735. All 127 preceding source/runtime checks passed; the failure was the stale extraction of `start_wan(void)`, now a three-line compatibility wrapper, while the auth-mode NVRAM/EAPOL gate is inside `start_wan_internal(int *remote_service_status_out)`.
+- Replaced the wrapper-based text split with the checker's existing brace/comment-aware `c_function_body()` helper and pointed the same EAPOL/NVRAM ordering assertions at the actual implementation body. No production code changed; the process-lifecycle workflow already watches this checker for push and pull_request.
+- Parent `main`: `284a557c91ef029b77d73bbcd6fe47f545d3d2a9`. Exact-head process-lifecycle regression must pass on the correction SHA; this failure is recorded as checker drift, not a runtime failure.
+
 ## 2026-12-26 — Include shared lifecycle errno policy in daemon workflow triggers
 
 - The exact `b4139c94a6b551e67d9bbd7aaf2ab3041f98e84c` crond (#51985856560), networkmap (#51985856391), telnetd (#51985856401) and SSH (#51985856656) lifecycle workflows all completed SUCCESS after the shared `rc_service_lifecycle_restore_errno()` fix.

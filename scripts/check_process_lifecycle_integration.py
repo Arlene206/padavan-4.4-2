@@ -1720,9 +1720,9 @@ assert (
 ) in man_deconfig_compact
 print("WAN/LAN udhcpc PID-bound no-force stop and AP teardown-abort integration: PASS")
 
-wan_start = net_wan.split("int\nstart_wan(void)", 1)[1].split(
-    "\nstatic int\nstop_wan_ppp_locked", 1
-)[0]
+wan_start = c_function_body(
+    net_wan, "start_wan_internal(int *remote_service_status_out)"
+)
 wan_up = net_wan.split("wan_up_internal_with_route_status(char *wan_ifname, int unit,", 1)[1].split(
     "\nint\nwan_up(", 1
 )[0]
