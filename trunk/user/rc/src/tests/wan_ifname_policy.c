@@ -46,9 +46,9 @@ test_empty_and_invalid_tokens_are_rejected(void)
 {
         char name[16];
         const char *invalid[] = {
-                "", ".", "..", "eth 0", "eth0\nrule", "eth0\t",
-                "eth/0", "eth:0", "eth#0", "eth'0", "eth=0",
-                "eth@0", NULL
+                "", ".", "..", "all", "default", "eth 0",
+                "eth0\nrule", "eth0\t", "eth/0", "eth:0",
+                "eth#0", "eth'0", "eth=0", "eth@0", NULL
         };
         size_t i;
 

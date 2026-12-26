@@ -17,6 +17,11 @@ rc_header = (RC / "rc.h").read_text()
 assert "wan_ifname_copy(char *destination, size_t destination_size" in policy
 assert "length == destination_size" in policy
 assert "c == '_' || c == '-' || c == '.'" in policy
+# These are virtual /proc/sys/net/*/conf selectors, never WAN devices.
+assert 'strcmp(source, "all") == 0' in policy
+assert 'strcmp(source, "default") == 0' in policy
+test_source = (RC / "tests/wan_ifname_policy.c").read_text()
+assert '"all"' in test_source and '"default"' in test_source
 
 wan_start_at = net_wan.index("\nstart_wan_internal(int *remote_service_status_out)\n{")
 wan_start_end = net_wan.index("\nint\nstart_wan_with_remote_service_status", wan_start_at)

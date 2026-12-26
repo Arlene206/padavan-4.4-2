@@ -35,6 +35,13 @@ wan_ifname_copy(char *destination, size_t destination_size,
         }
         if (length == destination_size)
                 return ENAMETOOLONG;
+        /*
+         * "all" and "default" are virtual sysctl selector directories, not
+         * concrete interfaces. Accepting them here would route a WAN-specific
+         * update into global/future-interface configuration instead.
+         */
+        if (strcmp(source, "all") == 0 || strcmp(source, "default") == 0)
+                return EINVAL;
         if (length == 0 ||
             (length == 1 && source[0] == '.') ||
             (length == 2 && source[0] == '.' && source[1] == '.'))

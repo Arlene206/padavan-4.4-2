@@ -1,3 +1,9 @@
+## 2026-12-26 — Reject reserved sysctl selectors as WAN interfaces
+
+- Source trace: `set_igmp_mld_version()` validates the checked NVRAM interface via `wan_ifname_copy()`, then `write_igmp_mld_operation()` writes both IPv4 and IPv6 multicast settings using `set_interface_conf_int(..., context->ifname, ...)`. The helper accepted the kernel's virtual `all` and `default` sysctl selector directory names, so a bad WAN ifname could target global or future-interface configuration rather than a concrete interface.
+- Updated `wan_ifname_copy()` to reject those two exact reserved names while retaining valid names such as `eth3.2`, `ppp0` and `usb_net-1`. Added both names to the invalid-token GNU89 policy regression and source checker.
+- No local compile/test was available. The source header change should trigger WAN DHCP callback, WAN route status and XY-C1 Actions; validate each on this exact commit, including firmware Build/TRX/artifact before any L3 claim. THIS COMMIT.
+
 ## 2026-12-26 — Fix two stale MiniUPnP source-contract checks
 
 - Exact-head Actions on `ff940cada2683dba52d0d35e42ee359fb785da24` found two checker failures. Process run `52021228968`: the MiniUPnP lifecycle-lock C regression passed, but the Python checker compared the first `errno = saved_errno` (the normal release-success branch) rather than the occurrence within `if (operation_status != 0)`. Corrected the ordering search to anchor at that branch.
