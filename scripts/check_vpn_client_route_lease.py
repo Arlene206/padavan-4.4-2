@@ -145,8 +145,9 @@ publish_record = body(vpn, "vpn_client_route_lease_publish_record_ex(")
 assert "vpn_client_route_lease_file_publish_ex(" in publish_record
 assert "if (!record->default_route && !record->remote_route)" not in publish_record
 apply_record = body(vpn, "vpn_client_route_lease_apply_record(")
-assert "vpn_client_route_lease_has_routes(record)" in apply_record
-assert "vpn_client_route_lease_apply(" in apply_record
+assert "return vpn_client_route_lease_apply(" in apply_record
+assert "vpn_client_route_lease_system_operation" in apply_record
+assert "vpn_client_route_lease_has_routes(record)" not in apply_record
 
 up = body(vpn, "ipup_vpnc_main(")
 up_publish = up.index("vpn_client_route_lease_publish_record_ex(")

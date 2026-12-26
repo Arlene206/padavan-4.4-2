@@ -1592,10 +1592,11 @@ static int
 vpn_client_route_lease_apply_record(
 	const struct vpn_client_route_lease_record *record, int add)
 {
-	if (!record)
-		return EINVAL;
-	if (!vpn_client_route_lease_has_routes(record))
-		return 0;
+	/*
+	 * Let the policy validate the complete journal record before treating an
+	 * empty route intent as a successful no-op. Bypassing apply() here would
+	 * accept malformed route-less records that never reach its validation.
+	 */
 	return vpn_client_route_lease_apply(
 		record, add, vpn_client_route_lease_system_operation, NULL);
 }

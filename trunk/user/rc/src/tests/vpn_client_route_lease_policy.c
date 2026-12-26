@@ -211,6 +211,17 @@ test_route_lease_supports_route_less_sessions(void)
 	assert(vpn_client_route_lease_apply(&parsed, 0,
 					    mock_route_operation, &mock) == 0);
 	assert(mock.calls == 0);
+
+	/*
+	 * Empty route intents still require a valid callback identity. A no-route
+	 * shortcut must not turn malformed journal records into success.
+	 */
+	parsed.gateway[0] = '\0';
+	errno = 0;
+	assert(vpn_client_route_lease_apply(&parsed, 0,
+					    mock_route_operation, &mock) == EINVAL);
+	assert(errno == EINVAL);
+	assert(mock.calls == 0);
 }
 
 
