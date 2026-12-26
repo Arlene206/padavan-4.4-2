@@ -1,3 +1,15 @@
+## 2026-12-26 — Reconcile firewall and UPnP contracts with fail-closed boot authorization
+
+- Main source commit `e4d62940a4685e8f4fe3640003932e613153ed00` removes the unsafe default-allow initialization of `upnp_boot_start_allowed`; PID 1 must explicitly grant the immutable boot authorization. Runtime UPnP update now stops an already-running daemon when that authorization is revoked, before reading the ordinary service selector.
+- Exact `e4d62940` Actions confirmed the Process lifecycle inventory, RStats policy, AP/router mode, MiniUPnP daemon lifecycle, HTTPD security, wireless and other reached host regressions PASS. Firewall Startup run `51903401499` failed at a stale assertion still requiring the old `= 1` default. MiniUPnP configuration run `51903402347` failed at a stale ordering assertion that did not distinguish authorization revocation from the normal selector-driven stop path.
+- This checker repair changes the firewall contract to require the zero-initialized fail-closed gate, and tests the two UPnP stop paths separately: revoked boot authorization stops a confirmed-running daemon before selector access; the normal path reads the selector before stop/signal. Exact reruns are pending.
+- XY-C1 firmware run `51903402170` and JCG-Q10Pro/JCG-836PRO DBDC builds `51903402244` were IN_PROGRESS at the last poll. No firmware/trx PASS is claimed here. No local checkout/compile or physical-router L4 is claimed.
+
+## 2026-12-26 — Enforce cgroup lifecycle for Shadowsocks proxy and DNS/watchdog launches
+
+- The Shadowsocks lifecycle work after `e2fcadca83fddf76cfe4b8e97d488a1d65316815` spans `359eb2ee8e53c044900cf485826a3c27f777522c`, `6ab027ff0880be3cca0ffaa2cad20a135021f8c2`, `a647bb2f42f852fcf2c417ecab04b15bbb5d620a`, `f8dd9348066cc57bad2fe42865adb38fb584544f`, `e1ec852379d071ceaabe4e97e0f282bbbe04f577` and `92ea495b3d142bb0ea3279eb3824d6089303dace`.
+- Cgroup cleanup attempts every task migration and directory removal while preserving the first error; `ssp_close()` propagates failed cleanup. DNS proxy launches and watchdog restart launches now use the cgroup-enforcing gate and bounded readiness/rollback handling. The initial source-checker failure was corrected without weakening the runtime assertions.
+- Exact Shadowsocks lifecycle run `51903402720` and process fail-closed run `51903402477` PASS on main `e4d62940a4685e8f4fe3640003932e613153ed00`. Product-source XY-C1 Build/TRX/artifact had previously passed on `f8dd9348066cc57bad2fe42865adb38fb584544f`; subsequent changes in this series were checker/handoff edits, not firmware product inputs. Physical-router L4 remains NOT VERIFIED.
 ## 2026-12-26 — Compare the complete process identity during service lifecycle checks
 
 - Source commit `e2fcadca83fddf76cfe4b8e97d488a1d65316815` fixes a concrete process-generation comparison gap: `service_lifecycle_identity_equal()` compared PID, start time, argv[0], argv[1] and comm, but omitted argv[2], while the process inventory validator compares all three argument hashes. The omission could incorrectly accept a PID-file replacement as the original generation during a notification transaction.
