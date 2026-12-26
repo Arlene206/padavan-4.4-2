@@ -2792,13 +2792,14 @@ jobs:
               locked_name = stop_name + "_locked"
               public_body = function_body(storage, signature)
               # Search the definition, not an earlier forward declaration or call.
+              # Keep signatures brace-free: function_body finds the opening brace after the match.
               locked_definitions = {
-                  "stop_ftp_locked": "static int\nstop_ftp_locked(int *final_presence)\n{",
-                  "stop_samba_locked": "static int\nstop_samba_locked(int force_stop)\n{",
-                  "stop_dms_locked": "static int\nstop_dms_locked(void)\n{",
-                  "stop_itunes_locked": "static int\nstop_itunes_locked(void)\n{",
-                  "stop_torrent_locked": "static int stop_torrent_locked(void)\n{",
-                  "stop_aria_locked": "static int stop_aria_locked(void)\n{",
+                  "stop_ftp_locked": "static int\nstop_ftp_locked(int *final_presence)",
+                  "stop_samba_locked": "static int\nstop_samba_locked(int force_stop)",
+                  "stop_dms_locked": "static int\nstop_dms_locked(void)",
+                  "stop_itunes_locked": "static int\nstop_itunes_locked(void)",
+                  "stop_torrent_locked": "static int stop_torrent_locked(void)",
+                  "stop_aria_locked": "static int stop_aria_locked(void)",
               }
               locked_body = function_body(storage, locked_definitions[locked_name])
               lock_pos = public_body.index("storage_operation_lock_acquire(file_lock)")
@@ -3474,13 +3475,14 @@ jobs:
               locked_name = stop_name + "_locked"
               public_body = function_body(storage, signature)
               # Search the definition, not an earlier forward declaration or call.
+              # Keep signatures brace-free: function_body finds the opening brace after the match.
               locked_definitions = {
-                  "stop_ftp_locked": "static int\nstop_ftp_locked(int *final_presence)\n{",
-                  "stop_samba_locked": "static int\nstop_samba_locked(int force_stop)\n{",
-                  "stop_dms_locked": "static int\nstop_dms_locked(void)\n{",
-                  "stop_itunes_locked": "static int\nstop_itunes_locked(void)\n{",
-                  "stop_torrent_locked": "static int stop_torrent_locked(void)\n{",
-                  "stop_aria_locked": "static int stop_aria_locked(void)\n{",
+                  "stop_ftp_locked": "static int\nstop_ftp_locked(int *final_presence)",
+                  "stop_samba_locked": "static int\nstop_samba_locked(int force_stop)",
+                  "stop_dms_locked": "static int\nstop_dms_locked(void)",
+                  "stop_itunes_locked": "static int\nstop_itunes_locked(void)",
+                  "stop_torrent_locked": "static int stop_torrent_locked(void)",
+                  "stop_aria_locked": "static int stop_aria_locked(void)",
               }
               locked_body = function_body(storage, locked_definitions[locked_name])
               lock_pos = public_body.index("storage_operation_lock_acquire(file_lock)")
