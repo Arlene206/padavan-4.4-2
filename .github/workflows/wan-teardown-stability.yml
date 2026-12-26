@@ -398,7 +398,7 @@ jobs:
           schedule_pos = reconnect.index(schedule_call)
           schedule_gate = reconnect.index("if (status != 0)", schedule_pos)
           schedule_error = reconnect.index("cannot publish deferred WAN reconnect deadline", schedule_gate)
-          schedule_return = reconnect.index("return status;", schedule_error)
+          schedule_return = reconnect.index("return wan_start_abort_with_error_state(status);", schedule_error)
           watchdog_pos = reconnect.index(watchdog_start, schedule_return)
           assert schedule_pos < schedule_gate < schedule_error < schedule_return < watchdog_pos
 

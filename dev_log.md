@@ -1,3 +1,10 @@
+## 2026-12-27 00:50 CST (UTC+8) — Align deferred reconnect abort source contract
+
+- WAN teardown Actions run #51977367949 failed on exact SHA `1fcaac58057b3ce8c19326e3eb5f7d87ecd1a3fc` after the runtime policy regressions passed. The embedded source contract still searched for `return status;` after `try_wan_reconnect()` had correctly changed the deferred-reconnect failure path to `return wan_start_abort_with_error_state(status);`; the resulting `ValueError: substring not found` was a stale test assertion, not a production runtime failure.
+- Updated the embedded workflow contract to require the actual fail-closed abort return before watchdog startup. No product source changed in this correction.
+- Base `main`: `53b18a9695781201f651c21c94454e576f56206e`. The exact-parent WAN teardown run #51977667111 was queued when this correction was prepared; this new commit supersedes that run for validation. Exact-head push Actions for THIS COMMIT must be inspected.
+- Local checkout/tests were unavailable; no local execution, firmware L3, or hardware L4 result is claimed.
+
 ## 2026-12-26 — Close WAN callback and iNIC contracts; XY-C1 L3 completed
 
 ## 2026-12-26 - WireGuard cleanup probe hardening and lifecycle snapshot validation
