@@ -7525,16 +7525,20 @@ out:
 }
 
 int
-safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)
+safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,
+					    struct disk_info_t **snapshot_out)
 {
 	int storage_lock;
 	disk_info_t *disks_info = NULL;
 	int path_status, fallback_status, mount_count;
 	int stop_status, rollback_status, home_status;
 	int result = -1, saved_errno = 0;
+	int eject_status = 0;
 
 	if (eject_complete)
 		*eject_complete = 0;
+	if (snapshot_out)
+		*snapshot_out = NULL;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock == -1) {
@@ -7565,8 +7569,6 @@ safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)
 	path_status = disks_info ? umount_stor_path(disks_info, 0, NULL, do_spindown) : 0;
 	if (path_status != 0)
 		saved_errno = errno ? errno : EIO;
-	free_disk_data(disks_info);
-	disks_info = NULL;
 	if (path_status == 0) {
 		errno = 0;
 		fallback_status = umount_all_storage();
@@ -7583,9 +7585,10 @@ safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)
 	errno = 0;
 	mount_count = count_stor_mountpoint();
 	result = storage_safe_remove_complete(path_status, fallback_status, mount_count);
+	eject_status = storage_safe_remove_eject_completed(
+		path_status, fallback_status, mount_count);
 	if (eject_complete)
-		*eject_complete = storage_safe_remove_eject_completed(
-			path_status, fallback_status, mount_count);
+		*eject_complete = eject_status;
 	if (result != 0) {
 		if (saved_errno == 0)
 			saved_errno = errno ? errno : EIO;
@@ -7605,6 +7608,12 @@ safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)
 			result = -1;
 	}
 out:
+	/* Transfer only a verified pre-eject inventory; preserve rollback state
+	 * when independent home-link housekeeping fails after physical eject. */
+	if (snapshot_out && eject_status) {
+		*snapshot_out = disks_info;
+		disks_info = NULL;
+	}
 	free_disk_data(disks_info);
 	file_unlock(storage_lock);
 	if (result != 0)
@@ -7612,6 +7621,13 @@ out:
 	else
 		errno = 0;
 	return result;
+}
+
+/* Preserve the checked-status API for existing RC callers. */
+int
+safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)
+{
+	return safe_remove_all_stor_devices_with_snapshot(do_spindown, eject_complete, NULL);
 }
 
 /* Preserve the historical API for shutdown and interactive eject callers. */

@@ -834,6 +834,8 @@ int safe_remove_stor_device(int port_b, int port_e, const char *dev_name, int do
 int safe_remove_all_stor_devices(int do_spindown);
 int safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete);
 struct disk_info_t;
+int safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,
+						 struct disk_info_t **snapshot_out);
 int restore_storage_devices_after_firmware_update_abort(
 	const struct disk_info_t *snapshot_disks);
 #endif

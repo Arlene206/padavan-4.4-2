@@ -1,3 +1,15 @@
+## 2026-12-26 16:48 CST (UTC+8) — Fence firmware-eject rollback snapshot against hotplug races
+
+- Confirmed race: `flash_firmware()` read removable-disk state before the safe-eject path acquired the shared storage-operation lock. An mdev ADD/REMOVE event could change mounted/swap state between snapshot and eject, leaving rollback with stale topology.
+- Added `safe_remove_all_stor_devices_with_snapshot()`: acquire the existing cross-process lock before the checked inventory read, retain that snapshot through unmount/fallback/postcondition checks, and transfer ownership only after physical eject is verified. Existing checked-status and legacy APIs remain compatible. Firmware update now uses the lock-protected snapshot for immediate and later abort restoration.
+- `scripts/check_storage_safe_remove.py` asserts lock → inventory → stop → unmount/fallback → postcondition → transfer order and rejects the old unlocked flash snapshot.
+- Base main: `d05f1806bfbff8b6fa184c185567da91c42c4f38`; resulting commit: THIS COMMIT (resolve SHA on next recovery). Changed: `trunk/user/rc/src/services_stor.c`, `trunk/user/rc/src/rc.c`, `trunk/user/rc/src/rc.h`, `scripts/check_storage_safe_remove.py`, `dev_log.md`, `REFACTOR_ROADMAP.md`, `SESSION_HANDOFF.md`.
+- L1 source-order/ownership review: PASS. Repository Python regression and exact-head Actions have not yet executed on this commit. No local target build or hardware test is claimed.
+- L3: XY-C1 Build/TRX/artifact PASS on earlier production SHA `b67a0f634a79aa6fc9cb0e68d3081ef81217e801` (run `51921541717`, artifact `17902450474`); this later source is NOT L3 verified. Router L4 NOT VERIFIED.
+- Exact-head push CI: PENDING at commit preparation. Next: check this SHA's storage/HTTPD/AI-handoff/XY-C1 runs, then continue P1 RC/PID 1 startup-result propagation; the stop-services caller review is complete.
+
+---
+
 ## 2026-12-26 — Complete VPN link-state and service-stop caller reviews
 
 - Exact docs commit `184f88c6ecc00a03749155d0208e4195ae2ff609` passed all eight exact-SHA checks, including `validate-handoff-records`; the literal required heading `Mandatory handoff checkpoint` is now accepted.
