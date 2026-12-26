@@ -1,3 +1,14 @@
+## 2026-12-26 — Firewall cleanup retry and retained staged-hook rollback
+
+- Source baseline: `d57a61875397f2e41e6fd09c0bf0451c782ae373`; the session handoff refresh is committed separately with this log entry in one complete tree on top of that baseline.
+- Fixed firewall snapshot cleanup to use the bounded EINTR-aware unlink helper (`220413351d457a0e4846dd9189051a88650cb7a0`), and temporary firewall rule-file cleanup to use the shared bounded retry contract with transient/persistent EINTR regressions (`5f06eb6af06db48210bf07f3a1f59cf79f675d6a`).
+- Added staged firewall-hook EINTR cleanup and regressions. The initial `d9aece0` test fixture edit accidentally removed existing test definitions and its action failed compilation; the complete fixture was restored from the original blob before adding new injected unlink tests. Firewall run `51898241078` on `a2e789f9e1023078b47ba3dc57c1353fa13482d9` passed.
+- Fixed a second-order cleanup leak: the stage helper now preserves a failed temporary pathname, and a bounded eight-entry registry in `firewall_hook_file.h` tracks deferred failures. `firewall_ex.c` retries those paths before a later ruleset rebuild and refuses the rebuild if any path remains or could not be tracked. Regression covers duplicate tracking, retain-on-failure/retry success, invalid paths, and capacity overflow (`c8b277db7ff0e60bca2aaf2f6f957df5e28c3f04`).
+- Reconciled stale workflow source contracts in firewall, HTTPD, and daemon lifecycle checks. The initial C8/149 workflow failures were stale assertions, not ignored; they were updated in `d5bd4240300e6d70799c48475dcc9475cf87783d` and `d57a61875397f2e41e6fd09c0bf0451c782ae373`. The d57 exact-SHA Firewall (`51899388632`), HTTPD (`51899388674`), USB modem (`51899388654`), WAN route (`51899388631`), and WAN DHCP (`51899388697`) runs passed. Process inventory (`51899388726`) and XY-C1 build (`51899388706`) were still in progress at the last poll.
+- Other commits in this segment: `9a4e21c` aligned PID1/SSH mode-switch assertions; `a1fb10f` added FRP partial-launch rollback; `b1781bed` preserved failed staged-hook paths; `dc9c760` and `149b746` refined source checkers. All changes used full Git trees and expected-SHA non-forced ref updates.
+- Verification boundary: no local checkout/build and no physical-router run. Exact Action outcomes above are the only CI claims.
+- Next source task: focused review of WDS/APCLI per-interface stop/restore and DBDC state in `trunk/user/rc/src/net_wifi.c`, with a regression in `tests/wireless_radio_policy.c` or the relevant wireless test; first poll the two exact-SHA runs still in progress.
+
 ## 2026-12-25 — Detached-daemon rollback and exact-SHA CI follow-up
 
 - Main before this log entry: `9a4e21cdbb023b38c3cc1d05578fa0034e225a65`; backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.

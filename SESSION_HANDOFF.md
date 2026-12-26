@@ -1,57 +1,65 @@
-# Session handoff — 2026-12-25
+# Session handoff — 2026-12-26
 
 ## Cross-session execution mandate
 
-Continue as the same autonomous developer on `main`. Do not repeat the full startup audit or ask what to do next. For each bounded logical task: inspect the live source and its tests, make a real fix, add or update a regression test, run the narrowest relevant checks, create one complete Git tree and one atomic commit, update `main` with `expected_sha` and `force=false`, then inspect Actions for that exact commit SHA. A pending firmware build is not a reason to wait; keep advancing independent safe work. Never claim unobserved tests, builds, or hardware results.
+Continue as the same autonomous developer across conversations. Recover the current repository state once, read this handoff, then execute code changes rather than repeating broad audits. For each logical slice: inspect the live source and relevant tests, fix a confirmed defect, add a regression, run the narrowest meaningful validation, create all changed blobs and one complete tree, create one atomic commit, and update `main` with `expected_sha` and `force=false`. A pending check is not a stop condition; continue an independent safe task. Do not force-push, create partial multi-file commits, claim unobserved tests, or claim physical-router validation without evidence.
+
+One logical slice must be one atomic main commit. Before context exhaustion, update this handoff with the actual source SHA, exact test/Actions state, and a concrete next action. This documentation checkpoint is required now because the earlier handoff's main SHA, active task, and CI evidence became materially stale.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main`: `9a4e21cdbb023b38c3cc1d05578fa0034e225a65` at the time this handoff was written.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (exists; left untouched).
-- This session used GitHub Git Database operations; there is no local checkout to report as locally clean. Verify the live ref and commit tree before every write rather than assuming the ref is unchanged.
-- No force push, no partial multi-file commits. Rebase an atomic tree on the newest main parent if the expected-SHA update is rejected.
+- Source-validation base SHA before this handoff refresh: `d57a61875397f2e41e6fd09c0bf0451c782ae373`.
+- This handoff and the corresponding dev-log entry are being committed together as one complete tree on top of that base. The containing commit becomes the new `main`; the next GPT must read the live ref before any write rather than copying a self-referential SHA into this file.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; left untouched.
+- This session used GitHub Git Database operations; no local checkout or local clean-tree claim exists. All ref updates used non-forced compare-and-swap.
+- Target compatibility remains the repository's Linux 4.4 / MIPS / uClibc firmware and BusyBox ash environment. Avoid newer libc or shell assumptions.
 
 ## Active task
 
-Harden daemon startup rollback against the detached-child visibility race across optional services, keep process identity checks fail-closed, and reconcile regression contracts with the new bounded rollback grace probes. Also close the live handoff-doc validation failure before ending the session.
+Firewall temporary-file and staged-hook rollback is now hardened against transient unlink interruption and repeated non-EINTR cleanup failure. The next source task is a focused WDS/APCLI lifecycle review in `trunk/user/rc/src/net_wifi.c`, specifically the DBDC/per-interface teardown and restoration paths; add a regression in `trunk/user/rc/src/tests/wireless_radio_policy.c` or the relevant wireless policy test and extend `.github/workflows/wireless-radio-state.yml` only when a concrete defect is established.
 
-### Source fixes now on main
+### Source and regression commits in this work segment
 
-- `e06134e8025bb35a6a35b6b3e70b8f5ca275ca5b` — Aria2: three-probe rollback grace window; retries late children only through verified process identity; UNKNOWN remains sticky; original launch/readiness status is preserved.
-- `49c3301ced9dc4234d0807ee442010a566917492` — Transmission: equivalent identity-safe late-child rollback and bounded grace tests.
-- `d2bc3a3a135b7acf233e70d9bf3117c35c143bd7` — storage regression fixture now accounts for the three rollback grace sleeps.
-- `789a83de779720a6b8fd3c26199bc04924513a54` — SSHD restart checker follows the confirmed-absence policy helper.
-- `7fc0e100a30c7377ee400bc112de024211111e35` — iperf3: rollback re-scans after launch/readiness failure and terminates a late child only through the identity-bound stop helper.
-- `68b8387fee859380a82b65fd9e9333d1e40e1d09` — vlmcsd: bounded rollback grace, post-stop verification, sticky UNKNOWN, and launch/readiness status preservation.
-- `4acf0eb65e48d87339a9a8c1433b6ca37fd1a13c` — updates the optional-daemon regression checker for vlmcsd's grace probes and new sleep counts.
-- `4c308dd200693e30e6028b771fdac6b94472a2e3` — Dropbear: restores the shell's original globbing option after argument splitting. The old leaked `set -f` suppressed `/proc/[0-9]*` expansion, making process scans miss children; regression asserts the option is not leaked after normal or failed starts.
-- `9a4e21cdbb023b38c3cc1d05578fa0034e225a65` — aligns the PID 1 / SSH mode-switch workflow contract with the current confirmed-absence helper.
+- `9a4e21cdbb023b38c3cc1d05578fa0034e225a65` — align the PID1/SSH mode-switch checker with the confirmed-absence helper.
+- `220413351d457a0e4846dd9189051a88650cb7a0` — route firewall restore-snapshot cleanup through bounded EINTR-aware unlink handling; added an ENOENT regression.
+- `a1fb10f553fdda0969d4595c4b4d97f2ba636fa7` — roll back partial FRP launcher failures.
+- `5f06eb6af06db48210bf07f3a1f59cf79f675d6a` — use bounded EINTR-aware cleanup for temporary firewall rule files, with transient and persistent interruption tests.
+- `d9aece0e205fa529f089823997fd4c4dbe1e8382` — add bounded retry for staged firewall hook cleanup.
+- `a2e789f9e1023078b47ba3dc57c1353fa13482d9` — restore the complete hook test fixture after an earlier test-source editing mistake, then add transient/persistent unlink and staging-failure regressions.
+- `b1781bed774c2324ec138858529e80c98db18c04` — preserve a staged filename when initial stage cleanup fails.
+- `dc9c7607e31f2d647618c3339e19b9110e78aa7b` — adjust the staged-hook source checker; its newline matcher still needed correction.
+- `c8b277db7ff0e60bca2aaf2f6f957df5e28c3f04` — add a bounded, path-validated registry for cleanup failures that survive the caller retry; retry outstanding entries before a new firewall rebuild and fail closed if an entry cannot be retained or removed.
+- `149b74650ba2203899b32c3352b6b7526fdbfad7` — make the source checker target the unique function definition.
+- `d5bd4240300e6d70799c48475dcc9475cf87783d` — align firewall and HTTPD workflow contracts with deferred registry cleanup.
+- `d57a61875397f2e41e6fd09c0bf0451c782ae373` — update the daemon-stage error classification regression to the current three-branch `hook_stage_status != ENOENT` contract.
 
-### Exact-SHA CI evidence
-
-- Aria2 lifecycle regression: run `51894310852` PASS; XY-C1 validation run `51894310952` PASS.
-- Transmission lifecycle regression: run `51894474681` PASS; XY-C1 validation run `51894474694` PASS.
-- Storage grace-sleep fixture: USB storage hotplug run `51894632555` PASS and process inventory run `51894632557` PASS.
-- iperf3 lifecycle regression: run `51895048673` PASS; process inventory run `51895048717` PASS. XY-C1 run `51895048668` was still `in_progress` at the last check (2026-12-26 04:12 UTC).
-- vlmcsd regression: process-lifecycle inventory run `51895793024` PASS. An earlier umbrella run failed on stale checker expectations; those expectations were updated in `4acf0eb`, and the later fail-closed regression at `51896719664` completed PASS.
-- Dropbear: exact lifecycle regression run `51896719635` PASS; process lifecycle inventory run `51896719668` PASS; fail-closed regression run `51896719664` PASS. XY-C1 run `51896719753` was still `in_progress` at the last check (2026-12-26 04:28 UTC).
-- PID 1 notification queue / SSH lifecycle contract on `9a4e21c`: run `51896998077` PASS. HTTPD auth regression `51896998019` PASS. Workflow-size guard `51896998041` PASS.
-- AI handoff-doc validation on `9a4e21c`: run `51896998002` FAIL because this file did not yet contain the required `## Mandatory handoff checkpoint` heading and its required checkpoint sentence. This handoff update is intended to fix that contract; verify the new exact-SHA run after committing.
-- A previous PID 1 queue run failed against an older workflow assertion; the latest queue run listed above passes. Do not report the old failure as the current result.
+The cleanup registry stores up to eight validated `/home/root/` hook paths, deduplicates paths, keeps failed entries, and marks overflow/invalid tracking as untracked. `start_firewall_ex_locked()` retries retained paths before it resets restore state or applies another ruleset; unresolved or untrackable paths prevent a new firewall rebuild. The registry's bounded retry/retention/overflow behavior has a helper regression. Do not replace this with a best-effort unlink or silently clear a failed path.
 
 ## Verification boundary
 
-The PASS results above are the exact Actions runs observed for the named commits. The two XY-C1 runs explicitly marked `in_progress` are not firmware PASS results. A shell-level regression or a static checker does not establish hardware behavior. Do not claim L3/L4 or physical-router validation until the required build, TRX/artifact, and hardware evidence exists for the same SHA.
+Exact Actions observed for source SHA `d57a61875397f2e41e6fd09c0bf0451c782ae373`:
+
+- Firewall Startup Stability Regression — run `51899388632`: PASS.
+- HTTPD Authentication and Security Regression — run `51899388674`: PASS.
+- USB modem WDM/NDIS physical identity stability — run `51899388654`: PASS.
+- WAN route operation status regression — run `51899388631`: PASS.
+- WAN DHCP callback state stability regression — run `51899388697`: PASS.
+- Process inventory and lifecycle fail-closed regression — run `51899388726`: IN_PROGRESS at the last check.
+- XY-C1 Firmware Validation — run `51899388706`: IN_PROGRESS at the last check.
+
+The earlier staged-hook test-source attempt at `d9aece0` failed compilation because its fixture edit removed existing test declarations/functions; the full original test fixture was restored and the replacement regression passed on `a2e789f`, Firewall run `51898241078`. Subsequent C8/149 Actions also exposed stale static workflow assertions; those were reconciled in `d5bd424`/ `d57a618`, and the exact current SHA firewall, HTTPD, and USB checks listed above pass. An earlier AI handoff-doc run `51896998002` failed its handoff checkpoint contract; this refreshed handoff now contains the required explicit end-of-session checkpoint and cross-session phrases. Verify the new exact-SHA docs run rather than assuming it passes.
+
+No local compile was run in this connector-only session. An Actions PASS is not proof of hardware behavior. XY-C1 is not a firmware PASS until its exact run completes successfully; no physical router/L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Re-poll XY-C1 runs `51895048668` (iperf3 SHA `7fc0e100a30c7377ee400bc112de024211111e35`) and `51896719753` (Dropbear SHA `4c308dd200693e30e6028b771fdac6b94472a2e3`). If either is still pending, do not wait; continue the next independently actionable source-level item in `REFACTOR_ROADMAP.md`.
-2. Verify the AI handoff-doc workflow run triggered by this handoff commit. If it fails, inspect its exact job log and fix the specific contract failure.
-3. Keep each next source fix, regression, validation, and atomic commit small. Do not port the stale, diverged `work/xupnpd-rollback-grace-20261225` branch blindly; it was 570 commits behind and diverged from current main at the last comparison.
+1. Poll exact-SHA runs `51899388726` (process inventory) and `51899388706` (XY-C1 firmware validation) for source SHA `d57a61875397f2e41e6fd09c0bf0451c782ae373`. Do not wait on a pending run; continue independent work.
+2. Poll the AI handoff-doc workflow triggered by the commit containing this refreshed handoff. If it fails, inspect the exact job log and fix its specific assertion.
+3. Start the WDS/APCLI lifecycle review named under Active task. Trace `start_wifi_wds_wl()`/`start_wifi_wds_rt()` and the related APCLI/DBDC restore/stop paths; only change code when a concrete state or rollback defect is demonstrated, and add the narrowest regression in the wireless test suite.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-Before ending a session, inspect `git status` if a local checkout exists. In a GitHub-connector-only session, explicitly verify the live `main` ref, parent commit, and tree (the equivalent repository-state check); do not claim a local clean working tree. Record the exact current main SHA, the backup ref if relevant, all commits made, test commands or exact Actions run IDs, and each CI state as PASS, FAIL, PENDING, or in progress. Record the next concrete source task and its required regression test. Update `SESSION_HANDOFF.md` and `dev_log.md` when any of those facts or the next action changed; if no change is needed, state that explicitly rather than manufacturing a documentation-only commit.
+Before context exhaustion, inspect the live `main` ref, its parent commit and tree through GitHub Git Database APIs. In a GitHub-connector-only session, do not claim local `git status` or a clean working tree. Record exact commits, tests, CI states (PASS/FAIL/PENDING/IN_PROGRESS), and the next concrete source task. If those facts and the first action remain accurate, leave the handoff untouched and do not create a no-op commit.
