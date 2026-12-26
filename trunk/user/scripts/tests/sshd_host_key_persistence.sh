@@ -21,9 +21,9 @@ case "${1:-}" in
 	: "${SSHD_TEST_KEYGEN_LOG:?}"
 	printf '%s\n' '-A' >> "$SSHD_TEST_KEYGEN_LOG"
 	umask 077
-	: > "$SSHD_STORAGE_DIR/ssh_host_rsa_key"
-	: > "$SSHD_STORAGE_DIR/ssh_host_ecdsa_key"
-	: > "$SSHD_STORAGE_DIR/ssh_host_ed25519_key"
+	printf '%s\\n' 'fixture-rsa-private-key' > "$SSHD_STORAGE_DIR/ssh_host_rsa_key"
+	printf '%s\\n' 'fixture-ecdsa-private-key' > "$SSHD_STORAGE_DIR/ssh_host_ecdsa_key"
+	printf '%s\\n' 'fixture-ed25519-private-key' > "$SSHD_STORAGE_DIR/ssh_host_ed25519_key"
 	exit 0
 	;;
 -y)
