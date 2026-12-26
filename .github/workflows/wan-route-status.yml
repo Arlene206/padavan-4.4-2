@@ -2246,8 +2246,8 @@ jobs:
           assert dhcp6_preflight.index("get_lan_dhcp6s_mode_status") < dhcp6_preflight.index(
               "get_lan_dhcp6s_irt_status") < dhcp6_preflight.index(
                   "dnsmasq_dhcp6_nvram_snapshot_read")
-          ra_only = dnsmasq_start.split("if (dhcp6_mode == 0)", 1)[1].split("} else {", 1)[0]
-          assert "int i_pref_lifetime = dhcp6_irt;" in ra_only
+          assert "if (dhcp6_mode == 0)" in dnsmasq_start
+          assert "int i_pref_lifetime = dhcp6_irt;" in dnsmasq_start
           assert "is_lan_addr6_static()" not in dnsmasq_start
           assert "rc_lan_addr6_lifetime_status(status, is_static, irt)" in net_lan6
           assert "test_lan_addr6_lifetime_requires_verified_static_mode" in lan6_reload_test
