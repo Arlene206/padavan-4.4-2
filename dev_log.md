@@ -1,3 +1,15 @@
+## 2026-12-26 — Final checkpoint before context handoff
+
+- Audited live `main` at `01c1867520395dc12300a87196f06d11d794f37e`; latest commit: `test(storage): fix RWFS retry declaration regex`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Removable Optware revoke worker retains consumed result status across interrupted `waitpid(WNOHANG)`, fails closed on missing result pipe, resets cache on fresh launch, and retains bounded backoff when worker launch fails.
+- Four-argument resume policy blocks the pending startup marker until stop completion, reauthorization, and inactive worker are all confirmed.
+- Deferred poller is `USE_STORAGE`-guarded; lifecycle wrapper propagates lock-release failure; GNU89, BusyBox ash, mount-state and prototype-aware source tests are wired into CI.
+- Exact-SHA Actions on `01c1867520395dc12300a87196f06d11d794f37e`: `0` PASS, `0` FAIL, `3` pending/in progress. Failed-step evidence and cancelled-job rerun requests are recorded in `SESSION_HANDOFF.md`; rerun requests are not treated as PASS.
+- Next implementation item: inspect MTD/RWFS revoke worker for result-consumption and `waitpid(EINTR)` state-retention equivalence, then add a targeted regression for any confirmed defect.
+- No full firmware build, TRX verification or physical-router L4 validation is claimed.
+
+---
+
 ## 2026-12-26 19:07 CST (UTC+8) — Repair duplicate return type in MTD Optware retry worker
 
 - Parent main SHA: `b20885d0e43b91f64b555eac4f9e009ef15b8d47`. While correcting the Optware policy-header collision, a source scan found a second compile-blocking defect in `trunk/user/rc/src/common_ex.c`: `retry_rwfs_optware(void)` was preceded by two consecutive `int` tokens. This is invalid C and had been masked because the earlier XY-C1 run stopped at a source-check assertion before compiling the firmware.
