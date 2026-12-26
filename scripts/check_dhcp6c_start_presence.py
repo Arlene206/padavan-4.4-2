@@ -243,4 +243,25 @@ success_unlock_restore = callback_start_contract.index("errno=saved_errno;", suc
 success_unlock_return = callback_start_contract.index("return-1;", success_unlock_restore)
 assert success_unlock < success_unlock_failure < success_unlock_capture < success_unlock_log < success_unlock_restore < success_unlock_return
 
+
+# The public start_dhcp6c() wrapper converts positive validation statuses to
+# -1; preserve those statuses across its own diagnostics.
+public_start = SOURCE.index("int start_dhcp6c(char *wan_ifname, int *client_started)")
+public_end = SOURCE.index("\\nint stop_dhcp6c(void)", public_start)
+public_start_body = "".join(SOURCE[public_start:public_end].split())
+
+public_ifname_failure = public_start_body.index("if(ifname_status!=0){")
+public_ifname_capture = public_start_body.index("saved_errno=ifname_status>0?ifname_status:EIO;", public_ifname_failure)
+public_ifname_log = public_start_body.index('logmessage("DHCPv6WANClient","refusingclientstartupforinvalidinterfacetoken(status=%d)",ifname_status);', public_ifname_capture)
+public_ifname_restore = public_start_body.index("errno=saved_errno;", public_ifname_log)
+public_ifname_return = public_start_body.index("return-1;", public_ifname_restore)
+assert public_ifname_failure < public_ifname_capture < public_ifname_log < public_ifname_restore < public_ifname_return
+
+public_settings_failure = public_start_body.index("if(settings_status!=0){")
+public_settings_capture = public_start_body.index("saved_errno=settings_status>0?settings_status:EIO;", public_settings_failure)
+public_settings_log = public_start_body.index('logmessage("DHCPv6WANClient","cannotreadDHCPv6clientconfigurationflags;refusingstartup(status=%d)",settings_status);', public_settings_capture)
+public_settings_restore = public_start_body.index("errno=saved_errno;", public_settings_log)
+public_settings_return = public_start_body.index("return-1;", public_settings_restore)
+assert public_settings_failure < public_settings_capture < public_settings_log < public_settings_restore < public_settings_return
+
 print("DHCPv6 start readiness and rollback contract: PASS")

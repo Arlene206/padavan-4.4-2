@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve public DHCPv6 startup wrapper errno
+
+- Fixed both preflight failure exits in public `start_dhcp6c()`: invalid interface token and failed DHCPv6 NVRAM snapshot previously assigned errno, called `logmessage()`, then returned `-1` without restoring it.
+- Both now normalize the positive status (or negative fallback to `EIO`), log from the saved value, and restore errno before returning. Successful and positive-status helper results are unchanged.
+- Extended `check_dhcp6c_start_presence.py` with separate wrapper-level ordering assertions; the existing WAN DHCP callback workflow executes the checker.
+- No local checker/test/build was run; exact-head Actions remain authoritative.
+
 ## 2026-12-26 — Preserve DHCPv6 startup preflight and unlock errno
 
 - Fixed four `start_dhcp6c_with_settings()` error exits where `logmessage()` could overwrite errno associated with a returned `-1`: invalid interface token, invalid DHCPv6 settings, callback-session lock acquisition, and callback-session unlock after a successful launch.

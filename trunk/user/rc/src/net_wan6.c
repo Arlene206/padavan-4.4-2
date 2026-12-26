@@ -2931,7 +2931,7 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 		"ip6_wan_dhcp", "ip6_dns_auto", "ip6_lan_auto"
 	};
 	char validated_ifname[IFNAMSIZ];
-	int setting_values[3], settings_status, ifname_status;
+	int setting_values[3], settings_status, ifname_status, saved_errno;
 
 	if (!client_started) {
 		errno = EINVAL;
@@ -2945,19 +2945,23 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 	ifname_status = wan_ifname_copy(validated_ifname,
 					 sizeof(validated_ifname), wan_ifname);
 	if (ifname_status != 0) {
-		errno = ifname_status;
+		saved_errno = ifname_status > 0 ? ifname_status : EIO;
+		errno = saved_errno;
 		logmessage("DHCPv6 WAN Client",
 			   "refusing client startup for invalid interface token (status=%d)",
 			   ifname_status);
+		errno = saved_errno;
 		return -1;
 	}
 	settings_status = wan6_read_dhcp_integer_snapshot(
 		setting_names, 3, setting_values);
 	if (settings_status != 0) {
-		errno = settings_status;
+		saved_errno = settings_status > 0 ? settings_status : EIO;
+		errno = saved_errno;
 		logmessage("DHCPv6 WAN Client",
 			   "cannot read DHCPv6 client configuration flags; refusing startup (status=%d)",
 			   settings_status);
+		errno = saved_errno;
 		return -1;
 	}
 	return start_dhcp6c_with_settings(
