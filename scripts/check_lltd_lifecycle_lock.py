@@ -110,8 +110,16 @@ assert "start_lltd_unlocked()" not in compact_restart
 assert "stop_lltd()" not in compact_restart
 
 finish = body(services, "lltd_lifecycle_lock_finish(")
+finish_compact = "".join(finish.split())
 assert "lltd_lifecycle_lock_release(lock_fd)" in finish
 assert "if (status == 0)" in finish and "errno = release_errno;" in finish
+release_error = finish_compact.index("release_errno=errno>0?errno:EIO;")
+release_log = finish_compact.index(
+    'logmessage(LOGNAME,"LLTD%sfailed: cannot release lifecycle lock (status=%d)",operation,release_errno);'
+)
+release_restore = finish_compact.index("rc_service_lifecycle_restore_errno(release_errno);")
+release_return = finish_compact.index("return-1;")
+assert release_error < release_log < release_restore < release_return
 assert "errno = saved_errno;" in finish
 for public, private in (
     ("start_lltd", "start_lltd_unlocked"),
@@ -123,7 +131,11 @@ for public, private in (
     assert "status = " + private + "();" in wrapper
     assert "lltd_lifecycle_lock_finish(" in wrapper
 
-assert "start_lltd()" in body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot_compact = "".join(boot.split())
+assert "errno=0;lltd_start_status=start_lltd();lltd_start_errno=errno;" in boot_compact
+assert "start_status=rc_service_start_status_with_errno(start_status,lltd_start_status,lltd_start_errno);" in boot_compact
+assert "rc_first_service_start_status(start_status,start_lltd())" not in boot_compact
 assert "stop_lltd()" in services
 assert "restart_lltd()" in rc
 assert '("start_lltd_unlocked(void)", "lltd_enable")' in process_checker

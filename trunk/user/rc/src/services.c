@@ -4203,6 +4203,7 @@ lltd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 			logmessage(LOGNAME,
 				   "LLTD %s failed: cannot release lifecycle lock (status=%d)",
 				   operation, release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}
@@ -4951,8 +4952,13 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	}
 #endif
 	if (lan_bound_services_start_allowed) {
-		start_status = rc_first_service_start_status(
-			start_status, start_lltd());
+		int lltd_start_status, lltd_start_errno;
+
+		errno = 0;
+		lltd_start_status = start_lltd();
+		lltd_start_errno = errno;
+		start_status = rc_service_start_status_with_errno(
+			start_status, lltd_start_status, lltd_start_errno);
 	}
 	start_status = rc_first_service_start_status(start_status, start_watchdog_cpu());
 	{

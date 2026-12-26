@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve LLTD lifecycle-lock release errno through PID 1 startup
+
+- Found another concrete boot-result propagation hole: when `lltd_lifecycle_lock_finish()` failed to unlock after a successful LLTD start, it logged the release error then returned `-1` without restoring errno after `logmessage()`. The boot path also fed `start_lltd()` directly to `rc_first_service_start_status()`, losing a negative-status operation's errno.
+- Restored the saved release errno after the diagnostic and wrapped the LAN-readiness-gated boot call with immediate errno capture plus `rc_service_start_status_with_errno()`. Extended the process lifecycle and LLTD source checkers to enforce both orderings.
+- This is a production C fix plus checker coverage. Verify LLTD and Process lifecycle exact-head Actions on the new commit; no firmware or hardware validation is inferred.
+ 
 ## 2026-12-26 — Synchronize VPN and LAN boot source contracts with errno-aware aggregation
 
 - Exact `a4808ada` Actions found two stale source assertions after earlier boot-start errno fixes. VPN lifecycle #51995530835 failed because its checker still expected the old inline `int vpn_start_status = ...` declaration; LAN bridge #51995530456 still expected networkmap's old direct `rc_first_service_start_status` call.
