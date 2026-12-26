@@ -557,7 +557,7 @@ full_wan_requiesce = full_wan_restart.index(
     "switch_vlan_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(",
     full_wan_vlan_failure)
 full_wan_requiesce_return = full_wan_restart.index(
-    "return switch_vlan_status;", full_wan_requiesce)
+    "return wan_start_abort_with_error_state(switch_vlan_status);", full_wan_requiesce)
 full_wan_start = full_wan_restart.index("wan_start_status = start_wan();")
 full_wan_restore = full_wan_restart.index(
     "status = rc_bridge_vlan_topology_restore_wan(", full_wan_requiesce_return)
@@ -567,7 +567,7 @@ full_wan_restore_requiesce = full_wan_restart.index(
     "wan_restore_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(",
     full_wan_restore_failure)
 full_wan_restore_return = full_wan_restart.index(
-    "return status;", full_wan_restore_requiesce)
+    "return wan_start_abort_with_error_state(status);", full_wan_restore_requiesce)
 require(full_wan_vlan_failure < full_wan_requiesce < full_wan_requiesce_return <
         full_wan_restore < full_wan_restore_failure < full_wan_restore_requiesce <
         full_wan_restore_return < full_wan_start and
