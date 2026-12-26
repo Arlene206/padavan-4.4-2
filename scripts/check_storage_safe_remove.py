@@ -1526,10 +1526,13 @@ for signature, suffix, label in (
     reconcile = "storage_service_start_firewall_refresh_needed(is_run_before,is_run_after,daemon_started)"
     firewall_call = "firewall_status=restart_firewall();"
     required_markers = {
-        "process presence declaration": "enumprocess_presenceis_run_before,is_run_after;",
+        "process presence declaration": "enumprocess_presenceis_run_before,is_run_after,stop_presence;",
         "lock and launch state": "intstorage_lock,daemon_started=0;",
         "pre-restart process probe": before_probe,
         "stop helper": stop_call,
+        "stop-state recheck": "stop_presence=is_{}_run();".format(suffix),
+        "confirmed-absence compensation gate":
+            "storage_service_restart_stop_compensated_by_absence(stop_status,stop_presence)",
         "snapshot-consuming launch helper": launch,
         "post-restart process probe": after_probe,
         "probe errno capture": "restart_probe_errno=errno;",
@@ -1545,7 +1548,12 @@ for signature, suffix, label in (
                  for name, marker in required_markers.items()}
     require("cannot verify daemon after restart; skipping firewall/UPnP refresh" in restart_body,
             label + " restart must skip firewall refresh when daemon presence is UNKNOWN")
+    require("if(stop_presence==PROCESS_PRESENCE_UNKNOWN)" in restart_compact and
+            "if(stop_presence==PROCESS_PRESENCE_RUNNING)" in restart_compact,
+            label + " restart must fail closed when the stopped daemon remains or its inventory is UNKNOWN")
     require(positions["pre-restart process probe"] < positions["stop helper"] <
+            positions["stop-state recheck"] <
+            positions["confirmed-absence compensation gate"] <
             positions["snapshot-consuming launch helper"] <
             positions["post-restart process probe"] <
             positions["UNKNOWN presence gate"] <
