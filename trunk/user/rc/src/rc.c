@@ -3789,7 +3789,6 @@ storage_save_time(time_t delta)
 		api_result, read_errno, stored_value, 1, &store_enabled);
 	if (read_status != 0) {
 		errno = read_status;
-		errno = read_status;
 		logmessage(LOGNAME,
 			   "cannot read system-time persistence setting (status=%d)",
 			   read_status);

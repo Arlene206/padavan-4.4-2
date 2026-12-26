@@ -1551,6 +1551,7 @@ compact_storage_save = "".join(storage_save.split())
 time_error_log = compact_storage_save.index(
     "cannotreadsystem-timepersistencesetting(status=%d)"
 )
+assert compact_storage_save.count("errno=read_status;") == 1
 time_error_restore = compact_storage_save.index(
     "rc_service_lifecycle_restore_errno(read_status);", time_error_log
 )
@@ -1580,8 +1581,7 @@ for signature, errno_vars in (
     compact_body = "".join(body.split())
     for errno_var in errno_vars:
         assignment = f"errno={errno_var};"
-        if assignment not in compact_body:
-            continue
+        assert assignment in compact_body, f"{signature}: missing errno assignment for {errno_var}"
         restore = f"rc_service_lifecycle_restore_errno({errno_var});"
         restore_at = compact_body.find(restore)
         assert restore_at >= 0, f"{signature}: missing errno restoration for {errno_var}"
