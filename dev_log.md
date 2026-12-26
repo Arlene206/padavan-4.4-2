@@ -1,3 +1,12 @@
+## 2026-12-26 — Normalize NVRAM failure markers in Process checker
+
+- Parent main `9e5ee3462ec9c451592e089a661fc1e3b0962760` added identical whitespace normalization for the three firmware-update abort markers in the compacted `flash_firmware()` body.
+- A review of the next source contract found another guaranteed mismatch: `compact_nvram_defaults` has all whitespace removed, while the two `failure_text` values still contain spaces. Normalized each expected diagnostic with `"".join(failure_text.split())` before lookup; errno-restoration and return-order checks remain unchanged.
+- Exact-head Process run `52026612509` on parent `9e5ee34` was still in progress at last poll; no final result is claimed. Exact-head CI on the preceding `8c0f545` had passed all listed network/lifecycle suites, while Process failed at the earlier firmware-update marker check.
+- Checker/handoff/log-only change. No production C changes and no local tests run. Revalidate full Process workflow on this exact SHA, including later steps 129–152. L3 remains qualified source-equivalent; L4 NOT VERIFIED. THIS COMMIT.
+
+---
+
 ## 2026-12-26 — Normalize firmware-update abort markers in Process checker
 
 - Exact parent SHA `8c0f5450bb35afbd9043e55854e19d284ec00dbf`: Process inventory run `52026212505` passed the preceding 127 workflow steps, then failed at `scripts/check_process_lifecycle_integration.py:1512` with `ValueError: substring not found`.

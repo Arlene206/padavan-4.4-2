@@ -1533,7 +1533,8 @@ for failure_text in (
     "NVRAM restore-state read failed",
     "NVRAM clear/default write failed",
 ):
-    log_at = compact_nvram_defaults.index(failure_text)
+    compact_failure_text = "".join(failure_text.split())
+    log_at = compact_nvram_defaults.index(compact_failure_text)
     restore_at = compact_nvram_defaults.index(
         "rc_service_lifecycle_restore_errno(failure_errno);", log_at
     )
