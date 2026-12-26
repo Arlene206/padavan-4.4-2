@@ -1,3 +1,10 @@
+## 2026-12-26 — Repair two stale source-checker assumptions
+
+- Exact SHA `62ee71a7f106e6f607a13c1dfaf06888589c91e7` produced two CI script-only failures:
+  - WAN DHCP callback run `52018694989` passed its compiled DHCP lease/LAN callback policy tests but `check_lan_dhcp_deconfig.py` raised ValueError because it searched for an old inline `int iappd_status = system(...)` form. Current `net_lan.c` correctly declares status and errno separately, captures errno, normalizes the `system()` result and then logs. Updated the checker to enforce that actual ordered contract.
+  - IPv6 service-type run `52018695038` passed all compiled C regressions; its checker failed because macro whitespace compaction retained C backslash-newline continuations. The checker now removes both LF and CRLF line splices before compacting.
+- No production source changed; this is a test-contract correction. Re-run both workflows on the new exact SHA. No local tests were executed. THIS COMMIT.
+
 ## 2026-12-26 — Clear stale DHCPv6 DUID when WAN MAC override is absent
 
 - Confirmed a stale-identity path across `net_wan6.c` and BusyBox: startup removed `/tmp/dhcp6c_duid` only inside the valid-`wan_hwaddr` branch, while `dhcp6c_main()` always calls `get_duid(DUID_FILE,...)`; `get_duid()` reads and reuses any existing file before it probes current hardware. Clearing or losing the WAN MAC override could therefore launch a new client with the previous WAN's DUID instead of generating one from current hardware.

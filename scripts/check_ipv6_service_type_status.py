@@ -169,7 +169,7 @@ assert "privacy_enabled = startup_snapshot.privacy_enabled;" in up
 # errno-style returns. Capture the operation's actual error before rollback.
 up_compact = "".join(up.split())
 native_macro = wan6[wan6.index("#define WAN6_NATIVE_CHECK"):wan6.index("/* Keep the exported API")]
-native_macro_compact = "".join(native_macro.split())
+native_macro_compact = "".join(native_macro.replace("\\\r\\n", "").replace("\\\n", "").split())
 assert "errno=0;status=(operation);" in native_macro_compact
 assert "failure_errno=status>0?status:(errno>0?errno:EIO);" in native_macro_compact
 
