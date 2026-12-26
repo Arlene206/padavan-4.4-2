@@ -829,8 +829,8 @@ require(
 deferred_storage = body(storage, "on_deferred_hotplug_dev(void)")
 deferred_storage_code = "".join(deferred_storage.split())
 unplug_read = 'storage_unplug_read_status=storage_read_integer_status("usb_unplug_ms",0,&storage_unplug_value)'
-hotplug_read = 'storage_hotplug_read_status=storage_read_integer_status("usb_hotplug_ms",0,&storage_hotplug_value)'
-optware_read = 'storage_optware_read_status=storage_read_integer_status("usb_opt_start",0,&storage_optware_value)'
+hotplug_read = 'storage_hotplug_read_status=storage_service_enabled_status("usb_hotplug_ms","Storage",&storage_hotplug_enabled)'
+optware_read = 'storage_optware_read_status=storage_service_enabled_status("usb_opt_start","Storage",&storage_optware_enabled)'
 unplug_call = "storage_unplug_status=umount_ejected()"
 unplug_action_gate = "storage_deferred_event_action_should_run(1,storage_unplug_action_done)"
 unplug_ack_call = 'storage_ack_event_marker_status("usb_unplug_ms")'
