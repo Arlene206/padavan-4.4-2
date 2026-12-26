@@ -4,7 +4,6 @@ dir_storage="${SSHD_STORAGE_DIR:-/etc/storage/openssh}"
 sshd_config="${SSHD_CONFIG_FILE:-$dir_storage/sshd_config}"
 
 rsa_key="${SSHD_RSA_KEY:-$dir_storage/ssh_host_rsa_key}"
-dsa_key="${SSHD_DSA_KEY:-$dir_storage/ssh_host_dsa_key}"
 ed25519_key="${SSHD_ED25519_KEY:-$dir_storage/ssh_host_ed25519_key}"
 old_path="${SSHD_OLD_PATH:-/etc/storage}"
 sshd_bin="${SSHD_BIN:-/usr/sbin/sshd}"
@@ -195,7 +194,7 @@ Protocol 2
 
 # HostKeys for protocol version 2
 HostKey ${rsa_key}
-HostKey ${dsa_key}
+# OpenSSH 9.7 no longer generates DSA host keys.
 #HostKey ${dir_storage}/ssh_host_ecdsa_key
 HostKey ${ed25519_key}
 
@@ -393,7 +392,6 @@ func_validate_host_keys()
 	func_storage_dir_check || return $?
 	key_requirement="$1"
 	func_validate_host_key "$rsa_key" "$key_requirement" || return $?
-	func_validate_host_key "$dsa_key" "$key_requirement" || return $?
 	func_validate_host_key "$ed25519_key" "$key_requirement"
 }
 
@@ -407,6 +405,7 @@ func_start()
 	func_storage_dir_prepare || return $?
 
 	rm -f "${old_path}/sshd_config"
+	# Preserve legacy DSA keys when upgrading, but do not require them for OpenSSH 9.7.
 	for i in ssh_host_rsa_key ssh_host_dsa_key ; do
 		[ -f "${old_path}/${i}" ] && mv -n "${old_path}/${i}" "$dir_storage"
 		[ -f "${old_path}/${i}.pub" ] && mv -n "${old_path}/${i}.pub" "$dir_storage"
@@ -417,7 +416,7 @@ func_start()
 	if [ "$key_validation_status" -ne 0 ]; then
 		return "$key_validation_status"
 	fi
-	if [ ! -f "$rsa_key" ] || [ ! -f "$dsa_key" ] || [ ! -f "$ed25519_key" ] ; then
+	if [ ! -f "$rsa_key" ] || [ ! -f "$ed25519_key" ] ; then
 		if "$ssh_keygen_bin" -A; then
 			:
 		else

@@ -151,10 +151,30 @@ identity_test = read("trunk/user/scripts/tests/sshd_pid_executable_identity.sh")
 assert "test_rejects_same_comm_wrong_executable" in identity_test
 assert "test_rejects_zero_start_time: PASS" in identity_test
 
+# OpenSSH 9.7p1 ssh-keygen -A no longer generates DSA keys. Require only
+# key types the bundled generator creates, and retain legacy migration.
+host_key_validation = body(sshd_script, "func_validate_host_keys()")
+host_key_start = body(sshd_script, "func_start()")
+host_key_config = body(sshd_script, "func_create_config()")
+host_key_test = read("trunk/user/scripts/tests/sshd_host_key_persistence.sh")
+assert 'func_validate_host_key "$rsa_key" "$key_requirement"' in host_key_validation
+assert 'func_validate_host_key "$ed25519_key" "$key_requirement"' in host_key_validation
+assert "dsa_key" not in host_key_validation
+assert 'HostKey ${rsa_key}' in host_key_config
+assert 'HostKey ${ed25519_key}' in host_key_config
+assert 'HostKey ${dsa_key}' not in host_key_config
+assert '[ ! -f "$rsa_key" ] || [ ! -f "$ed25519_key" ]' in host_key_start
+assert '[ ! -f "$dsa_key" ]' not in host_key_start
+assert "for i in ssh_host_rsa_key ssh_host_dsa_key" in host_key_start
+assert "OpenSSH 9.7 host-key generation without DSA requirement" in host_key_test
+assert "SSHD_TEST_KEYGEN_LOG" in host_key_test
+assert "Verify OpenSSH 9.7 host-key generation does not require DSA" in workflow
+
 for path in (
     ".github/workflows/sshd-start-rollback.yml",
     "trunk/user/openssh/sshd.sh",
     "trunk/user/scripts/tests/sshd_pid_executable_identity.sh",
+    "trunk/user/scripts/tests/sshd_host_key_persistence.sh",
     "trunk/user/rc/src/services.c",
     "trunk/user/rc/src/sshd_lifecycle_lock.h",
     "trunk/user/rc/src/tests/sshd_lifecycle_lock.c",
@@ -164,6 +184,7 @@ for path in (
 ):
     assert workflow.count('"' + path + '"') >= 2, path
 assert "Compile and run SSH daemon policy regression" in workflow
+assert "Verify OpenSSH 9.7 host-key generation does not require DSA" in workflow
 assert "Compile and run SSH lifecycle lock regression" in workflow
 assert "sshd_lifecycle_lock.c" in workflow
 assert "python3 scripts/check_sshd_start_rollback.py" in workflow
