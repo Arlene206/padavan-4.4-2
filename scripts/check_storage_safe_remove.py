@@ -3894,7 +3894,7 @@ require("storage_hotplug_restore_disk_devices(" in restore_inventory_disk and
         "partition->mount_point, partition->swapon" in hotplug_stor,
         "firmware rollback must restore only devices mounted or swapped before eject")
 require("read_disk_data_checked(&disks_info)" in restore_inventory and
-        "storage_hotplug_restore_inventory_disk(disk)" in restore_inventory and
+        "storage_hotplug_restore_inventory_disk(disk, snapshot_disks)" in restore_inventory and
         "free_disk_data(disks_info)" in restore_inventory,
         "firmware rollback must use and release a complete checked storage inventory")
 require('"add"' in restore_one_device and
