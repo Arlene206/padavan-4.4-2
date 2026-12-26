@@ -1,3 +1,9 @@
+## 2026-12-26 — Update notification queue HDD tuning contract for errno normalization
+
+- Exact-SHA PID 1 notification queue run failed in its embedded production-source assertion because it still expected the removed inline `int hddtune_status = system(...)` and raw status-argument form. `RCN_RESTART_HDDTUNE` already captures errno immediately, normalizes negative launcher failures, and logs both status and errno.
+- Replaced that stale workflow assertion with ordering checks for clear → system call → errno capture → normalization → diagnostic → notification-result merge. It also retains the invariant that page-cache reclaim follows the notification action result.
+- This is checker-only; the production path is unchanged. The workflow watches itself, so a new exact-SHA run will re-evaluate the contract. No local workflow execution is claimed.
+
 ## 2026-12-26 — Update PID 1 boot checker for errno-preserving system helpers
 
 - Exact-SHA run `52004202598` ("PID 1 mdev hotplug configuration security regression") passed all eight compiled policy tests, then failed in `scripts/check_dev_init_boot.py:821` because it still required the old inline `int copyscripts_status = system(...)` declaration. The production implementation now declares a status/errno pair, captures errno immediately, normalizes the result, and only then logs and aggregates it.
