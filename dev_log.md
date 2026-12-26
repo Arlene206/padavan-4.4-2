@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct DHCPv6 rollback fixture declaration matcher
+
+- Exact-head fb1 SHA fb1f292fd0fdc1aeaaccb208a9138c9836710da0: DHCPv6 IA publication 52022307497 and WAN DHCP callback 52022307494 both passed the associated GNU89 C regressions, including callback generation and detached-daemon rollback tests, then failed at line 314 of check_dhcp6c_start_presence.py. The fixture declares int stop_status = 0;, int stop_errno = 0;, and int scan_error = 0; on separate lines; checker expected one combined declaration. Replaced the single spelling-dependent assertion with three semantic declaration checks.
+- fb1 AI handoff, MiniUPnP UDP/select/SSDP/network-lease/options tests PASS. XY-C1 52022307469, Process, HTTPD, NFQUEUE and 802.1x were in progress at last poll. The parent e64 XY-C1 checker error is already corrected in fb1; inspect that exact run for Build/TRX/artifact.
+- This commit changes only the source checker plus the refreshed handoff/log. No local C/Python execution and no firmware L3 claim. THIS COMMIT.
+
 ## 2026-12-26 — Align DHCPv6 teardown and firmware errno checkers
 
 - Exact-head c56 SHA `c56d3c435e1cb09d68b45a398824744386fc330c`: DHCPv6 IA publication `52022053703` and WAN DHCP callback `52022053660` ran their GNU89 regressions successfully (DHCPv6 callback generation and detached-daemon rollback both PASS), then failed in `check_dhcp6c_start_presence.py:205`. The source checker searched for a later helper call outside the `wan6_down()` body because its source slice extended to EOF. The real function uses inline normalization `stop_errno=stop_status>0?stop_status:(errno>0?errno:EIO)`, logs the active-client refusal, restores errno unconditionally and returns the stop status; updated all three matchers to that implementation.

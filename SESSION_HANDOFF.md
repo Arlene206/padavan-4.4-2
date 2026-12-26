@@ -51,18 +51,18 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact-head run results on SHA `c56d3c435e1cb09d68b45a398824744386fc330c`: AI handoff `52022053709`, WAN IPv6 native route rollback `52022053758`, HTTPD authentication/security `52022053717`, 802.1x event loop `52022053706`, MiniUPnP SSDP `52022053677`, select bounds `52022053668`, UDP framing `52022053693`, options parser `52022053691`, NFQUEUE `52022053752`, and network/lease text `52022053723` PASS. WAN DHCP callback `52022053660` and DHCPv6 IA publication `52022053703` both passed the associated GNU89 C regressions (including DHCPv6 callback generation and detached-daemon rollback) then failed only in `check_dhcp6c_start_presence.py:205`: the matcher searched the remainder of the whole source, so it found a later `dhcp6c_callback_negative_status_errno()` occurrence outside `wan6_down()` and then could not find the expected teardown log. The actual `wan6_down()` code uses an inline status/errno normalization and unconditional errno restoration; the checker now matches those exact operations.
-2. Exact-head e64 SHA `e64f40f57e1607030c7ff65b03b2c5f22d308a9d`: the reserved sysctl selector guard ran in the WAN callback workflow and its `wan_ifname_policy` GNU89 regression PASSed. NVRAM audit `52021802001`, HTTPD `52021801989`, AI handoff `52021802627`, and the listed packet/process/WAN route tests PASS. XY-C1 `52021801996` stopped at a stale static assertion in `scripts/check_firmware_update_notification.py:561`, before firmware Build/TRX/artifact; production `rc.c` correctly restores errno through `rc_service_lifecycle_restore_errno()`, not direct assignment. The checker now matches the existing helper call.
-3. The current commit only changes those two checker assertions and the handoff/log. No production C source or C regression has changed in this checker correction. Inspect exact-head WAN DHCP/IA and XY-C1 reruns; the checker path is watched by XY-C1. Do not claim the e64 build as firmware L3 because Build/TRX/artifact were skipped.
-4. After these checker gates pass, continue a distinct caller-backed P1 task from `REFACTOR_ROADMAP.md`; do not repeat the closed WAN IPv6/native-route, WAN interface-name/sysctl-selector, or WDS/APCLI audits without new evidence.
+1. Exact-head Actions on SHA fb1f292fd0fdc1aeaaccb208a9138c9836710da0: AI handoff 52022307504, MiniUPnP UDP framing 52022307506, select bounds 52022307477, SSDP M-SEARCH 52022307508, network/lease text 52022307587, and options parser 52022307545 PASS. DHCPv6 IA publication 52022307497 and WAN DHCP callback 52022307494 both passed their GNU89 regressions (DHCPv6 callback generation and detached-daemon rollback included), then stopped at check_dhcp6c_start_presence.py:314: the test declares stop_status, stop_errno, and scan_error separately, while the checker expected a single comma-separated declaration. The checker now asserts the three actual declarations individually; no production or test source change is needed.
+2. The same SHA XY-C1 run 52022307469, Process inventory 52022307474, HTTPD 52022307489, WAN callback 52022307494, NFQUEUE 52022307498, and 802.1x event loop 52022307500 were in progress at last observation; confirm their final states on that SHA. XY-C1 must complete Build, TRX and artifact upload to count as firmware L3.
+3. The parent e64 XY-C1 run 52021801996 failed before firmware build at a stale firmware errno checker assertion; fb1 updated check_firmware_update_notification.py to verify the production rc_service_lifecycle_restore_errno(...) call. The fb1 XY-C1 run includes that corrected checker but remains in progress at the last query.
+4. Current commit changes only the DHCPv6 source checker plus this checkpoint/log. No production C/test changes or local test execution are claimed. If the corrected DHCP checker passes, continue with a distinct caller-backed P1 task; keep the WAN IPv6/native-route, interface-name/sysctl-selector, and WDS/APCLI audits closed absent new evidence.
 
 ## Verification boundary
 
-- Main SHA `c56d3c435e1cb09d68b45a398824744386fc330c`: AI handoff `52022053709`, WAN IPv6 native route rollback `52022053758`, HTTPD authentication/security `52022053717`, 802.1x event-loop/RADIUS `52022053706`, MiniUPnP SSDP `52022053677`, select bounds `52022053668`, UDP framing `52022053693`, options parser `52022053691`, NFQUEUE `52022053752`, and network/lease text `52022053723` PASS.
-- Same SHA: DHCPv6 IA publication `52022053703` and WAN DHCP callback `52022053660` FAILed only at the stale `wan6_down()` static matcher after the C regressions passed. The source performs inline `stop_errno = stop_status > 0 ? stop_status : (errno > 0 ? errno : EIO)`, logs the teardown refusal, restores `errno = stop_errno`, and returns the stop status. The correction now checks this implementation.
-- Parent e64 SHA: WAN callback executed and passed `wan_ifname_policy` regression; NVRAM audit `52021802001`, HTTPD `52021801989`, AI `52021802627`, WAN route status `52021802007`, Process inventory `52021802322`, and several MiniUPnP/802.1x suites PASS. XY-C1 `52021801996` failed only in `check_firmware_update_notification.py:561`, a stale errno string assertion; Build, TRX and artifact steps were skipped.
-- Current commit updates the DHCPv6 and XY-C1 source-checker contracts only. No local C/Python tests were run. Confirm the exact current-head DHCPv6 IA, WAN callback, and XY-C1 Build/TRX/artifact results before closing these gates.
-- No target firmware L3 or physical-router L4 result is currently verified.
+- Main SHA fb1f292fd0fdc1aeaaccb208a9138c9836710da0: AI handoff 52022307504, MiniUPnP UDP framing 52022307506, select bounds 52022307477, SSDP M-SEARCH 52022307508, network/lease input 52022307587, and options parser 52022307545 PASS.
+- Same SHA: DHCPv6 IA publication 52022307497 and WAN DHCP callback 52022307494 failed only at a source-check assertion of a combined test declaration; the associated GNU89 policy binaries passed. Production wan6_down() matcher correction from the prior checkpoint was successful enough for both jobs to advance beyond line 205 to line 314.
+- Same SHA at last poll: XY-C1 52022307469, Process inventory 52022307474, HTTPD 52022307489, NFQUEUE 52022307498, and 802.1x event loop 52022307500 were in progress.
+- Parent e64 exact run XY-C1 52021801996 failed at scripts/check_firmware_update_notification.py:561 before Build/TRX/artifact; fb1 now has the checker correction. No L3 was previously achieved; the fb1 exact-head Build/TRX/artifact result must be observed.
+- Current commit is checker/handoff-only. No local C/Python tests, target build, firmware artifact, or physical-router test is claimed until Actions prove them.
 
 ## Mandatory handoff checkpoint
 
@@ -72,13 +72,13 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` ref and inspect exact-head Actions for this checker correction:
-- `DHCPv6 IA publication and delegated-prefix retry regression`;
-- `WAN DHCP callback state stability regression`;
-- `XY-C1 Firmware Validation` — require Build XY-C1, TRX verification and artifact upload on this same source SHA;
-- `AI handoff documentation contract`.
+Fetch the live main ref and inspect exact-head Actions for this assertion correction:
+- DHCPv6 IA publication and delegated-prefix retry regression;
+- WAN DHCP callback state stability regression;
+- XY-C1 Firmware Validation — require Build, TRX verification and artifact upload on the same SHA;
+- Process inventory and lifecycle fail-closed regression, HTTPD Authentication and Security Regression, 802.1x event-loop, descriptor and RADIUS safety, and AI handoff documentation contract.
 
-Read any failed job logs. If all pass, continue the next distinct P1 source-backed task from the roadmap. Keep the completed WAN IPv6, WAN interface-name/sysctl and WDS/APCLI audit slices closed absent new evidence.
+Read each failed log. If the tests and firmware gates pass, move to a distinct P1 source-backed item in the roadmap; do not repeat already completed WAN IPv6, WAN sysctl/interface-name or WDS/APCLI review slices.
 
 ## Standing rules
 

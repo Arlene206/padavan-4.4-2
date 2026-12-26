@@ -311,7 +311,9 @@ pptpd_recovery_end = DETACHED_TEST.index(chr(10) + "static void", pptpd_recovery
 pptpd_recovery = "".join(
     DETACHED_TEST[pptpd_recovery_start:pptpd_recovery_end].split()
 )
-assert "intstop_status=0,stop_errno=0,scan_error=0;" in pptpd_recovery
+assert "intstop_status=0;" in pptpd_recovery
+assert "intstop_errno=0;" in pptpd_recovery
+assert "intscan_error=0;" in pptpd_recovery
 assert "detached_daemon_start_rollback_with_ops_and_errno(" in pptpd_recovery
 assert "&stop_status,&stop_errno,&final_state,&scan_error" in pptpd_recovery
 
