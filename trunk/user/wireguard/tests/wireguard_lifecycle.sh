@@ -834,4 +834,24 @@ if /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 0 "$status"
 [ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "collision-case teardown did not clear fwmark"
 
+# If wg0 disappears outside this lifecycle helper, the kernel may remove
+# its device route while the reserved policy rules and packet-mark rules stay.
+# Stop/restart must not mistake that orphaned routing state for a clean stop.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 0 "$status"
+rm -f "$WG_TEST_INTERFACE"
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" restart; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "restart recreated wg0 over orphaned policy rules"
+[ -f "$WG_TEST_ROUTE_RULE" ] || fail "orphaned WireGuard fwmark rule was not detected"
+[ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "orphaned WireGuard suppress rule was not detected"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "restart skipped independent NAT cleanup after detecting orphaned policy"
+if grep -Eq '^ip -4 rule del pref |^wg set wg0 fwmark off$|^ip link add dev wg0 type wireguard
+ "$WG_TEST_EVENTS"; then
+	fail "restart modified or stacked orphaned policy state after losing wg0"
+fi
+echo "WireGuard stop rejects orphaned policy rules after external interface removal: PASS"
+
 echo "WireGuard checked NVRAM, full-tunnel routing, key confinement, rollback and stop regressions: PASS"

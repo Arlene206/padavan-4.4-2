@@ -269,6 +269,28 @@ wg_route_preferences()
 	WG_ROUTE_SUPPRESS_PREF=$((WG_ROUTE_PREF + 1))
 }
 
+# A missing interface is not proof that the full-tunnel policy was removed.
+# These priorities are reserved by wg_route_choose_mark(); any remaining rule
+# in the range means stop must not report success or restart over stale policy.
+wg_route_require_no_orphan_policy_rules()
+{
+	wg_route_rules=$(ip -4 rule show 2>/dev/null) || return $?
+	while IFS= read -r wg_route_rule_line; do
+		wg_route_rule_pref=${wg_route_rule_line%%:*}
+		case "$wg_route_rule_pref" in
+			''|*[!0-9]*) continue ;;
+		esac
+		if [ "$wg_route_rule_pref" -ge "$WG_ROUTE_PREF_BASE" ] &&
+		   [ "$wg_route_rule_pref" -le "$((WG_ROUTE_PREF_BASE + WG_ROUTE_MARK_END - WG_ROUTE_MARK_START + 1))" ]; then
+			log "WireGuard policy rule priority $wg_route_rule_pref remains after wg0 disappeared"
+			return 1
+		fi
+	done <<EOF_WG_ROUTE_RULES
+$wg_route_rules
+EOF_WG_ROUTE_RULES
+	return 0
+}
+
 wg_route_table_available()
 {
 	wg_route_candidate=$1
@@ -946,13 +968,20 @@ stop_wg()
 	else
 		interface_status=$?
 		[ "$interface_status" -eq 1 ] || return "$interface_status"
+		if wg_route_require_no_orphan_policy_rules; then
+			:
+		else
+			interface_status=$?
+			[ "$stop_status" -ne 0 ] || stop_status=$interface_status
+			log "WireGuard interface is absent but policy-routing state is not clean (status=$interface_status)"
+		fi
 	fi
 
 	if remove_firewall_rules; then
 		:
 	else
 		firewall_status=$?
-		stop_status=$firewall_status
+		[ "$stop_status" -ne 0 ] || stop_status=$firewall_status
 		log "WireGuard masquerade cleanup incomplete (status=$firewall_status)"
 	fi
 
