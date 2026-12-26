@@ -2234,7 +2234,8 @@ jobs:
 
           # RA-only preferred lifetime must use the checked static/dynamic
           # snapshot before DNSMasq staging; the legacy -1/0 wrapper is unsafe.
-          dnsmasq_start = body(services_ex, "start_dns_dhcpd_locked(int is_ap_mode)")
+          dnsmasq_start = body(
+              services_ex, "prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)")
           dhcp6_preflight_start = dnsmasq_start.index(
               "/* Check RA/DHCPv6 state and snapshot every DHCPv6 option before staging. */")
           dhcp6_preflight_end = dnsmasq_start.index(
