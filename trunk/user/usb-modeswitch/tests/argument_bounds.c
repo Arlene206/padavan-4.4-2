@@ -596,6 +596,12 @@ test_numeric_option_parser_policy(void)
     if (usb_modeswitch_parse_integer("123 ", 10, 0, INT_MAX,
                                      &parsed) == 0 || parsed != 77)
         return fail("numeric input with trailing whitespace was accepted");
+    if (usb_modeswitch_parse_integer(" 123", 10, 0, INT_MAX,
+                                     &parsed) == 0 || parsed != 77)
+        return fail("numeric input with leading space was accepted or changed the output");
+    if (usb_modeswitch_parse_integer("\t123", 10, 0, INT_MAX,
+                                     &parsed) == 0 || parsed != 77)
+        return fail("numeric input with leading tab was accepted or changed the output");
     if (usb_modeswitch_parse_integer("65536", 10, 0, 0xffff,
                                      &parsed) == 0 || parsed != 77)
         return fail("out-of-range USB ID was accepted");

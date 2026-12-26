@@ -75,6 +75,9 @@ if "usb_modeswitch_parse_integer(const char *text, int base," not in policy:
     fail("strict full-token numeric parser is missing")
 if "errno == ERANGE" not in policy or "end == text" not in policy:
     fail("numeric parser must reject empty input and strtol overflow")
+if "#include <ctype.h>" not in policy or \
+   "isspace((unsigned char)text[0])" not in policy:
+    fail("numeric parser must reject leading whitespace before strtol normalization")
 if "parse_numeric_option(char option, const char *text, int base," not in source:
     fail("CLI numeric parser wrapper is missing")
 for option, base, minimum, maximum, destination in (

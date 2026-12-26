@@ -2,6 +2,7 @@
 #define USB_MODESWITCH_ARGUMENT_POLICY_H
 
 #include <errno.h>
+#include <ctype.h>
 #include <limits.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -54,6 +55,10 @@ usb_modeswitch_parse_integer(const char *text, int base,
 
     if (text == NULL || value == NULL || minimum > maximum ||
         (base != 0 && (base < 2 || base > 36)))
+        return -1;
+
+    /* strtol skips leading whitespace; numeric tokens must be exact. */
+    if (isspace((unsigned char)text[0]))
         return -1;
 
     errno = 0;
