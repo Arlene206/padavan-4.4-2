@@ -532,7 +532,7 @@ require(syncookie_read in wan_start_compact,
         "TCP SYN-cookie startup gate must use checked NVRAM reads")
 require("if(nvram_status!=0)" in wan_start_compact and
         "cannotreadTCPSYN-cookiesetting" in wan_start_compact and
-        "returnnvram_status" in wan_start_compact,
+        "returnwan_start_abort_with_error_state(nvram_status)" in wan_start_compact,
         "WAN startup must abort before sysctl and interface setup on a security-setting read error")
 assert 'nvram_get_int("fw_syn_cook")' not in wan_start_compact
 assert wan_start_compact.index(syncookie_read) < wan_start_compact.index("set_tcp_syncookies(")
