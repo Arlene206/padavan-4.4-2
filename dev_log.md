@@ -1,3 +1,8 @@
+## 2026-12-26 — Match LAN DHCP stop checker to normalized signal errno
+
+- WAN DHCP callback run 52019235493 on SHA d693307ba366fbbdf16fe32b8894e46820254f21 passed the compiled DHCP lease and LAN DHCP callback policy binaries, then failed at check_lan_dhcp_deconfig.py:628. The source now captures errno into signal_errno (normalizing missing values to EIO) and tests that local value against ENOENT/ESRCH; the checker still searched for a raw errno comparison.
+- Updated the checker to require the errno capture to precede the absent/stale PID classification. Production source is unchanged. Re-run WAN DHCP callback on the next matching source/test/checker SHA. No local tests executed. THIS COMMIT.
+
 ## 2026-12-26 — Align DHCPv6 rollback caller checker with errno-aware API
 
 - Exact-head DHCPv6 IA run 52019235520 on SHA d693307ba366fbbdf16fe32b8894e46820254f21 compiled and ran all preceding C regression binaries, including the detached-daemon rollback test, successfully. It then failed at the DHCPv6 start source checker line 30: the caller contract still expected detached_daemon_start_rollback_with_grace_ops(), while production had already migrated to detached_daemon_start_rollback_with_grace_ops_and_errno() to report stop errno separately.

@@ -625,7 +625,14 @@ assert router_branch.index("if (ap_dhcp_stop_status != 0)") < router_branch.inde
 
 lan_pidfile_stop = compact(c_function_body(lan, "stop_udhcpc_lan(void)"))
 assert 'process_pidfile_signal(pidfiles[0], "udhcpc", SIGUSR2)' in lan_pidfile_stop
-assert "errno != ENOENT && errno != ESRCH" in lan_pidfile_stop
+signal_errno_capture = lan_pidfile_stop.index(
+    "signal_errno = errno > 0 ? errno : EIO;"
+)
+signal_errno_filter = lan_pidfile_stop.index(
+    "signal_errno != ENOENT && signal_errno != ESRCH",
+    signal_errno_capture,
+)
+assert signal_errno_capture < signal_errno_filter
 assert '#include "service_wait_policy.h"' in lan
 assert "service_wait_microseconds(300000U)" in lan_pidfile_stop
 assert "if (wait_status != 0)" in lan_pidfile_stop
