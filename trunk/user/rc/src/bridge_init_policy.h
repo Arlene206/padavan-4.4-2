@@ -421,4 +421,20 @@ rc_bridge_init_inic_isolation_reset_required(int interface_up,
 	*required = !!radio_enabled;
 	return 0;
 }
+
+/*
+ * The caller requests isolation reset only after checked state says it is
+ * required. Keep the switch backend's positive errno (including EOPNOTSUPP)
+ * visible to the runtime VLAN restart; convert errno-style negatives to EIO.
+ */
+static inline int
+rc_bridge_init_inic_isolation_reset_status(int reset_required,
+					  int reset_status)
+{
+	if (reset_required != 0 && reset_required != 1)
+		return EINVAL;
+	if (!reset_required || reset_status == 0)
+		return 0;
+	return reset_status > 0 ? reset_status : EIO;
+}
 #endif /* RC_BRIDGE_INIT_POLICY_H */

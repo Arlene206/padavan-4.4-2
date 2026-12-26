@@ -1,3 +1,12 @@
+## 2026-12-26 — Propagate required iNIC switch-isolation reset failures
+
+- Found a runtime VLAN status-loss defect in `switch_config_vlan(0)`: checked interface/radio state marks the iNIC isolation reset as required, but a failing `phy_isolate_inic(0)` was logged as “optional” and then converted to a successful return. This could let `restart_switch_config_vlan()` continue through WAN PVID/forwarding restoration despite the required iNIC switch operation failing.
+- Confirmed both switch backend contracts: RTL8367 returns positive errno from the ioctl wrapper; the MTK ESW backend explicitly returns positive `EOPNOTSUPP` for unsupported iNIC isolation and documents that callers must not treat it as a successful no-op.
+- The bridge policy now preserves positive backend errno and normalizes negative errno-style failures to `EIO`. The runtime caller returns the required reset error, allowing the existing restart path to keep WAN forwarding quiesced and preserve first-error reporting. Added GNU89 unit assertions and source-contract checks for active/unavailable, success, failure and malformed status cases.
+- Parent `main` SHA: `964b9ed86b25839817f94be64f0ed5eea5d033b1`. Exact-head LAN bridge regression and any triggered Actions must be inspected after this atomic commit. No local firmware build, TRX, or physical-router result is claimed.
+
+---
+
 ## 2026-12-26 — Complete handoff validator checkpoint wording and record Optware CI closure
 
 - AI handoff run #51958332334 on `d0c3dd644b3c03c294cb29efd18e98468695de5c` passed its earlier checkpoint/header checks, then failed because the current handoff lacked the exact phrase `Before context exhaustion`. Added the required timing statement.

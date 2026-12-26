@@ -990,6 +990,14 @@ test_inic_isolation_reset_requires_checked_mlme_state(void)
 		2, 0, 1, &required) == EINVAL);
 	assert(rc_bridge_init_inic_isolation_reset_required(
 		1, 0, 1, NULL) == EINVAL);
+
+	/* A required hardware reset cannot be converted into a successful VLAN restart. */
+	assert(rc_bridge_init_inic_isolation_reset_status(0, EOPNOTSUPP) == 0);
+	assert(rc_bridge_init_inic_isolation_reset_status(1, 0) == 0);
+	assert(rc_bridge_init_inic_isolation_reset_status(1, EOPNOTSUPP) == EOPNOTSUPP);
+	assert(rc_bridge_init_inic_isolation_reset_status(1, EIO) == EIO);
+	assert(rc_bridge_init_inic_isolation_reset_status(1, -1) == EIO);
+	assert(rc_bridge_init_inic_isolation_reset_status(2, EIO) == EINVAL);
 }
 
 static void

@@ -52,16 +52,28 @@ assert probe_reset < probe < probe_errno < probe_gate < probe_failure < probe_re
 assert inic_reset.index("if (inic_isolation_reset_required)") < inic_reset.index(
     "phy_isolate_inic(0)"
 )
+reset_call = inic_reset.index("operation_status = phy_isolate_inic(0);")
+reset_status = inic_reset.index("rc_bridge_init_inic_isolation_reset_status(", reset_call)
+reset_failure = inic_reset.index("if (status != 0)", reset_status)
+reset_errno = inic_reset.index("errno = status;", reset_failure)
+reset_return = inic_reset.index("return status;", reset_errno)
+assert reset_call < reset_status < reset_failure < reset_errno < reset_return
+assert "required iNIC isolation reset failed" in inic_reset
+assert "optional iNIC isolation reset failed" not in inic_reset
 assert "return operation_status;" in inic_reset
 assert "probe_errno == ENODEV || probe_errno == ENXIO" in policy
 assert "return probe_errno > 0 ? probe_errno : EIO;" in policy
 assert "radio_read_status != 0" in policy
+assert "return reset_status > 0 ? reset_status : EIO;" in policy
 for marker in (
     "test_inic_isolation_reset_requires_checked_mlme_state",
     "rc_bridge_init_inic_interface_probe_status(-1, EACCES) == EACCES",
     "rc_bridge_init_inic_interface_probe_status(-1, 0) == EIO",
     "rc_bridge_init_inic_isolation_reset_required(\n\t\t1, EIO, 0, &required) == EIO",
     "rc_bridge_init_inic_isolation_reset_required(\n\t\t0, EIO, 0, &required) == 0",
+    "rc_bridge_init_inic_isolation_reset_status(1, EOPNOTSUPP) == EOPNOTSUPP",
+    "rc_bridge_init_inic_isolation_reset_status(1, -1) == EIO",
+    "rc_bridge_init_inic_isolation_reset_status(0, EOPNOTSUPP) == 0",
 ):
     assert marker in test, marker
 bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")

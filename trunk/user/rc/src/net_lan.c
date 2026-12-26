@@ -1565,8 +1565,15 @@ switch_config_vlan(int first_call)
 		}
 		if (inic_isolation_reset_required) {
 			operation_status = phy_isolate_inic(0);
-			if (operation_status != 0)
-				logmessage(LOGNAME, "optional iNIC isolation reset failed (status=%d)", operation_status);
+			status = rc_bridge_init_inic_isolation_reset_status(
+				inic_isolation_reset_required, operation_status);
+			if (status != 0) {
+				errno = status;
+				logmessage(LOGNAME,
+					   "required iNIC isolation reset failed (status=%d); VLAN restart remains fail-closed",
+					   status);
+				return status;
+			}
 		}
 	}
 #endif
