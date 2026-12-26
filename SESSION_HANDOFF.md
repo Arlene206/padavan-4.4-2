@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- This checkpoint starts from main SHA `4effca7f5058bbde0da4ed295202139169c6b97d`; read the live ref for the current HEAD.
+- Active source/test baseline at this checkpoint: main SHA `fee7d3a9c969128f0c7c51e508b8e69d59f96b23`; fetch live `main` on takeover because this commit updates CI contracts and handoff/log records only.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -43,7 +43,7 @@ This repository is developed continuously across GPT conversations. Recover once
    - `f95cd5ad8423d49ac3295f1fe683ee7221f1940f`: expect the errno-aware grace rollback helper.
    - `599f328cf0b36661c8cd5320f03cf0b563128c50`: align LAN PID stop errno checking with the captured `signal_errno`.
    - `44e6c8f913abacbbcbc9701ad7ea57dc62d0a76d`: align DHCPv6 callback primary-error checking with `dhcp6c_callback_primary_errno()`; align firmware stop errno checking with `rc_service_lifecycle_restore_errno()`.
-   - The current commit fixes the remaining IPv6 teardown presence-call matcher and the exact AI checkpoint wording.
+   - Previous checker-only corrections are recorded in the commit history; current exact-head failures are tracked below.
 
 7. Callback retained-lock audit:
    - Existing fault-injection coverage in `dhcp6c_callback_generation.c` addresses retained descriptor reuse, unowned poison rejection, failed-unlink lock retention, waiter exclusion and successful generation recovery.
@@ -51,18 +51,21 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Production linker fix remains on main at `6153b9ff11a0112406107021e25a54e95843218e`: direct `service_start_status.h` includes in `net_lan6.c`, `net_wan6.c`, `vpn_client.c`, and `vpn_server.c`; static include-scope checker and XY-C1 hook/path filter are included. Require exact-head Build, TRX and artifact before L3.
-2. LLTD readiness checker is corrected in `4effca7f5058bbde0da4ed295202139169c6b97d`: production says `cannot verify LLTD readiness (errno=%d)`, not the stale `status=%d`. Its Process gate must be confirmed on an exact SHA.
-3. DHCPv6 IA `52023691040` and WAN callback `52023691082` on parent 6c passed their C regression stages but failed at the ifaddrconf checker line 832. Root cause was comparing `ifindex_close` offset from raw `socket_body` to all later offsets from whitespace-compacted `socket_compact`. Current checker commit recalculates close using `socket_compact.rindex("close(sk);", 0, ifindex_complete_success)`, so all offsets are in one coordinate system.
-4. Exact-head Actions for `6153b9f...` (XY-C1 source link) and `4effca7...` (Process LLTD matcher) need result inspection. The current DHCP checker correction retriggers IA and WAN callback workflows.
-5. Continue independent P1 startup/lifecycle work while CI runs; do not repeat completed WAN IPv6/native-route, WAN selector/sysctl, or WDS/APCLI slices absent new source evidence.
+1. Production linker fix remains on main at `6153b9ff11a0112406107021e25a54e95843218e`: direct `service_start_status.h` includes in `net_lan6.c`, `net_wan6.c`, `vpn_client.c`, and `vpn_server.c`, plus the caller include-scope checker. Exact XY-C1 run `52024219225` FAILED before Build at step 16, `Verify DHCPv6 DUID staged-header contract`, because the shared XY-C1 push path list contains duplicate entries for those RC source files (the checker first reported duplicate `net_wan6.c`). The current workflow deduplicates the four exact path entries while keeping one trigger for each. Build, TRX, artifact and the new include-scope step were skipped in that run.
+2. DHCPv6 IA offset correction is already committed on main at `fee7d3a9c969128f0c7c51e508b8e69d59f96b23`: it now locates `close(sk);` in the same compacted source coordinate space as the success/reset/error-log offsets. Exact-head DHCPv6 run `52024447515` was in progress at last poll. AI handoff `52024447501` on the same SHA PASS.
+3. WAN DHCP callback run `52024219342` on SHA `6153b9f` passed its earlier tests and failed at inline Python line 1307 because the SIT branch matcher omitted production's `errno=0;` before `eval("ip", "link", "set", ...)`. The current workflow correction checks the SIT guard and errno-clear-before-eval order separately.
+4. VPN server lifecycle `52024219415` on SHA `6153b9f` passed preceding xl2tpd/VPN C regressions and the first FIFO contract, then crashed at `check_vpn_client_control_fifo.py:173` with `NameError: require is not defined`. The checker has no such helper; the current correction uses the built-in assert with the same condition/diagnostic.
+5. Firewall Startup `52024219411` on SHA `6153b9f` passed its preceding VLAN, IGMP, IPTV NVRAM and ZeroConf regressions, then failed `check_iptv_proxy_lifecycle_lock.py:143`. Production stores the release errno locally, logs using that saved value, then restores global errno; when a primary status already exists it restores `saved_errno`. The current contract checks those actual failure and primary-error paths instead of requiring an unnecessary pre-log global errno write.
+6. Process inventory `52024219464` on SHA `6153b9f` PASS. LLTD daemon lifecycle `52024290917` on SHA `4effca7` PASS. AI docs `52024247501`? No: exact SHA `fee7d3a` AI docs run `52024447501` PASS. Process inventory `52024290891` on `4effca7` was still in progress at last poll.
+7. This follow-up changes three source checkers and deduplicates four equivalent XY-C1 trigger entries, plus handoff/log. No production C changes or local test execution are claimed. Exact-head reruns must pass before closing these gates. L3/L4 remain unverified.
 
 ## Verification boundary
 
-- Main SHA `6c72c3a388e7aebaec4e4f261ef34566430e8031`: AI, HTTPD, MiniUPnP, 802.1x PASS; DHCPv6 IA `52023691040` and WAN callback `52023691082` both passed their C tests but failed at the mixed raw/compacted offset comparison in `check_dhcp6c_ia_publication.py:832`.
-- Main SHA `6153b9ff11a0112406107021e25a54e95843218e`: RC static-inline header visibility fix and XY-C1 source checker/workflow hook committed; exact-head Build/TRX/artifact status not yet recorded.
-- Main SHA `4effca7f5058bbde0da4ed295202139169c6b97d`: LLTD readiness matcher corrected to the real errno diagnostic; exact-head Process result pending at last observation.
-- Current change fixes checker offset coordinates only. No local Python/C run or firmware L3/L4 result claimed.
+- SHA `6153b9ff11a0112406107021e25a54e95843218e`: DHCPv6 IA `52024219337`, WAN callback `52024219342`, VPN server `52024219415`, Firewall Startup `52024219411` and XY-C1 `52024219225` failed at checker/path-preflight stages. Their preceding C regression steps passed where reached. XY-C1 Build/TRX/artifact were skipped because the DUID path-list gate failed first.
+- Same SHA PASS: Process inventory `52024219464`, VPNC attach `52024219241`, WAN interface teardown `52024219149`, WAN 6rd `52024219182`, WAN native route `52024219178`, DHCPv6 config durability `52024219176`, 802.1x `52024219080`, AI docs `52024219408`, and multiple MiniUPnP suites.
+- SHA `4effca7f5058bbde0da4ed295202139169c6b97d`: LLTD `52024290917`, AI docs `52024290832`, HTTPD `52024290877`, NFQUEUE `52024290894`, network/lease `52024290846`, options `52024290860` and UDP `52024290835` PASS; Process inventory `52024290891` was in progress.
+- SHA `fee7d3a9c969128f0c7c51e508b8e69d59f96b23`: AI docs `52024447501` and the listed MiniUPnP suites PASS; DHCPv6 IA `52024447515` was in progress.
+- Current commit is CI-contract/handoff/log-only; local tests NOT RUN. No full current-main MIPS Build/TRX/artifact or physical-router L4 result claimed. L3/L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -72,12 +75,14 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head Actions:
-- XY-C1 triggered by `6153b9f...`: require RC link, Build, TRX and artifact upload PASS.
-- Process lifecycle triggered by `4effca7...`: confirm LLTD errno checker.
-- DHCPv6 IA publication and WAN DHCP callback triggered by this checker update: verify the consistent compact-source ordering then complete all remaining assertions.
-
-Read failed logs; continue an independent P1 startup/lifecycle task while workflows are pending.
+Fetch live `main`, then inspect only `push` Actions whose `head_sha` exactly equals it:
+- DHCPv6 IA: inspect the exact-head run `52024447515` and ensure the compacted-offset fix passes every remaining IA assertion.
+- WAN DHCP callback: verify the corrected SIT guard and errno-clear-before-eval contract on the new exact SHA.
+- VPN server lifecycle: verify `check_vpn_client_control_fifo.py` reaches its final assertion without NameError.
+- Firewall Startup: verify release errno capture/log/restore and primary-error preservation assertions.
+- XY-C1: verify DUID staged-header preflight now passes after path deduplication, the RC helper include-scope checker executes, then require Build, TRX and artifact on one exact SHA.
+- Process inventory: finish the exact-head Process run `52024290891` or its replacement; LLTD matcher run `52024290917` already passed.
+- When all red gates are green, resume the next distinct caller-backed P1 startup/service-lifecycle task from the roadmap. Do not repeat completed WAN IPv6/native-route, selector/sysctl or WDS/APCLI slices without new evidence.
 
 ## Standing rules
 

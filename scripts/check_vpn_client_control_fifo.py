@@ -170,5 +170,6 @@ client_lock_restore = client_stop_errno_body.index(
     "rc_service_lifecycle_restore_errno(saved_errno);", client_lock_log
 )
 client_lock_return = client_stop_errno_body.index("return-1;", client_lock_restore)
-require(client_lock_log < client_lock_restore < client_lock_return,
-        "VPN client lock failure must restore errno after logging")
+assert client_lock_log < client_lock_restore < client_lock_return, (
+    "VPN client lock failure must restore errno after logging"
+)

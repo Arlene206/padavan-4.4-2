@@ -1746,8 +1746,11 @@ jobs:
           )
           teardown_positions = [wan6_down_compact.index(item) for item in teardown_ops]
           assert teardown_positions == sorted(teardown_positions)
-          sit_link_down = 'if(strcmp(wan6_ifname,IFNAME_SIT)==0&&sit_if_exists){operation_status=eval("ip","link","set","dev",IFNAME_SIT,"down");'
-          assert sit_link_down in wan6_down_compact
+          sit_link_down_guard = 'if(strcmp(wan6_ifname,IFNAME_SIT)==0&&sit_if_exists){'
+          assert sit_link_down_guard in wan6_down_compact
+          sit_link_down_body = wan6_down_compact[wan6_down_compact.index(sit_link_down_guard):]
+          sit_link_down_eval = 'operation_status=eval("ip","link","set","dev",IFNAME_SIT,"down");'
+          assert sit_link_down_body.index("errno=0;") < sit_link_down_body.index(sit_link_down_eval)
           # Presence probes complete before any interface mutation; the checked
           # SIT stop helper distinguishes absence from an indeterminate lookup.
           assert wan6_down_compact.index("wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)") < teardown_positions[0]

@@ -136,11 +136,28 @@ assert (
 assert "rc_first_service_start_status(" not in proxy_set
 
 proxy_lock_finish = body(NET, "net_iptv_proxy_lifecycle_lock_finish(int lock_fd")
-lock_log = proxy_lock_finish.index('"IPTV proxy %s failed: lifecycle lock release status=%d"')
-errno_before_log = proxy_lock_finish.index("errno = release_errno;")
+release_errno_capture = proxy_lock_finish.index(
+    "release_errno = errno > 0 ? errno : EIO;"
+)
+lock_failure_guard = proxy_lock_finish.index("if (status == 0)")
+lock_log = proxy_lock_finish.index(
+    '"IPTV proxy %s failed: lifecycle lock release status=%d"'
+)
 errno_after_log = proxy_lock_finish.index("errno = release_errno;", lock_log)
-lock_failure_return = proxy_lock_finish.index("return -1;", lock_log)
-assert errno_before_log < lock_log < errno_after_log < lock_failure_return
+lock_failure_return = proxy_lock_finish.index("return -1;", errno_after_log)
+assert (
+    release_errno_capture
+    < lock_failure_guard
+    < lock_log
+    < errno_after_log
+    < lock_failure_return
+)
+primary_log = proxy_lock_finish.index(
+    '"IPTV proxy %s also failed to release lifecycle lock'
+)
+primary_errno_restore = proxy_lock_finish.index("errno = saved_errno;", primary_log)
+primary_status_return = proxy_lock_finish.index("return status;", primary_errno_restore)
+assert lock_log < primary_log < primary_errno_restore < primary_status_return
 
 boot_start = body(SERVICES, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 boot_start_compact = "".join(boot_start.split())

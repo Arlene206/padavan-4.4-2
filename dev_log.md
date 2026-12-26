@@ -1,3 +1,13 @@
+## 2026-12-27 — Repair DHCP, VPN, firewall and XY-C1 validation contracts
+
+- Parent SHA `6153b9ff11a0112406107021e25a54e95843218e`: WAN DHCP callback `52024219342` failed at inline SIT teardown matching because the contract omitted production's `errno=0;`; VPN server lifecycle `52024219415` failed with `NameError: require is not defined`; Firewall Startup `52024219411` failed because the lock-release checker expected a global errno write before logging even though production correctly preserves the saved release errno locally and restores global errno after logging.
+- Updated the SIT teardown matcher, replaced the undefined FIFO-checker `require()` with an equivalent built-in assert, and aligned the IPTV lock checker with release-error and primary-error preservation order.
+- XY-C1 run `52024219225` on the same SHA failed its DUID staged-header preflight before Build: the push-path list contained duplicate entries for `net_lan6.c`, `net_wan6.c`, `vpn_client.c` and `vpn_server.c`. Removed exact duplicate path entries while retaining one trigger per source file; no dependency was removed.
+- The IA raw/compacted offset comparison is already corrected in parent `fee7d3a`; its exact-head run `52024447515` was in progress at last poll, and AI handoff `52024447501` passed.
+- Checker/workflow/handoff/log-only follow-up; no product C changes and no local tests run. Revalidate all affected suites on this exact SHA. L3 MIPS Build/TRX/artifact and L4 hardware remain unverified. THIS COMMIT.
+
+---
+
 ## 2026-12-26 — Fix DHCPv6 ifindex checker offset comparison
 
 - DHCPv6 IA `52023691040` and WAN callback `52023691082` on SHA 6c passed their C regression stages, then failed at checker line 832. The checker compared `ifindex_close` (an index into raw `socket_body`) with positions from whitespace-compacted `socket_compact`; these offsets are not comparable.
