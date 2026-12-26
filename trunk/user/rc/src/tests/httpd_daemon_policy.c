@@ -123,6 +123,42 @@ test_httpd_start_config_selects_exposed_listener_firewall_requirements(void)
 }
 
 static void
+test_https_listener_port_normalization_avoids_http_collision(void)
+{
+	int port = 17;
+
+	/* Invalid/missing and colliding HTTPS ports use a free fallback. */
+	assert(httpd_https_listener_port_normalize(2, 443, 443, &port) == 0);
+	assert(port == 8443);
+	assert(httpd_https_listener_port_normalize(2, 443, 0, &port) == 0);
+	assert(port == 8443);
+	assert(httpd_https_listener_port_normalize(2, 443, 70000, &port) == 0);
+	assert(port == 8443);
+
+	/* A collision with a different HTTP port can safely fall back to 443. */
+	assert(httpd_https_listener_port_normalize(2, 8443, 8443, &port) == 0);
+	assert(port == 443);
+	assert(httpd_https_listener_port_normalize(2, 8080, 443, &port) == 0);
+	assert(port == 443);
+
+	/* Preserve valid, distinct ports and HTTPS-only defaults. */
+	assert(httpd_https_listener_port_normalize(2, 8080, 8443, &port) == 0);
+	assert(port == 8443);
+	assert(httpd_https_listener_port_normalize(1, 0, 443, &port) == 0);
+	assert(port == 443);
+	assert(httpd_https_listener_port_normalize(1, 0, 0, &port) == 0);
+	assert(port == 443);
+
+	/* Invalid inputs leave the output unchanged. */
+	port = 71;
+	assert(httpd_https_listener_port_normalize(0, 80, 443, &port) == EINVAL);
+	assert(port == 71);
+	assert(httpd_https_listener_port_normalize(2, 79, 443, &port) == EINVAL);
+	assert(port == 71);
+	assert(httpd_https_listener_port_normalize(2, 8080, 443, NULL) == EINVAL);
+}
+
+static void
 test_httpd_firewall_refresh_gate_preserves_short_circuit_semantics(void)
 {
 	assert(httpd_firewall_refresh_required(1, 1, 1));
@@ -403,6 +439,7 @@ int main(void)
 	test_nvram_write_status_preserves_backend_failure();
 	test_httpd_firewall_enable_read_preserves_exact_match_and_backend_errors();
 	test_httpd_start_config_selects_exposed_listener_firewall_requirements();
+	test_https_listener_port_normalization_avoids_http_collision();
 	test_httpd_firewall_refresh_gate_preserves_short_circuit_semantics();
 	test_firewall_failure_requires_listener_shutdown();
 	puts("HTTPD daemon startup, duplicate-launch, stop-state and restart policy: PASS");

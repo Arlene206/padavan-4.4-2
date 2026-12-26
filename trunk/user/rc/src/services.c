@@ -3422,9 +3422,13 @@ start_httpd_locked(int restart_fw)
 
 #if defined (SUPPORT_HTTPS)
 	if (http_proto == 1 || http_proto == 2) {
-		int https_port = start_config.https_port;
-		if (https_port < 81 || https_port > 65535 || https_port == http_port) {
-			https_port = 443;
+		int https_port;
+
+		status = httpd_https_listener_port_normalize(
+			http_proto, http_port, start_config.https_port, &https_port);
+		if (status != 0)
+			return status;
+		if (https_port != start_config.https_port) {
 			status = httpd_nvram_set_int_status("https_lport", https_port, 0);
 			if (status != 0) {
 				logmessage(LOGNAME,

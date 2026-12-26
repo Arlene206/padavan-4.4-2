@@ -16,6 +16,33 @@ struct httpd_start_config {
 	int https_wopen;
 };
 
+/*
+ * Keep HTTP and HTTPS on distinct sockets. The HTTPD daemon disables its
+ * HTTPS listener when both configured ports are equal to SERVER_PORT_SSL
+ * (443), so falling back to 443 is not safe when HTTP itself uses 443.
+ */
+static inline int
+httpd_https_listener_port_normalize(int http_proto, int http_port,
+				    int configured_port, int *normalized_port)
+{
+	int port = configured_port;
+
+	if (!normalized_port || (http_proto != 1 && http_proto != 2))
+		return EINVAL;
+	if (http_proto == 2 && (http_port < 80 || http_port > 65535))
+		return EINVAL;
+
+	if (port < 81 || port > 65535 ||
+	    (http_proto == 2 && port == http_port)) {
+		port = 443;
+		if (http_proto == 2 && port == http_port)
+			port = 8443;
+	}
+
+	*normalized_port = port;
+	return 0;
+}
+
 typedef int (*httpd_nvram_int_reader_fn)(void *context, const char *param_name,
 					 int missing_value, int *value);
 
