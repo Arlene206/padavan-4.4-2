@@ -97,7 +97,7 @@ jobs:
           server_role = reader.index('expected_daemon_name = "openvpn-srv"')
           client_role = reader.index('expected_daemon_name = "openvpn-cli"')
           role_check = reader.index("openvpn_process_stop_identity_matches_role(")
-          identity_validation = reader.index('process_identity_validate("openvpn", identity)')
+          identity_validation = reader.index('process_identity_validate("openvpn", identity)', role_check)
           assert server_role < client_role < role_check < identity_validation
           assert "argv2_hash" in inventory_header
           assert "process_identity_argv2_matches" in inventory_header
