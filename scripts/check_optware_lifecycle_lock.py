@@ -983,7 +983,7 @@ require(revoke_branch < revoke_stop < revoke_resume < ordinary_pending < result_
         "deferred revoke must confirm the private process group absent before restart/result processing")
 
 revoke_callback = c_function_body(
-    rc_services, "services_stop_protected_listeners_on_revoke(int allow_listeners)"
+    rc_services, "services_stop_protected_listeners_on_revoke(int allow_listeners)\n{"
 )
 require("#if defined(USE_NAND_FLASH)\n\t\trequest_rwfs_optware_firewall_revoke,\n#endif" in
         revoke_callback,
@@ -1014,7 +1014,7 @@ revoke_request = c_function_body(rc_storage, "int request_storage_optware_firewa
 revoke_start = c_function_body(rc_storage, "static int storage_optware_revoke_start_worker(void)")
 revoke_finish = c_function_body(rc_storage, "static int storage_optware_revoke_finish(int result_status)")
 revoke_retry = c_function_body(rc_storage, "static void storage_optware_revoke_retry(void)")
-revoke_callback = c_function_body(rc_services, "services_stop_protected_listeners_on_revoke(int allow_listeners)")
+revoke_callback = c_function_body(rc_services, "services_stop_protected_listeners_on_revoke(int allow_listeners)\n{")
 require("storage_optware_revoke_pending=1;" in "".join(revoke_request.split()) and
         "init_schedule_alarm_earliest(1U);" in "".join(revoke_request.split()) and
         "system(" not in revoke_request and "optware_lifecycle_stop_services" not in revoke_request,
