@@ -664,6 +664,15 @@ static const wireless_radio_state_ops_t wireless_radio_test_ops = {
 };
 
 static int
+test_wireless_radio_error_status_is_negative_and_lossless(void)
+{
+	return wireless_radio_normalize_error(0) != 0 ||
+	       wireless_radio_normalize_error(EACCES) != -EACCES ||
+	       wireless_radio_normalize_error(ENODEV) != -ENODEV ||
+	       wireless_radio_normalize_error(-EBUSY) != -EBUSY;
+}
+
+static int
 test_radio_state_transition_reads_state_before_power(void)
 {
 	wireless_radio_state_test_context_t context = {
@@ -2345,6 +2354,7 @@ main(void)
 	    test_wds_interface_selection_matches_configured_count() ||
 	    test_wds_config_defaults_and_checked_count_validation() ||
 	    test_wds_start_snapshot_resolve_uses_one_coherent_active_configuration() ||
+	    test_wireless_radio_error_status_is_negative_and_lossless() ||
 	    test_radio_state_transition_reads_state_before_power() ||
 	    test_radio_state_transition_restores_previous_power_after_publish_failure() ||
 	    test_radio_state_transition_restores_already_on_state_after_publish_failure() ||

@@ -391,6 +391,17 @@ wireless_radio_nvram_flag_change_status(int read_status, int current_value,
 	return 0;
 }
 
+/*
+ * Policy backends may return positive errno values, while RC callers use
+ * negative errors alongside the legacy 0/1 success result. Normalize only
+ * the sign so the originating failure remains diagnosable end to end.
+ */
+static inline int
+wireless_radio_normalize_error(int operation_status)
+{
+	return operation_status > 0 ? -operation_status : operation_status;
+}
+
 static inline int
 wireless_radio_status_success(int operation_status)
 {

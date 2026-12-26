@@ -739,11 +739,11 @@ wireless_mlme_radio_apply(wireless_mlme_radio_context_t *context,
 			logmessage(LOGNAME,
 				   "%s radio state rollback failed (status=%d)",
 				   context->band_name, rollback_status);
-		return 0;
+		return wireless_radio_normalize_error(status);
 	}
 
 	LED_CONTROL(led, is_on ? LED_ON : LED_OFF);
-	return 1;
+	return 0;
 }
 
 static int
@@ -754,7 +754,7 @@ mlme_radio_wl_apply(int is_on)
 #if BOARD_HAS_5G_RADIO
 	context.ifname = find_wlan_if_for_radio_control(1);
 	if (!context.ifname)
-		return 0;
+		return -ENODEV;
 #else
 	context.ifname = NULL;
 #endif
@@ -866,7 +866,7 @@ mlme_radio_rt_apply(int is_on)
 #endif
 
 	if (!wifname)
-		return 0;
+		return -ENODEV;
 
 #if defined(USE_RT3352_MII)
 	/*
@@ -875,12 +875,18 @@ mlme_radio_rt_apply(int is_on)
 	 * confirms the requested isolation state.
 	 */
 	context.ifname = wifname;
-	if (wireless_inic_radio_transition(is_on, &wireless_inic_radio_ops, &context) != 0) {
-		logmessage(LOGNAME, "2.4GHz iNIC radio transition incomplete (requested=%d)",
-			   !!is_on);
-		return 0;
+	{
+		int status = wireless_inic_radio_transition(
+			is_on, &wireless_inic_radio_ops, &context);
+
+		if (status != 0) {
+			logmessage(LOGNAME,
+				   "2.4GHz iNIC radio transition incomplete (requested=%d, status=%d)",
+				   !!is_on, status);
+			return wireless_radio_normalize_error(status);
+		}
 	}
-	return 1;
+	return 0;
 #else
 	context.ifname = wifname;
 	context.band_name = "2.4GHz";
@@ -4552,8 +4558,9 @@ control_radio_wl(int radio_on, int manual)
 #if BOARD_HAS_5G_RADIO
 	if (was_on != radio_on) {
 #if defined(USE_IWPRIV_RADIO_5G)
-		if (!mlme_radio_wl_apply(radio_on))
-			return -EIO;
+		status = mlme_radio_wl_apply(radio_on);
+		if (status != 0)
+			return status;
 		status = check_apcli_wan(1, radio_on, 0, 0);
 		if (status != 0)
 			return wireless_radio_restart_status(0, status);
@@ -4586,8 +4593,9 @@ control_radio_rt(int radio_on, int manual)
 
 	if (was_on != radio_on) {
 #if defined(USE_IWPRIV_RADIO_2G) || defined(USE_RT3352_MII)
-		if (!mlme_radio_rt_apply(radio_on))
-			return -EIO;
+		status = mlme_radio_rt_apply(radio_on);
+		if (status != 0)
+			return status;
 		status = check_apcli_wan(0, radio_on, 0, 0);
 		if (status != 0)
 			return wireless_radio_restart_status(0, status);
