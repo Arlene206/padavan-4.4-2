@@ -2332,18 +2332,32 @@ cleanup_diagnostic = detached_script_compact.index(
     "rollbackcleanuporSIGCHLDrecoveryincomplete(status=%d)"
 )
 failure_gate = detached_script_compact.index("if(launch_status!=0)")
-errno_capture = detached_script_compact.index(
-    "saved_errno=errno>0?errno:launch_status;"
+errno_capture = detached_script_compact.index("saved_errno=errno;")
+status_aggregate = detached_script_compact.index(
+    "result_status=rc_first_service_start_status(launch_status,cleanup_status);"
 )
 diagnostic = detached_script_compact.index(
     "optionalstartupscript%scouldnotbelaunched(status=%d)"
 )
-errno_restore = detached_script_compact.index("errno=saved_errno;")
-returned_status = detached_script_compact.index("returnlaunch_status;")
-assert (
-    launch_call < cleanup_gate < cleanup_diagnostic < failure_gate
-    < errno_capture < diagnostic < errno_restore < returned_status
+result_gate = detached_script_compact.index("if(result_status!=0){")
+errno_fallback = detached_script_compact.index(
+    "saved_errno=result_status>0?result_status:EIO;"
 )
+errno_restores = [
+    match.start() for match in re.finditer("errno=saved_errno;", detached_script_compact)
+]
+returned_status = detached_script_compact.index("returnresult_status;")
+assert (
+    launch_call < errno_capture < status_aggregate
+    < cleanup_gate < cleanup_diagnostic < failure_gate
+    < diagnostic < result_gate < errno_fallback
+)
+assert len(errno_restores) == 2
+assert errno_fallback < errno_restores[0] < errno_restores[1] < returned_status
+assert "int result_status;" in detached_script
+assert "if (cleanup_status != 0)" in detached_script
+assert "rollback cleanup or SIGCHLD recovery incomplete (status=%d)" in detached_script
+assert "rc_first_service_start_status(launch_status, cleanup_status)" in detached_script
 assert "int cleanup_status = 0;" in detached_script
 assert "(char *)script_argument" in detached_script
 assert "optional startup script %s could not be launched (status=%d)" in detached_script
