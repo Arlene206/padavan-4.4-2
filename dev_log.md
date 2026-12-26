@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve detect_link and detect_internet boot failure diagnostics
+
+- Both detached-monitor start functions restore their original launch/readiness errno after rollback. `init_router()` then logged only the integer return status, discarding the errno that the callees deliberately preserved and making exec/readiness failures less diagnosable.
+- The boot caller now snapshots errno immediately after each start operation and includes it in the corresponding detect_link/detect_internet failure log. Boot readiness aggregation and network service ordering remain unchanged.
+- Extended the Process lifecycle source checker to require immediate snapshots before logging and both status/errno arguments. No local firmware build or physical-router test is claimed.
+- Exact-SHA Process lifecycle and XY-C1 Actions are pending after push.
 ## 2026-12-26 — Preserve SSH launcher errno across failure logging
 
 - `start_sshd_with_mode()` called `logmessage()` before `sshd_start_failure_recover()` captured errno. Since the recovery helper treats its entry errno as the primary launcher failure, logging could replace the original exec/wait cause and make rollback report a logging-side error.

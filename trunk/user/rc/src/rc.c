@@ -4473,17 +4473,19 @@ init_router(void)
 
 	{
 		int detect_link_start_status = start_detect_link();
+		int detect_link_start_errno = errno;
 		if (detect_link_start_status != 0)
-			logmessage(LOGNAME, "detect_link boot launch failed (status=%d)",
-				   detect_link_start_status);
+			logmessage(LOGNAME, "detect_link boot launch failed (status=%d, errno=%d)",
+				   detect_link_start_status, detect_link_start_errno);
 		boot_services_status = rc_first_service_start_status(
 			boot_services_status, detect_link_start_status);
 	}
 	{
 		int detect_internet_start_status = start_detect_internet(0);
+		int detect_internet_start_errno = errno;
 		if (detect_internet_start_status != 0)
-			logmessage(LOGNAME, "detect_internet boot launch failed (status=%d)",
-				   detect_internet_start_status);
+			logmessage(LOGNAME, "detect_internet boot launch failed (status=%d, errno=%d)",
+				   detect_internet_start_status, detect_internet_start_errno);
 		boot_services_status = rc_first_service_start_status(
 			boot_services_status, detect_internet_start_status);
 	}

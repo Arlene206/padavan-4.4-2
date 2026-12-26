@@ -3045,6 +3045,18 @@ boot_router = c_function_body(rc_source, "init_router(void)")
 assert "int timezone_status = set_timezone();" in boot_router
 assert "boot_services_status = rc_first_service_start_status(" in boot_router
 assert "boot_services_status, timezone_status" in boot_router
+detect_link_call = "int detect_link_start_status = start_detect_link();"
+detect_link_call_at = boot_router.index(detect_link_call)
+detect_link_errno_at = boot_router.index("int detect_link_start_errno = errno;", detect_link_call_at)
+detect_link_log_at = boot_router.index("detect_link boot launch failed (status=%d, errno=%d)", detect_link_errno_at)
+assert detect_link_call_at < detect_link_errno_at < detect_link_log_at
+assert "detect_link_start_status, detect_link_start_errno);" in boot_router[detect_link_log_at:]
+detect_internet_call = "int detect_internet_start_status = start_detect_internet(0);"
+detect_internet_call_at = boot_router.index(detect_internet_call)
+detect_internet_errno_at = boot_router.index("int detect_internet_start_errno = errno;", detect_internet_call_at)
+detect_internet_log_at = boot_router.index("detect_internet boot launch failed (status=%d, errno=%d)", detect_internet_errno_at)
+assert detect_internet_call_at < detect_internet_errno_at < detect_internet_log_at
+assert "detect_internet_start_status, detect_internet_start_errno);" in boot_router[detect_internet_log_at:]
 copyscripts_call = 'copyscripts_status = system("/usr/bin/copyscripts.sh");'
 copyscripts_call_at = boot_router.index(copyscripts_call)
 copyscripts_errno_clear_at = boot_router.rfind("errno = 0;", 0, copyscripts_call_at)
