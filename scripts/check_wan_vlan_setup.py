@@ -223,6 +223,18 @@ require(stop_wan_call < stop_wan_gate < post_stop_restart < wan_activation and
         "return switch_vlan_status;" not in post_stop_abort_region,
         "full WAN restart must republish err=1 after every post-teardown abort, before start_wan()")
 
+reconnect = body(wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)")
+reconnect_stop = reconnect.index("status = stop_wan();")
+reconnect_stop_gate = reconnect.index("if (status != 0)", reconnect_stop)
+reconnect_reset = reconnect.index("status = reset_wan_vars_status();", reconnect_stop_gate)
+reconnect_detection = reconnect.index("detect_link_status = notify_reset_detect_link();", reconnect_reset)
+reconnect_prestart_region = reconnect[reconnect_reset:reconnect_detection]
+require(reconnect_stop < reconnect_stop_gate < reconnect_reset < reconnect_detection and
+        reconnect_prestart_region.count("return wan_start_abort_with_error_state(") == 4 and
+        "return status;" not in reconnect_prestart_region and
+        "return 0;" in reconnect_prestart_region,
+        "failed reconnect preparation after stop_wan() must republish err=1 while preserving the intentional delay return")
+
 static_mtu_start = wan_start.index("if (wan_mtu >= 1300 && wan_mtu < 1500)")
 static_mtu_end = wan_start.index('set_wan_unit_error_status(unit, wan_err);',
                                 static_mtu_start)

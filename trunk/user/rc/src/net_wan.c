@@ -7017,7 +7017,7 @@ try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 		logmessage(LOGNAME,
 			   "aborting WAN reconnect because configured WAN protocol staging failed (status=%d)",
 			   status);
-		return status;
+		return wan_start_abort_with_error_state(status);
 	}
 	if (pause_in_seconds > 0) {
 		status = schedule_deferred_wan_reconnect_status(
@@ -7026,7 +7026,7 @@ try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 			logmessage(LOGNAME,
 				   "cannot publish deferred WAN reconnect deadline (status=%d)",
 				   status);
-			return status;
+			return wan_start_abort_with_error_state(status);
 		}
 		status = start_watchdog();
 		if (status != 0) {
@@ -7037,7 +7037,7 @@ try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 			logmessage(LOGNAME,
 				   "cannot schedule deferred WAN reconnect because watchdog startup failed (status=%d)",
 				   status);
-			return status;
+			return wan_start_abort_with_error_state(status);
 		}
 		logmessage(LOGNAME, "WAN up delay: %lds.", pause_in_seconds);
 		return 0;
@@ -7048,7 +7048,7 @@ try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 			logmessage(LOGNAME,
 				   "aborting WAN reconnect because USB modem selection could not be published (status=%d)",
 				   status);
-			return status;
+			return wan_start_abort_with_error_state(status);
 		}
 	}
 	detect_link_status = notify_reset_detect_link();
