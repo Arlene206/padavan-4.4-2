@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct DHCPv6 startup checker boundaries
+
+- Corrected the public-wrapper checker slice to locate the exact `stop_dhcp6c()` declaration without a double-escaped newline.
+- Bounded the successful-start unlock assertion before the later `session_failed:` rollback label, so it checks the success-path unlock rather than matching a subsequent rollback cleanup.
+- These checker issues were caught during source review before treating CI as validation; this slice changes no production behavior.
+
 ## 2026-12-26 — Preserve public DHCPv6 startup wrapper errno
 
 - Fixed both preflight failure exits in public `start_dhcp6c()`: invalid interface token and failed DHCPv6 NVRAM snapshot previously assigned errno, called `logmessage()`, then returned `-1` without restoring it.

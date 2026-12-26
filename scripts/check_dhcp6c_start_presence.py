@@ -235,7 +235,11 @@ start_lock_restore = callback_start_contract.index("errno=saved_errno;", start_l
 start_lock_return = callback_start_contract.index("return-1;", start_lock_restore)
 assert start_lock < start_lock_failure < start_lock_capture < start_lock_log < start_lock_restore < start_lock_return
 
-success_unlock = callback_start_contract.rindex("unlock_status=dhcp6c_callback_session_unlock_safe(session_fd);")
+session_failed_at = callback_start_contract.index("session_failed:")
+success_unlock = callback_start_contract.rindex(
+    "unlock_status=dhcp6c_callback_session_unlock_safe(session_fd);",
+    0, session_failed_at
+)
 success_unlock_failure = callback_start_contract.index("if(unlock_status!=0){", success_unlock)
 success_unlock_capture = callback_start_contract.index("saved_errno=dhcp6c_callback_negative_status_errno(-1,errno);", success_unlock_failure)
 success_unlock_log = callback_start_contract.index('logmessage("DHCPv6WANClient","cannotreleasecallbacksessionlockafterclientstart(errno=%d)",saved_errno);', success_unlock_capture)
@@ -247,7 +251,7 @@ assert success_unlock < success_unlock_failure < success_unlock_capture < succes
 # The public start_dhcp6c() wrapper converts positive validation statuses to
 # -1; preserve those statuses across its own diagnostics.
 public_start = SOURCE.index("int start_dhcp6c(char *wan_ifname, int *client_started)")
-public_end = SOURCE.index("\\nint stop_dhcp6c(void)", public_start)
+public_end = SOURCE.index("int stop_dhcp6c(void)", public_start)
 public_start_body = "".join(SOURCE[public_start:public_end].split())
 
 public_ifname_failure = public_start_body.index("if(ifname_status!=0){")
