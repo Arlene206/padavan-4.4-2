@@ -1,3 +1,14 @@
+## 2026-12-26 19:02 CST (UTC+8) — Remove brace from USB hotplug function locator
+
+- Parent main SHA: `86d4f988705b5cd4ebc916cf9bc6d7e340cc9062`. The exact-parent hotplug run `51938159233` was IN_PROGRESS at the last poll. The earlier exact-head run `51937482169` proved that the same final source-contract assertion fails with `function definition not found: storage_optware_start_result_read(void)`.
+- The workflow embeds the locator as `storage_optware_start_result_read(void)\\n{`. The shared Python `function_body()` helper searches for the opening brace after the supplied signature; including the brace makes the real definition unresolvable. Removed the escaped newline/opening brace from this one lookup. The production definition follows its prototype and contains the bounded `rc_io_retry_on_eintr(errno, &interruptions)` read loop. No firmware source was changed.
+- Direct extracted-source parser reproduction PASS: the runtime brace-bearing signature fails, while the brace-less signature selects the 987-byte function body and confirms the EINTR retry. Full local workflow execution was unavailable (no local checkout).
+- Concurrent main progress preserved: `05d4d0ce69d3f8739328b2b8cedaca0a592085a7` adds the MTD/RWFS deferred revoke worker and exact-source XY-C1 run `51938137058` remains IN_PROGRESS at last observation; `86d4f988705b5cd4ebc916cf9bc6d7e340cc9062` adds lock-release failure regression coverage.
+- The new correction commit's exact-head Actions are pending. This is a workflow/checker-only fix; no firmware L3 or hardware L4 result is claimed.
+- Next: inspect exact-head hotplug, YAML validator, AI handoff and file-size Actions; recheck XY-C1 only against its own production source SHA; then resume the P1 RC/PID 1 startup-result propagation queue.
+
+---
+
 ## 2026-12-26 — Harden removable Optware revoke completion and build guards
 
 - Added an explicit stop-complete input to the removable Optware resume policy and negative regression coverage; reauthorization cannot resume the deferred start request after an unsuccessful or incomplete stop.

@@ -1310,7 +1310,7 @@ jobs:
           samba_write = function_body(storage, "samba_write_all(int fd,")
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in samba_write
           assert "rc_io_retry_progress(&interruptions)" in samba_write
-          optware_read = function_body(storage, "storage_optware_start_result_read(void)\n{")
+          optware_read = function_body(storage, "storage_optware_start_result_read(void)")
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in optware_read
           optware_worker = function_body(storage, "storage_optware_start_async(void)")
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in optware_worker
