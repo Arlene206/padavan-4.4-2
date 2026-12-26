@@ -1,3 +1,11 @@
+## 2026-12-26 — Align process-lifecycle contract with required iNIC isolation failure
+
+- Exact-9bb Process inventory and lifecycle fail-closed run #51959493548 failed in the embedded LAN startup source contract at the stale assertion `"optional iNIC isolation reset failed" in switch_vlan`. The production code on parent 4d intentionally changed this path to a required gate and emits `"required iNIC isolation reset failed (status=%d); VLAN restart remains fail-closed"`; this is a test-contract mismatch, not a runtime failure.
+- Updated `.github/workflows/process-lifecycle-regression.yml` to require the new error text and the fail-closed diagnostic, preserving the intended regression coverage. The earlier ASan/UBSan lifecycle tests and LAN bridge policy checks in the failed job had passed before the assertion.
+- Parent `main` SHA: `608b41f9dfc0803c52925e318ca83042f29c2b7e`. WAN route checker alignment commit `608b41f9dfc0803c52925e318ca83042f29c2b7e` has AI handoff SUCCESS; exact WAN route operation #51959884422 was still IN_PROGRESS on that SHA. XY-C1 #51959493608 remained at Build on 9bb; no L3/L4 result is claimed.
+
+---
+
 ## 2026-12-26 — Align deferred WAN watchdog checker with managed callback ownership
 
 - Exact-9bb WAN route operation run #51959493338 failed at `scripts/check_wan_deferred_watchdog_status.py:192`: its source checker still required the deleted generic `check_if_file_exist_status(SCRIPT_UDHCPC_WAN,...)` call. This is a stale contract assertion; the same source/test commit already passed WAN interface teardown #51959493448 (including GNU89 ASan/UBSan policy test and embedded source contract) and WAN DHCP callback #51959493574.

@@ -34,24 +34,22 @@ Previously completed work that must not be re-audited without new evidence:
 
 ## Verification boundary
 
-- Optware hook confinement: exact-8b1bd8 Process fail-closed #51958057743 and Storage Hotplug #51958057771 — SUCCESS. This slice is closed and must not be re-audited absent new evidence.
-- iNIC LAN/switch isolation: exact-4d5170 LAN bridge/wireless settle #51959169012 and RTL8367C VLAN apply #51959168946 — SUCCESS. AI handoff #51959168920 — SUCCESS.
-- Deferred callback marker fix, exact product/test SHA `9bb7954149078c4619763e2985a92e8d507344bc`:
-  - WAN interface teardown #51959493448 — SUCCESS. Its job passed PPPoE-MWAN lifecycle, compiled and ran the WAN teardown, DHCP stop and deferred reconnect policy regressions under GNU89/ASan/UBSan, and passed embedded source contracts.
-  - WAN DHCP callback state #51959493574 — SUCCESS.
-  - AI handoff docs #51959493362 — SUCCESS, including live handoff/roadmap and batched log archive integrity validation.
-  - Process lifecycle inventory (SHA-specific) #51959493366 — SUCCESS; workflow file-size guard #51959493553 — SUCCESS; DNSMasq lifecycle #51959493357 — SUCCESS; router-mode NVRAM update #51959493658 — SUCCESS.
-  - WAN route operation #51959493338 — FAILURE only at stale assertion in `scripts/check_wan_deferred_watchdog_status.py:192`, which still searched for the removed generic `check_if_file_exist_status(SCRIPT_UDHCPC_WAN,...)` check. The log shows preceding C compile/run and policy checks passed. The product/test change itself passed its dedicated WAN teardown and DHCP callback workflows; the source-contract checker is being aligned in this commit.
-  - XY-C1 Firmware #51959493608 was IN_PROGRESS at the `Build XY-C1` step; TRX verification and artifact upload had not started. Therefore no L3 result is claimed for 9bb. Process inventory and lifecycle fail-closed #51959493548 and NVRAM transaction audit #51959493416 were also still running at the last poll.
-- The older XY-C1 job #51959168767 on parent 4d was superseded; only an exact current production-source SHA with Build, TRX verification and artifact upload all SUCCESS qualifies as L3. No physical-router L4 is claimed.
-- No local firmware toolchain or router was available. GitHub Actions are the only reported test execution evidence.
+- Optware hook confinement: exact-8b1bd8 Process fail-closed #51958057743 and Storage Hotplug #51958057771 — SUCCESS. Closed; do not repeat audits absent new evidence.
+- iNIC LAN/switch isolation: exact-4d5170 LAN bridge/wireless settle #51959169012 and RTL8367C VLAN apply #51959168946 — SUCCESS.
+- Deferred callback marker fix:
+  - On exact product/test SHA `9bb7954149078c4619763e2985a92e8d507344bc`, WAN interface teardown #51959493448, WAN DHCP callback #51959493574, AI handoff #51959493362, Process inventory #51959493366, workflow-size guard #51959493553, DNSMasq lifecycle #51959493357, router-mode NVRAM #51959493658 and NVRAM transaction audit #51959493416 — SUCCESS.
+  - WAN route operation #51959493338 initially failed only because `scripts/check_wan_deferred_watchdog_status.py` still expected the removed generic file-existence check. The checker was updated in `608b41f9dfc0803c52925e318ca83042f29c2b7e`; its exact-head WAN route run #51959884422 was IN_PROGRESS at the last poll, compiling/running later IPv6 gateway-route tests after the deferred-watchdog test.
+  - Process inventory and lifecycle fail-closed #51959493548 — FAILURE at a stale workflow source assertion: `.github/workflows/process-lifecycle-regression.yml` expected log text `optional iNIC isolation reset failed`, while the parent-4d production fix now emits `required iNIC isolation reset failed (status=%d); VLAN restart remains fail-closed`. The earlier lifecycle/sanitizer and LAN bridge checks had passed; this is a workflow contract mismatch, not a demonstrated runtime regression. This commit aligns that exact assertion.
+  - XY-C1 Firmware #51959493608 on 9bb was still at Build XY-C1; TRX verification/artifact upload had not completed. No L3 result is claimed. No physical-router L4 is claimed.
+- The older 4d parent switch CLI #51959168773, XY-C1 #51959168767 and HTTPD #51959168688 were superseded for current product-source qualification. Use only same-source Build + TRX verification + artifact success for L3.
+- No local firmware toolchain or physical router was available. GitHub Actions provide the only claimed test execution evidence.
 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and check the exact-head WAN route operation run triggered by the checker update. Confirm `scripts/check_wan_deferred_watchdog_status.py` validates exact `/sbin/rc` symlink identity and no longer accepts generic path existence; repair only the first genuine failing assertion.
-2. Poll XY-C1 Firmware #51959493608 on exact product SHA `9bb7954149078c4619763e2985a92e8d507344bc` through `Build XY-C1`, `Verify TRX output` and artifact upload. L3 is valid only if all three pass on this same SHA. Also complete the exact-9bb Process fail-closed #51959493548 and NVRAM boundary #51959493416 runs.
-3. Continue the next caller-backed P1 network/wireless/router-state or RC/PID 1 startup-result defect from `REFACTOR_ROADMAP.md`. Do not repeat completed Optware hook confinement, PID-file/procfs, WireGuard connmark, iNIC isolation or deferred callback-marker audits.
+1. Fetch live `main`; poll the exact-head Process inventory/lifecycle regression triggered by the iNIC assertion correction and the WAN route checker run after `608b41f`. Inspect only the first causal failure if either fails; the current source fix should be validated by its exact sanitizer/contract Actions.
+2. Continue polling XY-C1 Firmware #51959493608 on production source SHA `9bb7954149078c4619763e2985a92e8d507344bc` through Build, TRX verification and artifact upload. L3 requires all three SUCCESS on the same product source SHA; no physical L4 is claimed.
+3. Continue a distinct caller-backed P1 RC/PID 1 startup-result or network/wireless/router-state defect from `REFACTOR_ROADMAP.md`. Do not repeat completed Optware hook confinement, PID-file/procfs, WireGuard connmark, iNIC isolation or deferred callback-marker audits.
 
 
 ## Mandatory handoff checkpoint

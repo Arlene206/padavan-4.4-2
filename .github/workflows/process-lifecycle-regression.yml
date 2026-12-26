@@ -3514,7 +3514,8 @@ jobs:
           assert "return ops->set_bridge_mode(bridge_mode, isolated_mode);" in vlan_transaction
           assert "test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition();" in bridge_init_regression
           assert "test_switch_phy_power_stays_quiesced_after_incomplete_setup();" in bridge_init_regression
-          assert "optional iNIC isolation reset failed" in switch_vlan
+          assert "required iNIC isolation reset failed" in switch_vlan
+          assert "VLAN restart remains fail-closed" in switch_vlan
           restart_vlan_apply = switch_vlan_restart.index("operation_status = switch_config_vlan(0);")
           restart_pvid_guard = switch_vlan_restart.index("if (operation_status == 0)", restart_vlan_apply)
           restart_pvid_sample = switch_vlan_restart.index("pvid_wan_after = phy_vlan_pvid_wan_get();", restart_pvid_guard)
