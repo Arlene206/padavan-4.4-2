@@ -6422,7 +6422,7 @@ jobs:
           assert "if (status != 0)" in reconnect
           reconnect_reset = reconnect.index("status = reset_wan_vars_status();")
           reconnect_reset_gate = reconnect.index("if (status != 0)", reconnect_reset)
-          reconnect_reset_return = reconnect.index("return status;", reconnect_reset_gate)
+          reconnect_reset_return = reconnect.index("return wan_start_abort_with_error_state(status);", reconnect_reset_gate)
           reconnect_defer = reconnect.index("if (pause_in_seconds > 0)", reconnect_reset)
           assert reconnect.index("status = stop_wan();") < reconnect.index("if (status != 0)") < reconnect_reset < reconnect_reset_gate < reconnect_reset_return < reconnect_defer
           assert "configured WAN protocol staging failed" in reconnect[reconnect_reset_gate:reconnect_reset_return]
