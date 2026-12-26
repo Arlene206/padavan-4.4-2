@@ -2075,7 +2075,7 @@ start_sshd_unlocked(void)
 
 	config_status = sshd_enabled_mode_read(&sshd_mode);
 	if (config_status != 0)
-		return -1;
+		return config_status;
 	return start_sshd_with_mode(sshd_mode);
 }
 

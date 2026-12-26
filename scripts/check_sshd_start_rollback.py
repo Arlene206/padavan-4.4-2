@@ -104,6 +104,23 @@ assert "fchmod(fd, S_IRUSR | S_IWUSR)" in lock
 finish = body(services, "sshd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)")
 assert "sshd_lifecycle_lock_release(lock_fd)" in finish
 assert "cannot release lifecycle lock" in finish
+
+# A checked sshd_enable read returns a positive errno. Do not collapse that
+# first-service status to -1: later service starts may overwrite errno before
+# init_router() reports the aggregate boot result.
+config_start = body(services, "start_sshd_unlocked(void)")
+config_reader = body(services, "sshd_enabled_mode_read(int *sshd_mode)")
+config_start_compact = "".join(config_start.split())
+finish_compact = "".join(finish.split())
+assert "config_status=sshd_enabled_mode_read(&sshd_mode);" in config_start_compact
+assert "if(config_status!=0)returnconfig_status;" in config_start_compact
+assert "return-1;" not in config_start_compact
+assert "errno=status;" in config_reader
+assert "returnstatus;" in config_reader
+assert "intsaved_errno=status>0?status:errno;" in finish_compact
+assert "errno=saved_errno;" in finish_compact
+assert "returnstatus;" in finish_compact
+
 restart = body(services, "restart_sshd_unlocked(void)")
 # Restart must verify the previous daemon is stopped before it launches the
 # configured backend, then verify the selected backend and reconcile firewall.
