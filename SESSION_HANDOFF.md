@@ -6,14 +6,36 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active development is on `main` only. Current main SHA: `af988966a3981d2b54f15550c77bc3fb42ed275e`; its parent was `035938750527cb40a6a178399eb71272793112e7`.
+- Repository: `Arlene206/padavan-4.4-2`; active development remains on `main` only. Current main SHA: `0b89773d34927f44a0df70358a944aacd8df7110`.
 - Protected backup `backup/pre-plugin-overhaul-2026-11-14` last verified at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged.
-- Startup protocol, relay records, branch inventory and protected-backup check were completed earlier in this handoff. Do not repeat that recovery/audit absent drift evidence.
-- The IAPP lifecycle lock relocation under `/var/lock/ralinkiappd` remains in main; its dedicated workflow passed on an earlier exact SHA. This new checkpoint must not confuse that historical result with the current commit.
-- The current source change below has focused exact-SHA CI PASS results, but XY-C1 firmware Build is still in progress and NVRAM transaction audit is still running. No new-SHA L3 firmware or physical-router L4 validation is claimed.
-- No local checkout or local build/test was performed in this session; rely on the listed exact-SHA Actions evidence only.
+- Startup protocol, relay records, branch inventory and protected-backup check were completed previously. Do not repeat startup recovery/audit absent drift evidence.
+- Main currently contains the VPN client AP-mode containment fix (`af988966a3981d2b54f15550c77bc3fb42ed275e`), HTTPD rollback-state publication fix (`437b09c2a49ff1d613743c94d9a401d9360c06ae`), and storage event-marker exact-semantics fix (`0b89773d34927f44a0df70358a944aacd8df7110`).
+- The intermediate commit `886c203a6bec47a898e4c68fbc86f355c2773b4c` had an incomplete Git tree. Its normal descendant `5c4c8af9eaaaa45008287652058c11ed6f8d8c12` restored the full repository tree and retained the intended three-line process-checker improvement. Compare `52f9a074fac12799b231036c2e2dd58392f85f24...5c4c8af9eaaaa45008287652058c11ed6f8d8c12` to confirm only `scripts/check_process_lifecycle_integration.py` changed in the repaired state. The current tree is complete; preserve history and do not force-push.
+- Exact HTTPD lifecycle workflow on `437b09c2a49ff1d613743c94d9a401d9360c06ae` passed. Storage marker and current-main checks are listed below and have not all completed yet.
+- No local checkout, local C test, firmware build or router hardware test was performed in this session. Do not claim these.
 
 ## Completed implementation in this session
+
+### 2026-12-25 current implementation checkpoint
+
+#### HTTPD failed-start rollback state — `437b09c2a49ff1d613743c94d9a401d9360c06ae`
+
+- Confirmed defect: `start_httpd_locked()` publishes the running flag before its final firewall reconciliation. If a later startup step failed and rollback proved the daemon ABSENT, recovery preserved only the primary start error and did not clear the optimistic `httpd_started=1` NVRAM state.
+- Added `httpd_failed_start_publish_stopped_state()`, which permits publishing stopped state only when the post-rollback process inventory confirms `PROCESS_PRESENCE_ABSENT`. Recovery now writes `httpd_started=0` in that case, while RUNNING/UNKNOWN/invalid observations keep the fail-closed running publication. Existing primary failure status/errno remains authoritative.
+- Added policy coverage for ABSENT/RUNNING/UNKNOWN/invalid observations and extended the HTTPD source contract to verify rollback → confirmed-absence decision → stopped-state write ordering.
+- Exact run #51873643702 on this SHA: PASS, including the daemon policy C regression and HTTPD lifecycle integration/path-filter checker. This exact PASS is for SHA `437b...`, not a blanket CI result for newer main.
+
+#### Storage deferred event marker exact-string semantics — `0b89773d34927f44a0df70358a944aacd8df7110`
+
+- Confirmed inconsistency: with `USE_STORAGE`, `usb_hotplug_ms` and `usb_opt_start` were read through integer parsing, so non-canonical strings such as `01` could be treated as enabled. The no-`USE_STORAGE` branch already used `storage_service_enable_value_status()`, whose contract explicitly preserves exact `nvram_match(key, "1")` semantics.
+- Both deferred-start paths now use `storage_service_enabled_status()` for those two markers. Backend read errors still fail closed and retain the retry/alarm path; canonical `"1"` is enabled, while other stored strings remain disabled, matching the established helper policy.
+- The existing `storage_service_enable_policy.c` test covers exact-string behavior including `"01"`; the storage workflow source contract now requires both `try_start_stor_apps()` and `on_deferred_hotplug_dev()` to use the helper. Exact-SHA Actions are pending/in progress as listed below. No local execution is claimed.
+
+#### Repository tree recovery
+
+- The incomplete-tree intermediate commit and its repair are recorded in the current-state section above. No force update was used; the current main and protected backup refs were checked after the repair and again before this documentation update.
+
+
 ### Ralink IAPP lock creation and existing-lock metadata
 
 - PID1 umask 0000 originally made the IAPP lock directory world-writable; creation now scopes umask 077. Existing directory/PID metadata checks require current-UID ownership, 0700 directory, one-link 0600 PID file.
@@ -119,19 +141,29 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 - WAN6 reset test coverage was extended for transaction-begin failure (no field reads or close call; output remains zeroed) and native DHCPv6 manual DNS in the unified reset snapshot. The runtime reset snapshot still reads service mode, 6rd mode, DNS mode, address fields, relay data and resolver tuple within a single checked NVRAM generation.
 - Earlier completed source slices remain: wireless stop-failure compensation `5df1a9c4cc44d03e336d25c2818a0c32e1ba9e41`; wireless startup full-band retry `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e`; PID1 synchronous shell wait pacing/tracking `c51cb5a91eae1b632ae8176b38e902b010ec4b0b` and `81a2eabb094eb7df75324cc14433c2e9c5739dfd`; WAN6 DNS mode+tuple snapshot `4d41563b1469b55b69bc5c88607228e4fb8cac9b`; and unified WAN6 reset snapshot `7309ec718adb659b7a2e66b126598e4b91bc1a2c`.
 
+
+
 ## Active task
 
-### VPN client teardown when router-only mode is disabled or unreadable — `af988966a3981d2b54f15550c77bc3fb42ed275e`
+### Storage deferred event marker exact-string semantics — `0b89773d34927f44a0df70358a944aacd8df7110`
 
-- Confirmed defect: `start_vpn_client_locked()` and `restart_vpn_client_locked()` returned early when AP mode was active or the checked router/AP mode read failed. That blocked a new start but could leave an already-running router-only VPN client (including its OpenVPN component) alive after a mode transition.
-- Added `vpn_ap_mode_router_service_stop_required()` to distinguish valid AP-mode teardown from checked-read failure. Both client start and restart now invoke `vpn_client_stop_locked()` while the shared VPN lifecycle lock is already held. They do not call the public wrapper or release the caller's process-associated lock.
-- Cleanup failure is logged and returned as a failure. When the router/AP mode read itself failed, that original error remains primary even if the containment attempt also fails.
-- Added policy regressions for router-mode no-op, AP-mode stop requirement, read-error normalization, malformed mode and null output. Extended `scripts/check_vpn_server_lifecycle.py` to enforce both start/restart call ordering and the locked teardown/error-preservation helper.
-- Exact SHA `af988966a3981d2b54f15550c77bc3fb42ed275e`: VPN server lifecycle #51872788494 PASS; AP/router checked-consumer #51872788581 PASS; process lifecycle inventory #51872788411 PASS; VPNC attach-after-xl2tpd #51872788530 PASS; firewall startup #51872788462 PASS; HTTPD security #51872788582 PASS; VPN client DNS restore #51872788532 PASS; DNSMasq lifecycle #51872788602 PASS; WAN route status #51872788472 PASS.
-- Still pending at last poll on the same SHA: NVRAM transaction boundary audit #51872788506 (auditing raw userland ioctl/kernel NVRAM paths) and XY-C1 firmware #51872788452 (at `Build XY-C1`). Poll both; diagnose any failure from its job logs. Do not wait on either before continuing unrelated P1 work.
-- No local test/build was performed. Focused C policy test, Python source contract and related tests are covered by the exact PASS workflows above. Firmware L3 and hardware L4 are not verified by this checkpoint.
+- Source commit: `0b89773d34927f44a0df70358a944aacd8df7110` — `fix(storage): preserve exact deferred event marker semantics`.
+- Changed `trunk/user/rc/src/services_stor.c` and `.github/workflows/storage-hotplug-stability.yml` atomically.
+- `try_start_stor_apps()` and the `USE_STORAGE` branch of `on_deferred_hotplug_dev()` now use the exact-string checked helper for `usb_hotplug_ms` and `usb_opt_start`, avoiding permissive numeric conversion. Read failures still preserve pending state and schedule retry.
+- At the last poll on this exact SHA: Storage application checked enable snapshot #51874167086 IN_PROGRESS at “Compile and run exact-string service-enable policy regression”; storage workflow syntax #51874167091 IN_PROGRESS; USB storage hotplug #51874167076 QUEUED; NVRAM audit #51874167042 QUEUED; process fail-closed #51874167225 PENDING; process inventory #51874167242 PENDING; XY-C1 firmware #51874167095 QUEUED; AI handoff docs #51874167073 QUEUED; workflow-size guard #51874167121 QUEUED. Poll these exact IDs and inspect logs for any failure.
+- The HTTPD focused workflow #51873643702 on parent SHA `437b09c...` passed all steps. Do not label that as an exact-SHA PASS for `0b89773...`.
+- No local test/build was run. Firmware L3 for this SHA and physical-router L4 remain unverified.
 
 ## Exact-SHA verification
+
+### Latest verification boundary — main source SHA `0b89773d34927f44a0df70358a944aacd8df7110`
+
+- Current-main focused Actions are still running/queued as listed under Active task. No storage-specific PASS is claimed until the exact runs complete.
+- HTTPD daemon lifecycle #51873643702 passed on its exact source SHA `437b09c...`; that run verifies the HTTPD patch on that parent, not the newer storage commit.
+- Earlier VPN checked-consumer/process/VPN/firewall/DNSMasq/WAN focused PASS results on `af988966...` remain historical, exact-SHA evidence only. They do not certify firmware or the current main SHA.
+- The process fail-closed regression and NVRAM audit on `437b...` had cancelled attempts; a rerun was requested, but current-main runs on `0b89773...` are the authoritative pending checks.
+- No current-main XY-C1 build, TRX verification or artifact upload has completed. No L3 or L4 validation is claimed.
+
 
 ### MiniUPnP checker correction `2f3583686535143c63b7e32fe77d127c40913828`
 
@@ -210,11 +242,11 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Exact first action for the next GPT
 
-1. Poll the two still-pending Actions for exact main SHA `af988966a3981d2b54f15550c77bc3fb42ed275e`: NVRAM audit #51872788506 and XY-C1 firmware #51872788452. If either fails, inspect the corresponding job logs and fix the root cause in a new small atomic commit.
-2. For XY-C1, only claim a production-source L3 build after `Build XY-C1`, `Verify TRX output`, and artifact upload all pass on the same exact SHA. The previous L3 artifact on SHA `51fd4dc...` does not certify `af988966...`.
-3. Continue the P1 network/wireless/router-state and service-lifecycle queue without waiting for pending checks. The AP-mode VPN client containment slice is committed and its focused VPN/AP-mode/process checks are PASS.
-4. Keep working on `main` only. Create every multi-file change as a complete Git tree and one atomic commit; update main with `force=false` and the fetched `expected_sha`. Preserve the backup branch at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-5. Physical-router L4 remains NOT VERIFIED.
+1. Poll the exact `0b89773d34927f44a0df70358a944aacd8df7110` runs: Storage application checked-enable #51874167086, storage workflow syntax #51874167091, USB hotplug #51874167076, NVRAM audit #51874167042, process fail-closed #51874167225, process inventory #51874167242, and XY-C1 #51874167095. Inspect any failed job logs and fix the root cause in a new atomic commit.
+2. Verify the existing exact-string policy C regression and the new USB-storage source contract both PASS before marking the storage slice validated. Do not substitute a parent-SHA result.
+3. For L3, require Build XY-C1, TRX verification and artifact upload all PASS on the same production-source SHA. Physical-router L4 remains NOT VERIFIED.
+4. Continue the next independent P1 network/wireless/router-state or service-lifecycle task without repeating startup recovery or waiting on PENDING checks.
+5. Work on `main` only. Build complete Git trees for multi-file commits and update the ref with `force=false` plus the fetched `expected_sha`. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Mandatory handoff checkpoint
 
