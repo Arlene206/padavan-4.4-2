@@ -3631,8 +3631,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 
 		if (iappd_restart_status != 0)
 			logmessage(LOGNAME,
-				   "Ralink IAPP restart after 5GHz wireless restart failed (wait status=%d)",
-				   iappd_restart_status);
+				   "Ralink IAPP restart after 5GHz wireless restart failed (status=%d, errno=%d)",
+				   iappd_restart_status, iappd_restart_errno);
 		isolation_status = wireless_radio_restart_status(
 			isolation_status, iappd_restart_status);
 	}
@@ -3906,8 +3906,8 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 
 		if (iappd_restart_status != 0)
 			logmessage(LOGNAME,
-				   "Ralink IAPP restart after 2.4GHz wireless restart failed (wait status=%d)",
-				   iappd_restart_status);
+				   "Ralink IAPP restart after 2.4GHz wireless restart failed (status=%d, errno=%d)",
+				   iappd_restart_status, iappd_restart_errno);
 		isolation_status = wireless_radio_restart_status(
 			isolation_status, iappd_restart_status);
 	}

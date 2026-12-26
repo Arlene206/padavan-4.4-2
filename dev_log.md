@@ -1,3 +1,10 @@
+## 2026-12-26 — Report saved errno in wireless and boot IAPPD system diagnostics
+
+- The 5 GHz/2.4 GHz wireless radio restart paths already normalized a failed `system()` call into negative saved errno, but their log messages still mislabeled that value as a shell wait status. PID 1's initial IAPPD restart, `xt_TPROXY` module load, and IAPPD post-start test also captured errno for aggregation while omitting it from diagnostics.
+- Updated all five log messages to report both status and the immediately saved errno. No restart policy or aggregation semantics changed: wireless still uses its negative-error fail-closed convention, and boot still uses the errno-aware first-error aggregate.
+- Extended the Process lifecycle checker to verify each diagnostic passes the saved errno. The existing workflow already tracks both source files and runs this checker. No local compile, firmware build, or physical-router test is claimed.
+- Parent main: `835c33a3a98fd40d3c7457153ef68b9bc010b67a`. Inspect exact-SHA Process lifecycle, wireless and XY-C1 Actions after push.
+
 ## 2026-12-26 — Preserve errno in post-commit LAN DHCP IAPPD restart diagnostics
 
 - After a BOUND/RENEW transaction commits the lease to kernel state and NVRAM, `udhcpc_lan_bound()` runs `system("/usr/bin/iappd.sh restart")` as an ancillary roaming notification. A shell launch/wait failure returned `-1`, which the old message mislabeled as a wait status and did not associate with the underlying errno.

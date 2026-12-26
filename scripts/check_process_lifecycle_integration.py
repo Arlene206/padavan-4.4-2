@@ -2668,7 +2668,12 @@ for band, block in (("5GHz", restart_wifi_wl), ("2.4GHz", restart_wifi_rt)):
     assert errno_capture in block
     assert status_normalize in block
     assert "if (iappd_restart_status != 0)" in block
-    assert "Ralink IAPP restart after " + band + " wireless restart failed (wait status=%d)" in block
+    message = "Ralink IAPP restart after " + band + " wireless restart failed (status=%d, errno=%d)"
+    assert message in block
+    message_at = block.index(message)
+    log_start = block.rfind("logmessage(LOGNAME,", 0, message_at)
+    log_end = block.index(");", message_at)
+    assert "iappd_restart_status, iappd_restart_errno" in block[log_start:log_end]
     assert "isolation_status = wireless_radio_restart_status(" in block
     assert "iappd_restart_status);" in block
     assert block.count('system("/usr/bin/iappd.sh restart")') == 1
@@ -3478,9 +3483,9 @@ iappd_boot_compact = "".join(iappd_boot.split())
 iappd_restart_at = iappd_boot.index('iappd_restart_status = system("/usr/bin/iappd.sh restart");')
 tproxy_load_at = iappd_boot.index('tproxy_module_status = system("modprobe xt_TPROXY");')
 iappd_test_at = iappd_boot.index('iappd_test_status = system("/usr/bin/iappd.sh test");')
-assert "Ralink IAPP restart command failed (wait status=%d)" in iappd_boot
-assert "xt_TPROXY module load command failed (wait status=%d)" in iappd_boot
-assert "Ralink IAPP post-start test failed (wait status=%d)" in iappd_boot
+assert "Ralink IAPP restart command failed (status=%d, errno=%d)" in iappd_boot
+assert "xt_TPROXY module load command failed (status=%d, errno=%d)" in iappd_boot
+assert "Ralink IAPP post-start test failed (status=%d, errno=%d)" in iappd_boot
 assert iappd_restart_at < tproxy_load_at < iappd_test_at
 assert "if (iappd_restart_status != 0)" in iappd_boot
 assert "if (tproxy_module_status != 0)" in iappd_boot
@@ -3498,6 +3503,15 @@ for status_name, errno_name, command in (
         "start_status=rc_service_start_status_with_errno("
         "start_status," + status_name + "," + errno_name + ");"
     ) in iappd_boot_compact
+    message = {
+        "iappd_restart_status": "Ralink IAPP restart command failed (status=%d, errno=%d)",
+        "tproxy_module_status": "xt_TPROXY module load command failed (status=%d, errno=%d)",
+        "iappd_test_status": "Ralink IAPP post-start test failed (status=%d, errno=%d)",
+    }[status_name]
+    message_at = iappd_boot.index(message)
+    log_start = iappd_boot.rfind("logmessage(LOGNAME,", 0, message_at)
+    log_end = iappd_boot.index(");", message_at)
+    assert status_name + ", " + errno_name in iappd_boot[log_start:log_end]
     assert (
         "rc_first_service_start_status(start_status," + status_name + ")"
         not in iappd_boot_compact
