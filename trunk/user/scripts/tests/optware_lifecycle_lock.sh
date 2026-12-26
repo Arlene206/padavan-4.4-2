@@ -363,3 +363,28 @@ wait "$child_pid"
 child_pid=
 [ -f "$tmpdir/blocking-acquired" ]
 echo "Optware teardown fails fast under a held lifecycle lock; startup waits for release: PASS"
+
+# Verify that opt-revoke.sh propagates lifecycle lock-release failures.
+revoke_script="$(dirname "$0")/../../optware/opt-revoke.sh"
+revoke_wrapper="$(sed -n '/^optware_revoke_release_lock()/,/^}/p' "$revoke_script")"
+[ -n "$revoke_wrapper" ] || {
+    echo "FAIL: opt-revoke.sh lock-release wrapper was not found" >&2
+    exit 1
+}
+(
+    self_name="opt-revoke-test.sh"
+    logger() { :; }
+    optware_lifecycle_lock_release() { return 1; }
+    eval "$revoke_wrapper"
+    if optware_revoke_release_lock; then
+        echo "FAIL: revoke wrapper hid a lifecycle lock-release failure" >&2
+        exit 1
+    fi
+
+    optware_lifecycle_lock_release() { return 0; }
+    if ! optware_revoke_release_lock; then
+        echo "FAIL: revoke wrapper rejected a successful lifecycle lock release" >&2
+        exit 1
+    fi
+)
+echo "Optware revoke lock-release failure contract: PASS"
