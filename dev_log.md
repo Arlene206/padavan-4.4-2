@@ -1,3 +1,9 @@
+## 2026-12-26 — Align DHCPv6 atomic-write ENOENT checker branch
+
+- Exact-head 06fd SHA `06fdafea18673cacfa5238d2b22423cec509c045`: DHCPv6 IA `52022982697` and WAN DHCP callback `52022982667` passed GNU89 detached-daemon rollback, callback-generation, DUID, packet-info ancillary and failed-start rollback tests, then failed at `check_dhcp6c_start_presence.py` when matching the expected-missing target branch in `dhcp6c_callback_session_write_with()`. Production compacts to `}elseif(errno!=ENOENT){gotofailed;}`; the checker omitted both braces. Updated the token to the actual source.
+- Same SHA LLTD lifecycle `52022982707` PASS, including lock C test and all LLTD RC source assertions. Process `52022982698` was cancelled before reaching the optional-app checker. The prior 5a run's DNS Forwarder aggregate correction and firmware stop errno correction are in 3244; validate on its replacement Process run.
+- This commit is checker/handoff-only. No local C/Python test or firmware L3 claim. THIS COMMIT.
+
 ## 2026-12-26 — Align firmware stop errno checker in Process inventory
 
 - Process workflow `52022778463` on SHA `5a9ac680a34288f2655aec72c93b72ee804d404e` passed 89 earlier steps, including optional-daemon tri-state policy, autostart shell, SCUT/MentoHUST checked NVRAM, and SCUTClient credential parsing. It then failed at `check_optional_app_start_status.py:194`: checker expected `if (saved_errno)` and direct errno assignment in `flash_firmware()`, but production uses the first-error ternary fallback in diagnostics and `rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO)`. Updated the checker to that real contract.

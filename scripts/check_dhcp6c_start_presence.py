@@ -475,7 +475,7 @@ assert "test_session_lock_read_failure_errno_survives_unlock_cleanup();" in TEST
 write_start = POLICY.index("dhcp6c_callback_session_write_with(")
 write_end = POLICY.index("\nstatic int\ndhcp6c_callback_session_write(", write_start)
 write_body = "".join(POLICY[write_start:write_end].split())
-lstat_expected_missing = write_body.index("elseif(errno!=ENOENT)gotofailed;")
+lstat_expected_missing = write_body.index("}elseif(errno!=ENOENT){gotofailed;}")
 rename_success = write_body.index("if(rename(temporary_path,path)!=0)gotofailed;")
 write_errno_reset = write_body.index("errno=0;return0;", rename_success)
 assert lstat_expected_missing < rename_success < write_errno_reset
