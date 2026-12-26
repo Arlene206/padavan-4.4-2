@@ -2224,7 +2224,10 @@ zerotier_wait_stopped() {
 		fi
 		case "$zerotier_state" in
 			0)
-				sleep 1
+				if ! sleep 1; then
+					logger -t "zerotier" "等待ZeroTier进程退出时sleep失败，拒绝升级信号"
+					return 2
+				fi
 				zerotier_wait=$((zerotier_wait + 1))
 				;;
 			1)

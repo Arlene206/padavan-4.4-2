@@ -187,7 +187,7 @@ test_proc_add() {
 
 sleep() {
 	printf '%s\n' "$*" >> "$TEST_SLEEP_LOG"
-	return 0
+	[ "${TEST_SLEEP_FAIL:-0}" != 1 ]
 }
 
 logger() {
@@ -1127,6 +1127,22 @@ if kill_z; then
 fi
 [ "$(cat "$TEST_KILL_LOG")" = "-TERM 4321" ] || fail "stop escalated after process identity became UNKNOWN"
 [ ! -s "$TEST_SLEEP_LOG" ] || fail "stop waited after process identity became UNKNOWN"
+
+# A failed sleep cannot be treated as five elapsed one-second grace periods.
+# Abort with UNKNOWN and never escalate to SIGKILL on a broken wait primitive.
+: > "$TEST_KILL_LOG"
+: > "$TEST_SLEEP_LOG"
+test_proc_reset
+test_proc_add 4321 "$PROG" "$PROG"
+TEST_MODE=stuck
+TEST_SLEEP_FAIL=1
+if kill_z; then
+	fail "stop accepted a failed TERM grace-period sleep"
+fi
+[ "$(cat "$TEST_KILL_LOG")" = "-TERM 4321" ] || fail "sleep failure after TERM triggered SIGKILL escalation"
+[ "$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" = 1 ] || fail "sleep failure after TERM was not detected immediately"
+echo "ZeroTier sleep failure after TERM aborts before SIGKILL escalation: PASS"
+TEST_SLEEP_FAIL=0
 
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"

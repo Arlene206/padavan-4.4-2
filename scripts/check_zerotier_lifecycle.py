@@ -148,8 +148,13 @@ process_pids_body = function_body(script, "zerotier_process_pids()")
 process_state_body = function_body(script, "zerotier_process_state()")
 signal_body = function_body(script, "zerotier_signal_all()")
 require('while [ "$zerotier_wait" -lt 5 ]; do' in wait_body and
-        'zerotier_process_state' in wait_body and 'sleep 1' in wait_body,
-        "daemon absence must be checked through five bounded one-second tri-state process polls")
+        'zerotier_process_state' in wait_body and 'if ! sleep 1; then' in wait_body and
+        'sleep failed' in wait_body,
+        "daemon absence must be checked through five bounded one-second tri-state polls and fail closed if the wait primitive fails")
+sleep_failure_body = wait_body.split('if ! sleep 1; then', 1)[1].split('fi', 1)[0]
+require('return 2' in sleep_failure_body and
+        'zerotier_wait=$((zerotier_wait + 1))' not in sleep_failure_body,
+        "a failed grace-period sleep must return UNKNOWN without counting a failed wait as elapsed time")
 identity_initial_stat = process_matches_body.index(
         'zerotier_read_process_start_time "$zt_match_pid"'
 )
@@ -1191,6 +1196,7 @@ require("errno = stop_errno;" in stop_services,
 for token in ['graceful', '-9-exits', 'stuck', 'start_zero', 'stop_zero',
               'identity.secret', 'same-name impostor executable was signalled',
               'unavailable procfs root', 'exact daemon PID', 'five one-second polls',
+              'sleep failure after TERM',
               'interface readiness', 'kernel route', 'single-space',
               'configured static route add failed', 'zero_route:add',
               'failed static route deletion', 'unreadable static route inventory',
