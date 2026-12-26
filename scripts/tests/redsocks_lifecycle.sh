@@ -387,7 +387,7 @@ grep -F "STARTED." "$TEST_LOG" >/dev/null || fail "STARTED was not logged after 
 reset absent
 TEST_LAUNCH_STATE=absent
 if func_start; then fail "ABSENT startup timeout was accepted"; fi
-[[ "$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" == 4 ]] || fail "startup timeout did not use four bounded waits"
+[[ "$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" == 7 ]] || fail "startup timeout did not include four readiness waits and three rollback grace probes"
 if grep -F "STARTED." "$TEST_LOG" >/dev/null; then fail "timed-out daemon was logged STARTED"; fi
 
 # A detached child can appear only after the final readiness probe. The failed
