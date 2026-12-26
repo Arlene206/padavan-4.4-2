@@ -65,19 +65,21 @@ test_mtd_lookup_errors_are_not_optional_absence(void)
 {
 	int start_allowed = -1;
 
-	assert(storage_optware_mtd_start_status(-1, &start_allowed) == ENODEV);
+	assert(storage_optware_mtd_start_status(-1, 0, &start_allowed) == ENODEV);
 	assert(start_allowed == 0);
-	assert(storage_optware_mtd_start_status(-2, &start_allowed) == ENODEV);
+	assert(storage_optware_mtd_start_status(-1, ENOENT, &start_allowed) == ENOENT);
 	assert(start_allowed == 0);
-	assert(storage_optware_mtd_start_status(0, &start_allowed) == 0);
+	assert(storage_optware_mtd_start_status(-2, EIO, &start_allowed) == EIO);
 	assert(start_allowed == 0);
-	assert(storage_optware_mtd_start_status(2, &start_allowed) == 0);
+	assert(storage_optware_mtd_start_status(0, 0, &start_allowed) == 0);
 	assert(start_allowed == 0);
-	assert(storage_optware_mtd_start_status(3, &start_allowed) == 0);
+	assert(storage_optware_mtd_start_status(2, 0, &start_allowed) == 0);
+	assert(start_allowed == 0);
+	assert(storage_optware_mtd_start_status(3, 0, &start_allowed) == 0);
 	assert(start_allowed == 1);
-	assert(storage_optware_mtd_start_status(7, &start_allowed) == 0);
+	assert(storage_optware_mtd_start_status(7, 0, &start_allowed) == 0);
 	assert(start_allowed == 1);
-	assert(storage_optware_mtd_start_status(3, NULL) == EINVAL);
+	assert(storage_optware_mtd_start_status(3, 0, NULL) == EINVAL);
 }
 
 int

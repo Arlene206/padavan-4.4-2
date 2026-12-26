@@ -1839,10 +1839,8 @@ int start_rwfs_optware(void)
 	mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);
 	mtd_lookup_errno = errno;
 	start_status = storage_optware_mtd_start_status(
-		mtd_rwfs, &mtd_start_allowed);
+		mtd_rwfs, mtd_lookup_errno, &mtd_start_allowed);
 	if (start_status != 0) {
-		if (mtd_lookup_errno > 0)
-			start_status = mtd_lookup_errno;
 		errno = start_status;
 		logmessage(LOGNAME,
 			   "cannot identify RWFS MTD partition; refusing Optware startup (status=%d)",

@@ -59,15 +59,21 @@ assert "return start_status;" in start
 assert "storage_optware_mtd_start_status" in start_policy
 assert "storage_optware_mtd_start_status" in start
 assert "test_mtd_lookup_errors_are_not_optional_absence" in revoke_test
+assert "storage_optware_mtd_start_status(-1, ENOENT, &start_allowed) == ENOENT" in revoke_test
+assert "storage_optware_mtd_start_status(-2, EIO, &start_allowed) == EIO" in revoke_test
 assert '"trunk/user/rc/src/storage_optware_start_policy.h"' in process_workflow
 assert '"trunk/user/rc/src/tests/storage_optware_revoke_policy.c"' in process_workflow
 assert "storage-optware-revoke-policy" in process_workflow
+mtd_lookup_reset = start.index("errno = 0;", start.index("mtd_rwfs = mtd_dev_idx") - 80)
 mtd_lookup = start.index("mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);")
-mtd_policy = start.index("storage_optware_mtd_start_status(", mtd_lookup)
+mtd_errno_capture = start.index("mtd_lookup_errno = errno;", mtd_lookup)
+mtd_policy = start.index("storage_optware_mtd_start_status(", mtd_errno_capture)
 mtd_error = start.index("if (start_status != 0)", mtd_policy)
-mtd_optional = start.index("if (!mtd_start_allowed)", mtd_error)
+mtd_errno_restore = start.index("errno = start_status;", mtd_error)
+mtd_optional = start.index("if (!mtd_start_allowed)", mtd_errno_restore)
 mtd_worker = start.index("rwfs_optware_start_worker(0)", mtd_optional)
-assert mtd_lookup < mtd_policy < mtd_error < mtd_optional < mtd_worker
+assert "mtd_rwfs, mtd_lookup_errno, &mtd_start_allowed" in start
+assert mtd_lookup_reset < mtd_lookup < mtd_errno_capture < mtd_policy < mtd_error < mtd_errno_restore < mtd_optional < mtd_worker
 assert "if (mtd_rwfs < 3)" not in start
 
 # Unexpected mountpoint stat failures must never be collapsed into absence.
