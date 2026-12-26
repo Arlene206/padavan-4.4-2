@@ -302,7 +302,43 @@ ss_cgroup_attach_worker() {
 ss_cgroup_cleanup_move_tasks() {
 	[ "$#" -eq 2 ] || return 2
 	[ -d "$1" ] || return 0
-	cat "$1/tasks" > "$2"
+
+	local task_list
+	local task_pid
+	local command_status
+	local cleanup_status=0
+
+	# cgroup v1 accepts one task ID per write to the destination tasks file.
+	# Snapshot the source list, then open/write the target once for each PID.
+	if task_list=$(cat "$1/tasks"); then
+		:
+	else
+		command_status=$?
+		[ -d "$1" ] || return 0
+		return "$command_status"
+	fi
+
+	while IFS= read -r task_pid; do
+		case "$task_pid" in
+			'') continue ;;
+			*[!0-9]*|0*)
+				[ "$cleanup_status" -ne 0 ] || cleanup_status=2
+				continue
+				;;
+		esac
+		if ss_cgroup_write_value "$task_pid" "$2"; then
+			:
+		else
+			command_status=$?
+			if [ "$cleanup_status" -eq 0 ]; then
+				cleanup_status=$command_status
+			fi
+		fi
+	done <<EOF_CGROUP_TASKS
+$task_list
+EOF_CGROUP_TASKS
+
+	return "$cleanup_status"
 }
 
 ss_cgroup_cleanup_remove_dir() {

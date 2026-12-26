@@ -975,10 +975,13 @@ require(
     and "printf" in cgroup_helpers
     and 'cat "$1"' in cgroup_helpers
     and '[ -d "$1" ] || return 0' in cgroup_cleanup_move
-    and 'cat "$1/tasks" > "$2"' in cgroup_cleanup_move
+    and 'task_list=$(cat "$1/tasks")' in cgroup_cleanup_move
+    and 'while IFS= read -r task_pid' in cgroup_cleanup_move
+    and 'ss_cgroup_write_value "$task_pid" "$2"' in cgroup_cleanup_move
+    and 'cat "$1/tasks" > "$2"' not in cgroup_cleanup_move
     and '[ -d "$1" ] || return 0' in cgroup_cleanup_remove
     and 'rmdir "$1"' in cgroup_cleanup_remove,
-    "cgroup filesystem operations must be isolated behind testable helpers and tolerate already-absent groups",
+    "cgroup cleanup must migrate one task ID per write and tolerate already-absent groups",
 )
 for operation in (
     "ss_cgroup_mkdir \"$cpu_dir\"",
@@ -998,6 +1001,8 @@ for marker in (
     "CPU cgroup task migration failure propagation",
     "memory cgroup directory removal failure propagation",
     "absent cgroup directories were not treated as an already-clean state",
+    "cgroup task migration uses one PID per write: PASS",
+    "cgroup task migration preserves first error and continues: PASS",
 ):
     require(marker in startup_test, f"cgroup regression is missing {marker}")
 require(

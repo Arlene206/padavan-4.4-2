@@ -49,9 +49,23 @@ export PATH
 
 fail() { echo "Shadowsocks startup status regression: FAIL: $*" >&2; exit 1; }
 
+# Model cgroup v1 tasks as a one-PID-per-write control file. Ordinary files
+# accept arbitrary multi-line writes, so this adapter records and applies each
+# individual PID write made by the production cleanup helper.
+ss_cgroup_write_value() {
+	[ "$#" -eq 2 ] || return 2
+	case "$1" in ''|*[!0-9]*|0*) return 2 ;; esac
+	printf 'cgroup_task_write:%s\n' "$1" >> "$CALL_LOG"
+	if [ "$1" = "${FAIL_CGROUP_TASK_MOVE_PID:-}" ]; then
+		return "${FAIL_CGROUP_TASK_MOVE_STATUS:-75}"
+	fi
+	printf '%s\n' "$1" >> "$2"
+}
+
 # Exercise the production helpers against an unprivileged temporary hierarchy.
 CGROUP_HELPER_TEST="$TMP_DIR/cgroup-helper-test"
 mkdir -p "$CGROUP_HELPER_TEST/group" "$CGROUP_HELPER_TEST/parent"
+: > "$CALL_LOG"
 printf '123\n456\n' > "$CGROUP_HELPER_TEST/group/tasks"
 : > "$CGROUP_HELPER_TEST/parent/tasks"
 if ss_cgroup_cleanup_move_tasks "$CGROUP_HELPER_TEST/group" "$CGROUP_HELPER_TEST/parent/tasks"; then
@@ -61,6 +75,34 @@ else
 fi
 cmp -s "$CGROUP_HELPER_TEST/group/tasks" "$CGROUP_HELPER_TEST/parent/tasks" ||
 	fail "cgroup task migration helper did not preserve the task list"
+grep -Fqx 'cgroup_task_write:123' "$CALL_LOG" ||
+	fail "cgroup cleanup did not issue an individual write for task 123"
+grep -Fqx 'cgroup_task_write:456' "$CALL_LOG" ||
+	fail "cgroup cleanup did not issue an individual write for task 456"
+echo "cgroup task migration uses one PID per write: PASS"
+
+# One failed task migration must not prevent attempts to move later tasks.
+: > "$CALL_LOG"
+printf '123\n456\n789\n' > "$CGROUP_HELPER_TEST/group/tasks"
+: > "$CGROUP_HELPER_TEST/parent/tasks"
+FAIL_CGROUP_TASK_MOVE_PID=456
+FAIL_CGROUP_TASK_MOVE_STATUS=75
+if ss_cgroup_cleanup_move_tasks "$CGROUP_HELPER_TEST/group" "$CGROUP_HELPER_TEST/parent/tasks"; then
+	actual=0
+else
+	actual=$?
+fi
+[ "$actual" -eq 75 ] || fail "cgroup cleanup did not preserve the first task-migration error"
+for task_pid in 123 456 789; do
+	grep -Fqx "cgroup_task_write:$task_pid" "$CALL_LOG" ||
+		fail "cgroup cleanup skipped remaining task $task_pid after a write failure"
+done
+printf '123\n789\n' > "$CGROUP_HELPER_TEST/expected-tasks"
+cmp -s "$CGROUP_HELPER_TEST/expected-tasks" "$CGROUP_HELPER_TEST/parent/tasks" ||
+	fail "cgroup cleanup did not continue moving tasks after the failed PID"
+unset FAIL_CGROUP_TASK_MOVE_PID FAIL_CGROUP_TASK_MOVE_STATUS
+echo "cgroup task migration preserves first error and continues: PASS"
+
 rm -f "$CGROUP_HELPER_TEST/group/tasks"
 if ss_cgroup_cleanup_remove_dir "$CGROUP_HELPER_TEST/group"; then
 	:
