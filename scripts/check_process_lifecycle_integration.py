@@ -1624,9 +1624,9 @@ assert syslogd_start.index('"log_ipaddr"') < syslogd_start.index('"log_port"')
 assert syslogd_start.index("nvram_transaction_end(&log_transaction);") < syslogd_start.index("_eval(syslogd_argv")
 assert "if (remote_config_status != 0)" in syslogd_start
 assert "log_ipaddr[0] = '\\0';" in syslogd_start
-assert "return remote_config_status;" in syslogd_start
+assert "return remote_config_status;" not in syslogd_start
 assert "process_presence_start_retryable_unknown(process_state, start_errno)" in syslogd_start
-assert syslogd_start.index("process_presence_start_postcondition") < syslogd_start.index("return remote_config_status;")
+assert syslogd_start.index("process_presence_start_postcondition") < syslogd_start.index("return syslog_config_status;")
 assert 'nvram_safe_get("log_ipaddr")' not in syslogd_start
 assert 'nvram_safe_get_int("log_port"' not in syslogd_start
 assert 'logmessage(LOGNAME, "syslogd startup/configuration incomplete (status=%d)", syslog_status);' in logger_start
