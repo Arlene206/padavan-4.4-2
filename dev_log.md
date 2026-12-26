@@ -1,3 +1,9 @@
+## 2026-12-26 — Report early DHCPv6 callback unlock failures
+
+- The stale-generation and non-DHCPv6-mode branches in `dhcp6c_main()` acquired the callback session lock, attempted cleanup, then returned `-1` on unlock failure without logging which early-exit path had failed. They also did not explicitly normalize an empty errno.
+- Both paths now capture a positive unlock errno (fallback `EIO`), log the branch-specific failure and set errno through `dhcp6c_callback_primary_errno(0, unlock_errno)`; successful early exits still return zero.
+- Extended the DHCPv6 callback source checker with ordering assertions for both locked early-exit paths. The existing GNU89 C helper test covers cleanup-only errno fallback. No local C/Python run was performed; exact-head Actions remain required. THIS COMMIT.
+
 ## 2026-12-26 — Discard DHCPv6 IA options with invalid lifetimes
 
 - The shared `update_prefix6()` parser handles both IA_NA addresses and IA_PD delegated prefixes. It previously returned `-1/EINVAL` for preferred-lifetime > valid-lifetime; `update_ia()` then treated that protocol-invalid option as a local kernel failure and made `client6_recvreply()` retransmit/retry the entire Reply.

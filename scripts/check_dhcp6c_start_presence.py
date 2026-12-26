@@ -475,4 +475,50 @@ assert "callback operation and session lock release failed" in callback_body
 assert "test_primary_operation_errno_survives_cleanup_failure" in TEST
 assert "test_primary_operation_errno_survives_cleanup_failure();" in TEST
 
+
+
+# Every early exit that has already acquired the callback session lock must
+# report failed unlocks and normalize errno; stale and non-DHCPv6 callbacks
+# must not silently lose diagnostics on those paths.
+stale_generation = callback_compact.index(
+    "if(!dhcp6c_callback_generation_matches("
+)
+stale_unlock = callback_compact.index(
+    "unlock_status=dhcp6c_callback_session_unlock(callback_fd);",
+    stale_generation,
+)
+stale_unlock_errno = callback_compact.index(
+    "unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0;",
+    stale_unlock,
+)
+stale_failure = callback_compact.index("if(unlock_status!=0){", stale_unlock_errno)
+stale_log = callback_compact.index(
+    'logmessage("DHCP6cWANClient","cannotreleasecallbacksessionlockafterrejectingstalecallback(unlock_errno=%d)",unlock_errno);',
+    stale_failure,
+)
+stale_primary = callback_compact.index(
+    "errno=dhcp6c_callback_primary_errno(0,unlock_errno);", stale_log
+)
+stale_return = callback_compact.index("return-1;", stale_primary)
+assert stale_generation < stale_unlock < stale_unlock_errno < stale_failure < stale_log < stale_primary < stale_return
+
+non_native = callback_compact.index("if(ipv6_type!=IPV6_NATIVE_DHCP6){")
+non_native_unlock = callback_compact.index(
+    "unlock_status=dhcp6c_callback_session_unlock(callback_fd);", non_native
+)
+non_native_errno = callback_compact.index(
+    "unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0;", non_native_unlock
+)
+non_native_failure = callback_compact.index("if(unlock_status!=0){", non_native_errno)
+non_native_log = callback_compact.index(
+    'logmessage("DHCP6cWANClient","cannotreleasecallbacksessionlockfornon-DHCP6callback(ipv6_type=%d,unlock_errno=%d)",ipv6_type,unlock_errno);',
+    non_native_failure,
+)
+non_native_primary = callback_compact.index(
+    "errno=dhcp6c_callback_primary_errno(0,unlock_errno);", non_native_log
+)
+non_native_return = callback_compact.index("return-1;", non_native_primary)
+assert non_native < non_native_unlock < non_native_errno < non_native_failure < non_native_log < non_native_primary < non_native_return
+assert "dhcp6c_callback_primary_errno(0, EIO)" in TEST
+
 print("DHCPv6 start readiness and rollback contract: PASS")

@@ -2546,7 +2546,15 @@ int dhcp6c_main(int argc, char **argv)
 		logmessage("DHCPv6 WAN Client", "ignoring stale callback on %s",
 			   callback_ifname ? callback_ifname : "(unknown)");
 		unlock_status = dhcp6c_callback_session_unlock(callback_fd);
-		return unlock_status == 0 ? 0 : -1;
+		unlock_errno = unlock_status != 0 ? (errno > 0 ? errno : EIO) : 0;
+		if (unlock_status != 0) {
+			logmessage("DHCPv6 WAN Client",
+				   "cannot release callback session lock after rejecting stale callback (unlock_errno=%d)",
+				   unlock_errno);
+			errno = dhcp6c_callback_primary_errno(0, unlock_errno);
+			return -1;
+		}
+		return 0;
 	}
 
 	settings_status = wan6_read_dhcp_callback_snapshot(&callback_snapshot);
@@ -2567,7 +2575,15 @@ int dhcp6c_main(int argc, char **argv)
 	ipv6_type = callback_snapshot.ipv6_type;
 	if (ipv6_type != IPV6_NATIVE_DHCP6) {
 		unlock_status = dhcp6c_callback_session_unlock(callback_fd);
-		return unlock_status == 0 ? 0 : -1;
+		unlock_errno = unlock_status != 0 ? (errno > 0 ? errno : EIO) : 0;
+		if (unlock_status != 0) {
+			logmessage("DHCPv6 WAN Client",
+				   "cannot release callback session lock for non-DHCPv6 callback (ipv6_type=%d, unlock_errno=%d)",
+				   ipv6_type, unlock_errno);
+			errno = dhcp6c_callback_primary_errno(0, unlock_errno);
+			return -1;
+		}
+		return 0;
 	}
 	lan6_auto = callback_snapshot.lan6_auto;
 	dns6_auto = callback_snapshot.dns6_auto;
