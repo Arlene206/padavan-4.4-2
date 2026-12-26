@@ -27,6 +27,9 @@ FIRMWARE_VALIDATION_CHECKERS = {
     # This contract checks production RWFS/MTD worker integration; changes
     # must be paired with the target MIPS compile rather than a host-only pass.
     "scripts/check_rwfs_mount_integration.py",
+    # The procfs MTD parser contract directly gates production storage lookup;
+    # changes to its checker must exercise the target MIPS build.
+    "scripts/check_flash_mtd_errno_cleanup.py",
     "scripts/tests/test_xy_c1_firmware_inputs.py",
     "scripts/tests/test_libsqlite_configure_args.py",
     "scripts/tests/test_firefly_configure_failure.py",

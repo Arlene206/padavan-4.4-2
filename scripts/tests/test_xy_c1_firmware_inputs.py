@@ -255,6 +255,18 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(workflow.count(f'      - "{source_path}"'), 1)
         self.assertFalse(is_non_firmware_input(source_path))
 
+    def test_flash_mtd_proc_checker_changes_trigger_xy_c1_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        checker_path = "scripts/check_flash_mtd_errno_cleanup.py"
+        proc_policy_path = "trunk/user/shared/src/flash_mtd_proc_policy.h"
+        proc_test_path = "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c"
+
+        for path in (checker_path, proc_policy_path, proc_test_path):
+            self.assertEqual(workflow.count(f'      - "{path}"'), 1)
+        self.assertFalse(is_non_firmware_input(checker_path))
+        self.assertFalse(is_non_firmware_input(proc_policy_path))
+        self.assertTrue(is_non_firmware_input(proc_test_path))
+
     def test_host_only_checker_and_test_paths_skip_build(self):
         paths = [
             "scripts/check_forwarding_control_status.py",
