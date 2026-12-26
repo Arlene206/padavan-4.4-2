@@ -1328,9 +1328,9 @@ assert "stop_status != 0" in vpn_server
 print("PPP PID-file all-target stop transaction integration: PASS")
 
 vpn_client = (root / "trunk/user/rc/src/vpn_client.c").read_text()
-vpn_client_stop = vpn_client.split("static int\nstop_vpn_client_locked(void)", 1)[1].split("\n}\n", 1)[0]
-vpn_client_stop_public = vpn_client.split("int\nstop_vpn_client(void)", 1)[1].split("\n}\n", 1)[0]
-vpn_client_force = vpn_client.split("static int\nstop_vpn_client_force(void)", 1)[1].split("\n}\n", 1)[0]
+vpn_client_stop = c_function_body(vpn_client, "stop_vpn_client_locked(void)")
+vpn_client_stop_public = c_function_body(vpn_client, "stop_vpn_client(void)")
+vpn_client_force = c_function_body(vpn_client, "stop_vpn_client_force(void)")
 assert "stop_vpn_client_ppp(0)" in vpn_client_stop
 assert "if (stop_status != 0)" in vpn_client_stop
 assert "vpn_server_lifecycle_lock_acquire()" in vpn_client_stop_public
