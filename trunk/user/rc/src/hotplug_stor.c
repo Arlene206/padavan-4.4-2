@@ -128,6 +128,7 @@ check_root_partition(const char *devname, int is_mmc)
 #if defined (USE_STORAGE)
 struct storage_hotplug_restore_context {
 	int is_mmc;
+	const disk_info_t *snapshot_disk;
 };
 
 static const disk_info_t *
@@ -175,32 +176,116 @@ storage_hotplug_snapshot_device_was_active(const disk_info_t *snapshot_disk,
 }
 
 static int
+storage_hotplug_snapshot_device_was_swap(const disk_info_t *snapshot_disk,
+					 const char *device_name)
+{
+	const partition_info_t *partition;
+
+	if (!snapshot_disk || !device_name || !*device_name)
+		return 0;
+	for (partition = snapshot_disk->partitions; partition;
+	     partition = partition->next) {
+		if (!partition->device ||
+		    strcmp(partition->device, device_name) != 0)
+			continue;
+		if (partition->swapon != 0 && partition->swapon != 1) {
+			errno = EINVAL;
+			return -1;
+		}
+		return partition->swapon;
+	}
+	return 0;
+}
+
+/* Return 1/0 for active/inactive swap; -1 means the checked inventory failed. */
+static int
+storage_hotplug_current_device_is_swapon(const char *device_name)
+{
+	disk_info_t *disks_info = NULL, *disk;
+	partition_info_t *partition;
+	int active = -1;
+
+	if (!device_name || !*device_name) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (read_disk_data_checked(&disks_info) != 0) {
+		if (errno <= 0)
+			errno = EIO;
+		return -1;
+	}
+	for (disk = disks_info; disk && active < 0; disk = disk->next) {
+		for (partition = disk->partitions; partition;
+		     partition = partition->next) {
+			if (!partition->device ||
+			    strcmp(partition->device, device_name) != 0)
+				continue;
+			if (partition->swapon != 0 && partition->swapon != 1) {
+				errno = EINVAL;
+				active = -2;
+				break;
+			}
+			active = partition->swapon;
+			break;
+		}
+	}
+	free_disk_data(disks_info);
+	if (active == -2)
+		return -1;
+	if (active < 0) {
+		errno = ENODEV;
+		return -1;
+	}
+	errno = 0;
+	return active;
+}
+
+static int
 storage_hotplug_restore_one_device(const char *device_name, void *context)
 {
 	struct storage_hotplug_restore_context *restore_context =
 		(struct storage_hotplug_restore_context *)context;
+	int status, was_active_swap, swap_is_active = 0, add_errno;
 
 	if (!device_name || !*device_name || !restore_context) {
 		errno = EINVAL;
 		return -1;
 	}
-
+	errno = 0;
 #if defined (USE_MMC_SUPPORT)
 	if (restore_context->is_mmc) {
 		char *argv[] = { "mdev_mmc", (char *)device_name, "add", NULL };
-
-		return mdev_mmc_main(3, argv);
-	}
+		status = mdev_mmc_main(3, argv);
+	} else
 #endif
 #if defined (USE_BLK_DEV_SD)
-	if (!restore_context->is_mmc) {
+	{
 		char *argv[] = { "mdev_sd", (char *)device_name, "add", NULL };
-
-		return mdev_sd_main(3, argv);
+		status = mdev_sd_main(3, argv);
+	}
+#else
+	{
+		errno = ENODEV;
+		return -1;
 	}
 #endif
-	errno = ENODEV;
-	return -1;
+	if (status == 0) {
+		errno = 0;
+		return 0;
+	}
+	add_errno = errno;
+	was_active_swap = storage_hotplug_snapshot_device_was_swap(
+		restore_context->snapshot_disk, device_name);
+	if (was_active_swap < 0)
+		return -1;
+	if (was_active_swap) {
+		swap_is_active = storage_hotplug_current_device_is_swapon(device_name);
+		if (swap_is_active < 0)
+			return -1;
+	}
+	errno = add_errno;
+	return storage_hotplug_restore_add_status(status, was_active_swap,
+						  swap_is_active);
 }
 
 static int
@@ -265,6 +350,7 @@ storage_hotplug_restore_inventory_disk(disk_info_t *disk,
 	}
 
 	context.is_mmc = (disk->port_root == MMC_VIRT_PORT_ID);
+	context.snapshot_disk = snapshot_disk;
 	status = storage_hotplug_restore_disk_devices(
 		disk->device, partition_devices, partition_count,
 		whole_device_active, storage_hotplug_restore_one_device, &context);

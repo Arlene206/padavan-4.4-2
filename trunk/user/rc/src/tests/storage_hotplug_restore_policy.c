@@ -66,6 +66,37 @@ test_partition_activity_requires_mount_or_swap_snapshot(void)
 }
 
 static void
+test_swap_add_nonzero_is_success_only_when_fresh_inventory_confirms_active(void)
+{
+	/* automount.sh exits 1 by design for swap, including successful swapon. */
+	errno = EBUSY;
+	assert(storage_hotplug_restore_add_status(1, 1, 1) == 0);
+	assert(errno == 0);
+	/* A failed swapon must remain a restore failure. */
+	errno = EBUSY;
+	assert(storage_hotplug_restore_add_status(1, 1, 0) == -1);
+	assert(errno == EBUSY);
+	/* Filesystem ADD failures are not hidden by unrelated swap state. */
+	errno = 0;
+	assert(storage_hotplug_restore_add_status(1, 0, 1) == -1);
+	assert(errno == EIO);
+	/* Successful mdev operations remain successful for either device type. */
+	errno = EBUSY;
+	assert(storage_hotplug_restore_add_status(0, 0, 0) == 0);
+	assert(errno == 0);
+}
+
+static void
+test_swap_add_status_rejects_non_boolean_inventory(void)
+{
+	errno = 0;
+	assert(storage_hotplug_restore_add_status(1, -1, 1) == -1);
+	assert(errno == EINVAL);
+	assert(storage_hotplug_restore_add_status(1, 1, 2) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_partitioned_disk_restores_each_partition_only(void)
 {
 	const char *partitions[] = { "sda1", "sda2" };
@@ -137,6 +168,8 @@ main(void)
 	test_unpartitioned_disk_uses_whole_device_node();
 	test_previously_inactive_disk_is_not_mounted_on_abort();
 	test_partition_activity_requires_mount_or_swap_snapshot();
+	test_swap_add_nonzero_is_success_only_when_fresh_inventory_confirms_active();
+	test_swap_add_status_rejects_non_boolean_inventory();
 	test_partitioned_disk_restores_each_partition_only();
 	test_all_partitions_are_attempted_and_first_error_is_preserved();
 	test_invalid_partition_is_rejected_without_skipping_later_devices();

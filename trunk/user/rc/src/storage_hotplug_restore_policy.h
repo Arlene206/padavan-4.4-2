@@ -20,6 +20,29 @@ storage_hotplug_partition_was_active(const char *mount_point, int swapon)
 }
 
 /*
+ * automount.sh deliberately returns nonzero for swap devices even when
+ * swapon succeeded. Accept that mdev result only after a fresh inventory
+ * confirms that a device marked as swap before eject is active again.
+ */
+static inline int
+storage_hotplug_restore_add_status(int add_status, int was_active_swap,
+				   int swap_is_active)
+{
+	if ((was_active_swap != 0 && was_active_swap != 1) ||
+	    (swap_is_active != 0 && swap_is_active != 1)) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (add_status == 0 || (was_active_swap && swap_is_active)) {
+		errno = 0;
+		return 0;
+	}
+	if (errno <= 0)
+		errno = EIO;
+	return -1;
+}
+
+/*
  * Reuse the normal mdev ADD path after a firmware-update abort. Child
  * partitions are restored only when their pre-eject snapshot was active.
  * The whole-device node is used only when it itself was active.

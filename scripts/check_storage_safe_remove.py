@@ -3886,6 +3886,11 @@ restore_inventory_disk = body(hotplug_stor, "storage_hotplug_restore_inventory_d
 restore_inventory = body(hotplug_stor, "restore_storage_devices_after_firmware_update_abort(")
 restore_wrapper = body(rc, "firmware_update_restore_storage_devices(void *storage_snapshot)")
 flash_update = body(rc, "flash_firmware(void)")
+require("storage_hotplug_restore_add_status(" in restore_one_device and
+        "storage_hotplug_snapshot_device_was_swap(" in restore_one_device and
+        "storage_hotplug_current_device_is_swapon(" in restore_one_device and
+        "read_disk_data_checked(&disks_info)" in body(hotplug_stor, "storage_hotplug_current_device_is_swapon("),
+        "expected nonzero swap ADD status must be accepted only after fresh inventory confirms swapon")
 require("storage_hotplug_restore_disk_devices(" in restore_inventory_disk and
         "disk->partitions" in restore_inventory_disk and
         "snapshot_disks" in restore_inventory_disk and
@@ -3928,6 +3933,8 @@ for token in (
     "test_unpartitioned_disk_uses_whole_device_node",
     "test_previously_inactive_disk_is_not_mounted_on_abort",
     "test_partition_activity_requires_mount_or_swap_snapshot",
+    "test_swap_add_nonzero_is_success_only_when_fresh_inventory_confirms_active",
+    "test_swap_add_status_rejects_non_boolean_inventory",
     "test_partitioned_disk_restores_each_partition_only",
     "test_all_partitions_are_attempted_and_first_error_is_preserved",
     "test_invalid_partition_is_rejected_without_skipping_later_devices",
