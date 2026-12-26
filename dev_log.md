@@ -1,3 +1,9 @@
+## 2026-12-26 — Update PID 1 boot checker for errno-preserving system helpers
+
+- Exact-SHA run `52004202598` ("PID 1 mdev hotplug configuration security regression") passed all eight compiled policy tests, then failed in `scripts/check_dev_init_boot.py:821` because it still required the old inline `int copyscripts_status = system(...)` declaration. The production implementation now declares a status/errno pair, captures errno immediately, normalizes the result, and only then logs and aggregates it.
+- Updated the dedicated boot checker to enforce the new CA preparation sequence and to cover the early `dev_init.sh` and emergency MTD reboot helper errno snapshots/normalization. Existing readiness gates remain unchanged. No production behavior changed in this checker-only commit.
+- The mdev security workflow directly runs `check_dev_init_boot.py`; its next exact-SHA run will revalidate the updated source contract. The eight policy test PASS results are from SHA `df725241ef97cd2b3529ac53546b7a0a678191da`, whose overall workflow still had this checker failure. No local build or device test is claimed.
+
 ## 2026-12-26 — Align AdGuardHome boot contract with errno-aware fail-closed aggregation
 
 - Exact-SHA run `52003920837` ("AdGuardHome config security regression") passed shell syntax, config permission/publication, lifecycle lock, DNS rollback, process identity and launcher tests, then failed its final source contract because `check_adguardhome_config.py` still expected the retired `rc_first_service_start_status()` call and a declaration containing only one status variable.

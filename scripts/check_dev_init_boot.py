@@ -818,8 +818,70 @@ assert "smp_affinity_policy.h" in workflow and "smp_affinity_policy.c" in workfl
 assert "Compile and run SMP affinity status regression" in workflow
 assert 'trunk/user/rc/src/smp.c' in workflow
 
-assert 'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in router
+copyscripts_call = 'copyscripts_status = system("/usr/bin/copyscripts.sh");'
+copyscripts_call_at = router.index(copyscripts_call)
+copyscripts_clear_at = router.rfind("errno = 0;", 0, copyscripts_call_at)
+copyscripts_capture_at = router.index("copyscripts_errno = errno;", copyscripts_call_at)
+copyscripts_normalize_at = router.index(
+    "copyscripts_status = rc_service_start_status_with_errno(",
+    copyscripts_capture_at,
+)
+copyscripts_log_at = router.index(
+    "startup script/CA trust-store preparation failed (status=%d, errno=%d)",
+    copyscripts_normalize_at,
+)
+copyscripts_merge_at = router.index(
+    "rc_first_service_start_status(",
+    copyscripts_log_at,
+)
+assert "int copyscripts_status, copyscripts_errno;" in router
+assert (
+    copyscripts_clear_at < copyscripts_call_at < copyscripts_capture_at
+    < copyscripts_normalize_at < copyscripts_log_at < copyscripts_merge_at
+)
+assert "copyscripts_status, copyscripts_errno);" in router[copyscripts_log_at:]
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
+
+# PID 1's own device/filesystem initialization and emergency MTD reboot helper
+# must not leak a raw system() -1 when the shell cannot be launched or waited.
+assert '#include "service_start_status.h"' in init
+pid1_main_loop = c_function(init, "init_main_loop(void)")
+dev_init_call = 'dev_init_status = system("dev_init.sh");'
+dev_init_alt_call = 'dev_init_status = system("dev_init.sh -l");'
+dev_init_call_at = pid1_main_loop.index(dev_init_call)
+dev_init_alt_at = pid1_main_loop.index(dev_init_alt_call)
+dev_init_clear_at = pid1_main_loop.rfind("errno = 0;", 0, dev_init_call_at)
+dev_init_capture_at = pid1_main_loop.index("dev_init_errno = errno;", dev_init_alt_at)
+dev_init_normalize_at = pid1_main_loop.index(
+    "dev_init_status = rc_service_start_status_with_errno(",
+    dev_init_capture_at,
+)
+dev_init_log_at = pid1_main_loop.index(
+    "required device/filesystem initialization failed (status=%d, errno=%d)",
+    dev_init_normalize_at,
+)
+assert (
+    dev_init_clear_at < dev_init_call_at < dev_init_alt_at
+    < dev_init_capture_at < dev_init_normalize_at < dev_init_log_at
+)
+assert "dev_init_status, dev_init_errno);" in pid1_main_loop[dev_init_log_at:]
+assert "dev_init_status == 0" in pid1_main_loop
+
+fatal_handler = c_function(init, "handle_sig_fatal(int sig)")
+mtd_call = 'mtd_unlock_status = system("/bin/mtd_write -r unlock mtd1");'
+mtd_call_at = fatal_handler.index(mtd_call)
+mtd_clear_at = fatal_handler.rfind("errno = 0;", 0, mtd_call_at)
+mtd_capture_at = fatal_handler.index("mtd_unlock_errno = errno;", mtd_call_at)
+mtd_normalize_at = fatal_handler.index(
+    "mtd_unlock_status = rc_service_start_status_with_errno(",
+    mtd_capture_at,
+)
+mtd_log_at = fatal_handler.index(
+    "MTD unlock/reboot helper failed (status=%d, errno=%d)",
+    mtd_normalize_at,
+)
+assert mtd_clear_at < mtd_call_at < mtd_capture_at < mtd_normalize_at < mtd_log_at
+assert "mtd_unlock_status, mtd_unlock_errno);" in fatal_handler[mtd_log_at:]
 assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
 led_notify_dispatch = router_compact.index(
