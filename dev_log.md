@@ -1,3 +1,9 @@
+## 2026-12-26 — Follow WAN startup refactor in IPv6 source contract
+
+- IPv6 service-type run #51982007658 on `bae39b3f0b15dd435a0d6094bb33bd33f9e80c3a` passed all six GNU89 ASan/UBSan policy binaries, then failed only because `scripts/check_ipv6_service_type_status.py` still extracted the IPoE IPv6 block from `start_wan(void)`. The static IPoE implementation now lives in `start_wan_internal(int *remote_service_status_out)`; the public `start_wan()` wrapper only delegates, so the old source-check anchor was stale.
+- Updated the checker to inspect the implementation body, preserving the existing service-type error/cleanup ordering assertions. No product source changed in this correction.
+- The WAN startup implementation boundary and duplicate-tail syntax issue were separately repaired in parent `e5b5734bc80447867a95b99f202a85b397d7cd94`; rerun the IPv6 service-type and WAN-route checks on this exact new head.
+
 ## 2026-12-26 — Repair WAN startup helper boundary before CI acceptance
 
 - Diff review of `bae39b3f0b15dd435a0d6094bb33bd33f9e80c3a` caught a source-edit boundary error: the new `start_wan_internal()` wrapper split had left a duplicate fragment of the PPPoE passthrough tail after the public wrapper and omitted the abort-status adapter definition. The existing complete passthrough block remained in the internal body, but the trailing fragment made the translation unit invalid.

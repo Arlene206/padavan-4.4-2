@@ -712,7 +712,7 @@ man_native = man_launch.index("else if (ipv6_is_sit == 0)", man_cleanup)
 man_ppp_selector = man_launch.index("is_wan_ipv6_if_ppp_status(&ipv6_is_ppp)", man_native)
 assert man_type < man_error < man_disabled < man_cleanup < man_native < man_ppp_selector
 
-ipoe_start = function_body(net_wan, "start_wan(void)")
+ipoe_start = function_body(net_wan, "start_wan_internal(int *remote_service_status_out)")
 ipoe_type = ipoe_start.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
 ipoe_error = ipoe_start.index("if (ipv6_type_status != 0)", ipoe_type)
 ipoe_cleanup_gate = ipoe_start.index("else if (ipv6_is_sit != 1)", ipoe_error)
