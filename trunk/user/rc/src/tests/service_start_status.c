@@ -88,6 +88,20 @@ test_boot_start_errno_aggregation_preserves_errno_and_first_failure(void)
 }
 
 static void
+test_service_lifecycle_restore_errno_survives_diagnostics(void)
+{
+	int saved_errno = rc_service_start_failure_errno(-1, ENOENT);
+
+	assert(saved_errno == ENOENT);
+	errno = EBADF; /* Stand in for a logger or rollback helper. */
+	rc_service_lifecycle_restore_errno(saved_errno);
+	assert(errno == ENOENT);
+
+	rc_service_lifecycle_restore_errno(0);
+	assert(errno == EIO);
+}
+
+static void
 test_service_enable_mode_preserves_previous_state_on_read_error(void)
 {
 	const int errors[] = { -1, EACCES, EIO, ETIMEDOUT, ENOMEM };
@@ -851,6 +865,7 @@ main(void)
 {
 	test_service_stop_errno_is_scoped_to_each_operation();
 	test_service_start_failure_errno_is_captured_before_diagnostics();
+	test_service_lifecycle_restore_errno_survives_diagnostics();
 	test_boot_start_errno_aggregation_preserves_errno_and_first_failure();
 	test_service_enable_mode_preserves_previous_state_on_read_error();
 	test_optional_daemon_start_preflight_is_idempotent_and_fail_closed();

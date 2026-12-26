@@ -3218,10 +3218,19 @@ int restart_aliddns(void){
 static int
 services_stop_frps(void)
 {
-	int status = eval("/usr/bin/frp.sh", "stop-server");
+	int status, operation_errno, failure_errno;
 
-	if (status != 0)
-		logmessage(LOGNAME, "FRPS containment stop failed: %d", status);
+	errno = 0;
+	status = eval("/usr/bin/frp.sh", "stop-server");
+	operation_errno = errno;
+	if (status != 0) {
+		failure_errno = rc_service_stop_failure_errno(status, operation_errno);
+		errno = failure_errno;
+		logmessage(LOGNAME,
+			   "FRPS containment stop failed (status=%d, errno=%d)",
+			   status, failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
+	}
 	return status;
 }
 
@@ -3229,7 +3238,7 @@ static int
 services_frps_start_authorization_status(void)
 {
 	int frps_enabled = 0;
-	int status, stop_status;
+	int status, stop_status, stop_errno;
 
 	status = service_enabled_mode_status("FRP server", "frps_enable",
 					     &frps_enabled);
@@ -3243,39 +3252,69 @@ services_frps_start_authorization_status(void)
 	/* A failed selector read or revoked firewall authorization must not leave
 	 * a previously running wildcard-bound FRPS reachable. */
 	stop_status = services_stop_frps();
-	if (stop_status != 0)
+	stop_errno = errno;
+	if (stop_status != 0) {
+		errno = stop_errno;
 		logmessage(LOGNAME,
-			   "FRPS authorization failure could not be fully contained (status=%d)",
-			   stop_status);
+			   "FRPS authorization failure could not be fully contained (status=%d, errno=%d)",
+			   stop_status, stop_errno);
+		rc_service_lifecycle_restore_errno(stop_errno);
+	}
 	errno = status;
 	return status;
 }
 
 int stop_frp(void){
-	int status = eval("/usr/bin/frp.sh","stop");
+	int status, operation_errno, failure_errno;
 
-	if (status != 0)
-		logmessage(LOGNAME, "FRP stop failed: %d", status);
+	errno = 0;
+	status = eval("/usr/bin/frp.sh","stop");
+	operation_errno = errno;
+	if (status != 0) {
+		failure_errno = rc_service_stop_failure_errno(status, operation_errno);
+		errno = failure_errno;
+		logmessage(LOGNAME, "FRP stop failed (status=%d, errno=%d)",
+			   status, failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
+	}
 	return status;
 }
 
 int start_frp(void){
-	int status = services_frps_start_authorization_status();
+	int status, failure_errno;
 
-	if (status == 0)
+	errno = 0;
+	status = services_frps_start_authorization_status();
+	if (status == 0) {
+		errno = 0;
 		status = eval("/usr/bin/frp.sh","start");
-	if (status != 0)
-		logmessage(LOGNAME, "FRP start failed: %d", status);
+	}
+	if (status != 0) {
+		failure_errno = rc_service_start_failure_errno(status, errno);
+		errno = failure_errno;
+		logmessage(LOGNAME, "FRP start failed (status=%d, errno=%d)",
+			   status, failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
+	}
 	return status;
 }
 
 int restart_frp(void){
-	int status = services_frps_start_authorization_status();
+	int status, failure_errno;
 
-	if (status == 0)
+	errno = 0;
+	status = services_frps_start_authorization_status();
+	if (status == 0) {
+		errno = 0;
 		status = eval("/usr/bin/frp.sh","restart");
-	if (status != 0)
-		logmessage(LOGNAME, "FRP restart failed: %d", status);
+	}
+	if (status != 0) {
+		failure_errno = rc_service_start_failure_errno(status, errno);
+		errno = failure_errno;
+		logmessage(LOGNAME, "FRP restart failed (status=%d, errno=%d)",
+			   status, failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
+	}
 	return status;
 }
 #endif

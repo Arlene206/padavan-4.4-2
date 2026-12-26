@@ -3804,6 +3804,73 @@ service_status_header = (root / "trunk/user/rc/src/service_start_status.h").read
 service_status_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_text()
 assert "rc_service_start_failure_errno" in service_status_header
 assert "test_service_start_failure_errno_is_captured_before_diagnostics" in service_status_test
+assert "test_service_lifecycle_restore_errno_survives_diagnostics" in service_status_test
+
+# FRP start status is consumed by firmware-update recovery through errno. The
+# launcher result and errno must be saved before logging, and errno restored
+# before returning to that caller. Stop-side errors receive the same treatment.
+frps_containment_stop = c_function_body(services_source, "services_stop_frps(void)")
+frp_stop = c_function_body(services_source, "stop_frp(void)")
+frp_start = c_function_body(services_source, "start_frp(void)")
+frp_restart = c_function_body(services_source, "restart_frp(void)")
+frps_authorization = c_function_body(
+    services_source, "services_frps_start_authorization_status(void)"
+)
+
+for body, call, failure_helper, logger in (
+    (frps_containment_stop, 'status = eval("/usr/bin/frp.sh", "stop-server");',
+     "rc_service_stop_failure_errno(status, operation_errno)",
+     '"FRPS containment stop failed (status=%d, errno=%d)"'),
+    (frp_stop, 'status = eval("/usr/bin/frp.sh","stop");',
+     "rc_service_stop_failure_errno(status, operation_errno)",
+     '"FRP stop failed (status=%d, errno=%d)"'),
+):
+    call_at = body.index(call)
+    clear_at = body.rfind("errno = 0;", 0, call_at)
+    capture_at = body.index("operation_errno = errno;", call_at)
+    normalize_at = body.index("failure_errno = " + failure_helper + ";", capture_at)
+    restore_for_log_at = body.index("errno = failure_errno;", normalize_at)
+    log_at = body.index(logger, restore_for_log_at)
+    restore_after_log_at = body.index(
+        "rc_service_lifecycle_restore_errno(failure_errno);", log_at
+    )
+    assert 0 <= clear_at < call_at < capture_at < normalize_at
+    assert normalize_at < restore_for_log_at < log_at < restore_after_log_at
+    assert "status, failure_errno);" in body[log_at:restore_after_log_at]
+
+for body, operation, call, logger in (
+    (frp_start, "start", 'status = eval("/usr/bin/frp.sh","start");',
+     '"FRP start failed (status=%d, errno=%d)"'),
+    (frp_restart, "restart", 'status = eval("/usr/bin/frp.sh","restart");',
+     '"FRP restart failed (status=%d, errno=%d)"'),
+):
+    call_at = body.index(call)
+    gate_at = body.index("status = services_frps_start_authorization_status();")
+    clear_at = body.index("errno = 0;", gate_at)
+    launch_clear_at = body.index("errno = 0;", call_at - 40)
+    normalize_at = body.index(
+        "failure_errno = rc_service_start_failure_errno(status, errno);", call_at
+    )
+    restore_for_log_at = body.index("errno = failure_errno;", normalize_at)
+    log_at = body.index(logger, restore_for_log_at)
+    restore_after_log_at = body.index(
+        "rc_service_lifecycle_restore_errno(failure_errno);", log_at
+    )
+    assert gate_at < clear_at < call_at
+    assert launch_clear_at < call_at < normalize_at
+    assert normalize_at < restore_for_log_at < log_at < restore_after_log_at
+    assert "status, failure_errno);" in body[log_at:restore_after_log_at]
+
+stop_call_at = frps_authorization.index("stop_status = services_stop_frps();")
+stop_errno_at = frps_authorization.index("stop_errno = errno;", stop_call_at)
+stop_log_at = frps_authorization.index(
+    '"FRPS authorization failure could not be fully contained (status=%d, errno=%d)"',
+    stop_errno_at,
+)
+auth_restore_at = frps_authorization.index("errno = status;", stop_log_at)
+assert stop_call_at < stop_errno_at < stop_log_at < auth_restore_at
+assert "stop_status, stop_errno);" in frps_authorization[stop_log_at:auth_restore_at]
+
 
 telnetd_start = c_function_body(services_source, "start_telnetd_unlocked(void)")
 telnetd_impl = (root / "trunk/user/busybox/busybox-1.24.x/networking/telnetd.c").read_text()
