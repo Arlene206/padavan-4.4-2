@@ -6,7 +6,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RC_COMMON = ROOT / "trunk/user/rc/src/common_ex.c"
 RC_STORAGE = ROOT / "trunk/user/rc/src/services_stor.c"
-RC_SERVICES = ROOT / "trunk/user/rc/src/services.c"
 REVOKE_POLICY = ROOT / "trunk/user/rc/src/storage_optware_revoke_policy.h"
 REVOKE_TEST = ROOT / "trunk/user/rc/src/tests/storage_optware_revoke_policy.c"
 REVOKE_CALLER = ROOT / "trunk/user/optware/opt-revoke.sh"
@@ -1038,6 +1037,9 @@ require("storage_optware_start_result_read()" in revoke_retry and
         "storage_optware_revoke_timed_out(" in revoke_retry and
         "services_protected_listener_start_status(" in revoke_retry,
         "runtime revoke must serialize startup, enforce a deadline and recheck authorization")
+require("storage_optware_revoke_retry_allowed(" in revoke_retry and
+        "storage_optware_revoke_start_allowed(" in revoke_retry,
+        "removable Optware revoke retries must use the bounded authorization and attempt policy")
 require('nvram_set_int_temp("usb_opt_start",1)' in "".join(c_function_body(rc_storage, "static int storage_optware_revoke_publish_restart(void)").split()),
         "reauthorization must restore the pending removable Optware start marker")
 require("optware_lifecycle_lock_try_acquire" in revoke_caller and

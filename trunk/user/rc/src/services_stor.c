@@ -123,6 +123,8 @@ spindown_hdd(char *sd_dev)
 static int storage_optware_result_fd = -1;
 static int storage_optware_start_ack_pending;
 
+static int storage_optware_start_result_read(void);
+
 
 static int storage_optware_started;
 static int storage_optware_revoke_pending;
@@ -400,14 +402,17 @@ static void storage_optware_revoke_retry(void)
   if(start_result==STORAGE_OPTWARE_START_CHILD_SUCCESS)
    storage_optware_start_ack_pending=1;
  }
- if(storage_optware_revoke_attempts>=STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS) return;
+ if(!storage_optware_revoke_retry_allowed(auth_status,storage_optware_revoke_attempts)) return;
  now=uptime();
  if(storage_optware_revoke_retry_at>now) {
   delay=(unsigned int)(storage_optware_revoke_retry_at-now);
   init_schedule_alarm_earliest(delay);
   return;
  }
- (void)storage_optware_revoke_start_worker();
+ if(storage_optware_revoke_start_allowed(auth_status,
+       storage_optware_revoke_pid>0,storage_optware_revoke_complete,
+       storage_optware_revoke_attempts,now,storage_optware_revoke_retry_at))
+  (void)storage_optware_revoke_start_worker();
 }
 
 
