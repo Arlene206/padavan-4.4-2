@@ -51,7 +51,7 @@ for service, config, process, stop, start in (
         "optional_daemon_stop_failure_errno(stop_status,stop_errno,process_state,scan_error)",
         gate,
     )
-    launch = compact.index(f"return{start}();", blocked_error)
+    launch = compact.index(f"return{start};", blocked_error)
     assert config_read < config_error < stop_call < stop_errno < inventory < scan_error < gate < release < blocked_error < launch
     assert "process_inventory_presence_errno(" not in compact
     assert "completeprocessinventoryconfirmsabsence" in compact
