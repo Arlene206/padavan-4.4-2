@@ -1,3 +1,8 @@
+## 2026-12-26 — Correct process-inventory diagnostic labels
+
+- The syslogd, klogd, telnetd and SSH startup probes convert process inventory scan failures into a stable errno (using `EIO` when no concrete errno is available), then pass that normalized errno to the logger. Their messages incorrectly called the value `scan_error`, even though it was no longer the raw scan result.
+- Renamed those four placeholders to `errno=%d` and strengthened both process-lifecycle and SSH source checkers to verify the corresponding normalized errno argument.
+- No launch, retry, rollback or startup policy changed. Exact-SHA Actions remain the validation gate; no local firmware build or physical-router run is claimed.
 ## 2026-12-26 — Label readiness errno accurately for rstats and LLTD
 
 - The rstats and LLTD readiness-probe failure messages passed the saved errno value but labeled it `status=%d`. This could mislead diagnosis because the wait status and the positive errno are distinct.

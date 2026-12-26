@@ -168,6 +168,8 @@ assert "sshd_start_already_satisfied(sshd_mode, dropbear_state," in start
 assert "if (state == PROCESS_PRESENCE_RUNNING)" in start
 assert "stop_sshd_unlocked()" in start
 assert "state = sshd_process_presence(&scan_error);" in start
+assert 'logmessage(LOGNAME, "cannot verify SSH startup (errno=%d)",' in start
+assert "start_errno);" in start[start.index("cannot verify SSH startup"): ]
 assert 'start_status = eval("/usr/bin/sshd.sh", "start", "-s");' in start
 assert 'start_status = eval("/usr/bin/sshd.sh", "start");' in start
 assert "if (start_status != 0)" in start

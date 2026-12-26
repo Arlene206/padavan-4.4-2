@@ -1674,6 +1674,10 @@ assert "if (remote_config_status != 0)" in syslogd_start
 assert "log_ipaddr[0] = '\\0';" in syslogd_start
 assert "return remote_config_status;" not in syslogd_start
 assert "process_presence_start_retryable_unknown(process_state, start_errno)" in syslogd_start
+assert 'logmessage(LOGNAME, "cannot verify syslogd startup (errno=%d)",' in syslogd_start
+assert "start_errno);" in syslogd_start[syslogd_start.index("cannot verify syslogd startup"): ]
+assert 'logmessage(LOGNAME, "cannot verify klogd startup (errno=%d)",' in klogd_start
+assert "start_errno);" in klogd_start[klogd_start.index("cannot verify klogd startup"): ]
 syslogd_launch_call = "start_status = _eval(syslogd_argv, NULL, 0, NULL);"
 syslogd_launch_at = syslogd_start.index(syslogd_launch_call)
 syslogd_errno_at = syslogd_start.index(
@@ -3856,6 +3860,8 @@ assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in telnetd_start
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in telnetd_start
 assert 'optional_daemon_presence("telnetd", &scan_error)' in telnetd_start
 assert "process_presence_start_retryable_unknown(process_state, failure_errno)" in telnetd_start
+assert 'logmessage(LOGNAME, "cannot verify telnetd startup (errno=%d)",' in telnetd_start
+assert "failure_errno);" in telnetd_start[telnetd_start.index("cannot verify telnetd startup"): ]
 assert "failure_errno = scan_error > 0 ? scan_error : EIO;" in telnetd_start
 assert "errno = ETIMEDOUT;" in telnetd_start
 telnetd_launch = telnetd_start.index('start_status = eval("telnetd");')

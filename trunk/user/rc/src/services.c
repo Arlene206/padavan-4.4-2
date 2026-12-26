@@ -570,7 +570,7 @@ start_syslogd_unlocked(void)
 			start_errno = scan_error > 0 ? scan_error : EIO;
 			if (!process_presence_start_retryable_unknown(process_state, start_errno)) {
 				errno = start_errno;
-				logmessage(LOGNAME, "cannot verify syslogd startup (scan_error=%d)",
+				logmessage(LOGNAME, "cannot verify syslogd startup (errno=%d)",
 					   start_errno);
 				return optional_daemon_rollback_failed_start("syslogd", -1, start_errno);
 			}
@@ -635,7 +635,7 @@ start_klogd_unlocked(void)
 			start_errno = scan_error > 0 ? scan_error : EIO;
 			if (!process_presence_start_retryable_unknown(process_state, start_errno)) {
 				errno = start_errno;
-				logmessage(LOGNAME, "cannot verify klogd startup (scan_error=%d)",
+				logmessage(LOGNAME, "cannot verify klogd startup (errno=%d)",
 					   start_errno);
 				if (already_running)
 					return start_errno;
@@ -1634,7 +1634,7 @@ start_telnetd_unlocked(void)
 			failure_errno = scan_error > 0 ? scan_error : EIO;
 			if (!process_presence_start_retryable_unknown(process_state, failure_errno)) {
 				errno = failure_errno;
-				logmessage(LOGNAME, "cannot verify telnetd startup (scan_error=%d)",
+				logmessage(LOGNAME, "cannot verify telnetd startup (errno=%d)",
 					   failure_errno);
 				errno = failure_errno;
 				return telnetd_start_failure_recover(-1, failure_errno, "process inventory");
@@ -2055,7 +2055,7 @@ start_sshd_with_mode(int sshd_mode)
 		if (state == PROCESS_PRESENCE_UNKNOWN) {
 			start_errno = scan_error > 0 ? scan_error : EIO;
 			if (!process_presence_start_retryable_unknown(state, start_errno)) {
-				logmessage(LOGNAME, "cannot verify SSH startup (scan_error=%d)",
+				logmessage(LOGNAME, "cannot verify SSH startup (errno=%d)",
 					   start_errno);
 				rc_service_lifecycle_restore_errno(start_errno);
 				return sshd_start_failure_recover(-1, "process inventory", NULL, NULL);
