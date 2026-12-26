@@ -1,3 +1,9 @@
+## 2026-12-26 — Make WAN readiness-wrapper contract insensitive to C signature whitespace
+
+- The indentation-repaired WAN route run #51986847645 on `7137f60d4ba18f6b280a2c1ad47fc181c3e3bedd` executed the full job and passed 69 preceding compiled/source steps; its final embedded contract failed because it searched for the contiguous signature `int start_wan_with_remote_service_status(...)`, while the C file styles return type and function name on separate lines (`int` then `start_wan_with_remote_service_status`).
+- Replaced that formatting-sensitive substring assertion with the existing brace-aware function-body extraction and verified the wrapper rejects a NULL output pointer and delegates to `start_wan_internal(remote_service_status_out)`. No production code changed.
+- Parent `main`: 5c2b796ebf5ee47026a17ad2250a267b788b9686. A new exact-head WAN route run will validate this checker correction; run #51986847645 remains a checker-contract FAIL.
+
 ## 2026-12-26 — Align reconnect lifecycle contract with separate remote readiness
 
 - Process lifecycle run #51986356329 on `6355cc115f8d87d64812dd2b67ef5591859d93fe` passed the WAN-auth implementation-body contract after the preceding checker correction, then failed in the following reconnect contract: it still required `status = start_wan()` and the obsolete one-argument `merge_l2tp_server_start_status(status)`.

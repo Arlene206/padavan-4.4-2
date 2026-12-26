@@ -1919,7 +1919,11 @@ jobs:
           assert "remote_service_status_ready = 1;" in wan_start_internal
           wan_start_internal_compact = "".join(wan_start_internal.split())
           assert "remote_service_status_ready?remote_service_status:wan_start_status" in wan_start_internal_compact
-          assert "int start_wan_with_remote_service_status(int *remote_service_status_out)" in wan
+          wan_remote_status_wrapper = body(
+    wan, "start_wan_with_remote_service_status(int *remote_service_status_out)"
+)
+assert "if (!remote_service_status_out)" in wan_remote_status_wrapper
+assert "return start_wan_internal(remote_service_status_out);" in wan_remote_status_wrapper
           init_router = body(rc_source, "init_router(void)")
           init_router_compact = "".join(init_router.split())
           assert "wan_start_status=start_wan_with_remote_service_status(&wan_remote_service_status);" in init_router_compact
