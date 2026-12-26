@@ -1,3 +1,11 @@
+## 2026-12-26 17:06 CST (UTC+8) — Repair storage eject source-checker Python syntax
+
+- Exact main SHA 91c43c344e04b898775b3ce7dd8af65e71d613dc USB storage push run 51924821645 completed all 62 preceding storage steps, then failed when invoking python3 scripts/check_storage_safe_remove.py: Python reported SyntaxError at line 1096 because a Python source-contract assertion used C's && operator instead of and.
+- Corrected only that boolean conjunction; the two declaration assertions and their error message remain intact. A focused Python compile reproduction confirmed the old expression raises SyntaxError and the corrected expression compiles. The complete checker and workflow remain to be validated by exact-head Actions because no local repository checkout is available in this session.
+- Parent main: 91c43c344e04b898775b3ce7dd8af65e71d613dc; checker, handoff and log are published together in THIS COMMIT. Exact-head Actions are pending. This is a checker-only repair; no production source changes, local firmware build, or hardware test are claimed.
+
+---
+
 ## 2026-12-26 00:56 PST (UTC-8) — Restore storage wrapper contract after exact-head regression
 
 - Exact validation SHA `4759ce12582630b6e58e58c9bff7f4d30dd58f98` USB storage run `51924376853` failed only at the final whole-storage caller-graph source-contract step. The failing Python heredoc line 200 assigned `status_eject_all` to the new snapshot-aware implementation instead of the compatibility `safe_remove_all_stor_devices_with_status()` wrapper; the next assertion then correctly failed to find the wrapper's delegation call.

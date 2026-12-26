@@ -1093,7 +1093,7 @@ snapshot_unmount = eject.index("umount_stor_path(disks_info, 0, NULL, do_spindow
 snapshot_transfer = eject.index("if (snapshot_out && eject_status)")
 require(eject.index("storage_operation_lock_acquire(file_lock)") < eject.index("read_disk_data_checked(&disks_info)") < eject.index("stop_stor_apps()") < snapshot_unmount < eject.index("umount_all_storage()") < eject.index("count_stor_mountpoint()") < eject.index("storage_safe_remove_eject_completed(") < snapshot_transfer < eject.index("*snapshot_out = disks_info;") < eject.index("free_disk_data(disks_info);"),
         "snapshot must remain unchanged under the shared lock and transfer only after eject verification")
-require("safe_remove_all_stor_devices_with_snapshot" in rc_header &&
+require("safe_remove_all_stor_devices_with_snapshot" in rc_header and
         "struct disk_info_t **snapshot_out" in rc_header,
         "RC header must declare the snapshot-aware eject API")
 require("path_status = disks_info ? umount_stor_path(disks_info, 0, NULL, do_spindown) : 0" in eject,
