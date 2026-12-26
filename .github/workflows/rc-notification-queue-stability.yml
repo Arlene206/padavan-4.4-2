@@ -560,13 +560,29 @@ jobs:
           # Boot must start ttyd only after protected listeners are authorized;
           # otherwise contain an existing listener and retain the failure status.
           services_once = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
-          assert "int ttyd_start_status;" in services_once
+          assert "int ttyd_start_status, ttyd_start_errno;" in services_once
           assert "if (protected_listeners_boot_start_allowed)" in services_once
-          assert "ttyd_start_status = start_ttyd();" in services_once
-          assert "ttyd_start_status = stop_ttyd();" in services_once
+          ttyd_start_call = "ttyd_start_status = start_ttyd();"
+          ttyd_stop_call = "ttyd_start_status = stop_ttyd();"
+          ttyd_start_at = services_once.index(ttyd_start_call)
+          ttyd_start_clear = services_once.rfind("errno = 0;", 0, ttyd_start_at)
+          ttyd_start_capture = services_once.index("ttyd_start_errno = errno;", ttyd_start_at)
+          ttyd_stop_at = services_once.index(ttyd_stop_call, ttyd_start_capture)
+          ttyd_stop_clear = services_once.rfind("errno = 0;", 0, ttyd_stop_at)
+          ttyd_stop_capture = services_once.index("ttyd_start_errno = errno;", ttyd_stop_at)
+          assert ttyd_start_clear < ttyd_start_at < ttyd_start_capture
+          assert ttyd_stop_clear < ttyd_stop_at < ttyd_stop_capture
           assert "if (ttyd_start_status != 0)" in services_once
-          assert '"ttyd boot startup/containment failed (status=%d)"' in services_once
-          assert "rc_first_service_start_status(start_status, ttyd_start_status)" in services_once
+          assert '"ttyd boot startup/containment failed (status=%d, errno=%d)"' in services_once
+          ttyd_log = services_once.index('"ttyd boot startup/containment failed (status=%d, errno=%d)"')
+          ttyd_log_end = services_once.index(");", ttyd_log)
+          assert "ttyd_start_status, ttyd_start_errno" in services_once[ttyd_log:ttyd_log_end]
+          ttyd_merge = services_once.index(
+              "start_status = rc_service_start_status_with_errno("
+              "start_status, ttyd_start_status, ttyd_start_errno);",
+              ttyd_stop_capture,
+          )
+          assert ttyd_stop_capture < ttyd_log < ttyd_merge
           for name, launcher in (
               ("ttyd", 'eval("/usr/bin/ttyd.sh", "start")'),
                         ("ss_tunnel", 'eval("/usr/bin/ss-tunnel.sh","start")'),

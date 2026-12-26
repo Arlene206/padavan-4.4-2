@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve errno for ttyd boot startup and containment
+
+- The notification queue workflow caught a boot path where PID 1 captured `ttyd_start_errno` from both `start_ttyd()` and the firewall-rejected `stop_ttyd()`, and aggregated it with `rc_service_start_status_with_errno()`, but the failure diagnostic printed only status.
+- Updated the ttyd failure log to include saved errno. Replaced the workflow's retired single-status/first-status source check with assertions for the paired declaration, independent clear/capture on start and containment branches, both-value logging and errno-aware aggregation.
+- Exact-SHA Actions must verify the updated source contract. No local firmware build or router test is claimed.
+
 ## 2026-12-26 — Fix whitespace normalization in MiniUPnP source checker
 
 - The first MiniUPnP revalidation after the log improvement failed inside the checker itself: it removes all whitespace from the C source into `compact`, then searched that normalized string for a message literal that still contained spaces. The source log and saved errno arguments are correct.
