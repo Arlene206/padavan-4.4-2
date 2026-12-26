@@ -5,6 +5,16 @@
 
 #include "logger_start_policy.h"
 
+static void
+test_syslog_timezone_status_is_propagated(void)
+{
+	assert(rc_logger_syslog_config_status(0, 0) == 0);
+	assert(rc_logger_syslog_config_status(0, EACCES) == EACCES);
+	assert(rc_logger_syslog_config_status(ENODATA, 0) == ENODATA);
+	assert(rc_logger_syslog_config_status(ENODATA, EACCES) == ENODATA);
+	assert(rc_logger_syslog_config_status(-1, 0) == -1);
+}
+
 int
 main(void)
 {
@@ -12,6 +22,7 @@ main(void)
 	int port;
 	int defer_until_lan;
 
+	test_syslog_timezone_status_is_propagated();
 	assert(rc_logger_start_status(0, 0) == 0);
 	assert(rc_logger_start_status(17, 0) == 17);
 	assert(rc_logger_start_status(0, 23) == 23);

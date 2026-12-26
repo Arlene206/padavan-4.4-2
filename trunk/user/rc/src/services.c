@@ -475,6 +475,7 @@ start_syslogd_unlocked(void)
 		NULL
 	};
 	int start_status, attempt, scan_error, start_errno;
+	int timezone_status, syslog_config_status;
 	enum process_presence process_state;
 
 	start_status = optional_daemon_start_status("syslogd", "syslogd");
@@ -528,7 +529,10 @@ start_syslogd_unlocked(void)
 		syslogd_argv[9] = host_dst;
 	}
 
-	setenv_tz();
+	timezone_status = setenv_tz();
+	/* Keep local syslog available, but report failed timezone setup to PID 1. */
+	syslog_config_status = rc_logger_syslog_config_status(
+		remote_config_status, timezone_status);
 
 	/*
 	 * BusyBox syslogd daemonizes unless -n is supplied. _eval() waits for
@@ -556,7 +560,9 @@ start_syslogd_unlocked(void)
 					   "remote syslog destination unavailable; local logging remains active (status=%d)",
 					   remote_config_status);
 			}
-			return remote_config_status;
+			if (syslog_config_status != 0)
+				errno = syslog_config_status;
+			return syslog_config_status;
 		}
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
 			start_errno = scan_error > 0 ? scan_error : EIO;

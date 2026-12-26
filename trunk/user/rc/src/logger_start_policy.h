@@ -14,6 +14,13 @@ rc_logger_start_status(int syslog_status, int klog_status)
 	return syslog_status != 0 ? syslog_status : klog_status;
 }
 
+/* Preserve the first syslog configuration failure: remote NVRAM, then TZ. */
+static inline int
+rc_logger_syslog_config_status(int remote_config_status, int timezone_status)
+{
+	return remote_config_status != 0 ? remote_config_status : timezone_status;
+}
+
 /*
  * The optional logger-settling interval occurs between syslogd and klogd.
  * Keep that error in the same first-failure order without skipping klogd.

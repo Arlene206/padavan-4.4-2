@@ -1611,6 +1611,14 @@ assert 'nvram_transaction_get(&log_transaction, "log_ipaddr", &nvram_value)' in 
 assert 'nvram_transaction_get(&log_transaction, "log_port", &nvram_value)' in syslogd_start
 assert "rc_logger_nvram_address_status(" in syslogd_start
 assert "rc_logger_nvram_port_status(" in syslogd_start
+assert "test_syslog_timezone_status_is_propagated" in logger_test
+assert "timezone_status = setenv_tz();" in syslogd_start
+assert "syslog_config_status = rc_logger_syslog_config_status(" in syslogd_start
+assert "remote_config_status, timezone_status" in syslogd_start
+assert "return syslog_config_status;" in syslogd_start
+assert "return remote_config_status;" not in syslogd_start
+assert syslogd_start.index("timezone_status = setenv_tz();") < syslogd_start.index("_eval(syslogd_argv")
+assert syslogd_start.index("process_presence_start_postcondition") < syslogd_start.index("return syslog_config_status;")
 assert "nvram_transaction_end(&log_transaction);" in syslogd_start
 assert syslogd_start.index('"log_ipaddr"') < syslogd_start.index('"log_port"')
 assert syslogd_start.index("nvram_transaction_end(&log_transaction);") < syslogd_start.index("_eval(syslogd_argv")
