@@ -1,3 +1,8 @@
+## 2026-12-26 — Bring the LLTD lifecycle checker in line with PID-file stop postcondition
+
+- LLTD lock workflow run `51904650878` on source SHA `4b39e3f6c20f3ef80eb295d49de23dee63435238` failed only in `scripts/check_lltd_lifecycle_lock.py`: the existing checker still required `stop_lltd_unlocked()` to immediately `return kill_services_with_pidfiles(...)`. The GNU89 ASan/UBSan LLTD lock test passed. The same production-source contract had already been updated in `check_process_lifecycle_integration.py`, but the dedicated LLTD checker was a second independent stale assertion.
+- This commit updates the dedicated LLTD checker to require the targeted `br0` PID-file signal followed by a global `lld2d` inventory scan, `optional_daemon_stop_complete`, snapshot release and first-error mapping. It does not weaken or delete the PID-file identity requirement.
+- cdb8931 Process inventory run `51904710822` had been queued at the last poll; its corrected compact-source assertions require a follow-up exact-SHA result. Exact LLTD checker and process-lifecycle reruns for this commit are pending.
 ## 2026-12-26 — Align compact-source postcondition assertions
 
 - RStats policy run `51904389229` on `7b42581195750528578c03a0324e45d03eec9691` completed PASS: the GNU89/ASan/UBSan RStats test compiled and ran, and deferred dispatch/storage plus optional-daemon recovery checks passed. The process-lifecycle run `51904389201` executed its compile/runtime tests and all integration checks up to the RStats source contract, then failed only because the newly added checker searched a whitespace-compacted C function for the spaced token `return result;`; the actual compact token is `returnresult;`.

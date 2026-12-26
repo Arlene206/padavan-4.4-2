@@ -83,7 +83,13 @@ assert "if(pidfile_status<0)" in compact_stop
 assert "if((size_t)pidfile_status>=sizeof(pidfile_path))" in compact_stop
 assert "pidfiles[0]=pidfile_path;" in compact_stop
 assert "pidfiles[1]=NULL;" in compact_stop
-assert 'returnkill_services_with_pidfiles(NULL,pidfiles,"lld2d",0,2,1);' in compact_stop
+assert 'kill_services_with_pidfiles(NULL,pidfiles,"lld2d",0,2,1)' in compact_stop
+assert 'process_inventory_scan("lld2d",&snapshot)' in compact_stop
+assert "optional_daemon_stop_complete(command_status,process_state)" in compact_stop
+assert compact_stop.index('kill_services_with_pidfiles(NULL,pidfiles,"lld2d",0,2,1)') < compact_stop.index('process_inventory_scan("lld2d",&snapshot)') < compact_stop.index("optional_daemon_stop_complete(command_status,process_state)")
+assert "process_snapshot_release(&snapshot)" in compact_stop
+assert "optional_daemon_stop_failure_errno(" in compact_stop
+assert "returnresult;" in compact_stop
 assert "kill_services(" not in compact_stop
 restart = body(services, "restart_lltd_unlocked(void)")
 compact_restart = "".join(restart.split())
