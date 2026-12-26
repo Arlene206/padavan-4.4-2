@@ -129,6 +129,17 @@ test_primary_operation_errno_survives_cleanup_failure(void)
 	assert(dhcp6c_callback_primary_errno(EPERM, 0) == EPERM);
 }
 
+static void
+test_negative_status_errno_uses_operation_errno_or_eio(void)
+{
+	assert(dhcp6c_callback_negative_status_errno(-1, ENOSPC) == ENOSPC);
+	assert(dhcp6c_callback_negative_status_errno(-1, 0) == EIO);
+	assert(dhcp6c_callback_negative_status_errno(-7, EACCES) == EACCES);
+	/* Positive status and success use the status return, not errno. */
+	assert(dhcp6c_callback_negative_status_errno(EBUSY, ENOSPC) == 0);
+	assert(dhcp6c_callback_negative_status_errno(0, ENOSPC) == 0);
+}
+
 static int fake_unsetenv_calls;
 
 static int
@@ -775,6 +786,7 @@ int main(void)
 	test_strict_generation_parsing_and_interface_identity();
 	test_generation_overflow_and_format();
 	test_primary_operation_errno_survives_cleanup_failure();
+	test_negative_status_errno_uses_operation_errno_or_eio();
 	test_environment_cleanup_attempts_both_and_preserves_first_error();
 	test_environment_cleanup_success();
 	test_successful_start_with_environment_cleanup_failure_requires_stop();

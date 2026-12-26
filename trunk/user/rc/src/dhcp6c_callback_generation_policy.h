@@ -100,6 +100,15 @@ dhcp6c_callback_primary_errno(int operation_errno, int cleanup_errno)
 	return EIO;
 }
 
+/* Negative legacy statuses report their cause through errno. */
+static int
+dhcp6c_callback_negative_status_errno(int status, int operation_errno)
+{
+	if (status >= 0)
+		return 0;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 typedef int (*dhcp6c_callback_unsetenv_fn)(const char *name);
 /* A successful daemon launch followed by failed env cleanup is still live. */
 static int

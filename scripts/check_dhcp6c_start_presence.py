@@ -141,4 +141,72 @@ assert "dhcp6_client_started = 1" not in wan_body
 assert "int start_dhcp6c(char *wan_ifname, int *client_started);" in HEADER
 assert "int start_dhcp6c(char *wan_ifname);" not in HEADER
 
+
+# stop_dhcp6c() returns negative status for callback-session/daemon failures.
+# Its errno must survive both lock-failure logging and unlock/log cleanup.
+assert "static int\\ndhcp6c_callback_negative_status_errno(int status, int operation_errno)" in POLICY
+assert "return operation_errno > 0 ? operation_errno : EIO;" in POLICY
+assert "test_negative_status_errno_uses_operation_errno_or_eio" in TEST
+assert "test_negative_status_errno_uses_operation_errno_or_eio();" in TEST
+
+stop_body_compact = "".join(stop_body.split())
+lock_failure = stop_body_compact.index("if(session_fd<0){")
+lock_errno_capture = stop_body_compact.index(
+    "saved_errno=dhcp6c_callback_negative_status_errno(-1,errno);", lock_failure
+)
+lock_failure_log = stop_body_compact.index(
+    'logmessage("DHCPv6WANClient","cannotlockcallbacksessionbeforestop(errno=%d)",saved_errno);',
+    lock_errno_capture,
+)
+lock_errno_restore = stop_body_compact.index("errno=saved_errno;", lock_failure_log)
+lock_failure_return = stop_body_compact.index("return-1;", lock_errno_restore)
+assert lock_failure < lock_errno_capture < lock_failure_log < lock_errno_restore < lock_failure_return
+
+stop_kill = stop_body_compact.index("stop_status=kill_services(svcs,16,0);")
+stop_errno_capture = stop_body_compact.index(
+    "stop_errno=dhcp6c_callback_negative_status_errno(stop_status,errno);",
+    stop_kill,
+)
+stop_final_log = stop_body_compact.index(
+    'logmessage("DHCPv6WANClient","clientstoporcallback-lockreleaseincomplete(status=%d)",stop_status);',
+    stop_errno_capture,
+)
+stop_errno_restore = stop_body_compact.index(
+    "if(stop_status<0)errno=stop_errno;", stop_final_log
+)
+stop_return = stop_body_compact.index("returnstop_status;", stop_errno_restore)
+assert stop_kill < stop_errno_capture < stop_final_log < stop_errno_restore < stop_return
+
+# Both public WAN lifecycle callers add their own diagnostic; retain negative
+# stop errno across those logs as well.
+wan_up_compact = "".join(wan_body.split())
+up_stop = wan_up_compact.index("status=stop_dhcp6c();")
+up_failure = wan_up_compact.index("if(status!=0){", up_stop)
+up_errno = wan_up_compact.index(
+    "stop_errno=dhcp6c_callback_negative_status_errno(status,errno);", up_failure
+)
+up_log = wan_up_compact.index(
+    'logmessage("WANIPv6","failedtostoppreviousDHCPv6clienton%s(status=%d)",wan_ifname,status);',
+    up_errno,
+)
+up_restore = wan_up_compact.index("if(status<0)errno=stop_errno;", up_log)
+up_return = wan_up_compact.index("returnstatus;", up_restore)
+assert up_stop < up_failure < up_errno < up_log < up_restore < up_return
+
+wan_down_start = SOURCE.index("int wan6_down(", wan_start)
+wan_down_compact = "".join(SOURCE[wan_down_start:].split())
+down_stop = wan_down_compact.index("stop_status=stop_dhcp6c();")
+down_failure = wan_down_compact.index("if(stop_status!=0){", down_stop)
+down_errno = wan_down_compact.index(
+    "stop_errno=dhcp6c_callback_negative_status_errno(stop_status,errno);",
+    down_failure,
+)
+down_log = wan_down_compact.index(
+    'logmessage("WANIPv6","refusingIPv6teardownwhileDHCPv6client/callbackremainsactiveon%s(status=%d)",wan_ifname?wan_ifname:"(unknown)",stop_status);',
+    down_errno,
+)
+down_restore = wan_down_compact.index("if(stop_status<0)errno=stop_errno;", down_log)
+down_return = wan_down_compact.index("returnstop_status;", down_restore)
+assert down_stop < down_failure < down_errno < down_log < down_restore < down_return
+
 print("DHCPv6 start readiness and rollback contract: PASS")

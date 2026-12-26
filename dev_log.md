@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve DHCPv6 stop errno through callback locks and callers
+
+- `stop_dhcp6c()` now captures/normalizes errno when callback-session lock acquisition or daemon stop returns a negative status, before logging or callback-lock release can overwrite it. The negative stop errno is restored after final cleanup diagnostics.
+- `wan6_up()` and `wan6_down()` also preserve that negative errno across their own stop-failure logs. Positive status-return behavior is unchanged.
+- Added a GNU89 unit test for negative-status errno selection and extended `check_dhcp6c_start_presence.py` with production ordering assertions. The existing WAN DHCP callback workflow compiles/runs the C test and runs the checker.
+- No local test execution is claimed; exact-head Actions remain the verification gate. No target firmware or physical-router result is claimed.
+
 ## 2026-12-26 — Preserve native WAN IPv6 startup failure errno
 
 - `wan6_up()` could return a negative native-startup status after teardown/route rollback/logging had overwritten the original errno. It now snapshots the primary errno (falling back to `EIO`) immediately at `native_failed:` and restores it after the final diagnostic; positive status returns and stop-failure precedence are unchanged.

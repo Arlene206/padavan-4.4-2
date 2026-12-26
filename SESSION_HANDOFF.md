@@ -1,31 +1,31 @@
 ## 2026-12-26 — Autonomous development handoff
 
-- Repository: `Arlene206/padavan-4.4-2`; active development ref: `main`.
-- This atomic source/test/handoff commit is based on parent `56eeb5407a5507e39b42101861f09edba4d30876`; its tree contains the current resumable engineering baseline.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and must never be modified or deleted.
-- All development, commits and push validation remain main-only. No development branches or PRs.
+- Repository: `Arlene206/padavan-4.4-2`; active ref: `main`.
+- This source/test/log/handoff transaction is based on parent `72359970bb9d54607995b441195845272bc29f38`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify, delete or advance it.
+- Main-only development; no feature branches or PRs. Each multi-file task is published as one complete Git tree and one commit using a non-forced expected-SHA update.
 
 ## Current engineering baseline
 
-- Recent main-line work has continued the caller-backed errno-preservation audit through LAN DHCP, PID 1 boot paths, optional services, VPN/UPnP, Samba, DDNS, firmware rollback, IPv6 configuration, firewall snapshot cleanup, storage-daemon stops, deferred Optware startup, and USB modem removal/reconnect.
-- This commit fixes a remaining native WAN IPv6 startup rollback defect in `trunk/user/rc/src/net_wan6.c`: `wan6_up()` now captures a negative primary status's errno at `native_failed:` before DHCP/client teardown, sysctl/address/route rollback, identity reconciliation or diagnostic logging can overwrite it. The original errno (or deterministic `EIO`) is restored after the final startup-failure diagnostic. Positive status returns and the existing precedence of a failed partial-client stop are unchanged.
-- The production integration regression is in `scripts/check_ipv6_service_type_status.py`; it requires failure-errno capture before cleanup and restoration after the last diagnostic. `.github/workflows/ipv6-service-type-stability.yml` already path-filters both files and runs this checker alongside its GNU89/ASan/UBSan IPv6 policy tests.
-- The root `dev_log.md` rolling window was above its 119-record cap. This commit losslessly archives the oldest complete records in `docs/dev-log/2026/12/part-085.md`, updates `docs/dev-log/INDEX.md`, and leaves the newest 20 records in the root log.
+- Parent `72359970bb9d54607995b441195845272bc29f38` includes the preceding fix for negative native IPv6 startup errno loss in `wan6_up()`: capture at `native_failed:` before teardown/route rollback and restore after its last diagnostic. Its source regression is in `scripts/check_ipv6_service_type_status.py`.
+- This commit continues the DHCPv6 callback lifecycle errno audit. `stop_dhcp6c()` now clears stale errno before callback-lock acquisition and process stop, normalizes negative legacy status to the underlying errno or `EIO`, and restores the primary negative stop errno after callback unlock and final logging. Both `wan6_up()` and `wan6_down()` preserve a negative stop errno across their caller-level diagnostic.
+- Regression coverage: `dhcp6c_callback_generation_policy.h` contains the tested negative-status errno selector; `tests/dhcp6c_callback_generation.c` covers positive, zero, negative-with-errno and negative-without-errno cases; `scripts/check_dhcp6c_start_presence.py` asserts lock failure, stop/cleanup and both caller diagnostic orders. Existing `.github/workflows/wan-dhcp-callback-stability.yml` path-filters these files, compiles/runs the C regression with GNU89/ASan/UBSan, and runs the source checker.
+- Root `dev_log.md` remains within the rolling window (21 records); the part-085 archive and index remain in place.
 
-## Validation boundary and exact-head CI
+## Exact-SHA CI and validation boundary
 
-- No local repository checkout or local execution of the Python checker/GNU89 host tests was available in this session.
-- Inspect push-triggered GitHub Actions for the exact current `main` SHA. The primary gate for this slice is **IPv6 service-type checked-read regression**; inspect its first causal failing step/log if it fails. PENDING is not PASS and does not block independent tasks.
-- No target MIPS/uClibc cross-build, complete firmware/TRX/artifact validation, or physical-router L4 test is claimed.
+- Exact push Actions for this new SHA must be queried after publication; the preceding source SHA `4bf5ea48ba1e34ab93071d71ad4ba2e74d80065c` had queued/pending downstream checks at the last snapshot, not PASS.
+- No local checkout/build/test was performed. The workflow is expected to execute the C and Python host regressions, but they are not marked PASS until Actions confirms them.
+- No MIPS/uClibc firmware build, TRX artifact verification, or physical-router L4 test is claimed.
 
 ## First actions for the next session
 
-1. Query push Actions for the exact live `main` SHA and verify the IPv6 service-type checked-read regression; triage any failure from its exact job log rather than weakening the checker.
-2. Continue the focused DHCPv6 errno audit at `stop_dhcp6c()`: its callback-session lock-acquisition failure logs the captured errno then returns `-1` without restoring it. Trace the callback-lock helper and callers before making a separate bounded fix with regression coverage.
-3. Continue only where a caller/callee trace demonstrates loss of a negative return's errno or a failed rollback identity; keep each source/test slice atomic.
+1. Query push Actions for the exact live `main` SHA and check **WAN DHCP callback state stability**, **IPv6 service-type checked-read**, and **WAN IPv6 native route rollback**; inspect exact job logs for any failure.
+2. Continue a bounded caller-backed audit of `start_dhcp6c_with_settings()` and `dhcp6c_start_failure_recover()`, especially negative launch/readiness status preservation across environment cleanup, rollback and diagnostics.
+3. Keep source/test slices independent and atomic; PENDING workflows do not block other safe work.
 
 ## Standing invariants
 
-- Modify source, test it, create one complete Git tree/commit per logical multi-file slice, then update `main` with `force=false` and `expected_sha`; never publish partial multi-file commits or force-push.
-- Re-fetch live `main` immediately before each write. If compare-and-swap fails, inspect the new head and rebuild/retest on top of it.
-- Keep the backup frozen, do not use PRs or feature branches, and distinguish L1/L2/L3/L4 evidence. Update this handoff only when the active task or next first action materially changes.
+- Re-fetch live `main` immediately before each write; create all blobs, one complete tree and one commit; update `main` with `force=false` and `expected_sha`. Never force-push or publish partial multi-file changes.
+- On expected-SHA conflict, inspect the new main head and rebuild against it instead of retrying stale objects.
+- Do not touch the frozen backup. Distinguish source/host validation from target firmware L3 and physical-router L4.

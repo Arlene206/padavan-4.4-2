@@ -1918,8 +1918,11 @@ int wan6_up(char *wan_ifname, int unit)
 
 	status = stop_dhcp6c();
 	if (status != 0) {
+		stop_errno = dhcp6c_callback_negative_status_errno(status, errno);
 		logmessage("WAN IPv6", "failed to stop previous DHCPv6 client on %s (status=%d)",
 			   wan_ifname, status);
+		if (status < 0)
+			errno = stop_errno;
 		return status;
 	}
 	if (ipv6_type == IPV6_DISABLED)
@@ -2135,7 +2138,7 @@ native_failed:
 
 int wan6_down(char *wan_ifname, int unit)
 {
-	int ipv6_type, stop_status, status, operation_status;
+	int ipv6_type, stop_status, stop_errno, status, operation_status;
 	int clear_status, previous_if_exists, sit_if_exists, ipv6_sit;
 	int presence_status;
 	char previous_ifname_buffer[IFNAMSIZ] = {0};
@@ -2143,8 +2146,11 @@ int wan6_down(char *wan_ifname, int unit)
 
 	stop_status = stop_dhcp6c();
 	if (stop_status != 0) {
+		stop_errno = dhcp6c_callback_negative_status_errno(stop_status, errno);
 		logmessage("WAN IPv6", "refusing IPv6 teardown while DHCPv6 client/callback remains active on %s (status=%d)",
 			   wan_ifname ? wan_ifname : "(unknown)", stop_status);
+		if (stop_status < 0)
+			errno = stop_errno;
 		return stop_status;
 	}
 	status = get_ipv6_type_status(&ipv6_type);
@@ -2953,14 +2959,17 @@ int stop_dhcp6c(void)
 {
 	char *svcs[] = { "dhcp6c", NULL };
 	unsigned long generation;
-	int session_fd, stop_status, unlock_status, saved_errno, unlock_errno;
+	int session_fd, stop_status, stop_errno, unlock_status, saved_errno, unlock_errno;
 	int callback_lock_retained = 0;
 
+	errno = 0;
 	session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);
 	if (session_fd < 0) {
+		saved_errno = dhcp6c_callback_negative_status_errno(-1, errno);
 		logmessage("DHCPv6 WAN Client",
 			   "cannot lock callback session before stop (errno=%d)",
-			   errno ? errno : EIO);
+			   saved_errno);
+		errno = saved_errno;
 		return -1;
 	}
 
@@ -2969,7 +2978,9 @@ int stop_dhcp6c(void)
 	 * Children waiting on this lock must still be able to finish the active
 	 * lease transition when the stop operation fails.
 	 */
+	errno = 0;
 	stop_status = kill_services(svcs, 16, 0);
+	stop_errno = dhcp6c_callback_negative_status_errno(stop_status, errno);
 	if (stop_status == 0 &&
 	    dhcp6c_callback_session_advance(session_fd, &generation, &callback_lock_retained) != 0) {
 		saved_errno = errno ? errno : EIO;
@@ -3007,6 +3018,8 @@ int stop_dhcp6c(void)
 		logmessage("DHCPv6 WAN Client",
 			   "client stop or callback-lock release incomplete (status=%d)",
 			   stop_status);
+	if (stop_status < 0)
+		errno = stop_errno;
 	return stop_status;
 }
 
