@@ -525,8 +525,10 @@ test_callback_state_write_eintr_budget_exhaustion(void)
 	unsigned long generation;
 	int fd;
 
+	errno = EDOM;
 	fd = dhcp6c_callback_session_lock(path, &generation, 1);
 	assert(fd >= 0 && generation == 0UL);
+	assert(errno == 0);
 	callback_test_write_interruptions = DHCP6C_CALLBACK_IO_EINTR_RETRIES;
 	callback_test_write_interruptions_per_chunk = 0;
 	callback_test_write_chunk_limit = 0;

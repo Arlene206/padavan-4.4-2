@@ -1,3 +1,9 @@
+## 2026-12-26 — Keep DHCPv6 initial callback-state read errno-neutral
+
+- A missing callback-generation data file is a valid generation-zero state when allow_missing is set, but dhcp6c_callback_session_read_with() previously returned success while leaving errno=ENOENT. It now clears errno on that accepted initial-state path and after a successful read/close; close failure gets deterministic EIO fallback if needed.
+- Extended the stop-fencing setup regression to enter with unrelated errno and verify a successful generation-zero lock/read returns errno=0. Added source-checker assertions; PASS output remains last.
+- No local C/Python execution, firmware build, TRX validation or physical-router test was performed; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Correct DHCPv6 unlock checker boundaries
 
 - Corrected the static checker's unlock helper boundary literals to use actual newline escapes rather than a literal backslash sequence. Production code and the unlock regression from 93f26ff are unchanged.

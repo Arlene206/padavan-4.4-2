@@ -367,4 +367,18 @@ assert "if(result!=0)errno=saved_errno;elseerrno=0;returnresult;" in unlock_body
 assert "test_session_unlock_success_clears_errno" in TEST
 assert "test_session_unlock_success_clears_errno();" in TEST
 
+# An absent callback-state file is a valid initial generation when explicitly
+# allowed; that successful probe must not return the open(ENOENT) errno.
+read_start = POLICY.index("dhcp6c_callback_session_read_with(")
+read_end = POLICY.index("\nstatic int\ndhcp6c_callback_session_lock_with(", read_start)
+read_body = "".join(POLICY[read_start:read_end].split())
+missing_state = read_body.index("if(errno==ENOENT&&allow_missing){*generation=0;errno=0;return0;}")
+read_close = read_body.index("if(close(fd)!=0){")
+read_close_errno = read_body.index("if(errno<=0)errno=EIO;", read_close)
+read_success_errno = read_body.index("errno=0;return0;", read_close_errno)
+assert missing_state >= 0
+assert read_close < read_close_errno < read_success_errno
+assert "errno=EDOM;fd=dhcp6c_callback_session_lock(path,&generation,1);" in "".join(TEST.split())
+assert "assert(errno==0);" in "".join(TEST.split())
+
 print("DHCPv6 start readiness and rollback contract: PASS")

@@ -313,6 +313,7 @@ dhcp6c_callback_session_read_with(const char *path,
 	if (fd < 0) {
 		if (errno == ENOENT && allow_missing) {
 			*generation = 0;
+			errno = 0;
 			return 0;
 		}
 		return -1;
@@ -354,8 +355,12 @@ dhcp6c_callback_session_read_with(const char *path,
 	}
 	if (dhcp6c_callback_generation_parse(state_text, generation) != 0)
 		goto failed;
-	if (close(fd) != 0)
+	if (close(fd) != 0) {
+		if (errno <= 0)
+			errno = EIO;
 		return -1;
+	}
+	errno = 0;
 	return 0;
 
 failed:
