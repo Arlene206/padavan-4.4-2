@@ -381,14 +381,80 @@ redsocks_wait_started()
 # with the same PID/start-time-fenced stop path and preserve the primary error.
 redsocks_start_rollback()
 {
-	redsocks_rollback_primary_status="$1"
+	local primary_status="$1" cleanup_status=0 grace_unknown=0
+	local final_state=2 probe_state after_state attempt wait_status retry_status
+
+	# A detached daemonizer's child can appear after the first stop scan.
+	# Keep probing and stop late children from fresh PID/start-time snapshots.
+	# UNKNOWN is sticky across the complete grace window.
 	if func_stop; then
-		logger -t "$BINARY_NAME" "startup rollback confirmed daemon absence"
+		:
 	else
-		redsocks_rollback_status=$?
-		logger -t "$BINARY_NAME" "startup rollback incomplete (status=$redsocks_rollback_status)"
+		cleanup_status=$?
 	fi
-	return "$redsocks_rollback_primary_status"
+	if redsocks_process_state; then
+		final_state=0
+	else
+		final_state=$?
+	fi
+	[ "$final_state" -ne 2 ] || grace_unknown=1
+
+	attempt=0
+	while [ "$attempt" -lt 3 ]; do
+		if sleep 1; then
+			:
+		else
+			wait_status=$?
+			[ "$cleanup_status" -ne 0 ] || cleanup_status=$wait_status
+			grace_unknown=1
+			final_state=2
+			break
+		fi
+		if redsocks_process_state; then
+			probe_state=0
+		else
+			probe_state=$?
+		fi
+		case "$probe_state" in
+			1) final_state=1 ;;
+			0)
+				final_state=0
+				if func_stop; then
+					:
+				else
+					retry_status=$?
+					[ "$cleanup_status" -ne 0 ] || cleanup_status=$retry_status
+				fi
+				if redsocks_process_state; then
+					after_state=0
+				else
+					after_state=$?
+				fi
+				case "$after_state" in
+					1) final_state=1 ;;
+					0) final_state=0 ;;
+					*)
+						final_state=2
+						grace_unknown=1
+						[ "$cleanup_status" -ne 0 ] || cleanup_status=$after_state
+						;;
+				esac
+				;;
+			*)
+				final_state=2
+				grace_unknown=1
+				[ "$cleanup_status" -ne 0 ] || cleanup_status=$probe_state
+				;;
+		esac
+		attempt=$((attempt + 1))
+	done
+
+	if [ "$grace_unknown" -eq 0 ] && [ "$final_state" -eq 1 ]; then
+		logger -t "$BINARY_NAME" "startup rollback confirmed daemon absence after grace window (stop status=$cleanup_status)"
+	else
+		logger -t "$BINARY_NAME" "startup rollback incomplete (status=$cleanup_status state=$final_state unknown=$grace_unknown)"
+	fi
+	return "$primary_status"
 }
 
 redsocks_start_and_verify()
@@ -397,6 +463,7 @@ redsocks_start_and_verify()
 	redsocks_launch_status=$?
 	if [ "$redsocks_launch_status" -ne 0 ]; then
 		logger -t "$BINARY_NAME" "launch failed (status=$redsocks_launch_status)"
+		redsocks_start_rollback "$redsocks_launch_status"
 		return "$redsocks_launch_status"
 	fi
 

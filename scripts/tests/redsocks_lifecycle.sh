@@ -104,6 +104,10 @@ sleep() {
   if [[ "${TEST_REPLACE_AFTER_SLEEP:-0}" -gt 0 && "$sleep_count" -ge "${TEST_REPLACE_AFTER_SLEEP}" ]]; then
     echo replaced > "$TEST_STATE"
   fi
+  if [[ "${TEST_LATE_CHILD_AFTER_SLEEP:-0}" -gt 0 && "$sleep_count" -ge "${TEST_LATE_CHILD_AFTER_SLEEP}" ]]; then
+    echo running > "$TEST_STATE"
+    TEST_LATE_CHILD_AFTER_SLEEP=0
+  fi
   return 0
 }
 func_redsocks() {
@@ -194,7 +198,7 @@ reset() {
   TEST_SAVE_STATUS=0
   TEST_EXE_LINK_SWITCH_AFTER_FIRST=0
   printf '0\n' > "$TEST_EXE_LINK_LOOKUPS"
-  unset TEST_SLEEP_FAIL TEST_TERM_MODE TEST_KILL_MODE TEST_EXE_MODE TEST_REPLACE_AFTER_SLEEP TEST_REUSE_DURING_FULL_SCAN
+  unset TEST_SLEEP_FAIL TEST_TERM_MODE TEST_KILL_MODE TEST_EXE_MODE TEST_REPLACE_AFTER_SLEEP TEST_REUSE_DURING_FULL_SCAN TEST_LATE_CHILD_AFTER_SLEEP
   TEST_FULL_SCAN_REUSE_TRIGGERED="$TEST_TMP/full-scan-reuse-triggered"
   rm -f "$TEST_FULL_SCAN_REUSE_TRIGGERED"
   TEST_LAUNCH_STATUS=0
@@ -395,19 +399,34 @@ if func_start; then fail "late-child startup rollback was reported successful"; 
 [[ "$late_start_status" == 1 ]] || fail "late-child rollback changed timeout status to $late_start_status"
 [[ "$(cat "$TEST_STATE")" == absent ]] || fail "late child survived startup rollback"
 [[ "$(cat "$TEST_SIGNALS")" == "-TERM 12345" ]] || fail "late child was not stopped by its verified PID: $(cat "$TEST_SIGNALS")"
-grep -F "startup rollback confirmed daemon absence" "$TEST_LOG" >/dev/null || fail "successful startup rollback was not logged"
+grep -F "startup rollback confirmed daemon absence after grace window" "$TEST_LOG" >/dev/null || fail "successful startup rollback was not logged"
 echo "Redsocks late detached child is stopped without masking readiness timeout: PASS"
 
-# UNKNOWN inventory and a failed wait primitive fail closed without retrying.
+# A child can appear after the first rollback stop has already observed ABSENT.
+reset absent
+TEST_LAUNCH_STATE=absent
+TEST_LATE_CHILD_AFTER_SLEEP=5
+if func_start; then fail "post-stop late-child rollback was reported successful"; else late_start_status=$?; fi
+[[ "$late_start_status" == 1 ]] || fail "post-stop late-child cleanup changed timeout status to $late_start_status"
+[[ "$(cat "$TEST_STATE")" == absent ]] || fail "child appearing after initial rollback stop survived"
+[[ "$(cat "$TEST_SIGNALS")" == "-TERM 12345" ]] || fail "post-stop late child was not signalled by verified PID"
+[[ "$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" == 7 ]] || fail "post-stop late child did not receive three grace probes"
+grep -F "startup rollback confirmed daemon absence after grace window" "$TEST_LOG" >/dev/null || fail "post-stop grace-window absence was not confirmed"
+echo "Redsocks grace window stops a child appearing after the first ABSENT rollback scan: PASS"
+
+# UNKNOWN inventory and a failed wait primitive fail closed; UNKNOWN remains
+# sticky throughout its separate rollback grace window.
 reset absent
 TEST_LAUNCH_STATE=unknown
 if func_start; then fail "UNKNOWN startup inventory was accepted"; fi
-[[ ! -s "$TEST_SLEEP_LOG" ]] || fail "UNKNOWN startup inventory was retried"
+[[ "$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" == 3 ]] || fail "UNKNOWN startup rollback did not use three bounded grace probes"
+[[ ! -s "$TEST_SIGNALS" ]] || fail "UNKNOWN startup rollback signalled an unverified process"
+grep -F "startup rollback incomplete" "$TEST_LOG" >/dev/null || fail "UNKNOWN startup rollback was reported complete"
 reset absent
 TEST_LAUNCH_STATE=absent
 TEST_SLEEP_FAIL=1
 if func_start; then fail "startup sleep failure was accepted"; fi
-[[ "$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" == 1 ]] || fail "startup sleep failure did not abort immediately"
+[[ "$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" == 2 ]] || fail "startup and rollback sleep failures were not both observed"
 
 # Preserve the launcher's exact error and never enter readiness polling.
 reset absent
@@ -415,6 +434,21 @@ TEST_LAUNCH_STATUS=23
 if func_start; then fail "launcher error status 23 was accepted"; else launch_result=$?; fi
 [[ "$launch_result" == 23 ]] || fail "launcher status was changed to $launch_result"
 [[ ! -s "$TEST_SLEEP_LOG" ]] || fail "readiness polling ran after launcher failure"
+
+# A daemonizer may fork its child and still return nonzero. The child remains
+# owned by this failed start and must be reclaimed even if it appears late.
+reset absent
+TEST_LAUNCH_STATUS=23
+TEST_LAUNCH_STATE=absent
+TEST_LATE_CHILD_AFTER_SLEEP=1
+if func_start; then fail "late child after launcher failure was accepted"; else launch_result=$?; fi
+[[ "$launch_result" == 23 ]] || fail "late-child launcher rollback changed original status to $launch_result"
+[[ "$(cat "$TEST_STATE")" == absent ]] || fail "launcher-failure late child survived rollback"
+[[ "$(cat "$TEST_SIGNALS")" == "-TERM 12345" ]] || fail "launcher-failure late child was not signalled by verified PID"
+[[ "$(wc -l < "$TEST_SLEEP_LOG" | tr -d ' ')" == 3 ]] || fail "launcher-failure rollback did not use three grace probes"
+grep -F "launch failed (status=23)" "$TEST_LOG" >/dev/null || fail "launcher failure status was not logged"
+grep -F "startup rollback confirmed daemon absence after grace window" "$TEST_LOG" >/dev/null || fail "launcher-failure child absence was not confirmed"
+echo "Redsocks nonzero daemonizer status preserves the error and cleans up a late detached child: PASS"
 
 # A missing config and no endpoint is a safe no-op; do not stop a healthy daemon.
 reset running

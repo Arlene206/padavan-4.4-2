@@ -107,11 +107,21 @@ require('func_redsocks' in start_verify and 'redsocks_launch_status' in start_ve
         'redsocks_start_rollback 1' in start_verify and
         'redsocks_start_rollback 2' in start_verify,
         "startup must preserve launcher errors and roll back timeout/UNKNOWN readiness failures")
+require('redsocks_start_rollback "$redsocks_launch_status"' in start_verify and
+        start_verify.index('launch failed (status=$redsocks_launch_status)') <
+        start_verify.index('redsocks_start_rollback "$redsocks_launch_status"') <
+        start_verify.index('return "$redsocks_launch_status"'),
+        "a nonzero daemonizer exit must roll back detached children and preserve its exact status")
+
 require('if func_stop; then' in start_rollback and
-        'startup rollback confirmed daemon absence' in start_rollback and
+        'while [ "$attempt" -lt 3 ]; do' in start_rollback and
+        'sleep 1' in start_rollback and
+        'redsocks_process_state' in start_rollback and
+        'grace_unknown' in start_rollback and
+        'startup rollback confirmed daemon absence after grace window' in start_rollback and
         'startup rollback incomplete' in start_rollback and
-        'return "$redsocks_rollback_primary_status"' in start_rollback,
-        "failed startup rollback must use identity-safe stop, report cleanup status, and preserve the readiness error")
+        'return "$primary_status"' in start_rollback,
+        "failed-start cleanup must use identity-safe bounded probes, stop late children, keep UNKNOWN sticky, and preserve the primary error")
 require(start.count('redsocks_start_and_verify') == 2 and
         'func_redsocks' not in start and
         (start.count('logger -t $BINARY_NAME "STARTED."') +
@@ -183,6 +193,8 @@ for marker in ("non-sticky Redsocks marker parent", "dangling Redsocks set-marke
                "replacement daemon launched after failed stop",
                "delayed detached child", "ABSENT startup timeout",
                "Redsocks late detached child is stopped without masking readiness timeout",
+               "Redsocks grace window stops a child appearing after the first ABSENT rollback scan",
+               "Redsocks nonzero daemonizer status preserves the error and cleans up a late detached child",
                "UNKNOWN startup inventory", "startup sleep failure",
                "launcher status was changed", "generated-config detached startup",
                "PID reuse between TERM and KILL", "same-comm foreign executable",
