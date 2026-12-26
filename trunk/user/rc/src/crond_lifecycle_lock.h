@@ -103,4 +103,11 @@ crond_lifecycle_lock_release(int fd)
 	return 0;
 }
 
+/* logmessage() may change errno; restore the lock acquisition failure afterwards. */
+static inline void
+crond_lifecycle_lock_restore_errno(int saved_errno)
+{
+	errno = saved_errno > 0 ? saved_errno : EIO;
+}
+
 #endif /* PADAVAN_CROND_LIFECYCLE_LOCK_H */

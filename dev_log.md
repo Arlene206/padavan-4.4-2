@@ -1,3 +1,11 @@
+## 2026-12-26 — Preserve crond lock-acquisition errno across logging
+
+- Found a caller-visible error propagation defect in `start_crond()`, `stop_crond()` and `restart_crond()`: each captured the lifecycle-lock acquisition errno, assigned it before `logmessage()`, then returned `-1` without restoring it. Logging may alter errno, so callers could observe an unrelated error while the diagnostic message reported the original lock failure.
+- Added a small crond lifecycle helper to restore the captured errno after logging (normalizing a missing errno to `EIO`), applied it consistently to all three public lock-failure paths, and added a regression whose logger stub deliberately clobbers errno. Extended the existing source checker; the existing crond workflow already compiles this test under GNU89, ASan and UBSan.
+- Parent `main`: `ded5a11418a65e2a0fde53442edd33d6065d6f32`. Exact-head crond lifecycle Actions are required. No local checkout/compiler or hardware validation is claimed.
+
+---
+
 ## 2026-12-26 — Follow network-sysctl checks through the WAN implementation body
 
 - Exact WAN route run #51984565071 on `dd895bffe0d63bc3073ab7b08b15b12012069898` passed all compiled policy suites and WAN VLAN/firewall/IGMP proxy assertions, then failed in `check_network_sysctl_status.py`: it extracted `start_wan(void)`, which is now only a compatibility wrapper. The network sysctl calls and checked SYN-cookie admission logic live in `start_wan_internal(int *remote_service_status_out)`.

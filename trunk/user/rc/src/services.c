@@ -1188,10 +1188,10 @@ start_crond(void)
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
 
-		errno = lock_status;
 		logmessage(LOGNAME,
 			   "crond startup refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		crond_lifecycle_lock_restore_errno(lock_status);
 		return -1;
 	}
 	status = start_crond_unlocked();
@@ -1207,10 +1207,10 @@ stop_crond(void)
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
 
-		errno = lock_status;
 		logmessage(LOGNAME,
 			   "crond stop refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		crond_lifecycle_lock_restore_errno(lock_status);
 		return -1;
 	}
 	status = stop_crond_unlocked();
@@ -1226,10 +1226,10 @@ restart_crond(void)
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
 
-		errno = lock_status;
 		logmessage(LOGNAME,
 			   "crond restart refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		crond_lifecycle_lock_restore_errno(lock_status);
 		return -1;
 	}
 	status = restart_crond_unlocked();

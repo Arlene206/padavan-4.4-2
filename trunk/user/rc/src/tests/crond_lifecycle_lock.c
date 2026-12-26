@@ -142,12 +142,36 @@ test_serializes_processes_and_reports_timeout(const char *directory)
 	return 0;
 }
 
+static void
+simulate_errno_clobbering_log(void)
+{
+	errno = EINTR;
+}
+
+static int
+test_lock_failure_restores_errno(void)
+{
+	int saved_errno;
+
+	saved_errno = EBUSY;
+	simulate_errno_clobbering_log();
+	crond_lifecycle_lock_restore_errno(saved_errno);
+	CHECK(errno == EBUSY);
+
+	saved_errno = 0;
+	simulate_errno_clobbering_log();
+	crond_lifecycle_lock_restore_errno(saved_errno);
+	CHECK(errno == EIO);
+	return 0;
+}
+
 int
 main(void)
 {
 	char directory[] = "/tmp/crond-lock-test-XXXXXX";
 
 	CHECK(mkdtemp(directory) != NULL);
+	CHECK(test_lock_failure_restores_errno() == 0);
 	CHECK(test_rejects_symlink(directory) == 0);
 	CHECK(test_rejects_hard_link(directory) == 0);
 	CHECK(test_serializes_processes_and_reports_timeout(directory) == 0);

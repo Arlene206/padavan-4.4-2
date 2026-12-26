@@ -96,10 +96,17 @@ for public_name, internal_name in (
 ):
     public = function_body(services, public_name)
     assert "crond_lifecycle_lock_acquire()" in public
+    restore = "crond_lifecycle_lock_restore_errno(lock_status)"
+    assert restore in public
+    assert public.index("logmessage(") < public.index(restore) < public.index("return -1;")
     assert internal_name in public
     assert "crond_lifecycle_lock_finish(" in public
 
 assert "crond_lifecycle_lock_acquire()" in services
+assert "saved_errno > 0 ? saved_errno : EIO" in lock
+assert "crond_lifecycle_lock_restore_errno(saved_errno)" in lock_test
+assert "errno == EBUSY" in lock_test and "errno == EIO" in lock_test
+assert "crond_lifecycle_lock_restore_errno(lock_status)" in services
 assert "CROND_LIFECYCLE_LOCK_FILE \"/tmp/.crond.lifecycle.lock\"" in lock
 assert "O_NOFOLLOW | O_CLOEXEC" in lock
 assert "st.st_nlink != 1" in lock
@@ -108,6 +115,8 @@ for marker in (
     "test_rejects_symlink",
     "test_rejects_hard_link",
     "test_serializes_processes_and_reports_timeout",
+    "test_lock_failure_restores_errno",
+    "simulate_errno_clobbering_log",
     "crond lifecycle lock regression: PASS",
 ):
     assert marker in lock_test
