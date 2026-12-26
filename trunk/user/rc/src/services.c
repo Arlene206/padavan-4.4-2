@@ -3527,6 +3527,7 @@ restart_httpd(void)
 	int lock_fd, lock_status, stop_status, stop_errno;
 	int scan_error = 0;
 	int start_errno;
+	int status;
 	enum process_presence stopped_state;
 
 	lock_status = httpd_lifecycle_lock_acquire_status("restart", &lock_fd);

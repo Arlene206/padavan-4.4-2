@@ -83,6 +83,7 @@ jobs:
           stop = body(services, "static int\nstop_httpd_locked(void)")
           stop_entry = body(services, "stop_httpd(void)")
           restart = body(services, "restart_httpd(void)")
+          assert "int status;" in restart
           nvram_writer = body(services, "httpd_nvram_set_int_status(const char *param_name, int value, int temporary)")
           started_writer = body(services, "httpd_started_state_publish_status(int started)")
 
