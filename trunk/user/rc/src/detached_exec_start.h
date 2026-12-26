@@ -123,6 +123,13 @@ rc_detached_exec_primary_status(int handshake_status, int mask_status)
 	return handshake_status != 0 ? handshake_status : mask_status;
 }
 
+/* Keep the earliest nonzero rollback/recovery failure for the caller. */
+static int
+rc_detached_exec_first_cleanup_status(int first_status, int later_status)
+{
+	return first_status != 0 ? first_status : later_status;
+}
+
 static int
 rc_detached_exec_block_sigchld(sigset_t *blocked_mask, sigset_t *original_mask)
 {
@@ -374,9 +381,13 @@ rc_detached_exec_start_with_session_ops_report_cleanup(
 			fallback_status = rc_detached_exec_fallback_restore_sigchld(
 				&original_mask, &blocked_mask);
 			if (cleanup_status_out)
-				*cleanup_status_out = fallback_status;
-			errno = mask_status;
-			return mask_status;
+				*cleanup_status_out =
+					rc_detached_exec_first_cleanup_status(
+						mask_status, fallback_status);
+			primary_status = rc_detached_exec_primary_status(
+				saved_errno, mask_status);
+			errno = primary_status;
+			return primary_status;
 		}
 		errno = saved_errno;
 		return saved_errno;

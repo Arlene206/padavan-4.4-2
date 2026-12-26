@@ -4547,6 +4547,13 @@ detached_read_failure = detached_exec.split(
 assert "read_status, received, child_error" in detached_read_failure
 assert "if (handshake_status != 0)" in detached_read_failure
 assert "cleanup_status = rc_detached_exec_stop_unverified_child(" in detached_read_failure
+detached_fork_failure = detached_exec.split(
+    "child = fork();", 1
+)[1].split("if (child_pid)", 1)[0]
+assert "rc_detached_exec_first_cleanup_status(" in detached_fork_failure
+assert "rc_detached_exec_primary_status(" in detached_fork_failure
+assert "errno = primary_status;" in detached_fork_failure
+assert "return primary_status;" in detached_fork_failure
 detached_mask_failure = detached_exec[
     detached_exec.rfind("if (mask_status != 0)")
     :detached_exec.index("if (handshake_status != 0)", detached_exec.rfind("if (mask_status != 0)"))
@@ -4563,6 +4570,7 @@ assert "rc_detached_exec_handshake_status(int read_status, size_t received" in d
 assert "return child_error > 0 ? child_error : EIO;" in detached_exec
 assert "test_handshake_result_precedes_later_mask_recovery_error" in detached_exec_test
 assert "rc_detached_exec_primary_status(ENOENT, EPERM) == ENOENT" in detached_exec_test
+assert "rc_detached_exec_first_cleanup_status(EPERM, EIO) == EPERM" in detached_exec_test
 assert "signal_child(child, SIGKILL)" in detached_exec
 assert "sigprocmask(SIG_BLOCK, blocked_mask, original_mask)" in detached_exec
 assert "sigprocmask(SIG_SETMASK, original_mask, NULL)" in detached_exec

@@ -75,7 +75,10 @@ test_handshake_result_precedes_later_mask_recovery_error(void)
 	       EINTR);
 	assert(rc_detached_exec_primary_status(ENOENT, EPERM) == ENOENT);
 	assert(rc_detached_exec_primary_status(EIO, EPERM) == EIO);
+	assert(rc_detached_exec_primary_status(EAGAIN, EPERM) == EAGAIN);
 	assert(rc_detached_exec_primary_status(0, EPERM) == EPERM);
+	assert(rc_detached_exec_first_cleanup_status(EPERM, EIO) == EPERM);
+	assert(rc_detached_exec_first_cleanup_status(0, EIO) == EIO);
 	return 0;
 }
 

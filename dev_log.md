@@ -1,3 +1,8 @@
+## 2026-12-26 — Preserve fork failure as primary when PID 1 mask recovery also fails
+
+- Traced the fork-failure branch in `rc_detached_exec_start_with_session_ops_report_cleanup()`: after `fork()` fails, a later failure to restore PID 1's SIGCHLD mask caused the helper to return the mask error, replacing the earlier fork errno. The fallback unblock status was also reported instead of the earlier mask-restoration failure when both recovery calls failed.
+- The branch now preserves the fork errno as the returned primary status, reports the first secondary cleanup/recovery error (mask restore before fallback unblock), and still attempts the emergency unblock. Added a reusable first-secondary-status policy helper and GNU89 assertions for primary and secondary ordering; the process source contract requires both policies in the fork failure branch.
+- The preceding process-lifecycle run on `aad714a3bff7dab45a95c8ab842082216c4409d3` was in progress and may be superseded by this focused source follow-up; the new commit's exact-SHA compile/runtime and integration checks are the acceptance gate. No local compile/device test is claimed.
 ## 2026-12-26 — Correct compact launcher diagnostic spelling
 
 - The `0ad1e3d6f00159e1148e312adb378cc5f640c2e3` mdev rerun `51906433054` executed all preceding PID 1 tests successfully and failed only because the new compact assertion incorrectly inserted underscores between words. The actual compacted source is `optionalstartupscript%scouldnotbelaunched(status=%d)`; whitespace removal concatenates words but does not add underscores. The notification-queue checker carried the same typo and was still queued at the last poll.
