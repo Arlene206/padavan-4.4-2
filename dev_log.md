@@ -1,3 +1,9 @@
+## 2026-12-26 — Synchronize Process integration checker with WAN remote-readiness output
+
+- The Process lifecycle workflow on `4819810` had one remaining stale contract in `scripts/check_process_lifecycle_integration.py`: its AP/router-mode regression still attempted to extract `full_restart_wan_with_start_status(int *wan_start_status_out)`, so the integration check stopped before validating WAN mode behavior.
+- Updated the function signature and added compact source assertions for the fail-closed `EIO` default, publication of `wan_remote_service_status`, and L2TP gating on that same readiness value. The actual remote-readiness change and LAN/VPN caller contract are covered by the adjacent WAN route regression checks.
+- The Process workflow is path-filtered for this script; the new commit must be checked on its exact SHA.
+
 ## 2026-12-26 — Normalize WAN firewall readiness assertions
 
 - Exact XY-C1 run `#51991957582` on `32ad8d8` passed its earlier build/test steps and failed only in `scripts/check_wan_firewall_status.py`: the new `EIO` out-parameter check expected an inline C `if` statement, while production intentionally places the assignment on the following line. Changed the checker to strip whitespace and verify the same fail-closed default semantically.

@@ -3997,7 +3997,7 @@ unlock = firewall_restart_compact.rindex("miniupnpd_lifecycle_lock_finish(")
 assert lock < scan < preflight < restore < refresh < aggregate < unlock
 
 for signature in (
-    "full_restart_wan_with_start_status(int *wan_start_status_out)",
+    "full_restart_wan_with_start_status(int *remote_service_status_out)",
     "try_wan_reconnect(int try_use_modem, long pause_in_seconds)",
     "manual_wan_disconnect(void)",
     "get_wan_ip4(int only_broadband_wan)",
@@ -4012,6 +4012,11 @@ for signature in (
         status_errno = function.index("errno = status;", status_failure)
         assert status_failure < status_errno
         assert "return INADDR_ANY;" in function, signature
+    elif signature == "full_restart_wan_with_start_status(int *remote_service_status_out)":
+        function_compact = "".join(function.split())
+        assert "if(remote_service_status_out)*remote_service_status_out=EIO;" in function_compact
+        assert "*remote_service_status_out=wan_remote_service_status;" in function_compact
+        assert "merge_l2tp_server_start_status(status,wan_remote_service_status)" in function_compact
     else:
         assert "if (ap_mode_status != 0)" in function, signature
         assert "return ap_mode_status;" in function, signature
