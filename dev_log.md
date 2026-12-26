@@ -1,8 +1,16 @@
+## 2026-12-26 — Reject leading whitespace in USB modeswitch integer tokens
+
+- Current-main source commit `6216543c50543c226e4a0e99735cd3b425f18f0d` closes a strict-token gap: `strtol()` accepts and skips leading C-locale whitespace, but USB modeswitch numeric CLI/config values must be exact. The parser now rejects a leading byte for which `isspace((unsigned char)text[0])` is true before calling `strtol()`.
+- Added C regression cases for leading space and tab, preserving the caller's output value on failure; the Python source contract checks the ctype include and whitespace guard.
+- Exact USB modeswitch regression #51893830139 PASS: embedded Tcl generation, Jim Tcl dispatcher syntax, production libusb syntax, GNU89 ASan/UBSan policy binary, shell syntax and source/trigger checker. Process inventory #51893830186 and HTTPD Authentication/Security #51893830075 also PASS on this SHA.
+- NVRAM audit #51893830017 remained IN_PROGRESS at raw userland ioctl/kernel API caller review; preceding compiled regressions passed. XY-C1 #51893830052 remained IN_PROGRESS at Build XY-C1; TRX and artifact upload pending. These are not recorded as PASS.
+- No local shell/C execution or physical-router validation was performed.
+
 ## 2026-12-26 — Shadowsocks INPUT firewall cleanup
 
 - Product commit `7603c358ab64ecfc64150662ecd2b5e1150ef008` replaces four blind `iptables -D` calls with validated SOCKS5 port parsing and exact rule check/delete loops for IPv4 and available IPv6, bounded to 32 removals per family. Missing rules are success; backend/NVRAM/invalid-port errors are returned and logged.
 - `ssp_close()` now records INPUT cleanup failure as the first shutdown error if applicable while still attempting DNSMasq restart and PPPoE detection. Regression coverage includes duplicates, absent rules, invalid/injected/out-of-range ports, NVRAM errors, family failure continuation, bounded retries and shutdown propagation.
-- First Actions run #51890893655 failed in a stale source-check literal (expected a missing space in the zero-trim shell condition), not because the source behavior was found failing. Checker-only commit `748d780e36c7406333114714088b3601f9927d79` fixes the literal. Corrected run #51891084417 needs final status poll; do not report PASS until verified.
+- First Actions run #51890893655 failed in a stale source-check literal (expected a missing space in the zero-trim shell condition), not because the source behavior was found failing. Checker-only commit `748d780e36c7406333114714088b3601f9927d79` fixes the literal. Corrected exact-head run #51891084417 PASSed all lifecycle steps; HTTPD Authentication/Security #51891084416 also PASSed.
 - No local shell test execution or physical-router validation. L4 remains NOT VERIFIED.
 
 ## 2026-12-26 — HTTPD HTTPS fallback port collision
