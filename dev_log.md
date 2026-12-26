@@ -1,3 +1,10 @@
+## 2026-12-25 — Enforce server-side distinct IPTV HTTP ports
+
+- The IPTV configuration page's validForm() rejects identical active xupnpd_enable_x and udpxy_enable_x ports, but start_xupnpd_locked() only range-checked UDPXY while preparing cfg.udpxy_url. NVRAM changed outside the UI could bypass the UI constraint and configure two HTTP listeners on the same port.
+- Added iptv_proxy_enabled_ports_distinct_status() to the existing port policy. It reuses canonical 0..1023 disabled / 1024..65535 enabled rules, returns EADDRINUSE only when both listeners are active on the same port, and returns ERANGE for invalid selectors.
+- XUPnPD now applies this helper before writing the staged UDPXY URL. A conflict follows the existing configuration-preparation failure cleanup and aborts launch; no partial config is published.
+- Added GNU89 unit cases for duplicate active ports, distinct active ports, disabled/active pairs, equal disabled values and invalid ranges. Strengthened scripts/check_xupnpd_startup.py to enforce source ordering and test coverage. The process-lifecycle workflow already covers the touched source, policy, test and checker paths.
+- No local compiler or router is available in this connector-only session. Exact-SHA Actions are the required validation; no local/physical-device result is claimed.
 ## 2026-12-26 — Make truncated-exec rollback regression race-tolerant
 
 - The previous two exact failures demonstrate that neither fixed wait-status expectation was deterministic: process-lifecycle run `51906734084` (SHA `491cdb53cf5beabe17deae3a47995522d85b8b3`) failed `WIFEXITED`, while notification-queue run `51907295689` (SHA `b905a1c5672a9e01c651bb38bfa953592d718b22`) failed `WIFSIGNALED`.

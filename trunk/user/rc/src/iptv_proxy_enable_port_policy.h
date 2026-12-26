@@ -26,4 +26,27 @@ iptv_proxy_enable_port_status(int configured_port, int *enabled_out)
 	return 0;
 }
 
+
+/*
+ * XUPnPD and UDPXY both bind HTTP listeners. The web UI rejects duplicate
+ * enabled ports, but NVRAM can be changed without that form validation.
+ * Preserve the legacy disabled range while enforcing the same rule here.
+ */
+static inline int
+iptv_proxy_enabled_ports_distinct_status(int first_port, int second_port)
+{
+	int first_enabled = 0, second_enabled = 0;
+	int status;
+
+	status = iptv_proxy_enable_port_status(first_port, &first_enabled);
+	if (status != 0)
+		return status;
+	status = iptv_proxy_enable_port_status(second_port, &second_enabled);
+	if (status != 0)
+		return status;
+	if (first_enabled && second_enabled && first_port == second_port)
+		return EADDRINUSE;
+	return 0;
+}
+
 #endif /* PADAVAN_IPTV_PROXY_ENABLE_PORT_POLICY_H */

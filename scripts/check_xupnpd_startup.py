@@ -13,6 +13,8 @@ copy_test = (RC / "tests/xupnpd_config_directory_copy_policy.c").read_text()
 daemon_policy = (RC / "xupnpd_daemon_policy.h").read_text()
 detached_policy = (RC / "detached_daemon_start_policy.h").read_text()
 daemon_test = (RC / "tests/xupnpd_daemon_policy.c").read_text()
+port_policy = (RC / "iptv_proxy_enable_port_policy.h").read_text()
+port_test = (RC / "tests/iptv_proxy_enable_port_policy.c").read_text()
 
 
 def function_body(text, signature):
@@ -200,6 +202,26 @@ assert process_preflight < binary_preflight < binary_error < binary_absence < di
 assert startup.index("process_state != PROCESS_PRESENCE_ABSENT") < binary_preflight
 assert startup.index("xupnpd_process_presence(NULL, &scan_error)") < startup.index('unlink("/var/run/xupnpd.pid")')
 assert startup.count("xupnpd_process_presence(NULL, &scan_error)") == 2
+
+# The web UI rejects equal active IPTV HTTP ports; enforce this server-side too.
+lua_udpxy_start = startup.index('else if (strstr(line, "cfg.udpxy_url="))')
+lua_udpxy_end = startup.index(
+    '\\n\\t\\telse if (strstr(line, "cfg.daemon")',
+    lua_udpxy_start)
+lua_udpxy = startup[lua_udpxy_start:lua_udpxy_end]
+port_guard = "iptv_proxy_enabled_ports_distinct_status(xport, udpxy_port)"
+assert port_guard in lua_udpxy
+assert lua_udpxy.index(port_guard) < lua_udpxy.index(
+    'snprintf(line, sizeof(line), "%scfg.udpxy_url=')
+assert "first_enabled && second_enabled && first_port == second_port" in port_policy
+for marker in (
+    "test_enabled_listener_ports_must_be_distinct",
+    "iptv_proxy_enabled_ports_distinct_status(8080, 8080) == EADDRINUSE",
+    "iptv_proxy_enabled_ports_distinct_status(0, 8080) == 0",
+    "iptv_proxy_enabled_ports_distinct_status(8080, 65536) == ERANGE",
+):
+    assert marker in port_test, marker
+
 assert "launch_status = xupnpd_confirm_started(launch_status);" in startup
 
 rollback = function_body(source, "iptv_proxy_rollback_failed_start(")

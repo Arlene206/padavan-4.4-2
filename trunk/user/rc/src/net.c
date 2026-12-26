@@ -1609,10 +1609,14 @@ start_xupnpd_locked(char *wan_ifname)
 					   config_status);
 				break;
 			}
-			if (udpxy_port < 0 || udpxy_port > 65535) {
-				config_status = ERANGE;
+			udpxy_status = iptv_proxy_enabled_ports_distinct_status(
+				xport, udpxy_port);
+			if (udpxy_status != 0) {
+				config_status = udpxy_status;
 				errno = config_status;
-				logmessage(LOGNAME, "IPTV proxy port is out of range while preparing xupnpd configuration");
+				logmessage(LOGNAME,
+					   "XUPnPD and UDPXY HTTP ports conflict or are invalid (status=%d)",
+					   config_status);
 				break;
 			}
 			udpxy_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
