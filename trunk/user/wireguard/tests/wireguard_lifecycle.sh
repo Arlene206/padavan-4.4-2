@@ -422,7 +422,12 @@ assert_status 1 "$status"
 [ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "foreign rule conflict cleared fwmark"
 [ -f "$WG_TEST_ROUTE_TABLE" ] || fail "foreign rule conflict removed managed route"
 grep -F '10000: from all lookup 1234' "$WG_TEST_EVENTS" >/dev/null || fail "foreign rule was not observed"
-[ "$(grep -c '^ip -4 rule del pref 10000
+[ "$(grep -c '^ip -4 rule del pref 10000$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "cleanup deleted an unrelated rule sharing our priority"
+rm -f "$WG_TEST_FOREIGN_RULE"
+
+# Route teardown failure keeps wg0 and NAT until the exact route deletion can
+# be retried successfully.
+if WG_TEST_IP_ROUTE_DEL_STATUS=45 /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 45 "$status"
 [ -f "$WG_TEST_INTERFACE" ] || fail "failed policy-route teardown deleted wg0"
 [ -f "$WG_TEST_FIREWALL" ] || fail "failed policy-route teardown removed NAT state"
