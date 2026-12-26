@@ -893,6 +893,22 @@ start_wg()
 			fail_start "$interface_status" "cannot inspect interface state"
 			return $?
 		fi
+		# A direct "start" must enforce the same orphan-state gate as restart:
+		# externally deleted wg0 can leave policy or packet-mark rules behind.
+		if wg_route_require_no_orphan_policy_rules; then
+			:
+		else
+			start_status=$?
+			fail_start "$start_status" "orphaned policy-routing state prevents startup"
+			return $?
+		fi
+		if wg_packet_mark_require_no_orphan_rules; then
+			:
+		else
+			start_status=$?
+			fail_start "$start_status" "orphaned packet-mark state prevents startup"
+			return $?
+		fi
 		if ip link add dev "$WG_IFACE" type wireguard; then
 			WG_INTERFACE_CREATED=1
 		else

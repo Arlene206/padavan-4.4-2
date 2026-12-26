@@ -898,6 +898,19 @@ if grep -F 'ip link add dev wg0 type wireguard' "$WG_TEST_EVENTS" >/dev/null; th
 fi
 echo "WireGuard stop rejects orphaned connmark-save rule without policy routes: PASS"
 
+# A direct start must not bypass the orphan check that protects restart.
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "direct start recreated wg0 over an orphaned connmark-save rule"
+[ "$(cat "$WG_TEST_CONNMARK_SAVE")" -eq 1 ] || fail "direct start modified the orphaned connmark-save rule"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "direct start installed NAT before rejecting orphaned packet marks"
+assert_key_removed
+if grep -F 'ip link add dev wg0 type wireguard' "$WG_TEST_EVENTS" >/dev/null; then
+	fail "direct start created wg0 after detecting an orphaned connmark-save rule"
+fi
+echo "WireGuard direct start rejects orphaned packet-mark rules: PASS"
+
 rm -f "$WG_TEST_FIREWALL" "$WG_TEST_CONNMARK_SAVE"
 printf '1\n' > "$WG_TEST_CONNMARK_RESTORE"
 printf '1\n' > "$WG_TEST_FIREWALL"
