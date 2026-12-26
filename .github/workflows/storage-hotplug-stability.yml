@@ -2917,7 +2917,7 @@ jobs:
               assert restart_body.index("goto out;", preflight_failure) < stop_call
               assert "if (mount_status < 0)" not in restart_body
               assert restart_body.count("file_unlock(storage_lock);") == 1
-              if restart_name in ("restart_dms", "restart_torrent", "restart_aria"):
+              if restart_name in ("restart_dms", "restart_itunes", "restart_torrent", "restart_aria"):
                   stop_recheck = restart_body.index("stop_presence = ", stop_failure)
                   stop_compensation = restart_body.index("storage_service_restart_stop_compensated_by_absence(", stop_recheck)
                   assert stop_failure < stop_recheck < stop_compensation < start_gate
@@ -3586,7 +3586,7 @@ jobs:
               assert restart_body.index("goto out;", preflight_failure) < stop_call
               assert "if (mount_status < 0)" not in restart_body
               assert restart_body.count("file_unlock(storage_lock);") == 1
-              if restart_name in ("restart_dms", "restart_torrent", "restart_aria"):
+              if restart_name in ("restart_dms", "restart_itunes", "restart_torrent", "restart_aria"):
                   stop_recheck = restart_body.index("stop_presence = ", stop_failure)
                   stop_compensation = restart_body.index("storage_service_restart_stop_compensated_by_absence(", stop_recheck)
                   assert stop_failure < stop_recheck < stop_compensation < start_gate
