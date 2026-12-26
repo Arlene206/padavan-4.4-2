@@ -90,6 +90,54 @@ assert "probe_errno=errno;" in aria_stopped
 assert "errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in aria_stopped
 assert "kill_services(" not in aria_stopped
 
+# Legacy stop APIs return -1 and use errno as the authoritative reason.
+# Keep process-inventory and final-stop errors stable across diagnostics.
+for signature, unknown_text, stop_text in (
+    ("stop_dms_locked(void)",
+     "refusingname-widestopbecausedaemonpresenceisunknown(errno=%d)",
+     "daemon did not stop cleanly or process state is unknown (errno=%d)"),
+    ("stop_itunes_locked(void)",
+     "refusingPID-filestopbecausedaemonexecutableidentityisunknown(errno=%d)",
+     "daemon did not stop cleanly or process state is unknown (errno=%d)"),
+    ("stop_torrent_locked(void)",
+     "refusingstopbecausedaemonidentityisunknown(errno=%d)",
+     "daemon did not stop cleanly or process identity is unknown (errno=%d)"),
+    ("stop_aria_locked(void)",
+     "refusingstopbecausedaemonidentityisunknown(errno=%d)",
+     "daemon did not stop cleanly or process state is unknown (errno=%d)"),
+):
+    stop_body = "".join(body(signature).split())
+    for diagnostic in (unknown_text, stop_text):
+        log_at = stop_body.index(diagnostic)
+        restore_at = stop_body.index(
+            "rc_service_lifecycle_restore_errno(failure_errno);", log_at
+        )
+        return_at = stop_body.index("return-1;", restore_at)
+        assert log_at < restore_at < return_at
+    assert "failure_errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in stop_body
+
+samba_start = "".join(body("samba_ensure_daemon(const char *daemon,").split())
+for diagnostic in (
+    "%sprocessstateUNKNOWN;refusingstart/reload(errno=%d)",
+    "%sinventoryUNKNOWNbeforelaunch(errno=%d)",
+    "%sappearedbeforelaunch;refusingduplicate(errno=%d)",
+):
+    log_at = samba_start.index(diagnostic)
+    restore_at = samba_start.index(
+        "rc_service_lifecycle_restore_errno(failure_errno);", log_at
+    )
+    return_at = samba_start.index("return-1;", restore_at)
+    assert log_at < restore_at < return_at
+
+safe_unmount = "".join(body("umount_stor_path_range(").split())
+safe_invalid_log = safe_unmount.index(
+    "cannotinspectstoragetopologybeforesaferemoval"
+)
+safe_invalid_restore = safe_unmount.index(
+    "rc_service_lifecycle_restore_errno(EINVAL);", safe_invalid_log
+)
+assert safe_invalid_restore < safe_unmount.index("return-1;", safe_invalid_restore)
+
 compact_policy = "".join(policy.split())
 assert "command_errno>0?command_errno:EIO" in compact_policy
 assert "switch(final_presence)" in compact_policy

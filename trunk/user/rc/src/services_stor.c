@@ -2832,7 +2832,7 @@ samba_ensure_daemon(const char *daemon,
 	const char *daemon_path;
 	int command_status;
 	int launched_new_daemon = 0;
-	int start_errno;
+	int start_errno, failure_errno;
 	enum samba_daemon_action action;
 	struct process_snapshot current_snapshot;
 	enum process_presence current_presence;
@@ -2847,9 +2847,12 @@ samba_ensure_daemon(const char *daemon,
 
 	action = samba_daemon_action_for_presence(initial_snapshot->state);
 	if (action == SAMBA_DAEMON_ACTION_ABORT) {
-		errno = EIO;
+		failure_errno = EIO;
+		errno = failure_errno;
 		logmessage("Samba Server",
-			   "%s process state UNKNOWN; refusing start/reload", daemon);
+			   "%s process state UNKNOWN; refusing start/reload (errno=%d)",
+			   daemon, failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
@@ -2861,17 +2864,24 @@ samba_ensure_daemon(const char *daemon,
 		memset(&current_snapshot, 0, sizeof(current_snapshot));
 		current_presence = process_inventory_scan(daemon, &current_snapshot);
 		if (current_presence == PROCESS_PRESENCE_UNKNOWN) {
-			errno = current_snapshot.error ? current_snapshot.error : EIO;
+			failure_errno = current_snapshot.error > 0 ?
+				current_snapshot.error : EIO;
 			process_snapshot_release(&current_snapshot);
+			errno = failure_errno;
 			logmessage("Samba Server",
-				   "%s inventory UNKNOWN before launch", daemon);
+				   "%s inventory UNKNOWN before launch (errno=%d)",
+				   daemon, failure_errno);
+			rc_service_lifecycle_restore_errno(failure_errno);
 			return -1;
 		}
 		if (current_presence != PROCESS_PRESENCE_ABSENT) {
 			process_snapshot_release(&current_snapshot);
-			errno = EBUSY;
+			failure_errno = EBUSY;
+			errno = failure_errno;
 			logmessage("Samba Server",
-				   "%s appeared before launch; refusing duplicate", daemon);
+				   "%s appeared before launch; refusing duplicate (errno=%d)",
+				   daemon, failure_errno);
+			rc_service_lifecycle_restore_errno(failure_errno);
 			return -1;
 		}
 		process_snapshot_release(&current_snapshot);
@@ -4677,16 +4687,18 @@ stop_dms_locked(void)
 	char *svcs[] = { "minidlnad", NULL };
 	enum process_presence process_state;
 	int command_status, command_errno, final_state, probe_errno;
+	int failure_errno;
 
 	process_state = is_dms_run();
 	if (process_state == PROCESS_PRESENCE_ABSENT)
 		return 0;
 	if (process_state != PROCESS_PRESENCE_RUNNING) {
-		if (errno <= 0)
-			errno = EIO;
+		failure_errno = errno > 0 ? errno : EIO;
+		errno = failure_errno;
 		logmessage("MiniDLNA",
-			   "refusing name-wide stop because daemon presence is unknown (status=%d)",
-			   errno);
+			   "refusing name-wide stop because daemon presence is unknown (errno=%d)",
+			   failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
@@ -4697,9 +4709,11 @@ stop_dms_locked(void)
 	final_state = is_dms_run();
 	probe_errno = errno;
 	if (storage_service_stop_complete(command_status, final_state) != 0) {
-		errno = storage_service_stop_failure_errno(command_status, command_errno,
-						  final_state, probe_errno);
-		logmessage("MiniDLNA", "daemon did not stop cleanly or process state is unknown");
+		failure_errno = storage_service_stop_failure_errno(command_status, command_errno,
+							      final_state, probe_errno);
+		errno = failure_errno;
+		logmessage("MiniDLNA", "daemon did not stop cleanly or process state is unknown (errno=%d)", failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
@@ -5101,16 +5115,18 @@ stop_itunes_locked(void)
 {
 	enum process_presence process_state;
 	int command_status, command_errno, final_state, probe_errno;
+	int failure_errno;
 
 	process_state = is_itunes_run();
 	if (process_state == PROCESS_PRESENCE_ABSENT)
 		return 0;
 	if (process_state != PROCESS_PRESENCE_RUNNING) {
-		if (errno <= 0)
-			errno = EIO;
+		failure_errno = errno > 0 ? errno : EIO;
+		errno = failure_errno;
 		logmessage("Firefly",
-			   "refusing PID-file stop because daemon executable identity is unknown (status=%d)",
-			   errno);
+			   "refusing PID-file stop because daemon executable identity is unknown (errno=%d)",
+			   failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
@@ -5134,9 +5150,11 @@ stop_itunes_locked(void)
 	final_state = is_itunes_run();
 	probe_errno = errno;
 	if (storage_service_stop_complete(command_status, final_state) != 0) {
-		errno = storage_service_stop_failure_errno(command_status, command_errno,
-						  final_state, probe_errno);
-		logmessage("Firefly", "daemon did not stop cleanly or process state is unknown");
+		failure_errno = storage_service_stop_failure_errno(command_status, command_errno,
+							      final_state, probe_errno);
+		errno = failure_errno;
+		logmessage("Firefly", "daemon did not stop cleanly or process state is unknown (errno=%d)", failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 	return 0;
@@ -5468,14 +5486,17 @@ static int stop_torrent_locked(void)
 {
 	enum process_presence process_state;
 	int command_status, command_errno, final_state, probe_errno;
+	int failure_errno;
 
 	process_state = is_torrent_run();
 	if (process_state == PROCESS_PRESENCE_ABSENT)
 		return 0;
 	if (process_state != PROCESS_PRESENCE_RUNNING) {
-		if (!errno)
-			errno = EIO;
-		logmessage("Transmission", "refusing stop because daemon identity is unknown");
+		failure_errno = errno > 0 ? errno : EIO;
+		errno = failure_errno;
+		logmessage("Transmission",
+			   "refusing stop because daemon identity is unknown (errno=%d)", failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
@@ -5488,9 +5509,11 @@ static int stop_torrent_locked(void)
 	final_state = is_torrent_run();
 	probe_errno = errno;
 	if (storage_service_stop_complete(command_status, final_state) != 0) {
-		errno = storage_service_stop_failure_errno(command_status, command_errno,
-						  final_state, probe_errno);
-		logmessage("Transmission", "daemon did not stop cleanly or process identity is unknown");
+		failure_errno = storage_service_stop_failure_errno(command_status, command_errno,
+							      final_state, probe_errno);
+		errno = failure_errno;
+		logmessage("Transmission", "daemon did not stop cleanly or process identity is unknown (errno=%d)", failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
@@ -5738,15 +5761,18 @@ static int stop_aria_locked(void)
 {
 	enum process_presence process_state;
 	int command_status, command_errno, final_state, probe_errno;
+	int failure_errno;
 
 
 	process_state = is_aria_run();
 	if (process_state == PROCESS_PRESENCE_ABSENT)
 		return 0;
 	if (process_state != PROCESS_PRESENCE_RUNNING) {
-		if (!errno)
-			errno = EIO;
-		logmessage("Aria", "refusing stop because daemon identity is unknown");
+		failure_errno = errno > 0 ? errno : EIO;
+		errno = failure_errno;
+		logmessage("Aria",
+			   "refusing stop because daemon identity is unknown (errno=%d)", failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
@@ -5759,9 +5785,11 @@ static int stop_aria_locked(void)
 	final_state = is_aria_run();
 	probe_errno = errno;
 	if (storage_service_stop_complete(command_status, final_state) != 0) {
-		errno = storage_service_stop_failure_errno(command_status, command_errno,
-						  final_state, probe_errno);
-		logmessage("Aria", "daemon did not stop cleanly or process state is unknown");
+		failure_errno = storage_service_stop_failure_errno(command_status, command_errno,
+							      final_state, probe_errno);
+		errno = failure_errno;
+		logmessage("Aria", "daemon did not stop cleanly or process state is unknown (errno=%d)", failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
@@ -6895,6 +6923,7 @@ umount_stor_path_range(disk_info_t *disks_info, int port_b, int port_e,
 	if (!disks_info) {
 		errno = EINVAL;
 		logmessage("Storage", "cannot inspect storage topology before safe removal");
+		rc_service_lifecycle_restore_errno(EINVAL);
 		return -1;
 	}
 
