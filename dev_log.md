@@ -1,3 +1,9 @@
+## 2026-12-26 — Follow WAN VLAN startup abort checks through readiness adapter
+
+- WAN route Actions on exact SHA `59efef6fd7c213639eefa48bb67a0b02ca8bb77c` passed DNS-mode checked reads, PPPoE/manual-mode, WAN MTU, EAPOL, route flush, and other earlier checks, then failed only in `scripts/check_wan_vlan_setup.py`. The six early aborts inside `start_wan_internal()` now publish the WAN error marker through `wan_start_abort_with_remote_service_status()`, but the checker still expected the removed direct `wan_start_abort_with_error_state()` call.
+- Updated all six early-path assertions and the exact call-count assertion to validate the readiness-aware adapter; the lower-level error-state publisher itself remains separately validated, and the six pre-unit abort paths remain individually ordered.
+- Parent `main`: `59efef6fd7c213639eefa48bb67a0b02ca8bb77c`. Exact-head WAN route Actions must re-run; no local firmware build or hardware test is claimed.
+
 ## 2026-12-26 — Repair secondary WAN startup contract fallout
 
 - Follow-up exact-head failures on `29800014bc06afa8e62be6f56e2222d5ce7de92e` exposed three remaining assertions tied to the pre-refactor abort/call shape: WAN DNS SYN-cookie validation still expected `wan_start_abort_with_error_state()`; the HTTPD firewall preflight contract still searched for the legacy `start_wan();` invocation; and the DHCP callback workflow still expected the legacy abort adapter in the AP-client WISP failure path.
