@@ -229,3 +229,23 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+# stop_sit_tunnel() translates a failed presence probe to -1. Preserve the
+# positive probe status or the negative probe's errno across its diagnostic.
+stop_sit = function_body(SOURCE, "int stop_sit_tunnel(void)")
+stop_sit_compact = "".join(stop_sit.split())
+stop_probe = stop_sit_compact.index(
+    "errno=0;status=wan6_interface_presence_read(IFNAME_SIT,&interface_present);"
+)
+stop_failure = stop_sit_compact.index("if(status!=0){", stop_probe)
+stop_capture = stop_sit_compact.index(
+    "failure_errno=status>0?status:(errno>0?errno:EIO);", stop_failure
+)
+stop_log = stop_sit_compact.index(
+    'logmessage("WANIPv6","cannotdetermineSITtunnelpresencebeforeremoval(status=%d)",status);',
+    stop_capture,
+)
+stop_restore = stop_sit_compact.index("errno=failure_errno;", stop_log)
+stop_return = stop_sit_compact.index("return-1;", stop_restore)
+assert stop_probe < stop_failure < stop_capture < stop_log < stop_restore < stop_return

@@ -1718,14 +1718,16 @@ failed:
 #undef WAN6_SIT_READ_CHECK
 int stop_sit_tunnel(void)
 {
-	int status, interface_present = 0;
+	int status, interface_present = 0, failure_errno;
 
+	errno = 0;
 	status = wan6_interface_presence_read(IFNAME_SIT, &interface_present);
 	if (status != 0) {
-		errno = status;
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6",
 			   "cannot determine SIT tunnel presence before removal (status=%d)",
 			   status);
+		errno = failure_errno;
 		return -1;
 	}
 	if (!interface_present)

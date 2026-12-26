@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve SIT presence-probe errno
+
+- `stop_sit_tunnel()` translated a failed SIT interface-presence probe to `-1`, but its diagnostic could overwrite the positive probe errno or the underlying errno from a negative probe result.
+- The probe now starts with a cleared errno, snapshots the positive status or negative-operation errno (falling back to EIO), logs, and restores that errno before returning `-1`.
+- Extended `check_wan6_sit_identity_rollback.py` with exact probe/capture/log/restore ordering assertions. The existing WAN IPv6 native route rollback workflow already runs this checker.
+- No local checker, C test, firmware build or hardware test was executed; exact-SHA Actions remain the verification gate.
+
 ## 2026-12-26 — Preserve first IPv6 teardown errno
 
 - `wan6_down()` used first-error status aggregation but did not preserve the errno corresponding to that first failure while subsequent best-effort teardown continued.
