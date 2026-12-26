@@ -3365,6 +3365,7 @@ print("Optional RC daemon startup status propagation and feature guards: PASS")
 # optional_daemon_policy. Restart callers must re-probe after a nonzero stop
 # result and start only when a fresh complete inventory confirms ABSENT.
 for signature, daemon, stop_name, start_name, label in (
+    ("restart_ss_tunnel(void)", "ss-tunnel", "stop_ss_tunnel()", "start_ss_tunnel_with_mode(ss_tunnel_mode)", "Shadowsocks tunnel"),
     ("restart_vlmcsd(void)", "vlmcsd", "stop_vlmcsd()", "start_vlmcsd_with_mode(enabled)", "vlmcsd"),
     ("restart_iperf3(void)", "iperf3", "stop_iperf3()", "start_iperf3_with_mode(enabled)", "iperf3"),
 ):
@@ -3383,7 +3384,8 @@ for signature, daemon, stop_name, start_name, label in (
     assert "optional_daemon_stop_failure_errno(" in restart_body[presence_check:restart_gate]
     assert "PROCESS_PRESENCE_ABSENT" in restart_body
     assert "PROCESS_PRESENCE_UNKNOWN" in restart_body or "process_state" in restart_body
-    assert "if (!enabled)" in restart_body
+    disabled_gate = "if (ss_tunnel_mode != 1)" if daemon == "ss-tunnel" else "if (enabled != 1)"
+    assert disabled_gate in restart_body
     assert "return stop_status;" in restart_body
     assert "complete process inventory confirms absence; continuing restart" in restart_body
 

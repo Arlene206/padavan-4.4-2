@@ -2539,7 +2539,8 @@ int start_ss_tunnel(void)
 int restart_ss_tunnel(void)
 {
 	int ss_tunnel_mode = 0;
-	int config_status, stop_status;
+	int config_status, stop_status, stop_errno = 0, scan_error = 0;
+	enum process_presence process_state;
 
 	config_status = service_enabled_mode_status(
 		"Shadowsocks tunnel", "ss-tunnel_enable", &ss_tunnel_mode);
@@ -2550,9 +2551,28 @@ int restart_ss_tunnel(void)
 		return config_status;
 	}
 
+	errno = 0;
 	stop_status = stop_ss_tunnel();
 	if (stop_status != 0) {
-		logmessage(LOGNAME, "ss_tunnel restart aborted because stop failed");
+		stop_errno = errno;
+		process_state = optional_daemon_presence("ss-tunnel", &scan_error);
+		if (!optional_daemon_restart_can_start(stop_status, process_state)) {
+			errno = optional_daemon_stop_failure_errno(
+				stop_status, stop_errno, process_state, scan_error);
+			logmessage(LOGNAME,
+				   "Shadowsocks tunnel restart aborted: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
+				   stop_status, process_state, scan_error);
+			return stop_status;
+		}
+		logmessage(LOGNAME,
+			   "Shadowsocks tunnel stop command reported status=%d, but complete process inventory confirms absence; continuing restart",
+			   stop_status);
+	}
+
+	if (ss_tunnel_mode != 1) {
+		if (stop_status != 0)
+			errno = optional_daemon_stop_failure_errno(
+				stop_status, stop_errno, PROCESS_PRESENCE_ABSENT, 0);
 		return stop_status;
 	}
 	return start_ss_tunnel_with_mode(ss_tunnel_mode);
@@ -2665,7 +2685,7 @@ int restart_vlmcsd(void)
 			   stop_status);
 	}
 
-	if (!enabled) {
+	if (enabled != 1) {
 		if (stop_status != 0)
 			errno = optional_daemon_stop_failure_errno(
 				stop_status, stop_errno, PROCESS_PRESENCE_ABSENT, 0);
@@ -2753,7 +2773,7 @@ int restart_iperf3(void)
 			   stop_status);
 	}
 
-	if (!enabled) {
+	if (enabled != 1) {
 		if (stop_status != 0)
 			errno = optional_daemon_stop_failure_errno(
 				stop_status, stop_errno, PROCESS_PRESENCE_ABSENT, 0);
