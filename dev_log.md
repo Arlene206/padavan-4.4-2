@@ -2,7 +2,7 @@
 
 - Confirmed a callback failure for valid VPN client configurations with no route intent: the route builder accepts absent optional remote selectors and can suppress a remote route that overlaps the LAN, but the route-lease validator rejected the resulting all-zero route flags. A simple no-journal workaround would also be unsafe: the down callback could mistake that modern route-less session for a legacy missing journal and, after live selectors changed, attempt to delete routes never installed by that session.
 - Route lease records now permit a validated zero-route intent. The up callback persists that marker atomically, while route application is a no-op when both route flags are clear. The legacy down fallback also publishes an empty marker and treats any successfully published record as present, then removes it through the same validated teardown path.
-- Added a GNU89 round-trip/apply regression for route-less records and strengthened the source contract around record validation, publication and teardown. Exact-SHA Actions results are pending; no local firmware build or physical-router test is claimed.
+- Added a GNU89 round-trip/apply regression for route-less records and strengthened the route-lease source contract around record validation, publication and teardown. The broader VPN NVRAM integration checker also now expects the explicit empty-marker publication and removal sequence. Exact-SHA Actions results are pending; no local firmware build or physical-router test is claimed.
 
 ## 2026-12-26 — Report detached update-worker rollback failures and align PID 1 source contract
 
