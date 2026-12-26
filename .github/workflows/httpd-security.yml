@@ -1288,7 +1288,8 @@ jobs:
           route_flush_restore_check = full_restart_routes.index(
               "if (static_lan_route_status != 0)", route_flush_restore)
           route_flush_restore_return = full_restart_routes.index(
-              "return status;", route_flush_restore_check)
+              "return wan_start_abort_with_error_state(status);",
+              route_flush_restore_check)
           assert route_flush_restore < route_flush_restore_check < route_flush_restore_return < full_restart_routes.index("phy_clear_mac_table()")
           assert "static LAN route restoration also failed after interface route flush error" in full_restart_routes[route_flush_restore_check:route_flush_restore_return]
           assert "test_failed_route_flush_restores_lan_routes_and_preserves_first_error" in route_flush_test

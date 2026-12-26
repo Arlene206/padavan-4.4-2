@@ -971,7 +971,8 @@ route_restore_pos = full_restart_routes.index(
     "status = rc_wan_restore_lan_routes_after_failed_step(", route_gate_pos)
 route_restore_check = full_restart_routes.index(
     "if (static_lan_route_status != 0)", route_restore_pos)
-route_restore_return = full_restart_routes.index("return status;", route_restore_check)
+route_restore_return = full_restart_routes.index(
+    "return wan_start_abort_with_error_state(status);", route_restore_check)
 assert route_gate_pos < route_restore_pos < route_restore_check < route_restore_return < full_restart_routes.index("phy_clear_mac_table()")
 assert "static LAN route restoration also failed after interface route flush error" in full_restart_routes[route_restore_check:route_restore_return]
 assert "test_failed_route_flush_restores_lan_routes_and_preserves_first_error" in ROUTE_FLUSH_POLICY_TEST
@@ -983,7 +984,11 @@ for call, diagnostic in (
     capture = full_restart_routes.index(f"status = {call};")
     gate = full_restart_routes.index("if (status != 0)", capture)
     log = full_restart_routes.index(diagnostic, gate)
-    returned = full_restart_routes.index("return status;", log)
+    if call == "stop_wan()":
+        returned = full_restart_routes.index("return status;", log)
+    else:
+        returned = full_restart_routes.index(
+            "return wan_start_abort_with_error_state(status);", log)
     assert capture < gate < log < returned, call
 cache_policy = compact(body(ROUTE_FLUSH_POLICY_SOURCE, "rc_wan_route_flush_and_cache_apply("))
 assert "rc_wan_route_flush_apply(ifnames, count, flush)" in cache_policy

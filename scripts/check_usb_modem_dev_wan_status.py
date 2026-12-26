@@ -35,6 +35,8 @@ def require_status_propagation(source: str, signature: str, description: str) ->
     assignment = body.find("status = select_usb_modem_to_wan();")
     check = body.find("if (status != 0)", assignment)
     returned = body.find("return status;", check)
+    abort_returned = body.find("return wan_start_abort_with_error_state(status);", check)
+    returned = min(position for position in (returned, abort_returned) if position >= 0)
     require(assignment >= 0 and check > assignment and returned > check,
             f"{description} must stop when USB modem selection publication fails")
 
