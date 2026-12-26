@@ -190,12 +190,42 @@ jobs:
           assert "nvram_set_int(param_name, value)" in nvram_writer
           assert 'httpd_nvram_set_int_status("httpd_started", started, 1)' in started_writer
           assert "launch_status = _eval(httpd_argv, NULL, 0, NULL);" in start
+          assert "int launch_status, launch_errno, attempt" in start
           assert 'return httpd_start_failure_recover(launch_status, "launcher");' in start
           launcher = start.index("launch_status = _eval(httpd_argv, NULL, 0, NULL);")
           launcher_failure = start.index("if (launch_status != 0)", launcher)
-          launcher_recovery = start.index('return httpd_start_failure_recover(launch_status, "launcher");', launcher_failure)
-          initial_wait_after_launcher = start.index('service_start_probe_wait("HTTPD", HTTPD_START_INITIAL_WAIT_SECONDS)')
-          assert launcher < launcher_failure < launcher_recovery < initial_wait_after_launcher
+          launcher_errno_capture = start.index(
+              "launch_errno = rc_service_start_failure_errno(launch_status, errno);",
+              launcher_failure,
+          )
+          launcher_errno_restore_before_log = start.index(
+              "errno = launch_errno;", launcher_errno_capture
+          )
+          launcher_log = start.index(
+              '"HTTPD launcher failed (status=%d, errno=%d)"',
+              launcher_errno_restore_before_log,
+          )
+          launcher_errno_restore_after_log = start.index(
+              "rc_service_lifecycle_restore_errno(launch_errno);", launcher_log
+          )
+          launcher_recovery = start.index(
+              'return httpd_start_failure_recover(launch_status, "launcher");',
+              launcher_errno_restore_after_log,
+          )
+          initial_wait_after_launcher = start.index(
+              'service_start_probe_wait("HTTPD", HTTPD_START_INITIAL_WAIT_SECONDS)'
+          )
+          launcher_errno_clear = start.rfind("errno = 0;", 0, launcher)
+          assert 0 <= launcher_errno_clear < launcher < launcher_failure
+          assert (
+              launcher < launcher_failure < launcher_errno_capture
+              < launcher_errno_restore_before_log < launcher_log
+              < launcher_errno_restore_after_log < launcher_recovery
+              < initial_wait_after_launcher
+          )
+          assert "launch_status, launch_errno);" in start[
+              launcher_log:launcher_errno_restore_after_log
+          ]
           assert "httpd_start_postcondition(launch_status, presence)" in start
           assert "httpd_start_postcondition_requires_recovery(presence)" in start
           assert "process_presence != PROCESS_PRESENCE_ABSENT" in policy

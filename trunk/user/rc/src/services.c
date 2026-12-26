@@ -3466,7 +3466,7 @@ start_httpd_locked(int restart_fw)
 {
 	struct httpd_start_config start_config;
 	int http_proto, argv_index, http_port, restart_fw_need, firewall_enabled = 0;
-	int launch_status, attempt, status, scan_error, firewall_status = 0;
+	int launch_status, launch_errno, attempt, status, scan_error, firewall_status = 0;
 	int firewall_errno = 0;
 	enum process_presence presence;
 	char http_port_s[8];
@@ -3595,9 +3595,15 @@ start_httpd_locked(int restart_fw)
 		return status;
 	}
 
+	errno = 0;
 	launch_status = _eval(httpd_argv, NULL, 0, NULL);
 	if (launch_status != 0) {
-		logmessage(LOGNAME, "HTTPD launcher failed: %d", launch_status);
+		launch_errno = rc_service_start_failure_errno(launch_status, errno);
+		errno = launch_errno;
+		logmessage(LOGNAME,
+			   "HTTPD launcher failed (status=%d, errno=%d)",
+			   launch_status, launch_errno);
+		rc_service_lifecycle_restore_errno(launch_errno);
 		return httpd_start_failure_recover(launch_status, "launcher");
 	}
 
