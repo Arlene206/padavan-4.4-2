@@ -785,7 +785,7 @@ start_gate_compact = "".join(start_gate.split())
 lease_clear_failure = (
     "if(clear_vpns_lease_file()!=0){"
     "saved_errno=errno>0?errno:EIO;"
-    'logmessage(VPNS_LOG_NAME,"cannot clear VPN lease inventory safely (errno=%d)",saved_errno);'
+    'logmessage(VPNS_LOG_NAME,"cannotclearVPNleaseinventorysafely(errno=%d)",saved_errno);'
     "errno=saved_errno;return-1;}"
 )
 require(start_gate_compact.count(lease_clear_failure) == 2,

@@ -2558,7 +2558,7 @@ samba_failure_errno = samba_require_absent_compact.index(
     "failure_errno=scan_error?scan_error:EIO;"
 )
 samba_logger = samba_require_absent_compact.index(
-    "logmessage(\\"SambaServer\\","
+    'logmessage("SambaServer",'
 )
 samba_restore = samba_require_absent_compact.index(
     "rc_service_lifecycle_restore_errno(failure_errno);", samba_logger

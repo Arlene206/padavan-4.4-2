@@ -1,3 +1,13 @@
+## 2026-12-27 — Correct compacted WAN/VPN contracts and Samba checker syntax
+
+- WAN callback `52025047538` on parent `0b797e1` reached the native static-address contract after the earlier SIT and C regression stages passed. The new matcher searched for `goto native_failed;` even though it compared a whitespace-compacted function body; corrected the token to `gotonative_failed;` without loosening the order check.
+- VPN server `52025047497` passed preceding GNU89/ASAN/UBSAN C tests and failed at the lease-clear diagnostic count. The checker compacts all whitespace, including inside string literals; corrected its expected diagnostic to the compact spelling.
+- Process inventory `52024680420` on parent `2d27400` failed Python parsing at the malformed escaped Samba log literal before the remainder of source checks. Replaced it with a valid single-quoted Python string.
+- Firewall Startup `52025047508`, AI handoff `52025047605`, HTTPD `52025047889`, 802.1x `52025047466`, workflow-size guard `52025047505`, and the listed MiniUPnP network/lease, options, SSDP, UDP, NFQUEUE and select suites PASS on `0b797e1`.
+- Checker-only corrections plus handoff/log. No production C or local test run claimed. Revalidate current tip; L3 firmware and L4 hardware remain unverified. THIS COMMIT.
+
+---
+
 ## 2026-12-27 — Align WAN, VPN and firewall boot source contracts
 
 - On parent SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`, WAN DHCP callback `52024680427` passed the earlier SIT teardown matcher and tests but failed a stale check that expected native static address addition to use `WAN6_NATIVE_CHECK`. Production instead uses explicit eval status handling, records successful address ownership, and routes failures to `native_failed`; the workflow now asserts that guarded sequence and errno/rollback path.

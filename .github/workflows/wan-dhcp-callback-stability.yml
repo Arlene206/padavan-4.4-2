@@ -2121,7 +2121,7 @@ jobs:
               static_addr_failure,
           )
           static_addr_rollback = native_start_compact.index(
-              "goto native_failed;", static_addr_errno
+              "gotonative_failed;", static_addr_errno
           )
           first_native_route = native_start_compact.index(
               "WAN6_NATIVE_CHECK(wan6_native_route_note_add(",
