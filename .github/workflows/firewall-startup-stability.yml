@@ -1716,8 +1716,15 @@ jobs:
           assert "RC_IO_MAX_EINTR_RETRIES + 1U" in tests
           assert "read_fail_errno = EIO" in tests
           assert "fail_unlink_count = 1" in tests
+          registry_track = body(policy, "static int\\nfirewall_hook_cleanup_registry_track(")
+          registry_retry = body(policy, "static int\\nfirewall_hook_cleanup_registry_retry(")
+          assert "FIREWALL_HOOK_CLEANUP_MAX_PENDING" in registry_track
+          assert "remove_fn(candidate, context)" in registry_retry
+          assert "firewall_hook_cleanup_registry_track" in source
+          assert "firewall_retry_staged_hook_cleanups()" in source
           for path in ("shadowsocks_staged", "int_iptables_staged", "opt_iptables_staged"):
-              assert "if (%s[0] && firewall_hook_file_remove(%s) != 0)" % (path, path) in source
+              assert "firewall_remove_staged_hook(%s," % path in source
+          assert "test_hook_cleanup_registry_retries_and_retains_paths" in tests
           print("Firewall hook cleanup bounded EINTR retry contract: PASS")
           PY
 

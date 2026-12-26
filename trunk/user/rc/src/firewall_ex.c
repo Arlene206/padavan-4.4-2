@@ -54,6 +54,7 @@
 
 static firewall_restore_transaction_t firewall_core_restore_transaction;
 static int firewall_core_restore_transaction_active;
+static firewall_hook_cleanup_registry_t firewall_hook_cleanup_registry;
 
 static int
 firewall_rp_filter_interface_is_present(const char *ifname, int *present)
@@ -783,6 +784,64 @@ firewall_log_hook_cleanup_failure(const char *operation, const char *path,
 	logmessage(LOGNAME, "%s: cannot remove staged hook %s (errno=%d)",
 		   operation, path ? path : "(unknown)", error_number);
 	return error_number;
+}
+
+static int
+firewall_hook_cleanup_remove_adapter(char *path, void *context)
+{
+    (void)context;
+    return firewall_hook_file_remove(path);
+}
+
+/* Persist failed staged-hook cleanup and retry it before any later rebuild. */
+static int
+firewall_remove_staged_hook(char *path, const char *operation)
+{
+    int saved_errno;
+
+    if (!path || !path[0])
+        return 0;
+    if (firewall_hook_file_remove(path) == 0)
+        return 0;
+
+    saved_errno = errno ? errno : EIO;
+    if (firewall_hook_cleanup_registry_track(
+            &firewall_hook_cleanup_registry, path) == 0) {
+        logmessage(LOGNAME, "%s: staged hook cleanup deferred for retry",
+                   operation ? operation : "Firewall");
+    } else {
+        logmessage(LOGNAME,
+                   "%s: cannot retain staged hook cleanup path %s (errno=%d); refusing future rebuilds",
+                   operation ? operation : "Firewall", path, saved_errno);
+    }
+    errno = saved_errno;
+    return saved_errno;
+}
+
+static int
+firewall_retry_staged_hook_cleanups(void)
+{
+    unsigned int i;
+
+    if (firewall_hook_cleanup_registry.untracked) {
+        logmessage(LOGNAME,
+                   "Refusing firewall rebuild: a failed staged-hook cleanup path could not be tracked");
+        errno = EBUSY;
+        return EBUSY;
+    }
+    if (firewall_hook_cleanup_registry.count == 0)
+        return 0;
+    if (firewall_hook_cleanup_registry_retry(
+            &firewall_hook_cleanup_registry,
+            firewall_hook_cleanup_remove_adapter, NULL) == 0)
+        return 0;
+
+    for (i = 0; i < firewall_hook_cleanup_registry.count; ++i)
+        logmessage(LOGNAME,
+                   "Refusing firewall rebuild: staged hook cleanup remains pending at %s",
+                   firewall_hook_cleanup_registry.paths[i]);
+    errno = EBUSY;
+    return EBUSY;
 }
 
 /* Rule-file preparation failures are distinct from restore-command failures:
@@ -5070,6 +5129,11 @@ start_firewall_ex_locked(void)
 	int adbyby_snapshot_status;
 	int adbyby_restore_result;
 #endif
+	/* A prior staged-hook unlink failure is just as important as a
+	 * restore snapshot: do not publish a new ruleset while it remains. */
+	if (firewall_retry_staged_hook_cleanups() != 0)
+		return EBUSY;
+
 	/* A previous cleanup failure or incomplete rollback is persistent
 	 * recovery state. Do not discard its paths or start another ruleset apply. */
 	if (firewall_restore_transaction_prepare_reset(&firewall_core_restore_transaction,
@@ -5473,7 +5537,7 @@ firewall_restore_complete:
 				     sizeof(shadowsocks_staged)) == 0) {
 		hook_error = firewall_log_command_failure("Shadowsocks firewall hook", doSystem("sh %s", shadowsocks_staged));
 		status = rc_first_service_start_status(status, hook_error);
-		if (firewall_hook_file_remove(shadowsocks_staged) != 0) {
+		if (firewall_remove_staged_hook(shadowsocks_staged, "Shadowsocks firewall hook") != 0) {
 			hook_error = firewall_log_hook_cleanup_failure("Shadowsocks firewall hook",
 						       shadowsocks_staged, errno);
 			status = rc_first_service_start_status(status, hook_error);
@@ -5484,7 +5548,7 @@ firewall_restore_complete:
 			hook_error = firewall_log_hook_stage_failure("Shadowsocks firewall hook", hook_stage_status);
 			status = rc_first_service_start_status(status, hook_error);
 		}
-		if (shadowsocks_staged[0] && firewall_hook_file_remove(shadowsocks_staged) != 0) {
+		if (shadowsocks_staged[0] && firewall_remove_staged_hook(shadowsocks_staged, "Shadowsocks firewall hook") != 0) {
 			hook_error = firewall_log_hook_cleanup_failure(
 				"Shadowsocks firewall hook", shadowsocks_staged, errno);
 			status = rc_first_service_start_status(status, hook_error);
@@ -5541,7 +5605,7 @@ firewall_restore_complete:
 		hook_error = firewall_log_command_failure("Persistent post-firewall hook",
 						  doSystem("%s", int_iptables_staged));
 		status = rc_first_service_start_status(status, hook_error);
-		if (firewall_hook_file_remove(int_iptables_staged) != 0) {
+		if (firewall_remove_staged_hook(int_iptables_staged, "Persistent post-firewall hook") != 0) {
 			hook_error = firewall_log_hook_cleanup_failure("Persistent post-firewall hook",
 						       int_iptables_staged, errno);
 			status = rc_first_service_start_status(status, hook_error);
@@ -5552,7 +5616,7 @@ firewall_restore_complete:
 			hook_error = firewall_log_hook_stage_failure("Persistent post-firewall hook", hook_stage_status);
 			status = rc_first_service_start_status(status, hook_error);
 		}
-		if (int_iptables_staged[0] && firewall_hook_file_remove(int_iptables_staged) != 0) {
+		if (int_iptables_staged[0] && firewall_remove_staged_hook(int_iptables_staged, "Persistent post-firewall hook") != 0) {
 			hook_error = firewall_log_hook_cleanup_failure(
 				"Persistent post-firewall hook", int_iptables_staged, errno);
 			status = rc_first_service_start_status(status, hook_error);
@@ -5565,7 +5629,7 @@ firewall_restore_complete:
 		hook_error = firewall_log_command_failure("Optware iptables update hook",
 						  doSystem("%s update", opt_iptables_staged));
 		status = rc_first_service_start_status(status, hook_error);
-		if (firewall_hook_file_remove(opt_iptables_staged) != 0) {
+		if (firewall_remove_staged_hook(opt_iptables_staged, "Optware iptables update hook") != 0) {
 			hook_error = firewall_log_hook_cleanup_failure("Optware iptables update hook",
 						       opt_iptables_staged, errno);
 			status = rc_first_service_start_status(status, hook_error);
@@ -5576,7 +5640,7 @@ firewall_restore_complete:
 			hook_error = firewall_log_hook_stage_failure("Optware iptables update hook", hook_stage_status);
 			status = rc_first_service_start_status(status, hook_error);
 		}
-		if (opt_iptables_staged[0] && firewall_hook_file_remove(opt_iptables_staged) != 0) {
+		if (opt_iptables_staged[0] && firewall_remove_staged_hook(opt_iptables_staged, "Optware iptables update hook") != 0) {
 			hook_error = firewall_log_hook_cleanup_failure(
 				"Optware iptables update hook", opt_iptables_staged, errno);
 			status = rc_first_service_start_status(status, hook_error);

@@ -89,6 +89,75 @@ test_unlink_once(const char *path)
 	}
 	return unlink(path);
 }
+
+typedef struct {
+    unsigned int failures;
+    unsigned int calls;
+} registry_remove_context_t;
+
+static int
+test_registry_remove(char *path, void *context)
+{
+    registry_remove_context_t *state = (registry_remove_context_t *)context;
+
+    ++state->calls;
+    if (state->failures) {
+        --state->failures;
+        errno = EACCES;
+        return -1;
+    }
+    path[0] = '\0';
+    return 0;
+}
+
+static void
+test_hook_cleanup_registry_retries_and_retains_paths(void)
+{
+    firewall_hook_cleanup_registry_t registry;
+    registry_remove_context_t state;
+    unsigned int i;
+    char path[64];
+
+    memset(&registry, 0, sizeof(registry));
+    memset(&state, 0, sizeof(state));
+    assert(firewall_hook_cleanup_registry_track(
+        &registry, "/home/root/.post-firewall-ABC123") == 0);
+    assert(firewall_hook_cleanup_registry_track(
+        &registry, "/home/root/.post-firewall-ABC123") == 0);
+    assert(registry.count == 1 && !registry.untracked);
+
+    state.failures = 1;
+    errno = 0;
+    assert(firewall_hook_cleanup_registry_retry(
+        &registry, test_registry_remove, &state) == -1);
+    assert(errno == EACCES && state.calls == 1);
+    assert(registry.count == 1);
+    assert(strcmp(registry.paths[0], "/home/root/.post-firewall-ABC123") == 0);
+
+    assert(firewall_hook_cleanup_registry_retry(
+        &registry, test_registry_remove, &state) == 0);
+    assert(state.calls == 2 && registry.count == 0);
+
+    memset(&registry, 0, sizeof(registry));
+    errno = 0;
+    assert(firewall_hook_cleanup_registry_track(
+        &registry, "/tmp/not-a-hook") == -1);
+    assert(errno == EINVAL && registry.untracked);
+    errno = 0;
+    assert(firewall_hook_cleanup_registry_retry(
+        &registry, test_registry_remove, &state) == -1);
+    assert(errno == EBUSY);
+
+    memset(&registry, 0, sizeof(registry));
+    for (i = 0; i < FIREWALL_HOOK_CLEANUP_MAX_PENDING; ++i) {
+        assert(snprintf(path, sizeof(path), "/home/root/.hook-%u", i) > 0);
+        assert(firewall_hook_cleanup_registry_track(&registry, path) == 0);
+    }
+    assert(registry.count == FIREWALL_HOOK_CLEANUP_MAX_PENDING);
+    assert(firewall_hook_cleanup_registry_track(
+        &registry, "/home/root/.hook-overflow") == -1);
+    assert(errno == ENOSPC && registry.untracked);
+}
 static unsigned int
 test_directory_entry_count(const char *path)
 {
@@ -189,6 +258,7 @@ int main(void){
  char root[]="/tmp/firewall-hook-file-test.XXXXXX",dir[256],src[256],linkp[256],hard[256],fifo[256],sentinel[256],staged[512],buf[128];
  FILE *fp;struct stat st;int fd;
  assert(mkdtemp(root));
+ test_hook_cleanup_registry_retries_and_retains_paths();
  assert(snprintf(dir,sizeof(dir),"%s/private",root)>0);assert(mkdir(dir,0700)==0);
  assert(snprintf(src,sizeof(src),"%s/source.sh",root)>0);
  assert(snprintf(linkp,sizeof(linkp),"%s/source-link.sh",root)>0);

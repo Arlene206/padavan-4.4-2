@@ -207,4 +207,110 @@ firewall_hook_file_remove(char *staged_path)
 {
     return firewall_hook_file_remove_with(staged_path, FIREWALL_HOOK_FILE_UNLINK);
 }
+#define FIREWALL_HOOK_CLEANUP_MAX_PENDING 8U
+#define FIREWALL_HOOK_CLEANUP_PATH_SIZE 256U
+
+typedef struct {
+    unsigned int count;
+    int untracked;
+    char paths[FIREWALL_HOOK_CLEANUP_MAX_PENDING]
+              [FIREWALL_HOOK_CLEANUP_PATH_SIZE];
+} firewall_hook_cleanup_registry_t;
+
+typedef int (*firewall_hook_cleanup_remove_fn)(char *path, void *context);
+
+static int
+firewall_hook_cleanup_path_is_safe(const char *path)
+{
+    const unsigned char *p;
+
+    if (!path || strncmp(path, "/home/root/", 11) != 0 ||
+        !path[11] || strlen(path) >= FIREWALL_HOOK_CLEANUP_PATH_SIZE ||
+        strchr(path + 11, '/') != NULL || strcmp(path + 11, ".") == 0 ||
+        strcmp(path + 11, "..") == 0)
+        return 0;
+
+    for (p = (const unsigned char *)path + 11; *p; ++p) {
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
+              (*p >= '0' && *p <= '9') || *p == '.' || *p == '_' || *p == '-'))
+            return 0;
+        if (*p == '.' && p[1] == '.')
+            return 0;
+    }
+    return 1;
+}
+
+/* Track a failed unlink before the caller's stack-owned path goes out of scope. */
+static int
+firewall_hook_cleanup_registry_track(firewall_hook_cleanup_registry_t *registry,
+                                     const char *path)
+{
+    unsigned int i;
+
+    if (!registry || !firewall_hook_cleanup_path_is_safe(path)) {
+        if (registry)
+            registry->untracked = 1;
+        errno = EINVAL;
+        return -1;
+    }
+    for (i = 0; i < registry->count; ++i)
+        if (strcmp(registry->paths[i], path) == 0)
+            return 0;
+    if (registry->untracked ||
+        registry->count >= FIREWALL_HOOK_CLEANUP_MAX_PENDING) {
+        registry->untracked = 1;
+        errno = ENOSPC;
+        return -1;
+    }
+    memcpy(registry->paths[registry->count], path, strlen(path) + 1);
+    ++registry->count;
+    return 0;
+}
+
+/* Retry every retained path; failed entries remain owned by the registry. */
+static int
+firewall_hook_cleanup_registry_retry(firewall_hook_cleanup_registry_t *registry,
+                                     firewall_hook_cleanup_remove_fn remove_fn,
+                                     void *context)
+{
+    unsigned int i, j;
+    int failed, saved_errno;
+
+    if (!registry || !remove_fn) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (registry->untracked) {
+        errno = EBUSY;
+        return -1;
+    }
+
+    failed = 0;
+    saved_errno = 0;
+    i = 0;
+    while (i < registry->count) {
+        char candidate[FIREWALL_HOOK_CLEANUP_PATH_SIZE];
+
+        memcpy(candidate, registry->paths[i], sizeof(candidate));
+        errno = 0;
+        if (remove_fn(candidate, context) == 0) {
+            for (j = i + 1; j < registry->count; ++j)
+                memcpy(registry->paths[j - 1], registry->paths[j],
+                       sizeof(registry->paths[j - 1]));
+            --registry->count;
+            registry->paths[registry->count][0] = '\0';
+        } else {
+            if (!saved_errno)
+                saved_errno = errno ? errno : EIO;
+            failed = 1;
+            ++i;
+        }
+    }
+    if (failed) {
+        errno = saved_errno;
+        return -1;
+    }
+    return 0;
+}
+
 #endif
