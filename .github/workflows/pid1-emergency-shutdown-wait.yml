@@ -12,6 +12,7 @@ on:
       - "trunk/user/rc/src/pid1_sync_child_wait_policy.h"
       - "trunk/user/rc/src/tests/pid1_sync_child_wait_policy.c"
       - "scripts/check_pid1_emergency_shutdown_wait.py"
+      - "scripts/check_pid1_signal_contract.py"
   pull_request:
     paths:
       - ".github/workflows/pid1-emergency-shutdown-wait.yml"
@@ -49,5 +50,7 @@ jobs:
             -o "$RUNNER_TEMP/pid1-signal-policy"
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/pid1-signal-policy"
+      - name: Verify PID 1 signal deferral and session-before-console ordering
+        run: python3 scripts/check_pid1_signal_contract.py
       - name: Verify emergency shutdown wait ordering
         run: python3 scripts/check_pid1_emergency_shutdown_wait.py
