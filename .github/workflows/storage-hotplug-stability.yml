@@ -1118,7 +1118,7 @@ jobs:
           assert "if (home_status != 0)" in eject
           assert "return restore_home_dir() == 0 ? 0 : -1;" in eject
           eject_all = function_body(storage, "safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,")
-          status_eject_all = function_body(storage, "safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,")
+          status_eject_all = function_body(storage, "safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)")
           legacy_eject_all = function_body(storage, "safe_remove_all_stor_devices(int do_spindown)")
           assert "return safe_remove_all_stor_devices_with_snapshot(do_spindown, eject_complete, NULL);" in status_eject_all
           assert "return safe_remove_all_stor_devices_with_status(do_spindown, NULL);" in legacy_eject_all

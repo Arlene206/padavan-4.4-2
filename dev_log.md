@@ -1,3 +1,13 @@
+## 2026-12-26 00:56 PST (UTC-8) — Restore storage wrapper contract after exact-head regression
+
+- Exact validation SHA `4759ce12582630b6e58e58c9bff7f4d30dd58f98` USB storage run `51924376853` failed only at the final whole-storage caller-graph source-contract step. The failing Python heredoc line 200 assigned `status_eject_all` to the new snapshot-aware implementation instead of the compatibility `safe_remove_all_stor_devices_with_status()` wrapper; the next assertion then correctly failed to find the wrapper's delegation call.
+- Restored that locator to the status wrapper. The distinct `eject_all` and later `remove_all` implementation inspections still target `safe_remove_all_stor_devices_with_snapshot()`; both old API delegation assertions remain enabled. No test or source assertion was removed.
+- On the same `4759ce1` validation SHA: HTTPD run `51924376866` PASS; AI handoff run `51924376765` PASS; 11/12 exact-head validation workflows PASS, with storage as the sole failure.
+- Production source SHA `5d32cc3be2a54a32255cf4e4bae271e12b5e59b5` Process lifecycle run `51924033769` PASS, including detached-daemon rollback, Ralink 802.1X readiness and wireless-auth rollback fatal-gate regressions. XY-C1 run `51924033563` was still in Build at last poll; TRX/artifact pending. Current production L3 therefore remains unverified.
+- Parent main `4759ce12582630b6e58e58c9bff7f4d30dd58f98`; this commit changes only the storage workflow source contract and this handoff/log. No local firmware build or physical-router result is claimed.
+
+---
+
 ## 2026-12-26 16:51 CST (UTC+8) — Repair exact-head storage and handoff CI contracts
 
 - Exact main SHA `5d32cc3be2a54a32255cf4e4bae271e12b5e59b5` published the snapshot-under-lock storage fix. Its first exact-head Actions exposed two validation-contract mismatches, not a demonstrated runtime regression: HTTPD run `51924033770` failed at `Verify storage safe-eject failure gates spindown` because the workflow inspected the old checked-status wrapper after its implementation moved behind `safe_remove_all_stor_devices_with_snapshot()`; AI handoff run `51924033788` rejected the handoff because the mandatory checkpoint phrase/headings and conditional-document-edit rule were not present.
