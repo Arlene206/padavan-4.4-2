@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "bridge_init_policy.h"
+#include "service_start_status.h"
 #include "wan_nvram_status_policy.h"
 
 struct fake_bridge_nvram_cache {
@@ -944,6 +945,25 @@ test_guest_rollback_failure_blocks_bridge_up(void)
 	assert(rc_bridge_init_bridge_up_block_status_after_guest_rollback(-1, 0, 0) == EIO);
 }
 
+
+static void
+test_required_inic_module_failure_blocks_bridge_up(void)
+{
+	int bridge_setup_status = 0;
+	int module_status = ENODEV;
+
+	/* The iNIC MII module is explicitly required on USE_RT3352_MII boards. */
+	bridge_setup_status = rc_first_service_start_status(
+		bridge_setup_status, module_status);
+	assert(rc_bridge_init_bridge_up_block_status_after_guest_rollback(
+		bridge_setup_status, 0, 0) == ENODEV);
+
+	/* A successful module load must leave the ordinary bridge gate open. */
+	bridge_setup_status = rc_first_service_start_status(0, 0);
+	assert(rc_bridge_init_bridge_up_block_status_after_guest_rollback(
+		bridge_setup_status, 0, 0) == 0);
+}
+
 static void
 test_inic_isolation_reset_requires_checked_mlme_state(void)
 {
@@ -1078,6 +1098,7 @@ main(void)
 	test_unconfirmed_wan_quiesce_blocks_lan_bridge();
 	test_bridge_up_requires_core_setup_and_wait();
 	test_guest_rollback_failure_blocks_bridge_up();
+	test_required_inic_module_failure_blocks_bridge_up();
 	test_inic_isolation_reset_requires_checked_mlme_state();
 	puts("RC bridge/VLAN fail-closed topology policy: PASS");
 	return 0;

@@ -1032,6 +1032,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			IFNAME_MAC, "ap", 0, 1, 10);
 		operation_status = init_bridge_load_module_verified("iNIC_mii", inic_param);
 		rc_bridge_init_record(&bridge_status, "required iNIC MII module", operation_status);
+		bridge_setup_status = rc_first_service_start_status(
+			bridge_setup_status, operation_status);
 	}
 #endif
 

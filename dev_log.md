@@ -1,3 +1,9 @@
+## 2026-12-26 — Block LAN bridge startup when required iNIC MII module loading fails
+
+- Found a required-prerequisite gating gap in `init_bridge()`: under `USE_RT3352_MII`, `init_bridge_load_module_verified("iNIC_mii", ...)` was explicitly logged as a required module and recorded in the aggregate bridge diagnostics, but its status was not merged into `bridge_setup_status`. A module-load failure could therefore leave the later `lan_bridge_start_block_status` gate at success and allow `br0` startup despite the required MII backend being unavailable.
+- Folded the module result into the existing first-error required-setup accumulator. Added a GNU89 policy regression proving an iNIC module error blocks bridge-up even when guest rollback succeeds, and strengthened the bridge source contract to distinguish this required module from the optional guest VLAN.
+- Parent `main`: `3b2882f902586b7e3d314625ba89025dbcfb3811`. Exact-head LAN bridge/wireless wait Actions must verify the source contract and GNU89 ASan/UBSan test; no local execution, firmware L3, or hardware L4 result is claimed.
+
 ## 2026-12-26 — Preserve the first router LAN teardown failure
 
 - Found a caller-visible first-error loss in `stop_lan_with_teardown_state()`: router mode snapshots `lan_ipaddr_t` before stopping the previous AP DHCP client. A failed snapshot was retained in `conntrack_status`, but a later `stop_udhcpc_lan()` failure returned directly and hid the earlier status. The teardown still correctly aborts before changing bridge/address state when the DHCP client cannot be stopped.

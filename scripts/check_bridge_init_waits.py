@@ -66,6 +66,8 @@ assert "return probe_errno > 0 ? probe_errno : EIO;" in policy
 assert "radio_read_status != 0" in policy
 assert "return reset_status > 0 ? reset_status : EIO;" in policy
 for marker in (
+    "test_required_inic_module_failure_blocks_bridge_up",
+    "rc_bridge_init_bridge_up_block_status_after_guest_rollback( bridge_setup_status, 0, 0) == ENODEV",
     "test_inic_isolation_reset_requires_checked_mlme_state",
     "rc_bridge_init_inic_interface_probe_status(-1, EACCES) == EACCES",
     "rc_bridge_init_inic_interface_probe_status(-1, 0) == EIO",
@@ -296,6 +298,7 @@ for call, operation in (
     ("br_add_del_if(IFNAME_BR, IFNAME_MAC, 1)", "attach AP MAC port"),
     ("ifconfig(IFNAME_MAC2, IFUP, NULL, NULL)", "bring up GMAC2 secondary interface"),
     ("br_add_del_if(IFNAME_BR, IFNAME_MAC2, 1)", "attach GMAC2 secondary interface"),
+    ('init_bridge_load_module_verified("iNIC_mii", inic_param)', "required iNIC MII module"),
 ):
     capture = "operation_status = " + call + '; rc_bridge_init_record(&bridge_status, "' + operation + '", operation_status); bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);'
     assert capture in bridge_compact, operation
