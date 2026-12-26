@@ -489,48 +489,48 @@ wg_packet_mark_up()
 	if iptables -t raw -C PREROUTING ! -i "$WG_IFACE" -d "$wg_packet_mark_address" -m addrtype ! --src-type LOCAL -j DROP; then
 		:
 	else
-		wg_packet_mark_status=$?
-		[ "$wg_packet_mark_status" -eq 1 ] || return "$wg_packet_mark_status"
+		wg_packet_mark_up_status=$?
+		[ "$wg_packet_mark_up_status" -eq 1 ] || return "$wg_packet_mark_up_status"
 		if iptables -t raw -A PREROUTING ! -i "$WG_IFACE" -d "$wg_packet_mark_address" -m addrtype ! --src-type LOCAL -j DROP; then
 			wg_packet_mark_raw_added=1
 		else
-			wg_packet_mark_status=$?
+			wg_packet_mark_up_status=$?
 			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
-			return "$wg_packet_mark_status"
+			return "$wg_packet_mark_up_status"
 		fi
 	fi
 
 	if iptables -t mangle -C POSTROUTING -m mark --mark "$wg_packet_mark_value" -p udp -j CONNMARK --save-mark; then
 		:
 	else
-		wg_packet_mark_status=$?
-		if [ "$wg_packet_mark_status" -ne 1 ]; then
+		wg_packet_mark_up_status=$?
+		if [ "$wg_packet_mark_up_status" -ne 1 ]; then
 			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
-			return "$wg_packet_mark_status"
+			return "$wg_packet_mark_up_status"
 		fi
 		if iptables -t mangle -A POSTROUTING -m mark --mark "$wg_packet_mark_value" -p udp -j CONNMARK --save-mark; then
 			wg_packet_mark_save_added=1
 		else
-			wg_packet_mark_status=$?
+			wg_packet_mark_up_status=$?
 			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
-			return "$wg_packet_mark_status"
+			return "$wg_packet_mark_up_status"
 		fi
 	fi
 
 	if iptables -t mangle -C PREROUTING -p udp -j CONNMARK --restore-mark; then
 		:
 	else
-		wg_packet_mark_status=$?
-		if [ "$wg_packet_mark_status" -ne 1 ]; then
+		wg_packet_mark_up_status=$?
+		if [ "$wg_packet_mark_up_status" -ne 1 ]; then
 			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
-			return "$wg_packet_mark_status"
+			return "$wg_packet_mark_up_status"
 		fi
 		if iptables -t mangle -A PREROUTING -p udp -j CONNMARK --restore-mark; then
 			wg_packet_mark_restore_added=1
 		else
-			wg_packet_mark_status=$?
+			wg_packet_mark_up_status=$?
 			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
-			return "$wg_packet_mark_status"
+			return "$wg_packet_mark_up_status"
 		fi
 	fi
 
@@ -542,18 +542,18 @@ wg_packet_mark_up()
 	if IFS= read -r wg_packet_mark_sysctl_value < "$WG_SRC_VALID_MARK_PATH"; then
 		:
 	else
-		wg_packet_mark_status=$?
+		wg_packet_mark_up_status=$?
 		wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
-		return "$wg_packet_mark_status"
+		return "$wg_packet_mark_up_status"
 	fi
 	if [ "$wg_packet_mark_sysctl_value" != 1 ]; then
 		if printf '1\n' > "$WG_SRC_VALID_MARK_PATH"; then
 			:
 		else
-			wg_packet_mark_status=$?
-			log "failed to enable IPv4 src_valid_mark (status=$wg_packet_mark_status)"
+			wg_packet_mark_up_status=$?
+			log "failed to enable IPv4 src_valid_mark (status=$wg_packet_mark_up_status)"
 			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
-			return "$wg_packet_mark_status"
+			return "$wg_packet_mark_up_status"
 		fi
 	fi
 	return 0
@@ -572,20 +572,20 @@ wg_packet_mark_down()
 	if iptables -t mangle -C PREROUTING -p udp -j CONNMARK --restore-mark; then
 		wg_packet_mark_restore_present=1
 	else
-		wg_packet_mark_status=$?
-		[ "$wg_packet_mark_status" -eq 1 ] || return "$wg_packet_mark_status"
+		wg_packet_mark_down_status=$?
+		[ "$wg_packet_mark_down_status" -eq 1 ] || return "$wg_packet_mark_down_status"
 	fi
 	if iptables -t mangle -C POSTROUTING -m mark --mark "$wg_packet_mark_value" -p udp -j CONNMARK --save-mark; then
 		wg_packet_mark_save_present=1
 	else
-		wg_packet_mark_status=$?
-		[ "$wg_packet_mark_status" -eq 1 ] || return "$wg_packet_mark_status"
+		wg_packet_mark_down_status=$?
+		[ "$wg_packet_mark_down_status" -eq 1 ] || return "$wg_packet_mark_down_status"
 	fi
 	if iptables -t raw -C PREROUTING ! -i "$WG_IFACE" -d "$wg_packet_mark_address" -m addrtype ! --src-type LOCAL -j DROP; then
 		wg_packet_mark_raw_present=1
 	else
-		wg_packet_mark_status=$?
-		[ "$wg_packet_mark_status" -eq 1 ] || return "$wg_packet_mark_status"
+		wg_packet_mark_down_status=$?
+		[ "$wg_packet_mark_down_status" -eq 1 ] || return "$wg_packet_mark_down_status"
 	fi
 
 	if [ "$wg_packet_mark_restore_present" -eq 1 ]; then
@@ -595,16 +595,16 @@ wg_packet_mark_down()
 	fi
 	if [ "$wg_packet_mark_save_present" -eq 1 ]; then
 		if iptables -t mangle -D POSTROUTING -m mark --mark "$wg_packet_mark_value" -p udp -j CONNMARK --save-mark; then :; else
-			wg_packet_mark_status=$?
+			wg_packet_mark_down_status=$?
 			wg_packet_mark_up "$wg_packet_mark_value" || log "failed to restore WireGuard packet-mark rules after teardown failure"
-			return "$wg_packet_mark_status"
+			return "$wg_packet_mark_down_status"
 		fi
 	fi
 	if [ "$wg_packet_mark_raw_present" -eq 1 ]; then
 		if iptables -t raw -D PREROUTING ! -i "$WG_IFACE" -d "$wg_packet_mark_address" -m addrtype ! --src-type LOCAL -j DROP; then :; else
-			wg_packet_mark_status=$?
+			wg_packet_mark_down_status=$?
 			wg_packet_mark_up "$wg_packet_mark_value" || log "failed to restore WireGuard packet-mark rules after teardown failure"
-			return "$wg_packet_mark_status"
+			return "$wg_packet_mark_down_status"
 		fi
 	fi
 	return 0

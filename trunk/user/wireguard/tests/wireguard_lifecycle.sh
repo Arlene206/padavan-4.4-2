@@ -279,7 +279,6 @@ case " $* " in
 			SAVE) status=${WG_TEST_IPTABLES_SAVE_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
 			RESTORE) status=${WG_TEST_IPTABLES_RESTORE_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
 		esac
-		printf 'iptables delete injection: kind=%s save=%s raw=%s restore=%s selected=%s\n' "$rule_kind" "${WG_TEST_IPTABLES_SAVE_DEL_STATUS-unset}" "${WG_TEST_IPTABLES_RAW_DEL_STATUS-unset}" "${WG_TEST_IPTABLES_RESTORE_DEL_STATUS-unset}" "$status" >> "$WG_TEST_EVENTS"
 		[ "$status" -eq 0 ] || exit "$status"
 		[ "$count" -gt 0 ] || exit 1
 		count=$((count - 1))

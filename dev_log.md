@@ -1,3 +1,13 @@
+## 2026-12-26 21:43 CST (UTC+8) — Preserve original packet-rule teardown errno across rollback
+
+- Base main SHA: `e8122b30e0b4d957481673059c3abdfb2b145138`; current exact-head WireGuard lifecycle run #51951773328 failed after POSIX shell syntax passed.
+- Inspected failing job #160625062644 logs. The SAVE-rule deletion stub correctly returned status 61; rollback then called `wg_packet_mark_up()`, which reused the same global `wg_packet_mark_status` variable and overwrote the saved 61 with status 1 while checking/re-adding the missing restore rule. The source consequently returned 1 and the test observed the unrelated policy-cleanup status.
+- Fixed the shared-global collision by using `wg_packet_mark_up_status` throughout setup/rollback and `wg_packet_mark_down_status` throughout teardown, so a nested rollback cannot overwrite the initiating failure. The lifecycle test retains its isolated event log and verifies the foreign-rule fixture is absent before packet teardown injections; temporary per-delete debug printing was removed.
+- This is the first confirmed source logic bug in the packet-mark teardown path. Current exact-SHA regression must prove both injected deletion statuses (61, 62) are preserved and later cleanup succeeds. Previous SHA status is not validation of this fix.
+- XY-C1 run #51951773371 and AI docs #51951773257 on parent `e8122b30e0b4d957481673059c3abdfb2b145138` were pending at inspection. No local host test or target firmware/TRX L3/L4 claim.
+
+---
+
 ## 2026-12-26 21:36 CST (UTC+8) — Isolate WireGuard packet-rule deletion fault injections
 
 - Base main SHA: `f1dfdcc71eb77585e3c615bcf2a1534c9e93beb9`; test-path rewrite fix `f1dfdcc71eb77585e3c615bcf2a1534c9e93beb9`.
