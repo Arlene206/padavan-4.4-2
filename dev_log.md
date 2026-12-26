@@ -1,3 +1,9 @@
+## 2026-12-26 — Normalize embedded WAN readiness expression before asserting
+
+- WAN route run #51985856624 on `b4139c94a6b551e67d9bbd7aaf2ab3041f98e84c` passed 69 policy/source steps, then failed at embedded workflow line 1118. The check removed all whitespace from `wan_start_internal` but compared against a token that still contained spaces, so the assertion could never match the correctly implemented remote-readiness ternary.
+- Updated the embedded contract to compact the source once and compare the whitespace-free ternary `remote_service_status_ready?remote_service_status:wan_start_status`. Confirmed the implementation still selects the dedicated remote readiness status when available and falls back to aggregate WAN status only if it was not published. No production source changed.
+- Parent `main`: `6355cc115f8d87d64812dd2b67ef5591859d93fe`. Exact-head WAN route regression must rerun; the prior run remains recorded as checker FAIL.
+
 ## 2026-12-26 — Retarget process-lifecycle WAN auth contract to startup implementation
 
 - Process lifecycle regression #51985856297 on exact source SHA `b4139c94a6b551e67d9bbd7aaf2ab3041f98e84c` failed only in `scripts/check_process_lifecycle_integration.py` at line 1735. All 127 preceding source/runtime checks passed; the failure was the stale extraction of `start_wan(void)`, now a three-line compatibility wrapper, while the auth-mode NVRAM/EAPOL gate is inside `start_wan_internal(int *remote_service_status_out)`.
