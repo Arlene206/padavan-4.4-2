@@ -1,3 +1,12 @@
+## 2026-12-26 — Fix multiline IAPP status matcher in Process checker
+
+- Exact parent SHA `caa6b27a07377ee358913555b84adfe661f0d27a`: Process Inventory run `52026873008` passed the preceding regression steps, including firmware-update abort markers and NVRAM-default failure markers, then failed at `scripts/check_process_lifecycle_integration.py:1968` with `ValueError: substring not found`.
+- The checker searched the original `full_restart_lan()` body for a concatenated status-normalization string that omitted the actual newline/indentation before the function arguments. Updated the assertion to locate the call start, compact only that call expression, and compare its normalized arguments exactly; subsequent record-order assertions remain.
+- Exact SHA `caa6b27` PASS: MiniUPnP UDP `52026873006`, NFQUEUE `52026872836`, AI handoff `52026872871`, Service ESRCH `52026872838`, LLTD lifecycle `52026872957`, MiniUPnP network/lease `52026872967`, SSDP `52026872779`, select `52026872806`, options `52026872939`, 802.1x `52026873043`, HTTPD `52026872929`.
+- Process steps 129–152 were skipped after step 128 failed; exact-head revalidation is required. Checker/handoff/log-only; no production C changes or local tests claimed. Source-equivalent XY-C1 Build/TRX/artifact evidence exists on ancestor `2d27400`; L4 NOT VERIFIED. THIS COMMIT.
+
+---
+
 ## 2026-12-26 — Normalize NVRAM failure markers in Process checker
 
 - Parent main `9e5ee3462ec9c451592e089a661fc1e3b0962760` added identical whitespace normalization for the three firmware-update abort markers in the compacted `flash_firmware()` body.

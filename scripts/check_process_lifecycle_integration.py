@@ -1965,8 +1965,21 @@ iappd_record = (
 )
 iappd_call_at = lan_restart_body.index(iappd_system)
 iappd_errno_at = lan_restart_body.index(iappd_errno_capture, iappd_call_at)
-iappd_normalize_at = lan_restart_body.index(iappd_errno_normalize, iappd_errno_at)
-iappd_record_at = lan_restart_body.index(iappd_record, iappd_normalize_at)
+iappd_normalize_call = (
+    "iappd_restart_status = rc_service_start_status_with_errno("
+)
+iappd_normalize_at = lan_restart_body.index(
+    iappd_normalize_call, iappd_errno_at
+)
+iappd_normalize_end = lan_restart_body.index(";", iappd_normalize_at)
+iappd_normalize_compact = "".join(
+    lan_restart_body[iappd_normalize_at:iappd_normalize_end + 1].split()
+)
+assert iappd_normalize_compact == (
+    "iappd_restart_status=rc_service_start_status_with_errno("
+    "0,iappd_restart_status,iappd_restart_errno);"
+)
+iappd_record_at = lan_restart_body.index(iappd_record, iappd_normalize_end)
 assert iappd_call_at < iappd_errno_at < iappd_normalize_at < iappd_record_at
 assert 'system("/usr/bin/iappd.sh restart")' not in lan_restart_body[iappd_record_at:]
 man_deconfig = c_function_body(

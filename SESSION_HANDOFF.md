@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `9e5ee3462ec9c451592e089a661fc1e3b0962760`; fetch live `main` on takeover because this commit changes a CI source checker and handoff/log records only.
+- Active source/test baseline at this checkpoint: main SHA `caa6b27a07377ee358913555b84adfe661f0d27a`; fetch live `main` on takeover because this commit changes a CI source checker and handoff/log records only.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,20 +51,19 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Parent main SHA `9e5ee3462ec9c451592e089a661fc1e3b0962760` normalizes the firmware-update teardown-abort diagnostic markers in `flash_firmware()` against `compact_flash`. Its exact-head Process run `52026612509` had passed the early lifecycle stages and was still progressing through the 152-step regression sequence at last poll; exact final status is not yet established.
-2. Review of the next source-contract block found the same normalization defect before it was reached by CI: `compact_nvram_defaults = "".join(nvram_defaults.split())`, but the loop passed human-readable strings with spaces directly to `compact_nvram_defaults.index(failure_text)`. The C source diagnostics are whitespace-compacted too. This commit applies the same whitespace normalization to each expected marker while keeping the captured errno restore and return ordering assertions unchanged.
-3. The previous Process run on `8c0f545` failed at `check_process_lifecycle_integration.py:1512`; exact-head run on parent `9e5ee34` is the required validation for that repair. The NVRAM-defaults marker check is a following assertion in the same shared-library/RC integration gate, so the current commit fixes both known compact-string mismatches before asking Actions to verify the checker again.
-4. Exact SHA `8c0f545` PASS: AI handoff `52026212508`, HTTPD `52026212519`, LLTD lifecycle `52026212495`, 802.1x `52026212571`, MiniUPnP network/lease `52026212570`, options `52026212612`, UDP `52026212584`, NFQUEUE `52026212527`, select `52026212516`, and SSDP bounds `52026212521`.
-5. XY-C1 source-equivalent L3 evidence remains the successful ancestor run `52024680368` on source SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging, RC helper include-scope, Build, TRX and artifact all PASS. Later commits through parent `9e5ee34` touched only CI/checker/handoff/log paths. This is not an exact full-tree build for `9e5ee34`. L4 hardware remains NOT VERIFIED.
+1. Parent main SHA `caa6b27a07377ee358913555b84adfe661f0d27a` adds matching whitespace normalization for NVRAM-default failure markers. Exact-head Process Inventory run `52026873008` nevertheless failed at step 128 `Verify shared-library and RC integration boundaries`, after the preceding lifecycle and process regressions passed.
+2. The exact failure was `ValueError: substring not found` at `check_process_lifecycle_integration.py:1968`: the checker searched the un-compacted `full_restart_lan()` body for a concatenated `rc_service_start_status_with_errno(...)` string that omitted the source's newline/indentation around the argument list. The current fix locates the call start, extracts through its semicolon, removes whitespace from only that expression, and asserts the exact normalized arguments before verifying the result is recorded.
+3. Process run `52026873008` passed the preceding steps, including firmware-update marker and NVRAM-default marker checks, then failed at the IAPP daemon normalization matcher. Remaining steps 129–152 (later RC, procps, xl2tpd, xupnpd and wireless restart regressions) were skipped after this checker failure.
+4. Exact SHA `caa6b27` PASS: MiniUPnP UDP `52026873006`, NFQUEUE `52026872836`, AI handoff `52026872871`, Service lifecycle ESRCH race `52026872838`, LLTD lifecycle `52026872957`, MiniUPnP network/lease `52026872967`, SSDP bounds `52026872779`, select bounds `52026872806`, options parser `52026872939`, 802.1x `52026873043`, and HTTPD `52026872929`.
+5. XY-C1 source-equivalent L3 evidence remains Build/TRX/artifact PASS on ancestor source SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf` (run `52024680368`); all later changes through `caa6b27` affect checker/workflow/handoff/log only. No exact full-tree current-tip XY-C1 run. L4 router/hardware NOT VERIFIED.
 6. This commit changes one Python source checker plus handoff/log only. No production C changes. No local checkout/test execution is available.
 
 ## Verification boundary
 
-- Parent SHA `9e5ee3462ec9c451592e089a661fc1e3b0962760`: exact-head Process run `52026612509` was still in progress at last poll; it has not yet provided a final PASS/FAIL result.
-- On previous exact SHA `8c0f5450bb35afbd9043e55854e19d284ec00dbf`, Process run `52026212505` failed at the firmware-update abort marker lookup after 127 earlier steps passed. The parent `9e5ee34` repairs that matcher; the current commit additionally preempts the analogous NVRAM-defaults marker mismatch in the same checker.
-- SHA `8c0f545` PASS: AI handoff `52026212508`, HTTPD `52026212519`, LLTD `52026212495`, 802.1x `52026212571`, MiniUPnP network/lease `52026212570`, options `52026212612`, UDP `52026212584`, NFQUEUE `52026212527`, select `52026212516`, and SSDP `52026212521`.
-- Ancestor XY-C1 run `52024680368` on source-equivalent SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging, RC helper include-scope, Build, TRX and artifact PASS. Production firmware sources remain unchanged through parent `9e5ee34`; no exact full-tree `9e5ee34` workflow result.
-- This commit changes only the Process checker and handoff/log. Local tests NOT RUN. Source-equivalent firmware L3 qualified PASS; L4 NOT VERIFIED.
+- Exact parent SHA `caa6b27a07377ee358913555b84adfe661f0d27a`: Process Inventory `52026873008` FAILED at step 128, line 1968, because the IAPP errno-normalization matcher ignored multiline source whitespace. Earlier workflow stages passed; remaining regression steps 129–152 were skipped.
+- Same SHA PASS: MiniUPnP UDP `52026873006`, NFQUEUE `52026872836`, AI handoff `52026872871`, Service lifecycle ESRCH race `52026872838`, LLTD lifecycle `52026872957`, MiniUPnP network/lease `52026872967`, SSDP `52026872779`, select `52026872806`, options `52026872939`, 802.1x `52026873043`, HTTPD `52026872929`.
+- Ancestor XY-C1 run `52024680368` on source-equivalent SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging, RC helper include-scope, Build, TRX verification and artifact upload PASS. No production firmware source changes occurred through `caa6b27`, but exact full-tree `caa6b27` has no XY-C1 run.
+- This commit changes only the Process checker and handoff/log. Local tests NOT RUN. Source-equivalent firmware L3 evidence is qualified as above; L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -75,9 +74,9 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 ## Exact first action for the next GPT
 
 Fetch live `main`, then inspect push Actions whose `head_sha` exactly matches it:
-- Process inventory: confirm both firmware-update abort markers and NVRAM-defaults failure markers match their compacted source bodies; then inspect the following source contracts and run all remaining regression steps 129–152. Do not infer PASS from the parent run while it is still in progress.
-- If Process passes, continue the next distinct caller-backed P1 startup-result propagation issue from `REFACTOR_ROADMAP.md`; avoid repeating already-covered PID-file ENOENT, PID identity, service lifecycle and wireless slices without new evidence.
-- XY-C1 remains source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`, not an exact full-tree build on this tip. L4 remains open until router hardware validation.
+- Process Inventory: verify the IAPP call matcher now handles the multiline source form; inspect the next full-log failure if any, and ensure every remaining workflow step 129–152 executes, including procps, xl2tpd, xupnpd and wireless restart regressions.
+- After Process passes, continue the next distinct caller-backed P1 service/startup propagation issue from `REFACTOR_ROADMAP.md`; do not reopen PID-file ENOENT, PID identity, completed process-lifecycle contracts or closed WAN/network slices without new evidence.
+- XY-C1 has source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`, not an exact full-tree run on this tip. L4 remains open until router hardware validation.
 
 ## Standing rules
 
