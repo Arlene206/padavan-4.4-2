@@ -514,11 +514,10 @@ jobs:
           assert "ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_RUNNING)" in daemon_test
           assert "ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_UNKNOWN)" in daemon_test
           assert "return final_presence == PROCESS_PRESENCE_ABSENT;" in daemon_policy
-          stop_gate = restart.index("if (stop_status != 0)")
-          failed_firewall_gate = restart.index("if (ftp_stop_should_reconcile_firewall(final_presence))", stop_gate)
-          failed_firewall_call = restart.index("firewall_status = control_ftp_fw()", failed_firewall_gate)
-          failed_status_merge = restart.index("restart_status = rc_first_service_start_status(stop_status, firewall_status)", failed_firewall_call)
-          failed_return = restart.index("goto out;", failed_status_merge)
+          stop_gate = restart.index("if (!ftp_restart_can_continue(stop_status, final_presence))")
+          abort_return = restart.index("goto out;", stop_gate)
+          compensated_log = restart.index("stop command reported status=", abort_return)
+          start_call = restart.index("start_status = run_ftp_with_enable_state(NULL, ftp_enabled);", compensated_log)
           mount_gate = restart.index('mount_status = storage_has_mounted_devices("restarting FTP")')
           firewall_gate = restart.index(
               "if (ftp_restart_firewall_reconcile_needed(stop_status, restart_presence))")
@@ -530,17 +529,23 @@ jobs:
           assert "restart_probe_errno = errno;" in restart
           assert "cannot verify daemon after FTP restart; skipping firewall/UPnP refresh" in restart
           daemon_test_compact = "".join(daemon_test.split())
+          assert "ftp_restart_can_continue(-1,PROCESS_PRESENCE_ABSENT)" in daemon_test_compact
+          assert "ftp_restart_can_continue(EIO,PROCESS_PRESENCE_ABSENT)" in daemon_test_compact
+          assert "ftp_restart_can_continue(-1,PROCESS_PRESENCE_RUNNING)" in daemon_test_compact
           assert "ftp_restart_firewall_reconcile_needed(0,PROCESS_PRESENCE_ABSENT)" in daemon_test_compact
-          assert "ftp_restart_firewall_reconcile_needed(0,PROCESS_PRESENCE_RUNNING)" in daemon_test_compact
+          assert "ftp_restart_firewall_reconcile_needed(-1,PROCESS_PRESENCE_ABSENT)" in daemon_test_compact
+          assert "ftp_restart_firewall_reconcile_needed(EIO,PROCESS_PRESENCE_RUNNING)" in daemon_test_compact
           assert "ftp_restart_firewall_reconcile_needed(0,PROCESS_PRESENCE_UNKNOWN)" in daemon_test_compact
-          assert "stop_status == 0" in daemon_policy
+          assert "return final_presence == PROCESS_PRESENCE_ABSENT;" in daemon_policy
+          assert "(void)stop_status;" in daemon_policy
+          assert "stop_status == 0" not in daemon_policy
           assert "final_presence == PROCESS_PRESENCE_RUNNING" in daemon_policy
-          assert mount_gate < stop_gate < failed_firewall_gate < failed_firewall_call < failed_status_merge < failed_return
+          assert mount_gate < stop_gate < abort_return < compensated_log < start_call
           assert mount_gate < firewall_gate < firewall_call < final_status
           assert "errno = 0;" in restart[mount_gate - 40:mount_gate]
           assert "restart cannot verify mounted storage; preserving current daemon" in restart
           assert "start_status = run_ftp_with_enable_state(NULL, ftp_enabled);" in restart
-          assert restart.count("control_ftp_fw()") == 1
+          assert "control_ftp_fw()" not in restart
           assert "firewall_status = restart_firewall()" in restart
           assert "ftp_enable_value_status(EIO, 1, &enabled)" in daemon_test
           assert "ftp_enable_value_status(0, 2, &enabled)" in daemon_test
