@@ -1,39 +1,35 @@
 # Cross-session execution mandate
 
-Continue on live main as the same autonomous developer. Recover repository state once, then implement concrete defects. Every logical slice is one atomic main commit: create all required blobs, one complete Git tree and one commit, then update main using expected_sha and force=false. Pending Actions do not block independent work. Never force-push, mutate the frozen backup, create development branches or PRs, publish partial multi-file changes, ask what to do next, or claim unobserved results.
+Continue on live `main` as the same autonomous developer. Recover the repository state once, then implement concrete defects. Every logical slice is one atomic main commit: create all required blobs, one complete Git tree and one commit, then update `main` with `expected_sha` and `force=false`. Pending Actions do not block independent work. Never force-push, mutate the frozen backup, create development branches or PRs, publish partial multi-file changes, ask what to do next, or claim unobserved results.
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Only main is authorized for development.
-- Parent for the current MTD Optware runtime-revocation repair: `9fb44ea12fb6eafa1039ae53863b8dabb599be62`. The implementation, policy regression, source checker and CI filters are published together in THIS COMMIT. Fetch live main before each later write.
-- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, recreate, delete, rename, or develop from it.
-- Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash. No physical-router L4 validation is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; authorized development target: `main`.
+- Current source checkpoint: `28cd6292b07abe3023829dd7cbead3478bb8c605`. Fetch live main before any later write and reconcile if another session advances it.
+- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, recreate, delete, rename or develop from it.
+- Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash compatibility. No physical-router L4 validation is claimed.
 
 ## Active task
 
-The previous Optware startup hardening prevented MTD/RWFS and removable-storage init.d worker creation while protected-listener firewall authorization was denied, but already-running MTD Optware hooks were not stopped on runtime revocation.
+The Optware startup/revocation hardening now covers both MTD/RWFS and removable-storage startup paths. Protected-listener revocation queues work and schedules deferred processing; it does not synchronously execute user-owned Optware stop hooks in PID 1. Removable-storage teardown uses `services_stor.c` retained child/process-group state, a control/result pipe, a private process group established before the child receives its launch token, a 30-second worker deadline, bounded retries, and `optware_lifecycle_lock.sh` serialization. The installed `opt-revoke.sh` runs reverse-order stop hooks while leaving `/opt` mounted; mount inventory errors fail closed. Reauthorization must not republish a pending Optware start marker until stop completion is confirmed.
 
-This commit wires MTD/RWFS Optware into `services_stop_protected_listeners_on_revoke()` using a nonblocking request callback. The callback records whether a worker/start request needs resuming and schedules PID 1 deferred work; it does not invoke arbitrary `/opt/etc/init.d` stop hooks and does not synchronously wait in the firewall notification path. The deferred retry path uses the existing owned private process-group stop routine, refuses restart while child/group absence is not confirmed, and only then restores a pending start request. Reauthorization is rechecked by the existing MTD start retry before a new worker is launched.
-
-The pure policy helper `storage_optware_revoke_resume_allowed()` and C regression cases pin successful resume and fail-closed stop-error behavior. The Process source checker validates callback wiring, deferred ordering and the no-synchronous-stop boundary.
-
-Scope boundary: this closes runtime revocation only for the tracked MTD/RWFS Optware worker. Removable-storage Optware has no equivalent retained process-group ownership after daemonized hooks start; it remains startup-gated, but runtime teardown on revoke is not implemented. Do not claim otherwise or call arbitrary user stop scripts synchronously from PID 1.
-
-## Previous validated checkpoint
-
-On parent `9fb44ea12fb6eafa1039ae53863b8dabb599be62`, 38 of 39 push-triggered workflows had completed successfully at the last observation. Process inventory/lifecycle run `51932523994`, AI handoff docs `51932523919`, and USB storage hotplug `51932523641` passed. XY-C1 firmware validation run `51932523678` remained in progress (Build XY-C1 job `160564555737`); no artifact or L3 result was available. Recheck that result if useful, but do not wait for it before independent development.
+The removable policy helper and C test cover launch gating, deadlines, process-group signal ownership, retry budget, restart eligibility and authorization polling. The Process source checker and USB hotplug workflow now locate C function definitions after their forward declarations by including the opening brace in the searched signature. The mount-state AWK scanner avoids `next` inside a `BEGIN` action, which BusyBox awk rejects.
 
 ## Verification boundary
 
-- L1: source review confirms the runtime firewall callback only queues revoke work; deferred retry calls the existing bounded stop routine before resetting pending state and before normal result/start processing. C policy regression and source-contract checks were added.
-- Local C/Python execution: NOT RUN (no local checkout/toolchain in this session).
-- Exact-head push Actions for THIS COMMIT: PENDING. Prioritize Process/Optware lifecycle and AI handoff checks; diagnose failures from exact-SHA job logs.
-- No L3 firmware build or L4 hardware validation is claimed for this commit.
+- Latest source SHA: `28cd6292b07abe3023829dd7cbead3478bb8c605`.
+- Exact-SHA push Actions last observed: Process lifecycle inventory `51935933945` PASS; Transmission identity `51935933940` PASS; Aria2 identity `51935933986` PASS; HTTPD security `51935933966` PASS. USB hotplug `51935934005`, Process fail-closed `51935934045`, and XY-C1 firmware validation `51935933976` were IN_PROGRESS at the last observation. Re-fetch exact-head results; do not infer their outcomes.
+- Local removable-policy C regression: compiled with `cc -std=gnu89 -Wall -Wextra -Werror` and executed PASS. An AddressSanitizer-linked copy compiled but could not execute in the Python tool process because the ASan runtime was not first in its library list; this is not an ASan test pass.
+- Full firmware compile, TRX artifact verification and physical-router L4 test are not established by this session. Do not claim them.
 
 ## Exact first action for the next GPT
 
-Fetch live main, inspect every push-triggered Action whose `head_sha` exactly equals THIS COMMIT, and confirm Process/Optware lifecycle plus AI handoff docs pass. Fix any first-causal failure in a separate atomic commit. Then continue the remaining USB/removable-storage runtime-revocation gap using retained process ownership and bounded deferred cleanup; do not invoke arbitrary stop scripts synchronously.
+Fetch the live `main` ref and exact-head Actions for `28cd6292b07abe3023829dd7cbead3478bb8c605`. Inspect the remaining USB hotplug, Process fail-closed and XY-C1 runs, then fix the first causal failure in a small atomic commit. Confirm that the prototype-aware source locators resolve the real function definitions and that the mount-state regression passes under the workflow's BusyBox-compatibility checks. Continue with code/test work rather than another broad audit.
+
+## Before context exhaustion
+
+Compare live main, exact-SHA Actions, production-source baseline, validation limits and the next task. Update this handoff only when resumable facts materially change.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, compare live main, exact-head Actions, production-source baseline, validation limits, blockers and next task. Update this file only if resumable facts materially change; do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional.

@@ -1,3 +1,15 @@
+## 2026-12-26 — Complete removable Optware runtime revocation and repair lifecycle test locators
+
+- Extended the earlier MTD/RWFS revoke queue to removable-storage Optware. Protected-listener callbacks queue work; deferred hotplug processing waits for any start worker, then runs reverse-order Optware stop hooks in a separately supervised process group under the shared lifecycle lock. The worker has a 30-second deadline and bounded retries; runtime revocation does not unmount /opt.
+- Reauthorization republishes the pending removable Optware start request only after revoke completion. A failed or timed-out stop remains fail-closed; authorization polling and retry state are covered by the pure C policy helper and regression test.
+- Added and installed `opt-revoke.sh`, wired its syntax/policy checks into the relevant workflows, and hardened mount-state inventory so unreadable, empty, malformed or duplicate /proc/mounts snapshots are UNKNOWN rather than treated as absent. Removed an invalid awk `next` from the BEGIN scanner.
+- Fixed two source-contract locator defects exposed by Actions: the Process checker now selects the protected-listener function definition rather than its prototype; the USB hotplug workflow does the same for `storage_optware_start_result_read()`. Both failures arose because the old text extractor selected the first matching forward declaration.
+- Local C policy regression compiled with GNU89, `-Wall -Wextra -Werror`, and executed PASS. ASan execution was unavailable in the Python tool process because its runtime was not first in the library list. No full firmware build or hardware test is claimed.
+- Exact source checkpoint `28cd6292b07abe3023829dd7cbead3478bb8c605`: Process inventory `51935933945`, Transmission `51935933940`, Aria2 `51935933986`, and HTTPD `51935933966` PASS. USB hotplug `51935934005`, Process fail-closed `51935934045`, and XY-C1 validation `51935933976` were IN_PROGRESS at the last poll; recheck exact-SHA outcomes.
+- Next: inspect those three runs and fix any exact failure, then continue production source/test work. No L3 or L4 result is asserted.
+
+---
+
 ## 2026-12-26 — Queue MTD Optware teardown on runtime firewall revocation
 
 - Parent main: `9fb44ea12fb6eafa1039ae53863b8dabb599be62`; the previous Optware-start authorization commit had 38/39 push Actions completed successfully at last poll. Process inventory/lifecycle `51932523994`, AI handoff docs `51932523919`, and USB hotplug `51932523641` passed. XY-C1 validation `51932523678` was still building; no artifact/L3 result was available.
