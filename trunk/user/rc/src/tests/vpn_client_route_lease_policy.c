@@ -168,6 +168,24 @@ test_lan_route_snapshot_requires_a_contiguous_local_netmask(void)
 }
 
 static void
+test_route_lease_has_routes_handles_empty_and_partial_intents(void)
+{
+	struct vpn_client_route_lease_record record;
+
+	memset(&record, 0, sizeof(record));
+	assert(!vpn_client_route_lease_has_routes(NULL));
+	assert(!vpn_client_route_lease_has_routes(&record));
+
+	record.default_route = 1U;
+	assert(vpn_client_route_lease_has_routes(&record));
+
+	record.default_route = 0U;
+	record.remote_route = 1U;
+	assert(vpn_client_route_lease_has_routes(&record));
+}
+
+
+static void
 test_route_lease_apply_replays_exact_route_intents(void)
 {
 	struct vpn_client_route_lease_record record;
@@ -231,6 +249,7 @@ main(void)
 	test_route_lease_rejects_malformed_or_unsafe_records();
 	test_remote_route_configuration_requires_a_valid_pair();
 	test_lan_route_snapshot_requires_a_contiguous_local_netmask();
+	test_route_lease_has_routes_handles_empty_and_partial_intents();
 	test_route_lease_apply_replays_exact_route_intents();
 	test_route_lease_supports_default_only_sessions();
 	puts("VPN client persistent route lease policy: PASS");

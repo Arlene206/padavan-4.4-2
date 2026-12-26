@@ -90,6 +90,15 @@ vpn_client_route_lease_remote_config_status(const char *network,
 	return 0;
 }
 
+/* Empty route selections are valid sessions but must not be journaled. */
+static inline int
+vpn_client_route_lease_has_routes(
+	const struct vpn_client_route_lease_record *record)
+{
+	return record &&
+		(record->default_route != 0U || record->remote_route != 0U);
+}
+
 static inline int
 vpn_client_route_lease_record_valid(
 	const struct vpn_client_route_lease_record *record)
