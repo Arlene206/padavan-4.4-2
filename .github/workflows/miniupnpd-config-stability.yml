@@ -1233,7 +1233,11 @@ jobs:
           assert "int restart_upnp(void);" in declarations
           assert "int restart_firewall_rules(int *router_mode);" in declarations
           assert "void restart_upnp(void);" not in declarations
-          start_wan = function_body(wan, "start_wan(void)")
+          # WAN startup now delegates to a dedicated internal implementation.
+          # Inspect that implementation rather than the public status wrapper.
+          start_wan = function_body(wan, "start_wan_internal(int *remote_service_status_out)")
+          start_wan_wrapper = function_body(wan, "start_wan(void)")
+          assert "return start_wan_internal(NULL);" in start_wan_wrapper
           assert start_wan.count("if (check_upnp_wanif_changed(ppp_ifname) != 0)") == 0
           assert start_wan.count("vlan_result = check_upnp_wanif_changed(ppp_ifname);") == 2
           assert "if (vlan_result != 0)" in start_wan

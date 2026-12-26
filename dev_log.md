@@ -1,3 +1,9 @@
+## 2026-12-26 — Fix two stale MiniUPnP source-contract checks
+
+- Exact-head Actions on `ff940cada2683dba52d0d35e42ee359fb785da24` found two checker failures. Process run `52021228968`: the MiniUPnP lifecycle-lock C regression passed, but the Python checker compared the first `errno = saved_errno` (the normal release-success branch) rather than the occurrence within `if (operation_status != 0)`. Corrected the ordering search to anchor at that branch.
+- MiniUPnP config run `52021228922`: its inline source check used `function_body(wan, "start_wan(void)")`, which now only returns `start_wan_internal(NULL)`, while checking implementation details in the wrapper. Changed it to inspect `start_wan_internal(int *remote_service_status_out)` and separately assert wrapper delegation. Verified the internal implementation contains exactly two checked PPP UPnP transition calls, one WAN interface call, and the expected checked status handling.
+- No production source/C test changes and no local test execution. Rerun both exact-head workflows plus AI handoff on this commit. THIS COMMIT.
+
 ## 2026-12-26 — Correct MiniUPnP lifecycle-lock checker contract
 
 - Exact-head Process fail-closed run `52020957222` on SHA `e305e87d688d82c1d8d24fe1398203adc926d61e` passed the new positive-status 802.1X rollback C regression and source checker, then stopped at `scripts/check_miniupnpd_lifecycle_lock.py:114`. The MiniUPnP lock C binary passed; the only failure was a stale expectation for `operation_status != 0 ? operation_status : lock_errno`.

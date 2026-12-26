@@ -119,11 +119,14 @@ assert "errno = saved_errno;" in finish
 assert "return operation_status;" in finish
 assert "errno = lock_errno;" in finish
 assert "return lock_errno;" in finish
-assert finish_compact.index("if (operation_status != 0)") < finish_compact.index(
-    "errno = saved_errno;"
-) < finish_compact.index("return operation_status;") < finish_compact.index(
-    "errno = lock_errno;"
-) < finish_compact.index("return lock_errno;")
+operation_error = finish_compact.index("if (operation_status != 0)")
+assert operation_error < finish_compact.index(
+    "errno = saved_errno;", operation_error
+) < finish_compact.index(
+    "return operation_status;", operation_error
+) < finish_compact.index("errno = lock_errno;", operation_error) < finish_compact.index(
+    "return lock_errno;", operation_error
+)
 
 for public, internal, operation in (
     ("start_upnp(void)", "start_upnp_locked()", "start"),
