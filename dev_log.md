@@ -1,3 +1,12 @@
+## 2026-12-26 — Compare the complete process identity during service lifecycle checks
+
+- Source commit `e2fcadca83fddf76cfe4b8e97d488a1d65316815` fixes a concrete process-generation comparison gap: `service_lifecycle_identity_equal()` compared PID, start time, argv[0], argv[1] and comm, but omitted argv[2], while the process inventory validator compares all three argument hashes. The omission could incorrectly accept a PID-file replacement as the original generation during a notification transaction.
+- Added argv[2] to the production comparator. The injected regression changes only `argv2_hash` on a replacement generation during notification validation and asserts UNKNOWN/EAGAIN with zero notification, TERM or KILL signals. The fake validator now compares the complete captured identity.
+- Exact SHA Actions PASS: Service lifecycle ESRCH `51900350391`; Process inventory/lifecycle `51900350297`; process inventory job `51900350324`; AP/router mode `51900350360`; HTTPD auth/security `51900350307`; Crond lifecycle `51900350293`; NVRAM transaction boundary audit `51900350280`; Inadyn lifecycle `51900350273`; watchdog signal `51900350278`.
+- XY-C1 firmware run `51900350308` was still IN_PROGRESS at its last poll: pre-build checks passed, but the firmware build itself and TRX verification had not completed. No firmware PASS is claimed.
+- Completed the previous handoff's WDS/APCLI/DBDC review without finding a reproducible defect. Also traced PID1 boot gating and deferred mdev retry; no further source change was justified.
+- Verification boundary: no local checkout/compile and no physical-router/L4 validation. The dedicated Actions job compiled and ran the updated C test with GNU89, Werror, ASan and UBSan.
+
 ## 2026-12-26 — Firewall cleanup retry and retained staged-hook rollback
 
 - Source baseline: `d57a61875397f2e41e6fd09c0bf0451c782ae373`; the session handoff refresh is committed separately with this log entry in one complete tree on top of that baseline.

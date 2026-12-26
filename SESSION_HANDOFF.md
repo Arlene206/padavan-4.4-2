@@ -17,7 +17,10 @@ One logical slice must be one atomic main commit. Before context exhaustion, upd
 
 ## Active task
 
-Firewall temporary-file and staged-hook rollback is now hardened against transient unlink interruption and repeated non-EINTR cleanup failure. The next source task is a focused WDS/APCLI lifecycle review in `trunk/user/rc/src/net_wifi.c`, specifically the DBDC/per-interface teardown and restoration paths; add a regression in `trunk/user/rc/src/tests/wireless_radio_policy.c` or the relevant wireless policy test and extend `.github/workflows/wireless-radio-state.yml` only when a concrete defect is established.
+- Completed the previous handoff's focused WDS/APCLI/DBDC lifecycle review in `trunk/user/rc/src/net_wifi.c`, its wireless policy helpers and tests. Existing stop/retry/restore logic was consistent with its fail-closed contracts; no reproducible defect was established, so no speculative wireless change was made.
+- Found and fixed a process-generation comparison defect in `service_lifecycle_policy.h`: the lifecycle comparator omitted `argv2_hash` although the authoritative process inventory validator compares it. A replacement generation differing only in argv[2] could therefore be treated as the old process identity. The comparator now checks every captured identity field.
+- Extended `tests/service_lifecycle_policy.c` to make fake validation compare the complete identity and to simulate a PID-file generation replacement that changes only `argv2_hash` during notification validation. The regression requires UNKNOWN/EAGAIN and zero notification/TERM/KILL signals.
+- The next source focus is a narrow continuation of P1 PID1/RC startup and detached-worker rollback review. Existing PID1 boot gates, alarm fallback and deferred mdev retry were traced; no second production defect was confirmed. The detached exec helper's current tests cover primary exec/read-handshake rollback paths, so only extend it if a concrete unreported cleanup failure can be demonstrated.
 
 ### Source and regression commits in this work segment
 
@@ -33,30 +36,34 @@ Firewall temporary-file and staged-hook rollback is now hardened against transie
 - `149b74650ba2203899b32c3352b6b7526fdbfad7` — make the source checker target the unique function definition.
 - `d5bd4240300e6d70799c48475dcc9475cf87783d` — align firewall and HTTPD workflow contracts with deferred registry cleanup.
 - `d57a61875397f2e41e6fd09c0bf0451c782ae373` — update the daemon-stage error classification regression to the current three-branch `hook_stage_status != ENOENT` contract.
+- `e2fcadca83fddf76cfe4b8e97d488a1d65316815` — compare `argv2_hash` in the service lifecycle full process-identity comparator; add a PID-file replacement regression expecting UNKNOWN/EAGAIN and zero notification signals.
 
 The cleanup registry stores up to eight validated `/home/root/` hook paths, deduplicates paths, keeps failed entries, and marks overflow/invalid tracking as untracked. `start_firewall_ex_locked()` retries retained paths before it resets restore state or applies another ruleset; unresolved or untrackable paths prevent a new firewall rebuild. The registry's bounded retry/retention/overflow behavior has a helper regression. Do not replace this with a best-effort unlink or silently clear a failed path.
 
 ## Verification boundary
 
-Exact Actions observed for source SHA `d57a61875397f2e41e6fd09c0bf0451c782ae373`:
+Exact Actions observed for source SHA `e2fcadca83fddf76cfe4b8e97d488a1d65316815`:
 
-- Firewall Startup Stability Regression — run `51899388632`: PASS.
-- HTTPD Authentication and Security Regression — run `51899388674`: PASS.
-- USB modem WDM/NDIS physical identity stability — run `51899388654`: PASS.
-- WAN route operation status regression — run `51899388631`: PASS.
-- WAN DHCP callback state stability regression — run `51899388697`: PASS.
-- Process inventory and lifecycle fail-closed regression — run `51899388726`: IN_PROGRESS at the last check.
-- XY-C1 Firmware Validation — run `51899388706`: IN_PROGRESS at the last check.
+- Service lifecycle ESRCH race regression — run `51900350391`: PASS. The dedicated GNU89/`-Werror` AddressSanitizer/UndefinedBehaviorSanitizer test compiled and exercised the lifecycle test harness.
+- Process inventory and lifecycle fail-closed regression — run `51900350297`: PASS.
+- Process lifecycle inventory — run `51900350324`: PASS (inventory job).
+- AP/router mode checked-consumer regression — run `51900350360`: PASS.
+- HTTPD Authentication and Security Regression — run `51900350307`: PASS.
+- Crond daemon lifecycle stability regression — run `51900350293`: PASS.
+- NVRAM transaction boundary audit — run `51900350280`: PASS, including raw userland ioctl/kernel NVRAM API caller review.
+- Inadyn fail-closed lifecycle regression — run `51900350273`: PASS.
+- Watchdog signal lifecycle stability regression — run `51900350278`: PASS.
+- XY-C1 Firmware Validation — run `51900350308`: IN_PROGRESS at the latest poll. Its pre-build checks passed; `Build XY-C1` remained IN_PROGRESS and TRX verification/artifact upload had not completed. Do not claim a firmware build PASS yet.
 
-The earlier staged-hook test-source attempt at `d9aece0` failed compilation because its fixture edit removed existing test declarations/functions; the full original test fixture was restored and the replacement regression passed on `a2e789f`, Firewall run `51898241078`. Subsequent C8/149 Actions also exposed stale static workflow assertions; those were reconciled in `d5bd424`/ `d57a618`, and the exact current SHA firewall, HTTPD, and USB checks listed above pass. An earlier AI handoff-doc run `51896998002` failed its handoff checkpoint contract; this refreshed handoff now contains the required explicit end-of-session checkpoint and cross-session phrases. Verify the new exact-SHA docs run rather than assuming it passes.
+The earlier source-validation base SHA `f611e306c1c36935d1ca0e84b10d299a02448e64` had its handoff/docs and targeted MiniUPnP/802.1x actions pass; the current source commit's checks above supersede the relevant statuses for `e2fc...`.
 
-No local compile was run in this connector-only session. An Actions PASS is not proof of hardware behavior. XY-C1 is not a firmware PASS until its exact run completes successfully; no physical router/L4 validation is claimed.
+No local checkout or local compile was performed in this connector-only session. The dedicated GitHub Actions job compiled and ran the updated service lifecycle test under sanitizers. An Actions PASS is not proof of hardware behavior. No physical router/L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Poll exact-SHA runs `51899388726` (process inventory) and `51899388706` (XY-C1 firmware validation) for source SHA `d57a61875397f2e41e6fd09c0bf0451c782ae373`. Do not wait on a pending run; continue independent work.
-2. Poll the AI handoff-doc workflow triggered by the commit containing this refreshed handoff. If it fails, inspect the exact job log and fix its specific assertion.
-3. Start the WDS/APCLI lifecycle review named under Active task. Trace `start_wifi_wds_wl()`/`start_wifi_wds_rt()` and the related APCLI/DBDC restore/stop paths; only change code when a concrete state or rollback defect is demonstrated, and add the narrowest regression in the wireless test suite.
+1. Poll XY-C1 run `51900350308` for source SHA `e2fcadca83fddf76cfe4b8e97d488a1d65316815`; verify the final build result, TRX check and artifact step before recording a firmware PASS.
+2. Check the AI handoff-doc contract run triggered by this handoff/log checkpoint. If it fails, inspect its exact job log and fix the specific assertion; do not claim a docs PASS before it completes.
+3. Continue the next narrow P1 source task: review PID1/RC startup-result propagation and detached-worker rollback for one concrete state/rollback defect, with a focused regression and exact-SHA Actions. Do not repeat the completed whole-project recovery audit or WDS/APCLI review.
 
 ## Mandatory handoff checkpoint
 
