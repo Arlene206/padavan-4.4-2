@@ -4,6 +4,16 @@ Continue as the same autonomous maintainer on live `main`. Recover repository st
 
 ## Current repository state
 
+### 2026-12-26 continuation checkpoint
+
+- Current `main` parent before this documentation checkpoint: `c40234346d5bd7fce5bd1e0791259f3c20a52c2f`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not write to it.
+- This session completed the WireGuard policy-routing and packet-mark cleanup fail-closed path. `wg_route_cleanup_mark()` now distinguishes grep no-match (status 1) from inspection errors (>1), and preserves route/rule/fwmark state when rule enumeration, ownership validation, or default-route inspection is inconclusive. Candidate selection likewise propagates route/rule probe errors. Regressions cover probe failures and retryable teardown.
+- The follow-on WireGuard orphan-state regression initially exposed a test-fixture issue: the grep shim’s diagnostic event logging polluted the command-event fixture. The shim was reordered and diagnostic logging removed; the subsequent `main` descendant `c40234346d5bd7fce5bd1e0791259f3c20a52c2f` was observed with the WireGuard lifecycle workflow passing.
+- Other implementation slices already in this branch include cgroup-v1 one-PID-per-write migration with error retention; strict service process snapshot shape validation (RUNNING requires a non-empty identity array; ABSENT requires no identities); and PID 1 SIGCHLD mask-restore fallback with workflow contract updated to match the helper.
+- Exact-SHA CI still needs a fresh status read for the current head before the next code change. At the last observed poll, the Process lifecycle aggregate and XY-C1 firmware build were still running; do not report either as PASS based on an older SHA. Earlier relevant runs did pass: WireGuard lifecycle at `0fa08c06783fd30b6930c04567ac38793560d5eb`, Process lifecycle at `3890c6b303830753489e5afb36c2f3e50155dccc`, and wireless radio state at `4a1689f805b163457af7aa0a3a5ba92f4a609566`.
+- No physical-router validation was performed. A successful XY-C1 Actions build is firmware/build validation only, not L4 hardware verification.
+
+
 - Repository: `Arlene206/padavan-4.4-2`; development ref: `main`.
 - The parent of this implementation/checkpoint is `964b9ed86b25839817f94be64f0ed5eea5d033b1`; fetch live `main` before any operation.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, recreate, rename, delete or develop from it.

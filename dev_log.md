@@ -1,5 +1,13 @@
 ## 2026-12-26 — Close WAN callback and iNIC contracts; XY-C1 L3 completed
 
+## 2026-12-26 - WireGuard cleanup probe hardening and lifecycle snapshot validation
+
+- Hardened WireGuard route teardown against ambiguous rule enumeration, foreign-rule ownership probe errors, and default-route inspection failures; probe errors now abort cleanup rather than being treated as no-match.
+- Added WireGuard regression cases for route candidate inspection errors, policy-rule enumeration/ownership errors, and route-presence inspection errors. Repaired the orphan-state fixture by removing grep-shim diagnostic writes from the event log and ordering specific injections before generic route-pattern matching.
+- WireGuard orphan-state lifecycle checks passed on descendant `c40234346d5bd7fce5bd1e0791259f3c20a52c2f`. Process aggregate and XY-C1 exact-head completion were not yet established at the last poll; recheck before reporting.
+- Earlier slices in this continuation: cgroup v1 cleanup writes one PID per operation and preserves first failure; service lifecycle validates consistent process snapshots; PID 1 child-mask restoration failures activate polling reaping.
+
+
 - Exact `a8b5d9a40a36e2c4b30343daeb7fe8a5579b42fa` Actions: WAN route #51960318175, HTTPD #51960318151, AI handoff #51960318185, MiniUPnP select #51960318184, M-SEARCH #51960318166, UDP #51960318191, NFQUEUE #51960318334, options #51960318402, network/lease #51960318223, 802.1x #51960318219 and workflow-size #51960318196 — SUCCESS.
 - Process inventory/lifecycle fail-closed #51960110031 on `a6519ada5b908e4906ce38310f39d1e198798b2a` — SUCCESS, closing the iNIC diagnostic contract correction.
 - XY-C1 Build, TRX verification and artifact upload all completed SUCCESS on production-source SHA `9bb7954149078c4619763e2985a92e8d507344bc` (run #51959493608). Artifact #17916881445 is `XY-C1-firmware-9bb7954149078c4619763e2985a92e8d507344bc`, 13,043,215 bytes. Only post-build ccache cleanup remained in progress at last poll. Descendant commits through a8 changed no firmware inputs; exact-a8 detector correctly skipped redundant Build/TRX/upload.
