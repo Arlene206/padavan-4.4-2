@@ -4582,7 +4582,7 @@ detached_rc = Path("trunk/user/rc/src/rc.c").read_text()
 detached_caller = detached_rc.split("start_detached_script(const char *script_path)", 1)[1].split("\n}", 1)[0]
 assert "rc_detached_exec_start_report_cleanup(" in detached_caller
 assert "if (cleanup_status != 0)" in detached_caller
-assert "rollback cleanup incomplete (status=%d)" in detached_caller
+assert "rollback cleanup or SIGCHLD recovery incomplete (status=%d)" in detached_caller
 assert "assert(getsid(child) == child);" in detached_exec_test
 assert "assert(getpgid(child) == child);" in detached_exec_test
 assert "injected_read_saw_exec_eof == 1" in detached_exec_test

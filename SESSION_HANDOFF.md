@@ -2,71 +2,56 @@
 
 ## Cross-session execution mandate
 
-Continue as the same autonomous developer across conversations. Recover the current repository state once, read this handoff, then execute code changes rather than repeating broad audits. For each logical slice: inspect the live source and relevant tests, fix a confirmed defect, add a regression, run the narrowest meaningful validation, create all changed blobs and one complete tree, create one atomic commit, and update `main` with `expected_sha` and `force=false`. A pending check is not a stop condition; continue an independent safe task. Do not force-push, create partial multi-file commits, claim unobserved tests, or claim physical-router validation without evidence.
-
-One logical slice must be one atomic main commit. Before context exhaustion, update this handoff with the actual source SHA, exact test/Actions state, and a concrete next action. This documentation checkpoint is required now because the earlier handoff's main SHA, active task, and CI evidence became materially stale.
+Continue as the same autonomous developer across conversations. Recover live repository state once, read this handoff, then implement the next concrete issue rather than repeating broad audits. For each logical slice: inspect source, callers and tests; fix a confirmed defect; add a focused regression; perform the narrowest useful validation; create all changed blobs and one complete Git tree; create one atomic commit; and update `main` with `expected_sha` and `force=false`. Pending Actions do not block independent work. Do not force-push, create/use development branches or PRs, create partial multi-file commits, or claim unobserved test results.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`.
-- Source-validation base SHA before this handoff refresh: `d57a61875397f2e41e6fd09c0bf0451c782ae373`.
-- This handoff and the corresponding dev-log entry are being committed together as one complete tree on top of that base. The containing commit becomes the new `main`; the next GPT must read the live ref before any write rather than copying a self-referential SHA into this file.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; left untouched.
-- This session used GitHub Git Database operations; no local checkout or local clean-tree claim exists. All ref updates used non-forced compare-and-swap.
-- Target compatibility remains the repository's Linux 4.4 / MIPS / uClibc firmware and BusyBox ash environment. Avoid newer libc or shell assumptions.
+- Repository: `Arlene206/padavan-4.4-2`. All development belongs on `main`.
+- Last meaningful product-source baseline: `3443d6b7a4dc687b34ab57a5f9f82e289626b5b3`. The following `0ad1e3d6f00159e1148e312adb378cc5f640c2e3` and `aad714a3bff7dab45a95c8ab842082216c4409d3` commits were checker/log-only; the process-checker correction recorded below is also checker/log/handoff-only. The next GPT must fetch the live main ref before any write; do not use this as a presumed current tip.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, delete, rename, recreate, push, or develop from it.
+- Legacy PR #1 is closed and unmerged. Its CA trust-store bootstrap change is already present on main, with checked CA bundle preparation, regression test `copyscripts_ca_status.sh`, and workflow integration. Do not duplicate-port it.
+- No local checkout, local clean-tree state or local build is claimed. This session uses GitHub Git Database objects and non-forced compare-and-swap ref updates.
+- Preserve Linux 4.4 / MIPS / uClibc firmware and BusyBox ash compatibility; avoid newer libc and shell assumptions.
 
-## Active task
+## Active work
 
-- Completed the previous handoff's focused WDS/APCLI/DBDC lifecycle review in `trunk/user/rc/src/net_wifi.c`, its wireless policy helpers and tests. Existing stop/retry/restore logic was consistent with its fail-closed contracts; no reproducible defect was established, so no speculative wireless change was made.
-- Found and fixed a process-generation comparison defect in `service_lifecycle_policy.h`: the lifecycle comparator omitted `argv2_hash` although the authoritative process inventory validator compares it. A replacement generation differing only in argv[2] could therefore be treated as the old process identity. The comparator now checks every captured identity field.
-- Extended `tests/service_lifecycle_policy.c` to make fake validation compare the complete identity and to simulate a PID-file generation replacement that changes only `argv2_hash` during notification validation. The regression requires UNKNOWN/EAGAIN and zero notification/TERM/KILL signals.
-- The next source focus is a narrow continuation of P1 PID1/RC startup and detached-worker rollback review. Existing PID1 boot gates, alarm fallback and deferred mdev retry were traced; no second production defect was confirmed. The detached exec helper's current tests cover primary exec/read-handshake rollback paths, so only extend it if a concrete unreported cleanup failure can be demonstrated.
+### Detached worker launch and rollback
 
-### Source and regression commits in this work segment
+- `2a9fe87a440c35ea3ea40af2e26430ea82514292` introduced a separate cleanup-status result for failed rollback of a detached worker; it preserves the original exec/handshake failure and lets the RC caller log incomplete rollback.
+- `2216b58bc000c0ca294402bdcfd722564d36857c` and `99bd51b4844c1c55b6eb96f9e5ac3d315a1f1c78` fixed secondary cleanup ordering so the earliest failed stop/mask-recovery action is retained.
+- `3443d6b7a4dc687b34ab57a5f9f82e289626b5b3` resolved the pipe/exec handshake result before parent SIGCHLD-mask restoration. This prevents a later mask-restore error from masking an earlier complete child error frame (for example, `execvp()` failure) or malformed frame. Its GNU89 regression covers EOF, child errors, malformed frames, read failures and first-error precedence.
+- Do not re-open the detached helper unless new evidence demonstrates a distinct defect. The current known issue was the checker literal, not helper behavior.
 
-- `9a4e21cdbb023b38c3cc1d05578fa0034e225a65` — align the PID1/SSH mode-switch checker with the confirmed-absence helper.
-- `220413351d457a0e4846dd9189051a88650cb7a0` — route firewall restore-snapshot cleanup through bounded EINTR-aware unlink handling; added an ENOENT regression.
+### Checker status
+
+- `0ad1e3d6f00159e1148e312adb378cc5f640c2e3` initially tried to correct compact PID 1 diagnostic searches but introduced underscores into the searched token. Exact mdev `51906433054` and notification queue `51906433197` failed with `ValueError: substring not found`. The token was then corrected in `aad714a3bff7dab45a95c8ab842082216c4409d3` to the true whitespace-free form `optionalstartupscript%scouldnotbelaunched(status=%d)`; exact mdev `51906549125` and notification queue `51906549095` both PASS.
+- A separate stale raw-source assertion remains in `scripts/check_process_lifecycle_integration.py`: it expects `rollback cleanup incomplete (status=%d)`, while `rc.c::start_detached_script()` now emits `rollback cleanup or SIGCHLD recovery incomplete (status=%d)`. The current atomic checker repair updates this assertion to match the production caller.
+- Exact process-lifecycle run `51906549081` on `aad714a` was IN_PROGRESS at step 4/150; it had not yet reached the integration checker. AliyunDrive `51906549093`, HTTPD `51906549092`, USB storage `51906549094`, and MiniUPnP network/lease `51906549117` were also IN_PROGRESS at last observation. AI docs `51906549150` PASS; 802.1x `51906549103` PASS; completed MiniUPnP suites PASS.
+- Re-fetch exact push Actions for the current checker-repair SHA. Treat cancelled/superseded runs as neither PASS nor FAIL; rerun any exact-head required gate that did not reach the relevant source-contract step.
+
+## Relevant source history
+
+- `e2fcadca83fddf76cfe4b8e97d488a1d65316815` — compare all captured process identity fields, including `argv2_hash`, during service lifecycle identity checks; add a PID-file generation replacement regression requiring UNKNOWN/EAGAIN and zero signals.
+- `c8b277db7ff0e60bca2aaf2f6f957df5e28c3f04` — retain bounded, path-validated firewall staged-hook cleanup failures; fail closed on unresolved cleanup paths before another rebuild.
 - `a1fb10f553fdda0969d4595c4b4d97f2ba636fa7` — roll back partial FRP launcher failures.
-- `5f06eb6af06db48210bf07f3a1f59cf79f675d6a` — use bounded EINTR-aware cleanup for temporary firewall rule files, with transient and persistent interruption tests.
-- `d9aece0e205fa529f089823997fd4c4dbe1e8382` — add bounded retry for staged firewall hook cleanup.
-- `a2e789f9e1023078b47ba3dc57c1353fa13482d9` — restore the complete hook test fixture after an earlier test-source editing mistake, then add transient/persistent unlink and staging-failure regressions.
-- `b1781bed774c2324ec138858529e80c98db18c04` — preserve a staged filename when initial stage cleanup fails.
-- `dc9c7607e31f2d647618c3339e19b9110e78aa7b` — adjust the staged-hook source checker; its newline matcher still needed correction.
-- `c8b277db7ff0e60bca2aaf2f6f957df5e28c3f04` — add a bounded, path-validated registry for cleanup failures that survive the caller retry; retry outstanding entries before a new firewall rebuild and fail closed if an entry cannot be retained or removed.
-- `149b74650ba2203899b32c3352b6b7526fdbfad7` — make the source checker target the unique function definition.
-- `d5bd4240300e6d70799c48475dcc9475cf87783d` — align firewall and HTTPD workflow contracts with deferred registry cleanup.
-- `d57a61875397f2e41e6fd09c0bf0451c782ae373` — update the daemon-stage error classification regression to the current three-branch `hook_stage_status != ENOENT` contract.
-- `e2fcadca83fddf76cfe4b8e97d488a1d65316815` — compare `argv2_hash` in the service lifecycle full process-identity comparator; add a PID-file replacement regression expecting UNKNOWN/EAGAIN and zero notification signals.
+- `2a9fe87a440c35ea3ea40af2e26430ea82514292`, `2216b58bc000c0ca294402bdcfd722564d36857c`, `99bd51b4844c1c55b6eb96f9e5ac3d315a1f1c78`, `3443d6b7a4dc687b34ab57a5f9f82e289626b5b3` — detached-worker rollback reporting, first-secondary-error retention and child-handshake primary-error precedence.
+- `0ad1e3d6f00159e1148e312adb378cc5f640c2e3` / `aad714a3bff7dab45a95c8ab842082216c4409d3` — attempt and correction of compact PID 1 launch-diagnostic source contracts.
 
-The cleanup registry stores up to eight validated `/home/root/` hook paths, deduplicates paths, keeps failed entries, and marks overflow/invalid tracking as untracked. `start_firewall_ex_locked()` retries retained paths before it resets restore state or applies another ruleset; unresolved or untrackable paths prevent a new firewall rebuild. The registry's bounded retry/retention/overflow behavior has a helper regression. Do not replace this with a best-effort unlink or silently clear a failed path.
+The firewall staged-hook cleanup registry is intentionally bounded (eight validated `/home/root/` paths), deduplicates entries, retains failed paths, and marks overflow/invalid tracking as untracked. Firewall rebuild must retry retained paths and fail closed if any path remains or cannot be tracked. Do not downgrade it to a best-effort unlink or clear failed path state.
 
 ## Verification boundary
 
-Exact Actions observed for source SHA `e2fcadca83fddf76cfe4b8e97d488a1d65316815`:
+- Earlier exact Actions on `e2fcadca83fddf76cfe4b8e97d488a1d65316815` completed PASS for Service lifecycle ESRCH `51900350391`, Process inventory/lifecycle `51900350297`, inventory job `51900350324`, AP/router mode `51900350360`, HTTPD `51900350307`, Crond `51900350293`, NVRAM transaction audit `51900350280`, Inadyn `51900350273`, and watchdog signal `51900350278`. Those results are exact to that SHA, not proof for later source changes.
+- The `3443d6b` XY-C1 run `51906283525` had completed all pre-build checks but was still at `Build XY-C1` IN_PROGRESS at the latest observation; TRX verification and artifact upload were pending. Do not claim firmware L3 success for the newer source baseline without final Build/TRX/artifact success.
+- On `aad714a`, mdev `51906549125` PASS, notification queue `51906549095` PASS, AI handoff docs `51906549150` PASS, 802.1x `51906549103` PASS. Process-lifecycle `51906549081` and AliyunDrive `51906549093` remained in progress; see Active work for other in-progress runs. The process-lifecycle run did not yet reach its final source checker.
+- No local compile/build or physical router test was performed. Host Actions do not establish hardware behavior; no physical-router/L4 validation is claimed.
 
-- Service lifecycle ESRCH race regression — run `51900350391`: PASS. The dedicated GNU89/`-Werror` AddressSanitizer/UndefinedBehaviorSanitizer test compiled and exercised the lifecycle test harness.
-- Process inventory and lifecycle fail-closed regression — run `51900350297`: PASS.
-- Process lifecycle inventory — run `51900350324`: PASS (inventory job).
-- AP/router mode checked-consumer regression — run `51900350360`: PASS.
-- HTTPD Authentication and Security Regression — run `51900350307`: PASS.
-- Crond daemon lifecycle stability regression — run `51900350293`: PASS.
-- NVRAM transaction boundary audit — run `51900350280`: PASS, including raw userland ioctl/kernel NVRAM API caller review.
-- Inadyn fail-closed lifecycle regression — run `51900350273`: PASS.
-- Watchdog signal lifecycle stability regression — run `51900350278`: PASS.
-- XY-C1 Firmware Validation — run `51900350308`: IN_PROGRESS at the latest poll. Its pre-build checks passed; `Build XY-C1` remained IN_PROGRESS and TRX verification/artifact upload had not completed. Do not claim a firmware build PASS yet.
+## Exact first actions for the next GPT
 
-The earlier source-validation base SHA `f611e306c1c36935d1ca0e84b10d299a02448e64` had its handoff/docs and targeted MiniUPnP/802.1x actions pass; the current source commit's checks above supersede the relevant statuses for `e2fc...`.
+1. Fetch the live `main` SHA and inspect exact push runs triggered by the current process-checker correction. Verify `process-lifecycle-regression` reaches the updated source-contract step and passes; triage any earlier causal failure before declaring the slice validated.
+2. Check remaining exact-head run outcomes, especially AliyunDrive and any cancelled/superseded process regression. Do not wait idly on pending work.
+3. Resume the next bounded P1 source task: inspect `trunk/user/rc/src/init_router_result_policy.h`, `trunk/user/rc/src/init.c`, their result aggregation callers, and the corresponding tests. Trace concrete result precedence and rollback behavior; implement only a caller-backed defect with a focused GNU89 regression. Do not repeat the completed WDS/APCLI/DBDC lifecycle review or detached-exec fixes.
 
-No local checkout or local compile was performed in this connector-only session. The dedicated GitHub Actions job compiled and ran the updated service lifecycle test under sanitizers. An Actions PASS is not proof of hardware behavior. No physical router/L4 validation is claimed.
+## End-of-session checkpoint
 
-## Exact first action for the next GPT
-
-1. Poll XY-C1 run `51900350308` for source SHA `e2fcadca83fddf76cfe4b8e97d488a1d65316815`; verify the final build result, TRX check and artifact step before recording a firmware PASS.
-2. Check the AI handoff-doc contract run triggered by this handoff/log checkpoint. If it fails, inspect its exact job log and fix the specific assertion; do not claim a docs PASS before it completes.
-3. Continue the next narrow P1 source task: review PID1/RC startup-result propagation and detached-worker rollback for one concrete state/rollback defect, with a focused regression and exact-SHA Actions. Do not repeat the completed whole-project recovery audit or WDS/APCLI review.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional.
-
-Before context exhaustion, inspect the live `main` ref, its parent commit and tree through GitHub Git Database APIs. In a GitHub-connector-only session, do not claim local `git status` or a clean working tree. Record exact commits, tests, CI states (PASS/FAIL/PENDING/IN_PROGRESS), and the next concrete source task. If those facts and the first action remain accurate, leave the handoff untouched and do not create a no-op commit.
+Before handing off, re-fetch live main and its parent/tree. Record the engineering/source baseline separately from checker-only commits; record exact push statuses and the first concrete next action. If all handoff facts remain accurate, leave this file unchanged and make no no-op commit.
