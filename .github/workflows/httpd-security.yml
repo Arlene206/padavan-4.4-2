@@ -6325,12 +6325,35 @@ jobs:
           assert ppp_kill_failure.index("goto abort_resume_detect;") < ppp_kill_failure.index("invalidate_wan_ppp_callback_session();")
           assert "return wan_teardown_abort_status(stop_status, resume_status);" in stop_ppp
           assert "stop_status = kill_services(svcs_ppp, 6, 1);" in stop_wan
+          iptv_proxy_stop = stop_wan.index(
+              "iptv_stop_status = stop_iptv_proxies_locked_for_wan_teardown();"
+          )
           wan_daemon_kill = stop_wan.index("operation_status = kill_services(svcs_wan, 3, 1);")
           wan_daemon_gate = stop_wan.index("if (operation_status != 0)", wan_daemon_kill)
           wan_daemon_errno = stop_wan.index("stop_errno = wan_teardown_first_error_errno(", wan_daemon_gate)
-          wan_daemon_failure = stop_wan.index("stop_status = -1;", wan_daemon_gate)
-          wan_daemon_abort = stop_wan.index("goto abort_resume_detect;", wan_daemon_gate)
-          assert wan_daemon_kill < wan_daemon_gate < wan_daemon_errno < wan_daemon_failure < wan_daemon_abort
+          wan_status_merge = stop_wan.index(
+              "stop_status = rc_first_service_start_status(iptv_stop_status, operation_status);",
+              wan_daemon_kill,
+          )
+          wan_daemon_failure = stop_wan.index("if (stop_status != 0)", wan_status_merge)
+          wan_daemon_abort = stop_wan.index("goto abort_resume_detect;", wan_daemon_failure)
+          assert (
+              iptv_proxy_stop < wan_daemon_kill < wan_daemon_gate < wan_daemon_errno
+              < wan_status_merge < wan_daemon_failure < wan_daemon_abort
+          )
+          wan_daemons = stop_wan.split("char* svcs_wan[] =", 1)[1].split("};", 1)[0]
+          for proxy in ("igmpproxy", "xupnpd", "udpxy", "msd_lite"):
+              assert f'"{proxy}"' not in wan_daemons, (
+                  f"WAN proxy {proxy} must use the lifecycle-checked stop path"
+              )
+          wan_stop_wrapper = body(wan, "stop_wan(void)")
+          wan_stop_compact = "".join(wan_stop_wrapper.split())
+          ordered(
+              wan_stop_compact,
+              "iptv_proxy_lifecycle_lock_acquire()",
+              'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")',
+              "iptv_proxy_lifecycle_lock_release(lock_fd)",
+          )
           assert "int pause_status, eapol_stop_status, kabinet_stop_status, resume_status;" in stop_wan
           assert "return wan_teardown_abort_status(stop_status, resume_status);" in stop_wan
           assert "resume_status = notify_run_detect_internet(2);" in stop_ppp
