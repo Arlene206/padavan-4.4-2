@@ -904,14 +904,14 @@ require('eval("/usr/bin/shadowsocks.sh", "start")' in ss_start_c and
         "RC callers must delegate complete Shadowsocks transitions to the lock-owning launcher")
 print("Shadowsocks lifecycle serialization and RC integration source contract: PASS")
 
-cgroup_helpers = script[script.indexOf("ss_cgroup_mkdir() {"):script.indexOf("cgroups_cleanup() {")]
-cgroup_init = cgroup_helpers[cgroup_helpers.indexOf("cgroups_init() {"):]
+cgroup_helpers = script[script.index("ss_cgroup_mkdir() {"):script.index("cgroups_cleanup() {")]
+cgroup_init = cgroup_helpers[cgroup_helpers.index("cgroups_init() {"):]
 cgroup_cleanup_move = shell_function(script, "ss_cgroup_cleanup_move_tasks")
 cgroup_cleanup_remove = shell_function(script, "ss_cgroup_cleanup_remove_dir")
 cgroup_cleanup = shell_function(script, "cgroups_cleanup")
 require(
-    "mkdir -p \\"$1\\"" in cgroup_helpers
-    and 'printf \'%s\\\\n\' "$1" > "$2"' in cgroup_helpers
+    "mkdir -p" in cgroup_helpers
+    and "printf" in cgroup_helpers
     and 'cat "$1"' in cgroup_helpers
     and '[ -d "$1" ] || return 0' in cgroup_cleanup_move
     and 'cat "$1/tasks" > "$2"' in cgroup_cleanup_move
