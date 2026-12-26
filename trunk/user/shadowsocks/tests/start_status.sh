@@ -288,7 +288,10 @@ echo "Shadowsocks INPUT rule cleanup regression: PASS"
 # Failed temporary CDN cleanup must remain visible while independent shutdown
 # stages still run; later errors must not replace the first cleanup failure.
 record() { printf '%s\n' "$*" >> "$CALL_LOG"; }
-kill_process() { record kill_process; return 0; }
+ss_stop_process_pattern() { record stop_monitor; return 0; }
+ss_stop_named_processes() { record "stop_named:$*"; return 0; }
+ss_cgroup_cleanup_move_tasks() { record "cgroup_move:$1"; return 0; }
+ss_cgroup_cleanup_remove_dir() { record "cgroup_remove:$1"; return 0; }
 rm() {
 	if [ "$#" -eq 2 ] && [ "$1" = "-rf" ] && [ "$2" = "/tmp/cdn" ]; then
 		record rm_cdn
@@ -300,10 +303,6 @@ called() { grep -Fqx "$1" "$CALL_LOG" || fail "missing stage: $1"; }
 ss_test_rules() {
 	record "ss_rules:$*"
 	return "${FAIL_RULES_CLEANUP:-0}"
-}
-cgroups_cleanup() {
-	record cgroups_cleanup
-	return "${FAIL_CGROUPS_CLEANUP:-0}"
 }
 ss_dnsmasq_remove_exact_directive() {
 	record "dnsmasq_remove:$2"
@@ -324,10 +323,12 @@ FAIL_IPV4_CHECK=79
 FAIL_DHCP_RESTART=80
 MOCK_IPV4_RULES=1
 expect_ssp_close_status 75 "temporary CDN cleanup failure remains first"
-called kill_process
+called stop_monitor
+called 'stop_named:v2ray xray ss-redir ssr-redir ss-local trojan ipt2socks srelay ssr-server chinadns-ng dns2tcp dnsproxy microsocks'
 called rm_cdn
 called ss_rules:-f
-called cgroups_cleanup
+called cgroup_move:/sys/fs/cgroup/cpu/shadowsocksr
+called cgroup_remove:/sys/fs/cgroup/cpu/shadowsocksr
 called "dnsmasq_remove:no-resolv"
 called "iptables:ipv4:-C:1080"
 called restart_dhcpd
