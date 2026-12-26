@@ -3278,9 +3278,12 @@ require("storage_optware_start_ack_pending = 1" in try_start and
 require("storage_optware_ack_state(need_optware" in try_start and
         "suppressing duplicate startup and retrying" in try_start,
         "failed Optware marker acknowledgement must retain the latch")
-require(try_start.index("if (storage_optware_start_ack_pending)") <
-        try_start.index("if (child_result == STORAGE_OPTWARE_START_CHILD_FAILURE)") <
-        try_start.index("storage_optware_start_async()"),
+ack_retry_index = try_start.index("if (storage_optware_start_ack_pending)")
+# The child failure is first latched from the result pipe above; check the
+# later standalone branch that gates launching a replacement worker.
+child_failure_index = try_start.rindex("if (child_result == STORAGE_OPTWARE_START_CHILD_FAILURE)")
+new_worker_index = try_start.index("storage_optware_start_async()")
+require(ack_retry_index < child_failure_index < new_worker_index,
         "acknowledgement retry must run before any new worker launch")
 require('storage_ack_event_marker_status("usb_hotplug_ms")' in try_start and
         "cannot acknowledge USB storage startup event" in try_start,
