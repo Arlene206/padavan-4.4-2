@@ -270,20 +270,42 @@ wg_route_preferences()
 }
 
 # A missing interface is not proof that the full-tunnel policy was removed.
-# These priorities are reserved by wg_route_choose_mark(); any remaining rule
-# in the range means stop must not report success or restart over stale policy.
+# Match only the exact fwmark/suppress rules this helper allocates; unrelated
+# policy rules that happen to use the reserved priority range remain untouched.
 wg_route_require_no_orphan_policy_rules()
 {
 	wg_route_rules=$(ip -4 rule show 2>/dev/null) || return $?
+	wg_route_primary_max=$((WG_ROUTE_PREF_BASE + WG_ROUTE_MARK_END - WG_ROUTE_MARK_START))
+	wg_route_suppress_min=$((WG_ROUTE_PREF_BASE + 1))
+	wg_route_suppress_max=$((wg_route_primary_max + 1))
 	while IFS= read -r wg_route_rule_line; do
 		wg_route_rule_pref=${wg_route_rule_line%%:*}
 		case "$wg_route_rule_pref" in
 			''|*[!0-9]*) continue ;;
 		esac
 		if [ "$wg_route_rule_pref" -ge "$WG_ROUTE_PREF_BASE" ] &&
-		   [ "$wg_route_rule_pref" -le "$((WG_ROUTE_PREF_BASE + WG_ROUTE_MARK_END - WG_ROUTE_MARK_START + 1))" ]; then
-			log "WireGuard policy rule priority $wg_route_rule_pref remains after wg0 disappeared"
-			return 1
+		   [ "$wg_route_rule_pref" -le "$wg_route_primary_max" ]; then
+			wg_route_rule_mark=$((WG_ROUTE_MARK_START + wg_route_rule_pref - WG_ROUTE_PREF_BASE))
+			wg_route_rule_hex=$(printf '0x%x' "$wg_route_rule_mark") || return 1
+			wg_route_primary_pattern="^$wg_route_rule_pref:.*not .*fwmark $wg_route_rule_hex([[:space:]]|$)"
+			if printf '%s\n' "$wg_route_rule_line" | grep -Eq "$wg_route_primary_pattern"; then
+				log "WireGuard fwmark policy rule remains at priority $wg_route_rule_pref after wg0 disappeared"
+				return 1
+			else
+				wg_route_match_status=$?
+				[ "$wg_route_match_status" -eq 1 ] || return "$wg_route_match_status"
+			fi
+		fi
+		if [ "$wg_route_rule_pref" -ge "$wg_route_suppress_min" ] &&
+		   [ "$wg_route_rule_pref" -le "$wg_route_suppress_max" ]; then
+			wg_route_suppress_pattern="^$wg_route_rule_pref:.*lookup main suppress_prefixlength 0([[:space:]]|$)"
+			if printf '%s\n' "$wg_route_rule_line" | grep -Eq "$wg_route_suppress_pattern"; then
+				log "WireGuard suppress policy rule remains at priority $wg_route_rule_pref after wg0 disappeared"
+				return 1
+			else
+				wg_route_match_status=$?
+				[ "$wg_route_match_status" -eq 1 ] || return "$wg_route_match_status"
+			fi
 		fi
 	done <<EOF_WG_ROUTE_RULES
 $wg_route_rules

@@ -853,4 +853,18 @@ if grep -F -e 'ip -4 rule del pref' -e 'wg set wg0 fwmark off' -e 'ip link add d
 fi
 echo "WireGuard stop rejects orphaned policy rules after external interface removal: PASS"
 
+# Unrelated policy rules inside the candidate-priority range do not belong to
+# WireGuard unless they match its exact fwmark or suppress-rule contract.
+rm -f "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_FIREWALL"
+printf '12000: from all lookup 1234\\n' > "$WG_TEST_FOREIGN_RULE"
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ -f "$WG_TEST_FOREIGN_RULE" ] || fail "stop removed an unrelated policy-rule fixture"
+if grep -F 'ip -4 rule del pref' "$WG_TEST_EVENTS" >/dev/null; then
+	fail "stop tried to delete unrelated policy rules"
+fi
+rm -f "$WG_TEST_FOREIGN_RULE"
+echo "WireGuard stop preserves unrelated rules in reserved priority range: PASS"
+
 echo "WireGuard checked NVRAM, full-tunnel routing, key confinement, rollback and stop regressions: PASS"
