@@ -1,3 +1,9 @@
+## 2026-12-26 — Fix detached-daemon checker function delimiter
+
+- Static review of D693307ba366fbbdf16fe32b8894e46820254f21 found the new source-checker boundary used a double-escaped "\\n" literal, which searches for two printable characters rather than the source file's newline and would fail when the checker next ran.
+- Changed the boundary to construct the newline with chr(10), removing the escaping ambiguity. The C test itself now declares its stop_errno output and calls detached_daemon_start_rollback_with_ops_and_errno() with the full output tuple.
+- Exact-head DHCPv6 IA and WAN DHCP runs are required to validate both the test and checker. No local test/checker execution is claimed. THIS COMMIT.
+
 ## 2026-12-26 — Repair DHCPv6 rollback regression compile failure
 
 - Exact-head DHCPv6 IA workflow run 52018695072 on SHA 62ee71a passed IA partial-publication, signal snapshot, DUID hardware identity, packet-info ancillary and preceding callback tests, then failed compiling detached_daemon_start_policy.c:141 because the test referenced undeclared local stop_errno.

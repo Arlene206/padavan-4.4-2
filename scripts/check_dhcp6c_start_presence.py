@@ -307,7 +307,7 @@ assert "stop_errno == EBUSY" in DETACHED_TEST
 pptpd_recovery_start = DETACHED_TEST.index(
     "test_pptpd_recovery_keeps_primary_errno_when_child_remains"
 )
-pptpd_recovery_end = DETACHED_TEST.index("\\nstatic void", pptpd_recovery_start)
+pptpd_recovery_end = DETACHED_TEST.index(chr(10) + "static void", pptpd_recovery_start)
 pptpd_recovery = "".join(
     DETACHED_TEST[pptpd_recovery_start:pptpd_recovery_end].split()
 )
