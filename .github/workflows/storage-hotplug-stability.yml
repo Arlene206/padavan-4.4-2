@@ -989,8 +989,8 @@ jobs:
           ):
               assert marker in action_policy + action_policy_test
 
-          sd_hotplug = function_body(hotplug_stor, "mdev_sd_main(")
-          mmc_hotplug = function_body(hotplug_stor, "mdev_mmc_main(")
+          sd_hotplug = function_body(hotplug_stor, "mdev_sd_main(int argc, char **argv)")
+          mmc_hotplug = function_body(hotplug_stor, "mdev_mmc_main(int argc, char **argv)")
           for body in (sd_hotplug, mmc_hotplug):
               assert "hotplug_action = get_hotplug_action(action);" in body
               assert body.index("if (hotplug_action < 0)") < body.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE)")
