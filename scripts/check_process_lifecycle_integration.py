@@ -2943,6 +2943,29 @@ boot_router = c_function_body(rc_source, "init_router(void)")
 assert "int timezone_status = set_timezone();" in boot_router
 assert "boot_services_status = rc_first_service_start_status(" in boot_router
 assert "boot_services_status, timezone_status" in boot_router
+copyscripts_call = 'copyscripts_status = system("/usr/bin/copyscripts.sh");'
+copyscripts_call_at = boot_router.index(copyscripts_call)
+copyscripts_errno_clear_at = boot_router.rfind("errno = 0;", 0, copyscripts_call_at)
+copyscripts_errno_capture_at = boot_router.index(
+    "copyscripts_errno = errno;", copyscripts_call_at
+)
+copyscripts_normalize_at = boot_router.index(
+    "copyscripts_status = rc_service_start_status_with_errno(",
+    copyscripts_errno_capture_at,
+)
+copyscripts_log_at = boot_router.index(
+    "startup script/CA trust-store preparation failed (status=%d, errno=%d)",
+    copyscripts_normalize_at,
+)
+copyscripts_merge_at = boot_router.index(
+    "boot_services_status, copyscripts_status", copyscripts_log_at
+)
+assert (
+    copyscripts_errno_clear_at < copyscripts_call_at
+    < copyscripts_errno_capture_at < copyscripts_normalize_at
+    < copyscripts_log_at < copyscripts_merge_at
+)
+assert "test_boot_start_errno_aggregation_preserves_errno_and_first_failure" in service_status_test
 assert boot_router.index("storage_load_time();") < boot_router.index(
     "int timezone_status = set_timezone();"
 ), "kernel timezone offset must be initialized after persisted clock restore"

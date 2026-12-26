@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve CA trust-store preparation errno during PID 1 boot
+
+- `init_router()` installs the firmware CA trust store with `system("/usr/bin/copyscripts.sh")` before user autostart. The old caller merged the raw `system()` result: a shell-launch/wait failure returned `-1`, so the boot first-error state lost the underlying errno even though later diagnostics and startup work continued.
+- The call now clears and captures errno immediately, normalizes negative system results through `rc_service_start_status_with_errno()`, and only then logs and merges into `boot_services_status`. Positive shell wait statuses remain unchanged; negative launch failures preserve errno or fall back to `EIO`.
+- Extended the Process lifecycle source checker to assert clear → call → capture → normalize → log → aggregate order. The shared GNU89 `service_start_status.c` regression already exercises first-error/errno normalization; no workflow edits were needed because `rc.c` and the checker are already path-filtered.
+- Parent main: `21c86895ee810eeef5fc85b2d3e173953688a600`. Exact-SHA Process lifecycle and XY-C1 validation must be inspected after push; no local compile, firmware build or physical-router result is claimed.
+
 ## 2026-12-26 — Preserve IAPPD system errno during wireless radio restarts
 
 - Both `restart_wifi_wl()` and `restart_wifi_rt()` call `system("/usr/bin/iappd.sh restart")` after radio restart and feed the raw result into `wireless_radio_restart_status()` after logging. If the system call fails to spawn/wait, it returns `-1` with errno; the old path kept only `-1` and diagnostics could overwrite the underlying error.

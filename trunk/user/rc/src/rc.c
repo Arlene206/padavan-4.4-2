@@ -4687,12 +4687,18 @@ init_router(void)
 	// system ready
 	/* Install the firmware CA trust store before autostart can launch AliDDNS. */
 	{
-		int copyscripts_status = system("/usr/bin/copyscripts.sh");
+		int copyscripts_status, copyscripts_errno;
+
+		errno = 0;
+		copyscripts_status = system("/usr/bin/copyscripts.sh");
+		copyscripts_errno = errno;
+		copyscripts_status = rc_service_start_status_with_errno(
+			0, copyscripts_status, copyscripts_errno);
 
 		if (copyscripts_status != 0)
 			logmessage(LOGNAME,
-				   "startup script/CA trust-store preparation failed (wait status=%d)",
-				   copyscripts_status);
+				   "startup script/CA trust-store preparation failed (status=%d, errno=%d)",
+				   copyscripts_status, copyscripts_errno);
 		boot_services_status = rc_first_service_start_status(
 			boot_services_status, copyscripts_status);
 	}
