@@ -2874,6 +2874,21 @@ start_dhcp6c_with_settings(
 	sla_id = 1;
 	sla_len = 0; /* auto prefix always /64 */
 
+	/*
+	 * BusyBox get_duid() trusts an existing DUID_FILE and reuses it without
+	 * comparing it to the current WAN hardware identity. Clear the previous
+	 * client identity even when no usable WAN MAC override exists; in that
+	 * case get_duid() must generate a fresh DUID from current hardware.
+	 * Keep /tmp cleanup bounded and do not follow a raced-in symlink.
+	 */
+	if (config_file_unlink_staged(duid_file) != 0) {
+		duid_error = errno ? errno : EIO;
+		logmessage("DHCPv6 WAN Client",
+			   "cannot remove stale DUID file (errno=%d)", duid_error);
+		errno = duid_error;
+		goto session_failed;
+	}
+
 	if (ether_atoe(wan6_hwaddr_snapshot, ea)) {
 		uint16_t duid_len;
 		struct {
@@ -2894,16 +2909,6 @@ start_dhcp6c_with_settings(
 		duid3.type = htons(3);	/* DUID-LL */
 		duid3.hwtype = htons(1);	/* Ethernet */
 
-		/* /tmp is shared-writable: never reopen this pathname with
-		 * fopen("w"), which follows a symlink raced into place.  Remove stale
-		 * state with bounded EINTR retries before exclusive creation. */
-		if (config_file_unlink_staged(duid_file) != 0) {
-			duid_error = errno ? errno : EIO;
-			logmessage("DHCPv6 WAN Client",
-				   "cannot remove stale DUID file (errno=%d)", duid_error);
-			errno = duid_error;
-			goto session_failed;
-		}
 
 		duid_fd = dhcp6c_duid_open_create(duid_file);
 		if (duid_fd < 0) {

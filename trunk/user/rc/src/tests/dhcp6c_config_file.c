@@ -175,6 +175,35 @@ test_staged_unlink_stops_after_bounded_eintr_retries(void)
 	assert(rmdir(directory) == 0);
 }
 
+static void
+test_duid_reset_removes_previous_identity_and_accepts_missing_file(void)
+{
+	char directory[] = "/tmp/dhcp6c-duid-reset.XXXXXX";
+	char duid_path[256];
+	static const char stale_duid[] = "previous WAN DUID";
+	int fd;
+
+	assert(mkdtemp(directory) != NULL);
+	assert(snprintf(duid_path, sizeof(duid_path), "%s/dhcp6c_duid",
+			directory) > 0);
+	fd = open(duid_path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	assert(fd >= 0);
+	assert(write(fd, stale_duid, sizeof(stale_duid)) ==
+	       (ssize_t)sizeof(stale_duid));
+	assert(close(fd) == 0);
+
+	/* A prior WAN identity must not survive a start with no MAC override. */
+	assert(config_file_unlink_staged(duid_path) == 0);
+	errno = 0;
+	assert(access(duid_path, F_OK) == -1 && errno == ENOENT);
+
+	/* The same preparation step is also valid on first boot/no existing DUID. */
+	assert(config_file_unlink_staged(duid_path) == 0);
+	errno = 0;
+	assert(access(duid_path, F_OK) == -1 && errno == ENOENT);
+	assert(rmdir(directory) == 0);
+}
+
 
 int
 main(void)
@@ -213,6 +242,7 @@ main(void)
 	test_staged_open_fdopen_failure_retries_cleanup();
 	test_publish_failure_preserves_primary_on_staged_unlink_error();
 	test_staged_unlink_stops_after_bounded_eintr_retries();
+	test_duid_reset_removes_previous_identity_and_accepts_missing_file();
 
 	/* Even a permissive PPP callback umask must not expose the new config. */
 	saved_umask = umask(0000);

@@ -521,4 +521,18 @@ non_native_return = callback_compact.index("return-1;", non_native_primary)
 assert non_native < non_native_unlock < non_native_errno < non_native_failure < non_native_log < non_native_primary < non_native_return
 assert "dhcp6c_callback_primary_errno(0, EIO)" in TEST
 
+
+
+# DHCPv6 get_duid() prefers any existing DUID_FILE over a newly detected
+# hardware identity. Purge the previous DUID before deciding whether a
+# WAN-specific MAC override is available, so clearing that override cannot
+# silently keep the old client identifier.
+duid_reset = body.index("if (config_file_unlink_staged(duid_file) != 0)")
+duid_override = body.index("if (ether_atoe(wan6_hwaddr_snapshot, ea))")
+assert duid_reset < duid_override
+assert body.count("if (config_file_unlink_staged(duid_file) != 0)") == 1
+assert "test_duid_reset_removes_previous_identity_and_accepts_missing_file" in Path(
+    "trunk/user/rc/src/tests/dhcp6c_config_file.c"
+).read_text()
+
 print("DHCPv6 start readiness and rollback contract: PASS")

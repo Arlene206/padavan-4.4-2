@@ -1,3 +1,9 @@
+## 2026-12-26 — Clear stale DHCPv6 DUID when WAN MAC override is absent
+
+- Confirmed a stale-identity path across `net_wan6.c` and BusyBox: startup removed `/tmp/dhcp6c_duid` only inside the valid-`wan_hwaddr` branch, while `dhcp6c_main()` always calls `get_duid(DUID_FILE,...)`; `get_duid()` reads and reuses any existing file before it probes current hardware. Clearing or losing the WAN MAC override could therefore launch a new client with the previous WAN's DUID instead of generating one from current hardware.
+- Moved the bounded, no-follow stale-DUID unlink before the optional WAN-MAC override branch. A valid override is then written as before; with no valid override the file remains absent and BusyBox generates a DUID from current hardware. An unlink error still aborts startup rather than launching with uncertain identity.
+- Added a config-file regression for removing an old DUID and idempotently accepting a missing file, plus a start-source contract requiring the reset before the MAC override branch. Exact-head WAN DHCP Actions must validate; no local C/Python execution, MIPS build or router test was performed. THIS COMMIT.
+
 ## 2026-12-26 — Restore mandatory handoff checkpoint contract
 
 - Exact-head AI handoff workflow `52017883745` on `9e76f093030b125c180b49eadfa58ca3d981baff` failed because the live `SESSION_HANDOFF.md` had been shortened and omitted the mandatory end-of-session accuracy checkpoint wording and required section structure.
