@@ -241,6 +241,8 @@ require("route_status_static_wan_remote_service_status(static_wan_pre_route_stat
         static_remote_ready < static_remote_ready_publish and
         "test_static_wan_remote_service_gate_ignores_optional_startup_failures" in route_status_test,
         "static IPoE remote readiness must use mandatory route prerequisites, not aggregate optional WAN diagnostics")
+full_wan_restart = body(wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
+full_wan_start = full_wan_restart.index("wan_start_status = start_wan_with_remote_service_status(")
 full_wan_remote_status_initial = full_wan_restart.index("*remote_service_status_out = EIO;")
 full_wan_remote_status_publish = full_wan_restart.index("*remote_service_status_out = wan_remote_service_status;")
 full_wan_l2tp_merge = full_wan_restart.index("return merge_l2tp_server_start_status(status, wan_remote_service_status);")
@@ -609,14 +611,12 @@ require(wan.count("= notify_reset_detect_link();") == 3 and
         lan.count("= notify_reset_detect_link();") == 1 and
         not re.search(r"(?m)^\s*notify_reset_detect_link\(\);", wan + lan),
         "all WAN/switch detect_link reset notifications must preserve their status")
-full_wan_restart = body(wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
 full_wan_vlan_failure = full_wan_restart.index("if (switch_vlan_status != 0)")
 full_wan_requiesce = full_wan_restart.index(
     "switch_vlan_quiesce_status = rc_bridge_vlan_topology_requiesce_wan(",
     full_wan_vlan_failure)
 full_wan_requiesce_return = full_wan_restart.index(
     "return wan_start_abort_with_error_state(switch_vlan_status);", full_wan_requiesce)
-full_wan_start = full_wan_restart.index("wan_start_status = start_wan_with_remote_service_status(")
 full_wan_restore = full_wan_restart.index(
     "status = rc_bridge_vlan_topology_restore_wan(", full_wan_requiesce_return)
 full_wan_restore_failure = full_wan_restart.index(

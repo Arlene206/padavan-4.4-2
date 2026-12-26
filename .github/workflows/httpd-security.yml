@@ -1271,9 +1271,9 @@ jobs:
           assert 'return eval("ip", "route", "flush", "dev", ifname, "scope", "global")' in " ".join(clear_route.split())
           assert "doSystem" not in clear_route
           full_restart_routes = body(net_wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
-          assert "if (remote_service_status_out) *remote_service_status_out = EIO;" in full_restart_routes
-          assert "*remote_service_status_out = wan_remote_service_status;" in full_restart_routes
           full_restart_compact = " ".join(full_restart_routes.split())
+          assert "if (remote_service_status_out) *remote_service_status_out = EIO;" in full_restart_compact
+          assert "*remote_service_status_out = wan_remote_service_status;" in full_restart_compact
           assert "route_flush_status = rc_wan_route_flush_and_cache_apply(" in full_restart_compact
           assert "rc_wan_route_flush_select_interfaces(" in full_restart_compact
           assert "route_ifnames, route_ifname_count, clear_if_route4, flush_route_caches);" in full_restart_compact
@@ -6318,8 +6318,9 @@ jobs:
           stop_ppp = body(wan, "stop_wan_ppp_locked(void)")
           stop_wan = body(wan, "stop_wan_locked(void)")
           full_restart = body(wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
-          assert "if (remote_service_status_out) *remote_service_status_out = EIO;" in full_restart
-          assert "*remote_service_status_out = wan_remote_service_status;" in full_restart
+          full_restart_compact = " ".join(full_restart.split())
+          assert "if (remote_service_status_out) *remote_service_status_out = EIO;" in full_restart_compact
+          assert "*remote_service_status_out = wan_remote_service_status;" in full_restart_compact
           reconnect = body(wan, "try_wan_reconnect(int try_use_modem, long pause_in_seconds)")
           manual_disconnect = body(wan, "manual_wan_disconnect(void)")
           assert "stop_status = invalidate_wan_ppp_callback_session();" in stop_ppp

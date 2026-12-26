@@ -1,3 +1,9 @@
+## 2026-12-26 — Repair WAN readiness checker ordering and multiline contract assertions
+
+- Exact `32ad8d8` runs exposed two defects in the newly synchronized source contracts. WAN route run `#51991957605` failed because `check_wan_vlan_setup.py` referenced `full_wan_restart` and `full_wan_start` before their later assignments; HTTPD run `#51991957751` failed because its inline checker searched for a single-line initialization that is deliberately split across C lines.
+- Hoisted the full-restart body extraction and WAN-start position before the remote-readiness assertions, removing the later duplicate assignments. Normalized whitespace in both HTTPD checks before matching the fail-closed `EIO` initialization and readiness publication.
+- These are checker-only corrections; exact-head `d161129` Actions are queued and must not be reported as passed until they complete.
+
 ## 2026-12-26 — Finish remaining WAN restart contract alignment
 
 - The follow-up source-contract scan found two additional dormant checks that still named the old `wan_start_status_out` parameter: `scripts/check_router_mode_update.py` and the embedded contract in `.github/workflows/wan-teardown-stability.yml`. They were not among the four failures on `4819810`, but would fail when those checks next ran against the updated WAN restart signature.
