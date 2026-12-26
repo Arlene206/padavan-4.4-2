@@ -206,7 +206,24 @@ assert "WEXITSTATUS(status)" in eval_body
 assert "daemon(0, 0)" in main
 
 services_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
-assert "rc_first_service_start_status(start_status, start_gpio_btn())" in services_start
+gpio_btn_start_call = "gpio_btn_start_status = start_gpio_btn();"
+gpio_btn_start_at = services_start.index(gpio_btn_start_call)
+gpio_btn_start_clear = services_start.rfind("errno = 0;", 0, gpio_btn_start_at)
+gpio_btn_start_capture = services_start.index(
+    "gpio_btn_start_errno = errno;", gpio_btn_start_at
+)
+gpio_btn_start_merge = services_start.index(
+    "start_status = rc_service_start_status_with_errno(",
+    gpio_btn_start_capture,
+)
+assert (
+    gpio_btn_start_clear < gpio_btn_start_at
+    < gpio_btn_start_capture < gpio_btn_start_merge
+)
+assert (
+    "start_status, gpio_btn_start_status, gpio_btn_start_errno);"
+    in services_start[gpio_btn_start_merge:]
+)
 assert "int  start_gpio_btn(void);" in header
 assert '"gpio_btn"' in dispatcher
 assert "gpio_btn.o" in makefile

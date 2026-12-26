@@ -1,3 +1,9 @@
+## 2026-12-26 — Align GPIO button lifecycle checker with errno-aware service aggregation
+
+- Exact-SHA run `52003920829` ("GPIO button daemon startup and press timing stability regression") compiled and passed all four GNU89/ASan policy tests, then failed its source checker at `check_gpio_btn_lifecycle.py:209`. The assertion still expected the retired `rc_first_service_start_status(start_status, start_gpio_btn())` form.
+- Current `start_services_once()` correctly clears errno, calls `start_gpio_btn()`, captures its errno immediately, and aggregates with `rc_service_start_status_with_errno()`; this preserves a negative launcher failure's actual errno while retaining the first failure. Production code was already correct; updated the checker to assert the current sequence and saved errno.
+- The GPIO workflow watches `scripts/check_gpio_btn_lifecycle.py`, so this checker-only commit schedules an exact-SHA rerun. No local C compile or router test is claimed.
+
 ## 2026-12-26 — Preserve errno from PID 1 device initialization and emergency MTD helper
 
 - PID 1's early `dev_init.sh` result and the conditional emergency `mtd_write -r unlock` fallback both came directly from `system()`. A shell-launch failure therefore surfaced as raw `-1`, while the logs lacked the saved errno; the device-init readiness gate correctly failed closed but its status was needlessly opaque.
