@@ -1065,6 +1065,14 @@ require('optware_lifecycle_mount_state "/opt" "/proc/mounts"' in revoke_caller a
         "mount_state_status -eq 2" in lock_test,
         "Optware revoke must use a tested tri-state mount inventory and fail closed on UNKNOWN")
 
+
+mount_state_start = helper.index("optware_lifecycle_mount_state()")
+mount_state_end = helper.index("optware_lifecycle_mount_matches()", mount_state_start)
+mount_state_helper = helper[mount_state_start:mount_state_end]
+require("next" not in mount_state_helper and
+        "else if ($2 == wanted_mountpoint)" in mount_state_helper,
+        "mount-state awk BEGIN scanner must avoid next and count exact /opt entries")
+
 for forbidden in ("umount ","ubidetach","swapoff","optware_lifecycle_umount_opt"):
     require(forbidden not in revoke_caller,
             "firewall revocation must not unmount/remount/detach removable storage")
