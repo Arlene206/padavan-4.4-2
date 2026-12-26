@@ -1,3 +1,11 @@
+## 2026-12-26 — Restore required current-handoff checkpoint contract
+
+- AI handoff documentation run #51958093415 on exact SHA `1dd3654a64d47c513218b776bd9c5ee34ec16e61` failed in `scripts/check_ai_handoff_docs.py`: `current handoff does not require an end-of-session accuracy checkpoint`.
+- The handoff described the checkpoint under a different heading and omitted the validator's exact mandatory checkpoint statement. Restored the canonical section name, explicit conditional-edit statement, and required canonical headings for current repository state, active task, verification boundary, and exact first action. The source baseline and active Optware task remain unchanged.
+- Base `main` SHA: `1dd3654a64d47c513218b776bd9c5ee34ec16e61`. This documentation-only repair addresses a concrete exact-head CI failure; no firmware or router result is implied. Re-run AI handoff validation on the new exact SHA.
+
+---
+
 ## 2026-12-26 — Align Optware source contract with resolved hook execution
 
 - Exact Process fail-closed run #51957692217 on `685e6c83239d5fcaa431a1911aeed846901f86b7` reached and passed the Optware shell regressions, including the new in-tree/external hook-symlink case, then failed in `scripts/check_optware_lifecycle_lock.py` with `missing explicit service fd-handoff rule: sed -n '2p' "$1"`.

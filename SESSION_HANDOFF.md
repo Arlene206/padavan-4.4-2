@@ -2,7 +2,7 @@
 
 Continue as the same autonomous maintainer on live `main`. Recover repository state once per conversation, then implement concrete defects. Each logical task is one atomic main commit: create all blobs, one complete Git tree and one commit, then update `main` with `force=false` and `expected_sha`. Never force-push, create development branches or PRs, publish partial multi-file changes, modify the frozen backup, or claim unobserved results.
 
-## Repository invariants
+## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development ref: `main` only.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, recreate, rename, delete or develop from it.
@@ -10,7 +10,7 @@ Continue as the same autonomous maintainer on live `main`. Recover repository st
 - Re-fetch live main immediately before each commit/ref update. Pending Actions do not block independent work.
 - Work loop: source/test change, focused regression, atomic commit, inspect Actions attached to exact SHA, diagnose genuine failures. Keep L3 (target firmware build, TRX verification and artifact) separate from L4 (physical router).
 
-## Active implementation — confined Optware service-hook execution
+## Active task
 
 The safety change prevents a root-run service hook under mounted `/opt/etc/init.d` from following a leaf symlink to a host file outside `/opt`. In-tree package symlinks remain allowed. The helper resolves the full target using `readlink -f -n`, checks the canonical path is beneath the mounted root, then executes the resolved file. Start, stop and rollback share this root-aware path. Relevant files:
 - `trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh`
@@ -26,7 +26,7 @@ History and exact defects found:
 
 The current checker correction based on `685e6c83239d5fcaa431a1911aeed846901f86b7` updates the old fd-handoff assertion: the runner must resolve the in-tree hook before reading its marker, inspect the marker from `$_optware_service_exec`, and execute non-managed hooks with fd 9 closed through that same resolved path. This updates validation only; it does not change product behavior.
 
-## Exact-SHA validation boundary
+## Verification boundary
 
 On `685e6c83239d5fcaa431a1911aeed846901f86b7`:
 - Process inventory fail-closed #51957692217 — FAIL in the final Optware source-contract checker after the lifecycle shell tests passed. The cause was an obsolete assertion expecting `sed -n '2p' "$1"`; the resolver intentionally inspects the canonical executable path.
@@ -38,15 +38,15 @@ XY-C1 #51957297681 is tied to product source SHA `1d6284b4ec49b6f6e4baca50ff827d
 
 No local checkout/toolchain was available; no local shell run is claimed. No firmware L3 or physical-router L4 is claimed.
 
-## First action for next continuation
+## Exact first action for the next GPT
 
 1. Fetch live `main`; poll the exact-head Process fail-closed and Storage Hotplug runs for the resolved-path checker update. If either fails, inspect the first causal log and repair only that defect. Confirm the BusyBox ash tests exercise both in-tree positive and outside-root negative symlinks.
 2. Poll XY-C1 for its exact production source SHA. L3 requires Build, TRX verification and artifact upload to all pass on the same source SHA.
 3. After closing this Optware slice, resume a distinct P1 WAN/wireless/router-state consistency defect with a concrete caller-backed failure and focused regression. Do not repeat completed PID-file, procfs inventory, Optware ancestor-validation or hook-resolver audits. The roadmap priority queue remains authoritative: P0 exact-SHA CI; P1 RC/PID 1 startup-result propagation; P1 service lifecycle/rollback; P1 network/wireless/router-state consistency.
 
-## Handoff discipline
+## Mandatory handoff checkpoint
 
-Before ending, compare live main, source/test baseline, exact-head Actions, validation boundary and precise next task with this file. The checkpoint is mandatory; editing this file is conditional on a material change. Keep `dev_log.md` newest-first, and update `REFACTOR_ROADMAP.md` only when module status, evidence or priority materially changes. Never create a docs-only commit merely to synchronize a SHA.
+The checkpoint is mandatory; a document edit is conditional. Before ending, compare live `main`, source/test baseline, exact-head Actions, validation boundary, unresolved blockers and the precise first action with this file. Inspect live repository state and record the meaningful engineering baseline, active task progress, exact-head CI state and validation boundary. If any next-session-critical fact is stale or changed, update this handoff in the same source/test milestone when possible. If every fact and the first action remain accurate, explicitly conclude the checkpoint with no file change and no commit. Keep `dev_log.md` newest-first, and update `REFACTOR_ROADMAP.md` only when module status, evidence or priority materially changes. Never create a docs-only commit merely to synchronize a SHA.
 
 
 ## Current checkpoint — 2026-12-26
