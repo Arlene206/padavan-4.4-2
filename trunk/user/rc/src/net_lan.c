@@ -2595,7 +2595,8 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 			logmessage(LOGNAME,
 				   "refusing router-mode LAN teardown because the previous AP DHCP client did not stop (status=%d)",
 				   ap_dhcp_stop_status);
-			return ap_dhcp_stop_status;
+			return rc_first_service_start_status(conntrack_status,
+						ap_dhcp_stop_status);
 		}
 
 		/*

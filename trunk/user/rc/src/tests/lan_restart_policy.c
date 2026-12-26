@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include "../lan_restart_policy.h"
+#include "service_start_status.h"
 static void test_successful_stops_allow_restart(void)
 {
 	assert(lan_restart_ancillary_stop_error(0, 0, 0, 0, 0, 0, 0, 0, 0) == 0);
@@ -25,6 +26,21 @@ static void test_missing_errno_falls_back_safely(void)
 	assert(lan_restart_ancillary_stop_error(0, 0, 0, -1, 0, -1, ENOENT, 0, 0) == EIO);
 	assert(lan_restart_ancillary_stop_error(1, 1, 0, -1, EBUSY, 0, 0, 0, 0) == EIO);
 }
+
+static void test_router_teardown_preserves_earlier_address_read_error(void)
+{
+	int conntrack_status = EACCES;
+	int ap_dhcp_stop_status = EBUSY;
+
+	/* The LAN address snapshot happens before stopping the old AP client. */
+	assert(rc_first_service_start_status(conntrack_status,
+					     ap_dhcp_stop_status) == EACCES);
+
+	/* When the earlier snapshot succeeded, the AP DHCP stop error is returned. */
+	assert(rc_first_service_start_status(0, ap_dhcp_stop_status) == EBUSY);
+	assert(rc_first_service_start_status(conntrack_status, 0) == EACCES);
+}
+
 static void test_router_rollback_requires_completed_ap_dhcp_stop(void)
 {
 	/* Failed old AP udhcpc stop: preserve the old bridge and keep DNSMasq down. */
@@ -48,6 +64,7 @@ int main(void)
 	test_remote_logger_is_checked_only_when_stopped();
 	test_first_failed_stop_preserves_chronological_error();
 	test_missing_errno_falls_back_safely();
+	test_router_teardown_preserves_earlier_address_read_error();
 	test_router_rollback_requires_completed_ap_dhcp_stop();
 	puts("LAN restart stop-stage rollback policy: PASS");
 	return 0;

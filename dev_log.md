@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve the first router LAN teardown failure
+
+- Found a caller-visible first-error loss in `stop_lan_with_teardown_state()`: router mode snapshots `lan_ipaddr_t` before stopping the previous AP DHCP client. A failed snapshot was retained in `conntrack_status`, but a later `stop_udhcpc_lan()` failure returned directly and hid the earlier status. The teardown still correctly aborts before changing bridge/address state when the DHCP client cannot be stopped.
+- The abort now returns `rc_first_service_start_status(conntrack_status, ap_dhcp_stop_status)`. Added a policy regression for both the earlier-snapshot-failure and DHCP-stop-only cases, plus a source-contract assertion that the real caller aggregates them in order.
+- Parent `main`: `6142a9345175256a4d705ac6cd069b8eb2e01d46`. Exact-head LAN bridge/wireless wait, source-contract and GNU89 ASan/UBSan Actions must be checked for the new commit; no local execution, firmware L3, or physical-router L4 result is claimed.
+
 ## 2026-12-27 00:50 CST (UTC+8) — Align deferred reconnect abort source contract
 
 - WAN teardown Actions run #51977367949 failed on exact SHA `1fcaac58057b3ce8c19326e3eb5f7d87ecd1a3fc` after the runtime policy regressions passed. The embedded source contract still searched for `return status;` after `try_wan_reconnect()` had correctly changed the deferred-reconnect failure path to `return wan_start_abort_with_error_state(status);`; the resulting `ValueError: substring not found` was a stale test assertion, not a production runtime failure.

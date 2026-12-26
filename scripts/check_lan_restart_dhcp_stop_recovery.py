@@ -52,6 +52,26 @@ require(
     "unexpected teardown-stage mutations",
 )
 
+
+stop_compact = " ".join(stop_body.split())
+require(
+    "conntrack_status = lan_ip_status;" in stop_compact,
+    "router address snapshot failure is not retained before AP DHCP stop",
+)
+stop_gate = stop_compact.find("if (ap_dhcp_stop_status != 0)")
+stop_return = stop_compact.find(
+    "return rc_first_service_start_status(conntrack_status, ap_dhcp_stop_status);",
+    stop_gate,
+)
+require(
+    stop_gate >= 0 and stop_return > stop_gate,
+    "AP DHCP stop failure must be merged with the earlier conntrack/address status",
+)
+require(
+    "return ap_dhcp_stop_status;" not in stop_compact,
+    "AP DHCP stop failure still masks an earlier LAN address snapshot failure",
+)
+
 public_stop = function_body(SOURCE, "stop_lan(int is_ap_mode)")
 require(
     "stop_lan_with_teardown_state(is_ap_mode, NULL)" in public_stop,
