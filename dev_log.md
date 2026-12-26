@@ -1,3 +1,11 @@
+## 2026-12-26 — Correct handoff status for USB reconnect checker run
+
+- Clarified that the prior Process Inventory job exposed 154 total step records; it failed at step128 and therefore did not complete the workflow. The steps after the failed gate were skipped.
+- Recorded the checker repair commit `6a5f58f1727e5ce7ea1d0edfc434130400a29313` and its replacement exact-head Process run `52027765662` as PENDING at the last observed poll. No CI PASS claim is made until that job and steps129–152 complete.
+- Documentation/handoff-only correction; no source change and no local tests.
+
+---
+
 ## 2026-12-26 — Align USB WAN reconnect errno contract
 
 - Exact parent SHA `45ea3931645e997502f35629b1f590d97a8d6b88`: Process Inventory run `52027273161` passed preceding RC/DHCP/PPP/USB teardown contracts, then failed at `check_process_lifecycle_integration.py:2157`.
