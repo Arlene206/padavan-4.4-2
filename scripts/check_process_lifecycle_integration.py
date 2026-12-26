@@ -1481,6 +1481,40 @@ firmware_snapshot = c_function_body(
 firmware_restore = c_function_body(
     rc_source, "firmware_update_restore_background_services("
 )
+
+# Background-service snapshots propagate their error through errno because
+# they return -1. Restore the captured scan error after logmessage(), which
+# is permitted to overwrite errno, so flash_firmware sees the true preflight
+# cause before it performs any cleanup.
+for signature, errno_vars in (
+    ("firmware_update_snapshot_background_daemon(", ("scan_error",)),
+    ("firmware_update_snapshot_vpn_service(", ("scan_error",)),
+    ("firmware_update_snapshot_frp_service(", ("scan_error",)),
+    ("firmware_update_snapshot_ddnsto_service(", ("scan_error",)),
+    ("firmware_update_snapshot_sqm_service(", ("scan_error",)),
+    ("firmware_update_snapshot_aliddns_service(", ("scan_error",)),
+    ("firmware_update_snapshot_iappd_service(", ("scan_error",)),
+    ("firmware_update_snapshot_wireguard_service(", ("scan_error",)),
+    ("firmware_update_snapshot_aldriver_service(", ("scan_error",)),
+    ("firmware_update_snapshot_shadowsocks_service(", ("scan_error",)),
+    ("firmware_update_snapshot_usb_printer_service(", ("presence_status", "EIO")),
+    ("firmware_update_snapshot_iptv_service(", ("scan_error", "EIO")),
+    ("firmware_update_snapshot_eapol_service(", ("scan_error",)),
+):
+    body = c_function_body(rc_source, signature)
+    compact_body = "".join(body.split())
+    for errno_var in errno_vars:
+        assignment = f"errno={errno_var};"
+        if assignment not in compact_body:
+            continue
+        restore = f"rc_service_lifecycle_restore_errno({errno_var});"
+        restore_at = compact_body.find(restore)
+        assert restore_at >= 0, f"{signature}: missing errno restoration for {errno_var}"
+        log_at = compact_body.find("logmessage(", compact_body.find(assignment))
+        assert log_at >= 0 and restore_at > log_at
+        return_at = compact_body.find("return-1;", restore_at)
+        assert return_at > restore_at
+print("Firmware-update background snapshot errno-preservation contract: PASS")
 iappd_stop_group = c_function_body(services_source, "stop_services(int stopall)")
 assert 'system("/usr/bin/iappd.sh stop")' in iappd_stop_group
 assert "firmware_update_snapshot_iappd_service(snapshot)" in firmware_snapshot

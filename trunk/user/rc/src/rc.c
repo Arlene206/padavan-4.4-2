@@ -1306,6 +1306,7 @@ firmware_update_snapshot_background_daemon(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot snapshot %s before teardown (state=%d, errno=%d)",
 			   process_name, presence, scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
@@ -1335,6 +1336,7 @@ firmware_update_snapshot_vpn_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot snapshot %s before teardown (state=%d, errno=%d)",
 			   service_name, presence, scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
@@ -1617,6 +1619,7 @@ firmware_update_snapshot_frp_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm exact FRP daemon group state (errno=%d)",
 			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
@@ -1647,6 +1650,7 @@ firmware_update_snapshot_ddnsto_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm exact DDNSTO daemon state (errno=%d)",
 			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
@@ -1678,6 +1682,7 @@ firmware_update_snapshot_sqm_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm SQM qdisc state (errno=%d)",
 			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
@@ -1708,6 +1713,7 @@ firmware_update_snapshot_aliddns_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm exact AliDDNS keeper state (errno=%d)",
 			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
@@ -1734,6 +1740,7 @@ firmware_update_snapshot_iappd_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm exact Ralink IAPP daemon state (errno=%d)",
 			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
@@ -1764,6 +1771,7 @@ firmware_update_snapshot_wireguard_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm WireGuard interface state (errno=%d)",
 			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
@@ -1794,6 +1802,7 @@ firmware_update_snapshot_aldriver_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm exact AliyunDrive WebDAV daemon state (errno=%d)",
 			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
@@ -1826,6 +1835,7 @@ firmware_update_snapshot_shadowsocks_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm Shadowsocks proxy group state (errno=%d)",
 			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
@@ -1860,6 +1870,7 @@ firmware_update_snapshot_usb_printer_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot snapshot USB printer daemon group (errno=%d)",
 			   presence_status);
+		rc_service_lifecycle_restore_errno(presence_status);
 		return -1;
 	}
 	record_status = firmware_update_service_snapshot_record(
@@ -1868,6 +1879,7 @@ firmware_update_snapshot_usb_printer_service(
 		errno = EIO;
 		logmessage(LOGNAME,
 			   "firmware update aborted: USB printer daemon group state is unknown");
+		rc_service_lifecycle_restore_errno(EIO);
 		return -1;
 	}
 	return 0;
@@ -1916,6 +1928,7 @@ firmware_update_snapshot_iptv_service(
 			logmessage(LOGNAME,
 				   "firmware update aborted: cannot snapshot IPTV proxy %s (errno=%d)",
 				   process_names[i], scan_error);
+			rc_service_lifecycle_restore_errno(scan_error);
 			return -1;
 		}
 	}
@@ -1926,6 +1939,7 @@ firmware_update_snapshot_iptv_service(
 		errno = EIO;
 		logmessage(LOGNAME,
 			   "firmware update aborted: IPTV proxy group state is unknown");
+		rc_service_lifecycle_restore_errno(EIO);
 		return -1;
 	}
 	return 0;
@@ -1968,6 +1982,7 @@ firmware_update_snapshot_eapol_service(
 		logmessage(LOGNAME,
 			   "firmware update aborted: EAPOL daemon pair is incomplete or unknown (wpa_supplicant=%d, wpa_cli=%d, errno=%d)",
 			   supplicant_presence, cli_presence, scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	return 0;
