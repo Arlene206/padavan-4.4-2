@@ -1,3 +1,9 @@
+## 2026-12-26 — Point AP-client association regression at the WAN implementation body
+
+- WAN route run #51983861752 on exact SHA `9bed02e70e5413c8cadc355f51acb90dc8a13977` passed the WAN VLAN/bridge and service-result checks, then failed only in `scripts/check_apcli_wait_status.py`. The checker extracted `start_wan(void)`, which is now a thin compatibility wrapper, so the three actual USB-RAS/regular-PPP/IPoE association gates were invisible to the test contract.
+- The source still contains all three gates and requires marker publication plus WAN runtime restoration on timeout. Updated the checker to inspect `start_wan_internal(int *remote_service_status_out)`; the existing gate/order assertions are unchanged.
+- Parent `main`: `2fc99c066eeef437ed70974cbb185cd1a2c76710`. Exact-head WAN route/AP-client Actions must validate this correction. No local execution is claimed.
+
 ## 2026-12-26 — Align L2TP route-readiness source contracts
 
 - Updated the modem startup, deferred reconnect, VLAN restart and WAN route workflow checks for the dual-status L2TP path. The checks now require each reconnect caller to use `start_wan_with_remote_service_status()`, verify the remote-readiness argument reaches the L2TP gate, and independently verify that the aggregate WAN status remains the result returned to the caller.

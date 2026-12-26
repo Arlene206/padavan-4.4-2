@@ -71,7 +71,7 @@ require("if (!is_man_wisp(ifname))" in apcli_wait and "return 0;" in apcli_wait,
 require("rc_wan_apcli_wait_status(wait_apcli_connected(ifname, 3))" in apcli_wait,
         "AP-client helper must normalize timeout and wait errors")
 
-wan_start = body(WAN, "start_wan(void)")
+wan_start = body(WAN, "start_wan_internal(int *remote_service_status_out)")
 ipoe_wait = "vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);"
 require(wan_start.count(ipoe_wait) == 3,
         "USB RAS, regular PPP and IPoE startup must all check AP-client association")
