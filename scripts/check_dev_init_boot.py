@@ -2321,16 +2321,26 @@ print("PID 1 session creation failure is verified before router startup: PASS")
 detached_script = c_function(rc, "start_detached_script(const char *script_path)")
 detached_script_compact = "".join(detached_script.split())
 launch_call = detached_script_compact.index(
-    "launch_status=rc_detached_exec_start(argv,NULL);"
+    "launch_status=rc_detached_exec_start_report_cleanup(argv,NULL,&cleanup_status);"
+)
+cleanup_gate = detached_script_compact.index("if(cleanup_status!=0)")
+cleanup_diagnostic = detached_script_compact.index(
+    "rollback cleanup or SIGCHLD recovery incomplete (status=%d)"
 )
 failure_gate = detached_script_compact.index("if(launch_status!=0)")
 errno_capture = detached_script_compact.index(
     "saved_errno=errno>0?errno:launch_status;"
 )
-diagnostic = detached_script_compact.index("logmessage(LOGNAME,")
+diagnostic = detached_script_compact.index(
+    "optional startup script %s could not be launched (status=%d)"
+)
 errno_restore = detached_script_compact.index("errno=saved_errno;")
 returned_status = detached_script_compact.index("returnlaunch_status;")
-assert launch_call < failure_gate < errno_capture < diagnostic < errno_restore < returned_status
+assert (
+    launch_call < cleanup_gate < cleanup_diagnostic < failure_gate
+    < errno_capture < diagnostic < errno_restore < returned_status
+)
+assert "int cleanup_status = 0;" in detached_script
 assert "optional startup script %s could not be launched (status=%d)" in detached_script
 assert 'start_detached_script("/etc/storage/started_script.sh");' in router
 assert 'start_detached_script("/usr/bin/autostart.sh");' in router

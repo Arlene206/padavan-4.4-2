@@ -453,16 +453,26 @@ jobs:
           boot_script_launcher = function_body(rc, "start_detached_script(const char *script_path)")
           boot_script_launcher_compact = "".join(boot_script_launcher.split())
           launch_call = boot_script_launcher_compact.index(
-              "launch_status=rc_detached_exec_start(argv,NULL);"
+              "launch_status=rc_detached_exec_start_report_cleanup(argv,NULL,&cleanup_status);"
+          )
+          cleanup_gate = boot_script_launcher_compact.index("if(cleanup_status!=0)")
+          cleanup_diagnostic = boot_script_launcher_compact.index(
+              "rollback cleanup or SIGCHLD recovery incomplete (status=%d)"
           )
           failure_gate = boot_script_launcher_compact.index("if(launch_status!=0)")
           saved_error = boot_script_launcher_compact.index(
               "saved_errno=errno>0?errno:launch_status;"
           )
-          diagnostic = boot_script_launcher_compact.index("logmessage(LOGNAME,")
+          diagnostic = boot_script_launcher_compact.index(
+              "optional startup script %s could not be launched (status=%d)"
+          )
           errno_restore = boot_script_launcher_compact.index("errno=saved_errno;")
           returned_status = boot_script_launcher_compact.index("returnlaunch_status;")
-          assert launch_call < failure_gate < saved_error < diagnostic < errno_restore < returned_status
+          assert (
+              launch_call < cleanup_gate < cleanup_diagnostic < failure_gate
+              < saved_error < diagnostic < errno_restore < returned_status
+          )
+          assert "int cleanup_status = 0;" in boot_script_launcher
           assert "optional startup script %s could not be launched (status=%d)" in boot_script_launcher
           assert 'start_detached_script("/etc/storage/started_script.sh")' in boot
           assert 'start_detached_script("/usr/bin/autostart.sh")' in boot
