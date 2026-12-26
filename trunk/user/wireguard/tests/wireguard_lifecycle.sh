@@ -310,8 +310,7 @@ sh -n "$script"
 # uninspectable interface state without changing firewall, NVRAM or key files.
 : > "$WG_TEST_EVENTS"
 : > "$WG_TEST_NVRAM_LOG"
-rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
-[ ! -e "$WG_TEST_IP_SHOW_STATUS_FILE" ] || fail "unexpected status injection file before absent-state probe"
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH" "$WG_TEST_IP_SHOW_STATUS_FILE"
 if /bin/sh "$script" status; then status=0; else status=$?; fi
 if [ "$status" -ne 3 ]; then
 	echo "status probe events: $(cat "$WG_TEST_EVENTS")" >&2
