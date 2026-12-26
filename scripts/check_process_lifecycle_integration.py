@@ -1903,7 +1903,7 @@ lan_pidfile_stop = net_lan_dhcp.split("stop_udhcpc_lan(void)", 1)[1].split("\n}"
 assert '"/var/run/udhcpc_lan.pid"' in lan_pidfile_stop
 assert 'process_pidfile_signal(pidfiles[0], "udhcpc", SIGUSR2)' in lan_pidfile_stop
 assert lan_dhcp_noforce_stop in lan_pidfile_stop
-assert "errno != ENOENT && errno != ESRCH" in lan_pidfile_stop
+assert "signal_errno != ENOENT && signal_errno != ESRCH" in lan_pidfile_stop
 lan_abort = lan_stop.index("if (status != 0)")
 lan_resume = lan_stop.index("notify_run_detect_internet(2)", lan_abort)
 lan_return = lan_stop.index("return status;", lan_resume)
@@ -2148,7 +2148,25 @@ lan_stop_compact = "".join(lan_stop_transaction.split())
 assert "teardown_status=lan_ap_teardown_abort_restore(teardown_status," in lan_stop_compact
 lan_dhcp_stop = net_lan_dhcp.split("stop_udhcpc_lan(void)", 1)[1].split("\n}\n", 1)[0]
 lan_release = lan_dhcp_stop.index('process_pidfile_signal(pidfiles[0], "udhcpc", SIGUSR2)')
-lan_identity_gate = lan_dhcp_stop.index("errno != ENOENT && errno != ESRCH")
+lan_compact_stop = "".join(lan_dhcp_stop.split())
+lan_signal_errno_capture = lan_compact_stop.index(
+    "signal_errno=errno>0?errno:EIO;"
+)
+lan_signal_log = lan_compact_stop.index(
+    "refusingLANDHCPstop:PIDidentityisunknown(errno=%d)", lan_signal_errno_capture
+)
+lan_signal_restore = lan_compact_stop.index(
+    "rc_service_lifecycle_restore_errno(signal_errno);", lan_signal_log
+)
+lan_signal_return = lan_compact_stop.index("return-1;", lan_signal_restore)
+assert (
+    lan_compact_stop.index('signal_status=process_pidfile_signal(pidfiles[0],"udhcpc",SIGUSR2)')
+    < lan_signal_errno_capture
+    < lan_signal_log
+    < lan_signal_restore
+    < lan_signal_return
+)
+lan_identity_gate = lan_dhcp_stop.index("signal_errno != ENOENT && signal_errno != ESRCH")
 lan_release_wait = lan_dhcp_stop.index("service_wait_microseconds(300000U)")
 lan_noforce_stop = lan_dhcp_stop.index('kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)')
 assert lan_release < lan_identity_gate < lan_release_wait < lan_noforce_stop

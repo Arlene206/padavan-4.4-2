@@ -4871,6 +4871,7 @@ stop_udhcpc_lan(void)
 {
 	const char *pidfiles[] = { "/var/run/udhcpc_lan.pid", NULL };
 	int signal_status;
+	int signal_errno;
 	int wait_status;
 
 	/*
@@ -4880,9 +4881,12 @@ stop_udhcpc_lan(void)
 	 */
 	signal_status = process_pidfile_signal(pidfiles[0], "udhcpc", SIGUSR2);
 	if (signal_status != 0) {
-		if (errno != ENOENT && errno != ESRCH) {
-			logmessage(LOGNAME, "refusing LAN DHCP stop: PID identity is unknown (errno=%d)",
-				   errno);
+		signal_errno = errno > 0 ? errno : EIO;
+		if (signal_errno != ENOENT && signal_errno != ESRCH) {
+			logmessage(LOGNAME,
+				   "refusing LAN DHCP stop: PID identity is unknown (errno=%d)",
+				   signal_errno);
+			rc_service_lifecycle_restore_errno(signal_errno);
 			return -1;
 		}
 	} else {
