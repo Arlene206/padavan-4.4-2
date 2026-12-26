@@ -34,18 +34,24 @@ Previously completed work that must not be re-audited without new evidence:
 
 ## Verification boundary
 
-- On `8b1bd8dd4c4dbd8d1463abe3f120502003a09075`, Process fail-closed #51958057743 and Storage Hotplug #51958057771 completed SUCCESS. This closes the Optware checker and BusyBox ash regression slice; do not re-audit it absent new evidence.
-- On `964b9ed86b25839817f94be64f0ed5eea5d033b1`, AI handoff documentation #51958888373 completed SUCCESS. MiniUPnP UDP #51958888349, SSDP M-SEARCH #51958888430, network/lease #51958888356, NFQUEUE #51958888461, options parser #51958888331, 802.1x #51958888350 also completed SUCCESS. MiniUPnP select descriptor #51958888380 was still IN_PROGRESS at the last poll.
-- Prior AI handoff run #51958332334 on `d0c3dd644b3c03c294cb29efd18e98468695de5c` failed because the handoff lacked the exact `Before context exhaustion` phrase; the current handoff now contains the required checkpoint contract and the exact-head AI check passed on 964b.
-- The LAN bridge regression workflow is triggered by the current source, policy, test and checker paths. The new exact-SHA result must be polled; do not claim PASS before it completes.
-- XY-C1 run #51957297681 is tied to the older product source SHA `1d6284b4ec49b6f6e4baca50ff827d53884c995e`. L3 requires Build, TRX verification and artifact upload to pass on the same product-source SHA. No L3 or physical-router L4 result is currently claimed.
-- No local firmware toolchain/device validation was available in this session. The regression source and checker were changed, but their execution result must come from the triggered GitHub Actions run.
+- Optware hook confinement: exact-8b1bd8 Process fail-closed #51958057743 and Storage Hotplug #51958057771 — SUCCESS. This slice is closed and must not be re-audited absent new evidence.
+- iNIC LAN/switch isolation: exact-4d5170 LAN bridge/wireless settle #51959169012 and RTL8367C VLAN apply #51959168946 — SUCCESS. AI handoff #51959168920 — SUCCESS.
+- Deferred callback marker fix, exact product/test SHA `9bb7954149078c4619763e2985a92e8d507344bc`:
+  - WAN interface teardown #51959493448 — SUCCESS. Its job passed PPPoE-MWAN lifecycle, compiled and ran the WAN teardown, DHCP stop and deferred reconnect policy regressions under GNU89/ASan/UBSan, and passed embedded source contracts.
+  - WAN DHCP callback state #51959493574 — SUCCESS.
+  - AI handoff docs #51959493362 — SUCCESS, including live handoff/roadmap and batched log archive integrity validation.
+  - Process lifecycle inventory (SHA-specific) #51959493366 — SUCCESS; workflow file-size guard #51959493553 — SUCCESS; DNSMasq lifecycle #51959493357 — SUCCESS; router-mode NVRAM update #51959493658 — SUCCESS.
+  - WAN route operation #51959493338 — FAILURE only at stale assertion in `scripts/check_wan_deferred_watchdog_status.py:192`, which still searched for the removed generic `check_if_file_exist_status(SCRIPT_UDHCPC_WAN,...)` check. The log shows preceding C compile/run and policy checks passed. The product/test change itself passed its dedicated WAN teardown and DHCP callback workflows; the source-contract checker is being aligned in this commit.
+  - XY-C1 Firmware #51959493608 was IN_PROGRESS at the `Build XY-C1` step; TRX verification and artifact upload had not started. Therefore no L3 result is claimed for 9bb. Process inventory and lifecycle fail-closed #51959493548 and NVRAM transaction audit #51959493416 were also still running at the last poll.
+- The older XY-C1 job #51959168767 on parent 4d was superseded; only an exact current production-source SHA with Build, TRX verification and artifact upload all SUCCESS qualifies as L3. No physical-router L4 is claimed.
+- No local firmware toolchain or router was available. GitHub Actions are the only reported test execution evidence.
+
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head WAN interface teardown and WAN DHCP callback Actions for this callback-marker fix. Confirm the GNU89 ASan/UBSan test proves regular-file and foreign-symlink collisions cannot be mistaken for the managed `/sbin/rc` callback link. Diagnose only genuine failures from the first causal log.
-2. Finish polling the parent `4d5170eb7f6701414df6deb1463b5feb8e330653` Actions that were still pending: switch CLI #51959168773, XY-C1 Firmware #51959168767, WAN DHCP callback #51959168868, NVRAM transaction boundary #51959168702, HTTPD #51959168688 and Process inventory/lifecycle #51959168829/#51959168730. Record exact conclusions; L3 requires Build, TRX verification and artifact upload for the same product-source SHA. No physical-router L4 is claimed.
-3. Continue the next caller-backed P1 network/wireless/router-state or RC/PID 1 startup-result defect from `REFACTOR_ROADMAP.md`. Do not repeat completed Optware hook confinement, PID-file/procfs, WireGuard connmark or iNIC isolation status audits.
+1. Fetch live `main` and check the exact-head WAN route operation run triggered by the checker update. Confirm `scripts/check_wan_deferred_watchdog_status.py` validates exact `/sbin/rc` symlink identity and no longer accepts generic path existence; repair only the first genuine failing assertion.
+2. Poll XY-C1 Firmware #51959493608 on exact product SHA `9bb7954149078c4619763e2985a92e8d507344bc` through `Build XY-C1`, `Verify TRX output` and artifact upload. L3 is valid only if all three pass on this same SHA. Also complete the exact-9bb Process fail-closed #51959493548 and NVRAM boundary #51959493416 runs.
+3. Continue the next caller-backed P1 network/wireless/router-state or RC/PID 1 startup-result defect from `REFACTOR_ROADMAP.md`. Do not repeat completed Optware hook confinement, PID-file/procfs, WireGuard connmark, iNIC isolation or deferred callback-marker audits.
 
 
 ## Mandatory handoff checkpoint

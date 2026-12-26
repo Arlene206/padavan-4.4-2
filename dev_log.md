@@ -1,3 +1,12 @@
+## 2026-12-26 — Align deferred WAN watchdog checker with managed callback ownership
+
+- Exact-9bb WAN route operation run #51959493338 failed at `scripts/check_wan_deferred_watchdog_status.py:192`: its source checker still required the deleted generic `check_if_file_exist_status(SCRIPT_UDHCPC_WAN,...)` call. This is a stale contract assertion; the same source/test commit already passed WAN interface teardown #51959493448 (including GNU89 ASan/UBSan policy test and embedded source contract) and WAN DHCP callback #51959493574.
+- Updated the watchdog checker to require the new sequence: inspect `SCRIPT_UDHCPC_WAN` with `ppp_callback_link_state_with("/sbin/rc",...)`, preserve errno, normalize through `wan_deferred_reconnect_callback_ready()`, return errors before the “already published” no-op, and only then select modem/consume the deadline. Added explicit assertions for the ownership policy and registered adversarial regression test, and for absence of the generic existence guard.
+- Exact-9bb AI handoff #51959493362, Process inventory #51959493366, Workflow size #51959493553, DNSMasq lifecycle #51959493357 and router-mode NVRAM #51959493658 — SUCCESS. XY-C1 #51959493608 was still building; Process fail-closed #51959493548 and NVRAM transaction audit #51959493416 were still running at the last poll. No L3/L4 claim.
+- Parent `main` SHA: `9bb7954149078c4619763e2985a92e8d507344bc`. This is a checker/handoff/log correction only; new WAN route operation Actions must validate the updated exact SHA.
+
+---
+
 ## 2026-12-26 — Require exact ownership for the deferred WAN callback marker
 
 - Found a deferred reconnect state-confusion defect in `deferred_wan_connect()`: `SCRIPT_UDHCPC_WAN` is the fixed `/tmp/udhcpc.script` callback symlink created by `create_cb_links()` with exact target `/sbin/rc`. The consumer used only generic file existence and returned success when any filesystem object occupied that path. A regular file or foreign symlink in sticky `/tmp` could therefore masquerade as the active callback namespace and suppress deferred WAN startup indefinitely while leaving the deadline pending.

@@ -190,9 +190,16 @@ cancel_error_gate = deferred_compact.index("if(status!=0)", cancel_call)
 cancel_return = deferred_compact.index("returnstatus;", cancel_error_gate)
 router_guard = deferred_compact.index("if(!start_allowed)returnEINVAL;", cancel_return)
 script_check = deferred_compact.index(
-    "script_status=check_if_file_exist_status(SCRIPT_UDHCPC_WAN,&script_exists);"
+    'script_link_state=ppp_callback_link_state_with("/sbin/rc",SCRIPT_UDHCPC_WAN,&ppp_callback_link_system_ops)'
 )
-script_guard = deferred_compact.index("if(script_exists)return0;")
+script_errno = deferred_compact.index("script_link_errno=errno;", script_check)
+script_decision = deferred_compact.index(
+    "script_status=wan_deferred_reconnect_callback_ready(script_link_state,script_link_errno,&script_exists);",
+    script_errno,
+)
+script_error = deferred_compact.index("if(script_status!=0){", script_decision)
+script_return = deferred_compact.index("returnscript_status;", script_error)
+script_guard = deferred_compact.index("if(script_exists)return0;", script_return)
 modem_select = deferred_compact.index("status=select_usb_modem_to_wan();")
 select_gate = deferred_compact.index("if(status!=0){", modem_select)
 select_return = deferred_compact.index("returnstatus;", select_gate)
@@ -206,7 +213,8 @@ deferred_positions = (
     deadline_read, deadline_policy, due_guard, mode_read, mode_action,
     mode_gate, mode_error, mode_return, cancel_gate, cancel_call,
     cancel_error_gate, cancel_return, router_guard, script_check,
-    script_guard, modem_select, select_gate, select_return,
+    script_errno, script_decision, script_error, script_return, script_guard,
+    modem_select, select_gate, select_return,
     deadline_clear, clear_gate, clear_return, wan_start,
 )
 require(deferred_positions == tuple(sorted(deferred_positions)),
@@ -215,6 +223,16 @@ require(
     "wan_deferred_reconnect_mode_action" in (RC / "wan_deferred_reconnect_policy.h").read_text()
     and "test_deferred_reconnect_requires_verified_router_mode" in DEFERRED_TEST,
     "router/AP mode gate must have a policy helper and a registered regression",
+)
+
+require(
+    "wan_deferred_reconnect_callback_ready" in policy
+    and "test_deferred_callback_marker_requires_exact_owned_link" in DEFERRED_TEST,
+    "deferred reconnect must verify exact managed callback identity before treating it as active",
+)
+require(
+    "check_if_file_exist_status(SCRIPT_UDHCPC_WAN" not in deferred_compact,
+    "generic DHCP callback path existence must not suppress a deferred reconnect",
 )
 require(
     "wan_deferred_reconnect_deadline_due" in policy
