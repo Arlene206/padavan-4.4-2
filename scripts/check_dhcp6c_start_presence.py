@@ -502,9 +502,68 @@ assert "stop_errno, unlock_errno" in SOURCE
 callback_body = function_body(SOURCE, "int dhcp6c_main(")
 callback_compact = "".join(callback_body.split())
 assert "intdns_status,dns_errno,settings_status,lan_addr_status,unlock_errno;" in callback_compact
+# Both early-exit branches also own the callback lock. Cover all four
+# unlock paths, including stale-generation and non-DHCPv6 callbacks.
 assert callback_compact.count(
     "unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0;"
-) == 2
+) == 4
+
+stale_generation = callback_compact.index(
+    "if(!dhcp6c_callback_generation_matches("
+)
+stale_unlock = callback_compact.index(
+    "unlock_status=dhcp6c_callback_session_unlock(callback_fd);",
+    stale_generation,
+)
+stale_unlock_errno = callback_compact.index(
+    "unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0;",
+    stale_unlock,
+)
+stale_unlock_failure = callback_compact.index(
+    "if(unlock_status!=0){", stale_unlock_errno
+)
+stale_unlock_primary = callback_compact.index(
+    "errno=dhcp6c_callback_primary_errno(0,unlock_errno);",
+    stale_unlock_failure,
+)
+stale_unlock_return = callback_compact.index("return-1;", stale_unlock_primary)
+stale_ignored_return = callback_compact.index("return0;", stale_unlock_return)
+snapshot_after_stale = callback_compact.index(
+    "settings_status=wan6_read_dhcp_callback_snapshot(",
+    stale_ignored_return,
+)
+assert (
+    stale_generation < stale_unlock < stale_unlock_errno
+    < stale_unlock_failure < stale_unlock_primary
+    < stale_unlock_return < stale_ignored_return < snapshot_after_stale
+)
+assert "cannot release callback session lock after rejecting stale callback" in callback_body
+
+non_dhcp = callback_compact.index("if(ipv6_type!=IPV6_NATIVE_DHCP6){")
+non_dhcp_unlock = callback_compact.index(
+    "unlock_status=dhcp6c_callback_session_unlock(callback_fd);",
+    non_dhcp,
+)
+non_dhcp_unlock_errno = callback_compact.index(
+    "unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0;",
+    non_dhcp_unlock,
+)
+non_dhcp_failure = callback_compact.index(
+    "if(unlock_status!=0){", non_dhcp_unlock_errno
+)
+non_dhcp_primary = callback_compact.index(
+    "errno=dhcp6c_callback_primary_errno(0,unlock_errno);",
+    non_dhcp_failure,
+)
+non_dhcp_failure_return = callback_compact.index("return-1;", non_dhcp_primary)
+non_dhcp_ignored_return = callback_compact.index("return0;", non_dhcp_failure_return)
+lan_publication = callback_compact.index("lan6_auto=callback_snapshot.lan6_auto;", non_dhcp_ignored_return)
+assert (
+    non_dhcp < non_dhcp_unlock < non_dhcp_unlock_errno
+    < non_dhcp_failure < non_dhcp_primary
+    < non_dhcp_failure_return < non_dhcp_ignored_return < lan_publication
+)
+assert "cannot release callback session lock for non-DHCPv6 callback" in callback_body
 
 snapshot_failure = callback_compact.index("if(settings_status!=0){")
 snapshot_capture = callback_compact.index("saved_errno=settings_status;", snapshot_failure)

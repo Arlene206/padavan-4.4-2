@@ -1,3 +1,9 @@
+## 2026-12-26 — Extend DHCPv6 callback unlock path contract
+
+- Exact-head 229 SHA 229ee33fba2174d5371995bae0c6f6262596181e: DHCPv6 IA 52023431975 and WAN callback 52023431883 passed GNU89 rollback/callback-generation tests, then failed line 505 because checker expected two unlock errno captures. Current dhcp6c_main() has four captures: stale-generation reject, settings snapshot reject, non-DHCPv6 callback reject, and final callback teardown.
+- Extended checker to expect all four and pin stale-generation and non-DHCPv6 early-exit ordering: unlock failure is normalized, logged and fatal; success safely ignores the stale/non-DHCPv6 callback.
+- On 229, AI, HTTPD, LLTD and MiniUPnP options/SSDP/network/UDP/NFQUEUE/select all PASS. Process and 802.1x pending at last poll. No production C change or local tests claimed. THIS COMMIT.
+
 ## 2026-12-26 — Fix compact DHCP stop checker and RStats errno matcher
 
 - Exact-head b206 SHA `b2069b1b23a223c9588fdabcb83cb31bf188a469`: DHCPv6 IA `52023181930` and WAN DHCP callback `52023181870` passed C regressions, then failed because `check_dhcp6c_start_presence.py` searched un-compacted `stop_body` using whitespace-free declaration/log tokens. The checker already creates `stop_body_compact`; moved these three ordering lookups to the compact representation. The actual production log remains `client stop or callback-lock release incomplete (status=%d, stop_errno=%d, unlock_errno=%d)`.
