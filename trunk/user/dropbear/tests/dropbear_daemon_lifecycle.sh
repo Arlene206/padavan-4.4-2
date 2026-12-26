@@ -45,7 +45,22 @@ sed '/^action_status=0$/,$d' "$SOURCE" > "$TEST_FUNCTIONS"
 . "$TEST_FUNCTIONS"
 logger() { :; }
 func_log() { :; }
-sleep() { :; }
+DROPBEAR_TEST_SLEEP_COUNT="$TEST_ROOT/sleep-count"
+DROPBEAR_TEST_LATE_MARKER="$TEST_ROOT/late-child-created"
+sleep()
+{
+	if [ -n "${DROPBEAR_TEST_LATE_AFTER_SLEEP:-}" ]; then
+		dropbear_test_sleep_count=$(cat "$DROPBEAR_TEST_SLEEP_COUNT") || return 1
+		dropbear_test_sleep_count=$((dropbear_test_sleep_count + 1))
+		printf '%s\\n' "$dropbear_test_sleep_count" > "$DROPBEAR_TEST_SLEEP_COUNT" || return 1
+		if [ "$dropbear_test_sleep_count" -eq "$DROPBEAR_TEST_LATE_AFTER_SLEEP" ] &&
+		   [ ! -e "$DROPBEAR_TEST_LATE_MARKER" ]; then
+			make_proc "$DROPBEAR_TEST_LATE_PID" dropbear "$TEST_BIN" "$DROPBEAR_TEST_LATE_START"
+			: > "$DROPBEAR_TEST_LATE_MARKER" || return 1
+		fi
+	fi
+	return 0
+}
 TEST_TERM_STUCK=0; TEST_SIGNAL_FAILURE=0; TEST_KILLALL_CALLS=0
 killall() { TEST_KILLALL_CALLS=$((TEST_KILLALL_CALLS + 1)); return 99; }
 : > "$TEST_KEYGEN_LOG"
@@ -300,8 +315,12 @@ make_proc() {
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"/*
   : > "$TEST_SIGNALS"
-  rm -f "$DROPBEAR_TEST_SCAN_TRIGGERED"
+  : > "$DROPBEAR_TEST_SLEEP_COUNT"
+  rm -f "$DROPBEAR_TEST_SCAN_TRIGGERED" "$DROPBEAR_TEST_LATE_MARKER"
   DROPBEAR_TEST_SCAN_ON_EXEC=0
+  DROPBEAR_TEST_LATE_AFTER_SLEEP=
+  DROPBEAR_TEST_LATE_PID=
+  DROPBEAR_TEST_LATE_START=
   TEST_TERM_STUCK=0
   TEST_SIGNAL_FAILURE=0
 }
@@ -491,6 +510,46 @@ echo "Dropbear incomplete process inventory fails closed: PASS"
 if grep -F 'pidof dropbear' "$SOURCE" >/dev/null 2>&1; then fail "pidof dropbear remains"; fi
 if grep -F 'killall -q dropbear' "$SOURCE" >/dev/null 2>&1; then fail "comm-only killall remains"; fi
 echo "Dropbear process-name-only control removed: PASS"
+
+# A child can appear after func_stop's first inventory has already reported
+# ABSENT. Startup rollback must keep probing and stop that late generation.
+reset_state
+make_proc 1 init /bin/init 1000
+cat > "$TEST_BIN" <<'EOF'
+#!/bin/sh
+exit "${DROPBEAR_TEST_LAUNCH_STATUS:-0}"
+EOF
+chmod 755 "$TEST_BIN"
+rm -rf "$DROPBEAR_STORAGE_DIR"
+DROPBEAR_TEST_LATE_PID=811
+DROPBEAR_TEST_LATE_START=18011
+DROPBEAR_TEST_LATE_AFTER_SLEEP=4
+export DROPBEAR_TEST_LATE_PID DROPBEAR_TEST_LATE_START DROPBEAR_TEST_LATE_AFTER_SLEEP
+if func_start ""; then start_status=0; else start_status=$?; fi
+[ "$start_status" -eq 1 ] || fail "late-child readiness timeout changed status to $start_status"
+[ -e "$DROPBEAR_TEST_LATE_MARKER" ] || fail "late child was not injected after initial rollback ABSENT scan"
+[ "$(cat "$TEST_SIGNALS")" = "-TERM 811" ] || fail "late child did not receive one identity-checked TERM"
+[ ! -d "$TEST_PROC_ROOT/811" ] || fail "late Dropbear child survived the rollback grace window"
+unset DROPBEAR_TEST_LATE_PID DROPBEAR_TEST_LATE_START DROPBEAR_TEST_LATE_AFTER_SLEEP
+echo "Dropbear startup rollback stops a child that appears after the initial ABSENT scan: PASS"
+
+# A failed daemonizer result can still race with child visibility. Cleanup must
+# run and preserve the launcher status rather than returning the first error.
+reset_state
+make_proc 1 init /bin/init 1000
+rm -rf "$DROPBEAR_STORAGE_DIR"
+DROPBEAR_TEST_LAUNCH_STATUS=23
+DROPBEAR_TEST_LATE_PID=812
+DROPBEAR_TEST_LATE_START=18012
+DROPBEAR_TEST_LATE_AFTER_SLEEP=1
+export DROPBEAR_TEST_LAUNCH_STATUS DROPBEAR_TEST_LATE_PID DROPBEAR_TEST_LATE_START DROPBEAR_TEST_LATE_AFTER_SLEEP
+if func_start ""; then start_status=0; else start_status=$?; fi
+[ "$start_status" -eq 23 ] || fail "launcher failure rollback changed original status to $start_status"
+[ -e "$DROPBEAR_TEST_LATE_MARKER" ] || fail "launcher-failure late child was not injected"
+[ "$(cat "$TEST_SIGNALS")" = "-TERM 812" ] || fail "launcher-failure child did not receive identity-checked TERM"
+[ ! -d "$TEST_PROC_ROOT/812" ] || fail "launcher-failure late child survived rollback"
+unset DROPBEAR_TEST_LAUNCH_STATUS DROPBEAR_TEST_LATE_PID DROPBEAR_TEST_LATE_START DROPBEAR_TEST_LATE_AFTER_SLEEP
+echo "Dropbear launcher failure preserves status and rolls back a late child: PASS"
 
 # Missing one algorithm must not regenerate unrelated persistent host keys.
 reset_keys() {

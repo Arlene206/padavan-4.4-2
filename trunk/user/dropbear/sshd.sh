@@ -792,6 +792,94 @@ func_ensurekeys()
 	func_ensure_key ed25519 "$ed25519_key"
 }
 
+# A daemonizing launcher can return before its child is visible in procfs.
+# Keep a bounded grace window under the caller's lifecycle lock and stop a late
+# child only through the process-generation checked func_stop path.
+dropbear_start_rollback()
+{
+	dropbear_rollback_primary_status="$1"
+	dropbear_rollback_cleanup_status=0
+	dropbear_rollback_grace_unknown=0
+	dropbear_rollback_final_state=2
+
+	if func_stop; then
+		:
+	else
+		dropbear_rollback_initial_stop_status=$?
+		dropbear_rollback_cleanup_status=$dropbear_rollback_initial_stop_status
+		[ "$dropbear_rollback_initial_stop_status" -eq 2 ] &&
+			dropbear_rollback_grace_unknown=1
+	fi
+
+	dropbear_rollback_attempt=0
+	while [ "$dropbear_rollback_attempt" -lt 3 ]; do
+		if sleep 1; then
+			:
+		else
+			dropbear_rollback_wait_status=$?
+			[ "$dropbear_rollback_cleanup_status" -ne 0 ] ||
+				dropbear_rollback_cleanup_status=$dropbear_rollback_wait_status
+			dropbear_rollback_grace_unknown=1
+			dropbear_rollback_final_state=2
+			break
+		fi
+
+		if dropbear_process_state; then
+			dropbear_rollback_probe_state=0
+		else
+			dropbear_rollback_probe_state=$?
+		fi
+		case "$dropbear_rollback_probe_state" in
+			1)
+				dropbear_rollback_final_state=1
+				;;
+			0)
+				dropbear_rollback_final_state=0
+				if func_stop; then
+					:
+				else
+					dropbear_rollback_retry_stop_status=$?
+					[ "$dropbear_rollback_cleanup_status" -ne 0 ] ||
+						dropbear_rollback_cleanup_status=$dropbear_rollback_retry_stop_status
+					[ "$dropbear_rollback_retry_stop_status" -eq 2 ] &&
+						dropbear_rollback_grace_unknown=1
+				fi
+				if dropbear_process_state; then
+					dropbear_rollback_after_stop_state=0
+				else
+					dropbear_rollback_after_stop_state=$?
+				fi
+				case "$dropbear_rollback_after_stop_state" in
+					1) dropbear_rollback_final_state=1 ;;
+					0) dropbear_rollback_final_state=0 ;;
+					*)
+						dropbear_rollback_final_state=2
+						dropbear_rollback_grace_unknown=1
+						[ "$dropbear_rollback_cleanup_status" -ne 0 ] ||
+							dropbear_rollback_cleanup_status=$dropbear_rollback_after_stop_state
+						;;
+				esac
+				;;
+			*)
+				dropbear_rollback_final_state=2
+				dropbear_rollback_grace_unknown=1
+				[ "$dropbear_rollback_cleanup_status" -ne 0 ] ||
+					dropbear_rollback_cleanup_status=$dropbear_rollback_probe_state
+				;;
+		esac
+		dropbear_rollback_attempt=$((dropbear_rollback_attempt + 1))
+	done
+
+	# UNKNOWN is sticky: a later ABSENT sample cannot prove the whole window.
+	if [ "$dropbear_rollback_grace_unknown" -eq 0 ] &&
+	   [ "$dropbear_rollback_final_state" -eq 1 ]; then
+		func_log "startup rollback confirmed daemon absence after grace window (stop status=$dropbear_rollback_cleanup_status)"
+	else
+		func_log "startup rollback could not confirm daemon absence (status=$dropbear_rollback_cleanup_status state=$dropbear_rollback_final_state unknown=$dropbear_rollback_grace_unknown)"
+	fi
+	return "$dropbear_rollback_primary_status"
+}
+
 func_start()
 {
 	# Do not launch another listener, or mutate key/config state, unless an
@@ -840,6 +928,7 @@ func_start()
 	else
 		launch_status=$?
 		func_log "daemon launch failed (status=$launch_status)"
+		dropbear_start_rollback "$launch_status"
 		return "$launch_status"
 	fi
 
@@ -852,11 +941,13 @@ func_start()
 		1) ;;
 		*)
 			func_log "cannot verify daemon startup postcondition"
+			dropbear_start_rollback 2
 			return 2
 			;;
 		esac
 		if [ "$attempt" -ge 3 ]; then
 			func_log "launcher returned success but daemon did not appear"
+			dropbear_start_rollback 1
 			return 1
 		fi
 		attempt=$((attempt + 1))
