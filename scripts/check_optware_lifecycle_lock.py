@@ -1057,6 +1057,9 @@ require("optware_lifecycle_lock_try_acquire" in revoke_caller and
         "optware_lifecycle_stop_services /opt/etc/init.d" in revoke_caller and
         "/proc/mounts" in revoke_caller,
         "revoke script must hold the shared lifecycle lock and use reverse-order stop hooks")
+require("cannot release Optware lifecycle lock" in revoke_caller and
+        revoke_caller.count("optware_revoke_release_lock") >= 5,
+        "runtime revoke must fail closed when lifecycle lock release fails")
 require('optware_lifecycle_mount_state "/opt" "/proc/mounts"' in revoke_caller and
         "cannot read a complete /proc/mounts inventory" in revoke_caller and
         "optware_lifecycle_mount_state()" in helper and
