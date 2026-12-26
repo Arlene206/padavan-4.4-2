@@ -1062,7 +1062,7 @@ require('optware_lifecycle_mount_state "/opt" "/proc/mounts"' in revoke_caller a
         "read_status < 0" in helper and "close_status != 0" in helper and
         "records == 0 || invalid || found > 1" in helper and
         "optware_lifecycle_mount_state /opt \"$mounts_file\"" in lock_test and
-        "mount_state_status -eq 2" in lock_test,
+        '"$mount_state_status" -eq 2' in lock_test,
         "Optware revoke must use a tested tri-state mount inventory and fail closed on UNKNOWN")
 
 
