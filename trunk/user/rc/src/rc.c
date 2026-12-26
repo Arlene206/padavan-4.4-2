@@ -214,6 +214,7 @@ nvram_restore_defaults(int *optional_status)
 {
 	int restore_defaults;
 	int need_commit, ipv6_type_status;
+	int failure_errno;
 	int console_loglevel_api_result, console_loglevel_read_errno;
 	int console_loglevel_status, console_loglevel = 0;
 	char *console_loglevel_text = NULL;
@@ -235,16 +236,26 @@ nvram_restore_defaults(int *optional_status)
 			 buffer[0] & 0xff, buffer[1] & 0xff);
 
 	/* A failed NVRAM read must not be mistaken for an absent first-boot key. */
+	errno = 0;
 	if (rc_nvram_should_restore_defaults(&rc_nvram_ops, NULL,
 					     &restore_defaults) < 0) {
-		logmessage(LOGNAME, "NVRAM restore-state read failed; aborting router startup");
+		failure_errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "NVRAM restore-state read failed; aborting router startup (errno=%d)",
+			   failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
+	errno = 0;
 	need_commit = rc_nvram_apply_defaults(restore_defaults, router_defaults,
 					      lan_mac, &rc_nvram_ops, NULL);
 	if (need_commit < 0) {
-		logmessage(LOGNAME, "NVRAM clear/default write failed; aborting router startup");
+		failure_errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "NVRAM clear/default write failed; aborting router startup (errno=%d)",
+			   failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return -1;
 	}
 
@@ -280,6 +291,7 @@ nvram_restore_defaults(int *optional_status)
 		logmessage(LOGNAME,
 			   "cannot read USB modem configuration; aborting router startup (status=%d)",
 			   modem_settings_status);
+		rc_service_lifecycle_restore_errno(modem_settings_status);
 		return -1;
 	}
 	nvram_modem_type = modem_type;
@@ -294,6 +306,7 @@ nvram_restore_defaults(int *optional_status)
 		logmessage(LOGNAME,
 			   "cannot read IPv6 service configuration; aborting router startup (status=%d)",
 			   ipv6_type_status);
+		rc_service_lifecycle_restore_errno(ipv6_type_status);
 		return -1;
 	}
 
@@ -3773,9 +3786,11 @@ storage_save_time(time_t delta)
 		api_result, read_errno, stored_value, 1, &store_enabled);
 	if (read_status != 0) {
 		errno = read_status;
+		errno = read_status;
 		logmessage(LOGNAME,
 			   "cannot read system-time persistence setting (status=%d)",
 			   read_status);
+		rc_service_lifecycle_restore_errno(read_status);
 		return -1;
 	}
 	if (!store_enabled)

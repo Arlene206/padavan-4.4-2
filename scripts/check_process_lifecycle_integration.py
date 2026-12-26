@@ -1482,6 +1482,42 @@ firmware_restore = c_function_body(
     rc_source, "firmware_update_restore_background_services("
 )
 
+# Fatal router-configuration and firmware time-persistence helpers return
+# -1 and expose the concrete failure through errno. Keep that errno intact
+# after their diagnostic calls.
+nvram_defaults = c_function_body(
+    rc_source, "nvram_restore_defaults(int *optional_status)"
+)
+compact_nvram_defaults = "".join(nvram_defaults.split())
+for failure_text in (
+    "NVRAM restore-state read failed",
+    "NVRAM clear/default write failed",
+):
+    log_at = compact_nvram_defaults.index(failure_text)
+    restore_at = compact_nvram_defaults.index(
+        "rc_service_lifecycle_restore_errno(failure_errno);", log_at
+    )
+    return_at = compact_nvram_defaults.index("return-1;", restore_at)
+    assert log_at < restore_at < return_at
+for errno_var in ("modem_settings_status", "ipv6_type_status"):
+    log_at = compact_nvram_defaults.index(errno_var + ");")
+    restore_at = compact_nvram_defaults.index(
+        f"rc_service_lifecycle_restore_errno({errno_var});", log_at
+    )
+    return_at = compact_nvram_defaults.index("return-1;", restore_at)
+    assert log_at < restore_at < return_at
+
+storage_save = c_function_body(rc_source, "storage_save_time(time_t delta)")
+compact_storage_save = "".join(storage_save.split())
+time_error_log = compact_storage_save.index(
+    "cannotreadsystem-timepersistencesetting(status=%d)"
+)
+time_error_restore = compact_storage_save.index(
+    "rc_service_lifecycle_restore_errno(read_status);", time_error_log
+)
+time_error_return = compact_storage_save.index("return-1;", time_error_restore)
+assert time_error_log < time_error_restore < time_error_return
+
 # Background-service snapshots propagate their error through errno because
 # they return -1. Restore the captured scan error after logmessage(), which
 # is permitted to overwrite errno, so flash_firmware sees the true preflight
