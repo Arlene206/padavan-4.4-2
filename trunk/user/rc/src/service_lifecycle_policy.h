@@ -87,7 +87,7 @@ service_lifecycle_snapshot_matches_presence(
 	if (state == PROCESS_PRESENCE_RUNNING)
 		return snapshot->count > 0 && snapshot->items != NULL;
 	if (state == PROCESS_PRESENCE_ABSENT)
-		return snapshot->count == 0;
+		return snapshot->count == 0 && snapshot->items == NULL;
 	return 0;
 }
 

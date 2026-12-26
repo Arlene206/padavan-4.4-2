@@ -114,7 +114,7 @@ fake_scan(void *opaque, const char *name, struct process_snapshot *snapshot)
 			return snapshot->state;
 		}
 		if (service->malformed_scan_after_term == 2) {
-			/* ABSENT cannot carry identities. */
+			/* ABSENT cannot carry counted identities. */
 			snapshot->items = (struct process_identity *)calloc(
 				1, sizeof(*snapshot->items));
 			assert(snapshot->items != NULL);
@@ -127,6 +127,14 @@ fake_scan(void *opaque, const char *name, struct process_snapshot *snapshot)
 			/* A non-empty RUNNING inventory must have an item array. */
 			snapshot->count = 1;
 			snapshot->state = PROCESS_PRESENCE_RUNNING;
+			return snapshot->state;
+		}
+		if (service->malformed_scan_after_term == 4) {
+			/* ABSENT cannot retain a stale, uncounted identity allocation. */
+			snapshot->items = (struct process_identity *)calloc(
+				1, sizeof(*snapshot->items));
+			assert(snapshot->items != NULL);
+			snapshot->state = PROCESS_PRESENCE_ABSENT;
 			return snapshot->state;
 		}
 	}
@@ -402,7 +410,7 @@ test_wait_rejects_inconsistent_process_snapshots(void)
 {
 	int malformed_kind;
 
-	for (malformed_kind = 1; malformed_kind <= 3; malformed_kind++) {
+	for (malformed_kind = 1; malformed_kind <= 4; malformed_kind++) {
 		struct fake_service services[1];
 		struct fake_context context;
 		char *names[] = { "svc-a", NULL };
