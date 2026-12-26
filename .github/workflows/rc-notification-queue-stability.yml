@@ -464,7 +464,7 @@ jobs:
               "saved_errno=errno>0?errno:launch_status;"
           )
           diagnostic = boot_script_launcher_compact.index(
-              "optional startup script %s could not be launched (status=%d)"
+              "optionalstartupscript%s_couldnotbelaunched(status=%d)"
           )
           errno_restore = boot_script_launcher_compact.index("errno=saved_errno;")
           returned_status = boot_script_launcher_compact.index("returnlaunch_status;")

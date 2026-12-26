@@ -1,3 +1,7 @@
+## 2026-12-26 — Fix remaining compact-string diagnostic checks for PID 1 startup
+
+- The `c12291246c3fe27852499641441af4919c84170d` reruns confirmed one final stale checker literal in each independent PID 1 contract: mdev run `51906048567` and AliyunDrive run `51906048588` both failed in `scripts/check_dev_init_boot.py` at the compact `diagnostic.index(...)`; notification queue run `51906048578` failed at the corresponding embedded workflow `diagnostic.index(...)`. The raw diagnostic still has spaces, but each searched string was being taken from a whitespace-compacted function body.
+- Updated only the compact search literal in both checkers while retaining the separate raw-source assertion for the original human-readable log message. The C policy tests completed before the checker exception; no runtime failure was reported. Exact reruns remain required.
 ## 2026-12-26 — Preserve child-side launch errors over later SIGCHLD-mask restoration failure
 
 - Found a second first-error defect in the detached worker handshake: after a complete error frame from the child (for example `setsid()` or `execvp()` failure), `read_status` is still zero because the pipe read succeeded. The parent then restored its SIGCHLD mask; if that later operation failed, the existing branch incorrectly returned the mask error and discarded the earlier child-side launch error. The same ordering bug affected a malformed/partial status frame, whose EIO result was checked only after mask restoration.

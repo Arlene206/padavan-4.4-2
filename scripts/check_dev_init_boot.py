@@ -2332,7 +2332,7 @@ errno_capture = detached_script_compact.index(
     "saved_errno=errno>0?errno:launch_status;"
 )
 diagnostic = detached_script_compact.index(
-    "optional startup script %s could not be launched (status=%d)"
+    "optionalstartupscript%s_couldnotbelaunched(status=%d)"
 )
 errno_restore = detached_script_compact.index("errno=saved_errno;")
 returned_status = detached_script_compact.index("returnlaunch_status;")
