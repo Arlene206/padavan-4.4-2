@@ -176,7 +176,7 @@ require(syncookie_read in wan_start_compact and syncookie_write in wan_start_com
         "WAN startup must use checked SYN-cookie reads and capture exact write status")
 syncookie_read_pos = wan_start_compact.index(syncookie_read)
 syncookie_error_pos = wan_start_compact.index("if(nvram_status!=0)", syncookie_read_pos)
-syncookie_return_pos = wan_start_compact.index("returnnvram_status;", syncookie_error_pos)
+syncookie_return_pos = wan_start_compact.index("returnwan_start_abort_with_error_state(nvram_status);", syncookie_error_pos)
 syncookie_write_pos = wan_start_compact.index(syncookie_write, syncookie_read_pos)
 require(syncookie_read_pos < syncookie_error_pos < syncookie_return_pos < syncookie_write_pos,
         "WAN startup must abort on SYN-cookie NVRAM read errors before applying sysctls")
