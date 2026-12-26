@@ -615,6 +615,9 @@ assert "test_early_wan_error_marker_failure_preserves_primary_status();" in WAN_
 assert "rc_first_service_start_status(ENOMEM, EIO)" in WAN_TEST
 assert "rc_first_service_start_status(0, EIO) == EIO" in WAN_TEST
 wan_route_call = "wan_up_status = wan_up_internal_with_route_status("
+assert "int static_wan_pre_route_status = 0;" in wan_start
+assert "int static_wan_pre_route_status = wan_start_status;" not in wan_start
+
 wan_route_flag = "if (route_status_static_wan_error(wan_err, wan_route_status))"
 wan_route_marker = "vlan_result = set_wan_unit_error_status(unit, wan_err);"
 assert "&wan_route_status" in wan_start

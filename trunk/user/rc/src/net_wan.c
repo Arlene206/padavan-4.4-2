@@ -4723,7 +4723,13 @@ start_wan_internal(int *remote_service_status_out)
 
 			/* We are done configuration */
 			if (wan_proto == IPV4_WAN_PROTO_IPOE_STATIC) {
-				int static_wan_pre_route_status = wan_start_status;
+				/*
+			 * Reaching this point means the required per-unit setup gates passed.
+			 * Keep best-effort startup diagnostics in wan_start_status for PID 1,
+			 * but do not let an unrelated monitor, IGMP, IPTV or NAT helper error
+			 * suppress L2TP after static IPv4 configuration and route are verified.
+			 */
+			int static_wan_pre_route_status = 0;
 
 				if (!wan_err) {
 					wan_up_status = wan_up_internal_with_route_status(

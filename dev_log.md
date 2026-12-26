@@ -1,3 +1,9 @@
+## 2026-12-26 — Keep remote L2TP readiness independent of earlier best-effort WAN diagnostics
+
+- Found a readiness coupling in the static-IPoE route path: `static_wan_pre_route_status` copied the aggregate `wan_start_status`, which already includes nonfatal IPTV/NAT preparation, conntrack/IGMP tuning and delayed Internet-monitor launch errors. The code explicitly continues after those diagnostics, then may successfully publish the static IPv4 address and verified core route; nevertheless the copied aggregate suppressed L2TP server startup.
+- The aggregate WAN status remains unchanged for PID 1/degraded reporting. Static remote-service readiness now gates on the actual required per-unit setup (required failures abort or skip the route branch), static configuration errors (`wan_err`) and the route result. Extended the policy regression to cover an earlier best-effort startup failure, renamed the test accordingly, and added a source contract against reintroducing aggregate-status coupling.
+- Parent `main`: `dd895bffe0d63bc3073ab7b08b15b12012069898`. Exact-head WAN route/remote-service and dependent Actions must be inspected. No local compilation, firmware build, or router L4 test is claimed.
+
 ## 2026-12-26 — Remove duplicate WAN workflow path trigger
 
 - Exact WAN route run #51984287330 on `c1194f514fdcd2e832a1e10b292447d299b6fd5b` reached the final path-governance assertion and failed because `scripts/check_ppp_wan_options.py` appeared twice in each event filter: once in the initial checker list and once beside its policy/test inputs.

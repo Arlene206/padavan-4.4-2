@@ -287,11 +287,12 @@ test_static_wan_upnp_start_uses_core_route_status_only(void)
 }
 
 static void
-test_static_wan_remote_service_gate_ignores_post_route_optional_failures(void)
+test_static_wan_remote_service_gate_ignores_optional_startup_failures(void)
 {
-	int overall_wan_status = EIO; /* A best-effort service failed after route setup. */
+	int overall_wan_status = EIO; /* IPTV/NAT/monitor preparation was best-effort. */
+	int required_pre_route_status = 0;
 	int remote_service_status = route_status_static_wan_remote_service_status(
-		0, 0, 0);
+		required_pre_route_status, 0, 0);
 
 	assert(overall_wan_status != 0);
 	assert(remote_service_status == 0);
@@ -330,7 +331,7 @@ main(void)
 	test_l2tp_server_start_selector_failure_is_fail_closed();
 	test_static_wan_error_flag_tracks_core_route_phase_only();
 	test_static_wan_upnp_start_uses_core_route_status_only();
-	test_static_wan_remote_service_gate_ignores_post_route_optional_failures();
+	test_static_wan_remote_service_gate_ignores_optional_startup_failures();
 	test_vpn_route_idempotence_does_not_hide_real_failures();
 	test_vpn_server_remote_route_failure_survives_later_callback_work();
 	test_vpn_server_custom_hook_failure_is_not_hidden();

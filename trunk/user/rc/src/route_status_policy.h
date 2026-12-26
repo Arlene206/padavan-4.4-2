@@ -112,10 +112,11 @@ route_status_static_wan_upnp_start_allowed(int configuration_error, int route_st
 
 /*
  * Static IPoE remote listeners need a verified IPv4 configuration and core
- * route phase. Keep earlier WAN prerequisites and route/configuration failures
- * blocking, but do not let later best-effort post-route services revoke a
- * usable IPv4 path. start_wan() still returns those ancillary failures so PID 1
- * can report DEGRADED readiness independently.
+ * route phase. pre_route_status is reserved for mandatory prerequisites only;
+ * it must not be copied from the aggregate WAN diagnostic status, which also
+ * contains best-effort IPTV/NAT, conntrack, IGMP and monitor operations.
+ * start_wan() still returns those diagnostics so PID 1 can report DEGRADED
+ * readiness independently of an otherwise usable IPv4 route.
  */
 static inline int
 route_status_static_wan_remote_service_status(int pre_route_status,

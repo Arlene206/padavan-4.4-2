@@ -1924,7 +1924,7 @@ jobs:
           assert "firewall_startup_policy_vpn_boot_allowed(is_ap_mode,firewall_startup_status,wan_remote_service_status)" in init_router_compact
           assert "firewall_startup_policy_upnp_boot_allowed(is_ap_mode,firewall_startup_status,wan_remote_service_status)" in init_router_compact
           assert "rc_first_service_start_status(boot_services_status,wan_start_status)" in init_router_compact
-          assert "test_static_wan_remote_service_gate_ignores_post_route_optional_failures" in route_status_test
+          assert "test_static_wan_remote_service_gate_ignores_optional_startup_failures" in route_status_test
 
           bound = body(wan, "udhcpc_bound(char *wan_ifname, int is_renew_mode)")
           assert "int interface_status, rollback_status, route_setup_status, mtu_status;" in bound
