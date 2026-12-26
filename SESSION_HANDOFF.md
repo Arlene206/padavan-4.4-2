@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `caa6b27a07377ee358913555b84adfe661f0d27a`; fetch live `main` on takeover because this commit changes a CI source checker and handoff/log records only.
+- Active source/test baseline at this checkpoint: main SHA `45ea3931645e997502f35629b1f590d97a8d6b88`; fetch live `main` on takeover because this commit changes a CI source checker and handoff/log records only.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,19 +51,19 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Parent main SHA `caa6b27a07377ee358913555b84adfe661f0d27a` adds matching whitespace normalization for NVRAM-default failure markers. Exact-head Process Inventory run `52026873008` nevertheless failed at step 128 `Verify shared-library and RC integration boundaries`, after the preceding lifecycle and process regressions passed.
-2. The exact failure was `ValueError: substring not found` at `check_process_lifecycle_integration.py:1968`: the checker searched the un-compacted `full_restart_lan()` body for a concatenated `rc_service_start_status_with_errno(...)` string that omitted the source's newline/indentation around the argument list. The current fix locates the call start, extracts through its semicolon, removes whitespace from only that expression, and asserts the exact normalized arguments before verifying the result is recorded.
-3. Process run `52026873008` passed the preceding steps, including firmware-update marker and NVRAM-default marker checks, then failed at the IAPP daemon normalization matcher. Remaining steps 129–152 (later RC, procps, xl2tpd, xupnpd and wireless restart regressions) were skipped after this checker failure.
-4. Exact SHA `caa6b27` PASS: MiniUPnP UDP `52026873006`, NFQUEUE `52026872836`, AI handoff `52026872871`, Service lifecycle ESRCH race `52026872838`, LLTD lifecycle `52026872957`, MiniUPnP network/lease `52026872967`, SSDP bounds `52026872779`, select bounds `52026872806`, options parser `52026872939`, 802.1x `52026873043`, and HTTPD `52026872929`.
-5. XY-C1 source-equivalent L3 evidence remains Build/TRX/artifact PASS on ancestor source SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf` (run `52024680368`); all later changes through `caa6b27` affect checker/workflow/handoff/log only. No exact full-tree current-tip XY-C1 run. L4 router/hardware NOT VERIFIED.
-6. This commit changes one Python source checker plus handoff/log only. No production C changes. No local checkout/test execution is available.
+1. Parent main SHA `45ea3931645e997502f35629b1f590d97a8d6b88` fixed the IAPP call matcher and progressed exact-head Process Inventory run `52027273161` through firmware-update, RC logger, DHCP/PPP and USB modem removal contracts.
+2. Process run `52027273161` passed all preceding checks through the USB modem removal source contract, then failed at `scripts/check_process_lifecycle_integration.py:2157`. The stale checker expected `errno = wan_reconnect_status;`, then separate `else if (!errno)` and `errno = EIO;` branches. Production correctly derives a stable `wan_reconnect_errno` using `wan_reconnect_status > 0 ? wan_reconnect_status : (errno > 0 ? errno : EIO)`, assigns it to errno before logging, restores it after the diagnostic with `rc_service_lifecycle_restore_errno()`, and returns failure. This commit updates the contract to assert the real fallback/capture/log/restore order rather than the obsolete inline-error form.
+3. All 154 workflow steps had completed when run `52027273161` failed at step 128 `Verify shared-library and RC integration boundaries`; subsequent steps 129–152 are separate following regressions and were skipped after the failure.
+4. Exact SHA `45ea393` PASS: MiniUPnP UDP `52027273225`, MiniUPnP select `52027273244`, 802.1x `52027273238`, NFQUEUE `52027273177`, HTTPD `52027273184`, AI handoff `52027273171`, options `52027273263`, SSDP `52027273257`, MiniUPnP network/lease `52027273243`, LLTD `52027273250`, and service ESRCH race `52027273203`.
+5. XY-C1 source-equivalent L3 evidence remains successful on ancestor SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging, RC helper include-scope, firmware Build, TRX verification and artifact upload PASS. Later commits through `45ea393` are checker/workflow/handoff/log-only; exact full-tree SHA `45ea393` did not run XY-C1. L4 physical router/hardware remains NOT VERIFIED.
+6. This follow-up changes one Python checker plus handoff/log only. No production C changes. No local checkout/test execution is available.
 
 ## Verification boundary
 
-- Exact parent SHA `caa6b27a07377ee358913555b84adfe661f0d27a`: Process Inventory `52026873008` FAILED at step 128, line 1968, because the IAPP errno-normalization matcher ignored multiline source whitespace. Earlier workflow stages passed; remaining regression steps 129–152 were skipped.
-- Same SHA PASS: MiniUPnP UDP `52026873006`, NFQUEUE `52026872836`, AI handoff `52026872871`, Service lifecycle ESRCH race `52026872838`, LLTD lifecycle `52026872957`, MiniUPnP network/lease `52026872967`, SSDP `52026872779`, select `52026872806`, options `52026872939`, 802.1x `52026873043`, HTTPD `52026872929`.
-- Ancestor XY-C1 run `52024680368` on source-equivalent SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging, RC helper include-scope, Build, TRX verification and artifact upload PASS. No production firmware source changes occurred through `caa6b27`, but exact full-tree `caa6b27` has no XY-C1 run.
-- This commit changes only the Process checker and handoff/log. Local tests NOT RUN. Source-equivalent firmware L3 evidence is qualified as above; L4 NOT VERIFIED.
+- Exact SHA `45ea3931645e997502f35629b1f590d97a8d6b88`: Process Inventory `52027273161` FAILED at step 128, line 2157, because checker expected the obsolete errno fallback structure. The previous source/C regression assertions in the same step passed until this stale matcher.
+- Same SHA PASS: MiniUPnP UDP `52027273225`, MiniUPnP select `52027273244`, 802.1x `52027273238`, NFQUEUE `52027273177`, HTTPD `52027273184`, AI handoff `52027273171`, options `52027273263`, SSDP `52027273257`, MiniUPnP network/lease `52027273243`, LLTD `52027273250`, and service ESRCH race `52027273203`.
+- Current commit updates only Process checker and handoff/log; local tests NOT RUN. It must be revalidated on exact SHA and then the skipped later regressions 129–152 must execute.
+- XY-C1 source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`; this is qualified L3 evidence, not exact full-tree `45ea393` validation. L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -74,9 +74,10 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 ## Exact first action for the next GPT
 
 Fetch live `main`, then inspect push Actions whose `head_sha` exactly matches it:
-- Process Inventory: verify the IAPP call matcher now handles the multiline source form; inspect the next full-log failure if any, and ensure every remaining workflow step 129–152 executes, including procps, xl2tpd, xupnpd and wireless restart regressions.
-- After Process passes, continue the next distinct caller-backed P1 service/startup propagation issue from `REFACTOR_ROADMAP.md`; do not reopen PID-file ENOENT, PID identity, completed process-lifecycle contracts or closed WAN/network slices without new evidence.
-- XY-C1 has source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`, not an exact full-tree run on this tip. L4 remains open until router hardware validation.
+- Process Inventory: confirm USB reconnect failure now validates the explicit errno fallback, pre-log errno assignment, diagnostic and post-log errno restore; inspect any next source-contract failure from the full log.
+- Reach and pass the remaining Process workflow regressions 129–152 (BusyBox procps, xl2tpd, xupnpd, wireless restart/system-status and final lifecycle checks); do not treat step128 alone as the full workflow.
+- After the Process workflow is green, continue the next distinct caller-backed P1 startup/service-lifecycle task from the roadmap without reopening already-covered PID-file, WAN IPv6 or completed wireless slices.
+- XY-C1 L3 remains source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`; L4 stays open until router hardware validation.
 
 ## Standing rules
 

@@ -2154,9 +2154,33 @@ reconnect_success_return = usb_remove.index("return 0;", reconnect_failure_retur
 assert usb_remove.rfind("errno = 0;", 0, reconnect_call) > usb_remove.index(
     "modem_remove_status = safe_remove_usb_modem();"
 )
-assert "errno = wan_reconnect_status;" in usb_remove[reconnect_gate:reconnect_failure_return]
-assert "else if (!errno)" in usb_remove[reconnect_gate:reconnect_failure_return]
-assert "errno = EIO;" in usb_remove[reconnect_gate:reconnect_failure_return]
+reconnect_errno_capture = usb_remove.index(
+    "wan_reconnect_errno = wan_reconnect_status > 0 ?",
+    reconnect_gate,
+)
+reconnect_errno_fallback = usb_remove.index(
+    ": (errno > 0 ? errno : EIO);", reconnect_errno_capture
+)
+reconnect_errno_set = usb_remove.index(
+    "errno = wan_reconnect_errno;", reconnect_errno_fallback
+)
+reconnect_log = usb_remove.index(
+    "USB modem was removed but WAN reconnect failed",
+    reconnect_errno_set,
+)
+reconnect_errno_restore = usb_remove.index(
+    "rc_service_lifecycle_restore_errno(wan_reconnect_errno);",
+    reconnect_log,
+)
+assert (
+    reconnect_gate
+    < reconnect_errno_capture
+    < reconnect_errno_fallback
+    < reconnect_errno_set
+    < reconnect_log
+    < reconnect_errno_restore
+    < reconnect_failure_return
+)
 assert reconnect_call < reconnect_gate < reconnect_failure_return < reconnect_success_return
 assert "USB modem was removed but WAN reconnect failed" in usb_remove
 wan_reconnect_body = c_function_body(

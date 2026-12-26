@@ -1,3 +1,12 @@
+## 2026-12-26 — Align USB WAN reconnect errno contract
+
+- Exact parent SHA `45ea3931645e997502f35629b1f590d97a8d6b88`: Process Inventory run `52027273161` passed preceding RC/DHCP/PPP/USB teardown contracts, then failed at `check_process_lifecycle_integration.py:2157`.
+- The checker expected direct `errno = wan_reconnect_status;` plus explicit `else if (!errno)` and `errno = EIO;` branches. Production `safe_remove_usb_device()` captures `wan_reconnect_errno` with the equivalent positive-status / existing-errno / EIO fallback, sets errno for logging, calls `rc_service_lifecycle_restore_errno()` after the log, and returns failure. Replaced the obsolete matcher with assertions for that exact ordered flow; no product source change required.
+- Same SHA PASS: MiniUPnP UDP `52027273225`, select `52027273244`, 802.1x `52027273238`, NFQUEUE `52027273177`, HTTPD `52027273184`, AI handoff `52027273171`, options `52027273263`, SSDP `52027273257`, MiniUPnP network/lease `52027273243`, LLTD `52027273250`, and ESRCH race `52027273203`.
+- Process step128 failed; all preceding contracts passed up to this point. Later workflow regressions 129–152 have not run yet and must be reached after this repair. Checker/handoff/log-only; no local tests and no production C changes. XY-C1 L3 source-equivalent ancestor pass; L4 NOT VERIFIED. THIS COMMIT.
+
+---
+
 ## 2026-12-26 — Fix multiline IAPP status matcher in Process checker
 
 - Exact parent SHA `caa6b27a07377ee358913555b84adfe661f0d27a`: Process Inventory run `52026873008` passed the preceding regression steps, including firmware-update abort markers and NVRAM-default failure markers, then failed at `scripts/check_process_lifecycle_integration.py:1968` with `ValueError: substring not found`.
