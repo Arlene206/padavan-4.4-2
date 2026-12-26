@@ -450,7 +450,7 @@ jobs:
           assert "test_executable_script_without_shebang_uses_shell_fallback" in detached_exec_test
           assert '#include "detached_exec_start.h"' in rc
           boot = function_body(rc, "init_router(void)")
-          boot_script_launcher = function_body(rc, "start_detached_script(const char *script_path)")
+          boot_script_launcher = function_body(rc, "start_detached_script(const char *script_path, const char *script_argument)")
           boot_script_launcher_compact = "".join(boot_script_launcher.split())
           launch_call = boot_script_launcher_compact.index(
               "launch_status=rc_detached_exec_start_report_cleanup(argv,NULL,&cleanup_status);"
@@ -473,9 +473,11 @@ jobs:
               < saved_error < diagnostic < errno_restore < returned_status
           )
           assert "int cleanup_status = 0;" in boot_script_launcher
+          assert "(char *)script_argument" in boot_script_launcher
+          assert "vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(" in boot
           assert "optional startup script %s could not be launched (status=%d)" in boot_script_launcher
-          assert 'start_detached_script("/etc/storage/started_script.sh")' in boot
-          assert 'start_detached_script("/usr/bin/autostart.sh")' in boot
+          assert 'start_detached_script("/etc/storage/started_script.sh", NULL)' in boot
+          assert 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0")' in boot
           assert 'system("/etc/storage/started_script.sh &")' not in boot
           assert 'system("/usr/bin/autostart.sh &")' not in boot
           update_workers = (

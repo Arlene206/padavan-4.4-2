@@ -81,8 +81,8 @@ assert assignment_at < copy_scripts_at < router.index("if (boot_scripts_start_al
 gate_at = router.index("if (boot_scripts_start_allowed)")
 gate_opening = router.index("{", gate_at)
 gate_body = block_body(router, gate_opening)
-started_script_call = 'start_detached_script("/etc/storage/started_script.sh")'
-autostart_call = 'start_detached_script("/usr/bin/autostart.sh")'
+started_script_call = 'start_detached_script("/etc/storage/started_script.sh", NULL)'
+autostart_call = 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0")'
 assert started_script_call in gate_body
 assert autostart_call in gate_body
 assert router.count(started_script_call) == 1

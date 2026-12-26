@@ -830,8 +830,8 @@ optware_dispatch = router_compact.index(
 assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
     "initial LED refresh notification failure must reach the degraded boot status"
 )
-started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh")'
-autostart_dispatch = 'start_detached_script("/usr/bin/autostart.sh")'
+started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh", NULL)'
+autostart_dispatch = 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0")'
 assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)
 assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
 assert router.index(autostart_dispatch) < router.index("one or more boot service startup operations failed")
@@ -1673,8 +1673,8 @@ optware_dispatch = router_compact.index(
 assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
     "initial LED refresh notification failure must reach the degraded boot status"
 )
-started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh")'
-autostart_dispatch = 'start_detached_script("/usr/bin/autostart.sh")'
+started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh", NULL)'
+autostart_dispatch = 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0")'
 assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)
 assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
 assert router.index(autostart_dispatch) < router.index("one or more boot service startup operations failed")
@@ -2342,6 +2342,6 @@ assert (
 )
 assert "int cleanup_status = 0;" in detached_script
 assert "optional startup script %s could not be launched (status=%d)" in detached_script
-assert 'start_detached_script("/etc/storage/started_script.sh");' in router
-assert 'start_detached_script("/usr/bin/autostart.sh");' in router
+assert 'start_detached_script("/etc/storage/started_script.sh", NULL);' in router
+assert 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0");' in router
 print("Optional detached startup script launch failures are logged without changing boot policy: PASS")

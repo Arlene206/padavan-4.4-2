@@ -1,3 +1,13 @@
+## 2026-12-26 17:45 CST — Update source contracts for explicit WireGuard authorization argv
+
+- Exact production SHA 7bfe7b6eb77a23e6980acbb097915e2ba43a320b had 59 push-triggered workflows. Six failed because four source-contract checkers retained pre-change launch syntax: notification queue 51927770076, Firewall Startup 51927770315, AliDDNS transport 51927770397, and shared boot checker consumers mdev 51927769970, AliyunDrive 51927769947 and Process inventory 51927770317.
+- Confirmed failure causes from job logs: notification queue expected one-argument helper signature; firewall checker expected unparameterized launch strings; check_dev_init_boot.py expected the same old launch strings; AliDDNS required the old autostart marker. Each failure occurred in a source-contract assertion/ValueError after preceding functional tests.
+- Updated the notification workflow to inspect the new two-argument helper and assert VPN grant propagation; updated shared boot checker, firewall integration checker and AliDDNS CA-order contract to the exact new argument-bearing calls. This is test-only and does not change production source.
+- Exact 7bfe push results independently observed PASS: radio state 51927770337, 802.1x 51927770000, AI handoff docs 51927769962, HTTPD 51927770254, Process lifecycle inventory 51927770094, NFS 51927769943 and workflow size guard 51927770307. XY-C1 51927770097, Wireless DBDC 51927770300, NVRAM audit 51927770242 and USB storage 51927770012 were still in progress at last poll. No new L3/L4 claim.
+- Current checker-contract commit is pending publication and exact-head reruns.
+
+---
+
 ## 2026-12-26 17:31 CST — Carry checked WAN authorization into WireGuard autostart
 
 - Exact validation SHA 2166c5a897d54bd670a767c557bb25a4610fba78: NFS daemon lifecycle run 51927482634 PASS, AI handoff documentation 51927482638 PASS, workflow size guard 51927482606 PASS, HTTPD security 51927482656 PASS, 802.1x 51927482693 PASS, and six MiniUPnP runs 51927482574/51927482591/51927482650/51927482661/51927482669/51927482598 PASS.

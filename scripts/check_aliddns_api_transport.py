@@ -337,7 +337,7 @@ require('install_ca_trust_store() {' in copy_scripts and
         '${COPYSCRIPTS_CERT_DIR:-/etc/ssl}' in copy_scripts and
         'system("/usr/bin/copyscripts.sh")' in rc and
         'system("/usr/bin/copyscripts.sh &")' not in rc and
-        rc.index('system("/usr/bin/copyscripts.sh")') < rc.index('start_detached_script("/usr/bin/autostart.sh")') and
+        rc.index('system("/usr/bin/copyscripts.sh")') < rc.index('start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0")') and
         'system("/usr/bin/autostart.sh &")' not in rc,
         "firmware startup must install the CA trust store synchronously before autostart")
 autostart_nvram_read = function_body(autostart, "autostart_nvram_read()")
