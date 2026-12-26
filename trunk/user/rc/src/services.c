@@ -4707,20 +4707,22 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		start_status = rc_service_start_status_with_errno(
 			start_status, vpn_start_status, vpn_start_errno);
 	} else {
-		int vpn_stop_status;
+		int vpn_stop_status, vpn_stop_errno;
 
 		if (!is_ap_mode)
 			logmessage(LOGNAME,
 				   "VPN server boot startup skipped: firewall/WAN prerequisites were not verified");
 		/* Repeated initialization and AP transitions must remove a stale
 		 * remote listener, not merely skip its next launch. */
+		errno = 0;
 		vpn_stop_status = stop_vpn_server();
+		vpn_stop_errno = errno;
 		if (vpn_stop_status != 0)
 			logmessage(LOGNAME,
 				   "VPN server containment after boot authorization rejection failed (status=%d)",
 				   vpn_stop_status);
-		start_status = rc_first_service_start_status(start_status,
-							      vpn_stop_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, vpn_stop_status, vpn_stop_errno);
 	}
 	{
 		int watchdog_start_status, watchdog_start_errno;

@@ -1471,7 +1471,9 @@ stop_vpn_server(void)
 
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		logmessage(VPNS_LOG_NAME, "cannot lock VPN server lifecycle for stop (errno=%d)", errno);
+		saved_errno = errno > 0 ? errno : EIO;
+		logmessage(VPNS_LOG_NAME, "cannot lock VPN server lifecycle for stop (errno=%d)", saved_errno);
+		errno = saved_errno;
 		return -1;
 	}
 	result = vpn_server_stop_with_shared_restore_locked(

@@ -191,6 +191,12 @@ require("errno=0;vpn_start_status=start_vpn_server();vpn_start_errno=errno;" in 
         "start_status=rc_service_start_status_with_errno(start_status,vpn_start_status,vpn_start_errno);" in boot_services_compact and
         "rc_first_service_start_status(start_status,vpn_start_status)" not in boot_services_compact,
         "boot must log VPN startup failures and preserve captured errno in first-error aggregation")
+vpn_stop_boot_compact = boot_services_compact
+require("int vpn_stop_status, vpn_stop_errno;" in boot_services and
+        "errno=0;vpn_stop_status=stop_vpn_server();vpn_stop_errno=errno;" in vpn_stop_boot_compact and
+        "start_status=rc_service_start_status_with_errno(start_status,vpn_stop_status,vpn_stop_errno);" in vpn_stop_boot_compact and
+        "rc_first_service_start_status(start_status,vpn_stop_status)" not in vpn_stop_boot_compact,
+        "firewall/WAN-rejected VPN containment must preserve stop errno in the first-error aggregate")
 net_ppp=read("trunk/user/rc/src/net_ppp.c")
 xl2tpd_control_fifo=read("trunk/user/rc/src/vpn_client_control_fifo.h")
 xl2tpd_control_policy=read("trunk/user/rc/src/xl2tpd_control_policy.h")
@@ -1037,6 +1043,13 @@ ordered(t,["vpn_server_lifecycle_lock_acquire()","if (lock_fd < 0)",
             "vpn_server_lifecycle_lock_release(lock_fd)"],"stop")
 require("stop_vpn_server_locked()" not in t,
         "public stop must use the shared xl2tpd restoration barrier")
+ordered(t, [
+    "if (lock_fd < 0) {",
+    "saved_errno = errno > 0 ? errno : EIO;",
+    'logmessage(VPNS_LOG_NAME, "cannot lock VPN server lifecycle for stop (errno=%d)", saved_errno);',
+    "errno = saved_errno;",
+    "return -1;"
+], "VPN public stop must restore lock-acquisition errno after diagnostics")
 require("kill_services_with_pidfiles(svcs, pidfile_paths, \"pppd\", 1, 5, 1)" in tp and "kill_pidfile_s" not in tp,"private stop helper must preflight all PPP clients before signaling")
 restore_helper=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase, int allow_server_listener)")
 ordered(restore_helper,[

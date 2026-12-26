@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve VPN stop lock errno through PID 1 containment
+
+- `stop_vpn_server()` restored the errno from the locked teardown path, but its public lifecycle-lock acquisition failure logged the ambient errno before returning `-1`. A logging call could overwrite the original error. The wrapper now normalizes and snapshots the lock error before logging, then restores it immediately before the return.
+- The firewall/WAN-rejected boot containment branch also passed `stop_vpn_server()` directly to `rc_first_service_start_status()`, discarding a negative result's saved errno. PID 1 now clears/captures errno immediately around the stop, before the failure diagnostic, and uses `rc_service_start_status_with_errno()`. Positive wait/status results and the existing first-error rule are preserved.
+- The VPN lifecycle source checker now verifies both the stop-wrapper diagnostic/restore ordering and the boot containment capture/aggregation. Parent main: `692506ef2932422a1c91ba97271d6ae89371e768`; exact-SHA VPN, Process lifecycle and firmware Actions are pending after commit. No local compile, firmware or router validation is claimed.
+
 ## 2026-12-26 — Preserve WireGuard launcher errno in PID 1 boot aggregation
 
 - `start_wireguard()` and `stop_wireguard()` return the WireGuard shell-launcher result. A fork/wait failure can be `-1` with its cause in `errno`; the PID 1 boot caller previously logged and merged the raw status, losing that cause. Both firewall-authorized startup and firewall-rejected containment now clear/capture errno immediately around the launcher call and aggregate through `rc_service_start_status_with_errno()`. Existing firewall gating and first-error behavior remain unchanged.
