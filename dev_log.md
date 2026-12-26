@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct IAPP lifecycle lock test fixture scope and owner PID
+
+- Parent main SHA: e8400cf7a84ecfac58f30343f8a584c00b481756. Exact IAPP run `51869969724` failed because the world-writable-lock fixture directly called `iappd_lifecycle_lock_acquire()` before its function definitions were sourced.
+- Moved the fixture immediately after the LAST `. "$tmp/iappd-functions.sh"` source, not an earlier short-lived subshell source used by the procfs test. Corrected held-lock owner records to write the actual process PID (`$$`).
+- No production source changed. Local tests NOT RUN; exact-head Actions on this descendant are required. The previous source-checker quote correction is in parent e8400cf.
+
 ## 2026-12-26 — Align IAPP stat source-contract quoting with the shell implementation
 
 - Parent main SHA: 74b8341225e759e3fa2d6121e0c84d139c88a73f. Review caught that `check_iappd_select_fd.py` expected a double-quoted stat format while the production shell deliberately uses single quotes around the format string.

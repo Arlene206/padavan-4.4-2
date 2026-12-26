@@ -347,23 +347,11 @@ mark_stopped() { rm -f "$STATE_DIR/daemon"; rm -rf "$PROC_ROOT/123"; }
 reset() { mark_stopped; rm -rf "$PROC_ROOT/234"; rm -f "$IAPPD_TEST_INVALID_STATE_TRIGGERED" "$IAPPD_TEST_INVALID_PID_TRIGGERED"; IAPPD_PROC_ROOT="$PROC_ROOT"; export IAPPD_PROC_ROOT; : > "$COMMAND_LOG"; : > "$DAEMON_LOG"; : > "$RULES_FILE"; MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1; }
 # start/stop/restart share one lock so concurrent RC requests cannot race
 # daemon discovery, signalling, or tagged firewall publication.
-IAPPD_LIFECYCLE_LOCK_DIR="$tmp/insecure-iappd-lock"
-export IAPPD_LIFECYCLE_LOCK_DIR
-mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create insecure lock fixture"
-chmod 777 "$IAPPD_LIFECYCLE_LOCK_DIR"
-printf '%s\n' "$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
-chmod 600 "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
-if iappd_lifecycle_lock_acquire; then fail "world-writable existing lock was accepted"; else rc=$?; fi
-status "$rc" 75
-[ -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid" ] || fail "unsafe lock owner was removed during refusal"
-rm -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
-rmdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not remove insecure lock fixture"
-
 IAPPD_LIFECYCLE_LOCK_DIR="$tmp/iappd-lifecycle.lock"
 export IAPPD_LIFECYCLE_LOCK_DIR
 mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create held lifecycle lock fixture"
 chmod 700 "$IAPPD_LIFECYCLE_LOCK_DIR"
-printf '%s\n' "$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+printf '%s\n' "$$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
 chmod 600 "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
 reset
 rc=$(capture_status run start); status "$rc" 75
@@ -773,6 +761,19 @@ rc=$(capture_status run restart); status "$rc" 54
 # to skip it before calling the test kill helper.
 sed '/^case "$1" in/,$d' "$base/iappd.sh" > "$tmp/iappd-functions.sh"
 . "$tmp/iappd-functions.sh"
+# A mode-0777 lock from a pre-fix boot must not be trusted, even when its
+# PID record looks plausible; the directory lets local users replace it.
+IAPPD_LIFECYCLE_LOCK_DIR="$tmp/insecure-iappd-lock"
+export IAPPD_LIFECYCLE_LOCK_DIR
+mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create insecure lock fixture"
+chmod 777 "$IAPPD_LIFECYCLE_LOCK_DIR"
+printf '%s\n' "$$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+chmod 600 "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+if iappd_lifecycle_lock_acquire; then fail "world-writable existing lock was accepted"; else rc=$?; fi
+status "$rc" 75
+[ -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid" ] || fail "unsafe lock owner was removed during refusal"
+rm -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+rmdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not remove insecure lock fixture"
 
 # A stale-looking owner is not reclaimed automatically: a competing
 # mkdir could replace the directory after the PID check but before unlink.
@@ -814,7 +815,7 @@ IAPPD_LIFECYCLE_LOCK_DIR="$tmp/insecure-owner-iappd-lock"
 export IAPPD_LIFECYCLE_LOCK_DIR
 mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create insecure owner fixture"
 chmod 700 "$IAPPD_LIFECYCLE_LOCK_DIR"
-printf '%s\n' "$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+printf '%s\n' "$$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
 chmod 644 "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
 if iappd_lifecycle_lock_acquire; then fail "group-readable lifecycle owner file was accepted"; else rc=$?; fi
 status "$rc" 75
