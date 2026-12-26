@@ -313,6 +313,57 @@ EOF_WG_ROUTE_RULES
 	return 0
 }
 
+# Detect WireGuard-owned packet-mark rules left behind after wg0 was deleted.
+# iptables-save is shipped by this firmware's xtables-multi package.
+wg_packet_mark_value_is_reserved()
+{
+	wg_packet_mark_rule_value=${1%%/*}
+	case "$wg_packet_mark_rule_value" in
+		0x*|0X*)
+			wg_packet_mark_rule_value=$(printf '%d' "$wg_packet_mark_rule_value") || return 2
+			;;
+		''|*[!0-9]*) return 2 ;;
+	esac
+	[ "$wg_packet_mark_rule_value" -ge "$WG_ROUTE_MARK_START" ] &&
+		[ "$wg_packet_mark_rule_value" -le "$WG_ROUTE_MARK_END" ]
+}
+
+wg_packet_mark_require_no_orphan_rules()
+{
+	wg_packet_mark_mangle_rules=$(iptables-save -t mangle 2>/dev/null) || return $?
+	while IFS= read -r wg_packet_mark_rule_line; do
+		case "$wg_packet_mark_rule_line" in
+			"-A PREROUTING -p udp -m connmark --mark "*"-j CONNMARK --restore-mark"|\
+			"-A POSTROUTING -m mark --mark "*"-p udp -j CONNMARK --save-mark")
+				wg_packet_mark_value=${wg_packet_mark_rule_line#*--mark }
+				wg_packet_mark_value=${wg_packet_mark_value%% *}
+				if wg_packet_mark_value_is_reserved "$wg_packet_mark_value"; then
+					log "WireGuard packet-mark rule remains after wg0 disappeared"
+					return 1
+				else
+					wg_packet_mark_status=$?
+					[ "$wg_packet_mark_status" -eq 1 ] || return 5
+				fi
+				;;
+		esac
+	done <<EOF_WG_MANGLE_RULES
+$wg_packet_mark_mangle_rules
+EOF_WG_MANGLE_RULES
+
+	wg_packet_mark_raw_rules=$(iptables-save -t raw 2>/dev/null) || return $?
+	while IFS= read -r wg_packet_mark_rule_line; do
+		case "$wg_packet_mark_rule_line" in
+			"-A PREROUTING ! -i $WG_IFACE -d "*"-m addrtype ! --src-type LOCAL -j DROP")
+				log "WireGuard raw source-address guard remains after wg0 disappeared"
+				return 1
+				;;
+		esac
+	done <<EOF_WG_RAW_RULES
+$wg_packet_mark_raw_rules
+EOF_WG_RAW_RULES
+	return 0
+}
+
 wg_route_table_available()
 {
 	wg_route_candidate=$1
@@ -996,6 +1047,13 @@ stop_wg()
 			interface_status=$?
 			[ "$stop_status" -ne 0 ] || stop_status=$interface_status
 			log "WireGuard interface is absent but policy-routing state is not clean (status=$interface_status)"
+		fi
+		if wg_packet_mark_require_no_orphan_rules; then
+			:
+		else
+			packet_mark_status=$?
+			[ "$stop_status" -ne 0 ] || stop_status=$packet_mark_status
+			log "WireGuard interface is absent but packet-mark state is not clean (status=$packet_mark_status)"
 		fi
 	fi
 

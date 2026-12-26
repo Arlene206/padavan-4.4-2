@@ -298,6 +298,34 @@ esac
 exit 2
 STUB
 
+cat > "$bin/iptables-save" <<'STUB'
+#!/bin/sh
+printf 'iptables-save %s\n' "$*" >> "$WG_TEST_EVENTS"
+if [ "${WG_TEST_IPTABLES_SAVE_STATUS:-0}" -ne 0 ]; then
+	exit "$WG_TEST_IPTABLES_SAVE_STATUS"
+fi
+case "$*" in
+	-t\ mangle)
+		if [ -f "$WG_TEST_CONNMARK_SAVE" ] && [ "$(cat "$WG_TEST_CONNMARK_SAVE")" -gt 0 ]; then
+			printf '%s\n' "-A POSTROUTING -m mark --mark ${WG_TEST_PACKET_MARK:-51820} -p udp -j CONNMARK --save-mark"
+		fi
+		if [ -f "$WG_TEST_CONNMARK_RESTORE" ] && [ "$(cat "$WG_TEST_CONNMARK_RESTORE")" -gt 0 ]; then
+			printf '%s\n' "-A PREROUTING -p udp -m connmark --mark ${WG_TEST_PACKET_MARK:-51820} -j CONNMARK --restore-mark"
+		fi
+		if [ -f "$WG_TEST_CONNMARK_RESTORE_GENERIC" ] && [ "$(cat "$WG_TEST_CONNMARK_RESTORE_GENERIC")" -gt 0 ]; then
+			printf '%s\n' '-A PREROUTING -p udp -j CONNMARK --restore-mark'
+		fi
+		;;
+	-t\ raw)
+		if [ -f "$WG_TEST_RAW_FILTER" ] && [ "$(cat "$WG_TEST_RAW_FILTER")" -gt 0 ]; then
+			printf '%s\n' "-A PREROUTING ! -i wg0 -d ${WG_TEST_LOCALIP:-10.7.0.2/24} -m addrtype ! --src-type LOCAL -j DROP"
+		fi
+		;;
+	*) echo "unexpected iptables-save invocation: $*" >&2; exit 90 ;;
+esac
+exit 0
+STUB
+
 cat > "$bin/logger" <<'STUB'
 #!/bin/sh
 printf 'logger %s\n' "$*" >> "$WG_TEST_EVENTS"
@@ -326,6 +354,7 @@ export WG_TEST_RAW_FILTER="$tmp/raw-filter"
 export WG_TEST_CONNMARK_SAVE="$tmp/connmark-save"
 export WG_TEST_CONNMARK_RESTORE="$tmp/connmark-restore"
 export WG_TEST_CONNMARK_RESTORE_GENERIC="$tmp/connmark-restore-generic"
+export WG_TEST_PACKET_MARK=51820
 export WG_TEST_SRC_VALID_MARK_FILE
 export WG_TEST_ROUTE_TABLE="$tmp/route-table"
 export WG_TEST_ROUTE_MARK="$tmp/route-mark"
@@ -852,6 +881,76 @@ if grep -F -e 'ip -4 rule del pref' -e 'wg set wg0 fwmark off' -e 'ip link add d
 	fail "restart modified or stacked orphaned policy state after losing wg0"
 fi
 echo "WireGuard stop rejects orphaned policy rules after external interface removal: PASS"
+
+# Policy routes may already be gone while an externally deleted wg0 still
+# leaves its UDP connmark or raw source-address guard installed.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE"
+printf '1\n' > "$WG_TEST_CONNMARK_SAVE"
+printf '1\n' > "$WG_TEST_FIREWALL"
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" restart; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "restart recreated wg0 over an orphaned connmark-save rule"
+[ "$(cat "$WG_TEST_CONNMARK_SAVE")" -eq 1 ] || fail "orphaned connmark-save rule was modified"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "restart skipped independent NAT cleanup for connmark-save orphan"
+if grep -F 'ip link add dev wg0 type wireguard' "$WG_TEST_EVENTS" >/dev/null; then
+	fail "restart created wg0 after detecting an orphaned connmark-save rule"
+fi
+echo "WireGuard stop rejects orphaned connmark-save rule without policy routes: PASS"
+
+rm -f "$WG_TEST_FIREWALL" "$WG_TEST_CONNMARK_SAVE"
+printf '1\n' > "$WG_TEST_CONNMARK_RESTORE"
+printf '1\n' > "$WG_TEST_FIREWALL"
+WG_TEST_PACKET_MARK=0xcaca
+export WG_TEST_PACKET_MARK
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" restart; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "restart recreated wg0 over an orphaned connmark-restore rule"
+[ "$(cat "$WG_TEST_CONNMARK_RESTORE")" -eq 1 ] || fail "orphaned connmark-restore rule was modified"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "restart skipped independent NAT cleanup for connmark-restore orphan"
+echo "WireGuard stop rejects orphaned hex connmark-restore rule without policy routes: PASS"
+
+rm -f "$WG_TEST_FIREWALL" "$WG_TEST_CONNMARK_RESTORE"
+printf '1\n' > "$WG_TEST_RAW_FILTER"
+printf '1\n' > "$WG_TEST_FIREWALL"
+WG_TEST_PACKET_MARK=51820
+export WG_TEST_PACKET_MARK
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" restart; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "restart recreated wg0 over an orphaned raw source-address guard"
+[ "$(cat "$WG_TEST_RAW_FILTER")" -eq 1 ] || fail "orphaned raw source-address guard was modified"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "restart skipped independent NAT cleanup for raw source-address orphan"
+echo "WireGuard stop rejects orphaned raw source-address guard without policy routes: PASS"
+
+# Unknown firewall state is not a clean stop: fail closed but still remove
+# the independent NAT rule before returning the introspection error.
+rm -f "$WG_TEST_FIREWALL" "$WG_TEST_RAW_FILTER"
+WG_TEST_IPTABLES_SAVE_STATUS=74
+export WG_TEST_IPTABLES_SAVE_STATUS
+printf '1\n' > "$WG_TEST_FIREWALL"
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" restart; then status=0; else status=$?; fi
+assert_status 74 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "restart recreated wg0 after packet-mark inspection failed"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "restart skipped independent NAT cleanup after packet-mark inspection failed"
+unset WG_TEST_IPTABLES_SAVE_STATUS
+echo "WireGuard stop fails closed when packet-mark inspection is unavailable: PASS"
+
+# Marks outside WireGuard's reserved range remain independent firewall state.
+rm -f "$WG_TEST_FIREWALL" "$WG_TEST_RAW_FILTER"
+printf '1\n' > "$WG_TEST_CONNMARK_SAVE"
+WG_TEST_PACKET_MARK=60000
+export WG_TEST_PACKET_MARK
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ "$(cat "$WG_TEST_CONNMARK_SAVE")" -eq 1 ] || fail "stop changed an unrelated connmark-save rule"
+WG_TEST_PACKET_MARK=51820
+export WG_TEST_PACKET_MARK
+rm -f "$WG_TEST_CONNMARK_SAVE"
+echo "WireGuard stop ignores connmark rules outside the reserved mark range: PASS"
 
 # Unrelated policy rules inside the candidate-priority range do not belong to
 # WireGuard unless they match its exact fwmark or suppress-rule contract.
