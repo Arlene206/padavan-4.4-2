@@ -1763,7 +1763,7 @@ assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN, 0) == EIO" in f
 assert "ftp_stop_firewall_state_status((enum process_presence)9, EACCES) == EIO" in ftp_stop_fw_test
 assert "int control_ftp_fw(void);" in HEADER
 ftp_restart = compact(body(STORAGE_SOURCE, "restart_ftpd(void)"))
-assert "if(!ftp_restart_can_continue(stop_status,final_presence))" in ftp_restart
+assert "if (!ftp_restart_can_continue(stop_status, final_presence))" in ftp_restart
 assert "stop command reported status=" in ftp_restart
 assert "start_status = run_ftp_with_enable_state(NULL, ftp_enabled);" in ftp_restart
 assert "ftp_restart_firewall_reconcile_needed(stop_status, restart_presence)" in ftp_restart
