@@ -6348,12 +6348,12 @@ jobs:
               )
           wan_stop_wrapper = body(wan, "stop_wan(void)")
           wan_stop_compact = "".join(wan_stop_wrapper.split())
-          ordered(
-              wan_stop_compact,
-              "iptv_proxy_lifecycle_lock_acquire()",
-              'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")',
-              "iptv_proxy_lifecycle_lock_release(lock_fd)",
+          wan_lock_acquire = wan_stop_compact.index("iptv_proxy_lifecycle_lock_acquire()")
+          wan_vpn_stop = wan_stop_compact.index(
+              'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")'
           )
+          wan_lock_release = wan_stop_compact.index("iptv_proxy_lifecycle_lock_release(lock_fd)")
+          assert wan_lock_acquire < wan_vpn_stop < wan_lock_release
           assert "int pause_status, eapol_stop_status, kabinet_stop_status, resume_status;" in stop_wan
           assert "return wan_teardown_abort_status(stop_status, resume_status);" in stop_wan
           assert "resume_status = notify_run_detect_internet(2);" in stop_ppp
