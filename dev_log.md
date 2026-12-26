@@ -1,3 +1,11 @@
+## 2026-12-27 01:08 CST (UTC+8) — Align LAN DHCP teardown regression with first-error preservation
+
+- Exact-head WAN DHCP callback run #51979753591 on `3b2882f902586b7e3d314625ba89025dbcfb3811` passed the USB modem and WAN interface policy regressions and compiled/ran the LAN DHCP policy tests, then failed in `scripts/check_lan_dhcp_deconfig.py:610`. Its source contract still required the old direct `return ap_dhcp_stop_status;`.
+- The production caller on that SHA retains a failed pre-stop LAN address snapshot in `conntrack_status` and returns `rc_first_service_start_status(conntrack_status, ap_dhcp_stop_status)` when AP DHCP shutdown also fails. Updated the shared callback checker to require the earlier error capture and chronological aggregation, and reject the obsolete direct return. The dedicated LAN restart checker and policy regression cover the same runtime contract.
+- Parent `main`: `a6c8f963f6e6b901e75a2ec4b845b13d6781eacf`. Fresh exact-head WAN DHCP callback and AI handoff Actions are required. No local full-checkout execution, firmware L3, or physical-router L4 result is claimed.
+
+---
+
 ## 2026-12-26 — Block LAN bridge startup when required iNIC MII module loading fails
 
 - Found a required-prerequisite gating gap in `init_bridge()`: under `USE_RT3352_MII`, `init_bridge_load_module_verified("iNIC_mii", ...)` was explicitly logged as a required module and recorded in the aggregate bridge diagnostics, but its status was not merged into `bridge_setup_status`. A module-load failure could therefore leave the later `lan_bridge_start_block_status` gate at success and allow `br0` startup despite the required MII backend being unavailable.

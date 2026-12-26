@@ -607,7 +607,9 @@ assert lan_stop.index('rc_wan_nvram_copy_value( lan_nvram_get_checked, NULL, "la
 assert stop_call < lan_stop.index("kill_services(svcs, 3, 1)")
 router_branch = lan_stop[lan_stop.index("} else {", ap_teardown):]
 assert "if (ap_dhcp_stop_status != 0)" in router_branch
-assert "return ap_dhcp_stop_status;" in router_branch
+assert "conntrack_status = lan_ip_status;" in lan_stop
+assert "return rc_first_service_start_status(conntrack_status, ap_dhcp_stop_status);" in router_branch
+assert "return ap_dhcp_stop_status;" not in router_branch
 assert router_branch.index("if (ap_dhcp_stop_status != 0)") < router_branch.index("flush_conntrack_table(lan_ip)")
 
 lan_pidfile_stop = compact(c_function_body(lan, "stop_udhcpc_lan(void)"))
