@@ -57,6 +57,7 @@
 
 static pid1_signal_state_t signal_state = { 0, 0, 0, 0, 0, 0, 0 };
 static pid1_signal_alarm_fallback_state_t alarm_fallback_state = { 0 };
+static int pid1_sigchld_reap_polling = 0;
 static int noconsole = 0;
 
 /* Synchronous faults cannot safely return to the faulting instruction. */
@@ -489,21 +490,39 @@ run_shell(int timeout, int nowait)
 	switch ((pid = fork())) {
 	case -1: {
 		int fork_error = errno ? errno : EIO;
+		int restore_status = 0;
+		int unblock_status = 0;
+		int mask_status = 0;
 
-		if (child_mask_blocked &&
-		    sigprocmask(SIG_SETMASK, &saved_mask, NULL) < 0) {
-			int mask_error = errno ? errno : EIO;
-
-			logmessage(LOGNAME,
-				   "cannot restore signal mask after recovery shell fork failure (status=%d)",
-				   mask_error);
-			if (sigprocmask(SIG_UNBLOCK, &child_mask, NULL) < 0)
+		if (child_mask_blocked) {
+			mask_status = pid1_signal_restore_child_mask_with_ops(
+				sigprocmask, &saved_mask, &child_mask,
+				&restore_status, &unblock_status);
+			if (restore_status != 0)
+				logmessage(LOGNAME,
+					   "cannot restore signal mask after recovery shell fork failure (status=%d)",
+					   restore_status);
+			if (unblock_status != 0)
 				logmessage(LOGNAME,
 					   "cannot unblock SIGCHLD after recovery shell fork failure (status=%d)",
-					   errno ? errno : EIO);
+					   unblock_status);
+			if (mask_status != 0) {
+				/*
+				 * SIGCHLD may now remain blocked indefinitely. Keep
+				 * normal-context child polling active until unblocking
+				 * succeeds instead of silently losing future wakeups.
+				 */
+				pid1_sigchld_reap_polling = 1;
+				signal_state.reap_pending = 1;
+				logmessage(LOGNAME,
+					   "PID 1 will poll children until SIGCHLD delivery is restored (status=%d)",
+					   mask_status);
+			}
 		}
 		errno = fork_error;
 		perror("fork");
+		if (mask_status != 0)
+			errno = mask_status;
 		return -1;
 	}
 	case 0:
@@ -565,17 +584,44 @@ run_shell(int timeout, int nowait)
 	default:
 		if (nowait) {
 			pid1_signal_record_console_shell(&signal_state, (sig_atomic_t)pid);
-			if (child_mask_blocked &&
-			    sigprocmask(SIG_SETMASK, &saved_mask, NULL) < 0) {
-				int mask_error = errno ? errno : EIO;
+			if (child_mask_blocked) {
+				int restore_status = 0;
+				int unblock_status = 0;
+				int mask_status = pid1_signal_restore_child_mask_with_ops(
+					sigprocmask, &saved_mask, &child_mask,
+					&restore_status, &unblock_status);
 
-				logmessage(LOGNAME,
-					   "cannot restore SIGCHLD mask after recovery shell start (status=%d)",
-					   mask_error);
-				if (sigprocmask(SIG_UNBLOCK, &child_mask, NULL) < 0)
+				if (restore_status != 0)
+					logmessage(LOGNAME,
+						   "cannot restore SIGCHLD mask after recovery shell start (status=%d)",
+						   restore_status);
+				if (unblock_status != 0)
 					logmessage(LOGNAME,
 						   "cannot unblock SIGCHLD after recovery shell start (status=%d)",
-						   errno ? errno : EIO);
+						   unblock_status);
+				if (mask_status != 0) {
+					int wait_status;
+
+					/*
+					 * Do not return an asynchronously supervised PID
+					 * while SIGCHLD may remain blocked. Wait for this
+					 * exact child, then keep polling other children until
+					 * SIGCHLD delivery can be restored.
+					 */
+					pid1_sigchld_reap_polling = 1;
+					signal_state.reap_pending = 1;
+					logmessage(LOGNAME,
+						   "recovery shell async supervision unavailable; switching to exact-child wait (status=%d)",
+						   mask_status);
+					wait_status = pid1_sync_child_wait_with(
+						pid, &init_sync_recovery_shell_wait_ops, NULL);
+					if (wait_status != 0)
+						logmessage(LOGNAME,
+							   "recovery shell exact-child wait deferred (status=%d)",
+							   errno > 0 ? errno : EIO);
+					errno = mask_status;
+					return -1;
+				}
 			}
 			return pid;
 		}
@@ -1481,6 +1527,9 @@ init_main_loop(void)
 		       !signal_state.alarm_pending &&
 		       !signal_state.reap_pending &&
 		       (!signal_state.shutdown_pending || shutdown_handled)) {
+			/* Poll and attempt recovery before any blocking or console delay. */
+			if (pid1_sigchld_reap_polling)
+				break;
 			if (pid1_signal_take_console_shell_reaped(&signal_state) &&
 			    !signal_state.shutdown_pending) {
 				unsigned int console_shell_retry_delay =
@@ -1651,9 +1700,34 @@ init_main_loop(void)
 		 * Continue a deferred WNOHANG drain here, outside signal context,
 		 * and pace persistent interruption so PID 1 cannot spin.
 		 */
-		if (signal_state.reap_pending && !signal_state.shutdown_pending) {
+		if ((signal_state.reap_pending || pid1_sigchld_reap_polling) &&
+		    !signal_state.shutdown_pending) {
 			pid1_signal_reap_available_children(&signal_state, waitpid);
-			if (signal_state.reap_pending)
+			if (pid1_sigchld_reap_polling) {
+				sigset_t child_reap_mask;
+				int mask_recovery_status;
+
+				mask_recovery_status = init_signal_set_empty(
+					&child_reap_mask, "prepare SIGCHLD delivery recovery");
+				if (mask_recovery_status == 0)
+					mask_recovery_status = init_signal_set_add(
+						&child_reap_mask, SIGCHLD,
+						"recover SIGCHLD delivery");
+				if (mask_recovery_status == 0)
+					mask_recovery_status = init_signal_mask_update(
+						SIG_UNBLOCK, &child_reap_mask, NULL,
+						"restore SIGCHLD delivery for child reaping");
+				if (mask_recovery_status == 0) {
+					pid1_sigchld_reap_polling = 0;
+					logmessage(LOGNAME,
+						   "PID 1 restored SIGCHLD delivery; normal child supervision resumed");
+				} else {
+					logmessage(LOGNAME,
+						   "PID 1 child polling remains active until SIGCHLD delivery can be restored (status=%d)",
+						   mask_recovery_status);
+				}
+			}
+			if (signal_state.reap_pending || pid1_sigchld_reap_polling)
 				sleep(1);
 		}
 

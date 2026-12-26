@@ -123,6 +123,36 @@ shell_compact = "".join(shell.split())
 assert "pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)" in shell_compact
 assert "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)" in shell_compact
 assert "waitpid(pid,NULL,WNOHANG)" not in shell_compact
+assert "pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)" in shell_compact
+assert "pid1_signal_restore_child_mask_with_ops(sigprocmask,&saved_mask,&child_mask,&restore_status,&unblock_status)" in shell_compact
+assert "pid1_sigchld_reap_polling=1;" in shell_compact
+assert "signal_state.reap_pending=1;" in shell_compact
+default_parent = shell_compact.index("default:")
+parent_mask_recovery = shell_compact.index(
+    "pid1_signal_restore_child_mask_with_ops(", default_parent
+)
+parent_sync_wait = shell_compact.index(
+    "pid1_sync_child_wait_with(pid,&init_sync_recovery_shell_wait_ops,NULL)",
+    parent_mask_recovery
+)
+parent_error_return = shell_compact.index("return-1;", parent_sync_wait)
+assert default_parent < parent_mask_recovery < parent_sync_wait < parent_error_return
+assert "if(pid1_sigchld_reap_polling)break;" in main_loop_compact
+assert main_loop_compact.index("if(pid1_sigchld_reap_polling)break;") < main_loop_compact.index("pid1_signal_take_console_shell_reaped(")
+assert "signal_state.reap_pending=1;" in shell_compact
+assert "test_pid1_child_mask_restore_falls_back_and_reports_persistent_failure" in pid1_test
+restore_child_mask = body(policy, "pid1_signal_restore_child_mask_with_ops(")
+restore_child_mask_compact = "".join(restore_child_mask.split())
+assert "pid1_signal_update_mask(update,SIG_SETMASK,saved_mask,NULL)" in restore_child_mask_compact
+assert "pid1_signal_update_mask(update,SIG_UNBLOCK,child_mask,NULL)" in restore_child_mask_compact
+assert "if(restore_status==0||unblock_status==0)return0;" in restore_child_mask_compact
+assert "returnrestore_status;" in restore_child_mask_compact
+assert "if(pid1_sigchld_reap_polling)break;" in main_loop_compact
+assert main_loop_compact.index("if(pid1_sigchld_reap_polling)break;") < main_loop_compact.index("pid1_signal_take_console_shell_reaped(")
+assert "signal_state.reap_pending||pid1_sigchld_reap_polling" in main_loop_compact
+assert "pid1_signal_reap_available_children(&signal_state,waitpid);" in main_loop_compact
+assert "init_signal_mask_update(SIG_UNBLOCK,&child_reap_mask,NULL," in main_loop_compact
+assert "pid1_sigchld_reap_polling=0;" in main_loop_compact
 sync_wait = body(sync_wait_policy, "pid1_sync_child_wait_with(")
 sync_wait_compact = "".join(sync_wait.split())
 assert "blocking_wait?0:WNOHANG" in sync_wait_compact

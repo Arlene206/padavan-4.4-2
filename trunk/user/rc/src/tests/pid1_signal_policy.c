@@ -120,6 +120,97 @@ fake_sigprocmask(int how, const sigset_t *set, sigset_t *old_set)
 	return 0;
 }
 
+static int fake_child_mask_calls;
+static int fake_child_mask_how[2];
+static int fake_child_mask_result[2];
+static int fake_child_mask_errno[2];
+
+static int
+fake_child_mask_update(int how, const sigset_t *set, sigset_t *old_set)
+{
+	int call = fake_child_mask_calls++;
+
+	(void)set;
+	if (old_set)
+		sigemptyset(old_set);
+	if (call >= 2) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	fake_child_mask_how[call] = how;
+	if (fake_child_mask_result[call] < 0) {
+		errno = fake_child_mask_errno[call];
+		return -1;
+	}
+	return 0;
+}
+
+static int
+test_pid1_child_mask_restore_falls_back_and_reports_persistent_failure(void)
+{
+	sigset_t saved_mask;
+	sigset_t child_mask;
+	int restore_status;
+	int unblock_status;
+	int status;
+
+	sigemptyset(&saved_mask);
+	sigaddset(&saved_mask, SIGUSR1);
+	sigemptyset(&child_mask);
+	sigaddset(&child_mask, SIGCHLD);
+
+	/* A normal restore is one operation and does not alter SIGCHLD alone. */
+	fake_child_mask_calls = 0;
+	fake_child_mask_result[0] = 0;
+	fake_child_mask_result[1] = 0;
+	restore_status = -1;
+	unblock_status = -1;
+	status = pid1_signal_restore_child_mask_with_ops(
+		fake_child_mask_update, &saved_mask, &child_mask,
+		&restore_status, &unblock_status);
+	if (status != 0 || restore_status != 0 || unblock_status != 0 ||
+	    fake_child_mask_calls != 1 || fake_child_mask_how[0] != SIG_SETMASK)
+		return 1;
+
+	/* If restoring the full mask fails, a successful SIGCHLD unblock suffices. */
+	fake_child_mask_calls = 0;
+	fake_child_mask_result[0] = -1;
+	fake_child_mask_errno[0] = EACCES;
+	fake_child_mask_result[1] = 0;
+	restore_status = -1;
+	unblock_status = -1;
+	status = pid1_signal_restore_child_mask_with_ops(
+		fake_child_mask_update, &saved_mask, &child_mask,
+		&restore_status, &unblock_status);
+	if (status != 0 || restore_status != EACCES || unblock_status != 0 ||
+	    fake_child_mask_calls != 2 ||
+	    fake_child_mask_how[0] != SIG_SETMASK ||
+	    fake_child_mask_how[1] != SIG_UNBLOCK)
+		return 1;
+
+	/* Two failed operations must retain the first error for the caller. */
+	fake_child_mask_calls = 0;
+	fake_child_mask_result[0] = -1;
+	fake_child_mask_errno[0] = EACCES;
+	fake_child_mask_result[1] = -1;
+	fake_child_mask_errno[1] = EBUSY;
+	restore_status = -1;
+	unblock_status = -1;
+	status = pid1_signal_restore_child_mask_with_ops(
+		fake_child_mask_update, &saved_mask, &child_mask,
+		&restore_status, &unblock_status);
+	if (status != EACCES || restore_status != EACCES ||
+	    unblock_status != EBUSY || fake_child_mask_calls != 2)
+		return 1;
+
+	return pid1_signal_restore_child_mask_with_ops(
+		       fake_child_mask_update, NULL, &child_mask,
+		       &restore_status, &unblock_status) != EINVAL ||
+	       pid1_signal_restore_child_mask_with_ops(
+		       NULL, &saved_mask, &child_mask,
+		       &restore_status, &unblock_status) != EINVAL;
+}
+
 static int
 test_pid1_signal_mask_update_reports_failures(void)
 {
@@ -1073,6 +1164,7 @@ main(void)
 	assert(test_pid1_signal_installation_reports_failures() == 0);
 	assert(test_pid1_broken_pipe_disposition_is_scoped() == 0);
 	assert(test_pid1_signal_mask_update_reports_failures() == 0);
+	assert(test_pid1_child_mask_restore_falls_back_and_reports_persistent_failure() == 0);
 	test_pid1_signal_reaper_preserves_errno();
 	test_pid1_signal_reaper_retries_unexpected_wait_errors();
 	test_pid1_signal_reaper_bounds_and_resumes();

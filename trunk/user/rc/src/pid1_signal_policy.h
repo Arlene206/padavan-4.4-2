@@ -53,6 +53,42 @@ pid1_signal_update_mask(pid1_signal_mask_fn update, int how,
 	return 0;
 }
 
+/*
+ * Restore the pre-fork signal mask first. If that fails, explicitly unblock
+ * SIGCHLD as a safe fallback. Return the original restore error only when
+ * both operations fail, and expose both statuses for precise diagnostics.
+ */
+static inline int
+pid1_signal_restore_child_mask_with_ops(
+	pid1_signal_mask_fn update, const sigset_t *saved_mask,
+	const sigset_t *child_mask, int *restore_status_out,
+	int *unblock_status_out)
+{
+	int restore_status;
+	int unblock_status = 0;
+
+	if (restore_status_out)
+		*restore_status_out = 0;
+	if (unblock_status_out)
+		*unblock_status_out = 0;
+	if (!saved_mask || !child_mask)
+		return EINVAL;
+
+	restore_status = pid1_signal_update_mask(
+		update, SIG_SETMASK, saved_mask, NULL);
+	if (restore_status != 0)
+		unblock_status = pid1_signal_update_mask(
+			update, SIG_UNBLOCK, child_mask, NULL);
+
+	if (restore_status_out)
+		*restore_status_out = restore_status;
+	if (unblock_status_out)
+		*unblock_status_out = unblock_status;
+	if (restore_status == 0 || unblock_status == 0)
+		return 0;
+	return restore_status;
+}
+
 typedef int (*pid1_signal_action_fn)(int, const struct sigaction *,
 					 struct sigaction *);
 
