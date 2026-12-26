@@ -119,7 +119,7 @@ assert proxy_set_compact.index("iptv_proxy_bridge_preflight_status()") < proxy_s
 assert "if(readiness_status!=0)" in proxy_set_compact
 assert "start_udpxy_locked(wan_ifname)" in proxy_set
 assert "start_xupnpd_locked(wan_ifname)" in proxy_set
-assert "intudpxy_start_errno;" in proxy_set_compact
+assert "intlock_fd,status,readiness_status,udpxy_start_errno;" in proxy_set_compact
 assert "errno=0;status=start_udpxy_locked(wan_ifname);udpxy_start_errno=errno;" in proxy_set_compact
 assert (
     "status=rc_service_start_status_with_errno(0,status,udpxy_start_errno);"

@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct IPTV proxy errno declaration source assertion
+
+- The earlier Firewall Startup Stability run passed the VLAN, IGMP proxy, IPTV NVRAM and ZeroConf regressions, then failed because `check_iptv_proxy_lifecycle_lock.py` looked for a standalone `int udpxy_start_errno;` declaration. The actual function correctly declares it in the combined local declaration `int lock_fd, status, readiness_status, udpxy_start_errno;`.
+- Updated the checker to validate the real declaration while retaining its existing checks for saved errno capture, status normalization, and serialized proxy starts.
+- No production behavior changed. The checker is already in the firewall workflow path filter; exact-SHA workflow validation is pending.
+
 ## 2026-12-26 — Make infosvr launcher errno visible and align its source contract
 
 - The infosvr daemon launcher already mapped a failed `eval()` to a stable errno with `rc_service_start_failure_errno()` and passed that errno into rollback. Its failure message displayed only the raw launcher status, hiding the cause. Updated the log to include the normalized/saved errno.
