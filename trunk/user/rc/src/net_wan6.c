@@ -2516,7 +2516,7 @@ int dhcp6c_main(int argc, char **argv)
 	struct wan6_dhcp_callback_snapshot callback_snapshot;
 	int ipv6_type, dns6_auto, lan6_auto;
 	int callback_fd, unlock_status, callback_status = 0, saved_errno = 0;
-	int dns_status, dns_errno, settings_status, lan_addr_status;
+	int dns_status, dns_errno, settings_status, lan_addr_status, unlock_errno;
 	unsigned long generation;
 	char *dns6_new;
 	char addr6s[INET6_ADDRSTRLEN + 5];
@@ -2556,9 +2556,12 @@ int dhcp6c_main(int argc, char **argv)
 			   "refusing callback because coherent IPv6 and DHCP settings cannot be read (status=%d)",
 			   settings_status);
 		unlock_status = dhcp6c_callback_session_unlock(callback_fd);
+		unlock_errno = unlock_status != 0 ? (errno > 0 ? errno : EIO) : 0;
 		if (unlock_status != 0)
-			return -1;
-		errno = saved_errno;
+			logmessage("DHCPv6 WAN Client",
+				   "cannot release callback session lock after settings snapshot failure (status=%d, unlock_errno=%d)",
+				   settings_status, unlock_errno);
+		errno = dhcp6c_callback_primary_errno(saved_errno, unlock_errno);
 		return -1;
 	}
 	ipv6_type = callback_snapshot.ipv6_type;
@@ -2601,11 +2604,21 @@ int dhcp6c_main(int argc, char **argv)
 	}
 
 	unlock_status = dhcp6c_callback_session_unlock(callback_fd);
-	if (unlock_status != 0)
-		return -1;
+	unlock_errno = unlock_status != 0 ? (errno > 0 ? errno : EIO) : 0;
 	if (callback_status < 0) {
-		errno = saved_errno;
+		if (unlock_status != 0)
+			logmessage("DHCPv6 WAN Client",
+				   "callback operation and session lock release failed (status=%d, callback_errno=%d, unlock_errno=%d)",
+				   callback_status, saved_errno, unlock_errno);
+		errno = dhcp6c_callback_primary_errno(saved_errno, unlock_errno);
 		return callback_status;
+	}
+	if (unlock_status != 0) {
+		logmessage("DHCPv6 WAN Client",
+			   "cannot release callback session lock after successful callback (errno=%d)",
+			   unlock_errno);
+		errno = dhcp6c_callback_primary_errno(0, unlock_errno);
+		return -1;
 	}
 	return 0;
 }

@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve DHCPv6 callback errors across unlock cleanup
+
+- `dhcp6c_main()` could replace a coherent-settings snapshot error or LAN-address/DNS publication error with a secondary callback-session unlock error. It now normalizes and logs secondary unlock errno while preserving the primary callback error through `dhcp6c_callback_primary_errno()`; unlock failure remains fatal when callback work itself succeeded.
+- Extended `scripts/check_dhcp6c_start_presence.py` to enforce both cleanup/error-ordering paths. The existing C regression `test_primary_operation_errno_survives_cleanup_failure()` covers the primary-error selector.
+- No local checker/C execution, target firmware build, TRX validation or router test was performed. Exact-head Actions are required. THIS COMMIT.
+
 ## 2026-12-26 — Normalize invalid DHCPv6 address-operation commands
 
 - ifaddrconf() returned -1 from its default command-switch branch without setting errno, leaving callers with unrelated stale error state. The invalid enum path now reports EINVAL, matching the function's other argument/operation failure contracts.

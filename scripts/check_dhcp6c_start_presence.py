@@ -429,4 +429,50 @@ final_log = stop_body.index(
 assert stop_decl < unlock_init < final_log
 assert "stop_errno, unlock_errno" in SOURCE
 
+
+
+# dhcp6c_main() must keep a failed snapshot/lease operation primary when the
+# callback session unlock also fails. Unlock failure by itself remains fatal.
+callback_body = function_body(SOURCE, "int dhcp6c_main(")
+callback_compact = "".join(callback_body.split())
+assert "intdns_status,dns_errno,settings_status,lan_addr_status,unlock_errno;" in callback_compact
+assert callback_compact.count(
+    "unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0;"
+) == 2
+
+snapshot_failure = callback_compact.index("if(settings_status!=0){")
+snapshot_capture = callback_compact.index("saved_errno=settings_status;", snapshot_failure)
+snapshot_unlock = callback_compact.index(
+    "unlock_status=dhcp6c_callback_session_unlock(callback_fd);", snapshot_capture
+)
+snapshot_unlock_errno = callback_compact.index(
+    "unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0;", snapshot_unlock
+)
+snapshot_primary = callback_compact.index(
+    "errno=dhcp6c_callback_primary_errno(saved_errno,unlock_errno);",
+    snapshot_unlock_errno,
+)
+snapshot_return = callback_compact.index("return-1;", snapshot_primary)
+assert snapshot_failure < snapshot_capture < snapshot_unlock < snapshot_unlock_errno < snapshot_primary < snapshot_return
+
+callback_unlock = callback_compact.rindex(
+    "unlock_status=dhcp6c_callback_session_unlock(callback_fd);"
+)
+callback_unlock_errno = callback_compact.index(
+    "unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0;", callback_unlock
+)
+callback_failure = callback_compact.index("if(callback_status<0){", callback_unlock_errno)
+callback_primary = callback_compact.index(
+    "errno=dhcp6c_callback_primary_errno(saved_errno,unlock_errno);",
+    callback_failure,
+)
+callback_return = callback_compact.index("returncallback_status;", callback_primary)
+callback_unlock_only = callback_compact.index(
+    "errno=dhcp6c_callback_primary_errno(0,unlock_errno);", callback_return
+)
+assert callback_unlock < callback_unlock_errno < callback_failure < callback_primary < callback_return < callback_unlock_only
+assert "callback operation and session lock release failed" in callback_body
+assert "test_primary_operation_errno_survives_cleanup_failure" in TEST
+assert "test_primary_operation_errno_survives_cleanup_failure();" in TEST
+
 print("DHCPv6 start readiness and rollback contract: PASS")
