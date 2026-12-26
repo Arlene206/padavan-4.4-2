@@ -555,7 +555,7 @@ test_running() { process_state; rc=$?; [ "$rc" -ne 1 ] && return "$rc"; log_iapp
 # owners and verify release; stale-looking locks fail closed and are never
 # automatically reclaimed because PID checks and directory removal are not atomic.
 iappd_lifecycle_lock_acquire() {
-  local lock_owner
+  local lock_owner lock_uid lock_dir_info lock_file_info
   iappd_lifecycle_lock_path=${IAPPD_LIFECYCLE_LOCK_DIR:-/var/run/ralinkiappd.lifecycle.lock}
   iappd_lifecycle_lock_owned=0
 
@@ -574,9 +574,36 @@ iappd_lifecycle_lock_acquire() {
     log_iapp "lifecycle lock path is not a private directory"
     return 75
   fi
+  if ! iapp_command_available id || ! iapp_command_available stat; then
+    log_iapp "cannot verify lifecycle lock ownership and permissions"
+    return 75
+  fi
+  lock_uid=$(id -u) || {
+    log_iapp "cannot determine lifecycle lock owner UID"
+    return 75
+  }
+  lock_dir_info=$(stat -c '%u %a' "$iappd_lifecycle_lock_path" 2>/dev/null) || {
+    log_iapp "cannot inspect lifecycle lock directory metadata"
+    return 75
+  }
+  set -- $lock_dir_info
+  if [ "$#" -ne 2 ] || [ "$1" != "$lock_uid" ] || [ "$2" != "700" ]; then
+    log_iapp "lifecycle lock directory owner or mode is unsafe; refusing operation"
+    return 75
+  fi
   if [ -L "$iappd_lifecycle_lock_path/pid" ] ||
      [ ! -f "$iappd_lifecycle_lock_path/pid" ]; then
     log_iapp "lifecycle lock owner is missing or unsafe; refusing operation"
+    return 75
+  fi
+  lock_file_info=$(stat -c '%u %h %a' "$iappd_lifecycle_lock_path/pid" 2>/dev/null) || {
+    log_iapp "cannot inspect lifecycle lock owner metadata"
+    return 75
+  }
+  set -- $lock_file_info
+  if [ "$#" -ne 3 ] || [ "$1" != "$lock_uid" ] ||
+     [ "$2" != 1 ] || [ "$3" != "600" ]; then
+    log_iapp "lifecycle lock owner file metadata is unsafe; refusing operation"
     return 75
   fi
   if ! IFS= read -r lock_owner < "$iappd_lifecycle_lock_path/pid"; then

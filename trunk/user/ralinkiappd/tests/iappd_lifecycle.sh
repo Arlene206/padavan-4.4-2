@@ -347,10 +347,24 @@ mark_stopped() { rm -f "$STATE_DIR/daemon"; rm -rf "$PROC_ROOT/123"; }
 reset() { mark_stopped; rm -rf "$PROC_ROOT/234"; rm -f "$IAPPD_TEST_INVALID_STATE_TRIGGERED" "$IAPPD_TEST_INVALID_PID_TRIGGERED"; IAPPD_PROC_ROOT="$PROC_ROOT"; export IAPPD_PROC_ROOT; : > "$COMMAND_LOG"; : > "$DAEMON_LOG"; : > "$RULES_FILE"; MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1; }
 # start/stop/restart share one lock so concurrent RC requests cannot race
 # daemon discovery, signalling, or tagged firewall publication.
+IAPPD_LIFECYCLE_LOCK_DIR="$tmp/insecure-iappd-lock"
+export IAPPD_LIFECYCLE_LOCK_DIR
+mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create insecure lock fixture"
+chmod 777 "$IAPPD_LIFECYCLE_LOCK_DIR"
+printf '%s\n' "$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+chmod 600 "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+if iappd_lifecycle_lock_acquire; then fail "world-writable existing lock was accepted"; else rc=$?; fi
+status "$rc" 75
+[ -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid" ] || fail "unsafe lock owner was removed during refusal"
+rm -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+rmdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not remove insecure lock fixture"
+
 IAPPD_LIFECYCLE_LOCK_DIR="$tmp/iappd-lifecycle.lock"
 export IAPPD_LIFECYCLE_LOCK_DIR
 mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create held lifecycle lock fixture"
-printf '%s\n' "$$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+chmod 700 "$IAPPD_LIFECYCLE_LOCK_DIR"
+printf '%s\n' "$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+chmod 600 "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
 reset
 rc=$(capture_status run start); status "$rc" 75
 [ ! -s "$DAEMON_LOG" ] || fail "start launched IAPP while another lifecycle transaction held the lock"
@@ -765,7 +779,9 @@ sed '/^case "$1" in/,$d' "$base/iappd.sh" > "$tmp/iappd-functions.sh"
 IAPPD_LIFECYCLE_LOCK_DIR="$tmp/stale-iappd-lock"
 export IAPPD_LIFECYCLE_LOCK_DIR
 mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create stale lock fixture"
+chmod 700 "$IAPPD_LIFECYCLE_LOCK_DIR"
 printf '%s\n' 2147483647 > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+chmod 600 "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
 if iappd_lifecycle_lock_acquire; then
   fail "stale-looking lifecycle lock was automatically reclaimed"
 else
@@ -779,7 +795,9 @@ rmdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not remove stale lock fixture"
 
 # An ambiguous owner record must fail closed and remain available for diagnosis.
 mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create malformed lock fixture"
+chmod 700 "$IAPPD_LIFECYCLE_LOCK_DIR"
 printf '%s\n' not-a-pid > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+chmod 600 "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
 if iappd_lifecycle_lock_acquire; then
   fail "malformed lifecycle lock owner was reclaimed"
 else
@@ -790,6 +808,24 @@ status "$rc" 75
   fail "malformed lifecycle lock was modified during refusal"
 rm -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
 rmdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not remove malformed lock fixture"
+
+# Existing PID owner records must be private, single-linked files.
+IAPPD_LIFECYCLE_LOCK_DIR="$tmp/insecure-owner-iappd-lock"
+export IAPPD_LIFECYCLE_LOCK_DIR
+mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create insecure owner fixture"
+chmod 700 "$IAPPD_LIFECYCLE_LOCK_DIR"
+printf '%s\n' "$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+chmod 644 "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+if iappd_lifecycle_lock_acquire; then fail "group-readable lifecycle owner file was accepted"; else rc=$?; fi
+status "$rc" 75
+chmod 600 "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+ln "$IAPPD_LIFECYCLE_LOCK_DIR/pid" "$IAPPD_LIFECYCLE_LOCK_DIR/pid-link"
+if iappd_lifecycle_lock_acquire; then fail "hard-linked lifecycle owner file was accepted"; else rc=$?; fi
+status "$rc" 75
+[ -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid-link" ] || fail "hard-linked owner fixture disappeared"
+rm -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid" "$IAPPD_LIFECYCLE_LOCK_DIR/pid-link"
+rmdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not remove insecure owner fixture"
+
 
 reset; mark_running
 iapp_process_ids="123:19"

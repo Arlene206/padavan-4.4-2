@@ -1,3 +1,10 @@
+## 2026-12-26 — Reject insecure metadata on existing Ralink IAPP lifecycle locks
+
+- Parent main SHA: 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b. Exact IAPP workflow 51869591822 passed its lifecycle test, Python checker, host sanitizer policy test and optional XY-C1 MIPS compile.
+- Confirmed upgrade gap: the prior umask fix secures only newly-created lock directories. A pre-fix mode-0777 lock can survive firmware upgrade; old acquisition validated only symlink/type and PID text. Group-readable or hard-linked PID files were also accepted.
+- Existing-lock acquisition now requires directory owner/current UID + exact mode 0700, and the regular PID file to be same-owner, single-linked and exact mode 0600. Missing stat/id tools, malformed metadata and mismatches fail closed.
+- Expanded iappd_lifecycle.sh with world-writable directory, group-readable PID and hard-linked PID cases; updated check_iappd_select_fd.py to require metadata gates and regressions. Existing workflow already path-filters all changed paths.
+- Local tests NOT RUN in this remote-only session; exact-head Actions required. No L3/L4 claim.
 ## 2026-12-26 — Keep the Ralink IAPP lifecycle lock private under PID 1 umask
 
 - Parent main SHA: f06c8e35e9f804a48fe1576c270f868ff0fe15c6. init_main_loop() sets process umask to 0000, and services.c invokes /usr/bin/iappd.sh restart synchronously from PID 1.

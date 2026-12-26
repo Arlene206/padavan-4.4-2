@@ -84,9 +84,17 @@ def main() -> None:
             "policy must reject descriptors at and above FD_SETSIZE")
     require("umask 077" in iappd_script and "iappd_lifecycle_lock_path" in iappd_script,
             "IAPP lifecycle lock directory must be created under a private umask")
+    require('stat -c "%u %a" "$iappd_lifecycle_lock_path"' in iappd_script and
+            'stat -c "%u %h %a" "$iappd_lifecycle_lock_path/pid"' in iappd_script and
+            '[ "$2" != "700" ]' in iappd_script and
+            '[ "$3" != "600" ]' in iappd_script,
+            "existing IAPP lifecycle locks must have trusted owner and exact private modes")
     require("zero-umask-iappd-lock" in iappd_lifecycle_test and
             "umask 0000" in iappd_lifecycle_test and
-            '"700"' in iappd_lifecycle_test,
+            '"700"' in iappd_lifecycle_test and
+            '"insecure-iappd-lock"' in iappd_lifecycle_test and
+            '"insecure-owner-iappd-lock"' in iappd_lifecycle_test and
+            '"pid-link"' in iappd_lifecycle_test,
             "IAPP lifecycle regression must enforce a private lock under PID 1 umask")
 
     body = extract_function(source, "IAPP_RcvHandler")

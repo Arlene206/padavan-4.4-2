@@ -5,16 +5,25 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository Arlene206/padavan-4.4-2; development branch main only. Current main: f06c8e35e9f804a48fe1576c270f868ff0fe15c6; latest production slice: 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2.
-- Exact push Actions for production SHA 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2: 13 workflows PASS, including AliDDNS signed API transport regression 51869151971 (CA zero-umask runtime regression and updated Python contract both PASS), AI handoff 51869151982, HTTPD 51869151942, and Process lifecycle inventory 51869151988. Process inventory fail-closed 51869151992 and XY-C1 firmware 51869151967 were still IN_PROGRESS at the last poll; no L3 claim yet.
-- Documentation-only main commit f06c8e35e9f804a48fe1576c270f868ff0fe15c6 repaired the handoff file single-copy structure. Its AI handoff documentation workflow 51869224379 PASSed.
-- Previous OpenVPN contract-validation SHA 5fb74001d23ea6c5e1dd101a6d5e6c348afa6dd7 had all 11 exact push runs PASS.
-- Protected archival branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- Legacy PR #1 is CLOSED but UNMERGED (ba48e22609e0c81ad757b06756fe91d05f39cbf6). Its CA bootstrap and stdin-fed HMAC-SHA1 core are already represented in current main; do not duplicate-port.
-- Fixed boot-time CA trust-store directory creation under PID 1 umask(0000) in source SHA 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2: copyscripts.sh scopes umask 022 to mkdir; the zero-mask runtime regression passed in AliDDNS run 51869151971.
-- New confirmed defect under repair: the Ralink IAPP daemon lifecycle lock uses bare mkdir from an iappd.sh command launched by PID 1, also inheriting umask(0000). This creates the supposedly private /var/run/ralinkiappd.lifecycle.lock as 0777, allowing local users to alter lock directory entries and undermine transaction exclusion. The active slice sets umask 077 in a subshell and tests 0700 directory / 0600 owner file under zero caller umask.
-- Firmware L3 for the active source tree is NOT VERIFIED. Physical-router L4 remains NOT VERIFIED.
+- Repository Arlene206/padavan-4.4-2; main only. Current main parent for this lock-metadata follow-up: 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b.
+- Source SHA 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b: IAPP lifecycle workflow 51869591822 PASS (lifecycle shell regression, Python source contract, GNU89/ASan/UBSan event-log test and optional XY-C1 MIPS branch compile all PASS); AI docs 51869591875, Process lifecycle inventory 51869591779, HTTPD 51869591850, and all eight MiniUPnP/802.1x workflows observed PASS.
+- Process inventory fail-closed 51869591851 was still IN_PROGRESS and XY-C1 firmware validation 51869591799 was still IN_PROGRESS, Build XY-C1 underway, TRX/upload pending at last poll. No L3 claim.
+- Earlier production-source SHA 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2: AliDDNS CA bootstrap 51869151971 and Process inventory fail-closed 51869151992 PASS; XY-C1 firmware 51869151967 still IN_PROGRESS at last poll.
+- Earlier CA fix on 51fd makes fresh CA directories mode 0755 under PID1 umask 0000; its exact AliDDNS run includes the zero-umask regression.
+- IAPP lock creation fix on 9b52 scopes umask 077 around mkdir, producing 0700 lock directory and 0600 pid file. Exact IAPP run 51869591822 PASS.
+- Follow-up found pre-existing lock directories were trusted based only on symlink/type/PID checks. A legacy mode-0777 directory or group/world-accessible/hard-linked PID file could undermine lock exclusion. Active fix validates directory UID/mode 0700 and PID file UID/single-link/mode 0600 before trusting the PID.
+- Protected backup remains backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not touch. Physical-router L4 remains NOT VERIFIED.
 ## Completed implementation in this session
+
+### Ralink IAPP newly-created lifecycle lock private permissions — 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b
+
+- PID1 invokes iappd.sh restart with umask 0000. The lock directory is now created in a subshell with umask 077, so the directory and owner file are 0700/0600 respectively.
+- Exact IAPP workflow 51869591822 PASSed: lifecycle regression, source contract, GNU89/ASan/UBSan event-log test, host optional-branch compile and MIPS optional-branch compile.
+
+### Validate metadata of pre-existing IAPP lifecycle locks — in flight
+
+- The new umask fix secures only newly-created locks. A pre-fix mode-0777 lock directory can survive firmware upgrade; existing-lock acquisition previously trusted any directory and regular PID file after only symlink/type checks.
+- Active follow-up requires existing directory owner/current UID and exact mode 0700, and owner file owner/current UID, nlink 1 and exact mode 0600. Regressions cover world-writable directory, group-readable owner file and hard-linked owner file, while normal stale/malformed fixtures retain safe metadata.
 
 ### CA trust-store directory creation under PID 1 umask — 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2
 
@@ -92,11 +101,11 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-Current source task is the Ralink IAPP lifecycle lock directory permission fix, based on current main parent f06c8e35e9f804a48fe1576c270f868ff0fe15c6.
+Current source task: validate metadata of existing Ralink IAPP lifecycle locks, based on main parent 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b.
 
-- PID 1 sets umask 0000 and invokes iappd.sh restart through system(). The IAPP lock helper must create its directory under umask 077; otherwise the lock is world-writable despite a 0600 pid file.
-- Regression is added to trunk/user/ralinkiappd/tests/iappd_lifecycle.sh; the source contract is updated in scripts/check_iappd_select_fd.py. Existing .github/workflows/iappd-lifecycle.yml already watches all changed files and runs both test and checker.
-- The prior CA zero-umask source slice is green on exact AliDDNS run 51869151971. Process fail-closed run 51869151992 and XY-C1 build 51869151967 for source SHA 51fd4dc... were in progress at last poll.
+- The previous fix controls only newly-created locks. A mode-0777 lock directory created by pre-fix firmware under PID1 umask 0000 can survive an upgrade and pass prior checks; local users may unlink/replace its PID record.
+- The follow-up requires owner/current UID and exact mode 0700 on the directory, plus owner/current UID, nlink 1 and exact mode 0600 on the PID file. Missing stat/id tools or unsafe metadata fails closed.
+- Runtime tests cover the old world-writable directory, group-readable PID file and hard-linked PID file. The IAPP workflow already watches source/test/checker files. Local tests NOT RUN in this remote-only session; exact-head Actions are required.
 
 ## Exact-SHA verification
 
@@ -177,10 +186,10 @@ Current source task is the Ralink IAPP lifecycle lock directory permission fix, 
 
 ## Exact first action for the next GPT
 
-1. Verify exact push Actions for the newest main SHA; require Ralink IAPP daemon firewall lifecycle (iappd-lifecycle.yml) to compile/run its zero-umask lock test and pass the Python source checker. Inspect logs if any job fails.
-2. Poll prior source SHA 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2 runs 51869151992 (process fail-closed) and 51869151967 (XY-C1 build/TRX/upload). AliDDNS run 51869151971 already PASSed, including the new CA regression; docs-only descendant AI handoff check 51869224379 PASSed.
-3. Continue the P1 queue from REFACTOR_ROADMAP.md only after completing this exact-SHA checkpoint. Use complete-tree atomic commits and compare-and-swap main; never touch the protected backup branch.
-4. L3 requires Build + TRX verification + artifact upload on one exact production SHA; physical-router L4 remains NOT VERIFIED.
+1. Verify exact push Actions for the newest main SHA; require Ralink IAPP daemon firewall lifecycle to pass every shell regression and the Python checker. Inspect logs if any fail.
+2. Poll process inventory fail-closed 51869591851 and XY-C1 firmware 51869591799 on production SHA 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b. IAPP workflow 51869591822 already PASSed.
+3. Poll earlier XY-C1 build 51869151967 on production SHA 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2; Process inventory fail-closed 51869151992 and AliDDNS CA bootstrap 51869151971 PASSed.
+4. Continue the P1 service lifecycle / RC queue after exact-SHA checks. L3 requires Build + TRX + artifact upload PASS on one exact production SHA; physical-router L4 remains NOT VERIFIED.
 ## Mandatory handoff checkpoint
 
 At every future handoff, inspect the live repository state and compare it with this file. The checkpoint is mandatory; a document edit is conditional. If the next action and all checkpoint facts remain accurate, do not create a documentation-only commit.
