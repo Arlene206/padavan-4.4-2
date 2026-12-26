@@ -1,3 +1,9 @@
+## 2026-12-26 — Repair stale SSH readiness timeout source contract
+
+- Exact-SHA run `52003102978` ("PID 1 notification queue stability regression") failed in its production-source contract step, after all seven compiled C policy regressions passed. The traceback identified an obsolete checker expectation for `errno = ETIMEDOUT;`.
+- `start_sshd_with_mode()` now correctly calls `rc_service_lifecycle_restore_errno(ETIMEDOUT)` before invoking `sshd_start_failure_recover()`; that helper snapshots/restores the failure cause around rollback and logging. The production behavior was already correct; only the workflow assertion had drifted.
+- Updated the workflow to assert the shared errno-restoration contract instead of the removed direct assignment. Revalidation is required on the next exact SHA; no source code change or local workflow execution is claimed.
+
 ## 2026-12-26 — Preserve errno from deferred HDD tuning system call
 
 - The `RCN_RESTART_HDDTUNE` handler uses `system("/sbin/hddtune.sh")` and merges the result into the notification action. A shell launch/wait failure returns `-1`; the old code logged that as a wait status, discarding the immediately available errno.
