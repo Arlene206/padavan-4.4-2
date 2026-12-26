@@ -550,3 +550,12 @@ assert (
     < partial_address < partial_address_capture < partial_address_log
     < primary_failure_errno_restore
 )
+
+
+# A successful interface-presence probe must not leave stale errno attached to
+# the subsequent tunnel-delete operation.
+stop_delete = stop_sit_compact.index(
+    'errno=0;returneval("ip","tunnel","del",IFNAME_SIT);'
+)
+stop_absent = stop_sit_compact.index("if(!interface_present)return0;")
+assert stop_absent < stop_delete

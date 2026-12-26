@@ -1803,6 +1803,7 @@ int stop_sit_tunnel(void)
 	}
 	if (!interface_present)
 		return 0;
+	errno = 0;
 	return eval("ip", "tunnel", "del", IFNAME_SIT);
 }
 

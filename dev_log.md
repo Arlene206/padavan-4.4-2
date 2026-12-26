@@ -1,3 +1,9 @@
+## 2026-12-26 — Clear stale errno before SIT tunnel deletion
+
+- stop_sit_tunnel() already cleared errno before probing interface presence, but its subsequent ip-tunnel deletion reused whatever errno the successful probe left behind. The deletion now clears errno independently before eval(), so a negative delete result cannot be misreported with stale probe errno.
+- Extended check_wan6_sit_identity_rollback.py to require the clear immediately before the delete after the confirmed-absent fast path.
+- No local checker/C tests, firmware build or physical-router test was run; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Preserve errno in partial SIT tunnel cleanup
 
 - The SIT startup rollback now clears errno before each independent partial-tunnel link-down, IPv6-route clear and IPv6-address clear operation, captures each operation's positive status or negative-operation errno/EIO before logging, and continues all later cleanup.
