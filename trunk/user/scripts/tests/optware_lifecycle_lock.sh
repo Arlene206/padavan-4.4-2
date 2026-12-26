@@ -29,12 +29,12 @@ lock_file="$tmpdir/optware-lifecycle.lock"
 # A complete mount inventory must distinguish /opt mounted/absent from
 # unreadable, empty, malformed, or duplicate entries.
 mounts_file="$tmpdir/mounts"
-printf '%s\\n' "rootfs / rootfs rw 0 0" "/dev/sda1 /opt ext4 rw,relatime 0 0" > "$mounts_file"
+printf '%s\n' "rootfs / rootfs rw 0 0" "/dev/sda1 /opt ext4 rw,relatime 0 0" > "$mounts_file"
 [ "$(optware_lifecycle_mount_state /opt "$mounts_file")" = mounted ] || {
 	echo "Optware mount-state helper missed a mounted /opt entry" >&2
 	exit 1
 }
-printf '%s\\n' "rootfs / rootfs rw 0 0" > "$mounts_file"
+printf '%s\n' "rootfs / rootfs rw 0 0" > "$mounts_file"
 [ "$(optware_lifecycle_mount_state /opt "$mounts_file")" = absent ] || {
 	echo "Optware mount-state helper did not report a complete absent inventory" >&2
 	exit 1
@@ -45,10 +45,10 @@ for invalid_mounts in empty malformed duplicate; do
 		: > "$mounts_file"
 		;;
 		malformed)
-			printf '%s\\n' "malformed /opt" > "$mounts_file"
+			printf '%s\n' "malformed /opt" > "$mounts_file"
 			;;
 		duplicate)
-			printf '%s\\n' "rootfs / rootfs rw 0 0" "/dev/sda1 /opt ext4 rw 0 0" "/dev/sda2 /opt ext4 rw 0 0" > "$mounts_file"
+			printf '%s\n' "rootfs / rootfs rw 0 0" "/dev/sda1 /opt ext4 rw 0 0" "/dev/sda2 /opt ext4 rw 0 0" > "$mounts_file"
 			;;
 	esac
 	if optware_lifecycle_mount_state /opt "$mounts_file" >/dev/null; then

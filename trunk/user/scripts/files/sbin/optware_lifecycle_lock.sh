@@ -230,7 +230,7 @@ optware_lifecycle_mount_state()
 
 	case $_mount_state_result in
 	mounted|absent)
-		printf '%s\\n' "$_mount_state_result"
+		printf '%s\n' "$_mount_state_result"
 		return 0
 		;;
 	*)
