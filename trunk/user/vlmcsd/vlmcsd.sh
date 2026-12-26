@@ -12,11 +12,64 @@ fi
 vlmcsd_start_rollback()
 {
 	vlmcsd_rollback_primary_status="$1"
+	vlmcsd_rollback_cleanup_status=0
+	vlmcsd_rollback_unknown=0
+	vlmcsd_rollback_state=2
+
+	# The daemonizing child can appear just after the first stop scan.
 	if func_stop; then
-		logger -st "vlmcsd" "KMS Activation server startup rollback confirmed daemon absence."
+		:
 	else
 		vlmcsd_rollback_status=$?
-		logger -st "vlmcsd" "KMS Activation server startup rollback incomplete (status=$vlmcsd_rollback_status)."
+		vlmcsd_rollback_cleanup_status=$vlmcsd_rollback_status
+		[ "$vlmcsd_rollback_status" -eq 2 ] && vlmcsd_rollback_unknown=1
+	fi
+
+	vlmcsd_rollback_attempt=0
+	while [ "$vlmcsd_rollback_attempt" -lt 3 ]; do
+		if sleep 1; then :; else
+			vlmcsd_rollback_wait_status=$?
+			[ "$vlmcsd_rollback_cleanup_status" -ne 0 ] || vlmcsd_rollback_cleanup_status=$vlmcsd_rollback_wait_status
+			vlmcsd_rollback_unknown=1
+			vlmcsd_rollback_state=2
+			break
+		fi
+		if pl_process_state vlmcsd; then vlmcsd_rollback_probe=0; else vlmcsd_rollback_probe=$?; fi
+		case "$vlmcsd_rollback_probe" in
+			1) vlmcsd_rollback_state=1 ;;
+			0)
+				vlmcsd_rollback_state=0
+				# A late child is stopped by the existing identity-safe helper.
+				if func_stop; then :; else
+					vlmcsd_rollback_status=$?
+					[ "$vlmcsd_rollback_cleanup_status" -ne 0 ] || vlmcsd_rollback_cleanup_status=$vlmcsd_rollback_status
+					[ "$vlmcsd_rollback_status" -eq 2 ] && vlmcsd_rollback_unknown=1
+				fi
+				if pl_process_state vlmcsd; then vlmcsd_rollback_after_stop=0; else vlmcsd_rollback_after_stop=$?; fi
+				case "$vlmcsd_rollback_after_stop" in
+					1) vlmcsd_rollback_state=1 ;;
+					0) vlmcsd_rollback_state=0 ;;
+					*)
+						vlmcsd_rollback_state=2
+						vlmcsd_rollback_unknown=1
+						[ "$vlmcsd_rollback_cleanup_status" -ne 0 ] || vlmcsd_rollback_cleanup_status=$vlmcsd_rollback_after_stop
+						;;
+				esac
+				;;
+			*)
+				vlmcsd_rollback_state=2
+				vlmcsd_rollback_unknown=1
+				[ "$vlmcsd_rollback_cleanup_status" -ne 0 ] || vlmcsd_rollback_cleanup_status=$vlmcsd_rollback_probe
+				;;
+		esac
+		vlmcsd_rollback_attempt=$((vlmcsd_rollback_attempt + 1))
+	done
+
+	# UNKNOWN in any grace probe invalidates the complete absence proof.
+	if [ "$vlmcsd_rollback_unknown" -eq 0 ] && [ "$vlmcsd_rollback_state" -eq 1 ]; then
+		logger -st "vlmcsd" "KMS Activation server startup rollback confirmed absence after grace window."
+	else
+		logger -st "vlmcsd" "KMS Activation server startup rollback incomplete (status=$vlmcsd_rollback_cleanup_status state=$vlmcsd_rollback_state unknown=$vlmcsd_rollback_unknown)."
 	fi
 	return "$vlmcsd_rollback_primary_status"
 }
@@ -50,6 +103,7 @@ func_start(){
 	else
 		launch_status=$?
 		logger -st "vlmcsd" "KMS Activation server launch failed (status=$launch_status)."
+		vlmcsd_start_rollback "$launch_status"
 		return "$launch_status"
 	fi
 }

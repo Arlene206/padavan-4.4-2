@@ -403,6 +403,7 @@ on:
       - "trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh"
       - "trunk/user/ttyd/ttyd.sh"
       - "trunk/user/vlmcsd/vlmcsd.sh"
+      - "trunk/user/vlmcsd/tests/vlmcsd_start_rollback.sh"
       - "trunk/user/transmission/tests/stop_pid_snapshot.sh"
       - "trunk/user/transmission/tests/reload_status.sh"
       - "trunk/user/transmission/tests/tls_verification.sh"
@@ -818,6 +819,7 @@ on:
       - "trunk/user/aria2/tests/aria2_nvram_read_fail_closed.sh"
       - "trunk/user/ttyd/ttyd.sh"
       - "trunk/user/vlmcsd/vlmcsd.sh"
+      - "trunk/user/vlmcsd/tests/vlmcsd_start_rollback.sh"
       - "trunk/user/transmission/tests/stop_pid_snapshot.sh"
       - "trunk/user/transmission/tests/reload_status.sh"
       - "trunk/user/transmission/tests/tls_verification.sh"
@@ -2167,6 +2169,11 @@ jobs:
           sh trunk/user/ttyd/tests/ttyd_lifecycle.sh
       - name: Check SCUT, vlmcsd, iperf3, mentohust, ttyd, OpenSSH and Dropbear lifecycle status propagation
         run: python3 scripts/check_optional_app_start_status.py
+      - name: Exercise vlmcsd detached-start rollback grace regression
+        run: |
+          sh -n trunk/user/vlmcsd/vlmcsd.sh
+          sh -n trunk/user/vlmcsd/tests/vlmcsd_start_rollback.sh
+          sh trunk/user/vlmcsd/tests/vlmcsd_start_rollback.sh
       - name: Exercise Dropbear executable-identity lifecycle regression
         run: |
           sh -n trunk/user/dropbear/sshd.sh
