@@ -2145,7 +2145,7 @@ assert "firewall_core_restore_transaction.cleanup_failed" in firewall_rebuild
 assert "partial cleanup paths retained" in firewall_rebuild
 print("Firewall recovery and partial-cleanup path diagnostics: PASS")
 
-hook_remove = compact(body(FIREWALL_HOOK_SOURCE, "static int\\nfirewall_hook_file_remove_with("))
+hook_remove = compact(body(FIREWALL_HOOK_SOURCE, "firewall_hook_file_remove_with(char *staged_path,"))
 assert "unlink_fn(staged_path)" in hook_remove
 assert "rc_io_retry_on_eintr(saved_errno, &interruptions)" in hook_remove
 assert "errno == ENOENT" in hook_remove
