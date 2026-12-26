@@ -1763,7 +1763,18 @@ assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN, 0) == EIO" in f
 assert "ftp_stop_firewall_state_status((enum process_presence)9, EACCES) == EIO" in ftp_stop_fw_test
 assert "int control_ftp_fw(void);" in HEADER
 ftp_restart = compact(body(STORAGE_SOURCE, "restart_ftpd(void)"))
-assert "firewall_status = control_ftp_fw();" in ftp_restart
+assert "if(!ftp_restart_can_continue(stop_status,final_presence))" in ftp_restart
+assert "stop command reported status=" in ftp_restart
+assert "start_status = run_ftp_with_enable_state(NULL, ftp_enabled);" in ftp_restart
+assert "ftp_restart_firewall_reconcile_needed(stop_status, restart_presence)" in ftp_restart
+assert "firewall_status = restart_firewall();" in ftp_restart
+assert "control_ftp_fw()" not in ftp_restart
+stop_call = ftp_restart.index("stop_status = stop_ftp_locked(&final_presence);")
+stop_gate = ftp_restart.index("ftp_restart_can_continue(stop_status, final_presence)", stop_call)
+start_call = ftp_restart.index("start_status = run_ftp_with_enable_state(NULL, ftp_enabled);", stop_gate)
+final_probe = ftp_restart.index("restart_presence = is_ftp_run();", start_call)
+firewall_refresh = ftp_restart.index("firewall_status = restart_firewall();", final_probe)
+assert stop_call < stop_gate < start_call < final_probe < firewall_refresh
 assert "rc_first_service_start_status(start_status, firewall_status)" in ftp_restart
 for signature in ("restart_torrent(void)", "restart_aria(void)", "stop_stor_apps(void)", "start_stor_apps(void)"):
     service_body = compact(body(STORAGE_SOURCE, signature))
