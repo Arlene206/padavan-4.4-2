@@ -1,4 +1,4 @@
-# Session handoff — 2026-12-25
+# Session handoff — 2026-12-26
 
 ## Cross-session execution mandate
 
@@ -6,64 +6,59 @@ Continue as the same autonomous developer across conversations. Recover live rep
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. All development belongs on `main`.
-- Product-source commit for the current XUPnPD/UDPXY listener-conflict fix: `8f88084bcece71129047ddd78a4d9437ea569e1d`. It adds server-side duplicate enabled-port rejection in `start_xupnpd_locked()` and GNU89 policy coverage. Checker-only follow-up `82f8df3b825818e19e399805552c369c1a610cef` fixes a double-escaped source-branch delimiter. Earlier baseline `239177c88e1f1b97d0fa791c47a09a8e40ce5284` preserves fork failure as primary over SIGCHLD-mask recovery errors; the detached-worker regression race was fixed in test-only commit `7964d674e5fa0de5c2555e329364a203cc368d84`. Fetch live `main` before every write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, delete, rename, recreate, push, or develop from it.
-- Legacy PR #1 is closed and unmerged. Its CA trust-store bootstrap change is already present on main, with checked CA bundle preparation, regression test `copyscripts_ca_status.sh`, and workflow integration. Do not duplicate-port it.
-- No local checkout, local clean-tree state or local build is claimed. This session uses GitHub Git Database objects and non-forced compare-and-swap ref updates.
-- Preserve Linux 4.4 / MIPS / uClibc firmware and BusyBox ash compatibility; avoid newer libc and shell assumptions.
+- Repository: `Arlene206/padavan-4.4-2`; authorized development branch: `main`.
+- Current main SHA: `5c7df88ed9edf6993fcb71202ef11fa17fbb69e6`. Latest product-source baseline: `c05aa2326aaaba408bf0c5d3dcd43e838874b406`. The commit after that (`5c7df88`) changes only the PID 1 workflow's source-contract assertion to match the new helper.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, delete, rename, recreate, push to, or develop from it.
+- Legacy PR #1 is closed and unmerged. Its CA trust-store bootstrap work is already present on main; do not duplicate it.
+- No local checkout, local clean-tree state, local compile/build or physical-router test is claimed. This session used GitHub Git Database objects and compare-and-swap updates.
+- Preserve Linux 4.4 / MIPS / uClibc and BusyBox ash compatibility. No newer libc or shell assumptions.
 
 ## Active task
 
-### Server-side XUPnPD / UDPXY HTTP port-collision rejection
+### Detached update-worker rollback diagnostics — source fix committed
 
-- The IPTV web UI (trunk/user/www/n56u_ribbon_fixed/Advanced_IPTV_Content.asp, validForm()) rejects equal xupnpd_enable_x and udpxy_enable_x values whenever both are enabled. Both values configure HTTP listeners, so this is a real listener-conflict constraint rather than only a presentation rule.
-- start_xupnpd_locked() in trunk/user/rc/src/net.c already validates XUPnPD's own xport, but while generating cfg.udpxy_url it only range-checked the UDPXY port. NVRAM changed outside the UI could bypass the UI rule and configure two HTTP listeners on the same port.
-- The current source slice adds iptv_proxy_enabled_ports_distinct_status(), accepting equal values only when both are in the historical disabled range (0..1023), rejecting duplicate active ports with EADDRINUSE, and preserving ERANGE for invalid ports. XUPnPD applies the check before writing the staged Lua URL; failure follows existing config-preparation cleanup and prevents daemon launch.
-- Added GNU89 policy regressions for duplicate active ports, distinct active ports, disabled/active pairs, legacy disabled values and invalid ranges. scripts/check_xupnpd_startup.py now checks the source guard ordering and required test coverage.
-- This source slice is committed atomically with the policy, tests, checker, log and handoff. Fetch exact live main and inspect its process-lifecycle-regression push run; no local compile or router test is claimed.
+- Confirmed gap: `trunk/user/rc/src/rc.c::start_detached_script()` already called `rc_detached_exec_start_report_cleanup()` and reported the primary launch error separately from incomplete rollback/SIGCHLD recovery. Four Shadowsocks update workers in `trunk/user/rc/src/services.c` instead called the wrapper `rc_detached_exec_start(argv, NULL)`, which discarded the secondary `cleanup_status_out`.
+- Product commit `c05aa2326aaaba408bf0c5d3dcd43e838874b406` adds the APP_SHADOWSOCKS-only helper `start_detached_ss_worker()`. It captures both launch and cleanup status, preserves primary-error precedence, logs cleanup/SIGCHLD recovery failure separately, and preserves errno across logging. `update_chnroute()`, `update_gfwlist()`, `update_dlink()` and `reset_dlink()` now use this helper.
+- The same commit adds `check_shadowsocks_detached_worker_rollback_diagnostics()` to `scripts/check_optional_app_start_status.py`; the checker validates the cleanup-status call, first-error selection, diagnostics, errno restoration and all four caller routes. The existing process-lifecycle regression runs this checker.
+- Production-source scan of all non-test C files under `trunk/user/rc/src` found the detached-exec header/use only in `rc.c` and `services.c`. The RC caller already reported cleanup status; the four Shadowsocks callers have been corrected. Do not repeat that full scan unless a new caller is added.
+- The c05 PID 1 notification workflow failed because its inline source contract still required the old direct wrapper call. Workflow-only commit `5c7df88ed9edf6993fcb71202ef11fa17fbb69e6` changes that assertion to require `start_detached_ss_worker(argv[0], argv)`; the exact new PID 1 run passes. This was a stale test contract, not a runtime failure.
 
-### Completed detached worker launch and rollback
+### Detached exec rollback race regression — test fix committed
 
-- `2a9fe87a440c35ea3ea40af2e26430ea82514292` introduced a separate cleanup-status result for failed rollback of a detached worker; it preserves the original exec/handshake failure and lets the RC caller log incomplete rollback.
-- `2216b58bc000c0ca294402bdcfd722564d36857c` and `99bd51b4844c1c55b6eb96f9e5ac3d315a1f1c78` fixed secondary cleanup ordering so the earliest failed stop/mask-recovery action is retained.
-- `3443d6b7a4dc687b34ab57a5f9f82e289626b5b3` resolved the pipe/exec handshake result before parent SIGCHLD-mask restoration. This prevents a later mask-restore error from masking an earlier complete child error frame (for example, `execvp()` failure) or malformed frame. Its GNU89 regression covers EOF, child errors, malformed frames, read failures and first-error precedence.
-- `239177c88e1f1b97d0fa791c47a09a8e40ce5284` fixed the analogous fork-failure ordering: if `fork()` fails and later SIGCHLD-mask restoration also fails, preserve the saved fork errno as primary; report the first secondary recovery error and still attempt fallback unblock. The regression and process source contract cover primary and secondary ordering.
-- Process-lifecycle run `51906734084` on `491cdb53cf5beabe17deae3a47995522d85b8b3` and notification-queue run `51907295689` on `b905a1c...` exposed opposite outcomes in the truncated-frame child wait. The fake reader drains the failed-exec pipe before rollback, so the child can exit 127 or be killed with SIGKILL. Test-only commit `7964d674e5fa0de5c2555e329364a203cc368d84` accepts exactly those two outcomes.
+- Test-only commit `988b7afff884cd546e3ad1e3808386645a032ae1` makes failed-launch wait expectations race-safe. When the child has already reported setup/exec failure, rollback may win with SIGKILL or the child may naturally exit 127 first. The helper accepts exactly those two safe outcomes; successful-launch tests remain strict.
+- The session-creation failure case additionally verifies the rollback callback targets the exact child with SIGKILL. No production behavior changed in this commit.
 
-### Checker status
+### XUPnPD / UDPXY duplicate listener guard — earlier source slice complete
 
-- `0ad1e3d6f00159e1148e312adb378cc5f640c2e3` initially tried to correct compact PID 1 diagnostic searches but introduced underscores into the searched token. Exact mdev `51906433054` and notification queue `51906433197` failed with `ValueError: substring not found`. The token was then corrected in `aad714a3bff7dab45a95c8ab842082216c4409d3` to the true whitespace-free form `optionalstartupscript%scouldnotbelaunched(status=%d)`; exact mdev `51906549125` and notification queue `51906549095` both PASS.
-- The stale raw-source assertion in `scripts/check_process_lifecycle_integration.py` was corrected in `491cdb53cf5beabe17deae3a47995522d85b8b3` to match `rc.c::start_detached_script()`'s `rollback cleanup or SIGCHLD recovery incomplete (status=%d)` diagnostic. That exact process-lifecycle run `51906734084` reached the detached-worker test step and failed on the test's incorrect expected child termination status, as recorded above; the source-contract checker was not reached.
-- `aad714a` exact results: mdev `51906549125` PASS, notification queue `51906549095` PASS, AI docs `51906549150` PASS, AliyunDrive `51906549093` PASS, and 802.1x `51906549103` PASS. Process-lifecycle `51906549081` was CANCELLED when superseded; do not count it as a pass.
-- On exact SHA `7964d674e5fa0de5c2555e329364a203cc368d84`, process inventory/lifecycle run `51907529506` PASS (152 steps), PID1 notification queue run `51907529488` PASS, AI handoff docs run `51907529658` PASS, process inventory run `51907529524` PASS, and NVRAM transaction audit run `51907529535` PASS. The XY-C1 run `51907529526` succeeded but firmware Build/TRX/artifact steps were skipped because this test-only commit did not change firmware production inputs; it is not an L3 firmware result.
+- Product source commit `8f88084bcece71129047ddd78a4d9437ea569e1d` added server-side rejection of equal enabled XUPnPD and UDPXY HTTP ports, returning `EADDRINUSE` before publishing the staged UDPXY URL. Disabled legacy ports remain accepted; invalid ranges retain `ERANGE`.
+- Checker fix `82f8df3b825818e19e399805552c369c1a610cef` repaired a stale source-branch delimiter; `a03b6d34a87011e1377cb638fcfde8873645b38b` made the C helper source matcher whitespace-insensitive while retaining guard-before-publication checks. WAN-route regression run `51909457810` passed the new GNU89 port-policy test and XUPnPD source checker. Do not reopen this slice absent new evidence.
 
 ## Relevant source history
 
-- `e2fcadca83fddf76cfe4b8e97d488a1d65316815` — compare all captured process identity fields, including `argv2_hash`, during service lifecycle identity checks; add a PID-file generation replacement regression requiring UNKNOWN/EAGAIN and zero signals.
-- `c8b277db7ff0e60bca2aaf2f6f957df5e28c3f04` — retain bounded, path-validated firewall staged-hook cleanup failures; fail closed on unresolved cleanup paths before another rebuild.
-- `a1fb10f553fdda0969d4595c4b4d97f2ba636fa7` — roll back partial FRP launcher failures.
-- `2a9fe87a440c35ea3ea40af2e26430ea82514292`, `2216b58bc000c0ca294402bdcfd722564d36857c`, `99bd51b4844c1c55b6eb96f9e5ac3d315a1f1c78`, `3443d6b7a4dc687b34ab57a5f9f82e289626b5b3` — detached-worker rollback reporting, first-secondary-error retention and child-handshake primary-error precedence.
-- `0ad1e3d6f00159e1148e312adb378cc5f640c2e3` / `aad714a3bff7dab45a95c8ab842082216c4409d3` — attempt and correction of compact PID 1 launch-diagnostic source contracts.
-
-The firewall staged-hook cleanup registry is intentionally bounded (eight validated `/home/root/` paths), deduplicates entries, retains failed paths, and marks overflow/invalid tracking as untracked. Firewall rebuild must retry retained paths and fail closed if any path remains or cannot be tracked. Do not downgrade it to a best-effort unlink or clear failed path state.
+- `c05aa2326aaaba408bf0c5d3dcd43e838874b406` — report secondary detached-worker cleanup/SIGCHLD recovery failures from the four Shadowsocks update launchers; add source regression.
+- `5c7df88ed9edf6993fcb71202ef11fa17fbb69e6` — align the PID 1 workflow source assertion with the detached-worker helper.
+- `988b7afff884cd546e3ad1e3808386645a032ae1` — accept only exit 127 or SIGKILL in failed detached-worker rollback tests.
+- `a03b6d34a87011e1377cb638fcfde8873645b38b`, `82f8df3b825818e19e399805552c369c1a610cef`, `8f88084bcece71129047ddd78a4d9437ea569e1d` — XUPnPD listener collision implementation and checker corrections.
+- Earlier detached-exec fixes `2a9fe87a440c35ea3ea40af2e26430ea82514292`, `2216b58bc000c0ca294402bdcfd722564d36857c`, `99bd51b4844c1c55b6eb96f9e5ac3d315a1f1c78`, `3443d6b7a4dc687b34ab57a5f9f82e289626b5b3` and `239177c88e1f1b97d0fa791c47a09a8e40ce5284` established cleanup-status reporting, first-secondary-error retention and handshake/fork primary-error precedence.
+- The earlier `init_router_result_policy.h` / `init.c` / `rc.c` result-precedence review found no new caller-backed defect. Do not repeat it without changed evidence.
 
 ## Verification boundary
 
-- Earlier exact Actions on `e2fcadca83fddf76cfe4b8e97d488a1d65316815` completed PASS for Service lifecycle ESRCH `51900350391`, Process inventory/lifecycle `51900350297`, inventory job `51900350324`, AP/router mode `51900350360`, HTTPD `51900350307`, Crond `51900350293`, NVRAM transaction audit `51900350280`, Inadyn `51900350273`, and watchdog signal `51900350278`. Those results are exact to that SHA, not proof for later source changes.
-- Exact XY-C1 run `51906283525` for product-source SHA `3443d6b7a4dc687b34ab57a5f9f82e289626b5b3` completed Build XY-C1, TRX verification and artifact upload successfully. This confirms L3 only for that exact source SHA; no later firmware build is claimed.
-- On `aad714a`, mdev `51906549125` PASS, notification queue `51906549095` PASS, AI handoff docs `51906549150` PASS, AliyunDrive `51906549093` PASS, and 802.1x `51906549103` PASS; Process-lifecycle `51906549081` CANCELLED.
-- On `491cdb`, process-lifecycle `51906734084` FAIL at detached worker test after first 125 steps PASS. On `b905a1c`, notification-queue `51907295689` also FAIL at the detached worker test; test-only commit `7964d67` made the assertion race-tolerant. AI handoff docs `51906733955` initially FAIL due to missing mandatory checkpoint wording, corrected on `48a7c4e`; exact docs runs `51906961873`, `51907295661`, and `51907529658` PASS. Service lifecycle ESRCH `51906733967`, LLTD `51906733986`, HTTPD `51906733951`, 802.1x `51906734006`, and completed MiniUPnP runs `51906733920`, `51906733942`, `51906733899`, `51906733977`, `51906733999`, `51906734028` PASS. On `7964d67`, process inventory/lifecycle `51907529506`, notification queue `51907529488`, AI docs `51907529658`, process inventory `51907529524`, and NVRAM audit `51907529535` PASS.
-- No local compile/build or physical router test was performed. Host Actions do not establish hardware behavior; no physical-router/L4 validation is claimed.
+- On exact SHA `c05aa2326aaaba408bf0c5d3dcd43e838874b406`, 39 of 41 push workflows completed PASS. Key gates passed: process lifecycle `51910314128`, process inventory `51910314056`, NVRAM transaction audit `51910314167`, Shadowsocks lifecycle `51910314080`, USB storage `51910314142`, and the majority of other lifecycle/security workflows.
+- The one c05 failure was PID 1 notification queue `51910314077`, failing only its stale source assertion at `update_chnroute` after all preceding C and policy tests passed. The contract was corrected in `5c7df88`; exact child PID 1 run `51910646973` passed.
+- On exact SHA `5c7df88ed9edf6993fcb71202ef11fa17fbb69e6`, all four triggered workflows passed: workflow-size guard `51910646937`, AI handoff docs `51910646913`, PID 1 notification queue `51910646973`, and HTTPD authentication/security `51910647013`.
+- c05 XY-C1 firmware run `51910314431` is still IN_PROGRESS at the `Build XY-C1` step (step 56 on the cross-build job) at this checkpoint. Do not claim L3 until Build, TRX verification and artifact upload all complete PASS on that same source SHA. If only skipped, that is not L3.
+- On test-only SHA `988b7afff884cd546e3ad1e3808386645a032ae1`, process lifecycle `51909929009`, PID 1 queue `51909928979`, AP/router mode `51909928958`, HTTPD `51909929023`, process inventory `51909929054` and NVRAM audit `51909928960` passed. XY-C1 `51909928964` completed successfully with Build, TRX verification and artifact upload SKIPPED; it is not an L3 firmware result.
+- Exact actions validate only their associated SHA. Physical-router L4 remains NOT VERIFIED; no router boot, wireless, IPTV or hardware shutdown behavior is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` SHA and inspect the exact `wan-route-status` push run triggered by the workflow/test wiring change. Confirm XUPnPD storage tests, the new GNU89 IPTV-port test, and `check_xupnpd_startup.py` all pass; repair the first causal failure if not. Source fix: `8f88084bcece71129047ddd78a4d9437ea569e1d`; checker fix: `82f8df3b825818e19e399805552c369c1a610cef`. The first WAN run `51908994560` failed at the stale checker delimiter, not the product policy regression.
-2. Check the remaining exact-head Actions fanout; treat pending/cancelled runs accurately and do not claim a new L3 firmware result unless Build, TRX verification and artifact upload all pass for the same SHA.
-3. Resume the next bounded P1 source task: inspect `trunk/user/rc/src/init_router_result_policy.h`, `trunk/user/rc/src/init.c`, their result aggregation callers and tests. Trace concrete result precedence and rollback behavior; implement only a caller-backed defect with a focused GNU89 regression. Do not repeat completed WDS/APCLI/DBDC lifecycle review or detached-exec fixes.
+1. Fetch live `main` and inspect c05 XY-C1 run `51910314431` (head SHA `c05aa2326aaaba408bf0c5d3dcd43e838874b406`). Verify the individual Build XY-C1, TRX verification and artifact-upload step conclusions. If a real failure occurred, inspect its logs and fix the cause. If still PENDING, continue an independent source task; do not wait idly.
+2. Continue the next bounded P1 caller review at `trunk/user/rc/src/services.c::stop_services()` (around line 4959) and `stop_services_lan_wan()`, with callers in `trunk/user/rc/src/rc.c` firmware-update teardown (around line 3401) and power-down (around line 4716). Trace which shutdown groups are intentionally covered by `stop_services(0)` versus `stop_services(use_halt)`, and check whether the aggregate status and first errno remain fail-closed. Implement only a concrete caller-backed defect with a focused GNU89 regression.
+3. Keep the frozen backup untouched, work only on main, and use one complete tree/one atomic commit per logical slice.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-Before context exhaustion, refresh this handoff when source baseline, exact Actions evidence, or the first action changes materially. Before handing off, re-fetch live main and its parent/tree. Record the engineering/source baseline separately from checker-only commits; record exact push statuses and the first concrete next action. If all handoff facts remain accurate, leave this file unchanged and make no no-op commit.
+Before context exhaustion, refresh this handoff when source baseline, exact Actions evidence, validation boundary, or the first action changes materially. Before handing off, re-fetch live main and its parent/tree. Record the engineering/source baseline separately from checker-only commits; record exact push statuses and the first concrete next action. If all handoff facts remain accurate, leave this file unchanged and make no no-op commit.

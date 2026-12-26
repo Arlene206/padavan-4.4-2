@@ -1,3 +1,13 @@
+## 2026-12-26 — Expose detached update-worker rollback failures; validate PID 1 source contract
+
+- `services.c` now routes all four APP_SHADOWSOCKS detached update workers through `start_detached_ss_worker()`, collecting and logging rollback/SIGCHLD recovery errors without masking the primary launch error. Product baseline: `c05aa2326aaaba408bf0c5d3dcd43e838874b406`; source regression: `scripts/check_optional_app_start_status.py`.
+- c05 exact push fanout has 39 PASS; PID 1 notification run `51910314077` failed on a stale inline source assertion, corrected by workflow-only `5c7df88ed9edf6993fcb71202ef11fa17fbb69e6`. That exact child SHA's PID 1, AI handoff, workflow-size and HTTPD workflows all PASS.
+- c05 XY-C1 firmware validation `51910314431` was still building at the last checkpoint; verify Build, TRX and artifact-upload steps on that exact production SHA before making any L3 claim. Physical-device L4 remains NOT VERIFIED.
+- Completed exact task context: failed detached-worker wait test corrected in `988b7afff884cd546e3ad1e3808386645a032ae1`; XUPnPD active HTTP-port collision guard/checker workflow validated by WAN route run `51909457810`.
+- Next P1 inspection: trace `services.c::stop_services()` / `stop_services_lan_wan()` through firmware-update and power-down callers in `rc.c`; check group coverage and first-error propagation. No new defect is asserted until a specific caller/rollback gap is demonstrated.
+
+---
+
 ## 2026-12-11 — Fail-closed IPTV bridge readiness; XY-C1 L3 verified
 
 - Bridge-bound IPTV listeners (igmpproxy, udpxy and xupnpd) require checked bridge configuration and confirmed br0 readiness across AP boot, router/AP restart and standalone WAN-triggered starts. Public udpxy/xupnpd starts check readiness under the serialized lifecycle lock.
