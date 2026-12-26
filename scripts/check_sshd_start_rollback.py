@@ -33,13 +33,49 @@ sshd_script = read("trunk/user/openssh/sshd.sh")
 
 start = body(services, "start_sshd_with_mode(int sshd_mode)")
 recover = body(services, "sshd_start_failure_recover(int failure_status, const char *phase,")
-timeout = start.index("errno = ETIMEDOUT;")
-timeout_log = start.index("SSH daemon did not remain running after launch", timeout)
+timeout_log = start.index("SSH daemon did not remain running after launch")
+timeout_restore = start.index("rc_service_lifecycle_restore_errno(ETIMEDOUT);", timeout_log)
 timeout_recovery = start.index(
-    'return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);', timeout_log
+    'return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);', timeout_restore
 )
-assert timeout < timeout_log < timeout_recovery
+assert timeout_log < timeout_restore < timeout_recovery
 assert "PROCESS_PRESENCE_ABSENT);" not in start[timeout_recovery:]
+
+start_inventory = start.index("if (state == PROCESS_PRESENCE_UNKNOWN)")
+start_inventory_log = start.index("SSH start aborted: process inventory unknown", start_inventory)
+start_inventory_restore = start.index("rc_service_lifecycle_restore_errno(inventory_errno);", start_inventory_log)
+start_inventory_return = start.index("return -1;", start_inventory_restore)
+assert start_inventory_log < start_inventory_restore < start_inventory_return
+
+mode_gate = start.index("if (!sshd_start_after_stop_allowed(stop_status, state))")
+mode_log = start.index("SSH mode switch aborted: previous backend absence is unconfirmed", mode_gate)
+mode_restore = start.index("rc_service_lifecycle_restore_errno(failure_errno);", mode_log)
+mode_return = start.index("return stop_status != 0 ? stop_status : -1;", mode_restore)
+assert mode_gate < mode_log < mode_restore < mode_return
+
+startup_inventory_log = start.index("cannot verify SSH startup (scan_error=%d)")
+startup_inventory_restore = start.index("rc_service_lifecycle_restore_errno(start_errno);", startup_inventory_log)
+startup_inventory_recover = start.index(
+    'sshd_start_failure_recover(-1, "process inventory", NULL, NULL);',
+    startup_inventory_restore
+)
+assert startup_inventory_log < startup_inventory_restore < startup_inventory_recover
+
+restart = body(services, "restart_sshd_unlocked(void)")
+restart_inventory_log = restart.index("SSH restart aborted: initial process inventory unknown")
+restart_inventory_restore = restart.index("rc_service_lifecycle_restore_errno(inventory_errno);", restart_inventory_log)
+restart_inventory_return = restart.index("return -1;", restart_inventory_restore)
+assert restart_inventory_log < restart_inventory_restore < restart_inventory_return
+
+restart_stop_log = restart.index("SSH restart aborted: previous daemon absence is unconfirmed")
+restart_stop_restore = restart.index("rc_service_lifecycle_restore_errno(failure_errno);", restart_stop_log)
+restart_stop_return = restart.index("return stop_status != 0 ? stop_status : -1;", restart_stop_restore)
+assert restart_stop_log < restart_stop_restore < restart_stop_return
+
+restart_final_log = restart.index("SSH startup state is unknown (scan_error=%d)")
+restart_final_restore = restart.index("rc_service_lifecycle_restore_errno(inventory_errno);", restart_final_log)
+restart_final_return = restart.index("return -1;", restart_final_restore)
+assert restart_final_log < restart_final_restore < restart_final_return
 assert 'sshd_start_failure_recover(start_status, "launcher", NULL, NULL)' in start
 assert 'sshd_start_failure_recover(start_status, "initial startup", NULL, NULL)' in start
 assert 'sshd_start_failure_recover(-1, "process inventory", NULL, NULL)' in start

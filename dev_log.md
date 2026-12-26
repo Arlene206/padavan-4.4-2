@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve SSH process-inventory and mode-switch errno after diagnostics
+
+- Reviewed `start_sshd_with_mode()` and `restart_sshd_unlocked()` after the boot aggregation changes. Several fail-closed inventory and stop-verification paths set `errno`, called `logmessage()`, then returned `-1` or entered rollback; this could replace the process-scan/stop error with a logging-side errno before PID 1 captured it.
+- Snapshot the computed error in local variables where the branch has multiple possible causes; restore it with `rc_service_lifecycle_restore_errno()` after diagnostics and immediately before returning or calling `sshd_start_failure_recover()`. This covers initial and post-launch inventory failures, failed mode-switch absence verification, readiness timeout, and equivalent explicit-restart gates.
+- Extended `check_sshd_start_rollback.py` with ordered source checks for all seven paths. Exact parent was `6ae8152fbfa03747e1b7aca6ff695e7e189e20ea`; run the SSH lifecycle regression and Process inventory workflow on the descendant exact SHA.
+
 ## 2026-12-26 — Preserve SCUT and MentoHUST launcher errno at boot
 
 - `start_scutclient()` and `start_mentohust()` delegate to their shell launchers through `eval()`, which can return `-1` with an actionable `errno` when process creation/wait fails. Their PID 1 call sites previously logged first-error statuses and used the raw first-status helper without capturing errno.

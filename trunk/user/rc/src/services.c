@@ -1975,10 +1975,12 @@ start_sshd_with_mode(int sshd_mode)
 	state = sshd_process_states_read(&scan_error, &dropbear_state,
 					 &openssh_state);
 	if (state == PROCESS_PRESENCE_UNKNOWN) {
-		errno = scan_error > 0 ? scan_error : EIO;
+		int inventory_errno = scan_error > 0 ? scan_error : EIO;
+
 		logmessage(LOGNAME,
 			   "SSH start aborted: process inventory unknown (errno=%d)",
-			   errno);
+			   inventory_errno);
+		rc_service_lifecycle_restore_errno(inventory_errno);
 		return -1;
 	}
 	if (sshd_start_already_satisfied(sshd_mode, dropbear_state,
@@ -2004,15 +2006,18 @@ start_sshd_with_mode(int sshd_mode)
 		stop_errno = errno;
 		state = sshd_process_presence(&scan_error);
 		if (!sshd_start_after_stop_allowed(stop_status, state)) {
+			int failure_errno;
+
 			if (stop_status != 0)
-				errno = stop_errno > 0 ? stop_errno : EIO;
+				failure_errno = stop_errno > 0 ? stop_errno : EIO;
 			else if (state == PROCESS_PRESENCE_UNKNOWN)
-				errno = scan_error > 0 ? scan_error : EIO;
+				failure_errno = scan_error > 0 ? scan_error : EIO;
 			else
-				errno = EBUSY;
+				failure_errno = EBUSY;
 			logmessage(LOGNAME,
 				   "SSH mode switch aborted: previous backend absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
 				   stop_status, state, scan_error);
+			rc_service_lifecycle_restore_errno(failure_errno);
 			return stop_status != 0 ? stop_status : -1;
 		}
 		if (stop_status != 0)
@@ -2044,9 +2049,9 @@ start_sshd_with_mode(int sshd_mode)
 		if (state == PROCESS_PRESENCE_UNKNOWN) {
 			start_errno = scan_error > 0 ? scan_error : EIO;
 			if (!process_presence_start_retryable_unknown(state, start_errno)) {
-				errno = start_errno;
 				logmessage(LOGNAME, "cannot verify SSH startup (scan_error=%d)",
 					   start_errno);
+				rc_service_lifecycle_restore_errno(start_errno);
 				return sshd_start_failure_recover(-1, "process inventory", NULL, NULL);
 			}
 		}
@@ -2067,8 +2072,8 @@ start_sshd_with_mode(int sshd_mode)
 		}
 	}
 
-	errno = ETIMEDOUT;
 	logmessage(LOGNAME, "selected SSH daemon did not remain running after launch");
+	rc_service_lifecycle_restore_errno(ETIMEDOUT);
 	return sshd_start_failure_recover(-1, "readiness timeout", NULL, NULL);
 }
 
@@ -2133,9 +2138,11 @@ restart_sshd_unlocked(void)
 
 	before_state = sshd_process_presence(&scan_error);
 	if (!sshd_restart_before_state_allows_stop(before_state)) {
-		errno = scan_error > 0 ? scan_error : EIO;
+		int inventory_errno = scan_error > 0 ? scan_error : EIO;
+
 		logmessage(LOGNAME, "SSH restart aborted: initial process inventory unknown (scan_error=%d)",
-			   errno);
+			   inventory_errno);
+		rc_service_lifecycle_restore_errno(inventory_errno);
 		return -1;
 	}
 
@@ -2150,14 +2157,17 @@ restart_sshd_unlocked(void)
 	/* A fresh two-backend inventory is authoritative after bounded stop. */
 	stopped_state = sshd_process_presence(&scan_error);
 	if (!sshd_start_after_stop_allowed(stop_status, stopped_state)) {
+		int failure_errno;
+
 		if (stop_status != 0)
-			errno = stop_errno > 0 ? stop_errno : EIO;
+			failure_errno = stop_errno > 0 ? stop_errno : EIO;
 		else if (stopped_state == PROCESS_PRESENCE_UNKNOWN)
-			errno = scan_error > 0 ? scan_error : EIO;
+			failure_errno = scan_error > 0 ? scan_error : EIO;
 		else
-			errno = EBUSY;
+			failure_errno = EBUSY;
 		logmessage(LOGNAME, "SSH restart aborted: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
 			   stop_status, stopped_state, scan_error);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return stop_status != 0 ? stop_status : -1;
 	}
 	if (stop_status != 0)
@@ -2253,8 +2263,10 @@ restart_sshd_unlocked(void)
 		return start_status;
 	}
 	if (after_state == PROCESS_PRESENCE_UNKNOWN) {
-		errno = scan_error > 0 ? scan_error : EIO;
+		int inventory_errno = scan_error > 0 ? scan_error : EIO;
+
 		logmessage(LOGNAME, "SSH startup state is unknown (scan_error=%d)", scan_error);
+		rc_service_lifecycle_restore_errno(inventory_errno);
 		return -1;
 	}
 	if (firewall_status != 0)
