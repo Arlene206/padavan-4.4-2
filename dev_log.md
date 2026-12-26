@@ -1,3 +1,8 @@
+## 2026-12-25 — Correct XUPnPD source-checker branch delimiter
+
+- Product implementation and policy regressions were committed as 8f88084bcece71129047ddd78a4d9437ea569e1d. Review of the generated Python checker found that its slice endpoint used a double-escaped newline and would search for literal backslash-n characters instead of the next source branch.
+- Replaced the fragile newline/tab delimiter with the direct next-branch source marker, while retaining the assertion that the port guard runs before cfg.udpxy_url is emitted.
+- On the initial source SHA, process inventory/lifecycle run 51908994480 and XUPnPD trusted-storage run 51908994545 were IN_PROGRESS at the last poll. The checker follow-up triggers a fresh exact-head run; no PASS or FAIL is claimed for those in-progress runs.
 ## 2026-12-25 — Enforce server-side distinct IPTV HTTP ports
 
 - The IPTV configuration page's validForm() rejects identical active xupnpd_enable_x and udpxy_enable_x ports, but start_xupnpd_locked() only range-checked UDPXY while preparing cfg.udpxy_url. NVRAM changed outside the UI could bypass the UI constraint and configure two HTTP listeners on the same port.

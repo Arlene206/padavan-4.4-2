@@ -206,7 +206,7 @@ assert startup.count("xupnpd_process_presence(NULL, &scan_error)") == 2
 # The web UI rejects equal active IPTV HTTP ports; enforce this server-side too.
 lua_udpxy_start = startup.index('else if (strstr(line, "cfg.udpxy_url="))')
 lua_udpxy_end = startup.index(
-    '\\n\\t\\telse if (strstr(line, "cfg.daemon")',
+    'else if (strstr(line, "cfg.daemon")',
     lua_udpxy_start)
 lua_udpxy = startup[lua_udpxy_start:lua_udpxy_end]
 port_guard = "iptv_proxy_enabled_ports_distinct_status(xport, udpxy_port)"

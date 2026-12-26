@@ -7,7 +7,7 @@ Continue as the same autonomous developer across conversations. Recover live rep
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`. All development belongs on `main`.
-- Latest product-source baseline before the current IPTV port-collision fix: `239177c88e1f1b97d0fa791c47a09a8e40ce5284`. It follows detached-exec handshake fixes and preserves the original `fork()` errno as primary when parent SIGCHLD-mask restoration fails; the first secondary recovery error (mask restore before fallback unblock) is retained and covered by policy tests. The race-tolerant detached-worker regression was subsequently fixed in test-only commit `7964d674e5fa0de5c2555e329364a203cc368d84`. Fetch live `main` before every write; the source fix and its Actions are recorded in the push that carries this checkpoint.
+- Product-source commit for the current XUPnPD/UDPXY listener-conflict fix: `8f88084bcece71129047ddd78a4d9437ea569e1d`. It adds server-side duplicate enabled-port rejection in `start_xupnpd_locked()` and GNU89 policy coverage. The following checker correction is non-product code. Earlier baseline `239177c88e1f1b97d0fa791c47a09a8e40ce5284` preserves fork failure as primary over SIGCHLD-mask recovery errors; the detached-worker regression race was fixed in test-only commit `7964d674e5fa0de5c2555e329364a203cc368d84`. Fetch live `main` before every write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, delete, rename, recreate, push, or develop from it.
 - Legacy PR #1 is closed and unmerged. Its CA trust-store bootstrap change is already present on main, with checked CA bundle preparation, regression test `copyscripts_ca_status.sh`, and workflow integration. Do not duplicate-port it.
 - No local checkout, local clean-tree state or local build is claimed. This session uses GitHub Git Database objects and non-forced compare-and-swap ref updates.
@@ -58,7 +58,7 @@ The firewall staged-hook cleanup registry is intentionally bounded (eight valida
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` SHA and inspect the exact `process-lifecycle-regression` run for this server-side XUPnPD/UDPXY duplicate-port guard. Confirm the policy regression and `check_xupnpd_startup.py` both pass; repair the first causal failure if not.
+1. Fetch the live `main` SHA and inspect the exact `process-lifecycle-regression` run after the checker delimiter follow-up. Confirm the GNU89 port-policy test and `check_xupnpd_startup.py` both pass; repair the first causal failure if not. The earlier source commit is `8f88084bcece71129047ddd78a4d9437ea569e1d`; its process and XUPnPD security runs `51908994480` and `51908994545` were IN_PROGRESS at the last poll before the checker follow-up.
 2. Check the remaining exact-head Actions fanout; treat pending/cancelled runs accurately and do not claim a new L3 firmware result unless Build, TRX verification and artifact upload all pass for the same SHA.
 3. Resume the next bounded P1 source task: inspect `trunk/user/rc/src/init_router_result_policy.h`, `trunk/user/rc/src/init.c`, their result aggregation callers and tests. Trace concrete result precedence and rollback behavior; implement only a caller-backed defect with a focused GNU89 regression. Do not repeat completed WDS/APCLI/DBDC lifecycle review or detached-exec fixes.
 
