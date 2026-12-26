@@ -330,14 +330,15 @@ STUB
 
 cat > "$bin/grep" <<'STUB'
 #!/bin/sh
+printf 'grep %s\n' "$*" >> "$WG_TEST_EVENTS"
 status=0
 case "$*" in
-	*"lookup 51820"*) status=${WG_TEST_GREP_ROUTE_STATUS:-0} ;;
 	*"-E ^10000:"*) status=${WG_TEST_GREP_PRIMARY_CAPTURE_STATUS:-0} ;;
 	*"-E ^10001:"*) status=${WG_TEST_GREP_SUPPRESS_CAPTURE_STATUS:-0} ;;
 	*"-Ev ^10000:"*) status=${WG_TEST_GREP_PRIMARY_OWNER_STATUS:-0} ;;
 	*"-Ev ^10001:"*) status=${WG_TEST_GREP_SUPPRESS_OWNER_STATUS:-0} ;;
 	*"^default .*dev wg0"*) status=${WG_TEST_GREP_ROUTE_CLEANUP_STATUS:-0} ;;
+	*"lookup 51820"*) status=${WG_TEST_GREP_ROUTE_STATUS:-0} ;;
 esac
 [ "$status" -eq 0 ] || exit "$status"
 exec /bin/grep "$@"
