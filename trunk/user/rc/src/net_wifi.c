@@ -1107,6 +1107,10 @@ wireless_apcli_start_snapshot_status(int is_5g, int radio_on,
 	*is_wisp = 0;
 	*is_ap_mode = 0;
 	*sta_auto = 0;
+	if (radio_on != 0 && radio_on != 1) {
+		status = EINVAL;
+		goto failed;
+	}
 
 	mode_key = is_5g ? "wl_mode_x" : "rt_mode_x";
 	ssid_key = is_5g ? "wl_sta_ssid" : "rt_sta_ssid";

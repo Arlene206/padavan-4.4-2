@@ -1378,6 +1378,12 @@ jobs:
               source, "wireless_apcli_start_snapshot_status(int is_5g, int radio_on,"
           )
           start_snapshot_compact = "".join(start_snapshot.split())
+          apcli_start_policy = function_body(
+              notification_policy, "wireless_apcli_start_snapshot_resolve("
+          )
+          apcli_start_policy_compact = "".join(apcli_start_policy.split())
+          assert "(radio_on!=0&&radio_on!=1)" in apcli_start_policy_compact
+          assert "(radio_on!=0&&radio_on!=1)" in start_snapshot_compact
           begin = "nvram_transaction_begin(&transaction)"
           mode_read = "wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
           ssid_read = "wireless_apcli_snapshot_text(&transaction,ssid_key,ssid,sizeof(ssid))"

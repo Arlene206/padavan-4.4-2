@@ -1007,6 +1007,10 @@ wireless_apcli_start_snapshot_resolve(int mode_status, int mode_value,
 	*is_wisp = 0;
 	*is_ap_mode = 0;
 	*sta_auto = 0;
+	if (radio_on != 0 && radio_on != 1) {
+		status = EINVAL;
+		goto failed;
+	}
 	if (mode_status != 0) {
 		status = mode_status;
 		goto failed;

@@ -190,6 +190,18 @@ test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed(void)
 	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
 		return 1;
 
+	/* Invalid radio state must not be interpreted as enabled. */
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, 2, 0, 1, 0, 1, 0, 1, 0, "IP_Bridged", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EINVAL ||
+	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
+		return 1;
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, -1, 0, 1, 0, 1, 0, 1, 0, "IP_Bridged", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EINVAL ||
+	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
+		return 1;
+
 	/* Negative and unknown future selectors must not become ordinary AP mode. */
 	if (wireless_apcli_start_snapshot_resolve(
 		0, -1, 1, 0, 0, 0, 0, 0, 0, 0, "", 1,
