@@ -446,7 +446,13 @@ jobs:
           block_at = shell_compact.index("pid1_signal_update_mask(sigprocmask,SIG_BLOCK,&child_mask,&saved_mask)", add_at)
           fork_at = shell_compact.index("fork()", block_at)
           publish_at = shell_compact.index("pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)", fork_at)
-          restore_at = shell_compact.index("sigprocmask(SIG_SETMASK,&saved_mask,NULL)", publish_at)
+          restore_at = shell_compact.index(
+              "pid1_signal_restore_child_mask_with_ops(sigprocmask,&saved_mask,&child_mask,&restore_status,&unblock_status)",
+              publish_at,
+          )
+          assert mask_at < add_at < block_at < fork_at < publish_at < restore_at
+          assert "pid1_sigchld_reap_polling=1;" in shell_compact[restore_at:]
+          assert "signal_state.reap_pending=1;" in shell_compact[restore_at:]
           assert mask_at < add_at < block_at < fork_at < publish_at < restore_at
           assert "sigemptyset(&child_mask)" not in shell_compact
           assert "sigaddset(&child_mask,SIGCHLD)" not in shell_compact
