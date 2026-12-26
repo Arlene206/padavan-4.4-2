@@ -1,3 +1,9 @@
+## 2026-12-26 — Follow network-sysctl checks through the WAN implementation body
+
+- Exact WAN route run #51984565071 on `dd895bffe0d63bc3073ab7b08b15b12012069898` passed all compiled policy suites and WAN VLAN/firewall/IGMP proxy assertions, then failed in `check_network_sysctl_status.py`: it extracted `start_wan(void)`, which is now only a compatibility wrapper. The network sysctl calls and checked SYN-cookie admission logic live in `start_wan_internal(int *remote_service_status_out)`.
+- Retargeted those source assertions to the implementation body, explicitly checked the legacy wrapper delegates to it, and aligned both SYN-cookie early-abort expectations with the readiness-aware error publisher. No production source behavior was changed in this checker correction.
+- Parent `main`: `23dc7b941e7273f183b8f611ba440f3d0fa5ff60`. Exact-head WAN route checks on this correction must validate the checker; the concurrent remote-service readiness fix on `23dc7b9` also still needs its exact-head checks. No local firmware build or hardware test is claimed.
+
 ## 2026-12-26 — Keep remote L2TP readiness independent of earlier best-effort WAN diagnostics
 
 - Found a readiness coupling in the static-IPoE route path: `static_wan_pre_route_status` copied the aggregate `wan_start_status`, which already includes nonfatal IPTV/NAT preparation, conntrack/IGMP tuning and delayed Internet-monitor launch errors. The code explicitly continues after those diagnostics, then may successfully publish the static IPv4 address and verified core route; nevertheless the copied aggregate suppressed L2TP server startup.

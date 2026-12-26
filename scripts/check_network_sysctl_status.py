@@ -165,7 +165,10 @@ require("stop_wan_status = stop_wan();" in sysctl_reload,
 require(sysctl_reload.index("stop_wan_status = stop_wan();") <
         sysctl_reload.index("passthrough_status = set_passthrough_pppoe(1);"),
         "runtime failure must not restart PPPoE passthrough after WAN stop")
-wan_start=body(WAN,"start_wan(void)")
+wan_start=body(WAN,"start_wan_internal(int *remote_service_status_out)")
+legacy_wan_wrapper=body(WAN,"start_wan(void)")
+require("return start_wan_internal(NULL);" in legacy_wan_wrapper,
+        "legacy start_wan entry point must remain a status-preserving compatibility wrapper")
 for name in ("set_nf_conntrack","set_igmp_mld_version"):
     require(name+"();" in wan_start and "= "+name+"();" in wan_start,
             "WAN startup must capture "+name+" result")
@@ -176,7 +179,7 @@ require(syncookie_read in wan_start_compact and syncookie_write in wan_start_com
         "WAN startup must use checked SYN-cookie reads and capture exact write status")
 syncookie_read_pos = wan_start_compact.index(syncookie_read)
 syncookie_error_pos = wan_start_compact.index("if(nvram_status!=0)", syncookie_read_pos)
-syncookie_return_pos = wan_start_compact.index("returnwan_start_abort_with_error_state(nvram_status);", syncookie_error_pos)
+syncookie_return_pos = wan_start_compact.index("returnwan_start_abort_with_remote_service_status(nvram_status,remote_service_status_out);", syncookie_error_pos)
 syncookie_write_pos = wan_start_compact.index(syncookie_write, syncookie_read_pos)
 require(syncookie_read_pos < syncookie_error_pos < syncookie_return_pos < syncookie_write_pos,
         "WAN startup must abort on SYN-cookie NVRAM read errors before applying sysctls")
@@ -187,8 +190,8 @@ require("rc_network_sysctl_tcp_syncookies_allows_wan( tcp_syncookies_enabled, tc
         "configured SYN-cookie failure must block WAN")
 require(wan_start.index("sysctl_status = set_tcp_syncookies") < wan_start.index("if (create_cb_links() != 0)"),
         "SYN-cookie admission must run before callback links and WAN side effects")
-require("return wan_start_abort_with_error_state(\n\t\t\trc_first_service_start_status(wan_start_status, tcp_syncookies_status));" in wan_start,
-        "WAN rejection must preserve exact SYN-cookie error")
+require("return wan_start_abort_with_remote_service_status(\n\t\t\trc_first_service_start_status(wan_start_status, tcp_syncookies_status),\n\t\t\tremote_service_status_out);" in wan_start,
+        "WAN rejection must preserve exact SYN-cookie error and publish remote-service status")
 require(wan_start.count("set_tcp_syncookies(")==1,
         "WAN startup must not duplicate or defer SYN-cookie setting")
 require(wan_start.count("rc_first_service_start_status(")>=3,
