@@ -267,10 +267,21 @@ def check_vlmcsd():
     rollback_start = source.index("vlmcsd_start_rollback()")
     rollback_end = source.index("\n}\n\nfunc_start()", rollback_start)
     rollback_body = source[rollback_start:rollback_end]
-    assert "if func_stop; then" in rollback_body
-    assert "startup rollback confirmed daemon absence" in rollback_body
+    assert rollback_body.count("if func_stop; then") == 2
+    assert 'while [ "$vlmcsd_rollback_attempt" -lt 3 ]' in rollback_body
+    assert "if sleep 1; then" in rollback_body
+    assert "if pl_process_state vlmcsd; then" in rollback_body
+    assert "vlmcsd_rollback_unknown" in rollback_body
+    assert "UNKNOWN in any grace probe" in rollback_body
+    assert "confirmed absence after grace window" in rollback_body
     assert "startup rollback incomplete" in rollback_body
     assert 'return "$vlmcsd_rollback_primary_status"' in rollback_body
+    start_start = source.index("func_start()")
+    start_end = source.index("\n}\n\nfunc_stop()", start_start)
+    start_body = source[start_start:start_end]
+    launch_failure = start_body.index('vlmcsd_start_rollback "$launch_status"')
+    launch_return = start_body.index('return "$launch_status"', launch_failure)
+    assert launch_failure < launch_return
 
     with tempfile.TemporaryDirectory(prefix="vlmcsd-start-") as tmp:
         base = Path(tmp)
@@ -371,7 +382,7 @@ exit "${MOCK_SLEEP_STATUS:-0}"
             f"{failed.returncode}: {failed.stderr}"
         )
         assert "launch failed (status=23)" in log.read_text()
-        assert not sleeps.exists(), "failed launcher must not enter readiness polling"
+        assert len(sleeps.read_text().splitlines()) == 3, "failed launcher must run only the three rollback grace probes"
 
         # A successful daemon fork is not proof the detached process survived.
         log.write_text("")
@@ -411,7 +422,7 @@ exit "${MOCK_SLEEP_STATUS:-0}"
             f"vlmcsd accepted an absent daemon after launch: {timeout.returncode}"
         )
         assert "startup timed out" in log.read_text()
-        assert len(sleeps.read_text().splitlines()) == 4, "readiness wait must be bounded to four sleeps"
+        assert len(sleeps.read_text().splitlines()) == 7, "four readiness waits plus three rollback grace probes must be bounded"
 
         # A child appearing after the last readiness probe is still owned by
         # this failed start attempt and must be stopped by its verified PID.
@@ -429,8 +440,8 @@ exit "${MOCK_SLEEP_STATUS:-0}"
             f"late vlmcsd child was not stopped by its verified PID: "
             f"signals={signal_log.read_text()!r}, state={state.read_text()!r}, "
         )
-        assert "startup rollback confirmed daemon absence" in log.read_text()
-        assert len(sleeps.read_text().splitlines()) == 4
+        assert "startup rollback confirmed absence after grace window" in log.read_text()
+        assert len(sleeps.read_text().splitlines()) == 7
         env["MOCK_LATE_CHILD_ON_TIMEOUT"] = "0"
 
         # UNKNOWN during readiness is distinct from a confirmed absence timeout.
@@ -441,11 +452,11 @@ exit "${MOCK_SLEEP_STATUS:-0}"
         unknown_ready = run(["/bin/sh", str(VLM_SCRIPT), "start"], env)
         assert unknown_ready.returncode == 2, unknown_ready.stderr
         assert "could not be verified" in log.read_text()
-        assert len(sleeps.read_text().splitlines()) == 1
+        assert len(sleeps.read_text().splitlines()) == 4, "UNKNOWN readiness plus rollback grace probes must remain bounded"
         assert signal_log.read_text().splitlines() == ["TERM:123"], (
             "UNKNOWN readiness rollback must not signal an unverified process"
         )
-        assert "startup rollback incomplete (status=2)" in log.read_text()
+        assert "startup rollback incomplete (status=2 state=2 unknown=1)" in log.read_text()
 
         # Stop must wait for the verified postcondition, even if the
         # PID-scoped signal primitive reports an error after the process exits.
