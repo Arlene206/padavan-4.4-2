@@ -741,13 +741,13 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 	 * [RFC3315 22.6]
 	 */
 	sprint_nip6(p, (const uint8_t *)&pinfo.addr);
-	if (pinfo.vltime != DHCP6_DURATION_INFINITE &&
-	    (pinfo.pltime == DHCP6_DURATION_INFINITE ||
-	    pinfo.pltime > pinfo.vltime)) {
-		bb_info_msg("%s/%d has larger preferred lifetime than valid lifetime",
+	if (!dhcp6c_ia_lifetimes_valid(pinfo.pltime, pinfo.vltime,
+					      DHCP6_DURATION_INFINITE)) {
+		bb_info_msg("discarding %s/%d with preferred lifetime greater than valid lifetime",
 				p, pinfo.plen);
-		errno = EINVAL;
-		return -1;
+		/* RFC requires discarding this option, not retrying the Reply. */
+		errno = 0;
+		return 0;
 	}
 
 	if (iac == NULL) {

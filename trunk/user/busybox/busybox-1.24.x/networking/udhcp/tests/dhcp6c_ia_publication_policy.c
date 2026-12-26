@@ -279,6 +279,22 @@ test_preferred_lifetime_uses_monotonic_elapsed_time(void)
 }
 
 static void
+test_preferred_lifetime_greater_than_valid_is_discarded(void)
+{
+	const uint32_t infinite = 0xffffffffU;
+
+	assert(dhcp6c_ia_lifetimes_valid(100U, 200U, infinite));
+	assert(dhcp6c_ia_lifetimes_valid(200U, 200U, infinite));
+	assert(dhcp6c_ia_lifetimes_valid(0U, 0U, infinite));
+	assert(dhcp6c_ia_lifetimes_valid(0U, 200U, infinite));
+	assert(dhcp6c_ia_lifetimes_valid(200U, infinite, infinite));
+	assert(dhcp6c_ia_lifetimes_valid(infinite, infinite, infinite));
+	assert(!dhcp6c_ia_lifetimes_valid(201U, 200U, infinite));
+	assert(!dhcp6c_ia_lifetimes_valid(infinite, 200U, infinite));
+	assert(!dhcp6c_ia_lifetimes_valid(1U, 0U, infinite));
+}
+
+static void
 test_prefix_expiry_is_required_for_finite_lifetimes(void)
 {
 	assert(!dhcp6c_ia_prefix_expiry_timer_required(0UL, 0xffffffffUL));
@@ -400,6 +416,7 @@ main(void)
 	test_default_ia_timer_ratios_do_not_overflow();
 	test_preferred_lifetime_uses_monotonic_elapsed_time();
 	test_prefix_expiry_is_required_for_finite_lifetimes();
+	test_preferred_lifetime_greater_than_valid_is_discarded();
 	test_failed_address_removal_is_retained_and_retried();
 	test_multiple_pd_cleanup_failures_preserve_first_error();
 	test_shutdown_waits_for_ia_cleanup_and_release_events();

@@ -89,6 +89,9 @@ assert "dhcp6c_ia_first_error" in policy
 assert "dhcp6c_ia_retry_required" in policy
 assert "dhcp6c_ia_ifaddr_change_complete" in policy
 assert "dhcp6c_ia_prefix_expiry_timer_required" in policy
+assert "dhcp6c_ia_lifetimes_valid" in policy
+assert "test_preferred_lifetime_greater_than_valid_is_discarded" in test
+assert "test_preferred_lifetime_greater_than_valid_is_discarded();" in test
 assert "dhcp6c_ia_preferred_lifetime_remaining" in policy
 assert "dhcp6c_ia_reply_begin" in policy
 assert "dhcp6c_ia_reply_should_skip" in policy
@@ -174,7 +177,12 @@ assert "ifprefix_is_installed(sp, pif)" in update_prefix
 assert "dhcp6c_ia_pd_target_needs_apply(" in update_prefix
 assert "if (add_ifprefix(sp, &install_info, pif) != 0)" in update_prefix
 assert "&& spcreate" not in update_prefix
-assert "errno = EINVAL;" in update_prefix
+update_prefix_compact = "".join(update_prefix.split())
+lifetime_validation = update_prefix_compact.index("if(!dhcp6c_ia_lifetimes_valid(")
+lifetime_discard = update_prefix_compact.index("errno=0;return0;", lifetime_validation)
+controller_creation = update_prefix_compact.index("if(iac==NULL)", lifetime_discard)
+assert lifetime_validation < lifetime_discard < controller_creation
+assert "errno = EINVAL;" not in update_prefix
 elapsed_timer = update_prefix.index("remaining_vltime = dhcp6c_ia_lifetime_remaining(")
 expiry_policy = update_prefix.index("dhcp6c_ia_prefix_expiry_timer_required(remaining_vltime")
 expiry_timer_add = update_prefix.index("dhcp6_timer_add(iapref_timo, sp)", expiry_policy)

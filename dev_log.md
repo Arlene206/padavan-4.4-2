@@ -1,3 +1,9 @@
+## 2026-12-26 — Discard DHCPv6 IA options with invalid lifetimes
+
+- The shared `update_prefix6()` parser handles both IA_NA addresses and IA_PD delegated prefixes. It previously returned `-1/EINVAL` for preferred-lifetime > valid-lifetime; `update_ia()` then treated that protocol-invalid option as a local kernel failure and made `client6_recvreply()` retransmit/retry the entire Reply.
+- RFC 3315 §22.6 and RFC 3633 §10 require the client/requesting router to discard the individual address/prefix option. Production now validates the lifetime pair through `dhcp6c_ia_lifetimes_valid()`, logs and returns success with clean errno for only that malformed option, preserving any previously installed IA state and allowing the rest of the Reply to proceed.
+- Added GNU89 policy regression cases for finite, equal, zero and infinite lifetime pairs, plus invalid finite/infinite preferred lifetimes. Extended `scripts/check_dhcp6c_ia_publication.py` to require discard-before-controller-mutation and test registration. No local C/Python run was performed; exact-head IA Actions are the test gate. THIS COMMIT.
+
 ## 2026-12-26 — Preserve DHCPv6 callback errors across unlock cleanup
 
 - `dhcp6c_main()` could replace a coherent-settings snapshot error or LAN-address/DNS publication error with a secondary callback-session unlock error. It now normalizes and logs secondary unlock errno while preserving the primary callback error through `dhcp6c_callback_primary_errno()`; unlock failure remains fatal when callback work itself succeeded.

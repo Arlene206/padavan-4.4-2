@@ -135,6 +135,20 @@ dhcp6c_ia_na_address_needs_remove(int address_owned)
 	return address_owned != 0;
 }
 
+/*
+ * RFC 3315 IA Address and RFC 3633 IA_PD Prefix options must be discarded
+ * when preferred lifetime exceeds valid lifetime. Infinity is UINT32_MAX.
+ */
+static inline int
+dhcp6c_ia_lifetimes_valid(uint32_t preferred_lifetime,
+			  uint32_t valid_lifetime,
+			  uint32_t infinite_lifetime)
+{
+	return valid_lifetime == infinite_lifetime ||
+		(preferred_lifetime != infinite_lifetime &&
+		 preferred_lifetime <= valid_lifetime);
+}
+
 /* Only finite, nonzero valid lifetimes need an expiry timer. */
 static inline int
 dhcp6c_ia_prefix_expiry_timer_required(unsigned long valid_lifetime,
