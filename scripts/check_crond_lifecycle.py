@@ -54,6 +54,7 @@ def function_body(source, signature):
 
 services = read("trunk/user/rc/src/services.c")
 lock = read("trunk/user/rc/src/crond_lifecycle_lock.h")
+service_status = read("trunk/user/rc/src/service_start_status.h")
 lock_test = read("trunk/user/rc/src/tests/crond_lifecycle_lock.c")
 policy = read("trunk/user/rc/src/crond_daemon_policy.h")
 test = read("trunk/user/rc/src/tests/crond_daemon_policy.c")
@@ -89,6 +90,7 @@ lock_finish = function_body(
 )
 assert "crond_lifecycle_lock_release(lock_fd)" in lock_finish
 assert "cannot release lifecycle lock" in lock_finish
+assert lock_finish.index("logmessage(") < lock_finish.index("rc_service_lifecycle_restore_errno(release_errno)") < lock_finish.index("return -1;")
 for public_name, internal_name in (
     ("start_crond(void)", "start_crond_unlocked()"),
     ("stop_crond(void)", "stop_crond_unlocked()"),
@@ -96,17 +98,18 @@ for public_name, internal_name in (
 ):
     public = function_body(services, public_name)
     assert "crond_lifecycle_lock_acquire()" in public
-    restore = "crond_lifecycle_lock_restore_errno(lock_status)"
+    restore = "rc_service_lifecycle_restore_errno(lock_status)"
     assert restore in public
     assert public.index("logmessage(") < public.index(restore) < public.index("return -1;")
     assert internal_name in public
     assert "crond_lifecycle_lock_finish(" in public
 
 assert "crond_lifecycle_lock_acquire()" in services
-assert "saved_errno > 0 ? saved_errno : EIO" in lock
-assert "crond_lifecycle_lock_restore_errno(saved_errno)" in lock_test
+assert "saved_errno > 0 ? saved_errno : EIO" in service_status
+assert "rc_service_lifecycle_restore_errno(saved_errno)" in lock_test
 assert "errno == EBUSY" in lock_test and "errno == EIO" in lock_test
-assert "crond_lifecycle_lock_restore_errno(lock_status)" in services
+assert "rc_service_lifecycle_restore_errno(lock_status)" in services
+assert "rc_service_lifecycle_restore_errno(release_errno)" in services
 assert "CROND_LIFECYCLE_LOCK_FILE \"/tmp/.crond.lifecycle.lock\"" in lock
 assert "O_NOFOLLOW | O_CLOEXEC" in lock
 assert "st.st_nlink != 1" in lock

@@ -3,6 +3,13 @@
 
 #include <errno.h>
 
+/* logmessage()/syslog may overwrite errno; restore the lifecycle failure. */
+static inline void
+rc_service_lifecycle_restore_errno(int saved_errno)
+{
+	errno = saved_errno > 0 ? saved_errno : EIO;
+}
+
 /*
  * Stop hooks may return a nonzero status without writing errno (for example,
  * system() can return a shell wait status). Clear stale errno before invoking

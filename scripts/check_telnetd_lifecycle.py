@@ -158,6 +158,7 @@ finish = function_body(
 )
 assert "telnetd_lifecycle_lock_release(lock_fd)" in finish
 assert "cannot release lifecycle lock" in finish
+assert finish.index("logmessage(") < finish.index("rc_service_lifecycle_restore_errno(release_errno)") < finish.index("return -1;")
 for public, internal in (
     ("start_telnetd(void)", "start_telnetd_unlocked()"),
     ("stop_telnetd(void)", "stop_telnetd_unlocked()"),
@@ -167,6 +168,11 @@ for public, internal in (
     assert "telnetd_lifecycle_lock_acquire()" in body
     assert internal in body
     assert "telnetd_lifecycle_lock_finish(" in body
+    lock_fail = body.index("if (lock_fd < 0)")
+    lock_log = body.index("logmessage(", lock_fail)
+    lock_restore = body.index("rc_service_lifecycle_restore_errno(lock_status)", lock_log)
+    lock_return = body.index("return -1;", lock_restore)
+    assert lock_log < lock_restore < lock_return
 
 assert 'TELNETD_LIFECYCLE_LOCK_FILE "/tmp/.telnetd.lifecycle.lock"' in lock
 assert "O_NOFOLLOW | O_CLOEXEC" in lock

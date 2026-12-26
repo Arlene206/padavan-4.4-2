@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "crond_lifecycle_lock.h"
+#include "service_start_status.h"
 
 #define CHECK(condition) do { \
 	if (!(condition)) { \
@@ -155,12 +156,12 @@ test_lock_failure_restores_errno(void)
 
 	saved_errno = EBUSY;
 	simulate_errno_clobbering_log();
-	crond_lifecycle_lock_restore_errno(saved_errno);
+	rc_service_lifecycle_restore_errno(saved_errno);
 	CHECK(errno == EBUSY);
 
 	saved_errno = 0;
 	simulate_errno_clobbering_log();
-	crond_lifecycle_lock_restore_errno(saved_errno);
+	rc_service_lifecycle_restore_errno(saved_errno);
 	CHECK(errno == EIO);
 	return 0;
 }

@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve lifecycle errno across logging for locked daemons
+
+- Found the same caller-visible error loss already corrected for crond acquisition: `logmessage()` could overwrite the errno captured from a failed lifecycle-lock acquisition, while `networkmap`, `telnetd` and `sshd` returned `-1`. The networkmap, telnetd, sshd and crond lock-release failure branches also logged after assigning errno and then returned `-1` without restoring it.
+- Added a shared `rc_service_lifecycle_restore_errno()` helper, applied it after logging to all 18 `-1`-returning lock-acquire/release paths across those four daemon families, and removed the duplicate crond-only helper. Extended the crond injected errno-clobber regression and the four source-contract checkers.
+- Parent `main`: 3251cf2682e83318cc89b9c1ad87e43d0542cbbd. Exact-head crond, networkmap, telnetd and SSH lifecycle workflows must pass before this slice is considered complete; no local compiler or hardware result is claimed.
+
 ## 2026-12-26 — Align WAN reset-abort contract with readiness-aware publisher
 
 - Exact-head WAN route run #51985085745 on `e33fad7232f407fdd85539ee9dc988ba703b4e1b` passed the source/policy suites through the final WAN reset/security ordering checks, then failed at the source contract for `start_wan_internal()`: it still expected the old `wan_start_abort_with_error_state()` return after a configured WAN reset failure. The implementation correctly uses `wan_start_abort_with_remote_service_status()` so the out-parameter is populated on this early abort too.

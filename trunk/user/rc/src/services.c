@@ -1168,10 +1168,10 @@ crond_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 	if (crond_lifecycle_lock_release(lock_fd) != 0) {
 		release_errno = errno > 0 ? errno : EIO;
 		if (status == 0) {
-			errno = release_errno;
 			logmessage(LOGNAME,
 				   "crond %s failed: cannot release lifecycle lock (status=%d)",
 				   operation, release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}
@@ -1191,7 +1191,7 @@ start_crond(void)
 		logmessage(LOGNAME,
 			   "crond startup refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
-		crond_lifecycle_lock_restore_errno(lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 	status = start_crond_unlocked();
@@ -1210,7 +1210,7 @@ stop_crond(void)
 		logmessage(LOGNAME,
 			   "crond stop refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
-		crond_lifecycle_lock_restore_errno(lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 	status = stop_crond_unlocked();
@@ -1229,7 +1229,7 @@ restart_crond(void)
 		logmessage(LOGNAME,
 			   "crond restart refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
-		crond_lifecycle_lock_restore_errno(lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 	status = restart_crond_unlocked();
@@ -1406,10 +1406,10 @@ start_networkmap(int first_call)
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
 
-		errno = lock_status;
 		logmessage(LOGNAME,
 			   "networkmap startup refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 
@@ -1418,10 +1418,10 @@ start_networkmap(int first_call)
 	if (networkmap_lifecycle_lock_release(lock_fd) != 0) {
 		release_errno = errno > 0 ? errno : EIO;
 		if (status == 0) {
-			errno = release_errno;
 			logmessage(LOGNAME,
 				   "networkmap startup failed: cannot release lifecycle lock (status=%d)",
 				   release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}
@@ -1436,10 +1436,12 @@ stop_networkmap(void)
 
 	lock_fd = networkmap_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		errno = errno > 0 ? errno : EIO;
+		int lock_status = errno > 0 ? errno : EIO;
+
 		logmessage(LOGNAME,
 			   "networkmap stop refused: cannot acquire lifecycle lock (status=%d)",
-			   errno);
+			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 
@@ -1448,10 +1450,10 @@ stop_networkmap(void)
 	if (networkmap_lifecycle_lock_release(lock_fd) != 0) {
 		release_errno = errno > 0 ? errno : EIO;
 		if (status == 0) {
-			errno = release_errno;
 			logmessage(LOGNAME,
 				   "networkmap stop failed: cannot release lifecycle lock (status=%d)",
 				   release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}
@@ -1466,10 +1468,12 @@ restart_networkmap(void)
 
 	lock_fd = networkmap_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		errno = errno > 0 ? errno : EIO;
+		int lock_status = errno > 0 ? errno : EIO;
+
 		logmessage(LOGNAME,
 			   "networkmap restart refused: cannot acquire lifecycle lock (status=%d)",
-			   errno);
+			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 
@@ -1478,10 +1482,10 @@ restart_networkmap(void)
 	if (networkmap_lifecycle_lock_release(lock_fd) != 0) {
 		release_errno = errno > 0 ? errno : EIO;
 		if (status == 0) {
-			errno = release_errno;
 			logmessage(LOGNAME,
 				   "networkmap restart failed: cannot release lifecycle lock (status=%d)",
 				   release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}
@@ -1663,10 +1667,10 @@ telnetd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 	if (telnetd_lifecycle_lock_release(lock_fd) != 0) {
 		release_errno = errno > 0 ? errno : EIO;
 		if (status == 0) {
-			errno = release_errno;
 			logmessage(LOGNAME,
 				   "telnetd %s failed: cannot release lifecycle lock (status=%d)",
 				   operation, release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}
@@ -1683,10 +1687,10 @@ start_telnetd(void)
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
 
-		errno = lock_status;
 		logmessage(LOGNAME,
 			   "telnetd startup refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 	status = start_telnetd_unlocked();
@@ -1702,10 +1706,10 @@ stop_telnetd(void)
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
 
-		errno = lock_status;
 		logmessage(LOGNAME,
 			   "telnetd stop refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 	status = stop_telnetd_unlocked();
@@ -1721,10 +1725,10 @@ run_telnetd(void)
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
 
-		errno = lock_status;
 		logmessage(LOGNAME,
 			   "telnetd restart refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 	status = run_telnetd_unlocked();
@@ -1825,10 +1829,10 @@ sshd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 	if (sshd_lifecycle_lock_release(lock_fd) != 0) {
 		release_errno = errno > 0 ? errno : EIO;
 		if (status == 0) {
-			errno = release_errno;
 			logmessage(LOGNAME,
 				   "SSH %s failed: cannot release lifecycle lock (status=%d)",
 				   operation, release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
 			return -1;
 		}
 	}
@@ -1845,10 +1849,10 @@ stop_sshd(void)
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
 
-		errno = lock_status;
 		logmessage(LOGNAME,
 			   "SSH stop refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 	status = stop_sshd_unlocked();
@@ -2088,10 +2092,10 @@ start_sshd(void)
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
 
-		errno = lock_status;
 		logmessage(LOGNAME,
 			   "SSH start refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 	status = start_sshd_unlocked();
@@ -2267,10 +2271,10 @@ restart_sshd(void)
 	if (lock_fd < 0) {
 		int lock_status = errno > 0 ? errno : EIO;
 
-		errno = lock_status;
 		logmessage(LOGNAME,
 			   "SSH restart refused: cannot acquire lifecycle lock (status=%d)",
 			   lock_status);
+		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
 	status = restart_sshd_unlocked();

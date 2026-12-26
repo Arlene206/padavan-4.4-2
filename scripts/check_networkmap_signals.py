@@ -560,6 +560,16 @@ for wrapper, helper in (
     release_pos = wrapper.index("networkmap_lifecycle_lock_release(lock_fd)")
     assert acquire_pos < action_pos < release_pos
     assert "saved_errno" in wrapper and "status == 0" in wrapper
+    acquire_fail = wrapper.index("if (lock_fd < 0)")
+    acquire_log = wrapper.index("logmessage(", acquire_fail)
+    acquire_restore = wrapper.index("rc_service_lifecycle_restore_errno(lock_status)", acquire_log)
+    acquire_return = wrapper.index("return -1;", acquire_restore)
+    assert acquire_log < acquire_restore < acquire_return
+    release_fail = wrapper.index("if (networkmap_lifecycle_lock_release(lock_fd) != 0)")
+    release_log = wrapper.index("logmessage(", release_fail)
+    release_restore = wrapper.index("rc_service_lifecycle_restore_errno(release_errno)", release_log)
+    release_return = wrapper.index("return -1;", release_restore)
+    assert release_log < release_restore < release_return
 assert "return start_networkmap_unlocked(0);" in restart
 assert "start_networkmap(0);" not in restart
 assert "NETWORKMAP_LIFECYCLE_LOCK_FILE" in lifecycle_lock

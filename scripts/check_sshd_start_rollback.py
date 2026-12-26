@@ -104,6 +104,7 @@ assert "fchmod(fd, S_IRUSR | S_IWUSR)" in lock
 finish = body(services, "sshd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)")
 assert "sshd_lifecycle_lock_release(lock_fd)" in finish
 assert "cannot release lifecycle lock" in finish
+assert finish.index("logmessage(") < finish.index("rc_service_lifecycle_restore_errno(release_errno)") < finish.index("return -1;")
 
 # A checked sshd_enable read returns a positive errno. Do not collapse that
 # first-service status to -1: later service starts may overwrite errno before
@@ -164,6 +165,11 @@ for public, internal in (("start_sshd(void)", "start_sshd_unlocked()"), ("stop_s
     assert "sshd_lifecycle_lock_acquire()" in public_body
     assert internal in public_body
     assert "sshd_lifecycle_lock_finish(" in public_body
+    lock_fail = public_body.index("if (lock_fd < 0)")
+    lock_log = public_body.index("logmessage(", lock_fail)
+    lock_restore = public_body.index("rc_service_lifecycle_restore_errno(lock_status)", lock_log)
+    lock_return = public_body.index("return -1;", lock_restore)
+    assert lock_log < lock_restore < lock_return
 for marker in ("test_rejects_symlink", "test_rejects_hard_link", "test_serializes_processes_and_reports_timeout", "sshd lifecycle lock regression: PASS"):
     assert marker in lock_test
 
