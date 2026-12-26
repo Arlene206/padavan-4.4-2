@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/sshd-start-rollback.yml"
       - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/sshd_daemon_policy.h"
       - "trunk/user/rc/src/tests/sshd_daemon_policy.c"
       - "scripts/check_sshd_start_rollback.py"
@@ -18,6 +19,7 @@ on:
     paths:
       - ".github/workflows/sshd-start-rollback.yml"
       - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/sshd_daemon_policy.h"
       - "trunk/user/rc/src/tests/sshd_daemon_policy.c"
       - "scripts/check_sshd_start_rollback.py"

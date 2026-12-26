@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/telnetd-lifecycle-stability.yml"
       - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/telnetd_lifecycle_lock.h"
@@ -15,6 +16,7 @@ on:
     paths:
       - ".github/workflows/telnetd-lifecycle-stability.yml"
       - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/telnetd_lifecycle_lock.h"

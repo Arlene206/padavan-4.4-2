@@ -1,3 +1,9 @@
+## 2026-12-26 — Include shared lifecycle errno policy in daemon workflow triggers
+
+- The exact `b4139c94a6b551e67d9bbd7aaf2ab3041f98e84c` crond (#51985856560), networkmap (#51985856391), telnetd (#51985856401) and SSH (#51985856656) lifecycle workflows all completed SUCCESS after the shared `rc_service_lifecycle_restore_errno()` fix.
+- Their path filters watched `services.c` and the individual daemon tests/checkers, but omitted the newly shared `service_start_status.h`. Added that header to both push and pull_request path lists in all four workflows so future header-only changes cannot silently skip the corresponding regression suites. Existing duplicate-free filter lists remain intact.
+- Parent `main`: `b4139c94a6b551e67d9bbd7aaf2ab3041f98e84c`. This workflow-only commit will trigger the four exact-head lifecycle suites again; WAN route (#51985856624) and Logger lifecycle (#51985856353) were still queued at inspection.
+
 ## 2026-12-26 — Preserve lifecycle errno across logging for locked daemons
 
 - Found the same caller-visible error loss already corrected for crond acquisition: `logmessage()` could overwrite the errno captured from a failed lifecycle-lock acquisition, while `networkmap`, `telnetd` and `sshd` returned `-1`. The networkmap, telnetd, sshd and crond lock-release failure branches also logged after assigning errno and then returned `-1` without restoring it.
