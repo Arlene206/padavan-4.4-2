@@ -1,3 +1,9 @@
+## 2026-12-26 — SSH errno restoration and cross-session handoff
+
+- Commit `4b72d60e54e1e702637c1f1aa416d11a1175e139` restores saved SSH process-inventory, mode-switch/stop verification, and readiness-timeout errors after `logmessage()`, before returning or invoking startup recovery. Extended `check_sshd_start_rollback.py` with ordered source assertions for seven paths. This is a source-level reliability change; no hardware result is claimed.
+- Exact push runs queried for this SHA: 50; state totals {"queued":40,"cancelled":10}. Do not mark the commit fully verified until all required exact-SHA workflows complete.
+- Live main at handoff preparation: `11b05b534f5527ae583e0c3f7645b9ed7804a835`; Compare `4b72d60e` to live `main`: status=ahead, ahead_by=4, behind_by=0. Next: poll latest live-head Actions, then continue targeted inspection of lifecycle errno capture/restore paths.
+
 ## 2026-12-26 — Preserve stop errno when firewall rejection contains management listeners
 
 - When firewall initialization is unverified, PID 1 actively stops HTTPD, telnetd and (when built) SSH. These public stop functions can return legacy `-1` when their lifecycle lock cannot be acquired/released, with the concrete error in `errno`. The containment branch logged each status and fed it to `rc_first_service_start_status()`, discarding the actionable cause.

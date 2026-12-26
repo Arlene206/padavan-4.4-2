@@ -1,3 +1,19 @@
+## 2026-12-26 — Handoff after SSH errno propagation
+
+- Live main at handoff preparation: `11b05b534f5527ae583e0c3f7645b9ed7804a835`. Compare `4b72d60e` to live `main`: status=ahead, ahead_by=4, behind_by=0.
+- Backup refs last read: refs/heads/backup/pre-plugin-overhaul-2026-11-14=72f4f157a084f8184b9597ca5bf334b8080e5807. No backup branch was modified.
+- This session's final source commit: `4b72d60e54e1e702637c1f1aa416d11a1175e139` — `fix(sshd): preserve inventory errno across diagnostics` (parent `6ae8152fbfa03747e1b7aca6ff695e7e189e20ea`). It changes `trunk/user/rc/src/services.c` to restore saved process-inventory, stop-verification and timeout errno after diagnostics in SSH start/mode-switch/restart paths; `scripts/check_sshd_start_rollback.py` adds ordered source assertions; `dev_log.md` records the change.
+- Exact push Actions queried for `4b72d60e54e1e702637c1f1aa416d11a1175e139`: 50 run(s); states {"queued":40,"cancelled":10}. This session did not confirm a complete all-green exact-SHA Actions set. Re-query the current live main SHA before deciding whether the SSH/Process inventory checks passed.
+- Earlier same-session implementation commits include `05fb4bad` (RC timezone command result propagation), `c26032f` (errno-aware boot status helper), `edf6b78` (protected listener/VPN boot errno), `e52641b` (LLTD unlock errno), `bb8a589` (RStats unlock errno), `92fbdeb` (VPN lease/timeout errno), `41da7fe` (networkmap errno), `e6a30f0` (Crond/infosvr launch errno), and `4b72d60` (SSH process-inventory errno). Checker-only followups include `9bcdcf9`, `2594035`, `8edbc3a`, `5b31eb4`, `fea3c84`, and `e33f412`. These are commits on this multi-session development line; verify ancestry on live main if another session has rebased or moved the branch.
+- Regression coverage added/updated: GNU89 service-start result policy tests, timezone result policy tests, and source-level integration contracts for Crond, networkmap, VPN, LLTD, RStats, SSH, and HTTPD/LAN boot paths. The recorded GNU89/ASan/UBSan policy binaries passed in earlier ancestor runs, but those results are not a substitute for exact live-head CI.
+- No physical-router firmware boot, service lifecycle, or hardware acceptance test was performed by this session. An older XY-C1 ancestor build passed, but it does not validate these later source changes.
+
+### Next task
+
+1. Poll exact-SHA Actions for live main `11b05b534f5527ae583e0c3f7645b9ed7804a835`, especially SSH daemon rollback, Process lifecycle inventory, VPN, Crond/networkmap and XY-C1 firmware build. Inspect and fix any failing checker rather than assuming ancestor results apply.
+2. Continue targeted errno-preservation review of RC lifecycle wrappers and their inner launch/rollback paths. The last broad text scan was heuristic and did not produce a verified additional defect; inspect candidate functions before changing code.
+3. After each source fix, run regression(s), create one complete tree/commit, update main with `expected_sha` and `force:false`, then inspect Actions for that exact commit.
+
 # Cross-session execution mandate
 
 Continue as the same autonomous maintainer on live `main`. Recover repository state once per conversation, then implement concrete defects. Each logical task is one atomic main commit: create all blobs, one complete Git tree and one commit, then update `main` with `force=false` and `expected_sha`. Never force-push, create development branches or PRs, publish partial multi-file changes, or modify the frozen backup.
