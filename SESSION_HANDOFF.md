@@ -25,9 +25,19 @@ Complete exact-head CI validation for the LAN bridge fail-closed guest-isolation
 - Local Python test execution: NOT RUN (no local checkout). Exact-head Actions for this commit are required to validate the checker and handoff updates.
 - No new L3 firmware build or L4 hardware verification is claimed.
 
+## Current WireGuard runtime-event CI
+
+Tested source SHA: d3752a09898809df369374ac2dae5b869233b256.
+Relevant exact-head push workflows: 0 PASS, 8 PENDING, 0 FAILED, total 8.
+Pending: MiniUPnP options parser whitespace and pointer safety (51930686737); MiniUPnP select descriptor bounds regression (51930686664); MiniUPnP NFQUEUE SSDP packet framing regression (51930686711); MiniUPnP UDP datagram receive framing regression (51930686670); MiniUPnP SSDP M-SEARCH header bounds regression (51930686701); MiniUPnP network and lease text input safety (51930686691); 802.1x event-loop, descriptor and RADIUS safety (51930686677); HTTPD Authentication and Security Regression (51930686650).
+Failed: none.
+XY-C1 production gates: [].
+Frozen backup ref: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+
 ## Exact first action for the next GPT
 
-Fetch live main and inspect every Action whose head_sha exactly equals THIS COMMIT. Confirm LAN bridge/wireless settle and AI handoff docs pass, plus the current Process inventory/lifecycle and guest isolation results. For any failure, inspect the first causal job log and make a separate atomic repair. Once validation is green, resume the roadmap P1 PID 1 startup-result propagation task, then continue to another caller-backed lifecycle/network defect.
+Continue the next independent P1 source audit while the listed exact-SHA workflows are pending; return to any failures as soon as they complete.
+
 
 ## Mandatory handoff checkpoint
 

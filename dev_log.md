@@ -1,3 +1,15 @@
+## 2026-12-26 — Exact SHA handoff checkpoint
+
+- Tested source SHA: d3752a09898809df369374ac2dae5b869233b256.
+- Relevant exact-head push workflows: 0 PASS, 8 PENDING, 0 FAILED, total 8.
+- Pending: MiniUPnP options parser whitespace and pointer safety (51930686737); MiniUPnP select descriptor bounds regression (51930686664); MiniUPnP NFQUEUE SSDP packet framing regression (51930686711); MiniUPnP UDP datagram receive framing regression (51930686670); MiniUPnP SSDP M-SEARCH header bounds regression (51930686701); MiniUPnP network and lease text input safety (51930686691); 802.1x event-loop, descriptor and RADIUS safety (51930686677); HTTPD Authentication and Security Regression (51930686650).
+- Failed: none.
+- XY-C1 production gates: [].
+- Frozen backup ref: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Next action: Continue the next independent P1 source audit while the listed exact-SHA workflows are pending; return to any failures as soon as they complete.
+
+---
+
 ## 2026-12-26 — Correct bridge-wait index contract and handoff checkpoint
 
 - Follow-up to d0cab64825c6890738d5d82a8964092a700cf517: the bridge wait checker now calculates every source position from bridge_compact, avoiding raw-source/compacted-source offset mixing while enforcing the new wait/radio/guest-isolation/rollback/br0 order.
