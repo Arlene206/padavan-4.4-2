@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve DHCPv6 startup preflight and unlock errno
+
+- Fixed four `start_dhcp6c_with_settings()` error exits where `logmessage()` could overwrite errno associated with a returned `-1`: invalid interface token, invalid DHCPv6 settings, callback-session lock acquisition, and callback-session unlock after a successful launch.
+- Positive validation statuses remain authoritative; negative lock/unlock failures normalize to their captured errno or `EIO`. Successful-launch state publication remains unchanged so the caller can still roll back a live client when session unlock fails.
+- Extended `check_dhcp6c_start_presence.py` with exact capture/log/restore/return ordering assertions. Existing WAN DHCP callback Actions already execute this checker.
+- No local host test or firmware build is claimed; exact-SHA Actions are the verification gate.
+
 ## 2026-12-26 — Preserve DHCPv6 stop errno through callback locks and callers
 
 - `stop_dhcp6c()` now captures/normalizes errno when callback-session lock acquisition or daemon stop returns a negative status, before logging or callback-lock release can overwrite it. The negative stop errno is restored after final cleanup diagnostics.

@@ -2577,10 +2577,12 @@ start_dhcp6c_with_settings(
 	ifname_status = wan_ifname_copy(validated_ifname,
 					 sizeof(validated_ifname), wan_ifname);
 	if (ifname_status != 0) {
-		errno = ifname_status;
+		saved_errno = ifname_status > 0 ? ifname_status : EIO;
+		errno = saved_errno;
 		logmessage("DHCPv6 WAN Client",
 			   "refusing client startup for invalid interface token (status=%d)",
 			   ifname_status);
+		errno = saved_errno;
 		return -1;
 	}
 	wan_ifname = validated_ifname;
@@ -2590,10 +2592,12 @@ start_dhcp6c_with_settings(
 	dhcp_flags[2] = lan6_auto;
 	settings_status = wan6_dhcp_flags_validate(dhcp_flags, 3U);
 	if (settings_status != 0) {
-		errno = settings_status;
+		saved_errno = settings_status > 0 ? settings_status : EIO;
+		errno = saved_errno;
 		logmessage("DHCPv6 WAN Client",
 			   "refusing startup with invalid DHCPv6 configuration snapshot (status=%d)",
 			   settings_status);
+		errno = saved_errno;
 		return -1;
 	}
 	wan6_dhcp = dhcp_flags[0];
@@ -2614,11 +2618,14 @@ start_dhcp6c_with_settings(
 		return wan6_hwaddr_status;
 
 	
+	errno = 0;
 	session_fd = dhcp6c_callback_session_lock_owner(&generation, 1);
 	if (session_fd < 0) {
+		saved_errno = dhcp6c_callback_negative_status_errno(-1, errno);
 		logmessage("DHCPv6 WAN Client",
 			   "cannot lock callback session before startup (errno=%d)",
-			   errno ? errno : EIO);
+			   saved_errno);
+		errno = saved_errno;
 		return -1;
 	}
 
@@ -2881,11 +2888,14 @@ start_dhcp6c_with_settings(
 
 	*client_started = dhcp6c_callback_start_owns_client(
 		launch_status, 0, 0);
+	errno = 0;
 	unlock_status = dhcp6c_callback_session_unlock_safe(session_fd);
 	if (unlock_status != 0) {
+		saved_errno = dhcp6c_callback_negative_status_errno(-1, errno);
 		logmessage("DHCPv6 WAN Client",
 			   "cannot release callback session lock after client start (errno=%d)",
-			   errno ? errno : EIO);
+			   saved_errno);
+		errno = saved_errno;
 		return -1;
 	}
 	return 0;

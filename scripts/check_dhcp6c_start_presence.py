@@ -209,4 +209,38 @@ down_restore = wan_down_compact.index("if(stop_status<0)errno=stop_errno;", down
 down_return = wan_down_compact.index("returnstop_status;", down_restore)
 assert down_stop < down_failure < down_errno < down_log < down_restore < down_return
 
+
+# Preserve errno on configuration/preflight failures and callback-lock cleanup.
+callback_start_contract = "".join(body.split())
+
+ifname_failure = callback_start_contract.index("if(ifname_status!=0){")
+ifname_capture = callback_start_contract.index("saved_errno=ifname_status>0?ifname_status:EIO;", ifname_failure)
+ifname_log = callback_start_contract.index('logmessage("DHCPv6WANClient","refusingclientstartupforinvalidinterfacetoken(status=%d)",ifname_status);', ifname_capture)
+ifname_restore = callback_start_contract.index("errno=saved_errno;", ifname_log)
+ifname_return = callback_start_contract.index("return-1;", ifname_restore)
+assert ifname_failure < ifname_capture < ifname_log < ifname_restore < ifname_return
+
+settings_failure = callback_start_contract.index("if(settings_status!=0){")
+settings_capture = callback_start_contract.index("saved_errno=settings_status>0?settings_status:EIO;", settings_failure)
+settings_log = callback_start_contract.index('logmessage("DHCPv6WANClient","refusingstartupwithinvalidDHCPv6configurationsnapshot(status=%d)",settings_status);', settings_capture)
+settings_restore = callback_start_contract.index("errno=saved_errno;", settings_log)
+settings_return = callback_start_contract.index("return-1;", settings_restore)
+assert settings_failure < settings_capture < settings_log < settings_restore < settings_return
+
+start_lock = callback_start_contract.index("session_fd=dhcp6c_callback_session_lock_owner(&generation,1);")
+start_lock_failure = callback_start_contract.index("if(session_fd<0){", start_lock)
+start_lock_capture = callback_start_contract.index("saved_errno=dhcp6c_callback_negative_status_errno(-1,errno);", start_lock_failure)
+start_lock_log = callback_start_contract.index('logmessage("DHCPv6WANClient","cannotlockcallbacksessionbeforestartup(errno=%d)",saved_errno);', start_lock_capture)
+start_lock_restore = callback_start_contract.index("errno=saved_errno;", start_lock_log)
+start_lock_return = callback_start_contract.index("return-1;", start_lock_restore)
+assert start_lock < start_lock_failure < start_lock_capture < start_lock_log < start_lock_restore < start_lock_return
+
+success_unlock = callback_start_contract.rindex("unlock_status=dhcp6c_callback_session_unlock_safe(session_fd);")
+success_unlock_failure = callback_start_contract.index("if(unlock_status!=0){", success_unlock)
+success_unlock_capture = callback_start_contract.index("saved_errno=dhcp6c_callback_negative_status_errno(-1,errno);", success_unlock_failure)
+success_unlock_log = callback_start_contract.index('logmessage("DHCPv6WANClient","cannotreleasecallbacksessionlockafterclientstart(errno=%d)",saved_errno);', success_unlock_capture)
+success_unlock_restore = callback_start_contract.index("errno=saved_errno;", success_unlock_log)
+success_unlock_return = callback_start_contract.index("return-1;", success_unlock_restore)
+assert success_unlock < success_unlock_failure < success_unlock_capture < success_unlock_log < success_unlock_restore < success_unlock_return
+
 print("DHCPv6 start readiness and rollback contract: PASS")
