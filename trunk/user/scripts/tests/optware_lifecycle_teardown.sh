@@ -321,6 +321,18 @@ done
 }
 echo "Optware checked service runner rejects symlinked ancestors before hooks: PASS"
 
+# A missing final init.d directory is permitted by ancestry-only validation
+# as a prospective path, but teardown must reject it before treating it as an
+# empty service set or allowing swapoff/unmount to proceed.
+checked_missing_root="$tmpdir/checked-missing-opt"
+mkdir -p "$checked_missing_root/etc"
+if optware_lifecycle_run_services_checked \
+	"$checked_missing_root" "$checked_missing_root/etc/init.d" stop; then
+	echo "Optware teardown accepted a missing required init.d directory" >&2
+	exit 1
+fi
+echo "Optware checked service runner rejects a missing init.d directory: PASS"
+
 # The teardown caller must keep host links intact until its unmount has
 # succeeded. Exercise the extracted restoration helper with isolated paths.
 opt_umount="$script_dir/../../optware/opt-umount.sh"

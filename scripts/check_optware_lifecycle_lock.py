@@ -48,10 +48,17 @@ stop_test = STOP_TEST.read_text()
 start_caller = START_CALLER.read_text()
 mount_caller = MOUNT_CALLER.read_text()
 stop_caller = STOP_CALLER.read_text()
+checked_runner_start = helper.index("optware_lifecycle_run_services_checked()")
+checked_runner_end = helper.index(chr(10) + "}", checked_runner_start)
+checked_runner = helper[checked_runner_start:checked_runner_end]
 require("if [ -d /opt/etc/init.d ]" not in stop_caller and
         "if [ -d /opt/etc/init.d ] ; then" not in stop_caller and
-        "if ! optware_lifecycle_stop_services /opt/etc/init.d; then" in stop_caller,
-        "Optware teardown must fail closed if its required init.d directory disappears")
+        "if ! optware_lifecycle_run_services_checked /opt /opt/etc/init.d stop; then" in stop_caller and
+        "optware_lifecycle_validate_opt_path" in checked_runner and
+        '[ ! -d "$_optware_checked_path" ]' in checked_runner and
+        '[ ! -r "$_optware_checked_path" ]' in checked_runner and
+        '[ ! -x "$_optware_checked_path" ]' in checked_runner,
+        "Optware teardown must revalidate and require an accessible init.d directory before stop hooks")
 aria2_service = (ROOT / "trunk/user/optware/K95aria2").read_text()
 transmission_service = (ROOT / "trunk/user/optware/K95transmission").read_text()
 aria_controller = (ROOT / "trunk/user/aria2/aria.sh").read_text()
@@ -563,7 +570,7 @@ package_check_second = stop_caller.index("if ! optware_lifecycle_check_package_c
 package_check_third = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_second + 1)
 require(stop_caller.count("if ! optware_lifecycle_check_package_clients; then") == 3,
         "package client inventory must be checked before services, after services and before unmount")
-service_stop = stop_caller.index("if ! optware_lifecycle_stop_services /opt/etc/init.d; then")
+service_stop = stop_caller.index("if ! optware_lifecycle_run_services_checked /opt /opt/etc/init.d stop; then")
 swap_stop = stop_caller.index("optware_lifecycle_swapoff_file /opt/.swap")
 unmount = stop_caller.index("if ! optware_lifecycle_umount_opt; then")
 require(package_check_first < service_stop < package_check_second < swap_stop <
@@ -704,7 +711,7 @@ package_check_second = stop_caller.index("if ! optware_lifecycle_check_package_c
 package_check_third = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_second + 1)
 require(stop_caller.count("if ! optware_lifecycle_check_package_clients; then") == 3,
         "package client inventory must be checked before services, after services and before unmount")
-service_stop = stop_caller.index("if ! optware_lifecycle_stop_services /opt/etc/init.d; then")
+service_stop = stop_caller.index("if ! optware_lifecycle_run_services_checked /opt /opt/etc/init.d stop; then")
 swap_stop = stop_caller.index("optware_lifecycle_swapoff_file /opt/.swap")
 unmount = stop_caller.index("if ! optware_lifecycle_umount_opt; then")
 require(package_check_first < service_stop < package_check_second < swap_stop <
@@ -849,7 +856,7 @@ package_check_second = stop_caller.index("if ! optware_lifecycle_check_package_c
 package_check_third = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_second + 1)
 require(stop_caller.count("if ! optware_lifecycle_check_package_clients; then") == 3,
         "package client inventory must be checked before services, after services and before unmount")
-service_stop = stop_caller.index("if ! optware_lifecycle_stop_services /opt/etc/init.d; then")
+service_stop = stop_caller.index("if ! optware_lifecycle_run_services_checked /opt /opt/etc/init.d stop; then")
 swap_stop = stop_caller.index("optware_lifecycle_swapoff_file /opt/.swap")
 unmount = stop_caller.index("if ! optware_lifecycle_umount_opt; then")
 require(package_check_first < service_stop < package_check_second < swap_stop <
@@ -1071,7 +1078,7 @@ require("init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);" in
 require('nvram_set_int_temp("usb_opt_start",1)' in "".join(c_function_body(rc_storage, "static int storage_optware_revoke_publish_restart(void)").split()),
         "reauthorization must restore the pending removable Optware start marker")
 require("optware_lifecycle_lock_try_acquire" in revoke_caller and
-        "optware_lifecycle_stop_services /opt/etc/init.d" in revoke_caller and
+        "optware_lifecycle_run_services_checked /opt /opt/etc/init.d stop" in revoke_caller and
         "/proc/mounts" in revoke_caller,
         "revoke script must hold the shared lifecycle lock and use reverse-order stop hooks")
 require("cannot release Optware lifecycle lock" in revoke_caller and
