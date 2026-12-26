@@ -1,3 +1,12 @@
+## 2026-12-26 — Fix UPnP errno diagnostic literals in Process checker
+
+- Exact SHA `6a5f58f1727e5ce7ea1d0edfc434130400a29313`, Process Inventory run `52027765662`, FAILED at step 128 / `scripts/check_process_lifecycle_integration.py:2577`: two expected compact diagnostic strings omitted the percent sign in `(errno %d)`. Production `update_upnp_locked()` emits the correct `errno %d`; after whitespace compaction the matching token is `errno%d`.
+- Updated only the process-inventory-unknown and mapping-reload-signal expected literals. All three other UPnP messages already matched; errno restore and return-order assertions were preserved. No product C change.
+- Exact `6a5f58f` parallel Actions PASS: UDP `52027765691`, SSDP M-SEARCH `52027765709`, options `52027765838`, select `52027765804`, HTTPD `52027765844`, service ESRCH `52027765713`, LLTD `52027765764`, NFQUEUE/SSDP `52027765779`, 802.1x `52027765806`, network/lease `52027765647`, AI handoff `52027765686`.
+- Parent `b57dc37` doc-only exact-head Actions: eight triggered checks PASS; Process was not triggered by path filters. New checker commit requires exact-head Process validation, including all steps skipped after 128. Local tests NOT RUN.
+
+---
+
 ## 2026-12-26 — Correct handoff status for USB reconnect checker run
 
 - Clarified that the prior Process Inventory job exposed 154 total step records; it failed at step128 and therefore did not complete the workflow. The steps after the failed gate were skipped.

@@ -2568,11 +2568,11 @@ upnp_update_locked = c_function_body(
 )
 upnp_update_compact = "".join(upnp_update_locked.split())
 for diagnostic, saved_name in (
-    ("UPnPupdateaborted:processinventoryunknown(errnod)", "saved_errno"),
+    ("UPnPupdateaborted:processinventoryunknown(errno%d)", "saved_errno"),
     ("UPnPupdaterefusedanddaemonstoppedbecausebootfirewall/WANauthorizationwasdenied(status=%d)", "service_policy_status"),
     ("UPnPupdateaborted:serviceconfigurationisunreadable;daemonremainsactive(errno=%d)", "service_policy_status"),
     ("UPnPmappingreloadaborted:cannotinspectleasefile(errno=%d);keepingexistingmappings", "lease_file_status"),
-    ("miniupnpdmappingreloadsignalfailed(errnod)", "saved_errno"),
+    ("miniupnpdmappingreloadsignalfailed(errno%d)", "saved_errno"),
 ):
     log_at = upnp_update_compact.index(diagnostic)
     restore_at = upnp_update_compact.index(

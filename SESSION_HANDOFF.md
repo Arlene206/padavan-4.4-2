@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `6a5f58f1727e5ce7ea1d0edfc434130400a29313`; fetch live `main` on takeover because this commit only corrects a CI source contract and handoff/log records.
+- Active source/test baseline at this checkpoint: parent main SHA `b57dc372feff9953a9887f6ca16f0e6d64ca1375`; this atomic follow-up corrects two stale UPnP diagnostic literals in the Process checker and updates handoff/log. Fetch live `main` and exact-head Actions on takeover.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,20 +51,21 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Parent SHA `45ea3931645e997502f35629b1f590d97a8d6b88` fixed the IAPP call matcher and progressed exact-head Process Inventory run `52027273161` through firmware-update, RC logger, DHCP/PPP and USB modem removal contracts.
-2. Process run `52027273161` failed at step 128 `Verify shared-library and RC integration boundaries`. The stale checker expected direct `errno = wan_reconnect_status;` plus separate `else if (!errno)` and `errno = EIO;` branches. Production correctly derives `wan_reconnect_errno` from status/previous errno/EIO, sets it before logging, restores it after the diagnostic through `rc_service_lifecycle_restore_errno()`, then returns failure. Commit `6a5f58f1727e5ce7ea1d0edfc434130400a29313` updates the assertion to this actual fallback/capture/log/restore order.
-3. The replacement exact-head Process Inventory run `52027765662` on SHA `6a5f58f` was queued/running at the last poll; no PASS/FAIL result is claimed yet. The run will need to pass step 128 and all later regressions (steps 129–152). The previous run exposed 154 job-step records, but only steps through 128 were reached; later steps were skipped after the failure.
-4. Exact SHA `45ea393` PASS: MiniUPnP UDP `52027273225`, MiniUPnP select `52027273244`, 802.1x `52027273238`, NFQUEUE `52027273177`, HTTPD `52027273184`, AI handoff `52027273171`, options `52027273263`, SSDP `52027273257`, MiniUPnP network/lease `52027273243`, LLTD `52027273250`, and service ESRCH race `52027273203`.
-5. XY-C1 source-equivalent L3 evidence remains successful on ancestor SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging, RC helper include-scope, firmware Build, TRX verification and artifact upload PASS. Later commits through `6a5f58f` are checker/workflow/handoff/log-only; exact full-tree SHA `6a5f58f` did not run XY-C1. L4 physical router/hardware remains NOT VERIFIED.
-6. The latest commit changes only the Process Python checker, handoff and log. No production C change. Local checkout and tests are unavailable; local tests NOT RUN.
+1. Exact parent SHA `6a5f58f1727e5ce7ea1d0edfc434130400a29313` corrected the previous USB modem reconnect matcher. Its exact-head Process Inventory run `52027765662` then advanced through the preceding source and policy assertions, including XY-C1 MIPS/uClibc source-trigger coverage, and failed at step 128, `Verify shared-library and RC integration boundaries`.
+2. The actual failure is a stale checker diagnostic literal at `scripts/check_process_lifecycle_integration.py:2577`: the checker expected compact strings ending in `errnod`, while `trunk/user/rc/src/services_ex.c:update_upnp_locked()` logs `(errno %d)`. After whitespace compaction, the exact source tokens are `errno%d`. Both the process-inventory-unknown diagnostic and the mapping-reload-signal diagnostic had the missing percent sign; the other three UPnP diagnostics matched. This atomic follow-up changes only those two expected literals to `errno%d`; errno restoration and return-order assertions remain intact. No product C behavior is changed.
+3. Exact SHA `6a5f58f` Process Inventory `52027765662` FAILED at step 128 with `ValueError: substring not found`; later independent workflow steps were skipped by the failed gate. The failure log showed all prior assertions in the shared-library/RC integration checker passed through the preceding WAN/PPP and XY-C1 source-trigger checks.
+4. Other exact SHA `6a5f58f` workflows PASS: UDP `52027765691`, SSDP M-SEARCH `52027765709`, options `52027765838`, select `52027765804`, HTTPD security `52027765844`, service ESRCH `52027765713`, LLTD `52027765764`, NFQUEUE/SSDP `52027765779`, 802.1x `52027765806`, network/lease `52027765647`, and AI handoff `52027765686`.
+5. Parent documentation-only SHA `b57dc372feff9953a9887f6ca16f0e6d64ca1375` has exact-head PASS for its eight triggered workflows: AI handoff `52028087844`, network/lease `52028087930`, NFQUEUE/SSDP `52028087854`, options `52028087827`, UDP `52028087869`, select `52028087920`, SSDP M-SEARCH `52028087921`, and 802.1x `52028087961`. The Process path-filtered workflow was not triggered by that documentation-only commit.
+6. XY-C1 source-equivalent L3 Build/TRX/artifact evidence remains PASS on ancestor `2d27400f63b4b92569e9291b085f09e88dc4f9bf`, not on the current full tree. L4 physical router/hardware remains NOT VERIFIED.
+7. This atomic follow-up changes the Process checker, handoff and dev log only. No product C change; local checkout/test execution is unavailable and local tests are NOT RUN. The new commit's exact-head Actions must validate the checker fix and execute the workflow steps skipped after step 128.
 
 ## Verification boundary
 
-- Exact SHA `45ea3931645e997502f35629b1f590d97a8d6b88`: Process Inventory `52027273161` FAILED at step 128, line 2157, because checker expected the obsolete errno fallback structure. The preceding source/C regression assertions in the same gate passed until that stale matcher.
-- Same SHA PASS: MiniUPnP UDP `52027273225`, MiniUPnP select `52027273244`, 802.1x `52027273238`, NFQUEUE `52027273177`, HTTPD `52027273184`, AI handoff `52027273171`, options `52027273263`, SSDP `52027273257`, MiniUPnP network/lease `52027273243`, LLTD `52027273250`, and service ESRCH race `52027273203`.
-- Exact SHA `6a5f58f1727e5ce7ea1d0edfc434130400a29313`: replacement Process Inventory run `52027765662` PENDING at last poll. Its exact final conclusion is not yet available.
-- XY-C1 source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`; this is qualified L3 evidence, not exact full-tree `6a5f58f` validation. L4 NOT VERIFIED.
-- Latest change is checker/handoff/log-only; local tests NOT RUN.
+- Exact SHA `6a5f58f1727e5ce7ea1d0edfc434130400a29313`: Process Inventory `52027765662` FAILED at step 128, `scripts/check_process_lifecycle_integration.py:2577`, because two compacted diagnostic literals expected `errnod` rather than the actual source token `errno%d`. The earlier contracts in that gate passed up to this stale matcher; subsequent independent steps were skipped.
+- Same SHA PASS: UDP `52027765691`, SSDP M-SEARCH `52027765709`, options `52027765838`, select `52027765804`, HTTPD `52027765844`, service ESRCH `52027765713`, LLTD `52027765764`, NFQUEUE/SSDP `52027765779`, 802.1x `52027765806`, network/lease `52027765647`, and AI handoff `52027765686`.
+- Parent documentation-only SHA `b57dc372feff9953a9887f6ca16f0e6d64ca1375`: eight triggered workflows PASS (AI handoff, network/lease, NFQUEUE/SSDP, options, UDP, select, SSDP M-SEARCH, 802.1x); Process was not triggered by path filters.
+- XY-C1 source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`; qualified L3 evidence only, not exact full-tree validation. L4 NOT VERIFIED.
+- This follow-up updates only two checker literals, handoff and dev log. Local tests NOT RUN. The new exact-head Process run must pass step 128 and complete all following lifecycle regressions.
 
 ## Mandatory handoff checkpoint
 
@@ -75,9 +76,9 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 ## Exact first action for the next GPT
 
 Fetch live `main`, then inspect push Actions whose `head_sha` exactly matches it:
-- Process Inventory run `52027765662`: confirm USB reconnect status/errno fallback, log and restore contract passes at step 128; then require all remaining steps 129–152 to pass. Investigate the first subsequent failure from the full log rather than weakening the contract.
-- If the full Process workflow is green, continue the next distinct caller-backed P1 startup/service-lifecycle task from the roadmap without reopening already-covered PID-file, WAN IPv6 or completed wireless slices.
-- XY-C1 L3 remains source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`; L4 stays open until router hardware validation.
+- Process Inventory: verify the two UPnP errno diagnostic literals now match `errno%d`; require step 128 to complete and then inspect all later steps that were skipped on `6a5f58f`, including the BusyBox procps, xl2tpd, xupnpd, wireless restart/system-status and final lifecycle regressions. Fix the first real failure rather than weakening contracts.
+- Once the full Process workflow is green, continue a distinct caller-backed P1 service/startup defect from `REFACTOR_ROADMAP.md`; do not reopen completed PID identity, WAN IPv6, wireless or lifecycle contracts without new evidence.
+- XY-C1 L3 evidence is source-equivalent PASS on ancestor `2d27400`; L4 remains NOT VERIFIED pending router hardware validation.
 
 ## Standing rules
 
