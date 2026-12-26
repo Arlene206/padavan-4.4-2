@@ -1040,18 +1040,35 @@ require("storage_optware_start_result_read()" in revoke_retry and
 require("storage_optware_revoke_retry_allowed(" in revoke_retry and
         "storage_optware_revoke_start_allowed(" in revoke_retry,
         "removable Optware revoke retries must use the bounded authorization and attempt policy")
+
+require("storage_optware_revoke_authorization_poll_required(" in revoke_retry and
+        "storage_optware_revoke_complete ||" in revoke_retry and
+        "start_result=storage_optware_revoke_start_worker();" in "".join(revoke_retry.split()) and
+        "storage_optware_revoke_retry_at=uptime()+STORAGE_OPTWARE_REVOKE_RETRY_SECONDS;" in "".join(revoke_retry.split()) and
+        "init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);" in revoke_retry,
+        "removable Optware revoke must keep authorization polling alive after completion, launch errors and retry exhaustion")
+require("init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);" in revoke_finish,
+        "terminal Optware revoke results must schedule an authorization recheck")
+
 require('nvram_set_int_temp("usb_opt_start",1)' in "".join(c_function_body(rc_storage, "static int storage_optware_revoke_publish_restart(void)").split()),
         "reauthorization must restore the pending removable Optware start marker")
 require("optware_lifecycle_lock_try_acquire" in revoke_caller and
         "optware_lifecycle_stop_services /opt/etc/init.d" in revoke_caller and
         "/proc/mounts" in revoke_caller,
         "revoke script must hold the shared lifecycle lock and use reverse-order stop hooks")
+require("optware_mount_state=$(awk" in revoke_caller and
+        'print (found ? "mounted" : "absent")' in revoke_caller and
+        'mounted)' in revoke_caller and 'absent)' in revoke_caller and
+        "cannot read /proc/mounts" in revoke_caller and
+        'if ! awk \'$2 == "/opt" { found = 1 }' not in revoke_caller,
+        "Optware revoke must distinguish an absent /opt mount from an unreadable mount inventory")
+
 for forbidden in ("umount ","ubidetach","swapoff","optware_lifecycle_umount_opt"):
     require(forbidden not in revoke_caller,
             "firewall revocation must not unmount/remount/detach removable storage")
 require("$(ROMFSINST) -p +x /usr/bin/opt-revoke.sh" in optware_makefile,
         "firmware must install the removable Optware revoke worker")
-for marker in ("test_revoke_start_gate","test_deadline_and_process_group_ownership","test_retry_and_resume_gates"):
+for marker in ("test_revoke_start_gate","test_deadline_and_process_group_ownership","test_retry_and_resume_gates","storage_optware_revoke_authorization_poll_required(1,1,-1)"):
     require(marker in revoke_test,"revoke policy regression missing "+marker)
 for marker in ("STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS 30U","STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS 3U","storage_optware_revoke_group_signal_allowed"):
     require(marker in revoke_policy,"revoke policy is missing "+marker)

@@ -6,10 +6,24 @@ if ! optware_lifecycle_lock_try_acquire; then
  logger -t "$self_name" "Optware lifecycle busy; defer runtime revoke"
  exit 1
 fi
-if ! awk '$2 == "/opt" { found = 1 } END { exit !found }' /proc/mounts; then
+if ! optware_mount_state=$(awk '$2 == "/opt" { found = 1 } END { print (found ? "mounted" : "absent") }' /proc/mounts 2>/dev/null); then
+ logger -t "$self_name" "cannot read /proc/mounts; refusing to skip Optware revoke"
  optware_lifecycle_lock_release
- exit 0
+ exit 1
 fi
+case "$optware_mount_state" in
+ mounted)
+  ;;
+ absent)
+  optware_lifecycle_lock_release
+  exit 0
+  ;;
+ *)
+  logger -t "$self_name" "unexpected /proc/mounts result; refusing to skip Optware revoke"
+  optware_lifecycle_lock_release
+  exit 1
+  ;;
+esac
 if [ -L /opt/etc/init.d ] || [ ! -d /opt/etc/init.d ] || [ ! -r /opt/etc/init.d ] || [ ! -x /opt/etc/init.d ]; then
  logger -t "$self_name" "cannot verify Optware init.d directory"
  optware_lifecycle_lock_release

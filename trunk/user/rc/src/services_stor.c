@@ -321,6 +321,8 @@ static int storage_optware_revoke_finish(int result_status)
   storage_optware_revoke_complete=1;
   storage_optware_revoke_retry_at=0;
   logmessage("Storage","removable Optware service hooks stopped after firewall authorization revocation");
+  /* Wake PID 1 to notice reauthorization even after stop completion. */
+  init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
   return 0;
  }
  if(storage_optware_revoke_attempts<STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS) {
@@ -329,6 +331,8 @@ static int storage_optware_revoke_finish(int result_status)
   init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
  } else {
   logmessage("Storage","removable Optware revoke incomplete (status=%d); retry budget exhausted, startup blocked",result_status);
+  /* Keep checking authorization; a later grant must restore startup. */
+  init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
  }
  return result_status;
 }
@@ -389,7 +393,20 @@ static void storage_optware_revoke_retry(void)
   return;
  }
  if(auth_status==0) { (void)storage_optware_revoke_publish_restart(); return; }
- if(storage_optware_revoke_complete || !storage_optware_revoke_restart_pending) return;
+ if(!storage_optware_revoke_restart_pending) return;
+ /*
+  * A successful stop and an exhausted retry budget both still require
+  * periodic authorization checks. Without this wakeup a later firewall
+  * grant would leave Optware stopped until an unrelated hotplug event.
+  */
+ if(storage_optware_revoke_complete ||
+    !storage_optware_revoke_retry_allowed(auth_status,storage_optware_revoke_attempts)) {
+  if(storage_optware_revoke_authorization_poll_required(
+       storage_optware_revoke_pending,storage_optware_revoke_restart_pending,
+       auth_status))
+   init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
+  return;
+ }
  /* Wait for an outstanding opt-start worker before entering the lifecycle lock. */
  if(storage_optware_result_fd>=0) {
   start_result=storage_optware_start_result_read();
@@ -402,7 +419,6 @@ static void storage_optware_revoke_retry(void)
   if(start_result==STORAGE_OPTWARE_START_CHILD_SUCCESS)
    storage_optware_start_ack_pending=1;
  }
- if(!storage_optware_revoke_retry_allowed(auth_status,storage_optware_revoke_attempts)) return;
  now=uptime();
  if(storage_optware_revoke_retry_at>now) {
   delay=(unsigned int)(storage_optware_revoke_retry_at-now);
@@ -411,8 +427,16 @@ static void storage_optware_revoke_retry(void)
  }
  if(storage_optware_revoke_start_allowed(auth_status,
        storage_optware_revoke_pid>0,storage_optware_revoke_complete,
-       storage_optware_revoke_attempts,now,storage_optware_revoke_retry_at))
-  (void)storage_optware_revoke_start_worker();
+       storage_optware_revoke_attempts,now,storage_optware_revoke_retry_at)) {
+  start_result=storage_optware_revoke_start_worker();
+  if(start_result!=0) {
+   logmessage("Storage","cannot launch removable Optware revoke worker (status=%d, attempt=%u/%u)",
+      start_result,storage_optware_revoke_attempts,STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS);
+   storage_optware_revoke_retry_at=uptime()+STORAGE_OPTWARE_REVOKE_RETRY_SECONDS;
+   /* Also recheck authorization when this was the final launch attempt. */
+   init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
+  }
+ }
 }
 
 

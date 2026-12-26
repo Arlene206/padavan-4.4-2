@@ -23,6 +23,11 @@ int main(void)
  assert(storage_optware_revoke_resume_allowed(1,0,0));
  assert(!storage_optware_revoke_resume_allowed(1,1,0));
  assert(!storage_optware_revoke_resume_allowed(1,0,1));
+ assert(storage_optware_revoke_authorization_poll_required(1,1,1));
+ assert(storage_optware_revoke_authorization_poll_required(1,1,-1));
+ assert(!storage_optware_revoke_authorization_poll_required(1,1,0));
+ assert(!storage_optware_revoke_authorization_poll_required(0,1,1));
+ assert(!storage_optware_revoke_authorization_poll_required(1,0,1));
  puts("Removable Optware revoke ownership, deadline, retry and resume gates: PASS");
  return 0;
 }

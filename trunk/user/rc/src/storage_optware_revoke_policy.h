@@ -24,4 +24,17 @@ static inline int storage_optware_revoke_resume_allowed(int restart_pending,int 
 {
  return restart_pending && auth_status == 0 && !active;
 }
+
+/*
+ * Keep a deferred wakeup while a revoked service still has a pending restart.
+ * The timer is also the only retry trigger after stop completion or exhaustion.
+ */
+static inline int
+storage_optware_revoke_authorization_poll_required(int pending,
+                                                   int restart_pending,
+                                                   int auth_status)
+{
+ return pending && restart_pending && auth_status != 0;
+}
+
 #endif
