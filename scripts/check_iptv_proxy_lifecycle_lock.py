@@ -233,10 +233,14 @@ assert "if(result==0)" in wan_stop_wrapper_compact
 
 wan_stop = body(NET_WAN, "stop_wan_locked(void)")
 wan_stop_compact = "".join(wan_stop.split())
-ordered(wan_stop_compact,
-        "stop_iptv_proxies_locked_for_wan_teardown()",
-        "kill_services(svcs_wan,3,1)",
-        "if(stop_status!=0)")
+iptv_stop_position = wan_stop_compact.index(
+    "stop_iptv_proxies_locked_for_wan_teardown()"
+)
+wan_daemon_stop_position = wan_stop_compact.index("kill_services(svcs_wan,3,1)")
+wan_result_gate_position = wan_stop_compact.index(
+    "if(stop_status!=0)", wan_daemon_stop_position
+)
+assert iptv_stop_position < wan_daemon_stop_position < wan_result_gate_position
 assert "iptv_stop_status!=0" in wan_stop_compact
 assert "rc_first_service_start_status(iptv_stop_status,operation_status)" in wan_stop_compact
 wan_daemon_group = wan_stop.split("char* svcs_wan[] =", 1)[1].split("};", 1)[0]
