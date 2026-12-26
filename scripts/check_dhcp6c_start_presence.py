@@ -12,6 +12,57 @@ TEST = (ROOT / "trunk/user/rc/src/tests/dhcp6c_callback_generation.c").read_text
 DETACHED_POLICY = (ROOT / "trunk/user/rc/src/detached_daemon_start_policy.h").read_text(encoding="utf-8")
 DETACHED_TEST = (ROOT / "trunk/user/rc/src/tests/detached_daemon_start_policy.c").read_text(encoding="utf-8")
 
+def function_body(source, signature):
+    """Return a C function body while ignoring braces in comments and literals."""
+    signature_start = source.index(signature)
+    opening = source.index("{", signature_start)
+    depth = 0
+    state = "code"
+    quote = ""
+    index = opening
+
+    while index < len(source):
+        char = source[index]
+        next_char = source[index + 1] if index + 1 < len(source) else ""
+
+        if state == "code":
+            if char == "/" and next_char == "*":
+                state = "block_comment"
+                index += 2
+                continue
+            if char == "/" and next_char == "/":
+                state = "line_comment"
+                index += 2
+                continue
+            if char in ("'", '"'):
+                quote = char
+                state = "quoted"
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[opening + 1:index]
+        elif state == "quoted":
+            if char == "\\":
+                index += 2
+                continue
+            if char == quote:
+                state = "code"
+        elif state == "line_comment":
+            if char == "\n":
+                state = "code"
+        elif state == "block_comment":
+            if char == "*" and next_char == "/":
+                state = "code"
+                index += 2
+                continue
+
+        index += 1
+
+    raise AssertionError(f"unterminated C function body: {signature}")
+
+
 start = SOURCE.index("static int\nstart_dhcp6c_with_settings(")
 end = SOURCE.index("int start_dhcp6c(char *wan_ifname, int *client_started)", start)
 body = SOURCE[start:end]

@@ -152,7 +152,11 @@ def check_dns_forwarder_rc_shutdown_registration():
     start_end = start_body.index("#endif", start_guard)
     start_block = start_body[start_guard:start_end]
     assert "start_dnsforwarder()" in start_block
-    assert "rc_first_service_start_status(start_status, dnsforwarder_start_status)" in start_block
+    start_call = start_block.index("dnsforwarder_start_status = start_dnsforwarder();")
+    errno_capture = start_block.index("dnsforwarder_start_errno = errno;", start_call)
+    aggregate_call = start_block.index("rc_service_start_status_with_errno(", errno_capture)
+    aggregate = "".join(start_block[aggregate_call:].split())
+    assert "start_status,dnsforwarder_start_status,dnsforwarder_start_errno" in aggregate
 
     stop_guard = stop_body.index("#if defined(APP_DNSFORWARDER)")
     stop_end = stop_body.index("#endif", stop_guard)

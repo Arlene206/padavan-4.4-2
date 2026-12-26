@@ -1,3 +1,10 @@
+## 2026-12-26 — Repair DHCPv6, boot lifecycle and firmware checker contracts
+
+- Exact-head main SHA `699c74aea970ad6e05fef8d3cf10ff9af5f0030c`: DHCPv6 IA `52022506382` and WAN callback `52022506439` reached and passed their GNU89 C policy regressions, including detached-daemon rollback and callback-generation tests, then failed because `check_dhcp6c_start_presence.py` called an undefined `function_body()`. Added the comment/string-aware C body extractor used by its subsequent assertions.
+- Parent fb1 Process lifecycle `52022307474`: multiple lifecycle binaries and shell regressions passed, then its Python checker rejected the production DNS Forwarder boot aggregate. Updated the contract to require capture of `dnsforwarder_start_errno` and the current `rc_service_start_status_with_errno(status, result, errno)` call.
+- Parent fb1 XY-C1 `52022307469`: firmware stop errno policy passed, then checker line 579 expected a direct errno assignment after UPnP/services stop failure. Production uses `rc_service_lifecycle_restore_errno()`; aligned the checker. Build/TRX/artifact were not reached on fb1.
+- Checker/handoff-only atomic change; no local tests or production-source changes. Validate DHCP, WAN, Process and complete XY-C1 Build/TRX/artifact on this exact SHA. THIS COMMIT.
+
 ## 2026-12-26 — Correct DHCPv6 rollback fixture declaration matcher
 
 - Exact-head fb1 SHA fb1f292fd0fdc1aeaaccb208a9138c9836710da0: DHCPv6 IA publication 52022307497 and WAN DHCP callback 52022307494 both passed the associated GNU89 C regressions, including callback generation and detached-daemon rollback tests, then failed at line 314 of check_dhcp6c_start_presence.py. The fixture declares int stop_status = 0;, int stop_errno = 0;, and int scan_error = 0; on separate lines; checker expected one combined declaration. Replaced the single spelling-dependent assertion with three semantic declaration checks.

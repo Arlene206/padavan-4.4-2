@@ -576,7 +576,7 @@ upnp_failure = block(flash, "if (upnp_stop_status != 0)")
 assert "MiniUPnPd did not stop" in upnp_failure
 assert "first errno=%d" in upnp_failure
 stop_failure = block(flash, "if (upnp_stop_status != 0 || service_stop_status != 0)")
-assert "errno = saved_errno > 0 ? saved_errno : EIO;" in stop_failure
+assert "rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);" in stop_failure
 assert "firmware_update_restore_background_services(&background_services);" in stop_failure
 assert "first errno=%d" in stop_failure
 assert "return -1;" in stop_failure
