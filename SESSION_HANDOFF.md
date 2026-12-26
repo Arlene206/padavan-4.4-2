@@ -34,22 +34,20 @@ Previously completed work that must not be re-audited without new evidence:
 
 ## Verification boundary
 
-- Optware hook confinement: exact-8b1bd8 Process fail-closed #51958057743 and Storage Hotplug #51958057771 — SUCCESS. Closed; do not repeat audits absent new evidence.
+- Optware hook confinement: exact-8b1bd8 Process fail-closed #51958057743 and Storage Hotplug #51958057771 — SUCCESS. Closed.
 - iNIC LAN/switch isolation: exact-4d5170 LAN bridge/wireless settle #51959169012 and RTL8367C VLAN apply #51959168946 — SUCCESS.
-- Deferred callback marker fix:
-  - On exact product/test SHA `9bb7954149078c4619763e2985a92e8d507344bc`, WAN interface teardown #51959493448, WAN DHCP callback #51959493574, AI handoff #51959493362, Process inventory #51959493366, workflow-size guard #51959493553, DNSMasq lifecycle #51959493357, router-mode NVRAM #51959493658 and NVRAM transaction audit #51959493416 — SUCCESS.
-  - WAN route operation #51959493338 initially failed only because `scripts/check_wan_deferred_watchdog_status.py` still expected the removed generic file-existence check. The checker was updated in `608b41f9dfc0803c52925e318ca83042f29c2b7e`; its exact-head WAN route run #51959884422 was IN_PROGRESS at the last poll, compiling/running later IPv6 gateway-route tests after the deferred-watchdog test.
-  - Process inventory and lifecycle fail-closed #51959493548 — FAILURE at a stale workflow source assertion: `.github/workflows/process-lifecycle-regression.yml` expected log text `optional iNIC isolation reset failed`, while the parent-4d production fix now emits `required iNIC isolation reset failed (status=%d); VLAN restart remains fail-closed`. The earlier lifecycle/sanitizer and LAN bridge checks had passed; this is a workflow contract mismatch, not a demonstrated runtime regression. This commit aligns that exact assertion.
-  - XY-C1 Firmware #51959493608 on 9bb was still at Build XY-C1; TRX verification/artifact upload had not completed. No L3 result is claimed. No physical-router L4 is claimed.
-- The older 4d parent switch CLI #51959168773, XY-C1 #51959168767 and HTTPD #51959168688 were superseded for current product-source qualification. Use only same-source Build + TRX verification + artifact success for L3.
-- No local firmware toolchain or physical router was available. GitHub Actions provide the only claimed test execution evidence.
+- Deferred callback marker source/test fix, exact SHA `9bb7954149078c4619763e2985a92e8d507344bc`: WAN interface teardown #51959493448 and WAN DHCP callback #51959493574 — SUCCESS; the teardown job compiled/ran the GNU89 ASan/UBSan marker policy test. AI handoff #51959493362, Process inventory #51959493366, workflow-size #51959493553, DNSMasq #51959493357, router-mode NVRAM #51959493658 and NVRAM transaction audit #51959493416 — SUCCESS.
+- WAN route operation #51959493338 originally exposed a stale standalone checker. Commit `608b41f9dfc0803c52925e318ca83042f29c2b7e` fixed it, but exact-head run #51959884422 then failed at a duplicate embedded check in `.github/workflows/wan-route-status.yml:1395`. That embedded copy still looked for generic `check_if_file_exist_status(SCRIPT_UDHCPC_WAN,...)`; this commit now checks the exact `/sbin/rc` symlink state, errno normalization and error-before-no-op order.
+- Process fail-closed #51959493548 on 9bb failed on a stale assertion expecting an “optional iNIC” diagnostic. `a6519ada5b908e4906ce38310f39d1e198798b2a` aligned the assertion with the actual fail-closed error. Exact a651 process run #51960110031 was in progress at the last poll; this run must close it.
+- XY-C1 #51959493608 on 9bb was still at Build XY-C1 when last polled; TRX/artifact steps had not completed. No L3 claim. Physical-router L4 is NOT VERIFIED.
+- No local firmware toolchain/router was available. GitHub Actions are the only test evidence claimed.
 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; poll the exact-head Process inventory/lifecycle regression triggered by the iNIC assertion correction and the WAN route checker run after `608b41f`. Inspect only the first causal failure if either fails; the current source fix should be validated by its exact sanitizer/contract Actions.
-2. Continue polling XY-C1 Firmware #51959493608 on production source SHA `9bb7954149078c4619763e2985a92e8d507344bc` through Build, TRX verification and artifact upload. L3 requires all three SUCCESS on the same product source SHA; no physical L4 is claimed.
-3. Continue a distinct caller-backed P1 RC/PID 1 startup-result or network/wireless/router-state defect from `REFACTOR_ROADMAP.md`. Do not repeat completed Optware hook confinement, PID-file/procfs, WireGuard connmark, iNIC isolation or deferred callback-marker audits.
+1. Fetch live `main`; poll the WAN route operation and Process inventory/lifecycle runs triggered by the embedded callback and iNIC workflow-contract repairs. Inspect the first causal failure if either fails; do not repeat completed source-level audits.
+2. Continue polling XY-C1 Firmware #51959493608 for exact product SHA `9bb7954149078c4619763e2985a92e8d507344bc` through Build, TRX verification and artifact upload. L3 requires every step SUCCESS on the same production SHA; no physical L4 is claimed.
+3. Continue a distinct caller-backed P1 RC/PID 1 startup-result or network/wireless/router-state defect from `REFACTOR_ROADMAP.md`. Do not repeat Optware hook confinement, PID-file/procfs, WireGuard connmark, iNIC isolation or deferred callback-marker reviews.
 
 
 ## Mandatory handoff checkpoint

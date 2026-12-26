@@ -1,3 +1,12 @@
+## 2026-12-26 — Align WAN route workflow with managed deferred callback identity
+
+- The WAN route operation run #51959884422 on exact SHA `608b41f9dfc0803c52925e318ca83042f29c2b7e` passed the updated standalone checker, then failed at line 1395 in the workflow's embedded source contract. A duplicate assertion still required the old generic `check_if_file_exist_status(SCRIPT_UDHCPC_WAN,...)` call.
+- Updated the embedded `wan-route-status.yml` contract to assert exact `/sbin/rc` callback symlink inspection, errno preservation, normalization via `wan_deferred_reconnect_callback_ready()`, failure return before the already-published no-op, and the adversarial regular-file/foreign-symlink regression.
+- The Process fail-closed run #51959493548 exposed a separate stale “optional iNIC isolation reset failed” assertion; `a6519ada5b908e4906ce38310f39d1e198798b2a` aligns it with the production fail-closed diagnostic. Exact a651 run #51960110031 was IN_PROGRESS at the last poll.
+- Parent `main` SHA: `a6519ada5b908e4906ce38310f39d1e198798b2a`. New WAN route workflow Actions must verify the duplicate contract correction. No firmware L3 or hardware L4 is claimed.
+
+---
+
 ## 2026-12-26 — Align process-lifecycle contract with required iNIC isolation failure
 
 - Exact-9bb Process inventory and lifecycle fail-closed run #51959493548 failed in the embedded LAN startup source contract at the stale assertion `"optional iNIC isolation reset failed" in switch_vlan`. The production code on parent 4d intentionally changed this path to a required gate and emits `"required iNIC isolation reset failed (status=%d); VLAN restart remains fail-closed"`; this is a test-contract mismatch, not a runtime failure.

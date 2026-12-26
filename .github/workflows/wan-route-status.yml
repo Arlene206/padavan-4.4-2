@@ -2190,15 +2190,26 @@ jobs:
 
           deferred_connect = body(wan, "deferred_wan_connect(void)")
           deferred_compact = "".join(deferred_connect.split())
+          deferred_policy = (rc / "wan_deferred_reconnect_policy.h").read_text()
+          deferred_test = (rc / "tests/wan_deferred_reconnect_policy.c").read_text()
           script_inspect = deferred_compact.index(
-              "check_if_file_exist_status(SCRIPT_UDHCPC_WAN,&script_exists)")
-          script_error = deferred_compact.index("if(script_status!=0)", script_inspect)
+              'script_link_state=ppp_callback_link_state_with("/sbin/rc",SCRIPT_UDHCPC_WAN,&ppp_callback_link_system_ops)'
+          )
+          script_errno = deferred_compact.index("script_link_errno=errno;", script_inspect)
+          script_decision = deferred_compact.index(
+              "script_status=wan_deferred_reconnect_callback_ready(script_link_state,script_link_errno,&script_exists);",
+              script_errno,
+          )
+          script_error = deferred_compact.index("if(script_status!=0){", script_decision)
           script_return = deferred_compact.index("returnscript_status;", script_error)
-          script_present = deferred_compact.index("if(script_exists)", script_return)
+          script_present = deferred_compact.index("if(script_exists)return0;", script_return)
           deadline_clear = deferred_compact.index("clear_deferred_wan_reconnect_status()", script_present)
-          assert script_inspect < script_error < script_return < script_present < deadline_clear
-          assert "check_if_file_exist(" not in deferred_connect
-          assert "cannot inspect WAN DHCP callback script" in deferred_connect
+          assert (script_inspect < script_errno < script_decision < script_error <
+                  script_return < script_present < deadline_clear)
+          assert "check_if_file_exist_status(SCRIPT_UDHCPC_WAN" not in deferred_compact
+          assert "cannot verify managed WAN DHCP callback link" in deferred_connect
+          assert "wan_deferred_reconnect_callback_ready" in deferred_policy
+          assert "test_deferred_callback_marker_requires_exact_owned_link" in deferred_test
           file_presence_test = Path("trunk/user/rc/src/tests/file_presence_policy.c").read_text()
           assert "test_unexpected_stat_failures_are_propagated" in file_presence_test
           for token in ("S_ISDIR(st.st_mode)", "S_ISVTX", "S_ISLNK(st.st_mode)",
