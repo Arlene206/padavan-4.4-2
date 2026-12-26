@@ -2166,7 +2166,7 @@ jobs:
               unplug = body[remove_branch:body.index("goto out_unlock;", remove_branch)]
               assert unplug.index("swapoff_status = report_device_swapoff(device_name)") < unplug.index("queue_storage_hotplug_notification(device_name, ")
               assert 'queue_storage_hotplug_notification(device_name, "on_unplug_mass_storage")' in unplug
-              if signature == "mdev_sd_main(":
+              if signature == "mdev_sd_main(int argc, char **argv)":
                   assert "if (storage_disk_name_is_valid(device_name, 0))" in unplug
                   assert "device_name[len - 1]" not in unplug
               else:
@@ -2180,7 +2180,7 @@ jobs:
               assert "if (root_partition_status < 0)" in body
               assert "if (root_partition_status > 0)" in body
               assert "partition inventory is unknown for %s" in body
-              if signature == "mdev_sd_main(":
+              if signature == "mdev_sd_main(int argc, char **argv)":
                   assert "(swapoff_status != 0 || tune_status != 0 || mount_status != 0 || topology_status != 0)" in body
               else:
                   assert "(swapoff_status != 0 || mount_status != 0 || topology_status != 0)" in body
