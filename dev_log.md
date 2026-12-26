@@ -1,3 +1,10 @@
+## 2026-12-26 — Align IPv6 callback and firmware-stop CI contracts
+
+- Two previously observed exact-SHA CI checker failures were traced to assertions lagging behind already-correct production error propagation:
+  - IPv6 service-type run `52019081428` on `f562364...` failed at `check_ipv6_service_type_status.py:348`. `dhcp6c_main()` now captures unlock errno, logs cleanup failure, and selects the primary snapshot error with `dhcp6c_callback_primary_errno(saved_errno, unlock_errno)`; the checker still searched for the retired `errno = saved_errno;` after an early return. Updated its order contract to enforce capture, branch-specific diagnostic, primary-error selection and return before reading the rest of the callback snapshot.
+  - XY-C1 firmware run `52019235660` on `d693307...` failed at `check_firmware_update_notification.py:544`. `flash_firmware()` now restores the first stop failure via `rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO)`; the checker still required the superseded inline `if (saved_errno) errno = saved_errno;`. It now validates the shared helper call and the helper's EIO fallback implementation.
+- Both are checker-only corrections; no production source was changed. Exact-head Actions must verify them. No local Python/C execution is claimed. THIS COMMIT.
+
 ## 2026-12-26 — Match LAN DHCP stop checker to normalized signal errno
 
 - WAN DHCP callback run 52019235493 on SHA d693307ba366fbbdf16fe32b8894e46820254f21 passed the compiled DHCP lease and LAN DHCP callback policy binaries, then failed at check_lan_dhcp_deconfig.py:628. The source now captures errno into signal_errno (normalizing missing values to EIO) and tests that local value against ENOENT/ESRCH; the checker still searched for a raw errno comparison.

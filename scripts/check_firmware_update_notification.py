@@ -12,6 +12,7 @@ policy_test = (RC_DIR / "tests/rc_notify_batch_policy.c").read_text()
 stop_policy = (RC_DIR / "firmware_update_stop_policy.h").read_text()
 stop_policy_test = (RC_DIR / "tests/firmware_update_stop_policy.c").read_text()
 service_snapshot_policy = (RC_DIR / "firmware_update_service_snapshot_policy.h").read_text()
+service_status_header = (RC_DIR / "service_start_status.h").read_text()
 service_snapshot_test = (RC_DIR / "tests/firmware_update_service_snapshot_policy.c").read_text()
 frp_source = (ROOT / "trunk/user/frp/frp.sh").read_text()
 ddnsto_source = (ROOT / "trunk/user/ddnsto/ddnsto.sh").read_text()
@@ -541,9 +542,15 @@ for index, call in enumerate(stop_calls):
         )
 assert flash.count("saved_errno = firmware_update_stop_first_errno(") == len(stop_calls)
 vpn_stop_failure = block(flash, "if (stop_status != 0)")
-assert "if (saved_errno)" in vpn_stop_failure
-assert "errno = saved_errno;" in vpn_stop_failure
+assert "saved_errno ? saved_errno : EIO" in vpn_stop_failure
+assert (
+    "rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);"
+    in vpn_stop_failure
+)
+assert "firmware_update_restore_background_services(&background_services);" in vpn_stop_failure
 assert "first errno=%d" in vpn_stop_failure
+assert "rc_service_lifecycle_restore_errno(int saved_errno)" in service_status_header
+assert "errno = saved_errno > 0 ? saved_errno : EIO;" in service_status_header
 release_failure = block(flash, "if (release_status != 0)")
 assert "release_errno = errno;" in flash
 assert "release_errno = EIO;" in release_failure

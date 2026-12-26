@@ -342,14 +342,26 @@ assert "wan6_teardown_needs_previous_interface_cleanup(" in down
 callback = function_body(wan6, "int dhcp6c_main(int argc, char **argv)")
 cr = callback.index("wan6_read_dhcp_callback_snapshot(&callback_snapshot)")
 ce = callback.index("if (settings_status != 0)", cr)
-cu = callback.index("dhcp6c_callback_session_unlock(callback_fd)", ce)
-cle = callback.index("if (unlock_status != 0)", cu)
-cur = callback.index("return -1;", cle)
-cerrno = callback.index("errno = saved_errno;", cur)
-cret = callback.index("return -1;", cerrno)
+csaved = callback.index("saved_errno = settings_status;", ce)
+cu = callback.index("dhcp6c_callback_session_unlock(callback_fd)", csaved)
+cunlock_errno = callback.index(
+    "unlock_errno = unlock_status != 0 ? (errno > 0 ? errno : EIO) : 0;",
+    cu,
+)
+cle = callback.index("if (unlock_status != 0)", cunlock_errno)
+clog = callback.index(
+    "cannot release callback session lock after settings snapshot failure",
+    cle,
+)
+cprimary = callback.index(
+    "errno = dhcp6c_callback_primary_errno(saved_errno, unlock_errno);",
+    clog,
+)
+cret = callback.index("return -1;", cprimary)
 ct = callback.index("callback_snapshot.ipv6_type", ce)
 cf = callback.index("if (ipv6_type != IPV6_NATIVE_DHCP6)", ct)
-assert cr < ce < cu < cle < cur < cerrno < cret < ct < cf
+assert cr < ce < csaved < cu < cunlock_errno < cle < clog < cprimary < cret < ct < cf
+assert "errno = saved_errno;" not in callback
 assert "get_ipv6_type_status(" not in callback
 assert "wan6_read_dhcp_integer_snapshot(" not in callback
 
