@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve first errno in SIT LAN-address rollback
+
+- wan6_sit_restore_lan_addr6() now clears stale errno before each independent clear/add/publish callback, preserves the first failure's positive status or negative-operation errno (falling back to EIO), continues remaining compensation, and restores the paired errno at return.
+- The SIT startup rollback caller captures that secondary errno before logging it; the final return still restores the original startup failure errno.
+- Added GNU89 regression cases for first negative errno surviving later callback failures, positive status precedence, a later callback becoming the first failure, and errno-less negative fallback. Extended check_wan6_sit_identity_rollback.py; the existing native-route rollback workflow compiles both policy tests and runs the checker.
+- No local checkout/test execution, MIPS firmware build, TRX validation or physical-router test was available/performed. Exact-head Actions are the validation gate; THIS COMMIT.
+
 ## 2026-12-26 — Capture direct SIT startup operation errno
 
 - Continued the SIT startup audit beyond the common operation macros. The ownership-sensitive endpoint route add, route-identity publication, pointer-returning WAN address formatting, LAN address persistence and final interface-identity publication bypassed the macro and could enter rollback with stale errno.

@@ -1273,7 +1273,7 @@ start_sit_tunnel_with_snapshot(
 {
 	int sit_ttl, sit_mtu, size4, size6, status, cleanup_status, sit_if_exists;
 	int tunnel_created, wan_route_added, route_recorded, record_status, written;
-	int lan_address_touched, lan_rollback_status;
+	int lan_address_touched, lan_rollback_status, lan_rollback_errno;
 	int identity_publish_attempted, previous_identity_is_sit;
 	int identity_status, tunnel_cleanup_required, wan_gate4_has_gateway;
 	int failure_errno = 0;
@@ -1659,10 +1659,13 @@ failed:
 			lan_address_touched, previous_lan_addr6,
 			wan6_sit_clear_lan_addr6, wan6_sit_add_lan_addr6,
 			wan6_sit_publish_lan_addr6, NULL, &lan_rollback_status);
-		if (cleanup_status != 0)
+		if (cleanup_status != 0) {
+			lan_rollback_errno = cleanup_status > 0 ? cleanup_status :
+				(errno > 0 ? errno : EIO);
 			logmessage("WAN IPv6",
-				   "failed to restore previous LAN IPv6 address after SIT startup failure (status=%d)",
-				   lan_rollback_status);
+				   "failed to restore previous LAN IPv6 address after SIT startup failure (status=%d, errno=%d)",
+				   lan_rollback_status, lan_rollback_errno);
+		}
 	}
 	if (wan_route_added) {
 		if (route_recorded) {

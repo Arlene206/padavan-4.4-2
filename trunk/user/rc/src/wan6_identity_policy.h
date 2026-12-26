@@ -281,6 +281,7 @@ wan6_sit_restore_lan_addr6(int address_touched, const char *previous_address,
 {
 	int status;
 	int first_status = 0;
+	int first_errno = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
@@ -290,20 +291,30 @@ wan6_sit_restore_lan_addr6(int address_touched, const char *previous_address,
 	    !publish_address)
 		return EINVAL;
 
+	errno = 0;
 	status = clear_address(context);
-	if (status != 0)
+	if (status != 0) {
 		first_status = status;
-	if (previous_address[0]) {
-		status = add_address(context, previous_address);
-		if (status != 0 && first_status == 0)
-			first_status = status;
+		first_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 	}
+	if (previous_address[0]) {
+		errno = 0;
+		status = add_address(context, previous_address);
+		if (status != 0 && first_status == 0) {
+			first_status = status;
+			first_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
+		}
+	}
+	errno = 0;
 	status = publish_address(context, previous_address);
-	if (status != 0 && first_status == 0)
+	if (status != 0 && first_status == 0) {
 		first_status = status;
+		first_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
+	}
 
 	if (rollback_status)
 		*rollback_status = first_status;
+	errno = first_status != 0 ? (first_errno > 0 ? first_errno : EIO) : 0;
 	return first_status;
 }
 

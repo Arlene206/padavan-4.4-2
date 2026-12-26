@@ -353,3 +353,66 @@ assert identity_publish < identity_failure < identity_capture < identity_goto
 # EIO only when the libc call fails without setting it.
 assert sit_direct_compact.count("errno=0;if(!inet_ntop(") == 4
 assert sit_direct_compact.count("if(errno==0)errno=EIO;return-1;") == 3
+
+
+# LAN-address rollback retains the errno paired with its first failure while
+# continuing independent kernel/NVRAM compensation callbacks.
+lan_restore = function_body(POLICY, "wan6_sit_restore_lan_addr6(")
+lan_restore_compact = "".join(lan_restore.split())
+lan_clear = lan_restore_compact.index("errno=0;status=clear_address(context);")
+lan_clear_capture = lan_restore_compact.index(
+    "first_errno=status>0?status:(errno>0?errno:EIO);", lan_clear
+)
+lan_add = lan_restore_compact.index(
+    "errno=0;status=add_address(context,previous_address);", lan_clear_capture
+)
+lan_add_capture = lan_restore_compact.index(
+    "first_errno=status>0?status:(errno>0?errno:EIO);", lan_add
+)
+lan_publish = lan_restore_compact.index(
+    "errno=0;status=publish_address(context,previous_address);", lan_add_capture
+)
+lan_publish_capture = lan_restore_compact.index(
+    "first_errno=status>0?status:(errno>0?errno:EIO);", lan_publish
+)
+lan_errno_restore = lan_restore_compact.index(
+    "errno=first_status!=0?(first_errno>0?first_errno:EIO):0;",
+    lan_publish_capture,
+)
+lan_return = lan_restore_compact.index("returnfirst_status;", lan_errno_restore)
+assert (
+    lan_clear < lan_clear_capture < lan_add < lan_add_capture
+    < lan_publish < lan_publish_capture < lan_errno_restore < lan_return
+)
+for regression in (
+    "test_sit_lan_addr6_restore_preserves_first_negative_errno",
+    "test_sit_lan_addr6_restore_positive_status_controls_errno",
+    "test_sit_lan_addr6_restore_captures_first_later_negative_errno",
+    "test_sit_lan_addr6_restore_negative_without_errno_uses_eio",
+):
+    assert regression in TEST
+    assert regression + "();" in function_body(TEST, "int\nmain(void)")
+
+# The SIT caller records the secondary rollback errno before logging and still
+# restores the primary startup failure errno after all compensation.
+sit_lan_failure = sit_direct_compact.index(
+    "cleanup_status=wan6_sit_restore_lan_addr6("
+)
+sit_lan_if_failure = sit_direct_compact.index(
+    "if(cleanup_status!=0){", sit_lan_failure
+)
+sit_lan_errno_capture = sit_direct_compact.index(
+    "lan_rollback_errno=cleanup_status>0?cleanup_status:(errno>0?errno:EIO);",
+    sit_lan_if_failure,
+)
+sit_lan_log = sit_direct_compact.index(
+    'logmessage("WANIPv6","failedtorestorepreviousLANIPv6addressafterSITstartupfailure(status=%d,errno=%d)",lan_rollback_status,lan_rollback_errno);',
+    sit_lan_errno_capture,
+)
+sit_primary_restore = sit_direct_compact.index(
+    "errno=failure_errno>0?failure_errno:EIO;", sit_lan_log
+)
+assert (
+    sit_lan_failure < sit_lan_if_failure < sit_lan_errno_capture
+    < sit_lan_log < sit_primary_restore
+)

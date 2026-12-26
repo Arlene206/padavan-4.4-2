@@ -644,6 +644,9 @@ struct fake_sit_lan_addr6_backend {
 	int clear_status;
 	int add_status;
 	int publish_status;
+	int clear_errno;
+	int add_errno;
+	int publish_errno;
 	int clear_calls;
 	int add_calls;
 	int publish_calls;
@@ -658,6 +661,7 @@ fake_sit_lan_addr6_clear(void *opaque)
 		(struct fake_sit_lan_addr6_backend *)opaque;
 
 	++fake->clear_calls;
+	errno = fake->clear_errno;
 	return fake->clear_status;
 }
 
@@ -670,6 +674,7 @@ fake_sit_lan_addr6_add(void *opaque, const char *address)
 	++fake->add_calls;
 	snprintf(fake->restored_address, sizeof(fake->restored_address),
 		 "%s", address);
+	errno = fake->add_errno;
 	return fake->add_status;
 }
 
@@ -682,6 +687,7 @@ fake_sit_lan_addr6_publish(void *opaque, const char *address)
 	++fake->publish_calls;
 	snprintf(fake->published_address, sizeof(fake->published_address),
 		 "%s", address);
+	errno = fake->publish_errno;
 	return fake->publish_status;
 }
 
@@ -737,6 +743,96 @@ test_sit_lan_addr6_restore_attempts_add_after_clear_failure(void)
 	assert(fake.publish_calls == 1);
 	assert(strcmp(fake.restored_address, "2001:db8:1::1/64") == 0);
 	assert(strcmp(fake.published_address, "2001:db8:1::1/64") == 0);
+}
+
+static void
+test_sit_lan_addr6_restore_preserves_first_negative_errno(void)
+{
+	struct fake_sit_lan_addr6_backend fake;
+	int rollback_status = 0;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.clear_status = -1;
+	fake.clear_errno = ENOSPC;
+	fake.add_status = -1;
+	fake.add_errno = ERANGE;
+	fake.publish_status = -1;
+	fake.publish_errno = EACCES;
+	errno = EDOM;
+
+	assert(wan6_sit_restore_lan_addr6(
+		1, "2001:db8:1::1/64", fake_sit_lan_addr6_clear,
+		fake_sit_lan_addr6_add, fake_sit_lan_addr6_publish,
+		&fake, &rollback_status) == -1);
+	assert(rollback_status == -1);
+	assert(errno == ENOSPC);
+	assert(fake.clear_calls == 1 && fake.add_calls == 1);
+	assert(fake.publish_calls == 1);
+}
+
+static void
+test_sit_lan_addr6_restore_positive_status_controls_errno(void)
+{
+	struct fake_sit_lan_addr6_backend fake;
+	int rollback_status = 0;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.clear_status = EBUSY;
+	fake.clear_errno = ERANGE;
+	fake.add_status = -1;
+	fake.add_errno = EACCES;
+	fake.publish_status = -1;
+	fake.publish_errno = ENOSPC;
+
+	assert(wan6_sit_restore_lan_addr6(
+		1, "2001:db8:1::1/64", fake_sit_lan_addr6_clear,
+		fake_sit_lan_addr6_add, fake_sit_lan_addr6_publish,
+		&fake, &rollback_status) == EBUSY);
+	assert(rollback_status == EBUSY);
+	assert(errno == EBUSY);
+	assert(fake.clear_calls == 1 && fake.add_calls == 1);
+	assert(fake.publish_calls == 1);
+}
+
+static void
+test_sit_lan_addr6_restore_captures_first_later_negative_errno(void)
+{
+	struct fake_sit_lan_addr6_backend fake;
+	int rollback_status = 0;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.clear_errno = EDOM;
+	fake.add_status = -1;
+	fake.add_errno = EIO;
+	fake.publish_status = -1;
+	fake.publish_errno = EACCES;
+
+	assert(wan6_sit_restore_lan_addr6(
+		1, "2001:db8:1::1/64", fake_sit_lan_addr6_clear,
+		fake_sit_lan_addr6_add, fake_sit_lan_addr6_publish,
+		&fake, &rollback_status) == -1);
+	assert(rollback_status == -1);
+	assert(errno == EIO);
+	assert(fake.clear_calls == 1 && fake.add_calls == 1);
+	assert(fake.publish_calls == 1);
+}
+
+static void
+test_sit_lan_addr6_restore_negative_without_errno_uses_eio(void)
+{
+	struct fake_sit_lan_addr6_backend fake;
+	int rollback_status = 0;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.clear_status = -1;
+
+	assert(wan6_sit_restore_lan_addr6(
+		1, "", fake_sit_lan_addr6_clear, fake_sit_lan_addr6_add,
+		fake_sit_lan_addr6_publish, &fake, &rollback_status) == -1);
+	assert(rollback_status == -1);
+	assert(errno == EIO);
+	assert(fake.clear_calls == 1 && fake.add_calls == 0);
+	assert(fake.publish_calls == 1);
 }
 
 static void
@@ -1292,6 +1388,10 @@ main(void)
 	test_sit_lan_addr6_failure_restores_previous_address();
 	test_sit_lan_addr6_empty_snapshot_only_clears_partial_address();
 	test_sit_lan_addr6_restore_attempts_add_after_clear_failure();
+	test_sit_lan_addr6_restore_preserves_first_negative_errno();
+	test_sit_lan_addr6_restore_positive_status_controls_errno();
+	test_sit_lan_addr6_restore_captures_first_later_negative_errno();
+	test_sit_lan_addr6_restore_negative_without_errno_uses_eio();
 	test_sit_lan_addr6_publish_failure_is_reported();
 	test_sit_lan_addr6_no_mutation_skips_compensation();
 	test_sit_lan_addr6_restore_rejects_missing_callbacks();
