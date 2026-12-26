@@ -1265,16 +1265,6 @@ init_main_loop(void)
 						       early_sysctl_status);
 	/* Clock, optional nodes, mdev, sysctl and console errors degrade boot; NVRAM remains fatal. */
 
-	/* Setup console */
-	console_status = init_console(0);
-	if (console_status != 0) {
-		noconsole = 1;
-		logmessage(LOGNAME,
-			   "PID 1 console setup failed (status=%d); recovery shell disabled",
-			   console_status);
-		early_boot_status = init_router_result_first_error(early_boot_status,
-						       console_status);
-	}
 
 	errno = 0;
 	chdir_result = chdir("/");
@@ -1311,6 +1301,26 @@ init_main_loop(void)
 		logmessage(LOGNAME,
 			   "PID 1 session setup failed (status=%d); router startup disabled",
 			   session_status);
+
+	/*
+	 * TIOCSCTTY requires a session leader. Establish and validate PID 1's
+	 * session before opening the console so the terminal can be claimed by
+	 * the final session and foreground process group.
+	 */
+	console_status = session_status == 0 ? init_console(0) : session_status;
+	if (console_status != 0) {
+		noconsole = 1;
+		if (session_status != 0)
+			logmessage(LOGNAME,
+				   "PID 1 console setup skipped because session setup failed (status=%d); recovery shell disabled",
+				   session_status);
+		else
+			logmessage(LOGNAME,
+				   "PID 1 console setup failed (status=%d); recovery shell disabled",
+				   console_status);
+		early_boot_status = init_router_result_first_error(early_boot_status,
+						       console_status);
+	}
 
 	/* Publish PATH first; optional identity variables only degrade startup. */
 	{

@@ -158,6 +158,17 @@ assert "shutdown_router(0);" in fatal and "reboot(RB_AUTOBOOT);" in fatal
 assert "static inline void" in policy
 assert "volatile sig_atomic_t shutdown_pending;" in policy
 assert "state->shutdown_pending" in policy
+session_setup_at = main_loop_compact.index("setsid_result=setsid();")
+session_identity_at = main_loop_compact.index(
+    "init_router_session_identity_matches(pid1_id", session_setup_at
+)
+console_setup_at = main_loop_compact.index(
+    "console_status=session_status==0?init_console(0):session_status;",
+    session_setup_at,
+)
+assert session_setup_at < session_identity_at < console_setup_at
+assert "PID 1 console setup skipped because session setup failed" in main_loop
+
 triggers = (
     "trunk/user/rc/src/init.c",
     "trunk/user/rc/src/pid1_signal_policy.h",
