@@ -1,3 +1,8 @@
+## 2026-12-26 — Normalize WAN firewall readiness assertions
+
+- Exact XY-C1 run `#51991957582` on `32ad8d8` passed its earlier build/test steps and failed only in `scripts/check_wan_firewall_status.py`: the new `EIO` out-parameter check expected an inline C `if` statement, while production intentionally places the assignment on the following line. Changed the checker to strip whitespace and verify the same fail-closed default semantically.
+- The subsequent main advance `99f7c67` repaired the separate WAN VLAN checker variable-order issue and added the router-mode/teardown checker migration. Its exact-head WAN and HTTPD workflows were still running at the last poll.
+
 ## 2026-12-26 — Repair WAN readiness checker ordering and multiline contract assertions
 
 - Exact `32ad8d8` runs exposed two defects in the newly synchronized source contracts. WAN route run `#51991957605` failed because `check_wan_vlan_setup.py` referenced `full_wan_restart` and `full_wan_start` before their later assignments; HTTPD run `#51991957751` failed because its inline checker searched for a single-line initialization that is deliberately split across C lines.
