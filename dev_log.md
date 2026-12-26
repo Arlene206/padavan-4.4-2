@@ -1,3 +1,15 @@
+## 2026-12-26 20:48 CST (UTC+8) — Make WireGuard policy-route teardown transactional
+
+- Base main SHA: `004f1a70648e64bbaa88b4133c26cf0fe3e0b231`; previous product-source/test baseline: `45544a0471877082d2048a13b6227945fedfad24`.
+- Changed `wg_route_cleanup_mark()` to delete the managed default route before removing policy rules. A route-delete failure returns immediately with rules and fwmark untouched. If primary/suppress rule deletion or fwmark reset fails after earlier steps succeeded, rollback restores the route and all rules removed by this attempt while preserving the original error status and logging restoration failures.
+- Extended `trunk/user/wireguard/tests/wireguard_lifecycle.sh` with independent route-delete (45), primary-rule-delete (46), suppress-rule-delete (47) and fwmark-reset (48) fault injections. Each verifies retained/restored interface, NAT, fwmark, route and both policy rules; final retry verifies complete cleanup.
+- Repaired `SESSION_HANDOFF.md` after AI handoff validator failures #51949155302 and #51949468608; inspected logs showed the explicit end-of-session accuracy-checkpoint statement was missing. The handoff now restores the cross-session continuation contract and accurately records the missing CONNMARK/ `src_valid_mark` work as future tasks.
+- Main also includes XY-C1 filter expansion commit `004f1a70648e64bbaa88b4133c26cf0fe3e0b231`, adding complete `trunk/user/wireguard/**` and `trunk/user/wg-quick/**` production filters. Exact-head XY-C1 and AI-doc Actions on that parent were in progress; inspect the resulting commit's own runs.
+- Exact earlier parent Actions on `45544a0471877082d2048a13b6227945fedfad24`: WireGuard lifecycle #51948601167 PASS; Process inventory #51948601108 PASS; Process fail-closed #51948601164 PASS.
+- No local checkout was available; local syntax and host execution NOT RUN. MIPS firmware/TRX L3 and physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-26 — WireGuard IPv4 full-tunnel policy routing
 
 - Main before handoff-doc update: `10943722b7059b6e0b689f8b0aea2ec11960ecff`; source SHA `49fa30ecd068708ed1282d938e6aaf48c1e97418`; lifecycle test SHA `45544a0471877082d2048a13b6227945fedfad24`; exact code verification SHA `45544a0471877082d2048a13b6227945fedfad24`.

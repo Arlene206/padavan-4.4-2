@@ -307,11 +307,53 @@ wg_route_is_installed()
 	printf '%s\n' "$wg_route_rules" | grep -Eq "$wg_route_pattern"
 }
 
+wg_route_restore_cleanup()
+{
+	wg_route_restore_mark_value=$1
+	wg_route_restore_route=$2
+	wg_route_restore_primary=$3
+	wg_route_restore_suppress=$4
+	wg_route_restore_status=0
+	wg_route_preferences "$wg_route_restore_mark_value"
+
+	# Recreate the route before making its policy rules active again.
+	if [ "$wg_route_restore_route" -eq 1 ]; then
+		if ip -4 route add default dev "$WG_IFACE" table "$wg_route_restore_mark_value"; then
+			:
+		else
+			wg_route_restore_error=$?
+			[ "$wg_route_restore_status" -ne 0 ] || wg_route_restore_status=$wg_route_restore_error
+			log "failed to restore WireGuard policy route (status=$wg_route_restore_error)"
+		fi
+	fi
+	if [ "$wg_route_restore_primary" -eq 1 ]; then
+		if ip -4 rule add pref "$WG_ROUTE_PREF" not fwmark "$wg_route_restore_mark_value" table "$wg_route_restore_mark_value"; then
+			:
+		else
+			wg_route_restore_error=$?
+			[ "$wg_route_restore_status" -ne 0 ] || wg_route_restore_status=$wg_route_restore_error
+			log "failed to restore WireGuard fwmark rule (status=$wg_route_restore_error)"
+		fi
+	fi
+	if [ "$wg_route_restore_suppress" -eq 1 ]; then
+		if ip -4 rule add pref "$WG_ROUTE_SUPPRESS_PREF" table main suppress_prefixlength 0; then
+			:
+		else
+			wg_route_restore_error=$?
+			[ "$wg_route_restore_status" -ne 0 ] || wg_route_restore_status=$wg_route_restore_error
+			log "failed to restore WireGuard main-table suppress rule (status=$wg_route_restore_error)"
+		fi
+	fi
+	if [ "$wg_route_restore_status" -ne 0 ]; then
+		log "WireGuard policy-route rollback incomplete (status=$wg_route_restore_status)"
+	fi
+	return "$wg_route_restore_status"
+}
+
 wg_route_cleanup_mark()
 {
 	wg_route_cleanup_mark_value=$1
 	wg_route_preferences "$wg_route_cleanup_mark_value"
-	wg_route_cleanup_status=0
 	wg_route_hex=$(printf '0x%x' "$wg_route_cleanup_mark_value") || return 1
 	wg_route_rules=$(ip -4 rule show 2>/dev/null) || return $?
 	wg_route_table=$(ip -4 route show table "$wg_route_cleanup_mark_value" 2>/dev/null) || return $?
@@ -333,31 +375,52 @@ wg_route_cleanup_mark()
 		return 1
 	fi
 
-	if [ -n "$wg_route_primary_rules" ]; then
-		if ip -4 rule del pref "$WG_ROUTE_PREF"; then :; else wg_route_cleanup_status=$?; fi
-	fi
-	if [ -n "$wg_route_suppress_rules" ]; then
-		if ip -4 rule del pref "$WG_ROUTE_SUPPRESS_PREF"; then
-			:
-		else
-			wg_route_delete_status=$?
-			[ "$wg_route_cleanup_status" -ne 0 ] || wg_route_cleanup_status=$wg_route_delete_status
-		fi
-	fi
+	wg_route_route_deleted=0
+	wg_route_primary_deleted=0
+	wg_route_suppress_deleted=0
+
+	# Do not remove policy rules until the managed default route has been
+	# deleted successfully. A route-delete failure must leave the old policy
+	# fully intact so stop can be retried.
 	if printf '%s\n' "$wg_route_table" | grep -Eq "^default .*dev $WG_IFACE([[:space:]]|$)"; then
 		if ip -4 route del default dev "$WG_IFACE" table "$wg_route_cleanup_mark_value"; then
-			:
+			wg_route_route_deleted=1
 		else
-			wg_route_delete_status=$?
-			[ "$wg_route_cleanup_status" -ne 0 ] || wg_route_cleanup_status=$wg_route_delete_status
+			wg_route_cleanup_status=$?
+			log "WireGuard route deletion failed (status=$wg_route_cleanup_status); retaining policy rules and fwmark"
+			return "$wg_route_cleanup_status"
 		fi
 	fi
 
-	if [ "$wg_route_cleanup_status" -eq 0 ]; then
-		if wg set "$WG_IFACE" fwmark off; then return 0; else wg_route_cleanup_status=$?; fi
+	if [ -n "$wg_route_primary_rules" ]; then
+		if ip -4 rule del pref "$WG_ROUTE_PREF"; then
+			wg_route_primary_deleted=1
+		else
+			wg_route_cleanup_status=$?
+			wg_route_restore_cleanup "$wg_route_cleanup_mark_value" "$wg_route_route_deleted" "$wg_route_primary_deleted" "$wg_route_suppress_deleted" || :
+			log "WireGuard fwmark-rule deletion failed (status=$wg_route_cleanup_status); restored prior routing state when possible"
+			return "$wg_route_cleanup_status"
+		fi
 	fi
-	log "WireGuard route cleanup incomplete (status=$wg_route_cleanup_status); retaining fwmark"
-	return "$wg_route_cleanup_status"
+	if [ -n "$wg_route_suppress_rules" ]; then
+		if ip -4 rule del pref "$WG_ROUTE_SUPPRESS_PREF"; then
+			wg_route_suppress_deleted=1
+		else
+			wg_route_cleanup_status=$?
+			wg_route_restore_cleanup "$wg_route_cleanup_mark_value" "$wg_route_route_deleted" "$wg_route_primary_deleted" "$wg_route_suppress_deleted" || :
+			log "WireGuard suppress-rule deletion failed (status=$wg_route_cleanup_status); restored prior routing state when possible"
+			return "$wg_route_cleanup_status"
+		fi
+	fi
+
+	if wg set "$WG_IFACE" fwmark off; then
+		return 0
+	else
+		wg_route_cleanup_status=$?
+		wg_route_restore_cleanup "$wg_route_cleanup_mark_value" "$wg_route_route_deleted" "$wg_route_primary_deleted" "$wg_route_suppress_deleted" || :
+		log "WireGuard fwmark reset failed (status=$wg_route_cleanup_status); restored prior routing state when possible"
+		return "$wg_route_cleanup_status"
+	fi
 }
 
 wg_route_up()

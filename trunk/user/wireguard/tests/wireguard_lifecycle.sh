@@ -127,8 +127,15 @@ case "$*" in
 		;;
 	-4\ rule\ del\ pref\ *)
 		status=${WG_TEST_IP_RULE_DEL_STATUS:-0}
-		[ "$status" -eq 0 ] || exit "$status"
 		pref=$5
+		if [ -f "$WG_TEST_SUPPRESS_RULE" ]; then
+			mark=$(cat "$WG_TEST_SUPPRESS_RULE")
+			suppress_pref=$((10000 + mark - 51820 + 1))
+			if [ "$pref" -eq "$suppress_pref" ]; then
+				status=${WG_TEST_IP_SUPPRESS_DEL_STATUS:-$status}
+			fi
+		fi
+		[ "$status" -eq 0 ] || exit "$status"
 		if [ -f "$WG_TEST_ROUTE_RULE" ]; then
 			mark=$(cat "$WG_TEST_ROUTE_RULE")
 			[ "$pref" -ne $((10000 + mark - 51820)) ] || rm -f "$WG_TEST_ROUTE_RULE"
@@ -425,18 +432,56 @@ grep -F '10000: from all lookup 1234' "$WG_TEST_EVENTS" >/dev/null || fail "fore
 [ "$(grep -c '^ip -4 rule del pref 10000$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "cleanup deleted an unrelated rule sharing our priority"
 rm -f "$WG_TEST_FOREIGN_RULE"
 
-# Route teardown failure keeps wg0 and NAT until the exact route deletion can
-# be retried successfully.
+# A failed default-route deletion must preserve both policy rules and all
+# dependent resources, rather than dismantling the policy before reporting it.
 if WG_TEST_IP_ROUTE_DEL_STATUS=45 /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 45 "$status"
-[ -f "$WG_TEST_INTERFACE" ] || fail "failed policy-route teardown deleted wg0"
-[ -f "$WG_TEST_FIREWALL" ] || fail "failed policy-route teardown removed NAT state"
-[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "failed policy-route teardown cleared fwmark"
-[ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed policy-route teardown lost retry state"
+[ -f "$WG_TEST_INTERFACE" ] || fail "failed route deletion removed wg0"
+[ -f "$WG_TEST_FIREWALL" ] || fail "failed route deletion removed NAT state"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "failed route deletion cleared fwmark"
+[ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed route deletion removed the managed route"
+[ -f "$WG_TEST_ROUTE_RULE" ] || fail "failed route deletion removed the fwmark rule"
+[ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "failed route deletion removed the suppress rule"
+
+# A failed primary-rule deletion must restore the route deleted earlier.
+if WG_TEST_IP_RULE_DEL_STATUS=46 /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 46 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "failed fwmark-rule deletion removed wg0"
+[ -f "$WG_TEST_FIREWALL" ] || fail "failed fwmark-rule deletion removed NAT state"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "failed fwmark-rule deletion cleared fwmark"
+[ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed fwmark-rule deletion did not restore the route"
+[ -f "$WG_TEST_ROUTE_RULE" ] || fail "failed fwmark-rule deletion lost its rule"
+[ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "failed fwmark-rule deletion lost the suppress rule"
+
+# A failed suppress-rule deletion must restore the route and primary rule.
+if WG_TEST_IP_SUPPRESS_DEL_STATUS=47 /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 47 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "failed suppress-rule deletion removed wg0"
+[ -f "$WG_TEST_FIREWALL" ] || fail "failed suppress-rule deletion removed NAT state"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "failed suppress-rule deletion cleared fwmark"
+[ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed suppress-rule deletion did not restore the route"
+[ -f "$WG_TEST_ROUTE_RULE" ] || fail "failed suppress-rule deletion did not restore the primary rule"
+[ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "failed suppress-rule deletion lost its rule"
+
+# A failed fwmark reset must restore the route and both policy rules.
+if WG_TEST_WG_FWMARK_STATUS=48 /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 48 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "failed fwmark reset removed wg0"
+[ -f "$WG_TEST_FIREWALL" ] || fail "failed fwmark reset removed NAT state"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "failed fwmark reset changed the mark"
+[ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed fwmark reset did not restore the route"
+[ -f "$WG_TEST_ROUTE_RULE" ] || fail "failed fwmark reset did not restore the primary rule"
+[ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "failed fwmark reset did not restore the suppress rule"
+
+# Retry after transient errors must remove every managed routing resource.
 if /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 0 "$status"
-[ ! -e "$WG_TEST_INTERFACE" ] || fail "successful policy-route retry left wg0"
-[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "successful policy-route retry did not clear fwmark"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "successful teardown retry left wg0"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "successful teardown retry left NAT state"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "successful teardown retry did not clear fwmark"
+[ ! -e "$WG_TEST_ROUTE_TABLE" ] || fail "successful teardown retry left its route"
+[ ! -e "$WG_TEST_ROUTE_RULE" ] || fail "successful teardown retry left its primary rule"
+[ ! -e "$WG_TEST_SUPPRESS_RULE" ] || fail "successful teardown retry left its suppress rule"
 
 # Missing configuration fails before interface or private-key side effects.
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
