@@ -139,6 +139,13 @@ httpd_failed_start_preserve_running_state(enum process_presence after_stop)
 	return after_stop != PROCESS_PRESENCE_ABSENT;
 }
 
+/* Clear the optimistic running flag only after rollback proves absence. */
+static inline int
+httpd_failed_start_publish_stopped_state(enum process_presence after_stop)
+{
+	return after_stop == PROCESS_PRESENCE_ABSENT;
+}
+
 /* Never start a replacement until the old HTTPD process is confirmed gone. */
 static inline int
 httpd_restart_can_start(int stop_status)

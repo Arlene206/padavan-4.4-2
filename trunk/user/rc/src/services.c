@@ -3201,10 +3201,16 @@ httpd_start_failure_recover(int failure_status, const char *phase)
 			   "HTTPD may remain active after %s failure (stop_status=%d, state=%d, scan_error=%d)",
 			   phase, stop_status, rollback_presence,
 			   rollback_scan_error);
-	} else if (stop_status != 0) {
-		logmessage(LOGNAME,
-			   "HTTPD listener is absent after %s failure but rollback reported status=%d",
-			   phase, stop_status);
+	} else if (httpd_failed_start_publish_stopped_state(rollback_presence)) {
+		state_status = httpd_started_state_publish_status(0);
+		if (state_status != 0)
+			logmessage(LOGNAME,
+				   "cannot publish HTTPD stopped state after %s failure (status=%d)",
+				   phase, state_status);
+		if (stop_status != 0)
+			logmessage(LOGNAME,
+				   "HTTPD listener is absent after %s failure but rollback reported status=%d",
+				   phase, stop_status);
 	}
 
 	errno = failure_errno;

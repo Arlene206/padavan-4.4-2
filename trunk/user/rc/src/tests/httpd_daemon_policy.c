@@ -54,6 +54,14 @@ static void test_failed_start_rollback_keeps_possible_listener_published(void)
 	assert(httpd_failed_start_preserve_running_state((enum process_presence)99));
 }
 
+static void test_failed_start_rollback_clears_confirmed_stopped_state(void)
+{
+	assert(httpd_failed_start_publish_stopped_state(PROCESS_PRESENCE_ABSENT));
+	assert(!httpd_failed_start_publish_stopped_state(PROCESS_PRESENCE_RUNNING));
+	assert(!httpd_failed_start_publish_stopped_state(PROCESS_PRESENCE_UNKNOWN));
+	assert(!httpd_failed_start_publish_stopped_state((enum process_presence)99));
+}
+
 static void
 test_httpd_firewall_enable_read_preserves_exact_match_and_backend_errors(void)
 {
@@ -386,6 +394,7 @@ int main(void)
 	test_detached_child_must_be_confirmed_running();
 	test_stop_state_requires_confirmed_exit();
 	test_failed_start_rollback_keeps_possible_listener_published();
+	test_failed_start_rollback_clears_confirmed_stopped_state();
 	test_restart_requires_confirmed_exit();
 	test_nvram_write_status_preserves_backend_failure();
 	test_httpd_firewall_enable_read_preserves_exact_match_and_backend_errors();
