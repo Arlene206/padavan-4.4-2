@@ -1,3 +1,13 @@
+## 2026-12-26 — Complete VPN link-state and service-stop caller reviews
+
+- Exact docs commit `184f88c6ecc00a03749155d0208e4195ae2ff609` passed all eight exact-SHA checks, including `validate-handoff-records`; the literal required heading `Mandatory handoff checkpoint` is now accepted.
+- XY-C1 run `51917704666` remains `in_progress` on firmware-source SHA `684fd210d69b5b4a4a72fa7bfed333b14bfeace1`. Its `Build XY-C1` step is still running; `Verify TRX output` and artifact upload are pending. No L3 build result is claimed.
+- Reviewed `ipup_vpnc_main()` and all known `vpnc_state_t` consumers. The value is a tunnel/link-up marker used by the VPN client UI and L2TP lifecycle logic, not a promise that the route set was installed. OpenVPN follows the same distinction for link-up versus ancillary DNS policy. The callback continues to return the route-application error; no state semantic defect was found.
+- Reviewed `stop_services()`, `stop_services_lan_wan()`, their firmware-update and `shutdown_router()` callers, and shutdown persistence gates. Stop groups are covered, error aggregation retains the first stop failure, firmware update separately stops UPnP/authentication/PPPoE relay/IPTV and storage-backed services, and the powerdown persistence predicate includes all relevant teardown statuses. No source defect was established.
+- Reviewed `safe_remove_all_stor_devices()` and its storage-app stop/rollback boundary. It holds the storage operation lock, rolls back application services when stop preflight fails, verifies final mount inventory, and intentionally leaves storage apps stopped if unmount is incomplete. A separate question remains for post-eject firmware-update aborts: after a successful eject, a later persistence/wait/flash-command failure returns to the running router with storage still unmounted. Confirm hotplug ownership and intended remount semantics before changing this.
+- Source files reviewed: `rc.c` (`565c2b9afb0a2530a554c609e041fc18b2f30b3d`), `services.c` (`00f826fcb7f94a677eae47f0eac1eed709b832b2`), `services_stor.c` (`9f674e621c1241aa7e5d1b16a2b1cd1a07b261f9`), and `storage_service_stop_policy.h` (`32425e731040f8cefca33ba8b741499340297fea`). These were inspection-only; no code change made in this review.
+- Frozen backup rechecked unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 ## 2026-12-26 — Correct the exact mandatory checkpoint heading contract
 
 - Exact docs SHA `aba92571ba8f03502a05dbf445a8cb7ae0015072` passed the eight non-handoff workflow checks, but `validate-handoff-records` failed because the checker requires the literal heading substring `Mandatory handoff checkpoint`; the prior heading inserted words between these required tokens.

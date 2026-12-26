@@ -74,9 +74,10 @@ All statuses below are tied to their exact commit SHA.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-SHA XY-C1 run `51917704666` for head SHA `684fd210d69b5b4a4a72fa7bfed333b14bfeace1`. Verify Build XY-C1, TRX verification and artifact-upload step conclusions. If it fails, inspect the failing job logs and fix the cause. If it remains pending, continue independent work; do not wait idle.
-2. Then trace `vpn_client.c::ipup_vpnc_main()` route-application failure handling. It accumulates a route-apply error and still publishes `vpnc_state_t=1`; inspect every state consumer and PPP callback contract to determine whether this denotes tunnel establishment (which may remain true despite a route failure) or successful end-to-end routing. Do not change this behavior unless the intended state semantics and a caller-backed defect are confirmed. Add a focused regression if it is wrong.
-3. Keep using small atomic main commits, preserve the frozen backup, and re-fetch live main immediately before every compare-and-swap update.
+1. Poll exact-SHA XY-C1 run `51917704666` for firmware source SHA `684fd210d69b5b4a4a72fa7bfed333b14bfeace1`. At the last poll the job was in progress at `Build XY-C1`; TRX verification and artifact upload were pending. Verify the actual build, TRX and upload conclusions. If it fails, inspect logs and fix the cause. If it remains in progress, continue independent work.
+2. The VPN client callback state question has been reviewed: `vpnc_state_t=1` represents tunnel/link-up, not proof that every route applied. The PPP UI uses it as connected state, L2TP uses it as a process-lifecycle marker, and OpenVPN independently preserves link-up when DNS policy work fails. The callback still returns the route-apply error. No defect was established; do not change this state behavior without new evidence.
+3. The `stop_services()` / `stop_services_lan_wan()` review found no uncovered group or first-error propagation defect. Firmware update stops its independent groups and storage apps before flash; shutdown gates persistence on all relevant statuses. Storage eject deliberately leaves apps stopped on an incomplete unmount. Next independent inspection: trace firmware-update aborts after successful storage eject (storage MTD persist, pre-flash wait, or flash-command failure) to establish whether storage remount/restart is intentionally deferred until physical hotplug or is a missing rollback. Do not add a remount until the hotplug ownership and lock contract are proven.
+4. Keep using small atomic main commits, preserve the frozen backup, and re-fetch live main immediately before every compare-and-swap update.
 
 ## Mandatory handoff checkpoint — end-of-session accuracy checkpoint
 
