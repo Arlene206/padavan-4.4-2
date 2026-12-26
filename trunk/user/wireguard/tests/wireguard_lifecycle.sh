@@ -103,6 +103,8 @@ case "$*" in
 		exit 0
 		;;
 	-4\ route\ show\ table\ *)
+		status=${WG_TEST_IP_ROUTE_SHOW_STATUS:-0}
+		[ "$status" -eq 0 ] || exit "$status"
 		table=$5
 		if [ "${WG_TEST_OCCUPIED_TABLE-}" = "$table" ] && [ -n "${WG_TEST_OCCUPIED_TABLE-}" ]; then
 			echo "198.51.100.0/24 dev eth0"
@@ -324,6 +326,17 @@ case "$*" in
 	*) echo "unexpected iptables-save invocation: $*" >&2; exit 90 ;;
 esac
 exit 0
+STUB
+
+cat > "$bin/grep" <<'STUB'
+#!/bin/sh
+case "$*" in
+	*"lookup 51820"*)
+		status=${WG_TEST_GREP_ROUTE_STATUS:-0}
+		[ "$status" -eq 0 ] || exit "$status"
+		;;
+esac
+exec /bin/grep "$@"
 STUB
 
 cat > "$bin/logger" <<'STUB'
@@ -978,5 +991,30 @@ if grep -F 'ip -4 rule del pref' "$WG_TEST_EVENTS" >/dev/null; then
 fi
 rm -f "$WG_TEST_FOREIGN_RULE"
 echo "WireGuard stop preserves unrelated rules in reserved priority range: PASS"
+
+# A route-table probe failure is UNKNOWN, not an unused candidate.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE"
+WG_TEST_IP_ROUTE_SHOW_STATUS=43
+export WG_TEST_IP_ROUTE_SHOW_STATUS
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 43 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "start left wg0 active after route-table inspection failed"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "start left NAT installed after route-table inspection failed"
+[ ! -e "$WG_TEST_ROUTE_MARK" ] || fail "start selected a fwmark after route-table inspection failed"
+unset WG_TEST_IP_ROUTE_SHOW_STATUS
+echo "WireGuard route candidate selection fails closed on route-table inspection errors: PASS"
+
+# grep exit 1 means no match; any other status means rule inspection failed.
+WG_TEST_GREP_ROUTE_STATUS=42
+export WG_TEST_GREP_ROUTE_STATUS
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 42 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "start left wg0 active after policy-rule inspection failed"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "start left NAT installed after policy-rule inspection failed"
+[ ! -e "$WG_TEST_ROUTE_MARK" ] || fail "start selected a fwmark after policy-rule inspection failed"
+unset WG_TEST_GREP_ROUTE_STATUS
+echo "WireGuard route candidate selection fails closed on policy-rule inspection errors: PASS"
 
 echo "WireGuard checked NVRAM, full-tunnel routing, key confinement, rollback and stop regressions: PASS"

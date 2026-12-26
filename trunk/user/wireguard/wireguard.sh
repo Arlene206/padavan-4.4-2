@@ -372,7 +372,12 @@ wg_route_table_available()
 	[ -z "$wg_route_table" ] || return 1
 	wg_route_rules=$(ip -4 rule show 2>/dev/null) || return $?
 	wg_route_pattern="(^$WG_ROUTE_PREF:|^$WG_ROUTE_SUPPRESS_PREF:|lookup $wg_route_candidate([[:space:]]|$))"
-	if printf '%s\n' "$wg_route_rules" | grep -Eq "$wg_route_pattern"; then return 1; fi
+	if printf '%s\n' "$wg_route_rules" | grep -Eq "$wg_route_pattern"; then
+		return 1
+	else
+		wg_route_match_status=$?
+		[ "$wg_route_match_status" -eq 1 ] || return "$wg_route_match_status"
+	fi
 	return 0
 }
 
@@ -383,6 +388,10 @@ wg_route_choose_mark()
 		if wg_route_table_available "$wg_route_candidate"; then
 			WG_ROUTE_MARK=$wg_route_candidate
 			return 0
+		else
+			wg_route_candidate_status=$?
+			[ "$wg_route_candidate_status" -eq 1 ] ||
+				return "$wg_route_candidate_status"
 		fi
 		wg_route_candidate=$((wg_route_candidate + 1))
 	done
