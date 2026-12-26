@@ -1918,7 +1918,16 @@ jobs:
           assert "route_status_static_wan_remote_service_status(" in wan_start_internal
           assert "remote_service_status_ready = 1;" in wan_start_internal
           wan_start_internal_compact = "".join(wan_start_internal.split())
-          assert "remote_service_status_ready?remote_service_status:wan_start_status" in wan_start_internal_compact
+          wan_interface_skip = wan_start_internal.index("if (!wan_ifname_nvram[0])")
+          wan_interface_copy = wan_start_internal.index("ifname_status = wan_ifname_copy(", wan_interface_skip)
+          wan_interface_validation = wan_start_internal.index("if (ifname_status != 0)", wan_interface_copy)
+          wan_interface_ready = wan_start_internal.index("wan_interface_configured = 1;", wan_interface_validation)
+          assert wan_interface_skip < wan_interface_copy < wan_interface_validation < wan_interface_ready
+          assert "intwan_interface_configured=0;" in wan_start_internal_compact
+          assert "remote_service_status_ready?remote_service_status:route_status_wan_remote_service_status(wan_start_status,wan_interface_configured)" in wan_start_internal_compact
+          policy_compact = "".join(policy.split())
+          assert "returnwan_interface_configured?0:ENODEV;" in policy_compact
+          assert "test_unconfigured_wan_does_not_authorize_remote_services" in route_status_test
           wan_remote_status_wrapper = body(
               wan, "start_wan_with_remote_service_status(int *remote_service_status_out)"
           )

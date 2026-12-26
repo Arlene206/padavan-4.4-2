@@ -1,3 +1,8 @@
+## 2026-12-26 — Update WAN route contract for explicit remote readiness
+
+- Exact commit `3b0d4f315593a0e33faf028a9f6b8da40e03704c` compiled and ran the new route policy regression, but WAN route workflow `#51988266397` failed in its final embedded source-contract step. The failure was an obsolete assertion that still expected the previous direct `wan_start_status` fallback; no C compile/test step failed.
+- Updated that contract to require the explicit `route_status_wan_remote_service_status()` fallback, verify the empty-interface skip precedes name validation and that authorization is enabled only after validation, and bind the `ENODEV` policy to its regression test. The next exact-head run must confirm the checker correction.
+
 ## 2026-12-26 — Fail closed remote listeners when WAN interface is unconfigured
 
 - Traced the legacy empty `wan0_ifname` path through `start_wan_internal()` and its remote-readiness consumers. The empty setting intentionally skips per-interface startup without failing the aggregate WAN startup, but the final out-parameter previously reused that zero aggregate status and falsely authorized L2TP/other remote-facing service startup despite there being no validated WAN interface.
