@@ -22,15 +22,9 @@ Continue as the same autonomous maintainer on live `main`. Recover repository st
 
 ## Active task
 
-The deferred WAN DHCP callback-marker defect and iNIC switch-isolation result-loss defect are closed and exact-host-validated:
+The previous atomic implementation slices on cgroup-v1 task migration, WireGuard policy/packet-mark cleanup, process-snapshot shape validation, and PID 1 SIGCHLD mask-restore fallback are in the current branch ancestry. Do not repeat those audits. The most recent observed WireGuard lifecycle run passed on descendant `c40234346d5bd7fce5bd1e0791259f3c20a52c2f`; the Process aggregate and XY-C1 build were still pending at the last observed poll and must be checked against the current exact main SHA before further changes.
 
-- `deferred_wan_connect()` now recognizes an active `SCRIPT_UDHCPC_WAN` callback only when the object is the exact effective-UID-owned `/sbin/rc` symlink. Missing path permits reconnect; a regular file, foreign symlink or lookup error cannot silently suppress deferred WAN startup or consume its retry deadline. The GNU89 regression covers absent, planted regular file, exact symlink, wrong target, invalid state and null output.
-- When the iNIC isolation reset is required, its backend failure is returned (positive errno preserved, negative errno-style result normalized to `EIO`) and WAN forwarding restoration remains fail-closed.
-- The WAN route workflow's embedded source contract and standalone checker now both validate the managed callback identity/order; the process-lifecycle workflow expects the required iNIC reset failure diagnostic.
-- Earlier verified areas remain closed absent new evidence: Optware hook target confinement/revoke lifecycle, PID-file/procfs identity, WireGuard connmark ownership.
-
-The next development slice is a distinct P1 RC/PID 1 startup-result or network/wireless/router-state defect. Recent review of `init_router()`, `start_services_once()` and the PID 1 readiness aggregation did not establish a new defect; do not change those paths without a reproducible missing status gate or contradictory state transition.
-
+Next code task: resume the distinct P1 RC service-start result-propagation item from the roadmap. Trace one concrete `services.c` / `net_wan.c` startup caller through its helper, identify a status/error that can be lost or misclassified, then implement one narrow source fix and regression. Do not broaden into unrelated WAN/network review without a demonstrated caller-backed defect.
 
 ## Verification boundary
 
@@ -49,10 +43,9 @@ The next development slice is a distinct P1 RC/PID 1 startup-result or network/w
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and verify the completed exact-head runs above remain the latest relevant results. Do not rerun closed Optware, iNIC isolation, deferred callback-marker or checker-only fixes absent fresh evidence.
-2. Start a distinct caller-backed P1 investigation from `REFACTOR_ROADMAP.md`, prioritizing RC/PID 1 startup-result propagation or network/wireless/router-state consistency. Trace producer → caller → state transition and add a focused regression before changing source; avoid repeating the already reviewed `init_router()` aggregation unless a concrete missing gate is found.
-3. Preserve the L3 baseline: production tree `9bb7954149078c4619763e2985a92e8d507344bc` has Build/TRX/artifact PASS (artifact #17916881445). Any new firmware-input modification requires a new same-SHA L3 cycle; router L4 remains unverified.
-
+1. Read the live `main` ref and frozen backup ref once; the backup must remain `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Check GitHub Actions for the exact live `main` SHA, especially Process lifecycle and XY-C1. Resolve any failure before relying on its result; do not infer status from an ancestor SHA.
+3. Continue the P1 RC service-start result-propagation slice described above. Make one atomic source+test commit, verify local/CI checks, then continue.
 
 ## Mandatory handoff checkpoint
 
