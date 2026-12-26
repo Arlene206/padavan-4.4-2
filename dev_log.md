@@ -1,3 +1,7 @@
+## 2026-12-26 — Fix compact diagnostic matching in PID 1 startup checkers
+
+- The exact `48ea24b0f61df250fdb83d8912ae13be84201d38` mdev workflow run `51905875164` reached all PID 1 C policy builds/tests and earlier boot integration assertions, then failed because `check_dev_init_boot.py` searched a whitespace-compacted function body for a diagnostic string that still contained spaces. The workflow's independent notification-queue checker contained the same mistake.
+- Corrected both source-checker literals to the compact form; no production source or test behavior changed. Exact reruns for mdev, notification queue and the process inventory workflow are required.
 ## 2026-12-26 — Update independent PID 1 boot checkers for detached rollback reporting
 
 - Exact `2a9fe87a440c35ea3ea40af2e26430ea82514292` exposed two stale source contracts after the detached-worker API change: `PID 1 notification queue stability regression` run `51905525869` raised `ValueError` because its embedded checker still searched for `rc_detached_exec_start(argv,NULL)`; `PID 1 mdev hotplug configuration security regression` run `51905525762` reached the PID 1 boot checker and failed on the same old call string. Both failures were source-checker exceptions, not C compile/runtime failures. The mdev staging/config regression itself passed.

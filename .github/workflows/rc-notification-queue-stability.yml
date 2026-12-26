@@ -457,7 +457,7 @@ jobs:
           )
           cleanup_gate = boot_script_launcher_compact.index("if(cleanup_status!=0)")
           cleanup_diagnostic = boot_script_launcher_compact.index(
-              "rollback cleanup or SIGCHLD recovery incomplete (status=%d)"
+              "rollbackcleanuporSIGCHLDrecoveryincomplete(status=%d)"
           )
           failure_gate = boot_script_launcher_compact.index("if(launch_status!=0)")
           saved_error = boot_script_launcher_compact.index(

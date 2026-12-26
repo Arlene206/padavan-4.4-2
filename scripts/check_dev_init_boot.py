@@ -2325,7 +2325,7 @@ launch_call = detached_script_compact.index(
 )
 cleanup_gate = detached_script_compact.index("if(cleanup_status!=0)")
 cleanup_diagnostic = detached_script_compact.index(
-    "rollback cleanup or SIGCHLD recovery incomplete (status=%d)"
+    "rollbackcleanuporSIGCHLDrecoveryincomplete(status=%d)"
 )
 failure_gate = detached_script_compact.index("if(launch_status!=0)")
 errno_capture = detached_script_compact.index(
