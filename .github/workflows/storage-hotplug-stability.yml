@@ -120,6 +120,9 @@ on:
       - "trunk/user/optware/tests/optware_bootstrap_policy.sh"
       - "trunk/user/rc/src/tests/storage_operation_lock.c"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/storage_optware_revoke_policy.h"
+      - "trunk/user/rc/src/tests/storage_optware_revoke_policy.c"
+      - "trunk/user/optware/opt-revoke.sh"
       - "trunk/user/rc/src/firefly_process_identity_policy.h"
       - "trunk/user/rc/src/tests/firefly_process_identity_policy.c"
       - "trunk/user/rc/Makefile"
@@ -288,6 +291,9 @@ on:
       - "trunk/user/optware/tests/optware_bootstrap_policy.sh"
       - "trunk/user/rc/src/tests/storage_operation_lock.c"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/storage_optware_revoke_policy.h"
+      - "trunk/user/rc/src/tests/storage_optware_revoke_policy.c"
+      - "trunk/user/optware/opt-revoke.sh"
       - "trunk/user/rc/src/firefly_process_identity_policy.h"
       - "trunk/user/rc/src/tests/firefly_process_identity_policy.c"
       - "trunk/user/rc/Makefile"
@@ -453,6 +459,12 @@ jobs:
           set -eu
           sh -n trunk/user/optware/opt-umount.sh
           sh -n trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh
+          sh -n trunk/user/optware/opt-revoke.sh
+      - name: Compile and run removable Optware revocation policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/storage_optware_revoke_policy.c -o /tmp/storage-optware-revoke-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/storage-optware-revoke-policy
       - name: Verify Optware startup and teardown lock regression
         run: |
           set -eu
@@ -565,6 +577,7 @@ jobs:
           "$busybox_bin" ash -n trunk/user/optware/opt-umount.sh
           "$busybox_bin" ash -n trunk/user/optware/opt-start.sh
           "$busybox_bin" ash -n trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh
+          "$busybox_bin" ash -n trunk/user/optware/opt-revoke.sh
 
           "$busybox_bin" ash trunk/user/scripts/tests/optware_lifecycle_lock.sh
           "$busybox_bin" ash trunk/user/scripts/tests/optware_lifecycle_teardown.sh
