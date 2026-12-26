@@ -12,6 +12,9 @@
 
 #include "detached_exec_start.h"
 
+/* A failed child may exit 127 or be killed by the parent's rollback. */
+static int wait_for_child_exit_or_sigkill(pid_t child);
+
 static int
 wait_for_child(pid_t child, int expected_exit)
 {
@@ -138,7 +141,7 @@ test_missing_executable_reports_enoent(void)
 	assert(rc_detached_exec_start(argv, &child) == ENOENT);
 	assert(errno == ENOENT);
 	assert(child > 0);
-	return wait_for_child(child, 127);
+	return wait_for_child_exit_or_sigkill(child);
 }
 
 static int
@@ -160,7 +163,7 @@ test_non_executable_file_reports_eacces(void)
 	assert(rc_detached_exec_start(argv, &child) == EACCES);
 	assert(errno == EACCES);
 	assert(child > 0);
-	assert(wait_for_child(child, 127) == 0);
+	assert(wait_for_child_exit_or_sigkill(child) == 0);
 	assert(unlink(path) == 0);
 	return 0;
 }
@@ -181,7 +184,7 @@ test_missing_script_interpreter_reports_enoent(void)
 	assert(rc_detached_exec_start(argv, &child) == ENOENT);
 	assert(errno == ENOENT);
 	assert(child > 0);
-	assert(wait_for_child(child, 127) == 0);
+	assert(wait_for_child_exit_or_sigkill(child) == 0);
 	assert(unlink(path) == 0);
 	return 0;
 }
@@ -278,13 +281,17 @@ test_session_creation_failure_is_reported_before_exec(void)
 	pid_t child = (pid_t)-1;
 	int status;
 
+	injected_stop_pid = (pid_t)-1;
+	injected_stop_signal = 0;
 	errno = 0;
 	status = rc_detached_exec_start_with_session_ops(
 		argv, &child, read, record_and_kill_child, fail_session_creation);
 	assert(status == EPERM);
 	assert(errno == EPERM);
 	assert(child > 0);
-	return wait_for_child(child, 127);
+	assert(injected_stop_pid == child);
+	assert(injected_stop_signal == SIGKILL);
+	return wait_for_child_exit_or_sigkill(child);
 }
 
 static int
@@ -303,9 +310,9 @@ wait_for_child_signal(pid_t child, int expected_signal)
 }
 
 /*
- * A failed exec reports its error before the child exits. Once the reader
- * drains the pipe to EOF, rollback can race the child's normal exit(127):
- * either the requested SIGKILL wins, or the already-failing child exits.
+ * A child-side setup or exec error is reported before the child exits. Once
+ * the parent reads the error frame, rollback can race the child's normal
+ * exit(127): either the requested SIGKILL wins, or the child exits first.
  */
 static int
 wait_for_child_exit_or_sigkill(pid_t child)
