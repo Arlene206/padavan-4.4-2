@@ -315,6 +315,50 @@ test_interrupted_exec_handshake_kills_launched_worker(void)
 }
 
 static int
+record_failed_child_stop(pid_t child, int signal_number)
+{
+	injected_stop_pid = child;
+	injected_stop_signal = signal_number;
+	errno = EPERM;
+	return -1;
+}
+
+static int
+test_exec_handshake_error_remains_primary_when_rollback_fails(void)
+{
+	char *argv[] = { "/bin/sleep", "30", NULL };
+	pid_t child = (pid_t)-1;
+	int cleanup_status = 0;
+	int status;
+	sigset_t before_mask, after_mask;
+
+	assert(sigprocmask(SIG_SETMASK, NULL, &before_mask) == 0);
+	injected_read_interruptions = 0;
+	injected_read_saw_exec_eof = 0;
+	injected_stop_pid = (pid_t)-1;
+	injected_stop_signal = 0;
+
+	errno = 0;
+	status = rc_detached_exec_start_with_ops_report_cleanup(
+		argv, &child, read_exec_eof_then_interrupt,
+		record_failed_child_stop, &cleanup_status);
+	assert(status == EINTR);
+	assert(errno == EINTR);
+	assert(cleanup_status == EPERM);
+	assert(child > 0);
+	assert(injected_read_saw_exec_eof == 1);
+	assert(injected_stop_pid == child);
+	assert(injected_stop_signal == SIGKILL);
+	assert(sigprocmask(SIG_SETMASK, NULL, &after_mask) == 0);
+	assert(sigismember(&after_mask, SIGCHLD) ==
+	       sigismember(&before_mask, SIGCHLD));
+
+	/* This injected failure leaves the test worker untouched; reap it here. */
+	assert(kill(child, SIGKILL) == 0);
+	return wait_for_child_signal(child, SIGKILL);
+}
+
+static int
 test_sigchld_fallback_preserves_original_mask(void)
 {
 	sigset_t original_mask, blocked_mask;
@@ -402,6 +446,7 @@ main(void)
 	assert(test_high_inherited_descriptors_are_closed() == 0);
 	assert(test_exec_success_returns_while_worker_is_running() == 0);
 	assert(test_interrupted_exec_handshake_kills_launched_worker() == 0);
+	assert(test_exec_handshake_error_remains_primary_when_rollback_fails() == 0);
 	assert(test_truncated_exec_error_frame_rolls_back_unverified_child() == 0);
 	assert(test_session_creation_failure_is_reported_before_exec() == 0);
 	assert(test_sigchld_fallback_preserves_original_mask() == 0);

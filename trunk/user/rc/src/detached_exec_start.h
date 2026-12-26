@@ -282,16 +282,19 @@ rc_detached_exec_close_inherited_descriptors(int keep_fd)
  * failures can prove that an already-executed worker is rolled back.
  */
 static int
-rc_detached_exec_start_with_session_ops(char *const argv[], pid_t *child_pid,
-					rc_detached_exec_read_fn read_child,
-					rc_detached_exec_kill_fn signal_child,
-					rc_detached_exec_setsid_fn create_session)
+rc_detached_exec_start_with_session_ops_report_cleanup(
+	char *const argv[], pid_t *child_pid,
+	rc_detached_exec_read_fn read_child,
+	rc_detached_exec_kill_fn signal_child,
+	rc_detached_exec_setsid_fn create_session,
+	int *cleanup_status_out)
 {
 	int exec_pipe[2];
 	int descriptor_flags;
 	int child_error = 0;
 	int read_status;
 	int cleanup_status = 0;
+	int fallback_status = 0;
 	int mask_status;
 	int signal_number;
 	sigset_t blocked_mask, original_mask;
@@ -301,6 +304,8 @@ rc_detached_exec_start_with_session_ops(char *const argv[], pid_t *child_pid,
 
 	if (child_pid)
 		*child_pid = (pid_t)-1;
+	if (cleanup_status_out)
+		*cleanup_status_out = 0;
 	if (!argv || !argv[0] || !argv[0][0] || !read_child || !signal_child || !create_session) {
 		errno = EINVAL;
 		return EINVAL;
@@ -340,8 +345,10 @@ rc_detached_exec_start_with_session_ops(char *const argv[], pid_t *child_pid,
 		mask_status = rc_detached_exec_restore_mask(&original_mask);
 		if (mask_status != 0) {
 			/* Best effort: do not strand PID 1's child-reaper signal. */
-			(void)rc_detached_exec_fallback_restore_sigchld(
+			fallback_status = rc_detached_exec_fallback_restore_sigchld(
 				&original_mask, &blocked_mask);
+			if (cleanup_status_out)
+				*cleanup_status_out = fallback_status;
 			errno = mask_status;
 			return mask_status;
 		}
@@ -401,20 +408,25 @@ rc_detached_exec_start_with_session_ops(char *const argv[], pid_t *child_pid,
 	if (mask_status != 0) {
 		/*
 		 * If the mask cannot be restored, do not leave a launched worker
-		 * behind while PID 1's child reaper remains blocked.
+		 * behind while PID 1's child reaper remains blocked. Preserve any
+		 * failed rollback or fallback-unblock result for the startup caller.
 		 */
 		if (read_status == 0)
-			(void)rc_detached_exec_stop_unverified_child(child, signal_child);
-		(void)rc_detached_exec_fallback_restore_sigchld(
+			cleanup_status = rc_detached_exec_stop_unverified_child(
+				child, signal_child);
+		fallback_status = rc_detached_exec_fallback_restore_sigchld(
 			&original_mask, &blocked_mask);
+		if (cleanup_status == 0)
+			cleanup_status = fallback_status;
+		if (cleanup_status_out)
+			*cleanup_status_out = cleanup_status;
 		errno = mask_status;
 		return mask_status;
 	}
 	if (read_status != 0) {
-		if (cleanup_status != 0) {
-			errno = cleanup_status;
-			return cleanup_status;
-		}
+		if (cleanup_status_out)
+			*cleanup_status_out = cleanup_status;
+		/* The handshake error remains primary; rollback is reported separately. */
 		errno = read_status;
 		return read_status;
 	}
@@ -431,18 +443,49 @@ rc_detached_exec_start_with_session_ops(char *const argv[], pid_t *child_pid,
 }
 
 static int
+rc_detached_exec_start_with_session_ops(
+	char *const argv[], pid_t *child_pid,
+	rc_detached_exec_read_fn read_child,
+	rc_detached_exec_kill_fn signal_child,
+	rc_detached_exec_setsid_fn create_session)
+{
+	return rc_detached_exec_start_with_session_ops_report_cleanup(
+		argv, child_pid, read_child, signal_child, create_session, NULL);
+}
+
+static int
+rc_detached_exec_start_with_ops_report_cleanup(
+	char *const argv[], pid_t *child_pid,
+	rc_detached_exec_read_fn read_child,
+	rc_detached_exec_kill_fn signal_child,
+	int *cleanup_status_out)
+{
+	return rc_detached_exec_start_with_session_ops_report_cleanup(
+		argv, child_pid, read_child, signal_child, setsid,
+		cleanup_status_out);
+}
+
+static int
 rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
 				rc_detached_exec_read_fn read_child,
 				rc_detached_exec_kill_fn signal_child)
 {
-	return rc_detached_exec_start_with_session_ops(
-		argv, child_pid, read_child, signal_child, setsid);
+	return rc_detached_exec_start_with_ops_report_cleanup(
+		argv, child_pid, read_child, signal_child, NULL);
+}
+
+static int
+rc_detached_exec_start_report_cleanup(char *const argv[], pid_t *child_pid,
+				      int *cleanup_status_out)
+{
+	return rc_detached_exec_start_with_ops_report_cleanup(
+		argv, child_pid, read, kill, cleanup_status_out);
 }
 
 static int
 rc_detached_exec_start(char *const argv[], pid_t *child_pid)
 {
-	return rc_detached_exec_start_with_ops(argv, child_pid, read, kill);
+	return rc_detached_exec_start_report_cleanup(argv, child_pid, NULL);
 }
 
 #endif /* PADAVAN_DETACHED_EXEC_START_H */

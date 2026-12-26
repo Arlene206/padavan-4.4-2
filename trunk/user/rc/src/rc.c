@@ -4139,10 +4139,16 @@ start_detached_script(const char *script_path)
 {
 	char *argv[] = { (char *)script_path, NULL };
 	int launch_status;
+	int cleanup_status = 0;
 	int saved_errno;
 
 	errno = 0;
-	launch_status = rc_detached_exec_start(argv, NULL);
+	launch_status = rc_detached_exec_start_report_cleanup(
+		argv, NULL, &cleanup_status);
+	if (cleanup_status != 0)
+		logmessage(LOGNAME,
+			   "optional startup script %s rollback cleanup incomplete (status=%d)",
+			   script_path, cleanup_status);
 	if (launch_status != 0) {
 		saved_errno = errno > 0 ? errno : launch_status;
 		logmessage(LOGNAME,

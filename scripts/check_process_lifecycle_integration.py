@@ -4544,13 +4544,28 @@ detached_xy_workflow = Path(".github/workflows/xy-c1-firmware-validation.yml").r
 detached_read_failure = detached_exec.split(
     "if (read_status != 0)", 1
 )[1].split("mask_status = rc_detached_exec_restore_mask", 1)[0]
-assert "rc_detached_exec_stop_unverified_child(" in detached_read_failure
-assert "child, signal_child);" in detached_read_failure
+assert "cleanup_status = rc_detached_exec_stop_unverified_child(" in detached_read_failure
+assert "if (cleanup_status_out)" in detached_read_failure
+assert "errno = read_status;" in detached_read_failure
+detached_mask_failure = detached_exec[
+    detached_exec.rfind("if (mask_status != 0)")
+    :detached_exec.index("if (read_status != 0)", detached_exec.rfind("if (mask_status != 0)"))
+]
+assert "cleanup_status = rc_detached_exec_stop_unverified_child(" in detached_mask_failure
+assert "*cleanup_status_out = cleanup_status;" in detached_mask_failure
+assert "fallback_status = rc_detached_exec_fallback_restore_sigchld(" in detached_mask_failure
 assert "signal_child(child, SIGKILL)" in detached_exec
 assert "sigprocmask(SIG_BLOCK, blocked_mask, original_mask)" in detached_exec
 assert "sigprocmask(SIG_SETMASK, original_mask, NULL)" in detached_exec
-assert "return rc_detached_exec_start_with_ops(argv, child_pid, read, kill);" in detached_exec
+assert "rc_detached_exec_start_report_cleanup(" in detached_exec
 assert "test_interrupted_exec_handshake_kills_launched_worker" in detached_exec_test
+assert "test_exec_handshake_error_remains_primary_when_rollback_fails" in detached_exec_test
+assert "assert(cleanup_status == EPERM);" in detached_exec_test
+detached_rc = Path("trunk/user/rc/src/rc.c").read_text()
+detached_caller = detached_rc.split("start_detached_script(const char *script_path)", 1)[1].split("\n}", 1)[0]
+assert "rc_detached_exec_start_report_cleanup(" in detached_caller
+assert "if (cleanup_status != 0)" in detached_caller
+assert "rollback cleanup incomplete (status=%d)" in detached_caller
 assert "assert(getsid(child) == child);" in detached_exec_test
 assert "assert(getpgid(child) == child);" in detached_exec_test
 assert "injected_read_saw_exec_eof == 1" in detached_exec_test
