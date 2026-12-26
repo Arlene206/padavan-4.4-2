@@ -2557,6 +2557,16 @@ for band, function_body, daemon, interface_name in (
         )
         assert operation in compact, f"{band} {setting} command must preserve errno"
     assert "return start_status;" in function_body
+    # The only negative return is the confirmed-main-AP/second-probe race.
+    # Restore EIO after the logger so start_services_once cannot capture a
+    # diagnostic-side errno and misreport the original failure.
+    compact_fallback = compact
+    fallback_log = compact_fallback.index("mainAPprobebecameunavailable")
+    fallback_restore = compact_fallback.index(
+        "rc_service_lifecycle_restore_errno(EIO);", fallback_log
+    )
+    fallback_return = compact_fallback.index("return-EIO;", fallback_restore)
+    assert fallback_log < fallback_restore < fallback_return
 services_source = (root / "trunk/user/rc/src/services.c").read_text()
 boot_services = services_source.split("start_services_once(int is_ap_mode, int *fatal_rollback_status)", 1)[1].split("\n}", 1)[0]
 wl_boot = boot_services.split("int wl_auth_start_status, wl_auth_start_errno;", 1)[1].split(
@@ -2573,7 +2583,7 @@ for band, block, stop_auth, stop_radio, status_var, errno_var, call in (
 ):
     compact = "".join(block.split())
     diagnostic = (
-        f"{band} boot startup aborted: 802.1X authenticator launch failed "
+        f"{band} boot startup aborted: 802.1X startup failed "
         "(status=%d, errno=%d)"
     )
     assert diagnostic in block
@@ -2584,9 +2594,7 @@ for band, block, stop_auth, stop_radio, status_var, errno_var, call in (
         'launchfailed(status=%d,errno=%d)",'
     )
     saved_errno_at = compact.index(f"{errno_var}=errno;")
-    normalized_errno = (
-        f"rc_service_start_failure_errno({status_var},{errno_var})"
-    )
+    normalized_errno = f"rc_service_start_failure_errno({status_var},0)"
     assert saved_errno_at < diagnostic_at
     assert normalized_errno in compact[diagnostic_at:]
     aggregate = (

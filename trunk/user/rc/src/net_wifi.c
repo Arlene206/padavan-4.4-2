@@ -4028,6 +4028,7 @@ start_8021x_wl(void)
 			errno = EIO;
 			logmessage(LOGNAME,
 				   "5GHz 802.1X startup deferred: main AP probe became unavailable");
+			rc_service_lifecycle_restore_errno(EIO);
 			return -EIO;
 		}
 #endif
@@ -4191,6 +4192,7 @@ start_8021x_rt(void)
 			errno = EIO;
 			logmessage(LOGNAME,
 				   "2.4GHz 802.1X startup deferred: main AP probe became unavailable");
+			rc_service_lifecycle_restore_errno(EIO);
 			return -EIO;
 		}
 		return 0;
