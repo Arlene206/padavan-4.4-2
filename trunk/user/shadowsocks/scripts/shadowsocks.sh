@@ -1594,6 +1594,7 @@ ss_service_presence() {
 ressp() {
 	local stage_status
 	local local_server
+	local cgroups_init_attempted=0
 
 	SS_START_STATUS=0
 	if BACKUP_SERVER=$(nvram get backup_server); then
@@ -1613,6 +1614,7 @@ ressp() {
 	# Firewall and config generators read GLOBAL_SERVER, not an argument.
 	GLOBAL_SERVER=$BACKUP_SERVER
 	if rules; then
+		cgroups_init_attempted=1
 		if cgroups_init; then
 			:
 		else
@@ -1643,6 +1645,17 @@ ressp() {
 
 	if local_server=$(nvram get socks5_enable); then
 		if [ -n "$local_server" ] && [ "$local_server" != "nil" ]; then
+			# As in normal startup, local-only backup service still needs
+			# its own cgroup setup when the global firewall stage did not run.
+			if [ "$cgroups_init_attempted" -eq 0 ]; then
+				cgroups_init_attempted=1
+				if cgroups_init; then
+					:
+				else
+					stage_status=$?
+					ssp_record_start_failure "backup resource limits" "$stage_status"
+				fi
+			fi
 			if start_local; then
 				:
 			else

@@ -714,6 +714,13 @@ require(local_cgroup_fallback < local_start and
         "local-only rollback start" in startup_test and
         "called cgroups_enabled_probe" in startup_test[startup_test.index("healthy local-only rollback start"):startup_test.index("local-only rollback preserves required-stage failure")],
         "local-only startup must initialize cgroups before launching its local SOCKS worker")
+backup_local_cgroup_fallback = backup_start.index('if [ "$cgroups_init_attempted" -eq 0 ]; then')
+backup_local_start = backup_start.index("if start_local; then")
+require(backup_local_cgroup_fallback < backup_local_start and
+        backup_start.rfind("if cgroups_init; then", 0, backup_local_start) > backup_local_cgroup_fallback and
+        "backup global failure still prepares local cgroups" in startup_test and
+        "backup_cgroup_line" in startup_test,
+        "backup local SOCKS startup must initialize cgroups when the global firewall stage failed")
 require(startup.rfind('[ "$SS_START_STATUS" -ne 0 ] && return "$SS_START_STATUS"') >
         startup.index('if ssp_run_pppoe_detect; then'),
         "return the first required failure after WAN reconciliation")

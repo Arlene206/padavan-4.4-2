@@ -586,6 +586,24 @@ called start_redir_tcp
 called start_dns
 called "log:Optional backup Shadowsocks update scheduling failed (status=55)"
 grep -Fq '备用服务器启动成功！' "$LOG_FILE" || fail "optional cron failure hid healthy backup startup"
+
+# A failed global firewall stage must not skip resource-limit preparation for
+# an independent local SOCKS worker in backup mode.
+reset
+FAIL_RULES=12
+MOCK_SS_CGROUPS=1
+SOCKS5_ENABLE=same
+expect_ressp_status 12 "backup global failure still prepares local cgroups"
+called cgroups_enabled_probe
+called cgroup_mkdir:/sys/fs/cgroup/cpu/shadowsocksr
+called cgroup_mkdir:/sys/fs/cgroup/memory/shadowsocksr
+called cgroup_write:/sys/fs/cgroup/cpu/shadowsocksr/cpu.shares
+called cgroup_write:/sys/fs/cgroup/memory/shadowsocksr/memory.limit_in_bytes
+called start_local
+backup_cgroup_line=$(grep -n -F -x cgroups_enabled_probe "$CALL_LOG" | head -n 1 | cut -d: -f1)
+backup_local_line=$(grep -n -F -x start_local "$CALL_LOG" | head -n 1 | cut -d: -f1)
+[ "$backup_cgroup_line" -lt "$backup_local_line" ] ||
+	fail "backup local worker was launched before its cgroup setup"
 # Exercise the shutdown contract with injected service and cleanup failures.
 SS_RULES=mock_ss_rules
 mock_ss_rules() { record "ss_rules:$1"; return "${FAIL_SS_RULES:-0}"; }
