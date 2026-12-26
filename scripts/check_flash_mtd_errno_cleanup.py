@@ -78,6 +78,11 @@ assert "fopen(" not in proc_body and "fgets(" not in proc_body
 PROC_POLICY = (ROOT / "trunk/user/shared/src/flash_mtd_proc_policy.h").read_text(encoding="utf-8")
 assert "process_io_read_with_retry(" in PROC_POLICY
 assert "errno = ENOENT;" in PROC_POLICY
+assert "strtol(index_text, &end, 10)" in PROC_POLICY
+assert "index_value > INT_MAX" in PROC_POLICY
+assert "errno = ERANGE;" in PROC_POLICY
+assert 'if (*end != \':\')' in PROC_POLICY
+assert "if (errno != 0)" in PROC_POLICY
 TEST = (ROOT / "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c").read_text(encoding="utf-8")
 for marker in (
     "test_errno_less_failure_is_normalized();",
@@ -106,6 +111,9 @@ for marker in (
     "test_proc_mtd_index_preserves_hard_read_error();",
     "test_proc_mtd_index_bounds_interrupted_read_retries();",
     "test_proc_mtd_index_rejects_missing_reader();",
+    "test_proc_mtd_index_rejects_integer_overflow();",
+    "test_proc_mtd_index_accepts_int_max();",
+    "test_proc_mtd_index_rejects_malformed_number();",
 ):
     assert marker in TEST
 

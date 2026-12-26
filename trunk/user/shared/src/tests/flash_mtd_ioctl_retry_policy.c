@@ -344,6 +344,49 @@ test_proc_mtd_index_skips_overlong_line(void)
 }
 
 static void
+test_proc_mtd_index_rejects_integer_overflow(void)
+{
+    static const char fixture[] =
+        "dev: size erasesize name\n"
+        "mtd2147483648: 01000000 00020000 \"rootfs\"\n";
+    struct fake_proc_reader fake = {
+        fixture, sizeof(fixture) - 1U, 0, 0, 0, 0, 0, 37
+    };
+
+    errno = 0;
+    assert(flash_mtd_proc_mtd_index_with_reader(
+        fake.expected_fd, "rootfs", fake_proc_read, &fake) == -1);
+    assert(errno == ERANGE);
+}
+
+static void
+test_proc_mtd_index_accepts_int_max(void)
+{
+    static const char line[] =
+        "mtd2147483647: 01000000 00020000 \"rootfs\"";
+
+    errno = EBUSY;
+    assert(flash_mtd_proc_parse_line(line, "rootfs") == INT_MAX);
+    assert(errno == 0);
+}
+
+static void
+test_proc_mtd_index_rejects_malformed_number(void)
+{
+    static const char fixture[] =
+        "dev: size erasesize name\n"
+        "mtd12x: 01000000 00020000 \"rootfs\"\n";
+    struct fake_proc_reader fake = {
+        fixture, sizeof(fixture) - 1U, 0, 0, 0, 0, 0, 38
+    };
+
+    errno = 0;
+    assert(flash_mtd_proc_mtd_index_with_reader(
+        fake.expected_fd, "rootfs", fake_proc_read, &fake) == -1);
+    assert(errno == EINVAL);
+}
+
+static void
 test_proc_mtd_index_reports_missing_partition(void)
 {
     static const char fixture[] =
@@ -412,6 +455,9 @@ main(void)
     test_absolute_mtd_seek_rejects_missing_callback();
     test_proc_mtd_index_retries_eintr_and_reassembles_chunks();
     test_proc_mtd_index_skips_overlong_line();
+    test_proc_mtd_index_rejects_integer_overflow();
+    test_proc_mtd_index_accepts_int_max();
+    test_proc_mtd_index_rejects_malformed_number();
     test_proc_mtd_index_reports_missing_partition();
     test_proc_mtd_index_preserves_hard_read_error();
     test_proc_mtd_index_bounds_interrupted_read_retries();

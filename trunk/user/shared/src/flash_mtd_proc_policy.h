@@ -2,8 +2,10 @@
 #define FLASH_MTD_PROC_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
 
@@ -15,21 +17,38 @@ static inline int
 flash_mtd_proc_parse_line(const char *line, const char *partition)
 {
     char name[64];
-    char *quote;
-    int index;
+    const char *index_text;
+    char *end;
+    long index_value;
 
     if (!line || !partition || !*partition) {
         errno = EINVAL;
         return -1;
     }
-    if (sscanf(line, "mtd%d: %*s %*s \"%63s\"", &index, name) != 2)
+    if (sscanf(line, "mtd%*[^:]: %*s %*s \"%63[^\"]\"", name) != 1)
+        return -1;
+    if (strcmp(partition, name) != 0)
         return -1;
 
-    quote = strchr(name, '"');
-    if (quote)
-        *quote = '\0';
+    index_text = line + 3;
+    if (strncmp(line, "mtd", 3) != 0 ||
+        *index_text < '0' || *index_text > '9') {
+        errno = EINVAL;
+        return -1;
+    }
 
-    return strcmp(partition, name) == 0 ? index : -1;
+    errno = 0;
+    index_value = strtol(index_text, &end, 10);
+    if (errno == ERANGE || index_value > INT_MAX) {
+        errno = ERANGE;
+        return -1;
+    }
+    if (end == index_text || *end != ':') {
+        errno = EINVAL;
+        return -1;
+    }
+
+    return (int)index_value;
 }
 
 /*
@@ -67,11 +86,14 @@ flash_mtd_proc_mtd_index_with_reader(int fd, const char *partition,
                 int index;
 
                 line[line_length] = '\0';
+                errno = 0;
                 index = flash_mtd_proc_parse_line(line, partition);
                 if (index >= 0) {
                     errno = 0;
                     return index;
                 }
+                if (errno != 0)
+                    return -1;
             }
             errno = ENOENT;
             return -1;
@@ -85,11 +107,14 @@ flash_mtd_proc_mtd_index_with_reader(int fd, const char *partition,
                     int index;
 
                     line[line_length] = '\0';
+                    errno = 0;
                     index = flash_mtd_proc_parse_line(line, partition);
                     if (index >= 0) {
                         errno = 0;
                         return index;
                     }
+                    if (errno != 0)
+                        return -1;
                 }
                 line_length = 0;
                 discard_line = 0;
