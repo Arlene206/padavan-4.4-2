@@ -110,10 +110,11 @@ cat > "$PROG_PATH/adbyby" <<'DAEMON'
 #!/bin/sh
 printf 'daemon-launch\n' >> "$ADBYBY_TEST_EVENTS"
 if [ "$ADBYBY_TEST_DAEMON_MODE" = running ]; then
-	printf 'running\n' > "$ADBYBY_TEST_STATE"
+	# Publish complete procfs identity before the fake pidof reports RUNNING.
 	mkdir -p "$ADBYBY_PROC_ROOT/123"
 	ln -sf "$PROG_PATH/adbyby" "$ADBYBY_PROC_ROOT/123/exe"
 	printf '123 (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 1000\n' > "$ADBYBY_PROC_ROOT/123/stat"
+	printf 'running\n' > "$ADBYBY_TEST_STATE"
 fi
 exit 0
 DAEMON
