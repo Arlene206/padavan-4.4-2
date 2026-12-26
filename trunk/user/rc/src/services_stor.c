@@ -156,7 +156,12 @@ static int storage_optware_revoke_publish_restart(void)
   storage_optware_revoke_pending=0;
   storage_optware_revoke_complete=0;
   storage_optware_revoke_attempts=0;
+  storage_optware_revoke_retry_at=0;
   return 0;
+ }
+ if (!storage_optware_revoke_complete) {
+  logmessage("Storage","refusing to restart removable Optware after an incomplete runtime stop");
+  return EBUSY;
  }
  errno=0;
  write_status=nvram_set_int_temp("usb_opt_start",1);
@@ -392,7 +397,10 @@ static void storage_optware_revoke_retry(void)
   init_schedule_alarm_earliest(1U);
   return;
  }
- if(auth_status==0) { (void)storage_optware_revoke_publish_restart(); return; }
+ if(auth_status==0 && storage_optware_revoke_complete) {
+  (void)storage_optware_revoke_publish_restart();
+  return;
+ }
  if(!storage_optware_revoke_restart_pending) return;
  /*
   * A successful stop and an exhausted retry budget both still require
@@ -425,7 +433,7 @@ static void storage_optware_revoke_retry(void)
   init_schedule_alarm_earliest(delay);
   return;
  }
- if(storage_optware_revoke_start_allowed(auth_status,
+ if(storage_optware_revoke_start_allowed(storage_optware_revoke_pending,
        storage_optware_revoke_pid>0,storage_optware_revoke_complete,
        storage_optware_revoke_attempts,now,storage_optware_revoke_retry_at)) {
   start_result=storage_optware_revoke_start_worker();
