@@ -2390,6 +2390,7 @@ samba_ex_require_absent(const char *daemon, const char *stage)
 	struct process_snapshot snapshot;
 	enum process_presence state;
 	int scan_error;
+	int failure_errno;
 
 	memset(&snapshot, 0, sizeof(snapshot));
 	state = process_inventory_scan(daemon, &snapshot);
@@ -2399,14 +2400,16 @@ samba_ex_require_absent(const char *daemon, const char *stage)
 		return 0;
 
 	if (state == PROCESS_PRESENCE_UNKNOWN)
-		errno = scan_error ? scan_error : EIO;
+		failure_errno = scan_error ? scan_error : EIO;
 	else if (state == PROCESS_PRESENCE_RUNNING)
-		errno = EBUSY;
+		failure_errno = EBUSY;
 	else
-		errno = EIO;
+		failure_errno = EIO;
+	errno = failure_errno;
 	logmessage("Samba Server",
 		   "%s state is not confirmed ABSENT %s (presence=%d, errno=%d)",
-		   daemon, stage ? stage : "", state, errno);
+		   daemon, stage ? stage : "", state, failure_errno);
+	rc_service_lifecycle_restore_errno(failure_errno);
 	return -1;
 }
 

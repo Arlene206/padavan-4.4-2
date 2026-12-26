@@ -2483,6 +2483,26 @@ inadyn_presence_body = c_function_body(
 samba_presence_body = c_function_body(
     lifecycle_services_ex, "samba_ex_daemon_is_running(void *context, const char *daemon)"
 )
+samba_require_absent = c_function_body(
+    lifecycle_services_ex, "samba_ex_require_absent(const char *daemon, const char *stage)"
+)
+samba_require_absent_compact = "".join(samba_require_absent.split())
+samba_failure_errno = samba_require_absent_compact.index(
+    "failure_errno=scan_error?scan_error:EIO;"
+)
+samba_logger = samba_require_absent_compact.index(
+    "logmessage(\\"SambaServer\\","
+)
+samba_restore = samba_require_absent_compact.index(
+    "rc_service_lifecycle_restore_errno(failure_errno);", samba_logger
+)
+samba_failure_return = samba_require_absent_compact.index(
+    "return-1;", samba_restore
+)
+assert samba_failure_errno < samba_logger < samba_restore < samba_failure_return
+assert "failure_errno=EBUSY;" in samba_require_absent_compact
+assert "failure_errno=EIO;" in samba_require_absent_compact
+assert "errno=failure_errno;" in samba_require_absent_compact
 for function_name in (
     "samba_ex_daemon_is_running",
     "miniupnpd_process_presence",
