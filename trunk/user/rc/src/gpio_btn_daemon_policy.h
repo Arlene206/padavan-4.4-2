@@ -45,4 +45,17 @@ gpio_btn_start_policy_status(int launch_status,
 	return EIO;
 }
 
+/*
+ * Detached-start rollback returns its original status. Convert a legacy
+ * negative launcher result to the saved errno before diagnostics can replace
+ * errno and before PID 1 aggregates the boot result.
+ */
+static inline int
+gpio_btn_start_failure_status(int operation_status, int operation_errno)
+{
+	if (operation_status == 0 || operation_status > 0)
+		return operation_status;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 #endif /* GPIO_BTN_DAEMON_POLICY_H */

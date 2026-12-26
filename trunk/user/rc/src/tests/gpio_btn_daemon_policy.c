@@ -43,6 +43,17 @@ test_launcher_error_is_preserved(void)
 	return 0;
 }
 
+static int
+test_negative_launcher_failure_uses_saved_errno(void)
+{
+	CHECK(gpio_btn_start_failure_status(0, EACCES) == 0);
+	CHECK(gpio_btn_start_failure_status(EIO, ENOENT) == EIO);
+	CHECK(gpio_btn_start_failure_status(-1, ENOENT) == ENOENT);
+	CHECK(gpio_btn_start_failure_status(-1, EAGAIN) == EAGAIN);
+	CHECK(gpio_btn_start_failure_status(-1, 0) == EIO);
+	return 0;
+}
+
 struct startup_wait_fixture {
 	int result;
 	int error;
@@ -188,6 +199,7 @@ main(void)
 	CHECK(test_running_daemon_satisfies_start() == 0);
 	CHECK(test_missing_daemon_fails_start() == 0);
 	CHECK(test_launcher_error_is_preserved() == 0);
+	CHECK(test_negative_launcher_failure_uses_saved_errno() == 0);
 	CHECK(test_unknown_inventory_fails_closed() == 0);
 	CHECK(test_startup_wait_status_preserves_interruption() == 0);
 	CHECK(test_signal_setup_runs_all_required_operations() == 0);

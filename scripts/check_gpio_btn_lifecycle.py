@@ -113,6 +113,25 @@ retry = start.index("attempt < GPIO_BTN_START_WAIT_ATTEMPTS", grace_return)
 first_probe = start.index("presence = gpio_btn_process_presence(&scan_error);", retry)
 assert existing < running_gate < unknown_gate < launch < launch_error < grace < grace_error < grace_return < retry < first_probe
 assert 'gpio_btn_start_policy_status(launch_status, presence)' in start
+assert "gpio_btn_start_failure_status(status, start_errno)" in start
+failure_recover = start.index("status = gpio_btn_start_failure_recover(status, start_errno);", launch_error)
+failure_normalize = start.index("status = gpio_btn_start_failure_status(status, start_errno);", failure_recover)
+failure_log = start.index('logmessage("gpio_btn", "Failed to launch button service', failure_normalize)
+failure_return = start.index("return status;", failure_log)
+assert failure_recover < failure_normalize < failure_log < failure_return
+assert "gpio_btn_start_failure_status" in policy
+assert "test_negative_launcher_failure_uses_saved_errno" in test
+assert "test_negative_launcher_failure_uses_saved_errno() == 0" in test
+
+boot_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot_compact = "".join(boot_start.split())
+assert "intgpio_btn_start_status,gpio_btn_start_errno;" in boot_compact
+assert "errno=0;gpio_btn_start_status=start_gpio_btn();gpio_btn_start_errno=errno;" in boot_compact
+assert (
+    "start_status=rc_service_start_status_with_errno("
+    "start_status,gpio_btn_start_status,gpio_btn_start_errno);"
+) in boot_compact
+assert "rc_first_service_start_status(start_status,start_gpio_btn())" not in boot_compact
 assert "if (presence == PROCESS_PRESENCE_UNKNOWN)" in start[first_probe:]
 assert start.count("gpio_btn_start_failure_recover(status, start_errno)") == 4
 rollback_stop = function_body(gpio, "gpio_btn_start_rollback_stop(void *context)")

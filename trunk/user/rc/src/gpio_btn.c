@@ -396,6 +396,7 @@ int start_gpio_btn(void)
 		status = gpio_btn_start_policy_status(launch_status,
 					      PROCESS_PRESENCE_UNKNOWN);
 		status = gpio_btn_start_failure_recover(status, start_errno);
+		status = gpio_btn_start_failure_status(status, start_errno);
 		logmessage("gpio_btn", "Failed to launch button service (status=%d)", status);
 		return status;
 	}

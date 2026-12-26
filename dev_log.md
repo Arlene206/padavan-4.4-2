@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve GPIO button startup errno through PID 1 boot aggregation
+
+- A failed `eval("/sbin/gpio_btn")` enters the detached-daemon rollback helper, which intentionally returns the original negative launch status while restoring the saved startup errno. `start_gpio_btn()` then logged and returned that negative value; diagnostics could also overwrite errno. PID 1 previously merged the raw result and discarded the cause.
+- Added `gpio_btn_start_failure_status()` to normalize a negative status to its captured errno (or `EIO`) before logging/return. Positive statuses and success remain authoritative. The PID 1 boot call now captures errno and aggregates with `rc_service_start_status_with_errno()`.
+- Extended `gpio_btn_daemon_policy.c` for errno mapping/fallback and `check_gpio_btn_lifecycle.py` for normalize-before-diagnostic and boot aggregation ordering. The existing GPIO workflow already runs both under GNU89/ASan/UBSan/source-contract validation.
+- Parent main: `97f267d5b0c27245a0dd0859ec6df060fc30afff`. Exact-SHA GPIO, Process lifecycle/fail-closed, MiniUPnP, WireGuard, VPN and XY-C1 Actions must be checked after push. No local test, firmware build or physical-router result is claimed.
+
 ## 2026-12-26 — Preserve MiniUPnP boot errno through PID 1 start and containment
 
 - `start_upnp_locked()` can return the raw negative `_eval()` status with its captured errno restored; the lifecycle-lock finish wrapper preserves a nonzero operation status. PID 1 previously merged that value with `rc_first_service_start_status()`, losing the concrete errno. The firewall/WAN-rejected `stop_upnp()` branch also logged before the raw merge. Both branches now clear/capture errno around the public lifecycle wrapper and use `rc_service_start_status_with_errno()`, retaining first-error and firewall-gate semantics.

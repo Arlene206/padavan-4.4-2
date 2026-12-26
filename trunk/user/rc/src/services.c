@@ -4733,7 +4733,15 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		start_status = rc_service_start_status_with_errno(
 			start_status, watchdog_start_status, watchdog_start_errno);
 	}
-	start_status = rc_first_service_start_status(start_status, start_gpio_btn());
+	{
+		int gpio_btn_start_status, gpio_btn_start_errno;
+
+		errno = 0;
+		gpio_btn_start_status = start_gpio_btn();
+		gpio_btn_start_errno = errno;
+		start_status = rc_service_start_status_with_errno(
+			start_status, gpio_btn_start_status, gpio_btn_start_errno);
+	}
 	if (lan_bound_services_start_allowed) {
 		int infosvr_start_status, infosvr_start_errno;
 
