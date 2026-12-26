@@ -3706,6 +3706,9 @@ for call in ("start_infosvr()", "start_lltd()", "start_rstats()", "start_crond()
     assert call in boot_services, "missing optional daemon startup: " + call
 boot_services_compact = "".join(boot_services.split())
 for contract in (
+    "errno=0;telnetd_start_status=start_telnetd();telnetd_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,telnetd_start_status,telnetd_start_errno);",
+    "errno=0;sshd_start_status=start_sshd();sshd_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,sshd_start_status,sshd_start_errno);",
+    "errno=0;vpn_start_status=start_vpn_server();vpn_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,vpn_start_status,vpn_start_errno);",
     "errno=0;crond_start_status=start_crond();crond_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,crond_start_status,crond_start_errno);",
     "errno=0;networkmap_start_status=start_networkmap(1);networkmap_start_errno=errno;",
     "start_status=rc_service_start_status_with_errno(start_status,networkmap_start_status,networkmap_start_errno);",

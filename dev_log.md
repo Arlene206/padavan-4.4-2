@@ -1,3 +1,9 @@
+## 2026-12-26 — Extend boot errno propagation to management and VPN listeners
+
+- Follow-up to `c26032f`: the same lock wrappers for `start_telnetd()`, `start_sshd()` and `start_vpn_server()` also return `-1` on lifecycle-lock acquisition/release failures while preserving the actual errno. Their direct boot aggregation had the same lossy behavior as crond/networkmap/rstats.
+- Extended the status capture helper to these three boot start call sites. Captured errno is saved before the existing diagnostics, while positive status-returning implementations and first-error ordering remain intact. The source integration contract now checks all six lock-backed boot-start calls.
+- Exact `c26032f` Process lifecycle regression was still running when this descendant was prepared; the new commit's exact-SHA Actions must be used for final validation. The separate XY-C1 build on unchanged production C at `05fb4bad76a4a80c798200cfc3cf8ddbce439874` completed successfully, including Build XY-C1 and TRX output verification.
+
 ## 2026-12-26 — Preserve errno from serialized optional daemon boot starts
 
 - `start_crond()` and `start_networkmap()` can return `-1` on lifecycle-lock acquire/release failure while preserving the actionable error in `errno`; `start_rstats()` can return either a positive lock status or `-1` from lock release. `start_services_once()` previously passed those raw results through `rc_first_service_start_status()`, so the boot aggregate could retain only `-1` and discard the concrete lock error.

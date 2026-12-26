@@ -4620,9 +4620,25 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	}
 	if (protected_listeners_boot_start_allowed) {
 		start_status = rc_first_service_start_status(start_status, start_httpd(0));
-		start_status = rc_first_service_start_status(start_status, start_telnetd());
+		{
+			int telnetd_start_status, telnetd_start_errno;
+
+			errno = 0;
+			telnetd_start_status = start_telnetd();
+			telnetd_start_errno = errno;
+			start_status = rc_service_start_status_with_errno(
+				start_status, telnetd_start_status, telnetd_start_errno);
+		}
 #if defined(APP_SSHD)
-		start_status = rc_first_service_start_status(start_status, start_sshd());
+		{
+			int sshd_start_status, sshd_start_errno;
+
+			errno = 0;
+			sshd_start_status = start_sshd();
+			sshd_start_errno = errno;
+			start_status = rc_service_start_status_with_errno(
+				start_status, sshd_start_status, sshd_start_errno);
+		}
 #endif
 	} else {
 		int management_stop_status;
@@ -4649,12 +4665,16 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 	}
 	if (vpn_server_boot_start_allowed) {
-		int vpn_start_status = start_vpn_server();
+		int vpn_start_status, vpn_start_errno;
 
+		errno = 0;
+		vpn_start_status = start_vpn_server();
+		vpn_start_errno = errno;
 		if (vpn_start_status != 0)
 			logmessage(LOGNAME, "VPN server boot startup failed (status=%d)",
 				   vpn_start_status);
-		start_status = rc_first_service_start_status(start_status, vpn_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, vpn_start_status, vpn_start_errno);
 	} else {
 		int vpn_stop_status;
 
