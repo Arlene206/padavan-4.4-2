@@ -1,3 +1,8 @@
+## 2026-12-26 — Fix missing-state test fixture setup
+
+- Corrected the first-token publication regression fixture: the shared state-file helper requires non-NULL content, so the test now creates a unique temporary pathname and removes the seed file before acquiring the session lock. This preserves the intended missing-state/lstat(ENOENT) scenario without dereferencing NULL.
+- No production source changed in this test-only follow-up. Exact-head WAN DHCP callback Actions must validate it; no local test execution is claimed. THIS COMMIT.
+
 ## 2026-12-26 — Clear expected ENOENT after first DHCPv6 token publication
 
 - dhcp6c_callback_session_write_with() intentionally accepts lstat(ENOENT) when creating the first generation file, then atomically renames the temporary token into place. A successful rename previously returned with the expected ENOENT still in errno. The success path now clears errno after the atomic publication.

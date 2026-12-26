@@ -1,28 +1,28 @@
-## 2026-12-26 — DHCPv6 first-token publication errno neutrality
+## 2026-12-26 — Fix first-token publication test fixture
 
 - Repository: Arlene206/padavan-4.4-2; active ref main.
-- Source baseline before this slice: d5b395351622b43b1970ebef7134673758cf6bea (session read error is preserved across failed-lock release cleanup).
+- Source baseline: 897261404dae9075673e5d872fc0faf6ca7cc114 (session token writer clears expected ENOENT after successful first atomic publication).
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
 - Main-only atomic commits; no feature branches, PRs or force-push.
 
 ## Current completed slice
 
-- dhcp6c_callback_session_write_with() now clears errno after successful atomic rename. This matters for the expected first-generation case where lstat() returns ENOENT but rename() succeeds; the prior code returned success while leaking ENOENT.
-- Added a missing-state first-publication regression using the production write callback and an exact source-checker contract.
+- Replaced an invalid NULL-content fixture call in test_session_state_write_first_publication_clears_expected_enoent() with mkstemp + close + unlink. The test still starts with an absent state file and then verifies the real write path's successful initial publication clears errno.
+- Production code is unchanged in this test-only follow-up.
 
 ## Validation boundary
 
-- Exact d5b395 Actions had WAN DHCP callback stability and DHCPv6 IA/delegated-prefix regression runs queued when checked (52016008515 and 52016008851); both are superseded by this SHA.
+- Exact 8972614 Actions had WAN DHCP callback state stability run 52016097667 and DHCPv6 IA/delegated-prefix run 52016097542 queued, plus XY-C1 Firmware Validation 52016097412 queued. They are superseded by this fixture correction.
 - No local C/Python execution, firmware L3 build/TRX validation or physical-router L4 test is claimed.
 
 ## Next actions
 
-1. Query current exact-head WAN DHCP callback and DHCPv6 IA/delegated-prefix Actions; inspect tests and checker logs.
-2. Continue auditing expected-error success branches and atomic session file cleanup/publication paths for errno leakage and preserved primary failures.
-3. Continue independent source-backed atomic fixes while CI is queued.
+1. Query fresh exact-head WAN DHCP callback and DHCPv6 IA/delegated-prefix Actions; inspect compile/test/checker results.
+2. Continue the remaining DHCPv6 session-state lifecycle audit and repair only concrete failure modes.
+3. Keep working on independent source-backed fixes while workflows remain queued.
 
 ## Standing invariants
 
-- Re-fetch main before every write; build one complete Git tree/commit and update with force=false and expected_sha.
-- Never force-push, use feature branches, or alter the frozen backup.
-- Do not claim unrun local tests, target firmware L3 or hardware L4 validation.
+- Re-fetch main before each write; create one complete Git tree/commit and update with force=false and expected_sha.
+- Never force-push, use feature branches, or modify the frozen backup.
+- Never claim unrun local tests, firmware L3 or hardware L4 validation.

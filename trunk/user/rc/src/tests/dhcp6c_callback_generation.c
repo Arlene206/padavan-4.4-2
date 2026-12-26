@@ -593,9 +593,12 @@ test_session_state_write_first_publication_clears_expected_enoent(void)
 {
 	char path[] = "/tmp/dhcp6c-callback-first-write-XXXXXX";
 	unsigned long generation;
-	int fd;
+	int seed_fd, fd;
 
-	callback_test_create_state_file(path, NULL);
+	seed_fd = mkstemp(path);
+	assert(seed_fd >= 0);
+	assert(close(seed_fd) == 0);
+	assert(unlink(path) == 0);
 	fd = dhcp6c_callback_session_lock(path, &generation, 1);
 	assert(fd >= 0 && generation == 0UL);
 	errno = EDOM;
