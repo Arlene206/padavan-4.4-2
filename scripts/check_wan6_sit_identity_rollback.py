@@ -88,6 +88,69 @@ def main() -> None:
     )
     sit = function_body(SOURCE, "start_sit_tunnel_with_snapshot(")
     wan_up = function_body(SOURCE, "int wan6_up(")
+
+    # Every fallible SIT operation clears stale errno and captures the primary
+    # error before the rollback label can run cleanup or emit diagnostics.
+    assert '#define WAN6_SIT_READ_CHECK(operation, description) do { \\' in SOURCE
+    assert '#define WAN6_SIT_CHECK(operation, description) do { \\' in SOURCE
+    assert "failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);" in SOURCE
+    sit_compact = "".join(sit.split())
+    failed_label = sit_compact.index("failed:")
+    failure_capture = sit_compact.index(
+        "if(failure_errno==0)failure_errno=status>0?status:(errno>0?errno:EIO);",
+        failed_label,
+    )
+    rollback_start = sit_compact.index("if(lan_address_touched)", failure_capture)
+    sit_final_log = sit_compact.index(
+        'logmessage("WANIPv6","SITstartupfailedat%s(status=%d)",failure,status);',
+        rollback_start,
+    )
+    sit_errno_restore = sit_compact.index(
+        "errno=failure_errno>0?failure_errno:EIO;", sit_final_log
+    )
+    sit_return = sit_compact.index("returnstatus?status:-1;", sit_errno_restore)
+    assert failed_label < failure_capture < rollback_start < sit_final_log < sit_errno_restore < sit_return
+
+    # The two preflight branches which log and return -1 must restore their
+    # positive status just like the rollback path.
+    endpoint_failure = sit_compact.index("if(!snapshot||snapshot->ipv6_type!=ipv6_type||")
+    endpoint_errno = sit_compact.index("failure_errno=EINVAL;", endpoint_failure)
+    endpoint_log = sit_compact.index(
+        'logmessage("WANIPv6","invalidIPv4endpointforSITtunnel");', endpoint_errno
+    )
+    endpoint_restore = sit_compact.index("errno=failure_errno;", endpoint_log)
+    endpoint_return = sit_compact.index("return-1;", endpoint_restore)
+    assert endpoint_failure < endpoint_errno < endpoint_log < endpoint_restore < endpoint_return
+
+    gateway_call = sit_compact.index("status=wan6_sit_route4_gateway_normalize(")
+    gateway_failure = sit_compact.index("if(status!=0){", gateway_call)
+    gateway_errno = sit_compact.index(
+        "failure_errno=status>0?status:(errno>0?errno:EIO);", gateway_failure
+    )
+    gateway_log = sit_compact.index(
+        'logmessage("WANIPv6","invalidIPv4gatewayforSITendpointroute(status=%d)",status);',
+        gateway_errno,
+    )
+    gateway_restore = sit_compact.index("errno=failure_errno;", gateway_log)
+    gateway_return = sit_compact.index("return-1;", gateway_restore)
+    assert gateway_call < gateway_failure < gateway_errno < gateway_log < gateway_restore < gateway_return
+
+    # wan6_up() emits one more log after the SIT helper returns; retain errno.
+    wan_up_compact = "".join(wan_up.split())
+    sit_caller = wan_up_compact.index("status=start_sit_tunnel_with_snapshot(")
+    sit_caller_failure = wan_up_compact.index("if(status!=0){", sit_caller)
+    sit_caller_errno = wan_up_compact.index(
+        "failure_errno=status>0?status:(errno>0?errno:EIO);",
+        sit_caller_failure,
+    )
+    sit_caller_log = wan_up_compact.index(
+        'logmessage("WANIPv6","SITsetupincompleteon%s(status=%d)",wan_ifname,status);',
+        sit_caller_errno,
+    )
+    sit_caller_restore = wan_up_compact.index("errno=failure_errno;", sit_caller_log)
+    sit_caller_return = wan_up_compact.index("returnstatus;", sit_caller_restore)
+    assert sit_caller < sit_caller_failure < sit_caller_errno < sit_caller_log < sit_caller_restore < sit_caller_return
+
     assert "identity_publish_attempted = 1;" in sit
     sit_compact = "".join(sit.split())
     assert "wan6_sit_route4_gateway_normalize(wan_gate4,wan_gate4_normalized,sizeof(wan_gate4_normalized),&wan_gate4_has_gateway)" in sit_compact

@@ -1242,17 +1242,20 @@ wan6_interface_presence_read(const char *ifname, int *present)
 }
 
 #define WAN6_SIT_READ_CHECK(operation, description) do { \
+	errno = 0; \
 	status = (operation); \
 	if (status != 0) { \
-		errno = status; \
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO); \
 		failure = (description); \
 		goto failed; \
 	} \
 } while (0)
 
 #define WAN6_SIT_CHECK(operation, description) do { \
+	errno = 0; \
 	status = (operation); \
 	if (status != 0) { \
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO); \
 		failure = (description); \
 		goto failed; \
 	} \
@@ -1273,6 +1276,7 @@ start_sit_tunnel_with_snapshot(
 	int lan_address_touched, lan_rollback_status;
 	int identity_publish_attempted, previous_identity_is_sit;
 	int identity_status, tunnel_cleanup_required, wan_gate4_has_gateway;
+	int failure_errno = 0;
 	char *sit_remote, *sit_relay, *sit_ep, *wan_gate6;
 	const char *route_gateway;
 	char wan_gate4_normalized[WAN6_SIT_ROUTE4_IPV4_SIZE];
@@ -1320,8 +1324,9 @@ start_sit_tunnel_with_snapshot(
 	    format_ipv4_literal(wan_addr4, wan_addr4_text,
 				 sizeof(wan_addr4_text)) < 0 ||
 	    inet_pton(AF_INET, wan_addr4_text, &addr4) != 1) {
-		errno = EINVAL;
+		failure_errno = EINVAL;
 		logmessage("WAN IPv6", "invalid IPv4 endpoint for SIT tunnel");
+		errno = failure_errno;
 		return -1;
 	}
 
@@ -1330,14 +1335,16 @@ start_sit_tunnel_with_snapshot(
 	 * hexadecimal IPv4 aliases. Normalize the optional gateway before it is
 	 * passed to route_add/route_del or persisted as route ownership metadata.
 	 */
+	errno = 0;
 	status = wan6_sit_route4_gateway_normalize(
 		wan_gate4, wan_gate4_normalized, sizeof(wan_gate4_normalized),
 		&wan_gate4_has_gateway);
 	if (status != 0) {
-		errno = status;
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6",
 			   "invalid IPv4 gateway for SIT endpoint route (status=%d)",
 			   status);
+		errno = failure_errno;
 		return -1;
 	}
 	route_gateway = wan_gate4_has_gateway ? wan_gate4_normalized : NULL;
@@ -1623,6 +1630,8 @@ start_sit_tunnel_with_snapshot(
 	return 0;
 
 failed:
+	if (failure_errno == 0)
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 	if (lan_address_touched) {
 		cleanup_status = wan6_sit_restore_lan_addr6(
 			lan_address_touched, previous_lan_addr6,
@@ -1702,6 +1711,7 @@ failed:
 	}
 	logmessage("WAN IPv6", "SIT startup failed at %s (status=%d)",
 		   failure, status);
+	errno = failure_errno > 0 ? failure_errno : EIO;
 	return status ? status : -1;
 }
 #undef WAN6_SIT_CHECK
@@ -1949,8 +1959,10 @@ int wan6_up(char *wan_ifname, int unit)
 			ipv6_type, wan_ifname, wan_addr4, wan_gate4, wan_addr6,
 			unit, &startup_snapshot);
 		if (status != 0) {
+			failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 			logmessage("WAN IPv6", "SIT setup incomplete on %s (status=%d)",
 				   wan_ifname, status);
+			errno = failure_errno;
 			return status;
 		}
 		/* start_sit_tunnel commits ifname6 only after the full transaction succeeds. */

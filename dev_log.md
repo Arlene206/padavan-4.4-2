@@ -1,3 +1,11 @@
+## 2026-12-26 — Preserve SIT tunnel startup errno through rollback
+
+- Fixed the SIT start failure macros: they now clear stale errno before each fallible operation and snapshot the primary error before entering rollback. Positive status codes remain authoritative; negative returns preserve the operation errno or use EIO.
+- The rollback label retains that snapshot across route/tunnel cleanup and every diagnostic, restoring errno immediately before returning the original failure status.
+- Fixed both logged SIT preflight exits (invalid endpoint and invalid gateway) and the additional `wan6_up()` SIT failure diagnostic so neither logger can replace the returned failure's errno.
+- Extended `check_wan6_sit_identity_rollback.py` with capture/rollback/log/restore ordering checks. The existing WAN IPv6 native route rollback workflow already runs this checker and path-filters the source and checker.
+- No local checker, GNU89 tests, firmware build or physical-router validation was executed; exact-SHA Actions remain the test gate.
+
 ## 2026-12-26 — Preserve DHCPv6 stop errno through IPv6 restart aggregation
 
 - full_restart_ipv6() was another stop_dhcp6c() caller: it logged the negative stop result, then performed further teardown/start work and returned the aggregate status without restoring the original errno.
