@@ -5,7 +5,7 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository Arlene206/padavan-4.4-2; main only. Current main parent for this lock-metadata follow-up: 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b.
+- Repository Arlene206/padavan-4.4-2; main only. Current main for the lock-metadata follow-up is 74b8341225e759e3fa2d6121e0c84d139c88a73f; a checker-only quote correction follows immediately.
 - Source SHA 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b: IAPP lifecycle workflow 51869591822 PASS (lifecycle shell regression, Python source contract, GNU89/ASan/UBSan event-log test and optional XY-C1 MIPS branch compile all PASS); AI docs 51869591875, Process lifecycle inventory 51869591779, HTTPD 51869591850, and all eight MiniUPnP/802.1x workflows observed PASS.
 - Process inventory fail-closed 51869591851 was still IN_PROGRESS and XY-C1 firmware validation 51869591799 was still IN_PROGRESS, Build XY-C1 underway, TRX/upload pending at last poll. No L3 claim.
 - Earlier production-source SHA 51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2: AliDDNS CA bootstrap 51869151971 and Process inventory fail-closed 51869151992 PASS; XY-C1 firmware 51869151967 still IN_PROGRESS at last poll.
@@ -101,11 +101,11 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-Current source task: validate metadata of existing Ralink IAPP lifecycle locks, based on main parent 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b.
+Current task: finish exact-head validation of the existing Ralink IAPP lifecycle-lock metadata checks, based on source commit 74b8341225e759e3fa2d6121e0c84d139c88a73f. The follow-up only corrects the Python source contract's shell-quote matching.
 
 - The previous fix controls only newly-created locks. A mode-0777 lock directory created by pre-fix firmware under PID1 umask 0000 can survive an upgrade and pass prior checks; local users may unlink/replace its PID record.
 - The follow-up requires owner/current UID and exact mode 0700 on the directory, plus owner/current UID, nlink 1 and exact mode 0600 on the PID file. Missing stat/id tools or unsafe metadata fails closed.
-- Runtime tests cover the old world-writable directory, group-readable PID file and hard-linked PID file. The IAPP workflow already watches source/test/checker files. Local tests NOT RUN in this remote-only session; exact-head Actions are required.
+- Runtime tests cover the old world-writable directory, group-readable PID file and hard-linked PID file. The IAPP workflow already watches source/test/checker files. Local tests NOT RUN in this remote-only session; exact-head Actions are required. The source checker had a quote-style mismatch in its expected stat command and has been corrected in the descendant commit.
 
 ## Exact-SHA verification
 

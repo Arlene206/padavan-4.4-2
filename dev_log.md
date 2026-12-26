@@ -1,3 +1,9 @@
+## 2026-12-26 — Align IAPP stat source-contract quoting with the shell implementation
+
+- Parent main SHA: 74b8341225e759e3fa2d6121e0c84d139c88a73f. Review caught that `check_iappd_select_fd.py` expected a double-quoted stat format while the production shell deliberately uses single quotes around the format string.
+- Corrected the source contract to match `stat -c '%u %a'` and `stat -c '%u %h %a'` exactly. No production source or runtime regression changed in this follow-up.
+- This checker correction was caught by direct source review before claiming any Actions result; no local execution is claimed. The exact-head IAPP workflow for the corrected commit must pass.
+
 ## 2026-12-26 — Reject insecure metadata on existing Ralink IAPP lifecycle locks
 
 - Parent main SHA: 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b. Exact IAPP workflow 51869591822 passed its lifecycle test, Python checker, host sanitizer policy test and optional XY-C1 MIPS compile.
