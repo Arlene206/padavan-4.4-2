@@ -848,3 +848,77 @@ for setting in (
     assert '"' + setting + '"' in runtime_reset, setting
 assert runtime_reset.index("begin_transaction(context)") < runtime_reset.index("end_transaction(context)")
 
+
+
+# The common WAN IPv6 startup preflight paths must preserve their own error
+# across logmessage() before returning to the protocol caller.
+wan6_up = function_body(wan6, "int wan6_up(char *wan_ifname, int unit)")
+wan6_up_compact = "".join(wan6_up.split())
+
+def assert_wan6_up_error_order(*tokens):
+    offsets = []
+    cursor = 0
+    for token in tokens:
+        position = wan6_up_compact.index(token, cursor)
+        offsets.append(position)
+        cursor = position + len(token)
+    assert offsets == sorted(offsets)
+
+assert_wan6_up_error_order(
+    "errno=0;status=wan6_read_startup_snapshot(unit,&startup_snapshot);",
+    "if(status!=0){",
+    "failure_errno=status>0?status:(errno>0?errno:EIO);",
+    'logmessage("WANIPv6","refusingstartupbecausecompleteWANconfigurationcannotberead(status=%d)",status);',
+    "errno=failure_errno;",
+    "returnstatus;",
+)
+assert_wan6_up_error_order(
+    "if(format_ipv4_literal(wan_addr4,wan_addr4_text,sizeof(wan_addr4_text))<0){",
+    "failure_errno=EINVAL;",
+    'logmessage("WANIPv6","invalidWANIPv4addressforunit%d",unit);',
+    "errno=failure_errno;",
+    "returnEINVAL;",
+)
+assert_wan6_up_error_order(
+    "errno=0;status=wan6_sit_route4_gateway_normalize(wan_gate4,wan_gate4_text,sizeof(wan_gate4_text),&wan_gate4_has_value);",
+    "if(status!=0){",
+    "failure_errno=status>0?status:(errno>0?errno:EIO);",
+    'logmessage("WANIPv6","invalidorambiguousSITIPv4gatewayforunit%d(status=%d)",unit,status);',
+    "errno=failure_errno;",
+    "returnstatus;",
+)
+for diagnostic in (
+    'logmessage("WANIPv6","invalidWANIPv6unicastprefixaddressforunit%d",unit);',
+    'logmessage("WANIPv6","invalidnativestaticIPv6addressforunit%d",unit);',
+    'logmessage("WANIPv6","invalidnativestaticIPv6gatewayforunit%d",unit);',
+):
+    log_at = wan6_up_compact.index(diagnostic)
+    capture_at = wan6_up_compact.rindex("failure_errno=EINVAL;", 0, log_at)
+    restore_at = wan6_up_compact.index("errno=failure_errno;", log_at)
+    return_at = wan6_up_compact.index("returnEINVAL;", restore_at)
+    assert capture_at < log_at < restore_at < return_at
+
+assert_wan6_up_error_order(
+    "errno=0;status=publish_dns6_var_status();",
+    "if(status!=0){",
+    "failure_errno=status>0?status:(errno>0?errno:EIO);",
+    'logmessage("WANIPv6","failedtopublishconfiguredDNSstatebeforestartup(status=%d)",status);',
+    "errno=failure_errno;",
+    "returnstatus;",
+)
+assert_wan6_up_error_order(
+    "errno=0;status=control_if_ipv6_dad(IFNAME_BR,1);",
+    "if(status!=0){",
+    "failure_errno=status>0?status:(errno>0?errno:EIO);",
+    'logmessage("WANIPv6","failedtoconfigurebridgeDADon%s(status=%d)",IFNAME_BR,status);',
+    "errno=failure_errno;",
+    "returnstatus;",
+)
+assert_wan6_up_error_order(
+    "errno=0;status=control_if_ipv6_dad(wan_ifname,1);",
+    "if(status!=0){",
+    "failure_errno=status>0?status:(errno>0?errno:EIO);",
+    'logmessage("WANIPv6","failedtoconfigureDADon%s(status=%d)",wan_ifname,status);',
+    "errno=failure_errno;",
+    "returnstatus;",
+)

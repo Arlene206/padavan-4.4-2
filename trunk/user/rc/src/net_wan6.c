@@ -1859,12 +1859,14 @@ int wan6_up(char *wan_ifname, int unit)
 		return -1;
 	}
 
+	errno = 0;
 	status = wan6_read_startup_snapshot(unit, &startup_snapshot);
 	if (status != 0) {
-		errno = status;
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6",
 			   "refusing startup because complete WAN configuration cannot be read (status=%d)",
 			   status);
+		errno = failure_errno;
 		return status;
 	}
 	ipv6_type = startup_snapshot.ipv6_type;
@@ -1882,18 +1884,21 @@ int wan6_up(char *wan_ifname, int unit)
 	    ipv6_type == IPV6_6RD) {
 		if (format_ipv4_literal(wan_addr4, wan_addr4_text,
 					 sizeof(wan_addr4_text)) < 0) {
-			errno = EINVAL;
+			failure_errno = EINVAL;
 			logmessage("WAN IPv6", "invalid WAN IPv4 address for unit %d", unit);
+			errno = failure_errno;
 			return EINVAL;
 		}
+		errno = 0;
 		status = wan6_sit_route4_gateway_normalize(
 			wan_gate4, wan_gate4_text, sizeof(wan_gate4_text),
 			&wan_gate4_has_value);
 		if (status != 0) {
-			errno = status;
+			failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 			logmessage("WAN IPv6",
 				   "invalid or ambiguous SIT IPv4 gateway for unit %d (status=%d)",
 				   unit, status);
+			errno = failure_errno;
 			return status;
 		}
 		wan_gate4 = wan_gate4_has_value ? wan_gate4_text : NULL;
@@ -1904,8 +1909,9 @@ int wan6_up(char *wan_ifname, int unit)
 		     !wan6_sixrd_prefix_normalize_usable(
 			     &preflight_addr6, preflight_prefix_len) :
 		     !wan6_address_is_usable_unicast(&preflight_addr6))) {
-				errno = EINVAL;
+				failure_errno = EINVAL;
 				logmessage("WAN IPv6", "invalid WAN IPv6 unicast prefix address for unit %d", unit);
+				errno = failure_errno;
 				return EINVAL;
 			}
 		}
@@ -1913,15 +1919,17 @@ int wan6_up(char *wan_ifname, int unit)
 		if (!wan_addr6[0] ||
 		    format_ipv6_literal(wan_addr6, addr6_text,
 					 sizeof(addr6_text), 1) < 0) {
-			errno = EINVAL;
+			failure_errno = EINVAL;
 			logmessage("WAN IPv6", "invalid native static IPv6 address for unit %d", unit);
+			errno = failure_errno;
 			return EINVAL;
 		}
 		if (wan_gate6[0] &&
 		    format_ipv6_literal(wan_gate6, gate6_text,
 					 sizeof(gate6_text), 0) < 0) {
-			errno = EINVAL;
+			failure_errno = EINVAL;
 			logmessage("WAN IPv6", "invalid native static IPv6 gateway for unit %d", unit);
+			errno = failure_errno;
 			return EINVAL;
 		}
 	}
@@ -1938,18 +1946,24 @@ int wan6_up(char *wan_ifname, int unit)
 	if (ipv6_type == IPV6_DISABLED)
 		return 0;
 
+	errno = 0;
 	status = publish_dns6_var_status();
 	if (status != 0) {
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6",
 			   "failed to publish configured DNS state before startup (status=%d)",
 			   status);
+		errno = failure_errno;
 		return status;
 	}
 
+	errno = 0;
 	status = control_if_ipv6_dad(IFNAME_BR, 1);
 	if (status != 0) {
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6", "failed to configure bridge DAD on %s (status=%d)",
 			   IFNAME_BR, status);
+		errno = failure_errno;
 		return status;
 	}
 
@@ -1969,10 +1983,13 @@ int wan6_up(char *wan_ifname, int unit)
 		return 0;
 	}
 
+	errno = 0;
 	status = control_if_ipv6_dad(wan_ifname, 1);
 	if (status != 0) {
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6", "failed to configure DAD on %s (status=%d)",
 			   wan_ifname, status);
+		errno = failure_errno;
 		return status;
 	}
 

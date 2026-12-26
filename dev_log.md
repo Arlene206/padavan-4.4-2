@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve early WAN IPv6 startup errno
+
+- Fixed the logged preflight exits in `wan6_up()`: WAN configuration snapshot failure, invalid SIT IPv4 address/gateway or IPv6 prefix, invalid native-static address/gateway, DNS-state publication failure, and bridge/WAN DAD setup failure.
+- Each fallible status-returning operation now clears stale errno first; a positive status remains authoritative and a negative status retains its operation errno or deterministic EIO. Every diagnostic is followed by errno restoration before the original status is returned.
+- Extended `check_ipv6_service_type_status.py` with source-order assertions for all affected early exits. Its existing workflow path-filters `net_wan6.c` and runs the checker.
+- No local checker/test, MIPS firmware build or physical-router test was run; exact-SHA Actions remain the verification gate.
+
 ## 2026-12-26 — Preserve SIT tunnel startup errno through rollback
 
 - Fixed the SIT start failure macros: they now clear stale errno before each fallible operation and snapshot the primary error before entering rollback. Positive status codes remain authoritative; negative returns preserve the operation errno or use EIO.

@@ -1,34 +1,33 @@
 ## 2026-12-26 — Autonomous development handoff
 
 - Repository: `Arlene206/padavan-4.4-2`; active development ref `main`.
-- This SIT startup errno fix is based on parent `1b31588680dc47e8868d9122cbf34b2fb591cd3a`.
+- This `wan6_up()` early-error errno fix is based on parent `23699685d7cbffe41cc71f379edb4f8d6d5dc1b1`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; keep read-only.
-- Main-only atomic commits. No feature branches, PRs or force-push.
+- Main-only atomic commits; no feature branches, PRs or force-push.
 
-## Recent completed source slices
+## Recent source slices
 
-- `4bf5ea48ba1e34ab93071d71ad4ba2e74d80065c`: preserve native WAN IPv6 startup errno across native rollback.
-- `c2ba5346499a3d574fc0e7f8851157279a805ec8`: preserve DHCPv6 stop errno across callback lock, client stop and WAN callers.
-- `7b22932a1dcd428ebe6f44312042f21704597607`: preserve DHCPv6 inner startup helper validation/lock/unlock errno.
-- `0a466bd1fd5b1537b444cb16c2784d2f05e6180d`: preserve public DHCPv6 startup preflight errno.
-- `db4896c429a998a1b98fe0caca8e90ee983591ad`: correct DHCPv6 startup checker boundaries.
-- `1b31588680dc47e8868d9122cbf34b2fb591cd3a`: preserve DHCPv6 stop errno in `full_restart_ipv6()`.
-- This commit repairs the SIT startup path: SIT operation macros clear stale errno and capture either positive status or negative-operation errno before rollback; rollback logs cannot overwrite the primary failure. Both logged preflight errors and the additional `wan6_up()` diagnostic restore errno before returning.
-- `check_wan6_sit_identity_rollback.py` now asserts SIT failure capture-before-rollback and final restore, preflight logger preservation, and WAN caller-level restoration. The existing `wan6-native-route-rollback.yml` runs this checker and the GNU89/ASan/UBSan SIT identity and route tests.
+- `4bf5ea48ba1e34ab93071d71ad4ba2e74d80065c`: preserve native WAN IPv6 startup errno through rollback.
+- `c2ba5346499a3d574fc0e7f8851157279a805ec8`: preserve DHCPv6 stop errno through callback lock, stop cleanup and WAN callers.
+- `7b22932a1dcd428ebe6f44312042f21704597607` and `0a466bd1fd5b1537b444cb16c2784d2f05e6180d`: preserve DHCPv6 startup errno in inner and public wrappers.
+- `1b31588680dc47e8868d9122cbf34b2fb591cd3a`: preserve DHCPv6 stop errno through IPv6 restart aggregation.
+- `23699685d7cbffe41cc71f379edb4f8d6d5dc1b1`: preserve SIT startup errno across its operation macros, rollback diagnostics and `wan6_up()` caller diagnostic.
+- This commit preserves errno across the remaining logged early `wan6_up()` failure exits: config snapshot, SIT/static literal validation, DNS state publication and DAD configuration. Each status-returning operation clears stale errno before invocation; positive statuses remain authoritative; negative failures keep operation errno or EIO.
+- `check_ipv6_service_type_status.py` now asserts capture/diagnostic/restore/return order for these early paths; its existing workflow is already path-filtered for `net_wan6.c`.
 
 ## CI and validation limits
 
-- Parent `1b31588680dc47e8868d9122cbf34b2fb591cd3a` exact push Actions had WAN DHCP callback run `52011363765`, IPv6 service-type `52011363759`, XY-C1 `52011363767`, WAN route `52011363733`, and native route/SIT workflow not yet observed in PASS; most were queued, while Process inventory `52011363793`, AI handoff docs `52011364073`, NVRAM transaction `52011363901`, and HTTPD `52011363895` were pending. Query exact new SHA after publication.
-- No local Python checker or C tests, MIPS cross-build, TRX validation, or physical-router test is claimed.
+- Parent `23699685d7cbffe41cc71f379edb4f8d6d5dc1b1` exact push Actions had WAN IPv6 native route rollback run `52011679917`, WAN DHCP callback `52011679710`, IPv6 service-type `52011679692`, WAN route operation `52011679630`, and XY-C1 `52011679876` queued. NVRAM transaction audit `52011679759` and DHCPv6 config durability `52011679730` were pending. Query exact new main SHA after publication; no PASS had yet been observed.
+- No local Python checker, host C tests, firmware cross-build, TRX artifact validation or router L4 test is claimed.
 
-## First actions for next session
+## Next actions
 
-1. Query exact-main push Actions for **WAN IPv6 native route rollback**, **WAN DHCP callback**, **IPv6 service-type**, **WAN route operation**, and **XY-C1 Firmware Validation**; inspect failed job logs and fix the first causal issue.
-2. Continue the remaining `wan6_up()`/SIT lifecycle audit, especially the direct DAD, DNS-state publication and early configuration-read failure paths that log then return.
-3. Keep source and regression slices independent and atomic; PENDING CI does not block other safe work.
+1. Check exact-main Actions for **IPv6 service-type checked-read**, **WAN IPv6 native route rollback**, **WAN DHCP callback**, **WAN route operation**, and **XY-C1**; triage first causal failures from their exact logs.
+2. Continue a narrow audit of remaining `wan6_up()` native start operation macro/error propagation and `wan6_down()` teardown aggregation; avoid repeating already completed DHCP6/SIT branches.
+3. Keep each demonstrated error path and regression in its own atomic commit. PENDING checks do not block independent work.
 
 ## Standing invariants
 
-- Re-fetch live main before writes; create all blobs, one complete tree and one commit; update with `force=false` and `expected_sha`.
-- On rejected compare-and-swap, inspect latest main and rebuild; never force-push or reuse stale commits. Frozen backup remains untouched.
-- Separate host test evidence from MIPS firmware L3 and physical-router L4; never claim validation that did not run.
+- Re-fetch live main immediately before writes; create all blobs and one complete Git tree/commit; update main with `force=false` and `expected_sha`.
+- On a compare-and-swap conflict, inspect the new head and rebuild against it. Never force-push, publish partial changes, or modify the frozen backup.
+- Distinguish host regression evidence from target firmware L3 and physical-router L4; do not claim unrun validation.
