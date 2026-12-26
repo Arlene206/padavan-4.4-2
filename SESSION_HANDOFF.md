@@ -1,22 +1,12 @@
 <!-- CURRENT_SESSION_SNAPSHOT_BEGIN -->
 ## Latest verified session snapshot — 2026-12-26
 
-- Main code HEAD at refresh: `bba1834ae0a0bdbdef61d1268ec5dcc39345ad15` — docs: refresh cross-session development handoff
-- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`
-- Actions queried for this exact main SHA:
-- AI handoff documentation contract: completed/failure; run 51939464506; undefined
-
-### Completed code work
-- Removable Optware revoke retry/authorization polling; tri-state, fail-closed `/proc/mounts` inventory with shell fixtures.
-- MTD/RWFS firewall revocation runs `/usr/bin/opt-revoke.sh` in the retained asynchronous worker; hook result and worker-group retirement are required before clearing pending revoke state or resuming startup.
-- MTD revoke policy regression tests cover hook failure and worker-retirement failure; source/workflow checks follow the explicit worker mode.
-- Fixed the XY-C1 checker whitespace regex in `scripts/check_rwfs_mount_integration.py` after the earlier exact-SHA cross-build check exposed the over-escaped expression.
-- No local MIPS firmware build was run. Treat GitHub Actions as the build/test authority.
-
-### First task for the next session
-1. Resolve any non-PASS run listed above for this exact SHA; the process lifecycle and XY-C1 cross-build checks are especially relevant to the RWFS worker and declaration checker.
-2. Once exact-SHA CI is green, inspect RWFS child-result read/worker-group retirement edge cases and add a focused regression before changing implementation.
-3. Continue the next concrete P1 in `REFACTOR_ROADMAP.md`. Keep commits atomic and update `main` only with `expected_sha` and `force:false`.
+- Live main before this task: `6632d369d7281c429e766045a750f903d0aa48c4`; backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- The MTD/RWFS child-result and worker-group retirement audit is complete. Bounded EINTR handling and fail-closed identity retention are present; no new production-source defect was confirmed in that audit.
+- A validation gap is confirmed: `scripts/check_rwfs_mount_integration.py` was listed in the XY-C1 workflow path filter but omitted from `FIRMWARE_VALIDATION_CHECKERS`. A checker-only change therefore skipped the target MIPS build even though it gates production RWFS/MTD code.
+- This task adds the RWFS checker to the firmware-build allowlist and a regression proving that changes to it are production-validation inputs. It also repairs the handoff's required section headings and records accurate CI state.
+- Exact SHA `6632d369d7281c429e766045a750f903d0aa48c4`: AI handoff docs run `51939600786` FAIL because `## Active task` is missing. Prior source checkpoint `01c1867520395dc12300a87196f06d11d794f37e` had Process, HTTPD and XY-C1 workflows PASS, but XY-C1 Build/TRX/artifact steps were intentionally skipped (host-only checker/docs changes). No L3 build/artifact or hardware L4 result is established.
+- No local checkout or target toolchain is available. Exact-SHA GitHub Actions must validate the new detector/test changes and run the XY-C1 build.
 
 <!-- CURRENT_SESSION_SNAPSHOT_END -->
 
@@ -60,11 +50,21 @@ Continue on live `main` as the same autonomous developer. Recover repository sta
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized development target: `main`.
-- Main SHA at checkpoint: `01c1867520395dc12300a87196f06d11d794f37e`.
-- Latest commit message: `test(storage): fix RWFS retry declaration regex`.
+- Main SHA at checkpoint: `6632d369d7281c429e766045a750f903d0aa48c4`.
+- Latest commit message: `docs: refresh verified session handoff and CI state`.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, recreate, delete, rename or develop from it.
 - Compatibility baseline: Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash.
 - No full target firmware build, TRX artifact verification or physical-router L4 result is claimed.
+
+## Active task
+
+The MTD/RWFS completion audit is complete: the result reader uses bounded EINTR retry; unreadable results retain the result channel and worker identity; the private control pipe anchors the process group; teardown blocks SIGCHLD around ownership checks, avoids signalling an unowned/reused PGID, and fails closed unless both worker and group are absent. No additional production defect was established, so no speculative source change was made.
+
+The active implementation is the XY-C1 build-gate correction: explicitly classify `scripts/check_rwfs_mount_integration.py` as a firmware-validation checker and add a unit test asserting it is included exactly once in the XY-C1 path filter and is not treated as a host-only path.
+
+## Verification boundary
+
+The exact current parent SHA `6632d369d7281c429e766045a750f903d0aa48c4` has one observed Action: AI handoff docs run `51939600786` FAIL due to missing `## Active task`. The preceding `01c1867520395dc12300a87196f06d11d794f37e` Process, HTTPD and XY workflow runs passed, but the XY-C1 Build/TRX/artifact stages were skipped by the detector's host-only classification. No full target build, TRX artifact validation, or physical-router L4 test has yet been established. No local build was run.
 
 ## Current implementation checkpoint
 
@@ -78,22 +78,18 @@ GNU89 C policy tests cover revoke start gates, deadline boundaries, group-signal
 
 ## Exact-SHA Actions status
 
-The following state was queried for exact main SHA `01c1867520395dc12300a87196f06d11d794f37e`:
-- Workflows returned: `3`.
-- Workflow conclusions: `0` PASS, `0` FAIL, `3` queued/in progress.
-- HTTPD Authentication and Security Regression (`51939247701`): in_progress; jobs in_progress/none=1; https://github.com/Arlene206/padavan-4.4-2/actions/runs/51939247701
-- Process inventory and lifecycle fail-closed regression (`51939247709`): in_progress; jobs in_progress/none=1; https://github.com/Arlene206/padavan-4.4-2/actions/runs/51939247709
-- XY-C1 Firmware Validation (`51939247606`): in_progress; jobs in_progress/none=1; https://github.com/Arlene206/padavan-4.4-2/actions/runs/51939247606
+For main SHA `6632d369d7281c429e766045a750f903d0aa48c4`, the only returned push workflow was AI handoff documentation contract run `51939600786`, completed/FAIL. Its log identifies the precise issue: the handoff lacks required heading `## Active task`. The next validator pass will also require the exact `## Verification boundary` heading; both are added in this checkpoint.
 
-No completed failed job was returned in this exact-SHA audit.
+The preceding production/checker checkpoint `01c1867520395dc12300a87196f06d11d794f37e` had:
+- HTTPD Authentication and Security Regression `51939247701`: PASS.
+- Process inventory and lifecycle fail-closed regression `51939247709`: PASS.
+- XY-C1 Firmware Validation `51939247606`: workflow PASS, but Build XY-C1, TRX verification and artifact upload were skipped because its changed paths were classified as non-firmware inputs. Therefore this is not a firmware build or L3 artifact verification.
 
-No cancelled job was returned in this exact-SHA audit.
-
-Cancelled job reruns were requested individually where possible; a rerun request is not a PASS. Recheck the final rerun result before making a success claim. The current revision's policy C compile/run, BusyBox ash parse of `opt-revoke.sh`, and lock-release regression count as passed only when their exact-SHA Actions steps succeed.
+The root cause is in the detector: `scripts/check_rwfs_mount_integration.py` already appears in the XY-C1 push path filter, but was missing from `FIRMWARE_VALIDATION_CHECKERS`; the generic `scripts/check_*` rule consequently treated it as host-only. The current change corrects that classification and tests the contract. The detector itself and its test are already path-filtered, so this commit should launch the real cross-build. Verify the Build, TRX and upload steps on the resulting exact SHA before making any L3 claim.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and confirm exact-SHA Actions for `01c1867520395dc12300a87196f06d11d794f37e` or any newer head. Resolve each failed job from its own log; poll pending independent jobs without blocking other work. Confirm the Storage Hotplug policy C compile/run, BusyBox ash parse of `opt-revoke.sh`, lifecycle-lock release-failure regression, and a storage-disabled configuration compile after the `USE_STORAGE` guard. Then audit MTD/RWFS revoke completion in `common_ex.c` for the same consumed-result and `waitpid(EINTR)` retention invariant, add regression coverage for any confirmed gap, and continue implementation.
+Fetch live `main` and inspect the exact-SHA Actions triggered by the RWFS build-detector correction. Confirm the new regression executes and that XY-C1 runs `Build XY-C1`, `Verify TRX output`, and artifact upload rather than skipping them. Resolve any failure from its own job log. If Build/TRX/artifact pass, record the exact artifact/run and proceed to the next concrete P1 task; do not claim physical-router L4 without hardware testing.
 
 ## Before context exhaustion
 

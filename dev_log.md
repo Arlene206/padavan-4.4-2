@@ -1,3 +1,14 @@
+## 2026-12-26 — Make RWFS integration checker trigger the target firmware build
+
+- Parent main SHA: `6632d369d7281c429e766045a750f903d0aa48c4`. Exact-parent AI handoff documentation run `51939600786` failed because the current handoff lacked the validator-required `## Active task` section; this checkpoint adds that and the required `## Verification boundary` section and refreshes the stale main/Actions facts.
+- The latest preceding XY-C1 workflow `51939247606` on `01c1867520395dc12300a87196f06d11d794f37e` completed PASS, as did Process `51939247709` and HTTPD `51939247701`. However, the XY-C1 Build, TRX and artifact steps were skipped: the commit only changed checker/docs paths and `scripts/check_rwfs_mount_integration.py` was not in `FIRMWARE_VALIDATION_CHECKERS`.
+- Confirmed cause: the RWFS source-contract checker already exists in `.github/workflows/xy-c1-firmware-validation.yml`'s push path filter, but `is_non_firmware_input()` classifies generic `scripts/check_*` paths as host-only unless explicitly allowlisted. Added `scripts/check_rwfs_mount_integration.py` to `FIRMWARE_VALIDATION_CHECKERS` with a comment explaining it gates production MTD/RWFS code. Added a unit test requiring exactly one path-filter entry and a firmware-build classification.
+- Completed the requested MTD/RWFS worker audit: child-result reads and direct-child wait checks use bounded EINTR retry; UNKNOWN states retain descriptors/PID/PGID; private control-pipe ownership anchors the group; teardown only signals a group while the direct worker is confirmed live and requires worker plus group absence before clearing identity. No confirmed new production defect was found.
+- This commit changes the build detector and its test, both already included in XY-C1 workflow path filters. Expected result: the descendant exact-SHA workflow must execute Build XY-C1, TRX validation and artifact upload instead of marking them skipped. Results remain pending until observed; no L3/L4 claim is made.
+- No local checkout or MIPS toolchain is available.
+
+---
+
 ## 2026-12-26 — Final checkpoint before context handoff
 
 - Audited live `main` at `01c1867520395dc12300a87196f06d11d794f37e`; latest commit: `test(storage): fix RWFS retry declaration regex`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
