@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct the exact mandatory checkpoint heading contract
+
+- Exact docs SHA `aba92571ba8f03502a05dbf445a8cb7ae0015072` passed the eight non-handoff workflow checks, but `validate-handoff-records` failed because the checker requires the literal heading substring `Mandatory handoff checkpoint`; the prior heading inserted words between these required tokens.
+- Corrected the handoff heading to `Mandatory handoff checkpoint — end-of-session accuracy checkpoint`, preserving the required statement that the checkpoint is mandatory while a document edit is conditional.
+- Current source state is otherwise unchanged. XY-C1 run `51917704666` on source SHA `684fd210d69b5b4a4a72fa7bfed333b14bfeace1` remained at Build XY-C1; TRX and artifact steps remain pending.
+
 ## 2026-12-26 — Align the handoff checkpoint with the mandatory docs contract
 
 - Exact docs SHA `0b5f2ed74bb348050db5f8fbeb42a64715385863` passed the MiniUPnP descriptor, UDP receive, NFQUEUE framing, SSDP header, text-policy, config-line, 802.1x event-loop/RADIUS and bounds checks. The AI handoff docs contract failed only because the handoff section omitted the required explicit end-of-session accuracy-checkpoint wording.
