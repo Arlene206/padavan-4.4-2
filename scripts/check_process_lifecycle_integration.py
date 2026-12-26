@@ -3617,10 +3617,28 @@ assert infosvr_restart_compact.index('service_nvram_match_status("adsc_enable","
 assert infosvr_restart_compact.index("if(config_status!=0)returnconfig_status;") < infosvr_restart_compact.index("stop_infosvr_unlocked()")
 assert "returnstart_infosvr_enabled_unlocked();" in infosvr_restart_compact
 assert "returnstart_infosvr_unlocked();" not in infosvr_restart_compact
-assert "if(!enabled)return0;" in infosvr_restart_compact
+infosvr_stop_call = infosvr_restart_compact.index("stop_status=stop_infosvr_unlocked();")
+infosvr_inventory = infosvr_restart_compact.index(
+    'process_state=process_inventory_scan("infosvr",&snapshot);', infosvr_stop_call
+)
+infosvr_restart_gate = infosvr_restart_compact.index(
+    "infosvr_restart_can_start(stop_status,process_state)", infosvr_inventory
+)
+infosvr_disabled_gate = infosvr_restart_compact.index("if(!enabled){", infosvr_restart_gate)
+infosvr_enabled_start = infosvr_restart_compact.index(
+    "returnstart_infosvr_enabled_unlocked();", infosvr_disabled_gate
+)
+assert infosvr_stop_call < infosvr_inventory < infosvr_restart_gate < infosvr_disabled_gate < infosvr_enabled_start
+assert "if(!infosvr_restart_can_start(stop_status,process_state)){" in infosvr_restart_compact
+assert "if(!enabled){if(stop_status!=0&&stop_errno>0)errno=stop_errno;returnstop_status;}" in infosvr_restart_compact
 
 infosvr_policy = (root / "trunk/user/rc/src/infosvr_daemon_policy.h").read_text()
 infosvr_test = (root / "trunk/user/rc/src/tests/infosvr_daemon_policy.c").read_text()
+infosvr_restart_policy = c_function_body(infosvr_policy, "infosvr_restart_can_start(")
+assert "return process_state == PROCESS_PRESENCE_ABSENT;" in infosvr_restart_policy
+assert "test_failed_stop_does_not_override_confirmed_absence" in infosvr_test
+assert "test_remaining_process_blocks_replacement" in infosvr_test
+assert "test_unknown_inventory_blocks_replacement" in infosvr_test
 infosvr_postcondition = c_function_body(infosvr_policy, "infosvr_start_postcondition(")
 assert "return -1;" in infosvr_postcondition
 assert "return launch_status;" not in infosvr_postcondition

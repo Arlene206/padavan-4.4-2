@@ -6,7 +6,7 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main SHA at this checkpoint: `a1001a754092668c6e6ece14d31d81daeb7cd84b`. Work is on `main` only. Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not modify). PR #1 remains closed/unmerged. Startup recovery and branch inventory were completed earlier; do not repeat absent drift evidence.
+- Repository: `Arlene206/padavan-4.4-2`; the verified main parent for this checkpoint is `209d749cceae4513a1b250e61078be99046758ad`; this atomic checkpoint contains a source-contract correction and its records, not product-source changes. Re-fetch live `main` at the next takeover rather than chasing a documentation SHA. Work and commits remain on `main` only. Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable). PR #1 is closed/unmerged; its old head is deeply divergent and its AliDDNS files have since evolved on main, so do not port its stale branch wholesale. Startup recovery and branch inventory are complete; do not repeat absent drift evidence.
 - Recent main ancestry includes VPN AP/router containment (`af988966a3981d2b54f15550c77bc3fb42ed275e`), HTTPD stopped-state fix (`437b09c2a49ff1d613743c94d9a401d9360c06ae`), storage deferred-event fix (`0b89773d34927f44a0df70358a944aacd8df7110`), DNSMasq rollback fix (`c6b8b7f6e2d322f5dff6b23d1352aa0a6980e21e`), OpenSSH 9.7 DSA compatibility fix (`e1951189d34b40013b3545394861e85f254e676a`), wireless bridge / restart-marker fixes (`1d9868e741acc0395aa999e38d1db17f62ef90d0`, `d258abef46147f522336ab7e23a617b143e26430`), bridge checker follow-up (`6a95049fddfad5857b14b50ffc6732226bc762d3`), and infosvr restart fix (`63a667aa30f4378f6514a4c3c5c70659644dec68`).
 - Infosvr: `restart_infosvr_unlocked()` now captures the stop error, scans complete process inventory, and lets confirmed ABSENT govern replacement safety. RUNNING/UNKNOWN remain fail-closed; stop-only mode still returns the original stop error/errno. Commit `63a667aa30f4378f6514a4c3c5c70659644dec68` updated source, policy, GNU89 tests and checker.
 - Crond: `restart_crond_unlocked()` now performs a complete `crond` inventory scan after stop. A compensated stop error is diagnostic only when absence is confirmed; RUNNING/UNKNOWN still block replacement and preserve error reporting. STOP_ONLY continues to return the stop result. Source/policy/tests/checker were changed atomically in source commit `1074cdb156569756c35783e5800e3fdaa8657dc9`.
@@ -193,24 +193,24 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-### Storage deferred event marker exact-string semantics — `0b89773d34927f44a0df70358a944aacd8df7110`
+### Align Infosvr restart integration contract with confirmed-absence behavior
 
-- Source commit: `0b89773d34927f44a0df70358a944aacd8df7110` — `fix(storage): preserve exact deferred event marker semantics`.
-- Changed `trunk/user/rc/src/services_stor.c` and `.github/workflows/storage-hotplug-stability.yml` atomically.
-- `try_start_stor_apps()` and the `USE_STORAGE` branch of `on_deferred_hotplug_dev()` now use the exact-string checked helper for `usb_hotplug_ms` and `usb_opt_start`, avoiding permissive numeric conversion. Read failures still preserve pending state and schedule retry.
-- At the last poll on this exact SHA: Storage application checked enable snapshot #51874167086 IN_PROGRESS at “Compile and run exact-string service-enable policy regression”; storage workflow syntax #51874167091 IN_PROGRESS; USB storage hotplug #51874167076 QUEUED; NVRAM audit #51874167042 QUEUED; process fail-closed #51874167225 PENDING; process inventory #51874167242 PENDING; XY-C1 firmware #51874167095 QUEUED; AI handoff docs #51874167073 QUEUED; workflow-size guard #51874167121 QUEUED. Poll these exact IDs and inspect logs for any failure.
-- The HTTPD focused workflow #51873643702 on parent SHA `437b09c...` passed all steps. Do not label that as an exact-SHA PASS for `0b89773...`.
-- No local test/build was run. Firmware L3 for this SHA and physical-router L4 remain unverified.
+- The handoff's former first audit item, SSHD restart stop-error handling, has been checked and is already correct: `restart_sshd_unlocked()` requires an initial complete two-backend inventory, performs a fresh merged inventory after stop, and permits replacement only on `PROCESS_PRESENCE_ABSENT`; RUNNING/UNKNOWN remain fail-closed and stop-only errors remain visible. No SSHD source change was warranted.
+- Current main's optional daemon restart slice (`5a496503f90263cc77eb71549f21784a05d08eac`, with checker descendants `377e5ff0...`, `babdcc4...`, `209d749...`) now uses complete absence after stop as the restart authority for ss-tunnel, vlmcsd and iperf3. The USB storage hotplug workflow on descendant `377e5ff...` (`#51882659258`) passed, resolving the earlier parent checker failure.
+- The exact-main Process workflow `#51882908746` on parent `209d749...` failed only in the final source integration checker at `scripts/check_process_lifecycle_integration.py:3620`. It still expected the obsolete `if (!enabled) return 0` caller shape. Production `restart_infosvr_unlocked()` now correctly stops, scans `process_inventory_scan("infosvr")`, gates on `infosvr_restart_can_start()`, and only then returns the stop status for STOP_ONLY or starts the enabled daemon.
+- This checkpoint updates that checker to assert the real stop → complete inventory → policy gate → STOP_ONLY status/errno → enabled-start ordering. It also verifies the policy's ABSENT-only authority and the existing RUNNING/UNKNOWN regression tests. No Infosvr production source or C policy test behavior is changed.
+- At parent `209d749...`, exact push Actions: Process inventory/lifecycle `#51882908746` FAILED at the stale assertion above; HTTPD Authentication/Security `#51882908643` PASS; LLTD daemon lifecycle `#51882908630` PASS; service lifecycle ESRCH race `#51882908626` PASS. New checkpoint-SHA Actions must be fetched and inspected before closing this correction.
+- Local checkout and local execution are unavailable in this connector-only session. Do not claim local tests or builds. Firmware L3 on this newest SHA and physical-router L4 remain unverified.
 
 ## Exact-SHA verification
 
-### Latest verification boundary — main source SHA `0b89773d34927f44a0df70358a944aacd8df7110`
+### Latest verification boundary — product baseline `5a496503f90263cc77eb71549f21784a05d08eac`, checker parent `209d749cceae4513a1b250e61078be99046758ad`
 
-- Current-main focused Actions are still running/queued as listed under Active task. No storage-specific PASS is claimed until the exact runs complete.
-- HTTPD daemon lifecycle #51873643702 passed on its exact source SHA `437b09c...`; that run verifies the HTTPD patch on that parent, not the newer storage commit.
-- Earlier VPN checked-consumer/process/VPN/firewall/DNSMasq/WAN focused PASS results on `af988966...` remain historical, exact-SHA evidence only. They do not certify firmware or the current main SHA.
-- The process fail-closed regression and NVRAM audit on `437b...` had cancelled attempts; a rerun was requested, but current-main runs on `0b89773...` are the authoritative pending checks.
-- No current-main XY-C1 build, TRX verification or artifact upload has completed. No L3 or L4 validation is claimed.
+- Product changes in the optional daemon restart slice are in `5a496503...`; descendants corrected source-check expectations. The USB storage hotplug workflow on `377e5ff...` (`#51882659258`) completed PASS, resolving the earlier parent checker failure.
+- On exact main parent `209d749...`, Process workflow `#51882908746` failed at its final integration checker because Infosvr's disabled STOP_ONLY path had intentionally changed from the obsolete early-return contract to a serialized stop + inventory + ABSENT-policy gate followed by the original stop status/errno. The Infosvr policy and tests already express ABSENT-only restart authority and RUNNING/UNKNOWN rejection.
+- This atomic checkpoint corrects the source contract to match the current implementation and records the failed run accurately. Inspect new push-triggered Actions by the exact resulting main SHA; Process inventory/lifecycle and any handoff/workflow-size dependents must PASS before this checker slice is called validated.
+- On parent `209d749...`, HTTPD Authentication/Security `#51882908643`, LLTD daemon lifecycle `#51882908630`, and service lifecycle ESRCH `#51882908626` completed SUCCESS. These are exact-parent results, not validation of the new checkpoint commit.
+- No local shell/C execution, current-SHA MIPS build, firmware/TRX/artifact validation, or physical-router testing was performed. L3/L4 remain NOT VERIFIED.
 
 
 ### MiniUPnP checker correction `2f3583686535143c63b7e32fe77d127c40913828`
@@ -290,11 +290,10 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Exact first action for the next GPT
 
-1. Poll Actions on current main `a1001a754092668c6e6ece14d31d81daeb7cd84b`: #51878515286 HTTPD Authentication and Security Regression: queued/PENDING. Investigate any FAIL by reading the failing job steps/logs; PENDING jobs must not block independent work.
-2. Confirm the Infosvr follow-up workflow on `63a667a...` and the Crond checker follow-up on current main. The first Crond source workflow failed only its obsolete source assertion after compiled policy tests; current-main follow-up must PASS before closing the task.
-3. Poll wireless/radio workflow #51877926285 Wireless restart NVRAM marker failure regression: completed/success; #51877926397 XY-C1 Firmware Validation: in_progress/PENDING; #51877926302 LAN bridge and wireless settle wait regression: completed/success; #51877926223 Process inventory and lifecycle fail-closed regression: completed/failure and bridge/LAN workflow #51876905580 LAN bridge and wireless settle wait regression: completed/success. Fix only remaining checker/test failures; do not rework the already verified source paths without evidence.
-4. Next independent source audit: inspect `restart_sshd_unlocked()` / `stop_sshd_unlocked()` and determine whether a nonzero stop command can veto a replacement despite a complete `process_inventory_scan("sshd")` proving ABSENT. Apply the confirmed-absence rule only if the exact caller flow and launch guard prove safety; keep RUNNING/UNKNOWN fail-closed and preserve STOP_ONLY errors.
-5. Continue on `main` only. Create all modified blobs, one complete tree and one atomic commit, then update the ref with `force=false` and `expected_sha` equal to the fetched parent. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+1. Fetch live `main` and inspect push-triggered Actions for this checkpoint's exact SHA. In particular, confirm the Process inventory/lifecycle regression that previously failed as run `#51882908746`; inspect all failed job logs rather than relying on a combined status or a descendant run. Also check the exact-SHA AI handoff and workflow-size checks.
+2. If the checker correction passes, resume the P1 wireless/router-state queue without repeating completed radio rollback work: inspect WDS/APCLI startup failure cleanup and per-interface DBDC restoration, beginning in `trunk/user/rc/src/net_wifi.c`; trace paired 2.4/5 GHz state, authenticator startup/stop, bridge membership and cleanup error propagation. Add source-backed regressions for any concrete defect found.
+3. Continue on `main` only. For every multi-file slice, create all blobs, one complete tree, one commit with current main as parent, then update `main` non-forced with `expected_sha` equal to that parent. Inspect exact push Actions; pending checks do not block independent safe work.
+4. Preserve `backup/pre-plugin-overhaul-2026-11-14` (HEAD `72f4f157a084f8184b9597ca5bf334b8080e5807`) without any writes. Do not create/use development branches or PRs. No local tests or firmware L3/L4 validation should be claimed unless actually performed.
 
 ## Mandatory handoff checkpoint
 
