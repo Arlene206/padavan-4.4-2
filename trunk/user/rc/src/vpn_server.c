@@ -1330,11 +1330,13 @@ start_vpn_server_locked(void)
 int
 start_vpn_server(void)
 {
-	int lock_fd, result, saved_errno;
+	int lock_fd, result, saved_errno, lock_errno;
 
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		logmessage(VPNS_LOG_NAME, "cannot lock VPN server lifecycle for start (errno=%d)", errno);
+		lock_errno = errno > 0 ? errno : EIO;
+		logmessage(VPNS_LOG_NAME, "cannot lock VPN server lifecycle for start (errno=%d)", lock_errno);
+		errno = lock_errno;
 		return -1;
 	}
 	result = start_vpn_server_locked();

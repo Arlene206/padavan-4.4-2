@@ -4619,7 +4619,15 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			start_status, lan_readiness_error);
 	}
 	if (protected_listeners_boot_start_allowed) {
-		start_status = rc_first_service_start_status(start_status, start_httpd(0));
+		{
+			int httpd_start_status, httpd_start_errno;
+
+			errno = 0;
+			httpd_start_status = start_httpd(0);
+			httpd_start_errno = errno;
+			start_status = rc_service_start_status_with_errno(
+				start_status, httpd_start_status, httpd_start_errno);
+		}
 		{
 			int telnetd_start_status, telnetd_start_errno;
 

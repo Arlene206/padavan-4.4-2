@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve management HTTPD and VPN lock acquisition errno
+
+- Extended the checked startup result aggregation to `start_httpd(0)`, which shares the protected-management listener boot gate. Its return value is now paired with an immediately captured errno, with positive status values and existing first-error ordering preserved.
+- The VPN listener exposed a second half of this contract: `start_vpn_server()` logged the lifecycle-lock acquisition errno and then returned `-1` without restoring it. Captured the error before logging and restored it before returning; the process-lifecycle source checker now guards this ordering.
+- This completes the known direct boot-call coverage for HTTPD, telnetd, SSH, VPN server, crond, networkmap and rstats. Verify the descendant's exact-SHA Process lifecycle, VPN, HTTPD and XY-C1 runs before claiming CI success.
+
 ## 2026-12-26 — Extend boot errno propagation to management and VPN listeners
 
 - Follow-up to `c26032f`: the same lock wrappers for `start_telnetd()`, `start_sshd()` and `start_vpn_server()` also return `-1` on lifecycle-lock acquisition/release failures while preserving the actual errno. Their direct boot aggregation had the same lossy behavior as crond/networkmap/rstats.
