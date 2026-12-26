@@ -4301,7 +4301,8 @@ rstats_lock_finish = c_function_body(services_source, "rstats_lifecycle_lock_fin
 rstats_lock_finish_compact = "".join(rstats_lock_finish.split())
 rstats_release_error = rstats_lock_finish_compact.index("release_errno=errno>0?errno:EIO;")
 rstats_release_log = rstats_lock_finish_compact.index(
-    'logmessage(LOGNAME,"rstats%sfailed: cannot release lifecycle lock (errno=%d)",operation,release_errno);
+    'logmessage(LOGNAME,"rstats%sfailed:cannotreleaselifecyclelock(errno=%d)",operation,release_errno);'
+)
 for stale_label in (
     "lifecycle lock (status=%d)",
     "lifecycle lock release failed (status=%d)",

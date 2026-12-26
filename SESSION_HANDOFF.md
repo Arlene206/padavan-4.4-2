@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `0b797e1262e275a3ef17d5252ed9958042fd5a32`; fetch live `main` on takeover because this commit updates CI contracts and handoff/log records only.
+- Active source/test baseline at this checkpoint: main SHA `a17cdcf65f05624db11a64930a6e1266c8cff29b`; fetch live `main` on takeover because this commit changes a CI source checker and handoff/log records only.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,21 +51,19 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Parent SHA `0b797e1262e275a3ef17d5252ed9958042fd5a32` contains the native static-address, VPN boot diagnostic and firewall denial contracts from the previous checkpoint. Exact-head Firewall Startup `52025047508` PASS; WAN `52025047538` and VPN `52025047497` still fail on second-order compacted-source mismatches.
-2. WAN run `52025047538` passed the SIT teardown contract and preceding C regressions, then raised `ValueError: substring not found` at the new static-address rollback source check. The workflow compacts `native_start`, so C's `goto native_failed;` becomes `gotonative_failed;`; the current fix updates the expected compact token. The explicit eval/success flag/failure errno/rollback sequence remains required.
-3. VPN server run `52025047497` passed preceding GNU89/ASAN/UBSAN C tests and earlier source contracts, then failed at `check_vpn_server_lifecycle.py:791`. It strips whitespace from `start_gate`, including spaces inside the C diagnostic string, while expecting the un-compacted diagnostic; this checkpoint updates the lease-clear log fragment to its compact form.
-4. Process inventory run `52024680420` on SHA `2d27400` passed many preceding shell/C checks, then failed parsing `scripts/check_process_lifecycle_integration.py:2561` with `SyntaxError: unexpected character after line continuation character`. The broken triple-escaped quote in the Samba log matcher is replaced by a valid single-quoted Python string; exact-head Process run needed.
-5. Exact SHA `0b797e1` PASS: Firewall Startup `52025047508`, AI handoff `52025047605`, HTTPD `52025047889`, 802.1x `52025047466`, workflow-size guard `52025047505`, MiniUPnP network/lease `52025047519`, options `52025047516`, SSDP bounds `52025047514`, UDP `52025047462`, NFQUEUE `52025047551`, and select bounds `52025047433`.
-6. XY-C1 run `52024680368` on SHA `2d27400`: DUID staged-header step 16 PASS, RC static-inline helper include-scope step 28 PASS, Build step 57 was IN_PROGRESS at last poll; TRX step 58 and artifact step 59 pending. This is not current-tip firmware validation.
-7. Current follow-up changes two checker contracts plus one checker syntax error, handoff and log only. No production C change and no local test execution claimed. L3 firmware and L4 hardware remain unverified.
+1. Main parent SHA `a17cdcf65f05624db11a64930a6e1266c8cff29b` includes the compacted WAN rollback token, the compacted VPN lease-clear diagnostic, and the valid Samba checker literal. On this exact SHA, WAN DHCP callback run `52025395788` PASS and VPN server lifecycle run `52025395725` PASS.
+2. Process inventory run `52025395801` on SHA `a17cdcf` passed the preceding 127 workflow steps, including scanner fault injection, procfs/PID identity, service lifecycle, startup/rollback, storage and daemon regressions. Step 128 `Verify shared-library and RC integration boundaries` failed before executing the checker because `scripts/check_process_lifecycle_integration.py:4304` had an unterminated Python string in the RStats lock-release diagnostic matcher. The checker compares a whitespace-compacted C function body, so the expected text must also be compacted. This commit fixes that exact matcher and closes its Python expression.
+3. Same SHA PASS: AI handoff `52025395761`, Service lifecycle ESRCH race `52025395830`, LLTD lifecycle `52025395769`, HTTPD `52025395872`, 802.1x `52025395751`, workflow-size guard `52025395736`, and MiniUPnP network/lease `52025395709`, options `52025395748`, UDP `52025395763`, NFQUEUE `52025395796`, select `52025395798`, and SSDP bounds `52025395754`.
+4. The prior checker correction at line 2561 (Samba matcher) is confirmed by the current Process run reaching step 128; that syntax error is resolved. The RStats matcher is the next Python parse error and is now fixed.
+5. XY-C1 run `52024680368` remains on ancestor SHA `2d27400f63b4b92569e9291b085f09e88dc4f9bf`: DUID staging and RC helper include-scope steps 16 and 28 PASS; Build step 57 was still in progress at last poll, TRX step 58 and artifact step 59 pending. Do not infer L3 success for current main.
+6. This follow-up changes one CI checker plus handoff/log only. No production C changed. No local checkout or local tests were available; exact-head Process revalidation is pending. MIPS firmware L3 and router/hardware L4 remain unverified.
 
 ## Verification boundary
 
-- SHA `0b797e1262e275a3ef17d5252ed9958042fd5a32`: Firewall Startup `52025047508` PASS; WAN callback `52025047538` and VPN server `52025047497` FAIL at the compacted source contracts described above.
-- Same SHA PASS: AI docs `52025047605`, HTTPD `52025047889`, 802.1x `52025047466`, file-size guard `52025047505`, and MiniUPnP network/lease `52025047519`, options `52025047516`, SSDP `52025047514`, UDP `52025047462`, NFQUEUE `52025047551`, select `52025047433`.
-- Process inventory `52024680420` on prior SHA `2d27400` failed at Python parse time in the Samba matcher; no current-tip result yet.
-- XY-C1 `52024680368` on `2d27400`: DUID and helper-include gates PASS, firmware Build IN_PROGRESS at last poll, TRX/artifact pending.
-- Current commit is checker/workflow/handoff/log-only; local tests NOT RUN. No verified Build+TRX+artifact on current tip and no router L4 result.
+- Exact SHA `a17cdcf65f05624db11a64930a6e1266c8cff29b`: WAN DHCP callback `52025395788` PASS; VPN server lifecycle `52025395725` PASS; AI handoff `52025395761` PASS; Service lifecycle ESRCH race `52025395830` PASS; LLTD lifecycle `52025395769` PASS; HTTPD `52025395872` PASS; 802.1x `52025395751` PASS; workflow-size `52025395736` PASS; MiniUPnP network/lease `52025395709`, options `52025395748`, UDP `52025395763`, NFQUEUE `52025395796`, select `52025395798`, and SSDP bounds `52025395754` PASS.
+- Same SHA Process inventory `52025395801` FAIL only at step 128 because of the unterminated Python RStats matcher in `check_process_lifecycle_integration.py:4304`; all preceding workflow steps 1–127 passed. This commit repairs the checker; its new exact-head run is pending.
+- XY-C1 run `52024680368` is on ancestor SHA `2d27400`; staged-header and helper include-scope checks PASS, Build still IN_PROGRESS at last poll, TRX/artifact pending. No current-tip Build/TRX/artifact success is claimed.
+- This commit contains no production C change. Local tests NOT RUN. Current-main firmware L3 and router hardware L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -75,12 +73,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect only push Actions whose `head_sha` exactly matches it:
-- WAN callback: confirm the compact-token rollback check and complete the remainder of the callback regression.
-- VPN server lifecycle: confirm the lease-clear failure matcher now uses compacted literal text and reach the remaining policy/source contracts.
-- Process inventory: confirm the Samba matcher is syntactically valid; inspect the next failed assertion only after Python parses and the full preceding test suite runs.
-- XY-C1: finish the existing ancestor Build and subsequent TRX/artifact steps, but require a current-tip same-production-source Build + TRX + artifact before L3.
-- Once these gates pass, continue the next distinct caller-backed P1 startup/service-lifecycle item from the roadmap. Avoid repeating previously closed WAN IPv6/native-route, selector/sysctl or WDS/APCLI work without new evidence.
+Fetch live `main`, then inspect push Actions whose `head_sha` exactly equals it:
+- Process inventory: confirm the corrected RStats matcher parses and the full `Verify shared-library and RC integration boundaries` step completes. Inspect any next source-contract failure from the full log rather than relaxing the assertion.
+- Reconfirm WAN callback, VPN server, AI handoff, LLTD, ESRCH race and the other exact-head checks if any workflow was rerun or superseded.
+- Follow XY-C1 run `52024680368` to its Build/TRX/artifact conclusion, but require a same-production-source exact-SHA Build + TRX + artifact before marking L3 verified.
+- Once current red gates pass, continue with the next distinct caller-backed P1 RC/PID1 startup-result or service-lifecycle issue from `REFACTOR_ROADMAP.md`; avoid reopening already closed WAN IPv6/native-route, selector/sysctl, DHCPv6 IA and WDS/APCLI slices without new evidence.
 
 ## Standing rules
 

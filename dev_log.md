@@ -1,3 +1,12 @@
+## 2026-12-27 — Fix the next Process lifecycle checker parse failure
+
+- Exact parent SHA `a17cdcf65f05624db11a64930a6e1266c8cff29b`: WAN DHCP callback `52025395788` PASS, VPN server lifecycle `52025395725` PASS, AI handoff `52025395761` PASS, Service lifecycle ESRCH race `52025395830` PASS, LLTD lifecycle `52025395769` PASS, HTTPD `52025395872` PASS, 802.1x `52025395751` PASS, workflow-size `52025395736` PASS and the listed MiniUPnP regressions PASS.
+- Process inventory run `52025395801` passed workflow steps 1–127 and then failed at step 128 before the shared-library/RC integration checker could execute. Python reported an unterminated string at `scripts/check_process_lifecycle_integration.py:4304`: the RStats lock-release matcher lacked its closing quote/parenthesis and expected spaces in a whitespace-compacted source literal.
+- Updated that one matcher to use compact text and closed the `.index(...)` expression. The earlier Samba quote fix is confirmed indirectly by the run reaching this later step.
+- Checker/handoff/log-only change; no product C modification and no local test execution claimed. The replacement exact-head Process run is pending. XY-C1 remains unverified for L3; router L4 remains unverified. THIS COMMIT.
+
+---
+
 ## 2026-12-27 — Correct compacted WAN/VPN contracts and Samba checker syntax
 
 - WAN callback `52025047538` on parent `0b797e1` reached the native static-address contract after the earlier SIT and C regression stages passed. The new matcher searched for `goto native_failed;` even though it compared a whitespace-compacted function body; corrected the token to `gotonative_failed;` without loosening the order check.
