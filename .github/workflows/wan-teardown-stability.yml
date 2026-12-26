@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/wan-teardown-stability.yml"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/iptv_proxy_lifecycle_lock.h"
       - "trunk/user/pppoe/mwan.sh"
       - "trunk/user/pppoe/tests/mwan_lifecycle.sh"
       - "trunk/user/rc/src/net_lan6.c"
@@ -22,6 +23,7 @@ on:
     paths:
       - ".github/workflows/wan-teardown-stability.yml"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/iptv_proxy_lifecycle_lock.h"
       - "trunk/user/pppoe/mwan.sh"
       - "trunk/user/pppoe/tests/mwan_lifecycle.sh"
       - "trunk/user/rc/src/net_lan6.c"
