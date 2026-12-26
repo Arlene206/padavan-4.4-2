@@ -85,6 +85,22 @@ main(void)
 			0, 0, (enum process_presence)9, 0, EIO))
 		return 1;
 
+
+	if (!storage_service_restart_stop_compensated_by_absence(
+		    -1, PROCESS_PRESENCE_ABSENT) ||
+	    !storage_service_restart_stop_compensated_by_absence(
+		    EPERM, PROCESS_PRESENCE_ABSENT) ||
+	    storage_service_restart_stop_compensated_by_absence(
+		    0, PROCESS_PRESENCE_ABSENT) ||
+	    storage_service_restart_stop_compensated_by_absence(
+		    -1, PROCESS_PRESENCE_RUNNING) ||
+	    storage_service_restart_stop_compensated_by_absence(
+		    EPERM, PROCESS_PRESENCE_UNKNOWN) ||
+	    storage_service_restart_stop_compensated_by_absence(
+		    -1, (enum process_presence)9))
+		return 1;
+
+	/* Restart compensation must not weaken strict eject/teardown semantics. */
 	if (check_case("successful stop", 0, 0, 0) ||
 	    check_case("command failure", 1, 0, -1) ||
 	    check_case("daemon remains", 0, 1, -1) ||

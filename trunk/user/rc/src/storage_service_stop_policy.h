@@ -41,7 +41,22 @@ storage_service_stop_failure_errno(int command_status, int command_errno,
 	}
 }
 
+
+/*
+ * Restart callers may recover from a stop error only after a fresh, complete
+ * process inventory confirms ABSENT. Eject/teardown keeps the stricter
+ * storage_service_stop_complete() requirement.
+ */
+static inline int
+storage_service_restart_stop_compensated_by_absence(
+	int command_status, enum process_presence final_presence)
+{
+	return command_status != 0 &&
+	       final_presence == PROCESS_PRESENCE_ABSENT;
+}
+
 /* A fresh failed launch is still considered active unless absence is proven. */
+
 
 static inline int
 storage_service_failed_start_may_leave_daemon(int process_state)

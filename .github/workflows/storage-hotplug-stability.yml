@@ -2718,6 +2718,7 @@ jobs:
           assert "stop_nfsd()" not in stop_apps
           assert "return stop_status;" in stop_apps
           assert "storage_service_stop_complete" in storage_stop_policy
+          assert "storage_service_restart_stop_compensated_by_absence" in storage_stop_policy
           # Standalone public stops take the eject barrier. Internal callers
           # already holding it use only private *_locked implementations.
           for stop_name, signature in (
@@ -2879,6 +2880,8 @@ jobs:
           assert "daemon remains" in storage_stop_test
           assert "negative process query" in storage_stop_test
           assert "storage_service_start_firewall_refresh_needed" in storage_stop_policy
+          assert "storage_service_restart_stop_compensated_by_absence" in storage_stop_policy
+          assert "storage_service_restart_stop_compensated_by_absence" in storage_stop_test
           assert "final_presence != PROCESS_PRESENCE_RUNNING" in storage_stop_policy
           assert "PROCESS_PRESENCE_ABSENT" in ftp_policy
           assert "PROCESS_PRESENCE_UNKNOWN" in daemon_wait_policy and "EIO" in daemon_wait_policy
@@ -2915,6 +2918,11 @@ jobs:
               assert "if (mount_status < 0)" not in restart_body
               assert restart_body.count("file_unlock(storage_lock);") == 1
               if restart_name in ("restart_torrent", "restart_aria"):
+                  stop_recheck = restart_body.index("stop_presence = ", stop_failure)
+                  stop_compensation = restart_body.index("storage_service_restart_stop_compensated_by_absence(", stop_recheck)
+                  assert stop_failure < stop_recheck < stop_compensation < start_gate
+                  assert "PROCESS_PRESENCE_UNKNOWN" in restart_body
+                  assert "fresh process inventory confirms absence" in restart_body
                   assert "storage_service_start_firewall_refresh_needed(" in restart_body
                   assert "daemon_started" in restart_body
                   assert "is_run_after != PROCESS_PRESENCE_ABSENT" in restart_body
@@ -3379,6 +3387,7 @@ jobs:
           assert "stop_nfsd()" not in stop_apps
           assert "return stop_status;" in stop_apps
           assert "storage_service_stop_complete" in storage_stop_policy
+          assert "storage_service_restart_stop_compensated_by_absence" in storage_stop_policy
           # Standalone public stops take the eject barrier. Internal callers
           # already holding it use only private *_locked implementations.
           for stop_name, signature in (
@@ -3540,6 +3549,8 @@ jobs:
           assert "daemon remains" in storage_stop_test
           assert "negative process query" in storage_stop_test
           assert "storage_service_start_firewall_refresh_needed" in storage_stop_policy
+          assert "storage_service_restart_stop_compensated_by_absence" in storage_stop_policy
+          assert "storage_service_restart_stop_compensated_by_absence" in storage_stop_test
           assert "final_presence != PROCESS_PRESENCE_RUNNING" in storage_stop_policy
           assert "PROCESS_PRESENCE_ABSENT" in ftp_policy
           assert "PROCESS_PRESENCE_UNKNOWN" in daemon_wait_policy and "EIO" in daemon_wait_policy
@@ -3576,6 +3587,11 @@ jobs:
               assert "if (mount_status < 0)" not in restart_body
               assert restart_body.count("file_unlock(storage_lock);") == 1
               if restart_name in ("restart_torrent", "restart_aria"):
+                  stop_recheck = restart_body.index("stop_presence = ", stop_failure)
+                  stop_compensation = restart_body.index("storage_service_restart_stop_compensated_by_absence(", stop_recheck)
+                  assert stop_failure < stop_recheck < stop_compensation < start_gate
+                  assert "PROCESS_PRESENCE_UNKNOWN" in restart_body
+                  assert "fresh process inventory confirms absence" in restart_body
                   assert "storage_service_start_firewall_refresh_needed(" in restart_body
                   assert "daemon_started" in restart_body
                   assert "is_run_after != PROCESS_PRESENCE_ABSENT" in restart_body
