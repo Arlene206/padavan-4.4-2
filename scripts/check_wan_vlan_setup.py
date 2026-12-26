@@ -279,10 +279,23 @@ m2u_gate = soft_lan_code.index("if (ret != 0)", m2u_pos)
 m2u_return = soft_lan_code.index("return ret;", m2u_gate)
 mode_read_pos = soft_lan_code.index("get_wan_bridge_mode_status(&bridge_mode)")
 mode_error_return = soft_lan_code.index("return ret;", mode_read_pos)
-first_lan_probe = soft_lan_code.index("get_interface_flags(lan_ifname)")
+first_lan_probe = soft_lan_code.index("vlan_flags = get_interface_flags(lan_ifname);")
+lan_probe_result = soft_lan_code.index(
+    "ret = vlan_interface_probe_result(vlan_flags, errno, &vlan_exists);",
+    first_lan_probe
+)
+lan_probe_gate = soft_lan_code.index("if (ret != 0)", lan_probe_result)
+lan_probe_return = soft_lan_code.index("return ret;", lan_probe_gate)
+lan_probe_state = soft_lan_code.index(
+    "vlan_was_up = vlan_exists && ((vlan_flags & IFF_UP) != 0);",
+    lan_probe_return
+)
 require(igmp_pos < igmp_gate < igmp_return < m2u_pos < m2u_gate < m2u_return <
-        mode_read_pos < mode_error_return < first_lan_probe,
-        "LAN bridge multicast settings and WAN bridge mode must all be checked before interface probes/topology changes")
+        mode_read_pos < mode_error_return < first_lan_probe < lan_probe_result <
+        lan_probe_gate < lan_probe_return < lan_probe_state,
+        "LAN bridge multicast settings, WAN bridge mode and VLAN inspection errors must be resolved before topology changes")
+require("return -1;" not in soft_lan_code[lan_probe_result:lan_probe_state],
+        "LAN bridge VLAN inspection must preserve the exact errno-style status")
 require('nvram_get_int("ether_igmp")' not in soft_lan_code and
         'nvram_get_int("ether_m2u")' not in soft_lan_code,
         "LAN bridge multicast configuration must not collapse NVRAM read errors")

@@ -1749,9 +1749,14 @@ config_soft_bridge_lan(void)
 	 * back.
 	 */
 	vlan_flags = get_interface_flags(lan_ifname);
-	if (vlan_flags < 0 && errno != ENODEV && errno != ENXIO)
-		return -1;
-	vlan_exists = vlan_flags >= 0;
+	ret = vlan_interface_probe_result(vlan_flags, errno, &vlan_exists);
+	if (ret != 0) {
+		logmessage(LOGNAME,
+			   "cannot inspect LAN bridge VLAN interface %s (status=%d)",
+			   lan_ifname, ret);
+		errno = ret;
+		return ret;
+	}
 	vlan_was_up = vlan_exists && ((vlan_flags & IFF_UP) != 0);
 
 	if (bridge_enabled) {
