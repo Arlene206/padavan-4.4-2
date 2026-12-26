@@ -51,19 +51,18 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. The exact-head CI recovery on main SHA `4da56165dd1f6bf69cab5e1ea4e45b708ce8d33e` is complete for the workflows it triggered: AI handoff, six MiniUPnP regressions and 802.1x event-loop/RADIUS safety all PASS. The earlier exact-head IPv6 service-type workflow `52020271894` PASSed on source-equivalent SHA `2a989b435fc6f33a2fe42e39a07e861de6d09de1`; the docs-only descendants did not retrigger it.
-2. A bounded source review of the current `net_wan6.c` startup/teardown, SIT route ownership, DHCPv6 start/stop and callback publication paths found no additional reproducible defect beyond the already fixed handoff items. Do not make speculative IPv6 edits or repeat the retained-lock audit.
-3. Next actionable validation: complete the 802.1X boot rollback gate after the latest `services.c` errno-preservation correction `3ea12d62b405641ae14a974bebc45c30c8fe229d`. Its exact Process workflow run `52007686890` was CANCELLED; do not transfer the earlier passing Process run on `72e19af...` to this later source. This atomic checkpoint extends `wireless_auth_start_rollback_policy.c` and its checker to cover positive errno-style authenticator/radio cleanup results as well as negative statuses, triggering the Process lifecycle workflow again.
-4. On SHA `3ea12d6...`, wireless DBDC cross-build `52007686804` and XY-C1 `52007686524` completed PASS; these results apply to that source tree only. The next exact-main Process and AI handoff results are still pending until Actions run for this checkpoint.
-5. If the 802.1X policy and source-contract gates PASS, continue with the next distinct P1 network/router-state defect from `REFACTOR_ROADMAP.md`; do not re-audit the already closed WDS/APCLI restart slice without new evidence.
+1. Exact-head validation of `e305e87d688d82c1d8d24fe1398203adc926d61e` proved the positive-status 802.1X rollback tests and source checker PASS, but the broader Process lifecycle job `52020957222` failed later in the unrelated MiniUPnP lifecycle-lock Python checker. Its GNU89/ASan/UBSan MiniUPnP lock binary passed. The stale assertion expected a ternary expression that production does not use; the actual `miniupnpd_lifecycle_lock_finish()` correctly returns a prior operation error and restores its errno when lock release also fails, otherwise returns the lock-release errno. The current checker correction now verifies that actual branch/order contract.
+2. On the same SHA, AI handoff `52020957361`, MiniUPnP SSDP `52020957214`, network/lease `52020957320`, UDP framing `52020957246`, select bounds `52020957219`, options parser `52020957232`, NFQUEUE `52020957204`, HTTPD auth/security `52020957325), 802.1x event-loop/RADIUS `52020957307`, AP/router checked consumer `52020957326` and process-inventory `52020957262` PASS. NVRAM audit `52020957351` and XY-C1 `52020957228` were still in progress when captured.
+3. Next: inspect exact-head Process rerun and the pending NVRAM/XY gates for the checker-fix commit. Do not alter MiniUPnP production logic; its failure was a stale string-level checker assertion after all related C test coverage passed.
+4. Network sysctl review of `set_nf_conntrack()`, `set_igmp_mld_version()`, checked SYN-cookie parsing and WAN admission found no further reproducible source defect; leave these closed absent new evidence. Continue with the next distinct P1 network/router-state or lifecycle path after this CI correction.
 
 ## Verification boundary
 
-- Main SHA `4da56165dd1f6bf69cab5e1ea4e45b708ce8d33e`: exact-head AI handoff `52020462807`, MiniUPnP SSDP M-SEARCH `52020462795`, UDP framing `52020462804`, select descriptor bounds `52020462812`, NFQUEUE framing `52020463159`, network/lease input `52020462790`, options parser `52020462776`, and 802.1x event-loop/RADIUS `52020462793` all PASS.
-- Main SHA `2a989b435fc6f33a2fe42e39a07e861de6d09de1`: IPv6 service-type checked-read run `52020271894` PASS; AI handoff `52020271885` FAILed only on the subsequently corrected missing literal phrase `one atomic main commit`. The docs-only descendant fixed the requirement, and its exact AI run PASSed above.
-- Source commit `3ea12d62b405641ae14a974bebc45c30c8fe229d`: Wireless DBDC cross-build `52007686804` and XY-C1 `52007686524` PASS; Process workflow `52007686890` CANCELLED. This checkpoint adds C regression cases but does not claim those binaries ran locally; await the new exact-head Process job.
-- No local Python checker or C regression was executed. No new production-source fix was justified by the bounded IPv6 review. No new MIPS firmware/TRX or physical-router result is claimed by this checkpoint.
-- A PASS on an older SHA does not validate a newer source SHA. Check the workflows associated with the exact current main HEAD.
+- Main SHA `e305e87d688d82c1d8d24fe1398203adc926d61e`: Process fail-closed run `52020957222` compiled and passed the positive-status wireless 802.1X rollback C regression and its source checker, then failed at `scripts/check_miniupnpd_lifecycle_lock.py:114`. The MiniUPnP lifecycle-lock GNU89/ASan/UBSan binary passed immediately before the stale checker assertion. The checker still required the previous ternary spelling, while production correctly implements equivalent first-error behavior with explicit branches; the current checker-only commit updates the structural contract.
+- On SHA `e305e87...`, AI handoff `52020957361`, all six triggered MiniUPnP tests, HTTPD authentication/security `52020957325`, 802.1x event-loop/RADIUS `52020957307`, AP/router checked consumer `52020957326`, and process inventory `52020957262` PASS. NVRAM audit `52020957351` and XY-C1 `52020957228` were still in progress at the last query.
+- Earlier 4da SHA exact-head AI/MiniUPnP/802.1x gates all PASS. Current docs-only descendants have not yet received their own final results until corresponding new exact-head runs finish.
+- No local C/Python tests or target firmware build are claimed. No production code changed in the current correction.
+- A PASS on an older SHA does not validate a newer source SHA. Check Actions associated with the exact current main HEAD.
 
 ## Mandatory handoff checkpoint
 
@@ -73,11 +72,13 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` ref and inspect the exact-head Actions for this checkpoint, starting with:
-- `Process inventory and lifecycle fail-closed regression` (includes `check_wireless_auth_rollback.py` and the GNU89/ASan/UBSan policy binary);
+Fetch the live `main` ref and inspect exact-head push runs for the checker correction:
+- `Process inventory and lifecycle fail-closed regression` (confirm the corrected MiniUPnP lifecycle-lock checker passes, and the newly added positive-status wireless rollback tests remain PASS);
+- `XY-C1 Firmware Validation` (require Build, TRX and artifact upload to complete on the same production source SHA before claiming L3);
+- `NVRAM transaction boundary audit`;
 - `AI handoff documentation contract`.
 
-Read any failed job logs. If PASS, continue to a separate P1 network/router-state task; if FAIL, fix the specific regression/checker issue without weakening the contract. Do not wait for PENDING work. Re-fetch main before every write and use one complete Git tree/commit plus a non-forced expected-SHA ref update.
+Read any failed job logs. Do not modify MiniUPnP production logic unless new source evidence identifies a defect. Continue an independent P1 router-state task while workflows are pending.
 
 ## Standing rules
 

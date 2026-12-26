@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct MiniUPnP lifecycle-lock checker contract
+
+- Exact-head Process fail-closed run `52020957222` on SHA `e305e87d688d82c1d8d24fe1398203adc926d61e` passed the new positive-status 802.1X rollback C regression and source checker, then stopped at `scripts/check_miniupnpd_lifecycle_lock.py:114`. The MiniUPnP lock C binary passed; the only failure was a stale expectation for `operation_status != 0 ? operation_status : lock_errno`.
+- Inspected `services_ex.c`: `miniupnpd_lifecycle_lock_finish()` implements the same first-error rule as explicit branches, retaining `operation_status`/its errno on operation failure and returning `lock_errno` only if release alone fails. Updated the checker to verify the real control-flow and errno ordering rather than a source spelling. Production source and MiniUPnP C regression remain unchanged.
+- This checker correction is atomically committed with the refreshed handoff/log. No local test execution is claimed; exact-head Process, XY-C1, NVRAM and AI workflows must verify the next SHA. THIS COMMIT.
+
 ## 2026-12-26 — Extend wireless 802.1X rollback status regression
 
 - Bounded review of current `net_wan6.c` startup/teardown, SIT route ownership and DHCPv6 callback/start/stop paths found no further source-backed IPv6 defect; the retained-lock slice remains closed. The earlier IPv6 exact-head service workflow passed on the code-equivalent SHA `2a989b4`.

@@ -110,8 +110,20 @@ assert "test_interrupted_service_wait_retries_remaining_time" in test_source
 assert "unlink(" not in LOCK, "the stable lock inode must never be unlinked"
 
 finish = body(SERVICES, "miniupnpd_lifecycle_lock_finish(int lock_fd")
-assert "miniupnpd_lifecycle_lock_release(lock_fd)" in finish
-assert "operation_status != 0 ? operation_status : lock_errno" in finish
+finish_compact = compact(finish)
+assert "int saved_errno = errno;" in finish
+assert "miniupnpd_lifecycle_lock_release(lock_fd) == 0" in finish
+assert "lock_errno = errno ? errno : EIO;" in finish
+assert "if (operation_status != 0)" in finish
+assert "errno = saved_errno;" in finish
+assert "return operation_status;" in finish
+assert "errno = lock_errno;" in finish
+assert "return lock_errno;" in finish
+assert finish_compact.index("if (operation_status != 0)") < finish_compact.index(
+    "errno = saved_errno;"
+) < finish_compact.index("return operation_status;") < finish_compact.index(
+    "errno = lock_errno;"
+) < finish_compact.index("return lock_errno;")
 
 for public, internal, operation in (
     ("start_upnp(void)", "start_upnp_locked()", "start"),
