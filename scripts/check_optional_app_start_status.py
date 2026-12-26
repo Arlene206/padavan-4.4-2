@@ -191,8 +191,11 @@ def check_dns_forwarder_rc_shutdown_registration():
         stop_errno_capture, service_stop_position
     )
     assert service_stop_position < service_errno_position
-    assert "if (saved_errno)" in firmware_update_body
-    assert "errno = saved_errno;" in firmware_update_body
+    assert "saved_errno ? saved_errno : EIO" in firmware_update_body
+    assert (
+        "rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);"
+        in firmware_update_body
+    )
     assert firmware_update_body.index(stop_failure) < firmware_update_body.index("storage_time_status = storage_save_time(60)")
     assert firmware_update_body.index(stop_failure) < firmware_update_body.index('flash_status = eval("/tmp/mtd_write"')
     print("DNS Forwarder RC shutdown registration and failure gates: PASS")

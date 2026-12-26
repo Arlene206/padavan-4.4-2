@@ -1,3 +1,8 @@
+## 2026-12-26 — Align firmware stop errno checker in Process inventory
+
+- Process workflow `52022778463` on SHA `5a9ac680a34288f2655aec72c93b72ee804d404e` passed 89 earlier steps, including optional-daemon tri-state policy, autostart shell, SCUT/MentoHUST checked NVRAM, and SCUTClient credential parsing. It then failed at `check_optional_app_start_status.py:194`: checker expected `if (saved_errno)` and direct errno assignment in `flash_firmware()`, but production uses the first-error ternary fallback in diagnostics and `rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO)`. Updated the checker to that real contract.
+- The DHCP/LLTD checker fixes on 06fd are simultaneously being exercised by the exact-head workflows. This is checker/handoff-only; no local tests or production change. THIS COMMIT.
+
 ## 2026-12-26 — Fix DHCP and LLTD source-checker whitespace/diagnostic matches
 
 - Exact-head `5a9ac680a34288f2655aec72c93b72ee804d404e`: DHCPv6 IA `52022778486` passed the GNU89 detached-daemon rollback and callback-generation regressions, then failed because `check_dhcp6c_start_presence.py` compared the un-compacted test source against the token `errno=ERANGE;`; the real test has `errno = ERANGE;`. WAN callback `52022778455` hit the same readiness matcher. Corrected the checker to match the actual source.

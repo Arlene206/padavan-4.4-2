@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- This checkpoint starts from main SHA `5a9ac680a34288f2655aec72c93b72ee804d404e`; read the live ref for the current HEAD.
+- This checkpoint starts from main SHA `06fdafea18673cacfa5238d2b22423cec509c045`; read the live ref for the current HEAD.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,19 +51,18 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact-head main SHA `5a9ac680a34288f2655aec72c93b72ee804d404e`: AI handoff `52022778414` was in progress, HTTPD `52022778340` in progress, 802.1x event-loop/RADIUS `52022778350` PASS, and XY-C1 `52022778343` in progress (Build dependencies were still installing; Build/TRX/artifact not yet complete). DHCPv6 IA `52022778486` reached and passed the detached-daemon C regression and callback-generation C regression, then failed at `check_dhcp6c_start_presence.py:457`: the source assertion expected compacted `errno=ERANGE;` while it compared the original un-compacted test text, which uses `errno = ERANGE;`. Current commit fixes this whitespace mismatch. WAN DHCP callback `52022778455` reached the same start-readiness source check and likewise failed; its WAN-specific remaining steps were skipped.
-2. LLTD lifecycle run `52022778380` passed its GNU89/ASan/UBSan cross-process lock regression, then failed at `check_lltd_lifecycle_lock.py:117`: the production error log says `cannot release lifecycle lock (errno=%d)`, while the checker expected `(status=%d)`. Current commit changes the checker to validate the emitted errno diagnostic.
-3. Process lifecycle run `52022778463` was still in progress at the inventory and early tests when last checked; it should exercise the corrected DNS Forwarder errno-aware checker later in the job. The prior fb1 failure for that checker is documented below. XY-C1 was not yet at the actual firmware build when captured.
-4. This commit changes only the DHCP/LLTD source checkers plus handoff/log. No production source or C regression changed, and no local Python/C tests are claimed. Inspect exact-head DHCPv6, WAN callback, LLTD, Process, XY-C1 Build/TRX/artifact, and AI results before closing gates.
-5. The production WAN selector guard rejecting virtual `all` and `default` interface names remains in main. Do not repeat the completed WAN IPv6/native-route, WAN interface-name/sysctl or WDS/APCLI reviews absent new evidence.
+1. Exact-head `5a9ac680a34288f2655aec72c93b72ee804d404e`: DHCPv6 IA `52022778486` passed detached-daemon rollback and callback-generation GNU89 regressions but failed a checker whitespace assertion on `errno = ERANGE;`; WAN callback `52022778455` failed at the corresponding startup check. LLTD lifecycle `52022778380` passed its GNU89/ASan/UBSan lock test, then failed only because its checker expected a `status=%d` log while production emits `errno=%d`. Those two checker fixes are in 06fd.
+2. Exact-head Process run on 5a, `52022778463`, passed 89 earlier steps including the optional daemon policy C binary, autostart shell regression, SCUT/MentoHUST checked-NVRAM and SCUTClient credential parser; it then failed at `check_optional_app_start_status.py:194`. That checker expected obsolete `if (saved_errno)` and direct `errno = saved_errno;` in `flash_firmware()`. Production instead normalizes/logs first-stop errno with `saved_errno ? saved_errno : EIO` and restores via `rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO)`. Current commit aligns those assertions.
+3. Exact-head 06fd Actions include DHCPv6 IA `52022982697`, WAN callback `52022982667`, Process `52022982698`, LLTD `52022982707`, XY-C1 `52022982735`? No: XY-C1 is the earlier 5a run `52022778343`, queued/in progress; 06fd exact run list did not include XY-C1 at the latest query. Confirm current 06fd runs; no firmware build/TRX/artifact completion is yet claimed. Process/LLTD/DHCP jobs are validating 06fd checker fixes.
+4. This commit changes one checker plus handoff/log only. No production C source or C regression changed; no local tests are claimed. Keep completed WAN IPv6/native-route, WAN selector, and WDS/APCLI review slices closed absent new evidence.
 
 ## Verification boundary
 
-- Main SHA `5a9ac680a34288f2655aec72c93b72ee804d404e`: 802.1x event-loop/RADIUS `52022778350` PASS. AI handoff `52022778414`, HTTPD `52022778340`, Process lifecycle `52022778463`, and XY-C1 `52022778343` were in progress at the last poll. XY Build dependencies were installing; Build/TRX/artifact were not yet complete.
-- Same SHA: DHCPv6 IA `52022778486` and WAN DHCP callback `52022778455` failed in the source checker at the direct-text `errno=ERANGE;` assertion; the DHCPv6 detached rollback and callback-generation GNU89 C tests passed before the checker failure. LLTD lifecycle `52022778380` passed the cross-process lock GNU89/ASan/UBSan regression and failed only on the stale log-format matcher (`status` vs production `errno`).
-- Parent fb1 Process inventory `52022307474` failed on the stale DNS Forwarder startup aggregation checker; parent fb1 XY-C1 `52022307469` failed on the direct-errno checker assertion corrected in commit 5a9. The new Process/XY workflows are exact-head and will re-evaluate current contracts.
-- This commit is checker-only. No local tests, firmware L3 artifact, or physical-router L4 result is claimed.
-- A PASS on an older SHA does not validate a newer SHA. Check Actions for the exact current main HEAD.
+- Main SHA `5a9ac680a34288f2655aec72c93b72ee804d404e`: 802.1x event-loop/RADIUS `52022778350` PASS; HTTPD `52022778340` was in progress at last query; AI `52022778414` was queued; XY-C1 `52022778343` was in progress at install/build-dependency stage (Build/TRX/artifact not yet complete).
+- Same SHA DHCPv6 IA `52022778486` failed at the direct-text ERANGE matcher after detached-daemon rollback and callback-generation GNU89 tests passed; WAN callback `52022778455` failed at the matching source gate; LLTD `52022778380` passed its cross-process lock regression and failed at the stale errno/status log matcher. Checker corrections are in 06fd.
+- Process `52022778463` on 5a failed after 89 successful or completed steps at `check_optional_app_start_status.py:194`, which expected direct saved_errno testing/assignment. Production uses the ternary fallback and shared errno restoration helper; current commit corrects this checker. The same run's preceding SCUT, MentoHUST, credential parsing and optional-daemon regressions passed.
+- Exact-head 06fd Action runs included DHCPv6 IA `52022982697`, WAN callback `52022982667`, Process `52022982698`, LLTD `52022982707` (initially queued/in progress). No local C/Python tests or firmware L3/L4 result is claimed.
+- A PASS on an older SHA does not validate a newer SHA; check exact current main.
 
 ## Mandatory handoff checkpoint
 
@@ -73,13 +72,13 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` ref and inspect exact-head Actions for this checker correction:
-- DHCPv6 IA publication and WAN DHCP callback: confirm the real-space ERANGE assertion and all post-checker steps.
-- LLTD daemon lifecycle stability: confirm its lifecycle-lock checker now matches the production errno diagnostic.
-- Process inventory/lifecycle and XY-C1: confirm DNS Forwarder status aggregation and firmware-stop errno contracts; XY-C1 must complete Build, TRX verification and artifact upload on the same production SHA.
-- AI handoff and HTTPD authentication/security.
+Fetch live `main` and inspect exact-head Actions after this checker correction:
+- Process inventory/lifecycle — confirm DNS Forwarder errno-aware aggregate and firmware first-stop errno source contracts.
+- DHCPv6 IA and WAN DHCP callback — confirm corrected body extractor and ERANGE token.
+- LLTD daemon lifecycle — confirm errno diagnostic checker.
+- XY-C1 firmware — locate the current exact-head workflow and require Build, TRX and artifact upload on one SHA.
 
-Read failed job logs. If these pass, proceed to the next distinct P1 caller-backed defect in the roadmap, without repeating the completed WAN/IPv6/interface and WDS/APCLI slices.
+Read failed job logs. Continue with another distinct P1 caller-backed startup/network defect while pending; don't re-audit completed WAN IPv6, WAN interface/sysctl or WDS/APCLI slices.
 
 ## Standing rules
 
