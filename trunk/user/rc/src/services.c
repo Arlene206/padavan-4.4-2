@@ -3524,16 +3524,38 @@ stop_httpd_locked(void)
 int
 restart_httpd(void)
 {
-	int lock_fd, lock_status, stop_status, status;
+	int lock_fd, lock_status, stop_status, stop_errno;
+	int scan_error = 0;
+	int start_errno;
+	enum process_presence stopped_state;
+
 	lock_status = httpd_lifecycle_lock_acquire_status("restart", &lock_fd);
 	if (lock_status != 0)
 		return lock_status;
+	errno = 0;
 	stop_status = stop_httpd_locked();
-	if (!httpd_restart_can_start(stop_status)) {
-		logmessage(LOGNAME, "refusing HTTPD restart: previous daemon did not stop (status=%d)",
-			   stop_status);
-		status = stop_status;
+	stop_errno = errno;
+
+	/* A completed stop inventory is authoritative after bounded cleanup. */
+	stopped_state = httpd_process_presence(&scan_error);
+	if (!httpd_restart_can_start(stop_status, stopped_state)) {
+		if (stop_status != 0) {
+			start_errno = stop_errno > 0 ? stop_errno : EIO;
+			status = stop_status;
+		} else {
+			start_errno = stopped_state == PROCESS_PRESENCE_UNKNOWN ?
+				(scan_error > 0 ? scan_error : EIO) : EBUSY;
+			status = httpd_start_precondition_status(stopped_state);
+		}
+		errno = start_errno;
+		logmessage(LOGNAME,
+			   "refusing HTTPD restart: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
+			   stop_status, stopped_state, scan_error);
 	} else {
+		if (stop_status != 0)
+			logmessage(LOGNAME,
+				   "HTTPD stop command reported status=%d (errno=%d), but process inventory confirms absence; continuing restart",
+				   stop_status, stop_errno);
 		status = start_httpd_locked(1);
 	}
 	return httpd_lifecycle_lock_finish(lock_fd, status, "restart");

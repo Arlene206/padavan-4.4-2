@@ -146,11 +146,16 @@ httpd_failed_start_publish_stopped_state(enum process_presence after_stop)
 	return after_stop == PROCESS_PRESENCE_ABSENT;
 }
 
-/* Never start a replacement until the old HTTPD process is confirmed gone. */
+/*
+ * A stop command can report a compensated failure after HTTPD exits. The
+ * complete post-stop process inventory, not the command status, gates restart.
+ */
 static inline int
-httpd_restart_can_start(int stop_status)
+httpd_restart_can_start(int stop_status,
+			enum process_presence process_presence)
 {
-	return stop_status == 0;
+	(void)stop_status;
+	return process_presence == PROCESS_PRESENCE_ABSENT;
 }
 
 /* NVRAM writers report 0/-1; retain the backend errno on every failed write. */

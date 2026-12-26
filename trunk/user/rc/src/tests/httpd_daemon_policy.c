@@ -150,12 +150,16 @@ static void test_nvram_write_status_preserves_backend_failure(void)
 	assert(httpd_nvram_write_status(1, EACCES) == EACCES);
 }
 
-static void test_restart_requires_confirmed_exit(void)
+static void test_restart_stop_error_is_compensated_only_by_confirmed_absence(void)
 {
-	assert(httpd_restart_can_start(0));
-	assert(!httpd_restart_can_start(-1));
-	assert(!httpd_restart_can_start(EBUSY));
-	assert(!httpd_restart_can_start(EPERM));
+	assert(httpd_restart_can_start(0, PROCESS_PRESENCE_ABSENT));
+	assert(httpd_restart_can_start(-1, PROCESS_PRESENCE_ABSENT));
+	assert(httpd_restart_can_start(EPERM, PROCESS_PRESENCE_ABSENT));
+	assert(!httpd_restart_can_start(0, PROCESS_PRESENCE_RUNNING));
+	assert(!httpd_restart_can_start(-1, PROCESS_PRESENCE_RUNNING));
+	assert(!httpd_restart_can_start(0, PROCESS_PRESENCE_UNKNOWN));
+	assert(!httpd_restart_can_start(EPERM, PROCESS_PRESENCE_UNKNOWN));
+	assert(!httpd_restart_can_start(0, (enum process_presence)99));
 }
 
 enum httpd_test_nvram_key {
@@ -395,7 +399,7 @@ int main(void)
 	test_stop_state_requires_confirmed_exit();
 	test_failed_start_rollback_keeps_possible_listener_published();
 	test_failed_start_rollback_clears_confirmed_stopped_state();
-	test_restart_requires_confirmed_exit();
+	test_restart_stop_error_is_compensated_only_by_confirmed_absence();
 	test_nvram_write_status_preserves_backend_failure();
 	test_httpd_firewall_enable_read_preserves_exact_match_and_backend_errors();
 	test_httpd_start_config_selects_exposed_listener_firewall_requirements();

@@ -227,8 +227,17 @@ jobs:
 
           assert 'httpd_lifecycle_lock_acquire_status("restart", &lock_fd)' in restart
           assert "stop_status = stop_httpd_locked();" in restart
-          assert restart.index("stop_status = stop_httpd_locked();") < restart.index("httpd_restart_can_start(stop_status)")
-          assert restart.index("httpd_restart_can_start(stop_status)") < restart.index("status = start_httpd_locked(1);")
+          assert "stop_errno = errno;" in restart
+          assert "stopped_state = httpd_process_presence(&scan_error);" in restart
+          assert "httpd_restart_can_start(stop_status, stopped_state)" in restart
+          stop_call = restart.index("stop_status = stop_httpd_locked();")
+          stop_scan = restart.index("stopped_state = httpd_process_presence(&scan_error);", stop_call)
+          stop_gate = restart.index("httpd_restart_can_start(stop_status, stopped_state)", stop_scan)
+          start_call = restart.index("status = start_httpd_locked(1);", stop_gate)
+          assert stop_call < stop_scan < stop_gate < start_call
+          assert "httpd_start_precondition_status(stopped_state)" in restart
+          assert "process inventory confirms absence; continuing restart" in restart
+          assert "test_restart_stop_error_is_compensated_only_by_confirmed_absence();" in test
           assert 'httpd_lifecycle_lock_finish(lock_fd, status, "restart")' in restart
           assert "stop_httpd();" not in restart
           assert "start_httpd(1);" not in restart
