@@ -121,6 +121,7 @@ test_pptpd_recovery_keeps_primary_errno_when_child_remains(void)
 {
 	struct fixture fixture;
 	int stop_status = 0;
+	int stop_errno = 0;
 	int scan_error = 0;
 	enum process_presence final_state = PROCESS_PRESENCE_ABSENT;
 
@@ -131,9 +132,9 @@ test_pptpd_recovery_keeps_primary_errno_when_child_remains(void)
 	fixture.state_count = 1;
 	fixture.stop_status = EBUSY;
 	errno = 0;
-	assert(detached_daemon_start_rollback_with_ops(
+	assert(detached_daemon_start_rollback_with_ops_and_errno(
 		-1, ETIMEDOUT, stop_pptpd_target, scan_pptpd_target, &fixture,
-		&stop_status, &final_state, &scan_error) == -1);
+		&stop_status, &stop_errno, &final_state, &scan_error) == -1);
 	assert(errno == ETIMEDOUT);
 	assert(fixture.operation_order == 12);
 	assert(fixture.stop_count == 1 && fixture.state_index == 1);

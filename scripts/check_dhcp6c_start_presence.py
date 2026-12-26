@@ -304,6 +304,17 @@ assert "test_initial_stop_errno_survives_grace_inventory_scans" in DETACHED_TEST
 assert "test_initial_stop_errno_survives_grace_inventory_scans();" in DETACHED_TEST
 assert "stop_errno == EBUSY" in DETACHED_TEST
 
+pptpd_recovery_start = DETACHED_TEST.index(
+    "test_pptpd_recovery_keeps_primary_errno_when_child_remains"
+)
+pptpd_recovery_end = DETACHED_TEST.index("\\nstatic void", pptpd_recovery_start)
+pptpd_recovery = "".join(
+    DETACHED_TEST[pptpd_recovery_start:pptpd_recovery_end].split()
+)
+assert "intstop_status=0,stop_errno=0,scan_error=0;" in pptpd_recovery
+assert "detached_daemon_start_rollback_with_ops_and_errno(" in pptpd_recovery
+assert "&stop_status,&stop_errno,&final_state,&scan_error" in pptpd_recovery
+
 recover_start = SOURCE.index("static int\ndhcp6c_start_failure_recover(")
 recover_end = SOURCE.index("\nstatic int\nstart_dhcp6c_with_settings(", recover_start)
 recover_body = "".join(SOURCE[recover_start:recover_end].split())

@@ -1,3 +1,9 @@
+## 2026-12-26 — Repair DHCPv6 rollback regression compile failure
+
+- Exact-head DHCPv6 IA workflow run 52018695072 on SHA 62ee71a passed IA partial-publication, signal snapshot, DUID hardware identity, packet-info ancillary and preceding callback tests, then failed compiling detached_daemon_start_policy.c:141 because the test referenced undeclared local stop_errno.
+- The test intended to assert the separate cleanup errno while ensuring the primary launcher errno remains ETIMEDOUT. It mistakenly called the compatibility helper detached_daemon_start_rollback_with_ops(), which intentionally has no stop_errno output. The regression now declares stop_errno and uses the explicit *_with_ops_and_errno API with both outputs; this tests the policy's intended contract instead of deleting the assertion.
+- Extended the source checker to require that exact function use/output ordering. Production code unchanged. The DHCPv6 IA workflow and WAN callback workflow both include this test file and must be checked on the new SHA. No local C execution is claimed. THIS COMMIT.
+
 ## 2026-12-26 — Correct macro line-splice normalization in IPv6 checker
 
 - Review of checker follow-up 02c5fae854c5b74400388cc2e0247979a6d4fa56 caught an escaping mistake in its new CRLF normalizer before claiming validation: the Python literal did not reliably express backslash+CR+LF.
