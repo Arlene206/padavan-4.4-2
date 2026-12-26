@@ -23,6 +23,7 @@ on:
       - "trunk/user/rc/src/httpd_daemon_policy.h"
       - "trunk/user/rc/src/firewall_nvram_match_policy.h"
       - "trunk/user/rc/src/tests/httpd_daemon_policy.c"
+      - "trunk/user/httpd/src/httpd.c"
       - ".github/workflows/httpd-daemon-lifecycle.yml"
   workflow_dispatch:
 
