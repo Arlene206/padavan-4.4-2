@@ -302,6 +302,26 @@ wait_for_child_signal(pid_t child, int expected_signal)
 	return 0;
 }
 
+/*
+ * A failed exec reports its error before the child exits. Once the reader
+ * drains the pipe to EOF, rollback can race the child's normal exit(127):
+ * either the requested SIGKILL wins, or the already-failing child exits.
+ */
+static int
+wait_for_child_exit_or_sigkill(pid_t child)
+{
+	int status;
+	pid_t result;
+
+	do {
+		result = waitpid(child, &status, 0);
+	} while (result < 0 && errno == EINTR);
+	assert(result == child);
+	assert((WIFEXITED(status) && WEXITSTATUS(status) == 127) ||
+	       (WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL));
+	return 0;
+}
+
 static int
 test_interrupted_exec_handshake_kills_launched_worker(void)
 {
@@ -456,7 +476,7 @@ test_truncated_exec_error_frame_rolls_back_unverified_child(void)
 	assert(injected_partial_frame_seen == 1);
 	assert(injected_partial_stop_pid == child);
 	assert(injected_partial_stop_signal == SIGKILL);
-	return wait_for_child_signal(child, SIGKILL);
+	return wait_for_child_exit_or_sigkill(child);
 }
 
 

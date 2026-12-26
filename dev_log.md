@@ -1,3 +1,9 @@
+## 2026-12-26 — Make truncated-exec rollback regression race-tolerant
+
+- The previous two exact failures demonstrate that neither fixed wait-status expectation was deterministic: process-lifecycle run `51906734084` (SHA `491cdb53cf5beabe17deae3a47995522d85b8b3`) failed `WIFEXITED`, while notification-queue run `51907295689` (SHA `b905a1c5672a9e01c651bb38bfa953592d718b22`) failed `WIFSIGNALED`.
+- The test reader deliberately drains the child's error pipe to EOF before returning a one-byte malformed frame. The child has already reported exec failure and may race the rollback callback: it can be SIGKILLed before exit, or complete its natural `exit(127)` first. Both are safe outcomes of an already-failed exec handshake.
+- Added `wait_for_child_exit_or_sigkill()` and changed the truncated-frame regression to accept only `WIFEXITED && WEXITSTATUS==127` or `WIFSIGNALED && WTERMSIG==SIGKILL`. This preserves strictness against unexpected status/signal while removing the scheduling race.
+- The new exact-SHA process-lifecycle and notification-queue gates must validate this fix. No PASS is claimed for this commit at handoff time; no local compile was performed.
 ## 2026-12-26 — Correct truncated-frame worker rollback wait expectation
 
 - The exact process-lifecycle Action `51906734084` on `491cdb53cf5beabe17deae3a47995522d85b8b3` passed its first 125 workflow steps and failed only in the detached worker GNU89/ASan/UBSan test. The assertion was `WIFEXITED(status)` in `wait_for_child()` after `test_truncated_exec_error_frame_rolls_back_unverified_child()`.
