@@ -1716,8 +1716,8 @@ jobs:
           assert "RC_IO_MAX_EINTR_RETRIES + 1U" in tests
           assert "read_fail_errno = EIO" in tests
           assert "fail_unlink_count = 1" in tests
-          registry_track = body(policy, "static int\\nfirewall_hook_cleanup_registry_track(")
-          registry_retry = body(policy, "static int\\nfirewall_hook_cleanup_registry_retry(")
+          registry_track = body(policy, "firewall_hook_cleanup_registry_track(")
+          registry_retry = body(policy, "firewall_hook_cleanup_registry_retry(")
           assert "FIREWALL_HOOK_CLEANUP_MAX_PENDING" in registry_track
           assert "remove_fn(candidate, context)" in registry_retry
           assert "firewall_hook_cleanup_registry_track" in source
