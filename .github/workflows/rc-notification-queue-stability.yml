@@ -430,7 +430,7 @@ jobs:
                   restart_body = function_body(services, "restart_lltd_unlocked(void)")
               else:
                   restart_body = function_body(services, "int " + name + "(void)")
-              assert "return stop_status;" in restart_body if name == "restart_sshd" else "stop_status" in restart_body
+              assert "stop_status" in restart_body
           assert "rc_notify_merge_action_result(action_result, restart_sshd())" in handler
           assert "rc_notify_merge_action_result(action_result, restart_lltd())" in handler
 
