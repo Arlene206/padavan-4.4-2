@@ -1,3 +1,12 @@
+## 2026-12-26 — Align bridge-wait contract with deferred fail-closed br0 activation
+
+- Production commit a133f2f688fd393cb6b9ceff60dd382f7442bbe4 implemented the guest-isolation-before-br0 gate. On that exact SHA, dedicated bridge-wait workflow 51930270705 failed only at scripts/check_bridge_init_waits.py:97, whose source contract still required the previous rc_bridge_init_bridge_up_block_status(bridge_setup_status, operation_status) assignment.
+- The C regression steps before the failed source-contract step all passed on the exact SHA: GNU89 bridge initialization policy, EINTR-safe service wait, LAN restart stop-stage policy and AP-DHCP rollback ordering.
+- Updated the bridge wait checker to assert the three-input guest-rollback block policy, saved wireless wait status, and revised ordering: wait -> radio settle/config restoration -> guest isolation -> rollback verification -> bridge gate -> br0 IFUP. The previous assertion that bridge IFUP preceded radio settle is removed.
+- This is validation-only; no firmware source changes. Local Python execution NOT RUN. Exact-head Actions for the checker follow-up are PENDING.
+- Next: inspect exact-head Process, LAN bridge wait, guest isolation and related Actions; then continue the P1 PID 1 startup-result task.
+
+---
 ## 2026-12-26 — Keep LAN bridge down until guest isolation rollback is verified
 
 - Parent main: `221245753605fce530cea23c3bf608fdbe2f5e34`. Exact-head validation-only checker repair `221245753605fce530cea23c3bf608fdbe2f5e34` is green: Process inventory/lifecycle `51929477242`, AI handoff docs `51929477295`, HTTPD `51929477232`, service lifecycle ESRCH `51929477238`, LLTD `51929477246`, 802.1x `51929477278`, and six MiniUPnP suites `51929477209`, `51929477245`, `51929477252`, `51929477262`, `51929477265`, `51929477267` all completed success on that exact SHA.

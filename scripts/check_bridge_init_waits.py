@@ -94,7 +94,10 @@ assert "return required_setup_status > 0 ? required_setup_status : EIO;" in " ".
 assert "return wait_status > 0 ? wait_status : EIO;" in " ".join(bridge_up_block_policy.split())
 assert "static int lan_bridge_start_allowed;" in lan
 assert "static int lan_bridge_start_block_status = EIO;" in lan
-assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status(bridge_setup_status, operation_status);" in bridge_compact
+assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status_after_guest_rollback( bridge_setup_status, bridge_wait_status, guest_rollback_status);" in bridge_compact
+assert "bridge_wait_status = operation_status;" in bridge_compact
+assert "if (bridge_wait_status == 0)" in bridge_compact
+assert "guest_rollback_status = wireless_guest_init_bridge_fail_closed(" in bridge_compact
 assert "lan_bridge_start_allowed = 1;" in bridge_compact
 assert "if (!lan_bridge_start_allowed)" in lan_start_compact
 assert "return lan_interface_start_status;" in lan_start_compact
@@ -337,15 +340,45 @@ for marker in (
     "rc_bridge_init_wan_readiness_accumulate(EACCES, EIO) == EACCES",
 ):
     assert marker in test, marker
-assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status(bridge_setup_status, operation_status);" in bridge_compact
-assert "not bringing up LAN bridge because required Ethernet setup or wireless readiness failed" in bridge_compact
+assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status_after_guest_rollback( bridge_setup_status, bridge_wait_status, guest_rollback_status);" in bridge_compact
+assert "bridge_wait_status = operation_status;" in bridge_compact
+assert "if (bridge_wait_status == 0)" in bridge_compact
+assert "guest_rollback_status = wireless_guest_init_bridge_fail_closed(" in bridge_compact
+assert "not bringing up LAN bridge because required setup, wireless readiness or guest isolation rollback was not verified" in bridge_compact
 
 initial_wait = bridge.index("operation_status = service_wait_seconds(1);")
 initial_status = bridge.index("operation_status = rc_bridge_init_wait_status(operation_status, errno);", initial_wait)
-initial_record = bridge.index('rc_bridge_init_record(&bridge_status, "wait for wireless AP startup", operation_status);', initial_status)
-bridge_status_gate = bridge.index("if (lan_bridge_start_block_status == 0)", initial_record)
+initial_wait_capture = bridge.index("bridge_wait_status = operation_status;", initial_status)
+initial_record = bridge.index('rc_bridge_init_record(&bridge_status, "wait for wireless AP startup", operation_status);', initial_wait_capture)
+assert initial_wait < initial_status < initial_wait_capture < initial_record
+assert "if (bridge_wait_status == 0)" in bridge
+
+five_wait = bridge.index("radio_settle_status = service_wait_microseconds(500000U);")
+five_status = bridge.index("radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);", five_wait)
+five_record = bridge.index('rc_bridge_init_record(&bridge_status, "wait for 5GHz radio settle", radio_settle_status);', five_status)
+five_down = bridge_compact.index("operation_status = ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL);", bridge_compact.index("wait for 5GHz radio settle"))
+five_down_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "restore 5GHz main interface down", operation_status);', five_down)
+five_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed( radio_settle_status, operation_status))", five_down_record)
+five_config = bridge_compact.index("gen_ralink_config_5g(0)", five_restore_gate)
+
+two_wait = bridge.index("radio_settle_status = service_wait_microseconds(500000U);", five_wait + 1)
+two_status = bridge.index("radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);", two_wait)
+two_record = bridge.index('rc_bridge_init_record(&bridge_status, "wait for 2.4GHz radio settle", radio_settle_status);', two_status)
+two_down = bridge_compact.index("operation_status = ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL);", bridge_compact.index("wait for 2.4GHz radio settle"))
+two_down_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "restore 2.4GHz main interface down", operation_status);', two_down)
+two_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed( radio_settle_status, operation_status))", two_down_record)
+two_config = bridge_compact.index("gen_ralink_config_2g(0)", two_restore_gate)
+
+guest_isolation = bridge.index("guest_isolation_status = restart_guest_lan_isolation();")
+guest_rollback = bridge.index("guest_rollback_status = wireless_guest_init_bridge_fail_closed(")
+bridge_status_gate = bridge.index("if (lan_bridge_start_block_status == 0)", guest_rollback)
 bridge_up = bridge.index("ifconfig(IFNAME_BR, IFUP, NULL, NULL)", bridge_status_gate)
-assert initial_wait < initial_status < initial_record < bridge_status_gate < bridge_up
+
+assert initial_record < five_wait < five_status < five_record < five_down < five_down_record < five_restore_gate < five_config
+assert five_config < two_wait < two_status < two_record < two_down < two_down_record < two_restore_gate < two_config
+assert two_config < guest_isolation < guest_rollback < bridge_status_gate < bridge_up
+assert bridge.index("rc_bridge_init_bridge_up_block_status_after_guest_rollback(") < bridge_status_gate
+assert bridge.index("lan_bridge_start_allowed = 1;", bridge_status_gate) < bridge_up
 
 five_wait = bridge_compact.index("radio_settle_status = service_wait_microseconds(500000U);")
 five_status = bridge_compact.index("radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);", five_wait)
