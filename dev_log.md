@@ -1,3 +1,8 @@
+## 2026-12-26 — Correct LAN RADV errno-order checker
+
+- Exact-head IPv6 service-type run `52019877929` on `44e6c8f913abacbbcbc9701ad7ea57dc62d0a76d` passed all compiled C regressions, including WAN IPv6 teardown, startup snapshot and DHCPv6 callback snapshot. Its source checker then raised ValueError at line 828 because it searched for `errno = status;` starting after the diagnostic log, despite current `is_lan_radv_on()` correctly assigning errno before logging and restoring it afterward.
+- Corrected the source-order assertion to locate the errno assignment independently and require `errno assignment < diagnostic < lifecycle restore`. Production source unchanged. Exact-head IPv6 service workflow must rerun. No local checker/C execution claimed. THIS COMMIT.
+
 ## 2026-12-26 — Align IPv6 callback and firmware-stop CI contracts
 
 - Two previously observed exact-SHA CI checker failures were traced to assertions lagging behind already-correct production error propagation:

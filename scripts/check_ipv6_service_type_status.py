@@ -825,7 +825,8 @@ radv_log = radv_compact.index("cannotreadrouteradvertisementconfiguration(status
 radv_restore = radv_compact.index(
     "rc_service_lifecycle_restore_errno(status);", radv_log
 )
-assert radv_compact.index("errno=status;", radv_log) < radv_log < radv_restore
+radv_errno = radv_compact.index("errno=status;")
+assert radv_errno < radv_log < radv_restore
 assert radv_compact.index("return-1;", radv_restore) > radv_restore
 
 radv_mode_error = radv_compact.index("status=get_lan6_service_type(&ipv6_type);")
