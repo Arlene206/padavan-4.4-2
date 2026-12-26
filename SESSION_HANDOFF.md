@@ -1,28 +1,28 @@
-## 2026-12-26 — Preserve DHCPv6 read error during lock release
+## 2026-12-26 — DHCPv6 first-token publication errno neutrality
 
 - Repository: Arlene206/padavan-4.4-2; active ref main.
-- Source baseline before this slice: 5acdebc78f5ec5d6590ee95edab98a2f926ae454 (owner-lock success paths now normalize errno).
+- Source baseline before this slice: d5b395351622b43b1970ebef7134673758cf6bea (session read error is preserved across failed-lock release cleanup).
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
 - Main-only atomic commits; no feature branches, PRs or force-push.
 
 ## Current completed slice
 
-- dhcp6c_callback_session_lock_with() captures a failed state-read errno before best-effort unlock, clears errno around the unlock cleanup, and restores the original read error before closing the lock descriptor.
-- Added an injected read-failure regression plus checker source-order assertions.
+- dhcp6c_callback_session_write_with() now clears errno after successful atomic rename. This matters for the expected first-generation case where lstat() returns ENOENT but rename() succeeds; the prior code returned success while leaking ENOENT.
+- Added a missing-state first-publication regression using the production write callback and an exact source-checker contract.
 
 ## Validation boundary
 
-- Exact 5acdebc Actions had only the process-lifecycle inventory run queued in the last exact-head listing; previous 8abcb5 runs for DHCP callback and IA/delegated-prefix regression were queued and superseded. Query current SHA-specific runs.
+- Exact d5b395 Actions had WAN DHCP callback stability and DHCPv6 IA/delegated-prefix regression runs queued when checked (52016008515 and 52016008851); both are superseded by this SHA.
 - No local C/Python execution, firmware L3 build/TRX validation or physical-router L4 test is claimed.
 
 ## Next actions
 
-1. Query exact-head WAN DHCP callback and DHCPv6 IA/delegated-prefix Actions, plus the process inventory workflow; inspect logs and repair any failures.
-2. Continue reviewing lock acquisition, callback state reads, publication and failed cleanup for primary-error preservation and fail-closed lock retention.
-3. Continue independent source-backed atomic development while checks are pending.
+1. Query current exact-head WAN DHCP callback and DHCPv6 IA/delegated-prefix Actions; inspect tests and checker logs.
+2. Continue auditing expected-error success branches and atomic session file cleanup/publication paths for errno leakage and preserved primary failures.
+3. Continue independent source-backed atomic fixes while CI is queued.
 
 ## Standing invariants
 
 - Re-fetch main before every write; build one complete Git tree/commit and update with force=false and expected_sha.
-- Never force-push, create feature branches, or modify the frozen backup.
-- Keep local tests, target firmware L3 and physical-router L4 distinct from CI results.
+- Never force-push, use feature branches, or alter the frozen backup.
+- Do not claim unrun local tests, target firmware L3 or hardware L4 validation.

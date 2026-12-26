@@ -564,6 +564,7 @@ dhcp6c_callback_session_write_with(const char *path, int lock_fd,
 	}
 	if (rename(temporary_path, path) != 0)
 		goto failed;
+	errno = 0;
 	return 0;
 
 failed:

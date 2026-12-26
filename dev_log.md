@@ -1,3 +1,9 @@
+## 2026-12-26 — Clear expected ENOENT after first DHCPv6 token publication
+
+- dhcp6c_callback_session_write_with() intentionally accepts lstat(ENOENT) when creating the first generation file, then atomically renames the temporary token into place. A successful rename previously returned with the expected ENOENT still in errno. The success path now clears errno after the atomic publication.
+- Added a first-token-write regression starting from a missing state file and asserting a successful publication returns errno=0; added the source checker ordering assertion.
+- No local C/Python execution, firmware build, TRX validation or physical-router test was performed; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Preserve DHCPv6 session-read failure across unlock cleanup
 
 - dhcp6c_callback_session_lock_with() previously released F_UNLCK before saving the errno from a failed session-state read. A failing unlock syscall could therefore replace the primary read failure. The helper now snapshots the read error first, clears errno before the best-effort unlock, and restores the saved error before the common close path.

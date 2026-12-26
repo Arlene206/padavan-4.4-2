@@ -589,6 +589,23 @@ callback_test_write_partial_then_fail(int fd, const void *buffer, size_t length)
 }
 
 static void
+test_session_state_write_first_publication_clears_expected_enoent(void)
+{
+	char path[] = "/tmp/dhcp6c-callback-first-write-XXXXXX";
+	unsigned long generation;
+	int fd;
+
+	callback_test_create_state_file(path, NULL);
+	fd = dhcp6c_callback_session_lock(path, &generation, 1);
+	assert(fd >= 0 && generation == 0UL);
+	errno = EDOM;
+	assert(dhcp6c_callback_session_write_with(path, fd, 24UL, write) == 0);
+	assert(errno == 0);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+	callback_test_cleanup_session_files(path);
+}
+
+static void
 test_callback_state_partial_write_failure_preserves_previous_generation(void)
 {
 	char path[] = "/tmp/dhcp6c-callback-write-atomic-XXXXXX";
@@ -1018,6 +1035,7 @@ int main(void)
 	test_callback_state_read_eintr_budget_exhaustion();
 	test_callback_state_read_progress_resets_eintr_budget();
 	test_callback_state_write_eintr_budget_exhaustion();
+	test_session_state_write_first_publication_clears_expected_enoent();
 	test_callback_state_partial_write_failure_preserves_previous_generation();
 	test_callback_state_write_progress_resets_eintr_budget();
 	test_retry_callbacks_do_not_reuse_stale_errno();
