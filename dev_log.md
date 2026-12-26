@@ -1,3 +1,9 @@
+## 2026-12-26 — Remove duplicate WAN workflow path trigger
+
+- Exact WAN route run #51984287330 on `c1194f514fdcd2e832a1e10b292447d299b6fd5b` reached the final path-governance assertion and failed because `scripts/check_ppp_wan_options.py` appeared twice in each event filter: once in the initial checker list and once beside its policy/test inputs.
+- Removed the redundant initial entry from both `push` and `pull_request`; the script remains covered by its adjacent dependency group. The path-set equality and duplicate-free assertions remain enabled.
+- Parent `main`: `c1194f514fdcd2e832a1e10b292447d299b6fd5b`. All compile/runtime policy tests in the failed run passed; exact-head Actions must re-run after this workflow correction.
+
 ## 2026-12-26 — Correct remaining WAN VLAN startup-helper anchors
 
 - Exact SHA `2fc99c066eeef437ed70974cbb185cd1a2c76710` WAN route run #51984040245 failed only at `scripts/check_wan_vlan_setup.py:581`: two late full-restart checks still searched for `start_wan()` after the production implementation had moved to `start_wan_with_remote_service_status()`. The earlier abort/ordering check had already been migrated, leaving these two VLAN-specific anchors stale.
