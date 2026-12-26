@@ -1,3 +1,8 @@
+## 2026-12-26 — Repair IAPPD checker block after malformed replacement
+
+- The first IAPPD/TProxy errno commit correctly changed the three C call sites, but a faulty text replacement duplicated the downstream portion of `check_process_lifecycle_integration.py` and left an unterminated regex assertion. Reconstructed the checker from the verified parent blob, then reapplied the complete IAPPD block with exact capture, aggregate, and negative-call assertions. The duplicate tail is removed.
+- Production changes in `services.c` are unchanged. Exact-SHA Actions for `1ff4395` must be treated as untrusted/expected to fail at the Python checker; this repair commit is the first valid checker candidate.
+
 ## 2026-12-26 — Preserve errno from IAPPD and TPROXY system() boot commands
 
 - PID 1 runs three synchronous commands during router startup: IAPPD restart, loading `xt_TPROXY`, and IAPPD post-start test. Each used `system()` and fed its result into the generic first-status helper. POSIX `system()` returns `-1` with errno on process creation or wait failure; the old caller retained only `-1` and then could further overwrite errno while logging.
