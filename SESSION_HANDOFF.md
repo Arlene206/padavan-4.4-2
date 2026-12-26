@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- This checkpoint starts from main SHA `6153b9ff11a0112406107021e25a54e95843218e`; read the live ref for the current HEAD.
+- This checkpoint starts from main SHA `4effca7f5058bbde0da4ed295202139169c6b97d`; read the live ref for the current HEAD.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,17 +51,18 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Primary source fix committed on main as `6153b9ff11a0112406107021e25a54e95843218e`: added `service_start_status.h` directly to `net_lan6.c`, `net_wan6.c`, `vpn_client.c`, and `vpn_server.c`, added a translation-unit include-scope checker and wired it into XY-C1 path filters/build checks. Exact-head XY-C1 run `52024219225` and the other affected workflows were queued at the first poll; Build/TRX/artifact must all pass on that SHA before L3.
-2. Exact Process run `52023431885` failed after 89? No — inspect its completed job log: it reached the LLTD optional-daemon checker after earlier SCUT/MentoHUST, credential parser, ttyd and autostart/recovery tests passed; the sole observed assertion expected `cannotverifyLLTDreadiness(status=%d)`. Verified production `services.c` logs `cannot verify LLTD readiness (errno=%d)`; current checker-only commit aligns this exact format.
-3. The exact-head 6c DHCPv6 IA/WAN callback runs both passed DHCPv6 startup and associated C regressions, then failed in `check_dhcp6c_ia_publication.py:832` on the order of benign interface-index completion/reset versus error logging. This needs source inspection before changing the matcher; preserve the actual `ifaddrconf()` errno-cleanup contract.
-4. Current commit is only the LLTD source-checker matcher and handoff/log. No C source changed; no local tests claimed. Continue pending exact-head XY-C1 and the DHCPv6 checker diagnosis independently.
+1. Production linker fix remains on main at `6153b9ff11a0112406107021e25a54e95843218e`: direct `service_start_status.h` includes in `net_lan6.c`, `net_wan6.c`, `vpn_client.c`, and `vpn_server.c`; static include-scope checker and XY-C1 hook/path filter are included. Require exact-head Build, TRX and artifact before L3.
+2. LLTD readiness checker is corrected in `4effca7f5058bbde0da4ed295202139169c6b97d`: production says `cannot verify LLTD readiness (errno=%d)`, not the stale `status=%d`. Its Process gate must be confirmed on an exact SHA.
+3. DHCPv6 IA `52023691040` and WAN callback `52023691082` on parent 6c passed their C regression stages but failed at the ifaddrconf checker line 832. Root cause was comparing `ifindex_close` offset from raw `socket_body` to all later offsets from whitespace-compacted `socket_compact`. Current checker commit recalculates close using `socket_compact.rindex("close(sk);", 0, ifindex_complete_success)`, so all offsets are in one coordinate system.
+4. Exact-head Actions for `6153b9f...` (XY-C1 source link) and `4effca7...` (Process LLTD matcher) need result inspection. The current DHCP checker correction retriggers IA and WAN callback workflows.
+5. Continue independent P1 startup/lifecycle work while CI runs; do not repeat completed WAN IPv6/native-route, WAN selector/sysctl, or WDS/APCLI slices absent new source evidence.
 
 ## Verification boundary
 
-- Parent main SHA `6c72c3a388e7aebaec4e4f261ef34566430e8031`: AI/HTTPD/MiniUPnP/802.1x suites listed in previous checkpoint PASS. DHCPv6 IA `52023691040` and WAN callback `52023691082` failed only at `check_dhcp6c_ia_publication.py:832` after the associated C tests had passed.
-- Process run `52023431885` on SHA 229 failed at the LLTD diagnostic checker after preceding shell/C regressions passed. Production `services.c` logs `cannot verify LLTD readiness (errno=%d)`; updated checker from stale `status=%d` to `errno=%d`.
-- Source fix SHA `6153b9ff11a0112406107021e25a54e95843218e`: immediately after push, Actions (including XY-C1 `52024219225`, DHCPv6 IA `52024219337`, WAN callback `52024219342`, Process inventory `52024219424` and other source gates) were queued. Exact-head result not yet available.
-- No local C/Python tests or MIPS build claimed. No firmware L3/L4 result until exact-head XY-C1 Build, TRX and artifact upload all pass.
+- Main SHA `6c72c3a388e7aebaec4e4f261ef34566430e8031`: AI, HTTPD, MiniUPnP, 802.1x PASS; DHCPv6 IA `52023691040` and WAN callback `52023691082` both passed their C tests but failed at the mixed raw/compacted offset comparison in `check_dhcp6c_ia_publication.py:832`.
+- Main SHA `6153b9ff11a0112406107021e25a54e95843218e`: RC static-inline header visibility fix and XY-C1 source checker/workflow hook committed; exact-head Build/TRX/artifact status not yet recorded.
+- Main SHA `4effca7f5058bbde0da4ed295202139169c6b97d`: LLTD readiness matcher corrected to the real errno diagnostic; exact-head Process result pending at last observation.
+- Current change fixes checker offset coordinates only. No local Python/C run or firmware L3/L4 result claimed.
 
 ## Mandatory handoff checkpoint
 
@@ -72,12 +73,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 ## Exact first action for the next GPT
 
 Fetch live `main` and inspect exact-head Actions:
-- XY-C1 `52024219225`: verify helper include-scope checker, full RC link/firmware Build, TRX and artifact.
-- Process inventory `52024219424`: confirm LLTD errno matcher.
-- DHCPv6 IA `52024219337` and WAN callback `52024219342`: inspect retry-order checker after previous 6c line-832 failure.
-- AI handoff and the other runs triggered by the new source SHA.
+- XY-C1 triggered by `6153b9f...`: require RC link, Build, TRX and artifact upload PASS.
+- Process lifecycle triggered by `4effca7...`: confirm LLTD errno checker.
+- DHCPv6 IA publication and WAN DHCP callback triggered by this checker update: verify the consistent compact-source ordering then complete all remaining assertions.
 
-Read failed job logs. Continue another P1 task while pending; do not reopen completed WAN IPv6/selector or WDS/APCLI slices.
+Read failed logs; continue an independent P1 startup/lifecycle task while workflows are pending.
 
 ## Standing rules
 

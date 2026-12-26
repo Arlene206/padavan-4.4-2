@@ -1,3 +1,9 @@
+## 2026-12-26 — Fix DHCPv6 ifindex checker offset comparison
+
+- DHCPv6 IA `52023691040` and WAN callback `52023691082` on SHA 6c passed their C regression stages, then failed at checker line 832. The checker compared `ifindex_close` (an index into raw `socket_body`) with positions from whitespace-compacted `socket_compact`; these offsets are not comparable.
+- Recomputed the close location with `socket_compact.rindex("close(sk);", 0, ifindex_complete_success)` and asserted the success/reset/error-log ordering entirely within the compacted body. Production C was unchanged.
+- The RC linker visibility fix (6153b9f) and LLTD readiness matcher fix (4effca7) are already committed; their exact-head Actions must be inspected. No local tests or firmware L3 result claimed. THIS COMMIT.
+
 ## 2026-12-26 — Align LLTD readiness diagnostic matcher
 
 - Process run `52023431885` on SHA 229 failed at `scripts/check_optional_app_start_status.py:639` after earlier SCUT/MentoHUST checked-NVRAM, SCUTClient credential-parser, ttyd lifecycle and optional app recovery assertions passed. The checker expected `cannotverifyLLTDreadiness(status=%d)`, but production `services.c` emits `cannot verify LLTD readiness (errno=%d)`. Updated only the source contract matcher after confirming the actual log format.

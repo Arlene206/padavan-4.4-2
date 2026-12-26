@@ -829,7 +829,14 @@ ifindex_error_log = socket_compact.index(
     'bb_perror_msg("can\'tgetinterfaceindexfor%s",ifname);',
     ifindex_success_reset,
 )
-assert ifindex_close < ifindex_complete_success < ifindex_success_reset < ifindex_error_log
+# All offsets in this ordering check must use the same compacted source.
+ifindex_close_compact = socket_compact.rindex(
+    "close(sk);", 0, ifindex_complete_success
+)
+assert (
+    ifindex_close_compact < ifindex_complete_success
+    < ifindex_success_reset < ifindex_error_log
+)
 
 # All successful ifaddrconf operations share the close path. close() errors
 # remain non-fatal as before, but must not leave errno on a successful return.
