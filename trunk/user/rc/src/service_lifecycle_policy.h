@@ -72,6 +72,7 @@ service_lifecycle_identity_equal(const struct process_identity *left,
 		left->start_time == right->start_time &&
 		left->argv0_hash == right->argv0_hash &&
 		left->argv1_hash == right->argv1_hash &&
+		left->argv2_hash == right->argv2_hash &&
 		left->comm_truncated == right->comm_truncated &&
 		strcmp(left->comm, right->comm) == 0;
 }

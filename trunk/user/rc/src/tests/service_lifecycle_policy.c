@@ -141,8 +141,10 @@ fake_validate(void *opaque, const char *name,
 
 	context->validations++;
 	if (service && service->pidfile_replace_after_validations > 0 &&
-	    context->validations >= service->pidfile_replace_after_validations)
+	    context->validations >= service->pidfile_replace_after_validations) {
 		service->pidfile_replacement_published = 1;
+		service->identity = service->pidfile_replacement_identity;
+	}
 	if (!service)
 		return PROCESS_PRESENCE_UNKNOWN;
 	if (service->validate_unknown_initial && context->term_signals == 0) {
@@ -164,7 +166,12 @@ fake_validate(void *opaque, const char *name,
 	if (service->change_identity_after_term && context->term_signals > 0)
 		return PROCESS_PRESENCE_ABSENT;
 	if (identity->pid != service->identity.pid ||
-	    identity->start_time != service->identity.start_time)
+	    identity->start_time != service->identity.start_time ||
+	    identity->argv0_hash != service->identity.argv0_hash ||
+	    identity->argv1_hash != service->identity.argv1_hash ||
+	    identity->argv2_hash != service->identity.argv2_hash ||
+	    identity->comm_truncated != service->identity.comm_truncated ||
+	    strcmp(identity->comm, service->identity.comm) != 0)
 		return PROCESS_PRESENCE_ABSENT;
 	return PROCESS_PRESENCE_RUNNING;
 }
@@ -874,6 +881,40 @@ test_pidfile_replacement_during_validation_blocks_notification(void)
 
 
 static void
+test_pidfile_argv2_change_during_validation_blocks_notification(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target target;
+
+	memset(&service, 0, sizeof(service));
+	service.name = "httpd";
+	service.present = 1;
+	service.pidfile_path = "/var/run/httpd.pid";
+	service.pidfile_present = 1;
+	fake_setup(&context, &service, 1);
+	service.pidfile_replace_after_validations = 2;
+	service.pidfile_replacement_identity = service.identity;
+	service.pidfile_replacement_identity.argv2_hash++;
+	memset(&target, 0, sizeof(target));
+	target.name = service.name;
+	target.pidfile = service.pidfile_path;
+
+	errno = 0;
+	assert(service_lifecycle_notify_targets(&target, 1, &fake_ops, &context,
+						SIGHUP) == SERVICE_LIFECYCLE_UNKNOWN);
+	assert(errno == EAGAIN);
+	assert(context.validations == 2);
+	assert(service.pidfile_replacement_published == 1);
+	assert(service.identity.argv2_hash ==
+	       service.pidfile_replacement_identity.argv2_hash);
+	assert(context.notification_signals == 0);
+	assert(context.term_signals == 0 && context.kill_signals == 0);
+	process_snapshot_release(&target.initial);
+}
+
+
+static void
 test_pidfile_post_validation_read_error_blocks_signal(void)
 {
     struct fake_service service;
@@ -1364,6 +1405,7 @@ main(void)
 	test_pidfile_replacement_during_validation_blocks_original_signal();
 	test_pidfile_post_validation_read_error_blocks_signal();
 	test_pidfile_replacement_during_validation_blocks_notification();
+	test_pidfile_argv2_change_during_validation_blocks_notification();
 	test_force_only_pidfile_target_skips_term_and_joins_kill();
 	test_identity_bound_notification_preflights_all_targets();
 	test_pidfile_notification_preflights_all_targets();
