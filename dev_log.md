@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve watchdog startup errno through diagnostics and PID 1 aggregation
+
+- `start_watchdog()` returns legacy `-1` for existing-daemon inventory/readiness failures. Several branches set `errno` before `logmessage()`, allowing diagnostics to overwrite the cause before PID 1 received it. The boot caller also aggregated the negative result without its saved errno.
+- Error branches now restore the normalized original errno after logging; `start_services_once()` captures errno immediately and aggregates via `rc_service_start_status_with_errno()`. GNU89 status-policy cases cover EAGAIN/ETIMEDOUT; Process and watchdog source contracts verify the boot capture and every diagnostic/restore/return ordering. The watchdog workflow declares its included status header in both push and pull_request dependencies.
+- Parent main: `f57711435620e3c431821623f26c527301ecf7b7`. Exact-head host Actions pending; no firmware L3 or physical-router L4 claim.
+
 ## 2026-12-26 — Preserve management HTTPD and VPN lock acquisition errno
 
 - Extended the checked startup result aggregation to `start_httpd(0)`, which shares the protected-management listener boot gate. Its return value is now paired with an immediately captured errno, with positive status values and existing first-error ordering preserved.

@@ -49,6 +49,7 @@
 #include "wan_nvram_status_policy.h"
 
 #include "service_wait_policy.h"
+#include "service_start_status.h"
 #include "watchdog_process_executable_policy.h"
 
 #define WD_NORMAL_PERIOD	10		/* 10s */
@@ -1760,10 +1761,11 @@ start_watchdog(void)
 	process_snapshot_release(&snapshot);
 	action = process_presence_start_action_for_state(presence);
 	if (action == PROCESS_PRESENCE_START_ABORT) {
-		errno = scan_error ? scan_error : EIO;
+		scan_error = scan_error > 0 ? scan_error : EIO;
 		logmessage("watchdog",
 			   "refusing watchdog start because process inventory is unknown (error=%d)",
-			   errno);
+			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
 		return -1;
 	}
 	already_running = (action == PROCESS_PRESENCE_START_NOTIFY);
@@ -1796,10 +1798,10 @@ start_watchdog(void)
 	if (wait_status != 0) {
 		wait_errno = errno > 0 ? errno : wait_status;
 		if (already_running) {
-			errno = wait_errno;
 			logmessage("watchdog",
 				   "existing watchdog readiness wait failed (status=%d)",
 				   wait_status);
+			rc_service_lifecycle_restore_errno(wait_errno);
 			return -1;
 		}
 		return watchdog_rollback_failed_start(
@@ -1816,7 +1818,7 @@ start_watchdog(void)
 				   "cannot verify watchdog PID-file readiness (errno=%d)",
 				   scan_error);
 			if (already_running) {
-				errno = scan_error;
+				rc_service_lifecycle_restore_errno(scan_error);
 				return -1;
 			}
 			return watchdog_rollback_failed_start(
@@ -1824,9 +1826,9 @@ start_watchdog(void)
 		}
 		if (presence != PROCESS_PRESENCE_ABSENT) {
 			if (already_running) {
-				errno = EIO;
 				logmessage("watchdog",
 					   "existing watchdog readiness state is invalid");
+				rc_service_lifecycle_restore_errno(EIO);
 				return -1;
 			}
 			return watchdog_rollback_failed_start(
@@ -1838,10 +1840,10 @@ start_watchdog(void)
 			if (wait_status != 0) {
 				wait_errno = errno > 0 ? errno : wait_status;
 				if (already_running) {
-					errno = wait_errno;
 					logmessage("watchdog",
 						   "existing watchdog readiness retry wait failed (status=%d)",
 						   wait_status);
+					rc_service_lifecycle_restore_errno(wait_errno);
 					return -1;
 				}
 				return watchdog_rollback_failed_start(
@@ -1851,9 +1853,9 @@ start_watchdog(void)
 	}
 
 	if (already_running) {
-		errno = ETIMEDOUT;
 		logmessage("watchdog",
 			   "existing watchdog daemon did not publish a valid PID identity");
+		rc_service_lifecycle_restore_errno(ETIMEDOUT);
 		return -1;
 	}
 	logmessage("watchdog", "watchdog daemon did not remain ready after launch");

@@ -4699,7 +4699,15 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		start_status = rc_first_service_start_status(start_status,
 							      vpn_stop_status);
 	}
-	start_status = rc_first_service_start_status(start_status, start_watchdog());
+	{
+		int watchdog_start_status, watchdog_start_errno;
+
+		errno = 0;
+		watchdog_start_status = start_watchdog();
+		watchdog_start_errno = errno;
+		start_status = rc_service_start_status_with_errno(
+			start_status, watchdog_start_status, watchdog_start_errno);
+	}
 	start_status = rc_first_service_start_status(start_status, start_gpio_btn());
 	if (lan_bound_services_start_allowed) {
 		start_status = rc_first_service_start_status(

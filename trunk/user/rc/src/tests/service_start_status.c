@@ -59,6 +59,8 @@ test_boot_start_errno_aggregation_preserves_errno_and_first_failure(void)
 
 	/* Negative-status lifecycle wrappers retain the captured operation errno. */
 	assert(rc_service_start_status_with_errno(0, -1, ENOENT) == ENOENT);
+	assert(rc_service_start_status_with_errno(0, -1, EAGAIN) == EAGAIN);
+	assert(rc_service_start_status_with_errno(0, -1, ETIMEDOUT) == ETIMEDOUT);
 	assert(rc_service_start_status_with_errno(0, -1, 0) == EIO);
 
 	/* An earlier boot failure remains authoritative across later starts. */

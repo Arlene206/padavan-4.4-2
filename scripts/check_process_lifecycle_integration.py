@@ -3706,11 +3706,13 @@ assert "return -1;" in infosvr_postcondition
 assert "return launch_status;" not in infosvr_postcondition
 assert "test_start_normalizes_launcher_failure_for_pid1" in infosvr_test
 boot_services = c_function_body(services_source, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
-for call in ("start_infosvr()", "start_lltd()", "start_rstats()", "start_crond()"):
+for call in ("start_infosvr()", "start_lltd()", "start_rstats()", "start_crond()", "start_watchdog()"):
     assert call in boot_services, "missing optional daemon startup: " + call
 boot_services_compact = "".join(boot_services.split())
 for contract in (
+    "errno=0;watchdog_start_status=start_watchdog();watchdog_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,watchdog_start_status,watchdog_start_errno);",
     "errno=0;httpd_start_status=start_httpd(0);httpd_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,httpd_start_status,httpd_start_errno);",
+
     "errno=0;telnetd_start_status=start_telnetd();telnetd_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,telnetd_start_status,telnetd_start_errno);",
     "errno=0;sshd_start_status=start_sshd();sshd_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,sshd_start_status,sshd_start_errno);",
     "errno=0;vpn_start_status=start_vpn_server();vpn_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,vpn_start_status,vpn_start_errno);",
@@ -3722,6 +3724,7 @@ for contract in (
     assert contract in boot_services_compact, "missing boot startup errno propagation: " + contract
 assert "test_boot_start_errno_aggregation_preserves_errno_and_first_failure" in service_status_test
 assert "rc_service_start_status_with_errno" in service_status_header
+assert "rc_first_service_start_status(start_status,start_watchdog())" not in boot_services_compact
 upnp_boot_gate = boot_services.split("if (upnp_boot_start_allowed)", 1)[1].split("} else {", 1)[0]
 assert "start_upnp()" in upnp_boot_gate
 assert "if (!is_upnp_run())" not in upnp_boot_gate, (
