@@ -92,9 +92,9 @@ def main() -> None:
     require("zero-umask-iappd-lock" in iappd_lifecycle_test and
             "umask 0000" in iappd_lifecycle_test and
             '"700"' in iappd_lifecycle_test and
-            '"insecure-iappd-lock"' in iappd_lifecycle_test and
-            '"insecure-owner-iappd-lock"' in iappd_lifecycle_test and
-            '"pid-link"' in iappd_lifecycle_test,
+            "insecure-iappd-lock" in iappd_lifecycle_test and
+            "insecure-owner-iappd-lock" in iappd_lifecycle_test and
+            "pid-link" in iappd_lifecycle_test,
             "IAPP lifecycle regression must enforce a private lock under PID 1 umask")
 
     body = extract_function(source, "IAPP_RcvHandler")

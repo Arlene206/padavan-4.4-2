@@ -1,3 +1,9 @@
+## 2026-12-26 — Match IAPP source checker to path-token text
+
+- Parent main SHA: `aa4896d80ef9fc0e8c450a87d810ea47a39bbc14`. Exact IAPP run `51870195706` on e4 descendant showed POSIX syntax PASS, all lifecycle shell cases PASS (including new existing-lock metadata cases), header dependency PASS and select policy tests PASS; the Python source checker failed at its final IAPP fixture contract.
+- Failure cause: checker required quoted standalone tokens (`"insecure-iappd-lock"`, `"insecure-owner-iappd-lock"`, `"pid-link"`), but test paths include directory-prefix strings (`$tmp/insecure-iappd-lock`) and `pid-link` as a suffix. Changed checks to look for the stable token names rather than quote delimiters.
+- Production source and runtime tests are unchanged. Exact-head IAPP Actions for this checker-only correction are required. No local test or L3/L4 claim.
+
 ## 2026-12-26 — Restore single-copy handoff after lock-test follow-up
 
 - The test-fixture correction commit `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072` was created with an unexpected duplicate of the first two handoff sections; this was detected by re-reading the committed file and counting headings.

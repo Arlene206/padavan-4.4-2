@@ -5,16 +5,25 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository `Arlene206/padavan-4.4-2`; `main` only. Current main: `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072`; the active production source slice is the Ralink IAPP lock-metadata hardening from `74b8341225e759e3fa2d6121e0c84d139c88a73f`.
-- Exact push IAPP workflow on `9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b` PASSed as run `51869591822`, including `iappd_lifecycle.sh`, Python source guard, GNU89/ASan/UBSan event-log regression, host optional event-log syntax and XY-C1 MIPS optional-branch compile.
-- Existing-lock metadata follow-up in `74b8341225e759e3fa2d6121e0c84d139c88a73f` added exact owner/mode/link-count checks and regressions. Its IAPP run `51869969724` FAILed because the new unsafe-lock fixture called a shell helper before the intended test-scope source point; the separate MIPS job and `sh -n` succeeded. Checker quoting was corrected in `e8400cf7a84ecfac58f30343f8a584c00b481756`, and fixture scope/PID was corrected in `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072`.
-- Latest exact-head IAPP workflow `51870195706` for `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072` was IN_PROGRESS at the last poll. Its shell regression must complete successfully before the metadata-hardening slice can be considered validated.
-- CA trust-store zero-umask fix at production SHA `51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2` PASSed exact AliDDNS run `51869151971` including the runtime zero-umask bootstrap case. Process inventory fail-closed run `51869151992` also PASSed. XY-C1 firmware run `51869151967` remained IN_PROGRESS at its last poll, with Build XY-C1 underway and TRX/upload still pending; therefore do not claim L3.
-- Previous source SHA `9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b` exact push had AI handoff `51869591875`, Process lifecycle inventory `51869591779`, HTTPD `51869591850`, the 8 other MiniUPnP/802.1x workflows, and IAPP `51869591822` PASS; Process inventory fail-closed `51869591851` and XY firmware `51869591799` were IN_PROGRESS at the last poll.
-- OpenVPN source-contract correction at `5fb74001d23ea6c5e1dd101a6d5e6c348afa6dd7` had all 11 exact push workflows PASS.
-- Protected archival backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is CLOSED but UNMERGED; its CA/HMAC functionality is already ported on main.
-- Firmware L3 is NOT VERIFIED because the exact build/TRX/artifact workflow has not yet completed successfully on one production SHA. Physical-router L4 remains NOT VERIFIED.
+- Repository `Arlene206/padavan-4.4-2`; `main` only. Current main parent for the IAPP source-contract correction: `aa4896d80ef9fc0e8c450a87d810ea47a39bbc14`.
+- IAPP existing-lock production hardening is in `74b8341225e759e3fa2d6121e0c84d139c88a73f`. Exact IAPP workflow `51870195706` on descendant `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072`: POSIX shell syntax PASS, complete `iappd_lifecycle.sh` PASS (including new insecure-directory, group-readable PID and hardlink cases), header dependency regression PASS, select-boundary tests PASS; optional MIPS compile job PASS. The Python source-contract step alone FAILed because it required quote characters around path tokens that were not quoted that way in the script. This commit corrects that checker expectation.
+- Previous source SHA `9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b` IAPP workflow `51869591822` PASSed all lifecycle, source guard, sanitizer, host optional branch and MIPS optional-branch steps.
+- Earlier CA trust-store zero-umask fix at production SHA `51fd4dc99dbe4d2be872ef9bf97fc80ffa84edd2`: exact AliDDNS run `51869151971` PASSed its runtime regression; Process inventory fail-closed `51869151992` PASSed. XY-C1 firmware `51869151967` remains IN_PROGRESS at last poll (Build XY-C1 underway before TRX and upload). No L3 claim.
+- Exact workflows for `9b52` were AI docs `51869591875`, Process lifecycle inventory `51869591779`, HTTPD `51869591850`, plus eight MiniUPnP/802.1x workflows PASS; Process inventory fail-closed `51869591851` and XY-C1 firmware `51869591799` were IN_PROGRESS at last poll.
+- OpenVPN source-contract correction `5fb74001d23ea6c5e1dd101a6d5e6c348afa6dd7` had all 11 exact push workflows PASS.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify. Legacy PR #1 remains CLOSED but UNMERGED and its CA/HMAC implementation is already on main.
+- Firmware L3 remains NOT VERIFIED until Build XY-C1, TRX validation and artifact upload all PASS on one production SHA. Physical-router L4 remains NOT VERIFIED.
 ## Completed implementation in this session
+### Ralink IAPP lifecycle lock creation mode — `9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b`
+
+- PID1 invokes `/usr/bin/iappd.sh restart` with umask 0000. Lock directory creation is scoped to umask 077, producing a 0700 directory and 0600 owner file.
+- Exact IAPP workflow `51869591822` PASSed lifecycle shell tests, Python contract, GNU89 sanitizer policy test, host compile and MIPS optional-branch compile.
+
+### Validate metadata of pre-existing Ralink IAPP lifecycle locks — source regression PASS, source checker fix in flight
+
+- Production hardening in `74b8341225e759e3fa2d6121e0c84d139c88a73f` requires current-UID ownership and exact mode 0700 for the lock directory, plus current-UID ownership, one hard link and exact mode 0600 for the PID file.
+- `74b834` first failed because an unsafe-lock test called the helper before it was sourced. The fixture was moved to the final helper-source scope and the held-lock PID changed to `$$` in `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072`.
+- On `e4e979`, IAPP shell lifecycle regression PASSed all new cases; Python checker failed only because its expected test-token quotes did not match the literal test paths. This commit removes those needless quote assumptions. Await a new exact-head run.
 ### Ralink IAPP lifecycle lock creation mode — `9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b`
 
 - PID1 launches `/usr/bin/iappd.sh restart` with `umask(0000)`. The lifecycle lock directory is now created in a subshell under umask 077, yielding mode 0700 while the owner PID record remains 0600.
@@ -101,13 +110,11 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 - Earlier completed source slices remain: wireless stop-failure compensation `5df1a9c4cc44d03e336d25c2818a0c32e1ba9e41`; wireless startup full-band retry `d51cbd3be73ae413caf1119cd0a44aaaf4b1be1e`; PID1 synchronous shell wait pacing/tracking `c51cb5a91eae1b632ae8176b38e902b010ec4b0b` and `81a2eabb094eb7df75324cc14433c2e9c5739dfd`; WAN6 DNS mode+tuple snapshot `4d41563b1469b55b69bc5c88607228e4fb8cac9b`; and unified WAN6 reset snapshot `7309ec718adb659b7a2e66b126598e4b91bc1a2c`.
 
 ## Active task
-Current main `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072` contains the IAPP existing-lock metadata hardening, corrected Python source contract, and corrected regression fixture placement/PID.
+Current task: finish exact-head validation of IAPP existing-lock metadata policy on main descendant of `aa4896d80ef9fc0e8c450a87d810ea47a39bbc14`.
 
-- Check exact IAPP run `51870195706`. Require `Run Ralink IAPP daemon lifecycle regression` and the Python source checker to pass; inspect job logs if not.
-- The old-lock regression now executes after the intended shell function source point. It covers a world-writable mode-0777 directory, group-readable PID file and hard-linked PID file. Valid held/stale/malformed fixtures have explicit 0700 directory and 0600 PID modes.
-- Do not claim the metadata hardening complete until exact-head IAPP regression passes. Local test execution was not run through this connector-only session.
-
-Independent P1 work may continue while unrelated Actions are queued. L3 still requires Build XY-C1 + TRX verification + artifact upload on the same exact production-source SHA; physical L4 is NOT VERIFIED.
+- The IAPP shell lifecycle regression passed on `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072`, including world-writable legacy directory, group-readable PID file and hard-link rejection. The Python contract step failed because it searched for quoted tokens (`"insecure-iappd-lock"`) whereas the shell test uses them as a path suffix (`$tmp/insecure-iappd-lock`).
+- This commit changes checker expectations to search the token names without requiring extra quote characters. Production source and runtime test file are unchanged in this follow-up.
+- Verify the new exact-head IAPP workflow. Local tests were not run in this connector-only session.
 ## Exact-SHA verification
 
 ### MiniUPnP checker correction `2f3583686535143c63b7e32fe77d127c40913828`
@@ -186,9 +193,9 @@ Independent P1 work may continue while unrelated Actions are queued. L3 still re
 - Physical-router L4 validation remains NOT VERIFIED. The GitHub Actions policy tests and build jobs are not a substitute for a physical-router test.
 
 ## Exact first action for the next GPT
-1. Verify exact-head push Actions for `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072`; first require IAPP workflow `51870195706` to pass its shell lifecycle regression and Python source checker.
-2. Poll the 9b52 process-inventory fail-closed workflow `51869591851` and XY-C1 firmware build `51869591799`; also poll the older 51fd XY-C1 firmware workflow `51869151967`. Do not call L3 until Build + TRX + artifact upload all pass on one SHA.
-3. Continue P1 service lifecycle / RC fixes after the IAPP checkpoint, preserving atomic complete-tree commits and expected-SHA non-force updates to `main`.
+1. Verify the exact push IAPP workflow on the latest main SHA; the shell lifecycle regression passed on e4, and the source checker now matches the actual test path tokens without false quote requirements.
+2. Poll the 51fd XY-C1 firmware validation `51869151967` and 9b52 XY-C1 firmware validation `51869591799`; do not claim L3 until build, TRX and artifact upload pass on one production SHA.
+3. Continue the P1 service lifecycle / RC queue after the IAPP exact-head checkpoint. Use atomic full-tree commits with `force=false` and expected parent SHA.
 4. Preserve backup branch `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
 ## Mandatory handoff checkpoint
 
