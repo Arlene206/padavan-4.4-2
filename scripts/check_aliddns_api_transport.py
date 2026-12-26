@@ -864,7 +864,7 @@ rc_router = function_body(rc, "init_router(void)")
 rc_router_compact = "".join(rc_router.split())
 require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_parent" ]; then' in trusted_directory and
         'if [ -L "$copyscripts_child_path" ]; then' in trusted_directory and
-        'if ! mkdir "$copyscripts_child_path"; then' in trusted_directory and
+        'if ! (umask 022; mkdir "$copyscripts_child_path"); then' in trusted_directory and
         'ensure_trusted_child_directory "$copyscripts_cert_dir"' in ca_install and
         'ensure_trusted_child_directory "$copyscripts_ca_certs_dir"' in ca_install and
 'ensure_trusted_child_directory "$copyscripts_cert_dir"' in ca_install and
@@ -888,7 +888,10 @@ require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_par
         '[ -f "$copyscripts_ca_candidate" ] || continue' in ca_install and
         '"$copyscripts_ca_entry" -ef "$copyscripts_ca_candidate"' in ca_install and
         "readlink" not in ca_install and
-        "COPYSCRIPTS_TEST_READLINK_CALLS=0" in ca_status_test and
+        'COPYSCRIPTS_CERT_DIR="$tmp/zero-umask-dest"' in ca_status_test and
+'umask 0000; install_ca_trust_store' in ca_status_test and
+'[ "$(stat -c %a "$tmp/zero-umask-dest")" = "755" ]' in ca_status_test and
+"COPYSCRIPTS_TEST_READLINK_CALLS=0" in ca_status_test and
         '"$tmp/valid-dest/certs/12345678.0" -ef "$tmp/valid-dest/certs/hash-target.pem"' in ca_status_test and
         '"$COPYSCRIPTS_TEST_READLINK_CALLS" -eq 0' in ca_status_test and
         'mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"' in ca_install and

@@ -1,3 +1,11 @@
+## 2026-12-26 — Make CA trust-store directory creation independent of PID 1 umask
+
+- Parent main SHA: `5fb74001d23ea6c5e1dd101a6d5e6c348afa6dd7`. Startup sets `umask(0000)` in PID 1 before `init_router()` synchronously runs `/usr/bin/copyscripts.sh`.
+- Confirmed defect: `ensure_trusted_child_directory()` used bare `mkdir`, so on a fresh image without `/etc/ssl`, it created `/etc/ssl` and `/etc/ssl/certs` as 0777 under the inherited zero umask. The subsequent CA path policy rejects group/world-writable directories, preventing CA bundle installation before autostart.
+- Changed the trusted-child helper to run `(umask 022; mkdir "$copyscripts_child_path")`, without changing the caller mask. Added a fresh-destination regression to `copyscripts_ca_status.sh`: invoke the installer under `umask 0000` and require both directory modes to be 0755.
+- Updated `scripts/check_aliddns_api_transport.py` to require the explicit restrictive mkdir mask and the zero-umask regression. The existing AliDDNS API transport workflow already path-filters the production script, test and checker.
+- Local shell execution was NOT RUN in this remote-only session. Exact-head push Actions are PENDING at commit creation; no firmware L3 or physical L4 claim.
+
 ## 2026-12-26 — Correct OpenVPN argv2 source-contract dependency
 
 - Base main SHA: `0d8c1c3ee6c8c10ceeeb854d70ffc11dfdd9994e`; product-source baseline remains `a1763bf383741d354398b5efb8f1b5ea4f2a28cf`.

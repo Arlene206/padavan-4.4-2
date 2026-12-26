@@ -36,6 +36,16 @@ install_ca_trust_store
 [ -r "$tmp/valid-dest/certs/ca-certificates.crt" ]
 valid_certs_mode=$(stat -c %a "$tmp/valid-dest/certs")
 
+# PID 1 runs with umask 0000; newly-created trust-store directories must
+# retain owner-only write access and remain non-writable by group/others.
+COPYSCRIPTS_CERT_DIR="$tmp/zero-umask-dest"
+export COPYSCRIPTS_CERT_DIR
+( umask 0000; install_ca_trust_store )
+[ "$(stat -c %a "$tmp/zero-umask-dest")" = "755" ]
+[ "$(stat -c %a "$tmp/zero-umask-dest/certs")" = "755" ]
+COPYSCRIPTS_CERT_DIR="$tmp/valid-dest"
+export COPYSCRIPTS_CERT_DIR
+
 # Permissive archive directory metadata stays private; only the validated
 # bundle leaf is published, leaving the live trust-store directory unchanged.
 mkdir -p "$tmp/permissive-root/certs"

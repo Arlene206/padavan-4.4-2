@@ -24,7 +24,8 @@ ensure_trusted_child_directory() {
 		return 0
 	fi
 
-	if ! mkdir "$copyscripts_child_path"; then
+	# PID 1 calls this script with umask 0000; do not inherit that permissive mask.
+	if ! (umask 022; mkdir "$copyscripts_child_path"); then
 		# A concurrently-created real directory is acceptable; links and
 		# non-directories are not. mkdir itself never follows an existing link.
 		if [ -L "$copyscripts_child_path" ] || [ ! -d "$copyscripts_child_path" ]; then
