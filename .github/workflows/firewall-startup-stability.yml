@@ -717,6 +717,12 @@ jobs:
           firewall_source = Path("trunk/user/rc/src/firewall_ex.c").read_text()
           staging_abort = body(firewall_source, "firewall_abort_core_restore_after_staging_failure(void)")
           assert "firewall_restore_transaction_abort_preserving_errno" in staging_abort
+          rule_file_policy = Path("trunk/user/rc/src/firewall_rule_file.h").read_text()
+          rule_file_test = Path("trunk/user/rc/src/tests/firewall_rule_file.c").read_text()
+          rule_file_remove = body(rule_file_policy, "firewall_rule_file_remove_with(")
+          assert "rc_io_retry_on_eintr(saved_errno, &interruptions)" in rule_file_remove
+          assert "test_rule_file_unlink" in rule_file_test
+          assert "RC_IO_MAX_EINTR_RETRIES + 1U" in rule_file_test
           restore_tx_header = Path("trunk/user/rc/src/firewall_restore_transaction.h").read_text()
           restore_tx_apply = body(
               restore_tx_header,

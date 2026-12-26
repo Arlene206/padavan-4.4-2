@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "rc_io_retry_policy.h"
 
 #ifndef FIREWALL_RULE_FILE_UNLINK
 #define FIREWALL_RULE_FILE_UNLINK unlink
@@ -17,7 +18,7 @@ static int
 firewall_rule_file_remove_with(char *path,
                                firewall_rule_file_unlink_fn unlink_fn)
 {
-	int saved_errno;
+	unsigned int interruptions = 0;
 
 	if (!path || !unlink_fn) {
 		errno = EINVAL;
@@ -26,20 +27,26 @@ firewall_rule_file_remove_with(char *path,
 	if (!path[0])
 		return 0;
 
-	errno = 0;
-	if (unlink_fn(path) == 0) {
-		path[0] = '\0';
-		return 0;
-	}
-	saved_errno = errno;
-	if (saved_errno == ENOENT) {
-		path[0] = '\0';
-		return 0;
-	}
-	errno = saved_errno ? saved_errno : EIO;
-	return -1;
-}
+	for (;;) {
+		int status, saved_errno;
 
+		errno = 0;
+		status = unlink_fn(path);
+		if (status == 0) {
+			path[0] = '\0';
+			return 0;
+		}
+		saved_errno = errno ? errno : EIO;
+		if (saved_errno == ENOENT) {
+			path[0] = '\0';
+			return 0;
+		}
+		if (rc_io_retry_on_eintr(saved_errno, &interruptions))
+			continue;
+		errno = saved_errno;
+		return -1;
+	}
+}
 static int
 firewall_rule_file_remove(char *path)
 {

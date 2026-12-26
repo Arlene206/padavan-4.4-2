@@ -10,9 +10,17 @@ static int test_rule_file_unlink(const char *path);
 #include "../firewall_rule_file.h"
 
 static int unlink_failures;
+static unsigned int unlink_eintr_remaining;
+static unsigned int unlink_calls;
 static int
 test_rule_file_unlink(const char *path)
 {
+	++unlink_calls;
+	if (unlink_eintr_remaining > 0) {
+		--unlink_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
 	if (unlink_failures > 0) {
 		--unlink_failures;
 		errno = EACCES;
@@ -131,6 +139,51 @@ main(void)
 		assert(access(retry_path, F_OK) != 0 && errno == ENOENT);
 	}
 
+		/*
+	 * Temporary firewall rules are cleanup-owned objects too. Recover a
+	 * bounded burst of signals rather than fail a ruleset build on one EINTR.
+	 */
+	{
+		char retry_eintr_template[] = "/tmp/firewall-rule-file-eintr.XXXXXX";
+		char retry_eintr_path[256];
+		FILE *retry_eintr_fp = firewall_rule_file_open(retry_eintr_template);
+
+		assert(retry_eintr_fp != NULL);
+		assert(fputs("retry EINTR\n", retry_eintr_fp) >= 0);
+		assert(firewall_rule_file_finish(retry_eintr_fp, retry_eintr_template) == 0);
+		assert(snprintf(retry_eintr_path, sizeof(retry_eintr_path), "%s",
+			retry_eintr_template) > 0);
+		unlink_calls = 0;
+		unlink_eintr_remaining = 2;
+		assert(firewall_rule_file_remove_with(
+			retry_eintr_template, test_rule_file_unlink) == 0);
+		assert(unlink_calls == 3);
+		assert(retry_eintr_template[0] == '\0');
+		assert(access(retry_eintr_path, F_OK) != 0 && errno == ENOENT);
+	}
+	{
+		char persistent_template[] = "/tmp/firewall-rule-file-eintr-bound.XXXXXX";
+		char persistent_path[256];
+		FILE *persistent_fp = firewall_rule_file_open(persistent_template);
+
+		assert(persistent_fp != NULL);
+		assert(fputs("persistent EINTR\n", persistent_fp) >= 0);
+		assert(firewall_rule_file_finish(persistent_fp, persistent_template) == 0);
+		assert(snprintf(persistent_path, sizeof(persistent_path), "%s",
+			persistent_template) > 0);
+		unlink_calls = 0;
+		unlink_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+		errno = 0;
+		assert(firewall_rule_file_remove_with(
+			persistent_template, test_rule_file_unlink) == -1);
+		assert(errno == EINTR);
+		assert(unlink_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+		assert(strcmp(persistent_template, persistent_path) == 0);
+		assert(access(persistent_path, F_OK) == 0);
+		unlink_eintr_remaining = 0;
+		assert(firewall_rule_file_remove(persistent_template) == 0);
+		assert(persistent_template[0] == '\0');
+	}
 	assert(rmdir(directory) == 0);
 	return 0;
 }
