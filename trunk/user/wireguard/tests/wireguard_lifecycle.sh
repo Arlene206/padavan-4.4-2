@@ -848,8 +848,7 @@ assert_status 1 "$status"
 [ -f "$WG_TEST_ROUTE_RULE" ] || fail "orphaned WireGuard fwmark rule was not detected"
 [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "orphaned WireGuard suppress rule was not detected"
 [ ! -e "$WG_TEST_FIREWALL" ] || fail "restart skipped independent NAT cleanup after detecting orphaned policy"
-if grep -Eq '^ip -4 rule del pref |^wg set wg0 fwmark off$|^ip link add dev wg0 type wireguard
- "$WG_TEST_EVENTS"; then
+if grep -F -e 'ip -4 rule del pref' -e 'wg set wg0 fwmark off' -e 'ip link add dev wg0 type wireguard' "$WG_TEST_EVENTS" >/dev/null; then
 	fail "restart modified or stacked orphaned policy state after losing wg0"
 fi
 echo "WireGuard stop rejects orphaned policy rules after external interface removal: PASS"
