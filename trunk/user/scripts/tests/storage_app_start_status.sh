@@ -817,24 +817,24 @@ expect_start_readiness_failure()
 		exit 1
 	}
 	if [ "$post_status" = auto ]; then
-		[ "$(wc -l < "$LAST_LAUNCH_STATE_DIR/sleep.log" | tr -d ' ')" -eq 3 ] || {
-			echo "$name did not enforce the bounded readiness timeout" >&2
-			exit 1
-		}
+		expected_sleeps=6
 	else
 		expected_sleeps=0
-		# The Transmission fixture creates its synthetic /proc entry on the
-		# first readiness sleep; that scan then becomes UNKNOWN and must abort
-		# without further retries. Aria2's pidof error is immediate.
+		# These fixtures become UNKNOWN after one readiness sleep. The
+		# rollback helper then performs its three bounded grace probes.
 		case "$name" in
-			Transmission-unknown-after-launch|Aria-unknown-after-launch) expected_sleeps=1 ;;
+			Transmission-unknown-after-launch|Aria-unknown-after-launch) expected_sleeps=4 ;;
 		esac
-		actual_sleeps=$(wc -l < "$LAST_LAUNCH_STATE_DIR/sleep.log" | tr -d ' ')
-		[ "$actual_sleeps" -eq "$expected_sleeps" ] || {
-			echo "$name had $actual_sleeps readiness sleeps (expected $expected_sleeps for UNKNOWN)" >&2
-			exit 1
-		}
 	fi
+	actual_sleeps=$(wc -l < "$LAST_LAUNCH_STATE_DIR/sleep.log" | tr -d ' ')
+	[ "$actual_sleeps" -eq "$expected_sleeps" ] || {
+		if [ "$post_status" = auto ]; then
+			echo "$name had $actual_sleeps readiness/rollback sleeps (expected 3 readiness + 3 grace)" >&2
+		else
+			echo "$name had $actual_sleeps readiness/rollback sleeps (expected $expected_sleeps including grace probes)" >&2
+		fi
+		exit 1
+	}
 }
 expect_start_readiness_failure Transmission-no-child "$TMP_DIR/transmission.sh" 1 auto
 expect_start_readiness_failure Aria-no-child "$TMP_DIR/aria.sh" 1 auto
