@@ -1,3 +1,9 @@
+## 2026-12-26 — Synchronize notification-queue workflow with detached-start cleanup propagation
+
+- Exact notification queue run `#51993434152` failed its embedded PID-1 source contract with `ValueError: substring not found` at Python line 332. That independent workflow still searched for the old `saved_errno=errno>0?errno:launch_status` and `returnlaunch_status` strings after `start_detached_script()` began preserving cleanup failures.
+- Updated its duplicate contract to enforce launch/cleanup first-error aggregation, the two errno-restoration branches, the EIO fallback, and `returnresult_status`, matching `scripts/check_dev_init_boot.py`.
+- Timezone checker fix in descendant `5b31eb4` is confirmed by exact Actions run `#51994206205` PASS; the unrelated HTTPD security run `#51994206172` was still in progress when recorded. The notification workflow needs its own exact-SHA rerun after this correction.
+
 ## 2026-12-26 — Remove the last whitespace from normalized timezone return assertion
 
 - Exact Actions run `#51993907035` on `8edbc3a` passed both GNU89/ASan/UBSan policy binaries but failed the source checker at its final-result assertion: the checker normalized all C whitespace, while that single expected string still retained a space between `return` and the helper name.

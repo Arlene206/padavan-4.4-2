@@ -460,18 +460,31 @@ jobs:
               "rollbackcleanuporSIGCHLDrecoveryincomplete(status=%d)"
           )
           failure_gate = boot_script_launcher_compact.index("if(launch_status!=0)")
-          saved_error = boot_script_launcher_compact.index(
-              "saved_errno=errno>0?errno:launch_status;"
+          errno_capture = boot_script_launcher_compact.index("saved_errno=errno;")
+          status_aggregate = boot_script_launcher_compact.index(
+              "result_status=rc_first_service_start_status(launch_status,cleanup_status);"
           )
           diagnostic = boot_script_launcher_compact.index(
               "optionalstartupscript%scouldnotbelaunched(status=%d)"
           )
-          errno_restore = boot_script_launcher_compact.index("errno=saved_errno;")
-          returned_status = boot_script_launcher_compact.index("returnlaunch_status;")
-          assert (
-              launch_call < cleanup_gate < cleanup_diagnostic < failure_gate
-              < saved_error < diagnostic < errno_restore < returned_status
+          result_gate = boot_script_launcher_compact.index("if(result_status!=0){")
+          errno_fallback = boot_script_launcher_compact.index(
+              "saved_errno=result_status>0?result_status:EIO;"
           )
+          errno_restore_first = boot_script_launcher_compact.index("errno=saved_errno;")
+          errno_restore_second = boot_script_launcher_compact.index(
+              "errno=saved_errno;", errno_restore_first + 1
+          )
+          returned_status = boot_script_launcher_compact.index("returnresult_status;")
+          assert (
+              launch_call < errno_capture < status_aggregate
+              < cleanup_gate < cleanup_diagnostic < failure_gate
+              < diagnostic < result_gate < errno_fallback
+          )
+          assert boot_script_launcher_compact.count("errno=saved_errno;") == 2
+          assert errno_fallback < errno_restore_first < errno_restore_second < returned_status
+          assert "int result_status;" in boot_script_launcher
+          assert "rc_first_service_start_status(launch_status, cleanup_status)" in boot_script_launcher
           assert "int cleanup_status = 0;" in boot_script_launcher
           assert "(char *)script_argument" in boot_script_launcher
           assert "vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(" in boot
