@@ -1,3 +1,7 @@
+## 2026-12-26 — Normalize detached-start status helper assertion
+
+- Exact Process run `#51989667846` on `15ef789` passed the shared process lifecycle regressions and all earlier PID 1 source checks, then failed in `check_dev_init_boot.py` because the new source contract searched for a multiline C call in raw text while the assertion expected a single line. The checker already creates a whitespace-free `detached_script_compact`; point the helper assertion at that normalized body. The production implementation and unit regression were not the failure source.
+
 ## 2026-12-26 — Synchronize PID 1 detached-start checker with cleanup status propagation
 
 - Exact Process workflow `#51989271049` on `f37e8b1` completed with all prior steps passing, but its PID 1 clock/startup integration step stopped in `scripts/check_dev_init_boot.py`: it still required the previous `saved_errno = errno > 0 ? errno : launch_status` and `return launch_status` contract.

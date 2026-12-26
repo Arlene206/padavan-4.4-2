@@ -2357,7 +2357,7 @@ assert errno_fallback < errno_restores[0] < errno_restores[1] < returned_status
 assert "int result_status;" in detached_script
 assert "if (cleanup_status != 0)" in detached_script
 assert "rollback cleanup or SIGCHLD recovery incomplete (status=%d)" in detached_script
-assert "rc_first_service_start_status(launch_status, cleanup_status)" in detached_script
+assert "rc_first_service_start_status(launch_status,cleanup_status)" in detached_script_compact
 assert "int cleanup_status = 0;" in detached_script
 assert "(char *)script_argument" in detached_script
 assert "optional startup script %s could not be launched (status=%d)" in detached_script
