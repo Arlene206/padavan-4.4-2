@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text(encoding="utf-8")
+NET6_SOURCE = (ROOT / "trunk/user/rc/src/net6.c").read_text(encoding="utf-8")
 HEADER = (ROOT / "trunk/user/rc/src/rc.h").read_text(encoding="utf-8")
 POLICY = (ROOT / "trunk/user/rc/src/dhcp6c_callback_generation_policy.h").read_text(encoding="utf-8")
 TEST = (ROOT / "trunk/user/rc/src/tests/dhcp6c_callback_generation.c").read_text(encoding="utf-8")
@@ -267,5 +268,20 @@ public_settings_log = public_start_body.index('logmessage("DHCPv6WANClient","can
 public_settings_restore = public_start_body.index("errno=saved_errno;", public_settings_log)
 public_settings_return = public_start_body.index("return-1;", public_settings_restore)
 assert public_settings_failure < public_settings_capture < public_settings_log < public_settings_restore < public_settings_return
+
+
+# full_restart_ipv6 aggregates many service operations; retain the DHCPv6 stop
+# errno when that stop establishes the first restart failure.
+restart_start = NET6_SOURCE.index("full_restart_ipv6(int ipv6_type_old)")
+restart_end = NET6_SOURCE.index("int ipv6_from_string(", restart_start)
+restart_body = "".join(NET6_SOURCE[restart_start:restart_end].split())
+assert "intrestart_status=0,restart_errno=0,operation_status,lock_release_status;" in restart_body
+restart_stop = restart_body.index("operation_status=stop_dhcp6c();")
+restart_capture = restart_body.index("restart_errno=rc_service_start_status_with_errno(0,operation_status,errno);", restart_stop)
+restart_log = restart_body.index('logmessage(LOGNAME,"IPv6restartcouldnotstopDHCPv6client(status=%d)",operation_status);', restart_capture)
+restart_aggregate = restart_body.index("restart_status=rc_first_service_start_status(restart_status,operation_status);", restart_log)
+restart_restore = restart_body.index("rc_service_lifecycle_restore_errno(restart_errno);", restart_aggregate)
+restart_return = restart_body.index("returnrestart_status;", restart_restore)
+assert restart_stop < restart_capture < restart_log < restart_aggregate < restart_restore < restart_return
 
 print("DHCPv6 start readiness and rollback contract: PASS")

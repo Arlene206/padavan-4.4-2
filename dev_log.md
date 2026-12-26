@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve DHCPv6 stop errno through IPv6 restart aggregation
+
+- full_restart_ipv6() was another stop_dhcp6c() caller: it logged the negative stop result, then performed further teardown/start work and returned the aggregate status without restoring the original errno.
+- It now captures a normalized errno only when DHCPv6 stop establishes the first restart failure, retains existing first-nonzero status semantics, and restores that errno immediately before the aggregate return.
+- Extended check_dhcp6c_start_presence.py to assert capture-before-log, first-failure aggregation and final errno restoration. The existing WAN DHCP callback workflow path-filters net6.c and runs this checker.
+- No local Python/C tests or target firmware build were run; exact-SHA Actions remain the gate.
+
 ## 2026-12-26 — Correct DHCPv6 startup checker boundaries
 
 - Corrected the public-wrapper checker slice to locate the exact `stop_dhcp6c()` declaration without a double-escaped newline.

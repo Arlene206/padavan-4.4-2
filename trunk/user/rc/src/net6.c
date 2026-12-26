@@ -320,7 +320,7 @@ full_restart_ipv6(int ipv6_type_old)
 	int ipv6_type, ipv6_type_status, ipv6_toggled;
 	int dnsmasq_status, dnsmasq_start_status, dnsmasq_stop_status, scan_error = 0;
 	int dnsmasq_lock, dnsmasq_lock_errno;
-	int restart_status = 0, operation_status, lock_release_status;
+	int restart_status = 0, restart_errno = 0, operation_status, lock_release_status;
 	int httpd_stop_status = 0, lltd_stop_status = 0;
 	int lltd_config_status, lltd_configured_enabled = 0;
 	int lltd_restart_enabled = 0;
@@ -400,9 +400,13 @@ full_restart_ipv6(int ipv6_type_old)
 							operation_status);
 
 	operation_status = stop_dhcp6c();
-	if (operation_status != 0)
+	if (operation_status != 0) {
+		if (restart_status == 0)
+			restart_errno = rc_service_start_status_with_errno(
+				0, operation_status, errno);
 		logmessage(LOGNAME, "IPv6 restart could not stop DHCPv6 client (status=%d)",
 			   operation_status);
+	}
 	restart_status = rc_first_service_start_status(restart_status,
 							operation_status);
 
@@ -611,6 +615,8 @@ full_restart_ipv6(int ipv6_type_old)
 									operation_status);
 		}
 	}
+	if (restart_errno != 0)
+		rc_service_lifecycle_restore_errno(restart_errno);
 	return restart_status;
 }
 
