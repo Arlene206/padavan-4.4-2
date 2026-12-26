@@ -1,3 +1,11 @@
+## 2026-12-25 — Handoff: LAN DHCP callback and DHCPv6 checked-lifetime fixes
+
+- Carried forward source fix `bd829872c630ca4d2313f872586237c04c504a6f`: RA-only DHCPv6 preparation uses the checked DHCPv6 information-refresh lifetime and fails closed on invalid/missing config instead of falling back to an unchecked static-address read.
+- Carried forward source fix `79122d9989b383acd3d81ff472e46ac7ed3e9d5e`: a failure to replay ancillary LAN classless routes after the DHCP lease has committed must not return a lease-rejection status to BusyBox, because the persisted/kernel lease state has already advanced.
+- Follow-up `5775d3d317451b53794abeffab6fc0b74225279c` adjusts the HTTPD workflow's embedded source/test assertion after the LAN DHCP regression suite expanded. Exact push results and XY-C1 states were re-fetched for this handoff and recorded in `SESSION_HANDOFF.md`; pending and failed checks are not called PASS.
+- Next distinct investigation is PID1 session/signal/child-wait lifecycle, guided by source and test contracts. Previously completed WAN DHCP, DNSMasq cross-process retry, WDS/APCLI/DBDC, and RC boot-result audits should not be repeated absent new evidence.
+- No local C test/build or physical router verification was performed.
+
 ## 2026-12-26 — Fail closed on unknown RA lifetime and preserve committed LAN DHCP lease
 
 - Product commit `bd829872c630ca4d2313f872586237c04c504a6f` fixes DNSMasq RA-only preferred-lifetime selection: a failed static/dynamic LAN IPv6 selector read can no longer silently publish the dynamic 600-second lifetime. The checked DHCPv6 IRT is obtained before staging, and policy tests pin error propagation plus 600/1800 values. Checker-only descendants `7760145e...`, `3133a2b...` and `7d1b5e...` aligned the exact source contracts.
