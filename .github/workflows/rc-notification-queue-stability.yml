@@ -496,7 +496,7 @@ jobs:
               compact_worker = "".join(worker.split())
               expected_argv = 'char*argv[]={"' + script_path + '","' + argument + '",NULL};'
               assert expected_argv in compact_worker, name
-              assert "returnrc_detached_exec_start(argv,NULL);" in compact_worker, name
+              assert "returnstart_detached_ss_worker(argv[0],argv);" in compact_worker, name
               assert "eval(" not in worker and "&" not in worker, name
               event = function_body(
                   handler, "else if (strcmp(entry->d_name, " + event_name + ") == 0)"
