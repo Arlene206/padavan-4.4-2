@@ -3324,6 +3324,13 @@ lltd_start_impl = c_function_body(services_source, "start_lltd_enabled_unlocked(
 compact_lltd_start_impl = "".join(lltd_start_impl.split())
 lltd_launcher = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
 assert lltd_launcher in lltd_start_impl
+lltd_launch_call = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
+lltd_launch_at = lltd_start_impl.index(lltd_launch_call)
+lltd_errno_at = lltd_start_impl.index("start_errno = errno > 0 ? errno :", lltd_launch_at)
+lltd_log_at = lltd_start_impl.index('"LLTD daemon launch failed (status=%d, errno=%d)"', lltd_errno_at)
+lltd_rollback_at = lltd_start_impl.index('optional_daemon_rollback_failed_start("lld2d", start_status, start_errno)', lltd_log_at)
+assert lltd_launch_at < lltd_errno_at < lltd_log_at < lltd_rollback_at
+assert "start_status, start_errno);" in lltd_start_impl[lltd_log_at:lltd_rollback_at]
 assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_lltd_start_impl
 assert 'process_pidfile_read_identity(pidfile_path,"lld2d",&identity)' in compact_lltd_start_impl
 assert 'optional_daemon_presence("lld2d",&scan_error)' not in compact_lltd_start_impl
@@ -3453,6 +3460,13 @@ assert "if (already_running)" in rstats_start_impl
 assert "process_presence_start_postcondition(start_status, process_state)" in rstats_start_impl
 assert "process_presence_start_retryable_unknown(process_state,start_errno)" in compact_rstats_start_impl
 assert "cannot verify rstats readiness" in rstats_start_impl
+rstats_launch_call = 'start_status = eval("/sbin/rstats");'
+rstats_launch_at = rstats_start_impl.index(rstats_launch_call)
+rstats_errno_at = rstats_start_impl.index("start_errno = errno > 0 ? errno :", rstats_launch_at)
+rstats_log_at = rstats_start_impl.index('"rstats daemon launch failed (status=%d, errno=%d)"', rstats_errno_at)
+rstats_rollback_at = rstats_start_impl.index('optional_daemon_rollback_failed_start("rstats", start_status, start_errno)', rstats_log_at)
+assert rstats_launch_at < rstats_errno_at < rstats_log_at < rstats_rollback_at
+assert "start_status, start_errno);" in rstats_start_impl[rstats_log_at:rstats_rollback_at]
 
 
 rstats_main = c_function_body(rstats_source, "int rstats_main(int argc, char *argv[])")
@@ -3789,17 +3803,18 @@ assert "return 0;" in telnetd_start[telnet_disabled:telnet_start_gate]
 assert telnet_config_failure < telnet_disabled < telnet_start_gate
 assert 'nvram_match("telnetd", "1")' not in telnetd_start
 telnetd_start_compact = " ".join(telnetd_start.split())
-assert 'logmessage(LOGNAME, "telnetd start aborted: process inventory unavailable (status=%d)", start_status);' in telnetd_start_compact
+assert 'logmessage(LOGNAME, "telnetd start aborted: process inventory unavailable (status=%d, errno=%d)", start_status, failure_errno);' in telnetd_start_compact
 assert "errno = 0;" in telnetd_start
 assert 'start_status = eval("telnetd");' in telnetd_start
 assert telnetd_start.index("errno = 0;") < telnetd_start.index('start_status = eval("telnetd");')
 assert "rc_service_start_failure_errno(start_status, errno)" in telnetd_start
 assert 'telnetd_start_failure_recover(start_status, failure_errno, "launcher")' in telnetd_start
-assert 'logmessage(LOGNAME, "telnetd launcher failed (status=%d)", start_status);' in telnetd_start
+assert 'logmessage(LOGNAME, "telnetd launcher failed (status=%d, errno=%d)", start_status, failure_errno);' in telnetd_start
 launch_index = telnetd_start.index('start_status = eval("telnetd");')
 launch_error_capture = telnetd_start.index("failure_errno = rc_service_start_failure_errno(start_status, errno);", launch_index)
 launch_error_log = telnetd_start.index('logmessage(LOGNAME, "telnetd launcher failed', launch_index)
 assert launch_index < launch_error_capture < launch_error_log
+assert "start_status, failure_errno);" in telnetd_start[launch_error_log:]
 recovery_signature = "telnetd_start_failure_recover(int failure_status, int failure_errno, const char *phase)"
 assert recovery_signature in services_source
 telnetd_recovery = c_function_body(services_source, recovery_signature)
@@ -4014,11 +4029,21 @@ crond_failure_branch = crond_start[crond_failure:].split("\n\t}", 1)[0]
 crond_errno_capture = crond_failure_branch.index(
     "launch_errno = rc_service_start_failure_errno(launch_status, errno);"
 )
-crond_failure_log = crond_failure_branch.index('logmessage(LOGNAME, "crond launcher failed: %d", launch_status);')
+crond_failure_log = crond_failure_branch.index('logmessage(LOGNAME, "crond launcher failed (status=%d, errno=%d)", launch_status, launch_errno);')
 crond_failure_rollback = crond_failure_branch.index(
     'optional_daemon_rollback_failed_start("crond", -1, launch_errno)'
 )
 assert crond_errno_capture < crond_failure_log < crond_failure_rollback
+assert "launch_status, launch_errno);" in crond_failure_branch[crond_failure_log:]
+
+networkmap_start = c_function_body(services_source, "start_networkmap_unlocked(int first_call)")
+networkmap_launch_call = 'launch_status = eval("/usr/sbin/networkmap", (first_call) ? "-w" : "");'
+networkmap_launch_at = networkmap_start.index(networkmap_launch_call)
+networkmap_errno_at = networkmap_start.index("launch_errno = rc_service_start_failure_errno(launch_status, errno);", networkmap_launch_at)
+networkmap_log_at = networkmap_start.index('"networkmap launch failed (status=%d, errno=%d)"', networkmap_errno_at)
+networkmap_rollback_at = networkmap_start.index('optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno)', networkmap_log_at)
+assert networkmap_launch_at < networkmap_errno_at < networkmap_log_at < networkmap_rollback_at
+assert "launch_status, launch_errno);" in networkmap_start[networkmap_log_at:networkmap_rollback_at]
 
 infosvr_restart = c_function_body(services_source, "restart_infosvr_unlocked(void)")
 infosvr_restart_compact = "".join(infosvr_restart.split())

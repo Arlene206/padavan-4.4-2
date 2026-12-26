@@ -1,3 +1,9 @@
+## 2026-12-26 — Expose saved errno in optional-daemon launch diagnostics
+
+- Auditing errno-aware start/rollback paths found several launch failures that already captured errno before logging and passed it to rollback, but emitted only the status: crond, networkmap, telnetd, rstats and LLTD. Telnetd's process-inventory preflight abort also restored its error but omitted it from the message.
+- Updated these six diagnostics to include the captured errno without changing startup, retry, rollback or daemon-presence policy.
+- Extended the Process lifecycle source checker to assert capture-before-log, both logger arguments and rollback ordering for all affected launcher paths. The existing workflow watches both `services.c` and the checker.
+- Exact-SHA Actions are pending after push. No local cross-build, firmware image build or router runtime is claimed.
 ## 2026-12-26 — Capture syslogd launcher errno before logging
 
 - The syslogd failure branch called `logmessage()` before reading `errno`; logging can overwrite errno, so the subsequent rollback received an unrelated or zero cause. It now maps the launcher failure with `rc_service_start_failure_errno()`, restores that errno, logs status and saved errno, then performs rollback.

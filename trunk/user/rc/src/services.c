@@ -1054,7 +1054,7 @@ start_crond_enabled_unlocked(int timezone_prepared)
 	launch_status = _eval(crond_argv, NULL, 0, NULL);
 	if (launch_status != 0) {
 		launch_errno = rc_service_start_failure_errno(launch_status, errno);
-		logmessage(LOGNAME, "crond launcher failed: %d", launch_status);
+		logmessage(LOGNAME, "crond launcher failed (status=%d, errno=%d)", launch_status, launch_errno);
 		return optional_daemon_rollback_failed_start("crond", -1, launch_errno);
 	}
 
@@ -1287,7 +1287,7 @@ start_networkmap_unlocked(int first_call)
 	launch_status = eval("/usr/sbin/networkmap", (first_call) ? "-w" : "");
 	if (launch_status != 0) {
 		launch_errno = rc_service_start_failure_errno(launch_status, errno);
-		logmessage(LOGNAME, "networkmap launch failed (status=%d)", launch_status);
+		logmessage(LOGNAME, "networkmap launch failed (status=%d, errno=%d)", launch_status, launch_errno);
 		return optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno);
 	}
 
@@ -1600,8 +1600,8 @@ start_telnetd_unlocked(void)
 	if (start_status < 0) {
 		failure_errno = rc_service_start_failure_errno(start_status, errno);
 		errno = failure_errno;
-		logmessage(LOGNAME, "telnetd start aborted: process inventory unavailable (status=%d)",
-			   start_status);
+		logmessage(LOGNAME, "telnetd start aborted: process inventory unavailable (status=%d, errno=%d)",
+			   start_status, failure_errno);
 		errno = failure_errno;
 		return start_status;
 	}
@@ -1616,7 +1616,7 @@ start_telnetd_unlocked(void)
 	if (start_status != 0) {
 		failure_errno = rc_service_start_failure_errno(start_status, errno);
 		errno = failure_errno;
-		logmessage(LOGNAME, "telnetd launcher failed (status=%d)", start_status);
+		logmessage(LOGNAME, "telnetd launcher failed (status=%d, errno=%d)", start_status, failure_errno);
 		errno = failure_errno;
 		return telnetd_start_failure_recover(start_status, failure_errno, "launcher");
 	}
@@ -3782,7 +3782,7 @@ start_rstats_enabled_unlocked(void)
 		if (start_status != 0) {
 			start_errno = errno > 0 ? errno :
 				(start_status > 0 ? start_status : EIO);
-			logmessage(LOGNAME, "rstats daemon launch failed (status=%d)", start_status);
+			logmessage(LOGNAME, "rstats daemon launch failed (status=%d, errno=%d)", start_status, start_errno);
 			return optional_daemon_rollback_failed_start(
 				"rstats", start_status, start_errno);
 		}
@@ -4023,7 +4023,7 @@ start_lltd_enabled_unlocked(void)
 		if (start_status != 0) {
 			start_errno = errno > 0 ? errno :
 				(start_status > 0 ? start_status : EIO);
-			logmessage(LOGNAME, "LLTD daemon launch failed (status=%d)", start_status);
+			logmessage(LOGNAME, "LLTD daemon launch failed (status=%d, errno=%d)", start_status, start_errno);
 			return optional_daemon_rollback_failed_start(
 				"lld2d", start_status, start_errno);
 		}
