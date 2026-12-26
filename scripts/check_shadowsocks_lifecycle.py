@@ -128,7 +128,7 @@ clear_iptable_fn = shell_function(script, "clear_iptable")
 remove_input_rules = shell_function(script, "ss_remove_socks5_input_rules")
 require('if s5_port=$(nvram get socks5_port); then' in clear_iptable_fn and
         'case "$s5_port" in' in clear_iptable_fn and
-        'while [ "${s5_port#0}" != "$s5_port"; do' in clear_iptable_fn and
+        'while [ "${s5_port#0}" != "$s5_port" ]; do' in clear_iptable_fn and
         'ss_remove_socks5_input_rules iptables "$s5_port"' in clear_iptable_fn and
         'command -v ip6tables' in clear_iptable_fn and
         'return "$ss_close_status"' in clear_iptable_fn,
