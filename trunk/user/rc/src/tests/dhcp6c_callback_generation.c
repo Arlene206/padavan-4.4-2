@@ -479,6 +479,32 @@ callback_test_cleanup_session_files(const char *path)
 		assert(errno == ENOENT);
 }
 
+static ssize_t
+callback_test_read_failure_with_errno(int fd, void *buffer, size_t length)
+{
+	(void)fd;
+	(void)buffer;
+	(void)length;
+	errno = ENOSPC;
+	return -1;
+}
+
+static void
+test_session_lock_read_failure_errno_survives_unlock_cleanup(void)
+{
+	char path[] = "/tmp/dhcp6c-callback-read-failure-XXXXXX";
+	unsigned long generation;
+	int fd;
+
+	callback_test_create_state_file(path, "23\n");
+	errno = 0;
+	fd = dhcp6c_callback_session_lock_with(
+		path, &generation, 0, callback_test_read_failure_with_errno);
+	assert(fd == -1);
+	assert(errno == ENOSPC);
+	callback_test_cleanup_session_files(path);
+}
+
 static void
 test_callback_state_read_eintr_budget_exhaustion(void)
 {
@@ -988,6 +1014,7 @@ int main(void)
 	test_callback_does_not_create_missing_generation_file();
 	test_symlink_state_file_is_rejected();
 	test_symlink_session_lock_file_is_rejected();
+	test_session_lock_read_failure_errno_survives_unlock_cleanup();
 	test_callback_state_read_eintr_budget_exhaustion();
 	test_callback_state_read_progress_resets_eintr_budget();
 	test_callback_state_write_eintr_budget_exhaustion();

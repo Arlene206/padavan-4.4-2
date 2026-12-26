@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve DHCPv6 session-read failure across unlock cleanup
+
+- dhcp6c_callback_session_lock_with() previously released F_UNLCK before saving the errno from a failed session-state read. A failing unlock syscall could therefore replace the primary read failure. The helper now snapshots the read error first, clears errno before the best-effort unlock, and restores the saved error before the common close path.
+- Added a regression for a failed injected read after lock acquisition and a checker assertion enforcing primary-error capture before unlock cleanup.
+- No local C/Python execution, firmware build, TRX validation or physical-router test was performed; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Normalize DHCPv6 retained owner-lock success errno
 
 - dhcp6c_callback_session_owner_lock_with() could return a retained descriptor or a newly acquired descriptor while leaving the caller/injected lock callback's errno intact. Both successful paths now return with errno=0; poisoned/unowned and validation failures retain their existing explicit errors.

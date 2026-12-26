@@ -429,10 +429,13 @@ dhcp6c_callback_session_lock_with(const char *path, unsigned long *generation,
 	return fd;
 
 failed_locked:
+	saved_errno = errno > 0 ? errno : EIO;
 	file_lock.l_type = F_UNLCK;
+	errno = 0;
 	(void)fcntl(fd, F_SETLK, &file_lock);
+	errno = saved_errno;
 failed:
-	saved_errno = errno ? errno : EIO;
+	saved_errno = errno > 0 ? errno : EIO;
 	(void)close(fd);
 	errno = saved_errno;
 	return -1;

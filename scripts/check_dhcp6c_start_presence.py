@@ -393,4 +393,17 @@ assert retained_success < lock_call < lock_success
 assert "errno=ERANGE;" in TEST
 assert "assert(errno==0);" in "".join(TEST.split())
 
+# When a locked session read fails, preserve that primary read error before
+# attempting the best-effort F_UNLCK; cleanup must not replace its errno.
+lock_start = POLICY.index("dhcp6c_callback_session_lock_with(")
+lock_end = POLICY.index("\nstatic int\ndhcp6c_callback_session_lock(", lock_start)
+lock_body = "".join(POLICY[lock_start:lock_end].split())
+failed_locked = lock_body.index("failed_locked:")
+primary_capture = lock_body.index("saved_errno=errno>0?errno:EIO;", failed_locked)
+unlock_attempt = lock_body.index("file_lock.l_type=F_UNLCK;errno=0;(void)fcntl(fd,F_SETLK,&file_lock);", primary_capture)
+primary_restore = lock_body.index("errno=saved_errno;failed:", unlock_attempt)
+assert failed_locked < primary_capture < unlock_attempt < primary_restore
+assert "test_session_lock_read_failure_errno_survives_unlock_cleanup" in TEST
+assert "test_session_lock_read_failure_errno_survives_unlock_cleanup();" in TEST
+
 print("DHCPv6 start readiness and rollback contract: PASS")
