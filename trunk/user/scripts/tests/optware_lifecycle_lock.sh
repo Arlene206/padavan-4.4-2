@@ -26,6 +26,53 @@ lock_file="$tmpdir/optware-lifecycle.lock"
 }
 . "$helper"
 
+# A complete mount inventory must distinguish /opt mounted/absent from
+# unreadable, empty, malformed, or duplicate entries.
+mounts_file="$tmpdir/mounts"
+printf '%s\\n' "rootfs / rootfs rw 0 0" "/dev/sda1 /opt ext4 rw,relatime 0 0" > "$mounts_file"
+[ "$(optware_lifecycle_mount_state /opt "$mounts_file")" = mounted ] || {
+	echo "Optware mount-state helper missed a mounted /opt entry" >&2
+	exit 1
+}
+printf '%s\\n' "rootfs / rootfs rw 0 0" > "$mounts_file"
+[ "$(optware_lifecycle_mount_state /opt "$mounts_file")" = absent ] || {
+	echo "Optware mount-state helper did not report a complete absent inventory" >&2
+	exit 1
+}
+for invalid_mounts in empty malformed duplicate; do
+	case "$invalid_mounts" in
+	empty)
+		: > "$mounts_file"
+		;;
+		malformed)
+			printf '%s\\n' "malformed /opt" > "$mounts_file"
+			;;
+		duplicate)
+			printf '%s\\n' "rootfs / rootfs rw 0 0" "/dev/sda1 /opt ext4 rw 0 0" "/dev/sda2 /opt ext4 rw 0 0" > "$mounts_file"
+			;;
+	esac
+	if optware_lifecycle_mount_state /opt "$mounts_file" >/dev/null; then
+		echo "Optware mount-state helper accepted $invalid_mounts inventory" >&2
+		exit 1
+	else
+		mount_state_status=$?
+		[ "$mount_state_status" -eq 2 ] || {
+			echo "Optware $invalid_mounts mount inventory returned unexpected status $mount_state_status" >&2
+			exit 1
+		}
+	fi
+done
+if optware_lifecycle_mount_state /opt "$tmpdir/missing-mounts" >/dev/null; then
+	echo "Optware mount-state helper treated an unreadable inventory as absent" >&2
+	exit 1
+else
+	mount_state_status=$?
+	[ "$mount_state_status" -eq 2 ] || {
+		echo "Optware unreadable mount inventory returned unexpected status $mount_state_status" >&2
+		exit 1
+	}
+fi
+
 # Lock paths are pre-provisioned. Reject redirection, aliases, weak modes,
 # missing files and writable non-sticky parent directories before opening.
 target="$tmpdir/lock-target"

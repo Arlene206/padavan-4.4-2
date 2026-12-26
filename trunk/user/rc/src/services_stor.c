@@ -408,7 +408,7 @@ static void storage_optware_revoke_retry(void)
   * grant would leave Optware stopped until an unrelated hotplug event.
   */
  if(storage_optware_revoke_complete ||
-    !storage_optware_revoke_retry_allowed(auth_status,storage_optware_revoke_attempts)) {
+    !storage_optware_revoke_retry_allowed(storage_optware_revoke_pending,storage_optware_revoke_attempts)) {
   if(storage_optware_revoke_authorization_poll_required(
        storage_optware_revoke_pending,storage_optware_revoke_restart_pending,
        auth_status))

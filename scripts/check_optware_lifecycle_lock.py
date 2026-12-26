@@ -1037,9 +1037,9 @@ require("storage_optware_start_result_read()" in revoke_retry and
         "storage_optware_revoke_timed_out(" in revoke_retry and
         "services_protected_listener_start_status(" in revoke_retry,
         "runtime revoke must serialize startup, enforce a deadline and recheck authorization")
-require("storage_optware_revoke_retry_allowed(" in revoke_retry and
-        "storage_optware_revoke_start_allowed(" in revoke_retry,
-        "removable Optware revoke retries must use the bounded authorization and attempt policy")
+require("storage_optware_revoke_retry_allowed(storage_optware_revoke_pending,storage_optware_revoke_attempts)" in "".join(revoke_retry.split()) and
+        "storage_optware_revoke_start_allowed(storage_optware_revoke_pending," in revoke_retry,
+        "removable Optware stop retries must use pending revocation state, including after reauthorization")
 
 require("storage_optware_revoke_authorization_poll_required(" in revoke_retry and
         "storage_optware_revoke_complete ||" in revoke_retry and
@@ -1056,12 +1056,14 @@ require("optware_lifecycle_lock_try_acquire" in revoke_caller and
         "optware_lifecycle_stop_services /opt/etc/init.d" in revoke_caller and
         "/proc/mounts" in revoke_caller,
         "revoke script must hold the shared lifecycle lock and use reverse-order stop hooks")
-require("optware_mount_state=$(awk" in revoke_caller and
-        'print (found ? "mounted" : "absent")' in revoke_caller and
-        'mounted)' in revoke_caller and 'absent)' in revoke_caller and
-        "cannot read /proc/mounts" in revoke_caller and
-        'if ! awk \'$2 == "/opt" { found = 1 }' not in revoke_caller,
-        "Optware revoke must distinguish an absent /opt mount from an unreadable mount inventory")
+require('optware_lifecycle_mount_state "/opt" "/proc/mounts"' in revoke_caller and
+        "cannot read a complete /proc/mounts inventory" in revoke_caller and
+        "optware_lifecycle_mount_state()" in helper and
+        "read_status < 0" in helper and "close_status != 0" in helper and
+        "records == 0 || invalid || found > 1" in helper and
+        "optware_lifecycle_mount_state /opt \"$mounts_file\"" in lock_test and
+        "mount_state_status -eq 2" in lock_test,
+        "Optware revoke must use a tested tri-state mount inventory and fail closed on UNKNOWN")
 
 for forbidden in ("umount ","ubidetach","swapoff","optware_lifecycle_umount_opt"):
     require(forbidden not in revoke_caller,

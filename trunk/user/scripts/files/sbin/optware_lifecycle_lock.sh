@@ -196,6 +196,49 @@ optware_lifecycle_lock_leave_daemon_service()
 	return 0
 }
 
+
+# Print mounted/absent for one complete mount inventory. Return 2 when the
+# procfs file is unreadable, empty, malformed, or ambiguous; callers must not
+# interpret UNKNOWN as an absent mount.
+optware_lifecycle_mount_state()
+{
+	[ "$#" -eq 2 ] || return 2
+	[ -n "$1" ] && [ -n "$2" ] || return 2
+
+	_mount_state_result=$(awk -v wanted_mountpoint="$1" -v procfile="$2" '
+	BEGIN {
+		while ((read_status = (getline line < procfile)) > 0) {
+			records++
+			$0 = line
+			if (NF != 6 || $2 == "") {
+				invalid = 1
+				next
+			}
+			if ($2 == wanted_mountpoint)
+				found++
+		}
+		if (read_status < 0)
+			invalid = 1
+		close_status = close(procfile)
+		if (close_status != 0 || records == 0 || invalid || found > 1)
+			print "unknown"
+		else if (found == 1)
+			print "mounted"
+		else
+			print "absent"
+	}' 9>&- 2>/dev/null) || return 2
+
+	case $_mount_state_result in
+	mounted|absent)
+		printf '%s\\n' "$_mount_state_result"
+		return 0
+		;;
+	*)
+		return 2
+		;;
+	esac
+}
+
 optware_lifecycle_mount_matches()
 {
 	[ "$#" -eq 3 ] || return 2

@@ -6,8 +6,8 @@ if ! optware_lifecycle_lock_try_acquire; then
  logger -t "$self_name" "Optware lifecycle busy; defer runtime revoke"
  exit 1
 fi
-if ! optware_mount_state=$(awk '$2 == "/opt" { found = 1 } END { print (found ? "mounted" : "absent") }' /proc/mounts 2>/dev/null); then
- logger -t "$self_name" "cannot read /proc/mounts; refusing to skip Optware revoke"
+if ! optware_mount_state=$(optware_lifecycle_mount_state "/opt" "/proc/mounts"); then
+ logger -t "$self_name" "cannot read a complete /proc/mounts inventory; refusing to skip Optware revoke"
  optware_lifecycle_lock_release
  exit 1
 fi
