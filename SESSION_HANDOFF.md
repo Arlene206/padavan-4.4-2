@@ -5,38 +5,38 @@ Continue on live `main` as the same autonomous developer. Recover repository sta
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized development target: `main`.
-- Parent main SHA for the OpenVPN TAP bridge error-propagation fix: `4e9400d72e5690662fb77bf0ee88dfcc417a08d8`. Fetch live main before any subsequent write.
+- Live main SHA: `fab29067e6d123b69e7057e1817d895d9e60eac0`. Fetch live main before any subsequent write.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, recreate, delete, rename or develop from it.
 - Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash compatibility.
 - No physical-router L4 validation is claimed.
 
 ## Active task
 
-OpenVPN TAP startup and teardown previously ignored the return value from `br_add_del_if()`. A failed bridge attach therefore allowed OpenVPN startup to report success while the TAP port was disconnected; a failed detach was likewise ignored before attempting `--rmtun`. The helper is idempotent for already-satisfied add/delete requests, so check and propagate both operation results without breaking repeated calls.
+A focused RC logger startup audit found that `start_syslogd_unlocked()` ignored `setenv_tz()`'s return value. Remote syslog NVRAM errors were already retained, but timezone setup errors were silently discarded even though PID 1 propagates logger startup status. The production fix captures the timezone result, merges it after the earlier remote-destination error, still attempts local syslog startup, and reports the configuration failure only after the daemon's RUNNING postcondition is confirmed.
 
-The production fix stores the attach/detach status and returns immediately on failure. TAP device removal is not attempted unless the bridge detach succeeds. The new source-contract checker verifies the ordering and the idempotent helper contract; the OpenVPN PID-file-authority workflow runs it on every relevant push/PR.
+The source-contract checker initially retained two obsolete assertions requiring the old `return remote_config_status;` path; commit `4e9400d72e5690662fb77bf0ee88dfcc417a08d8` aligned them with the new aggregate status.
+
+A follow-up review found a second edge case: the legacy timezone helper can return `-1`, and publishing that as `errno` is invalid. Commit `fab29067e6d123b69e7057e1817d895d9e60eac0` normalizes negative configuration results to positive `EIO`, preserves positive errno-style failures and first-error order, and extends the logger policy regression for negative timezone and remote statuses.
 
 ## Verification boundary
 
-- Previous exact-SHA build checkpoint: `80c328daf45499f257dc8e5f0dcad681e83920db`.
-- XY-C1 Firmware Validation run `51940154829` on that exact SHA: SUCCESS. `Build XY-C1`, `Verify TRX output`, and artifact upload all completed successfully.
-- Artifact: ID `17908603560`, name `XY-C1-firmware-80c328daf45499f257dc8e5f0dcad681e83920db`, 13,039,698 bytes, unexpired at observation. This establishes exact-SHA firmware build/TRX/artifact (L3) evidence only; hardware L4 remains NOT VERIFIED.
-- AI handoff documentation contract on the same SHA: run `51940154752` SUCCESS. Other push workflows observed on that SHA (HTTPD, 802.1x and MiniUPnP regression suite) also completed SUCCESS.
-- Concurrent independent commits `02eaed6dca187bf120e79d861e40718a8efb8d1f` and `4e9400d72e5690662fb77bf0ee88dfcc417a08d8` propagated syslog timezone configuration failures and aligned the source checker; they did not touch OpenVPN TAP or bridge helpers. Their latest observed Actions were partly IN_PROGRESS.
-- Exact-head OpenVPN PID-file authority run `51941971507` on `77d89723da1093be28bacec0ed30633e88a20be8`: SUCCESS, including the new TAP attach/detach source contract. Workflow file size guard run `51941971424`: SUCCESS.
-- Exact-head XY-C1 run `51941971423` remains IN_PROGRESS; its production build/TRX/artifact result is pending. The prior L3 artifact above belongs only to SHA `80c328daf45499f257dc8e5f0dcad681e83920db`.
-- Exact-head AI handoff docs run `51941971457` failed because this handoff omitted the required end-of-session rule heading and sentence. This correction adds the validator-required mandatory checkpoint section. Recheck its descendant run before considering documentation CI green.
-- No local checkout or target toolchain is available; no local firmware build/test is claimed.
+- Production status propagation: `02eaed6dca187bf120e79d861e40718a8efb8d1f` (parent `80c328daf45499f257dc8e5f0dcad681e83920db`).
+- Source-checker correction: `4e9400d72e5690662fb77bf0ee88dfcc417a08d8`.
+- Negative-status normalization and regression: current SHA `fab29067e6d123b69e7057e1817d895d9e60eac0`.
+- Exact Actions: Logger daemon lifecycle `51941635896` PASS on `02eaed6`; Process lifecycle inventory `51941635686` PASS on `02eaed6`; Process fail-closed `51941635893` was CANCELLED after the next push, not failed. Process fail-closed `51941821087` and service ESRCH `51941821008` PASS on `4e9400d`. AI handoff documentation `51942192367` PASS on `6e4baeb`.
+- Exact current SHA `fab29067e6d123b69e7057e1817d895d9e60eac0`: logger policy/source regression `51942410429` PASS, including C compilation/execution and source contract; Process inventory `51942410473` PASS; Process fail-closed `51942410417` IN_PROGRESS; XY-C1 Firmware Validation `51942410408` IN_PROGRESS; WAN DHCP callback state stability `51942410422` IN_PROGRESS.
+- Earlier XY-C1 run `51941635594` on production SHA `02eaed6` was still IN_PROGRESS at last check: Build step 56 in progress; TRX verification and artifact upload pending. No L3 claim for either SHA until its own Build, TRX and artifact steps succeed.
+- No local checkout or target toolchain is available; no local test/build or physical-router L4 result is claimed.
 
 ## Current implementation checkpoint
 
-Removable Optware and MTD/RWFS runtime revocation use deferred workers rather than executing user-owned hooks synchronously in PID 1. Result reads and waits use bounded EINTR retry, worker/group ownership is retained on UNKNOWN state, and teardown fails closed before signalling or clearing worker identity. The MTD/RWFS policy namespace collision, retry worker duplicate return type, stale integration checker and firmware-build detector gap were corrected in prior atomic commits.
+The logger status helper now normalizes negative results before the caller assigns `errno`; the exact-current-SHA Logger Actions have passed. The remaining exact-SHA Process fail-closed and XY-C1 workflows must be inspected, including logs for any failed step.
 
-The MTD/RWFS result and process-group retirement audit, PID 1 service-start result propagation audit, wireless/radio/guest-bridge audit, DHCP/route audit and several service-lifecycle scans were completed without confirming another production defect. Do not repeat broad scans without new evidence.
+The broader PID 1 boot/service startup status path has already been traced through `init_router()`, `start_services_once()`, cleanup and notification aggregation. The `setsid()` EPERM identity exception and PID-file ENOENT/UNKNOWN boundary have focused regressions. The `stop_services()` and `stop_services_lan_wan()` shutdown callers were audited and no additional gap was confirmed. Do not repeat these completed audits without new evidence.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the AI handoff documentation run triggered by this correction; confirm it passes on its exact SHA. Recheck XY-C1 run `51941971423` and confirm Build, TRX verification and artifact upload finish on the production source SHA. OpenVPN PID-file authority and workflow-size guard already passed on `77d89723da1093be28bacec0ed30633e88a20be8`. If XY-C1 remains pending, continue an independent, caller-backed service/network lifecycle task. No physical-router L4 claim.
+Fetch the exact run metadata/jobs for `51942410417`, `51942410408` and `51942410422` on `fab29067e6d123b69e7057e1817d895d9e60eac0`. Confirm the Process fail-closed logger policy test and source contracts complete; inspect XY-C1 Build, TRX verification and artifact upload. Diagnose any failure from its exact job logs. If a relevant run remains PENDING, continue an independent caller-backed task rather than waiting. No L3/L4 claim until its stated evidence exists.
 
 ## Mandatory handoff checkpoint
 

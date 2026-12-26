@@ -1,9 +1,8 @@
-## 2026-12-26 — Fence firmware-eject rollback snapshot against hotplug races
+## 2026-12-26 — Propagate RC syslog timezone setup status
 
-- `flash_firmware()` previously snapshotted storage before acquiring the operation lock shared with mdev and safe eject, allowing a stale rollback inventory.
-- `safe_remove_all_stor_devices_with_snapshot()` captures the checked inventory under that lock, retains it through unmount/fallback/postcondition checks, and transfers ownership only after verified physical eject. Existing checked-status and legacy APIs remain compatible.
-- Base main `d05f1806bfbff8b6fa184c185567da91c42c4f38`; source/checker/docs commit: THIS COMMIT. L1 ordering review PASS; exact-head L2/Actions and target build pending. Earlier XY-C1 Build/TRX/artifact PASS applies only to `b67a0f6`; current source has no L3/L4 claim.
-- Next P1: continue RC/PID 1 startup-result propagation through boot/service callers, cleanup and retry paths. The `stop_services()` / `stop_services_lan_wan()` firmware/shutdown caller review is complete without another confirmed gap.
+- `start_syslogd_unlocked()` now reports `setenv_tz()` failures while still attempting local syslog; negative legacy results normalize to positive `EIO`. Source, logger policy regression and stale-checker correction are committed: `02eaed6`, `4e9400d`, current `fab29067e6d123b69e7057e1817d895d9e60eac0`.
+- Exact current-head Logger #51942410429 and Process inventory #51942410473 PASS; Process fail-closed #51942410417 and XY-C1 #51942410408 remain IN_PROGRESS. Prior XY #51941635594 on `02eaed6` was also IN_PROGRESS (Build/TRX/artifact not yet verified); no new L3 claim.
+- Next: inspect exact current-head Process and XY results/logs, then continue a distinct caller-backed P1 task. Previously completed PID 1/stop-services caller audits are not to be repeated without new evidence.
 
 ---
 

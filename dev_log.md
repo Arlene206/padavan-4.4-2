@@ -1,3 +1,14 @@
+## 2026-12-26 — Propagate and normalize RC syslog timezone startup status
+
+- Production change `02eaed6dca187bf120e79d861e40718a8efb8d1f`: `start_syslogd_unlocked()` now captures `setenv_tz()`, preserves the first remote-destination/timezone configuration error, still launches local syslog, and returns the configuration status after its RUNNING postcondition. Added a policy regression and source contract.
+- Commit `4e9400d72e5690662fb77bf0ee88dfcc417a08d8` removed two stale source-check assertions that still expected the pre-fix return path.
+- Follow-up `fab29067e6d123b69e7057e1817d895d9e60eac0` fixed a second edge case: negative legacy `setenv_tz()` / configuration status must not be assigned directly to `errno`. Negative results now normalize to positive `EIO`; positive errno-style first failures are preserved. Regression covers negative timezone and negative remote status.
+- Exact Actions: Logger daemon lifecycle `51941635896` PASS and Process inventory `51941635686` PASS on `02eaed6`; descendant Process fail-closed `51941821087` and service ESRCH `51941821008` PASS on `4e9400d`; handoff docs `51942192367` PASS on `6e4baeb`. On current SHA `fab29067e6d123b69e7057e1817d895d9e60eac0`, Logger regression `51942410429` PASS (policy C regression and source contract), Process inventory `51942410473` PASS; Process fail-closed `51942410417`, XY-C1 `51942410408` and WAN DHCP callback `51942410422` remain IN_PROGRESS at checkpoint.
+- XY-C1 `51941635594` on `02eaed6` was still IN_PROGRESS at last observation (Build step 56 active; TRX/artifact pending). No L3 result is claimed for either source SHA. The cancelled Process fail-closed run `51941635893` was superseded by a later push, not a test failure.
+- No local checkout/MIPS toolchain or physical router was available; no local build/test or L4 validation is claimed.
+
+---
+
 ## 2026-12-26 19:35 CST (UTC+8) — Propagate OpenVPN TAP bridge membership failures
 
 - Parent main SHA: `4e9400d72e5690662fb77bf0ee88dfcc417a08d8`. The OpenVPN TAP helpers ignored the integer result of `br_add_del_if()`: startup could continue to ifconfig/OpenVPN after a failed bridge attach, and stop could attempt `--rmtun` after a failed bridge detach.
