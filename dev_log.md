@@ -1,3 +1,8 @@
+## 2026-12-26 — Normalize embedded detached-start aggregation assertion
+
+- Exact notification queue run `#51994389479` on `393816e` passed all sanitizer-backed notification and queue-policy C tests, then failed one source assertion at embedded Python line 356. The production C call spans multiple lines, but the workflow assertion searched the raw source for a single-line spelling.
+- Changed the assertion to check the whitespace-free `boot_script_launcher_compact`, matching the canonical detached-start checker and retaining the same launch/cleanup first-error contract. The other ordering, errno fallback, and restoration assertions passed.
+
 ## 2026-12-26 — Synchronize notification-queue workflow with detached-start cleanup propagation
 
 - Exact notification queue run `#51993434152` failed its embedded PID-1 source contract with `ValueError: substring not found` at Python line 332. That independent workflow still searched for the old `saved_errno=errno>0?errno:launch_status` and `returnlaunch_status` strings after `start_detached_script()` began preserving cleanup failures.

@@ -484,7 +484,7 @@ jobs:
           assert boot_script_launcher_compact.count("errno=saved_errno;") == 2
           assert errno_fallback < errno_restore_first < errno_restore_second < returned_status
           assert "int result_status;" in boot_script_launcher
-          assert "rc_first_service_start_status(launch_status, cleanup_status)" in boot_script_launcher
+          assert "rc_first_service_start_status(launch_status,cleanup_status)" in boot_script_launcher_compact
           assert "int cleanup_status = 0;" in boot_script_launcher
           assert "(char *)script_argument" in boot_script_launcher
           assert "vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(" in boot
