@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve VPN startup errno across lease diagnostics and timeout logs
+
+- Audited the complete `start_vpn_server_locked()` error paths after the boot caller began capturing VPN startup errno. Found two lease-inventory failure branches that logged the current errno then returned `-1` without restoring it, plus the PPTP readiness timeout path that set `ETIMEDOUT` before its log call.
+- Both lease-clear branches now snapshot a positive errno (or `EIO` fallback), log the snapshot, restore errno and fail. The timeout path logs first and then sets `ETIMEDOUT` immediately before returning. Added VPN lifecycle source assertions covering both lease branches and timeout ordering.
+- Parent `26bb9863`; validate the new VPN lifecycle exact-SHA run. This is a source-level failure-propagation correction, not hardware validation.
+
 ## 2026-12-26 — Preserve infosvr boot errno and repair LLTD source contract
 
 - `start_infosvr()` can return legacy `-1` when its serialized optional-daemon startup cannot establish a trustworthy process inventory; its lifecycle wrapper preserves the originating errno, but PID 1 previously discarded it through `rc_first_service_start_status()`. The LAN-readiness-gated caller now clears/captures errno immediately and aggregates with `rc_service_start_status_with_errno()`.

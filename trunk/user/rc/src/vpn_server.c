@@ -1026,8 +1026,8 @@ vpn_server_pptpd_wait_for_start(void)
 		}
 	}
 
-	errno = ETIMEDOUT;
 	logmessage(VPNS_LOG_NAME, "pptpd did not remain running after launch");
+	errno = ETIMEDOUT;
 	return -1;
 }
 
@@ -1105,7 +1105,9 @@ start_vpn_server_locked(void)
 		if (openvpn_preflight_status < 0)
 			return -1;
 		if (clear_vpns_lease_file() != 0) {
-			logmessage(VPNS_LOG_NAME, "cannot clear VPN lease inventory safely (errno=%d)", errno);
+			saved_errno = errno > 0 ? errno : EIO;
+			logmessage(VPNS_LOG_NAME, "cannot clear VPN lease inventory safely (errno=%d)", saved_errno);
+			errno = saved_errno;
 			return -1;
 		}
 		return start_openvpn_server();
@@ -1155,7 +1157,9 @@ start_vpn_server_locked(void)
 	}
 
 	if (clear_vpns_lease_file() != 0) {
-		logmessage(VPNS_LOG_NAME, "cannot clear VPN lease inventory safely (errno=%d)", errno);
+		saved_errno = errno > 0 ? errno : EIO;
+		logmessage(VPNS_LOG_NAME, "cannot clear VPN lease inventory safely (errno=%d)", saved_errno);
+		errno = saved_errno;
 		return -1;
 	}
 

@@ -774,6 +774,22 @@ ordered(start_gate,[
 require('nvram_invmatch("vpns_enable", "1")' not in start_gate and
         'nvram_get_int("vpns_type")' not in start_gate,
         "VPN startup must not collapse missing/failed NVRAM reads into implicit defaults")
+
+start_gate_compact = "".join(start_gate.split())
+lease_clear_failure = (
+    "if(clear_vpns_lease_file()!=0){"
+    "saved_errno=errno>0?errno:EIO;"
+    'logmessage(VPNS_LOG_NAME,"cannot clear VPN lease inventory safely (errno=%d)",saved_errno);'
+    "errno=saved_errno;return-1;}"
+)
+require(start_gate_compact.count(lease_clear_failure) == 2,
+        "VPN startup lease clear failures must preserve errno after diagnostics")
+pptpd_start_wait = body(vpn, "vpn_server_pptpd_wait_for_start(void)")
+ordered(pptpd_start_wait, [
+    'logmessage(VPNS_LOG_NAME, "pptpd did not remain running after launch");',
+    "errno = ETIMEDOUT;",
+    "return -1;"
+], "PPTP startup timeout must preserve ETIMEDOUT after diagnostics")
 require('nvram_get_checked("vpns_enable", &value)' in enabled_reader and
         "vpn_server_config_enable_status" in enabled_reader,
         "VPN startup must use the checked enable-state reader")
