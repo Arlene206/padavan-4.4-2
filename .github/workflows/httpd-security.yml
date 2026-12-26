@@ -3682,7 +3682,8 @@ jobs:
           first_umount = cleanup.index("umount(mount_entry->mountpoint)")
           assert inventory_gate < mount_gate < first_swapoff < swapoff_gate < first_umount
           for function_name in ("mdev_sd_main", "mdev_mmc_main"):
-              start = hotplug.index(function_name + "(")
+              signature = function_name + "(int argc, char **argv)"
+              start = hotplug.index(signature)
               end = hotplug.index("\n}", start) + 2
               body = hotplug[start:end]
               assert "report_device_swapoff(device_name)" in body
