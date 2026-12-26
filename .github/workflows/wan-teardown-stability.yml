@@ -267,7 +267,9 @@ jobs:
           remove_bridge = bridge_cleanup.index("ret = br_add_del_bridge(", failed_detach)
           assert detach_pos < failed_detach < skip_remove < remove_bridge
 
-          full_restart = function_body(source, "full_restart_wan_with_start_status(int *wan_start_status_out)")
+          full_restart = function_body(source, "full_restart_wan_with_start_status(int *remote_service_status_out)")
+          assert "if (remote_service_status_out)" in full_restart
+          assert "*remote_service_status_out = wan_remote_service_status;" in full_restart
           wan_bridge_call = full_restart.index("status = disassembly_bridges_wan();")
           wan_bridge_gate = full_restart.index("if (status != 0)", wan_bridge_call)
           wan_bridge_log = full_restart.index("WAN bridge teardown failed (status=%d)", wan_bridge_gate)

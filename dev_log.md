@@ -1,3 +1,9 @@
+## 2026-12-26 — Finish remaining WAN restart contract alignment
+
+- The follow-up source-contract scan found two additional dormant checks that still named the old `wan_start_status_out` parameter: `scripts/check_router_mode_update.py` and the embedded contract in `.github/workflows/wan-teardown-stability.yml`. They were not among the four failures on `4819810`, but would fail when those checks next ran against the updated WAN restart signature.
+- Updated both to parse `remote_service_status_out` and assert that the restart publishes `wan_remote_service_status`. This is test-only synchronization; production code is unchanged.
+- The four stale contracts observed on `4819810` were corrected in descendant `32ad8d8`; its Actions were still pending at the last poll. Re-check exact-head status before reporting validation.
+
 ## 2026-12-26 — Finish downstream WAN remote-readiness checker migration
 
 - Exact Actions on `4819810` exposed four remaining source contracts still bound to the old full-WAN-restart output parameter. WAN route run `#51991360726` failed in `check_wan_dns_read_status.py`; modem selection run `#51991360733` failed in `check_usb_modem_dev_wan_status.py`; XY-C1 firmware run `#51991360600` failed in `check_wan_firewall_status.py`; and HTTPD security run `#51991360628` failed in its embedded source contract in `.github/workflows/httpd-security.yml`.
