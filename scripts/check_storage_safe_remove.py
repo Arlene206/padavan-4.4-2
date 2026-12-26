@@ -3937,6 +3937,7 @@ require(storage_snapshot_read < eject_start and
         "int storage_eject_complete = 0;" in flash_update,
         "firmware preparation must capture storage state and initialize the eject-completion result")
 eject_failure_end = flash_update.index("#endif", eject_start)
+post_eject_abort = flash_update[eject_failure_end + len("#endif"):]
 eject_failure = flash_update[eject_start:eject_failure_end]
 complete_eject_branch = body(eject_failure, "if (storage_eject_complete)")
 incomplete_eject_branch = eject_failure[eject_failure.index("else", eject_failure.index("if (storage_eject_complete)")):]
