@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve IPTV proxy launcher errno across nested boot aggregation
+
+- `start_udpxy_locked()` and `start_xupnpd_locked()` return a failed `eval()`/daemon readiness result unchanged after rollback while restoring the launch errno. The old combined `start_iptv_proxies()` wrapper raw-merged UDPXY and XUPnPD; if the first failed and the second succeeded/failed, the first negative status could survive while its errno did not. The PID 1 caller also raw-merged the combined result.
+- Both child starts now clear/capture errno and aggregate through `rc_service_start_status_with_errno()`, preserving the first error while still trying the second independent service. PID 1 captures the combined wrapper result and uses the same errno-aware aggregate.
+- Fixed `net_iptv_proxy_lifecycle_lock_finish()` to restore the captured lock-release errno after logging before returning `-1`; otherwise diagnostics could replace the release cause. Extended the existing IPTV source checker and GNU89 service-start policy test for nested aggregation and first-error preservation.
+- Parent main: `f704de5c640aab8e2e07eed87ad5941bf98f6b56`. Exact-SHA Process lifecycle/IPTV source-contract and XY-C1/GPIO/MiniUPnP/WireGuard/VPN Actions must be checked after push. No local test, firmware build or physical-router result is claimed.
+
 ## 2026-12-26 — Preserve GPIO button startup errno through PID 1 boot aggregation
 
 - A failed `eval("/sbin/gpio_btn")` enters the detached-daemon rollback helper, which intentionally returns the original negative launch status while restoring the saved startup errno. `start_gpio_btn()` then logged and returned that negative value; diagnostics could also overwrite errno. PID 1 previously merged the raw result and discarded the cause.

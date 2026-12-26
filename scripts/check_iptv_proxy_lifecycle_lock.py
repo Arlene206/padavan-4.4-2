@@ -119,7 +119,41 @@ assert proxy_set_compact.index("iptv_proxy_bridge_preflight_status()") < proxy_s
 assert "if(readiness_status!=0)" in proxy_set_compact
 assert "start_udpxy_locked(wan_ifname)" in proxy_set
 assert "start_xupnpd_locked(wan_ifname)" in proxy_set
-assert "rc_first_service_start_status(" in proxy_set
+assert "intudpxy_start_errno;" in proxy_set_compact
+assert "errno=0;status=start_udpxy_locked(wan_ifname);udpxy_start_errno=errno;" in proxy_set_compact
+assert (
+    "status=rc_service_start_status_with_errno(0,status,udpxy_start_errno);"
+) in proxy_set_compact
+assert "intxupnpd_start_status,xupnpd_start_errno;" in proxy_set_compact
+assert (
+    "errno=0;xupnpd_start_status=start_xupnpd_locked(wan_ifname);"
+    "xupnpd_start_errno=errno;"
+) in proxy_set_compact
+assert (
+    "status=rc_service_start_status_with_errno("
+    "status,xupnpd_start_status,xupnpd_start_errno);"
+) in proxy_set_compact
+assert "rc_first_service_start_status(" not in proxy_set
+
+proxy_lock_finish = body(NET, "net_iptv_proxy_lifecycle_lock_finish(int lock_fd")
+lock_log = proxy_lock_finish.index('"IPTV proxy %s failed: lifecycle lock release status=%d"')
+errno_before_log = proxy_lock_finish.index("errno = release_errno;")
+errno_after_log = proxy_lock_finish.index("errno = release_errno;", lock_log)
+lock_failure_return = proxy_lock_finish.index("return -1;", lock_log)
+assert errno_before_log < lock_log < errno_after_log < lock_failure_return
+
+boot_start = body(SERVICES, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+boot_start_compact = "".join(boot_start.split())
+assert "intiptv_start_status,iptv_start_errno;" in boot_start_compact
+assert (
+    "errno=0;iptv_start_status=start_iptv_proxies(IFNAME_BR);"
+    "iptv_start_errno=errno;"
+) in boot_start_compact
+assert (
+    "start_status=rc_service_start_status_with_errno("
+    "start_status,iptv_start_status,iptv_start_errno);"
+) in boot_start_compact
+assert "rc_first_service_start_status(start_status,start_iptv_proxies(IFNAME_BR))" not in boot_start_compact
 
 for signature, internal in (
     ("start_udpxy(char *wan_ifname)", "start_udpxy_locked(wan_ifname)"),

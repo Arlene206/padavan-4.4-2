@@ -118,10 +118,10 @@ net_iptv_proxy_lifecycle_lock_finish(int lock_fd, int status,
 	if (iptv_proxy_lifecycle_lock_release(lock_fd) != 0) {
 		release_errno = errno > 0 ? errno : EIO;
 		if (status == 0) {
-			errno = release_errno;
 			logmessage(LOGNAME,
 				   "IPTV proxy %s failed: lifecycle lock release status=%d",
 				   operation, release_errno);
+			errno = release_errno;
 			return -1;
 		}
 		logmessage(LOGNAME,
@@ -1785,7 +1785,11 @@ start_xupnpd(char *wan_ifname)
 int
 start_iptv_proxies(char *wan_ifname)
 {
-	int lock_fd, status, readiness_status;
+	int lock_fd, status, readiness_status, udpxy_start_errno;
+#if defined(APP_XUPNPD)
+	int xupnpd_start_status, xupnpd_start_errno;
+#endif
+
 	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start IPTV proxy set");
 	if (lock_fd < 0) return errno > 0 ? errno : EIO;
 	readiness_status = iptv_proxy_bridge_preflight_status();
@@ -1797,9 +1801,19 @@ start_iptv_proxies(char *wan_ifname)
 		return net_iptv_proxy_lifecycle_lock_finish(
 			lock_fd, readiness_status, "start IPTV proxy set");
 	}
+
+	/* A detached launcher may return -1; snapshot errno before the next start. */
+	errno = 0;
 	status = start_udpxy_locked(wan_ifname);
+	udpxy_start_errno = errno;
+	status = rc_service_start_status_with_errno(
+		0, status, udpxy_start_errno);
 #if defined(APP_XUPNPD)
-	status = rc_first_service_start_status(status, start_xupnpd_locked(wan_ifname));
+	errno = 0;
+	xupnpd_start_status = start_xupnpd_locked(wan_ifname);
+	xupnpd_start_errno = errno;
+	status = rc_service_start_status_with_errno(
+		status, xupnpd_start_status, xupnpd_start_errno);
 #endif
 	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "start IPTV proxy set");
 }

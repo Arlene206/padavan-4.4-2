@@ -63,6 +63,25 @@ test_boot_start_errno_aggregation_preserves_errno_and_first_failure(void)
 	assert(rc_service_start_status_with_errno(0, -1, ETIMEDOUT) == ETIMEDOUT);
 	assert(rc_service_start_status_with_errno(0, -1, 0) == EIO);
 
+	/* Sequential daemon starts must retain the first captured errno. */
+	{
+		int aggregate_status = 0;
+
+		aggregate_status = rc_service_start_status_with_errno(
+			aggregate_status, -1, ENOENT);
+		aggregate_status = rc_service_start_status_with_errno(
+			aggregate_status, 0, EACCES);
+		assert(aggregate_status == ENOENT);
+
+		aggregate_status = rc_service_start_status_with_errno(
+			0, 0, 0);
+		aggregate_status = rc_service_start_status_with_errno(
+			aggregate_status, -1, EAGAIN);
+		aggregate_status = rc_service_start_status_with_errno(
+			aggregate_status, -1, ENOMEM);
+		assert(aggregate_status == EAGAIN);
+	}
+
 	/* An earlier boot failure remains authoritative across later starts. */
 	assert(rc_service_start_status_with_errno(ENETDOWN, -1, EACCES) == ENETDOWN);
 	assert(rc_service_start_status_with_errno(-1, -1, EACCES) == -1);

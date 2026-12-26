@@ -4804,8 +4804,15 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				start_status, bridge_forward_delay_status);
 		}
 	} else {
-		start_status = rc_first_service_start_status(
-			start_status, start_iptv_proxies(IFNAME_BR));
+		{
+			int iptv_start_status, iptv_start_errno;
+
+			errno = 0;
+			iptv_start_status = start_iptv_proxies(IFNAME_BR);
+			iptv_start_errno = errno;
+			start_status = rc_service_start_status_with_errno(
+				start_status, iptv_start_status, iptv_start_errno);
+		}
 	}
 #if defined(APP_SKIPDBV2)
 	{
