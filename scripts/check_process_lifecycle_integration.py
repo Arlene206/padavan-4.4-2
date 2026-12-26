@@ -3361,6 +3361,32 @@ for statement in (
     assert statement not in standalone_boot_calls
 print("Optional RC daemon startup status propagation and feature guards: PASS")
 
+# Optional protected listeners already expose their post-stop process scan via
+# optional_daemon_policy. Restart callers must re-probe after a nonzero stop
+# result and start only when a fresh complete inventory confirms ABSENT.
+for signature, daemon, stop_name, start_name, label in (
+    ("restart_vlmcsd(void)", "vlmcsd", "stop_vlmcsd()", "start_vlmcsd_with_mode(enabled)", "vlmcsd"),
+    ("restart_iperf3(void)", "iperf3", "stop_iperf3()", "start_iperf3_with_mode(enabled)", "iperf3"),
+):
+    restart_body = c_function_body(services_source, signature)
+    stop_call = restart_body.index("stop_status = " + stop_name)
+    presence_check = restart_body.index(
+        'process_state = optional_daemon_presence("' + daemon + '", &scan_error);',
+        stop_call,
+    )
+    restart_gate = restart_body.index(
+        "optional_daemon_restart_can_start(stop_status, process_state)",
+        presence_check,
+    )
+    start_call = restart_body.index(start_name, restart_gate)
+    assert stop_call < presence_check < restart_gate < start_call
+    assert "optional_daemon_stop_failure_errno(" in restart_body[presence_check:restart_gate]
+    assert "PROCESS_PRESENCE_ABSENT" in restart_body
+    assert "PROCESS_PRESENCE_UNKNOWN" in restart_body or "process_state" in restart_body
+    assert "if (!enabled)" in restart_body
+    assert "return stop_status;" in restart_body
+    assert "complete process inventory confirms absence; continuing restart" in restart_body
+
 service_status_header = (root / "trunk/user/rc/src/service_start_status.h").read_text()
 service_status_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_text()
 assert "rc_service_start_failure_errno" in service_status_header

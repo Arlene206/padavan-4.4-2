@@ -2635,7 +2635,8 @@ int start_vlmcsd(void)
 int restart_vlmcsd(void)
 {
 	int enabled = 0;
-	int config_status, stop_status;
+	int config_status, stop_status, stop_errno = 0, scan_error = 0;
+	enum process_presence process_state;
 
 	config_status = service_enabled_mode_status(
 		"vlmcsd", "vlmcsd_enable", &enabled);
@@ -2646,9 +2647,30 @@ int restart_vlmcsd(void)
 		return config_status;
 	}
 
+	errno = 0;
 	stop_status = stop_vlmcsd();
-	if (stop_status != 0)
+	if (stop_status != 0) {
+		stop_errno = errno;
+		process_state = optional_daemon_presence("vlmcsd", &scan_error);
+		if (!optional_daemon_restart_can_start(stop_status, process_state)) {
+			errno = optional_daemon_stop_failure_errno(
+				stop_status, stop_errno, process_state, scan_error);
+			logmessage(LOGNAME,
+				   "vlmcsd restart aborted: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
+				   stop_status, process_state, scan_error);
+			return stop_status;
+		}
+		logmessage(LOGNAME,
+			   "vlmcsd stop command reported status=%d, but complete process inventory confirms absence; continuing restart",
+			   stop_status);
+	}
+
+	if (!enabled) {
+		if (stop_status != 0)
+			errno = optional_daemon_stop_failure_errno(
+				stop_status, stop_errno, PROCESS_PRESENCE_ABSENT, 0);
 		return stop_status;
+	}
 	return start_vlmcsd_with_mode(enabled);
 }
 #endif
@@ -2701,7 +2723,8 @@ int start_iperf3(void)
 int restart_iperf3(void)
 {
 	int enabled = 0;
-	int config_status, stop_status;
+	int config_status, stop_status, stop_errno = 0, scan_error = 0;
+	enum process_presence process_state;
 
 	config_status = service_enabled_mode_status(
 		"iperf3", "iperf3_enable", &enabled);
@@ -2712,9 +2735,30 @@ int restart_iperf3(void)
 		return config_status;
 	}
 
+	errno = 0;
 	stop_status = stop_iperf3();
-	if (stop_status != 0)
+	if (stop_status != 0) {
+		stop_errno = errno;
+		process_state = optional_daemon_presence("iperf3", &scan_error);
+		if (!optional_daemon_restart_can_start(stop_status, process_state)) {
+			errno = optional_daemon_stop_failure_errno(
+				stop_status, stop_errno, process_state, scan_error);
+			logmessage(LOGNAME,
+				   "iperf3 restart aborted: previous daemon absence is unconfirmed (stop_status=%d, state=%d, scan_error=%d)",
+				   stop_status, process_state, scan_error);
+			return stop_status;
+		}
+		logmessage(LOGNAME,
+			   "iperf3 stop command reported status=%d, but complete process inventory confirms absence; continuing restart",
+			   stop_status);
+	}
+
+	if (!enabled) {
+		if (stop_status != 0)
+			errno = optional_daemon_stop_failure_errno(
+				stop_status, stop_errno, PROCESS_PRESENCE_ABSENT, 0);
 		return stop_status;
+	}
 	return start_iperf3_with_mode(enabled);
 }
 #endif
