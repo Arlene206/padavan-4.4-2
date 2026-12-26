@@ -1101,19 +1101,19 @@ jobs:
           assert 'nvram_get_int("upnp_enable_x")' not in update
           assert 'nvram_get_int("wan_nat_x")' not in update
           assert "get_ap_mode()" not in update
-          authorization = update.index("services_upnp_start_authorization_status()")
-authorization_failure = update.index("if (service_policy_status != 0)", authorization)
-authorization_stop = update.index("result = stop_upnp_locked();", authorization_failure)
-authorization_return = update.index("return service_policy_status;", authorization_stop)
-stop_policy = update.index("miniupnpd_read_stop_policy(&should_stop)")
-assert authorization < authorization_failure < authorization_stop < authorization_return < stop_policy
-authorization_denial = update[authorization_failure:authorization_stop]
-assert "state != PROCESS_PRESENCE_RUNNING" in authorization_denial
-assert "process_snapshot_release(&snapshot);" in authorization_denial
-config_stop_gate = update.index("if (should_stop)", stop_policy)
-config_stop = update.index("return stop_upnp_locked();", config_stop_gate)
-signal = update.index("miniupnpd_signal_snapshot(", config_stop)
-assert stop_policy < config_stop_gate < config_stop < signal
+                    authorization = update.index("services_upnp_start_authorization_status()")
+          authorization_failure = update.index("if (service_policy_status != 0)", authorization)
+          authorization_stop = update.index("result = stop_upnp_locked();", authorization_failure)
+          authorization_return = update.index("return service_policy_status;", authorization_stop)
+          stop_policy = update.index("miniupnpd_read_stop_policy(&should_stop)")
+          assert authorization < authorization_failure < authorization_stop < authorization_return < stop_policy
+          authorization_denial = update[authorization_failure:authorization_stop]
+          assert "state != PROCESS_PRESENCE_RUNNING" in authorization_denial
+          assert "process_snapshot_release(&snapshot);" in authorization_denial
+          config_stop_gate = update.index("if (should_stop)", stop_policy)
+          config_stop = update.index("return stop_upnp_locked();", config_stop_gate)
+          signal = update.index("miniupnpd_signal_snapshot(", config_stop)
+          assert stop_policy < config_stop_gate < config_stop < signal
           assert update.index("miniupnpd_read_stop_policy(&should_stop)") < update.index("miniupnpd_signal_snapshot(")
           start = function_body(service, "start_upnp_locked(void)")
           assert "miniupnpd_read_stop_policy(&should_stop)" in start

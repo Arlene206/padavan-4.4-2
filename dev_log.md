@@ -1,3 +1,7 @@
+## 2026-12-26 — Repair YAML heredoc indentation in the UPnP checker refresh
+
+- The first checker-update commit `0c2b2cfc9ca4f430212dea5db1b7bb358c030ae2` created the intended assertion changes but omitted YAML block indentation on inserted heredoc lines. GitHub recorded Firewall run `51904100341` and MiniUPnP config run `51904101771` as failed with zero jobs; no test job ran and no product behavior was evaluated.
+- This commit restores the required ten-space YAML `run: |` indentation while preserving the new assertions: UPnP boot authorization must default closed, and runtime revocation stop is distinguished from the ordinary NVRAM-selector stop. The exact-SHA reruns are the acceptance check.
 ## 2026-12-26 — Reconcile firewall and UPnP contracts with fail-closed boot authorization
 
 - Main source commit `e4d62940a4685e8f4fe3640003932e613153ed00` removes the unsafe default-allow initialization of `upnp_boot_start_allowed`; PID 1 must explicitly grant the immutable boot authorization. Runtime UPnP update now stops an already-running daemon when that authorization is revoked, before reading the ordinary service selector.

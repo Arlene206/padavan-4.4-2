@@ -505,7 +505,7 @@ jobs:
               "notify_leds_detect_link()"
           )
           assert "static int upnp_boot_start_allowed;" in services
-assert "static int upnp_boot_start_allowed = 1;" not in services
+          assert "static int upnp_boot_start_allowed = 1;" not in services
           assert "static int vpn_server_boot_start_allowed;" in services
           assert "services_set_upnp_boot_start_allowed(int allow_upnp_start)" in services
           assert "services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)" in services
