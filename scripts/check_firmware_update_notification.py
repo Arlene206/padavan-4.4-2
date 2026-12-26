@@ -558,7 +558,7 @@ auth_stop_failure = block(
     flash,
     "if (eapol_stop_status != 0 || kabinet_stop_status != 0 ||",
 )
-assert "errno = saved_errno > 0 ? saved_errno : EIO;" in auth_stop_failure
+assert "rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);" in auth_stop_failure
 assert "firmware_update_restore_background_services(&background_services);" in auth_stop_failure
 assert "first errno=%d" in auth_stop_failure
 assert "firmware_update_stop_first_errno(0, EACCES, 0) == 0" in stop_policy_test

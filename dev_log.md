@@ -1,3 +1,9 @@
+## 2026-12-26 — Align DHCPv6 teardown and firmware errno checkers
+
+- Exact-head c56 SHA `c56d3c435e1cb09d68b45a398824744386fc330c`: DHCPv6 IA publication `52022053703` and WAN DHCP callback `52022053660` ran their GNU89 regressions successfully (DHCPv6 callback generation and detached-daemon rollback both PASS), then failed in `check_dhcp6c_start_presence.py:205`. The source checker searched for a later helper call outside the `wan6_down()` body because its source slice extended to EOF. The real function uses inline normalization `stop_errno=stop_status>0?stop_status:(errno>0?errno:EIO)`, logs the active-client refusal, restores errno unconditionally and returns the stop status; updated all three matchers to that implementation.
+- Parent e64 XY-C1 `52021801996` failed before firmware build at `check_firmware_update_notification.py:561`: its auth-stop assertion expected direct errno assignment, but production correctly restores through `rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO)`. Updated the checker to assert the helper call. The checker is in XY-C1's watched path list, so the new SHA should retrigger Build/TRX/artifact validation.
+- c56 exact-head route rollback `52022053758`, AI handoff `52022053709`, HTTPD `52022053717`, and the listed networking/MiniUPnP/802.1x suites PASS. This is checker/handoff-only; no local C/Python execution and no firmware L3 claim. THIS COMMIT.
+
 ## 2026-12-26 — Correct DHCPv6 and native-route checker matchers
 
 - Exact-head SHA `e64f40f57e1607030c7ff65b03b2c5f22d308a9d`: DHCPv6 IA publication `52021801971` and WAN DHCP callback `52021802286` reached GNU89 regression stages (DHCPv6 callback generation printed PASS) then failed at `check_dhcp6c_start_presence.py:148`, whose Python string contained a double-escaped `\\n` and therefore searched for a literal slash+n instead of the C declaration newline. Corrected the string literal.

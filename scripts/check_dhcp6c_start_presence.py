@@ -199,14 +199,14 @@ wan_down_compact = "".join(SOURCE[wan_down_start:].split())
 down_stop = wan_down_compact.index("stop_status=stop_dhcp6c();")
 down_failure = wan_down_compact.index("if(stop_status!=0){", down_stop)
 down_errno = wan_down_compact.index(
-    "stop_errno=dhcp6c_callback_negative_status_errno(stop_status,errno);",
+    "stop_errno=stop_status>0?stop_status:(errno>0?errno:EIO);",
     down_failure,
 )
 down_log = wan_down_compact.index(
     'logmessage("WANIPv6","refusingIPv6teardownwhileDHCPv6client/callbackremainsactiveon%s(status=%d)",wan_ifname?wan_ifname:"(unknown)",stop_status);',
     down_errno,
 )
-down_restore = wan_down_compact.index("if(stop_status<0)errno=stop_errno;", down_log)
+down_restore = wan_down_compact.index("errno=stop_errno;", down_log)
 down_return = wan_down_compact.index("returnstop_status;", down_restore)
 assert down_stop < down_failure < down_errno < down_log < down_restore < down_return
 
