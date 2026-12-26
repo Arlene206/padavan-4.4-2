@@ -1861,6 +1861,16 @@ stop_igmpproxy_locked(char *wan_ifname)
 	return stop_igmpproxy_with_viptv_locked(wan_ifname, viptv_iflast);
 }
 
+/*
+ * Internal cross-file adapter. The caller must already hold the IPTV proxy
+ * lifecycle lock; this deliberately does not reacquire or release it.
+ */
+int
+stop_iptv_proxies_locked_for_wan_teardown(void)
+{
+	return stop_igmpproxy_locked(NULL);
+}
+
 
 struct iptv_proxy_stop_request {
 	char *wan_ifname;

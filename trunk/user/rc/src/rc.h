@@ -233,6 +233,7 @@ int stop_udpxy(void);
 int start_udpxy(char *wan_ifname);
 int start_iptv_proxies(char *wan_ifname);
 int stop_igmpproxy(char *wan_ifname);
+int stop_iptv_proxies_locked_for_wan_teardown(void);
 int start_igmpproxy(char *wan_ifname);
 int restart_iptv(int is_ap_mode);
 int flush_conntrack_table(char *ip);

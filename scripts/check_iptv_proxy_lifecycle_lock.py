@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RC = ROOT / "trunk/user/rc/src"
 NET = (RC / "net.c").read_text()
+NET_WAN = (RC / "net_wan.c").read_text()
 SERVICES = (RC / "services.c").read_text()
 RC_H = (RC / "rc.h").read_text()
 LOCK = (RC / "iptv_proxy_lifecycle_lock.h").read_text()
@@ -214,5 +215,38 @@ ordered(restart_compact,
         "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())",
         "iptv_proxy_restart_stop_after_preflight(",
         "start_udpxy_locked(IFNAME_BR)")
+
+
+# WAN teardown must participate in the same proxy lifecycle lock as starts.
+# The lock remains held across the VPN teardown and identity-checked proxy
+# stop, preventing a concurrent start from racing interface shutdown.
+assert '#include "iptv_proxy_lifecycle_lock.h"' in NET_WAN
+assert "int stop_iptv_proxies_locked_for_wan_teardown(void);" in RC_H
+wan_stop_wrapper = body(NET_WAN, "stop_wan(void)")
+wan_stop_wrapper_compact = "".join(wan_stop_wrapper.split())
+ordered(wan_stop_wrapper_compact,
+        "iptv_proxy_lifecycle_lock_acquire()",
+        'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")',
+        "iptv_proxy_lifecycle_lock_release(lock_fd)")
+assert "if(lock_fd<0)" in wan_stop_wrapper_compact
+assert "if(result==0)" in wan_stop_wrapper_compact
+
+wan_stop = body(NET_WAN, "stop_wan_locked(void)")
+wan_stop_compact = "".join(wan_stop.split())
+ordered(wan_stop_compact,
+        "stop_iptv_proxies_locked_for_wan_teardown()",
+        "kill_services(svcs_wan,3,1)",
+        "if(stop_status!=0)")
+assert "iptv_stop_status!=0" in wan_stop_compact
+assert "rc_first_service_start_status(iptv_stop_status,operation_status)" in wan_stop_compact
+wan_daemon_group = wan_stop.split("char* svcs_wan[] =", 1)[1].split("};", 1)[0]
+for proxy_name in ('"igmpproxy"', '"xupnpd"', '"udpxy"', '"msd_lite"'):
+    assert proxy_name not in wan_daemon_group, (
+        "WAN proxy daemons must use their identity-checked lifecycle stop: " + proxy_name
+    )
+
+wan_proxy_adapter = body(NET, "stop_iptv_proxies_locked_for_wan_teardown(void)")
+assert "return stop_igmpproxy_locked(NULL);" in wan_proxy_adapter
+assert "net_iptv_proxy_lifecycle_lock_acquire(" not in wan_proxy_adapter
 
 print("IPTV proxy lifecycle serialization and checked bridge-preflight contract: PASS")

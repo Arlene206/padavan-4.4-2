@@ -49,6 +49,7 @@
 #include "ppp_callback_link_policy.h"
 #include "ppp_demand_address_policy.h"
 #include "vpn_server_lifecycle_lock.h"
+#include "iptv_proxy_lifecycle_lock.h"
 #include "route_status_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "wan_vlan_vid_policy.h"
@@ -4875,7 +4876,8 @@ stop_wan_locked(void)
 	int is_usb_modem, is_ndis_modem = 0;
 	int manual_ifname_is_current_wan = 0;
 	int pause_status, eapol_stop_status, kabinet_stop_status, resume_status;
-	int operation_status, operation_errno = 0, resume_errno, abort_errno;
+	int operation_status, iptv_stop_status;
+	int operation_errno = 0, resume_errno, abort_errno;
 	int stop_errno = 0, proto_errno = 0, ifdown_errno = 0;
 	int callback_errno = 0;
 #if defined (USE_IPV6)
@@ -4892,8 +4894,8 @@ stop_wan_locked(void)
 		"l2tpd", "xl2tpd", "pppd", NULL
 	};
 	char* svcs_wan[] = {
-		"ntpd", "inadyn", "igmpproxy", "xupnpd", "udpxy", "msd_lite",
-		"zcip-viptv", "zcip", "pppoe-relay", "detect_wan", NULL
+		"ntpd", "inadyn", "zcip-viptv", "zcip", "pppoe-relay",
+		"detect_wan", NULL
 	};
 	const char *udhcpc_pidfiles[] = {
 		"/var/run/udhcpc0.pid", "/var/run/udhcpc_viptv.pid", NULL
@@ -5103,15 +5105,31 @@ stop_wan_locked(void)
 		stop_status = -1;
 		goto abort_resume_detect;
 	}
+	/*
+	 * The caller holds the shared IPTV lifecycle lock from before the VPN
+	 * teardown snapshot through this transition. Use the identity-checked
+	 * proxy stop path rather than name-wide kills that race proxy startup.
+	 * Still attempt the unrelated WAN daemons if a proxy stop fails.
+	 */
+	errno = 0;
+	iptv_stop_status = stop_iptv_proxies_locked_for_wan_teardown();
+	if (iptv_stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, iptv_stop_status, errno);
+		logmessage(LOGNAME,
+			   "refusing WAN interface teardown while IPTV proxies remain active (status=%d)",
+			   iptv_stop_status);
+	}
 	errno = 0;
 	operation_status = kill_services(svcs_wan, 3, 1);
 	if (operation_status != 0) {
 		stop_errno = wan_teardown_first_error_errno(
 			stop_errno, operation_status, errno);
 		logmessage(LOGNAME, "refusing WAN interface teardown while WAN services remain active");
-		stop_status = -1;
-		goto abort_resume_detect;
 	}
+	stop_status = rc_first_service_start_status(iptv_stop_status, operation_status);
+	if (stop_status != 0)
+		goto abort_resume_detect;
 
 	errno = 0;
 	eapol_stop_status = stop_auth_eapol();
@@ -5278,7 +5296,43 @@ stop_wan_ppp(void)
 int
 stop_wan(void)
 {
-	return run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked, "WAN stop");
+	int lock_fd, result, saved_errno, release_errno;
+
+	/*
+	 * Lock order is IPTV then VPN. Holding the proxy lock across the whole
+	 * WAN stop prevents another entry point from starting a proxy after
+	 * the checked stop and before WAN interfaces are taken down.
+	 */
+	lock_fd = iptv_proxy_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "refusing WAN teardown: cannot acquire IPTV proxy lifecycle lock (status=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return saved_errno;
+	}
+
+	result = run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked, "WAN stop");
+	saved_errno = errno;
+	if (iptv_proxy_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "WAN teardown also failed to release IPTV proxy lifecycle lock (status=%d)",
+			   release_errno);
+		if (result == 0) {
+			result = -1;
+			saved_errno = release_errno;
+		}
+	}
+	if (result != 0) {
+		if (saved_errno <= 0)
+			saved_errno = result > 0 ? result : EIO;
+		errno = saved_errno;
+	} else {
+		errno = saved_errno;
+	}
+	return result;
 }
 
 static int
