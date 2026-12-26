@@ -1,3 +1,11 @@
+## 2026-12-26 — HTTPD HTTPS fallback port collision
+
+- Product commit `6a6ec05157dc355554ce44140a40432907998d3c` fixes the bundled HTTPD equal-port behavior: if HTTP and HTTPS both resolve to 443, the daemon disables HTTPS. RC now chooses HTTPS fallback 8443 when HTTP is already on 443; otherwise it uses 443. Valid distinct ports remain unchanged, and normalization precedes NVRAM publication.
+- Added GNU89 policy tests for invalid/missing HTTPS values, HTTP/HTTPS collisions, valid distinct ports, HTTPS-only defaults and invalid arguments. Workflow checks assert the actual bundled HTTPD collision branch and helper-before-publication ordering.
+- First lifecycle run #51888829866 failed only because the PR path filter omitted `trunk/user/httpd/src/httpd.c`; the C policy compile/run passed. Checker-only commit `98cd22b0417c7db6be760f255519870b68bd8d4e` fixed the PR filter. Exact HTTPD lifecycle #51889126297 PASS; HTTPD Authentication/Security #51889126272 PASS; AI handoff #51889126237 PASS; size guard #51889126318 was IN_PROGRESS at last poll.
+- Exact product SHA `6a6ec051...` fanout observed PASS: Process inventory #51888829597, AliDDNS #51888829539, AliyunDrive #51888829968, WAN route #51888829903, AdGuardHome #51888829530, Firewall #51888829852, DNSMasq #51888829891, LAN bridge #51888829641 and AP/router #51888829881.
+- XY-C1 #51888829893 on product SHA `6a6ec051...` remained IN_PROGRESS at Build, with TRX and artifact upload pending. Previous L3 on `79122d9...` is not transferable. No local C build or physical-router L4 was performed.
+
 ## 2026-12-25 — Handoff: LAN DHCP callback and DHCPv6 checked-lifetime fixes
 
 - Carried forward source fix `bd829872c630ca4d2313f872586237c04c504a6f`: RA-only DHCPv6 preparation uses the checked DHCPv6 information-refresh lifetime and fails closed on invalid/missing config instead of falling back to an unchecked static-address read.

@@ -1,26 +1,22 @@
 ## Latest takeover update — 2026-12-25
 
-- Live `main` at this checkpoint: `4f77a3f1bf9922d50d381e8cd8f65e8dd4ce365d`.
-- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it.
-- Recent product-source commits to preserve: `bd829872c630ca4d2313f872586237c04c504a6f` (checked DHCPv6 RA-only lifetime selection) and `79122d9989b383acd3d81ff472e46ac7ed3e9d5e` (do not let ancillary LAN classless-route replay failure reject an already-committed DHCP lease).
-- Checker/workflow corrections: `3133a2b59208b78d0286828057dced8f4720b95d` and `7d1b5e467172bdd96e6690ac1a12ecad0685aa93` align the DHCPv6 source checks with `get_lan_dhcp6s_irt_status()` / `prepare_dns_dhcpd()`; `5775d3d317451b53794abeffab6fc0b74225279c` corrects the HTTPD workflow's embedded LAN DHCP callback test contract after the old checker line failed on the expanded ancillary-failure regression coverage.
-- The previous HTTPD check on `79122d9...` failed at an embedded workflow assertion, not a compiler or C test; the exact failure was at the DHCP lease input/renewal checker. Treat this as a checker failure until the follow-up SHA's Actions are confirmed, not as a product-source failure.
-- Exact Actions snapshot:
-  - Exact push checks for 5775d3d: #51887858611 AI handoff documentation contract=completed/success; #51887858550 GitHub Actions Workflow File Size Guard=completed/success; #51887858640 HTTPD Authentication and Security Regression=completed/success
-  - Exact push checks for 79122d9: #51887582735 NVRAM transaction boundary audit=completed/success; #51887582729 Process inventory and lifecycle fail-closed regression=completed/success; #51887582833 detect_internet signal lifecycle stability regression=completed/success; #51887582956 Wireless radio state regression=completed/success; #51887582712 Firewall Startup Stability Regression=completed/success; #51887582876 Samba share configuration stability regression=completed/success; #51887582800 WAN DHCP callback state stability regression=completed/success; #51887582669 Process lifecycle inventory - 79122d9989b383acd3d81ff472e46ac7ed3e9d5e=completed/success; #51887582844 LAN bridge and wireless settle wait regression=completed/success; #51887582801 Manual LAN resolver route-failure regression=completed/success; #51887582792 RTL8367C VLAN apply status regression=completed/success; #51887582896 detect_link signal lifecycle stability regression=completed/success; #51887582710 IPv6 service-type checked-read regression=completed/success; #51887582720 AP/router mode checked-consumer regression=completed/success; #51887582854 watchdog signal lifecycle stability regression=completed/success; #51887582888 HTTPD Authentication and Security Regression=completed/failure; #51887582909 WAN route operation status regression=completed/success; #51887582784 DNSMasq lifecycle stability regression=completed/success; #51887582827 Switch CLI ioctl failure-status regression=completed/success; #51887582715 XY-C1 Firmware Validation=completed/success
-  - Exact push checks for current main: #51888062771 MiniUPnP NFQUEUE SSDP packet framing regression=completed/success; #51888062773 802.1x event-loop, descriptor and RADIUS safety=completed/success; #51888062814 MiniUPnP UDP datagram receive framing regression=completed/success; #51888062767 MiniUPnP options parser whitespace and pointer safety=completed/success; #51888062834 AI handoff documentation contract=completed/success; #51888062766 MiniUPnP network and lease text input safety=completed/success; #51888062777 MiniUPnP select descriptor bounds regression=completed/success; #51888062847 MiniUPnP SSDP M-SEARCH header bounds regression=completed/success
-  - XY-C1 after LAN DHCP fix: #51887582715 XY-C1 Firmware Validation completed/success; SHA=79122d9989b383acd3d81ff472e46ac7ed3e9d5e
-  - XY-C1 after DHCPv6 fix: #51886860512 XY-C1 Firmware Validation completed/success; SHA=bd829872c630ca4d2313f872586237c04c504a6f
-  - Earlier HTTPD checker failure on 79122d9: #51887582888 HTTPD Authentication and Security Regression completed/failure; SHA=79122d9989b383acd3d81ff472e46ac7ed3e9d5e
-- No local checkout, local C execution, MIPS/TRX build or physical-router verification is available from this session. Only mark firmware L3 complete when the exact-source XY-C1 run's Build, TRX verification and artifact upload all pass. L4 remains unverified absent hardware testing.
+- Live `main`: `98cd22b0417c7db6be760f255519870b68bd8d4e`. Work remains on `main` only.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 remains closed/unmerged.
+- Product fix `6a6ec05157dc355554ce44140a40432907998d3c`: HTTPD HTTPS listener normalization no longer falls back to 443 when HTTP itself is already on 443; it selects 8443, avoiding the bundled daemon's silent HTTPS disable on equal ports. Valid distinct values remain unchanged.
+- Workflow follow-up `98cd22b...` adds the actual daemon source `trunk/user/httpd/src/httpd.c` to the HTTPD lifecycle workflow's PR path filter. No product C source changed in this follow-up.
+- Exact Actions: HTTPD daemon lifecycle #51889126297 PASS (GNU89 policy compile/run and source/path assertions); HTTPD Authentication/Security #51889126272 PASS; AI handoff #51889126237 PASS. Size guard #51889126318 was IN_PROGRESS at last observation.
+- Exact product SHA `6a6ec051...` fanout observed PASS: Process inventory #51888829597, AliDDNS #51888829539, AliyunDrive #51888829968, WAN route #51888829903, AdGuardHome #51888829530, Firewall #51888829852, DNSMasq #51888829891, LAN bridge #51888829641, AP/router #51888829881.
+- XY-C1 run #51888829893 is on product SHA `6a6ec051...`; last observed at Build XY-C1 step 56 IN_PROGRESS, TRX verification and artifact upload pending. Do not claim L3 for the HTTPD fix until all three pass. Earlier L3 on `79122d9...` does not validate this later product change.
+- DHCPv6 lifetime fix `bd829872...` and LAN DHCP post-commit route-retry fix `79122d9...` remain completed prior slices; do not reopen without new failure evidence.
+- No local shell/C build was available. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Re-fetch live `main`; inspect all push-triggered Actions for exact SHA `5775d3d317451b53794abeffab6fc0b74225279c` and the current documentation head. Confirm the HTTPD auth/security workflow no longer fails at its embedded LAN DHCP callback assertion. Inspect any failed job logs; do not infer PASS from the source commit's earlier run.
-2. Confirm the XY-C1 run associated with `79122d9989b383acd3d81ff472e46ac7ed3e9d5e` (`#51887582715`) reached successful Build, TRX verification and artifact upload. The earlier DHCPv6-source build run `#51886860512` is a separate source baseline; do not conflate them.
-3. Continue the P1 PID1 lifecycle audit from the actual files in `trunk/user/rc/src` and `trunk/user/rc/src/tests`: inspect session ownership/setsid error handling, PID1 signal-mask and disposition restoration, and synchronous child wait/reap behavior. Focus on a concrete mismatch between the caller and its policy/test; add a regression and source fix only when demonstrated. Do not re-audit completed DHCP, WDS/APCLI/DBDC, firewall/UPnP, or daemon restart slices without new failure evidence.
-4. Work on `main` only. Each multi-file change must be one complete Git tree and one commit; update the ref non-forced using the exact fetched parent as `expected_sha`. Preserve the protected backup branch unchanged. Do not claim local tests or firmware/hardware validation not actually performed.
-
+1. Poll XY-C1 run `#51888829893` on product SHA `6a6ec05157dc355554ce44140a40432907998d3c`; record Build, TRX verification and artifact-upload conclusions. Inspect and repair any failure before claiming L3.
+2. While firmware is pending, continue a separate open P1 caller-backed source issue from `REFACTOR_ROADMAP.md`; do not repeat completed startup/branch recovery or closed DHCP/WDS/APCLI/DBDC slices.
+3. Keep all writes on `main`: create all blobs, one complete tree and one atomic commit, then update with `force=false` and exact-parent `expected_sha`. Reconcile a moved head rather than overwriting it.
+4. Preserve the protected backup at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never create branches/PRs or force-push.
+5. Keep L3 tied to exact product SHA and L4 NOT VERIFIED until hardware-tested.
 
 # Cross-session execution mandate
 
@@ -30,16 +26,10 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; live `main` at this checkpoint: `5775d3d317451b53794abeffab6fc0b74225279c`. Latest product-source commits: `bd829872c630ca4d2313f872586237c04c504a6f` (fail-closed RA/ DHCPv6 preferred lifetime selection) and `79122d9989b383acd3d81ff472e46ac7ed3e9d5e` (keep BusyBox DHCP lease consistent after post-commit LAN route replay failure). Checker/workflow follow-ups: `7760145e2dd7a1228e2f8c7ad644a6b2f69d277a`, `3133a2b59208b78d0286828057dced8f4720b95d`, `7d1b5e467172bdd96e6690ac1a12ecad0685aa93`, and `5775d3d317451b53794abeffab6fc0b74225279c`. Work remains on `main` only. Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable). PR #1 remains closed/unmerged; do not port its divergent historical branch wholesale. Startup recovery and branch inventory are complete; do not repeat without drift evidence.
-- Recent main ancestry includes VPN AP/router containment (`af988966a3981d2b54f15550c77bc3fb42ed275e`), HTTPD stopped-state fix (`437b09c2a49ff1d613743c94d9a401d9360c06ae`), storage deferred-event fix (`0b89773d34927f44a0df70358a944aacd8df7110`), DNSMasq rollback fix (`c6b8b7f6e2d322f5dff6b23d1352aa0a6980e21e`), OpenSSH 9.7 DSA compatibility fix (`e1951189d34b40013b3545394861e85f254e676a`), wireless bridge / restart-marker fixes (`1d9868e741acc0395aa999e38d1db17f62ef90d0`, `d258abef46147f522336ab7e23a617b143e26430`), bridge checker follow-up (`6a95049fddfad5857b14b50ffc6732226bc762d3`), and infosvr restart fix (`63a667aa30f4378f6514a4c3c5c70659644dec68`).
-- Infosvr: `restart_infosvr_unlocked()` now captures the stop error, scans complete process inventory, and lets confirmed ABSENT govern replacement safety. RUNNING/UNKNOWN remain fail-closed; stop-only mode still returns the original stop error/errno. Commit `63a667aa30f4378f6514a4c3c5c70659644dec68` updated source, policy, GNU89 tests and checker.
-- Crond: `restart_crond_unlocked()` now performs a complete `crond` inventory scan after stop. A compensated stop error is diagnostic only when absence is confirmed; RUNNING/UNKNOWN still block replacement and preserve error reporting. STOP_ONLY continues to return the stop result. Source/policy/tests/checker were changed atomically in source commit `1074cdb156569756c35783e5800e3fdaa8657dc9`.
-- The first Crond workflow for `1074cdb...` ran the compiled policy regression but failed at a stale checker assertion: it searched for RUNNING/UNKNOWN enum tokens in the caller body although those are enforced by the policy helper and C tests. The checker-only follow-up is on current main `a1001a754092668c6e6ece14d31d81daeb7cd84b`; it now checks the inventory call, policy decision and explicit RUNNING/UNKNOWN regression assertions. Exact current-main Actions: #51878515286 HTTPD Authentication and Security Regression: queued/PENDING.
-- Infosvr Actions for source commit `63a667a...`: #51877722933 HTTPD daemon lifecycle stability: completed/success; #51877723136 infosvr packet and signal lifecycle stability regression: completed/success; #51877723039 Process inventory and lifecycle fail-closed regression: completed/cancelled; #51877722904 HTTPD Authentication and Security Regression: completed/cancelled. Crond source commit `1074cdb...`: #51877926226 LLTD daemon lifecycle stability regression: completed/success; #51877926470 Crond daemon lifecycle stability regression: completed/failure; #51877926399 HTTPD daemon lifecycle stability: completed/success; #51877926414 HTTPD Authentication and Security Regression: completed/success; #51877926223 Process inventory and lifecycle fail-closed regression: completed/failure. Wireless/radio related Actions on the same source line: #51877926285 Wireless restart NVRAM marker failure regression: completed/success; #51877926397 XY-C1 Firmware Validation: in_progress/PENDING; #51877926302 LAN bridge and wireless settle wait regression: completed/success; #51877926223 Process inventory and lifecycle fail-closed regression: completed/failure. Bridge/LAN validation for `6a95049...`: #51876905580 LAN bridge and wireless settle wait regression: completed/success. Check run conclusions before claiming PASS; pending jobs are not failures.
-- The previous Wireless Radio source-checker adjustment replaced stale `return -1;` assumptions with primary-error-preserving rollback returns; the multiline YAML indentation was corrected in descendant `fb25ce8da1d934727860683a48292424d02408b9`. Exact current-main radio workflow status is in the current run list above; do not infer success from the source-only changes.
-- DNSMasq focused workflow #51874656586 PASSed on descendant `15c32f7...`. Source-SHA `c6b8b7f...` XY-C1 Build/TRX/artifact, DBDC two-board build and process inventory workflows previously PASSed.
-- OpenSSH exact lifecycle workflow #51875855326 PASSed on `81e09b3...`, including nonempty mocked RSA/ED25519 keys and no DSA requirement. The broader optional-app checker test was updated in `b2b8327...`; recheck current-main process-lifecycle workflow before treating that follow-up as fully validated.
-- No local checkout, local shell/C tests, full current-main TRX verification, or physical router tests were performed in this session. L4 remains NOT VERIFIED.
+- Repository: `Arlene206/padavan-4.4-2`; live `main`: `98cd22b0417c7db6be760f255519870b68bd8d4e`. Latest product fix: `6a6ec05157dc355554ce44140a40432907998d3c`; workflow path-filter follow-up: `98cd22b...`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable). PR #1 remains closed/unmerged.
+- Startup recovery and branch inventory are complete; do not repeat without drift evidence.
+- Previous source slices retained: DHCPv6 RA preferred-lifetime checked-read `bd829872...`; LAN DHCP post-commit route retry `79122d9...`; HTTPD HTTPS listener collision `6a6ec051...`.
 
 ## Completed implementation in this session
 
@@ -238,31 +228,36 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-### Current source state — main `5775d3d317451b53794abeffab6fc0b74225279c`
+### HTTPD HTTPS listener collision — product SHA `6a6ec05157dc355554ce44140a40432907998d3c`
 
-- The current product-source slice is complete: RA-only/DHCPv6 preferred lifetime now fails closed on an unreadable static/dynamic selector; LAN DHCP BOUND/RENEW no longer returns failure after its new lease tuple has already been committed when only the idempotent classless-route replay failed.
-- Do not undo the LAN callback behavior by reintroducing a nonzero post-commit route return. The persisted `lanv_routes*` tuple is replayed on each subsequent BOUND/RENEW; source checker and GNU89 callback policy test explicitly pin this retry contract.
-- Do not use `is_lan_addr6_static()` in the DNSMasq RA-only publication path; the checked `get_lan_dhcp6s_irt_status()` snapshot must complete before any staging/publication. Keep the 600-second dynamic and 1800-second static values only for verified selector states.
-- The HTTPD checker follow-up `5775d3d...` changes no product C input; product source under test remains exactly `79122d9...`. No local checkout or local tests were available.
+- The bundled HTTPD disables HTTPS when HTTP and HTTPS ports are equal and HTTP itself occupies 443. RC previously normalized invalid/colliding HTTPS ports to 443, so HTTP=443 could silently lose HTTPS.
+- `httpd_https_listener_port_normalize()` now chooses 8443 when HTTP already occupies 443; otherwise it uses the normal 443 fallback. Valid distinct ports remain unchanged, and the selected value is checked before NVRAM publication.
+- Added GNU89 tests for valid, invalid, missing, colliding and HTTPS-only values. Workflow source checks pin both the bundled daemon behavior and normalization-before-publication.
+- Checker-only descendant `98cd22b...` adds `trunk/user/httpd/src/httpd.c` to the PR path filter. The first lifecycle run's C policy compile/run passed; only the source/path assertion failed before this trigger correction.
+
+### Prior completed slices
+
+- DHCPv6 RA-only preferred lifetime uses a checked selector before DNSMasq staging (`bd829872...`).
+- LAN DHCP BOUND/RENEW does not reject a lease after its address and 10-key tuple have been committed; route replay retries on subsequent callbacks (`79122d9...`).
+- Do not reopen either slice without new failure evidence.
 
 ## Exact-SHA verification
 
-### Product-source SHA `79122d9989b383acd3d81ff472e46ac7ed3e9d5e`
+### HTTPD product source `6a6ec05157dc355554ce44140a40432907998d3c`
 
-- WAN DHCP callback state stability #51887582800: completed/SUCCESS. All 35 workflow steps passed, including the GNU89/ASan/UBSan LAN DHCP callback policy regression and `scripts/check_lan_dhcp_deconfig.py`.
-- LAN bridge/wireless settle waits #51887582844: completed/SUCCESS.
-- WAN route operation status #51887582909: completed/SUCCESS, including all route and IPv6 policy binaries and the updated DHCPv6 RA lifetime source contract.
-- IPv6 service-type checked-read #51887582710: completed/SUCCESS.
-- DNSMasq lifecycle #51887582784, Firewall Startup #51887582712, AP/router mode #51887582720, manual LAN resolver route-failure #51887582801, watchdog signal lifecycle #51887582854, detect_link #51887582896, detect_internet #51887582833, Samba #51887582876, Wireless radio #51887582956, RTL8367 VLAN #51887582792 and Switch CLI ioctl #51887582827: all completed/SUCCESS.
-- NVRAM transaction boundary audit #51887582735: completed/SUCCESS. Process lifecycle inventory #51887582669 and process inventory fail-closed regression #51887582729: completed/SUCCESS.
-- XY-C1 firmware validation #51887582715: IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are still pending. This run is on the exact product-source SHA `79122d9...`; the later `5775d3d...` changes only an HTTPD workflow assertion and does not change firmware inputs. Do not claim firmware L3 until Build, TRX verification and artifact upload all succeed.
+- First HTTPD daemon lifecycle run #51888829866 failed only at the workflow path/source assertion because the PR trigger omitted the actual daemon source path; its GNU89 policy test compile/run passed.
+- Follow-up `98cd22b...` added `trunk/user/httpd/src/httpd.c` to the PR path filter.
+- Corrected exact-head HTTPD daemon lifecycle #51889126297: completed/SUCCESS; both policy compile/run and lifecycle/path-filter source contract passed.
+- HTTPD Authentication/Security #51889126272: completed/SUCCESS. AI handoff contract #51889126237: completed/SUCCESS. Workflow-size guard #51889126318: IN_PROGRESS at last observation.
+- Exact product-source fanout on `6a6ec051...`: Process inventory #51888829597; AliDDNS #51888829539; AliyunDrive #51888829968; WAN route #51888829903; AdGuardHome #51888829530; Firewall #51888829852; DNSMasq #51888829891; LAN bridge #51888829641; AP/router #51888829881 — all observed completed/SUCCESS.
+- XY-C1 #51888829893 on exact product SHA `6a6ec051...`: IN_PROGRESS at Build XY-C1 step 56; TRX verification step 57 and artifact upload step 58 pending. No L3 claim for this product fix yet.
 
-### Workflow/checker follow-up SHA `5775d3d317451b53794abeffab6fc0b74225279c`
+### Earlier exact-SHA baselines
 
-- Its parent `79122d9...` HTTPD Authentication and Security run #51887582888 failed only because the embedded DHCP source checker expected the old one-line `ancillary_failures[]` initializer after the callback test added ENETUNREACH/EHOSTUNREACH. The focused LAN DHCP callback binary and its own integration checker passed in the same source run.
-- Updated `.github/workflows/httpd-security.yml` to assert the new array declaration and both added route errors. Exact corrected HTTPD run #51887858640: completed/SUCCESS.
-- AI handoff documentation contract #51887858611 and GitHub Actions workflow-size guard #51887858550: completed/SUCCESS.
-- Earlier checker-only follow-ups are validated on descendant exact heads: WAN route #51887195690 and IPv6 service-type #51887053510 completed/SUCCESS after the first RA-lifetime source-check expectations were aligned.
+- DHCPv6 fix `bd829872...`: IPv6 service-type and WAN route policy/source checks passed on their exact descendant heads.
+- LAN DHCP fix `79122d9...`: WAN DHCP callback #51887582800, LAN bridge #51887582844, WAN route #51887582909, IPv6 #51887582710, DNSMasq #51887582784 and Process inventory #51887582669/#51887582729 passed. XY-C1 #51887582715 completed Build, TRX and artifact upload; that firmware result applies only to `79122d9...`.
+- Workflow-only DHCP checker correction `5775d3d...`: HTTPD auth #51887858640, AI handoff #51887858611 and size guard #51887858550 passed.
+- No local shell/C execution was available. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
@@ -279,11 +274,10 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 firmware run `#51887582715` on product-source SHA `79122d9989b383acd3d81ff472e46ac7ed3e9d5e`. At the last observed poll, `Build XY-C1` was IN_PROGRESS (step 56); TRX verification and artifact upload were pending. Record the actual final build, TRX and artifact results. If it fails, inspect the failing job log and repair the cause before claiming L3.
-2. Do not wait idly on that build. Continue with a distinct, still-open P1 caller-backed source issue from `REFACTOR_ROADMAP.md`; do not reopen the two closed DHCP slices above, or repeat the completed startup/branch recovery audit, without new failure evidence.
-3. Keep all work on `main`. Fetch its live head before every write; create all changed blobs, one complete Git tree and one atomic commit; then update `main` with `force=false` and `expected_sha` equal to the commit parent. Reconcile any head movement rather than overwriting it.
-4. Preserve `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not create branches or PRs and never force-push.
-5. Local shell/C testing and physical-router validation were unavailable. Record GitHub Actions results only for the exact SHAs and keep physical-router L4 as NOT VERIFIED.
+1. Poll XY-C1 #51888829893 on product SHA `6a6ec05157dc355554ce44140a40432907998d3c` until Build, TRX verification and artifact upload have final conclusions. Inspect exact logs and repair failures; earlier `79122d9...` firmware does not validate this source.
+2. Continue a separate open P1 source task with a concrete caller-backed defect and regression; pending firmware does not block independent work. Do not re-audit completed startup, DHCP, WDS/APCLI/DBDC or firewall/UPnP slices without new evidence.
+3. Keep work on `main`; use a complete tree/atomic commit and non-forced expected-SHA ref update. Preserve the protected backup unchanged.
+4. Local tests and physical-router validation remain unperformed; L4 is NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
