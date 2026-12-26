@@ -6847,6 +6847,7 @@ static int
 storage_optware_start_async(void)
 {
 	int pipe_fd[2], command_status, signal_reset_status;
+	int authorization_status;
 	unsigned char child_result;
 	ssize_t written;
 	unsigned int interruptions = 0;
@@ -6855,6 +6856,22 @@ storage_optware_start_async(void)
 	/* A live result channel owns this single startup attempt. */
 	if (storage_optware_result_fd >= 0)
 		return -1;
+
+	/*
+	 * Optware init.d hooks are user-controlled code and may open wildcard
+	 * listeners. Apply the same firewall/mode authorization as built-in
+	 * protected listeners before forking the removable-storage worker.
+	 * Returning failure leaves usb_opt_start pending for a later retry.
+	 */
+	authorization_status =
+		services_protected_listener_start_status("removable-storage Optware services");
+	if (authorization_status != 0) {
+		errno = authorization_status > 0 ? authorization_status : EIO;
+		logmessage("Storage",
+			   "deferring removable-storage Optware startup until router firewall authorization is verified (status=%d)",
+			   errno);
+		return -1;
+	}
 
 	if (pipe(pipe_fd) != 0) {
 		logmessage("Storage", "cannot create deferred Optware startup result pipe (errno %d)", errno);

@@ -1,3 +1,13 @@
+## 2026-12-26 — Gate Optware startup on protected-listener authorization
+
+- Parent main: `5d120d004b8b93ee0b3ad898d3fe2821e6ed6c95`. Its 8 exact-head push Actions all completed successfully: MiniUPnP options `51930740067`, UDP framing `51930740144`, AI handoff docs `51930740171`, 802.1x `51930740111`, NFQUEUE `51930740101`, select bounds `51930740129`, SSDP header bounds `51930740123`, and network/lease text safety `51930740169`.
+- Found two startup entrypoints for arbitrary Optware init.d hooks that bypassed `services_protected_listener_start_status()`: MTD/RWFS startup/retry in `common_ex.c`, and removable-storage launch in `services_stor.c`.
+- Added firewall/mode authorization checks before each worker launch. MTD denial preserves pending state and schedules the existing deferred retry/result poll; each MTD retry checks again before relaunch. Removable-storage denial returns before creating the result pipe or forking; `try_start_stor_apps()` already retains the request marker when its async start fails.
+- Extended `check_optware_lifecycle_lock.py` to assert both authorization orderings and MTD/removable retry behavior. The Process workflow already has path filters for both C sources and the checker.
+- L1 source-contract/ordering review PASS. Local Python/C tests NOT RUN (no local checkout/toolchain). Exact-head Actions for THIS COMMIT PENDING.
+- Important remaining boundary: this commit blocks new Optware hook startups while authorization is false. It does not terminate already-running hooks after runtime revocation; next task is a bounded asynchronous stop design that never blocks PID 1 on arbitrary user scripts.
+
+---
 ## 2026-12-26 — Exact SHA handoff checkpoint
 
 - Tested source SHA: d3752a09898809df369374ac2dae5b869233b256.

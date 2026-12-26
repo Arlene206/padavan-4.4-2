@@ -5,40 +5,43 @@ Continue on live main as the same autonomous developer. Recover repository state
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2. Only main is authorized for development.
-- Current main before this handoff/checker follow-up: d0cab64825c6890738d5d82a8964092a700cf517. The correction is published in THIS COMMIT; fetch live main before every later write.
-- Frozen archive: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807. Never modify, recreate, delete, rename, or develop from it.
+- Parent before this Optware authorization repair: `5d120d004b8b93ee0b3ad898d3fe2821e6ed6c95`. The source and regression-contract changes are published together in the single commit immediately following this parent; fetch live main before every subsequent write.
+- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, recreate, delete, rename, or develop from it.
 - Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash. Physical-router L4 is not verified.
 
 ## Active task
 
-Complete exact-head CI validation for the LAN bridge fail-closed guest-isolation gate. Production commit a133f2f688fd393cb6b9ceff60dd382f7442bbe4 defers br0 activation until after radio settle/config restoration, guest isolation and guest-AP rollback verification. The bridge-wait checker was updated on d0cab64825c6890738d5d82a8964092a700cf517; this commit corrects its index comparisons to use one normalized source string. The handoff also restores the exact required headings and checkpoint wording from the AI documentation contract.
+Optware custom `/opt/etc/init.d` hooks bypassed the router's existing protected-listener boot authorization. Such hooks are user-controlled and can start wildcard-bound listeners, while the built-in listener startup paths are gated by `services_protected_listener_start_status()`.
 
-## Prior exact-head Actions
+This commit adds authorization checks before both MTD/RWFS and removable-storage Optware worker creation. MTD denial preserves the pending request and uses PID 1's existing deferred retry/poll; every relaunch rechecks authorization. Removable-storage denial returns before pipe/fork creation; the existing `try_start_stor_apps()` path keeps `usb_opt_start` pending for retry. The existing Optware lifecycle lock and no-external-hook-under-storage-lock contract are unchanged.
 
-- Production SHA a133f2f688fd393cb6b9ceff60dd382f7442bbe4 had 31 push runs. LAN bridge/wireless settle run 51930270705 failed only its stale Python source assertion; its four C/DHCP regression steps passed. Process inventory run 51930270631 passed. Process inventory/lifecycle run 51930270671 was still in progress at last poll.
-- AI handoff documentation run 51930270623 failed because the handoff lacked the exact mandatory end-of-session checkpoint wording required by check_ai_handoff_docs.py. This commit restores '## Active task', '## Verification boundary', and 'The checkpoint is mandatory; a document edit is conditional.'
-- Other workflow statuses on a133 must be refreshed as needed; do not apply results from a different SHA.
+This does NOT stop Optware services that were already running when runtime firewall authorization is revoked. The built-in `services_stop_protected_listeners_on_revoke()` does not include arbitrary Optware hooks. The next security task is a bounded asynchronous teardown design; do not call arbitrary user stop hooks synchronously from PID 1 or claim they are contained.
+
+## Previous validated checkpoint
+
+On parent `5d120d004b8b93ee0b3ad898d3fe2821e6ed6c95`, all 8 push-triggered Actions completed successfully:
+- MiniUPnP options parser: `51930740067`
+- MiniUPnP UDP datagram receive framing: `51930740144`
+- AI handoff documentation: `51930740171`
+- 802.1x event-loop/descriptor/RADIUS: `51930740111`
+- MiniUPnP NFQUEUE SSDP framing: `51930740101`
+- MiniUPnP select descriptor bounds: `51930740129`
+- MiniUPnP SSDP M-SEARCH header bounds: `51930740123`
+- MiniUPnP network/lease text input safety: `51930740169`
+
+The prior LAN bridge guest-isolation gate and bridge-wait source-contract repairs are complete; do not repeat their audits without new failure evidence.
 
 ## Verification boundary
 
-- L1 source review: bridge wait checker now compares positions only within bridge_compact and requires wait -> radio settle/config restoration -> guest isolation -> rollback -> bridge gate -> br0 UP. C policy tests and other C steps passed on production SHA a133f2f688fd393cb6b9ceff60dd382f7442bbe4.
-- Local Python test execution: NOT RUN (no local checkout). Exact-head Actions for this commit are required to validate the checker and handoff updates.
-- No new L3 firmware build or L4 hardware verification is claimed.
-
-## Current WireGuard runtime-event CI
-
-Tested source SHA: d3752a09898809df369374ac2dae5b869233b256.
-Relevant exact-head push workflows: 0 PASS, 8 PENDING, 0 FAILED, total 8.
-Pending: MiniUPnP options parser whitespace and pointer safety (51930686737); MiniUPnP select descriptor bounds regression (51930686664); MiniUPnP NFQUEUE SSDP packet framing regression (51930686711); MiniUPnP UDP datagram receive framing regression (51930686670); MiniUPnP SSDP M-SEARCH header bounds regression (51930686701); MiniUPnP network and lease text input safety (51930686691); 802.1x event-loop, descriptor and RADIUS safety (51930686677); HTTPD Authentication and Security Regression (51930686650).
-Failed: none.
-XY-C1 production gates: [].
-Frozen backup ref: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- L1: live sources show MTD start and retry check authorization before `rwfs_optware_start_worker()`; removable storage checks before pipe/fork. Source-contract assertions verify both paths and pending retry behavior.
+- The existing Process lifecycle workflow already watches `common_ex.c`, `services_stor.c`, and `check_optware_lifecycle_lock.py` on push and pull request events.
+- Local Python/C execution: NOT RUN (no local checkout/toolchain in this session). Exact-head Actions for THIS COMMIT are required.
+- No L3 firmware build or L4 hardware validation is claimed.
 
 ## Exact first action for the next GPT
 
-Continue the next independent P1 source audit while the listed exact-SHA workflows are pending; return to any failures as soon as they complete.
-
+Fetch live `main` and inspect every push-triggered Actions run whose `head_sha` exactly equals THIS COMMIT. Confirm the Process/Optware regression and AI handoff documentation checks pass. Fix any first-causal failure in a separate atomic commit. After green, investigate a bounded asynchronous runtime-revocation teardown for already-running Optware hooks; avoid blocking PID 1 on user-controlled stop scripts.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, compare live main, production source baseline, exact-head Actions, validation boundaries, blockers and next task. Update this file only if facts materially change; do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, compare live main, production-source baseline, exact-head Actions, validation boundaries, blockers and next task. Update this file only if facts materially change; do not create a no-op commit.

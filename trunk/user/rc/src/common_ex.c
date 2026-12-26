@@ -1599,7 +1599,7 @@ failed:
 int
 retry_rwfs_optware(void)
 {
-	int child_result, saved_errno, stop_status;
+	int child_result, saved_errno, stop_status, start_status;
 
 	if (!rwfs_optware_start_pending)
 		return 0;
@@ -1645,6 +1645,14 @@ retry_rwfs_optware(void)
 			rwfs_optware_schedule_retry();
 			return 1;
 		}
+	}
+	start_status = services_protected_listener_start_status("MTD Optware services");
+	if (start_status != 0) {
+		logmessage(LOGNAME,
+			   "deferring MTD Optware retry because router firewall authorization is not verified (status=%d)",
+			   start_status);
+		rwfs_optware_schedule_retry();
+		return 1;
 	}
 	if (rwfs_optware_start_worker() != 0) {
 		logmessage(LOGNAME, "MTD Optware startup worker could not be relaunched; will retry");
@@ -1700,6 +1708,21 @@ int start_rwfs_optware(void)
 
 	snprintf(rwfs_optware_device, sizeof(rwfs_optware_device),
 		 "/dev/ubi%d_0", mtd_rwfs);
+	start_status = services_protected_listener_start_status("MTD Optware services");
+	if (start_status != 0) {
+		/*
+		 * Preserve the MTD request and let PID 1 retry after firewall/mode
+		 * authorization becomes available; this is a deferred start, not a
+		 * failed router boot operation.
+		 */
+		rwfs_optware_start_pending = 1;
+		logmessage(LOGNAME,
+			   "deferring MTD Optware startup because router firewall authorization is not verified (status=%d)",
+			   start_status);
+		rwfs_optware_schedule_retry();
+		rwfs_optware_schedule_result_poll();
+		return 0;
+	}
 	rwfs_optware_start_pending = 1;
 	start_status = rwfs_optware_start_worker();
 	if (start_status != 0) {

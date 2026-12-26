@@ -4,6 +4,8 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+RC_COMMON = ROOT / "trunk/user/rc/src/common_ex.c"
+RC_STORAGE = ROOT / "trunk/user/rc/src/services_stor.c"
 HELPER = ROOT / "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
 DEV_INIT = ROOT / "trunk/user/scripts/files/sbin/dev_init.sh"
 DEV_INIT_CHECK = ROOT / "scripts/check_dev_init_boot.py"
@@ -24,6 +26,8 @@ def require(condition: bool, message: str) -> None:
 
 
 helper = HELPER.read_text()
+rc_common = RC_COMMON.read_text()
+rc_storage = RC_STORAGE.read_text()
 dev_init = DEV_INIT.read_text()
 dev_check = DEV_INIT_CHECK.read_text()
 lock_test = LOCK_TEST.read_text()
@@ -885,3 +889,61 @@ for path in (
 ):
     require(workflow.count('      - "' + path + '"') == 2,
             "both Process workflow events must watch " + path)
+
+# Router-provided Optware init.d hooks are user-controlled and may create
+# wildcard listeners. They must obey the same firewall/mode authorization
+# gate as built-in protected listeners at every startup entrypoint.
+def c_function_body(source: str, signature: str) -> str:
+    start = source.index(signature)
+    brace = source.index("{", start)
+    depth = 0
+    for pos in range(brace, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[brace + 1:pos]
+    raise AssertionError("unterminated C function: " + signature)
+
+
+mtd_start = c_function_body(rc_common, "int start_rwfs_optware(void)")
+mtd_auth = mtd_start.index(
+    'services_protected_listener_start_status("MTD Optware services")'
+)
+mtd_worker = mtd_start.index("rwfs_optware_start_worker()")
+require(mtd_auth < mtd_worker and
+        "rwfs_optware_start_pending = 1;" in mtd_start[mtd_auth:mtd_worker] and
+        "rwfs_optware_schedule_retry();" in mtd_start[mtd_auth:mtd_worker] and
+        "rwfs_optware_schedule_result_poll();" in mtd_start[mtd_auth:mtd_worker] and
+        "return 0;" in mtd_start[mtd_auth:mtd_worker],
+        "unauthorized MTD Optware startup must remain pending and retry without failing boot")
+
+mtd_retry = c_function_body(rc_common, "retry_rwfs_optware(void)")
+mtd_retry_auth = mtd_retry.index(
+    'services_protected_listener_start_status("MTD Optware services")'
+)
+mtd_retry_worker = mtd_retry.index("rwfs_optware_start_worker()")
+require(mtd_retry_auth < mtd_retry_worker and
+        "rwfs_optware_schedule_retry();" in mtd_retry[mtd_retry_auth:mtd_retry_worker] and
+        "return 1;" in mtd_retry[mtd_retry_auth:mtd_retry_worker],
+        "MTD Optware retries must recheck authorization before relaunch")
+
+storage_optware_start = c_function_body(
+    rc_storage, "storage_optware_start_async(void)"
+)
+storage_auth = storage_optware_start.index(
+    'services_protected_listener_start_status("removable-storage Optware services")'
+)
+storage_pipe = storage_optware_start.index("pipe(pipe_fd)")
+storage_fork = storage_optware_start.index("fork()")
+require(storage_auth < storage_pipe < storage_fork and
+        "return -1;" in storage_optware_start[storage_auth:storage_pipe] and
+        "usb_opt_start pending" in storage_optware_start,
+        "removable-storage Optware hooks must be authorization-gated before worker creation")
+
+stor_retry = c_function_body(rc_storage, "try_start_stor_apps(void)")
+require("storage_optware_start_async() != 0" in stor_retry and
+        "need_optware ? -1 : 0" in stor_retry,
+        "blocked removable Optware startup must retain its pending marker for deferred retry")
+
