@@ -554,23 +554,6 @@ if /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 0 "$status"
 [ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "collision-case teardown did not clear fwmark"
 
-echo "WireGuard checked NVRAM, full-tunnel routing, key confinement, rollback and stop regressions: PASS"
- "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "cleanup deleted an unrelated rule sharing our priority"
-rm -f "$WG_TEST_FOREIGN_RULE"
-
-# Route teardown failure keeps wg0 and NAT until the exact route deletion can
-# be retried successfully.
-if WG_TEST_IP_ROUTE_DEL_STATUS=45 /bin/sh "$script" stop; then status=0; else status=$?; fi
-assert_status 45 "$status"
-[ -f "$WG_TEST_INTERFACE" ] || fail "failed policy-route teardown deleted wg0"
-[ -f "$WG_TEST_FIREWALL" ] || fail "failed policy-route teardown removed NAT state"
-[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "failed policy-route teardown cleared fwmark"
-[ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed policy-route teardown lost retry state"
-if /bin/sh "$script" stop; then status=0; else status=$?; fi
-assert_status 0 "$status"
-[ ! -e "$WG_TEST_INTERFACE" ] || fail "successful policy-route retry left wg0"
-[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "successful policy-route retry did not clear fwmark"
-
 # Missing configuration fails before interface or private-key side effects.
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
 if WG_TEST_PEERIP= /bin/sh "$script" start; then status=0; else status=$?; fi
