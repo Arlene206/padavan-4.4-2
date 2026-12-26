@@ -60,6 +60,25 @@ assert "firewall_startup_policy_remote_service_runtime_refresh_allowed(" in refr
 assert "vpn_server_runtime_start_allowed = allow_remote_listeners;" in refresh
 assert "services_stop_remote_listeners_on_revoke(allow_remote_listeners)" in refresh
 
+snapshot_remove = compact(
+    body(
+        (RC / "firewall_ex.c").read_text(),
+        "firewall_remove_restore_snapshot(const char *path, void *context)",
+    )
+)
+snapshot_errno_capture = snapshot_remove.index("saved_errno=errno>0?errno:EIO;")
+snapshot_log = snapshot_remove.index(
+    'logmessage(LOGNAME,"Cannotremovefirewallsnapshot%s(errno=%d)",'
+)
+snapshot_errno_restore = snapshot_remove.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", snapshot_log
+)
+snapshot_return = snapshot_remove.index("return-1;", snapshot_errno_restore)
+assert (
+    snapshot_errno_capture < snapshot_log
+    < snapshot_errno_restore < snapshot_return
+)
+
 remote_stops = body(
     SERVICES,
     "static int\nservices_stop_remote_listeners_on_revoke(int allow_remote_listeners)\n{",

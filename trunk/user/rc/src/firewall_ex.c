@@ -320,10 +320,16 @@ firewall_restore_core_table(const char *family, const char *table,
 static int
 firewall_remove_restore_snapshot(const char *path, void *context)
 {
+	int saved_errno;
+
 	(void)context;
 	if (firewall_snapshot_unlink_if_present(path) == 0)
 		return 0;
-	logmessage(LOGNAME, "Cannot remove firewall snapshot %s (errno=%d)", path, errno);
+	saved_errno = errno > 0 ? errno : EIO;
+	logmessage(LOGNAME,
+		   "Cannot remove firewall snapshot %s (errno=%d)",
+		   path, saved_errno);
+	rc_service_lifecycle_restore_errno(saved_errno);
 	return -1;
 }
 
