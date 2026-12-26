@@ -69,18 +69,22 @@ mtd_lookup = start.index("mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);")
 mtd_errno_capture = start.index("mtd_lookup_errno = errno;", mtd_lookup)
 mtd_policy = start.index("storage_optware_mtd_start_status(", mtd_errno_capture)
 mtd_error = start.index("if (start_status != 0)", mtd_policy)
-mtd_errno_restore = start.index("errno = start_status;", mtd_error)
+mtd_log = start.index("cannot identify RWFS MTD partition", mtd_error)
+mtd_errno_restore = start.index("errno = start_status;", mtd_log)
 mtd_optional = start.index("if (!mtd_start_allowed)", mtd_errno_restore)
 mtd_worker = start.index("rwfs_optware_start_worker(0)", mtd_optional)
 assert "mtd_rwfs, mtd_lookup_errno, &mtd_start_allowed" in start
-assert mtd_lookup_reset < mtd_lookup < mtd_errno_capture < mtd_policy < mtd_error < mtd_errno_restore < mtd_optional < mtd_worker
+assert mtd_lookup_reset < mtd_lookup < mtd_errno_capture < mtd_policy < mtd_error < mtd_log < mtd_errno_restore < mtd_optional < mtd_worker
 assert "if (mtd_rwfs < 3)" not in start
 
 # Unexpected mountpoint stat failures must never be collapsed into absence.
 start_inspect = start.index("check_if_dir_exist_status(")
 start_error = start.index("if (mountpoint_check_status != 0)", start_inspect)
-start_return = start.index("return mountpoint_check_status;", start_error)
+start_mount_log = start.index("cannot inspect RWFS mountpoint", start_error)
+start_mount_errno = start.index("errno = mountpoint_check_status;", start_mount_log)
+start_return = start.index("return mountpoint_check_status;", start_mount_errno)
 start_mtd = start.index("mtd_rwfs = mtd_dev_idx", start_return)
+assert start_inspect < start_error < start_mount_log < start_mount_errno < start_return < start_mtd
 start_worker = start.index("rwfs_optware_start_worker(0)", start_mtd)
 assert start_inspect < start_error < start_return < start_mtd < start_worker
 assert "check_if_dir_exist(MP_MTD_RWFS)" not in start

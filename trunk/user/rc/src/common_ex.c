@@ -1825,10 +1825,10 @@ int start_rwfs_optware(void)
 	if (mountpoint_check_status != 0) {
 		if (mountpoint_check_status < 0)
 			mountpoint_check_status = errno > 0 ? errno : EIO;
-		errno = mountpoint_check_status;
 		logmessage(LOGNAME,
 			   "cannot inspect RWFS mountpoint %s; refusing Optware startup (status=%d)",
 			   MP_MTD_RWFS, mountpoint_check_status);
+		errno = mountpoint_check_status;
 		return mountpoint_check_status;
 	}
 	if (!rwfs_is_dir)
@@ -1841,10 +1841,10 @@ int start_rwfs_optware(void)
 	start_status = storage_optware_mtd_start_status(
 		mtd_rwfs, mtd_lookup_errno, &mtd_start_allowed);
 	if (start_status != 0) {
-		errno = start_status;
 		logmessage(LOGNAME,
 			   "cannot identify RWFS MTD partition; refusing Optware startup (status=%d)",
 			   start_status);
+		errno = start_status;
 		return start_status;
 	}
 	if (!mtd_start_allowed)
