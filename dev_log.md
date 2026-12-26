@@ -1,3 +1,10 @@
+## 2026-12-26 — Fix exact function-signature assertion in Optware source contract
+
+- The helper is now a standalone resolver, but inspection of the Process static checker found its signature assertion encoded a literal backslash-n rather than a newline. Replaced that fragile escape with Python `chr(10)`, so the contract counts the actual function definitions and verifies their order.
+- Base `main` SHA: `1d6284b4ec49b6f6e4baca50ff827d53884c995e`. Storage Hotplug, Process lifecycle and XY-C1 Actions on the preceding helper correction remain pending at last poll; this checker-only correction supersedes the prior Process run. No local test execution or firmware result is claimed.
+
+---
+
 ## 2026-12-26 — Correct Optware hook resolver function placement
 
 - Follow-up to `91a95fedef18601f0785d6d48154a62622b60d5e`: source inspection caught a malformed insertion where the resolver text was placed inside the runner body and the previous runner tail remained at top level. The new root-aware path therefore had no standalone resolver; that SHA is not considered verified.

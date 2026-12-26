@@ -89,10 +89,11 @@ require("readlink -f -n" in resolver_body and
         "Optware service hooks accept in-tree symlinks and reject external targets: PASS" in start_test,
         "Optware service hooks must resolve symlinks inside the mounted tree and reject external targets")
 
-require(helper.count("optware_lifecycle_resolve_service_hook()\\n{") == 1 and
-        helper.count("optware_lifecycle_run_service()\\n{") == 1 and
-        helper.index("optware_lifecycle_resolve_service_hook()\\n{") <
-        helper.index("optware_lifecycle_run_service()\\n{"),
+resolver_signature = "optware_lifecycle_resolve_service_hook()" + chr(10) + "{"
+runner_signature = "optware_lifecycle_run_service()" + chr(10) + "{"
+require(helper.count(resolver_signature) == 1 and
+        helper.count(runner_signature) == 1 and
+        helper.index(resolver_signature) < helper.index(runner_signature),
         "Optware hook resolver must be a standalone function declared before the runner")
 aria2_service = (ROOT / "trunk/user/optware/K95aria2").read_text()
 transmission_service = (ROOT / "trunk/user/optware/K95transmission").read_text()
