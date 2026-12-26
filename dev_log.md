@@ -1,3 +1,12 @@
+## 2026-12-26 — Separate static WAN route readiness from optional post-route failures
+
+- Found a startup-gate mismatch: static IPoE already exposes its core IPv4 route result separately and uses it to decide whether UPnP may be refreshed, but `init_router()` gated both VPN server and UPnP startup on the full `start_wan()` diagnostic status. A later best-effort post-route failure (for example, a custom post-up hook or optional service) therefore denied remote listeners even when static IPv4 configuration and routing had succeeded. The full WAN status remains important for reporting DEGRADED boot and is not discarded.
+- Added `start_wan_with_remote_service_status()`: static IPoE derives remote-listener readiness from prior WAN preparation, static configuration and the core route phase; dynamic WAN and pre-route aborts retain the prior strict full-status gate. The legacy `start_wan()` API and full diagnostic return remain unchanged. VPN/UPnP boot authorization now consumes the distinct readiness result.
+- Added GNU89-compatible route-policy regressions proving later optional failures do not revoke a ready static IPv4 path, while prior preparation, configuration and route failures remain fail-closed. Extended the WAN route workflow's embedded source contract; its existing GNU89 ASan/UBSan step executes the policy test.
+- Parent `main`: `b1951c16f7272b5addd7865f403a1947b6ffc788`. Exact-head WAN route Actions are required. No local checkout/toolchain run, target firmware build, or physical-router validation is claimed.
+
+---
+
 ## 2026-12-26 — Make required iNIC bridge source contract formatting-tolerant
 
 - LAN bridge workflow #51980207719 on exact SHA `c4d416f75f70952cf05914b3c1f24dc697987eea` passed all three GNU89 ASan/UBSan policy binaries and the LAN DHCP-stop integration checker, then failed at the generic bridge required-operation string matcher for `required iNIC MII module`. The production status merge was present and correctly ordered, but its multiline call had a space after the opening parenthesis that the generic single-line capture template did not allow.

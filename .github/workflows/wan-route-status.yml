@@ -1896,6 +1896,23 @@ jobs:
           assert "MAN route setup incomplete" in wanx
           assert "WAN physical IPv6 setup incomplete" in wanx
 
+          # Static IPoE keeps diagnostic WAN status separate from IPv4
+          # route readiness so later optional post-route failures do not
+          # suppress otherwise-authorized remote VPN and UPnP startup.
+          wan_start_internal = body(wan, "start_wan_internal(int *remote_service_status_out)")
+          assert "static_wan_pre_route_status = wan_start_status;" in wan_start_internal
+          assert "route_status_static_wan_remote_service_status(" in wan_start_internal
+          assert "remote_service_status_ready = 1;" in wan_start_internal
+          assert "remote_service_status_ready ? remote_service_status : wan_start_status" in "".join(wan_start_internal.split())
+          assert "int start_wan_with_remote_service_status(int *remote_service_status_out)" in wan
+          init_router = body(rc_source, "init_router(void)")
+          init_router_compact = "".join(init_router.split())
+          assert "wan_start_status=start_wan_with_remote_service_status(&wan_remote_service_status);" in init_router_compact
+          assert "firewall_startup_policy_vpn_boot_allowed(is_ap_mode,firewall_startup_status,wan_remote_service_status)" in init_router_compact
+          assert "firewall_startup_policy_upnp_boot_allowed(is_ap_mode,firewall_startup_status,wan_remote_service_status)" in init_router_compact
+          assert "rc_first_service_start_status(boot_services_status,wan_start_status)" in init_router_compact
+          assert "test_static_wan_remote_service_gate_ignores_post_route_optional_failures" in route_status_test
+
           bound = body(wan, "udhcpc_bound(char *wan_ifname, int is_renew_mode)")
           assert "int interface_status, rollback_status, route_setup_status, mtu_status;" in bound
           assert "mtu_status = set_interface_mtu(wan_ifname, dhcp_mtu);" in bound

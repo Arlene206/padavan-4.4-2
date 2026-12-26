@@ -3909,8 +3909,8 @@ wan_start_abort_with_error_state(int failure_status)
 	return rc_first_service_start_status(failure_status, publish_status);
 }
 
-int
-start_wan(void)
+static int
+start_wan_internal(int *remote_service_status_out)
 {
 	int unit, wan_proto, wan_mtu;
 	int vlan_result, mtu_status, interface_status, interface_cleanup_status;
@@ -3918,6 +3918,7 @@ start_wan(void)
 	int callback_status;
 	int static_address_clear_status;
 	int wan_start_status = 0, wan_up_status, wan_route_status = 0, sysctl_status;
+	int remote_service_status = 0, remote_service_status_ready = 0;
 	int tcp_syncookies_enabled = 0;
 	int tcp_syncookies_status = 0;
 	int nvram_status, modem_type, ifname_status;
@@ -3931,7 +3932,7 @@ start_wan(void)
 		logmessage(LOGNAME,
 			   "aborting WAN startup because configured WAN protocol staging failed (status=%d)",
 			   wan_start_status);
-		return wan_start_abort_with_error_state(wan_start_status);
+		return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);
 	}
 
 	/* Read the security policy before any WAN setup side effects. */
@@ -3941,7 +3942,7 @@ start_wan(void)
 		logmessage(LOGNAME,
 			   "aborting WAN startup: cannot read TCP SYN-cookie setting (status=%d)",
 			   nvram_status);
-		return wan_start_abort_with_error_state(nvram_status);
+		return wan_start_abort_with_remote_service_status(nvram_status, remote_service_status_out);
 	}
 	tcp_syncookies_enabled = tcp_syncookies_enabled ? 1 : 0;
 	sysctl_status = set_tcp_syncookies(tcp_syncookies_enabled, &tcp_syncookies_status);
@@ -3954,8 +3955,9 @@ start_wan(void)
 		logmessage(LOGNAME,
 			   "aborting WAN startup: configured TCP SYN cookies could not be applied (status=%d)",
 			   tcp_syncookies_status);
-		return wan_start_abort_with_error_state(
-			rc_first_service_start_status(wan_start_status, tcp_syncookies_status));
+		return wan_start_abort_with_remote_service_status(
+			rc_first_service_start_status(wan_start_status, tcp_syncookies_status),
+			remote_service_status_out);
 	}
 
 	/* Secure PPP callback/peer storage before publishing callback links. */
@@ -3965,7 +3967,7 @@ start_wan(void)
 			wan_start_status, callback_status);
 		logmessage(LOGNAME, "aborting WAN startup: PPP callback/peer directory setup failed (errno=%d)",
 			   callback_status);
-		return wan_start_abort_with_error_state(wan_start_status);
+		return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);
 	}
 
 	vlan_result = config_vinet_wan();
@@ -3976,7 +3978,7 @@ start_wan(void)
 		cleanup_status = remove_cb_links();
 		if (cleanup_status != 0)
 			logmessage(LOGNAME, "WAN startup callback cleanup incomplete (status=%d)", cleanup_status);
-		return wan_start_abort_with_error_state(wan_start_status);
+		return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);
 	}
 
 	/*
@@ -3993,7 +3995,7 @@ start_wan(void)
 		cleanup_status = remove_cb_links();
 		if (cleanup_status != 0)
 			logmessage(LOGNAME, "WAN startup callback cleanup incomplete (status=%d)", cleanup_status);
-		return wan_start_abort_with_error_state(wan_start_status);
+		return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);
 	}
 
 	vlan_result = launch_viptv_wan();
@@ -4710,6 +4712,8 @@ start_wan(void)
 
 			/* We are done configuration */
 			if (wan_proto == IPV4_WAN_PROTO_IPOE_STATIC) {
+				int static_wan_pre_route_status = wan_start_status;
+
 				if (!wan_err) {
 					wan_up_status = wan_up_internal_with_route_status(
 						wan_ifname, unit, 1, &wan_route_status);
@@ -4738,6 +4742,9 @@ start_wan(void)
 						logmessage(LOGNAME, "UPnP update incomplete after WAN startup (status=%d)", wan_upnp_status);
 					}
 				}
+				remote_service_status = route_status_static_wan_remote_service_status(
+					static_wan_pre_route_status, wan_err, wan_route_status);
+				remote_service_status_ready = 1;
 			} else {
 				dhcp_status = start_udhcpc_wan(wan_ifname, unit, 0);
 				if (dhcp_status != 0) {
@@ -4773,6 +4780,36 @@ start_wan(void)
 
 	{
 		int passthrough_status = set_passthrough_pppoe(1);
+		if (passthrough_status != 0) {
+			wan_start_status = rc_first_service_start_status(
+				wan_start_status, passthrough_status);
+			logmessage(LOGNAME, "PPPoE passthrough startup incomplete (status=%d)",
+				   passthrough_status);
+		}
+	}
+
+	if (remote_service_status_out)
+		*remote_service_status_out = remote_service_status_ready ?
+			remote_service_status : wan_start_status;
+	return wan_start_status;
+}
+
+int
+start_wan_with_remote_service_status(int *remote_service_status_out)
+{
+	if (!remote_service_status_out) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return start_wan_internal(remote_service_status_out);
+}
+
+int
+start_wan(void)
+{
+	return start_wan_internal(NULL);
+}
+);
 		if (passthrough_status != 0) {
 			wan_start_status = rc_first_service_start_status(
 				wan_start_status, passthrough_status);

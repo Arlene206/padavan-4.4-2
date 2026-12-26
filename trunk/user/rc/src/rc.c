@@ -4228,6 +4228,7 @@ init_router(void)
 	int wireless_auth_rollback_status = 0;
 	int switch_wan_status = EIO;
 	int wan_start_status = 0;
+	int wan_remote_service_status = 0;
 	int nvram_setup_status, legacy_migration_status;
 	int eeprom_params_status;
 	int legacy_migration_changed = 0;
@@ -4591,7 +4592,8 @@ init_router(void)
 			}
 #endif
 		} else {
-			wan_start_status = start_wan();
+			wan_start_status = start_wan_with_remote_service_status(
+				&wan_remote_service_status);
 			if (wan_start_status != 0)
 				logmessage(LOGNAME, "WAN boot startup incomplete (status=%d)", wan_start_status);
 			boot_services_status = rc_first_service_start_status(
@@ -4605,10 +4607,10 @@ init_router(void)
 		firewall_startup_policy_protected_listeners_boot_allowed_checked(
 			ap_mode_status, is_ap_mode, firewall_startup_status);
 	vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(
-		is_ap_mode, firewall_startup_status, wan_start_status);
+		is_ap_mode, firewall_startup_status, wan_remote_service_status);
 	services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);
 	upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(
-		is_ap_mode, firewall_startup_status, wan_start_status);
+		is_ap_mode, firewall_startup_status, wan_remote_service_status);
 	services_set_upnp_boot_start_allowed(upnp_start_allowed);
 	{
 		int service_start_status = start_services_once(
