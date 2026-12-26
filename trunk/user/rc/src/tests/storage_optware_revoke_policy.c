@@ -35,9 +35,11 @@ test_retry_and_resume_gates(void)
         assert(!storage_optware_revoke_retry_allowed(0, 0));
         assert(!storage_optware_revoke_retry_allowed(1, 3));
 
-        assert(storage_optware_revoke_resume_allowed(1, 0, 0));
-        assert(!storage_optware_revoke_resume_allowed(1, 1, 0));
-        assert(!storage_optware_revoke_resume_allowed(1, 0, 1));
+        assert(storage_optware_revoke_resume_allowed(1, 0, 0, 1));
+        assert(!storage_optware_revoke_resume_allowed(1, 1, 0, 1));
+        assert(!storage_optware_revoke_resume_allowed(1, 0, 1, 1));
+        assert(!storage_optware_revoke_resume_allowed(1, 0, 0, 0));
+        assert(!storage_optware_revoke_resume_allowed(0, 0, 0, 1));
 
         assert(storage_optware_revoke_authorization_poll_required(1, 1, 1));
         assert(storage_optware_revoke_authorization_poll_required(1, 1, -1));

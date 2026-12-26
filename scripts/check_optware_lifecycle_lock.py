@@ -1043,7 +1043,8 @@ require("storage_optware_revoke_retry_allowed(storage_optware_revoke_pending,sto
 
 require("storage_optware_revoke_resume_allowed(" in revoke_retry and
         "storage_optware_revoke_authorization_poll_required(" in revoke_retry and
-        "storage_optware_revoke_complete ||" in revoke_retry and
+        "storage_optware_revoke_complete" in revoke_retry and
+        "stop_complete" in revoke_policy and
         "start_result=storage_optware_revoke_start_worker();" in "".join(revoke_retry.split()) and
         "storage_optware_revoke_retry_at=uptime()+STORAGE_OPTWARE_REVOKE_RETRY_SECONDS;" in "".join(revoke_retry.split()) and
         "init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);" in revoke_retry,

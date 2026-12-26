@@ -20,9 +20,14 @@ static inline int storage_optware_revoke_retry_allowed(int revoke_pending,unsign
 {
  return revoke_pending && attempts < STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS;
 }
-static inline int storage_optware_revoke_resume_allowed(int restart_pending,int auth_status,int active)
+static inline int
+storage_optware_revoke_resume_allowed(int restart_pending,
+                                     int auth_status,
+                                     int worker_active,
+                                     int stop_complete)
 {
- return restart_pending && auth_status == 0 && !active;
+ return restart_pending && auth_status == 0 &&
+        !worker_active && stop_complete;
 }
 
 /*
