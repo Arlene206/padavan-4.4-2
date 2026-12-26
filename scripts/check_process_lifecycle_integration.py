@@ -3357,10 +3357,10 @@ assert not re.search(r'(?m)^\s*system\("modprobe xt_TPROXY"\);$', iappd_boot)
 print("IAPPD RC restart, TPROXY load and post-start test status propagation: PASS")
 
 optional_boot_calls = (
-    ("APP_SCUT", "int scut_start_status = start_scutclient();",
-     "scut_start_status", "SCUT client boot startup failed (status=%d)"),
-    ("APP_MENTOHUST", "int mentohust_start_status = start_mentohust();",
-     "mentohust_start_status", "MentoHUST boot startup failed (status=%d)"),
+    ("APP_SCUT", "scut_start_status", "scut_start_errno",
+     "start_scutclient()", "SCUT client boot startup failed (status=%d)"),
+    ("APP_MENTOHUST", "mentohust_start_status", "mentohust_start_errno",
+     "start_mentohust()", "MentoHUST boot startup failed (status=%d)"),
 )
 skipdb_boot_call = (
     "errno=0;skipdb_start_status=start_skipdbv2();skipdb_start_errno=errno;"
@@ -3373,16 +3373,30 @@ assert skipdb_boot_call in "".join(iappd_boot.split())
 assert "rc_first_service_start_status(start_status,skipdb_start_status)" not in "".join(iappd_boot.split())
 
 optional_call_positions = []
-for feature, assignment, status_name, diagnostic in optional_boot_calls:
+for feature, status_name, errno_name, start_call, diagnostic in optional_boot_calls:
     feature_at = iappd_boot.index("#if defined(" + feature + ")")
-    call_at = iappd_boot.index(assignment)
-    check_at = iappd_boot.index("if (" + status_name + " != 0)", call_at)
-    log_at = iappd_boot.index(diagnostic, check_at)
-    assert feature_at < call_at < check_at < log_at
-    assert "logmessage(LOGNAME," in iappd_boot[check_at:log_at]
-    assert "start_status = rc_first_service_start_status(" in iappd_boot[log_at:]
-    assert "start_status, " + status_name in iappd_boot[log_at:]
-    optional_call_positions.append(call_at)
+    feature_end = iappd_boot.index("#endif", feature_at)
+    feature_block = iappd_boot[feature_at:feature_end]
+    call_at = feature_block.index(status_name + " = " + start_call)
+    check_at = feature_block.index("if (" + status_name + " != 0)", call_at)
+    log_at = feature_block.index(diagnostic, check_at)
+    feature_compact = "".join(feature_block.split())
+    assert "int " + status_name + ", " + errno_name + ";" in feature_block
+    assert (
+        "errno=0;" + status_name + "=" + start_call + ";" +
+        errno_name + "=errno;"
+    ) in feature_compact
+    assert feature_at + call_at < feature_at + check_at < feature_at + log_at
+    assert "logmessage(LOGNAME," in feature_block[check_at:log_at]
+    assert (
+        "start_status=rc_service_start_status_with_errno("
+        "start_status," + status_name + "," + errno_name + ");"
+    ) in feature_compact
+    assert (
+        "rc_first_service_start_status(start_status," + status_name + ")"
+        not in feature_compact
+    )
+    optional_call_positions.append(feature_at + call_at)
 assert optional_call_positions == sorted(optional_call_positions)
 
 protected_optional_boot_calls = (

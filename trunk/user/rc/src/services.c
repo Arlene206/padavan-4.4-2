@@ -4782,11 +4782,16 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_SCUT)
 	{
-		int scut_start_status = start_scutclient();
+		int scut_start_status, scut_start_errno;
+
+		errno = 0;
+		scut_start_status = start_scutclient();
+		scut_start_errno = errno;
 		if (scut_start_status != 0)
 			logmessage(LOGNAME, "SCUT client boot startup failed (status=%d)",
 				   scut_start_status);
-		start_status = rc_first_service_start_status(start_status, scut_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, scut_start_status, scut_start_errno);
 	}
 #endif
 #if defined(APP_DNSFORWARDER)
@@ -5023,11 +5028,16 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	}
 #if defined(APP_MENTOHUST)
 	{
-		int mentohust_start_status = start_mentohust();
+		int mentohust_start_status, mentohust_start_errno;
+
+		errno = 0;
+		mentohust_start_status = start_mentohust();
+		mentohust_start_errno = errno;
 		if (mentohust_start_status != 0)
 			logmessage(LOGNAME, "MentoHUST boot startup failed (status=%d)",
 				   mentohust_start_status);
-		start_status = rc_first_service_start_status(start_status, mentohust_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, mentohust_start_status, mentohust_start_errno);
 	}
 #endif
 	{

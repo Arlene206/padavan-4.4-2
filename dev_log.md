@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve SCUT and MentoHUST launcher errno at boot
+
+- `start_scutclient()` and `start_mentohust()` delegate to their shell launchers through `eval()`, which can return `-1` with an actionable `errno` when process creation/wait fails. Their PID 1 call sites previously logged first-error statuses and used the raw first-status helper without capturing errno.
+- Both optional-service boot callers now clear/capture errno immediately after their respective launchers and aggregate with `rc_service_start_status_with_errno()`. The Process lifecycle checker now asserts the errno-capture-before-diagnostic contract and rejects the old lossy aggregation.
+- Parent main: `b05449dbe17a0d55a4c39320aa6b6ecf11dd0313`. Exact-SHA Process lifecycle and firmware Actions pending; no local firmware or hardware validation is claimed.
+
 ## 2026-12-26 — Preserve SQM launcher errno in boot aggregation
 
 - `start_sqm()` delegates to `eval("/usr/lib/sqm/run.sh")`, so a launcher/wait failure can return `-1` with the cause in `errno`. PID 1 logged the status and aggregated the raw negative value without preserving that errno.
