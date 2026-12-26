@@ -1,3 +1,25 @@
+<!-- CURRENT_SESSION_SNAPSHOT_BEGIN -->
+## Latest verified session snapshot — 2026-12-26
+
+- Main code HEAD at refresh: `bba1834ae0a0bdbdef61d1268ec5dcc39345ad15` — docs: refresh cross-session development handoff
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`
+- Actions queried for this exact main SHA:
+- AI handoff documentation contract: completed/failure; run 51939464506; undefined
+
+### Completed code work
+- Removable Optware revoke retry/authorization polling; tri-state, fail-closed `/proc/mounts` inventory with shell fixtures.
+- MTD/RWFS firewall revocation runs `/usr/bin/opt-revoke.sh` in the retained asynchronous worker; hook result and worker-group retirement are required before clearing pending revoke state or resuming startup.
+- MTD revoke policy regression tests cover hook failure and worker-retirement failure; source/workflow checks follow the explicit worker mode.
+- Fixed the XY-C1 checker whitespace regex in `scripts/check_rwfs_mount_integration.py` after the earlier exact-SHA cross-build check exposed the over-escaped expression.
+- No local MIPS firmware build was run. Treat GitHub Actions as the build/test authority.
+
+### First task for the next session
+1. Resolve any non-PASS run listed above for this exact SHA; the process lifecycle and XY-C1 cross-build checks are especially relevant to the RWFS worker and declaration checker.
+2. Once exact-SHA CI is green, inspect RWFS child-result read/worker-group retirement edge cases and add a focused regression before changing implementation.
+3. Continue the next concrete P1 in `REFACTOR_ROADMAP.md`. Keep commits atomic and update `main` only with `expected_sha` and `force:false`.
+
+<!-- CURRENT_SESSION_SNAPSHOT_END -->
+
 # Session continuation — 2026-12-26
 
 ## Verified repository state
