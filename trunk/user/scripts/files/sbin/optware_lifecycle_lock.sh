@@ -273,6 +273,35 @@ optware_lifecycle_mount_matches()
 	esac
 }
 
+# Resolve a service-hook symlink only when its canonical target remains
+# beneath the mounted Optware root. Package hooks may intentionally link to
+# /opt/bin, but a leaf link to a host path must never run as root.
+optware_lifecycle_resolve_service_hook()
+{
+	local _optware_hook_root _optware_hook_path _optware_hook_resolved
+
+	[ "$#" -eq 2 ] || return 2
+	_optware_hook_root=$1
+	_optware_hook_path=$2
+
+	case "$_optware_hook_path" in
+		"$_optware_hook_root"/*) ;;
+		*) return 1 ;;
+	esac
+
+	# -n plus a sentinel preserves a target pathname ending in newline.
+	_optware_hook_resolved=$(readlink -f -n "$_optware_hook_path" && printf '\001') || return 1
+	_optware_hook_resolved=${_optware_hook_resolved%?}
+	case "$_optware_hook_resolved" in
+		"$_optware_hook_root"/*) ;;
+		*) return 1 ;;
+	esac
+	[ -f "$_optware_hook_resolved" ] && [ -x "$_optware_hook_resolved" ] || return 1
+
+	optware_lifecycle_resolved_service_hook=$_optware_hook_resolved
+	return 0
+}
+
 # Only explicitly marked hooks and the known aria2/transmission S/K
 # wrappers receive fd 9. These managed hooks synchronously invoke the daemon
 # controllers, which validate this inherited lock inode. Arbitrary user hooks
@@ -302,22 +331,6 @@ optware_lifecycle_run_service()
 			;;
 		*)
 			"$_optware_service_exec" "$2" 9>&-
-			;;
-		esac
-	fi
-}
-
-	[ "$#" -eq 2 ] || return 1
-	_optware_service_lock_marker=$(sed -n '2p' "$1" 2>/dev/null) || return 1
-	if [ "$_optware_service_lock_marker" = "# OPTWARE_LIFECYCLE_LOCK_FD=9" ]; then
-		"$1" "$2"
-	else
-		case "${1##*/}" in
-		S??aria2|S??transmission|K95aria2|K95transmission)
-			"$1" "$2"
-			;;
-		*)
-			"$1" "$2" 9>&-
 			;;
 		esac
 	fi

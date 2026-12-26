@@ -1,3 +1,11 @@
+## 2026-12-26 — Correct Optware hook resolver function placement
+
+- Follow-up to `91a95fedef18601f0785d6d48154a62622b60d5e`: source inspection caught a malformed insertion where the resolver text was placed inside the runner body and the previous runner tail remained at top level. The new root-aware path therefore had no standalone resolver; that SHA is not considered verified.
+- Rebuilt the helper section with a standalone `optware_lifecycle_resolve_service_hook()` before `optware_lifecycle_run_service()`, removed the duplicate stale body, and tightened the Process source contract to require exactly one standalone resolver and runner in the correct order.
+- Base `main` SHA: `91a95fedef18601f0785d6d48154a62622b60d5e`. Exact-head Storage Hotplug and Process Actions for the preceding SHA were still running at inspection; this correction supersedes them. New exact-SHA Actions are required. No local shell or firmware result is claimed.
+
+---
+
 ## 2026-12-26 — Keep Optware service-hook symlinks inside the mounted tree
 
 - Found a distinct privileged execution gap after parent-directory validation: the hook loop followed executable leaf symlinks without constraining their target. A link such as `/opt/etc/init.d/S02-foo -> /etc/rc.local` could execute a host-root script.
