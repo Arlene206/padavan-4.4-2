@@ -1,3 +1,8 @@
+## 2026-12-26 — Correct DHCPv6 IA checker quote escaping
+
+- The new ifaddrconf checker assertion contained two backslashes before the apostrophe in a single-quoted Python literal; that would terminate the literal incorrectly. Reduced it to the single escape used by the existing checker assertion. The production C change from 51b4c9e remains unchanged.
+- This is a checker-only correction. Exact-head IA publication Actions must validate the complete checker; no local Python execution is claimed. THIS COMMIT.
+
 ## 2026-12-26 — Clear errno after completed DHCPv6 address operations
 
 - ifaddrconf() deliberately treats certain failed kernel probes as completed address operations: for example, removing an address after the interface has disappeared, or receiving an already-completed add/remove result from the IA policy. The SIOGIFINDEX benign-completion branch returned success while retaining the probe errno; it now clears errno before returning.

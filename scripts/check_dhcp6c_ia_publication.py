@@ -818,7 +818,7 @@ ifindex_complete_success = socket_compact.index(
 )
 ifindex_success_reset = socket_compact.index("errno=0;return0;", ifindex_complete_success)
 ifindex_error_log = socket_compact.index(
-    'bb_perror_msg("can\\'tgetinterfaceindexfor%s",ifname);',
+    'bb_perror_msg("can\'tgetinterfaceindexfor%s",ifname);',
     ifindex_success_reset,
 )
 assert ifindex_close < ifindex_complete_success < ifindex_success_reset < ifindex_error_log
