@@ -23,6 +23,7 @@ on:
       - "trunk/user/rc/src/pid1_sync_child_wait_policy.h"
       - "trunk/user/rc/src/tests/pid1_sync_child_wait_policy.c"
       - "scripts/check_pid1_emergency_shutdown_wait.py"
+      - "scripts/check_pid1_signal_contract.py"
 
 permissions:
   contents: read
