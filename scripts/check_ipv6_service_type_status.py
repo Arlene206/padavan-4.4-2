@@ -952,3 +952,107 @@ assert_wan6_up_error_order(
     "errno=failure_errno;",
     "returnstatus;",
 )
+
+
+# wan6_down() performs best-effort teardown after the first cleanup failure.
+# Preserve the errno paired with route_status_accumulate()'s first status.
+down_compact = "".join(down.split())
+
+def assert_down_order(*tokens):
+    offsets = []
+    cursor = 0
+    for token in tokens:
+        position = down_compact.index(token, cursor)
+        offsets.append(position)
+        cursor = position + len(token)
+    assert offsets == sorted(offsets)
+
+assert_down_order(
+    "errno=0;stop_status=stop_dhcp6c();",
+    "if(stop_status!=0){",
+    "stop_errno=stop_status>0?stop_status:(errno>0?errno:EIO);",
+    'logmessage("WANIPv6","refusingIPv6teardownwhileDHCPv6client/callbackremainsactiveon%s(status=%d)",wan_ifname?wan_ifname:"(unknown)",stop_status);',
+    "errno=stop_errno;",
+    "returnstop_status;",
+)
+for call, diagnostic in (
+    ("get_ipv6_type_status(&ipv6_type)", 'logmessage("WANIPv6","refusingIPv6teardownbecauseserviceconfigurationcannotberead(status=%d)",status);'),
+    ("get_wan_unit_value_copy_status(unit,\"ifname6\",previous_ifname_buffer,sizeof(previous_ifname_buffer))", 'logmessage("WANIPv6","refusingIPv6teardownbecausepreviousinterfaceidentitycannotbereadforunit%d(status=%d)",unit,status);'),
+):
+    call_at = down_compact.index("errno=0;status=" + call)
+    fail_at = down_compact.index("if(status!=0){", call_at)
+    capture_at = down_compact.index(
+        "failure_errno=status>0?status:(errno>0?errno:EIO);", fail_at
+    )
+    log_at = down_compact.index(diagnostic, capture_at)
+    restore_at = down_compact.index("errno=failure_errno;", log_at)
+    ret_at = down_compact.index("returnstatus;", restore_at)
+    assert call_at < fail_at < capture_at < log_at < restore_at < ret_at
+
+for needle, diagnostic in (
+    ("wan6_interface_presence_read(previous_ifname,&previous_if_exists)", 'logmessage("WANIPv6","cannotdeterminewhetherpreviousIPv6interface%sstillexists(status=%d);retainingruntimeidentity",previous_ifname,presence_status);'),
+    ("wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)", 'logmessage("WANIPv6","cannotdetermineSITinterfacepresenceduringteardown(status=%d);retainingruntimeidentity",presence_status);'),
+):
+    call_at = down_compact.index("errno=0;" + needle)
+    fail_at = down_compact.index("if(presence_status!=0){", call_at)
+    capture_at = down_compact.index(
+        "failure_errno=presence_status>0?presence_status:(errno>0?errno:EIO);",
+        fail_at,
+    )
+    log_at = down_compact.index(diagnostic, capture_at)
+    restore_at = down_compact.index("errno=failure_errno;", log_at)
+    ret_at = down_compact.index("returnpresence_status;", restore_at)
+    assert call_at < fail_at < capture_at < log_at < restore_at < ret_at
+
+# The no-interface branch runs both route and metadata cleanup but reports the
+# first failed status; retain the errno from that same first failed operation.
+vanished = down_compact.index("if(!wan6_ifname){")
+vanished_route = down_compact.index("errno=0;status=wan6_sit_route4_cleanup(unit);", vanished)
+vanished_first_capture = down_compact.index(
+    "if(status!=0)failure_errno=status>0?status:(errno>0?errno:EIO);",
+    vanished_route,
+)
+vanished_metadata = down_compact.index("errno=0;clear_status=wan6_clear_runtime_metadata(", vanished_first_capture)
+vanished_second_capture = down_compact.index(
+    "if(status==0&&clear_status!=0)failure_errno=clear_status>0?clear_status:(errno>0?errno:EIO);",
+    vanished_metadata,
+)
+vanished_aggregate = down_compact.index("status=route_status_accumulate(status,clear_status);", vanished_second_capture)
+vanished_log = down_compact.index(
+    'logmessage("WANIPv6","failedtoclearmetadataafterIPv6interfacedisappearance(status=%d)",status);',
+    vanished_aggregate,
+)
+vanished_restore = down_compact.index("errno=failure_errno>0?failure_errno:EIO;", vanished_log)
+vanished_return = down_compact.index("returnstatus;", vanished_restore)
+assert vanished_route < vanished_first_capture < vanished_metadata < vanished_second_capture < vanished_aggregate < vanished_log < vanished_restore < vanished_return
+
+# All regular teardown operations capture the first failure before logging and
+# restore it after subsequent best-effort cleanup.
+for call in (
+    "control_if_ipv6_radv(wan_ifname,0)",
+    "control_if_ipv6_autoconf(wan_ifname,0)",
+    "control_if_ipv6_radv(wan6_ifname,0)",
+    "control_if_ipv6_autoconf(wan6_ifname,0)",
+    'eval("ip","link","set","dev",IFNAME_SIT,"down")',
+    "clear_if_route6(wan6_ifname)",
+    "clear_if_neigh6(wan6_ifname)",
+    "clear_if_addr6(wan6_ifname)",
+    "stop_sit_tunnel()",
+    "wan6_sit_route4_cleanup(unit)",
+    "wan6_clear_runtime_metadata(wan6_identity_set_value,NULL,unit,1)",
+):
+    operation_at = down_compact.index("errno=0;operation_status=" + call)
+    capture_at = down_compact.index(
+        "if(status==0&&operation_status!=0)failure_errno=operation_status>0?operation_status:(errno>0?errno:EIO);",
+        operation_at,
+    )
+    aggregate_at = down_compact.index(
+        "status=route_status_accumulate(status,operation_status);", capture_at
+    )
+    assert operation_at < capture_at < aggregate_at
+final_log = down_compact.index(
+    'logmessage("WANIPv6","retainingIPv6metadataafterincompleteteardown(status=%d)",status);'
+)
+final_restore = down_compact.index("errno=failure_errno>0?failure_errno:EIO;", final_log)
+final_return = down_compact.index("returnstatus;", final_restore)
+assert final_log < final_restore < final_return

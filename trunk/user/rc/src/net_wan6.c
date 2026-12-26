@@ -2180,59 +2180,68 @@ native_failed:
 int wan6_down(char *wan_ifname, int unit)
 {
 	int ipv6_type, stop_status, stop_errno, status, operation_status;
+	int failure_errno = 0;
 	int clear_status, previous_if_exists, sit_if_exists, ipv6_sit;
 	int presence_status;
 	char previous_ifname_buffer[IFNAMSIZ] = {0};
 	char *previous_ifname, *wan6_ifname;
 
+	errno = 0;
 	stop_status = stop_dhcp6c();
 	if (stop_status != 0) {
-		stop_errno = dhcp6c_callback_negative_status_errno(stop_status, errno);
+		stop_errno = stop_status > 0 ? stop_status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6", "refusing IPv6 teardown while DHCPv6 client/callback remains active on %s (status=%d)",
 			   wan_ifname ? wan_ifname : "(unknown)", stop_status);
-		if (stop_status < 0)
-			errno = stop_errno;
+		errno = stop_errno;
 		return stop_status;
 	}
+	errno = 0;
 	status = get_ipv6_type_status(&ipv6_type);
 	if (status != 0) {
-		errno = status;
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6",
 			   "refusing IPv6 teardown because service configuration cannot be read (status=%d)",
 			   status);
+		errno = failure_errno;
 		return status;
 	}
 
+	errno = 0;
 	status = get_wan_unit_value_copy_status(
 		unit, "ifname6", previous_ifname_buffer,
 		sizeof(previous_ifname_buffer));
 	if (status != 0) {
-		errno = status;
+		failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6",
 			   "refusing IPv6 teardown because previous interface identity cannot be read for unit %d (status=%d)",
 			   unit, status);
+		errno = failure_errno;
 		return status;
 	}
 	previous_ifname = previous_ifname_buffer;
 	previous_if_exists = 0;
 	if (previous_ifname[0]) {
+		errno = 0;
 		presence_status = wan6_interface_presence_read(
 			previous_ifname, &previous_if_exists);
 		if (presence_status != 0) {
-			errno = presence_status;
+			failure_errno = presence_status > 0 ? presence_status : (errno > 0 ? errno : EIO);
 			logmessage("WAN IPv6",
 				   "cannot determine whether previous IPv6 interface %s still exists (status=%d); retaining runtime identity",
 				   previous_ifname, presence_status);
+			errno = failure_errno;
 			return presence_status;
 		}
 	}
+	errno = 0;
 	presence_status = wan6_interface_presence_read(IFNAME_SIT,
 						     &sit_if_exists);
 	if (presence_status != 0) {
-		errno = presence_status;
+		failure_errno = presence_status > 0 ? presence_status : (errno > 0 ? errno : EIO);
 		logmessage("WAN IPv6",
 			   "cannot determine SIT interface presence during teardown (status=%d); retaining runtime identity",
 			   presence_status);
+		errno = failure_errno;
 		return presence_status;
 	}
 	ipv6_sit = ipv6_type == IPV6_6IN4 || ipv6_type == IPV6_6TO4 ||
@@ -2244,28 +2253,43 @@ int wan6_down(char *wan_ifname, int unit)
 	if (!wan6_ifname) {
 		/* A vanished PPP/device interface has already lost IPv6 state. Reconcile
 		 * any owned IPv4 SIT endpoint route before clearing interface identity. */
+		errno = 0;
 		status = wan6_sit_route4_cleanup(unit);
+		if (status != 0)
+			failure_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
+		errno = 0;
 		clear_status = wan6_clear_runtime_metadata(
 			wan6_identity_set_value, NULL, unit, 1);
+		if (status == 0 && clear_status != 0)
+			failure_errno = clear_status > 0 ? clear_status : (errno > 0 ? errno : EIO);
 		status = route_status_accumulate(status, clear_status);
-		if (status != 0)
+		if (status != 0) {
 			logmessage("WAN IPv6",
 				   "failed to clear metadata after IPv6 interface disappearance (status=%d)",
 				   status);
+			errno = failure_errno > 0 ? failure_errno : EIO;
+		}
 		return status;
 	}
 
 	status = 0;
+	failure_errno = 0;
 
 	if (wan_ifname && wan_ifname[0]) {
-		operation_status = control_if_ipv6_radv(wan_ifname, 0);
+		errno = 0;
+	operation_status = control_if_ipv6_radv(wan_ifname, 0);
+	if (status == 0 && operation_status != 0)
+		failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 
 		status = route_status_accumulate(status, operation_status);
 		if (operation_status != 0)
 			logmessage("WAN IPv6", "failed to disable router advertisements on %s (status=%d)",
 				   wan_ifname, operation_status);
 
-		operation_status = control_if_ipv6_autoconf(wan_ifname, 0);
+		errno = 0;
+	operation_status = control_if_ipv6_autoconf(wan_ifname, 0);
+	if (status == 0 && operation_status != 0)
+		failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 		status = route_status_accumulate(status, operation_status);
 		if (operation_status != 0)
 			logmessage("WAN IPv6", "failed to disable address autoconfiguration on %s (status=%d)",
@@ -2279,13 +2303,19 @@ int wan6_down(char *wan_ifname, int unit)
 	 */
 	if (wan6_teardown_needs_previous_interface_cleanup(
 		    wan6_ifname, wan_ifname, IFNAME_SIT)) {
-		operation_status = control_if_ipv6_radv(wan6_ifname, 0);
+		errno = 0;
+	operation_status = control_if_ipv6_radv(wan6_ifname, 0);
+	if (status == 0 && operation_status != 0)
+		failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 		status = route_status_accumulate(status, operation_status);
 		if (operation_status != 0)
 			logmessage("WAN IPv6", "failed to disable router advertisements on previous interface %s (status=%d)",
 				   wan6_ifname, operation_status);
 
-		operation_status = control_if_ipv6_autoconf(wan6_ifname, 0);
+		errno = 0;
+	operation_status = control_if_ipv6_autoconf(wan6_ifname, 0);
+	if (status == 0 && operation_status != 0)
+		failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 		status = route_status_accumulate(status, operation_status);
 		if (operation_status != 0)
 			logmessage("WAN IPv6", "failed to disable address autoconfiguration on previous interface %s (status=%d)",
@@ -2293,38 +2323,56 @@ int wan6_down(char *wan_ifname, int unit)
 	}
 
 	if (strcmp(wan6_ifname, IFNAME_SIT) == 0 && sit_if_exists) {
-		operation_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");
+		errno = 0;
+	operation_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");
+	if (status == 0 && operation_status != 0)
+		failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 		status = route_status_accumulate(status, operation_status);
 		if (operation_status != 0)
 			logmessage("WAN IPv6", "failed to bring SIT interface down (status=%d)",
 				   operation_status);
 	}
 
+	errno = 0;
 	operation_status = clear_if_route6(wan6_ifname);
+	if (status == 0 && operation_status != 0)
+		failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 	status = route_status_accumulate(status, operation_status);
 	if (operation_status != 0)
 		logmessage("WAN IPv6", "failed to clear routes on %s (status=%d)",
 			   wan6_ifname, operation_status);
 
+	errno = 0;
 	operation_status = clear_if_neigh6(wan6_ifname);
+	if (status == 0 && operation_status != 0)
+		failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 	status = route_status_accumulate(status, operation_status);
 	if (operation_status != 0)
 		logmessage("WAN IPv6", "failed to clear neighbour entries on %s (status=%d)",
 			   wan6_ifname, operation_status);
 
+	errno = 0;
 	operation_status = clear_if_addr6(wan6_ifname);
+	if (status == 0 && operation_status != 0)
+		failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 	status = route_status_accumulate(status, operation_status);
 	if (operation_status != 0)
 		logmessage("WAN IPv6", "failed to clear addresses on %s (status=%d)",
 			   wan6_ifname, operation_status);
 
+	errno = 0;
 	operation_status = stop_sit_tunnel();
+	if (status == 0 && operation_status != 0)
+		failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 	status = route_status_accumulate(status, operation_status);
 	if (operation_status != 0)
 		logmessage("WAN IPv6", "failed to remove SIT tunnel (status=%d)",
 			   operation_status);
 	else {
+		errno = 0;
 		operation_status = wan6_sit_route4_cleanup(unit);
+		if (status == 0 && operation_status != 0)
+			failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 		status = route_status_accumulate(status, operation_status);
 		if (operation_status != 0)
 			logmessage("WAN IPv6",
@@ -2333,17 +2381,22 @@ int wan6_down(char *wan_ifname, int unit)
 	}
 
 	if (status == 0) {
+		errno = 0;
 		operation_status = wan6_clear_runtime_metadata(
 			wan6_identity_set_value, NULL, unit, 1);
+		if (status == 0 && operation_status != 0)
+			failure_errno = operation_status > 0 ? operation_status : (errno > 0 ? errno : EIO);
 		status = route_status_accumulate(status, operation_status);
 		if (operation_status != 0)
 			logmessage("WAN IPv6",
 				   "failed to clear IPv6 metadata after teardown (status=%d)",
 				   operation_status);
 	}
-	if (status != 0)
+	if (status != 0) {
 		logmessage("WAN IPv6", "retaining IPv6 metadata after incomplete teardown (status=%d)",
 			   status);
+		errno = failure_errno > 0 ? failure_errno : EIO;
+	}
 
 	return status;
 }

@@ -1,3 +1,11 @@
+## 2026-12-26 — Preserve first IPv6 teardown errno
+
+- `wan6_down()` used first-error status aggregation but did not preserve the errno corresponding to that first failure while subsequent best-effort teardown continued.
+- Added a first-failure errno snapshot for the disappeared-interface path and for each teardown operation (RADV, autoconf, link-down, routes, neighbours, addresses, SIT tunnel/route and metadata). Later cleanup or diagnostics can no longer replace the error returned with the aggregate status.
+- The configuration, interface-identity and interface-presence preflight exits now also clear stale errno before reads and restore the read failure errno after logging. DHCPv6 stop failures restore a deterministic errno for both positive and negative statuses.
+- Extended `check_ipv6_service_type_status.py` to cover each first-error capture, aggregation and final restoration. Its existing workflow watches the production source and runs the checker.
+- No local checker, host C tests, firmware build or router test is claimed; exact-SHA Actions remain the verification gate.
+
 ## 2026-12-26 — Preserve native WAN startup status and errno
 
 - Fixed `WAN6_NATIVE_CHECK` to clear stale errno before every fallible operation and snapshot either a positive status or a negative operation errno before native rollback. The static-address `eval()` result was computed before macro expansion, so that path now captures its errno explicitly rather than clearing it after the operation.
