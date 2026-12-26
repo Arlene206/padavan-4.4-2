@@ -210,6 +210,19 @@ require(wan_start.count("wan_start_abort_with_error_state(") == 6,
         "every pre-unit WAN startup abort must use the checked error-state publisher")
 print("WAN early startup error-state publication contract: PASS")
 
+full_restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")
+stop_wan_call = full_restart.index("status = stop_wan();")
+stop_wan_gate = full_restart.index("if (status != 0)", stop_wan_call)
+post_stop_restart = full_restart.index(
+    "route_flush_status = rc_wan_route_flush_and_cache_apply(", stop_wan_gate)
+wan_activation = full_restart.index("wan_start_status = start_wan();", post_stop_restart)
+post_stop_abort_region = full_restart[post_stop_restart:wan_activation]
+require(stop_wan_call < stop_wan_gate < post_stop_restart < wan_activation and
+        post_stop_abort_region.count("return wan_start_abort_with_error_state(") == 9 and
+        "return status;" not in post_stop_abort_region and
+        "return switch_vlan_status;" not in post_stop_abort_region,
+        "full WAN restart must republish err=1 after every post-teardown abort, before start_wan()")
+
 static_mtu_start = wan_start.index("if (wan_mtu >= 1300 && wan_mtu < 1500)")
 static_mtu_end = wan_start.index('set_wan_unit_error_status(unit, wan_err);',
                                 static_mtu_start)

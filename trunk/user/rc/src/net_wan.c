@@ -6873,7 +6873,7 @@ full_restart_wan_with_start_status(int *wan_start_status_out)
 				   static_lan_route_status);
 		logmessage(LOGNAME, "aborting full WAN restart because interface routes or the global route cache could not be flushed (status=%d)",
 			   status);
-		return status;
+		return wan_start_abort_with_error_state(status);
 	}
 	status = phy_clear_mac_table();
 	if (status != 0) {
@@ -6886,7 +6886,7 @@ full_restart_wan_with_start_status(int *wan_start_status_out)
 				   static_lan_route_status);
 		logmessage(LOGNAME, "aborting full WAN restart because switch MAC table could not be cleared (status=%d)",
 			   status);
-		return status;
+		return wan_start_abort_with_error_state(status);
 	}
 	reset_status = reset_wan_vars_status();
 	if (reset_status != 0) {
@@ -6900,7 +6900,7 @@ full_restart_wan_with_start_status(int *wan_start_status_out)
 		logmessage(LOGNAME,
 			   "aborting full WAN restart because configured WAN protocol staging failed (status=%d)",
 			   reset_status);
-		return status;
+		return wan_start_abort_with_error_state(status);
 	}
 	status = add_static_lan_routes(IFNAME_BR);
 	if (status != 0) {
@@ -6918,14 +6918,14 @@ full_restart_wan_with_start_status(int *wan_start_status_out)
 				   static_lan_route_status);
 		logmessage(LOGNAME, "aborting full WAN restart because static LAN routes could not be restored (status=%d)",
 			   status);
-		return status;
+		return wan_start_abort_with_error_state(status);
 	}
 	status = select_usb_modem_to_wan();
 	if (status != 0) {
 		logmessage(LOGNAME,
 			   "aborting full WAN restart because USB modem selection could not be published (status=%d)",
 			   status);
-		return status;
+		return wan_start_abort_with_error_state(status);
 	}
 	detect_link_status = notify_reset_detect_link();
 	if (detect_link_status != 0)
@@ -6942,20 +6942,20 @@ full_restart_wan_with_start_status(int *wan_start_status_out)
 				   switch_vlan_quiesce_status);
 		logmessage(LOGNAME, "aborting full WAN restart because switch VLAN reconfiguration failed (status=%d)",
 			   switch_vlan_status);
-		return switch_vlan_status;
+		return wan_start_abort_with_error_state(switch_vlan_status);
 	}
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	status = disassembly_bridges_wan();
 	if (status != 0) {
 		logmessage(LOGNAME, "aborting full WAN restart because WAN bridge teardown failed (status=%d)",
 			   status);
-		return status;
+		return wan_start_abort_with_error_state(status);
 	}
 	status = config_soft_bridge_lan();
 	if (status != 0) {
 		logmessage(LOGNAME, "aborting full WAN restart because LAN bridge VLAN setup failed (status=%d)",
 			   status);
-		return status;
+		return wan_start_abort_with_error_state(status);
 	}
 #endif
 	/*
@@ -6977,7 +6977,7 @@ full_restart_wan_with_start_status(int *wan_start_status_out)
 		logmessage(LOGNAME,
 			   "aborting full WAN restart because external WAN PHY restore failed (status=%d, quiesce retry status=%d)",
 			   status, wan_restore_quiesce_status);
-		return status;
+		return wan_start_abort_with_error_state(status);
 	}
 	wan_start_status = start_wan();
 	if (wan_start_status_out)
