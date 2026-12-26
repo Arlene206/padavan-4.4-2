@@ -101,7 +101,8 @@ jobs:
           assert server_role < client_role < role_check < identity_validation
           assert "argv2_hash" in inventory_header
           assert "process_identity_argv2_matches" in inventory_header
-          assert "process_inventory_argument_hash" in role_policy
+          assert "process_identity_argv2_matches" in role_policy
+          assert "process_inventory_argument_hash(expected, strlen(expected))" in inventory_header
           assert "inventory_identity->argv2_hash == other_identity->argv2_hash" in role_policy
           assert "test_argv2_role_argument_is_captured_and_revalidated" in inventory_test
 

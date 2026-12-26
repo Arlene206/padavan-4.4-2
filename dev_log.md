@@ -1,3 +1,10 @@
+## 2026-12-26 — Correct OpenVPN argv2 source-contract dependency
+
+- Base main SHA: `0d8c1c3ee6c8c10ceeeb854d70ffc11dfdd9994e`; product-source baseline remains `a1763bf383741d354398b5efb8f1b5ea4f2a28cf`.
+- Exact push run `51868173239` on the base SHA compiled and passed both GNU89/`-Werror` ASan/UBSan C regressions, then failed at the final Python contract. The checker expected `process_inventory_argument_hash` inside `openvpn_process_stop_policy.h`, but that policy correctly delegates argv matching to `process_identity_argv2_matches`; the hash helper is implemented in `process_inventory.h`.
+- Corrected `.github/workflows/openvpn-pidfile-authority.yml` to assert the role-policy helper call and the shared-header hash implementation. No production C or C regression behavior changed. Local compilation was NOT RUN in this remote-only session; exact-head push Actions for THIS COMMIT are required.
+- AI handoff documentation `51868173195`, workflow-size guard `51868173180`, HTTPD authentication/security `51868173210`, 802.1X `51868173175`, and the other 0d8c exact-push suites completed SUCCESS; OpenVPN PID authority was the sole failure. No L3/L4 claim.
+
 ## 2026-12-26 — Correct OpenVPN role-authority source-check ordering
 
 - Parent source SHA: `a1763bf383741d354398b5efb8f1b5ea4f2a28cf`. The OpenVPN PID-file authority Actions run `51868007272` passed both compiled C regressions: the stop-policy test and the shared procfs argv[2] capture/revalidation test, using GNU89, `-Werror`, ASan and UBSan.

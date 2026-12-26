@@ -5,14 +5,14 @@ Continue autonomous implementation on `main` only. Startup recovery, branch inve
 For every logical source slice: create all blobs, one complete Git tree and one atomic main commit; update `main` with `force=false` and `expected_sha` equal to the fetched parent. Before context exhaustion, complete the safe slice and preserve an accurate handoff. Never create partial per-file commits, force-push, or modify the protected archival branch. Check GitHub Actions for the exact resulting SHA. PENDING checks do not block independent work. Never claim a compile, firmware build, CI result or hardware validation unless it was observed.
 
 ## Current repository state
-- Repository `Arlene206/padavan-4.4-2`; active branch `main`.
-- Current source SHA: `a1763bf383741d354398b5efb8f1b5ea4f2a28cf`; role-specific OpenVPN PID-file binding and shared argv[2] process identity are implemented. Protected backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- OpenVPN 2.5.10 `--daemon progname` stays in procfs argv[2] across POSIX daemonization; server and client use `openvpn-srv` and `openvpn-cli`. Shared process inventory now captures/revalidates argv[2], and PID-file stop authority rejects a process whose role does not match the PID file.
-- Exact source SHA `a1763bf383741d354398b5efb8f1b5ea4f2a28cf`: the OpenVPN PID-authority workflow `51868007272` failed only in its final Python source-contract check. Both executable regressions passed: OpenVPN stop-policy regression and shared procfs argv2 regression, including GNU89/`-Werror`/ASan/UBSan. The checker incorrectly compared the role check against the first `process_identity_validate()` occurrence, which is in an earlier missing-pidfile branch; this follow-up scopes the comparison to the validation call after the matched role check. No C source change is required.
-- OpenVPN client-secret run `51868007311`, Process lifecycle run `51868007195`, XY-C1 run `51868007281`, HTTPD run `51868007277` and workflow-size run `51868007248` were still pending/in progress at last poll. Exact-head verification remains open.
-- Parent `76c51bff379912232be447c43da8c60a2d1ed5cd` passed PID1/mdev/Process lifecycle/HTTPD/802.1X/NVRAM/size/AP-router/MiniUPnP/handoff checks, but its XY-C1 run `51866963480` was pending at Build; do not claim L3. Older verified L3 applies only to PID1 SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734` (run `51864838092`) and RADIUS SHA `244b7d285e1412d4962629e9b74206be1e05688` (run `51863924028`).
-- Physical-router L4 remains NOT VERIFIED.
-
+- Repository `Arlene206/padavan-4.4-2`; development branch `main` only.
+- Last main parent before this checker-only correction: `0d8c1c3ee6c8c10ceeeb854d70ffc11dfdd9994e`; current product/source baseline: `a1763bf383741d354398b5efb8f1b5ea4f2a28cf`.
+- OpenVPN server/client PID-file authority is bound to argv[2] `openvpn-srv` / `openvpn-cli`; shared process identity captures and revalidates argv[2]. Both sanitizer-enabled GNU89 regressions passed on the source baseline.
+- Exact push Actions for `0d8c1c3ee6c8c10ceeeb854d70ffc11dfdd9994e`: 10 PASS and OpenVPN PID-file authority run `51868173239` FAIL. Its two compiled C regression steps passed; the last Python contract failed because it looked for `process_inventory_argument_hash` in `openvpn_process_stop_policy.h`, while the policy correctly calls `process_identity_argv2_matches` and the hash helper is defined in `process_inventory.h`.
+- This atomic checker correction verifies the role policy calls the argv2 helper and that the shared helper hashes the expected argv item. It changes no production C or regression behavior; exact-head Actions for THIS COMMIT are required.
+- Protected archival branch `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Legacy PR #1 is already CLOSED but UNMERGED (`ba48e22609e0c81ad757b06756fe91d05f39cbf6`), based on `9d5a5cb4ab574c0e610ed7a0815c0b1ad749da74`. Its 13-file unmerged delta includes checked CA trust-store bootstrap, an stdin-fed HMAC-SHA1 helper, build integration and regressions; preserve and review/port valid changes directly to main after the active OpenVPN checkpoint.
+- No L3 firmware build is claimed for the current product source; physical-router L4 remains NOT VERIFIED.
 
 ## Completed implementation in this session
 
@@ -67,18 +67,15 @@ For every logical source slice: create all blobs, one complete Git tree and one 
 
 ## Active task
 
-Latest production changes on main:
+Latest production source baseline (`a1763bf383741d354398b5efb8f1b5ea4f2a28cf`):
 - OpenVPN failed-start rollback uses role-scoped PID-file stop plus bounded grace after daemon launch; pre-launch failures retain no-stop absence confirmation.
 - Existing server/client roles are preflighted by exact PID-file identity; UNKNOWN/invalid states fail closed and server preflight precedes lease clearing.
-- Shared process identity now includes argv[2]; server/client pidfiles are bound to `openvpn-srv` / `openvpn-cli`, including missing-PID-file opposite-role comparison.
-- C regressions for shared procfs argv2 parsing/revalidation and OpenVPN stop-policy role matching PASSED on `a1763bf383741d354398b5efb8f1b5ea4f2a28cf` under GNU89, `-Werror`, ASan and UBSan.
-- The first OpenVPN PID-authority Actions run failed only because its source checker compared against an earlier missing-file-branch identity validation. This commit corrects the checker ordering assertion; exact rerun pending.
+- Shared process identity includes argv[2]; server/client PID files require `openvpn-srv` / `openvpn-cli`, including the missing-PID-file opposite-role comparison.
+- OpenVPN stop-policy and shared procfs argv2 C regressions passed under GNU89, `-Werror`, ASan and UBSan.
 
-Exact-head CI snapshot:
-- `a1763bf383741d354398b5efb8f1b5ea4f2a28cf`: OpenVPN PID authority `51868007272` FAILED only at the final source-contract assertion; both compiled sanitizer-enabled test binaries completed successfully.
-- OpenVPN client-secret `51868007311`, Process lifecycle `51868007195`, XY-C1 `51868007281`, HTTPD `51868007277` and workflow-size `51868007248` were pending/in progress at last poll.
-- Parent `76c51bff379912232be447c43da8c60a2d1ed5cd` had broad host CI PASS but XY-C1 pending. No L3 claim for either newer source SHA; L4 remains NOT VERIFIED.
+Exact-head CI failure on main `0d8c1c3ee6c8c10ceeeb854d70ffc11dfdd9994e`: OpenVPN PID authority run `51868173239` failed only at the final Python source contract (line 50); both executable regressions passed. The stale assertion tested for the hash function in the wrong header. THIS COMMIT moves that contract to the correct abstraction boundary: the OpenVPN role policy must call `process_identity_argv2_matches`, and the shared inventory header must hash the expected argv value.
 
+Other exact-main push workflows on `0d8c1c3ee6c8c10ceeeb854d70ffc11dfdd9994e` completed PASS, including AI handoff documentation, workflow-size guard and HTTPD authentication/security. This checker-only follow-up has no L3 or L4 validation claim.
 
 ## Exact-SHA verification
 
@@ -159,10 +156,10 @@ Exact-head CI snapshot:
 
 ## Exact first action for the next GPT
 
-1. Verify exact push Actions for the resulting main SHA, especially OpenVPN PID authority and client-secret regression. The previous SHA's two C regressions already passed; the checker was corrected to compare role validation with the following per-process validation call.
-2. Poll Process lifecycle, HTTPD and XY-C1 for the resulting exact SHA. Require Build + TRX verification + artifact upload all PASS on one source SHA before assigning L3. Physical-router L4 remains NOT VERIFIED.
-3. Continue the OpenVPN role-scoped startup/preflight rollback work. The role PID-file authority gap is closed by argv[2] verification; inspect any additional recovery path before broadening scope.
-
+1. Verify the exact `push` Actions for THIS COMMIT on `main`. The OpenVPN PID-file authority workflow must compile/run both GNU89 `-Werror` ASan/UBSan regressions and pass the corrected source contract; also require the AI handoff and workflow-size guards to pass.
+2. After the checker gate is green, inspect the still-open OpenVPN recovery cases around a missing `writepid` file and role-scoped startup/preflight. Preserve UNKNOWN as fail-closed and add a regression before any production change.
+3. Then resume the repository-wide queue. Legacy PR #1 is closed/unmerged and its CA bootstrap + HMAC helper delta must be reviewed and valid changes ported to current main without using its branch or PR for development/validation.
+4. L3 requires Build + TRX verification + artifact upload on one exact production SHA; physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
