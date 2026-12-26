@@ -176,9 +176,9 @@ require("if ss_stop_named_processes ssr-server; then" in monitor and
         "run_bin dns2tcp -L\"127.0.0.1#5353\" -R\"$remote_ip\"" in monitor_dns_start and
         'run_bin "$chinadns_bin" -b 0.0.0.0 -l 65353 -c "$china_dns"' in monitor_chinadns_start and
         "ss_wait_named_process_count" in shell_function(monitor, "run_bin") and
-        "dnsproxy -d -p 5353" not in monitor and
-        "dns2tcp -L" not in monitor and
-        "chinadns-ng -b 0.0.0.0" not in monitor.replace('run_bin "$chinadns_bin" -b 0.0.0.0 -l 65353 -c "$china_dns"', "") and
+        not any(line.startswith(("dnsproxy -d -p 5353", "dns2tcp -L",
+                                  "chinadns-ng -b 0.0.0.0"))
+                for line in (item.strip() for item in monitor.splitlines())) and
         "if ! stop_dns_proxy; then" in monitor and
         "if ss_monitor_start_chinadns /usr/bin/chinadns-ng" in monitor,
         "watchcat DNS and ChinaDNS-ng replacements must use cgroup-aware readiness-checked run_bin")
