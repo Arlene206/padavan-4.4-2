@@ -25,4 +25,23 @@ vpn_ap_mode_router_service_status(int read_status, int is_ap_mode,
     return 0;
 }
 
+/* AP mode is a valid instruction to stop router-only VPN services. */
+static inline int
+vpn_ap_mode_router_service_stop_required(int read_status, int is_ap_mode,
+                                         int *should_stop)
+{
+    int should_run = 0;
+    int status;
+
+    if (!should_stop)
+        return EINVAL;
+    *should_stop = 0;
+    status = vpn_ap_mode_router_service_status(
+        read_status, is_ap_mode, &should_run);
+    if (status != 0)
+        return status;
+    *should_stop = !should_run;
+    return 0;
+}
+
 #endif /* VPN_AP_MODE_POLICY_H */

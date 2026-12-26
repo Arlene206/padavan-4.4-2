@@ -4,7 +4,35 @@
 
 #include "vpn_server_restart_policy.h"
 #include "vpn_client_restart_policy.h"
+#include "vpn_ap_mode_policy.h"
 #include "rc_notify_batch_policy.h"
+
+static void
+test_vpn_client_ap_mode_gate_requires_cleanup(void)
+{
+    int should_stop = -1;
+
+    assert(vpn_ap_mode_router_service_stop_required(
+        0, 0, &should_stop) == 0);
+    assert(should_stop == 0);
+
+    assert(vpn_ap_mode_router_service_stop_required(
+        0, 1, &should_stop) == 0);
+    assert(should_stop == 1);
+
+    should_stop = 1;
+    assert(vpn_ap_mode_router_service_stop_required(
+        EACCES, 0, &should_stop) == EACCES);
+    assert(should_stop == 0);
+
+    assert(vpn_ap_mode_router_service_stop_required(
+        -1, 0, &should_stop) == EIO);
+    assert(should_stop == 0);
+    assert(vpn_ap_mode_router_service_stop_required(
+        0, 2, &should_stop) == EINVAL);
+    assert(vpn_ap_mode_router_service_stop_required(
+        0, 0, NULL) == EINVAL);
+}
 
 static void
 test_success_stays_success(void)
@@ -317,6 +345,7 @@ test_vpn_server_stop_always_attempts_shared_restore(void)
 int
 main(void)
 {
+    test_vpn_client_ap_mode_gate_requires_cleanup();
     test_success_stays_success();
     test_vpn_server_stop_always_attempts_shared_restore();
     test_shared_xl2tpd_restoration_decision();

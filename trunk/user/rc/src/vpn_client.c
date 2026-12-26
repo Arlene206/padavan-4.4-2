@@ -66,6 +66,9 @@ static int
 restart_vpn_client_locked(void);
 
 static int
+stop_vpn_client_locked(void);
+
+static int
 vpn_client_route_lease_replay_saved(void);
 
 static int
@@ -543,18 +546,48 @@ vpn_client_pppd_start_replay_route_lease(void *context)
 }
 
 static int
+vpn_client_stop_for_router_gate(const char *phase, int primary_status)
+{
+	int stop_status, saved_errno, stop_errno;
+
+	if (!phase) {
+		errno = EINVAL;
+		return -1;
+	}
+	saved_errno = primary_status > 0 ? primary_status :
+		(primary_status < 0 ? EIO : 0);
+	errno = 0;
+	stop_status = stop_vpn_client_locked();
+	if (stop_status != 0) {
+		stop_errno = errno > 0 ? errno :
+			(stop_status > 0 ? stop_status : EIO);
+		logmessage(VPNC_LOG_NAME,
+			   "VPN client containment failed %s (status=%d, errno=%d)",
+			   phase, stop_status, stop_errno);
+		if (saved_errno == 0)
+			saved_errno = stop_errno;
+	}
+	if (saved_errno != 0) {
+		errno = saved_errno;
+		return -1;
+	}
+	errno = 0;
+	return 0;
+}
+
+static int
 start_vpn_client_locked(void)
 {
 	FILE *fp;
 	int i_type, i_mppe, i_auth, xl2tpd_status, saved_errno, cleanup_status;
-	int control_status;
+	int control_status, stop_status;
 	int route_cleanup_status, already_running;
 	int pppd_scan_error, l2tp_scan_error;
 #if defined(APP_OPENVPN)
 	int openvpn_owner_scan_error = 0;
 #endif
 	int pppd_wait_status, pppd_launch_status;
-	int ap_mode = 0, ap_mode_status, should_run_router_service;
+	int ap_mode = 0, ap_mode_status, stop_for_ap_mode;
 	int pppd_rollback_status;
 	enum process_presence pppd_state, l2tp_state;
 #if defined(APP_OPENVPN)
@@ -564,18 +597,22 @@ start_vpn_client_locked(void)
 	char *vpnc_opt;
 
 	ap_mode_status = get_ap_mode_status(&ap_mode);
-	ap_mode_status = vpn_ap_mode_router_service_status(
-		ap_mode_status, ap_mode, &should_run_router_service);
+	ap_mode_status = vpn_ap_mode_router_service_stop_required(
+		ap_mode_status, ap_mode, &stop_for_ap_mode);
 	if (ap_mode_status != 0) {
 		saved_errno = ap_mode_status;
 		logmessage(VPNC_LOG_NAME,
 			   "cannot determine router/AP mode; refusing VPN client startup (status=%d)",
 			   saved_errno);
-		errno = saved_errno;
+		(void)vpn_client_stop_for_router_gate(
+			"after AP-mode read failure before startup", saved_errno);
 		return -1;
 	}
-	if (!should_run_router_service)
-		return 1;
+	if (stop_for_ap_mode) {
+		stop_status = vpn_client_stop_for_router_gate(
+			"after AP-mode startup rejection", 0);
+		return stop_status == 0 ? 1 : -1;
+	}
 	if (vpn_client_read_start_config_snapshot(&config) != 0) {
 		saved_errno = errno ? errno : EIO;
 		logmessage(VPNC_LOG_NAME,
@@ -1284,21 +1321,23 @@ restart_vpn_client_locked(void)
 {
 	int stop_status, start_status, restore_status, firewall_status;
 	int saved_errno = 0;
-	int ap_mode = 0, ap_mode_status, should_run_router_service;
+	int ap_mode = 0, ap_mode_status, stop_for_ap_mode;
 
 	ap_mode_status = get_ap_mode_status(&ap_mode);
-	ap_mode_status = vpn_ap_mode_router_service_status(
-		ap_mode_status, ap_mode, &should_run_router_service);
+	ap_mode_status = vpn_ap_mode_router_service_stop_required(
+		ap_mode_status, ap_mode, &stop_for_ap_mode);
 	if (ap_mode_status != 0) {
 		saved_errno = ap_mode_status;
 		logmessage(VPNC_LOG_NAME,
 			   "cannot determine router/AP mode; refusing VPN client restart (status=%d)",
 			   saved_errno);
-		errno = saved_errno;
+		(void)vpn_client_stop_for_router_gate(
+			"after AP-mode read failure during restart", saved_errno);
 		return -1;
 	}
-	if (!should_run_router_service)
-		return 0;
+	if (stop_for_ap_mode)
+		return vpn_client_stop_for_router_gate(
+			"after AP-mode restart rejection", 0);
 
 	xl2tpd_killed_vpnc = 0;
 	stop_status = stop_vpn_client_force();

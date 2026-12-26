@@ -168,6 +168,7 @@ cert_input_policy_test=read("trunk/user/rc/src/tests/openvpn_cert_input_policy.c
 config_policy=read("trunk/user/rc/src/vpn_server_config_policy.h")
 ap_mode_policy=read("trunk/user/rc/src/vpn_ap_mode_policy.h")
 config_policy_test=read("trunk/user/rc/src/tests/vpn_server_config_policy.c")
+server_restart_policy_test=read("trunk/user/rc/src/tests/vpn_server_restart_policy.c")
 route_status_policy=read("trunk/user/rc/src/route_status_policy.h")
 route_status_test=read("trunk/user/rc/src/tests/route_status_policy.c")
 rc_header=read("trunk/user/rc/src/rc.h")
@@ -1474,16 +1475,30 @@ require("kill_services(svcs_l2tp, 5, 1)" in rpl2tp_start and
 
 client_start=body(vpn_client,"start_vpn_client_locked(void)")
 require('#include "vpn_ap_mode_policy.h"' in vpn_client and
-        "test_router_service_requires_checked_ap_mode" in config_policy_test and
-        "vpn_ap_mode_router_service_status" in ap_mode_policy,
-        "VPN router-only startup must share the checked AP-mode policy regression")
+        "vpn_ap_mode_router_service_stop_required" in ap_mode_policy and
+        "test_vpn_client_ap_mode_gate_requires_cleanup" in server_restart_policy_test,
+        "VPN client AP-mode rejection must use the tested cleanup decision policy")
 ordered(client_start,[
     "ap_mode_status = get_ap_mode_status(&ap_mode);",
-    "ap_mode_status = vpn_ap_mode_router_service_status(",
+    "ap_mode_status = vpn_ap_mode_router_service_stop_required(",
     "if (ap_mode_status != 0)",
-    "if (!should_run_router_service)",
+    "vpn_client_stop_for_router_gate(",
+    "if (stop_for_ap_mode)",
+    "vpn_client_stop_for_router_gate(",
     "vpn_client_read_start_config_snapshot(&config)"
-],"VPN client checked AP-mode startup")
+],"VPN client checked AP-mode startup and containment")
+client_mode_gate=body_definition(
+    vpn_client,"vpn_client_stop_for_router_gate(const char *phase, int primary_status)")
+ordered(client_mode_gate,[
+    "errno = 0;",
+    "stop_status = stop_vpn_client_locked();",
+    "if (stop_status != 0)",
+    "VPN client containment failed",
+    "if (saved_errno == 0)",
+    "errno = saved_errno;"
+],"VPN client AP-mode containment must stop under the lifecycle lock and preserve the primary error")
+require("static int\nstop_vpn_client_locked(void);" in vpn_client,
+        "VPN client mode-gate cleanup must have a prior locked-stop declaration")
 require("xl2tpd_start_policy_vpnc_connect_required(xl2tpd_status)" in client_start and
         "xl2tpd_start_policy_vpnc_connect_required(int start_status)" in xl2tpd_policy and
         "test_vpnc_connect_runs_after_fresh_or_shared_daemon_start" in xl2tpd_test and
@@ -1550,11 +1565,14 @@ require("restore_shared_xl2tpd_locked(state->phase, 0)" in stop_restore_shared a
 client_restart=body(vpn_client,"restart_vpn_client_locked(void)")
 ordered(client_restart,[
     "ap_mode_status = get_ap_mode_status(&ap_mode);",
-    "ap_mode_status = vpn_ap_mode_router_service_status(",
+    "ap_mode_status = vpn_ap_mode_router_service_stop_required(",
     "if (ap_mode_status != 0)",
-    "if (!should_run_router_service)",
+    "vpn_client_stop_for_router_gate(",
+    "if (stop_for_ap_mode)",
+    "vpn_client_stop_for_router_gate(",
+    "xl2tpd_killed_vpnc = 0;",
     "stop_vpn_client_force()"
-],"VPN client checked AP-mode restart")
+],"VPN client checked AP-mode restart and containment")
 require("restore_status < 0" in client_restart and "start_status = -1" in client_restart,
         "VPNC restart must propagate failed shared daemon restoration")
 
