@@ -921,8 +921,16 @@ func_start()
 	if [ -n "$1" ]; then
 		args="$1 $args"
 	fi
+	# Disable pathname expansion only while splitting the legacy extra_args
+	# string. set -f is a shell-wide option; leaking it past func_start makes
+	# later procfs scans iterate the literal "[0-9]*" instead of numeric PIDs.
+	case "$-" in
+		*f*) dropbear_start_noglob_was_set=1 ;;
+		*) dropbear_start_noglob_was_set=0 ;;
+	esac
 	set -f
 	set -- $args
+	[ "$dropbear_start_noglob_was_set" -eq 1 ] || set +f
 	if "$dropbear_bin" "$@"; then
 		:
 	else
