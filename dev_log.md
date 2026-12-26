@@ -1,3 +1,8 @@
+## 2026-12-26 — Correct DHCPv6 unlock checker boundaries
+
+- Corrected the static checker's unlock helper boundary literals to use actual newline escapes rather than a literal backslash sequence. Production code and the unlock regression from 93f26ff are unchanged.
+- The checker PASS banner remains after every assertion. Exact-head WAN DHCP callback Actions must validate this checker-only follow-up; no local checker execution is claimed. THIS COMMIT.
+
 ## 2026-12-26 — Normalize DHCPv6 callback session unlock errno
 
 - dhcp6c_callback_session_unlock() now clears errno independently before the fcntl unlock and close operations, preserves the first operation error (falling back to EIO), and returns with errno=0 after complete success.
