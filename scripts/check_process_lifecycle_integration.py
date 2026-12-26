@@ -4070,7 +4070,24 @@ rstats_lock_finish = c_function_body(services_source, "rstats_lifecycle_lock_fin
 rstats_lock_finish_compact = "".join(rstats_lock_finish.split())
 rstats_release_error = rstats_lock_finish_compact.index("release_errno=errno>0?errno:EIO;")
 rstats_release_log = rstats_lock_finish_compact.index(
-    'logmessage(LOGNAME,"rstats%sfailed: cannot release lifecycle lock (status=%d)",operation,release_errno);'
+    'logmessage(LOGNAME,"rstats%sfailed: cannot release lifecycle lock (errno=%d)",operation,release_errno);
+for stale_label in (
+    "lifecycle lock (status=%d)",
+    "lifecycle lock release failed (status=%d)",
+):
+    assert stale_label not in services_source
+for diagnostic in (
+    "infosvr startup refused: cannot acquire lifecycle lock (errno=%d)",
+    "infosvr startup failed: cannot release lifecycle lock (errno=%d)",
+    "crond startup refused: cannot acquire lifecycle lock (errno=%d)",
+    "networkmap startup refused: cannot acquire lifecycle lock (errno=%d)",
+    "telnetd startup refused: cannot acquire lifecycle lock (errno=%d)",
+    "SSH start refused: cannot acquire lifecycle lock (errno=%d)",
+    "rstats startup refused: cannot acquire lifecycle lock (errno=%d)",
+    "LLTD startup refused: cannot acquire lifecycle lock (errno=%d)",
+    "logger startup refused: cannot acquire lifecycle lock (errno=%d)",
+):
+    assert diagnostic in services_source'
 )
 rstats_release_restore = rstats_lock_finish_compact.index(
     "rc_service_lifecycle_restore_errno(release_errno);"

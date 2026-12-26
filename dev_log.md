@@ -1,3 +1,8 @@
+## 2026-12-26 — Label lifecycle lock failures as errno
+
+- Inspected the service lifecycle lock diagnostics across logger, infosvr, crond, networkmap, telnetd, SSH, HTTPD, rstats and LLTD. Their `%d` arguments are captured lock-acquisition or lock-release errno values, not daemon operation statuses; the old `status=%d` labels were misleading.
+- Changed 37 lifecycle lock diagnostics to `errno=%d` and updated the rstats lifecycle-lock source contract. The Process lifecycle checker now rejects stale status labels and explicitly requires representative acquire/release messages to expose errno.
+- No lock behavior, failure return, or retry semantics changed. Exact-SHA Process lifecycle and XY-C1 Actions are pending; no local firmware/router test is claimed.
 ## 2026-12-26 — Correct process-inventory diagnostic labels
 
 - The syslogd, klogd, telnetd and SSH startup probes convert process inventory scan failures into a stable errno (using `EIO` when no concrete errno is available), then pass that normalized errno to the logger. Their messages incorrectly called the value `scan_error`, even though it was no longer the raw scan result.
