@@ -1,3 +1,8 @@
+## 2026-12-26 — Align DHCPv6 rollback caller checker with errno-aware API
+
+- Exact-head DHCPv6 IA run 52019235520 on SHA d693307ba366fbbdf16fe32b8894e46820254f21 compiled and ran all preceding C regression binaries, including the detached-daemon rollback test, successfully. It then failed at the DHCPv6 start source checker line 30: the caller contract still expected detached_daemon_start_rollback_with_grace_ops(), while production had already migrated to detached_daemon_start_rollback_with_grace_ops_and_errno() to report stop errno separately.
+- Updated only the stale checker expectation to the actual errno-aware caller. The new test and its checker newline boundary are also now corrected; exact-head IA and WAN DHCP workflows must rerun this checker. No local checker run is claimed. THIS COMMIT.
+
 ## 2026-12-26 — Fix detached-daemon checker function delimiter
 
 - Static review of D693307ba366fbbdf16fe32b8894e46820254f21 found the new source-checker boundary used a double-escaped "\\n" literal, which searches for two printable characters rather than the source file's newline and would fail when the checker next ran.

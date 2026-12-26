@@ -27,7 +27,7 @@ assert "detached_daemon_start_postcondition_with_ops(" in SOURCE
 rollback_start = SOURCE.index("static int\ndhcp6c_start_failure_recover(")
 rollback_end = SOURCE.index("\nstatic int\nstart_dhcp6c_with_settings(", rollback_start)
 rollback_body = SOURCE[rollback_start:rollback_end]
-assert "detached_daemon_start_rollback_with_grace_ops(" in rollback_body
+assert "detached_daemon_start_rollback_with_grace_ops_and_errno(" in rollback_body
 assert "dhcp6c_start_wait" in rollback_body
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in rollback_body
 assert "3U" in rollback_body
