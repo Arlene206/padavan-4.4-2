@@ -1,3 +1,10 @@
+## 2026-12-26 — Preserve errno in post-commit LAN DHCP IAPPD restart diagnostics
+
+- After a BOUND/RENEW transaction commits the lease to kernel state and NVRAM, `udhcpc_lan_bound()` runs `system("/usr/bin/iappd.sh restart")` as an ancillary roaming notification. A shell launch/wait failure returned `-1`, which the old message mislabeled as a wait status and did not associate with the underlying errno.
+- The callback now clears/captures errno immediately and normalizes the result through `rc_service_start_status_with_errno()` before logging both status and errno. It intentionally does not fail the already-committed DHCP callback: BusyBox's in-memory lease must remain aligned with the committed kernel/NVRAM lease.
+- Extended the Process lifecycle checker to enforce capture/normalization-before-log and the successful post-commit callback contract. No local compile or router test is claimed.
+- Parent main: `861f6f2b9a22054813794732cb8a2a82e3b19ddc`. Exact-SHA Process lifecycle and WAN DHCP callback Actions must be checked after push.
+
 ## 2026-12-26 — Repair stale SSH readiness timeout source contract
 
 - Exact-SHA run `52003102978` ("PID 1 notification queue stability regression") failed in its production-source contract step, after all seven compiled C policy regressions passed. The traceback identified an obsolete checker expectation for `errno = ETIMEDOUT;`.

@@ -4716,12 +4716,18 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 				   "Internet monitor notification after lease update failed on %s (status=%d)",
 				   lan_ifname, monitor_status);
 		{
-			int iappd_status = system("/usr/bin/iappd.sh restart");
+			int iappd_status, iappd_errno;
+
+			errno = 0;
+			iappd_status = system("/usr/bin/iappd.sh restart");
+			iappd_errno = errno;
+			iappd_status = rc_service_start_status_with_errno(
+				0, iappd_status, iappd_errno);
 
 			if (iappd_status != 0)
 				logmessage("DHCP LAN Client",
-					   "IAPP daemon restart after lease update failed on %s (wait status=%d)",
-					   lan_ifname, iappd_status);
+					   "IAPP daemon restart after lease update failed on %s (status=%d, errno=%d)",
+					   lan_ifname, iappd_status, iappd_errno);
 		}
 		logmessage("DHCP LAN Client",
 			"%s, IP: %s/%s, GW: %s, lease time: %d",
