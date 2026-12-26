@@ -4537,7 +4537,9 @@ run_dms(int force_rescan)
 
 int restart_dms(int force_rescan)
 {
-	int storage_lock, stop_status, mount_status = 0;
+	int storage_lock, stop_status, stop_errno, stop_probe_errno;
+	int mount_status = 0;
+	enum process_presence stop_presence;
 	int service_enabled = 0, enable_status, mount_errno = 0, preflight_status;
 	int bridge_readiness_status, bridge_start_error;
 	int restart_status = 0;
@@ -4588,9 +4590,27 @@ int restart_dms(int force_rescan)
 
 	stop_status = stop_dms_locked();
 	if (stop_status != 0) {
-		logmessage("MiniDLNA", "restart aborted because the existing daemon did not stop");
-		restart_status = stop_status;
-		goto out;
+		stop_errno = errno;
+		errno = 0;
+		stop_presence = is_dms_run();
+		stop_probe_errno = errno;
+		if (!storage_service_restart_stop_compensated_by_absence(
+			    stop_status, stop_presence)) {
+			if (stop_presence == PROCESS_PRESENCE_UNKNOWN)
+				errno = stop_probe_errno > 0 ? stop_probe_errno : EIO;
+			else if (stop_presence == PROCESS_PRESENCE_RUNNING)
+				errno = EBUSY;
+			else
+				errno = stop_errno > 0 ? stop_errno : EIO;
+			logmessage("MiniDLNA",
+				   "restart aborted because daemon absence is not confirmed (stop_status=%d, state=%d)",
+				   stop_status, stop_presence);
+			restart_status = stop_status;
+			goto out;
+		}
+		logmessage("MiniDLNA",
+			   "stop command reported status=%d, but fresh process inventory confirms absence; continuing restart",
+			   stop_status);
 	}
 
 	if (service_enabled && mount_status > 0)
