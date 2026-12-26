@@ -1,3 +1,14 @@
+## 2026-12-26 — Harden removable Optware revoke completion and build guards
+
+- Added an explicit stop-complete input to the removable Optware resume policy and negative regression coverage; reauthorization cannot resume the deferred start request after an unsuccessful or incomplete stop.
+- Added a bounded `waitpid(WNOHANG)` EINTR retry path that restores the signal mask, retains the worker PID/process-group anchor and descriptors, and schedules another ownership check rather than forgetting a potentially live worker.
+- Guarded the deferred removable revoke poller call with `#if defined (USE_STORAGE)` and added a source contract, preventing storage-disabled targets from referencing a helper compiled only for removable storage.
+- The `opt-revoke.sh` lifecycle-lock release wrapper fails closed if the underlying release call fails. Mount inventory UNKNOWN/unreadable remains a failure, not an assumed absent mount.
+- Current source checkpoint: `0e1b7bc4e5f6697c7a665b87214b1a09a52e08de`. Exact-head Actions at this checkpoint: `19` success, `1` pending/in progress, `1` failure (see `SESSION_HANDOFF.md` for run IDs). Latest policy-test revision is not claimed PASS until its exact-SHA Actions step completes.
+- No full target firmware build, TRX validation or hardware L4 validation is claimed.
+
+---
+
 ## 2026-12-26 — Complete removable Optware runtime revocation and repair lifecycle test locators
 
 - Extended the earlier MTD/RWFS revoke queue to removable-storage Optware. Protected-listener callbacks queue work; deferred hotplug processing waits for any start worker, then runs reverse-order Optware stop hooks in a separately supervised process group under the shared lifecycle lock. The worker has a 30-second deadline and bounded retries; runtime revocation does not unmount /opt.
