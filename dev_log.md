@@ -1,3 +1,10 @@
+## 2026-12-26 — Persist DNSMasq reload requests across DHCP callback processes
+
+- Confirmed that `update_resolvconf()`'s function-local static pending bit was not persistent across WAN DHCP callbacks: `udhcpc.script` is a standalone RC applet invoked for each DHCP event. A first callback could publish changed split-DNS bytes and then fail to scan/restart DNSMasq; on a later unchanged renewal, the new process reset the static bit and regenerated identical files, suppressing the needed retry.
+- Commit `702f487a38a46cc841f2fdc134501c8a22a3c82c` adds volatile NVRAM key `dnsmasq_reload_pending`. Split-DNS and resolver publishers mark it before atomic publication. Each callback performs checked read and strict 0/1 validation. Clearing uses `resolv` then `dservers` locks to serialize against both publishers; running-daemon restart failures re-arm the marker, while confirmed ABSENT may clear because the next DNSMasq start reads the latest files.
+- Changed `rc.h`, `services_ex.c`, `net_wan.c`, `wan_resolver_refresh_policy.h`, GNU89 policy tests, and the independent source checker in one six-file atomic tree/commit. The focused workflow `#51884626433`, Process `#51884626581`, NVRAM audit `#51884626537`, DNSMasq lifecycle `#51884626513` were QUEUED at last poll; WAN DHCP callback `#51884626408` was IN_PROGRESS. Exact-SHA runs already completed SUCCESS are listed in `SESSION_HANDOFF.md`; the remaining checks are not claimed PASS.
+- No local test/build or firmware/hardware validation was run in this connector-only session.
+
 ## 2026-12-25 — Align Infosvr restart integration contract with confirmed-absence semantics
 
 - Parent main SHA: `209d749cceae4513a1b250e61078be99046758ad`. Exact Process inventory/lifecycle push run `#51882908746` reached the final integration checker and failed at `scripts/check_process_lifecycle_integration.py:3620`: its Infosvr assertion still required the pre-fix early return for disabled mode.
