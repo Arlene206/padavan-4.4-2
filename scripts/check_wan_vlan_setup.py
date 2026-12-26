@@ -578,7 +578,7 @@ full_wan_requiesce = full_wan_restart.index(
     full_wan_vlan_failure)
 full_wan_requiesce_return = full_wan_restart.index(
     "return wan_start_abort_with_error_state(switch_vlan_status);", full_wan_requiesce)
-full_wan_start = full_wan_restart.index("wan_start_status = start_wan();")
+full_wan_start = full_wan_restart.index("wan_start_status = start_wan_with_remote_service_status(")
 full_wan_restore = full_wan_restart.index(
     "status = rc_bridge_vlan_topology_restore_wan(", full_wan_requiesce_return)
 full_wan_restore_failure = full_wan_restart.index(
@@ -961,7 +961,7 @@ lan_bridge_call = restart.index("status = config_soft_bridge_lan();")
 lan_bridge_gate = restart.index("if (status != 0)", lan_bridge_call)
 lan_bridge_log = restart.index("LAN bridge VLAN setup failed (status=%d)", lan_bridge_gate)
 lan_bridge_return = restart.index("return wan_start_abort_with_error_state(status);", lan_bridge_log)
-wan_restart = restart.index("wan_start_status = start_wan();")
+wan_restart = restart.index("wan_start_status = start_wan_with_remote_service_status(")
 require(lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_return < wan_restart,
         "full WAN restart must preserve LAN-side VLAN bridge setup failure before WAN startup")
 

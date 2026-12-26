@@ -1,3 +1,10 @@
+## 2026-12-26 — Correct remaining WAN VLAN startup-helper anchors
+
+- Exact SHA `2fc99c066eeef437ed70974cbb185cd1a2c76710` WAN route run #51984040245 failed only at `scripts/check_wan_vlan_setup.py:581`: two late full-restart checks still searched for `start_wan()` after the production implementation had moved to `start_wan_with_remote_service_status()`. The earlier abort/ordering check had already been migrated, leaving these two VLAN-specific anchors stale.
+- Updated both remaining full-restart call-site anchors. The production WAN, route-policy and regression-test changes were not altered. The same SHA's workflow-file-size guard passed; WAN route and dependent workflows need fresh exact-head verification. No target/hardware validation is claimed.
+
+---
+
 ## 2026-12-26 — Align WAN route workflow event path filters
 
 - Compared current WAN route workflow dependencies: `push` contained 6 paths absent from `pull_request`; no paths were present only on the PR side. Added every missing push dependency to the PR filter without removing any trigger.
