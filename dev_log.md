@@ -1,3 +1,14 @@
+## 2026-12-26 — WireGuard IPv4 full-tunnel policy routing
+
+- Main before handoff-doc update: `10943722b7059b6e0b689f8b0aea2ec11960ecff`; source SHA `49fa30ecd068708ed1282d938e6aaf48c1e97418`; lifecycle test SHA `45544a0471877082d2048a13b6227945fedfad24`; exact code verification SHA `45544a0471877082d2048a13b6227945fedfad24`.
+- Installed managed fwmark/table policy routing for unmarked IPv4 traffic, with marked WireGuard UDP endpoint traffic bypassing the tunnel default route.
+- Added rule-ownership validation so teardown does not delete unrelated rules reusing a managed priority.
+- Added CONNMARK save/restore for UDP endpoint connections and enabled `net.ipv4.conf.all.src_valid_mark=1`.
+- Lifecycle coverage includes route install/idempotence, table collisions, foreign rule conflicts, route cleanup retry, conntrack cleanup retry, and rollback.
+- Exact-SHA Actions: 51948601167 WireGuard lifecycle and key staging regression=completed/success; 51948601108 Process lifecycle inventory - 45544a0471877082d2048a13b6227945fedfad24=completed/success; 51948601164 Process inventory and lifecycle fail-closed regression=completed/success.
+- XY-C1 artifact status: no successful artifact found for this code SHA.
+- No physical router or target-kernel runtime test was performed.
+
 ## 2026-12-26 — WireGuard IPv4 full-tunnel and policy-rule ownership
 
 - Current `main` HEAD: `45544a0471877082d2048a13b6227945fedfad24`.
