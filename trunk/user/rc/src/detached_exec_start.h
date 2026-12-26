@@ -99,6 +99,30 @@ rc_detached_exec_read_error(int fd, int *child_error, size_t *received,
 	return 0;
 }
 
+/*
+ * Resolve the pipe/exec result before attempting later parent-side mask
+ * restoration. A complete child error frame and a malformed frame are both
+ * earlier launch failures even though the pipe read itself returned zero.
+ */
+static int
+rc_detached_exec_handshake_status(int read_status, size_t received,
+				  int child_error)
+{
+	if (read_status != 0)
+		return read_status;
+	if (received == 0)
+		return 0;
+	if (received != sizeof(child_error))
+		return EIO;
+	return child_error > 0 ? child_error : EIO;
+}
+
+static int
+rc_detached_exec_primary_status(int handshake_status, int mask_status)
+{
+	return handshake_status != 0 ? handshake_status : mask_status;
+}
+
 static int
 rc_detached_exec_block_sigchld(sigset_t *blocked_mask, sigset_t *original_mask)
 {
@@ -293,6 +317,8 @@ rc_detached_exec_start_with_session_ops_report_cleanup(
 	int descriptor_flags;
 	int child_error = 0;
 	int read_status;
+	int handshake_status;
+	int primary_status;
 	int cleanup_status = 0;
 	int fallback_status = 0;
 	int mask_status;
@@ -400,7 +426,9 @@ rc_detached_exec_start_with_session_ops_report_cleanup(
 	read_status = rc_detached_exec_read_error(exec_pipe[0], &child_error,
 						  &received, read_child);
 	close(exec_pipe[0]);
-	if (read_status != 0)
+	handshake_status = rc_detached_exec_handshake_status(
+		read_status, received, child_error);
+	if (handshake_status != 0)
 		cleanup_status = rc_detached_exec_stop_unverified_child(
 			child, signal_child);
 
@@ -408,48 +436,33 @@ rc_detached_exec_start_with_session_ops_report_cleanup(
 	if (mask_status != 0) {
 		/*
 		 * If the mask cannot be restored, do not leave a launched worker
-		 * behind while PID 1's child reaper remains blocked. Preserve any
-		 * failed rollback or fallback-unblock result for the startup caller.
+		 * behind while PID 1's child reaper remains blocked. The pipe result
+		 * was observed first and remains primary over mask recovery.
 		 */
-		if (read_status == 0)
+		if (handshake_status == 0)
 			cleanup_status = rc_detached_exec_stop_unverified_child(
 				child, signal_child);
 		fallback_status = rc_detached_exec_fallback_restore_sigchld(
 			&original_mask, &blocked_mask);
-		/* Preserve secondary failures in the order they occurred. */
-		if (read_status != 0 && cleanup_status == 0)
+		/* Preserve the first secondary cleanup/recovery error. */
+		if (handshake_status != 0 && cleanup_status == 0)
 			cleanup_status = mask_status;
 		if (cleanup_status == 0)
 			cleanup_status = fallback_status;
 		if (cleanup_status_out)
 			*cleanup_status_out = cleanup_status;
-		if (read_status != 0) {
-			/* A handshake failure happened first and remains primary. */
-			errno = read_status;
-			return read_status;
-		}
+		primary_status = rc_detached_exec_primary_status(
+			handshake_status, mask_status);
+		errno = primary_status;
+		return primary_status;
+	}
+	if (handshake_status != 0) {
 		if (cleanup_status_out)
 			*cleanup_status_out = cleanup_status;
-		errno = mask_status;
-		return mask_status;
+		errno = handshake_status;
+		return handshake_status;
 	}
-	if (read_status != 0) {
-		if (cleanup_status_out)
-			*cleanup_status_out = cleanup_status;
-		/* The handshake error remains primary; rollback is reported separately. */
-		errno = read_status;
-		return read_status;
-	}
-	if (received == 0)
-		return 0;
-	if (received != sizeof(child_error)) {
-		errno = EIO;
-		return EIO;
-	}
-	if (child_error <= 0)
-		child_error = EIO;
-	errno = child_error;
-	return child_error;
+	return 0;
 }
 
 static int

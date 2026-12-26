@@ -63,6 +63,23 @@ make_script(char path[], const char *contents, mode_t mode)
 }
 
 static int
+test_handshake_result_precedes_later_mask_recovery_error(void)
+{
+	assert(rc_detached_exec_handshake_status(0, 0, 0) == 0);
+	assert(rc_detached_exec_handshake_status(0, sizeof(int), ENOENT) ==
+	       ENOENT);
+	assert(rc_detached_exec_handshake_status(0, sizeof(int), 0) == EIO);
+	assert(rc_detached_exec_handshake_status(0, sizeof(int) - 1, ENOENT) ==
+	       EIO);
+	assert(rc_detached_exec_handshake_status(EINTR, sizeof(int), ENOENT) ==
+	       EINTR);
+	assert(rc_detached_exec_primary_status(ENOENT, EPERM) == ENOENT);
+	assert(rc_detached_exec_primary_status(EIO, EPERM) == EIO);
+	assert(rc_detached_exec_primary_status(0, EPERM) == EPERM);
+	return 0;
+}
+
+static int
 test_high_inherited_descriptors_are_closed(void)
 {
 	char command[128];
@@ -443,6 +460,7 @@ test_truncated_exec_error_frame_rolls_back_unverified_child(void)
 int
 main(void)
 {
+	assert(test_handshake_result_precedes_later_mask_recovery_error() == 0);
 	assert(test_high_inherited_descriptors_are_closed() == 0);
 	assert(test_exec_success_returns_while_worker_is_running() == 0);
 	assert(test_interrupted_exec_handshake_kills_launched_worker() == 0);

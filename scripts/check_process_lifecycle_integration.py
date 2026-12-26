@@ -4542,24 +4542,27 @@ detached_exec_test = Path("trunk/user/rc/src/tests/detached_exec_start.c").read_
 detached_process_workflow = Path(".github/workflows/process-lifecycle-regression.yml").read_text()
 detached_xy_workflow = Path(".github/workflows/xy-c1-firmware-validation.yml").read_text()
 detached_read_failure = detached_exec.split(
-    "if (read_status != 0)", 1
+    "handshake_status = rc_detached_exec_handshake_status(", 1
 )[1].split("mask_status = rc_detached_exec_restore_mask", 1)[0]
+assert "read_status, received, child_error" in detached_read_failure
+assert "if (handshake_status != 0)" in detached_read_failure
 assert "cleanup_status = rc_detached_exec_stop_unverified_child(" in detached_read_failure
-assert "if (cleanup_status_out)" in detached_read_failure
-assert "errno = read_status;" in detached_read_failure
 detached_mask_failure = detached_exec[
     detached_exec.rfind("if (mask_status != 0)")
-    :detached_exec.index("if (read_status != 0)", detached_exec.rfind("if (mask_status != 0)"))
+    :detached_exec.index("if (handshake_status != 0)", detached_exec.rfind("if (mask_status != 0)"))
 ]
-assert "cleanup_status = rc_detached_exec_stop_unverified_child(" in detached_mask_failure
-assert "*cleanup_status_out = cleanup_status;" in detached_mask_failure
+assert "if (handshake_status == 0)" in detached_mask_failure
 assert "fallback_status = rc_detached_exec_fallback_restore_sigchld(" in detached_mask_failure
-assert "if (read_status != 0)" in detached_mask_failure
-assert "errno = read_status;" in detached_mask_failure
-assert "return read_status;" in detached_mask_failure
+assert "rc_detached_exec_primary_status(" in detached_mask_failure
+assert "errno = primary_status;" in detached_mask_failure
+assert "return primary_status;" in detached_mask_failure
 assert "cleanup_status = mask_status;" in detached_mask_failure
 assert "cleanup_status = fallback_status;" in detached_mask_failure
 assert detached_mask_failure.index("cleanup_status = mask_status;") < detached_mask_failure.index("cleanup_status = fallback_status;")
+assert "rc_detached_exec_handshake_status(int read_status, size_t received" in detached_exec
+assert "return child_error > 0 ? child_error : EIO;" in detached_exec
+assert "test_handshake_result_precedes_later_mask_recovery_error" in detached_exec_test
+assert "rc_detached_exec_primary_status(ENOENT, EPERM) == ENOENT" in detached_exec_test
 assert "signal_child(child, SIGKILL)" in detached_exec
 assert "sigprocmask(SIG_BLOCK, blocked_mask, original_mask)" in detached_exec
 assert "sigprocmask(SIG_SETMASK, original_mask, NULL)" in detached_exec
