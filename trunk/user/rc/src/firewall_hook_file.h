@@ -12,6 +12,12 @@
 #ifndef FIREWALL_HOOK_FILE_OPEN
 #define FIREWALL_HOOK_FILE_OPEN rc_io_system_open
 #endif
+#ifndef FIREWALL_HOOK_FILE_UNLINK
+#define FIREWALL_HOOK_FILE_UNLINK unlink
+#endif
+typedef int (*firewall_hook_file_unlink_fn)(const char *path);
+static int firewall_hook_file_remove_with(
+    char *staged_path, firewall_hook_file_unlink_fn unlink_fn);
 #ifndef FIREWALL_HOOK_FILE_READ
 #define FIREWALL_HOOK_FILE_READ read
 #endif
@@ -156,40 +162,45 @@ fail:
     if (staged_fd >= 0)
         close(staged_fd);
     if (created)
-        unlink(template_path);
+        (void)firewall_hook_file_remove_with(
+            template_path, FIREWALL_HOOK_FILE_UNLINK);
     staged_path[0] = '\0';
     errno = saved_errno;
     return -1;
 }
 
-typedef int (*firewall_hook_file_unlink_fn)(const char *path);
-
 static int
 firewall_hook_file_remove_with(char *staged_path,
                                firewall_hook_file_unlink_fn unlink_fn)
 {
+    unsigned int interruptions = 0;
+
     if (!staged_path || !unlink_fn) {
         errno = EINVAL;
         return -1;
     }
     if (!staged_path[0])
         return 0;
-    if (unlink_fn(staged_path) != 0) {
-        if (errno == ENOENT) {
+    for (;;) {
+        int status, saved_errno;
+
+        errno = 0;
+        status = unlink_fn(staged_path);
+        if (status == 0 || (status != 0 && errno == ENOENT)) {
             staged_path[0] = '\0';
             return 0;
         }
-        if (!errno)
-            errno = EIO;
+        saved_errno = errno ? errno : EIO;
+        if (rc_io_retry_on_eintr(saved_errno, &interruptions))
+            continue;
+        errno = saved_errno;
         return -1;
     }
-    staged_path[0] = '\0';
-    return 0;
 }
 
 static int
 firewall_hook_file_remove(char *staged_path)
 {
-    return firewall_hook_file_remove_with(staged_path, unlink);
+    return firewall_hook_file_remove_with(staged_path, FIREWALL_HOOK_FILE_UNLINK);
 }
 #endif

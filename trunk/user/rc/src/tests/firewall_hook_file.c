@@ -12,61 +12,16 @@ static unsigned int open_eintr_remaining, open_eintr_seen;
 static int open_fail_errno;
 static unsigned int read_eintr_remaining, read_eintr_seen;
 static unsigned int write_eintr_remaining, write_eintr_seen;
-
-static int
-test_hook_open(const char *path, int flags, void *context)
-{
-    (void)context;
-    if (open_eintr_remaining) {
-        --open_eintr_remaining;
-        ++open_eintr_seen;
-        errno = EINTR;
-        return -1;
-    }
-    if (open_fail_errno) {
-        int error_number = open_fail_errno;
-        open_fail_errno = 0;
-        errno = error_number;
-        return -1;
-    }
-    return open(path, flags);
-}
-
-static ssize_t
-test_hook_read(int fd, void *buffer, size_t size)
-{
-    if (read_eintr_remaining) {
-        --read_eintr_remaining;
-        ++read_eintr_seen;
-        errno = EINTR;
-        return -1;
-    }
-    return read(fd, buffer, size);
-}
-
-static ssize_t
-test_hook_write(int fd, const void *buffer, size_t size)
-{
-    if (write_eintr_remaining) {
-        --write_eintr_remaining;
-        ++write_eintr_seen;
-        errno = EINTR;
-        return -1;
-    }
-    return write(fd, buffer, size);
-}
-
-#define FIREWALL_HOOK_FILE_OPEN test_hook_open
-#define FIREWALL_HOOK_FILE_READ test_hook_read
-#define FIREWALL_HOOK_FILE_WRITE test_hook_write
-#include "../firewall_hook_file.h"
-static void write_text(const char *p,const char *v){FILE *f=fopen(p,"w");assert(f);assert(fputs(v,f)>=0);assert(fclose(f)==0);}
-
-static int fail_unlink_count;
-
+static int read_fail_errno;
 static int
 test_unlink_once(const char *path)
 {
+	++unlink_calls;
+	if (unlink_eintr_remaining > 0) {
+		--unlink_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
 	if (fail_unlink_count > 0) {
 		--fail_unlink_count;
 		errno = EACCES;
@@ -100,6 +55,19 @@ test_bounded_io_retries(const char *src, const char *dir,
  assert(open_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
  assert(read_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
  assert(write_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
+ unlink_eintr_remaining = 2;
+ unlink_calls = 0;
+ assert(firewall_hook_file_remove(staged) == 0);
+ assert(unlink_calls == 3);
+
+ assert(firewall_hook_file_stage(src,dir,".hook-bound-",staged,staged_size) == 0);
+ unlink_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+ unlink_calls = 0;
+ errno = 0;
+ assert(firewall_hook_file_remove(staged) == -1);
+ assert(errno == EINTR && unlink_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+ assert(staged[0] != '\0' && access(staged,F_OK) == 0);
+ unlink_eintr_remaining = 0;
  assert(firewall_hook_file_remove(staged) == 0);
 
  open_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
@@ -126,6 +94,14 @@ test_bounded_io_retries(const char *src, const char *dir,
  assert(errno == EINTR && read_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
  assert(staged[0] == '\0' && test_directory_entry_count(dir) == 0);
 
+ read_fail_errno = EIO;
+ unlink_eintr_remaining = 2;
+ unlink_calls = 0;
+ errno = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-fail-",staged,staged_size) == -1);
+ assert(errno == EIO);
+ assert(staged[0] == '\0' && unlink_calls == 3);
+ assert(test_directory_entry_count(dir) == 0);
  read_eintr_remaining = 0;
  write_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
  read_eintr_seen = write_eintr_seen = 0;
