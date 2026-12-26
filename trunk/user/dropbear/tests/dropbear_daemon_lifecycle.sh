@@ -514,7 +514,7 @@ echo "Dropbear process-name-only control removed: PASS"
 # A child can appear after func_stop's first inventory has already reported
 # ABSENT. Startup rollback must keep probing and stop that late generation.
 reset_state
-make_proc 1 init /bin/init 1000
+make_proc 1 init /bin/sh 1000
 cat > "$TEST_BIN" <<'EOF'
 #!/bin/sh
 exit "${DROPBEAR_TEST_LAUNCH_STATUS:-0}"
@@ -536,7 +536,7 @@ echo "Dropbear startup rollback stops a child that appears after the initial ABS
 # A failed daemonizer result can still race with child visibility. Cleanup must
 # run and preserve the launcher status rather than returning the first error.
 reset_state
-make_proc 1 init /bin/init 1000
+make_proc 1 init /bin/sh 1000
 rm -rf "$DROPBEAR_STORAGE_DIR"
 DROPBEAR_TEST_LAUNCH_STATUS=23
 DROPBEAR_TEST_LATE_PID=812
