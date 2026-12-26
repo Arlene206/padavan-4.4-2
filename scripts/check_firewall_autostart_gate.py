@@ -75,7 +75,8 @@ for required in (
     assert required in assignment_text
 
 assert router.index("services_set_protected_listeners_boot_policy(") < assignment_at
-assert router.index('system("/usr/bin/copyscripts.sh")') < assignment_at
+copy_scripts_at = router.index('system("/usr/bin/copyscripts.sh")')
+assert assignment_at < copy_scripts_at < router.index("if (boot_scripts_start_allowed)")
 
 gate_at = router.index("if (boot_scripts_start_allowed)")
 gate_opening = router.index("{", gate_at)

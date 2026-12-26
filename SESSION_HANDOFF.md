@@ -42,4 +42,4 @@ After these checks, continue a distinct caller-backed P1 lifecycle/rollback defe
 
 ## Mandatory handoff checkpoint
 
-Before ending each session, inspect live main and the frozen backup refs, the current active task, exact-SHA Actions, the source SHA covered by each test, and the precise first action for the next GPT. Update this handoff only when facts or the next action materially change. Record truthful commit/test/CI evidence and blockers. Do not create a no-op handoff commit.
+The checkpoint is mandatory; a document edit is conditional. Before ending each session, inspect live main and the frozen backup refs, the current active task, exact-SHA Actions, the source SHA covered by each test, and the precise first action for the next GPT. Update this handoff only when facts or the next action materially change. Record truthful commit/test/CI evidence and blockers. Do not create a no-op handoff commit.

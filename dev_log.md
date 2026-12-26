@@ -1,3 +1,12 @@
+## 2026-12-26 17:18 CST — Correct firewall source-check order and handoff contract
+
+- Exact main SHA f32edef397f6ec4ad84d6f7e1581bcfcda20ff02 exposed two validation-contract defects, not a production compile failure. Firewall Startup run 51926783883 passed its pre-existing runtime-policy and source checks, then the new integration checker asserted that copyscripts.sh ran before the checked firewall predicate assignment. The actual PID 1 order is deliberate: calculate the checked firewall gate, run start_services_once(), install the CA trust store, then branch to the persistent/autostart scripts. Correct the checker to assert assignment < CA copy < gated-script branch.
+- AI handoff documentation run 51926783285 failed because SESSION_HANDOFF.md omitted the exact mandatory checkpoint statement required by scripts/check_ai_handoff_docs.py. Restore the canonical rule sentence; keep materiality conditional and avoid no-op synchronization commits.
+- Other exact-head results already observed: HTTPD security run 51926783849 PASS; Process lifecycle inventory run 51926783356 PASS; workflow size guard run 51926783990 PASS; RC kernel console loglevel regression run 51926783764 PASS; AP/router checked-consumer regression run 51926783911 PASS. XY-C1 run 51926784001 is still building the production-source SHA and must finish same-SHA Build/TRX/artifact gates.
+- This follow-up changes only the integration checker and canonical handoff text; no firmware production source is changed here. Exact-head reruns are pending. No hardware L4 is claimed.
+
+---
+
 ## 2026-12-26 17:15 CST — Gate post-firewall user and optional startup scripts
 
 - Exact validation SHA 858f390f6eb1dc5fe8ff540ec5fc24f145bdc419 completed all 11 push-triggered workflows successfully. USB storage run 51926091421 passed every step, including the checked-eject and persistence source checker. AI handoff docs, HTTPD security, 802.1x and all triggered MiniUPnP checks passed.
