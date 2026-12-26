@@ -734,6 +734,56 @@ sit_create = sit_start.index('WAN6_SIT_CHECK(eval("ip", "tunnel", "add", IFNAME_
 assert sit_start.count("wan6_sit_route4_cleanup(unit);") == 1
 assert sit_delete < sit_route_cleanup < sit_create
 
+# Error-returning legacy getters use errno as their failure channel.
+# Diagnostics must not replace the checked read/publish cause.
+lan_static_getter = function_body(
+    net_lan6, "lan_addr6_static_for_type(int ipv6_type)"
+)
+lan_static_compact = "".join(lan_static_getter.split())
+for diagnostic in (
+    "cannotreadLANaddressmodesnapshot(status=%d)",
+):
+    log_at = lan_static_compact.index(diagnostic)
+    restore_at = lan_static_compact.index(
+        "rc_service_lifecycle_restore_errno(status);", log_at
+    )
+    return_at = lan_static_compact.index("return-1;", restore_at)
+    assert log_at < restore_at < return_at
+
+radv_getter_error = function_body(net_lan6, "int is_lan_radv_on(void)")
+radv_compact = "".join(radv_getter_error.split())
+radv_log = radv_compact.index("cannotreadrouteradvertisementconfiguration(status=%d)")
+radv_restore = radv_compact.index(
+    "rc_service_lifecycle_restore_errno(status);", radv_log
+)
+assert radv_compact.index("errno=status;", radv_log) < radv_log < radv_restore
+assert radv_compact.index("return-1;", radv_restore) > radv_restore
+
+radv_mode_error = radv_compact.index("status=get_lan6_service_type(&ipv6_type);")
+assert "if(status!=0){errno=status;return-1;}" in radv_compact[radv_mode_error:]
+assert "if(ipv6_type==IPV6_DISABLED){errno=EHOSTDOWN;return-1;}" in radv_compact[radv_mode_error:]
+
+static_wrapper = "".join(
+    function_body(net_lan6, "int is_lan_addr6_static(void)").split()
+)
+assert "if(status!=0){errno=status;return-1;}" in static_wrapper
+
+for signature, diagnostic in (
+    ("int get_lan_dhcp6s_mode(void)", "cannotreadDHCPv6servermode(status=%d)"),
+    ("int get_lan_dhcp6s_irt(void)", "cannotdetermineDHCPv6informationrefreshtime(status=%d)"),
+    ("int store_lan_addr6(char *lan_addr6_new)", "cannotcomparecurrentLANaddressbeforeupdate(status=%d)"),
+):
+    body = "".join(function_body(net_lan6, signature).split())
+    log_at = body.index(diagnostic)
+    restore_at = body.index("rc_service_lifecycle_restore_errno(status);", log_at)
+    return_at = body.index("return-1;", restore_at)
+    assert log_at < restore_at < return_at
+
+lan_publish = "".join(function_body(net_lan6, "int store_lan_addr6(char *lan_addr6_new)").split())
+publish_log = lan_publish.index("cannotpublishupdatedLANaddresstoNVRAM(status=%d)")
+publish_restore = lan_publish.index("rc_service_lifecycle_restore_errno(status);", publish_log)
+assert publish_log < publish_restore < lan_publish.index("return-1;", publish_restore)
+
 print("IPv6 service-type checked-read source contract: PASS")
 
 

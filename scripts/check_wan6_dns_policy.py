@@ -138,4 +138,19 @@ assert "is_wan_dns6_static_status(" not in dns_builder_compact
 assert "wan6_dns_copy_config_snapshot(" not in dns_builder_compact
 assert "snapshot.is_static!=1" in dns_builder_compact
 
+# The legacy DHCPv6 DNS callback returns -1 and exposes the checked
+# validation/publication error through errno. Preserve it after logmessage.
+store_error_body = extract_body(SOURCE, "int store_wan_dns6(char *dns6_new)")
+store_error_compact = "".join(store_error_body.split())
+for diagnostic, saved_errno in (
+    ("rejectedmalformedDHCPv6DNSserverlist", "status"),
+    ("failedtopublishDHCPv6DNSstate(status=%d)", "-status"),
+):
+    log_at = store_error_compact.index(diagnostic)
+    restore_at = store_error_compact.index(
+        f"rc_service_lifecycle_restore_errno({saved_errno});", log_at
+    )
+    return_at = store_error_compact.index("return-1;", restore_at)
+    assert log_at < restore_at < return_at
+
 print("WAN IPv6 DNS mode and static resolver tuple snapshot contract: PASS")

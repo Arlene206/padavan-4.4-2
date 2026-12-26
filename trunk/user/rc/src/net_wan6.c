@@ -1104,6 +1104,7 @@ int store_wan_dns6(char *dns6_new)
 		errno = status;
 		logmessage("WAN IPv6",
 			   "rejected malformed DHCPv6 DNS server list");
+		rc_service_lifecycle_restore_errno(status);
 		return -1;
 	}
 	trim_r(dns6s);
@@ -1117,6 +1118,7 @@ int store_wan_dns6(char *dns6_new)
 		logmessage("WAN IPv6",
 			   "failed to publish DHCPv6 DNS state (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(-status);
 		return -1;
 	}
 

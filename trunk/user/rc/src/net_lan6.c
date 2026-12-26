@@ -206,6 +206,7 @@ lan_addr6_static_for_type(int ipv6_type)
 		logmessage("LAN IPv6",
 			   "cannot read LAN address mode snapshot (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return -1;
 	}
 	return snapshot.is_static;
@@ -303,8 +304,14 @@ int is_lan_radv_on(void)
 	int ipv6_type, status, enabled;
 
 	status = get_lan6_service_type(&ipv6_type);
-	if (status != 0 || ipv6_type == IPV6_DISABLED)
+	if (status != 0) {
+		errno = status;
 		return -1;
+	}
+	if (ipv6_type == IPV6_DISABLED) {
+		errno = EHOSTDOWN;
+		return -1;
+	}
 
 	status = lan6_read_config_value_status(
 		"ip6_lan_radv", radv_value, sizeof(radv_value));
@@ -316,6 +323,7 @@ int is_lan_radv_on(void)
 		logmessage("LAN IPv6",
 			   "cannot read router advertisement configuration (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return -1;
 	}
 	return enabled;
@@ -326,8 +334,10 @@ int is_lan_addr6_static(void)
 	int ipv6_type, status;
 
 	status = get_lan6_service_type(&ipv6_type);
-	if (status != 0)
+	if (status != 0) {
+		errno = status;
 		return -1;
+	}
 
 	return lan_addr6_static_for_type(ipv6_type);
 }
@@ -370,6 +380,7 @@ int get_lan_dhcp6s_mode(void)
 		logmessage("LAN IPv6",
 			   "cannot read DHCPv6 server mode (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return -1;
 	}
 	return mode;
@@ -403,6 +414,7 @@ int get_lan_dhcp6s_irt(void)
 		logmessage("LAN IPv6",
 			   "cannot determine DHCPv6 information refresh time (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return -1;
 	}
 	return irt;
@@ -436,6 +448,7 @@ int store_lan_addr6(char *lan_addr6_new)
 		logmessage("LAN IPv6",
 			   "cannot compare current LAN address before update (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return -1;
 	}
 	if (strcmp(lan_addr6_new, lan_addr6_old) != 0) {
@@ -448,6 +461,7 @@ int store_lan_addr6(char *lan_addr6_new)
 			logmessage("LAN IPv6",
 				   "cannot publish updated LAN address to NVRAM (status=%d)",
 				   status);
+			rc_service_lifecycle_restore_errno(status);
 			return -1;
 		}
 		return 1;
