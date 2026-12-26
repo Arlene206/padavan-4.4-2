@@ -1,3 +1,13 @@
+## 2026-12-26 17:15 CST — Gate post-firewall user and optional startup scripts
+
+- Exact validation SHA 858f390f6eb1dc5fe8ff540ec5fc24f145bdc419 completed all 11 push-triggered workflows successfully. USB storage run 51926091421 passed every step, including the checked-eject and persistence source checker. AI handoff docs, HTTPD security, 802.1x and all triggered MiniUPnP checks passed.
+- XY-C1 run 51926091480 completed successfully in host-only mode: its production-input detector found no firmware source changes, so Build XY-C1, TRX verification and artifact upload were correctly SKIPPED. This is not a new firmware L3 claim. The earlier production SHA 5d32cc3 has its own successful Build/TRX/artifact evidence.
+- Caller review found a firewall containment bypass: init_router() called start_services_once(), which intentionally stops or denies protected listeners when checked firewall or AP-mode prerequisites fail, but then unconditionally launched the persistent root script /etc/storage/started_script.sh and firmware /usr/bin/autostart.sh. The latter launches wildcard-sensitive services including AdGuardHome, Shadowsocks and WireGuard and executes the persistent ap_script.sh.
+- Reuse firewall_startup_policy_protected_listeners_boot_allowed_checked(ap_mode_status, is_ap_mode, firewall_startup_status) at the PID 1 caller. Both persistent user startup and optional-service autostart now execute only when that exact checked predicate allows startup. Unknown AP mode and failed router firewall prerequisites skip both; verified AP mode retains its existing behavior. Added a Python integration checker, workflow path triggers and a dedicated firewall job step.
+- The source, integration checker, workflow and handoff are published as one atomic commit. Exact-head Firewall Startup, Process, HTTPD and XY-C1 validation are the next acceptance gate. No hardware L4 is claimed.
+
+---
+
 ## 2026-12-26 17:06 CST (UTC+8) — Repair storage eject source-checker Python syntax
 
 - Exact main SHA 91c43c344e04b898775b3ce7dd8af65e71d613dc USB storage push run 51924821645 completed all 62 preceding storage steps, then failed when invoking python3 scripts/check_storage_safe_remove.py: Python reported SyntaxError at line 1096 because a Python source-contract assertion used C's && operator instead of and.

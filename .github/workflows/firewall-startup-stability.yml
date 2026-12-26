@@ -77,6 +77,8 @@ on:
       - "scripts/check_modem_wan_start_status.py"
       - "scripts/check_firewall_ip_nvram_status.py"
       - "scripts/check_firewall_remote_service_revocation.py"
+      - "scripts/check_firewall_autostart_gate.py"
+      - "trunk/user/scripts/files/usr/bin/autostart.sh"
       - "trunk/user/rc/src/firewall_startup_policy.h"
       - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/init_router_result_policy.h"
@@ -161,6 +163,8 @@ on:
       - "scripts/check_modem_wan_start_status.py"
       - "scripts/check_firewall_ip_nvram_status.py"
       - "scripts/check_firewall_remote_service_revocation.py"
+      - "scripts/check_firewall_autostart_gate.py"
+      - "trunk/user/scripts/files/usr/bin/autostart.sh"
       - "trunk/user/rc/src/firewall_startup_policy.h"
       - "trunk/user/rc/src/service_start_status.h"
       - "trunk/user/rc/src/init_router_result_policy.h"
@@ -366,6 +370,12 @@ jobs:
           assert boot.index(gate) < boot.index("start_httpd(0)")
           print("Router inbound listeners require verified firewall; AP-mode listeners remain available: PASS")
           PY
+
+      - name: Verify persistent and optional boot scripts require firewall authorization
+        run: |
+          set -eu
+          python3 scripts/check_firewall_autostart_gate.py
+          python3 -m py_compile scripts/check_firewall_autostart_gate.py
 
       - name: Compile and run switch bridge WAN-readiness regression
         run: |

@@ -4223,6 +4223,7 @@ init_router(void)
 	int boot_modules_status, boot_services_status;
 	int rwfs_mount_status;
 	int firewall_startup_status = 0, upnp_start_allowed;
+	int boot_scripts_start_allowed;
 	int vpn_server_start_allowed;
 	int wireless_auth_rollback_status = 0;
 	int switch_wan_status = EIO;
@@ -4600,6 +4601,9 @@ init_router(void)
 
 	services_set_protected_listeners_boot_policy(
 		ap_mode_status, is_ap_mode, firewall_startup_status);
+	boot_scripts_start_allowed =
+		firewall_startup_policy_protected_listeners_boot_allowed_checked(
+			ap_mode_status, is_ap_mode, firewall_startup_status);
 	vpn_server_start_allowed = firewall_startup_policy_vpn_boot_allowed(
 		is_ap_mode, firewall_startup_status, wan_start_status);
 	services_set_vpn_server_boot_start_allowed(vpn_server_start_allowed);
@@ -4682,39 +4686,44 @@ init_router(void)
 		boot_services_status = rc_first_service_start_status(
 			boot_services_status, copyscripts_status);
 	}
-	{
-		int started_script_exists = 0;
-		int started_script_check_status = check_if_file_exist_status(
-			"/etc/storage/started_script.sh", &started_script_exists);
+	if (boot_scripts_start_allowed) {
+		{
+			int started_script_exists = 0;
+			int started_script_check_status = check_if_file_exist_status(
+				"/etc/storage/started_script.sh", &started_script_exists);
 
-		if (started_script_check_status != 0) {
-			logmessage(LOGNAME,
-				   "cannot inspect persistent user startup script (status=%d)",
-				   started_script_check_status);
-			boot_services_status = rc_first_service_start_status(
-				boot_services_status, started_script_check_status);
-		} else if (started_script_exists) {
-			int started_script_status =
-				start_detached_script("/etc/storage/started_script.sh");
-
-			if (started_script_status != 0)
+			if (started_script_check_status != 0) {
 				logmessage(LOGNAME,
-					   "persistent user startup script exec failed (status=%d)",
-					   started_script_status);
-			boot_services_status = rc_first_service_start_status(
-				boot_services_status, started_script_status);
-		}
-	}
-	{
-		int autostart_status =
-			start_detached_script("/usr/bin/autostart.sh");
+					   "cannot inspect persistent user startup script (status=%d)",
+					   started_script_check_status);
+				boot_services_status = rc_first_service_start_status(
+					boot_services_status, started_script_check_status);
+			} else if (started_script_exists) {
+				int started_script_status =
+					start_detached_script("/etc/storage/started_script.sh");
 
-		if (autostart_status != 0)
-			logmessage(LOGNAME,
-				   "firmware optional-service autostart exec failed (status=%d)",
-				   autostart_status);
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, autostart_status);
+				if (started_script_status != 0)
+					logmessage(LOGNAME,
+						   "persistent user startup script exec failed (status=%d)",
+						   started_script_status);
+				boot_services_status = rc_first_service_start_status(
+					boot_services_status, started_script_status);
+			}
+		}
+		{
+			int autostart_status =
+				start_detached_script("/usr/bin/autostart.sh");
+
+			if (autostart_status != 0)
+				logmessage(LOGNAME,
+					   "firmware optional-service autostart exec failed (status=%d)",
+					   autostart_status);
+			boot_services_status = rc_first_service_start_status(
+				boot_services_status, autostart_status);
+		}
+	} else {
+		logmessage(LOGNAME,
+			   "Skipping persistent user startup and optional-service autostart scripts because firewall/mode authorization was not verified");
 	}
 	if (boot_services_status != 0)
 		logmessage(LOGNAME,
