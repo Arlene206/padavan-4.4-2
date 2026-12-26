@@ -1,3 +1,9 @@
+## 2026-12-26 — Restore indentation of embedded WAN route workflow assertion
+
+- The first exact-head run for `c5a0f2af20ca902d7e722418709a4cd57c6057f9` was created with zero jobs and failed immediately. Inspection showed the previous checker-only edit inserted a second Python line without the 10-space YAML block indentation, so the workflow document itself was malformed; the assertion's whitespace normalization was correct but its YAML indentation was not.
+- Restored the embedded Python block indentation and checked that no top-level unindented `assert` lines remain. This is a workflow syntax repair; no production source changes.
+- Parent `main`: c5a0f2af20ca902d7e722418709a4cd57c6057f9. Revalidate the WAN route workflow on the exact correction SHA; c5 run #51986561068 is recorded as a zero-job configuration failure, not a test assertion failure.
+
 ## 2026-12-26 — Normalize embedded WAN readiness expression before asserting
 
 - WAN route run #51985856624 on `b4139c94a6b551e67d9bbd7aaf2ab3041f98e84c` passed 69 policy/source steps, then failed at embedded workflow line 1118. The check removed all whitespace from `wan_start_internal` but compared against a token that still contained spaces, so the assertion could never match the correctly implemented remote-readiness ternary.
