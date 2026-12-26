@@ -1,3 +1,9 @@
+## 2026-12-26 — Align Crond and networkmap lifecycle checkers with checked boot status
+
+- Exact `41da7fe` Actions revealed two stale source-contract assertions: Crond lifecycle (`#51997334196`) still expected direct `rc_first_service_start_status(..., start_crond())`, and networkmap signals (`#51997334053`) still expected the old one-variable declaration. Both GNU89/ASan/UBSan policy tests in the failing jobs had passed before these checker-only assertions.
+- Updated both checkers to require the current `errno=0` → start call → immediate errno capture → `rc_service_start_status_with_errno()` aggregation, and explicitly reject the old lossy direct aggregation. Production source is unchanged in this commit.
+- Exact parent `e6a30f0c0220cb8893be9138b283ce9e2f163317` already has 51 Actions runs queued/pending at the last poll; re-check the descendant exact SHA for Crond, networkmap, Process lifecycle and firmware results.
+
 ## 2026-12-26 — Capture Crond and infosvr launcher errno before diagnostics
 
 - A focused review of daemon launcher error paths found the same ordering defect in two boot-critical starts. Crond called `logmessage()` before saving `errno` from `_eval()`; infosvr also logged first, then read errno for a negative launcher result. The subsequent rollback wrapper therefore received a potentially overwritten error.

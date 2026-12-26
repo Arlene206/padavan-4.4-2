@@ -228,7 +228,10 @@ assert "crond_lifecycle_lock_acquire()" in restart_public
 assert "restart_crond_unlocked()" in restart_public
 
 boot = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
-assert "rc_first_service_start_status(start_status, start_crond())" in boot
+boot_compact = "".join(boot.split())
+assert "errno=0;crond_start_status=start_crond();crond_start_errno=errno;" in boot_compact
+assert "start_status=rc_service_start_status_with_errno(start_status,crond_start_status,crond_start_errno);" in boot_compact
+assert "rc_first_service_start_status(start_status,start_crond())" not in boot_compact
 assert "int start_crond(void);" in header
 assert "int stop_crond(void);" in header
 assert "int restart_crond(void);" in header

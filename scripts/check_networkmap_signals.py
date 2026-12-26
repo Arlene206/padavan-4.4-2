@@ -552,9 +552,13 @@ assert "start_networkmap(0);" not in restart
 assert "start_networkmap(1);" in services
 boot_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 networkmap_start_call = "networkmap_start_status = start_networkmap(1);"
-assert "int networkmap_start_status = 0;" in boot_start
+assert "int networkmap_start_status = 0, networkmap_start_errno = 0;" in boot_start
 assert "if (lan_bound_services_start_allowed) {" in boot_start
 assert networkmap_start_call in boot_start
+boot_start_compact = "".join(boot_start.split())
+assert "errno=0;networkmap_start_status=start_networkmap(1);networkmap_start_errno=errno;" in boot_start_compact
+assert "start_status=rc_service_start_status_with_errno(start_status,networkmap_start_status,networkmap_start_errno);" in boot_start_compact
+assert "rc_first_service_start_status(start_status,networkmap_start_status)" not in boot_start_compact
 assert "if (networkmap_start_status != 0)" in boot_start
 assert re.search(
     r'logmessage\s*\(\s*LOGNAME\s*,\s*"networkmap boot startup failed \(status=%d\)"',
