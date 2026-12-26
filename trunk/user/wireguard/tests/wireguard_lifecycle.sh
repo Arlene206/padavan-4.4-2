@@ -107,7 +107,10 @@ case "$*" in
 			pref=$((10000 + mark - 51820 + 1))
 			printf '%s: from all lookup main suppress_prefixlength 0\n' "$pref"
 		fi
-		[ ! -f "$WG_TEST_FOREIGN_RULE" ] || cat "$WG_TEST_FOREIGN_RULE"
+		if [ -f "$WG_TEST_FOREIGN_RULE" ]; then
+			cat "$WG_TEST_FOREIGN_RULE" >> "$WG_TEST_EVENTS"
+			cat "$WG_TEST_FOREIGN_RULE"
+		fi
 		exit 0
 		;;
 	-4\ rule\ add\ pref\ *\ not\ fwmark\ *\ table\ *)
