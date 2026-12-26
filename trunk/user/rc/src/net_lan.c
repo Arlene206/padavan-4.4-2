@@ -705,6 +705,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	int rt_guest_start_attempted = 0;
 	int wl_guest_start_attempted = 0;
 	int guest_isolation_status;
+	int guest_rollback_status = 0;
+	int bridge_wait_status;
 	int rt_radio_on = 0;
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	int wan_bridge_mode = SWAPI_WAN_BRIDGE_DISABLE;
@@ -1107,10 +1109,11 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	/* Wait for newly started AP/WDS interfaces before exposing the LAN bridge. */
 	operation_status = service_wait_seconds(1);
 	operation_status = rc_bridge_init_wait_status(operation_status, errno);
+	bridge_wait_status = operation_status;
 	rc_bridge_init_record(&bridge_status, "wait for wireless AP startup", operation_status);
 
 #if BOARD_RAM_SIZE < 64
-	if (operation_status == 0) {
+	if (bridge_wait_status == 0) {
 		doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_MAIN, SHRINK_TX_QUEUE_LEN);
 		doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_GUEST, SHRINK_TX_QUEUE_LEN);
 		doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_APCLI, SHRINK_TX_QUEUE_LEN);
@@ -1121,17 +1124,6 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	}
 #endif
 
-	lan_bridge_start_block_status =
-		rc_bridge_init_bridge_up_block_status(bridge_setup_status, operation_status);
-	if (lan_bridge_start_block_status == 0) {
-		lan_bridge_start_allowed = 1;
-		operation_status = ifconfig(IFNAME_BR, IFUP, NULL, NULL);
-		rc_bridge_init_record(&bridge_status, "bring up LAN bridge", operation_status);
-	} else {
-		logmessage(LOGNAME,
-			   "not bringing up LAN bridge because required Ethernet setup or wireless readiness failed (status=%d)",
-			   lan_bridge_start_block_status);
-	}
 
 #if BOARD_HAS_5G_RADIO
 	if (!wl_radio_on || (wl_mode_x == 1 || wl_mode_x == 3)) {
@@ -1178,15 +1170,35 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	guest_isolation_status = restart_guest_lan_isolation();
 	rc_bridge_init_record(&bridge_status, "guest LAN isolation", guest_isolation_status);
 
-	/* Direct AP startup must roll back after any incomplete bridge setup. */
+	/*
+	 * Do not expose br0 until guest isolation has been applied and every
+	 * required fail-closed guest-AP rollback has been verified. A containment
+	 * error must also keep start_lan() from retrying bridge activation.
+	 */
+	guest_rollback_status = 0;
 	if (rc_bridge_init_guest_ap_rollback_required(&bridge_status)) {
-		operation_status = wireless_guest_init_bridge_fail_closed(
+		guest_rollback_status = wireless_guest_init_bridge_fail_closed(
 			rt_guest_was_up, wl_guest_was_up,
 			rt_guest_start_attempted, wl_guest_start_attempted, 1,
 			guest_isolation_status != 0);
 		rc_bridge_init_record(&bridge_status,
 			"guest AP rollback after LAN bridge startup failure",
-			operation_status);
+			guest_rollback_status);
+	}
+
+	lan_bridge_start_block_status =
+		rc_bridge_init_bridge_up_block_status_after_guest_rollback(
+			bridge_setup_status, bridge_wait_status,
+			guest_rollback_status);
+	if (lan_bridge_start_block_status == 0) {
+		lan_bridge_start_allowed = 1;
+		operation_status = ifconfig(IFNAME_BR, IFUP, NULL, NULL);
+		rc_bridge_init_record(&bridge_status, "bring up LAN bridge", operation_status);
+	} else {
+		lan_bridge_start_allowed = 0;
+		logmessage(LOGNAME,
+			   "not bringing up LAN bridge because required setup, wireless readiness or guest isolation rollback was not verified (status=%d)",
+			   lan_bridge_start_block_status);
 	}
 
 	operation_status = nvram_set_int_temp("reload_svc_wl", 0);

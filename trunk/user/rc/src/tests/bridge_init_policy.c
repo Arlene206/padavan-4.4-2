@@ -934,6 +934,17 @@ test_bridge_up_requires_core_setup_and_wait(void)
 }
 
 static void
+test_guest_rollback_failure_blocks_bridge_up(void)
+{
+	assert(rc_bridge_init_bridge_up_block_status_after_guest_rollback(0, 0, 0) == 0);
+	assert(rc_bridge_init_bridge_up_block_status_after_guest_rollback(0, 0, EBUSY) == EBUSY);
+	assert(rc_bridge_init_bridge_up_block_status_after_guest_rollback(0, 0, -EACCES) == EIO);
+	assert(rc_bridge_init_bridge_up_block_status_after_guest_rollback(ENODEV, EINTR, EBUSY) == ENODEV);
+	assert(rc_bridge_init_bridge_up_block_status_after_guest_rollback(0, ETIMEDOUT, EBUSY) == ETIMEDOUT);
+	assert(rc_bridge_init_bridge_up_block_status_after_guest_rollback(-1, 0, 0) == EIO);
+}
+
+static void
 test_inic_isolation_reset_requires_checked_mlme_state(void)
 {
 	int required = 1;
@@ -1058,6 +1069,7 @@ main(void)
 	test_lan_interface_bound_services_require_confirmed_readiness();
 	test_unconfirmed_wan_quiesce_blocks_lan_bridge();
 	test_bridge_up_requires_core_setup_and_wait();
+	test_guest_rollback_failure_blocks_bridge_up();
 	test_inic_isolation_reset_requires_checked_mlme_state();
 	puts("RC bridge/VLAN fail-closed topology policy: PASS");
 	return 0;

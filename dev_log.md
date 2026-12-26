@@ -1,3 +1,14 @@
+## 2026-12-26 — Keep LAN bridge down until guest isolation rollback is verified
+
+- Parent main: `221245753605fce530cea23c3bf608fdbe2f5e34`. Exact-head validation-only checker repair `221245753605fce530cea23c3bf608fdbe2f5e34` is green: Process inventory/lifecycle `51929477242`, AI handoff docs `51929477295`, HTTPD `51929477232`, service lifecycle ESRCH `51929477238`, LLTD `51929477246`, 802.1x `51929477278`, and six MiniUPnP suites `51929477209`, `51929477245`, `51929477252`, `51929477262`, `51929477265`, `51929477267` all completed success on that exact SHA.
+- Found a LAN exposure ordering defect in `init_bridge()`: br0 was enabled before guest isolation and guest-AP fail-closed rollback completed. A rollback/verification failure was merely aggregated as DEGRADED, while `lan_bridge_start_allowed` remained true, permitting `start_lan()` to activate br0 anyway.
+- Moved br0 activation after radio settle/restoration, guest isolation, and guest-AP containment. Added `rc_bridge_init_bridge_up_block_status_after_guest_rollback()`; it preserves required setup/wait first-error priority and makes failed guest rollback a hard bridge-up blocker. The failure branch leaves `lan_bridge_start_allowed=0`, so `start_lan()` cannot retry into an unsafe bridge state.
+- Added C policy regression coverage for successful rollback, positive/negative rollback errors, and first-error precedence. Extended Process inventory source-contract checks to enforce guest isolation/rollback -> gate -> br0 UP ordering and the `start_lan()` preflight.
+- L1 source-order verification PASS. Local C/Python execution NOT RUN (no local checkout/toolchain). Exact-head Actions for THIS COMMIT PENDING; no L3/L4 claim.
+- Next: inspect exact-head Process inventory/lifecycle and guest LAN isolation Actions, then continue P1 PID 1 startup-result propagation.
+
+---
+
 ## 2026-12-26 17:37 CST (UTC+8) — Align Process lifecycle checker with detached-helper argv contract
 
 - Parent main: `248b4969b2ba24ab0ebdc04e313aca724d3283ed`. Exact-head Process inventory run `51928368865` failed on this SHA at `scripts/check_process_lifecycle_integration.py:4582`; the production detached helper had already changed to the two-argument form, but this final source-contract locator still searched for the old one-argument signature.

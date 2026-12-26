@@ -324,6 +324,21 @@ rc_bridge_init_bridge_up_allowed(int required_setup_status, int wait_status)
 		required_setup_status, wait_status) == 0;
 }
 
+static inline int
+rc_bridge_init_bridge_up_block_status_after_guest_rollback(
+	int required_setup_status, int wait_status, int guest_rollback_status)
+{
+	int status = rc_bridge_init_bridge_up_block_status(
+		required_setup_status, wait_status);
+
+	if (status != 0)
+		return status;
+	if (guest_rollback_status == 0)
+		return 0;
+	return guest_rollback_status > 0 ? guest_rollback_status : EIO;
+}
+
+
 /*
  * The temporary AP main interface must be shut down after every settle wait,
  * including a bounded EINTR failure. Reconfigure its driver state only after

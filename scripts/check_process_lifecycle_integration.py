@@ -1955,8 +1955,35 @@ bridge_block_status_calculation = (
 )
 assert bridge_init_compact.index("rc_bridge_init_switch_phy_reconcile(") < quiesce_merge_position
 assert quiesce_merge_position < bridge_block_status_position
-assert bridge_block_status_calculation in bridge_init_compact[bridge_block_status_position:]
-assert bridge_init_compact.index("if(lan_bridge_start_block_status==0)", bridge_block_status_position) > bridge_block_status_position
+assert "bridge_wait_status=operation_status;" in bridge_init_compact
+assert "if(bridge_wait_status==0)" in bridge_init_compact
+bridge_guest_isolation = bridge_init_compact.index(
+    "guest_isolation_status=restart_guest_lan_isolation();"
+)
+bridge_guest_rollback = bridge_init_compact.index(
+    "guest_rollback_status=wireless_guest_init_bridge_fail_closed("
+)
+bridge_block_status_calculation = (
+    "lan_bridge_start_block_status=rc_bridge_init_bridge_up_block_status_after_guest_rollback("
+    "bridge_setup_status,bridge_wait_status,guest_rollback_status);"
+)
+assert bridge_guest_isolation < bridge_guest_rollback
+assert bridge_guest_rollback < bridge_init_compact.index(bridge_block_status_calculation)
+bridge_up_position = bridge_init_compact.index(
+    "operation_status=ifconfig(IFNAME_BR,IFUP,NULL,NULL);"
+)
+assert bridge_init_compact.index(bridge_block_status_calculation) < bridge_up_position
+assert bridge_init_compact.index("lan_bridge_start_allowed=1;") < bridge_up_position
+assert "lan_bridge_start_allowed=0;" in bridge_init_compact[bridge_up_position:]
+lan_start_source = c_function_body(
+    net_lan_notification, "start_lan(int is_ap_mode, int do_wait)"
+)
+lan_start_compact = "".join(lan_start_source.split())
+assert lan_start_compact.index("if(!lan_bridge_start_allowed)") < lan_start_compact.index(
+    "ifconfig(lan_ifname,IFUP,lan_ipaddr,lan_netmsk)"
+)
+assert "test_guest_rollback_failure_blocks_bridge_up" in bridge_init_regression
+assert "not bringing up LAN bridge because required setup, wireless readiness or guest isolation rollback was not verified" in bridge_init_function
 assert "blocking LAN bridge because WAN PHY quiesce could not be confirmed" in bridge_init_function
 assert lan_preflight_failure < lan_preflight_resume < lan_preflight_return < lan_ifdown
 print("AP LAN detect_internet pause rollback on failed teardown: PASS")
