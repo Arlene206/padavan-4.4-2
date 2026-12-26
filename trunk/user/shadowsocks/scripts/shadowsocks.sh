@@ -1371,7 +1371,9 @@ ssp_close() {
 		:
 	else
 		command_status=$?
-		close_status=$command_status
+		if [ "$close_status" -eq 0 ]; then
+			close_status=$command_status
+		fi
 		log "Shadowsocks firewall cleanup failed (status=$command_status)"
 	fi
 	if cgroups_cleanup; then

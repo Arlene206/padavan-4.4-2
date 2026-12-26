@@ -132,6 +132,11 @@ cdn_cleanup_log = close.index(
 firewall_cleanup_start = close.index('if "$SS_RULES" -f; then')
 require(cdn_cleanup_start < cdn_cleanup_failure < cdn_cleanup_log < firewall_cleanup_start,
         "temporary CDN removal must preserve its failure before continuing later shutdown stages")
+firewall_error_capture = close.index("command_status=$?", firewall_cleanup_start)
+firewall_first_error_guard = close.index('if [ "$close_status" -eq 0 ]; then', firewall_error_capture)
+firewall_error_assignment = close.index("close_status=$command_status", firewall_first_error_guard)
+require(firewall_cleanup_start < firewall_error_capture < firewall_first_error_guard < firewall_error_assignment,
+        "firewall cleanup must not overwrite an earlier CDN cleanup failure")
 require("Shadowsocks shutdown preserves temporary CDN cleanup errors: PASS" in start_status_test and
         "FAIL_CDN_REMOVE=75" in start_status_test and
         'called restart_dhcpd' in start_status_test,
