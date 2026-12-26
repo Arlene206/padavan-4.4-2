@@ -77,6 +77,20 @@ service_lifecycle_identity_equal(const struct process_identity *left,
 		strcmp(left->comm, right->comm) == 0;
 }
 
+/* A RUNNING inventory must carry identities; an ABSENT inventory must not. */
+static inline int
+service_lifecycle_snapshot_matches_presence(
+	enum process_presence state, const struct process_snapshot *snapshot)
+{
+	if (!snapshot || snapshot->state != state)
+		return 0;
+	if (state == PROCESS_PRESENCE_RUNNING)
+		return snapshot->count > 0 && snapshot->items != NULL;
+	if (state == PROCESS_PRESENCE_ABSENT)
+		return snapshot->count == 0;
+	return 0;
+}
+
 static inline enum process_presence
 service_lifecycle_scan_target(const struct service_lifecycle_target *target,
 			      const struct service_lifecycle_ops *ops,
@@ -316,25 +330,22 @@ service_lifecycle_preflight(struct service_lifecycle_target *targets,
 					     &targets[i].initial);
 			if (state == PROCESS_PRESENCE_UNKNOWN)
 				return SERVICE_LIFECYCLE_UNKNOWN;
-			if ((state != PROCESS_PRESENCE_RUNNING &&
-			     state != PROCESS_PRESENCE_ABSENT) ||
-			    targets[i].initial.state != state ||
-			    (state == PROCESS_PRESENCE_ABSENT &&
-			     targets[i].initial.count != 0) ||
-			    (state == PROCESS_PRESENCE_RUNNING &&
-			     targets[i].initial.count == 0))
+			if (state == PROCESS_PRESENCE_UNKNOWN)
 				return SERVICE_LIFECYCLE_UNKNOWN;
+			if (!service_lifecycle_snapshot_matches_presence(
+				    state, &targets[i].initial)) {
+				errno = EIO;
+				return SERVICE_LIFECYCLE_UNKNOWN;
+			}
 		}
 	} else {
 		for (i = 0; i < count; i++) {
 			state = targets[i].initial.state;
-			if ((state != PROCESS_PRESENCE_RUNNING &&
-			     state != PROCESS_PRESENCE_ABSENT) ||
-			    (state == PROCESS_PRESENCE_ABSENT &&
-			     targets[i].initial.count != 0) ||
-			    (state == PROCESS_PRESENCE_RUNNING &&
-			     targets[i].initial.count == 0))
+			if (!service_lifecycle_snapshot_matches_presence(
+				    state, &targets[i].initial)) {
+				errno = EIO;
 				return SERVICE_LIFECYCLE_UNKNOWN;
+			}
 		}
 	}
 
@@ -347,14 +358,15 @@ service_lifecycle_preflight(struct service_lifecycle_target *targets,
 
 		memset(&current, 0, sizeof(current));
 		state = service_lifecycle_scan_target(&targets[i], ops, context, &current);
-		if (state == PROCESS_PRESENCE_UNKNOWN ||
-		    current.state != state) {
+		if (state == PROCESS_PRESENCE_UNKNOWN) {
+			int saved_errno = errno > 0 ? errno : EIO;
 			process_snapshot_release(&current);
+			errno = saved_errno;
 			return SERVICE_LIFECYCLE_UNKNOWN;
 		}
-		if (state != PROCESS_PRESENCE_RUNNING &&
-		    state != PROCESS_PRESENCE_ABSENT) {
+		if (!service_lifecycle_snapshot_matches_presence(state, &current)) {
 			process_snapshot_release(&current);
+			errno = EIO;
 			return SERVICE_LIFECYCLE_UNKNOWN;
 		}
 		for (j = 0; j < current.count; j++) {
@@ -526,14 +538,15 @@ service_lifecycle_probe_targets(struct service_lifecycle_target *targets,
 
 		memset(&current, 0, sizeof(current));
 		state = service_lifecycle_scan_target(&targets[i], ops, context, &current);
-		if (state == PROCESS_PRESENCE_UNKNOWN ||
-		    current.state != state) {
+		if (state == PROCESS_PRESENCE_UNKNOWN) {
+			int saved_errno = errno > 0 ? errno : EIO;
 			process_snapshot_release(&current);
+			errno = saved_errno;
 			return SERVICE_LIFECYCLE_UNKNOWN;
 		}
-		if (state != PROCESS_PRESENCE_RUNNING &&
-		    state != PROCESS_PRESENCE_ABSENT) {
+		if (!service_lifecycle_snapshot_matches_presence(state, &current)) {
 			process_snapshot_release(&current);
+			errno = EIO;
 			return SERVICE_LIFECYCLE_UNKNOWN;
 		}
 		if (state == PROCESS_PRESENCE_ABSENT) {

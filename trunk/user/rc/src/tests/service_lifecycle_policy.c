@@ -17,6 +17,7 @@ struct fake_service {
 	int initial_unknown;
 	int scan_error;
 	int unknown_after_term;
+	int malformed_scan_after_term;
 	int validate_unknown_after_term;
 	int change_identity_after_term;
 	int add_unexpected_after_first_scan;
@@ -105,6 +106,29 @@ fake_scan(void *opaque, const char *name, struct process_snapshot *snapshot)
 		snapshot->state = PROCESS_PRESENCE_UNKNOWN;
 		snapshot->error = service->scan_error;
 		return snapshot->state;
+	}
+	if (service->malformed_scan_after_term && context->term_signals > 0) {
+		if (service->malformed_scan_after_term == 1) {
+			/* RUNNING with no identities could falsely end the wait. */
+			snapshot->state = PROCESS_PRESENCE_RUNNING;
+			return snapshot->state;
+		}
+		if (service->malformed_scan_after_term == 2) {
+			/* ABSENT cannot carry identities. */
+			snapshot->items = (struct process_identity *)calloc(
+				1, sizeof(*snapshot->items));
+			assert(snapshot->items != NULL);
+			snapshot->items[0] = service->identity;
+			snapshot->count = 1;
+			snapshot->state = PROCESS_PRESENCE_ABSENT;
+			return snapshot->state;
+		}
+		if (service->malformed_scan_after_term == 3) {
+			/* A non-empty RUNNING inventory must have an item array. */
+			snapshot->count = 1;
+			snapshot->state = PROCESS_PRESENCE_RUNNING;
+			return snapshot->state;
+		}
 	}
 	if (service->present)
 		count++;
@@ -371,6 +395,33 @@ test_unknown_during_term_wait_blocks_kill_and_followup(void)
 	assert(context.term_signals == 1);
 	assert(context.kill_signals == 0);
 	assert(!service_lifecycle_allows_followup(SERVICE_LIFECYCLE_UNKNOWN));
+}
+
+static void
+test_wait_rejects_inconsistent_process_snapshots(void)
+{
+	int malformed_kind;
+
+	for (malformed_kind = 1; malformed_kind <= 3; malformed_kind++) {
+		struct fake_service services[1];
+		struct fake_context context;
+		char *names[] = { "svc-a", NULL };
+
+		memset(services, 0, sizeof(services));
+		services[0].name = "svc-a";
+		services[0].present = 1;
+		services[0].malformed_scan_after_term = malformed_kind;
+		fake_setup(&context, services, 1);
+
+		errno = 0;
+		assert(service_lifecycle_stop(names, 2, 1, &fake_ops, &context) ==
+		       SERVICE_LIFECYCLE_UNKNOWN);
+		assert(errno == EIO);
+		assert(context.term_signals == 1);
+		assert(context.kill_signals == 0);
+		assert(context.total_sleeps == 0);
+		assert(services[0].present == 1);
+	}
 }
 
 static void
@@ -1383,6 +1434,7 @@ main(void)
 	test_unknown_first_middle_last_sends_zero_signals();
 	test_full_preflight_finishes_before_first_term();
 	test_unknown_during_term_wait_blocks_kill_and_followup();
+	test_wait_rejects_inconsistent_process_snapshots();
 	test_unknown_before_kill_blocks_kill();
 	test_pid_start_time_change_blocks_escalation();
 	test_new_pid_during_preflight_is_eagain();
