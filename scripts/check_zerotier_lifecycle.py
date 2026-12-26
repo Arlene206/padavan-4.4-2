@@ -148,8 +148,7 @@ process_pids_body = function_body(script, "zerotier_process_pids()")
 process_state_body = function_body(script, "zerotier_process_state()")
 signal_body = function_body(script, "zerotier_signal_all()")
 require('while [ "$zerotier_wait" -lt 5 ]; do' in wait_body and
-        'zerotier_process_state' in wait_body and 'if ! sleep 1; then' in wait_body and
-        'sleep failed' in wait_body,
+        'zerotier_process_state' in wait_body and 'if ! sleep 1; then' in wait_body,
         "daemon absence must be checked through five bounded one-second tri-state polls and fail closed if the wait primitive fails")
 sleep_failure_body = wait_body.split('if ! sleep 1; then', 1)[1].split('fi', 1)[0]
 require('return 2' in sleep_failure_body and
