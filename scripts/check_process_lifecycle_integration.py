@@ -1887,7 +1887,7 @@ wan_reconnect_body = c_function_body(
 assert "status = stop_wan();" in wan_reconnect_body
 assert "if (status != 0)" in wan_reconnect_body and "return status;" in wan_reconnect_body
 assert "int wan_remote_service_status = 0;" in wan_reconnect_body
-assert "status = start_wan_with_remote_service_status(\\n\\t\\t&wan_remote_service_status);" in wan_reconnect_body
+assert "status = start_wan_with_remote_service_status(\n\t\t&wan_remote_service_status);" in wan_reconnect_body
 assert "status = rc_first_service_start_status(detect_link_status, status);" in wan_reconnect_body
 assert "return merge_l2tp_server_start_status(status, wan_remote_service_status);" in wan_reconnect_body
 

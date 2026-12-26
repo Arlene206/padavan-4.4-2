@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct escaped newline in reconnect source assertion
+
+- Review of the `check_process_lifecycle_integration.py` follow-up found the new reconnect assertion contained `\\n`/`\\t` in its Python string literal. Python would therefore search for literal backslash characters instead of the actual newline and tabs in `try_wan_reconnect()`, making the contract fail when reached.
+- Changed the source string to single Python escape sequences (`\n` and `\t`) and verified that the resulting assertion text matches the implementation's two-line call. This is a checker-only correction; the production reconnect flow is unchanged.
+- Parent `main`: 303859c46e2d17395dcb27da5aff44aabb79fbea. The exact-head Process regression must execute the corrected checker; the earlier run #51986944760 was still running on the parent when inspected.
+
 ## 2026-12-26 — Restore indentation for WAN wrapper source contract
 
 - Exact-head WAN route run #51987075345 on `c3874276e5b410511d029a2493bcbedf25734827` again failed before starting any job. The wrapper-body assertion itself was sound, but its multiline insertion repeated the previous patching mistake: only the first line inherited the YAML literal-block indentation, leaving the function-call continuation and assertions at column zero.
