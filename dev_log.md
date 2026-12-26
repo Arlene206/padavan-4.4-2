@@ -1,3 +1,9 @@
+## 2026-12-26 — Retarget WAN lifecycle contracts to the startup implementation
+
+- Three independent workflow runs on exact SHA `23dc7b941e7273f183b8f611ba440f3d0fa5ff60` completed FAIL: Wireless radio state `#51984705686`, WAN teardown stability `#51984705680`, and detect-internet signal lifecycle `#51984705658`. Their failures were stale source-contract anchors left behind when WAN startup moved from `start_wan(void)` to `start_wan_internal(int *remote_service_status_out)` and its readiness-aware adapter.
+- Wireless reconnection assertions now inspect the implementation body where AP-client reconnect status is aggregated. Detect-internet startup assertions now inspect the implementation body where checked sysctl and monitor-start results are accumulated. WAN teardown assertions now expect full restart and deferred reconnect to call `start_wan_with_remote_service_status()`; they also verify both paths pass the resulting readiness to `merge_l2tp_server_start_status()` after the WAN start.
+- No product source behavior changed in this checker-only correction. Parent `main`: `e33fad7232f407fdd85539ee9dc988ba703b4e1b`. All three exact-head workflows must be checked on the successor SHA; no local compile, firmware, or hardware result is claimed.
+
 ## 2026-12-26 — Align embedded WAN workflow with independent remote-readiness policy
 
 - Exact-head WAN route run #51984849414 on `ded5a11418a65e2a0fde53442edd33d6065d6f32` passed its compiled policy suites, the standalone WAN VLAN/bridge and network-sysctl checks, and related route/firewall assertions, then failed in the workflow's final embedded source contract. That embedded contract still required `static_wan_pre_route_status = wan_start_status`, the aggregate-status coupling intentionally removed by `23dc7b9`.

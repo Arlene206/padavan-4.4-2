@@ -497,7 +497,7 @@ jobs:
           assert "operation_status = notify_run_detect_internet(60);" in lan_start
           assert "operation_status = notify_run_detect_internet(2);" in lan_start
           assert "rc_first_service_start_status(start_status, operation_status)" in lan_start
-          wan_start = body(wan, "start_wan(void)")
+          wan_start = body(wan, "start_wan_internal(int *remote_service_status_out)")
           assert "sysctl_status = notify_run_detect_internet(60);" in wan_start
           assert "rc_first_service_start_status(wan_start_status, sysctl_status)" in wan_start
           # The implementation moved into the scoped core; the legacy entry

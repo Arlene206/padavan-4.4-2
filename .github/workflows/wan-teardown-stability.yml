@@ -280,9 +280,14 @@ jobs:
           lan_bridge_abort = full_restart.index(
               "return wan_start_abort_with_error_state(status);", lan_bridge_log
           )
-          wan_start_pos = full_restart.index("wan_start_status = start_wan();")
+          wan_start_pos = full_restart.index("wan_start_status = start_wan_with_remote_service_status(")
           assert (wan_bridge_call < wan_bridge_gate < wan_bridge_log < wan_bridge_abort <
                   lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_abort < wan_start_pos)
+          full_restart_l2tp_merge = full_restart.index(
+              "return merge_l2tp_server_start_status(status, wan_remote_service_status);",
+              wan_start_pos,
+          )
+          assert wan_start_pos < full_restart_l2tp_merge
           ppp_cleanup_helper = function_body(source, "stop_pppoe_mwan_interfaces(void)")
           assert 'eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")' in ppp_cleanup_helper
           assert "multi-WAN macvlan cleanup failed (status=%d, errno=%d)" in ppp_cleanup_helper
@@ -430,9 +435,14 @@ jobs:
           )
           clear_gate = deferred_compact.index("if(status!=0){", deadline_clear)
           clear_return = deferred_compact.index("returnstatus;", clear_gate)
-          wan_start = deferred_compact.index("status=start_wan();")
+          wan_start = deferred_compact.index("status=start_wan_with_remote_service_status(&wan_remote_service_status);")
           assert script_present < modem_select < select_gate < select_return
           assert select_return < deadline_clear < clear_gate < clear_return < wan_start
+          wan_l2tp_merge = deferred_compact.index(
+              "returnmerge_l2tp_server_start_status(status,wan_remote_service_status);",
+              wan_start,
+          )
+          assert wan_start < wan_l2tp_merge
           assert "reconnect deadline retained" in deferred
           assert 'nvram_set_int_temp("deferred_wanup_t"' not in source
 

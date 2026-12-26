@@ -738,7 +738,7 @@ jobs:
           assert "wireless_radio_manual_change_plan_status" in notification_policy
           assert "test_manual_change_plan_reconciles_persisted_noop" in notification_test
 
-          wan_start = function_body(wan_source, "start_wan(void)")
+          wan_start = function_body(wan_source, "start_wan_internal(int *remote_service_status_out)")
           reconnect_call = wan_start.index("vlan_result = reconnect_apcli(wan_ifname, 0);")
           reconnect_result = wan_start.index("wan_start_status = rc_first_service_start_status(", reconnect_call)
           reconnect_log = wan_start.index("WAN AP-client reconnect incomplete", reconnect_call)
