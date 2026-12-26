@@ -1705,7 +1705,7 @@ jobs:
                           return text[opening + 1:pos]
               raise AssertionError("unterminated function: " + signature)
 
-          remove = body(policy, "firewall_hook_file_remove_with(")
+          remove = body(policy, "static int\nfirewall_hook_file_remove_with(")
           stage = body(policy, "firewall_hook_file_stage(")
           assert "rc_io_retry_on_eintr(saved_errno, &interruptions)" in remove
           assert "FIREWALL_HOOK_FILE_UNLINK" in stage

@@ -12,7 +12,67 @@ static unsigned int open_eintr_remaining, open_eintr_seen;
 static int open_fail_errno;
 static unsigned int read_eintr_remaining, read_eintr_seen;
 static unsigned int write_eintr_remaining, write_eintr_seen;
-static int read_fail_errno;
+static int read_fail_errno, fail_unlink_count;
+static unsigned int unlink_eintr_remaining, unlink_calls;
+static int test_unlink_once(const char *path);
+
+static int
+test_hook_open(const char *path, int flags, void *context)
+{
+    (void)context;
+    if (open_eintr_remaining) {
+        --open_eintr_remaining;
+        ++open_eintr_seen;
+        errno = EINTR;
+        return -1;
+    }
+    if (open_fail_errno) {
+        int error_number = open_fail_errno;
+        open_fail_errno = 0;
+        errno = error_number;
+        return -1;
+    }
+    return open(path, flags);
+}
+
+static ssize_t
+test_hook_read(int fd, void *buffer, size_t size)
+{
+    if (read_eintr_remaining) {
+        --read_eintr_remaining;
+        ++read_eintr_seen;
+        errno = EINTR;
+        return -1;
+    }
+    if (read_fail_errno) {
+        int error_number = read_fail_errno;
+        read_fail_errno = 0;
+        errno = error_number;
+        return -1;
+    }
+    return read(fd, buffer, size);
+}
+
+static ssize_t
+test_hook_write(int fd, const void *buffer, size_t size)
+{
+    if (write_eintr_remaining) {
+        --write_eintr_remaining;
+        ++write_eintr_seen;
+        errno = EINTR;
+        return -1;
+    }
+    return write(fd, buffer, size);
+}
+
+#define FIREWALL_HOOK_FILE_OPEN test_hook_open
+#define FIREWALL_HOOK_FILE_READ test_hook_read
+#define FIREWALL_HOOK_FILE_WRITE test_hook_write
+#define FIREWALL_HOOK_FILE_UNLINK test_unlink_once
+#include "../firewall_hook_file.h"
+static void write_text(const char *p,const char *v){FILE *f=fopen(p,"w");assert(f);assert(fputs(v,f)>=0);assert(fclose(f)==0);}
+
+
 static int
 test_unlink_once(const char *path)
 {
