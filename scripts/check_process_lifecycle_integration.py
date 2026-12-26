@@ -1887,6 +1887,23 @@ wan_dhcp_noforce_stop = 'kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0
 assert wan_dhcp_noforce_stop in wan_dhcp_stop
 assert 'process_pidfile_signal(pidfile, "udhcpc", SIGUSR1)' in net_wan_dhcp
 assert 'process_pidfile_signal(pidfile, "udhcpc", SIGUSR2)' in net_wan_dhcp
+wan_stop_compact = "".join(wan_dhcp_stop.split())
+wan_identity_log = wan_stop_compact.index(
+    "refusingDHCPclientstopfor%s:PIDidentityisunknown(errno=%d)"
+)
+wan_identity_restore = wan_stop_compact.index(
+    "rc_service_lifecycle_restore_errno(signal_errno);", wan_identity_log
+)
+wan_identity_return = wan_stop_compact.index("return-1;", wan_identity_restore)
+assert wan_identity_log < wan_identity_restore < wan_identity_return
+wan_wait_log = wan_stop_compact.index(
+    "refusingDHCPclientstopfor%s:deconfiggracewaitfailed(status=%d)"
+)
+wan_wait_restore = wan_stop_compact.index(
+    "rc_service_lifecycle_restore_errno(status);", wan_wait_log
+)
+wan_wait_return = wan_stop_compact.index("returnstatus;", wan_wait_restore)
+assert wan_wait_log < wan_wait_restore < wan_wait_return
 assert "kill_pidfile(" not in net_wan_dhcp[net_wan_dhcp.index("static int\nstop_udhcpc_pidfile"):]
 lan_dhcp_noforce_stop = 'kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)'
 lan_daemon_stop = "kill_services(svcs, 3, 1)"

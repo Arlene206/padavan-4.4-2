@@ -11916,12 +11916,14 @@ stop_udhcpc_pidfile(const char *path)
 			logmessage(LOGNAME,
 				   "refusing DHCP client stop for %s: PID identity is unknown (errno=%d)",
 				   path, signal_errno);
+			rc_service_lifecycle_restore_errno(signal_errno);
 			return -1;
 		}
 		errno = status;
 		logmessage(LOGNAME,
 			   "refusing DHCP client stop for %s: deconfig grace wait failed (status=%d)",
 			   path, status);
+		rc_service_lifecycle_restore_errno(status);
 		return status;
 	}
 
