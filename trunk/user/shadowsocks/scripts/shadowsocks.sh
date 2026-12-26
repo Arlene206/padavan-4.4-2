@@ -1353,7 +1353,15 @@ ssp_close() {
 			log "DNSMasq Shadowsocks include cleanup failed (status=$command_status)"
 		fi
 	fi
-	clear_iptable
+	if clear_iptable; then
+		:
+	else
+		command_status=$?
+		if [ "$close_status" -eq 0 ]; then
+			close_status=$command_status
+		fi
+		log "Shadowsocks INPUT firewall cleanup failed (status=$command_status)"
+	fi
 	if ss_restart_dhcpd; then
 		:
 	else
@@ -1379,11 +1387,88 @@ ssp_close() {
 
 
 clear_iptable() {
-	s5_port=$(nvram get socks5_port)
-	iptables -t filter -D INPUT -p tcp --dport $s5_port -j ACCEPT 2>/dev/null
-	iptables -t filter -D INPUT -p tcp --dport $s5_port -j ACCEPT 2>/dev/null
-	ip6tables -t filter -D INPUT -p tcp --dport $s5_port -j ACCEPT 2>/dev/null
-	ip6tables -t filter -D INPUT -p tcp --dport $s5_port -j ACCEPT 2>/dev/null
+	local s5_port=""
+	local ss_close_status=0
+	local command_status=0
+
+	if s5_port=$(nvram get socks5_port); then
+		:
+	else
+		command_status=$?
+		log "cannot read SOCKS5 port for firewall cleanup (status=$command_status)"
+		return "$command_status"
+	fi
+
+	case "$s5_port" in
+		''|*[!0-9]*)
+			log "invalid SOCKS5 port for firewall cleanup"
+			return 1
+			;;
+	esac
+	while [ "${s5_port#0}" != "$s5_port" ]; do
+		s5_port=${s5_port#0}
+	done
+	[ -n "$s5_port" ] || s5_port=0
+	if [ "${#s5_port}" -gt 5 ] ||
+	   [ "$s5_port" -lt 1 ] || [ "$s5_port" -gt 65535 ]; then
+		log "SOCKS5 port is outside the valid firewall range"
+		return 1
+	fi
+
+	if ss_remove_socks5_input_rules iptables "$s5_port"; then
+		:
+	else
+		command_status=$?
+		ss_close_status=$command_status
+		log "IPv4 SOCKS5 INPUT rule cleanup failed (status=$command_status)"
+	fi
+	if command -v ip6tables >/dev/null 2>&1; then
+		if ss_remove_socks5_input_rules ip6tables "$s5_port"; then
+			:
+		else
+			command_status=$?
+			if [ "$ss_close_status" -eq 0 ]; then
+				ss_close_status=$command_status
+			fi
+			log "IPv6 SOCKS5 INPUT rule cleanup failed (status=$command_status)"
+		fi
+	fi
+
+	return "$ss_close_status"
+}
+
+# Delete every exact matching rule, not just two copies. The check operation
+# distinguishes an absent rule (status 1) from an iptables backend failure.
+ss_remove_socks5_input_rules() {
+	local ss_iptables_cmd="$1"
+	local ss_iptables_port="$2"
+	local ss_iptables_attempt=0
+	local ss_iptables_status=0
+
+	command -v "$ss_iptables_cmd" >/dev/null 2>&1 || return 127
+	while [ "$ss_iptables_attempt" -lt 32 ]; do
+		if "$ss_iptables_cmd" -t filter -C INPUT -p tcp --dport "$ss_iptables_port" -j ACCEPT 2>/dev/null; then
+			if "$ss_iptables_cmd" -t filter -D INPUT -p tcp --dport "$ss_iptables_port" -j ACCEPT 2>/dev/null; then
+				ss_iptables_attempt=$((ss_iptables_attempt + 1))
+			else
+				ss_iptables_status=$?
+				return "$ss_iptables_status"
+			fi
+		else
+			ss_iptables_status=$?
+			[ "$ss_iptables_status" -eq 1 ] && return 0
+			return "$ss_iptables_status"
+		fi
+	done
+
+	# Bound cleanup even if another actor keeps re-inserting this rule.
+	if "$ss_iptables_cmd" -t filter -C INPUT -p tcp --dport "$ss_iptables_port" -j ACCEPT 2>/dev/null; then
+		return 1
+	else
+		ss_iptables_status=$?
+		[ "$ss_iptables_status" -eq 1 ] && return 0
+		return "$ss_iptables_status"
+	fi
 }
 
 kill_process() {

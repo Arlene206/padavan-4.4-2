@@ -28,6 +28,8 @@ sed -n \
 	-e '/^ss_restart_dhcpd() {/,/^}/p' \
 	-e '/^ss_run_detect() {/,/^}/p' \
 	-e '/^ssp_close() {/,/^}/p' \
+	-e '/^clear_iptable() {/,/^}/p' \
+	-e '/^ss_remove_socks5_input_rules() {/,/^}/p' \
 	-e '/^kill_process() {/,/^}/p' \
 	"$SCRIPT" > "$TMP_DIR/start-functions.sh"
 . "$TMP_DIR/start-functions.sh"
@@ -57,6 +59,11 @@ nvram() {
 		get:ss_cgoups_mem_s) echo "${MOCK_MEM_LIMIT:-1048576}" ;;
 		get:global_server) echo "${MOCK_CONFIGURED_GLOBAL_SERVER:-$GLOBAL_SERVER}" ;;
 		get:socks5_enable) echo "$SOCKS5_ENABLE" ;;
+		get:socks5_port)
+			record get:socks5_port
+			[ "${FAIL_SOCKS5_PORT_READ:-0}" -eq 0 ] || return "$FAIL_SOCKS5_PORT_READ"
+			echo "${MOCK_SOCKS5_PORT:-1080}"
+			;;
 		get:pdnsd_enable)
 			record get:pdnsd_enable
 			[ "${FAIL_PDNSD_READ:-0}" -eq 0 ] || return "$FAIL_PDNSD_READ"
@@ -76,6 +83,38 @@ nvram() {
 		*) return 90 ;;
 	esac
 }
+ss_test_iptables() {
+	local ss_family="$1"
+	shift
+	local ss_action="$3"
+	local ss_port="$8"
+
+	record "iptables:$ss_family:$ss_action:$ss_port"
+	case "$ss_family:$ss_action" in
+		ipv4:-C)
+			[ "${FAIL_IPV4_CHECK:-0}" -eq 0 ] || return "$FAIL_IPV4_CHECK"
+			[ "$MOCK_IPV4_RULES" -gt 0 ]
+			;;
+		ipv4:-D)
+			[ "${FAIL_IPV4_DELETE:-0}" -eq 0 ] || return "$FAIL_IPV4_DELETE"
+			[ "$MOCK_IPV4_RULES" -gt 0 ] || return 1
+			MOCK_IPV4_RULES=$((MOCK_IPV4_RULES - 1))
+			;;
+		ipv6:-C)
+			[ "${FAIL_IPV6_CHECK:-0}" -eq 0 ] || return "$FAIL_IPV6_CHECK"
+			[ "$MOCK_IPV6_RULES" -gt 0 ]
+			;;
+		ipv6:-D)
+			[ "${FAIL_IPV6_DELETE:-0}" -eq 0 ] || return "$FAIL_IPV6_DELETE"
+			[ "$MOCK_IPV6_RULES" -gt 0 ] || return 1
+			MOCK_IPV6_RULES=$((MOCK_IPV6_RULES - 1))
+			;;
+		*) return 90 ;;
+	esac
+}
+iptables() { ss_test_iptables ipv4 "$@"; }
+ip6tables() { ss_test_iptables ipv6 "$@"; }
+
 ss_cgroup_mkdir() {
 	record "cgroup_mkdir:$1"
 	return "${FAIL_CGROUP_MKDIR:-0}"
@@ -116,6 +155,9 @@ reset() {
 	SS_START_STATUS=0
 	SS_DNS_PROXY_PROCESS=""
 	SS_DNS_PROXY_SERVER=""
+	MOCK_SOCKS5_PORT=1080
+	MOCK_IPV4_RULES=0
+	MOCK_IPV6_RULES=0
 	dnsserver=""
 	pdnsd_enable_flag=""
 	unset FAIL_RULES FAIL_CGROUPS FAIL_TCP FAIL_UDP FAIL_DNS FAIL_LOCAL
@@ -125,6 +167,8 @@ reset() {
 	unset MOCK_BACKUP_SERVER MOCK_UDP_RELAY_SERVER MOCK_CONFIGURED_GLOBAL_SERVER FAIL_BACKUP_READ
 	unset FAIL_PDNSD_READ FAIL_TUNNEL_READ FAIL_DNS_PROXY_STOP FAIL_DNS_PROXY_START
 	unset MOCK_PDNSD_ENABLE MOCK_TUNNEL_FORWARD
+	unset FAIL_SOCKS5_PORT_READ FAIL_IPV4_CHECK FAIL_IPV4_DELETE
+	unset FAIL_IPV6_CHECK FAIL_IPV6_DELETE FAIL_CLEAR_IPTABLE
 }
 expect_ressp_status() {
 	expected=$1
@@ -138,6 +182,69 @@ expect_firmware_restore_start_status() {
 	if ssp_start_for_firmware_restore; then actual=0; else actual=$?; fi
 	[ "$actual" -eq "$expected" ] || fail "$label returned $actual, expected $expected"
 }
+
+expect_clear_iptable_status() {
+	expected=$1
+	label=$2
+	if clear_iptable; then actual=0; else actual=$?; fi
+	[ "$actual" -eq "$expected" ] || fail "$label returned $actual, expected $expected"
+}
+
+# Remove all exact-match duplicates in both families; absence is success.
+reset
+MOCK_IPV4_RULES=3
+MOCK_IPV6_RULES=2
+expect_clear_iptable_status 0 "duplicate SOCKS5 INPUT rule cleanup"
+[ "$MOCK_IPV4_RULES" -eq 0 ] || fail "IPv4 SOCKS5 INPUT duplicates remain"
+[ "$MOCK_IPV6_RULES" -eq 0 ] || fail "IPv6 SOCKS5 INPUT duplicates remain"
+
+reset
+expect_clear_iptable_status 0 "already-absent SOCKS5 INPUT rules"
+
+reset
+MOCK_SOCKS5_PORT=00080
+MOCK_IPV4_RULES=1
+expect_clear_iptable_status 0 "leading-zero SOCKS5 port normalization"
+grep -Fqx 'iptables:ipv4:-D:80' "$CALL_LOG" || fail "normalized SOCKS5 port was not used"
+
+reset
+FAIL_SOCKS5_PORT_READ=72
+expect_clear_iptable_status 72 "SOCKS5 port NVRAM read failure"
+if grep -q '^iptables:' "$CALL_LOG"; then fail "firewall commands ran after a port read failure"; fi
+
+reset
+MOCK_SOCKS5_PORT='1080 -j DROP'
+expect_clear_iptable_status 1 "argument-injected SOCKS5 port rejection"
+if grep -q '^iptables:' "$CALL_LOG"; then fail "invalid SOCKS5 port reached iptables"; fi
+
+reset
+MOCK_SOCKS5_PORT=65536
+expect_clear_iptable_status 1 "out-of-range SOCKS5 port rejection"
+if grep -q '^iptables:' "$CALL_LOG"; then fail "out-of-range port reached iptables"; fi
+
+reset
+MOCK_IPV4_RULES=1
+MOCK_IPV6_RULES=1
+FAIL_IPV4_CHECK=73
+expect_clear_iptable_status 73 "IPv4 iptables check failure"
+[ "$MOCK_IPV4_RULES" -eq 1 ] || fail "IPv4 rule changed after failed check"
+[ "$MOCK_IPV6_RULES" -eq 0 ] || fail "IPv6 cleanup was skipped after IPv4 failure"
+
+reset
+MOCK_IPV4_RULES=1
+MOCK_IPV6_RULES=1
+FAIL_IPV6_DELETE=74
+expect_clear_iptable_status 74 "IPv6 iptables delete failure"
+[ "$MOCK_IPV4_RULES" -eq 0 ] || fail "IPv4 rule was not removed before IPv6 failure"
+[ "$MOCK_IPV6_RULES" -eq 1 ] || fail "IPv6 delete failure was hidden"
+
+reset
+MOCK_IPV4_RULES=33
+expect_clear_iptable_status 1 "bounded duplicate cleanup"
+[ "$MOCK_IPV4_RULES" -eq 1 ] || fail "duplicate cleanup exceeded its 32-attempt bound"
+
+echo "Shadowsocks INPUT rule cleanup regression: PASS"
+
 expect_dns_proxy_restart_status() {
 	expected=$1
 	label=$2
@@ -400,7 +507,7 @@ ss_stop_named_processes() {
 	return "${FAIL_NAMED_STOP:-0}"
 }
 cgroups_cleanup() { record cgroups_cleanup; return 0; }
-clear_iptable() { record clear_iptable; return 0; }
+clear_iptable() { record clear_iptable; return "${FAIL_CLEAR_IPTABLE:-0}"; }
 ss_restart_dhcpd() { record restart_dhcpd; return "${FAIL_RESTART_DHCPD:-0}"; }
 ss_run_detect() { record detect; return "${FAIL_DETECT_SCRIPT:-0}"; }
 ss_dnsmasq_remove_exact_directive() {
@@ -420,6 +527,7 @@ close_reset() {
 	pppoemwan=0
 	unset FAIL_SS_RULES FAIL_MONITOR_STOP FAIL_NAMED_STOP
 	unset FAIL_RESTART_DHCPD FAIL_DETECT_SCRIPT FAIL_DNSMASQ_CLEANUP
+	unset FAIL_CLEAR_IPTABLE
 }
 close_expect_status() {
 	expected=$1
@@ -467,9 +575,19 @@ close_called detect
 grep -Fq 'DNSMasq service restart after Shadowsocks shutdown failed (status=73)' "$LOG_FILE" || fail "DNSMasq restart failure was not logged"
 
 close_reset
+FAIL_CLEAR_IPTABLE=73
+close_expect_status 73 "SOCKS5 INPUT firewall cleanup failure propagation"
+close_called clear_iptable
+close_called restart_dhcpd
+close_called detect
+grep -Fq 'Shadowsocks INPUT firewall cleanup failed (status=73)' "$LOG_FILE" || fail "INPUT cleanup failure was not logged"
+
+close_reset
 FAIL_DNSMASQ_CLEANUP=74
-FAIL_RESTART_DHCPD=75
+FAIL_CLEAR_IPTABLE=75
+FAIL_RESTART_DHCPD=76
 close_expect_status 74 "first shutdown error preservation"
+close_called clear_iptable
 close_called restart_dhcpd
 close_called detect
 

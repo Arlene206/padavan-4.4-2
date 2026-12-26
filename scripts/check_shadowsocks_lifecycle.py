@@ -123,6 +123,28 @@ require('if kill_process; then' in close and
         'return "$command_status"' in close and
         'Proxy process stop incomplete (status=$command_status)' in close,
         "shutdown must preserve and log the process stop status while keeping shared state intact")
+
+clear_iptable_fn = shell_function(script, "clear_iptable")
+remove_input_rules = shell_function(script, "ss_remove_socks5_input_rules")
+require('if s5_port=$(nvram get socks5_port); then' in clear_iptable_fn and
+        'case "$s5_port" in' in clear_iptable_fn and
+        'while [ "${s5_port#0}" != "$s5_port"; do' in clear_iptable_fn and
+        'ss_remove_socks5_input_rules iptables "$s5_port"' in clear_iptable_fn and
+        'command -v ip6tables' in clear_iptable_fn and
+        'return "$ss_close_status"' in clear_iptable_fn,
+        "SOCKS5 cleanup must validate the NVRAM port and preserve both firewall-family statuses")
+require(' -C INPUT -p tcp --dport "$ss_iptables_port" -j ACCEPT' in remove_input_rules and
+        ' -D INPUT -p tcp --dport "$ss_iptables_port" -j ACCEPT' in remove_input_rules and
+        'while [ "$ss_iptables_attempt" -lt 32 ]; do' in remove_input_rules and
+        '[ "$ss_iptables_status" -eq 1 ] && return 0' in remove_input_rules and
+        'return "$ss_iptables_status"' in remove_input_rules,
+        "SOCKS5 cleanup must distinguish absent rules from backend failures and bound duplicate deletion")
+require("Shadowsocks INPUT rule cleanup regression: PASS" in start_status_test and
+        "argument-injected SOCKS5 port rejection" in start_status_test and
+        "SOCKS5 port NVRAM read failure" in start_status_test and
+        "bounded duplicate cleanup" in start_status_test and
+        "SOCKS5 INPUT firewall cleanup failure propagation" in start_status_test,
+        "Shadowsocks INPUT cleanup regression must cover validation, duplicate rules and shutdown error propagation")
 require("ss_dnsmasq_remove_exact_directive" in close and "conf-dir=/tmp/dnsmasq.dom/" in close and
         "conf-dir=/tmp/cdn" in close and "conf-dir=/etc/storage/dnsmasq.oversea" in close and "sed -i" not in close,
         "shutdown must use exact DNSMasq directives rather than substring deletion")
@@ -589,10 +611,12 @@ require("config PGREP\n\tbool \"pgrep\"\n\tdefault y" in busybox_config and
 
 close = script[script.index("ssp_close() {"):script.index("\n\n\nclear_iptable() {")]
 ordered(close, ["if kill_process; then", "command_status=$?",
-                'return "$command_status"', "rm -rf /tmp/cdn",
-                'if "$SS_RULES" -f; then', "cgroups_cleanup",
-                "if ss_restart_dhcpd; then", 'return "$close_status"'],
-        "preserve firewall/cgroup state until processes stop and propagate DNSMasq restart errors")
+                 'return "$command_status"', "rm -rf /tmp/cdn",
+                 'if "$SS_RULES" -f; then', "cgroups_cleanup",
+                 "if clear_iptable; then",
+                 'log "Shadowsocks INPUT firewall cleanup failed',
+                 "if ss_restart_dhcpd; then", 'return "$close_status"'],
+        "preserve firewall/cgroup state until processes stop and propagate firewall/DNSMasq cleanup errors")
 restart_dhcpd = shell_function(script, "ss_restart_dhcpd")
 run_detect = shell_function(script, "ss_run_detect")
 require('/sbin/restart_dhcpd 9>&-' in restart_dhcpd and
