@@ -271,14 +271,18 @@ jobs:
           wan_bridge_call = full_restart.index("status = disassembly_bridges_wan();")
           wan_bridge_gate = full_restart.index("if (status != 0)", wan_bridge_call)
           wan_bridge_log = full_restart.index("WAN bridge teardown failed (status=%d)", wan_bridge_gate)
-          wan_bridge_return = full_restart.index("return status;", wan_bridge_log)
-          lan_bridge_call = full_restart.index("status = config_soft_bridge_lan();", wan_bridge_return)
+          wan_bridge_abort = full_restart.index(
+              "return wan_start_abort_with_error_state(status);", wan_bridge_log
+          )
+          lan_bridge_call = full_restart.index("status = config_soft_bridge_lan();", wan_bridge_abort)
           lan_bridge_gate = full_restart.index("if (status != 0)", lan_bridge_call)
           lan_bridge_log = full_restart.index("LAN bridge VLAN setup failed (status=%d)", lan_bridge_gate)
-          lan_bridge_return = full_restart.index("return status;", lan_bridge_log)
+          lan_bridge_abort = full_restart.index(
+              "return wan_start_abort_with_error_state(status);", lan_bridge_log
+          )
           wan_start_pos = full_restart.index("wan_start_status = start_wan();")
-          assert (wan_bridge_call < wan_bridge_gate < wan_bridge_log < wan_bridge_return <
-                  lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_return < wan_start_pos)
+          assert (wan_bridge_call < wan_bridge_gate < wan_bridge_log < wan_bridge_abort <
+                  lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_abort < wan_start_pos)
           ppp_cleanup_helper = function_body(source, "stop_pppoe_mwan_interfaces(void)")
           assert 'eval("/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup")' in ppp_cleanup_helper
           assert "multi-WAN macvlan cleanup failed (status=%d, errno=%d)" in ppp_cleanup_helper
