@@ -24,6 +24,7 @@ static int pid1_test_setitimer(int which, const struct itimerval *value,
 #define getitimer pid1_test_getitimer
 #define setitimer pid1_test_setitimer
 #include "storage_optware_start_policy.h"
+#include "storage_optware_revoke_policy.h"
 #include "pid1_signal_policy.h"
 #undef getitimer
 #undef setitimer
@@ -470,6 +471,9 @@ test_sigchld_reaper_clears_killed_group_zombies(void)
 	errno = 0;
 	group_status = kill(-worker, 0);
 	assert(group_status == 0);
+	/* SIGKILL + one 32-child drain is not proof that the PGID is gone. */
+	assert(!storage_optware_revoke_cleanup_quiesced(1, 0));
+	assert(!storage_optware_revoke_cleanup_complete(1, 0, 0));
 
 	/* The second production drain reaps the remainder without group signals. */
 	assert(kill(getpid(), SIGCHLD) == 0);
@@ -477,6 +481,9 @@ test_sigchld_reaper_clears_killed_group_zombies(void)
 	group_status = kill(-worker, 0);
 	assert(group_status == -1 && errno == ESRCH);
 	assert(optware_reap_state.reap_pending == 0);
+	assert(storage_optware_revoke_cleanup_quiesced(1, 1));
+	assert(storage_optware_revoke_cleanup_complete(1, 1, 0));
+	assert(!storage_optware_revoke_cleanup_complete(1, 1, EIO));
 
 	assert(sigprocmask(SIG_SETMASK, &old_mask, NULL) == 0);
 	assert(sigaction(SIGCHLD, &old_action, NULL) == 0);

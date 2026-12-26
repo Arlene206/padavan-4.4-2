@@ -31,6 +31,25 @@ storage_optware_revoke_resume_allowed(int restart_pending,
 }
 
 /*
+ * A kill request is only the beginning of teardown. PID 1 may resume Optware
+ * only after the direct worker is gone and the kernel reports the whole PGID
+ * absent; unknown/present states are fail-closed.
+ */
+static inline int
+storage_optware_revoke_cleanup_quiesced(int worker_absent, int group_absent)
+{
+ return worker_absent == 1 && group_absent == 1;
+}
+
+static inline int
+storage_optware_revoke_cleanup_complete(int worker_absent, int group_absent,
+                                        int hook_status)
+{
+ return storage_optware_revoke_cleanup_quiesced(worker_absent, group_absent) &&
+        hook_status == 0;
+}
+
+/*
  * Keep a deferred wakeup while a revoked service still has a pending restart.
  * The timer is also the only retry trigger after stop completion or exhaustion.
  */

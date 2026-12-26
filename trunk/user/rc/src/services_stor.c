@@ -137,6 +137,11 @@ static int storage_optware_revoke_control_fd = -1;
 static long storage_optware_revoke_deadline;
 static long storage_optware_revoke_retry_at;
 static unsigned int storage_optware_revoke_attempts;
+static int storage_optware_revoke_cleanup_pending;
+static int storage_optware_revoke_cleanup_status;
+static int storage_optware_revoke_group_signal_sent;
+static int storage_optware_revoke_worker_signal_sent;
+static int storage_optware_revoke_unpinned_logged;
 
 static int storage_optware_revoke_close_adapter(int fd, void *context)
 {
@@ -157,9 +162,14 @@ static int storage_optware_revoke_publish_restart(void)
   storage_optware_revoke_complete=0;
   storage_optware_revoke_attempts=0;
   storage_optware_revoke_retry_at=0;
+  storage_optware_revoke_cleanup_pending=0;
+  storage_optware_revoke_cleanup_status=0;
+  storage_optware_revoke_group_signal_sent=0;
+  storage_optware_revoke_worker_signal_sent=0;
+  storage_optware_revoke_unpinned_logged=0;
   return 0;
  }
- if (!storage_optware_revoke_complete) {
+ if (!storage_optware_revoke_complete {
   logmessage("Storage","refusing to restart removable Optware after an incomplete runtime stop");
   return EBUSY;
  }
@@ -172,6 +182,11 @@ static int storage_optware_revoke_publish_restart(void)
   storage_optware_revoke_complete=0;
   storage_optware_revoke_attempts=0;
   storage_optware_revoke_retry_at=0;
+  storage_optware_revoke_cleanup_pending=0;
+  storage_optware_revoke_cleanup_status=0;
+  storage_optware_revoke_group_signal_sent=0;
+  storage_optware_revoke_worker_signal_sent=0;
+  storage_optware_revoke_unpinned_logged=0;
   storage_optware_started=0;
   storage_optware_start_ack_pending=0;
   init_schedule_alarm_earliest(1U);
@@ -246,6 +261,11 @@ static int storage_optware_revoke_start_worker(void)
  storage_optware_revoke_control_fd=control_pipe[1];
  storage_optware_revoke_group_ready=group_ready;
  storage_optware_revoke_deadline=uptime()+STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS;
+ storage_optware_revoke_cleanup_pending=0;
+ storage_optware_revoke_cleanup_status=0;
+ storage_optware_revoke_group_signal_sent=0;
+ storage_optware_revoke_worker_signal_sent=0;
+ storage_optware_revoke_unpinned_logged=0;
  result_pipe[0]=-1;
  control_pipe[1]=-1;
  if(sigprocmask(SIG_SETMASK,&old_mask,NULL)!=0) {
@@ -283,63 +303,155 @@ failed_cleanup:
  return saved_errno;
 }
 
+static int
+storage_optware_revoke_group_presence(pid_t group_id)
+{
+ if(group_id<=0) return STORAGE_OPTWARE_STOP_UNKNOWN;
+ errno=0;
+ if(kill(-group_id,0)==0) return STORAGE_OPTWARE_STOP_RUNNING;
+ if(errno==ESRCH) return STORAGE_OPTWARE_STOP_ABSENT;
+ if(errno==EPERM) return STORAGE_OPTWARE_STOP_RUNNING;
+ return STORAGE_OPTWARE_STOP_UNKNOWN;
+}
+
+/*
+ * SIGKILL only initiates teardown; it does not prove the process group is
+ * gone. Keep the PGID reserved until PID 1 has reaped the worker and the
+ * kernel reports ESRCH for the whole group. Never signal a PGID after its
+ * direct child has been reaped, because that numeric ID may be reused.
+ */
 static int storage_optware_revoke_finish(int result_status)
 {
  sigset_t mask,old_mask;
  pid_t child,waited;
- int wait_status=0,status,close_status;
+ int wait_status=0,status=0,close_status;
+ int worker_presence=STORAGE_OPTWARE_STOP_UNKNOWN;
+ int group_presence=STORAGE_OPTWARE_STOP_UNKNOWN;
  unsigned int interruptions=0;
  child=storage_optware_revoke_pid;
  if(child<=0) return result_status;
+ if(!storage_optware_revoke_cleanup_pending) {
+  storage_optware_revoke_cleanup_pending=1;
+  storage_optware_revoke_cleanup_status=result_status;
+  storage_optware_revoke_group_signal_sent=0;
+  storage_optware_revoke_worker_signal_sent=0;
+  storage_optware_revoke_unpinned_logged=0;
+ } else if(result_status!=0 && storage_optware_revoke_cleanup_status==0) {
+  storage_optware_revoke_cleanup_status=result_status;
+ }
  if(sigemptyset(&mask)!=0 || sigaddset(&mask,SIGCHLD)!=0 ||
     sigprocmask(SIG_BLOCK,&mask,&old_mask)!=0) {
   status=errno>0?errno:EIO;
   init_schedule_alarm_earliest(1U);
-  return result_status?result_status:status;
+  return status;
  }
  do { waited=waitpid(child,&wait_status,WNOHANG); }
  while(waited<0 && rc_io_retry_on_eintr(errno,&interruptions));
- if(storage_optware_revoke_group_signal_allowed((long)waited,storage_optware_revoke_group_ready)) {
-  if(kill(-child,SIGKILL)!=0 && errno!=ESRCH) {
+ if(waited==0) {
+  worker_presence=STORAGE_OPTWARE_STOP_RUNNING;
+ } else if(waited==child || (waited<0 && errno==ECHILD)) {
+  worker_presence=STORAGE_OPTWARE_STOP_ABSENT;
+ } else {
+  status=waited<0?(errno>0?errno:EIO):EIO;
+  logmessage("Storage","cannot confirm removable Optware worker %d exit (wait=%ld status=%d)",(int)child,(long)waited,status);
+ }
+
+ if(!storage_optware_revoke_group_signal_sent &&
+    storage_optware_revoke_group_signal_allowed((long)waited,
+                                                storage_optware_revoke_group_ready)) {
+  errno=0;
+  if(kill(-child,SIGKILL)==0 || errno==ESRCH) {
+   storage_optware_revoke_group_signal_sent=1;
+   logmessage("Storage","terminating removable Optware worker process group %d; waiting for complete reaping",(int)child);
+  } else {
    status=errno>0?errno:EIO;
-   if(!result_status) result_status=status;
+   logmessage("Storage","cannot terminate removable Optware worker group %d (status=%d); retaining restart barrier",(int)child,status);
   }
- } else {
-  status=waited<0?(errno>0?errno:EIO):ECHILD;
-  if(!result_status) result_status=status;
-  storage_optware_revoke_attempts=STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS;
-  logmessage("Storage","worker %d no longer pins its PGID; refusing group signal (wait=%ld status=%d)",(int)child,(long)waited,status);
+ } else if(!storage_optware_revoke_group_signal_sent &&
+           worker_presence==STORAGE_OPTWARE_STOP_ABSENT &&
+           !storage_optware_revoke_unpinned_logged) {
+  storage_optware_revoke_unpinned_logged=1;
+  logmessage("Storage","removable Optware worker %d was reaped before its group could be signaled; waiting for the unowned group to disappear",(int)child);
  }
- close_status=storage_optware_revoke_close_fd(&storage_optware_revoke_control_fd);
- if(!result_status && close_status) result_status=close_status;
- close_status=storage_optware_revoke_close_fd(&storage_optware_revoke_result_fd);
- if(!result_status && close_status) result_status=close_status;
- storage_optware_revoke_pid=-1;
- storage_optware_revoke_group_ready=0;
- storage_optware_revoke_deadline=0;
+
+ group_presence=storage_optware_revoke_group_presence(child);
+ /*
+  * If the owned direct child unexpectedly left its original process group,
+  * its PID is still safe to signal while waitpid confirms it is our child.
+  */
+ if(worker_presence==STORAGE_OPTWARE_STOP_RUNNING &&
+    group_presence==STORAGE_OPTWARE_STOP_ABSENT &&
+    !storage_optware_revoke_worker_signal_sent) {
+  errno=0;
+  if(kill(child,SIGKILL)==0 || errno==ESRCH)
+   storage_optware_revoke_worker_signal_sent=1;
+  else {
+   status=errno>0?errno:EIO;
+   logmessage("Storage","cannot terminate removable Optware worker %d outside its original group (status=%d)",(int)child,status);
+  }
+ }
+ if(storage_optware_revoke_group_signal_sent ||
+    worker_presence==STORAGE_OPTWARE_STOP_ABSENT) {
+  close_status=storage_optware_revoke_close_fd(&storage_optware_revoke_control_fd);
+  if(close_status!=0)
+   logmessage("Storage","Optware revoke control-pipe close reported status=%d",close_status);
+  close_status=storage_optware_revoke_close_fd(&storage_optware_revoke_result_fd);
+  if(close_status!=0)
+   logmessage("Storage","Optware revoke result-pipe close reported status=%d",close_status);
+ }
+
+ if(storage_optware_revoke_cleanup_quiesced(
+       worker_presence==STORAGE_OPTWARE_STOP_ABSENT,
+       group_presence==STORAGE_OPTWARE_STOP_ABSENT)) {
+  if(sigprocmask(SIG_SETMASK,&old_mask,NULL)!=0) {
+   status=errno>0?errno:EIO;
+   logmessage("Storage","cannot restore SIGCHLD mask after Optware process-group cleanup (status=%d)",status);
+   init_schedule_alarm_earliest(1U);
+   return status;
+  }
+  storage_optware_revoke_pid=-1;
+  storage_optware_revoke_group_ready=0;
+  storage_optware_revoke_deadline=0;
+  storage_optware_revoke_cleanup_pending=0;
+  storage_optware_revoke_group_signal_sent=0;
+  storage_optware_revoke_worker_signal_sent=0;
+  storage_optware_revoke_unpinned_logged=0;
+  if(storage_optware_revoke_cleanup_complete(1,1,
+       storage_optware_revoke_cleanup_status)) {
+   storage_optware_started=0;
+   storage_optware_revoke_complete=1;
+   storage_optware_revoke_retry_at=0;
+   storage_optware_revoke_cleanup_status=0;
+   logmessage("Storage","removable Optware service hooks stopped and worker group fully reaped after firewall authorization revocation");
+   init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
+   return 0;
+  }
+  result_status=storage_optware_revoke_cleanup_status;
+  storage_optware_revoke_cleanup_status=0;
+  if(result_status==0) result_status=EIO;
+  if(storage_optware_revoke_attempts<STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS) {
+   storage_optware_revoke_retry_at=uptime()+STORAGE_OPTWARE_REVOKE_RETRY_SECONDS;
+   logmessage("Storage","Optware revoke hooks failed after process-group cleanup (status=%d); retry %u/%u scheduled",result_status,storage_optware_revoke_attempts,STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS);
+  } else {
+   logmessage("Storage","Optware revoke hooks failed after process-group cleanup (status=%d); retry budget exhausted, startup blocked",result_status);
+  }
+  init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
+  return result_status;
+ }
+
  if(sigprocmask(SIG_SETMASK,&old_mask,NULL)!=0) {
-  status=errno>0?errno:EIO;
-  if(!result_status) result_status=status;
+  int restore_status=errno>0?errno:EIO;
+  if(status==0) status=restore_status;
+  logmessage("Storage","cannot restore SIGCHLD mask while waiting for Optware process-group cleanup (status=%d)",restore_status);
  }
- if(result_status==0) {
-  storage_optware_started=0;
-  storage_optware_revoke_complete=1;
-  storage_optware_revoke_retry_at=0;
-  logmessage("Storage","removable Optware service hooks stopped after firewall authorization revocation");
-  /* Wake PID 1 to notice reauthorization even after stop completion. */
-  init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
-  return 0;
+ if(worker_presence==STORAGE_OPTWARE_STOP_UNKNOWN ||
+    group_presence==STORAGE_OPTWARE_STOP_UNKNOWN) {
+  if(status==0) status=EIO;
+  logmessage("Storage","removable Optware process-group cleanup remains unknown; startup stays blocked (worker=%d group=%d)",worker_presence,group_presence);
  }
- if(storage_optware_revoke_attempts<STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS) {
-  storage_optware_revoke_retry_at=uptime()+STORAGE_OPTWARE_REVOKE_RETRY_SECONDS;
-  logmessage("Storage","removable Optware revoke incomplete (status=%d); retry %u/%u scheduled",result_status,storage_optware_revoke_attempts,STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS);
-  init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
- } else {
-  logmessage("Storage","removable Optware revoke incomplete (status=%d); retry budget exhausted, startup blocked",result_status);
-  /* Keep checking authorization; a later grant must restore startup. */
-  init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
- }
- return result_status;
+ if(status==0) status=EBUSY;
+ init_schedule_alarm_earliest(1U);
+ return status;
 }
 
 int request_storage_optware_firewall_revoke(void)
@@ -352,6 +464,11 @@ int request_storage_optware_firewall_revoke(void)
   storage_optware_revoke_complete=0;
   storage_optware_revoke_attempts=0;
   storage_optware_revoke_retry_at=0;
+  storage_optware_revoke_cleanup_pending=0;
+  storage_optware_revoke_cleanup_status=0;
+  storage_optware_revoke_group_signal_sent=0;
+  storage_optware_revoke_worker_signal_sent=0;
+  storage_optware_revoke_unpinned_logged=0;
   logmessage("Storage","queuing deferred removable Optware stop after protected-listener authorization was revoked");
  }
  init_schedule_alarm_earliest(1U);
@@ -367,31 +484,46 @@ static void storage_optware_revoke_retry(void)
  long now;
  if(!storage_optware_revoke_pending) return;
  auth_status=services_protected_listener_start_status("removable-storage Optware services");
+ if(storage_optware_revoke_cleanup_pending) {
+  (void)storage_optware_revoke_finish(storage_optware_revoke_cleanup_status);
+  if(!storage_optware_revoke_cleanup_pending &&
+     storage_optware_revoke_complete && auth_status==0)
+   (void)storage_optware_revoke_publish_restart();
+  return;
+ }
  if(storage_optware_revoke_pid>0) {
   do { bytes=read(storage_optware_revoke_result_fd,&child_result,sizeof(child_result)); }
   while(bytes<0 && rc_io_retry_on_eintr(errno,&interruptions));
   if(bytes==1) {
    (void)storage_optware_revoke_finish(child_result==0?0:EIO);
-   if(auth_status==0) (void)storage_optware_revoke_publish_restart();
+   if(!storage_optware_revoke_cleanup_pending &&
+      storage_optware_revoke_complete && auth_status==0)
+    (void)storage_optware_revoke_publish_restart();
    return;
   }
   if(bytes<0) {
    read_status=errno>0?errno:EIO;
    if(read_status!=EAGAIN && read_status!=EWOULDBLOCK && read_status!=EINTR) {
     (void)storage_optware_revoke_finish(read_status);
-    if(auth_status==0) (void)storage_optware_revoke_publish_restart();
+    if(!storage_optware_revoke_cleanup_pending &&
+      storage_optware_revoke_complete && auth_status==0)
+    (void)storage_optware_revoke_publish_restart();
     return;
    }
   } else if(bytes==0) {
    (void)storage_optware_revoke_finish(EIO);
-   if(auth_status==0) (void)storage_optware_revoke_publish_restart();
+   if(!storage_optware_revoke_cleanup_pending &&
+      storage_optware_revoke_complete && auth_status==0)
+    (void)storage_optware_revoke_publish_restart();
    return;
   }
   now=uptime();
   if(storage_optware_revoke_timed_out(now,storage_optware_revoke_deadline)) {
    logmessage("Storage","Optware stop hooks exceeded %u seconds; terminating private process group",STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS);
    (void)storage_optware_revoke_finish(ETIMEDOUT);
-   if(auth_status==0) (void)storage_optware_revoke_publish_restart();
+   if(!storage_optware_revoke_cleanup_pending &&
+      storage_optware_revoke_complete && auth_status==0)
+    (void)storage_optware_revoke_publish_restart();
    return;
   }
   init_schedule_alarm_earliest(1U);

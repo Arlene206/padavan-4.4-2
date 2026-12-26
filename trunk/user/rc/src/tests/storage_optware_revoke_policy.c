@@ -41,6 +41,20 @@ test_mtd_revoke_worker_completion(void)
 }
 
 static void
+test_kill_request_is_not_process_group_cleanup_completion(void)
+{
+        /* The direct worker may be reaped while killed hooks remain zombies. */
+        assert(!storage_optware_revoke_cleanup_quiesced(1, 0));
+        assert(!storage_optware_revoke_cleanup_complete(1, 0, 0));
+        assert(!storage_optware_revoke_cleanup_complete(0, 1, 0));
+        assert(!storage_optware_revoke_cleanup_complete(-1, 1, 0));
+        assert(!storage_optware_revoke_cleanup_complete(1, -1, 0));
+        assert(!storage_optware_revoke_cleanup_complete(1, 1, EIO));
+        assert(storage_optware_revoke_cleanup_quiesced(1, 1));
+        assert(storage_optware_revoke_cleanup_complete(1, 1, 0));
+}
+
+static void
 test_retry_and_resume_gates(void)
 {
         assert(storage_optware_revoke_retry_allowed(1, 0));
@@ -87,6 +101,7 @@ main(void)
 {
         test_revoke_start_gate();
         test_deadline_and_process_group_ownership();
+        test_kill_request_is_not_process_group_cleanup_completion();
         test_retry_and_resume_gates();
         test_mtd_revoke_worker_completion();
         test_mtd_lookup_errors_are_not_optional_absence();
