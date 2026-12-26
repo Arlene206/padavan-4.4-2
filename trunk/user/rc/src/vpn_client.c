@@ -1189,9 +1189,12 @@ stop_vpn_client(void)
 
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		errno = saved_errno;
 		logmessage(VPNC_LOG_NAME,
 			   "cannot lock VPN server lifecycle for client stop (errno=%d)",
-			   errno ? errno : EIO);
+			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	result = stop_vpn_client_locked();

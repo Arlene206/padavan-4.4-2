@@ -3435,3 +3435,20 @@ require("trunk/user/shared/src/process_pidfile_set_policy.h" in mwan_vpn_push an
 print("Multi-WAN detached-child readiness and callback-fenced rollback contract: PASS")
 
 print("direct WAN PPP detached-child readiness and scoped rollback contract: PASS")
+
+# stop_vpn_server_locked returns -1 and exposes the failing process/daemon
+# stop through errno. Keep those errors intact after diagnostic logging.
+server_stop_errno_body = "".join(
+    body(vpn, "stop_vpn_server_locked(void)").split()
+)
+for diagnostic in (
+    "refusingVPNserverteardown:daemonorclientPPPidentityisunknown/active(errno=%d)",
+    "refusingVPNservercleanupbecauseOpenVPNstopisincomplete(errno=%d)",
+):
+    log_at = server_stop_errno_body.index(diagnostic)
+    restore_at = server_stop_errno_body.index(
+        "rc_service_lifecycle_restore_errno(saved_errno);", log_at
+    )
+    return_at = server_stop_errno_body.index("return-1;", restore_at)
+    require(log_at < restore_at < return_at,
+            "VPN server stop must preserve errno after diagnostic logging")

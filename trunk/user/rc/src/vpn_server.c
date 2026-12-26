@@ -1396,8 +1396,12 @@ stop_vpn_server_locked(void)
 	/* All daemons and every possible client PPP session are captured and
 	 * identity-checked before the first TERM; PPPD targets remain force-only. */
 	if (kill_services_with_pidfiles(svcs, pidfile_paths, "pppd", 1, 5, 1) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		errno = saved_errno;
 		logmessage(VPNS_LOG_NAME,
-			   "refusing VPN server teardown: daemon or client PPP identity is unknown/active");
+			   "refusing VPN server teardown: daemon or client PPP identity is unknown/active (errno=%d)",
+			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	/* The stop-attempt flag was set before the transaction so a partial
@@ -1405,9 +1409,12 @@ stop_vpn_server_locked(void)
 
 #if defined(APP_OPENVPN)
 	if (stop_openvpn_server() != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		errno = saved_errno;
 		logmessage(VPNS_LOG_NAME,
 			   "refusing VPN server cleanup because OpenVPN stop is incomplete (errno=%d)",
-			   errno ? errno : EIO);
+			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 #endif

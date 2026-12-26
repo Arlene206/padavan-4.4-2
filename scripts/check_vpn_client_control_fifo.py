@@ -159,3 +159,16 @@ xy_path = "trunk/user/rc/src/vpn_client_control_fifo.h"
 assert xy_workflow.count('      - "' + xy_path + '"') == 1
 assert "test_vpn_client_control_fifo_header_triggers_xy_c1_build" in xy_test
 print("VPN client control FIFO source and CI contract: PASS")
+
+# A failed VPN-client lifecycle lock acquisition returns -1; preserve the
+# acquisition errno after the diagnostic so callers can report the real cause.
+client_stop_errno_body = "".join(body(client, "stop_vpn_client(void)").split())
+client_lock_log = client_stop_errno_body.index(
+    "cannotlockVPNserverlifecycleforclientstop(errno=%d)"
+)
+client_lock_restore = client_stop_errno_body.index(
+    "rc_service_lifecycle_restore_errno(saved_errno);", client_lock_log
+)
+client_lock_return = client_stop_errno_body.index("return-1;", client_lock_restore)
+require(client_lock_log < client_lock_restore < client_lock_return,
+        "VPN client lock failure must restore errno after logging")
