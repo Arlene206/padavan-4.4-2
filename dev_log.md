@@ -1,3 +1,15 @@
+## 2026-12-26 21:10 CST (UTC+8) — Add missing packet-mark lifecycle to the custom WireGuard launcher
+
+- Base main SHA: `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`; preceding transactional route teardown commit: `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`.
+- Confirmed XY-C1 Linux 4.4.198 enables conntrack marks, `NETFILTER_XT_CONNMARK=y`, `NETFILTER_XT_TARGET_CONNMARK=y`, `NETFILTER_XT_MATCH_ADDRTYPE=y`, raw/mangle tables as modules and proc sysctl. DIR-878, EA7500 and JCG-AC860M sampled configurations contain the same relevant options.
+- Added raw PREROUTING anti-spoof guard, UDP CONNMARK save/restore for the chosen fwmark, and procfs enablement of `net.ipv4.conf.all.src_valid_mark=1` to the custom `wireguard.sh` startup path. Rules use `iptables -C` before append; repeated start will not duplicate them. The global sysctl intentionally remains enabled on stop.
+- Added transactional rollback for partial packet-rule setup and teardown; stop removes packet-mark rules before policy routes and reinstalls them if later route cleanup fails. Lifecycle coverage injects raw/save/restore setup failures and save/raw teardown failures.
+- Correction to the older dev-log claim: the sibling `trunk/user/wg-quick/src/wg-quick.sh` already implements CONNMARK/sysctl/raw-source-guard behavior; the custom `trunk/user/wireguard/wireguard.sh` launcher audited here did not.
+- Parent exact-head #51949973489 WireGuard lifecycle PASS; #51949973476 AI docs PASS; #51949973465 Process inventory PASS; #51949973466 private config staging PASS. XY-C1 run #51949973495 FAILED before build at unrelated `Verify Samba shared-header staging contract`; TRX/artifact steps skipped. Current-slice Actions need exact-SHA verification.
+- No local checkout or local shell test. No target MIPS firmware/TRX L3 or physical-router L4 validation claimed.
+
+---
+
 ## 2026-12-26 20:48 CST (UTC+8) — Make WireGuard policy-route teardown transactional
 
 - Base main SHA: `004f1a70648e64bbaa88b4133c26cf0fe3e0b231`; previous product-source/test baseline: `45544a0471877082d2048a13b6227945fedfad24`.

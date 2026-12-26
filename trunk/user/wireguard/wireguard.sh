@@ -14,6 +14,7 @@ WG_ROUTE_MARK_START=51820
 WG_ROUTE_MARK_END=59999
 WG_ROUTE_PREF_BASE=10000
 WG_ROUTE_STATE_OWNED=0
+WG_SRC_VALID_MARK_PATH=/proc/sys/net/ipv4/conf/all/src_valid_mark
 
 log()
 {
@@ -423,6 +424,192 @@ wg_route_cleanup_mark()
 	fi
 }
 
+# Full-tunnel UDP sockets carry a packet mark that must survive conntrack.
+# Keep the mark on both directions and let IPv4 reverse-path filtering see it.
+wg_packet_mark_read_address()
+{
+	wg_packet_mark_address_output=$(ip -o -4 address show dev "$WG_IFACE" 2>/dev/null) || return $?
+	wg_packet_mark_address=
+	wg_packet_mark_previous=
+	for wg_packet_mark_field in $wg_packet_mark_address_output; do
+		if [ "$wg_packet_mark_previous" = inet ]; then
+			wg_packet_mark_address=${wg_packet_mark_field%%/*}
+			break
+		fi
+		wg_packet_mark_previous=$wg_packet_mark_field
+	done
+	case "$wg_packet_mark_address" in
+		''|*[!0-9.]*) return 1 ;;
+	esac
+	return 0
+}
+
+# Remove only the rules this invocation appended when setup later fails.
+wg_packet_mark_remove_added()
+{
+	wg_packet_mark_remove_mark=$1
+	wg_packet_mark_remove_address=$2
+	wg_packet_mark_remove_raw=$3
+	wg_packet_mark_remove_save=$4
+	wg_packet_mark_remove_restore=$5
+	wg_packet_mark_remove_status=0
+
+	if [ "$wg_packet_mark_remove_restore" -eq 1 ]; then
+		if iptables -t mangle -D PREROUTING -p udp -j CONNMARK --restore-mark; then :; else
+			wg_packet_mark_remove_error=$?
+			[ "$wg_packet_mark_remove_status" -ne 0 ] || wg_packet_mark_remove_status=$wg_packet_mark_remove_error
+			log "failed to roll back WireGuard connmark restore rule (status=$wg_packet_mark_remove_error)"
+		fi
+	fi
+	if [ "$wg_packet_mark_remove_save" -eq 1 ]; then
+		if iptables -t mangle -D POSTROUTING -m mark --mark "$wg_packet_mark_remove_mark" -p udp -j CONNMARK --save-mark; then :; else
+			wg_packet_mark_remove_error=$?
+			[ "$wg_packet_mark_remove_status" -ne 0 ] || wg_packet_mark_remove_status=$wg_packet_mark_remove_error
+			log "failed to roll back WireGuard connmark save rule (status=$wg_packet_mark_remove_error)"
+		fi
+	fi
+	if [ "$wg_packet_mark_remove_raw" -eq 1 ]; then
+		if iptables -t raw -D PREROUTING ! -i "$WG_IFACE" -d "$wg_packet_mark_remove_address" -m addrtype ! --src-type LOCAL -j DROP; then :; else
+			wg_packet_mark_remove_error=$?
+			[ "$wg_packet_mark_remove_status" -ne 0 ] || wg_packet_mark_remove_status=$wg_packet_mark_remove_error
+			log "failed to roll back WireGuard source-address guard (status=$wg_packet_mark_remove_error)"
+		fi
+	fi
+	return "$wg_packet_mark_remove_status"
+}
+
+wg_packet_mark_up()
+{
+	wg_packet_mark_value=$1
+	wg_packet_mark_raw_added=0
+	wg_packet_mark_save_added=0
+	wg_packet_mark_restore_added=0
+	wg_packet_mark_read_address || return $?
+
+	if iptables -t raw -C PREROUTING ! -i "$WG_IFACE" -d "$wg_packet_mark_address" -m addrtype ! --src-type LOCAL -j DROP; then
+		:
+	else
+		wg_packet_mark_status=$?
+		[ "$wg_packet_mark_status" -eq 1 ] || return "$wg_packet_mark_status"
+		if iptables -t raw -A PREROUTING ! -i "$WG_IFACE" -d "$wg_packet_mark_address" -m addrtype ! --src-type LOCAL -j DROP; then
+			wg_packet_mark_raw_added=1
+		else
+			wg_packet_mark_status=$?
+			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
+			return "$wg_packet_mark_status"
+		fi
+	fi
+
+	if iptables -t mangle -C POSTROUTING -m mark --mark "$wg_packet_mark_value" -p udp -j CONNMARK --save-mark; then
+		:
+	else
+		wg_packet_mark_status=$?
+		if [ "$wg_packet_mark_status" -ne 1 ]; then
+			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
+			return "$wg_packet_mark_status"
+		fi
+		if iptables -t mangle -A POSTROUTING -m mark --mark "$wg_packet_mark_value" -p udp -j CONNMARK --save-mark; then
+			wg_packet_mark_save_added=1
+		else
+			wg_packet_mark_status=$?
+			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
+			return "$wg_packet_mark_status"
+		fi
+	fi
+
+	if iptables -t mangle -C PREROUTING -p udp -j CONNMARK --restore-mark; then
+		:
+	else
+		wg_packet_mark_status=$?
+		if [ "$wg_packet_mark_status" -ne 1 ]; then
+			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
+			return "$wg_packet_mark_status"
+		fi
+		if iptables -t mangle -A PREROUTING -p udp -j CONNMARK --restore-mark; then
+			wg_packet_mark_restore_added=1
+		else
+			wg_packet_mark_status=$?
+			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
+			return "$wg_packet_mark_status"
+		fi
+	fi
+
+	if [ ! -r "$WG_SRC_VALID_MARK_PATH" ]; then
+		log "IPv4 src_valid_mark sysctl is unavailable"
+		wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
+		return 1
+	fi
+	if IFS= read -r wg_packet_mark_sysctl_value < "$WG_SRC_VALID_MARK_PATH"; then
+		:
+	else
+		wg_packet_mark_status=$?
+		wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
+		return "$wg_packet_mark_status"
+	fi
+	if [ "$wg_packet_mark_sysctl_value" != 1 ]; then
+		if printf '1\n' > "$WG_SRC_VALID_MARK_PATH"; then
+			:
+		else
+			wg_packet_mark_status=$?
+			log "failed to enable IPv4 src_valid_mark (status=$wg_packet_mark_status)"
+			wg_packet_mark_remove_added "$wg_packet_mark_value" "$wg_packet_mark_address" "$wg_packet_mark_raw_added" "$wg_packet_mark_save_added" "$wg_packet_mark_restore_added" || :
+			return "$wg_packet_mark_status"
+		fi
+	fi
+	return 0
+}
+
+# Teardown is transactional: a failed deletion restores previously removed
+# rules and leaves policy routing active so stop can be retried safely.
+wg_packet_mark_down()
+{
+	wg_packet_mark_value=$1
+	wg_packet_mark_read_address || return $?
+	wg_packet_mark_restore_present=0
+	wg_packet_mark_save_present=0
+	wg_packet_mark_raw_present=0
+
+	if iptables -t mangle -C PREROUTING -p udp -j CONNMARK --restore-mark; then
+		wg_packet_mark_restore_present=1
+	else
+		wg_packet_mark_status=$?
+		[ "$wg_packet_mark_status" -eq 1 ] || return "$wg_packet_mark_status"
+	fi
+	if iptables -t mangle -C POSTROUTING -m mark --mark "$wg_packet_mark_value" -p udp -j CONNMARK --save-mark; then
+		wg_packet_mark_save_present=1
+	else
+		wg_packet_mark_status=$?
+		[ "$wg_packet_mark_status" -eq 1 ] || return "$wg_packet_mark_status"
+	fi
+	if iptables -t raw -C PREROUTING ! -i "$WG_IFACE" -d "$wg_packet_mark_address" -m addrtype ! --src-type LOCAL -j DROP; then
+		wg_packet_mark_raw_present=1
+	else
+		wg_packet_mark_status=$?
+		[ "$wg_packet_mark_status" -eq 1 ] || return "$wg_packet_mark_status"
+	fi
+
+	if [ "$wg_packet_mark_restore_present" -eq 1 ]; then
+		if iptables -t mangle -D PREROUTING -p udp -j CONNMARK --restore-mark; then :; else
+			return $?
+		fi
+	fi
+	if [ "$wg_packet_mark_save_present" -eq 1 ]; then
+		if iptables -t mangle -D POSTROUTING -m mark --mark "$wg_packet_mark_value" -p udp -j CONNMARK --save-mark; then :; else
+			wg_packet_mark_status=$?
+			wg_packet_mark_up "$wg_packet_mark_value" || log "failed to restore WireGuard packet-mark rules after teardown failure"
+			return "$wg_packet_mark_status"
+		fi
+	fi
+	if [ "$wg_packet_mark_raw_present" -eq 1 ]; then
+		if iptables -t raw -D PREROUTING ! -i "$WG_IFACE" -d "$wg_packet_mark_address" -m addrtype ! --src-type LOCAL -j DROP; then :; else
+			wg_packet_mark_status=$?
+			wg_packet_mark_up "$wg_packet_mark_value" || log "failed to restore WireGuard packet-mark rules after teardown failure"
+			return "$wg_packet_mark_status"
+		fi
+	fi
+	return 0
+}
+
 wg_route_up()
 {
 	require_commands grep || return $?
@@ -436,7 +623,10 @@ wg_route_up()
 		return 1
 	fi
 	if [ "$WG_ROUTE_MARK" != off ]; then
-		if wg_route_is_installed "$WG_ROUTE_MARK"; then return 0; fi
+		if wg_route_is_installed "$WG_ROUTE_MARK"; then
+			wg_packet_mark_up "$WG_ROUTE_MARK" || return $?
+			return 0
+		fi
 		log "existing WireGuard fwmark has incomplete policy routing; refusing to overwrite it"
 		return 1
 	fi
@@ -464,6 +654,10 @@ wg_route_up()
 		wg_route_cleanup_mark "$WG_ROUTE_MARK" || :
 		return "$wg_route_start_status"
 	fi
+	if wg_packet_mark_up "$WG_ROUTE_MARK"; then :; else
+		wg_route_start_status=$?
+		return "$wg_route_start_status"
+	fi
 	WG_ROUTE_STATE_OWNED=0
 	return 0
 }
@@ -475,11 +669,20 @@ wg_route_down()
 		return 1
 	fi
 	[ "$WG_ROUTE_MARK" != off ] || return 0
+
+	if wg_packet_mark_down "$WG_ROUTE_MARK"; then :; else
+		wg_route_stop_status=$?
+		log "refusing to remove WireGuard routes while packet-mark cleanup is incomplete (status=$wg_route_stop_status)"
+		return "$wg_route_stop_status"
+	fi
 	if wg_route_cleanup_mark "$WG_ROUTE_MARK"; then
 		WG_ROUTE_STATE_OWNED=0
 		return 0
 	else
 		wg_route_stop_status=$?
+		if wg_packet_mark_up "$WG_ROUTE_MARK"; then :; else
+			log "failed to restore WireGuard packet-mark rules after route teardown failure"
+		fi
 		return "$wg_route_stop_status"
 	fi
 }

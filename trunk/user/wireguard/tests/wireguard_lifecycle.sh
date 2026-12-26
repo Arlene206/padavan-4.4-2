@@ -19,7 +19,8 @@ tested_script="$tmp/wireguard.no-command-builtin.sh"
 # Isolate the absolute firmware lock path in this host fixture; use zero wait
 # so lock-contention assertions complete deterministically.
 WG_TEST_LOCK_FILE="$tmp/wireguard.lifecycle.lock"
-sed -i "s|/tmp/.wireguard.lifecycle.lock|$WG_TEST_LOCK_FILE|; s|WG_LIFECYCLE_LOCK_WAIT_SECONDS=10|WG_LIFECYCLE_LOCK_WAIT_SECONDS=0|" "$tested_script"
+WG_TEST_SRC_VALID_MARK_FILE="$tmp/src-valid-mark"
+sed -i "s|/tmp/.wireguard.lifecycle.lock|$WG_TEST_LOCK_FILE|; s|WG_LIFECYCLE_LOCK_WAIT_SECONDS=10|WG_LIFECYCLE_LOCK_WAIT_SECONDS=0|; s|^WG_SRC_VALID_MARK_PATH=/proc/sys/net/ipv4/conf/all/src_valid_mark$|WG_SRC_VALID_MARK_PATH=$WG_TEST_SRC_VALID_MARK_FILE|" "$tested_script"
 chmod 755 "$tested_script"
 script="$tested_script"
 
@@ -34,6 +35,14 @@ assert_status()
 	expected=$1
 	actual=$2
 	[ "$actual" -eq "$expected" ] || fail "expected status $expected, got $actual"
+}
+
+assert_packet_mark_rules()
+{
+	for packet_rule_file in "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE"; do
+		[ -f "$packet_rule_file" ] || fail "WireGuard packet-mark rule is missing: $packet_rule_file"
+		[ "$(cat "$packet_rule_file")" -eq 1 ] || fail "WireGuard packet-mark rule is duplicated: $packet_rule_file"
+	done
 }
 
 assert_key_removed()
@@ -72,6 +81,10 @@ if [ "$1" = link ] && [ "$2" = show ] && [ "$3" = dev ] && [ "$4" = wg0 ]; then
 	exit 1
 fi
 case "$*" in
+	-o\ -4\ address\ show\ dev\ wg0)
+		printf '8: wg0 inet %s scope global wg0\\n' "${WG_TEST_LOCALIP-10.7.0.2/24}"
+		exit 0
+		;;
 	-4\ route\ show\ table\ *)
 		table=$5
 		if [ "${WG_TEST_OCCUPIED_TABLE-}" = "$table" ] && [ -n "${WG_TEST_OCCUPIED_TABLE-}" ]; then
@@ -213,29 +226,49 @@ STUB
 cat > "$bin/iptables" <<'STUB'
 #!/bin/sh
 printf 'iptables %s\n' "$*" >> "$WG_TEST_EVENTS"
-if [ -f "$WG_TEST_FIREWALL" ]; then
-	count=$(cat "$WG_TEST_FIREWALL")
+case "$*" in
+	-t\ nat\ *) rule_file=$WG_TEST_FIREWALL; rule_kind=NAT ;;
+	-t\ raw\ *) rule_file=$WG_TEST_RAW_FILTER; rule_kind=RAW ;;
+	-t\ mangle\ *POSTROUTING*--save-mark*) rule_file=$WG_TEST_CONNMARK_SAVE; rule_kind=SAVE ;;
+	-t\ mangle\ *PREROUTING*--restore-mark*) rule_file=$WG_TEST_CONNMARK_RESTORE; rule_kind=RESTORE ;;
+	*) echo "unexpected iptables invocation: $*" >&2; exit 90 ;;
+esac
+if [ -f "$rule_file" ]; then
+	count=$(cat "$rule_file")
 else
 	count=0
 fi
 case " $* " in
-	*" -C "*) [ "$count" -gt 0 ] && exit 0; exit 1 ;;
+	*" -C "*)
+		[ "$count" -gt 0 ] && exit 0
+		exit 1
+		;;
 	*" -A "*)
-		status=${WG_TEST_IPTABLES_ADD_STATUS:-0}
+		case "$rule_kind" in
+			NAT) status=${WG_TEST_IPTABLES_NAT_ADD_STATUS:-${WG_TEST_IPTABLES_ADD_STATUS:-0}} ;;
+			RAW) status=${WG_TEST_IPTABLES_RAW_ADD_STATUS:-${WG_TEST_IPTABLES_ADD_STATUS:-0}} ;;
+			SAVE) status=${WG_TEST_IPTABLES_SAVE_ADD_STATUS:-${WG_TEST_IPTABLES_ADD_STATUS:-0}} ;;
+			RESTORE) status=${WG_TEST_IPTABLES_RESTORE_ADD_STATUS:-${WG_TEST_IPTABLES_ADD_STATUS:-0}} ;;
+		esac
 		[ "$status" -eq 0 ] || exit "$status"
 		count=$((count + 1))
-		printf '%s\n' "$count" > "$WG_TEST_FIREWALL"
+		printf '%s\n' "$count" > "$rule_file"
 		exit 0
 		;;
 	*" -D "*)
-		status=${WG_TEST_IPTABLES_DEL_STATUS:-0}
+		case "$rule_kind" in
+			NAT) status=${WG_TEST_IPTABLES_NAT_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
+			RAW) status=${WG_TEST_IPTABLES_RAW_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
+			SAVE) status=${WG_TEST_IPTABLES_SAVE_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
+			RESTORE) status=${WG_TEST_IPTABLES_RESTORE_DEL_STATUS:-${WG_TEST_IPTABLES_DEL_STATUS:-0}} ;;
+		esac
 		[ "$status" -eq 0 ] || exit "$status"
 		[ "$count" -gt 0 ] || exit 1
 		count=$((count - 1))
 		if [ "$count" -eq 0 ]; then
-			rm -f "$WG_TEST_FIREWALL"
+			rm -f "$rule_file"
 		else
-			printf '%s\n' "$count" > "$WG_TEST_FIREWALL"
+			printf '%s\n' "$count" > "$rule_file"
 		fi
 		exit 0
 		;;
@@ -267,6 +300,10 @@ chmod 755 "$bin/"*
 export PATH="$bin:$PATH:"
 export WG_TEST_INTERFACE="$tmp/interface"
 export WG_TEST_FIREWALL="$tmp/firewall"
+export WG_TEST_RAW_FILTER="$tmp/raw-filter"
+export WG_TEST_CONNMARK_SAVE="$tmp/connmark-save"
+export WG_TEST_CONNMARK_RESTORE="$tmp/connmark-restore"
+export WG_TEST_SRC_VALID_MARK_FILE
 export WG_TEST_ROUTE_TABLE="$tmp/route-table"
 export WG_TEST_ROUTE_MARK="$tmp/route-mark"
 export WG_TEST_ROUTE_RULE="$tmp/route-rule"
@@ -283,6 +320,7 @@ export WG_TEST_IP_ADD_STATUS=0 WG_TEST_IP_MTU_STATUS=0
 export WG_TEST_IP_ADDRESS_STATUS=0 WG_TEST_IP_UP_STATUS=0 WG_TEST_IP_DEL_STATUS=0
 export WG_TEST_IPTABLES_ADD_STATUS=0 WG_TEST_IPTABLES_DEL_STATUS=0
 export WG_TEST_WG_KEY_STATUS=0 WG_TEST_WG_PEER_STATUS=0
+printf '0\\n' > "$WG_TEST_SRC_VALID_MARK_FILE"
 
 set_firewall_count()
 {
@@ -366,6 +404,8 @@ if /bin/sh "$script" start; then status=0; else status=$?; fi
 assert_status 0 "$status"
 [ -f "$WG_TEST_INTERFACE" ] || fail "successful start did not create wg0"
 [ -f "$WG_TEST_FIREWALL" ] || fail "successful start did not add NAT rule"
+assert_packet_mark_rules
+[ "$(cat "$WG_TEST_SRC_VALID_MARK_FILE")" = 1 ] || fail "src_valid_mark was not enabled"
 [ -f "$WG_TEST_LOCK_FILE" ] || fail "lifecycle lock file was not created"
 [ "$(stat -c %a "$WG_TEST_LOCK_FILE")" = 600 ] || fail "lifecycle lock file mode is not 0600"
 [ "$(stat -c %h "$WG_TEST_LOCK_FILE")" = 1 ] || fail "lifecycle lock file has unexpected hard links"
@@ -391,6 +431,7 @@ assert_status 0 "$status"
 
 [ "$(grep -c '^ip -4 route add default dev wg0 table 51820$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "repeated start duplicated default route"
 [ "$(grep -c '^ip -4 rule add pref ' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "repeated start duplicated policy rules"
+assert_packet_mark_rules
 
 # A concurrent start cannot inspect configuration or mutate resources until
 # the existing lifecycle lock is available.
@@ -417,6 +458,7 @@ assert_status 0 "$status"
 [ "$(grep -c '^ip link del dev wg0$' "$WG_TEST_EVENTS")" -eq 1 ] || fail "restart did not remove the old interface exactly once"
 [ "$(grep -c '^ip link add dev wg0 type wireguard$' "$WG_TEST_EVENTS")" -eq 1 ] || fail "restart did not recreate the interface exactly once"
 [ "$(cat "$WG_TEST_FIREWALL")" -eq 1 ] || fail "restart left duplicate NAT rules"
+assert_packet_mark_rules
 
 # A different rule reusing our preference must not be deleted by
 # priority-only cleanup; preserve the interface and retry after the conflict is gone.
@@ -428,9 +470,24 @@ assert_status 1 "$status"
 [ -f "$WG_TEST_FIREWALL" ] || fail "foreign rule conflict removed NAT state"
 [ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "foreign rule conflict cleared fwmark"
 [ -f "$WG_TEST_ROUTE_TABLE" ] || fail "foreign rule conflict removed managed route"
+assert_packet_mark_rules
 grep -F '10000: from all lookup 1234' "$WG_TEST_EVENTS" >/dev/null || fail "foreign rule was not observed"
 [ "$(grep -c '^ip -4 rule del pref 10000$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "cleanup deleted an unrelated rule sharing our priority"
 rm -f "$WG_TEST_FOREIGN_RULE"
+
+# Packet-mark rule deletion is transactional: if a later rule cannot be
+# removed, earlier rules are restored and the active tunnel remains intact.
+if WG_TEST_IPTABLES_SAVE_DEL_STATUS=61 /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 61 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "packet-mark cleanup failure removed wg0"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "packet-mark cleanup failure cleared fwmark"
+assert_packet_mark_rules
+
+if WG_TEST_IPTABLES_RAW_DEL_STATUS=62 /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 62 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "source-guard cleanup failure removed wg0"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = 51820 ] || fail "source-guard cleanup failure cleared fwmark"
+assert_packet_mark_rules
 
 # A failed default-route deletion must preserve both policy rules and all
 # dependent resources, rather than dismantling the policy before reporting it.
@@ -442,6 +499,7 @@ assert_status 45 "$status"
 [ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed route deletion removed the managed route"
 [ -f "$WG_TEST_ROUTE_RULE" ] || fail "failed route deletion removed the fwmark rule"
 [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "failed route deletion removed the suppress rule"
+assert_packet_mark_rules
 
 # A failed primary-rule deletion must restore the route deleted earlier.
 if WG_TEST_IP_RULE_DEL_STATUS=46 /bin/sh "$script" stop; then status=0; else status=$?; fi
@@ -452,6 +510,7 @@ assert_status 46 "$status"
 [ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed fwmark-rule deletion did not restore the route"
 [ -f "$WG_TEST_ROUTE_RULE" ] || fail "failed fwmark-rule deletion lost its rule"
 [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "failed fwmark-rule deletion lost the suppress rule"
+assert_packet_mark_rules
 
 # A failed suppress-rule deletion must restore the route and primary rule.
 if WG_TEST_IP_SUPPRESS_DEL_STATUS=47 /bin/sh "$script" stop; then status=0; else status=$?; fi
@@ -462,6 +521,7 @@ assert_status 47 "$status"
 [ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed suppress-rule deletion did not restore the route"
 [ -f "$WG_TEST_ROUTE_RULE" ] || fail "failed suppress-rule deletion did not restore the primary rule"
 [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "failed suppress-rule deletion lost its rule"
+assert_packet_mark_rules
 
 # A failed fwmark reset must restore the route and both policy rules.
 if WG_TEST_WG_FWMARK_STATUS=48 /bin/sh "$script" stop; then status=0; else status=$?; fi
@@ -472,6 +532,7 @@ assert_status 48 "$status"
 [ -f "$WG_TEST_ROUTE_TABLE" ] || fail "failed fwmark reset did not restore the route"
 [ -f "$WG_TEST_ROUTE_RULE" ] || fail "failed fwmark reset did not restore the primary rule"
 [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "failed fwmark reset did not restore the suppress rule"
+assert_packet_mark_rules
 
 # Retry after transient errors must remove every managed routing resource.
 if /bin/sh "$script" stop; then status=0; else status=$?; fi
@@ -482,6 +543,10 @@ assert_status 0 "$status"
 [ ! -e "$WG_TEST_ROUTE_TABLE" ] || fail "successful teardown retry left its route"
 [ ! -e "$WG_TEST_ROUTE_RULE" ] || fail "successful teardown retry left its primary rule"
 [ ! -e "$WG_TEST_SUPPRESS_RULE" ] || fail "successful teardown retry left its suppress rule"
+[ ! -e "$WG_TEST_RAW_FILTER" ] || fail "successful teardown retry left raw source guard"
+[ ! -e "$WG_TEST_CONNMARK_SAVE" ] || fail "successful teardown retry left connmark save rule"
+[ ! -e "$WG_TEST_CONNMARK_RESTORE" ] || fail "successful teardown retry left connmark restore rule"
+[ "$(cat "$WG_TEST_SRC_VALID_MARK_FILE")" = 1 ] || fail "successful teardown reset the shared src_valid_mark sysctl"
 
 # Missing configuration fails before interface or private-key side effects.
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
@@ -517,6 +582,29 @@ assert_status 53 "$status"
 [ ! -e "$WG_TEST_SUPPRESS_RULE" ] || fail "failed policy-route setup left its suppress rule"
 [ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "failed policy-route setup left a non-off fwmark"
 
+# Packet-mark setup failures must roll back rules already installed and then
+# let the normal startup rollback remove this invocation's route and interface.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE"
+if WG_TEST_IPTABLES_SAVE_ADD_STATUS=54 /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 54 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "connmark-save setup failure left a new interface"
+[ ! -e "$WG_TEST_RAW_FILTER" ] || fail "connmark-save setup failure left raw source guard"
+[ ! -e "$WG_TEST_CONNMARK_SAVE" ] || fail "connmark-save setup failure left partial save rule"
+[ ! -e "$WG_TEST_CONNMARK_RESTORE" ] || fail "connmark-save setup failure left restore rule"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "connmark-save setup failure left fwmark active"
+[ ! -e "$WG_TEST_ROUTE_TABLE" ] || fail "connmark-save setup failure left route table"
+
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE"
+if WG_TEST_IPTABLES_RESTORE_ADD_STATUS=55 /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 55 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "connmark-restore setup failure left a new interface"
+[ ! -e "$WG_TEST_RAW_FILTER" ] || fail "connmark-restore setup failure left raw source guard"
+[ ! -e "$WG_TEST_CONNMARK_SAVE" ] || fail "connmark-restore setup failure left save rule"
+[ ! -e "$WG_TEST_CONNMARK_RESTORE" ] || fail "connmark-restore setup failure left partial restore rule"
+[ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "connmark-restore setup failure left fwmark active"
+[ ! -e "$WG_TEST_ROUTE_TABLE" ] || fail "connmark-restore setup failure left route table"
+
+
 # Failed in-place updates must not delete a pre-existing interface.
 : > "$WG_TEST_INTERFACE"
 rm -f "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
@@ -544,7 +632,7 @@ assert_status 0 "$status"
 : > "$WG_TEST_INTERFACE"
 set_firewall_count 1
 : > "$WG_TEST_EVENTS"
-if WG_TEST_IPTABLES_DEL_STATUS=43 /bin/sh "$script" restart; then status=0; else status=$?; fi
+if WG_TEST_IPTABLES_NAT_DEL_STATUS=43 /bin/sh "$script" restart; then status=0; else status=$?; fi
 assert_status 43 "$status"
 [ ! -e "$WG_TEST_INTERFACE" ] || fail "restart did not attempt the expected interface teardown"
 [ -f "$WG_TEST_FIREWALL" ] || fail "failed restart unexpectedly removed the firewall rule"
@@ -575,7 +663,7 @@ exec 8>&-
 # Firewall deletion failure is returned while interface teardown still runs.
 set_firewall_count 1
 : > "$WG_TEST_INTERFACE"
-if WG_TEST_IPTABLES_DEL_STATUS=43 /bin/sh "$script" stop; then status=0; else status=$?; fi
+if WG_TEST_IPTABLES_NAT_DEL_STATUS=43 /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 43 "$status"
 [ -f "$WG_TEST_FIREWALL" ] || fail "failed firewall deletion unexpectedly removed rule"
 [ ! -e "$WG_TEST_INTERFACE" ] || fail "stop skipped interface deletion after firewall failure"

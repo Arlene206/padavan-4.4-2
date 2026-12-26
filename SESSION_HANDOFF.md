@@ -5,47 +5,40 @@ Continue on live `main` as the same autonomous developer. Recover repository sta
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized development branch: `main`.
-- Parent main SHA for this source/test correction: `004f1a70648e64bbaa88b4133c26cf0fe3e0b231`. WireGuard product-source and lifecycle-test baseline before this correction: `45544a0471877082d2048a13b6227945fedfad24`. Re-fetch live main before every later write.
+- Parent main SHA for this packet-marking source/test slice: `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`. The preceding transactional policy-route teardown fix is `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`; earlier route/test baseline is `45544a0471877082d2048a13b6227945fedfad24`. Re-fetch live main before every later write.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, recreate, delete, rename or develop from it.
 - Other legacy `work/*` refs exist; do not use them. All code, tests, commits and validation remain on `main` only.
-- PR #1 is CLOSED and unmerged with a stale head. Its AliDDNS HMAC helper, process-argument privacy regression and CA-bootstrap work are already represented on current main; do not resume development on its head branch.
-- Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash compatibility.
+- PR #1 is CLOSED and unmerged with a stale head; its AliDDNS work is already represented on main.
 
 ## Active task
 
-Repair transactional failure handling in `trunk/user/wireguard/wireguard.sh`'s `wg_route_cleanup_mark()`.
+The custom startup launcher `trunk/user/wireguard/wireguard.sh` has its own IPv4 full-tunnel fwmark and policy routing path. Do not confuse it with the separate `trunk/user/wg-quick/src/wg-quick.sh` implementation: the latter already has CONNMARK/raw anti-spoof/sysctl behavior, but the custom launcher did not.
 
-The previous implementation refused teardown if another rule had reused either managed priority, but it removed policy rules before attempting default-route deletion. A route-delete failure returned nonzero with wg0, NAT, route and fwmark still present but policy rules removed. Failures deleting a rule or clearing fwmark could also leave partial routing state.
-
-This commit:
-- Deletes the managed default route before policy rules; a route-delete failure returns the exact status without changing rules or fwmark.
-- Restores the route and all rules already removed by the current attempt if a later rule deletion or fwmark reset fails.
-- Logs restoration failures and preserves the original teardown error.
-- Extends the lifecycle fixture with injected failures for route deletion (45), primary-rule deletion (46), suppress-rule deletion (47) and fwmark reset (48). Each verifies interface, NAT, fwmark, route and both rules remain/restored; a final retry checks complete teardown.
-- Uses the existing WireGuard lifecycle and XY-C1 filters. The latest main commit `004f1a70648e64bbaa88b4133c26cf0fe3e0b231` expands XY-C1 triggers to `trunk/user/wireguard/**` and `trunk/user/wg-quick/**`, so production-source changes in those packages request target-build validation.
+The XY-C1 Linux 4.4.198 kernel config explicitly enables `NF_CONNTRACK`, `NF_CONNTRACK_MARK`, `NETFILTER_XT_CONNMARK=y`, `NETFILTER_XT_TARGET_CONNMARK=y`, `NETFILTER_XT_MATCH_ADDRTYPE=y`, `IP_NF_MANGLE=m`, `IP_NF_RAW=m`, and `PROC_SYSCTL=y`. Several other sampled board configs (DIR-878, EA7500 and JCG-AC860M) contain the same relevant options. This slice adds to the custom launcher:
+- Raw PREROUTING source-address guard for packets targeting the tunnel's configured IPv4 address from non-local sources.
+- UDP POSTROUTING CONNMARK save, scoped to the WireGuard endpoint fwmark, and UDP PREROUTING CONNMARK restore.
+- Enable `net.ipv4.conf.all.src_valid_mark=1` via procfs. This global compatibility setting is intentionally left enabled after stop, rather than restoring a possibly shared sysctl to zero.
+- Idempotent `iptables -C` checks avoid duplicates. Partial setup rolls back only rules appended by this invocation. Stop removes packet-mark rules before policy-route teardown and restores them if later cleanup fails, keeping the interface and routing retryable.
 
 ## Verification boundary
 
-- Exact-parent product-source/test baseline `45544a0471877082d2048a13b6227945fedfad24`: WireGuard lifecycle/key staging #51948601167 SUCCESS; Process lifecycle inventory #51948601108 SUCCESS; Process fail-closed #51948601164 SUCCESS.
-- Documentation-only parent commits `10943722b7059b6e0b689f8b0aea2ec11960ecff` and `51121a71142ca2ef767d57d22b2882d0048bce28` had AI handoff docs failures #51949155302 and #51949468608. Both exact job logs report `current handoff does not require an end-of-session accuracy checkpoint`; this rewrite restores the required explicit checkpoint language and cross-session structure. Newer exact-head checks after XY-C1 trigger expansion were still in progress at takeover.
-- This source/test correction triggers WireGuard lifecycle Actions and XY-C1 firmware validation through path filters. Inspect only runs whose `head_sha` exactly matches the resulting main SHA. L2 and L3 remain PENDING/NOT VERIFIED until the exact-SHA regression, Build XY-C1, TRX verification and artifact upload are observed.
-- Current source inspection found no CONNMARK save/restore rules, no `src_valid_mark` setup, and no conntrack-cleanup-retry regression. These are separate follow-up tasks and are not claimed implemented.
-- No local checkout was available: local `sh -n` and host shell execution are NOT RUN. No MIPS firmware/TRX or physical-router L4 result is claimed.
+- Exact-source parent SHA `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`: WireGuard lifecycle/key staging #51949973489 SUCCESS; AI handoff contract #51949973476 SUCCESS; Process inventory #51949973465 SUCCESS; private config staging #51949973466 SUCCESS.
+- XY-C1 firmware run #51949973495 on exact parent SHA `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955` FAILED at the unrelated early step `Verify Samba shared-header staging contract`; build, TRX verification and artifact upload were skipped. No L3 firmware result is available; the Samba step log may be inspected for an independent fix.
+- A historical dev-log statement says CONNMARK and `src_valid_mark` were added. That note describes the separate `wg-quick` code path, not custom `trunk/user/wireguard/wireguard.sh`; this commit addresses the audited custom launcher.
+- The old parent's Actions do not validate this packet-marking source/test slice. Current exact-head Actions are pending. No local checkout is available, so no local `sh -n` or manual shell test has run. No MIPS firmware/TRX L3 or physical-router L4 is claimed.
 
 ## Current implementation checkpoint
 
-The cleanup helper validates exact rule ownership before changing state. It deletes the managed route first; if that fails, policy rules and fwmark remain untouched. If a later policy-rule deletion or fwmark reset fails, rollback recreates the route and the rules deleted earlier in the attempt. The triggering status remains the function's return code even if rollback logs an error. The expanded test exercises four independent failure points and a successful retry.
-
-The old exact-parent WireGuard lifecycle PASS did not include all these assertions. The exact current-SHA WireGuard job must execute the expanded suite. XY-C1 now watches both WireGuard-related packages; its Build, TRX verification and artifact upload are required for L3.
+The new helpers parse wg0's IPv4 address, add three exact rules idempotently, set src_valid_mark, and remove only newly appended rules on failed setup. Teardown preflights exact rules, removes restore/save/raw entries, and re-adds earlier removals if a later delete fails. `wg_route_down()` now removes packet-mark rules before routing and restores them if route cleanup fails. The lifecycle suite adds raw/save/restore installation failures and save/raw teardown failures, asserting rollback, retryability and no duplicates.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and enumerate push Actions by exact `head_sha`. Inspect the WireGuard lifecycle job first and confirm shell syntax, all four teardown failure injections, private-key staging and normal boot integration. Inspect XY-C1 for Build XY-C1, TRX verification and artifact upload on this production-source SHA. Inspect the AI handoff documentation validator and repair any failure from the exact job log. If a relevant run is pending, continue an independent source task; if failed, fix the first causal issue on main. After transactional teardown is verified, continue with the distinct CONNMARK save/restore and `src_valid_mark` compatibility audit.
+Fetch live main and inspect push Actions whose `head_sha` exactly equals the current commit. Prioritize WireGuard lifecycle and check all new address, CONNMARK, sysctl, idempotence and rollback cases. Inspect exact-head XY-C1 and AI handoff docs runs. The preceding XY firmware run failed before build at the unrelated Samba shared-header staging check; inspect the step log and fix its first reproducible cause in an independent atomic commit if it remains broken. If CI is pending, proceed with independent work rather than waiting.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST compare live main, the product-source/test baseline, exact-head Actions, the validation boundary and the precise next action before ending. If the recorded facts remain accurate, explicitly conclude the checkpoint with no file change and no commit. Update this file only when a resumable fact materially changes; never create a no-op commit solely to synchronize a SHA.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST compare live main, the source/test baseline, exact-head Actions, the validation boundary and the precise next task before ending. If these facts remain accurate, explicitly conclude the checkpoint with no file change and no commit. Update this file only when a resumable fact materially changes; never create a no-op commit solely to synchronize a SHA.
 
 ## Before context exhaustion
 
-Finish the current safe atomic slice before handing off. Record the exact commit, actual tests and exact-SHA workflow IDs/statuses. Keep pending and unverified work explicit. Never infer target firmware or hardware success from host tests. Preserve the frozen backup and main-only development rule.
+Finish the current safe atomic slice before handing off. Record exact commit SHA, test evidence and run IDs/head SHAs. Keep pending, failed and unverified checks explicit. Preserve the frozen backup and main-only development rule.
