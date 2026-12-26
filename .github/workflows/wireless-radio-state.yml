@@ -755,11 +755,14 @@ jobs:
           assert "wireless_mlme_radio_apply(&context, LED_SW5G, is_on)" in wl
           rt = function_body(source, "mlme_radio_rt_apply(int is_on)")
           assert "if (!wifname)" in rt
-          assert "wireless_inic_radio_transition(is_on, &wireless_inic_radio_ops, &context)" in rt
+          assert "wireless_inic_radio_transition(" in rt
+          assert "wireless_radio_normalize_error(status)" in rt
           assert "context.publish_state = mlme_state_rt;" in rt
           assert 'context.state_name = "mlme_radio_rt";' in rt
           assert "wireless_mlme_radio_apply(&context, LED_SW2G, is_on)" in rt
-          assert rt.index("if (!wifname)") < rt.index("wireless_inic_radio_transition(") < rt.index("return 1;")
+          inic_transition = rt.index("wireless_inic_radio_transition(")
+          assert rt.index("if (!wifname)") < inic_transition
+          assert inic_transition < rt.index("return wireless_radio_normalize_error(status);") < rt.index("return 0;", inic_transition)
 
           radio_apply = function_body(
               source, "wireless_mlme_radio_apply(wireless_mlme_radio_context_t *context,")
@@ -784,6 +787,7 @@ jobs:
           assert 'return nvram_set_int("mlme_radio_rt", !!is_on);' in rt_state
           assert "int mlme_state_wl(int is_on);" in header
           assert "int mlme_state_rt(int is_on);" in header
+          assert "test_wireless_radio_error_status_is_negative_and_lossless" in notification_test
           assert "test_radio_state_transition_reads_state_before_power" in notification_test
           assert "test_radio_state_transition_restores_previous_power_after_publish_failure" in notification_test
           assert "test_radio_state_transition_restores_already_on_state_after_publish_failure" in notification_test
@@ -2381,6 +2385,7 @@ jobs:
           paths = (
               ".github/workflows/wireless-radio-state.yml",
               "trunk/user/rc/src/net_wifi.c",
+              "scripts/check_wireless_radio_control_error.py",
               "trunk/user/rc/src/wireless_guest_isolation_policy.h",
               "trunk/user/rc/src/tests/wireless_guest_isolation_policy.c",
               "trunk/user/rc/src/wireless_auth_mode_policy.h",
