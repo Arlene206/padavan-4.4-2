@@ -23,7 +23,7 @@ The XY-C1 Linux 4.4.198 kernel config explicitly enables `NF_CONNTRACK`, `NF_CON
 ## Verification boundary
 
 - Exact-source parent SHA `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955`: WireGuard lifecycle/key staging #51949973489 SUCCESS; AI handoff contract #51949973476 SUCCESS; Process inventory #51949973465 SUCCESS; private config staging #51949973466 SUCCESS.
-- XY-C1 firmware run #51949973495 on exact parent SHA `9c55f86e8edf3e9b1f28de1e6080cb6d804e6955` FAILED at the unrelated early step `Verify Samba shared-header staging contract`; build, TRX verification and artifact upload were skipped. No L3 firmware result is available; the Samba step log may be inspected for an independent fix.
+- XY-C1 run #51950874160 on exact source SHA `6636f14284e05a7d62846fd8b58cf89ecfdecd40` FAILED before build: `scripts/check_samba_shared_header.py` found `.github/workflows/xy-c1-firmware-validation.yml` duplicated in its own push-filter list (lines 29 and 183). This commit removes the second occurrence. The new exact-head XY run must pass the contract and proceed through Build/TRX/artifact before L3 can be claimed.
 - A historical dev-log statement says CONNMARK and `src_valid_mark` were added. That note describes the separate `wg-quick` code path, not custom `trunk/user/wireguard/wireguard.sh`; this commit addresses the audited custom launcher.
 - The old parent's Actions do not validate this packet-marking source/test slice. Current exact-head Actions are pending. No local checkout is available, so no local `sh -n` or manual shell test has run. No MIPS firmware/TRX L3 or physical-router L4 is claimed.
 

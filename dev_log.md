@@ -1,3 +1,13 @@
+## 2026-12-26 21:25 CST (UTC+8) — Remove duplicate XY-C1 workflow self-trigger
+
+- Base main SHA: `82355d240990cc04630e7ebb2691baf6ae9d68bb`.
+- Inspected XY-C1 run #51950874160 (head `6636f14284e05a7d62846fd8b58cf89ecfdecd40`): `scripts/check_samba_shared_header.py` failed because `.github/workflows/xy-c1-firmware-validation.yml` appeared twice in its own `push.paths` list (lines 29 and 183). The checker requires exactly one copy. Removed the second duplicate; no Samba code or staged-header contract was changed.
+- WireGuard diagnostic run #51951113643 (head `82355d240990cc04630e7ebb2691baf6ae9d68bb`) FAILED at successful startup (expected status 0, got 1). Its new event/state output shows packet rules were installed, then rolled back, and the temporary `src_valid_mark` file stayed at its initial value. The next source/test task is to correct the test fixture's path substitution and add an explicit substitution assertion.
+- AI docs run #51951113624 on `82355d240990cc04630e7ebb2691baf6ae9d68bb` PASS. Exact-head XY-C1 after this workflow edit must pass the self-check and continue to Build/TRX/artifact.
+- No local checkout or host test. No firmware L3 or router L4 claim.
+
+---
+
 ## 2026-12-26 21:20 CST (UTC+8) — Improve WireGuard lifecycle failure diagnostics
 
 - Base main SHA: `6636f14284e05a7d62846fd8b58cf89ecfdecd40`; packet-marking source/test commit `6636f14284e05a7d62846fd8b58cf89ecfdecd40`.
