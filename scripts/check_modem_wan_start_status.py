@@ -592,7 +592,7 @@ callback_failure_end = wan_start.index("vlan_result = config_vinet_wan();", call
 callback_failure = wan_start[callback_failure_start:callback_failure_end]
 assert "callback_status = errno ? errno : EIO;" in callback_failure
 assert "wan_start_status = rc_first_service_start_status( wan_start_status, callback_status);" in callback_failure
-assert "return wan_start_status;" in callback_failure
+assert "return wan_start_abort_with_error_state(wan_start_status);" in callback_failure
 assert "return errno ? errno : EIO;" not in callback_failure
 
 for setup_call, next_call, diagnostic in (
@@ -607,7 +607,7 @@ for setup_call, next_call, diagnostic in (
     aggregate = "wan_start_status = rc_first_service_start_status( wan_start_status, vlan_result);"
     assert aggregate in setup_failure, diagnostic + " must be merged before abort"
     assert setup_failure.index(aggregate) < setup_failure.index("cleanup_status = remove_cb_links();")
-    assert "return wan_start_status;" in setup_failure
+    assert "return wan_start_abort_with_error_state(wan_start_status);" in setup_failure
     assert "return vlan_result;" not in setup_failure
 
 assert "test_early_wan_abort_preserves_first_error();" in WAN_TEST
