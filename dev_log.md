@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve errno from serialized optional daemon boot starts
+
+- `start_crond()` and `start_networkmap()` can return `-1` on lifecycle-lock acquire/release failure while preserving the actionable error in `errno`; `start_rstats()` can return either a positive lock status or `-1` from lock release. `start_services_once()` previously passed those raw results through `rc_first_service_start_status()`, so the boot aggregate could retain only `-1` and discard the concrete lock error.
+- Added `rc_service_start_status_with_errno()` to preserve the first boot failure, keep positive-status APIs authoritative, ignore stale errno on success, and normalize negative-status wrappers to their captured errno (or `EIO`). The crond, networkmap and rstats boot call sites now clear/capture errno immediately around each start before any diagnostics.
+- Extended the existing GNU89/ASan/UBSan service-start policy test and process-lifecycle source integration checker. The current exact parent is `a03eae87588de064369416e79dc8162817bdc1d7`; verify the descendant's Process lifecycle regression and exact-SHA Actions before treating this slice as complete.
+
 ## 2026-12-26 — Normalize embedded detached-start aggregation assertion
 
 - Exact notification queue run `#51994389479` on `393816e` passed all sanitizer-backed notification and queue-policy C tests, then failed one source assertion at embedded Python line 356. The production C call spans multiple lines, but the workflow assertion searched the raw source for a single-line spelling.

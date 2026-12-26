@@ -4919,19 +4919,39 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			start_status, start_lltd());
 	}
 	start_status = rc_first_service_start_status(start_status, start_watchdog_cpu());
-	start_status = rc_first_service_start_status(start_status, start_crond());
 	{
-		int networkmap_start_status = 0;
+		int crond_start_status, crond_start_errno;
+
+		errno = 0;
+		crond_start_status = start_crond();
+		crond_start_errno = errno;
+		start_status = rc_service_start_status_with_errno(
+			start_status, crond_start_status, crond_start_errno);
+	}
+	{
+		int networkmap_start_status = 0, networkmap_start_errno = 0;
+
 		if (lan_bound_services_start_allowed) {
+			errno = 0;
 			networkmap_start_status = start_networkmap(1);
+			networkmap_start_errno = errno;
 			if (networkmap_start_status != 0)
 				logmessage(LOGNAME,
-					   "networkmap boot startup failed (status=%d)",
-					   networkmap_start_status);
+						   "networkmap boot startup failed (status=%d)",
+						   networkmap_start_status);
 		}
-		start_status = rc_first_service_start_status(start_status, networkmap_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, networkmap_start_status, networkmap_start_errno);
 	}
-	start_status = rc_first_service_start_status(start_status, start_rstats());
+	{
+		int rstats_start_status, rstats_start_errno;
+
+		errno = 0;
+		rstats_start_status = start_rstats();
+		rstats_start_errno = errno;
+		start_status = rc_service_start_status_with_errno(
+			start_status, rstats_start_status, rstats_start_errno);
+	}
 #if defined(APP_MENTOHUST)
 	{
 		int mentohust_start_status = start_mentohust();

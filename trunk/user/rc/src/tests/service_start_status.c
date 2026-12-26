@@ -49,6 +49,24 @@ test_service_start_failure_errno_is_captured_before_diagnostics(void)
 }
 
 static void
+test_boot_start_errno_aggregation_preserves_errno_and_first_failure(void)
+{
+	/* Stale errno must not turn a successful no-op start into a failure. */
+	assert(rc_service_start_status_with_errno(0, 0, EACCES) == 0);
+
+	/* Positive-status APIs return their own errno-style status. */
+	assert(rc_service_start_status_with_errno(0, EBUSY, EACCES) == EBUSY);
+
+	/* Negative-status lifecycle wrappers retain the captured operation errno. */
+	assert(rc_service_start_status_with_errno(0, -1, ENOENT) == ENOENT);
+	assert(rc_service_start_status_with_errno(0, -1, 0) == EIO);
+
+	/* An earlier boot failure remains authoritative across later starts. */
+	assert(rc_service_start_status_with_errno(ENETDOWN, -1, EACCES) == ENETDOWN);
+	assert(rc_service_start_status_with_errno(-1, -1, EACCES) == -1);
+}
+
+static void
 test_service_enable_mode_preserves_previous_state_on_read_error(void)
 {
 	const int errors[] = { -1, EACCES, EIO, ETIMEDOUT, ENOMEM };
@@ -812,6 +830,7 @@ main(void)
 {
 	test_service_stop_errno_is_scoped_to_each_operation();
 	test_service_start_failure_errno_is_captured_before_diagnostics();
+	test_boot_start_errno_aggregation_preserves_errno_and_first_failure();
 	test_service_enable_mode_preserves_previous_state_on_read_error();
 	test_optional_daemon_start_preflight_is_idempotent_and_fail_closed();
 	test_lan_restart_rollback_only_restarts_confirmed_stops();

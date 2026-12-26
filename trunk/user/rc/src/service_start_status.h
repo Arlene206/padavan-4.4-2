@@ -37,6 +37,24 @@ rc_service_start_failure_errno(int status, int operation_errno)
 	return status > 0 ? status : EIO;
 }
 
+/*
+ * Preserve the first boot error while upgrading errno-style daemon wrapper
+ * failures (-1) to their saved positive errno. Positive status-returning
+ * services remain authoritative over unrelated errno values.
+ */
+static inline int
+rc_service_start_status_with_errno(int first_status, int operation_status,
+				   int operation_errno)
+{
+	if (first_status != 0)
+		return first_status;
+	if (operation_status == 0)
+		return 0;
+	if (operation_status > 0)
+		return operation_status;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 /* A failed enable-setting read must not be interpreted as a disabled service. */
 static inline int
 rc_service_enabled_mode_decide(int read_status, int configured_mode, int *enabled)
