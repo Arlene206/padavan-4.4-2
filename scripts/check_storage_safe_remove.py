@@ -1040,7 +1040,7 @@ reconnect_success_return = usb_remove_contract.index("return 0;", reconnect_fail
 require(
     "errno = 0; wan_reconnect_status = try_wan_reconnect(0, 0);" in usb_remove_contract
     and "if (wan_reconnect_status > 0) wan_reconnect_errno = wan_reconnect_status;" in usb_remove_contract
-    and "else" not in usb_remove_contract[reconnect_gate:reconnect_failure_return]
+    and "else wan_reconnect_errno = errno > 0 ? errno : EIO;" in usb_remove_contract
     and reconnect_call < reconnect_gate < reconnect_failure_return < reconnect_success_return
     and "USB modem was removed but WAN reconnect failed" in usb_remove_contract,
     "USB modem removal must propagate WAN stop/start/reconnect failures instead of reporting success",
