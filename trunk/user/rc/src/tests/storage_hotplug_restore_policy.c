@@ -1,0 +1,119 @@
+#include <assert.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "storage_hotplug_restore_policy.h"
+
+struct restore_fixture {
+	const char *expected[4];
+	int results[4];
+	int errors[4];
+	int calls;
+};
+
+static int
+restore_device(const char *device_name, void *context)
+{
+	struct restore_fixture *fixture = (struct restore_fixture *)context;
+	int index = fixture->calls++;
+
+	assert(index < 4);
+	assert(strcmp(device_name, fixture->expected[index]) == 0);
+	if (fixture->results[index] != 0) {
+		errno = fixture->errors[index];
+		return fixture->results[index];
+	}
+	return 0;
+}
+
+static void
+test_unpartitioned_disk_uses_whole_device_node(void)
+{
+	struct restore_fixture fixture = {
+		{ "sda", NULL, NULL, NULL }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0
+	};
+
+	assert(storage_hotplug_restore_disk_devices(
+		"sda", NULL, 0, restore_device, &fixture) == 0);
+	assert(fixture.calls == 1);
+	assert(errno == 0);
+}
+
+static void
+test_partitioned_disk_restores_each_partition_only(void)
+{
+	const char *partitions[] = { "sda1", "sda2" };
+	struct restore_fixture fixture = {
+		{ "sda1", "sda2", NULL, NULL }, { 0, 0, 0, 0 },
+		{ 0, 0, 0, 0 }, 0
+	};
+
+	assert(storage_hotplug_restore_disk_devices(
+		"sda", partitions, 2, restore_device, &fixture) == 0);
+	assert(fixture.calls == 2);
+	assert(errno == 0);
+}
+
+static void
+test_all_partitions_are_attempted_and_first_error_is_preserved(void)
+{
+	const char *partitions[] = { "sda1", "sda2", "sda3" };
+	struct restore_fixture fixture = {
+		{ "sda1", "sda2", "sda3", NULL },
+		{ -1, 1, 0, 0 }, { EBUSY, EACCES, 0, 0 }, 0
+	};
+
+	assert(storage_hotplug_restore_disk_devices(
+		"sda", partitions, 3, restore_device, &fixture) == -1);
+	assert(fixture.calls == 3);
+	assert(errno == EBUSY);
+}
+
+static void
+test_invalid_partition_is_rejected_without_skipping_later_devices(void)
+{
+	const char *partitions[] = { "sda", "sda1" };
+	struct restore_fixture fixture = {
+		{ "sda1", NULL, NULL, NULL }, { 0, 0, 0, 0 },
+		{ 0, 0, 0, 0 }, 0
+	};
+
+	assert(storage_hotplug_restore_disk_devices(
+		"sda", partitions, 2, restore_device, &fixture) == -1);
+	assert(fixture.calls == 1);
+	assert(errno == EINVAL);
+}
+
+static void
+test_invalid_arguments_fail_closed(void)
+{
+	struct restore_fixture fixture = {
+		{ NULL, NULL, NULL, NULL }, { 0, 0, 0, 0 },
+		{ 0, 0, 0, 0 }, 0
+	};
+
+	errno = 0;
+	assert(storage_hotplug_restore_disk_devices(
+		NULL, NULL, 0, restore_device, &fixture) == -1);
+	assert(errno == EINVAL);
+	assert(storage_hotplug_restore_disk_devices(
+		"sda", NULL, 1, restore_device, &fixture) == -1);
+	assert(errno == EINVAL);
+	assert(storage_hotplug_restore_disk_devices(
+		"sda", NULL, 0, NULL, &fixture) == -1);
+	assert(errno == EINVAL);
+	assert(fixture.calls == 0);
+}
+
+int
+main(void)
+{
+	test_unpartitioned_disk_uses_whole_device_node();
+	test_partitioned_disk_restores_each_partition_only();
+	test_all_partitions_are_attempted_and_first_error_is_preserved();
+	test_invalid_partition_is_rejected_without_skipping_later_devices();
+	test_invalid_arguments_fail_closed();
+	puts("storage hotplug firmware-abort restore policy: PASS");
+	return 0;
+}

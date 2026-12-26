@@ -36,6 +36,7 @@
 #include "storage_partition_probe.h"
 #include "storage_hotplug_name_policy.h"
 #include "storage_hotplug_notify_policy.h"
+#include "storage_hotplug_restore_policy.h"
 
 static int
 storage_hotplug_notify_once(const char *event_name, void *context)
@@ -123,6 +124,138 @@ check_root_partition(const char *devname, int is_mmc)
 
 	return result;
 }
+
+#if defined (USE_STORAGE)
+struct storage_hotplug_restore_context {
+	int is_mmc;
+};
+
+static int
+storage_hotplug_restore_one_device(const char *device_name, void *context)
+{
+	struct storage_hotplug_restore_context *restore_context =
+		(struct storage_hotplug_restore_context *)context;
+
+	if (!device_name || !*device_name || !restore_context) {
+		errno = EINVAL;
+		return -1;
+	}
+
+#if defined (USE_MMC_SUPPORT)
+	if (restore_context->is_mmc) {
+		char *argv[] = { "mdev_mmc", (char *)device_name, "add", NULL };
+
+		return mdev_mmc_main(3, argv);
+	}
+#endif
+#if defined (USE_BLK_DEV_SD)
+	if (!restore_context->is_mmc) {
+		char *argv[] = { "mdev_sd", (char *)device_name, "add", NULL };
+
+		return mdev_sd_main(3, argv);
+	}
+#endif
+	errno = ENODEV;
+	return -1;
+}
+
+static int
+storage_hotplug_restore_inventory_disk(disk_info_t *disk)
+{
+	struct storage_hotplug_restore_context context;
+	partition_info_t *partition;
+	const char **partition_devices = NULL;
+	size_t partition_count = 0, index = 0;
+	int status, saved_errno;
+
+	if (!disk || !disk->device || !*disk->device) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	/*
+	 * read_disk_data_checked() omits an unmounted whole-device node when the
+	 * disk has partitions. Keep only child partition entries; a partitionless
+	 * disk is passed to mdev through its whole-device node instead.
+	 */
+	for (partition = disk->partitions; partition; partition = partition->next) {
+		if (!partition->device) {
+			errno = EINVAL;
+			return -1;
+		}
+		if (strcmp(partition->device, disk->device) != 0)
+			partition_count++;
+	}
+	if (partition_count > 0) {
+		if (partition_count > (size_t)-1 / sizeof(*partition_devices)) {
+			errno = EOVERFLOW;
+			return -1;
+		}
+		partition_devices = malloc(partition_count * sizeof(*partition_devices));
+		if (!partition_devices)
+			return -1;
+		for (partition = disk->partitions; partition; partition = partition->next) {
+			if (strcmp(partition->device, disk->device) != 0)
+				partition_devices[index++] = partition->device;
+		}
+	}
+
+	context.is_mmc = (disk->port_root == MMC_VIRT_PORT_ID);
+	status = storage_hotplug_restore_disk_devices(
+		disk->device, partition_devices, partition_count,
+		storage_hotplug_restore_one_device, &context);
+	saved_errno = errno;
+	free(partition_devices);
+	errno = saved_errno;
+	return status;
+}
+
+/*
+ * A successful firmware-preparation eject unmounts devices but does not
+ * physically detach them, so the kernel will not emit another ADD event.
+ * Re-enter only the existing storage mdev ADD handlers on abort. Those
+ * handlers own the per-device/storage locks and queue the normal PID 1
+ * deferred service-start marker; a broad "mdev -s" scan would replay
+ * unrelated printer/modem events.
+ */
+int
+restore_storage_devices_after_firmware_update_abort(void)
+{
+	disk_info_t *disks_info = NULL, *disk;
+	int result = 0, saved_errno = 0, status;
+
+	if (read_disk_data_checked(&disks_info) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		logmessage("Storage",
+			   "firmware update abort cannot read complete storage inventory (errno=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+
+	for (disk = disks_info; disk; disk = disk->next) {
+		errno = 0;
+		status = storage_hotplug_restore_inventory_disk(disk);
+		if (status != 0) {
+			int device_errno = errno > 0 ? errno : EIO;
+
+			if (saved_errno == 0)
+				saved_errno = device_errno;
+			logmessage("Storage",
+				   "firmware update abort could not restore storage disk %s (errno=%d)",
+				   disk->device ? disk->device : "(unknown)", device_errno);
+			result = -1;
+		}
+	}
+	free_disk_data(disks_info);
+	if (result != 0)
+		errno = saved_errno > 0 ? saved_errno : EIO;
+	else
+		errno = 0;
+	return result;
+}
+#endif
+
 #if defined (USE_BLK_DEV_SD)
 int
 mdev_sd_main(int argc, char **argv)

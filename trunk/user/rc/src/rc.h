@@ -832,6 +832,7 @@ int stop_stor_apps(void);
 void on_deferred_hotplug_dev(void);
 int safe_remove_stor_device(int port_b, int port_e, const char *dev_name, int do_spindown);
 int safe_remove_all_stor_devices(int do_spindown);
+int restore_storage_devices_after_firmware_update_abort(void);
 #endif
 
 #if defined (USE_USB_SUPPORT)

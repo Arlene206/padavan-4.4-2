@@ -3270,6 +3270,24 @@ firmware_update_restore_background_services(
 	errno = saved_errno;
 }
 
+static void
+firmware_update_restore_storage_devices(void)
+{
+#if defined (USE_STORAGE)
+	int saved_errno = errno;
+	int status, restore_errno;
+
+	status = restore_storage_devices_after_firmware_update_abort();
+	if (status != 0) {
+		restore_errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore removable storage (status=%d, errno=%d)",
+			   status, restore_errno);
+	}
+	errno = saved_errno;
+#endif
+}
+
 static int
 flash_firmware(void)
 {
@@ -3487,6 +3505,7 @@ flash_firmware(void)
 			logmessage(LOGNAME, "firmware update aborted: USB printer daemons did not stop (status=%d)",
 				   usb_stop_status);
 			errno = saved_errno;
+			firmware_update_restore_storage_devices();
 			firmware_update_restore_background_services(&background_services);
 			return -1;
 		}
@@ -3501,6 +3520,7 @@ flash_firmware(void)
 			logmessage(LOGNAME, "firmware update aborted: IPTV proxy daemons did not stop (status=%d)",
 				   iptv_stop_status);
 			errno = saved_errno;
+			firmware_update_restore_storage_devices();
 			firmware_update_restore_background_services(&background_services);
 			return -1;
 		}
@@ -3514,6 +3534,7 @@ flash_firmware(void)
 			   misc_stop_status, misc_stop_errno);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = misc_stop_errno;
+		firmware_update_restore_storage_devices();
 		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
@@ -3526,6 +3547,7 @@ flash_firmware(void)
 			   storage_time_status, storage_mtd_status);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = storage_errno;
+		firmware_update_restore_storage_devices();
 		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
@@ -3540,6 +3562,7 @@ flash_firmware(void)
 			   wait_errno);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = wait_errno;
+		firmware_update_restore_storage_devices();
 		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
@@ -3552,6 +3575,7 @@ flash_firmware(void)
 			   flash_status, flash_errno);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = flash_errno;
+		firmware_update_restore_storage_devices();
 		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
