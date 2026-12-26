@@ -1,3 +1,9 @@
+## 2026-12-26 — Fix whitespace normalization in MiniUPnP source checker
+
+- The first MiniUPnP revalidation after the log improvement failed inside the checker itself: it removes all whitespace from the C source into `compact`, then searched that normalized string for a message literal that still contained spaces. The source log and saved errno arguments are correct.
+- Updated the expected literal to the whitespace-free form produced by the checker. The existing assertion still checks that status and the captured errno are both passed to the log.
+- Checker-only correction; exact-SHA MiniUPnP workflow remains to be rerun.
+
 ## 2026-12-26 — Align SSH firewall checker with shared timeout-errno restoration
 
 - Exact-SHA process inventory/fail-closed run on 38782 passed the SSH tri-state policy unit test and firewall shutdown source check, then failed only because `check_sshd_firewall_status.py` still expected a direct `errno = ETIMEDOUT` assignment.

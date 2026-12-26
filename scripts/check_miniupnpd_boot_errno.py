@@ -68,7 +68,7 @@ def main() -> None:
     stop_call = compact.index("upnp_stop_status=stop_upnp();")
     stop_errno = compact.index("upnp_stop_errno=errno;", stop_call)
     stop_log = compact.index(
-        '"UPnP was stopped because boot firewall/WAN prerequisites were not verified (status=%d, errno=%d)"',
+        '"UPnPwasstoppedbecausebootfirewall/WANprerequisiteswerenotverified(status=%d,errno=%d)"',
         stop_errno,
     )
     stop_merge = compact.index(stop_aggregate, stop_log)
