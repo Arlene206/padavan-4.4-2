@@ -5,7 +5,7 @@ Continue on live `main` as the same autonomous developer. Recover the repository
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized development target: `main`.
-- Parent main SHA for this checker correction: `86d4f988705b5cd4ebc916cf9bc6d7e340cc9062`; latest production-source change is `05d4d0ce69d3f8739328b2b8cedaca0a592085a7` (MTD/RWFS deferred revoke worker). Fetch live main before later writes.
+- Parent main SHA for this RWFS integration-check correction: `89d84df8696fc78621c1f08e8cdbc2d4290e4b68`; latest production-source change is `05d4d0ce69d3f8739328b2b8cedaca0a592085a7` (MTD/RWFS deferred revoke worker). Fetch live main before later writes.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify, recreate, delete, rename or develop from it.
 - Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash compatibility. No full firmware build/TRX artifact or physical-router L4 validation is claimed.
 
@@ -46,14 +46,16 @@ The POSIX shell revoke wrapper now treats lifecycle-lock release failure as an u
 - USB storage hotplug stability regression (`51937482169`): failure
 - The removable Optware policy C test is wired into the Process and Storage Hotplug regression workflows with GNU89, `-Wall -Wextra -Werror`, and AddressSanitizer/UndefinedBehaviorSanitizer. Do not claim the latest version passed until the exact-SHA run reports success.
 - The earlier exact-parent USB hotplug run `51937482169` failed only at its final source-contract step because the locator passed `storage_optware_start_result_read(void)\\n{` into `function_body()`; that helper searches for the opening brace after the signature. All prior steps in that job passed.
+- XY-C1 exact-source run `51938137058` failed at `Verify RWFS mount and Optware readiness integration`: `scripts/check_rwfs_mount_integration.py` still asserted the obsolete no-argument call `rwfs_optware_start_worker()`. The production worker now takes `revoke_mode`; normal startup correctly calls `rwfs_optware_start_worker(0)`, while revocation uses `(1)`. The checker has been updated to assert the mode-aware declaration and normal-start argument. The firmware build/TRX steps were skipped after this checker failure.
 - Follow-on production commit `05d4d0ce69d3f8739328b2b8cedaca0a592085a7` adds the MTD/RWFS revoke worker; XY-C1 run `51938137058` is IN_PROGRESS on that exact source SHA. Its USB hotplug run `51938137096` was cancelled after a newer commit.
-- Current parent SHA `86d4f988705b5cd4ebc916cf9bc6d7e340cc9062`: USB hotplug `51938159233` is IN_PROGRESS; Process fail-closed `51938159221` is queued; Process lifecycle `51938159214` is pending; Transmission `51938159323`, HTTPD `51938159227` are queued; Aria2 `51938159195` is IN_PROGRESS. The brace-bearing locator remains in that parent workflow, so do not infer success from in-progress runs.
+- Parent SHA `86d4f988705b5cd4ebc916cf9bc6d7e340cc9062`: USB hotplug `51938159233` was IN_PROGRESS at last observation; Process fail-closed `51938159221` queued; Process lifecycle `51938159214` pending; Transmission `51938159323`, HTTPD `51938159227` queued; Aria2 `51938159195` IN_PROGRESS. The locator correction on descendant `89d84df8696fc78621c1f08e8cdbc2d4290e4b68` is intended to resolve its stale assertion.
+- Latest exact-head USB hotplug run after that correction: `51938347701` IN_PROGRESS at last observation. Exact-head Actions for the current RWFS integration-check fix are pending.
 - Exact-head Actions for the checker correction commit (hotplug, workflow YAML validator, AI handoff docs and workflow-size guard) are pending. Do not carry parent results forward.
 - No full target firmware build, TRX artifact verification, or physical-router test is established here.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the checker-correction SHA's exact-head USB hotplug run, storage-workflow YAML validator, AI handoff documentation contract and workflow-size guard. Resolve any failure from its own logs. Recheck XY-C1 run `51938137058` only against source SHA `05d4d0ce69d3f8739328b2b8cedaca0a592085a7`; do not treat this workflow-only correction as firmware L3 evidence. Once the locator step is green, continue the roadmap's P1 RC/PID 1 startup-result propagation audit with a concrete caller-backed defect and regression; do not repeat completed startup recovery or broad audits.
+Fetch live `main`; inspect exact-head USB hotplug and workflow validation after commit `89d84df8696fc78621c1f08e8cdbc2d4290e4b68`, plus the new XY-C1 run triggered by `scripts/check_rwfs_mount_integration.py`. Diagnose any failed assertion from logs. The old XY-C1 run `51938137058` belongs only to source SHA `05d4d0ce69d3f8739328b2b8cedaca0a592085a7` and failed before firmware build/TRX. Do not claim L3 until a newer exact-SHA build and artifact check succeeds. Once the RWFS checker passes, continue the roadmap's P1 RC/PID 1 startup-result propagation audit with a concrete caller-backed defect and regression.
 
 ## Before context exhaustion
 

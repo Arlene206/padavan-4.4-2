@@ -1,3 +1,13 @@
+## 2026-12-26 19:03 CST (UTC+8) — Align RWFS readiness checker with revoke-mode worker API
+
+- Parent main SHA: `89d84df8696fc78621c1f08e8cdbc2d4290e4b68`. XY-C1 run `51938137058` failed at `Verify RWFS mount and Optware readiness integration`; `scripts/check_rwfs_mount_integration.py:46` still expected `start_status = rwfs_optware_start_worker();`.
+- Production `common_ex.c` now declares `rwfs_optware_start_worker(int revoke_mode)`. The ordinary startup path deliberately calls `rwfs_optware_start_worker(0)`; the separate revoke-hook worker uses `(1)`. Updated the source checker to assert the parameterized declaration, require the normal-mode `(0)` call and use the matching marker in ordering checks. No production source changed.
+- The failing XY-C1 run stopped before target build and TRX validation because the checker asserted an obsolete call signature. It is a validation-contract failure, not evidence of a firmware build failure or pass. Exact XY-C1 Actions for this checker fix are pending.
+- Latest preceding main's USB hotplug workflow run `51938347701` was IN_PROGRESS at last observation after the brace-less function-locator correction. Its completion is not inferred.
+- Next: inspect exact-head XY-C1 and USB hotplug results, then resume P1 RC/PID 1 startup-result propagation only after the two source-contract slices are green. No L3/L4 claim.
+
+---
+
 ## 2026-12-26 19:02 CST (UTC+8) — Remove brace from USB hotplug function locator
 
 - Parent main SHA: `86d4f988705b5cd4ebc916cf9bc6d7e340cc9062`. The exact-parent hotplug run `51938159233` was IN_PROGRESS at the last poll. The earlier exact-head run `51937482169` proved that the same final source-contract assertion fails with `function definition not found: storage_optware_start_result_read(void)`.

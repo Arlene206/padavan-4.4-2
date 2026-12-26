@@ -43,7 +43,10 @@ assert "lstat(mountpoint, &st)" in prepare and "S_ISLNK(st.st_mode)" in prepare
 assert "S_ISDIR(st.st_mode)" in prepare
 assert 'mount(device, mountpoint, "ubifs", 0, NULL)' in mount_ubifs
 assert "!rwfs_mount_ready" in start
-assert "start_status = rwfs_optware_start_worker();" in start
+# Normal startup must launch the mount worker, not the revoke-hook worker.
+assert "rwfs_optware_start_worker(int revoke_mode)" in common
+assert "start_status = rwfs_optware_start_worker(0);" in start
+assert "rwfs_optware_start_worker(1)" not in start
 assert "if (start_status != 0)" in start
 assert "return start_status;" in start
 
@@ -52,7 +55,7 @@ start_inspect = start.index("check_if_dir_exist_status(")
 start_error = start.index("if (mountpoint_check_status != 0)", start_inspect)
 start_return = start.index("return mountpoint_check_status;", start_error)
 start_mtd = start.index("mtd_rwfs = mtd_dev_idx", start_return)
-start_worker = start.index("rwfs_optware_start_worker()", start_mtd)
+start_worker = start.index("rwfs_optware_start_worker(0)", start_mtd)
 assert start_inspect < start_error < start_return < start_mtd < start_worker
 assert "check_if_dir_exist(MP_MTD_RWFS)" not in start
 unmount_inspect = unmount.index("check_if_dir_exist_status(")
