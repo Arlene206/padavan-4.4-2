@@ -82,7 +82,8 @@ assert '#include "service_wait_policy.h"' in lan
 assert "sleep(" not in bridge and "usleep(" not in bridge and "nanosleep(" not in bridge
 assert bridge.count("service_wait_seconds(1)") == 1
 assert bridge.count("service_wait_microseconds(500000U)") == 2
-assert bridge.count("rc_bridge_init_wait_status(operation_status, errno)") == 3
+assert bridge.count("rc_bridge_init_wait_status(operation_status, errno)") == 1
+assert bridge_compact.count("rc_bridge_init_wait_status(radio_settle_status, errno)") == 2
 
 lan_start = function_body(lan, "start_lan(int is_ap_mode, int do_wait)")
 lan_start_compact = " ".join(lan_start.split())
