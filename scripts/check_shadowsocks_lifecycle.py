@@ -124,7 +124,7 @@ require('if kill_process; then' in close and
         'Proxy process stop incomplete (status=$command_status)' in close,
         "shutdown must preserve and log the process stop status while keeping shared state intact")
 cdn_cleanup_start = close.index("if rm -rf /tmp/cdn; then")
-cdn_cleanup_failure = close.index("close_status=command_status", cdn_cleanup_start)
+cdn_cleanup_failure = close.index("close_status=$command_status", cdn_cleanup_start)
 cdn_cleanup_log = close.index(
     'Temporary CDN directory cleanup failed (status=$command_status)',
     cdn_cleanup_start,
