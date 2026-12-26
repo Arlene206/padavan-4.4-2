@@ -22,6 +22,9 @@ on:
       - "trunk/user/optware/ipkg.sh"
       - "trunk/user/optware/opt-start.sh"
       - "trunk/user/optware/Makefile"
+      - "trunk/user/optware/opt-revoke.sh"
+      - "trunk/user/rc/src/storage_optware_revoke_policy.h"
+      - "trunk/user/rc/src/tests/storage_optware_revoke_policy.c"
       - "trunk/user/optware/ipkg_transport_policy.sh"
       - "trunk/user/optware/tests/ipkg_transport_policy.sh"
       - "trunk/configs/boards/busybox.config"
@@ -445,6 +448,9 @@ on:
       - "trunk/user/optware/ipkg.sh"
       - "trunk/user/optware/opt-start.sh"
       - "trunk/user/optware/Makefile"
+      - "trunk/user/optware/opt-revoke.sh"
+      - "trunk/user/rc/src/storage_optware_revoke_policy.h"
+      - "trunk/user/rc/src/tests/storage_optware_revoke_policy.c"
       - "trunk/user/optware/ipkg_transport_policy.sh"
       - "trunk/user/optware/tests/ipkg_transport_policy.sh"
       - "trunk/configs/boards/busybox.config"
@@ -1697,10 +1703,15 @@ jobs:
           sh trunk/user/scripts/tests/dev_init_boot_policy.sh
           sh trunk/user/scripts/tests/copyscripts_ca_status.sh
           python3 scripts/check_dev_init_boot.py
+      - name: Compile and run removable Optware runtime-revocation policy regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/storage_optware_revoke_policy.c -o "$RUNNER_TEMP/storage-optware-revoke-policy"
+          "$RUNNER_TEMP/storage-optware-revoke-policy"
       - name: Verify Optware lifecycle lock and startup/teardown regressions
         run: |
           set -eu
           sh -n trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh
+          sh -n trunk/user/optware/opt-revoke.sh
           sh -n trunk/user/scripts/tests/optware_lifecycle_lock.sh
           sh -n trunk/user/scripts/tests/optware_lifecycle_startup.sh
           sh -n trunk/user/scripts/tests/optware_lifecycle_teardown.sh

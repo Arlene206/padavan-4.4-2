@@ -5122,6 +5122,9 @@ services_stop_protected_listeners_on_revoke(int allow_listeners)
 #if defined(USE_NAND_FLASH)
 		request_rwfs_optware_firewall_revoke,
 #endif
+#if defined(USE_STORAGE)
+		request_storage_optware_firewall_revoke,
+#endif
 		stop_httpd,
 		stop_telnetd,
 		stop_udpxy,

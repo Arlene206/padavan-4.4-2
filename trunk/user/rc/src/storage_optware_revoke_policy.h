@@ -1,0 +1,27 @@
+#ifndef PADAVAN_STORAGE_OPTWARE_REVOKE_POLICY_H
+#define PADAVAN_STORAGE_OPTWARE_REVOKE_POLICY_H
+#define STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS 30U
+#define STORAGE_OPTWARE_REVOKE_RETRY_SECONDS 5U
+#define STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS 3U
+static inline int storage_optware_revoke_start_allowed(int auth_status,int active,int complete,unsigned int attempts,long now,long retry_at)
+{
+ if (auth_status == 0 || active || complete || attempts >= STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS) return 0;
+ return retry_at == 0 || now >= retry_at;
+}
+static inline int storage_optware_revoke_timed_out(long now,long deadline)
+{
+ return deadline > 0 && now >= deadline;
+}
+static inline int storage_optware_revoke_group_signal_allowed(long wait_result,int group_ready)
+{
+ return wait_result == 0 && group_ready;
+}
+static inline int storage_optware_revoke_retry_allowed(int auth_status,unsigned int attempts)
+{
+ return auth_status != 0 && attempts < STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS;
+}
+static inline int storage_optware_revoke_resume_allowed(int restart_pending,int auth_status,int active)
+{
+ return restart_pending && auth_status == 0 && !active;
+}
+#endif

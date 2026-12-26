@@ -74,6 +74,7 @@
 #include "ftp_daemon_policy.h"
 #include "storage_mount_inventory_policy.h"
 #include "storage_optware_start_policy.h"
+#include "storage_optware_revoke_policy.h"
 #include "storage_deferred_start_policy.h"
 #include "storage_hotplug_name_policy.h"
 #include "storage_ejected_inventory_policy.h"
@@ -121,6 +122,294 @@ spindown_hdd(char *sd_dev)
 
 static int storage_optware_result_fd = -1;
 static int storage_optware_start_ack_pending;
+
+
+static int storage_optware_started;
+static int storage_optware_revoke_pending;
+static int storage_optware_revoke_restart_pending;
+static int storage_optware_revoke_complete;
+static int storage_optware_revoke_group_ready;
+static pid_t storage_optware_revoke_pid = -1;
+static int storage_optware_revoke_result_fd = -1;
+static int storage_optware_revoke_control_fd = -1;
+static long storage_optware_revoke_deadline;
+static long storage_optware_revoke_retry_at;
+static unsigned int storage_optware_revoke_attempts;
+
+static int storage_optware_revoke_close_adapter(int fd, void *context)
+{
+ (void)context;
+ return close(fd);
+}
+
+static int storage_optware_revoke_close_fd(int *fd)
+{
+ return storage_optware_close_fd_once(fd,storage_optware_revoke_close_adapter,NULL);
+}
+
+static int storage_optware_revoke_publish_restart(void)
+{
+ int write_status, saved_errno;
+ if (!storage_optware_revoke_restart_pending) {
+  storage_optware_revoke_pending=0;
+  storage_optware_revoke_complete=0;
+  storage_optware_revoke_attempts=0;
+  return 0;
+ }
+ errno=0;
+ write_status=nvram_set_int_temp("usb_opt_start",1);
+ saved_errno=errno;
+ if (write_status==0) {
+  storage_optware_revoke_restart_pending=0;
+  storage_optware_revoke_pending=0;
+  storage_optware_revoke_complete=0;
+  storage_optware_revoke_attempts=0;
+  storage_optware_revoke_retry_at=0;
+  storage_optware_started=0;
+  storage_optware_start_ack_pending=0;
+  init_schedule_alarm_earliest(1U);
+  return 0;
+ }
+ if (saved_errno<=0) saved_errno=write_status>0?write_status:EIO;
+ storage_optware_revoke_retry_at=uptime()+STORAGE_OPTWARE_REVOKE_RETRY_SECONDS;
+ logmessage("Storage","cannot restore pending removable Optware startup (status=%d)",saved_errno);
+ init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
+ return saved_errno;
+}
+
+static int storage_optware_revoke_start_worker(void)
+{
+ int result_pipe[2]={-1,-1}, control_pipe[2]={-1,-1};
+ int saved_errno, restore_errno, blocked=0, group_ready=0;
+ char start_token='R';
+ ssize_t count;
+ unsigned int interruptions=0;
+ pid_t child;
+ sigset_t mask,old_mask;
+ if(storage_optware_revoke_pid>0) return 0;
+ if(storage_optware_revoke_attempts>=STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS) return EIO;
+ storage_optware_revoke_attempts++;
+ if(pipe(result_pipe)!=0) goto failed;
+ if(pipe(control_pipe)!=0) goto failed;
+ if(storage_optware_configure_result_pipe(result_pipe[0],result_pipe[1])!=0 ||
+    storage_optware_configure_control_pipe(control_pipe[0],control_pipe[1])!=0) goto failed;
+ if(sigemptyset(&mask)!=0 || sigaddset(&mask,SIGCHLD)!=0 ||
+    sigprocmask(SIG_BLOCK,&mask,&old_mask)!=0) goto failed;
+ blocked=1;
+ child=fork();
+ if(child<0) goto failed;
+ if(child==0) {
+  int reset_status,command_status;
+  unsigned char child_result=1;
+  char release_token;
+  ssize_t bytes;
+  unsigned int child_interruptions=0;
+  close(result_pipe[0]);
+  close(control_pipe[1]);
+  reset_status=rc_child_signal_reset_status();
+  do { bytes=read(control_pipe[0],&release_token,sizeof(release_token)); }
+  while(bytes<0 && rc_io_retry_on_eintr(errno,&child_interruptions));
+  if(reset_status==0 && bytes==1 && release_token==start_token) {
+   command_status=system("/usr/bin/opt-revoke.sh");
+   child_result=(command_status!=-1 && WIFEXITED(command_status) && WEXITSTATUS(command_status)==0)?0:1;
+  }
+  do { count=write(result_pipe[1],&child_result,sizeof(child_result)); }
+  while(count<0 && rc_io_retry_on_eintr(errno,&child_interruptions));
+  close(result_pipe[1]);
+  (void)kill(1,SIGALRM);
+  for(;;) {
+   bytes=read(control_pipe[0],&release_token,sizeof(release_token));
+   if(bytes==0) break;
+   if(bytes<0 && errno==EINTR) continue;
+   if(bytes<0) break;
+  }
+  close(control_pipe[0]);
+  _exit(child_result?1:0);
+ }
+ /* Child waits for R; no init hook runs before the private PGID is installed. */
+ if(setpgid(child,child)!=0) { saved_errno=errno>0?errno:EIO; goto failed_child; }
+ group_ready=1;
+ close(result_pipe[1]); result_pipe[1]=-1;
+ close(control_pipe[0]); control_pipe[0]=-1;
+ do { count=write(control_pipe[1],&start_token,sizeof(start_token)); }
+ while(count<0 && rc_io_retry_on_eintr(errno,&interruptions));
+ if(count!=(ssize_t)sizeof(start_token)) { saved_errno=errno>0?errno:EIO; goto failed_child; }
+ storage_optware_revoke_pid=child;
+ storage_optware_revoke_result_fd=result_pipe[0];
+ storage_optware_revoke_control_fd=control_pipe[1];
+ storage_optware_revoke_group_ready=group_ready;
+ storage_optware_revoke_deadline=uptime()+STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS;
+ result_pipe[0]=-1;
+ control_pipe[1]=-1;
+ if(sigprocmask(SIG_SETMASK,&old_mask,NULL)!=0) {
+  saved_errno=errno>0?errno:EIO;
+  logmessage("Storage","cannot restore SIGCHLD mask after publishing Optware revoke worker (status=%d)",saved_errno);
+  init_schedule_alarm_earliest(1U);
+  return saved_errno;
+ }
+ blocked=0;
+ logmessage("Storage","started bounded removable Optware revoke worker pid=%d timeout=%u",(int)child,STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS);
+ init_schedule_alarm_earliest(1U);
+ return 0;
+failed_child:
+ if(group_ready) {
+  if(kill(-child,SIGKILL)!=0 && errno!=ESRCH)
+   logmessage("Storage","cannot kill failed Optware worker group %d (errno=%d)",(int)child,errno);
+ } else if(kill(child,SIGKILL)!=0 && errno!=ESRCH) {
+  logmessage("Storage","cannot kill failed Optware worker %d (errno=%d)",(int)child,errno);
+ }
+ if(control_pipe[1]>=0) { close(control_pipe[1]); control_pipe[1]=-1; }
+ if(result_pipe[0]>=0) { close(result_pipe[0]); result_pipe[0]=-1; }
+ goto failed_cleanup;
+failed:
+ saved_errno=errno>0?errno:EIO;
+failed_cleanup:
+ if(blocked && sigprocmask(SIG_SETMASK,&old_mask,NULL)!=0) {
+  restore_errno=errno>0?errno:EIO;
+  logmessage("Storage","cannot restore SIGCHLD mask after failed Optware worker launch (status=%d)",restore_errno);
+ }
+ if(result_pipe[0]>=0) close(result_pipe[0]);
+ if(result_pipe[1]>=0) close(result_pipe[1]);
+ if(control_pipe[0]>=0) close(control_pipe[0]);
+ if(control_pipe[1]>=0) close(control_pipe[1]);
+ logmessage("Storage","cannot launch removable Optware revoke worker (status=%d)",saved_errno);
+ return saved_errno;
+}
+
+static int storage_optware_revoke_finish(int result_status)
+{
+ sigset_t mask,old_mask;
+ pid_t child,waited;
+ int wait_status=0,status,close_status;
+ unsigned int interruptions=0;
+ child=storage_optware_revoke_pid;
+ if(child<=0) return result_status;
+ if(sigemptyset(&mask)!=0 || sigaddset(&mask,SIGCHLD)!=0 ||
+    sigprocmask(SIG_BLOCK,&mask,&old_mask)!=0) {
+  status=errno>0?errno:EIO;
+  init_schedule_alarm_earliest(1U);
+  return result_status?result_status:status;
+ }
+ do { waited=waitpid(child,&wait_status,WNOHANG); }
+ while(waited<0 && rc_io_retry_on_eintr(errno,&interruptions));
+ if(storage_optware_revoke_group_signal_allowed((long)waited,storage_optware_revoke_group_ready)) {
+  if(kill(-child,SIGKILL)!=0 && errno!=ESRCH) {
+   status=errno>0?errno:EIO;
+   if(!result_status) result_status=status;
+  }
+ } else {
+  status=waited<0?(errno>0?errno:EIO):ECHILD;
+  if(!result_status) result_status=status;
+  storage_optware_revoke_attempts=STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS;
+  logmessage("Storage","worker %d no longer pins its PGID; refusing group signal (wait=%ld status=%d)",(int)child,(long)waited,status);
+ }
+ close_status=storage_optware_revoke_close_fd(&storage_optware_revoke_control_fd);
+ if(!result_status && close_status) result_status=close_status;
+ close_status=storage_optware_revoke_close_fd(&storage_optware_revoke_result_fd);
+ if(!result_status && close_status) result_status=close_status;
+ storage_optware_revoke_pid=-1;
+ storage_optware_revoke_group_ready=0;
+ storage_optware_revoke_deadline=0;
+ if(sigprocmask(SIG_SETMASK,&old_mask,NULL)!=0) {
+  status=errno>0?errno:EIO;
+  if(!result_status) result_status=status;
+ }
+ if(result_status==0) {
+  storage_optware_started=0;
+  storage_optware_revoke_complete=1;
+  storage_optware_revoke_retry_at=0;
+  logmessage("Storage","removable Optware service hooks stopped after firewall authorization revocation");
+  return 0;
+ }
+ if(storage_optware_revoke_attempts<STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS) {
+  storage_optware_revoke_retry_at=uptime()+STORAGE_OPTWARE_REVOKE_RETRY_SECONDS;
+  logmessage("Storage","removable Optware revoke incomplete (status=%d); retry %u/%u scheduled",result_status,storage_optware_revoke_attempts,STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS);
+  init_schedule_alarm_earliest(STORAGE_OPTWARE_REVOKE_RETRY_SECONDS);
+ } else {
+  logmessage("Storage","removable Optware revoke incomplete (status=%d); retry budget exhausted, startup blocked",result_status);
+ }
+ return result_status;
+}
+
+int request_storage_optware_firewall_revoke(void)
+{
+ if(!storage_optware_revoke_pending) {
+  storage_optware_revoke_restart_pending=storage_optware_started ||
+    storage_optware_result_fd>=0 || storage_optware_start_ack_pending;
+  if(!storage_optware_revoke_restart_pending) return 0;
+  storage_optware_revoke_pending=1;
+  storage_optware_revoke_complete=0;
+  storage_optware_revoke_attempts=0;
+  storage_optware_revoke_retry_at=0;
+  logmessage("Storage","queuing deferred removable Optware stop after protected-listener authorization was revoked");
+ }
+ init_schedule_alarm_earliest(1U);
+ return 0;
+}
+
+static void storage_optware_revoke_retry(void)
+{
+ int auth_status,start_result,read_status;
+ unsigned char child_result;
+ ssize_t bytes;
+ unsigned int interruptions=0,delay;
+ long now;
+ if(!storage_optware_revoke_pending) return;
+ auth_status=services_protected_listener_start_status("removable-storage Optware services");
+ if(storage_optware_revoke_pid>0) {
+  do { bytes=read(storage_optware_revoke_result_fd,&child_result,sizeof(child_result)); }
+  while(bytes<0 && rc_io_retry_on_eintr(errno,&interruptions));
+  if(bytes==1) {
+   (void)storage_optware_revoke_finish(child_result==0?0:EIO);
+   if(auth_status==0) (void)storage_optware_revoke_publish_restart();
+   return;
+  }
+  if(bytes<0) {
+   read_status=errno>0?errno:EIO;
+   if(read_status!=EAGAIN && read_status!=EWOULDBLOCK && read_status!=EINTR) {
+    (void)storage_optware_revoke_finish(read_status);
+    if(auth_status==0) (void)storage_optware_revoke_publish_restart();
+    return;
+   }
+  } else if(bytes==0) {
+   (void)storage_optware_revoke_finish(EIO);
+   if(auth_status==0) (void)storage_optware_revoke_publish_restart();
+   return;
+  }
+  now=uptime();
+  if(storage_optware_revoke_timed_out(now,storage_optware_revoke_deadline)) {
+   logmessage("Storage","Optware stop hooks exceeded %u seconds; terminating private process group",STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS);
+   (void)storage_optware_revoke_finish(ETIMEDOUT);
+   if(auth_status==0) (void)storage_optware_revoke_publish_restart();
+   return;
+  }
+  init_schedule_alarm_earliest(1U);
+  return;
+ }
+ if(auth_status==0) { (void)storage_optware_revoke_publish_restart(); return; }
+ if(storage_optware_revoke_complete || !storage_optware_revoke_restart_pending) return;
+ /* Wait for an outstanding opt-start worker before entering the lifecycle lock. */
+ if(storage_optware_result_fd>=0) {
+  start_result=storage_optware_start_result_read();
+  if(start_result==STORAGE_OPTWARE_START_CHILD_RUNNING ||
+     start_result==STORAGE_OPTWARE_START_CHILD_UNKNOWN) {
+   init_schedule_alarm_earliest(1U);
+   return;
+  }
+  storage_optware_started=1;
+  if(start_result==STORAGE_OPTWARE_START_CHILD_SUCCESS)
+   storage_optware_start_ack_pending=1;
+ }
+ if(storage_optware_revoke_attempts>=STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS) return;
+ now=uptime();
+ if(storage_optware_revoke_retry_at>now) {
+  delay=(unsigned int)(storage_optware_revoke_retry_at-now);
+  init_schedule_alarm_earliest(delay);
+  return;
+ }
+ (void)storage_optware_revoke_start_worker();
+}
+
 
 static int create_mp_link_status(char *search_dir, char *link_path,
 				 int force_first_valid);
@@ -6992,8 +7281,12 @@ try_start_stor_apps(void)
 	}
 
 	child_result = storage_optware_start_result_read();
-	if (child_result == STORAGE_OPTWARE_START_CHILD_SUCCESS)
+	if (child_result == STORAGE_OPTWARE_START_CHILD_SUCCESS) {
 		storage_optware_start_ack_pending = 1;
+		storage_optware_started = 1;
+	} else if (child_result == STORAGE_OPTWARE_START_CHILD_FAILURE) {
+		storage_optware_started = 0;
+	}
 	if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING) {
 		file_unlock(storage_lock);
 		return 1;
@@ -7126,6 +7419,8 @@ on_deferred_hotplug_dev(void)
 	int storage_dispatch_status, storage_dispatch_error;
 	int storage_should_start = 0;
 #endif
+
+	storage_optware_revoke_retry();
 
 #if defined (USE_STORAGE)
 	/*

@@ -7,6 +7,11 @@ ROOT = Path(__file__).resolve().parents[1]
 RC_COMMON = ROOT / "trunk/user/rc/src/common_ex.c"
 RC_STORAGE = ROOT / "trunk/user/rc/src/services_stor.c"
 RC_SERVICES = ROOT / "trunk/user/rc/src/services.c"
+REVOKE_POLICY = ROOT / "trunk/user/rc/src/storage_optware_revoke_policy.h"
+REVOKE_TEST = ROOT / "trunk/user/rc/src/tests/storage_optware_revoke_policy.c"
+REVOKE_CALLER = ROOT / "trunk/user/optware/opt-revoke.sh"
+OPTWARE_MAKEFILE = ROOT / "trunk/user/optware/Makefile"
+RC_SERVICES = ROOT / "trunk/user/rc/src/services.c"
 RC_HEADER = ROOT / "trunk/user/rc/src/rc.h"
 OPTWARE_POLICY = ROOT / "trunk/user/rc/src/storage_optware_start_policy.h"
 OPTWARE_POLICY_TEST = ROOT / "trunk/user/rc/src/tests/storage_optware_start_policy.c"
@@ -999,3 +1004,58 @@ for path in (
     require(workflow.count('      - "' + path + '"') == 2,
             "both Process workflow events must watch " + path)
 
+
+# Removable Optware revocation runs stop hooks in a bounded private worker.
+rc_services = RC_SERVICES.read_text()
+revoke_policy = REVOKE_POLICY.read_text()
+revoke_test = REVOKE_TEST.read_text()
+revoke_caller = REVOKE_CALLER.read_text()
+optware_makefile = OPTWARE_MAKEFILE.read_text()
+revoke_request = c_function_body(rc_storage, "int request_storage_optware_firewall_revoke(void)")
+revoke_start = c_function_body(rc_storage, "static int storage_optware_revoke_start_worker(void)")
+revoke_finish = c_function_body(rc_storage, "static int storage_optware_revoke_finish(int result_status)")
+revoke_retry = c_function_body(rc_storage, "static void storage_optware_revoke_retry(void)")
+revoke_callback = c_function_body(rc_services, "services_stop_protected_listeners_on_revoke(int allow_listeners)")
+require("storage_optware_revoke_pending=1;" in "".join(revoke_request.split()) and
+        "init_schedule_alarm_earliest(1U);" in "".join(revoke_request.split()) and
+        "system(" not in revoke_request and "optware_lifecycle_stop_services" not in revoke_request,
+        "firewall callback must only queue removable Optware revocation")
+require("request_storage_optware_firewall_revoke," in revoke_callback,
+        "protected-listener revoke must queue removable Optware teardown")
+require(revoke_start.index("fork()") < revoke_start.index("setpgid(child,child)") < revoke_start.index("write(control_pipe[1]") and
+        'system("/usr/bin/opt-revoke.sh")' in revoke_start,
+        "stop hooks must run only after the private process group is installed")
+require("rc_child_signal_reset_status()" in revoke_start and
+        "storage_optware_configure_result_pipe(" in revoke_start and
+        "storage_optware_configure_control_pipe(" in revoke_start,
+        "revoke worker must reset signals and protect result/control descriptors")
+require("waitpid(child,&wait_status,WNOHANG)" in "".join(revoke_finish.split()) and
+        "storage_optware_revoke_group_signal_allowed(" in revoke_finish and
+        "kill(-child,SIGKILL)" in "".join(revoke_finish.split()) and
+        revoke_finish.index("waitpid(") < revoke_finish.index("kill(-child,SIGKILL)"),
+        "group signal must follow a live direct-child ownership check")
+require("storage_optware_start_result_read()" in revoke_retry and
+        "storage_optware_revoke_timed_out(" in revoke_retry and
+        "services_protected_listener_start_status(" in revoke_retry,
+        "runtime revoke must serialize startup, enforce a deadline and recheck authorization")
+require('nvram_set_int_temp("usb_opt_start",1)' in "".join(c_function_body(rc_storage, "static int storage_optware_revoke_publish_restart(void)").split()),
+        "reauthorization must restore the pending removable Optware start marker")
+require("optware_lifecycle_lock_try_acquire" in revoke_caller and
+        "optware_lifecycle_stop_services /opt/etc/init.d" in revoke_caller and
+        "/proc/mounts" in revoke_caller,
+        "revoke script must hold the shared lifecycle lock and use reverse-order stop hooks")
+for forbidden in ("umount ","ubidetach","swapoff","optware_lifecycle_umount_opt"):
+    require(forbidden not in revoke_caller,
+            "firewall revocation must not unmount/remount/detach removable storage")
+require("$(ROMFSINST) -p +x /usr/bin/opt-revoke.sh" in optware_makefile,
+        "firmware must install the removable Optware revoke worker")
+for marker in ("test_revoke_start_gate","test_deadline_and_process_group_ownership","test_retry_and_resume_gates"):
+    require(marker in revoke_test,"revoke policy regression missing "+marker)
+for marker in ("STORAGE_OPTWARE_REVOKE_TIMEOUT_SECONDS 30U","STORAGE_OPTWARE_REVOKE_MAX_ATTEMPTS 3U","storage_optware_revoke_group_signal_allowed"):
+    require(marker in revoke_policy,"revoke policy is missing "+marker)
+for path in ("trunk/user/optware/opt-revoke.sh","trunk/user/rc/src/storage_optware_revoke_policy.h","trunk/user/rc/src/tests/storage_optware_revoke_policy.c"):
+    require(workflow.count('      - "'+path+'"')==2,"both Process workflow events must watch "+path)
+require("sh -n trunk/user/optware/opt-revoke.sh" in workflow and
+        "storage_optware_revoke_policy.c" in workflow,
+        "Process workflow must syntax-check and compile/run the revoke policy test")
+print("Removable Optware runtime-revocation contracts: PASS")
