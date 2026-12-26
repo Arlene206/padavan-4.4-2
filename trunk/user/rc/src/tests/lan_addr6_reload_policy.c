@@ -161,6 +161,25 @@ test_prefix_size_backend_error_is_not_a_legacy_default(void)
 	assert(prefix_size == 60);
 }
 
+/* A failed static/dynamic selector must not fall back to 600 seconds. */
+static void
+test_lan_addr6_lifetime_requires_verified_static_mode(void)
+{
+	int lifetime = 777;
+
+	assert(rc_lan_addr6_lifetime_status(EIO, 0, &lifetime) == EIO);
+	assert(lifetime == 777);
+	assert(rc_lan_addr6_lifetime_status(0, 0, &lifetime) == 0);
+	assert(lifetime == 600);
+	assert(rc_lan_addr6_lifetime_status(0, 1, &lifetime) == 0);
+	assert(lifetime == 1800);
+	assert(rc_lan_addr6_lifetime_status(0, -1, &lifetime) == EINVAL);
+	assert(lifetime == 1800);
+	assert(rc_lan_addr6_lifetime_status(0, 2, &lifetime) == EINVAL);
+	assert(lifetime == 1800);
+	assert(rc_lan_addr6_lifetime_status(0, 0, NULL) == EINVAL);
+}
+
 
 static void
 test_radv_read_failure_is_not_enabled_by_default(void)
@@ -492,6 +511,7 @@ main(void)
 	test_legacy_integer_backend_failure_is_not_zero_default();
 	test_prefix_size_preserves_atoi_legacy_defaults();
 	test_prefix_size_backend_error_is_not_a_legacy_default();
+	test_lan_addr6_lifetime_requires_verified_static_mode();
 	test_ipv6_prefix_format_is_bounded_and_non_overlapping();
 	test_nvram_read_failure_preserves_live_address_without_clear_or_add();
 	test_empty_successful_snapshot_still_clears_stale_address();

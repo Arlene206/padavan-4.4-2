@@ -797,6 +797,7 @@ jobs:
           bridge_init_policy = (rc / "bridge_init_policy.h").read_text()
           bridge_init_test = (rc / "tests/bridge_init_policy.c").read_text()
           net_lan6 = (rc / "net_lan6.c").read_text()
+          services_ex = (rc / "services_ex.c").read_text()
           lan6_reload_policy = (rc / "lan_addr6_reload_policy.h").read_text()
           lan6_reload_test = (rc / "tests/lan_addr6_reload_policy.c").read_text()
           wan = (rc / "net_wan.c").read_text()
@@ -2230,5 +2231,26 @@ jobs:
           assert "if (script_exists)" in internet_state_hook
           assert "check_if_file_exist(script_inet)" not in internet_state_hook
           assert "test_unexpected_stat_failures_are_propagated" in file_presence_test
+
+          # RA-only preferred lifetime must use the checked static/dynamic
+          # snapshot before DNSMasq staging; the legacy -1/0 wrapper is unsafe.
+          dnsmasq_start = body(services_ex, "start_dns_dhcpd_locked(int is_ap_mode)")
+          dhcp6_preflight_start = dnsmasq_start.index(
+              "/* Check RA/DHCPv6 state and snapshot every DHCPv6 option before staging. */")
+          dhcp6_preflight_end = dnsmasq_start.index(
+              "/* Snapshot every LAN/IPv4-DHCP string before generated files are touched. */",
+              dhcp6_preflight_start)
+          dhcp6_preflight = dnsmasq_start[dhcp6_preflight_start:dhcp6_preflight_end]
+          assert "get_lan_dhcp6s_irt_status(&dhcp6_irt)" in dhcp6_preflight
+          assert "dhcp6_mode > 0" not in dhcp6_preflight
+          assert dhcp6_preflight.index("get_lan_dhcp6s_mode_status") < dhcp6_preflight.index(
+              "get_lan_dhcp6s_irt_status") < dhcp6_preflight.index(
+                  "dnsmasq_dhcp6_nvram_snapshot_read")
+          ra_only = dnsmasq_start.split("if (dhcp6_mode == 0)", 1)[1].split("} else {", 1)[0]
+          assert "int i_pref_lifetime = dhcp6_irt;" in ra_only
+          assert "is_lan_addr6_static()" not in dnsmasq_start
+          assert "rc_lan_addr6_lifetime_status(status, is_static, irt)" in net_lan6
+          assert "test_lan_addr6_lifetime_requires_verified_static_mode" in lan6_reload_test
           print("WAN route result propagation, LAN rollback and cleanup ordering contracts: PASS")
+
           PY

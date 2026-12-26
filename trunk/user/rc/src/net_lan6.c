@@ -389,10 +389,8 @@ int get_lan_dhcp6s_irt_status(int *irt)
 		return EHOSTDOWN;
 
 	is_static = lan_addr6_static_for_type(ipv6_type);
-	if (is_static < 0)
-		return errno > 0 ? errno : EIO;
-	*irt = is_static ? 1800 : 600;
-	return 0;
+	status = is_static < 0 ? (errno > 0 ? errno : EIO) : 0;
+	return rc_lan_addr6_lifetime_status(status, is_static, irt);
 }
 
 int get_lan_dhcp6s_irt(void)

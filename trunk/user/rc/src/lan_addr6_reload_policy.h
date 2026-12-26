@@ -102,6 +102,25 @@ rc_lan_addr6_legacy_prefix_size(int read_status, const char *text,
 	return 0;
 }
 
+/*
+ * LAN DHCPv6 information-refresh and RA-only preferred lifetimes share the
+ * static/dynamic policy. An unreadable selector must not silently publish a
+ * different DNSMasq configuration using the shorter fallback lifetime.
+ */
+static inline int
+rc_lan_addr6_lifetime_status(int static_status, int is_static, int *lifetime)
+{
+	if (!lifetime)
+		return EINVAL;
+	if (static_status != 0)
+		return static_status;
+	if (is_static != 0 && is_static != 1)
+		return EINVAL;
+
+	*lifetime = is_static ? 1800 : 600;
+	return 0;
+}
+
 typedef int (*rc_lan_addr6_clear_fn)(void);
 
 /* NVRAM setters report failure through errno; never hide a failed publish. */

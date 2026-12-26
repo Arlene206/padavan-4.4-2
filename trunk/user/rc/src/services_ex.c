@@ -1209,7 +1209,12 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 		}
 		if (radv_enabled) {
 			dhcp6_status = get_lan_dhcp6s_mode_status(&dhcp6_mode);
-			if (dhcp6_status == 0 && dhcp6_mode > 0)
+			/*
+			 * RA-only mode also derives its preferred lifetime from the
+			 * static/dynamic LAN address selector. Verify that selector before
+			 * staging any files instead of turning a read error into 600.
+			 */
+			if (dhcp6_status == 0)
 				dhcp6_status = get_lan_dhcp6s_irt_status(&dhcp6_irt);
 			if (dhcp6_status == 0)
 				dhcp6_status = dnsmasq_dhcp6_nvram_snapshot_read(
@@ -1489,10 +1494,7 @@ prepare_dns_dhcpd(int is_ap_mode, int *service_enabled)
 		is_dhcp_used |= DNSMASQ_DHCP_FEATURE_RA;
 		
 		if (dhcp6_mode == 0) {
-			int i_pref_lifetime = 600;
-			
-			if (is_lan_addr6_static() == 1)
-				i_pref_lifetime = 1800;
+			int i_pref_lifetime = dhcp6_irt;
 			
 			/* Router Advertisement only, disable Stateful, disable SLAAC */
 			fprintf(fp, "dhcp-range=set:%s,::,constructor:%s%s,%d,%d\n",
