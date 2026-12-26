@@ -1,3 +1,11 @@
+## 2026-12-26 — Require exact ownership for the deferred WAN callback marker
+
+- Found a deferred reconnect state-confusion defect in `deferred_wan_connect()`: `SCRIPT_UDHCPC_WAN` is the fixed `/tmp/udhcpc.script` callback symlink created by `create_cb_links()` with exact target `/sbin/rc`. The consumer used only generic file existence and returned success when any filesystem object occupied that path. A regular file or foreign symlink in sticky `/tmp` could therefore masquerade as the active callback namespace and suppress deferred WAN startup indefinitely while leaving the deadline pending.
+- Replaced the existence check with the existing `ppp_callback_link_state_with()` ownership/target validation and a tri-state normalizer: missing permits reconnect; only the exact owned callback is considered already published; unsafe object/lookup errors are returned so the request is not consumed. Added GNU89 regression cases for missing path, planted regular file, exact symlink, wrong target, unknown state and invalid output; extended the WAN teardown source contract.
+- Parent `main` SHA: `4d5170eb7f6701414df6deb1463b5feb8e330653`. The preceding iNIC bridge slice's exact-head LAN bridge regression #51959169012 passed. Its other WAN DHCP callback, switch CLI, NVRAM and XY-C1 checks were still pending at the time of this handoff update. The new callback-marker slice requires its own exact-SHA Actions. No local firmware or router test is claimed.
+
+---
+
 ## 2026-12-26 — Propagate required iNIC switch-isolation reset failures
 
 - Found a runtime VLAN status-loss defect in `switch_config_vlan(0)`: checked interface/radio state marks the iNIC isolation reset as required, but a failing `phy_isolate_inic(0)` was logged as “optional” and then converted to a successful return. This could let `restart_switch_config_vlan()` continue through WAN PVID/forwarding restoration despite the required iNIC switch operation failing.

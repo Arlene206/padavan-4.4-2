@@ -401,15 +401,23 @@ jobs:
           deferred = function_body(source, "deferred_wan_connect(void)")
           deferred_compact = "".join(deferred.split())
           script_inspect = deferred_compact.index(
-              "check_if_file_exist_status(SCRIPT_UDHCPC_WAN,&script_exists)")
-          script_error = deferred_compact.index("if(script_status!=0)", script_inspect)
+              'ppp_callback_link_state_with("/sbin/rc",SCRIPT_UDHCPC_WAN,&ppp_callback_link_system_ops)')
+          script_errno = deferred_compact.index("script_link_errno=errno;", script_inspect)
+          script_decision = deferred_compact.index(
+              "script_status=wan_deferred_reconnect_callback_ready(script_link_state,script_link_errno,&script_exists);",
+              script_errno,
+          )
+          script_error = deferred_compact.index("if(script_status!=0)", script_decision)
           script_return = deferred_compact.index("returnscript_status;", script_error)
           script_present = deferred_compact.index("if(script_exists)", script_return)
           deferred_clear = deferred_compact.index(
               "clear_deferred_wan_reconnect_status()", script_present)
-          assert script_inspect < script_error < script_return < script_present < deferred_clear
-          assert "cannot inspect WAN DHCP callback script" in deferred
-          assert "check_if_file_exist(SCRIPT_UDHCPC_WAN)" not in deferred
+          assert (script_inspect < script_errno < script_decision < script_error <
+                  script_return < script_present < deferred_clear)
+          assert "cannot verify managed WAN DHCP callback link" in deferred
+          assert "check_if_file_exist_status(SCRIPT_UDHCPC_WAN" not in deferred
+          assert "wan_deferred_reconnect_callback_ready" in deferred_policy
+          assert "test_deferred_callback_marker_requires_exact_owned_link" in deferred_test
           modem_select = deferred_compact.index("status=select_usb_modem_to_wan();")
           select_gate = deferred_compact.index("if(status!=0){", modem_select)
           select_return = deferred_compact.index("returnstatus;", select_gate)

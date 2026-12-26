@@ -89,4 +89,30 @@ wan_deferred_reconnect_mode_action(int mode_status, int is_ap_mode,
 	return 0;
 }
 
+/*
+ * Only the exact effective-uid-owned /sbin/rc callback symlink proves that
+ * start_wan has published its callback namespace. An arbitrary object at the
+ * predictable /tmp pathname is a conflict, not evidence that WAN is active.
+ *
+ * ppp_callback_link_state_with() returns 1 for the exact link, 0 when absent,
+ * and -1 for an unsafe object or filesystem error.
+ */
+static inline int
+wan_deferred_reconnect_callback_ready(int link_state, int link_errno,
+                                      int *callback_ready)
+{
+	if (!callback_ready)
+		return EINVAL;
+	*callback_ready = 0;
+	if (link_state == 0)
+		return 0;
+	if (link_state == 1) {
+		*callback_ready = 1;
+		return 0;
+	}
+	if (link_state == -1)
+		return link_errno > 0 ? link_errno : EIO;
+	return EIO;
+}
+
 #endif

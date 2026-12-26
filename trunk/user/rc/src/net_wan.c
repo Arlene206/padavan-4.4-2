@@ -7048,6 +7048,7 @@ int
 deferred_wan_connect(void)
 {
 	int status, detect_link_status, script_status, script_exists = 0;
+	int script_link_state, script_link_errno;
 	int deferred_deadline = 0, deferred_due = 0;
 	int ap_mode_status, is_ap_mode = 0;
 	int start_allowed = 0, cancel_pending = 0;
@@ -7101,14 +7102,21 @@ deferred_wan_connect(void)
 	if (!start_allowed)
 		return EINVAL;
 
-	script_status = check_if_file_exist_status(
-		SCRIPT_UDHCPC_WAN, &script_exists);
-	if (script_status < 0)
-		script_status = errno > 0 ? errno : EIO;
+	/*
+	 * This pathname is a root-owned callback symlink, not a generic
+	 * existence marker. A regular file or foreign symlink in sticky /tmp
+	 * must not suppress a queued WAN reconnect as if WAN were already up.
+	 */
+	errno = 0;
+	script_link_state = ppp_callback_link_state_with(
+		"/sbin/rc", SCRIPT_UDHCPC_WAN, &ppp_callback_link_system_ops);
+	script_link_errno = errno;
+	script_status = wan_deferred_reconnect_callback_ready(
+		script_link_state, script_link_errno, &script_exists);
 	if (script_status != 0) {
 		errno = script_status;
 		logmessage(LOGNAME,
-			   "cannot inspect WAN DHCP callback script %s; refusing deferred reconnect (status=%d)",
+			   "cannot verify managed WAN DHCP callback link %s; refusing deferred reconnect (status=%d)",
 			   SCRIPT_UDHCPC_WAN, script_status);
 		return script_status;
 	}

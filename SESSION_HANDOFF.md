@@ -12,19 +12,25 @@ Continue as the same autonomous maintainer on live `main`. Recover repository st
 
 ## Active task
 
-The current source change addresses a runtime LAN/switch VLAN status-loss bug in `trunk/user/rc/src/net_lan.c`:
+The prior source fix at parent `4d5170eb7f6701414df6deb1463b5feb8e330653` addresses a runtime LAN/switch VLAN status-loss bug in `trunk/user/rc/src/net_lan.c`:
 - `rc_bridge_init_inic_isolation_reset_required()` requires reset when the iNIC main interface is up and checked `mlme_radio_rt` is enabled.
-- The caller previously logged `phy_isolate_inic(0)` failure as optional and returned success. This dropped real backend errors, including the MTK backend's explicit positive `EOPNOTSUPP` for unsupported iNIC isolation.
-- The fix preserves positive backend errno, maps negative errno-style failures to `EIO`, and returns the required reset failure. `restart_switch_config_vlan()` then retains first-error reporting and does not restore WAN forwarding after that failure.
-- Tests cover required/not-required reset status, `EOPNOTSUPP`, `EIO`, negative status and invalid policy input. `scripts/check_bridge_init_waits.py` binds these assertions to the production call ordering.
-- Modified paths in this logical slice: `trunk/user/rc/src/net_lan.c`, `trunk/user/rc/src/bridge_init_policy.h`, `trunk/user/rc/src/tests/bridge_init_policy.c`, `scripts/check_bridge_init_waits.py`, plus this handoff and `dev_log.md`.
+- The caller previously logged `phy_isolate_inic(0)` failure as optional and returned success, dropping positive backend errno such as MTK `EOPNOTSUPP`.
+- The fix preserves positive backend errno, normalizes negative errno-style failures to `EIO`, and returns a required reset failure so `restart_switch_config_vlan()` does not restore WAN forwarding after it.
+- The dedicated bridge policy test and `scripts/check_bridge_init_waits.py` verify the decision and production call order.
+
+The current source/test slice hardens deferred WAN reconnect idempotency:
+- `SCRIPT_UDHCPC_WAN` is `/tmp/udhcpc.script`, a managed callback symlink published by `create_cb_links()` with exact target `/sbin/rc` and effective-UID ownership.
+- `deferred_wan_connect()` previously used generic file existence as proof that WAN callbacks were active. A regular file or foreign symlink planted at this predictable pathname in sticky `/tmp` was therefore treated as an already-published callback and silently suppressed deferred WAN startup. The reconnect deadline remained pending, so repeated watchdog events could continue returning success without reconnecting.
+- The new code uses `ppp_callback_link_state_with()` plus `wan_deferred_reconnect_callback_ready()`: missing link allows startup; only the exact owned `/sbin/rc` symlink suppresses a duplicate; regular-file/foreign-link collisions and lookup errors return an error without consuming the deadline.
+- The GNU89 regression covers absent path, planted regular file, exact callback symlink, wrong symlink target, unknown state and invalid output. The `wan-teardown-stability` workflow compiles it with ASan/UBSan and checks production ordering.
 
 Previously completed work that must not be re-audited without new evidence:
 - Optware mount/start/stop/revoke path validation and hook target confinement: exact-8b1bd8 Process fail-closed and Storage Hotplug checks passed.
-- Optware service hooks canonicalize symlinks under mounted `/opt`, allow intentional in-tree package symlinks, and reject outside-root targets.
-- Storage Optware revoke waits for both direct worker reap and process-group disappearance before permitting restart.
+- Optware service hooks canonicalize symlinks under mounted `/opt`, allow in-tree package links and reject outside-root targets.
+- Storage Optware revoke waits for direct worker reap and process-group disappearance before restart.
 - WireGuard connmark cleanup is scoped to tunnel-owned connmark rules.
 - Earlier PID-file/procfs inventory work has been covered by its corresponding tests.
+
 
 ## Verification boundary
 
@@ -37,10 +43,10 @@ Previously completed work that must not be re-audited without new evidence:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, verify that it points to the new implementation commit, and inspect exact-SHA `LAN bridge and wireless settle wait regression` Actions. If compilation, the bridge policy test, or the source checker fails, diagnose the first causal log and repair that specific regression.
-2. Check the exact commit's other triggered workflows; distinguish SUCCESS, FAILURE and PENDING, and continue independent work while a run is pending.
-3. Poll XY-C1 only as evidence for its recorded product-source SHA. Do not claim the new iNIC source change has L3 until a build, TRX verification and artifact upload cover that same source SHA.
-4. Continue the next caller-backed P1 network/wireless/router-state or RC/PID 1 startup-result defect from `REFACTOR_ROADMAP.md`. Do not repeat completed Optware, PID-file/procfs or WireGuard connmark audits.
+1. Fetch live `main` and inspect the exact-head WAN interface teardown and WAN DHCP callback Actions for this callback-marker fix. Confirm the GNU89 ASan/UBSan test proves regular-file and foreign-symlink collisions cannot be mistaken for the managed `/sbin/rc` callback link. Diagnose only genuine failures from the first causal log.
+2. Finish polling the parent `4d5170eb7f6701414df6deb1463b5feb8e330653` Actions that were still pending: switch CLI #51959168773, XY-C1 Firmware #51959168767, WAN DHCP callback #51959168868, NVRAM transaction boundary #51959168702, HTTPD #51959168688 and Process inventory/lifecycle #51959168829/#51959168730. Record exact conclusions; L3 requires Build, TRX verification and artifact upload for the same product-source SHA. No physical-router L4 is claimed.
+3. Continue the next caller-backed P1 network/wireless/router-state or RC/PID 1 startup-result defect from `REFACTOR_ROADMAP.md`. Do not repeat completed Optware hook confinement, PID-file/procfs, WireGuard connmark or iNIC isolation status audits.
+
 
 ## Mandatory handoff checkpoint
 

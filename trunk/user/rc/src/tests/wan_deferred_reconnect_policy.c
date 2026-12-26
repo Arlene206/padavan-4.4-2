@@ -1,7 +1,13 @@
+#define _GNU_SOURCE
 #include <assert.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include "ppp_callback_link_policy.h"
 #include "wan_deferred_reconnect_policy.h"
 
 struct fake_publisher {
@@ -146,6 +152,74 @@ test_deferred_reconnect_requires_verified_router_mode(void)
 }
 
 
+static void
+test_deferred_callback_marker_requires_exact_owned_link(void)
+{
+	char directory[] = "/tmp/wan-deferred-callback.XXXXXX";
+	char path[PATH_MAX];
+	int link_state, link_errno, callback_ready = 9;
+	int fd;
+
+	assert(mkdtemp(directory) != NULL);
+	assert(snprintf(path, sizeof(path), "%s/udhcpc.script", directory) > 0);
+
+	/* A missing callback link permits deferred startup. */
+	errno = 0;
+	link_state = ppp_callback_link_state_with(
+		"/sbin/rc", path, &ppp_callback_link_system_ops);
+	link_errno = errno;
+	assert(wan_deferred_reconnect_callback_ready(
+		link_state, link_errno, &callback_ready) == 0);
+	assert(callback_ready == 0);
+
+	/* An attacker-planted regular file is a collision, never an active marker. */
+	fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	assert(fd >= 0 && close(fd) == 0);
+	errno = 0;
+	link_state = ppp_callback_link_state_with(
+		"/sbin/rc", path, &ppp_callback_link_system_ops);
+	link_errno = errno;
+	assert(link_state == -1 && link_errno == EEXIST);
+	assert(wan_deferred_reconnect_callback_ready(
+		link_state, link_errno, &callback_ready) == EEXIST);
+	assert(callback_ready == 0);
+	assert(unlink(path) == 0);
+
+	/* Only the exact root-owned RC callback symlink suppresses a duplicate. */
+	assert(symlink("/sbin/rc", path) == 0);
+	errno = 0;
+	link_state = ppp_callback_link_state_with(
+		"/sbin/rc", path, &ppp_callback_link_system_ops);
+	link_errno = errno;
+	assert(wan_deferred_reconnect_callback_ready(
+		link_state, link_errno, &callback_ready) == 0);
+	assert(callback_ready == 1);
+	assert(unlink(path) == 0);
+
+	/* A foreign target also leaves the retryable request unconsumed. */
+	assert(symlink("/tmp/not-rc", path) == 0);
+	errno = 0;
+	link_state = ppp_callback_link_state_with(
+		"/sbin/rc", path, &ppp_callback_link_system_ops);
+	link_errno = errno;
+	assert(link_state == -1 && link_errno == EEXIST);
+	assert(wan_deferred_reconnect_callback_ready(
+		link_state, link_errno, &callback_ready) == EEXIST);
+	assert(callback_ready == 0);
+	assert(unlink(path) == 0);
+	assert(rmdir(directory) == 0);
+
+	callback_ready = 9;
+	assert(wan_deferred_reconnect_callback_ready(-1, 0,
+		&callback_ready) == EIO);
+	assert(callback_ready == 0);
+	assert(wan_deferred_reconnect_callback_ready(2, EIO,
+		&callback_ready) == EIO);
+	assert(callback_ready == 0);
+	assert(wan_deferred_reconnect_callback_ready(0, 0, NULL) == EINVAL);
+}
+
+
 int
 main(void)
 {
@@ -153,6 +227,7 @@ main(void)
 	test_clear_preserves_nvram_failure();
 	test_deadline_due_only_for_published_expired_requests();
 	test_deferred_reconnect_requires_verified_router_mode();
+	test_deferred_callback_marker_requires_exact_owned_link();
 	test_schedule_publishes_valid_deadline();
 	test_schedule_propagates_nvram_failure();
 	test_schedule_rejects_invalid_and_overflowing_deadlines();
