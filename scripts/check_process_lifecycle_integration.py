@@ -3349,7 +3349,8 @@ assert 'optional_daemon_presence("lld2d",&scan_error)' not in compact_lltd_start
 assert "already_running = (start_status > 0);" in lltd_start_impl
 assert "if (start_status > 0)" not in lltd_start_impl
 assert "if (already_running)" in lltd_start_impl
-assert "cannot verify LLTD readiness (status=%d)" in lltd_start_impl
+assert 'cannot verify LLTD readiness (errno=%d)' in lltd_start_impl
+assert "start_errno);" in lltd_start_impl[lltd_start_impl.index("cannot verify LLTD readiness"): ]
 assert "existing LLTD daemon did not publish a valid PID identity" in lltd_start_impl
 assert "process_presence_start_postcondition(start_status, process_state)" in lltd_start_impl
 assert "process_presence_start_retryable_unknown(process_state,start_errno)" in compact_lltd_start_impl
@@ -3471,7 +3472,8 @@ assert rstats_start_impl.index("if (!already_running)") < rstats_start_impl.inde
 assert "if (already_running)" in rstats_start_impl
 assert "process_presence_start_postcondition(start_status, process_state)" in rstats_start_impl
 assert "process_presence_start_retryable_unknown(process_state,start_errno)" in compact_rstats_start_impl
-assert "cannot verify rstats readiness" in rstats_start_impl
+assert 'cannot verify rstats readiness (errno=%d)' in rstats_start_impl
+assert "start_errno);" in rstats_start_impl[ rstats_start_impl.index("cannot verify rstats readiness"): ]
 rstats_launch_call = 'start_status = eval("/sbin/rstats");'
 rstats_launch_at = rstats_start_impl.index(rstats_launch_call)
 rstats_errno_at = rstats_start_impl.index("start_errno = errno > 0 ? errno :", rstats_launch_at)

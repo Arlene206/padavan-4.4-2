@@ -1,3 +1,8 @@
+## 2026-12-26 — Label readiness errno accurately for rstats and LLTD
+
+- The rstats and LLTD readiness-probe failure messages passed the saved errno value but labeled it `status=%d`. This could mislead diagnosis because the wait status and the positive errno are distinct.
+- Renamed those two placeholders to `errno=%d`; the numeric arguments and failure/rollback behavior are unchanged. Tightened the Process lifecycle checker to verify the updated label and saved errno argument.
+- Exact-SHA Process lifecycle validation is pending. No local firmware build or router runtime is claimed.
 ## 2026-12-26 — Preserve detect_link and detect_internet boot failure diagnostics
 
 - Both detached-monitor start functions restore their original launch/readiness errno after rollback. `init_router()` then logged only the integer return status, discarding the errno that the callees deliberately preserved and making exec/readiness failures less diagnosable.

@@ -3816,7 +3816,7 @@ start_rstats_enabled_unlocked(void)
 			if (!process_presence_start_retryable_unknown(process_state,
 								      start_errno)) {
 				errno = start_errno;
-				logmessage(LOGNAME, "cannot verify rstats readiness (status=%d)",
+				logmessage(LOGNAME, "cannot verify rstats readiness (errno=%d)",
 					   start_errno);
 				if (already_running)
 					return start_errno;
@@ -4055,7 +4055,7 @@ start_lltd_enabled_unlocked(void)
 			if (!process_presence_start_retryable_unknown(process_state,
 								      start_errno)) {
 				errno = start_errno;
-				logmessage(LOGNAME, "cannot verify LLTD readiness (status=%d)",
+				logmessage(LOGNAME, "cannot verify LLTD readiness (errno=%d)",
 					   start_errno);
 				if (already_running)
 					return start_errno;
