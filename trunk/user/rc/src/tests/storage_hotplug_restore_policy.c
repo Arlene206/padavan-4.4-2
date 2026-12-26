@@ -35,9 +35,34 @@ test_unpartitioned_disk_uses_whole_device_node(void)
 	};
 
 	assert(storage_hotplug_restore_disk_devices(
-		"sda", NULL, 0, restore_device, &fixture) == 0);
+		"sda", NULL, 0, 1, restore_device, &fixture) == 0);
 	assert(fixture.calls == 1);
 	assert(errno == 0);
+}
+
+static void
+test_previously_inactive_disk_is_not_mounted_on_abort(void)
+{
+	struct restore_fixture fixture = {
+		{ NULL, NULL, NULL, NULL }, { 0, 0, 0, 0 },
+		{ 0, 0, 0, 0 }, 0
+	};
+
+	assert(storage_hotplug_restore_disk_devices(
+		"sda", NULL, 0, 0, restore_device, &fixture) == 0);
+	assert(fixture.calls == 0);
+	assert(errno == 0);
+}
+
+static void
+test_partition_activity_requires_mount_or_swap_snapshot(void)
+{
+	assert(storage_hotplug_partition_was_active("/media/USB", 0) == 1);
+	assert(storage_hotplug_partition_was_active(NULL, 1) == 1);
+	assert(storage_hotplug_partition_was_active("", 0) == 0);
+	assert(storage_hotplug_partition_was_active(NULL, 0) == 0);
+	assert(storage_hotplug_partition_was_active("", -1) == -1);
+	assert(errno == EINVAL);
 }
 
 static void
@@ -50,7 +75,7 @@ test_partitioned_disk_restores_each_partition_only(void)
 	};
 
 	assert(storage_hotplug_restore_disk_devices(
-		"sda", partitions, 2, restore_device, &fixture) == 0);
+		"sda", partitions, 2, 0, restore_device, &fixture) == 0);
 	assert(fixture.calls == 2);
 	assert(errno == 0);
 }
@@ -65,7 +90,7 @@ test_all_partitions_are_attempted_and_first_error_is_preserved(void)
 	};
 
 	assert(storage_hotplug_restore_disk_devices(
-		"sda", partitions, 3, restore_device, &fixture) == -1);
+		"sda", partitions, 3, 0, restore_device, &fixture) == -1);
 	assert(fixture.calls == 3);
 	assert(errno == EBUSY);
 }
@@ -80,7 +105,7 @@ test_invalid_partition_is_rejected_without_skipping_later_devices(void)
 	};
 
 	assert(storage_hotplug_restore_disk_devices(
-		"sda", partitions, 2, restore_device, &fixture) == -1);
+		"sda", partitions, 2, 0, restore_device, &fixture) == -1);
 	assert(fixture.calls == 1);
 	assert(errno == EINVAL);
 }
@@ -95,13 +120,13 @@ test_invalid_arguments_fail_closed(void)
 
 	errno = 0;
 	assert(storage_hotplug_restore_disk_devices(
-		NULL, NULL, 0, restore_device, &fixture) == -1);
+		NULL, NULL, 0, 0, restore_device, &fixture) == -1);
 	assert(errno == EINVAL);
 	assert(storage_hotplug_restore_disk_devices(
-		"sda", NULL, 1, restore_device, &fixture) == -1);
+		"sda", NULL, 1, 0, restore_device, &fixture) == -1);
 	assert(errno == EINVAL);
 	assert(storage_hotplug_restore_disk_devices(
-		"sda", NULL, 0, NULL, &fixture) == -1);
+		"sda", NULL, 0, 0, NULL, &fixture) == -1);
 	assert(errno == EINVAL);
 	assert(fixture.calls == 0);
 }
@@ -110,6 +135,8 @@ int
 main(void)
 {
 	test_unpartitioned_disk_uses_whole_device_node();
+	test_previously_inactive_disk_is_not_mounted_on_abort();
+	test_partition_activity_requires_mount_or_swap_snapshot();
 	test_partitioned_disk_restores_each_partition_only();
 	test_all_partitions_are_attempted_and_first_error_is_preserved();
 	test_invalid_partition_is_rejected_without_skipping_later_devices();

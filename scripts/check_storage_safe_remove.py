@@ -3883,13 +3883,16 @@ storage_restore_policy = read("trunk/user/rc/src/storage_hotplug_restore_policy.
 storage_restore_test = read("trunk/user/rc/src/tests/storage_hotplug_restore_policy.c")
 restore_one_device = body(hotplug_stor, "storage_hotplug_restore_one_device(")
 restore_inventory_disk = body(hotplug_stor, "storage_hotplug_restore_inventory_disk(")
-restore_inventory = body(hotplug_stor, "restore_storage_devices_after_firmware_update_abort(void)")
-restore_wrapper = body(rc, "firmware_update_restore_storage_devices(void)")
+restore_inventory = body(hotplug_stor, "restore_storage_devices_after_firmware_update_abort(")
+restore_wrapper = body(rc, "firmware_update_restore_storage_devices(void *storage_snapshot)")
 flash_update = body(rc, "flash_firmware(void)")
 require("storage_hotplug_restore_disk_devices(" in restore_inventory_disk and
         "disk->partitions" in restore_inventory_disk and
-        "strcmp(partition->device, disk->device)" in restore_inventory_disk,
-        "firmware rollback must restore child partitions, or the whole node when no child exists")
+        "snapshot_disks" in restore_inventory_disk and
+        "storage_hotplug_find_snapshot_disk(snapshot_disks, disk)" in restore_inventory_disk and
+        "storage_hotplug_partition_was_active(" in hotplug_stor and
+        "partition->mount_point, partition->swapon" in hotplug_stor,
+        "firmware rollback must restore only devices mounted or swapped before eject")
 require("read_disk_data_checked(&disks_info)" in restore_inventory and
         "storage_hotplug_restore_inventory_disk(disk)" in restore_inventory and
         "free_disk_data(disks_info)" in restore_inventory,
@@ -3902,20 +3905,29 @@ require('"add"' in restore_one_device and
 require("storage_operation_lock_acquire(file_lock)" in body(hotplug_stor, "mdev_sd_main(int argc, char **argv)") and
         "storage_operation_lock_acquire(file_lock)" in body(hotplug_stor, "mdev_mmc_main(int argc, char **argv)"),
         "storage ADD replay must delegate mount serialization to normal per-device handlers")
-require("restore_storage_devices_after_firmware_update_abort()" in restore_wrapper and
+require("restore_storage_devices_after_firmware_update_abort(" in restore_wrapper and
+        "storage_snapshot" in restore_wrapper and
+        "free_disk_data((disk_info_t *)storage_snapshot)" in restore_wrapper and
         "errno = saved_errno;" in restore_wrapper,
-        "storage rollback diagnostics must preserve the original firmware-update failure errno")
+        "storage rollback must consume the pre-eject snapshot and preserve the original failure errno")
+storage_snapshot_read = flash_update.index("read_disk_data_checked(&snapshot)")
 eject_start = flash_update.index("if (safe_remove_all_stor_devices(0) != 0)")
+require(storage_snapshot_read < eject_start and
+        "storage_snapshot = snapshot;" in flash_update,
+        "firmware preparation must capture mounted and swap state before storage eject")
 eject_failure_end = flash_update.index("#endif", eject_start)
 post_eject_abort = flash_update[eject_failure_end + len("#endif"):]
-require("firmware_update_restore_storage_devices();" not in flash_update[eject_start:eject_failure_end],
-        "an incomplete safe eject must retain its existing fail-closed behavior")
-require(post_eject_abort.count("firmware_update_restore_storage_devices();") ==
+require("firmware_update_restore_storage_devices(" not in flash_update[eject_start:eject_failure_end] and
+        "free_disk_data((disk_info_t *)storage_snapshot)" in flash_update[eject_start:eject_failure_end],
+        "an incomplete safe eject must retain fail-closed behavior and release its unused snapshot")
+require(post_eject_abort.count("firmware_update_restore_storage_devices(storage_snapshot);") ==
         post_eject_abort.count("return -1;") and
         post_eject_abort.count("return -1;") == 6,
         "every post-eject firmware-update abort must replay storage ADD handlers exactly once")
 for token in (
     "test_unpartitioned_disk_uses_whole_device_node",
+    "test_previously_inactive_disk_is_not_mounted_on_abort",
+    "test_partition_activity_requires_mount_or_swap_snapshot",
     "test_partitioned_disk_restores_each_partition_only",
     "test_all_partitions_are_attempted_and_first_error_is_preserved",
     "test_invalid_partition_is_rejected_without_skipping_later_devices",

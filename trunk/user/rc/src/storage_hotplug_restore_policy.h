@@ -8,27 +8,43 @@
 typedef int (*storage_hotplug_restore_device_fn)(const char *device_name,
 						 void *context);
 
+/* Only restore a partition which was mounted or active as swap pre-eject. */
+static inline int
+storage_hotplug_partition_was_active(const char *mount_point, int swapon)
+{
+	if (swapon != 0 && swapon != 1) {
+		errno = EINVAL;
+		return -1;
+	}
+	return ((mount_point && *mount_point) || swapon == 1) ? 1 : 0;
+}
+
 /*
- * Reuse the normal mdev ADD path after a firmware-update abort. A disk with
- * partition records is restored partition-by-partition; a disk with no
- * partition records is restored through its whole-device node.
+ * Reuse the normal mdev ADD path after a firmware-update abort. Child
+ * partitions are restored only when their pre-eject snapshot was active.
+ * The whole-device node is used only when it itself was active.
  */
 static inline int
 storage_hotplug_restore_disk_devices(
 	const char *whole_device, const char *const *partition_devices,
-	size_t partition_count,
+	size_t partition_count, int whole_device_was_active,
 	storage_hotplug_restore_device_fn restore_device, void *context)
 {
 	size_t i;
 	int status, first_error = 0;
 
 	if (!whole_device || !*whole_device || !restore_device ||
+	    (whole_device_was_active != 0 && whole_device_was_active != 1) ||
 	    (partition_count != 0 && !partition_devices)) {
 		errno = EINVAL;
 		return -1;
 	}
 
 	if (partition_count == 0) {
+		if (!whole_device_was_active) {
+			errno = 0;
+			return 0;
+		}
 		errno = 0;
 		status = restore_device(whole_device, context);
 		if (status != 0) {

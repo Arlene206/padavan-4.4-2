@@ -3271,20 +3271,24 @@ firmware_update_restore_background_services(
 }
 
 static void
-firmware_update_restore_storage_devices(void)
+firmware_update_restore_storage_devices(void *storage_snapshot)
 {
 #if defined (USE_STORAGE)
 	int saved_errno = errno;
 	int status, restore_errno;
 
-	status = restore_storage_devices_after_firmware_update_abort();
+	status = restore_storage_devices_after_firmware_update_abort(
+		(const disk_info_t *)storage_snapshot);
 	if (status != 0) {
 		restore_errno = errno > 0 ? errno : EIO;
 		logmessage(LOGNAME,
 			   "firmware update abort could not restore removable storage (status=%d, errno=%d)",
 			   status, restore_errno);
 	}
+	free_disk_data((disk_info_t *)storage_snapshot);
 	errno = saved_errno;
+#else
+	(void)storage_snapshot;
 #endif
 }
 
@@ -3300,6 +3304,7 @@ flash_firmware(void)
 	int flash_status;
 	int misc_stop_status;
 	int restore_detect_wan;
+	void *storage_snapshot = NULL;
 	struct firmware_update_service_snapshot background_services = { 0, 0 };
 
 	/*
@@ -3487,9 +3492,26 @@ flash_firmware(void)
 		}
 	}
 #if defined (USE_STORAGE)
+	{
+		disk_info_t *snapshot = NULL;
+
+		if (read_disk_data_checked(&snapshot) != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			logmessage(LOGNAME,
+				   "firmware update aborted: cannot snapshot removable storage before eject (errno=%d)",
+				   saved_errno);
+			free_disk_data(snapshot);
+			firmware_update_restore_background_services(&background_services);
+			errno = saved_errno;
+			return -1;
+		}
+		storage_snapshot = snapshot;
+	}
 	if (safe_remove_all_stor_devices(0) != 0) {
 		saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "firmware update aborted: storage eject incomplete (errno=%d)", saved_errno);
+		free_disk_data((disk_info_t *)storage_snapshot);
+		storage_snapshot = NULL;
 		errno = saved_errno;
 		firmware_update_restore_background_services(&background_services);
 		return -1;
@@ -3505,7 +3527,7 @@ flash_firmware(void)
 			logmessage(LOGNAME, "firmware update aborted: USB printer daemons did not stop (status=%d)",
 				   usb_stop_status);
 			errno = saved_errno;
-			firmware_update_restore_storage_devices();
+			firmware_update_restore_storage_devices(storage_snapshot);
 			firmware_update_restore_background_services(&background_services);
 			return -1;
 		}
@@ -3520,7 +3542,7 @@ flash_firmware(void)
 			logmessage(LOGNAME, "firmware update aborted: IPTV proxy daemons did not stop (status=%d)",
 				   iptv_stop_status);
 			errno = saved_errno;
-			firmware_update_restore_storage_devices();
+			firmware_update_restore_storage_devices(storage_snapshot);
 			firmware_update_restore_background_services(&background_services);
 			return -1;
 		}
@@ -3534,7 +3556,7 @@ flash_firmware(void)
 			   misc_stop_status, misc_stop_errno);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = misc_stop_errno;
-		firmware_update_restore_storage_devices();
+		firmware_update_restore_storage_devices(storage_snapshot);
 		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
@@ -3547,7 +3569,7 @@ flash_firmware(void)
 			   storage_time_status, storage_mtd_status);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = storage_errno;
-		firmware_update_restore_storage_devices();
+		firmware_update_restore_storage_devices(storage_snapshot);
 		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
@@ -3562,7 +3584,7 @@ flash_firmware(void)
 			   wait_errno);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = wait_errno;
-		firmware_update_restore_storage_devices();
+		firmware_update_restore_storage_devices(storage_snapshot);
 		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
@@ -3575,10 +3597,13 @@ flash_firmware(void)
 			   flash_status, flash_errno);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = flash_errno;
-		firmware_update_restore_storage_devices();
+		firmware_update_restore_storage_devices(storage_snapshot);
 		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
+#if defined (USE_STORAGE)
+	free_disk_data((disk_info_t *)storage_snapshot);
+#endif
 	return 0;
 }
 
