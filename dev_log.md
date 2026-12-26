@@ -1,3 +1,9 @@
+## 2026-12-26 — Correct newline escape in timezone main() checker anchor
+
+- The follow-up checker commit `9bcdcf9` anchored to the main entrypoint, but its Python literal contained a double-escaped `\\n`; that searches for the two characters backslash+n instead of the newline before the function.
+- Corrected the literal to `\nmain(...)` (one escaped newline) so `body()` selects the actual global `main()` rather than `storage_file_ops_main()`.
+- The descendant timezone workflow `#51993661312` is queued; re-check the exact commit result. Earlier SHA `05fb4bad` timezone job remains a FAIL caused solely by the checker assertion after both C policy binaries passed.
+
 ## 2026-12-26 — Fix timezone checker entrypoint anchor collision
 
 - Exact Actions run `#51993433652` showed the GNU89/ASan/UBSan timezone policy regression and shared timezone mapping regression both PASS, but the source checker failed at its new `main()` assertion. The generic signature search had matched `storage_file_ops_main()` first because `main(int argc, char **argv)` is also its suffix.
