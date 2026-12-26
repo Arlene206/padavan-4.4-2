@@ -1,3 +1,9 @@
+## 2026-12-26 — Restore mandatory handoff checkpoint contract
+
+- Exact-head AI handoff workflow `52017883745` on `9e76f093030b125c180b49eadfa58ca3d981baff` failed because the live `SESSION_HANDOFF.md` had been shortened and omitted the mandatory end-of-session accuracy checkpoint wording and required section structure.
+- Restored the cross-session mandate, current repository state, active task, verification boundary, mandatory checkpoint, exact first action and standing rules. The handoff explicitly distinguishes a mandatory checkpoint from a conditional document edit and records the observed callback/IA queued and HTTPD PASS statuses without claiming results for a newer SHA.
+- This documentation correction requires exact-head AI handoff and relevant DHCPv6 workflow validation. No local tests, firmware build or router validation were performed. THIS COMMIT.
+
 ## 2026-12-26 — Correct early-callback checker log literals
 
 - Static review of `cae05499f0200491ba8aa4fb46f20ce1c1b92257` found two newly added source-checker expected log strings used `DHCP6c` / `non-DHCP6`, while production correctly spells `DHCPv6`. This would fail the checker despite correct C behavior.
