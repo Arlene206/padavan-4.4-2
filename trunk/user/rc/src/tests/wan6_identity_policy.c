@@ -612,6 +612,22 @@ test_metadata_clear_second_failure_errno_is_returned_when_first_succeeds(void)
 }
 
 static void
+test_metadata_clear_success_clears_callback_errno(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.set_errno[0] = ERANGE;
+	fake.set_errno[1] = ENOSPC;
+	errno = EDOM;
+
+	assert(wan6_clear_runtime_metadata(
+		fake_set_value, &fake, 3, 1) == 0);
+	assert(errno == 0);
+	assert(fake.set_calls == 2);
+}
+
+static void
 test_metadata_clear_can_preserve_dns_when_requested(void)
 {
 	struct fake_identity_backend fake;
@@ -1268,6 +1284,22 @@ test_sit_route4_cleanup_clear_errno_is_not_stale_from_delete(void)
 }
 
 static void
+test_sit_route4_cleanup_success_clears_callback_errno(void)
+{
+	struct fake_sit_route4_state state = {0};
+
+	state.delete_errno = ERANGE;
+	state.clear_errno = ENOSPC;
+	errno = EDOM;
+	assert(wan6_sit_route4_cleanup_record(
+		3, "eth2|192.0.2.1|192.0.2.254",
+		fake_sit_route4_delete, fake_sit_route4_clear, &state) == 0);
+	assert(errno == 0);
+	assert(state.delete_calls == 1);
+	assert(state.clear_calls == 1);
+}
+
+static void
 test_sit_route4_cleanup_deletes_exact_owned_route_then_clears_record(void)
 {
 	struct fake_sit_route4_state state = {0};
@@ -1364,9 +1396,11 @@ test_sit_route4_cleanup_empty_record_is_noop(void)
 {
 	struct fake_sit_route4_state state = {0};
 
+	errno = EDOM;
 	assert(wan6_sit_route4_cleanup_record(
 		0, "", fake_sit_route4_delete, fake_sit_route4_clear,
 		&state) == 0);
+	assert(errno == 0);
 	assert(state.delete_calls == 0);
 	assert(state.clear_calls == 0);
 }
@@ -1395,6 +1429,7 @@ main(void)
 	test_sit_route4_cleanup_preserves_delete_errno();
 	test_sit_route4_cleanup_positive_delete_status_controls_errno();
 	test_sit_route4_cleanup_clear_errno_is_not_stale_from_delete();
+	test_sit_route4_cleanup_success_clears_callback_errno();
 	test_sit_route4_cleanup_deletes_exact_owned_route_then_clears_record();
 	test_sit_route4_cleanup_preserves_record_when_route_delete_fails();
 	test_sit_route4_cleanup_clears_record_when_route_is_already_absent();
@@ -1437,6 +1472,7 @@ main(void)
 	test_metadata_clear_preserves_first_negative_errno_across_second_clear();
 	test_metadata_clear_positive_first_status_wins_over_later_failure();
 	test_metadata_clear_second_failure_errno_is_returned_when_first_succeeds();
+	test_metadata_clear_success_clears_callback_errno();
 	test_metadata_clear_can_preserve_dns_when_requested();
 	test_metadata_clear_rejects_invalid_arguments_before_side_effects();
 	test_sit_lan_addr6_failure_restores_previous_address();

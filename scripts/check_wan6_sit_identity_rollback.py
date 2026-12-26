@@ -577,3 +577,26 @@ route_policy_call = route_wrapper_compact.index(
     route_read_errno,
 )
 assert route_read < route_read_failure < route_read_errno < route_policy_call
+
+
+# Successful metadata/route cleanup is also errno-clean: callback errno must
+# only escape when the corresponding operation reported a failure.
+metadata_success = function_body(POLICY, "wan6_clear_runtime_metadata(")
+metadata_success_compact = "".join(metadata_success.split())
+metadata_return = metadata_success_compact.index("returnstatus;")
+assert metadata_success_compact.index("elseerrno=0;", metadata_success_compact.index("if(status!=0)")) < metadata_return
+assert "test_metadata_clear_success_clears_callback_errno" in TEST
+assert "test_metadata_clear_success_clears_callback_errno();" in function_body(TEST, "int\nmain(void)")
+
+route_success_empty = route_cleanup_compact.index('if(!record[0]){errno=0;return0;}')
+route_parse_error = route_cleanup_compact.index("if(status!=0){", route_success_empty)
+route_parse_errno = route_cleanup_compact.index("errno=status>0?status:(errno>0?errno:EIO);", route_parse_error)
+route_success_clear = route_cleanup_compact.index("elseerrno=0;returnstatus;", route_clear_error)
+assert route_success_empty < route_parse_error < route_parse_errno
+assert route_clear_error < route_success_clear
+for regression in (
+    "test_sit_route4_cleanup_success_clears_callback_errno",
+    "test_sit_route4_cleanup_empty_record_is_noop",
+):
+    assert regression in TEST
+    assert regression + "();" in function_body(TEST, "int\nmain(void)")

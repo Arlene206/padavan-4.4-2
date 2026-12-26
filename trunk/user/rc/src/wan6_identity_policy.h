@@ -139,6 +139,8 @@ wan6_clear_runtime_metadata(wan6_identity_set_value_fn set_value,
 	}
 	if (status != 0)
 		errno = first_errno > 0 ? first_errno : EIO;
+	else
+		errno = 0;
 
 	return status;
 }
@@ -503,14 +505,18 @@ wan6_sit_route4_cleanup_record(int unit, const char *record,
 
 	if (unit < 0 || !record || !delete_route || !clear_record)
 		return EINVAL;
-	if (!record[0])
+	if (!record[0]) {
+		errno = 0;
 		return 0;
+	}
 
 	status = wan6_sit_route4_record_parse(
 		record, ifname, sizeof(ifname), endpoint, sizeof(endpoint),
 		gateway, sizeof(gateway));
-	if (status != 0)
+	if (status != 0) {
+		errno = status > 0 ? status : (errno > 0 ? errno : EIO);
 		return status;
+	}
 
 	errno = 0;
 	status = delete_route(context, ifname, endpoint, gateway);
@@ -523,6 +529,8 @@ wan6_sit_route4_cleanup_record(int unit, const char *record,
 	status = clear_record(context, unit);
 	if (status != 0)
 		errno = status > 0 ? status : (errno > 0 ? errno : EIO);
+	else
+		errno = 0;
 	return status;
 }
 

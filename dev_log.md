@@ -1,3 +1,10 @@
+## 2026-12-26 — Keep successful WAN IPv6 cleanup errno-neutral
+
+- wan6_clear_runtime_metadata() now clears errno on full success after both independent NVRAM updates; callbacks that succeed but leave errno set can no longer pollute the next caller's failure diagnostics.
+- wan6_sit_route4_cleanup_record() now clears errno for an empty-record no-op and after successful route deletion plus record clearing. Malformed ownership records retain their positive parse status as errno; failed callbacks continue to preserve their own paired error.
+- Added three regressions for successful metadata callbacks, successful route cleanup callbacks and empty-record cleanup. Extended the SIT integration checker to enforce the success/error branches.
+- No local checkout/test execution, firmware build, TRX validation or router test was performed; exact-head Actions remain the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Preserve errno in SIT route-record read wrapper
 
 - wan6_sit_route4_cleanup() now clears errno before reading the persisted ownership record, returns a deterministic errno on read failure, and clears errno again before invoking policy cleanup. This prevents a successful read (or a failed read without errno) from contaminating route-delete/record-clear diagnostics; an empty record remains a clean no-op.
