@@ -128,8 +128,8 @@ case "$*" in
 		exit 0
 		;;
 	"link show dev wg0")
-		if [ "${WG_TEST_IP_SHOW_STATUS+x}" = x ]; then
-			exit "$WG_TEST_IP_SHOW_STATUS"
+		if [ -f "$WG_TEST_IP_SHOW_STATUS_FILE" ]; then
+			exit "$(cat "$WG_TEST_IP_SHOW_STATUS_FILE")"
 		fi
 		[ -f "$WG_TEST_INTERFACE" ] && exit 0
 		exit 1
@@ -260,8 +260,7 @@ export WG_TEST_ROUTE_MARK="$tmp/route-mark"
 export WG_TEST_ROUTE_RULE="$tmp/route-rule"
 export WG_TEST_SUPPRESS_RULE="$tmp/suppress-rule"
 export WG_TEST_EVENTS="$tmp/events"
-# Keep the injected ip-link error isolated to its explicit test invocation.
-unset WG_TEST_IP_SHOW_STATUS
+export WG_TEST_IP_SHOW_STATUS_FILE="$tmp/ip-show-status"
 export WG_TEST_KEY_PATH="$tmp/key-path"
 export WG_TEST_NVRAM_LOG="$tmp/nvram.log"
 export WG_TEST_LOCK_FILE
@@ -322,7 +321,9 @@ if /bin/sh "$script" status; then status=0; else status=$?; fi
 assert_status 0 "$status"
 [ -f "$WG_TEST_INTERFACE" ] || fail "status changed the present WireGuard interface"
 
-if WG_TEST_IP_SHOW_STATUS=2 /bin/sh "$script" status; then status=0; else status=$?; fi
+printf '2\n' > "$WG_TEST_IP_SHOW_STATUS_FILE"
+if /bin/sh "$script" status; then status=0; else status=$?; fi
+rm -f "$WG_TEST_IP_SHOW_STATUS_FILE"
 assert_status 4 "$status"
 [ -f "$WG_TEST_INTERFACE" ] || fail "unknown status changed the WireGuard interface"
 
