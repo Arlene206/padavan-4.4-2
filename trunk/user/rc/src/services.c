@@ -4835,7 +4835,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_ADGUARDHOME)
 	{
-		int adguardhome_start_status;
+		int adguardhome_start_status, adguardhome_start_errno;
 
 		/*
 		 * The default UI and DNS sockets bind 0.0.0.0. adguardhome.sh manages
@@ -4843,18 +4843,22 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		 * wildcard listeners until PID 1 has verified the protected firewall.
 		 */
 		if (protected_listeners_boot_start_allowed) {
+			errno = 0;
 			adguardhome_start_status = start_adguardhome();
+			adguardhome_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
 				   "AdGuardHome startup skipped: router firewall startup was not verified");
+			errno = 0;
 			adguardhome_start_status = stop_adguardhome();
+			adguardhome_start_errno = errno;
 		}
 		if (adguardhome_start_status != 0)
 			logmessage(LOGNAME,
 				   "AdGuardHome boot startup/containment failed (status=%d)",
 				   adguardhome_start_status);
-		start_status = rc_first_service_start_status(
-			start_status, adguardhome_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, adguardhome_start_status, adguardhome_start_errno);
 	}
 #endif
 #if defined(APP_WIREGUARD)
@@ -4895,25 +4899,29 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 #if defined(APP_ALDRIVER)
 	{
-		int aldriver_start_status;
+		int aldriver_start_status, aldriver_start_errno;
 
 		if (protected_listeners_boot_start_allowed) {
+			errno = 0;
 			aldriver_start_status = start_aldriver();
+			aldriver_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
 				   "AliyunDrive WebDAV startup skipped: router firewall startup was not verified");
+			errno = 0;
 			aldriver_start_status = stop_aldriver();
+			aldriver_start_errno = errno;
 		}
 		if (aldriver_start_status != 0)
 			logmessage(LOGNAME, "AliyunDrive WebDAV boot startup/containment failed (status=%d)",
 				   aldriver_start_status);
-		start_status = rc_first_service_start_status(
-			start_status, aldriver_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, aldriver_start_status, aldriver_start_errno);
 	}
 #endif
 #if defined(APP_SHADOWSOCKS)
 	{
-		int shadowsocks_start_status;
+		int shadowsocks_start_status, shadowsocks_start_errno;
 
 		/*
 		 * The local SOCKS inbound binds 0.0.0.0. Its NAT redirect setup does
@@ -4921,34 +4929,43 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		 * Keep the firmware-restore entrypoint for supported local-only setups.
 		 */
 		if (protected_listeners_boot_start_allowed) {
+			errno = 0;
 			shadowsocks_start_status = start_ss_for_firmware_restore();
+			shadowsocks_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
 				   "Shadowsocks startup skipped: router firewall startup was not verified");
+			errno = 0;
 			shadowsocks_start_status = stop_ss();
+			shadowsocks_start_errno = errno;
 		}
 		if (shadowsocks_start_status != 0)
 			logmessage(LOGNAME,
 				   "Shadowsocks boot startup/containment failed (status=%d)",
 				   shadowsocks_start_status);
-		start_status = rc_first_service_start_status(
-			start_status, shadowsocks_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, shadowsocks_start_status, shadowsocks_start_errno);
 	}
 #endif
 #if defined(APP_TTYD)
 	{
-		int ttyd_start_status;
+		int ttyd_start_status, ttyd_start_errno;
 
 		if (protected_listeners_boot_start_allowed) {
+			errno = 0;
 			ttyd_start_status = start_ttyd();
+			ttyd_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
 				   "ttyd startup skipped: router firewall startup was not verified");
+			errno = 0;
 			ttyd_start_status = stop_ttyd();
+			ttyd_start_errno = errno;
 		}
 		if (ttyd_start_status != 0)
 			logmessage(LOGNAME, "ttyd boot startup/containment failed (status=%d)", ttyd_start_status);
-		start_status = rc_first_service_start_status(start_status, ttyd_start_status);
+		start_status = rc_service_start_status_with_errno(
+			start_status, ttyd_start_status, ttyd_start_errno);
 	}
 #endif
 #if defined(APP_VLMCSD)

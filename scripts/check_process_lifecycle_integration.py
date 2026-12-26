@@ -3412,6 +3412,22 @@ protected_optional_boot_calls = (
      "start_iperf3()", "stop_iperf3()",
      "iperf3 startup skipped: router firewall startup was not verified",
      "iperf3 boot startup/containment failed (status=%d)"),
+    ("APP_ADGUARDHOME", "adguardhome_start_status",
+     "start_adguardhome()", "stop_adguardhome()",
+     "AdGuardHome startup skipped: router firewall startup was not verified",
+     "AdGuardHome boot startup/containment failed (status=%d)"),
+    ("APP_ALDRIVER", "aldriver_start_status",
+     "start_aldriver()", "stop_aldriver()",
+     "AliyunDrive WebDAV startup skipped: router firewall startup was not verified",
+     "AliyunDrive WebDAV boot startup/containment failed (status=%d)"),
+    ("APP_SHADOWSOCKS", "shadowsocks_start_status",
+     "start_ss_for_firmware_restore()", "stop_ss()",
+     "Shadowsocks startup skipped: router firewall startup was not verified",
+     "Shadowsocks boot startup/containment failed (status=%d)"),
+    ("APP_TTYD", "ttyd_start_status",
+     "start_ttyd()", "stop_ttyd()",
+     "ttyd startup skipped: router firewall startup was not verified",
+     "ttyd boot startup/containment failed (status=%d)"),
 )
 protected_call_positions = []
 for feature, status_name, start_call, stop_call, skip_log, failure_log in protected_optional_boot_calls:

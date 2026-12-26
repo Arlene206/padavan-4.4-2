@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve errno for firewall-gated optional listener boot paths
+
+- Four additional protected listeners had the same lossy PID 1 aggregation: AdGuardHome, AliyunDrive WebDAV, Shadowsocks, and ttyd. Their start/stop entrypoints include shell `eval()` launchers, so a fork/wait failure can return legacy `-1` with the concrete cause in `errno`.
+- Each feature-gated boot block now clears and captures errno immediately in both the firewall-approved start branch and firewall-rejected containment stop branch, before diagnostics, then merges through `rc_service_start_status_with_errno()`. Process lifecycle checks all four branch pairs and rejects raw aggregation; AliyunDrive and Shadowsocks dedicated checkers were updated to verify the new contract.
+- Parent main: `4b72d60e54e1e702637c1f1aa416d11a1175e139`. Exact-SHA listener, Process lifecycle and firmware Actions pending; no local compile, MIPS firmware build or hardware validation is claimed.
+
 ## 2026-12-26 — Preserve SSH process-inventory and mode-switch errno after diagnostics
 
 - Reviewed `start_sshd_with_mode()` and `restart_sshd_unlocked()` after the boot aggregation changes. Several fail-closed inventory and stop-verification paths set `errno`, called `logmessage()`, then returned `-1` or entered rollback; this could replace the process-scan/stop error with a logging-side errno before PID 1 captured it.

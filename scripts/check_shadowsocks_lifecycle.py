@@ -874,14 +874,17 @@ ss_start_guard = startup_services.index("#if defined(APP_SHADOWSOCKS)")
 ss_start_end = startup_services.index("#endif", ss_start_guard)
 ss_start_block = startup_services[ss_start_guard:ss_start_end]
 ss_start_block_compact = " ".join(ss_start_block.split())
-require("int shadowsocks_start_status;" in ss_start_block_compact and
-        "if (protected_listeners_boot_start_allowed)" in ss_start_block_compact and
-        "shadowsocks_start_status = start_ss_for_firmware_restore();" in ss_start_block_compact and
-        "shadowsocks_start_status = stop_ss();" in ss_start_block_compact and
-        "Shadowsocks startup skipped: router firewall startup was not verified" in ss_start_block_compact and
-        "Shadowsocks boot startup/containment failed (status=%d)" in ss_start_block_compact and
-        "start_status = rc_first_service_start_status(" in ss_start_block_compact and
-        "start_status, shadowsocks_start_status);" in ss_start_block_compact and
+ss_start_block_compact = "".join(ss_start_block.split())
+require("int shadowsocks_start_status, shadowsocks_start_errno;" in ss_start_block and
+        "if (protected_listeners_boot_start_allowed)" in ss_start_block and
+        "shadowsocks_start_status = start_ss_for_firmware_restore();" in ss_start_block and
+        "shadowsocks_start_status = stop_ss();" in ss_start_block and
+        "Shadowsocks startup skipped: router firewall startup was not verified" in ss_start_block and
+        "Shadowsocks boot startup/containment failed (status=%d)" in ss_start_block and
+        "errno=0;shadowsocks_start_status=start_ss_for_firmware_restore();shadowsocks_start_errno=errno;" in ss_start_block_compact and
+        "errno=0;shadowsocks_start_status=stop_ss();shadowsocks_start_errno=errno;" in ss_start_block_compact and
+        "start_status=rc_service_start_status_with_errno(start_status,shadowsocks_start_status,shadowsocks_start_errno);" in ss_start_block_compact and
+        "rc_first_service_start_status(start_status,shadowsocks_start_status)" not in ss_start_block_compact and
         startup_services.count("start_ss_for_firmware_restore()") == 1,
         "Shadowsocks wildcard SOCKS listener must start only behind the verified firewall and stop/contain otherwise")
 print("Shadowsocks normal-boot startup contract: PASS")
