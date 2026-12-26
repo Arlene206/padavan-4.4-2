@@ -1085,7 +1085,9 @@ static int
 restart_crond_unlocked(void)
 {
 	int enabled = 0;
-	int config_status, timezone_status, stop_status;
+	int config_status, timezone_status, stop_status, stop_errno;
+	int scan_error = 0;
+	enum process_presence process_state;
 	enum crond_restart_action action;
 
 	config_status = service_nvram_match_status(
@@ -1104,13 +1106,34 @@ restart_crond_unlocked(void)
 	}
 
 	stop_status = stop_crond_unlocked();
-	if (!crond_restart_can_start(stop_status)) {
-		logmessage(LOGNAME, "refusing crond restart: previous daemon did not stop");
-		return stop_status;
+	stop_errno = errno;
+	process_state = crond_process_presence(&scan_error);
+	if (!crond_restart_can_start(stop_status, process_state)) {
+		logmessage(LOGNAME,
+			   "refusing crond restart: previous daemon absence is unconfirmed (status=%d, state=%d, scan_error=%d)",
+			   stop_status, process_state, scan_error);
+		if (stop_status != 0) {
+			if (stop_errno > 0)
+				errno = stop_errno;
+			return stop_status;
+		}
+		if (process_state == PROCESS_PRESENCE_UNKNOWN)
+			errno = scan_error > 0 ? scan_error : EIO;
+		else
+			errno = EBUSY;
+		return -1;
 	}
 
-	if (action == CROND_RESTART_STOP_ONLY)
-		return 0;
+	if (stop_status != 0)
+		logmessage(LOGNAME,
+			   "crond stop command reported status=%d (errno=%d), but complete process inventory confirms absence%s",
+			   stop_status, stop_errno,
+			   action == CROND_RESTART_START ? "; continuing restart" : "; scheduler remains disabled");
+	if (action == CROND_RESTART_STOP_ONLY) {
+		if (stop_status != 0 && stop_errno > 0)
+			errno = stop_errno;
+		return stop_status;
+	}
 	return start_crond_enabled_unlocked(1);
 }
 /* POSIX record locks are process-associated; all three public operations

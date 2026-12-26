@@ -79,7 +79,7 @@ assert "#define CROND_START_PROBE_ATTEMPTS 4" in policy
 assert '#include <process_inventory.h>' in policy
 assert "if (process_presence == PROCESS_PRESENCE_RUNNING)" in policy
 assert "return -1;" in policy
-assert "return stop_status == 0;" in policy
+assert "return process_state == PROCESS_PRESENCE_ABSENT;" in policy
 
 stop = function_body(services, "stop_crond_unlocked(void)")
 assert "return kill_services(svcs, 3, 1);" in stop
@@ -186,11 +186,22 @@ restart_enable_read = restart.index('"crond_enable", "1", 0, &enabled')
 restart_action = restart.index("crond_restart_action_for_configuration(config_status, enabled)")
 restart_timezone = restart.index("crond_prepare_timezone_unlocked()")
 stop_call = restart.index("stop_status = stop_crond_unlocked();")
-gate = restart.index("crond_restart_can_start(stop_status)")
-launch = restart.index("return start_crond_enabled_unlocked(1);")
-assert restart_enable_read < restart_action < restart_timezone < stop_call < gate < launch
+stop_errno_capture = restart.index("stop_errno = errno;", stop_call)
+presence_scan = restart.index('process_state = crond_process_presence(&scan_error);')
+gate = restart.index("crond_restart_can_start(stop_status, process_state)")
+unconfirmed = restart.index("refusing crond restart: previous daemon absence is unconfirmed")
+stop_return = restart.index("return stop_status;", unconfirmed)
+unknown_errno = restart.index("errno = scan_error > 0 ? scan_error : EIO;", stop_return)
+snapshot_busy = restart.index("errno = EBUSY;", unknown_errno)
+stop_diagnostic = restart.index("complete process inventory confirms absence", snapshot_busy)
+stop_only = restart.index("if (action == CROND_RESTART_STOP_ONLY)", stop_diagnostic)
+disabled_return = restart.index("return stop_status;", stop_only)
+launch = restart.index("return start_crond_enabled_unlocked(1);", disabled_return)
+assert restart_enable_read < restart_action < restart_timezone < stop_call < stop_errno_capture < presence_scan < gate < unconfirmed < stop_return < unknown_errno < snapshot_busy < stop_diagnostic < stop_only < disabled_return < launch
 assert "CROND_RESTART_ABORT" in restart and "CROND_RESTART_STOP_ONLY" in restart
-assert "refusing crond restart: previous daemon did not stop" in restart
+assert "PROCESS_PRESENCE_RUNNING" in restart and "PROCESS_PRESENCE_UNKNOWN" in restart
+assert "complete process inventory confirms absence" in restart
+assert "stop_errno > 0" in restart
 assert "return stop_status;" in restart
 assert "test_restart_configuration_is_preflighted" in (ROOT / "trunk/user/rc/src/tests/crond_daemon_policy.c").read_text()
 restart_public = function_body(services, "restart_crond(void)")
@@ -338,7 +349,7 @@ for marker in (
     "test_launcher_failure_is_not_hidden",
     "test_detached_child_must_be_present",
     "test_start_probe_retries_transient_proc_identity_races",
-    "test_restart_waits_for_complete_stop",
+    "test_restart_requires_confirmed_absence",
     "crond daemon startup and restart policy: PASS",
 ):
     assert marker in test, marker

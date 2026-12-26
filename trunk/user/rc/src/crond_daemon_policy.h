@@ -45,11 +45,15 @@ crond_start_postcondition(int launcher_status,
 	return -1;
 }
 
-/* Never launch a replacement while the previous scheduler may still run. */
+/*
+ * The stop command can report a compensated signal/wait error after the
+ * daemon has exited. A complete process inventory is the restart authority.
+ */
 static inline int
-crond_restart_can_start(int stop_status)
+crond_restart_can_start(int stop_status, enum process_presence process_state)
 {
-	return stop_status == 0;
+	(void)stop_status;
+	return process_state == PROCESS_PRESENCE_ABSENT;
 }
 
 

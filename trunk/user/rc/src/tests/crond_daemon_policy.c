@@ -38,12 +38,17 @@ static void test_restart_configuration_is_preflighted(void)
 	       CROND_RESTART_START);
 }
 
-static void test_restart_waits_for_complete_stop(void)
+static void test_restart_requires_confirmed_absence(void)
 {
-	assert(crond_restart_can_start(0));
-	assert(!crond_restart_can_start(-1));
-	assert(!crond_restart_can_start(EBUSY));
-	assert(!crond_restart_can_start(EPERM));
+	assert(crond_restart_can_start(0, PROCESS_PRESENCE_ABSENT));
+	/* A compensated stop error does not veto a complete ABSENT inventory. */
+	assert(crond_restart_can_start(-1, PROCESS_PRESENCE_ABSENT));
+	assert(crond_restart_can_start(EPERM, PROCESS_PRESENCE_ABSENT));
+	assert(!crond_restart_can_start(0, PROCESS_PRESENCE_RUNNING));
+	assert(!crond_restart_can_start(-1, PROCESS_PRESENCE_RUNNING));
+	assert(!crond_restart_can_start(0, PROCESS_PRESENCE_UNKNOWN));
+	assert(!crond_restart_can_start(EPERM, PROCESS_PRESENCE_UNKNOWN));
+	assert(!crond_restart_can_start(0, (enum process_presence)99));
 }
 
 
@@ -65,7 +70,7 @@ int main(void)
 	test_detached_child_must_be_present();
 	test_start_probe_retries_transient_proc_identity_races();
 	test_restart_configuration_is_preflighted();
-	test_restart_waits_for_complete_stop();
+	test_restart_requires_confirmed_absence();
 	puts("crond daemon startup and restart policy: PASS");
 	return 0;
 }
