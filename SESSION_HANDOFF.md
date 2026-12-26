@@ -10,7 +10,7 @@ Continue on live main as the same autonomous developer. Recover repository state
 - Legacy PR #1 is closed/unmerged; its CA bootstrap work is already on main. Do not create or use PRs.
 - Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash. Physical-router L4 is not verified.
 
-## Active implementation
+## Active task
 
 Commit 7bfe7b6eb77a23e6980acbb097915e2ba43a320b fixes a remote WireGuard autostart bypass. PID 1 passes its already checked vpn_server_start_allowed decision to /usr/bin/autostart.sh as an explicit second argv entry. The shell defaults missing/malformed arguments to deny and only starts WireGuard when the argument is exactly "1". The persistent /etc/storage/started_script.sh remains argument-free. This preserves the regular RC service authorization while removing the direct launch bypass in autostart.
 
@@ -34,7 +34,7 @@ Other current 7bfe7b6 runs still pending at last poll:
 
 The remaining completed push workflows (including DNS, route, signal, telnetd, FRP, VPN, ZeroTier, MiniUPnP and HTTPD checks) were PASS unless explicitly listed among the six failures above.
 
-## Historical production verification boundary
+## Verification boundary
 
 - Storage rollback snapshot fix: 5d32cc3be2a54a32255cf4e4bae271e12b5e59b5. Exact production XY-C1 run 51924033563 passed Build, TRX verification and artifact upload. This L3 evidence applies only to that production source SHA.
 - Storage checker syntax repair: 858f390f6eb1dc5fe8ff540ec5fc24f145bdc419. USB storage run 51926091421 PASS and all 11 triggered push workflows PASS; XY-C1 was host-only on that SHA because no firmware production inputs changed.

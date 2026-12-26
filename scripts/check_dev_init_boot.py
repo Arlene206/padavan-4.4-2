@@ -2318,7 +2318,7 @@ print("PID 1 session creation failure is verified before router startup: PASS")
 
 # Optional user/storage startup scripts remain nonfatal to boot, but a failed
 # detached launch must be visible and must retain its original errno.
-detached_script = c_function(rc, "start_detached_script(const char *script_path)")
+detached_script = c_function(rc, "start_detached_script(const char *script_path, const char *script_argument)")
 detached_script_compact = "".join(detached_script.split())
 launch_call = detached_script_compact.index(
     "launch_status=rc_detached_exec_start_report_cleanup(argv,NULL,&cleanup_status);"
@@ -2341,6 +2341,7 @@ assert (
     < errno_capture < diagnostic < errno_restore < returned_status
 )
 assert "int cleanup_status = 0;" in detached_script
+assert "(char *)script_argument" in detached_script
 assert "optional startup script %s could not be launched (status=%d)" in detached_script
 assert 'start_detached_script("/etc/storage/started_script.sh", NULL);' in router
 assert 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0");' in router

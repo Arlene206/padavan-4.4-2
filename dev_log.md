@@ -1,3 +1,12 @@
+## 2026-12-26 17:48 CST — Complete detached-helper and canonical handoff assertions
+
+- Exact checker-contract commit 829ccf15c9d446306d388912c026db38c4eb03ae successfully published four validation updates and triggered 17 workflows. Workflow-size guard 51928236521 PASS.
+- Two residual contract failures were identified in exact-head logs: mdev security run 51928236441 now passed the revised launch-call assertions but found a second old helper signature locator in scripts/check_dev_init_boot.py at line 2321; AI handoff docs run 51928236525 found section headings were titled Active implementation / Historical production verification boundary instead of the required exact Active task / Verification boundary. Both are corrected here.
+- Firewall Startup 51928236447, notification queue 51928236647, AliDDNS transport 51928236543, AliyunDrive 51928236567, Process inventory 51928236659, HTTPD 51928236530, USB storage 51928236565 and 802.1x 51928236499 were still in progress at last poll. Their exact outcomes must be checked on their own SHA before closing the validation slice.
+- The helper source signature is now asserted as the two-argument form and the regression also checks script_argument is inserted into argv. No production C/shell source changes in this test-only commit. No new firmware L3 or hardware L4 claim.
+
+---
+
 ## 2026-12-26 17:45 CST — Update source contracts for explicit WireGuard authorization argv
 
 - Exact production SHA 7bfe7b6eb77a23e6980acbb097915e2ba43a320b had 59 push-triggered workflows. Six failed because four source-contract checkers retained pre-change launch syntax: notification queue 51927770076, Firewall Startup 51927770315, AliDDNS transport 51927770397, and shared boot checker consumers mdev 51927769970, AliyunDrive 51927769947 and Process inventory 51927770317.
