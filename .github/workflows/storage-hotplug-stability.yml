@@ -1191,8 +1191,8 @@ jobs:
           deferred_storage = function_body(storage, "on_deferred_hotplug_dev(void)")
           deferred_code = "".join(deferred_storage.split())
           unplug_read = 'storage_read_integer_status("usb_unplug_ms",0,&storage_unplug_value)'
-          hotplug_read = 'storage_read_integer_status("usb_hotplug_ms",0,&storage_hotplug_value)'
-          optware_read = 'storage_read_integer_status("usb_opt_start",0,&storage_optware_value)'
+          hotplug_read = 'storage_service_enabled_status("usb_hotplug_ms","Storage",&storage_hotplug_enabled)'
+          optware_read = 'storage_service_enabled_status("usb_opt_start","Storage",&storage_optware_enabled)'
           assert unplug_read in deferred_code
           assert hotplug_read in deferred_code
           assert optware_read in deferred_code
@@ -1894,7 +1894,7 @@ jobs:
           deferred_start = function_body(storage, "try_start_stor_apps(void)")
           assert deferred_start.index("storage_operation_lock_acquire(file_lock)") < deferred_start.index("storage_has_mounted_devices(")
           deferred_start_compact = "".join(deferred_start.split())
-          optware_request_read = 'storage_read_integer_status("usb_opt_start",0,&need_optware)'
+          optware_request_read = 'storage_service_enabled_status("usb_opt_start","Storage",&need_optware)'
           assert optware_request_read in deferred_start_compact
           assert 'nvram_get_int("usb_opt_start")' not in deferred_start
           assert 'if(mounted_devices>0)' in deferred_start_compact
@@ -1905,13 +1905,13 @@ jobs:
           assert "errno = optware_error;" in optware_read_failure
           assert "return -1;" in optware_read_failure
           assert "cannot read Optware startup request; preserving pending state for retry" in optware_read_failure
-          hotplug_read = 'storage_read_integer_status("usb_hotplug_ms",0,&hotplug_value)'
-          optware_read = 'storage_read_integer_status("usb_opt_start",0,&need_optware)'
+          hotplug_read = 'storage_service_enabled_status("usb_hotplug_ms","Storage",&hotplug_enabled)'
+          optware_read = 'storage_service_enabled_status("usb_opt_start","Storage",&need_optware)'
           assert hotplug_read in deferred_start_compact
           assert optware_read in deferred_start_compact
           assert 'nvram_match("usb_hotplug_ms","1")' not in deferred_start_compact
           assert deferred_start_compact.index(hotplug_read) < deferred_start_compact.index(optware_read) < deferred_start_compact.index("child_result=storage_optware_start_result_read()")
-          storage_event = deferred_start[deferred_start.index("if (hotplug_value == 1)"): ]
+          storage_event = deferred_start[deferred_start.index("if (hotplug_enabled)"): ]
           assert "integrated_start_status = start_stor_apps();" in storage_event
           assert "rc_service_start_event_is_complete(integrated_start_status)" in storage_event
           deferred_callback = function_body(storage, "on_deferred_hotplug_dev(void)")
@@ -1919,8 +1919,8 @@ jobs:
           storage_callback_code = deferred_callback[:no_storage_branch]
           storage_callback_compact = "".join(storage_callback_code.split())
           assert 'storage_read_integer_status("usb_unplug_ms",0,&storage_unplug_value)' in storage_callback_compact
-          assert 'storage_read_integer_status("usb_hotplug_ms",0,&storage_hotplug_value)' in storage_callback_compact
-          assert 'storage_read_integer_status("usb_opt_start",0,&storage_optware_value)' in storage_callback_compact
+          assert 'storage_service_enabled_status("usb_hotplug_ms","Storage",&storage_hotplug_enabled)' in storage_callback_compact
+          assert 'storage_service_enabled_status("usb_opt_start","Storage",&storage_optware_enabled)' in storage_callback_compact
           assert "storage_deferred_start_dispatch_status(" in storage_callback_code
           assert 'nvram_match("usb_unplug_ms","1")' not in storage_callback_compact
           assert 'nvram_match("usb_hotplug_ms","1")' not in storage_callback_compact
