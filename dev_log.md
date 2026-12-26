@@ -1,3 +1,11 @@
+## 2026-12-26 — Repair Optware hook-symlink regression placement
+
+- Exact-head Storage Hotplug #51957297678 failed at shell parsing: the new in-tree/external symlink regression had been inserted immediately after the missing-directory `then`, concatenating the first comment to the `if` line and placing its diagnostic body after the regression. This was a test-harness placement defect, not a firmware result.
+- Moved the regression after the complete missing-directory assertion, restored valid `if/then/fi` structure, and normalized hook event format strings to produce actual newline-delimited records.
+- Base `main` SHA: `ea36d2c4f2ed08a2ff4bd37a57f4f8f1fa8f4b43`. Previous source commit `1d6284b4ec49b6f6e4baca50ff827d53884c995e` is superseded for CI purposes. New exact-head Storage Hotplug and Process lifecycle Actions are required.
+
+---
+
 ## 2026-12-26 — Fix exact function-signature assertion in Optware source contract
 
 - The helper is now a standalone resolver, but inspection of the Process static checker found its signature assertion encoded a literal backslash-n rather than a newline. Replaced that fragile escape with Python `chr(10)`, so the contract counts the actual function definitions and verifies their order.

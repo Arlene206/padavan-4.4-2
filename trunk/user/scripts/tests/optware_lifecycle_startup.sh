@@ -119,7 +119,13 @@ expected=$(printf 'S01-first start\nS02 failing hook start\nS02 failing hook sto
 	exit 1
 }
 
-if optware_lifecycle_start_services "$tmpdir/missing"; then# In-tree symlinked hooks are supported, but links escaping /opt must
+if optware_lifecycle_start_services "$tmpdir/missing"; then
+	echo "missing service directory was treated as successful startup" >&2
+	exit 1
+fi
+fi
+
+# In-tree symlinked hooks are supported, but links escaping /opt must
 # not execute host-root files during either startup or teardown.
 checked_hooks_root="$tmpdir/checked-hooks-opt"
 checked_hooks_dir="$checked_hooks_root/etc/init.d"
@@ -127,13 +133,13 @@ checked_hooks_log="$tmpdir/checked-hooks-events"
 mkdir -p "$checked_hooks_dir" "$checked_hooks_root/bin"
 write_mock "$checked_hooks_root/bin/internal hook" <<'HOOK'
 case "$1" in
-start) printf 'inside start\\n' >> "$HOOK_EVENTS_FILE" ;;
-stop) printf 'inside stop\\n' >> "$HOOK_EVENTS_FILE" ;;
+start) printf 'inside start\n' >> "$HOOK_EVENTS_FILE" ;;
+stop) printf 'inside stop\n' >> "$HOOK_EVENTS_FILE" ;;
 *) exit 2 ;;
 esac
 HOOK
 write_mock "$tmpdir/outside-hook" <<'HOOK'
-printf 'outside %s\\n' "$1" >> "$HOOK_EVENTS_FILE"
+printf 'outside %s\n' "$1" >> "$HOOK_EVENTS_FILE"
 HOOK
 ln -s "$checked_hooks_root/bin/internal hook" "$checked_hooks_dir/S01-internal"
 ln -s "$tmpdir/outside-hook" "$checked_hooks_dir/S02-external"
@@ -144,7 +150,7 @@ if optware_lifecycle_run_services_checked "$checked_hooks_root" "$checked_hooks_
 	echo "Optware startup accepted a service symlink escaping the mounted tree" >&2
 	exit 1
 fi
-expected=$(printf 'inside start\\ninside stop')
+expected=$(printf 'inside start\ninside stop')
 [ "$(cat "$HOOK_EVENTS_FILE")" = "$expected" ] || {
 	echo "Optware startup failed to roll back the in-tree hook or executed an external target" >&2
 	exit 1
@@ -161,10 +167,6 @@ fi
 }
 echo "Optware service hooks accept in-tree symlinks and reject external targets: PASS"
 
-
-	echo "missing service directory was treated as successful startup" >&2
-	exit 1
-fi
 if ! optware_lifecycle_start_services "$tmpdir/services-empty"; then
 	echo "empty service directory was treated as failed startup" >&2
 	exit 1
