@@ -232,6 +232,13 @@ require("route_status_wan_remote_service_status(int wan_start_status," in route_
         "test_unconfigured_wan_does_not_authorize_remote_services" in route_status_test and
         "test_unconfigured_wan_does_not_authorize_remote_services();" in route_status_test,
         "unconfigured WAN remote-listener authorization requires a fail-closed policy regression")
+static_remote_status = "remote_service_status = route_status_static_wan_remote_service_status("
+static_remote_ready = wan_start.index(static_remote_status)
+static_remote_ready_publish = wan_start.index("remote_service_status_ready = 1;", static_remote_ready)
+require("route_status_static_wan_remote_service_status(static_wan_pre_route_status, wan_err, wan_route_status)" in wan_start_compact and
+        static_remote_ready < static_remote_ready_publish and
+        "test_static_wan_remote_service_gate_ignores_optional_startup_failures" in route_status_test,
+        "static IPoE remote readiness must use mandatory route prerequisites, not aggregate optional WAN diagnostics")
 print("WAN early startup error-state publication contract: PASS")
 
 full_restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")

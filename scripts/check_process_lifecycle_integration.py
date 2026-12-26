@@ -4621,8 +4621,15 @@ detached_caller = detached_rc.split(
 )[1].split("\n}", 1)[0]
 assert "(char *)script_argument" in detached_caller
 assert "rc_detached_exec_start_report_cleanup(" in detached_caller
+detached_caller_compact = "".join(detached_caller.split())
 assert "if (cleanup_status != 0)" in detached_caller
 assert "rollback cleanup or SIGCHLD recovery incomplete (status=%d)" in detached_caller
+assert "result_status=rc_first_service_start_status(launch_status,cleanup_status);" in detached_caller_compact
+assert "if(result_status!=0)" in detached_caller_compact
+assert "returnresult_status;" in detached_caller_compact
+assert '#include "service_start_status.h"' in detached_rc
+assert '#include "service_start_status.h"' in detached_exec_test
+assert "test_detached_script_status_aggregates_launch_and_cleanup" in detached_exec_test
 assert "assert(getsid(child) == child);" in detached_exec_test
 assert "assert(getpgid(child) == child);" in detached_exec_test
 assert "injected_read_saw_exec_eof == 1" in detached_exec_test

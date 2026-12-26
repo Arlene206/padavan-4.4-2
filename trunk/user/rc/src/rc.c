@@ -4191,23 +4191,31 @@ start_detached_script(const char *script_path, const char *script_argument)
 	char *argv[] = { (char *)script_path, (char *)script_argument, NULL };
 	int launch_status;
 	int cleanup_status = 0;
+	int result_status;
 	int saved_errno;
 
 	errno = 0;
 	launch_status = rc_detached_exec_start_report_cleanup(
 		argv, NULL, &cleanup_status);
+	saved_errno = errno;
+	result_status = rc_first_service_start_status(
+		launch_status, cleanup_status);
 	if (cleanup_status != 0)
 		logmessage(LOGNAME,
 			   "optional startup script %s rollback cleanup or SIGCHLD recovery incomplete (status=%d)",
 			   script_path, cleanup_status);
-	if (launch_status != 0) {
-		saved_errno = errno > 0 ? errno : launch_status;
+	if (launch_status != 0)
 		logmessage(LOGNAME,
 			   "optional startup script %s could not be launched (status=%d)",
 			   script_path, launch_status);
+	if (result_status != 0) {
+		if (saved_errno <= 0)
+			saved_errno = result_status > 0 ? result_status : EIO;
+		errno = saved_errno;
+	} else {
 		errno = saved_errno;
 	}
-	return launch_status;
+	return result_status;
 }
 
 int 

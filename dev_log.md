@@ -1,3 +1,11 @@
+## 2026-12-26 — Preserve detached startup rollback failures in PID 1
+
+- Found that `start_detached_script()` in `rc.c` logged nonzero `cleanup_status` from `rc_detached_exec_start_report_cleanup()` but returned only `launch_status`. Its persistent-startup and autostart callers aggregate the wrapper's return into PID 1's boot result, so rollback/SIGCHLD-recovery failures could be silently omitted.
+- Changed the wrapper to preserve the first nonzero launch/cleanup result via `rc_first_service_start_status()`, matching the existing Shadowsocks detached-worker contract, and restore a useful errno after diagnostics.
+- Added a regression to the existing sanitizer-backed detached-exec C test and source-contract assertions to `check_process_lifecycle_integration.py`.
+- Also corrected the stale Process workflow assertion that still searched for `start_wan()` instead of `start_wan_with_remote_service_status()` (run `#51988266331` failed at that outdated contract after preceding steps passed). Extended the WAN VLAN source checker to bind the static-IPoE readiness exception to its existing policy regression, so the corrected WAN route workflow is exercised on this SHA.
+- Exact-head Process/WAN/firmware runs for this commit remain to be checked.
+
 ## 2026-12-26 — Update WAN route contract for explicit remote readiness
 
 - Exact commit `3b0d4f315593a0e33faf028a9f6b8da40e03704c` compiled and ran the new route policy regression, but WAN route workflow `#51988266397` failed in its final embedded source-contract step. The failure was an obsolete assertion that still expected the previous direct `wan_start_status` fallback; no C compile/test step failed.

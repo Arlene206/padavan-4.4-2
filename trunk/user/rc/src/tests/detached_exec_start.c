@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "detached_exec_start.h"
+#include "service_start_status.h"
 
 /* A failed child may exit 127 or be killed by the parent's rollback. */
 static int wait_for_child_exit_or_sigkill(pid_t child);
@@ -82,6 +83,16 @@ test_handshake_result_precedes_later_mask_recovery_error(void)
 	assert(rc_detached_exec_primary_status(0, EPERM) == EPERM);
 	assert(rc_detached_exec_first_cleanup_status(EPERM, EIO) == EPERM);
 	assert(rc_detached_exec_first_cleanup_status(0, EIO) == EIO);
+	return 0;
+}
+
+static int
+test_detached_script_status_aggregates_launch_and_cleanup(void)
+{
+	assert(rc_first_service_start_status(0, 0) == 0);
+	assert(rc_first_service_start_status(EINTR, EPERM) == EINTR);
+	assert(rc_first_service_start_status(0, EPERM) == EPERM);
+	assert(rc_first_service_start_status(-1, EBUSY) == -1);
 	return 0;
 }
 
@@ -491,6 +502,7 @@ int
 main(void)
 {
 	assert(test_handshake_result_precedes_later_mask_recovery_error() == 0);
+	assert(test_detached_script_status_aggregates_launch_and_cleanup() == 0);
 	assert(test_high_inherited_descriptors_are_closed() == 0);
 	assert(test_exec_success_returns_while_worker_is_running() == 0);
 	assert(test_interrupted_exec_handshake_kills_launched_worker() == 0);
