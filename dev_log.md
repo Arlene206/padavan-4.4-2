@@ -1,3 +1,11 @@
+## 2026-12-26 — Close RC/PID1 boot-result audit; DNSMasq retry fix verified
+
+- Completed the requested boot-result trace: `init_router()` in `rc.c` aggregates first nonzero optional boot statuses and the one-shot `start_services_once()` result; wireless 802.1X cleanup uncertainty is separately fatal. PID1 maps no error to READY, ordinary service errors to DEGRADED and explicit fatal prerequisites/rollback to FATAL; `init_main_loop()` gates router-ready behavior on that result.
+- Boot `system()` wait statuses are only tested for zero/nonzero and logged as wait statuses in the audited startup call sites. Callers needing child exit semantics explicitly use `WIFEXITED/WEXITSTATUS`. No wait-status normalization defect or other reproducible boot-result bug was found; no product-source change was made for this audit.
+- Exact-source-lineage PASS remains: Process #51884914605 (151/151), Process inventory #51884914512 (5/5), DNSMasq lifecycle #51884914427 (26/26), WAN DHCP callback #51884914624 (35/35), Wireless radio #51884914397 (25/25), NVRAM transaction #51884914620 (25/25); exact-head e04 split-DNS #51885073043 (7/7), HTTPD #51885073079 (59/59).
+- Exact docs SHA `6c376abb...` passed AI handoff #51885553157, 802.1x #51885553098 and all six MiniUPnP runs #51885553088/#53090/#53100/#53101/#53108/#53109.
+- XY-C1 #51884914420 remains IN_PROGRESS at Build XY-C1 (55/62); TRX and artifact steps are pending. No firmware L3 or physical L4 claim. No local source/test execution was available.
+
 ## 2026-12-26 — Validate cross-process DNSMasq reload retry and finish WAN callback audit
 
 - Confirmed the cross-process defect and product fix in `702f487a38a46cc841f2fdc134501c8a22a3c82c`: the local static pending bit could not survive separate BusyBox `udhcpc.script` applet processes. A shared volatile NVRAM marker now spans resolver/split-DNS publication, checked reads, ordered-lock clearing, and restart-failure re-arming.
