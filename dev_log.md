@@ -1,3 +1,9 @@
+## 2026-12-26 — Align AdGuardHome boot contract with errno-aware fail-closed aggregation
+
+- Exact-SHA run `52003920837` ("AdGuardHome config security regression") passed shell syntax, config permission/publication, lifecycle lock, DNS rollback, process identity and launcher tests, then failed its final source contract because `check_adguardhome_config.py` still expected the retired `rc_first_service_start_status()` call and a declaration containing only one status variable.
+- Current `start_services_once()` already captures errno separately from both `start_adguardhome()` and the containment `stop_adguardhome()` path, then merges via `rc_service_start_status_with_errno()`. Updated the checker to validate both guarded branches, immediate errno snapshots, firewall gate ordering, diagnostics and the errno-aware first-error aggregate. No production behavior changed.
+- The AdGuardHome workflow watches this checker, so a new exact-SHA run will revalidate the contract. The other passing shell regression results above are from the failed 9285 SHA; no local firmware or router test is claimed.
+
 ## 2026-12-26 — Align GPIO button lifecycle checker with errno-aware service aggregation
 
 - Exact-SHA run `52003920829` ("GPIO button daemon startup and press timing stability regression") compiled and passed all four GNU89/ASan policy tests, then failed its source checker at `check_gpio_btn_lifecycle.py:209`. The assertion still expected the retired `rc_first_service_start_status(start_status, start_gpio_btn())` form.

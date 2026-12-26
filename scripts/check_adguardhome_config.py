@@ -495,14 +495,43 @@ require('service_enabled_mode_status(' in adguard_start and
         'return eval("/usr/bin/adguardhome.sh","start");' in adguard_start,
         "AdGuardHome boot wrapper must preserve checked enable-read and launcher status")
 require('#if defined(APP_ADGUARDHOME)' in boot_services and
-        'int adguardhome_start_status;' in boot_services and
+        'int adguardhome_start_status, adguardhome_start_errno;' in boot_services and
         'if (protected_listeners_boot_start_allowed)' in boot_services and
         'adguardhome_start_status = start_adguardhome();' in boot_services and
         'adguardhome_start_status = stop_adguardhome();' in boot_services and
         'AdGuardHome startup skipped: router firewall startup was not verified' in boot_services and
-        'rc_first_service_start_status(\n\t\t\tstart_status, adguardhome_start_status)' in boot_services and
         'AdGuardHome boot startup/containment failed' in boot_services,
         "AdGuardHome wildcard UI/DNS listeners must start only after router firewall verification and be contained otherwise")
+adguard_start_call = 'adguardhome_start_status = start_adguardhome();'
+adguard_stop_call = 'adguardhome_start_status = stop_adguardhome();'
+adguard_start_at = boot_services.index(adguard_start_call)
+adguard_start_clear = boot_services.rfind("errno = 0;", 0, adguard_start_at)
+adguard_start_capture = boot_services.index(
+    "adguardhome_start_errno = errno;", adguard_start_at
+)
+adguard_else_at = boot_services.index("} else {", adguard_start_capture)
+adguard_stop_at = boot_services.index(adguard_stop_call, adguard_else_at)
+adguard_stop_clear = boot_services.rfind("errno = 0;", 0, adguard_stop_at)
+adguard_stop_capture = boot_services.index(
+    "adguardhome_start_errno = errno;", adguard_stop_at
+)
+adguard_log_at = boot_services.index(
+    "AdGuardHome boot startup/containment failed", adguard_stop_capture
+)
+adguard_merge_at = boot_services.index(
+    "start_status = rc_service_start_status_with_errno(",
+    adguard_log_at,
+)
+assert (
+    adguard_start_clear < adguard_start_at < adguard_start_capture
+    < adguard_else_at < adguard_stop_clear < adguard_stop_at
+    < adguard_stop_capture < adguard_log_at < adguard_merge_at
+)
+assert (
+    "start_status, adguardhome_start_status, adguardhome_start_errno);"
+    in boot_services[adguard_merge_at:]
+)
+
 require('return eval("/usr/bin/adguardhome.sh","restart");' in services and
         'int start_adguardhome(void);' in rc_header and
         'int restart_adguardhome(void);' in rc_header,
