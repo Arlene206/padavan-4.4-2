@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- This checkpoint starts from main SHA `3244c49faf4a184b52da2b4449ef78b74b2bc59b`; read the live ref for the current HEAD.
+- This checkpoint starts from main SHA `b2069b1b23a223c9588fdabcb83cb31bf188a469`; read the live ref for the current HEAD.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,19 +51,19 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact-head 06fd Actions: LLTD lifecycle `52022982707` PASS, including GNU89/ASan/UBSan lock regression, updated RC lifecycle contract, optional-daemon restart recovery and timeval debug format. HTTPD, MiniUPnP packet/options/network suites, 802.1x and AI handoff also PASS on 06fd.
-2. DHCPv6 IA `52022982697` and WAN DHCP callback `52022982667` on 06fd passed the detached-daemon rollback and callback-generation C regressions, plus DHCPv6 identity, packet-info, ancillary bounds and start-failure rollback C tests. Both then failed at the next checker assertion: `lstat_expected_missing = write_body.index("elseif(errno!=ENOENT)gotofailed;")` omitted the retained closing/opening braces around the real C `else if (errno != ENOENT) { goto failed; }` branch. Current commit matches the compacted real branch `}elseif(errno!=ENOENT){gotofailed;}`.
-3. Process lifecycle run `52022982698` on 06fd was cancelled before reaching the optional-app source checker, after only the early inventory steps. The Process checker corrections for DNS Forwarder startup errno aggregation and firmware stop errno are committed in `3244c49`; inspect its exact-head replacement run. The prior 5a run failed at the firmware stop assertion after 89 earlier steps passed; no C regression failure was reported.
-4. XY-C1 on production source SHA `5a9ac680a34288f2655aec72c93b72ee804d404e`, run `52022778343`, was still compiling/building XY-C1; TRX validation and artifact upload were pending. This is an older source SHA than the checker-only descendants, but there have been no production source changes since e64. Do not claim L3 until Build, TRX and artifact upload complete on that same SHA.
-5. Current commit is DHCP source-checker/handoff/log only. No production source/C tests changed and no local execution is claimed. Continue independent P1 work while exact-head runs settle; keep WAN IPv6/native route, WAN selector and WDS/APCLI slices closed without new evidence.
+1. Exact-head b206 Actions: AI handoff `52023181995` PASS; MiniUPnP UDP `52023181898`, NFQUEUE `52023181926`, network/lease `52023181959`, select bounds `52023181924`, SSDP M-SEARCH `52023181931`, options parser `52023181912`, and 802.1x event-loop/RADIUS `52023181889` PASS. HTTPD `52023181864` was still in progress at last poll. DHCPv6 IA `52023181930` and WAN DHCP callback `52023181870` both passed the detached-daemon rollback / callback-generation C tests and failed only in the shared source checker at line 489: declarations in `stop_body` were searched with whitespace-free tokens. Current commit switches those lookups to the existing `stop_body_compact` representation.
+2. Exact-head Process inventory run `52023076642` on parent SHA `3244c49faf4a184b52da2b4449ef78b74b2bc59b` passed the C and shell regressions through DNS Forwarder, IAPP and optional-daemon recovery contracts, then failed at `check_optional_app_start_status.py:598`: the source correctly logs `cannot verify rstats readiness (errno=%d)`, while the checker expected `status=%d`. Current commit matches the emitted errno diagnostic.
+3. XY-C1 run `52022778343` on production source SHA `5a9ac680a34288f2655aec72c93b72ee804d404e` was still at Build XY-C1 on the last poll, with TRX verification and artifact upload pending. This is the only currently tracked full firmware build; do not claim L3 until Build, TRX and artifact all pass on that same source SHA.
+4. Current commit is two checker corrections plus refreshed handoff/log. No production C/test code changed and no local C/Python tests are claimed. After rerun, continue P1 caller-backed startup/lifecycle review; do not reopen completed WAN IPv6/native-route, WAN interface/sysctl or WDS/APCLI slices without new evidence.
 
 ## Verification boundary
 
-- Main SHA `06fdafea18673cacfa5238d2b22423cec509c045`: LLTD lifecycle `52022982707` PASS; MiniUPnP UDP `52022982735`, SSDP `52022982657`, NFQUEUE `52022982623`, select `52022982736`, options `52022982574`, network/lease `52022982750`, HTTPD `52022982599`, 802.1x `52022982676`, and AI handoff `52022982731` PASS.
-- Same SHA: DHCPv6 IA `52022982697` and WAN callback `52022982667` failed only on the next stale static branch matcher after C regressions passed. The real compacted token is `}elseif(errno!=ENOENT){gotofailed;}`.
-- Process run `52022982698` on 06fd was cancelled before reaching later lifecycle/source checks. Checker fixes for optional DNS Forwarder errno capture and firmware-stop errno were committed in 3244; a replacement Process run on that SHA must prove them.
-- XY-C1 run `52022778343` on production source SHA `5a9ac680a34288f2655aec72c93b72ee804d404e` was still at Build XY-C1; TRX verification/artifact upload had not completed at last observation.
-- Current commit is checker-only. No local tests or firmware L3/L4 result is claimed.
+- Main SHA `b2069b1b23a223c9588fdabcb83cb31bf188a469`: AI handoff `52023181995`, MiniUPnP UDP `52023181898`, NFQUEUE `52023181926`, network/lease `52023181959`, select `52023181924`, SSDP `52023181931`, options `52023181912`, and 802.1x `52023181889` PASS; HTTPD `52023181864` was in progress at last query.
+- Same SHA: DHCPv6 IA `52023181930` and WAN callback `52023181870` both passed their C regressions (including detached-daemon startup rollback and DHCPv6 callback generation), then failed at the stop-diagnostic source contract because the checker used un-compacted source for compacted tokens. Corrected in this commit.
+- Parent main SHA `3244c49faf4a184b52da2b4449ef78b74b2bc59b`: Process inventory `52023076642` passed multiple lifecycle C/shell and source checks, then failed at the RStats readiness diagnostic matcher (`status` vs production `errno`). Corrected in this commit.
+- Parent SHA `06fdafea18673cacfa5238d2b22423cec509c045`: LLTD `52022982707` PASS, but Process run `52022982698` was cancelled before later checker coverage. Exact-head replacements are still needed for the latest checkers.
+- XY-C1 firmware run `52022778343` on production source SHA `5a9ac680a34288f2655aec72c93b72ee804d404e` was at Build XY-C1; TRX and artifact upload pending. No L3/L4 claim.
+- This commit is checker/handoff-only; no local C/Python execution claimed. Check exact current SHA runs after push.
 
 ## Mandatory handoff checkpoint
 
@@ -73,13 +73,13 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head Actions for this DHCP matcher correction:
-- DHCPv6 IA publication and WAN DHCP callback; confirm the `lstat()/ENOENT` branch source check.
-- Process lifecycle replacement; verify the corrected DNS Forwarder and firmware stop errno contracts.
-- XY-C1 run `52022778343` for production source SHA `5a9ac680a34288f2655aec72c93b72ee804d404e`; require Build, TRX and artifact upload to PASS together before L3.
-- AI handoff and LLTD lifecycle.
+Fetch live `main` and inspect the exact-head Actions:
+- DHCPv6 IA publication and WAN DHCP callback: verify the compact-source stop diagnostic assertions now pass and all remaining tests complete.
+- Process inventory/lifecycle: verify the RStats errno diagnostic assertion and the later lifecycle tests.
+- HTTPD on b206 if still running.
+- XY-C1 run `52022778343`: verify Build, TRX and artifact upload all finish successfully on source SHA `5a9ac680a34288f2655aec72c93b72ee804d404e`.
 
-Read failed logs and continue the next distinct P1 caller-backed task without redoing WAN IPv6/interface or WDS/APCLI audits.
+Read every failed job log. Continue a distinct P1 caller-backed startup/lifecycle defect while workflows are pending; keep completed WAN IPv6, WAN selector/sysctl and WDS/APCLI audits closed absent new evidence.
 
 ## Standing rules
 

@@ -1,3 +1,9 @@
+## 2026-12-26 — Fix compact DHCP stop checker and RStats errno matcher
+
+- Exact-head b206 SHA `b2069b1b23a223c9588fdabcb83cb31bf188a469`: DHCPv6 IA `52023181930` and WAN DHCP callback `52023181870` passed C regressions, then failed because `check_dhcp6c_start_presence.py` searched un-compacted `stop_body` using whitespace-free declaration/log tokens. The checker already creates `stop_body_compact`; moved these three ordering lookups to the compact representation. The actual production log remains `client stop or callback-lock release incomplete (status=%d, stop_errno=%d, unlock_errno=%d)`.
+- Parent 3244 Process run `52023076642` passed earlier C and source contracts, including DNS Forwarder and IAPP, then failed at RStats checker line 598 because production logs `cannot verify rstats readiness (errno=%d)`; updated the checker from `status` to `errno`.
+- b206 AI, MiniUPnP UDP/NFQUEUE/network/select/SSDP/options, and 802.1x PASS; HTTPD still in progress at last query. This is checker/handoff-only; no local test or production source change. THIS COMMIT.
+
 ## 2026-12-26 — Align DHCPv6 atomic-write ENOENT checker branch
 
 - Exact-head 06fd SHA `06fdafea18673cacfa5238d2b22423cec509c045`: DHCPv6 IA `52022982697` and WAN DHCP callback `52022982667` passed GNU89 detached-daemon rollback, callback-generation, DUID, packet-info ancillary and failed-start rollback tests, then failed at `check_dhcp6c_start_presence.py` when matching the expected-missing target branch in `dhcp6c_callback_session_write_with()`. Production compacts to `}elseif(errno!=ENOENT){gotofailed;}`; the checker omitted both braces. Updated the token to the actual source.

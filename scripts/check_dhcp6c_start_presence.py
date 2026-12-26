@@ -484,10 +484,12 @@ assert "test_session_state_write_first_publication_clears_expected_enoent();" in
 
 # The final stop diagnostic distinguishes the primary daemon-stop errno from
 # a secondary lock-release errno, and the latter is initialized on success.
-stop_decl = stop_body.index("int session_fd, stop_status, stop_errno, unlock_status, saved_errno;")
-unlock_init = stop_body.index("int unlock_errno = 0;", stop_decl)
-final_log = stop_body.index(
-    'clientstoporcallback-lockreleaseincomplete(status=%d,stop_errno=%d,unlock_errno=%d)',
+stop_decl = stop_body_compact.index(
+    "intsession_fd,stop_status,stop_errno,unlock_status,saved_errno;"
+)
+unlock_init = stop_body_compact.index("intunlock_errno=0;", stop_decl)
+final_log = stop_body_compact.index(
+    "clientstoporcallback-lockreleaseincomplete(status=%d,stop_errno=%d,unlock_errno=%d)",
     unlock_init,
 )
 assert stop_decl < unlock_init < final_log
