@@ -3497,7 +3497,7 @@ jobs:
           assert "mount_count == 0 && unmount_status == 0 && ejected_status == 0" in safe_remove
           assert "if (storage_ejected_may_restart_apps(unmount_status, ejected_status, mount_count))" in safe_remove
           assert "safe removal did not complete" in safe_remove
-          all_remove_start = service.index("safe_remove_all_stor_devices(int do_spindown)")
+          all_remove_start = service.index("safe_remove_all_stor_devices_with_status(int do_spindown, int *eject_complete)")
           all_remove = service[all_remove_start:]
           assert "if (path_status == 0)" in all_remove
           assert all_remove.index("if (path_status == 0)") < all_remove.index("fallback_status = umount_all_storage();")
