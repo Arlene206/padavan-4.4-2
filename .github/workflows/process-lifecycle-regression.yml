@@ -3537,7 +3537,8 @@ jobs:
           wan_gate = init_body.index("firewall_startup_policy_wan_failure_status(")
           wan_status_arg = init_body.index("switch_wan_status", wan_gate)
           wan_start = init_body.index("start_wan_with_remote_service_status(", wan_status_arg)
-          assert "wan_start_status = start_wan_with_remote_service_status(&wan_remote_service_status);" in init_body
+          init_body_compact = "".join(init_body.split())
+          assert "wan_start_status=start_wan_with_remote_service_status(&wan_remote_service_status);" in init_body_compact
           assert wan_gate < wan_status_arg < wan_start
           switch_notifications = body(init, "handle_notifications(void)")
           assert "get_ap_mode_status(&is_ap_mode)" in switch_notifications

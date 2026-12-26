@@ -1,3 +1,7 @@
+## 2026-12-26 — Normalize the current WAN-start assertion in Process CI
+
+- The exact `0db2bb4` Process run exposed a formatting-sensitive assertion added while removing the stale `start_wan()` contract: production wraps the readiness API's argument onto the next line. Keep the semantic assertion, but normalize C whitespace before matching. The next exact-head Process run must confirm the workflow step.
+
 ## 2026-12-26 — Preserve detached startup rollback failures in PID 1
 
 - Found that `start_detached_script()` in `rc.c` logged nonzero `cleanup_status` from `rc_detached_exec_start_report_cleanup()` but returned only `launch_status`. Its persistent-startup and autostart callers aggregate the wrapper's return into PID 1's boot result, so rollback/SIGCHLD-recovery failures could be silently omitted.
