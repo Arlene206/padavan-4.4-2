@@ -1741,6 +1741,27 @@ jobs:
               and "test_startup_cleanup_failure_triggers_guest_fail_closed" in notification_test
           )
 
+          peer_restore_policy = (rc / "wireless_restart_policy.h").read_text()
+          peer_restore_helper = function_body(
+              peer_restore_policy, "wireless_restart_peer_restore_run("
+          )
+          peer_restore_test = function_body(
+              notification_test,
+              "test_dbdc_peer_restore_orders_cleanup_and_fails_closed(void)",
+          )
+          peer_restore_main = function_body(notification_test, "main(void)")
+          assert peer_restore_helper.index("operations->restore_band(context)") < peer_restore_helper.index("operations->start_authenticator(context)")
+          assert peer_restore_helper.index("operations->start_authenticator(context)") < peer_restore_helper.index("operations->stop_authenticator(context)") < peer_restore_helper.index("operations->stop_interfaces(context)")
+          assert "operations->fail_closed(context, *interface_cleanup_status)" in peer_restore_helper
+          assert "operations->fail_closed(context, *auth_cleanup_status)" in peer_restore_helper
+          assert "test_dbdc_peer_restore_orders_cleanup_and_fails_closed" in peer_restore_main
+          assert "test_dbdc_authenticator_restore_mask_requires_confirmed_stops" in peer_restore_main
+          assert "WIRELESS_PEER_EVENT_AUTH_STOP" in peer_restore_test
+          assert "WIRELESS_PEER_EVENT_INTERFACE_STOP" in peer_restore_test
+          assert "context.fail_closed_status != -EACCES" in peer_restore_test
+          assert "wireless_restart_auth_restore_mask" in notification_test
+          print("DBDC peer restore ordering, cleanup and fail-closed regression contract: PASS")
+
           restart_apcli_policy = (rc / "wireless_restart_policy.h").read_text()
           assert "WIRELESS_RESTART_APCLI_WAN_STOP" in restart_apcli_policy
           assert "test_apcli_wan_action_stops_unavailable_selected_radio" in notification_test

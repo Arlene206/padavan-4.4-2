@@ -2069,6 +2069,255 @@ test_radio_display_power_value_fails_closed(void)
 	return 0;
 }
 
+
+enum {
+	WIRELESS_PEER_EVENT_RESTORE = 1,
+	WIRELESS_PEER_EVENT_AUTH_START,
+	WIRELESS_PEER_EVENT_AUTH_STOP,
+	WIRELESS_PEER_EVENT_INTERFACE_STOP,
+	WIRELESS_PEER_EVENT_FAIL_CLOSED
+};
+
+typedef struct wireless_peer_restore_test_context {
+	int events[8];
+	int event_count;
+	int restore_status;
+	int auth_start_status;
+	int auth_stop_status;
+	int interface_stop_status;
+	int fail_closed_count;
+	int fail_closed_status;
+} wireless_peer_restore_test_context_t;
+
+static void
+wireless_peer_restore_test_record(wireless_peer_restore_test_context_t *context,
+				  int event)
+{
+	if (context->event_count <
+	    (int)(sizeof(context->events) / sizeof(context->events[0])))
+		context->events[context->event_count++] = event;
+}
+
+static int
+wireless_peer_restore_test_restore(void *opaque)
+{
+	wireless_peer_restore_test_context_t *context =
+		(wireless_peer_restore_test_context_t *)opaque;
+	wireless_peer_restore_test_record(context, WIRELESS_PEER_EVENT_RESTORE);
+	return context->restore_status;
+}
+
+static int
+wireless_peer_restore_test_start_auth(void *opaque)
+{
+	wireless_peer_restore_test_context_t *context =
+		(wireless_peer_restore_test_context_t *)opaque;
+	wireless_peer_restore_test_record(context, WIRELESS_PEER_EVENT_AUTH_START);
+	return context->auth_start_status;
+}
+
+static int
+wireless_peer_restore_test_stop_auth(void *opaque)
+{
+	wireless_peer_restore_test_context_t *context =
+		(wireless_peer_restore_test_context_t *)opaque;
+	wireless_peer_restore_test_record(context, WIRELESS_PEER_EVENT_AUTH_STOP);
+	return context->auth_stop_status;
+}
+
+static int
+wireless_peer_restore_test_stop_interfaces(void *opaque)
+{
+	wireless_peer_restore_test_context_t *context =
+		(wireless_peer_restore_test_context_t *)opaque;
+	wireless_peer_restore_test_record(context, WIRELESS_PEER_EVENT_INTERFACE_STOP);
+	return context->interface_stop_status;
+}
+
+static void
+wireless_peer_restore_test_fail_closed(void *opaque, int status)
+{
+	wireless_peer_restore_test_context_t *context =
+		(wireless_peer_restore_test_context_t *)opaque;
+	wireless_peer_restore_test_record(context, WIRELESS_PEER_EVENT_FAIL_CLOSED);
+	context->fail_closed_count++;
+	context->fail_closed_status = status;
+}
+
+static void
+wireless_peer_restore_test_reset(wireless_peer_restore_test_context_t *context)
+{
+	int i;
+
+	for (i = 0; i < (int)(sizeof(context->events) / sizeof(context->events[0])); i++)
+		context->events[i] = 0;
+	context->event_count = 0;
+	context->restore_status = 0;
+	context->auth_start_status = 0;
+	context->auth_stop_status = 0;
+	context->interface_stop_status = 0;
+	context->fail_closed_count = 0;
+	context->fail_closed_status = 0;
+}
+
+static int
+wireless_peer_restore_test_events_match(
+	const wireless_peer_restore_test_context_t *context,
+	const int *expected, int expected_count)
+{
+	int i;
+
+	if (context->event_count != expected_count)
+		return 0;
+	for (i = 0; i < expected_count; i++) {
+		if (context->events[i] != expected[i])
+			return 0;
+	}
+	return 1;
+}
+
+static int
+test_dbdc_peer_restore_orders_cleanup_and_fails_closed(void)
+{
+	static const wireless_restart_peer_restore_ops_t operations = {
+		wireless_peer_restore_test_restore,
+		wireless_peer_restore_test_start_auth,
+		wireless_peer_restore_test_stop_auth,
+		wireless_peer_restore_test_stop_interfaces,
+		wireless_peer_restore_test_fail_closed
+	};
+	wireless_peer_restore_test_context_t context;
+	int auth_start_status, auth_cleanup_status, interface_cleanup_status;
+	int status;
+	int expected[5];
+
+	wireless_peer_restore_test_reset(&context);
+	auth_start_status = auth_cleanup_status = interface_cleanup_status = -1;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	expected[0] = WIRELESS_PEER_EVENT_RESTORE;
+	expected[1] = WIRELESS_PEER_EVENT_AUTH_START;
+	if (status != 0 || auth_start_status != 0 || auth_cleanup_status != 0 ||
+	    interface_cleanup_status != 0 || context.fail_closed_count != 0 ||
+	    !wireless_peer_restore_test_events_match(&context, expected, 2))
+		return 1;
+
+	/* A failed interface restore must stop partial VIFs before returning. */
+	wireless_peer_restore_test_reset(&context);
+	context.restore_status = -ENETDOWN;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	expected[0] = WIRELESS_PEER_EVENT_RESTORE;
+	expected[1] = WIRELESS_PEER_EVENT_INTERFACE_STOP;
+	if (status != -ENETDOWN || auth_start_status != 0 ||
+	    auth_cleanup_status != 0 || interface_cleanup_status != 0 ||
+	    context.fail_closed_count != 0 ||
+	    !wireless_peer_restore_test_events_match(&context, expected, 2))
+		return 1;
+
+	/* Failed partial-interface cleanup must invoke fail-closed exactly once. */
+	wireless_peer_restore_test_reset(&context);
+	context.restore_status = -ENETDOWN;
+	context.interface_stop_status = -EBUSY;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	expected[0] = WIRELESS_PEER_EVENT_RESTORE;
+	expected[1] = WIRELESS_PEER_EVENT_INTERFACE_STOP;
+	expected[2] = WIRELESS_PEER_EVENT_FAIL_CLOSED;
+	if (status != -ENETDOWN || interface_cleanup_status != -EBUSY ||
+	    context.fail_closed_count != 1 || context.fail_closed_status != -EBUSY ||
+	    !wireless_peer_restore_test_events_match(&context, expected, 3))
+		return 1;
+
+	/* Authenticator cleanup is ordered before interface cleanup. */
+	wireless_peer_restore_test_reset(&context);
+	context.auth_start_status = -EIO;
+	context.auth_stop_status = -EACCES;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	expected[0] = WIRELESS_PEER_EVENT_RESTORE;
+	expected[1] = WIRELESS_PEER_EVENT_AUTH_START;
+	expected[2] = WIRELESS_PEER_EVENT_AUTH_STOP;
+	expected[3] = WIRELESS_PEER_EVENT_INTERFACE_STOP;
+	expected[4] = WIRELESS_PEER_EVENT_FAIL_CLOSED;
+	if (status != -EIO || auth_start_status != -EIO ||
+	    auth_cleanup_status != -EACCES || interface_cleanup_status != 0 ||
+	    context.fail_closed_count != 1 || context.fail_closed_status != -EACCES ||
+	    !wireless_peer_restore_test_events_match(&context, expected, 5))
+		return 1;
+
+	/* If auth cleanup succeeds, a failed VIF cleanup is still fail-closed. */
+	wireless_peer_restore_test_reset(&context);
+	context.auth_start_status = -EIO;
+	context.interface_stop_status = -EBUSY;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	expected[0] = WIRELESS_PEER_EVENT_RESTORE;
+	expected[1] = WIRELESS_PEER_EVENT_AUTH_START;
+	expected[2] = WIRELESS_PEER_EVENT_AUTH_STOP;
+	expected[3] = WIRELESS_PEER_EVENT_INTERFACE_STOP;
+	expected[4] = WIRELESS_PEER_EVENT_FAIL_CLOSED;
+	if (status != -EIO || auth_cleanup_status != 0 ||
+	    interface_cleanup_status != -EBUSY || context.fail_closed_count != 1 ||
+	    context.fail_closed_status != -EBUSY ||
+	    !wireless_peer_restore_test_events_match(&context, expected, 5))
+		return 1;
+
+	/* When both cleanup stages fail, report the first cleanup failure. */
+	wireless_peer_restore_test_reset(&context);
+	context.auth_start_status = -EIO;
+	context.auth_stop_status = -EACCES;
+	context.interface_stop_status = -EBUSY;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	if (status != -EIO || auth_cleanup_status != -EACCES ||
+	    interface_cleanup_status != -EBUSY || context.fail_closed_count != 1 ||
+	    context.fail_closed_status != -EACCES ||
+	    !wireless_peer_restore_test_events_match(&context, expected, 5))
+		return 1;
+
+	/* The helper rejects incomplete operations/output contracts. */
+	if (wireless_restart_peer_restore_run(
+		    NULL, &context, &auth_start_status,
+		    &auth_cleanup_status, &interface_cleanup_status) != -EINVAL ||
+	    wireless_restart_peer_restore_run(
+		    &operations, &context, NULL,
+		    &auth_cleanup_status, &interface_cleanup_status) != -EINVAL)
+		return 1;
+
+	return 0;
+}
+
+static int
+test_dbdc_authenticator_restore_mask_requires_confirmed_stops(void)
+{
+	if (wireless_restart_authenticator_stop_status(-EIO, 1, 0, EIO) != 0 ||
+	    wireless_restart_authenticator_stop_status(-EIO, 0, 1, 0) != -EIO ||
+	    wireless_restart_authenticator_stop_status(0, 0, 1, 0) != -EBUSY ||
+	    wireless_restart_authenticator_stop_status(0, 0, 0, EACCES) != -EACCES)
+		return 1;
+
+	if (wireless_restart_auth_restore_mask(0, 0, 0) !=
+		    WIRELESS_RESTART_AUTH_RESTORE_PRIMARY ||
+	    wireless_restart_auth_restore_mask(0, 1, 0) !=
+		    (WIRELESS_RESTART_AUTH_RESTORE_PRIMARY |
+		     WIRELESS_RESTART_AUTH_RESTORE_PEER) ||
+	    wireless_restart_auth_restore_mask(-EIO, 1, 0) !=
+		    WIRELESS_RESTART_AUTH_RESTORE_PEER ||
+	    wireless_restart_auth_restore_mask(0, 1, -EIO) !=
+		    WIRELESS_RESTART_AUTH_RESTORE_PRIMARY ||
+	    wireless_restart_auth_restore_mask(0, 2, 0) != 0)
+		return 1;
+
+	return 0;
+}
+
 int
 main(void)
 {
@@ -2153,7 +2402,9 @@ main(void)
 	    test_inic_radio_disable_publication_failure_is_reported() ||
 	    test_inic_radio_enable_publication_rollback_write_failure_preserves_cause() ||
 	    test_inic_radio_enable_publish_retry_skipped_when_power_rollback_fails() ||
-	    test_inic_radio_policy_rejects_incomplete_operations()) {
+	    test_inic_radio_policy_rejects_incomplete_operations() ||
+	test_dbdc_peer_restore_orders_cleanup_and_fails_closed() ||
+	test_dbdc_authenticator_restore_mask_requires_confirmed_stops()) {
 		fprintf(stderr, "Wireless interface status policy: FAIL\n");
 		return 1;
 	}
