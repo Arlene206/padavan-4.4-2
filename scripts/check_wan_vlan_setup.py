@@ -926,7 +926,7 @@ restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_ou
 lan_bridge_call = restart.index("status = config_soft_bridge_lan();")
 lan_bridge_gate = restart.index("if (status != 0)", lan_bridge_call)
 lan_bridge_log = restart.index("LAN bridge VLAN setup failed (status=%d)", lan_bridge_gate)
-lan_bridge_return = restart.index("return status;", lan_bridge_log)
+lan_bridge_return = restart.index("return wan_start_abort_with_error_state(status);", lan_bridge_log)
 wan_restart = restart.index("wan_start_status = start_wan();")
 require(lan_bridge_call < lan_bridge_gate < lan_bridge_log < lan_bridge_return < wan_restart,
         "full WAN restart must preserve LAN-side VLAN bridge setup failure before WAN startup")
