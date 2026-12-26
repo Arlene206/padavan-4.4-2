@@ -125,8 +125,33 @@ jobs:
 
           stop = function_body(source, "stop_wan_locked(void)")
           wan_daemons = stop.split("char* svcs_wan[]", 1)[1].split("};", 1)[0]
-          for daemon in ("igmpproxy", "xupnpd", "udpxy", "msd_lite", "zcip-viptv", "zcip"):
+          for daemon in ("zcip-viptv", "zcip"):
               assert f'"{daemon}"' in wan_daemons, f"WAN teardown omits {daemon}"
+          # IPTV proxies are stopped through their shared lifecycle lock and
+          # identity-checked adapter, not the raw WAN daemon name-wide kill.
+          stop_compact = "".join(stop.split())
+          assert "stop_iptv_proxies_locked_for_wan_teardown()" in stop_compact
+          assert stop_compact.index("stop_iptv_proxies_locked_for_wan_teardown()") < stop_compact.index(
+              "kill_services(svcs_wan,3,1)"
+          )
+          for proxy in ("igmpproxy", "xupnpd", "udpxy", "msd_lite"):
+              assert f'"{proxy}"' not in wan_daemons, (
+                  f"WAN daemon group must use identity-checked proxy stop for {proxy}"
+              )
+          net_source = (rc / "net.c").read_text()
+          proxy_adapter = function_body(
+              net_source, "stop_iptv_proxies_locked_for_wan_teardown(void)"
+          )
+          assert "return stop_igmpproxy_locked(NULL);" in proxy_adapter
+          assert "net_iptv_proxy_lifecycle_lock_acquire(" not in proxy_adapter
+          wan_entry = function_body(source, "stop_wan(void)")
+          wan_entry_compact = "".join(wan_entry.split())
+          assert wan_entry_compact.index("iptv_proxy_lifecycle_lock_acquire()") < wan_entry_compact.index(
+              'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")'
+          )
+          assert wan_entry_compact.index(
+              'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")'
+          ) < wan_entry_compact.index("iptv_proxy_lifecycle_lock_release(lock_fd)")
           usb_modem = (rc / "usb_modem.c").read_text()
           usbnet_stop = function_body(usb_modem, "int\nstop_wan_usbnet(void)")
           dhcp_client_gate = 'operation_status = kill_services_with_pidfiles(\n\t\tNULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0);'
