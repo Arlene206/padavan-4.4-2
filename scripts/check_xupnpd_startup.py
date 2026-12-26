@@ -209,10 +209,15 @@ lua_udpxy_end = startup.index(
     'else if (strstr(line, "cfg.daemon")',
     lua_udpxy_start)
 lua_udpxy = startup[lua_udpxy_start:lua_udpxy_end]
-port_guard = "iptv_proxy_enabled_ports_distinct_status(xport, udpxy_port)"
-assert port_guard in lua_udpxy
-assert lua_udpxy.index(port_guard) < lua_udpxy.index(
-    'snprintf(line, sizeof(line), "%scfg.udpxy_url=')
+# C style formatting may wrap a call across lines; compare a whitespace-free
+# view so the contract verifies semantics rather than source layout.
+lua_udpxy_compact = "".join(lua_udpxy.split())
+port_guard = "iptv_proxy_enabled_ports_distinct_status(xport,udpxy_port)"
+url_publish = 'snprintf(line,sizeof(line),"%scfg.udpxy_url='
+assert port_guard in lua_udpxy_compact
+assert lua_udpxy_compact.index(port_guard) < lua_udpxy_compact.index(url_publish)
+port_policy_compact = "".join(port_policy.split())
+assert "first_enabled&&second_enabled&&first_port==second_port" in port_policy_compact
 assert "first_enabled && second_enabled && first_port == second_port" in port_policy
 for marker in (
     "test_enabled_listener_ports_must_be_distinct",
