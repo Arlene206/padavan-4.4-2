@@ -1,3 +1,9 @@
+## 2026-12-26 — Clear errno after successful DHCPv6 callback environment cleanup
+
+- dhcp6c_callback_environment_clear() already captured the first failed unsetenv callback's errno while attempting both removals, but a successful callback that left errno nonzero could leak that stale value to the caller. The all-success path now explicitly returns with errno=0; the first-failure path still returns its original errno.
+- Added an injected callback regression where both unsets return success but deliberately set different errno values; it verifies both callbacks run and the helper exits with errno=0. Extended check_dhcp6c_start_presence.py.
+- No local C/Python test execution, firmware build, TRX validation or router test is claimed; exact-head Actions are the validation gate. THIS COMMIT.
+
 ## 2026-12-26 — Correct DHCPv6 rollback checker function-boundary lookup
 
 - Fixed the escaped-newline literals delimiting dhcp6c_start_failure_recover() in check_dhcp6c_start_presence.py. The checker now searches for the actual C function boundary rather than a literal backslash sequence.

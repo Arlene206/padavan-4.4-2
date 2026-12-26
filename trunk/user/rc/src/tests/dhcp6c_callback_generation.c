@@ -158,6 +158,31 @@ fake_unsetenv_failure(const char *name)
 	return -1;
 }
 
+static int
+fake_unsetenv_success_with_errno(const char *name)
+{
+	fake_unsetenv_calls++;
+	if (strcmp(name, "CALLBACK_IFNAME") == 0)
+		errno = ERANGE;
+	else {
+		assert(strcmp(name, "CALLBACK_GENERATION") == 0);
+		errno = EACCES;
+	}
+	return 0;
+}
+
+static void
+test_environment_cleanup_success_discards_callback_errno(void)
+{
+	fake_unsetenv_calls = 0;
+	errno = EDOM;
+	assert(dhcp6c_callback_environment_clear(
+		"CALLBACK_IFNAME", "CALLBACK_GENERATION",
+		fake_unsetenv_success_with_errno) == 0);
+	assert(fake_unsetenv_calls == 2);
+	assert(errno == 0);
+}
+
 static void
 test_environment_cleanup_attempts_both_and_preserves_first_error(void)
 {
@@ -788,6 +813,7 @@ int main(void)
 	test_primary_operation_errno_survives_cleanup_failure();
 	test_negative_status_errno_uses_operation_errno_or_eio();
 	test_environment_cleanup_attempts_both_and_preserves_first_error();
+	test_environment_cleanup_success_discards_callback_errno();
 	test_environment_cleanup_success();
 	test_successful_start_with_environment_cleanup_failure_requires_stop();
 	test_start_errno_uses_cleanup_error_after_successful_launch();

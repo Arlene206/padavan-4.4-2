@@ -315,3 +315,15 @@ assert "errno=saved_errno;" in recover_body
 
 
 print("DHCPv6 start readiness and rollback contract: PASS")
+
+
+# Successful environment cleanup must not leak errno set by an injected
+# successful unset callback into DHCPv6 readiness/startup decisions.
+environment_clear = function_body(POLICY, "dhcp6c_callback_environment_clear(")
+environment_compact = "".join(environment_clear.split())
+environment_error = environment_compact.index("if(first_errno!=0){")
+environment_success_errno = environment_compact.index("errno=0;return0;", environment_error)
+assert environment_error < environment_success_errno
+assert "fake_unsetenv_success_with_errno" in TEST
+assert "test_environment_cleanup_success_discards_callback_errno" in TEST
+assert "test_environment_cleanup_success_discards_callback_errno();" in TEST

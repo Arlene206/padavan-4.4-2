@@ -155,6 +155,7 @@ dhcp6c_callback_environment_clear(const char *first_name,
 		errno = first_errno;
 		return -1;
 	}
+	errno = 0;
 	return 0;
 }
 
