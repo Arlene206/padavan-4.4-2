@@ -1,3 +1,9 @@
+## 2026-12-26 — Propagate per-process timezone setup failure through RC command results
+
+- Found a result-propagation hole in the common `rc` entrypoint: it invoked checked `setenv_tz()` before dispatching every RC applet and service command, but discarded the returned status. A command could therefore report success even when it ran with stale/inherited timezone state after an NVRAM read or environment update failure.
+- Capture the timezone status and combine it with the dispatched command result: return the command's own failure first, otherwise report the timezone setup failure and restore its errno. Apply the same rule to the FRP notification dispatch and applet table path; preserve terminal reset/reboot handling.
+- Added GNU89 policy regression for successful command + failed timezone, both-success, and command-failure precedence, plus source integration assertions in the existing timezone workflow. Exact-head Actions are pending after the atomic source/test commit; no firmware or hardware validation is claimed.
+
 ## 2026-12-26 — Synchronize Process integration checker with WAN remote-readiness output
 
 - The Process lifecycle workflow on `4819810` had one remaining stale contract in `scripts/check_process_lifecycle_integration.py`: its AP/router-mode regression still attempted to extract `full_restart_wan_with_start_status(int *wan_start_status_out)`, so the integration check stopped before validating WAN mode behavior.

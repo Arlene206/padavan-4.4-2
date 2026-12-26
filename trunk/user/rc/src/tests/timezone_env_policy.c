@@ -100,6 +100,21 @@ test_time_conversion_failures_have_deterministic_status(void)
 }
 
 static void
+test_command_result_reports_timezone_error_without_masking_command_failure(void)
+{
+	assert(rc_timezone_command_result(0, 0) == 0);
+	errno = 0;
+	assert(rc_timezone_command_result(0, EACCES) == EACCES);
+	assert(errno == EACCES);
+
+	/* The operation's own failure remains the useful primary result. */
+	errno = EBUSY;
+	assert(rc_timezone_command_result(EPERM, EACCES) == EPERM);
+	assert(errno == EBUSY);
+	assert(rc_timezone_command_result(-1, EACCES) == -1);
+}
+
+static void
 test_cache_validity_does_not_collide_with_negative_one_offset(void)
 {
 	assert(rc_timezone_kernel_cache_needs_update(0, 0, -1));
@@ -169,6 +184,7 @@ main(void)
 	test_timezone_length_boundary_is_checked_without_truncation();
 	test_time_conversion_failures_have_deterministic_status();
 	test_cache_validity_does_not_collide_with_negative_one_offset();
+	test_command_result_reports_timezone_error_without_masking_command_failure();
 	test_environment_failure_skips_kernel_timezone_update();
 	test_kernel_timezone_cache_changes_only_after_success();
 	puts("RC timezone environment checked-read policy: PASS");

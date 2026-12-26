@@ -93,6 +93,7 @@ for marker in (
     "test_invalid_read_results_and_present_null_are_rejected",
     "test_timezone_length_boundary_is_checked_without_truncation",
     "test_timezone_apply_refreshes_localtime_r",
+    "test_command_result_reports_timezone_error_without_masking_command_failure",
     "test_environment_failure_skips_kernel_timezone_update",
     "RC timezone environment checked-read policy: PASS",
 ):
@@ -143,6 +144,15 @@ assert recovery_compact.index("if(tz_mapping_status!=0)") < recovery_compact.ind
 assert "}else{errno=0;tz_read_result=nvram_get_checked(\"time_zone_x\",&time_zone)" in recovery_compact
 assert 'nvram_safe_get("time_zone_x")' not in recovery_compact
 
+rc_main = body(rc, "main(int argc, char **argv)")
+rc_main_compact = " ".join(rc_main.split())
+assert "timezone_status = setenv_tz();" in rc_main_compact
+assert "rc_timezone_command_result(notify_rc_status(RCN_RESTART_FRP), timezone_status)" in rc_main_compact
+assert "rc_timezone_command_result(app->main(argc, argv), timezone_status)" in rc_main_compact
+assert "return rc_timezone_command_result(ret, timezone_status);" in rc_main_compact
+assert "return app->main(argc, argv);" not in rc_main_compact
+assert "return notify_rc_status(RCN_RESTART_FRP);" not in rc_main_compact
+
 startup_timezone = body(rc, "set_timezone(void)")
 startup_compact = " ".join(startup_timezone.split())
 assert "status = time_zone_x_mapping();" in startup_compact
@@ -157,6 +167,9 @@ assert startup_compact.index("status = setenv_tz();") < startup_compact.index(
     "rc_timezone_kernel_update_after_env(status, setkernel_tz)"
 )
 assert "rc_timezone_kernel_update_after_env" in policy
+assert "rc_timezone_command_result(int command_status, int timezone_status)" in policy
+assert "if (command_status != 0)" in policy
+assert "errno = timezone_status;" in policy
 
 # The watchdog timer previously called setkernel_tz() directly. That helper
 # uses localtime_r(), so a failed time_zone_x read could publish an offset

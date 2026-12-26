@@ -6598,6 +6598,7 @@ int
 main(int argc, char **argv)
 {
 	int ret;
+	int timezone_status;
 	char *base = strrchr(argv[0], '/');
 	const applet_rc_t *app;
 	base = base ? base + 1 : argv[0];
@@ -6630,19 +6631,21 @@ main(int argc, char **argv)
 		return EINVAL;
 	}
 
-	/* Set TZ for all rc programs */
-	setenv_tz();
+	/* Set TZ for all rc programs; report setup failure after the command. */
+	timezone_status = setenv_tz();
 
 #if defined(APP_FRP)
 	/* Queue PID1's checked FRP restart path from watchdog and boot launchers. */
 	if (!strcmp(base, "notify_frp"))
-		return notify_rc_status(RCN_RESTART_FRP);
+		return rc_timezone_command_result(
+			notify_rc_status(RCN_RESTART_FRP), timezone_status);
 #endif
 
 	/* Start applets */
 	for (app = applets_rc; app->name; app++) {
 		if (strcmp(base, app->name) == 0)
-			return app->main(argc, argv);
+			return rc_timezone_command_result(
+				app->main(argc, argv), timezone_status);
 	}
 
 	ret = 0;
@@ -7015,7 +7018,7 @@ main(int argc, char **argv)
 		ret = EINVAL;
 	}
 
-	return ret;
+	return rc_timezone_command_result(ret, timezone_status);
 }
 
 

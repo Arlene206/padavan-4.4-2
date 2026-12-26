@@ -118,4 +118,20 @@ rc_timezone_kernel_cache_needs_update(int cache_valid, int cached_minuteswest,
 	return !cache_valid || cached_minuteswest != requested_minuteswest;
 }
 
+/*
+ * RC command dispatch must expose a failed timezone setup to its caller,
+ * without hiding a more specific failure from the command itself.
+ */
+static inline int
+rc_timezone_command_result(int command_status, int timezone_status)
+{
+	if (command_status != 0)
+		return command_status;
+	if (timezone_status != 0) {
+		errno = timezone_status;
+		return timezone_status;
+	}
+	return 0;
+}
+
 #endif /* TIMEZONE_ENV_POLICY_H */
