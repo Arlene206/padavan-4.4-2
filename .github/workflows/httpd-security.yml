@@ -1219,9 +1219,11 @@ jobs:
           assert "callback_status = errno ? errno : EIO;" in callback_failure
           assert "wan_start_status = rc_first_service_start_status(" in callback_failure
           assert "wan_start_status, callback_status" in callback_failure
-          assert "return wan_start_status;" in callback_failure
+          assert "return wan_start_abort_with_error_state(wan_start_status);" in callback_failure
           remove_links = start_wan.index("remove_cb_links();", config_start)
-          return_after_config = start_wan.index("return wan_start_status;", config_start)
+          return_after_config = start_wan.index(
+              "return wan_start_abort_with_error_state(wan_start_status);",
+              config_start)
           config_failure = start_wan[config_start:return_after_config]
           assert "wan_start_status = rc_first_service_start_status(" in config_failure
           assert "wan_start_status, vlan_result" in config_failure
