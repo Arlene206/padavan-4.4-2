@@ -607,10 +607,10 @@ main(void)
 	assert(storage_optware_stop_policy_result(STORAGE_OPTWARE_STOP_RUNNING,
 						 STORAGE_OPTWARE_STOP_RUNNING, 13) == 13);
 
-	assert(storage_optware_revoke_resume_allowed(1, 0) == 1);
-	assert(storage_optware_revoke_resume_allowed(0, 0) == 0);
-	assert(storage_optware_revoke_resume_allowed(1, EBUSY) == 0);
-	assert(storage_optware_revoke_resume_allowed(1, -1) == 0);
+	assert(storage_optware_mtd_revoke_resume_allowed(1, 0) == 1);
+	assert(storage_optware_mtd_revoke_resume_allowed(0, 0) == 0);
+	assert(storage_optware_mtd_revoke_resume_allowed(1, EBUSY) == 0);
+	assert(storage_optware_mtd_revoke_resume_allowed(1, -1) == 0);
 
 	assert(storage_optware_ubi_detach_complete(STORAGE_OPTWARE_STOP_ABSENT,
 						 STORAGE_OPTWARE_STOP_ABSENT));

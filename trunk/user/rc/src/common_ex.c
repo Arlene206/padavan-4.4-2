@@ -1720,7 +1720,7 @@ retry_rwfs_optware(void)
 		rwfs_optware_revoke_retry_backoff = 0;
 		rwfs_optware_revoke_pending = 0;
 		rwfs_optware_start_pending =
-			storage_optware_revoke_resume_allowed(
+			storage_optware_mtd_revoke_resume_allowed(
 				rwfs_optware_revoke_restart_pending, stop_status);
 		rwfs_optware_revoke_restart_pending = 0;
 		rwfs_optware_retry_at = 0;

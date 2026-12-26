@@ -1,3 +1,14 @@
+## 2026-12-26 19:06 CST (UTC+8) — Fix conflicting Optware revoke policy APIs
+
+- Parent main SHA: `2b47cace218b269e06a08c34d58855ae8bd10165`. Process fail-closed run `51938476977` failed at `Compile and run removable Optware runtime-revocation policy regression`; USB storage hotplug run `51938347701` also failed compiling the same test at its previous SHA.
+- Exact compiler cause: `storage_optware_revoke_policy.h` defines removable policy `storage_optware_revoke_resume_allowed(int,int,int,int)`, while `storage_optware_start_policy.h` reused the same C identifier for the MTD two-argument gate. The revoke regression includes both headers, causing conflicting types and calls to resolve against the wrong arity. The start-policy decoder also emitted `-Wunused-function` under `-Werror` in this translation unit because it is not used there.
+- Renamed only the MTD-specific helper to `storage_optware_mtd_revoke_resume_allowed()` and updated its production caller, GNU89 policy assertions and source checker. Kept the removable four-argument API unchanged. Changed the decoder to `static inline` so it is harmless when an includer only needs other shared policy helpers.
+- The existing start-policy C regression still covers success, disabled restart, positive stop error and negative/unknown stop status for the MTD helper; the removable revoke regression continues exercising its own four-argument helper. No local checkout/compiler is available; exact-SHA CI is the required compile/test.
+- Exact-head Process/USB/XY Actions for this correction are pending. XY-C1 `51938476913` on parent SHA `2b47cace218b269e06a08c34d58855ae8bd10165` was IN_PROGRESS at last observation; no L3/L4 claim.
+- Next: inspect descendant exact-SHA Process/USB/XY results and any new failure logs; verify GNU89 `-Werror` policy compilation passes before pursuing another source defect.
+
+---
+
 ## 2026-12-26 19:03 CST (UTC+8) — Align RWFS readiness checker with revoke-mode worker API
 
 - Parent main SHA: `89d84df8696fc78621c1f08e8cdbc2d4290e4b68`. XY-C1 run `51938137058` failed at `Verify RWFS mount and Optware readiness integration`; `scripts/check_rwfs_mount_integration.py:46` still expected `start_status = rwfs_optware_start_worker();`.

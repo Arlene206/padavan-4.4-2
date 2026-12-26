@@ -85,7 +85,7 @@ enum storage_optware_start_child_result {
 };
 
 /* Decode the one-byte result channel used by the asynchronous Optware worker. */
-static int
+static inline int
 storage_optware_start_decode_result(int bytes_read, int child_status)
 {
 	if (bytes_read < 0)
@@ -173,7 +173,7 @@ storage_optware_stop_policy_result(int worker_presence, int group_presence,
  * has been confirmed absent. Unknown/error stop results stay fail closed.
  */
 static inline int
-storage_optware_revoke_resume_allowed(int restart_pending, int stop_status)
+storage_optware_mtd_revoke_resume_allowed(int restart_pending, int stop_status)
 {
 	return restart_pending != 0 && stop_status == 0;
 }

@@ -5,7 +5,7 @@ Continue on live `main` as the same autonomous developer. Recover the repository
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized development target: `main`.
-- Parent main SHA for this RWFS integration-check correction: `89d84df8696fc78621c1f08e8cdbc2d4290e4b68`; latest production-source change is `05d4d0ce69d3f8739328b2b8cedaca0a592085a7` (MTD/RWFS deferred revoke worker). Fetch live main before later writes.
+- Parent main SHA for the Optware policy namespace/build fix: `2b47cace218b269e06a08c34d58855ae8bd10165`; latest MTD/RWFS production-source change remains `05d4d0ce69d3f8739328b2b8cedaca0a592085a7`. Fetch live main before later writes.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify, recreate, delete, rename or develop from it.
 - Preserve Linux 4.4, MIPS/uClibc, GNU89 and BusyBox ash compatibility. No full firmware build/TRX artifact or physical-router L4 validation is claimed.
 
@@ -17,7 +17,7 @@ The removable revoke policy header and GNU89 C regression exercise start gates, 
 
 The MTD/RWFS revoke path now uses the same deferred-worker principle: PID 1 retires any old startup worker, launches `opt-revoke.sh` in a distinct private worker, checks the hook result, and confirms process-group retirement before clearing revoke state. The lifecycle policy has negative hook-failure/worker-stop cases, and `rwfs_optware_start_worker(revoke_mode)` separates normal mount from revoke execution. A follow-up shell regression verifies that the revoke wrapper does not hide lifecycle-lock release failures.
 
-The POSIX shell revoke wrapper now treats lifecycle-lock release failure as an unsuccessful revoke, with a shell regression for both failed and successful releases. The Process source checker selects C definitions after prototypes. The USB hotplug workflow still had one brace-bearing locator for `storage_optware_start_result_read()`: its `function_body()` helper searches for `{` after the supplied signature, so the locator must exclude the brace. The correction is checker-only; the production definition follows its prototype and retains bounded EINTR-safe reads. BusyBox awk compatibility is preserved by avoiding `next` in a `BEGIN` action.
+The POSIX shell revoke wrapper propagates lifecycle-lock release failures. The USB hotplug C function locator and RWFS startup checker have been corrected. The next exact-head Process/USB validation exposed a real header namespace collision: both removable and MTD Optware policy headers declared `storage_optware_revoke_resume_allowed()` with different argument lists, and the shared revoke-policy test includes both headers. The MTD-only helper is now separately named `storage_optware_mtd_revoke_resume_allowed()`; removable policy keeps its four-argument name. The one-byte result decoder is `static inline` because the revoke-only translation unit includes the common policy header but does not itself call that decoder. Both changes preserve GNU89 compatibility.
 
 ## Verification boundary
 
@@ -51,11 +51,14 @@ The POSIX shell revoke wrapper now treats lifecycle-lock release failure as an u
 - Parent SHA `86d4f988705b5cd4ebc916cf9bc6d7e340cc9062`: USB hotplug `51938159233` was IN_PROGRESS at last observation; Process fail-closed `51938159221` queued; Process lifecycle `51938159214` pending; Transmission `51938159323`, HTTPD `51938159227` queued; Aria2 `51938159195` IN_PROGRESS. The locator correction on descendant `89d84df8696fc78621c1f08e8cdbc2d4290e4b68` is intended to resolve its stale assertion.
 - Latest exact-head USB hotplug run after that correction: `51938347701` IN_PROGRESS at last observation. Exact-head Actions for the current RWFS integration-check fix are pending.
 - Exact-head Actions for the checker correction commit (hotplug, workflow YAML validator, AI handoff docs and workflow-size guard) are pending. Do not carry parent results forward.
+- Parent exact-head Process run `51938476977` failed in step `Compile and run removable Optware runtime-revocation policy regression`. Compiler diagnostics confirmed a conflicting two-argument MTD and four-argument removable `storage_optware_revoke_resume_allowed()` declaration, followed by invalid arity calls; `storage_optware_start_decode_result` also triggered `-Wunused-function` under `-Werror` when the shared header was included but that helper was not called. The current commit separates the names and makes the decoder `static inline`.
+- Exact-head XY-C1 run `51938476913` was IN_PROGRESS at the time of this update; no result is carried forward. Exact-head Process policy run `51938476977` failure is confirmed and its cause is fixed in this commit; no PASS is claimed until its descendant exact-SHA rerun completes.
+- Exact-head USB hotplug on SHA `89d84df8696fc78621c1f08e8cdbc2d4290e4b68`, run `51938347701`, also failed compiling the same shared revoke-policy test, proving this is shared by Process and storage test workflows.
 - No full target firmware build, TRX artifact verification, or physical-router test is established here.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; inspect exact-head USB hotplug and workflow validation after commit `89d84df8696fc78621c1f08e8cdbc2d4290e4b68`, plus the new XY-C1 run triggered by `scripts/check_rwfs_mount_integration.py`. Diagnose any failed assertion from logs. The old XY-C1 run `51938137058` belongs only to source SHA `05d4d0ce69d3f8739328b2b8cedaca0a592085a7` and failed before firmware build/TRX. Do not claim L3 until a newer exact-SHA build and artifact check succeeds. Once the RWFS checker passes, continue the roadmap's P1 RC/PID 1 startup-result propagation audit with a concrete caller-backed defect and regression.
+Fetch live `main` and inspect the descendant exact-SHA Process policy, USB hotplug, and XY-C1 runs for this namespace/build fix. The fix must remove the conflicting policy declaration and pass the existing GNU89 `-Wall -Wextra -Werror` sanitizer compile that builds `storage_optware_revoke_policy.c`; verify the MTD two-argument policy is still covered by `storage_optware_start_policy.c`. Do not claim L3 until the exact current SHA completes Build, TRX and artifact verification. Then continue the roadmap P1 RC/PID 1 startup-result propagation audit.
 
 ## Before context exhaustion
 

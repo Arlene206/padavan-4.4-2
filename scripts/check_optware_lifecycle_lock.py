@@ -984,7 +984,7 @@ revoke_result_read = mtd_retry_revoke.index("rwfs_optware_start_result_read()", 
 revoke_worker_stop = mtd_retry_revoke.index("stop_status = stop_rwfs_optware();", revoke_result_read)
 revoke_hooks_complete = mtd_retry_revoke.index("storage_optware_revoke_hooks_complete(", revoke_worker_stop)
 revoke_pending_clear = mtd_retry_revoke.index("rwfs_optware_revoke_pending = 0;", revoke_hooks_complete)
-revoke_resume = mtd_retry_revoke.index("storage_optware_revoke_resume_allowed(", revoke_pending_clear)
+revoke_resume = mtd_retry_revoke.index("storage_optware_mtd_revoke_resume_allowed(", revoke_pending_clear)
 ordinary_pending = mtd_retry_revoke.index("if (!rwfs_optware_start_pending)")
 require(revoke_branch < revoke_startup_stop < revoke_launch < revoke_result_read <
         revoke_worker_stop < revoke_hooks_complete < revoke_pending_clear < revoke_resume < ordinary_pending and
@@ -1005,10 +1005,11 @@ require("#if defined(USE_NAND_FLASH)\n\t\trequest_rwfs_optware_firewall_revoke,\
         "protected-listener revoke callback must queue the NAND Optware worker stop")
 require("int request_rwfs_optware_firewall_revoke(void);" in rc_header,
         "rc.h must expose the deferred firewall-revocation request")
-require("storage_optware_revoke_resume_allowed" in optware_policy and
+require("storage_optware_mtd_revoke_resume_allowed" in optware_policy and
+        "storage_optware_revoke_resume_allowed" not in optware_policy and
         "restart_pending != 0 && stop_status == 0" in optware_policy and
-        "storage_optware_revoke_resume_allowed(1, EBUSY) == 0" in optware_policy_test and
-        "storage_optware_revoke_resume_allowed(1, -1) == 0" in optware_policy_test,
+        "storage_optware_mtd_revoke_resume_allowed(1, EBUSY) == 0" in optware_policy_test and
+        "storage_optware_mtd_revoke_resume_allowed(1, -1) == 0" in optware_policy_test,
         "Optware revoke resume policy must fail closed on every stop error")
 
 for path in (
