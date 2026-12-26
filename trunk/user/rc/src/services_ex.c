@@ -4342,13 +4342,18 @@ static int
 inadyn_lifecycle_lock_finish(int lock_fd, int operation_status,
 			     const char *operation)
 {
+	int saved_errno = errno;
+
 	if (inadyn_lifecycle_lock_release(lock_fd) != 0) {
 		int release_error = errno ? errno : EIO;
 		logmessage(LOGNAME, "Inadyn %s lifecycle lock release failed (status=%d)",
 			   operation, release_error);
-		if (operation_status == 0)
+		if (operation_status == 0) {
 			operation_status = release_error;
+			saved_errno = release_error;
+		}
 	}
+	errno = saved_errno;
 	return operation_status;
 }
 
@@ -5619,10 +5624,12 @@ notify_ddns_update_locked(void)
 	if (action == INADYN_DAEMON_ABORT) {
 		scan_error = snapshot.error > 0 ? snapshot.error : EIO;
 		process_snapshot_release(&snapshot);
-		errno = inadyn_presence_error(state, scan_error);
+		saved_errno = inadyn_presence_error(state, scan_error);
+		errno = saved_errno;
 		logmessage(LOGNAME,
 			   "DDNS update aborted: inadyn process inventory unknown (errno %d)",
-			   errno);
+			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	if (action == INADYN_DAEMON_START) {
@@ -5635,7 +5642,8 @@ notify_ddns_update_locked(void)
 		process_snapshot_release(&snapshot);
 		errno = saved_errno;
 		logmessage(LOGNAME, "DDNS update aborted: inadyn identity preflight failed (errno %d)",
-			   errno);
+			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 
@@ -5659,6 +5667,7 @@ notify_ddns_update_locked(void)
 		logmessage(LOGNAME,
 			   "DDNS update aborted: cannot snapshot last-known-good Inadyn config (errno=%d)",
 			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 
@@ -5687,15 +5696,17 @@ notify_ddns_update_locked(void)
 	saved_errno = errno;
 	process_snapshot_release(&snapshot);
 	if (result != 0) {
-		errno = saved_errno ? saved_errno : EIO;
+		saved_errno = saved_errno ? saved_errno : EIO;
+		errno = saved_errno;
 		if (config_snapshot.backup_path[0])
 			logmessage(LOGNAME,
 				   "Inadyn reload signal failed (errno=%d); last-known-good config snapshot retained: %s",
-				   errno, config_snapshot.backup_path);
+				   saved_errno, config_snapshot.backup_path);
 		else
 			logmessage(LOGNAME,
 				   "Inadyn reload signal failed (errno=%d); no previous config file was available for rollback",
-				   errno);
+				   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 
@@ -5747,7 +5758,8 @@ notify_ddns_manual_update_locked(void)
 		errno = saved_errno;
 		logmessage(LOGNAME,
 			   "manual DDNS refresh aborted: inadyn inventory unknown (errno %d)",
-			   errno);
+			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	if (state == PROCESS_PRESENCE_ABSENT) {
@@ -5765,7 +5777,8 @@ notify_ddns_manual_update_locked(void)
 		errno = saved_errno;
 		logmessage(LOGNAME,
 			   "manual DDNS refresh aborted: inadyn identity preflight failed (errno %d)",
-			   errno);
+			   saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	result = inadyn_signal_snapshot(&snapshot, SIGUSR1, inadyn_validate_identity,
@@ -5773,8 +5786,10 @@ notify_ddns_manual_update_locked(void)
 	saved_errno = errno;
 	process_snapshot_release(&snapshot);
 	if (result != 0) {
-		errno = saved_errno ? saved_errno : EIO;
-		logmessage(LOGNAME, "manual DDNS refresh signal failed (errno %d)", errno);
+		saved_errno = saved_errno ? saved_errno : EIO;
+		errno = saved_errno;
+		logmessage(LOGNAME, "manual DDNS refresh signal failed (errno %d)", saved_errno);
+		rc_service_lifecycle_restore_errno(saved_errno);
 		return -1;
 	}
 	return 0;

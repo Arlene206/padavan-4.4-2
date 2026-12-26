@@ -4704,6 +4704,53 @@ ddns_restart_service = c_function_body(lifecycle_services_ex, "restart_ddns(void
 assert 'inadyn_lifecycle_lock_acquire_status("restart", &lock_fd)' in ddns_restart_service
 assert "rc_ddns_restart_checked(" in ddns_restart_service
 
+# Inadyn update/manual-refresh failures return -1 and expose the concrete
+# process, identity, config snapshot, or signal error through errno. Keep that
+# error stable across diagnostics and snapshot cleanup.
+ddns_update_locked = c_function_body(
+    lifecycle_services_ex, "notify_ddns_update_locked(void)"
+)
+ddns_update_compact = "".join(ddns_update_locked.split())
+for diagnostic in (
+    "DDNSupdateaborted:inadynprocessinventoryunknown(errno%d)",
+    "DDNSupdateaborted:inadynidentitypreflightfailed(errno%d)",
+    "DDNSupdateaborted:cannotsnapshotlast-known-goodInadynconfig(errno=%d)",
+    "Inadynreloadsignalfailed(errno=%d);last-known-goodconfigsnapshotretained:%s",
+    "Inadynreloadsignalfailed(errno=%d);nopreviousconfigfilewasavailableforrollback",
+):
+    log_at = ddns_update_compact.index(diagnostic)
+    restore_at = ddns_update_compact.index(
+        "rc_service_lifecycle_restore_errno(saved_errno);", log_at
+    )
+    return_at = ddns_update_compact.index("return-1;", restore_at)
+    assert log_at < restore_at < return_at
+
+ddns_manual_locked = c_function_body(
+    lifecycle_services_ex, "notify_ddns_manual_update_locked(void)"
+)
+ddns_manual_compact = "".join(ddns_manual_locked.split())
+for diagnostic in (
+    "manualDDNSrefreshaborted:inadyninventoryunknown(errno%d)",
+    "manualDDNSrefreshaborted:inadynidentitypreflightfailed(errno%d)",
+    "manualDDNSrefreshsignalfailed(errno%d)",
+):
+    log_at = ddns_manual_compact.index(diagnostic)
+    restore_at = ddns_manual_compact.index(
+        "rc_service_lifecycle_restore_errno(saved_errno);", log_at
+    )
+    return_at = ddns_manual_compact.index("return-1;", restore_at)
+    assert log_at < restore_at < return_at
+
+ddns_lock_finish = c_function_body(
+    lifecycle_services_ex,
+    "inadyn_lifecycle_lock_finish(int lock_fd, int operation_status,"
+)
+ddns_lock_finish_compact = "".join(ddns_lock_finish.split())
+assert "intsaved_errno=errno;" in ddns_lock_finish_compact
+assert "errno=saved_errno;" in ddns_lock_finish_compact
+assert "saved_errno=release_error;" in ddns_lock_finish_compact
+
+
 for marker in (
     "IPv6 restart skipped because AP/router mode cannot be verified",
     "IPTV restart skipped because AP/router mode cannot be verified",
