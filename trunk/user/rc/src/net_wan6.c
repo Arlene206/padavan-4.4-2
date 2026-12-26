@@ -30,6 +30,7 @@
 #include <net/if.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include "route_status_policy.h"
 #include "wan6_teardown_policy.h"
 #include "wan_ipv6_service_policy.h"

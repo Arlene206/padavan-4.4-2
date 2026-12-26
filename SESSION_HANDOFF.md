@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- This checkpoint starts from main SHA `229ee33fba2174d5371995bae0c6f6262596181e`; read the live ref for the current HEAD.
+- This checkpoint starts from main SHA `6c72c3a388e7aebaec4e4f261ef34566430e8031`; read the live ref for the current HEAD.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,19 +51,19 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact-head SHA 229ee33fba2174d5371995bae0c6f6262596181e: AI handoff 52023431986, HTTPD 52023431938, LLTD lifecycle 52023431859, MiniUPnP options 52023431923, SSDP 52023431881, network/lease 52023431933, UDP 52023431850, NFQUEUE 52023431866, and select bounds 52023431848 PASS. DHCPv6 IA 52023431975 and WAN callback 52023431883 passed C regressions, then failed at line 505 because the checker expected two occurrences of unlock_errno=unlock_status!=0?(errno>0?errno:EIO):0; while current code has four: stale-generation, settings-snapshot failure, non-DHCPv6 callback and final callback cleanup. Current commit expects all four and pins error handling/order for the two additional early exits.
-2. Process lifecycle run 52023431885 on 229 was in progress at SmartDNS process-state/stop-postcondition after four preceding checks completed; poll exact run and inspect any failure. 802.1x run 52023431931 was in progress at RADIUS subattribute bounds.
-3. Parent b206: AI, HTTPD, MiniUPnP UDP/NFQUEUE/network/select/SSDP/options and 802.1x all PASS; DHCP/WAN passed C tests but failed the later unlock-count assertion fixed here. Parent 3244 Process failed at the RStats status/errno matcher, corrected in 229.
-4. XY-C1 run 52022778343 on production SHA 5a9ac680a34288f2655aec72c93b72ee804d404e failed at Build XY-C1; TRX/artifact were skipped. Inspect its Build job log and classify source vs infrastructure. No firmware L3 result exists.
-5. This commit only extends DHCP checker contracts plus handoff/log. No production C/test code or local test changes. Keep completed WAN IPv6/native-route, WAN selector/sysctl and WDS/APCLI slices closed absent new evidence.
+1. Exact-head SHA `6c72c3a388e7aebaec4e4f261ef34566430e8031`: AI handoff `52023691092`, MiniUPnP network/lease `52023691007`, NFQUEUE `52023690994`, UDP framing `52023691062`, SSDP M-SEARCH `52023691073`, select bounds `52023690996`, options parser `52023691058`, HTTPD security `52023691053`, and 802.1x `52023691098` PASS. DHCPv6 IA `52023691040` and WAN callback `52023691082` passed start-readiness and the related C regressions but failed at `check_dhcp6c_ia_publication.py:832` in the kernel-config retry ordering assertion; inspect before altering its contract.
+2. Process exact-head run `52023431885` on source-equivalent SHA 229 failed at `check_optional_app_start_status.py:639`. Verified production `services.c` emits `cannot verify LLTD readiness (errno=%d)`, while checker expects `status=%d`; update the checker to the real errno field.
+3. Confirmed production linker defect from XY-C1 Build `52022778343` on source SHA `5a9ac680a34288f2655aec72c93b72ee804d404e`: undefined `rc_service_lifecycle_restore_errno` references came from `vpn_server.o`, `vpn_client.o`, and `net_lan6.o`. The helper is `static inline` in `service_start_status.h`; those caller translation units lacked a direct include. `net_wan6.c` also has two calls and lacked the header. Current commit adds the include to all four C translation units, plus a source checker and XY-C1 hook/path filter.
+4. XY-C1 Build on 5a failed during the RC link; TRX and artifact upload were skipped. This fix must pass Build, TRX verification and artifact upload on one exact SHA before any L3 claim.
+5. This commit is an atomic four-TU source fix plus checker/workflow/handoff. No local MIPS cross-link or firmware image build is claimed. Keep completed WAN IPv6/native-route, WAN selector/sysctl and WDS/APCLI review slices closed absent new evidence.
 
 ## Verification boundary
 
-- Main SHA 229ee33fba2174d5371995bae0c6f6262596181e: AI 52023431986, HTTPD 52023431938, LLTD 52023431859, MiniUPnP options 52023431923, SSDP 52023431881, network/lease 52023431933, UDP 52023431850, NFQUEUE 52023431866, and select 52023431848 PASS.
-- Same SHA: DHCPv6 IA 52023431975 and WAN callback 52023431883 C regressions passed, but checker failed because it expected two callback unlock errno assignments; production has four paths. Extended in this commit.
-- Same SHA Process inventory 52023431885 was in progress at SmartDNS after four completed checks; 802.1x 52023431931 was in progress at RADIUS subattribute bounds.
-- XY-C1 run 52022778343 on production SHA 5a9ac680a34288f2655aec72c93b72ee804d404e failed at Build XY-C1; TRX/artifact did not run. No firmware L3/L4 claim.
-- This is checker/handoff-only. No local test execution is claimed.
+- Main SHA `6c72c3a388e7aebaec4e4f261ef34566430e8031`: AI `52023691092`, MiniUPnP network/lease `52023691007`, NFQUEUE `52023690994`, UDP `52023691062`, SSDP `52023691073`, select `52023690996`, options `52023691058`, HTTPD `52023691053`, and 802.1x `52023691098` PASS. DHCPv6 IA `52023691040` and WAN callback `52023691082` failed after their C regression stages at `check_dhcp6c_ia_publication.py:832`.
+- Process run `52023431885` failed at the stale LLTD diagnostic matcher: production says `cannot verify LLTD readiness (errno=%d)`; checker expects `status=%d`.
+- XY-C1 Build `52022778343` on production SHA `5a9ac680a34288f2655aec72c93b72ee804d404e` failed at RC link with undefined helper references from vpn_server.o, vpn_client.o and net_lan6.o. TRX/artifact were skipped. The current source fix adds direct visibility of the static-inline definition to all four RC callers; a static checker is wired into XY-C1.
+- No local cross-compile, target firmware Build/TRX/artifact or physical-router L4 result is claimed until exact-head Actions verify them.
+- A PASS on an older SHA does not validate a newer SHA. Check Actions associated with the exact current main HEAD.
 
 ## Mandatory handoff checkpoint
 
@@ -73,13 +73,13 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-head Actions for this checker update:
-- DHCPv6 IA publication and WAN DHCP callback: verify all four unlock-errno paths and new early-exit ordering assertions.
-- Process inventory/lifecycle run 52023431885: inspect completion/failure after SmartDNS.
-- 802.1x run 52023431931: inspect RADIUS subattribute and remaining signal/FD_SET regressions.
-- XY-C1 Build log from run 52022778343 on production SHA 5a9ac680a34288f2655aec72c93b72ee804d404e; classify failure and require Build+TRX+artifact on one SHA for L3.
+Fetch live `main` and inspect exact-head Actions:
+- `XY-C1 Firmware Validation`: verify the RC linker now resolves the inline errno helper and require full Build, TRX verification and artifact upload on the same SHA.
+- `RC lifecycle errno helper include scope`: confirm every RC C caller contains exactly one direct include.
+- `DHCPv6 IA publication` / `WAN DHCP callback`: inspect the retry-order assertion at checker line 832 against current `ifaddrconf()` and update only a stale assertion.
+- `Process inventory/lifecycle`: change LLTD diagnostic matcher from `status=%d` to the verified production `errno=%d`.
 
-Read failed logs. Continue distinct P1 caller-backed startup/lifecycle work without repeating completed WAN/IPv6/interface/WDS slices.
+Read failed job logs; continue another distinct P1 startup/lifecycle task while firmware is pending.
 
 ## Standing rules
 

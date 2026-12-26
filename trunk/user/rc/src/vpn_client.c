@@ -27,6 +27,7 @@
 #include <fcntl.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include <nvram_linux.h>
 #include <process_inventory.h>
 #include "process_presence_start_policy.h"

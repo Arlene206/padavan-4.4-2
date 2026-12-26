@@ -26,6 +26,7 @@
 #include <fcntl.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include "firewall_ppp_interface_policy.h"
 #include "vpn_server_lease_policy.h"
 #include "vpn_server_route_acl_policy.h"

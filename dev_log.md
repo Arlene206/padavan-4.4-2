@@ -1,3 +1,10 @@
+## 2026-12-26 — Fix RC inline errno helper visibility for XY-C1 link
+
+- XY-C1 Build job `52022778343` on production SHA `5a9ac680a34288f2655aec72c93b72ee804d404e` failed at final RC link: undefined `rc_service_lifecycle_restore_errno` references from `vpn_server.o`, `vpn_client.o`, and `net_lan6.o`. The helper is `static inline` in `service_start_status.h`; the referring translation units lacked a direct include. Added direct includes after `rc.h` in `net_lan6.c`, `net_wan6.c`, `vpn_client.c`, and `vpn_server.c`.
+- Added `scripts/check_service_start_errno_header.py`, requiring exactly one direct include in every top-level RC C caller, and wired the checker plus affected source paths into XY-C1.
+- 6c exact-head AI/HTTPD/MiniUPnP/802.1x checks PASS. DHCPv6 IA and WAN callback later failed at retry-order checker line 832; Process on 229 failed at LLTD readiness matcher line 639 (production text uses errno). These are separate follow-up checker fixes.
+- No local MIPS cross-link or firmware image build was run. Await exact-head XY-C1 Build/TRX/artifact before any L3 claim. THIS COMMIT.
+
 ## 2026-12-26 — Extend DHCPv6 callback unlock path contract
 
 - Exact-head 229 SHA 229ee33fba2174d5371995bae0c6f6262596181e: DHCPv6 IA 52023431975 and WAN callback 52023431883 passed GNU89 rollback/callback-generation tests, then failed line 505 because checker expected two unlock errno captures. Current dhcp6c_main() has four captures: stale-generation reject, settings snapshot reject, non-DHCPv6 callback reject, and final callback teardown.

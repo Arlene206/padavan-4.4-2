@@ -31,6 +31,7 @@
 #include <net/if.h>
 
 #include "rc.h"
+#include "service_start_status.h"
 #include "lan_addr6_reload_policy.h"
 #include "wan_nvram_status_policy.h"
 
