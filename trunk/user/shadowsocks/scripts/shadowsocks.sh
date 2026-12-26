@@ -299,11 +299,56 @@ ss_cgroup_attach_worker() {
 }
 
 
+ss_cgroup_cleanup_move_tasks() {
+	[ "$#" -eq 2 ] || return 2
+	[ -d "$1" ] || return 0
+	cat "$1/tasks" > "$2"
+}
+
+ss_cgroup_cleanup_remove_dir() {
+	[ "$#" -eq 1 ] || return 2
+	[ -d "$1" ] || return 0
+	rmdir "$1"
+}
+
 cgroups_cleanup() {
-	cat /sys/fs/cgroup/cpu/$NAME/tasks > /sys/fs/cgroup/cpu/tasks
-	cat /sys/fs/cgroup/memory/$NAME/tasks > /sys/fs/cgroup/memory/tasks
-	rmdir /sys/fs/cgroup/cpu/$NAME
-	rmdir /sys/fs/cgroup/memory/$NAME
+	local cpu_cgroup="/sys/fs/cgroup/cpu/$NAME"
+	local memory_cgroup="/sys/fs/cgroup/memory/$NAME"
+	local cleanup_status=0
+	local command_status=0
+
+	if ss_cgroup_cleanup_move_tasks "$cpu_cgroup" "/sys/fs/cgroup/cpu/tasks"; then
+		:
+	else
+		command_status=$?
+		cleanup_status=$command_status
+	fi
+	if ss_cgroup_cleanup_remove_dir "$cpu_cgroup"; then
+		:
+	else
+		command_status=$?
+		if [ "$cleanup_status" -eq 0 ]; then
+			cleanup_status=$command_status
+		fi
+	fi
+	if ss_cgroup_cleanup_move_tasks "$memory_cgroup" "/sys/fs/cgroup/memory/tasks"; then
+		:
+	else
+		command_status=$?
+		if [ "$cleanup_status" -eq 0 ]; then
+			cleanup_status=$command_status
+		fi
+	fi
+	if ss_cgroup_cleanup_remove_dir "$memory_cgroup"; then
+		:
+	else
+		command_status=$?
+		if [ "$cleanup_status" -eq 0 ]; then
+			cleanup_status=$command_status
+		fi
+	fi
+
+	return "$cleanup_status"
 }
 
 gen_config_file() {
@@ -1320,7 +1365,15 @@ ssp_close() {
 		close_status=$command_status
 		log "Shadowsocks firewall cleanup failed (status=$command_status)"
 	fi
-	cgroups_cleanup
+	if cgroups_cleanup; then
+		:
+	else
+		command_status=$?
+		if [ "$close_status" -eq 0 ]; then
+			close_status=$command_status
+		fi
+		log "Shadowsocks cgroup cleanup failed (status=$command_status)"
+	fi
 	for cleanup_directive in \
 		'no-resolv' \
 		'server=127.0.0.1' \

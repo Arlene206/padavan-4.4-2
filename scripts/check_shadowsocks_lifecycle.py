@@ -612,11 +612,12 @@ require("config PGREP\n\tbool \"pgrep\"\n\tdefault y" in busybox_config and
 close = script[script.index("ssp_close() {"):script.index("\n\n\nclear_iptable() {")]
 ordered(close, ["if kill_process; then", "command_status=$?",
                  'return "$command_status"', "rm -rf /tmp/cdn",
-                 'if "$SS_RULES" -f; then', "cgroups_cleanup",
+                 'if "$SS_RULES" -f; then', "if cgroups_cleanup; then",
+                 'log "Shadowsocks cgroup cleanup failed',
                  "if clear_iptable; then",
                  'log "Shadowsocks INPUT firewall cleanup failed',
                  "if ss_restart_dhcpd; then", 'return "$close_status"'],
-        "preserve firewall/cgroup state until processes stop and propagate firewall/DNSMasq cleanup errors")
+        "preserve firewall/cgroup state until processes stop and propagate cgroup/firewall/DNSMasq cleanup errors")
 restart_dhcpd = shell_function(script, "ss_restart_dhcpd")
 run_detect = shell_function(script, "ss_run_detect")
 require('/sbin/restart_dhcpd 9>&-' in restart_dhcpd and
@@ -903,13 +904,20 @@ require('eval("/usr/bin/shadowsocks.sh", "start")' in ss_start_c and
         "RC callers must delegate complete Shadowsocks transitions to the lock-owning launcher")
 print("Shadowsocks lifecycle serialization and RC integration source contract: PASS")
 
-cgroup_helpers = script[script.index("ss_cgroup_mkdir() {"):script.index("cgroups_cleanup() {")]
-cgroup_init = cgroup_helpers[cgroup_helpers.index("cgroups_init() {"):]
+cgroup_helpers = script[script.indexOf("ss_cgroup_mkdir() {"):script.indexOf("cgroups_cleanup() {")]
+cgroup_init = cgroup_helpers[cgroup_helpers.indexOf("cgroups_init() {"):]
+cgroup_cleanup_move = shell_function(script, "ss_cgroup_cleanup_move_tasks")
+cgroup_cleanup_remove = shell_function(script, "ss_cgroup_cleanup_remove_dir")
+cgroup_cleanup = shell_function(script, "cgroups_cleanup")
 require(
-    "mkdir -p \"$1\"" in cgroup_helpers
-    and 'printf \'%s\\n\' "$1" > "$2"' in cgroup_helpers
-    and 'cat "$1"' in cgroup_helpers,
-    "cgroup filesystem operations must be isolated behind testable helpers",
+    "mkdir -p \\"$1\\"" in cgroup_helpers
+    and 'printf \'%s\\\\n\' "$1" > "$2"' in cgroup_helpers
+    and 'cat "$1"' in cgroup_helpers
+    and '[ -d "$1" ] || return 0' in cgroup_cleanup_move
+    and 'cat "$1/tasks" > "$2"' in cgroup_cleanup_move
+    and '[ -d "$1" ] || return 0' in cgroup_cleanup_remove
+    and 'rmdir "$1"' in cgroup_cleanup_remove,
+    "cgroup filesystem operations must be isolated behind testable helpers and tolerate already-absent groups",
 )
 for operation in (
     "ss_cgroup_mkdir \"$cpu_dir\"",
@@ -926,8 +934,22 @@ for marker in (
     "CPU shares write failure",
     "memory limit write failure",
     "memory limit readback failure",
+    "CPU cgroup task migration failure propagation",
+    "memory cgroup directory removal failure propagation",
+    "absent cgroup directories were not treated as an already-clean state",
 ):
     require(marker in startup_test, f"cgroup regression is missing {marker}")
+require(
+    all(operation in cgroup_cleanup for operation in (
+        'ss_cgroup_cleanup_move_tasks "$cpu_cgroup" "/sys/fs/cgroup/cpu/tasks"',
+        'ss_cgroup_cleanup_remove_dir "$cpu_cgroup"',
+        'ss_cgroup_cleanup_move_tasks "$memory_cgroup" "/sys/fs/cgroup/memory/tasks"',
+        'ss_cgroup_cleanup_remove_dir "$memory_cgroup"',
+    ))
+    and cgroup_cleanup.count("command_status=$?") >= 4
+    and 'return "$cleanup_status"' in cgroup_cleanup,
+    "cgroups_cleanup must attempt all operations and preserve the first cleanup error",
+)
 print("Shadowsocks cgroup initialization status source contract: PASS")
 
 dns_proxy_config = shell_function(script, "ss_dns_proxy_config_read")

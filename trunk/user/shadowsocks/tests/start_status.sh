@@ -14,6 +14,9 @@ sed -n \
 	-e '/^ss_cgroup_mkdir() {/,/^}/p' \
 	-e '/^ss_cgroup_write_value() {/,/^}/p' \
 	-e '/^ss_cgroup_read_value() {/,/^}/p' \
+	-e '/^ss_cgroup_cleanup_move_tasks() {/,/^}/p' \
+	-e '/^ss_cgroup_cleanup_remove_dir() {/,/^}/p' \
+	-e '/^cgroups_cleanup() {/,/^}/p' \
 	-e '/^cgroups_init() {/,/^}/p' \
 	-e '/^rules() {/,/^}/p' \
 	-e '/^ssp_record_start_failure() {/,/^}/p' \
@@ -44,6 +47,33 @@ PATH="$MOCK_BIN:$PATH"
 export PATH
 
 fail() { echo "Shadowsocks startup status regression: FAIL: $*" >&2; exit 1; }
+
+# Exercise the production helpers against an unprivileged temporary hierarchy.
+CGROUP_HELPER_TEST="$TMP_DIR/cgroup-helper-test"
+mkdir -p "$CGROUP_HELPER_TEST/group" "$CGROUP_HELPER_TEST/parent"
+printf '123\n456\n' > "$CGROUP_HELPER_TEST/group/tasks"
+: > "$CGROUP_HELPER_TEST/parent/tasks"
+if ss_cgroup_cleanup_move_tasks "$CGROUP_HELPER_TEST/group" "$CGROUP_HELPER_TEST/parent/tasks"; then
+	:
+else
+	fail "cgroup task migration helper rejected a valid temporary hierarchy"
+fi
+cmp -s "$CGROUP_HELPER_TEST/group/tasks" "$CGROUP_HELPER_TEST/parent/tasks" ||
+	fail "cgroup task migration helper did not preserve the task list"
+rm -f "$CGROUP_HELPER_TEST/group/tasks"
+if ss_cgroup_cleanup_remove_dir "$CGROUP_HELPER_TEST/group"; then
+	:
+else
+	fail "cgroup directory removal helper rejected an empty directory"
+fi
+[ ! -d "$CGROUP_HELPER_TEST/group" ] ||
+	fail "cgroup directory removal helper left the directory behind"
+if ss_cgroup_cleanup_move_tasks "$CGROUP_HELPER_TEST/missing" "$CGROUP_HELPER_TEST/parent/tasks" &&
+   ss_cgroup_cleanup_remove_dir "$CGROUP_HELPER_TEST/missing"; then
+	:
+else
+	fail "absent cgroup directories were not treated as an already-clean state"
+fi
 record() { printf '%s\n' "$*" >> "$CALL_LOG"; }
 log() { record "log:$*"; printf '%s\n' "$*" >> "$LOG_FILE"; }
 
@@ -506,7 +536,22 @@ ss_stop_named_processes() {
 	record "stop_named:$*"
 	return "${FAIL_NAMED_STOP:-0}"
 }
-cgroups_cleanup() { record cgroups_cleanup; return 0; }
+ss_cgroup_cleanup_move_tasks() {
+	record "cgroup_move:$1"
+	case "$1" in
+		/sys/fs/cgroup/cpu/shadowsocksr) return "${FAIL_CGROUP_CPU_MOVE:-0}" ;;
+		/sys/fs/cgroup/memory/shadowsocksr) return "${FAIL_CGROUP_MEMORY_MOVE:-0}" ;;
+		*) return 90 ;;
+	esac
+}
+ss_cgroup_cleanup_remove_dir() {
+	record "cgroup_remove:$1"
+	case "$1" in
+		/sys/fs/cgroup/cpu/shadowsocksr) return "${FAIL_CGROUP_CPU_REMOVE:-0}" ;;
+		/sys/fs/cgroup/memory/shadowsocksr) return "${FAIL_CGROUP_MEMORY_REMOVE:-0}" ;;
+		*) return 90 ;;
+	esac
+}
 clear_iptable() { record clear_iptable; return "${FAIL_CLEAR_IPTABLE:-0}"; }
 ss_restart_dhcpd() { record restart_dhcpd; return "${FAIL_RESTART_DHCPD:-0}"; }
 ss_run_detect() { record detect; return "${FAIL_DETECT_SCRIPT:-0}"; }
@@ -527,7 +572,8 @@ close_reset() {
 	pppoemwan=0
 	unset FAIL_SS_RULES FAIL_MONITOR_STOP FAIL_NAMED_STOP
 	unset FAIL_RESTART_DHCPD FAIL_DETECT_SCRIPT FAIL_DNSMASQ_CLEANUP
-	unset FAIL_CLEAR_IPTABLE
+	unset FAIL_CLEAR_IPTABLE FAIL_CGROUP_CPU_MOVE FAIL_CGROUP_CPU_REMOVE
+	unset FAIL_CGROUP_MEMORY_MOVE FAIL_CGROUP_MEMORY_REMOVE
 }
 close_expect_status() {
 	expected=$1
@@ -560,12 +606,35 @@ close_expect_status 0 "healthy shutdown"
 close_called stop_monitor
 close_called 'stop_named:v2ray xray ss-redir ssr-redir ss-local trojan ipt2socks srelay ssr-server chinadns-ng dns2tcp dnsproxy microsocks'
 close_called 'ss_rules:-f'
-close_called cgroups_cleanup
+close_called 'cgroup_move:/sys/fs/cgroup/cpu/shadowsocksr'
+close_called 'cgroup_remove:/sys/fs/cgroup/cpu/shadowsocksr'
+close_called 'cgroup_move:/sys/fs/cgroup/memory/shadowsocksr'
+close_called 'cgroup_remove:/sys/fs/cgroup/memory/shadowsocksr'
 close_called clear_iptable
 close_called 'dnsmasq_remove:no-resolv'
 close_called 'dnsmasq_remove:conf-dir=/tmp/dnsmasq.dom/'
 close_called restart_dhcpd
 close_called detect
+
+close_reset
+FAIL_CGROUP_CPU_MOVE=77
+close_expect_status 77 "CPU cgroup task migration failure propagation"
+close_called 'cgroup_move:/sys/fs/cgroup/cpu/shadowsocksr'
+close_called 'cgroup_remove:/sys/fs/cgroup/cpu/shadowsocksr'
+close_called 'cgroup_move:/sys/fs/cgroup/memory/shadowsocksr'
+close_called 'cgroup_remove:/sys/fs/cgroup/memory/shadowsocksr'
+grep -Fq 'Shadowsocks cgroup cleanup failed (status=77)' "$LOG_FILE" ||
+	fail "CPU cgroup cleanup failure was not logged"
+
+close_reset
+FAIL_CGROUP_MEMORY_REMOVE=78
+close_expect_status 78 "memory cgroup directory removal failure propagation"
+close_called 'cgroup_move:/sys/fs/cgroup/cpu/shadowsocksr'
+close_called 'cgroup_remove:/sys/fs/cgroup/cpu/shadowsocksr'
+close_called 'cgroup_move:/sys/fs/cgroup/memory/shadowsocksr'
+close_called 'cgroup_remove:/sys/fs/cgroup/memory/shadowsocksr'
+grep -Fq 'Shadowsocks cgroup cleanup failed (status=78)' "$LOG_FILE" ||
+	fail "memory cgroup removal failure was not logged"
 
 close_reset
 FAIL_RESTART_DHCPD=73
