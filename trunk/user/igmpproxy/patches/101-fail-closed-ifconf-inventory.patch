@@ -1,0 +1,117 @@
+--- a/src/igmpproxy.c
++++ b/src/igmpproxy.c
+@@ -197,7 +197,11 @@
+     sigaction(SIGINT, &sa, NULL);
+ 
+     // Loads configuration for Physical interfaces...
++    Err = buildIfVc();
++    if (Err != 0) {
++        my_log(LOG_ERR, Err, "Unable to enumerate network interfaces");
++        return 0;
++    }
+-    buildIfVc();
+ 
+     // Configures IF states and settings
+     configureVifs();
+--- a/src/igmpproxy.h
++++ b/src/igmpproxy.h
+@@ -189,1 +189,1 @@
+-void buildIfVc( void );
++int buildIfVc( void );
+--- a/src/ifvc.c
++++ b/src/ifvc.c
+@@ -33,6 +33,7 @@
+ */
+ 
+ #include "igmpproxy.h"
++#include "igmpproxy_select_fd_policy.h"
+ 
+ /* We need a temporary copy to not break strict aliasing rules */
+ static inline uint32_t s_addr_from_sockaddr(const struct sockaddr *addr) {
+@@ -68,19 +69,28 @@
+         return err;
+     }
+ 
++    IoCtlReq.ifc_buf = (void *)IfVc;
++    IoCtlReq.ifc_len = sizeof( IfVc );
++
++    if ( ioctl( Sock, SIOCGIFCONF, &IoCtlReq ) < 0 ) {
++        err = errno ? errno : EIO;
++        my_log(LOG_ERR, err, "ioctl SIOCGIFCONF");
++        close(Sock);
++        return err;
++    }
++    if (!igmpproxy_ifconf_length_is_valid(IoCtlReq.ifc_len, sizeof(IfVc))) {
++        my_log(LOG_ERR, EIO, "ioctl SIOCGIFCONF returned an invalid or truncated inventory");
++        close(Sock);
++        return EIO;
++    }
++
++    /* Do not mark existing VIFs lost until the inventory is trustworthy. */
+-    // aimwang: set all downstream IF as lost, for check IF exist or gone.
+     for (Dp = IfDescVc; Dp < IfDescEp; Dp++) {
+         if (Dp->state == IF_STATE_DOWNSTREAM) {
+             Dp->state = IF_STATE_LOST;
+         }
+     }
+ 
+-    IoCtlReq.ifc_buf = (void *)IfVc;
+-    IoCtlReq.ifc_len = sizeof( IfVc );
+-
+-    if ( ioctl( Sock, SIOCGIFCONF, &IoCtlReq ) < 0 )
+-        my_log( LOG_ERR, errno, "ioctl SIOCGIFCONF" );
+-
+     IfEp = (void *)((char *)IfVc + IoCtlReq.ifc_len);
+ 
+     for ( IfPt = IfVc; IfPt < IfEp; IfPt = IfNext ) {
+@@ -215,15 +225,19 @@
+ ** the module will fail if they are called before the vector is build.
+ **
+ */
++int buildIfVc(void) {
+-void buildIfVc(void) {
+     struct ifreq IfVc[ sizeof( IfDescVc ) / sizeof( IfDescVc[ 0 ] )  ];
+     struct ifreq *IfEp;
+     struct Config *config = getCommonConfig();
+ 
+     int Sock;
++    int err;
+ 
++    if ( (Sock = socket( AF_INET, SOCK_DGRAM, 0 )) < 0 ) {
++        err = errno ? errno : EIO;
++        my_log(LOG_ERR, err, "RAW socket open");
++        return err;
++    }
+-    if ( (Sock = socket( AF_INET, SOCK_DGRAM, 0 )) < 0 )
+-        my_log( LOG_ERR, errno, "RAW socket open" );
+ 
+     /* get If vector
+      */
+@@ -233,8 +247,17 @@
+         IoCtlReq.ifc_buf = (void *)IfVc;
+         IoCtlReq.ifc_len = sizeof( IfVc );
+ 
++        if ( ioctl( Sock, SIOCGIFCONF, &IoCtlReq ) < 0 ) {
++            err = errno ? errno : EIO;
++            my_log(LOG_ERR, err, "ioctl SIOCGIFCONF");
++            close(Sock);
++            return err;
++        }
++        if (!igmpproxy_ifconf_length_is_valid(IoCtlReq.ifc_len, sizeof(IfVc))) {
++            my_log(LOG_ERR, EIO, "ioctl SIOCGIFCONF returned an invalid or truncated inventory");
++            close(Sock);
++            return EIO;
++        }
+-        if ( ioctl( Sock, SIOCGIFCONF, &IoCtlReq ) < 0 )
+-            my_log( LOG_ERR, errno, "ioctl SIOCGIFCONF" );
+ 
+         IfEp = (void *)((char *)IfVc + IoCtlReq.ifc_len);
+     }
+@@ -339,6 +362,7 @@
+     }
+ 
+     close( Sock );
++    return 0;
+ }
+ 
+ /*

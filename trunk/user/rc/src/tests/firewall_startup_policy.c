@@ -1,0 +1,271 @@
+#include <assert.h>
+#include <errno.h>
+#include "../firewall_startup_policy.h"
+#include "../service_start_status.h"
+#include "../init_router_result_policy.h"
+
+static void
+test_firewall_failure_degrades_router_readiness(void)
+{
+	int status;
+
+	/* Required firewall/NAT operations report their original failure. */
+	status = firewall_startup_policy_wan_failure_status(
+		0, 0, 1, EIO, 0, 0, 0, 0, 0, 0, 0);
+	assert(status == EIO);
+	status = firewall_startup_policy_wan_failure_status(
+		0, 0, 1, 0, 1, EIO, 0, 0, 0, 0, 0);
+	assert(status == EIO);
+	status = firewall_startup_policy_wan_failure_status(
+		0, 0, 0, -1, 0, -1, 1, EIO, 0, 0, 0);
+	assert(status == EIO);
+	status = firewall_startup_policy_wan_failure_status(
+		0, 0, 0, -1, 0, -1, 0, -1, EBUSY, 0, 0);
+	assert(status == EBUSY);
+	status = firewall_startup_policy_wan_failure_status(
+		0, 0, 0, -1, 0, -1, 0, -1, 0, 1, EIO);
+	assert(status == EIO);
+
+	/* Unreadable selectors take precedence and preserve the first status. */
+	status = firewall_startup_policy_wan_failure_status(
+		EBUSY, EIO, 0, -1, 0, -1, 0, -1, EIO, 0, 0);
+	assert(status == EBUSY);
+
+	/* Irrelevant failed baselines remain compatible with disabled features. */
+	assert(firewall_startup_policy_wan_failure_status(
+		0, 0, 0, -1, 1, EIO, 0, EIO, 0, 0, 0) == 0);
+
+	/* A required failure maps to DEGRADED and never overwrites an earlier error. */
+	status = firewall_startup_policy_wan_failure_status(
+		0, 0, 1, EIO, 0, 0, 0, 0, 0, 0, 0);
+	assert(status == EIO);
+	assert(init_router_result_from_boot_status(
+		rc_first_service_start_status(0, status)) == INIT_ROUTER_RESULT_DEGRADED);
+	assert(rc_first_service_start_status(EBUSY, status) == EBUSY);
+}
+
+static void
+test_switch_wan_readiness_is_always_required(void)
+{
+	/* Disabled firewall/NAT settings cannot bypass switch WAN readiness. */
+	assert(firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, 0, 0, 0));
+	assert(!firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, EIO, 0, 0));
+	assert(!firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, ETIMEDOUT, 0, 0));
+	assert(!firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, -1, 0, 0));
+
+	/* VLAN isolation and failed WAN PHY reconciliation both block WAN. */
+	assert(!firewall_startup_policy_allows_wan(1, 0, 0, 0, 1, 0, EIO, 0, 0));
+}
+
+static void
+test_disabled_ipv6_requires_verified_global_disable(void)
+{
+	/* Configured-disabled IPv6 must be verified even with firewall/NAT off. */
+	assert(firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, 0, 1, 0));
+	assert(!firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, 0, 1, EIO));
+	assert(!firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, 0, 1, -1));
+	/* Enabled IPv6 remains governed by the existing firewall-filter gate. */
+	assert(firewall_startup_policy_allows_wan(0, -1, 1, -1, 0, -1, 0, 0, EIO));
+}
+
+static void
+test_unreadable_firewall_enable_state_blocks_wan(void)
+{
+	/* A failed checked NVRAM read must never collapse to "firewall disabled". */
+	assert(!firewall_startup_policy_allows_wan_checked(
+		EIO, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_allows_wan_checked(
+		0, EIO, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_allows_wan_checked(
+		EIO, EIO, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+
+	/* Successful reads retain explicit disabled-feature compatibility. */
+	assert(firewall_startup_policy_allows_wan_checked(
+		0, 0, 0, -1, 0, -1, 0, -1, 0, 0, 0));
+}
+
+
+static void
+test_upnp_boot_requires_verified_wan_and_firewall_prerequisites(void)
+{
+	assert(firewall_startup_policy_upnp_boot_allowed(0, 0, 0));
+	assert(!firewall_startup_policy_upnp_boot_allowed(0, EIO, 0));
+	assert(!firewall_startup_policy_upnp_boot_allowed(0, 0, EIO));
+	assert(!firewall_startup_policy_upnp_boot_allowed(0, 0, -1));
+	assert(!firewall_startup_policy_upnp_boot_allowed(1, 0, 0));
+	assert(!firewall_startup_policy_upnp_boot_allowed(1, EIO, 0));
+}
+
+static void
+test_protected_listeners_require_verified_router_firewall(void)
+{
+	/* Router management listeners can run while WAN is down if filtering is verified. */
+	assert(firewall_startup_policy_protected_listeners_boot_allowed(0, 0));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed(0, EIO));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed(0, -1));
+
+	/* AP-mode management stays available without a router-side firewall. */
+	assert(firewall_startup_policy_protected_listeners_boot_allowed(1, 0));
+	assert(firewall_startup_policy_protected_listeners_boot_allowed(1, EIO));
+
+	/* A checked mode read preserves the router/AP distinction. */
+	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 0, 0));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 0, EIO));
+	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 1, 0));
+	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 1, EIO));
+
+	/*
+	 * Unknown mode may use AP-safe bridge setup, but must never inherit AP's
+	 * listener exception: the router INPUT firewall was not verified.
+	 */
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed_checked(EIO, 1, 0));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed_checked(EIO, 1, EIO));
+	assert(!firewall_startup_policy_protected_listeners_boot_allowed_checked(-EIO, 1, 0));
+
+	/* An explicitly disabled router firewall remains a verified configuration. */
+	assert(firewall_startup_policy_protected_listeners_boot_allowed_checked(0, 0, 0));
+}
+
+static void
+test_runtime_protected_listener_start_requires_verified_firewall(void)
+{
+	assert(firewall_startup_policy_protected_listener_start_status(1) == 0);
+	assert(firewall_startup_policy_protected_listener_start_status(0) == EACCES);
+}
+
+static void
+test_runtime_listener_refresh_does_not_reuse_ap_boot_exception(void)
+{
+	/* AP boot is allowed locally, but does not authorize a later router mode. */
+	assert(firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 1, 0, 0, 1, EIO));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 1, 0, 0, 0, 0));
+
+	/* A verified router boot retains access only while refreshes keep passing. */
+	assert(firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, 0, 0, 0, EIO));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, 0, EIO, 0, 0));
+
+	/* An unverified/failed router boot cannot be upgraded by a later refresh. */
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 1, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		EIO, 1, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, EIO, 0, 0, 0));
+
+	/* A currently verified AP remains allowed even after a router boot failure. */
+	assert(firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+		0, 0, EIO, 0, 1, EIO));
+}
+
+static void
+test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites(void)
+{
+	assert(firewall_startup_policy_vpn_boot_allowed(0, 0, 0));
+	assert(!firewall_startup_policy_vpn_boot_allowed(0, EIO, 0));
+	assert(!firewall_startup_policy_vpn_boot_allowed(0, 0, EIO));
+	assert(!firewall_startup_policy_vpn_boot_allowed(0, EIO, EIO));
+	assert(!firewall_startup_policy_vpn_boot_allowed(1, 0, 0));
+}
+
+static void
+test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall(void)
+{
+	assert(firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 0, 0));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(0, 0, 0, 0));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 1, 0));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, EIO, 0, 0));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 0, EIO));
+	assert(!firewall_startup_policy_remote_service_runtime_refresh_allowed(1, 0, 0, -1));
+}
+
+static int runtime_listener_stop_calls;
+
+static int
+runtime_listener_stop_first(void)
+{
+	runtime_listener_stop_calls++;
+	return EIO;
+}
+
+static int
+runtime_listener_stop_second(void)
+{
+	runtime_listener_stop_calls++;
+	return ENOENT;
+}
+
+static int
+runtime_listener_stop_third(void)
+{
+	runtime_listener_stop_calls++;
+	return 0;
+}
+
+static void
+test_runtime_listener_revocation_stops_existing_listeners(void)
+{
+	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
+		runtime_listener_stop_first,
+		runtime_listener_stop_second,
+		runtime_listener_stop_third
+	};
+	size_t stop_count = sizeof(stop_functions) / sizeof(stop_functions[0]);
+
+	runtime_listener_stop_calls = 0;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		1, stop_functions, stop_count) == 0);
+	assert(runtime_listener_stop_calls == 0);
+
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		0, stop_functions, stop_count) == EIO);
+	assert(runtime_listener_stop_calls == 3);
+
+	errno = 0;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		0, NULL, 1) == EINVAL);
+	assert(errno == EINVAL);
+}
+
+int
+main(void)
+{
+	/* An explicitly disabled firewall does not require default filter rules. */
+	assert(firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, 0, 0, 0));
+	assert(firewall_startup_policy_allows_wan(0, -1, 1, -1, 0, -1, 0, 0, 0));
+
+	/* Enabled NAT is always a WAN-start prerequisite, even without filtering. */
+	assert(!firewall_startup_policy_allows_wan(0, -1, 0, -1, 1, -1, 0, 0, 0));
+	assert(!firewall_startup_policy_allows_wan(0, -1, 0, -1, 1, 1, 0, 0, 0));
+	assert(firewall_startup_policy_allows_wan(0, -1, 1, -1, 1, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_allows_wan(1, 0, 0, -1, 1, -1, 0, 0, 0));
+
+	/* A disabled NAT feature may tolerate failure to install its empty baseline. */
+	assert(firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, 0, 0, 0));
+	assert(firewall_startup_policy_allows_wan(1, 0, 0, -1, 0, -1, 0, 0, 0));
+
+	/* Enabled firewall still requires IPv4 and each active IPv6 filter. */
+	assert(firewall_startup_policy_allows_wan(1, 0, 0, -1, 0, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_allows_wan(1, -1, 0, 0, 0, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_allows_wan(1, 0, 1, -1, 0, 0, 0, 0, 0));
+	assert(firewall_startup_policy_allows_wan(1, 0, 1, 0, 0, 0, 0, 0, 0));
+	assert(!firewall_startup_policy_allows_wan(1, -1, 1, 0, 0, 0, 0, 0, 0));
+
+	test_upnp_boot_requires_verified_wan_and_firewall_prerequisites();
+	test_protected_listeners_require_verified_router_firewall();
+	test_runtime_protected_listener_start_requires_verified_firewall();
+	test_runtime_listener_refresh_does_not_reuse_ap_boot_exception();
+	test_runtime_listener_revocation_stops_existing_listeners();
+	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
+	test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall();
+	test_unreadable_firewall_enable_state_blocks_wan();
+	test_firewall_failure_degrades_router_readiness();
+	test_switch_wan_readiness_is_always_required();
+	test_disabled_ipv6_requires_verified_global_disable();
+	return 0;
+}

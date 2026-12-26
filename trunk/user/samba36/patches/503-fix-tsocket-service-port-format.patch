@@ -1,0 +1,5 @@
+--- a/lib/tsocket/tsocket_bsd.c
++++ b/lib/tsocket/tsocket_bsd.c
+@@ -386 +386 @@
+-	snprintf(port_str, sizeof(port_str) - 1, "%u", port);
++	snprintf(port_str, sizeof(port_str), "%u", port);

@@ -1,0 +1,228 @@
+#ifndef PADAVAN_FIREWALL_STARTUP_POLICY_H
+#define PADAVAN_FIREWALL_STARTUP_POLICY_H
+
+#include <errno.h>
+#include <stddef.h>
+
+/*
+ * Return the first status that must block WAN startup, or zero when the
+ * configured firewall/NAT/IPv6 prerequisites are all satisfied.
+ *
+ * Keep this result separate from the boolean decision so PID 1 can expose a
+ * blocked WAN transition as DEGRADED instead of silently reporting READY.
+ */
+static int
+firewall_startup_policy_wan_failure_status(int firewall_enable_read_status,
+                                           int nat_enable_read_status,
+                                           int firewall_enabled,
+                                           int ipv4_filter_status,
+                                           int ipv6_filter_required,
+                                           int ipv6_filter_status,
+                                           int nat_required,
+                                           int nat_restore_status,
+                                           int switch_wan_status,
+                                           int ipv6_disable_required,
+                                           int ipv6_disable_status)
+{
+	if (firewall_enable_read_status != 0)
+		return firewall_enable_read_status;
+	if (nat_enable_read_status != 0)
+		return nat_enable_read_status;
+	if (switch_wan_status != 0)
+		return switch_wan_status;
+	if (nat_required && nat_restore_status != 0)
+		return nat_restore_status;
+	if (ipv6_disable_required && ipv6_disable_status != 0)
+		return ipv6_disable_status;
+	if (!firewall_enabled)
+		return 0;
+	if (ipv4_filter_status != 0)
+		return ipv4_filter_status;
+	if (ipv6_filter_required && ipv6_filter_status != 0)
+		return ipv6_filter_status;
+	return 0;
+}
+
+/* Boolean compatibility wrapper; use the status API in startup callers. */
+static int
+firewall_startup_policy_allows_wan(int firewall_enabled,
+                                   int ipv4_filter_status,
+                                   int ipv6_filter_required,
+                                   int ipv6_filter_status,
+                                   int nat_required,
+                                   int nat_restore_status,
+                                   int switch_wan_status,
+                                   int ipv6_disable_required,
+                                   int ipv6_disable_status)
+{
+	return firewall_startup_policy_wan_failure_status(
+		0, 0, firewall_enabled, ipv4_filter_status,
+		ipv6_filter_required, ipv6_filter_status, nat_required,
+		nat_restore_status, switch_wan_status,
+		ipv6_disable_required, ipv6_disable_status) == 0;
+}
+
+/* An unreadable enable switch is not equivalent to a configured-disabled
+ * feature: otherwise PID 1 could skip firewall prerequisites and bring WAN up. */
+static int
+firewall_startup_policy_allows_wan_checked(int firewall_enable_read_status,
+                                           int nat_enable_read_status,
+                                           int firewall_enabled,
+                                           int ipv4_filter_status,
+                                           int ipv6_filter_required,
+                                           int ipv6_filter_status,
+                                           int nat_required,
+                                           int nat_restore_status,
+                                           int switch_wan_status,
+                                           int ipv6_disable_required,
+                                           int ipv6_disable_status)
+{
+	return firewall_startup_policy_wan_failure_status(
+		firewall_enable_read_status, nat_enable_read_status,
+		firewall_enabled, ipv4_filter_status, ipv6_filter_required,
+		ipv6_filter_status, nat_required, nat_restore_status,
+		switch_wan_status, ipv6_disable_required,
+		ipv6_disable_status) == 0;
+}
+
+/*
+ * Remote-facing daemons must not start until the router's firewall and WAN
+ * prerequisites have been verified. AP mode has no router-side WAN service.
+ */
+static int
+firewall_startup_policy_remote_service_boot_allowed(int is_ap_mode,
+                                                     int firewall_startup_status,
+                                                     int wan_start_status)
+{
+	return !is_ap_mode && firewall_startup_status == 0 &&
+		wan_start_status == 0;
+}
+
+/*
+ * Administrative and optional service listeners can bind wildcard addresses
+ * and be reached from WAN when the router INPUT policy is missing or incomplete. They may
+ * still serve LAN clients when WAN is down, so only verified firewall state
+ * is required in router mode. AP mode has no router-side WAN firewall.
+ */
+static int
+firewall_startup_policy_protected_listeners_boot_allowed(
+	int is_ap_mode, int firewall_startup_status)
+{
+	return is_ap_mode || firewall_startup_status == 0;
+}
+
+/*
+ * get_ap_mode_status() failure is not evidence that this is AP mode. The
+ * caller may select an AP-safe bridge fallback, but wildcard listeners must
+ * remain stopped until the actual operating mode has been verified.
+ */
+static int
+firewall_startup_policy_protected_listeners_boot_allowed_checked(
+	int ap_mode_read_status, int is_ap_mode, int firewall_startup_status)
+{
+	if (ap_mode_read_status != 0)
+		return 0;
+	return firewall_startup_policy_protected_listeners_boot_allowed(
+		is_ap_mode, firewall_startup_status);
+}
+
+/*
+ * Runtime RC notifications must enforce the same authorization as boot.
+ * Return a conventional positive errno when a protected listener is denied.
+ */
+static inline int
+firewall_startup_policy_protected_listener_start_status(int start_allowed)
+{
+	return start_allowed ? 0 : EACCES;
+}
+
+typedef int (*firewall_startup_policy_listener_stop_fn)(void);
+
+/*
+ * Runtime authorization can be revoked after boot. Blocking future starts is
+ * not enough when wildcard listeners are already running: attempt every stop
+ * and return the first failure so the caller can report incomplete containment.
+ */
+static inline int
+firewall_startup_policy_stop_protected_listeners_if_denied(
+	int start_allowed,
+	const firewall_startup_policy_listener_stop_fn *stop_functions,
+	size_t stop_count)
+{
+	size_t i;
+	int first_status = 0;
+
+	if (start_allowed)
+		return 0;
+	if (stop_count != 0 && stop_functions == NULL) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	for (i = 0; i < stop_count; i++) {
+		int status = stop_functions[i] ? stop_functions[i]() : EINVAL;
+
+		if (status != 0 && first_status == 0)
+			first_status = status;
+	}
+	return first_status;
+}
+
+/*
+ * Do not inherit an AP boot exception after switching into router mode.
+ * Router listeners remain eligible only if router-mode firewall prerequisites
+ * were verified at boot and every subsequent mode/firewall refresh succeeds.
+ * A currently verified AP remains eligible without a router INPUT firewall.
+ */
+static inline int
+firewall_startup_policy_protected_listener_runtime_refresh_allowed(
+	int boot_mode_read_status, int boot_is_ap_mode,
+	int boot_firewall_startup_status, int current_mode_read_status,
+	int current_is_ap_mode, int current_firewall_status)
+{
+	if (current_mode_read_status != 0)
+		return 0;
+	if (current_is_ap_mode)
+		return 1;
+	if (boot_mode_read_status != 0 || boot_is_ap_mode ||
+	    boot_firewall_startup_status != 0)
+		return 0;
+	return current_firewall_status == 0;
+}
+
+/*
+ * Remote VPN listeners require immutable boot WAN/firewall authorization
+ * and a currently verified router mode and core firewall.
+ */
+static inline int
+firewall_startup_policy_remote_service_runtime_refresh_allowed(
+	int boot_remote_services_allowed, int current_mode_read_status,
+	int current_is_ap_mode, int current_firewall_status)
+{
+	return boot_remote_services_allowed != 0 &&
+	       current_mode_read_status == 0 &&
+	       current_is_ap_mode == 0 &&
+	       current_firewall_status == 0;
+}
+
+/* UPnP installs externally reachable mappings. */
+static int
+firewall_startup_policy_upnp_boot_allowed(int is_ap_mode,
+                                           int firewall_startup_status,
+                                           int wan_start_status)
+{
+	return firewall_startup_policy_remote_service_boot_allowed(
+		is_ap_mode, firewall_startup_status, wan_start_status);
+}
+
+/* VPN listeners also expose remote entry points and share the same boot gate. */
+static int
+firewall_startup_policy_vpn_boot_allowed(int is_ap_mode,
+                                         int firewall_startup_status,
+                                         int wan_start_status)
+{
+	return firewall_startup_policy_remote_service_boot_allowed(
+		is_ap_mode, firewall_startup_status, wan_start_status);
+}
+
+#endif

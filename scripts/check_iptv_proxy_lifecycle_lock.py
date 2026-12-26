@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Verify serialized IPTV proxy lifecycle entry points and shared lock policy."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RC = ROOT / "trunk/user/rc/src"
+NET = (RC / "net.c").read_text()
+SERVICES = (RC / "services.c").read_text()
+RC_H = (RC / "rc.h").read_text()
+LOCK = (RC / "iptv_proxy_lifecycle_lock.h").read_text()
+IPTV_POLICY = (RC / "iptv_proxy_nvram_policy.h").read_text()
+TEST = (RC / "tests/iptv_proxy_lifecycle_lock.c").read_text()
+IPTV_TEST = (RC / "tests/iptv_proxy_nvram_policy.c").read_text()
+RETRY = (RC / "lifecycle_lock_retry_policy.h").read_text()
+
+
+def body(source, signature):
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    mode = 0
+    index = opening
+    while index < len(source):
+        char = source[index]
+        nxt = source[index + 1] if index + 1 < len(source) else ""
+        if mode == 0:
+            if char == "/" and nxt == "*":
+                mode = 3
+                index += 1
+            elif char == "/" and nxt == "/":
+                mode = 4
+                index += 1
+            elif char == '"':
+                mode = 1
+            elif char == "'":
+                mode = 2
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[opening + 1:index]
+        elif mode in (1, 2):
+            if char == chr(92):
+                index += 1
+            elif (mode == 1 and char == '"') or (mode == 2 and char == "'"):
+                mode = 0
+        elif mode == 3 and char == "*" and nxt == "/":
+            mode = 0
+            index += 1
+        elif mode == 4 and char == chr(10):
+            mode = 0
+        index += 1
+    raise AssertionError("unterminated function: " + signature)
+
+
+def ordered(source, *markers):
+    positions = [source.index(marker) for marker in markers]
+    assert positions == sorted(positions), (markers, positions)
+
+
+assert '#include "iptv_proxy_lifecycle_lock.h"' in NET
+for token in ("IPTV_PROXY_LIFECYCLE_LOCK_FILE", "O_NOFOLLOW | O_CLOEXEC",
+              "st.st_nlink != 1", "st.st_uid != geteuid()",
+              "(st.st_mode & 077) != 0", "F_SETLK", "errno = EBUSY",
+              "service_wait_seconds(1)"):
+    assert token in LOCK, token
+assert "unlink(" not in LOCK
+assert "rc_lifecycle_lock_retry_interrupted(&interruptions)" in LOCK
+assert "RC_LIFECYCLE_LOCK_MAX_INTERRUPTS" in RETRY
+for token in ("test_exclusive_process_lock", "test_interrupted_lock_retries_are_bounded",
+              "test_invalid_paths_are_rejected",
+              "test_interrupted_service_wait_retries_remaining_time"):
+    assert token in TEST
+for token in ("test_bridge_dependent_proxy_start_requires_complete_readiness",
+              "test_existing_proxy_is_preserved_when_bridge_config_fails",
+              "test_existing_proxy_is_preserved_when_live_bridge_is_not_ready",
+              "test_existing_proxy_stops_only_after_successful_bridge_preflight"):
+    assert token in IPTV_TEST
+
+wrappers = (
+    ("stop_udpxy(void)", "stop_udpxy_locked()", '"stop udpxy"'),
+    ("start_udpxy(char *wan_ifname)", "start_udpxy_locked(wan_ifname)", '"start udpxy"'),
+    ("stop_xupnpd(void)", "stop_xupnpd_locked()", '"stop xupnpd"'),
+    ("start_xupnpd(char *wan_ifname)", "start_xupnpd_locked(wan_ifname)", '"start xupnpd"'),
+    ("stop_igmpproxy(char *wan_ifname)", "stop_igmpproxy_locked(wan_ifname)", '"stop igmpproxy and IPTV proxies"'),
+    ("start_igmpproxy(char *wan_ifname)", "start_igmpproxy_locked(wan_ifname)", '"start igmpproxy and IPTV proxies"'),
+    ("restart_iptv(int is_ap_mode)", "restart_iptv_locked(is_ap_mode)", '"restart IPTV proxies"'),
+    ("start_iptv_proxies(char *wan_ifname)", "start_udpxy_locked(wan_ifname)", '"start IPTV proxy set"'),
+)
+for signature, internal, operation in wrappers:
+    entry = body(NET, signature)
+    if signature in (
+            "start_udpxy(char *wan_ifname)",
+            "start_xupnpd(char *wan_ifname)",
+            "start_iptv_proxies(char *wan_ifname)"):
+        # Standalone bridge-bound starts and the combined boot entry point
+        # must check LAN readiness while holding the lifecycle lock.
+        entry_compact = "".join(entry.split())
+        ordered(entry_compact,
+                "net_iptv_proxy_lifecycle_lock_acquire(",
+                "iptv_proxy_bridge_preflight_status()",
+                "returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status",
+                "".join(internal.split()),
+                "returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,status")
+        assert "if(readiness_status!=0)" in entry_compact
+    else:
+        ordered(entry, "net_iptv_proxy_lifecycle_lock_acquire(", internal,
+                "net_iptv_proxy_lifecycle_lock_finish(")
+    assert operation in entry
+
+proxy_set = body(NET, "start_iptv_proxies(char *wan_ifname)")
+proxy_set_compact = "".join(proxy_set.split())
+assert "iptv_proxy_bridge_preflight_status()" in proxy_set_compact
+assert proxy_set_compact.index("iptv_proxy_bridge_preflight_status()") < proxy_set_compact.index(
+    "start_udpxy_locked(wan_ifname)"
+)
+assert "if(readiness_status!=0)" in proxy_set_compact
+assert "start_udpxy_locked(wan_ifname)" in proxy_set
+assert "start_xupnpd_locked(wan_ifname)" in proxy_set
+assert "rc_first_service_start_status(" in proxy_set
+
+for signature, internal in (
+    ("start_udpxy(char *wan_ifname)", "start_udpxy_locked(wan_ifname)"),
+    ("start_xupnpd(char *wan_ifname)", "start_xupnpd_locked(wan_ifname)"),
+):
+    standalone_start = body(NET, signature)
+    standalone_compact = "".join(standalone_start.split())
+    gate = "iptv_proxy_bridge_preflight_status()"
+    assert gate in standalone_compact
+    assert standalone_compact.index(gate) < standalone_compact.index(internal)
+    assert "returnnet_iptv_proxy_lifecycle_lock_finish(lock_fd,readiness_status" in standalone_compact
+preflight = body(NET, "iptv_proxy_bridge_preflight_status(void)")
+preflight_compact = "".join(preflight.split())
+ordered(preflight_compact,
+        "iptv_proxy_bridge_start_status(0,lan_interface_readiness_status())",
+        "get_ap_mode_status(&is_ap_mode)",
+        "iptv_proxy_bridge_start_status(status,0)",
+        "config_bridge(is_ap_mode)")
+config_bridge_status = preflight_compact.index("status=config_bridge(is_ap_mode);")
+bridge_config_gate = preflight_compact.index(
+    "status=iptv_proxy_bridge_start_status(status,0);", config_bridge_status
+)
+assert config_bridge_status < bridge_config_gate
+assert preflight_compact.rindex("returnstatus;") > bridge_config_gate
+assert "LAN interface readiness is not confirmed" in preflight
+assert "AP/router mode cannot be verified" in preflight
+assert "LAN bridge configuration is incomplete" in preflight
+
+igmpproxy_start = body(NET, "start_igmpproxy_locked(char *wan_ifname)")
+igmpproxy_start_compact = "".join(igmpproxy_start.split())
+ordered(igmpproxy_start_compact,
+        "net_iptv_proxy_nvram_settings_read(&settings)",
+        "iptv_proxy_bridge_preflight_status()",
+        "start_igmpproxy_with_settings_locked(wan_ifname,&settings,bridge_readiness_status)")
+assert "bridge_readiness_status = iptv_proxy_bridge_preflight_status();" in igmpproxy_start
+assert "start_igmpproxy_with_settings_locked(wan_ifname, &settings, 0)" not in igmpproxy_start
+
+# IPTV HTTP daemons use the common protected-listener firewall gate.
+assert "int services_protected_listener_start_status(const char *service_name);" in RC_H
+assert "static int\\nservices_protected_listener_start_status(" not in SERVICES
+gate_start = SERVICES.rindex("services_protected_listener_start_status(const char *service_name)")
+listener_gate = body(SERVICES[gate_start:], "services_protected_listener_start_status(")
+assert "firewall_startup_policy_protected_listener_start_status(" in listener_gate
+assert 'services_protected_listener_start_status("UDPXY")' in NET
+assert 'services_protected_listener_start_status("XUPnPD")' in NET
+revoke_start = SERVICES.rindex("services_stop_protected_listeners_on_revoke(int allow_listeners)")
+revoke = body(SERVICES[revoke_start:], "services_stop_protected_listeners_on_revoke(int allow_listeners)")
+assert "stop_udpxy" in revoke
+assert "#if defined(APP_XUPNPD)" in revoke and "stop_xupnpd" in revoke
+assert "int start_iptv_proxies(char *wan_ifname);" in RC_H
+assert "start_iptv_proxies(IFNAME_BR)" in SERVICES
+assert "start_udpxy(IFNAME_BR)" not in SERVICES
+assert "start_xupnpd(IFNAME_BR)" not in SERVICES
+
+composite = body(NET, "start_igmpproxy_with_settings_locked(")
+for token in ("stop_igmpproxy(", "start_udpxy(", "start_xupnpd(",
+              "stop_igmpproxy_with_viptv_locked("):
+    assert token not in composite
+for token in ("iptv_proxy_restart_stop_after_preflight(",
+              "iptv_proxy_stop_request_run",
+              "start_udpxy_locked(wan_ifname)", "start_xupnpd_locked(wan_ifname)"):
+    assert token in composite
+
+stop_adapter = body(NET, "iptv_proxy_stop_request_run(void *context)")
+assert "stop_igmpproxy_with_viptv_locked(" in stop_adapter
+assert "request->wan_ifname" in stop_adapter
+assert "request->viptv_ifname" in stop_adapter
+
+stop_policy = body(IPTV_POLICY, "iptv_proxy_restart_stop_after_preflight(")
+ordered(stop_policy, "if (bridge_readiness_status != 0)",
+        "if (!stop_operation)", "return stop_operation(context);")
+
+composite_compact = "".join(composite.split())
+ordered(composite_compact,
+        "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())",
+        "iptv_proxy_restart_stop_after_preflight(",
+        "start_udpxy_locked(wan_ifname)")
+
+restart = body(NET, "restart_iptv_locked(int is_ap_mode)")
+restart_compact = "".join(restart.split())
+assert restart.count("int bridge_readiness_status") == 1, (
+    "restart_iptv_locked must declare its bridge-readiness status only once"
+)
+for token in ("stop_igmpproxy(", "stop_igmpproxy_locked(",
+              "start_udpxy(", "start_xupnpd(",
+              "start_igmpproxy_with_settings("):
+    assert token not in restart
+for token in ("iptv_proxy_restart_stop_after_preflight(",
+              "iptv_proxy_stop_request_run",
+              "start_igmpproxy_with_settings_locked("):
+    assert token in restart
+ordered(restart_compact,
+        "iptv_proxy_bridge_start_status(bridge_config_status,lan_interface_readiness_status())",
+        "iptv_proxy_restart_stop_after_preflight(",
+        "start_udpxy_locked(IFNAME_BR)")
+
+print("IPTV proxy lifecycle serialization and checked bridge-preflight contract: PASS")

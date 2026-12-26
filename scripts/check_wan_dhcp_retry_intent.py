@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""Require DHCP retry intent to be latched before WAN/IPTV network mutations."""
+
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "trunk/user/rc/src/net_wan.c"
+source = SOURCE.read_text()
+TRANSITION_POLICY = (ROOT / "trunk/user/rc/src/dhcp_wan_route_transition_policy.h").read_text()
+ZCIP_SOURCE = ROOT / "trunk/user/busybox/busybox-1.24.x/networking/zcip.c"
+zcip_source = ZCIP_SOURCE.read_text()
+PROCESS_INVENTORY_SOURCE = ROOT / "trunk/user/shared/src/process_inventory.c"
+process_inventory_source = PROCESS_INVENTORY_SOURCE.read_text()
+PROCESS_INVENTORY_TEST = ROOT / "trunk/user/shared/src/tests/process_inventory.c"
+process_inventory_test = PROCESS_INVENTORY_TEST.read_text()
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit(f"WAN DHCP retry-intent contract: FAIL: {message}")
+
+
+def function_region(name: str) -> str:
+    match = re.search(
+        r"static\s+int\s+" + re.escape(name) + r"\s*\(",
+        source,
+    )
+    require(match is not None, f"missing function definition {name}")
+    end = source.find("\nstatic int\n", match.end())
+    require(end >= 0, f"cannot delimit function {name}")
+    return source[match.start():end]
+
+
+def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
+    body = function_region(name)
+    preflight = re.search(
+        r"publish_status\s*=\s*dhcp_wan_bound_retry_markers_prepare\s*"
+        r"\((?P<args>[^;]*)\)\s*;\s*"
+        r"if\s*\(\s*publish_status\s*!=\s*0\s*\)\s*"
+        r"\{(?P<failure>.*?)\n\s*\}",
+        body,
+        re.S,
+    )
+    require(preflight is not None, f"{name} must abort on retry-marker preflight failure")
+    args = preflight.group("args")
+    require("wan_dhcp_retry_marker_write" in args and marker_prefix in args,
+            f"{name} uses the correct retry-marker writer/prefix")
+    require("return publish_status;" in preflight.group("failure"),
+            f"{name} returns the original preflight error")
+    preflight_end = preflight.end()
+    for operation in (
+        "wan_dhcp_interface_clear",
+        "dhcp_wan_interface_apply",
+        "dhcp_wan_route_transition_apply",
+    ):
+        operation_at = body.find(operation)
+        require(operation_at >= 0, f"{name} retains {operation}")
+        require(preflight_end < operation_at,
+                f"{name} latches retry intent before {operation}")
+    require(
+        body.find("dhcp_wan_bound_retry_markers_publish(") > preflight_end,
+        f"{name} publishes the final lease/route/MTU result after applying the lease",
+    )
+    overlap = re.search(
+        r"overlaps_lan\s*=\s*is_same_subnet2\s*\([^;]*?\)\s*;\s*"
+        r"if\s*\(\s*dhcp_wan_bound_overlap_is_rejected_renewal\s*"
+        r"\(\s*overlaps_lan\s*,\s*is_renew_mode\s*\)\s*\)\s*"
+        r"\{(?P<preserve>.*?)\n\s*\}",
+        body,
+        re.S,
+    )
+    require(overlap is not None and preflight_end < overlap.start(),
+            f"{name} checks LAN overlap after retry-marker preflight")
+    require("return 0;" in overlap.group("preserve") and
+            "retry remains pending" in overlap.group("preserve"),
+            f"{name} rejects overlapping RENEW while preserving pending retries")
+    for operation in (
+        "wan_dhcp_interface_clear",
+        "dhcp_wan_interface_apply",
+        "dhcp_wan_route_transition_apply",
+        "wan_dhcp_bound_snapshot_add",
+    ):
+        operation_at = body.find(operation)
+        require(operation_at >= 0, f"{name} retains {operation}")
+        require(overlap.end() < operation_at,
+                f"{name} rejects overlapping RENEW before {operation}")
+    require(interface_name in body,
+            f"{name} keeps its expected callback interface")
+
+
+verify_callback("udhcpc_bound", "wan_ifname", "prefix")
+verify_callback("udhcpc_viptv_bound", "man_ifname", '"manv_"')
+
+# The previous WAN lease is untrusted persisted state. Apply the same strict
+# usable-unicast validation on both delete and rollback paths.
+route_restore = function_region("wan_dhcp_restore_old_routes")
+require(
+    "context->allow_direct_gateway ?" in route_restore and
+    "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(context->old_gateway)" in route_restore and
+    "dhcp_wan_route_transition_old_gateway_is_valid(context->old_gateway)" in route_restore,
+    "route rollback allows the exact on-link sentinel only for IPTV",
+)
+delete_host = function_region("wan_dhcp_delete_old_host_route")
+require(
+    "dhcp_wan_route_transition_delete_removed(status)" in delete_host and
+    "context->old_host_route_removed = 1;" in delete_host and
+    "return status;" in delete_host,
+    "WAN host-route rollback records only a confirmed successful delete",
+)
+delete_default = function_region("wan_dhcp_delete_old_default_route")
+require(
+    "context->remove_dhcp_routes" in delete_default and
+    "dhcp_wan_route_transition_old_default_is_manifest_direct(" in delete_default and
+    "return 0;" in delete_default and
+    "dhcp_wan_route_transition_delete_removed(status)" in delete_default and
+    "context->old_default_route_removed = 1;" in delete_default and
+    "return status;" in delete_default,
+    "manifest-owned direct defaults skip legacy deletion and only confirmed deletes are tracked",
+)
+require(
+    "dhcp_wan_route_transition_old_default_is_manifest_direct(" in route_restore and
+    "context->old_routes_rfc" in route_restore and
+    "context->old_routes_ms" in route_restore and
+    "context->old_host_route_removed" in route_restore and
+    "context->old_default_route_removed" in route_restore and
+    "context->old_default_route_removed &&" in route_restore and
+    "!old_default_is_manifest_direct" in route_restore,
+    "only direct classless defaults suppress the separate legacy gateway restore",
+)
+direct_default_helper_start = TRANSITION_POLICY.index("dhcp_wan_route_transition_old_default_is_manifest_direct(")
+direct_default_helper_end = TRANSITION_POLICY.index(chr(10) + "}", direct_default_helper_start)
+direct_default_helper = TRANSITION_POLICY[direct_default_helper_start:direct_default_helper_end]
+require(
+    'strcmp(old_gateway, "0.0.0.0")' in direct_default_helper and
+    'strcmp(classless_gateway, "0.0.0.0")' in direct_default_helper,
+    "only exact direct classless /0 suppresses the separate interface-metric default",
+)
+viptv_deconfig = function_region("manv_route_deconfig")
+require(
+    "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway) &&" in viptv_deconfig and
+    "dhcp_wan_route_transition_old_default_is_manifest_direct(old_gateway, route_storage[1], route_storage[2])" in viptv_deconfig,
+    "IPTV deconfig leaves direct manifest defaults to owner cleanup but deletes separate unicast defaults",
+)
+delete_dhcp_routes = function_region("wan_dhcp_delete_old_dhcp_routes")
+wan_bound = function_region("udhcpc_bound")
+viptv_bound = function_region("udhcpc_viptv_bound")
+require(
+    "dhcp_route_cleanup_owned_snapshot(" in delete_dhcp_routes and
+    "&context->owned_route_snapshot" in delete_dhcp_routes and
+    "&context->owned_route_snapshot_count" in delete_dhcp_routes,
+    "WAN/IPTV teardown captures actual owner-manifest entries before deletion",
+)
+require(
+    "context->owned_route_snapshot_count" in route_restore and
+    "dhcp_route_ownership_add_ex(" in route_restore and
+    "&context->owned_route_snapshot[i]" in route_restore and
+    "control_dhcp_routes(" not in route_restore and
+    "dhcp_wan_route_transition_restore_dhcp_snapshot(" not in route_restore,
+    "rollback restores actual owner-manifest entries without raw DHCP option replay",
+)
+require(
+    "memset(&route_context, 0, sizeof(route_context));" in wan_bound and
+    wan_bound.count("wan_dhcp_route_transition_snapshot_release(&route_context);") >= 5 and
+    "memset(&route_context, 0, sizeof(route_context));" in viptv_bound and
+    viptv_bound.count("wan_dhcp_route_transition_snapshot_release(&route_context);") >= 3,
+    "WAN/IPTV snapshot memory is initialized and released on every callback exit",
+)
+require(
+    "route_context.old_routes = previous_text[WAN_DHCP_BOUND_ROUTES];" in wan_bound and
+    "route_context.old_routes_rfc = previous_text[WAN_DHCP_BOUND_ROUTES_RFC];" in wan_bound and
+    "route_context.old_routes_ms = previous_text[WAN_DHCP_BOUND_ROUTES_MS];" in wan_bound,
+    "normal WAN passes its previous route tuple into transition rollback",
+)
+require(
+    "route_context.old_routes = previous_text[3];" in viptv_bound and
+    "route_context.old_routes_rfc = previous_text[5];" in viptv_bound and
+    "route_context.old_routes_ms = previous_text[4];" in viptv_bound,
+    "IPTV passes its previous route tuple into transition rollback",
+)
+require(
+    "dhcp_wan_route_transition_delete_removed(int operation_status)" in TRANSITION_POLICY and
+    "return operation_status == 0;" in TRANSITION_POLICY,
+    "only a raw successful route delete is considered rollback-owned",
+)
+require(
+    "route_context.remove_dhcp_routes = 0;" not in source,
+    "rollback never discards the old DHCP route restore after an NVRAM rollback error",
+)
+wan_bound = function_region("udhcpc_bound")
+require(
+    "route_context.allow_direct_gateway = 0;" in wan_bound,
+    "normal WAN route cleanup does not allow the direct-route sentinel",
+)
+viptv_bound = function_region("udhcpc_viptv_bound")
+require(
+    "route_context.allow_direct_gateway = 1;" in viptv_bound and
+    "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway), 1," in viptv_bound,
+    "IPTV route transition deletes and can restore an on-link default route",
+)
+wan_bound = function_region("udhcpc_bound")
+require(
+    wan_bound.count("dhcp_wan_route_transition_old_gateway_is_valid(old_gateway)") == 2,
+    "old DHCP host/default routes are deleted only for a usable unicast gateway",
+)
+viptv_bound = function_region("udhcpc_viptv_bound")
+require(
+    "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway), 1," in viptv_bound,
+    "old IPTV DHCP default route is deleted for usable unicast and the exact on-link sentinel",
+)
+viptv_deconfig = function_region("manv_route_deconfig")
+require(
+    "dhcp_wan_route_transition_old_gateway_is_valid_or_direct(old_gateway) &&" in viptv_deconfig and
+    "dhcp_wan_route_transition_old_default_is_manifest_direct(old_gateway, route_storage[1], route_storage[2])" in viptv_deconfig,
+    "IPTV deconfig removes the separate unicast default but leaves a direct classless default to its manifest",
+)
+man_down = function_region("man_down_internal")
+require(
+    "if (dhcp_lease_ipv4_gateway_is_valid(man_gate))" in man_down,
+    "MAN teardown validates persisted default gateway before route deletion",
+)
+require(
+    "dhcp_wan_route_transition_man_gateway_snapshot_status(man_gate,1,dhcp_lease_ipv4_is_valid(man_addr),dhcp_lease_netmask_is_valid(man_mask))"
+    in "".join(man_down.split()) and
+    "preserving route metadata for retry" in man_down,
+    "MAN teardown retains route metadata when its gateway/address/netmask snapshot is incomplete",
+)
+require(
+    "dhcp_wan_route_transition_old_gateway_snapshot_status(old_gateway,1)" in
+    "".join(viptv_deconfig.split()) and
+    "retaining lease metadata for retry" in viptv_deconfig,
+    "IPTV DECONFIG fails closed on malformed persisted gateway metadata",
+)
+require(
+    "dhcp_wan_route_transition_old_gateway_snapshot_status(old_gateway,1)" in
+    "".join(wan_bound.split()) and
+    "preserving previous lease and routes" in wan_bound and
+    "dhcp_wan_route_transition_old_gateway_snapshot_status(old_gateway,1)" in
+    "".join(viptv_bound.split()),
+    "WAN/IPTV BOUND rejects malformed old gateways before mutating the active lease",
+)
+zero_conf_wan = function_region("zcip_bound")
+zero_conf_iptv = function_region("zcip_viptv_bound")
+require(
+    "dhcp_wan_route_transition_zero_conf_previous_state_status(" in zero_conf_wan and
+    "WAN_ZCIP_SNAPSHOT_ROUTES" in zero_conf_wan and
+    zero_conf_wan.index("dhcp_wan_route_transition_zero_conf_previous_state_status(") <
+    zero_conf_wan.index("dhcp_wan_interface_apply("),
+    "ZeroConf WAN refuses takeover before interface mutation when previous DHCP route metadata remains",
+)
+require(
+    "dhcp_wan_route_transition_zero_conf_previous_state_status(" in zero_conf_iptv and
+    "WAN_ZCIP_VIPTV_SNAPSHOT_ROUTES" in zero_conf_iptv and
+    zero_conf_iptv.index("dhcp_wan_route_transition_zero_conf_previous_state_status(") <
+    zero_conf_iptv.index("dhcp_wan_interface_apply("),
+    "ZeroConf IPTV refuses takeover before interface mutation when previous DHCP route metadata remains",
+)
+for callback_name, callback_body in (
+    ("zcip_bound", zero_conf_wan),
+    ("zcip_viptv_bound", zero_conf_iptv),
+):
+    preflight_at = callback_body.index(
+        "dhcp_wan_route_transition_zero_conf_previous_state_status("
+    )
+    reject_at = callback_body.index("if (snapshot_status != 0) {", preflight_at)
+    reject_end = callback_body.index("\n\t}", reject_at)
+    reject_body = callback_body[reject_at:reject_end]
+    require(
+        "return snapshot_status;" in reject_body and
+        "dhcp_wan_interface_apply(" not in reject_body,
+        f"{callback_name} rejects a previous-route preflight without mutating the interface",
+    )
+require(
+    "return route_setup_status;" not in zero_conf_wan and
+    "route setup is incomplete" in zero_conf_wan and
+    "return 0;" in zero_conf_wan and
+    "return start_igmpproxy(man_ifname);" not in zero_conf_iptv and
+    "multicast startup is incomplete" in zero_conf_iptv and
+    "return 0;" in zero_conf_iptv,
+    "ZeroConf callback reports success once the address snapshot is committed despite optional route/multicast errors",
+)
+zcip_compact = "".join(zcip_source.split())
+require(
+    'config_status=run(script_argv,"config",chosen_nip);' in zcip_compact and
+    'if(config_status!=0){' in zcip_compact and
+    'bb_error_msg("configcallbackfailed' in zcip_compact and
+    'returnEXIT_FAILURE;' in zcip_compact,
+    "BusyBox zcip exits when config callback rejects the candidate",
+)
+require(
+    'opts=getopt32(argv,"fqr:l:vi",&r_opt,&l_opt,&verbose);' in zcip_compact and
+    '#defineIPTV_INSTANCE(opts&32)' in zcip_compact and
+    'if(IPTV_INSTANCE){' in zcip_compact and
+    'prctl(PR_SET_NAME,"zcip-viptv",0,0,0)!=0' in zcip_compact and
+    'strlen(original_argv[0])<sizeof("zcip-viptv")-1' in zcip_compact and
+    'strcpy(original_argv[0],"zcip-viptv");' in zcip_compact,
+    "BusyBox zcip establishes a distinct IPTV identity in both comm and argv0 before interface setup",
+)
+plain_argv_compact = zcip_compact.replace("script_argv", "")
+require(
+    'script_argv[0]=argv[1];' in zcip_compact and
+    'script_argv[1]=argv[2];' in zcip_compact and
+    'script_argv[2]=NULL;' in zcip_compact and
+    'argv[0]=argv[1];' not in plain_argv_compact and
+    'argv[1]=argv[2];' not in plain_argv_compact and
+    zcip_compact.count('run(script_argv,') == 4 and
+    'run(argv,' not in zcip_compact,
+    "BusyBox zcip keeps the kernel-visible command line intact while passing callbacks a private argv",
+)
+viptv_stop = function_region("wan_viptv_dynamic_stop_callback")
+viptv_stop_compact = "".join(viptv_stop.split())
+require(
+    'char*services[]={"zcip-viptv",NULL};' in viptv_stop_compact and
+    'kill_services(services,3,1);' in viptv_stop_compact and
+    '"zcip",' not in viptv_stop_compact,
+    "IPTV rollback stops only the IPTV-specific ZeroConf process",
+)
+viptv_start_at = source.index("int start_zcip_viptv(")
+viptv_start_end = source.index("\n}", viptv_start_at)
+viptv_start = source[viptv_start_at:viptv_start_end]
+wan_zcip_start_at = source.index("int start_zcip_wan(")
+wan_zcip_start_end = source.index("\n}", wan_zcip_start_at)
+wan_zcip_start = source[wan_zcip_start_at:wan_zcip_start_end]
+require(
+    'eval("/sbin/zcip","-q","-i",man_ifname,SCRIPT_ZCIP_VIPTV);' in "".join(viptv_start.split()),
+    "IPTV ZeroConf launcher requests its private process identity",
+)
+require(
+    'eval("/sbin/zcip",wan_ifname,SCRIPT_ZCIP_WAN);' in "".join(wan_zcip_start.split()) and
+    '"-i"' not in wan_zcip_start,
+    "normal WAN ZeroConf keeps the generic zcip identity",
+)
+inventory_compact = "".join(process_inventory_source.split())
+require(
+    '!strcmp(proc_basename(argv0),process_name)' in inventory_compact and
+    '!strcmp(identity->comm,process_name)' in inventory_compact,
+    "process inventory requires matching argv0 basename or comm for service selection",
+)
+require(
+    'fake_add(&context,123,"zcip","/sbin/zcip");' in
+    "".join(process_inventory_test.split()) and
+    'fake_add(&context,456,"zcip-viptv","/sbin/zcip-viptv");' in
+    "".join(process_inventory_test.split()) and
+    'test_zcip_process_names_keep_wan_and_iptv_instances_separate' in
+    process_inventory_test,
+    "process inventory regression proves WAN and IPTV zcip service names select only their own PID",
+)
+
+config_failure_start = zcip_compact.index('if(config_status!=0){')
+config_failure_end = zcip_compact.index('}', config_failure_start)
+config_failure = zcip_compact[config_failure_start:config_failure_end]
+require(
+    'cleanup_status=run(script_argv,"deconfig",chosen_nip);' not in config_failure,
+    "BusyBox zcip must not blindly deconfigure prior state after a rejected config callback",
+)
+require(
+    'cleanup_status=run(script_argv,"deconfig",chosen_nip);' in zcip_compact and
+    'failedtoremoveconflictedaddress' in zcip_compact and
+    'returnEXIT_FAILURE;' in zcip_compact,
+    "BusyBox zcip still aborts conflict recovery when address deconfiguration fails",
+)
+print("WAN/IPTV DHCP retry intent is latched before interface and route mutations: PASS")

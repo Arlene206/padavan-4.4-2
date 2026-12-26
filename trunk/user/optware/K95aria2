@@ -1,0 +1,519 @@
+#!/bin/sh
+# OPTWARE_LIFECYCLE_LOCK_FD=9
+
+#######################################################################
+# (1) run process from superuser root (less security)
+# (0) run process from unprivileged user "nobody" (more security)
+SVC_ROOT=1
+
+# process priority (0-normal, 19-lowest)
+SVC_PRIORITY=3
+
+# relative path for downloads, searching on any partitions
+REL_DLPATH="share/Download/Complete"
+#######################################################################
+
+SVC_NAME="Aria2"
+SVC_PATH="/opt/bin/aria2c"
+SVC_PROCESS="aria2c"
+DIR_CONF="/opt/etc/aria"
+
+# Return success when any component of an absolute path is a symlink.
+# Missing components are allowed; callers recheck after creating directories.
+aria2_path_has_symlink_component()
+{
+	aria2_path_probe="$1"
+	case "$aria2_path_probe" in
+		/*) ;;
+		*) return 0 ;;
+	esac
+	while [ "$aria2_path_probe" != "/" ]; do
+		[ -L "$aria2_path_probe" ] && return 0
+		aria2_path_probe=${aria2_path_probe%/*}
+		[ -n "$aria2_path_probe" ] || aria2_path_probe="/"
+	done
+	return 1
+}
+
+# Ensure an all-interface Aria2 RPC listener never uses the legacy static
+# admin/admin credentials. Keep the random token in the already-private config
+# directory so AriaNg can read it locally; never print the token to the log.
+aria2_secure_rpc_config()
+{
+	[ -f "$FILE_CONF" ] && [ ! -L "$FILE_CONF" ] || return 1
+	aria_config_contents=$(cat "$FILE_CONF") || return 1
+	aria_rpc_listener_setting=$(printf '%s\n' "$aria_config_contents" | sed -n 's/^rpc-listen-all=//p' | tail -n 1) || return 1
+	case "$aria_rpc_listener_setting" in
+		false|'') return 0 ;;
+		true) ;;
+		*) ;; # Unknown values fail closed as an all-interface listener.
+	esac
+	aria_rpc_secret_setting=$(printf '%s\n' "$aria_config_contents" | sed -n 's/^rpc-secret=//p' | tail -n 1) || return 1
+	aria_rpc_user_setting=$(printf '%s\n' "$aria_config_contents" | sed -n 's/^rpc-user=//p' | tail -n 1) || return 1
+	aria_rpc_passwd_setting=$(printf '%s\n' "$aria_config_contents" | sed -n 's/^rpc-passwd=//p' | tail -n 1) || return 1
+	case "$aria_rpc_secret_setting" in *[![:space:]]*) return 0 ;; esac
+	case "$aria_rpc_user_setting:$aria_rpc_passwd_setting" in
+		:|admin:admin) ;;
+		*:) ;;
+		:*) ;;
+		*) return 0 ;;
+	esac
+
+	aria_secret_path="$DIR_CONF/aria2.rpc-secret"
+	if [ -L "$aria_secret_path" ] ||
+	   { [ -e "$aria_secret_path" ] && [ ! -f "$aria_secret_path" ]; }; then
+		logger -t "$SVC_NAME" "Cannot start: RPC secret path is not a regular file"
+		return 1
+	fi
+	if [ -f "$aria_secret_path" ]; then
+		if ! chmod 600 "$aria_secret_path"; then
+			logger -t "$SVC_NAME" "Cannot protect stored RPC secret"
+			return 1
+		fi
+		aria_rpc_secret=$(cat "$aria_secret_path") || return 1
+	else
+		aria_rpc_secret=$(hexdump -v -n 16 -e '16/1 "%02x"' /dev/urandom 2>/dev/null) || {
+			logger -t "$SVC_NAME" "Cannot generate a random RPC secret"
+			return 1
+		}
+		case "$aria_rpc_secret" in ''|*[!0123456789abcdef]*) return 1 ;; esac
+		[ "${#aria_rpc_secret}" -eq 32 ] || return 1
+		aria_secret_tmp="$DIR_CONF/.aria2.rpc-secret.$aria_rpc_secret"
+		if ! ( umask 077; set -C; printf '%s\n' "$aria_rpc_secret" > "$aria_secret_tmp" ); then
+			rm -f "$aria_secret_tmp"
+			logger -t "$SVC_NAME" "Cannot stage a private RPC secret"
+			return 1
+		fi
+		if ! chmod 600 "$aria_secret_tmp" || ! ln "$aria_secret_tmp" "$aria_secret_path"; then
+			rm -f "$aria_secret_tmp"
+			logger -t "$SVC_NAME" "Cannot publish a private RPC secret"
+			return 1
+		fi
+		rm -f "$aria_secret_tmp"
+	fi
+	case "$aria_rpc_secret" in ''|*[!0123456789abcdef]*) return 1 ;; esac
+	[ "${#aria_rpc_secret}" -eq 32 ] || return 1
+
+	aria_secret_tmp="$DIR_CONF/.aria2.rpc-secret.$aria_rpc_secret"
+	if ! rm -f "$aria_secret_tmp"; then
+		logger -t "$SVC_NAME" "Cannot clean stale RPC secret staging file"
+		return 1
+	fi
+
+	aria_config_without_legacy_auth=$(printf '%s\n' "$aria_config_contents" |
+		sed -e '/^[[:space:]]*rpc-secret[[:space:]]*=/d' \
+		    -e '/^[[:space:]]*rpc-user[[:space:]]*=/d' \
+		    -e '/^[[:space:]]*rpc-passwd[[:space:]]*=/d') || return 1
+	aria_config_tmp="$DIR_CONF/.aria2.conf.$aria_rpc_secret"
+	if ! rm -f "$aria_config_tmp"; then
+		logger -t "$SVC_NAME" "Cannot clean stale RPC config staging file"
+		return 1
+	fi
+	if ! {
+		printf '%s\n' "$aria_config_without_legacy_auth"
+		printf '\n# RPC token is stored in aria2.rpc-secret; configure AriaNg with that token.\nrpc-secret=%s\n' "$aria_rpc_secret"
+	} | ( umask 077; set -C; cat > "$aria_config_tmp" ); then
+		rm -f "$aria_config_tmp"
+		logger -t "$SVC_NAME" "Cannot stage authenticated RPC configuration"
+		return 1
+	fi
+	if ! chmod 600 "$aria_config_tmp" || ! mv "$aria_config_tmp" "$FILE_CONF"; then
+		rm -f "$aria_config_tmp"
+		logger -t "$SVC_NAME" "Cannot publish authenticated RPC configuration"
+		return 1
+	fi
+	logger -t "$SVC_NAME" "Migrated Aria2 RPC authentication; set AriaNg RPC Secret Token from $aria_secret_path"
+	return 0
+}
+
+func_start()
+{
+	if ! . /usr/lib/process_lifecycle.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the shared process lifecycle helper!"
+		return 1
+	fi
+
+	if pl_process_state aria2c; then
+		echo "$SVC_NAME already running!"
+		return 0
+	else
+		pl_start_state=$?
+	fi
+	case "$pl_start_state" in
+	1) ;;
+	*)
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot verify aria2c process state (status $pl_start_state); refusing start!"
+		return "$pl_start_state"
+		;;
+	esac
+	
+	echo -n "Starting $SVC_NAME:."
+	logger -t "$SVC_NAME" "Starting $SVC_NAME..."
+	
+	# first, try to find download directory on both drives
+	DIR_DL=""
+	DIR_OK=""
+	for i in "a1" "a2" "a3" "a4" "b1" "b2" "b3" "b4" ; do
+		disk_path="/media/AiDisk_${i}"
+		if [ -d "${disk_path}" ] &&
+		   awk -v mountpoint="${disk_path}" '$2 == mountpoint { found = 1; exit } END { exit !found }' /proc/mounts; then
+			if aria2_path_has_symlink_component "${disk_path}/${REL_DLPATH}"; then
+				logger -t "$SVC_NAME" "Skipping mounted volume with a symlinked Aria2 download path: ${disk_path}/${REL_DLPATH}"
+				continue
+			fi
+			[ -z "${DIR_OK}" ] && DIR_OK="${disk_path}"
+			if [ -d "${disk_path}/${REL_DLPATH}" ] ; then
+				DIR_DL="${disk_path}/${REL_DLPATH}"
+				break
+			fi
+		fi
+	done
+	
+	# if not found, use first mounted drive
+	if [ -z "${DIR_DL}" ] && [ -n "${DIR_OK}" ]; then
+		DIR_DL="${DIR_OK}/${REL_DLPATH}"
+	fi
+	
+	if [ -z "${DIR_DL}" ] ; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot start $SVC_NAME by reason - unable to find target drive!"
+		return 1
+	fi
+	
+	DIR_DL1="${DIR_DL}"
+	
+	if aria2_path_has_symlink_component "$DIR_CONF"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Config directory path contains a symlink: $DIR_CONF"
+		return 1
+	fi
+	if [ ! -d "$DIR_CONF" ] && ! mkdir -p "$DIR_CONF"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot create config directory $DIR_CONF"
+		return 1
+	fi
+	if aria2_path_has_symlink_component "$DIR_CONF" || [ ! -d "$DIR_CONF" ]; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Config directory $DIR_CONF is not a real directory"
+		return 1
+	fi
+	if ! chmod 700 "$DIR_CONF"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot protect config directory $DIR_CONF"
+		return 1
+	fi
+	if aria2_path_has_symlink_component "$DIR_DL1"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Download directory path contains a symlink: $DIR_DL1"
+		return 1
+	fi
+	if [ ! -d "$DIR_DL1" ] && ! mkdir -p "$DIR_DL1"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot create download directory $DIR_DL1"
+		return 1
+	fi
+	if aria2_path_has_symlink_component "$DIR_DL1" || [ ! -d "$DIR_DL1" ]; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Download directory became symlinked or unavailable: $DIR_DL1"
+		return 1
+	fi
+	
+	FILE_CONF="$DIR_CONF/aria2.conf"
+	FILE_LIST="$DIR_CONF/incomplete.lst"
+	
+	if [ -L "$FILE_LIST" ] || { [ -e "$FILE_LIST" ] && [ ! -f "$FILE_LIST" ]; }; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Session list $FILE_LIST is not a regular file"
+		return 1
+	fi
+	if [ ! -f "$FILE_LIST" ]; then
+		if ! ( umask 077; : > "$FILE_LIST" ); then
+			echo "[FAILED]"
+			logger -t "$SVC_NAME" "Cannot create session list $FILE_LIST"
+			return 1
+		fi
+	fi
+	if ! chmod 600 "$FILE_LIST"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot protect session list $FILE_LIST"
+		return 1
+	fi
+	
+	if [ -L "$FILE_CONF" ] || { [ -e "$FILE_CONF" ] && [ ! -f "$FILE_CONF" ]; }; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Config file $FILE_CONF is not a regular file"
+		return 1
+	fi
+	if [ ! -f "$FILE_CONF" ] ; then
+		if ! ( umask 077; cat > "$FILE_CONF" <<EOF
+
+### XML-RPC
+rpc-listen-all=true
+rpc-listen-port=6800
+
+### Common
+disable-ipv6=true
+max-download-limit=0
+max-overall-download-limit=5M
+
+### File
+file-allocation=none
+no-file-allocation-limit=10M
+
+### Bittorent
+bt-enable-lpd=true
+bt-max-peers=50
+bt-max-open-files=100
+bt-request-peer-speed-limit=100K
+enable-dht=true
+enable-peer-exchange=true
+listen-port=16888
+dht-listen-port=16888
+seed-ratio=1.5
+max-upload-limit=0
+max-overall-upload-limit=5M
+
+### FTP/HTTP
+ftp-pasv=true
+timeout=120
+
+### Log options
+log-level=warn
+log=/opt/var/log/aria2
+
+EOF
+		); then
+			echo "[FAILED]"
+			logger -t "$SVC_NAME" "Cannot create config file $FILE_CONF"
+			return 1
+		fi
+	fi
+	if ! chmod 600 "$FILE_CONF"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot protect config file $FILE_CONF"
+		return 1
+	fi
+	if ! aria2_secure_rpc_config; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot secure the Aria2 RPC listener"
+		return 1
+	fi
+	
+	# aria2 needed home dir
+	if ! mkdir -p -m 777 "/opt/home/nobody"; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot create daemon home directory"
+		return 1
+	fi
+	export HOME="/opt/home/nobody"
+	
+	# Capture launch failures explicitly so errexit callers still get a status.
+	if [ -x /sbin/start-stop-daemon ] ; then
+		if [ "$SVC_ROOT" -eq 0 ] ; then
+			if ! chown -R nobody "$DIR_CONF" ||
+			   ! chmod -R 777 "$DIR_DL1"; then
+				echo "[FAILED]"
+				logger -t "$SVC_NAME" "Cannot prepare daemon directory permissions"
+				return 1
+			fi
+			if start-stop-daemon -S -N $SVC_PRIORITY -c nobody -x "$SVC_PATH" -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST" 8>&- 9>&-; then
+				start_status=0
+			else
+				start_status=$?
+			fi
+		else
+			if start-stop-daemon -S -N $SVC_PRIORITY -x "$SVC_PATH" -- -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST" 8>&- 9>&-; then
+				start_status=0
+			else
+				start_status=$?
+			fi
+		fi
+	else
+		if "$SVC_PATH" -D --event-poll=select --enable-rpc=true --conf-path="$FILE_CONF" --dir="$DIR_DL1" --input-file="$FILE_LIST" --save-session="$FILE_LIST" 8>&- 9>&-; then
+			start_status=0
+		else
+			start_status=$?
+		fi
+	fi
+	if [ "$start_status" -eq 0 ] ; then
+		if pl_wait_started "$SVC_PROCESS" 1 5 1; then
+			echo "[  OK  ]"
+			return 0
+		else
+			start_status=$?
+		fi
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Daemon launch completed but $SVC_PROCESS readiness was not confirmed (status=$start_status)"
+		return "$start_status"
+	fi
+
+	echo "[FAILED]"
+	return "$start_status"
+}
+
+func_stop()
+{
+	if ! . /usr/lib/process_lifecycle.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the shared process lifecycle helper!"
+		return 1
+	fi
+
+	echo -n "Stopping $SVC_NAME:."
+	logger -t "$SVC_NAME" "Stopping $SVC_NAME..."
+	if pl_stop_named aria2c 10 2; then
+		echo "[  OK  ]"
+		return 0
+	else
+		pl_stop_status=$?
+	fi
+
+	echo "[FAILED]"
+	logger -t "$SVC_NAME" "Cannot confirm that $SVC_NAME stopped (status $pl_stop_status)!"
+	return "$pl_stop_status"
+}
+
+func_reload()
+{
+	if ! . /usr/lib/process_lifecycle.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the shared process lifecycle helper!"
+		return 1
+	fi
+
+	echo -n "Reload $SVC_NAME config:."
+	if pl_reload_named aria2c; then
+		echo "[  OK  ]"
+		return 0
+	else
+		pl_reload_status=$?
+	fi
+
+	echo "[FAILED]"
+	logger -t "$SVC_NAME" "Cannot confirm that $SVC_NAME accepted a reload signal (status $pl_reload_status)!"
+	return "$pl_reload_status"
+}
+
+run_with_lifecycle_lock()
+{
+	locked_action=$1
+	if ! . /sbin/optware_lifecycle_lock.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the Optware lifecycle lock helper!"
+		return 1
+	fi
+
+	optware_global_lock_owned=0
+	if optware_lifecycle_lock_is_inherited; then
+		:
+	elif optware_lifecycle_lock_try_acquire; then
+		optware_global_lock_owned=1
+	else
+		lock_status=$?
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Optware mount/unmount lifecycle is busy (status=$lock_status)"
+		return "$lock_status"
+	fi
+
+	# A delayed direct hook may resume after teardown has detached /opt.
+	# Do not start, reload or otherwise mutate a daemon against an absent tree.
+	if ! mountpoint -q /opt; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot run $locked_action because /opt is not mounted"
+		if [ "$optware_global_lock_owned" -eq 1 ]; then
+			optware_lifecycle_lock_release
+		fi
+		return 1
+	fi
+
+	if ! . /usr/lib/process_lifecycle.sh; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot load the shared process lifecycle helper!"
+		if [ "$optware_global_lock_owned" -eq 1 ]; then
+			optware_lifecycle_lock_release
+		fi
+		return 1
+	fi
+
+	if pl_lifecycle_lock_acquire "optware-$SVC_PROCESS"; then
+		lock_status=0
+	else
+		lock_status=$?
+	fi
+	if [ "$lock_status" -ne 0 ]; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot acquire the daemon lifecycle lock (status=$lock_status)"
+		if [ "$optware_global_lock_owned" -eq 1 ]; then
+			optware_lifecycle_lock_release
+		fi
+		return "$lock_status"
+	fi
+
+	case "$locked_action" in
+		start)
+			if func_start; then action_status=0; else action_status=$?; fi
+			;;
+		stop)
+			if func_stop; then action_status=0; else action_status=$?; fi
+			;;
+		reload)
+			if func_reload; then action_status=0; else action_status=$?; fi
+			;;
+		restart)
+			if func_stop && func_start; then action_status=0; else action_status=$?; fi
+			;;
+		*) action_status=2 ;;
+	esac
+
+	if pl_lifecycle_lock_release; then
+		lock_release_status=0
+	else
+		lock_release_status=$?
+	fi
+	if [ "$optware_global_lock_owned" -eq 1 ]; then
+		if optware_lifecycle_lock_release; then
+			global_lock_release_status=0
+		else
+			global_lock_release_status=$?
+		fi
+	else
+		global_lock_release_status=0
+	fi
+
+	if [ "$action_status" -ne 0 ]; then
+		logger -t "$SVC_NAME" "Daemon lifecycle action $locked_action failed (status=$action_status)"
+		return "$action_status"
+	fi
+	if [ "$lock_release_status" -ne 0 ]; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot release the daemon lifecycle lock (status=$lock_release_status)"
+		return "$lock_release_status"
+	fi
+	if [ "$global_lock_release_status" -ne 0 ]; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot release the Optware lifecycle lock (status=$global_lock_release_status)"
+		return "$global_lock_release_status"
+	fi
+	return 0
+}
+
+case "$1" in
+start)
+	run_with_lifecycle_lock start
+	;;
+stop)
+	run_with_lifecycle_lock stop
+	;;
+reload)
+	run_with_lifecycle_lock reload
+	;;
+restart)
+	run_with_lifecycle_lock restart
+	;;
+*)
+	echo "Usage: $0 {start|stop|reload|restart}"
+	exit 1
+	;;
+esac

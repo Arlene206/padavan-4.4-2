@@ -1,0 +1,47 @@
+name: BusyBox bootchartd logger readiness regression
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/bootchartd-readiness.yml"
+      - "scripts/check_bootchartd_startup.py"
+      - "trunk/user/busybox/busybox-1.24.x/init/bootchartd.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/bootchartd_start_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/init/tests/bootchartd_start_policy.c"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootchartd-readiness:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guard main-only source revision
+        env:
+          REF_NAME: ${{ github.ref }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          test "$REF_NAME" = "refs/heads/main"
+          test -n "$SOURCE_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Compile bootchartd logger readiness policy (GNU89, Werror, ASan, UBSan)
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            -I trunk/user/busybox/busybox-1.24.x/include \
+            trunk/user/busybox/busybox-1.24.x/init/tests/bootchartd_start_policy.c \
+            -o "$RUNNER_TEMP/bootchartd-start-policy"
+      - name: Run bootchartd logger readiness regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/bootchartd-start-policy"
+      - name: Verify production readiness barrier integration
+        run: python3 scripts/check_bootchartd_startup.py

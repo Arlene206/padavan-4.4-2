@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Require checked unicast validation before static MAN gateway routes."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / "trunk/user/rc/src/net_wan.c").read_text()
+IPV4_POLICY = (ROOT / "trunk/user/rc/src/wan_ipv4_endpoint_policy.h").read_text()
+
+
+def function_body(text: str, signature: str) -> str:
+    start = text.index(signature)
+    brace = text.index("{", start)
+    depth = 0
+    for pos in range(brace, len(text)):
+        if text[pos] == "{":
+            depth += 1
+        elif text[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[brace + 1:pos]
+    raise AssertionError(f"unterminated function: {signature}")
+
+
+def main() -> None:
+    gateway = function_body(
+        SOURCE,
+        "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)",
+    )
+    compact = "".join(gateway.split())
+    snapshot = compact.index("wan_man_gateway_snapshot(")
+    gateway_decision = compact.index(
+        "gateway_status=wan_ipv4_gateway_route_required_status(man_gate,&gateway_route_required);",
+        snapshot,
+    )
+    invalid_gate = compact.index("if(gateway_status!=0){", gateway_decision)
+    status_merge = compact.index(
+        "status=route_status_accumulate(status,gateway_status);", invalid_gate
+    )
+    output_merge = compact.index(
+        "*gateway_route_status=route_status_accumulate(*gateway_route_status,gateway_status);",
+        status_merge,
+    )
+    errno_gate = compact.index("errno=gateway_status;", output_merge)
+    failure_return = compact.index("returnstatus;", errno_gate)
+    no_gateway = compact.index("if(!gateway_route_required)return0;", failure_return)
+    first_route = compact.index("route_add(man_ifname,metric,", no_gateway)
+    assert snapshot < gateway_decision < invalid_gate < status_merge
+    assert status_merge < output_merge < errno_gate < failure_return < no_gateway < first_route
+    man_up = "".join(function_body(
+        SOURCE,
+        "man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,",
+    ).split())
+    classless_add = man_up.index('add_dhcp_routes_by_prefix("wanx_",man_ifname,0)')
+    gateway_add = man_up.index(
+        "add_man_gateway_routes(man_ifname,unit,2,gateway_route_status)"
+    )
+    assert classless_add < gateway_add, (
+        "the classless direct /0 must be installed before the separate MAN gateway decision"
+    )
+    endpoint = "".join(IPV4_POLICY.split())
+    assert "wan_ipv4_gateway_route_required_status" in endpoint
+    decision = "".join(function_body(
+        IPV4_POLICY,
+        "wan_ipv4_gateway_route_required_status(",
+    ).split())
+    assert "wan_ipv4_gateway_snapshot_status(text)" in decision
+    assert 'strcmp(text,"0.0.0.0")!=0' in decision
+    assert "returnwan_ipv4_literal_is_usable_unicast(text)?0:EINVAL;" in endpoint
+    assert "first_octet!=127U" in "".join(IPV4_POLICY.split())
+    assert "first_octet<224U" in "".join(IPV4_POLICY.split())
+    assert "inet_pton(AF_INET,text,&address)==1" in "".join(IPV4_POLICY.split())
+    assert "refusing invalid MAN gateway snapshot" in gateway
+    viptv_policy = (ROOT / "trunk/user/rc/src/wan_viptv_static_policy.h").read_text()
+    viptv_test = (ROOT / "trunk/user/rc/src/tests/wan_viptv_static_policy.c").read_text()
+    require_static = (
+        "wan_viptv_static_address_is_valid(viptv_addr_setting," in SOURCE and
+        "wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)" in SOURCE and
+        "wan_viptv_static_gateway_is_present(viptv_gate)" in SOURCE and
+        "wan_viptv_static_gateway_is_present(context->gateway)" in SOURCE and
+        "wan_viptv_static_address_is_valid(context->ipaddr, context->netmask)" in SOURCE and
+        "wan_viptv_static_gateway_is_present(context->gateway)" in SOURCE
+    )
+    assert require_static, "static IPTV must validate address/netmask and optional gateway before publication and route add"
+    assert '#include "wan_ipv4_endpoint_policy.h"' in viptv_policy
+    assert "wan_ipv4_literal_is_usable_unicast(address)" in viptv_policy
+    assert "wan_ipv4_literal_is_usable_unicast(gateway)" in viptv_policy
+    assert 'strcmp(gateway, "0.0.0.0") == 0' in viptv_policy
+    for case in (
+        'wan_viptv_static_address_is_valid("192.168.1", "255.255.255.0")',
+        'wan_viptv_static_address_is_valid("127.0.0.1", "255.255.255.0")',
+        'wan_viptv_static_gateway_is_valid_or_empty("127.1")',
+        'wan_viptv_static_gateway_is_valid_or_empty("0x7f000001")',
+        'wan_viptv_static_gateway_is_valid_or_empty("0.0.0.0")',
+    ):
+        assert case in viptv_test, "static IPTV IPv4 regression missing: " + case
+
+    teardown_policy = (ROOT / "trunk/user/rc/src/wan_teardown_policy.h").read_text()
+    teardown_test = (ROOT / "trunk/user/rc/src/tests/wan_teardown_policy.c").read_text()
+    snapshot = function_body(
+        SOURCE,
+        "wan_man_gateway_snapshot(char *gateway, size_t gateway_size,",
+    )
+    compact_snapshot = "".join(snapshot.split())
+    read_snapshot = compact_snapshot.index(
+        "snapshot_status=rc_wan_nvram_copy_snapshot("
+    )
+    invalidate_on_error = compact_snapshot.index(
+        "if(snapshot_status!=0)", read_snapshot
+    )
+    invalidate_call = compact_snapshot.index(
+        "wan_teardown_invalidate_man_gateway_snapshot(",
+        invalidate_on_error,
+    )
+    return_status = compact_snapshot.index(
+        "returnsnapshot_status;", invalidate_call
+    )
+    assert read_snapshot < invalidate_on_error < invalidate_call < return_status
+    assert "wan_teardown_invalidate_man_gateway_snapshot(" in teardown_policy
+    invalidator = "".join(function_body(
+        teardown_policy, "wan_teardown_invalidate_man_gateway_snapshot("
+    ).split())
+    for field in ("gateway", "address", "netmask", "dns_servers"):
+        assert f"if({field}){field}[0]=" in invalidator
+    assert "test_failed_man_gateway_snapshot_invalidates_all_partial_fields" in teardown_test
+
+    man_down = function_body(
+        SOURCE,
+        "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)",
+    )
+    compact_down = "".join(man_down.split())
+    snapshot_failure = compact_down.index("if(snapshot_status!=0)")
+    gateway_fallback = compact_down.index(
+        'rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,"wanx_gateway",man_gate,sizeof(man_gate_storage))',
+        snapshot_failure,
+    )
+    protocol_read = compact_down.index(
+        "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto);",
+        gateway_fallback,
+    )
+    host_route_gate = compact_down.index(
+        "dhcp_lease_ipv4_is_valid(man_addr)&&dhcp_lease_netmask_is_valid(man_mask)&&!is_same_subnet(man_gate,man_addr,man_mask)",
+        protocol_read,
+    )
+    dns_loop = compact_down.index("foreach(word,man_dns,next)", host_route_gate)
+    assert snapshot_failure < gateway_fallback < protocol_read < host_route_gate < dns_loop
+    assert "cannot read MAN gateway fallback during teardown" in man_down
+
+    print("Static MAN gateways reject invalid snapshots and preserve tracked RFC3442 direct defaults: PASS")
+
+
+if __name__ == "__main__":
+    main()

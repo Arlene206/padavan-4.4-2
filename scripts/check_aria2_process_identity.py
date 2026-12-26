@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Source-contract checks for the Aria2 process identity race regression."""
+
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+source = (root / "trunk/user/aria2/aria.sh").read_text(encoding="utf-8")
+test = (root / "trunk/user/aria2/tests/aria2_process_identity.sh").read_text(
+    encoding="utf-8"
+)
+workflow = (root / ".github/workflows/aria2-process-identity.yml").read_text(
+    encoding="utf-8"
+)
+storage = (root / "trunk/user/rc/src/services_stor.c").read_text(
+    encoding="utf-8"
+)
+busybox_config = (root / "trunk/configs/boards/busybox.config").read_text(
+    encoding="utf-8"
+)
+lifecycle_helper = (root / "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh").read_text(encoding="utf-8")
+lifecycle_test = (root / "trunk/user/scripts/tests/optware_lifecycle_lock.sh").read_text(encoding="utf-8")
+
+start = source.index("aria_process_identity_matches()")
+end = source.index("\n}\n\naria_process_state_once", start)
+identity = source[start:end]
+proc_stat_start = source.index("aria_proc_stat()")
+proc_stat_end = source.index("# Accept the installed executable", proc_stat_start)
+proc_stat = source[proc_stat_start:proc_stat_end]
+state_start = source.index("aria_process_state_once()")
+state_end = source.index("\n}\n\naria_process_state()", state_start)
+process_scan = source[state_start:state_end]
+first_stat = identity.index('aria_proc_stat "$aria_identity_pid"')
+exe_stat = identity.index(
+    'aria_actual_exe=$(stat -L -c \'%d:%i\' "$aria_identity_dir/exe"'
+)
+second_stat = identity.index('aria_proc_stat "$aria_identity_pid"', first_stat + 1)
+start_match = identity.index(
+    '[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ]'
+)
+final_exe = identity.index(
+    'aria_identity_final_exe=$(stat -L -c \'%d:%i\' "$aria_identity_dir/exe"'
+)
+final_inode_match = identity.index(
+    '[ "$aria_identity_final_exe" = "$aria_actual_exe" ]'
+)
+required_match = identity.index(
+    '[ "$aria_stat_start_time" != "$aria_identity_required_start" ]'
+)
+config_fd_stat = identity.index('aria_actual_config_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_config_fd" 2>/dev/null)')
+cmdline_check = identity.index('aria_process_cmdline_matches "$aria_identity_pid"')
+start_match_pos = identity.index('[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ]')
+final_exe_pos = identity.index('aria_identity_final_exe=$(stat -L -c \'%d:%i\' "$aria_identity_dir/exe"')
+final_inode_match = identity.index('[ "$aria_identity_final_exe" = "$aria_actual_exe" ]')
+final_config_fd = identity.index('aria_identity_final_config_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_config_fd" 2>/dev/null)')
+final_stat = identity.index('aria_proc_stat "$aria_identity_pid"', second_stat + 1)
+final_cmdline_check = identity.index('aria_process_cmdline_matches "$aria_identity_pid"', cmdline_check + 1)
+final_cmdline_stable = identity.index('[ "$aria_identity_cmdline_hex" = "$aria_identity_initial_cmdline_hex" ] || return 2')
+assert first_stat < exe_stat < config_fd_stat < cmdline_check < second_stat < start_match_pos < final_exe_pos < final_inode_match < final_config_fd < final_cmdline_check < final_cmdline_stable < final_stat < required_match
+assert "aria_process_exe_identity_matches()" in source
+assert "CONFIG_READLINK=y" in busybox_config
+assert "CONFIG_FEATURE_READLINK_FOLLOW=y" in busybox_config
+assert "CONFIG_HEXDUMP=y" in busybox_config
+assert "# CONFIG_OD is not set" in busybox_config
+
+cmdline_start = source.index("aria_process_cmdline_matches()")
+cmdline_end = source.index("aria_process_identity_matches()", cmdline_start)
+cmdline_reader = source[cmdline_start:cmdline_end]
+assert 'aria_cmdline_dump=$(hexdump -v -e \'1/1 "%02x"\' "$aria_cmdline_path" 2>/dev/null)' in cmdline_reader
+assert "od -A n -v -t x1" not in cmdline_reader
+assert "argv element is NUL-delimited in the hexdump string" in source
+assert "hexdump()" in test
+assert "Aria2 process identity uses firmware-enabled hexdump applet: PASS" in test
+assert "Aria2 zero process start-time fails closed without signalling: PASS" in test
+assert 'aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null)' in source
+assert "2=unreadable procfs or changed PID generation, 3=definite nonmatching image" in source
+assert "return 3" in identity
+assert '[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ] || return 2' in identity
+assert 'case "$aria_stat_start_time" in *[!0]*) ;; *) return 2 ;; esac' in proc_stat
+assert "aria_process_candidates=" in process_scan
+assert 'for aria_scan_entry in $aria_process_candidates; do' in process_scan
+assert 'aria_process_identity_matches "$aria_scan_pid" "$aria_scan_start"' in process_scan
+assert 'case "$aria_scan_status" in' in process_scan
+assert "1|3)" in process_scan
+assert '[ -d "$aria_scan_dir" ] || continue' in process_scan
+assert 'aria_expected_exe_after=$(stat -L -c \'%d:%i\' "$SVC_PATH" 2>/dev/null)' in process_scan
+assert 'aria_expected_exe_path_after=$(readlink -f "$SVC_PATH" 2>/dev/null)' in process_scan
+assert 'aria_process_pids=$aria_scan_verified_pids' in process_scan
+assert process_scan.index('aria_process_pids=$aria_scan_verified_pids') > process_scan.index('for aria_scan_entry in $aria_process_candidates; do')
+assert "TEST_FULL_SCAN_REUSE_ON_STAT=1" in test
+assert "TEST_FULL_SCAN_NONMATCH_ON_STAT=1" in test
+reset_state = test.split("reset_state() {", 1)[1].split("\n}", 1)[0]
+assert "export TEST_EXE_REUSE_ON_STAT TEST_FULL_SCAN_REUSE_ON_STAT TEST_FULL_SCAN_NONMATCH_ON_STAT" in reset_state
+assert "Aria2 late unrelated PID reuse is skipped while remaining verified daemon is signalled: PASS" in test
+assert '[ "$aria_process_pids" = "124:9302" ]' in test
+assert "Aria2 full procfs scan revalidates original PID generations: PASS" in test
+assert '[ "$aria_exe_identity_path" = "$aria_expected_exe_path (deleted)" ] && return 0' in source
+assert 'aria_expected_exe_path=$(readlink -f "$SVC_PATH" 2>/dev/null)' in source
+assert 'case "$aria_stat_comm" in' in identity
+assert '[ "$aria_stat_comm" = "aria2c" ]' in identity
+status_start = source.index("aria_status()")
+status_end = source.index("\n}\n\naria_wait_started", status_start)
+status_body = source[status_start:status_end]
+assert "if aria_process_state; then" in status_body
+assert "1) return 1 ;;" in status_body
+assert "*) return 2 ;;" in status_body
+assert 'status)\n\taria_status\n\taria_lifecycle_action_status=$?\n\t;;' in source
+assert "aria_expected_config_dir_identity_initial=" in process_scan
+assert "if aria_process_config_dir_identity; then" in process_scan
+assert "Aria2 status proves absence before managed storage publication: PASS" in test
+assert "status did not report the exact managed daemon as RUNNING" in test
+assert "status did not preserve UNKNOWN for an unreadable config fd" in test
+assert "command -v stat" not in source
+assert "aria_process_config_dir_identity()" in source
+assert 'aria_identity_config_fd="$aria_identity_dir/fd/7"' in source
+assert 'aria_actual_config_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_config_fd" 2>/dev/null)' in source
+assert '[ "$aria_actual_config_dir_identity" = "$aria_expected_config_dir_identity" ] || return 3' in source
+assert '[ "$aria_identity_final_config_dir_identity" = "$aria_actual_config_dir_identity" ] || return 3' in source
+assert 'aria_process_config_dir_identity || return 2' in source
+assert '[ "$aria_expected_config_dir_identity" = "$aria_expected_config_dir_identity_initial" ] || return 2' in source
+assert '--conf-path=/proc/self/fd/3' in source
+assert '--save-session=/proc/self/fd/7/incomplete.lst' in source
+assert 'config_dir=${5:-$TEST_CONFIG_DIR}' in test
+assert 'fd/7' in test
+assert "Aria2 excludes same-binary instances on another config directory: PASS" in test
+assert "Aria2 unreadable config fd fails closed: PASS" in test
+assert "aria_process_cmdline_matches()" in source
+assert "aria_cmdline_count_option_prefix()" in source
+assert 'aria_cmdline_count_option_prefix "2d2d646972"' in cmdline_reader
+assert 'aria_cmdline_count_option_prefix "2d64"' in cmdline_reader
+assert '[ "$aria_cmdline_dir_count" -eq 1 ] || return 3' in cmdline_reader
+assert 'aria_cmdline_count_option_prefix "2d2d636f6e662d70617468"' in cmdline_reader
+assert '[ "$aria_cmdline_option_count" -eq 1 ] || return 3' in cmdline_reader
+assert "Aria2 rejects duplicate path/config command-line overrides: PASS" in test
+assert "long-dir" in test and "short-dir" in test and "config-path" in test
+assert 'aria_cmdline_root="${ARIA_PROC_ROOT:-/proc}"' in source
+assert '*"002d2d636f6e662d706174683d2f70726f632f73656c662f66642f3300"*' in source
+assert '*"002d2d736176652d73657373696f6e3d2f70726f632f73656c662f66642f372f696e636f6d706c6574652e6c737400"*' in source
+assert "Aria2 excludes same-binary/config instances with different launch arguments: PASS" in test
+assert "Aria2 unreadable cmdline fails closed: PASS" in test
+assert "command() { return 127; }" in test
+assert "process inventory required optional command builtin" in test
+assert "TEST_EXE_REUSE_ON_STAT=1" in test
+assert "TEST_EXE_IDENTITY_MODE=deleted" in test
+assert "TEST_EXE_LINK_MODE=deleted" in test
+assert "Aria2 exact deleted-executable identity prevents duplicate start and permits targeted stop: PASS" in test
+assert "TEST_EXE_LINK_MODE=other-deleted" in test
+assert "Aria2 rejects unrelated deleted executable paths without signalling: PASS" in test
+assert "TEST_EXE_IDENTITY_MODE=changed-after-first" in test
+assert "TEST_EXE_IDENTITY_MODE=live" in reset_state
+assert "TEST_EXE_LINK_MODE=live" in reset_state
+assert ': > "$TEST_EXE_STAT_READS"' in reset_state
+assert "Aria2 revalidates executable inode after start-time check to reject execve races: PASS" in test
+assert "aria_signal_identity HUP 123 9101" in test
+assert "exec-time PID generation change did not fail closed" in test
+assert "PID generation change should be UNKNOWN" in test
+assert "[ ! -s \"$EVENTS\" ]" in test
+assert "revalidates start_time after executable lookup" in test
+
+start_pos = source.index("func_start()")
+stop_pos = source.index("\nfunc_stop()", start_pos)
+start_body = source[start_pos:stop_pos]
+wait_pos = start_body.index("if aria_wait_started; then")
+readiness_status_pos = start_body.index("aria_readiness_status=$?", wait_pos)
+rollback_call_pos = start_body.index('aria_start_rollback "$aria_readiness_status"', readiness_status_pos)
+assert wait_pos < readiness_status_pos < rollback_call_pos
+assert 'if ! aria_wait_started' not in start_body
+rollback_pos = source.index("aria_start_rollback()")
+rollback_end = source.index("\n}\n\nfunc_start()", rollback_pos)
+rollback_body = source[rollback_pos:rollback_end]
+assert "if func_stop; then" in rollback_body
+assert "Startup rollback confirmed daemon absence" in rollback_body
+assert "Startup rollback could not confirm daemon absence" in rollback_body
+assert 'return "$aria_rollback_primary_status"' in rollback_body
+assert "Aria2 detached-start rollback preserves readiness failure and records cleanup result: PASS" in test
+
+# C storage management must query and stop only the strict shell identity.
+aria_presence_start = storage.index("int is_aria_run(void)")
+aria_stop_start = storage.index("static int stop_aria_locked(void)", aria_presence_start)
+aria_presence = storage[aria_presence_start:aria_stop_start]
+assert 'command_status = eval("/usr/bin/aria.sh", "status");' in aria_presence
+assert "storage_daemon_presence" not in aria_presence
+assert "\nstatic int\nstatic int\nrun_aria_with_enable_state" not in storage
+assert "\nstatic int\nrun_aria_with_enable_state" in storage
+aria_stop_end = storage.index("\nint\nstop_aria(void)", aria_stop_start)
+aria_stop = storage[aria_stop_start:aria_stop_end]
+assert 'command_status = eval("/usr/bin/aria.sh", "stop");' in aria_stop
+assert "kill_services(" not in aria_stop
+assert "svcs" not in aria_stop
+aria_run_start = storage.index("static int\nrun_aria_with_enable_state", aria_stop_end)
+aria_run_end = storage.index("\nstatic int\nrun_aria_with_start_state", aria_run_start)
+aria_run = storage[aria_run_start:aria_run_end]
+assert aria_run.index("storage_daemon_binary_support_status(") < aria_run.index("process_state = is_aria_run();")
+
+required_paths = (
+    ".github/workflows/aria2-process-identity.yml",
+    "scripts/check_aria2_process_identity.py",
+    "trunk/user/aria2/aria.sh",
+    "trunk/user/aria2/tests/aria2_process_identity.sh",
+    "trunk/user/rc/src/services_stor.c",
+    "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
+)
+for path in required_paths:
+    assert workflow.count(f'"{path}"') == 2, f"missing push/PR path filter: {path}"
+
+# The package daemon controller shares the Optware mount/eject lock.
+# Busy/unknown is deliberately status 2, not "confirmed absent" (1).
+assert "optware_lifecycle_lock_enter_daemon_service" in source
+assert "optware_lifecycle_lock_leave_daemon_service" in source
+assert "optware_lifecycle_lock_try_acquire" in lifecycle_helper
+assert "S??aria2|S??transmission|K95aria2|K95transmission" in lifecycle_helper
+aria_daemon_launch_at = source.index('-- start-stop-daemon "$@"')
+aria_daemon_launch_end = source.index("; then", aria_daemon_launch_at)
+assert "0<&-" in source[aria_daemon_launch_at:aria_daemon_launch_end]
+assert "9>&-" not in source[aria_daemon_launch_at:aria_daemon_launch_end]
+aria_lock_at = source.index('if ! optware_lifecycle_lock_enter_daemon_service "$aria_lifecycle_lock_file"; then')
+aria_dispatch_at = source.index('case "$1" in', aria_lock_at)
+assert aria_lock_at < aria_dispatch_at
+assert "aria_lifecycle_action_status=2" in source or 'exit 2' in source[aria_lock_at - 150:aria_dispatch_at]
+assert "func_stop || exit 1" not in source
+assert "optware_lifecycle_lock_leave_daemon_service" in source
+assert "K95aria2" in lifecycle_test and "K95transmission" in lifecycle_test
+assert "service controller blocked or bypassed the startup lifecycle lock" in lifecycle_test
+
+print("Aria2 executable/PID-reuse source contract: PASS")

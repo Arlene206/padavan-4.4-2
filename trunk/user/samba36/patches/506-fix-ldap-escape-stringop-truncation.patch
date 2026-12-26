@@ -1,0 +1,5 @@
+--- a/source3/lib/ldap_escape.c
++++ b/source3/lib/ldap_escape.c
+@@ -79 +79 @@
+-			strncpy (p, sub, 3);
++			memcpy(p, sub, 3);

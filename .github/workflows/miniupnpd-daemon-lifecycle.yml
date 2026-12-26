@@ -1,0 +1,156 @@
+name: MiniUPnP daemon lifecycle signal regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/miniupnpd-daemon-lifecycle.yml"
+      - "trunk/user/rc/src/miniupnpd_daemon_policy.h"
+      - "trunk/user/rc/src/miniupnpd_lan_interface_policy.h"
+      - "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
+      - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
+      - "trunk/user/rc/src/services_ex.c"
+  pull_request:
+    paths:
+      - ".github/workflows/miniupnpd-daemon-lifecycle.yml"
+      - "trunk/user/rc/src/miniupnpd_daemon_policy.h"
+      - "trunk/user/rc/src/miniupnpd_lan_interface_policy.h"
+      - "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
+      - "trunk/user/rc/src/detached_daemon_start_policy.h"
+      - "trunk/user/rc/src/tests/detached_daemon_start_policy.c"
+      - "trunk/user/rc/src/services_ex.c"
+
+permissions:
+  contents: read
+
+jobs:
+  miniupnpd-daemon-lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run identity-bound MiniUPnP signal regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c \
+            -o "$RUNNER_TEMP/miniupnpd-daemon-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/miniupnpd-daemon-policy"
+      - name: Compile and run detached-daemon rollback grace regression used by MiniUPnP
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/detached_daemon_start_policy.c \
+            -o "$RUNNER_TEMP/miniupnpd-rollback-grace-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/miniupnpd-rollback-grace-policy"
+      - name: Verify live LAN readiness gates MiniUPnP startup
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/services_ex.c").read_text()
+
+          interface_policy_include = '#include "miniupnpd_lan_interface_policy.h"'
+          samba_guard = "#if defined(APP_SMBD) || defined(APP_NMBD)"
+          assert source.count(interface_policy_include) == 1
+          assert source.index(interface_policy_include) < source.index(samba_guard), (
+              "MiniUPnP LAN readiness policy must be visible in RC builds without Samba"
+          )
+
+          def function_body(text, marker):
+              start = text.index(marker)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError(f"incomplete C function: {marker}")
+
+          probe = function_body(source, "miniupnpd_lan_interface_check_live(")
+          assert "if_nametoindex(ifname)" in probe
+          assert "SIOCGIFFLAGS" in probe and "SIOCGIFADDR" in probe
+          assert "miniupnpd_lan_interface_readiness_status(" in probe
+
+          start = function_body(source, "start_upnp_locked(void)")
+          snapshot = start.index('miniupnpd_copy_nvram_value(\n\t\t     "lan_ifname"')
+          validate = start.index("!is_valid_ipv4(lan_addr)")
+          live_check = start.index("miniupnpd_lan_interface_check_live(lan_ifname, lan_addr)")
+          publish = start.index('miniupnpd_config_publish("/etc/miniupnpd.conf"')
+          assert snapshot < validate < live_check < publish
+          assert "MINIUPNPD_LAN_INTERFACE_READY" in start[live_check:publish]
+          print("MiniUPnP live LAN identity gates configuration publication: PASS")
+          PY
+      - name: Verify MiniUPnP failed-start rollback waits for late daemon children
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/services_ex.c").read_text()
+
+          def function_body(text, marker):
+              start = text.index(marker)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError(f"incomplete C function: {marker}")
+
+          stop = function_body(source, "miniupnpd_rollback_stop(void *context)")
+          scan = function_body(source, "miniupnpd_rollback_scan(void *context, int *scan_error)")
+          wait = function_body(source, "miniupnpd_rollback_wait(void *context, unsigned int seconds)")
+          start = function_body(source, "start_upnp_locked(void)")
+
+          assert "return stop_upnp_locked();" in stop
+          assert "return miniupnpd_process_presence(scan_error);" in scan
+          assert "service_wait_seconds(seconds)" in wait
+          assert "errno = wait_errno;" in wait
+          grace = start.index("detached_daemon_start_rollback_with_grace_ops(")
+          stop_at = start.index("miniupnpd_rollback_stop", grace)
+          scan_at = start.index("miniupnpd_rollback_scan", grace)
+          wait_at = start.index("miniupnpd_rollback_wait", grace)
+          assert grace < stop_at < scan_at < wait_at
+          assert "NULL, 1U, 3U," in start[grace:]
+          assert "miniupnpd_failed_start_may_leave_daemon(rollback_presence)" in start
+          assert "errno = start_errno;" in start[grace:]
+          assert "rollback_status = stop_upnp_locked();" not in start
+          assert "rollback_presence = miniupnpd_process_presence(&rollback_scan_error);" not in start
+          print("MiniUPnP late-daemon rollback grace and stable-absence gate: PASS")
+          PY
+      - name: Verify UPnP update propagates an unaccepted signal
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/services_ex.c").read_text()
+          start = source.index("update_upnp_locked(int allow_start)")
+          brace = source.index("{", start)
+          depth = 0
+          for pos in range(brace, len(source)):
+              if source[pos] == "{":
+                  depth += 1
+              elif source[pos] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      body = source[brace + 1:pos]
+                      break
+          else:
+              raise AssertionError("update_upnp_locked body is incomplete")
+
+          assert "miniupnpd_signal_snapshot(" in body
+          assert "if (result != 0)" in body
+          assert "errno = saved_errno ? saved_errno : EIO;" in body
+          assert "return -1;" in body
+          print("MiniUPnP update refuses to report success when no daemon accepts SIGUSR1: PASS")
+          PY

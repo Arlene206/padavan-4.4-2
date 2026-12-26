@@ -1,0 +1,75 @@
+#ifndef WATCHDOG_WIRELESS_STATE_POLICY_H
+#define WATCHDOG_WIRELESS_STATE_POLICY_H
+#include <errno.h>
+/* Apply an observation only after its source read completed. */
+static inline int
+watchdog_wireless_state_snapshot(int read_status, int observed_state,
+                                 int *resolved_state)
+{
+	if (!resolved_state)
+		return EINVAL;
+	if (read_status != 0)
+		return read_status;
+	if (observed_state != 0 && observed_state != 1)
+		return EINVAL;
+	*resolved_state = observed_state;
+	return 0;
+}
+/* Prepare a notification only for a verified binary state transition. */
+static inline int
+watchdog_wireless_state_change(int read_status, int current_state,
+                               int observed_state, int *requested_state,
+                               int *changed)
+{
+	if (!requested_state || !changed)
+		return EINVAL;
+	*requested_state = current_state;
+	*changed = 0;
+	if (read_status != 0)
+		return read_status;
+	if (observed_state != 0 && observed_state != 1)
+		return EINVAL;
+	*requested_state = observed_state;
+	*changed = (current_state != observed_state);
+	return 0;
+}
+
+/* A reload marker is trusted only when its NVRAM read and value are valid. */
+static inline int
+watchdog_wireless_reload_marker_status(int read_status, int marker,
+                                       int *reload_required)
+{
+	if (!reload_required)
+		return EINVAL;
+	*reload_required = 0;
+	if (read_status != 0)
+		return read_status;
+	if (marker != 0 && marker != 1)
+		return EINVAL;
+	*reload_required = marker;
+	return 0;
+}
+
+/*
+ * A scheduled guest AP is subordinate to the main AP. If that interface is
+ * absent, down, or cannot be inspected, keep the guest cache unchanged so a
+ * later watchdog tick retries the ON transition instead of caching a no-op.
+ * Guest OFF must remain possible even while the main AP is down.
+ */
+static inline int
+watchdog_wireless_guest_main_ready_status(int guest_on,
+					  int main_ap_read_status,
+					  int main_ap_is_up)
+{
+	if (guest_on != 0 && guest_on != 1)
+		return -EINVAL;
+	if (!guest_on)
+		return 0;
+	if (main_ap_read_status != 0)
+		return main_ap_read_status;
+	if (main_ap_is_up != 0 && main_ap_is_up != 1)
+		return -EINVAL;
+	return main_ap_is_up ? 0 : -ENETDOWN;
+}
+
+#endif /* WATCHDOG_WIRELESS_STATE_POLICY_H */

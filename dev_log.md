@@ -1,0 +1,198 @@
+## 2026-12-26 — Protect IAPP lifecycle lock from parent-directory replacement
+
+- Parent main SHA: `53a950dabcfcfe8a26daf97f65535e7eb97cee2d`. Previous IAPP hardening created/validated a mode-0700 lock directory and mode-0600 owner file, but its parent `/var/run` is explicitly mode 0777 without sticky bit (`dev_init.sh: required_dir 777 /var/run`). Unprivileged users can unlink/replace the lock directory entry through that parent; child metadata checks do not protect the parent entry.
+- Changed default to `/var/lock/ralinkiappd/lifecycle.lock`. PID1 provisions sticky `/var/lock` mode 1777 and a root-owned private child `/var/lock/ralinkiappd` mode 0700 before `mdev -s` coldplug starts unprivileged workers.
+- Extended `dev_init_boot_policy.sh` to assert the private directory creation and exact mode; extended `check_iappd_select_fd.py` to enforce the new runtime path and ensure provisioning order precedes coldplug.
+- Added `dev_init.sh` and its boot regression to both dedicated IAPP path filters, and added the boot regression step to the IAPP workflow. XY-C1 workflow now also watches and runs the boot regression so the production source change triggers current-SHA build/TRX/artifact verification.
+- Local tests were NOT run in this connector-only session. Exact-head Actions are pending at commit creation. Previous L3 is verified on SHA `51fd4dc...` only; no new-SHA L3/L4 claim.
+
+## 2026-12-26 — Match IAPP source checker to path-token text
+
+- Parent main SHA: `aa4896d80ef9fc0e8c450a87d810ea47a39bbc14`. Exact IAPP run `51870195706` on e4 descendant showed POSIX syntax PASS, all lifecycle shell cases PASS (including new existing-lock metadata cases), header dependency PASS and select policy tests PASS; the Python source checker failed at its final IAPP fixture contract.
+- Failure cause: checker required quoted standalone tokens (`"insecure-iappd-lock"`, `"insecure-owner-iappd-lock"`, `"pid-link"`), but test paths include directory-prefix strings (`$tmp/insecure-iappd-lock`) and `pid-link` as a suffix. Changed checks to look for the stable token names rather than quote delimiters.
+- Production source and runtime tests are unchanged. Exact-head IAPP Actions for this checker-only correction are required. No local test or L3/L4 claim.
+
+## 2026-12-26 — Restore single-copy handoff after lock-test follow-up
+
+- The test-fixture correction commit `e4e979ac2a5207f24ccfdd0861cbe4e3f6f4b072` was created with an unexpected duplicate of the first two handoff sections; this was detected by re-reading the committed file and counting headings.
+- Rebuilt `SESSION_HANDOFF.md` from the known-good single-copy file at parent `9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b`, then re-applied the current state, prior completed slices, active IAPP validation, and exact next actions using position-based section replacement. All eight top-level headings are verified unique.
+- This is a documentation repair only; no source or regression changes. Exact AI handoff validation on this new SHA is required.
+
+## 2026-12-26 — Correct IAPP lifecycle lock test fixture scope and owner PID
+
+- Parent main SHA: e8400cf7a84ecfac58f30343f8a584c00b481756. Exact IAPP run `51869969724` failed because the world-writable-lock fixture directly called `iappd_lifecycle_lock_acquire()` before its function definitions were sourced.
+- Moved the fixture immediately after the LAST `. "$tmp/iappd-functions.sh"` source, not an earlier short-lived subshell source used by the procfs test. Corrected held-lock owner records to write the actual process PID (`$$`).
+- No production source changed. Local tests NOT RUN; exact-head Actions on this descendant are required. The previous source-checker quote correction is in parent e8400cf.
+
+## 2026-12-26 — Align IAPP stat source-contract quoting with the shell implementation
+
+- Parent main SHA: 74b8341225e759e3fa2d6121e0c84d139c88a73f. Review caught that `check_iappd_select_fd.py` expected a double-quoted stat format while the production shell deliberately uses single quotes around the format string.
+- Corrected the source contract to match `stat -c '%u %a'` and `stat -c '%u %h %a'` exactly. No production source or runtime regression changed in this follow-up.
+- This checker correction was caught by direct source review before claiming any Actions result; no local execution is claimed. The exact-head IAPP workflow for the corrected commit must pass.
+
+## 2026-12-26 — Reject insecure metadata on existing Ralink IAPP lifecycle locks
+
+- Parent main SHA: 9b52dfd9ac107da94e4bbd17ae6488ee4b0cc32b. Exact IAPP workflow 51869591822 passed its lifecycle test, Python checker, host sanitizer policy test and optional XY-C1 MIPS compile.
+- Confirmed upgrade gap: the prior umask fix secures only newly-created lock directories. A pre-fix mode-0777 lock can survive firmware upgrade; old acquisition validated only symlink/type and PID text. Group-readable or hard-linked PID files were also accepted.
+- Existing-lock acquisition now requires directory owner/current UID + exact mode 0700, and the regular PID file to be same-owner, single-linked and exact mode 0600. Missing stat/id tools, malformed metadata and mismatches fail closed.
+- Expanded iappd_lifecycle.sh with world-writable directory, group-readable PID and hard-linked PID cases; updated check_iappd_select_fd.py to require metadata gates and regressions. Existing workflow already path-filters all changed paths.
+- Local tests NOT RUN in this remote-only session; exact-head Actions required. No L3/L4 claim.
+## 2026-12-26 — Keep the Ralink IAPP lifecycle lock private under PID 1 umask
+
+- Parent main SHA: f06c8e35e9f804a48fe1576c270f868ff0fe15c6. init_main_loop() sets process umask to 0000, and services.c invokes /usr/bin/iappd.sh restart synchronously from PID 1.
+- Confirmed defect: iappd_lifecycle_lock_acquire() used bare mkdir for /var/run/ralinkiappd.lifecycle.lock. With inherited umask 0000 this creates a mode-0777 lock directory. Although its pid owner file is mode 0600, a local user can write the parent directory and unlink/replace that entry, undermining start/stop/restart transaction exclusion.
+- Changed lock-directory creation to (umask 077; mkdir ...), preserving the caller mask. Added a lifecycle regression that acquires the lock inside a zero-umask subshell and requires mode 0700 for the directory and 0600 for its owner file. Updated check_iappd_select_fd.py to require both fix and regression.
+- iappd-lifecycle.yml already path-filters all three changed files and runs the lifecycle script and checker. Local tests were NOT RUN in this remote-only session; exact-head push Actions are PENDING at commit creation. No L3/L4 claim.
+## 2026-12-26 — Make CA trust-store directory creation independent of PID 1 umask
+
+- Parent main SHA: `5fb74001d23ea6c5e1dd101a6d5e6c348afa6dd7`. Startup sets `umask(0000)` in PID 1 before `init_router()` synchronously runs `/usr/bin/copyscripts.sh`.
+- Confirmed defect: `ensure_trusted_child_directory()` used bare `mkdir`, so on a fresh image without `/etc/ssl`, it created `/etc/ssl` and `/etc/ssl/certs` as 0777 under the inherited zero umask. The subsequent CA path policy rejects group/world-writable directories, preventing CA bundle installation before autostart.
+- Changed the trusted-child helper to run `(umask 022; mkdir "$copyscripts_child_path")`, without changing the caller mask. Added a fresh-destination regression to `copyscripts_ca_status.sh`: invoke the installer under `umask 0000` and require both directory modes to be 0755.
+- Updated `scripts/check_aliddns_api_transport.py` to require the explicit restrictive mkdir mask and the zero-umask regression. The existing AliDDNS API transport workflow already path-filters the production script, test and checker.
+- Local shell execution was NOT RUN in this remote-only session. Exact-head push Actions are PENDING at commit creation; no firmware L3 or physical L4 claim.
+
+## 2026-12-26 — Correct OpenVPN argv2 source-contract dependency
+
+- Base main SHA: `0d8c1c3ee6c8c10ceeeb854d70ffc11dfdd9994e`; product-source baseline remains `a1763bf383741d354398b5efb8f1b5ea4f2a28cf`.
+- Exact push run `51868173239` on the base SHA compiled and passed both GNU89/`-Werror` ASan/UBSan C regressions, then failed at the final Python contract. The checker expected `process_inventory_argument_hash` inside `openvpn_process_stop_policy.h`, but that policy correctly delegates argv matching to `process_identity_argv2_matches`; the hash helper is implemented in `process_inventory.h`.
+- Corrected `.github/workflows/openvpn-pidfile-authority.yml` to assert the role-policy helper call and the shared-header hash implementation. No production C or C regression behavior changed. Local compilation was NOT RUN in this remote-only session; exact-head push Actions for THIS COMMIT are required.
+- AI handoff documentation `51868173195`, workflow-size guard `51868173180`, HTTPD authentication/security `51868173210`, 802.1X `51868173175`, and the other 0d8c exact-push suites completed SUCCESS; OpenVPN PID authority was the sole failure. No L3/L4 claim.
+
+## 2026-12-26 — Correct OpenVPN role-authority source-check ordering
+
+- Parent source SHA: `a1763bf383741d354398b5efb8f1b5ea4f2a28cf`. The OpenVPN PID-file authority Actions run `51868007272` passed both compiled C regressions: the stop-policy test and the shared procfs argv[2] capture/revalidation test, using GNU89, `-Werror`, ASan and UBSan.
+- The final Python source contract failed because it compared the role-check offset against the first `process_identity_validate()` call in the function, which belongs to an earlier missing-pidfile branch. The actual direct PID-file identity validation occurs after the role match. Adjusted the checker to search for that call starting at the role-check offset; no production code changes.
+- OpenVPN client-secret `51868007311`, Process lifecycle `51868007195`, XY-C1 `51868007281`, HTTPD `51868007277` and workflow-size `51868007248` were pending/in progress at last poll. Exact-head rerun is required before marking the source-contract gate green.
+- No L3 claim for current source SHA; physical-router L4 remains NOT VERIFIED.
+- Rolling root log retains its newest 20 complete records; its oldest entry is appended to `part-083.md`.
+
+## 2026-12-26 — Bind OpenVPN PID-file authority to the daemon role argv
+
+- Parent main SHA: `76c51bff379912232be447c43da8c60a2d1ed5cd`. The server and client exec with `--daemon openvpn-srv` / `--daemon openvpn-cli`. OpenVPN 2.5.10 uses the progname as a syslog label; POSIX `daemon(3)` does not rewrite argv, so the role remains visible in procfs argv[2].
+- The defect: shared inventory recorded argv[0]/argv[1] only, so an opposite-role PID from the other writepid file could pass generic `openvpn` identity checks and authorize a signal. The same generic identity was used to recognize the opposite role during missing-PID-file recovery.
+- Added argv[2] hashing to process identity, capture and revalidation. Added fake-procfs regression proving server/client argv[2] differs and a same-PID role change invalidates the saved identity.
+- Bound server PID file to `openvpn-srv` and client PID file to `openvpn-cli` before stop authority is returned. Unknown PID-file mappings and wrong-role processes fail closed; missing-PID-file role comparison includes argv[2]. Added policy tests and made PID-authority Actions compile/run procfs inventory tests under GNU89, `-Werror`, ASan and UBSan.
+- Parent exact Actions: PID1, mdev, Process lifecycle, HTTPD, 802.1X, NVRAM, workflow-size, AP/router, MiniUPnP and handoff checks passed. Parent XY-C1 run `51866963480` remained IN_PROGRESS at Build XY-C1; TRX/artifact pending, so no L3 claim for parent. Exact-head Actions for this role-identity commit are pending at creation; physical-router L4 remains NOT VERIFIED.
+- Rolling root log: previous root contained 20 records. Its oldest complete record is appended chronologically to `part-083.md`; newest 20 remain in root.
+
+## 2026-12-25 — Preserve PID 1 shutdown on both synchronous child-wait backoff paths
+
+- Exact parent main SHA: `01148652c3fe25744bf6ec5c14a45159a1d660f6`. PID 1 emergency wait run `51866371864` failed in its GNU89/Werror/ASan/UBSan regression: the shutdown-during-backoff test set shutdown from the backoff callback after WNOHANG returned zero, but production code entered blocking wait and the fixture rejected the unexpected second wait. The hard-WNOHANG-error branch already checked shutdown; the ordinary empty-poll branch did not.
+- Added the missing shutdown-pending check before the ordinary polling branch switches to blocking wait. On shutdown, the exact child is marked reap-pending and `EINTR` is returned to PID 1's normal shutdown/reaper path.
+- Added a second regression for shutdown during failed backoff after a hard WNOHANG error, and updated the mdev workflow's stale inline-`waitpid` contract to check the extracted PID 1 helper, shutdown handling and both tests.
+- On parent `01148652c3fe25744bf6ec5c14a45159a1d660f6`, mdev run `51866371834` failed at the obsolete source assertion (not a C failure); Process lifecycle `51866371839`, HTTPD `51866371776`, 802.1X `51866371845`, NVRAM transaction audit `51866371860`, AP/router checked-consumer `51866371995` and handoff docs `51866371910` passed. Parent XY-C1 run `51866371817` remained in Build with TRX/artifact pending.
+- PID 1 L3 is verified on SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734` (run `51864838092`, Build/TRX/artifact PASS); RADIUS L3 is separately verified on `244b7d285e1412d4962629e69b74206be1e05688` (run `51863924028`). Neither result transfers to this newer source SHA. L4 remains NOT VERIFIED.
+- Rolling log window: the root had 22 complete records; the two oldest have been appended to `part-083.md`, leaving the newest 20 in the root.
+
+## 2026-12-25 — Do not block PID 1 after shutdown interrupts child-wait backoff
+
+- A follow-up race review found that the fallback introduced for repeated backoff interruptions could consume the shutdown signal itself: after a failed sleep, the policy immediately switched to blocking `waitpid()`. If the interruption was caused by a shutdown signal and no further signal arrived, PID 1 could block indefinitely waiting for a still-running recovery shell instead of returning to shutdown handling.
+- Added a shutdown-pending check after a failed backoff and before enabling blocking wait. When shutdown is pending, the policy records the exact child as reap-pending, returns `EINTR`, and leaves the normal PID 1 reaper responsible for it.
+- Added a regression that injects shutdown during the backoff callback and proves there is no second (blocking) wait, the child is retained for reaping, and `EINTR` is returned. The previous hard-WNOHANG-error-to-blocking-wait fix and its regression remain in place.
+- Exact-head PID1 Actions and fresh XY-C1 Build/TRX/artifact validation are required for this source update. No L3 or physical-router L4 claim is made.
+
+## 2026-12-25 — Trigger XY-C1 validation for PID 1 wait-policy dependencies
+
+- Exact-head mdev boot-contract validation on the PID 1 source lineage reported that `trunk/user/rc/src/pid1_sync_child_wait_policy.h` was included directly by `init.c` but was absent from the XY-C1 firmware workflow's changed-path filters. This meant changing the new wait policy could run the source checker without scheduling a matching production firmware build.
+- Added both the policy header and its GNU89/ASan/UBSan regression source to every XY-C1 push/pull-request path-filter block adjacent to the existing `init.c` entry. No product C behavior changed; the change ensures future policy/header or unit-test edits trigger the relevant CI.
+- Current head before this workflow-only commit: `dab19902910afe468a7caedd592213787b5b64ff`. Exact-head XY-C1 must now run on the policy source lineage; require Build, TRX verification and artifact upload on one identical SHA before claiming L3. PID 1 source tests passed on their original product SHA; L4 physical-router validation remains NOT VERIFIED.
+
+## 2026-12-26 — Finish PID 1 helper contract cleanup and move HTTPD source checks below workflow size budget
+
+- Parent main SHA: `55cc53381f4a42fcd4ca1990cab6ce8d68e663f2`. Exact mdev run `51865374142` / job `160349747299` and Process lifecycle fail-closed run `51865374126` / job `160349772384` passed their preceding C and shell regressions, then failed in `scripts/check_dev_init_boot.py:1108`: duplicate legacy checker sections still required the removed inline `waitpid(WNOHANG)` loop in `run_shell()`. The same stale block remained at line 1955.
+- Updated both duplicate checker sections to assert the existing `pid1_sync_child_wait_with()` integration while retaining the SIGCHLD mask-before-fork ordering checks. The first checker block still validates the helper implementation, production callback table and regression cases.
+- HTTPD security run `51865374267` passed on `55cc53381f4a42fcd4ca1990cab6ce8d68e663f2`; workflow-size guard `51865374216` found `.github/workflows/httpd-security.yml` at 488049 bytes, above its 486400-byte cap. Moved the full 168-line PID 1 source-contract checker to `scripts/check_pid1_signal_contract.py` and retained its workflow invocation. The standalone contract checks its scripts/** trigger and both new synchronous-wait policy paths.
+- No production C changed. Local compile was unavailable in this remote-only session. Exact-head Actions for this correction are pending at commit creation.
+- XY-C1 run `51864838092` for product SHA `b21741187b4cd4b95a8d9e9fec1f42588b66f734` remained in progress at Build XY-C1; TRX and artifact upload pending, so b217 L3 is not verified. RADIUS source SHA `244b7d285e1412d4962629e69b74206be1e05688` completed Build, TRX and artifact upload PASS in exact run `51863924028`; L3 is VERIFIED for that SHA only. L4 remains NOT VERIFIED.
+- Rolling-window rotation: root held 121 dated records before this entry. Oldest 102 are archived chronologically in `docs/dev-log/2026/12/part-083.md`; newest 20 remain in `dev_log.md`.
+
+## 2026-12-25 — Normalize PID 1 adapter source contracts before matching C statements
+
+- Exact checker-fix SHA `9262158fcce0c3573db8a532d99115c4257bf1b0` re-ran the mdev hotplug boot checker, and the updated contract progressed past the removed inline-WNOHANG assertions. It then failed only because it matched a C callback statement with a whitespace-sensitive Python substring: the actual adapter calls `pid1_signal_record_child_reaped(&signal_state, (sig_atomic_t)pid)` with a space after the comma, while the contract used a compact spelling.
+- Updated both mdev and HTTPD embedded source checks to normalize adapter function bodies with `"".join(body.split())` before checking the child-reaped and reap-pending calls. This preserves semantic assertions and avoids whitespace-only false failures; product source and regression logic are unchanged.
+- The mdev unit-test step on `9262158` had passed before the checker reached this line. HTTPD exact job `51865246982` was still running at the last poll. PID1 focused tests passed on the original product-source SHA `b217411`; XY-C1 build for b217 was still running, so L3/L4 remain NOT VERIFIED.
+
+## 2026-12-25 — Update PID 1 boot and HTTPD source contracts for supervised synchronous wait
+
+- Exact b217 PID 1 emergency-shutdown wait workflow `51864838248` passed, including the new GNU89/Werror/ASan/UBSan synchronous child-wait regression. The 802.1X event-loop job `51864838147` also passed.
+- Two integration contracts still assumed the old inline WNOHANG loop: `scripts/check_dev_init_boot.py` and HTTPD security run `51864838124` expected direct `waitpid(pid,NULL,WNOHANG)` and reap handling inside `run_shell()`. The implementation intentionally moved synchronous wait/reap into `pid1_sync_child_wait_with()` and its callbacks, while retaining asynchronous child tracking/mask ordering in `run_shell()`.
+- Updated both source contracts to assert the new policy integration, bounded-backoff-to-blocking-wait transition, blocking EINTR retry, reap-pending propagation and callback wiring. Added the new policy/test files to the mdev workflow's push/PR path filters; HTTPD already monitors the full RC source tree.
+- No runtime source behavior changed in this checker/workflow-only commit. Exact-head mdev and HTTPD workflows must rerun these contracts. PID1 focused test passed on b217; XY-C1 build run `51864838092` remained in progress at last poll. L3 for the new PID1 source and L4 hardware validation remain NOT VERIFIED.
+
+## 2026-12-25 — Keep PID 1 synchronous recovery-shell reaping bounded under signal storms
+
+- Confirmed a concrete PID 1 wait-loop bug in `init.c`: when SIGCHLD supervision is unavailable, `run_shell()` polls the exact recovery-shell PID using `waitpid(WNOHANG)`. All three no-child/EINTR/error branches discarded the return from `init_sync_recovery_shell_wait_backoff()`. That helper deliberately returns failure after the bounded `SERVICE_WAIT_MAX_INTERRUPTS` retry budget is exhausted, but the caller immediately restarted WNOHANG polling anyway. Under a sustained signal storm the documented bounded backoff therefore failed open into a CPU-intensive poll loop.
+- Added a testable synchronous child-wait policy. Normal operation retains WNOHANG plus the full one-second bounded sleep; if sleep backoff fails, it switches to blocking `waitpid(child_pid, ..., 0)` for the same tracked child and handles EINTR without returning to WNOHANG. A shutdown request or hard blocking-wait error schedules PID 1's reap pass before returning, so the child is not silently dropped.
+- Added GNU89/Werror/ASan/UBSan regression coverage for normal polling, interrupted backoff fallback, WNOHANG EINTR fallback, blocking EINTR retry, shutdown/reap-pending propagation, hard blocking wait error, ECHILD and invalid inputs. Extended the PID 1 workflow path filters and source contract to exercise the new policy.
+- Local compile: NOT RUN in this remote-only editing session; exact-head Actions must compile and run the focused regression. The 802.1X checker-only commit `bd5a223a59128d9755e9f8291b9ef1967cea8475` was created to select the real reload implementation instead of its prototype; its exact-head 802.1X run is pending at commit time. The RADIUS source XY-C1 job `51863924028` was still building at the last poll. RADIUS L3 and physical-router L4 remain NOT VERIFIED.
+
+## 2026-12-25 — Extract the 802.1X reload implementation instead of its prototype
+
+- Exact Actions on main `86c8c40c829325572c72a5a32ecddb143dc06100`: the RADIUS transaction regression and deferred-signal/FD-set regressions passed; the source checker failed at `AUTH_RELOAD_WRAPPER` because it selected the earlier forward declaration of `auth_reload_configuration()` and then extracted the wrong brace block. The actual definition is later in `rtdot1x.c` and invokes `auth_config_reload_with_rollback()`.
+- Replaced first-occurrence extraction with `RTO.rindex()` so the contract inspects the implementation body. This is checker-only; runtime RADIUS reload logic and tests are unchanged.
+- The XY-C1 source build on `244b7d285e1412d4962629e69b74206be1e05688` remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are pending. This build SHA includes both transactional reload entry points. L3 remains unverified until all three steps pass on that exact SHA; L4 remains NOT VERIFIED.
+
+## 2026-12-26 — Remove obsolete global RADIUS teardown call-count assertion
+
+- Exact Actions for checker follow-up `863d3e88699943b26e80e3e6ad7605e6cc2ef275`: all GNU89/Werror/ASan/UBSan tests passed, and the source checker passed its deferred-signal/FD_SET and RADIUS UDP prefix contracts. It then failed only on a leftover global count assertion requiring exactly three direct `Radius_client_clear(rtapd)` occurrences.
+- The second live reload path is now transactional too: direct RADIUS teardown in both handlers is delegated to the typed callback; on current source there is one unrelated direct legacy call plus one adapter call using `Radius_client_clear((rtapd *)context)`. The checker already inspects both reload bodies to prohibit direct lifecycle calls, and verifies the adapter itself contains the RADIUS clear. The global count has no additional coverage value and is brittle to call-site refactors, so removed it rather than replacing it with another magic count.
+- Exact XY-C1 run for source commit `244b7d285e1412d4962629e69b74206be1e05688`, `51863924028`, remained in Build XY-C1 at the last poll; TRX and artifact upload pending. That source includes both transactional reload entry points and requires a fresh full build. L3 remains NOT VERIFIED for this RADIUS source; L4 remains NOT VERIFIED.
+
+## 2026-12-26 — Anchor 802.1X reload contract to the function definition, not its prototype
+
+- Exact 802.1X Actions on source/checker commit `244b7d285e1412d4962629e69b74206be1e05688` passed the complete GNU89/Werror/ASan/UBSan regression suite, including the new transactional RADIUS reload test, then failed in the source checker at `auth_config_reload_with_rollback(` not found in `reload_wrapper`.
+- The source change correctly added a forward declaration before the earlier driver-triggered handler. The checker helper `body(source, marker)` uses the first marker occurrence and then searches forward for the next opening brace, so it matched the prototype rather than the later function definition. Updated the checker to slice from the last exact function marker (`RTO.rindex`) before extracting the wrapper body. Production source and runtime semantics are unchanged by this checker-only follow-up.
+- The new source commit `244b7d2` now routes both signal and driver internal-command reloads through the common rollback transaction; the exact-head XY-C1 build for that source SHA was in dependency setup at the last poll, with Build/TRX/artifact still pending. Exact-head 802.1X contract must pass on this checker follow-up. L3 for the RADIUS fixes remains NOT VERIFIED; L4 remains NOT VERIFIED.
+
+## 2026-12-26 — Route driver-triggered 802.1X reload through transactional RADIUS rollback
+
+- Exact-head Actions for checker commit `13d01514e2c12fb2530e6dc86fbdb818b0f464e2` ran all RADIUS and event-loop GNU89/Werror/ASan/UBSan regressions successfully, then failed in the source checker at the old `Handle_reload_config()` ordering assertion.
+- Inspection established this was not dead code: `Handle_read()` dispatches the driver's `DOT1X_RELOAD_CONFIG` internal command to `Handle_reload_config(rtapd)`. Unlike signal-driven `Handle_usr1()`, that second live reload path still cleared RADIUS, freed the active `rtapd->conf`, and installed the candidate before checking whether `Radius_client_init()` succeeded. A candidate initialization failure therefore left the driver-triggered path with no active RADIUS configuration and no rollback.
+- Reworked `Handle_reload_config()` to call the shared `auth_reload_configuration()` transaction. It releases a candidate only on pre-adoption INVALID, returns safely when the previous config was restored or rollback failed, and logs the active socket set only after the candidate is fully initialized. The checker now verifies the internal-command dispatch and enforces that both signal- and driver-triggered reload entry points delegate lifecycle ownership to the same rollback-safe helper.
+- The `13d0151` source checker run had no C test failures; this is a second-path runtime source correction and requires exact-head Actions plus a fresh XY-C1 firmware build. The older PPP-only source commit `64b75c1` is already fully built/TRX-verified/artifacted; that result does not validate these RADIUS changes. L3 for the RADIUS reload remains NOT VERIFIED; L4 remains NOT VERIFIED.
+
+## 2026-12-26 — Update 802.1X RADIUS clear-count contract for adapter refactor
+
+- Exact `cf8b6837c1ac1042a2bd8c1eb681dd24c58a58b7` umbrella Actions run `51863409588` re-ran every GNU89/Werror/ASan/UBSan test successfully, including the transactional RADIUS reload, event-loop signal/FD safety, retry timer, RADIUS bounds, MPPE and frame tests. The source contract then stopped at the old hardcoded `RTO.count("Radius_client_clear(rtapd);") == 5` assertion.
+- The transaction moved two direct signal-handler teardown calls behind the typed `auth_reload_clear_radius(void *context)` adapter, where the call is deliberately cast as `Radius_client_clear((rtapd *)context)`; the remaining direct production call sites now correctly total three. Updated the source contract from five to three; adapter wiring is separately asserted. No C source/runtime behavior changed.
+- The exact XY-C1 build for RADIUS source SHA `ad2236087c3ca00826348c713d420df9917cce22` remains in progress at the last poll (`51863064248`, job `160342319839`, Build XY-C1 running; TRX/artifact pending). The previous independent PPP C-source SHA `64b75c1` already has a full XY-C1 Build/TRX/artifact PASS. Do not transfer that result to the newer RADIUS source.
+- This checker-only fix requires exact-head 802.1X Actions. L3 for `ad223` remains NOT VERIFIED until its production build, TRX and artifact pass on that exact SHA; L4 remains NOT VERIFIED.
+
+## 2026-12-26 — Allow freeing an unadopted 802.1X reload candidate
+
+- The callback-aware checker correction on `e25aeaa16bf26cfaecc3c72f5a7239b73cce1838` re-ran the transactional RADIUS unit test successfully, then stopped at the new negative assertion for direct `Config_free()` calls inside `Handle_usr1()`.
+- Inspection of the exact handler showed the remaining call is only `Config_free(newconf)` on the `AUTH_CONFIG_RELOAD_INVALID` path, where the candidate was rejected before adoption. That free is required to avoid leaking the unadopted candidate; it does not free the active `rtapd->conf` and does not bypass rollback. Narrowed the contract to forbid direct active-config free and direct RADIUS/station lifecycle operations, while explicitly requiring release of this rejected candidate. Production C code remains unchanged.
+- The ad223 transactional test, event-loop test, retry-timer policy, Radius bounds tests and frame bounds tests all passed before the checker assertion. The e25 checker-only follow-up is pending exact-head Actions. The XY-C1 build for source SHA ad223 is independently still pending at its last observation; L3 for the RADIUS change remains NOT VERIFIED. The earlier XY-C1 full Build/TRX/artifact pipeline on 64b source SHA passed. L4 remains NOT VERIFIED.
+
+## 2026-12-26 — Align 802.1X reload source contract with transactional callbacks
+
+- Exact Actions for source commit `ad2236087c3ca00826348c713d420df9917cce22`: the new GNU89/Werror/ASan/UBSan transactional RADIUS reload regression compiled and PASSed. The umbrella 802.1x workflow then failed only in `scripts/check_rtdot1x_eloop_safety.py` at the pre-existing assertion block which still expected `Radius_client_clear()`, `Config_free()`, `Apd_free_stas()` and `Radius_client_init()` to be called directly inside `Handle_usr1()`.
+- The production fix intentionally delegates those operations to `auth_reload_configuration()` and its typed callback adapters so candidate/previous config ownership is transactional. Updated the source contract to verify the wrapper call and status handling in the signal callback, and separately assert each underlying production operation is wired through its corresponding callback. No runtime source or test behavior changed in this checker-only correction.
+- The XY-C1 production build attached to source commit `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` (run `51861851772`, job `160338439764`) has now completed Build, TRX verification and artifact upload PASS. That exact SHA includes the VPN PPP rollback-grace prototype fix. This closes the pending XY-C1 build gate for that source SHA; this does not yet validate later unrelated 802.1X reload changes on `ad223`.
+- The `ad223` XY-C1 job `51863064248` was still in dependency installation / pre-build at the last poll. Exact-head CI for this checker correction and the `ad223` firmware build remain to be checked. L3 is verified only for `64b75c1`; L4 physical-router validation remains NOT VERIFIED.
+
+## 2026-12-26 — Make RADIUS configuration reload transactional
+
+- Confirmed a runtime 802.1X reload failure path in `trunk/user/802.1x/src/rtdot1x.c`: `Handle_usr1()` closed the active RADIUS sockets/timer, immediately freed the active configuration, installed the candidate and freed all stations; if `Radius_client_init()` then failed, it cleared the partial candidate and returned while the long-running authenticator remained alive with no initialized RADIUS client and no previous configuration to restore.
+- Added a reusable transactional reload policy. It keeps the old config alive, clears the old RADIUS runtime and sessions, attempts the candidate, and on candidate failure clears partial state and reinitializes the old config before freeing the candidate. A successful restore preserves service while reporting the rejected candidate; if both initializations fail, it terminates the event loop and makes the daemon exit nonzero rather than continue in a broken state.
+- Added GNU89/ASan/UBSan regression coverage for candidate success, candidate failure with successful restore, double failure, ownership/free order, preserved errors and invalid inputs. The local standalone test was compiled with `-Wall -Wextra -Werror -fsanitize=address,undefined` and passed. Integrated the test and source contract into `rtdot1x-eloop-safety.yml`; the XY-C1 workflow already includes the complete `trunk/user/802.1x/**` tree.
+- Full firmware compile and the integrated workflow for THIS atomic commit are pending. The separate XY-C1 build on source-fix SHA `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` was still in progress at the last poll; build/TRX/artifact status remains unverified, and L3/L4 remain NOT VERIFIED.
+
+## 2026-12-26 — Correct VPN client source-check string escaping
+
+- Review of the exact diff for `64b75c14610aadd6b00e61d90b49a3f4ae4004cc` caught that the new Python contract encoded newline/tab matchers as double-escaped text. It would compare literal backslash sequences instead of matching the C declaration, causing the source checker to fail before validating the forward declaration.
+- Corrected the matcher text to use Python's single-escape `\\n` and `\\t` literals. The production forward declaration in `vpn_client.c` is unchanged. The preceding exact-main VPN server checker correction on `a89d304` completed all 10 attached workflows successfully, including VPN server lifecycle and AI handoff documentation.
+- This checker-only correction is included with the log and handoff in one atomic main commit (THIS COMMIT). Full checkout/source-check execution is unavailable in this runtime; require the exact-head VPN client contract and fresh XY-C1/DBDC target builds before closing the compile issue. L3/L4 remain NOT VERIFIED.
+
+## 2026-12-26 — Declare the VPN client PPP rollback-grace callback before use
+
+- Exact XY-C1 run `51860876346` failed its production MIPS build, and DBDC run `51860876455` failed both MT7615 and MT7915 board builds. The first fatal compiler diagnostic in both logs was `vpn_client.c:879:29: error: 'vpn_client_pppd_start_rollback_with_grace' undeclared`. The callback existed later in the same file (around line 977), but only the non-grace callback had a forward declaration before `start_vpn_client_locked()`.
+- Added the missing static forward declaration before the startup function and strengthened the already-invoked `scripts/check_vpn_client_pppd_start.py` contract to require that declaration before the callback's first use and verify that the later wrapper still uses the shared bounded detached-daemon rollback helper. No behavior or cleanup policy was changed.
+- The exact builds did not reach TRX verification or artifact upload; L3 remains NOT VERIFIED for `e36f15f`. This fix is included with the source contract, log and handoff in one atomic main commit (THIS COMMIT). Local MIPS build and full checkout test are NOT RUN in this runtime; exact-main XY-C1/DBDC Actions must recompile the changed C source.
+
+## 2026-12-26 — Fix VPN server lifecycle checker NameError
+
+- Exact push SHA `e36f15f2ae02ddc0e863bbe50e1eff45bf66326b` completed 58 of 61 workflows successfully; the VPN server lifecycle run `51860876198` failed only when its final source-contract script reached line 2241 and referenced undefined `vpn_server`. The file had already loaded `trunk/user/rc/src/vpn_server.c` into `vpn`.
+- Corrected the checker to extract `start_vpn_server_locked()` from the existing `vpn` source buffer. The earlier GNU89/ASan/UBSan OpenVPN rollback, TUN/TAP presence, and dependent VPN policy regressions in that run passed; this is a checker-only fix and does not weaken or remove coverage. No firmware C source changed.
+- Local full-checkout execution: NOT RUN (the 94-file checker input tree is not present locally). Exact-head Actions for THIS COMMIT are required. At last inspection, XY-C1 run `51860876346` was building and DBDC run `51860876455` was still in progress; L3 remains NOT VERIFIED until Build, TRX verification and artifact upload all pass on one production SHA. L4 remains NOT VERIFIED.
+

@@ -1,0 +1,25 @@
+name: DHCPv6 client wait timestamp initialization
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dhcp6c-wait-timestamp.yml"
+      - "scripts/check_dhcp6c_wait_timestamp.py"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/d6_dhcpc.c"
+  pull_request:
+    paths:
+      - ".github/workflows/dhcp6c-wait-timestamp.yml"
+      - "scripts/check_dhcp6c_wait_timestamp.py"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/d6_dhcpc.c"
+
+permissions:
+  contents: read
+
+jobs:
+  wait-timestamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify DHCPv6 monotonic wait timestamp initialization
+        run: python3 scripts/check_dhcp6c_wait_timestamp.py

@@ -1,0 +1,67 @@
+name: VPN client DNS restore retry regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/vpn-client-dns-restore.yml"
+      - "trunk/user/rc/src/vpn_client.c"
+      - "trunk/user/rc/src/vpn_client_nvram_policy.h"
+      - "trunk/user/rc/src/tests/vpn_client_nvram_policy.c"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/vpn-client-dns-restore.yml"
+      - "trunk/user/rc/src/vpn_client.c"
+      - "trunk/user/rc/src/vpn_client_nvram_policy.h"
+      - "trunk/user/rc/src/tests/vpn_client_nvram_policy.c"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vpn-client-dns-restore-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vpn-client-dns-restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Compile VPN client NVRAM/DNS policy regression (GNU89, ASan, UBSan)
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/vpn_client_nvram_policy.c \
+            -o "$RUNNER_TEMP/vpn-client-nvram-policy"
+      - name: Exercise VPN DNS restore policy
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/vpn-client-nvram-policy"
+      - name: Verify DNS restore clears the marker before retryable resolver reconciliation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/vpn_client.c").read_text()
+          policy = Path("trunk/user/rc/src/vpn_client_nvram_policy.h").read_text()
+          tests = Path("trunk/user/rc/src/tests/vpn_client_nvram_policy.c").read_text()
+
+          start = source.index("int\nrestore_dns_from_vpnc(void)")
+          end = source.index("\n/* NVRAM getter pointers", start)
+          restore = source[start:end]
+          assert "snapshot_read_status = status;" in restore
+          assert "snapshot_clear_status = vpn_client_nvram_set_temp_status(" in restore
+          assert "vpn_client_dns_restore_refresh_required(" in restore
+          assert "refresh_resolvconf_nonfatal(" in restore
+          assert "VPN client DNS restoration" in restore
+          assert restore.index("snapshot_clear_status = vpn_client_nvram_set_temp_status(") < \
+                 restore.index("if (vpn_client_dns_restore_refresh_required(") < \
+                 restore.index("refresh_resolvconf_nonfatal(")
+          assert "vpn_client_dns_restore_refresh_required" in policy
+          assert "test_dns_restore_retries_resolver_rebuild_after_marker_clear" in tests
+          assert "test_dns_restore_retries_resolver_rebuild_after_marker_clear();" in tests
+          print("VPN DNS cleanup retries resolver reconciliation after its NVRAM marker is already empty: PASS")
+          PY

@@ -1,0 +1,94 @@
+#ifndef WATCHDOG_SIGNAL_POLICY_H
+#define WATCHDOG_SIGNAL_POLICY_H
+
+#include <errno.h>
+#include <signal.h>
+
+#define WD_PENDING_TIMER         ((sig_atomic_t)0x01)
+#define WD_PENDING_TIME_REFRESH  ((sig_atomic_t)0x02)
+#define WD_PENDING_WIFI2_STATE  ((sig_atomic_t)0x04)
+#define WD_PENDING_WIFI5_STATE  ((sig_atomic_t)0x08)
+#define WD_PENDING_TERMINATE     ((sig_atomic_t)0x10)
+
+/* Signal context records intent only; callers dispatch work in normal context. */
+static inline void
+watchdog_record_signal(volatile sig_atomic_t *pending_events,
+                       int signal_number)
+{
+	if (!pending_events)
+		return;
+
+	switch (signal_number) {
+	case SIGALRM:
+		*pending_events |= WD_PENDING_TIMER;
+		break;
+	case SIGHUP:
+		*pending_events |= WD_PENDING_TIME_REFRESH;
+		break;
+	case SIGUSR1:
+		*pending_events |= WD_PENDING_WIFI2_STATE;
+		break;
+	case SIGUSR2:
+		*pending_events |= WD_PENDING_WIFI5_STATE;
+		break;
+	case SIGTERM:
+		*pending_events |= WD_PENDING_TERMINATE;
+		break;
+	default:
+		break;
+	}
+}
+
+/* The caller blocks all managed signals before taking and clearing the snapshot. */
+static inline sig_atomic_t
+watchdog_take_pending_events(volatile sig_atomic_t *pending_events)
+{
+	sig_atomic_t events;
+
+	if (!pending_events)
+		return 0;
+
+	events = *pending_events;
+	*pending_events = 0;
+	return events;
+}
+
+/*
+ * A termination signal may arrive after a batch snapshot was taken while
+ * signals are unblocked for dispatch. Do not start later work from that batch
+ * once shutdown has been queued.
+ */
+static inline int
+watchdog_should_dispatch_pending_event(
+	const volatile sig_atomic_t *pending_events,
+	sig_atomic_t batch_events, sig_atomic_t event)
+{
+	if (!pending_events || !event)
+		return 0;
+	return ((*pending_events & WD_PENDING_TERMINATE) == 0 &&
+		(batch_events & event) != 0);
+}
+
+/*
+ * Watchdog schedule state represents a notification accepted by PID 1, not
+ * merely a target observed by the scheduler. Preserve the prior state on
+ * queue errors so the caller retries the target on its next timer tick.
+ */
+static inline int
+watchdog_notification_state_commit(int previous_state, int requested_state,
+                                    int queue_status)
+{
+	return queue_status == 0 ? requested_state : previous_state;
+}
+
+/*
+ * Use separate standard signals so simultaneous 2.4 GHz and 5 GHz updates
+ * cannot overwrite a shared selector or coalesce into one pending event.
+ */
+static inline int
+watchdog_wifi_signal_number(int is_5ghz)
+{
+	return is_5ghz ? SIGUSR2 : SIGUSR1;
+}
+
+#endif /* WATCHDOG_SIGNAL_POLICY_H */

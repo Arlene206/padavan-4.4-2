@@ -1,0 +1,87 @@
+name: detect_internet singleton launch race regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/detect-internet-instance-lock.yml"
+      - "trunk/user/rc/src/detect_internet.c"
+      - "trunk/user/rc/src/detect_internet_instance_lock_policy.h"
+      - "trunk/user/rc/src/tests/detect_internet_instance_lock_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/detect-internet-instance-lock.yml"
+      - "trunk/user/rc/src/detect_internet.c"
+      - "trunk/user/rc/src/detect_internet_instance_lock_policy.h"
+      - "trunk/user/rc/src/tests/detect_internet_instance_lock_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  detect-internet-instance-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run singleton lock security/concurrency regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/detect_internet_instance_lock_policy.c \
+            -o /tmp/detect-internet-instance-lock
+          ASAN_OPTIONS=detect_leaks=1 /tmp/detect-internet-instance-lock
+      - name: Verify daemon lock precedes initialization and PID publication
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source_path = Path("trunk/user/rc/src/detect_internet.c")
+          policy_path = Path("trunk/user/rc/src/detect_internet_instance_lock_policy.h")
+          test_path = Path("trunk/user/rc/src/tests/detect_internet_instance_lock_policy.c")
+          workflow_path = Path(".github/workflows/detect-internet-instance-lock.yml")
+          source = source_path.read_text(encoding="utf-8")
+          policy = policy_path.read_text(encoding="utf-8")
+          test = test_path.read_text(encoding="utf-8")
+          workflow = workflow_path.read_text(encoding="utf-8")
+
+          assert '#include "detect_internet_instance_lock_policy.h"' in source
+          assert '#define DI_LOCK_FILE\t"/var/run/detect_internet.lock"' in source
+          assert "static int di_instance_lock_fd = -1;" in source
+          daemon = source.index("if (daemon(0, 0) < 0)")
+          acquire = source.index("detect_internet_instance_lock_acquire(")
+          conflict = source.index(
+              "if (lock_status == EWOULDBLOCK || lock_status == EAGAIN)", acquire
+          )
+          initialize = source.index('nvram_set_int_temp("di_notify_delay", 0)', acquire)
+          publish = source.index('process_pidfile_write(DI_PID_FILE, "detect_internet")', acquire)
+          assert daemon < acquire < conflict < initialize < publish
+          assert "return 0;" in source[conflict:initialize]
+          assert "cannot acquire Internet monitor lock" in source
+          assert "another Internet monitor owns singleton lock" in source
+          assert "remove(DI_LOCK_FILE)" not in source
+          assert "close(di_instance_lock_fd)" not in source
+          assert "O_NOFOLLOW" in policy and "O_CLOEXEC" in policy
+          assert "flock_file(fd, LOCK_EX | LOCK_NB)" in policy
+          assert "metadata->st_uid != 0" in policy
+          assert "metadata->st_nlink != 1" in policy
+          assert "(metadata->st_mode & 0077) != 0" in policy
+          for marker in (
+              "test_symlink_is_rejected_before_stat",
+              "test_hardlink_is_rejected_and_descriptor_closed",
+              "test_exclusive_lock_serializes_competing_processes",
+          ):
+              assert marker in test and marker + "();" in test
+
+          required_paths = (
+              ".github/workflows/detect-internet-instance-lock.yml",
+              "trunk/user/rc/src/detect_internet.c",
+              "trunk/user/rc/src/detect_internet_instance_lock_policy.h",
+              "trunk/user/rc/src/tests/detect_internet_instance_lock_policy.c",
+          )
+          filters = workflow.split("jobs:", 1)[0]
+          push_filters, pr_filters = filters.split("  pull_request:", 1)
+          for path in required_paths:
+              assert push_filters.count(path) == 1, "push path missing/duplicated: " + path
+              assert pr_filters.count(path) == 1, "pull_request path missing/duplicated: " + path
+          print("detect_internet singleton launch ordering/security contract: PASS")
+          PY

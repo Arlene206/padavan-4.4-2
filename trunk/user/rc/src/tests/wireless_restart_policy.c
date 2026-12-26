@@ -1,0 +1,755 @@
+#include "wireless_restart_policy.h"
+#include "wireless_radio_policy.h"
+#include "wireless_auth_start_rollback_policy.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static int generator_calls;
+static int generator_argument;
+static int generator_status;
+static int marker_calls;
+static int marker_status;
+static char marker_name[32];
+static int marker_value;
+
+static int
+fake_write_marker(const char *name, int value)
+{
+    marker_calls++;
+    snprintf(marker_name, sizeof(marker_name), "%s", name ? name : "");
+    marker_value = value;
+    return marker_status;
+}
+
+static int
+fake_generate_config(int disable_autoscan)
+{
+    generator_calls++;
+    generator_argument = disable_autoscan;
+    return generator_status;
+}
+
+static int
+test_no_reload_skips_generator(void)
+{
+    generator_calls = 0;
+    if (wireless_restart_preflight(0, fake_generate_config) != 0)
+        return 1;
+    if (generator_calls != 0)
+        return 1;
+    if (wireless_restart_preflight(0, NULL) != 0)
+        return 1;
+    return 0;
+}
+
+static int
+test_reload_generates_once_before_caller_continues(void)
+{
+    generator_calls = 0;
+    generator_argument = -1;
+    generator_status = 0;
+
+    if (wireless_restart_preflight(1, fake_generate_config) != 0)
+        return 1;
+    if (generator_calls != 1 || generator_argument != 0)
+        return 1;
+    return 0;
+}
+
+static int
+test_generation_failure_is_propagated(void)
+{
+    generator_calls = 0;
+    generator_status = -5;
+
+    if (wireless_restart_preflight(1, fake_generate_config) != -5)
+        return 1;
+    if (generator_calls != 1)
+        return 1;
+    return 0;
+}
+
+static int
+test_missing_generator_fails_closed(void)
+{
+    if (wireless_restart_preflight(1, NULL) != -EINVAL)
+        return 1;
+    return 0;
+}
+
+static int
+test_nonnegative_generator_status_is_preserved(void)
+{
+    generator_calls = 0;
+    generator_status = 1;
+
+    if (wireless_restart_preflight(1, fake_generate_config) != 1)
+        return 1;
+    if (generator_calls != 1)
+        return 1;
+    return 0;
+}
+
+static int
+test_reload_marker_is_written_only_when_requested(void)
+{
+    marker_calls = 0;
+    marker_status = 0;
+    marker_name[0] = '\0';
+    marker_value = 0;
+
+    if (wireless_restart_publish_marker(0, NULL, NULL) != 0 ||
+        marker_calls != 0)
+        return 1;
+    if (wireless_restart_publish_marker(
+            1, "reload_svc_wl", fake_write_marker) != 0)
+        return 1;
+    return marker_calls != 1 ||
+           strcmp(marker_name, "reload_svc_wl") != 0 ||
+           marker_value != 1;
+}
+
+static int
+test_reload_marker_write_failure_is_propagated(void)
+{
+    marker_calls = 0;
+    marker_status = -EIO;
+    if (wireless_restart_publish_marker(
+            1, "reload_svc_rt", fake_write_marker) != -EIO)
+        return 1;
+    return marker_calls != 1 ||
+           strcmp(marker_name, "reload_svc_rt") != 0 ||
+           marker_value != 1;
+}
+
+static int
+test_marker_failure_is_reported_without_suppressing_radio_recovery(void)
+{
+    int status;
+
+    marker_calls = 0;
+    marker_status = -EIO;
+    status = wireless_restart_publish_marker(
+        1, "reload_svc_wl", fake_write_marker);
+    if (status != -EIO || marker_calls != 1)
+        return 1;
+
+    status = wireless_radio_restart_status(0, status);
+    if (status != -EIO)
+        return 1;
+
+    /* A later successful startup step must not erase the marker failure. */
+    status = wireless_radio_restart_status(status, 0);
+    return status != -EIO;
+}
+
+static int
+test_reload_marker_rejects_missing_writer_or_name(void)
+{
+    marker_calls = 0;
+    if (wireless_restart_publish_marker(1, "reload_svc_wl", NULL) != -EINVAL ||
+        wireless_restart_publish_marker(1, NULL, fake_write_marker) != -EINVAL ||
+        wireless_restart_publish_marker(1, "", fake_write_marker) != -EINVAL)
+        return 1;
+    return marker_calls != 0;
+}
+
+static int
+test_apcli_wan_action_stops_unavailable_selected_radio(void)
+{
+    if (wireless_restart_apcli_wan_transition_action(
+            1, 0, 1, 0, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    if (wireless_restart_apcli_wan_transition_action(
+            0, 0, 0, 0, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    /* The selected WISP may be the peer band during a DBDC restart. */
+    if (wireless_restart_apcli_wan_transition_action(
+            0, 1, 1, 1, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    if (wireless_restart_apcli_wan_transition_action(
+            1, 1, 0, 1, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    /* An enabled radio whose startup failed must also stop WAN. */
+    if (wireless_restart_apcli_wan_transition_action(
+            1, 1, 1, 0, 0, 0, 1) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    if (wireless_restart_apcli_wan_transition_action(
+            2, 0, 1, 0, 0, 1, 1) != WIRELESS_RESTART_APCLI_WAN_KEEP)
+        return 1;
+    /*
+     * If the primary DBDC startup fails but the peer band was restored,
+     * a WISP bound to that peer remains eligible for WAN reconnect.
+     */
+    if (wireless_restart_apcli_wan_transition_action(
+            1, 1, 0, 1, 1, 0, 1) != WIRELESS_RESTART_APCLI_WAN_RECONNECT)
+        return 1;
+    if (wireless_restart_apcli_wan_transition_action(
+            0, 1, 1, 1, 1, 0, 1) != WIRELESS_RESTART_APCLI_WAN_RECONNECT)
+        return 1;
+    if (wireless_restart_apcli_wan_transition_action(
+            1, 1, 0, 1, 1, 0, 0) != WIRELESS_RESTART_APCLI_WAN_STOP)
+        return 1;
+    return 0;
+}
+
+
+static int
+test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands(void)
+{
+    if (!wireless_restart_apcli_wan_reconnect_required(1, 1, 1, 0, 0))
+        return 1;
+
+    /* Mirror the primary-radio and DBDC peer cases for a 2.4GHz restart. */
+    if (!wireless_restart_apcli_wan_reconnect_required(0, 1, 0, 0, 0))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(0, 1, 1, 0, 0))
+        return 1;
+    if (!wireless_restart_apcli_wan_reconnect_required(0, 0, 1, 1, 1))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(0, 0, 1, 1, 0))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(0, 0, 1, 0, 1))
+        return 1;
+    if (!wireless_restart_apcli_wan_reconnect_required(1, 0, 0, 1, 1))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(1, 0, 0, 1, 0))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(1, 0, 0, 0, 1))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(1, 0, -1, 1, 1))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(2, 1, 1, 1, 1))
+        return 1;
+    return 0;
+}
+
+typedef struct wireless_restart_restore_test_context {
+    int calls;
+    int order[3];
+    int statuses[3];
+} wireless_restart_restore_test_context_t;
+
+static int
+fake_restore_ap(void *opaque)
+{
+    wireless_restart_restore_test_context_t *context =
+        (wireless_restart_restore_test_context_t *)opaque;
+    context->order[context->calls] = 1;
+    return context->statuses[context->calls++];
+}
+
+static int
+fake_restore_wds(void *opaque)
+{
+    wireless_restart_restore_test_context_t *context =
+        (wireless_restart_restore_test_context_t *)opaque;
+    context->order[context->calls] = 2;
+    return context->statuses[context->calls++];
+}
+
+static int
+fake_restore_apcli(void *opaque)
+{
+    wireless_restart_restore_test_context_t *context =
+        (wireless_restart_restore_test_context_t *)opaque;
+    context->order[context->calls] = 3;
+    return context->statuses[context->calls++];
+}
+
+static int
+test_stop_failure_recovery_attempts_every_interface(void)
+{
+    static const wireless_restart_restore_ops_t operations = {
+        fake_restore_ap, fake_restore_wds, fake_restore_apcli
+    };
+    wireless_restart_restore_test_context_t context;
+    int status;
+
+    memset(&context, 0, sizeof(context));
+    context.statuses[0] = -EBUSY;
+    context.statuses[1] = -EACCES;
+    context.statuses[2] = -ENODEV;
+    status = wireless_restart_restore_interfaces(&operations, &context);
+    if (status != -EBUSY || context.calls != 3 ||
+        context.order[0] != 1 || context.order[1] != 2 ||
+        context.order[2] != 3)
+        return 1;
+
+    /* A successful AP start must not erase the first later restore failure. */
+    memset(&context, 0, sizeof(context));
+    context.statuses[1] = -EACCES;
+    context.statuses[2] = -EIO;
+    status = wireless_restart_restore_interfaces(&operations, &context);
+    if (status != -EACCES || context.calls != 3 ||
+        context.order[0] != 1 || context.order[1] != 2 ||
+        context.order[2] != 3)
+        return 1;
+
+    return wireless_restart_restore_interfaces(NULL, &context) != -EINVAL;
+}
+
+static int
+test_stop_failure_rollback_preserves_restore_and_isolation_errors(void)
+{
+    /* Interface restoration remains the primary failure. */
+    if (wireless_restart_rollback_status(-EBUSY, -EACCES) != -EBUSY)
+        return 1;
+
+    /* Guest-isolation or later WAN recovery errors remain visible otherwise. */
+    if (wireless_restart_rollback_status(0, -EIO) != -EIO ||
+        wireless_restart_rollback_status(0, -ENETUNREACH) != -ENETUNREACH)
+        return 1;
+
+    /* A later WAN failure must not replace an earlier restore failure. */
+    if (wireless_restart_rollback_status(-EIO, -ENETUNREACH) != -EIO)
+        return 1;
+
+    /* Auth startup remains primary while a partial-start stop error is kept. */
+    if (wireless_restart_rollback_status(-EIO, -ESRCH) != -EIO ||
+        wireless_restart_rollback_status(0, -ESRCH) != -ESRCH)
+        return 1;
+
+    return wireless_restart_rollback_status(0, 0) != 0;
+}
+
+
+static int
+test_authenticator_stop_requires_absent_postcondition(void)
+{
+    if (wireless_restart_authenticator_stop_status(0, 1, 0, 0) != 0)
+        return 1;
+    if (wireless_restart_authenticator_stop_status(-ESRCH, 1, 0, 0) != 0)
+        return 1;
+    if (wireless_restart_authenticator_stop_status(0, 0, 1, 0) != -EBUSY)
+        return 1;
+    if (wireless_restart_authenticator_stop_status(-EIO, 0, 1, 0) != -EIO)
+        return 1;
+    if (wireless_restart_authenticator_stop_status(0, 0, 0, EACCES) != -EACCES)
+        return 1;
+    if (wireless_restart_authenticator_stop_status(EBUSY, 0, 1, 0) != -EIO)
+        return 1;
+    return wireless_restart_authenticator_stop_status(0, 0, 0, 0) != -EIO;
+}
+
+static int
+test_authenticator_stop_failure_triggers_guest_fail_closed(void)
+{
+    int rollback_status;
+
+    rollback_status = wireless_restart_rollback_status(
+        0, wireless_restart_authenticator_stop_status(EBUSY, 0, 1, 0));
+    if (rollback_status >= 0)
+        return 1;
+    return wireless_restart_start_failure_requires_guest_fail_closed(
+        -EIO, rollback_status) ? 0 : 1;
+}
+
+static int
+test_rollback_status_preserves_chronological_first_error(void)
+{
+    int rollback_status;
+
+    rollback_status = -EACCES;
+    rollback_status = wireless_restart_rollback_status(
+        rollback_status, -ENODEV);
+    rollback_status = wireless_restart_rollback_status(
+        rollback_status, -EBUSY);
+    if (rollback_status != -EACCES)
+        return 1;
+
+    rollback_status = wireless_restart_rollback_status(0, -ENODEV);
+    rollback_status = wireless_restart_rollback_status(
+        rollback_status, -EBUSY);
+    return rollback_status != -ENODEV;
+}
+
+static int
+test_authenticator_stop_failure_never_restores_unconfirmed_band(void)
+{
+	unsigned int mask;
+
+	/* An unconfirmed primary stop must not authorize either radio. */
+	mask = wireless_restart_auth_restore_mask(-EIO, 0, 0);
+	if (mask != 0)
+		return 1;
+
+	/* A confirmed primary stop permits only that band when peer stop fails. */
+	mask = wireless_restart_auth_restore_mask(0, 1, -EIO);
+	if (mask != WIRELESS_RESTART_AUTH_RESTORE_PRIMARY)
+		return 1;
+
+	/* Both radios become eligible only after both stops are confirmed. */
+	mask = wireless_restart_auth_restore_mask(0, 1, 0);
+	if (mask != (WIRELESS_RESTART_AUTH_RESTORE_PRIMARY |
+		     WIRELESS_RESTART_AUTH_RESTORE_PEER))
+		return 1;
+
+	/* An untouched peer is not a confirmed-stop restore target. */
+	mask = wireless_restart_auth_restore_mask(0, 0, 0);
+	if (mask != WIRELESS_RESTART_AUTH_RESTORE_PRIMARY)
+		return 1;
+
+	return wireless_restart_auth_restore_mask(0, 2, 0) != 0;
+}
+
+enum wireless_peer_restore_test_event {
+	WIRELESS_PEER_RESTORE_BAND = 1,
+	WIRELESS_PEER_START_AUTH,
+	WIRELESS_PEER_STOP_AUTH,
+	WIRELESS_PEER_STOP_INTERFACES,
+	WIRELESS_PEER_FAIL_CLOSED
+};
+
+typedef struct wireless_peer_restore_test_context {
+	int event_count;
+	int events[5];
+	int restore_status;
+	int auth_start_status;
+	int auth_stop_status;
+	int interface_stop_status;
+	int fail_closed_calls;
+	int fail_closed_status;
+} wireless_peer_restore_test_context_t;
+
+static int
+wireless_peer_test_restore(void *opaque)
+{
+	wireless_peer_restore_test_context_t *context =
+		(wireless_peer_restore_test_context_t *)opaque;
+	context->events[context->event_count++] = WIRELESS_PEER_RESTORE_BAND;
+	return context->restore_status;
+}
+
+static int
+wireless_peer_test_start_auth(void *opaque)
+{
+	wireless_peer_restore_test_context_t *context =
+		(wireless_peer_restore_test_context_t *)opaque;
+	context->events[context->event_count++] = WIRELESS_PEER_START_AUTH;
+	return context->auth_start_status;
+}
+
+static int
+wireless_peer_test_stop_auth(void *opaque)
+{
+	wireless_peer_restore_test_context_t *context =
+		(wireless_peer_restore_test_context_t *)opaque;
+	context->events[context->event_count++] = WIRELESS_PEER_STOP_AUTH;
+	return context->auth_stop_status;
+}
+
+static int
+wireless_peer_test_stop_interfaces(void *opaque)
+{
+	wireless_peer_restore_test_context_t *context =
+		(wireless_peer_restore_test_context_t *)opaque;
+	context->events[context->event_count++] = WIRELESS_PEER_STOP_INTERFACES;
+	return context->interface_stop_status;
+}
+
+static void
+wireless_peer_test_fail_closed(void *opaque, int status)
+{
+	wireless_peer_restore_test_context_t *context =
+		(wireless_peer_restore_test_context_t *)opaque;
+	context->events[context->event_count++] = WIRELESS_PEER_FAIL_CLOSED;
+	context->fail_closed_calls++;
+	context->fail_closed_status = status;
+}
+
+static int
+test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
+{
+	static const wireless_restart_peer_restore_ops_t operations = {
+		wireless_peer_test_restore,
+		wireless_peer_test_start_auth,
+		wireless_peer_test_stop_auth,
+		wireless_peer_test_stop_interfaces,
+		wireless_peer_test_fail_closed
+	};
+	wireless_peer_restore_test_context_t context;
+	wireless_restart_peer_restore_ops_t incomplete_operations;
+	int auth_start_status, auth_cleanup_status, interface_cleanup_status;
+	int status;
+
+	/* A partial interface restore must be cleaned up before auth startup. */
+	memset(&context, 0, sizeof(context));
+	context.restore_status = -EACCES;
+	context.auth_start_status = 0;
+	context.interface_stop_status = 0;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	if (status != -EACCES || context.event_count != 2 ||
+	    context.events[0] != WIRELESS_PEER_RESTORE_BAND ||
+	    context.events[1] != WIRELESS_PEER_STOP_INTERFACES ||
+	    auth_start_status != 0 || auth_cleanup_status != 0 ||
+	    interface_cleanup_status != 0 || context.fail_closed_calls != 0)
+		return 1;
+
+	/* A failed rollback remains secondary and triggers fail-closed recovery. */
+	memset(&context, 0, sizeof(context));
+	context.restore_status = -EACCES;
+	context.auth_start_status = 0;
+	context.interface_stop_status = -ENODEV;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	if (status != -EACCES || context.event_count != 3 ||
+	    context.events[0] != WIRELESS_PEER_RESTORE_BAND ||
+	    context.events[1] != WIRELESS_PEER_STOP_INTERFACES ||
+	    context.events[2] != WIRELESS_PEER_FAIL_CLOSED ||
+	    auth_start_status != 0 || auth_cleanup_status != 0 ||
+	    interface_cleanup_status != -ENODEV ||
+	    context.fail_closed_calls != 1 ||
+	    context.fail_closed_status != -ENODEV)
+		return 1;
+
+	memset(&context, 0, sizeof(context));
+	context.auth_start_status = -EIO;
+	context.auth_stop_status = -EBUSY;
+	context.interface_stop_status = 0;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	if (status != -EIO || context.event_count != 5 ||
+	    context.events[0] != WIRELESS_PEER_RESTORE_BAND ||
+	    context.events[1] != WIRELESS_PEER_START_AUTH ||
+	    context.events[2] != WIRELESS_PEER_STOP_AUTH ||
+	    context.events[3] != WIRELESS_PEER_STOP_INTERFACES ||
+	    context.events[4] != WIRELESS_PEER_FAIL_CLOSED ||
+	    auth_start_status != -EIO || auth_cleanup_status != -EBUSY ||
+	    interface_cleanup_status != 0 || context.fail_closed_calls != 1 ||
+	    context.fail_closed_status != -EBUSY)
+		return 1;
+
+	/* VIF cleanup failure also enters fail-closed when daemon shutdown succeeds. */
+	memset(&context, 0, sizeof(context));
+	context.auth_start_status = -EIO;
+	context.auth_stop_status = 0;
+	context.interface_stop_status = -ENODEV;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	if (status != -EIO || context.event_count != 5 ||
+	    context.events[4] != WIRELESS_PEER_FAIL_CLOSED ||
+	    context.fail_closed_calls != 1 ||
+	    context.fail_closed_status != -ENODEV ||
+	    auth_cleanup_status != 0 ||
+	    interface_cleanup_status != -ENODEV)
+		return 1;
+
+	/* The first cleanup error wins when both cleanup stages fail. */
+	memset(&context, 0, sizeof(context));
+	context.auth_start_status = -EIO;
+	context.auth_stop_status = -EBUSY;
+	context.interface_stop_status = -ENODEV;
+	status = wireless_restart_peer_restore_run(
+		&operations, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status);
+	if (status != -EIO || context.event_count != 5 ||
+	    context.events[4] != WIRELESS_PEER_FAIL_CLOSED ||
+	    context.fail_closed_calls != 1 ||
+	    context.fail_closed_status != -EBUSY ||
+	    auth_cleanup_status != -EBUSY ||
+	    interface_cleanup_status != -ENODEV)
+		return 1;
+
+	/* Missing fail-closed recovery must reject the operation before callbacks. */
+	memset(&context, 0, sizeof(context));
+	incomplete_operations = operations;
+	incomplete_operations.fail_closed = NULL;
+	if (wireless_restart_peer_restore_run(
+			&incomplete_operations, &context, &auth_start_status,
+			&auth_cleanup_status, &interface_cleanup_status) != -EINVAL ||
+	    context.event_count != 0)
+		return 1;
+
+	return wireless_restart_peer_restore_run(
+		NULL, &context, &auth_start_status,
+		&auth_cleanup_status, &interface_cleanup_status) != -EINVAL;
+}
+
+
+enum wireless_restart_restore_failure_event {
+    WIRELESS_RESTORE_FAILURE_RESTORE = 1,
+    WIRELESS_RESTORE_FAILURE_STOP,
+    WIRELESS_RESTORE_FAILURE_FAIL_CLOSED
+};
+
+typedef struct wireless_restart_restore_failure_test_context {
+    int event_count;
+    int events[3];
+    int restore_status;
+    int stop_status;
+    int fail_closed_calls;
+    int fail_closed_status;
+} wireless_restart_restore_failure_test_context_t;
+
+static int
+wireless_restore_failure_test_restore(void *opaque)
+{
+    wireless_restart_restore_failure_test_context_t *context =
+        (wireless_restart_restore_failure_test_context_t *)opaque;
+    context->events[context->event_count++] =
+        WIRELESS_RESTORE_FAILURE_RESTORE;
+    return context->restore_status;
+}
+
+static int
+wireless_restore_failure_test_stop(void *opaque)
+{
+    wireless_restart_restore_failure_test_context_t *context =
+        (wireless_restart_restore_failure_test_context_t *)opaque;
+    context->events[context->event_count++] =
+        WIRELESS_RESTORE_FAILURE_STOP;
+    return context->stop_status;
+}
+
+static void
+wireless_restore_failure_test_fail_closed(void *opaque, int status)
+{
+    wireless_restart_restore_failure_test_context_t *context =
+        (wireless_restart_restore_failure_test_context_t *)opaque;
+    context->events[context->event_count++] =
+        WIRELESS_RESTORE_FAILURE_FAIL_CLOSED;
+    context->fail_closed_calls++;
+    context->fail_closed_status = status;
+}
+
+static int
+test_partial_stop_restore_failure_restarts_full_shutdown(void)
+{
+    static const wireless_restart_restore_failure_ops_t operations = {
+        wireless_restore_failure_test_restore,
+        wireless_restore_failure_test_stop,
+        wireless_restore_failure_test_fail_closed
+    };
+    wireless_restart_restore_failure_test_context_t context;
+    wireless_restart_restore_failure_ops_t incomplete_operations;
+    int cleanup_status;
+    int status;
+
+    /* A complete restore needs no compensating stop. */
+    memset(&context, 0, sizeof(context));
+    context.stop_status = -EIO;
+    cleanup_status = -1;
+    status = wireless_restart_restore_after_stop_failure(
+        &operations, &context, &cleanup_status);
+    if (status != 0 || cleanup_status != 0 || context.event_count != 1 ||
+        context.events[0] != WIRELESS_RESTORE_FAILURE_RESTORE ||
+        context.fail_closed_calls != 0)
+        return 1;
+
+    /* A failed restore must shut the band down, preserving the restore error. */
+    memset(&context, 0, sizeof(context));
+    context.restore_status = -EACCES;
+    context.stop_status = 0;
+    status = wireless_restart_restore_after_stop_failure(
+        &operations, &context, &cleanup_status);
+    if (status != -EACCES || cleanup_status != 0 || context.event_count != 2 ||
+        context.events[0] != WIRELESS_RESTORE_FAILURE_RESTORE ||
+        context.events[1] != WIRELESS_RESTORE_FAILURE_STOP ||
+        context.fail_closed_calls != 0)
+        return 1;
+
+    /* If the full shutdown is also uncertain, run fail-closed recovery once. */
+    memset(&context, 0, sizeof(context));
+    context.restore_status = -EACCES;
+    context.stop_status = -ENODEV;
+    status = wireless_restart_restore_after_stop_failure(
+        &operations, &context, &cleanup_status);
+    if (status != -EACCES || cleanup_status != -ENODEV ||
+        context.event_count != 3 ||
+        context.events[0] != WIRELESS_RESTORE_FAILURE_RESTORE ||
+        context.events[1] != WIRELESS_RESTORE_FAILURE_STOP ||
+        context.events[2] != WIRELESS_RESTORE_FAILURE_FAIL_CLOSED ||
+        context.fail_closed_calls != 1 ||
+        context.fail_closed_status != -ENODEV)
+        return 1;
+
+    /* Never begin recovery unless every mandatory callback is supplied. */
+    memset(&context, 0, sizeof(context));
+    incomplete_operations = operations;
+    incomplete_operations.fail_closed = NULL;
+    if (wireless_restart_restore_after_stop_failure(
+            &incomplete_operations, &context, &cleanup_status) != -EINVAL ||
+        context.event_count != 0)
+        return 1;
+
+    return wireless_restart_restore_after_stop_failure(
+        NULL, &context, &cleanup_status) != -EINVAL;
+}
+
+
+static int
+test_startup_failure_stop_retry_requires_confirmed_shutdown(void)
+{
+    if (wireless_restart_stop_retry_status(0, 0) != 0)
+        return 1;
+    if (wireless_restart_stop_retry_status(-EIO, 0) != 0)
+        return 1;
+    if (wireless_restart_stop_retry_status(-EBUSY, -ENODEV) != -EBUSY)
+        return 1;
+    if (wireless_restart_stop_retry_status(0, -EACCES) != -EACCES)
+        return 1;
+
+    return 0;
+}
+
+
+static int
+test_boot_auth_rollback_uses_confirmed_radio_stop_retry(void)
+{
+    int retry_status;
+
+    /* A second full-band stop that succeeds confirms the boot rollback. */
+    retry_status = wireless_restart_stop_retry_status(-EBUSY, 0);
+    if (retry_status != 0 ||
+        wireless_auth_start_rollback_status(-EACCES, 0, retry_status) != 0)
+        return 1;
+
+    /* If both stops fail, preserve the first radio cleanup error. */
+    retry_status = wireless_restart_stop_retry_status(-EBUSY, -ENODEV);
+    if (retry_status != -EBUSY ||
+        wireless_auth_start_rollback_status(-EACCES, 0, retry_status) != -EBUSY)
+        return 1;
+
+    /* Authenticator cleanup remains the first and higher-priority failure. */
+    return wireless_auth_start_rollback_status(
+        -EACCES, -EPERM, retry_status) != -EPERM;
+}
+
+int
+main(void)
+{
+    if (test_no_reload_skips_generator() ||
+        test_reload_generates_once_before_caller_continues() ||
+        test_generation_failure_is_propagated() ||
+        test_missing_generator_fails_closed() ||
+        test_nonnegative_generator_status_is_preserved() ||
+        test_reload_marker_is_written_only_when_requested() ||
+        test_reload_marker_write_failure_is_propagated() ||
+        test_marker_failure_is_reported_without_suppressing_radio_recovery() ||
+        test_reload_marker_rejects_missing_writer_or_name() ||
+        test_apcli_wan_action_stops_unavailable_selected_radio() ||
+        test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands() ||
+        test_stop_failure_recovery_attempts_every_interface() ||
+        test_stop_failure_rollback_preserves_restore_and_isolation_errors() ||
+        test_authenticator_stop_requires_absent_postcondition() ||
+        test_authenticator_stop_failure_triggers_guest_fail_closed() ||
+        test_rollback_status_preserves_chronological_first_error() ||
+        test_authenticator_stop_failure_never_restores_unconfirmed_band() ||
+        test_dbdc_peer_restore_runs_auth_and_preserves_restore_error() ||
+        test_partial_stop_restore_failure_restarts_full_shutdown() ||
+        test_startup_failure_stop_retry_requires_confirmed_shutdown() ||
+        test_boot_auth_rollback_uses_confirmed_radio_stop_retry()) {
+        fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
+        return 1;
+    }
+
+    printf("Wireless restart config preflight preserves active radios on generation failure: PASS\n");
+    return 0;
+}
