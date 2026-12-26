@@ -96,7 +96,11 @@ test_lan_lease_duration_requires_canonical_client_value(void)
 static void
 test_successful_lease_commit_ignores_ancillary_refresh_failure(void)
 {
-	const int ancillary_failures[] = { EIO, ENOSPC, ETIMEDOUT, ECHILD };
+	/* Route replay is post-commit; a transient route error must not make
+	 * BusyBox retain an old lease while the new tuple is already published. */
+	const int ancillary_failures[] = {
+		EIO, ENOSPC, ETIMEDOUT, ECHILD, ENETUNREACH, EHOSTUNREACH
+	};
 	size_t i;
 
 	assert(lan_dhcp_bound_callback_status(0, 0) == 0);

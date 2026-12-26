@@ -170,6 +170,22 @@ assert 'lease_state[7].name = "lanv_routes";' in bound
 assert 'lease_state[8].name = "lanv_routes_rfc";' in bound
 assert 'lease_state[9].name = "lanv_routes_ms";' in bound
 assert 'route_setup_status = add_dhcp_routes_by_prefix("lanv_", lan_ifname, 0)' in bound
+route_retry = bound.index("if (route_setup_status != 0)")
+route_retry_end = bound.index("\n\t}", route_retry)
+route_retry_block = bound[route_retry:route_retry_end]
+assert "LAN DHCP classless route installation incomplete" in route_retry_block
+assert "return route_setup_status;" not in route_retry_block
+# The committed lease must still trigger host, watchdog/monitor and networkmap
+# work even when the idempotent classless-route replay is temporarily incomplete.
+route_retry_log = bound.index("LAN DHCP classless route installation incomplete", route_retry)
+hosts_after_route = bound.index("if (refresh_hosts)", route_retry_log)
+watchdog_after_route = bound.index("watchdog_status = notify_watchdog_time();", route_retry_log)
+networkmap_after_route = bound.index(
+    "networkmap_retry_pending = lan_dhcp_networkmap_retry_pending();",
+    route_retry_log)
+assert route_retry < route_retry_log < hosts_after_route < watchdog_after_route < networkmap_after_route
+assert "test_successful_lease_commit_ignores_ancillary_refresh_failure" in callback_test
+assert "ENETUNREACH, EHOSTUNREACH" in callback_test
 assert "lan_dhcp_route_transition_required(" in bound
 assert "LAN_DHCP_DECONFIG_METADATA_COUNT 10" in callback_policy
 assert 'values[7].name = "lanv_routes";' in callback_policy

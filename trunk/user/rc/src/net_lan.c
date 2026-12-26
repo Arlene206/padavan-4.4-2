@@ -4662,7 +4662,13 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 		logmessage("DHCP LAN Client",
 			   "LAN DHCP classless route installation incomplete on %s (status=%d); next renewal will retry",
 			   lan_ifname, route_setup_status);
-		return route_setup_status;
+		/*
+		 * The lease and its route manifest are already committed. Returning
+		 * an error here makes BusyBox retain its old in-memory lease while
+		 * the kernel and NVRAM use the new one. Keep the callback successful
+		 * and continue independent notifications; every later BOUND/RENEW
+		 * replays this idempotent route manifest to repair missing routes.
+		 */
 	}
 
 	if (refresh_hosts)
