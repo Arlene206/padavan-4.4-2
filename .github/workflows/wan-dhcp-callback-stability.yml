@@ -2204,7 +2204,7 @@ jobs:
           assert "wan_start_status = rc_first_service_start_status(" in apcli_failure
           assert "wan_start_status, vlan_result" in apcli_failure
           assert "remove_cb_links();" in apcli_failure
-          apcli_abort = "return wan_start_abort_with_error_state(wan_start_status);"
+          apcli_abort = "return wan_start_abort_with_remote_service_status(wan_start_status, remote_service_status_out);"
           assert apcli_abort in apcli_failure
           assert apcli_failure.index("if (vlan_result != 0)") < apcli_failure.index("wan_start_status = rc_first_service_start_status(") < apcli_failure.index(apcli_error) < apcli_failure.index("remove_cb_links();") < apcli_failure.index(apcli_abort)
           physical_setup = wan_start[wan_start.index("/* Read the configured MTU before applying the physical default."):wan_start.index("vlan_result = reconnect_apcli(wan_ifname, 0);")]

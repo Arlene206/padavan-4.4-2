@@ -4450,7 +4450,7 @@ jobs:
           )
           status_merge_end = boot.index(";", status_merge)
           assert "boot_services_status, firewall_startup_status" in boot[status_merge:status_merge_end]
-          assert policy_call < status_gate < status_merge < boot.index("start_wan();")
+          assert policy_call < status_gate < status_merge < boot.index("start_wan_with_remote_service_status(")
           assert "set_ipv4_forward(0);" in boot
           assert 'ipv6_forward_disable_status = set_interface_conf_int("ipv6", "all", "forwarding", 0);' in boot
           print("Early WAN startup fails closed when an active firewall filter cannot be installed: OK")

@@ -1,3 +1,9 @@
+## 2026-12-26 — Repair secondary WAN startup contract fallout
+
+- Follow-up exact-head failures on `29800014bc06afa8e62be6f56e2222d5ce7de92e` exposed three remaining assertions tied to the pre-refactor abort/call shape: WAN DNS SYN-cookie validation still expected `wan_start_abort_with_error_state()`; the HTTPD firewall preflight contract still searched for the legacy `start_wan();` invocation; and the DHCP callback workflow still expected the legacy abort adapter in the AP-client WISP failure path.
+- Updated those checks to the implementation's remote-readiness-aware abort adapter and `start_wan_with_remote_service_status()`. The primary DNS read check, firewall gate, and WISP fail-before-follow-up ordering remain asserted.
+- Parent `main`: `139ce4cd1dca68e9190577846a276224f45cb314`. Exact-head WAN route, HTTPD security, and WAN DHCP Actions must pass on this correction; earlier runs on `29800014` remain FAIL and are not reclassified.
+
 ## 2026-12-26 — Update remaining WAN route source probes to the implementation body
 
 - Parent `main` `29800014bc06afa8e62be6f56e2222d5ce7de92e` retained three exact-source probes in `.github/workflows/wan-route-status.yml` that still extracted `start_wan(void)`. That public function is now only the compatibility wrapper; the PPP demand-connect, TCP-syncookie preflight, and DHCP callback checks must inspect `start_wan_internal(int *remote_service_status_out)`.
