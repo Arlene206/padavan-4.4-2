@@ -296,6 +296,7 @@ rm() {
 	fi
 	command rm "$@"
 }
+called() { grep -Fqx "$1" "$CALL_LOG" || fail "missing stage: $1"; }
 ss_test_rules() {
 	record "ss_rules:$*"
 	return "${FAIL_RULES_CLEANUP:-0}"
