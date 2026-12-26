@@ -1,3 +1,9 @@
+## 2026-12-26 — Restore indentation for WAN wrapper source contract
+
+- Exact-head WAN route run #51987075345 on `c3874276e5b410511d029a2493bcbedf25734827` again failed before starting any job. The wrapper-body assertion itself was sound, but its multiline insertion repeated the previous patching mistake: only the first line inherited the YAML literal-block indentation, leaving the function-call continuation and assertions at column zero.
+- Re-indented every inserted line and scanned every `python3 - <<'PY'` body in the workflow to ensure each nonempty embedded Python line retains the required 10-space YAML block prefix. No production source changed; run #51987075345 is recorded as a zero-job workflow configuration failure.
+- Parent `main`: c3874276e5b410511d029a2493bcbedf25734827. Exact-head WAN route Actions must verify the repaired workflow before its source assertions are considered validated.
+
 ## 2026-12-26 — Make WAN readiness-wrapper contract insensitive to C signature whitespace
 
 - The indentation-repaired WAN route run #51986847645 on `7137f60d4ba18f6b280a2c1ad47fc181c3e3bedd` executed the full job and passed 69 preceding compiled/source steps; its final embedded contract failed because it searched for the contiguous signature `int start_wan_with_remote_service_status(...)`, while the C file styles return type and function name on separate lines (`int` then `start_wan_with_remote_service_status`).
