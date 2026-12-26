@@ -714,6 +714,7 @@ require(local_cgroup_fallback < local_start and
         "local-only rollback start" in startup_test and
         "called cgroups_enabled_probe" in startup_test[startup_test.index("healthy local-only rollback start"):startup_test.index("local-only rollback preserves required-stage failure")],
         "local-only startup must initialize cgroups before launching its local SOCKS worker")
+backup_start = script[script.index("ressp() {"):script.index("\n\ncase $1 in", script.index("ressp() {"))]
 backup_local_cgroup_fallback = backup_start.index('if [ "$cgroups_init_attempted" -eq 0 ]; then')
 backup_local_start = backup_start.index("if start_local; then")
 require(backup_local_cgroup_fallback < backup_local_start and
@@ -736,7 +737,6 @@ require("FAIL_TCP=31" in startup_test and "FAIL_UDP=32" in startup_test and
         "FAIL_DETECT=42" in startup_test and "FAIL_AUTO_UPDATE=55" in startup_test and
         "Shadowsocks startup/shutdown status regression: PASS" in startup_test,
         "startup status regression must cover required failures and disabled semantics")
-backup_start = script[script.index("ressp() {"):script.index("\n\ncase $1 in", script.index("ressp() {"))]
 require('BACKUP_SERVER=$(nvram get backup_server)' in backup_start and
         'GLOBAL_SERVER=$BACKUP_SERVER' in backup_start and
         'if rules; then' in backup_start and
