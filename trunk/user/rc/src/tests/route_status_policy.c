@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include "../route_status_policy.h"
+#include "../vpn_server_restart_policy.h"
 #include "service_start_status.h"
 
 static int
@@ -328,6 +329,28 @@ test_unconfigured_wan_does_not_authorize_remote_services(void)
 	assert(route_status_wan_remote_service_status(-1, 0) == -1);
 }
 
+static void
+test_vpn_server_restart_uses_remote_wan_readiness(void)
+{
+	int remote_service_status;
+
+	remote_service_status = route_status_wan_remote_service_status(0, 0);
+	assert(remote_service_status == ENODEV);
+	assert(!vpn_server_restart_wan_allows_start(remote_service_status));
+
+	remote_service_status = route_status_wan_remote_service_status(0, 1);
+	assert(remote_service_status == 0);
+	assert(vpn_server_restart_wan_allows_start(remote_service_status));
+
+	/* Static IPoE readiness ignores optional diagnostics, but not route errors. */
+	remote_service_status = route_status_static_wan_remote_service_status(0, 0, 0);
+	assert(remote_service_status == 0);
+	assert(vpn_server_restart_wan_allows_start(remote_service_status));
+	remote_service_status = route_status_static_wan_remote_service_status(0, EIO, 0);
+	assert(remote_service_status == EIO);
+	assert(!vpn_server_restart_wan_allows_start(remote_service_status));
+}
+
 int
 main(void)
 {
@@ -346,6 +369,7 @@ main(void)
 	test_static_wan_upnp_start_uses_core_route_status_only();
 	test_static_wan_remote_service_gate_ignores_optional_startup_failures();
 	test_unconfigured_wan_does_not_authorize_remote_services();
+	test_vpn_server_restart_uses_remote_wan_readiness();
 	test_vpn_route_idempotence_does_not_hide_real_failures();
 	test_vpn_server_remote_route_failure_survives_later_callback_work();
 	test_vpn_server_custom_hook_failure_is_not_hidden();

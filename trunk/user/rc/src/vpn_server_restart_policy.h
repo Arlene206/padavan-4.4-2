@@ -33,11 +33,11 @@ vpn_server_restart_read_failure_errno(int read_status, int read_errno)
     return read_errno > 0 ? read_errno : EIO;
 }
 
-/* A failed core WAN service start must not expose a remote-facing VPN listener. */
+/* Unverified WAN remote-service readiness must not expose a VPN listener. */
 static inline int
-vpn_server_restart_wan_allows_start(int wan_start_status)
+vpn_server_restart_wan_allows_start(int remote_service_status)
 {
-    return wan_start_status == 0;
+    return remote_service_status == 0;
 }
 
 /* Do not launch a remote-facing VPN listener until core firewall rules applied. */

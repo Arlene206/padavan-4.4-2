@@ -2711,7 +2711,7 @@ full_restart_lan(void)
 	int dnsmasq_presence_status, dnsmasq_scan_error = 0;
 	int dnsmasq_stop_postcondition, dnsmasq_stop_errno, dnsmasq_abort_errno;
 	enum process_presence dnsmasq_presence;
-	int wan_restart_status, wan_start_status;
+	int wan_restart_status, wan_remote_service_status;
 	int lan_start_status, wait_status;
 	int lan_interface_teardown_started = 0;
 	int logger_stop_status = 0, lltd_stop_status;
@@ -3092,17 +3092,17 @@ full_restart_lan(void)
 		}
 		
 		if (is_wan_err) {
-			wan_restart_status = full_restart_wan_with_start_status(&wan_start_status);
+			wan_restart_status = full_restart_wan_with_start_status(&wan_remote_service_status);
 			lan_restart_record_status(&restart_status, "restart WAN after LAN restart",
 						  wan_restart_status);
-			if (vpn_server_restart_wan_allows_start(wan_start_status)) {
+			if (vpn_server_restart_wan_allows_start(wan_remote_service_status)) {
 				lan_restart_record_status(&restart_status,
 							  "start VPN server after WAN restart",
 							  start_vpn_server());
 			} else {
 				logmessage(LOGNAME,
-					   "VPN server startup skipped because WAN core services did not start successfully (status=%d)",
-					   wan_start_status);
+					   "VPN server startup skipped because WAN remote-service readiness was not verified (status=%d)",
+					   wan_remote_service_status);
 			}
 		} else {
 			/* restart vpn server, firewall and miniupnpd */

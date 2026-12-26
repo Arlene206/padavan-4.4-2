@@ -49,6 +49,7 @@ dhcp_retry_test = (rc / "tests/dhcp_wan_route_transition_policy.c").read_text()
 wan_nvram_test = (rc / "tests/wan_nvram_status_policy.c").read_text()
 route_status_policy = (rc / "route_status_policy.h").read_text()
 route_status_test = (rc / "tests/route_status_policy.c").read_text()
+vpn_server_restart_policy = (rc / "vpn_server_restart_policy.h").read_text()
 viptv_policy = (rc / "wan_viptv_static_policy.h").read_text()
 workflow = (ROOT / ".github/workflows/wan-route-status.yml").read_text()
 
@@ -240,6 +241,18 @@ require("route_status_static_wan_remote_service_status(static_wan_pre_route_stat
         static_remote_ready < static_remote_ready_publish and
         "test_static_wan_remote_service_gate_ignores_optional_startup_failures" in route_status_test,
         "static IPoE remote readiness must use mandatory route prerequisites, not aggregate optional WAN diagnostics")
+full_wan_remote_status_initial = full_wan_restart.index("*remote_service_status_out = EIO;")
+full_wan_remote_status_publish = full_wan_restart.index("*remote_service_status_out = wan_remote_service_status;")
+full_wan_l2tp_merge = full_wan_restart.index("return merge_l2tp_server_start_status(status, wan_remote_service_status);")
+require(full_wan_remote_status_initial < full_wan_start < full_wan_remote_status_publish < full_wan_l2tp_merge and
+        "*remote_service_status_out = wan_start_status;" not in full_wan_restart and
+        "full_restart_wan_with_start_status(&wan_remote_service_status)" in lan and
+        "vpn_server_restart_wan_allows_start(wan_remote_service_status)" in lan and
+        "vpn_server_restart_wan_allows_start(wan_start_status)" not in lan and
+        "vpn_server_restart_wan_allows_start(int remote_service_status)" in vpn_server_restart_policy and
+        "test_vpn_server_restart_uses_remote_wan_readiness" in route_status_test and
+        "test_vpn_server_restart_uses_remote_wan_readiness();" in route_status_test,
+        "LAN restart must gate the VPN listener on the current WAN remote-readiness result, not an aggregate diagnostic status")
 print("WAN early startup error-state publication contract: PASS")
 
 full_restart = body(wan, "full_restart_wan_with_start_status(int *wan_start_status_out)")

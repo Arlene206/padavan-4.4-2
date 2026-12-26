@@ -1,3 +1,10 @@
+## 2026-12-26 — Gate LAN-restart VPN startup on current WAN remote readiness
+
+- Found a caller-specific readiness propagation gap. `start_wan_with_remote_service_status()` already distinguished a successful aggregate WAN no-op from an actually configured WAN interface, and `full_restart_wan_with_start_status()` used that result for L2TP policy. However, its output parameter still returned only `wan_start_status`. The LAN-restart caller then used that zero aggregate status to authorize `start_vpn_server()`, even when the current remote-service status was `ENODEV` because the WAN interface was unconfigured.
+- Changed the output contract to publish the remote-service readiness value (retaining the fail-closed `EIO` default for every early abort), and made the LAN restart caller gate VPN startup on that value. Auxiliary restart diagnostics remain separate, so a detect_link/L2TP diagnostic does not incorrectly suppress a VPN server when WAN route readiness is verified.
+- Added a C regression covering unconfigured WAN, configured WAN, static-IPoE optional diagnostics, and a mandatory static route/configuration failure; extended the WAN source checker to enforce the producer-to-caller contract.
+- Parent main: `7a0e7f6b4e08065e0862fe1c340d5eb0c9c9f0ff`. Exact-head Process/WAN Actions are pending verification after the commit.
+
 ## 2026-12-26 — Normalize detached-start status helper assertion
 
 - Exact Process run `#51989667846` on `15ef789` passed the shared process lifecycle regressions and all earlier PID 1 source checks, then failed in `check_dev_init_boot.py` because the new source contract searched for a multiline C call in raw text while the assertion expected a single line. The checker already creates a whitespace-free `detached_script_compact`; point the helper assertion at that normalized body. The production implementation and unit regression were not the failure source.

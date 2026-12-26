@@ -6831,7 +6831,7 @@ merge_l2tp_server_start_status(int wan_status, int remote_service_status)
 }
 
 int
-full_restart_wan_with_start_status(int *wan_start_status_out)
+full_restart_wan_with_start_status(int *remote_service_status_out)
 {
 	int status;
 	int wan_start_status;
@@ -6850,8 +6850,8 @@ full_restart_wan_with_start_status(int *wan_start_status_out)
 	char *route_ifnames[2];
 
 	/* Earlier failures must remain fail-closed for the VPN start decision. */
-	if (wan_start_status_out)
-		*wan_start_status_out = EIO;
+	if (remote_service_status_out)
+		*remote_service_status_out = EIO;
 
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
 	if (ap_mode_status != 0) {
@@ -7041,8 +7041,8 @@ full_restart_wan_with_start_status(int *wan_start_status_out)
 	}
 	wan_start_status = start_wan_with_remote_service_status(
 		&wan_remote_service_status);
-	if (wan_start_status_out)
-		*wan_start_status_out = wan_start_status;
+	if (remote_service_status_out)
+		*remote_service_status_out = wan_remote_service_status;
 	status = rc_first_service_start_status(detect_link_status, wan_start_status);
 	return merge_l2tp_server_start_status(status, wan_remote_service_status);
 }
