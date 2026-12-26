@@ -47,3 +47,20 @@ No local checkout/toolchain was available; no local shell run is claimed. No fir
 ## Handoff discipline
 
 Before ending, compare live main, source/test baseline, exact-head Actions, validation boundary and precise next task with this file. The checkpoint is mandatory; editing this file is conditional on a material change. Keep `dev_log.md` newest-first, and update `REFACTOR_ROADMAP.md` only when module status, evidence or priority materially changes. Never create a docs-only commit merely to synchronize a SHA.
+
+
+## Current checkpoint — 2026-12-26
+
+This checkpoint supersedes earlier Optware notes above.
+
+- Live `main` when this handoff update was prepared: `8b1bd8dd4c4dbd8d1463abe3f120502003a09075`. The current Optware hook-symlink source/test checkpoint is `685e6c83239d5fcaa431a1911aeed846901f86b7` (a main ancestor).
+- Frozen archive remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
+- Completed source hardening: the shared Optware lifecycle runner canonicalizes each service-hook symlink with BusyBox `readlink -f -n`, requires an executable target under the mounted `/opt` root, and executes that in-tree target. The checked runner passes the root into startup, stop, and rollback. Intentional package links to `/opt/bin` remain supported.
+- Regression coverage uses a service target with a space in its pathname, verifies the in-tree target starts/stops, rejects a symlink to an outside host path, and confirms partial-start rollback stops the earlier in-tree hook. `CONFIG_FEATURE_READLINK_FOLLOW=y` is already present in the BusyBox config.
+- Follow-up commits corrected an initially malformed resolver placement, a newline escape in the Process source contract, and the startup test's misplaced/duplicate `fi`. The final fixture structure was inspected after the correction; do not assume the earlier failed SHA results apply to this final checkpoint.
+- Actions observed on earlier intermediate SHAs failed: Storage Hotplug #51957104383 / Process lifecycle #51957104336 on `91a95fedef18601f0785d6d48154a62622b60d5e` exposed the malformed resolver insertion; Storage Hotplug #51957297678 / Process lifecycle #51957297724 on `1d6284b4ec49b6f6e4baca50ff827d53884c995e` exposed the malformed startup fixture. Those are superseded. Exact-`685e6c83239d5fcaa431a1911aeed846901f86b7` Actions had not yet been positively verified at the last check; fetch them before claiming PASS.
+- No local shell/BusyBox execution was available, and no firmware L3 or physical-router L4 result is claimed.
+
+## Exact next action
+
+Fetch the live `main` ref and exact-SHA Actions for `685e6c83239d5fcaa431a1911aeed846901f86b7` (or confirm it remains the relevant ancestor if main has advanced). Inspect the Storage Hotplug and Process lifecycle run results and logs. If either fails, diagnose the first concrete failing assertion and fix it with an atomic source/test commit. If they pass, continue the next P1 WAN/wireless/router-state caller-backed defect from `REFACTOR_ROADMAP.md`; don't repeat the Optware ancestry or symlink-target audits. Any pending XY-C1 run on an earlier SHA is not L3 evidence for this source checkpoint.
