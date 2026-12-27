@@ -1619,8 +1619,7 @@ dnsmasq_lifecycle_lock_finish(int lock_fd, int operation_status, const char *ope
 		dnsmasq_primary_error_errno(operation_status, errno) : 0;
 
 	if (dnsmasq_lifecycle_lock_release(lock_fd) == 0) {
-		if (operation_status != 0)
-			errno = operation_errno;
+		errno = operation_errno;
 		return operation_status;
 	}
 	lock_errno = errno ? errno : EIO;
@@ -1985,6 +1984,7 @@ start_dns_dhcpd(int is_ap_mode)
 	if (lock_fd < 0) {
 		lock_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "cannot acquire DNSMasq lifecycle lock; refusing start (errno=%d)", lock_errno);
+		errno = lock_errno;
 		return lock_errno;
 	}
 	status = start_dns_dhcpd_locked(is_ap_mode);
@@ -2161,6 +2161,7 @@ stop_dns_dhcpd(void)
 	if (lock_fd < 0) {
 		lock_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "cannot acquire DNSMasq lifecycle lock; refusing stop (errno=%d)", lock_errno);
+		errno = lock_errno;
 		return lock_errno;
 	}
 	status = stop_dns_dhcpd_locked();
@@ -2293,6 +2294,7 @@ restart_dhcpd(void)
 	if (lock_fd < 0) {
 		lock_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "cannot acquire DNSMasq lifecycle lock; refusing restart (errno=%d)", lock_errno);
+		errno = lock_errno;
 		return lock_errno;
 	}
 	status = restart_dhcpd_locked();
@@ -2326,6 +2328,7 @@ restart_dns(void)
 	if (lock_fd < 0) {
 		lock_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "cannot acquire DNSMasq lifecycle lock; refusing cache reload (errno=%d)", lock_errno);
+		errno = lock_errno;
 		return lock_errno;
 	}
 

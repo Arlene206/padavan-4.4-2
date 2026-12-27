@@ -1180,6 +1180,16 @@ jobs:
           assert "dnsmasq_stop_result_errno" in policy
           assert "dnsmasq_stop_result_errno(-1, EACCES, EIO, ENOSPC) == EACCES" in restart_test
           assert "dnsmasq_stop_result_errno(0, EBADF, EIO, ENOSPC) == ENOSPC" in restart_test
+          dnsmasq_finish = function_body(services, "dnsmasq_lifecycle_lock_finish(")
+          assert "errno = operation_errno;" in dnsmasq_finish
+          assert "if (operation_status != 0)\\n\\t\\t\\terrno = operation_errno;" not in dnsmasq_finish
+          for signature in (
+              "start_dns_dhcpd(int is_ap_mode)", "stop_dns_dhcpd(void)",
+              "restart_dhcpd(void)", "restart_dns(void)"):
+              entry = function_body(services, signature)
+              lock_failure = entry[entry.index("if (lock_fd < 0)"):]
+              assert lock_failure.index("logmessage(") < lock_failure.index(
+                  "errno = lock_errno;") < lock_failure.index("return lock_errno;")
           assert "arpbind_clear(&previous_ethers)" in function_body(
               services, "start_dns_dhcpd_locked(int is_ap_mode)")
           assert "stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0)" in function_body(
