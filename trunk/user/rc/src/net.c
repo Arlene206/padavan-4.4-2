@@ -1105,8 +1105,16 @@ static int
 xupnpd_config_directory_stage_copy(void *context, const char *source,
 				   const char *stage_path)
 {
+	int wait_status, command_errno, status;
+
 	(void)context;
-	return doSystem("cp -rf %s/. %s", source, stage_path);
+	errno = 0;
+	wait_status = doSystem("cp -rf %s/. %s", source, stage_path);
+	command_errno = errno;
+	status = rc_service_system_command_status(wait_status, command_errno);
+	if (status != 0)
+		errno = status;
+	return status;
 }
 
 static int
@@ -1174,13 +1182,16 @@ xupnpd_config_directory_stage_publish(void *context, char *stage_path,
 static int
 xupnpd_config_directory_stage_discard(void *context, const char *stage_path)
 {
-	int status;
+	int wait_status, command_errno, status;
 
 	(void)context;
-	status = doSystem("rm -rf %s", stage_path);
+	errno = 0;
+	wait_status = doSystem("rm -rf %s", stage_path);
+	command_errno = errno;
+	status = rc_service_system_command_status(wait_status, command_errno);
 	if (status != 0)
-		return status > 0 ? status : (errno ? errno : EIO);
-	return 0;
+		errno = status;
+	return status;
 }
 
 static const struct xupnpd_config_directory_copy_ops
@@ -1485,18 +1496,30 @@ start_xupnpd_locked(char *wan_ifname)
 					   directory_status);
 				return directory_status;
 			}
-			copy_status = doSystem("cp -f %s %s", tmp1, tmp2);
-			if (copy_status != 0) {
-				int cleanup_status = unlink(tmp2);
-				if (cleanup_status != 0 && errno != ENOENT)
+			{
+				int copy_wait_status, copy_errno;
+
+				errno = 0;
+				copy_wait_status = doSystem("cp -f %s %s", tmp1, tmp2);
+				copy_errno = errno;
+				copy_status = rc_service_system_command_status(
+					copy_wait_status, copy_errno);
+				if (copy_status != 0) {
+					int cleanup_status = unlink(tmp2);
+					int cleanup_errno = errno;
+
+					if (cleanup_status != 0 && cleanup_errno != ENOENT)
+						logmessage(LOGNAME,
+							   "xupnpd partial Lua cleanup %s failed (errno=%d)",
+							   tmp2, cleanup_errno);
 					logmessage(LOGNAME,
-						   "xupnpd partial Lua cleanup %s failed (errno=%d)",
-						   tmp2, errno);
-				logmessage(LOGNAME,
-					   "xupnpd runtime Lua copy %s failed (status=%d)",
-					   tmp1, copy_status);
-				return copy_status;
+							   "xupnpd runtime Lua copy %s failed (status=%d, wait_status=%d, errno=%d)",
+							   tmp1, copy_status, copy_wait_status, copy_errno);
+					errno = copy_status;
+					return copy_status;
+				}
 			}
+
 		}
 	}
 

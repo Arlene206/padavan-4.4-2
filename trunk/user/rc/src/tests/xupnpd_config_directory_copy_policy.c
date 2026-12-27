@@ -9,6 +9,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "service_start_status.h"
+
 static unsigned int xupnpd_test_fsync_calls;
 static unsigned int xupnpd_test_fsync_fail_call;
 
@@ -645,6 +647,22 @@ test_invalid_arguments_fail_closed(void)
 		stage, sizeof(stage), &cleanup_status) == EINVAL);
 }
 
+static void
+test_system_wait_status_is_normalized_to_errno_domain(void)
+{
+	static const int child_wait_statuses[] = { 256, 32512, 9 };
+	unsigned int index;
+
+	assert(rc_service_system_command_status(0, 0) == 0);
+	for (index = 0; index < sizeof(child_wait_statuses) /
+				 sizeof(child_wait_statuses[0]); ++index)
+		assert(rc_service_system_command_status(child_wait_statuses[index], 0) == EIO);
+
+	assert(rc_service_system_command_status(-1, ENOENT) == ENOENT);
+	assert(rc_service_system_command_status(-1, 0) == EIO);
+}
+
+
 int
 main(void)
 {
@@ -658,6 +676,7 @@ main(void)
 	test_existing_destination_is_not_replaced();
 	test_cleanup_failure_does_not_mask_copy_failure();
 	test_invalid_arguments_fail_closed();
+	test_system_wait_status_is_normalized_to_errno_domain();
 	puts("XUPnPD staged directory-copy/publish policy regression: PASS");
 	return 0;
 }

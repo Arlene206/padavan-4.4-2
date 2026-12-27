@@ -1,3 +1,12 @@
+## 2026-12-27 — 规范化 XUPnD staging/runtime shell wait status
+
+- `doSystem()` 返回 system(3) 原始 wait status。XUPnD 的 `cp -rf` stage callback 直接返回 raw status；`rm -rf` discard callback 把正 wait status当 errno；runtime Lua `cp -f` 也将 raw wait status传播给 startup caller。exit(1) 会产生 256，而不是 errno。
+- 三处现在先清 errno、capture wait status/errno，再用 `rc_service_system_command_status()` 统一转成 errno domain。普通非零退出或 signal → EIO，`system() == -1` 保留 errno；失败后设置 errno并保留 primary copy failure，不让 cleanup unlink 覆盖。
+- XUPnD staged directory-copy policy 测试新增 0、exit(1)、exit(127)、signal、-1/ENOENT、-1/no errno 覆盖；XUPnD config workflow 新增 ASan/UBSan 运行和静态源契约。未在本地运行测试。
+- Parent SHA：43857919baac31eb55cfb1f46dcdb607a2d7e6ad。新提交 XUPnD/Process/XY-C1/AI handoff exact-head Actions 待验证；L3/L4 未验证。
+
+---
+
 ## 2026-12-27 — 规范化 flash_firmware() 自定义关机脚本 wait status
 
 - shutils.c 的 doSystem() 直接 return system(cmd_buf)，所以 flash_firmware() 的自定义关机脚本 exit(1) 会得到 raw wait status 256。旧代码将 script_status > 0 直接写入 saved_errno，错误地把 256 当 errno 传播。
