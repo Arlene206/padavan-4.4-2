@@ -13,6 +13,16 @@ wan_default_mtu_should_be_set(int is_static_ipoe, int configured_mtu)
 }
 
 /*
+ * A failed custom MTU must prevent static MAN address/route activation.
+ * Zero also represents the unchanged/default MTU path where no ioctl is needed.
+ */
+static inline int
+wan_static_man_address_setup_allowed(int mtu_status)
+{
+	return mtu_status == 0;
+}
+
+/*
  * DHCP option 26 specifies the interface MTU. The DHCP parser in this
  * firmware accepts 576..1500; explicit 1500 restores Ethernet default after
  * a smaller lease MTU. This is separate from the narrower static/UI policy.

@@ -3572,7 +3572,7 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 		} else
 			launch_status = start_zcip_wan(man_ifname);
 	} else {
-		int man_err = 0, gateway_route_status = 0, route_status, address_status, mtu_status;
+		int man_err = 0, gateway_route_status = 0, route_status, address_status, mtu_status = 0;
 		int publish_status;
 		
 		if (!dhcp_lease_ipv4_is_valid(man_addr) ||
@@ -3599,23 +3599,29 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 						   man_ifname, mtu_status);
 				}
 			}
-			address_status = ifconfig(man_ifname, IFUP, man_addr, man_mask);
-			if (address_status != 0) {
-				man_err = 1;
-				launch_status = route_status_accumulate(launch_status, address_status);
-				logmessage(LOGNAME, "failed to configure static WAN address on %s (status=%d)",
-					   man_ifname, address_status);
-			} else {
-				route_status = man_up_internal(man_ifname, unit, 1, &gateway_route_status);
-				if (route_status != 0) {
+			/*
+			 * A configured MAN MTU is part of the static address transaction:
+			 * never expose an address or routes when that MTU was not applied.
+			 */
+			if (wan_static_man_address_setup_allowed(mtu_status)) {
+				address_status = ifconfig(man_ifname, IFUP, man_addr, man_mask);
+				if (address_status != 0) {
 					man_err = 1;
-					logmessage(LOGNAME, "MAN route setup incomplete on %s (error=%d)",
-						   man_ifname, route_status);
-				}
-				launch_status = route_status_accumulate(launch_status, route_status);
-				if (gateway_route_status != 0) {
-					man_err = 1;
-					launch_status = route_status_accumulate(launch_status, gateway_route_status);
+					launch_status = route_status_accumulate(launch_status, address_status);
+					logmessage(LOGNAME, "failed to configure static WAN address on %s (status=%d)",
+						   man_ifname, address_status);
+				} else {
+					route_status = man_up_internal(man_ifname, unit, 1, &gateway_route_status);
+					if (route_status != 0) {
+						man_err = 1;
+						logmessage(LOGNAME, "MAN route setup incomplete on %s (error=%d)",
+							   man_ifname, route_status);
+					}
+					launch_status = route_status_accumulate(launch_status, route_status);
+					if (gateway_route_status != 0) {
+						man_err = 1;
+						launch_status = route_status_accumulate(launch_status, gateway_route_status);
+					}
 				}
 			}
 		}

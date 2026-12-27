@@ -340,8 +340,10 @@ require(
 )
 
 
-# Static MAN/physical WAN custom MTU setup is part of launch_wanx()'s result.
+# Static MAN custom MTU is a prerequisite for publishing its address and routes.
 launch_wanx = body(WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
+require("mtu_status = 0;" in launch_wanx,
+        "MAN MTU status must default to success when no custom MTU ioctl is needed")
 man_static = launch_wanx.index("if (man_mtu >= 1300 && man_mtu < 1500)")
 man_set = launch_wanx.index("mtu_status = set_interface_mtu(man_ifname, man_mtu);", man_static)
 man_guard = launch_wanx.index("if (mtu_status != 0)", man_set)
@@ -353,8 +355,12 @@ man_merge_arg = launch_wanx.index("launch_status, mtu_status", man_merge)
 man_log = launch_wanx.index(
     "MAN interface %s MTU setup incomplete (status=%d)", man_merge_arg
 )
+man_setup_gate = launch_wanx.index(
+    "if (wan_static_man_address_setup_allowed(mtu_status))", man_log
+)
 man_address = launch_wanx.index(
-    "address_status = ifconfig(man_ifname, IFUP, man_addr, man_mask);", man_log
+    "address_status = ifconfig(man_ifname, IFUP, man_addr, man_mask);",
+    man_setup_gate,
 )
 man_route = launch_wanx.index(
     "route_status = man_up_internal(man_ifname, unit, 1, &gateway_route_status);",
@@ -362,24 +368,30 @@ man_route = launch_wanx.index(
 )
 require(
     man_static < man_set < man_guard < man_error < man_merge < man_merge_arg
-    < man_log < man_address < man_route,
-    "MAN custom MTU failure must set wanx_err=1, be accumulated/logged, then continue address and route setup",
+    < man_log < man_setup_gate < man_address < man_route,
+    "MAN custom MTU failure must be recorded before a fail-closed address/route gate",
 )
+man_policy = body(POLICY, "wan_static_man_address_setup_allowed(")
+require("return mtu_status == 0;" in man_policy,
+        "static MAN activation must require a successful/unused MTU operation")
 require(
     "return launch_status;" in launch_wanx,
     "launch_wanx must return the accumulated MAN MTU setup result",
 )
-require("test_man_custom_mtu_failure_is_reported_and_setup_continues();" in TEST,
-        "MAN custom MTU first-error regression must run from main()")
-require("assert(man_error == 1);" in TEST and "assert(man_error == 0);" in TEST,
-        "MAN MTU regression must verify wanx_err failure and success states")
+require(
+    "test_man_custom_mtu_failure_blocks_address_and_route_setup();" in TEST,
+    "MAN custom MTU fail-closed regression must run from main()",
+)
 for token in (
+    "assert(man_error == 1);",
+    "assert(man_error == 0);",
+    "address_attempts == 0",
+    "route_attempts == 0",
     "address_attempts == 1",
     "route_attempts == 1",
-    "assert(status == -1)",
+    "wan_static_man_address_setup_allowed(EIO)",
 ):
-    require(token in TEST, "MAN MTU failure-continuation coverage missing " + token)
-
+    require(token in TEST, "MAN MTU fail-closed coverage missing " + token)
 
 # DHCP-advertised MTU is optional when absent. A failed application is
 # retained as a retry marker so an unchanged renewal cannot silently accept
