@@ -304,14 +304,15 @@ assert "dhcp6c_ia_operation_error(update_status, errno)" in update_ia
 assert "first_error = dhcp6c_ia_first_error(first_error, ia_error);" in update_ia
 assert "dhcp6c_ia_reply_reuse_allowed(ia->cleanup_pending)" in get_ia
 assert "errno = EBUSY;" in get_ia
-auth_failure = update_ia.index("if (update_authparam(ia, authparam))")
-auth_cleanup = update_ia.index("cleanup_status = remove_ia(ia);", auth_failure)
-auth_status = update_ia.index(
-    "dhcp6c_ia_auth_failure_status(-1, auth_errno, cleanup_status, cleanup_errno)",
+update_ia_compact = "".join(update_ia.split())
+auth_failure = update_ia_compact.index("if(update_authparam(ia,authparam)){")
+auth_cleanup = update_ia_compact.index("cleanup_status=remove_ia(ia);", auth_failure)
+auth_status = update_ia_compact.index(
+    "dhcp6c_ia_auth_failure_status(-1,auth_errno,cleanup_status,cleanup_errno)",
     auth_cleanup,
 )
-auth_retry = update_ia.index(
-    "first_error = dhcp6c_ia_first_error(first_error, ia_error);", auth_status
+auth_retry = update_ia_compact.index(
+    "first_error=dhcp6c_ia_first_error(first_error,ia_error);", auth_status
 )
 assert auth_failure < auth_cleanup < auth_status < auth_retry
 assert "test_authparam_failure_keeps_reply_retryable" in test

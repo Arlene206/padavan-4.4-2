@@ -1,3 +1,11 @@
+## 2026-12-27 — Normalize DHCPv6 IA source-order assertion
+
+- The first exact-head DHCPv6 IA run for `dddea3da19b1aa046f8ad8e189af01ca8f816b6b` passed every GNU89/ASan/UBSan C regression, including both new cleanup retry tests, but failed in the Python source checker because it searched for a multi-line C function call as a single raw substring.
+- Changed that source-order contract to inspect the whitespace-compacted `update_ia()` body, consistent with other checks in the same script. No production code or C test changed.
+- Parent SHA: `dddea3da19b1aa046f8ad8e189af01ca8f816b6b`. Exact-head Actions after checker correction: pending.
+
+---
+
 ## 2026-12-27 — Propagate DHCPv6 IA teardown failures to Reply retry
 
 - Found two ignored `remove_ia()` results inside `update_ia()`. On an authentication-state allocation failure, the client discarded the IA and continued with a zero aggregate status; similarly, an invalidated IA whose kernel address/prefix cleanup failed was retained as `cleanup_pending` but the containing Reply could still be acknowledged and its configuration callback run.
