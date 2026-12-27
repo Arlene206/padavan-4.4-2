@@ -1,3 +1,12 @@
+## 2026-12-27 — 修复 MTD restore 回归测试未加载生产进程身份函数
+
+- 历史精确 SHA `0ea986ce0f442578b5f23462727197870e104ca7` 的 MTD storage workflow #51558433898 与 USB storage hotplug workflow #51558434152 均在 restore regression 失败；失败点是测试 shell 直接调用 `func_rstats_identity`，但该函数仅定义在子进程执行的 mtd_storage.sh 中，外层测试 shell 从未加载它。
+- 在 restore fixture 中只提取经过路径重写的生产 `func_rstats_identity()` 函数体并 source 到测试 shell，使零 start_time 断言直接执行实际生产函数，同时继续使用 sandbox 的 procfs 和 rstats executable。未修改产品脚本或身份判断逻辑。
+- 父 main SHA：`95c9d90bfe76fef13226473a4b9527b2a8da9fe5`。本次改动的 shell syntax 与 MTD/USB exact-head Actions 尚待验证；未声称本地执行测试。
+- 该修复应同时恢复 MTD host regression 与 USB workflow 的 host/BusyBox 两种执行路径。
+ 
+---
+
 ## 2026-12-27 — 修复 SkipDBv2 readiness checker 中函数作用域变量丢失
 
 - SkipDBv2 run #52071314367（SHA e4d9e6a5a6440e956ef6de2a2120023f8a75838a）已完成 CMake build、63/63 CTest 和 daemon readiness runtime policy test，最后 checker line 68 因 NameError: skipdb_start 未定义失败。

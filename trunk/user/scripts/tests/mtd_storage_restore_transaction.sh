@@ -64,6 +64,16 @@ chmod +x "$sandbox/mtd_storage.sh"
 chmod +x "$sandbox/mtd_storage.no-command.sh"
 mv "$sandbox/mtd_storage.no-command.sh" "$sandbox/mtd_storage.sh"
 
+# The direct identity assertion below must exercise the production function,
+# not an undefined helper in this test shell. Extract only that function from
+# the path-rewritten fixture so /proc and /sbin/rstats resolve to sandbox data.
+if ! sed -n '/^func_rstats_identity()/,/^}/p' "$sandbox/mtd_storage.sh" > "$sandbox/rstats_identity.sh" ||
+   ! grep -Fq 'func_rstats_identity()' "$sandbox/rstats_identity.sh"; then
+	echo "cannot extract production rstats identity helper from restore fixture" >&2
+	exit 1
+fi
+. "$sandbox/rstats_identity.sh"
+
 cat > "$sandbox/bin/cat" <<'EOF'
 #!/bin/sh
 if [ "$#" -eq 1 ] && [ "$1" = "/proc/mtd" ]; then
