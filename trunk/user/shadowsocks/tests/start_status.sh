@@ -1587,12 +1587,36 @@ cp() {
 	fi
 	command cp "$@"
 }
+mv() {
+	if [ "$3" = "${MOCK_DOMAIN_MV_FAIL_DEST:-}" ] &&
+		[ -n "${MOCK_DOMAIN_MV_FAIL_DEST:-}" ] &&
+		[ "${MOCK_DOMAIN_MV_FAIL_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_DOMAIN_MV_FAIL_STATUS"
+	fi
+	command mv "$@"
+}
 lua() {
 	printf 'lua:%s\n' "$*" >> "$CALL_LOG"
 	if [ "${MOCK_GFW_LUA_STATUS:-0}" -ne 0 ]; then
 		return "$MOCK_GFW_LUA_STATUS"
 	fi
-	printf 'generated-gfw-list\n' > "$MOCK_GFW_OUTPUT"
+	lua_output_dir=${MOCK_GFW_OUTPUT%/*}
+	mkdir -p "$lua_output_dir" || return $?
+	lua_stage_dir="$lua_output_dir/.gfwlist-stage.$.0"
+	mkdir "$lua_stage_dir" || return $?
+	if printf 'generated-gfw-list\n' > "$lua_stage_dir/gfwlist_list.conf"; then :; else
+		lua_status=$?
+		rmdir "$lua_stage_dir" 2>/dev/null || :
+		return "$lua_status"
+	fi
+	if mv -f "$lua_stage_dir/gfwlist_list.conf" "$MOCK_GFW_OUTPUT"; then
+		rmdir "$lua_stage_dir"
+	else
+		lua_status=$?
+		rm -f "$lua_stage_dir/gfwlist_list.conf"
+		rmdir "$lua_stage_dir"
+		return "$lua_status"
+	fi
 }
 sed() {
 	if [ "${MOCK_SED_FAIL_STATUS:-0}" -ne 0 ]; then
@@ -1853,9 +1877,9 @@ fi
 [ "$(cat "$GFW_OUTPUT")" = 'generated-gfw-list' ] ||
 	fail "ipset_r did not publish the generated runtime GFWList output"
 gfw_copy_stage_count=$(find "$GFW_DIR" -mindepth 1 -maxdepth 1 -type d \
-	-name '.shadowsocks-gfwlist-copy.*' | wc -l | tr -d ' ')
+	-name '.shadowsocks-gfwlist-config.*' | wc -l | tr -d ' ')
 gfw_output_stage_count=$(find "$TMP_DIR/dnsmasq.dom" -mindepth 1 -maxdepth 1 -type d \
-	-name '.shadowsocks-gfwlist-output.*' | wc -l | tr -d ' ')
+	-name '.gfwlist-stage.*' | wc -l | tr -d ' ')
 [ "$gfw_copy_stage_count" -eq 0 ] && [ "$gfw_output_stage_count" -eq 0 ] ||
 	fail "ipset_r left private GFWList staging directories after successful publication"
 echo "Shadowsocks GFWList successful staged publication regression: PASS"
@@ -1876,7 +1900,7 @@ fi
 [ ! -e "$GFW_CONFIG" ] || fail "ipset_r published a GFW persistent list after rename failed"
 [ ! -e "$GFW_OUTPUT" ] || fail "ipset_r generated runtime GFW output after persistent rename failed"
 gfw_copy_stage_count=$(find "$GFW_DIR" -mindepth 1 -maxdepth 1 -type d \
-	-name '.shadowsocks-gfwlist-copy.*' | wc -l | tr -d ' ')
+	-name '.shadowsocks-gfwlist-config.*' | wc -l | tr -d ' ')
 [ "$gfw_copy_stage_count" -eq 0 ] || fail "ipset_r left GFW copy stages after rename failure"
 
 # Runtime Lua output rename failure must also leave no published partial file.
@@ -1897,7 +1921,7 @@ fi
 [ "$(cat "$GFW_CONFIG")" = 'preexisting-persistent-gfw-list' ] ||
 	fail "ipset_r changed the persistent GFWList while runtime publication failed"
 gfw_output_stage_count=$(find "$TMP_DIR/dnsmasq.dom" -mindepth 1 -maxdepth 1 -type d \
-	-name '.shadowsocks-gfwlist-output.*' | wc -l | tr -d ' ')
+	-name '.gfwlist-stage.*' | wc -l | tr -d ' ')
 [ "$gfw_output_stage_count" -eq 0 ] || fail "ipset_r left GFW output stages after rename failure"
 echo "Shadowsocks GFWList atomic rename failure regression: PASS"
 
