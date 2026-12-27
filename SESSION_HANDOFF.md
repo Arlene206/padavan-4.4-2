@@ -1,23 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 live main 父 SHA：d3cdfdce5c43ae7ff5096587ea7b65f49a4af7fd。备份分支 backup/pre-plugin-overhaul-2026-11-14 保持只读；启动协议及分支检查此前已完成一次，不重复审计。
-- 最近产品提交包括 d5cc64b17054d79a00d34794deadab2182da33f8（SkipDBv2 launcher wait status）、8120749c77dad491662ee70c34f06b65106603c5（IAPP stop wait status）、74753ba501abb36d6a599629d3fb1ea08a5831d4（firmware rollback iAPP/DDNSTO start wait status）及 b680e67081649c7f6aea06efcb21fda75d9d6ed5（PID 1 dev_init/MTD wait status）。
-- d3cdfdce5c43ae7ff5096587ea7b65f49a4af7fd 更新 PID 1 静态 checker 的 wait-status 契约；本次提交只同步 RC notification workflow 中另一处过期 HDD tuning 源码断言。
+- 本次固件回滚源码修复父 SHA：1532404a9e11618687dbdbc07c8b41ecbbdbfe58。main 采用单 tree/单 commit 与 expected-SHA non-force 更新；备份分支 backup/pre-plugin-overhaul-2026-11-14 只读。
+- 启动协议恢复及 main/备份分支检查此前已完成一次，不重复启动审计。
+- 最近产品提交：d5cc64b17054d79a00d34794deadab2182da33f8（SkipDBv2 launcher wait status）、8120749c77dad491662ee70c34f06b65106603c5（IAPP stop wait status）、74753ba501abb36d6a599629d3fb1ea08a5831d4（firmware rollback iAPP/DDNSTO start wait status）、b680e67081649c7f6aea06efcb21fda75d9d6ed5（PID 1 dev_init/MTD wait status）。
 
-## 本轮 CI 修复
-- PID 1 notification queue run #52077203890 对 exact SHA 8120749c77dad491662ee70c34f06b65106603c5 失败，前 9 个编译/回归步骤全部 SUCCESS；第 10 步静态源码检查在 HDD tuning 块因仍寻找 hddtune_status = system(...) / rc_service_start_status_with_errno() 而 ValueError: substring not found。
-- 当前真实源码已将原始 wait status 分离到 hddtune_wait_status，捕获 hddtune_errno 并调用 rc_service_system_command_status()，日志也包含 wait status。已更新 workflow checker 对应断言，保留先清 errno→调用→捕获 errno→规范化→日志→合并 action status 的顺序约束；未改产品源码。
-- 本次父 SHA：d3cdfdce5c43ae7ff5096587ea7b65f49a4af7fd。此前 d3cdfdce... 的 AliyunDrive WebDAV lifecycle、Process inventory/lifecycle 和 AI handoff exact-head runs 之前处于 QUEUED，需继续查询。
+## 本轮实现
+- 已在 flash_firmware() 修复一个额外 raw wait-status 错误：shutils.c 的 doSystem() 只是直接返回 system()，因此 custom shutdown script exit(1) 会以 wait status 256 返回。旧代码将它直接写入 saved_errno，错误地把 256 当 errno 传播。
+- 现在先清 errno，捕获 doSystem wait status 与 errno，再通过 rc_service_system_command_status() 将普通 child 非零退出/信号规范化为 EIO、system() 执行/等待失败保留真实 errno。失败日志新增 wait_status/errno；恢复后台服务后仍恢复原始规范化 errno。
+- firmware_update_service_snapshot_policy.c 已有 GNU89/ASan/UBSan 回归覆盖 exit(1)、exit(127)、signal 和 -1/ENOENT 的统一 normalizer；Process lifecycle workflow 新增 flash_firmware() 调用顺序源码契约，保证 production caller 实际使用 normalizer。
+- 前一 checker 修复 c375b074f7ced0a49acde1c5afa0f90583836fbb 对应 PID 1 notification queue run #52077654689 上次为 QUEUED；其 AI handoff #52077654768 为 PENDING。更早 d3cdfdce... 的 Process inventory run #52077442527 已 CANCELLED，AliyunDrive #52077442688 上次 QUEUED。新 commit 需查询自己的 exact-head Actions。
 
 ## 下一步第一项
-1. 查询本次提交的 PID 1 notification queue、AliyunDrive WebDAV、Process inventory/lifecycle exact-head runs；如 FAIL，读取失败 job 日志，避免用其他 SHA 的结果代替。
-2. 继续检查 rc.c/services.c 的 shell wait status，保留 status probes 明确的 RUNNING/ABSENT 返回码，不把它们错误映射成 EIO。
-3. 按 roadmap P1 的 RC/PID 1 启动与服务生命周期继续修复；小步测试、单一 tree/commit、expected-SHA non-force 更新。
+1. 查询本次提交的 Process inventory/lifecycle、XY-C1 Firmware Validation、AI handoff Actions；如果失败读取 job log。同步检查本次引入的 flash_firmware() source contract。
+2. 查询 c375b074... 的 PID 1 notification queue run #52077654689，确认 HDD tuning stale-checker fix 是否通过。
+3. 继续检查 doSystem()/system() 在 RC startup/stop call sites 的 wait-status 和 errno 语义；状态探测函数明确区分 RUNNING/ABSENT 的 exit codes，不能误映射 EIO。
 
 ## 验证边界
-- 无完整本地 checkout；未声称本地执行 GNU89/ASan/UBSan 或 MIPS 交叉构建。本次 workflow checker 等待 exact-head Actions。
-- L3 需同一产品 SHA 上 XY-C1 build、TRX verification、artifact upload 全部 PASS；实体路由器 L4 NOT VERIFIED。
+- 无完整本地 checkout；未声称本地 GNU89/ASan/UBSan 或 MIPS 交叉编译。本次测试由 exact-head Actions 验证。
+- L3 仅在同一产品 SHA 的 XY-C1 build、TRX verification、artifact upload 全部 PASS 后成立；实体路由器 L4 NOT VERIFIED。
 
 ---
 

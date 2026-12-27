@@ -1,3 +1,12 @@
+## 2026-12-27 — 规范化 flash_firmware() 自定义关机脚本 wait status
+
+- shutils.c 的 doSystem() 直接 return system(cmd_buf)，所以 flash_firmware() 的自定义关机脚本 exit(1) 会得到 raw wait status 256。旧代码将 script_status > 0 直接写入 saved_errno，错误地把 256 当 errno 传播。
+- flash_firmware() 现捕获 script_wait_status/script_errno，并使用 rc_service_system_command_status()。普通非零退出或信号终止映射 EIO；system() == -1 保留实际 errno。失败路径继续恢复后台服务，最后恢复规范化 errno。
+- 已扩展 Process lifecycle source-contract 检查调用顺序和日志字段；现有 firmware-update GNU89/ASan/UBSan policy regression 覆盖 exit(1)、exit(127)、signal、ENOENT，并在 workflow 中一起运行。未在本地执行测试。
+- Parent SHA：1532404a9e11618687dbdbc07c8b41ecbbdbfe58。等待该提交 exact-head Actions；L3/L4 未验证。
+
+---
+
 ## 2026-12-27 — 修复 PID 1 notification workflow 的 HDD tuning 过期断言
 
 - PID 1 notification queue run #52077203890（exact head 8120749c77dad491662ee70c34f06b65106603c5）的前 9 个编译/测试步骤 SUCCESS；第 10 步 source contract 对 HDD tuning 的旧 system() 变量及旧 normalizer 假设触发 ValueError: substring not found。

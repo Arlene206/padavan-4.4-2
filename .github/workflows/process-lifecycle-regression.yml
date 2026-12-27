@@ -2978,6 +2978,41 @@ jobs:
               assert "WIFEXITED(wait_status)" not in starter_body
           assert "test_firmware_update_shell_wait_status_is_normalized" in snapshot_test
           assert "test_firmware_update_shell_wait_status_is_normalized();" in snapshot_test
+          flash_body = c_function_body(rc, "flash_firmware(void)")
+          assert "int script_wait_status, script_errno, script_status;" in flash_body
+          script_call = 'script_wait_status = doSystem("%s %d", script_name, 0);'
+          script_call_at = flash_body.index(script_call)
+          script_clear_at = flash_body.rfind("errno = 0;", 0, script_call_at)
+          script_errno_at = flash_body.index("script_errno = errno;", script_call_at)
+          script_normalize_at = flash_body.index(
+              "script_status = rc_service_system_command_status(",
+              script_errno_at,
+          )
+          script_failure_at = flash_body.index(
+              "if (script_status != 0)", script_normalize_at
+          )
+          script_saved_errno_at = flash_body.index(
+              "saved_errno = script_status;", script_failure_at
+          )
+          script_log_at = flash_body.index(
+              "custom shutdown script failed (status=%d, wait_status=%d, errno=%d)",
+              script_saved_errno_at,
+          )
+          script_restore_at = flash_body.index(
+              "firmware_update_restore_background_services(&background_services);",
+              script_log_at,
+          )
+          script_errno_restore_at = flash_body.index(
+              "errno = saved_errno;", script_restore_at
+          )
+          script_return_at = flash_body.index("return -1;", script_errno_restore_at)
+          assert (
+              script_clear_at < script_call_at < script_errno_at <
+              script_normalize_at < script_failure_at < script_saved_errno_at <
+              script_log_at < script_restore_at < script_errno_restore_at <
+              script_return_at
+          )
+          assert "script_status > 0 ? script_status : EIO" not in flash_body
           assert "test_restore_action_requires_original_running_and_current_absence" in snapshot_test
           snapshot_body = c_function_body(rc, "firmware_update_snapshot_background_services")
           restore_dispatch = c_function_body(rc, "firmware_update_restore_background_services")

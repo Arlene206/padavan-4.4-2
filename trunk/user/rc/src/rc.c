@@ -3493,13 +3493,19 @@ flash_firmware(void)
 			return -1;
 		}
 		if (script_exists) {
-			int script_status = doSystem("%s %d", script_name, 0);
+			int script_wait_status, script_errno, script_status;
+
+			errno = 0;
+			script_wait_status = doSystem("%s %d", script_name, 0);
+			script_errno = errno;
+			script_status = rc_service_system_command_status(
+				script_wait_status, script_errno);
 
 			if (script_status != 0) {
-				saved_errno = errno > 0 ? errno :
-					(script_status > 0 ? script_status : EIO);
-				logmessage(LOGNAME, "firmware update aborted: custom shutdown script failed (status=%d)",
-					   script_status);
+				saved_errno = script_status;
+				logmessage(LOGNAME,
+					   "firmware update aborted: custom shutdown script failed (status=%d, wait_status=%d, errno=%d)",
+					   script_status, script_wait_status, script_errno);
 				firmware_update_restore_background_services(&background_services);
 				errno = saved_errno;
 				return -1;
