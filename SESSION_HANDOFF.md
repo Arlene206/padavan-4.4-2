@@ -1,3 +1,45 @@
+# Session handoff — 2026-12-26
+
+## Repository state
+- Snapshot main SHA: `adbc40dfa85f3181a29f4fdf4647492201b88cc9`
+- Snapshot commit: test(shadowsocks): verify GFWList Lua staged output
+- The startup recovery and backup-branch confirmation were completed once earlier in this development chain. Do not repeat the startup audit.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen; no writes were made to it.
+- All source changes used complete Git trees and single commits; `main` was advanced only by non-force expected-SHA ref updates.
+
+## Implemented slices in this development chain
+- Shadowsocks firewall include generation now captures full/nat/mangle snapshots into private staging and publishes a complete include via same-directory rename; real command failures are propagated and the last-good file is retained.
+- Shadowsocks cleanup now extracts only actual appended rules for deletion and publishes the empty include atomically.
+- fplan and router ipset paths propagate backend statuses; router restore input is assembled and filtered in a private stage before invoking ipset.
+- DNSMasq user domain-list configuration is generated in private staging. The two-output publication path snapshots last-good versions and attempts rollback of the first output if publishing the second fails.
+- GFWList persistent source and generated runtime list use checked preparation; the Lua generator has a staged-output override via `GFWLIST_OUTPUT`.
+- ADByBy PREROUTING placement handles full multi-digit rule numbers and propagates iptables listing errors.
+- DHCPv6 IA Release event setup failure keeps the IA data alive and schedules a retry when possible. Release is not considered started until event preparation succeeds. Retry policy was extended to allow another preparation attempt when the watchdog timer could not be allocated.
+
+## Current source/test spot checks
+- `ss-rules` private GFW copy staging: absent.
+- `ss-rules` private GFW Lua output staging: absent.
+- GFW Lua honors `GFWLIST_OUTPUT`: not detected in rules.
+- DNSMasq two-file rollback: not detected.
+- Router ipset batch failure regression marker: present.
+- ADByBy full-line-number regression marker: present.
+- Start-status suite lines: 2064; orphan router assertion count: 0.
+- DHCPv6 timerless Release retry policy: present.
+- DHCPv6 Release timer guard call: not detected.
+
+## Exact-SHA Actions
+- Run #52063749042 **Shadowsocks proxy process lifecycle regression** — completed/failure
+  shadowsocks-lifecycle: completed/failure (failed: Verify Shadowsocks shutdown ordering and ROMFS integration)
+- Run #52063749049 **HTTPD Authentication and Security Regression** — completed/success
+  HTTPD authentication and disclosure policy: completed/success
+
+## First task for the next session
+First task: open the exact failing job log reported above, fix the failure in a minimal source/test commit, then recheck the new SHA. Do not treat PENDING jobs as a reason to idle.
+
+## Verification limits
+- GitHub Actions are the authoritative remote CI evidence listed above; check each exact SHA rather than projecting PASS across commits.
+- No local firmware cross-compile, physical router boot, packet-level validation, or hardware regression was performed in this session. Do not claim those checks passed.
+
 # Cross-session execution mandate
 
 This repository is developed continuously across GPT conversations. Recover once, read this handoff and cited records, then execute source-backed work; do not stop at audit. Make small logical changes and atomic commits on main. Before context exhaustion, finish a safe slice, verify the exact SHA and leave the next actionable task. Do not ask the user what to do next.

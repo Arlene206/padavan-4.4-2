@@ -1,3 +1,19 @@
+## 2026-12-26 — Continuous development checkpoint
+
+- Hardened Shadowsocks firewall include snapshot/cleanup publication, rule deletion matching, fplan bypass status propagation, router ipset restore staging, domain-list generation, and GFWList source/runtime output staging.
+- Added/extended failure-injection tests and static source contracts for the relevant shell lifecycle paths.
+- Corrected ADByBy line-number truncation and propagated PREROUTING inspection failures.
+- Hardened DHCPv6 IA Release preparation retry so IA resources are retained until a Release event is successfully prepared; extended the retry policy for the no-watchdog case.
+- Main snapshot: `adbc40dfa85f3181a29f4fdf4647492201b88cc9`.
+- Exact SHA Actions:
+  - Run #52063749042 **Shadowsocks proxy process lifecycle regression** — completed/failure
+    shadowsocks-lifecycle: completed/failure (failed: Verify Shadowsocks shutdown ordering and ROMFS integration)
+  - Run #52063749049 **HTTPD Authentication and Security Regression** — completed/success
+    HTTPD authentication and disclosure policy: completed/success
+- Next task: First task: open the exact failing job log reported above, fix the failure in a minimal source/test commit, then recheck the new SHA. Do not treat PENDING jobs as a reason to idle.
+- No local cross-compile or hardware/router runtime validation was performed.
+
+
 ## 2026-12-27 — Continue Shadowsocks firewall-stage failure propagation
 
 - Fixed `ac_rule()`: all four OUTPUT/PREROUTING iptables operations now return immediately with the original failing status. Source/test/checker commit `879e8e5a406a1d52712c72670e0381e94e991699`.
