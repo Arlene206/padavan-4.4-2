@@ -9,7 +9,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current main: 7e2fc935d36d54ad5a5edab8dc57a6fdee405d50 (RWFS UBI sysfs-class fail-closed source and regression fix; parent 371369d238f6bae7fe01b82775023f7cbcfcc329).
+- Current main: 2c19a48594b174989cf9e5bf02dbf822c28e88ef (RWFS sysfs/MTD error-propagation fixes plus detect_link PID-file readiness retry and regression/contract corrections).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`. No complete local checkout exists; use GitHub blobs/tree/commit/ref APIs.
 
@@ -23,28 +23,30 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Aria2 dependency-graph regression/docs follow-up: `21bc0e6063ec499f9372cb0418e28158188001d5`; exact Aria2 Action #52176174030 COMPLETED SUCCESS through parallel-make regression, upstream configure/compile, safe nested outputs/traversal rejection, and shipped MIPS/uClibc helper link-check. XY-C1 #52176173949 was host-only and correctly skipped production Build/TRX/artifacts because that commit changed only Aria2 tests/docs.
 - Shadowsocks TPROXY cleanup hardening: `cce4a69e18c9daabec788fa8a1c92fe81d5a93e2`. Exact fixture corrections landed in `57a2444219b306107c043f5c52efb6893051622b` (line continuations) and `cfb474cbe136abc24d0e3476e8e7f1f0c67e34c4` (quoted-heredoc mock loggers). Exact Shadowsocks Action #52176334986 on cfb completed SUCCESS: shell syntax, full startup status regression including injected TPROXY policy-rule/route/ipset delete failures and successful cleanup, DNSMasq directive cleanup, bounded process lifecycle, lifecycle lock/action serialization, adblock publication, and shutdown ordering/ROMFS integration all PASS.
 - AI handoff contract #52176334993 on cfb completed SUCCESS. Process inventory #52176334970 on cfb completed SUCCESS.
+- RWFS UBI sysfs-class fail-closed fix: `7e2fc935d36d54ad5a5edab8dc57a6fdee405d50`; exact USB storage #52183576294, Process lifecycle #52183576324 and related host regressions PASS. Exact XY-C1 #52183576254 and DBDC #52183576226 remained IN_PROGRESS at last poll; NVRAM audit #52183576271 was CANCELLED.
+- RWFS MTD lookup errno preservation: source + GNU89 regression in `995cd354c1822c48a608f942d835c27dab99bdaa`; checker call-layout correction `c9483c2c69a55a09b3690dc322bec5c370545323`, and stale expected-ENODEV contract correction `5be5e13394d37f80430317ceddd6163413fb868b`. On exact 5be, Process lifecycle #52184454645 and XY-C1 #52184454640 were IN_PROGRESS at last poll; HTTPD #52184454642 PASS.
+- detect_link SIGUSR1/SIGHUP PID-file readiness retry landed in concurrent main commit `6a8e2dc9a9c68f815e30a9f068680f63742d7116`; compile fix `2409575b9e346b7caf696381576bf8b5a6fbb3ee`, source-contract correction `84ca51b306fd0f946bc25193bc4d371527d76e49`, and PASS-output contract correction `2c19a48594b174989cf9e5bf02dbf822c28e88ef`. Exact detect_link #52184556077 PASS on current main, along with AI handoff docs #52184556058 and workflow-size guard #52184556067.
+
 
 
 ## Active task
 
-- Concurrent main baseline at rebase: 995cd354c1822c48a608f942d835c27dab99bdaa. The preceding 7e2fc update hardened RWFS UBI attachment detection; process inventory, service ESRCH, firewall, DNSMasq, crond, MAC, router-mode, DHCP callback, watchdog, mdev, WAN-route, USB-modem identity and AP-mode checks passed. NVRAM boundary #52183576271, wireless DBDC #52183576226, XY-C1 build #52183576254, USB hotplug #52183576294, EEPROM MTD #52183576210, process-lifecycle regression #52183576324 and HTTPD #52183576132 were still running at last poll.
-- New P1 notification fix: notify_reset_detect_link() already retried SIGUSR1 after PID-file ENOENT plus bounded detect_link_wait_for_ready(), but notify_leds_detect_link() sent SIGHUP only once. A monitor visible in procfs before validated PID-file publication could miss the front-LED refresh. Both now use a shared ENOENT-only bounded readiness-wait/re-signal policy; EACCES, readiness timeout and second-signal errors are preserved. Host regression covers immediate success, no retry on non-ENOENT, successful retry, timeout and retry failure.
-- Exact detect-link-signal-stability Action for this commit is pending. No local full checkout or shell/C test run was available; no target runtime L3 or hardware L4 is claimed.
-- Continue distinct caller-backed RC/PID1 startup/rollback work after exact-SHA verification; do not repeat the shared PID-file ENOENT authority scan or PID1 guarded console/reap audit absent new evidence.
+- RWFS UBI detection (`7e2fc935d36d54ad5a5edab8dc57a6fdee405d50`): require `/sys/class/ubi` to exist as a directory before interpreting a missing per-device `ubiN` entry as ABSENT. Regression covers missing class ENOENT/EACCES, no errno, and non-directory. Exact USB storage #52183576294 and Process lifecycle #52183576324 PASS; XY-C1 #52183576254 and DBDC #52183576226 remain IN_PROGRESS at last poll.
+- RWFS MTD lookup status (`995cd354c1822c48a608f942d835c27dab99bdaa`): both `mount_rwfs_partition()` and `umount_rwfs_partition()` now preserve real `/proc/mtd` errors instead of flattening every negative lookup to ENODEV; missing partition ENOENT keeps the legacy ENODEV contract. `storage_rwfs_mtd_lookup_status()` GNU89 regression covers valid index, ENOENT, no errno, EIO, EACCES and EINVAL. Checker fixes are in `c9483c2c69a55a09b3690dc322bec5c370545323` and `5be5e13394d37f80430317ceddd6163413fb868b`.
+- Exact Actions for the fixed MTD checker/source: Process lifecycle #52184454645 and XY-C1 #52184454640 were IN_PROGRESS at last poll; HTTPD #52184454642 PASS. The earlier c948 XY failure and 240 XY failure were caused by the checker expecting the old direct `if (mtd_rwfs < 0) return ENODEV` implementation; that stale assertion was corrected in 5be. Do not mark those historical failed runs PASS.
+- Concurrent P1 detect_link fix (source commit `6a8e2dc9a9c68f815e30a9f068680f63742d7116`): SIGUSR1 reset and SIGHUP front-LED notification now share ENOENT-only bounded PID-file readiness wait/re-signal; EACCES, timeout and retry errors survive. Test compile fix (`<signal.h>`) and workflow contract fixes are in 240, 84 and current `2c19`. Exact current-main detect_link Action #52184556077 PASS.
+- Current source baseline is main `2c19a48594b174989cf9e5bf02dbf822c28e88ef`. No complete local checkout is available; no local C/Python run, target runtime L3, production firmware Build/TRX/artifact completion or physical-router L4 is claimed.
+- Continue the P1 RC/PID1 startup-result propagation queue with a distinct caller-backed defect. `init_router()` / `start_services_once()` first-error aggregation and wireless 802.1X fatal rollback gate were reviewed; no defect was changed in that review. Do not repeat completed PID-file ENOENT authority or PID1 guarded console/reap audits absent new evidence.
 
 ## Verification boundary and outstanding Actions
 
-- Exact 7e2fc runs completed SUCCESS: process inventory, service ESRCH, Firewall Startup, DNSMasq, Crond, MAC conversion, router-mode, WAN DHCP callback, watchdog, mdev, WAN-route, USB modem identity and AP/router checked-consumer regressions.
-- Exact 7e2fc runs still pending at last poll: NVRAM boundary #52183576271, wireless DBDC #52183576226, XY-C1 firmware #52183576254, USB hotplug #52183576294, EEPROM MTD #52183576210, process-lifecycle regression #52183576324 and HTTPD #52183576132.
-- PID1 emergency shutdown wait #52182425599 passed on 371369. The experimental unconditional poll break was reverted; current code retains guarded polling and async recovery-console reap/restart.
-- Aria2 process identity passed on 3f9 (#52181990862); package build/confinement/MIPS helper PASS is exact to 21bc0e6063ec499f9372cb0418e28158188001d5 (#52176174030).
-- detect_link reset/front-LED ENOENT readiness retry and regression are included in THIS SHA; exact Action pending. No local tests, target runtime L3, firmware image validation or physical L4 claimed.
-
+- Exact current main `2c19a48594b174989cf9e5bf02dbf822c28e88ef`: detect_link signal lifecycle #52184556077 PASS; AI handoff docs #52184556058 PASS; workflow file-size guard #52184556067 PASS; HTTPD #52184556018 PASS.
+- Exact MTD checker/source SHA `5be5e13394d37f80430317ceddd6163413fb868b`: Process inventory/lifecycle #52184454645 and XY-C1 firmware #52184454640 were IN_PROGRESS at last poll; HTTPD #52184454642 PASS. Continue polling these IDs and verify their `head_sha` remains exactly 5be.
+- Exact UBI sysfs fix SHA `7e2fc935d36d54ad5a5edab8dc57a6fdee405d50`: USB storage #52183576294, Process lifecycle #52183576324, HTTPD #52183576132 and the listed process/network regression suite PASS. XY-C1 #52183576254 and wireless DBDC #52183576226 remain IN_PROGRESS at last poll; NVRAM transaction #52183576271 CANCELLED.
+- The failed c948/240 XY runs were stale static-check assertions, not C compile/test failures; the assertion was fixed and re-run under exact 5be. The detect_link Action failures on 6a8/240/84 were successively fixed (missing signal.h, outdated retry source assertion, outdated PASS output text); current exact-main detect_link Action is PASS.
+- No local shell/C tests or local MIPS build were run. The exact-SHA Actions provide hosted GNU89/ASan/UBSan and source-contract coverage. No target runtime L3 or physical-router L4 validation is claimed.
 ## Exact first action for the next GPT
 
-1. Inspect exact-7e2fc935d36d54ad5a5edab8dc57a6fdee405d50 Actions #52183576294 (USB storage), #52183576324 (process lifecycle), #52183576254 (XY-C1), and #52183576226 (DBDC). If any fail, inspect t
-## Exact first action for the next GPT
-
-1. Check this commit's exact detect-link-signal-stability Action; validate GNU89/ASan policy test and source contract for both SIGUSR1 and SIGHUP ENOENT-only readiness retry.
-2. Poll 7e2fc workflow IDs by their exact SHA: NVRAM #52183576271, DBDC #52183576226, XY-C1 #52183576254, USB hotplug #52183576294, EEPROM MTD #52183576210, process lifecycle #52183576324 and HTTPD #52183576132.
-3. Continue a distinct caller-backed RC/PID1 startup/rollback defect; preserve first-error, cleanup and bounded retry semantics.
+1. Poll exact-5be Actions #52184454645 (Process inventory/lifecycle) and #52184454640 (XY-C1 firmware); inspect failing job steps/logs and fix any actual failure. Do not wait before moving to independent work.
+2. Poll exact-7e XY-C1 #52183576254 and DBDC #52183576226 if still active; keep their results attached only to SHA `7e2fc935d36d54ad5a5edab8dc57a6fdee405d50`.
+3. Continue P1 RC/PID1 startup-result propagation with a new caller-backed defect and regression; preserve first-error, rollback and error provenance. Keep the backup read-only and maintain exact-SHA Actions discipline.
