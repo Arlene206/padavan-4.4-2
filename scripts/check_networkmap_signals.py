@@ -504,8 +504,11 @@ assert start_inventory_log < start_inventory_restore < start_inventory_return
 
 launch_eval = start.index('launch_status = eval("/usr/sbin/networkmap"')
 launch_error = start.index("launch_errno = rc_service_start_failure_errno(launch_status, errno);", launch_eval)
-launch_log = start.index('logmessage(LOGNAME, "networkmap launch failed (status=%d)", launch_status);', launch_eval)
+launch_log = start.index('logmessage(LOGNAME, "networkmap launch failed (status=%d, errno=%d)", launch_status, launch_errno);', launch_eval)
 launch_rollback = start.index('return optional_daemon_rollback_failed_start("networkmap", launch_status, launch_errno);', launch_eval)
+launch_log_start = start.rfind("logmessage(LOGNAME,", 0, launch_log)
+launch_log_end = start.index(");", launch_log)
+assert "launch_errno" in start[launch_log_start:launch_log_end]
 assert launch_eval < launch_error < launch_log < launch_rollback
 
 probe_abort = start.index("if (probe_decision == NETWORKMAP_START_PROBE_ABORT)")

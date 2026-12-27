@@ -1,3 +1,9 @@
+## 2026-12-27 — Align networkmap launch errno diagnostic checker
+
+- Parent `08b39b6` networkmap signal run `52030405531` failed at `scripts/check_networkmap_signals.py:507`: the checker expected `networkmap launch failed (status=%d)` with only `launch_status`, while live `start_networkmap_unlocked()` logs `networkmap launch failed (status=%d, errno=%d)` with both `launch_status` and `launch_errno` before the targeted rollback.
+- Updated the source contract to match the actual diagnostic, assert `launch_errno` is present in the log arguments, and retain eval → errno normalization → diagnostic → rollback ordering. A source-order simulation against current `services.c` passed; no product source changed.
+- PID 1 run `52031319289` on `b71f056` PASS. Process run `52031441041` on `707666d` and dedicated SSH run after `607bc9c` were still pending/in progress at last poll. Local tests NOT RUN; networkmap exact-head Action required. XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Align SSH startup inventory diagnostic checker
 
 - Parent `08b39b6` SSH detached startup workflow `52030405735` failed only at `scripts/check_sshd_start_rollback.py:56`: checker expected `cannot verify SSH startup (scan_error=%d)` but live `start_sshd_with_mode()` intentionally logs `cannot verify SSH startup (errno=%d)` with the normalized `start_errno`, then restores the same errno before targeted rollback.
