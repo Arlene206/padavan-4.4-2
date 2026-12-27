@@ -153,6 +153,37 @@ assert "if (!dns_count && dhcp_lease_ipv4_gateway_is_valid(lan_gateway))" in res
 # Verify LAN DHCP option-33/121/249 routes are validated and reconciled as one tuple.
 bound = c_function_body(lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)")
 bound_compact = compact(bound)
+renew = c_function_body(wan, "udhcpc_renew(char *wan_ifname)")
+renew_compact = "".join(renew.split())
+renew_modem_probe = renew_compact.index(
+    "modem_status=is_ifunit_modem_status(wan_ifname,unit,&modem_unit_id);"
+)
+renew_proto_guard = renew_compact.index(
+    "if(modem_status==0&&!modem_unit_id)", renew_modem_probe
+)
+renew_proto_probe = renew_compact.index(
+    "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto);",
+    renew_proto_guard,
+)
+renew_classify = renew_compact.index(
+    "nvram_status=rc_wan_nvram_dhcp_manual_status("
+    "modem_status,modem_unit_id,proto_status,manual_protocol,&is_man);",
+    renew_proto_probe,
+)
+renew_failure = renew_compact.index("if(nvram_status!=0)", renew_classify)
+renew_prefix = renew_compact.index('if(is_man){strcpy(prefix,"wanx_");', renew_failure)
+renew_snapshot = renew_compact.index(
+    "lease_snapshot_status=wan_dhcp_renew_state_snapshot(", renew_prefix
+)
+assert (
+    renew_modem_probe < renew_proto_guard < renew_proto_probe
+    < renew_classify < renew_failure < renew_prefix < renew_snapshot
+)
+assert "is_ifunit_man(wan_ifname,unit)" not in renew_compact
+assert "refusingDHCPrenewcallback" in renew_compact
+assert "rc_wan_nvram_dhcp_manual_status" in nvram_snapshot_policy
+assert "test_dhcp_renew_manual_namespace_requires_checked_identity" in nvram_snapshot_test
+assert "test_dhcp_renew_manual_namespace_requires_checked_identity();" in nvram_snapshot_test
 assert 'value = getenv("routes");' in bound
 assert 'value = getenv("staticroutes");' in bound
 assert 'value = getenv("msstaticroutes");' in bound

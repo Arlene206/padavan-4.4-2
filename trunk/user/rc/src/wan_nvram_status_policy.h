@@ -64,6 +64,29 @@ rc_wan_nvram_wisp_active_status(int read_status, int validation_status,
 	return 0;
 }
 
+/*
+ * DHCP renew callbacks must not use the MAN NVRAM namespace when WAN protocol
+ * identity is unreadable. A confirmed modem interface always uses its WAN
+ * unit namespace and does not require a PPP protocol lookup.
+ */
+static inline int
+rc_wan_nvram_dhcp_manual_status(int modem_status, int modem_unit_id,
+				int protocol_status, int manual_protocol,
+				int *is_manual)
+{
+	if (!is_manual)
+		return EINVAL;
+	*is_manual = 0;
+	if (modem_status != 0)
+		return modem_status;
+	if (modem_unit_id != 0)
+		return 0;
+	if (protocol_status != 0)
+		return protocol_status;
+	*is_manual = (manual_protocol != 0);
+	return 0;
+}
+
 
 /* Parse one complete decimal integer without atoi() overflow/prefix loss. */
 static inline int

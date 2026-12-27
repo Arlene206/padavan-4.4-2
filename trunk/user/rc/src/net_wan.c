@@ -11001,7 +11001,8 @@ udhcpc_renew(char *wan_ifname)
 	const char *dltime_names[1], *dltime_values[1];
 	unsigned int parsed_value;
 	size_t renew_count = 0;
-	int unit, is_man, resolver_changed = 0;
+	int unit, is_man, manual_protocol = 0, resolver_changed = 0;
+	int modem_unit_id = 0, modem_status, proto_status = 0, wan_proto = 0;
 	int nvram_status, rollback_status = 0;
 	int lease_snapshot_status, lease_publish_status = 0;
 	int lease_error = 0, route_error = 0, mtu_error = 0, retry_required = 0;
@@ -11012,7 +11013,30 @@ udhcpc_renew(char *wan_ifname)
 	struct wan_dhcp_renew_nvram_state previous_state;
 
 	unit = get_wan_unit(wan_ifname);
-	is_man = is_ifunit_man(wan_ifname, unit);
+	modem_status = is_ifunit_modem_status(wan_ifname, unit, &modem_unit_id);
+	if (modem_status == 0 && !modem_unit_id) {
+		proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
+		if (proto_status == 0)
+			manual_protocol = !is_usbnet_interface(wan_ifname) &&
+				(wan_proto == IPV4_WAN_PROTO_PPPOE ||
+				 wan_proto == IPV4_WAN_PROTO_PPTP ||
+				 wan_proto == IPV4_WAN_PROTO_L2TP);
+	}
+	nvram_status = rc_wan_nvram_dhcp_manual_status(
+		modem_status, modem_unit_id, proto_status,
+		manual_protocol, &is_man);
+	if (nvram_status != 0) {
+		if (modem_status != 0)
+			logmessage(LOGNAME,
+				   "refusing DHCP renew callback on %s because USB modem identity cannot be read (status=%d)",
+				   wan_ifname, modem_status);
+		else
+			logmessage(LOGNAME,
+				   "refusing DHCP renew callback on %s because WAN protocol cannot be read (status=%d)",
+				   wan_ifname, proto_status);
+		errno = nvram_status;
+		return nvram_status;
+	}
 	if (is_man) {
 		strcpy(prefix, "wanx_");
 	} else {

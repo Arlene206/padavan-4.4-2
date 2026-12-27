@@ -10,6 +10,8 @@ This repository is developed continuously across GPT conversations. Recover once
 - Closed legacy PR #1 audit is complete: its HMAC helper/OpenSSL 3 EVP_MAC path and CA trust-store staging are already present on `main` in more complete, hardened form; do not port the divergent PR branch.
 - Temporary-radio shutdown fix `96db3124c412adefc89d8843d52d26c004cd492c` is validated by exact `lan-bridge-init-waits` run `52038890837` on checker follow-up SHA `3896157469e9ac764f6e12cd73c851fd202eed77` (PASS). All three GNU89 ASan/UBSan regression executables and both Python integration/source checks passed. The first bridge run `52038728996` failed only at two stale checker assertions; checker-only correction `3896157` made the exact rerun green.
 - Exact Process fail-closed run `52038728807` on production SHA `96db312` passed its first 128 steps and found a stale LAN bridge contract at checker line 2302. Checker-only correction `6b8c90d3ca5fbdbbe3e621fd2ae272b884edb954` now asserts the `bridge_setup_status` + `radio_quiesce_status` merge and both band cleanup calls. Exact Process rerun `52039254036` on `6b8c90d` completed SUCCESS.
+- Exact production SHA `96db3124c412adefc89d8843d52d26c004cd492c` has now passed DBDC cross-build run `52038728718` for both JCG-836PRO (`BOARD_MT7615_DBDC`) and JCG-Q10Pro (`BOARD_MT7915_DBDC`), and XY-C1 run `52038728750` including Build XY-C1, TRX output verification and artifact upload. Firmware L3 is verified for `96db312` itself; physical-router L4 remains unverified.
+- New DHCP renew audit found `udhcpc_renew()` selecting `wanx_` via boolean `is_ifunit_man()`, whose conservative error fallback is intended for cleanup, not mutating namespace selection. The renewal path now checks modem identity and WAN protocol like `udhcpc_bound()` before selecting `wanx_` versus `wan%d_`; read errors abort before any lease snapshot/publication. Exact WAN callback Actions pending.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -61,7 +63,8 @@ This repository is developed continuously across GPT conversations. Recover once
 5. DBDC workflow `52033300944` retry attempt 2 completed SUCCESS. Development-log rotation `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete dated records to `docs/dev-log/2026/12/part-086.md`.
 6. Legacy closed PR #1 audit: HMAC signing helper uses current OpenSSL 3 EVP_MAC with streaming/zeroization and dedicated regression coverage; CA bootstrap has stronger validation/atomic publication and caller error propagation on main. The old PR branch is superseded; no port needed.
 7. Temporary radio-main cleanup is now part of the LAN bridge fail-closed prerequisite for both bands. Regression covers positive status, negative errno, missing errno, first-error precedence and the final bridge-up block. Exact bridge suite `52038890837` on `3896157` PASS; three GNU89 ASan/UBSan binaries plus DHCP-stop and source-order integration checks succeeded. Initial stale checker failure `52038728996` on `96db312` was corrected in `3896157`.
-8. Physical-router L4 NOT VERIFIED. Current-source firmware build and complete local C/Python suite NOT RUN; remote Actions are validation evidence.
+8. Current-source firmware L3 is verified for production SHA `96db3124c412adefc89d8843d52d26c004cd492c` by exact XY-C1 Build/TRX/artifact run `52038728750` and DBDC cross-build `52038728718`; this does not establish L3 for later source commits.
+9. Physical-router L4 NOT VERIFIED. Complete local C/Python suite NOT RUN; remote Actions are validation evidence.
 
 
 ## Verification boundary
@@ -74,7 +77,9 @@ This repository is developed continuously across GPT conversations. Recover once
 - Wireless Radio State `52036661345` on exact `1b961be100a4fa6ccf2e9b80d365639d330607c6` PASS. The earlier `52036441468` failure on `c58339f` was superseded by the corrected blocked-policy rollback/state-probe contract.
 - Temporary-radio bridge safety production SHA `96db3124c412adefc89d8843d52d26c004cd492c`: initial `lan-bridge-init-waits` run `52038728996` failed at checker line 111 after all three GNU89 ASan/UBSan C executables and the LAN DHCP-stop integration check passed. Two stale `bridge_setup_status` literals were corrected in checker-only commit `3896157469e9ac764f6e12cd73c851fd202eed77`; exact `lan-bridge-init-waits` rerun `52038890837` on that SHA completed SUCCESS, and AI handoff contract `52038890833` also completed SUCCESS.
 - Exact Process fail-closed run `52038728807` on production `96db312` completed FAIL at step 129, checker line 2302, after 128 preceding checks passed. This was a stale `bridge_setup_status` expectation. Checker-only commit `6b8c90d3ca5fbdbbe3e621fd2ae272b884edb954` updates the contract to validate the `bridge_required_status` merge; exact Process rerun `52039254036` on that SHA completed SUCCESS.
-- Physical-router L4 NOT VERIFIED; current-source firmware L3 NOT VERIFIED. Full local C/Python suite NOT RUN.
+- DBDC cross-build `52038728718` on exact production SHA `96db3124c412adefc89d8843d52d26c004cd492c`: JCG-836PRO and JCG-Q10Pro jobs completed SUCCESS.
+- XY-C1 firmware validation `52038728750` on the same exact SHA `96db3124c412adefc89d8843d52d26c004cd492c`: Build XY-C1, Verify TRX output, and upload-artifact all completed SUCCESS. Firmware L3 verified for this SHA.
+- Current DHCP renewal namespace fix exact WAN callback Actions pending. Physical-router L4 NOT VERIFIED; complete local C/Python suite NOT RUN.
 
 
 ## Mandatory handoff checkpoint
@@ -85,7 +90,7 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Finish the still-running exact `96db312` DBDC cross-build `52038728718` and XY-C1 Build/TRX/artifact `52038728750`. JCG-Q10Pro (`BOARD_MT7915_DBDC`) has already PASSed; JCG-836PRO (`BOARD_MT7615_DBDC`) is still cross-building. XY-C1 remains at Build step 57. The NVRAM audit `52038728714` passed, the LAN bridge suite `52038890837` and AI handoff `52038890833` passed on `3896157`, and exact Process checker follow-up `52039254036` on `6b8c90d` passed. Do not claim L3 until XY-C1 Build, TRX verification and artifact upload all PASS on the same production SHA.
+Validate the checked DHCP-renew namespace fix on its exact new SHA: inspect the WAN DHCP callback workflow for the GNU89 ASan/UBSan NVRAM policy suite and `check_lan_dhcp_deconfig.py` source-order contract. Production SHA `96db3124c412adefc89d8843d52d26c004cd492c` has now passed DBDC cross-build `52038728718` on both JCG-836PRO/JCG-Q10Pro and XY-C1 firmware Build/TRX/artifact run `52038728750` (all steps through artifact upload PASS); this is L3 validation for that exact SHA. NVRAM audit `52038728714`, bridge suite `52038890837`, AI handoff `52038890833`, and Process checker follow-up `52039254036` also passed.
 - The previous exact Process gate on `44ec588f76ab13f34a9fbd951bfbfe4881341ef0` passed (`52037981273`); the former VPN checker failure is closed.
 - Legacy PR #1 audit is complete and its HMAC/CA changes are already superseded by hardened main equivalents. Do not repeat the branch audit.
 - DBDC retry attempt 2 is PASS. XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 is NOT VERIFIED.

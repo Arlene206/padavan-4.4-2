@@ -219,6 +219,35 @@ test_wisp_active_status_requires_checked_identity(void)
 }
 
 static void
+test_dhcp_renew_manual_namespace_requires_checked_identity(void)
+{
+	int is_manual = 91;
+
+	assert(rc_wan_nvram_dhcp_manual_status(0, 0, 0, 1, &is_manual) == 0);
+	assert(is_manual == 1);
+	assert(rc_wan_nvram_dhcp_manual_status(0, 0, 0, 0, &is_manual) == 0);
+	assert(is_manual == 0);
+
+	/* A confirmed USB modem uses its WAN unit even without a PPP protocol. */
+	is_manual = 91;
+	assert(rc_wan_nvram_dhcp_manual_status(0, 1, EACCES, 1,
+					       &is_manual) == 0);
+	assert(is_manual == 0);
+
+	/* Never redirect an ordinary DHCP lease into wanx_ on read failure. */
+	is_manual = 91;
+	assert(rc_wan_nvram_dhcp_manual_status(0, 0, EACCES, 1,
+					       &is_manual) == EACCES);
+	assert(is_manual == 0);
+	is_manual = 91;
+	assert(rc_wan_nvram_dhcp_manual_status(EIO, 0, 0, 1,
+					       &is_manual) == EIO);
+	assert(is_manual == 0);
+	assert(rc_wan_nvram_dhcp_manual_status(0, 0, 0, 1, NULL) == EINVAL);
+}
+
+
+static void
 test_success_ignores_stale_errno(void)
 {
 	assert(rc_wan_nvram_write_status(0, EACCES) == 0);
@@ -3236,6 +3265,7 @@ main(void)
 	test_dhcp6_6rd_selector_preserves_missing_value_and_backend_errors();
 	test_checked_string_match_rejects_invalid_arguments();
 	test_wisp_active_status_requires_checked_identity();
+	test_dhcp_renew_manual_namespace_requires_checked_identity();
 	test_wan_ip4_lookup_status_preserves_backend_errors();
 	test_success_ignores_stale_errno();
 	test_failure_preserves_errno();
