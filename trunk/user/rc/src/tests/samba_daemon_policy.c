@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "samba_daemon_policy.h"
+#include "service_start_status.h"
 
 struct fake_daemon {
 	const enum process_presence *states;
@@ -104,9 +105,27 @@ test_eagain_exhaustion_returns_bounded_timeout(void)
 	assert(fake.slept_us == 200000U);
 }
 
+static void
+test_stop_errno_survives_diagnostic_logging(void)
+{
+	int stop_errno;
+
+	/* kill_services() returns an errno-backed failure; logmessage may clobber it. */
+	errno = ENOENT;
+	stop_errno = rc_service_stop_failure_errno(-1, errno);
+	assert(stop_errno == ENOENT);
+	errno = EBADF;
+	rc_service_lifecycle_restore_errno(stop_errno);
+	assert(errno == ENOENT);
+
+	assert(rc_service_stop_failure_errno(0, EACCES) == 0);
+	assert(rc_service_stop_failure_errno(-1, 0) == EIO);
+}
+
 int
 main(void)
 {
+	test_stop_errno_survives_diagnostic_logging();
 	test_retries_transient_inventory_race_before_first_running_sample();
 	test_retries_transient_inventory_race_during_stability_sample();
 	test_eagain_exhaustion_returns_bounded_timeout();

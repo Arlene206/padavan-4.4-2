@@ -2651,11 +2651,15 @@ int
 stop_nmbd(void)
 {
 	char* svcs[] = { "nmbd", NULL };
-	int status;
+	int status, stop_errno;
 
+	errno = 0;
 	status = kill_services(svcs, 3, 1);
-	if (status != 0)
+	stop_errno = rc_service_stop_failure_errno(status, errno);
+	if (status != 0) {
 		logmessage("Samba Server", "nmbd did not stop cleanly");
+		rc_service_lifecycle_restore_errno(stop_errno);
+	}
 	return status;
 }
 

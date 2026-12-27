@@ -1,3 +1,12 @@
+## 2026-12-27 — Preserve Samba nmbd stop errno across diagnostics
+
+- Exact-main DNSMasq checker follow-up is on commit `58abd15e6d4ac563e71e6860739a3352faf54cce`; its DNSMasq regression was queued at handoff time and the corrected source-contract now checks the actual explicit ARP snapshot branch, not the removed ternary spelling.
+- Caller-backed review confirmed `kill_services()` in `common_ex.c` normalizes its lifecycle errno and restores it after its own inventory diagnostics, but `stop_nmbd()` immediately called another `logmessage()` on failure and returned without restoring errno. Samba rollback callbacks and stop callers could therefore receive a clobbered errno even though the underlying service-stop helper had preserved it.
+- Updated `stop_nmbd()` to capture the normalized stop errno before logging and restore it afterward; added a GNU89 regression case for the shared stop-error/diagnostic-restore contract and a Samba workflow source-order assertion. No stop status or daemon policy semantics changed.
+- The exact unit and Samba workflow for the resulting commit remain to be checked. Current main has no local full checkout; compile the focused Samba daemon policy test using GNU89 + `-Wall -Wextra -Werror` + ASan/UBSan where possible, then inspect exact-SHA Actions.
+
+---
+
 ## 2026-12-27 — Align DNSMasq checker with explicit ARP snapshot branch
 
 - Exact-main DNSMasq run #52126662254 on `88c937063fab77f9498e9b361ce1bb1f9fdc0284` passed the corrected GNU89 restart-policy regression and preceding lifecycle tests, then failed only in the final embedded source checker (Python line 312).

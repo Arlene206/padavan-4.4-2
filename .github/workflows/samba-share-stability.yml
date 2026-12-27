@@ -921,6 +921,16 @@ jobs:
           assert "samba_stor_rollback_stop,samba_stor_rollback_scan,samba_stor_rollback_wait,&rollback,1U,3U," in compact_rollback
           assert "samba_failed_start_may_leave_daemon(presence)" in rollback
           assert "errno = start_errno > 0 ? start_errno : EIO;" in rollback
+          nmbd_stop = function_body(samba_ex, "stop_nmbd(void)")
+          assert "int status, stop_errno;" in nmbd_stop
+          assert "status = kill_services(svcs, 3, 1);" in nmbd_stop
+          assert "stop_errno = rc_service_stop_failure_errno(status, errno);" in nmbd_stop
+          stop_call = nmbd_stop.index("status = kill_services(svcs, 3, 1);")
+          stop_capture = nmbd_stop.index("stop_errno = rc_service_stop_failure_errno(status, errno);")
+          stop_diagnostic = nmbd_stop.index("logmessage(")
+          stop_restore = nmbd_stop.index("rc_service_lifecycle_restore_errno(stop_errno);")
+          stop_return = nmbd_stop.index("return status;")
+          assert stop_call < stop_capture < stop_diagnostic < stop_restore < stop_return
           nmbd_rollback = function_body(samba_ex, "static void\nsamba_rollback_failed_nmbd_start")
           nmbd_stop = function_body(samba_ex, "samba_nmbd_rollback_stop(void *context)")
           nmbd_scan = function_body(samba_ex, "samba_nmbd_rollback_scan(void *context, int *scan_error)")
