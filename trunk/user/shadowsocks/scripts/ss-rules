@@ -652,7 +652,7 @@ gen_include() {
 	fi
 
 	if {
-	cat <<'EOF_SS_RESTORE'
+		cat <<'EOF_SS_RESTORE'
 (
 	umask 077
 	ss_restore_stage_dir="/tmp/.shadowsocks-iptables-restore.$$"
@@ -692,7 +692,7 @@ gen_include() {
 ) || exit $?
 iptables-restore -n <<-EOT
 EOF_SS_RESTORE
-} >> "$ss_gen_stage_dir/output"; then
+	} >> "$ss_gen_stage_dir/output"; then
 	:
 else
 	ss_gen_status=$?
