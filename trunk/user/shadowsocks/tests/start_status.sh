@@ -1315,7 +1315,7 @@ grep -Fq 'if iptables-restore -c < "$ss_restore_stage_dir/non-shadowsocks.save";
 grep -Fqx 'iptables-restore -n <<-EOT' "$INCLUDE_FWI" ||
 	fail "gen_include omitted the private rule restore command"
 grep -Fqx 'EOT' "$INCLUDE_FWI" || fail "gen_include did not terminate the restore heredoc"
-grep -Fq 'ss_nat_prerouting_insert_position++' "$INCLUDE_FWI" ||
+grep -Fq 'ss_nat_prerouting_insert_position = ss_nat_prerouting_insert_position + 1' "$INCLUDE_FWI" ||
 	fail "gen_include did not defer NAT PREROUTING positions until after non-Shadowsocks restore"
 [ "$(grep -c '^save:' "$INCLUDE_CALL_LOG")" -eq 3 ] ||
 	fail "gen_include did not capture the complete, nat and mangle snapshots exactly once"

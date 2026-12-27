@@ -650,13 +650,13 @@ gen_include() {
 		printf '*%s\n' "$ss_gen_table" > "$ss_gen_rules" || return $?
 		case "$ss_gen_table" in
 			nat)
-				sed -e "s/^-A \(OUTPUT\)/-I \1 \$((ss_nat_output_insert_position++))/" \
-					-e "s/^-A \(PREROUTING\)/-I \1 \$((ss_nat_prerouting_insert_position++))/" \
+				sed -e "s/^-A \(OUTPUT\)/-I \1 \$((ss_nat_output_insert_position = ss_nat_output_insert_position + 1))/" \
+					-e "s/^-A \(PREROUTING\)/-I \1 \$((ss_nat_prerouting_insert_position = ss_nat_prerouting_insert_position + 1))/" \
 					"$ss_gen_matches" >> "$ss_gen_rules" || return $?
 				;;
 			mangle)
-				sed -e "s/^-A \(OUTPUT\)/-I \1 \$((ss_mangle_output_insert_position++))/" \
-					-e "s/^-A \(PREROUTING\)/-I \1 \$((ss_mangle_prerouting_insert_position++))/" \
+				sed -e "s/^-A \(OUTPUT\)/-I \1 \$((ss_mangle_output_insert_position = ss_mangle_output_insert_position + 1))/" \
+					-e "s/^-A \(PREROUTING\)/-I \1 \$((ss_mangle_prerouting_insert_position = ss_mangle_prerouting_insert_position + 1))/" \
 					"$ss_gen_matches" >> "$ss_gen_rules" || return $?
 				;;
 		esac
@@ -714,10 +714,10 @@ gen_include() {
 	exit "$ss_restore_status"
 ) || exit $?
 # Insert the saved Shadowsocks hooks after restored non-Shadowsocks rules.
-ss_nat_output_insert_position=1
-ss_nat_prerouting_insert_position=1
-ss_mangle_output_insert_position=1
-ss_mangle_prerouting_insert_position=1
+ss_nat_output_insert_position=0
+ss_nat_prerouting_insert_position=0
+ss_mangle_output_insert_position=0
+ss_mangle_prerouting_insert_position=0
 if ss_nat_prerouting_listing=$(iptables -t nat -L PREROUTING -n --line-number); then
 	:
 else
@@ -730,7 +730,7 @@ while IFS=' ' read -r ss_nat_rule_number ss_nat_rule_rest; do
 			case "$ss_nat_rule_number" in
 				''|*[!0-9]*) exit 1 ;;
 			esac
-			ss_nat_prerouting_insert_position=$((ss_nat_rule_number + 1))
+			ss_nat_prerouting_insert_position=$ss_nat_rule_number
 			break
 			;;
 	esac
