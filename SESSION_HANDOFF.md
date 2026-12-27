@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: parent main SHA `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; checker coverage now locks in per-callback errno capture and first-error restoration across the two listener revocation groups.
+- Active source/test baseline at this checkpoint: parent main SHA `dd3f14a922625de3e12225220c1fb02d4e667a4d`; this follow-up corrects the Process checker’s multiline IAPP status-normalizer match and enables an exact-head rerun of the full Process suite.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,19 +51,22 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact parent SHA `08b39b616c5e6e662b119026acf3b8e3a1e0dc13` contains the first-errno preservation fix in the firewall policy helper, the two-group runtime wrapper, and new C regression cases. The push triggered Firewall Startup Stability run `52030405929` and Process lifecycle run `52030405745`; both were QUEUED when last polled.
-2. The Firewall workflow already compiles `firewall_startup_policy.c` with ASan/UBSan and runs `scripts/check_firewall_remote_service_revocation.py`. This follow-up extends that checker to assert the runtime wrapper captures each revocation group errno before the next group, restores the first failing group errno after logging, and that the policy helper resets/captures each callback and preserves the incoming errno on full success.
-3. The separate Process workflow path filters and compile/run step for `firewall_startup_policy.c` were also added in the parent commit; exact Process run must validate its new test step together with the remaining Process suite.
-4. The latest a02 Process run `52029739265` failed step 128 on a stale compacted 802.1x failure-log token; corrected in `1117cbd`. The `08b39b6` exact-head workflow was queued, but this checker follow-up may supersede it; validate the new tip instead.
-5. Local C/Python tests NOT RUN. The exact-head Firewall Startup and Process Actions are the authoritative tests. Current-source L3 XY-C1 NOT VERIFIED; L4 hardware NOT VERIFIED.
+1. Exact main SHA `dd3f14a922625de3e12225220c1fb02d4e667a4d` contains the runtime listener first-errno preservation fix and the Firewall-specific source-contract checker. Exact-head Firewall Startup Stability run `52030565631` on this SHA completed PASS.
+2. The Process lifecycle regression on parent `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`, run `52030405745`, reached step 129 after steps 1–128 PASS. Step 129 failed in `scripts/check_process_lifecycle_integration.py` because the checker compared a multiline `wireless_restart_system_status()` source call against a token with the newline/tabs removed. Raw checks for the system call, errno capture and log message passed; the ordering assertion failed only at `status_normalize in block`.
+3. Production `net_wifi.c` intentionally formats the normalizer over two lines:
+   `iappd_restart_status = wireless_restart_system_status(`
+   then `iappd_restart_status, iappd_restart_errno);`.
+   Updated the checker to build a whitespace-free view for the full ordering chain (clear errno → system() → errno capture → status normalization → diagnostic → sticky isolation status → return). Raw source assertions for call spelling, logs and error arguments remain intact.
+4. This checker file is already included in the Process workflow's push and pull_request path filters. The correction therefore triggers a new Process run on the new exact SHA. Parent run step 130–153 (including RC flash, LAN, USB printer, LAN auth, DNSMasq, WLAN NVRAM, procps, xl2tpd, xupnpd and wireless restart regressions) was skipped after step 129 and must execute on the new run.
+5. Exact `dd3f14a` Firewall Startup Stability `52030565631` PASS. No product source changes in this slice. Local test execution NOT RUN; exact-head Process CI is required.
+6. Current-source XY-C1 L3 remains NOT VERIFIED; historical source-equivalent evidence on `2d27400` is not current. L4 router hardware NOT VERIFIED.
 
 ## Verification boundary
 
-- Exact `08b39b6` Firewall Startup Stability `52030405929` and Process Lifecycle Regression `52030405745` were QUEUED at last poll; this checker follow-up triggers fresh exact-head runs.
-- The C policy test covers first failing `-1/EACCES` surviving a later `-1/ENOENT` and a success callback which mutates errno; success restores incoming errno.
-- New Python source-contract assertions verify per-group capture/restore in `services_refresh_protected_listeners_runtime_policy()` and first-errno behavior in the header helper.
-- Previous a02 Process failed at stale 802.1x diagnostic check; fixed in `1117cbd`; exact new Process rerun pending.
-- Local tests NOT RUN. L3 XY-C1 current source NOT VERIFIED; L4 NOT VERIFIED.
+- Exact `dd3f14a` Firewall Startup Stability run `52030565631` PASS.
+- Parent `08b39b6` Process run `52030405745`: steps 1–128 PASS; step 129 FAILED on the checker’s multiline IAPP normalizer match; steps 130–153 SKIPPED.
+- This commit updates the Process checker only (plus handoff/log). Production C and C regression tree are unchanged. Local tests NOT RUN.
+- Exact-head Process rerun required. XY-C1 current-source L3 NOT VERIFIED; L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -73,11 +76,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect Actions attached to that exact SHA:
-- Firewall Startup Stability: require the new Python source checker to pass and the ASan/UBSan `firewall_startup_policy.c` test to pass.
-- Process Lifecycle Regression: require the new policy regression step to pass and inspect step 128 onward for any remaining Process checker/runtime failures.
-- Check that both Actions are attached to current main SHA, not to superseded `08b39b6`.
-- After those pass, continue a new caller-backed P1 lifecycle defect. L3 XY-C1 and L4 hardware remain separate validation gates.
+Fetch live `main`, then inspect the push Actions attached to that exact SHA:
+- Process Lifecycle Regression: require step 129 to pass with whitespace-normalized source-order matching, then inspect all steps 130–153 that were skipped on `08b39b6`.
+- Confirm the existing firewall errno policy regression still passes in the Process run (and keep the exact `dd3f14a` Firewall Startup PASS as separate evidence).
+- Fix the first subsequent real failure without weakening fail-closed/source-contract assertions.
+- Once the full Process regression is green, select the next caller-backed P1 defect from `REFACTOR_ROADMAP.md`. XY-C1 L3/L4 remain separate verification gates.
 
 ## Standing rules
 

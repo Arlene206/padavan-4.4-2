@@ -3025,14 +3025,23 @@ for band, block in (("5GHz", restart_wifi_wl), ("2.4GHz", restart_wifi_rt)):
     assert "isolation_status = wireless_radio_restart_status(" in block
     assert "iappd_restart_status);" in block
     assert block.count('system("/usr/bin/iappd.sh restart")') == 1
-    system_at = block.index(system_call)
-    clear_at = block.rfind("errno = 0;", 0, system_at)
-    capture_at = block.index(errno_capture, system_at)
-    normalize_at = block.index(status_normalize, capture_at)
-    failure_at = block.index("if (iappd_restart_status != 0)", normalize_at)
-    merge_at = block.index("isolation_status = wireless_radio_restart_status(", failure_at)
-    return_status = block.index(
-        "return wireless_radio_restart_status(restart_status, isolation_status);",
+    # The status normalizer call is split across source lines. Check the
+    # ordering against a whitespace-free view, while retaining the raw-source
+    # assertions above for the diagnostic and call-site spelling.
+    block_compact = "".join(block.split())
+    system_call_compact = "".join(system_call.split())
+    errno_capture_compact = "".join(errno_capture.split())
+    status_normalize_compact = "".join(status_normalize.split())
+    system_at = block_compact.index(system_call_compact)
+    clear_at = block_compact.rfind("errno=0;", 0, system_at)
+    capture_at = block_compact.index(errno_capture_compact, system_at)
+    normalize_at = block_compact.index(status_normalize_compact, capture_at)
+    failure_at = block_compact.index("if(iappd_restart_status!=0)", normalize_at)
+    merge_at = block_compact.index(
+        "isolation_status=wireless_radio_restart_status(", failure_at
+    )
+    return_status = block_compact.index(
+        "returnwireless_radio_restart_status(restart_status,isolation_status);",
         merge_at,
     )
     assert clear_at < system_at < capture_at < normalize_at < failure_at < merge_at < return_status

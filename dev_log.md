@@ -1,3 +1,11 @@
+## 2026-12-26 — Fix multiline IAPP restart status checker
+
+- Exact Process run `52030405745` on parent `08b39b6` passed steps 1–128, then failed step 129 in the IAPP restart source-contract check. The checker compared a raw source block against a normalizer token with all whitespace removed; the production call is intentionally split across two lines.
+- Updated the order check to compact the entire block and each token before computing offsets. The enforced order remains errno clear → system call → errno capture → status normalization → failure log → sticky status merge → return. Raw source spelling and diagnostic assertions remain.
+- Exact `dd3f14a` Firewall Startup Stability run `52030565631` PASS. Parent Process steps 130–153 were skipped after the step-129 failure; exact-head Process rerun is required. Local tests NOT RUN.
+
+---
+
 ## 2026-12-26 — Lock in runtime firewall revocation errno contract
 
 - Extended `check_firewall_remote_service_revocation.py` to assert that the runtime policy wrapper captures errno from the protected-listener group before invoking the remote-VPN group, captures the second group separately, and restores errno for whichever nonzero status is returned first after logging.
