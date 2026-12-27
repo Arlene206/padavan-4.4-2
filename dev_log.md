@@ -1,3 +1,11 @@
+## 2026-12-27 — Align storage hotplug checks with restart errno preservation
+
+- Exact `USB storage hotplug` Action #52150420493 on `4e57daaaed334794e46d0f018e68c7c81da87bfe` failed in the final workflow source checker because it still required `return errno ? errno : EIO;` after the four restart wrappers had been changed to capture, restore and return `lock_errno`. The job's earlier compiled and runtime regressions all passed.
+- Updated `.github/workflows/storage-hotplug-stability.yml` to assert the required lock failure ordering: capture `lock_errno`, log, restore errno, then return `lock_errno`. This is a checker-only correction; no production source is changed in this slice.
+- Accepted current production main baseline `06a5e57052664fdc7fa452e5763b6d58ada46189`, which also preserves Samba/MiniDLNA restart and Samba absence-probe errors through diagnostics and storage lock release. Its related storage errno regression passed; USB hotplug, Process umbrella, NVRAM audit and firmware/Wireless build Actions were still in progress when checked.
+- Handoff heading repair `314dd7d646c6ce90fed08bf7b821bdb8c38875fb` passed AI documentation Action #52150765688. This correction's exact Actions must be checked on its own resulting SHA. No local build/test, MIPS/TRX or hardware validation is claimed here.
+
+---
 ## 2026-12-27 — Preserve storage-daemon lock errors across diagnostics
 
 - Confirmed a recurring public-wrapper defect: when storage-operation lock acquisition failed, several storage-daemon wrappers logged and returned without first saving/restoring `errno`. Because `logmessage()/syslog` can overwrite errno (documented in `service_start_status.h`), callers could lose the actual lock failure or receive a logger-induced code.

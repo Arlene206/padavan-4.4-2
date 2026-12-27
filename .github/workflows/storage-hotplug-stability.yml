@@ -1779,7 +1779,12 @@ jobs:
           )
           for signature, start_call in restart_wrappers:
               restart_body = function_body(storage, signature)
-              assert "return errno ? errno : EIO;" in restart_body
+              compact_restart = "".join(restart_body.split())
+              lock_errno_capture = compact_restart.index("intlock_errno=errno>0?errno:EIO;")
+              lock_failure_log = compact_restart.index("cannotacquirestorageoperationlock;refusingrestart")
+              lock_errno_restore = compact_restart.index("rc_service_lifecycle_restore_errno(lock_errno);")
+              lock_errno_return = compact_restart.index("returnlock_errno;")
+              assert lock_errno_capture < lock_failure_log < lock_errno_restore < lock_errno_return
               assert "stop_status = stop_" in restart_body
               assert "restart_status = stop_status;" in restart_body
               assert "restart_status = " + start_call.split(" = ", 1)[1] in restart_body

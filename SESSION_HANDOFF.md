@@ -5,17 +5,17 @@ Recover once, then execute. Before context exhaustion, finish the current safe s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent `main` for the current checkpoint: `4e57daaaed334794e46d0f018e68c7c81da87bfe`.
+- Parent `main` for the current storage-hotplug checker correction: `06a5e57052664fdc7fa452e5763b6d58ada46189`.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 remains closed/unmerged. No complete local checkout was used.
 
 ## Active task
 
-- The storage-daemon lock-errno fix is committed at `4e57daaaed334794e46d0f018e68c7c81da87bfe`.
-- Exact `storage-service-stop-errno` Action #52150420704 completed SUCCESS: both the GNU89 policy regression and exact-source checker passed.
-- Exact-head AI handoff documentation Action #52150420465 failed because this file lacked the mandatory `## Active task` heading. The job log identified that missing heading as the failure; this update restores the required section, and the repair still needs its own exact-SHA CI result.
-- Follow-up inspection of `try_start_stor_apps()` found that its lock-failure path returns before acknowledging `usb_hotplug_ms`; both callers only schedule the five-second retry based on the returned status and do not consume `errno`. No production errno fix is justified for that path; the pending hotplug event remains available for retry.
-- No source defect was confirmed in the reviewed storage start wrapper. Continue with a distinct, caller-backed P1 lifecycle issue after checking this documentation repair's exact-head Actions.
+- Storage-daemon lock-failure errno preservation was committed at `4e57daaaed334794e46d0f018e68c7c81da87bfe`; `storage-service-stop-errno` Action #52150420704 passed.
+- The handoff heading repair was committed at `314dd7d646c6ce90fed08bf7b821bdb8c38875fb`; exact AI handoff documentation Action #52150765688 passed.
+- Concurrent main commit `06a5e57052664fdc7fa452e5763b6d58ada46189` further preserves Samba/MiniDLNA restart and Samba process-inventory probe errno across diagnostics and storage-lock release. Its exact `storage-service-stop-errno` #52151113866 and multiple related Actions passed; `USB storage hotplug` #52151113872, Process inventory #52151113911, NVRAM audit #52151114459, XY-C1 #52151113832 and Wireless DBDC #52151114218 were still IN_PROGRESS at the last poll.
+- The 4e57 exact `USB storage hotplug` Action #52150420493 failed only at a stale inline source assertion requiring `return errno ? errno : EIO;` in four restart wrappers. Those wrappers now correctly use `lock_errno` capture → log → restore → return. All earlier compiled/runtime checks in that job passed. This commit updates the workflow assertion to enforce the new contract; no production C is changed in this slice.
+- The earlier `try_start_stor_apps()` lock-failure path was traced to both callers: neither consumes errno; both retain the unacknowledged `usb_hotplug_ms` event and schedule retry. No errno patch is warranted there. Do not repeat this audit.
 ## Current production change
 
 The current slice addresses a demonstrated errno-loss defect in public storage-daemon operations:
@@ -29,10 +29,10 @@ The current slice addresses a demonstrated errno-loss defect in public storage-d
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect every push Action for the handoff-repair commit SHA. In particular, require the AI handoff documentation contract to pass; inspect its full job log if it fails again.
-2. The prior storage-daemon stop errno Action #52150420704 already passed on `4e57daaaed334794e46d0f018e68c7c81da87bfe`; do not repeat that test/audit unless later source changes invalidate it.
-3. Continue a distinct, caller-backed P1 process/service lifecycle issue from the live roadmap. Do not reopen `try_start_stor_apps()` errno: its callers use only the status to retain the pending event and schedule retry.
-4. Make a focused source fix and regression for any demonstrated defect, then one complete Git tree/commit and non-forced compare-and-swap. Pending CI does not block independent work. No speculative edits or force push.
+1. Query every push Action for the storage-hotplug checker correction commit SHA and require the `USB storage hotplug stability regression` to pass; inspect any failed job log before changing assertions.
+2. Reconcile the remaining exact `06a5e57052664fdc7fa452e5763b6d58ada46189` Actions, especially XY-C1 Build/TRX/artifact and Wireless DBDC cross-build. Do not count the parent or a checker-only descendant as firmware validation for a different production SHA.
+3. When the exact-head CI state is reconciled, take the next distinct, caller-backed P1 task from `REFACTOR_ROADMAP.md`. Do not repeat `try_start_stor_apps()` errno or the storage lock errno audit.
+4. Continue source/test → one atomic full Git tree/commit → exact-SHA Actions. Pending CI does not block independent work; no speculative edits or force push.
 
 ## Verification boundary
 
