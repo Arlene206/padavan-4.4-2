@@ -66,8 +66,6 @@ assert "logger_lifecycle_lock_release(lock_fd)" in stop_finish
 assert "rc_service_lifecycle_restore_errno(saved_errno)" in stop_finish
 
 for public, internal in (
-    ("stop_syslogd(void)", "stop_syslogd_unlocked()"),
-    ("stop_klogd(void)", "stop_klogd_unlocked()"),
     ("start_syslogd(void)", "start_syslogd_unlocked()"),
     ("start_klogd(void)", "start_klogd_unlocked()"),
 ):

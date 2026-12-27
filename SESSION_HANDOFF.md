@@ -13,6 +13,9 @@ Recover once, then execute. An audit is a means, not the default endpoint. Each 
 
 ## Active task
 
+The logger source fix is in place; the first logger run passed both C/ASan binaries and failed only because the Python checker still routed stop wrappers through the old start/finish expectation. The pending checker-only commit separates the stop-specific finish contract from start wrappers.
+
+
 The current caller-backed finding is in `stop_crond()` and the stop phase of `restart_crond_unlocked()`: they did not clear errno before `kill_services()`, allowing stale errno or an errno-less failure to escape. The pending atomic fix normalizes before lock cleanup and inventory scanning.
 
 

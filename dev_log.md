@@ -1,3 +1,11 @@
+## 2026-12-27 — Scope logger legacy finish checker to start wrappers
+
+- Exact-SHA logger run #52134365978 on `9ed39602b2c1d699b7d28d0120e501ef519f7421` passed both GNU89/ASan policy binaries and the cross-process lock regression, then failed the Python source checker because its older generic loop still required `logger_lifecycle_lock_finish()` for syslogd/klogd stop wrappers.
+- The stop wrappers now intentionally use `logger_lifecycle_stop_lock_finish()`; the checker already has a separate stop-specific contract block. Removed only the two stop wrappers from the legacy start/finish loop; start wrappers remain covered by the original assertion.
+- This is a test-checker correction only. The logger Actions on the new exact SHA must rerun to verify the stop-specific assertions and firmware path contracts.
+
+---
+
 ## 2026-12-27 — Normalize crond stop errno before inventory and lock cleanup
 
 - Caller-backed review found both `stop_crond()` and the stop phase inside `restart_crond_unlocked()` invoked `kill_services()` without first clearing errno. A nonzero stop result with errno unset could inherit stale errno; the public lock finisher also accepted the raw status/errno pair without the shared EIO fallback.
