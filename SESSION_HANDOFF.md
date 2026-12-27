@@ -1,29 +1,37 @@
 # 2026-12-27 最新接力检查点
 
-## 工程基线
-- 当前 parent/main：650f0ab1f6cfec790fb763eb509b2df9fe17b958。
-- USB modem NCM/Sierra control helpers 与 NDIS ifconfig bring-up 均清 errno、保留 raw wait status/errno，再经 rc_service_system_command_status() 归一化；NCM/Sierra 在 f62b550e 的相关 Actions SUCCESS，NDIS 的 source assertions 正在随多行实现修正。
-- net_wifi.c::wif_control() hw_nat registration 已由 bb81cd94 归一化 raw wait status，经 wireless_radio_command_error_status() 后再交给 rollback，保留三项诊断并恢复 errno。
-- shutdown_router() 自定义 shutdown hook 和 Ralink IAPP stop helper 的 status boundary 已处理；backup/pre-plugin-overhaul-2026-11-14 冻结只读，继续 main-only。
+## Cross-session execution mandate
+本仓库跨对话持续开发。启动恢复与备份分支确认已完成一次；继续 main-only、源码/回归/原子提交/精确 SHA Actions 循环。冻结分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读。
+
+## Current repository state
+- Current `main` baseline: `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`.
+- Main contains wait-status normalization for the custom router shutdown hook, NCM/Sierra modem commands, NDIS interface bring-up, and wireless hw_nat registration; service/IAPP shutdown status helpers also normalize encoded wait results.
+- This checkpoint preserves the previous 100 oldest developer-log records in `docs/dev-log/2026/12/part-087.md`; the newest 20 old entries remain at root, plus this rotation record.
+
+## Active task
+- Wireless radio state #52089406479 on exact SHA `f8d44f016c4d65687c7f10fb2ebda4902cb121b3` failed in `scripts/check_wireless_radio_control_error.py:107`: the test compacts all whitespace from the C function body, but its expected `hw_nat_call` still includes spaces inside the C command string. Update the expected compact literal to match the source's whitespace-free form; do not change correct product logic.
+- AI handoff docs #52089406581 failed solely because root `dev_log.md` reached 120 dated entries. The 100-record batch archive is now created and indexed in this checkpoint; verify its exact-SHA rerun.
+- The f8 WAN DHCP callback #52089406464 run is SUCCESS. The Process inventory #52089406412 (89/155 at last poll), XY-C1 #52089406474, and HTTPD #52089406428 were still in progress at the last job inspection.
 
 ## Exact-SHA CI
-- bb81cd94 Wireless radio state #52088628096 FAIL：workflow 的两段 inline source guard 仍要求旧的 int hw_nat_status = doSystem(...) 和裸 doSystem()，与产品代码的 normalized hw_nat_wait_status 不符；本提交同步两段测试断言。
-- bb81cd94 USB modem identity #52088627994 FAIL 与 Process regression #52088628032 FAIL：旧 modem checker 仍寻找 raw interface_status = doSystem(...)；a9affd05 修改 checker 后 USB modem identity #52088906039 SUCCESS。
-- a9affd05 Process regression #52088905991 FAIL 于 check_process_lifecycle_integration.py:1696：checker 将 IAPP helper body 去除全部空白，也破坏了命令字符串内部的空格，导致找不到 /usr/bin/iappd.sh stop；本提交将该命令匹配改为原始 helper 文本，wait-status normalization 顺序仍以 compact body 验证。
-- a9affd05 WAN DHCP callback #52088905995 FAIL 于 checker 将跨行 normalizer 当单行字符串匹配；e6160c55 的修正又因 compact() 也去掉了命令字符串内部空格而失败。本提交不再 compact C 字符串，改用函数体中独立 tokens 检查清 errno、调用、捕获、归一化、失败门与日志顺序。
-- a9affd05 的 MiniUPnP parser/UDP/NFQUEUE/select/network&lease、HTTPD auth、802.1x、firewall、WAN route、AI handoff 及 USB modem identity #52088906039 均 SUCCESS；XY-C1 #52088906045 当时 IN_PROGRESS。
-- 本提交同时修改 wireless-radio-state workflow、Process checker 和 WAN checker，重新触发对应 exact-SHA Actions。
+- SUCCESS on `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`: MiniUPnP select #52089406463, MiniUPnP parser #52089406757, LLTD lifecycle #52089406451, ESRCH race #52089406500, WAN DHCP callback #52089406464, and MiniUPnP NFQUEUE #52089406702.
+- FAIL on `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`: Wireless radio state #52089406479 (only reported failing step is the checker mismatch described above); AI handoff #52089406581 (root log count threshold, corrected by this archive commit).
+- IN_PROGRESS at last inspection on `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`: Process inventory #52089406412, XY-C1 firmware #52089406474, HTTPD authentication #52089406428, plus MiniUPnP network/lease #52089406448, SSDP M-SEARCH #52089406447, 802.1x #52089406429, and UDP framing #52089406520. Workflow size guard #52089406454 was QUEUED.
+- Exact SHA matters: do not copy PASS across commits.
 
-## 下一项第一任务
-1. 检查本提交 exact-head Wireless radio state、Process regression 与 WAN DHCP callback，确保三个 source-contract guards 通过。
-2. 核对 a9affd05 XY-C1 #52088906045 的最终结果。
-3. 若新 CI 仍 FAIL，先读取精确 traceback 并修复下一处陈旧 checker；不要改动正确的产品 wait-status normalizer。
-4. 继续审计 RC 36 个 C 源文件以外的命令状态传播边界，保留可选 best-effort 命令语义。
+## Verification boundary
+- No local full checkout or target toolchain was available. Do not claim local Python/C/GNU89, ASan/UBSan, MIPS builds, TRX validation, or physical router tests unless a corresponding exact test completed.
+- Wireless `wireless_radio_command_error_status()` existing C regression covers `system() == -1` errno preservation and child wait-status normalization. Product source already captures errno, normalizes the hw_nat result and passes that result to rollback.
+- Firmware L3 is verified only when build, TRX verification and artifact upload all pass on the same exact source SHA. Physical hardware L4 remains unverified.
 
-## 验证边界
-- 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS build 或实机测试通过。
-- Wireless command normalizer 有现行 C regression，覆盖 system() -1 errno、wait status 256 与失败 child；NDIS helper 经 errno-style common normalizer。
-- L3 仅同一产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全 SUCCESS 才记为通过；L4 实机验证未完成。
+## Exact first action for the next GPT
+1. Correct the whitespace-compacted `hw_nat_call` expected literal in `scripts/check_wireless_radio_control_error.py`, commit it atomically with the source regression log/handoff checkpoint, and inspect the new Wireless radio state run.
+2. Confirm the archive-only commit causes AI handoff docs check to pass and that `docs/dev-log/INDEX.md` validates the new archive SHA/count/bytes.
+3. Recheck the f8 Process, XY-C1, HTTPD and remaining pending Actions; resolve only failures on their exact SHA and continue independent source work when jobs remain pending.
+
+## Mandatory handoff checkpoint
+The checkpoint is mandatory; a document edit is conditional. At session end inspect live main, relevant exact-head Actions, active task, and verification boundary. Record material changes and the first actionable next task. Do not create no-op commits; preserve history.
+
 ---
 
 # 2026-12-26 接力检查点（最新）

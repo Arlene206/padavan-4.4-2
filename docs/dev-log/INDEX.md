@@ -1,3 +1,10 @@
+## 2026-12-27 rolling-window rotation — part-087
+
+- [part-087.md](2026/12/part-087.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-26 — Align SmartDNS startup rollback call-count checker** through **2026-12-27 — 修复 OpenVPN checker 函数体提取顺序**; 96243 UTF-8 bytes; Git blob `a3f2512096415013409d328d7dd9fb2c64332349`.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `54ffb927146b84d59f45b27d76ce9cb95f2a3530`). The oldest 100 complete records are preserved without rewriting; the newest 20 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-087.md` | 100 | 2026-12-26 — Align SmartDNS startup rollback call-count checker → 2026-12-27 — 修复 OpenVPN checker 函数体提取顺序 | 96243 | `a3f2512096415013409d328d7dd9fb2c64332349` |
+
 ## 2026-12-27 rolling-window rotation — part-086
 
 - [part-086.md](2026/12/part-086.md) — 101 complete records preserved verbatim in chronological order, from **2026-12-26 — Align GPIO button lifecycle checker with errno-aware service aggregation** through **2026-12-26 — Propagate SmartDNS DNSMasq digest errors**; 92278 UTF-8 bytes; Git blob `7d7c9a44688c8c5d602955260a23912b42d06879`.
