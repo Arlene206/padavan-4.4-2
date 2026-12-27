@@ -1,3 +1,11 @@
+## 2026-12-27 — Compact stale handoff history below the enforced byte limit
+
+- Exact-SHA AI handoff documentation run #52132193509 on `ee4ac936ec9e709c72531a32f15737da674580d6` failed because `SESSION_HANDOFF.md` had grown to 67,273 UTF-8 bytes, over the enforced 65,536-byte limit.
+- Replaced repeated superseded checkpoints with one concise live handoff containing the mandatory cross-session contract, current main/backup identities, recent commit and exact-SHA Actions state, verification limits, and the next concrete action. Historical detail remains in `dev_log.md` and archived log parts.
+- The compact handoff is approximately 6226 UTF-8 bytes; the new exact-SHA documentation workflow must confirm the size and contract.
+
+---
+
 ## 2026-12-27 — Exercise Samba restart errno across both cleanup boundaries
 
 - The Samba workflow checker syntax correction was committed at `8e1b3459694c350f8fdad39366e3406568d4b939`; that commit changed the workflow file itself but did not produce a Samba run in the observed push event set.
