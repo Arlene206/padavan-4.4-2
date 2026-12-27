@@ -1188,7 +1188,7 @@ loger() {
 EOF_FW_HEADER
 	sed -n '/^fw_rule() {/,/^}/p' "$HERE/../scripts/ss-rules"
 	cat <<'EOF_FW_FOOTER'
-if fw_rule; then actual=0; else actual=$?; fi
+if fw_rule >/dev/null; then actual=0; else actual=$?; fi
 printf '%s\n' "$actual"
 EOF_FW_FOOTER
 } > "$FW_RULE_FIXTURE"
