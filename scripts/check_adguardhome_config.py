@@ -547,8 +547,6 @@ require("#if defined(APP_ADGUARDHOME)" in protected_stop_group and
         "AdGuardHome stop must run in the fatal pre-service firewall gate before any wildcard service startup")
 
 require('return eval("/usr/bin/adguardhome.sh","restart");' in services and
-
-require('return eval("/usr/bin/adguardhome.sh","restart");' in services and
         'int start_adguardhome(void);' in rc_header and
         'int restart_adguardhome(void);' in rc_header,
         "RC restart wrapper must return the atomic launcher restart status")

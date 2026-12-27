@@ -1,8 +1,17 @@
+## 2026-12-27 — Repair AdGuardHome source-checker syntax after central containment update
+
+- Exact parent `01411f155278d3767023cb68e7ed6947c45026ac` AdGuardHome config security run #52155736055 failed before running the Python source contract: an orphan duplicate `require(... and` line caused `SyntaxError: '(' was never closed` at line 549.
+- Removed only the incomplete duplicate line, leaving the complete RC restart-contract assertion intact. No product source changed.
+- On the same exact parent, Shadowsocks lifecycle #52155736130 and HTTPD Authentication/Security #52155736138 passed. AdGuardHome's preceding shell lifecycle, redirect, argv, PID and startup regressions passed before its Python checker syntax error.
+- The new commit's exact-head Actions must be checked; no local test, C compile, firmware/TRX or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Rebuild the handoff document and restore section integrity
 
 - The previous `cac04cd104df081a4c4c1b077651e6b8922c0d86` checker correction used stale section offsets while rewriting `SESSION_HANDOFF.md`, and the resulting blob had overlapping/truncated headings. This is a documentation-only defect; it does not affect the checker source change in that commit.
 - Rebuilt `SESSION_HANDOFF.md` as a complete document with the required mandatory checkpoint wording, valid section order, current source/CI facts, and the next exact-SHA task. The checker correction remains pending its own CI.
-- At the time of this repair, `AI handoff documentation contract` #52153706279 was ${ai.status.toUpperCase()} and `XY-C1 Firmware Validation` #52153706224 was ${xy.status.toUpperCase()}; fetch exact current run statuses on the resulting commit.
+- The earlier entry retained unexpanded template placeholders for two Action statuses. Those placeholders are not CI evidence; use exact-head runs for current verification.
 - No local compile/test or firmware validation is claimed.
 
 ---

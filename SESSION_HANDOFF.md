@@ -9,39 +9,37 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent for this handoff repair: `cac04cd104df081a4c4c1b077651e6b8922c0d86`.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- PR #1 remains closed/unmerged. Work was performed with GitHub Git object APIs; no local checkout was used.
+- Parent for the current syntax-only checker repair: `01411f155278d3767023cb68e7ed6947c45026ac`.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- PR #1 remains closed/unmerged.
+- Work uses GitHub Git object APIs; no complete local checkout is available.
 
-## Active task
+## Active task and recent exact-SHA evidence
 
-- `450d0ddb03ef70aff64cc301bda33d2a581b3f8f` preserves the captured startup errno in PID 1's required `detect_link` and `detect_internet` boot-monitor result aggregation.
-- `a4d5f93c7bcf16676c891d14310fe316e240cf77` preserves the captured errno from PID 1's optional `/etc/storage/started_script.sh` and `/usr/bin/autostart.sh` launchers; both call sites now capture errno immediately and use `rc_service_start_status_with_errno()`.
-- For exact `a4d5f93c...`, Process inventory run #52152889223 PASS, detect_link lifecycle #52152886989 PASS, detect_internet lifecycle #52152887374 PASS, and USB storage hotplug #52152887187 PASS.
-- Exact a4d5 XY-C1 run #52152887009 FAILED in `scripts/check_rc_boot_module_loads.py:102`: an obsolete checker assertion expected detect_link to use `rc_first_service_start_status()`. All preceding policy C tests passed; the failing step was the source-contract checker, so this run does not establish a target firmware Build/TRX result.
-- Exact a4d5 mdev run #52152887434 also failed only at stale optional-script expectations in `check_dev_init_boot.py`. Main descendants `fe6e56de5d4b01a6a04dfb4e8a51fced95fb231e` and `d4e664a6650c81285b0a8a72f9d274718bf639ac` removed these obsolete assertions.
-- Current checker correction `cac04cd104df081a4c4c1b077651e6b8922c0d86` updates `check_rc_boot_module_loads.py` to require the errno captures and errno-aware merges for both boot monitors, while retaining the simple status aggregation contract for dnsmasq and WINS.
-- The handoff contract was repaired after exact AI documentation Action #52152385672 failed for missing mandatory checkpoint language; exact AI documentation Action #52153350576 on descendant `52976175435f1d599117e0f4c2310db4f794e528` PASS. The current checker-correction SHA must still pass its own Actions.
-- No local compiler/test, MIPS firmware build, TRX validation, artifact upload or physical router test was performed in this connector-only session.
+- `450d0ddb03ef70aff64cc301bda33d2a581b3f8f` preserves captured errno from PID 1's required `detect_link` and `detect_internet` boot-monitor launches.
+- `a4d5f93c7bcf16676c891d14310fe316e240cf77` preserves captured errno from PID 1's optional `/etc/storage/started_script.sh` and `/usr/bin/autostart.sh` launches.
+- `cac04cd104df081a4c4c1b077651e6b8922c0d86` updates the XY-C1 boot-module checker for errno-aware monitor aggregation.
+- `5ece246666b2be4ba835c4786771fa034b5c04da` and `01411f155278d3767023cb68e7ed6947c45026ac` align AliyunDrive, AdGuardHome and Shadowsocks checker contracts with the existing centralized firewall listener containment design: stop functions are registered in `services_protected_listener_boot_stop_functions[]`; `services_prepare_boot_listener_policy()` performs central checked cleanup; and `init_router()` returns fatal before `start_services_once()` when containment cannot be confirmed. Per-service boot branches remain firewall-gated and use errno-aware startup aggregation. Do not reintroduce duplicate stop calls inside individual startup branches.
+- Exact `01411f155278d3767023cb68e7ed6947c45026ac` Actions: Shadowsocks proxy process lifecycle #52155736130 PASS; HTTPD Authentication/Security #52155736138 PASS; AdGuardHome config security #52155736055 FAIL only because `scripts/check_adguardhome_config.py` has a duplicated incomplete `require(... and` line, producing Python `SyntaxError: '(' was never closed` at line 549. The preceding AdGuardHome lifecycle, redirect, argv, PID and startup shell regressions all passed. This commit removes only that orphan line.
+- No product C is changed by the syntax repair. Parent Action results do not transfer to the resulting commit; check every new exact-head run.
 
 ## Verification boundary
 
-- Do not describe pending or cancelled Actions as PASS.
-- Require exact-head Process lifecycle regression and XY-C1 Firmware Validation to pass before claiming the corresponding host/test or target build verification.
+- Treat only Actions whose `head_sha` equals the commit under test as evidence for that commit.
+- Do not describe pending, queued, cancelled or superseded Actions as PASS.
+- No local Python compile, C compile, MIPS firmware build, TRX verification, artifact upload or physical router validation is claimed here.
 - Physical router L4 remains NOT VERIFIED.
-- Do not repeat the completed `try_start_stor_apps()` hotplug retry audit or the storage-daemon lock errno audit; both were previously checked and recorded.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect all push Actions for the new handoff-repair commit. Require `AI handoff documentation contract` to pass; inspect its exact job log if it fails.
-2. Reconcile the exact `cac04cd104df081a4c4c1b077651e6b8922c0d86` Actions, especially XY-C1 #52153706224 and AI handoff #52153706279; fetch all current run IDs because later main pushes can cancel older runs. Pending is not PASS.
-3. Confirm `check_rc_boot_module_loads.py` checks the errno-aware monitor aggregation and that `check_dev_init_boot.py` no longer contains legacy expectations for the optional script callers.
-4. Once those checks pass, continue a separate, caller-backed P1 PID 1/service-start result path from `REFACTOR_ROADMAP.md`; do not repeat the monitor or optional-script audits already fixed above.
-5. Continue source/test → one complete Git tree/commit → exact-SHA Actions. Use non-forced expected-SHA updates only; no branches, PRs or force push.
+1. Fetch live `main` and all push Actions for the syntax-repair commit. Require the exact-head AdGuardHome config security, Shadowsocks, Firewall Startup Stability, AliyunDrive WebDAV and AI handoff documentation checks to pass; inspect any failed job log.
+2. If AdGuardHome still fails, inspect its precise log and fix only the demonstrated checker issue; do not change product C to satisfy a stale source assertion.
+3. Continue the P1 PID 1/service-start audit at `start_services_once()`'s `rc_first_service_start_status(start_status, start_watchdog_cpu())` call. First locate the actual `start_watchdog_cpu()` definition and establish its return/errno contract; prior searches in likely `trunk/user/rc/src/*.c` files did not locate it. Do not change the aggregator without proof of lost errno.
+4. Continue source/test → one complete Git tree/commit → exact-SHA Actions. Use non-forced expected-SHA updates only; no branches, PRs or force push.
 
 ## Prior completed verification
 
 - `4e57daaaed334794e46d0f018e68c7c81da87bfe`: storage-daemon lock errno regression PASS.
 - `314dd7d646c6ce90fed08bf7b821bdb8c38875fb`: earlier AI handoff documentation contract PASS.
-- `5ac71981e4ac616052ff455f113ebf9aafb078a`: XY-C1 Build, TRX verification and artifact upload PASS (prior source state only; not evidence for current head).
+- `5ac71981e4ac616052ff455f113ebf9aafb078a`: XY-C1 Build, TRX verification and artifact upload PASS on an older source baseline only; not current verification.
 - Immutable backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
