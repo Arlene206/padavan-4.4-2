@@ -1,3 +1,11 @@
+## 2026-12-27 — Remove duplicate service-start errno helper include
+
+- XY-C1 run #52163639584 for parent ce044d263895069659a00309439e8ced0455a6db reached the service-start helper include-scope check after all preceding native policy regressions passed, then failed because net_lan.c had two direct service_start_status.h includes. One was already present before the loopback errno fix; the second was redundant.
+- Removed only the redundant include, retaining the existing direct include used by both lifecycle helpers. XY-C1 RWFS integration and firmware build/TRX/artifact upload were skipped after the failed scope check; no firmware build result is claimed.
+- The bridge errno wrapper slice was committed on the descendant 3c2c73f3f779fcc2d97da96621585625216ecd79. Its exact-head Actions need checking after this cleanup commit; this fixes the inherited parent include-policy blocker.
+
+---
+
 ## 2026-12-27 — Normalize bridge setup legacy errno failures before aggregation
 
 - Continued the PID 1 bridge setup audit and traced mixed legacy ABIs: ifconfig() and set_interface_hwaddr() can return -1 with errno; br_add_del_if_internal() can return -1 for socket/name/membership queries; br_set_stp()/br_set_fd() return the fput_int() status, which can be -1 with errno. init_bridge() had been recording these raw negatives in rc_bridge_init_status_t, then doing further setup/logging before returning the first status.

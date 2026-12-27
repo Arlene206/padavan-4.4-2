@@ -9,11 +9,13 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before the bridge operation errno slice: `ce044d263895069659a00309439e8ced0455a6db` (`fix(rc): preserve loopback interface failure errno`).
+- Current `main` before the errno-helper include cleanup: `3c2c73f3f779fcc2d97da96621585625216ecd79` (`fix(rc): preserve bridge setup operation errno`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
+
+- Exact parent ce044d263895069659a00309439e8ced0455a6db XY-C1 run #52163639584 stopped at `scripts/check_service_start_errno_header.py`: `net_lan.c` contained two direct service_start_status.h includes (the loopback slice added a duplicate because one already existed). All preceding XY-C1 native policy regressions passed; RWFS/Optware checks and firmware build/TRX/upload were skipped. Removed the redundant second include; the existing direct include remains, so the include-scope contract is restored.
 
 - P1 bridge setup errno loss fixed in this slice: `init_bridge()` previously passed legacy `-1` results from `ifconfig()`, `set_interface_hwaddr()`, bridge membership ioctls and bridge sysfs parameter writes directly to `rc_bridge_init_record()`. Later setup/logging could overwrite the errno while the bridge result retained only `-1`. All 18 affected operation calls now clear/capture errno and normalize negative returns through `rc_bridge_init_operation_status()` before recording; the special bridge-create EEXIST probe retains its idempotency policy and normalizes its final failure. Added bridge-policy unit coverage and source-contract assertions.
 
@@ -54,11 +56,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head push Actions for the bridge operation errno slice. Require PID1 mdev, Process inventory/lifecycle, bridge/VLAN regression and XY-C1 full MIPS build/TRX verification/artifact upload to pass. Pending workflows do not count.
-2. Parent ce044d263895069659a00309439e8ced0455a6db is the loopback errno-normalization commit. Its 32 exact-head workflows were newly queued when inspected; do not attribute their eventual results to the descendant until the exact head SHA matches.
-3. This slice wraps all 18 known legacy negative-status operations inside init_bridge(): nine ifconfig(), two set_interface_hwaddr(), five br_add_del_if(), one br_set_stp() and one br_set_fd(). It also normalizes the special br_add_del_bridge() failure after the EEXIST probe. The next audit should inspect create_vlan_iface(), gen_ralink_config_*(), switch_config_*() and bridge wait/guest rollback helpers for additional raw -1/errno return paths, tracing each producer before changing callers.
-4. Keep main-only atomic updates: full tree, one commit, expected-SHA non-forced ref update. Backup branch stays immutable; no development branches or PRs. No local build/hardware test is claimed.
-
-## Prior completed verification
-
-- Immutable backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
+1. Fetch live main and check exact-head Actions for the bridge errno slice and include-cleanup commit. Confirm the service_start_status include-scope check now passes, then inspect bridge-policy and XY-C1 results. Require a completed MIPS cross-build, TRX verification and artifact upload before claiming firmware validation.
+2. Parent ce044d263895069659a00309439e8ced0455a6db XY-C1 run #52163639584 failed only at the direct-include policy because net_lan.c had a duplicate service_start_status.h include. All preceding native policy regressions passed; RWFS/Optware validation and firmware outputs were skipped. The duplicate was removed in the next commit. Its exact parent Process inventory #52163639496 and the majority of regression workflows passed; Wireless DBDC #52163639549 and UDP framing #52163639324 were still running, while NVRAM audit #52163639667 was cancelled.
+3. The bridge slice on 3c2c73f3f779fcc2d97da96621585625216ecd79 wraps 18 legacy -1/errno operations before first-error recording and adds policy unit/source-contract checks. It has not yet received a complete exact-head CI result.
+4. Next source audit: inspect create_vlan_iface(), gen_ralink_config_*(), switch_config_*() and bridge wait/guest rollback helpers for additional negative errno ABI paths. Trace each producer before modifying its caller. Keep complete-tree, atomic main-only commits with non-forced expected-SHA updates; backup remains immutable.
