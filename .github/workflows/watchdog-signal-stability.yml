@@ -716,7 +716,7 @@ jobs:
           assert '"watchdog"' in dispatcher and "watchdog_main" in dispatcher
           assert "int  watchdog_main(int argc, char *argv[]);" in header
           assert "int  notify_watchdog_time(void);" in header
-          assert "void notify_watchdog_wifi(int is_5ghz);" in header
+          assert "int  notify_watchdog_wifi(int is_5ghz);" in header
           assert "watchdog.o" in makefile
           assert '$(LN) rc $(ROMFSDIR)/sbin/watchdog' in package_makefile
 
