@@ -192,7 +192,7 @@ for public_name, internal_name, band, array_name in (
     assert f"return{internal_name}(radio_on,NULL);" in public_body
     status_body = "".join(function_body(
         source,
-        public_name + "_with_cleanup_status(int radio_on, int *cleanup_failure_status_out)",
+        public_name + "_with_cleanup_status(int radio_on,",
     ).split())
     assert "if(!cleanup_failure_status_out)return-EINVAL;" in status_body
     assert "*cleanup_failure_status_out=0;" in status_body
