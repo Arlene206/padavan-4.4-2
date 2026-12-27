@@ -1,3 +1,12 @@
+## 2026-12-27 — Restore MiniUPnP lock-acquisition errno after diagnostics
+
+- Caller-backed review found six public MiniUPnP wrappers captured a positive lock errno, called `logmessage()`, then returned without restoring `errno`. The loss is observable: `start_services_once()` captures errno from `start_upnp()`, `stop_services_lan_wan()` records errno from `stop_upnp()`, and firmware-update shutdown also aggregates errno from `stop_upnp()`.
+- Added `miniupnpd_lock_failure_restore_errno()` to normalize missing errors to EIO, restore errno, and return the authoritative positive status. Applied it to start, stop, WAN-interface check, firewall restart, update and restart public lifecycle APIs.
+- Extended `miniupnpd_daemon_policy_test.c` to simulate logmessage clobbering errno (EBUSY → EBADF) and the missing-errno EIO fallback; extended `check_miniupnpd_lifecycle_lock.py` to verify capture → diagnostic → restore ordering in every public lock owner.
+- Parent main SHA: `bdd54ad044e68b402b186d060975ebaa760bddcd`. Exact SHA Actions are pending; no local test/build result is claimed. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-27 — Align storage hotplug checks with restart errno preservation
 
 - Exact `USB storage hotplug` Action #52150420493 on `4e57daaaed334794e46d0f018e68c7c81da87bfe` failed in the final workflow source checker because it still required `return errno ? errno : EIO;` after the four restart wrappers had been changed to capture, restore and return `lock_errno`. The job's earlier compiled and runtime regressions all passed.

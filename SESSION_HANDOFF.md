@@ -11,21 +11,12 @@ Recover once, then execute. Before context exhaustion, finish the current safe s
 
 ## Active task
 
-- Storage-daemon lock-failure errno preservation was committed at `4e57daaaed334794e46d0f018e68c7c81da87bfe`; `storage-service-stop-errno` Action #52150420704 passed.
-- The handoff heading repair was committed at `314dd7d646c6ce90fed08bf7b821bdb8c38875fb`; exact AI handoff documentation Action #52150765688 passed.
-- Concurrent main commit `06a5e57052664fdc7fa452e5763b6d58ada46189` further preserves Samba/MiniDLNA restart and Samba process-inventory probe errno across diagnostics and storage-lock release. Its exact `storage-service-stop-errno` #52151113866 and multiple related Actions passed; `USB storage hotplug` #52151113872, Process inventory #52151113911, NVRAM audit #52151114459, XY-C1 #52151113832 and Wireless DBDC #52151114218 were still IN_PROGRESS at the last poll.
-- The 4e57 exact `USB storage hotplug` Action #52150420493 failed only at a stale inline source assertion requiring `return errno ? errno : EIO;` in four restart wrappers. Those wrappers now correctly use `lock_errno` capture → log → restore → return. All earlier compiled/runtime checks in that job passed. This commit updates the workflow assertion to enforce the new contract; no production C is changed in this slice.
-- The earlier `try_start_stor_apps()` lock-failure path was traced to both callers: neither consumes errno; both retain the unacknowledged `usb_hotplug_ms` event and schedule retry. No errno patch is warranted there. Do not repeat this audit.
-## Current production change
+Fix MiniUPnP lifecycle-wrapper errno loss on lock-acquisition failure:
 
-The current slice addresses a demonstrated errno-loss defect in public storage-daemon operations:
-
-- `logmessage()` may overwrite `errno`; `service_start_status.h` explicitly documents this and provides `rc_service_lifecycle_restore_errno()`.
-- Several storage-daemon operation wrappers did not follow that contract when `storage_operation_lock_acquire(file_lock)` failed. They logged the failure and then returned, causing callers to receive an unrelated errno; the restart wrappers returning `errno ? errno : EIO` could even return a logger-induced value.
-- Updated `services_stor.c` to capture the lock error before logging and restore it after diagnostics for FTP/Samba/NFS stop/start/reload/restart, MiniDLNA restart, Firefly restart, Transmission restart and Aria restart.
-- Extended the existing storage policy regression to exercise both a captured lock errno and the errno-less EIO fallback after a simulated clobber.
-- Extended `check_storage_service_stop_errno.py` to check the ordering for all ten public operation wrappers. Existing daemon final-state, destructive-follow-up and stop errno checks remain intact.
-- Parent source blobs: `services_stor.c` `b5b611f56280fd607b3535e181094d46e32f67a3`; `storage_service_stop_policy.c` `4c52df1940e43c4cf1a414b0d4b4b6e5c1410c47`.
+- Six public lock-owning operations in `services_ex.c` saved a positive lock errno, logged the failure, then returned without restoring `errno`: `start_upnp()`, `stop_upnp()`, `check_upnp_wanif_changed()`, `restart_firewall_with_upnp_lifecycle_lock_status()`, `update_upnp_with_start_policy()`, and `restart_upnp()`.
+- This is observable to actual callers: `start_services_once()` clears errno, calls `start_upnp()`, and captures errno for first-error aggregation; `stop_services_lan_wan()` uses `RECORD_SERVICE_STOP` around `stop_upnp()`; firmware-update stop sequencing also records errno from `stop_upnp()`. A logger-clobbered errno therefore corrupts first-failure provenance.
+- This slice adds `miniupnpd_lock_failure_restore_errno()`, which normalizes missing errors to EIO and restores errno after diagnostics. The six public wrappers use it; the policy regression simulates errno clobber; the exact-source checker verifies capture → log → restore.
+- Parent main SHA: `bdd54ad044e68b402b186d060975ebaa760bddcd`. Exact Actions for the resulting SHA must be checked.
 
 ## Exact first action for the next GPT
 
@@ -43,8 +34,12 @@ The current slice addresses a demonstrated errno-loss defect in public storage-d
 ## Prior completed verification
 
 - `5dac71981e4ac616052ff455f113ebf9aafb078a`: XY-C1 build, TRX verification, artifact upload and associated host regressions completed SUCCESS.
-- `632c1635920b4d0ad9e12b0e9eca8db4faf10ae4`: all listed push Actions completed SUCCESS; XY-C1 Build/TRX steps on that checker/docs-only SHA were skipped by path gating.
-- Immutable backup `72f4f157a084f8184b9597ca5bf334b8080e5807` has not been modified.
+- `632c1635920b4d0ad9e12b0e9eca8db4faf10ae4`: all listed push Actions completed SUCCESS; XY-C1 Build/TRX steps on that checker/docs-only ## Exact first action for the next GPT
+
+1. Fetch live `main` and inspect push Actions for the MiniUPnP errno-fix SHA. Check `MiniUPnP daemon lifecycle` first, then all other runs on that exact SHA; inspect any failed job log before changing code.
+2. Reconcile outstanding validation runs for parent `bdd54ad044e68b402b186d060975ebaa760bddcd`; do not treat PENDING as PASS and continue independent work.
+3. After the MiniUPnP fix passes, continue caller-backed HTTPD/service lifecycle errno and rollback review; avoid re-auditing DNSMasq unless fresh evidence appears.
+4. Use source/test → one atomic commit → exact-SHA push Actions, with full tree creation and non-forced expected-SHA update only.
 
 ## Mandatory handoff checkpoint
 

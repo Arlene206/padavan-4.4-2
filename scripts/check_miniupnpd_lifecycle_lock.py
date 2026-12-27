@@ -326,4 +326,34 @@ for declaration in (
 ):
     assert declaration in RC_H
 
+# A lock-acquisition error is returned as a positive status, but callers
+# also capture errno for first-error aggregation. logmessage() can clobber
+# errno, so every public lifecycle boundary must restore the saved lock error.
+lock_failure_restore = body(
+    DAEMON_POLICY, "miniupnpd_lock_failure_restore_errno(int saved_errno)"
+)
+assert "if (saved_errno <= 0)" in lock_failure_restore
+assert "saved_errno = EIO;" in lock_failure_restore
+assert "errno = saved_errno;" in lock_failure_restore
+assert "return saved_errno;" in lock_failure_restore
+
+for public_signature, diagnostic in (
+    ("start_upnp(void)", "refusing start (errno=%d)"),
+    ("stop_upnp(void)", "refusing stop (errno=%d)"),
+    ("check_upnp_wanif_changed(char *wan_ifname)", "refusing WAN check (errno=%d)"),
+    ("restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)", "refusing firewall restart (errno=%d)"),
+    ("update_upnp_with_start_policy(int allow_start)", "refusing update (errno=%d)"),
+    ("restart_upnp(void)", "refusing restart (errno=%d)"),
+):
+    public = compact(body(SERVICES, public_signature))
+    lock_branch = public[public.index("if(lock_fd<0)"):]
+    capture = lock_branch.index("lock_errno=errno>0?errno:EIO;")
+    diagnostic_at = lock_branch.index(diagnostic)
+    restore = lock_branch.index("miniupnpd_lock_failure_restore_errno(lock_errno)")
+    assert capture < diagnostic_at < restore
+    assert "returnminiupnpd_lock_failure_restore_errno(lock_errno);" in lock_branch[restore:]
+    if "firewall_rules_status_out" in public_signature:
+        output = lock_branch.index("*firewall_rules_status_out=lock_errno;")
+        assert diagnostic_at < output < restore
+
 print("MiniUPnP cross-process lifecycle lock and startup/stop ordering contract: PASS")

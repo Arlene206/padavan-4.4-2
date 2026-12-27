@@ -46,6 +46,20 @@ miniupnpd_operation_errno(int operation_status, int operation_errno)
 }
 
 /* A failed detached start must treat UNKNOWN as possibly still active. */
+/*
+ * Public lifecycle wrappers return positive errno-style statuses as well as
+ * setting errno for callers that aggregate the first operation error. Restore
+ * this value after logmessage(), which may overwrite errno.
+ */
+static int
+miniupnpd_lock_failure_restore_errno(int saved_errno)
+{
+	if (saved_errno <= 0)
+		saved_errno = EIO;
+	errno = saved_errno;
+	return saved_errno;
+}
+
 static int
 miniupnpd_failed_start_may_leave_daemon(enum process_presence state)
 {

@@ -3937,10 +3937,10 @@ start_upnp(void)
 
 	lock_fd = miniupnpd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		lock_errno = errno ? errno : EIO;
+		lock_errno = errno > 0 ? errno : EIO;
 		logmessage(LOGNAME, "cannot acquire miniupnpd lifecycle lock; refusing start (errno=%d)",
 			   lock_errno);
-		return lock_errno;
+		return miniupnpd_lock_failure_restore_errno(lock_errno);
 	}
 	status = start_upnp_locked();
 	return miniupnpd_lifecycle_lock_finish(lock_fd, status, "start");
@@ -3986,10 +3986,10 @@ stop_upnp(void)
 
 	lock_fd = miniupnpd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		lock_errno = errno ? errno : EIO;
+		lock_errno = errno > 0 ? errno : EIO;
 		logmessage(LOGNAME, "cannot acquire miniupnpd lifecycle lock; refusing stop (errno=%d)",
 			   lock_errno);
-		return lock_errno;
+		return miniupnpd_lock_failure_restore_errno(lock_errno);
 	}
 	status = stop_upnp_locked();
 	return miniupnpd_lifecycle_lock_finish(lock_fd, status, "stop");
@@ -4055,10 +4055,10 @@ check_upnp_wanif_changed(char *wan_ifname)
 
 	lock_fd = miniupnpd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		lock_errno = errno ? errno : EIO;
+		lock_errno = errno > 0 ? errno : EIO;
 		logmessage(LOGNAME, "cannot acquire miniupnpd lifecycle lock; refusing WAN check (errno=%d)",
 			   lock_errno);
-		return lock_errno;
+		return miniupnpd_lock_failure_restore_errno(lock_errno);
 	}
 	status = check_upnp_wanif_changed_locked(wan_ifname);
 	return miniupnpd_lifecycle_lock_finish(lock_fd, status, "WAN check");
@@ -4194,13 +4194,13 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 		*firewall_rules_status_out = EIO;
 	lock_fd = miniupnpd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		lock_errno = errno ? errno : EIO;
+		lock_errno = errno > 0 ? errno : EIO;
 		logmessage(LOGNAME,
 			   "cannot acquire miniupnpd lifecycle lock; refusing firewall restart (errno=%d)",
 			   lock_errno);
 		if (firewall_rules_status_out)
 			*firewall_rules_status_out = lock_errno;
-		return lock_errno;
+		return miniupnpd_lock_failure_restore_errno(lock_errno);
 	}
 
 	errno = 0;
@@ -4307,10 +4307,10 @@ update_upnp_with_start_policy(int allow_start)
 	}
 	lock_fd = miniupnpd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		lock_errno = errno ? errno : EIO;
+		lock_errno = errno > 0 ? errno : EIO;
 		logmessage(LOGNAME, "cannot acquire miniupnpd lifecycle lock; refusing update (errno=%d)",
 			   lock_errno);
-		return lock_errno;
+		return miniupnpd_lock_failure_restore_errno(lock_errno);
 	}
 	status = update_upnp_locked(allow_start);
 	return miniupnpd_lifecycle_lock_finish(
@@ -4347,10 +4347,10 @@ restart_upnp(void)
 
 	lock_fd = miniupnpd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
-		lock_errno = errno ? errno : EIO;
+		lock_errno = errno > 0 ? errno : EIO;
 		logmessage(LOGNAME, "cannot acquire miniupnpd lifecycle lock; refusing restart (errno=%d)",
 			   lock_errno);
-		return lock_errno;
+		return miniupnpd_lock_failure_restore_errno(lock_errno);
 	}
 	ret = rc_upnp_restart_run_with_preflight(
 		miniupnpd_restart_preflight_locked,

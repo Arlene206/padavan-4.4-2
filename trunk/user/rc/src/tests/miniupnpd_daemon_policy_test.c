@@ -94,6 +94,27 @@ miniupnpd_test_lifecycle_status_preserves_errno(void)
 	assert(miniupnpd_operation_errno(-2, EACCES) == EACCES);
 	assert(miniupnpd_operation_errno(-3, 0) == EIO);
 	assert(miniupnpd_operation_errno(0, EACCES) == 0);
+
+	/*
+	 * Lock acquisition failures are logged before returning. Simulate the
+	 * logger clobbering errno and verify the public wrapper restores it.
+	 */
+	{
+		int lock_errno, lock_status;
+
+		errno = EBUSY;
+		lock_errno = errno > 0 ? errno : EIO;
+		errno = EBADF;
+		lock_status = miniupnpd_lock_failure_restore_errno(lock_errno);
+		assert(lock_status == EBUSY && errno == EBUSY);
+
+		/* Missing errno is normalized to EIO and restored after diagnostics. */
+		errno = 0;
+		lock_errno = errno > 0 ? errno : EIO;
+		errno = EBADF;
+		lock_status = miniupnpd_lock_failure_restore_errno(lock_errno);
+		assert(lock_status == EIO && errno == EIO);
+	}
 }
 
 static void
