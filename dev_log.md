@@ -1,3 +1,9 @@
+## 2026-12-27 — Fix Process checker initialization order
+
+- Exact Process run `52031441041` on `707666d` passed its previous IAPP multiline matcher and then failed at checker line 3365 with `NameError: service_status_test is not defined`. The fixture file was loaded only later in the same top-level script.
+- Moved the single `service_start_status.c` fixture read immediately after root-path initialization and removed the late assignment. This preserves marker assertions while ensuring the variable exists before its first use. No production source changed; new exact-head Process CI required.
+- Exact SSH run `52031583511` on `607bc9c` PASS; exact PID1 run `52031319289` on `b71f056` PASS. Networkmap exact `1cf014c` run `52031695061` was IN_PROGRESS at last poll. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Align networkmap launch errno diagnostic checker
 
 - Parent `08b39b6` networkmap signal run `52030405531` failed at `scripts/check_networkmap_signals.py:507`: the checker expected `networkmap launch failed (status=%d)` with only `launch_status`, while live `start_networkmap_unlocked()` logs `networkmap launch failed (status=%d, errno=%d)` with both `launch_status` and `launch_errno` before the targeted rollback.

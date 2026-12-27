@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `607bc9c1d3fce1dd7713cd791b297188c0b4d4d0`; PID 1 ttyd checker fix (`b71f056`) passed exact-head Actions. SSH startup inventory matcher now reflects its errno diagnostic. This slice aligns the networkmap launch failure matcher with its full status+errno diagnostic.
+- Active source/test baseline at this checkpoint: main SHA `1cf014cc20628bb681746c21b63af644d568213d`; PID 1 run `52031319289` on `b71f056` and SSH run `52031583511` on `607bc9c` both PASS. Networkmap launch matcher is aligned to status+errno. This slice fixes a Process checker variable used before its declaration.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,23 +51,22 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Product/test baseline remains `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; `dd3f14a`, `0076f6c`, `b71f056`, `707666d` and `607bc9c` are checker/documentation-only descendants. Firewall first-errno validation on exact `dd3f14a` passed.
-2. PID 1 notification queue run `52031319289` on `b71f056` COMPLETED SUCCESS.
-3. Process lifecycle run `52031441041` on exact `707666d` was IN_PROGRESS at last poll. It must validate the final normalized IAPP status-presence assertion and execute downstream steps 130–153; prior exact `0076f6c` run failed at step 129 before these steps.
-4. SSH detached startup run `52030405735` on parent `08b39b6` failed at checker line 56 because its expected log text said `scan_error` while current production logs `errno` and passes normalized `start_errno`; fixed in `607bc9c` by aligning the literal and checking the argument. Dedicated SSH Actions on the new checker commit had not yet been returned by the run-list query.
-5. Networkmap run `52030405531` on parent `08b39b6` failed checker line 507 because it expected a status-only launch diagnostic. Current `start_networkmap_unlocked()` logs `(status=%d, errno=%d)` and passes both `launch_status` and `launch_errno` before targeted rollback; this commit aligns the checker and explicitly preserves the argument/order contract. No product C changed.
-6. Detect_internet inline checker run `52030405813` remains untriaged; traceback at `<stdin>:502` must be mapped to the actual Python source line and compared with live source.
-7. Local host tests NOT RUN. Current-source XY-C1 L3 NOT VERIFIED; physical router L4 NOT VERIFIED.
+1. Product source/test baseline remains `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; downstream commits `dd3f14a`, `0076f6c`, `b71f056`, `707666d`, `607bc9c` and `1cf014c` have only changed source checkers/handoff/log. Exact Firewall Startup Actions on `dd3f14a` PASS.
+2. PID 1 notification queue run `52031319289` on `b71f056` PASS. SSH dedicated rollback workflow `52031583511` on exact `607bc9c1d3fce1dd7713cd791b297188c0b4d4d0` PASS (including the corrected errno diagnostic matcher).
+3. Process run `52031441041` on exact `707666dcebe8e7944cf1217fd364ac6cfe5e7d5e` completed FAILED at step 129. After the IAPP multiline assertion was fixed, it reached a new `NameError: service_status_test is not defined` at checker line 3365. The script declared the variable later at line 4083; this commit moves that one file read immediately after `root` initialization so all references are initialized before first use. Exact-head Process validation required.
+4. Networkmap run `52031695061` on exact `1cf014cc20628bb681746c21b63af644d568213d` was IN_PROGRESS at last poll after the stale launch diagnostic/errno matcher fix. Must verify final exact-head result.
+5. Detect_internet run `52030405813` on ancestor `08b39b6` had `<stdin>:502` failure: current source `stop_udhcpc_lan()` uses `signal_errno != ENOENT && signal_errno != ESRCH`, while checker expected `errno != ENOENT && errno != ESRCH`. This is another stale source token; change the checker to match `signal_errno` and retain remaining order checks.
+6. Local C/Python tests NOT RUN. Current-source XY-C1 L3 NOT VERIFIED; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
 - Exact `dd3f14a` Firewall Startup Stability run `52030565631` PASS.
-- Exact `b71f056` PID 1 notification run `52031319289` PASS.
-- Process run `52031441041` on `707666d` was IN_PROGRESS at last poll; `0076f6c` ancestor failed step129 on the earlier raw presence assertion, with steps130–153 skipped.
-- SSH source-checker failure `52030405735` on `08b39b6` is attributed to stale diagnostic matcher; fix committed at `607bc9c`, exact-head dedicated Actions still to verify.
-- Networkmap source-checker failure `52030405531` on `08b39b6` is attributed to stale status-only log literal; fix committed in this slice, exact-head Actions required.
-- Detect_internet source checker `52030405813` remains untriaged.
-- This slice modifies networkmap checker + handoff/log only. Product C/tests unchanged; local tests NOT RUN.
+- Exact `b71f056` PID 1 notification queue run `52031319289` PASS.
+- Exact `607bc9c` SSH detached startup rollback run `52031583511` PASS.
+- Process `52031441041` on `707666d` FAILED at step129: prior IAPP source-contract defect resolved, but checker reached `NameError` because `service_status_test` is read after first use. This commit moves the declaration earlier; new exact-head regression required.
+- Networkmap run `52031695061` on `1cf014c` IN_PROGRESS at last poll.
+- Detect_internet parent run `52030405813` has stale variable-name assertion (`errno` vs `signal_errno`) queued for correction.
+- This slice changes Process checker plus handoff/log only; no production source or C regression changed. Local tests NOT RUN.
 - Current-source XY-C1 L3 NOT VERIFIED; L4 NOT VERIFIED.
 ## Mandatory handoff checkpoint
 
@@ -77,12 +76,12 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head Actions:
-- Networkmap signal lifecycle: confirm the checker expects `(status=%d, errno=%d)`, verifies `launch_errno`, and passes the full workflow.
-- SSH detached startup: inspect the new `607bc9c` exact-head dedicated run and require the errno matcher + C policy/lock regressions to PASS.
-- Process lifecycle `52031441041` on `707666d`: confirm the normalized IAPP status presence matcher passes, then inspect all downstream steps 130–153.
-- Continue detect_internet checker triage using the exact inline Python line-502 traceback; validate against current `stop_udhcpc_lan()` before changing any code.
-- After inherited checker failures are resolved, return to a distinct caller-backed P1 task from `REFACTOR_ROADMAP.md`. XY-C1 L3/L4 remain independent verification gates.
+Fetch live `main`, then inspect exact-head Actions:
+- Process Lifecycle Regression: check the new run clears the `service_status_test` NameError, then ensure steps 130–153 execute and pass.
+- Networkmap run `52031695061` on `1cf014c`: require the full workflow PASS after the corrected `(status, errno)` launch diagnostic matcher.
+- Detect_internet source checker: update the `stop_udhcpc_lan()` identity gate token from `errno` to `signal_errno`; validate the full order against current `net_lan.c`, then commit checker + handoff/log and inspect exact Actions.
+- SSH run `52031583511` on `607bc9c` is PASS; do not re-audit.
+- After inherited validation failures close, resume a distinct caller-backed P1 source defect from `REFACTOR_ROADMAP.md`. XY-C1 L3/L4 remain independent gates.
 ## Standing rules
 
 - Modify source, add or extend the focused regression, commit one logical slice atomically, then inspect Actions for that exact SHA. If PASS, continue. If FAIL, read the job log and correct the cause. If PENDING, continue independent work.

@@ -58,6 +58,7 @@ def c_function_body(source, signature):
 
 
 root = Path(__file__).resolve().parents[1]
+service_status_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_text()
 init_source = (root / "trunk/user/rc/src/init.c").read_text()
 # PID 1 system() helpers must capture errno before diagnostics and expose
 # launch failures as a concrete errno without changing the fail-closed boot gate.
@@ -4080,7 +4081,6 @@ for signature, daemon, stop_name, start_name, label in (
     assert "complete process inventory confirms absence; continuing restart" in restart_body
 
 service_status_header = (root / "trunk/user/rc/src/service_start_status.h").read_text()
-service_status_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_text()
 assert "rc_service_start_failure_errno" in service_status_header
 assert "test_service_start_failure_errno_is_captured_before_diagnostics" in service_status_test
 assert "test_service_lifecycle_restore_errno_survives_diagnostics" in service_status_test
