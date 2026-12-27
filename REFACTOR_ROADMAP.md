@@ -1,24 +1,22 @@
-## 2026-12-27 — LAN bridge callback status and multicast selector validation (HOST/ACTIONS PASS; FIRMWARE BUILDS PENDING)
+## 2026-12-27 — LAN bridge callback status and multicast selector validation
 
-- `rc_bridge_config_apply()` calls seven independent bridge/switch callbacks with mixed status conventions. The policy now clears/captures `errno` per callback, converts negative errno values below -1 and -1/errno failures to positive status, keeps attempting independent settings, and restores the first normalized failure after later callbacks. `-EPERM` is intentionally not used as a negative-errno test because Linux EPERM is 1 and `-EPERM` collides with the POSIX `-1` sentinel.
-- The persisted WebUI selector domain is now checked before any bridge/switch callback: `ether_igmp` is 0/1 and `ether_m2u` is 0/1/2. Invalid NVRAM values return EINVAL without altering output selectors or applying multicast settings. The integration checker verifies the C gate ordering and ties the accepted values to `Advanced_IPTV_Content.asp`.
-- Exact callback normalization: `086582d3` and `a50012d` LAN runs exposed the ambiguous `-EPERM` test expectation; `be3a71a1` corrected the regression and its LAN bridge #52186326554 PASS. Selector-validation source/test/checker is `71c7b667`; exact LAN bridge #52186625941 PASS, including GNU89/Werror, ASan/UBSan, and integrated source-contract coverage.
-- Exact `71c7b667` Process inventory #52186625816, NVRAM transaction #52186625873, AP/router #52186626042, HTTPD #52186625797, WAN route #52186625832, WAN DHCP #52186625828 and the listed LAN/network regression suites PASS. XY-C1 #52186625830 and DBDC #52186625946 remain IN_PROGRESS at the last poll; no firmware Build/TRX/artifact or hardware L3/L4 completion is claimed.
-
----
-## 2026-12-27 — APCLI and main-AP rollback completeness gates LAN bridge activation (HOST/ACTIONS PASS)
-
-- A failed APCLI start can leave a virtual client attached when interface-down cleanup fails; a failed main-AP M2U operation can leave a raised VIF attached. Both paths now propagate independent cleanup status to the required bridge-setup result so br0 remains down when rollback is unconfirmed. Optional AP startup remains degradable after successful rollback.
-- Main AP MLME state publication is fail-closed before VIF bring-up. Main-interface uncertain UP, bridge-attach and post-attach M2U errors use the tested interface-down compensation policy; public legacy APIs remain compatible.
-- Policy/C-source contracts pass in Wireless radio state #52112653858 on `755f4cd4d764986aadd1933239a8925074f351da`. Current XY-C1 #52114566284 on later production source `dddea3d` remains in progress; no current L3 or hardware L4 claim.
+- `rc_bridge_config_apply()` normalizes each callback's positive errno, negative errno below -1, or -1/errno result; it still attempts independent operations and restores the first failure. `-EPERM` is excluded from negative-errno tests because it collides with the `-1` sentinel.
+- Persisted `ether_igmp` (0/1) and `ether_m2u` (0/1/2) selectors are checked from one NVRAM snapshot before bridge/switch side effects; invalid values return EINVAL.
+- Exact regressions: callback fix `be3a71a1`, LAN bridge #52186326554 PASS; selector fix `71c7b667`, LAN bridge #52186625941 PASS (GNU89/Werror, ASan/UBSan). XY-C1 #52186625830 and DBDC #52186625946 were still running on exact `71c7b667`; firmware L3 and physical L4 are not verified.
 
 ---
 
-## 2026-12-27 — DHCPv6 IA teardown and Reply error propagation (EXACT HOST ACTIONS PASS)
+## 2026-12-27 — APCLI and main-AP rollback completeness gates LAN bridge activation
 
-- A cleanup-pending IA is not reused by a late Reply with the same IAID; EBUSY keeps the Reply retryable until the old IA teardown completes. A per-prefix cleanup marker is cleared only after the entire new lease is successfully reconciled.
-- Additional audit found two ignored `remove_ia()` results inside `update_ia()`: authparam update failure and invalidated-IA cleanup failure could otherwise leave local state pending while the Reply aggregate remained successful. Both failures now contribute to the returned first error; authparam errno stays primary and cleanup failure is separately logged.
-- GNU89/Werror + ASan/UBSan policy regressions and exact-source checker pass on #52114707610 at `3207259f3e556cbfd9d6b027d374ebf82943a2da`. Initial `dddea3d` attempt #52114566318 failed only on a whitespace-sensitive checker assertion, corrected in `3207259`. XY-C1 #52114566284 on `dddea3d` is still building; TRX/artifact pending, and hardware L4 is NOT VERIFIED.
+- APCLI/main-AP startup now reports failed interface-down or detach compensation separately. Bridge setup keeps br0 down unless rollback is confirmed; optional AP startup remains degradable after successful compensation.
+- Wireless radio state policy/source contracts passed #52112653858 on `755f4cd4`. XY-C1 #52114566284 on `dddea3d` was still in progress at last poll; no L3/L4 claim.
+
+---
+
+## 2026-12-27 — DHCPv6 IA teardown and Reply error propagation
+
+- A cleanup-pending IA rejects late Reply reuse; the cleanup marker clears only after full new-lease reconciliation. Authparam-update and invalidated-IA removal failures now propagate through the first-error result; authparam remains primary and cleanup failure is logged.
+- GNU89/Werror + ASan/UBSan and exact policy/source tests #52114707610 passed on `3207259`. The first `dddea3d` attempt failed only on whitespace-sensitive checker layout, corrected before the passing run. XY-C1 #52114566284 on `dddea3d` was still pending; no L3/L4 claim.
 
 ---
 
