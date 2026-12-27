@@ -143,6 +143,7 @@ handle_sig_fatal(int sig)
 {
 #ifdef MTD_FLASH_32M_REBOOT_BUG
 	int mtd_unlock_status, mtd_unlock_errno;
+	int mtd_unlock_wait_status;
 #endif
 	int reset_status;
 	int shutdown_wait_status;
@@ -172,13 +173,13 @@ handle_sig_fatal(int sig)
 
 #ifdef MTD_FLASH_32M_REBOOT_BUG
 	errno = 0;
-	mtd_unlock_status = system("/bin/mtd_write -r unlock mtd1");
+	mtd_unlock_wait_status = system("/bin/mtd_write -r unlock mtd1");
 	mtd_unlock_errno = errno;
-	mtd_unlock_status = rc_service_start_status_with_errno(
-		0, mtd_unlock_status, mtd_unlock_errno);
+	mtd_unlock_status = rc_service_system_command_status(
+		mtd_unlock_wait_status, mtd_unlock_errno);
 	if (mtd_unlock_status != 0)
-		printf("MTD unlock/reboot helper failed (status=%d, errno=%d); trying reboot syscall\n",
-		       mtd_unlock_status, mtd_unlock_errno);
+		printf("MTD unlock/reboot helper failed (status=%d, wait_status=%d, errno=%d); trying reboot syscall\n",
+		       mtd_unlock_status, mtd_unlock_wait_status, mtd_unlock_errno);
 	/*
 	 * The helper is expected to reboot after unlocking the flash. If it
 	 * returns for any reason, do not strand PID 1 in the fatal-signal loop.
@@ -1245,7 +1246,7 @@ init_main_loop(void)
 	int router_init_status = INIT_ROUTER_RESULT_FATAL;
 	int nvram_node_result;
 	int optional_node_status = 0;
-	int dev_init_status, dev_init_errno;
+	int dev_init_status, dev_init_errno, dev_init_wait_status;
 	int early_boot_status;
 	int early_sysctl_status;
 	int console_status;
@@ -1279,13 +1280,13 @@ init_main_loop(void)
 	early_boot_status = init_time();
 	errno = 0;
 #if BOARD_RAM_SIZE > 32
-	dev_init_status = system("dev_init.sh");
+	dev_init_wait_status = system("dev_init.sh");
 #else
-	dev_init_status = system("dev_init.sh -l");
+	dev_init_wait_status = system("dev_init.sh -l");
 #endif
 	dev_init_errno = errno;
-	dev_init_status = rc_service_start_status_with_errno(
-		0, dev_init_status, dev_init_errno);
+	dev_init_status = rc_service_system_command_status(
+		dev_init_wait_status, dev_init_errno);
 	if (dev_init_status != 0)
 		logmessage(LOGNAME,
 			   "required device/filesystem initialization failed (status=%d, errno=%d); router startup disabled",

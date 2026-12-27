@@ -2573,6 +2573,13 @@ jobs:
           assert pid1_result_normal < pid1_session_error
           assert pid1_compact.count("setsid_result = setsid();") == 1
           assert "session_status == 0" in pid1_compact
+          assert "dev_init_wait_status = system(" in pid1_compact
+          assert "dev_init_status = rc_service_system_command_status(" in pid1_compact
+          fatal_handler = c_function_body(init, "handle_sig_fatal(int sig)")
+          fatal_compact = " ".join(fatal_handler.split())
+          assert 'mtd_unlock_wait_status = system("/bin/mtd_write -r unlock mtd1")' in fatal_handler
+          assert "mtd_unlock_status = rc_service_system_command_status(" in fatal_compact
+          assert "mtd_unlock_wait_status, mtd_unlock_errno" in fatal_compact
           print("PID 1 and recovery-shell setsid failures remain errno-checked and fail closed: PASS")
           notify = Path("trunk/user/shared/src/notify_rc.c").read_text()
           notify_test = Path("trunk/user/shared/src/tests/notify_rc_status.c").read_text()
