@@ -3592,16 +3592,17 @@ for body in (manual_radio_change, manual_guest_change):
 manual_toggle = c_function_body(
     wifi_source, "manual_toggle_radio_operation(int is_5g, int requested_on,"
 )
-toggle_notify_at = manual_toggle.index("notify_status = notify_watchdog_wifi(is_5g);")
-toggle_gate_at = manual_toggle.index(
-    "notification_error = watchdog_wifi_toggle_notification_error(requested_on, notify_status);"
+manual_toggle_compact = "".join(manual_toggle.split())
+toggle_notify_at = manual_toggle_compact.index("notify_status=notify_watchdog_wifi(is_5g);")
+toggle_gate_at = manual_toggle_compact.index(
+    "notification_error=watchdog_wifi_toggle_notification_error(requested_on,notify_status);"
 )
-toggle_failure_at = manual_toggle.index("if (notification_error != 0)", toggle_gate_at)
-toggle_wl_at = manual_toggle.index("return control_radio_wl(requested_on, 1);")
-toggle_rt_at = manual_toggle.index("return control_radio_rt(requested_on, 1);")
+toggle_failure_at = manual_toggle_compact.index("if(notification_error!=0)", toggle_gate_at)
+toggle_wl_at = manual_toggle_compact.index("returncontrol_radio_wl(requested_on,1);")
+toggle_rt_at = manual_toggle_compact.index("returncontrol_radio_rt(requested_on,1);")
 assert toggle_notify_at < toggle_gate_at < toggle_failure_at < min(toggle_wl_at, toggle_rt_at)
-assert "errno = notification_error;" in manual_toggle[toggle_failure_at:min(toggle_wl_at, toggle_rt_at)]
-assert "return -notification_error;" in manual_toggle[toggle_failure_at:min(toggle_wl_at, toggle_rt_at)]
+assert "errno=notification_error;" in manual_toggle_compact[toggle_failure_at:min(toggle_wl_at, toggle_rt_at)]
+assert "return-notification_error;" in manual_toggle_compact[toggle_failure_at:min(toggle_wl_at, toggle_rt_at)]
 assert "watchdog_wifi_toggle_notification_error(" in watchdog_signal_policy
 assert "test_manual_toggle_notification_fails_closed_only_for_radio_on" in watchdog_signal_test
 assert '"trunk/user/rc/src/watchdog_signal_policy.h"' in process_workflow
