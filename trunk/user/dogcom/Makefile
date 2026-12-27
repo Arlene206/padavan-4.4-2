@@ -3,7 +3,7 @@ SRC_URL = https://github.com/hanwckf/dogcom/archive/v1.6.2-pdv.tar.gz
 
 THISDIR = $(shell pwd)
 
-all: download_test extract_test
+all: patch_test
 	$(MAKE) -j$(HOST_NCPU) -C $(SRC_NAME) CC="$(CC)"
 	
 download_test:
@@ -11,10 +11,17 @@ download_test:
 		wget -t5 --timeout=20 --no-check-certificate -O $(SRC_NAME).tar.gz $(SRC_URL); \
 	fi )
 
-extract_test:
+extract_test: download_test
 	( if [ ! -d $(SRC_NAME) ]; then \
 		tar zxf $(SRC_NAME).tar.gz; \
 	fi )
+
+patch_test: extract_test
+	@ if grep -Fq 'char *file_path = NULL;' $(SRC_NAME)/main.c; then \
+		echo "dogcom CLI argument safety patch already applied"; \
+	else \
+		patch -N -p1 -d $(SRC_NAME) < $(THISDIR)/dogcom-cli-argument-safety.patch; \
+	fi
 
 clean:
 	( if [ -f $(SRC_NAME)/Makefile ] ; then \
@@ -25,3 +32,5 @@ romfs:
 	$(ROMFSINST) -p +x $(THISDIR)/$(SRC_NAME)/dogcom /usr/bin/dogcom
 	$(ROMFSINST) -d $(THISDIR)/$(SRC_NAME)/sample-p.conf /etc_ro/dogcom/sample-p.conf
 	$(ROMFSINST) -d $(THISDIR)/$(SRC_NAME)/sample-d.conf /etc_ro/dogcom/sample-d.conf
+
+.PHONY: all download_test extract_test patch_test clean romfs

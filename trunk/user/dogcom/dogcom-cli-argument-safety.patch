@@ -1,0 +1,57 @@
+--- a/main.c
++++ b/main.c
+@@ -27,1 +27,1 @@
+-    char *file_path;
++    char *file_path = NULL;
+@@ -67,15 +67,16 @@
+             case 'c':
+-#ifndef __APPLE__
+-                if (mode != NULL) {
+-#endif
+ #ifdef linux
+                     char path_c[PATH_MAX];
+-                    realpath(optarg, path_c);
++                    if (realpath(optarg, path_c) == NULL) {
++                        perror("realpath configuration file");
++                        return 1;
++                    }
+                     file_path = strdup(path_c);
++                    if (file_path == NULL) {
++                        perror("strdup configuration file path");
++                        return 1;
++                    }
+ #else
+                     file_path = optarg;
+ #endif
+-#ifndef __APPLE__
+-                }
+-#endif
+                 break;
+@@ -85,16 +86,17 @@
+             case 'l':
+-#ifndef __APPLE__
+-                if (mode != NULL) {
+-#endif
+ #ifdef linux
+                     char path_l[PATH_MAX];
+-                    realpath(optarg, path_l);
++                    if (realpath(optarg, path_l) == NULL) {
++                        perror("realpath log file");
++                        return 1;
++                    }
+                     log_path = strdup(path_l);
++                    if (log_path == NULL) {
++                        perror("strdup log file path");
++                        return 1;
++                    }
+ #else
+                     log_path = optarg;
+ #endif
+                     logging_flag = 1;
+-#ifndef __APPLE__
+-                }
+-#endif
+                 break;
+@@ -127,1 +129,1 @@
+-    if (mode != NULL && file_path != NULL) {
++    if (mode[0] != '\0' && file_path != NULL) {

@@ -1,0 +1,54 @@
+name: dogcom CLI argument safety regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/dogcom-cli-argument-safety.yml"
+      - "trunk/user/dogcom/Makefile"
+      - "trunk/user/dogcom/dogcom-cli-argument-safety.patch"
+      - "trunk/user/dogcom/dogcom-1.6.2-pdv.tar.gz"
+
+permissions:
+  contents: read
+
+jobs:
+  dogcom-cli-arguments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build patched dogcom and reject uninitialized CLI path warnings
+        run: |
+          set -eu
+          make -C trunk/user/dogcom clean all HOST_NCPU=2 \
+            CC="cc -Dlinux -O2 -Wall -Wextra" 2>&1 | tee "$RUNNER_TEMP/dogcom-build.log"
+          if grep -E 'main\.c:[0-9]+:[0-9]+: warning:.*(uninitialized|address)' \
+              "$RUNNER_TEMP/dogcom-build.log"; then
+            echo "unsafe dogcom CLI path warning remains" >&2
+            exit 1
+          fi
+      - name: Exercise missing and invalid command-line paths
+        run: |
+          set -eu
+          dogcom="trunk/user/dogcom/dogcom-1.6.2-pdv/dogcom"
+          config="$RUNNER_TEMP/empty-dogcom.conf"
+          : > "$config"
+
+          expect_failure() {
+            expected="$1"
+            shift
+            set +e
+            "$dogcom" "$@" > "$RUNNER_TEMP/dogcom-cli.out" 2>&1
+            status=$?
+            set -e
+            test "$status" -eq 1
+            grep -Fq "$expected" "$RUNNER_TEMP/dogcom-cli.out"
+          }
+
+          expect_failure "Need more options!" -m dhcp
+          expect_failure "Need more options!" -c "$config"
+          expect_failure "realpath configuration file" -m dhcp \
+            -c "$RUNNER_TEMP/does-not-exist.conf"
+          expect_failure "realpath log file" -m dhcp -c "$config" \
+            -l "$RUNNER_TEMP/does-not-exist.log"

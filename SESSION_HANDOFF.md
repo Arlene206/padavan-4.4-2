@@ -9,18 +9,18 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before this slice: `3a1658db4d772cd55be0e68416c6ecbf0ff278ed` (`test(rc): align captured VLAN restart checks`).
+- Current `main` before this slice: `553432975c2d84a0a89a9178529ede6bfe4a0687` (`test(rc): align wireless capture source checks`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
 
-- Production preprocessor/linker defect fixed in 80f172cafca549a02b2a09433c4af0977996db8e: removed premature #undef RC_BRIDGE_CAPTURE_STATUS after init_bridge(); macro now remains active for later switch-link/storm/VLAN callers. Its regression guard is in scripts/check_bridge_init_waits.py.
-- Exact 80f production-source Actions still show firmware cross-build jobs in progress at last poll: XY-C1 #52169373788 (build step active), JCG-836PRO DBDC and JCG-Q10Pro DBDC #52169373805 (cross-build steps active). All completed host checks for 80f that were inspected passed, including RTL8367C VLAN apply #52169373809, bridge settle #52169373750 and Process inventory #52169373865. No TRX/artifact conclusion exists yet; do not call these builds PASS until post-build checks and artifact upload complete.
-- Exact 3a1658 Actions: WAN route #52170104059 PASS; AI docs #52170104213, 802.1x #52170103987, HTTPD #52170104038, workflow-size guard #52170104020 and all listed MiniUPnP checks PASS. XY-C1 workflow #52170104205 reported host-only success with Build, TRX and upload SKIPPED because this commit contains no production firmware inputs; it is not a firmware build PASS.
-- Exact 3a Process lifecycle #52170104127 failed only at inline source-verifier assertion line 642. It expected direct assignment text for wireless config publication; actual init_bridge() correctly wraps each of the four wireless config publish/restore calls with RC_BRIDGE_CAPTURE_STATUS before rc_bridge_init_record. This slice adjusts the stale checker to match those wrappers; no production C behavior is changed.
-- PVID error audit: MTK/RTL ioctl wrappers produce positive errno; switch_status_read_vlan_pvid() normalizes to negative errno and tests EIO/ENODEV; the switch status suite separately tests read-error precedence and restart-on-unknown-PVID; rc_first_service_start_status() preserves first nonzero status; rc_notify_merge_action_result() deliberately collapses any nonzero action into sticky marker failure, with positive and negative statuses tested in rc_notify_batch_policy.c. No caller-visible PVID errno loss or further production defect was identified in this path.
-- The exact 80f Process lifecycle source checker also failed earlier on stale direct bridge-up markers; this was corrected in 3a1658, but the next exact Process run then exposed the wireless-config wrapper mismatch described above. No router L4 test is available.
+- Main currently includes production fix 80f172cafca549a02b2a09433c4af0977996db8e that removed premature #undef RC_BRIDGE_CAPTURE_STATUS after init_bridge(); the macro now covers later switch link/storm/VLAN invocations.
+- Exact 80f firmware validation completed successfully for both DBDC boards on the 80f production-source SHA: JCG-836PRO #52169373805 and JCG-Q10Pro #52169373805 both passed cross-build, DBDC RC/TRX verification and artifact upload. XY-C1 #52169373788 completed Build, TRX verification and artifact upload successfully as well. These runs validate production source tree at 80f; descendants through 553 contain only workflow/docs changes from 80f, confirmed by compare 80f...3a and the intervening workflow/docs commits.
+- Exact 553432975c2d84a0a89a9178529ede6bfe4a0687 Process lifecycle regression #52170578556 PASS. Exact 3a WAN route #52170104059 PASS. Exact 3a host safety checks (802.1x, HTTPD, AI docs, workflow size, MiniUPnP) all PASS. Exact 3a XY workflow was host-only; its firmware build steps were skipped because no production input changed, so it is not separately described as a 3a firmware build.
+- PVID error path audit found no source defect: MTK/RTL ioctl wrappers return positive errno; switch_status_read_vlan_pvid normalizes to negative errno and tests EIO/ENODEV; read-error precedence and restart-on-unknown-PVID are covered; rc_first_service_start_status keeps the first nonzero; rc_notify_merge_action_result intentionally collapses nonzero into sticky marker failure and is tested.
+- Fresh production build logs for the successful 80f DBDC build exposed upstream dogcom CLI warnings: main.c compares the non-null array mode to NULL and reads file_path before initialization when -c is omitted; realpath return values are also unchecked before using their output buffers. This follow-up adds a pinned-source patch and host CLI regression before considering this defect closed.
+- The source archive is dogcom v1.6.2-pdv from hanwckf/dogcom, built by trunk/user/dogcom/Makefile. The project patch is applied after extraction and before the package build. No local firmware build or physical router L4 validation is claimed.
 
 ## Verification boundary
 
@@ -30,6 +30,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Physical router L4 remains NOT VERIFIED.
 ## Exact first action for the next GPT
 
-1. Verify the exact-head Process workflow generated by this checker repair: its embedded source contract and remaining process-lifecycle tests must complete PASS. If another source-only assertion fails, align it with the actual production capture wrappers without weakening behavior checks.
-2. Poll exact 80f XY-C1 and DBDC builds through Build, TRX/binary validation and artifact upload. Their workflow jobs are tied to SHA 80f; 3a1658 XY was host-only/skipped-build due no firmware input changes.
-3. Continue with any real build/source defects revealed by those jobs. PVID error normalization, first-error preservation and notification-marker handling were audited; no change is pending there. Preserve main-only atomic tree commits and expected-SHA non-forced updates; backup remains immutable.
+1. Check the exact-head dogcom CLI regression workflow. Require host build to have no main.c uninitialized/address warnings and all four invalid/missing CLI path cases to return the expected status without crashing.
+2. Confirm the Makefile patch step is idempotent on clean extraction and that firmware builds still compile the patched dogcom source. The 80f XY-C1 plus both DBDC boards already completed Build + TRX + artifact success on that production-source SHA.
+3. Continue with the next actionable compiler/runtime issue from exact production workflows. Keep main-only complete-tree atomic commits and non-forced expected-SHA updates; backup remains immutable.

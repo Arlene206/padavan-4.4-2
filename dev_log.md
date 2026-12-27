@@ -1,4 +1,15 @@
-## 2026-12-28 07:05 CST (UTC+8) — Align wireless publication capture source contract
+## 2026-12-28 — Guard dogcom CLI path arguments against uninitialized pointers
+
+- Base main: 553432975c2d84a0a89a9178529ede6bfe4a0687; result: THIS COMMIT.
+- The successful 80f DBDC production build emitted compiler warnings in upstream dogcom v1.6.2-pdv main.c: comparing the mode array to NULL is always true, and file_path may be used uninitialized when -c is absent. Source also used realpath() output without checking for failure before strdup(), for both config and log path arguments.
+- Added a local patch applied by trunk/user/dogcom/Makefile after archive extraction and before compilation. It initializes file_path to NULL, removes the ineffective mode-array pointer guards around -c/-l option parsing, checks realpath and strdup results, and validates mode[0] plus file_path before config_parse.
+- Added a focused host GitHub Actions workflow that builds the patched package, rejects main.c uninitialized/address warnings, and exercises missing config, missing mode, nonexistent config path and nonexistent log path.
+- Exact 553 Process lifecycle regression #52170578556 PASS. Exact 80f XY-C1 and both DBDC board workflows completed Build, TRX/binary verification and artifact upload PASS on 80f source SHA. This new dogcom patch itself has not yet been built; its exact-head workflow is the required validation.
+- Local host build and physical router L4 are not claimed.
+
+---
+
+## 2026-12-28 — Align wireless publication capture source contract
 
 - Base main: 3a1658db4d772cd55be0e68416c6ecbf0ff278ed; result: THIS COMMIT.
 - Exact 3a1658 Process workflow #52170104127 failed at inline Python line 642. Prior assertions, including PID1/LAN bridge-up wrapper and L2TP caller aggregation, passed. Failure was the four wireless config capture+record source checks: checker expected operation_status = gen_ralink_config_2g/5g(...), but init_bridge() uses RC_BRIDGE_CAPTURE_STATUS(operation_status, gen_ralink_config_2g/5g(...)) followed by rc_bridge_init_record.
@@ -10,7 +21,7 @@
 
 ---
 
-## 2026-12-28 06:40 CST (UTC+8) — Align WAN and PID1 lifecycle source markers
+## 2026-12-28 — Align WAN and PID1 lifecycle source markers
 
 - Base main: `c11c1894ae9fe6c4db71cbe07d55c02faf39a02c`; result: THIS COMMIT.
 - Exact c11 WAN run #52169751444 passed prior WAN-PVID/bridge/topology executables and failed only in the inline source verifier at line 122: it still searched for a direct `operation_status = switch_config_vlan(0)` and a raw `phy_ports_wan_power(0)` cleanup call. Runtime now captures VLAN status through `RC_BRIDGE_CAPTURE_STATUS` and uses the errno-normalized `rc_bridge_init_switch_power_status`; both assertions now match actual source, with whitespace-compacted ordering checks.
@@ -20,7 +31,7 @@
 
 ---
 
-## 2026-12-28 06:25 CST (UTC+8) — Repair WAN route workflow block indentation
+## 2026-12-28 — Repair WAN route workflow block indentation
 
 - Base main: `b2db586082516352b879aca82a8c7cff5fc4042c`; result: THIS COMMIT.
 - Exact b2db WAN workflow run #52169604714 completed as failure with zero jobs; GitHub could not schedule the embedded workflow because the newly added Python `assert rc_bridge_init_operation_status(...)` line lost the ten-space indentation required inside the YAML literal block.
@@ -30,7 +41,7 @@
 
 ---
 
-## 2026-12-28 06:18 CST (UTC+8) — Align WAN route policy contracts with captured switch callbacks
+## 2026-12-28 — Align WAN route policy contracts with captured switch callbacks
 
 - Base main: `80f172cafca549a02b2a09433c4af0977996db8e`; result: THIS COMMIT.
 - Exact 832 WAN route #52168724325 passed its checked WAN-PVID, bridge membership, topology fail-closed and IPv6-gate compiled tests, then failed in the inline source checker at Python line 82. The checker expected the old direct callback return; production captures callback errno and returns `rc_bridge_init_operation_status(status, operation_errno)`. Its WAN-restore assertion likewise expected a raw `power_wan(1)` call while the helper now returns `rc_bridge_init_switch_power_status(power_wan, 1)`.
@@ -40,7 +51,7 @@
 
 ---
 
-## 2026-12-28 06:12 CST (UTC+8) — Fix macro lifetime causing router link failures
+## 2026-12-28 — Fix macro lifetime causing router link failures
 
 - Base main: 1e3beb65b57d26a27ab7dfd43f134a2e7a346db0; result: THIS COMMIT.
 - Exact f98 XY-C1 build #52168255691 and DBDC build #52168255669 failed in the RC link step with undefined references to RC_BRIDGE_CAPTURE_STATUS from switch_config_link and switch_config_storm. Root cause: the macro was defined before init_bridge(), but #undef'd after init_bridge() while additional switch_config_* functions later in net_lan.c were still wrapped with it. Those later invocations were compiled as unresolved function references.
@@ -50,7 +61,7 @@
 
 ---
 
-## 2026-12-28 06:02 CST (UTC+8) — Align PID1 Process workflow with switch errno wrappers
+## 2026-12-28 — Align PID1 Process workflow with switch errno wrappers
 
 - Base main: `832ec35870d85c35103bc9088b5c17b2c22bd5b7`; result: THIS COMMIT.
 - Exact f98 Process inventory #52168255489 passed procfs readers and identity checks, PID1 boot-gate checks, Optware lifecycle tests, RWFS UBI attach/mount policy, RWFS/Optware readiness integration, shared-library/RC integration and flash MTD visibility. It failed only at embedded source-contract step 132, Python stdin line 396: the workflow still expected a direct operation_status = switch_config_vlan(1) in init_bridge(). That call is intentionally wrapped in RC_BRIDGE_CAPTURE_STATUS.
@@ -60,7 +71,7 @@
 
 ---
 
-## 2026-12-28 05:52 CST (UTC+8) — Make WAN restart source-order checks whitespace robust
+## 2026-12-28 — Make WAN restart source-order checks whitespace robust
 
 - Base main: `f98e78484fd5bb0ec26989fc797d1475ac7db10c`; result: THIS COMMIT.
 - Exact f98 WAN route #52168255440 passed checked WAN-PVID, bridge membership, VLAN topology fail-closed and IPv6 disable-gate executables, then failed only at `check_wan_vlan_setup.py:597`. The checker searched for the new helper call on a single line; the production call intentionally wraps arguments onto the next line. The source-order assertions now use whitespace-compacted function text, preserving the requirement that cleanup WAN re-quiesce occurs after a failed restore.
@@ -69,7 +80,7 @@
 
 ---
 
-## 2026-12-28 05:40 CST (UTC+8) — Normalize runtime VLAN WAN cleanup and switch-policy contracts
+## 2026-12-28 — Normalize runtime VLAN WAN cleanup and switch-policy contracts
 
 - Base main: `a158282880d1e6ec1bb935d1a2586bdf5f4c6134`; result: THIS COMMIT.
 - Exact a158 bridge #52167934674 passed the GNU89/ASan/UBSan bridge policy executable but failed only at checker line 101: it still expected the direct `power_all(1)` call even though production normalizes callback results through `rc_bridge_init_switch_power_status()`. Updated both power-up and cleanup callback contracts.
@@ -80,7 +91,7 @@
 
 ---
 
-## 2026-12-28 05:12 CST (UTC+8) — Finish switch errno caller source-contract alignment
+## 2026-12-28 — Finish switch errno caller source-contract alignment
 
 - Base main: `c846bfe92f38f6a5d6b069310ddd1f99627aa2b1`; result: THIS COMMIT.
 - Exact df1 LAN bridge #52167116160 failed at `check_bridge_init_waits.py:59`: the checker still expected direct `operation_status = phy_isolate_inic(0)`; updated it to require the errno-capture macro.
@@ -91,7 +102,7 @@
 
 ---
 
-## 2026-12-28 04:52 CST (UTC+8) — Align Process and WAN VLAN source contracts with captured calls
+## 2026-12-28 — Align Process and WAN VLAN source contracts with captured calls
 
 - Base main: `df1f65c04c666e874c5db76dffe676e3ac825d16`; result: THIS COMMIT.
 - Exact parent 549 Process inventory/lifecycle #52166221004 failed at embedded checker line 508 because the source selector required the literal substring `br_add_del_if(IFNAME_BR, IFNAME_LAN, 1);`. The production call is now wrapped in `RC_BRIDGE_CAPTURE_STATUS(...)`, so the close is `));`; the selector now matches the function call independently of the trailing semicolon. The following assertion still requires both matched lines to begin with the errno-capture macro.
@@ -100,7 +111,7 @@
 
 ---
 
-## 2026-12-28 04:43 CST (UTC+8) — Normalize mixed switch backend errno conventions
+## 2026-12-28 — Normalize mixed switch backend errno conventions
 
 - Base main: `549050e971202a57b9bc327584ed430d42c82bfd`; result: THIS COMMIT.
 - Exact `549050e971202a57b9bc327584ed430d42c82bfd` bridge wait run #52166221182 passed the GNU89/ASan/UBSan bridge policy executable, EINTR wait executable, LAN restart stop-stage and AP-DHCP recovery, then failed only at `check_bridge_init_waits.py:425`: its dedicated CPU VLAN2 assertion still expected a direct assignment after the caller had been wrapped. Fixed the assertion.
@@ -111,7 +122,7 @@
 
 ---
 
-## 2026-12-28 04:27 CST (UTC+8) — Normalize VLAN and wireless config errno at bridge callers
+## 2026-12-28 — Normalize VLAN and wireless config errno at bridge callers
 
 - Base main: `744ed7dbba06017b4b711cd07f21984165c16286`; result: THIS COMMIT.
 - Exact `744ed7dbba06017b4b711cd07f21984165c16286` bridge wait regression #52165515478 PASSed. Process inventory/lifecycle #52165515466 failed only in its last embedded source-contract step (line 508): it still expected raw assignments for the two bridge LAN-member `br_add_del_if()` calls, despite production already using `RC_BRIDGE_CAPTURE_STATUS`. Updated that workflow assertion to require the macro.
@@ -121,7 +132,7 @@
 
 ---
 
-## 2026-12-28 04:17 CST (UTC+8) — Repair bridge capture macro and PID1 integration checker contracts
+## 2026-12-28 — Repair bridge capture macro and PID1 integration checker contracts
 
 - Base main: `d50913c2f51f35b1a533864751f657293920afe8`; result: THIS COMMIT.
 - Exact d509 bridge workflow #52165291403 passed the GNU89 bridge policy, EINTR wait policy, LAN restart policy and AP-DHCP teardown tests, then the checker failed at line 83 because the newly added macro extractor searched for a literal backslash-n sequence rather than the actual C source newline/line-continuation boundary. Replaced escape-sensitive slicing with explicit `chr(10)` / `chr(92)` handling.
@@ -131,7 +142,7 @@
 
 ---
 
-## 2026-12-28 04:14 CST (UTC+8) — Align bridge wireless teardown checks with errno capture wrapper
+## 2026-12-28 — Align bridge wireless teardown checks with errno capture wrapper
 
 - Base main: `0457c7159ade822cb3ab57490195dc1e9b28306f`; result: THIS COMMIT.
 - Exact-main bridge run #52164936805 on `0457c7159ade822cb3ab57490195dc1e9b28306f` passed GNU89 bridge policy, shared EINTR wait, LAN restart stop-stage and AP-DHCP recovery tests, then failed at `scripts/check_bridge_init_waits.py:422`. The checker still expected direct `operation_status = ifconfig(...)` calls and a separate errno clear for the 5 GHz and 2.4 GHz temporary AP interface teardown paths.
