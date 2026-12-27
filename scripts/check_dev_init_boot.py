@@ -2477,7 +2477,8 @@ for service, launch_call, diagnostic in (
     legacy = "boot_services_status=rc_first_service_start_status(boot_services_status," + status_var + ");"
     launch_at = router_start_compact.index(launch)
     capture_at = router_start_compact.index(capture, launch_at)
-    log_at = router_start_compact.index(diagnostic, capture_at)
+    diagnostic_compact = "".join(diagnostic.split())
+    log_at = router_start_compact.index(diagnostic_compact, capture_at)
     merge_at = router_start_compact.index(merge, log_at)
     assert launch_at < capture_at < log_at < merge_at
     assert legacy not in router_start_compact
