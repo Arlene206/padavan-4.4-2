@@ -407,9 +407,9 @@ jobs:
           lock_log = restart.index("cannot acquire storage operation lock", lock_failure)
           assert restart.index("result_errno = errno > 0 ? errno : EIO;", lock_failure) < lock_log
           nmbd_unknown = restart.index("if (nmbd_presence == PROCESS_PRESENCE_UNKNOWN)")
-          assert restart.index("result_errno = scan_error;", nmbd_unknown) < restart.index('logmessage("Samba Server", "nmbd inventory UNKNOWN;', nmbd_unknown)')
+          assert restart.index("result_errno = scan_error;", nmbd_unknown) < restart.index('logmessage("Samba Server", "nmbd inventory UNKNOWN;', nmbd_unknown)
           smbd_unknown = restart.index("if (smbd_presence == PROCESS_PRESENCE_UNKNOWN)")
-          assert restart.index("result_errno = scan_error;", smbd_unknown) < restart.index('logmessage("Samba Server", "smbd inventory UNKNOWN;', smbd_unknown)')
+          assert restart.index("result_errno = scan_error;", smbd_unknown) < restart.index('logmessage("Samba Server", "smbd inventory UNKNOWN;', smbd_unknown)
           config_failure = restart.index("if (write_smb_conf() != 0)")
           assert restart.index("result_errno = errno > 0 ? errno : EIO;", config_failure) < restart.index(
               "configuration publication failed", config_failure)

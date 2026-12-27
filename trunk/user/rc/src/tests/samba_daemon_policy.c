@@ -130,6 +130,7 @@ test_stop_errno_survives_diagnostic_logging(void)
 	assert(errno == ENOTDIR);
 
 	assert(rc_service_stop_failure_errno(0, EACCES) == 0);
+	assert(rc_service_stop_failure_errno(ETIMEDOUT, EACCES) == ETIMEDOUT);
 	assert(rc_service_stop_failure_errno(-1, 0) == EIO);
 }
 

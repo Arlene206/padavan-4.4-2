@@ -1,3 +1,11 @@
+## 2026-12-27 — Correct the remaining Samba checker quote and assert positive status precedence
+
+- Exact-SHA Samba run #52132485672 on `c455737e8b076291dad2dad8327c27d0b30d6c94` now parsed the Python checker but failed at the nmbd inventory-order assertion: the previous correction left an extra single quote after the function call, causing an unterminated string.
+- Rewrote both nmbd and smbd ordering assertions with valid one-line Python expressions. Also extended the GNU89 errno policy test to verify that a positive operation status takes precedence over a stale errno, in addition to preserving a negative-status errno across both cleanup boundaries.
+- Production C is unchanged in this correction. A fresh test-file-triggered Samba run will validate the corrected checker and policy regression together.
+
+---
+
 ## 2026-12-27 — Compact stale handoff history below the enforced byte limit
 
 - Exact-SHA AI handoff documentation run #52132193509 on `ee4ac936ec9e709c72531a32f15737da674580d6` failed because `SESSION_HANDOFF.md` had grown to 67,273 UTF-8 bytes, over the enforced 65,536-byte limit.
