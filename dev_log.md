@@ -1,3 +1,13 @@
+## 2026-12-27 — Preserve WINS startup errno in PID 1 boot aggregation
+
+- Exact parent `d0294d323ea3972b42633dc7c6ace37ba752a2f7` has all 12 push Actions PASS, including Process inventory #52157548112 and AI handoff documentation #52157547963. XY-C1 Firmware Validation #52156804226 and Wireless DBDC build #52156804966 remain IN_PROGRESS on their own older source SHA; no result is inferred for this commit.
+- `start_wins()` in `services_ex.c` returns `-1` with errno and preserves the final cause after transaction/lock cleanup. Its `APP_SMBD || APP_NMBD` PID1 caller previously passed only `-1` through `rc_first_service_start_status()`, losing the underlying errno from the aggregate.
+- The caller now clears stale errno, captures WINS errno immediately, logs status/errno, and merges through `rc_service_start_status_with_errno()`; prior boot failures remain first.
+- Added a regression for WINS `-1/ENOENT`, simulated diagnostic errno clobber, and a later failure. PID1 mdev now compiles/runs the service-start status test under GNU89 + ASan/UBSan, and the source checker verifies the caller/callee contract.
+- No local compile, MIPS firmware/TRX or hardware validation is claimed; exact-head Actions for the resulting commit must be checked.
+
+---
+
 ## 2026-12-27 — Align process-inventory watchdog contract with errno-aware startup
 
 - Exact main source SHA `02542541e529e9767cfddbf0cf044787ecd09e9d` failed Process inventory #52156804363 only at final integration step 130, after 129 prior steps passed (including the RC watchdog module-start policy regression). The checker still required the removed `probe_error` local and the obsolete direct `start_watchdog_cpu()` aggregation.

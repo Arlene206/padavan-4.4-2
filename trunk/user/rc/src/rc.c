@@ -4550,12 +4550,18 @@ init_router(void)
 		boot_services_status, dnsmasq_start_status);
 #if defined (APP_SMBD) || defined (APP_NMBD)
 	{
-		int wins_start_status = start_wins();
+		int wins_start_status, wins_start_errno;
+
+		errno = 0;
+		wins_start_status = start_wins();
+		wins_start_errno = errno;
 		if (wins_start_status != 0)
-			logmessage(LOGNAME, "WINS boot startup failed (status=%d)",
-				   wins_start_status);
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, wins_start_status);
+			logmessage(LOGNAME,
+				   "WINS boot startup failed (status=%d, errno=%d)",
+				   wins_start_status,
+				   wins_start_errno > 0 ? wins_start_errno : EIO);
+		boot_services_status = rc_service_start_status_with_errno(
+			boot_services_status, wins_start_status, wins_start_errno);
 	}
 #endif
 

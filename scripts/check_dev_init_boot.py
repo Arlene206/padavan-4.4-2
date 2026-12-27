@@ -24,6 +24,7 @@ gai_policy = (root / "trunk/user/rc/src/libc_gai_policy.h").read_text()
 gai_test = (root / "trunk/user/rc/src/tests/libc_gai_policy.c").read_text()
 rc = (root / "trunk/user/rc/src/rc.c").read_text()
 common_ex = (root / "trunk/user/rc/src/common_ex.c").read_text()
+services_ex = (root / "trunk/user/rc/src/services_ex.c").read_text()
 file_presence_policy = (root / "trunk/user/rc/src/file_presence_policy.h").read_text()
 file_presence_test = (root / "trunk/user/rc/src/tests/file_presence_policy.c").read_text()
 router_mode_policy = (root / "trunk/user/rc/src/router_mode_nvram_policy.h").read_text()
@@ -923,6 +924,28 @@ optware_dispatch = router_compact.index(
 assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
     "initial LED refresh notification failure must reach the degraded boot status"
 )
+wins_boot_block = router.split(
+    "#if defined (APP_SMBD) || defined (APP_NMBD)", 1
+)[1].split("#endif", 1)[0]
+wins_boot_compact = "".join(wins_boot_block.split())
+wins_start = c_function(services_ex, "int\nstart_wins(void)")
+wins_call_at = wins_boot_compact.index("wins_start_status=start_wins();")
+wins_errno_capture_at = wins_boot_compact.index(
+    "wins_start_errno=errno;", wins_call_at
+)
+wins_status_merge_at = wins_boot_compact.index(
+    "boot_services_status=rc_service_start_status_with_errno(boot_services_status,wins_start_status,wins_start_errno);",
+    wins_errno_capture_at,
+)
+assert "int wins_start_status, wins_start_errno;" in wins_boot_block
+assert "errno=0;wins_start_status=start_wins();wins_start_errno=errno;" in wins_boot_compact
+assert wins_call_at < wins_errno_capture_at < wins_status_merge_at
+assert "rc_first_service_start_status(boot_services_status,wins_start_status)" not in wins_boot_compact
+assert "WINS boot startup failed (status=%d, errno=%d)" in wins_boot_block
+assert "errno = final_errno;" in wins_start
+assert "return result;" in wins_start
+assert "test_wins_boot_start_errno_reaches_boot_status" in service_start_status_test
+
 started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh", NULL)'
 autostart_dispatch = 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0")'
 assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)

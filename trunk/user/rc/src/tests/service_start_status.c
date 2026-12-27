@@ -133,6 +133,35 @@ test_boot_start_errno_aggregation_preserves_errno_and_first_failure(void)
 	assert(rc_service_start_status_with_errno(-1, -1, EACCES) == -1);
 }
 
+static int
+wins_start_failure_with_errno(void)
+{
+	errno = ENOENT;
+	return -1;
+}
+
+static void
+test_wins_boot_start_errno_reaches_boot_status(void)
+{
+	int boot_status = 0;
+	int wins_start_status, wins_start_errno;
+
+	errno = 0;
+	wins_start_status = wins_start_failure_with_errno();
+	wins_start_errno = errno;
+
+	/* Logging after the launch must not replace the captured failure cause. */
+	errno = EBADF;
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, wins_start_status, wins_start_errno);
+	assert(boot_status == ENOENT);
+
+	/* Later failures must not override the first boot-service error. */
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, -1, EACCES);
+	assert(boot_status == ENOENT);
+}
+
 static void
 test_pid1_required_monitor_launch_errno_reaches_boot_status(void)
 {
@@ -978,6 +1007,7 @@ main(void)
 	test_system_command_wait_status_is_normalized_to_errno();
 	test_service_stop_system_wait_status_is_normalized();
 	test_boot_start_errno_aggregation_preserves_errno_and_first_failure();
+	test_wins_boot_start_errno_reaches_boot_status();
 	test_pid1_required_monitor_launch_errno_reaches_boot_status();
 	test_optional_detached_script_errno_reaches_boot_status();
 	test_service_enable_mode_preserves_previous_state_on_read_error();

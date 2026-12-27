@@ -7,6 +7,9 @@ on:
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/services_ex.c"
+      - "trunk/user/rc/src/service_start_status.h"
+      - "trunk/user/rc/src/tests/service_start_status.c"
       - "trunk/user/rc/src/file_presence_policy.h"
       - "trunk/user/rc/src/tests/file_presence_policy.c"
       - "trunk/user/rc/src/init_router_result_policy.h"
@@ -41,6 +44,9 @@ on:
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/services_ex.c"
+      - "trunk/user/rc/src/service_start_status.h"
+      - "trunk/user/rc/src/tests/service_start_status.c"
       - "trunk/user/rc/src/file_presence_policy.h"
       - "trunk/user/rc/src/tests/file_presence_policy.c"
       - "trunk/user/rc/src/init_router_result_policy.h"
@@ -154,6 +160,16 @@ jobs:
             trunk/user/rc/src/tests/file_presence_policy.c \
             -o /tmp/file_presence_policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/file_presence_policy
+
+      - name: Build and run service-start errno propagation regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/service_start_status.c \
+            -o /tmp/service_start_status
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/service_start_status
 
       - name: Check PID 1 boot initialization status contract
         run: python3 scripts/check_dev_init_boot.py
