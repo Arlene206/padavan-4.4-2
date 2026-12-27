@@ -1,3 +1,11 @@
+## 2026-12-27 — Exercise Samba restart errno across both cleanup boundaries
+
+- The Samba workflow checker syntax correction was committed at `8e1b3459694c350f8fdad39366e3406568d4b939`; that commit changed the workflow file itself but did not produce a Samba run in the observed push event set.
+- Strengthened `test_stop_errno_survives_diagnostic_logging()` to capture a failing operation errno via `rc_service_stop_failure_errno()`, simulate both process-snapshot release and storage-lock release replacing it, and require the original operation errno to be restored afterward.
+- This test-file change retriggers the Samba workflow so the corrected Python checker and production change can be checked together on a new exact SHA. No production code changed in this commit.
+
+---
+
 ## 2026-12-27 — Repair Samba source-checker Python syntax
 
 - Exact-SHA Samba share configuration run #52131991856 on `8d1ad6be1d5f0c9973efa5a903697de1ec8aa840` reached the new source-contract step and failed before evaluating assertions: two newly added multiline `assert ... < restart.index(...)` expressions each had one extra closing parenthesis.

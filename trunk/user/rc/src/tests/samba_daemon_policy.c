@@ -123,8 +123,9 @@ test_stop_errno_survives_diagnostic_logging(void)
 
 	/* restart_nmbd() must restore its operation error after snapshot and lock cleanup. */
 	errno = ENOTDIR;
-	result_errno = errno > 0 ? errno : EIO;
-	errno = EBADF;
+	result_errno = rc_service_stop_failure_errno(-1, errno);
+	errno = EBADF; /* Snapshot release may replace the operation errno. */
+	errno = EACCES; /* Storage-lock release may replace it again. */
 	rc_service_lifecycle_restore_errno(result_errno);
 	assert(errno == ENOTDIR);
 

@@ -1,3 +1,31 @@
+# 2026-12-27 接力检查点 — Samba errno regression 重跑
+
+当前父 SHA：`8e1b3459694c350f8fdad39366e3406568d4b939`。冻结备份仍固定为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，不修改。
+
+## 近期提交与状态
+
+- `3124122fb9c3261ff27a3b6560bbdff8f02fd885`：Storage unmount checker 定位修复；Exact-SHA Storage #52130739805 PASS。
+- `c74abef3546330d2748eaa1b9835c39e13fe26b4`：Firefly/Transmission/Aria stop errno 修复；Storage #52131435388、Aria2 #52131435298、Transmission #52131435373 PASS。Process fail-closed #52131435407 的最终 checker 曾被旧 Inadyn assertion 阻断，现已更新。
+- `8d1ad6be1d5f0c9973efa5a903697de1ec8aa840`：`restart_nmbd()` errno preservation 生产修复与回归；Samba #52131991856 因两个新增 Python assertion 多写一个右括号而 SyntaxError，未进入 assertion evaluation。
+- `ee4ac936ec9e709c72531a32f15737da674580d6`：Process lifecycle Inadyn checker 已改为检查实际的 status/errno precedence contract；Process fail-closed #52132193561 在最后查询时仍 in_progress。
+- `8e1b3459694c350f8fdad39366e3406568d4b939`：修正两处 Samba workflow checker Python 语法；该 SHA 的 push run 集合未出现 Samba run，因此追加一个有意义的 C regression test 更新来重新触发 suite。
+- 历史 `92dea87` 的 WAN DHCP callback、WAN route、LAN bridge、AP/router、watchdog、NVRAM、Process inventory、XY-C1、Wireless DBDC suites 均已查到 PASS。c74 的 XY-C1/DBDC 仍须确认终态。
+
+## 本次回归增强
+
+- `samba_daemon_policy.c` 现在模拟 operation errno 被 snapshot release 与 storage lock release 连续覆盖，并确认最终 restore 回操作错误。
+- 此提交本身不改生产行为；与修正后的 Samba source checker 一起触发 exact-SHA 重跑。
+
+## 下一步
+
+1. 检查新 SHA Samba share configuration exact-head Actions；若 SyntaxError 已消失，确认 GNU89/ASan regression 和所有 source-order assertions 完整 PASS。
+2. 检查 `ee4ac93` Process fail-closed 的 exact-SHA 运行，确认 DDNS checker 修复后无后续旧断言。
+3. 检查 `8d1ad6b` Process inventory / Process fail-closed / NVRAM / XY-C1 / DBDC 的终态；查询 c74 的 XY-C1/DBDC 终态。
+4. 继续 caller-backed service lifecycle errno/rollback review，针对新发现的路径实施源码修复与回归，不重复已确认闭环的 Storage wrapper、MiniUPnP、DNSMasq、WAN DHCP 和 AP route。
+5. 无完整 local checkout；不声称本地 GNU89/MIPS/TRX 或实机测试。无同 SHA Build + TRX verification + artifact upload，L3 不闭环；无实机证据时 L4 为 NOT VERIFIED。
+
+---
+
 # 2026-12-27 接力检查点 — Samba checker 语法修复 / DDNS checker 更新
 
 当前本次提交的父 SHA：`ee4ac936ec9e709c72531a32f15737da674580d6`。备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持固定 SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`，不修改。
