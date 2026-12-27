@@ -1006,6 +1006,33 @@ test_main_ap_bridge_attach_failure_rolls_back_interface(void)
 	return status != -EACCES || rollback_status != EINVAL || fake.calls != 2;
 }
 
+
+static int
+test_main_ap_m2u_failure_rolls_back_interface(void)
+{
+	struct fake_wireless_interface_down fake;
+	int rollback_status = -1;
+	int status;
+
+	memset(&fake, 0, sizeof(fake));
+	status = wireless_radio_registration_failure_rollback(
+		"rai0", -EIO, fake_wireless_interface_down, &fake,
+		&rollback_status);
+	if (status != -EIO || fake.calls != 1 || rollback_status != 0 ||
+	    strcmp(fake.ifname, "rai0") != 0)
+		return 1;
+
+	/* A failed compensation is separate and must block LAN bridge readiness. */
+	fake.status = EBUSY;
+	status = wireless_radio_registration_failure_rollback(
+		"ra0", -EACCES, fake_wireless_interface_down, &fake,
+		&rollback_status);
+	return status != -EACCES || fake.calls != 2 ||
+		rollback_status != EBUSY ||
+		wireless_radio_rollback_error_status(rollback_status) != -EBUSY ||
+		strcmp(fake.ifname, "ra0") != 0;
+}
+
 static int
 test_radio_rollback_error_status_is_negative_and_lossless(void)
 {
@@ -2543,6 +2570,7 @@ main(void)
     test_early_marker_error_precedes_later_restart_failures() ||
 	    test_hw_nat_registration_failure_rolls_back_interface_activation() ||
 	    test_main_ap_bridge_attach_failure_rolls_back_interface() ||
+	    test_main_ap_m2u_failure_rolls_back_interface() ||
 	    test_radio_rollback_error_status_is_negative_and_lossless() ||
 	    test_shutdown_failure_is_sticky() ||
 	    test_inic_monitor_shutdown_failure_still_attempts_safe_teardown() ||

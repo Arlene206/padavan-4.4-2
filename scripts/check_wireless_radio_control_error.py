@@ -165,7 +165,75 @@ def main() -> None:
     require("voidmlme_radio_wl(intis_on)" in compact(source) and
             "voidmlme_radio_rt(intis_on)" in compact(source),
             "legacy public void MLME radio entry points must remain ABI-compatible")
-    print("Wireless radio-control exact error propagation contract: PASS")
+
+
+    # Main AP VIF bring-up is a multi-step transaction: an M2U failure after
+    # the interface is already up/attached must quiesce it. Failed compensation
+    # is passed to init_bridge() so br0 remains down.
+    for signature, main_ifname, band in (
+        (
+            "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+            "IFNAME_5G_MAIN",
+            1,
+        ),
+        (
+            "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+            "IFNAME_2G_MAIN",
+            0,
+        ),
+    ):
+        body = compact(function_body(source, signature))
+        m2u = f"m2u_status=wif_control_m2u({band},{main_ifname});"
+        publish = (
+            "all_started=wireless_radio_startup_status("
+            "all_started,wireless_radio_status_success(m2u_status));"
+        )
+        fail_gate = "if(m2u_status!=0){"
+        rollback = (
+            f"wireless_interface_start_failure_rollback("
+            f"{main_ifname},m2u_status,cleanup_failure_status_out);"
+        )
+        m2u_at = body.index(m2u)
+        publish_at = body.index(publish, m2u_at)
+        fail_at = body.index(fail_gate, publish_at)
+        rollback_at = body.index(rollback, fail_at)
+        result_at = body.index("returnwireless_radio_startup_result(all_started);", rollback_at)
+        require(
+            m2u_at < publish_at < fail_at < rollback_at < result_at,
+            f"{signature}: failed main-AP M2U configuration must quiesce its VIF",
+        )
+
+        main_up = body.index(f"if(!wif_control_success({main_ifname},1)){{")
+        up_rollback = body.index(
+            f"wireless_interface_start_failure_rollback({main_ifname},-EIO,cleanup_failure_status_out);",
+            main_up,
+        )
+        require(main_up < up_rollback < m2u_at,
+                f"{signature}: uncertain main-AP bring-up must also be quiesced")
+
+        mlme_failure = body.index(
+            "if(mlme_status!=0)returnwireless_radio_startup_result(all_started);"
+        )
+        main_start = body.index(f"wif_control_success({main_ifname},1)")
+        require(mlme_failure < main_start,
+                f"{signature}: do not start AP VIF when MLME publication fails")
+
+    rollback_helper = compact(function_body(
+        source, "wireless_interface_start_failure_rollback(const char *ifname, int startup_status,"
+    ))
+    require(
+        "wireless_radio_registration_failure_rollback("
+        "ifname,startup_status,wireless_bridge_attach_rollback_down,NULL,&rollback_status);"
+        in rollback_helper,
+        "main AP rollback must call the tested interface-down compensation policy",
+    )
+    require(
+        "test_main_ap_m2u_failure_rolls_back_interface" in tests and
+        "test_main_ap_m2u_failure_rolls_back_interface()" in compact(tests),
+        "missing main AP M2U rollback regression",
+    )
+
+    print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 
 if __name__ == "__main__":

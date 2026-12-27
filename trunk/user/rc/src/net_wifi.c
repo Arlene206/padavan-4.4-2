@@ -624,26 +624,26 @@ wireless_bridge_attach_rollback_down(void *context, const char *ifname)
 }
 
 static int
-wireless_bridge_start_failure_rollback(const char *ifname, int attach_status,
-				       int *cleanup_failure_status_out)
+wireless_interface_start_failure_rollback(const char *ifname, int startup_status,
+					  int *cleanup_failure_status_out)
 {
 	int rollback_status = 0;
 	int saved_errno = errno;
 
-	(void)wireless_radio_bridge_attach_failure_rollback(
-		ifname, attach_status, wireless_bridge_attach_rollback_down,
+	(void)wireless_radio_registration_failure_rollback(
+		ifname, startup_status, wireless_bridge_attach_rollback_down,
 		NULL, &rollback_status);
 	if (rollback_status != 0) {
 		if (cleanup_failure_status_out)
 			*cleanup_failure_status_out =
 				wireless_radio_rollback_error_status(rollback_status);
 		logmessage(LOGNAME,
-			   "failed to quiesce %s after LAN bridge attach failure (attach_status=%d, rollback_status=%d)",
-			   ifname, attach_status, rollback_status);
+			   "failed to quiesce %s after wireless AP startup failure (startup_status=%d, rollback_status=%d)",
+			   ifname, startup_status, rollback_status);
 	}
 	if (saved_errno > 0)
 		errno = saved_errno;
-	return attach_status;
+	return startup_status;
 }
 #endif /* BOARD_HAS_5G_RADIO || !defined(USE_RT3352_MII) */
 
@@ -2382,7 +2382,7 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	int all_started = 1;
 	int i_mode_x = 0, mode_status;
 	int guest_allowed = 0, guest_status, mlme_status;
-	int isolation_status, bridge_status, cleanup_status;
+	int isolation_status, bridge_status, cleanup_status, m2u_status;
 
 	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
 	if (mode_status != 0) {
@@ -2423,21 +2423,32 @@ start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 			   mlme_status);
 	all_started = wireless_radio_startup_status(all_started,
 		wireless_radio_status_success(mlme_status));
+	if (mlme_status != 0)
+		return wireless_radio_startup_result(all_started);
 
 	// check Radio enabled and not WDS only, not ApCli only
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3)
 	{
-		if (!wif_control_success(IFNAME_5G_MAIN, 1))
+		if (!wif_control_success(IFNAME_5G_MAIN, 1)) {
+			(void)wireless_interface_start_failure_rollback(
+				IFNAME_5G_MAIN, -EIO, cleanup_failure_status_out);
 			return -EIO;
+		}
 		bridge_status = wireless_bridge_membership_record(
 			&all_started, IFNAME_5G_MAIN, 1);
 		if (bridge_status != 0) {
-			(void)wireless_bridge_start_failure_rollback(IFNAME_5G_MAIN, bridge_status, cleanup_failure_status_out);
+			(void)wireless_interface_start_failure_rollback(IFNAME_5G_MAIN, bridge_status, cleanup_failure_status_out);
 			return wireless_radio_startup_result(all_started);
 		}
-		all_started = wireless_radio_startup_status(all_started,
-			wireless_radio_status_success(wif_control_m2u(1, IFNAME_5G_MAIN)));
-		
+		m2u_status = wif_control_m2u(1, IFNAME_5G_MAIN);
+		all_started = wireless_radio_startup_status(
+			all_started, wireless_radio_status_success(m2u_status));
+		if (m2u_status != 0) {
+			(void)wireless_interface_start_failure_rollback(
+				IFNAME_5G_MAIN, m2u_status, cleanup_failure_status_out);
+			return wireless_radio_startup_result(all_started);
+		}
+
 		if (guest_allowed)
 		{
 			if (!wif_control_success(IFNAME_5G_GUEST, 0)) {
@@ -2492,7 +2503,7 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	int isolation_status;
 	int cleanup_status = 0;
 #if !defined(USE_RT3352_MII)
-	int guest_status, mlme_status, bridge_status;
+	int guest_status, mlme_status, bridge_status, m2u_status;
 #endif
 #if defined(USE_RT3352_MII)
 	int operation_status;
@@ -2597,6 +2608,8 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 			   mlme_status);
 	all_started = wireless_radio_startup_status(all_started,
 		wireless_radio_status_success(mlme_status));
+	if (mlme_status != 0)
+		return wireless_radio_startup_result(all_started);
 #endif
 
 	// check WDS only, ApCli only or Radio disabled
@@ -2683,17 +2696,26 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	// check Radio enabled and check not WDS only, not ApCli only
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3)
 	{
-		if (!wif_control_success(IFNAME_2G_MAIN, 1))
+		if (!wif_control_success(IFNAME_2G_MAIN, 1)) {
+			(void)wireless_interface_start_failure_rollback(
+				IFNAME_2G_MAIN, -EIO, cleanup_failure_status_out);
 			return -EIO;
+		}
 		bridge_status = wireless_bridge_membership_record(
 			&all_started, IFNAME_2G_MAIN, 1);
 		if (bridge_status != 0) {
-			(void)wireless_bridge_start_failure_rollback(IFNAME_2G_MAIN, bridge_status, cleanup_failure_status_out);
+			(void)wireless_interface_start_failure_rollback(IFNAME_2G_MAIN, bridge_status, cleanup_failure_status_out);
 			return wireless_radio_startup_result(all_started);
 		}
-		all_started = wireless_radio_startup_status(all_started,
-			wireless_radio_status_success(wif_control_m2u(0, IFNAME_2G_MAIN)));
-		
+		m2u_status = wif_control_m2u(0, IFNAME_2G_MAIN);
+		all_started = wireless_radio_startup_status(
+			all_started, wireless_radio_status_success(m2u_status));
+		if (m2u_status != 0) {
+			(void)wireless_interface_start_failure_rollback(
+				IFNAME_2G_MAIN, m2u_status, cleanup_failure_status_out);
+			return wireless_radio_startup_result(all_started);
+		}
+
 		if (guest_allowed)
 		{
 			if (!wif_control_success(IFNAME_2G_GUEST, 0)) {
