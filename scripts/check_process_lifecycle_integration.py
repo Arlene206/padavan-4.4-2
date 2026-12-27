@@ -2091,20 +2091,17 @@ assert "if (lan_status != 0)" in lan_restart
 assert "LAN restart aborted" in lan_restart
 
 lan_restart_body = c_function_body(net_lan_dhcp, "full_restart_lan(void)")
-iappd_system = 'iappd_restart_status = system("/usr/bin/iappd.sh restart");'
+iappd_system = 'iappd_restart_wait_status = system("/usr/bin/iappd.sh restart");'
+iappd_call_at = lan_restart_body.index(iappd_system)
+iappd_errno_clear = lan_restart_body.rfind("errno = 0;", 0, iappd_call_at)
 iappd_errno_capture = "iappd_restart_errno = errno;"
-iappd_errno_normalize = (
-    "iappd_restart_status = rc_service_start_status_with_errno("
-    "0, iappd_restart_status, iappd_restart_errno);"
+iappd_normalize_call = (
+    "iappd_restart_status = rc_service_system_command_status("
 )
 iappd_record = (
     'lan_restart_record_status(&restart_status, "restart IAPP daemon",'
 )
-iappd_call_at = lan_restart_body.index(iappd_system)
 iappd_errno_at = lan_restart_body.index(iappd_errno_capture, iappd_call_at)
-iappd_normalize_call = (
-    "iappd_restart_status = rc_service_start_status_with_errno("
-)
 iappd_normalize_at = lan_restart_body.index(
     iappd_normalize_call, iappd_errno_at
 )
@@ -2113,11 +2110,18 @@ iappd_normalize_compact = "".join(
     lan_restart_body[iappd_normalize_at:iappd_normalize_end + 1].split()
 )
 assert iappd_normalize_compact == (
-    "iappd_restart_status=rc_service_start_status_with_errno("
-    "0,iappd_restart_status,iappd_restart_errno);"
+    "iappd_restart_status=rc_service_system_command_status("
+    "iappd_restart_wait_status,iappd_restart_errno);"
 )
-iappd_record_at = lan_restart_body.index(iappd_record, iappd_normalize_end)
-assert iappd_call_at < iappd_errno_at < iappd_normalize_at < iappd_record_at
+iappd_log = (
+    '"IAPP daemon restart after LAN restart failed (status=%d, wait_status=%d, errno=%d)"'
+)
+iappd_log_at = lan_restart_body.index(iappd_log, iappd_normalize_end)
+iappd_record_at = lan_restart_body.index(iappd_record, iappd_log_at)
+assert (
+    0 <= iappd_errno_clear < iappd_call_at < iappd_errno_at
+    < iappd_normalize_at < iappd_log_at < iappd_record_at
+)
 assert 'system("/usr/bin/iappd.sh restart")' not in lan_restart_body[iappd_record_at:]
 man_deconfig = c_function_body(
     net_wan, "udhcpc_deconfig(char *wan_ifname, int is_zcip)"

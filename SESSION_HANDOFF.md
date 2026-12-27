@@ -4,34 +4,32 @@
 启动恢复与备份审计已完成一次；继续 main-only、源码/回归/原子提交/精确 SHA Actions 循环。冻结备份 backup/pre-plugin-overhaul-2026-11-14 只读。
 
 ## Current repository state
-- Current main: 39714e047397ffe77af0c831ff05ccec17d5a754.
-- Firmware-update shutdown hook, router shutdown hook, Ralink IAPP stop helper, LAN DHCP bound-callback IAPP restart, USB modem NCM/Sierra/NDIS commands, and wireless hw_nat registration all normalize raw wait status at lifecycle boundaries.
-- Rolling log archive docs/dev-log/2026/12/part-087.md retains the oldest 100 records; root dev_log.md holds 24 dated entries.
+- 本检查点基于 main parent SHA: 7832016f60fc3e26e898bc44ef096865963ae095；本次提交会在其上快进。下次恢复先读取 live main ref，不要假设此 parent 仍是 HEAD。
+- 产品生命周期路径已统一多个 raw wait-status 边界：firmware-update/router shutdown hooks、Ralink IAPP 停止与启动、LAN DHCP lease callback IAPP restart、LAN full restart IAPP restart、USB modem NCM/Sierra/NDIS、wireless hw_nat registration。
+- Rolling log archive docs/dev-log/2026/12/part-087.md 保留最旧的 100 条；root dev_log.md 当前 25 条，本次记录后 26 条，仍在 20–119 滚动窗口内。
 
 ## Active task
-- Process lifecycle regression #52089958521 on SHA f5a4a0a passed the new firmware-update shutdown hook assertions, then failed at line 2012: the LAN DHCP lease callback checker expected old iappd_status = system(...) and old rc_service_start_status_with_errno(). Current net_lan.c instead uses iappd_wait_status, immediately captures errno, and normalizes through rc_service_system_command_status(), with diagnostic wait_status and errno. This commit updates that checker; no product code change.
-- Wireless hw_nat compact-source command and diagnostic string checks were corrected in c480 and 397 commits; confirm the new exact-head wireless run.
-- Archive rotation passed the AI handoff docs workflow on SHA c480 (#52089815806 SUCCESS).
+- Process regression #52090390835 在 SHA 7832016f60fc3e26e898bc44ef096865963ae095 执行完 156 steps 后，仅在最后的 RC integration checker scripts/check_process_lifecycle_integration.py:2103 失败。
+- 根因是 full_restart_lan() 的 checker 仍要求旧的 iappd_restart_status = system(...) 与 rc_service_start_status_with_errno()。实际 net_lan.c 已使用 iappd_restart_wait_status、errno clear/capture、rc_service_system_command_status()，并输出 normalized status/raw wait status/errno；本提交只修正该回归契约，没有更改产品 C 代码。
+- 已按真实源码顺序增加断言：errno 清零 → system raw wait → errno capture → wait-status normalization → 三字段诊断 → first-error aggregation。
 
 ## Exact-SHA CI
-- SHA f5a4a0ac9c908ec9a628dbba78417480c745b9d7 Process #52089958521 FAIL at LAN DHCP lease IAPP source checker after passing preceding integration contracts; firmware-update shutdown wait-status assertions passed.
-- SHA 39714e047397ffe77af0c831ff05ccec17d5a754 exact-head runs included Wireless state #52090074947 and AI handoff #52090074950; they were QUEUED/IN_PROGRESS at last poll. f5 process result must not be attributed to 397.
-- SHA c480b1503bf458e6381dd5b185ea7feadba9d234 AI handoff #52089815806 SUCCESS, but Wireless state #52089815794 FAIL at diagnostic compact literal; fixed in 397.
-- SHA 95654aa325148c84c6638dedeb2337a110e43485 AI handoff #52089733707 SUCCESS; archive index/count verified by CI.
-- Earlier f8 WAN callback #52089406464 and XY-C1 #52089406474 PASS; same SHA Process and Wireless were stale-checker failures now corrected.
+- SHA 7832016f60fc3e26e898bc44ef096865963ae095: Process #52090390835 FAIL，仅因上述旧 IAPP checker；156-step job 的此前检查已执行，需在本次修复 commit 上重新验证。
+- SHA 7832016f60fc3e26e898bc44ef096865963ae095 的其余精确 HEAD 工作流均 PASS：HTTPD #52090390841、MiniUPnP options #52090390794、SSDP #52090390823、AI handoff #52090390851、network/lease #52090390816、select bounds #52090390837、ESRCH race #52090390845、NFQUEUE #52090390772、LLTD #52090390729、802.1x #52090390791、UDP framing #52090390809。
+- SHA 39714e047397ffe77af0c831ff05ccec17d5a754 的 Wireless radio state #52090074947 与 AI handoff #52090074950 均 PASS，其余同 SHA 的 8 项 MiniUPnP/HTTPD/802.1x/LLTD 也均 PASS。不要把父 SHA 的结果当成本次新提交的 CI 结果。
 
 ## Verification boundary
-- No complete local checkout/toolchain. Do not claim local Python/C/GNU89, ASan/UBSan, MIPS, TRX or physical router tests unless exact evidence exists.
-- LAN DHCP callback's IAPP restart is ancillary after lease/kernel/NVRAM commit; failure remains diagnostic-only, while its wait status and errno are normalized for reporting and errno is restored. Existing command-status helper regression covers child exit/wait and errno.
-- Firmware L3 requires same-SHA XY-C1 build, TRX verification, and artifact upload. Physical L4 remains unverified.
+- 当前环境没有完整本地 checkout / firmware toolchain；不要声称本地 Python/C/GNU89、ASan/UBSan、MIPS、TRX 或物理路由器测试已执行。
+- LAN DHCP lease callback 的 IAPP restart 是 lease/kernel/NVRAM commit 后的 ancillary 操作，失败只记录诊断并恢复 errno；full LAN restart 的 IAPP restart 则通过 lan_restart_record_status() 进入 restart first-error aggregate。
+- Firmware L3 需要同一 SHA 的 XY-C1 build、TRX verification、artifact upload 全部成功；physical L4 仍未验证。
 
 ## Exact first action for the next GPT
-1. Inspect the Process regression run triggered by this LAN IAPP checker correction; continue through any further stale assertions with exact traceback.
-2. Inspect Wireless and AI handoff exact-head runs from SHA 397; confirm the compact command and diagnostic match plus archive index.
-3. Continue the process/caller audit beyond the current checker boundary and investigate new source defects rather than mechanically expanding assertions.
+1. 检查本次 IAPP wait-status checker 修复提交对应的 Process exact-head Actions；若有新失败，依据精确 traceback 修改下一处过时断言或发现真实源码缺陷。
+2. 继续 RC/PID 1 和服务生命周期调用链审查，优先追踪状态传播、PID/start-time 身份、停止事务与 first-error；不要仅机械增加 token assertion。
+3. 只有在当前任务有实质变化时更新 SESSION_HANDOFF.md；提交前再次读取 live main 并使用 expected SHA、force=false。
 
 ## Mandatory handoff checkpoint
-At session end inspect live main, exact-head Actions, active task and verification limits. Update only for material changes; no no-op commits.
+会话结束前再次检查 live main、对应 SHA Actions、活动任务及验证边界；只在有实质变化时更新，不创建 no-op commit。
 
 ---
 

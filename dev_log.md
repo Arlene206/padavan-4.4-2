@@ -1,3 +1,11 @@
+## 2026-12-27 — 对齐 LAN full_restart_lan IAPP wait-status contract
+
+- Process regression #52090390835 on SHA 7832016f60fc3e26e898bc44ef096865963ae095 completed its 156-step job and passed all earlier checks, then failed at check_process_lifecycle_integration.py:2103.
+- The stale checker expected iappd_restart_status = system(...) and rc_service_start_status_with_errno(). Actual net_lan.c::full_restart_lan() uses iappd_restart_wait_status, clears errno before system(), captures errno immediately, normalizes with rc_service_system_command_status(), and logs normalized status/raw wait status/errno before aggregating the result.
+- Aligned the regression assertion with the current raw-wait/errno/normalizer/diagnostic order. No product source change; the restart failure remains included in LAN restart's first-error aggregation.
+- Parent SHA: 7832016f60fc3e26e898bc44ef096865963ae095. Exact-head Process rerun pending.
+
+---
 ## 2026-12-27 — 对齐 LAN DHCP lease IAPP wait-status source contract
 
 - Process regression #52089958521（SHA f5a4a0a）已通过 firmware-update shutdown hook 新断言，随后在 `check_process_lifecycle_integration.py:2012` 失败。
