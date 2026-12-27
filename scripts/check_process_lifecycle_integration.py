@@ -5771,12 +5771,26 @@ stop_signal = net_stop_xupnpd.index("kill_services(svcs, 3, 1)")
 stop_postcondition = net_stop_xupnpd.index("xupnpd_daemon_stop_postcondition(")
 assert stop_preflight < stop_signal < stop_postcondition
 logger_services_source = (root / "trunk/user/rc/src/services.c").read_text()
+logger_stop_finish = c_function_body(
+    logger_services_source,
+    "logger_lifecycle_stop_lock_finish(int lock_fd, int status, int operation_errno,",
+)
+assert "rc_service_stop_failure_errno(status, operation_errno)" in logger_stop_finish
+assert "logger_lifecycle_lock_release(lock_fd)" in logger_stop_finish
 for stop_name, daemon in (("stop_syslogd", "syslogd"), ("stop_klogd", "klogd")):
     stop_body = c_function_body(logger_services_source, stop_name + "(void)")
+    stop_compact = "".join(stop_body.split())
     unlocked_stop = c_function_body(logger_services_source, stop_name + "_unlocked(void)")
     assert "logger_lifecycle_lock_acquire()" in stop_body
     assert stop_name + "_unlocked()" in stop_body
-    assert "logger_lifecycle_lock_finish(" in stop_body
+    assert "errno=0;" in stop_compact
+    assert ("status=" + stop_name + "_unlocked();") in stop_compact
+    assert "stop_errno=errno;" in stop_compact
+    assert "logger_lifecycle_stop_lock_finish(" in stop_compact
+    stop_call_at = stop_body.index("status = " + stop_name + "_unlocked();")
+    stop_capture_at = stop_body.index("stop_errno = errno;", stop_call_at)
+    stop_finish_at = stop_body.index("logger_lifecycle_stop_lock_finish(", stop_capture_at)
+    assert stop_body.index("errno = 0;") < stop_call_at < stop_capture_at < stop_finish_at
     assert "return kill_services(svcs, 3, 1);" in unlocked_stop
     assert '"%s"' % daemon in unlocked_stop
 for prototype in (

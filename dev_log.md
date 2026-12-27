@@ -1,3 +1,11 @@
+## 2026-12-27 — Align process-inventory integration checker with logger stop-specific finisher
+
+- Exact-SHA Process inventory run #52136120486 on `6f98381226c7032a3053fc65ae8a168f95c2afc0` passed the process inventory consumers, daemon policies, shared-shell regressions and the first 129 checks, then failed only at step 130 (`Verify shared-library and RC integration boundaries`), `scripts/check_process_lifecycle_integration.py:5779`. The integration checker still expected `logger_lifecycle_lock_finish()` on `stop_syslogd()` and `stop_klogd()`; production intentionally uses `logger_lifecycle_stop_lock_finish()` to normalize the captured stop errno. Dedicated Logger tests/checker already cover this newer API.
+- Updated the integration contract to verify each stop wrapper resets errno, invokes the unlocked stop, captures errno immediately, and calls the dedicated stop finisher; also checks the shared finisher normalizes via `rc_service_stop_failure_errno()` and releases the lifecycle lock. Production C unchanged; rerun Process inventory on this exact commit.
+- Exact SHA `38bf9960aa09ee6367a3f4dcc10ab2a52bd82beb`: PID 1 notification queue #52136381304 PASS; AI handoff docs #52136381220 PASS; all 11 push workflows returned for this SHA completed SUCCESS. Logger #52134666163 on `0e7d03bc0afa14eabf61b68f34bd5c69781c0f1c` and Crond #52135355028 on `d20f33020451f6d255e9b90d9b6d2f92f8ed086c` also PASS on their exact repair SHAs. No local test/build claim.
+
+---
+
 ## 2026-12-27 — Give PID 1 telnetd source checks a dedicated stop-finisher contract
 
 - Exact-SHA PID 1 run #52135813182 on `ef0302af9ccb179d702a08b0ac94be4cb44d44a3` passed all GNU89/ASan policy tests, then failed the final Python integration checker because it still grouped `stop_telnetd()` with start/run wrappers and expected `telnetd_lifecycle_lock_finish()`. Public telnetd stop now intentionally clears errno, captures the stop result/errno, and calls `telnetd_stop_lifecycle_lock_finish()`; the dedicated telnetd checker already validates that contract.
