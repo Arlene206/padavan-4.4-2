@@ -241,6 +241,27 @@ process_pidfile_confirm_absent(const char *path, pid_t pid,
 }
 
 static enum process_presence
+process_pidfile_confirm_missing_identity_absent(
+	const char *path, const struct process_snapshot *snapshot)
+{
+	pid_t current_pid = 0;
+	unsigned long long current_start_time = 0;
+	int read_result, read_error = 0;
+
+	if (!path || !*path || !snapshot) {
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	read_result = process_pidfile_read(
+		path, &current_pid, &current_start_time);
+	if (read_result != 0)
+		read_error = errno > 0 ? errno : EIO;
+	return process_pidfile_missing_snapshot_result(
+		snapshot->state, snapshot->error, read_result, read_error);
+}
+
+
+static enum process_presence
 process_pidfile_confirm_identity_absent(
 	const char *path, pid_t pid, unsigned long long start_time,
 	const struct process_snapshot *snapshot)
@@ -418,8 +439,12 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 		pid, start_time, identity, &needs_absence_recheck, NULL, NULL);
 	if (state == PROCESS_PRESENCE_ABSENT && needs_absence_recheck) {
 		(void)process_inventory_scan(process_name, &recheck_snapshot);
-		state = process_pidfile_confirm_identity_absent(
-			path, pid, start_time, &recheck_snapshot);
+		if (read_result != 0 && read_error == ENOENT)
+			state = process_pidfile_confirm_missing_identity_absent(
+				path, &recheck_snapshot);
+		else
+			state = process_pidfile_confirm_identity_absent(
+				path, pid, start_time, &recheck_snapshot);
 		saved_errno = errno;
 		process_snapshot_release(&recheck_snapshot);
 		errno = saved_errno;
@@ -587,9 +612,16 @@ process_pidfile_read_identity_set_internal(
 		for (i = 0; i < path_count; i++) {
 			if (!entries[i].needs_absence_recheck)
 				continue;
-			entries[i].state = process_pidfile_confirm_identity_absent(
-				pidfile_paths[i], entries[i].pid,
-				entries[i].start_time, &recheck_snapshot);
+			if (entries[i].read_result != 0 &&
+			    entries[i].read_error == ENOENT)
+				entries[i].state =
+					process_pidfile_confirm_missing_identity_absent(
+						pidfile_paths[i], &recheck_snapshot);
+			else
+				entries[i].state =
+					process_pidfile_confirm_identity_absent(
+						pidfile_paths[i], entries[i].pid,
+						entries[i].start_time, &recheck_snapshot);
 			entries[i].state_error =
 				entries[i].state == PROCESS_PRESENCE_UNKNOWN ?
 				(errno > 0 ? errno : EIO) : 0;

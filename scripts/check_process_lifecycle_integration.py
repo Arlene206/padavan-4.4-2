@@ -1257,6 +1257,7 @@ assert (
 assert pidfile_identity_set_compact.count(
     "process_pidfile_confirm_identity_absent("
 ) == 1
+assert "process_pidfile_confirm_missing_identity_absent(pidfile_paths[i],&recheck_snapshot)" in pidfile_identity_set_compact
 assert "process_pidfile_set_state_record(" in pidfile_identity_set_compact
 assert "process_pidfile_set_state_result(" in pidfile_identity_set_compact
 assert "process_identity_validate_with_ops(" in pidfile_identity_helper_compact
@@ -1278,6 +1279,15 @@ assert "snapshot->state==PROCESS_PRESENCE_UNKNOWN" in identity_recheck_compact
 assert "snapshot->items[i].pid==pid" in identity_recheck_compact
 assert "errno=EAGAIN;" in identity_recheck_compact
 assert "process_pidfile_confirm_absent(path,pid,start_time)" in identity_recheck_compact
+missing_identity_recheck = c_function_body(
+    pidfile_source, "process_pidfile_confirm_missing_identity_absent("
+)
+missing_identity_recheck_compact = "".join(missing_identity_recheck.split())
+assert "process_pidfile_read(path,&current_pid,&current_start_time)" in missing_identity_recheck_compact
+assert "process_pidfile_missing_snapshot_result(snapshot->state,snapshot->error,read_result,read_error)" in missing_identity_recheck_compact
+assert "process_pidfile_confirm_missing_identity_absent(path,&recheck_snapshot)" in pidfile_source
+assert "test_process_pidfile_batch_missing_authority_uses_shared_recheck" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
+assert "assert(fake.inventory_scans == 3)" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert pidfile_identity_helper_compact.count(
     "process_pidfile_confirm_identity_absent(path,pid,start_time,snapshot)"
 ) == 2

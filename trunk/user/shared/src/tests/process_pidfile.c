@@ -671,6 +671,7 @@ struct pidfile_identity_fake_process {
 struct pidfile_identity_fake_context {
 	struct pidfile_identity_fake_process process;
 	int directory_index;
+	unsigned int inventory_scans;
 	int expose_process;
 	int expose_process_after_scan;
 	char process_name[64];
@@ -687,6 +688,7 @@ pidfile_identity_fake_dir_open(void *opaque, const char *path)
 	struct pidfile_identity_fake_context *context =
 		(struct pidfile_identity_fake_context *)opaque;
 	assert(strcmp(path, "/proc") == 0);
+	context->inventory_scans++;
 	context->directory_index = 0;
 	return context;
 }
@@ -1152,6 +1154,50 @@ test_process_pidfile_pid_reuse_during_identity_validation_is_unknown(
 
 
 static void
+test_process_pidfile_batch_missing_authority_uses_shared_recheck(
+	const char *argv0)
+{
+	char first_path[] = "/tmp/process-pidfile-batch-missing-a.XXXXXX";
+	char second_path[] = "/tmp/process-pidfile-batch-missing-b.XXXXXX";
+	const char *pidfile_paths[2];
+	const char *process_name;
+	const char *slash;
+	struct pidfile_identity_fake_context fake;
+	int first_fd, second_fd, scan_error;
+	enum process_presence state;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	first_fd = mkstemp(first_path);
+	assert(first_fd >= 0);
+	second_fd = mkstemp(second_path);
+	assert(second_fd >= 0);
+	assert(close(first_fd) == 0);
+	assert(close(second_fd) == 0);
+	assert(unlink(first_path) == 0);
+	assert(unlink(second_path) == 0);
+
+	/* A complete no-match scan plus two still-missing authorities is ABSENT. */
+	pidfile_identity_fake_init(&fake, (pid_t)4321, process_name, argv0, 1234ULL);
+	fake.expose_process = 0;
+	pidfile_paths[0] = first_path;
+	pidfile_paths[1] = second_path;
+	scan_error = -1;
+	errno = 0;
+	state = process_pidfile_read_identity_set_with_ops(
+		pidfile_paths, 2, process_name, &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_ABSENT);
+	assert(scan_error == 0 && errno == 0);
+	/* Initial scan, missing-file refresh, and exactly one shared final scan. */
+	assert(fake.inventory_scans == 3);
+}
+
+
+static void
 test_process_pidfile_set_publication_after_snapshot(const char *argv0)
 {
 	char pidfile_path[] = "/tmp/process-pidfile-set-race.XXXXXX";
@@ -1327,6 +1373,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_identity_set(argv[0]);
 	test_process_pidfile_pid_reuse_generation_change_is_unknown(argv[0]);
 	test_process_pidfile_pid_reuse_after_snapshot_is_unknown(argv[0]);
+	test_process_pidfile_batch_missing_authority_uses_shared_recheck(argv[0]);
 	test_process_pidfile_pid_reuse_during_identity_validation_is_unknown(argv[0]);
 	test_process_pidfile_set_publication_after_snapshot(argv[0]);
 	test_process_pidfile_set_daemon_appears_before_pidfile_publication(
