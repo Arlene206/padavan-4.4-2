@@ -124,9 +124,22 @@ restore_merge = router_compact.index("boot_services_status = nvram_restore_optio
 rwfs_merge = router_compact.index("boot_services_status, rwfs_mount_status", restore_merge)
 modules_merge = router_compact.index("boot_services_status, boot_modules_status", rwfs_merge)
 assert restore_merge < rwfs_merge < modules_merge
-assert "int optware_start_status = start_rwfs_optware();" in router_init
-assert "boot_services_status, optware_start_status" in router_compact
-assert router_compact.index("start_rwfs_optware();") < router_compact.index(
-    "boot_services_status = rc_first_service_start_status( boot_services_status, optware_start_status);")
+router_init_compact = "".join(router_init.split())
+assert "intoptware_start_status,optware_start_errno;" in router_init_compact
+optware_dispatch = router_init_compact.index("optware_start_status=start_rwfs_optware();")
+optware_capture = router_init_compact.index("optware_start_errno=errno;", optware_dispatch)
+optware_log = router_init_compact.index(
+    '"initialMTDOptwarestartupcouldnotbecompleted(status=%d,errno=%d)"',
+    optware_capture,
+)
+optware_merge = router_init_compact.index(
+    "boot_services_status=rc_service_start_status_with_errno(boot_services_status,optware_start_status,optware_start_errno);",
+    optware_log,
+)
+assert (
+    "errno=0;optware_start_status=start_rwfs_optware();optware_start_errno=errno;"
+    in router_init_compact
+)
+assert optware_dispatch < optware_capture < optware_log < optware_merge
 assert "initial MTD Optware startup could not be completed" in router_init
 print("RWFS mount, Optware launch result propagation and retry wiring: PASS")

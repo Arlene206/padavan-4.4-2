@@ -362,15 +362,17 @@ assert "crond restart after initial crontab update failed (status=%d, errno=%d)"
 assert "int crond_status, crond_errno, crond_error;" in crontab_persist
 assert "errno = 0;" in crontab_persist
 assert "crond_errno = errno;" in crontab_persist
-assert "crond_error = rc_service_start_failure_errno(crond_status, crond_errno);" in crontab_persist
+crontab_persist_compact = "".join(crontab_persist.split())
+assert "crond_error = rc_service_start_failure_errno(" in crontab_persist
+assert "crond_status, crond_errno);" in crontab_persist
 assert "rc_service_start_status_with_errno(" in crontab_persist
-assert crontab_persist.index("storage_save_status = write_storage_to_mtd();") < crontab_persist.index(
-    "boot_services_status = rc_first_service_start_status("
-) < crontab_persist.index("crond_status = restart_crond();") < crontab_persist.index(
-    "crond_errno = errno;"
-) < crontab_persist.index("crond_error = rc_service_start_failure_errno(") < crontab_persist.index(
-    "crond restart after initial crontab update failed (status=%d, errno=%d)"
-) < crontab_persist.index("rc_service_start_status_with_errno(")
+assert crontab_persist_compact.index("storage_save_status=write_storage_to_mtd();") < crontab_persist_compact.index(
+    "boot_services_status=rc_first_service_start_status("
+) < crontab_persist_compact.index("crond_status=restart_crond();") < crontab_persist_compact.index(
+    "crond_errno=errno;"
+) < crontab_persist_compact.index("crond_error=rc_service_start_failure_errno(") < crontab_persist_compact.index(
+    "crondrestartafterinitialcrontabupdatefailed(status=%d,errno=%d)"
+) < crontab_persist_compact.index("rc_service_start_status_with_errno(")
 crontab_error = function_body(init_router, "else if (crontab_status != 0)")
 assert "boot_services_status = rc_first_service_start_status(" in crontab_error
 assert "initial crontab update failed (status=%d)" in crontab_error

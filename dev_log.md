@@ -1,3 +1,12 @@
+## 2026-12-27 — Align Crond and RWFS Optware integration checkers with errno-aware PID1 callers
+
+- Exact source SHA `b9a7a2e453840d3fa5acac070e91dbef9a6ff03e` exposed two checker-only failures after the MTD Optware PID1 errno fix. Crond lifecycle #52162452041 passed its GNU89/ASan/UBSan daemon, BusyBox child-wait, lifecycle-lock and crontab concurrency tests, then failed because a checker expected the multiline `crond_error = rc_service_start_failure_errno(...)` call to appear on one source line. XY-C1 #52162451821 passed its earlier checks through RWFS mount policy and errno helper-header validation, then failed because `check_rwfs_mount_integration.py` still expected the old one-variable Optware declaration and direct first-status merge.
+- Updated both source checkers to normalize C whitespace and assert the new immediate errno capture, diagnostic and errno-aware aggregate order. No production-code rollback was made; the failures were stale source contracts.
+- On exact b9 SHA, PID1 mdev #52162452141, Process inventory/lifecycle #52162451854, AI docs #52162451869, firewall startup #52162451738, MTD storage #52162451798, and other completed regression suites passed. Crond #52162452041 and XY-C1 #52162451821 failed as described; the XY-C1 firmware build, TRX verification and artifact upload were skipped because its source checker failed. A number of independent workflows were still in progress at the last poll.
+- The checker-only repair SHA and its Actions must be verified independently. No local compiler/test, MIPS/TRX or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Preserve MTD Optware worker errno in PID 1 boot status
 
 - Caller trace confirmed a distinct errno-loss path: `start_rwfs_optware()` forwards the `-1` returned by `rwfs_optware_start_worker()`; pipe/fork/signal-mask launch failures restore their saved errno. PID 1 previously merged only the negative sentinel with `rc_first_service_start_status()`, so later boot work could erase the actual launch cause.
