@@ -1,55 +1,37 @@
-# 2026-12-27 接力更新
+# 2026-12-27 接力更新 — DHCPv6 IA、无线 AP、Shadowsocks 与精确 SHA 状态
 
-本轮接力基线：`cd454d315d0e97eb09762f849a2456982d998160`（以下记录均以该 main HEAD 为准）。
-备份分支 `backup/pre-plugin-overhaul-2026-11-14` 当前 SHA：`72f4f157a084f8184b9597ca5bf334b8080e5807`；冻结备份，不移动、不覆盖。
+本记录的代码验证基线为 `3207259f3e556cbfd9d6b027d374ebf82943a2da`；本次接力文档将以单个 Git tree/commit 原子更新，下一位 GPT 启动时仍须重新读取 main ref。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读、不移动、不覆盖。
 
-## 最近提交
-- `cd454d315d0e97eb09762f849a2456982d998160` — test(wireless): make AP cleanup checks whitespace robust
-- `91a6e03ec8b4f01576c9cf3fb8380c45e19bbc7c` — test(inicd): inspect internal AP startup lifecycle
-- `edb9f4af5a49e58b5982ef3543ae9eb74c6d7fc8` — test(wireless): match normalized AP cleanup records
-- `49a0a33b344db3d302c406c513b146763c2438dc` — test(wireless): match multiline AP cleanup records
-- `1d1e0308dec2c11919ffab9b69b29fc0a30c18e2` — fix(wireless): block bridge on incomplete AP teardown
-- `212f3a1a0ab2c08ec36759e20d5aa05df634ea2b` — test(wireless): match multiline WDS cleanup wrapper signatures
-- `5b2151d3870fc3b0cbff44e3a1ca0444331965cd` — test(wireless): verify WDS cleanup wrappers across build variants
-- `813c34c3dac0fe58fc97f65838314274e525a9ab` — test(wireless): cover WDS cleanup fail-closed contract
-- `d1505dbdcc337e1a03d04bd6e461b0c90ddb33a6` — fix(wireless): block bridge on incomplete WDS teardown
-- `f7172fe9add64d08777c8fede92eb7e31f91e29f` — test(wireless): verify independent inactive VIF cleanup status
+## 本轮逻辑提交
+- `64b38c47188ed0895e64ae2ffcfac364af3218de` — 修复 RStats compact-source guard 的不可满足断言。
+- `aac43c87fe2b56e2b5a561aee7849b9c7c57a5db`、`5bf4bf5535eda1555ad748f870413bdcb4b3b99c`、`755f4cd4d764986aadd1933239a8925074f351da` — 主 AP M2U/不确定 bring-up 失败时执行接口 down 回滚；MLME 状态发布失败时不启动主 AP；guest 与无线 workflow source contract 跟进。
+- `66daf8c22cce61b82bb71fdc5b5bc14cf7311e91` — 修复 Shadowsocks `gen_include()` 从全表快照和 nat/mangle 专用快照重复收录规则的问题；加入 AWK 错误注入、last-good 文件保留及 runtime restore 唯一性检查。
+- `e9b91d027d088c797a763c683f8f4dae6ad26af5` — 对齐 Process checker 的 RStats SIGHUP compact-source assertion。
+- `dddea3da19b1aa046f8ad8e189af01ca8f816b6b` — `update_ia()` 不再忽略 authentication 参数更新失败和 invalidated IA 的 `remove_ia()` cleanup 失败；将错误合入 Reply 结果，令失败 Reply 保持可重试。
+- `3207259f3e556cbfd9d6b027d374ebf82943a2da` — 修复 DHCPv6 source-order checker 的多行调用匹配；产品 C 源码相对 `dddea3d` 未改变。
 
-## 基线 SHA 的 GitHub Actions
-- Process inventory and lifecycle fail-closed regression: in_progress (run 52104917181)
-- HTTPD Authentication and Security Regression: in_progress (run 52104917024)
-- AI handoff documentation contract: completed / success (run 52104917053)
-- GitHub Actions Workflow File Size Guard: completed / success (run 52104916993)
-- Wireless radio state regression: completed / success (run 52104916959)
+## 精确 SHA 验证
+- `3207259f`: DHCPv6 IA publication/delegated-prefix regression #52114707610 PASS（GNU89/Werror、ASan/UBSan C 回归及 source checker）；AI handoff docs #52114707651 PASS。
+- `dddea3d`: Process inventory/lifecycle #52114566322 PASS；USB storage hotplug #52114566410 PASS；NVRAM transaction audit #52114566305 PASS。
+- `dddea3d`: XY-C1 Firmware Validation #52114566284 仍 IN_PROGRESS，停留在 Build XY-C1；TRX verification 与 artifact upload 尚未完成，不能声称 L3。
+- `755f4cd4`: Wireless radio state #52112653858 PASS。
+- `66daf8c2`: Shadowsocks process lifecycle #52113125398 PASS。
+- 当前没有实机 L4 结果。代码测试来自 GitHub Actions；本环境没有完整本地 checkout，未声称本地 MIPS/TRX 编译。
 
-## 当前开发状态
-- 持续处理无线启动/回滚 fail-closed：APCLI、WDS 和 AP 启动入口提供独立 cleanup status，`init_bridge` 将回滚失败并入 bridge setup status，避免启动失败但残留接口仍被桥接。
-- 已保留旧无线启动公开 API，并新增显式 cleanup-status 包装入口；回归测试覆盖 rollback errno 归一化及启动失败后 teardown 状态独立性。
-- Guest-LAN 与 process-lifecycle 检查器已补 AP cleanup assertions；无线状态检查器也应持续校验 AP/WDS cleanup 变量、包装调用、错误标签和 bridge fail-closed gate。
-- 最近检查发现过 checker 对 C 多行调用/空白归一化过于敏感；检查器应验证独立 token/结构，不要依赖完整源代码调用恰好在一行。
+## 下一项第一任务
+1. 继续检查 XY-C1 #52114566284（head `dddea3d`）直到结束；若 FAIL，读取失败 job log 修复；只有 Build、TRX verification、artifact upload 同一生产 SHA 全部 PASS 才能登记 L3。
+2. PENDING 不阻塞其他独立工作。下一项代码审查从 roadmap P1 的 RC/PID 1 / service lifecycle 调用链继续，寻找新的可复现 caller-backed 错误，不重复审计本轮已关闭的 AP rollback、Shadowsocks nat/mangle restore 和 DHCPv6 `update_ia()` 两条错误路径。
+3. 每项仍按完整 tree + 单一原子 commit + `expected_sha`、`force=false` 更新 main；备份分支始终只读。无明确缺陷时不要为凑提交改代码。
 
 ## 验证边界
-- 已通过 GitHub Git Data API 构建完整 tree、创建原子 commit，并用 `expected_sha` 非强制更新 main；没有 force push。
-- 此环境未执行目标路由器上的无线、桥接或硬件回归；不能声称硬件验证通过。
-- Actions 结果仅按上方列出的精确 SHA/run 记录；PENDING 不当作 PASS。
+- DHCPv6 首轮 `dddea3d` run #52114566318 仅因 checker 对多行 helper 调用使用 raw literal 断言而 FAIL；checker 在 `3207259` 归一化后，最终 exact-head run #52114707610 PASS。不能把首轮 FAIL 隐去，也不能把修 checker 的 PASS 倒算成产品代码新编译。
+- Storage/NVRAM/Process 通过的是 `dddea3d`；`3207259` 仅更新 checker 与文档，没有改变该生产代码。
+- L3/L4 按同一生产 SHA 的真实 Build/TRX/artifact 和实机证据分别认定。
 
-## 下一项任务
-1. 检查本接力基线及后续提交的所有相关 Actions；先处理第一项真实 FAIL，保留通过项不重复审计。
-2. 如 AP cleanup 检查器仍失败，先修正检查器的多行/空白匹配，再重跑对应 SHA；然后继续审查 `init_bridge` 中每个 radio 的 startup、rollback、bridge activation 三段状态是否都闭环。
-3. 完成当前安全切片后更新本文件与 `dev_log.md`，记录精确提交 SHA、host regression 和 Actions 状态。
+## Mandatory handoff checkpoint
+The checkpoint is mandatory; a document edit is conditional. Re-read live refs and exact-head Actions, record the first concrete next action, and leave accurate files unchanged when no material information has changed.
 
-## 本轮基线最近提交列表
-- `cd454d315d0e97eb09762f849a2456982d998160` — test(wireless): make AP cleanup checks whitespace robust
-- `91a6e03ec8b4f01576c9cf3fb8380c45e19bbc7c` — test(inicd): inspect internal AP startup lifecycle
-- `edb9f4af5a49e58b5982ef3543ae9eb74c6d7fc8` — test(wireless): match normalized AP cleanup records
-- `49a0a33b344db3d302c406c513b146763c2438dc` — test(wireless): match multiline AP cleanup records
-- `1d1e0308dec2c11919ffab9b69b29fc0a30c18e2` — fix(wireless): block bridge on incomplete AP teardown
-- `212f3a1a0ab2c08ec36759e20d5aa05df634ea2b` — test(wireless): match multiline WDS cleanup wrapper signatures
-- `5b2151d3870fc3b0cbff44e3a1ca0444331965cd` — test(wireless): verify WDS cleanup wrappers across build variants
-- `813c34c3dac0fe58fc97f65838314274e525a9ab` — test(wireless): cover WDS cleanup fail-closed contract
-- `d1505dbdcc337e1a03d04bd6e461b0c90ddb33a6` — fix(wireless): block bridge on incomplete WDS teardown
-- `f7172fe9add64d08777c8fede92eb7e31f91e29f` — test(wireless): verify independent inactive VIF cleanup status
-
+---
 ---
 
 # 2026-12-27 最新接力检查点

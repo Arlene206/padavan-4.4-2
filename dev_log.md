@@ -1,3 +1,13 @@
+## 2026-12-27 — Close host regressions and refresh cross-session checkpoint
+
+- Main code/checker baseline before this documentation checkpoint: `3207259f3e556cbfd9d6b027d374ebf82943a2da`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Wireless AP rollback (M2U failure and uncertain main-VIF bring-up), Shadowsocks duplicate nat/mangle restore prevention, and DHCPv6 IA Reply error aggregation were implemented in separate atomic source/test/checker commits. The exact source/host results are recorded in SESSION_HANDOFF.md and REFACTOR_ROADMAP.md.
+- DHCPv6 IA #52114707610 and AI handoff #52114707651 PASS on `3207259`. Process #52114566322, USB storage #52114566410, and NVRAM #52114566305 PASS on production SHA `dddea3d`. Wireless #52112653858 PASS on `755f4cd`; Shadowsocks #52113125398 PASS on `66daf8c`.
+- XY-C1 #52114566284 for production SHA `dddea3d` is still IN_PROGRESS at Build XY-C1; no TRX/artifact result and no current L3 claim. No router L4 result. Initial DHCP checker failure #52114566318 on `dddea3d` was a raw multiline source assertion; the checker-only fix in `3207259` is now green on exact-head run #52114707610.
+- Next task: poll the outstanding exact-source XY-C1 run; continue independent P1 RC/PID 1 and service-lifecycle review while pending. No new source defect was assumed in the storage or remaining IA timerless cleanup paths during this pass.
+
+---
+
 ## 2026-12-27 — Normalize DHCPv6 IA source-order assertion
 
 - The first exact-head DHCPv6 IA run for `dddea3da19b1aa046f8ad8e189af01ca8f816b6b` passed every GNU89/ASan/UBSan C regression, including both new cleanup retry tests, but failed in the Python source checker because it searched for a multi-line C function call as a single raw substring.
