@@ -5,12 +5,12 @@ This repository is developed continuously across GPT conversations. Recover once
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development target: `main` only.
-- Live `main` at this checkpoint: `6d44048eafa56b4508b1ce1d051945eda27363d2`; this commit repairs an indentation error in the Process workflow's inline Python and is based on that exact parent.
+- Live `main` at this checkpoint: `0b305e79d73721a1d296cd0370a401c697ad7b80`; this checker/handoff fix is based on that exact parent. Re-fetch live main before another write.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
-- Legacy PR #1 changes are already present on main; no repeat audit needed.
-- Active P1: shared Process PID-file identity and Multi-WAN batch generation revalidation. Source/test commit `d306103`; fake-procfs declaration fix `1fd00c5`; VPN checker-scope correction `dac7f98`; Process workflow-boundary update `6d44048`.
-- Exact VPN server lifecycle #52053008663 on parent `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS. Process inventory #52052839209 on `1fd00c5` PASS. Process fail-closed #52052839243 on `1fd00c5` FAILED at a stale boundary lookup. Workflow update `6d44048` then failed before jobs could start because the replacement multiline Python statement was indented outside the YAML literal block. THIS COMMIT corrects the indentation.
-- No local checkout/compiler is available; local tests are NOT RUN. Firmware L3 and hardware L4 are NOT VERIFIED for this SHA.
+- Legacy PR #1 work is already on main; do not repeat that audit.
+- Active P1 is shared Process PID-file identity and Multi-WAN batch generation revalidation. Production/test commit `d306103`, fake-procfs declaration fix `1fd00c5`, VPN checker scope fix `dac7f98`, Process workflow boundary/indentation fixes `6d44048` and `0b305e7`.
+- Exact Process run #52053251285 on `0b305e79d73721a1d296cd0370a401c697ad7b80` FAILED only at the shared-library/RC integration checker: its compact-source assertion expected `entries==NULL`, while the actual defensive condition is `(!entries&&entry_count!=0)`. The underlying C PID-file regression step completed before this source-checker failure.
+- Exact VPN run #52053008663 on `dac7f98` PASS. No local checkout/compiler is available; local test execution is NOT RUN. Firmware L3 and hardware L4 are NOT VERIFIED for this source SHA.
 
 ## Engineering baseline and changes completed in this work series
 
@@ -53,20 +53,18 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-P1 — Complete shared Process PID-file batch generation revalidation.
+P1 — Finish shared Process PID-file batch generation revalidation.
 
-- Final batch snapshot confirms a stale PID-file target only if every other same-name live PID is authorized by a different batch entry already validated RUNNING with exact PID/start-time identity. The same stale target PID being live/reused remains UNKNOWN/EAGAIN.
-- Single-path checks pass `NULL, 0`, retaining per-WAN PID-specific behavior; another PPPD link does not block the current one.
-- GNU89 regression `test_process_pidfile_batch_recheck_rejects_untracked_generation` covers a validated sibling and an untracked same-name process appearing only in the final scan.
-- Current failure is test plumbing: after correcting the relocated struct boundary, the workflow YAML was invalid because the continuation lines in the inline Python call lost their required indentation. THIS COMMIT only restores YAML/Python indentation.
+- Final batch snapshot permits another same-name process only when a different batch PID-file entry was already validated RUNNING with exact PID/start-time identity. An untracked generation or reused target PID is UNKNOWN/EAGAIN.
+- Single-path reads pass `NULL, 0`, preserving per-WAN PID-specific behavior so another PPPD instance cannot block the current WAN.
+- Regression `test_process_pidfile_batch_recheck_rejects_untracked_generation` covers a validated sibling and an additional same-name process appearing only in the final inventory.
+- Process workflow source-boundary and YAML indentation have been corrected. The current remaining CI failure is a stale compact-source spelling in `scripts/check_process_lifecycle_integration.py`; THIS COMMIT changes the assertion to match the exact parenthesized C condition. No product source change is made in THIS commit.
 
 ## Verification boundary
 
-- Exact Process inventory #52052839209 on `1fd00c590616509ed857fd5ca19e6083f66c5131` PASS.
-- Exact Process fail-closed #52052839243 on `1fd00c5` failed at the inline source-contract boundary with `ValueError: substring not found`; its preceding GNU89 `-Werror`, ASan/UBSan PID-file test binary compiled and ran with `process PID-file record regression: PASS`.
-- Workflow-file update #52053159052 on `6d44048eafa56b4508b1ce1d051945eda27363d2` failed before starting jobs because the new multiline Python statement was dedented out of the YAML `run: |` block. No test result can be inferred from that run. THIS COMMIT restores indentation and must be validated by a new exact-head Process run.
-- VPN lifecycle #52053008663 on exact `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS.
-- Parent `c381708` Process #52051779417 PASS (156/156), Service ESRCH #52051779407 PASS, LLTD #52051779405 PASS, HTTPD #52051779412 PASS. No local tests or firmware L3/router L4 are claimed for the current SHA.
+- Exact Process run #52053251285 on `0b305e79d73721a1d296cd0370a401c697ad7b80` FAILED at step `Verify shared-library and RC integration boundaries`, line 1282, asserting `entries==NULL&&entry_count!=0`. The actual compact C expression contains explicit parentheses around `!entries`, so the assertion is corrected here. The PID-file C regression step completed before that final checker failed; this is not a full workflow PASS.
+- Process inventory #52052839209 on `1fd00c590616509ed857fd5ca19e6083f66c5131` PASS. VPN lifecycle #52053008663 on `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS. Both are older SHAs and must not be treated as exact-head validation.
+- No local C/Python tests were run (no local checkout/toolchain). Firmware MIPS/uClibc L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -76,11 +74,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect the Process inventory/fail-closed run whose head SHA exactly matches it. Confirm the workflow YAML loads and its inline Python locates `process_pidfile_read_identity_set_internal()` as the single-path wrapper boundary. Confirm the C PID-file identity regression, especially the batch sibling allowlist/untracked-generation test, remains green under GNU89, `-Werror`, ASan and UBSan.
+Fetch live `main` and inspect exact-head push Actions, especially Process inventory/fail-closed and VPN server lifecycle. Confirm the updated shared-library/RC integration checker accepts the literal parenthesized condition `(!entries&&entry_count!=0)`, the GNU89 `-Werror` ASan/UBSan PID-file regression remains green, and the Multi-WAN untracked-generation regression executes.
 
-If it fails, inspect the first causal failure (YAML parse, source-contract, or C test) and repair that layer without weakening batch PID-file authority or per-WAN single-path semantics. VPN server lifecycle passed on parent `dac7f98`; recheck an exact-head run if triggered by the next commit. If PENDING, continue an independent P1 task and return to it after validation.
+If Process or VPN fails, inspect the first failing step/log and repair the exact source/test/checker cause without weakening batch authority or single-path PID-specific semantics. If pending, continue an independent queued P1 task and return to the run. After exact-head Process/VPN PASS, rotate to the next high-risk unaudited user-space module.
 
-No firmware L3 or hardware L4 claim without exact-SHA build/artifact/boot evidence.
+No firmware L3 or hardware L4 claim without exact-SHA build artifacts or physical-router evidence.
 
 ## Standing rules
 

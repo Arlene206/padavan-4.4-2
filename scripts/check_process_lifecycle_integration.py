@@ -1279,7 +1279,7 @@ assert "snapshot->state==PROCESS_PRESENCE_UNKNOWN" in identity_recheck_compact
 assert "snapshot->items[i].pid==pid" in identity_recheck_compact
 assert "process_pidfile_batch_pid_is_authorized(entries,entry_count,snapshot->items[i].pid,snapshot->items[i].start_time)" in identity_recheck_compact
 assert "snapshot->state==PROCESS_PRESENCE_RUNNING&&(snapshot->count==0||!snapshot->items)" in identity_recheck_compact
-assert "entries==NULL&&entry_count!=0" in identity_recheck_compact
+assert "(!entries&&entry_count!=0)" in identity_recheck_compact
 assert "errno=EAGAIN;" in identity_recheck_compact
 assert "process_pidfile_confirm_absent(path,pid,start_time)" in identity_recheck_compact
 missing_identity_recheck = c_function_body(

@@ -1,3 +1,12 @@
+## 2026-12-27 11:57 Beijing — Match Process PID-file checker to parenthesized NULL guard
+
+- Exact Process run #52053251285 on `0b305e79d73721a1d296cd0370a401c697ad7b80` failed only at `scripts/check_process_lifecycle_integration.py:1282`, where the whitespace-compacted source assertion expected `entries==NULL&&entry_count!=0`. The production guard is `(!entries && entry_count != 0)`, so the compact representation is `(!entries&&entry_count!=0)`. THIS commit fixes that checker contract; product source is unchanged.
+- The Process job completed all 156 steps; the C PID-file regression had completed before the final source-integration checker failure. Do not count the whole workflow as PASS.
+- Previous Process inventory #52052839209 on `1fd00c5` PASS and VPN lifecycle #52053008663 on `dac7f98` PASS, but both predate the current source/checker chain. Exact-head Process/VPN Actions remain required.
+- No local tests were run; no firmware L3 or physical-router L4 verification is claimed.
+
+---
+
 ## 2026-12-27 11:53 Beijing — Restore YAML block indentation in Process source contract
 
 - The updated inline Process source contract in `6d44048eafa56b4508b1ce1d051945eda27363d2` correctly changed the function boundary from the relocated `struct process_pidfile_read_entry` to `process_pidfile_read_identity_set_internal()`, but the two continuation lines were inadvertently dedented outside the workflow's YAML `run: |` block.
