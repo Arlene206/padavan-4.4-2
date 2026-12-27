@@ -1,3 +1,12 @@
+## 2026-12-27 — Align DNSMasq checker with explicit ARP snapshot branch
+
+- Exact-main DNSMasq run #52126662254 on `88c937063fab77f9498e9b361ce1bb1f9fdc0284` passed the corrected GNU89 restart-policy regression and preceding lifecycle tests, then failed only in the final embedded source checker (Python line 312).
+- The checker still expected the old ternary `arp_status = snapshot_status ?`, while the production implementation now uses explicit `if (snapshot_status) { arp_status = snapshot_status; } else { arp_status = arpbind_clear(previous_ethers); }` control flow. Updated the source contract to verify both explicit branches and their order; no production C source changed.
+- The corrected status-selection unit assertion from the preceding commit is now verified PASS in this exact run. The new main SHA must pass the full DNSMasq run before this slice is closed.
+- Continue independent P1 caller-backed RC service review while Actions run; the next identified candidate is Samba `stop_nmbd()` errno preservation across its diagnostic log, subject to verifying the full stop-call contract first.
+
+---
+
 ## 2026-12-27 — Correct DNSMasq stop errno regression contract
 
 - Exact-main run #52125965617 on `566a4b6374d469d9975f31f01416edae774c219b` failed at the GNU89 DNSMasq restart-policy regression after preceding DNSMasq cleanup, publication, and snapshot checks passed.

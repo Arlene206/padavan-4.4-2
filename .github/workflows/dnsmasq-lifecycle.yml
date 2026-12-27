@@ -874,7 +874,10 @@ jobs:
           dnsmasq_stop = function_body(services, "stop_dns_dhcpd_locked(void)")
           dnsmasq_stop_cleanup = function_body(services, "stop_dns_dhcpd_locked_with_snapshot(")
           assert "dnsmasq_stop_policy_cleanup_status(status, arp_status)" in dnsmasq_stop_cleanup
-          assert "arp_status = snapshot_status ?" in dnsmasq_stop_cleanup
+          snapshot_branch = dnsmasq_stop_cleanup.index("if (snapshot_status)")
+          snapshot_copy = dnsmasq_stop_cleanup.index("arp_status = snapshot_status;", snapshot_branch)
+          snapshot_clear = dnsmasq_stop_cleanup.index("arp_status = arpbind_clear(previous_ethers);", snapshot_branch)
+          assert snapshot_branch < snapshot_copy < snapshot_clear
           assert "arpbind_clear(previous_ethers)" in dnsmasq_stop_cleanup
           assert "arpbind_ethers_snapshot_read(&previous_ethers)" in dnsmasq_stop
           assert "snapshot_status == 0 ? &previous_ethers : NULL" in dnsmasq_stop
