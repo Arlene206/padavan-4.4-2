@@ -3130,7 +3130,7 @@ miniupnpd_lifecycle_lock_finish(int lock_fd, int operation_status,
                                 const char *operation)
 {
 	int lock_errno;
-	int saved_errno = errno;
+	int saved_errno = miniupnpd_operation_errno(operation_status, errno);
 
 	if (miniupnpd_lifecycle_lock_release(lock_fd) == 0) {
 		errno = saved_errno;
@@ -3900,11 +3900,14 @@ static int
 stop_upnp_locked(void)
 {
 	char* svcs[] = { "miniupnpd", NULL };
-	int ret;
+	int ret, command_status, command_errno, failure_errno;
 	int scan_error;
 	enum process_presence state;
 
-	ret = kill_services(svcs, 3, 1);
+	errno = 0;
+	command_status = kill_services(svcs, 3, 1);
+	command_errno = errno;
+	ret = command_status;
 	state = miniupnpd_process_presence(&scan_error);
 	if (ret == 0) {
 		ret = miniupnpd_presence_error(state, scan_error);
@@ -3912,8 +3915,16 @@ stop_upnp_locked(void)
 			ret = miniupnpd_stop_policy_status(0,
 						   state == PROCESS_PRESENCE_RUNNING);
 	}
-	if (ret != 0)
+	if (ret != 0) {
+		/* Keep the stop command's error ahead of the secondary inventory scan. */
+		if (command_status != 0)
+			failure_errno = miniupnpd_operation_errno(
+				command_status, command_errno);
+		else
+			failure_errno = miniupnpd_operation_errno(ret, errno);
 		logmessage(LOGNAME, "miniupnpd did not stop cleanly (status %d)", ret);
+		errno = failure_errno;
+	}
 
 	return ret;
 }

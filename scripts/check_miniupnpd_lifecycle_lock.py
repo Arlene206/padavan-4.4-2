@@ -111,8 +111,10 @@ assert "unlink(" not in LOCK, "the stable lock inode must never be unlinked"
 
 finish = body(SERVICES, "miniupnpd_lifecycle_lock_finish(int lock_fd")
 finish_compact = compact(finish)
-assert "int saved_errno = errno;" in finish
+assert "int saved_errno = miniupnpd_operation_errno(operation_status, errno);" in finish
 assert "miniupnpd_lifecycle_lock_release(lock_fd) == 0" in finish
+assert "miniupnpd_operation_errno" in DAEMON_POLICY
+assert "miniupnpd_test_lifecycle_status_preserves_errno();" in DAEMON_TEST
 assert "lock_errno = errno ? errno : EIO;" in finish
 assert "if (operation_status != 0)" in finish
 assert "errno = saved_errno;" in finish
@@ -268,9 +270,16 @@ assert "return state != PROCESS_PRESENCE_ABSENT;" in DAEMON_POLICY
 assert "miniupnpd_test_failed_start_rollback_policy" in DAEMON_TEST
 
 stop = body(SERVICES, "static int\nstop_upnp_locked(void)")
+stop_compact = "".join(stop.split())
+assert "errno=0;command_status=kill_services(svcs,3,1);command_errno=errno;" in stop_compact
+assert "ret=command_status;" in stop_compact
+assert "failure_errno=miniupnpd_operation_errno(command_status,command_errno);" in stop_compact
+assert "failure_errno=miniupnpd_operation_errno(ret,errno);" in stop_compact
+assert "errno=failure_errno;" in stop_compact
 assert stop.index("kill_services(svcs, 3, 1)") < stop.index(
     "miniupnpd_process_presence(&scan_error)"
 )
+assert stop.index("errno = failure_errno;") > stop.index("logmessage(")
 check = body(SERVICES, "check_upnp_wanif_changed_locked(char *wan_ifname)")
 assert "get_wan_unit_value_copy_status(" in check
 assert '"ifname_t"' in check

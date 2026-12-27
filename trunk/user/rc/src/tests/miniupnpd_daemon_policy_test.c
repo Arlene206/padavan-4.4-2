@@ -84,6 +84,19 @@ miniupnpd_test_presence_policy(void)
 }
 
 static void
+miniupnpd_test_lifecycle_status_preserves_errno(void)
+{
+	/* Positive API statuses are authoritative over stale errno. */
+	assert(miniupnpd_operation_errno(ENOSPC, EACCES) == ENOSPC);
+	assert(miniupnpd_operation_errno(ENOSPC, 0) == ENOSPC);
+	/* Negative service-lifecycle results retain their operation errno. */
+	assert(miniupnpd_operation_errno(-1, EPERM) == EPERM);
+	assert(miniupnpd_operation_errno(-2, EACCES) == EACCES);
+	assert(miniupnpd_operation_errno(-3, 0) == EIO);
+	assert(miniupnpd_operation_errno(0, EACCES) == 0);
+}
+
+static void
 miniupnpd_test_identity_bound_signal(void)
 {
 	struct process_identity identities[2];
@@ -342,6 +355,7 @@ main(void)
 	test_miniupnpd_lan_interface_readiness_policy();
 
 	miniupnpd_test_presence_policy();
+	miniupnpd_test_lifecycle_status_preserves_errno();
 	miniupnpd_test_identity_bound_signal();
 	miniupnpd_test_checked_service_integer_reads();
 	miniupnpd_test_checked_bridge_mode_reads();

@@ -12,6 +12,7 @@ on:
       - "trunk/user/rc/src/services_ex.c"
       - "trunk/user/rc/src/services.c"
       - "scripts/check_miniupnpd_boot_errno.py"
+      - "scripts/check_miniupnpd_lifecycle_lock.py"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/tests/firewall_startup_policy.c"
   pull_request:
@@ -25,6 +26,7 @@ on:
       - "trunk/user/rc/src/services_ex.c"
       - "trunk/user/rc/src/services.c"
       - "scripts/check_miniupnpd_boot_errno.py"
+      - "scripts/check_miniupnpd_lifecycle_lock.py"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/tests/firewall_startup_policy.c"
 
@@ -218,3 +220,5 @@ jobs:
           PY
       - name: Verify PID 1 preserves MiniUPnP boot launcher errno
         run: python3 scripts/check_miniupnpd_boot_errno.py
+      - name: Verify MiniUPnP lifecycle status and errno propagation
+        run: python3 scripts/check_miniupnpd_lifecycle_lock.py

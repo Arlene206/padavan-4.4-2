@@ -30,6 +30,21 @@ miniupnpd_stop_policy_status(int stop_status, int daemon_running)
 	return daemon_running ? EBUSY : 0;
 }
 
+/*
+ * Lifecycle callers use both errno-style positive statuses and -1 with errno.
+ * Prefer a positive status over stale errno; preserve errno for negative
+ * process-lifecycle results, and never leak a zero/stale errno for a failure.
+ */
+static int
+miniupnpd_operation_errno(int operation_status, int operation_errno)
+{
+	if (operation_status == 0)
+		return 0;
+	if (operation_status > 0)
+		return operation_status;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 /* A failed detached start must treat UNKNOWN as possibly still active. */
 static int
 miniupnpd_failed_start_may_leave_daemon(enum process_presence state)
