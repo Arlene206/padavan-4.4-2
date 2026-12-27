@@ -1,3 +1,10 @@
+## 2026-12-27 — Repair escaped backslashes in Shadowsocks TPROXY cleanup regression
+
+- Base main: `cce4a69e18c9daabec788fa8a1c92fe81d5a93e2`; exact Shadowsocks workflow #52175761422 passed all shell syntax checks but failed `start_status.sh` at line 2372 with `\\: not found`.
+- Root cause: the generated multi-line TPROXY regression block contained doubled backslashes at line continuations and in printf newline escapes. POSIX `/bin/sh` treated the doubled continuation as a literal command; failure happened before the new state-injection cases ran.
+- Corrected only the inserted TPROXY regression block by collapsing each doubled backslash to one. Production `ss-rules` code from cce4 is unchanged.
+- Earlier startup, firewall, routing, ipset staging/address and restore regressions all printed PASS before the malformed fixture was reached. The corrected complete test and downstream Shadowsocks lifecycle checks need a new exact-head Action. No local shell test: no complete checkout is available.
+---
 ## 2026-12-27 — Propagate Shadowsocks TPROXY kernel-state cleanup failures
 
 - Base main: `43ddf51bbafd8f3273bf95698f28e455a4b3940c`; source review of `trunk/user/shadowsocks/scripts/ss-rules:flush_r()` found ignored return statuses from `ip rule del fwmark 0x01/0x01 table 100`, local loopback route deletion and all ten SS-owned ipset deletions, although adjacent iptables and atomic include cleanup already propagated backend errors.
