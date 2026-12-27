@@ -1464,6 +1464,11 @@ printf '%s\n' "$actual"
 EOF_FLUSH_STATUS_FOOTER
 } > "$FLUSH_STATUS_FIXTURE"
 
+SAVE_LOG="$TMP_DIR/flush-save.log"
+IPTABLES_LOG="$TMP_DIR/flush-iptables.log"
+: > "$SAVE_LOG"
+: > "$IPTABLES_LOG"
+
 for save_case in 'nat:61:0' 'mangle:62:3'; do
 	save_table=${save_case%%:*}
 	save_rest=${save_case#*:}
