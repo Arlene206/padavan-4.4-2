@@ -1,21 +1,21 @@
 # 2026-12-27 接力检查点更新
 
 ## 当前基线与 CI
-- 当前父提交：`eaa163674eb34cc9aa5fc7eb78e00a7f1f0b3055`（`test(rc): align IAPP wait-status integration contract`）。
-- 前一 SHA `f2410a03270ef601ef5755aef90c4d2193ca704c` 的 Process run #52094373337 在最后的 RC integration checker 失败；提交 `eaa163674eb34cc9aa5fc7eb78e00a7f1f0b3055` 将三处命令切换为匹配 raw wait-status 变量。
-- 对 `eaa163674eb34cc9aa5fc7eb78e00a7f1f0b3055` 的检查器复核发现 `"".join(command.split())` 会删除 C 字符串字面量 `"modprobe xt_TPROXY"` 内部的空格。此提交仅修正 checker：对命令 statement 用 raw source 匹配，单独 compact 无字符串字面量的 normalizer / aggregate 表达式，验证 errno clear → raw system wait → errno capture → system-command normalize → diagnostic → first-status aggregation。
-- `eaa163674eb34cc9aa5fc7eb78e00a7f1f0b3055` 的 Process lifecycle 与 AI handoff exact-head Actions 在本补丁开始修复时均为运行中；其结果不得算成本提交结果。没有产品 C 源码修改。
+- 当前父提交：`709f17a96355b50a274ff0fa14cb48fa3f085326`。
+- 精确 SHA Process run #52095104086（job `161082806138`）完整执行 156 steps，最后在 `scripts/check_process_lifecycle_integration.py:4149` 失败。AI handoff run #52095104156 PASS；同 SHA 其他已完成的独立工作流均 PASS。
+- 首个 traceback 的原因是检查器将 C 函数调用参数的换行当成连续字符串：实际 `logmessage()` 把三变量参数折行，旧断言直接寻找 `status, wait_status, errno` 连续文本。产品 C 的三字段诊断和 wait-status/errno 流程没有缺失。
+- 本次仅将参数断言改为用 `re.search` 允许逗号周围合法空白，仍要求变量按 status → raw wait status → errno 顺序传入；未修改产品 C 源码。
 
 ## 下一项第一任务
-1. 检查本提交 exact-head Process lifecycle 与 AI handoff Actions；若失败，读取首个 traceback/job log，继续修复。
-2. 继续 `WDS/APCLI/DBDC` 审查：重点验证 RT3352 MII 与非 MII 条件编译、可选 VIF down/detach 顺序、failed-stop 后 peer radio 是否会错误恢复，以及相关 first-error 传播；只修复可证实的功能缺陷。
-3. 随后继续 REFACTOR_ROADMAP 的 RC/network-state P1；不要重新审计已核对的 PID-file ENOENT/procfs UNKNOWN、setsid identity、PID1 wait/reap、shutdown storage gate。
-4. 每次写入重新读取 live `main`，完整 Git tree + 单一 commit，使用 expected SHA 和 `force=false`。冻结备份分支只读。
+1. 检查本修复的 exact-head Process lifecycle 和 AI handoff Actions；若失败继续根据第一个 traceback 修正契约或产品缺陷。
+2. 修复 WDS inactive cleanup 已确认问题：`start_wifi_wds_wl/rt()` 在成功读出配置后，当 `radio_on == 0` 或 mode 非 WDS 时直接返回，未 down 已不应活动的 WDS VIF。stop-failure rollback 会调用 `wireless_restart_restore_band()` 并重新进入该路径，因此残留 VIF 可能被误报告为已恢复且继续 up。补充通用 WDS active-state policy 单元测试，并保证 WL/RT 分支 inactive 时尝试所有 WDS VIF down；RT3352 MII 必须保持 `bridge_managed=0`，非 MII 和 5GHz 使用 bridge detach 语义。
+3. 随后继续 DBDC peer restore 与 RT3352 MII 编译条件路径审查；不重复已核对的 PID1、PID-file 与 shutdown/storage gate。
+4. 每次写入前重新读取 main，建立完整 tree + 单一 commit，以 expected SHA、force=false 快进更新；备份分支只读。
 
 ## 验证边界
-- 无完整本地 checkout；本轮未执行本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建。
-- 本提交 exact-head Actions 待核验。
-- 无本轮 XY-C1 Build/TRX/artifact 或实机结果；Firmware L3 与硬件 L4 未验证。
+- 无本地完整 checkout；未运行本地 Python/C/GNU89、ASan/UBSan 或 MIPS build。
+- 父 SHA Process 的 155 个前序 steps 已通过；失败为 checker 的跨行参数格式断言。当前修复提交的 exact-head CI 待核验。
+- 无本轮 MIPS TRX/artifact 或实机证据；Firmware L3 / 硬件 L4 未验证。
 
 
 ---

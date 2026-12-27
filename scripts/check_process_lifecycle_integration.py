@@ -4146,7 +4146,12 @@ for status_name, wait_name, errno_name, command in (
     log_start = iappd_boot.rfind("logmessage(LOGNAME,", 0, message_at)
     log_end = iappd_boot.index(");", message_at)
     log_body = iappd_boot[log_start:log_end]
-    assert status_name + ", " + wait_name + ", " + errno_name in log_body
+    assert re.search(
+        re.escape(status_name) + r"\\s*,\\s*" +
+        re.escape(wait_name) + r"\\s*,\\s*" +
+        re.escape(errno_name),
+        log_body,
+    )
     aggregate = (
         "start_status=rc_first_service_start_status(" +
         "start_status," + status_name + ");"

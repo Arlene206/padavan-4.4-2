@@ -1,3 +1,11 @@
+## 2026-12-27 — 修正 IAPP/TPROXY 日志参数断言对跨行 C 调用的处理
+
+- 父 SHA `709f17a96355b50a274ff0fa14cb48fa3f085326` 的 Process run #52095104086 执行完 156 steps，最后在 checker 第 4149 行失败；AI handoff run #52095104156 PASS。
+- C 源码三字段诊断按 status、raw wait status、errno 顺序传参，但 C 调用将最后参数分行；旧断言错误要求完整参数列表物理上处于同一行。
+- 将 checker 改为使用空白容忍的正则断言，仍严格验证三个变量及参数次序。无产品 C 源码变更。
+
+---
+
 ## 2026-12-27 — 修正 PID 1 system 命令检查器对 C 字符串空格的误处理
 
 - 父 SHA `eaa163674eb34cc9aa5fc7eb78e00a7f1f0b3055` 的检查器对 system 命令参数调用 `"".join(command.split())`，会误删 C 字符串字面量 `"modprobe xt_TPROXY"` 中的空格。
