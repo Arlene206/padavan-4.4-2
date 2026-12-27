@@ -1,3 +1,22 @@
+# 2026-12-27 接力检查点更新
+
+## 当前基线
+- `main`: `360030d395e8dd9e549db52814a4f67667c0b67c`。
+- Process lifecycle regression #52090905566（job `161069229487`）在该 SHA 失败，新增失败信息为：`5GHz KickStaRssiLow command must preserve errno`。
+- 本次未提交源码修复：需要先对照 `trunk/user/rc/src/net_wifi.c` 中 5GHz KickStaRssiLow 的执行、errno 捕获/恢复逻辑与 CI 断言，判定是产品边界缺陷还是过时 source contract；不能仅凭错误文案猜测并修改产品代码。
+
+## 下一项第一任务
+1. 打开 Process job `161069229487` 的失败日志，定位该断言对应的 Python 检查表达式和 workflow 行号。
+2. 检查 `net_wifi.c` 5GHz 与 2.4GHz 两处 `KickStaRssiLow` 设置路径，确认 raw wait status、errno capture、normalize、日志后 errno restore 的顺序；对照 2.4GHz 路径及既有 `wireless_radio_command_error_status()` / `rc_service_lifecycle_restore_errno()` 约定。
+3. 若产品源码确有缺陷，修改源码并补回归；若仅断言陈旧，更新对应 checker。按源码→测试→单次完整 tree/commit→CAS 更新 main→核验新 SHA Actions。
+4. 本 SHA 其余 exact-head Actions 需按其 run metadata 单独核对；不得把旧 SHA 的 PASS 归给新提交。
+
+## 验证边界
+- 本轮未完成新的源码修改或测试；未声称本地测试、MIPS 构建或实机验证通过。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 继续只读；main-only 开发。
+
+---
+
 # 2026-12-27 最新接力检查点
 
 ## Cross-session execution mandate

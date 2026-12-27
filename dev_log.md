@@ -1,3 +1,11 @@
+## 2026-12-27 — Process lifecycle 暴露 5GHz KickStaRssiLow errno 检查失败
+
+- Exact SHA `360030d395e8dd9e549db52814a4f67667c0b67c` 的 Process run #52090905566（job `161069229487`）失败，CI 报告：`5GHz KickStaRssiLow command must preserve errno`。
+- 尚未据此认定产品源码缺陷或测试断言过时；下一步必须核对 `net_wifi.c` 两个频段的 KickStaRssiLow 调用、errno 保存/恢复与具体 checker 表达式。
+- 本记录不声称该项已修复，也不把该 SHA 的失败扩散到其他提交。
+
+---
+
 ## 2026-12-27 — 对齐 LAN full_restart_lan IAPP wait-status contract
 
 - Process regression #52090390835 on SHA 7832016f60fc3e26e898bc44ef096865963ae095 completed its 156-step job and passed all earlier checks, then failed at check_process_lifecycle_integration.py:2103.
