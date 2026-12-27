@@ -1,3 +1,12 @@
+## 2026-12-27 — Preserve primary errno on aborted WAN PPP teardown
+
+- Caller-chain review found `stop_wan_ppp_locked()` resumed the Internet detector after any failure, then returned `wan_teardown_abort_status()` without restoring the error from the failing teardown step. Several failure branches logged before returning, and detector resume could overwrite the original `kill_services()` / VPN / callback-fencing / NVRAM errno. The outer VPN lifecycle wrapper faithfully preserved the now-clobbered value.
+- Captured the first failure errno before each diagnostic, normalized missing errno through the existing `wan_teardown_first_error_errno()` helper, and restored the primary (or, if there was no primary error, resume error) after compensating monitor recovery. Pause failure now likewise restores its cause after logging.
+- Extended the existing WAN teardown errno regression and `wan-teardown-stability.yml` source-order assertions for all failure call sites and the abort/resume boundary. No teardown order or failure/rollback policy changed.
+- Exact-SHA Actions from storage FTP/Samba errno changes on `20f9c54a8edb4361e5c08791929fdd21f51293ab` were queued/in progress at this edit; check those independent suites alongside the new WAN exact-SHA run.
+
+---
+
 ## 2026-12-27 — Preserve storage FTP/Samba stop errno through logs and lock release
 
 - Caller-backed review of `services_stor.c` found lost-errno paths: `stop_ftp_locked()` logged after computing its normalized failure but returned without restoring it; `stop_samba_locked()` logged after assigning the saved `kill_services()` errno, then returned. The public FTP/Samba wrappers also released the shared storage lock after failure without re-establishing the caller-visible errno, while FTP firewall refresh or a later Samba stop could overwrite an earlier FTP error.

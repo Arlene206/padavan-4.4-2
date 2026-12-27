@@ -4860,54 +4860,69 @@ stop_wan_ppp_locked(void)
 		"l2tpd", "xl2tpd", "pppd", NULL
 	};
 	int pause_status, stop_status = 0, resume_status;
+	int pause_errno, stop_errno = 0, resume_errno, abort_errno;
 
 	/* A running monitor must be paused before fencing or stopping PPP. */
+	errno = 0;
 	pause_status = notify_pause_detect_internet();
 	if (pause_status != 0) {
+		pause_errno = wan_teardown_first_error_errno(0, pause_status, errno);
 		logmessage(LOGNAME,
 			   "refusing to stop WAN PPP because Internet monitor pause failed (status=%d)",
 			   pause_status);
+		errno = pause_errno;
 		return pause_status;
 	}
+	errno = 0;
 	stop_status = clear_deferred_wan_reconnect_status();
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "refusing WAN teardown because deferred reconnect cancellation failed (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
+	errno = 0;
 	stop_status = stop_vpn_client_under_lifecycle_lock();
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "refusing WAN PPP teardown because VPN client stop was incomplete (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
+	errno = 0;
 	stop_status = kill_services(svcs_ppp, 6, 1);
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "refusing to clear WAN PPP state while PPP services remain active (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
 	/* Do not stale a live PPP session when any earlier stop gate failed. */
+	errno = 0;
 	stop_status = invalidate_wan_ppp_callback_session();
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
-			   "refusing to clear WAN PPP state because callback-session fencing failed (status=%d)",
+			   "refusing WAN PPP teardown because callback-session fencing failed (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
 	errno = 0;
 	stop_status = stop_pppoe_mwan_interfaces();
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "refusing to clear WAN PPP state because multi-WAN interfaces remain (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
+	errno = 0;
 	stop_status = clear_wan_state_status();
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "aborting WAN PPP teardown because VPN runtime state clear failed (status=%d)",
 			   stop_status);
@@ -4917,11 +4932,16 @@ stop_wan_ppp_locked(void)
 	return 0;
 
 abort_resume_detect:
+	errno = 0;
 	resume_status = notify_run_detect_internet(2);
+	resume_errno = errno;
 	if (resume_status != 0)
 		logmessage(LOGNAME,
 			   "Internet monitor resume failed after aborted WAN PPP teardown (status=%d)",
 			   resume_status);
+	abort_errno = wan_teardown_abort_errno(stop_status, stop_errno,
+					       resume_status, resume_errno);
+	errno = abort_errno;
 	return wan_teardown_abort_status(stop_status, resume_status);
 }
 

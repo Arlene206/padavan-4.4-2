@@ -226,6 +226,15 @@ test_teardown_abort_errno_preserves_primary_and_normalizes_failures(void)
 	assert(wan_teardown_abort_errno(0, 0, EBUSY, EACCES) == EACCES);
 	assert(wan_teardown_abort_errno(0, 0, -1, 0) == EIO);
 	assert(wan_teardown_abort_errno(0, 0, 0, 0) == EIO);
+
+	/* A logger/resume helper may clobber errno after the primary error was saved. */
+	{
+		int primary_errno = wan_teardown_first_error_errno(0, -1, EACCES);
+
+		errno = EBADF;
+		errno = wan_teardown_abort_errno(-1, primary_errno, -1, EBUSY);
+		assert(errno == EACCES);
+	}
 }
 
 static void
