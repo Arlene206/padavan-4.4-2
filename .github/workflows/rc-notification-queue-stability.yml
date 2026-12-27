@@ -422,7 +422,22 @@ jobs:
           sshd_stop = function_body(services, "stop_sshd_unlocked(void)")
           assert "sshd_lifecycle_lock_acquire()" in sshd_stop_wrapper
           assert "stop_sshd_unlocked()" in sshd_stop_wrapper
-          assert "sshd_lifecycle_lock_finish(lock_fd, status, \"stop\")" in sshd_stop_wrapper
+          sshd_stop_compact = " ".join(sshd_stop_wrapper.split())
+          sshd_stop_finish = function_body(
+              services, "sshd_stop_lifecycle_lock_finish(int lock_fd, int status, int operation_errno)"
+          )
+          assert "sshd_lifecycle_lock_acquire()" in sshd_stop_wrapper
+          assert "errno = 0;" in sshd_stop_wrapper
+          assert "status = stop_sshd_unlocked();" in sshd_stop_wrapper
+          assert "stop_errno = errno;" in sshd_stop_wrapper
+          assert "sshd_stop_lifecycle_lock_finish(lock_fd, status, stop_errno)" in sshd_stop_compact
+          sshd_stop_call = sshd_stop_wrapper.index("status = stop_sshd_unlocked();")
+          sshd_stop_capture = sshd_stop_wrapper.index("stop_errno = errno;", sshd_stop_call)
+          sshd_stop_finish_call = sshd_stop_wrapper.index("sshd_stop_lifecycle_lock_finish(", sshd_stop_capture)
+          assert sshd_stop_wrapper.index("errno = 0;") < sshd_stop_call < sshd_stop_capture < sshd_stop_finish_call
+          assert "rc_service_stop_failure_errno(status, operation_errno)" in sshd_stop_finish
+          assert "sshd_lifecycle_lock_release(lock_fd)" in sshd_stop_finish
+          assert "if (status == 0)" in sshd_stop_finish
           assert 'service_names[0] = "dropbear";' in sshd_stop
           assert 'service_names[1] = "sshd";' in sshd_stop
           assert "service_names[2] = NULL;" in sshd_stop

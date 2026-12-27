@@ -1,3 +1,11 @@
+## 2026-12-27 — Align PID 1 integration contract with the SSH stop-specific lock finisher
+
+- Exact-SHA PID 1 notification queue run #52134875323 on `8536ab10583fb8533e174a17742288022f2c0f4e` passed the detached-worker, notification-batch, marker, enqueue, conntrack, optional-stop and SSH GNU89/ASan regressions, then failed only in the final Python integration checker. Its SSH stop assertion still required `sshd_lifecycle_lock_finish(lock_fd, status, "stop")`, but the production fix in the same SHA intentionally uses `sshd_stop_lifecycle_lock_finish()`.
+- Updated the source-contract check to verify errno is cleared before `stop_sshd_unlocked()`, captured immediately after it, and passed into the dedicated finisher. It also verifies the finisher uses `rc_service_stop_failure_errno()` and lets lock-release failure replace only a successful stop. Production C is unchanged; rerun PID 1 Actions on this exact commit.
+- On parent SHA `8536ab10583fb8533e174a17742288022f2c0f4e`, all compiled GNU89/ASan tests in this workflow passed; the only failed step was that stale integration assertion. PID 1 run #52135185987 on telnetd SHA `91c034391e91fb1821d6610ccebc4249d9c70876` was queued at last inspection. Crond checker correction at `d20f33020451f6d255e9b90d9b6d2f92f8ed086c` run #52135355028 and AI docs #52135354981 were pending/in progress; poll exact heads. No local test claim.
+
+---
+
 ## 2026-12-27 — Scope crond legacy lock-finish checker to start and restart wrappers
 
 - Exact-SHA Crond run #52134875060 on `8536ab10583fb8533e174a17742288022f2c0f4e` passed all three GNU89/ASan C regressions, the crontab identity/concurrency/symlink shell checks, then failed only in `scripts/check_crond_lifecycle.py:112`. Its generic wrapper loop still required `crond_lifecycle_lock_finish()` for `stop_crond()`, although production now correctly uses `crond_stop_lifecycle_lock_finish()`.
