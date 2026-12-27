@@ -1,3 +1,13 @@
+## 2026-12-27 — Preserve loopback ifconfig errno in PID 1 startup status
+
+- Audited the PID 1 loopback prerequisite and traced its callee ABI to trunk/user/shared/src/netutils.c: ifconfig() returns positive errno for ioctl failures, but can return -1 with the saved errno for socket or interface-name failures.
+- init_loopback() previously logged and returned the raw -1; the logger could clobber errno, and PID 1 later retained only the sentinel through rc_first_service_start_status(). The caller now clears/captures errno immediately, normalizes the result through rc_service_start_failure_errno(), restores the normalized errno for diagnostics, and returns a positive status. route_add() errors remain positive errno-style and unchanged.
+- Extended test_loopback_start_preserves_first_required_failure() with a raw -1/ENETDOWN case and simulated diagnostic errno clobber. Added check_dev_init_boot.py assertions for the production function's capture/normalization/logging order and the regression.
+- Parent exact SHA 48d50cc8f4c726aea5bfc7749c54c28dcce8be38: Crond lifecycle #52163064046, AI docs #52163064048, MiniUPnP options #52163064091, UDP framing #52163064114, NFQUEUE #52163064071, network/lease input #52163064076, M-SEARCH #52163064086, 802.1x #52163064119 and HTTPD security #52163064066 PASS. XY-C1 #52163064068 had completed all source checks including RWFS/Optware integration and was still running the firmware build; TRX and artifact upload pending. Process inventory #52163064061 and MiniUPnP select #52163064018 were in progress at the last poll.
+- This commit's exact-head Actions must be checked independently. No local compiler/test, MIPS/TRX artifact or hardware test is claimed.
+
+---
+
 ## 2026-12-27 — Align Crond and RWFS Optware integration checkers with errno-aware PID1 callers
 
 - Exact source SHA `b9a7a2e453840d3fa5acac070e91dbef9a6ff03e` exposed two checker-only failures after the MTD Optware PID1 errno fix. Crond lifecycle #52162452041 passed its GNU89/ASan/UBSan daemon, BusyBox child-wait, lifecycle-lock and crontab concurrency tests, then failed because a checker expected the multiline `crond_error = rc_service_start_failure_errno(...)` call to appear on one source line. XY-C1 #52162451821 passed its earlier checks through RWFS mount policy and errno helper-header validation, then failed because `check_rwfs_mount_integration.py` still expected the old one-variable Optware declaration and direct first-status merge.

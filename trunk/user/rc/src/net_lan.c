@@ -43,6 +43,7 @@
 #include "route_status_policy.h"
 #include "manual_lan_resolver_policy.h"
 #include "service_wait_policy.h"
+#include "service_start_status.h"
 #include <process_pidfile.h>
 #include <rc_notify_queue.h>
 #include "process_presence_start_policy.h"
@@ -631,11 +632,19 @@ del_static_lan_routes(char *lan_ifname)
 int
 init_loopback(void)
 {
-	int status;
+	int status, operation_errno;
 
-	/* The route depends on a successfully configured loopback address. */
+	/*
+	 * ifconfig() returns -1 with errno for socket/name failures, but positive
+	 * errno values for ioctl failures. Normalize the negative form before
+	 * logging so the PID 1 boot-status aggregate never loses its cause.
+	 */
+	errno = 0;
 	status = ifconfig("lo", IFUP, "127.0.0.1", "255.0.0.0");
+	operation_errno = errno;
 	if (status != 0) {
+		status = rc_service_start_failure_errno(status, operation_errno);
+		errno = status;
 		logmessage(LOGNAME, "loopback interface setup failed (status=%d)", status);
 		return status;
 	}

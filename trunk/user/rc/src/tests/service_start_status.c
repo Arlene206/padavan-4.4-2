@@ -721,10 +721,24 @@ test_loopback_start_preserves_first_required_failure(void)
 	int status = 0;
 	int interface_attempts = 0;
 	int route_attempts = 0;
+	int interface_operation_status, interface_operation_errno;
+	int interface_error_status;
 
-	/* Route setup must still run after the loopback interface operation fails. */
+	/*
+	 * ifconfig() can return -1 with errno. Capture and normalize before a
+	 * diagnostic changes errno, then retain that failure while route work
+	 * continues independently.
+	 */
+	errno = 0;
 	interface_attempts++;
-	status = rc_first_service_start_status(status, ENETDOWN);
+	interface_operation_status = -1;
+	errno = ENETDOWN;
+	interface_operation_errno = errno;
+	interface_error_status = rc_service_start_failure_errno(
+		interface_operation_status, interface_operation_errno);
+	assert(interface_error_status == ENETDOWN);
+	errno = EBADF;
+	status = rc_first_service_start_status(status, interface_error_status);
 	route_attempts++;
 	status = rc_first_service_start_status(status, EIO);
 	assert(interface_attempts == 1);

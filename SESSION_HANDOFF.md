@@ -9,11 +9,13 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Source baseline for this checker repair: `b9a7a2e453840d3fa5acac070e91dbef9a6ff03e` (`fix(rc): preserve MTD Optware worker errno during boot`); main pointed here when this repair was prepared.
+- Current `main` before the loopback errno slice: `48d50cc8f4c726aea5bfc7749c54c28dcce8be38` (`test(rc): align startup errno integration checkers`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
+
+- P1 loopback interface errno loss fixed in this slice: `ifconfig()` returns `-1` with errno for raw socket/name failures but positive errno for ioctl failures. `init_loopback()` previously logged and returned `-1` directly; PID 1 then merged the sentinel, losing the actual cause. It now captures errno immediately and normalizes the failure through `rc_service_start_failure_errno()` before logging and returning. Added a `service_start_status.c` regression and an integration-checker call-order/ABI contract.
 
 - `450d0ddb03ef70aff64cc301bda33d2a581b3f8f` preserves captured errno from PID 1's required `detect_link` and `detect_internet` boot-monitor launches.
 - `a4d5f93c7bcf16676c891d14310fe316e240cf77` preserves captured errno from PID 1's optional `/etc/storage/started_script.sh` and `/usr/bin/autostart.sh` launches.
@@ -50,10 +52,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head push Actions for the checker repair commit created after source baseline b9a7a2e453840d3fa5acac070e91dbef9a6ff03e. Require Crond lifecycle and XY-C1's RWFS integration source contract to pass; inspect any new exact-SHA failures before continuing.
-2. On exact b9 SHA, Crond lifecycle #52162452041 FAILed only at a multiline assignment assertion in check_crond_lifecycle.py:365; XY-C1 #52162451821 FAILed at check_rwfs_mount_integration.py:127 due the old PID1 Optware status declaration/aggregation contract. Their preceding native GNU89/ASan/UBSan policy tests and XY-C1 checks through RWFS mount policy passed. The XY-C1 Build XY-C1, TRX verification and artifact upload steps were SKIPPED after the checker failure, so b9 provides no firmware-build result.
-3. The other completed b9 exact-head Actions passed, including PID1 mdev #52162452141, Process inventory/lifecycle #52162451854, AI handoff docs #52162451869, firewall startup #52162451738, MTD storage load/save #52162451798, and other source/policy regression suites. Several unrelated exact-head workflows were still in progress at the last poll; pending work is not PASS.
-4. Next production audit: inspect load_wireless_modules(), load_usb_modules(), load_mmc_modules(), load_ata_modules(), load_crypto_modules(), load_ipset_modules(), init_loopback(), init_bridge() and init_ipv6_with_type() return ABIs before changing PID1 aggregation. Only fix a demonstrated negative-status/errno loss or other concrete defect. Keep main-only atomic writes, complete Git tree/commit and expected-SHA non-forced update. Never touch the backup.
+1. Fetch live main and inspect exact-head Actions for the latest commit. The loopback errno fix must pass PID1 mdev / Process inventory source checks and the XY-C1 full cross-build, TRX verification and artifact upload; pending is not PASS.
+2. Parent 48d50cc8f4c726aea5bfc7749c54c28dcce8be38: Crond lifecycle #52163064046 PASS; AI docs #52163064048 PASS; MiniUPnP options #52163064091, UDP framing #52163064114, NFQUEUE #52163064071, network/lease text #52163064076, M-SEARCH bounds #52163064086, 802.1x #52163064119 and HTTPD security #52163064066 PASS. XY-C1 #52163064068 had completed all source checks through RWFS/Optware integration and was still running the firmware build; TRX/upload pending. Process inventory #52163064061 and MiniUPnP select #52163064018 were in progress. These results validate only 48, not descendants.
+3. Next production audit: inspect init_bridge() ifconfig() and other kernel-operation call sites against their return/errno ABI. rc_bridge_init_record() currently preserves only the raw status; do not broaden the change without tracing all operation wrappers and cleanup paths. The module loaders return positive status values through rc_module_load_verified(); route_add() returns positive errno-style status.
+4. Keep one complete Git tree/commit per logical change and non-forced expected-SHA update of main. Never touch the immutable backup or create branches/PRs. No local compile or router hardware result is claimed.
 
 ## Prior completed verification
 

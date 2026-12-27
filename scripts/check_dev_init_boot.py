@@ -1038,6 +1038,20 @@ assert "WINS boot startup failed (status=%d, errno=%d)" in wins_boot_block
 assert "errno = final_errno;" in wins_start
 assert "return result;" in wins_start
 assert "test_wins_boot_start_errno_reaches_boot_status" in service_start_status_test
+loopback_init_fn = c_function(net_lan, "init_loopback(void)")
+loopback_call = loopback_init_fn.index('status = ifconfig("lo"')
+loopback_capture = loopback_init_fn.index("operation_errno = errno;", loopback_call)
+loopback_normalize = loopback_init_fn.index(
+    "status = rc_service_start_failure_errno(status, operation_errno);",
+    loopback_capture,
+)
+loopback_restore = loopback_init_fn.index("errno = status;", loopback_normalize)
+loopback_log = loopback_init_fn.index("loopback interface setup failed", loopback_restore)
+assert "int status, operation_errno;" in loopback_init_fn
+assert "errno = 0;" in loopback_init_fn
+assert loopback_call < loopback_capture < loopback_normalize < loopback_restore < loopback_log
+assert "test_loopback_start_preserves_first_required_failure" in service_start_status_test
+assert "rc_service_start_failure_errno(\n\t\tinterface_operation_status, interface_operation_errno)" in service_start_status_test
 
 started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh", NULL)'
 autostart_dispatch = 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0")'
