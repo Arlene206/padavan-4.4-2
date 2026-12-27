@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 LAN DHCP callback IAPP wait-status source contract
+
+- WAN DHCP callback run #52079381605（exact SHA 9bc7f0d2c95ef36af324b0b00a5307099a394971）在前两项 GNU89 回归与 LAN DHCP deconfig C policy tests 通过后，失败于 checker 对旧 IAPP 变量声明和旧 status helper 的断言。
+- 生产 `udhcpc_lan_bound()` 已正确捕获 raw `system()` wait status，调用 `rc_service_system_command_status()`，并在失败后恢复规范化 errno；checker 的期望未随产品变更更新。
+- 现契约验证 wait-status declaration/call、errno reset/capture、normalizer 参数、失败日志和 errno restore 顺序。未更改产品 C；本提交 exact-head WAN DHCP callback/Process/AI checks 待 Actions 验证。
+- Parent SHA：f2b52d1de90a9ab2fbac24abe27513c15996a349。无本地 checkout，未声称本地 checker/build 通过。
+
+---
+
 ## 2026-12-27 — 修正 XUPnPD wait-status checker 的字符串空格误报
 
 - XUPnPD run #52078567447（exact head 7880639391cb785f3b01760b26f9730accd69443）中，XUPnPD storage trust regression 与 staged directory-copy wait-status regression 两项 GNU89 + ASan/UBSan 测试均 PASS；source checker 第 5 步失败。

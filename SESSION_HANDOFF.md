@@ -1,24 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 XUPnPD checker 修复父 SHA：672fce6cf7c1c29827db594f49b0ce2dbb12980e；只修改 workflow source contract 和接力记录，采用完整 tree + 单一 commit + expected-SHA non-force 更新 main。
-- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 只读。启动协议恢复和 main/backup 状态确认已在本对话开始时完成一次，不重复审计。
-- 最近提交：`672fce6cf7c1c29827db594f49b0ce2dbb12980e` 修复 IPv6 checker 去空格误报；`9bc7f0d2c95ef36af324b0b00a5307099a394971` 修复 LAN restart 与 DHCP-bound IAPP wait status。
+- 本次 LAN DHCP callback source-contract 修复父 SHA：f2b52d1de90a9ab2fbac24abe27513c15996a349；checker、handoff、dev log 通过一个完整 Git tree + 单一 commit + expected-SHA non-force 更新 main。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 继续只读；本对话启动协议恢复与分支核对已完成一次，不重复审计。
+- 最近产品修复：`9bc7f0d2c95ef36af324b0b00a5307099a394971` 修复 LAN 两处 IAPP restart wait status；`dce3831afb7723523b6e59599a790a05956e2627` 修复 USB printer hook wait status；`cc073ca0de8e166f77f896a05c1aa6473c226ac9` 修复 IPv6 cleanup shell wait status。
 
 ## 本轮 CI 失败与修复
-- XUPnPD trusted storage run `#52078567447`（exact SHA `7880639391cb785f3b01760b26f9730accd69443`）两项 C tests 均 SUCCESS；最后 source checker 在新增的 staged-copy wait-status contract 失败，尚未证明生产路径有缺陷。
-- 根因与 IPv6 checker 一致：`"".join(function_body.split())` 删除 C 字符串字面量内的空格，再与含原始 shell 命令空格的 expected literal 比较。生产 `net.c` 中 stage copy、stage discard 和 runtime Lua copy 三个 normalizer 调用均已存在且源码正确。现把三条 command invocation 改为对原始函数文本精确匹配；其他 wait errno capture、normalizer、errno restore、return 仍通过 compact contract 检查。
-- IPv6 checker 修复提交 `672fce6...` 尚待 exact-head Actions 验证；本次修复后也需独立检查 XUPnPD workflow。
+- WAN DHCP callback run `#52079381605` 对 exact SHA `9bc7f0d2c95ef36af324b0b00a5307099a394971` 失败；USB modem WAN 和 WAN interface-name 两个步骤 PASS，LAN DHCP deconfig 的 C policy regressions PASS，失败发生在 Python source checker 的 IAPP declaration 断言。
+- 根因是生产函数已从 `int iappd_status, iappd_errno;` / `iappd_status = system(...)` 改为捕获 `iappd_wait_status`，并用 `rc_service_system_command_status()` 规范化 raw wait status；checker 仍要求旧变量和 `rc_service_start_status_with_errno()`。
+- 现更新 checker 顺序契约，验证清除 stale errno、system wait status 捕获、errno capture、command-status normalizer、失败分支/日志和 errno restore。生产 `net_lan.c` 不改；LAN IAPP runtime semantics 保持不变。
+- XUPnPD checker 修复提交 `f2b52d1...` 的 trusted-storage workflow #52079690703 当时 QUEUED，AI handoff #52079690567 PENDING；IPv6 checker 修复提交 `672fce6...` 的 IPv6 workflow #52079626561 当时 QUEUED。它们仍需各自 exact-head 验证。
 
 ## 下一步第一项
-1. 查询本次 XUPnPD checker commit 的 XUPnPD trusted-storage regression、Process inventory/lifecycle、XY-C1 与 AI handoff exact-head Actions；若 FAIL，读取 job 日志。
-2. 查询 `672fce6...` 的 IPv6 service-type exact-head run，确认原来 9 个 PASS 的测试加新 raw-source checker 共同通过。
-3. 查询 `9bc7f0d...` LAN IAPP fix 与 `dce3831...` USB hook fix 的 exact-head Actions，按 SHA 逐个验证；PENDING 时继续源码审计。
+1. 查询本次 checker 修复提交的 WAN DHCP callback run、Process inventory/lifecycle 与 AI handoff exact-head Actions；FAIL 读取具体 job log。
+2. 跟进 XUPnPD `f2b52d1...` exact-head trusted-storage regression #52079690703 / AI handoff #52079690567，以及 IPv6 `672fce6...` service-type regression #52079626561；不得混用不同 SHA 的结果。
+3. 检查 `9bc7f0d...` 的 XY-C1 #52079381248、Process inventory #52079381349 和其他仍 pending 的 exact-head checks；PENDING 时继续独立 caller-backed shell wait-status audit。
 
 ## 验证边界
-- 无本地完整 checkout；未声称本地执行 checker、GNU89/ASan/UBSan 或 MIPS 交叉构建。本轮只修 CI 源码检查器，等待 GitHub Actions 验证。
-- L3 仅当同一产品 SHA 上 XY-C1 build、TRX verification、artifact upload 全部 PASS；实体设备 L4 NOT VERIFIED。
-
+- 没有完整本地 checkout；未声称本地执行 Python checker、GNU89/ASan/UBSan 或 MIPS 交叉构建。此次为 CI source-contract correction，待对应 exact-head Actions 验证。
+- L3 只在同一产品 SHA 的 XY-C1 build、TRX verification、artifact upload 全部 PASS 后成立；真实路由器 L4 NOT VERIFIED。
 ---
 
 # 2026-12-26 接力检查点（最新）

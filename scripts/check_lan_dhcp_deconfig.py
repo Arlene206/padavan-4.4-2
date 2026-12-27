@@ -497,19 +497,32 @@ assert "LAN DHCP NVRAM restoration incomplete" in nvram_failure
 assert "LAN DHCP kernel/resolver rollback failed" in nvram_failure
 assert nvram_failure.index("if (status != 0)") < nvram_failure.index("dhcp_lease_bound_apply(") < nvram_failure.index("return status;")
 assert 'nvram_set_temp("lan_ipaddr_t", lease_ip)' not in bound
-iappd_declaration = bound.index("int iappd_status, iappd_errno;")
+iappd_declaration = bound.index(
+    "int iappd_wait_status, iappd_errno, iappd_status;"
+)
 iappd_errno_reset = bound.index("errno = 0;", iappd_declaration)
-iappd_start = bound.index('iappd_status = system("/usr/bin/iappd.sh restart");', iappd_errno_reset)
+iappd_start = bound.index(
+    'iappd_wait_status = system("/usr/bin/iappd.sh restart");',
+    iappd_errno_reset,
+)
 iappd_errno_capture = bound.index("iappd_errno = errno;", iappd_start)
 iappd_status_normalize = bound.index(
-    "iappd_status = rc_service_start_status_with_errno(",
+    "iappd_status = rc_service_system_command_status(",
     iappd_errno_capture,
 )
 iappd_failure = bound.index("if (iappd_status != 0)", iappd_status_normalize)
 iappd_log = bound.index("IAPP daemon restart after lease update failed", iappd_failure)
+iappd_errno_restore = bound.index(
+    "rc_service_lifecycle_restore_errno(iappd_status);", iappd_log
+)
+iappd_compact = "".join(bound.split())
+assert (
+    "iappd_status=rc_service_system_command_status(iappd_wait_status,iappd_errno);"
+    in iappd_compact
+)
 assert (
     iappd_declaration < iappd_errno_reset < iappd_start < iappd_errno_capture
-    < iappd_status_normalize < iappd_failure < iappd_log
+    < iappd_status_normalize < iappd_failure < iappd_log < iappd_errno_restore
 )
 networkmap_probe = bound.index(
     "networkmap_retry_pending = lan_dhcp_networkmap_retry_pending();", iappd_log
