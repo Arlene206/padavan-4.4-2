@@ -198,11 +198,21 @@ eval_compact = " ".join(eval_body.split())
 wait_policy_source = Path("trunk/user/shared/src/shutils_sync_wait_policy.h").read_text()
 wait_policy = function_body(wait_policy_source, "shutils_sync_waitpid_with_retry(")
 wait_adapter = function_body(shutils, "static pid_t\nshutils_waitpid_call(")
+wait_status_source = Path(
+    "trunk/user/shared/src/shutils_eval_wait_status_policy.h"
+).read_text()
+wait_status_body = function_body(
+    wait_status_source, "shutils_eval_wait_status_result("
+)
+assert '#include "shutils_eval_wait_status_policy.h"' in shutils
 assert "shutils_sync_waitpid_with_retry( pid, &status, shutils_waitpid_call, NULL)" in eval_compact
 assert "waitpid(pid, &status, 0)" not in eval_compact
 assert "return waitpid(child_pid, status, options);" in wait_adapter
 assert "process_io_retry_interrupted(&interruptions)" in wait_policy
-assert "WEXITSTATUS(status)" in eval_body
+assert "return shutils_eval_wait_status_result(status);" in eval_body
+assert "if (WIFEXITED(wait_status))" in wait_status_body
+assert "return WEXITSTATUS(wait_status);" in wait_status_body
+assert "errno = EIO;" in wait_status_body and "return EIO;" in wait_status_body
 assert "daemon(0, 0)" in main
 
 services_start = function_body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
@@ -421,6 +431,7 @@ paths = (
     "trunk/user/shared/src/pids.c",
     "trunk/user/shared/src/shutils.c",
     "trunk/user/shared/src/shutils.h",
+    "trunk/user/shared/src/shutils_eval_wait_status_policy.h",
     "scripts/check_gpio_btn_lifecycle.py",
 )
 filters = workflow.split("jobs:", 1)[0]

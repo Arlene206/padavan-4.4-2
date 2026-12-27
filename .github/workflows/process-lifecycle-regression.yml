@@ -2969,11 +2969,14 @@ jobs:
               ("firmware_update_start_ddnsto", "/usr/bin/ddnsto.sh start"),
           ):
               starter_body = c_function_body(rc, starter_name)
-              starter_compact = "".join(starter_body.split())
-              assert 'wait_status=system("' + command + '");' in starter_compact
-              assert "wait_errno=errno;" in starter_compact
-              assert "start_status=rc_service_system_command_status(wait_status,wait_errno);" in starter_compact
-              assert "errno=start_status;" in starter_compact
+              # Preserve spaces inside C string literals in shell command paths.
+              assert ('wait_status = system("' + command + '");') in starter_body
+              assert "wait_errno = errno;" in starter_body
+              assert (
+                  "start_status = rc_service_system_command_status("
+                  "wait_status, wait_errno);"
+              ) in starter_body
+              assert "errno = start_status;" in starter_body
               assert "WEXITSTATUS(wait_status)" not in starter_body
               assert "WIFEXITED(wait_status)" not in starter_body
           assert "test_firmware_update_shell_wait_status_is_normalized" in snapshot_test

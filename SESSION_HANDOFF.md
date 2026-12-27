@@ -1,30 +1,25 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 parent/main：`a2290586381568dee9c365f75372062cd7583bd3`；本提交修复 shared `_eval()` 在子进程被信号终止时泄漏 raw waitpid status。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup recovery 和 main/backup 检查已经做过，不重复。
-- 先前修复：process inventory 长 comm (#8d56cca)；OpenVPN TAP/TUN status normalization (#2fdef563)；PID1 checker (#122f000)；OpenVPN bridge checker (#5d514fb)；Ralink IAPP checker (#08969a0)；USB printer checker slice fix (#a229058)。
+- 本次 parent/main：`468d5abf40aebd866f40243bc9f1a0022d7df3c2`；本提交同步 GPIO `_eval()` 与 Process firmware-update service startup 的 source checker。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复、main/backup 核查在本对话开始已完成，不重复。
+- 最近产品修复：`8d56cca...` process inventory 长 comm；`2fdef563...` OpenVPN TAP/TUN wait-status；`468d5ab...` `_eval()` abnormal child wait status。
 
-## 已验证 CI
-- GPIO #52083439852 SUCCESS。
-- PID1 mdev #52084185899 (122f000) SUCCESS；AliyunDrive #52084185963 (122f000) SUCCESS。
-- OpenVPN server lifecycle #52084133614 SUCCESS；OpenVPN PID-file authority #52084349656 (5d514fb) SUCCESS。
-- Process lifecycle #52084462649 (08969a0) still running at last check; USB storage #52084686554 (a229058) queued after the prior run failed at a printer hook declaration-scope assertion.
-
-## 本提交：_eval signal termination
-- `_eval()` returned raw waitpid status whenever WIFEXITED was false. For SIGTERM this commonly becomes 15 and can be mistaken for errno 15. The new policy maps abnormal child termination to EIO while preserving normal exit codes.
-- Real fork/waitpid regression covers exit 0/7 passthrough and SIGTERM → EIO; shared-eval workflow compiles it with GNU89 + ASan/UBSan. Exact-head run pending.
+## Exact-SHA CI
+- Shared `_eval` workflow #52084956026（SHA `468d5ab...`）SUCCESS：GNU89 + ASan/UBSan 新增 SIGTERM→EIO regression、原有 redirection 和 wait cleanup、source checker。
+- GPIO #52084956162（同 SHA）FAIL 仅在旧 checker 要求 `WEXITSTATUS(status)` 仍位于 `_eval()` 函数体；实际已抽到 `shutils_eval_wait_status_result()`。C policy binaries 全 PASS。本提交同步 checker 和 GPIO workflow path filter。
+- Process lifecycle #52084462649（SHA `08969a0...`）FAIL 在 firmware-update snapshot inline Python line 340；根因是 checker `"".join(starter_body.split())` 删除了 C 字符串 literal 内的空格，却拿含空格的 iappd/ddnsto shell command 进行匹配。本提交改为原始函数体匹配。
+- Process new inventory/lifecycle #52084956211、inventory #52084956034、XY-C1 #52084956179、DBDC #52084956057、NVRAM #52084956123 等在最后查询仍为 IN_PROGRESS；USB storage #52084956111 QUEUED。不得将不同 SHA 的结果混用。
 
 ## 下一项第一任务
-1. Check the exact-head Shared `_eval` workflow for this commit; inspect logs if source checker or sanitizer regression fails.
-2. Check Process run #52084462649 (08969a0) and USB storage #52084686554 (a229058); continue from the first concrete failure rather than waiting on unrelated queued jobs.
-3. Continue auditing RC service command boundaries for abnormal child termination, preserving command status vs process-presence tri-state.
-4. Keep changes atomic; update handoff/dev_log with exact SHA and run status.
+1. 查本提交 exact-head GPIO 和 Process lifecycle Actions；若再 FAIL，取具体日志定位，不能仅按猜测改 checker。
+2. 查 468d SHA 的 Process inventory / XY-C1 / Wireless DBDC / NVRAM 是否完成；PENDING 不阻塞其它独立工作。
+3. 继续有依据地审查 `doSystem()` / `system()` 与 errno-style API 边界；保持 shell wait status、命令 exit code、process presence tri-state 三者分离。
+4. 每个逻辑修复按完整 tree、单一 commit、expected-SHA non-force 更新 main；及时保持本文件与 `dev_log.md` 的事实同步。
 
 ## 验证边界
-- No full local checkout/toolchain; no local test/compile success claimed.
-- L3 requires same-source SHA XY-C1 build, TRX verification and artifact upload all PASS; L4 hardware remains unverified.
-
+- 当前没有完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或硬件验证。
+- L3 必须同一产品 source SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证仍未完成。
 ---
 
 # 2026-12-26 接力检查点（最新）

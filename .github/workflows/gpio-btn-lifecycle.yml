@@ -26,6 +26,7 @@ on:
       - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/shared/src/shutils.c"
       - "trunk/user/shared/src/shutils.h"
+      - "trunk/user/shared/src/shutils_eval_wait_status_policy.h"
       - "scripts/check_gpio_btn_lifecycle.py"
   pull_request:
     paths:
@@ -52,6 +53,7 @@ on:
       - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/shared/src/shutils.c"
       - "trunk/user/shared/src/shutils.h"
+      - "trunk/user/shared/src/shutils_eval_wait_status_policy.h"
       - "scripts/check_gpio_btn_lifecycle.py"
 
 permissions:

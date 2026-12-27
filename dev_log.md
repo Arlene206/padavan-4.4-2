@@ -1,3 +1,12 @@
+## 2026-12-27 — 同步 GPIO 与 firmware-update wait-status source contracts
+
+- Exact SHA `468d5abf40aebd866f40243bc9f1a0022d7df3c2` 的 Shared `_eval` workflow #52084956026 SUCCESS：GNU89/ASan/UBSan 的 redirection、signaled-child normalization、synchronous wait cleanup 与 source contract 全部通过。
+- GPIO lifecycle #52084956162 的 C policy binaries 全通过，最后 checker 失败于 `check_gpio_btn_lifecycle.py:205`：它仍要求 `WEXITSTATUS(status)` 直接出现在 `_eval()`，而产品现在正确委托给 `shutils_eval_wait_status_result()`。checker 改为验证 helper 集成以及 WIFEXITED/WEXITSTATUS/EIO policy；GPIO workflow path filter 同步新增 helper 头文件。
+- Process lifecycle #52084462649（parent SHA `08969a061364341d5f1778264add9e835734b8a1`）在 firmware-update service snapshot regression 的 inline Python line 340 失败：checker 对 C 源先删除所有空格，再查找包含空格的 shell 字符串，导致 iappd/ddnsto 两个合法启动命令都匹配失败。改为在原始函数体检查 wait-status 命令和 normalization 顺序，保留命令参数内部空格。
+- 本提交只修正两个 source checker/workflow contract，不改产品 C；准确 SHA Actions 待验证。未本地运行 checker。
+
+---
+
 ## 2026-12-27 — 修复 _eval 被信号终止子进程返回 raw wait status
 
 - 审查 `shutils.c::_eval()` 发现同步子进程退出处理仅对 `WIFEXITED` 解码；否则直接返回 `waitpid()` raw status。SIGTERM 的状态值通常为 15，会被调用者误认成 errno 15。
