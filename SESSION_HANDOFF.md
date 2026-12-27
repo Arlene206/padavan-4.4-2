@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `c439a2819b6718f2563a5391549dbdde23161074`; PID 1, SSH and networkmap source-check workflows have exact-head PASS results on their respective earlier commits. The Process checker fixture declaration is moved before first use; exact Process run remains active. Detect_internet now matches `signal_errno`; its first rerun exposed only a follow-up assertion-order NameError, fixed in this slice.
+- Active source/test baseline at this checkpoint: main SHA `0c7e043297e6ce58de3aaaea153e00648c24629c`; PID1, SSH and networkmap checker workflows have exact-head PASS results on their respective commits. Detect_internet run `52032122213` on this exact SHA PASS. Process run `52031838269` on `9678426` failed at step129 because the LLTD launch rollback call is multiline; this slice normalizes that source-order matcher.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,21 +51,20 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Product-source baseline remains `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; commits through `c439a28` changed checker/docs only. Firewall, PID1, SSH and networkmap workflows have exact prior PASS results.
-2. Process run `52031838269` on exact `9678426f727c2869f1d93cac0de1a1c790abf904` was IN_PROGRESS at last poll. It should now pass the earlier IAPP assertion and `service_status_test` initialization; inspect step129 and then all steps130–153.
-3. Detect_internet run `52031905228` on exact `c439a2819b6718f2563a5391549dbdde23161074` passed compiled GNU89 policy tests (steps3–6), then failed step7 with `NameError: lan_release_wait is not defined`. The checker had introduced an order assertion before assigning `lan_release_wait`; this commit moves that assignment above the assertion, retaining the full signal_errno identity-gate → diagnostic → errno restore → early return → grace wait ordering.
-4. Exact previous checker validations: PID1 `52031319289` on `b71f056` PASS; SSH `52031583511` on `607bc9c` PASS; networkmap `52031695061` on `1cf014c` PASS. Do not repeat these.
+1. Product-source baseline remains `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; descendants through `0c7e043` changed source checkers/docs only. Firewall, PID1, SSH and networkmap source-check workflows have exact PASS results on their respective heads.
+2. Process run `52031838269` on exact `9678426f727c2869f1d93cac0de1a1c790abf904` completed FAILED at step129 after all preceding integration assertions passed. Traceback at `scripts/check_process_lifecycle_integration.py:3627` showed a raw matcher could not find `optional_daemon_rollback_failed_start("lld2d", start_status, start_errno)` because production `start_lltd_enabled_unlocked()` wraps the rollback call across lines. This commit uses the already-normalized function view for launch → errno normalization → complete log call → rollback ordering.
+3. Detect_internet run `52032122213` on exact `0c7e043297e6ce58de3aaaea153e00648c24629c` COMPLETED SUCCESS, including the corrected `signal_errno` identity gate and assertion ordering.
+4. The LLTD change is checker-only; production C and C tests are unchanged. Require exact-head Process rerun to pass step129 and execute steps130–153.
 5. Local tests NOT RUN. Current-source XY-C1 L3 NOT VERIFIED; physical router L4 NOT VERIFIED.
-
 ## Verification boundary
 
 - Firewall Startup Stability exact `dd3f14a` run `52030565631` PASS.
 - PID1 exact `b71f056` run `52031319289` PASS.
-- SSH exact `607bc9c` run `52031583511` PASS.
-- Networkmap exact `1cf014c` run `52031695061` PASS.
-- Process `52031838269` on `9678426` IN_PROGRESS at last poll; steps129–153 pending.
-- Detect_internet exact `c439a28` run `52031905228` FAILED step7 only because the new order assertion referenced `lan_release_wait` before its assignment. C policy compile/runtime steps3–6 PASSED. This slice fixes the Python assertion order; exact-head rerun required.
-- This slice updates the workflow checker and handoff/log only; production C/tests unchanged. Local tests NOT RUN. XY-C1 L3/L4 NOT VERIFIED.
+- SSH detached startup rollback exact `607bc9c` run `52031583511` PASS.
+- Networkmap signal lifecycle exact `1cf014c` run `52031695061` PASS.
+- Detect_internet exact `0c7e043` run `52032122213` PASS.
+- Process `52031838269` on `9678426` FAILED at step129: checker raw match missed a two-line LLTD rollback call. Current commit compacts all four sequence tokens before checking their order; exact-head Process rerun required.
+- This slice changes `scripts/check_process_lifecycle_integration.py` and checkpoint/log only; production C/tests unchanged. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
@@ -74,11 +73,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head Actions:
-- Detect_internet new rerun: confirm step7 gets past `lan_release_wait` and all normal-context dispatch/wakeup/service wiring assertions pass.
-- Process `52031838269` on exact `9678426`: inspect the completed run, step129 and downstream steps130–153. Repair the first failure without weakening safety contracts.
-- Firewall, PID1, SSH and networkmap exact runs above are PASS; no repeat audit needed.
-- After checker gates close, make the next distinct caller-backed P1 RC/service or network/router-state source fix from `REFACTOR_ROADMAP.md`. XY-C1 L3 and hardware L4 remain separate.
+Fetch live `main`, then inspect exact-head Actions:
+- Process Lifecycle Regression: require the compact LLTD launch/errno/log/rollback matcher to pass on the new SHA, then execute and inspect all remaining steps130–153.
+- Detect_internet `52032122213` on `0c7e043` is PASS; no rerun needed.
+- PID1, SSH and networkmap exact-head runs are already PASS; no repeat audit.
+- Once inherited CI gates close, continue a distinct caller-backed P1 service/network/router-state defect from `REFACTOR_ROADMAP.md`, with focused regression coverage. XY-C1 L3 and physical-router L4 remain separate.
 ## Standing rules
 
 - Modify source, add or extend the focused regression, commit one logical slice atomically, then inspect Actions for that exact SHA. If PASS, continue. If FAIL, read the job log and correct the cause. If PENDING, continue independent work.

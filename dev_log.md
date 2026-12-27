@@ -1,3 +1,9 @@
+## 2026-12-27 — Normalize LLTD launch rollback source-order matcher
+
+- Exact Process run `52031838269` on `9678426` failed step129 at `scripts/check_process_lifecycle_integration.py:3627`. The checker searched the raw function for a one-line `optional_daemon_rollback_failed_start("lld2d", start_status, start_errno)` call, but production formats the return call across two lines.
+- Changed the checker to match the launch call, errno normalization, complete diagnostic call and rollback call in the whitespace-compacted function body. The compact diagnostic token accounts for whitespace removal inside string literals; a simulation against live `start_lltd_enabled_unlocked()` confirmed all four tokens and their exact order. No production code changed.
+- Detect_internet exact run `52032122213` on `0c7e043` PASS. PID1 `52031319289`, SSH `52031583511`, networkmap `52031695061` PASS on exact ancestors. New exact-head Process run required; local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Fix detect_internet checker assertion initialization order
 
 - Exact detect_internet run `52031905228` on `c439a28` passed all four GNU89 compile/runtime regression steps, then failed step7 with `NameError: lan_release_wait is not defined`. The new scoped-errno order assertion referred to that offset before its subsequent assignment.

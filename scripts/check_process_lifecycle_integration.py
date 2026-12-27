@@ -3621,12 +3621,15 @@ compact_lltd_start_impl = "".join(lltd_start_impl.split())
 lltd_launcher = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
 assert lltd_launcher in lltd_start_impl
 lltd_launch_call = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
-lltd_launch_at = lltd_start_impl.index(lltd_launch_call)
-lltd_errno_at = lltd_start_impl.index("start_errno = errno > 0 ? errno :", lltd_launch_at)
-lltd_log_at = lltd_start_impl.index('"LLTD daemon launch failed (status=%d, errno=%d)"', lltd_errno_at)
-lltd_rollback_at = lltd_start_impl.index('optional_daemon_rollback_failed_start("lld2d", start_status, start_errno)', lltd_log_at)
+lltd_launch_compact = "".join(lltd_launch_call.split())
+lltd_errno_compact = "start_errno=errno>0?errno:(start_status>0?start_status:EIO);"
+lltd_log_compact = 'logmessage(LOGNAME,"LLTDdaemonlaunchfailed(status=%d,errno=%d)",start_status,start_errno);'
+lltd_rollback_compact = 'returnoptional_daemon_rollback_failed_start("lld2d",start_status,start_errno);'
+lltd_launch_at = compact_lltd_start_impl.index(lltd_launch_compact)
+lltd_errno_at = compact_lltd_start_impl.index(lltd_errno_compact, lltd_launch_at)
+lltd_log_at = compact_lltd_start_impl.index(lltd_log_compact, lltd_errno_at)
+lltd_rollback_at = compact_lltd_start_impl.index(lltd_rollback_compact, lltd_log_at)
 assert lltd_launch_at < lltd_errno_at < lltd_log_at < lltd_rollback_at
-assert "start_status, start_errno);" in lltd_start_impl[lltd_log_at:lltd_rollback_at]
 assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_lltd_start_impl
 assert 'process_pidfile_read_identity(pidfile_path,"lld2d",&identity)' in compact_lltd_start_impl
 assert 'optional_daemon_presence("lld2d",&scan_error)' not in compact_lltd_start_impl
