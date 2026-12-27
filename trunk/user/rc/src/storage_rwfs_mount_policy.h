@@ -3,6 +3,17 @@
 #include <errno.h>
 #include <stdlib.h>
 #include "storage_optware_start_policy.h"
+
+/* A missing UBI class prevents proving that an individual UBI device is absent. */
+static inline int
+storage_rwfs_ubi_sysfs_class_status(int stat_status, int saved_errno,
+                                    int is_directory)
+{
+	if (stat_status != 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	return is_directory ? 0 : ENOTDIR;
+}
+
 /* Decode the checked NVRAM API's 1=present, 0=absent, -1=error result. */
 static inline int
 storage_rwfs_mount_nvram_status(int api_result, int saved_errno,

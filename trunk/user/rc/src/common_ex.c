@@ -1180,12 +1180,23 @@ rwfs_ubi_attachment_presence(int mtd_rwfs, int *presence)
 	struct stat st;
 	FILE *fp;
 	int attached_mtd, path_len;
+	int class_stat_status, class_stat_errno, class_status;
 
 	if (mtd_rwfs < 0 || !presence)
 		return EINVAL;
 	*presence = STORAGE_OPTWARE_STOP_UNKNOWN;
-	if (stat("/sys/class", &st) != 0 || !S_ISDIR(st.st_mode))
-		return errno ? errno : ENOTDIR;
+	/*
+	 * Only a missing device beneath an existing UBI class is an absent
+	 * attachment. A missing/unmounted class directory makes the probe UNKNOWN.
+	 */
+	errno = 0;
+	class_stat_status = stat("/sys/class/ubi", &st);
+	class_stat_errno = errno;
+	class_status = storage_rwfs_ubi_sysfs_class_status(
+		class_stat_status, class_stat_errno,
+		class_stat_status == 0 && S_ISDIR(st.st_mode));
+	if (class_status != 0)
+		return class_status;
 
 	path_len = snprintf(ubi_path, sizeof(ubi_path), "/sys/class/ubi/ubi%d", mtd_rwfs);
 	if (path_len < 0 || path_len >= (int)sizeof(ubi_path))

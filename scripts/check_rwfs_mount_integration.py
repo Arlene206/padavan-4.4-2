@@ -31,6 +31,7 @@ mount_ubifs=body(common,"rwfs_mount_ubifs(")
 attach=body(common,"rwfs_mount_attach_ubi(")
 module_probe=body(common,"rwfs_mount_ubi_module_status(")
 attachment_probe=body(common,"rwfs_mount_ubi_attachment_status(")
+attachment_presence=body(common,"rwfs_ubi_attachment_presence(int mtd_rwfs, int *presence)\n{")
 router_init=body(router,"init_router(void)")
 router_compact=re.sub(r"\s+"," ",router_init)
 # The asynchronous RWFS retry worker is a normal C function definition.
@@ -43,6 +44,13 @@ assert "rwfs_mountpoint_created && rmdir(mp_rwfs) != 0" in mount
 assert "errno != ENOENT" in mount
 assert 'is_module_loaded_status("ubi")' in module_probe
 assert "rwfs_ubi_attachment_presence(mtd_rwfs, presence)" in attachment_probe
+assert 'stat("/sys/class/ubi", &st)' in attachment_presence
+class_probe = attachment_presence.index('stat("/sys/class/ubi", &st)')
+class_status = attachment_presence.index("storage_rwfs_ubi_sysfs_class_status(", class_probe)
+device_probe = attachment_presence.index("stat(ubi_path, &st)", class_status)
+assert class_probe < class_status < device_probe
+assert 'stat("/sys/class", &st)' not in attachment_presence
+assert "test_ubi_sysfs_class_status_fails_closed" in test
 assert "ubiattach -p /dev/mtd%d -d %d" in attach
 assert "lstat(mountpoint, &st)" in prepare and "S_ISLNK(st.st_mode)" in prepare
 assert "S_ISDIR(st.st_mode)" in prepare

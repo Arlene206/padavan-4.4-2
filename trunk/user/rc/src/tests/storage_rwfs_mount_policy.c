@@ -43,6 +43,18 @@ static void test_worker_result_decoder(void)
 	       STORAGE_OPTWARE_START_CHILD_FAILURE);
 }
 
+static void
+test_ubi_sysfs_class_status_fails_closed(void)
+{
+	assert(storage_rwfs_ubi_sysfs_class_status(0, 0, 1) == 0);
+	assert(storage_rwfs_ubi_sysfs_class_status(0, 0, 0) == ENOTDIR);
+
+	/* ENOENT belongs to a broken/missing UBI class, not an absent UBI device. */
+	assert(storage_rwfs_ubi_sysfs_class_status(-1, ENOENT, 0) == ENOENT);
+	assert(storage_rwfs_ubi_sysfs_class_status(-1, EACCES, 0) == EACCES);
+	assert(storage_rwfs_ubi_sysfs_class_status(-1, 0, 0) == EIO);
+}
+
 static void test_nvram_mount_selector(void)
 {
 	int enabled = 1;
@@ -70,4 +82,4 @@ static void test_nvram_mount_selector(void)
 	assert(storage_rwfs_mount_nvram_status(0, 0, NULL, NULL) == EINVAL);
 }
 
-int main(void) { test_nvram_mount_selector(); test_worker_result_decoder(); test_disabled_and_unsupported(); test_invalid(); test_module_states(); test_unknown_attachment(); test_existing_attachment(); test_attach_requires_postcondition(); test_no_mount_on_failed_attach(); test_mount_errors(); puts("RWFS UBI/module/mount fail-closed policy: PASS"); return 0; }
+int main(void) { test_ubi_sysfs_class_status_fails_closed(); test_nvram_mount_selector(); test_worker_result_decoder(); test_disabled_and_unsupported(); test_invalid(); test_module_states(); test_unknown_attachment(); test_existing_attachment(); test_attach_requires_postcondition(); test_no_mount_on_failed_attach(); test_mount_errors(); puts("RWFS UBI/module/mount fail-closed policy: PASS"); return 0; }
