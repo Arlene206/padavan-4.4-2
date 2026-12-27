@@ -211,8 +211,12 @@ require('ss_create_private_stage_dir "$ss_include_target_dir" shadowsocks-iptabl
         "firewall include reset must use a private same-directory stage and preserve last-good contents on rename failure")
 ipset_rules = shell_function(rules_script, "ipset_r")
 gfwcreate_source = (Path(__file__).resolve().parents[1] / "trunk/user/shadowsocks/ss/gfwcreate.lua").read_text(encoding="utf-8")
-require('os.getenv("GFWLIST_OUTPUT") or "/tmp/dnsmasq.dom/gfwlist_list.conf"' in gfwcreate_source,
-        "GFWList Lua generator must honor the private staged output path")
+require('os.getenv("GFWLIST_OUTPUT") or "/tmp/dnsmasq.dom/gfwlist_list.conf"' in gfwcreate_source and
+        '"/sbin/dnsmasq_dom_dir.sh " .. output_parent' in gfwcreate_source and
+        '"/sbin/dnsmasq_dom_dir.sh --stage " .. output_parent' in gfwcreate_source and
+        'os.rename(stage_file, output_path)' in gfwcreate_source and
+        'for path_part in string.gmatch(output_path, "[^/]+") do' in gfwcreate_source,
+        "GFWList Lua generator must validate, stage and atomically publish to its configured sibling output path")
 gfw_prepare = shell_function(rules_script, "ss_prepare_gfwlist_config")
 require('ss_create_private_stage_dir "$ss_gfw_persistent_dir" shadowsocks-gfwlist-config || return $?' in gfw_prepare and
         'if cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_stage_dir/gfwlist_list.conf"; then' in gfw_prepare and
