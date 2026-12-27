@@ -1,3 +1,11 @@
+## 2026-12-27 — Follow AP/router-aware iNIC guest shutdown in source contracts
+
+- Exact-head Wireless radio state run #52106758197 and iNIC signal lifecycle run #52106758109 on `fb420c2a0b10c25426fd7f4f902d18b2f09401cf` failed only in their final shutdown source assertions: both still searched for the removed fixed `wireless_stop_interface(IFNAME_INIC_GUEST, IFNAME_INIC_GUEST_VLAN)` call. Production `stop_wifi_all_rt()` now delegates guest teardown to `wireless_guest_rt_ap_rollback(&guest_cleanup)`, which selects the verified AP/router bridge port and attempts both candidate ports when mode is unknown.
+- Updated both contracts to require the shared rollback call, its status reset/result aggregation, and the absence of the old fixed-VLAN call. Production C behavior is unchanged in this checker-only commit.
+- Other observed exact-head checks on the parent: wireless auth rollback #52106758159 PASS, restart marker #52106758114 PASS, process inventory #52106758190 PASS, workflow size #52106758194 PASS. DBDC cross-build, XY-C1 build and remaining checks were still pending/in progress at the last poll. No local GNU89/ASan, MIPS/TRX or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Keep the MII guest rollback declaration GNU89-compatible
 
 - Follow-up source review found the new `guest_cleanup` status object had initially been declared after executable statements in `stop_wifi_all_rt()`. Moved it into the function's top declaration section under `USE_RT3352_MII`, preserving the branch behavior while keeping the C source GNU89-compatible.

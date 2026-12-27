@@ -3560,7 +3560,7 @@ jobs:
           monitor = compact.index("inicd_status=stop_inicd();", isolate_failure)
           monitor_failure = compact.index("all_stopped=0;", monitor)
           guest = compact.index(
-              "wireless_stop_interface(IFNAME_INIC_GUEST,IFNAME_INIC_GUEST_VLAN)",
+              "wireless_guest_rt_ap_rollback(&guest_cleanup)",
               monitor_failure,
           )
           main = compact.index(
@@ -3569,6 +3569,9 @@ jobs:
           )
           disable = compact.index("phy_disable_inic(1)", main)
           assert isolate < isolate_failure < monitor < monitor_failure < guest < main < disable
+          assert "wireless_guest_isolation_status_reset(&guest_cleanup);" in body
+          assert "wireless_guest_isolation_status_result(&guest_cleanup)" in body
+          assert "wireless_stop_interface(IFNAME_INIC_GUEST,IFNAME_INIC_GUEST_VLAN)" not in compact
           assert "return-1;" not in compact[monitor:guest]
           assert "wireless_radio_shutdown_result(all_stopped)" in compact
           regression = "test_inic_monitor_shutdown_failure_still_attempts_safe_teardown"

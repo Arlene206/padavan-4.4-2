@@ -222,13 +222,16 @@ isolate_failure = stop_wifi.index("all_stopped = 0;", isolate_hardware)
 stop_daemon = stop_wifi.index("inicd_status = stop_inicd();", isolate_failure)
 monitor_failure = stop_wifi.index("all_stopped = 0;", stop_daemon)
 stop_guest = stop_wifi.index(
-    "wireless_stop_interface(IFNAME_INIC_GUEST", monitor_failure
+    "wireless_guest_rt_ap_rollback(&guest_cleanup)", monitor_failure
 )
 stop_main = stop_wifi.index(
     "wireless_stop_interface(IFNAME_INIC_MAIN", stop_guest
 )
 disable_hardware = stop_wifi.index("phy_disable_inic(1)", stop_main)
 assert isolate_hardware < isolate_failure < stop_daemon < monitor_failure < stop_guest < stop_main < disable_hardware
+assert "wireless_guest_isolation_status_reset(&guest_cleanup);" in stop_wifi
+assert "wireless_guest_isolation_status_result(&guest_cleanup)" in stop_wifi
+assert "wireless_stop_interface(IFNAME_INIC_GUEST, IFNAME_INIC_GUEST_VLAN)" not in stop_wifi
 assert "if (inicd_status != 0)" in stop_wifi[stop_daemon:stop_guest]
 assert "return -1;" not in stop_wifi[stop_daemon:stop_guest]
 assert "iNIC health monitor did not stop" in stop_wifi[stop_daemon:stop_guest]
