@@ -3666,6 +3666,16 @@ jobs:
               recorded = 'rc_bridge_init_record(&bridge_status, "' + operation + '", ' + status_variable + ');'
               assert "".join(expected.split()) in init_bridge_contract_compact, expected
               assert "".join(recorded.split()) in init_bridge_contract_compact, recorded
+          for cleanup_name, wrapper in (
+              ("rt_wds_cleanup_status", "start_wifi_wds_rt_with_cleanup_status"),
+              ("wl_wds_cleanup_status", "start_wifi_wds_wl_with_cleanup_status"),
+          ):
+              assert f"int {cleanup_name} = 0;" in init_bridge
+              assert f"{wrapper}(" in init_bridge
+              assert f"if ({cleanup_name} != 0)" in init_bridge
+              assert f"bridge_setup_status = rc_first_service_start_status(" in init_bridge
+              assert cleanup_name in init_bridge
+
           rt_ap_record = 'rc_bridge_init_record(&bridge_status, "2.4GHz AP radio startup", rt_ap_start_status);'
           assert init_bridge.index("rt_ap_start_status = start_wifi_ap_rt(rt_radio_on);") < init_bridge.index(rt_ap_record)
           assert init_bridge.index(rt_ap_record) < init_bridge.index("operation_status = ifconfig(IFNAME_BR, IFUP, NULL, NULL);")

@@ -2095,11 +2095,13 @@ jobs:
           assert "*all_started = wireless_radio_startup_status(" in bridge_record
           assert "wireless_radio_status_success(status)" in bridge_record
           for name in (
-              "start_wifi_ap_rt", "start_wifi_ap_wl", "start_wifi_wds_rt",
-              "start_wifi_wds_wl", "start_wifi_apcli_rt_internal", "start_wifi_apcli_wl_internal",
+              "start_wifi_ap_rt", "start_wifi_ap_wl",
+              "start_wifi_wds_rt_internal", "start_wifi_wds_wl_internal",
+              "start_wifi_apcli_rt_internal", "start_wifi_apcli_wl_internal",
           ):
               signature = (name + "(int radio_on, int *cleanup_failure_status_out)"
-                           if name.startswith("start_wifi_apcli") else name + "(int radio_on)")
+                           if name.startswith(("start_wifi_apcli", "start_wifi_wds"))
+                           else name + "(int radio_on)")
               body = function_body(source, signature)
               compact_body = "".join(body.split())
               assert "br_add_del_if(" not in body, f"{name}: unchecked bridge call remains"
@@ -2190,8 +2192,8 @@ jobs:
           import re
           for signature in (
               "start_wifi_ap_wl(int radio_on)",
-              "start_wifi_wds_wl(int radio_on)",
-              "start_wifi_wds_rt(int radio_on)",
+              "start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+              "start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)",
               "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
               "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)",
           ):
@@ -2263,6 +2265,43 @@ jobs:
           )
           assert "keeping %s attached to %s because interface-down was not confirmed" in apcli_fail
           assert "cleanup_failure_status_out" in apcli_fail
+
+          # WDS public APIs remain compatible while init_bridge receives
+          # independent cleanup completeness from both radio bands.
+          for public_name, internal_name in (
+              ("start_wifi_wds_wl", "start_wifi_wds_wl_internal"),
+              ("start_wifi_wds_rt", "start_wifi_wds_rt_internal"),
+          ):
+              public_body = "".join(function_body(
+                  source, public_name + "(int radio_on)"
+              ).split())
+              assert "return" + internal_name + "(radio_on,NULL);" in public_body
+              status_body = "".join(function_body(
+                  source,
+                  public_name + "_with_cleanup_status(int radio_on, int *cleanup_failure_status_out)",
+              ).split())
+              assert "if(!cleanup_failure_status_out)return-EINVAL;" in status_body
+              assert "*cleanup_failure_status_out=0;" in status_body
+              assert "return" + internal_name + "(radio_on,cleanup_failure_status_out);" in status_body
+
+          for signature, ifnames in (
+              ("start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)", "wireless_wl_wds_ifnames"),
+              ("start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)", "wireless_rt_wds_ifnames"),
+          ):
+              wds_cleanup_body = "".join(function_body(source, signature).split())
+              assert "cleanup_status=wireless_startup_disable_interfaces(" in wds_cleanup_body
+              assert f"&all_started,{ifnames}," in wds_cleanup_body
+              assert "*cleanup_failure_status_out=cleanup_status;" in wds_cleanup_body
+
+          init_bridge_compact = "".join(init_bridge.split())
+          for band, cleanup_name, wrapper in (
+              ("2.4GHz", "rt_wds_cleanup_status", "start_wifi_wds_rt_with_cleanup_status"),
+              ("5GHz", "wl_wds_cleanup_status", "start_wifi_wds_wl_with_cleanup_status"),
+          ):
+              assert f"operation_status={wrapper}(" in init_bridge_compact
+              assert f"if({cleanup_name}!=0){{" in init_bridge_compact
+              assert f"bridge_setup_status=rc_first_service_start_status(bridge_setup_status,{cleanup_name});" in init_bridge_compact
+              assert f'"{band} WDS startup rollback cleanup"' in init_bridge
 
           # Inactive APCLI mode/radio teardown must feed its independently
           # normalized cleanup result to init_bridge's fail-closed gate.
