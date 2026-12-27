@@ -892,6 +892,53 @@ if /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 0 "$status"
 [ "$(cat "$WG_TEST_ROUTE_MARK")" = off ] || fail "collision-case teardown did not clear fwmark"
 
+# An existing wg0 with fwmark=off is not proof that its former policy
+# rules disappeared. Start must reject the orphan before changing the live
+# interface; stop must preserve it rather than deleting the only recovery handle.
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE"
+: > "$WG_TEST_INTERFACE"
+printf '51820\\n' > "$WG_TEST_ROUTE_RULE"
+printf '51820\\n' > "$WG_TEST_SUPPRESS_RULE"
+set_firewall_count 1
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "start removed an existing interface after detecting unmarked orphan policy rules"
+[ -f "$WG_TEST_ROUTE_RULE" ] && [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "start modified unmarked orphan policy rules"
+[ -f "$WG_TEST_FIREWALL" ] || fail "start changed firewall state after detecting unmarked orphan policy rules"
+if grep -F -e 'ip link set dev wg0' -e 'wg set wg0 private-key' -e 'ip link add dev wg0 type wireguard' -e 'iptables -t nat -A POSTROUTING' "$WG_TEST_EVENTS" >/dev/null; then
+	fail "start mutated an existing unmarked interface before rejecting orphan policy rules"
+fi
+assert_key_removed
+echo "WireGuard start rejects orphan policy rules when an existing interface has fwmark off: PASS"
+
+# With policy routing absent, stale packet-mark rules are still enough to
+# block an in-place start and stop while fwmark reports off.
+rm -f "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE"
+: > "$WG_TEST_INTERFACE"
+printf '1\\n' > "$WG_TEST_CONNMARK_SAVE"
+set_firewall_count 1
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "start removed wg0 after detecting an unmarked packet-mark orphan"
+[ "$(cat "$WG_TEST_CONNMARK_SAVE")" -eq 1 ] || fail "start changed an unmarked connmark rule"
+[ -f "$WG_TEST_FIREWALL" ] || fail "start changed firewall state after detecting an unmarked packet-mark orphan"
+if grep -F -e 'ip link set dev wg0' -e 'wg set wg0 private-key' -e 'iptables -t nat -A POSTROUTING' "$WG_TEST_EVENTS" >/dev/null; then
+	fail "start mutated an existing unmarked interface before rejecting packet-mark rules"
+fi
+assert_key_removed
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "stop deleted wg0 while unmarked packet-mark rules remained"
+[ "$(cat "$WG_TEST_CONNMARK_SAVE")" -eq 1 ] || fail "stop changed an unmarked connmark rule"
+[ -f "$WG_TEST_FIREWALL" ] || fail "stop removed firewall state while unmarked packet-mark rules remained"
+if grep -F -e 'ip link del dev wg0' -e 'iptables -t nat -D POSTROUTING' -e 'wg set wg0 fwmark off' "$WG_TEST_EVENTS" >/dev/null; then
+	fail "stop removed WireGuard recovery state after detecting unmarked packet-mark rules"
+fi
+echo "WireGuard start and stop reject orphan packet-mark rules when fwmark is off: PASS"
+
 # If wg0 disappears outside this lifecycle helper, the kernel may remove
 # its device route while the reserved policy rules and packet-mark rules stay.
 # Stop/restart must not mistake that orphaned routing state for a clean stop.

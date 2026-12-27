@@ -364,6 +364,20 @@ EOF_WG_RAW_RULES
 	return 0
 }
 
+# When the interface reports fwmark=off, it is not safe to assume that
+# previous policy or packet-mark state was removed. Refuse to layer a new
+# configuration or delete the interface until both inventories are clean.
+wg_route_require_no_orphan_state()
+{
+	if wg_route_require_no_orphan_policy_rules; then :; else
+		return $?
+	fi
+	if wg_packet_mark_require_no_orphan_rules; then :; else
+		return $?
+	fi
+	return 0
+}
+
 wg_route_table_available()
 {
 	wg_route_candidate=$1
@@ -797,7 +811,15 @@ wg_route_down()
 		log "cannot inspect WireGuard routing fwmark during stop"
 		return 1
 	fi
-	[ "$WG_ROUTE_MARK" != off ] || return 0
+	if [ "$WG_ROUTE_MARK" = off ]; then
+		if wg_route_require_no_orphan_state; then
+			return 0
+		else
+			wg_route_stop_status=$?
+			log "refusing to stop WireGuard while orphaned policy state remains with fwmark off (status=$wg_route_stop_status)"
+			return "$wg_route_stop_status"
+		fi
+	fi
 
 	if wg_packet_mark_down "$WG_ROUTE_MARK"; then :; else
 		wg_route_stop_status=$?
@@ -919,6 +941,20 @@ start_wg()
 
 	if ip link show dev "$WG_IFACE" >/dev/null 2>&1; then
 		WG_INTERFACE_CREATED=0
+		# An existing interface may have lost its fwmark while stale policy
+		# rules survived. Check before changing its address, key or peer.
+		if wg_route_read_mark; then :; else
+			start_status=$?
+			fail_start "$start_status" "cannot inspect existing interface fwmark"
+			return $?
+		fi
+		if [ "$WG_ROUTE_MARK" = off ]; then
+			if wg_route_require_no_orphan_state; then :; else
+				start_status=$?
+				fail_start "$start_status" "orphaned policy state prevents updating an unmarked interface"
+				return $?
+			fi
+		fi
 	else
 		interface_status=$?
 		if [ "$interface_status" -ne 1 ]; then
