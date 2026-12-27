@@ -1,3 +1,11 @@
+## 2026-12-27 — Complete mdev SIGCHLD polling contract update
+
+- The first exact-head rerun #52118264985 on `8cda801147d35551663769ff20ea8b84b48c8319` passed the policy helper/test assertion but exposed a second stale source-order contract in the same embedded workflow: it still searched for the one-argument `run_shell(0,pid1_signal_console_shell_async_allowed(sigchld_handler_status))` call.
+- The live `init.c` call now passes both `sigchld_handler_status` and `pid1_sigchld_reap_polling`; updated both the boot assertion and launch-order anchor to match the two-argument fail-closed polling API. This changes only the CI contract, not PID 1 runtime code.
+- Exact-head mdev run after this second checker correction: pending.
+
+---
+
 ## 2026-12-27 — Align mdev PID 1 contract with SIGCHLD polling fallback
 
 - Exact-head mdev security run #52118005722 on `c74f0ca3c14176dac80123adc45fa5b2aa06ef7f` failed at its embedded source contract: it still expected detached console shells to require an installed SIGCHLD handler, although PID 1 now explicitly permits async console mode when its bounded polling fallback is active.
