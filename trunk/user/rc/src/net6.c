@@ -306,12 +306,28 @@ clear_if_neigh6(char *ifname)
 
 int clear_all_addr6(void)
 {
-	return doSystem("ip -6 addr flush scope global");
+	int wait_status, command_errno, status;
+
+	errno = 0;
+	wait_status = doSystem("ip -6 addr flush scope global");
+	command_errno = errno;
+	status = rc_service_system_command_status(wait_status, command_errno);
+	if (status != 0)
+		errno = status;
+	return status;
 }
 
 int clear_all_route6(void)
 {
-	return doSystem("ip -6 route flush scope all");
+	int wait_status, command_errno, status;
+
+	errno = 0;
+	wait_status = doSystem("ip -6 route flush scope all");
+	command_errno = errno;
+	status = rc_service_system_command_status(wait_status, command_errno);
+	if (status != 0)
+		errno = status;
+	return status;
 }
 
 int

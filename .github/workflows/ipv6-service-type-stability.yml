@@ -10,6 +10,9 @@ on:
       - "trunk/user/shared/src/ipv6_service_type_policy.h"
       - "trunk/user/shared/src/tests/ipv6_service_type_policy.c"
       - "trunk/user/rc/src/net6.c"
+      - "trunk/user/rc/src/service_start_status.h"
+      - "trunk/user/rc/src/tests/ipv6_cleanup_policy.c"
+      - "trunk/user/rc/src/ipv6_cleanup_policy.h"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/ipv6_boot_policy.h"
       - "trunk/user/rc/src/tests/ipv6_boot_policy.c"
@@ -43,6 +46,9 @@ on:
       - "trunk/user/shared/src/ipv6_service_type_policy.h"
       - "trunk/user/shared/src/tests/ipv6_service_type_policy.c"
       - "trunk/user/rc/src/net6.c"
+      - "trunk/user/rc/src/service_start_status.h"
+      - "trunk/user/rc/src/tests/ipv6_cleanup_policy.c"
+      - "trunk/user/rc/src/ipv6_cleanup_policy.h"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/ipv6_boot_policy.h"
       - "trunk/user/rc/src/tests/ipv6_boot_policy.c"
@@ -118,5 +124,13 @@ jobs:
             -o /tmp/wan6-dhcp-callback-snapshot-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/wan6-dhcp-callback-snapshot-policy
+      - name: Compile and run IPv6 global cleanup wait-status regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/ipv6_cleanup_policy.c \
+            -o /tmp/ipv6-cleanup-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/ipv6-cleanup-policy
       - name: Verify checked IPv6 service-type integration
         run: python3 scripts/check_ipv6_service_type_status.py

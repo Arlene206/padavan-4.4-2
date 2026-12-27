@@ -1,3 +1,12 @@
+## 2026-12-27 — 规范化 IPv6 全局路由/地址清理 wait status
+
+- `net6.c` 的 `clear_all_route6()` 与 `clear_all_addr6()` 原样返回 `doSystem()` 的 system(3) wait status；IPv6 disable 的 `rc_ipv6_disable_cleanup_apply()` 聚合回调以及 IPv6 enable 清理路径会把 raw exit(1)=256 当成 errno-style status 向上返回。
+- 两个 helper 现清 errno、捕获 wait status/errno，并用 `rc_service_system_command_status()` 规范化：child nonzero/signal → EIO，`system() == -1` 保留真实 errno。错误状态写回 errno。
+- `ipv6_cleanup_policy.c` 新增 status-normalizer 回归；IPv6 service-type workflow 增加 GNU89 + ASan/UBSan 执行步骤，并由 `check_ipv6_service_type_status.py` 静态检查两个生产 helper 确实使用统一 normalizer。
+- Parent SHA：7880639391cb785f3b01760b26f9730accd69443。本地无完整 checkout，未声称测试/交叉构建通过；新 commit exact-head Actions 待验证，L3/L4 未验证。
+
+---
+
 ## 2026-12-27 — 规范化 XUPnD staging/runtime shell wait status
 
 - `doSystem()` 返回 system(3) 原始 wait status。XUPnD 的 `cp -rf` stage callback 直接返回 raw status；`rm -rf` discard callback 把正 wait status当 errno；runtime Lua `cp -f` 也将 raw wait status传播给 startup caller。exit(1) 会产生 256，而不是 errno。

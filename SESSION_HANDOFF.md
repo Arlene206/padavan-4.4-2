@@ -1,25 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 XUPnPD wait-status 修复父 SHA：43857919baac31eb55cfb1f46dcdb607a2d7e6ad；采用一个完整 Git tree、单一 commit、expected-SHA non-force 更新 main。
-- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 只读。启动协议恢复和 main/备份状态确认此前已完成一次，不重复全量审计。
-- 最近产品修复包含 `59e03acbcc0d61a480f95749f18f8b5f11556c71`（flash_firmware 自定义关机脚本 wait status）、`1532404a9e11618687dbdbc07c8b41ecbbdbfe58`（802.1X RSSI command wait status）、`d5cc64b17054d79a00d34794deadab2182da33f8`（SkipDBv2 launcher）、`8120749c77dad491662ee70c34f06b65106603c5`（IAPP stop）。
-- 父 SHA `43857919baac31eb55cfb1f46dcdb607a2d7e6ad` 只同步 Wi-Fi RSSI shell commands 的 errno 清零，不更改 XUPnD 逻辑。
+- 本次 IPv6 global cleanup 修复父 SHA：7880639391cb785f3b01760b26f9730accd69443；提交通过完整 tree + 单一 commit + expected-SHA non-force 更新 main。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 只读。启动协议和分支状态已在本轮开始时恢复确认过一次，无需重复审计。
+- 最新前序源码提交：`7880639391cb785f3b01760b26f9730accd69443` 修复 XUPnPD 三处 shell wait status；`59e03acbcc0d61a480f95749f18f8b5f11556c71` 修复 firmware 自定义 shutdown script wait status。
 
-## 本轮实施
-- 新审计发现 XUPnD 三处 `doSystem()` 错误地把 system(3) 原始 wait status 当成 errno-style operation status：staging tree `cp -rf` callback 直接返回 raw wait status；staging cleanup `rm -rf` 将 raw wait status 当正 errno 返回；runtime Lua `cp -f` 将 raw wait status直接返回 startup caller。
-- 现在三个调用点均清理 stale errno、捕获真实 errno，并调用 `rc_service_system_command_status()`；普通 child nonzero exit / signal → EIO，`system() == -1` 保留实际 errno。失败时同步设置 errno；Lua copy cleanup 后恢复 primary command errno，不让 unlink 覆盖。
-- XUPnD directory-copy policy regression 增加 wait status 编码（256、32512、signal 9）、真实 ENOENT 和无 errno的 -1 测试。XUPnD config workflow 新增 ASan/UBSan 编译运行步骤与生产源码契约，push/PR path filters 跟踪 net.c、测试及 helper。
-- 前一提交 `59e03ac...` exact-head Actions 在上一轮检查时大多 QUEUED/PENDING；必须查询对应 SHA 的 Process lifecycle inventory、XY-C1、AI handoff runs。不得将旧/新 SHA 结果混用。
+## 本轮发现与修复
+- `net6.c` 的 `clear_all_route6()` 与 `clear_all_addr6()` 直接返回 `doSystem()` 的原始 `system(3)` wait status。
+- 这两个回调直接进入 `rc_ipv6_disable_cleanup_apply()` 的 first-error 聚合，最终作为 `full_restart_ipv6()` 的 status 返回；例如 shell exit(1) 会泄漏为 256，而不是 errno-style EIO。IPv6 enable 路径也直接调用 `clear_all_addr6()`。
+- 两个调用点现在清 errno、捕获 wait status/errno，再由 `rc_service_system_command_status()` 规范化，失败时同步 errno。IPv6 cleanup policy 新增 exit(1)、exit(127)、signal、ENOENT 与无 errno 的 -1 回归；IPv6 service-type workflow 增加 GNU89/ASan/UBSan 编译步骤及静态契约，路径触发覆盖生产源码、测试、helper 和 checker。
+- 前一提交 `7880639391cb785f3b01760b26f9730accd69443` 的 XUPnPD run #52078567447、Process #52078566881/#52078566885、XY-C1 #52078566898 和 AI handoff #52078566847 上次查询都为 QUEUED；不要将 pending 当作 PASS。PID 1 notification 的 `c375b074...` run #52077654689 已 SUCCESS。
 
 ## 下一步第一项
-1. 查询本次 commit exact-head 的 XUPnPD trusted storage regression、Process inventory/lifecycle、XY-C1 Firmware Validation 和 AI handoff；FAIL 时读取具体失败 job 日志并修复；PENDING 时继续独立源码切片。
-2. 查询上一提交 `59e03ac...` 的 Process inventory #52077981254 / #52077981211、XY-C1 #52077981524、AI handoff #52077981582 结果。
-3. 继续 RC/services 的 command-status audit，只修复已证实的 errno-domain 泄漏；保留进程状态探测的 0/1/3 业务语义。
+1. 查询本次 IPv6 cleanup commit 的 exact-head IPv6 service-type workflow、Process inventory/lifecycle、XY-C1 和 AI handoff；FAIL 则读取失败 job log，PENDING 时继续其他独立审计。
+2. 重新查询 `7880639391cb785f3b01760b26f9730accd69443` 的 XUPnPD trusted storage regression和相关 exact-SHA Actions，修复任何真实失败。
+3. 继续 audit RC/net6 的 raw shell wait status，保持 0/1/3 状态探测契约不变，只修 errno-style caller 中确认的 raw wait status 泄漏。
 
 ## 验证边界
-- 当前环境无完整本地 checkout。未声称本地执行 GNU89/ASan/UBSan 或 MIPS 交叉构建；新增回归等待 exact-head GitHub Actions。
-- L3 需同一个产品 SHA 上 XY-C1 build、TRX verification、artifact upload 全部 PASS；实体设备 L4 NOT VERIFIED。
+- 无完整本地 checkout；本次未声称本地 GNU89/ASan/UBSan 或 MIPS 交叉编译。新增验证仅由 exact-head Actions 证明。
+- L3 只有同一产品 SHA 的 XY-C1 build、TRX verification、artifact upload 全部 PASS 后才成立；实体路由器 L4 NOT VERIFIED。
 
 ---
 

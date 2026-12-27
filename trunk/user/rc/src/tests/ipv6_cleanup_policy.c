@@ -97,12 +97,29 @@ test_invalid_bridge_is_reported_after_global_cleanup(void)
 	assert(strcmp(call_order, "ran") == 0);
 }
 
+static void
+test_global_command_wait_status_is_normalized_to_errno_domain(void)
+{
+	static const int child_wait_statuses[] = { 256, 32512, 9 };
+	unsigned int index;
+
+	assert(rc_service_system_command_status(0, EACCES) == 0);
+	for (index = 0; index < sizeof(child_wait_statuses) /
+				 sizeof(child_wait_statuses[0]); ++index)
+		assert(rc_service_system_command_status(child_wait_statuses[index], 0) == EIO);
+
+	assert(rc_service_system_command_status(-1, ENOENT) == ENOENT);
+	assert(rc_service_system_command_status(-1, 0) == EIO);
+}
+
+
 int
 main(void)
 {
 	test_all_cleanup_steps_run_and_first_error_is_preserved();
 	test_invalid_callback_fails_before_any_cleanup();
 	test_invalid_bridge_is_reported_after_global_cleanup();
+	test_global_command_wait_status_is_normalized_to_errno_domain();
 	puts("IPv6 global cleanup result propagation policy: PASS");
 	return 0;
 }

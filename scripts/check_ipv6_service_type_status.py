@@ -122,6 +122,18 @@ boot_apply = router_init_compact.index(
 assert boot_decision < boot_gate < boot_apply
 assert "ipv6_disable_required=(nvram_ipv6_type==IPV6_DISABLED);" not in router_init_compact
 
+for function_signature, command in (
+    ("int clear_all_route6(void)", 'ip -6 route flush scope all'),
+    ("int clear_all_addr6(void)", 'ip -6 addr flush scope global'),
+):
+    cleanup = function_body(net6, function_signature)
+    cleanup_compact = "".join(cleanup.split())
+    assert 'wait_status=doSystem("' + command + '");' in cleanup_compact
+    assert "command_errno=errno;" in cleanup_compact
+    assert "status=rc_service_system_command_status(wait_status,command_errno);" in cleanup_compact
+    assert "errno=status;" in cleanup_compact
+    assert "returnstatus;" in cleanup_compact
+
 restart = function_body(net6, "full_restart_ipv6(int ipv6_type_old)")
 rr = restart.index("get_ipv6_type_status(")
 re = restart.index("if (ipv6_type_status != 0)", rr)
