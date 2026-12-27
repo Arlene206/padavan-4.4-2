@@ -1,3 +1,12 @@
+## 2026-12-28 04:52 CST (UTC+8) — Align Process and WAN VLAN source contracts with captured calls
+
+- Base main: `df1f65c04c666e874c5db76dffe676e3ac825d16`; result: THIS COMMIT.
+- Exact parent 549 Process inventory/lifecycle #52166221004 failed at embedded checker line 508 because the source selector required the literal substring `br_add_del_if(IFNAME_BR, IFNAME_LAN, 1);`. The production call is now wrapped in `RC_BRIDGE_CAPTURE_STATUS(...)`, so the close is `));`; the selector now matches the function call independently of the trailing semicolon. The following assertion still requires both matched lines to begin with the errno-capture macro.
+- Exact parent 549 WAN route run #52166221033 passed the WAN early error-state contract and failed at `check_wan_vlan_setup.py:552`, which also expected a direct CPU VLAN2 assignment. Updated its source contract to require `RC_BRIDGE_CAPTURE_STATUS` while preserving the existing call/record/WAN-readiness ordering assertions.
+- These are test/workflow source-contract corrections only; no production source changed. Exact df1 LAN bridge, Process inventory and Switch CLI Actions were QUEUED at last poll. No local test, firmware build/TRX/artifact or hardware result is claimed.
+
+---
+
 ## 2026-12-28 04:43 CST (UTC+8) — Normalize mixed switch backend errno conventions
 
 - Base main: `549050e971202a57b9bc327584ed430d42c82bfd`; result: THIS COMMIT.

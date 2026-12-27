@@ -550,7 +550,7 @@ require(vlan_config < vlan_aggregate < vlan_record and
         "rc_bridge_init_wan_readiness_status(ENXIO, 0) == ENXIO" in bridge_init_test,
         "switch WAN readiness must depend on every switch setup result and PHY reconciliation")
 single_mac_wan_vlan2 = switch_startup_compact.index(
-    "operation_status = create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0);"
+    "RC_BRIDGE_CAPTURE_STATUS(operation_status, create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0));"
 )
 single_mac_wan_vlan2_record = switch_startup_compact.index(
     'rc_bridge_init_record(&bridge_status, "create MAC VLAN2", operation_status);',
