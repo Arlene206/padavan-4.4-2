@@ -1,3 +1,13 @@
+## 2026-12-27 — Exact-source firmware build and current Actions checkpoint
+
+- Reconciled exact XY-C1 run #52146826359 for production commit `5dac71981e4ac616052ff455f113ebf9aafb078a`: job completed SUCCESS, including `Build XY-C1`, TRX output verification and artifact upload. This validates the SIGCHLD polling-fallback production fix through the repository's CI firmware build.
+- Reconciled every push Action on exact main commit `632c1635920b4d0ad9e12b0e9eca8db4faf10ae4`: PID 1 notification queue, PID 1 mdev security, HTTPD security, 802.1x safety, all listed MiniUPnP parsing/framing/bounds regressions, handoff documentation and workflow-size guard all completed SUCCESS. XY-C1 validation also reported SUCCESS, but its build/TRX steps were skipped by change-based gating on this checker/documentation-only SHA.
+- Live refs at checkpoint: `main=632c1635920b4d0ad9e12b0e9eca8db4faf10ae4`; immutable backup `backup/pre-plugin-overhaul-2026-11-14=72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- No new production defect was confirmed in the additional storage/DHCPv6/process-lifecycle inspection; no speculative code change was made. Next concrete task is to trace storage daemon stop/rollback follow-up authorization in `services_stor.c`, starting with Samba and MiniDLNA, then add tests/fix only if a real failure path is demonstrated.
+- Physical router L4 remains NOT VERIFIED. No local build/test claim.
+
+---
+
 ## 2026-12-27 — Align PID 1 and listener source checks with startup barriers
 
 - Exact SHA `5dac71981e4ac616052ff455f113ebf9aafb078a` exposed two stale integration-check contracts. PID 1 notification queue #52146826265 passed its compiled policy and enqueue regressions but failed because its source checker still expected `stop_ttyd()` inside `start_services_once()`; production registers ttyd in the wildcard-listener stop group and runs fail-closed containment before starting services. Updated the checker to verify registry membership, saved-errno containment, fatal-before-start ordering, and the separately authorized/errno-aggregated ttyd launch.
