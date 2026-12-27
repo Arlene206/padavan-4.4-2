@@ -1,3 +1,11 @@
+## 2026-12-27 — procfs stat PID 字段拒绝符号与前导空白
+
+- 发现 `proc_parse_stat()` 用 `strtol()` 比较 PID 数值，但未先限制 PID token 的词法格式；`+123 (comm) ...` 与 ` 123 (comm) ...` 会被转换为 PID 123 并接受，尽管 `/proc/PID/stat` PID 字段是无符号十进制 token。对强调 fail-closed 的进程身份扫描器，这会把格式损坏/伪造的 stat 记录误当作有效快照。
+- 现在在转换前只允许 PID 数字段和其后的空格，拒绝符号、前导空白及其他字符；仍使用 `strtol` 做溢出检测和 expected PID 比较。新增回归覆盖 `+123`、` 123`、`-123`，并断言结果 UNKNOWN/EPROTO 且不发布部分快照。
+- 父 SHA：`89d06b7ea40bd6fb06f2a10f3571e4caaf8b042d`。流程触发 `process-lifecycle-regression.yml` 与 `process-lifecycle-inventory.yml`；精确 SHA Actions 待验证。没有本地 checkout，未声称本地编译或执行测试。
+ 
+---
+
 ## 2026-12-27 — PID1 reap-queue checker delimiter correction
 
 - Follow-up to `628c62876082ec1c8dfd592c8f1708793fc0f2b3`: make the source checker delimit the queue helper at the literal `#endif` token. This avoids an escaped-newline mismatch in the checker while leaving the new queue validation, runtime tests, and fail-closed production behavior unchanged.

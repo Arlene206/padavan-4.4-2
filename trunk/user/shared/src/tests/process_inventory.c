@@ -841,6 +841,30 @@ test_pid_vector_growth_failure_discards_partial_inventory(void)
 }
 
 static void
+test_proc_stat_pid_requires_unsigned_decimal(void)
+{
+	const char *entries[] = { "123" };
+	const char *invalid_pids[] = { "+123", " 123", "-123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+	size_t i;
+
+	for (i = 0; i < sizeof(invalid_pids) / sizeof(invalid_pids[0]); i++) {
+		fake_init(&context, entries, 1);
+		fake_add(&context, 123, "dnsmasq", "/usr/sbin/dnsmasq");
+		snprintf(context.processes[0].stat_text,
+			 sizeof(context.processes[0].stat_text),
+			 "%s (dnsmasq) S 1 123 123 0 0 0 0 0 0 0 10 20 "
+			 "0 0 20 0 1 0 98765 1024 1",
+			 invalid_pids[i]);
+		assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+		assert(snapshot.error == EPROTO);
+		assert(snapshot.count == 0 && snapshot.items == NULL);
+	}
+}
+
+
+static void
 test_proc_start_time_requires_unsigned_decimal(void)
 {
 	const char *entries[] = { "123" };
@@ -1290,6 +1314,7 @@ main(void)
 	test_empty_cmdline_with_matching_comm_is_unknown();
 	test_empty_argv0_with_matching_comm_is_unknown();
 	test_proc_state_codes_are_validated();
+	test_proc_stat_pid_requires_unsigned_decimal();
 	test_proc_start_time_requires_unsigned_decimal();
 	test_argv0_allocation_failure_is_unknown();
 	test_first_pid_vector_allocation_failure_is_unknown();

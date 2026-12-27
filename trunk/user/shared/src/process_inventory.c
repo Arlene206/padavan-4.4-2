@@ -217,16 +217,27 @@ proc_parse_stat(const char *buffer, size_t length, pid_t expected_pid,
 		errno = EPROTO;
 		return -1;
 	}
-	errno = 0;
-	parsed_pid = strtol(local, &pid_end, 10);
-	if (errno == ERANGE || pid_end == local ||
-	    parsed_pid != (long)expected_pid) {
+	/*
+	 * /proc/PID/stat starts with an unsigned decimal PID token. strtol()
+	 * alone would also accept a leading sign or whitespace, which is not
+	 * valid procfs syntax and must not pass the fail-closed parser.
+	 */
+	pid_end = local;
+	while (pid_end < left && *pid_end >= '0' && *pid_end <= '9')
+		pid_end++;
+	if (pid_end == local) {
 		errno = EPROTO;
 		return -1;
 	}
-	while (*pid_end == ' ')
+	while (pid_end < left && *pid_end == ' ')
 		pid_end++;
 	if (pid_end != left) {
+		errno = EPROTO;
+		return -1;
+	}
+	errno = 0;
+	parsed_pid = strtol(local, NULL, 10);
+	if (errno == ERANGE || parsed_pid != (long)expected_pid) {
 		errno = EPROTO;
 		return -1;
 	}
