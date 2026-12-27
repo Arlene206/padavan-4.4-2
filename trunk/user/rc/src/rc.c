@@ -4810,6 +4810,7 @@ shutdown_router(int level)
 	int optware_stop_status = 0;
 	int rwfs_unmount_status = 0;
 	int shutdown_script_status = 0;
+	int shutdown_script_errno = 0, shutdown_script_wait_status = 0;
 	int shutdown_service_stops_verified;
 	int storage_time_status, storage_mtd_status;
 	const char *script_name = SCRIPT_SHUTDOWN;
@@ -4848,10 +4849,16 @@ shutdown_router(int level)
 				   "cannot inspect custom shutdown script (status=%d); continuing power-down without storage persistence",
 				   shutdown_script_status);
 		} else if (script_exists) {
-			shutdown_script_status = doSystem("%s %d", script_name, level);
+			errno = 0;
+			shutdown_script_wait_status = doSystem("%s %d", script_name, level);
+			shutdown_script_errno = errno;
+			shutdown_script_status = rc_service_system_command_status(
+				shutdown_script_wait_status, shutdown_script_errno);
 			if (shutdown_script_status != 0)
-				logmessage(LOGNAME, "custom shutdown script failed (status=%d); continuing power-down without storage persistence",
-					   shutdown_script_status);
+				logmessage(LOGNAME,
+					   "custom shutdown script failed (status=%d, wait_status=%d, errno=%d); continuing power-down without storage persistence",
+					   shutdown_script_status, shutdown_script_wait_status,
+					   shutdown_script_errno);
 		}
 	}
 

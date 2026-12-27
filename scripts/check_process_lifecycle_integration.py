@@ -1838,13 +1838,30 @@ assert "logger_stop_status = stop_logger();" in shutdown
 assert "logger_stop_status == 0" in shutdown
 assert shutdown.count("stop_logger();") == 1
 assert "int shutdown_script_status = 0;" in shutdown
-assert 'shutdown_script_status = doSystem("%s %d", script_name, level);' in shutdown
+assert "int shutdown_script_errno = 0, shutdown_script_wait_status = 0;" in shutdown
+shutdown_call = 'shutdown_script_wait_status = doSystem("%s %d", script_name, level);'
+shutdown_call_at = shutdown.index(shutdown_call)
+shutdown_errno_clear_at = shutdown.rfind("errno = 0;", 0, shutdown_call_at)
+shutdown_errno_capture_at = shutdown.index("shutdown_script_errno = errno;", shutdown_call_at)
+shutdown_normalize_at = shutdown.index(
+    "shutdown_script_status = rc_service_system_command_status(",
+    shutdown_errno_capture_at,
+)
+shutdown_log_at = shutdown.index(
+    "custom shutdown script failed (status=%d, wait_status=%d, errno=%d)",
+    shutdown_normalize_at,
+)
+assert (
+    shutdown_errno_clear_at < shutdown_call_at < shutdown_errno_capture_at
+    < shutdown_normalize_at < shutdown_log_at
+)
+assert "shutdown_script_wait_status, shutdown_script_errno);" in shutdown[shutdown_normalize_at:]
 assert "if (shutdown_script_status != 0)" in shutdown
-assert "custom shutdown script failed" in shutdown
 assert "shutdown_script_status == 0" in shutdown
+assert 'shutdown_script_status = doSystem("%s %d", script_name, level);' not in shutdown
 assert shutdown.count('doSystem("%s %d", script_name, level);') == 1
-assert shutdown.index("shutdown_script_status = doSystem(") < shutdown.index("safe_remove_all_stor_devices(")
-assert shutdown.index("shutdown_script_status = doSystem(") < shutdown.index("storage_remove_status == 0")
+assert shutdown_call_at < shutdown.index("safe_remove_all_stor_devices(")
+assert shutdown_call_at < shutdown.index("storage_remove_status == 0")
 assert shutdown.index("logger_stop_status = stop_logger();") < shutdown.index("storage_remove_status == 0")
 assert shutdown.index("storage_remove_status == 0") < shutdown.index("write_storage_to_mtd()")
 assert "logger_stop_status != 0" in syslog_restart
