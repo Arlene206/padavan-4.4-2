@@ -498,39 +498,55 @@ require('#if defined(APP_ADGUARDHOME)' in boot_services and
         'int adguardhome_start_status, adguardhome_start_errno;' in boot_services and
         'if (protected_listeners_boot_start_allowed)' in boot_services and
         'adguardhome_start_status = start_adguardhome();' in boot_services and
-        'adguardhome_start_status = stop_adguardhome();' in boot_services and
-        'AdGuardHome startup skipped: router firewall startup was not verified' in boot_services and
-        'AdGuardHome boot startup/containment failed' in boot_services,
-        "AdGuardHome wildcard UI/DNS listeners must start only after router firewall verification and be contained otherwise")
+        'adguardhome_start_status = stop_adguardhome();' not in boot_services and
+        'AdGuardHome startup skipped: pre-service firewall listener containment completed' in boot_services and
+        'AdGuardHome boot startup/containment failed' in boot_services and
+        'start_status = rc_service_start_status_with_errno(' in boot_services,
+        "AdGuardHome wildcard listeners must be contained in the fatal pre-service firewall gate before startup")
 adguard_start_call = 'adguardhome_start_status = start_adguardhome();'
-adguard_stop_call = 'adguardhome_start_status = stop_adguardhome();'
 adguard_start_at = boot_services.index(adguard_start_call)
 adguard_start_clear = boot_services.rfind("errno = 0;", 0, adguard_start_at)
 adguard_start_capture = boot_services.index(
     "adguardhome_start_errno = errno;", adguard_start_at
 )
-adguard_else_at = boot_services.index("} else {", adguard_start_capture)
-adguard_stop_at = boot_services.index(adguard_stop_call, adguard_else_at)
-adguard_stop_clear = boot_services.rfind("errno = 0;", 0, adguard_stop_at)
-adguard_stop_capture = boot_services.index(
-    "adguardhome_start_errno = errno;", adguard_stop_at
-)
-adguard_log_at = boot_services.index(
-    "AdGuardHome boot startup/containment failed", adguard_stop_capture
+adguard_skip_at = boot_services.index(
+    "AdGuardHome startup skipped: pre-service firewall listener containment completed",
+    adguard_start_capture,
 )
 adguard_merge_at = boot_services.index(
     "start_status = rc_service_start_status_with_errno(",
-    adguard_log_at,
+    adguard_skip_at,
 )
+boot_services_compact = "".join(boot_services.split())
 assert (
     adguard_start_clear < adguard_start_at < adguard_start_capture
-    < adguard_else_at < adguard_stop_clear < adguard_stop_at
-    < adguard_stop_capture < adguard_log_at < adguard_merge_at
+    < adguard_skip_at < adguard_merge_at
 )
+assert "adguardhome_start_status=0;adguardhome_start_errno=0;" in boot_services_compact
 assert (
-    "start_status, adguardhome_start_status, adguardhome_start_errno);"
-    in boot_services[adguard_merge_at:]
+    "start_status=rc_service_start_status_with_errno(start_status,adguardhome_start_status,adguardhome_start_errno);"
+    in boot_services_compact[adguard_merge_at:]
 )
+
+protected_stop_start = services.index("services_protected_listener_boot_stop_functions[] = {")
+protected_stop_end = services.index("\n};", protected_stop_start)
+protected_stop_group = services[protected_stop_start:protected_stop_end]
+boot_preflight = function_body(services, "services_prepare_boot_listener_policy(")
+router_definition = rc[rc.rindex("init_router(void)"):]
+init_router = function_body(router_definition, "init_router(void)")
+preflight_call = init_router.index("services_prepare_boot_listener_policy(")
+preflight_errno = init_router.index("boot_listener_containment_errno = errno;", preflight_call)
+preflight_fatal = init_router.index("if (boot_listener_containment_status != 0)", preflight_call)
+preflight_return = init_router.index("return INIT_ROUTER_RESULT_FATAL;", preflight_fatal)
+service_start = init_router.index("start_services_once(", preflight_call)
+require("#if defined(APP_ADGUARDHOME)" in protected_stop_group and
+        "stop_adguardhome," in protected_stop_group and
+        "services_protected_listener_boot_stop_functions" in boot_preflight and
+        "firewall_startup_policy_stop_boot_listener_groups_if_denied(" in boot_preflight and
+        preflight_call < preflight_errno < preflight_fatal < preflight_return < service_start,
+        "AdGuardHome stop must run in the fatal pre-service firewall gate before any wildcard service startup")
+
+require('return eval("/usr/bin/adguardhome.sh","restart");' in services and
 
 require('return eval("/usr/bin/adguardhome.sh","restart");' in services and
         'int start_adguardhome(void);' in rc_header and

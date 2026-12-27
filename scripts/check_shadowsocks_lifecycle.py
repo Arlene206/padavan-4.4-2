@@ -41,6 +41,7 @@ def c_function(source: str, signature: str) -> str:
 
 script = read("trunk/user/shadowsocks/scripts/shadowsocks.sh")
 services_source = read("trunk/user/rc/src/services.c")
+rc_source = read("trunk/user/rc/src/rc.c")
 monitor = read("trunk/user/shadowsocks/scripts/ss-monitor")
 helper = read("trunk/user/shadowsocks/scripts/shadowsocks_process_lifecycle.sh")
 makefile = read("trunk/user/shadowsocks/Makefile")
@@ -1080,16 +1081,34 @@ ss_start_block_compact = "".join(ss_start_block.split())
 require("int shadowsocks_start_status, shadowsocks_start_errno;" in ss_start_block and
         "if (protected_listeners_boot_start_allowed)" in ss_start_block and
         "shadowsocks_start_status = start_ss_for_firmware_restore();" in ss_start_block and
-        "shadowsocks_start_status = stop_ss();" in ss_start_block and
-        "Shadowsocks startup skipped: router firewall startup was not verified" in ss_start_block and
+        "shadowsocks_start_status = stop_ss();" not in ss_start_block and
+        "Shadowsocks startup skipped: pre-service firewall listener containment completed" in ss_start_block and
         "Shadowsocks boot startup/containment failed (status=%d)" in ss_start_block and
         "errno=0;shadowsocks_start_status=start_ss_for_firmware_restore();shadowsocks_start_errno=errno;" in ss_start_block_compact and
-        "errno=0;shadowsocks_start_status=stop_ss();shadowsocks_start_errno=errno;" in ss_start_block_compact and
+        "shadowsocks_start_status=0;shadowsocks_start_errno=0;" in ss_start_block_compact and
         "start_status=rc_service_start_status_with_errno(start_status,shadowsocks_start_status,shadowsocks_start_errno);" in ss_start_block_compact and
         "rc_first_service_start_status(start_status,shadowsocks_start_status)" not in ss_start_block_compact and
         startup_services.count("start_ss_for_firmware_restore()") == 1,
-        "Shadowsocks wildcard SOCKS listener must start only behind the verified firewall and stop/contain otherwise")
-print("Shadowsocks normal-boot startup contract: PASS")
+        "Shadowsocks startup must rely on pre-service containment and preserve its errno-aware start result")
+
+protected_stop_start = services_source.index("services_protected_listener_boot_stop_functions[] = {")
+protected_stop_end = services_source.index("\n};", protected_stop_start)
+protected_stop_group = services_source[protected_stop_start:protected_stop_end]
+boot_preflight = c_function(services_source, "services_prepare_boot_listener_policy(")
+router_definition = rc_source[rc_source.rindex("init_router(void)"):]
+init_router = c_function(router_definition, "init_router(void)")
+preflight_call = init_router.index("services_prepare_boot_listener_policy(")
+preflight_errno = init_router.index("boot_listener_containment_errno = errno;", preflight_call)
+preflight_fatal = init_router.index("if (boot_listener_containment_status != 0)", preflight_call)
+preflight_return = init_router.index("return INIT_ROUTER_RESULT_FATAL;", preflight_fatal)
+service_start = init_router.index("start_services_once(", preflight_call)
+require("#if defined(APP_SHADOWSOCKS)" in protected_stop_group and
+        "stop_ss," in protected_stop_group and
+        "services_protected_listener_boot_stop_functions" in boot_preflight and
+        "firewall_startup_policy_stop_boot_listener_groups_if_denied(" in boot_preflight and
+        preflight_call < preflight_errno < preflight_fatal < preflight_return < service_start,
+        "Shadowsocks listener stop must be verified in the fatal pre-service firewall gate before startup")
+print("Shadowsocks pre-service listener containment contract: PASS")
 
 ss_tunnel_probe = c_function(services_source, "ss_tunnel_script_status(int *available)")
 ss_tunnel_stop = c_function(services_source, "stop_ss_tunnel(void)")
