@@ -1560,7 +1560,11 @@ jobs:
           assert "wireless_radio_status_success(operation_status)" in inic
           assert "wireless_bridge_membership_record(" in inic
           assert "if (!all_started)" in inic
-          assert "return -EIO;" in inic
+          failure_path = inic[inic.index("fail_start:"):]
+          assert "failure_status = wireless_inic_start_failure_result(operation_status, errno);" in " ".join(failure_path.split())
+          assert "errno = -failure_status;" in failure_path
+          assert "return failure_status;" in failure_path
+          assert "test_inic_start_failure_preserves_primary_errno" in tests
           enabled_start = inic.index("operation_status = phy_disable_inic(0);")
           fail_start = inic.index("fail_start:")
           assert enabled_start < fail_start

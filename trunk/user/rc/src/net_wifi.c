@@ -1786,7 +1786,7 @@ start_inic_mii(int inic_enabled, int radio_on, int requires_8021x)
 {
 	const char *ifname_inic = IFNAME_INIC_MAIN;
 	wireless_inic_radio_context_t radio_context;
-	int operation_status, all_started = 1;
+	int operation_status, failure_status, all_started = 1;
 
 	if (inic_enabled) {
 		/* release iNIC reset pin */
@@ -1874,10 +1874,12 @@ start_inic_mii(int inic_enabled, int radio_on, int requires_8021x)
 
 fail_start:
 		/*
-		 * A failed hardware, radio or bridge transition must not leave a
-		 * partially initialized iNIC active. Continue every safe cleanup
-		 * operation even when interface shutdown or bridge detach fails.
+		 * Preserve the operation's errno before best-effort cleanup can
+		 * overwrite it. All cleanup actions still run, but callers receive
+		 * the original failure rather than a generic EIO.
 		 */
+		failure_status = wireless_inic_start_failure_result(
+			operation_status, errno);
 		if (!wif_control_success(ifname_inic, 0))
 			logmessage(LOGNAME, "best-effort iNIC interface shutdown failed");
 		wireless_bridge_membership_record(&all_started, ifname_inic, 0);
@@ -1886,7 +1888,8 @@ fail_start:
 		if (phy_disable_inic(1) != 0)
 			logmessage(LOGNAME, "failed to disable iNIC RGMII after startup failure");
 		cpu_gpio_set_pin(1, 0);
-		return -EIO;
+		errno = -failure_status;
+		return failure_status;
 	}
 
 	/* Force-disable path: always complete every fail-safe action. */

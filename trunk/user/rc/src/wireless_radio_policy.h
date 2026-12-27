@@ -670,6 +670,22 @@ wireless_radio_startup_result(int all_started)
 }
 
 /*
+ * iNIC startup cleanup is deliberately best-effort. Resolve its primary
+ * operation error before cleanup and retain it for the caller afterward.
+ */
+static inline int
+wireless_inic_start_failure_result(int operation_status, int operation_errno)
+{
+	if (operation_status < 0 && operation_status != -1)
+		return operation_status;
+	if (operation_status > 0)
+		return -operation_status;
+	if (operation_errno > 0)
+		return -operation_errno;
+	return -EIO;
+}
+
+/*
  * Merge the IAPP helper's wait status into a wireless restart result.
  * system() reports both fork errors (-1) and encoded child failures (>0);
  * normalize either to a negative RC error while preserving an earlier

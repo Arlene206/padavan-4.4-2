@@ -1499,6 +1499,16 @@ static int test_inic_radio_power_off_failure_does_not_publish(void)
 	return wireless_inic_radio_transition(0, &inic_radio_test_ops, &c) != EBUSY ||
 	       !inic_radio_events_equal(&c, e, 2) || c.publish_count != 0;
 }
+
+static int
+test_inic_start_failure_preserves_primary_errno(void)
+{
+	return wireless_inic_start_failure_result(EACCES, EBUSY) != -EACCES ||
+	       wireless_inic_start_failure_result(-EBUSY, EACCES) != -EBUSY ||
+	       wireless_inic_start_failure_result(-1, ENOENT) != -ENOENT ||
+	       wireless_inic_start_failure_result(-1, 0) != -EIO ||
+	       wireless_inic_start_failure_result(0, EIO) != -EIO;
+}
 static int test_inic_radio_initial_isolation_failure_prevents_power_on(void)
 {
 	inic_radio_test_context_t c = { 0 };
@@ -2418,6 +2428,7 @@ main(void)
 	    test_inic_radio_isolation_failure_still_powers_off_without_publishing() ||
 	    test_inic_radio_start_disable_attempts_power_off_after_isolation_failure() ||
 	    test_inic_radio_power_off_failure_does_not_publish() ||
+	    test_inic_start_failure_preserves_primary_errno() ||
 	    test_inic_radio_initial_isolation_failure_prevents_power_on() ||
 	    test_inic_radio_txpower_failure_rolls_back_without_unisolation() ||
 	    test_inic_radio_enable_publication_failure_rolls_back() ||
