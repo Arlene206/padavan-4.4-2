@@ -2192,6 +2192,9 @@ wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,
 				schedule_status = wireless_radio_schedule_read_value(
 					&transaction, weekend_key, weekend_time,
 					sizeof(weekend_time));
+			if (schedule_status == 0)
+				schedule_status = wireless_guest_schedule_config_status(
+					date, weekday_time, weekend_time);
 		}
 	}
 
@@ -2202,11 +2205,12 @@ wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,
 		end_status = errno > 0 ? errno : EIO;
 	snapshot_status = wireless_radio_snapshot_finish_status(
 		read_status, end_status);
-	if (end_status != 0)
+	if (snapshot_status != 0) {
+		/* Do not publish a configured-on state from an invalid snapshot. */
 		*enabled_state = 0;
-	if (snapshot_status != 0)
 		return wireless_radio_restart_target_resolve(
 			snapshot_status, 0, 0, 0, radio_on);
+	}
 	if (!enabled)
 		return wireless_radio_restart_target_resolve(0, 0, 0, 0, radio_on);
 

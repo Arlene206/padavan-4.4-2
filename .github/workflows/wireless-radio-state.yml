@@ -238,11 +238,27 @@ jobs:
           radio_compact = "".join(radio.split())
           radio_begin = radio_compact.index("nvram_transaction_begin(&transaction)")
           radio_enable = radio_compact.index("wireless_apcli_snapshot_int(&transaction,radio_key,&enabled)")
-          radio_windows = radio_compact.index("wireless_radio_schedule_read_value(&transaction,")
+          radio_windows = radio_compact.rindex("wireless_radio_schedule_read_value(&transaction,")
+          radio_config_gate = radio_compact.index(
+              "wireless_guest_schedule_config_status(date,weekday_time,weekend_time)"
+          )
+          radio_read_status = radio_compact.index("read_status=enable_status!=0?")
           radio_end = radio_compact.index("nvram_transaction_end(&transaction)")
           radio_finish = radio_compact.index("wireless_radio_snapshot_finish_status(")
-          assert radio_begin < radio_enable < radio_windows < radio_end < radio_finish
-          assert "if(end_status!=0)*enabled_state=0;" in radio_compact
+          assert (
+              radio_begin < radio_enable < radio_windows < radio_config_gate
+              < radio_read_status < radio_end < radio_finish
+          )
+          radio_snapshot_failure = radio_compact.index("if(snapshot_status!=0){")
+          radio_clear_enabled = radio_compact.index("*enabled_state=0;", radio_snapshot_failure)
+          radio_fail_return = radio_compact.index(
+              "returnwireless_radio_restart_target_resolve(snapshot_status,0,0,0,radio_on);",
+              radio_clear_enabled,
+          )
+          assert radio_snapshot_failure < radio_clear_enabled < radio_fail_return
+          assert "test_enabled_schedule_requires_complete_configuration" in (
+              rc / "tests/wireless_guest_schedule_policy.c"
+          ).read_text()
           assert "nvram_get_checked(" not in radio
 
           assert "wireless_radio_snapshot_finish_status" in policy
