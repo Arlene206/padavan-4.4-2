@@ -1,3 +1,11 @@
+## 2026-12-27 — Scope crond legacy lock-finish checker to start and restart wrappers
+
+- Exact-SHA Crond run #52134875060 on `8536ab10583fb8533e174a17742288022f2c0f4e` passed all three GNU89/ASan C regressions, the crontab identity/concurrency/symlink shell checks, then failed only in `scripts/check_crond_lifecycle.py:112`. Its generic wrapper loop still required `crond_lifecycle_lock_finish()` for `stop_crond()`, although production now correctly uses `crond_stop_lifecycle_lock_finish()`.
+- The checker already has a dedicated stop-wrapper block that verifies errno reset, immediate stop result/errno capture, and the stop-specific finisher. Remove only `stop_crond()` from the older generic loop; retain start and restart wrapper checks. No production C change.
+- Exact-SHA Process inventory #52134875215, SSH rollback #52134875454, networkmap #52134875233, infosvr #52134875476, and AI docs #52134875464 passed on the parent SHA. The crond checker correction triggers a fresh run; the parent crond failure remains recorded as a checker assertion, not a C failure. No local checkout/test claim.
+
+---
+
 ## 2026-12-27 — Clear stale errno before telnetd stop and preserve it through lock release
 
 - Caller-backed review found `stop_telnetd()` invoked `stop_telnetd_unlocked()` without clearing errno. Although `optional_daemon_stop_status()` captures and normalizes the command result, it could capture stale errno from an earlier operation; the shared lifecycle finisher then carried it through lock release.

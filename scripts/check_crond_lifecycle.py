@@ -100,7 +100,6 @@ assert "rc_service_lifecycle_restore_errno(saved_errno)" in stop_finish
 assert "if (status == 0)" in stop_finish
 for public_name, internal_name in (
     ("start_crond(void)", "start_crond_unlocked()"),
-    ("stop_crond(void)", "stop_crond_unlocked()"),
     ("restart_crond(void)", "restart_crond_unlocked()"),
 ):
     public = function_body(services, public_name)
