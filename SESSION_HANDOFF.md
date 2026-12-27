@@ -1,5 +1,31 @@
 # 2026-12-27 最新接力检查点
 
+## 当前 main 与 CI
+- 当前父提交：f2d040ea7d99d7d15963196f148710e262b9f1cf（test(rc): preserve IAPP stop command literal in CI）。
+- 精确 SHA Process lifecycle run #52097604483（job 161090803232）在 step 132 的 LAN startup error propagation 检查失败，首个 traceback 为内嵌 Python line 322。
+- 前一项 line 318 的命令断言已被父提交修正并通过；新失败是另一个同类断言：iappd_stop_compact = "".join(iappd_stop.split()) 删除了全部空白，checker 随后仍在 compact 字符串中查找含空格的 "return status;"。生产函数 services.c::stop_ralink_iappd_script() 确实执行 return status;，其 errno capture 和 system wait-status normalizer 顺序正确。
+- 本次仅将 return statement 断言改为检查原始函数体 iappd_stop，保留 errno capture / normalizer / errno publication 等 compact 检查；未改产品 C 源码。对从 GitHub 取得的真实函数体执行同等静态断言检查通过；不代表本地编译或 Actions 已通过。
+- 父 SHA AI handoff #52097604568 PASS；Workflow file size guard #52097604475 PASS；MiniUPnP、HTTPD、802.1x 等本 SHA 独立回归工作流均 PASS。Process 失败只在嵌入式 Python source assertion。
+- 冻结备份 backup/pre-plugin-overhaul-2026-11-14 SHA 72f4f157a084f8184b9597ca5bf334b8080e5807 未触碰。
+
+## DHCP route ownership caller 审查
+- 已检查 route_add()/route_del() positive errno-style 返回、control_dhcp_routes()、MAN/WAN teardown、wan_dhcp_delete_old_dhcp_routes()、wan_dhcp_restore_old_routes()、IPTV bound/deconfig 与 transition rollback。
+- 这些已查看的主要 caller 都读取 helper 返回的 status 并以 first-error 聚合；cleanup 失败保留 manifest row/lease metadata，transition 删除失败时恢复旧地址和 route inventory。当前没有证据证明 caller 忽略 positive status 或错误依赖 ambient errno。
+- 未将未经证实的 IPTV EEXIST / default-route ownership 假设改成 idempotent success：DHCP owner manifest 明确不认领 untracked pre-existing route；非 manifest 的 metric-10 default route 还由后续 teardown 独立删除，贸然吞掉 EEXIST 会改变 route ownership 语义。暂不做 speculative change。
+
+## 下一项第一任务
+1. 检查本次新 SHA 的 Process lifecycle 与 AI handoff exact-head Actions；如 Process 再失败，读取首条因果 traceback，按真实源码修 checker 或产品缺陷。
+2. 若 Process 通过，转向 REFACTOR_ROADMAP 尚未关闭的下一项网络/生命周期缺陷；不要再重复 DHCP route ownership 主路径审计和已关闭的 WDS/APCLI/DBDC、PID1 wait/reap、PID-file ENOENT/procfs UNKNOWN、setsid identity、shutdown storage gate。
+3. 每个源码逻辑任务先测试，再以完整 Git tree + 单一 commit、expected SHA 与 force=false 更新 main。备份分支始终只读。
+
+## 验证边界
+- 无完整本地 checkout；本轮无本地 GNU89 / ASan / UBSan / MIPS/TRX build 或实机结果。
+- 本次只验证从 GitHub 源码提取的 IAPPD function body：raw return status; 与 compact errno/normalizer 断言一致；新 SHA exact-head Actions 待核验。
+- Firmware L3 / 硬件 L4 未验证。
+
+---
+# 2026-12-27 最新接力检查点
+
 ## 当前提交与 CI
 - 当前开发父提交：`3fa0e60aa930e14724a5695633c3fac470d3ef69`。
 - Process lifecycle run #52097067727（job `161089085863`，head SHA 精确匹配）在 156 steps 的最终集成脚本中失败，traceback 指向内嵌 Python line 318。

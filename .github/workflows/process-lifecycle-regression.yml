@@ -3396,7 +3396,7 @@ jobs:
           assert "wait_errno=errno;" in iappd_stop_compact
           assert "status=rc_service_system_command_status(wait_status,wait_errno);" in iappd_stop_compact
           assert "errno=status;" in iappd_stop_compact
-          assert "return status;" in iappd_stop_compact
+          assert "return status;" in iappd_stop
           stop_services_body = body(services, "stop_services(int stopall)")
           assert "stop_ralink_iappd_script()" in stop_services_body
           assert 'system("/usr/bin/iappd.sh stop")' not in stop_services_body

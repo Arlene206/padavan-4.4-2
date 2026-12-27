@@ -1,3 +1,10 @@
+## 2026-12-27 — 修正 IAPPD stop checker 对 return status 的二次空白误判
+
+- 父 SHA f2d040ea7d99d7d15963196f148710e262b9f1cf 的 Process run #52097604483（job 161090803232）在 step 132 失败，traceback 为内嵌 Python line 322。前一条 IAPPD 命令断言（line 318）已经通过。
+- 第二条旧断言在 "".join(iappd_stop.split()) 生成的 compact 文本中查找含空格的 "return status;"；空白压缩必然删除该空格。生产源码真实返回语句正确，errno capture 和 system-command status normalizer 也正确。
+- 将 return statement 检查改为匹配 raw function body；其余 compact 状态检查保留。无产品 C 源码修改。从当前源文件抽取函数体执行的等价静态断言通过；新 SHA exact-head Actions 待核验。
+
+---
 ## 2026-12-27 — 修正 IAPP stop 命令 checker 对 C 字符串空格的误处理
 
 - 父 SHA `3fa0e60aa930e14724a5695633c3fac470d3ef69` 的 Process run #52097067727（job `161089085863`）在最终集成 Python 脚本 line 318 失败。
