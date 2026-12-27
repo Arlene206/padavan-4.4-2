@@ -1,3 +1,11 @@
+## 2026-12-27 — 修复 Wireless radio workflow 的未定义测试变量
+
+- Wireless radio state run #52076218422（exact head `80e2134b14c9fa786581feb5c7d53e4fa9992919`）在 `Compile and verify radio state publication gates` 的 Python 源码契约阶段失败，日志为 `NameError: name 'tests' is not defined`。
+- 该 heredoc 已将 `tests/wireless_radio_policy.c` 载入 `notification_test`；两个 iNIC 回归断言却引用未定义的 `tests`。本次将两处引用统一到已加载的 `notification_test`，保留原测试名称与断言，不改产品 C。
+- Parent SHA：`89e99e93ce4a560195f363ad6d0e38af5c34c921`。新提交的 Wireless radio state 和 AI handoff Actions 必须按 exact head 验证；THIS COMMIT。无本地 checkout，未声称本地执行 checker/编译/测试；L3/L4 未验证。
+
+---
+
 ## 2026-12-27 — 修复 Wireless radio workflow YAML 缩进
 
 - 前一提交 `67b75f48cce1b69af928cf714c65ba1053942f5d` 更新 iNIC TxPower 源检查断言时，后两行没有保留 YAML `run: |` 的缩进，导致 Actions 将 workflow 文件本身标记为失败且没有创建 job（run `#52076116742`，jobs 为空）。

@@ -1,25 +1,23 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次工作开始时 live `main`：`a0ca22b1ce0ded62697bcb830b36b8600bbac612`；接力文件更新将形成该 SHA 的文档专用后继提交。
-- 当前产品源码基线仍是 `95c9d90bfe76fef13226473a4b9527b2a8da9fe5`；其后的 `ed7a4bb`、`a0ca22b` 只改测试/检查器与开发日志，不改变固件产品输入。
-- `backup/pre-plugin-overhaul-2026-11-14` 是冻结归档分支，本轮未写入。多文件改动继续使用完整 Git tree、单一 commit、expected-SHA non-force 更新。
-- 本开发链的启动协议恢复和备份分支确认已完成一次；下轮不要重复全量启动审计。
+- 本次修复前 live `main` 父 SHA：`89e99e93ce4a560195f363ad6d0e38af5c34c921`；提交仅修改 Wireless radio workflow 的源检查器，以及本文件和开发日志，不修改产品源码。
+- 冻结归档分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；此前已完成一次启动协议恢复和备份分支确认，下轮不要重复全量启动审计。
+- 最近产品变化包括 RC 的 `system(3)` wait-status 规范化（`b859f1af8c7c4fa987be2fbdfd056d4d4f99f537`）和 HDD tuning 通知命令状态传播（`89e99e93ce4a560195f363ad6d0e38af5c34c921`）。
 
-## 本轮已完成 / 精确 SHA 验证
-- MTD restore 测试：`ed7a4bba953038e992ea9430b419d8da6b2d350a` 修复测试父 shell 未 source 生产 `func_rstats_identity()` 的假失败；只从路径重写后的 sandbox 脚本提取 helper。MTD storage #52073747664 PASS，USB storage hotplug #52073747609 PASS（包含 MTD restore staging/rollback 步骤）。
-- DHCPv6 IA 多前缀清理：产品修复在 `95c9d90bfe76fef13226473a4b9527b2a8da9fe5`；检查器曾因跨行参数匹配失败，`a0ca22b1ce0ded62697bcb830b36b8600bbac612` 仅规范化该函数体空白后匹配，未删减断言、未改产品 C。DHCPv6 IA #52073862475 在 `a0ca22b` PASS。
-- `a0ca22b` exact-head：AI handoff #52073862412、HTTPD #52073862467、802.1x #52073862644、MiniUPnP network/lease #52073862626、options #52073862546、SSDP M-SEARCH #52073862517、select #52073862505、UDP framing #52073862500、NFQUEUE #52073862484 均 PASS。
-- 之前 SkipDBv2 checker 作用域修复在 `389c92173fd7d22fd9c7e026fec74dc9365539a7`，SkipDBv2 Regression #52071546230 PASS。NVRAM audit #52073668037、Process inventory #52073668008、HTTPD #52073668034、WAN DHCP callback #52073667987 在产品 SHA `95c9d90` 均 PASS。
+## 本轮发现与修复
+- Wireless radio state run #52076218422 在精确 SHA `80e2134b14c9fa786581feb5c7d53e4fa9992919` 失败。失败 job `161022120541` 在 “Compile and verify radio state publication gates” 的 Python source-contract 块报 `NameError: name 'tests' is not defined`；前面的 GNU89 policy tests 和多项 source contracts 已通过。
+- 根因：该 heredoc 将测试文件载入变量 `notification_test`，但两条 iNIC 断言错误引用另一个未定义的 `tests`。已把这两条断言改为读取既有的 `notification_test`；断言覆盖内容未删减，生产 C 未修改。
+- 本修复属于 workflow checker 缺陷；父 SHA 为 `89e99e93ce4a560195f363ad6d0e38af5c34c921`。新提交的 exact-head Actions 必须重新验证，不得用旧 SHA 的结果代替。
 
-## 下一会话第一项
-- 继续检查 XY-C1 Firmware Validation #52073668047（head SHA `95c9d90bfe76fef13226473a4b9527b2a8da9fe5`）。最近状态：Cross-build job #161014002900 的 Build XY-C1 正在运行，TRX verification 和 artifact upload 尚 pending。若 FAIL，先读失败 job logs 并修复；若 PASS，L3 仅对该产品 SHA 成立。
-- XY-C1 之后继续 roadmap 的 P1 RC/PID 1 启动结果传播与服务生命周期审查，沿 caller→callee→状态发布→回滚/清理完整追踪；优先实施能复现的缺陷，不重复已 PASS 的 MTD restore、DHCPv6 checker、SkipDBv2 和 MiniUPnP 检查器工作。
+## 下一步第一项
+1. 获取 live `main` SHA，检查本次提交对应的 push Actions；优先确认 Wireless radio state regression 和 AI handoff documentation contract。任何 FAIL 都先读取失败 job 日志并修复。
+2. 检查同一 SHA 的 XY-C1 Firmware Validation 结果。仅当 Build XY-C1、TRX verification 和 artifact upload 在同一精确产品源码 SHA 全部 PASS 时，才可标记该 SHA 的 L3 VERIFIED。
+3. 关闭该 CI 修复后，按 roadmap 的 P1 优先级继续 RC/PID 1 启动结果传播与服务生命周期工作；沿 caller→callee→状态发布→回滚/清理追踪，优先处理新证据支持的缺陷，不重复已完成的 MTD、DHCPv6 checker、SkipDBv2 或 MiniUPnP 工作。
 
 ## 验证边界
-- 本轮没有本地 checkout，因此没有声称本地执行 shell、Python、GNU89 或完整固件编译；上述是 GitHub Actions 对列明 SHA 的实际结果。
-- XY-C1 尚未完成，当前产品基线新的 L3 未确认；实体路由器 / MIPS 设备运行 L4 未验证。
-- 不得把不同 SHA 的 PASS 合并成当前 main 全部 PASS；按 exact head SHA 记录。
+- 当前环境无本地 checkout，因此没有本地运行 Python checker、GNU89 编译或测试；本次修改等待 GitHub Actions exact-head 结果。
+- 未执行 MIPS/uClibc 目标构建以外的可替代证明；L3 当前未由本次 workflow-only 修改建立。实体路由器 L4 NOT VERIFIED。
 
 ---
 
