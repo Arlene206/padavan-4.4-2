@@ -5175,15 +5175,13 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			aldriver_start_errno = errno;
 		} else {
 			/*
-			 * Firewall readiness is not verified. Reassert containment here
-			 * instead of assuming the earlier pre-service stop is still
-			 * authoritative; propagate a failed stop into the boot result.
+			 * The pre-service containment phase has already stopped this
+			 * listener and is a fatal gate if that stop cannot be confirmed.
 			 */
-			errno = 0;
-			aldriver_start_status = stop_aldriver();
-			aldriver_start_errno = errno;
 			logmessage(LOGNAME,
-				   "AliyunDrive WebDAV startup skipped: router firewall startup was not verified");
+				   "AliyunDrive WebDAV startup skipped: pre-service firewall listener containment completed");
+			aldriver_start_status = 0;
+			aldriver_start_errno = 0;
 		}
 		if (aldriver_start_status != 0)
 			logmessage(LOGNAME, "AliyunDrive WebDAV boot startup/containment failed (status=%d)",

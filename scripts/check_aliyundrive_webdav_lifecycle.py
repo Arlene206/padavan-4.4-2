@@ -626,18 +626,41 @@ require('return eval("/usr/bin/aliyundrive-webdav.sh","stop");' in stop_aldriver
 boot_start = services.index("start_services_once(int is_ap_mode, int *fatal_rollback_status)")
 boot_end = services.index("\nint\nstop_services(int stopall)", boot_start)
 boot_services = services[boot_start:boot_end]
-require("#if defined(APP_ALDRIVER)" in boot_services and
+# AliyunDrive shares the fatal pre-service containment phase with every
+# other wildcard-bound listener. Do not defer its stop into start_services_once:
+# that would violate the ordering contract and duplicate late cleanup.
+protected_stop_start = services.index("services_protected_listener_boot_stop_functions[] = {")
+protected_stop_end = services.index("\n};", protected_stop_start)
+protected_stop_group = services[protected_stop_start:protected_stop_end]
+boot_preflight = function_body(
+    services,
+    "services_prepare_boot_listener_policy(int allow_protected_listeners,",
+)
+init_router = function_body(rc, "init_router(void)")
+preflight_call = init_router.index("services_prepare_boot_listener_policy(")
+preflight_errno = init_router.index("boot_listener_containment_errno = errno;", preflight_call)
+preflight_fatal = init_router.index(
+    "if (boot_listener_containment_status != 0)", preflight_call
+)
+preflight_return = init_router.index("return INIT_ROUTER_RESULT_FATAL;", preflight_fatal)
+service_start = init_router.index("start_services_once(", preflight_call)
+boot_services_compact = "".join(boot_services.split())
+require("#if defined(APP_ALDRIVER)" in protected_stop_group and
+        "stop_aldriver," in protected_stop_group and
+        "services_protected_listener_boot_stop_functions" in boot_preflight and
+        "firewall_startup_policy_stop_boot_listener_groups_if_denied(" in boot_preflight and
         "if (protected_listeners_boot_start_allowed)" in boot_services and
         "aldriver_start_status = start_aldriver();" in boot_services and
-        "aldriver_start_status = stop_aldriver();" in boot_services and
-        "AliyunDrive WebDAV startup skipped: router firewall startup was not verified" in boot_services and
+        "aldriver_start_status = stop_aldriver();" not in boot_services and
+        "AliyunDrive WebDAV startup skipped: pre-service firewall listener containment completed" in boot_services and
         '"AliyunDrive WebDAV boot startup/containment failed (status=%d)"' in boot_services and
         "int aldriver_start_status, aldriver_start_errno;" in boot_services and
-        "errno=0;aldriver_start_status=start_aldriver();aldriver_start_errno=errno;" in "".join(boot_services.split()) and
-        "errno=0;aldriver_start_status=stop_aldriver();aldriver_start_errno=errno;" in "".join(boot_services.split()) and
-        "start_status=rc_service_start_status_with_errno(start_status,aldriver_start_status,aldriver_start_errno);" in "".join(boot_services.split()) and
-        "rc_first_service_start_status(start_status,aldriver_start_status)" not in "".join(boot_services.split()),
-        "AliyunDrive WebDAV wildcard listener must start only after router firewall verification and be stopped/contained otherwise")
+        "errno=0;aldriver_start_status=start_aldriver();aldriver_start_errno=errno;" in boot_services_compact and
+        "aldriver_start_status=0;aldriver_start_errno=0;" in boot_services_compact and
+        "start_status=rc_service_start_status_with_errno(start_status,aldriver_start_status,aldriver_start_errno);" in boot_services_compact and
+        "rc_first_service_start_status(start_status,aldriver_start_status)" not in boot_services_compact and
+        preflight_call < preflight_errno < preflight_fatal < preflight_return < service_start,
+        "AliyunDrive must be contained in the fatal pre-service firewall gate before wildcard services can start")
 
 require('RCN_RESTART_ALDRIVER' in rc and
         'rc_notify_merge_action_result(action_result, restart_aldriver())' in rc and
