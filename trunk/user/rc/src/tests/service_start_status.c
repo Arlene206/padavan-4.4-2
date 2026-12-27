@@ -163,6 +163,33 @@ test_wins_boot_start_errno_reaches_boot_status(void)
 }
 
 static void
+test_pid1_initial_led_signal_errno_reaches_boot_status(void)
+{
+	int boot_status = 0;
+	int led_notify_status, led_notify_errno, led_notify_error;
+
+	/* process_pidfile_signal() uses the -1/errno failure contract. */
+	errno = 0;
+	led_notify_status = -1;
+	errno = ESRCH;
+	led_notify_errno = errno;
+	led_notify_error = rc_service_start_failure_errno(
+		led_notify_status, led_notify_errno);
+	assert(led_notify_error == ESRCH);
+
+	/* A diagnostic may clobber errno, but the saved value remains authoritative. */
+	errno = EBADF;
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, led_notify_status, led_notify_errno);
+	assert(boot_status == ESRCH);
+
+	/* The first boot failure remains authoritative over later LED errors. */
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, -1, EACCES);
+	assert(boot_status == ESRCH);
+}
+
+static void
 test_pid1_required_monitor_launch_errno_reaches_boot_status(void)
 {
 	int boot_status = 0;
@@ -1008,6 +1035,7 @@ main(void)
 	test_service_stop_system_wait_status_is_normalized();
 	test_boot_start_errno_aggregation_preserves_errno_and_first_failure();
 	test_wins_boot_start_errno_reaches_boot_status();
+	test_pid1_initial_led_signal_errno_reaches_boot_status();
 	test_pid1_required_monitor_launch_errno_reaches_boot_status();
 	test_optional_detached_script_errno_reaches_boot_status();
 	test_service_enable_mode_preserves_previous_state_on_read_error();

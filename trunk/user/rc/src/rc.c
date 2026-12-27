@@ -4701,14 +4701,20 @@ init_router(void)
 	}
 
 	{
-		int led_notify_status = notify_leds_detect_link();
+		int led_notify_status, led_notify_errno, led_notify_error;
 
-		if (led_notify_status != 0)
+		errno = 0;
+		led_notify_status = notify_leds_detect_link();
+		led_notify_errno = errno;
+		if (led_notify_status != 0) {
+			led_notify_error = rc_service_start_failure_errno(
+				led_notify_status, led_notify_errno);
 			logmessage(LOGNAME,
 				   "initial detect_link LED refresh notification failed (status=%d errno=%d)",
-				   led_notify_status, errno);
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, led_notify_status);
+				   led_notify_status, led_notify_error);
+		}
+		boot_services_status = rc_service_start_status_with_errno(
+			boot_services_status, led_notify_status, led_notify_errno);
 	}
 
 	{

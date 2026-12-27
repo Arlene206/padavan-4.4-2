@@ -920,17 +920,41 @@ mtd_log_at = fatal_handler.index(
 assert mtd_clear_at < mtd_call_at < mtd_capture_at < mtd_normalize_at < mtd_log_at
 assert "mtd_unlock_status, mtd_unlock_wait_status, mtd_unlock_errno);" in fatal_handler[mtd_log_at:]
 # The dedicated errno-aware contract below binds both optional script callers.
+assert "intled_notify_status,led_notify_errno,led_notify_error;" in router_compact
+assert (
+    "errno=0;led_notify_status=notify_leds_detect_link();"
+    "led_notify_errno=errno;"
+) in router_compact
 led_notify_dispatch = router_compact.index(
-    "intled_notify_status=notify_leds_detect_link();"
+    "led_notify_status=notify_leds_detect_link();"
+)
+led_notify_capture = router_compact.index(
+    "led_notify_errno=errno;", led_notify_dispatch
+)
+led_notify_normalize = router_compact.index(
+    "led_notify_error=rc_service_start_failure_errno("
+    "led_notify_status,led_notify_errno);",
+    led_notify_capture,
+)
+led_notify_log = router_compact.index(
+    '"initial detect_link LED refresh notification failed (status=%d errno=%d)"',
+    led_notify_normalize,
 )
 led_notify_merge = router_compact.index(
-    "rc_first_service_start_status(boot_services_status,led_notify_status)"
+    "rc_service_start_status_with_errno("
+    "boot_services_status,led_notify_status,led_notify_errno)",
+    led_notify_log,
 )
 optware_dispatch = router_compact.index(
     "intoptware_start_status=start_rwfs_optware();"
 )
-assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
-    "initial LED refresh notification failure must reach the degraded boot status"
+assert (
+    led_notify_dispatch < led_notify_capture < led_notify_normalize
+    < led_notify_log < led_notify_merge < optware_dispatch
+), "initial LED notification must capture errno before diagnostics and aggregation"
+assert (
+    "rc_first_service_start_status(boot_services_status,led_notify_status)"
+    not in router_compact
 )
 wins_boot_block = router.split(
     "#if defined (APP_SMBD) || defined (APP_NMBD)", 1
@@ -1357,17 +1381,41 @@ router_compact = "".join(router.split())
 assert "int copyscripts_status, copyscripts_errno;" in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 # The dedicated errno-aware contract below binds both optional script callers.
+assert "intled_notify_status,led_notify_errno,led_notify_error;" in router_compact
+assert (
+    "errno=0;led_notify_status=notify_leds_detect_link();"
+    "led_notify_errno=errno;"
+) in router_compact
 led_notify_dispatch = router_compact.index(
-    "intled_notify_status=notify_leds_detect_link();"
+    "led_notify_status=notify_leds_detect_link();"
+)
+led_notify_capture = router_compact.index(
+    "led_notify_errno=errno;", led_notify_dispatch
+)
+led_notify_normalize = router_compact.index(
+    "led_notify_error=rc_service_start_failure_errno("
+    "led_notify_status,led_notify_errno);",
+    led_notify_capture,
+)
+led_notify_log = router_compact.index(
+    '"initial detect_link LED refresh notification failed (status=%d errno=%d)"',
+    led_notify_normalize,
 )
 led_notify_merge = router_compact.index(
-    "rc_first_service_start_status(boot_services_status,led_notify_status)"
+    "rc_service_start_status_with_errno("
+    "boot_services_status,led_notify_status,led_notify_errno)",
+    led_notify_log,
 )
 optware_dispatch = router_compact.index(
     "intoptware_start_status=start_rwfs_optware();"
 )
-assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
-    "initial LED refresh notification failure must reach the degraded boot status"
+assert (
+    led_notify_dispatch < led_notify_capture < led_notify_normalize
+    < led_notify_log < led_notify_merge < optware_dispatch
+), "initial LED notification must capture errno before diagnostics and aggregation"
+assert (
+    "rc_first_service_start_status(boot_services_status,led_notify_status)"
+    not in router_compact
 )
 assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)
 assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
@@ -1796,17 +1844,41 @@ assert 'trunk/user/rc/src/smp.c' in workflow
 assert "int copyscripts_status, copyscripts_errno;" in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 # Optional launchers are covered by errno-aware contracts below.
+assert "intled_notify_status,led_notify_errno,led_notify_error;" in router_compact
+assert (
+    "errno=0;led_notify_status=notify_leds_detect_link();"
+    "led_notify_errno=errno;"
+) in router_compact
 led_notify_dispatch = router_compact.index(
-    "intled_notify_status=notify_leds_detect_link();"
+    "led_notify_status=notify_leds_detect_link();"
+)
+led_notify_capture = router_compact.index(
+    "led_notify_errno=errno;", led_notify_dispatch
+)
+led_notify_normalize = router_compact.index(
+    "led_notify_error=rc_service_start_failure_errno("
+    "led_notify_status,led_notify_errno);",
+    led_notify_capture,
+)
+led_notify_log = router_compact.index(
+    '"initial detect_link LED refresh notification failed (status=%d errno=%d)"',
+    led_notify_normalize,
 )
 led_notify_merge = router_compact.index(
-    "rc_first_service_start_status(boot_services_status,led_notify_status)"
+    "rc_service_start_status_with_errno("
+    "boot_services_status,led_notify_status,led_notify_errno)",
+    led_notify_log,
 )
 optware_dispatch = router_compact.index(
     "intoptware_start_status=start_rwfs_optware();"
 )
-assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
-    "initial LED refresh notification failure must reach the degraded boot status"
+assert (
+    led_notify_dispatch < led_notify_capture < led_notify_normalize
+    < led_notify_log < led_notify_merge < optware_dispatch
+), "initial LED notification must capture errno before diagnostics and aggregation"
+assert (
+    "rc_first_service_start_status(boot_services_status,led_notify_status)"
+    not in router_compact
 )
 started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh", NULL)'
 autostart_dispatch = 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0")'
@@ -2211,17 +2283,41 @@ router_compact = "".join(router.split())
 assert "int copyscripts_status, copyscripts_errno;" in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 # Optional launchers are covered by errno-aware contracts below.
+assert "intled_notify_status,led_notify_errno,led_notify_error;" in router_compact
+assert (
+    "errno=0;led_notify_status=notify_leds_detect_link();"
+    "led_notify_errno=errno;"
+) in router_compact
 led_notify_dispatch = router_compact.index(
-    "intled_notify_status=notify_leds_detect_link();"
+    "led_notify_status=notify_leds_detect_link();"
+)
+led_notify_capture = router_compact.index(
+    "led_notify_errno=errno;", led_notify_dispatch
+)
+led_notify_normalize = router_compact.index(
+    "led_notify_error=rc_service_start_failure_errno("
+    "led_notify_status,led_notify_errno);",
+    led_notify_capture,
+)
+led_notify_log = router_compact.index(
+    '"initial detect_link LED refresh notification failed (status=%d errno=%d)"',
+    led_notify_normalize,
 )
 led_notify_merge = router_compact.index(
-    "rc_first_service_start_status(boot_services_status,led_notify_status)"
+    "rc_service_start_status_with_errno("
+    "boot_services_status,led_notify_status,led_notify_errno)",
+    led_notify_log,
 )
 optware_dispatch = router_compact.index(
     "intoptware_start_status=start_rwfs_optware();"
 )
-assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
-    "initial LED refresh notification failure must reach the degraded boot status"
+assert (
+    led_notify_dispatch < led_notify_capture < led_notify_normalize
+    < led_notify_log < led_notify_merge < optware_dispatch
+), "initial LED notification must capture errno before diagnostics and aggregation"
+assert (
+    "rc_first_service_start_status(boot_services_status,led_notify_status)"
+    not in router_compact
 )
 assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)
 assert router.index(started_script_dispatch) < router.index(autostart_dispatch)

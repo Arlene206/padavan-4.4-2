@@ -1,3 +1,13 @@
+## 2026-12-27 — Preserve detect_link LED signal errno in PID1 boot result
+
+- Caller trace: `notify_leds_detect_link()` returns `process_pidfile_signal(DL_PID_FILE, "detect_link", SIGHUP)` directly. The shared PID-file signal API returns `0` or `-1` with errno. `init_router()` previously passed that `-1` into `rc_first_service_start_status()`, losing the concrete signal/PID-file failure and allowing subsequent diagnostics to clobber errno.
+- Updated the caller to clear errno before notification, capture it immediately, normalize the saved failure for diagnostics, and merge using `rc_service_start_status_with_errno()` after logging. Positive status-style results retain their numeric status; a negative launcher result retains captured errno.
+- Updated all four duplicated `scripts/check_dev_init_boot.py` source-contract sections to enforce declaration, clear/capture order, diagnostic normalization, errno-aware first-error merge and removal of the obsolete direct aggregate. Added `test_pid1_initial_led_signal_errno_reaches_boot_status()` to the existing GNU89/ASan/UBSan service-start policy regression.
+- Baseline exact Actions: `1000d6745c677b78b5e311b5c7be5720aa80aa31` PID1 mdev #52159618770 PASS and AI docs #52159618648 PASS. XY-C1 #52159618674 overall success, but its Build XY-C1, TRX verification and artifact upload steps were SKIPPED because no firmware production input changed; no L3 claim follows. On 88b, Process inventory #52159390051 subsequently PASSed; XY-C1 #52159389977 was still IN_PROGRESS at last poll.
+- The current commit changes `rc.c` and therefore must trigger the full exact-source XY-C1 MIPS build, TRX verification and upload. No local compiler/test or hardware L4 result is claimed.
+
+---
+
 ## 2026-12-27 — Fix PID1 mdev workflow include path for process inventory dependency
 
 - Exact parent `88bca201dd7d605acb3214a6dacea69c70e55324` PID1 mdev security run #52159390056 compiled mdev config/regex/retry and device-node policy tests, then failed compiling `service_start_status.c`: `optional_daemon_policy.h` includes `process_inventory.h`, which resides in `trunk/user/shared/src`, but the test command only supplied `-I trunk/user/rc/src`.
