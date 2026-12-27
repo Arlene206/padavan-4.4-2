@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`; USB printer stop failures now preserve the first errno from the identity-bound lifecycle stop through each diagnostic and across the u2ec/lpd/p910nd aggregate, then through the abort log and lifecycle-lock release. A Process regression source contract covers each boundary. Exact-head Actions for this commit are pending; previous `f2e9a97` Process run `52032733755` failed only on the now-fixed IAPP whitespace-normalization assertion.
+- Active source/test baseline at this checkpoint: main SHA `a95342f11d8be9a76bbdef05d7e93b25bd2b51bf`; the USB printer first-errno runtime fix is on parent source commit `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`. Exact Process run `52033300816` reached step 129 and failed because its checker truncated `start_services_once()` at the first nested `}\n` instead of parsing C braces; this slice switches to the existing brace-aware `c_function_body()` helper. The Storage hotplug checker also has an obsolete status/errno expression expectation and is separately queued.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,28 +51,21 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Production baseline before this slice was `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; checker/documentation descendants through `738ce21` do not change runtime source. This commit adds the USB printer errno fix in `trunk/user/rc/src/services_usb.c` plus its Process integration regression.
-2. The bug: `service_lifecycle_stop()` reports a lifecycle result and errno, but `usb_printer_kill_services()` called `logmessage()` before returning and failed to restore that errno. The group recorder then kept only the first status, not its errno; later daemon stops/logs could overwrite errno; the start transaction's abort log could overwrite it again before `usb_printer_lifecycle_finish()` captured the operation error.
-3. The fix maps each lifecycle result with `service_lifecycle_result_errno()`, captures and restores errno after the lower-level diagnostic, records the first status and first errno while still attempting remaining independent daemon stops, publishes the aggregate errno, and restores it again after the start-abort diagnostic before lock cleanup.
-4. The Process checker now asserts each preservation boundary: lower-level stop/log/restore; first-error capture and recorder log/restore; aggregate status/errno publication; and start-abort log/restore/finish order.
-5. The prior exact Process run `52032733755` on `f2e9a97` failed step129 only because its IAPP command matcher compared a compact source block with whitespace-bearing shell command literals. Commit `738ce21` normalizes those literals; exact Process run `52033145997` on `738ce21` was IN_PROGRESS at the last poll. The current commit triggers a fresh exact-head Process run that validates both fixes.
-6. Local tests NOT RUN. Current-source XY-C1 L3 NOT VERIFIED; physical router L4 NOT VERIFIED.
+1. Production USB printer first-errno fix is on source commit `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`; its candidate C/order regression simulation passed, but exact full CI has not yet passed.
+2. Exact Process run `52033300816` on `ff3e2ac` FAILED at step129, `scripts/check_process_lifecycle_integration.py:3952`. It reached the IAPP/TProxy startup assertions, then `skipdb_boot_call` failed because `iappd_boot` was extracted with `.split("\\n}\\n", 1)`, which truncated the C function at a nested block. The repository already has a brace-aware `c_function_body()` helper; this commit uses it for `start_services_once()` so the checker sees the full function and the SkipDBv2 contract.
+3. Exact Storage hotplug run `52033300838` on `ff3e2ac` FAILED at step64 due a stale assertion expecting separate `if/else` statements for WAN reconnect status+errno; current source uses an equivalent ternary expression. Update that checker separately after this Process run.
+4. Exact current-source XY-C1 run `52033300845`, Storage run `52033300838`, and DBDC cross-build run `52033300944` must be checked independently. DBDC JCG-836PRO earlier encountered repeated raw.githubusercontent.com HTTP 503; retry only after parent workflow finishes.
+5. Local C/Python tests NOT RUN. XY-C1 L3 and physical-router L4 NOT VERIFIED.
 
 
 ## Verification boundary
 
-- Exact `dd3f14a` Firewall Startup Stability `52030565631` PASS.
-- Exact `b71f056` PID1 notification queue `52031319289` PASS.
-- Exact `607bc9c` SSH detached startup rollback `52031583511` PASS.
-- Exact `1cf014c` networkmap signal lifecycle `52031695061` PASS.
-- Exact `0c7e043` detect_internet signal lifecycle `52032122213` PASS.
+- Earlier exact-head source-check PASS: Firewall `52030565631` on `dd3f14a`; PID1 `52031319289` on `b71f056`; SSH `52031583511` on `607bc9c`; networkmap `52031695061` on `1cf014c`; detect_internet `52032122213` on `0c7e043`.
 - Exact `82d4b09` LLTD daemon lifecycle `52032343756` and service-lifecycle ESRCH `52032343784` PASS.
-- Targeted MiniUPnP NFQUEUE `52032733792`, ESRCH `52032733796`, LLTD `52032733788`, MiniUPnP lease `52032733835`, AI handoff `52032733794`, M-SEARCH `52032733807`, options `52032733816`, select `52032733805`, UDP framing `52032733798`, HTTPD `52032733809`, and 802.1x `52032733848` all completed SUCCESS on exact `f2e9a97`.
-- Process `52032733755` on exact `f2e9a97` FAILED at step129 on the expected-IAPP-command whitespace matcher; fixed in `738ce21`. Exact Process `52033145997` on `738ce21` was superseded while in progress by the USB source slice.
-- Exact current-head `ff3e2ac` Process regression `52033300816` is IN_PROGRESS: 74 steps completed; step 75 `Compile and run RC logger startup result policy regression` was running at last poll. It exercises the IAPP normalization correction and the USB stop errno regression later in the full suite.
-- Exact current-head XY-C1 cross-build `52033300845` IN_PROGRESS. Storage hotplug `52033300838` IN_PROGRESS at step15.
-- DBDC cross-build run `52033300944` is still IN_PROGRESS overall. Its JCG-836PRO matrix job failed only because repeated HTTP 503 responses from `raw.githubusercontent.com/bminor/glibc/master/misc/sys/queue.h` prevented downloading `sys/queue.h`; the JCG-Q10Pro matrix job was still building. A failed-job rerun was rejected with HTTP 403 because the containing matrix workflow was still running; rerun once the workflow completes.
-- USB source/order simulation and checker assertion simulation passed against the candidate code. Local C compilation/tests NOT RUN. XY-C1 L3 not yet confirmed for this exact code SHA; physical router L4 NOT VERIFIED.
+- Exact `f2e9a97` targeted MiniUPnP, ESRCH, LLTD, lease, AI handoff, M-SEARCH, options, select, UDP framing, HTTPD, and 802.1x suites PASS.
+- Exact `ff3e2ac` Process `52033300816` FAILED step129 on the stale SkipDBv2 checker extraction. The current commit replaces ad-hoc substring splitting with the existing brace-aware C function parser; exact-head Process rerun required.
+- Exact `ff3e2ac` Storage hotplug `52033300838` FAILED step64 on the WAN reconnect status/errno source matcher; current source uses a ternary and will be aligned in a separate checker-only change.
+- XY-C1 `52033300845` and DBDC `52033300944` status to be refreshed. Local C/Python tests NOT RUN; L3/L4 NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
@@ -83,13 +76,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact-head Actions:
-- Process `52033300816` on `ff3e2ac`: inspect completion, especially the new USB printer first-errno source contract and every downstream process step. Repair any actual checker/runtime failure.
-- XY-C1 run `52033300845`: require the cross-build and firmware/TRX checks to complete on `ff3e2ac`; this remains the exact production source SHA for L3.
-- Storage hotplug `52033300838`: verify the full storage regression.
-- DBDC matrix run `52033300944`: once the overall run finishes, rerun only failed JCG-836PRO job `160884675860`, whose only failure was an external repeated GitHub raw-content 503 while downloading `sys/queue.h`; do not change source for this network error.
-- Continue to the next distinct caller-backed P1 from `REFACTOR_ROADMAP.md` after these gates. Do not repeat already-PASS PID1/SSH/networkmap/detect-internet audits.
-- Physical router L4 remains a separate unverified gate.
+Fetch live `main` and inspect exact-head Actions:
+- Process lifecycle: verify the new `c_function_body()` extraction gets beyond SkipDBv2 step129; continue through the full downstream suite and verify the USB errno regression.
+- Storage hotplug: separately correct the checker assertion for the actual ternary `wan_reconnect_errno = wan_reconnect_status > 0 ? wan_reconnect_status : (errno > 0 ? errno : EIO);`, retaining the identity gate, diagnostic/errno restore, and failure-before-success return order.
+- Refresh XY-C1 `52033300845` and DBDC `52033300944`. If the DBDC parent is completed with the external HTTP 503 job failure, rerun only that failed job after completion.
+- Once exact current-source CI passes, continue another distinct caller-backed P1 item from `REFACTOR_ROADMAP.md`; physical-router L4 remains separate.
 
 
 ## Standing rules

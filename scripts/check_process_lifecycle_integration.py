@@ -3870,7 +3870,7 @@ assert '"trunk/user/lldt/src/lldt_config_parse_policy.h"' in xy_workflow
 assert '"trunk/user/shared/src/shutils_pidfile_policy.h"' in xy_workflow
 print("LLTD/rstats detached startup postconditions and daemonization contracts: PASS")
 
-iappd_boot = services_source.split("int\nstart_services_once(int is_ap_mode, int *fatal_rollback_status)", 1)[1].split("\n}\n", 1)[0]
+iappd_boot = c_function_body(services_source, "start_services_once(")
 iappd_boot_compact = "".join(iappd_boot.split())
 iappd_restart_at = iappd_boot.index('iappd_restart_status = system("/usr/bin/iappd.sh restart");')
 tproxy_load_at = iappd_boot.index('tproxy_module_status = system("modprobe xt_TPROXY");')

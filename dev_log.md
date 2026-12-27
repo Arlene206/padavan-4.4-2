@@ -1,3 +1,9 @@
+## 2026-12-27 — Use brace-aware extraction for SkipDBv2 boot contract
+
+- Exact Process run `52033300816` on `ff3e2ac` failed at step129 / `scripts/check_process_lifecycle_integration.py:3952`, after the IAPP/TProxy startup assertions passed. The SkipDBv2 matcher failed because `iappd_boot` used `.split("\\n}\\n", 1)`, truncating `start_services_once()` at the first nested closing block rather than the end of the C function.
+- Replaced that extraction with the existing `c_function_body(services_source, "start_services_once(")` parser, which tracks C braces while respecting comments and string/character literals. The source-level intent and SkipDBv2 errno/status assertions are unchanged; Process exact-head rerun required.
+- Storage hotplug exact run `52033300838` separately failed step64 because the checker expects an `if/else` errno mapping while current source uses the equivalent ternary; queued as a separate checker-only fix. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Correct USB errno fix checkpoint SHA and Actions frontier
 
 - Corrected the active `SESSION_HANDOFF.md` source/test baseline from a placeholder to exact commit `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`.
