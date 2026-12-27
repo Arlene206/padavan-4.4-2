@@ -1,28 +1,27 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本切片开始时 live `main`：`8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a`；本提交在该 parent 上新增 802.1X boot rollback 专项 CI workflow 和 source-contract checker。
-- `backup/pre-plugin-overhaul-2026-11-14` 是冻结归档分支，保持只读。
-- 多文件变更使用完整 Git tree + 单一 commit；`main` 只通过 expected-SHA、non-force 更新。
+- 当前 live `main`：`b7424f8100b7edc41f88504b54c423902828366d`（802.1X boot rollback CI 覆盖提交）；备份分支 `backup/pre-plugin-overhaul-2026-11-14` 仍为冻结归档，未修改。
+- 本次代码、测试覆盖和先前接力记录更新均采用完整 tree + 单一 commit；main 更新通过 expected-SHA non-force。
+- 最近一次代码提交：`test(wireless): add dedicated 802.1x boot rollback CI`。
 
-## 已关闭项目
-- AliyunDrive WebDAV checker 旧声明断言已修复；精确 SHA `8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a` 的 WebDAV lifecycle #52069004130 PASS，AI handoff #52069004067 PASS。
-- 同一 SHA 的 HTTPD security #52069004153、802.1x event-loop #52069004137，以及 MiniUPnP 六项回归 #52069004092/#52069004242/#52069004139/#52069004070/#52069004099/#52069004079 全部 PASS。
-- PID-file batch regression 已在 `83614ec7795233c89e5402ebe1ce48031dabca09` 关闭：Process fail-closed #52054057712、Process inventory #52054057761、NVRAM audit #52054057745 均 PASS。早先 AI handoff #52054057754 因 roadmap 超过 131,072-byte 限制失败；修正后的当前 parent AI handoff #52069004067 PASS。
+## 本轮已关闭
+- 802.1X boot rollback 专项 workflow #52069989959 PASS；job 的 C policy regression 编译/执行与 production boot/PID 1 source-contract 两个步骤均 PASS。
+- 精确 SHA `b7424f8100b7edc41f88504b54c423902828366d` 的全部 push workflows 均 PASS：AI handoff #52069989924、workflow size guard #52069989998、HTTPD #52069989887、802.1x event-loop #52069989933、MiniUPnP #52069989954/#52069989945/#52069989899/#52069989859/#52069989920/#52069989938。
+- WebDAV checker 历史修复已在 parent `8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a` 验证：WebDAV #52069004130 与 AI handoff #52069004067 PASS。
+- PID-file batch identity slice 在 `83614ec7795233c89e5402ebe1ce48031dabca09` 的 Process fail-closed #52054057712、Process inventory #52054057761、NVRAM audit #52054057745 均 PASS。
 
-## 当前切片：802.1X boot rollback CI 覆盖
-- 既有生产实现不变：`services.c:start_services_once()` 对两个频段的 authenticator 启动失败都尝试停止 authenticator、执行整频段 shutdown retry，并用 `wireless_auth_start_rollback_status()` 判断清理是否完整；5GHz 清理未确认时阻止 2.4GHz authenticator 启动；任一频段清理失败都阻止后续 boot services。
-- `rc.c:init_router()` 在 `start_services_once()` 返回后检查 `wireless_auth_rollback_status`，非零即返回 `INIT_ROUTER_RESULT_FATAL`，不会进入后续 LED/服务启动。
-- 既有 C policy regression `trunk/user/rc/src/tests/wireless_auth_start_rollback_policy.c` 覆盖成功启动、成功 rollback、authenticator stop failure、radio shutdown failure、正负错误码、first-error 保留和 next-band gate。此前没有独立 workflow 确保它被编译运行并验证生产 caller 链。
-- 本切片只新增 `.github/workflows/wireless-auth-start-rollback.yml` 与 `scripts/check_wireless_auth_start_rollback.py`，并更新接力/路线图记录；没有修改产品 C 或既有策略实现。
+## 802.1X 回归覆盖交付
+- 新增 `.github/workflows/wireless-auth-start-rollback.yml`，GNU89 + Werror + ASan/UBSan 编译并执行既有 `wireless_auth_start_rollback_policy.c`。
+- 新增 `scripts/check_wireless_auth_start_rollback.py`，检查两频段启动 errno、authenticator/整频段清理、first fatal error、5GHz 到 2.4GHz gate、boot 后续服务 gate、PID 1 fatal return 和 stop retry。
+- 专项 Actions #52069989959 与同 SHA 的其他全部 push workflows PASS。产品 C 和已有 policy test 未修改；该测试覆盖缺口 CLOSED。
 
 ## 下一会话第一项
-- 读取本提交 exact-head 的 `Wireless 802.1X boot rollback fail-closed regression` Actions。FAIL 时读取该 job 日志，修复真实问题；PASS 后关闭此覆盖缺口并从 roadmap 选下一个未完成的独立高风险任务。不要重做已关闭的 WebDAV、PID-file 或 Shadowsocks 审计。
-- 不要把 parent SHA 或历史 SHA 的 PASS 当成本提交验证。若 workflow 尚未结束，继续其他独立任务，不等待。
+- 从 `REFACTOR_ROADMAP.md` 的 P1 queue 选取一个此前未审计、具有明确 caller/状态边界的 service 或 network-state 切片；开始前仅做必要的局部检查，不重复已关闭的 PID 1/stop-services、WebDAV、Shadowsocks、DHCP route 或 wireless rollback 审计。
+- 修改源码后补充回归，原子提交并检查 exact-SHA Actions；PENDING 时继续独立任务。
 
 ## 验证边界
-- 本环境没有本地完整仓库 checkout/toolchain；本地未执行该 C 测试、完整 checker、MIPS cross-build 或固件生成。以新提交触发的 exact-head Actions 为准。
-- 未验证实体路由器运行；L3 firmware 与 L4 hardware 均未验证。
+- 当前 workflow 只验证主机侧 C policy 与源码调用契约；未执行 MIPS firmware build 或路由器实机运行。L3 firmware / L4 hardware 均 NOT VERIFIED。
 
 # 2026-12-26 接力检查点（最新）
 

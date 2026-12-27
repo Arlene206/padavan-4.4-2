@@ -1,3 +1,11 @@
+## 2026-12-27 — 802.1X boot rollback 专项 CI exact-head 全部通过
+
+- 代码提交 `b7424f8100b7edc41f88504b54c423902828366d` 新增 `.github/workflows/wireless-auth-start-rollback.yml` 和 `scripts/check_wireless_auth_start_rollback.py`。专项 run #52069989959 PASS，编译/运行既有 GNU89 policy regression 与生产调用链 checker 两步均 PASS。
+- 同一 exact SHA 的 AI handoff #52069989924、workflow size guard #52069989998、HTTPD #52069989887、802.1x event-loop #52069989933 及六项 MiniUPnP regression #52069989954/#52069989945/#52069989899/#52069989859/#52069989920/#52069989938 全部 PASS。
+- 802.1X boot rollback coverage gap CLOSED；没有改动产品 C 或既有策略测试。未执行 firmware L3 或 router hardware L4。
+
+---
+
 ## 2026-12-27 — 为 802.1X boot rollback 增加专用 fail-closed CI
 
 - 新增 `.github/workflows/wireless-auth-start-rollback.yml`，在 push/PR 触及 boot start、PID 1 caller、整频段 stop retry、policy 或 regression test 时执行；使用 GNU89 + `-Wall -Wextra -Werror` + ASan/UBSan 编译并运行现有 `wireless_auth_start_rollback_policy.c`。

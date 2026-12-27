@@ -1,12 +1,12 @@
-## 2026-12-27 — Dedicated CI coverage for wireless 802.1X boot rollback (ACTIVE P1)
+## 2026-12-27 — Wireless 802.1X boot rollback CI coverage CLOSED
 
-- PID-file batch identity regression is CLOSED on exact SHA `83614ec7795233c89e5402ebe1ce48031dabca09`: Process fail-closed #52054057712 PASS, Process inventory #52054057761 PASS, and NVRAM transaction audit #52054057745 PASS. Earlier AI handoff #52054057754 failed only because the roadmap exceeded its 131,072-byte hard limit; corrected handoff on exact SHA `8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a` passed #52069004067. Current roadmap remains below the limit.
-- Current source parent `8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a`: WebDAV lifecycle #52069004130, AI handoff #52069004067, HTTPD security #52069004153, 802.1x event-loop #52069004137, and six MiniUPnP regressions (#52069004092/#52069004242/#52069004139/#52069004070/#52069004099/#52069004079) all PASS.
-- A coverage gap remains for 802.1X boot rollback: the fail-closed policy, C regression, 5GHz/2.4GHz cleanup/retry path, and PID 1 fatal gate already exist, but no dedicated workflow was found compiling/running that regression and checking the production caller chain. This slice adds a focused workflow and source-contract checker only; product C and existing policy tests are unchanged.
-- Next: inspect the new workflow on its exact commit SHA. Fix any genuine checker/test failure, then close this coverage slice. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Dedicated workflow and source-contract checker committed in `b7424f8100b7edc41f88504b54c423902828366d`. Exact-head workflow #52069989959 PASS: GNU89/Werror/ASan/UBSan C policy regression and production boot/PID 1 source contract both succeeded.
+- All workflows triggered by `b7424f8100b7edc41f88504b54c423902828366d` completed PASS: 802.1X boot rollback #52069989959; AI handoff #52069989924; workflow size guard #52069989998; HTTPD security #52069989887; 802.1x event-loop #52069989933; MiniUPnP suites #52069989954/#52069989945/#52069989899/#52069989859/#52069989920/#52069989938.
+- The existing policy regression is now compiled/run and its complete production caller chain is checked on every relevant push/PR path. Product C and the existing policy test were unchanged; this coverage gap is CLOSED.
+- PID-file batch identity regression remains CLOSED: #52054057712/#52054057761/#52054057745 PASS on `83614ec7795233c89e5402ebe1ce48031dabca09`. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Next: continue a distinct caller-backed P1 service/network-state investigation; do not repeat completed PID 1, WebDAV, wireless rollback, or Shadowsocks audits.
 
----
-## 2026-12-26 — Propagate RC syslog timezone setup status
+---## 2026-12-26 — Propagate RC syslog timezone setup status
 
 - `start_syslogd_unlocked()` now reports `setenv_tz()` failures while still attempting local syslog; negative legacy results normalize to positive `EIO`. Source, logger policy regression and stale-checker correction are committed: `02eaed6`, `4e9400d`, current `fab29067e6d123b69e7057e1817d895d9e60eac0`.
 - Exact current-head Logger #51942410429 and Process inventory #51942410473 PASS; Process fail-closed #51942410417 and XY-C1 #51942410408 remain IN_PROGRESS. Prior XY #51941635594 on `02eaed6` was also IN_PROGRESS (Build/TRX/artifact not yet verified); no new L3 claim.
