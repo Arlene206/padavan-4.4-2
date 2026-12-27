@@ -215,7 +215,7 @@ assert "int stop_inicd(void);" in rc_header
 assert "int check_inic_mii_rebooted(void);" in rc_header
 assert "OBJS += inicd.o" in src_makefile
 assert "$(LN) rc $(ROMFSDIR)/sbin/inicd" in package_makefile
-assert "start_inicd()" in function_body(wifi, "start_wifi_ap_rt(int radio_on)")
+assert "start_inicd()" in function_body(wifi, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
 stop_wifi = function_body(wifi, "stop_wifi_all_rt(void)")
 isolate_hardware = stop_wifi.index("phy_isolate_inic(1)")
 isolate_failure = stop_wifi.index("all_stopped = 0;", isolate_hardware)

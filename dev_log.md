@@ -1,3 +1,11 @@
+## 2026-12-27 — Inspect iNIC health-monitor startup in the internal AP implementation
+
+- iNIC signal workflow #52104042489 on parent `1d1e0308dec2` failed at `scripts/check_inicd_signals.py:218`: it looked for `start_inicd()` inside the public `start_wifi_ap_rt()` wrapper, which now forwards to the internal AP implementation.
+- Updated the checker to inspect `start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)`, where the required health-monitor launch and its result aggregation actually live. Public API compatibility and all other iNIC source checks remain unchanged.
+- Exact-head Actions for this checker-only commit are pending. No product C changes, local firmware build, or hardware result are claimed.
+
+---
+
 ## 2026-12-27 — Preserve normalized spaces in multiline wireless source assertion
 
 - The follow-up exact-head Wireless run #52104403774 showed the prior checker edit still failed: `init_bridge_compact` is built with `" ".join(init_bridge.split())`, which collapses newlines to one space rather than deleting all spaces. The previous expected string omitted spaces and therefore did not match the normalized production call.
