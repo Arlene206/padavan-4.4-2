@@ -1274,6 +1274,8 @@ assert pidfile_signal_body_compact.count(
     "process_pidfile_signal_identity_recheck(process_name,snapshot.items[i].pid)"
 ) == 2
 assert "test_process_pidfile_signal_recheck_errno_policy" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
+assert "PROCESS_PRESENCE_UNKNOWN, ENOENT, 0) == EIO" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
+assert "PROCESS_PRESENCE_UNKNOWN, ESRCH, 0) == EIO" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "process_pidfile_read(pidfile_path,&current_pid,&current_start_time)" in pidfile_signal_body_compact
 assert "process_pidfile_target_matches(pid,start_time,current_pid,current_start_time)" in pidfile_signal_body_compact
 first_identity_check = pidfile_signal_body_compact.index("process_identity_validate")

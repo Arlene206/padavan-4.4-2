@@ -115,8 +115,12 @@ static inline int
 process_pidfile_signal_recheck_errno(enum process_presence presence,
                                      int snapshot_error, int pid_present)
 {
-	if (presence == PROCESS_PRESENCE_UNKNOWN)
-		return snapshot_error > 0 ? snapshot_error : EIO;
+	if (presence == PROCESS_PRESENCE_UNKNOWN) {
+		if (snapshot_error <= 0 || snapshot_error == ENOENT ||
+		    snapshot_error == ESRCH)
+			return EIO;
+		return snapshot_error;
+	}
 	if (presence == PROCESS_PRESENCE_RUNNING && pid_present)
 		return EAGAIN;
 	if ((presence == PROCESS_PRESENCE_RUNNING ||

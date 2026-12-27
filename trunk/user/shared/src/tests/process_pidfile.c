@@ -524,6 +524,10 @@ test_process_pidfile_signal_recheck_errno_policy(void)
 	assert(process_pidfile_signal_recheck_errno(
 		PROCESS_PRESENCE_UNKNOWN, 0, 0) == EIO);
 	assert(process_pidfile_signal_recheck_errno(
+		PROCESS_PRESENCE_UNKNOWN, ENOENT, 0) == EIO);
+	assert(process_pidfile_signal_recheck_errno(
+		PROCESS_PRESENCE_UNKNOWN, ESRCH, 0) == EIO);
+	assert(process_pidfile_signal_recheck_errno(
 		(enum process_presence)7, 0, 0) == EIO);
 	assert(process_pidfile_signal_recheck_errno(
 		PROCESS_PRESENCE_ABSENT, 0, 1) == EIO);
