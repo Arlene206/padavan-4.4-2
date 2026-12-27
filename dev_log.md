@@ -1,3 +1,12 @@
+## 2026-12-27 — 修正 USB printer hook errno-clear 顺序检查边界
+
+- USB storage #52085513995（SHA `7013c1cc085b5f52031da627fcd8792a25b1bb59`）继续在 caller graph step 失败。对照 traceback 行号与该 SHA 的 exact workflow/source 后，失败实际来自 `assert "errno = 0;" in hook_launch`，不是声明检查。
+- `hook_launch` 子切片从 `hook_wait_status = doSystem(...)` 开始，因此不会包含该命令之前的 `errno = 0;`。生产 `exec_printer_daemons()` 在 hook 分支中先清 errno 再执行命令，逻辑正常。
+- checker 改为在完整 `printer_start` 函数体定位 command 前最近的 errno clear，再断言 clear → wait-status call → errno capture → normalization → failure gate → aggregation 顺序。只改测试契约，不改产品代码。
+- Parent SHA：7e7445422cd4ab04a12d4c193e349921fe9900c9。新 SHA storage workflow 待验证。
+
+---
+
 ## 2026-12-27 — 归一化 VPN client up/down hook 的 shell wait status
 
 - 检查确认 `ipup_vpnc_main()` / `ipdown_vpnc_main()` 是 RC applet `ip-up.vpnc` / `ip-down.vpnc` 的返回函数；RC dispatcher 将 applet 返回值经 `rc_timezone_command_result()` 返回。
