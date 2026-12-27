@@ -11,7 +11,7 @@ This repository is developed continuously across GPT conversations. Recover once
 - Temporary-radio shutdown fix `96db3124c412adefc89d8843d52d26c004cd492c` is validated by exact `lan-bridge-init-waits` run `52038890837` on checker follow-up SHA `3896157469e9ac764f6e12cd73c851fd202eed77` (PASS). All three GNU89 ASan/UBSan regression executables and both Python integration/source checks passed. The first bridge run `52038728996` failed only at two stale checker assertions; checker-only correction `3896157` made the exact rerun green.
 - Exact Process fail-closed run `52038728807` on production SHA `96db312` passed its first 128 steps and found a stale LAN bridge contract at checker line 2302. Checker-only correction `6b8c90d3ca5fbdbbe3e621fd2ae272b884edb954` now asserts the `bridge_setup_status` + `radio_quiesce_status` merge and both band cleanup calls. Exact Process rerun `52039254036` on `6b8c90d` completed SUCCESS.
 - Exact production SHA `96db3124c412adefc89d8843d52d26c004cd492c` has now passed DBDC cross-build run `52038728718` for both JCG-836PRO (`BOARD_MT7615_DBDC`) and JCG-Q10Pro (`BOARD_MT7915_DBDC`), and XY-C1 run `52038728750` including Build XY-C1, TRX output verification and artifact upload. Firmware L3 is verified for `96db312` itself; physical-router L4 remains unverified.
-- New DHCP renew audit found `udhcpc_renew()` selecting `wanx_` via boolean `is_ifunit_man()`, whose conservative error fallback is intended for cleanup, not mutating namespace selection. The renewal path now checks modem identity and WAN protocol like `udhcpc_bound()` before selecting `wanx_` versus `wan%d_`; read errors abort before any lease snapshot/publication. Exact WAN callback Actions pending.
+- DHCP renew namespace production fix `ac2c44e915e593ce5a3f81db55ab7bb5a989f91e` is validated by exact WAN DHCP callback run `52040177390` (SUCCESS). Its GNU89 ASan/UBSan NVRAM policy compile/run and `check_lan_dhcp_deconfig.py` identity/error-gate/prefix/snapshot source-order checks passed. Exact XY-C1, DBDC, Process lifecycle and NVRAM audit runs triggered by `ac2c44e` are still PENDING as of this checkpoint; poll their exact-head runs below.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -79,7 +79,9 @@ This repository is developed continuously across GPT conversations. Recover once
 - Exact Process fail-closed run `52038728807` on production `96db312` completed FAIL at step 129, checker line 2302, after 128 preceding checks passed. This was a stale `bridge_setup_status` expectation. Checker-only commit `6b8c90d3ca5fbdbbe3e621fd2ae272b884edb954` updates the contract to validate the `bridge_required_status` merge; exact Process rerun `52039254036` on that SHA completed SUCCESS.
 - DBDC cross-build `52038728718` on exact production SHA `96db3124c412adefc89d8843d52d26c004cd492c`: JCG-836PRO and JCG-Q10Pro jobs completed SUCCESS.
 - XY-C1 firmware validation `52038728750` on the same exact SHA `96db3124c412adefc89d8843d52d26c004cd492c`: Build XY-C1, Verify TRX output, and upload-artifact all completed SUCCESS. Firmware L3 verified for this SHA.
-- Current DHCP renewal namespace fix exact WAN callback Actions pending. Physical-router L4 NOT VERIFIED; complete local C/Python suite NOT RUN.
+- DHCP renewal namespace fix exact WAN callback run `52040177390` on `ac2c44e915e593ce5a3f81db55ab7bb5a989f91e` completed SUCCESS. The GNU89 ASan/UBSan NVRAM policy regression and `check_lan_dhcp_deconfig.py` source-order checker both passed.
+- Exact `ac2c44e` XY-C1 firmware validation `52040177088`, DBDC cross-build `52040177318`, Process lifecycle `52040177223`, and NVRAM transaction audit `52040177051` remain IN_PROGRESS/PENDING at this checkpoint. Do not claim L3 for `ac2c44e` until XY-C1 Build/TRX/artifact and both DBDC builds complete successfully on that exact SHA.
+- Physical-router L4 NOT VERIFIED; complete local C/Python suite NOT RUN.
 
 
 ## Mandatory handoff checkpoint
@@ -90,10 +92,10 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Validate the checked DHCP-renew namespace fix on its exact new SHA: inspect the WAN DHCP callback workflow for the GNU89 ASan/UBSan NVRAM policy suite and `check_lan_dhcp_deconfig.py` source-order contract. Production SHA `96db3124c412adefc89d8843d52d26c004cd492c` has now passed DBDC cross-build `52038728718` on both JCG-836PRO/JCG-Q10Pro and XY-C1 firmware Build/TRX/artifact run `52038728750` (all steps through artifact upload PASS); this is L3 validation for that exact SHA. NVRAM audit `52038728714`, bridge suite `52038890837`, AI handoff `52038890833`, and Process checker follow-up `52039254036` also passed.
-- The previous exact Process gate on `44ec588f76ab13f34a9fbd951bfbfe4881341ef0` passed (`52037981273`); the former VPN checker failure is closed.
-- Legacy PR #1 audit is complete and its HMAC/CA changes are already superseded by hardened main equivalents. Do not repeat the branch audit.
-- DBDC retry attempt 2 is PASS. XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 is NOT VERIFIED.
+Poll exact-head Actions for production SHA `ac2c44e915e593ce5a3f81db55ab7bb5a989f91e`: XY-C1 run `52040177088` (currently Build XY-C1), DBDC cross-build `52040177318` (both board builds), Process lifecycle `52040177223`, and NVRAM audit `52040177051`. WAN DHCP callback run `52040177390` already completed SUCCESS on this SHA. Record each actual conclusion, and do not mark `ac2c44e` L3 until XY-C1 Build/TRX/artifact and both DBDC jobs PASS on the same SHA. Continue independent code work while jobs are pending.
+- Firmware L3 has been verified separately for USB printer SHA `ff3e2ac` and temporary-radio bridge SHA `96db312`; this does not transfer to later commits.
+- Process bridge gate follow-up `52039254036` on `6b8c90d`, bridge suite `52038890837` and AI handoff `52038890833` on `3896157` all PASS. Legacy PR #1 audit is complete; do not repeat it.
+- Physical-router L4 NOT VERIFIED; complete local C/Python suite NOT RUN.
 
 
 ## Standing rules

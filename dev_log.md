@@ -3,7 +3,7 @@
 - `udhcpc_renew()` used boolean `is_ifunit_man()` to choose between `wanx_` and `wan%d_`. That helper intentionally classifies an unreadable WAN protocol as manual PPP to preserve a conservative cleanup ABI; using that fallback for a metadata write can redirect an ordinary DHCP lease renewal into the unrelated MAN namespace.
 - Mirror the checked identity path used by `udhcpc_bound()`: validate USB-modem identity, then read WAN protocol only for non-modem interfaces. Use `wanx_` only after a successful protocol read that identifies PPPoE/PPTP/L2TP. Modem identity remains WAN-unit scoped. Any identity/protocol read failure returns before lease snapshot or publication.
 - Added a pure policy helper and GNU89 regression cases for MAN/IPoE, modem bypass, protocol read error, modem identity read error and invalid output; extended `check_lan_dhcp_deconfig.py` to enforce probe/classify/error-gate/prefix/snapshot order.
-- Previous production SHA `96db3124c412adefc89d8843d52d26c004cd492c` is independently L3-validated: DBDC `52038728718` and XY-C1 Build/TRX/artifact `52038728750` all PASS on that exact SHA. The new WAN callback run for this change is pending; no test is claimed before Actions reports it.
+- Previous production SHA `96db3124c412adefc89d8843d52d26c004cd492c` is independently L3-validated: DBDC `52038728718` and XY-C1 Build/TRX/artifact `52038728750` all PASS on that exact SHA. Exact WAN DHCP callback run `52040177390` on this commit `ac2c44e915e593ce5a3f81db55ab7bb5a989f91e` completed SUCCESS; GNU89 ASan/UBSan policy compile/run and `check_lan_dhcp_deconfig.py` source-order checks passed. Separate XY-C1/DBDC/Process/NVRAM runs on `ac2c44e` are tracked in `SESSION_HANDOFF.md` and were pending at this checkpoint.
 
 ---
 
