@@ -1,21 +1,29 @@
 # 2026-12-27 接力检查点更新
 
-## 当前基线与 CI
-- 当前父提交：`6802d4aaad0ebaeae3fc435698f7defd380420d7`。
-- 前一 SHA `709f17a96355b50a274ff0fa14cb48fa3f085326` 的 Process run #52095104086 在 156 steps 末尾失败，原因是 C 函数调用参数合法换行；AI handoff run #52095104156 PASS。
-- 本次为上一提交 regex 字符串转义的修正：Python raw regex 需要单个反斜线 `\s`。本次 checker 源码现在使用正确的空白匹配表达式，并仍要求变量按 normalized status → raw wait status → errno 顺序出现。没有产品 C 源码改动。
-- 前一 checker 修正提交 `6802d4aaad0ebaeae3fc435698f7defd380420d7` 的新 exact-head Actions 尚待结果；本次修正 exact-head Actions 待核验。
+## 当前基线与精确 SHA CI
+- 当前父提交：`55d6fec9e3e8420730f641d1f49d67437ec98896`。
+- Process run #52095568411（job `161084253534`）在 156 步结束时仅最后的 RC integration checker 失败，traceback 为 `scripts/check_process_lifecycle_integration.py:4162`。
+- 根因是 checker 把 `iappd_boot` 原始源码偏移 `normalize_at` 与去空白后的 `iappd_boot_compact` 偏移 `aggregate_at` 比较，两个索引空间不同，并非产品源码顺序错误。实际 `start_services_once()` 三条 system 命令均在 diagnostic 后调用 `rc_first_service_start_status()`，保留首次启动错误。
+- 本次改为对原始 `iappd_boot[log_end:]` 使用空白容忍的正则寻找 aggregation，并统一比较 raw-source offsets；依旧检查精确函数、实参和顺序，不放宽聚合断言。
+- SHA `55d6fec9e3e8420730f641d1f49d67437ec98896` 的 AI handoff run #52095568314 PASS；LLTD #52095568346、MiniUPnP select #52095568286、HTTPD #52095568315、802.1x #52095568361、SSDP #52095568339、MiniUPnP network/lease #52095568343、MiniUPnP options #52095568243、UDP framing #52095568304、NFQUEUE #52095568298、ESRCH race #52095568426 均 PASS。Process 失败仅是上面的 checker 索引比较。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` 未修改。
+
+## 无线恢复审查结论
+- 已复核 WDS/APCLI/DBDC 主要启动/停止和恢复路径，当前没有可复现的产品缺陷，未修改产品 C 源码。
+- WDS 的 radio-off / 非 WDS 路径并非直接返回：控制流自然落入紧随 active-mode 分支之后的 `cleanup_wds:`，遍历并 down 全部 WDS VIF。RT3352 MII 显式传 `bridge_managed=0`，避免错误 detach；非 MII 与 5GHz 使用 down-success 后 detach。
+- APCLI inactive 分支使用共同 disable helper；失败启动通过 rollback helper，bridge-managed interface 在确认 down 前保持附着。DBDC restore mask 只恢复已确认 authenticator stop 的频段；peer restore 失败清 partial VIF，authenticator cleanup 失败触发 fail-closed。相关 policy/tests 已存在。
+- 不要再按旧 handoff 的错误判断修改 WDS cleanup；本次审查结论为 no defect found。
 
 ## 下一项第一任务
-1. 检查本次 checker regex fix 的 exact-head Process lifecycle 与 AI handoff Actions；不得将旧 SHA 的失败算到本次提交。
-2. 修复 WDS inactive cleanup：`start_wifi_wds_wl/rt()` 在成功读取配置后，radio-off 或非 WDS mode 分支直接返回而不 down 全部 WDS VIF；stop-failure rollback 通过 `wireless_restart_restore_band()` 重入该路径，可能将残留仍 up 的 VIF 错当成已恢复。增加 active-mode policy 单测和源检查，确保 inactive 分支仍遍历所有 WDS VIF。RT3352 MII 下不得调用桥接 detach（`bridge_managed=0`）；非 MII 和 5GHz 使用 down-success 后 detach。
-3. 随后继续 DBDC peer restore / RT3352 MII 条件路径审查；已核对 PID1/PID-file/shutdown gate 不要重审。
-4. 写入前刷新 main，用完整 tree + 单一 commit，expected SHA + force=false；冻结 backup 只读。
+1. 检查本提交 exact-head Process lifecycle 与 AI handoff Actions；Process 若再失败，读取第一处 traceback 和 job log，区分 checker 契约错误与产品功能缺陷。
+2. Actions PENDING 时继续独立审查，不等待。下一条具体路径：沿 `net_wan6.c` 的 DHCPv6 / 6rd / SIT route transition 调用链，核对 route ownership manifest 的读写、默认路由及 prefix cleanup 的 rollback 和 first-error 传播；历史上只做过聚焦检查，不要重复已关闭的 gateway canonicalization 和 SIT interface token 项目。找到明确状态残留或错误路由清理问题后，再补 policy regression 并修复。
+3. 不重复已核对的 PID1 wait/reap、PID-file ENOENT/procfs UNKNOWN、shutdown storage gate、WDS/APCLI/DBDC stop/restore 审查。
+4. 每次写入前重新获取 live `main`，以完整 Git tree + 单一 commit 发布，expected SHA + `force=false`；冻结备份只读。
 
 ## 验证边界
-- 无完整本地 checkout；未执行本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建。
-- `6802d4a` 的 exact-head CI 结果尚待查询；前一 SHA 的 Process 失败归因于正则表达式文本转义错误。
-- 没有本轮 MIPS TRX/artifact 或实机结果；L3/L4 未验证。
+- 当前没有完整本地 checkout；本轮没有本地 Python/C/GNU89、ASan/UBSan 或 MIPS build 结果。
+- 父 SHA Process 前 155 步已通过；最后一步失败原因是 raw/compact offset 混比。本提交 exact-head Actions 待核验。
+- 没有本轮 XY-C1 Build/TRX/artifact 或实机证据；Firmware L3 与硬件 L4 未验证。
 
 
 ---

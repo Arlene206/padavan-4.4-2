@@ -1,3 +1,12 @@
+## 2026-12-27 — 修正 IAPP/TPROXY first-error 顺序断言的索引空间
+
+- 父 SHA `55d6fec9e3e8420730f641d1f49d67437ec98896` 的 Process run #52095568411 执行完 156 步，最后在 `check_process_lifecycle_integration.py:4162` 失败。
+- checker 用 raw C block 的 `normalize_at` 与 compact block 的 `aggregate_at` 比较偏移，索引空间不一致。实际 `services.c::start_services_once()` 的三条命令均在日志诊断后执行 `rc_first_service_start_status()`。
+- 改为在 raw `iappd_boot[log_end:]` 上用 whitespace-tolerant regex 定位 aggregate，再比较 raw offsets；保持函数、变量和先后顺序严格校验。产品 C 源码未修改。
+- 同 SHA AI handoff #52095568314 与其余独立工作流 PASS；Process 唯一失败为本项 checker offset assertion。新 SHA exact-head CI 待验证。
+
+---
+
 ## 2026-12-27 — 修正跨行日志参数正则的转义
 
 - 父提交 `6802d4aaad0ebaeae3fc435698f7defd380420d7` 中 Python raw regex 被写成双反斜线，不能匹配实际空白字符；本次改为正确的 `r"\s*,\s*"`。

@@ -4157,9 +4157,14 @@ for status_name, wait_name, errno_name, command in (
         "start_status," + status_name + ");"
     )
     assert aggregate in iappd_boot_compact
-    aggregate_at = iappd_boot_compact.index(aggregate)
-    assert normalize_end < message_at < log_end
-    assert aggregate_at > normalize_at
+    aggregate_match = re.search(
+        r"start_status\s*=\s*rc_first_service_start_status\(\s*"
+        r"start_status\s*,\s*" + re.escape(status_name) + r"\s*\)\s*;",
+        iappd_boot[log_end:],
+    )
+    assert aggregate_match is not None
+    aggregate_at = log_end + aggregate_match.start()
+    assert normalize_at < message_at < log_end < aggregate_at
     assert (
         "rc_service_start_status_with_errno(start_status," +
         status_name + "," + errno_name + ");"
