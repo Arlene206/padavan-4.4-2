@@ -13,6 +13,9 @@ Recover once, then execute. An audit is a means, not the default endpoint. Each 
 
 ## Active task
 
+The latest caller-backed finding is in `stop_infosvr()`: stale errno was not cleared before `kill_services()`, and errno-less failures were not normalized before lifecycle-lock release. The pending atomic commit adds a normalizer, C regression, and exact source-order checker; verify infosvr Actions on its new SHA.
+
+
 ### Recent changes
 
 - `3124122fb9c3261ff27a3b6560bbdff8f02fd885`: Storage unmount checker now anchors on the function definition; Storage exact-SHA #52130739805 passed its GNU89 policy test and source checker.

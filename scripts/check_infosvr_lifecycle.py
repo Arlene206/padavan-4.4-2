@@ -67,10 +67,13 @@ assert '#include "infosvr_daemon_policy.h"' in services
 assert '#include "infosvr_lifecycle_errno_policy.h"' in services
 assert "logmessage()/syslog may alter errno" in errno_policy
 assert "infosvr_lifecycle_error_status" in errno_policy
+assert "infosvr_lifecycle_stop_errno" in errno_policy
 assert "infosvr_lifecycle_restore_errno" in errno_policy
 assert "simulate_errno_clobbering_log" in errno_test
 assert "assert(errno == EACCES)" in errno_test
 assert "assert(errno == EIO)" in errno_test
+assert "infosvr_lifecycle_stop_errno(-1, EACCES) == EACCES" in errno_test
+assert "infosvr_lifecycle_stop_errno(ETIMEDOUT, 0) == ETIMEDOUT" in errno_test
 assert "process_state == PROCESS_PRESENCE_ABSENT" in policy
 assert "infosvr_start_postcondition" in policy
 assert "INFOSVR_START_PROBE_ATTEMPTS 4" in policy
@@ -140,9 +143,13 @@ assert "errno = ETIMEDOUT;" in start
 assert start.index('eval("/usr/sbin/infosvr", IFNAME_BR);') < start.index('service_start_probe_wait("infosvr", INFOSVR_START_INITIAL_WAIT_SECONDS)')
 stop_wrapper = function_body(services, "stop_infosvr(void)")
 stop_acquire = stop_wrapper.index("lock_fd = infosvr_lifecycle_lock_acquire();")
+stop_clear_errno = stop_wrapper.index("errno = 0;", stop_acquire)
 stop_operation = stop_wrapper.index("status = stop_infosvr_unlocked();")
+stop_errno_capture = stop_wrapper.index("saved_errno = infosvr_lifecycle_stop_errno(status, errno);")
 stop_release = stop_wrapper.index("infosvr_lifecycle_lock_release(lock_fd)")
-assert stop_acquire < stop_operation < stop_release
+stop_errno_restore = stop_wrapper.index("infosvr_lifecycle_restore_errno(saved_errno);")
+assert stop_acquire < stop_clear_errno < stop_operation < stop_errno_capture < stop_release < stop_errno_restore
+assert "saved_errno = errno;" not in stop_wrapper
 assert "infosvr stop refused: cannot acquire lifecycle lock" in stop_wrapper
 assert stop_wrapper.index("infosvr stop refused: cannot acquire lifecycle lock") < stop_wrapper.index("infosvr_lifecycle_restore_errno(status)")
 assert stop_wrapper.index("infosvr_lifecycle_restore_errno(status)") < stop_wrapper.index("return -1;")

@@ -1,3 +1,11 @@
+## 2026-12-27 — Clear stale errno and normalize infosvr stop failure before lock release
+
+- Caller-backed review of `stop_infosvr()` found two error-reporting gaps: unlike the sibling stop wrappers, it did not clear errno before `kill_services()`, so a stale errno could be mistaken for the stop result; it then copied raw errno, allowing a nonzero stop status with no errno to return without an explanatory errno.
+- Added `infosvr_lifecycle_stop_errno()`: success returns zero, a real operation errno is kept, a positive errno-style status is used as fallback, and an errno-less negative failure becomes EIO. The public wrapper clears errno before stop, captures the normalized result before lock release, and restores it after cleanup. Successful stop clears errno.
+- Extended the GNU89/ASan policy test and source checker with stale/missing errno, operation errno, positive status, success, and capture-before-release assertions. Exact-SHA infosvr Actions for this change are pending; no local test claim.
+
+---
+
 ## 2026-12-27 — Align Samba errno regression with helper's errno-only contract
 
 - Exact-SHA Samba run #52132857245 on `68a009c1e0594231e6af5f2caf77c1f41aa03e2e` passed the GNU89 builds and the earlier Samba policy binaries, then failed the added assertion expecting positive status `ETIMEDOUT` to override a nonzero operation errno `EACCES`.

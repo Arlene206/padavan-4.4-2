@@ -942,8 +942,9 @@ stop_infosvr(void)
 		infosvr_lifecycle_restore_errno(status);
 		return -1;
 	}
+	errno = 0;
 	status = stop_infosvr_unlocked();
-	saved_errno = errno;
+	saved_errno = infosvr_lifecycle_stop_errno(status, errno);
 	if (infosvr_lifecycle_lock_release(lock_fd) != 0) {
 		release_errno = errno > 0 ? errno : EIO;
 		if (status == 0) {
@@ -955,7 +956,10 @@ stop_infosvr(void)
 			return -1;
 		}
 	}
-	errno = saved_errno;
+	if (status != 0)
+		infosvr_lifecycle_restore_errno(saved_errno);
+	else
+		errno = 0;
 	return status;
 }
 
