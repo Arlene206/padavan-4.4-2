@@ -1,3 +1,50 @@
+# 2026-12-26 接力检查点（最新）
+
+## Git 状态
+- 当前快照 `main`: `16b3d0c7a4b8bc8ff86f3ef1297ea684d9b24a8f`
+- 提交信息：test(shadowsocks): cover atomic GFWList rename failures
+- 启动协议恢复和备份分支检查已在本开发链前段完成；不要重复启动审计。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 未被写入。
+- 所有多文件变更均通过完整 Git tree + 单一 commit；main 更新使用 expected SHA 且不 force。
+
+## 本轮实现覆盖
+- Shadowsocks firewall include：抓取完整、nat、mangle 快照，真实错误状态向上传播；同目录临时文件原子发布；清理时空 include 也通过暂存和 rename 发布。
+- Shadowsocks firewall cleanup：规则删除限定到实际 `-A` 规则，避免误把链声明当作规则；清理失败不会悄悄截断旧 include。
+- fplan/ipset：LANCON=all 新增 bypass 失败传播；ipset restore 保留真实错误；router restore 输入先暂存并验证 gen_iplist/sed 再调用 ipset。
+- DNSMasq 自定义 domain list：私有暂存生成；两个配置文件作为一组发布；第二个 rename 失败会尝试恢复第一个 last-good 文件；覆盖既有和先前不存在两种回滚情况。
+- GFWList：检查 mkdir/copy/Lua 错误；持久列表和运行列表先写私有 staging 再 rename；Lua 通过 `GFWLIST_OUTPUT` 指定暂存输出，同时保留原路径默认值。
+- ADByBy：按完整数字处理 PREROUTING 行号，并传播 iptables 列表查询错误。
+- DHCPv6 IA Release：构造 Release event 失败时保留 IA 数据；有 IA timer 时定时重试；policy 允许无 watchdog 时由后续调用重新准备，避免错误地把 pending 状态视为永久阻止重试。
+
+## 当前源码/测试快照检查
+- Shell regression file length: 2129 lines.
+- Orphaned router-batch assertion fragments: 0.
+- DNSMasq pair rollback when prior blacklist exists: test missing.
+- DNSMasq pair rollback when prior blacklist is absent: test missing.
+- GFWList staged success + rename failure tests: present.
+- GFWList persistent/runtime private staging source: not detected.
+- GFW Lua staged-output checker: present.
+- DHCPv6 timerless Release retry gate: present.
+- DHCPv6 Release preparation checks timer availability: not detected.
+
+## 当前快照的 Actions（仅此 SHA）
+- #52064071077 XY-C1 Firmware Validation: in_progress/PENDING
+  - Cross-build XY-C1 firmware: in_progress/PENDING
+- #52064070991 Process inventory and lifecycle fail-closed regression: in_progress/PENDING
+  - process-lifecycle-regression: in_progress/PENDING
+- #52064070956 Process lifecycle inventory - 16b3d0c7a4b8bc8ff86f3ef1297ea684d9b24a8f: in_progress/PENDING
+  - inventory: completed/success
+- #52064071002 Shadowsocks proxy process lifecycle regression: completed/failure
+  - shadowsocks-lifecycle: completed/failure (failed: Run required startup status regression)
+- #52064070940 HTTPD Authentication and Security Regression: completed/success
+  - HTTPD authentication and disclosure policy: completed/success
+
+## 下一轮第一项
+First task: inspect the named failing job's complete log on this exact SHA, fix its source/test/checker cause in one atomic commit, and verify the resulting SHA.
+
+## 验证边界
+以上 CI 结果只对应列出的精确 SHA。未执行本地固件交叉编译、实体路由器启动、真实 DHCPv6 网络交换或硬件回归；不得将这些描述为已通过。
+
 # Session handoff — 2026-12-26
 
 ## Repository state

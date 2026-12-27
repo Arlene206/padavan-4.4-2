@@ -1,3 +1,25 @@
+## 2026-12-26 — 继续修复与回归覆盖
+
+- 增补 DNSMasq 双配置文件发布回滚：既有 blacklist 回滚到 last-good；原先无 blacklist 时第二个 rename 失败会移除刚发布的第一文件。
+- 增补 GFWList 成功路径及持久/运行输出 rename 故障注入测试；失败场景验证不发布部分文件并清理 staging。
+- 持续维护 Shadowsocks firewall/ipset/DNSMasq/GFWList 状态传播和原子发布检查。
+- DHCPv6 Release retry policy 增加 timerless pending 的可再次准备条件，避免 watchdog 创建失败时 pending 位永久阻止后续尝试。
+- 快照 main: `16b3d0c7a4b8bc8ff86f3ef1297ea684d9b24a8f`
+- 当前快照 Actions:
+  - #52064071077 XY-C1 Firmware Validation: in_progress/PENDING
+    - Cross-build XY-C1 firmware: in_progress/PENDING
+  - #52064070991 Process inventory and lifecycle fail-closed regression: in_progress/PENDING
+    - process-lifecycle-regression: in_progress/PENDING
+  - #52064070956 Process lifecycle inventory - 16b3d0c7a4b8bc8ff86f3ef1297ea684d9b24a8f: in_progress/PENDING
+    - inventory: completed/success
+  - #52064071002 Shadowsocks proxy process lifecycle regression: completed/failure
+    - shadowsocks-lifecycle: completed/failure (failed: Run required startup status regression)
+  - #52064070940 HTTPD Authentication and Security Regression: completed/success
+    - HTTPD authentication and disclosure policy: completed/success
+- 下一项：First task: inspect the named failing job's complete log on this exact SHA, fix its source/test/checker cause in one atomic commit, and verify the resulting SHA.
+- 未做本地交叉编译或硬件验证。
+
+
 ## 2026-12-26 — Continuous development checkpoint
 
 - Hardened Shadowsocks firewall include snapshot/cleanup publication, rule deletion matching, fplan bypass status propagation, router ipset restore staging, domain-list generation, and GFWList source/runtime output staging.
