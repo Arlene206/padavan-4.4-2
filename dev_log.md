@@ -1,3 +1,11 @@
+## 2026-12-27 — Preserve Samba nmbd restart errno through diagnostics and storage unlock
+
+- Caller-backed review found `restart_nmbd()` could return failure while losing its originating errno: inventory/config/reload failures were logged before capture, and the common exit released process snapshots plus the shared storage lock without restoring the operation error.
+- Capture each specific failure before diagnostics, preserve it through failed-start rollback, and restore it after snapshot release and storage-lock cleanup. Storage-lock acquisition failure now also restores its errno after logging. Restart ordering, daemon postconditions and existing compensated-stop policy are unchanged.
+- Extended the Samba GNU89 policy regression and exact-source Actions checker with cleanup-error and capture/restore ordering assertions. Exact-SHA Storage daemon stop errno #52130739805 on `3124122fb9c3261ff27a3b6560bbdff8f02fd885` PASSed; this Samba fix awaits its own exact-head Actions. No local full checkout or current-tree firmware L3/L4 claim.
+
+---
+
 ## 2026-12-27 — Preserve legacy storage daemon stop errno across lock release
 
 - The public Firefly, Transmission and Aria2 stop wrappers had the same caller-visible errno defect as the MiniDLNA wrapper: each returned immediately after `file_unlock()`, and each lock-acquisition failure logged before returning without restoring the original errno.

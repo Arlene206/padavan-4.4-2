@@ -108,7 +108,7 @@ test_eagain_exhaustion_returns_bounded_timeout(void)
 static void
 test_stop_errno_survives_diagnostic_logging(void)
 {
-	int stop_errno;
+	int stop_errno, result_errno;
 
 	/* kill_services() returns an errno-backed failure; logmessage may clobber it. */
 	errno = ENOENT;
@@ -120,6 +120,13 @@ test_stop_errno_survives_diagnostic_logging(void)
 	errno = EACCES; /* Storage-lock release is another cleanup boundary. */
 	rc_service_lifecycle_restore_errno(stop_errno);
 	assert(errno == ENOENT);
+
+	/* restart_nmbd() must restore its operation error after snapshot and lock cleanup. */
+	errno = ENOTDIR;
+	result_errno = errno > 0 ? errno : EIO;
+	errno = EBADF;
+	rc_service_lifecycle_restore_errno(result_errno);
+	assert(errno == ENOTDIR);
 
 	assert(rc_service_stop_failure_errno(0, EACCES) == 0);
 	assert(rc_service_stop_failure_errno(-1, 0) == EIO);

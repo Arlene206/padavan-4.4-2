@@ -3020,7 +3020,7 @@ int
 restart_nmbd(void)
 {
 	int result = -1, scan_error, command_status;
-	int storage_lock;
+	int storage_lock, result_errno = 0;
 #if defined(APP_SMBD)
 	int launched_new_daemon = 0;
 	int failure_errno;
@@ -3046,7 +3046,9 @@ restart_nmbd(void)
 	 */
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		result_errno = errno > 0 ? errno : EIO;
 		logmessage("Samba Server", "cannot acquire storage operation lock; refusing nmbd restart");
+		errno = result_errno;
 		return -1;
 	}
 
@@ -3057,13 +3059,15 @@ restart_nmbd(void)
 	nmbd_presence = process_inventory_scan("nmbd", &nmbd_snapshot);
 	if (nmbd_presence == PROCESS_PRESENCE_UNKNOWN) {
 		scan_error = nmbd_snapshot.error ? nmbd_snapshot.error : EIO;
-		errno = scan_error;
+		result_errno = scan_error;
+		errno = result_errno;
 		logmessage("Samba Server", "nmbd inventory UNKNOWN; refusing restart (errno %d)", scan_error);
 		goto out;
 	}
 	if (nmbd_presence != PROCESS_PRESENCE_ABSENT &&
 	    nmbd_presence != PROCESS_PRESENCE_RUNNING) {
-		errno = EIO;
+		result_errno = EIO;
+		errno = result_errno;
 		goto out;
 	}
 
@@ -3071,24 +3075,30 @@ restart_nmbd(void)
 	smbd_presence = process_inventory_scan("smbd", &smbd_snapshot);
 	if (smbd_presence == PROCESS_PRESENCE_UNKNOWN) {
 		scan_error = smbd_snapshot.error ? smbd_snapshot.error : EIO;
-		errno = scan_error;
+		result_errno = scan_error;
+		errno = result_errno;
 		logmessage("Samba Server", "smbd inventory UNKNOWN; refusing config publication/restart (errno %d)",
 			   scan_error);
 		goto out;
 	}
 	if (smbd_presence != PROCESS_PRESENCE_ABSENT &&
 	    smbd_presence != PROCESS_PRESENCE_RUNNING) {
-		errno = EIO;
+		result_errno = EIO;
+		errno = result_errno;
 		goto out;
 	}
 	if (smbd_presence == PROCESS_PRESENCE_RUNNING) {
+		errno = 0;
 		if (write_smb_conf() != 0) {
+			result_errno = errno > 0 ? errno : EIO;
 			logmessage("Samba Server", "configuration publication failed; nmbd/smbd reload skipped");
 			goto out;
 		}
 		command_status = stop_nmbd();
-		if (samba_ex_require_absent("nmbd", "after stop and before restart") != 0)
+		if (samba_ex_require_absent("nmbd", "after stop and before restart") != 0) {
+			result_errno = errno > 0 ? errno : EIO;
 			goto out;
+		}
 		if (samba_stop_error_compensated_by_absence(
 			    command_status, PROCESS_PRESENCE_ABSENT))
 			logmessage("Samba Server",
@@ -3099,6 +3109,7 @@ restart_nmbd(void)
 		command_status = eval("/sbin/nmbd", "-D", "-s", "/etc/smb.conf");
 		if (command_status != 0) {
 			failure_errno = errno ? errno : EIO;
+			result_errno = failure_errno;
 			logmessage("Samba Server", "nmbd start command failed after configuration publication (status %d)",
 				   command_status);
 			samba_rollback_failed_nmbd_start(failure_errno, "restart");
@@ -3106,6 +3117,7 @@ restart_nmbd(void)
 		}
 		if (samba_ex_wait_for_daemon("nmbd") != 0) {
 			failure_errno = errno ? errno : ETIMEDOUT;
+			result_errno = failure_errno;
 			logmessage("Samba Server", "nmbd did not remain running after restart (errno %d)",
 				   failure_errno);
 			samba_rollback_failed_nmbd_start(failure_errno, "restart");
@@ -3115,13 +3127,15 @@ restart_nmbd(void)
 			&smbd_snapshot, SIGHUP, samba_ex_validate_identity,
 			samba_ex_send_signal, (void *)"smbd");
 		if (command_status != 0) {
+			result_errno = errno > 0 ? errno : EIO;
 			logmessage("Samba Server", "smbd identity-bound reload failed after nmbd restart (errno %d)",
-				   errno ? errno : EIO);
+				   result_errno);
 			goto out;
 		}
 		if (samba_ex_wait_for_daemon("smbd") != 0) {
+			result_errno = errno > 0 ? errno : ETIMEDOUT;
 			logmessage("Samba Server", "smbd did not remain running after reload (errno %d)",
-				   errno ? errno : ETIMEDOUT);
+				   result_errno);
 			goto out;
 		}
 		result = 0;
@@ -3130,21 +3144,29 @@ restart_nmbd(void)
 #endif
 
 	command_status = stop_nmbd();
-	if (samba_ex_require_absent("nmbd", "after stop and before WINS start") != 0)
+	if (samba_ex_require_absent("nmbd", "after stop and before WINS start") != 0) {
+		result_errno = errno > 0 ? errno : EIO;
 		goto out;
+	}
 	if (samba_stop_error_compensated_by_absence(
 		    command_status, PROCESS_PRESENCE_ABSENT))
 		logmessage("Samba Server",
 			   "nmbd stop command reported status=%d, but process inventory confirms absence; continuing restart",
 			   command_status);
 	result = start_wins();
+	if (result != 0)
+		result_errno = result > 0 ? result : (errno > 0 ? errno : EIO);
 
 out:
+	if (result != 0 && result_errno == 0)
+		result_errno = result > 0 ? result : (errno > 0 ? errno : EIO);
 	process_snapshot_release(&nmbd_snapshot);
 #if defined(APP_SMBD)
 	process_snapshot_release(&smbd_snapshot);
 #endif
 	file_unlock(storage_lock);
+	if (result != 0)
+		errno = result_errno;
 	return result;
 }
 #endif

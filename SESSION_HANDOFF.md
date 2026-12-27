@@ -1,3 +1,30 @@
+# 2026-12-27 接力检查点 — Samba nmbd restart errno 修复
+
+本节为当前有效基线。写入前 live `main` 为 `c74abef3546330d2748eaa1b9835c39e13fe26b4`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，保持只读。源码只在 main 上通过完整 tree 原子提交。
+
+## 最近完成与验证
+
+- `3124122fb9c3261ff27a3b6560bbdff8f02fd885`：修复 Storage unmount source checker 用短签名 + `rindex()` 命中调用点的问题。Exact-SHA Storage daemon stop errno #52130739805：GNU89 policy binary PASS、source checker PASS。
+- `c74abef3546330d2748eaa1b9835c39e13fe26b4`：修复 Firefly、Transmission、Aria 三个 public stop wrapper 在释放 storage lock 后丢失 stop errno 的问题；Storage daemon stop errno #52131435388 PASS，Aria2 #52131435298 PASS，Transmission #52131435373 PASS。其它已完成 Actions 见该 SHA 记录；XY-C1 #52131435305、USB hotplug #52131435313、Wireless DBDC #52131435353、Process fail-closed #52131435407 在最近检查时仍运行中。
+- `92dea87adc20eb14c1744ab108025a38cfbcf5cf`：恢复 AP manual-mode gateway route cleanup。WAN DHCP callback #52130580556、WAN route #52130580540、LAN bridge #52130580646、AP/router #52130580406 均 PASS；Process inventory #52130580259 PASS。旧观察中的 Process fail-closed、watchdog、NVRAM、XY-C1、DBDC 终态待重新检查。
+- 已检查 `services_ex.c` 的 DNSMasq、nmbd、MiniUPnP 直接 `kill_services()` 调用，既有 errno capture / cleanup policy 基本完整，无需重复修改。
+
+## 本次源码与回归
+
+- 发现 `restart_nmbd()` 的真实 errno 丢失：inventory/config/smbd reload 等失败路径先调用日志；统一出口释放快照和 storage lock 后直接返回，可能覆盖或清除原始 errno。
+- 本次原子修复：各失败分支在诊断前捕获 errno；在 snapshot release 与 storage unlock 后恢复；storage lock acquire 诊断路径也恢复错误。新增 Samba C policy regression 与 exact-source 顺序检查。
+- 新 SHA Samba Actions 尚待验证；不得提前宣称 PASS。未改变 restart 顺序或 daemon identity/postcondition gate。
+
+## 下一步
+
+1. 检查本次提交的 Samba share stability exact-head Actions；FAIL 时读取首个失败步骤和日志，按证据修复。
+2. 查询 `c74abef` 的 Storage、Process inventory 和 Process fail-closed 相关 Actions 终态。
+3. 重查 `92dea87` Process fail-closed、watchdog、NVRAM、XY-C1、Wireless DBDC 的最终状态；L3 只认可同一生产 SHA 的 Build + TRX verification + artifact upload 全 PASS；没有设备验证时 L4 保持 NOT VERIFIED。
+4. 继续 caller-backed RC/service lifecycle 审查，从 Samba WINS/restart 和公共 stop wrapper 延伸至 `services.c` 中尚无专属 regression 的 direct `kill_services()` caller；追踪失败操作、日志、rollback 和资源清理后的 errno，仅修复执行路径证据明确的问题。
+5. 当前无完整 local checkout；不声称本机执行 GNU89/MIPS/TRX/ASan。Host regression 以 exact-SHA Actions 为准；不外推旧 SHA 固件 L3 到当前整合树。
+
+---
+
 # 2026-12-27 接力检查点 — Storage checker 函数定位 / LAN route cleanup 验证
 
 本节为当前唯一有效接力检查点。写入前 live `main` 为 `92dea87adc20eb14c1744ab108025a38cfbcf5cf`；当前产品源码基线为同一 SHA（该提交恢复了 AP manual-mode gateway route cleanup）。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，已核实且保持只读；没有触碰任何历史 work refs。

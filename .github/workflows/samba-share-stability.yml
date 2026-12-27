@@ -402,6 +402,31 @@ jobs:
           assert "samba_daemon_signal_snapshot(" in restart
           assert "killall" not in restart and "pids(" not in restart
           assert "process_snapshot_release(&nmbd_snapshot)" in restart
+          assert "int storage_lock, result_errno = 0;" in restart
+          lock_failure = restart.index("if (storage_lock < 0)")
+          lock_log = restart.index("cannot acquire storage operation lock", lock_failure)
+          assert restart.index("result_errno = errno > 0 ? errno : EIO;", lock_failure) < lock_log
+          nmbd_unknown = restart.index("if (nmbd_presence == PROCESS_PRESENCE_UNKNOWN)")
+          assert restart.index("result_errno = scan_error;", nmbd_unknown) < restart.index(
+              'logmessage("Samba Server", "nmbd inventory UNKNOWN;', nmbd_unknown)
+          )
+          smbd_unknown = restart.index("if (smbd_presence == PROCESS_PRESENCE_UNKNOWN)")
+          assert restart.index("result_errno = scan_error;", smbd_unknown) < restart.index(
+              'logmessage("Samba Server", "smbd inventory UNKNOWN;', smbd_unknown)
+          )
+          config_failure = restart.index("if (write_smb_conf() != 0)")
+          assert restart.index("result_errno = errno > 0 ? errno : EIO;", config_failure) < restart.index(
+              "configuration publication failed", config_failure)
+          smbd_reload_failure = restart.index("smbd identity-bound reload failed after nmbd restart")
+          assert restart.rindex("result_errno = errno > 0 ? errno : EIO;", 0, smbd_reload_failure) < smbd_reload_failure
+          cleanup = restart.index("\nout:")
+          fallback = restart.index("if (result != 0 && result_errno == 0)", cleanup)
+          snapshot_release = restart.index("process_snapshot_release(&nmbd_snapshot);", cleanup)
+          unlock = restart.index("file_unlock(storage_lock);", snapshot_release)
+          restore = restart.index("errno = result_errno;", unlock)
+          ret = restart.index("return result;", restore)
+          assert fallback < snapshot_release < unlock < restore < ret
+          assert "result_errno = result > 0 ? result : (errno > 0 ? errno : EIO);" in restart
 
           open_fn = function_body(helper, "samba_config_file_open(")
           close_segment_fn = function_body(helper, "samba_config_file_close_segment(")
