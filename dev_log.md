@@ -1,3 +1,12 @@
+## 2026-12-27 — Fix SMP affinity policy test's missing NULL definition
+
+- Exact-head SMP workflow #52158593263 on `8a360f3a22894313709a4fa9c1ccca2eaad010d6` failed at GNU89 compilation before running its regression: `NULL` was undeclared in the invalid-output-pointer case. Added the standard `<stddef.h>` include; production code is unchanged.
+- On `8a360f3`, AI handoff documentation #52158593290 PASS; XY-C1 #52158593226 and Process inventory #52158593182 were IN_PROGRESS at last check; Process lifecycle inventory #52158593266 was QUEUED.
+- Independent XY-C1 failure on WINS parent `3697b6d203a538f0af372bf5e45712dcaa108c21`: #52158167603 failed at `scripts/check_rc_boot_module_loads.py:114` because its WINS caller assertion still expected direct `rc_first_service_start_status()` aggregation. Next fix must align the checker to errno capture and `rc_service_start_status_with_errno()`, and require a full target build when this checker changes.
+- Older XY-C1 #52156804226 and Wireless DBDC #52156804966 have now both PASSed on exact older source SHA `02542541e529e9767cfddbf0cf044787ecd09e9d`; no descendant claim is inferred. No local test or current-head MIPS/TRX result is claimed.
+
+---
+
 ## 2026-12-27 — Preserve unknown netdevice-probe errors in SMP RPS/XPS setup
 
 - Caller-backed defect: `set_cpu_affinity()` used `is_interface_exist()` before optional RPS/XPS queue writes. That boolean wrapper returns false for every failed `get_interface_flags()` call, so EACCES/EPERM/socket/ioctl failures were silently misclassified as absent interfaces and startup could report success with CPU queue affinity unconfigured.
