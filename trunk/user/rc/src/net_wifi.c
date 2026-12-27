@@ -775,7 +775,9 @@ static int
 wireless_inic_radio_set_power(void *opaque, int is_on)
 {
 	wireless_inic_radio_context_t *context = (wireless_inic_radio_context_t *)opaque;
-	int status = doSystem("iwpriv %s set %s=%d", context->ifname, "RadioOn", !!is_on);
+	int status;
+	errno = 0;
+	status = doSystem("iwpriv %s set %s=%d", context->ifname, "RadioOn", !!is_on);
 
 	if (!wireless_radio_status_success(status)) {
 		int error_status = wireless_radio_command_error_status(status, errno);
@@ -823,6 +825,7 @@ wireless_inic_radio_prepare_on(void *opaque)
 	}
 
 	i_val = configured_txpower;
+	errno = 0;
 	status = doSystem("iwpriv %s set %s=%d", context->ifname, "TxPower", i_val);
 	if (!wireless_radio_status_success(status)) {
 		int error_status = wireless_radio_command_error_status(status, errno);

@@ -1573,6 +1573,15 @@ jobs:
               assert "wireless_radio_command_error_status(status, errno)" in " ".join(command_body.split())
               assert "errno = -error_status;" in command_body
           assert "test_inic_command_wait_status_is_not_misreported_as_errno" in notification_test
+          for function_name, expected_commands in (
+              ("wireless_inic_radio_set_power", 1),
+              ("wireless_inic_radio_prepare_on", 1),
+              ("start_8021x_wl", 2),
+              ("start_8021x_rt", 2),
+          ):
+              command_body = function_body(source, function_name + "(")
+              compact_body = "".join(command_body.split())
+              assert compact_body.count("errno=0;status=doSystem(") == expected_commands
           enabled_start = inic.index("operation_status = phy_disable_inic(0);")
           fail_start = inic.index("fail_start:")
           assert enabled_start < fail_start
