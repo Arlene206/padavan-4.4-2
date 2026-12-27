@@ -294,6 +294,13 @@ tproxy_commands = [
 require(tproxy_commands and all("|| return $?" in command for command in tproxy_commands) and
         "Shadowsocks TPROXY route and rule status propagation regression: PASS" in start_status_test,
         "every TPROXY route/iptables command in each RUNMODE must preserve its failing status")
+adbyby_position = shell_function(rules_script, "ss_get_adbyby_insert_position")
+require('if ss_rules=$(iptables -t nat -L PREROUTING -n --line-number); then' in adbyby_position and
+        'ss_line + 1' in adbyby_position and
+        'SSNU=$(ss_get_adbyby_insert_position)' in rules_script and
+        'cut -c1-1' not in rules_script and
+        "Shadowsocks ADByBy insertion position and backend status regression: PASS" in start_status_test,
+        "ADByBy insertion must parse full rule numbers and propagate iptables listing failures")
 access_control_rules = shell_function(rules_script, "ac_rule")
 require(all(command in access_control_rules for command in (
     "$ipt_n -N SS_SPEC_WAN_DG || return $?",

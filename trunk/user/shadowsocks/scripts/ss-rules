@@ -16,8 +16,35 @@ TAG="SS_SPEC_"   # comment tag
 ipt_n="iptables -t nat"  # alias of iptables
 ipt_m="iptables -t mangle"  # alias of iptables
 FWI=/tmp/shadowsocks_iptables.save  # firewall include file
-ADNU=$(iptables -t nat -L  PREROUTING -n --line-number | grep "ADBYBY" |cut -c1-1)
-SSNU=$(($ADNU+1))
+ss_get_adbyby_insert_position() {
+	local ss_rules ss_line ss_rest
+
+	if ss_rules=$(iptables -t nat -L PREROUTING -n --line-number); then
+		:
+	else
+		return $?
+	fi
+	while IFS=' ' read -r ss_line ss_rest; do
+		case "$ss_rest" in
+			*ADBYBY*)
+				case "$ss_line" in ''|*[!0-9]*) return 1 ;; esac
+				printf '%s\\n' "$((ss_line + 1))"
+				return $?
+				;;
+		esac
+	done <<-EOF_ADBYBY
+$ss_rules
+EOF_ADBYBY
+	printf '%s\\n' 1
+}
+
+if SSNU=$(ss_get_adbyby_insert_position); then
+	:
+else
+	ss_adbyby_status=$?
+	echo "ss-rules: unable to inspect nat PREROUTING rules (status $ss_adbyby_status)" >&2
+	exit "$ss_adbyby_status"
+fi
 
 usage() {
 	cat <<-EOF

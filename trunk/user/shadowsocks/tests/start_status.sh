@@ -50,6 +50,55 @@ export PATH
 
 fail() { echo "Shadowsocks startup status regression: FAIL: $*" >&2; exit 1; }
 
+# ADByBy rule insertion must preserve all digits in the iptables line number
+# and must not treat a failed firewall listing as "no matching rule".
+ADBYBY_POSITION_FIXTURE="$TMP_DIR/adbyby-position.sh"
+{
+	cat <<'EOF_ADBYBY_HEADER'
+#!/bin/sh
+iptables() {
+	if [ "${MOCK_IPTABLES_FAIL_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_IPTABLES_FAIL_STATUS"
+	fi
+	printf '%s\\n' "$MOCK_IPTABLES_OUTPUT"
+}
+EOF_ADBYBY_HEADER
+	sed -n '/^ss_get_adbyby_insert_position() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	cat <<'EOF_ADBYBY_FOOTER'
+ss_get_adbyby_insert_position
+EOF_ADBYBY_FOOTER
+} > "$ADBYBY_POSITION_FIXTURE"
+
+ADBYBY_RULES=$(printf '%s\\n' \
+	'Chain PREROUTING (policy ACCEPT)' \
+	'num  target     prot opt source               destination' \
+	'1    ACCEPT     all  --  anywhere             anywhere' \
+	'12   RETURN     all  --  anywhere             anywhere /* ADBYBY */')
+if adbyby_position=$(MOCK_IPTABLES_OUTPUT="$ADBYBY_RULES" sh "$ADBYBY_POSITION_FIXTURE"); then
+	:
+else
+	fail "ADByBy insertion-position fixture failed for a multi-digit rule"
+fi
+[ "$adbyby_position" = 13 ] ||
+	fail "ADByBy insertion position truncated a multi-digit rule number (got $adbyby_position)"
+
+if adbyby_position=$(MOCK_IPTABLES_OUTPUT='Chain PREROUTING (policy ACCEPT)' sh "$ADBYBY_POSITION_FIXTURE"); then
+	:
+else
+	fail "ADByBy insertion-position fixture failed when no matching rule exists"
+fi
+[ "$adbyby_position" = 1 ] ||
+	fail "ADByBy insertion position should default to one when no matching rule exists"
+
+if adbyby_position=$(MOCK_IPTABLES_FAIL_STATUS=57 sh "$ADBYBY_POSITION_FIXTURE"); then
+	adbyby_status=0
+else
+	adbyby_status=$?
+fi
+[ "$adbyby_status" -eq 57 ] ||
+	fail "ADByBy insertion-position lookup masked iptables failure (got $adbyby_status)"
+echo "Shadowsocks ADByBy insertion position and backend status regression: PASS"
+
 # Model cgroup v1 tasks as a one-PID-per-write control file. Ordinary files
 # accept arbitrary multi-line writes, so this adapter records and applies each
 # individual PID write made by the production cleanup helper.
