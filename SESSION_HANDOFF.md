@@ -1,29 +1,27 @@
 # 2026-12-27 最新接力检查点
 
 ## 工程基线
-- 当前 parent/main：`91f7e4bcdb9e05f5b2f308c018d6b3c94cf4af49`。
-- USB modem 两轮源码修复：`f62b550e...` 将 NCM/Sierra comgt control helpers 的 raw wait status 归一化为正 errno；`91f7e4bc...` 将 NDIS ifconfig bring-up 的 raw wait status 归一化并完整记录 wait status/errno。
-- `adebcd6a...` 修正 Process checker 对 Ralink IAPP stop helper 的过时断言：服务停用已封装为清 errno、捕获 wait errno、调用 `rc_service_system_command_status()` 的 helper。
-- `7958126e...` 的 `shutdown_router()` 自定义关机脚本 raw wait-status 修复已经落地；Process lifecycle inventory #52087648447 SUCCESS。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；仅 main 继续小步原子开发。
+- 当前 parent/main：`bb81cd9488bf60ea993b129934cd1d26971db784`。
+- USB modem 控制命令修复：NCM/Sierra comgt helper 与 NDIS ifconfig bring-up 均清 errno、保存 raw wait status/errno，并经 `rc_service_system_command_status()` 归一化；WAN caller 收到 errno 风格状态。
+- Wireless `wif_control()` 的 hw_nat registration 也已由 `bb81cd94...` 修复：raw child wait status 不再直接传递到 rollback policy，使用 `wireless_radio_command_error_status()` 归一化，日志保留 wait status/errno。
+- 自定义 shutdown hook raw wait-status 与 IAPP stop helper 的封装/检查均已落地。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；继续 main-only。
 
 ## Exact-SHA CI
-- `f62b550e...` USB modem WDM/NDIS physical identity #52088117066 SUCCESS；WAN DHCP callback #52088117172 SUCCESS，验证了 NCM/Sierra command normalization source/test path。
-- `2ee54af9...` Process regression #52087766049 FAIL 于 stale IAPP assertion（line 1693）；`adebcd6a...` 已改为检查 helper 调用及 helper 内完整 errno/wait-status normalization 顺序。
-- `f62b550e...` Process inventory/regression run 被后续提交取消，未得出 PASS/FAIL 终态。
-- `91f7e4bc...` 精确 SHA Actions 曾检查为全部 in progress，包括 Process regression #52088313132、Process lifecycle inventory #52088313146、WAN DHCP callback #52088313140、USB modem WDM/NDIS #52088313083，以及 XY-C1 firmware validation；它们现在可能因后续 push 而取消，最终状态须按各 run metadata 核对。
-- `adebcd6a...` AI handoff #52088224399 SUCCESS；MiniUPnP parser/SSDP/UDP/NFQUEUE、LLTD、802.1x、HTTPD auth、ESRCH、network/lease 和 MiniUPnP select 多个独立 Actions SUCCESS。
+- `91f7e4bc...` Process regression #52088313132 FAIL、WAN DHCP callback #52088313140 FAIL、USB modem identity #52088313083 FAIL，根因均是旧 source checker 仍要求 NDIS ifconfig 直接赋值 `interface_status = doSystem(...)`；产品代码已改为多行 `interface_wait_status = doSystem(` + errno capture + `rc_service_system_command_status()`。对应回归前置的 USB modem WAN policy、tri-state identity 检查均 PASS。
+- 本提交仅调整两个测试脚本，让断言按实际多行 normalized implementation 检查顺序与诊断，不更改产品源码。
+- `f62b550e...` USB modem WDM/NDIS identity #52088117066 与 WAN DHCP callback #52088117172 均 SUCCESS（验证更早的 NCM/Sierra normalizer）。
+- `91f7e4bc...` Process lifecycle inventory #52088313146 SUCCESS；其他三个 FAIL 均为上述同一 stale-checker 根因，待当前 SHA 重跑。
+- `bb81cd94...` exact-head runs 刚触发：Wireless radio state #52088628096、Process regression #52088628032、USB modem identity #52088627994、XY-C1 #52088628216 等；下次检查时必须只归因到对应 SHA/run。
 
 ## 下一项第一任务
-1. 检查本提交 wireless-radio-state exact-SHA Actions，确认 hw_nat raw wait status 正规化 source contract 和现有 C helper regression。
-2. 核对 `91f7e4bc...` USB modem/Process/XY-C1 run 的取消或完成状态；不要把旧 SHA 的成功归给新 SHA。
-3. Process regression 如继续暴露旧源码字符串断言，按实际 helper 边界修正 checker。
-4. 继续审计 RC 36 个 C 源文件的剩余 raw `system()/doSystem()` callsites；已确认 DNSMasq static-ARP 调用先清 errno 并保存 errno，勿重复修改。
+1. 检查本提交 exact-head Process/WAN DHCP/USB modem Actions；确认两份 NDIS source checker 的多行调用断言通过。
+2. 检查 `bb81cd94...` Wireless radio state workflow，验证 hw_nat normalization contract；如失败按真实 traceback 修正。
+3. 继续审计 RC 子系统其他 raw wait-status caller；`net.c::set_passthrough_pppoe()` 当前已正确返回 `enabled_status`，`services_ex.c` DNSMasq ARP commands 已清 errno 并映射真实 errno。
 
 ## 验证边界
-- 无完整本地 checkout/toolchain；本对话未声称本地 Python checker、GNU89、ASan/UBSan、MIPS 或实机测试通过。
-- `wireless_radio_command_error_status()` 的既有 C test 覆盖成功、`system()==-1` 保存具体 errno、child wait status 映射 `-EIO`；新增 source checker 锁定 hw_nat 具体调用路径。
-- L3 仅相同产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全 PASS；L4 实机验证未完成。
+- 无完整本地 checkout/toolchain；没有声称本地执行 Python checker、GNU89、ASan/UBSan、MIPS build 或实机测试。
+- `wireless_radio_command_error_status()` 的现有 C regression 覆盖 system() -1 errno、子进程 wait status 256 与其它 wait failure 的归一化；新 wif_control source contract 由 Wireless radio state Actions 验证。
+- L3 仅在同一产品 SHA 上 XY-C1 build、TRX verify、artifact upload 全 PASS 才记为通过；L4 实机验证未完成。
 ---
 
 # 2026-12-26 接力检查点（最新）

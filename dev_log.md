@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 NDIS ifconfig wait-status checker 的多行调用契约
+
+- `91f7e4bc...` 的 Process regression #52088313132、WAN DHCP callback #52088313140 和 USB modem identity #52088313083 均因 stale checker 停在 NDIS ifconfig 行匹配：产品实现已改为多行 `interface_wait_status = doSystem(`、保存 errno、调用 `rc_service_system_command_status()`，但两个 checker 仍寻找旧的单行 `interface_status = doSystem(...)`。
+- 确认 `launch_wan_usbnet()` 在 MTU read、MiniUPnP migration、identity publish 之后执行 ifconfig normalizer，再进入 firewall/DHCP startup；失败时日志记录 normalized status、raw wait status 与 errno。
+- 更新 `check_usb_modem_dev_wan_status.py` 和 `check_modem_wan_start_status.py`，按照函数体实际结构验证 errno clear/capture、wait-status normalization、diagnostic 与生命周期调用顺序；没有产品源码修改。
+- Parent SHA：`bb81cd9488bf60ea993b129934cd1d26971db784`；本提交触发的 exact-head Actions 待验证。
+
+---
+
 ## 2026-12-27 — 归一化 hw_nat 无线接口注册的 raw wait status
 
 - 扫描 `net_wifi.c` 时发现 `wif_control()` 在接口 UP 后调用 `iwpriv ... hw_nat_register`，将 `doSystem()` 的 shell wait status 原样传入接口回滚 policy；例如子进程 exit 1 的 wait status 256 会作为错误状态外泄，而不是无线 RC 层的负 errno 状态。

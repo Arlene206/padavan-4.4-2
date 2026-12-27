@@ -316,12 +316,23 @@ assert 'set_wan_unit_value_status(unit, "ifname_t", "")' not in node_identity_un
 migration = "migration_status = check_upnp_wanif_changed(ndis_ifname);"
 identity_publish = "identity_status = modem_wan_publish_ndis_identity("
 identity_gate = "if (identity_status != 0)"
-interface_setup = 'interface_status = doSystem("ifconfig %s mtu %d up %s", ndis_ifname, ndis_mtu, "0.0.0.0");'
+interface_setup = "interface_wait_status = doSystem("
+interface_normalize = "interface_status = rc_service_system_command_status("
+interface_errno_clear = "errno = 0;"
+interface_errno_capture = "interface_command_errno = errno;"
 dhcp_launch = "dhcp_status = start_udhcpc_wan(ndis_ifname, unit, 0);"
 assert migration in ndis and identity_publish in ndis
 assert "mtu_status = get_modem_mtu_status(&ndis_mtu);" in ndis
 assert ndis.index("get_modem_mtu_status(&ndis_mtu)") < ndis.index(migration)
-assert ndis.index(migration) < ndis.index(identity_publish) < ndis.index(identity_gate) < ndis.index(interface_setup) < ndis.index(dhcp_launch)
+assert interface_setup in ndis and "ifconfig %s mtu %d up %s" in ndis
+assert interface_errno_clear in ndis and interface_errno_capture in ndis
+assert (
+    ndis.index(migration) < ndis.index(identity_publish)
+    < ndis.index(identity_gate) < ndis.index(interface_errno_clear, ndis.index(identity_gate))
+    < ndis.index(interface_setup) < ndis.index(interface_errno_capture)
+    < ndis.index(interface_normalize) < ndis.index(dhcp_launch)
+)
+assert 'USB modem WAN interface %s bring-up failed (status=%d, wait_status=%d, errno=%d)' in ndis
 assert "return modem_wan_start_status(migration_status, error_status);" in ndis
 assert "return modem_wan_start_status(identity_status, error_status);" in ndis
 assert "modem_wan_publish_ndis_identity(" in ndis
