@@ -1,3 +1,11 @@
+## 2026-12-27 — 更新 iNIC TxPower 命令失败传播的源检查契约
+
+- `wireless-radio-state` run `#52075818760` on `5b9fc9fc91a1fba0e74d057746d0ef7223886ab4` reached the final Python source-contract stage; its line 456 assertion still required `wireless_inic_radio_prepare_on()` to return the raw `system(3)` wait status.
+- The parallel product fix correctly converts a failed `doSystem()` wait status via `wireless_radio_command_error_status(status, errno)`, restores errno from the normalized negative error, and returns `error_status`. Updated the workflow source contract to require this normalized behavior. Existing unit coverage `test_inic_command_wait_status_is_not_misreported_as_errno` remains required; no product source changed here.
+- Parent SHA: `fefb1ca53c82da290f1b62aa54bf6b1be960d5bc`. Wireless radio exact-head Actions after this checker repair are pending.
+ 
+---
+
 ## 2026-12-27 — procfs task comm 超过内核上限时 fail closed
 
 - Linux 4.4 `fs/proc/array.c` 通过 `get_task_comm(tcomm, task)` 把固定大小 `task->comm` 输出为 `/proc/PID/stat` 的 comm；`TASK_COMM_LEN == 16`（含 NUL），因此可见字段最多 15 字节。现有 parser 把任意更长 comm 当作普通 15 字节截断候选，可能在 argv1 恰好匹配时将伪造/损坏 stat 记录接受为 RUNNING。
