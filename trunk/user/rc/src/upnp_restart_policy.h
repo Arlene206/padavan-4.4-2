@@ -3,6 +3,24 @@
 #include <errno.h>
 #include <stddef.h>
 typedef int (*rc_upnp_stop_fn)(void);
+
+/*
+ * The firewall rules helper reports router_mode=0 both for AP mode and when
+ * mode cannot be verified. In either case, a live WAN-facing UPnP daemon must
+ * be stopped while its lifecycle lock is held.
+ */
+static inline int
+rc_upnp_firewall_restart_stop_if_not_router_mode(int router_mode,
+                                                  rc_upnp_stop_fn stop_upnp_locked)
+{
+    if (router_mode != 0 && router_mode != 1)
+        return EINVAL;
+    if (router_mode == 1)
+        return 0;
+    if (stop_upnp_locked == NULL)
+        return EINVAL;
+    return stop_upnp_locked();
+}
 typedef int (*rc_upnp_firewall_restart_fn)(void);
 static inline int
 rc_upnp_restart_run(rc_upnp_stop_fn stop,

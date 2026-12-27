@@ -4177,13 +4177,12 @@ update_upnp_locked(int allow_start)
 int
 restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 {
-	int is_ap_mode;
-	int mode_status;
 	int lock_fd, lock_errno;
 	int scan_error = 0;
 	int preflight_status;
 	int firewall_status;
 	int upnp_status;
+	int upnp_errno = 0;
 	int saved_errno = 0;
 	int status;
 	int router_mode = 0;
@@ -4191,21 +4190,6 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 
 	if (firewall_rules_status_out)
 		*firewall_rules_status_out = EIO;
-	mode_status = get_ap_mode_status(&is_ap_mode);
-	if (mode_status != 0) {
-		logmessage(LOGNAME,
-			   "aborting firewall restart because AP/router mode cannot be verified (status=%d)",
-			   mode_status);
-		if (firewall_rules_status_out)
-			*firewall_rules_status_out = mode_status;
-		return mode_status;
-	}
-	if (is_ap_mode) {
-		if (firewall_rules_status_out)
-			*firewall_rules_status_out = 0;
-		return 0;
-	}
-
 	lock_fd = miniupnpd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
 		lock_errno = errno ? errno : EIO;
@@ -4234,13 +4218,25 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 	firewall_status = restart_firewall_rules(&router_mode);
 	if (firewall_rules_status_out)
 		*firewall_rules_status_out = firewall_status;
+	if (firewall_status != 0)
+		saved_errno = errno ? errno : firewall_status;
 	if (!router_mode) {
-		status = firewall_status;
+		/* AP mode and unreadable mode both revoke UPnP under the lifecycle lock. */
+		errno = 0;
+		upnp_status = rc_upnp_firewall_restart_stop_if_not_router_mode(
+			router_mode, stop_upnp_locked);
+		upnp_errno = errno;
+		if (upnp_status != 0)
+			logmessage(LOGNAME,
+				   "UPnP containment failed after AP/unknown-mode firewall refresh (status=%d)",
+				   upnp_status);
+		status = rc_service_start_status_with_errno(
+			firewall_status, upnp_status, upnp_errno);
+		if (firewall_status != 0)
+			errno = saved_errno;
 		return miniupnpd_lifecycle_lock_finish(
 			lock_fd, status, "firewall restart");
 	}
-	if (firewall_status != 0)
-		saved_errno = errno ? errno : firewall_status;
 
 	/* Never launch MiniUPnP after a partial firewall restore. */
 	upnp_status = firewall_status == 0 ?

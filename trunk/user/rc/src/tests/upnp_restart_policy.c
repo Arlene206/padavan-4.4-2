@@ -116,6 +116,21 @@ static void test_locked_restart_skips_start_after_failure_or_in_ap_mode(void)
 	assert(start_calls == 0);
 }
 
+static void test_firewall_refresh_stops_upnp_when_not_router_mode(void)
+{
+    reset_case(EBUSY, EIO);
+    assert(rc_upnp_firewall_restart_stop_if_not_router_mode(0, mock_stop) == EBUSY);
+    assert(stop_calls == 1);
+
+    reset_case(0, 0);
+    assert(rc_upnp_firewall_restart_stop_if_not_router_mode(1, mock_stop) == 0);
+    assert(stop_calls == 0);
+
+    assert(rc_upnp_firewall_restart_stop_if_not_router_mode(2, mock_stop) == EINVAL);
+    assert(rc_upnp_firewall_restart_stop_if_not_router_mode(0, NULL) == EINVAL);
+    assert(stop_calls == 0);
+}
+
 static void test_locked_restart_rejects_invalid_policy(void)
 {
 	reset_case(0, 0);
@@ -157,6 +172,7 @@ int main(void)
 	test_stop_error_wins_when_firewall_is_not_attempted();
 	test_locked_restart_starts_only_after_firewall_success();
 	test_locked_restart_skips_start_after_failure_or_in_ap_mode();
+	test_firewall_refresh_stops_upnp_when_not_router_mode();
 	test_locked_restart_rejects_invalid_policy();
 	test_invalid_callbacks_fail_without_side_effects();
 	test_firewall_restart_preflight_rejects_unknown_inventory();
