@@ -1,6 +1,31 @@
 # 2026-12-27 最新接力检查点
 
 ## 当前提交与 CI
+- 当前父提交：`04a4d8bbd6b2375292d18bb45284682c439c4709`（`test(rc): align HDD tune wait status check`）。
+- Process lifecycle 对前一 SHA `84ef1978255cfb715769e1d23156c3054a7459d1` 的 run #52096048743 最后一步失败（前 155 steps 全部通过）：`notify_rc()` 的 HDD tuning 命令实际使用 `hddtune_wait_status = system(...)`，再由 `rc_service_system_command_status()` 归一化；上个提交修 checker 时误写了双重转义 raw regex。
+- 本次完全移除该处 regex：normalizer 调用通过去掉空白后的精确表达式比较；diagnostic 参数通过连续 `index()` 检查 normalized status → raw wait status → errno 的顺序。无需依赖正则反斜杠转义。
+- `84ef197...` 的 AI handoff PASS；Process 失败只是 checker 的 HDD tune ABI 断言。父提交 `04a4d8bbd6b2375292d18bb45284682c439c4709` 对应 Actions 在本次提交开始时尚未全部结束，不能算本提交结果。
+
+## WAN6 路由状态审查
+- 已检查 `net_wan6.c` DHCPv6/native route、6rd prefix、SIT endpoint route cleanup 主路径及相关 helper/test。
+- 当前没有证实的产品路由残留/错误删除问题：native route rollback 逆序清理、保留失败 entry 供重试、保存 first status/errno；SIT endpoint route 记录仅在成功 delete/已不存在后清除，失败则保留；DHCP manifest 按 owner 持久化，shared route 只解除当前 owner reference，delete 失败保留记录，manifest publish 前失败会回滚已删除路由。
+- 后续可继续检验 `dhcp_route_ownership_cleanup_snapshot_ex()` 的 primary status/errno 在 delete、manifest save/publish、restore、unlock 阶段是否保持，以及 WAN/IPTV caller 是否依赖 errno；尚未得出缺陷结论，不要猜测修改。
+
+## 下一项第一任务
+1. 核验本提交 exact-head Process lifecycle 和 AI handoff Actions。若 checker 再失败，读取首个 traceback 并基于实际 C source 修复。
+2. 继续 WAN6 ownership cleanup first-error/errno 语义；仅当确认 errno 不一致会影响 caller 决策时，再用 policy/unit regression 修复。
+3. 不重复已关闭的 WDS/APCLI/DBDC、PID1 wait/reap、PID-file ENOENT/procfs UNKNOWN、setsid identity、shutdown storage gate。
+4. 每次写入前重新读取 live `main`，创建完整 tree + 一个 commit，使用 expected SHA、`force=false`；冻结备份只读。
+
+## 验证边界
+- 无完整本地 checkout；未执行本地 Python/C/GNU89、ASan/UBSan 或 MIPS build。
+- 新提交 exact-head Actions 待核验；没有新的 XY-C1 Build/TRX/artifact 或实机结果；Firmware L3 / 硬件 L4 未验证。
+
+---
+
+# 2026-12-27 最新接力检查点
+
+## 当前提交与 CI
 - 当前父 SHA：`84ef1978255cfb715769e1d23156c3054a7459d1`（`test(rc): compare lifecycle source offsets consistently`）。
 - Process lifecycle run #52096048743（job `161085785317`）在 156 steps 中仅最后的共享库/RC integration boundary 检查失败；首个 traceback 位于 `scripts/check_process_lifecycle_integration.py:5508`：检查器寻找 `hddtune_status = system(...)`。实际 `rc.c::notify_rc()` 保存 `hddtune_wait_status = system(...)`，立即捕获 errno，通过 `rc_service_system_command_status(wait_status, errno)` 归一化，再以三字段日志记录并合并 action result。
 - 根因是另一条遗留 checker 契约错误地把 `system(3)` 的 raw wait status 当作普通 service-start return status；不是产品 C 源码缺陷。本次修正 HDD tuning 调用变量、command normalizer、三字段诊断及参数顺序断言。

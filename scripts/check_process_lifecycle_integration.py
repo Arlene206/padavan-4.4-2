@@ -5520,14 +5520,23 @@ hddtune_log_at = hddtune_event.index(
 )
 hddtune_normalize_end = hddtune_event.index(";", hddtune_normalize_at)
 hddtune_log_end = hddtune_event.index(");", hddtune_log_at)
-assert re.search(
-    r"rc_service_system_command_status\\s*\\(\\s*"
-    r"hddtune_wait_status\\s*,\\s*hddtune_errno\\s*\\)",
-    hddtune_event[hddtune_normalize_at:hddtune_normalize_end],
+hddtune_normalize_compact = "".join(
+    hddtune_event[hddtune_normalize_at:hddtune_normalize_end].split()
 )
-assert re.search(
-    r"hddtune_status\\s*,\\s*hddtune_wait_status\\s*,\\s*hddtune_errno",
-    hddtune_event[hddtune_log_at:hddtune_log_end],
+assert hddtune_normalize_compact == (
+    "hddtune_status=rc_service_system_command_status("
+    "hddtune_wait_status,hddtune_errno)"
+)
+hddtune_log_body = hddtune_event[hddtune_log_at:hddtune_log_end]
+hddtune_status_arg_at = hddtune_log_body.index("hddtune_status,")
+hddtune_wait_arg_at = hddtune_log_body.index(
+    "hddtune_wait_status,", hddtune_status_arg_at
+)
+hddtune_errno_arg_at = hddtune_log_body.index(
+    "hddtune_errno", hddtune_wait_arg_at
+)
+assert (
+    hddtune_status_arg_at < hddtune_wait_arg_at < hddtune_errno_arg_at
 )
 hddtune_merge_at = hddtune_event.index(
     "action_result = rc_notify_merge_action_result(", hddtune_log_at

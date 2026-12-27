@@ -1,3 +1,11 @@
+## 2026-12-27 — 移除 HDD tune checker 的双重转义正则
+
+- 父 SHA `04a4d8bbd6b2375292d18bb45284682c439c4709` 中 HDD tune checker 的 raw regex 使用了双重反斜杠，不能匹配源代码空白。该问题在新提交 Actions 运行前静态复核发现。
+- 本次改为 exact compact expression 比较 `rc_service_system_command_status(hddtune_wait_status, hddtune_errno)`，并用有序 `index()` 验证诊断的三个实参；避免 regex 转义风险。
+- 无产品 C 源码变化；未声称本地 Python 测试通过。新 SHA exact-head Actions 待验证。
+
+---
+
 ## 2026-12-27 — 对齐 HDD tuning system(3) wait-status 检查契约
 
 - 父 SHA `84ef1978255cfb715769e1d23156c3054a7459d1` 的 Process run #52096048743（job `161085785317`）仅在最后 RC integration boundary 检查失败，traceback 指向 `check_process_lifecycle_integration.py:5508`；其余 155 个步骤通过。AI handoff #52096048806 PASS。
