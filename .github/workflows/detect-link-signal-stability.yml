@@ -454,7 +454,7 @@ jobs:
           assert "test_missing_front_led_refresh_callback_fails_closed" in notify_test
           assert "test_switch_led_refresh_failure_is_reported" in notify_test
           assert "test_negative_switch_led_refresh_failure_is_preserved" in notify_test
-          assert "detect_link LED publication/refresh policy: PASS" in notify_test
+          assert "detect_link LED publication/refresh and PID-file readiness retry policy: PASS" in notify_test
           assert "notify_reset_detect_link();" in wan
           assert "notify_reset_detect_link();" in lan
           assert "int stop_detect_link(void);" in header
