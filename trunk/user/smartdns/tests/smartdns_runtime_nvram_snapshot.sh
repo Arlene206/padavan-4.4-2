@@ -148,7 +148,8 @@ smartdns_load_runtime_nvram_state || fail "valid runtime snapshot was rejected"
     fail "IPv4 and IPv6 state did not share one br0 interface snapshot"
 [ "$(wc -l < "$MD5SUM_LOG")" -eq 1 ] ||
     fail "valid runtime snapshot did not capture the DNSMasq digest exactly once"
-echo "valid runtime snapshot captures settings and one consistent LAN snapshot: PASS"
+echo "valid runtime snapshot captures settings and LAN cleanup context: PASS"
+echo "valid runtime snapshot uses one consistent br0 interface query: PASS"
 
 # A failed br0 query must abort the state snapshot with its own status. The
 # later digest read must not turn the failed interface query into success.

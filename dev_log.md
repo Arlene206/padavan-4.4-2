@@ -1,3 +1,12 @@
+## 2026-12-26 — Restore SmartDNS runtime test compatibility marker
+
+- Exact e255 SHA `e255592f423dcdb8a789a276c16f9ba151fa9b4d` DNSMasq lifecycle run `52028684302` failed at step 3 in `scripts/check_smartdns_dnsmasq_config.py:155`: the expanded runtime snapshot regression renamed a historical stdout marker that the checker still validates.
+- Restored the original `valid runtime snapshot captures settings and LAN cleanup context: PASS` line and added a separate one-query consistency PASS line. Existing status-74 failure injection and the assertion that no later md5 read happens remain unchanged.
+- At last poll, e255 Process inventory `52028684323` PASS; full Process lifecycle regression `52028684361` running step 92/153; XY-C1 `52028684433`, USB storage `52028684318`, and fail-closed umbrella `52028684361` pending. Other listed parallel checks are PASS.
+- Local shell tests NOT RUN. This is test-output synchronization only; require exact-head DNSMasq and Process Actions.
+
+---
+
 ## 2026-12-26 — Preserve SmartDNS br0 snapshot failures
 
 - `smartdns_load_runtime_nvram_state()` previously ran two separate `ifconfig br0 | ... | awk` pipelines. Pipeline status came from the final `awk`, hiding a failed `ifconfig`; the function could return success with empty/stale LAN address variables and lose the actual interface-query error before a SmartDNS lifecycle transition.
