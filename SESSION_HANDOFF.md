@@ -1,5 +1,29 @@
 # 2026-12-27 最新接力检查点
 
+## 当前 main / exact-SHA CI
+- 当前父 SHA：`beed5a48a9d76981d4582a7aa72fe65166f1611b`（`test(rc): preserve IAPP stop return assertion`）。
+- 父 SHA 所有 11 个触发的 Actions 工作流均 PASS，包括 Process lifecycle #52098145388、AI handoff #52098145408 和 Workflow Size Guard #52098145404；MiniUPnP 相关六项、802.1x、HTTPD 也均 PASS。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未触碰。
+
+## 本次 DHCPv6 IA cleanup 缺陷与修复
+- 明确缺陷 A：`remove_ia()` 因内核地址/委派前缀删除失败而保留 IA，并将 `ia->cleanup_pending` 置 1；但 `get_ia()` 原先仍会按相同 IAID 复用此 IA，`update_ia()` 可接受迟到 Reply、重新发布前缀。其后 `iapref_timo()` 会因父 IA 的旧 cleanup 标记再次调用 `remove_ia()`，把新租约也清理掉。现在 cleanup-pending IA 在 `get_ia()` 被拒绝复用，返回 EBUSY 使 client6_recvreply 保留/重试 Reply，直到旧 IA teardown 完成。
+- 明确缺陷 B：独立前缀删除失败设置 `sp->cleanup_pending`；若后续 Reply 成功重新安装/协调同一前缀，旧标记原先从未清零。尤其无限 valid lifetime 会移除旧 retry timer，使 main-loop timerless cleanup 把已恢复租约当作残留对象删除。现在仅在所有 downstream/NA 地址协调成功后清除该前缀的旧 cleanup 标记；失败仍保留标记。
+- 新增策略与回归：拒绝复用 teardown 中 IA；验证失败的 lease apply 保留 cleanup 标记、成功 apply 清除标记。Process/AI 父 SHA 已 PASS；本次 DHCPv6 IA workflow 将由生产源、policy test 和 checker 改动触发。没有完整本地 checkout；本地 GNU89/ASan/UBSan 与 MIPS/TRX 尚未执行/验证。
+
+## 下一项第一任务
+1. 首先检查本次提交 SHA 的 DHCPv6 IA publication workflow、AI handoff docs 和 exact-head 相关 Actions；对失败按首条 traceback 修复。
+2. 如果 host Actions PASS，继续 DHCPv6 callback/renew/rebind 与 WANv6 生命周期中未关闭的独立缺陷；不要重复已修复的 IA expiry timer、DUID、pktinfo、release cleanup、shutdown drain 或 DHCP route ownership。
+3. 随后需要同一生产源码 SHA 的 XY-C1 Build、TRX verification、artifact upload 才能标记 L3；实机仍单独是 L4。保持 backup 分支只读、每个任务单独原子提交。
+
+## 验证边界
+- 当前父 SHA Process/AI 等 11 个 Actions 均 PASS；新 SHA exact-head CI 待运行。
+- 本次修改按真实控制流静态验证：get_ia 在更新 serverid/IA 状态前拒绝 cleanup-pending 对象；update_ia 对 EBUSY 保留 Reply；prefix cleanup 标记只在成功完成全部 lease reconciliation 后清除。
+- 无本地完整 checkout；未声称 GNU89/ASan/UBSan、MIPS Build/TRX 或硬件验证通过。
+
+---
+
+# 2026-12-27 最新接力检查点
+
 ## 当前 main 与 CI
 - 当前父提交：f2d040ea7d99d7d15963196f148710e262b9f1cf（test(rc): preserve IAPP stop command literal in CI）。
 - 精确 SHA Process lifecycle run #52097604483（job 161090803232）在 step 132 的 LAN startup error propagation 检查失败，首个 traceback 为内嵌 Python line 322。

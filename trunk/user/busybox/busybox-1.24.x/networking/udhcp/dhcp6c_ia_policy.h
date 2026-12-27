@@ -62,6 +62,21 @@ dhcp6c_ia_prefix_cleanup_retry_required(int ia_cleanup_pending,
 			cleanup_pending, timer_present);
 }
 
+/* A retained IA awaiting kernel teardown must not be revived by a late Reply. */
+static inline int
+dhcp6c_ia_reply_reuse_allowed(int cleanup_pending)
+{
+	return !cleanup_pending;
+}
+
+/* A successfully reapplied lease cancels a stale prefix-removal retry. */
+static inline void
+dhcp6c_ia_prefix_cleanup_apply_complete(int *cleanup_pending, int status)
+{
+	if (cleanup_pending != NULL && status == 0)
+		*cleanup_pending = 0;
+}
+
 static inline unsigned long long
 dhcp6c_ia_release_retry_delay(int release_pending, int timer_present)
 {

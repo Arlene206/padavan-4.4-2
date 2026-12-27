@@ -1,3 +1,11 @@
+## 2026-12-27 — DHCPv6 IA late-Reply and prefix cleanup-marker recovery
+
+- Fixed a teardown/reply race: an IA retained because kernel cleanup failed must not be reused by a late Reply with the same IAID. The reuse gate returns EBUSY through update_ia(), keeping the Reply event retryable until the old IA is removed.
+- Fixed stale per-prefix cleanup state: after failed address removal, a later valid Reply can successfully reinstall/reconcile the prefix. Clear its old removal marker only after the entire lease application succeeds; otherwise timerless cleanup could delete a newly active infinite-lifetime prefix.
+- Added GNU89 policy regression and source-checker contracts. Exact DHCPv6 IA Actions on the new SHA pending; MIPS Build/TRX and hardware L4 not verified.
+
+---
+
 ## 2026-12-27 — SkipDBv2 daemon readiness checker scope restored (CLOSED — EXACT-SHA PASS)
 
 - Run #52071314367 on `e4d9e6a5a6440e956ef6de2a2120023f8a75838a` completed CMake build, 63/63 CTest and daemon readiness runtime policy test, then exposed a Python checker NameError: the process-presence retry assertions referenced `skipdb_start` after only the caller-side `skipdb_boot` block had been extracted.

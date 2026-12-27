@@ -190,6 +190,11 @@ expiry_timer_set = update_prefix.index("dhcp6_timer_set((unsigned long long)rema
 assert elapsed_timer < expiry_policy < expiry_timer_add < expiry_timer_set
 assert expiry_timer_set < update_prefix.index("add_ifprefix(sp, &install_info, pif)")
 assert expiry_timer_set < update_prefix.index("ifaddrconf(IFADDRCONF_ADD,")
+cleanup_rearm = update_prefix.index("dhcp6c_ia_prefix_cleanup_apply_complete(&sp->cleanup_pending, 0)")
+last_pd_apply = update_prefix.index("add_ifprefix(sp, &install_info, pif)")
+last_na_apply = update_prefix.index("sp->addr_owned = 1;") if "sp->addr_owned = 1;" in update_prefix else -1
+assert cleanup_rearm > last_pd_apply
+assert last_na_apply < 0 or cleanup_rearm > last_na_apply
 assert "if (refresh_lease || spcreate)" in update_prefix
 assert "sp->updatetime_ms = ia->reply.received_ms;" in update_prefix
 assert "remaining_pltime" in update_prefix and "remaining_vltime" in update_prefix
@@ -207,6 +212,7 @@ assert "test_default_ia_timer_ratios_do_not_overflow" in test
 assert "0xfffffffeU" in test and "2000000000U" in test
 
 update_ia = function_body(ia, "int update_ia(struct dhcp6_list *iahead")
+get_ia = function_body(ia, "static struct ia *get_ia(struct dhcp6_if *ifp,")
 assert "dhcp6c_ia_reply_begin(&ia->reply, xid, monotonic_ms())" in update_ia
 assert "dhcp6c_ia_reply_should_skip(&ia->reply, xid)" in update_ia
 assert "ia->t1 = ia->reply.t1;" in update_ia
@@ -296,6 +302,15 @@ assert nested_wire_check < nested_switch < nested_skip
 assert "update_status = reestablish_ia(ia);" in update_ia
 assert "dhcp6c_ia_operation_error(update_status, errno)" in update_ia
 assert "first_error = dhcp6c_ia_first_error(first_error, ia_error);" in update_ia
+assert "dhcp6c_ia_reply_reuse_allowed(ia->cleanup_pending)" in get_ia
+assert "errno = EBUSY;" in get_ia
+assert "return NULL;" in get_ia
+assert update_ia.index("if (ia == NULL)") < update_ia.index("dhcp6c_ia_reply_begin(")
+assert "ia_error = errno > 0 ? errno : EIO;" in update_ia
+assert "dhcp6c_ia_reply_reuse_allowed" in policy
+assert "dhcp6c_ia_prefix_cleanup_apply_complete" in policy
+assert "test_late_reply_cannot_reuse_ia_during_pending_teardown" in test
+assert "test_successful_lease_refresh_cancels_stale_prefix_cleanup" in test
 assert "dhcp6c_ia_nobinding_requires_request" in policy
 assert "test_nobinding_is_detected_before_ia_suboption_application" in test
 assert "if (siav->lvtype == DHCP6_LISTVAL_NUM16 &&" in update_ia

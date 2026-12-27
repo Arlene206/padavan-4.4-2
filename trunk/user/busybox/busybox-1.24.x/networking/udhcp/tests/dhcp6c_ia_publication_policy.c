@@ -438,6 +438,26 @@ test_ia_cleanup_retries_all_remaining_prefixes(void)
 }
 
 static void
+test_late_reply_cannot_reuse_ia_during_pending_teardown(void)
+{
+	assert(dhcp6c_ia_reply_reuse_allowed(0));
+	assert(!dhcp6c_ia_reply_reuse_allowed(1));
+}
+
+static void
+test_successful_lease_refresh_cancels_stale_prefix_cleanup(void)
+{
+	int cleanup_pending = 1;
+
+	dhcp6c_ia_prefix_cleanup_apply_complete(&cleanup_pending, EIO);
+	assert(cleanup_pending == 1);
+	dhcp6c_ia_prefix_cleanup_apply_complete(&cleanup_pending, 0);
+	assert(cleanup_pending == 0);
+	dhcp6c_ia_prefix_cleanup_apply_complete(&cleanup_pending, 0);
+	assert(cleanup_pending == 0);
+}
+
+static void
 test_ia_event_timer_is_retained_until_rebind_is_ready(void)
 {
 	assert(DHCP6C_IA_EVENT_RETRY_DELAY_MS == 5000ULL);
@@ -528,6 +548,8 @@ main(void)
 	test_release_preparation_failure_retries_before_local_cleanup();
 	test_prefix_cleanup_retries_without_a_watchdog_timer();
 	test_ia_cleanup_retries_all_remaining_prefixes();
+	test_late_reply_cannot_reuse_ia_during_pending_teardown();
+	test_successful_lease_refresh_cancels_stale_prefix_cleanup();
 	test_ia_event_timer_is_retained_until_rebind_is_ready();
 	test_nobinding_request_has_a_bounded_retry_watchdog();
 	test_same_reply_retry_preserves_first_monotonic_receipt_time();

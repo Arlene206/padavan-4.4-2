@@ -212,8 +212,11 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 
 		/* locate the local IA or make a new one */
 		ia = get_ia(ifp, iac, iav, serverid);
-		if (ia == NULL)
+		if (ia == NULL) {
+			ia_error = errno > 0 ? errno : EIO;
+			first_error = dhcp6c_ia_first_error(first_error, ia_error);
 			continue;
+		}
 
 		new_reply = dhcp6c_ia_reply_begin(&ia->reply, xid, monotonic_ms());
 		if (!new_reply && dhcp6c_ia_reply_should_skip(&ia->reply, xid)) {
@@ -783,6 +786,14 @@ static struct ia *get_ia(struct dhcp6_if *ifp,
 
 		IF_UDHCP_VERBOSE(create = true;)
 	} else {
+		/*
+		 * This IA is retained only to drain failed kernel cleanup. A late
+		 * Reply must not repopulate it while teardown owns its prefix list.
+		 */
+		if (!dhcp6c_ia_reply_reuse_allowed(ia->cleanup_pending)) {
+			errno = EBUSY;
+			return NULL;
+		}
 		dhcp6_vbuf_free(&ia->serverid);
 	}
 
@@ -989,6 +1000,8 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 		}
 	}
 
+	/* Reconcile succeeded: discard a stale delete retry from an older lease. */
+	dhcp6c_ia_prefix_cleanup_apply_complete(&sp->cleanup_pending, 0);
 	return 0;
 }
 

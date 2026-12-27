@@ -1,3 +1,11 @@
+## 2026-12-27 — DHCPv6 IA teardown reactivation and stale prefix-cleanup marker
+
+- Audited the IA teardown/retry path after the exact-head Process lifecycle and AI handoff runs passed on `beed5a48a9d7`.
+- Fixed two state-transition defects in `dhcp6c_ia.c`: (1) an IA retained after failed kernel cleanup could be reused by a late Reply with the same IAID, republishing prefixes that its parent IA cleanup marker would later delete; `get_ia()` now refuses reuse with EBUSY and `update_ia()` propagates the error so the Reply event retries. (2) an independently cleanup-pending prefix could be successfully regranted but retain its old delete marker; an infinite-lifetime refresh removes the watchdog timer, allowing timerless cleanup to delete the active prefix. The marker is now cleared only after full address/prefix reconciliation succeeds.
+- Added GNU89 policy regression cases and source-checker ordering/contract assertions. The existing DHCPv6 IA publication workflow watches all changed source, policy test, and checker paths; exact-head Actions pending. No local target build or hardware test claimed.
+
+---
+
 ## 2026-12-27 — 修正 IAPPD stop checker 对 return status 的二次空白误判
 
 - 父 SHA f2d040ea7d99d7d15963196f148710e262b9f1cf 的 Process run #52097604483（job 161090803232）在 step 132 失败，traceback 为内嵌 Python line 322。前一条 IAPPD 命令断言（line 318）已经通过。
