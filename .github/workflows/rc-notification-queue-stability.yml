@@ -346,16 +346,17 @@ jobs:
           assert alarm_block.index("rc_notify_retry_deferred_hotplug_events()") < alarm_block.index("on_deferred_hotplug_dev()")
           hddtune_event = function_body(handler, "else if (strcmp(entry->d_name, RCN_RESTART_HDDTUNE) == 0)")
           assert "int hddtune_status, hddtune_errno;" in hddtune_event
-          hddtune_call = 'hddtune_status = system("/sbin/hddtune.sh");'
+          assert "int hddtune_wait_status;" in hddtune_event
+          hddtune_call = 'hddtune_wait_status = system("/sbin/hddtune.sh");'
           hddtune_call_at = hddtune_event.index(hddtune_call)
           hddtune_clear_at = hddtune_event.rfind("errno = 0;", 0, hddtune_call_at)
           hddtune_capture_at = hddtune_event.index("hddtune_errno = errno;", hddtune_call_at)
           hddtune_normalize_at = hddtune_event.index(
-              "hddtune_status = rc_service_start_status_with_errno(",
+              "hddtune_status = rc_service_system_command_status(",
               hddtune_capture_at,
           )
           hddtune_log_at = hddtune_event.index(
-              "HDD tuning script failed (status=%d, errno=%d)",
+              "HDD tuning script failed (status=%d, wait_status=%d, errno=%d)",
               hddtune_normalize_at,
           )
           hddtune_merge_at = hddtune_event.index(
@@ -364,7 +365,7 @@ jobs:
           )
           assert hddtune_clear_at < hddtune_call_at < hddtune_capture_at
           assert hddtune_capture_at < hddtune_normalize_at < hddtune_log_at < hddtune_merge_at
-          assert "hddtune_status, hddtune_errno);" in hddtune_event[hddtune_log_at:]
+          assert "hddtune_status, hddtune_wait_status, hddtune_errno);" in hddtune_event[hddtune_log_at:]
           assert "if (hddtune_status != 0)" in hddtune_event
           assert hddtune_event.index("action_result = rc_notify_merge_action_result") < hddtune_event.index("set_pagecache_reclaim();")
           assert "rc_notify_merge_action_result(action_result, restart_dhcpd())" in handler

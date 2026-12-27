@@ -1,3 +1,11 @@
+## 2026-12-27 — 修复 PID 1 notification workflow 的 HDD tuning 过期断言
+
+- PID 1 notification queue run #52077203890（exact head 8120749c77dad491662ee70c34f06b65106603c5）的前 9 个编译/测试步骤 SUCCESS；第 10 步 source contract 对 HDD tuning 的旧 system() 变量及旧 normalizer 假设触发 ValueError: substring not found。
+- 当前生产源码使用 hddtune_wait_status = system(...)、捕获 errno、调用 rc_service_system_command_status()，并在日志输出 wait status。已同步 workflow checker，继续验证清 errno→调用→捕获→规范化→日志→action result 合并顺序。
+- Parent SHA：d3cdfdce5c43ae7ff5096587ea7b65f49a4af7fd。未改产品 C；未在本地运行该 Actions heredoc。新 SHA exact-head regression 待 GitHub Actions 验证。
+
+---
+
 ## 2026-12-27 — 同步 PID 1 dev_init/MTD wait-status 静态检查契约
 
 - AliyunDrive WebDAV lifecycle run `#52076974426`（exact head `74753ba501abb36d6a599629d3fb1ea08a5831d4`）中，二进制 QEMU、WebDAV 生命周期和 shell policy regressions 均通过，随后 `scripts/check_dev_init_boot.py` 因仍断言旧的 `mtd_unlock_status = system(...)` 而失败。
