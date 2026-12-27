@@ -854,6 +854,27 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 	int status, requested_state, changed;
 
 	status = wireless_radio_schedule_state_status(is_5g, &enabled, &radio_on);
+	if (watchdog_wireless_schedule_config_error_requires_shutdown(status)) {
+		int shutdown_status = watchdog_wireless_state_change(
+			0, svcStatus[radio_item], 0, &requested_state, &changed);
+
+		if (shutdown_status == 0) {
+			if (changed)
+				watchdog_queue_state_notification(&svcStatus[radio_item],
+								  requested_state, radio_off_event);
+			if (svcStatus[radio_item] == 0) {
+				/* Radio OFF also tears down every guest VIF in this band. */
+				svcStatus[guest_item] = -1;
+				previous_guest_error[band_index] = 0;
+			}
+		}
+		if (previous_radio_error[band_index] != status)
+			logmessage("watchdog",
+				   "%s radio schedule configuration is invalid; retrying fail-closed OFF (status=%d)",
+				   band, status);
+		previous_radio_error[band_index] = status;
+		return;
+	}
 	status = watchdog_wireless_state_change(
 		status, svcStatus[radio_item], radio_on, &requested_state, &changed);
 	if (status != 0) {
@@ -920,6 +941,20 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 		return;
 	}
 	status = wireless_guest_allowed_status(is_5g, &guest_on);
+	if (watchdog_wireless_schedule_config_error_requires_shutdown(status)) {
+		int shutdown_status = watchdog_wireless_state_change(
+			0, svcStatus[guest_item], 0, &requested_state, &changed);
+
+		if (shutdown_status == 0 && changed)
+			watchdog_queue_state_notification(&svcStatus[guest_item],
+							  requested_state, guest_off_event);
+		if (previous_guest_error[band_index] != status)
+			logmessage("watchdog",
+				   "%s guest schedule configuration is invalid; retrying fail-closed OFF (status=%d)",
+				   band, status);
+		previous_guest_error[band_index] = status;
+		return;
+	}
 	if (status == 0 && guest_on)
 		main_ap_status = wireless_guest_main_ap_state_status(is_5g, &main_ap_is_up);
 	if (status == 0)

@@ -50,6 +50,13 @@ watchdog_wireless_reload_marker_status(int read_status, int marker,
 	return 0;
 }
 
+/* Invalid persisted schedule fields are known-bad, not transient read failures. */
+static inline int
+watchdog_wireless_schedule_config_error_requires_shutdown(int status)
+{
+	return status == EINVAL || status == EOVERFLOW;
+}
+
 /*
  * A scheduled guest AP is subordinate to the main AP. If that interface is
  * absent, down, or cannot be inspected, keep the guest cache unchanged so a

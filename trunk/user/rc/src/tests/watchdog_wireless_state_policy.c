@@ -75,6 +75,23 @@ static void test_reload_marker_rejects_non_boolean_values(void)
 	assert(watchdog_wireless_reload_marker_status(0, 1, NULL) == EINVAL);
 }
 
+static void test_invalid_schedule_config_requests_fail_closed_off(void)
+{
+	int requested = 1, changed = 0;
+
+	assert(watchdog_wireless_schedule_config_error_requires_shutdown(EINVAL));
+	assert(watchdog_wireless_schedule_config_error_requires_shutdown(EOVERFLOW));
+	assert(!watchdog_wireless_schedule_config_error_requires_shutdown(EIO));
+	assert(!watchdog_wireless_schedule_config_error_requires_shutdown(EACCES));
+
+	assert(watchdog_wireless_state_change(0, 1, 0, &requested, &changed) == 0);
+	assert(requested == 0 && changed == 1);
+	assert(watchdog_wireless_state_change(0, -1, 0, &requested, &changed) == 0);
+	assert(requested == 0 && changed == 1);
+	assert(watchdog_wireless_state_change(0, 0, 0, &requested, &changed) == 0);
+	assert(requested == 0 && changed == 0);
+}
+
 static void test_guest_on_waits_for_verified_main_ap(void)
 {
 	int requested = 0, changed = 1;
@@ -116,6 +133,7 @@ int main(void)
 	test_unknown_guest_value_preserves_cache();
 	test_reload_marker_read_errors_are_not_treated_as_clear();
 	test_reload_marker_rejects_non_boolean_values();
+	test_invalid_schedule_config_requests_fail_closed_off();
 	puts("watchdog wireless tri-state cache policy: PASS");
 	return 0;
 }

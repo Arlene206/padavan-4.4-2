@@ -263,6 +263,35 @@ jobs:
                         "is_guest_allowed_wl(", "is_guest_allowed_rt("):
               assert lossy not in scheduler, "lossy scheduler getter: " + lossy
           assert "preserving cached state" in scheduler
+          assert "watchdog_wireless_schedule_config_error_requires_shutdown(status)" in compact
+          radio_invalid = compact.index(
+              "if(watchdog_wireless_schedule_config_error_requires_shutdown(status)){"
+          )
+          radio_shutdown = compact.index(
+              "watchdog_wireless_state_change(0,svcStatus[radio_item],0,&requested_state,&changed);",
+              radio_invalid,
+          )
+          radio_off_queue = compact.index(
+              "watchdog_queue_state_notification(&svcStatus[radio_item]", radio_shutdown
+          )
+          radio_guest_invalidate = compact.index(
+              "svcStatus[guest_item]=-1;", radio_off_queue
+          )
+          assert radio_invalid < radio_shutdown < radio_off_queue < radio_guest_invalidate
+          guest_invalid = compact.index(
+              "if(watchdog_wireless_schedule_config_error_requires_shutdown(status)){",
+              guest_allowed,
+          )
+          guest_shutdown = compact.index(
+              "watchdog_wireless_state_change(0,svcStatus[guest_item],0,&requested_state,&changed);",
+              guest_invalid,
+          )
+          guest_off_queue = compact.index(
+              "watchdog_queue_state_notification(&svcStatus[guest_item]", guest_shutdown
+          )
+          assert guest_invalid < guest_shutdown < guest_off_queue < main_ap_probe
+          assert "test_invalid_schedule_config_requests_fail_closed_off" in test
+          assert "watchdog_wireless_schedule_config_error_requires_shutdown" in policy
           assert "watchdog_nvram_read_int_status(reload_key,0,&reload_marker)" in compact
           assert "watchdog_wireless_reload_marker_status(" in compact
           assert "if(reload_required)" in compact
