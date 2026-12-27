@@ -235,10 +235,10 @@ require('gen_iplist > "$ss_ipset_stage_dir/iplist"' in router_ipset_batch and
         '$(gen_iplist | sed' not in ipset_rules and
         "Shadowsocks router ipset batch producer failure propagation regression: PASS" in start_status_test,
         "router ipset restore must be built completely in a private stage and propagate generator/filter failures before ipset execution")
-require('ipset -! -R <<-EOF || return $?' in ipset_rules and
+require('ipset -! -R < "$ss_ipset_stage_dir/batch"' in router_ipset_batch and
         "Shadowsocks ipset restore batch status propagation regression: PASS" in start_status_test and
         'MOCK_IPSET_RESTORE_STATUS=61' in start_status_test,
-        "ipset_r must preserve the backend status from a failed batch ipset restore")
+        "router ipset batch restore must preserve the backend status from a failed ipset restore")
 ipset_rule_commands = [
     line.strip() for line in ipset_rules.splitlines()
     if line.strip().startswith("$ipt_n ")
