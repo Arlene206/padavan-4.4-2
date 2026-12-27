@@ -615,6 +615,30 @@ wireless_apcli_start_fail(const char *ifname, int bridge_managed,
 	return cleanup_status;
 }
 
+/*
+ * Normalize AP-client auto-connect shell commands before rollback captures
+ * errno. A child exit status is not an errno; only system() failure (-1)
+ * may preserve its errno, while a nonzero child wait status maps to EIO.
+ */
+static int
+wireless_apcli_configure_auto_connect(const char *ifname, int auto_connect)
+{
+	int wait_status, command_errno, status;
+
+	errno = 0;
+	wait_status = doSystem("iwpriv %s set %s=%d",
+			       ifname, "ApCliAutoConnect", auto_connect);
+	command_errno = errno;
+	status = wireless_radio_command_error_status(wait_status, command_errno);
+	if (status != 0) {
+		errno = -status;
+		logmessage(LOGNAME,
+			   "failed to configure APCLI auto-connect on %s (status=%d, wait_status=%d, errno=%d)",
+			   ifname, status, wait_status, command_errno);
+	}
+	return status;
+}
+
 #if BOARD_HAS_5G_RADIO || !defined(USE_RT3352_MII)
 static int
 wireless_bridge_attach_rollback_down(void *context, const char *ifname)
@@ -2998,7 +3022,7 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	int ssid_configured = 0, is_wisp = 0;
 	int sta_auto = 0, is_ap_mode = 0;
 	int bridge_attach_to_lan = 0, bridge_attach_status;
-	int cleanup_status;
+	int cleanup_status, autoconnect_status;
 
 	mode_status = wireless_apcli_start_snapshot_status(
 		1, radio_on, 1, &i_mode_x, &ssid_configured, &is_wisp,
@@ -3033,18 +3057,16 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 		if (sta_auto)
 #if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)
 		{
-			if (!wireless_radio_status_success(doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 3))) {
-				logmessage(LOGNAME, "failed to configure APCLI auto-connect on %s", ifname_apcli);
-				return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
-			}
+			autoconnect_status = wireless_apcli_configure_auto_connect(ifname_apcli, 3);
+			if (autoconnect_status != 0)
+				return wireless_apcli_start_fail(ifname_apcli, 1, autoconnect_status, cleanup_failure_status_out);
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 3");
 		}
 #else
 		{
-			if (!wireless_radio_status_success(doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 1))) {
-				logmessage(LOGNAME, "failed to configure APCLI auto-connect on %s", ifname_apcli);
-				return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
-			}
+			autoconnect_status = wireless_apcli_configure_auto_connect(ifname_apcli, 1);
+			if (autoconnect_status != 0)
+				return wireless_apcli_start_fail(ifname_apcli, 1, autoconnect_status, cleanup_failure_status_out);
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 1");
 		}
 #endif
@@ -3093,7 +3115,7 @@ start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	int bridge_attach_to_lan = 0, bridge_attach_status;
 #endif
 	int bridge_managed;
-	int cleanup_status;
+	int cleanup_status, autoconnect_status;
 
 	if (cleanup_failure_status_out)
 		*cleanup_failure_status_out = 0;
@@ -3139,18 +3161,16 @@ start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
 		if (sta_auto)
 #if defined (USE_WID_2G) && (USE_WID_2G==7615 || USE_WID_2G==7915)
 		{
-			if (!wireless_radio_status_success(doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 3))) {
-				logmessage(LOGNAME, "failed to configure APCLI auto-connect on %s", ifname_apcli);
-				return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO, cleanup_failure_status_out);
-			}
+			autoconnect_status = wireless_apcli_configure_auto_connect(ifname_apcli, 3);
+			if (autoconnect_status != 0)
+				return wireless_apcli_start_fail(ifname_apcli, bridge_managed, autoconnect_status, cleanup_failure_status_out);
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 3");
 		}
 #else
 		{
-			if (!wireless_radio_status_success(doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 1))) {
-				logmessage(LOGNAME, "failed to configure APCLI auto-connect on %s", ifname_apcli);
-				return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
-			}
+			autoconnect_status = wireless_apcli_configure_auto_connect(ifname_apcli, 1);
+			if (autoconnect_status != 0)
+				return wireless_apcli_start_fail(ifname_apcli, 1, autoconnect_status, cleanup_failure_status_out);
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 1");
 		}
 #endif
