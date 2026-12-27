@@ -1,3 +1,11 @@
+## 2026-12-27 — Align iNIC force-disable source gate with explicit cleanup results
+
+- Exact-head Wireless radio state run #52107662520 on `e83ece921cc679d29f07a0808ccd0c6d29606e31` passed the policy binaries and preceding source checks, then failed at the embedded iNIC source assertion requiring `wireless_radio_status_success(operation_status)`.
+- The force-disable fix deliberately split the shared status variable into `isolation_cleanup_status` and `rgmii_cleanup_status` so each independently attempted operation's result is retained and passed into the bridge cleanup aggregate. The old assertion no longer matched this more explicit source contract.
+- Updated the workflow gate to require both explicit success-status aggregations. No production C changes in this checker-only repair.
+
+---
+
 ## 2026-12-27 — Propagate incomplete forced iNIC disable into the LAN bridge gate
 
 - Found a fail-closed gap in `start_inic_mii()` when `inic_disable=1`: the code correctly attempted guest/main VIF shutdown, switch isolation and RGMII disable, and returned a failed primary status if any step failed, but did not publish that teardown failure through `cleanup_failure_status_out`. `init_bridge()` deliberately treats optional radio-start errors separately from incomplete rollback, so it could otherwise bring up `br0` after an unverified iNIC force-disable.

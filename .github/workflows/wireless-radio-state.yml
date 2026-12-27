@@ -1577,7 +1577,8 @@ jobs:
           assert rai0_config < radio_on_transition < success_bridge
           assert "operation_status = phy_isolate_inic(0);" not in inic
           assert "wireless_inic_radio_disable_hardware(" not in inic
-          assert "wireless_radio_status_success(operation_status)" in inic
+          assert "wireless_radio_status_success(isolation_cleanup_status)" in inic
+          assert "wireless_radio_status_success(rgmii_cleanup_status)" in inic
           assert "wireless_bridge_membership_record(" in inic
           assert "if (!all_started)" in inic
           failure_path = inic[inic.index("fail_start:"):]
