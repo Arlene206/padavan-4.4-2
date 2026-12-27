@@ -1,3 +1,11 @@
+## 2026-12-28 08:05 UTC+8 — Revert unconditional PID1 poll break that starved recovery-console lifecycle
+
+- Parent main: 3f9f3a5a70de48513f20948ace04948dc713ed31.
+- Rechecked the complete `init_main_loop()` state flow. The unconditional polling break introduced in cee runs before `pid1_signal_take_console_shell_reaped()` and before the available-console `run_shell()` branch. In persistent polling mode this prevents both initial recovery-shell startup and restart after the shell exits.
+- The existing guarded break is deliberate: enter the outer WNOHANG poll when there is no console, a console shell child is outstanding, or wait-mask construction failed. When an interactive console is idle, continue through the reap notification/retry path and asynchronously start its shell; once its PID is tracked, the guard routes back to polling. Thus the no-handler path does not fall through to `sigsuspend`, while preserving recovery-console service.
+- Restored `trunk/user/rc/src/init.c` and `scripts/check_pid1_signal_contract.py` to their exact pre-cee versions from 372a. The broad `check_dev_init_boot.py` failure on 3f9 was a stale-contract failure caused by the unconditional experiment; PID1 clock policy regression itself printed PASS.
+- Aria2 process identity #52181990862, inventory #52181990846 and handoff validation #52181990827 were PASS on 3f9. Storage-hotplug #52181990848 and XY-C1 #52181990842 were still pending at last poll. Corrective exact-SHA Actions pending; no local shell, target runtime L3 or physical L4 claimed.
+---
 ## 2026-12-28 07:45 UTC+8 — Align Aria2 delayed-launch fixture with selected FD9 identity
 
 - Parent main: cee39850b09f3181d286f222f818750cc02e0e8f.
