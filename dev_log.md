@@ -1,3 +1,10 @@
+## 2026-12-27 — Fix duplicate return type in FTP restart wrapper
+
+- Current `main` introduced `int int restart_ftpd(void)` in the FTP restart errno commit `bdd54ad044e68b402b186d060975ebaa760bddcd`. This is invalid C and blocks compiling `services_stor.c`.
+- Removed the duplicated `int` token only. The FTP restart errno-preservation logic is otherwise unchanged; this is a narrow syntax repair.
+- Parent main: `769a59910e598972c241c9e897d56a824ce76edb`. Exact-SHA Actions and production cross-build are required; no local compile is claimed.
+
+---
 ## 2026-12-27 — Restore MiniUPnP lock-acquisition errno after diagnostics
 
 - Caller-backed review found six public MiniUPnP wrappers captured a positive lock errno, called `logmessage()`, then returned without restoring `errno`. The loss is observable: `start_services_once()` captures errno from `start_upnp()`, `stop_services_lan_wan()` records errno from `stop_upnp()`, and firmware-update shutdown also aggregates errno from `stop_upnp()`.

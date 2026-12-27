@@ -1422,7 +1422,6 @@ control_ftp_fw(void)
 }
 
 int
-int
 restart_ftpd(void)
 {
 	int storage_lock, final_presence;

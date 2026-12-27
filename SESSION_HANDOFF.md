@@ -5,42 +5,35 @@ Recover once, then execute. Before context exhaustion, finish the current safe s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent `main` for the current storage-hotplug checker correction: `06a5e57052664fdc7fa452e5763b6d58ada46189`.
+- Parent `main` for the current syntax repair: `769a59910e598972c241c9e897d56a824ce76edb`.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 remains closed/unmerged. No complete local checkout was used.
 
 ## Active task
 
-Fix MiniUPnP lifecycle-wrapper errno loss on lock-acquisition failure:
-
-- Six public lock-owning operations in `services_ex.c` saved a positive lock errno, logged the failure, then returned without restoring `errno`: `start_upnp()`, `stop_upnp()`, `check_upnp_wanif_changed()`, `restart_firewall_with_upnp_lifecycle_lock_status()`, `update_upnp_with_start_policy()`, and `restart_upnp()`.
-- This is observable to actual callers: `start_services_once()` clears errno, calls `start_upnp()`, and captures errno for first-error aggregation; `stop_services_lan_wan()` uses `RECORD_SERVICE_STOP` around `stop_upnp()`; firmware-update stop sequencing also records errno from `stop_upnp()`. A logger-clobbered errno therefore corrupts first-failure provenance.
-- This slice adds `miniupnpd_lock_failure_restore_errno()`, which normalizes missing errors to EIO and restores errno after diagnostics. The six public wrappers use it; the policy regression simulates errno clobber; the exact-source checker verifies capture → log → restore.
-- Parent main SHA: `bdd54ad044e68b402b186d060975ebaa760bddcd`. Exact Actions for the resulting SHA must be checked.
-
-## Exact first action for the next GPT
-
-1. Query every push Action for the storage-hotplug checker correction commit SHA and require the `USB storage hotplug stability regression` to pass; inspect any failed job log before changing assertions.
-2. Reconcile the remaining exact `06a5e57052664fdc7fa452e5763b6d58ada46189` Actions, especially XY-C1 Build/TRX/artifact and Wireless DBDC cross-build. Do not count the parent or a checker-only descendant as firmware validation for a different production SHA.
-3. When the exact-head CI state is reconciled, take the next distinct, caller-backed P1 task from `REFACTOR_ROADMAP.md`. Do not repeat `try_start_stor_apps()` errno or the storage lock errno audit.
-4. Continue source/test → one atomic full Git tree/commit → exact-SHA Actions. Pending CI does not block independent work; no speculative edits or force push.
+- The current `main` contained an invalid duplicated return type, `int int restart_ftpd(void)`, introduced by the FTP restart errno commit `bdd54ad044e68b402b186d060975ebaa760bddcd`. This slice removes only the extra `int` token.
+- The surrounding FTP restart errno fix keeps the first failure across enable-state reads, storage preflight, stop/probe, restart launch, firewall reconciliation, diagnostics and storage-lock release; its behavior is unchanged by this syntax correction.
+- Latest parent `769a59910e598972c241c9e897d56a824ce76edb` Actions were mostly queued/in progress when checked. The relevant `XY-C1 Firmware Validation` run was queued, so there is no production cross-build evidence yet. `USB storage hotplug` run #52151462405 for ancestor `bdd54ad...` was IN_PROGRESS at last check.
+- The previous checker-only storage hotplug correction commit `33b3b00dfd4a7d638c8f48d20337dad78e0d54de` had its run cancelled when a newer main commit arrived; it must be validated again on this source-bearing descendant.
+- A separate MiniUPnP errno-preservation slice is on this parent; its exact `MiniUPnP daemon lifecycle` run #52151658661 was IN_PROGRESS. The handoff heading repair `314dd7d646c6ce90fed08bf7b821bdb8c38875fb` had passed AI handoff Action #52150765688.
 
 ## Verification boundary
 
-- The code in this commit is checked by the repository's host policy test and source-contract workflow; exact Actions state is recorded by the next session after querying the commit SHA.
-- The production source is distinct from the earlier firmware-validated SIGCHLD fix `5dac71981e4ac616052ff455f113ebf9aafb078a`.
-- No local build/test, MIPS/uClibc build, TRX, physical-router or L4 result is claimed for this slice.
+- The duplicate C type specifier is a confirmed syntax defect. This patch is a one-token source repair; no local host compile or target compiler was run from this connector-only session.
+- Require the exact SHA `XY-C1 Firmware Validation` Build, TRX verification and artifact upload before claiming L3. Physical router validation remains NOT VERIFIED.
+- The storage hotplug checker now asserts the lock errno capture → diagnostic → restore → return contract; its run on the checker commit was cancelled by later pushes, so verify it again at the new exact SHA.
+
+## Exact first action for the next GPT
+
+1. Query every push Action for the syntax-repair SHA. Require `XY-C1 Firmware Validation` to complete Build, TRX verification and artifact upload, and require `USB storage hotplug stability regression` and `AI handoff documentation contract` to pass. Inspect every failed job log before changing source or checker assertions.
+2. Poll the parent `769a59910e598972c241c9e897d56a824ce76edb` `MiniUPnP daemon lifecycle` run #52151658661 and the `USB storage hotplug` run #52151462405 only for useful failure context; they do not validate this commit.
+3. After exact-head failures are repaired, continue the next distinct caller-backed P1 issue from `REFACTOR_ROADMAP.md`, prioritizing RC/PID 1 startup propagation and service lifecycle first-error/rollback. Do not repeat the `try_start_stor_apps()` or storage lock errno audits.
+4. Continue source/test → one atomic full Git tree/commit → exact-SHA Actions. Pending CI does not block independent engineering; no force push, no PR, and no development branch.
 
 ## Prior completed verification
 
-- `5dac71981e4ac616052ff455f113ebf9aafb078a`: XY-C1 build, TRX verification, artifact upload and associated host regressions completed SUCCESS.
-- `632c1635920b4d0ad9e12b0e9eca8db4faf10ae4`: all listed push Actions completed SUCCESS; XY-C1 Build/TRX steps on that checker/docs-only ## Exact first action for the next GPT
+- Storage-daemon lock-failure errno preservation commit `4e57daaaed334794e46d0f018e68c7c81da87bfe`: exact `storage-service-stop-errno` Action #52150420704 PASS.
+- Handoff heading repair commit `314dd7d646c6ce90fed08bf7b821bdb8c38875fb`: exact AI handoff documentation Action #52150765688 PASS.
+- Earlier PID 1 SIGCHLD repair `5dac71981e4ac616052ff455f113ebf9aafb078a`: XY-C1 Build, TRX verification and artifact upload PASS.
+- Immutable backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
 
-1. Fetch live `main` and inspect push Actions for the MiniUPnP errno-fix SHA. Check `MiniUPnP daemon lifecycle` first, then all other runs on that exact SHA; inspect any failed job log before changing code.
-2. Reconcile outstanding validation runs for parent `bdd54ad044e68b402b186d060975ebaa760bddcd`; do not treat PENDING as PASS and continue independent work.
-3. After the MiniUPnP fix passes, continue caller-backed HTTPD/service lifecycle errno and rollback review; avoid re-auditing DNSMasq unless fresh evidence appears.
-4. Use source/test → one atomic commit → exact-SHA push Actions, with full tree creation and non-forced expected-SHA update only.
-
-## Mandatory handoff checkpoint
-
-Every session MUST inspect live repository state before ending and record the active task, production source baseline, exact-SHA Actions states and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. The checkpoint is mandatory; a document edit is conditional. If these facts and the exact first action remain accurate, leave the handoff untouched and do not create a no-op commit.
