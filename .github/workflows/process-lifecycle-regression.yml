@@ -3407,6 +3407,20 @@ jobs:
           ):
               assert command_marker in services_body
           assert services_body.count("rc_service_system_command_status(") >= 3
+          wl_start = services_body.index("wl_auth_start_status = start_8021x_wl();")
+          wl_errno = services_body.index("wl_auth_start_errno = errno;", wl_start)
+          wl_diagnostic = services_body.index(
+              "rc_service_start_failure_errno(wl_auth_start_status, wl_auth_start_errno)",
+              wl_errno,
+          )
+          rt_start = services_body.index("rt_auth_start_status = start_8021x_rt();")
+          rt_errno = services_body.index("rt_auth_start_errno = errno;", rt_start)
+          rt_diagnostic = services_body.index(
+              "rc_service_start_failure_errno(rt_auth_start_status, rt_auth_start_errno)",
+              rt_errno,
+          )
+          assert wl_start < wl_errno < wl_diagnostic
+          assert rt_start < rt_errno < rt_diagnostic
           assert 'system("/usr/bin/copyscripts.sh")' in init_body
           assert "copyscripts_status = rc_service_system_command_status(" in init_body
           assert 'system("/sbin/hddtune.sh")' in init

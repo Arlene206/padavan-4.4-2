@@ -4689,7 +4689,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			logmessage(LOGNAME,
 				   "5GHz boot startup aborted: 802.1X startup failed (status=%d, errno=%d)",
 				   wl_auth_start_status,
-				   rc_service_start_failure_errno(wl_auth_start_status, 0));
+				   rc_service_start_failure_errno(wl_auth_start_status, wl_auth_start_errno));
 			wl_auth_stop_status = stop_8021x_wl();
 			if (wl_auth_stop_status != 0)
 				logmessage(LOGNAME,
@@ -4732,7 +4732,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			logmessage(LOGNAME,
 				   "2.4GHz boot startup aborted: 802.1X startup failed (status=%d, errno=%d)",
 				   rt_auth_start_status,
-				   rc_service_start_failure_errno(rt_auth_start_status, 0));
+				   rc_service_start_failure_errno(rt_auth_start_status, rt_auth_start_errno));
 			rt_auth_stop_status = stop_8021x_rt();
 			if (rt_auth_stop_status != 0)
 				logmessage(LOGNAME,
