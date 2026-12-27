@@ -60,6 +60,31 @@ assert "firewall_startup_policy_remote_service_runtime_refresh_allowed(" in refr
 assert "vpn_server_runtime_start_allowed = allow_remote_listeners;" in refresh
 assert "services_stop_remote_listeners_on_revoke(allow_remote_listeners)" in refresh
 
+refresh_compact = compact(refresh)
+assert (
+    "errno=0;stop_status=services_stop_protected_listeners_on_revoke(allow_listeners);"
+    "stop_errno=errno;errno=0;"
+    "remote_stop_status=services_stop_remote_listeners_on_revoke(allow_remote_listeners);"
+    "remote_stop_errno=errno;"
+) in refresh_compact
+assert refresh_compact.index("stop_errno=errno;") < refresh_compact.index("remote_stop_status=")
+assert refresh_compact.index("remote_stop_errno=errno;") < refresh_compact.index(
+    "if(stop_status!=0)"
+)
+assert "rc_service_lifecycle_restore_errno(stop_errno);" in refresh
+assert "rc_service_lifecycle_restore_errno(remote_stop_errno);" in refresh
+assert refresh_compact.index("rc_service_lifecycle_restore_errno(stop_errno);") < refresh_compact.index(
+    "returnrc_first_service_start_status("
+)
+
+stop_policy = compact(
+    body(POLICY, "firewall_startup_policy_stop_protected_listeners_if_denied(")
+)
+assert "errno=0;status=stop_functions[i]();operation_errno=errno;" in stop_policy
+assert "first_status=status;first_errno=operation_errno;" in stop_policy
+assert "if(first_status<0&&first_errno==0)first_errno=EIO;" in stop_policy
+assert "if(first_status!=0)errno=first_errno;elseerrno=incoming_errno;" in stop_policy
+
 snapshot_remove = compact(
     body(
         (RC / "firewall_ex.c").read_text(),

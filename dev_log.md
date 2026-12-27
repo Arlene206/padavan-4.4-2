@@ -1,3 +1,11 @@
+## 2026-12-26 — Lock in runtime firewall revocation errno contract
+
+- Extended `check_firewall_remote_service_revocation.py` to assert that the runtime policy wrapper captures errno from the protected-listener group before invoking the remote-VPN group, captures the second group separately, and restores errno for whichever nonzero status is returned first after logging.
+- The checker also verifies each policy callback runs with errno cleared, the first failing callback errno is retained across later hooks, negative status with missing errno maps to EIO, and successful cleanup restores the caller's incoming errno.
+- Parent `08b39b6` Firewall Startup run `52030405929` and Process run `52030405745` were queued; this checker follow-up triggers fresh exact-head runs. Local C/Python tests NOT RUN.
+
+---
+
 ## 2026-12-26 — Preserve first errno during runtime firewall listener revocation
 
 - `firewall_startup_policy_stop_protected_listeners_if_denied()` attempted every stop hook but let later callbacks overwrite errno from the first failed hook. A first `-1/EACCES` could therefore return `-1` with unrelated `ENOENT` or success-hook errno.

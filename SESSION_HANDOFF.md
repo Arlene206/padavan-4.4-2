@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: parent main SHA `1117cbd0f4a2c9ad4c0cb2a8248fed10dbdd9b4e`; this source slice preserves the first errno across fail-closed runtime listener stop callbacks and across both revocation groups. Exact-head Process CI is wired to the new regression.
+- Active source/test baseline at this checkpoint: parent main SHA `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; checker coverage now locks in per-callback errno capture and first-error restoration across the two listener revocation groups.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,21 +51,19 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact parent SHA `1117cbd0f4a2c9ad4c0cb2a8248fed10dbdd9b4e` fixed the Process checker’s compact 802.1x failure diagnostic. Its Process workflow `52029739265` still needs an exact rerun after that checker fix; the previous failure was step 128, and steps 129–152 were skipped.
-2. A production error-propagation defect was found in `firewall_startup_policy_stop_protected_listeners_if_denied()`: it ran every revocation stop hook but returned the first status while later callbacks could overwrite `errno`. This particularly lost the real errno from stop hooks that return `-1` after lock failures. The runtime wrapper then called the protected-listener and remote-VPN revocation groups sequentially; the second group could overwrite errno from the first group even though the returned status favored the first.
-3. This commit resets errno before each stop callback, captures the first failing callback’s errno, restores it after all best-effort stops, and preserves the caller’s errno when all callbacks succeed. Runtime wrapper captures both groups independently, continues both cleanup groups, logs both outcomes, and finally restores errno belonging to the first nonzero returned status (negative errno-style failures normalize missing errno to EIO).
-4. Added C regression cases for: first hook returns -1/EACCES; later hook returns -1/ENOENT; final successful hook mutates errno; first errno must remain EACCES and all three callbacks must execute. A successful cleanup group must restore incoming errno despite a callback mutating errno. Existing positive-status, all-callback, allow-start and NULL-hook tests remain.
-5. Added workflow path coverage and an ASan/UBSan compile+run step for `firewall_startup_policy.c` in both push and pull_request path filters.
-6. Exact a02 parallel Actions PASS: 802.1x event-loop `52029739358`, AI `52029739268`, HTTPD `52029739441`, service ESRCH `52029739294`, LLTD `52029739288`, MiniUPnP options `52029739266`, select `52029739274`, UDP `52029739347`, SSDP M-SEARCH `52029739402`. Its Process run `52029739265` failed step 128 on a stale diagnostic token, fixed in `1117cbd`; exact-head rerun still required.
-7. Exact e20 DNSMasq lifecycle `52029455615` PASS (26/26) remains older source evidence. Current source XY-C1 L3 NOT VERIFIED; historical source-equivalent pass `2d27400` is not current. L4 hardware NOT VERIFIED. Local test execution NOT RUN.
+1. Exact parent SHA `08b39b616c5e6e662b119026acf3b8e3a1e0dc13` contains the first-errno preservation fix in the firewall policy helper, the two-group runtime wrapper, and new C regression cases. The push triggered Firewall Startup Stability run `52030405929` and Process lifecycle run `52030405745`; both were QUEUED when last polled.
+2. The Firewall workflow already compiles `firewall_startup_policy.c` with ASan/UBSan and runs `scripts/check_firewall_remote_service_revocation.py`. This follow-up extends that checker to assert the runtime wrapper captures each revocation group errno before the next group, restores the first failing group errno after logging, and that the policy helper resets/captures each callback and preserves the incoming errno on full success.
+3. The separate Process workflow path filters and compile/run step for `firewall_startup_policy.c` were also added in the parent commit; exact Process run must validate its new test step together with the remaining Process suite.
+4. The latest a02 Process run `52029739265` failed step 128 on a stale compacted 802.1x failure-log token; corrected in `1117cbd`. The `08b39b6` exact-head workflow was queued, but this checker follow-up may supersede it; validate the new tip instead.
+5. Local C/Python tests NOT RUN. The exact-head Firewall Startup and Process Actions are the authoritative tests. Current-source L3 XY-C1 NOT VERIFIED; L4 hardware NOT VERIFIED.
 
 ## Verification boundary
 
-- Exact a02 Process `52029739265` FAILED at step 128 on a stale diagnostic token; corrected in `1117cbd`, but that correction has not yet received exact-head Actions validation.
-- Exact a02 sibling Actions PASS: 802.1x event loop `52029739358`, AI `52029739268`, HTTPD `52029739441`, ESRCH `52029739294`, LLTD `52029739288`, MiniUPnP options/select/UDP/SSDP `52029739266`, `52029739274`, `52029739347`, `52029739402`.
-- Exact e20 DNSMasq lifecycle `52029455615` PASS (26/26); ancestor only.
-- Runtime listener errno change has new ASan/UBSan test wired to Process workflow; local C test NOT RUN.
-- Current exact-source L3 XY-C1 NOT VERIFIED; L4 NOT VERIFIED.
+- Exact `08b39b6` Firewall Startup Stability `52030405929` and Process Lifecycle Regression `52030405745` were QUEUED at last poll; this checker follow-up triggers fresh exact-head runs.
+- The C policy test covers first failing `-1/EACCES` surviving a later `-1/ENOENT` and a success callback which mutates errno; success restores incoming errno.
+- New Python source-contract assertions verify per-group capture/restore in `services_refresh_protected_listeners_runtime_policy()` and first-errno behavior in the header helper.
+- Previous a02 Process failed at stale 802.1x diagnostic check; fixed in `1117cbd`; exact new Process rerun pending.
+- Local tests NOT RUN. L3 XY-C1 current source NOT VERIFIED; L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -75,11 +73,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect push Actions for that exact SHA:
-- Require the compact 802.1x checker fix from `1117cbd` to pass step 128; inspect all subsequent Process steps, especially previously skipped 129–152.
-- Confirm the newly wired `firewall_startup_policy.c` ASan/UBSan regression passes and tests first-errno preservation after later stop hooks run, plus incoming errno restoration on success.
-- Confirm Process source-check steps see the runtime wrapper save/restore errno across protected and remote stop groups.
-- Fix any subsequent exact-head failure before moving to another caller-backed P1 issue; XY-C1 L3 and L4 remain unverified.
+Fetch live `main` and inspect Actions attached to that exact SHA:
+- Firewall Startup Stability: require the new Python source checker to pass and the ASan/UBSan `firewall_startup_policy.c` test to pass.
+- Process Lifecycle Regression: require the new policy regression step to pass and inspect step 128 onward for any remaining Process checker/runtime failures.
+- Check that both Actions are attached to current main SHA, not to superseded `08b39b6`.
+- After those pass, continue a new caller-backed P1 lifecycle defect. L3 XY-C1 and L4 hardware remain separate validation gates.
 
 ## Standing rules
 
