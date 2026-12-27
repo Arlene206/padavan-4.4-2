@@ -88,7 +88,38 @@ watchdog_notification_state_commit(int previous_state, int requested_state,
 static inline int
 watchdog_wifi_signal_number(int is_5ghz)
 {
+	if (is_5ghz != 0 && is_5ghz != 1)
+		return 0;
 	return is_5ghz ? SIGUSR2 : SIGUSR1;
+}
+
+/*
+ * Missing/stale readiness authority means the watchdog may have exited.
+ * Start it through the normal tri-state/readiness gate and require the
+ * original band notification to succeed against its newly published identity.
+ */
+static inline int
+watchdog_wifi_notification_error(int signal_status, int signal_errno,
+				 int start_status, int start_errno,
+				 int retry_status, int retry_errno)
+{
+	if (signal_status == 0)
+		return 0;
+	if (signal_errno != ENOENT && signal_errno != ESRCH) {
+		if (signal_errno > 0)
+			return signal_errno;
+		return signal_status > 0 ? signal_status : EIO;
+	}
+	if (start_status != 0) {
+		if (start_errno > 0)
+			return start_errno;
+		return start_status > 0 ? start_status : EIO;
+	}
+	if (retry_status == 0)
+		return 0;
+	if (retry_errno > 0)
+		return retry_errno;
+	return retry_status > 0 ? retry_status : EIO;
 }
 
 #endif /* WATCHDOG_SIGNAL_POLICY_H */

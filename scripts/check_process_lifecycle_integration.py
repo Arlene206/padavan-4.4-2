@@ -3277,6 +3277,8 @@ assert '"trunk/user/rc/src/auth.c"' in xy_workflow
 watchdog_source = (root / "trunk/user/rc/src/watchdog.c").read_text()
 watchdog_process_policy = (root / "trunk/user/rc/src/watchdog_process_executable_policy.h").read_text()
 watchdog_process_test = (root / "trunk/user/rc/src/tests/watchdog_process_executable_policy.c").read_text()
+watchdog_signal_policy = (root / "trunk/user/rc/src/watchdog_signal_policy.h").read_text()
+watchdog_signal_test = (root / "trunk/user/rc/src/tests/watchdog_signal_policy.c").read_text()
 watchdog_identity = watchdog_source.split(
     "static int\nwatchdog_process_identity_matches(", 1
 )[1].split("\n}\n", 1)[0]
@@ -3451,6 +3453,9 @@ watchdog_start = watchdog_source.split("int\nstart_watchdog(void)", 1)[1].split(
 watchdog_notify = watchdog_source.split("int\nnotify_watchdog_time(void)", 1)[1].split(
     "\n}\n", 1
 )[0]
+watchdog_wifi_notify = c_function_body(
+    watchdog_source, "notify_watchdog_wifi(int is_5ghz)"
+)
 for body, service in ((watchdog_httpd, "httpd"), (watchdog_dnsmasq, "dnsmasq")):
     assert 'process_inventory_scan("{}", &snapshot)'.format(service) in body
     assert "scan_error = snapshot.error;" in body
@@ -3560,6 +3565,37 @@ assert "pids(" not in watchdog_notify
 assert "process_pidfile_signal(WD_PID_FILE, \"watchdog\", SIGHUP)" in watchdog_notify
 assert "watchdog_time_notification_error(" in watchdog_notify
 assert "return operation_error;" in watchdog_notify
+assert "watchdog_wifi_signal_number(is_5ghz)" in watchdog_wifi_notify
+assert "watchdog_wifi_notification_error(" in watchdog_wifi_notify
+assert watchdog_wifi_notify.count("process_pidfile_signal(") == 2
+assert watchdog_wifi_notify.index("process_pidfile_signal(") < watchdog_wifi_notify.index(
+    "start_status = start_watchdog();"
+) < watchdog_wifi_notify.rindex("process_pidfile_signal(")
+assert "signal_errno == ENOENT || signal_errno == ESRCH" in watchdog_wifi_notify
+assert "errno = operation_error;" in watchdog_wifi_notify
+assert "return operation_error;" in watchdog_wifi_notify
+assert "watchdog_wifi_notification_error(" in watchdog_signal_policy
+assert "test_wifi_notification_restarts_missing_watchdog_and_retries_signal" in watchdog_signal_test
+manual_radio_change = c_function_body(
+    wifi_source, "manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)"
+)
+manual_guest_change = c_function_body(
+    wifi_source, "manual_change_guest_status(int is_5g, int guest_on)"
+)
+for body in (manual_radio_change, manual_guest_change):
+    notify_at = body.index("notify_status = notify_watchdog_wifi(is_5g);")
+    fail_gate_at = body.index("if (notify_status != 0)", notify_at)
+    mutation_at = body.index("nvram_set_int(nvram_key,", fail_gate_at)
+    assert notify_at < fail_gate_at < mutation_at
+    assert "errno = notify_status;" in body[fail_gate_at:mutation_at]
+    assert "return -notify_status;" in body[fail_gate_at:mutation_at]
+manual_toggle = c_function_body(
+    wifi_source, "manual_toggle_radio_operation(int is_5g, int requested_on,"
+)
+assert "(void)notify_watchdog_wifi(is_5g);" in manual_toggle
+assert '"trunk/user/rc/src/watchdog_signal_policy.h"' in process_workflow
+assert '"trunk/user/rc/src/tests/watchdog_signal_policy.c"' in process_workflow
+assert '"trunk/user/rc/src/watchdog_signal_policy.h"' in xy_workflow
 assert '"trunk/user/rc/src/watchdog.c"' in process_workflow
 assert '"trunk/user/rc/src/watchdog.c"' in xy_workflow
 assert '"trunk/user/rc/src/process_presence_start_policy.h"' in process_workflow

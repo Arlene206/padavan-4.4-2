@@ -5526,7 +5526,7 @@ manual_toggle_radio_operation(int is_5g, int requested_on,
 	if (was_on == requested_on || (!enabled && requested_on))
 		return 0;
 
-	notify_watchdog_wifi(is_5g);
+	(void)notify_watchdog_wifi(is_5g);
 	logmessage(LOGNAME, "Perform manual toggle %s radio: %s",
 		   is_5g ? "5GHz" : "2.4GHz", requested_on ? "ON" : "OFF");
 	if (is_5g)
@@ -5589,7 +5589,7 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 	char *nvram_value = NULL;
 	const char *prefix, *band_name;
 	int key_length, api_result, saved_errno;
-	int read_status, write_status, wait_status;
+	int read_status, write_status, wait_status, notify_status;
 	int target_radio_on, should_write, should_apply;
 	int persisted_radio_on = 0;
 	int write_failure_errno = 0;
@@ -5634,7 +5634,14 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 	radio_on = target_radio_on;
 
 	if (radio_on) {
-		notify_watchdog_wifi(is_5g);
+		notify_status = notify_watchdog_wifi(is_5g);
+		if (notify_status != 0) {
+			errno = notify_status;
+			logmessage(LOGNAME,
+				   "manual %s radio change aborted because watchdog notification failed (status=%d)",
+				   band_name, notify_status);
+			return -notify_status;
+		}
 		wait_status = wait_wifi_watchdog_update(
 			is_5g ? "5GHz radio" : "2.4GHz radio");
 		if (wait_status != 0)
@@ -5716,7 +5723,7 @@ manual_change_guest_status(int is_5g, int guest_on)
 {
 	const char *nvram_key, *band_name;
 	int current_enabled = 0, should_write = 0, should_apply = 0;
-	int read_status, write_status, wait_status;
+	int read_status, write_status, wait_status, notify_status;
 	int target_guest_on, persisted_guest_on = 0;
 	int write_failure_errno = 0;
 	int operation_status;
@@ -5747,7 +5754,14 @@ manual_change_guest_status(int is_5g, int guest_on)
 	guest_on = target_guest_on;
 
 	if (guest_on) {
-		notify_watchdog_wifi(is_5g);
+		notify_status = notify_watchdog_wifi(is_5g);
+		if (notify_status != 0) {
+			errno = notify_status;
+			logmessage(LOGNAME,
+				   "manual %s guest AP change aborted because watchdog notification failed (status=%d)",
+				   band_name, notify_status);
+			return -notify_status;
+		}
 		wait_status = wait_wifi_watchdog_update(
 			is_5g ? "5GHz guest AP" : "2.4GHz guest AP");
 		if (wait_status != 0)

@@ -1890,18 +1890,61 @@ notify_watchdog_time(void)
 	return operation_error;
 }
 
-void
+int
 notify_watchdog_wifi(int is_5ghz)
 {
-	int signal_number = watchdog_wifi_signal_number(is_5ghz);
-	int saved_errno;
+	int signal_number, signal_status, signal_errno;
+	int start_status = 0, start_errno = 0;
+	int retry_status = 0, retry_errno = 0;
+	int operation_error;
 
-	if (process_pidfile_signal(WD_PID_FILE, "watchdog", signal_number) < 0) {
-		saved_errno = errno;
-		if (saved_errno != ENOENT && saved_errno != ESRCH)
-			logmessage("watchdog", "cannot signal %s Wi-Fi update (errno=%d)",
-				   is_5ghz ? "5 GHz" : "2.4 GHz", saved_errno);
+	if (is_5ghz != 0 && is_5ghz != 1) {
+		errno = EINVAL;
+		return EINVAL;
 	}
+	signal_number = watchdog_wifi_signal_number(is_5ghz);
+	if (signal_number == 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	/* First try the current PID-file identity; never signal by PID alone. */
+	errno = 0;
+	signal_status = process_pidfile_signal(WD_PID_FILE, "watchdog",
+						signal_number);
+	signal_errno = errno;
+	if (signal_status != 0 &&
+	    (signal_errno == ENOENT || signal_errno == ESRCH)) {
+		/*
+		 * A stale PID-file record is not a notification target. Re-establish
+		 * the daemon through its normal inventory/readiness gate, then retry
+		 * the same band event against the new published PID/start-time pair.
+		 */
+		errno = 0;
+		start_status = start_watchdog();
+		start_errno = errno;
+		if (start_status == 0) {
+			errno = 0;
+			retry_status = process_pidfile_signal(
+				WD_PID_FILE, "watchdog", signal_number);
+			retry_errno = errno;
+		}
+	}
+
+	operation_error = watchdog_wifi_notification_error(
+		signal_status, signal_errno, start_status, start_errno,
+		retry_status, retry_errno);
+	if (operation_error != 0) {
+		logmessage("watchdog",
+			   "cannot ensure %s Wi-Fi update notification (signal=%d errno=%d start=%d start_errno=%d retry=%d retry_errno=%d status=%d)",
+			   is_5ghz ? "5 GHz" : "2.4 GHz", signal_status,
+			   signal_errno, start_status, start_errno,
+			   retry_status, retry_errno, operation_error);
+		errno = operation_error;
+		return operation_error;
+	}
+	errno = 0;
+	return 0;
 }
 
 int

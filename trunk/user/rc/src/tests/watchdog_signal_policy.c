@@ -146,6 +146,25 @@ test_wifi_band_signals_are_independent(void)
 	CHECK(events == (WD_PENDING_WIFI2_STATE | WD_PENDING_WIFI5_STATE));
 	CHECK(watchdog_wifi_signal_number(0) == SIGUSR1);
 	CHECK(watchdog_wifi_signal_number(1) == SIGUSR2);
+	CHECK(watchdog_wifi_signal_number(-1) == 0);
+	CHECK(watchdog_wifi_signal_number(2) == 0);
+	return 0;
+}
+
+static int
+test_wifi_notification_restarts_missing_watchdog_and_retries_signal(void)
+{
+	CHECK(watchdog_wifi_notification_error(0, EIO, -1, EIO, -1, EIO) == 0);
+	CHECK(watchdog_wifi_notification_error(-1, ENOENT, 0, 0, 0, 0) == 0);
+	CHECK(watchdog_wifi_notification_error(-1, ESRCH, 0, 0, 0, EIO) == 0);
+	CHECK(watchdog_wifi_notification_error(-1, ENOENT, 0, 0, -1, EPERM) == EPERM);
+	CHECK(watchdog_wifi_notification_error(-1, ESRCH, -1, EBUSY, 0, 0) == EBUSY);
+	CHECK(watchdog_wifi_notification_error(-1, ENOENT, 7, 0, 0, 0) == 7);
+	CHECK(watchdog_wifi_notification_error(-1, EPERM, 0, 0, 0, 0) == EPERM);
+	CHECK(watchdog_wifi_notification_error(-1, 0, 0, 0, 0, 0) == EIO);
+	CHECK(watchdog_wifi_notification_error(-1, ENOENT, -1, 0, 0, 0) == EIO);
+	CHECK(watchdog_wifi_notification_error(-1, ENOENT, 0, 0, -1, 0) == EIO);
+	CHECK(watchdog_wifi_notification_error(5, 0, 0, 0, 0, 0) == 5);
 	return 0;
 }
 
@@ -160,6 +179,7 @@ main(void)
 	CHECK(test_unmanaged_signals_and_null_state_are_ignored() == 0);
 	CHECK(test_scheduled_state_commits_only_after_pid1_accepts_notification() == 0);
 	CHECK(test_wifi_band_signals_are_independent() == 0);
+	CHECK(test_wifi_notification_restarts_missing_watchdog_and_retries_signal() == 0);
 	puts("watchdog signal and schedule notification policy: PASS");
 	return 0;
 }
