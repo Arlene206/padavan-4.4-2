@@ -4209,6 +4209,10 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 	mode_status = rc_upnp_firewall_restart_router_mode_status(
 		mode_status, is_ap_mode, &router_mode);
 	if (mode_status != 0 || !router_mode) {
+		if (mode_status != 0)
+			logmessage(LOGNAME,
+				   "cannot verify AP/router mode during UPnP firewall restart (status=%d errno=%d); attempting containment",
+				   mode_status, mode_errno);
 		firewall_status = mode_status;
 		if (firewall_rules_status_out)
 			*firewall_rules_status_out = firewall_status;

@@ -211,6 +211,7 @@ assert "miniupnpd_lifecycle_lock_acquire()" in guarded_firewall_restart
 assert "mode_status = get_ap_mode_status(&is_ap_mode);" in guarded_firewall_restart
 assert "rc_upnp_firewall_restart_router_mode_status( mode_status, is_ap_mode, &router_mode)" in guarded_firewall_restart
 assert "if (mode_status != 0 || !router_mode)" in guarded_firewall_restart
+assert '"cannot verify AP/router mode during UPnP firewall restart' in guarded_firewall_restart
 assert "miniupnpd_process_presence(&scan_error)" in guarded_firewall_restart
 assert "miniupnpd_firewall_restart_preflight_status(" in guarded_firewall_restart
 assert "restart_firewall_rules(&router_mode)" in guarded_firewall_restart
