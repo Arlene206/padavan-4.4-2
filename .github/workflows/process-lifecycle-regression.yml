@@ -3329,6 +3329,18 @@ jobs:
           services_body = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
           assert "rc_service_system_command_status" in service_status
           assert "test_system_command_wait_status_is_normalized_to_errno" in regression
+          assert "test_service_stop_system_wait_status_is_normalized" in regression
+          assert "test_service_stop_system_wait_status_is_normalized();" in regression
+          iappd_stop = body(services, "stop_ralink_iappd_script(void)")
+          iappd_stop_compact = "".join(iappd_stop.split())
+          assert 'wait_status=system("/usr/bin/iappd.sh stop");' in iappd_stop_compact
+          assert "wait_errno=errno;" in iappd_stop_compact
+          assert "status=rc_service_system_command_status(wait_status,wait_errno);" in iappd_stop_compact
+          assert "errno=status;" in iappd_stop_compact
+          assert "return status;" in iappd_stop_compact
+          stop_services_body = body(services, "stop_services(int stopall)")
+          assert "stop_ralink_iappd_script()" in stop_services_body
+          assert 'system("/usr/bin/iappd.sh stop")' not in stop_services_body
           for command_marker in (
               'system("/usr/bin/iappd.sh restart")',
               'system("modprobe xt_TPROXY")',

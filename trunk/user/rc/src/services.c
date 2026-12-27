@@ -5253,6 +5253,20 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 	return start_status;
 }
 
+static int
+stop_ralink_iappd_script(void)
+{
+	int wait_status, wait_errno, status;
+
+	errno = 0;
+	wait_status = system("/usr/bin/iappd.sh stop");
+	wait_errno = errno;
+	status = rc_service_system_command_status(wait_status, wait_errno);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
 int
 stop_services(int stopall)
 {
@@ -5283,7 +5297,7 @@ stop_services(int stopall)
 	RECORD_SERVICE_STOP(&stop_status, &stop_errno, "mentohust", stop_mentohust());
 #endif
 	RECORD_SERVICE_STOP(&stop_status, &stop_errno, "Ralink IAPP",
-				    system("/usr/bin/iappd.sh stop"));
+				    stop_ralink_iappd_script());
 #if defined(APP_VLMCSD)
 	RECORD_SERVICE_STOP(&stop_status, &stop_errno, "vlmcsd", stop_vlmcsd());
 #endif

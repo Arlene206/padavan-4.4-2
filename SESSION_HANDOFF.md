@@ -1,24 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 RC 源码修复前 live `main` 父 SHA：`b680e67081649c7f6aea06efcb21fda75d9d6ed5`。本提交包含 `rc.c`、固件更新回滚策略回归、Process lifecycle workflow 源契约，以及接力记录；使用单 tree/单 commit/expected-SHA non-force 更新。
-- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；项目启动恢复和分支确认此前已完成一次，不要重复启动审计。
-- 父 SHA `b680e67081649c7f6aea06efcb21fda75d9d6ed5` 统一修复 PID 1 的 dev_init 与 MTD unlock shell wait status 错误传播。
+- 本次 services.c 修复前 live `main` 父 SHA：`74753ba501abb36d6a599629d3fb1ea08a5831d4`；提交将以一个完整 tree 和单一 commit 更新 main，使用 `expected_sha` 且 `force=false`。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读。启动协议恢复及备份分支确认此前已完成一次，不要重复全量启动审计。
+- 最近相关提交：`74753ba501abb36d6a599629d3fb1ea08a5831d4` 规范化固件更新回滚中的 iAPP/DDNSTO 启动 shell wait status；`b680e67081649c7f6aea06efcb21fda75d9d6ed5` 规范化 PID 1 dev_init/MTD unlock。
 
-## 本轮已完成与新修复
-- Wireless radio workflow 的 NameError 修复提交：`aec96ced3bf059521dac240703d5eb65e9dafba0`。该 SHA 的 Wireless run #52076594684、XY-C1 #52076594652、AI handoff #52076594710 上次检查均为 QUEUED；状态需按原 SHA 查询，不能推断为 PASS。
-- 新发现 `firmware_update_start_ddnsto()` 与 `firmware_update_start_iappd()` 对 `system(3)` 的处理将 `WEXITSTATUS(wait_status)` 原值作为启动错误返回（例如 shell exit 1 被误当作 errno EPERM），尽管同时把 `errno` 设置为 EIO。child wait status 不是 errno，与现有 `rc_service_system_command_status()` 契约不一致。
-- 本提交两处统一使用 `rc_service_system_command_status(wait_status, wait_errno)`：正常非零 exit / signal 规范化为 EIO，`system() == -1` 保留真实 errno。新增回归覆盖 exit(1)、exit(127)、signal 和 ENOENT；Process workflow 源码契约确保两个生产 wrapper 使用 normalizer 且不再直接返回 WEXITSTATUS。
-- 本修复父 SHA：`b680e67081649c7f6aea06efcb21fda75d9d6ed5`；新 SHA 的 Process lifecycle regression、AI handoff 和 XY-C1 Actions 尚待 exact-head 验证。当前无本地 checkout，未声称本地编译或执行测试。
+## 本轮发现与修复
+- `stop_services()` 的唯一直接 `system()` stop hook 是 `system("/usr/bin/iappd.sh stop")`。它经 `RECORD_SERVICE_STOP` 清除 errno 后直接把 system(3) 原始 wait status 当成服务 stop status 返回；例如 exit(1) 产生 256，而服务生命周期错误码应为 EIO。上层虽已通过 `rc_service_stop_failure_errno()` 得到 EIO errno，但 `stop_services()` 返回值仍泄漏 wait status。
+- 新增 `stop_ralink_iappd_script()`：捕获 errno、调用 `rc_service_system_command_status()`，失败时同步恢复规范化 errno；stop 聚合宏仍捕获单个 hook 的 status/errno，并保留 first failure。
+- `service_start_status.c` 新增回归覆盖 exit(1)、exit(127)、signal 和 `system() == -1/ENOENT` 在 stop 错误聚合中的规范化；Process workflow 增加 wrapper 源契约，确保原始 wait status 不再直接进入 `RECORD_SERVICE_STOP`。
+- 父 SHA：`74753ba501abb36d6a599629d3fb1ea08a5831d4`。上一提交 `74753ba501abb36d6a599629d3fb1ea08a5831d4` 的 Process inventory/lifecycle 和 XY-C1 Actions 曾为 QUEUED；必须独立按 exact SHA 查询，不能用新提交或别的 SHA 结果替代。
 
 ## 下一步第一项
-1. 检查本次提交 exact SHA 的 Process inventory/lifecycle regression 与 XY-C1 Firmware Validation；失败先读取日志并修复。
-2. 同时继续跟进 Wireless radio run #52076594684（其 exact head 是前一提交 `aec96ced3bf059521dac240703d5eb65e9dafba0`），确认前一 workflow checker 修复是否通过；该 run 不代表本次新 SHA。
-3. 然后继续 roadmap 的 P1 RC/PID 1 启动结果传播与服务生命周期检查，沿 caller→callee→状态发布→回滚/清理追踪，只处理新证据支持的缺陷。
+1. 获取本次提交 live main SHA，查询该 exact SHA 的 Process inventory/lifecycle regression、Process lifecycle inventory 和 XY-C1 Firmware Validation；失败先读取具体 job 日志。
+2. 跟进前一提交 `74753ba501abb36d6a599629d3fb1ea08a5831d4` 的 Actions 结果，再继续审查 `rc.c`/ `services.c` 尚未规范化的 `system()` 调用；区分 status probe 的 0/1 语义，不对状态查询盲目套用 EIO normalizer。
+3. 继续 roadmap P1 RC/PID 1 服务生命周期，追踪 caller→callee→状态发布→回滚/清理，发现明确缺陷即实施。
 
 ## 验证边界
-- 本次无本地 checkout；GNU89/ASan/UBSan policy test、source checker 和目标固件构建均等待 exact-head Actions。
-- 只有同一精确产品 SHA 的 XY-C1 Build、TRX verification、artifact upload 全部 PASS 才能标记 L3 VERIFIED；实体路由器 L4 NOT VERIFIED。
+- 当前环境无本地 checkout；未声称本地 GNU89/ASan/UBSan 或交叉编译已执行。本提交待 GitHub Actions exact-head 验证。
+- L3 仅在同一产品 SHA 的 Build XY-C1、TRX verification、artifact upload 全部 PASS 后成立；实体路由器 L4 NOT VERIFIED。
 
 ---
 

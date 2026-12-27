@@ -64,6 +64,35 @@ test_system_command_wait_status_is_normalized_to_errno(void)
 		       EACCES, rc_service_system_command_status(256, 0)) == EACCES);
 }
 
+
+static void
+test_service_stop_system_wait_status_is_normalized(void)
+{
+	const int child_wait_statuses[] = { 256, 32512, 9 };
+	int status, status_errno;
+	int i;
+
+	for (i = 0; i < (int)(sizeof(child_wait_statuses) /
+				 sizeof(child_wait_statuses[0])); i++) {
+		errno = 0;
+		status = rc_service_system_command_status(child_wait_statuses[i], errno);
+		if (status != 0)
+			errno = status;
+		assert(status == EIO);
+		status_errno = rc_service_stop_failure_errno(status, errno);
+		assert(status_errno == EIO);
+	}
+
+	/* system() == -1 retains its operation-specific errno through stop aggregation. */
+	errno = ENOENT;
+	status = rc_service_system_command_status(-1, errno);
+	if (status != 0)
+		errno = status;
+	assert(status == ENOENT);
+	status_errno = rc_service_stop_failure_errno(status, errno);
+	assert(status_errno == ENOENT);
+}
+
 static void
 test_boot_start_errno_aggregation_preserves_errno_and_first_failure(void)
 {
@@ -883,6 +912,7 @@ main(void)
 	test_service_start_failure_errno_is_captured_before_diagnostics();
 	test_service_lifecycle_restore_errno_survives_diagnostics();
 	test_system_command_wait_status_is_normalized_to_errno();
+	test_service_stop_system_wait_status_is_normalized();
 	test_boot_start_errno_aggregation_preserves_errno_and_first_failure();
 	test_service_enable_mode_preserves_previous_state_on_read_error();
 	test_optional_daemon_start_preflight_is_idempotent_and_fail_closed();

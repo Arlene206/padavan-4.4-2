@@ -1,3 +1,12 @@
+## 2026-12-27 — 规范化 stop_services() 中 iAPP shell wait status
+
+- `stop_services()` 原先把唯一直接 system(3) stop hook `/usr/bin/iappd.sh stop` 的 raw wait status 直接作为服务停止结果返回；exit(1) 会产生 256，而不是 errno-style EIO，尽管外层 stop failure errno 聚合能兜底。
+- 新增 `stop_ralink_iappd_script()`，统一通过 `rc_service_system_command_status(wait_status, wait_errno)` 将非零 child exit/signal 映射为 EIO，并在失败时把规范化结果写回 errno；`system() == -1` 保留真实 errno。stop_services 的 first-failure 逻辑未改变。
+- service_start_status 回归覆盖 exit(1)、exit(127)、signal、ENOENT 在 stop 聚合中的错误码与 errno 传播；Process lifecycle workflow 增加静态源码契约。
+- Parent SHA：`74753ba501abb36d6a599629d3fb1ea08a5831d4`。无本地 checkout，未声称本地执行测试或编译；等待本次 exact-head Actions。L3/L4 未验证。
+
+---
+
 ## 2026-12-27 — 规范化固件更新回滚中 iAPP / DDNSTO shell wait status
 
 - `firmware_update_start_ddnsto()` 与 `firmware_update_start_iappd()` 旧实现把 `WEXITSTATUS(system_wait_status)` 直接作为正数启动失败返回，虽然 `errno` 被设置为 EIO；例如 shell exit 1 会伪装为 errno EPERM，破坏启动错误的 errno 语义。
