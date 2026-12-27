@@ -79,6 +79,29 @@ static void test_rejects_corrupt_queue_count(void)
 	assert(queue.count == INIT_REAP_QUEUE_CAPACITY + 1);
 }
 
+static void test_rejects_invalid_queued_pids_without_draining(void)
+{
+	struct init_reap_queue queue = {0};
+	pid_t pids[INIT_REAP_QUEUE_CAPACITY] = { 17, 23 };
+
+	queue.count = 2;
+	queue.pids[0] = 101;
+	queue.pids[1] = 0;
+	assert(init_reap_queue_drain(&queue, pids,
+				     INIT_REAP_QUEUE_CAPACITY) == -1);
+	assert(queue.count == 2);
+	assert(queue.pids[0] == 101 && queue.pids[1] == 0);
+	assert(pids[0] == 17 && pids[1] == 23);
+
+	queue.pids[1] = -1;
+	assert(init_reap_queue_drain(&queue, pids,
+				     INIT_REAP_QUEUE_CAPACITY) == -1);
+	assert(queue.count == 2);
+	assert(queue.pids[0] == 101 && queue.pids[1] == -1);
+	assert(pids[0] == 17 && pids[1] == 23);
+}
+
+
 struct fake_waitpid_step {
 	pid_t expected_pid;
 	pid_t result;
@@ -287,6 +310,7 @@ int main(void)
 	test_fifo_drain_and_reuse();
 	test_full_queue_and_short_destination();
 	test_rejects_corrupt_queue_count();
+	test_rejects_invalid_queued_pids_without_draining();
 	test_drain_reaped_pid_before_reuse_by_next_action();
 	return 0;
 }

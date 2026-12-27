@@ -99,6 +99,15 @@ assert "#define INIT_REAP_QUEUE_CAPACITY 64" in QUEUE
 assert "volatile sig_atomic_t count" in QUEUE
 assert "volatile sig_atomic_t pids[INIT_REAP_QUEUE_CAPACITY]" in QUEUE
 assert "queue->count = 0;" in QUEUE
+drain_policy = section(
+    QUEUE,
+    "init_reap_queue_drain(struct init_reap_queue *queue",
+    "\\n#endif",
+)
+assert "stored_pid = queue->pids[i];" in drain_policy
+assert "pid = (pid_t)stored_pid;" in drain_policy
+assert "pid <= 0 || (sig_atomic_t)pid != stored_pid" in drain_policy
+assert drain_policy.index("pid <= 0") < drain_policy.index("pids[i] =") < drain_policy.index("queue->count = 0;")
 
 for test_name in (
     "test_empty_queue",
@@ -106,6 +115,7 @@ for test_name in (
     "test_fifo_drain_and_reuse",
     "test_full_queue_and_short_destination",
     "test_rejects_corrupt_queue_count",
+    "test_rejects_invalid_queued_pids_without_draining",
 ):
     assert f"static void {test_name}(void)" in TEST, test_name
     assert f"{test_name}();" in TEST, test_name

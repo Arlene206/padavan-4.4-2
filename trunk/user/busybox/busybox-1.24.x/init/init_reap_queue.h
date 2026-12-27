@@ -92,7 +92,8 @@ static inline sig_atomic_t
 init_reap_queue_drain(struct init_reap_queue *queue, pid_t *pids,
 		      size_t capacity)
 {
-	sig_atomic_t count, i;
+	sig_atomic_t count, i, stored_pid;
+	pid_t pid;
 
 	if (!queue)
 		return -1;
@@ -102,6 +103,17 @@ init_reap_queue_drain(struct init_reap_queue *queue, pid_t *pids,
 	if (capacity < (size_t)count || (!pids && count != 0))
 		return -1;
 
+	/*
+	 * Validate the complete batch before copying or clearing it. A corrupt
+	 * PID must not be silently discarded: run() could fork and reuse that PID
+	 * while the old init_action still carries its stale generation.
+	 */
+	for (i = 0; i < count; i++) {
+		stored_pid = queue->pids[i];
+		pid = (pid_t)stored_pid;
+		if (pid <= 0 || (sig_atomic_t)pid != stored_pid)
+			return -1;
+	}
 	for (i = 0; i < count; i++)
 		pids[i] = (pid_t)queue->pids[i];
 	queue->count = 0;

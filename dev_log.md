@@ -1,3 +1,11 @@
+## 2026-12-27 — BusyBox PID 1 拒绝损坏的 deferred-reap PID 批次
+
+- 发现 `init_reap_queue_drain()` 只验证 count/capacity，却没有验证每个 queued PID。若队列内容损坏为 0/负数或无法往返转换的 pid_t，旧实现会把错误元素复制出去并清空队列；`mark_terminated()` 会忽略非正 PID，导致旧 action 的 PID generation 未被清除，后续 fork 可能复用 PID 时破坏 PID1 reap 边界。
+- 修复先完整验证整个批次的 PID 为正数且 `sig_atomic_t -> pid_t -> sig_atomic_t` 可往返，再进行复制和清空。非法批次返回 -1、不修改输出缓冲区、不清队列；现有 `flush_pending_reaped_children()` 因此走 halt fail-closed 分支。
+- 新增 GNU89-compatible 回归覆盖 0 和负 PID，并断言队列与输出均保持原样；源检查器验证校验发生在复制/清队列之前。父 SHA：`4cf09738fd057ee1f5596365de62ce3432671ab1`。精确 SHA Actions 待验证；无本地 checkout，未声称本地执行编译或测试。
+ 
+---
+
 ## 2026-12-27 — 修复 DHCPv6 IA 多前缀清理检查器的换行误报
 
 - 精确 SHA `95c9d90bfe76fef13226473a4b9527b2a8da9fe5` 的 DHCPv6 IA workflow #52073668038 中，GNU89/ASan 策略回归和 DHCPv6 运行时/状态测试均通过；最终 `check_dhcp6c_ia_publication.py` 在 line 472 因源码参数跨行而断言失败。
