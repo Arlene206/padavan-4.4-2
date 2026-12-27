@@ -1,3 +1,14 @@
+## 2026-12-28 04:43 CST (UTC+8) — Normalize mixed switch backend errno conventions
+
+- Base main: `549050e971202a57b9bc327584ed430d42c82bfd`; result: THIS COMMIT.
+- Exact `549050e971202a57b9bc327584ed430d42c82bfd` bridge wait run #52166221182 passed the GNU89/ASan/UBSan bridge policy executable, EINTR wait executable, LAN restart stop-stage and AP-DHCP recovery, then failed only at `check_bridge_init_waits.py:425`: its dedicated CPU VLAN2 assertion still expected a direct assignment after the caller had been wrapped. Fixed the assertion.
+- ABI audit found RTL8367 validation methods return Linux-style negative errno such as `-EINVAL`, while ioctl status paths use positive errno; MTK link validation also returns `-EINVAL`. The bridge normalizer previously handled `-1/errno` but collapsed explicit negative errno values to EIO.
+- `rc_bridge_init_operation_status()` now distinguishes legacy `-1` with captured errno from explicit `-errno` values. Base/storm/link PHY operations, AP switch bridge mode, runtime iNIC isolation and VLAN restart callers now capture errno immediately. VLAN topology apply and WAN power reconcile/restore/re-quiesce helpers normalize every callback result at the boundary.
+- Added GNU89 policy regression coverage for `-1/errno`, `-EINVAL`, stale-errno precedence and callback fail-fast ordering. Extended `check_bridge_init_waits.py` to verify RTL8367/MTK negative-errno producer contracts and all wrapped switch caller boundaries.
+- No local compiler or hardware run is claimed. The exact-head bridge, Process, XY-C1 and DBDC Actions for this commit must validate the slice.
+
+---
+
 ## 2026-12-28 04:27 CST (UTC+8) — Normalize VLAN and wireless config errno at bridge callers
 
 - Base main: `744ed7dbba06017b4b711cd07f21984165c16286`; result: THIS COMMIT.

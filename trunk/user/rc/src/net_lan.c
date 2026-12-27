@@ -829,7 +829,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	if (!is_ap_mode)
 	{
 		/* set switch bridge mode and vlan isolation */
-		operation_status = switch_config_vlan(1);
+		RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(1));
 		switch_config_status = rc_first_service_start_status(
 			switch_config_status, operation_status);
 		rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);
@@ -837,7 +837,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	else
 	{
 		/* set switch bridge mode to LLLLL */
-		operation_status = phy_bridge_mode(SWAPI_WAN_BRIDGE_DISABLE_WAN, SWAPI_WAN_BWAN_ISOLATION_NONE);
+		RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_bridge_mode(SWAPI_WAN_BRIDGE_DISABLE_WAN, SWAPI_WAN_BWAN_ISOLATION_NONE));
 		switch_config_status = rc_first_service_start_status(
 			switch_config_status, operation_status);
 		rc_bridge_init_record(&bridge_status, "AP switch bridge mode", operation_status);
@@ -1549,12 +1549,12 @@ switch_config_link(void)
         return read_status;
 
     /* No switch port is touched until every WAN/LAN selector is readable. */
-    operation_status = phy_set_link_port(SWAPI_PORT_WAN, link_modes[0], flow_modes[0]);
+    RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_set_link_port(SWAPI_PORT_WAN, link_modes[0], flow_modes[0]));
     rc_bridge_init_record(&link_status, "WAN link control", operation_status);
 
     for (i = 0; i < BOARD_NUM_ETH_EPHY-1; i++) {
-        operation_status = phy_set_link_port(SWAPI_PORT_LAN1+i,
-                                              link_modes[i+1], flow_modes[i+1]);
+        RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_set_link_port(SWAPI_PORT_LAN1+i,
+						       link_modes[i+1], flow_modes[i+1]));
         rc_bridge_init_record(&link_status, "LAN link control", operation_status);
     }
 
@@ -1583,11 +1583,11 @@ switch_config_base(void)
 	/* LED indication is best-effort; it does not affect forwarding setup. */
 	(void)update_ether_leds();
 
-	operation_status = phy_jumbo_frames(ether_jumbo);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_jumbo_frames(ether_jumbo));
 	rc_bridge_init_record(&base_status, "jumbo frame setting", operation_status);
-	operation_status = phy_green_ethernet(ether_green);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_green_ethernet(ether_green));
 	rc_bridge_init_record(&base_status, "green Ethernet setting", operation_status);
-	operation_status = phy_eee_lpi(ether_eee);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_eee_lpi(ether_eee));
 	rc_bridge_init_record(&base_status, "EEE LPI setting", operation_status);
 
 	if (base_status.first_status != 0)
@@ -1616,13 +1616,13 @@ switch_config_storm(void)
 	if (read_status != 0)
 		return read_status;
 
-	operation_status = phy_storm_unicast_unknown(controlrate_unknown_unicast);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_storm_unicast_unknown(controlrate_unknown_unicast));
 	rc_bridge_init_record(&storm_status, "unknown-unicast storm control", operation_status);
-	operation_status = phy_storm_multicast_unknown(controlrate_unknown_multicast);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_storm_multicast_unknown(controlrate_unknown_multicast));
 	rc_bridge_init_record(&storm_status, "unknown-multicast storm control", operation_status);
-	operation_status = phy_storm_multicast(controlrate_multicast);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_storm_multicast(controlrate_multicast));
 	rc_bridge_init_record(&storm_status, "multicast storm control", operation_status);
-	operation_status = phy_storm_broadcast(controlrate_broadcast);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_storm_broadcast(controlrate_broadcast));
 	rc_bridge_init_record(&storm_status, "broadcast storm control", operation_status);
 
 	if (storm_status.first_status != 0)
@@ -1737,7 +1737,7 @@ switch_config_vlan(int first_call)
 			return operation_status;
 		}
 		if (inic_isolation_reset_required) {
-			operation_status = phy_isolate_inic(0);
+			RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_isolate_inic(0));
 			status = rc_bridge_init_inic_isolation_reset_status(
 				inic_isolation_reset_required, operation_status);
 			if (status != 0) {
@@ -1791,7 +1791,7 @@ restart_switch_config_vlan(void)
 			   "switch VLAN restart continues after detect_link reset notification failed (status=%d)",
 			   operation_status);
 	start_status = rc_first_service_start_status(start_status, operation_status);
-	operation_status = switch_config_vlan(0);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(0));
 	start_status = rc_first_service_start_status(start_status, operation_status);
 
 #if !defined (USE_GMAC2_TO_GPHY) && !defined (USE_GMAC2_TO_GSW)

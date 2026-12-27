@@ -585,6 +585,16 @@ fake_wan_phy_power(int power_on)
 }
 
 static int
+fake_wan_phy_power_errno(int power_on)
+{
+	int status = record_switch_action(1, power_on);
+
+	if (status == -1)
+		errno = EACCES;
+	return status;
+}
+
+static int
 fake_all_phy_power(int power_on)
 {
 	return record_switch_action(4, power_on);
@@ -615,6 +625,10 @@ static const rc_bridge_vlan_apply_ops_t fake_vlan_apply_ops = {
 	fake_wan_phy_power, fake_vlan_rule_set, fake_bridge_mode_set
 };
 
+static const rc_bridge_vlan_apply_ops_t fake_vlan_errno_apply_ops = {
+	fake_wan_phy_power_errno, fake_vlan_rule_set, fake_bridge_mode_set
+};
+
 static void
 test_vlan_topology_quiesces_wan_before_ordered_rules_and_bridge_mode(void)
 {
@@ -635,6 +649,50 @@ test_vlan_topology_quiesces_wan_before_ordered_rules_and_bridge_mode(void)
 	assert(switch_rule_vids[1] == 20 && switch_rule_priorities[1] == 2 &&
 	       switch_rule_tags[1] == 0);
 	assert(switch_mode_isolation == 2);
+}
+
+static void
+test_switch_callback_return_abis_are_normalized(void)
+{
+	const rc_bridge_vlan_rule_t rules[1] = { { 10, 0, 1 } };
+	int quiesce_status;
+
+	/* Legacy -1 results preserve errno captured at the callback boundary. */
+	reset_switch_actions();
+	switch_action_results[0] = -1;
+	assert(rc_bridge_vlan_topology_apply(
+		&fake_vlan_errno_apply_ops, rules, 1, 3, 1) == EACCES);
+	assert(switch_action_count == 1);
+
+	/* Linux-style negative errno is normalized with priority over errno. */
+	reset_switch_actions();
+	switch_action_results[1] = -EINVAL;
+	errno = EACCES;
+	assert(rc_bridge_vlan_topology_apply(
+		&fake_vlan_apply_ops, rules, 1, 3, 1) == EINVAL);
+	assert(switch_action_count == 2);
+
+	/* PHY power callbacks share the same capture/normalization boundary. */
+	reset_switch_actions();
+	switch_action_results[0] = -EINVAL;
+	quiesce_status = 0;
+	assert(rc_bridge_init_switch_phy_reconcile(
+		EIO, fake_wan_phy_power, fake_all_phy_power,
+		&quiesce_status) == EINVAL);
+	assert(quiesce_status == EINVAL);
+	assert(switch_action_count == 1);
+
+	reset_switch_actions();
+	switch_action_results[0] = -EINVAL;
+	assert(rc_bridge_vlan_topology_requiesce_wan(
+		EIO, fake_wan_phy_power) == EINVAL);
+	assert(switch_action_count == 1);
+
+	reset_switch_actions();
+	switch_action_results[0] = -EINVAL;
+	assert(rc_bridge_vlan_topology_restore_wan(
+		0, fake_wan_phy_power) == EINVAL);
+	assert(switch_action_count == 1);
 }
 
 static void
@@ -1086,6 +1144,7 @@ test_legacy_bridge_operation_errno_is_normalized_before_recording(void)
 	assert(rc_bridge_init_operation_status(EBUSY, EACCES) == EBUSY);
 	assert(rc_bridge_init_operation_status(-1, EACCES) == EACCES);
 	assert(rc_bridge_init_operation_status(-1, 0) == EIO);
+	assert(rc_bridge_init_operation_status(-EINVAL, EACCES) == EINVAL);
 
 	/* The normalized errno survives later diagnostics in the first-error record. */
 	rc_bridge_init_status_reset(&status);
@@ -1122,6 +1181,7 @@ main(void)
 	test_any_bridge_initialization_failure_requires_guest_ap_rollback();
 	test_bridge_add_idempotency_requires_confirmed_bridge();
 	test_vlan_topology_quiesces_wan_before_ordered_rules_and_bridge_mode();
+	test_switch_callback_return_abis_are_normalized();
 	test_vlan_topology_stops_when_wan_quiesce_fails();
 	test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition();
 	test_vlan_topology_propagates_bridge_mode_failure();

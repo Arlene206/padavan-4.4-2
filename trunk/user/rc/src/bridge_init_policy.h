@@ -79,6 +79,8 @@ rc_bridge_init_operation_status(int operation_status, int operation_errno)
 {
 	if (operation_status >= 0)
 		return operation_status;
+	if (operation_status < -1)
+		return -operation_status;
 	return operation_errno > 0 ? operation_errno : EIO;
 }
 
@@ -163,28 +165,52 @@ rc_bridge_vlan_topology_apply(const rc_bridge_vlan_apply_ops_t *ops,
 			      unsigned int bridge_mode, int isolated_mode)
 {
 	unsigned int rule_id;
-	int status;
+	int status, operation_errno;
 
 	if (!ops || !ops->power_wan || !ops->set_vlan_rule ||
 	    !ops->set_bridge_mode || !rules || rule_count == 0)
 		return EINVAL;
 
+	errno = 0;
 	status = ops->power_wan(0);
+	operation_errno = errno;
+	status = rc_bridge_init_operation_status(status, operation_errno);
 	if (status != 0)
 		return status;
 
 	for (rule_id = 0; rule_id < rule_count; ++rule_id) {
+		errno = 0;
 		status = ops->set_vlan_rule(rule_id, rules[rule_id].vid,
 					    rules[rule_id].priority,
 					    rules[rule_id].tagged);
+		operation_errno = errno;
+		status = rc_bridge_init_operation_status(status, operation_errno);
 		if (status != 0)
 			return status;
 	}
 
-	return ops->set_bridge_mode(bridge_mode, isolated_mode);
+	errno = 0;
+	status = ops->set_bridge_mode(bridge_mode, isolated_mode);
+	operation_errno = errno;
+	return rc_bridge_init_operation_status(status, operation_errno);
 }
 
 typedef int (*rc_bridge_switch_power_fn)(int power_on);
+
+/* Capture the switch backend's -1/errno and negative-errno return ABIs. */
+static inline int
+rc_bridge_init_switch_power_status(rc_bridge_switch_power_fn power,
+				   int power_on)
+{
+	int status, operation_errno;
+
+	if (!power)
+		return EINVAL;
+	errno = 0;
+	status = power(power_on);
+	operation_errno = errno;
+	return rc_bridge_init_operation_status(status, operation_errno);
+}
 
 /*
  * Never reopen all switch ports after incomplete topology setup. On failure,
@@ -203,7 +229,7 @@ rc_bridge_init_switch_phy_reconcile(int switch_setup_status,
 		*wan_quiesce_status = 0;
 
 	if (switch_setup_status != 0) {
-		status = power_wan ? power_wan(0) : EINVAL;
+		status = rc_bridge_init_switch_power_status(power_wan, 0);
 		if (wan_quiesce_status)
 			*wan_quiesce_status = status;
 		return status;
@@ -211,14 +237,14 @@ rc_bridge_init_switch_phy_reconcile(int switch_setup_status,
 	if (!power_all)
 		return EINVAL;
 
-	status = power_all(1);
+	status = rc_bridge_init_switch_power_status(power_all, 1);
 	if (status != 0) {
 		/*
 		 * A multi-port power-up may have enabled WAN before reporting an
 		 * error. Re-quiesce it and report cleanup separately, preserving
 		 * the original power-up failure as the primary return status.
 		 */
-		quiesce_status = power_wan ? power_wan(0) : EINVAL;
+		quiesce_status = rc_bridge_init_switch_power_status(power_wan, 0);
 		if (wan_quiesce_status)
 			*wan_quiesce_status = quiesce_status;
 	}
@@ -390,9 +416,7 @@ rc_bridge_vlan_topology_requiesce_wan(int topology_status,
 {
 	if (topology_status == 0)
 		return 0;
-	if (!power_wan)
-		return EINVAL;
-	return power_wan(0);
+	return rc_bridge_init_switch_power_status(power_wan, 0);
 }
 
 /*
@@ -406,9 +430,7 @@ rc_bridge_vlan_topology_restore_wan(int topology_status,
 {
 	if (topology_status != 0)
 		return topology_status;
-	if (!power_wan)
-		return EINVAL;
-	return power_wan(1);
+	return rc_bridge_init_switch_power_status(power_wan, 1);
 }
 
 

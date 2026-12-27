@@ -26,6 +26,8 @@ def function_body(source, signature):
 lan = read("trunk/user/rc/src/net_lan.c")
 net = read("trunk/user/rc/src/net.c")
 ralink = read("trunk/user/rc/src/ralink.c")
+switch_rtl = read("trunk/user/rc/src/switch_rtl8367.c")
+switch_mtk = read("trunk/user/rc/src/switch_mtk_esw.c")
 services = read("trunk/user/rc/src/services_ex.c")
 boot_services = read("trunk/user/rc/src/services.c")
 rc_header = read("trunk/user/rc/src/rc.h")
@@ -348,6 +350,8 @@ assert "if (operation_status >= 0)" in bridge_operation_status
 assert "return operation_errno > 0 ? operation_errno : EIO;" in bridge_operation_status
 assert "rc_bridge_init_operation_status(-1, EACCES) == EACCES" in test
 assert "rc_bridge_init_operation_status(-1, 0) == EIO" in test
+assert "rc_bridge_init_operation_status(-EINVAL, EACCES) == EINVAL" in test
+assert "test_switch_callback_return_abis_are_normalized();" in test
 
 # The required iNIC MII prerequisite is intentionally wrapped in a block;
 # assert its status merge independently so multiline formatting is harmless.
@@ -417,13 +421,51 @@ assert "return operation_errno > 0 ? operation_errno : EIO;" in bridge_operation
 assert "rc_bridge_init_operation_status(-1, EACCES) == EACCES" in test
 assert "rc_bridge_init_operation_status(-1, 0) == EIO" in test
 
+vlan_apply_policy = function_body(policy, "rc_bridge_vlan_topology_apply(")
+assert vlan_apply_policy.count("errno = 0;") == 3
+assert vlan_apply_policy.count("rc_bridge_init_operation_status(") == 3
+switch_power_policy = function_body(policy, "rc_bridge_init_switch_power_status(")
+assert "errno = 0;" in switch_power_policy
+assert "rc_bridge_init_operation_status(status, operation_errno)" in switch_power_policy
+switch_power_reconcile = function_body(policy, "rc_bridge_init_switch_phy_reconcile(")
+assert switch_power_reconcile.count("rc_bridge_init_switch_power_status(") == 3
+
+rtl_jumbo = function_body(switch_rtl, "phy_jumbo_frames(")
+rtl_link = function_body(switch_rtl, "phy_set_link_port(")
+mtk_link = function_body(switch_mtk, "phy_set_link_port(")
+assert "return -EINVAL;" in rtl_jumbo
+assert "return -EINVAL;" in rtl_link
+assert "return -EINVAL;" in mtk_link
+
+for name, signature, expected in (
+    ("base", "switch_config_base(void)", (
+        "phy_jumbo_frames(ether_jumbo)",
+        "phy_green_ethernet(ether_green)",
+        "phy_eee_lpi(ether_eee)",
+    )),
+    ("storm", "switch_config_storm(void)", (
+        "phy_storm_unicast_unknown(controlrate_unknown_unicast)",
+        "phy_storm_multicast_unknown(controlrate_unknown_multicast)",
+        "phy_storm_multicast(controlrate_multicast)",
+        "phy_storm_broadcast(controlrate_broadcast)",
+    )),
+    ("link", "switch_config_link(void)", (
+        "phy_set_link_port(SWAPI_PORT_WAN, link_modes[0], flow_modes[0])",
+        "phy_set_link_port(SWAPI_PORT_LAN1+i, link_modes[i+1], flow_modes[i+1])",
+    )),
+):
+    source_body = " ".join(function_body(lan, signature).split())
+    for call in expected:
+        capture = "RC_BRIDGE_CAPTURE_STATUS(operation_status, " + call + ");"
+        assert capture in source_body, name + ": " + call
+
 # CPU-side VLAN2 is optional for LAN bridge bring-up, but mandatory for WAN.
 # Pin the production caller wiring, not only the readiness helper's unit test.
 single_mac_router_start = bridge_compact.index(
     "#if defined (USE_SINGLE_MAC) if (!is_ap_mode)"
 )
 single_mac_vlan2_create = bridge_compact.index(
-    "operation_status = create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0);",
+    "RC_BRIDGE_CAPTURE_STATUS(operation_status, create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0));",
     single_mac_router_start,
 )
 single_mac_vlan2_record = bridge_compact.index(
