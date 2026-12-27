@@ -2294,6 +2294,7 @@ stop_wifi_all_rt(void)
 	int all_stopped = 1;
 #if defined(USE_RT3352_MII)
 	int inicd_status;
+	wireless_guest_isolation_status_t guest_cleanup;
 #endif
 
 #if defined(USE_RT3352_MII)
@@ -2323,8 +2324,6 @@ stop_wifi_all_rt(void)
 	 * iNIC guest. If mode is unreadable, the shared rollback attempts both
 	 * possible bridge memberships and reports the uncertainty as failure.
 	 */
-	wireless_guest_isolation_status_t guest_cleanup;
-
 	wireless_guest_isolation_status_reset(&guest_cleanup);
 	wireless_guest_rt_ap_rollback(&guest_cleanup);
 	all_stopped = wireless_radio_shutdown_status(all_stopped,

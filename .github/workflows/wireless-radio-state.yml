@@ -2461,6 +2461,7 @@ jobs:
 
           rt_stop = function_body(source, "stop_wifi_all_rt(void)")
           assert "int all_stopped = 1;" in rt_stop
+          assert "wireless_guest_isolation_status_t guest_cleanup;" in rt_stop
           mii_start = rt_stop.index("#if defined(USE_RT3352_MII)")
           mii_else = rt_stop.index("#else", mii_start)
           mii_branch = rt_stop[mii_start:mii_else]

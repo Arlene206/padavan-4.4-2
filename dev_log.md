@@ -1,3 +1,10 @@
+## 2026-12-27 — Keep the MII guest rollback declaration GNU89-compatible
+
+- Follow-up source review found the new `guest_cleanup` status object had initially been declared after executable statements in `stop_wifi_all_rt()`. Moved it into the function's top declaration section under `USE_RT3352_MII`, preserving the branch behavior while keeping the C source GNU89-compatible.
+- Extended the wireless source contract to assert the rollback status object is declared in the stop function. Exact-head Actions remain pending.
+
+---
+
 ## 2026-12-27 — Use the AP/router-aware iNIC guest cleanup during radio restart
 
 - Found a related shutdown mismatch in `stop_wifi_all_rt()`: RT3352 MII always passed `IFNAME_INIC_GUEST_VLAN` to `wireless_stop_interface()`, but the established guest bridge policy maps AP mode to `IFNAME_2G_GUEST` and router mode to `IFNAME_INIC_GUEST_VLAN`. A restart from AP mode could therefore stop the iNIC guest VIF but leave its actual bridge port attached.
