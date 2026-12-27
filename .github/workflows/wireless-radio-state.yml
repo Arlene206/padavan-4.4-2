@@ -2159,7 +2159,15 @@ jobs:
           )
           compact_wrapper = "".join(wrapper.split())
           assert "context.bridge_managed=!!bridge_managed;" in compact_wrapper
-          assert "wireless_startup_disable_interface,&context,*all_started" in compact_wrapper
+          assert (
+              "cleanup_succeeded=wireless_radio_disable_interfaces("
+              "ifnames,count,wireless_startup_disable_interface,&context,1)"
+          ) in compact_wrapper
+          assert "*all_started=wireless_radio_shutdown_status(*all_started,cleanup_succeeded);" in compact_wrapper
+          assert "returnwireless_radio_shutdown_result(cleanup_succeeded);" in compact_wrapper
+          assert "test_startup_cleanup_status_is_independent_of_primary_failure" in (
+              (rc / "tests/wireless_radio_policy.c").read_text()
+          )
 
           # A bridge-managed VIF stays attached until its down request is
           # confirmed. Device removal (ENODEV) is already a completed stop.
@@ -2255,6 +2263,17 @@ jobs:
           )
           assert "keeping %s attached to %s because interface-down was not confirmed" in apcli_fail
           assert "cleanup_failure_status_out" in apcli_fail
+
+          # Inactive APCLI mode/radio teardown must feed its independently
+          # normalized cleanup result to init_bridge's fail-closed gate.
+          for signature in (
+              "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+              "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+          ):
+              inactive_apcli = "".join(function_body(source, signature).split())
+              assert "cleanup_status=wireless_startup_disable_interfaces(" in inactive_apcli
+              assert "if(cleanup_status!=0&&cleanup_failure_status_out)" in inactive_apcli
+              assert "*cleanup_failure_status_out=cleanup_status;" in inactive_apcli
 
           # The periodic iNIC health check must surface failed recovery commands.
           inic_check = function_body(source, "check_inic_mii_rebooted(void)")
