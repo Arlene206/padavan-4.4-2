@@ -24,6 +24,12 @@ def result(args, code=0, stdout="", stderr=""):
 
 
 class FirmwareInputPathTests(unittest.TestCase):
+    def test_pid1_boot_module_checker_changes_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        checker_path = "scripts/check_rc_boot_module_loads.py"
+        self.assertIn(f'      - "{checker_path}"', workflow)
+        self.assertFalse(is_non_firmware_input(checker_path))
+
     def test_each_commit_keeps_its_xy_c1_run_alive(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         self.assertIn("group: xy-c1-firmware-validation-${{ github.ref }}-${{ github.sha }}", workflow)

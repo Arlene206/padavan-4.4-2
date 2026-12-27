@@ -94,7 +94,6 @@ for name, call, errno_name in (
     ("detect_link_start_status", "start_detect_link()", "detect_link_start_errno"),
     ("detect_internet_start_status", "start_detect_internet(0)", "detect_internet_start_errno"),
     ("dnsmasq_start_status", "start_dns_dhcpd(is_ap_mode)", None),
-    ("wins_start_status", "start_wins()", None),
 ):
     assert f"{name} = {call};" in normalized_init, (
         f"init_router must capture {call}"
@@ -114,6 +113,32 @@ for name, call, errno_name in (
         assert f"boot_services_status, {name});" in normalized_init, (
             f"init_router must aggregate {name}"
         )
+
+# start_wins() has a -1/errno ABI, so preserve errno before logging or other work.
+assert "int wins_start_status, wins_start_errno;" in normalized_init
+assert (
+    "errno = 0; wins_start_status = start_wins(); "
+    "wins_start_errno = errno;"
+) in normalized_init
+wins_start_call = normalized_init.index("wins_start_status = start_wins();")
+wins_errno_capture = normalized_init.index(
+    "wins_start_errno = errno;", wins_start_call
+)
+wins_diagnostic = normalized_init.index(
+    '"WINS boot startup failed (status=%d, errno=%d)"',
+    wins_errno_capture,
+)
+wins_aggregate = normalized_init.index(
+    "rc_service_start_status_with_errno( "
+    "boot_services_status, wins_start_status, wins_start_errno);",
+    wins_diagnostic,
+)
+assert wins_start_call < wins_errno_capture < wins_diagnostic < wins_aggregate, (
+    "init_router must capture WINS errno before diagnostics and aggregate it"
+)
+assert "boot_services_status, wins_start_status);" not in normalized_init, (
+    "init_router must not discard WINS errno"
+)
 
 assert normalized_init.count("logger_start_status = start_logger(1);") == 2
 assert normalized_init.count(

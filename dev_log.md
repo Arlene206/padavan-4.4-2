@@ -1,3 +1,13 @@
+## 2026-12-27 — Align PID1 WINS checker with errno-aware aggregation and require target build
+
+- Parent `3697b6d203a538f0af372bf5e45712dcaa108c21` XY-C1 run #52158167603 failed at `scripts/check_rc_boot_module_loads.py:114`: the checker still expected direct `rc_first_service_start_status()` aggregation for `wins_start_status`, while `init_router()` now captures `wins_start_errno` immediately and uses `rc_service_start_status_with_errno()`.
+- Updated the boot-module checker to assert declaration, errno clear, immediate capture after `start_wins()`, diagnostic ordering, errno-aware aggregation, and absence of the obsolete direct aggregate.
+- Added `scripts/check_rc_boot_module_loads.py` to `FIRMWARE_VALIDATION_CHECKERS`; the XY-C1 workflow already includes this path, so future checker edits now force a full MIPS target build instead of being treated as host-only. Added detector unit coverage for this guarantee.
+- Parent `7b242c281bf50513dd9e08f2fec09950191b0508`: SMP affinity regression #52158862233 PASS and AI handoff docs #52158862310 PASS. XY-C1 #52158862273, Process inventory #52158862263 and Process lifecycle inventory #52158862276 were IN_PROGRESS when checkpointed; exact-head Actions for this commit pending.
+- The earlier SMP test compile defect was fixed by `7b242c2`; no local run is claimed. XY-C1/DBDC on historical source SHA `02542541...` both subsequently PASSed, but do not verify descendants. No MIPS/TRX L3 or physical L4 is claimed until same-SHA build, TRX and artifact upload all pass.
+
+---
+
 ## 2026-12-27 — Fix SMP affinity policy test's missing NULL definition
 
 - Exact-head SMP workflow #52158593263 on `8a360f3a22894313709a4fa9c1ccca2eaad010d6` failed at GNU89 compilation before running its regression: `NULL` was undeclared in the invalid-output-pointer case. Added the standard `<stddef.h>` include; production code is unchanged.

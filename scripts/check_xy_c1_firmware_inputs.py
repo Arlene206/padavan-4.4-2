@@ -30,6 +30,9 @@ FIRMWARE_VALIDATION_CHECKERS = {
     # The procfs MTD parser contract directly gates production storage lookup;
     # changes to its checker must exercise the target MIPS build.
     "scripts/check_flash_mtd_errno_cleanup.py",
+    # The PID1 boot module caller checker gates source return/errno behavior;
+    # changes to its assertions must also run the full target MIPS build.
+    "scripts/check_rc_boot_module_loads.py",
     "scripts/tests/test_xy_c1_firmware_inputs.py",
     "scripts/tests/test_libsqlite_configure_args.py",
     "scripts/tests/test_firefly_configure_failure.py",
