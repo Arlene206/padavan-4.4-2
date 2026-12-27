@@ -1,3 +1,10 @@
+## 2026-12-27 rolling-window rotation — part-086
+
+- [part-086.md](2026/12/part-086.md) — 101 complete records preserved verbatim in chronological order, from **2026-12-26 — Align GPIO button lifecycle checker with errno-aware service aggregation** through **2026-12-26 — Propagate SmartDNS DNSMasq digest errors**; 92278 UTF-8 bytes; Git blob `7d7c9a44688c8c5d602955260a23912b42d06879`.
+- The pre-rotation root `dev_log.md` contained 121 dated records (source blob `ce8ef22af7a5a369edbc3d771e77ce78dd3d8149`). The oldest 101 complete records are preserved without rewriting; the newest 20 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-086.md` | 101 | 2026-12-26 — Align GPIO button lifecycle checker with errno-aware service aggregation → 2026-12-26 — Propagate SmartDNS DNSMasq digest errors | 92278 | `7d7c9a44688c8c5d602955260a23912b42d06879` |
+
 ## 2026-12-26 rolling-window rotation — part-085
 
 - [part-085.md](2026/12/part-085.md) — 123 complete records preserved verbatim in chronological order, from **2026-12-26 — Propagate and normalize RC syslog timezone startup status** through **2026-12-26 — Preserve errno from PID 1 device initialization and emergency MTD helper**; 126599 UTF-8 bytes; Git blob `7a59ce1caab2f0d662a2b91b895638403121f966`.
