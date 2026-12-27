@@ -1277,3 +1277,73 @@ for tproxy_mode in router gfw oversea all; do
 	done
 done
 echo "Shadowsocks TPROXY route and rule status propagation regression: PASS"
+
+
+# ipset_r must fail at the first failed iptables command rather than reach
+# the later successful DNSMasq config write and return success.
+IPSET_RULE_FIXTURE="$TMP_DIR/ss-rules-ipset-rule.sh"
+{
+	cat <<'EOF_IPSET_HEADER'
+#!/bin/sh
+ipt_n="mock_iptables -t nat"
+RUNMODE=all
+server=198.51.100.18
+SSNU=4
+TAG=SS_SPEC_
+LAN_GM_IP=
+WAN_BP_IP=
+WAN_FW_IP=
+mock_call=0
+mock_iptables() {
+	mock_call=$((mock_call + 1))
+	printf '%s\n' "$*" >> "$CALL_LOG"
+	if [ "$mock_call" -eq "$MOCK_FAIL_CALL" ]; then
+		return "$MOCK_FAIL_STATUS"
+	fi
+	return 0
+}
+ipset() { return 0; }
+mock_dnsmasq_dom_dir_dir() { return 0; }
+ss_dnsmasq_remove_exact_directive() { return 0; }
+gen_iplist() { printf '0.0.0.0/8\n'; }
+EOF_IPSET_HEADER
+	sed -n '/^ipset_r() {/,/^}/p' "$HERE/../scripts/ss-rules" |
+		sed \
+			-e 's|/sbin/dnsmasq_dom_dir.sh|mock_dnsmasq_dom_dir_dir|g' \
+			-e "s|/tmp/dnsmasq.dom|$TMP_DIR/dnsmasq.dom|g" \
+			-e "s|/etc/storage/ss_dom.sh|$TMP_DIR/ss_dom.sh|g" \
+			-e "s|/etc/storage/uss_dom.sh|$TMP_DIR/uss_dom.sh|g" \
+			-e "s|/etc/storage/dnsmasq/dnsmasq.conf|$TMP_DIR/dnsmasq.conf|g"
+	cat <<'EOF_IPSET_FOOTER'
+if ipset_r; then actual=0; else actual=$?; fi
+printf '%s\n' "$actual"
+EOF_IPSET_FOOTER
+} > "$IPSET_RULE_FIXTURE"
+mkdir -p "$TMP_DIR/dnsmasq.dom"
+: > "$TMP_DIR/ss_dom.sh"
+: > "$TMP_DIR/uss_dom.sh"
+: > "$TMP_DIR/dnsmasq.conf"
+
+: > "$CALL_LOG"
+if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r rejected successful nat rule creation"
+fi
+[ "$ipset_status" -eq 0 ] || fail "ipset_r returned failure for healthy RUNMODE=all"
+[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 6 ] ||
+	fail "ipset_r did not issue all six RUNMODE=all nat commands"
+
+for failed_call in 1 2 3 4 5 6; do
+	: > "$CALL_LOG"
+	if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL="$failed_call" MOCK_FAIL_STATUS=47 sh "$IPSET_RULE_FIXTURE"); then
+		:
+	else
+		fail "ipset_r fixture could not execute failure case $failed_call"
+	fi
+	[ "$ipset_status" -eq 47 ] ||
+		fail "ipset_r masked nat command $failed_call failure (got $ipset_status)"
+	[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq "$failed_call" ] ||
+		fail "ipset_r continued after nat command $failed_call failed"
+done
+echo "Shadowsocks ipset stage nat rule status propagation regression: PASS"

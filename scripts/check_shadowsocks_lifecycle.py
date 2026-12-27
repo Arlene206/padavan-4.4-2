@@ -188,6 +188,15 @@ require(all(command in firewall_rules for command in (
     'return "$status"'
 )) and "Shadowsocks firewall bypass and redirect rule status propagation regression: PASS" in start_status_test,
         "every bypass/redirect iptables operation must fail closed and preserve its exit status")
+ipset_rules = shell_function(rules_script, "ipset_r")
+ipset_rule_commands = [
+    line.strip() for line in ipset_rules.splitlines()
+    if line.strip().startswith("$ipt_n ")
+]
+require(ipset_rule_commands and all("|| return $?" in command.split(" #", 1)[0]
+                                   for command in ipset_rule_commands) and
+        "Shadowsocks ipset stage nat rule status propagation regression: PASS" in start_status_test,
+        "every ipset_r nat rule must preserve the first iptables failure status")
 tproxy_rules = shell_function(rules_script, "tp_rule").replace("\\\n", " ")
 tproxy_commands = [
     line.strip() for line in tproxy_rules.splitlines()
