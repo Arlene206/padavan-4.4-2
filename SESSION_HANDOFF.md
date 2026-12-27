@@ -5,7 +5,7 @@ This repository is developed continuously across GPT conversations. Recover once
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development target: `main` only.
-- Live `main` at this checkpoint: `0b305e79d73721a1d296cd0370a401c697ad7b80`; this checker/handoff fix is based on that exact parent. Re-fetch live main before another write.
+- Live `main` at the start of this checkpoint: `ad628c4d9643ce00ea04d1acd9128f1dad6e3515`; the atomic follow-up corrects a regression expectation exposed by its exact-head Process run. Re-fetch live main before any subsequent write.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
 - Legacy PR #1 work is already on main; do not repeat that audit.
 - Active P1 is shared Process PID-file identity and Multi-WAN batch generation revalidation. Production/test commit `d306103`, fake-procfs declaration fix `1fd00c5`, VPN checker scope fix `dac7f98`, Process workflow boundary/indentation fixes `6d44048` and `0b305e7`.
@@ -55,15 +55,14 @@ This repository is developed continuously across GPT conversations. Recover once
 
 P1 — Finish shared Process PID-file batch generation revalidation.
 
-- Final batch snapshot permits another same-name process only when a different batch PID-file entry was already validated RUNNING with exact PID/start-time identity. An untracked generation or reused target PID is UNKNOWN/EAGAIN.
-- Single-path reads pass `NULL, 0`, preserving per-WAN PID-specific behavior so another PPPD instance cannot block the current WAN.
-- Regression `test_process_pidfile_batch_recheck_rejects_untracked_generation` covers a validated sibling and an additional same-name process appearing only in the final inventory.
-- Process workflow source-boundary and YAML indentation have been corrected. The current remaining CI failure is a stale compact-source spelling in `scripts/check_process_lifecycle_integration.py`; THIS COMMIT changes the assertion to match the exact parenthesized C condition. No product source change is made in THIS commit.
+- Final batch snapshot permits another same-name process only when a different batch PID-file entry was already validated RUNNING with exact PID/start-time identity. An untracked generation or reused target PID is UNKNOWN/EAGAIN. Single-path reads remain PID-specific.
+- Exact Process fail-closed run #52053730484 on `ad628c4d9643ce00ea04d1acd9128f1dad6e3515` failed at the GNU89/ASan/UBSan PID-file regression: `test_process_pidfile_batch_recheck_allows_authorized_sibling()` expected `RUNNING`, but the set API correctly aggregates a confirmed stale member as `ABSENT`. A validated sibling only prevents an inconclusive `UNKNOWN/EAGAIN`; it does not make the stale PID-file entry RUNNING. The earlier batch regression already covers this authorized-sibling outcome. THIS atomic correction changes only the mistaken test expectation; production C is unchanged.
+- The final-inventory regression still requires an untracked same-name process generation to return UNKNOWN/EAGAIN. Process inventory run #52053730458 on the same parent passed.
 
 ## Verification boundary
 
-- Exact Process run #52053251285 on `0b305e79d73721a1d296cd0370a401c697ad7b80` FAILED at step `Verify shared-library and RC integration boundaries`, line 1282, asserting `entries==NULL&&entry_count!=0`. The actual compact C expression contains explicit parentheses around `!entries`, so the assertion is corrected here. The PID-file C regression step completed before that final checker failed; this is not a full workflow PASS.
-- Process inventory #52052839209 on `1fd00c590616509ed857fd5ca19e6083f66c5131` PASS. VPN lifecycle #52053008663 on `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS. Both are older SHAs and must not be treated as exact-head validation.
+- On parent `ad628c4d9643ce00ea04d1acd9128f1dad6e3515`, Process inventory #52053730458 PASS. Process fail-closed #52053730484 FAILED at step 19, `Compile and run process PID-file identity record regression`, assertion in `test_process_pidfile_batch_recheck_allows_authorized_sibling()`: expected RUNNING rather than the set API's correct ABSENT aggregate. The failing binary compiled with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; preceding lifecycle and procfs regressions passed.
+- This commit corrects the test to expect ABSENT while retaining the authorized-sibling case. Exact-head Process Actions for this commit must complete before declaring the P1 slice validated. Other exact-parent push runs: LLTD, Service ESRCH, AP/router mode and HTTPD PASS; NVRAM transaction audit was PENDING at the checkpoint.
 - No local C/Python tests were run (no local checkout/toolchain). Firmware MIPS/uClibc L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
@@ -74,9 +73,9 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head push Actions, especially Process inventory/fail-closed and VPN server lifecycle. Confirm the updated shared-library/RC integration checker accepts the literal parenthesized condition `(!entries&&entry_count!=0)`, the GNU89 `-Werror` ASan/UBSan PID-file regression remains green, and the Multi-WAN untracked-generation regression executes.
+Fetch live `main` and inspect push Actions whose `head_sha` exactly matches it, especially Process fail-closed and Process inventory. Confirm the corrected authorized-sibling regression returns ABSENT, the separate untracked-generation case remains UNKNOWN/EAGAIN, and the shared-library/RC source integration boundary passes. Inspect any failure's first causal step and log.
 
-If Process or VPN fails, inspect the first failing step/log and repair the exact source/test/checker cause without weakening batch authority or single-path PID-specific semantics. If pending, continue an independent queued P1 task and return to the run. After exact-head Process/VPN PASS, rotate to the next high-risk unaudited user-space module.
+A PENDING exact-head run is not a stop condition: continue an independent queued P1 task and return to it later. Once Process fail-closed and inventory pass on the same current SHA, close this batch PID-file slice and rotate to the next high-risk unaudited user-space module. Preserve the rule that a single-path PPPD read is PID-specific.
 
 No firmware L3 or hardware L4 claim without exact-SHA build artifacts or physical-router evidence.
 

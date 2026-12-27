@@ -1338,7 +1338,8 @@ test_process_pidfile_batch_recheck_allows_authorized_sibling(const char *argv0)
 	state = process_pidfile_read_identity_set_with_ops(
 		pidfile_paths, 2, process_name, &scan_error,
 		&pidfile_identity_fake_ops, &fake);
-	assert(state == PROCESS_PRESENCE_RUNNING);
+	/* The sibling authorizes the snapshot; the stale PID-file member remains absent. */
+	assert(state == PROCESS_PRESENCE_ABSENT);
 	assert(scan_error == 0);
 
 	assert(unlink(live_path) == 0);

@@ -1,3 +1,11 @@
+## 2026-12-27 12:03 Beijing — Correct authorized-sibling PID-file regression aggregate expectation
+
+- Exact Process fail-closed run #52053730484 on parent `ad628c4d9643ce00ea04d1acd9128f1dad6e3515` compiled the GNU89/ASan/UBSan PID-file regression, then failed at `test_process_pidfile_batch_recheck_allows_authorized_sibling()` because the test expected `PROCESS_PRESENCE_RUNNING`.
+- The set-reader contract aggregates each configured PID-file member: when a stale member is confirmed absent, the complete set is ABSENT even if another same-name process is authorized by a separate validated PID-file entry. That sibling authorization avoids a false UNKNOWN/EAGAIN caused by the shared inventory; it does not make the stale member RUNNING. The earlier untracked-generation regression already exercises the allowed sibling plus late-generation rejection.
+- Corrected the dedicated authorized-sibling test to expect ABSENT and made the aggregate distinction explicit. Production C and workflow code are unchanged. Exact-head Process validation is required; no local test execution, firmware L3 or router L4 is claimed.
+
+---
+
 ## 2026-12-27 11:57 Beijing — Match Process PID-file checker to parenthesized NULL guard
 
 - Exact Process run #52053251285 on `0b305e79d73721a1d296cd0370a401c697ad7b80` failed only at `scripts/check_process_lifecycle_integration.py:1282`, where the whitespace-compacted source assertion expected `entries==NULL&&entry_count!=0`. The production guard is `(!entries && entry_count != 0)`, so the compact representation is `(!entries&&entry_count!=0)`. THIS commit fixes that checker contract; product source is unchanged.

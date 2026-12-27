@@ -1,9 +1,9 @@
-## 2026-12-27 — Repair Process workflow's relocated entry boundary assertion (ACTIVE P1)
+## 2026-12-27 — Correct authorized-sibling PID-file batch regression (ACTIVE P1)
 
-- The batch PID-file authority guard and new GNU89 regression are in place. The Process workflow now ends the single-reader source slice at `process_pidfile_read_identity_set_internal()`, since the entry structure was moved before the identity-confirmation helper.
-- First workflow update `6d44048` failed before job creation because its multiline Python continuation was dedented outside YAML's `run: |` block. THIS commit restores indentation; exact-head Process Actions are required.
-- Next: verify Process Actions, then continue the PID-file batch review and rotate to another high-risk user-space area. Firmware L3/router L4 remain NOT VERIFIED.
-
+- The batch revalidation implementation permits a live same-name sibling only when its PID/start-time pair is independently authorized by another validated RUNNING PID-file entry. A late, untracked generation remains UNKNOWN/EAGAIN; single-path checks remain PID-specific.
+- Exact Process fail-closed run #52053730484 on `ad628c4` failed in the new GNU89/ASan/UBSan PID-file regression because the authorized-sibling test expected RUNNING. The set API correctly returns ABSENT when the other batch member's stale PID-file generation is confirmed absent; sibling authorization prevents UNKNOWN but does not override that member result.
+- THIS atomic follow-up corrects the dedicated regression expectation to ABSENT; production source and workflow logic are unchanged. Process inventory #52053730458 on `ad628c4` PASS.
+- Next: validate Process fail-closed and Process inventory on the exact correction SHA. After both pass, close this PID-file slice and rotate to the next high-risk unaudited user-space module. Firmware L3/router L4 remain NOT VERIFIED.
 ---
 
 ## 2026-12-27 — Update Process Actions for PID-file batch authority recheck (ACTIVE P1)
