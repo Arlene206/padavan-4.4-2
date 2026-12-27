@@ -171,6 +171,16 @@ static void test_firewall_restart_preflight_rejects_unknown_inventory(void)
 		       (enum process_presence)9, 0) == EINVAL);
 }
 
+static void test_runtime_mode_authorization_fails_closed(void)
+{
+	assert(miniupnpd_runtime_mode_authorization_status(0, 0) == 0);
+	assert(miniupnpd_runtime_mode_authorization_status(EACCES, 0) == EACCES);
+	assert(miniupnpd_runtime_mode_authorization_status(-1, 0) == EIO);
+	assert(miniupnpd_runtime_mode_authorization_status(0, 1) == EPERM);
+	assert(miniupnpd_runtime_mode_authorization_status(0, 2) == EINVAL);
+	assert(miniupnpd_runtime_mode_authorization_status(0, -1) == EINVAL);
+}
+
 static void test_invalid_callbacks_fail_without_side_effects(void)
 {
 	reset_case(0, 0);
@@ -195,6 +205,7 @@ int main(void)
 	test_locked_restart_rejects_invalid_policy();
 	test_invalid_callbacks_fail_without_side_effects();
 	test_firewall_restart_preflight_rejects_unknown_inventory();
+	test_runtime_mode_authorization_fails_closed();
 	puts("RC UPnP/firewall restart preflight, serialization and result policy: PASS");
 	return 0;
 }

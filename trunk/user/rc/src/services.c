@@ -41,6 +41,7 @@
 #include "wan_nvram_status_policy.h"
 #include "firewall_nvram_match_policy.h"
 #include "firewall_startup_policy.h"
+#include "miniupnpd_firewall_restart_policy.h"
 #include "service_wait_policy.h"
 #include "infosvr_lifecycle_lock.h"
 #include "infosvr_lifecycle_errno_policy.h"
@@ -101,8 +102,10 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		firewall_startup_policy_remote_service_runtime_refresh_allowed(
 			vpn_server_boot_start_allowed, mode_read_status,
 			is_ap_mode, firewall_status);
-	int stop_status, remote_stop_status;
-	int stop_errno, remote_stop_errno;
+	int upnp_mode_status =
+		miniupnpd_runtime_mode_authorization_status(mode_read_status, is_ap_mode);
+	int stop_status, remote_stop_status, upnp_stop_status = 0;
+	int stop_errno, remote_stop_errno, upnp_stop_errno = 0;
 	int incoming_errno = errno;
 
 	protected_listeners_boot_start_allowed = allow_listeners;
@@ -114,6 +117,15 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	remote_stop_status =
 		services_stop_remote_listeners_on_revoke(allow_remote_listeners);
 	remote_stop_errno = errno;
+	/*
+	 * UPnP has a dedicated lifecycle lock and is not part of the other
+	 * listener groups. Revoke it when current router/AP mode is not verified.
+	 */
+	if (upnp_mode_status != 0) {
+		errno = 0;
+		upnp_stop_status = stop_upnp();
+		upnp_stop_errno = errno;
+	}
 	if (!allow_listeners)
 		logmessage(LOGNAME,
 			   "keeping wildcard-bound listeners blocked after runtime firewall refresh (boot mode status=%d AP=%d firewall=%d; current mode status=%d AP=%d firewall=%d)",
@@ -134,6 +146,14 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		logmessage(LOGNAME,
 			   "remote VPN listener containment after runtime authorization revocation failed (status=%d)",
 			   remote_stop_status);
+	if (upnp_mode_status != 0)
+		logmessage(LOGNAME,
+			   "UPnP authorization revoked because current AP/router mode is denied (status=%d)",
+			   upnp_mode_status);
+	if (upnp_stop_status != 0)
+		logmessage(LOGNAME,
+			   "UPnP containment after runtime mode revocation failed (status=%d)",
+			   upnp_stop_status);
 	if (stop_status != 0) {
 		if (stop_status < 0)
 			rc_service_lifecycle_restore_errno(stop_errno);
@@ -144,10 +164,16 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			rc_service_lifecycle_restore_errno(remote_stop_errno);
 		else
 			errno = remote_stop_errno;
+	} else if (upnp_stop_status != 0) {
+		if (upnp_stop_status < 0)
+			rc_service_lifecycle_restore_errno(upnp_stop_errno);
+		else
+			errno = upnp_stop_errno;
 	} else {
 		errno = incoming_errno;
 	}
-	return rc_first_service_start_status(stop_status, remote_stop_status);
+	return rc_first_service_start_status(
+		stop_status, rc_first_service_start_status(remote_stop_status, upnp_stop_status));
 }
 
 /*
@@ -194,14 +220,23 @@ services_set_upnp_boot_start_allowed(int allow_upnp_start)
 int
 services_upnp_start_authorization_status(void)
 {
+	int is_ap_mode = 0;
+	int mode_status = 0;
 	int status = firewall_startup_policy_protected_listener_start_status(
 		upnp_boot_start_allowed);
+
+	if (status == 0) {
+		errno = 0;
+		mode_status = get_ap_mode_status(&is_ap_mode);
+		status = miniupnpd_runtime_mode_authorization_status(
+			mode_status, is_ap_mode);
+	}
 
 	if (status != 0) {
 		errno = status;
 		logmessage(LOGNAME,
-			   "refusing UPnP startup because boot firewall/WAN authorization was not granted (status=%d)",
-			   status);
+			   "refusing UPnP startup because boot firewall/WAN or live router-mode authorization was not granted (mode status=%d AP=%d status=%d)",
+			   mode_status, is_ap_mode, status);
 	}
 	return status;
 }

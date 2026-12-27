@@ -20,4 +20,22 @@ miniupnpd_firewall_restart_preflight_status(enum process_presence state,
 	return EINVAL;
 }
 
+/*
+ * UPnP must only run while current AP/router mode is positively verified as
+ * router mode. The immutable boot authorization is insufficient after a
+ * runtime mode transition or an NVRAM read failure.
+ */
+static inline int
+miniupnpd_runtime_mode_authorization_status(int mode_read_status,
+                                             int is_ap_mode)
+{
+	if (mode_read_status != 0)
+		return mode_read_status > 0 ? mode_read_status : EIO;
+	if (is_ap_mode == 1)
+		return EPERM;
+	if (is_ap_mode != 0)
+		return EINVAL;
+	return 0;
+}
+
 #endif /* MINIUPNPD_FIREWALL_RESTART_POLICY_H */

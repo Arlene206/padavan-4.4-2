@@ -85,4 +85,29 @@ assert "scan_error > 0 ? scan_error : EIO" in policy
 assert "PROCESS_PRESENCE_UNKNOWN, EACCES" in tests
 assert "(enum process_presence)9" in tests
 
-print("MiniUPnP firewall restart preflight, lifecycle lock and refresh ordering: PASS")
+runtime_services = Path("trunk/user/rc/src/services.c").read_text()
+runtime_refresh = function_body(
+    runtime_services,
+    "services_refresh_protected_listeners_runtime_policy(int mode_read_status,"
+)
+runtime_auth = function_body(
+    runtime_services,
+    "services_upnp_start_authorization_status(void)"
+)
+compact_refresh = "".join(runtime_refresh.split())
+compact_auth = "".join(runtime_auth.split())
+assert (
+    "miniupnpd_runtime_mode_authorization_status(mode_read_status,is_ap_mode)"
+    in compact_refresh
+)
+assert "if(upnp_mode_status!=0){errno=0;upnp_stop_status=stop_upnp();" in compact_refresh
+assert "upnp_stop_status" in compact_refresh
+assert "get_ap_mode_status(&is_ap_mode)" in compact_auth
+assert (
+    "miniupnpd_runtime_mode_authorization_status(mode_status,is_ap_mode)"
+    in compact_auth
+)
+assert "test_runtime_mode_authorization_fails_closed" in tests
+assert "miniupnpd_runtime_mode_authorization_status" in policy
+
+print("MiniUPnP firewall restart, runtime mode revocation and live start authorization: PASS")
