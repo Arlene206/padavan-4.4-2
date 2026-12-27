@@ -71,6 +71,39 @@ stop_restore = samba.index("rc_service_lifecycle_restore_errno(stop_errno);", st
 stop_return = samba.index("returnstop_status;", stop_restore)
 assert stop_log < stop_restore < stop_return
 
+# A failed Samba absence inventory must survive snapshot release and logging.
+samba_absence = "".join(body("samba_require_daemon_absent(const char *daemon, const char *stage)").split())
+absence_status = samba_absence.index("status=samba_process_require_absent(state,scan_error);")
+absence_capture = samba_absence.index("failure_errno=errno>0?errno:EIO;", absence_status)
+absence_release = samba_absence.index("process_snapshot_release(&snapshot);", absence_capture)
+absence_log = samba_absence.index('logmessage("SambaServer",', absence_release)
+absence_restore = samba_absence.index("rc_service_lifecycle_restore_errno(failure_errno);", absence_log)
+absence_return = samba_absence.index("returnstatus;", absence_restore)
+assert absence_status < absence_capture < absence_release < absence_log < absence_restore < absence_return
+assert "daemon,stage?stage:\"\",failure_errno);" in samba_absence
+
+# Samba and MiniDLNA restart failures must retain their primary errno across
+# diagnostics and storage-lock release, just like the standalone stop APIs.
+samba_restart = "".join(body("int restart_smbd(void)").split())
+samba_out_capture = samba_restart.index("if(restart_status!=0&&restart_errno==0)restart_errno=errno>0?errno:EIO;")
+samba_out_unlock = samba_restart.index("file_unlock(storage_lock);", samba_out_capture)
+samba_out_restore = samba_restart.index("rc_service_lifecycle_restore_errno(restart_errno);", samba_out_unlock)
+samba_out_return = samba_restart.index("returnrestart_status;", samba_out_restore)
+assert samba_out_capture < samba_out_unlock < samba_out_restore < samba_out_return
+assert "restart_errno=rc_service_start_failure_errno(samba_status,errno);" in samba_restart
+assert 'restart_errno=errno>0?errno:EIO;' in samba_restart
+assert samba_restart.index("restart_errno=errno>0?errno:EIO;", samba_restart.index('samba_require_daemon_absent("smbd"')) < samba_restart.index("gotoout;", samba_restart.index('samba_require_daemon_absent("smbd"'))
+
+dms_restart = "".join(body("int restart_dms(int force_rescan)").split())
+dms_out_capture = dms_restart.index("if(restart_status!=0&&restart_errno==0)restart_errno=errno>0?errno:EIO;")
+dms_out_unlock = dms_restart.index("file_unlock(storage_lock);", dms_out_capture)
+dms_out_restore = dms_restart.index("rc_service_lifecycle_restore_errno(restart_errno);", dms_out_unlock)
+dms_out_return = dms_restart.index("returnrestart_status;", dms_out_restore)
+assert dms_out_capture < dms_out_unlock < dms_out_restore < dms_out_return
+assert "restart_errno=stop_probe_errno>0?stop_probe_errno:EIO;" in dms_restart
+assert "restart_errno=EBUSY;" in dms_restart
+assert "restart_errno=rc_service_start_failure_errno(restart_status,errno);" in dms_restart
+
 stopped = "".join(body("stop_dms_locked(void)").split())
 assert stopped.index("errno=0;command_status=kill_services(") < stopped.index(
     "command_errno=rc_service_stop_failure_errno(command_status,errno);"

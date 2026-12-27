@@ -2629,17 +2629,22 @@ samba_require_daemon_absent(const char *daemon, const char *stage)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
-	int scan_error, status;
+	int scan_error, status, failure_errno = 0;
 
 	memset(&snapshot, 0, sizeof(snapshot));
 	state = process_inventory_scan(daemon, &snapshot);
 	scan_error = snapshot.error;
 	status = samba_process_require_absent(state, scan_error);
-	process_snapshot_release(&snapshot);
 	if (status != 0)
+		failure_errno = errno > 0 ? errno : EIO;
+	process_snapshot_release(&snapshot);
+	if (status != 0) {
 		logmessage("Samba Server",
 			   "%s is not confirmed ABSENT %s (errno %d)",
-			   daemon, stage ? stage : "", errno ? errno : EIO);
+			   daemon, stage ? stage : "", failure_errno);
+		/* Snapshot cleanup and diagnostics must not replace the probe error. */
+		rc_service_lifecycle_restore_errno(failure_errno);
+	}
 	return status;
 }
 
@@ -3398,7 +3403,7 @@ int restart_smbd(void)
 {
 	int storage_lock, samba_status = 0;
 	int stop_status, stop_errno = 0, fastpath_status;
-	int mount_status = 0, restart_status = -1;
+	int mount_status = 0, restart_status = -1, restart_errno = 0;
 	int samba_enabled, wins_enabled;
 	int mount_errno = 0, preflight_status;
 	enum samba_storage_restart_action restart_action;
@@ -3416,20 +3421,20 @@ int restart_smbd(void)
 	if (samba_read_runtime_enabled_status(&samba_enabled) != 0) {
 		int config_error = errno ? errno : EIO;
 
+		restart_errno = config_error;
 		logmessage("Samba Server",
 			   "cannot determine Samba enable state; refusing restart before daemon stop (errno %d)",
 			   config_error);
-		errno = config_error;
 		goto out;
 	}
 	if (!samba_enabled &&
 	    samba_read_boolean_status("wins_enable", 1, &wins_enabled) != 0) {
 		int config_error = errno ? errno : EIO;
 
+		restart_errno = config_error;
 		logmessage("Samba Server",
 			   "cannot determine WINS enable state; refusing restart before daemon stop (errno %d)",
 			   config_error);
-		errno = config_error;
 		goto out;
 	}
 
@@ -3444,10 +3449,10 @@ int restart_smbd(void)
 	preflight_status = storage_service_restart_preflight_status(
 		0, mount_status, mount_errno);
 	if (preflight_status != 0) {
+		restart_errno = preflight_status > 0 ? preflight_status : EIO;
 		logmessage("Samba Server",
 			   "restart aborted before daemon stop because mounted storage state is unknown (status=%d)",
 			   preflight_status);
-		errno = preflight_status;
 		goto out;
 	}
 
@@ -3457,12 +3462,14 @@ int restart_smbd(void)
 	/* A fresh inventory is authoritative even when the stop command errored. */
 	if (samba_require_daemon_absent("smbd", "after restart stop") != 0 ||
 	    samba_require_daemon_absent("nmbd", "after restart stop") != 0) {
+		restart_errno = errno > 0 ? errno : EIO;
 		if (stop_status != 0)
 			restart_status = stop_status;
 		goto out;
 	}
 #if defined (APP_SMBD36)
 	if (samba_require_daemon_absent("wsdd2", "after restart stop") != 0) {
+		restart_errno = errno > 0 ? errno : EIO;
 		if (stop_status != 0)
 			restart_status = stop_status;
 		goto out;
@@ -3478,14 +3485,14 @@ int restart_smbd(void)
 	if (stop_status != 0) {
 		if (!samba_stop_error_compensated_by_absence(
 			    stop_status, PROCESS_PRESENCE_ABSENT)) {
-			errno = stop_errno > 0 ? stop_errno : EIO;
+			restart_errno = stop_errno > 0 ? stop_errno : EIO;
 			restart_status = stop_status;
 			goto out;
 		}
 		fastpath_status = samba_fastpath_config_status(
 			fput_int("/proc/net/netfilter/nf_fp_smb", 0));
 		if (fastpath_status != 0) {
-			errno = fastpath_status;
+			restart_errno = fastpath_status > 0 ? fastpath_status : EIO;
 			logmessage("Samba Server",
 				   "restart aborted because SMB fastpath could not be cleared after compensated stop (status=%d)",
 				   fastpath_status);
@@ -3501,8 +3508,8 @@ int restart_smbd(void)
 	restart_action = samba_storage_restart_action_for(samba_enabled,
 						  mount_status);
 	if (restart_action == SAMBA_STORAGE_RESTART_ACTION_ABORT) {
+		restart_errno = EIO;
 		logmessage("Samba Server", "restart aborted because Samba/storage state is invalid");
-		errno = EIO;
 		goto out;
 	}
 	if (restart_action == SAMBA_STORAGE_RESTART_ACTION_START_SAMBA) {
@@ -3511,17 +3518,22 @@ int restart_smbd(void)
 		/* WINS is independent of storage-backed Samba shares. */
 		samba_status = start_wins();
 	} else {
-		errno = EIO;
+		restart_errno = EIO;
 		goto out;
 	}
 	if (samba_status != 0) {
+		restart_errno = rc_service_start_failure_errno(samba_status, errno);
 		restart_status = samba_status;
 		goto out;
 	}
 
 	restart_status = samba_status;
 out:
+	if (restart_status != 0 && restart_errno == 0)
+		restart_errno = errno > 0 ? errno : EIO;
 	file_unlock(storage_lock);
+	if (restart_status != 0)
+		rc_service_lifecycle_restore_errno(restart_errno);
 	return restart_status;
 }
 #endif
@@ -5060,7 +5072,7 @@ int restart_dms(int force_rescan)
 	enum process_presence stop_presence;
 	int service_enabled = 0, enable_status, mount_errno = 0, preflight_status;
 	int bridge_readiness_status, bridge_start_error;
-	int restart_status = 0;
+	int restart_status = 0, restart_errno = 0;
 
 	/* Serialize media-server restart with hotplug and safe storage removal. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
@@ -5086,11 +5098,11 @@ int restart_dms(int force_rescan)
 	preflight_status = storage_service_restart_preflight_status(
 		enable_status, mount_status, mount_errno);
 	if (preflight_status != 0) {
+		restart_errno = preflight_status > 0 ? preflight_status : EIO;
+		restart_status = preflight_status;
 		logmessage("MiniDLNA",
 			   "restart preflight failed; preserving current daemon (status=%d)",
 			   preflight_status);
-		errno = preflight_status;
-		restart_status = preflight_status;
 		goto out;
 	}
 
@@ -5100,11 +5112,11 @@ int restart_dms(int force_rescan)
 		if (!rc_lan_interface_bound_services_start_allowed(bridge_readiness_status)) {
 			bridge_start_error = bridge_readiness_status > 0 ?
 				bridge_readiness_status : EIO;
-			errno = bridge_start_error;
+			restart_errno = bridge_start_error;
+			restart_status = bridge_start_error;
 			logmessage("MiniDLNA",
 				   "restart preflight failed because br0 readiness is not confirmed; preserving current daemon (status=%d)",
 				   bridge_start_error);
-			restart_status = bridge_start_error;
 			goto out;
 		}
 	}
@@ -5118,15 +5130,15 @@ int restart_dms(int force_rescan)
 		if (!storage_service_restart_stop_compensated_by_absence(
 			    stop_status, stop_presence)) {
 			if (stop_presence == PROCESS_PRESENCE_UNKNOWN)
-				errno = stop_probe_errno > 0 ? stop_probe_errno : EIO;
+				restart_errno = stop_probe_errno > 0 ? stop_probe_errno : EIO;
 			else if (stop_presence == PROCESS_PRESENCE_RUNNING)
-				errno = EBUSY;
+				restart_errno = EBUSY;
 			else
-				errno = stop_errno > 0 ? stop_errno : EIO;
+				restart_errno = stop_errno > 0 ? stop_errno : EIO;
+			restart_status = stop_status;
 			logmessage("MiniDLNA",
 				   "restart aborted because daemon absence is not confirmed (stop_status=%d, state=%d)",
 				   stop_status, stop_presence);
-			restart_status = stop_status;
 			goto out;
 		}
 		logmessage("MiniDLNA",
@@ -5134,11 +5146,18 @@ int restart_dms(int force_rescan)
 			   stop_status);
 	}
 
-	if (service_enabled && mount_status > 0)
+	if (service_enabled && mount_status > 0) {
 		restart_status = run_dms_with_enable_state(force_rescan, service_enabled);
+		if (restart_status != 0)
+			restart_errno = rc_service_start_failure_errno(restart_status, errno);
+	}
 
 out:
+	if (restart_status != 0 && restart_errno == 0)
+		restart_errno = errno > 0 ? errno : EIO;
 	file_unlock(storage_lock);
+	if (restart_status != 0)
+		rc_service_lifecycle_restore_errno(restart_errno);
 	return restart_status;
 }
 #endif
