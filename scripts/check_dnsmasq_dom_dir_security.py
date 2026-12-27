@@ -33,9 +33,22 @@ rules_start = rules.index("ipset_r() {")
 rules_end = rules.index("\n}\n", rules_start)
 rules_body = rules[rules_start:rules_end]
 rules_guard = rules_body.index("/sbin/dnsmasq_dom_dir.sh")
-rules_first_write = rules_body.index("> /tmp/dnsmasq.dom/")
-assert rules_guard < rules_first_write
+rules_domain_publish = rules_body.index("ss_publish_domain_configs || return $?")
+assert rules_guard < rules_domain_publish
 assert "mkdir -p /tmp/dnsmasq.dom" not in rules_body
+
+domain_publisher_start = rules.index("ss_publish_domain_configs() {")
+domain_publisher_end = rules.index("\n}\n", domain_publisher_start)
+domain_publisher = rules[domain_publisher_start:domain_publisher_end]
+domain_stage = domain_publisher.index(
+    "ss_create_private_stage_dir /tmp/dnsmasq.dom shadowsocks-domain-config")
+domain_blacklist = domain_publisher.index(
+    'ss_build_domain_config /etc/storage/ss_dom.sh')
+domain_whitelist = domain_publisher.index(
+    'ss_build_domain_config /etc/storage/uss_dom.sh')
+assert domain_stage < domain_blacklist < domain_whitelist
+assert 'mv -f "$ss_domain_stage_dir/ss_dom.conf" /tmp/dnsmasq.dom/ss_dom.conf' in domain_publisher
+assert 'mv -f "$ss_domain_stage_dir/uss_dom.conf" /tmp/dnsmasq.dom/uss_dom.conf' in domain_publisher
 
 ad_start = shadowsocks.index("start_AD() {")
 ad_end = shadowsocks.index("\n}\n", ad_start)

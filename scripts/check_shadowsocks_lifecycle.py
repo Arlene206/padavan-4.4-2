@@ -209,6 +209,7 @@ require('ss_create_private_stage_dir "$ss_include_target_dir" shadowsocks-iptabl
         'ss_cleanup_private_stage_dir "$ss_include_stage_dir" output' in empty_firewall_include and
         "keep-last-good-after-rename-failure" in start_status_test,
         "firewall include reset must use a private same-directory stage and preserve last-good contents on rename failure")
+ipset_rules = shell_function(rules_script, "ipset_r")
 domain_config_builder = shell_function(rules_script, "ss_build_domain_config")
 domain_config_publisher = shell_function(rules_script, "ss_publish_domain_configs")
 require('if awk ' in domain_config_builder and
@@ -219,7 +220,6 @@ require('if awk ' in domain_config_builder and
         'ss_publish_domain_configs || return $?' in ipset_rules and
         "Shadowsocks DNSMasq domain config failure propagation regression: PASS" in start_status_test,
         "DNSMasq domain lists must use checked private staging and retain both last-good outputs on transform failure")
-ipset_rules = shell_function(rules_script, "ipset_r")
 require('ipset -! -R <<-EOF || return $?' in ipset_rules and
         "Shadowsocks ipset restore batch status propagation regression: PASS" in start_status_test and
         'MOCK_IPSET_RESTORE_STATUS=61' in start_status_test,
