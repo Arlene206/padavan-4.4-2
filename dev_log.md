@@ -1,3 +1,14 @@
+## 2026-12-27 — Trigger production firmware builds for dogcom package changes
+
+- Base main: 457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e; result: THIS COMMIT.
+- Exact 457 dogcom CLI workflow #52171229394 PASS: host package build completed without uninitialized/address warnings in dogcom main.c; four missing/invalid CLI path checks passed.
+- Exact 457 Process inventory #52171229361, 802.1x #52171229327, workflow-size #52171229342, AI handoff #52171229428 and inspected MiniUPnP jobs PASS. HTTPD #52171229399 remained in progress at the last poll.
+- Inspection showed neither XY-C1 nor DBDC production firmware workflow included `trunk/user/dogcom/**` in its push path filters; DBDC also has a pull_request filter. Added the package path to XY-C1 push and DBDC push+pull_request so the dogcom safety patch receives MIPS production build/TRX/artifact validation.
+- Prior exact 80f production build is green: XY-C1 #52169373788 and both DBDC boards in #52169373805 passed Build, TRX/binary validation and artifact upload. Those builds predate dogcom patch 457; do not treat them as dogcom validation.
+- No local MIPS build or physical router L4 is claimed.
+
+---
+
 ## 2026-12-28 — Guard dogcom CLI path arguments against uninitialized pointers
 
 - Base main: 553432975c2d84a0a89a9178529ede6bfe4a0687; result: THIS COMMIT.

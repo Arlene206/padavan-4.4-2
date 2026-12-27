@@ -9,27 +9,28 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before this slice: `553432975c2d84a0a89a9178529ede6bfe4a0687` (`test(rc): align wireless capture source checks`).
+- Current `main` before this slice: `457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e` (`fix(dogcom): validate CLI path arguments`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
 
-- Main currently includes production fix 80f172cafca549a02b2a09433c4af0977996db8e that removed premature #undef RC_BRIDGE_CAPTURE_STATUS after init_bridge(); the macro now covers later switch link/storm/VLAN invocations.
-- Exact 80f firmware validation completed successfully for both DBDC boards on the 80f production-source SHA: JCG-836PRO #52169373805 and JCG-Q10Pro #52169373805 both passed cross-build, DBDC RC/TRX verification and artifact upload. XY-C1 #52169373788 completed Build, TRX verification and artifact upload successfully as well. These runs validate production source tree at 80f; descendants through 553 contain only workflow/docs changes from 80f, confirmed by compare 80f...3a and the intervening workflow/docs commits.
-- Exact 553432975c2d84a0a89a9178529ede6bfe4a0687 Process lifecycle regression #52170578556 PASS. Exact 3a WAN route #52170104059 PASS. Exact 3a host safety checks (802.1x, HTTPD, AI docs, workflow size, MiniUPnP) all PASS. Exact 3a XY workflow was host-only; its firmware build steps were skipped because no production input changed, so it is not separately described as a 3a firmware build.
-- PVID error path audit found no source defect: MTK/RTL ioctl wrappers return positive errno; switch_status_read_vlan_pvid normalizes to negative errno and tests EIO/ENODEV; read-error precedence and restart-on-unknown-PVID are covered; rc_first_service_start_status keeps the first nonzero; rc_notify_merge_action_result intentionally collapses nonzero into sticky marker failure and is tested.
-- Fresh production build logs for the successful 80f DBDC build exposed upstream dogcom CLI warnings: main.c compares the non-null array mode to NULL and reads file_path before initialization when -c is omitted; realpath return values are also unchecked before using their output buffers. This follow-up adds a pinned-source patch and host CLI regression before considering this defect closed.
-- The source archive is dogcom v1.6.2-pdv from hanwckf/dogcom, built by trunk/user/dogcom/Makefile. The project patch is applied after extraction and before the package build. No local firmware build or physical router L4 validation is claimed.
+- Dogcom CLI path safety patch is in main SHA `457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e`. It initializes `file_path`, removes bogus array-vs-NULL checks, validates both `realpath()` and `strdup()` results, and uses `mode[0]` for the final required-option gate. Makefile applies the pinned-source patch after archive extraction and before compilation, with an idempotence marker.
+- Exact 457 Dogcom CLI regression #52171229394 PASS: patched package built without `main.c` uninitialized/address warnings, and four missing/invalid CLI-path tests passed. Exact 457 Process inventory #52171229361, 802.1x #52171229327, workflow-size guard #52171229342, AI docs #52171229428 and inspected MiniUPnP checks PASS. HTTPD #52171229399 was in progress at the last exact-457 poll.
+- Production firmware validation remains exact 80f source SHA: XY-C1 #52169373788 Build/TRX/artifact all PASS; DBDC #52169373805 JCG-836PRO and JCG-Q10Pro Build/RC+TRX/artifact all PASS. Commits 3a, 553 and 457 after 80f are workflow/package refinements, not source changes used by that older firmware build.
+- Found missing CI trigger coverage: neither XY-C1 nor DBDC firmware workflow watched `trunk/user/dogcom/**`, so the new dogcom package patch could pass host testing without an automatic MIPS firmware build. This slice adds the package path to XY-C1 push and DBDC push/pull_request path filters; workflow-file changes also trigger the corresponding push workflows. Exact-head firmware Build/TRX/artifacts must be inspected after this commit.
+- PVID error path audit found no defect: backend positive errno is normalized to negative in `switch_status_read_vlan_pvid`; read-error precedence and restart-on-unknown-PVID are tested; `rc_first_service_start_status` preserves first nonzero status; notification marker merge is intentionally sticky boolean state, separately tested.
+- No physical router L4 validation is claimed.
 
 ## Verification boundary
 
 - Only Actions with `head_sha` exactly matching the commit under test count as evidence.
 - Do not treat queued, pending, cancelled or superseded workflows as PASS.
-- No local compiler/test, MIPS firmware build, TRX verification, artifact upload or physical router validation is claimed.
+- Dogcom host build/CLI regression is PASS on exact SHA 457; exact SHA 457 MIPS build is pending until the firmware path-filter-triggered runs complete.
+- No local compiler/test, MIPS firmware build or physical router validation is claimed from this environment.
 - Physical router L4 remains NOT VERIFIED.
 ## Exact first action for the next GPT
 
-1. Check the exact-head dogcom CLI regression workflow. Require host build to have no main.c uninitialized/address warnings and all four invalid/missing CLI path cases to return the expected status without crashing.
-2. Confirm the Makefile patch step is idempotent on clean extraction and that firmware builds still compile the patched dogcom source. The 80f XY-C1 plus both DBDC boards already completed Build + TRX + artifact success on that production-source SHA.
-3. Continue with the next actionable compiler/runtime issue from exact production workflows. Keep main-only complete-tree atomic commits and non-forced expected-SHA updates; backup remains immutable.
+1. Inspect exact-head XY-C1 and DBDC firmware workflows triggered by the dogcom path-filter update. Require the dogcom package to compile from patched source, then confirm TRX/binary verification and artifact upload for XY-C1, JCG-836PRO and JCG-Q10Pro on the same SHA.
+2. Check exact-head HTTPD and any remaining host workflows after the 457 pass snapshot.
+3. Continue with the first actionable source/compiler defect from these builds. Keep main-only complete-tree atomic commits, non-forced expected-SHA updates, and leave the backup branch immutable.
