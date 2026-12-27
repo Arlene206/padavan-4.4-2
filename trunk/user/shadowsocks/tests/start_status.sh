@@ -1860,6 +1860,47 @@ gfw_output_stage_count=$(find "$TMP_DIR/dnsmasq.dom" -mindepth 1 -maxdepth 1 -ty
 	fail "ipset_r left private GFWList staging directories after successful publication"
 echo "Shadowsocks GFWList successful staged publication regression: PASS"
 
+# Persistent-copy rename failure must not publish a partial persistent list.
+rm -f "$GFW_CONFIG" "$GFW_OUTPUT"
+: > "$CALL_LOG"
+if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=router MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
+	MOCK_GFW_OUTPUT="$GFW_OUTPUT" MOCK_DOMAIN_MV_FAIL_DEST="$GFW_CONFIG" \
+	MOCK_DOMAIN_MV_FAIL_STATUS=69 sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute GFW persistent rename failure"
+fi
+[ "$gfw_status" -eq 69 ] ||
+	fail "ipset_r masked GFW persistent-list rename failure (got $gfw_status)"
+[ ! -e "$GFW_CONFIG" ] || fail "ipset_r published a GFW persistent list after rename failed"
+[ ! -e "$GFW_OUTPUT" ] || fail "ipset_r generated runtime GFW output after persistent rename failed"
+gfw_copy_stage_count=$(find "$GFW_DIR" -mindepth 1 -maxdepth 1 -type d \
+	-name '.shadowsocks-gfwlist-copy.*' | wc -l | tr -d ' ')
+[ "$gfw_copy_stage_count" -eq 0 ] || fail "ipset_r left GFW copy stages after rename failure"
+
+# Runtime Lua output rename failure must also leave no published partial file.
+printf 'preexisting-persistent-gfw-list\n' > "$GFW_CONFIG"
+rm -f "$GFW_OUTPUT"
+: > "$CALL_LOG"
+if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=gfw MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
+	MOCK_GFW_OUTPUT="$GFW_OUTPUT" MOCK_DOMAIN_MV_FAIL_DEST="$GFW_OUTPUT" \
+	MOCK_DOMAIN_MV_FAIL_STATUS=70 sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute GFW runtime rename failure"
+fi
+[ "$gfw_status" -eq 70 ] ||
+	fail "ipset_r masked GFW runtime-list rename failure (got $gfw_status)"
+[ ! -e "$GFW_OUTPUT" ] || fail "ipset_r published GFW runtime output after rename failed"
+[ "$(cat "$GFW_CONFIG")" = 'preexisting-persistent-gfw-list' ] ||
+	fail "ipset_r changed the persistent GFWList while runtime publication failed"
+gfw_output_stage_count=$(find "$TMP_DIR/dnsmasq.dom" -mindepth 1 -maxdepth 1 -type d \
+	-name '.shadowsocks-gfwlist-output.*' | wc -l | tr -d ' ')
+[ "$gfw_output_stage_count" -eq 0 ] || fail "ipset_r left GFW output stages after rename failure"
+echo "Shadowsocks GFWList atomic rename failure regression: PASS"
+
 
 # ipset -! tolerates duplicate members but still reports real backend failures.
 # Every requested member must be added or the owning firewall stage must stop.
