@@ -316,9 +316,17 @@ for call, operation, captured_errno in (
     ("br_add_del_if(IFNAME_BR, IFNAME_MAC2, 1)", "attach GMAC2 secondary interface", True),
 ):
     if captured_errno:
-        capture = "RC_BRIDGE_CAPTURE_STATUS(operation_status, " + call + "); rc_bridge_init_record(&bridge_status, \"" + operation + "\", operation_status); bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);'
+        capture = (
+            "RC_BRIDGE_CAPTURE_STATUS(operation_status, " + call
+            + '); rc_bridge_init_record(&bridge_status, "' + operation
+            + '", operation_status); bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);'
+        )
     else:
-        capture = "operation_status = " + call + '; rc_bridge_init_record(&bridge_status, \"" + operation + "\", operation_status); bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);'
+        capture = (
+            "operation_status = " + call
+            + '; rc_bridge_init_record(&bridge_status, "' + operation
+            + '", operation_status); bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);'
+        )
     assert capture in bridge_compact, operation
 
 bridge_operation_status = function_body(policy, "rc_bridge_init_operation_status(")

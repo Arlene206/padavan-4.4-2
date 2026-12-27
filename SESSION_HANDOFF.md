@@ -9,11 +9,13 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before the bridge wait checker repair: `4a6b4e9d580c2cbd68cc0967cc3fc8fd118b494d` (`fix(rc): remove duplicate errno helper include`).
+- Current `main` before the bridge/PID1 checker repair: `565e177b28c2624c3a2d6d01f83b6947ec48b833` (`test(rc): align bridge errno capture source checks`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
+
+- Exact 565 push CI exposed two test-only errors in the bridge/PID1 checker follow-up: bridge wait run #52164483271 failed on malformed Python in `check_bridge_init_waits.py`; AliyunDrive lifecycle run #52164483289 reached `dev_init_boot_policy.sh`, whose early-lock regressions printed PASS, then `check_dev_init_boot.py` raised `NameError` because `bridge_policy_test` had not been loaded. Both checker defects are corrected in this slice; the runtime shell-policy regressions themselves passed.
 
 - Exact bridge workflow on source SHA 3c2c73f3f779fcc2d97da96621585625216ecd79: run #52164075818 compiled and passed the GNU89 bridge policy regression, shared EINTR service-wait regression, LAN restart stop-stage regression and AP-DHCP teardown ordering, then failed only in scripts/check_bridge_init_waits.py:319. The checker expected direct operation_status = set_interface_hwaddr(...) assignments; the production source intentionally uses RC_BRIDGE_CAPTURE_STATUS(...) to snapshot/normalize errno before recording. No production compile or policy test failed. The checker now accepts the wrapper for the 12 errno-bearing calls while retaining direct assignment requirements for the three nonwrapped operations.
 
@@ -58,7 +60,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head push Actions after the bridge wait checker repair. Confirm the bridge workflow passes its final source contract, and confirm XY-C1 passes the service-start include-scope check then RWFS/Optware integration before considering MIPS build/TRX/upload.
-2. Source SHA 3c2c73f3f779fcc2d97da96621585625216ecd79 bridge workflow #52164075818: GNU89 bridge policy regression, shared EINTR wait regression, LAN restart stop-stage regression and AP-DHCP teardown ordering all PASS; only final scripts/check_bridge_init_waits.py:319 failed on an obsolete direct-assignment expectation. The checker now accepts RC_BRIDGE_CAPTURE_STATUS for errno-bearing operations while retaining direct-assignment requirements for the three nonwrapped operations.
-3. Current main baseline for the checker repair: 4a6b4e9d580c2cbd68cc0967cc3fc8fd118b494d, which removed the redundant service_start_status.h include after XY-C1 parent ce run #52163639584 failed the include-scope check. Verify the include-scope step on descendant exact SHA.
-4. Continue the caller ABI audit after the checker repair: inspect create_vlan_iface(), gen_ralink_config_*(), switch_config_*() and bridge wait/guest rollback helpers. Trace each producer's errno and cleanup behavior before changing callers. Atomic main-only commits; immutable backup unchanged; no development branches or PRs.
+1. Fetch live main and inspect exact-head Actions for this checker repair commit. Confirm LAN bridge wait and AliyunDrive lifecycle workflows pass their source-check steps; verify XY-C1 reaches RWFS/Optware validation before considering MIPS build/TRX/artifact upload.
+2. Exact 565 SHA `565e177b28c2624c3a2d6d01f83b6947ec48b833`: bridge wait run #52164483271 failed because `check_bridge_init_waits.py` had malformed Python string concatenation; AliyunDrive lifecycle run #52164483289 failed after early-lock shell tests passed because `check_dev_init_boot.py` lacked the bridge policy test-file binding. Both are fixed in this checker-only commit.
+3. The 565 tree includes earlier production fixes: loopback ifconfig errno normalization and 18 `init_bridge()` legacy -1/errno operations normalized before first-error recording. Older-parent Actions do not validate descendants.
+4. Resume source ABI audit of `create_vlan_iface()`, `gen_ralink_config_*()`, `switch_config_*()` and bridge wait/guest rollback helpers. Trace producer errno and cleanup before changing production code. Keep complete-tree atomic main commits with expected-SHA non-forced ref updates; immutable backup remains unchanged.

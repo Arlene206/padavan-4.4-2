@@ -18,6 +18,7 @@ wan_nvram_policy = (root / "trunk/user/rc/src/wan_nvram_status_policy.h").read_t
 wan_nvram_test = (root / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
 service_start_status_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_text()
+bridge_policy_test = (root / "trunk/user/rc/src/tests/bridge_init_policy.c").read_text()
 tcp_policy = (root / "trunk/user/rc/src/tcp_tweaks_policy.h").read_text()
 tcp_test = (root / "trunk/user/rc/src/tests/tcp_tweaks_policy.c").read_text()
 gai_policy = (root / "trunk/user/rc/src/libc_gai_policy.h").read_text()

@@ -1,8 +1,8 @@
-## 2026-12-27 — Align bridge init wait checker with errno-capturing operation wrapper
+## 2026-12-27 — Repair bridge and PID1 source checker integration
 
-- Exact bridge run #52164075818 for source SHA 3c2c73f3f779fcc2d97da96621585625216ecd79 compiled and passed the GNU89 bridge policy regression, shared EINTR service-wait regression, LAN restart stop-stage regression and AP-DHCP teardown-order check. Its final scripts/check_bridge_init_waits.py step failed at line 319 because the checker expected operation_status = set_interface_hwaddr(...) while the bridge source now intentionally invokes the operation through RC_BRIDGE_CAPTURE_STATUS(...).
-- Updated the source checker to distinguish the 12 legacy errno-bearing calls that must use the capture wrapper from the three create_vlan_iface()/init_bridge_add_bridge() calls that retain their own result policy. Added direct assertions for the bridge operation-status normalizer and its -1/errno unit tests.
-- This is checker drift; the bridge policy executable itself passed. The repair must be evaluated on its own exact head SHA. No local build or hardware result is claimed.
+- Exact main `565e177b28c2624c3a2d6d01f83b6947ec48b833` Actions exposed two test-only defects in the prior checker update. LAN bridge wait run #52164483271 could not parse `scripts/check_bridge_init_waits.py` because capture-string concatenation had mismatched quotes. AliyunDrive lifecycle run #52164483289 passed its CLI and daemon regressions; its pre-mdev lock-policy shell tests emitted expected fail-closed diagnostics and printed PASS, but `check_dev_init_boot.py` then raised `NameError: bridge_policy_test is not defined`.
+- Fixed both checker defects: parenthesized, valid Python concatenation for wrapped and direct expected-source strings; loaded `trunk/user/rc/src/tests/bridge_init_policy.c` before asserting the added test.
+- These are checker issues, not bridge or AliyunDrive production failures. Recheck both workflows on the new exact SHA. No local compiler/test, MIPS firmware build, TRX artifact or router hardware result is claimed.
 
 ---
 
