@@ -282,10 +282,13 @@ assert 'if(smartdns_mode==1)' in smartdns_restart_compact
 assert smartdns_restart_compact.index("if(config_status!=0)") < smartdns_restart_compact.index("if(smartdns_mode==1)") < smartdns_restart_compact.index(
     'services_protected_listener_start_status("SmartDNS")'
 ) < smartdns_restart_compact.index('eval("/usr/bin/smartdns.sh","restart")')
-revoke_start = services_source.rindex("services_stop_protected_listeners_on_revoke(int allow_listeners)")
-revoke = services_source[revoke_start:]
-assert "#if defined(APP_SMARTDNS)" in revoke
-assert "stop_smartdns," in revoke
+protected_array_start = services_source.index(
+    "services_protected_listener_boot_stop_functions[] = {"
+)
+protected_array_end = services_source.index("};", protected_array_start)
+protected_stops = services_source[protected_array_start:protected_array_end]
+assert "#if defined(APP_SMARTDNS)" in protected_stops
+assert "stop_smartdns," in protected_stops
 
 firewall_add = body(script, 'smartdns_firewall_add () {', '\\n}\\n\\nsmartdns_firewall_delete')
 firewall_delete = body(script, 'smartdns_firewall_delete () {', '\\n}\\n\\nChange_iptable')

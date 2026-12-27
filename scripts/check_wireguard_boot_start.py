@@ -76,11 +76,7 @@ def main() -> None:
     start_call_at = wireguard_boot.index("wireguard_start_status = start_wireguard();")
     start_errno_at = wireguard_boot.index("wireguard_start_errno = errno;", start_call_at)
     start_log_at = wireguard_boot.index('"WireGuard boot startup failed (status=%d)"', start_errno_at)
-    stop_call_at = wireguard_boot.index("wireguard_start_status = stop_wireguard();")
-    stop_errno_at = wireguard_boot.index("wireguard_start_errno = errno;", stop_call_at)
-    stop_log_at = wireguard_boot.index('"WireGuard containment after firewall/WAN rejection failed (status=%d)"', stop_errno_at)
-    require(start_call_at < start_errno_at < start_log_at and
-            stop_call_at < stop_errno_at < stop_log_at,
+    require(start_call_at < start_errno_at < start_log_at,
             "WireGuard launcher errno must be captured before diagnostics can overwrite it")
     require('"WireGuard", "wireguard_enable", &wireguard_enable' in wrapper and
             "if (config_status != 0)" in wrapper and

@@ -104,14 +104,17 @@ assert (
     < snapshot_errno_restore < snapshot_return
 )
 
-remote_stops = body(
+remote_array_start = SERVICES.index("services_remote_listener_boot_stop_functions[] = {")
+remote_array_end = SERVICES.index("};", remote_array_start)
+remote_stops = SERVICES[remote_array_start:remote_array_end]
+remote_stop_body = body(
     SERVICES,
     "static int\nservices_stop_remote_listeners_on_revoke(int allow_remote_listeners)\n{",
 )
 assert "stop_vpn_server" in remote_stops
 assert "#if defined(APP_WIREGUARD)" in remote_stops
 assert "stop_wireguard" in remote_stops
-assert "firewall_startup_policy_stop_protected_listeners_if_denied(" in remote_stops
+assert "firewall_startup_policy_stop_protected_listeners_if_denied(" in remote_stop_body
 
 boot_setter = body(SERVICES, "services_set_vpn_server_boot_start_allowed(")
 assert "vpn_server_runtime_start_allowed = vpn_server_boot_start_allowed;" in boot_setter
