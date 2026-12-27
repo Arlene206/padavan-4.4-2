@@ -189,9 +189,12 @@ require("procps_pidlist_vector_grow_with" in FIND_PID and
         "pidList = xzalloc(" not in FIND_PID and
         "return xrealloc(items, bytes);" not in FIND_PID,
         "find_pid_by_name must use recoverable, nonfatal allocation paths")
-require("comm_match(p, procName)" in name_matcher and
-        "bb_basename(p->argv0)" in name_matcher,
-        "the shared process-name matcher must preserve comm and argv0 matching semantics")
+comm_matcher = body(FIND_PID, "static int comm_match(")
+require("procps_name_comm_argv_matches(" in comm_matcher and
+        "p->comm, p->argv0, p->argv_len, procName" in comm_matcher and
+        "return comm_match(p, procName);" in name_matcher and
+        "p->argv0" not in name_matcher,
+        "the shared process-name matcher must correlate bounded argv with /proc stat comm")
 
 name_reader = body(FIND_PID, "static int procps_name_read_file(")
 name_stat = body(FIND_PID, "static int procps_name_read_stat(")
