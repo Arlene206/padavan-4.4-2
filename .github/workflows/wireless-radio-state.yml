@@ -1022,6 +1022,16 @@ jobs:
           assert "if(was_on==requested_on||(!enabled&&requested_on))" in toggle_operation_compact
           assert "if (is_5g)" in toggle_operation
           assert "return control_radio_wl(requested_on, 1);" in toggle_operation
+          notify_status_at = toggle_operation.index("notify_status = notify_watchdog_wifi(is_5g);")
+          notify_gate_at = toggle_operation.index(
+              "notification_error = watchdog_wifi_toggle_notification_error(requested_on, notify_status);"
+          )
+          notify_failure_at = toggle_operation.index("if (notification_error != 0)", notify_gate_at)
+          control_wl_at = toggle_operation.index("return control_radio_wl(requested_on, 1);")
+          control_rt_at = toggle_operation.index("return control_radio_rt(requested_on, 1);")
+          assert notify_status_at < notify_gate_at < notify_failure_at < min(control_wl_at, control_rt_at)
+          assert "errno = notification_error;" in toggle_operation[notify_failure_at:min(control_wl_at, control_rt_at)]
+          assert "return -notification_error;" in toggle_operation[notify_failure_at:min(control_wl_at, control_rt_at)]
           assert "return control_radio_rt(requested_on, 1);" in toggle_operation
           assert "return manual_toggle_radio_operation(0, radio_on, NULL, NULL, NULL);" in function_body(
               source, "manual_toggle_radio_rt(int radio_on)")

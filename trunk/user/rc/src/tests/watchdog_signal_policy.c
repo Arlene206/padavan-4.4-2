@@ -168,6 +168,20 @@ test_wifi_notification_restarts_missing_watchdog_and_retries_signal(void)
 	return 0;
 }
 
+static int
+test_manual_toggle_notification_fails_closed_only_for_radio_on(void)
+{
+	CHECK(watchdog_wifi_toggle_notification_error(1, 0) == 0);
+	CHECK(watchdog_wifi_toggle_notification_error(1, EIO) == EIO);
+	CHECK(watchdog_wifi_toggle_notification_error(1, -1) == EIO);
+	CHECK(watchdog_wifi_toggle_notification_error(0, 0) == 0);
+	CHECK(watchdog_wifi_toggle_notification_error(0, ENOENT) == 0);
+	CHECK(watchdog_wifi_toggle_notification_error(0, -1) == 0);
+	CHECK(watchdog_wifi_toggle_notification_error(-1, 0) == EINVAL);
+	CHECK(watchdog_wifi_toggle_notification_error(2, EIO) == EINVAL);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -180,6 +194,7 @@ main(void)
 	CHECK(test_scheduled_state_commits_only_after_pid1_accepts_notification() == 0);
 	CHECK(test_wifi_band_signals_are_independent() == 0);
 	CHECK(test_wifi_notification_restarts_missing_watchdog_and_retries_signal() == 0);
+	CHECK(test_manual_toggle_notification_fails_closed_only_for_radio_on() == 0);
 	puts("watchdog signal and schedule notification policy: PASS");
 	return 0;
 }

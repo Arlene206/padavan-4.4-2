@@ -122,4 +122,18 @@ watchdog_wifi_notification_error(int signal_status, int signal_errno,
 	return retry_status > 0 ? retry_status : EIO;
 }
 
+/*
+ * Manual radio activation must not proceed without a confirmed watchdog
+ * notification. Power-off remains available even when monitoring is down.
+ */
+static inline int
+watchdog_wifi_toggle_notification_error(int requested_on, int notification_status)
+{
+	if (requested_on != 0 && requested_on != 1)
+		return EINVAL;
+	if (!requested_on || notification_status == 0)
+		return 0;
+	return notification_status > 0 ? notification_status : EIO;
+}
+
 #endif /* WATCHDOG_SIGNAL_POLICY_H */

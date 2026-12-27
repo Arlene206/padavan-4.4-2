@@ -5487,6 +5487,7 @@ manual_toggle_radio_operation(int is_5g, int requested_on,
 			      int *effective_request_out)
 {
 	int enabled = 0, was_on = 0, status;
+	int notify_status, notification_error;
 
 	if (radio_enabled_out)
 		*radio_enabled_out = 0;
@@ -5526,7 +5527,16 @@ manual_toggle_radio_operation(int is_5g, int requested_on,
 	if (was_on == requested_on || (!enabled && requested_on))
 		return 0;
 
-	(void)notify_watchdog_wifi(is_5g);
+	notify_status = notify_watchdog_wifi(is_5g);
+	notification_error = watchdog_wifi_toggle_notification_error(
+		requested_on, notify_status);
+	if (notification_error != 0) {
+		errno = notification_error;
+		logmessage(LOGNAME,
+			   "manual %s radio activation aborted because watchdog notification failed (status=%d)",
+			   is_5g ? "5GHz" : "2.4GHz", notification_error);
+		return -notification_error;
+	}
 	logmessage(LOGNAME, "Perform manual toggle %s radio: %s",
 		   is_5g ? "5GHz" : "2.4GHz", requested_on ? "ON" : "OFF");
 	if (is_5g)
