@@ -4131,7 +4131,7 @@ start_8021x_wl(void)
 	status = doSystem("iwpriv %s set %s=%d",
 			  wifname, "KickStaRssiLow", wl_KickStaRssiLow);
 	operation_errno = errno;
-	status = rc_service_start_status_with_errno(0, status, operation_errno);
+	status = rc_service_system_command_status(status, operation_errno);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "5GHz RSSI kick threshold update failed (status=%d)", status);
@@ -4141,7 +4141,7 @@ start_8021x_wl(void)
 	status = doSystem("iwpriv %s set %s=%d",
 			  wifname, "AssocReqRssiThres", wl_AssocReqRssiThres);
 	operation_errno = errno;
-	status = rc_service_start_status_with_errno(0, status, operation_errno);
+	status = rc_service_system_command_status(status, operation_errno);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "5GHz association RSSI threshold update failed (status=%d)", status);
@@ -4292,7 +4292,7 @@ start_8021x_rt(void)
 	status = doSystem("iwpriv %s set %s=%d",
 			  wifname, "KickStaRssiLow", rt_KickStaRssiLow);
 	operation_errno = errno;
-	status = rc_service_start_status_with_errno(0, status, operation_errno);
+	status = rc_service_system_command_status(status, operation_errno);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "2.4GHz RSSI kick threshold update failed (status=%d)", status);
@@ -4302,7 +4302,7 @@ start_8021x_rt(void)
 	status = doSystem("iwpriv %s set %s=%d",
 			  wifname, "AssocReqRssiThres", rt_AssocReqRssiThres);
 	operation_errno = errno;
-	status = rc_service_start_status_with_errno(0, status, operation_errno);
+	status = rc_service_system_command_status(status, operation_errno);
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "2.4GHz association RSSI threshold update failed (status=%d)", status);
