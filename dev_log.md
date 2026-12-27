@@ -1,3 +1,11 @@
+## 2026-12-27 — Give PID 1 telnetd source checks a dedicated stop-finisher contract
+
+- Exact-SHA PID 1 run #52135813182 on `ef0302af9ccb179d702a08b0ac94be4cb44d44a3` passed all GNU89/ASan policy tests, then failed the final Python integration checker because it still grouped `stop_telnetd()` with start/run wrappers and expected `telnetd_lifecycle_lock_finish()`. Public telnetd stop now intentionally clears errno, captures the stop result/errno, and calls `telnetd_stop_lifecycle_lock_finish()`; the dedicated telnetd checker already validates that contract.
+- Removed only stop_telnetd from the PID 1 generic start/run loop and added explicit assertions for clear/call/capture/finish ordering, shared stop errno normalization, and lifecycle-lock release. Production code unchanged; the PID 1 workflow must rerun on this SHA.
+- Process-inventory SSH checker repair landed as `6f98381226c7032a3053fc65ae8a168f95c2afc0`; its new exact run was queued at last check. Crond exact run #52135355028 and Logger exact run #52134666163 passed. The corrected handoff docs run on `44178d60a90f15cda21acff5467558701a97799f` was in progress at last poll. No local test claim.
+
+---
+
 ## 2026-12-27 — Separate SSH stop contract in the process lifecycle source checker
 
 - Exact-SHA Process inventory run #52135185771 on `91c034391e91fb1821d6610ccebc4249d9c70876` passed process-consumer inventory, daemon-policy checks, shared shell regressions and all earlier GNU89/ASan policy suites, then failed the SSH firewall policy checker at `scripts/check_sshd_firewall_status.py:303`. Its generic public-entry loop still required `sshd_lifecycle_lock_finish()` for `stop_sshd()`, but the production stop fix correctly uses `sshd_stop_lifecycle_lock_finish()`.

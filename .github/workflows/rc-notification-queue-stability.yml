@@ -839,13 +839,29 @@ jobs:
           assert "telnetd_lifecycle_lock_release(lock_fd)" in telnet_finish
           for public_name, internal_name in (
               ("start_telnetd(void)", "start_telnetd_unlocked()"),
-              ("stop_telnetd(void)", "stop_telnetd_unlocked()"),
               ("run_telnetd(void)", "run_telnetd_unlocked()"),
           ):
               public = function_body(services, public_name)
               assert "telnetd_lifecycle_lock_acquire()" in public
               assert internal_name in public
               assert "telnetd_lifecycle_lock_finish(" in public
+          telnet_stop_public = function_body(services, "stop_telnetd(void)")
+          telnet_stop_compact = " ".join(telnet_stop_public.split())
+          telnet_stop_finish = function_body(
+              services, "telnetd_stop_lifecycle_lock_finish(int lock_fd, int status, int operation_errno)"
+          )
+          assert "errno = 0;" in telnet_stop_public
+          assert "status = stop_telnetd_unlocked();" in telnet_stop_public
+          assert "stop_errno = errno;" in telnet_stop_public
+          assert "telnetd_stop_lifecycle_lock_finish(lock_fd, status, stop_errno)" in telnet_stop_compact
+          telnet_stop_call = telnet_stop_public.index("status = stop_telnetd_unlocked();")
+          telnet_stop_capture = telnet_stop_public.index("stop_errno = errno;", telnet_stop_call)
+          telnet_stop_finish_call = telnet_stop_public.index(
+              "telnetd_stop_lifecycle_lock_finish(", telnet_stop_capture
+          )
+          assert telnet_stop_public.index("errno = 0;") < telnet_stop_call < telnet_stop_capture < telnet_stop_finish_call
+          assert "rc_service_stop_failure_errno(status, operation_errno)" in telnet_stop_finish
+          assert "telnetd_lifecycle_lock_release(lock_fd)" in telnet_stop_finish
           assert 'TELNETD_LIFECYCLE_LOCK_FILE "/tmp/.telnetd.lifecycle.lock"' in telnet_lock
           assert "O_NOFOLLOW | O_CLOEXEC" in telnet_lock
           assert "st.st_nlink != 1" in telnet_lock
