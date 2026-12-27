@@ -137,6 +137,27 @@ require("pause_errno = lan_restart_stop_errno(pause_status, errno);" in stop_bod
         "AP monitor pause errno is not captured before logging")
 require("conntrack_errno = lan_restart_stop_errno(lan_ip_status, errno);" in stop_body,
         "router-mode old LAN address errno is not saved before logging")
+for capture, diagnostic in (
+    ("conntrack_errno = lan_restart_stop_errno(conntrack_status, errno);",
+     "LAN conntrack cleanup failed"),
+    ("route_errno = lan_restart_stop_errno(route_status, errno);",
+     "LAN route cleanup failed"),
+    ("ipv6_errno = lan_restart_stop_errno(ipv6_status, errno);",
+     "LAN IPv6 address cleanup failed"),
+    ("bridge_errno = lan_restart_stop_errno(bridge_status, errno);",
+     "ifconfig(IFNAME_BR, 0, NULL, NULL);"),
+):
+    require(capture in stop_body and diagnostic in stop_body,
+            "router cleanup errno is not captured before diagnostics: " + diagnostic)
+final_bridge = stop_body.find("bridge_status = ifconfig(IFNAME_BR, 0, NULL, NULL);")
+final_restore = stop_body.find("errno = teardown_errno > 0 ? teardown_errno : EIO;")
+require(final_bridge >= 0 and final_restore > final_bridge,
+        "router final errno is not restored after bridge cleanup")
+require(
+    stop_body.find("teardown_errno = lan_restart_abort_errno(") >
+    stop_body.find("bridge_errno = lan_restart_stop_errno(bridge_status, errno);"),
+    "router cleanup errno aggregation must follow all cleanup operations",
+)
 router_gate = stop_body.find("if (ap_dhcp_stop_status != 0)")
 router_capture = stop_body.find("failure_errno = lan_restart_abort_errno(", router_gate)
 router_log = stop_body.find("refusing router-mode LAN teardown", router_gate)

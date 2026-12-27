@@ -1,3 +1,11 @@
+## 2026-12-27 — Preserve first errno through final router LAN cleanup
+
+- Caller-backed review found the router-mode nonfatal teardown sequence could return the correct first failure status while losing its errno: conntrack flush, route deletion, optional IPv6 cleanup and bridge shutdown each logged or proceeded to later cleanup without retaining the original cause.
+- Captured normalized errno immediately after each operation and restored it after diagnostics. The final return now aggregates errno in the same chronological order as the existing first-failure status policy; AP rollback receives the captured errno across its recovery path as well. Teardown ordering and cleanup behavior are unchanged.
+- Extended the GNU89 LAN policy regression with first-error precedence across conntrack/route/IPv6/bridge failures and strengthened the source-contract checker for capture-before-log and final restore order. Exact-SHA Actions are required before closure.
+
+---
+
 ## 2026-12-27 — Correct normalized Samba diagnostic matcher
 
 - Exact-main Storage daemon stop errno run #52129781643 on `b612585f77d3dabf0cea321efc53e15bf5bce6bf`: GNU89 storage policy regression PASS; the checker advanced past the FTP contract and then failed because its compacted Samba function had the diagnostic phrase normalized without spaces, while the assertion still retained spaces within the string literal.

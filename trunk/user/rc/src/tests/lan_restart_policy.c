@@ -59,6 +59,22 @@ static void test_router_dhcp_refusal_keeps_first_errno(void)
 	assert(lan_restart_abort_errno(-1, 0, EBUSY, EBUSY) == EIO);
 }
 
+static void test_router_cleanup_keeps_first_errno(void)
+{
+	int first_errno;
+
+	/* conntrack snapshot/flush must outrank later route, IPv6 and bridge errors. */
+	first_errno = lan_restart_abort_errno(-1, EACCES, -1, ENOENT);
+	first_errno = lan_restart_abort_errno(first_errno, first_errno, -1, EIO);
+	first_errno = lan_restart_abort_errno(first_errno, first_errno, -1, EBUSY);
+	assert(first_errno == EACCES);
+
+	/* With no earlier error, the first failed cleanup step supplies errno. */
+	first_errno = lan_restart_abort_errno(0, 0, -1, ENOENT);
+	first_errno = lan_restart_abort_errno(first_errno, first_errno, -1, EIO);
+	assert(first_errno == ENOENT);
+}
+
 static void test_router_rollback_requires_completed_ap_dhcp_stop(void)
 {
 	/* Failed old AP udhcpc stop: preserve the old bridge and keep DNSMasq down. */
@@ -85,6 +101,7 @@ int main(void)
 	test_router_teardown_preserves_earlier_address_read_error();
 	test_ap_teardown_errno_survives_rollback_and_resume();
 	test_router_dhcp_refusal_keeps_first_errno();
+	test_router_cleanup_keeps_first_errno();
 	test_router_rollback_requires_completed_ap_dhcp_stop();
 	puts("LAN restart stop-stage rollback policy: PASS");
 	return 0;

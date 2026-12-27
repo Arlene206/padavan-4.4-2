@@ -2634,7 +2634,7 @@ static int
 stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 {
 	int conntrack_status = 0, route_status = 0, ipv6_status = 0;
-	int conntrack_errno = 0;
+	int conntrack_errno = 0, route_errno = 0, ipv6_errno = 0, bridge_errno = 0;
 	int ap_dhcp_stop_status = -1, ap_dhcp_stop_errno = 0;
 	int gateway_status;
 	char ap_gateway[16] = "";
@@ -2774,39 +2774,65 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 		 * success. Retain the error but continue independent teardown.
 		 */
 		if (lan_ip_status == 0 && wan_ipv4_literal_is_usable_unicast(lan_ip)) {
+			errno = 0;
 			conntrack_status = flush_conntrack_table(lan_ip);
-			if (conntrack_status != 0)
+			conntrack_errno = lan_restart_stop_errno(conntrack_status, errno);
+			if (conntrack_status != 0) {
 				logmessage(LOGNAME, "LAN conntrack cleanup failed (status=%d)",
 					   conntrack_status);
+				errno = conntrack_errno;
+			}
 		}
 
 		/* Remove static routes and retain failure while continuing teardown. */
+		errno = 0;
 		route_status = clear_if_route4(IFNAME_BR);
-		if (route_status != 0)
+		route_errno = lan_restart_stop_errno(route_status, errno);
+		if (route_status != 0) {
 			logmessage(LOGNAME, "LAN route cleanup failed (status=%d)", route_status);
+			errno = route_errno;
+		}
 	}
 
 #if defined (USE_IPV6)
+	errno = 0;
 	ipv6_status = clear_lan_addr6();
-	if (ipv6_status != 0)
+	ipv6_errno = lan_restart_stop_errno(ipv6_status, errno);
+	if (ipv6_status != 0) {
 		logmessage(LOGNAME, "LAN IPv6 address cleanup failed (status=%d)", ipv6_status);
+		errno = ipv6_errno;
+	}
 #endif
 
 	/* Bring down LAN interface */
 	{
-		int bridge_status = ifconfig(IFNAME_BR, 0, NULL, NULL);
-		int teardown_status = rc_first_service_start_status(
+		int bridge_status, teardown_status, teardown_errno;
+
+		errno = 0;
+		bridge_status = ifconfig(IFNAME_BR, 0, NULL, NULL);
+		bridge_errno = lan_restart_stop_errno(bridge_status, errno);
+		teardown_status = rc_first_service_start_status(
 			rc_first_service_start_status(
 				rc_first_service_start_status(conntrack_status, route_status),
 				ipv6_status),
 			bridge_status);
+		teardown_errno = lan_restart_abort_errno(
+			conntrack_status, conntrack_errno, route_status, route_errno);
+		teardown_errno = lan_restart_abort_errno(
+			teardown_errno, teardown_errno, ipv6_status, ipv6_errno);
+		teardown_errno = lan_restart_abort_errno(
+			teardown_errno, teardown_errno, bridge_status, bridge_errno);
 
 		if (is_ap_mode && rc_lan_ap_teardown_recovery_required(
 				    ap_dhcp_stop_status,
 				    rc_first_service_start_status(ipv6_status,
-								  bridge_status)))
+								  bridge_status))) {
+			errno = teardown_errno;
 			teardown_status = lan_ap_teardown_abort_restore(
 				teardown_status, "IPv6/bridge cleanup");
+		} else if (teardown_status != 0) {
+			errno = teardown_errno > 0 ? teardown_errno : EIO;
+		}
 		return teardown_status;
 	}
 }
