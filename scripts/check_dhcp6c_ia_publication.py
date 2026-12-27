@@ -473,7 +473,7 @@ check_exit = function_body(client, "static void check_exit(int force)")
 assert "ifp->shutting_down" in check_exit
 assert "dhcp6c_signal_shutdown_pending(&G.pending_signals)" in check_exit
 assert "dhcp6c_ia_shutdown_ready(client6_has_pending_ia_cleanup(),!TAILQ_EMPTY(&client6_config.event_list))" in "".join(check_exit.split())
-assert "client6_has_pending_ia_cleanup" in client.split("static void check_exit(int force)", 1)[0]
+assert client.index("static int client6_has_pending_ia_cleanup(void);") < client.index("static void check_exit(int force)\\n{")
 assert "test_release_completion_waits_for_pending_kernel_cleanup" in test
 assert "bb_got_signal" not in client and "record_signo" not in client
 assert mainloop.count("client6_check_restart();") == 3
