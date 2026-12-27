@@ -1,3 +1,11 @@
+## 2026-12-27 — Correct normalized Samba diagnostic matcher
+
+- Exact-main Storage daemon stop errno run #52129781643 on `b612585f77d3dabf0cea321efc53e15bf5bce6bf`: GNU89 storage policy regression PASS; the checker advanced past the FTP contract and then failed because its compacted Samba function had the diagnostic phrase normalized without spaces, while the assertion still retained spaces within the string literal.
+- Updated the matcher to `oneormorerequestedSambadaemonsdidnotstop`. This remains checker-only; product source and test binary are unchanged.
+- Run the storage stop-errno suite on the new exact SHA and continue fixing only concrete source-contract mismatches if any remain.
+
+---
+
 ## 2026-12-27 — Fix whitespace normalization in storage errno checker
 
 - Exact-SHA Storage daemon stop errno run #52128680041 on `dd91b3f9c471b5ddfea81b470a38f60f7ec78773`: GNU89 storage policy test PASS; checker failed because it compacts function bodies with `"".join(body.split())` but its new FTP/Samba log-message searches still included spaces inside the quoted component names.
