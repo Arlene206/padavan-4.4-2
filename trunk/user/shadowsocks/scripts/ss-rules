@@ -35,7 +35,7 @@ ss_get_adbyby_insert_position() {
 	done <<-EOF_ADBYBY
 $ss_rules
 EOF_ADBYBY
-	printf '%s\\n' 1
+	printf '%s\n' 1
 }
 
 if SSNU=$(ss_get_adbyby_insert_position); then
