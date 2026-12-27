@@ -1,3 +1,45 @@
+# 2026-12-26 最新接力检查点
+
+## Git 状态
+- 快照 main SHA：`56eae48ce1cb18a9eb948df37180054f0d20bb98`
+- 提交：test(shadowsocks): use unique Lua stage fixture names
+- 启动恢复和备份分支状态确认已在本开发链较早阶段完成，不要重复启动审计。
+- `backup/pre-plugin-overhaul-2026-11-14` 保持冻结，本轮未写入。
+- 源码变更通过完整 Git tree + 单一 commit；main 只用 expected-SHA 非强制更新。
+
+## 已完成的修复切片
+- Shadowsocks firewall include：完整/nat/mangle 快照、状态传播、私有暂存和原子 rename；清理阶段只匹配实际 `-A` 规则，空 include 也原子发布。
+- fplan 与 ipset：bypass 插入和 ipset backend status 传播；router restore 输入先完整生成到私有暂存，检查 generator/filter 后才调用 ipset。
+- DNSMasq 自定义域名配置：两个配置文件私有暂存生成；备份 last-good；第二个 rename 失败时恢复首文件；覆盖原文件存在/不存在两种 rollback 分支。
+- GFWList：检查目录创建、拷贝、Lua 生成、rename；持久源和运行时输出均先写私有 staging 后发布；Lua 接受 `GFWLIST_OUTPUT`，拒绝 symlink 持久目录。
+- ADByBy：修复单字符行号截断，解析完整 PREROUTING 行号并传播 iptables 查询错误。
+- DHCPv6 IA Release：Release event 准备失败时保留 IA；有 watchdog 时定时重试；无 watchdog 时策略允许后续调用重新准备，不提前释放 IA。
+
+## 源码与回归测试快照
+- `start_status.sh`: 2154 lines; orphaned router assertion fragments: 0.
+- DNSMasq pair rollback (previous file exists / does not exist): incomplete.
+- GFWList success, partial failure, atomic rename failure, and symlink destination tests: incomplete.
+- GFW persistent/runtime staging: not detected.
+- Lua `GFWLIST_OUTPUT` destination override: present.
+- DHCPv6 Release timerless retry policy: present.
+- DHCPv6 Release path passes timer availability: not detected.
+
+## 当前 main 精确 SHA 的 Actions
+- #52064259222 XY-C1 Firmware Validation: in_progress/PENDING
+  - Cross-build XY-C1 firmware: in_progress/PENDING
+- #52064259237 Process inventory and lifecycle fail-closed regression: in_progress/PENDING
+  - process-lifecycle-regression: in_progress/PENDING
+- #52064259246 Process lifecycle inventory - 56eae48ce1cb18a9eb948df37180054f0d20bb98: completed/success
+  - inventory: completed/success
+- #52064259263 Shadowsocks proxy process lifecycle regression: completed/success
+  - shadowsocks-lifecycle: completed/success
+
+## 下一轮第一项
+Recheck PENDING jobs for this exact SHA without idling; continue the DHCPv6 IA Release lifetime audit as independent work.
+
+## 验证边界
+Actions 只代表以上精确 SHA 的远程 CI。没有本地固件交叉编译、实体路由器启动、真实 DHCPv6 网络交换或硬件回归；不要声称这些验证通过。
+
 # 2026-12-26 接力检查点（最新）
 
 ## Git 状态

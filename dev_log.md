@@ -1,3 +1,23 @@
+## 2026-12-26 — 最新持续开发记录
+
+- 强化 Shadowsocks firewall/include、fplan/ipset、DNSMasq 双文件原子发布/回滚、GFWList 暂存与错误传播。
+- 增补 DNSMasq 双文件 rollback（原文件有/无）和 GFWList 成功发布、rename 失败、symlink 路径安全回归。
+- 修复 ADByBy 多位行号处理及 iptables 查询错误传播。
+- DHCPv6 IA Release 失败时保留 IA，并扩展无 watchdog 场景的 retry policy。
+- main 快照：`56eae48ce1cb18a9eb948df37180054f0d20bb98`
+- 精确 SHA Actions：
+  - #52064259222 XY-C1 Firmware Validation: in_progress/PENDING
+    - Cross-build XY-C1 firmware: in_progress/PENDING
+  - #52064259237 Process inventory and lifecycle fail-closed regression: in_progress/PENDING
+    - process-lifecycle-regression: in_progress/PENDING
+  - #52064259246 Process lifecycle inventory - 56eae48ce1cb18a9eb948df37180054f0d20bb98: completed/success
+    - inventory: completed/success
+  - #52064259263 Shadowsocks proxy process lifecycle regression: completed/success
+    - shadowsocks-lifecycle: completed/success
+- 下一任务：Recheck PENDING jobs for this exact SHA without idling; continue the DHCPv6 IA Release lifetime audit as independent work.
+- 未进行本地交叉编译或实体路由器验证。
+
+
 ## 2026-12-26 — 继续修复与回归覆盖
 
 - 增补 DNSMasq 双配置文件发布回滚：既有 blacklist 回滚到 last-good；原先无 blacklist 时第二个 rename 失败会移除刚发布的第一文件。
