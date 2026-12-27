@@ -1,3 +1,11 @@
+## 2026-12-27 — Match multiline AP rollback records in wireless source checker
+
+- Exact-head Wireless radio state run #52104041924 on `1d1e0308dec2` failed only at `scripts/check_guest_lan_isolation_status.py:570`: the checker searched a whitespace-sensitive one-line `rc_bridge_init_record()` expression, while `net_lan.c::init_bridge()` correctly formats the call across lines.
+- Reused the checker's existing whitespace-compacted `init_bridge` view for that assertion. The exact operation label, cleanup-status variable, failure gate, and bridge-setup aggregation checks remain enforced; no product C source changed.
+- This is a checker-only regression repair. The new SHA's exact-head Actions are pending; no local full-checkout, MIPS/TRX, or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Fail closed LAN bridge after incomplete APCLI startup rollback
 
 - APCLI startup rollback could fail to bring an interface DOWN while intentionally preserving bridge membership; init_bridge() recorded only the primary startup error and did not feed rollback completeness into the br0-up gate. Guest isolation rollback does not own APCLI.
