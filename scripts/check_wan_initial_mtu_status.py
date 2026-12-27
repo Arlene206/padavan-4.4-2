@@ -393,6 +393,51 @@ for token in (
 ):
     require(token in TEST, "MAN MTU fail-closed coverage missing " + token)
 
+# MAN preflight aborts follow reset_man_vars_status(), which clears wanx_err.
+# A failed checked read/snapshot must republish the marker before returning.
+man_mtu_read = launch_wanx.index(
+    'nvram_status = get_wan_unit_value_int_status(\\n\\t\\tunit, "man_mtu", &man_mtu);'
+)
+man_mtu_failure = launch_wanx.index("if (nvram_status != 0)", man_mtu_read)
+man_mtu_log = launch_wanx.index("cannot read MAN MTU", man_mtu_failure)
+man_mtu_publish = launch_wanx.index(
+    'publish_status = wan_nvram_int_temp_status("wanx_err", 1);', man_mtu_log
+)
+man_mtu_publish_merge = launch_wanx.index(
+    "launch_status = route_status_accumulate(launch_status, publish_status);",
+    man_mtu_publish,
+)
+man_mtu_return = launch_wanx.index("return launch_status;", man_mtu_publish_merge)
+man_snapshot = launch_wanx.index("snapshot_status = wan_static_ipv4_snapshot(")
+man_snapshot_failure = launch_wanx.index(
+    "if (snapshot_status != 0)", man_snapshot
+)
+man_snapshot_log = launch_wanx.index(
+    "cannot snapshot MAN/LAN IPv4 configuration", man_snapshot_failure
+)
+man_snapshot_publish = launch_wanx.index(
+    'publish_status = wan_nvram_int_temp_status("wanx_err", 1);',
+    man_snapshot_log,
+)
+man_snapshot_publish_merge = launch_wanx.index(
+    "launch_status = route_status_accumulate(launch_status, publish_status);",
+    man_snapshot_publish,
+)
+man_snapshot_return = launch_wanx.index(
+    "return launch_status;", man_snapshot_publish_merge
+)
+require(
+    man_mtu_read < man_mtu_failure < man_mtu_log < man_mtu_publish
+    < man_mtu_publish_merge < man_mtu_return
+    and man_snapshot < man_snapshot_failure < man_snapshot_log
+    < man_snapshot_publish < man_snapshot_publish_merge < man_snapshot_return,
+    "MAN checked-read/snapshot preflight failures must republish wanx_err=1 and preserve both primary and marker-write statuses",
+)
+require(
+    '"wanx_err"' in body(WAN, "reset_man_vars_status(void)"),
+    "MAN startup reset must remain linked to its stale-marker clearing contract",
+)
+
 # DHCP-advertised MTU is optional when absent. A failed application is
 # retained as a retry marker so an unchanged renewal cannot silently accept
 # an address/route tuple with an unapplied MTU.

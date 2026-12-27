@@ -3520,7 +3520,7 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 {
 	int launch_status = 0;
 	int man_mtu = 0;
-	int snapshot_status, nvram_status;
+	int snapshot_status, nvram_status, publish_status;
 #if defined (USE_IPV6)
 	int ipv6_type_status, ipv6_is_sit;
 	int ipv6_if_status, ipv6_is_ppp;
@@ -3534,7 +3534,14 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 		logmessage(LOGNAME,
 			   "cannot read MAN MTU for %s (status=%d)",
 			   man_ifname, nvram_status);
-		return nvram_status;
+		launch_status = route_status_accumulate(launch_status, nvram_status);
+		publish_status = wan_nvram_int_temp_status("wanx_err", 1);
+		launch_status = route_status_accumulate(launch_status, publish_status);
+		if (publish_status != 0)
+			logmessage(LOGNAME,
+				   "cannot publish MAN error state after MTU read failure (status=%d)",
+				   publish_status);
+		return launch_status;
 	}
 
 	snapshot_status = wan_static_ipv4_snapshot(
@@ -3546,7 +3553,14 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 		logmessage(LOGNAME,
 			   "cannot snapshot MAN/LAN IPv4 configuration on %s (status=%d)",
 			   man_ifname, snapshot_status);
-		return snapshot_status;
+		launch_status = route_status_accumulate(launch_status, snapshot_status);
+		publish_status = wan_nvram_int_temp_status("wanx_err", 1);
+		launch_status = route_status_accumulate(launch_status, publish_status);
+		if (publish_status != 0)
+			logmessage(LOGNAME,
+				   "cannot publish MAN error state after IPv4 snapshot failure (status=%d)",
+				   publish_status);
+		return launch_status;
 	}
 
 	if (!is_valid_ipv4(man_addr))
@@ -3573,7 +3587,6 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 			launch_status = start_zcip_wan(man_ifname);
 	} else {
 		int man_err = 0, gateway_route_status = 0, route_status, address_status, mtu_status = 0;
-		int publish_status;
 		
 		if (!dhcp_lease_ipv4_is_valid(man_addr) ||
 		    !dhcp_lease_netmask_is_valid(man_mask)) {
