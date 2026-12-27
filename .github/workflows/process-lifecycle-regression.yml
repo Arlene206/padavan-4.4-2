@@ -3317,6 +3317,8 @@ jobs:
           assert services_body.count("rc_service_system_command_status(") >= 3
           assert 'system("/usr/bin/copyscripts.sh")' in init_body
           assert "copyscripts_status = rc_service_system_command_status(" in init_body
+          assert 'system("/sbin/hddtune.sh")' in init
+          assert "hddtune_status = rc_service_system_command_status(" in init
           assert "int lan_start_status = start_lan(is_ap_mode, 0);" in init_body
           assert "boot_services_status = rc_first_service_start_status(" in init_body
           assert "int loopback_start_status = init_loopback();" in init_body

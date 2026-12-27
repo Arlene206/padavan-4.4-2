@@ -5598,17 +5598,18 @@ handle_notifications(void)
 		else if (strcmp(entry->d_name, RCN_RESTART_HDDTUNE) == 0)
 		{
 			int hddtune_status, hddtune_errno;
+			int hddtune_wait_status;
 
 			errno = 0;
-			hddtune_status = system("/sbin/hddtune.sh");
+			hddtune_wait_status = system("/sbin/hddtune.sh");
 			hddtune_errno = errno;
-			hddtune_status = rc_service_start_status_with_errno(
-				0, hddtune_status, hddtune_errno);
+			hddtune_status = rc_service_system_command_status(
+				hddtune_wait_status, hddtune_errno);
 
 			if (hddtune_status != 0)
 				logmessage(LOGNAME,
-					   "HDD tuning script failed (status=%d, errno=%d)",
-					   hddtune_status, hddtune_errno);
+					   "HDD tuning script failed (status=%d, wait_status=%d, errno=%d)",
+					   hddtune_status, hddtune_wait_status, hddtune_errno);
 			action_result = rc_notify_merge_action_result(action_result,
 							      hddtune_status);
 			{
