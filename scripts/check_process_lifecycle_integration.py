@@ -1255,6 +1255,11 @@ assert "if(pid_present)" in identity_recheck_compact
 assert "errno=EAGAIN;" in identity_recheck_compact
 assert "process_pidfile_confirm_absent(path,pid,start_time)" in identity_recheck_compact
 assert "process_pidfile_confirm_identity_absent(path,process_name,pid,start_time,ops,context)" in pidfile_identity_helper_compact
+assert pidfile_identity_helper_compact.count(
+    "process_pidfile_confirm_identity_absent(path,process_name,pid,start_time,ops,context)"
+) == 2
+assert "test_process_pidfile_pid_reuse_after_snapshot_is_unknown" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
+assert "expose_process_after_scan = 1" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "test_process_pidfile_pid_reuse_during_identity_validation_is_unknown" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "replace_process_after_scan" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "process_pidfile_target_matches(pid,start_time,current_pid,current_start_time)" in pidfile_identity_helper_compact

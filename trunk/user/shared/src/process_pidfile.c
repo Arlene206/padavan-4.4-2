@@ -380,7 +380,8 @@ process_pidfile_read_identity_from_snapshot(
 		errno = 0;
 		return PROCESS_PRESENCE_RUNNING;
 	}
-	return process_pidfile_confirm_absent(path, pid, start_time);
+	return process_pidfile_confirm_identity_absent(
+		path, process_name, pid, start_time, ops, context);
 }
 
 enum process_presence
