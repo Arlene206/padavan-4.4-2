@@ -1184,7 +1184,7 @@ pid_reuse_branch = pidfile_identity_helper_compact[
     pid_reuse_start:pid_reuse_end
 ]
 assert "errno=EAGAIN;" in pid_reuse_branch
-assert "return PROCESS_PRESENCE_UNKNOWN;" in pid_reuse_branch
+assert "returnPROCESS_PRESENCE_UNKNOWN;" in pid_reuse_branch
 assert "process_pidfile_confirm_absent" not in pid_reuse_branch
 
 pidfile_identity_set_body = c_function_body(
