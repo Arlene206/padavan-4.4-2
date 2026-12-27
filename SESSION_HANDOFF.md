@@ -9,28 +9,27 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before this slice: `457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e` (`fix(dogcom): validate CLI path arguments`).
+- Current `main` before this slice: `2fa69be3cb2de51892eae555ee5faf73bb997db8` (`ci: build dogcom package in firmware validation`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
 
-- Dogcom CLI path safety patch is in main SHA `457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e`. It initializes `file_path`, removes bogus array-vs-NULL checks, validates both `realpath()` and `strdup()` results, and uses `mode[0]` for the final required-option gate. Makefile applies the pinned-source patch after archive extraction and before compilation, with an idempotence marker.
-- Exact 457 Dogcom CLI regression #52171229394 PASS: patched package built without `main.c` uninitialized/address warnings, and four missing/invalid CLI-path tests passed. Exact 457 Process inventory #52171229361, 802.1x #52171229327, workflow-size guard #52171229342, AI docs #52171229428 and inspected MiniUPnP checks PASS. HTTPD #52171229399 was in progress at the last exact-457 poll.
-- Production firmware validation remains exact 80f source SHA: XY-C1 #52169373788 Build/TRX/artifact all PASS; DBDC #52169373805 JCG-836PRO and JCG-Q10Pro Build/RC+TRX/artifact all PASS. Commits 3a, 553 and 457 after 80f are workflow/package refinements, not source changes used by that older firmware build.
-- Found missing CI trigger coverage: neither XY-C1 nor DBDC firmware workflow watched `trunk/user/dogcom/**`, so the new dogcom package patch could pass host testing without an automatic MIPS firmware build. This slice adds the package path to XY-C1 push and DBDC push/pull_request path filters; workflow-file changes also trigger the corresponding push workflows. Exact-head firmware Build/TRX/artifacts must be inspected after this commit.
-- PVID error path audit found no defect: backend positive errno is normalized to negative in `switch_status_read_vlan_pvid`; read-error precedence and restart-on-unknown-PVID are tested; `rc_first_service_start_status` preserves first nonzero status; notification marker merge is intentionally sticky boolean state, separately tested.
+- Dogcom CLI argument patch is applied to pinned upstream v1.6.2-pdv in `trunk/user/dogcom/dogcom-cli-argument-safety.patch`. Exact 457 host workflow #52171229394 PASS: package built without `main.c` uninitialized/address warnings and four CLI invalid/missing-path tests passed.
+- Exact 2fa commit added `trunk/user/dogcom/**` to XY-C1 push and DBDC push/PR path filters; this triggered full MIPS validation on exact 2fa SHA. XY-C1 #52171523675 and DBDC #52171523639 are still in progress at last poll. Firmware validation must include Build, TRX/RC verification and artifact upload for each target.
+- Inspection of exact 80f DBDC build logs uncovered two additional upstream warnings in `configparse.c` (`read_d_config` and `read_p_config`): `value` may be used uninitialized. Root cause is `strlen(key = strtok(...))` dereferencing NULL on blank/whitespace lines and leaving `value` uninitialized when key token is absent; a keyed line without value also reaches strcmp/strcpy/strtok with NULL. This follow-up patches both parsers to skip empty lines and reject missing values before use, and adds a C regression harness for DHCP and PPPoE config files with blank/whitespace lines, comments and value-less entries.
+- Dogcom workflow now rejects uninitialized/address warnings from both `main.c` and `configparse.c`, and compiles the parser regression with `-Werror=uninitialized -Werror=maybe-uninitialized`.
+- PVID/errno path audit remains clear: read errors are normalized and precedence/restart behavior tested; first service error retained; notification marker's sticky nonzero merge is intentional and tested.
 - No physical router L4 validation is claimed.
 
 ## Verification boundary
 
 - Only Actions with `head_sha` exactly matching the commit under test count as evidence.
-- Do not treat queued, pending, cancelled or superseded workflows as PASS.
-- Dogcom host build/CLI regression is PASS on exact SHA 457; exact SHA 457 MIPS build is pending until the firmware path-filter-triggered runs complete.
-- No local compiler/test, MIPS firmware build or physical router validation is claimed from this environment.
-- Physical router L4 remains NOT VERIFIED.
+- Exact SHA 457 dogcom CLI regression PASS; exact SHA 2fa XY-C1 and DBDC MIPS production builds were still IN_PROGRESS at last poll.
+- This follow-up parser patch and harness are not yet tested until the new exact-head dogcom workflow runs.
+- No local firmware build or physical router validation is claimed; Physical router L4 remains NOT VERIFIED.
 ## Exact first action for the next GPT
 
-1. Inspect exact-head XY-C1 and DBDC firmware workflows triggered by the dogcom path-filter update. Require the dogcom package to compile from patched source, then confirm TRX/binary verification and artifact upload for XY-C1, JCG-836PRO and JCG-Q10Pro on the same SHA.
-2. Check exact-head HTTPD and any remaining host workflows after the 457 pass snapshot.
-3. Continue with the first actionable source/compiler defect from these builds. Keep main-only complete-tree atomic commits, non-forced expected-SHA updates, and leave the backup branch immutable.
+1. Verify exact-head dogcom host regression for the config parser patch: build must have no uninitialized/address warnings, and DHCP+PPPoE parser harness tests must pass blank lines, whitespace lines, comments and value-less entries under sanitizers/werror.
+2. Inspect exact 2fa XY-C1 and both DBDC MIPS runs, including dogcom patch application, Build, TRX/RC checks and artifact upload. This follow-up's changed dogcom package path will trigger those builds again on its own SHA.
+3. Continue from any first causal build/runtime defect found. Keep atomic main-only commits, non-forced expected-SHA ref updates and immutable backup.

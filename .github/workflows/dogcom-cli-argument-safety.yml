@@ -7,6 +7,7 @@ on:
       - ".github/workflows/dogcom-cli-argument-safety.yml"
       - "trunk/user/dogcom/Makefile"
       - "trunk/user/dogcom/dogcom-cli-argument-safety.patch"
+      - "trunk/user/dogcom/tests/**"
       - "trunk/user/dogcom/dogcom-1.6.2-pdv.tar.gz"
 
 permissions:
@@ -23,9 +24,9 @@ jobs:
           set -eu
           make -C trunk/user/dogcom clean all HOST_NCPU=2 \
             CC="cc -Dlinux -O2 -Wall -Wextra" 2>&1 | tee "$RUNNER_TEMP/dogcom-build.log"
-          if grep -E 'main\.c:[0-9]+:[0-9]+: warning:.*(uninitialized|address)' \
+          if grep -E '(main|configparse)\.c:[0-9]+:[0-9]+: warning:.*(uninitialized|address)' \
               "$RUNNER_TEMP/dogcom-build.log"; then
-            echo "unsafe dogcom CLI path warning remains" >&2
+            echo "unsafe dogcom CLI/config parser warning remains" >&2
             exit 1
           fi
       - name: Exercise missing and invalid command-line paths
@@ -52,3 +53,39 @@ jobs:
             -c "$RUNNER_TEMP/does-not-exist.conf"
           expect_failure "realpath log file" -m dhcp -c "$config" \
             -l "$RUNNER_TEMP/does-not-exist.log"
+
+      - name: Exercise blank and value-less lines in DHCP and PPPoE config files
+        run: |
+          set -eu
+          dogcom_src="trunk/user/dogcom/dogcom-1.6.2-pdv"
+          cc -std=gnu99 -O2 -Wall -Wextra -Wno-unused-parameter \
+            -Werror=uninitialized -Werror=maybe-uninitialized \
+            -I "$dogcom_src" \
+            trunk/user/dogcom/tests/configparse_empty_lines.c \
+            "$dogcom_src/configparse.c" \
+            -o "$RUNNER_TEMP/configparse-empty-lines"
+
+          dhcp_config="$RUNNER_TEMP/dogcom-dhcp-empty-lines.conf"
+          cat > "$dhcp_config" <<'EOF'
+
+              
+          server = 198.51.100.21
+          username = blank-line-test
+          server
+          # comment without a value
+          EOF
+
+          pppoe_config="$RUNNER_TEMP/dogcom-pppoe-empty-lines.conf"
+          cat > "$pppoe_config" <<'EOF'
+
+              
+          server = 198.51.100.22
+          pppoe_flag = \x01
+
+          keep_alive2_flag
+          keep_alive2_flag = \x02
+          #comment
+          EOF
+
+          "$RUNNER_TEMP/configparse-empty-lines" dhcp "$dhcp_config"
+          "$RUNNER_TEMP/configparse-empty-lines" pppoe "$pppoe_config"

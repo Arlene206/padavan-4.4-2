@@ -1,3 +1,13 @@
+## 2026-12-27 — Guard dogcom config parsing against blank and missing-value lines
+
+- Base main: 2fa69be3cb2de51892eae555ee5faf73bb997db8; result: THIS COMMIT.
+- Exact 80f firmware build logs warned that dogcom upstream `configparse.c` may use `value` uninitialized in both `read_d_config` and `read_p_config`. The shared tokenization used `strlen(key = strtok(...))`; an empty/whitespace line yields NULL and dereferences it, while a key without a following value left `value` uninitialized and passed it into later parsing branches.
+- Extended the pinned-source patch to extract key and value explicitly, return success for blank lines, and reject value-less entries before any strcmp/strcpy/strtok/sscanf use. Existing unknown/malformed-line policy remains non-fatal because config_parse already ignores per-line return codes.
+- Added `tests/configparse_empty_lines.c` with DHCP and PPPoE parser regressions, including blank/whitespace lines, comments, and recognized keys with missing values. The workflow compiles the test with `-Werror=uninitialized -Werror=maybe-uninitialized` and also rejects those warnings in full dogcom build logs.
+- Exact 457 dogcom CLI workflow #52171229394 PASS; exact 2fa XY-C1 #52171523675 and DBDC #52171523639 production MIPS jobs were still in progress when this parser follow-up was prepared. The new package patch and tests require new exact-head Actions.
+
+---
+
 ## 2026-12-27 — Trigger production firmware builds for dogcom package changes
 
 - Base main: 457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e; result: THIS COMMIT.

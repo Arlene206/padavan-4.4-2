@@ -17,8 +17,10 @@ extract_test: download_test
 	fi )
 
 patch_test: extract_test
-	@ if grep -Fq 'char *file_path = NULL;' $(SRC_NAME)/main.c; then \
-		echo "dogcom CLI argument safety patch already applied"; \
+	@ if grep -Fq 'char *file_path = NULL;' $(SRC_NAME)/main.c && \
+		grep -Fq 'key = strtok(buf, delim);' $(SRC_NAME)/configparse.c && \
+		grep -Fq 'if (value == NULL)' $(SRC_NAME)/configparse.c; then \
+		echo "dogcom CLI and config parser safety patches already applied"; \
 	else \
 		patch -N -p1 -d $(SRC_NAME) < $(THISDIR)/dogcom-cli-argument-safety.patch; \
 	fi
