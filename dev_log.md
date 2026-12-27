@@ -1,3 +1,12 @@
+## 2026-12-27 — Gate RT3352 iNIC bridge readiness on complete startup rollback
+
+- Found a fail-closed gap in `start_inic_mii()`: after enabled-iNIC startup failed, the rollback logged but ignored `rai0` down/detach, switch-isolation and RGMII-disable failures. It also attempted bridge detach unconditionally, even when interface-down had not been confirmed. The enclosing AP path returned only the primary startup error, so `init_bridge()` could miss incomplete iNIC teardown and still expose `br0`.
+- Reused the shared bridge-managed interface shutdown helper, which detaches only after confirmed interface-down (and treats an absent interface as already stopped). Attempted switch isolation and RGMII shutdown independently regardless of earlier cleanup failures, preserved the primary startup errno, and merged rollback incompleteness into the AP cleanup-status output consumed by the bridge gate.
+- Added a pure status-policy regression for all-success, positive errno normalization, first-error retention, and separation from the primary startup error; updated the wireless source-contract workflow for the new private signature and teardown order.
+- Changes are committed atomically; exact-head host Actions are pending. This environment has no full source checkout, so no local GNU89/ASan result, MIPS/TRX build, or physical-router validation is claimed.
+
+---
+
 ## 2026-12-27 — Wireless rollback fail-closed continuation
 
 - Main baseline: `cd454d315d0e97eb09762f849a2456982d998160`.

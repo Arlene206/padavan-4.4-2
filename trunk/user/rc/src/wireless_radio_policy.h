@@ -578,6 +578,24 @@ wireless_radio_status_merge(int first_status, int next_status)
 }
 
 /*
+ * Keep iNIC interface, switch-isolation and RGMII rollback failures separate
+ * from the original startup error. Normalize positive errno-style hardware
+ * results and retain the first incomplete-cleanup status for br0 gating.
+ */
+static inline int
+wireless_inic_start_cleanup_failure_status(int interface_status,
+					    int isolation_status,
+					    int rgmii_disable_status)
+{
+	int status = wireless_radio_rollback_error_status(interface_status);
+
+	status = wireless_radio_status_merge(
+		status, wireless_radio_rollback_error_status(isolation_status));
+	return wireless_radio_status_merge(
+		status, wireless_radio_rollback_error_status(rgmii_disable_status));
+}
+
+/*
  * Preserve a failed interface-down result while still attempting every
  * remaining interface during radio shutdown.
  */
@@ -702,8 +720,8 @@ wireless_radio_startup_result(int all_started)
 }
 
 /*
- * iNIC startup cleanup is deliberately best-effort. Resolve its primary
- * operation error before cleanup and retain it for the caller afterward.
+ * Resolve the primary iNIC startup error before rollback can change errno.
+ * Cleanup completeness is reported independently to the bridge-start gate.
  */
 static inline int
 wireless_inic_start_failure_result(int operation_status, int operation_errno)

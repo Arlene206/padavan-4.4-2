@@ -1597,6 +1597,32 @@ test_inic_start_failure_preserves_primary_errno(void)
 }
 
 static int
+test_inic_start_cleanup_failure_is_separate_from_primary(void)
+{
+	/* Cleanup must not replace the startup error returned to the caller. */
+	if (wireless_inic_start_failure_result(-EBUSY, EACCES) != -EBUSY)
+		return 1;
+
+	/* All cleanup steps succeeding leaves optional AP startup degradable. */
+	if (wireless_inic_start_cleanup_failure_status(0, 0, 0) != 0)
+		return 1;
+
+	/* The first failed action wins; later rollback attempts remain accounted. */
+	if (wireless_inic_start_cleanup_failure_status(EBUSY, EACCES, ENOSPC) !=
+	    -EBUSY)
+		return 1;
+	if (wireless_inic_start_cleanup_failure_status(0, EACCES, ENOSPC) !=
+	    -EACCES)
+		return 1;
+	if (wireless_inic_start_cleanup_failure_status(0, 0, ENOSPC) !=
+	    -ENOSPC)
+		return 1;
+
+	/* Negative statuses from lower-level helpers are preserved as well. */
+	return wireless_inic_start_cleanup_failure_status(0, -EIO, 0) != -EIO;
+}
+
+static int
 test_radio_command_wait_status_is_not_misreported_as_errno(void)
 {
 	return wireless_radio_command_error_status(0, EACCES) != 0 ||
@@ -2528,6 +2554,7 @@ main(void)
 	    test_inic_radio_start_disable_attempts_power_off_after_isolation_failure() ||
 	    test_inic_radio_power_off_failure_does_not_publish() ||
 	    test_inic_start_failure_preserves_primary_errno() ||
+	    test_inic_start_cleanup_failure_is_separate_from_primary() ||
 	    test_radio_command_wait_status_is_not_misreported_as_errno() ||
 	    test_inic_radio_initial_isolation_failure_prevents_power_on() ||
 	    test_inic_radio_txpower_failure_rolls_back_without_unisolation() ||

@@ -416,7 +416,7 @@ jobs:
               guest_error_pos = start_wifi_ap_rt.index("if (operation_status != 0)", guest_read_pos)
               guest_log_pos = start_wifi_ap_rt.index("cannot verify guest AP schedule", guest_error_pos)
               guest_return_pos = start_wifi_ap_rt.index("return -operation_status;", guest_log_pos)
-              inic_start_call = "operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x);"
+              inic_start_call = "operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x, cleanup_failure_status_out);"
               auth_read = 'wireless_nvram_get_text_status("rt_auth_mode", &auth_mode)'
               auth_resolve = "wireless_auth_mode_resolve_status("
               auth_error = "if (auth_mode_status != 0)"
@@ -1543,7 +1543,7 @@ jobs:
 
           # RT3352 iNIC startup must verify every state-changing dependency:
           # RGMII enable, rai0 up, isolation/MLME configuration and RADIUS bridge.
-          inic = function_body(source, "start_inic_mii(int inic_enabled, int radio_on, int requires_8021x)")
+          inic = function_body(source, "start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_failure_status_out)")
           assert "if (radio_on)" in inic
           assert "get_mlme_radio_rt()" not in inic
           assert "wireless_nvram_get_int_status(" not in inic
@@ -1585,6 +1585,8 @@ jobs:
           assert "errno = -failure_status;" in failure_path
           assert "return failure_status;" in failure_path
           assert "test_inic_start_failure_preserves_primary_errno" in notification_test
+          assert "test_inic_start_cleanup_failure_is_separate_from_primary" in notification_test
+          assert "wireless_inic_start_cleanup_failure_status" in notification_test
           set_power = function_body(source, "wireless_inic_radio_set_power(void *opaque, int is_on)")
           prepare_on = function_body(source, "wireless_inic_radio_prepare_on(void *opaque)")
           for command_body in (set_power, prepare_on):
@@ -1622,17 +1624,22 @@ jobs:
                   f"start_inic_mii: setup effect {effect} must be after RGMII enable"
               )
           failure_path = inic[fail_start:]
+          failure_cleanup_path = failure_path[:failure_path.index("/* Force-disable path:")]
+          failure_cleanup_compact = "".join(failure_cleanup_path.split())
           cleanup_steps = (
-              "if (!wif_control_success(ifname_inic, 0))",
-              "wireless_bridge_membership_record(&all_started, ifname_inic, 0);",
-              "phy_isolate_inic(1)",
-              "phy_disable_inic(1)",
+              "interface_cleanup_status = wireless_startup_disable_interfaces(",
+              "isolation_cleanup_status = phy_isolate_inic(1);",
+              "rgmii_cleanup_status = phy_disable_inic(1);",
               "cpu_gpio_set_pin(1, 0)",
           )
-          cleanup_positions = [failure_path.index(step) for step in cleanup_steps]
+          cleanup_positions = [failure_cleanup_path.index(step) for step in cleanup_steps]
           assert cleanup_positions == sorted(cleanup_positions), (
-              "start_inic_mii: startup failure must continue all iNIC cleanup steps"
+              "start_inic_mii: startup failure must attempt down-before-detach, isolation, RGMII and reset"
           )
+          assert "wireless_bridge_membership_record(&all_started, ifname_inic, 0);" not in failure_cleanup_path
+          assert "cleanup_status=wireless_inic_start_cleanup_failure_status(" in failure_cleanup_compact
+          assert "wireless_radio_status_merge(*cleanup_failure_status_out,cleanup_status)" in failure_cleanup_compact
+          assert "test_inic_start_cleanup_failure_is_separate_from_primary" in notification_test
           assert "return 0;" in inic, "start_inic_mii: enabled success path must return success"
           assert "return wireless_radio_startup_result(all_started);" in inic
           disable_pos = inic.index("/* Force-disable path:")
@@ -1650,7 +1657,7 @@ jobs:
           assert "return;" not in disable_path
 
           ap_rt = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
-          assert "operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x);" in ap_rt
+          assert "operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x, cleanup_failure_status_out);" in ap_rt
           assert "int operation_status;" in ap_rt
           assert "if (operation_status < 0)" in ap_rt
           assert "return operation_status;" in ap_rt
@@ -1658,7 +1665,7 @@ jobs:
           assert "rc_wan_nvram_read_int_status(" in ap_rt
           assert "wireless_inic_start_enabled(" in ap_rt
           assert "if (policy_status != 0)" in ap_rt
-          inic_start_call = ap_rt.index("operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x);")
+          inic_start_call = ap_rt.index("operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x, cleanup_failure_status_out);")
           inic_start_failure = ap_rt.index("if (operation_status < 0)", inic_start_call)
           mlme_publish = ap_rt.index("operation_status = mlme_state_rt(radio_on);", inic_start_call)
           mlme_publish_failure = ap_rt.index("if (operation_status != 0)", mlme_publish)
@@ -2917,7 +2924,7 @@ jobs:
               assert "if(requires_8021x)" in compact
               assert "cannot read authentication mode" in body
 
-          inic = function_body(source, "start_inic_mii(int inic_enabled, int radio_on, int requires_8021x)")
+          inic = function_body(source, "start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_failure_status_out)")
           inic_compact = "".join(inic.split())
           assert "wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x)" in inic_compact
           assert "nvram_wlan_get(" not in inic
@@ -2925,7 +2932,7 @@ jobs:
           ap_compact = "".join(ap_rt.split())
           ap_read = 'wireless_nvram_get_text_status("rt_auth_mode",&auth_mode)'
           ap_resolve = "wireless_auth_mode_resolve_status(auth_mode_status,auth_mode,&requires_8021x)"
-          inic_start = "start_inic_mii(inic_enabled,radio_on,requires_8021x)"
+          inic_start = "start_inic_mii(inic_enabled,radio_on,requires_8021x,cleanup_failure_status_out)"
           assert ap_read in ap_compact and ap_resolve in ap_compact
           assert "cannot read authentication mode" in ap_rt
           assert ap_compact.index(ap_read) < ap_compact.index(inic_start)

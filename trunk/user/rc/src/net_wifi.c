@@ -1822,11 +1822,17 @@ update_inic_mii(void)
 }
 
 static int
-start_inic_mii(int inic_enabled, int radio_on, int requires_8021x)
+start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_failure_status_out)
 {
 	const char *ifname_inic = IFNAME_INIC_MAIN;
+	static const char *const inic_cleanup_ifnames[] = {
+		IFNAME_INIC_MAIN
+	};
 	wireless_inic_radio_context_t radio_context;
 	int operation_status, failure_status, all_started = 1;
+	int cleanup_all_stopped = 1;
+	int interface_cleanup_status, isolation_cleanup_status;
+	int rgmii_cleanup_status, cleanup_status;
 
 	if (inic_enabled) {
 		/* release iNIC reset pin */
@@ -1914,19 +1920,40 @@ start_inic_mii(int inic_enabled, int radio_on, int requires_8021x)
 
 fail_start:
 		/*
-		 * Preserve the operation's errno before best-effort cleanup can
-		 * overwrite it. All cleanup actions still run, but callers receive
-		 * the original failure rather than a generic EIO.
+		 * Preserve the primary startup error before cleanup can overwrite
+		 * errno. Keep rai0 attached unless interface-down succeeds, and
+		 * report any incomplete teardown separately so init_bridge() keeps
+		 * br0 down while the iNIC/RGMII state is uncertain.
 		 */
 		failure_status = wireless_inic_start_failure_result(
 			operation_status, errno);
-		if (!wif_control_success(ifname_inic, 0))
-			logmessage(LOGNAME, "best-effort iNIC interface shutdown failed");
-		wireless_bridge_membership_record(&all_started, ifname_inic, 0);
-		if (phy_isolate_inic(1) != 0)
-			logmessage(LOGNAME, "failed to isolate iNIC after startup failure");
-		if (phy_disable_inic(1) != 0)
-			logmessage(LOGNAME, "failed to disable iNIC RGMII after startup failure");
+		interface_cleanup_status = wireless_startup_disable_interfaces(
+			&cleanup_all_stopped, inic_cleanup_ifnames,
+			sizeof(inic_cleanup_ifnames) / sizeof(inic_cleanup_ifnames[0]),
+			1);
+		isolation_cleanup_status = phy_isolate_inic(1);
+		if (isolation_cleanup_status != 0)
+			logmessage(LOGNAME,
+				   "failed to isolate iNIC after startup failure (status=%d)",
+				   isolation_cleanup_status);
+		rgmii_cleanup_status = phy_disable_inic(1);
+		if (rgmii_cleanup_status != 0)
+			logmessage(LOGNAME,
+				   "failed to disable iNIC RGMII after startup failure (status=%d)",
+				   rgmii_cleanup_status);
+		cleanup_status = wireless_inic_start_cleanup_failure_status(
+			interface_cleanup_status, isolation_cleanup_status,
+			rgmii_cleanup_status);
+		if (cleanup_status != 0) {
+			if (cleanup_failure_status_out)
+				*cleanup_failure_status_out = wireless_radio_status_merge(
+					*cleanup_failure_status_out, cleanup_status);
+			logmessage(LOGNAME,
+				   "iNIC startup rollback incomplete (interface=%d isolation=%d rgmii=%d)",
+				   interface_cleanup_status, isolation_cleanup_status,
+				   rgmii_cleanup_status);
+		}
+		/* Reset is safe to assert even when one of the cleanup steps failed. */
 		cpu_gpio_set_pin(1, 0);
 		errno = -failure_status;
 		return failure_status;
@@ -2566,7 +2593,7 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 
 #if defined(USE_RT3352_MII)
 	// iNIC_mii driver always needed rai0 first before use other interfaces (boot firmware)
-	operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x);
+	operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x, cleanup_failure_status_out);
 	if (operation_status < 0) {
 		logmessage(LOGNAME, "2.4GHz iNIC startup failed (status=%d)",
 			   operation_status);
