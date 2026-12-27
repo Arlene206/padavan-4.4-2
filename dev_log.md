@@ -1,3 +1,12 @@
+## 2026-12-27 — Correct dogcom parser patch context escaping
+
+- Base main: 855f04b79706231d988baff9e23fd24c817d4b43; result: THIS COMMIT.
+- Review of the SHA 855 patch file showed the newly added `configparse.c` context lines escaped C delimiter strings one level too far: the patch contained doubled backslashes in the `\r\n` delimiter and four backslashes in the `\\x` delimiter, while pinned upstream uses one and two respectively. These would prevent the config parser hunks from matching.
+- Corrected both context lines in both parser hunks. Exact text was compared against the fetched v1.6.2-pdv upstream source, and both unsafe tokenization blocks were confirmed present exactly twice.
+- No source behavior changes beyond the intended parser guards; this is a patch-integrity fix. Exact 855 workflows were queued at the last poll and are not claimed as PASS.
+
+---
+
 ## 2026-12-27 — Guard dogcom config parsing against blank and missing-value lines
 
 - Base main: 2fa69be3cb2de51892eae555ee5faf73bb997db8; result: THIS COMMIT.
