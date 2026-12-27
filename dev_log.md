@@ -1,3 +1,13 @@
+## 2026-12-27 — Align PID1 boot-init checker with checked SMP RPS/XPS discovery
+
+- Exact parent `7b242c281bf50513dd9e08f2fec09950191b0508` Process inventory run #52158862263 failed at `scripts/check_dev_init_boot.py:822`: its SMP affinity contract still expected three status-aggregation calls. The RPS/XPS tri-state probe fix correctly adds two probe-error aggregation points, making five total (IRQ write, two interface-probe failures, RPS write, XPS write).
+- Updated both duplicated boot-init integration-check blocks to require the two checked probes, the distinct present/known-absent/unknown result policy, EIO fallback, and the new regression case. The five-call count now matches production.
+- Added `scripts/check_dev_init_boot.py` to the XY-C1 push path filter and `FIRMWARE_VALIDATION_CHECKERS`; a detector unit test now prevents regressions in that target-build gate.
+- WINS checker repair commit `e04df01f5ae274eb955a7238bf0f8ee7b0b5ca73` XY-C1 #52159092873 was still IN_PROGRESS at this checkpoint. Parent `7b242c2` XY-C1 #52158862273 failed on the stale WINS assertion, while Process lifecycle inventory #52158862276, SMP affinity #52158862233 and AI docs #52158862310 PASSed.
+- Historical XY-C1 and DBDC runs #52156804226/#52156804966 PASSed only on `02542541...`. No local test, current-head MIPS/TRX L3 or hardware L4 is claimed.
+
+---
+
 ## 2026-12-27 — Align PID1 WINS checker with errno-aware aggregation and require target build
 
 - Parent `3697b6d203a538f0af372bf5e45712dcaa108c21` XY-C1 run #52158167603 failed at `scripts/check_rc_boot_module_loads.py:114`: the checker still expected direct `rc_first_service_start_status()` aggregation for `wins_start_status`, while `init_router()` now captures `wins_start_errno` immediately and uses `rc_service_start_status_with_errno()`.

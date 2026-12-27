@@ -33,6 +33,9 @@ FIRMWARE_VALIDATION_CHECKERS = {
     # The PID1 boot module caller checker gates source return/errno behavior;
     # changes to its assertions must also run the full target MIPS build.
     "scripts/check_rc_boot_module_loads.py",
+    # PID1 boot/init assertions cover the SMP RPS/XPS caller status contract;
+    # changing this checker must be accompanied by a full target MIPS build.
+    "scripts/check_dev_init_boot.py",
     "scripts/tests/test_xy_c1_firmware_inputs.py",
     "scripts/tests/test_libsqlite_configure_args.py",
     "scripts/tests/test_firefly_configure_failure.py",

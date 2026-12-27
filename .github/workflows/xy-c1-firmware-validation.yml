@@ -692,6 +692,7 @@ on:
       - "trunk/user/rc/src/init_router_result_policy.h"
       - "trunk/user/rc/src/wireless_module_load_policy.h"
       - "scripts/check_rc_boot_module_loads.py"
+      - "scripts/check_dev_init_boot.py"
       - "trunk/user/rc/src/tests/wireless_module_load_policy.c"
       - "trunk/user/rc/src/storage_persistence_policy.h"
       - "trunk/user/scripts/files/sbin/mtd_storage.sh"

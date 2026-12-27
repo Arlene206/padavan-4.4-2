@@ -819,7 +819,15 @@ assert "test_real_write_errors_are_preserved" in smp_test
 affinity = c_function(smp, "set_cpu_affinity(void)")
 for call in ("irq_affinity_set(", "rps_queue_set(", "xps_queue_set("):
     assert call in affinity
-assert affinity.count("smp_affinity_record_status(status,") == 3
+# Interface discovery and queue writes all preserve the first non-optional error.
+assert affinity.count("smp_affinity_record_status(status,") == 5
+assert affinity.count("smp_affinity_probe_interface(") == 2
+assert "if (probe_status != 0)" in affinity
+assert "if (!interface_exists)" in affinity
+assert "probe_errno == ENODEV || probe_errno == ENXIO" in smp_policy
+assert "return probe_errno > 0 ? probe_errno : EIO;" in smp_policy
+assert "test_interface_probe_distinguishes_absence_from_unknown" in smp_test
+assert "test_interface_probe_distinguishes_absence_from_unknown();" in smp_test
 assert "return status;" in affinity
 pppoe_balancing = c_function(smp, "set_pppoe_balancing(void)")
 assert pppoe_balancing.count("smp_affinity_record_status(status,") == 2
@@ -1754,7 +1762,15 @@ assert "test_real_write_errors_are_preserved" in smp_test
 affinity = c_function(smp, "set_cpu_affinity(void)")
 for call in ("irq_affinity_set(", "rps_queue_set(", "xps_queue_set("):
     assert call in affinity
-assert affinity.count("smp_affinity_record_status(status,") == 3
+# Interface discovery and queue writes all preserve the first non-optional error.
+assert affinity.count("smp_affinity_record_status(status,") == 5
+assert affinity.count("smp_affinity_probe_interface(") == 2
+assert "if (probe_status != 0)" in affinity
+assert "if (!interface_exists)" in affinity
+assert "probe_errno == ENODEV || probe_errno == ENXIO" in smp_policy
+assert "return probe_errno > 0 ? probe_errno : EIO;" in smp_policy
+assert "test_interface_probe_distinguishes_absence_from_unknown" in smp_test
+assert "test_interface_probe_distinguishes_absence_from_unknown();" in smp_test
 assert "return status;" in affinity
 pppoe_balancing = c_function(smp, "set_pppoe_balancing(void)")
 assert pppoe_balancing.count("smp_affinity_record_status(status,") == 2
