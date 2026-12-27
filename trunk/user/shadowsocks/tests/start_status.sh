@@ -1781,6 +1781,7 @@ echo "Shadowsocks DNSMasq domain config failure propagation regression: PASS"
 GFW_OUTPUT="$TMP_DIR/dnsmasq.dom/gfwlist_list.conf"
 GFW_CONFIG="$TMP_DIR/gfwlist/gfwlist_list.conf"
 GFW_DIR="$TMP_DIR/gfwlist"
+rm -f "$GFW_CONFIG" "$GFW_OUTPUT"
 : > "$CALL_LOG"
 if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
 	MOCK_RUNMODE=router MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
@@ -1794,6 +1795,7 @@ fi
 [ ! -e "$GFW_CONFIG" ] || fail "ipset_r copied GFWList after its directory creation failed"
 ! grep -q '^lua:' "$CALL_LOG" || fail "ipset_r ran GFWList generation after mkdir failed"
 
+rm -f "$GFW_CONFIG" "$GFW_OUTPUT"
 : > "$CALL_LOG"
 if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
 	MOCK_RUNMODE=router MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
@@ -1806,6 +1808,7 @@ fi
 [ "$gfw_status" -eq 65 ] || fail "ipset_r masked GFWList copy failure (got $gfw_status)"
 ! grep -q '^lua:' "$CALL_LOG" || fail "ipset_r ran GFWList generation after its persistent source copy failed"
 
+rm -f "$GFW_OUTPUT"
 : > "$CALL_LOG"
 if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
 	MOCK_RUNMODE=gfw MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
