@@ -1,3 +1,11 @@
+## 2026-12-27 — Clear stale errno before telnetd stop and preserve it through lock release
+
+- Caller-backed review found `stop_telnetd()` invoked `stop_telnetd_unlocked()` without clearing errno. Although `optional_daemon_stop_status()` captures and normalizes the command result, it could capture stale errno from an earlier operation; the shared lifecycle finisher then carried it through lock release.
+- Public telnetd stop now clears errno before the stop/postcondition helper and uses a stop-specific finisher to preserve its normalized failure after lock release. A lock-release failure replaces only a successful stop; startup and manual-restart semantics are unchanged.
+- Added GNU89 policy checks for success, operation errno, errno-less failure and positive shell wait status; the source checker verifies clear/capture/restore ordering. Exact-SHA telnetd Actions are pending; no local test claim.
+
+---
+
 ## 2026-12-27 — Normalize public SSH stop errno across lifecycle lock release
 
 - Caller-backed review found `stop_sshd()` still called `stop_sshd_unlocked()` without clearing errno. Its shared start/restart finisher preserves positive status or the ambient errno, so a stale errno could be reported after an errno-less stop failure, while an empty errno could escape without EIO.

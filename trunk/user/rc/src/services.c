@@ -1788,10 +1788,33 @@ start_telnetd(void)
 	return telnetd_lifecycle_lock_finish(lock_fd, status, "startup");
 }
 
+static int
+telnetd_stop_lifecycle_lock_finish(int lock_fd, int status, int operation_errno)
+{
+	int saved_errno = rc_service_stop_failure_errno(status, operation_errno);
+	int release_errno;
+
+	if (telnetd_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			logmessage(LOGNAME,
+				   "telnetd stop failed: cannot release lifecycle lock (errno=%d)",
+				   release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
+			return -1;
+		}
+	}
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(saved_errno);
+	else
+		errno = 0;
+	return status;
+}
+
 int
 stop_telnetd(void)
 {
-	int lock_fd, status;
+	int lock_fd, status, stop_errno;
 
 	lock_fd = telnetd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
@@ -1803,8 +1826,10 @@ stop_telnetd(void)
 		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
+	errno = 0;
 	status = stop_telnetd_unlocked();
-	return telnetd_lifecycle_lock_finish(lock_fd, status, "stop");
+	stop_errno = errno;
+	return telnetd_stop_lifecycle_lock_finish(lock_fd, status, stop_errno);
 }
 
 int

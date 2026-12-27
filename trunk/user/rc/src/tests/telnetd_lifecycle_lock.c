@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include "telnetd_lifecycle_lock.h"
+#include "service_start_status.h"
 
 #define CHECK(condition) do { \
 	if (!(condition)) { \
@@ -142,12 +143,24 @@ test_serializes_processes_and_reports_timeout(const char *directory)
 	return 0;
 }
 
+static int
+test_stop_failure_errno_policy(void)
+{
+	CHECK(rc_service_stop_failure_errno(0, EACCES) == 0);
+	CHECK(rc_service_stop_failure_errno(-1, EACCES) == EACCES);
+	CHECK(rc_service_stop_failure_errno(-1, 0) == EIO);
+	/* A positive system() wait status is not itself an errno. */
+	CHECK(rc_service_stop_failure_errno(256, 0) == EIO);
+	return 0;
+}
+
 int
 main(void)
 {
 	char directory[] = "/tmp/telnetd-lock-test-XXXXXX";
 
 	CHECK(mkdtemp(directory) != NULL);
+	CHECK(test_stop_failure_errno_policy() == 0);
 	CHECK(test_rejects_symlink(directory) == 0);
 	CHECK(test_rejects_hard_link(directory) == 0);
 	CHECK(test_serializes_processes_and_reports_timeout(directory) == 0);

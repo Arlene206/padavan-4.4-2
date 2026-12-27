@@ -13,6 +13,9 @@ Recover once, then execute. An audit is a means, not the default endpoint. Each 
 
 ## Active task
 
+The current caller-backed finding is `stop_telnetd()`: its optional stop helper could capture stale errno because the public wrapper did not clear errno before `kill_services()`. The pending atomic fix clears errno and preserves the normalized failure across lifecycle-lock release.
+
+
 The current caller-backed finding is `stop_sshd()`: it did not clear errno before the direct stop operation and used the shared start/restart lock finisher, which could retain stale errno or fail to synthesize EIO. This atomic change gives public SSH stop its own normalized finisher; restart and mode-switch stop paths already clear errno and retain failure fallback.
 
 

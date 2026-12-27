@@ -166,7 +166,6 @@ assert "cannot release lifecycle lock" in finish
 assert finish.index("logmessage(") < finish.index("rc_service_lifecycle_restore_errno(release_errno)") < finish.index("return -1;")
 for public, internal in (
     ("start_telnetd(void)", "start_telnetd_unlocked()"),
-    ("stop_telnetd(void)", "stop_telnetd_unlocked()"),
     ("run_telnetd(void)", "run_telnetd_unlocked()"),
 ):
     body = function_body(services, public)
@@ -179,6 +178,23 @@ for public, internal in (
     lock_return = body.index("return -1;", lock_restore)
     assert lock_log < lock_restore < lock_return
 
+stop_finish = function_body(
+    services, "telnetd_stop_lifecycle_lock_finish(int lock_fd, int status, int operation_errno)"
+)
+assert "rc_service_stop_failure_errno(status, operation_errno)" in stop_finish
+assert "telnetd_lifecycle_lock_release(lock_fd)" in stop_finish
+assert "rc_service_lifecycle_restore_errno(saved_errno)" in stop_finish
+
+stop_public = function_body(services, "stop_telnetd(void)")
+stop_compact = "".join(stop_public.split())
+assert "errno=0;" in stop_compact
+assert "status=stop_telnetd_unlocked();" in stop_compact
+assert "stop_errno=errno;" in stop_compact
+assert "telnetd_stop_lifecycle_lock_finish(lock_fd,status,stop_errno)" in stop_compact
+assert stop_compact.index("errno=0;") < stop_compact.index("status=stop_telnetd_unlocked();")
+assert stop_compact.index("status=stop_telnetd_unlocked();") < stop_compact.index("stop_errno=errno;")
+assert stop_compact.index("stop_errno=errno;") < stop_compact.index("telnetd_stop_lifecycle_lock_finish(")
+
 assert 'TELNETD_LIFECYCLE_LOCK_FILE "/tmp/.telnetd.lifecycle.lock"' in lock
 assert "O_NOFOLLOW | O_CLOEXEC" in lock
 assert "st.st_nlink != 1" in lock
@@ -187,6 +203,8 @@ for marker in (
     "test_rejects_symlink",
     "test_rejects_hard_link",
     "test_serializes_processes_and_reports_timeout",
+    "test_stop_failure_errno_policy",
+    "rc_service_stop_failure_errno(-1, 0) == EIO",
     "telnetd lifecycle lock regression: PASS",
 ):
     assert marker in lock_test
