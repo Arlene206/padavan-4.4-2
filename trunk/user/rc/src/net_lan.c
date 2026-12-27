@@ -924,10 +924,10 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	if (!is_ap_mode)
 	{
 		/* create VLAN1/2 */
-		operation_status = create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1);
+		RC_BRIDGE_CAPTURE_STATUS(operation_status, create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1));
 		rc_bridge_init_record(&bridge_status, "create MAC VLAN1", operation_status);
 		bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
-		operation_status = create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0);
+		RC_BRIDGE_CAPTURE_STATUS(operation_status, create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0));
 		rc_bridge_init_record(&bridge_status, "create MAC VLAN2", operation_status);
 		if (switch_wan_status)
 			*switch_wan_status = rc_bridge_init_wan_readiness_accumulate(
@@ -937,7 +937,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	else
 	{
 		/* create VLAN1 */
-		operation_status = create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1);
+		RC_BRIDGE_CAPTURE_STATUS(operation_status, create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1));
 		rc_bridge_init_record(&bridge_status, "create AP MAC VLAN1", operation_status);
 		bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 	}
@@ -946,7 +946,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 
 #if defined (USE_RT3352_MII)
 	/* create VLAN3 for guest AP */
-	operation_status = create_vlan_iface(IFNAME_MAC, INIC_GUEST_VLAN_VID, -1, -1, lan_hwaddr, 1);
+	RC_BRIDGE_CAPTURE_STATUS(operation_status, create_vlan_iface(IFNAME_MAC, INIC_GUEST_VLAN_VID, -1, -1, lan_hwaddr, 1));
 	rc_bridge_init_record(&bridge_status, "create iNIC guest VLAN", operation_status);
 #endif
 
@@ -955,7 +955,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	if (!rt_radio_on || (rt_mode_x == 1 || rt_mode_x == 3))
 	{
 		/* workaround for create all pseudo interfaces and fix iNIC issue (common PLL config) */
-		operation_status = gen_ralink_config_2g(1);
+		RC_BRIDGE_CAPTURE_STATUS(operation_status, gen_ralink_config_2g(1));
 		rc_bridge_init_record(&bridge_status, "prepare 2.4GHz wireless configuration", operation_status);
 		RC_BRIDGE_CAPTURE_STATUS(operation_status, ifconfig(IFNAME_2G_MAIN, IFUP, NULL, NULL));
 		rc_bridge_init_record(&bridge_status, "bring up 2.4GHz main interface for radio configuration", operation_status);
@@ -965,7 +965,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	if (!wl_radio_on || (wl_mode_x == 1 || wl_mode_x == 3))
 	{
 		/* workaround for create all pseudo interfaces */
-		operation_status = gen_ralink_config_5g(1);
+		RC_BRIDGE_CAPTURE_STATUS(operation_status, gen_ralink_config_5g(1));
 		rc_bridge_init_record(&bridge_status, "prepare 5GHz wireless configuration", operation_status);
 		RC_BRIDGE_CAPTURE_STATUS(operation_status, ifconfig(IFNAME_5G_MAIN, IFUP, NULL, NULL));
 		rc_bridge_init_record(&bridge_status, "bring up 5GHz main interface for radio configuration", operation_status);
@@ -976,7 +976,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	if (!wl_radio_on || (wl_mode_x == 1 || wl_mode_x == 3))
 	{
 		/* workaround for create all pseudo interfaces and fix iNIC issue (common PLL config) */
-		operation_status = gen_ralink_config_5g(1);
+		RC_BRIDGE_CAPTURE_STATUS(operation_status, gen_ralink_config_5g(1));
 		rc_bridge_init_record(&bridge_status, "prepare 5GHz wireless configuration", operation_status);
 		RC_BRIDGE_CAPTURE_STATUS(operation_status, ifconfig(IFNAME_5G_MAIN, IFUP, NULL, NULL));
 		rc_bridge_init_record(&bridge_status, "bring up 5GHz main interface for radio configuration", operation_status);
@@ -986,7 +986,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	if (!rt_radio_on || (rt_mode_x == 1 || rt_mode_x == 3))
 	{
 		/* workaround for create all pseudo interfaces */
-		operation_status = gen_ralink_config_2g(1);
+		RC_BRIDGE_CAPTURE_STATUS(operation_status, gen_ralink_config_2g(1));
 		rc_bridge_init_record(&bridge_status, "prepare 2.4GHz wireless configuration", operation_status);
 		RC_BRIDGE_CAPTURE_STATUS(operation_status, ifconfig(IFNAME_2G_MAIN, IFUP, NULL, NULL));
 		rc_bridge_init_record(&bridge_status, "bring up 2.4GHz main interface for radio configuration", operation_status);
@@ -1011,7 +1011,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		/* add eth2 (or eth2.1) to bridge */
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 		if (wan_port_uses_vlan) {
-			operation_status = create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1);
+			RC_BRIDGE_CAPTURE_STATUS(operation_status, create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1));
 			rc_bridge_init_record(&bridge_status, "create GMAC2 VLAN1", operation_status);
 			bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 			RC_BRIDGE_CAPTURE_STATUS(operation_status, br_add_del_if(IFNAME_BR, "eth2.1", 1));
@@ -1302,7 +1302,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			radio_quiesce_status, operation_status, radio_down_errno);
 		if (rc_bridge_init_radio_config_restore_allowed(
 			radio_settle_status, operation_status)) {
-			operation_status = gen_ralink_config_5g(0);
+			RC_BRIDGE_CAPTURE_STATUS(operation_status, gen_ralink_config_5g(0));
 			rc_bridge_init_record(&bridge_status, "restore 5GHz wireless configuration", operation_status);
 		}
 	}
@@ -1327,7 +1327,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			radio_quiesce_status, operation_status, radio_down_errno);
 		if (rc_bridge_init_radio_config_restore_allowed(
 			radio_settle_status, operation_status)) {
-			operation_status = gen_ralink_config_2g(0);
+			RC_BRIDGE_CAPTURE_STATUS(operation_status, gen_ralink_config_2g(0));
 			rc_bridge_init_record(&bridge_status, "restore 2.4GHz wireless configuration", operation_status);
 		}
 	}

@@ -3583,7 +3583,7 @@ jobs:
               if "br_add_del_if(IFNAME_BR, IFNAME_LAN, 1);" in line
           ]
           assert len(lan_member_calls) == 2
-          assert all(call.startswith("operation_status = ") for call in lan_member_calls)
+          assert all(call.startswith("RC_BRIDGE_CAPTURE_STATUS(operation_status, ") for call in lan_member_calls)
           assert "br_add_del_bridge(bridge_ifname, 1)" in bridge_create
           bridge_add_ioctl = bridge_add.index("ret = ioctl(sockfd, (is_add) ? SIOCBRADDBR : SIOCBRDELBR")
           bridge_add_save = bridge_add.index(

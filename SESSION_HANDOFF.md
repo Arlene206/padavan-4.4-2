@@ -15,6 +15,11 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
+- Exact SHA `744ed7dbba06017b4b711cd07f21984165c16286`: bridge wait regression #52165515478 PASSed; 12 of 13 push workflows PASSed. Process inventory/lifecycle #52165515466 failed only in its final embedded source-contract step: the workflow still required the two router/AP `br_add_del_if(IFNAME_BR, IFNAME_LAN, 1)` lines to begin with `operation_status =`, while production already wraps them in `RC_BRIDGE_CAPTURE_STATUS`. The workflow contract is corrected in this slice.
+- Caller ABI audit confirmed `create_vlan_iface_internal()` returns raw `-1` on some legacy helper failures while restoring the original errno; its public API forwards that value. `gen_ralink_config()` likewise returns `-1` with errno on failure. `init_bridge()` was recording these mixed results without immediate errno capture.
+- This slice wraps the three required VLAN1 creation sites, the optional VLAN2/iNIC guest VLAN sites, both architecture-branch wireless config-generation sites, and both temporary wireless config restore sites. Optional operations remain excluded from `bridge_setup_status`; VLAN2 continues feeding WAN readiness only. Bridge regression checker now verifies both callee ABI contracts and wrapper/capture counts.
+- Exact production-input XY-C1 run #52164936838 on `0457c7159ade822cb3ab57490195dc1e9b28306f` passed lifecycle errno-header scope and RWFS/Optware integration; Build XY-C1 remains IN_PROGRESS, TRX and artifact steps pending at last poll. No L3/L4 result is claimed.
+
 - Exact d509 bridge run #52165291403 passed all native policy executables and AP-DHCP recovery, then failed at line 83 of `check_bridge_init_waits.py`: the new macro-span extractor searched for escaped literal `\\n` rather than actual line boundaries. The extractor now uses `chr(10)` and `chr(92)`.
 - Exact parent 0457 Process run #52164936801 failed its final integration checker at line 2517 because it expected a direct bridge ifconfig assignment. `init_bridge()` uses `RC_BRIDGE_CAPTURE_STATUS`; the Process checker now requires that wrapper.
 - On 0457, the Process regression passed process inventory, detached-exec tests and preceding source contracts; RWFS mount/Optware integration passed. XY-C1 #52164936838 passed RC errno-helper include-scope and RWFS/Optware checks and reached Build XY-C1, still IN_PROGRESS at last poll; TRX and artifact upload pending. The next exact SHA must re-run bridge and Process checkers and continue target validation.
@@ -67,6 +72,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head Actions for this checker-only repair. Require the bridge macro-span/source-order checker and Process bridge-up integration checker to pass on the same SHA.
-2. Follow XY-C1 #52164936838 on production-input SHA `0457c7159ade822cb3ab57490195dc1e9b28306f`: its RC helper-header scope and RWFS/Optware integration already passed, and Build XY-C1 was in progress. Verify Build, TRX and artifact upload independently; only that same production-input SHA can receive L3 credit.
-3. After these gates, continue the caller ABI audit of `create_vlan_iface()`, `gen_ralink_config_*`, `switch_config_*` and bridge wait/guest rollback producers/callees. Trace errno and cleanup contracts before changing callers. Keep atomic complete-tree commits on `main`, expected-SHA non-forced updates, no branches or PRs, and preserve the immutable backup.
+1. Fetch this commit's exact-head push Actions. Require LAN bridge wait and Process inventory/lifecycle workflows to pass, including the refreshed mixed-status call-site checker and LAN-member wrapper assertion.
+2. Follow XY-C1 #52164936838 on production-input SHA `0457c7159ade822cb3ab57490195dc1e9b28306f`: it passed the RC errno-helper include-scope and RWFS/Optware integration checks; Build XY-C1 was IN_PROGRESS, with TRX and artifact upload pending at last poll. Confirm each of those three same-SHA gates before any L3 statement.
+3. Continue caller ABI audit from `switch_config_base/storm/link/vlan` and their `phy_*` backends. Distinguish positive status APIs, `-1/errno`, and negative-errno returns; do not normalize callers until each contract is traced. Preserve main-only atomic complete-tree commits, expected-SHA non-forced updates, and immutable backup.
+

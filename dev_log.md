@@ -1,3 +1,13 @@
+## 2026-12-28 04:27 CST (UTC+8) — Normalize VLAN and wireless config errno at bridge callers
+
+- Base main: `744ed7dbba06017b4b711cd07f21984165c16286`; result: THIS COMMIT.
+- Exact `744ed7dbba06017b4b711cd07f21984165c16286` bridge wait regression #52165515478 PASSed. Process inventory/lifecycle #52165515466 failed only in its last embedded source-contract step (line 508): it still expected raw assignments for the two bridge LAN-member `br_add_del_if()` calls, despite production already using `RC_BRIDGE_CAPTURE_STATUS`. Updated that workflow assertion to require the macro.
+- Caller trace found two additional mixed-status APIs inside `init_bridge()`: `create_vlan_iface_internal()` intentionally restores errno and returns its underlying `-1` on legacy helper failure; `gen_ralink_config()` returns `-1` with errno on config-generation failures. The caller previously recorded those negative sentinels without snapshotting errno.
+- Wrapped all 5 VLAN provisioning calls (3 mandatory VLAN1 calls, optional MAC VLAN2, optional iNIC guest VLAN) and all 6 wireless config-generation/restore call expressions (two mutually exclusive board-layout branches plus the two restore calls) with `RC_BRIDGE_CAPTURE_STATUS`. Optional VLAN2 and wireless/iNIC operations remain excluded from the required bridge setup gate; VLAN2 still contributes only to WAN readiness. Updated `check_bridge_init_waits.py` to validate the actual callee return/errno contracts and exact capture counts.
+- Checker-only and production caller changes are committed together in one complete Git tree. No local build or hardware test is claimed; exact-head bridge/Process/XY-C1 Actions must confirm the slice.
+
+---
+
 ## 2026-12-28 04:17 CST (UTC+8) — Repair bridge capture macro and PID1 integration checker contracts
 
 - Base main: `d50913c2f51f35b1a533864751f657293920afe8`; result: THIS COMMIT.

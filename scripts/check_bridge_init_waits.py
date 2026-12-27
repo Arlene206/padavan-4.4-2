@@ -24,6 +24,8 @@ def function_body(source, signature):
 
 
 lan = read("trunk/user/rc/src/net_lan.c")
+net = read("trunk/user/rc/src/net.c")
+ralink = read("trunk/user/rc/src/ralink.c")
 services = read("trunk/user/rc/src/services_ex.c")
 boot_services = read("trunk/user/rc/src/services.c")
 rc_header = read("trunk/user/rc/src/rc.h")
@@ -313,13 +315,13 @@ assert "int bridge_setup_status = 0;" in bridge
 for call, operation, captured_errno in (
     ("set_interface_hwaddr(IFNAME_MAC, lan_hwaddr)", "set MAC interface address", True),
     ("ifconfig(IFNAME_MAC, IFUP, NULL, NULL)", "bring up MAC interface", True),
-    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create MAC VLAN1", False),
-    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create AP MAC VLAN1", False),
+    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create MAC VLAN1", True),
+    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create AP MAC VLAN1", True),
     ("init_bridge_add_bridge(IFNAME_BR)", "create LAN bridge", False),
     ("br_set_stp(IFNAME_BR, 0)", "set LAN bridge STP", True),
     ("br_set_fd(IFNAME_BR, 2)", "set LAN bridge forward delay", True),
     ("set_interface_hwaddr(IFNAME_BR, lan_hwaddr)", "set LAN bridge address", True),
-    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create GMAC2 VLAN1", False),
+    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create GMAC2 VLAN1", True),
     ("br_add_del_if(IFNAME_BR, \"eth2.1\", 1)", "attach GMAC2 VLAN1", True),
     ("br_add_del_if(IFNAME_BR, IFNAME_LAN, 1)", "attach router LAN port", True),
     ("br_add_del_if(IFNAME_BR, IFNAME_LAN, 1)", "attach AP LAN port", True),
@@ -362,15 +364,58 @@ inic_merge = bridge_compact.index(
 )
 assert inic_load < inic_record < inic_merge
 
+optional_capture_sites = (
+    ("create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0)", "create MAC VLAN2", 1),
+    ("create_vlan_iface(IFNAME_MAC, INIC_GUEST_VLAN_VID, -1, -1, lan_hwaddr, 1)", "create iNIC guest VLAN", 1),
+    ("gen_ralink_config_2g(1)", "prepare 2.4GHz wireless configuration", 2),
+    ("gen_ralink_config_5g(1)", "prepare 5GHz wireless configuration", 2),
+    ("gen_ralink_config_5g(0)", "restore 5GHz wireless configuration", 1),
+    ("gen_ralink_config_2g(0)", "restore 2.4GHz wireless configuration", 1),
+)
+for call, operation, expected_count in optional_capture_sites:
+    capture = (
+        "RC_BRIDGE_CAPTURE_STATUS(operation_status, " + call
+        + '); rc_bridge_init_record(&bridge_status, "' + operation
+        + '", operation_status);'
+    )
+    assert bridge_compact.count(capture) == expected_count, operation
+    assert capture + " bridge_setup_status =" not in bridge_compact
+
 for optional_operation in (
     'rc_bridge_init_record(&bridge_status, "create MAC VLAN2", operation_status);',
     'rc_bridge_init_record(&bridge_status, "create iNIC guest VLAN", operation_status);',
     'rc_bridge_init_record(&bridge_status, "prepare 2.4GHz wireless configuration", operation_status);',
+    'rc_bridge_init_record(&bridge_status, "prepare 5GHz wireless configuration", operation_status);',
+    'rc_bridge_init_record(&bridge_status, "restore 5GHz wireless configuration", operation_status);',
+    'rc_bridge_init_record(&bridge_status, "restore 2.4GHz wireless configuration", operation_status);',
     'rc_bridge_init_record(&bridge_status, "2.4GHz AP radio startup", rt_ap_start_status);',
     'rc_bridge_init_record(&bridge_status, "guest LAN isolation", guest_isolation_status);',
 ):
     assert optional_operation in bridge_compact
     assert optional_operation + " bridge_setup_status =" not in bridge_compact
+
+# These APIs intentionally retain legacy -1/errno failure behavior.
+vlan_internal = function_body(net, "create_vlan_iface_internal(")
+vlan_fail = vlan_internal.index("fail:")
+vlan_errno_restore = vlan_internal.index("errno = saved_errno;", vlan_fail)
+vlan_return = vlan_internal.index("return ret;", vlan_errno_restore)
+assert vlan_errno_restore < vlan_return
+vlan_public = function_body(net, "create_vlan_iface(")
+assert "return create_vlan_iface_internal(" in vlan_public
+
+ralink_generator = function_body(
+    ralink, "gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)"
+)
+assert "errno = ap_mode_status;" in ralink_generator
+assert "errno = auth_snapshot_status;" in ralink_generator
+assert "errno = primary_status;" in ralink_generator
+assert "return ralink_config_sensitive_clear_return(" in ralink_generator
+
+bridge_operation_status = function_body(policy, "rc_bridge_init_operation_status(")
+assert "if (operation_status >= 0)" in bridge_operation_status
+assert "return operation_errno > 0 ? operation_errno : EIO;" in bridge_operation_status
+assert "rc_bridge_init_operation_status(-1, EACCES) == EACCES" in test
+assert "rc_bridge_init_operation_status(-1, 0) == EIO" in test
 
 # CPU-side VLAN2 is optional for LAN bridge bring-up, but mandatory for WAN.
 # Pin the production caller wiring, not only the readiness helper's unit test.
