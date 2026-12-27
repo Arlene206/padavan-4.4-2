@@ -6,6 +6,8 @@
 #include <unistd.h>
 
 #include "inadyn_daemon_policy.h"
+#include "service_lifecycle_policy.h"
+#include "service_start_status.h"
 #include "ddns_enabled_policy.h"
 
 struct fake_signal {
@@ -624,9 +626,25 @@ test_executable_bound_inadyn_identity(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_service_lifecycle_result_errno_is_deterministic(void)
+{
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_STOPPED, EACCES) == 0);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_UNKNOWN, EACCES) == EACCES);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_UNKNOWN, 0) == EIO);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_CHANGED, 0) == EAGAIN);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_TIMEOUT, 0) == ETIMEDOUT);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_FAILED, 0) == EINVAL);
+
+	errno = EBADF; /* Simulate the logging performed by a lifecycle caller. */
+	rc_service_lifecycle_restore_errno(EACCES);
+	assert(errno == EACCES);
+}
+
 int
 main(void)
 {
+	test_service_lifecycle_result_errno_is_deterministic();
 	test_ddns_enabled_read_status();
 	test_update_configuration_gate();
 	test_presence_decisions();

@@ -304,7 +304,12 @@ start_cache = start.index("inadyn_prepare_cache_directory(", start_stop)
 assert start_inventory < start_stop < start_cache
 assert 'nvram_match("ddns_enable_x", "1")' not in start
 assert "stop_status = stop_ddns_locked()" in start
-assert start.index("if (stop_status != 0)") < start.index('eval("/bin/inadyn"')
+stop_gate = start.index("if (stop_status != 0)")
+stop_capture = start.index("stop_errno = rc_service_start_failure_errno(stop_status, errno);", stop_gate)
+stop_log = start.index("inadyn start aborted because previous instance did not stop", stop_capture)
+stop_restore = start.index("rc_service_lifecycle_restore_errno(stop_errno);", stop_log)
+stop_return = start.index("return stop_status;", stop_restore)
+assert stop_gate < stop_capture < stop_log < stop_restore < stop_return < start.index('eval("/bin/inadyn"')
 assert 'launch_status = eval("/bin/inadyn"' in start
 assert "inadyn_confirm_started(launch_status)" in start
 assert "int launch_errno;" in start
@@ -397,8 +402,25 @@ assert "inadyn_start_status(launch_status, state, scan_error)" in confirm
 assert "process_presence_start_retryable_unknown(state, status)" in confirm
 assert "state == PROCESS_PRESENCE_UNKNOWN" in confirm
 stop = body("stop_ddns_locked(void)")
+assert "errno = 0;" in stop
 assert "service_lifecycle_stop(svcs, 3, 1," in stop
+assert "saved_errno = service_lifecycle_result_errno(result, errno);" in stop
+assert stop.index("service_lifecycle_stop(") < stop.index("service_lifecycle_result_errno(")
+stop_log = stop.index("logmessage(")
+stop_restore = stop.index("rc_service_lifecycle_restore_errno(saved_errno);")
+assert stop_log < stop_restore < stop.index("return (int)result;")
 assert "&inadyn_service_lifecycle_ops" in stop
+acquire = body("inadyn_lifecycle_lock_acquire_status(const char *operation, int *lock_fd)")
+assert acquire.index("logmessage(") < acquire.index("rc_service_lifecycle_restore_errno(lock_error)") < acquire.index("return lock_error;")
+finish = body("inadyn_lifecycle_lock_finish(int lock_fd, int operation_status,")
+assert "int saved_errno = operation_status == 0 ? 0 :" in finish
+assert "operation_status > 0 ? operation_status" in finish
+assert "errno > 0 ? errno : EIO" in finish
+assert finish.index("inadyn_lifecycle_lock_release(lock_fd)") < finish.index("errno = saved_errno;")
+restart_mode = body("inadyn_restart_read_ap_mode(void *context, int *ap_mode)")
+restart_enabled = body("inadyn_restart_read_enabled(void *context, int *enabled)")
+for reader in (restart_mode, restart_enabled):
+    assert reader.index("logmessage(") < reader.index("rc_service_lifecycle_restore_errno(status);") < reader.index("return status;")
 for entry in (body("stop_ddns(void)"), body("start_ddns(int clear_cache)"),
               body("restart_ddns(void)"), body("notify_ddns_update(void)"),
               body("notify_ddns_manual_update(void)")):

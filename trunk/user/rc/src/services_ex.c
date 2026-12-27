@@ -4343,13 +4343,18 @@ stop_ddns_locked(void)
 {
 	char* svcs[] = { "inadyn", NULL };
 	enum service_lifecycle_result result;
+	int saved_errno;
 
+	errno = 0;
 	result = service_lifecycle_stop(svcs, 3, 1,
 				       &inadyn_service_lifecycle_ops, NULL);
-	if (result != SERVICE_LIFECYCLE_STOPPED)
+	saved_errno = service_lifecycle_result_errno(result, errno);
+	if (result != SERVICE_LIFECYCLE_STOPPED) {
 		logmessage(LOGNAME,
 			   "identity-bound Inadyn stop incomplete (status=%d)",
 			   result);
+		rc_service_lifecycle_restore_errno(saved_errno);
+	}
 	return (int)result;
 }
 
@@ -4363,6 +4368,7 @@ inadyn_lifecycle_lock_acquire_status(const char *operation, int *lock_fd)
 		int lock_error = errno ? errno : EIO;
 		logmessage(LOGNAME, "cannot acquire Inadyn %s lifecycle lock (status=%d)",
 			   operation, lock_error);
+		rc_service_lifecycle_restore_errno(lock_error);
 		return lock_error;
 	}
 }
@@ -4371,7 +4377,9 @@ static int
 inadyn_lifecycle_lock_finish(int lock_fd, int operation_status,
 			     const char *operation)
 {
-	int saved_errno = errno;
+	int saved_errno = operation_status == 0 ? 0 :
+		(operation_status > 0 ? operation_status :
+		 (errno > 0 ? errno : EIO));
 
 	if (inadyn_lifecycle_lock_release(lock_fd) != 0) {
 		int release_error = errno ? errno : EIO;
@@ -4411,6 +4419,7 @@ inadyn_restart_read_ap_mode(void *context, int *ap_mode)
 		logmessage(LOGNAME,
 			   "DDNS restart skipped because AP/router mode cannot be verified (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 	}
 	return status;
 }
@@ -4436,6 +4445,7 @@ inadyn_restart_read_enabled(void *context, int *enabled)
 		logmessage(LOGNAME,
 			   "DDNS restart skipped because enable state cannot be read (status=%d)",
 			   status);
+		rc_service_lifecycle_restore_errno(status);
 	}
 	return status;
 }
@@ -5300,6 +5310,7 @@ start_ddns_locked(int clear_cache)
 	char* ddns_verbose_str[] = { "err", "notice", "debug" };
 	char* startup_delay;
 	int stop_status;
+	int stop_errno;
 	int cache_status;
 	int launch_status;
 	int launch_errno;
@@ -5325,6 +5336,7 @@ start_ddns_locked(int clear_cache)
 		logmessage(LOGNAME,
 			   "Inadyn start aborted because AP/router mode cannot be verified (status=%d)",
 			   ap_mode_status);
+		rc_service_lifecycle_restore_errno(ap_mode_status);
 		return ap_mode_status;
 	}
 	/*
@@ -5350,6 +5362,7 @@ start_ddns_locked(int clear_cache)
 		logmessage(LOGNAME,
 			   "Inadyn start aborted because enable state cannot be read (status=%d)",
 			   enabled_status);
+		rc_service_lifecycle_restore_errno(enabled_status);
 		return enabled_status;
 	}
 
@@ -5371,6 +5384,7 @@ start_ddns_locked(int clear_cache)
 		logmessage(LOGNAME,
 			   "Inadyn start aborted because verbosity state cannot be read (status=%d)",
 			   verbose_status);
+		rc_service_lifecycle_restore_errno(verbose_status);
 		return verbose_status;
 	}
 
@@ -5382,6 +5396,7 @@ start_ddns_locked(int clear_cache)
 		logmessage(LOGNAME,
 			   "Inadyn start aborted: cannot verify previous daemon state (status=%d)",
 			   saved_status);
+		rc_service_lifecycle_restore_errno(saved_status);
 		return saved_status;
 	}
 	if (previous_presence != PROCESS_PRESENCE_ABSENT &&
@@ -5393,9 +5408,11 @@ start_ddns_locked(int clear_cache)
 
 	stop_status = stop_ddns_locked();
 	if (stop_status != 0) {
+		stop_errno = rc_service_start_failure_errno(stop_status, errno);
 		logmessage(LOGNAME,
 			   "inadyn start aborted because previous instance did not stop (status %d)",
 			   stop_status);
+		rc_service_lifecycle_restore_errno(stop_errno);
 		return stop_status;
 	}
 
