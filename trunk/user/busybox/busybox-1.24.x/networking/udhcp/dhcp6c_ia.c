@@ -1027,23 +1027,16 @@ static int remove_iaprefix(struct iaprefix *sp, int type)
 
 	if (type == D6_OPT_IA_PD) {
 		struct dhcp6_ifprefix *ip, *next;
-		int op_errno;
 
-		/*
-		 * A removed downstream interface cannot retain this address.
-		 * Treat absent interface/address results as completed cleanup,
-		 * while retaining real kernel failures for retry.
-		 */
+		/* Keep failed deletions tracked and retry them independently. */
 		for (ip = TAILQ_FIRST(&sp->u.ifprefix_list); ip != NULL; ip = next) {
 			next = TAILQ_NEXT(ip, plink);
 			if (ifaddrconf(IFADDRCONF_REMOVE, ip->ifconf->ifname,
 				       &ip->ifaddr, ip->plen,
 				       DHCP6_DURATION_INFINITE, DHCP6_DURATION_INFINITE, 1) != 0) {
-				op_errno = errno > 0 ? errno : EIO;
-				if (!dhcp6c_ia_ifaddr_change_complete(0, op_errno, 1)) {
-					ret = dhcp6c_ia_first_error(ret, op_errno);
-					continue;
-				}
+				ret = dhcp6c_ia_first_error(
+					ret, errno > 0 ? errno : EIO);
+				continue;
 			}
 			TAILQ_REMOVE(&sp->u.ifprefix_list, ip, plink);
 			free(ip);
