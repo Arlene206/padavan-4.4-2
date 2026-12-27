@@ -52,6 +52,33 @@ for signature, diagnostic, return_token in (
     lock_return = public_operation.index(return_token, lock_restore)
     assert lock_capture < lock_log < lock_restore < lock_return
 
+# FTP restart must keep the first failed stage's errno across diagnostics and
+# the storage-lock release; compensated stop errors do not fail the restart.
+ftp_restart = "".join(body("restart_ftpd(void)").split())
+ftp_enable = ftp_restart.index("if(ftp_read_enabled_status(&ftp_enabled)!=0)")
+ftp_enable_capture = ftp_restart.index("restart_errno=errno>0?errno:EIO;", ftp_enable)
+ftp_enable_log = ftp_restart.index('logmessage("FTPserver",', ftp_enable_capture)
+ftp_preflight = ftp_restart.index("restart_errno=preflight_status>0?preflight_status:EIO;")
+ftp_stop = ftp_restart.index("stop_status=stop_ftp_locked(&final_presence);")
+ftp_stop_error = ftp_restart.index("restart_errno=errno>0?errno:EIO;", ftp_stop)
+ftp_stop_log = ftp_restart.index('logmessage("FTPserver",', ftp_stop_error)
+ftp_start = ftp_restart.index("start_status=run_ftp_with_enable_state(NULL,ftp_enabled);")
+ftp_start_errno = ftp_restart.index("start_errno=rc_service_start_failure_errno(start_status,errno);", ftp_start)
+ftp_start_log = ftp_restart.index('logmessage("FTPserver",', ftp_start_errno)
+ftp_probe = ftp_restart.index("restart_presence=is_ftp_run();")
+ftp_fw = ftp_restart.index("firewall_status=restart_firewall();", ftp_probe)
+ftp_fw_errno = ftp_restart.index("firewall_errno=rc_service_start_failure_errno(firewall_status,errno);", ftp_fw)
+ftp_unknown = ftp_restart.index("restart_errno=probe_status;", ftp_fw_errno)
+ftp_out_capture = ftp_restart.index("if(restart_status!=0&&restart_errno==0)restart_errno=errno>0?errno:EIO;")
+ftp_unlock = ftp_restart.index("file_unlock(storage_lock);", ftp_out_capture)
+ftp_restore = ftp_restart.index("rc_service_lifecycle_restore_errno(restart_errno);", ftp_unlock)
+ftp_return = ftp_restart.index("returnrestart_status;", ftp_restore)
+assert ftp_enable < ftp_enable_capture < ftp_enable_log < ftp_preflight < ftp_stop
+assert ftp_stop < ftp_stop_error < ftp_stop_log
+assert ftp_start < ftp_start_errno < ftp_start_log
+assert ftp_probe < ftp_fw < ftp_fw_errno < ftp_unknown
+assert ftp_out_capture < ftp_unlock < ftp_restore < ftp_return
+
 ftp = "".join(body("stop_ftp_locked(int *final_presence)").split())
 assert ftp.index("errno=0;status=kill_services(") < ftp.index(
     "stop_errno=rc_service_stop_failure_errno(status,errno);"

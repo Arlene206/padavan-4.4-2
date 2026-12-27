@@ -1422,12 +1422,13 @@ control_ftp_fw(void)
 }
 
 int
+int
 restart_ftpd(void)
 {
 	int storage_lock, final_presence;
 	int stop_status, mount_status = 0, start_status = 0, restart_status = -1;
 	int firewall_status = 0, ftp_enabled, restart_presence, restart_probe_errno;
-	int mount_errno = 0, preflight_status;
+	int mount_errno = 0, preflight_status, restart_errno = 0;
 
 	/* Serialize stop/inventory/start with hotplug and safe storage removal. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
@@ -1440,12 +1441,10 @@ restart_ftpd(void)
 	}
 
 	if (ftp_read_enabled_status(&ftp_enabled) != 0) {
-		int saved_errno = errno ? errno : EIO;
-
+		restart_errno = errno > 0 ? errno : EIO;
 		logmessage("FTP server",
 			   "cannot determine FTP enable state; refusing restart before daemon stop (errno %d)",
-			   saved_errno);
-		errno = saved_errno;
+			   restart_errno);
 		goto out;
 	}
 
@@ -1461,15 +1460,16 @@ restart_ftpd(void)
 	preflight_status = storage_service_restart_preflight_status(
 		0, mount_status, mount_errno);
 	if (preflight_status != 0) {
+		restart_errno = preflight_status > 0 ? preflight_status : EIO;
 		logmessage("FTP server",
 			   "restart cannot verify mounted storage; preserving current daemon (status=%d)",
 			   preflight_status);
-		errno = preflight_status;
 		goto out;
 	}
 
 	stop_status = stop_ftp_locked(&final_presence);
 	if (!ftp_restart_can_continue(stop_status, final_presence)) {
+		restart_errno = errno > 0 ? errno : EIO;
 		logmessage("FTP server",
 			   "restart aborted because previous daemon absence is unconfirmed (stop_status=%d, state=%d)",
 			   stop_status, final_presence);
@@ -1483,9 +1483,14 @@ restart_ftpd(void)
 
 	if (mount_status > 0) {
 		start_status = run_ftp_with_enable_state(NULL, ftp_enabled);
-		if (start_status != 0)
+		if (start_status != 0) {
+			int start_errno = rc_service_start_failure_errno(start_status, errno);
+
+			if (restart_errno == 0)
+				restart_errno = start_errno;
 			logmessage("FTP server", "FTP restart failed (status=%d)",
 				   start_status);
+		}
 	}
 
 	/*
@@ -1499,20 +1504,30 @@ restart_ftpd(void)
 	restart_probe_errno = errno;
 	if (ftp_restart_firewall_reconcile_needed(stop_status, restart_presence)) {
 		firewall_status = restart_firewall();
-		if (firewall_status != 0)
+		if (firewall_status != 0) {
+			int firewall_errno = rc_service_start_failure_errno(
+				firewall_status, errno);
+
+			if (restart_errno == 0)
+				restart_errno = firewall_errno;
 			logmessage("FTP server", "firewall/UPnP refresh failed after FTP restart (status=%d)",
 				   firewall_status);
+		}
 	} else {
 		if (restart_presence == PROCESS_PRESENCE_UNKNOWN) {
 			int probe_status = restart_probe_errno > 0 ?
 				restart_probe_errno : EIO;
 
+			if (restart_errno == 0)
+				restart_errno = probe_status;
 			logmessage("FTP server",
 				   "cannot verify daemon after FTP restart; skipping firewall/UPnP refresh (status=%d)",
 				   probe_status);
 			start_status = rc_first_service_start_status(
 				start_status, probe_status);
 		} else {
+			if (restart_errno == 0)
+				restart_errno = EIO;
 			logmessage("FTP server",
 				   "skipping firewall/UPnP refresh because FTP stop was not confirmed (status=%d)",
 				   stop_status);
@@ -1523,7 +1538,11 @@ restart_ftpd(void)
 
 	restart_status = rc_first_service_start_status(start_status, firewall_status);
 out:
+	if (restart_status != 0 && restart_errno == 0)
+		restart_errno = errno > 0 ? errno : EIO;
 	file_unlock(storage_lock);
+	if (restart_status != 0)
+		rc_service_lifecycle_restore_errno(restart_errno);
 	return restart_status;
 }
 #endif
