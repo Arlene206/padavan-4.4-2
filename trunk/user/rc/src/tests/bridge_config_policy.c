@@ -7,14 +7,18 @@
 static const char *calls[7];
 static int values[7];
 static int results[7];
+static int errors[7];
 static int call_count;
 
 static int record_call(const char *name, int value)
 {
-    assert(call_count < 7);
-    calls[call_count] = name;
-    values[call_count] = value;
-    return results[call_count++];
+    int index = call_count++;
+
+    assert(index < 7);
+    calls[index] = name;
+    values[index] = value;
+    errno = errors[index];
+    return results[index];
 }
 static int mock_bridge_param(const char *bridge, const char *param, int value)
 {
@@ -45,6 +49,7 @@ static void reset_mocks(void)
         calls[i] = NULL;
         values[i] = -1;
         results[i] = 0;
+        errors[i] = 0;
     }
 }
 static void check_call(int index, const char *name, int value)
@@ -102,9 +107,40 @@ static void test_configuration_rejects_incomplete_operations_before_side_effects
                                   NULL, NULL) == EINVAL);
     assert(call_count == 0);
 }
+static void test_callback_status_normalization(void)
+{
+    assert(rc_bridge_config_operation_status(0, EIO) == 0);
+    assert(rc_bridge_config_operation_status(EACCES, EBUSY) == EACCES);
+    assert(rc_bridge_config_operation_status(-EPERM, EACCES) == EPERM);
+    assert(rc_bridge_config_operation_status(-1, EACCES) == EACCES);
+    assert(rc_bridge_config_operation_status(-1, 0) == EIO);
+}
+static void test_first_callback_errno_survives_later_operations(void)
+{
+    const char *first_failure = NULL;
+    int failures = 0;
+    int status;
+
+    reset_mocks();
+    results[0] = -1;
+    errors[0] = EACCES;
+    results[4] = -EPERM;
+    results[6] = -1;
+    errors[6] = EBUSY;
+
+    errno = 0;
+    status = rc_bridge_config_apply(&mock_ops, "br0", "eth0", 2, 0, 1, 1, 1, 3, 1,
+                                    &failures, &first_failure);
+    assert(status == EACCES);
+    assert(errno == EACCES);
+    assert(call_count == 7 && failures == 3);
+    assert(first_failure != NULL && strcmp(first_failure, "multicast_router") == 0);
+}
 int main(void)
 {
     test_all_bridge_operations_succeed();
+    test_callback_status_normalization();
+    test_first_callback_errno_survives_later_operations();
     test_first_failure_is_returned_after_all_operations();
     test_configuration_rejects_incomplete_operations_before_side_effects();
     puts("Bridge multicast setup status aggregation: PASS");

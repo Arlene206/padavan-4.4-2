@@ -33,6 +33,8 @@ boot_services = read("trunk/user/rc/src/services.c")
 rc_header = read("trunk/user/rc/src/rc.h")
 policy = read("trunk/user/rc/src/bridge_init_policy.h")
 test = read("trunk/user/rc/src/tests/bridge_init_policy.c")
+bridge_config_policy = read("trunk/user/rc/src/bridge_config_policy.h")
+bridge_config_test = read("trunk/user/rc/src/tests/bridge_config_policy.c")
 wait_policy = read("trunk/user/rc/src/service_wait_policy.h")
 wait_test = read("trunk/user/rc/src/tests/service_wait_policy.c")
 workflow = read(".github/workflows/lan-bridge-init-waits.yml")
@@ -582,4 +584,68 @@ for path in (
 assert "Compile and run GNU89 bridge initialization policy regression" in workflow
 assert "Compile and run EINTR-safe shared service wait regression" in workflow
 assert "python3 scripts/check_bridge_init_waits.py" in workflow
+
+# Bridge multicast callbacks have mixed return conventions (-1/errno,
+# negative errno, or positive errno). Normalize every callback independently
+# and preserve the first failure across the remaining best-effort operations.
+bridge_config_apply = function_body(
+    bridge_config_policy, "rc_bridge_config_apply("
+)
+bridge_config_apply_compact = "".join(bridge_config_apply.split())
+bridge_config_normalizer = function_body(
+    bridge_config_policy, "rc_bridge_config_operation_status("
+)
+bridge_config_normalizer_compact = "".join(bridge_config_normalizer.split())
+assert "if(operation_status>=0)returnoperation_status;" in bridge_config_normalizer_compact
+assert "if(operation_status< -1)return-operation_status;" in bridge_config_normalizer_compact
+assert "returnoperation_errno>0?operation_errno:EIO;" in bridge_config_normalizer_compact
+assert bridge_config_apply_compact.count("errno=0;") == 7
+assert bridge_config_apply_compact.count("operation_errno=errno;") == 7
+assert bridge_config_apply_compact.count(
+    "status=rc_bridge_config_operation_status(status,operation_errno);"
+) == 7
+assert bridge_config_apply_compact.count("rc_bridge_config_record_failure(status,") == 7
+assert "if(first_status!=0)errno=first_status;" in bridge_config_apply_compact
+assert "errno=EINVAL;returnEINVAL;" in bridge_config_apply_compact
+for callback in (
+    "ops->set_bridge_param(bridge_ifname,\"multicast_router\",multicast_router)",
+    "ops->set_bridge_param(bridge_ifname,\"multicast_querier\",multicast_querier)",
+    "ops->set_bridge_param(bridge_ifname,\"multicast_query_use_ifaddr\",multicast_query_use_ifaddr)",
+    "ops->set_bridge_param(bridge_ifname,\"multicast_snooping\",multicast_snooping)",
+    "ops->set_bridge_port_m2u(wired_ifname,multicast_to_unicast)",
+    "ops->set_phy_igmp_static_port(static_port)",
+    "ops->set_phy_igmp_snooping(phy_snooping)",
+):
+    assert callback in bridge_config_apply_compact, callback
+
+bridge_config_tests_compact = "".join(bridge_config_test.split())
+for marker in (
+    "test_callback_status_normalization",
+    "test_first_callback_errno_survives_later_operations",
+    "results[0]=-1;",
+    "errors[0]=EACCES;",
+    "results[6]=-1;",
+    "errors[6]=EBUSY;",
+    "assert(errno==EACCES);",
+):
+    assert marker in bridge_config_tests_compact, marker
+
+config_bridge = function_body(lan, "config_bridge(int is_ap_mode)")
+config_bridge_compact = "".join(config_bridge.split())
+start_lan = function_body(lan, "start_lan(int is_ap_mode, int do_wait)")
+start_lan_compact = "".join(start_lan.split())
+assert "status=rc_bridge_config_apply(" in config_bridge_compact
+assert "returnstatus;" in config_bridge_compact
+assert "operation_status=config_bridge(is_ap_mode);" in start_lan_compact
+assert "start_status=rc_first_service_start_status(start_status,operation_status);" in start_lan_compact
+assert "returnstart_status;" in start_lan_compact
+
+for path in (
+    "trunk/user/rc/src/bridge_config_policy.h",
+    "trunk/user/rc/src/tests/bridge_config_policy.c",
+):
+    assert workflow.count(path) >= 2, path
+assert "Compile and run GNU89 bridge configuration error provenance regression" in workflow
+assert "python3 scripts/check_bridge_init_waits.py" in workflow
+
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")
