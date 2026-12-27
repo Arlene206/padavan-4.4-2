@@ -241,6 +241,51 @@ process_pidfile_confirm_absent(const char *path, pid_t pid,
 }
 
 static enum process_presence
+process_pidfile_confirm_identity_absent(
+	const char *path, const char *process_name,
+	pid_t pid, unsigned long long start_time,
+	const struct process_inventory_ops *ops, void *context)
+{
+	struct process_snapshot snapshot;
+	enum process_presence state;
+	size_t i;
+	int pid_present = 0;
+	int saved_errno;
+
+	state = ops ?
+		process_inventory_scan_with_ops(process_name, &snapshot,
+						ops, context) :
+		process_inventory_scan(process_name, &snapshot);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		saved_errno = snapshot.error > 0 ? snapshot.error : EIO;
+		process_snapshot_release(&snapshot);
+		errno = saved_errno;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (state != PROCESS_PRESENCE_RUNNING &&
+	    state != PROCESS_PRESENCE_ABSENT) {
+		process_snapshot_release(&snapshot);
+		errno = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	for (i = 0; state == PROCESS_PRESENCE_RUNNING &&
+	     i < snapshot.count; i++) {
+		if (snapshot.items[i].pid == pid) {
+			pid_present = 1;
+			break;
+		}
+	}
+	process_snapshot_release(&snapshot);
+	if (pid_present) {
+		/* The recorded PID is live again under the requested process name. */
+		errno = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	return process_pidfile_confirm_absent(path, pid, start_time);
+}
+
+
+static enum process_presence
 process_pidfile_read_identity_from_snapshot(
 	const char *path, const char *process_name,
 	const struct process_snapshot *snapshot, int read_result,
@@ -309,8 +354,8 @@ process_pidfile_read_identity_from_snapshot(
 			int saved_errno = errno;
 
 			if (state == PROCESS_PRESENCE_ABSENT)
-				return process_pidfile_confirm_absent(path, pid,
-							      start_time);
+				return process_pidfile_confirm_identity_absent(
+					path, process_name, pid, start_time, ops, context);
 			errno = saved_errno > 0 ? saved_errno : EIO;
 			return PROCESS_PRESENCE_UNKNOWN;
 		}

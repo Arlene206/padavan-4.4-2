@@ -673,6 +673,9 @@ struct pidfile_identity_fake_context {
 	int directory_index;
 	int expose_process;
 	int expose_process_after_scan;
+	char process_name[64];
+	int replace_process_after_scan;
+	unsigned long long replacement_start_time;
 	const char *publish_pidfile_path;
 	pid_t publish_pid;
 	unsigned long long publish_start_time;
@@ -766,6 +769,16 @@ pidfile_identity_fake_dir_close(void *opaque, void *directory)
 		context->expose_process_after_scan = 0;
 		context->expose_process = 1;
 	}
+	if (context->replace_process_after_scan) {
+		length = snprintf(context->process.stat_text,
+				  sizeof(context->process.stat_text),
+				  "%ld (%s) S 1 123 123 0 0 0 0 0 0 0 10 20 0 0 20 0 1 0 %llu 1024 1",
+				  (long)context->process.pid, context->process_name,
+				  context->replacement_start_time);
+		assert(length > 0 &&
+		       (size_t)length < sizeof(context->process.stat_text));
+		context->replace_process_after_scan = 0;
+	}
 	return 0;
 }
 
@@ -849,6 +862,9 @@ pidfile_identity_fake_init(struct pidfile_identity_fake_context *context,
 	memset(context, 0, sizeof(*context));
 	context->expose_process = 1;
 	context->process.pid = pid;
+	length = snprintf(context->process_name, sizeof(context->process_name),
+			  "%s", process_name);
+	assert(length > 0 && (size_t)length < sizeof(context->process_name));
 	length = snprintf(context->process.stat_text,
 			  sizeof(context->process.stat_text),
 			  "%ld (%s) S 1 123 123 0 0 0 0 0 0 0 10 20 0 0 20 0 1 0 %llu 1024 1",
@@ -1012,6 +1028,62 @@ test_process_pidfile_pid_reuse_generation_change_is_unknown(const char *argv0)
 	 */
 	pidfile_identity_fake_init(&fake, recorded_pid, process_name, argv0,
 				   recorded_start_time + 1ULL);
+	pidfile_paths[0] = pidfile_path;
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_set_with_ops(
+		pidfile_paths, 1, process_name, &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EAGAIN && errno == EAGAIN);
+	assert(unlink(pidfile_path) == 0);
+}
+
+
+static void
+test_process_pidfile_pid_reuse_during_identity_validation_is_unknown(
+	const char *argv0)
+{
+	char pidfile_path[] = "/tmp/process-pidfile-validation-reuse.XXXXXX";
+	const char *pidfile_paths[1];
+	const char *process_name;
+	const char *slash;
+	struct pidfile_identity_fake_context fake;
+	pid_t recorded_pid = 0;
+	unsigned long long recorded_start_time = 0;
+	char record[64];
+	int fd, scan_error;
+	enum process_presence state;
+	ssize_t count;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	fd = mkstemp(pidfile_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(pidfile_path) == 0);
+	assert(process_pidfile_write(pidfile_path, process_name) == 0);
+	fd = open(pidfile_path, O_RDONLY);
+	assert(fd >= 0);
+	count = read(fd, record, sizeof(record));
+	assert(count > 0 && (size_t)count < sizeof(record));
+	assert(close(fd) == 0);
+	assert(process_pidfile_parse_record(record, (size_t)count,
+					     &recorded_pid, &recorded_start_time) == 0);
+	assert(recorded_pid == getpid());
+
+	/*
+	 * The first procfs scan captures the recorded generation. Reuse that
+	 * PID before process_identity_validate() reads /proc again; a second
+	 * same-name scan must see the replacement and return retryable EAGAIN.
+	 */
+	pidfile_identity_fake_init(&fake, recorded_pid, process_name, argv0,
+				   recorded_start_time);
+	fake.replace_process_after_scan = 1;
+	fake.replacement_start_time = recorded_start_time + 1ULL;
 	pidfile_paths[0] = pidfile_path;
 	scan_error = 0;
 	errno = 0;
@@ -1199,6 +1271,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_missing_file_requires_inventory(argv[0]);
 	test_process_pidfile_identity_set(argv[0]);
 	test_process_pidfile_pid_reuse_generation_change_is_unknown(argv[0]);
+	test_process_pidfile_pid_reuse_during_identity_validation_is_unknown(argv[0]);
 	test_process_pidfile_set_publication_after_snapshot(argv[0]);
 	test_process_pidfile_set_daemon_appears_before_pidfile_publication(
 		argv[0]);
