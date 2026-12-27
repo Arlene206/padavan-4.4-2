@@ -52,6 +52,7 @@ adblock_test = read("trunk/user/shadowsocks/tests/adblock_config.sh")
 dnsmasq_cleanup = read("trunk/user/shadowsocks/scripts/dnsmasq_config_lifecycle.sh")
 dnsmasq_cleanup_test = read("trunk/user/shadowsocks/tests/dnsmasq_config_cleanup.sh")
 rules_script = read("trunk/user/shadowsocks/scripts/ss-rules")
+start_status_test = read("trunk/user/shadowsocks/tests/start_status.sh")
 workflow = read(".github/workflows/shadowsocks-lifecycle.yml")
 busybox_config = read("trunk/user/busybox/busybox-1.24.x/procps/Config.src")
 busybox_board_config = read("trunk/configs/boards/busybox.config")
@@ -722,9 +723,9 @@ require(
     "ss-rules startup pipeline must preserve the original failed stage status",
 )
 require(
-    "Flush failed!" in startup_test and
-    "Shadowsocks firewall and cleanup status propagation regression: PASS" in startup_test and
-    "MOCK_FAIL_STAGE" in startup_test,
+    "Flush failed!" in start_status_test and
+    "Shadowsocks firewall and cleanup status propagation regression: PASS" in start_status_test and
+    "MOCK_FAIL_STAGE" in start_status_test,
     "host regression must cover exact -f and every firewall pipeline failure",
 )
 
