@@ -4779,25 +4779,27 @@ init_router(void)
 			} else if (started_script_exists) {
 				int started_script_status =
 					start_detached_script("/etc/storage/started_script.sh", NULL);
+				int started_script_errno = errno;
 
 				if (started_script_status != 0)
 					logmessage(LOGNAME,
 						   "persistent user startup script exec failed (status=%d)",
 						   started_script_status);
-				boot_services_status = rc_first_service_start_status(
-					boot_services_status, started_script_status);
+				boot_services_status = rc_service_start_status_with_errno(
+					boot_services_status, started_script_status, started_script_errno);
 			}
 		}
 		{
 			int autostart_status =
 				start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0");
+			int autostart_errno = errno;
 
 			if (autostart_status != 0)
 				logmessage(LOGNAME,
 					   "firmware optional-service autostart exec failed (status=%d)",
 					   autostart_status);
-			boot_services_status = rc_first_service_start_status(
-				boot_services_status, autostart_status);
+			boot_services_status = rc_service_start_status_with_errno(
+				boot_services_status, autostart_status, autostart_errno);
 		}
 	} else {
 		logmessage(LOGNAME,

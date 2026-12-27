@@ -2490,3 +2490,32 @@ regression_case = "test_pid1_required_monitor_launch_errno_reaches_boot_status"
 assert regression_case in service_start_status_test
 assert regression_case + "();" in service_start_status_test
 print("PID 1 detect_link/detect_internet launch errno reaches first boot status: PASS")
+
+
+# Optional persistent-user and autostart scripts return a negative launch status
+# with errno restored; their PID 1 callers must capture it before diagnostics.
+router_start = c_function(rc, "init_router(void)")
+router_start_compact = "".join(router_start.split())
+for service, launch_call, diagnostic in (
+    ("started_script", 'start_detached_script("/etc/storage/started_script.sh",NULL)',
+     "persistentuserstartup scriptexecfailed(status=%d)"),
+    ("autostart", 'start_detached_script("/usr/bin/autostart.sh",vpn_server_start_allowed?"1":"0")',
+     "firmwareoptional-serviceautostart execfailed(status=%d)"),
+):
+    status_var = service + "_status"
+    errno_var = service + "_errno"
+    launch = "int" + status_var + "=" + launch_call + ";"
+    capture = "int" + errno_var + "=errno;"
+    merge = "boot_services_status=rc_service_start_status_with_errno(boot_services_status," + status_var + "," + errno_var + ");"
+    legacy = "boot_services_status=rc_first_service_start_status(boot_services_status," + status_var + ");"
+    launch_at = router_start_compact.index(launch)
+    capture_at = router_start_compact.index(capture, launch_at)
+    log_at = router_start_compact.index(diagnostic, capture_at)
+    merge_at = router_start_compact.index(merge, log_at)
+    assert launch_at < capture_at < log_at < merge_at
+    assert legacy not in router_start_compact
+
+regression_case = "test_optional_detached_script_errno_reaches_boot_status"
+assert regression_case in service_start_status_test
+assert regression_case + "();" in service_start_status_test
+print("PID 1 optional detached script launch errno reaches first boot status: PASS")
