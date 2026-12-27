@@ -136,7 +136,7 @@ for diagnostic in (
     return_at = samba_start.index("return-1;", restore_at)
     assert log_at < restore_at < return_at
 
-safe_unmount = "".join(body("umount_stor_path_range(").split())
+safe_unmount = "".join(body("umount_stor_path_range(disk_info_t *disks_info,").split())
 safe_invalid_log = safe_unmount.index(
     "cannotinspectstoragetopologybeforesaferemoval"
 )

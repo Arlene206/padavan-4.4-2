@@ -1,3 +1,11 @@
+## 2026-12-27 — Anchor storage unmount source contract to its definition
+
+- Exact-main Storage daemon stop errno run #52130197567 on `82945f006c7d665526fb814f1835cb179916b57e`: the GNU89 storage policy regression executable passed; the source checker failed while locating the invalid-topology diagnostic in `umount_stor_path_range()`.
+- Root cause: checker helper `body()` uses `source.rindex(signature)`; the short argument `umount_stor_path_range(` matched the later caller, not the function definition. The checker therefore inspected the wrong source block. Use the unique definition prefix `umount_stor_path_range(disk_info_t *disks_info,`.
+- Checker-only correction. No product C or policy-test changes. Exact-main Actions for this correction are pending; no local full checkout or firmware L3/L4 claim.
+
+---
+
 ## 2026-12-27 — Restore AP gateway route cleanup and preserve rollback errno
 
 - Exact-SHA Actions on `1e37bea64f29b8e1b4db86a342d35caf08cbece7` exposed a real regression from the AP errno patch: the AP manual-mode default-gateway deletion block had been dropped while restructuring the preflight/rollback branch. The LAN DHCP deconfig checker failed because the legacy `is_valid_ipv4(ap_gateway)` cleanup path was no longer present; WAN route source-contract also still expected the old local declarations.

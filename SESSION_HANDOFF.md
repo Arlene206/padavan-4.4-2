@@ -1,3 +1,30 @@
+# 2026-12-27 接力检查点 — Storage checker 函数定位 / LAN route cleanup 验证
+
+本节为当前唯一有效接力检查点。写入前 live `main` 为 `92dea87adc20eb14c1744ab108025a38cfbcf5cf`；当前产品源码基线为同一 SHA（该提交恢复了 AP manual-mode gateway route cleanup）。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，已核实且保持只读；没有触碰任何历史 work refs。
+
+## 当前 main 与近期源码变化
+
+- `92dea87` 是当前 main；它在 LAN stop errno 重构后恢复了 AP gateway route deletion，避免 AP manual-mode 在切换/teardown 时遗漏旧 default route。删除失败会在日志前保存 errno，并在 AP teardown rollback 中恢复原因。
+- 该修复来自前一 SHA `1e37bea64f29b8e1b4db86a342d35caf08cbece7` 的 WAN DHCP callback 失败证据：GNU89/Werror/ASan/UBSan policy binaries 均通过，但旧 source contract 因预期 AP gateway route cleanup 而失败；源码审查确认 cleanup block 曾在前次控制流重构中丢失。当前 SHA #52130580556 的 WAN DHCP callback 和相关 LAN/WAN suites 正在运行，必须等 exact-head 结果确认后再关闭此项。
+- 旧 PR #1 已 closed、未 merged；其有效 CA trust/HMAC helper 已包含在 main 更完整实现中，不从落后分支整批回灌。
+- 冻结备份 SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` 与主线不同，按用户要求永久保留；不得修改、合并、重命名或删除。
+
+## 最近精确 SHA Actions
+
+- Storage daemon stop errno #52130197567，HEAD `82945f006c7d665526fb814f1835cb179916b57e`：GNU89 policy binary PASS；source checker FAIL，定位到 `umount_stor_path_range()` 的 source block 提取错误。
+- 根因已确认是 checker locator，不是产品源码：`body()` 使用 `source.rindex(signature)`；短签名 `umount_stor_path_range(` 最后命中下游调用，而不是定义。
+- 本次原子修复改用唯一函数定义前缀 `umount_stor_path_range(disk_info_t *disks_info,`，只改 `scripts/check_storage_service_stop_errno.py` 中的 source-contract 定位；政策 C 测试和产品源码不变。新 SHA 的 Storage run 待检查。
+- 当前 `92dea87` 其他相关 push Actions 在最近检查时仍为 PENDING：WAN DHCP callback #52130580556、WAN route #52130580540、LAN bridge settle #52130580646、AP/router #52130580406、Process inventory #52130580259、Process fail-closed #52130580603、XY-C1 #52130580203；其它已触发的 MiniUPnP/HTTPD/AI/802.1x workflows 也在队列或运行中。它们只对 `92dea87` 有效，不可用旧 SHA 结果替代。
+
+## 下一步（严格顺序）
+
+1. 检查 THIS COMMIT 的 Storage daemon stop errno push run；若 FAIL，读取首个失败 job log 并按实际 source-contract/测试原因修复；若 PENDING，不等待。
+2. 检查 `92dea87` 的 WAN DHCP callback #52130580556、WAN route #52130580540、LAN bridge settle #52130580646 和 AP/router #52130580406。特别确认 AP gateway cleanup 恢复通过，不把旧 SHA 的 WAN DHCP FAIL 倒算成当前 SHA 失败或成功。
+3. 恢复 P1 caller-backed RC/service lifecycle review：从 `trunk/user/rc/src/services_ex.c` 尚未有专属回归保护的 `kill_services()` / lifecycle-wrapper 调用点继续，追踪 stop status/errno 保存、日志、rollback 与返回值；只实施可由调用链和失败注入证明的缺陷。已完成 FTP/Samba、DNSMasq、WAN PPP 和 LAN teardown errno 切片不重复审计。
+4. 当前环境没有完整本地 checkout；host regressions 以 exact-head Actions 为证据。当前整合源码树没有新的 MIPS/uClibc Build/TRX/artifact 证据，固件 L3 未验证；没有实机 L4 结果。旧 SHA `4310a2e` 的 L3 不能外推到当前整合树。
+
+---
+
 # 2026-12-27 最新接力检查点 — DNSMasq errno 回归 / RC service lifecycle
 
 本节是当前唯一有效接力基线；live `main` 在本次原子修复前为 `566a4b6374d469d9975f31f01416edae774c219b`。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读且未修改。
