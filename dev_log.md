@@ -1,3 +1,11 @@
+## 2026-12-27 — Align mdev PID 1 contract with SIGCHLD polling fallback
+
+- Exact-head mdev security run #52118005722 on `c74f0ca3c14176dac80123adc45fa5b2aa06ef7f` failed at its embedded source contract: it still expected detached console shells to require an installed SIGCHLD handler, although PID 1 now explicitly permits async console mode when its bounded polling fallback is active.
+- Updated the workflow contract to require the two-input `pid1_signal_console_shell_async_allowed(sigchld_handler_status, reap_polling)` semantics and the corresponding `test_console_shell_async_mode_uses_handler_or_polling` regression. Runtime C source and tests are unchanged in this checker-only correction.
+- Process lifecycle #52118005665 and HTTPD security #52118005665? The Process run is independently tracked as #52118005710 and passed; HTTPD #52118005665 passed. Exact-head mdev rerun after correction: pending.
+
+---
+
 ## 2026-12-27 — Close host regressions and refresh cross-session checkpoint
 
 - Main code/checker baseline before this documentation checkpoint: `3207259f3e556cbfd9d6b027d374ebf82943a2da`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

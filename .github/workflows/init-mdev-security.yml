@@ -340,8 +340,8 @@ jobs:
           assert "pid1_signal_event_failure_is_optional(signals_event[i])" in signal_init_compact
           assert "*optional_signal_status=pid1_signal_status_merge(*optional_signal_status,status)" in signal_init_compact
           console_shell_mode_policy = body(pid1_policy, "pid1_signal_console_shell_async_allowed(")
-          assert "return sigchld_handler_status == 0;" in console_shell_mode_policy
-          assert "test_console_shell_async_mode_requires_sigchld_handler" in pid1_test
+          assert "return sigchld_handler_status == 0 || reap_polling != 0;" in console_shell_mode_policy
+          assert "test_console_shell_async_mode_uses_handler_or_polling" in pid1_test
           optional_event_policy = body(pid1_policy, "pid1_signal_event_failure_is_optional(int signal_number)")
           assert "return signal_number == SIGHUP || signal_number == SIGUSR2;" in optional_event_policy
           assert "test_optional_event_signal_failure_classification" in pid1_test
