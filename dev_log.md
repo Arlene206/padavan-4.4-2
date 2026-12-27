@@ -1,3 +1,12 @@
+## 2026-12-27 — 规范化 LAN restart 与 DHCP-bound IAPP restart wait status
+
+- `full_restart_lan()` 和 `udhcpc_lan_bound()` 原先把 `system("/usr/bin/iappd.sh restart")` 的 raw wait status交给 `rc_service_start_status_with_errno()`；该 helper 保留正 status，因此子进程 exit(1) 会将 256 当成错误码向上返回。
+- 两处现改用 `rc_service_system_command_status()`：普通 child nonzero exit/信号映射为 EIO，`system() == -1` 保留真实 errno。诊断日志同时报告 normalized status、raw wait status 和 captured errno；LAN restart status aggregation 与 DHCP lease callback继续流程保持不变。
+- Process lifecycle workflow 增加两个生产 caller 的静态源契约；现有 service-start status regression 已覆盖 256、32512、signal 和 -1/ENOENT。
+- Parent SHA：dce3831afb7723523b6e59599a790a05956e2627。无本地 checkout，未声称测试/构建通过；本次 Process/XY-C1/AI exact-head runs待验证。
+
+---
+
 ## 2026-12-27 — 规范化 USB printer optional hook shell wait status
 
 - `exec_printer_daemons()` 原先将 `doSystem("/opt/bin/on_hotplug_printer.sh ...")` 的 raw wait status直接存进 `first_status`；hook exit(1) 会将 256 作为服务启动错误返回，误入 errno-domain。

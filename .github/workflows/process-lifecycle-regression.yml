@@ -3305,6 +3305,21 @@ jobs:
           assert "merge_l2tp_server_start_status(status, wan_remote_service_status)" in wan_restart_impl_compact
           assert "int full_restart_wan_with_start_status(int *remote_service_status_out);" in header
           restart = body(lan, "full_restart_lan(void)")
+          restart_iappd_call = 'iappd_restart_wait_status = system("/usr/bin/iappd.sh restart");'
+          assert restart.count(restart_iappd_call) == 1
+          restart_compact = "".join(restart.split())
+          assert "iappd_restart_status=rc_service_system_command_status(iappd_restart_wait_status,iappd_restart_errno);" in restart_compact
+          assert "rc_service_lifecycle_restore_errno(iappd_restart_status);" in restart_compact
+          assert "IAPP daemon restart after LAN restart failed (status=%d, wait_status=%d, errno=%d)" in restart
+
+          bound = body(lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)")
+          bound_iappd_call = 'iappd_wait_status = system("/usr/bin/iappd.sh restart");'
+          assert bound.count(bound_iappd_call) == 1
+          bound_compact = "".join(bound.split())
+          assert "iappd_status=rc_service_system_command_status(iappd_wait_status,iappd_errno);" in bound_compact
+          assert "rc_service_lifecycle_restore_errno(iappd_status);" in bound_compact
+          assert "IAPP daemon restart after lease update failed on %s (status=%d, wait_status=%d, errno=%d)" in bound
+
           assert 'lan_restart_record_status(&restart_status, "disable LAN bridge STP",' in restart
           assert 'br_set_stp(IFNAME_BR, 0));' in restart
           assert 'lan_restart_record_status(&restart_status, "set LAN bridge forward delay for restart",' in restart

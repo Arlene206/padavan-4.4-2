@@ -3144,13 +3144,26 @@ full_restart_lan(void)
 		&restart_status, "normal LAN restart", 1, 1, 1);
 
 	/* force httpd logout */
-	errno = 0;
-	iappd_restart_status = system("/usr/bin/iappd.sh restart");
-	iappd_restart_errno = errno;
-	iappd_restart_status = rc_service_start_status_with_errno(
-		0, iappd_restart_status, iappd_restart_errno);
-	lan_restart_record_status(&restart_status, "restart IAPP daemon",
-				  iappd_restart_status);
+	{
+		int iappd_restart_wait_status, iappd_restart_errno;
+		int iappd_restart_status;
+
+		errno = 0;
+		iappd_restart_wait_status = system("/usr/bin/iappd.sh restart");
+		iappd_restart_errno = errno;
+		iappd_restart_status = rc_service_system_command_status(
+			iappd_restart_wait_status, iappd_restart_errno);
+		if (iappd_restart_status != 0) {
+			logmessage(LOGNAME,
+				   "IAPP daemon restart after LAN restart failed (status=%d, wait_status=%d, errno=%d)",
+				   iappd_restart_status, iappd_restart_wait_status,
+				   iappd_restart_errno);
+		}
+		lan_restart_record_status(&restart_status, "restart IAPP daemon",
+					  iappd_restart_status);
+		if (iappd_restart_status != 0)
+			rc_service_lifecycle_restore_errno(iappd_restart_status);
+	}
 	{
 		char *httpd_services[] = { "httpd", NULL };
 		lan_restart_record_status(&restart_status, "notify HTTPD logout",
@@ -4729,18 +4742,21 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 				   "Internet monitor notification after lease update failed on %s (status=%d)",
 				   lan_ifname, monitor_status);
 		{
-			int iappd_status, iappd_errno;
+			int iappd_wait_status, iappd_errno, iappd_status;
 
 			errno = 0;
-			iappd_status = system("/usr/bin/iappd.sh restart");
+			iappd_wait_status = system("/usr/bin/iappd.sh restart");
 			iappd_errno = errno;
-			iappd_status = rc_service_start_status_with_errno(
-				0, iappd_status, iappd_errno);
+			iappd_status = rc_service_system_command_status(
+				iappd_wait_status, iappd_errno);
 
-			if (iappd_status != 0)
+			if (iappd_status != 0) {
 				logmessage("DHCP LAN Client",
-					   "IAPP daemon restart after lease update failed on %s (status=%d, errno=%d)",
-					   lan_ifname, iappd_status, iappd_errno);
+					   "IAPP daemon restart after lease update failed on %s (status=%d, wait_status=%d, errno=%d)",
+					   lan_ifname, iappd_status, iappd_wait_status,
+					   iappd_errno);
+				rc_service_lifecycle_restore_errno(iappd_status);
+			}
 		}
 		logmessage("DHCP LAN Client",
 			"%s, IP: %s/%s, GW: %s, lease time: %d",

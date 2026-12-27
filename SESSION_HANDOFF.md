@@ -1,24 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 USB printer optional-hook wait-status 修复父 SHA：cc073ca0de8e166f77f896a05c1aa6473c226ac9；通过单一完整 tree + commit + expected-SHA non-force 更新 main。
-- 备份分支 `backup/pre-plugin-overhaul-2026-11-14` 继续冻结只读；启动协议和分支状态已在本轮开始恢复时完成一次，不重复审计。
-- 最近修复包括 `cc073ca0de8e166f77f896a05c1aa6473c226ac9`（IPv6 global cleanup wait status）、`7880639391cb785f3b01760b26f9730accd69443`（XUPnD staging/runtime wait status）、`59e03acbcc0d61a480f95749f18f8b5f11556c71`（firmware shutdown script wait status）。
+- 本次 LAN restart / DHCP-bound IAPP wait-status 修复父 SHA：dce3831afb7723523b6e59599a790a05956e2627；完整 tree + 单一 commit + expected-SHA non-force 更新 main。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 只读。启动协议恢复和分支确认此前已完成一次，不重复审计。
+- 最近提交：`dce3831afb7723523b6e59599a790a05956e2627` 修复 USB printer optional hook status；`cc073ca0de8e166f77f896a05c1aa6473c226ac9` 修复 IPv6 global cleanup command status。
 
 ## 本轮发现与修复
-- `services_usb.c:exec_printer_daemons()` 调用可选 `/opt/bin/on_hotplug_printer.sh` 后，将 `doSystem()` 的原始 system(3) wait status 直接合并到 `first_status`。例如 hook exit(1) 时 wait status 256 会作为服务启动错误返回，造成 errno-domain 错误码泄漏；start_p910nd/u2ec/lpd 的既有状态逻辑不变。
-- 现在清除 stale errno、捕获 `hook_wait_status` 和 `hook_errno`，使用 `rc_service_system_command_status()` 转换成 errno-style status；普通非零退出/信号 → EIO，`system() == -1` 保留实际 errno。失败时写回规范化 errno，日志同时记录 normalized status、raw wait status、errno。
-- Process lifecycle workflow 的 USB printer source contract 新增上述调用顺序/聚合检查。现有 `service_start_status.c` GNU89/ASan/UBSan regression 已覆盖 wait status 256/32512/信号以及 -1/errno 规范化；workflow 会同时运行该测试和 source checker。
-- 上一 SHA `cc073ca0...` 的 IPv6 service-type run #52078764608、Process inventory/lifecycle #52078764580/#52078764690、XY-C1 #52078764598 和 AI handoff #52078764692 当时仍是 QUEUED/PENDING；需按 exact SHA 继续查询，不能视为 PASS。
+- `net_lan.c` 中两个 IAPP restart caller（`full_restart_lan()`、`udhcpc_lan_bound()`）虽然捕获 `errno`，但继续使用 `rc_service_start_status_with_errno()`；该 helper 有意保留正数 status，无法识别 `system(3)` raw wait status。因此 shell exit(1) 的 256 被错误传播为 errno-like status。
+- 两个 caller 现改用 `rc_service_system_command_status(wait_status, saved_errno)`，非零 child exit/信号统一变成 EIO，`system() == -1` 保留真实 errno。错误日志增加 raw wait_status 和原始 errno 字段；服务重启 first-status 与 DHCP callback继续流程不变。
+- Process lifecycle workflow 增加两个 production caller source-contract，检查调用、errno capture、normalizer、errno restore 和诊断日志。现有 `service_start_status.c` 已覆盖 wait status 256/32512/signal 和真实 errno。
+- USB printer fix `dce3831...` 的 18 个 exact-head workflow runs刚触发，多数 QUEUED，Process lifecycle inventory #52079202692 queued，XY-C1 #52079202670 queued；不得视为 PASS。
 
 ## 下一步第一项
-1. 查询本次 USB printer fix exact-head Process inventory/lifecycle regression、Process lifecycle inventory 和 XY-C1/AI handoff；失败读取对应 job logs 并修复。
-2. 跟进 `cc073ca0...` IPv6 service-type workflow 及 XUPnD `7880639...` exact-head regression；PENDING 时继续独立源码审计。
-3. 继续审查 RC USB/printer service lifecycle 的状态聚合与 errno 传递，保留可选 hook 失败后仍继续启动核心 p910nd/U2EC/LPD 的既有行为。
+1. 查询本次 LAN/DHCP IAPP fix exact-head Process inventory/lifecycle、XY-C1 和 AI handoff；FAIL 时读取具体 job log。
+2. 跟进 USB printer fix `dce3831afb7723523b6e59599a790a05956e2627` 的 Process lifecycle inventory #52079202692、Process regression #52079202730、XY-C1 #52079202670、AI handoff #52079202726。
+3. 重新查询 IPv6 `cc073ca0...` 和 XUPnD `7880639...` exact SHA runs；继续修复 RC/LAN caller 中未经规范化的 system() wait status，避免修改明确使用 0/1/3 的 process-presence probes。
 
 ## 验证边界
-- 无完整本地 checkout；未声称本地编译、host tests 或 MIPS 交叉构建。本次依赖 exact-head GitHub Actions。
-- L3 只在同一产品 SHA 上 XY-C1 Build、TRX verification、artifact upload 全部 PASS 后成立；实体硬件 L4 NOT VERIFIED。
+- 无完整本地 checkout；未声称本地 host test、GNU89 编译或 MIPS 交叉构建。当前改动等待 exact-head Actions。
+- L3 需要同一产品 SHA 的 XY-C1 build、TRX verification 与 artifact upload 全部 PASS；实体设备 L4 NOT VERIFIED。
 
 ---
 
