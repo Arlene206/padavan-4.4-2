@@ -1,3 +1,11 @@
+## 2026-12-27 — 同步 XUPnPD runtime Lua copy wait-status 检查器
+
+- WAN route status run #52078566888（exact head 7880639391cb785f3b01760b26f9730accd69443）在 `scripts/check_xupnpd_startup.py` 失败，因为 source checker 仍寻找旧的 `copy_status = doSystem("cp -f ...")`。
+- `net.c` 已将 runtime Lua copy 改为 capture `copy_wait_status/copy_errno` 并调用 `rc_service_system_command_status()`，普通非零 exit/signal → EIO，`system() == -1` 保留 errno，失败设置 `errno = copy_status`。本次检查器同步到实际新契约，并确认调用者在 checker 改动后也被 workflow push/PR path filters 覆盖。
+- Parent SHA：34e73664018ff3420c0d00f045f3ace0e31684c3。未改生产 C，未本地运行 checker；新 WAN-route exact-head Actions 待验证。
+
+---
+
 ## 2026-12-27 — 对齐 LAN DHCP callback IAPP wait-status source contract
 
 - WAN DHCP callback run #52079381605（exact SHA 9bc7f0d2c95ef36af324b0b00a5307099a394971）在前两项 GNU89 回归与 LAN DHCP deconfig C policy tests 通过后，失败于 checker 对旧 IAPP 变量声明和旧 status helper 的断言。

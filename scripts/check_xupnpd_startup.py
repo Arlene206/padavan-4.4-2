@@ -78,7 +78,7 @@ assert "test_tempfile_rejects_group_or_world_writable_destinations" in test
 assert "group-writable.lua" in test and "world-writable.lua" in test
 
 copy_tree = "copy_status = xupnpd_config_copy_directory_atomically(tmp1, tmp2);"
-copy_lua = 'copy_status = doSystem("cp -f %s %s", tmp1, tmp2);'
+copy_lua = 'copy_wait_status = doSystem("cp -f %s %s", tmp1, tmp2);'
 assert startup.count(copy_tree) == 1
 assert startup.count(copy_lua) == 1
 assert 'doSystem("cp -rf %s %s"' not in startup
@@ -88,9 +88,13 @@ assert re.search(r'(?m)^\s*doSystem\("cp -f %s %s"', startup) is None
 copy_tree_failure = startup.split(copy_tree, 1)[1].split("} else if", 1)[0]
 assert "if (copy_status != 0)" in copy_tree_failure
 assert "return copy_status;" in copy_tree_failure
-copy_lua_failure = startup.split(copy_lua, 1)[1].split("\n\t\t}\n", 1)[0]
-assert "if (copy_status != 0)" in copy_lua_failure
-assert "return copy_status;" in copy_lua_failure
+copy_lua_result = startup.split(copy_lua, 1)[1]
+copy_lua_compact = "".join(copy_lua_result.split())
+assert "copy_errno=errno;" in copy_lua_compact
+assert "copy_status=rc_service_system_command_status(copy_wait_status,copy_errno);" in copy_lua_compact
+assert "if(copy_status!=0)" in copy_lua_compact
+assert "errno=copy_status;" in copy_lua_compact
+assert "returncopy_status;" in copy_lua_compact
 
 copy_wrapper = function_body(
     source, "xupnpd_config_copy_directory_atomically(const char *source,")
