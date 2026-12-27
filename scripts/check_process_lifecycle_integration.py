@@ -63,23 +63,23 @@ init_source = (root / "trunk/user/rc/src/init.c").read_text()
 # PID 1 system() helpers must capture errno before diagnostics and expose
 # launch failures as a concrete errno without changing the fail-closed boot gate.
 fatal_handler = c_function_body(init_source, "handle_sig_fatal(int sig)")
-mtd_unlock_call = 'mtd_unlock_status = system("/bin/mtd_write -r unlock mtd1");'
+mtd_unlock_call = 'mtd_unlock_wait_status = system("/bin/mtd_write -r unlock mtd1");'
 mtd_unlock_at = fatal_handler.index(mtd_unlock_call)
 mtd_errno_clear_at = fatal_handler.rfind("errno = 0;", 0, mtd_unlock_at)
 mtd_errno_capture_at = fatal_handler.index("mtd_unlock_errno = errno;", mtd_unlock_at)
 mtd_normalize_at = fatal_handler.index(
-    "mtd_unlock_status = rc_service_start_status_with_errno(",
+    "mtd_unlock_status = rc_service_system_command_status(",
     mtd_errno_capture_at,
 )
 mtd_log_at = fatal_handler.index(
-    "MTD unlock/reboot helper failed (status=%d, errno=%d)",
+    "MTD unlock/reboot helper failed (status=%d, wait_status=%d, errno=%d)",
     mtd_normalize_at,
 )
 assert (
     mtd_errno_clear_at < mtd_unlock_at < mtd_errno_capture_at
     < mtd_normalize_at < mtd_log_at
 )
-assert "mtd_unlock_status, mtd_unlock_errno);" in fatal_handler[mtd_log_at:]
+assert "mtd_unlock_status, mtd_unlock_wait_status, mtd_unlock_errno);" in fatal_handler[mtd_log_at:]
 
 pid1_main_loop = c_function_body(init_source, "init_main_loop(void)")
 dev_init_call = 'dev_init_status = system("dev_init.sh");'

@@ -1,3 +1,12 @@
+## 2026-12-27 — 恢复 Process workflow 并修正 PID 1 MTD source contract
+
+- Process lifecycle #52086564650（SHA `d365a19d4bda19f7b3c9baea26a9ede4c2cab085`）在 `scripts/check_process_lifecycle_integration.py:67` 因 MTD wait-status source assertion 过时而失败；`init.c::handle_sig_fatal()` 实际已使用 `mtd_unlock_wait_status`、errno capture 和 `rc_service_system_command_status()`。
+- 原提交 `d24f15b7...` 的 Git tree 路径映射错误，把 Python checker 内容写入了 `.github/workflows/process-lifecycle-regression.yml`，未更新实际 checker；因此 Process run #52087021132 没有创建 job，AI handoff #52087023977 也因 workflow 缺少 push/pull_request filters 失败。
+- 本提交从完整父版本恢复 process workflow YAML，并把 MTD contract 修改写入正确的 `scripts/check_process_lifecycle_integration.py`；路径过滤器对 push 和 pull_request 都保留。无产品源码修改。
+- Parent SHA：`d24f15b7d8b908fe4cdb9569f43a4ddb49983205`。新 SHA Process 与 AI handoff Actions 待验证。
+
+---
+
 ## 2026-12-27 — 对齐 PID 1 MTD fatal-handler wait-status checker
 
 - Process lifecycle #52086564650（exact SHA `d365a19d4bda19f7b3c9baea26a9ede4c2cab085`）已通过此前的 firmware-update snapshot/selective-rollback 回归及相关源检查，最终在 `scripts/check_process_lifecycle_integration.py:67` 失败。

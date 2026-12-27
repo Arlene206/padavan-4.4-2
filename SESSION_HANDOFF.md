@@ -1,20 +1,20 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`3e4215530d057920f3230cd1bd365ed9150f59c0`；本提交同步 PID 1 fatal-handler MTD 解锁命令的 wait-status / errno source contract。
+- 当前 parent/main：`d24f15b7d8b908fe4cdb9569f43a4ddb49983205`；本提交恢复 Process workflow YAML，并将 PID 1 MTD source-contract 修正写回正确的 `scripts/check_process_lifecycle_integration.py`。
 - 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；本轮启动恢复已完成，不重复审计。
-- 产品 `init.c::handle_sig_fatal()` 本身已有正确实现：捕获 raw wait status 与 errno，并通过 `rc_service_system_command_status()` 归一化；本提交只修 checker，不改产品行为。
+- `init.c::handle_sig_fatal()` 的产品实现未发现问题：先清 errno、保存 raw `system()` wait status 与 errno，再通过 `rc_service_system_command_status()` 规范化并记录三项诊断值。
 
 ## Exact-SHA CI
-- `d365a19d...` Process lifecycle #52086564650 FAIL 于 `scripts/check_process_lifecycle_integration.py:67`：前面的 firmware-update snapshot/selective-rollback 检查已通过，随后旧 checker 仍期望旧版 MTD 命令变量和归一化 helper。
-- 根因由当前 `init.c` 与既有 `check_dev_init_boot.py` 对照确认；本提交使 integration checker 检查当前 `mtd_unlock_wait_status`、errno 捕获、`rc_service_system_command_status()` 和完整诊断参数。
-- 当前 parent SHA `3e421553...` 的 USB storage #52086697707 仍 IN_PROGRESS；最近一次 job 检查停在 BusyBox 1.24.2 构建及 ash lifecycle 回归，之前 storage/Optware 步骤已通过。
-- 同一 `3e421553...` 的 workflow-size guard #52086697617、storage YAML syntax #52086697601、HTTPD #52086697562、802.1x #52086697566、AI handoff #52086697789，以及已触发的 MiniUPnP regressions 均 SUCCESS。
+- `d365a19d...` Process lifecycle #52086564650 曾在 integration checker line 67 失败：旧断言仍要求旧变量及 `rc_service_start_status_with_errno()`；本提交对齐当前 PID 1 实现。
+- `d24f15b7...` 的错误路径关联导致 Process workflow YAML 被 Python checker 内容覆盖；Process run #52087021132 未创建 job，AI handoff #52087023977 因 push/pull_request path filters 缺失而失败。本提交从完整父版本恢复 YAML，并把 MTD 变更放回实际 Python checker。
+- `3e421553...` USB storage #52086697707 在 64 个此前成功步骤后，于 inline checker 第 1249 行因旧 `_eval` 注释文案断言失败；`shutils.h` 当前文案为 `command exit code, or errno if execution/waiting fails`。该问题尚待下一原子提交修复。
+- `d24f15b7...` 的 MiniUPnP、802.1x、workflow-size guard 等独立检查已 PASS；HTTPD 当时仍 IN_PROGRESS。
 
 ## 下一项第一任务
-1. 检查本提交 exact-head Process inventory/lifecycle Actions；若新 checker 后还有失败，读取 failed job log 并按真实 traceback 修复。
-2. 检查 USB storage #52086697707 的最终结果；它针对 `3e421553...`，不可把旧 SHA 的结果归到新 SHA。
-3. 继续沿 errno-style caller 边界审查；已抽查 `rc.c`、`services.c`、`net_wan6.c`、`services_usb.c`，所见 wait status 均已规范化、显式解码为 tri-state，或仅作为非 errno 布尔结果使用，审查尚未覆盖全仓库。
+1. 检查本提交 exact-head Process workflow 和 AI handoff workflow；确认 YAML 恢复及 MTD integration contract 通过。
+2. 修复 storage workflow 中与当前 `shutils.h` 文档不一致的 `_eval` 返回值断言，再检查该 workflow 的新 SHA。
+3. 继续有证据地审查其它 errno-style command callers；此前对 `rc.c`、`services.c`、`net_wan6.c`、`services_usb.c` 的抽查已完成，但未覆盖全仓库。
 
 ## 验证边界
 - 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或实机测试通过。
