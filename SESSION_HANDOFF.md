@@ -1,29 +1,29 @@
 # 2026-12-27 最新接力检查点
 
 ## 工程基线
-- 当前 parent/main：e6160c55208923ad25ecf9b7c67dd72873e80f8b。
-- USB modem 的 NCM/Sierra control helpers 与 NDIS ifconfig bring-up 均已清 errno、保存 raw wait status/errno、经 rc_service_system_command_status() 归一化；前者由 f62b550e 的 USB modem/WAN Actions SUCCESS 验证，后者的 source checks 正在修正多行调用匹配。
-- net_wifi.c::wif_control() hw_nat registration 已在 bb81cd94 归一化 raw system wait status，经 wireless_radio_command_error_status() 后再执行接口回滚，并保留诊断/恢复 errno。
-- shutdown_router() 自定义关机脚本和 Ralink IAPP stop helper 均已修正状态边界；backup/pre-plugin-overhaul-2026-11-14 冻结只读，开发只在 main。
+- 当前 parent/main：650f0ab1f6cfec790fb763eb509b2df9fe17b958。
+- USB modem NCM/Sierra control helpers 与 NDIS ifconfig bring-up 均清 errno、保留 raw wait status/errno，再经 rc_service_system_command_status() 归一化；NCM/Sierra 在 f62b550e 的相关 Actions SUCCESS，NDIS 的 source assertions 正在随多行实现修正。
+- net_wifi.c::wif_control() hw_nat registration 已由 bb81cd94 归一化 raw wait status，经 wireless_radio_command_error_status() 后再交给 rollback，保留三项诊断并恢复 errno。
+- shutdown_router() 自定义 shutdown hook 和 Ralink IAPP stop helper 的 status boundary 已处理；backup/pre-plugin-overhaul-2026-11-14 冻结只读，继续 main-only。
 
 ## Exact-SHA CI
-- bb81cd94 Wireless radio state #52088628096 FAIL：workflow inline source guards 仍要求旧的 int hw_nat_status = doSystem(...)，及后续测试仍要求裸 doSystem()，与该 SHA 的正常化实现不一致。本提交更新这两处 source-contract guard。
-- bb81cd94 USB modem identity #52088627994 FAIL 与 Process regression #52088628032 FAIL：均因旧 check_modem_wan_start_status.py 仍匹配旧的一行 raw interface_status = doSystem(...)；a9affd05 已更新此 checker，且 USB modem identity #52088906039 在 a9affd05 上 SUCCESS。
-- bb81cd94 MiniUPnP select, parser, UDP, NFQUEUE, network/lease, firewall, HTTPD auth, AI handoff, 802.1x, watchdog, AP/router checked-consumer, wireless restart marker、iNIC、process lifecycle inventory 和 NVRAM transaction audit 等多个独立 run SUCCESS。
-- a9affd05 AI handoff #52088906035、MiniUPnP select/parser/UDP/NFQUEUE/network&lease、HTTPD auth、802.1x、firewall、WAN route、USB modem identity #52088906039 SUCCESS；XY-C1 firmware #52088906045 与 Process regression #52088905991 当时仍进行中。
-- a9affd05 WAN DHCP callback #52088905995 FAIL：其新 checker 第一轮用原始文本精确查找多行 normalizer，将 rc_service_system_command_status( 与下一行参数拼接时未容忍换行。本提交改用去除空白后的紧凑函数体，同时验证 ifconfig 参数、errno 顺序、失败门及诊断。
-- 本提交触及 Wireless radio workflow、WAN checker，触发新的 exact-SHA regression；旧 SHA 结论不归因于新 SHA。
+- bb81cd94 Wireless radio state #52088628096 FAIL：workflow 的两段 inline source guard 仍要求旧的 int hw_nat_status = doSystem(...) 和裸 doSystem()，与产品代码的 normalized hw_nat_wait_status 不符；本提交同步两段测试断言。
+- bb81cd94 USB modem identity #52088627994 FAIL 与 Process regression #52088628032 FAIL：旧 modem checker 仍寻找 raw interface_status = doSystem(...)；a9affd05 修改 checker 后 USB modem identity #52088906039 SUCCESS。
+- a9affd05 Process regression #52088905991 FAIL 于 check_process_lifecycle_integration.py:1696：checker 将 IAPP helper body 去除全部空白，也破坏了命令字符串内部的空格，导致找不到 /usr/bin/iappd.sh stop；本提交将该命令匹配改为原始 helper 文本，wait-status normalization 顺序仍以 compact body 验证。
+- a9affd05 WAN DHCP callback #52088905995 FAIL 于 checker 将跨行 normalizer 当单行字符串匹配；e6160c55 的修正又因 compact() 也去掉了命令字符串内部空格而失败。本提交不再 compact C 字符串，改用函数体中独立 tokens 检查清 errno、调用、捕获、归一化、失败门与日志顺序。
+- a9affd05 的 MiniUPnP parser/UDP/NFQUEUE/select/network&lease、HTTPD auth、802.1x、firewall、WAN route、AI handoff 及 USB modem identity #52088906039 均 SUCCESS；XY-C1 #52088906045 当时 IN_PROGRESS。
+- 本提交同时修改 wireless-radio-state workflow、Process checker 和 WAN checker，重新触发对应 exact-SHA Actions。
 
 ## 下一项第一任务
-1. 检查本提交 exact-head Wireless radio state、WAN DHCP callback、Process regression；确认两个 hw_nat inline guards 和 NDIS checker通过。
-2. 核对 a9affd05 Process regression #52088905991 与 XY-C1 #52088906045 最终状态；不得把旧 SHA 的结果归到新提交。
-3. 若无线或 modem checks 有新的 traceback，按真实 source contract 调整测试，不改变已经正确的产品归一化逻辑。
-4. 继续检查 36 个 RC C 文件之外的 wait-status 传播路径；勿机械修改仅日志用途的 best-effort shell 命令。
+1. 检查本提交 exact-head Wireless radio state、Process regression 与 WAN DHCP callback，确保三个 source-contract guards 通过。
+2. 核对 a9affd05 XY-C1 #52088906045 的最终结果。
+3. 若新 CI 仍 FAIL，先读取精确 traceback 并修复下一处陈旧 checker；不要改动正确的产品 wait-status normalizer。
+4. 继续审计 RC 36 个 C 源文件以外的命令状态传播边界，保留可选 best-effort 命令语义。
 
 ## 验证边界
 - 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS build 或实机测试通过。
-- Wireless wireless_radio_command_error_status() 单元覆盖 system() -1 errno、raw wait status 256 与 wait failure；NDIS helper 的行为由 service_start_status C regression 覆盖。
-- L3 仅相同产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全 PASS 时才记为通过；L4 实机验证未完成。
+- Wireless command normalizer 有现行 C regression，覆盖 system() -1 errno、wait status 256 与失败 child；NDIS helper 经 errno-style common normalizer。
+- L3 仅同一产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全 SUCCESS 才记为通过；L4 实机验证未完成。
 ---
 
 # 2026-12-26 接力检查点（最新）

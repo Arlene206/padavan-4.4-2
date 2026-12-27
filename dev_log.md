@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 modem 与无线 hw_nat 的 CI source contracts
+
+- Process regression #52088905991（SHA a9affd05）失败于 IAPP stop checker。checker 对 helper body 执行全 whitespace removal，再搜索含有 shell argument space 的 /usr/bin/iappd.sh stop 字面量；这是断言本身错误。本提交用原始 helper 验证 system 命令，等待状态/errno/normalization 的顺序继续在紧凑代码上断言。
+- WAN DHCP callback #52089081602（SHA e6160c55）失败于 NDIS checker 的 combined require。C source 的 ifconfig string 与空白归一化方法不匹配；本提交在原始函数体中依次查 errno clear、wait-status call、errno capture、normalizer、failure gate，并独立确认原始 ifconfig format 和 diagnostics。
+- Wireless radio state #52088628096（SHA bb81cd94）失败于 workflow 两处 inline guards 仍期望旧 raw hw_nat doSystem() assignment；本提交按产品代码当前的 hw_nat_wait_status / errno / wireless_radio_command_error_status / rollback order 更新。
+- 无产品源码修改；Parent SHA：650f0ab1f6cfec790fb763eb509b2df9fe17b958；更新后的 Process、WAN、Wireless exact-head Actions 待验证。
+
+---
+
 ## 2026-12-27 — 修正 Wireless hw_nat 与 NDIS checker 的过时源码预期
 
 - bb81cd94 Wireless radio state #52088628096 FAIL：workflow 旧 inline guards 仍要求 int hw_nat_status = doSystem(...)，并要求后续紧凑 source check 直接包含裸 doSystem("iwpriv ...")。实际产品实现已保存 raw wait status/errno 并使用 wireless_radio_command_error_status() 归一化，再向回滚传递负 errno。本提交更新这两个 guard，保留 errno 顺序、诊断与回滚检查。

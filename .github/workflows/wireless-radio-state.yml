@@ -1083,13 +1083,15 @@ jobs:
           assert hw_nat_rollback in interface_control
           assert "wireless_radio_force_interface_down" in interface_control
           assert "rollback_status != 0" in interface_control
+          hw_nat_gate_at = interface_control.index(hw_nat_gate)
+          hw_nat_clear_at = interface_control.index(hw_nat_errno_clear, hw_nat_gate_at)
+          hw_nat_command_at = interface_control.index(hw_nat_command, hw_nat_clear_at)
+          hw_nat_capture_at = interface_control.index(hw_nat_errno_capture, hw_nat_command_at)
+          hw_nat_normalize_at = interface_control.index(hw_nat_normalize, hw_nat_capture_at)
+          hw_nat_rollback_at = interface_control.index(hw_nat_rollback, hw_nat_normalize_at)
           assert (
-              interface_control.index(hw_nat_gate)
-              < interface_control.index(hw_nat_errno_clear)
-              < interface_control.index(hw_nat_command)
-              < interface_control.index(hw_nat_errno_capture)
-              < interface_control.index(hw_nat_normalize)
-              < interface_control.index(hw_nat_rollback)
+              hw_nat_gate_at < hw_nat_clear_at < hw_nat_command_at
+              < hw_nat_capture_at < hw_nat_normalize_at < hw_nat_rollback_at
           )
           assert "rc_service_lifecycle_restore_errno(-hw_nat_status);" in interface_control
           assert 'hardware NAT registration failed for %s (status=%d, wait_status=%d, errno=%d)' in interface_control
@@ -3540,6 +3542,7 @@ jobs:
           down = "".join(body(
               source, "wireless_radio_force_interface_down(void *context, const char *ifname)"
           ).split())
+          hw_nat_gate = 'if(ret==0&&is_up&&is_module_loaded("hw_nat")){'
           hw_nat_call = 'hw_nat_wait_status=doSystem("iwpriv%ssethw_nat_register=%d"'
           hw_nat_errno = "hw_nat_errno=errno;"
           hw_nat_normalize = (
@@ -3551,10 +3554,17 @@ jobs:
           assert hw_nat_normalize in control
           assert "rc_service_lifecycle_restore_errno(-hw_nat_status);" in control
           assert "wireless_radio_registration_failure_rollback(" in control
+          hw_nat_gate_at = control.index(hw_nat_gate)
+          hw_nat_clear_at = control.index("errno=0;", hw_nat_gate_at)
+          hw_nat_call_at = control.index(hw_nat_call, hw_nat_clear_at)
+          hw_nat_errno_at = control.index(hw_nat_errno, hw_nat_call_at)
+          hw_nat_normalize_at = control.index(hw_nat_normalize, hw_nat_errno_at)
+          hw_nat_rollback_at = control.index(
+              "wireless_radio_registration_failure_rollback(", hw_nat_normalize_at
+          )
           assert (
-              control.index("errno=0;") < control.index(hw_nat_call)
-              < control.index(hw_nat_errno) < control.index(hw_nat_normalize)
-              < control.index("wireless_radio_registration_failure_rollback(")
+              hw_nat_gate_at < hw_nat_clear_at < hw_nat_call_at
+              < hw_nat_errno_at < hw_nat_normalize_at < hw_nat_rollback_at
           )
           assert "ifconfig(ifname,0,NULL,NULL)" in down
           assert "bring_down(context,ifname)" in rollback

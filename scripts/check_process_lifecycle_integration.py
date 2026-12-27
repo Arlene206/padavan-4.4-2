@@ -1693,7 +1693,7 @@ iappd_stop_group = c_function_body(services_source, "stop_services(int stopall)"
 assert "stop_ralink_iappd_script()" in iappd_stop_group
 iappd_stop_helper = c_function_body(services_source, "stop_ralink_iappd_script(void)")
 iappd_stop_compact = "".join(iappd_stop_helper.split())
-assert 'wait_status=system("/usr/bin/iappd.sh stop");' in iappd_stop_compact
+assert 'wait_status = system("/usr/bin/iappd.sh stop");' in iappd_stop_helper
 assert "wait_errno=errno;" in iappd_stop_compact
 assert "status=rc_service_system_command_status(wait_status,wait_errno);" in iappd_stop_compact
 assert iappd_stop_compact.index("errno=0;") < iappd_stop_compact.index("wait_status=system(") < iappd_stop_compact.index("wait_errno=errno;") < iappd_stop_compact.index("rc_service_system_command_status(")
