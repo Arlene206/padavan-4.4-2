@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 start_services_once IAPP/TPROXY raw wait-status checker
+
+- SHA `f2410a03270ef601ef5755aef90c4d2193ca704c` 的 Process run #52094373337（job `161080365612`）完成前 129 步后，在最后的 RC integration checker 失败：`check_process_lifecycle_integration.py:4107` 查找旧的 `iappd_restart_status = system(...)`。
+- 实际 `services.c::start_services_once()` 的 IAPP restart、`modprobe xt_TPROXY` 和 IAPP post-start test 均使用独立 raw wait-status 变量，紧接捕获 errno，以 `rc_service_system_command_status()` 归一化，并输出 normalized status/raw wait status/errno，再通过 `rc_first_service_start_status()` 保留 first error。
+- 将 checker 更新为验证三个命令完整的 clear/call/capture/normalize/diagnostic/first-error 顺序，并排除旧的 start-status normalizer 假设。产品 C 源码未修改；新 SHA CI 待核验。
+- 同 SHA AI handoff #52094373319 PASS；其余关联回归工作流 PASS。未执行本地完整 checkout/编译。
+
+---
+
 ## 2026-12-27 — 对齐 copyscripts.sh raw wait-status checker 契约
 
 - 父 SHA `e93c208dbd7170cbdff2a47ece81656facb58394` 的 Process run #52093867229（job `161078764061`）在最后的 RC integration checker 失败：`check_process_lifecycle_integration.py:3519` 因旧式 `copyscripts_status = system(...)` 查找不到当前源码而抛出 ValueError。

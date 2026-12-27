@@ -1,22 +1,27 @@
 # 2026-12-27 接力检查点更新
 
-## 当前基线
-- 本轮父提交：`main` SHA `e93c208dbd7170cbdff2a47ece81656facb58394`。本提交只修正 RC integration source checker，不修改产品 C 源码。
-- 父 SHA 的 Process lifecycle run #52093867229（job `161078764061`）FAIL：156-step job 已完成，最后的 `scripts/check_process_lifecycle_integration.py:3519` 抛出 `ValueError: substring not found`。
-- 根因已确认：真实 `rc.c::init_router()` 对 `copyscripts.sh` 的调用先写入 `copyscripts_wait_status = system(...)`，立即捕获 errno，再以 `rc_service_system_command_status()` 归一化 wait status；旧 checker 错误匹配 `copyscripts_status = system(...)` 和 `rc_service_start_status_with_errno()`。产品源码的错误传播和 first-error aggregation 已实现，不应为匹配旧断言而改动。
-- 本提交将 checker 对齐到 raw wait status → errno capture → system-command normalization → 三字段诊断 → boot first-error aggregation，并额外验证 raw wait status/errno 确实传给 normalizer、三字段诊断确实包含相应变量。
-- 父 SHA 的 AI handoff run #52093867245 PASS。Process run 失败是 checker 断言过时；不把父 SHA 结果当成本提交 CI 结果。
+## 当前基线与 CI
+- 当前父提交：`f2410a03270ef601ef5755aef90c4d2193ca704c`（`test(rc): align copyscripts wait-status contract`）。
+- 此 SHA 的 Process lifecycle run #52094373337 FAIL（job `161080365612`，step 130）。前序 129 步均已运行；终点 traceback 为 `scripts/check_process_lifecycle_integration.py:4107` 对 IAPP restart 旧写法 `iappd_restart_status = system(...)` 的过时查找。
+- 经核对 `services.c::start_services_once()`，产品源码实际使用 `iappd_restart_wait_status = system(...)`、立即捕获 errno、调用 `rc_service_system_command_status(wait_status, errno)`、记录 normalized/raw/errno 三字段诊断，并通过 `rc_first_service_start_status()` 聚合。TPROXY load 与 IAPP test 同样采用这套 raw wait-status contract。本次仅更新 checker，不改产品 C。
+- 同 SHA 的 AI handoff #52094373319 PASS；其余 10 个关联回归工作流 PASS（ESRCH race、LLTD、HTTPD、MiniUPnP 相关及 802.1X）；Process FAIL 是其末端源码断言陈旧，非编译或 C 回归失败。
+
+## 已完成的审查范围
+- PID 1 `setsid()` EPERM 身份 gate、`init_router()` 启动门与 boot result aggregation：对照源码/测试，未发现可证实缺陷。
+- PID-file producer/consumer：ENOENT 与 procfs UNKNOWN/EAGAIN 保持区分；PID/start_time 身份在 signal 前多次复核；UNKNOWN 不授权 signal/cleanup。相关共享层与 RC service lifecycle 测试覆盖缺失 PID 文件、PID 重用、生成竞态、身份漂移；未发现可证实缺陷。
+- Child-reap/signal-mask 和 shutdown rollback：已检查核心路径的 EINTR/ECHILD/pending supervision、SIGCHLD mask restore fallback、shutdown first-error 与存储写入 gate；未发现可证实缺陷。
+- 目前审查 WDS/APCLI/DBDC：coherent NVRAM snapshots、按频段 fail-closed cleanup、APCLI interface-down 成功后再 detach、peer DBDC 仅在 stop 已确认时恢复、authenticator 启动失败后的 daemon/VIF 清理。相关纯策略测试存在；此项继续核对 source callsites 和构建矩阵，不把尚未完成的审查宣称关闭。
 
 ## 下一项第一任务
-1. 检查本提交 Process lifecycle 与 AI handoff 的 exact-head push Actions；只有 `head_sha` 与新提交 SHA 相同才计入。若 Process 再失败，按首个 traceback 继续修正或调查真实缺陷。
-2. 不重复启动协议/备份审计。继续 P1：PID 1 `init_main_loop()` 的 `setsid()` EPERM identity gate、`init_router()` 调用门和 result aggregation 已对照源码与已有 CI 回归覆盖；当前未发现可证实缺陷。下一步沿 PID-file producer/consumer 调用链审查 ENOENT 与 procfs UNKNOWN 的区别，重点确认 UNKNOWN 不会被降格为 absent 或授权 signal/cleanup。
-3. 随后检查 child-reap/signal-mask 错误是否始终保留 pending supervision，以及各 shutdown/rollback cleanup first-error 是否继续传递到最终 caller；只修复可证明的问题。
-4. 每个任务重新读取 live `main`，构建完整 Git tree + 单一 commit，再用 expected SHA、force=false CAS 更新。
+1. 验证本次修正 commit 的 Process lifecycle 与 AI handoff exact-head push Actions；必须确认 `head_sha` 精确匹配。
+2. 继续 WDS/APCLI/DBDC 审查，重点查 RT3352 MII 与非 MII 条件编译、可选 VIF down/detach 语义和失败后 first-error。只修复可证实的功能缺陷。
+3. 然后继续 REFACTOR_ROADMAP 的 RC/network-state P1；避免重新审计上述已核对的 PID-file/setsid 范围。
+4. 多文件改动仍采用完整 Git tree + 单一 commit + `expected_sha`、`force=false` 更新 main。冻结备份分支只读。
 
 ## 验证边界
-- 当前环境没有完整本地 checkout；本轮未执行本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建。父 SHA CI 上的前序通过步骤不能替代新 SHA 测试。
-- 本提交的 Process 与 AI handoff exact-head Actions 待验证；没有本轮 XY-C1 Build/TRX/artifact 或实机验证证据。Firmware L3 与硬件 L4 均未验证。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 继续只读；所有开发仅在 `main`。
+- 当前会话没有完整本地 checkout；没有本地 Python/C/GNU89、ASan/UBSan、MIPS firmware build/TRX/artifact 或实机运行结果。
+- 新 SHA CI 以真实 exact-head Actions 为准；父 SHA 的 CI 不代替新提交。
+- XY-C1 固件 L3 与硬件 L4 均未验证。
 
 ---
 
