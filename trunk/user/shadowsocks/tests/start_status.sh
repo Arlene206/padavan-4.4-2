@@ -1182,7 +1182,6 @@ mock_iptables() {
 	return 0
 }
 loger() {
-	printf 'log:%s\n' "$*" >> "$CALL_LOG"
 	return 0
 }
 EOF_FW_HEADER
