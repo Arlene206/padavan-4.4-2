@@ -6,7 +6,9 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Last Process checker/test baseline: `384e82a53bfa729270ffb6677fdaf595c0b2868f`; live `main` at this recovery was `1076fc1e7e5b5aad0abab2ceaf37cef711690130`, a documentation-only date alignment after that checker change. Always re-fetch live `main` before a write. Exact Process fail-closed run `52036734287` on `384e82a` completed FAIL at checker line 4496: the source checker expected VPN startup errno aggregation immediately after errno capture, but production intentionally emits a conditional status+errno diagnostic first. The production order is reset errno → launch → capture errno → failure diagnostic → first-error aggregation; checker-only correction pending.
+- Last exact source/checker checkpoint: `44ec588f76ab13f34a9fbd951bfbfe4881341ef0`. The corrected VPN boot errno-order contract passed exact Process fail-closed run `52037981273` (completed SUCCESS); Service lifecycle ESRCH `52037981118`, HTTPD security `52037981123`, AI handoff `52037981158`, LLTD lifecycle `52037981253`, 802.1x `52037981101`, and the triggered MiniUPnP suites also completed SUCCESS. The older `52036734287` failure is superseded by the ordered matcher in `44ec588`.
+- Closed legacy PR #1 audit is complete: its HMAC helper/OpenSSL 3 EVP_MAC path and CA trust-store staging are already present on `main` in more complete, hardened form; do not port the divergent PR branch.
+- New bridge-safety slice: `init_bridge()` raised a temporary main AP interface for driver pseudo-interface setup, but a failed later `ifconfig(..., 0)` was only recorded in diagnostics and did not reach the bridge-up gate. If shutdown fails, the interface state is unknown while `br0` could still be exposed. The current change makes both 2.4GHz/5GHz shutdown results a required fail-closed prerequisite and preserves their errno. Exact bridge/Process Actions for the new SHA pending.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -53,10 +55,12 @@ This repository is developed continuously across GPT conversations. Recover once
 
 1. USB printer first-errno production fix: `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`; per-daemon errno isolation preserves u2ec/lpd/p910nd stop errno independently. Exact XY-C1 run `52033300845` passed firmware build, TRX verification and artifact upload for `ff3e2ac` (L3 verified for that exact source SHA).
 2. Storage hotplug checker correction `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4`; exact run `52034017273` PASS.
-3. Process checker corrections `d374870`, `dbc7bdb`, `147e737`, `fc85ba9`, and `384e82a`. Process inventory `52036192726` on `fc85ba9` PASS. Exact Process fail-closed run `52036734287` on `384e82a` failed at line 4496: the checker required VPN startup errno aggregation to immediately follow errno capture, while production logs the startup status+errno before aggregation. The current correction replaces that brittle contiguous matcher with ordered assertions for errno reset/start, errno capture, conditional diagnostic, and first-error aggregation. Production source remains unchanged.
+3. Process checker corrections `d374870`, `dbc7bdb`, `147e737`, `fc85ba9`, `384e82a`, and `44ec588`. Process inventory `52036192726` on `fc85ba9` PASS. Exact Process fail-closed run `52037981273` on `44ec588f76ab13f34a9fbd951bfbfe4881341ef0` PASS; the old VPN matcher failure `52036734287` was resolved by ordered assertions.
 4. Guest-radio activation production fix `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: both bands route unreadable radio/mode policy to fail-closed guest rollback; radio-OFF/non-AP mode remains a no-op only when guest VIF is confirmed DOWN; UP/UNKNOWN VIFs are cleaned up. The 2.4GHz mode-read error records `mode_status`. Corrected Wireless Radio State run `52036661345` on `1b961be100a4fa6ccf2e9b80d365639d330607c6` PASS; blocked-policy rollback and watchdog negative-errno contracts passed.
 5. DBDC workflow `52033300944` retry attempt 2 completed SUCCESS. Development-log rotation `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete dated records to `docs/dev-log/2026/12/part-086.md`.
-6. Physical-router L4 NOT VERIFIED. Current-source firmware build and complete local C/Python suite NOT RUN; remote Actions are validation evidence.
+6. Legacy closed PR #1 audit: HMAC signing helper uses current OpenSSL 3 EVP_MAC with streaming/zeroization and dedicated regression coverage; CA bootstrap has stronger validation/atomic publication and caller error propagation on main. The old PR branch is superseded; no port needed.
+7. Temporary radio-main cleanup is now part of the LAN bridge fail-closed prerequisite for both bands. Regression covers positive status, negative errno, missing errno, first-error precedence and the final bridge-up block; exact bridge/Process Actions pending.
+8. Physical-router L4 NOT VERIFIED. Current-source firmware build and complete local C/Python suite NOT RUN; remote Actions are validation evidence.
 
 
 ## Verification boundary
@@ -65,7 +69,7 @@ This repository is developed continuously across GPT conversations. Recover once
 - Storage hotplug exact `52034017273` on `93f9bdf` PASS.
 - USB printer production SHA `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`: exact XY-C1 `52033300845` passed firmware build, TRX verification and artifact upload.
 - DBDC retry attempt 2, run `52033300944`, completed SUCCESS.
-- Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed run `52036734287` on exact `384e82a53bfa729270ffb6677fdaf595c0b2868f` completed FAIL in job `160895832094`, step 129, checker line 4496. The 128 preceding checks passed. The remaining failure is a brittle VPN startup matcher: production captures errno, emits the guarded failure diagnostic, then aggregates the status; the checker assumed no diagnostic between capture and aggregation. The present change asserts that full order.
+- Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed run `52037981273` on exact `44ec588f76ab13f34a9fbd951bfbfe4881341ef0` completed SUCCESS, validating the ordered VPN launch/errno-capture/diagnostic/aggregate contract.
 - Wireless Radio State `52036661345` on exact `1b961be100a4fa6ccf2e9b80d365639d330607c6` PASS. The earlier `52036441468` failure on `c58339f` was superseded by the corrected blocked-policy rollback/state-probe contract.
 - Physical-router L4 NOT VERIFIED; current-source firmware L3 NOT VERIFIED. Full local C/Python suite NOT RUN.
 
@@ -78,8 +82,9 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the exact-head Process fail-closed result after this VPN matcher correction. The previous exact failure was run `52036734287` on `384e82a`; the current production source already satisfies the intended errno/log/aggregate order.
-- After the Process gate closes, inventory the still-unmerged valid work from closed legacy PR #1. Its head `ba48e22609e0c81ad757b06756fe91d05f39cbf6` is 17 commits ahead of merge base `9d5a5cb4ab574c0e610ed7a0815c0b1ad749da74` and diverges from live main; comparison reports 13 changed paths. Inspect current-main equivalents and port only still-valid, compatible improvements directly to `main`; do not use the old branch or PR for development.
+Fetch live `main` and inspect exact-head Actions for the temporary-radio shutdown fail-closed change. Confirm `lan-bridge-init-waits` compiles/runs the GNU89 ASan/UBSan policy tests and the source checker validates both 2.4GHz and 5GHz errno-preserving shutdown gates. Inspect Process lifecycle if triggered by the same SHA.
+- The previous exact Process gate on `44ec588f76ab13f34a9fbd951bfbfe4881341ef0` passed (`52037981273`); the former VPN checker failure is closed.
+- Legacy PR #1 audit is complete and its HMAC/CA changes are already superseded by hardened main equivalents. Do not repeat the branch audit.
 - DBDC retry attempt 2 is PASS. XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 is NOT VERIFIED.
 
 

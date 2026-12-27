@@ -1,3 +1,12 @@
+## 2026-12-26 — Block LAN bridge when temporary radio interface shutdown is unconfirmed
+
+- Reviewed `init_bridge()`: in both 2.4GHz and 5GHz temporary-driver setup paths, `ifconfig(IFNAME_*_MAIN, 0)` was attempted after radio settle and logged, but its failure never entered the final bridge-up prerequisite. The later `rc_bridge_init_radio_config_restore_allowed()` only skips config restoration; it does not prove the temporary main interface is down.
+- Added an errno-aware first-error radio-quiesce status and made it part of the required bridge gate. A positive status is preserved; a negative return uses captured errno or falls back to EIO. A failed shutdown on either band now keeps `br0` down even if guest rollback and Ethernet setup succeed.
+- Added GNU89 policy regressions for success/stale errno, positive errors, negative EINTR, errno-less failure, first-error precedence and the final bridge block; extended the bridge source checker to assert both band call orders and the required gate.
+- Exact Process fail-closed run `52037981273` on parent `44ec588` PASS. New exact `lan-bridge-init-waits` Actions pending. No local compile, current-source firmware build, or router L4 test is claimed.
+
+---
+
 ## 2026-12-26 — Match VPN startup diagnostic before boot error aggregation
 
 - Exact Process fail-closed run `52036734287` on `384e82a53bfa729270ffb6677fdaf595c0b2868f` passed the first 128 checks, then failed at step 129 / `scripts/check_process_lifecycle_integration.py:4496`. The checker expected the VPN start call, errno capture and aggregate helper to be contiguous.

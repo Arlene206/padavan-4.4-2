@@ -692,6 +692,9 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	rc_bridge_init_status_t bridge_status;
 	int operation_status;
 	int radio_settle_status;
+	int radio_down_errno;
+	int radio_quiesce_status = 0;
+	int bridge_required_status;
 	int bridge_setup_status = 0;
 	int switch_config_status = 0;
 	int switch_power_status;
@@ -1135,8 +1138,12 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		rc_bridge_init_record(&bridge_status, "wait for 5GHz radio settle", radio_settle_status);
 
 		/* Even a failed settle wait must not leave the temporary AP interface up. */
+		errno = 0;
 		operation_status = ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL);
+		radio_down_errno = errno;
 		rc_bridge_init_record(&bridge_status, "restore 5GHz main interface down", operation_status);
+		radio_quiesce_status = rc_bridge_init_radio_quiesce_status(
+			radio_quiesce_status, operation_status, radio_down_errno);
 		if (rc_bridge_init_radio_config_restore_allowed(
 			radio_settle_status, operation_status)) {
 			operation_status = gen_ralink_config_5g(0);
@@ -1156,8 +1163,12 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		rc_bridge_init_record(&bridge_status, "wait for 2.4GHz radio settle", radio_settle_status);
 
 		/* Always quiesce the temporary AP interface, even if the wait failed. */
+		errno = 0;
 		operation_status = ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL);
+		radio_down_errno = errno;
 		rc_bridge_init_record(&bridge_status, "restore 2.4GHz main interface down", operation_status);
+		radio_quiesce_status = rc_bridge_init_radio_quiesce_status(
+			radio_quiesce_status, operation_status, radio_down_errno);
 		if (rc_bridge_init_radio_config_restore_allowed(
 			radio_settle_status, operation_status)) {
 			operation_status = gen_ralink_config_2g(0);
@@ -1188,9 +1199,11 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			guest_rollback_status);
 	}
 
+	bridge_required_status = rc_first_service_start_status(
+		bridge_setup_status, radio_quiesce_status);
 	lan_bridge_start_block_status =
 		rc_bridge_init_bridge_up_block_status_after_guest_rollback(
-			bridge_setup_status, bridge_wait_status,
+			bridge_required_status, bridge_wait_status,
 			guest_rollback_status);
 	if (lan_bridge_start_block_status == 0) {
 		lan_bridge_start_allowed = 1;

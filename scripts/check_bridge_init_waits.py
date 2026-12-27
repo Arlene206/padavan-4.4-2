@@ -403,31 +403,44 @@ five_wait = bridge_compact.index("radio_settle_status = service_wait_microsecond
 five_status = bridge_compact.index("radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);", five_wait)
 five_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "wait for 5GHz radio settle", radio_settle_status);', five_status)
 five_down = bridge_compact.index("operation_status = ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL);", five_record)
+five_down_reset = bridge_compact.rindex("errno = 0;", five_record, five_down)
+five_down_errno = bridge_compact.index("radio_down_errno = errno;", five_down)
 five_down_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "restore 5GHz main interface down", operation_status);', five_down)
-five_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed( radio_settle_status, operation_status))", five_down_record)
+five_down_quiesce = bridge_compact.index("radio_quiesce_status = rc_bridge_init_radio_quiesce_status( radio_quiesce_status, operation_status, radio_down_errno);", five_down_record)
+five_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed( radio_settle_status, operation_status))", five_down_quiesce)
 five_config = bridge_compact.index("gen_ralink_config_5g(0)", five_restore_gate)
 
 two_wait = bridge_compact.index("radio_settle_status = service_wait_microseconds(500000U);", five_wait + 1)
 two_status = bridge_compact.index("radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);", two_wait)
 two_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "wait for 2.4GHz radio settle", radio_settle_status);', two_status)
 two_down = bridge_compact.index("operation_status = ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL);", two_record)
+two_down_reset = bridge_compact.rindex("errno = 0;", two_record, two_down)
+two_down_errno = bridge_compact.index("radio_down_errno = errno;", two_down)
 two_down_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "restore 2.4GHz main interface down", operation_status);', two_down)
-two_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed( radio_settle_status, operation_status))", two_down_record)
+two_down_quiesce = bridge_compact.index("radio_quiesce_status = rc_bridge_init_radio_quiesce_status( radio_quiesce_status, operation_status, radio_down_errno);", two_down_record)
+two_restore_gate = bridge_compact.index("if (rc_bridge_init_radio_config_restore_allowed( radio_settle_status, operation_status))", two_down_quiesce)
 two_config = bridge_compact.index("gen_ralink_config_2g(0)", two_restore_gate)
 
 guest_isolation = bridge_compact.index("guest_isolation_status = restart_guest_lan_isolation();")
 guest_rollback = bridge_compact.index("guest_rollback_status = wireless_guest_init_bridge_fail_closed(")
-bridge_gate_calculation = bridge_compact.index("lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status_after_guest_rollback(")
+bridge_required_capture = bridge_compact.index("bridge_required_status = rc_first_service_start_status( bridge_setup_status, radio_quiesce_status);")
+bridge_gate_calculation = bridge_compact.index("lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status_after_guest_rollback( bridge_required_status, bridge_wait_status, guest_rollback_status);")
 bridge_status_gate = bridge_compact.index("if (lan_bridge_start_block_status == 0)", bridge_gate_calculation)
 bridge_up = bridge_compact.index("ifconfig(IFNAME_BR, IFUP, NULL, NULL)", bridge_status_gate)
 
-assert initial_record < five_wait < five_status < five_record < five_down < five_down_record < five_restore_gate < five_config
-assert five_config < two_wait < two_status < two_record < two_down < two_down_record < two_restore_gate < two_config
-assert two_config < guest_isolation < guest_rollback < bridge_gate_calculation < bridge_status_gate < bridge_up
+assert initial_record < five_wait < five_status < five_record < five_down_reset < five_down < five_down_errno < five_down_record < five_down_quiesce < five_restore_gate < five_config
+assert five_config < two_wait < two_status < two_record < two_down_reset < two_down < two_down_errno < two_down_record < two_down_quiesce < two_restore_gate < two_config
+assert two_config < guest_isolation < guest_rollback < bridge_required_capture < bridge_gate_calculation < bridge_status_gate < bridge_up
+assert bridge_compact.count("radio_quiesce_status = rc_bridge_init_radio_quiesce_status(") == 2
+assert "int radio_quiesce_status = 0;" in bridge_compact
+assert "int radio_down_errno;" in bridge_compact
 assert bridge_compact.index("lan_bridge_start_allowed = 1;", bridge_status_gate) < bridge_up
 assert "lan_bridge_start_allowed = 0;" in bridge_compact[bridge_status_gate:]
 assert "wait_status == 0" in policy and "return wait_errno > 0 ? wait_errno : EIO;" in policy
 for marker in (
+    "test_temporary_radio_shutdown_failure_blocks_bridge_up();",
+    "rc_bridge_init_radio_quiesce_status(0, -1, EINTR) == EINTR",
+    "rc_bridge_init_radio_quiesce_status(0, -1, 0) == EIO",
     "test_radio_config_restore_requires_settle_and_interface_shutdown",
     "rc_bridge_init_radio_config_restore_allowed(EINTR, 0) == 0",
     "rc_bridge_init_radio_config_restore_allowed(0, EIO) == 0",

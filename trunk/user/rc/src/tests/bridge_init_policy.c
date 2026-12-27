@@ -1021,6 +1021,25 @@ test_inic_isolation_reset_requires_checked_mlme_state(void)
 }
 
 static void
+test_temporary_radio_shutdown_failure_blocks_bridge_up(void)
+{
+	int radio_quiesce_status;
+
+	/* Successful shutdown ignores stale errno. */
+	assert(rc_bridge_init_radio_quiesce_status(0, 0, EIO) == 0);
+	assert(rc_bridge_init_radio_quiesce_status(0, ENODEV, 0) == ENODEV);
+	assert(rc_bridge_init_radio_quiesce_status(0, -1, EINTR) == EINTR);
+	assert(rc_bridge_init_radio_quiesce_status(0, -1, 0) == EIO);
+
+	/* Keep the first earlier failure when another band also fails to quiesce. */
+	assert(rc_bridge_init_radio_quiesce_status(EACCES, -1, EBUSY) == EACCES);
+
+	radio_quiesce_status = rc_bridge_init_radio_quiesce_status(0, -1, EIO);
+	assert(rc_bridge_init_bridge_up_block_status_after_guest_rollback(
+		radio_quiesce_status, 0, 0) == EIO);
+}
+
+static void
 test_radio_config_restore_requires_settle_and_interface_shutdown(void)
 {
 	assert(rc_bridge_init_radio_config_restore_allowed(0, 0) == 1);
@@ -1092,6 +1111,7 @@ main(void)
 	test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness();
 	test_runtime_vlan_failure_retries_wan_quiesce();
 	test_runtime_vlan_restore_reenables_wan_only_after_success();
+	test_temporary_radio_shutdown_failure_blocks_bridge_up();
 	test_radio_config_restore_requires_settle_and_interface_shutdown();
 	test_bridge_settle_wait_status_is_fail_closed();
 	test_lan_interface_bound_services_require_confirmed_readiness();

@@ -351,6 +351,25 @@ rc_bridge_init_radio_config_restore_allowed(int settle_status,
 	return settle_status == 0 && main_down_status == 0;
 }
 
+
+/*
+ * Temporary main AP interfaces are raised only to instantiate driver
+ * pseudo-interfaces. If shutdown cannot be confirmed, keep br0 down: the
+ * radio's post-cleanup state is unknown and must not be exposed to the LAN.
+ */
+static inline int
+rc_bridge_init_radio_quiesce_status(int first_status, int down_status,
+				    int down_errno)
+{
+	if (first_status != 0)
+		return first_status;
+	if (down_status == 0)
+		return 0;
+	if (down_status > 0)
+		return down_status;
+	return down_errno > 0 ? down_errno : EIO;
+}
+
 /*
  * A failed runtime VLAN apply may have failed during its initial WAN quiesce,
  * or a multi-port restore may have enabled some WAN PHYs before reporting an
