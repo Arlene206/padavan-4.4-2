@@ -1,3 +1,13 @@
+## 2026-12-27 — Preserve original wireless authenticator errno in boot diagnostics
+
+- In `start_services_once()`, both wireless-band 802.1X startup paths already captured `wl_auth_start_errno` / `rt_auth_start_errno` immediately after their start calls, but passed literal `0` to `rc_service_start_failure_errno()` when formatting the startup-abort diagnostic. A negative operation status with a saved errno such as EACCES was therefore reported as fallback EIO.
+- Both diagnostics now consume the saved operation errno. Added workflow source-order assertions (start call → errno capture → diagnostic) and a C regression assertion that `rc_service_start_failure_errno(-1, EACCES)` preserves EACCES.
+- Commits: `41e522dda49aa6bf724e2871d75c6bfbfab14efb` (source + workflow contract), `4452aacec33985a38b45d5184d50ed05e92a15dd` (negative-status errno unit assertion).
+- Exact SHA `4452aace`: Process inventory `#52119097978`, HTTPD `#52119097995`, MTD `#52119098008`, NVRAM `#52119098025`, WAN route `#52119097998`, AP/router `#52119097986`, and XY-C1 host-only validation `#52119097977` succeeded. USB hotplug `#52119098002` was still running; the dedicated Process fail-closed run `#52119098038` was cancelled after the next push. XY-C1 Build/TRX/artifact steps were skipped.
+- No local native compile or MIPS/TRX build was performed in this environment. Do not infer the new unit assertion passed until an exact-head Actions run actually executes it.
+
+---
+
 ## 2026-12-27 — Complete mdev SIGCHLD polling contract update
 
 - The first exact-head rerun #52118264985 on `8cda801147d35551663769ff20ea8b84b48c8319` passed the policy helper/test assertion but exposed a second stale source-order contract in the same embedded workflow: it still searched for the one-argument `run_shell(0,pid1_signal_console_shell_async_allowed(sigchld_handler_status))` call.
