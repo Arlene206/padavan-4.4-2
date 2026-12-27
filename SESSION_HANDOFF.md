@@ -1,28 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 parent/main：`b94928706110cfbc2d2b847ba551c323add0b078`；本提交同步 USB storage workflow 内 printer hook 的 source checker 与实际 wait-status wrapper。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复及 main/backup 核查已在本对话初始阶段做过，不重复。
-- `8d56cca...` 修复 process inventory 长 procfs comm EPROTO；`ec3c282...` 修复 GPIO MTD checker；`2fdef563...` 修复 OpenVPN TAP/TUN raw wait-status；`b949287...` 修复 PID 1 copyscripts source checker。
+- 当前 parent/main：`3cf23073e66c3e8a7d53237431b5e5d82865c2aa`；本次修复 VPN checker 在 command normalization loop 前引用 `tap_stop` / `tun_stop` 尚未提取的问题，checker 与接力记录一起原子提交，expected-SHA non-force 更新。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；本轮启动恢复与分支核对只执行一次。
+- 最近同步提交 `3cf23073e66c3e8a7d53237431b5e5d82865c2aa` 更新 USB printer hook wait-status source contract；对应 storage-hotplug run queued。
 
-## 近期失败和修复状态
-- GPIO Button `ec3c282...` exact-head run #52083439852 SUCCESS。
-- Process inventory big workflow `8d56cca...` run #52083353545 曾因 PID1 copyscripts checker 过时失败；生产 `rc.c` 实际用 `system()` wait-status capture + `rc_service_system_command_status()`。同步 checker 的 commit `b949287...` 已在 main，但其 Process workflow #52083799440 上次查询 QUEUED，尚无 PASS 证据。
-- OpenVPN TAP/TUN normalization commit `2fdef563...`：已检查 diff，四个 helper 的每条直接 doSystem() 命令都捕获 wait status/errno 并经 `openvpn_command_wait_status()`；helper regression 覆盖 child exit 256 / system -1 errno；VPN server lifecycle #52083738802 在上次查询 QUEUED，待 exact-SHA 验证。
-- USB storage old run #52083353836 在大范围测试全部通过后，最后的 inline source checker 对 `exec_printer_daemons()` optional printer hook 仍期待 `start_status = doSystem(...)`；实际源码已改为 `hook_wait_status` + `hook_errno` + `rc_service_system_command_status()`。本提交更新 workflow checker，待新 SHA storage-hotplug run。
-- `8d56cca...` XY-C1、DBDC、NVRAM 等先前存在 in-progress/pending 项，后续重新查询真实状态；不得以其他 SHA 结果替代。
+## Actions 失败归因
+- OpenVPN commit `2fdef56385d87273dc4cce09eb2418a63834de2b` 的 VPN server lifecycle run #52083738802 在 `check_vpn_server_lifecycle.py` 抛 `NameError: tap_stop is not defined`。原因是 stop helper extraction 代码位于命令归一化循环之后；本提交将其移到循环之前，并移除后续重复声明。生产 OpenVPN C 和回归测试不改。
+- PID 1 mdev config run #52083799409 在 `check_dev_init_boot.py` 失败：checker 对 `logmessage()` 参数使用换行敏感的原始 substring；C 代码合法跨行传入 `copyscripts_status, copyscripts_wait_status, copyscripts_errno`。该独立 checker 同步作为下一任务修正。
 
-## 下一项第一任务
-1. 检查本提交 exact-head USB storage workflow 的 `Verify whole storage caller graph...` 步骤；确认 printer hook contract pass，若仍失败根据新 log 修。
-2. 同时检查 `b949287...` Process inventory run #52083799440，`2fdef563...` VPN server lifecycle #52083738802，读取失败 job logs 再继续。
-3. 继续从 `doSystem()/system()` call graph 中筛查真正进入 errno-style caller 的 raw wait-status 泄漏；每项独立做源码修复、回归测试和对应 source checker，避免把 shell status 与 process inventory status 混淆。
-4. 复核 XY-C1 build/TRX/artifact 与 DBDC/NVRAM exact SHA 状态；PENDING 不阻塞独立任务。
+## 下一步第一项
+1. 检查本提交 exact-head VPN server lifecycle；确认 `openvpn_command_wait_status()` 计数契约和 GNU89/ASan/UBSan regression 均通过。
+2. 对 `check_dev_init_boot.py` 的日志参数 assertion 使用已有 `router_compact`，消除无意义的换行敏感匹配。
+3. 核对 `3cf2307...` storage-hotplug exact-head run，以及 `b949287...` process lifecycle exact-head run 最终状态。
+4. 继续 caller-backed `system()/doSystem()` errno-domain 审查；不得混淆 process presence 0/1/UNKNOWN 探针。
 
 ## 验证边界
-- 没有完整本地 checkout/toolchain；本轮未声称本地执行 Python、GNU89、ASan/UBSan 或 MIPS build。
-- GPIO exact-head #52083439852 SUCCESS；Process checker fix、OpenVPN normalization、USB hook checker 均等待各自准确 SHA Actions。
-- L3 需同一产品源 SHA 的 Build、TRX verify、artifact upload 全 PASS；实机 L4 未验证。
-
+- 无完整本地 checkout；本次只更正 Python source checker，未声称本地 checker/编译通过。
+- OpenVPN 产品提交 `2fdef563...` 的 CI 尚未通过，已知失败是 checker NameError，不能把它说成 C/ASan test failure。
+- L3 要求同一 SHA XY-C1 build、TRX verification、artifact upload 全 PASS；硬件 L4 未验证。
 ---
 
 # 2026-12-26 接力检查点（最新）

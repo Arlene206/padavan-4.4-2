@@ -1,3 +1,10 @@
+## 2026-12-27 — 修复 OpenVPN checker 函数体提取顺序
+
+- VPN server lifecycle run #52083738802（产品 SHA 2fdef56385d87273dc4cce09eb2418a63834de2b）失败于 `check_vpn_server_lifecycle.py` 的 command normalization loop：`tap_stop` 未定义。
+- TAP/TUN stop 函数体 extraction 原本放在 loop 之后，循环已引用这些变量。将 extraction 提前，并删除后续重复声明；不改产品 C/test。
+- Parent SHA：3cf23073e66c3e8a7d53237431b5e5d82865c2aa。新 exact-head VPN Actions 待验证。
+
+---
 ## 2026-12-27 — 对齐 USB printer hook wait-status source contract
 
 - USB storage hotplug workflow #52083353836（SHA `8d56cca8f8dc5c0434215c2277c09b1af8dad5b6`）的 storage caller graph 已通过此前的 RWFS/MTD, reset_ss, restore-transaction, lock-boundary assertions，最终在 optional printer-hook source assertion 失败。

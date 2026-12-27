@@ -2251,6 +2251,8 @@ ordered(presence_reader,[
 ], "OpenVPN checked interface-index reader")
 tap_start=body(openvpn,"static int\nopenvpn_tapif_start")
 tun_start=body(openvpn,"static int\nopenvpn_tunif_start")
+tap_stop=body(openvpn,"static int\nopenvpn_tapif_stop")
+tun_stop=body(openvpn,"static int\nopenvpn_tunif_stop")
 ordered(tap_start,[
     "openvpn_interface_presence_read(ifname, &present)",
     "if (probe_status != 0)", "return probe_status;", "if (!present)",
@@ -2282,8 +2284,6 @@ for command_body, expected_count, label in (
 require("is_interface_exist(" not in tap_start and "is_interface_exist(" not in tun_start,
         "OpenVPN startup must not collapse unknown interface state into absence")
 
-tap_stop=body(openvpn,"static int\nopenvpn_tapif_stop")
-tun_stop=body(openvpn,"static int\nopenvpn_tunif_stop")
 ordered(tap_stop,[
     "openvpn_interface_presence_read(ifname, &present)",
     "if (probe_status != 0)", "return probe_status;", "if (!present)", "return 0;",
