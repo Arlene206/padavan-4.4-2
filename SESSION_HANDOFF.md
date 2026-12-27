@@ -1,24 +1,27 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`3cf23073e66c3e8a7d53237431b5e5d82865c2aa`；本次修复 VPN checker 在 command normalization loop 前引用 `tap_stop` / `tun_stop` 尚未提取的问题，checker 与接力记录一起原子提交，expected-SHA non-force 更新。
-- 备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；本轮启动恢复与分支核对只执行一次。
-- 最近同步提交 `3cf23073e66c3e8a7d53237431b5e5d82865c2aa` 更新 USB printer hook wait-status source contract；对应 storage-hotplug run queued。
+- 本次 parent/main：`1bfee51885e3c5f72e280fd09cd759a87206c98a`；本提交只修正 PID1 copyscripts source checker 的格式敏感比较。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复及 main/backup 核查已在对话开始时完成。
+- 最近：`8d56cca...` process inventory 长 comm fix；`ec3c282...` GPIO MTD checker；`2fdef563...` OpenVPN TAP/TUN command wait-status fix；`b949287...` PID1 checker 首次同步；`3cf2307...` USB printer checker；`1bfee518...` 修复 OpenVPN checker 缺失 stop-body 定义。
 
-## Actions 失败归因
-- OpenVPN commit `2fdef56385d87273dc4cce09eb2418a63834de2b` 的 VPN server lifecycle run #52083738802 在 `check_vpn_server_lifecycle.py` 抛 `NameError: tap_stop is not defined`。原因是 stop helper extraction 代码位于命令归一化循环之后；本提交将其移到循环之前，并移除后续重复声明。生产 OpenVPN C 和回归测试不改。
-- PID 1 mdev config run #52083799409 在 `check_dev_init_boot.py` 失败：checker 对 `logmessage()` 参数使用换行敏感的原始 substring；C 代码合法跨行传入 `copyscripts_status, copyscripts_wait_status, copyscripts_errno`。该独立 checker 同步作为下一任务修正。
+## CI 当前事实
+- GPIO exact-head #52083439852 PASS。
+- PID1 checker commit `b949287...` 的 Process #52083799440、mdev #52083799409、AliyunDrive #52083799396 均因 line 858 多行 logger 参数 substring 检查失败；wait-status normalization 主断言已过。本提交将日志实参改为 whitespace-insensitive 比较，待新 SHA Actions。
+- OpenVPN `2fdef563...` VPN server #52083738802 失败原因 `tap_stop` 未定义；后续 commit `1bfee518...` 已在 checker 中添加 TAP/TUN stop function body definitions，新的 VPN run #52084133614 queued，待验证。
+- OpenVPN PID-file authority #52083738706 失败在 TAP bridge attach/detach error-propagation step，需查看日志进一步定位。
+- USB storage checker fix `3cf2307...` run #52084034350 未最终验证；检查 source graph step 状态。
 
-## 下一步第一项
-1. 检查本提交 exact-head VPN server lifecycle；确认 `openvpn_command_wait_status()` 计数契约和 GNU89/ASan/UBSan regression 均通过。
-2. 对 `check_dev_init_boot.py` 的日志参数 assertion 使用已有 `router_compact`，消除无意义的换行敏感匹配。
-3. 核对 `3cf2307...` storage-hotplug exact-head run，以及 `b949287...` process lifecycle exact-head run 最终状态。
-4. 继续 caller-backed `system()/doSystem()` errno-domain 审查；不得混淆 process presence 0/1/UNKNOWN 探针。
+## 下一项第一任务
+1. 检查本提交 exact-head Process inventory/lifecycle、PID1 mdev、AliyunDrive runs，先确保 `check_dev_init_boot.py` 通过，再按具体失败日志继续。
+2. 检查 `1bfee518...` 后的 OpenVPN VPN server lifecycle #52084133614，以及 `2fdef563...` PID-file authority 失败日志；确认桥接错误传播测试具体卡在哪个 assertion。
+3. 检查 `3cf2307...` USB storage workflow #52084034350 的 source checker pass/fail。
+4. 继续从 `doSystem()/system()` 调用图筛查 raw wait-status 被当作 errno 的 caller；PENDING 时推进其它独立修复。
 
 ## 验证边界
-- 无完整本地 checkout；本次只更正 Python source checker，未声称本地 checker/编译通过。
-- OpenVPN 产品提交 `2fdef563...` 的 CI 尚未通过，已知失败是 checker NameError，不能把它说成 C/ASan test failure。
-- L3 要求同一 SHA XY-C1 build、TRX verification、artifact upload 全 PASS；硬件 L4 未验证。
+- 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或实机测试结果。
+- L3 需同一产品源 SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证未完成。
+
 ---
 
 # 2026-12-26 接力检查点（最新）

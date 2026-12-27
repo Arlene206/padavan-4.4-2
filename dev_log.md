@@ -1,3 +1,12 @@
+## 2026-12-27 — 修正 PID 1 wait-status checker 的多行参数匹配
+
+- `b949287...` 的 Process inventory/lifecycle #52083799440、PID 1 mdev #52083799409、AliyunDrive lifecycle #52083799396 均因同一条 checker 断言失败。
+- `rc.c::init_router()` 的 copyscripts 日志参数跨多行排版；前次 checker fix 用连续原始字符串检查三项参数，Actions 抛出 AssertionError。wait-status/errno capture 和 `rc_service_system_command_status()` 顺序断言都已通过。
+- 对 logger 参数片段去除空白后再比较，保留完整参数检查；不改 PID1 产品 C。由本提交重新触发相关 exact-head workflows。
+- Parent SHA：1bfee51885e3c5f72e280fd09cd759a87206c98a。本地未运行 Python checker。
+
+---
+
 ## 2026-12-27 — 修复 OpenVPN checker 函数体提取顺序
 
 - VPN server lifecycle run #52083738802（产品 SHA 2fdef56385d87273dc4cce09eb2418a63834de2b）失败于 `check_vpn_server_lifecycle.py` 的 command normalization loop：`tap_stop` 未定义。

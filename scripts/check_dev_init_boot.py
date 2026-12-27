@@ -855,7 +855,8 @@ assert (
     < copyscripts_normalize_at < copyscripts_log_at < copyscripts_merge_at
 )
 assert "copyscripts_wait_status, copyscripts_errno);" in router[copyscripts_normalize_at:]
-assert "copyscripts_status, copyscripts_wait_status, copyscripts_errno);" in router[copyscripts_log_at:]
+copyscripts_log_args = "".join(router[copyscripts_log_at:].split())
+assert "copyscripts_status,copyscripts_wait_status,copyscripts_errno);" in copyscripts_log_args
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 
 # PID 1's own device/filesystem initialization and emergency MTD reboot helper
