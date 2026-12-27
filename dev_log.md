@@ -1,3 +1,13 @@
+## 2026-12-28 04:17 CST (UTC+8) — Repair bridge capture macro and PID1 integration checker contracts
+
+- Base main: `d50913c2f51f35b1a533864751f657293920afe8`; result: THIS COMMIT.
+- Exact d509 bridge workflow #52165291403 passed the GNU89 bridge policy, EINTR wait policy, LAN restart policy and AP-DHCP teardown tests, then the checker failed at line 83 because the newly added macro extractor searched for a literal backslash-n sequence rather than the actual C source newline/line-continuation boundary. Replaced escape-sensitive slicing with explicit `chr(10)` / `chr(92)` handling.
+- Exact parent 0457 Process inventory/lifecycle run #52164936801 failed only in the final `check_process_lifecycle_integration.py` bridge-up ordering assertion: it still expected a raw `operation_status=ifconfig(IFNAME_BR,...)` assignment. Production `init_bridge()` intentionally uses `RC_BRIDGE_CAPTURE_STATUS` so the legacy `-1/errno` ABI is normalized before bridge-status recording. Updated the checker to require the wrapper call.
+- The same 0457 Process run passed its lifecycle inventory, detached-exec tests, and preceding integration assertions; `check_rwfs_mount_integration.py` reported RWFS mount, Optware launch-result propagation and retry wiring PASS. Exact 0457 XY-C1 run #52164936838 also passed RC errno-helper include scope and RWFS/Optware integration, and had reached Build XY-C1 (still IN_PROGRESS at the last poll; TRX/artifact not yet verified).
+- Checker-only changes; no production source changed. Exact-head bridge, Process and XY-C1 checks remain required. No local test, MIPS/TRX/artifact or hardware L4 result is claimed.
+
+---
+
 ## 2026-12-28 04:14 CST (UTC+8) — Align bridge wireless teardown checks with errno capture wrapper
 
 - Base main: `0457c7159ade822cb3ab57490195dc1e9b28306f`; result: THIS COMMIT.

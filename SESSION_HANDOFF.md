@@ -9,11 +9,15 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before the bridge/PID1 checker repair: `565e177b28c2624c3a2d6d01f83b6947ec48b833` (`test(rc): align bridge errno capture source checks`).
+- Current `main` before this bridge/PID1 checker follow-up: `d50913c2f51f35b1a533864751f657293920afe8` (`test(rc): align wireless teardown errno checks`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
+
+- Exact d509 bridge run #52165291403 passed all native policy executables and AP-DHCP recovery, then failed at line 83 of `check_bridge_init_waits.py`: the new macro-span extractor searched for escaped literal `\\n` rather than actual line boundaries. The extractor now uses `chr(10)` and `chr(92)`.
+- Exact parent 0457 Process run #52164936801 failed its final integration checker at line 2517 because it expected a direct bridge ifconfig assignment. `init_bridge()` uses `RC_BRIDGE_CAPTURE_STATUS`; the Process checker now requires that wrapper.
+- On 0457, the Process regression passed process inventory, detached-exec tests and preceding source contracts; RWFS mount/Optware integration passed. XY-C1 #52164936838 passed RC errno-helper include-scope and RWFS/Optware checks and reached Build XY-C1, still IN_PROGRESS at last poll; TRX and artifact upload pending. The next exact SHA must re-run bridge and Process checkers and continue target validation.
 
 - Exact main 0457 run #52164936805 exposed a second stale bridge checker contract at line 422: its 5 GHz and 2.4 GHz temporary-AP teardown assertions still expected direct `operation_status = ifconfig(...)` and standalone `errno = 0`. Production uses `RC_BRIDGE_CAPTURE_STATUS` at both sites. The checker now validates those wrapper calls and the macro's errno clear/capture/normalize/restore sequence.
 - On exact SHA `0457c7159ade822cb3ab57490195dc1e9b28306f`, bridge GNU89 policy, shared EINTR wait, LAN restart stop-stage and AP-DHCP recovery tests passed before the source-check failure. AliyunDrive lifecycle #52164936984 passed, confirming the PID1 checker binding repair. Process inventory #52164936801 and USB hotplug #52164936807 were IN_PROGRESS; XY-C1 #52164936838 was IN_PROGRESS in cache setup, with lifecycle errno include-scope and RWFS/Optware integration checks still pending. The checker repair must be validated on its own exact SHA.
@@ -63,6 +67,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` SHA and inspect exact-head push Actions for the bridge checker repair. Require the bridge wait source contract to pass; reconcile Process inventory and USB hotplug runs if they remain relevant.
-2. Inspect XY-C1 run #52164936838 on source SHA `0457c7159ade822cb3ab57490195dc1e9b28306f`: verify the RC lifecycle errno helper include-scope check and RWFS mount/Optware readiness integration execute and pass. Continue other independent checks while it is pending; do not infer firmware Build/TRX/artifact success from host checks.
-3. Once the checker slice is green, continue the caller ABI audit: inspect `create_vlan_iface()`, `gen_ralink_config_*`, `switch_config_*` and bridge wait/guest rollback producers/callees. Trace errno and cleanup contracts before changing production callers. Keep atomic complete-tree commits on `main`, update with expected SHA and no force; immutable backup unchanged.
+1. Fetch live `main` and inspect exact-head Actions for this checker-only repair. Require the bridge macro-span/source-order checker and Process bridge-up integration checker to pass on the same SHA.
+2. Follow XY-C1 #52164936838 on production-input SHA `0457c7159ade822cb3ab57490195dc1e9b28306f`: its RC helper-header scope and RWFS/Optware integration already passed, and Build XY-C1 was in progress. Verify Build, TRX and artifact upload independently; only that same production-input SHA can receive L3 credit.
+3. After these gates, continue the caller ABI audit of `create_vlan_iface()`, `gen_ralink_config_*`, `switch_config_*` and bridge wait/guest rollback producers/callees. Trace errno and cleanup contracts before changing callers. Keep atomic complete-tree commits on `main`, expected-SHA non-forced updates, no branches or PRs, and preserve the immutable backup.

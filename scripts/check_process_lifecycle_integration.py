@@ -2515,7 +2515,7 @@ assert bridge_guest_isolation < bridge_guest_rollback < bridge_required_status_p
 assert bridge_required_status_position < bridge_init_compact.index(bridge_block_status_calculation)
 assert bridge_init_compact.count("radio_quiesce_status=rc_bridge_init_radio_quiesce_status(") == 2
 bridge_up_position = bridge_init_compact.index(
-    "operation_status=ifconfig(IFNAME_BR,IFUP,NULL,NULL);"
+    "RC_BRIDGE_CAPTURE_STATUS(operation_status,ifconfig(IFNAME_BR,IFUP,NULL,NULL));"
 )
 assert bridge_init_compact.index(bridge_block_status_calculation) < bridge_up_position
 assert bridge_init_compact.index("lan_bridge_start_allowed=1;") < bridge_up_position
