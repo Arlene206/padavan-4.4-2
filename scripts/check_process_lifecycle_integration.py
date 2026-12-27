@@ -1408,8 +1408,32 @@ assert 'kill_pidfile_s("/var/run/detect_internet.pid"' not in httpd_source
 
 detect_link_source = (root / "trunk/user/rc/src/detect_link.c").read_text()
 assert "process_pidfile_write(DL_PID_FILE, \"detect_link\")" in detect_link_source
-assert "process_pidfile_signal(DL_PID_FILE, \"detect_link\", SIGUSR1)" in detect_link_source
-assert "process_pidfile_signal(DL_PID_FILE, \"detect_link\", SIGHUP)" in detect_link_source
+detect_link_pidfile_signal = c_function_body(
+    detect_link_source, "dl_pidfile_signal(void *context, int signal_number)"
+)
+assert 'process_pidfile_signal(DL_PID_FILE, "detect_link", signal_number)' in detect_link_pidfile_signal
+detect_link_pidfile_ready = c_function_body(
+    detect_link_source, "dl_wait_for_pidfile_ready(void *context)"
+)
+assert "return detect_link_wait_for_ready();" in detect_link_pidfile_ready
+detect_link_signal_retry = c_function_body(
+    detect_link_source, "dl_signal_with_readiness_retry(int signal_number)"
+)
+assert "detect_link_signal_with_readiness_retry(" in detect_link_signal_retry
+assert "dl_pidfile_signal" in detect_link_signal_retry and "dl_wait_for_pidfile_ready" in detect_link_signal_retry
+detect_link_reset_notify = c_function_body(
+    detect_link_source, "notify_reset_detect_link(void)"
+)
+detect_link_led_notify = c_function_body(
+    detect_link_source, "notify_leds_detect_link(void)"
+)
+assert "dl_signal_with_readiness_retry(SIGUSR1)" in detect_link_reset_notify
+assert "dl_signal_with_readiness_retry(SIGHUP)" in detect_link_led_notify
+detect_link_notification_policy = (root / "trunk/user/rc/src/detect_link_notification_policy.h").read_text()
+assert "status != 0 && saved_errno == ENOENT" in detect_link_notification_policy
+assert "status = wait(context);" in detect_link_notification_policy
+assert "test_pidfile_signal_retries_only_enoent_after_readiness_wait" in (root / "trunk/user/rc/src/tests/detect_link_notification_policy.c").read_text()
+assert "kill_pidfile_s(DL_PID_FILE" not in detect_link_source
 assert "kill_pidfile_s(DL_PID_FILE" not in detect_link_source
 
 rstats_source = (root / "trunk/user/rc/src/rstats.c").read_text()
