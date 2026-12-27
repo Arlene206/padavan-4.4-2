@@ -1,12 +1,11 @@
-## 2026-12-27 — Fix WireGuard boot checker ordering against raw C source (ACTIVE P1)
+## 2026-12-27 — Fix SkipDBv2 readiness checker string normalization
 
-- Historical WireGuard lifecycle run #52030405900 on SHA 08b39b616c5e6e662b119026acf3b8e3a1e0dc13 reached all host shell regressions successfully, then failed in scripts/check_wireguard_boot_start.py with ValueError: substring not found.
-- Root cause: the checker searched log strings containing spaces in wireguard_boot_compact = "".join(wireguard_boot.split()). That normalization removes spaces inside C string literals too, so the expected log literal can never match. The source already captures start/stop errno before the corresponding diagnostics.
-- This slice changes the ordering assertions to locate calls, saved errno and log literals in raw wireguard_boot text; compact text remains used for C whitespace-insensitive wiring checks. No product source or runtime policy is changed.
-- Separate SkipDBv2 checker fix was committed at 76b705879476711bf59b9ee3398c05e5468c2705; exact run #52071022481 was IN_PROGRESS at the time of this update. Its final result remains to be confirmed. Firmware L3 / hardware L4 NOT VERIFIED.
+- SkipDBv2 Regression #52071022481 on SHA 76b705879476711bf59b9ee3398c05e5468c2705 passed the previous GPIO boot source-contract assertion and then failed in check_skipdbv2_daemon_readiness.py: the expected "SkipDBv2 boot startup failed (status=%d)" literal was searched inside services_compact.
+- Root cause: services_compact strips all whitespace, including spaces inside C string literals. This made the checker compare an impossible normalized string, although the actual services.c APP_SKIPDBV2 boot block correctly captures start status and errno, logs the failure, and aggregates via rc_service_start_status_with_errno().
+- This slice scopes the check to the APP_SKIPDBV2 block, verifies the normalized status/errno call sequence separately from the raw log literal, and retains the guard against the legacy first-error aggregation. Product C and SkipDBv2 algorithms remain unchanged.
+- WireGuard checker fix at 4bbe00664ad7c1a737847d52b06481b6a817a090 is confirmed PASS by exact-head #52071185740. The new SkipDBv2 check must be verified on its own exact SHA. Firmware L3 / hardware L4 NOT VERIFIED.
 
----
-## 2026-12-11 — Fail-closed IPTV bridge readiness; XY-C1 L3 verified
+---## 2026-12-11 — Fail-closed IPTV bridge readiness; XY-C1 L3 verified
 
 - Bridge-bound IPTV listeners (igmpproxy, udpxy and xupnpd) require checked bridge configuration and confirmed br0 readiness across AP boot, router/AP restart and standalone WAN-triggered starts. Public udpxy/xupnpd starts check readiness under the serialized lifecycle lock.
 - Exact Process lifecycle #48780261130 PASS (150/150) after aligning the startup contract with bridge-config status → status copy → first-error aggregation. Exact main AI handoff #48780442104 PASS (7/7).

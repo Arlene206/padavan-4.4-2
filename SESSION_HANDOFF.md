@@ -1,22 +1,23 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 live main：76b705879476711bf59b9ee3398c05e5468c2705。
+- 当前 live main：4bbe00664ad7c1a737847d52b06481b6a817a090。
 - backup/pre-plugin-overhaul-2026-11-14 是冻结归档分支，未修改。
-- 每个逻辑任务采用完整 Git tree + 单 commit；main 仅通过 expected-SHA、non-force 更新。
+- 多文件逻辑任务使用完整 Git tree + 单一 commit；main 仅 expected-SHA、non-force 更新。
 
-## 已关闭 / 正在验证
-- 802.1X boot rollback 专项 CI exact-head #52069989959 PASS；PID-file batch identity tests #52054057712/#52054057761/#52054057745 PASS；WebDAV lifecycle #52069004130 PASS。
-- SkipDBv2 checker stale GPIO startup assertion 已在 76b705879476711bf59b9ee3398c05e5468c2705 修复；该 SHA 的 SkipDBv2 Regression #52071022481 与 HTTPD #52071022581 当时为 IN_PROGRESS，MiniUPnP 六项、AI handoff #52071022485、802.1x event-loop #52071022503 均 PASS。最终结果仍需确认。
-- 当前新增切片：WireGuard lifecycle checker 的字符串定位错误。历史 run #52030405900（SHA 08b39b616c5e6e662b119026acf3b8e3a1e0dc13）在日志排序断言抛出 ValueError；原因是先对源代码做 "".join(text.split())，连 C 日志字面量里的空格也被剥除，却继续用带空格的原日志字符串在 compact 文本中 index()。
-- 生产 services.c 中 WireGuard start/stop errno 捕获与两条日志都正确存在；本修复只将顺序比较改为使用未归一化的 wireguard_boot 原文查找，保留 compact 检查用于无空白 C 语法契约，不放宽安全断言。
+## 本轮确认
+- WireGuard boot checker 的空白归一化错误已在 4bbe00664ad7c1a737847d52b06481b6a817a090 修复；exact-head WireGuard lifecycle #52071185740 PASS，shell host regressions 和 source-contract checker 均通过。
+- 同 SHA 的 AI handoff #52071185716、802.1x event-loop #52071185717、MiniUPnP NFQUEUE #52071185735、SSDP header #52071185766、UDP framing #52071185690、select bounds #52071185682、network/lease #52071185761 已 PASS；HTTPD #52071185855 与 MiniUPnP options #52071185753 当时为 IN_PROGRESS。
+- SkipDBv2 第一处 stale GPIO contract 已在 76b705879476711bf59b9ee3398c05e5468c2705 修复，但 exact run #52071022481 后续进入第二处失败：scripts/check_skipdbv2_daemon_readiness.py 将带空格的 "SkipDBv2 boot startup failed" C 日志字面量放入 services_compact（"".join(services.split())），归一化时连字面量内部空格一起删除，导致断言不可能匹配。
+- 当前 services.c 的 SkipDBv2 boot path 正确捕获 start status/errno、打印日志、并通过 rc_service_start_status_with_errno() 汇总。此提交仅把 checker 改为在 APP_SKIPDBV2 实际 boot block 中做 compact status/errno sequence check，并在 raw source 上独立验证完整日志字面量；不改产品 C 或数据库实现。
 
 ## 下一会话第一项
-- 检查 WireGuard checker 修复提交的 exact-head wireguard-lifecycle.yml Actions；若仍 FAIL，读取对应 job 日志并修复。随后确认 SkipDBv2 #52071022481 与 HTTPD #52071022581 的最终状态。
-- PASS 后选择 roadmap 中下一个未完成的 caller-backed P1 模块；不要重复已关闭的 PID1/WireGuard rollback/WebDAV/802.1X rollback/SSHD 已修复检查。
+- 检查本提交 exact-head SkipDBv2 Regression Actions；若仍 FAIL，读取完整 job 日志并修复下一条真实断言/代码问题。不要把旧的 #52030405725 或 #52071022481 当成本提交验证。
+- 同时确认 4bbe00664ad7c1a737847d52b06481b6a817a090 上仍处于 IN_PROGRESS 的 HTTPD #52071185855 与 MiniUPnP options #52071185753 最终结果。
+- SkipDBv2 PASS 后继续 roadmap 中下一个未关闭 caller-backed P1 任务。
 
 ## 验证边界
-- 当前无本地完整 checkout/toolchain；未本地执行 521KB Python checker、WireGuard host tests、MIPS build 或固件生成。
+- 本环境无完整本地 checkout/toolchain；只在 connector 中对照了 services.c 实际 boot block 与 checker 的 expected markers，未本地执行 Python checker、CMake/CTest、MIPS 固件生成。
 - firmware L3 / hardware L4 均 NOT VERIFIED。
 
 # 2026-12-26 接力检查点（最新）

@@ -1,3 +1,12 @@
+## 2026-12-27 — 修复 SkipDBv2 readiness checker 的字符串归一化错误
+
+- SkipDBv2 Regression #52071022481（SHA 76b705879476711bf59b9ee3398c05e5468c2705）已越过 GPIO boot contract，随后在 check_skipdbv2_daemon_readiness.py 失败：checker 在 services_compact 中搜索包含空格的 C 日志字面量。
+- 根因是 "".join(services.split()) 会删除 C 字符串内部空格，故 "SkipDBv2 boot startup failed (status=%d)" 无法在 compact 文本中匹配。真实 services.c 的 APP_SKIPDBV2 boot block 正确捕获 status/errno、输出失败日志并调用 rc_service_start_status_with_errno()。
+- 本次将检查范围限定在 APP_SKIPDBV2 实际 boot block：紧凑序列检查不含字面量空格的 status/errno 结构，原始 source 单独验证完整日志文本；旧 first-error aggregation 防回归断言保留。未修改产品 C 或 SkipDBv2 算法。
+- WireGuard checker 修复提交 4bbe00664ad7c1a737847d52b06481b6a817a090 的 exact-head #52071185740 PASS；本次 SkipDBv2 修复仍需 exact-head 验证。
+
+---
+
 ## 2026-12-27 — 修复 WireGuard boot checker 对 C 字符串空格的错误定位
 
 - 历史 WireGuard lifecycle run #52030405900（SHA 08b39b616c5e6e662b119026acf3b8e3a1e0dc13）在 shell regressions 已通过后，失败于 check_wireguard_boot_start.py 的 ValueError。

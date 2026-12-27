@@ -11,16 +11,21 @@ test = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/daemonize_ready_policy.c").re
 test_runtime = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/daemonize_runtime.c").read_text(encoding="utf-8")
 cmake = (ROOT / "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt").read_text(encoding="utf-8")
 services = (ROOT / "trunk/user/rc/src/services.c").read_text(encoding="utf-8")
-skipdb_start = services.split("int\nstart_skipdbv2(void)", 1)[1].split("\n}", 1)[0]
 services_compact = "".join(services.split())
+services_start = services.split(
+    "start_services_once(int is_ap_mode, int *fatal_rollback_status)", 1
+)[1].split("\nint\nstop_services(int stopall)", 1)[0]
+skipdb_boot = services_start.split("#if defined(APP_SKIPDBV2)", 1)[1].split("#endif", 1)[0]
+skipdb_boot_compact = "".join(skipdb_boot.split())
 skipdb_boot_contract = (
     "errno=0;skipdb_start_status=start_skipdbv2();skipdb_start_errno=errno;"
     "if(skipdb_start_status!=0)"
-    'logmessage(LOGNAME,"SkipDBv2 boot startup failed (status=%d)",skipdb_start_status);'
+    'logmessage(LOGNAME,"SkipDBv2bootstartupfailed(status=%d)",skipdb_start_status);'
     "start_status=rc_service_start_status_with_errno("
     "start_status,skipdb_start_status,skipdb_start_errno);"
 )
-assert skipdb_boot_contract in services_compact
+assert skipdb_boot_contract in skipdb_boot_compact
+assert '"SkipDBv2 boot startup failed (status=%d)"' in skipdb_boot
 assert "rc_first_service_start_status(start_status,skipdb_start_status)" not in services_compact
 
 assert "socketpair(AF_UNIX, SOCK_STREAM, 0, handshake)" in daemon
