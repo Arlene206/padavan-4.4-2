@@ -359,13 +359,13 @@ test_release_preparation_failure_retries_before_local_cleanup(void)
 	int prepare_attempts = 0;
 
 	assert(DHCP6C_IA_RELEASE_RETRY_DELAY_MS == 5000ULL);
-	assert(dhcp6c_ia_release_needs_prepare(release_started, release_pending));
+	assert(dhcp6c_ia_release_needs_prepare(release_started, release_pending, 0));
 
 	/* Failed preparation must keep the IA data for a later attempt. */
 	++prepare_attempts;
 	release_pending = 1;
 	assert(dhcp6c_ia_release_retry_delay(release_pending, 1) == 5000ULL);
-	assert(!dhcp6c_ia_release_needs_prepare(release_started, release_pending));
+	assert(!dhcp6c_ia_release_needs_prepare(release_started, release_pending, 1));
 	assert(cleanup_attempts == 0);
 
 	/* Repeated allocation failure remains retryable and must not clean early. */
@@ -379,13 +379,20 @@ test_release_preparation_failure_retries_before_local_cleanup(void)
 	release_started = 1;
 	++cleanup_attempts;
 	assert(dhcp6c_ia_release_retry_delay(release_pending, 1) == 0ULL);
-	assert(!dhcp6c_ia_release_needs_prepare(release_started, release_pending));
+	assert(!dhcp6c_ia_release_needs_prepare(release_started, release_pending, 1));
 	assert(prepare_attempts == 3 && cleanup_attempts == 1);
 
-	/* No timer means no unsafe free: the caller retains the pending IA. */
+	/* A timerless pending Release must remain retained and be retried by the
+	 * main-loop fallback rather than being treated as permanently blocked. */
+	release_started = 0;
 	release_pending = 1;
 	assert(dhcp6c_ia_release_retry_delay(release_pending, 0) == 0ULL);
-	assert(!dhcp6c_ia_release_needs_prepare(release_started, release_pending));
+	assert(dhcp6c_ia_release_timerless_retry_required(release_pending, 0));
+	assert(!dhcp6c_ia_release_timerless_retry_required(release_pending, 1));
+	assert(!dhcp6c_ia_release_timerless_retry_required(0, 0));
+	assert(dhcp6c_ia_release_needs_prepare(release_started, release_pending, 0));
+	assert(!dhcp6c_ia_release_needs_prepare(release_started, release_pending, 1));
+	assert(!dhcp6c_ia_release_needs_prepare(1, release_pending, 0));
 	assert(cleanup_attempts == 1);
 }
 

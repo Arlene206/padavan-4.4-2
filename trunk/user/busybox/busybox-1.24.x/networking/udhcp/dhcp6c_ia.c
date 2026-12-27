@@ -520,7 +520,7 @@ void release_all_ia(struct dhcp6_if *ifp)
 				dhcp6optstr(ia->conf->type), ia->conf->iaid);
 
 			if (dhcp6c_ia_release_needs_prepare(
-			    ia->release_started, ia->release_pending)) {
+			    ia->release_started, ia->release_pending, ia->timer != NULL)) {
 				if (prepare_iaevent(ia, DHCP6S_RELEASE) == 0) {
 					ia->release_started = 1;
 				} else {
@@ -552,6 +552,24 @@ void release_all_ia(struct dhcp6_if *ifp)
 				remove_ia(ia);
 		}
 	}
+}
+
+int dhcp6c_ia_has_timerless_release_pending(struct dhcp6_if *ifp)
+{
+	struct ia_conf *iac;
+	struct ia *ia;
+
+	if (ifp == NULL)
+		return 0;
+	TAILQ_FOREACH(iac, &ifp->iaconf_list, link) {
+		TAILQ_FOREACH(ia, &iac->iadata, link) {
+			if (dhcp6c_ia_release_timerless_retry_required(
+			    ia->release_pending, ia->timer != NULL))
+				return 1;
+		}
+	}
+
+	return 0;
 }
 
 static int remove_ia(struct ia *ia)

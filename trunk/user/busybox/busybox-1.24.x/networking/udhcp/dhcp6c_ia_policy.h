@@ -29,9 +29,18 @@ dhcp6c_ia_request_retry_delay(int request_event_active, int timer_present)
 
 /* Retry Release setup without freeing the IA or duplicating an active event. */
 static inline int
-dhcp6c_ia_release_needs_prepare(int release_started, int release_pending)
+dhcp6c_ia_release_needs_prepare(int release_started, int release_pending,
+				int timer_present)
 {
-	return !release_started && !release_pending;
+	/* A timerless pending setup must be retried by the event-loop fallback. */
+	return !release_started && (!release_pending || !timer_present);
+}
+
+static inline int
+dhcp6c_ia_release_timerless_retry_required(int release_pending,
+					  int timer_present)
+{
+	return release_pending && !timer_present;
 }
 
 static inline unsigned long long

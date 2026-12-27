@@ -447,6 +447,7 @@ assert "check_exit(1);" in shutdown_check
 assert "int release_pending;" in ia and "int release_started;" in ia
 release_setup = function_body(ia, "void release_all_ia(struct dhcp6_if *ifp)")
 assert "dhcp6c_ia_release_needs_prepare(" in release_setup
+assert "ia->release_started, ia->release_pending, ia->timer != NULL" in release_setup
 assert "if (prepare_iaevent(ia, DHCP6S_RELEASE) == 0)" in release_setup
 assert "ia->release_pending = 1;" in release_setup
 assert "if (ia->timer == NULL)" in release_setup
@@ -455,6 +456,9 @@ assert "if (ia->release_started)" in release_setup
 release_fail = release_setup.index("ia->release_pending = 1;")
 release_cleanup = release_setup.index("if (ia->release_started)")
 assert release_fail < release_cleanup
+release_inventory = function_body(ia, "int dhcp6c_ia_has_timerless_release_pending(")
+assert "dhcp6c_ia_release_timerless_retry_required(" in release_inventory
+assert "ia->release_pending, ia->timer != NULL" in release_inventory
 free_resources = function_body(client, "static void free_resources(int force)")
 assert "if (!force && ev->state == DHCP6S_RELEASE)" in free_resources
 restart_check = function_body(client, "static void client6_check_restart(void)")
@@ -477,6 +481,11 @@ assert "ifp->shutting_down = 1;" in mainloop and "ifp->restart_pending = 0;" in 
 assert "if (!restart_cleanup_started)" in mainloop
 assert "ifp->restart_pending = 1;" in mainloop
 assert "free_resources(0);" in mainloop
+assert "dhcp6c_ia_has_timerless_release_pending(ifp)" in mainloop
+assert "release_all_ia(ifp);" in mainloop
+assert "release_retry_deadline_ms" in mainloop
+assert "release_retry_wait" in mainloop
+assert "DHCP6C_IA_RELEASE_RETRY_DELAY_MS" in mainloop
 assert "client6_startall(1);" not in mainloop
 check_exit = function_body(client, "static void check_exit(int force)")
 assert "ifp->shutting_down" in check_exit
