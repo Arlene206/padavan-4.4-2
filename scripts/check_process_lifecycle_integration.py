@@ -2294,12 +2294,20 @@ bridge_guest_isolation = bridge_init_compact.index(
 bridge_guest_rollback = bridge_init_compact.index(
     "guest_rollback_status=wireless_guest_init_bridge_fail_closed("
 )
+bridge_required_status_merge = (
+    "bridge_required_status=rc_first_service_start_status("
+    "bridge_setup_status,radio_quiesce_status);"
+)
+bridge_required_status_position = bridge_init_compact.index(
+    bridge_required_status_merge, bridge_guest_rollback
+)
 bridge_block_status_calculation = (
     "lan_bridge_start_block_status=rc_bridge_init_bridge_up_block_status_after_guest_rollback("
-    "bridge_setup_status,bridge_wait_status,guest_rollback_status);"
+    "bridge_required_status,bridge_wait_status,guest_rollback_status);"
 )
-assert bridge_guest_isolation < bridge_guest_rollback
-assert bridge_guest_rollback < bridge_init_compact.index(bridge_block_status_calculation)
+assert bridge_guest_isolation < bridge_guest_rollback < bridge_required_status_position
+assert bridge_required_status_position < bridge_init_compact.index(bridge_block_status_calculation)
+assert bridge_init_compact.count("radio_quiesce_status=rc_bridge_init_radio_quiesce_status(") == 2
 bridge_up_position = bridge_init_compact.index(
     "operation_status=ifconfig(IFNAME_BR,IFUP,NULL,NULL);"
 )

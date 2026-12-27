@@ -1,3 +1,11 @@
+## 2026-12-26 — Align Process bridge source contract with temporary-radio quiesce gate
+
+- Exact Process fail-closed run `52038728807` on production SHA `96db3124c412adefc89d8843d52d26c004cd492c` passed its first 128 steps and failed at step 129 in `scripts/check_process_lifecycle_integration.py:2302`.
+- The checker still expected `bridge_setup_status` as the direct input to `rc_bridge_init_bridge_up_block_status_after_guest_rollback()`. Production now merges the required bridge setup result with `radio_quiesce_status` through `rc_first_service_start_status()`, then supplies `bridge_required_status`. The independent LAN bridge workflow already passed this exact ordering on checker SHA `3896157`.
+- Update the Process checker to assert the intermediate merge, its order after guest rollback and both radio-band quiesce calls. No production change indicated. Exact Process rerun pending.
+
+---
+
 ## 2026-12-26 — Correct stale bridge gate source assertions after radio quiesce integration
 
 - Exact `lan-bridge-init-waits` run `52038728996` on `96db3124c412adefc89d8843d52d26c004cd492c` completed FAIL only in `scripts/check_bridge_init_waits.py:111`. All preceding compile/runtime steps passed: GNU89 ASan/UBSan bridge policy, shared service-wait, LAN restart policy, and LAN DHCP-stop integration.
