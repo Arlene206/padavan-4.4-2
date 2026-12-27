@@ -1,3 +1,12 @@
+## 2026-12-27 — Fix PID1 mdev workflow include path for process inventory dependency
+
+- Exact parent `88bca201dd7d605acb3214a6dacea69c70e55324` PID1 mdev security run #52159390056 compiled mdev config/regex/retry and device-node policy tests, then failed compiling `service_start_status.c`: `optional_daemon_policy.h` includes `process_inventory.h`, which resides in `trunk/user/shared/src`, but the test command only supplied `-I trunk/user/rc/src`.
+- Added `-I trunk/user/shared/src` to that focused compile step, asserted it in the workflow's self-check, and tracked `process_inventory.h` in both push and pull-request path filters so changes to the dependency rerun this suite.
+- Exact 88b Actions at the last poll: XY-C1 #52159389977 and Process inventory #52159390051 IN_PROGRESS; AI handoff docs #52159390022 PASS. WINS checker repair commit e04's XY-C1 #52159092873 failed during toolchain setup on repeated external HTTP 503 downloading `sys/queue.h`, before its source checker executed.
+- This is a CI include-path correction, not a production source change. No current-head MIPS/TRX or physical hardware L4 PASS is claimed.
+
+---
+
 ## 2026-12-27 — Align PID1 boot-init checker with checked SMP RPS/XPS discovery
 
 - Exact parent `7b242c281bf50513dd9e08f2fec09950191b0508` Process inventory run #52158862263 failed at `scripts/check_dev_init_boot.py:822`: its SMP affinity contract still expected three status-aggregation calls. The RPS/XPS tri-state probe fix correctly adds two probe-error aggregation points, making five total (IRQ write, two interface-probe failures, RPS write, XPS write).
