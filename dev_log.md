@@ -1,3 +1,10 @@
+## 2026-12-27 — Normalize infosvr failure-branch ternary in Process checker
+
+- Exact Process fail-closed run `52036192846` on `fc85ba9` reached the infosvr launch contract and failed because the checker searched for the entire errno-capture ternary as one literal line. Production `start_infosvr_enabled_unlocked()` intentionally wraps the conditional expression across two lines; the status/errno capture, diagnostic, and rollback order are correct.
+- Normalize whitespace only for the ternary assertion, retain raw-source ordering checks for the log and rollback call, and keep the no-raw-start-status-return assertion. This is checker-only; exact Process rerun pending. Local Python suite NOT RUN.
+
+---
+
 ## 2026-12-27 — Update wireless workflow contract for fail-closed guest activation
 
 - Exact Wireless run `52036441468` on `c58339f` passed earlier checks, including watchdog errno restoration, then failed at inline source assertion line 733. The assertion still required the removed early `return wireless_guest_isolation_control_result(0, ...)`; the guest-radio fix now routes unreadable radio/mode state into rollback and checks stale/UNKNOWN guest VIFs before treating disabled radio/non-AP mode as a no-op.

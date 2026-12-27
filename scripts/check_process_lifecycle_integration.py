@@ -4409,8 +4409,9 @@ assert '"adsc_enable"' not in infosvr_start
 infosvr_launch = infosvr_start.index('start_status = eval("/usr/sbin/infosvr", IFNAME_BR);')
 infosvr_failure = infosvr_start.index("if (start_status != 0)", infosvr_launch)
 infosvr_failure_branch = infosvr_start[infosvr_failure:].split("\n\t}", 1)[0]
-infosvr_errno_capture = infosvr_failure_branch.index(
-    "start_errno = start_status > 0 ? EIO : rc_service_start_failure_errno(start_status, errno);"
+infosvr_failure_branch_compact = "".join(infosvr_failure_branch.split())
+infosvr_errno_capture = infosvr_failure_branch_compact.index(
+    "start_errno=start_status>0?EIO:rc_service_start_failure_errno(start_status,errno);"
 )
 infosvr_failure_log = infosvr_failure_branch.index("logmessage(")
 infosvr_failure_rollback = infosvr_failure_branch.index(

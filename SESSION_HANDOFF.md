@@ -53,11 +53,10 @@ This repository is developed continuously across GPT conversations. Recover once
 
 1. USB printer first-errno production fix: `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`; per-daemon errno isolation preserves u2ec/lpd/p910nd stop errno independently. Exact XY-C1 run `52033300845` passed firmware build, TRX verification and artifact upload for `ff3e2ac` (L3 verified for that exact source SHA).
 2. Storage hotplug checker correction `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4`; exact run `52034017273` PASS.
-3. Process checker corrections `d374870`, `dbc7bdb`, `147e737`, and `fc85ba9`. Process inventory exact run `52036192726` on `fc85ba9` PASS. Process fail-closed umbrella `52036192846` completed FAIL in the shared-library integration checker: its infosvr errno-capture assertion assumed a single-line ternary, while source wraps the conditional expression across lines. This source/test contract is the next separate checker correction.
-4. Guest-radio activation production fix `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: both bands route unreadable radio/mode policy to fail-closed guest rollback; radio-OFF/non-AP mode remains a no-op only when guest VIF is confirmed DOWN; UP/UNKNOWN VIFs are cleaned up. The 2.4GHz mode-read error records `mode_status`. Host regression vector corrected in `fc85ba9`. Wireless workflow contract was then corrected in `c58339f` for watchdog negative-errno semantics; run `52036441468` reached the guest-policy block and failed on an obsolete expected early return. Current workflow update replaces that check with the new rollback/state-probe order.
-5. Development-log rotation `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete dated records to `docs/dev-log/2026/12/part-086.md`. AI handoff runs `52034471279`, `52034711388`, `52034983296` PASS.
-6. DBDC workflow `52033300944` retry attempt 2 completed SUCCESS; initial JCG-836PRO upstream HTTP 503 did not require a source change.
-7. Physical-router L4 NOT VERIFIED. Current-source firmware build and complete local C/Python suite NOT RUN; remote Actions are validation evidence.
+3. Process checker corrections `d374870`, `dbc7bdb`, `147e737`, and `fc85ba9`. Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed umbrella `52036192846` failed only because checker expected the infosvr errno ternary on one line; this commit now normalizes that branch before matching while retaining log→rollback order and the no-direct-return contract. Exact-head Process rerun pending.
+4. Guest-radio activation production fix `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: both bands route unreadable radio/mode policy to fail-closed guest rollback; radio-OFF/non-AP mode remains a no-op only when guest VIF is confirmed DOWN; UP/UNKNOWN VIFs are cleaned up. The 2.4GHz mode-read error records `mode_status`. Wireless workflow contract updates are in `c58339f` and `1b961be`; run `52036441468` on `c58339f` failed at an obsolete early-return expectation. Exact rerun after the replacement source-order assertions is pending.
+5. DBDC workflow `52033300944` retry attempt 2 completed SUCCESS. Development-log rotation `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete dated records to `docs/dev-log/2026/12/part-086.md`.
+6. Physical-router L4 NOT VERIFIED. Current-source firmware build and complete local C/Python suite NOT RUN; remote Actions are validation evidence.
 
 
 ## Verification boundary
@@ -66,9 +65,9 @@ This repository is developed continuously across GPT conversations. Recover once
 - Storage hotplug exact `52034017273` on `93f9bdf` PASS.
 - USB printer production SHA `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`: exact XY-C1 `52033300845` passed firmware build, TRX verification and artifact upload.
 - DBDC retry attempt 2, run `52033300944`, completed SUCCESS.
-- Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed regression `52036192846` failed at line 4412 because the checker searched an unnormalized multiline infosvr ternary; exact source is `start_errno = start_status > 0 ? EIO : rc_service_start_failure_errno(start_status, errno);`. Production source is correct; checker-only fix pending.
-- Wireless run `52036441468` on `c58339f` failed at inline contract line 733 because it still expected the old immediate successful return in guest-radio mode-error handling. Current workflow change now validates fail-closed policy and blocked-state interface-probe ordering.
-- AI handoff `52034471279`, `52034711388`, `52034983296` PASS. Physical-router L4 NOT VERIFIED; current-source firmware L3 NOT VERIFIED.
+- Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed `52036192846` failed at checker line 4412 on the multiline infosvr ternary matcher; production source branch captures errno before logging and rollback. The current checker correction normalizes the ternary whitespace; exact rerun pending.
+- Wireless `52036441468` on `c58339f` failed at inline contract line 733 due an obsolete early-success-return expectation. Commit `1b961be` replaces old return/mode-gate assertions with the new blocked-policy rollback and guest interface probe order; exact rerun pending.
+- Physical-router L4 NOT VERIFIED; current-source firmware L3 NOT VERIFIED. Full local C/Python suite NOT RUN.
 
 
 ## Mandatory handoff checkpoint
@@ -79,10 +78,10 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and verify Wireless Radio State after the fail-closed guest activation contract update. Confirm both 5GHz and 2.4GHz source checks pass through radio/mode errno capture, the policy rollback gate, and stale/UNKNOWN guest-VIF probing.
-- In a separate checker-only slice, normalize the Process infosvr failure branch before matching the multiline ternary; then rerun the exact Process umbrella.
-- DBDC retry attempt 2 is already PASS. After these gates close, continue one independent caller-backed P1 item from `REFACTOR_ROADMAP.md`.
-- XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 remains NOT VERIFIED.
+Fetch live `main` and inspect exact-head Actions for the Process checker ternary normalization and Wireless guest-radio contract update.
+- Process should advance past infosvr errno capture, then compare any later checker failures with exact source statements before changing expectations.
+- Wireless should pass the blocked-policy ordering assertions for both bands and proceed through the remaining cleanup/rollback contracts.
+- DBDC retry attempt 2 is already PASS. After these gates close, continue one independent caller-backed P1 item from `REFACTOR_ROADMAP.md`. XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 is NOT VERIFIED.
 
 
 ## Standing rules
