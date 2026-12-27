@@ -1,3 +1,14 @@
+## 2026-12-27 — Wireless rollback fail-closed continuation
+
+- Main baseline: `cd454d315d0e97eb09762f849a2456982d998160`.
+- Frozen backup ref observed: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Continued APCLI/WDS/AP startup cleanup-status propagation into `init_bridge`; public legacy entry points remain source-compatible.
+- Regression scope: independent cleanup status after primary startup failure; positive rollback errors normalize to negative errno; bridge startup rejects incomplete rollback.
+- Guest-LAN, process-lifecycle, and wireless-radio source checkers were updated to track the new wrappers/contracts. Source checks should compare meaningful tokens rather than whitespace-sensitive one-line call strings.
+- CI for the exact baseline SHA is recorded in `SESSION_HANDOFF.md`; no PENDING run is represented as PASS.
+- Target hardware validation was not performed in this environment.
+
+---
 ## 2026-12-27 — Inspect iNIC health-monitor startup in the internal AP implementation
 
 - iNIC signal workflow #52104042489 on parent `1d1e0308dec2` failed at `scripts/check_inicd_signals.py:218`: it looked for `start_inicd()` inside the public `start_wifi_ap_rt()` wrapper, which now forwards to the internal AP implementation.

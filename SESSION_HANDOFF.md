@@ -1,3 +1,57 @@
+# 2026-12-27 接力更新
+
+本轮接力基线：`cd454d315d0e97eb09762f849a2456982d998160`（以下记录均以该 main HEAD 为准）。
+备份分支 `backup/pre-plugin-overhaul-2026-11-14` 当前 SHA：`72f4f157a084f8184b9597ca5bf334b8080e5807`；冻结备份，不移动、不覆盖。
+
+## 最近提交
+- `cd454d315d0e97eb09762f849a2456982d998160` — test(wireless): make AP cleanup checks whitespace robust
+- `91a6e03ec8b4f01576c9cf3fb8380c45e19bbc7c` — test(inicd): inspect internal AP startup lifecycle
+- `edb9f4af5a49e58b5982ef3543ae9eb74c6d7fc8` — test(wireless): match normalized AP cleanup records
+- `49a0a33b344db3d302c406c513b146763c2438dc` — test(wireless): match multiline AP cleanup records
+- `1d1e0308dec2c11919ffab9b69b29fc0a30c18e2` — fix(wireless): block bridge on incomplete AP teardown
+- `212f3a1a0ab2c08ec36759e20d5aa05df634ea2b` — test(wireless): match multiline WDS cleanup wrapper signatures
+- `5b2151d3870fc3b0cbff44e3a1ca0444331965cd` — test(wireless): verify WDS cleanup wrappers across build variants
+- `813c34c3dac0fe58fc97f65838314274e525a9ab` — test(wireless): cover WDS cleanup fail-closed contract
+- `d1505dbdcc337e1a03d04bd6e461b0c90ddb33a6` — fix(wireless): block bridge on incomplete WDS teardown
+- `f7172fe9add64d08777c8fede92eb7e31f91e29f` — test(wireless): verify independent inactive VIF cleanup status
+
+## 基线 SHA 的 GitHub Actions
+- Process inventory and lifecycle fail-closed regression: in_progress (run 52104917181)
+- HTTPD Authentication and Security Regression: in_progress (run 52104917024)
+- AI handoff documentation contract: completed / success (run 52104917053)
+- GitHub Actions Workflow File Size Guard: completed / success (run 52104916993)
+- Wireless radio state regression: completed / success (run 52104916959)
+
+## 当前开发状态
+- 持续处理无线启动/回滚 fail-closed：APCLI、WDS 和 AP 启动入口提供独立 cleanup status，`init_bridge` 将回滚失败并入 bridge setup status，避免启动失败但残留接口仍被桥接。
+- 已保留旧无线启动公开 API，并新增显式 cleanup-status 包装入口；回归测试覆盖 rollback errno 归一化及启动失败后 teardown 状态独立性。
+- Guest-LAN 与 process-lifecycle 检查器已补 AP cleanup assertions；无线状态检查器也应持续校验 AP/WDS cleanup 变量、包装调用、错误标签和 bridge fail-closed gate。
+- 最近检查发现过 checker 对 C 多行调用/空白归一化过于敏感；检查器应验证独立 token/结构，不要依赖完整源代码调用恰好在一行。
+
+## 验证边界
+- 已通过 GitHub Git Data API 构建完整 tree、创建原子 commit，并用 `expected_sha` 非强制更新 main；没有 force push。
+- 此环境未执行目标路由器上的无线、桥接或硬件回归；不能声称硬件验证通过。
+- Actions 结果仅按上方列出的精确 SHA/run 记录；PENDING 不当作 PASS。
+
+## 下一项任务
+1. 检查本接力基线及后续提交的所有相关 Actions；先处理第一项真实 FAIL，保留通过项不重复审计。
+2. 如 AP cleanup 检查器仍失败，先修正检查器的多行/空白匹配，再重跑对应 SHA；然后继续审查 `init_bridge` 中每个 radio 的 startup、rollback、bridge activation 三段状态是否都闭环。
+3. 完成当前安全切片后更新本文件与 `dev_log.md`，记录精确提交 SHA、host regression 和 Actions 状态。
+
+## 本轮基线最近提交列表
+- `cd454d315d0e97eb09762f849a2456982d998160` — test(wireless): make AP cleanup checks whitespace robust
+- `91a6e03ec8b4f01576c9cf3fb8380c45e19bbc7c` — test(inicd): inspect internal AP startup lifecycle
+- `edb9f4af5a49e58b5982ef3543ae9eb74c6d7fc8` — test(wireless): match normalized AP cleanup records
+- `49a0a33b344db3d302c406c513b146763c2438dc` — test(wireless): match multiline AP cleanup records
+- `1d1e0308dec2c11919ffab9b69b29fc0a30c18e2` — fix(wireless): block bridge on incomplete AP teardown
+- `212f3a1a0ab2c08ec36759e20d5aa05df634ea2b` — test(wireless): match multiline WDS cleanup wrapper signatures
+- `5b2151d3870fc3b0cbff44e3a1ca0444331965cd` — test(wireless): verify WDS cleanup wrappers across build variants
+- `813c34c3dac0fe58fc97f65838314274e525a9ab` — test(wireless): cover WDS cleanup fail-closed contract
+- `d1505dbdcc337e1a03d04bd6e461b0c90ddb33a6` — fix(wireless): block bridge on incomplete WDS teardown
+- `f7172fe9add64d08777c8fede92eb7e31f91e29f` — test(wireless): verify independent inactive VIF cleanup status
+
+---
+
 # 2026-12-27 最新接力检查点
 
 ## 当前 main / CI
