@@ -1,3 +1,11 @@
+## 2026-12-27 — 修正 SkipDB 命令断言压缩 C 字符串字面量的问题
+
+- 父 SHA `f2b36fc88fcb2dc2c041eafc77b70ebf304d3a7e` 的 Process run #52096570382（job `161087565465`）156 steps 中仅 step 132 失败，traceback 为内嵌 Python 第 308 行。
+- 该行先对 `skipdb_body` 调用 `"".join(split())`，再要求匹配含空格的 shell 字符串 `"/usr/sbin/skipd -d /etc/storage/db"`；压缩必然删除字符串内部空格。实际 `services.c::start_skipdbv2()` 的 raw wait status、errno capture 和 system-command normalizer 顺序正确。
+- 将 command assertion 改为对原始 `skipdb_body` 匹配；保留 compact 状态归一化与 rollback 检查。无产品 C 源码变更。父 SHA AI handoff #52096570431 PASS；新 SHA exact-head Actions 待核验。
+
+---
+
 ## 2026-12-27 — 移除 HDD tune checker 的双重转义正则
 
 - 父 SHA `04a4d8bbd6b2375292d18bb45284682c439c4709` 中 HDD tune checker 的 raw regex 使用了双重反斜杠，不能匹配源代码空白。该问题在新提交 Actions 运行前静态复核发现。

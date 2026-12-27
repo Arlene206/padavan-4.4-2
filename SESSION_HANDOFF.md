@@ -1,25 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## 当前提交与 CI
-- 当前父提交：`04a4d8bbd6b2375292d18bb45284682c439c4709`（`test(rc): align HDD tune wait status check`）。
-- Process lifecycle 对前一 SHA `84ef1978255cfb715769e1d23156c3054a7459d1` 的 run #52096048743 最后一步失败（前 155 steps 全部通过）：`notify_rc()` 的 HDD tuning 命令实际使用 `hddtune_wait_status = system(...)`，再由 `rc_service_system_command_status()` 归一化；上个提交修 checker 时误写了双重转义 raw regex。
-- 本次完全移除该处 regex：normalizer 调用通过去掉空白后的精确表达式比较；diagnostic 参数通过连续 `index()` 检查 normalized status → raw wait status → errno 的顺序。无需依赖正则反斜杠转义。
-- `84ef197...` 的 AI handoff PASS；Process 失败只是 checker 的 HDD tune ABI 断言。父提交 `04a4d8bbd6b2375292d18bb45284682c439c4709` 对应 Actions 在本次提交开始时尚未全部结束，不能算本提交结果。
-
-## WAN6 路由状态审查
-- 已检查 `net_wan6.c` DHCPv6/native route、6rd prefix、SIT endpoint route cleanup 主路径及相关 helper/test。
-- 当前没有证实的产品路由残留/错误删除问题：native route rollback 逆序清理、保留失败 entry 供重试、保存 first status/errno；SIT endpoint route 记录仅在成功 delete/已不存在后清除，失败则保留；DHCP manifest 按 owner 持久化，shared route 只解除当前 owner reference，delete 失败保留记录，manifest publish 前失败会回滚已删除路由。
-- 后续可继续检验 `dhcp_route_ownership_cleanup_snapshot_ex()` 的 primary status/errno 在 delete、manifest save/publish、restore、unlock 阶段是否保持，以及 WAN/IPTV caller 是否依赖 errno；尚未得出缺陷结论，不要猜测修改。
+- 当前开发父提交：`f2b36fc88fcb2dc2c041eafc77b70ebf304d3a7e`。
+- Process lifecycle run #52096570382（job `161087565465`，head SHA 精确匹配）已完成 156 steps；只有最后的 `Verify LAN startup error propagation through PID 1 and LAN restart` 失败（step 132），traceback 为内嵌 Python 第 308 行。
+- 失败断言对 `skipdb_body` 去除所有空白后，仍要求匹配带有内部空格的 shell 字符串 `"/usr/sbin/skipd -d /etc/storage/db"`。压缩必然删除字符串字面量中的空格；产品源码实际正确保存 `launch_wait_status = doSystem(...)`、捕获 errno 并通过 `rc_service_system_command_status()` 归一化。
+- 本次只将 command assertion 改为对原始 `skipdb_body` 精确匹配，保留后续 status normalizer / rollback compact 检查。没有产品 C 源码修改。
+- 同 SHA AI handoff run #52096570431 PASS。旧 SHA 的 Process FAIL 不得归因于本次提交。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍只读。
 
 ## 下一项第一任务
-1. 核验本提交 exact-head Process lifecycle 和 AI handoff Actions。若 checker 再失败，读取首个 traceback 并基于实际 C source 修复。
-2. 继续 WAN6 ownership cleanup first-error/errno 语义；仅当确认 errno 不一致会影响 caller 决策时，再用 policy/unit regression 修复。
-3. 不重复已关闭的 WDS/APCLI/DBDC、PID1 wait/reap、PID-file ENOENT/procfs UNKNOWN、setsid identity、shutdown storage gate。
-4. 每次写入前重新读取 live `main`，创建完整 tree + 一个 commit，使用 expected SHA、`force=false`；冻结备份只读。
+1. 核验本次提交 exact-head Process lifecycle 和 AI handoff Actions；若失败，读取第一条因果 traceback，区分真实缺陷与 source-checker 文本处理错误。
+2. 继续 DHCP route ownership cleanup 的 caller/status 语义检查：核实 `route_add()`/`route_del()` 返回约定与 manifest cleanup rollback 是否一致；目前没有已证实产品缺陷，勿仅因 errno 被后续回调改写就修改 status-only API。
+3. 继续检查 WAN/IPTV 上层 caller 是否错误依赖 errno 而忽略返回 status；只有发现可观察错误后再添加 policy regression 和源码修复。
+4. 每次写入前重新获取 live `main`，创建完整 Git tree + 单一 commit，以 expected SHA、`force=false` 快进更新。冻结备份分支只读。
 
 ## 验证边界
-- 无完整本地 checkout；未执行本地 Python/C/GNU89、ASan/UBSan 或 MIPS build。
-- 新提交 exact-head Actions 待核验；没有新的 XY-C1 Build/TRX/artifact 或实机结果；Firmware L3 / 硬件 L4 未验证。
+- 当前环境没有完整本地 checkout；没有本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建结果。
+- 父 SHA Process 前 155 steps 已通过；最后一步失败的确切原因是 compact C 文本误删命令字符串中的空格。新提交 exact-head Actions 待验证。
+- 没有本轮 XY-C1 Build/TRX/artifact 或实机结果；Firmware L3 与硬件 L4 未验证。
+
 
 ---
 
