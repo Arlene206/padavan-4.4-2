@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline before this guest-radio activation fix: main SHA `147e737fdd08f0a7f65d57ff90393381abd230c4`. Process run `52035263682` for that exact SHA was IN_PROGRESS at last poll after the APP_TTYD status+errno checker correction. The current production slice closes a separate guest AP fail-open path in both radios: unreadable activation policy previously returned without rollback; radio-OFF/non-AP mode previously no-op'd without checking stale/UNKNOWN guest VIF state. DBDC `52033300944` retry attempt 2 was still in progress at last poll; USB source SHA `ff3e2ac` has exact XY-C1 L3 PASS.
+- Active source/test baseline at this checkpoint: main SHA `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`. Guest activation fix is committed; exact Wireless Radio State `52035999670` failed at the new test assertion (it supplied UNKNOWN link state while radio/mode were AP-allowed), now corrected. Exact Process `52035263682` on `147e737` reached the protected-daemon source ordering assertion; checker tuple order did not match the source order (DNS, AdGuardHome, AliyunDrive, Shadowsocks, ttyd, vlmcsd, iperf3), now corrected. DBDC `52033300944` attempt 2 still in progress; USB production `ff3e2ac` has exact XY-C1 L3 PASS.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -53,21 +53,21 @@ This repository is developed continuously across GPT conversations. Recover once
 
 1. USB printer first-errno production fix: `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`; per-daemon errno isolation preserves u2ec/lpd/p910nd stop errno independently. Exact XY-C1 run `52033300845` passed firmware build, TRX verification and artifact upload for `ff3e2ac` (L3 verified for that exact source SHA).
 2. Storage hotplug checker correction `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4`; exact run `52034017273` PASS.
-3. Process checker corrections `d374870`, `dbc7bdb`, and ttyd diagnostic follow-up `147e737fdd08f0a7f65d57ff90393381abd230c4`. Exact Process run `52034711451` on `dbc7bdb` failed at APP_TTYD diagnostic matching; `147e737` fixes status+errno matcher/arguments. Exact Process run `52035263682` on `147e737` was IN_PROGRESS at last poll.
-4. Current production fix: both `control_guest_wl()` and `control_guest_rt()` route unreadable radio/mode policy to fail-closed guest rollback. Radio-OFF/non-AP mode is a no-op only when the guest VIF is confirmed DOWN; UP/UNKNOWN VIFs are cleaned up. The 2.4GHz mode-read error now correctly records `mode_status`. Added policy helper, host regression and source-checker assertions. Exact Wireless Radio State/Process Actions pending.
+3. Process checker corrections `d374870`, `dbc7bdb`, and ttyd diagnostic follow-up `147e737fdd08f0a7f65d57ff90393381abd230c4`. Exact Process `52035263682` on `147e737` reached the protected-optional source-order assertion and failed because checker tuple order differed from real C source order; this commit reorders the expectation.
+4. Guest-radio activation production fix `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: both bands route unreadable radio/mode policy to fail-closed guest rollback; blocked policy is a no-op only when guest VIF is confirmed DOWN; UP/UNKNOWN VIFs are cleaned up. The 2.4GHz mode-read error now records `mode_status`, not stale `radio_status`. Exact Wireless run `52035999670` failed only because its new test incorrectly classified UNKNOWN link state as blocked while AP policy was allowed; corrected now.
 5. Dev-log rotation `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete dated records to `docs/dev-log/2026/12/part-086.md`. AI handoff runs `52034471279`, `52034711388`, `52034983296` PASS.
-6. DBDC workflow `52033300944` first failed only JCG-836PRO on upstream HTTP 503 downloading `sys/queue.h`; retry attempt 2 had JCG-Q10Pro PASS and JCG-836PRO IN_PROGRESS at last poll. Check to completion.
-7. Physical-router L4 NOT VERIFIED. Local full C/Python suite and firmware compile NOT RUN; remote Actions are validation evidence.
+6. DBDC workflow `52033300944` initially failed only JCG-836PRO because upstream HTTP 503 downloading `sys/queue.h`; retry attempt 2 had JCG-Q10Pro PASS and JCG-836PRO IN_PROGRESS at last poll.
+7. Physical-router L4 NOT VERIFIED. Current-source firmware build and full local C/Python suite NOT RUN; remote Actions are validation evidence.
 
 
 ## Verification boundary
 
 - Prior exact PASS: Firewall `52030565631` (`dd3f14a`); PID1 `52031319289` (`b71f056`); SSH `52031583511` (`607bc9c`); networkmap `52031695061` (`1cf014c`); detect_internet `52032122213` (`0c7e043`); LLTD `52032343756` and ESRCH `52032343784` (`82d4b09`).
-- Storage hotplug exact run `52034017273` on `93f9bdf` PASS.
-- USB printer source SHA `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`: exact XY-C1 `52033300845` passed firmware build, TRX verification and artifact upload (L3 verified for this SHA).
-- Process exact `52034711451` on `dbc7bdb` failed at APP_TTYD diagnostic matcher. Checker correction `147e737` fixes status+errno matching; exact Process `52035263682` on `147e737` was in progress at last poll.
-- Current guest-radio activation fail-closed fix includes host regression and source-contract assertions; Wireless Radio State/Process exact-head Actions pending.
-- AI handoff `52034471279`, `52034711388`, `52034983296` PASS. DBDC `52033300944` attempt 2 remained in progress at last poll. Physical router L4 NOT VERIFIED; local C/Python suite NOT RUN.
+- Storage hotplug exact `52034017273` on `93f9bdf` PASS.
+- USB printer production SHA `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`: exact XY-C1 `52033300845` passed firmware build, TRX verification and artifact upload.
+- Guest-radio activation SHA `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: Wireless run `52035999670` failed at a new host-test assertion because the test passed UNKNOWN guest state under AP-allowed radio/mode; expected vector corrected in current commit.
+- Process `52035263682` on `147e737` failed at the protected optional-boot feature tuple order; checker expectation now follows actual service source order.
+- AI handoff `52034471279`, `52034711388`, `52034983296` PASS. DBDC `52033300944` attempt 2 still in progress. Physical-router L4 NOT VERIFIED; current-source firmware L3 NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
@@ -78,10 +78,10 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the exact Wireless Radio State workflow triggered by this guest-radio activation fix. Confirm the guest-isolation host regression and source checker pass, including unreadable radio/mode NVRAM, radio-OFF, non-AP mode, and stale/UNKNOWN guest-VIF cases.
-- Continue polling Process run `52035263682` on `147e737` and DBDC retry `52033300944` attempt 2; do not rerun the external-503 job if its retry succeeds.
-- Once those gates close, continue a distinct caller-backed P1 item from `REFACTOR_ROADMAP.md`; avoid repeated PASS audits.
-- XY-C1 L3 remains tied to USB production SHA `ff3e2ac`; physical-router L4 remains NOT VERIFIED.
+Fetch live `main` and inspect the exact Actions triggered by this checker/test follow-up. Confirm the Process optional-daemon ordering assertion passes and Wireless Radio State proceeds past the guest-policy host regression.
+- Continue guest-radio verification through subsequent fail-closed source-contract checks; compare any new assertion failure with actual C control flow and change only stale test expectations.
+- Poll DBDC retry `52033300944` attempt 2; do not change source for the upstream HTTP 503 if its retry succeeds.
+- Continue distinct caller-backed P1 work after these gates close. XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 NOT VERIFIED.
 
 
 ## Standing rules

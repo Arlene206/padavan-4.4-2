@@ -183,7 +183,7 @@ static void
 test_guest_activation_policy_blocked_state_rolls_back(void)
 {
 	assert(wireless_guest_activation_policy_rollback_required(EIO, 0, 2, 0, 0));
-	assert(wireless_guest_activation_policy_rollback_required(0, 1, 2, EACCES, 0));
+	assert(wireless_guest_activation_policy_rollback_required(0, 0, 2, EACCES, 0));
 	assert(!wireless_guest_activation_policy_rollback_required(0, 0, 2, 0, 0));
 	assert(!wireless_guest_activation_policy_rollback_required(0, 1, 1, 0, 0));
 	assert(!wireless_guest_activation_policy_rollback_required(0, 1, 3, 0, 0));
@@ -192,6 +192,8 @@ test_guest_activation_policy_blocked_state_rolls_back(void)
 	assert(wireless_guest_activation_policy_rollback_required(0, 1, 3, 0, 1));
 	assert(wireless_guest_activation_policy_rollback_required(0, 0, 2, -EIO, 0));
 	assert(!wireless_guest_activation_policy_rollback_required(0, 1, 2, 0, 1));
+	/* An allowed AP policy leaves link-state handling to the normal probe. */
+	assert(!wireless_guest_activation_policy_rollback_required(0, 1, 2, EACCES, 0));
 }
 
 static void

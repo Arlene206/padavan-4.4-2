@@ -1,3 +1,10 @@
+## 2026-12-27 — Correct guest-policy test expectation and protected-boot source order
+
+- Exact Wireless Radio State run `52035999670` on `f7e0573` compiled and ran the preceding wireless suites, then the new guest policy test failed because it incorrectly expected an UNKNOWN guest link to trigger the blocked-policy helper while radio/mode still allowed AP operation. The helper is deliberately scoped to blocked/unreadable activation policy; the normal allowed-policy path performs its existing guest-state check. Correct the test to exercise UNKNOWN state with radio disabled and assert allowed-policy cases are not classified as blocked.
+- Exact Process run `52035263682` on `147e737` failed the protected optional-daemon checker ordering assertion. Production startup order is DNS Forwarder → AdGuardHome → AliyunDrive → Shadowsocks → ttyd → vlmcsd → iperf3; the checker tuple had vlmcsd/iperf3 too early. Reorder the expected matrix to source order. Both fixes are test/checker-only; exact-head reruns pending.
+
+---
+
 ## 2026-12-27 — Fail closed when guest-radio activation policy is disabled or unreadable
 
 - Review of `control_guest_wl()` and `control_guest_rt()` found both enable paths returned early when radio/mode NVRAM reads failed, or when the radio was OFF / mode_x was 1 or 3. Those returns bypassed guest VIF state inspection and down/detach/verify rollback, allowing stale-UP or UNKNOWN guest APs to remain bridged while activation policy was unverified or disallowed. The 2.4GHz mode-read error also recorded `radio_status` instead of `mode_status`.
