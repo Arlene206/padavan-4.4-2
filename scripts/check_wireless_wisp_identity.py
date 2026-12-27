@@ -167,10 +167,11 @@ assert "apply_key=is_5g?\"wl_wdsapply_x\":\"rt_wdsapply_x\";" in wds_snapshot_co
 assert "count_key=is_5g?\"wl_wdsnum_x\":\"rt_wdsnum_x\";" in wds_snapshot_compact
 assert "wireless_nvram_get_int_status(" not in wds_snapshot_compact
 assert "test_wds_start_snapshot_resolve_uses_one_coherent_active_configuration" in tests
-for signature, band in (
-    ("start_wifi_wds_wl(int radio_on)", 1),
-    ("start_wifi_wds_rt(int radio_on)", 0),
+for public_name, internal_name, band, array_name in (
+    ("start_wifi_wds_wl", "start_wifi_wds_wl_internal", 1, "wireless_wl_wds_ifnames"),
+    ("start_wifi_wds_rt", "start_wifi_wds_rt_internal", 0, "wireless_rt_wds_ifnames"),
 ):
+    signature = internal_name + "(int radio_on, int *cleanup_failure_status_out)"
     wds_start = function_body(source, signature)
     wds_start_compact = "".join(wds_start.split())
     snapshot_call = (
@@ -181,5 +182,20 @@ for signature, band in (
     assert "wireless_radio_status_merge(-snapshot_status,wireless_radio_startup_result(all_started))" in wds_start_compact
     assert "wireless_nvram_get_int_status(" not in wds_start_compact
     assert wds_start_compact.index(snapshot_call) < wds_start_compact.index("wif_control_success(")
+    assert "cleanup_status=wireless_startup_disable_interfaces(" in wds_start_compact
+    assert f"&all_started,{array_name}," in wds_start_compact
+    assert "*cleanup_failure_status_out=cleanup_status;" in wds_start_compact
+
+    public_body = "".join(function_body(
+        source, public_name + "(int radio_on)"
+    ).split())
+    assert f"return{internal_name}(radio_on,NULL);" in public_body
+    status_body = "".join(function_body(
+        source,
+        public_name + "_with_cleanup_status(int radio_on, int *cleanup_failure_status_out)",
+    ).split())
+    assert "if(!cleanup_failure_status_out)return-EINVAL;" in status_body
+    assert "*cleanup_failure_status_out=0;" in status_body
+    assert f"return{internal_name}(radio_on,cleanup_failure_status_out);" in status_body
 
 print("AP-client WISP identity, radio-disable WAN teardown, and coherent WDS startup snapshot contract: PASS")

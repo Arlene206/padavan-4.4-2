@@ -2636,8 +2636,8 @@ static int
 start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)
 {
 	int all_started = 1;
-	int cleanup_status;
 #if BOARD_HAS_5G_RADIO
+	int cleanup_status;
 	int interface_started;
 	int i_mode_x = 0, snapshot_status, wds_count = 4;
 
@@ -2705,6 +2705,8 @@ cleanup_wds:
 	if (snapshot_status != 0)
 		return wireless_radio_status_merge(-snapshot_status,
 					   wireless_radio_startup_result(all_started));
+#else
+	(void)cleanup_failure_status_out;
 #endif
 
 	return wireless_radio_startup_result(all_started);
