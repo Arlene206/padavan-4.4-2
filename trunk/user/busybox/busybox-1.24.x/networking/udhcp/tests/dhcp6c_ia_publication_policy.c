@@ -171,6 +171,22 @@ test_multiple_pd_cleanup_failures_preserve_first_error(void)
 }
 
 static void
+test_missing_pd_interfaces_complete_cleanup(void)
+{
+	struct fake_remove_target targets[] = {
+		{ 1, ENODEV, 0 },
+		{ 1, EIO, 0 },
+		{ 1, ENXIO, 0 }
+	};
+
+	/* Removed downstream links are complete; real I/O failures still retry. */
+	assert(remove_targets(targets, sizeof(targets) / sizeof(targets[0])) == EIO);
+	assert(!targets[0].pending && targets[0].attempts == 1);
+	assert(targets[1].pending && targets[1].attempts == 1);
+	assert(!targets[2].pending && targets[2].attempts == 1);
+}
+
+static void
 test_address_change_absent_and_duplicate_errors(void)
 {
 	assert(DHCP6C_IA_CLEANUP_RETRY_DELAY_MS == 5000ULL);
@@ -487,6 +503,7 @@ main(void)
 	test_preferred_lifetime_greater_than_valid_is_discarded();
 	test_failed_address_removal_is_retained_and_retried();
 	test_multiple_pd_cleanup_failures_preserve_first_error();
+	test_missing_pd_interfaces_complete_cleanup();
 	test_shutdown_waits_for_ia_cleanup_and_release_events();
 	test_release_completion_waits_for_pending_kernel_cleanup();
 	test_config_reload_waits_for_pending_ia_and_release_cleanup();

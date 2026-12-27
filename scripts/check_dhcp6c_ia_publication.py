@@ -339,8 +339,12 @@ assert "serverID, xid" in reply
 remove_prefix = function_body(ia, "static int remove_iaprefix(struct iaprefix *sp, int type)")
 assert "TAILQ_NEXT(ip, plink)" in remove_prefix
 assert "ret = dhcp6c_ia_first_error(" in remove_prefix
-assert "ret, errno > 0 ? errno : EIO" in remove_prefix
+assert "int op_errno;" in remove_prefix
+assert "op_errno = errno > 0 ? errno : EIO;" in remove_prefix
+assert "dhcp6c_ia_ifaddr_change_complete(0, op_errno, 1)" in remove_prefix
+assert "ret = dhcp6c_ia_first_error(ret, op_errno);" in remove_prefix
 assert "test_multiple_pd_cleanup_failures_preserve_first_error" in test
+assert "test_missing_pd_interfaces_complete_cleanup" in test
 assert "goto retry;" in remove_prefix
 assert "dhcp6_timer_add(iapref_timo, sp)" in remove_prefix
 assert "dhcp6_timer_set(DHCP6C_IA_CLEANUP_RETRY_DELAY_MS, sp->timer)" in remove_prefix
