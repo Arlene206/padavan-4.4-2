@@ -49,7 +49,7 @@ require(loop.index("signal_snapshot_result == -2") <
         "restore failure must be distinguished before retryable errors")
 require(loop.index("DHCP6C_SIGNAL_SHUTDOWN") < loop.index("DHCP6C_SIGNAL_RESTART"),
         "shutdown must have precedence over simultaneous restart")
-exit_start = SOURCE.index("static void check_exit(int force)\\n{")
+exit_start = SOURCE.rindex("static void check_exit(int force)")
 exit_end = SOURCE.index("/* We have no existing event.  Do exit. */", exit_start)
 exit_body = SOURCE[exit_start:exit_end]
 require("ifp->shutting_down" in exit_body and
