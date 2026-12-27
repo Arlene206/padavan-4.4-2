@@ -1,3 +1,11 @@
+## 2026-12-27 — Restore mandatory handoff checkpoint sections after AI docs contract failure
+
+- Exact-SHA AI handoff docs run #52135354981 on `d20f33020451f6d255e9b90d9b6d2f92f8ed086c` failed because the compact handoff rewrite had omitted the mandatory end-of-session accuracy checkpoint and the validator-required section headings. The checker requires the handoff itself to contain `Mandatory handoff checkpoint` and `The checkpoint is mandatory; a document edit is conditional.`, plus the canonical current-state, active-task, verification-boundary and first-action sections.
+- Restored those required sections and the checkpoint rule in `SESSION_HANDOFF.md`, retaining the accurate SHA/CI snapshot instead of weakening the validator. The exact-head docs workflow must rerun on this commit.
+- On d20, Crond #52135355028 passed all seven build/source-contract steps; AI docs #52135354981 failed only the handoff checkpoint contract. PID 1 checker repair commit `ef0302af9ccb179d702a08b0ac94be4cb44d44a3` was queued for PID 1 #52135813182 and AI docs #52135813167 at last observation. No local checkout/test claim.
+
+---
+
 ## 2026-12-27 — Align PID 1 integration contract with the SSH stop-specific lock finisher
 
 - Exact-SHA PID 1 notification queue run #52134875323 on `8536ab10583fb8533e174a17742288022f2c0f4e` passed the detached-worker, notification-batch, marker, enqueue, conntrack, optional-stop and SSH GNU89/ASan regressions, then failed only in the final Python integration checker. Its SSH stop assertion still required `sshd_lifecycle_lock_finish(lock_fd, status, "stop")`, but the production fix in the same SHA intentionally uses `sshd_stop_lifecycle_lock_finish()`.

@@ -1,35 +1,56 @@
-# Session handoff — PID 1 and daemon lifecycle checker repairs
+# Cross-session execution mandate
 
-## Repository state
-- Repository: `Arlene206/padavan-4.4-2`; parent main SHA `d20f33020451f6d255e9b90d9b6d2f92f8ed086c`.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never update, rename, delete or merge.
-- PR #1 is closed/unmerged. Do not create branches or PRs.
-- No complete local checkout. Do not claim local build/ASan, MIPS/uClibc, TRX/artifact or physical-router results.
+Recover once, then execute. An audit is a means, not the default endpoint. Each logical task uses one atomic main commit: create all changed blobs and one complete Git tree before creating the commit, then advance `main` with a non-forced compare-and-swap using the expected parent SHA. Do not create development branches, PRs, or modify the immutable backup. Before context exhaustion, finish a safe slice and leave this record accurate.
 
-## Active work and evidence
-1. Crond checker correction commit `d20f33020451f6d255e9b90d9b6d2f92f8ed086c` removes `stop_crond()` from the legacy generic lock-finish loop; its dedicated stop contract stays covered. Crond #52135355028 and AI docs #52135354981 were in progress at last inspection.
-2. This commit corrects the PID 1 workflow's stale SSH stop assertion. Exact run #52134875323 on `8536ab10583fb8533e174a17742288022f2c0f4e` passed all compiled GNU89/ASan regressions, then failed only because its final source checker expected `sshd_lifecycle_lock_finish(..., "stop")`. Public `stop_sshd()` now clears errno, captures it immediately after `stop_sshd_unlocked()`, and uses `sshd_stop_lifecycle_lock_finish()`. The updated checker validates this ordering and the dedicated finish helper.
-3. Crond #52134875060 on 8536 failed only at its stale generic assertion for `crond_stop_lifecycle_lock_finish()`; d20 contains the checker repair.
-4. On 8536, exact PASS: Process inventory #52134875215, networkmap #52134875233, infosvr #52134875476, SSH rollback #52134875454 and AI docs #52134875464. Logger #52134875433 was queued then. PID 1 #52134875323 failed its stale SSH assertion. Telnetd source fix `91c034391e91fb1821d6610ccebc4249d9c70876` clears stale errno before stop; its PID 1 run #52135185987 was queued at last inspection.
+## Current repository state
 
-## Production milestones in main
+- Repository: `Arlene206/padavan-4.4-2`.
+- Parent main SHA for this checkpoint: `ef0302af9ccb179d702a08b0ac94be4cb44d44a3`.
+- Immutable branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, never move, delete, rename, merge, or update.
+- PR #1 remains closed/unmerged.
+- No full local checkout is available. Do not claim local compiler/ASan, MIPS/uClibc, TRX, firmware artifact, or hardware verification.
+
+## Active task
+
+The latest exact-SHA regressions exposed three stale source-contract assertions; all are test/documentation issues rather than C compile/runtime failures:
+
+- Crond: run #52134875060 on `8536ab10583fb8533e174a17742288022f2c0f4e` expected the old generic `crond_lifecycle_lock_finish()` on `stop_crond()`, while stop correctly uses `crond_stop_lifecycle_lock_finish()`. Checker-only repair `d20f33020451f6d255e9b90d9b6d2f92f8ed086c`; exact Crond run #52135355028 PASS, all seven test/source-contract steps passed.
+- PID 1 notification queue: run #52134875323 on 8536 passed all compiled GNU89/ASan tests and failed only because the SSH stop assertion expected the old shared finisher. The public SSH stop now clears errno, captures it immediately and uses `sshd_stop_lifecycle_lock_finish()`. Checker-only repair `ef0302af9ccb179d702a08b0ac94be4cb44d44a3`; PID 1 run #52135813182 was queued at last inspection.
+- AI handoff docs: run #52135354981 on d20 failed because the condensed handoff had omitted the mandatory end-of-session checkpoint phrase and canonical required section headings. This checkpoint restores both; exact docs run #52135813167 was queued at last inspection.
+
+Additional exact-SHA evidence:
+- Logger run #52134666163 on `0e7d03bc0afa14eabf61b68f34bd5c69781c0f1c`: PASS.
+- On SHA 8536, Process inventory #52134875215, networkmap #52134875233, infosvr #52134875476, SSH rollback #52134875454 and AI docs #52134875464: PASS.
+- Telnetd stale-errno fix `91c034391e91fb1821d6610ccebc4249d9c70876` clears errno before the public stop helper and preserves the normalized error across lock release. Its PID1 run #52135185987 failed the same now-corrected SSH source assertion; Crond #52135185826 failed the old Crond assertion. Process inventory #52135185771 also failed on 91c and its log remains to be inspected before classifying it.
+- Never count queued, pending, in-progress, cancelled or a different SHA's PASS as validation of current main.
+
+## Recent production milestones
+
 - `72b37795680d438c34eb1693f4e3d89ff60a54bb`: infosvr stop errno normalized.
 - `39da8551762facc026f8d2f8119c73b715595afa`: networkmap stop errno normalized.
 - `9ed39602b2c1d699b7d28d0120e501ef519f7421`: syslogd/klogd stop errno normalized.
 - `100e9cb1bd913348ea9040ce9bab6e0d912d1898`: crond stop errno normalized.
-- `0e7d03bc0afa14eabf61b68f34bd5c69781c0f1c`: logger checker scoped old finisher assertion to start wrappers.
+- `0e7d03bc0afa14eabf61b68f34bd5c69781c0f1c`: Logger checker aligned with start-vs-stop finishers.
 - `8536ab10583fb8533e174a17742288022f2c0f4e`: public SSH stop errno normalized.
-- `91c034391e91fb1821d6610ccebc4249d9c70876`: telnetd public stop errno normalized.
-- `d20f33020451f6d255e9b90d9b6d2f92f8ed086c`: crond checker contract corrected.
-- Older storage and Samba errno fixes remain in main; details live in newest-first `dev_log.md`.
+- `91c034391e91fb1821d6610ccebc4249d9c70876`: public telnetd stop errno normalized.
+- `d20f33020451f6d255e9b90d9b6d2f92f8ed086c`: Crond source-contract checker corrected.
+- `ef0302af9ccb179d702a08b0ac94be4cb44d44a3`: PID 1 SSH stop source-contract checker corrected.
+- Earlier storage and Samba errno fixes remain in main; detailed records are in newest-first `dev_log.md`.
 
-## Exact first actions
-1. Poll this commit's PID 1 notification queue and AI handoff docs workflows; fix any concrete next failure from exact-head logs.
-2. Poll Crond #52135355028 on d20, Logger #52134666163 on 0e, and PID 1 #52135185987 on 91c. Pending/queued/in-progress is not PASS.
-3. Resume caller-backed teardown review around `stop_services()`, RStats and LLTD lock wrappers. The common stop aggregator already clears errno per hook and preserves the first normalized failure; change only if a concrete uncovered defect is demonstrated.
-4. Keep source/test → one atomic commit → exact-SHA Actions. Create all blobs, one tree and one commit; advance main with `force=false` and expected SHA. Rebuild if main moves.
+## Exact first action for the next GPT
+
+1. Poll this checkpoint's exact-head AI docs run #52135813167 and PID 1 notification run #52135813182. Fix the first actual failure if either is red.
+2. Inspect Process inventory failure #52135185771 on SHA 91c from its exact job log; determine whether it is a real regression or stale checker before acting.
+3. Verify exact-head Logger/Crond/telnetd/SSH/infosvr/networkmap actions on their triggering SHAs; continue independently while queues are pending.
+4. Continue caller-backed RC stop-path review at RStats/LLTD and shutdown aggregation. The common stop aggregator clears errno for each hook and keeps the first normalized failure; change it only on concrete counterevidence.
+5. Follow source/test → one atomic commit → exact-SHA Actions. Create all blobs and one complete tree/commit, then update main using `force=false` and expected parent SHA. If main moved, refresh and rebuild.
 
 ## Verification boundary
-- Current firmware L3 is NOT VERIFIED; physical hardware L4 is NOT VERIFIED.
-- No local build or test execution is claimed.
-- Backup remains read-only.
+
+- Current production firmware L3 is NOT VERIFIED.
+- Physical router L4 is NOT VERIFIED.
+- No local complete checkout or local test execution is claimed. Only completed exact-SHA Actions count.
+
+## Mandatory handoff checkpoint
+
+Every session MUST inspect the live repository state before ending and record the current task, resulting commit SHA, tests, exact-SHA CI states and the exact first action for the next GPT. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, leave the handoff untouched and do not create a no-op commit.
