@@ -291,7 +291,14 @@ require('if mv -f "$ss_gen_stage_dir/output" "$FWI"; then' in gen_include and
         gen_include.index('if extract_rules nat;') < gen_include.index('if extract_rules mangle;') <
         gen_include.index('if mv -f "$ss_gen_stage_dir/output" "$FWI";'),
         "gen_include must publish only a complete full/nat/mangle snapshot using same-directory rename")
-require("Shadowsocks generated firewall include atomic publication regression: PASS" in start_status_test and
+require('iptables-save -c > "$ss_restore_stage_dir/all.save"' in gen_include and
+        'grep -v "SS_SPEC" "$ss_restore_stage_dir/all.save" > "$ss_restore_stage_dir/non-shadowsocks.save"' in gen_include and
+        'iptables-restore -c < "$ss_restore_stage_dir/non-shadowsocks.save"' in gen_include and
+        "trap 'ss_restore_cleanup' 0" in gen_include and
+        'exit "$ss_restore_status"' in gen_include and
+        'iptables-restore -n <<-EOT' in gen_include and
+        "Shadowsocks generated firewall include runtime pipeline status regression: PASS" in start_status_test and
+        "Shadowsocks generated firewall include atomic publication regression: PASS" in start_status_test and
         "Shadowsocks generated firewall include failure and empty-table regressions: PASS" in start_status_test and
         "for failed_save_call in 1 2 3" in start_status_test and
         "for failed_grep_call in 1 2 3" in start_status_test and

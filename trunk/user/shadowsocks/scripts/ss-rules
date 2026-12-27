@@ -651,15 +651,54 @@ gen_include() {
 		return "$ss_gen_status"
 	fi
 
-	if printf '%s\n' \
-		'iptables-save -c | grep -v "SS_SPEC" | iptables-restore -c' \
-		'iptables-restore -n <<-EOT' >> "$ss_gen_stage_dir/output"; then
+	if {
+	cat <<'EOF_SS_RESTORE'
+(
+	umask 077
+	ss_restore_stage_dir="/tmp/.shadowsocks-iptables-restore.$$"
+	if mkdir "$ss_restore_stage_dir"; then :; else
+		ss_restore_status=$?
+		exit "$ss_restore_status"
+	fi
+	ss_restore_cleanup() {
+		[ -n "$ss_restore_stage_dir" ] || return 0
+		rm -f "$ss_restore_stage_dir/all.save" "$ss_restore_stage_dir/non-shadowsocks.save" || return $?
+		rmdir "$ss_restore_stage_dir" || return $?
+		ss_restore_stage_dir=""
+	}
+	trap 'ss_restore_cleanup' 0
+	if iptables-save -c > "$ss_restore_stage_dir/all.save"; then :; else
+		ss_restore_status=$?
+		exit "$ss_restore_status"
+	fi
+	if grep -v "SS_SPEC" "$ss_restore_stage_dir/all.save" > "$ss_restore_stage_dir/non-shadowsocks.save"; then
 		:
 	else
-		ss_gen_status=$?
-		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
-		return "$ss_gen_status"
+		ss_restore_status=$?
+		if [ "$ss_restore_status" -ne 1 ]; then
+			exit "$ss_restore_status"
+		fi
 	fi
+	if iptables-restore -c < "$ss_restore_stage_dir/non-shadowsocks.save"; then
+		ss_restore_status=0
+	else
+		ss_restore_status=$?
+	fi
+	if ss_restore_cleanup; then :; else
+		ss_restore_cleanup_status=$?
+		[ "$ss_restore_status" -ne 0 ] || ss_restore_status=$ss_restore_cleanup_status
+	fi
+	exit "$ss_restore_status"
+) || exit $?
+iptables-restore -n <<-EOT
+EOF_SS_RESTORE
+} >> "$ss_gen_stage_dir/output"; then
+	:
+else
+	ss_gen_status=$?
+	ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+	return "$ss_gen_status"
+fi
 	if cat "$ss_gen_stage_dir/nat.rules" >> "$ss_gen_stage_dir/output"; then :; else
 		ss_gen_status=$?
 		ss_gen_include_cleanup "$ss_gen_stage_dir" || :

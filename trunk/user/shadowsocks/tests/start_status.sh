@@ -1294,6 +1294,120 @@ grep -Fqx 'EOT' "$INCLUDE_FWI" || fail "gen_include did not terminate the restor
 [ "$(grep -c '^save:' "$INCLUDE_CALL_LOG")" -eq 3 ] ||
 	fail "gen_include did not capture the complete, nat and mangle snapshots exactly once"
 assert_no_include_stage_left
+
+# The published include must not mask failures from its runtime save/filter/restore
+# path, and must not continue to the Shadowsocks restore after a prerequisite fails.
+INCLUDE_RUNTIME_BIN="$TMP_DIR/ss-rules-runtime-bin"
+INCLUDE_RUNTIME_CALLS="$INCLUDE_DIR/runtime.calls"
+INCLUDE_RUNTIME_SAVE="$INCLUDE_DIR/runtime-all.save"
+INCLUDE_RUNTIME_NON_SS="$INCLUDE_DIR/runtime-non-ss.save"
+INCLUDE_RUNTIME_SS="$INCLUDE_DIR/runtime-ss.save"
+INCLUDE_RUNTIME_RUN="$INCLUDE_DIR/runtime-include.sh"
+SYSTEM_GREP=$(command -v grep)
+mkdir -p "$INCLUDE_RUNTIME_BIN"
+sed "s|/tmp/.shadowsocks-iptables-restore\.|$INCLUDE_DIR/.shadowsocks-iptables-restore.|g" \
+	"$INCLUDE_FWI" > "$INCLUDE_RUNTIME_RUN" ||
+	fail "could not relocate the private restore fixture directory"
+cat > "$INCLUDE_RUNTIME_BIN/iptables-save" <<'EOF_RUNTIME_SAVE'
+#!/bin/sh
+printf 'save:%s\n' "$*" >> "$MOCK_RUNTIME_CALLS"
+if [ "${MOCK_RUNTIME_SAVE_STATUS:-0}" -ne 0 ]; then
+	printf 'partial-save-must-not-be-restored\n'
+	exit "$MOCK_RUNTIME_SAVE_STATUS"
+fi
+cat "$MOCK_RUNTIME_SAVE"
+EOF_RUNTIME_SAVE
+cat > "$INCLUDE_RUNTIME_BIN/iptables-restore" <<'EOF_RUNTIME_RESTORE'
+#!/bin/sh
+printf 'restore:%s\n' "$*" >> "$MOCK_RUNTIME_CALLS"
+case "$*" in
+	-c)
+		cat > "$MOCK_RUNTIME_NON_SS" || exit $?
+		exit "${MOCK_RUNTIME_RESTORE_C_STATUS:-0}"
+		;;
+	-n)
+		cat > "$MOCK_RUNTIME_SS" || exit $?
+		exit "${MOCK_RUNTIME_RESTORE_N_STATUS:-0}"
+		;;
+	*) exit 64 ;;
+esac
+EOF_RUNTIME_RESTORE
+cat > "$INCLUDE_RUNTIME_BIN/grep" <<EOF_RUNTIME_GREP
+#!/bin/sh
+if [ "${MOCK_RUNTIME_GREP_STATUS:-0}" -ne 0 ]; then
+	exit "$MOCK_RUNTIME_GREP_STATUS"
+fi
+exec "$SYSTEM_GREP" "$@"
+EOF_RUNTIME_GREP
+chmod 755 "$INCLUDE_RUNTIME_BIN/iptables-save" "$INCLUDE_RUNTIME_BIN/iptables-restore" \
+	"$INCLUDE_RUNTIME_BIN/grep" || fail "could not create runtime restore mocks"
+cat > "$INCLUDE_RUNTIME_SAVE" <<'EOF_RUNTIME_ALL'
+*filter
+:INPUT ACCEPT [0:0]
+-A INPUT -m comment --comment USER_RULE -j ACCEPT
+-A INPUT -m comment --comment SS_SPEC_OLD -j DROP
+COMMIT
+EOF_RUNTIME_ALL
+cat > "$INCLUDE_DIR/runtime-expected-non-ss.save" <<'EOF_RUNTIME_EXPECTED'
+*filter
+:INPUT ACCEPT [0:0]
+-A INPUT -m comment --comment USER_RULE -j ACCEPT
+COMMIT
+EOF_RUNTIME_EXPECTED
+run_generated_include() {
+	PATH="$INCLUDE_RUNTIME_BIN:$PATH" MOCK_RUNTIME_CALLS="$INCLUDE_RUNTIME_CALLS" \
+		MOCK_RUNTIME_SAVE="$INCLUDE_RUNTIME_SAVE" \
+		MOCK_RUNTIME_NON_SS="$INCLUDE_RUNTIME_NON_SS" \
+		MOCK_RUNTIME_SS="$INCLUDE_RUNTIME_SS" \
+		MOCK_RUNTIME_SAVE_STATUS="$1" MOCK_RUNTIME_GREP_STATUS="$2" \
+		MOCK_RUNTIME_RESTORE_C_STATUS="$3" MOCK_RUNTIME_RESTORE_N_STATUS="$4" \
+		sh "$INCLUDE_RUNTIME_RUN"
+}
+assert_no_runtime_restore_stage_left() {
+	runtime_stage_count=$(find "$INCLUDE_DIR" -mindepth 1 -maxdepth 1 -type d \
+		-name '.shadowsocks-iptables-restore.*' | wc -l | tr -d ' ')
+	[ "$runtime_stage_count" -eq 0 ] ||
+		fail "generated include left $runtime_stage_count private runtime restore stages"
+}
+
+: > "$INCLUDE_RUNTIME_CALLS"
+if run_generated_include 0 0 0 0; then runtime_actual=0; else runtime_actual=$?; fi
+[ "$runtime_actual" -eq 0 ] || fail "generated include rejected valid non-Shadowsocks restore (got $runtime_actual)"
+cmp -s "$INCLUDE_DIR/runtime-expected-non-ss.save" "$INCLUDE_RUNTIME_NON_SS" ||
+	fail "generated include did not filter only SS_SPEC rules before restoring"
+grep -Fq -- '-I PREROUTING 1 -m comment --comment SS_SPEC_NAT -j RETURN' "$INCLUDE_RUNTIME_SS" ||
+	fail "generated include did not continue with the private Shadowsocks restore"
+[ "$(wc -l < "$INCLUDE_RUNTIME_CALLS" | tr -d ' ')" -eq 3 ] ||
+	fail "generated include did not run save, non-SS restore and SS restore exactly once"
+assert_no_runtime_restore_stage_left
+
+: > "$INCLUDE_RUNTIME_CALLS"
+if run_generated_include 61 0 0 0; then runtime_actual=0; else runtime_actual=$?; fi
+[ "$runtime_actual" -eq 61 ] || fail "generated include masked iptables-save failure (got $runtime_actual)"
+[ "$(wc -l < "$INCLUDE_RUNTIME_CALLS" | tr -d ' ')" -eq 1 ] ||
+	fail "generated include restored partial save output after iptables-save failed"
+assert_no_runtime_restore_stage_left
+
+: > "$INCLUDE_RUNTIME_CALLS"
+if run_generated_include 0 62 0 0; then runtime_actual=0; else runtime_actual=$?; fi
+[ "$runtime_actual" -eq 62 ] || fail "generated include masked grep failure (got $runtime_actual)"
+[ "$(wc -l < "$INCLUDE_RUNTIME_CALLS" | tr -d ' ')" -eq 1 ] ||
+	fail "generated include invoked restore after filtering failed"
+assert_no_runtime_restore_stage_left
+
+: > "$INCLUDE_RUNTIME_CALLS"
+if run_generated_include 0 0 63 0; then runtime_actual=0; else runtime_actual=$?; fi
+[ "$runtime_actual" -eq 63 ] || fail "generated include masked non-SS iptables-restore failure (got $runtime_actual)"
+[ "$(wc -l < "$INCLUDE_RUNTIME_CALLS" | tr -d ' ')" -eq 2 ] ||
+	fail "generated include continued to SS rules after non-SS restore failed"
+assert_no_runtime_restore_stage_left
+
+: > "$INCLUDE_RUNTIME_CALLS"
+if run_generated_include 0 0 0 64; then runtime_actual=0; else runtime_actual=$?; fi
+[ "$runtime_actual" -eq 64 ] || fail "generated include masked private iptables-restore failure (got $runtime_actual)"
+assert_no_runtime_restore_stage_left
+
+echo "Shadowsocks generated firewall include runtime pipeline status regression: PASS"
 echo "Shadowsocks generated firewall include atomic publication regression: PASS"
 
 for failed_save_call in 1 2 3; do
