@@ -1,3 +1,12 @@
+## 2026-12-27 — Correct DNSMasq stop errno regression contract
+
+- Exact-main run #52125965617 on `566a4b6374d469d9975f31f01416edae774c219b` failed at the GNU89 DNSMasq restart-policy regression after preceding DNSMasq cleanup, publication, and snapshot checks passed.
+- The failing expectation was wrong: `dnsmasq_primary_error_errno()` deliberately treats a positive operation status as authoritative, so cleanup status `EIO` must win over stale `errno=ENOSPC`. Corrected the C assertion and the workflow's embedded source contract together; no product source changed.
+- A focused GNU89 `-Wall -Wextra -Werror` ASan/UBSan harness for the exact status-selection helpers passed after the correction. The full repository test and source checker are queued on the resulting main SHA; inspect that exact-head Actions before treating the slice as closed.
+- Current main's next engineering task remains P1 caller-backed RC/service-lifecycle review; do not repeat the already corrected logger, HTTPD, telnetd, MiniUPnP, Inadyn, or DNSMasq saved-errno paths.
+
+---
+
 ## 2026-12-27 — DBDC dual-board firmware L3 and current-main handoff
 
 - Live main before this documentation checkpoint: `6d3bcc4ce6e9925b260bdb497f8eb72311aa7108`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.

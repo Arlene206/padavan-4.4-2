@@ -1,46 +1,28 @@
-# 2026-12-27 最新接力检查点 — Main / 固件验证 / 下一步
+# 2026-12-27 最新接力检查点 — DNSMasq errno 回归 / RC service lifecycle
 
-本节是当前接力基线，优先于本文后续旧检查点。live `main`：`6d3bcc4ce6e9925b260bdb497f8eb72311aa7108`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`（只读，未修改）。
+本节是当前唯一有效接力基线；live `main` 在本次原子修复前为 `566a4b6374d469d9975f31f01416edae774c219b`。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，只读且未修改。
 
-## 源码基线与最近变更
+## Main 与近期源码进展
 
-当前 main 与生产固件源码基线 `4310a2e4fedeb52cc4dded401c86cd278c70caac` 的比较：5 commits ahead / 0 behind；比较结果包含产品源码文件；不得直接沿用 4310 的固件 L3 结论作为当前产品树的验证。
-变更文件：
-- `SESSION_HANDOFF.md` (modified, +38/-0)
-- `dev_log.md` (modified, +19/-0)
-- `scripts/check_process_lifecycle_integration.py` (modified, +1/-1)
-- `trunk/user/wireguard/tests/wireguard_lifecycle.sh` (modified, +47/-0)
-- `trunk/user/wireguard/wireguard.sh` (modified, +37/-1)
+- 从上一检查点 `6d3bcc4ce6e9925b260bdb497f8eb72311aa7108` 到修复前 main 共前进 18 commits、0 behind；比较结果包含产品源码，不可沿用旧 `4310a2e4` 固件 L3 结论覆盖当前整合源码树。
+- 最近已完成并有回归/契约保护的具体更改包括：logger 启动 errno 保存（`7ffb008`）、HTTPD stop/restart errno 保留（`5d96a7c`、`3a08ecc`）、telnetd restart stop errno（`62b19c0`）、MiniUPnP stop errno（`465ea2e`）、Inadyn stop errno（`b118911`）、DNSMasq stop/lock errno（`2d2c311`、`566a4b6`）；另含 WireGuard 未标记 orphan policy fail-closed 回归，以及 Shadowsocks NAT hook 顺序和 POSIX arithmetic 修正。相应 checker/fixture 绑定已在后续提交修正。除新证据显示回归外，不要重复打开这些已完成切片。
+- 旧 handoff/roadmap 中的 DHCPv6 NoBinding、PID 1 SIGCHLD polling、802.1X saved errno、detect_internet EINTR 等完成项仍关闭；本轮不要重复审计。
 
-已完成的产品修复仍在历史中：DHCPv6 NoBinding watchdog-before-REQUEST；PID 1 SIGCHLD polling fallback；802.1X WL/RT startup errno preservation；detect_internet EINTR fresh-socket retry。除非新证据表明回归，不要重复修改已关闭项。
+## Exact-SHA Actions（修复前 main SHA 566a4b6）
 
-## Firmware L3 产物证据（生产源码 SHA 4310a2e）
+- DNSMasq lifecycle stability regression #52125965617：FAIL，唯一失败步骤为 `Compile and run DNSMasq restart policy regression`。断言要求 `dnsmasq_stop_result_errno(0, EBADF, EIO, ENOSPC) == ENOSPC`，但 helper 的既定契约是正数 operation status 优先，因此正确结果为 `EIO`；这是错误测试期望，不是生产源码故障。前面同 job 的 DNSMasq staging、XUPnP pair、NVRAM option、DHCP integer、DNSMasq snapshot 等步骤均 PASS。
+- 本次同一原子提交同时修正 `trunk/user/rc/src/tests/dnsmasq_restart_policy.c` 与 `.github/workflows/dnsmasq-lifecycle.yml` 中的同一断言契约，产品源码不变。提交后必须以 live main SHA 查找 push Actions，确认 DNSMasq suite 的完整回归与 source checker 均 PASS。
+- 同 SHA 已完成 PASS：DNSMasq split-DNS reload #52125965346、Samba #52125965318、Inadyn #52125965576、Manual DDNS #52125965371、AI handoff #52125965339、LAN bridge settle #52125965654、MiniUPnP signal #52125965661、Workflow Size Guard #52125965394、miniupnp atomic config #52125965615、AP/router #52125965659、Firewall #52125965672、VPN server #52125965612、WAN route #52125965622、Process inventory #52125965662、WAN DHCP #52125965610、NVRAM audit #52125965411、Service ESRCH #52125965370。
+- 修复前仍在运行：Process fail-closed #52125965620、HTTPD security #52125965726、XY-C1 firmware #52125965382、Wireless DBDC #52125965669。它们只对 SHA 566a4b6 有效；不能替代新提交 SHA 的对应验证。
 
-- XY-C1 run #52119389186：build、TRX output verification、artifact upload 均 SUCCESS；artifact #17980109403，`XY-C1-firmware-4310a2e4fedeb52cc4dded401c86cd278c70caac`，13,050,123 bytes。
-- JCG-836PRO / `BOARD_MT7615_DBDC`：DBDC run #52119389142 job #161160496282，Cross-build、RC/TRX verify、artifact upload 均 SUCCESS；artifact #17980586961，21,637,571 bytes。
-- JCG-Q10Pro / `BOARD_MT7915_DBDC`：同一 run job #161160496685，Cross-build、RC/TRX verify、artifact upload 均 SUCCESS；artifact #17980192372，18,522,757 bytes。
-- 三个 artifact 在最近检查时均未过期。对 4310 产品源码达到 firmware L3；未执行实机 L4，不能宣称硬件验证通过。
+## 下一项与边界
 
-## 当前 Main exact-SHA Actions
+1. 先读取 live main，检查本次原子提交 exact SHA 的 DNSMasq lifecycle regression 和 source-contract Actions；FAIL 时读首个失败 job log 并修正，PENDING 不阻塞独立工作。
+2. 然后继续 P1 caller-backed RC/service lifecycle review：从 `trunk/user/rc/src/services_ex.c` 中尚未有专属回归覆盖的 `kill_services()` / lifecycle wrapper 调用点继续，追踪 status 与 errno 从 stop helper 到上层 caller 的保存、日志、rollback 和返回值；只修复能由实际调用链和失败注入证明的缺陷。已修正的 logger/HTTPD/telnetd/MiniUPnP/Inadyn/DNSMasq 切片不要重复修改。
+3. 当前环境没有完整本地 checkout；本轮只运行了聚焦的 GNU89 + `-Wall -Wextra -Werror` + ASan/UBSan errno-policy harness（PASS），完整仓库回归由 exact-head Actions 执行。未执行当前整合树的 MIPS/uClibc build、TRX artifact 或设备验证；旧 SHA `4310a2e` 的固件 L3 不能外推到当前树，未声明 L4。
+4. 旧 PR #1 已 closed、未 merged；检查过的 AliDDNS CA trust bootstrap 与 HMAC helper/test 功能已存在于当前 main 的更完整实现中，不要从其严重落后的分支整批回灌。冻结备份保持只读。
 
-- Process inventory and lifecycle fail-closed regression #52122657033: in_progress
-- XY-C1 Firmware Validation #52122656958: in_progress
-- Process lifecycle inventory - 6d3bcc4ce6e9925b260bdb497f8eb72311aa7108 #52122656951: in_progress
-- WireGuard lifecycle and key staging regression #52122656930: in_progress
-
-## 近期提交 / 已知修复
-
-- `3ba4a7c7f0e95cdcbc0dcb56e2ef455dc583206e` — DHCPv6 NoBinding recovery 先确保 IA watchdog，再进入 IAS_REQUEST。
-- `dc28c4252e98ad3f3c39dac0befde59a759e1449`、`e869dc6b5f9a1256216262a9a8bcc04e3c8c6ca4` — PID 1 SIGCHLD handler 失败时周期性 child reaping，并避免 polling starvation。
-- `41e522dda49aa6bf724e2871d75c6bfbfab14efb`、`4452aacec33985a38b45d5184d50ed05e92a15dd` — 802.1X startup diagnostics 保留 WL/RT 已捕获 errno，并加入负状态码回归。
-- `72bc5ce2bf4d098cd44ef50eff54a5d345a4b0dc` — process lifecycle integration checker 改为匹配 saved errno。
-- `4310a2e4fedeb52cc4dded401c86cd278c70caac` — detect_internet connect EINTR 使用有界 fresh-socket retry。
-
-## 下一任务与验证边界
-
-当前环境没有完整本地 checkout；本轮未执行本机 GNU89/ASan/UBSan、MIPS 编译或设备测试。GitHub Actions 证据按上述具体 run/job/step 记录。
-下一位 GPT 应先核对 live main 与 backup，再检查当前 SHA 的 pending/failed workflow；然后继续 P1 RC/service lifecycle caller-backed review。最近对 `net_lan.c` bridge status path 的审查尚未确认高置信度缺陷，不要做猜测性修改。发现明确 bug 时按源码→回归测试→完整 tree 原子提交→expected-SHA、force=false 更新 main→检查 exact-SHA Actions 推进。
-
+---
 ---
 
 # 2026-12-27 最新接力检查点 — DHCPv6 / PID 1 / RC service lifecycle

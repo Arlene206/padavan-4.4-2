@@ -1179,7 +1179,7 @@ jobs:
           assert restart_locked.index("errno = stop_postcondition;") > restart_locked.index("logmessage(")
           assert "dnsmasq_stop_result_errno" in policy
           assert "dnsmasq_stop_result_errno(-1, EACCES, EIO, ENOSPC) == EACCES" in restart_test
-          assert "dnsmasq_stop_result_errno(0, EBADF, EIO, ENOSPC) == ENOSPC" in restart_test
+          assert "dnsmasq_stop_result_errno(0, EBADF, EIO, ENOSPC) == EIO" in restart_test
           dnsmasq_finish = function_body(services, "dnsmasq_lifecycle_lock_finish(")
           assert "errno = operation_errno;" in dnsmasq_finish
           assert "if (operation_status != 0)\\n\\t\\t\\terrno = operation_errno;" not in dnsmasq_finish

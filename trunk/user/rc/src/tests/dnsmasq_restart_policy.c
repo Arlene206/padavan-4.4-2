@@ -15,7 +15,8 @@ main(void)
 	assert(dnsmasq_primary_error_errno(-1, EACCES) == EACCES);
 	assert(dnsmasq_primary_error_errno(-1, 0) == EIO);
 	assert(dnsmasq_stop_result_errno(-1, EACCES, EIO, ENOSPC) == EACCES);
-	assert(dnsmasq_stop_result_errno(0, EBADF, EIO, ENOSPC) == ENOSPC);
+	/* Positive cleanup status EIO is authoritative over stale errno ENOSPC. */
+	assert(dnsmasq_stop_result_errno(0, EBADF, EIO, ENOSPC) == EIO);
 	assert(dnsmasq_stop_result_errno(0, EBADF, 0, ENOSPC) == 0);
 	assert(dnsmasq_stop_result_errno(-2, 0, 0, 0) == EIO);
 	assert(dnsmasq_restart_policy_action(1, EIO, 1) == DNSMASQ_RESTART_KEEP_RUNNING);
