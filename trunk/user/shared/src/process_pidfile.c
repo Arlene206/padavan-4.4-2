@@ -272,7 +272,6 @@ process_pidfile_confirm_identity_absent(
 		errno = EINVAL;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
-	*needs_absence_recheck = 0;
 	if (snapshot->state == PROCESS_PRESENCE_UNKNOWN) {
 		errno = snapshot->error > 0 ? snapshot->error : EIO;
 		return PROCESS_PRESENCE_UNKNOWN;
