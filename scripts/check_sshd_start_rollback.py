@@ -249,10 +249,14 @@ for path in (
     "trunk/user/rc/src/tests/sshd_lifecycle_lock.c",
     "trunk/user/rc/src/sshd_daemon_policy.h",
     "trunk/user/rc/src/tests/sshd_daemon_policy.c",
+    "trunk/user/rc/src/detached_daemon_start_policy.h",
+    "trunk/user/rc/src/tests/detached_daemon_start_policy.c",
     "scripts/check_sshd_start_rollback.py",
 ):
     assert workflow.count('"' + path + '"') >= 2, path
 assert "Compile and run SSH daemon policy regression" in workflow
+assert "Compile and run shared detached-daemon rollback grace regression" in workflow
+assert "detached_daemon_start_policy.c" in workflow
 assert "Verify OpenSSH 9.7 host-key generation does not require DSA" in workflow
 assert "Compile and run SSH lifecycle lock regression" in workflow
 assert "sshd_lifecycle_lock.c" in workflow
