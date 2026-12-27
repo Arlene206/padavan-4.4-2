@@ -227,6 +227,17 @@ test_shutdown_waits_for_ia_cleanup_and_release_events(void)
 	assert(!dhcp6c_ia_client_start_allowed(1, 1));
 }
 
+
+static void
+test_release_completion_waits_for_pending_kernel_cleanup(void)
+{
+	/* RELEASE Reply/timeout removes its event before cleanup timers finish. */
+	assert(!dhcp6c_ia_shutdown_ready(1, 0));
+	assert(!dhcp6c_ia_shutdown_ready(1, 1));
+	assert(!dhcp6c_ia_shutdown_ready(0, 1));
+	assert(dhcp6c_ia_shutdown_ready(0, 0));
+}
+
 static void
 test_config_reload_waits_for_pending_ia_and_release_cleanup(void)
 {
@@ -420,6 +431,7 @@ main(void)
 	test_failed_address_removal_is_retained_and_retried();
 	test_multiple_pd_cleanup_failures_preserve_first_error();
 	test_shutdown_waits_for_ia_cleanup_and_release_events();
+	test_release_completion_waits_for_pending_kernel_cleanup();
 	test_config_reload_waits_for_pending_ia_and_release_cleanup();
 	test_address_change_absent_and_duplicate_errors();
 	test_missing_interface_completes_pending_address_removal();

@@ -88,6 +88,7 @@ static void client6_startall(int isrestart);
 static void client6_mainloop(void);
 static void free_resources(int force);
 static void check_exit(int force);
+static int client6_has_pending_ia_cleanup(void);
 static struct dhcp6_serverinfo *find_server(struct dhcp6_event *,
 						 struct dhcp6_vbuf *);
 static struct dhcp6_serverinfo *select_server(struct dhcp6_event *);
@@ -351,7 +352,9 @@ static void check_exit(int force)
 		if (!ifp->shutting_down &&
 		    !dhcp6c_signal_shutdown_pending(&G.pending_signals))
 			return;
-		if (!TAILQ_EMPTY(&client6_config.event_list))
+		/* RELEASE completion does not supersede outstanding kernel IA cleanup. */
+		if (!dhcp6c_ia_shutdown_ready(client6_has_pending_ia_cleanup(),
+					      !TAILQ_EMPTY(&client6_config.event_list)))
 			return;
 	}
 
