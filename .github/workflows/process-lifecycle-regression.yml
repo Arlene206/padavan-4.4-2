@@ -1242,6 +1242,15 @@ jobs:
           recheck = identity_helper.index("recheck_result = process_pidfile_read(")
           decision = identity_helper.index("process_pidfile_missing_snapshot_result(", recheck)
           assert recheck < decision
+          pid_reuse = identity_helper.index(
+              "if (snapshot->items[i].start_time != start_time)"
+          )
+          pid_reuse_end = identity_helper.index("state = ops ?", pid_reuse)
+          pid_reuse_branch = identity_helper[pid_reuse:pid_reuse_end]
+          assert "errno = EAGAIN;" in pid_reuse_branch
+          assert "return PROCESS_PRESENCE_UNKNOWN;" in pid_reuse_branch
+          assert "process_pidfile_confirm_absent" not in pid_reuse_branch
+          assert "test_process_pidfile_pid_reuse_generation_change_is_unknown" in regression
           batch_start = pidfile.index("static enum process_presence\nprocess_pidfile_read_identity_set_internal(")
           batch_end = pidfile.index("\nenum process_presence\nprocess_pidfile_read_identity_set(", batch_start)
           batch = pidfile[batch_start:batch_end]

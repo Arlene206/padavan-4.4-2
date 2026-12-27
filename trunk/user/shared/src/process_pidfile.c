@@ -291,9 +291,16 @@ process_pidfile_read_identity_from_snapshot(
 	for (i = 0; i < snapshot->count; i++) {
 		if (snapshot->items[i].pid != pid)
 			continue;
-		if (snapshot->items[i].start_time != start_time)
-			return process_pidfile_confirm_absent(path, pid,
-						      start_time);
+		if (snapshot->items[i].start_time != start_time) {
+			/*
+			 * Procfs found the recorded PID running under the requested
+			 * process name, but it is a different process generation.
+			 * The stale PID-file record cannot prove that this service is
+			 * absent; wait for the new generation to publish its authority.
+			 */
+			errno = EAGAIN;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
 		state = ops ?
 			process_identity_validate_with_ops(process_name,
 				&snapshot->items[i], ops, context) :

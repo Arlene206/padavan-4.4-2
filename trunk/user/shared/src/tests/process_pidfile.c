@@ -899,6 +899,62 @@ test_process_pidfile_identity_set(const char *argv0)
 
 
 static void
+test_process_pidfile_pid_reuse_generation_change_is_unknown(const char *argv0)
+{
+	char pidfile_path[] = "/tmp/process-pidfile-reused-pid.XXXXXX";
+	const char *pidfile_paths[1];
+	const char *process_name;
+	const char *slash;
+	struct pidfile_identity_fake_context fake;
+	pid_t recorded_pid = 0;
+	unsigned long long recorded_start_time = 0;
+	char record[64];
+	int fd, scan_error;
+	enum process_presence state;
+	ssize_t count;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	fd = mkstemp(pidfile_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(pidfile_path) == 0);
+
+	/* Publish the real test process as the stale, prior PID-file generation. */
+	assert(process_pidfile_write(pidfile_path, process_name) == 0);
+	fd = open(pidfile_path, O_RDONLY);
+	assert(fd >= 0);
+	count = read(fd, record, sizeof(record));
+	assert(count > 0 && (size_t)count < sizeof(record));
+	assert(close(fd) == 0);
+	assert(process_pidfile_parse_record(record, (size_t)count,
+					 &recorded_pid, &recorded_start_time) == 0);
+	assert(recorded_pid == getpid());
+	assert(recorded_start_time < ULLONG_MAX);
+
+	/*
+	 * Model the kernel reusing the recorded PID for a new instance of the
+	 * same daemon before the old PID file is replaced. The PID matches but
+	 * its start time does not; this must remain retryable, never ABSENT.
+	 */
+	pidfile_identity_fake_init(&fake, recorded_pid, process_name, argv0,
+				   recorded_start_time + 1ULL);
+	pidfile_paths[0] = pidfile_path;
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_set_with_ops(
+		pidfile_paths, 1, process_name, &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EAGAIN && errno == EAGAIN);
+	assert(unlink(pidfile_path) == 0);
+}
+
+
+static void
 test_process_pidfile_set_publication_after_snapshot(const char *argv0)
 {
 	char pidfile_path[] = "/tmp/process-pidfile-set-race.XXXXXX";
@@ -1072,6 +1128,7 @@ int main(int argc, char **argv)
 	assert(argc > 0 && argv != NULL && argv[0] != NULL);
 	test_process_pidfile_missing_file_requires_inventory(argv[0]);
 	test_process_pidfile_identity_set(argv[0]);
+	test_process_pidfile_pid_reuse_generation_change_is_unknown(argv[0]);
 	test_process_pidfile_set_publication_after_snapshot(argv[0]);
 	test_process_pidfile_set_daemon_appears_before_pidfile_publication(
 		argv[0]);
