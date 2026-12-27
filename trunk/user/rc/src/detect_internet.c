@@ -687,27 +687,26 @@ detect_internet_wait_for_ready(void)
  * when the first signal races that publication, then retry exactly once.
  */
 static int
+detect_internet_pidfile_signal(void *context, int signal_number)
+{
+	(void)context;
+	return process_pidfile_signal(
+		DI_PID_FILE, "detect_internet", signal_number);
+}
+
+static int
+detect_internet_pidfile_ready_wait(void *context)
+{
+	(void)context;
+	return detect_internet_wait_for_ready();
+}
+
+static int
 detect_internet_signal_ready(int signal_number)
 {
-	int status, saved_errno;
-
-	errno = 0;
-	status = process_pidfile_signal(
-		DI_PID_FILE, "detect_internet", signal_number);
-	saved_errno = errno;
-	if (detect_internet_pidfile_signal_retry_required(status, saved_errno)) {
-		status = detect_internet_wait_for_ready();
-		if (status == 0) {
-			errno = 0;
-			status = process_pidfile_signal(
-				DI_PID_FILE, "detect_internet", signal_number);
-			saved_errno = errno;
-		} else {
-			saved_errno = errno > 0 ? errno : status;
-		}
-	}
-	errno = saved_errno;
-	return status;
+	return detect_internet_signal_with_readiness_retry(
+		signal_number, detect_internet_pidfile_signal,
+		detect_internet_pidfile_ready_wait, NULL);
 }
 
 static enum process_presence

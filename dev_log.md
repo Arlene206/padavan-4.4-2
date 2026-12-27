@@ -1,3 +1,11 @@
+## 2026-12-27 — Exercise the monitor PID-file signal retry at runtime
+
+- Follow-up test review found that the publication-race regression only unit-tested the ENOENT predicate; the actual signal → readiness wait → one-shot retry and errno preservation were protected only by a source-text assertion.
+- Moved that small orchestration into an injectable policy helper and kept the production wrapper bound to `process_pidfile_signal()` plus the existing bounded readiness wait. Added GNU89/ASan/UBSan callback tests for no-retry success, non-ENOENT failure, ENOENT wait/retry success, readiness timeout, retry failure and invalid callbacks; the workflow now checks the source wiring and exact ordering.
+- Parent SHA: `89abc14e884f3df61ff34c528daeee3febca5439`. Exact-head Actions: THIS COMMIT. No local toolchain or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Retry failed Internet-monitor state reset promptly after resume
 
 - Found a lifecycle inconsistency in `di_on_sigusr1()`: it discarded the result of `di_reset_state()` and always armed the configured probe delay after resume. Startup already uses a one-second retry cadence when state reset/NVRAM publication fails; resume could otherwise leave the previously published Internet state stale for the full user-configured delay (which may be much longer).

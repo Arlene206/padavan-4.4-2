@@ -436,19 +436,25 @@ jobs:
           assert "operation_status = start_detect_internet(delay_time);" in notify_run
           assert "operation_error = detect_internet_operation_error(-1, scan_error);" in notify_run
           assert "return operation_error;" in notify_run
+          signal_callback = body(detect, "detect_internet_pidfile_signal(void *context, int signal_number)")
+          wait_callback = body(detect, "detect_internet_pidfile_ready_wait(void *context)")
           signal_ready = body(detect, "detect_internet_signal_ready(int signal_number)")
-          signal_ready_compact = "".join(signal_ready.split())
-          first_signal = signal_ready_compact.index("status=process_pidfile_signal(DI_PID_FILE,\"detect_internet\",signal_number);")
-          first_errno = signal_ready_compact.index("saved_errno=errno;", first_signal)
-          retry_gate = signal_ready_compact.index("detect_internet_pidfile_signal_retry_required(status,saved_errno)", first_errno)
-          ready_wait = signal_ready_compact.index("status=detect_internet_wait_for_ready();", retry_gate)
-          retry_signal = signal_ready_compact.index("status=process_pidfile_signal(DI_PID_FILE,\"detect_internet\",signal_number);", ready_wait)
-          retry_errno = signal_ready_compact.index("saved_errno=errno;", retry_signal)
+          assert 'process_pidfile_signal(\n\t\tDI_PID_FILE, "detect_internet", signal_number)' in signal_callback
+          assert "return detect_internet_wait_for_ready();" in wait_callback
+          assert "detect_internet_signal_with_readiness_retry(" in signal_ready
+          signal_retry = body(notification_policy, "detect_internet_signal_with_readiness_retry(")
+          signal_retry_compact = "".join(signal_retry.split())
+          first_signal = signal_retry_compact.index("status=signal(context,signal_number);")
+          first_errno = signal_retry_compact.index("saved_errno=errno;", first_signal)
+          retry_gate = signal_retry_compact.index("detect_internet_pidfile_signal_retry_required(status,saved_errno)", first_errno)
+          ready_wait = signal_retry_compact.index("status=wait(context);", retry_gate)
+          retry_signal = signal_retry_compact.index("status=signal(context,signal_number);", ready_wait)
+          retry_errno = signal_retry_compact.index("saved_errno=errno;", retry_signal)
           assert first_signal < first_errno < retry_gate < ready_wait < retry_signal < retry_errno
-          assert "errno=saved_errno;" in signal_ready_compact
+          assert "errno=saved_errno;" in signal_retry_compact
           assert "detect_internet_pidfile_signal_retry_required(" in notification_policy
           assert "test_pidfile_signal_retries_only_the_startup_publication_race" in test
-          assert "CHECK(test_pidfile_signal_retries_only_the_startup_publication_race() == 0);" in test
+          assert "CHECK(test_signal_retries_only_after_pidfile_publication_wait() == 0);" in test
           compact_notify_run = "".join(notify_run.split())
           assert 'operation_status=detect_internet_signal_ready(SIGUSR1);' in compact_notify_run
           assert "detect_internet_operation_error(" in compact_notify_run

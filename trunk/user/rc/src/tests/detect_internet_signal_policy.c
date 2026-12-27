@@ -116,6 +116,113 @@ test_pidfile_signal_retries_only_the_startup_publication_race(void)
 	return 0;
 }
 
+struct signal_retry_fixture {
+	int signal_status[2];
+	int signal_errno[2];
+	int signal_calls;
+	int wait_status;
+	int wait_errno;
+	int wait_calls;
+	int expected_signal;
+};
+
+static int
+mock_pidfile_signal(void *context, int signal_number)
+{
+	struct signal_retry_fixture *fixture =
+		(struct signal_retry_fixture *)context;
+	int index = fixture->signal_calls++;
+
+	CHECK(index < 2);
+	CHECK(signal_number == fixture->expected_signal);
+	errno = fixture->signal_errno[index];
+	return fixture->signal_status[index];
+}
+
+static int
+mock_pidfile_ready_wait(void *context)
+{
+	struct signal_retry_fixture *fixture =
+		(struct signal_retry_fixture *)context;
+
+	fixture->wait_calls++;
+	errno = fixture->wait_errno;
+	return fixture->wait_status;
+}
+
+static int
+test_signal_retries_only_after_pidfile_publication_wait(void)
+{
+	struct signal_retry_fixture fixture = {
+		{ 0, 0 }, { 0, 0 }, 0, 0, 0, 0, SIGUSR1
+	};
+
+	errno = EBUSY;
+	CHECK(detect_internet_signal_with_readiness_retry(
+		SIGUSR1, mock_pidfile_signal, mock_pidfile_ready_wait,
+		&fixture) == 0);
+	CHECK(fixture.signal_calls == 1 && fixture.wait_calls == 0);
+	CHECK(errno == 0);
+
+	fixture.signal_status[0] = -1;
+	fixture.signal_errno[0] = EACCES;
+	fixture.signal_calls = 0;
+	fixture.wait_calls = 0;
+	errno = EBUSY;
+	CHECK(detect_internet_signal_with_readiness_retry(
+		SIGUSR1, mock_pidfile_signal, mock_pidfile_ready_wait,
+		&fixture) == -1);
+	CHECK(fixture.signal_calls == 1 && fixture.wait_calls == 0);
+	CHECK(errno == EACCES);
+
+	fixture.signal_status[0] = -1;
+	fixture.signal_errno[0] = ENOENT;
+	fixture.signal_status[1] = 0;
+	fixture.signal_errno[1] = 0;
+	fixture.signal_calls = 0;
+	fixture.wait_status = 0;
+	fixture.wait_errno = 0;
+	fixture.wait_calls = 0;
+	errno = EBUSY;
+	CHECK(detect_internet_signal_with_readiness_retry(
+		SIGUSR1, mock_pidfile_signal, mock_pidfile_ready_wait,
+		&fixture) == 0);
+	CHECK(fixture.signal_calls == 2 && fixture.wait_calls == 1);
+	CHECK(errno == 0);
+
+	fixture.signal_calls = 0;
+	fixture.wait_calls = 0;
+	fixture.wait_status = ETIMEDOUT;
+	fixture.wait_errno = ETIMEDOUT;
+	errno = EBUSY;
+	CHECK(detect_internet_signal_with_readiness_retry(
+		SIGUSR1, mock_pidfile_signal, mock_pidfile_ready_wait,
+		&fixture) == ETIMEDOUT);
+	CHECK(fixture.signal_calls == 1 && fixture.wait_calls == 1);
+	CHECK(errno == ETIMEDOUT);
+
+	fixture.signal_calls = 0;
+	fixture.wait_calls = 0;
+	fixture.wait_status = 0;
+	fixture.wait_errno = 0;
+	fixture.signal_status[1] = -1;
+	fixture.signal_errno[1] = EPERM;
+	errno = EBUSY;
+	CHECK(detect_internet_signal_with_readiness_retry(
+		SIGUSR1, mock_pidfile_signal, mock_pidfile_ready_wait,
+		&fixture) == -1);
+	CHECK(fixture.signal_calls == 2 && fixture.wait_calls == 1);
+	CHECK(errno == EPERM);
+
+	CHECK(detect_internet_signal_with_readiness_retry(
+		SIGUSR1, NULL, mock_pidfile_ready_wait, &fixture) == EINVAL);
+	CHECK(errno == EINVAL);
+	CHECK(detect_internet_signal_with_readiness_retry(
+		SIGUSR1, mock_pidfile_signal, NULL, &fixture) == EINVAL);
+	CHECK(errno == EINVAL);
+	return 0;
+}
+
 static int
 test_pause_signal_failures_are_not_mistaken_for_confirmed_absence(void)
 {
@@ -223,6 +330,7 @@ main(void)
 	CHECK(test_failed_one_shot_action_uses_fast_retry_cadence() == 0);
 	CHECK(test_launcher_and_pidfile_errors_are_normalized() == 0);
 	CHECK(test_pidfile_signal_retries_only_the_startup_publication_race() == 0);
+	CHECK(test_signal_retries_only_after_pidfile_publication_wait() == 0);
 	CHECK(test_pause_signal_failures_are_not_mistaken_for_confirmed_absence() == 0);
 	CHECK(test_resume_delay_store_failure_is_not_ignored() == 0);
 	CHECK(test_resume_reset_failure_uses_fast_retry() == 0);
