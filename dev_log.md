@@ -1,3 +1,12 @@
+## 2026-12-27 — Restore required AI handoff heading after exact-check failure
+
+- Exact SHA `02542541e529e9767cfddbf0cf044787ecd09e9d` watchdog signal lifecycle #52156805028 PASS, Firewall Startup Stability #52156804957 PASS, and workflow file-size guard #52156804926 PASS.
+- AI handoff documentation #52156804937 failed because `SESSION_HANDOFF.md` used `## Active work and exact-SHA evidence`; `scripts/check_ai_handoff_docs.py` requires the literal `## Active task` heading. Renamed the section and updated the handoff's main SHA / exact-Action checkpoint.
+- XY-C1 Firmware Validation #52156804226 remained IN_PROGRESS at the checkpoint; no L3 completion is inferred.
+- Documentation-only repair; no product source changed. No local compile/test, MIPS firmware/TRX completion or hardware validation is claimed.
+
+---
+
 ## 2026-12-27 — Normalize CPU watchdog module-start status and errno
 
 - Follow-up audit located `start_watchdog_cpu()` in `services.c`. Its confirmed-ABSENT postcondition returned positive `EIO` but did not synchronize errno; config and UNKNOWN-probe failures already returned positive errno values with errno synchronized.
