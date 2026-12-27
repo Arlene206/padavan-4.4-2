@@ -122,3 +122,13 @@ EOF
 echo "Aria2 extract_test propagates patch failures and repairs interrupted extraction: PASS"
 
 echo "Aria2 download, extraction and configure prerequisites are serialized under parallel make: PASS"
+# Regression: extraction must have an explicit dependency on the completed download.
+aria2_makefile="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/Makefile"
+awk '
+  /^extract_test:/ {
+    found = 1
+    if ($0 !~ /(^|[[:space:]])download_test([[:space:]]|$)/)
+      exit 1
+  }
+  END { if (!found) exit 1 }
+' "$aria2_makefile"

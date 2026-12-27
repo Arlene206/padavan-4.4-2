@@ -1,3 +1,12 @@
+## 2026-12-27 — Make aria2 parallel extraction ordering explicit
+
+- Base main: 57a2444219b306107c043f5c52efb6893051622b; result: THIS COMMIT.
+- Confirmed extract_test already depends on download_test. Added an explicit AWK regression assertion on the target graph.
+- Ensured the aria2 workflow invokes parallel_build_order.sh and removed any duplicate `run:` key at the ordering step.
+- Exact-head Actions are required. No local firmware or router L4 test is claimed.
+
+---
+
 ## 2026-12-27 — Repair escaped backslashes in Shadowsocks TPROXY cleanup regression
 
 - Base main: `cce4a69e18c9daabec788fa8a1c92fe81d5a93e2`; exact Shadowsocks workflow #52175761422 passed all shell syntax checks but failed `start_status.sh` at line 2372 with `\\: not found`.
