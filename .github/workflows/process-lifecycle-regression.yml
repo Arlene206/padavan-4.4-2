@@ -3803,7 +3803,7 @@ jobs:
           # p910nd rewrites argv[0] per port and mirrors that identity into Linux comm.
           assert 'strstr(progname, "p910n")' in p910nd_main
           assert "p[4] = lpnumber;" in p910nd_main
-          assert "#include\\t<sys/prctl.h>" in p910nd_source
+          assert "#include\t<sys/prctl.h>" in p910nd_source
           assert "prctl(PR_SET_NAME, progname, 0, 0, 0)" in p910nd_main
           assert p910nd_main.index("p[4] = lpnumber;") < p910nd_main.index(
               "prctl(PR_SET_NAME, progname, 0, 0, 0)"
