@@ -3887,8 +3887,9 @@ for status_name, errno_name, command in (
     ("tproxy_module_status", "tproxy_module_errno", 'system("modprobe xt_TPROXY")'),
     ("iappd_test_status", "iappd_test_errno", 'system("/usr/bin/iappd.sh test")'),
 ):
+    command_compact = "".join(command.split())
     assert (
-        "errno=0;" + status_name + "=" + command + ";" +
+        "errno=0;" + status_name + "=" + command_compact + ";" +
         errno_name + "=errno;"
     ) in iappd_boot_compact
     assert (

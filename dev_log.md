@@ -1,3 +1,9 @@
+## 2026-12-27 — Normalize IAPP command literals in Process checker
+
+- Exact Process run `52032733755` on `f2e9a97` passed the LLTD and rstats contracts, then failed step129 at `scripts/check_process_lifecycle_integration.py:3890`. The IAPP checker compares an operation string against `iappd_boot_compact`, which strips whitespace from the entire C block; expected command literals still contained spaces inside shell-command string literals.
+- Updated the checker to normalize each expected `command` literal before constructing the errno-reset → command → errno-capture matcher. A source simulation against live `start_services_once()` verified the three IAPP/TProxy operation sequences and their later `rc_service_start_status_with_errno()` aggregation order.
+- No production source changed; exact-head Process rerun required. The next source task is USB printer stop first-errno preservation across logging and sequential daemon stops. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Normalize rstats launch rollback source-order matcher
 
 - Exact Process run `52032343792` on `82d4b09` passed the LLTD multiline launch/errno/log/rollback contract and the preceding 127 assertions, then failed at `scripts/check_process_lifecycle_integration.py:3768`. The next raw matcher missed the wrapped `optional_daemon_rollback_failed_start("rstats", start_status, start_errno)` call in `start_rstats_enabled_unlocked()`.
