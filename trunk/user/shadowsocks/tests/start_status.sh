@@ -1212,7 +1212,7 @@ for failed_call in 1 2 3 4 5 6 7 8 9 10; do
 	fi
 	[ "$fw_rule_output" -eq 47 ] ||
 		fail "fw_rule masked iptables command $failed_call failure (got $fw_rule_output)"
-	[ "$(grep -c '^mock_iptables ' "$CALL_LOG")" -eq "$failed_call" ] ||
+	[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq "$failed_call" ] ||
 		fail "fw_rule continued after iptables command $failed_call failed"
 done
 echo "Shadowsocks firewall bypass and redirect rule status propagation regression: PASS"
