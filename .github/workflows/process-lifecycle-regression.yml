@@ -2981,7 +2981,7 @@ jobs:
               assert "WIFEXITED(wait_status)" not in starter_body
           assert "test_firmware_update_shell_wait_status_is_normalized" in snapshot_test
           assert "test_firmware_update_shell_wait_status_is_normalized();" in snapshot_test
-          flash_body = c_function_body(rc, "flash_firmware(void)")
+          flash_body = c_function_body(rc, "flash_firmware")
           assert "int script_wait_status, script_errno, script_status;" in flash_body
           script_call = 'script_wait_status = doSystem("%s %d", script_name, 0);'
           script_call_at = flash_body.index(script_call)

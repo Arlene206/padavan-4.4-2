@@ -1,3 +1,12 @@
+## 2026-12-27 — 修正 firmware-update rollback checker 的函数名参数
+
+- Process inventory/lifecycle run #52086049989（SHA `7e7445422cd4ab04a12d4c193e349921fe9900c9`）中 firmware-update snapshot 和 selective rollback regression 本身 PASS，随后 inline checker 抛出 `AssertionError: missing function definition: flash_firmware(void)`。
+- 根因已明确：`c_function_body(source, function_name)` 内部自行追加 `(` 搜索函数定义，调用端却传入了含括号的 `flash_firmware(void)`，实际搜索字符串成为 `flash_firmware(void)(`。`rc.c` 中 `static int\nflash_firmware(void)` 定义存在且无需改产品源码。
+- 将 checker 参数改为裸函数名 `flash_firmware`，让 helper 匹配真实定义并保留前一行 `static` 声明校验。新 SHA 的 Process lifecycle workflow 待验证。
+- Parent SHA：02806aad405c8a55b1706c2617785ff56114f944。此为 CI source-checker false failure，产品 rollback policy test 已经 PASS。
+
+---
+
 ## 2026-12-27 — 修正 USB printer hook errno-clear 顺序检查边界
 
 - USB storage #52085513995（SHA `7013c1cc085b5f52031da627fcd8792a25b1bb59`）继续在 caller graph step 失败。对照 traceback 行号与该 SHA 的 exact workflow/source 后，失败实际来自 `assert "errno = 0;" in hook_launch`，不是声明检查。

@@ -1,25 +1,26 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 parent/main：`7e7445422cd4ab04a12d4c193e349921fe9900c9`；本提交修正 storage workflow 对 USB printer hook errno-clear 的切片范围。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复及 main/backup 核验已在对话开头完成。
-- 最新产品修复：`468d5ab...` shared `_eval` signaled wait-status -> EIO；`7e74454...` VPN client up/down optional script wait-status normalization。
+- 本次 parent/main：`02806aad405c8a55b1706c2617785ff56114f944`；本提交修正 Process workflow 对 `flash_firmware` 的函数名参数。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup recovery/main/backup 检查已在对话开始完成，不重复。
+- 最新产品修复 `7e744542...`：VPN client up/down optional script 的 raw wait status 现在统一归一化为 errno-style status。
+- 最新 checker 修复 `02806aad...`：USB printer hook 的 errno clear 检查从错误的子切片移到完整 `printer_start` 函数体。
 
-## 最近 exact-SHA CI
-- Shared `_eval` #52084956026 SUCCESS；GPIO #52085277003 SUCCESS；VPN server lifecycle #52084133614 SUCCESS；OpenVPN PID-file authority #52084349656 SUCCESS。
-- VPN callback fix `7e744542...` 的新 runs #52086050143 (VPN client DNS restore) QUEUED、#52086050041 (VPN server lifecycle) QUEUED、#52086050177 (VPNC attach) IN_PROGRESS；需核对同一 SHA 的后续结果。
-- USB storage #52085513995（SHA `7013c1...`）失败于 graph checker 的 errno clear 子切片断言。本提交将 clear 检查移至 enclosing `printer_start` 函数体。
-- Process lifecycle #52086050188 (SHA `7e74454...`) queued；旧 `cb0d4c9...` run 报过 `flash_firmware(void)` definition extraction failure，但当前源文件已定义该函数，应以新 SHA 运行判断是否仍存在。
+## Exact-SHA CI
+- `7e744542...` VPN client DNS restore #52086050143 SUCCESS；VPN server lifecycle #52086050041 SUCCESS（含 route lease source checker 和 callback policy）；VPNC attach #52086050177 SUCCESS；Process inventory #52086050188 SUCCESS。
+- 同一 SHA 的 XY-C1 #52086050114、Wireless DBDC #52086050144 在最后查询仍 IN_PROGRESS；NVRAM transaction #52086050003 SUCCESS。
+- Process full lifecycle #52086049989 FAIL：firmware-update service snapshot and selective rollback C regression PASS，inline source checker 随后调用 `c_function_body(rc, "flash_firmware(void)")`，而 helper 自己会再追加 `(`，最终找不到 `flash_firmware(void)(`。本提交只将参数改为 `flash_firmware`。
+- USB storage on `02806aad...` #52086291937 上次查询 IN_PROGRESS；更早的 `7013c1...` fail 原因是 errno clear check 放在以 command 开始的 `hook_launch` 子片段内，本提交已改到完整函数体定位。
 
 ## 下一项第一任务
-1. 检查本提交 exact-head storage-hotplug Actions，若继续失败按下一个 traceback 修复。
-2. 检查 `7e74454...` VPN callback 回归/source checker 与 Process lifecycle 的 exact-SHA 结果。
-3. 继续审查 `doSystem()/system()` raw wait-status 进入 errno-style caller 的真实边界，优先独立产品缺陷。
-4. 所有改动继续完整 Git tree、单一 commit、expected-SHA non-force 更新，并保持 handoff/dev_log 准确。
+1. 核验本提交 exact-head Process lifecycle，确认 firmware-update source checker 通过；若仍失败按新 log 修复。
+2. 核验 `02806aad...` USB storage workflow，确认 printer hook 顺序 contract pass。
+3. 复查 `7e744542...` XY-C1/DBDC 最终结果；PENDING 时继续其它独立任务。
+4. 继续有证据地处理 raw wait-status 和 errno-style return 的边界，保持 process presence tri-state 语义不变。
 
 ## 验证边界
-- 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或硬件测试通过。
-- L3 需要同一产品源 SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证未完成。
+- 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或实机验证通过。
+- L3 仍需同一产品源 SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证未完成。
 ---
 
 # 2026-12-26 接力检查点（最新）
