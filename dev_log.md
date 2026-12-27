@@ -1,3 +1,10 @@
+## 2026-12-27 — Anchor Process boot matcher to the actual function definition
+
+- Exact Process run `52033876191` on `d374870` passed the earlier SkipDBv2 extraction stage, then failed at the IAPP/TProxy boot contract because `c_function_body(..., "start_services_once("` matched the preceding documentation comment and extracted the unrelated `services_protected_listener_start_status()` body.
+- Anchor the checker to the complete definition signature `start_services_once(int is_ap_mode, int *fatal_rollback_status)`. The next compact-token assertion also contained spaces inside the diagnostic literal even though its source block is whitespace-compacted; align that one expected literal to its compact representation. A source-level simulation confirms IAPP restart → TPROXY load → IAPP test order and the complete SkipDBv2 errno/status contract. Production C unchanged; exact-head Process rerun required. Full local checker/test execution NOT RUN.
+
+---
+
 ## 2026-12-27 — Align USB modem reconnect errno checker to production ternary
 
 - Storage hotplug run `52033300838` on `ff3e2ac` failed at step64 in `scripts/check_storage_safe_remove.py:1040`. The checker expected separate `if (status > 0) errno = status; else errno = errno-or-EIO` statements, but live `safe_remove_usb_device()` uses the equivalent ternary `wan_reconnect_errno = wan_reconnect_status > 0 ? wan_reconnect_status : (errno > 0 ? errno : EIO);`.

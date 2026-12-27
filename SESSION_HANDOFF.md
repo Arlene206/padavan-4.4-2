@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `d374870e3eceb913f9049b4f111c7a66e582087a`; the Process checker now uses brace-aware C function extraction for the complete `start_services_once()` body. The next Process exact-head run is pending. Storage hotplug regression exposed a stale WAN reconnect errno matcher (if/else expected, ternary implemented); this slice aligns the checker to the exact ternary while retaining errno restoration and fail-before-success return order.
+- Active source/test baseline at this checkpoint: main SHA `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` (documentation-only descendant of the `93f9bdf` checker baseline). Process checker uses brace-aware C extraction; its exact `d374870` run exposed that the generic `start_services_once(` token matched a preceding comment, followed by a whitespace-compacted SkipDBv2 matcher retaining spaces inside a C string literal. Both checker-only defects are corrected in the current change. Storage hotplug exact run `52034017273` on `93f9bdf` PASS. Log overflow was repaired and AI handoff contract run `52034471279` on `c1e3b36` PASS.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,11 +51,13 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Production USB printer first-errno fix is in `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`; candidate source-order contract simulation passed, pending full exact-head CI.
-2. Process exact run `52033300816` on `ff3e2ac` failed step129 at the SkipDBv2 checker because the hand-built `.split("\\n}\\n")` extraction truncated `start_services_once()` at a nested block. `d374870` changes this to the existing brace-aware `c_function_body()` helper. New exact-head Process run must confirm APP_SKIPDBV2 and reach the USB printer source-contract block.
-3. Storage hotplug run `52033300838` on `ff3e2ac` failed step64 because its checker expected separate `if/else` errno assignment, but current `safe_remove_usb_device()` uses the equivalent ternary `wan_reconnect_status > 0 ? wan_reconnect_status : (errno > 0 ? errno : EIO)`. This commit updates only the checker to match the production ternary and explicitly retains diagnostic → errno restore → failure return → success return order.
-4. XY-C1 exact run `52033300845` and DBDC `52033300944` remain separate build gates; DBDC JCG-836PRO had an upstream HTTP 503 fetching `sys/queue.h`, retry failed job only after parent completion.
-5. Local C/Python execution NOT RUN; XY-C1 L3 and physical-router L4 NOT VERIFIED.
+1. The USB printer first-errno production fix is in `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`. It preserves the primary status+errno across each daemon stop, diagnostics, aggregate cleanup and transaction abort.
+2. Storage hotplug checker fix is in `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4`; exact Storage run `52034017273` PASS.
+3. Process checker fix `d374870e3eceb913f9049b4f111c7a66e582087a` repaired the SkipDBv2 full-function extraction. Its exact run `52033876191` then revealed two additional checker defects: the generic signature search matched a doc comment before the C function, and the compact SkipDBv2 matcher retained whitespace inside a diagnostic string. Both are addressed in the current checker change; exact-head Process rerun is required.
+4. Development-log rolling rotation commit `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete records into `docs/dev-log/2026/12/part-086.md`; exact AI handoff contract `52034471279` on that SHA PASS.
+5. XY-C1 workflow `52034017257` on `93f9bdf` passed host checks, but Build XY-C1, TRX verification and artifact upload were skipped by the firmware-input detector. This is host-only evidence, not L3.
+6. Earlier DBDC matrix `52033300944` had a JCG-836PRO cross-build failure caused by upstream HTTP 503 fetching `sys/queue.h`; inspect whether its parent has completed before retrying only that failed matrix job.
+7. Local C/Python test execution NOT RUN. Actual MIPS/uClibc firmware L3 and physical-router L4 NOT VERIFIED.
 
 
 ## Verification boundary
@@ -63,9 +65,10 @@ This repository is developed continuously across GPT conversations. Recover once
 - Firewall exact `dd3f14a` `52030565631` PASS; PID1 exact `b71f056` `52031319289` PASS; SSH exact `607bc9c` `52031583511` PASS; networkmap exact `1cf014c` `52031695061` PASS; detect_internet exact `0c7e043` `52032122213` PASS.
 - LLTD daemon lifecycle `52032343756` and service-lifecycle ESRCH `52032343784` PASS on `82d4b09`.
 - Targeted MiniUPnP, LLTD, storage lease, AI handoff, M-SEARCH, options, select, UDP framing, HTTPD and 802.1x suites on `f2e9a97` PASS.
-- Process `52033300816` on `ff3e2ac` FAILED step129 because its old text split truncated the service-start body; `d374870` replaces it with brace-aware extraction. Exact `d374870` Process run pending.
-- Storage hotplug `52033300838` on `ff3e2ac` FAILED step64 only because its status/errno matcher expected if/else syntax rather than the source's ternary. This checker-only fix matches the ternary and asserts the full failure propagation order; exact-head rerun pending.
-- XY-C1 `52033300845` and DBDC `52033300944` not yet PASS. Local C compile/tests NOT RUN; L3/L4 NOT VERIFIED.
+- Exact Storage hotplug `52034017273` on `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4` PASS.
+- Exact Process `52033876191` on `d374870e3eceb913f9049b4f111c7a66e582087a` FAILED step129 on checker false positives. Both the function-signature anchor and compact diagnostic token are corrected in the current commit; next run must pass the full Process source contract.
+- Exact XY-C1 `52034017257` on `93f9bdf`: host checks PASS; Build/TRX/artifact steps SKIPPED, so L3 not verified.
+- Exact AI handoff `52034471279` on `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` PASS after lossless dev-log rotation. Local C/tests NOT RUN; hardware L4 NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
@@ -76,11 +79,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head Actions:
-- Process checker: confirm the brace-aware `start_services_once()` parser gets beyond SkipDBv2 and then passes the USB printer errno contract.
-- Storage hotplug: confirm the WAN reconnect checker now matches the real ternary and all later errno restoration/eject-state assertions pass.
-- Refresh XY-C1 build `52033300845` and DBDC cross-build `52033300944`; only rerun the failed JCG-836PRO matrix job after its parent workflow completes.
-- After these validation gates, continue one distinct caller-backed P1 task. Do not repeat already-PASS PID1/SSH/networkmap/detect-internet audits; physical router L4 remains separate.
+Fetch live `main` and inspect Actions for that exact SHA:
+- Confirm the Process source checker passes with the full function-definition signature and compact SkipDBv2 diagnostic token. The preceding exact failure was checker-only: a doc-comment match plus whitespace mismatch in a compacted string literal.
+- Confirm AI handoff validation remains green after the `part-086` archive rotation.
+- After Process validation, continue one distinct caller-backed P1 task from the whole-repository roadmap. Do not repeat already-PASS PID1/SSH/networkmap/detect-internet audits. Revisit the DBDC JCG-836PRO external-503 matrix only if its parent has completed; rerun only the failed job.
+- Physical router L4 remains separate; no current-source XY-C1 L3 result is claimed.
 
 
 ## Standing rules
