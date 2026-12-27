@@ -63,10 +63,9 @@ for function, message in (
     lookup = function.index("mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);")
     reset = function.rfind("errno = 0;", 0, lookup)
     capture = function.index("mtd_lookup_errno = errno;", lookup)
-    status = function.index(
-        "storage_rwfs_mtd_lookup_status(mtd_rwfs, mtd_lookup_errno)", capture
-    )
-    gate = function.index("if (mtd_lookup_status != 0)", status)
+    status = function.index("storage_rwfs_mtd_lookup_status(", capture)
+    status_args = function.index("mtd_rwfs, mtd_lookup_errno", status)
+    gate = function.index("if (mtd_lookup_status != 0)", status_args)
     restore_errno = function.index("errno = mtd_lookup_status;", gate)
     log = function.index(message, restore_errno)
     return_status = function.index("return mtd_lookup_status;", log)
