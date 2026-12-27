@@ -1,3 +1,11 @@
+## 2026-12-27 — 修正 XUPnPD wait-status checker 的字符串空格误报
+
+- XUPnPD run #52078567447（exact head 7880639391cb785f3b01760b26f9730accd69443）中，XUPnPD storage trust regression 与 staged directory-copy wait-status regression 两项 GNU89 + ASan/UBSan 测试均 PASS；source checker 第 5 步失败。
+- 根因：checker 对函数文本压缩空白时，也删除 shell command 字符串字面量内部空格，导致它不能匹配含空格的正确命令。生产 net.c 三处 command wait-status normalizer 均已存在；本次改为对原始函数文本匹配完整调用，再用 compact text 检查 errno capture/normalizer/return。
+- Parent SHA：672fce6cf7c1c29827db594f49b0ce2dbb12980e。未改产品 C，未本地执行 checker；修复后的 XUPnPD exact-head workflow 待 Actions 证明。
+
+---
+
 ## 2026-12-27 — 修正 IPv6 cleanup checker 的字符串空格误报
 
 - IPv6 service-type run #52078764608（exact head cc073ca0de8e166f77f896a05c1aa6473c226ac9）前 9 个编译和回归步骤全部 SUCCESS；第 10 步 checker 对两个 clear_all_* helper 报断言失败。

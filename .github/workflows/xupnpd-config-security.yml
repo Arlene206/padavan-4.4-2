@@ -113,7 +113,7 @@ jobs:
 
           stage_copy = body(source, "xupnpd_config_directory_stage_copy(void *context")
           stage_copy_compact = "".join(stage_copy.split())
-          assert 'wait_status=doSystem("cp -rf %s/. %s",source,stage_path);' in stage_copy_compact
+          assert 'wait_status = doSystem("cp -rf %s/. %s", source, stage_path);' in stage_copy
           assert "command_errno=errno;" in stage_copy_compact
           assert "status=rc_service_system_command_status(wait_status,command_errno);" in stage_copy_compact
           assert "errno=status;" in stage_copy_compact
@@ -121,7 +121,7 @@ jobs:
 
           stage_discard = body(source, "xupnpd_config_directory_stage_discard(void *context")
           stage_discard_compact = "".join(stage_discard.split())
-          assert 'wait_status=doSystem("rm -rf %s",stage_path);' in stage_discard_compact
+          assert 'wait_status = doSystem("rm -rf %s", stage_path);' in stage_discard
           assert "command_errno=errno;" in stage_discard_compact
           assert "status=rc_service_system_command_status(wait_status,command_errno);" in stage_discard_compact
           assert "errno=status;" in stage_discard_compact
@@ -130,7 +130,7 @@ jobs:
 
           runtime_copy = body(source, "start_xupnpd_locked(char *wan_ifname)")
           runtime_compact = "".join(runtime_copy.split())
-          assert 'copy_wait_status=doSystem("cp -f %s %s",tmp1,tmp2);' in runtime_compact
+          assert 'copy_wait_status = doSystem("cp -f %s %s", tmp1, tmp2);' in runtime_copy
           assert "copy_errno=errno;" in runtime_compact
           assert "copy_status=rc_service_system_command_status(copy_wait_status,copy_errno);" in runtime_compact
           assert "errno=copy_status;" in runtime_compact
