@@ -2125,8 +2125,7 @@ else
 fi
 [ "$flush_status" -eq 68 ] || fail "flush_r masked chain enumeration failure (got $flush_status)"
 [ ! -s "$IPTABLES_LOG" ] ||
-	fail "flush_r deleted rules before completing chain enumeration" ||
-	fail "flush_r continued to chain deletion after awk failed"
+	fail "flush_r deleted rules before completing chain enumeration"
 [ "$(cat "$FLUSH_AWK_SENTINEL")" = 'keep-last-good-awk' ] ||
 	fail "flush_r replaced the include after chain enumeration failed"
 
