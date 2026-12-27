@@ -569,10 +569,10 @@ jobs:
           assert service_start.count("start_vpn_server()") == 1
           vpn_start_guard = service_start.index("if (vpn_server_boot_start_allowed)")
           vpn_start_call = service_start.index("start_vpn_server()", vpn_start_guard)
-          vpn_start_denial = service_start.index("} else {", vpn_start_guard)
+          vpn_start_denial = service_start.index("} else if (!is_ap_mode) {", vpn_start_guard)
           assert vpn_start_guard < vpn_start_call < vpn_start_denial
           vpn_denial_branch = service_start[vpn_start_denial:]
-          assert "if (!is_ap_mode)" in vpn_denial_branch
+          assert "} else if (!is_ap_mode) {" in vpn_denial_branch
           assert "VPN server boot startup skipped: firewall/WAN prerequisites were not verified" in vpn_denial_branch
           assert "stop_vpn_server()" not in vpn_denial_branch
 
