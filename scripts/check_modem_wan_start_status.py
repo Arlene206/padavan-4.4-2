@@ -2333,8 +2333,8 @@ assert 'strcmp(route_mode,"IP_Bridged")==0' in tight(body(
 assert "test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed" in WIRELESS_TEST
 
 for signature, band, need_router_mode in (
-    ("start_wifi_apcli_wl(int radio_on)", "1", "1"),
-    ("start_wifi_apcli_rt(int radio_on)", "0", "bridge_managed"),
+    ("start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)", "1", "1"),
+    ("start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)", "0", "bridge_managed"),
 ):
     apcli_start = tight(body(NET_WIFI_SOURCE, signature))
     snapshot_call = (
@@ -2347,24 +2347,40 @@ for signature, band, need_router_mode in (
     assert "wireless_apcli_wisp_settings_status(" not in apcli_start
     assert "if(mode_status!=0){" in apcli_start
     assert "wireless_apcli_start_fail(ifname_apcli," in apcli_start
+    assert "cleanup_failure_status_out" in apcli_start
     if band == "1" or need_router_mode == "bridge_managed":
         assert "wireless_apcli_bridge_attach_status(is_wisp,0,is_ap_mode,&bridge_attach_to_lan)" in apcli_start
     mode_resolve = "wireless_apcli_bridge_attach_status(is_wisp,0,is_ap_mode,&bridge_attach_to_lan)"
     mode_error = "cannotverifyAP/routermodeforWISPbridgemembership"
     mode_rollback = (
-        "returnwireless_apcli_start_fail(ifname_apcli,1,-bridge_attach_status);"
+        "returnwireless_apcli_start_fail(ifname_apcli,1,-bridge_attach_status,cleanup_failure_status_out);"
         if band == "1" else
-        "returnwireless_apcli_start_fail(ifname_apcli,bridge_managed,-bridge_attach_status);"
+        "returnwireless_apcli_start_fail(ifname_apcli,bridge_managed,-bridge_attach_status,cleanup_failure_status_out);"
     )
     mode_ifup = "if(!wif_control_success(ifname_apcli,1))"
     if band == "1" or need_router_mode == "bridge_managed":
         assert mode_resolve in apcli_start
         assert mode_error in apcli_start and mode_rollback in apcli_start
-        assert mode_resolve in apcli_start
         assert apcli_start.index(mode_resolve) < apcli_start.index(mode_error)
         assert apcli_start.index(mode_error) < apcli_start.index(mode_rollback) < apcli_start.index(mode_ifup)
     else:
         assert mode_resolve not in apcli_start
+
+# Public startup entry points remain compatible; the optional LAN bridge
+# transaction consumes the separate rollback-completeness return channel.
+for public_signature, delegated_call in (
+    ("start_wifi_apcli_wl(int radio_on)", "returnstart_wifi_apcli_wl_internal(radio_on,NULL);"),
+    ("start_wifi_apcli_rt(int radio_on)", "returnstart_wifi_apcli_rt_internal(radio_on,NULL);"),
+):
+    assert delegated_call in compact_tokens(body(NET_WIFI_SOURCE, public_signature))
+for public_signature, delegated_call in (
+    ("start_wifi_apcli_wl_with_cleanup_status(int radio_on,", "returnstart_wifi_apcli_wl_internal(radio_on,cleanup_failure_status_out);"),
+    ("start_wifi_apcli_rt_with_cleanup_status(int radio_on,", "returnstart_wifi_apcli_rt_internal(radio_on,cleanup_failure_status_out);"),
+):
+    wrapper = compact_tokens(body(NET_WIFI_SOURCE, public_signature))
+    assert "if(!cleanup_failure_status_out)return-EINVAL;" in wrapper
+    assert delegated_call in wrapper
+
 apcli_cleanup = tight(body(
     NET_WIFI_SOURCE,
     "wireless_apcli_start_fail(const char *ifname, int bridge_managed,"
