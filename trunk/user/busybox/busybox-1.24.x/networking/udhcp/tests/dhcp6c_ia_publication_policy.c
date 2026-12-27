@@ -399,6 +399,15 @@ test_release_preparation_failure_retries_before_local_cleanup(void)
 }
 
 static void
+test_prefix_cleanup_retries_without_a_watchdog_timer(void)
+{
+	assert(dhcp6c_ia_prefix_cleanup_timerless_retry_required(1, 0));
+	assert(!dhcp6c_ia_prefix_cleanup_timerless_retry_required(1, 1));
+	assert(!dhcp6c_ia_prefix_cleanup_timerless_retry_required(0, 0));
+	assert(!dhcp6c_ia_prefix_cleanup_timerless_retry_required(0, 1));
+}
+
+static void
 test_ia_event_timer_is_retained_until_rebind_is_ready(void)
 {
 	assert(DHCP6C_IA_EVENT_RETRY_DELAY_MS == 5000ULL);
@@ -486,6 +495,7 @@ main(void)
 	test_unowned_ia_na_collision_is_never_claimed_or_removed();
 	test_owned_ia_na_address_can_be_reconciled_and_removed();
 	test_release_preparation_failure_retries_before_local_cleanup();
+	test_prefix_cleanup_retries_without_a_watchdog_timer();
 	test_ia_event_timer_is_retained_until_rebind_is_ready();
 	test_nobinding_request_has_a_bounded_retry_watchdog();
 	test_same_reply_retry_preserves_first_monotonic_receipt_time();

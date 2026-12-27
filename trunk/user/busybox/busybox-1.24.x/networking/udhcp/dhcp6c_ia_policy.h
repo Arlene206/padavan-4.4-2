@@ -43,6 +43,14 @@ dhcp6c_ia_release_timerless_retry_required(int release_started,
 	return !release_started && release_pending && !timer_present;
 }
 
+/* A failed kernel prefix deletion may have no retry timer after allocation fails. */
+static inline int
+dhcp6c_ia_prefix_cleanup_timerless_retry_required(int cleanup_pending,
+						  int timer_present)
+{
+	return cleanup_pending && !timer_present;
+}
+
 static inline unsigned long long
 dhcp6c_ia_release_retry_delay(int release_pending, int timer_present)
 {

@@ -45,6 +45,7 @@ struct iaprefix {
 	struct dhcp6_prefix pa;
 	unsigned long long updatetime_ms;
 	struct dhcp6_timer *timer;
+	int cleanup_pending; /* retry a failed kernel removal without a timer */
 	struct iactl *ctl;
 	int addr_owned; /* this IA successfully installed its NA address */
 
@@ -572,6 +573,58 @@ int dhcp6c_ia_has_timerless_release_pending(struct dhcp6_if *ifp)
 	return 0;
 }
 
+int dhcp6c_ia_has_timerless_prefix_cleanup(struct dhcp6_if *ifp)
+{
+	struct ia_conf *iac;
+	struct ia *ia;
+	struct iaprefix *sp;
+
+	if (ifp == NULL)
+		return 0;
+	TAILQ_FOREACH(iac, &ifp->iaconf_list, link) {
+		TAILQ_FOREACH(ia, &iac->iadata, link) {
+			if (ia->ctl == NULL)
+				continue;
+			TAILQ_FOREACH(sp, &ia->ctl->iaprefix_head, link) {
+				if (dhcp6c_ia_prefix_cleanup_timerless_retry_required(
+				    sp->cleanup_pending, sp->timer != NULL))
+					return 1;
+			}
+		}
+	}
+
+	return 0;
+}
+
+void dhcp6c_ia_retry_timerless_prefix_cleanup(struct dhcp6_if *ifp)
+{
+	struct ia_conf *iac;
+	struct ia *ia, *ia_next;
+	struct iaprefix *sp, *sp_next;
+
+	if (ifp == NULL)
+		return;
+	TAILQ_FOREACH(iac, &ifp->iaconf_list, link) {
+		for (ia = TAILQ_FIRST(&iac->iadata); ia != NULL; ia = ia_next) {
+			ia_next = TAILQ_NEXT(ia, link);
+			if (ia->ctl == NULL)
+				continue;
+
+			for (sp = TAILQ_FIRST(&ia->ctl->iaprefix_head);
+			     sp != NULL; sp = sp_next) {
+				sp_next = TAILQ_NEXT(sp, link);
+				if (dhcp6c_ia_prefix_cleanup_timerless_retry_required(
+				    sp->cleanup_pending, sp->timer != NULL))
+					(void)remove_iaprefix(sp, ia->ctl->type);
+			}
+
+			/* Match iapref_timo(): an empty or invalid IA must be freed. */
+			if (ia->ctl == NULL || !pref_isvalid(ia->ctl))
+				(void)remove_ia(ia);
+		}
+	}
+}
+
 static int remove_ia(struct ia *ia)
 {
 	struct ia_conf *iac = ia->conf;
@@ -1002,7 +1055,8 @@ static int remove_iaprefix(struct iaprefix *sp, int type)
 	return 0;
 
   retry:
-	/* The IA stays alive while this timer retries kernel cleanup. */
+	/* Preserve failed-removal state if allocating its retry timer also fails. */
+	sp->cleanup_pending = 1;
 	if (sp->timer == NULL)
 		sp->timer = dhcp6_timer_add(iapref_timo, sp);
 	if (sp->timer != NULL)

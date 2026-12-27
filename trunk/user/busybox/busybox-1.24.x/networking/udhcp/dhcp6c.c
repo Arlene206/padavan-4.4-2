@@ -436,10 +436,10 @@ static void client6_mainloop(void)
 {
 	struct dhcp6_if *ifp = &client6_config.dhcp6c_if;
 	struct timeval *w;
-	struct timeval release_retry_wait;
-	unsigned long long release_retry_deadline_ms = 0ULL;
-	unsigned long long now_ms, release_remaining_ms;
-	int ret, maxsock, restart_cleanup_started;
+	struct timeval ia_retry_wait;
+	unsigned long long ia_retry_deadline_ms = 0ULL;
+	unsigned long long now_ms, ia_retry_remaining_ms;
+	int ret, maxsock, restart_cleanup_started, ia_retry_pending;
 	int signal_snapshot_result;
 	fd_set r;
 
@@ -470,48 +470,55 @@ static void client6_mainloop(void)
 		}
 
 		/*
-		 * If Release preparation failed while the IA had no watchdog timer,
-		 * keep polling with a bounded select timeout and retry from the
-		 * event loop. This avoids a permanent shutdown/reload stall when
-		 * allocating the IA retry timer also fails.
+		 * A failed Release preparation or kernel prefix deletion can outlive
+		 * its own watchdog when allocating that timer fails. Keep the event
+		 * loop polling and retry timerless prefix removals even before shutdown.
 		 */
-		if (ifp->shutting_down || ifp->restart_pending) {
+		ia_retry_pending = dhcp6c_ia_has_timerless_prefix_cleanup(ifp);
+		if ((ifp->shutting_down || ifp->restart_pending) &&
+		    dhcp6c_ia_has_timerless_release_pending(ifp))
+			ia_retry_pending = 1;
+		if (ia_retry_pending) {
 			now_ms = monotonic_ms();
-			if (dhcp6c_ia_has_timerless_release_pending(ifp)) {
-				if (release_retry_deadline_ms == 0ULL) {
-					release_retry_deadline_ms = now_ms +
-						DHCP6C_IA_RELEASE_RETRY_DELAY_MS;
-				} else if (now_ms >= release_retry_deadline_ms) {
+			if (ia_retry_deadline_ms == 0ULL) {
+				ia_retry_deadline_ms = now_ms +
+					DHCP6C_IA_CLEANUP_RETRY_DELAY_MS;
+			} else if (now_ms >= ia_retry_deadline_ms) {
+				if ((ifp->shutting_down || ifp->restart_pending) &&
+				    dhcp6c_ia_has_timerless_release_pending(ifp))
 					release_all_ia(ifp);
-					if (dhcp6c_ia_has_timerless_release_pending(ifp))
-						release_retry_deadline_ms = monotonic_ms() +
-							DHCP6C_IA_RELEASE_RETRY_DELAY_MS;
-					else
-						release_retry_deadline_ms = 0ULL;
-				}
-			} else {
-				release_retry_deadline_ms = 0ULL;
+				if (dhcp6c_ia_has_timerless_prefix_cleanup(ifp))
+					dhcp6c_ia_retry_timerless_prefix_cleanup(ifp);
+
+				ia_retry_pending =
+					dhcp6c_ia_has_timerless_prefix_cleanup(ifp);
+				if ((ifp->shutting_down || ifp->restart_pending) &&
+				    dhcp6c_ia_has_timerless_release_pending(ifp))
+					ia_retry_pending = 1;
+				ia_retry_deadline_ms = ia_retry_pending ?
+					monotonic_ms() + DHCP6C_IA_CLEANUP_RETRY_DELAY_MS :
+					0ULL;
 			}
 		} else {
-			release_retry_deadline_ms = 0ULL;
+			ia_retry_deadline_ms = 0ULL;
 		}
 
 		client6_check_shutdown();
 		client6_check_restart();
 		w = dhcp6_timer_check();
-		if (release_retry_deadline_ms != 0ULL) {
+		if (ia_retry_deadline_ms != 0ULL) {
 			now_ms = monotonic_ms();
-			release_remaining_ms = now_ms < release_retry_deadline_ms ?
-				release_retry_deadline_ms - now_ms : 0ULL;
-			release_retry_wait.tv_sec =
-				(long)(release_remaining_ms / 1000ULL);
-			release_retry_wait.tv_usec =
-				(long)((release_remaining_ms % 1000ULL) * 1000ULL);
+			ia_retry_remaining_ms = now_ms < ia_retry_deadline_ms ?
+				ia_retry_deadline_ms - now_ms : 0ULL;
+			ia_retry_wait.tv_sec =
+				(long)(ia_retry_remaining_ms / 1000ULL);
+			ia_retry_wait.tv_usec =
+				(long)((ia_retry_remaining_ms % 1000ULL) * 1000ULL);
 			if (w == NULL ||
-			    release_retry_wait.tv_sec < w->tv_sec ||
-			    (release_retry_wait.tv_sec == w->tv_sec &&
-			     release_retry_wait.tv_usec < w->tv_usec))
-				w = &release_retry_wait;
+			    ia_retry_wait.tv_sec < w->tv_sec ||
+			    (ia_retry_wait.tv_sec == w->tv_sec &&
+			     ia_retry_wait.tv_usec < w->tv_usec))
+				w = &ia_retry_wait;
 		}
 		client6_check_shutdown();
 		client6_check_restart();

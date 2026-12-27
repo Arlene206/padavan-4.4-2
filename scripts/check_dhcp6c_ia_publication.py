@@ -459,6 +459,18 @@ assert release_fail < release_cleanup
 release_inventory = function_body(ia, "int dhcp6c_ia_has_timerless_release_pending(")
 assert "dhcp6c_ia_release_timerless_retry_required(" in release_inventory
 assert "ia->release_started, ia->release_pending, ia->timer != NULL" in release_inventory
+prefix_cleanup_inventory = function_body(ia, "int dhcp6c_ia_has_timerless_prefix_cleanup(")
+assert "dhcp6c_ia_prefix_cleanup_timerless_retry_required(" in prefix_cleanup_inventory
+assert "sp->cleanup_pending, sp->timer != NULL" in prefix_cleanup_inventory
+prefix_cleanup_retry = function_body(ia, "void dhcp6c_ia_retry_timerless_prefix_cleanup(")
+assert "remove_iaprefix(sp, ia->ctl->type)" in prefix_cleanup_retry
+assert "TAILQ_NEXT(sp, link)" in prefix_cleanup_retry
+assert "pref_isvalid(ia->ctl)" in prefix_cleanup_retry
+remove_prefix = function_body(ia, "static int remove_iaprefix(struct iaprefix *sp, int type)")
+assert "sp->cleanup_pending = 1;" in remove_prefix
+assert "dhcp6_timer_add(iapref_timo, sp)" in remove_prefix
+assert "dhcp6c_ia_prefix_cleanup_timerless_retry_required" in policy
+assert "test_prefix_cleanup_retries_without_a_watchdog_timer" in test
 free_resources = function_body(client, "static void free_resources(int force)")
 assert "if (!force && ev->state == DHCP6S_RELEASE)" in free_resources
 restart_check = function_body(client, "static void client6_check_restart(void)")
@@ -483,9 +495,11 @@ assert "ifp->restart_pending = 1;" in mainloop
 assert "free_resources(0);" in mainloop
 assert "dhcp6c_ia_has_timerless_release_pending(ifp)" in mainloop
 assert "release_all_ia(ifp);" in mainloop
-assert "release_retry_deadline_ms" in mainloop
-assert "release_retry_wait" in mainloop
-assert "DHCP6C_IA_RELEASE_RETRY_DELAY_MS" in mainloop
+assert "dhcp6c_ia_has_timerless_prefix_cleanup(ifp)" in mainloop
+assert "dhcp6c_ia_retry_timerless_prefix_cleanup(ifp)" in mainloop
+assert "ia_retry_deadline_ms" in mainloop
+assert "ia_retry_wait" in mainloop
+assert "DHCP6C_IA_CLEANUP_RETRY_DELAY_MS" in mainloop
 assert "client6_startall(1);" not in mainloop
 check_exit = function_body(client, "static void check_exit(int force)")
 assert "ifp->shutting_down" in check_exit

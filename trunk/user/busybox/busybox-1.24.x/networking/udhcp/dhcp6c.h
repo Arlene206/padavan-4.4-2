@@ -174,6 +174,8 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 		IF_FEATURE_DHCP6_AUTH(, struct authparam *));
 void release_all_ia(struct dhcp6_if *);
 int dhcp6c_ia_has_timerless_release_pending(struct dhcp6_if *);
+int dhcp6c_ia_has_timerless_prefix_cleanup(struct dhcp6_if *);
+void dhcp6c_ia_retry_timerless_prefix_cleanup(struct dhcp6_if *);
 
 /* dhcp6c.c */
 #define MAX_ELAPSED_TIME 0xffff
