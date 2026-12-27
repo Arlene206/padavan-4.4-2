@@ -1,3 +1,30 @@
+# 2026-12-27 最新接力检查点
+
+## 当前提交与 CI
+- 当前父 SHA：`84ef1978255cfb715769e1d23156c3054a7459d1`（`test(rc): compare lifecycle source offsets consistently`）。
+- Process lifecycle run #52096048743（job `161085785317`）在 156 steps 中仅最后的共享库/RC integration boundary 检查失败；首个 traceback 位于 `scripts/check_process_lifecycle_integration.py:5508`：检查器寻找 `hddtune_status = system(...)`。实际 `rc.c::notify_rc()` 保存 `hddtune_wait_status = system(...)`，立即捕获 errno，通过 `rc_service_system_command_status(wait_status, errno)` 归一化，再以三字段日志记录并合并 action result。
+- 根因是另一条遗留 checker 契约错误地把 `system(3)` 的 raw wait status 当作普通 service-start return status；不是产品 C 源码缺陷。本次修正 HDD tuning 调用变量、command normalizer、三字段诊断及参数顺序断言。
+- 同 SHA AI handoff run #52096048806 PASS。Process 155 个前序步骤均通过，只有最后一项旧 checker 断言失败。
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` 保持原 SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`；本轮没有触碰备份。
+
+## WAN6 路由状态审查
+- 已检查 `net_wan6.c` 的 DHCPv6/native route、6rd prefix 和 SIT endpoint route cleanup 主路径，以及 `wan6_native_route_policy.h`、`wan6_sit_route4_policy.h`、`dhcp_route_ownership.h`、`wan6_teardown_policy.h` 等 helper 和相应 tests。
+- 当前没有已证实的产品路由残留/错误删除问题：native route rollback 逆序清理、保留失败 entry 供重试、保存 first status/errno；SIT endpoint route 记录仅在成功 delete/已不存在后清除，删除失败保留记录；DHCP manifest 按 service owner 严格持久化，shared route 只解除单 owner reference，失败 delete 保留行，manifest publish 失败则回滚已删 route。
+- 下一轮可继续深入 `dhcp_route_ownership_cleanup_snapshot_ex()` 的清理失败/manifest publish rollback errno 传播及其 WAN/IPTV caller；当前没有对该问题作出缺陷结论，不要凭推测改代码。
+
+## 下一项第一任务
+1. 检查本次新提交 exact-head Process lifecycle 和 AI handoff push Actions；如 Process 失败，读取最先 traceback，继续修正 stale checker 或真实 defect。
+2. 继续审查 WAN6 route ownership cleanup 的 first-error/errno 语义和 caller transaction；重点检查 cleanup 的 delete callback、manifest save/publish 失败、restore callback、unlock 错误之间 primary status 与 errno 是否保持一致，以及上层是否按 errno 进行后续决策。只有证明有可观察错误后，才补回归测试与源码修复。
+3. 不重复已关闭的 WDS/APCLI/DBDC、PID1 wait/reap、PID-file ENOENT/procfs UNKNOWN、setsid identity、shutdown storage gate 项目。
+4. 每次写入前重新获取 live `main`，以完整 Git tree + 一个 commit 发布，使用 expected SHA 和 `force=false`；冻结备份只读。
+
+## 验证边界
+- 当前环境没有完整本地 checkout；没有本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建结果。
+- 父 SHA Process 155 个前序 steps 全部通过；最后一步只因旧 HDD tune source assertion 失败。新提交 exact-head Actions 待核验。
+- 无本轮 XY-C1 MIPS Build/TRX/artifact 或硬件实机结果；Firmware L3 / 硬件 L4 未验证。
+
+---
+
 # 2026-12-27 接力检查点更新
 
 ## 当前基线与精确 SHA CI

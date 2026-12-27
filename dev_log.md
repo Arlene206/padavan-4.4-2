@@ -1,3 +1,11 @@
+## 2026-12-27 — 对齐 HDD tuning system(3) wait-status 检查契约
+
+- 父 SHA `84ef1978255cfb715769e1d23156c3054a7459d1` 的 Process run #52096048743（job `161085785317`）仅在最后 RC integration boundary 检查失败，traceback 指向 `check_process_lifecycle_integration.py:5508`；其余 155 个步骤通过。AI handoff #52096048806 PASS。
+- `rc.c::notify_rc()` 实际使用 `hddtune_wait_status = system("/sbin/hddtune.sh")`，捕获 errno 后调用 `rc_service_system_command_status(hddtune_wait_status, hddtune_errno)`，诊断记录 normalized status/raw wait status/errno，再合并 action result。旧 checker 错误要求 raw system wait status直接落入 `hddtune_status` 并调用 start-status helper。
+- 修正 `scripts/check_process_lifecycle_integration.py`，增加 raw wait status、errno normalizer 实参与三字段日志参数顺序断言；无产品 C 源码变化。新 SHA exact-head Actions 待核验。
+
+---
+
 ## 2026-12-27 — 修正 IAPP/TPROXY first-error 顺序断言的索引空间
 
 - 父 SHA `55d6fec9e3e8420730f641d1f49d67437ec98896` 的 Process run #52095568411 执行完 156 步，最后在 `check_process_lifecycle_integration.py:4162` 失败。
