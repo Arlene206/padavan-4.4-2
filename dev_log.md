@@ -1,3 +1,13 @@
+## 2026-12-26 — Gate manual radio-toggle ON on watchdog readiness; repair firmware include dependency
+
+- Production commit bbbf53080a402b5d3827d8d8cbceef00a6f02b7b fixes a caller-backed gap in manual_toggle_radio_operation(): the function previously discarded notify_watchdog_wifi() status and could proceed with radio activation after watchdog notification failed. ON now requires a successful notification before the radio-control functions; OFF remains available despite notification failure.
+- Added watchdog_wifi_toggle_notification_error() policy, GNU89/ASan/UBSan regression coverage for ON/OFF and invalid selectors, and Process/watchdog/Wireless source-order contracts.
+- Exact bbbf firmware builds uncovered a real compile/link failure: net_wifi.c used the static-inline policy helper without including watchdog_signal_policy.h. XY-C1 run 52042795822 and DBDC run 52042795765 failed in firmware build with an implicit declaration and undefined reference. This was a source dependency defect, not a checker failure.
+- Production commit 63e344767ef62f6615fc1cddf87cdadd0766a1df adds the missing include. Exact current-SHA Process 52043588497 PASS (156/156), Wireless radio 52043588457 PASS (26/26), watchdog signal 52043588534 PASS (17/17), and NVRAM transaction audit 52043588486 PASS (25/25). XY-C1 52043588469 and DBDC 52043588507 remained IN_PROGRESS at Build (XY: 56/63 steps, each DBDC board: 8/14); logs are not downloadable until jobs complete. Firmware L3 NOT VERIFIED for 63e344; physical-router L4 NOT VERIFIED; full local C/Python suite NOT RUN.
+- The earlier Python checker formatting failures on bbbf530 (multi-line C call expected as a single-line string) were corrected by whitespace-normalized source assertions in 2b92a8a867d1f11657b0b9f5f53571c9100c617e; exact reruns on that SHA passed.
+
+---
+
 ## 2026-12-26 — Recover dropped watchdog Wi-Fi state notifications
 
 - Found a caller-backed lifecycle gap: notify_watchdog_wifi() silently discarded ENOENT/ESRCH from the identity-bound PID-file signal. A stopped/missing watchdog therefore missed manual radio/guest state changes, while callers continued their transition without first restoring the monitor.
