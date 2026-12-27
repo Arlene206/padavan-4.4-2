@@ -1,6 +1,6 @@
 # Cross-session execution mandate
 
-Recover once, then execute. Before context exhaustion, finish the current safe slice and update this handoff with the source baseline, exact-SHA test evidence, and the next concrete task. Each logical task uses one atomic main commit: create all changed blobs and one complete tree before creating the commit, then advance `main` with a non-forced compare-and-swap using the expected SHA. Do not create development branches or PRs, and never alter the immutable backup.
+Recover once, then execute. Before context exhaustion, finish the current safe slice and update this handoff with source baseline, exact-SHA test evidence, and the next concrete task. Each logical task uses one atomic main commit: create all changed blobs and one complete Git tree before creating the commit, then advance `main` with a non-forced compare-and-swap using the expected SHA. Do not create development branches or PRs, and never alter the immutable backup.
 
 ## Mandatory handoff checkpoint
 
@@ -9,35 +9,36 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Base `main` before this slice: `95443ee499c9e240836310b118038915778d8034` (`fix(aria2): propagate source preparation patch failures`). This slice creates one atomic source+test+handoff commit; resolve the result SHA from live HEAD next time.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- PR #1 remains closed/unmerged; its valid earlier changes were ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`. No complete local checkout is available; use GitHub Git objects for main-only atomic commits.
+- Base `main` before this slice: `43ddf51bbafd8f3273bf95698f28e455a4b3940c` (`fix(aria2): reapply required patch after interrupted extraction`). This slice adds a Shadowsocks source/host-regression atomic commit; obtain resulting SHA from live main on next handoff.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged, read-only.
+- PR #1 remains closed/unmerged; prior valid work was ported directly to main in `74b66ff960457379518d13c723c44a3515e6a228`. No complete local checkout is available; GitHub complete-tree objects only.
 
 ## Completed work and exact-SHA evidence
 
-- Dogcom CLI path hardening at `457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e`; CLI host regression #52171229394 PASS.
-- Dogcom DHCP/PPPoE parser guards and fail-fast CI at `1bef6e18e09bf041b94fd1322d5fb50d99827469`; exact Dogcom workflow #52172811333 PASS on that SHA (patch application, package build/warning gate, CLI invalid-path cases, DHCP/PPPoE blank/whitespace/value-less parser tests).
-- LAN DNS NULL normalization before the legacy `foreach` macro at `4d33c54345cb68525323cc31bda157e9da22d77a`. WAN DHCP callback #52173463939 PASS on exact 4d33; NVRAM audit #52173464145, Process lifecycle #52173463858, DNSMasq #52173463966, WAN route #52173464142, firewall #52173463955, HTTPD #52173464005, 802.1x #52173464021, wireless #52173463870 and associated LAN/MiniUPnP/switch/Samba/signal/IPv6/resolver/AI host checks PASS on 4d33.
-- DBDC production workflow #52173464020 on exact SHA 4d33 has now COMPLETED PASS: both JCG-Q10Pro/MT7915_DBDC and JCG-836PRO/MT7615_DBDC builds passed, as did RC/TRX verification and artifact uploads. (No physical-router L4.)
-- XY-C1 #52173463850 on exact 4d33 remained `in_progress` at the last poll, with host checks still advancing and Build/TRX/artifact pending. Require all those stages before L3.
-- Docs-only descendant `34b48536b4b0bcae0cd93d7d99bb6079a569edf0` synchronized handoff/dev log/roadmap; no exact push workflows ran for that docs-only SHA.
+- Dogcom CLI hardening: `457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e`, CLI host regression #52171229394 PASS.
+- Dogcom DHCP/PPPoE parser guards + workflow fail-fast: `1bef6e18e09bf041b94fd1322d5fb50d99827469`; exact Dogcom #52172811333 PASS (patch, package build/warnings, CLI invalid paths, both config parsers).
+- LAN DNS NULL normalization before legacy `foreach`: `4d33c54345cb68525323cc31bda157e9da22d77a`; WAN DHCP callback #52173463939 PASS on 4d33; DBDC #52173464020 PASS on that exact SHA for JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 including Build/TRX/artifacts; XY-C1 #52173463850 also PASS on that exact SHA through Build/TRX/artifacts. No physical router L4.
+- Aria2 patch fail-fast: `95443ee499c9e240836310b118038915778d8034`; exact Actions #52174695013 passed make regression, upstream configure/compile, confinement runtime and shipped MIPS/uClibc helper link-check.
+- Aria2 interrupted-extraction recovery: `43ddf51bbafd8f3273bf95698f28e455a4b3940c`; exact #52175051263 was still in progress at last check, Make-target recovery regression and configure/compile passed, nested-output and MIPS/uClibc checks pending. XY-C1 #52175051249 on 43dd was at Build; no L3 claim.
+- AI handoff checker #52175051258 PASS on 43dd; earlier ancestor #52174310381 failed a missing heading, corrected and validated on 43dd.
 
-## Active task: Aria2 Makefile source-preparation correctness
+## Active task: Shadowsocks TPROXY cleanup must not hide orphaned kernel state
 
-1. Commit `95443ee499c9e240836310b118038915778d8034` fixed a genuine error-propagation defect: `extract_test` had a compound recipe where a failed `disable-doc-test.patch` could be masked by a later successful storage patch. It added `set -eu` and a make-driven regression using fake tar/patch tools. Exact workflow #52174695013 on 95443 checked out source, installed dependencies, downloaded upstream Aria2, applied the package patches, and its `Verify package setup is serialized under parallel make` step (including the regression) PASSED; upstream configure/compile was still in progress at last poll.
-2. A second recovery defect was found in the same recipe: the documentation patch ran only inside `if [ ! -d $(SRC_NAME) ]`. If extraction completed and the patch failed or the build was interrupted, the next run saw an existing source directory and permanently skipped the missing documentation patch. This slice moves that patch to an unconditional idempotent forward-apply/reverse-dry-run check, just like the storage-path patch.
-3. The expanded regression reproduces three states using the real Make target: failed forward patch cannot be masked; retry repairs an already extracted source directory; and an already-applied patch is accepted only when reverse dry-run verifies it. Exact-head workflow for this slice is pending. No local build/test because there is no full checkout.
+- Existing `ss-rules:flush_r()` propagated iptables save/parse/chain/include failures but ignored every TPROXY `ip rule del`, local loopback route deletion and ten `ipset -X` failures. Failed deletion could leave stale fwmark→loopback routing or busy ipsets while cleanup returned success.
+- Added live-state queries before removal; already-absent state is idempotent success. Deletes that fail are checked again to handle concurrent disappearance, otherwise their backend failure propagates. Duplicate rule/route removal is bounded to 32 attempts. Each SS-owned set is enumerated and destroyed only if present; persistent failure stops cleanup before publishing an empty firewall include.
+- Added state-file injected rule/route/ipset failure cases and successful cleanup assertions to `trunk/user/shadowsocks/tests/start_status.sh`. The existing Shadowsocks lifecycle Action runs the start-status regression.
+- Exact-head Actions for this slice are pending; no local checkout, test, product build or physical L4.
 
 ## Verification boundary
 
-- Dogcom L2 host validation PASS on exact SHA 1bef (#52172811333).
-- LAN callback and broad host validation PASS on exact SHA 4d33; DBDC production L3 PASS for 4d33 (#52173464020, both boards, TRX and artifacts). XY-C1 #52173463850 still in progress at last poll; no aggregate current-main L3 claim until its TRX/artifact also pass.
-- Aria2 first-step make regression PASSED on exact SHA 95443 in #52174695013; configure/compile, path-confinement runtime and MIPS/uClibc smoke were not yet complete at last poll. The additional interrupted-extraction regression in this slice is pending exact-head Actions.
-- No local firmware build, no XY-C1 L3 for current main, and no physical-router L4 are claimed.
+- Dogcom L2 PASS on exact SHA 1bef (#52172811333).
+- LAN host checks and production XY-C1/DBDC L3 PASS on exact 4d33; no physical L4.
+- Aria2 full compile/confinement/MIPS helper link check PASS on 95443. Descendant 43dd Aria2 and XY-C1 workflows were pending at last poll; exact latest tree completion needed.
+- Shadowsocks changes have not run on CI yet. No local shell tests or hardware validation claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Aria2 path-confinement Actions for this slice. Verify all three make-target cases pass; then require upstream configure/compile, path-confinement runtime, and MIPS/uClibc pinned-path smoke.
-2. Poll XY-C1 #52173463850 on exact production SHA `4d33c54345cb68525323cc31bda157e9da22d77a` through Build, TRX and artifact upload. DBDC for 4d33 already passed on both supported boards.
-3. Continue a distinct P1 service-lifecycle or network/router-state defect. Do not repeat closed Dogcom parser, DHCPv6 IA, DHCP route, APCLI/main-AP rollback, WDS/APCLI/DBDC startup, or LAN DNS macro slices absent new evidence.
-4. Keep main-only complete-tree atomic commits, expected-SHA non-forced ref updates and the immutable backup unchanged. Record only exact-SHA evidence; never invent local tests or CI results.
+1. Inspect exact-head Shadowsocks lifecycle Actions. Confirm shell syntax, original startup status, new TPROXY rule/route/ipset injected cleanup failure tests, process/lifecycle tests and source-contract checker pass. Fix any actual failed step from its logs.
+2. Poll Aria2 #52175051263 and XY-C1 #52175051249 for exact SHA 43dd; require upstream compile, nested output/traversal, MIPS/uClibc helper smoke and XY Build/TRX/artifact before assigning L3.
+3. Continue a distinct P1 network or service-lifecycle defect. Do not repeat closed Dogcom, LAN DNS macro, DHCPv6 IA, DHCP routes or wireless teardown work without new failure evidence.
+4. Keep main-only atomic complete trees, expected-SHA non-forced updates and immutable backup. Record exact SHAs; never invent local/hardware results.

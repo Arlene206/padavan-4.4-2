@@ -2256,8 +2256,48 @@ awk() {
 	fi
 	command awk "$@"
 }
-ip() { return 0; }
-ipset() { return 0; }
+MOCK_IP_RULES_FILE=${MOCK_IP_RULES_FILE:-/dev/null}
+MOCK_IP_ROUTES_FILE=${MOCK_IP_ROUTES_FILE:-/dev/null}
+MOCK_IPSET_NAMES_FILE=${MOCK_IPSET_NAMES_FILE:-/dev/null}
+IP_LOG=${IP_LOG:-/dev/null}
+IPSET_LOG=${IPSET_LOG:-/dev/null}
+ip() {
+	printf '%s\\n' "$*" >> "$IP_LOG"
+	case "$*" in
+		"rule show")
+			[ "${MOCK_IP_RULE_SHOW_STATUS:-0}" -eq 0 ] || return "$MOCK_IP_RULE_SHOW_STATUS"
+			cat "$MOCK_IP_RULES_FILE"
+			;;
+		"rule del fwmark 0x01/0x01 table 100")
+			[ "${MOCK_IP_RULE_DELETE_STATUS:-0}" -eq 0 ] || return "$MOCK_IP_RULE_DELETE_STATUS"
+			: > "$MOCK_IP_RULES_FILE"
+			;;
+		"route show table 100")
+			[ "${MOCK_IP_ROUTE_SHOW_STATUS:-0}" -eq 0 ] || return "$MOCK_IP_ROUTE_SHOW_STATUS"
+			cat "$MOCK_IP_ROUTES_FILE"
+			;;
+		"route del local 0.0.0.0/0 dev lo table 100")
+			[ "${MOCK_IP_ROUTE_DELETE_STATUS:-0}" -eq 0 ] || return "$MOCK_IP_ROUTE_DELETE_STATUS"
+			: > "$MOCK_IP_ROUTES_FILE"
+			;;
+		*) return 0 ;;
+	esac
+}
+ipset() {
+	printf '%s\\n' "$*" >> "$IPSET_LOG"
+	case "$*" in
+		"list -name")
+			[ "${MOCK_IPSET_LIST_STATUS:-0}" -eq 0 ] || return "$MOCK_IPSET_LIST_STATUS"
+			cat "$MOCK_IPSET_NAMES_FILE"
+			;;
+		"-X "*)
+			[ "${MOCK_IPSET_DELETE_STATUS:-0}" -eq 0 ] || return "$MOCK_IPSET_DELETE_STATUS"
+			awk -v remove="$2" '$0 != remove' "$MOCK_IPSET_NAMES_FILE" > "$MOCK_IPSET_NAMES_FILE.tmp" || return $?
+			mv "$MOCK_IPSET_NAMES_FILE.tmp" "$MOCK_IPSET_NAMES_FILE"
+			;;
+		*) return 0 ;;
+	esac
+}
 mv() {
 	if [ "${MOCK_FWI_MV_FAIL_STATUS:-0}" -ne 0 ]; then
 		return "$MOCK_FWI_MV_FAIL_STATUS"
@@ -2266,6 +2306,12 @@ mv() {
 }
 EOF_FLUSH_STATUS_HEADER
 	sed -n '/^ss_publish_empty_firewall_include() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	sed -n '/^ss_tproxy_rule_present() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	sed -n '/^ss_remove_tproxy_rule() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	sed -n '/^ss_tproxy_route_present() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	sed -n '/^ss_remove_tproxy_route() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	sed -n '/^ss_ipset_name_present() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	sed -n '/^ss_destroy_ipset() {/,/^}/p' "$HERE/../scripts/ss-rules"
 	sed -n '/^flush_r() {/,/^}/p' "$HERE/../scripts/ss-rules"
 	cat <<'EOF_FLUSH_STATUS_FOOTER'
 if flush_r; then actual=0; else actual=$?; fi
@@ -2304,6 +2350,86 @@ for save_case in 'nat:61:0' 'mangle:62:3'; do
 	[ "$(cat "$FLUSH_SENTINEL")" = 'keep-last-good' ] ||
 		fail "flush_r replaced firewall state after iptables-save $save_table failed"
 done
+
+# TPROXY policy routing is part of the firewall lifecycle. A failed
+# deletion must not be hidden just because later ipset/include cleanup succeeds.
+IP_STATE_DIR="$TMP_DIR/tproxy-cleanup-state"
+mkdir -p "$IP_STATE_DIR"
+IP_RULES_STATE="$IP_STATE_DIR/rules"
+IP_ROUTES_STATE="$IP_STATE_DIR/routes"
+IPSET_NAMES_STATE="$IP_STATE_DIR/ipsets"
+: > "$IP_RULES_STATE"
+: > "$IP_ROUTES_STATE"
+: > "$IPSET_NAMES_STATE"
+IP_STATE_LOG="$IP_STATE_DIR/ip.log"
+IPSET_STATE_LOG="$IP_STATE_DIR/ipset.log"
+: > "$IP_STATE_LOG"
+: > "$IPSET_STATE_LOG"
+FLUSH_TPROXY_SENTINEL="$IP_STATE_DIR/last-good-include"
+printf 'keep-tproxy-state-on-error\\n' > "$FLUSH_TPROXY_SENTINEL"
+
+printf '32765: from all fwmark 0x1/0x1 lookup 100\\n' > "$IP_RULES_STATE"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \\
+	IP_LOG="$IP_STATE_LOG" IPSET_LOG="$IPSET_STATE_LOG" \\
+	MOCK_IP_RULES_FILE="$IP_RULES_STATE" MOCK_IP_ROUTES_FILE="$IP_ROUTES_STATE" \\
+	MOCK_IPSET_NAMES_FILE="$IPSET_NAMES_STATE" MOCK_IP_RULE_DELETE_STATUS=71 \\
+	MOCK_SAVE_FAIL_TABLE=none MOCK_IPTABLES_FAIL_OP=none MOCK_FWI="$FLUSH_TPROXY_SENTINEL" \\
+	bash "$FLUSH_STATUS_FIXTURE"); then :; else
+	fail "flush_r fixture failed while injecting TPROXY rule deletion error"
+fi
+[ "$flush_status" -eq 71 ] || fail "flush_r masked TPROXY ip rule deletion failure (got $flush_status)"
+grep -Fqx 'rule del fwmark 0x01/0x01 table 100' "$IP_STATE_LOG" || fail "flush_r did not attempt TPROXY ip rule deletion"
+[ "$(cat "$FLUSH_TPROXY_SENTINEL")" = 'keep-tproxy-state-on-error' ] || fail "flush_r published an empty include after TPROXY rule deletion failed"
+
+: > "$IP_STATE_LOG"
+: > "$IP_RULES_STATE"
+printf 'local default dev lo scope host\\n' > "$IP_ROUTES_STATE"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \\
+	IP_LOG="$IP_STATE_LOG" IPSET_LOG="$IPSET_STATE_LOG" \\
+	MOCK_IP_RULES_FILE="$IP_RULES_STATE" MOCK_IP_ROUTES_FILE="$IP_ROUTES_STATE" \\
+	MOCK_IPSET_NAMES_FILE="$IPSET_NAMES_STATE" MOCK_IP_ROUTE_DELETE_STATUS=72 \\
+	MOCK_SAVE_FAIL_TABLE=none MOCK_IPTABLES_FAIL_OP=none MOCK_FWI="$FLUSH_TPROXY_SENTINEL" \\
+	bash "$FLUSH_STATUS_FIXTURE"); then :; else
+	fail "flush_r fixture failed while injecting TPROXY local-route deletion error"
+fi
+[ "$flush_status" -eq 72 ] || fail "flush_r masked TPROXY local-route deletion failure (got $flush_status)"
+grep -Fqx 'route del local 0.0.0.0/0 dev lo table 100' "$IP_STATE_LOG" || fail "flush_r did not attempt TPROXY local-route deletion"
+[ "$(cat "$FLUSH_TPROXY_SENTINEL")" = 'keep-tproxy-state-on-error' ] || fail "flush_r published an empty include after TPROXY route deletion failed"
+
+: > "$IP_STATE_LOG"
+: > "$IPSET_STATE_LOG"
+: > "$IP_RULES_STATE"
+: > "$IP_ROUTES_STATE"
+printf 'gfwlist\\n' > "$IPSET_NAMES_STATE"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \\
+	IP_LOG="$IP_STATE_LOG" IPSET_LOG="$IPSET_STATE_LOG" \\
+	MOCK_IP_RULES_FILE="$IP_RULES_STATE" MOCK_IP_ROUTES_FILE="$IP_ROUTES_STATE" \\
+	MOCK_IPSET_NAMES_FILE="$IPSET_NAMES_STATE" MOCK_IPSET_DELETE_STATUS=73 \\
+	MOCK_SAVE_FAIL_TABLE=none MOCK_IPTABLES_FAIL_OP=none MOCK_FWI="$FLUSH_TPROXY_SENTINEL" \\
+	bash "$FLUSH_STATUS_FIXTURE"); then :; else
+	fail "flush_r fixture failed while injecting stale ipset deletion error"
+fi
+[ "$flush_status" -eq 73 ] || fail "flush_r masked stale ipset deletion failure (got $flush_status)"
+grep -Fqx -- '-X gfwlist' "$IPSET_STATE_LOG" || fail "flush_r did not attempt stale gfwlist deletion"
+[ "$(cat "$FLUSH_TPROXY_SENTINEL")" = 'keep-tproxy-state-on-error' ] || fail "flush_r published an empty include after ipset deletion failed"
+
+: > "$IP_STATE_LOG"
+: > "$IPSET_STATE_LOG"
+printf '32765: from all fwmark 0x1/0x1 lookup 100\\n' > "$IP_RULES_STATE"
+printf 'local default dev lo scope host\\n' > "$IP_ROUTES_STATE"
+printf 'gfwlist\\n' > "$IPSET_NAMES_STATE"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \\
+	IP_LOG="$IP_STATE_LOG" IPSET_LOG="$IPSET_STATE_LOG" \\
+	MOCK_IP_RULES_FILE="$IP_RULES_STATE" MOCK_IP_ROUTES_FILE="$IP_ROUTES_STATE" \\
+	MOCK_IPSET_NAMES_FILE="$IPSET_NAMES_STATE" \\
+	MOCK_SAVE_FAIL_TABLE=none MOCK_IPTABLES_FAIL_OP=none MOCK_FWI="$FLUSH_TPROXY_SENTINEL" \\
+	bash "$FLUSH_STATUS_FIXTURE"); then :; else
+	fail "flush_r rejected successful TPROXY policy routing/ipset cleanup"
+fi
+[ ! -s "$IP_RULES_STATE" ] || fail "flush_r left the TPROXY fwmark rule after successful cleanup"
+[ ! -s "$IP_ROUTES_STATE" ] || fail "flush_r left the TPROXY local route after successful cleanup"
+[ ! -s "$IPSET_NAMES_STATE" ] || fail "flush_r left the SS-owned ipset after successful cleanup"
+echo "Shadowsocks TPROXY policy-route and ipset cleanup status regression: PASS"
 
 # Parser errors must not be treated as empty rule/chain lists.
 : > "$SAVE_LOG"

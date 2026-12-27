@@ -1,3 +1,11 @@
+## 2026-12-27 — Propagate Shadowsocks TPROXY kernel-state cleanup failures
+
+- Base main: `43ddf51bbafd8f3273bf95698f28e455a4b3940c`; source review of `trunk/user/shadowsocks/scripts/ss-rules:flush_r()` found ignored return statuses from `ip rule del fwmark 0x01/0x01 table 100`, local loopback route deletion and all ten SS-owned ipset deletions, although adjacent iptables and atomic include cleanup already propagated backend errors.
+- A failed policy-rule/route deletion could leave stale fwmark-to-loopback routing while the cleanup caller believed the firewall fully dismantled; a busy/referenced ipset could also remain allocated with success reported.
+- Fix: confirm exact live rule/route/set state, treat absent objects idempotently, validate absence after failed delete (to tolerate a concurrent cleanup), propagate persistent backend errors, and bound duplicate rule/route deletion to 32 attempts. Cleanup stops before publishing an empty include if any TPROXY object remains.
+- Regression: expanded `trunk/user/shadowsocks/tests/start_status.sh` to inject rule, route and busy-ipset deletion errors, assert no empty include is published on failure, and confirm successful cleanup removes all three previously present objects.
+- No full checkout exists for local shell execution. Exact-head Shadowsocks Actions are pending; no router runtime or physical L4 claim.
+---
 ## 2026-12-27 — Make Aria2 source patch preparation recoverable after interruption
 
 - Base main: `95443ee499c9e240836310b118038915778d8034`; task: make the Aria2 extraction recipe recover from a partially prepared upstream source tree.

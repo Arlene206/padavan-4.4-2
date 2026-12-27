@@ -119,6 +119,171 @@ ss_publish_empty_firewall_include() {
 	fi
 }
 
+ss_tproxy_rule_present() {
+	local ss_rule_listing ss_rule_status
+
+	if ss_rule_listing=$(ip rule show); then :; else
+		return $?
+	fi
+	if printf '%s\n' "$ss_rule_listing" | awk '
+		{
+			has_mark = 0
+			has_table = 0
+			for (i = 1; i < NF; ++i) {
+				if ($i == "fwmark" && $(i + 1) ~ /^0[xX]0*1\/0[xX]0*1$/)
+					has_mark = 1
+				if (($i == "lookup" || $i == "table") && $(i + 1) == "100")
+					has_table = 1
+			}
+			if (has_mark && has_table)
+				found = 1
+		}
+		END { exit(found ? 0 : 1) }
+	'; then
+		return 0
+	else
+		ss_rule_status=$?
+		[ "$ss_rule_status" -eq 1 ] && return 1
+		return "$ss_rule_status"
+	fi
+}
+
+ss_remove_tproxy_rule() {
+	local ss_remove_attempt ss_remove_status ss_verify_status
+
+	ss_remove_attempt=0
+	while [ "$ss_remove_attempt" -lt 32 ]; do
+		if ss_tproxy_rule_present; then
+			if ip rule del fwmark 0x01/0x01 table 100; then :; else
+				ss_remove_status=$?
+				if ss_tproxy_rule_present; then
+					return "$ss_remove_status"
+				else
+					ss_verify_status=$?
+					[ "$ss_verify_status" -eq 1 ] && return 0
+					return "$ss_verify_status"
+				fi
+			fi
+		else
+			ss_remove_status=$?
+			[ "$ss_remove_status" -eq 1 ] && return 0
+			return "$ss_remove_status"
+		fi
+		ss_remove_attempt=$((ss_remove_attempt + 1))
+	done
+
+	if ss_tproxy_rule_present; then
+		return 1
+	else
+		ss_remove_status=$?
+		[ "$ss_remove_status" -eq 1 ] && return 0
+		return "$ss_remove_status"
+	fi
+}
+
+ss_tproxy_route_present() {
+	local ss_route_listing ss_route_status
+
+	if ss_route_listing=$(ip route show table 100); then :; else
+		return $?
+	fi
+	if printf '%s\n' "$ss_route_listing" | awk '
+		$1 == "local" && ($2 == "default" || $2 == "0.0.0.0/0") {
+			for (i = 1; i < NF; ++i) {
+				if ($i == "dev" && $(i + 1) == "lo")
+					found = 1
+			}
+		}
+		END { exit(found ? 0 : 1) }
+	'; then
+		return 0
+	else
+		ss_route_status=$?
+		[ "$ss_route_status" -eq 1 ] && return 1
+		return "$ss_route_status"
+	fi
+}
+
+ss_remove_tproxy_route() {
+	local ss_remove_attempt ss_remove_status ss_verify_status
+
+	ss_remove_attempt=0
+	while [ "$ss_remove_attempt" -lt 32 ]; do
+		if ss_tproxy_route_present; then
+			if ip route del local 0.0.0.0/0 dev lo table 100; then :; else
+				ss_remove_status=$?
+				if ss_tproxy_route_present; then
+					return "$ss_remove_status"
+				else
+					ss_verify_status=$?
+					[ "$ss_verify_status" -eq 1 ] && return 0
+					return "$ss_verify_status"
+				fi
+			fi
+		else
+			ss_remove_status=$?
+			[ "$ss_remove_status" -eq 1 ] && return 0
+			return "$ss_remove_status"
+		fi
+		ss_remove_attempt=$((ss_remove_attempt + 1))
+	done
+
+	if ss_tproxy_route_present; then
+		return 1
+	else
+		ss_remove_status=$?
+		[ "$ss_remove_status" -eq 1 ] && return 0
+		return "$ss_remove_status"
+	fi
+}
+
+ss_ipset_name_present() {
+	[ "$#" -eq 1 ] || return 2
+	case "$1" in
+		ss_spec_lan_ac|ss_spec_wan_ac|ssr_gen_router|china|fplan|gmlan|gfwlist|oversea|blacklist|whitelist) ;;
+		*) return 2 ;;
+	esac
+
+	local ss_ipset_names ss_ipset_status
+	if ss_ipset_names=$(ipset list -name 2>/dev/null); then :; else
+		return $?
+	fi
+	if printf '%s\n' "$ss_ipset_names" | awk -v wanted="$1" '
+		$0 == wanted { found = 1 }
+		END { exit(found ? 0 : 1) }
+	'; then
+		return 0
+	else
+		ss_ipset_status=$?
+		[ "$ss_ipset_status" -eq 1 ] && return 1
+		return "$ss_ipset_status"
+	fi
+}
+
+ss_destroy_ipset() {
+	local ss_set_name ss_delete_status ss_verify_status
+
+	[ "$#" -eq 1 ] || return 2
+	ss_set_name=$1
+	if ss_ipset_name_present "$ss_set_name"; then
+		if ipset -X "$ss_set_name" 2>/dev/null; then :; else
+			ss_delete_status=$?
+		fi
+		if ss_ipset_name_present "$ss_set_name"; then
+			[ "${ss_delete_status:-0}" -ne 0 ] && return "$ss_delete_status"
+			return 1
+		else
+			ss_verify_status=$?
+			[ "$ss_verify_status" -eq 1 ] && return 0
+			return "$ss_verify_status"
+		fi
+	else
+		ss_verify_status=$?
+		[ "$ss_verify_status" -eq 1 ] && return 0
+		return "$ss_verify_status"
+	fi
+}
+
 flush_r() {
 	flush_iptables() {
 		local ss_flush_data ss_flush_rules ss_flush_commands ss_flush_chains
@@ -165,18 +330,12 @@ EOF_FLUSH_CHAINS
 	ss_dnsmasq_remove_exact_directive /etc/storage/dnsmasq/dnsmasq.conf 'conf-dir=/tmp/dnsmasq.dom/' || return $?
 	flush_iptables nat || return $?
 	flush_iptables mangle || return $?
-	ip rule del fwmark 0x01/0x01 table 100 2>/dev/null
-	ip route del local 0.0.0.0/0 dev lo table 100 2>/dev/null
-	ipset -X ss_spec_lan_ac 2>/dev/null
-	ipset -X ss_spec_wan_ac 2>/dev/null
-	ipset -X ssr_gen_router 2>/dev/null
-	ipset -X china 2>/dev/null
-	ipset -X fplan 2>/dev/null
-	ipset -X gmlan 2>/dev/null
-	ipset -X gfwlist 2>/dev/null
-	ipset -X oversea 2>/dev/null
-	ipset -X blacklist 2>/dev/null
-	ipset -X whitelist 2>/dev/null
+	ss_remove_tproxy_rule || return $?
+	ss_remove_tproxy_route || return $?
+	for ss_cleanup_set in ss_spec_lan_ac ss_spec_wan_ac ssr_gen_router china \
+		fplan gmlan gfwlist oversea blacklist whitelist; do
+		ss_destroy_ipset "$ss_cleanup_set" || return $?
+	done
 	ss_publish_empty_firewall_include || return $?
 	return 0
 }
