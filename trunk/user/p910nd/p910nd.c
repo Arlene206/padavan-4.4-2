@@ -1014,7 +1014,7 @@ int main(int argc, char *argv[])
 	 * argv[0] is user-controlled metadata and is not sufficient identity.
 	 */
 	if (prctl(PR_SET_NAME, progname, 0, 0, 0) < 0) {
-		dolog(LOG_ERR, "cannot set process name to %s: %m\\n", progname);
+		dolog(LOG_ERR, "cannot set process name to %s: %m\n", progname);
 		return 1;
 	}
 #endif
