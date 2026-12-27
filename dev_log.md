@@ -1,3 +1,15 @@
+## 2026-12-28 07:05 CST (UTC+8) — Align wireless publication capture source contract
+
+- Base main: 3a1658db4d772cd55be0e68416c6ecbf0ff278ed; result: THIS COMMIT.
+- Exact 3a1658 Process workflow #52170104127 failed at inline Python line 642. Prior assertions, including PID1/LAN bridge-up wrapper and L2TP caller aggregation, passed. Failure was the four wireless config capture+record source checks: checker expected operation_status = gen_ralink_config_2g/5g(...), but init_bridge() uses RC_BRIDGE_CAPTURE_STATUS(operation_status, gen_ralink_config_2g/5g(...)) followed by rc_bridge_init_record.
+- Updated only the Process workflow assertion to require the actual capture macro plus matching operation record. A targeted mirror check against fetched net_lan.c confirmed all four expected call/record pairs exactly match their source counts.
+- Exact 3a WAN route #52170104059 PASS; 802.1x, HTTPD, workflow-size guard, AI docs and all MiniUPnP workflows PASS. Exact 3a XY-C1 #52170104205 was host-only with Build/TRX/artifact steps SKIPPED because no firmware production input changed; do not count it as firmware PASS.
+- Exact 80f XY-C1 #52169373788 and DBDC #52169373805 continued cross-building at last poll, with TRX and artifact-upload stages still pending. No firmware L3 pass claimed yet.
+- PVID path audit found existing tests cover positive-to-negative errno conversion, first read-error precedence, and forcing WAN reconciliation on unknown PVID. rc_first_service_start_status keeps the first nonzero value; rc_notify_merge_action_result is intentionally sticky boolean marker policy and has positive/negative error tests. No source change indicated.
+- No local firmware build or physical router L4 validation is claimed.
+
+---
+
 ## 2026-12-28 06:40 CST (UTC+8) — Align WAN and PID1 lifecycle source markers
 
 - Base main: `c11c1894ae9fe6c4db71cbe07d55c02faf39a02c`; result: THIS COMMIT.

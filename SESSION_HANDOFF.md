@@ -9,18 +9,18 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before this slice: `c11c1894ae9fe6c4db71cbe07d55c02faf39a02c` (`test(rc): repair WAN workflow indentation`).
+- Current `main` before this slice: `3a1658db4d772cd55be0e68416c6ecbf0ff278ed` (`test(rc): align captured VLAN restart checks`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
 
-- Production linker defect fixed in SHA `80f172cafca549a02b2a09433c4af0977996db8e`: removed the premature `#undef RC_BRIDGE_CAPTURE_STATUS` after `init_bridge()`; the macro now expands later `switch_config_link()`, `switch_config_storm()`, `switch_config_vlan()` and runtime VLAN restart calls. `scripts/check_bridge_init_waits.py` guards this scope.
-- Exact f98 XY-C1 #52168255691 and DBDC #52168255669 proved the defect with undefined RC linker references. Exact 80f cross-builds #52169373788 and #52169373805 were still in progress at last poll. Exact c11 XY-C1 #52169751269 was also in progress; require firmware TRX and artifact upload on one exact source SHA before L3 credit.
-- WAN route checker failures were layered source-contract drift, not failures in the compiled policy binaries: exact 832 failed an obsolete bridge-mode callback marker; c11 #52169751444 passed the earlier regressions then failed at inline line 122 because it expected direct `switch_config_vlan(0)` and direct `phy_ports_wan_power(0)`, while runtime now uses `RC_BRIDGE_CAPTURE_STATUS` and `rc_bridge_init_switch_power_status`. This slice aligns both runtime markers and whitespace-normalizes that extracted function.
-- Process lifecycle exact 80f run #52169373669 passed prior lifecycle/PID1 tests, then failed at embedded line 630 because it expected a direct `ifconfig(IFNAME_BR, IFUP, ...)`; production correctly wraps bridge-up status with `RC_BRIDGE_CAPTURE_STATUS`. This slice updates that marker. Exact 80f Process inventory #52169373865 PASSed.
-- Exact b2db WAN run #52169604714 failed before scheduling jobs due a malformed YAML literal indentation; corrected in c11, whose WAN workflow parsed and reached inline verification. c11 exact host checks other than WAN were still running at last poll. No local full firmware build or physical router L4 is claimed.
-- Older SHA `549050e971202a57b9bc327584ed430d42c82bfd` has complete XY-C1 and both JCG DBDC Build/TRX/binary/artifact passes only for that old input SHA.
+- Production preprocessor/linker defect fixed in 80f172cafca549a02b2a09433c4af0977996db8e: removed premature #undef RC_BRIDGE_CAPTURE_STATUS after init_bridge(); macro now remains active for later switch-link/storm/VLAN callers. Its regression guard is in scripts/check_bridge_init_waits.py.
+- Exact 80f production-source Actions still show firmware cross-build jobs in progress at last poll: XY-C1 #52169373788 (build step active), JCG-836PRO DBDC and JCG-Q10Pro DBDC #52169373805 (cross-build steps active). All completed host checks for 80f that were inspected passed, including RTL8367C VLAN apply #52169373809, bridge settle #52169373750 and Process inventory #52169373865. No TRX/artifact conclusion exists yet; do not call these builds PASS until post-build checks and artifact upload complete.
+- Exact 3a1658 Actions: WAN route #52170104059 PASS; AI docs #52170104213, 802.1x #52170103987, HTTPD #52170104038, workflow-size guard #52170104020 and all listed MiniUPnP checks PASS. XY-C1 workflow #52170104205 reported host-only success with Build, TRX and upload SKIPPED because this commit contains no production firmware inputs; it is not a firmware build PASS.
+- Exact 3a Process lifecycle #52170104127 failed only at inline source-verifier assertion line 642. It expected direct assignment text for wireless config publication; actual init_bridge() correctly wraps each of the four wireless config publish/restore calls with RC_BRIDGE_CAPTURE_STATUS before rc_bridge_init_record. This slice adjusts the stale checker to match those wrappers; no production C behavior is changed.
+- PVID error audit: MTK/RTL ioctl wrappers produce positive errno; switch_status_read_vlan_pvid() normalizes to negative errno and tests EIO/ENODEV; the switch status suite separately tests read-error precedence and restart-on-unknown-PVID; rc_first_service_start_status() preserves first nonzero status; rc_notify_merge_action_result() deliberately collapses any nonzero action into sticky marker failure, with positive and negative statuses tested in rc_notify_batch_policy.c. No caller-visible PVID errno loss or further production defect was identified in this path.
+- The exact 80f Process lifecycle source checker also failed earlier on stale direct bridge-up markers; this was corrected in 3a1658, but the next exact Process run then exposed the wireless-config wrapper mismatch described above. No router L4 test is available.
 
 ## Verification boundary
 
@@ -30,6 +30,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Physical router L4 remains NOT VERIFIED.
 ## Exact first action for the next GPT
 
-1. Inspect exact-head WAN route and Process lifecycle runs after these checker changes; require both embedded source-contract stages and downstream tests to PASS. Poll the 80f/c11 XY-C1 and DBDC build jobs, and verify Build + TRX/binary + artifact upload for each board on the same SHA.
-2. If a build fails, inspect the first linker/compiler cause. Do not use older SHA 549 artifacts as validation of the fixed source.
-3. Continue the negative-PVID audit: the MTK/RTL ioctl wrappers return positive errno, `switch_status_read_vlan_pvid()` normalizes it to negative errno, and `rc_notify_merge_action_result()` converts any nonzero action status to the failure-marker state. Verify that this boolean merge is intentional and that `rc_first_service_start_status()` preserves the first PVID/service error; add a focused test if any caller-visible loss remains. Keep atomic main-only trees and non-forced expected-SHA updates; backup immutable.
+1. Verify the exact-head Process workflow generated by this checker repair: its embedded source contract and remaining process-lifecycle tests must complete PASS. If another source-only assertion fails, align it with the actual production capture wrappers without weakening behavior checks.
+2. Poll exact 80f XY-C1 and DBDC builds through Build, TRX/binary validation and artifact upload. Their workflow jobs are tied to SHA 80f; 3a1658 XY was host-only/skipped-build due no firmware input changes.
+3. Continue with any real build/source defects revealed by those jobs. PVID error normalization, first-error preservation and notification-marker handling were audited; no change is pending there. Preserve main-only atomic tree commits and expected-SHA non-forced updates; backup remains immutable.
