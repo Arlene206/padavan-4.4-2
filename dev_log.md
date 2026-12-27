@@ -1,3 +1,11 @@
+## 2026-12-27 — 修复 wireless 802.1X source matcher 的首匹配歧义
+
+- Wireless radio state run #52079381616（exact SHA 9bc7f0d2c95ef36af324b0b00a5307099a394971）在前序 policy regressions/source contracts 通过后，最终检查器的 802.1X `doSystem()` 命令计数断言失败。
+- 根因是 `function_body(source, "start_8021x_wl(")` / `_rt` 首次命中更早的 peer-restore callback 调用表达式，函数提取范围不正确；真实 `start_8021x_wl(void)` 和 `start_8021x_rt(void)` 定义均有两处受检 command status。
+- 使用四个完整函数定义签名检查 iNIC 两个 callback 各 1 处、802.1X 两个 band 各 2 处；不改产品源码。新 workflow exact-head Actions 待验证。
+- Parent SHA：f391953cd0666fc80d0202851c120d7d66fc14d6。未本地运行 checker/build。
+
+---
 ## 2026-12-27 — 同步 XUPnPD runtime Lua copy wait-status 检查器
 
 - WAN route status run #52078566888（exact head 7880639391cb785f3b01760b26f9730accd69443）在 `scripts/check_xupnpd_startup.py` 失败，因为 source checker 仍寻找旧的 `copy_status = doSystem("cp -f ...")`。

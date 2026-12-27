@@ -1,25 +1,28 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 WAN route/XUPnPD checker 修复父 SHA：34e73664018ff3420c0d00f045f3ace0e31684c3；提交修改启动检查器、其 Actions path trigger 与接力记录，使用单一完整 tree、commit、expected-SHA non-force 更新 main。
-- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 只读；仓库启动协议、main 与备份状态此前已完成一次恢复确认。
-- 最近已完成的 CI checker 修复：`672fce6cf7c1c29827db594f49b0ce2dbb12980e` 修复 IPv6 command 字符串空格误报；`f2b52d1de90a9ab2fbac24abe27513c15996a349` 修复 XUPnPD config checker 同类空格误报。
+- 本次 wireless 802.1X command caller checker 修复父 SHA：f391953cd0666fc80d0202851c120d7d66fc14d6；workflow、handoff、dev log 以一个完整 Git tree + 单一 commit + expected-SHA non-force 更新 main。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动协议恢复与 main/备份状态核对已在本对话开始时完成一次。
+- 最近产品修复：`9bc7f0d2c95ef36af324b0b00a5307099a394971` LAN IAPP restart wait status；`dce3831afb7723523b6e59599a790a05956e2627` USB printer optional-hook wait status；`cc073ca0de8e166f77f896a05c1aa6473c226ac9` IPv6 global cleanup wait status。
 
 ## 本轮 CI 失败与修复
-- WAN route status run `#52078566888`（exact SHA `7880639391cb785f3b01760b26f9730accd69443`）在 `check_xupnpd_startup.py` 失败：它仍要求 `copy_status = doSystem("cp -f ...")`。自 `7880639...` 起生产代码已改为 `copy_wait_status = doSystem(...)`，捕获 errno、通过 `rc_service_system_command_status()` 规范化，再将规范化 status/errno 返回。此检查器过期不是产品路径缺陷。
-- 已同步更新检查器：校验新的 wait-status 调用、errno capture、normalizer、失败 errno restore 与 return；保留 copy-tree 分支检查。并将检查器文件加入 WAN route workflow 的 push 与 pull_request path filters，使今后单独修改 checker 也触发验证。
-- 上一个 XUPnPD config workflow 的 raw command literal checker 修复在 `f2b52d1...` exact-head run #52079690703 尚需查询状态；IPv6 checker fix `672fce6...` exact-head IPv6 status run #520796... 已 SUCCESS（含新 source checker）。
-- LAN DHCP callback checker 已由后续提交 `34e73664018ff3420c0d00f045f3ace0e31684c3` 同步到新的 IAPP wait-status contract，勿重复改写。
+- Wireless radio state run `#52079381616`（exact SHA `9bc7f0d2c95ef36af324b0b00a5307099a394971`）前序 regression/source steps 成功，最后 Python source contract 在 802.1X 命令计数断言失败。
+- 根因：checker 使用 `function_body(source, "start_8021x_wl(")` / `_rt`，首个匹配位于 `wireless_restart_peer_restore_authenticator()` callback 的调用表达式，提取的是 callback 而非函数定义，造成 false failure。真实 `start_8021x_wl(void)` 和 `start_8021x_rt(void)` 定义各包含两处带 errno reset 的 `doSystem()` command。
+- 现用四个完整函数定义签名（iNIC RadioOn、TxPower 各 1 处；802.1X 两个 band 各 2 处），避免首个调用点遮蔽真实函数。仅修 checker，无产品 C 变化。
+
+## 近期提交状态
+- `34e73664018ff3420c0d00f045f3ace0e31684c3` 更新 LAN DHCP callback checker；其 WAN DHCP callback #52079791087、AI handoff #52079791107 最近一次查询为 QUEUED。
+- `f391953cd0666fc80d0202851c120d7d66fc14d6` 更新 XUPnD startup checker 与 WAN route workflow path；提交后未见对应 push run 返回。
+- XUPnPD raw-command checker `f2b52d1...` 的 trusted-storage #52079690703 曾为 QUEUED；AI handoff #52079690567 SUCCESS。IPv6 checker `672fce6...` 的 service-type #52079626561 曾为 QUEUED，后续 handoff 报告其 SUCCESS，需 live 确认。
 
 ## 下一步第一项
-1. 查询本次 WAN route checker commit 的 WAN route status regression 与 Process inventory/lifecycle、XY-C1 exact-head Actions；失败读取日志。
-2. 查询 `f2b52d1...` 的 XUPnPD config run #52079690703，以及 `672fce6...` 的 IPv6 exact-head run，检查完整结果。
-3. 跟进 LAN IAPP restart commit `9bc7f0d...`、USB optional hook `dce3831...`、IPv6 fix `cc073ca...` 的 Process/XY-C1 results；继续从 `doSystem()` caller→errno propagation 找新缺陷，保留进程探测的 0/1/3 语义。
+1. 查询本次 wireless checker commit 的 exact-head Wireless radio state 和 AI handoff Actions；FAIL 读取 job log。
+2. 确认 `34e7366...` WAN DHCP callback #52079791087、AI handoff #52079791107；核对 `f2b52d1...` XUPnPD #52079690703 与 `672fce6...` IPv6 #52079626561 最终状态。
+3. 继续审查 RC `system()` / `doSystem()` callers 的 errno-domain 传播，只修确证 raw wait-status 泄漏，不改变进程状态探测的 0/1/3 业务语义。
 
 ## 验证边界
-- 无完整本地 checkout；未声称本地运行 Python checker、GNU89/ASan/UBSan 或 MIPS cross-build。此次仅修静态契约。
-- L3 仅在同一 SHA 的 XY-C1 build、TRX verification、artifact upload 全部 PASS 后成立；实体设备 L4 NOT VERIFIED。
-
+- 无本地完整 checkout；未声称本地运行 Python checker、GNU89/ASan/UBSan 或 MIPS 交叉构建。本次只修 workflow source matcher，等价验证需 exact-head Actions。
+- L3 仅在同一产品 SHA 的 XY-C1 build、TRX verification、artifact upload 全部 PASS 后成立；实体路由器 L4 NOT VERIFIED。
 ---
 
 # 2026-12-26 接力检查点（最新）
