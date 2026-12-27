@@ -24,6 +24,13 @@ mdev_scan_line=$(grep -nF 'mdev -s || exit 1' "$dev_init_source" | cut -d: -f1)
 	echo "storage lock must be provisioned before the first mdev scan" >&2
 	exit 49
 }
+media_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1' "$dev_init_source" | cut -d: -f1)
+media_dir_line=$(grep -nF 'required_dir 755 /media || exit 1' "$dev_init_source" | cut -d: -f1)
+[ "$media_mount_line" -lt "$media_dir_line" ] &&
+[ "$media_dir_line" -lt "$mdev_scan_line" ] || {
+	echo "/media tmpfs must mount successfully before permissions and coldplug" >&2
+	exit 53
+}
 
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' 0 HUP INT TERM

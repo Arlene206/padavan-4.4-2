@@ -83,7 +83,8 @@ def body(source, signature):
 # non-writable before mdev begins processing block-device events, so users
 # cannot pre-create a mount directory that root later mounts over.
 dev_init = read("trunk/user/scripts/files/sbin/dev_init.sh")
-media_mount = dev_init.index("mount -t tmpfs tmpfs /media -o size=8K,mode=0755")
+media_mount = dev_init.index(
+    "required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1")
 media_dir_mode = dev_init.index("required_dir 755 /media", media_mount)
 mdev_scan = dev_init.index("mdev -s || exit 1")
 require(media_mount < media_dir_mode < mdev_scan,
