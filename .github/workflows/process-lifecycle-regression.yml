@@ -3649,6 +3649,7 @@ jobs:
               "start_wifi_wds_wl(int radio_on)", "start_wifi_apcli_wl(int radio_on)",
           ):
               assert signature in wifi, signature
+          init_bridge_contract_compact = "".join(init_bridge.split())
           for call, operation in (
               ("start_wifi_ap_rt(rt_radio_on)", "2.4GHz AP radio startup"),
               ("start_wifi_wds_rt(rt_radio_on)", "2.4GHz WDS radio startup"),
@@ -3663,8 +3664,8 @@ jobs:
               }.get(call, "operation_status")
               expected = status_variable + " = " + call + ";"
               recorded = 'rc_bridge_init_record(&bridge_status, "' + operation + '", ' + status_variable + ');'
-              assert expected in init_bridge, expected
-              assert recorded in init_bridge, recorded
+              assert "".join(expected.split()) in init_bridge_contract_compact, expected
+              assert "".join(recorded.split()) in init_bridge_contract_compact, recorded
           rt_ap_record = 'rc_bridge_init_record(&bridge_status, "2.4GHz AP radio startup", rt_ap_start_status);'
           assert init_bridge.index("rt_ap_start_status = start_wifi_ap_rt(rt_radio_on);") < init_bridge.index(rt_ap_record)
           assert init_bridge.index(rt_ap_record) < init_bridge.index("operation_status = ifconfig(IFNAME_BR, IFUP, NULL, NULL);")
