@@ -188,6 +188,14 @@ require(all(command in firewall_rules for command in (
     'return "$status"'
 )) and "Shadowsocks firewall bypass and redirect rule status propagation regression: PASS" in start_status_test,
         "every bypass/redirect iptables operation must fail closed and preserve its exit status")
+tproxy_rules = shell_function(rules_script, "tp_rule").replace("\\\n", " ")
+tproxy_commands = [
+    line.strip() for line in tproxy_rules.splitlines()
+    if line.strip().startswith(("ip rule add ", "ip route add ", "$ipt_m ", "$ipt_n "))
+]
+require(tproxy_commands and all("|| return $?" in command for command in tproxy_commands) and
+        "Shadowsocks TPROXY route and rule status propagation regression: PASS" in start_status_test,
+        "every TPROXY route/iptables command in each RUNMODE must preserve its failing status")
 access_control_rules = shell_function(rules_script, "ac_rule")
 require(all(command in access_control_rules for command in (
     "$ipt_n -N SS_SPEC_WAN_DG || return $?",

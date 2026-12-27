@@ -1216,3 +1216,64 @@ for failed_call in 1 2 3 4 5 6 7 8 9 10; do
 		fail "fw_rule continued after iptables command $failed_call failed"
 done
 echo "Shadowsocks firewall bypass and redirect rule status propagation regression: PASS"
+
+
+# All TPROXY route/rule operations must stop at and return the first backend
+# error across every RUNMODE, including the multi-line TPROXY rules.
+TPROXY_FIXTURE="$TMP_DIR/ss-rules-tp-rule.sh"
+{
+	cat <<'EOF_TPROXY_HEADER'
+#!/bin/sh
+ipt_n="mock_iptables -t nat"
+ipt_m="mock_iptables -t mangle"
+TPROXY=1
+RUNMODE=$MOCK_RUNMODE
+SERVER=198.51.100.17
+LOCAL_PORT=1080
+PROXY_PORTS=--syn
+mock_call=0
+mock_command() {
+	mock_call=$((mock_call + 1))
+	printf '%s\n' "$*" >> "$CALL_LOG"
+	if [ "$mock_call" -eq "$MOCK_FAIL_CALL" ]; then
+		return "$MOCK_FAIL_STATUS"
+	fi
+	return 0
+}
+ip() { mock_command "ip $*"; }
+mock_iptables() { mock_command "iptables $*"; }
+lsmod() { printf '%s\n' xt_TPROXY; }
+EOF_TPROXY_HEADER
+	sed -n '/^tp_rule() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	cat <<'EOF_TPROXY_FOOTER'
+if tp_rule; then actual=0; else actual=$?; fi
+printf '%s\n' "$actual"
+EOF_TPROXY_FOOTER
+} > "$TPROXY_FIXTURE"
+
+for tproxy_mode in router gfw oversea all; do
+	: > "$CALL_LOG"
+	if tproxy_status=$(CALL_LOG="$CALL_LOG" MOCK_RUNMODE="$tproxy_mode" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 sh "$TPROXY_FIXTURE"); then
+		:
+	else
+		fail "tp_rule rejected the successful $tproxy_mode mode"
+	fi
+	[ "$tproxy_status" -eq 0 ] || fail "tp_rule returned failure for healthy $tproxy_mode mode"
+	tproxy_calls=$(wc -l < "$CALL_LOG" | tr -d ' ')
+	[ "$tproxy_calls" -gt 15 ] || fail "tp_rule did not exercise the complete $tproxy_mode rule set"
+	failed_call=1
+	while [ "$failed_call" -le "$tproxy_calls" ]; do
+		: > "$CALL_LOG"
+		if tproxy_status=$(CALL_LOG="$CALL_LOG" MOCK_RUNMODE="$tproxy_mode" MOCK_FAIL_CALL="$failed_call" MOCK_FAIL_STATUS=47 sh "$TPROXY_FIXTURE"); then
+			:
+		else
+			fail "tp_rule fixture could not execute $tproxy_mode failure case $failed_call"
+		fi
+		[ "$tproxy_status" -eq 47 ] ||
+			fail "tp_rule masked $tproxy_mode command $failed_call failure (got $tproxy_status)"
+		[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq "$failed_call" ] ||
+			fail "tp_rule continued after $tproxy_mode command $failed_call failed"
+		failed_call=$((failed_call + 1))
+	done
+done
+echo "Shadowsocks TPROXY route and rule status propagation regression: PASS"

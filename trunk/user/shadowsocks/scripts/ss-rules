@@ -207,61 +207,61 @@ tp_rule() {
 		logger -t "SS" "找不到TPROXY模块,UDP模式无法启用"
 		return 0
 	fi
-	ip rule add fwmark 0x01/0x01 table 100
-	ip route add local 0.0.0.0/0 dev lo table 100
+	ip rule add fwmark 0x01/0x01 table 100 || return $?
+	ip route add local 0.0.0.0/0 dev lo table 100 || return $?
 
-	$ipt_m -N SS_SPEC_TPROXY
-	$ipt_m -A SS_SPEC_TPROXY -p udp --dport 80 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp --dport 443 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp --dport 53 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp -d 0.0.0.0/8 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp -d 10.0.0.0/8 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp -d 127.0.0.0/8 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp -d 169.254.0.0/16 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp -d 172.16.0.0/12 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp -d 192.168.0.0/16 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp -d 224.0.0.0/4 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp -d 240.0.0.0/4 -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp -d $SERVER -j RETURN
+	$ipt_m -N SS_SPEC_TPROXY || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp --dport 80 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp --dport 443 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp --dport 53 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp -d 0.0.0.0/8 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp -d 10.0.0.0/8 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp -d 127.0.0.0/8 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp -d 169.254.0.0/16 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp -d 172.16.0.0/12 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp -d 192.168.0.0/16 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp -d 224.0.0.0/4 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp -d 240.0.0.0/4 -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp -d $SERVER -j RETURN || return $?
 	if [ "$TPROXY" -ne 1 ]; then
-	$ipt_n -I SS_SPEC_WAN_AC 1 -d $server -j RETURN
+	$ipt_n -I SS_SPEC_WAN_AC 1 -d $server -j RETURN || return $?
 	fi
 
 	#$ipt -A SS_SPEC_TPROXY -p udp $PROXY_PORTS $lanbip \
 	#-j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 100
 
 	if [ "$RUNMODE" = "router" ] ;then
-	$ipt_m -A SS_SPEC_TPROXY -p udp -m set --match-set ss_spec_wan_ac dst -j RETURN
-	$ipt_m -A SS_SPEC_TPROXY -p udp -m set --match-set china dst -j RETURN
+	$ipt_m -A SS_SPEC_TPROXY -p udp -m set --match-set ss_spec_wan_ac dst -j RETURN || return $?
+	$ipt_m -A SS_SPEC_TPROXY -p udp -m set --match-set china dst -j RETURN || return $?
 	$ipt_m -A SS_SPEC_TPROXY -p udp -m set --match-set gmlan src -m set ! --match-set china dst -j TPROXY \
-	--on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01
+	--on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01 || return $?
 	$ipt_m -A SS_SPEC_TPROXY -p udp $PROXY_PORTS -m set ! --match-set ss_spec_wan_ac dst -j TPROXY \
-	--on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01
-	$ipt_m -I SS_SPEC_TPROXY -p udp --dport 5353 -j RETURN
+	--on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01 || return $?
+	$ipt_m -I SS_SPEC_TPROXY -p udp --dport 5353 -j RETURN || return $?
 
 	elif [ "$RUNMODE" = "gfw" ] ;then
-	$ipt_m -A SS_SPEC_TPROXY -p udp -m set --match-set china dst -j RETURN
+	$ipt_m -A SS_SPEC_TPROXY -p udp -m set --match-set china dst -j RETURN || return $?
 	$ipt_m -A SS_SPEC_TPROXY -p udp -m set  $PROXY_PORTS --match-set gfwlist dst -j TPROXY \
-	--on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01
+	--on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01 || return $?
 	$ipt_m -A SS_SPEC_TPROXY -p udp -m set --match-set gmlan src -m set ! --match-set china dst -j TPROXY \
-	--on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01
-	$ipt_m -I SS_SPEC_TPROXY -p udp --dport 5353 -j RETURN
+	--on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01 || return $?
+	$ipt_m -I SS_SPEC_TPROXY -p udp --dport 5353 -j RETURN || return $?
 
 	elif [ "$RUNMODE" = "oversea" ] ;then
 	$ipt_m -A SS_SPEC_TPROXY -p udp $PROXY_PORTS -m set --match-set oversea dst \
-	-j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01
+	-j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01 || return $?
 	$ipt_m -A SS_SPEC_TPROXY -p udp -m set --match-set gmlan src -m set \
-	-j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01
+	-j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01 || return $?
 	$ipt_m -A SS_SPEC_TPROXY -p udp $PROXY_PORTS -m set --match-set china dst \
-	-j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01
+	-j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01 || return $?
 
 	elif [ "$RUNMODE" = "all" ] ;then
-	$ipt_m -A SS_SPEC_TPROXY -p udp $PROXY_PORTS -j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01
+	$ipt_m -A SS_SPEC_TPROXY -p udp $PROXY_PORTS -j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01 || return $?
 	fi
-	$ipt_m -A PREROUTING -p udp -m comment --comment "$TAG" -j SS_SPEC_TPROXY
+	$ipt_m -A PREROUTING -p udp -m comment --comment "$TAG" -j SS_SPEC_TPROXY || return $?
 	$ipt_m -I SS_SPEC_TPROXY -p udp $PROXY_PORTS -m set --match-set blacklist dst \
-	-j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01
-	$ipt_m -I SS_SPEC_TPROXY -p udp -m set --match-set whitelist dst -j RETURN
+	-j TPROXY --on-port "$LOCAL_PORT" --tproxy-mark 0x01/0x01 || return $?
+	$ipt_m -I SS_SPEC_TPROXY -p udp -m set --match-set whitelist dst -j RETURN || return $?
 
 	return $?
 }
