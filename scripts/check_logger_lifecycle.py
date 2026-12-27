@@ -77,7 +77,16 @@ assert "start_syslogd_unlocked()" in start and "start_klogd_unlocked()" in start
 assert "start_syslogd()" not in start and "start_klogd()" not in start
 assert "service_wait_microseconds(300000U)" in start
 assert start.index("start_syslogd_unlocked()") < start.index("service_wait_microseconds(300000U)") < start.index("start_klogd_unlocked()")
-assert "rc_logger_start_status_with_wait(syslog_status, settle_status, klog_status)" in start
+start_compact = "".join(start.split())
+assert "errno=0;syslog_status=start_syslogd_unlocked();syslog_errno=errno;" in start_compact
+assert "errno=0;settle_status=service_wait_microseconds(300000U);settle_errno=errno;" in start_compact
+assert "errno=0;klog_status=start_klogd_unlocked();klog_errno=errno;" in start_compact
+assert ("status=rc_logger_start_status_with_errno(syslog_status,syslog_errno,"
+        "settle_status,settle_errno,klog_status,klog_errno,&status_errno);") in start_compact
+assert "if(status!=0)errno=status_errno;" in start_compact
+assert start.index("syslog_errno = errno;") < start.index("service_wait_microseconds(300000U)")
+assert start.index("service_wait_microseconds(300000U)") < start.index("klog_status = start_klogd_unlocked();")
+assert start.index("klog_errno = errno;") < start.index("rc_logger_start_status_with_errno(")
 assert 'logger_lifecycle_lock_finish(lock_fd, status, "start logger")' in start
 
 stop = body(services, "stop_logger(void)")
