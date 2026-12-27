@@ -1,3 +1,13 @@
+## 2026-12-27 — Fix dogcom config parser patch hunk structure
+
+- Base main: 1d65a8398f87da55b46646b78d57e4a54574ef9f; result: THIS COMMIT.
+- Exact SHA 855 Dogcom workflow #52171999189 and exact SHA 1d65 workflow #52172152042 both applied the main.c hunks, then failed configparse.c hunk #1 at line 49. The delimiter context was already corrected in 1d65, so this was an independent patch-format error.
+- The DHCP hunk spans 8 old lines / 11 new lines, not 7/10. The PPPoE hunk spans 9 old lines / 12 new lines because upstream contains a blank line between the tokenization block and first key comparison. Corrected both headers and restored the blank context line; counted hunk lines and matched the upstream layout.
+- Exact 1d65 XY-C1 #52172152074 and DBDC #52172152046 were still running but use the failing package patch; no dogcom MIPS pass is claimed from them.
+- New exact-head Actions must validate patch application and parser regression modes.
+
+---
+
 ## 2026-12-27 — Correct dogcom parser patch context escaping
 
 - Base main: 855f04b79706231d988baff9e23fd24c817d4b43; result: THIS COMMIT.

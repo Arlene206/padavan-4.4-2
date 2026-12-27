@@ -9,26 +9,27 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before this slice: `855f04b79706231d988baff9e23fd24c817d4b43` (`fix(dogcom): guard config parser token access`).
+- Current `main` before this slice: `1d65a8398f87da55b46646b78d57e4a54574ef9f` (`fix(dogcom): correct parser patch context`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
 
-- Dogcom CLI path safety patch is in SHA 457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e; its exact-head host workflow #52171229394 PASS. It fixes uninitialized `file_path`, bogus array-vs-NULL checks and unchecked `realpath/strdup`.
-- Exact 2fa XY-C1 #52171523675 and DBDC #52171523639 were queued/in progress at the last poll after dogcom path triggers were added. Those jobs include the 457 main.c patch but predate the config parser follow-up; require final TRX/RC validation and artifacts before credit.
-- Config parser warnings in older firmware logs identified NULL/uninitialized token use in upstream `configparse.c` for both DHCP and PPPoE modes. SHA 855 adds early checks in both parser functions and a host C harness for blank lines and missing values, but a review found the generated patch had over-escaped the C delimiter literals in its context lines. This follow-up corrects those two context lines to exactly match pinned upstream source; the config parser patch has not yet been applied or tested by Actions.
-- Dogcom CLI workflow #52171999189 and exact 855 firmware runs were queued at the last poll; these runs may fail on the malformed patch in 855 and must not be treated as final validation. Exact-head workflows after the patch-context fix are required.
+- Dogcom CLI path safety patch remains in main and passed exact SHA 457 host workflow #52171229394.
+- Exact 855 Dogcom run #52171999189 built main.c but failed patch application at `configparse.c` hunk #1. Exact 1d65 run #52172152042 reproduced the same hunk failure after delimiter context escaping was corrected. Root cause found: hunk headers undercounted old/new lines, and the PPPoE hunk omitted the original blank line before its first key comparison. This follow-up fixes both hunk counts and includes the blank context line.
+- Exact 1d65 XY-C1 #52172152074 and DBDC #52172152046 were still running at last poll; those jobs include the main.c patch but fail early on configparse patch application, so their firmware results do not validate the parser fix.
+- The parser source change is intended to skip empty/whitespace lines and reject a key with no value in both DHCP and PPPoE readers; the C regression harness covers both modes. Need a new exact-head run to prove patch applies, warning gate clears and harness passes.
 - No physical router L4 validation is claimed.
 
 ## Verification boundary
 
-- Only Actions whose `head_sha` exactly matches the code under test count as evidence.
-- Exact 457 dogcom CLI tests PASS; exact 2fa XY-C1/DBDC workflows were in progress before config-parser hardening.
-- SHA 855 parser hardening is not validated: the patch context had incorrect escaping and is corrected in this follow-up. Exact-head Actions after the correction are required.
-- No local MIPS build or physical router validation is claimed; router L4 remains NOT VERIFIED.
+- Exact 457 dogcom CLI host regression PASS.
+- Exact 855 and 1d65 dogcom jobs FAILED during `configparse.c` patch application; 1d65 fixed string escaping but hunk counts/blank context were still wrong.
+- This follow-up repairs the patch structure but is not yet validated until exact-head Actions run.
+- Exact 1d65 XY-C1/DBDC jobs were still active but use the broken parser patch; do not count as dogcom firmware validation.
+- No local firmware or physical router L4 validation is claimed.
 ## Exact first action for the next GPT
 
-1. Check exact-head Dogcom host regression after the patch-context correction. Require the main.c and configparse.c warning gate, blank/whitespace/missing-value parser tests in both DHCP and PPPoE modes, and all CLI invalid-path checks to pass.
-2. Check exact-head XY-C1 and both JCG DBDC firmware builds; require patch application, firmware Build, TRX/RC validation and artifact upload all PASS on the same SHA.
-3. Continue from any remaining real compiler/runtime failure. Keep main-only atomic Git trees, non-forced expected-SHA ref updates and immutable backup.
+1. Check exact-head dogcom CLI regression after this hunk-count/blank-context repair. Confirm patch applies to both `main.c` and `configparse.c`, no uninitialized/address warnings remain, CLI invalid-path tests pass, and DHCP/PPPoE parser harness succeeds.
+2. Check exact-head XY-C1 and both JCG DBDC MIPS jobs; require the parser patch, firmware Build, TRX/RC verification and artifacts to PASS on the same SHA.
+3. Continue from any remaining actual build/runtime issue. Keep main-only complete-tree commits and non-forced expected-SHA updates; backup immutable.
