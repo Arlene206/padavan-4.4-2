@@ -2033,6 +2033,7 @@ launch_wan_usbnet(int unit)
 	int interface_flags, interface_probe_errno, interface_probe_status;
 	int interface_present = 0;
 	int migration_status, interface_status, firewall_status, control_status;
+	int interface_wait_status, interface_command_errno;
 	int control_required = 0, dhcp_status, startup_status;
 	int control_rollback_required, control_rollback_status;
 	int identity_status, identity_rollback_status, error_status, result_status;
@@ -2088,7 +2089,12 @@ launch_wan_usbnet(int unit)
 			return modem_wan_start_status(identity_status, error_status);
 		}
 
-		interface_status = doSystem("ifconfig %s mtu %d up %s", ndis_ifname, ndis_mtu, "0.0.0.0");
+		errno = 0;
+		interface_wait_status = doSystem(
+			"ifconfig %s mtu %d up %s", ndis_ifname, ndis_mtu, "0.0.0.0");
+		interface_command_errno = errno;
+		interface_status = rc_service_system_command_status(
+			interface_wait_status, interface_command_errno);
 		if (interface_status != 0) {
 			error_status = set_wan_unit_error_status(unit, 1);
 			ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL);
@@ -2107,8 +2113,9 @@ launch_wan_usbnet(int unit)
 						   ndis_ifname, ifdown_status);
 			}
 			logmessage(LOGNAME,
-				   "USB modem WAN interface %s bring-up failed (status=%d)",
-				   ndis_ifname, interface_status);
+				   "USB modem WAN interface %s bring-up failed (status=%d, wait_status=%d, errno=%d)",
+				   ndis_ifname, interface_status, interface_wait_status,
+				   interface_command_errno);
 			result_status = modem_wan_start_status(migration_status, interface_status);
 			result_status = modem_wan_start_status(result_status, identity_rollback_status);
 			return modem_wan_start_status(result_status, error_status);

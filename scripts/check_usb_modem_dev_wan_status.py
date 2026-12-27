@@ -86,6 +86,26 @@ def main() -> None:
     require(setup_call >= 0 and setup_check > setup_call and setup_return > setup_check,
             "PID 1 must abort startup when WAN NVRAM setup fails")
 
+    # The NDIS ifconfig helper is also a required system() operation.
+    # Do not merge its encoded wait status into the errno-style WAN result.
+    launch = function_body(usb_modem, "launch_wan_usbnet(int unit)")
+    interface_call = 'interface_wait_status = doSystem("ifconfig %s mtu %d up %s",'
+    interface_call_at = launch.index(interface_call)
+    interface_errno_clear_at = launch.rfind("errno = 0;", 0, interface_call_at)
+    interface_errno_capture_at = launch.index("interface_command_errno = errno;", interface_call_at)
+    interface_normalize = (
+        "interface_status = rc_service_system_command_status("
+        "interface_wait_status, interface_command_errno);"
+    )
+    interface_normalize_at = launch.index(interface_normalize, interface_errno_capture_at)
+    require(
+        interface_errno_clear_at < interface_call_at < interface_errno_capture_at < interface_normalize_at
+        and '"USB modem WAN interface %s bring-up failed (status=%d, wait_status=%d, errno=%d)"' in launch,
+        "NDIS ifconfig startup must capture errno and normalize/report raw wait status",
+    )
+    require("interface_status = doSystem(" not in launch,
+            "NDIS interface startup must not propagate a raw wait status")
+
     # Required NCM/Sierra user-space sessions must return errno-style status,
     # not leak system()'s encoded child wait status into WAN lifecycle callers.
     for signature, command_name in (
