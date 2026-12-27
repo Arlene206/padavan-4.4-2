@@ -1,3 +1,13 @@
+## 2026-12-27 — 修复 AliyunDrive WebDAV firewall gate source-checker 断言
+
+- WebDAV lifecycle runs #52067371551（SHA `cd8efebf24b573f8fd5d25bb97e9525af89eaaf7`）与 #52067155424（SHA `e51444cba9ab1f8d609ccd4b14d2ebf0af4e63b7c`）重复在 `scripts/check_aliyundrive_webdav_lifecycle.py` 的 boot firewall gate contract 失败；此前 shell lifecycle、dev_init 和 RC integration 步骤均通过。
+- 根因是 checker 仍要求旧声明 `int aldriver_start_status;`，但真实 `services.c` 已采用 `int aldriver_start_status, aldriver_start_errno;`。实际代码仍具备 protected-listener firewall gate、拒绝启动时 stop containment、分支 errno 捕获和 aggregate status 传播；公共 start/restart 入口也执行 protected-listener gate。
+- 本次仅删除过时的单变量声明断言，保留配对声明、gate、stop containment、errno 和状态汇总检查；产品源码未修改。
+- 修复提交 parent：`086a7d743e753e6a7e663891a586e9d66e9a5c3b`。新 SHA 的 WebDAV workflow 尚待检查；不得用历史 SHA 的 PASS 代替。
+- 本地完整 checker、MIPS 固件 L3 与路由器硬件 L4 均未执行/未验证。
+
+---
+
 ## 2026-12-26 — 最新持续开发记录
 
 - 强化 Shadowsocks firewall/include、fplan/ipset、DNSMasq 双文件原子发布/回滚、GFWList 暂存与错误传播。

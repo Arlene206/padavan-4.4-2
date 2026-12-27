@@ -627,7 +627,6 @@ boot_start = services.index("start_services_once(int is_ap_mode, int *fatal_roll
 boot_end = services.index("\nint\nstop_services(int stopall)", boot_start)
 boot_services = services[boot_start:boot_end]
 require("#if defined(APP_ALDRIVER)" in boot_services and
-        "int aldriver_start_status;" in boot_services and
         "if (protected_listeners_boot_start_allowed)" in boot_services and
         "aldriver_start_status = start_aldriver();" in boot_services and
         "aldriver_start_status = stop_aldriver();" in boot_services and

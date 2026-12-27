@@ -1,44 +1,24 @@
-# 2026-12-26 最新接力检查点
+# 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 快照 main SHA：`56eae48ce1cb18a9eb948df37180054f0d20bb98`
-- 提交：test(shadowsocks): use unique Lua stage fixture names
-- 启动恢复和备份分支状态确认已在本开发链较早阶段完成，不要重复启动审计。
-- `backup/pre-plugin-overhaul-2026-11-14` 保持冻结，本轮未写入。
-- 源码变更通过完整 Git tree + 单一 commit；main 只用 expected-SHA 非强制更新。
+- 本轮恢复时 live `main` HEAD：`086a7d743e753e6a7e663891a586e9d66e9a5c3b`；本提交为该 parent 上的检查器/接力记录原子修复，不修改产品 C 源码。
+- `backup/pre-plugin-overhaul-2026-11-14` 是冻结归档分支，已核对其保护说明；不得修改或删除。
+- 持续开发只允许直接更新 `main`，多文件修改使用完整 Git tree + 单一 commit，并通过 expected-SHA 非强制更新。
 
-## 已完成的修复切片
-- Shadowsocks firewall include：完整/nat/mangle 快照、状态传播、私有暂存和原子 rename；清理阶段只匹配实际 `-A` 规则，空 include 也原子发布。
-- fplan 与 ipset：bypass 插入和 ipset backend status 传播；router restore 输入先完整生成到私有暂存，检查 generator/filter 后才调用 ipset。
-- DNSMasq 自定义域名配置：两个配置文件私有暂存生成；备份 last-good；第二个 rename 失败时恢复首文件；覆盖原文件存在/不存在两种 rollback 分支。
-- GFWList：检查目录创建、拷贝、Lua 生成、rename；持久源和运行时输出均先写私有 staging 后发布；Lua 接受 `GFWLIST_OUTPUT`，拒绝 symlink 持久目录。
-- ADByBy：修复单字符行号截断，解析完整 PREROUTING 行号并传播 iptables 查询错误。
-- DHCPv6 IA Release：Release event 准备失败时保留 IA；有 watchdog 时定时重试；无 watchdog 时策略允许后续调用重新准备，不提前释放 IA。
+## 当前工程切片
+- 修复 AliyunDrive WebDAV workflow 的真实 CI 阻断：`scripts/check_aliyundrive_webdav_lifecycle.py` 曾同时要求旧的单变量声明 `int aldriver_start_status;` 和当前实际声明 `int aldriver_start_status, aldriver_start_errno;`，两者不可能同时匹配。
+- 已重新检查 `trunk/user/rc/src/services.c`：`start_services_once()` 在 `protected_listeners_boot_start_allowed` 为真时调用 `start_aldriver()`，否则调用 `stop_aldriver()` 做 fail-closed containment；两条路径都捕获 errno 并通过 `rc_service_start_status_with_errno()` 汇总状态。公共 `start_aldriver()` 与 `restart_aldriver()` 也各自调用 `services_protected_listener_start_status()`。生产安全门仍在，问题仅是 checker 的过时声明断言。
+- 本提交删除旧单变量断言，保留成对 status/errno 声明、启动 gate、拒绝启动时 stop containment、errno 捕获与 aggregate status 断言；没有降低或删除安全检查。
+- 重复失败证据：WebDAV run #52067371551（parent `cd8efebf24b573f8fd5d25bb97e9525af89eaaf7`）与 #52067155424（parent `e51444cba9ab1f8d609ccd4b14d2ebf0af4e63b7c`）都在最终 checker 报相同声明断言失败，之前的 WebDAV host regression 与 dev_init 集成步骤已通过。
+- DHCPv6 checker 的另一个 NameError 已由 parent `086a7d743e753e6a7e663891a586e9d66e9a5c3b` 上的修复关闭：DHCPv6 IA run #52068351662 PASS，HTTPD run #52068351621 PASS。
 
-## 源码与回归测试快照
-- `start_status.sh`: 2154 lines; orphaned router assertion fragments: 0.
-- DNSMasq pair rollback (previous file exists / does not exist): incomplete.
-- GFWList success, partial failure, atomic rename failure, and symlink destination tests: incomplete.
-- GFW persistent/runtime staging: not detected.
-- Lua `GFWLIST_OUTPUT` destination override: present.
-- DHCPv6 Release timerless retry policy: present.
-- DHCPv6 Release path passes timer availability: not detected.
-
-## 当前 main 精确 SHA 的 Actions
-- #52064259222 XY-C1 Firmware Validation: in_progress/PENDING
-  - Cross-build XY-C1 firmware: in_progress/PENDING
-- #52064259237 Process inventory and lifecycle fail-closed regression: in_progress/PENDING
-  - process-lifecycle-regression: in_progress/PENDING
-- #52064259246 Process lifecycle inventory - 56eae48ce1cb18a9eb948df37180054f0d20bb98: completed/success
-  - inventory: completed/success
-- #52064259263 Shadowsocks proxy process lifecycle regression: completed/success
-  - shadowsocks-lifecycle: completed/success
-
-## 下一轮第一项
-Recheck PENDING jobs for this exact SHA without idling; continue the DHCPv6 IA Release lifetime audit as independent work.
+## 下一会话第一项
+- 拉取 live `main`，按 exact head SHA 检查本次提交触发的 AliyunDrive WebDAV lifecycle Actions。若仍 FAIL，读取对应 job 完整日志后修；若 PASS，关闭此 checker 阻断并按 roadmap 继续下一个未完成的独立工程任务。不要重新审计已完成的 Shadowsocks `gen_include()`：当前源代码已有私有 staging、错误传播和原子发布实现。
+- 不要把较旧 SHA 的 PASS 当作新 SHA 的验证。当前无本地完整固件构建或路由器硬件验证证据。
 
 ## 验证边界
-Actions 只代表以上精确 SHA 的远程 CI。没有本地固件交叉编译、实体路由器启动、真实 DHCPv6 网络交换或硬件回归；不要声称这些验证通过。
+- 本轮没有本地仓库 checkout/toolchain，未声称本地运行完整 Python checker、MIPS build、固件生成或真实路由器运行。
+- 以本次原子提交触发的 GitHub Actions exact-head 结果作为 checker 修复验证；L3/L4 未验证。
 
 # 2026-12-26 接力检查点（最新）
 
