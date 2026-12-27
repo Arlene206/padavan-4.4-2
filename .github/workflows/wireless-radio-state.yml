@@ -603,7 +603,8 @@ jobs:
           assert "service_wait_microseconds(300000U)" in watchdog_wait
           assert "errno > 0 ? errno : EIO" in watchdog_wait
           assert "watchdog Wi-Fi notification settling wait failed" in watchdog_wait
-          assert "return -1;" in watchdog_wait
+          assert "rc_service_lifecycle_restore_errno(status)" in watchdog_wait
+          assert "return -status;" in watchdog_wait
           manual_guest = function_body(
               source, "manual_change_guest_status(int is_5g, int guest_on)"
           )

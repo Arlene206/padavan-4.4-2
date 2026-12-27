@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`. Guest activation fix is committed; exact Wireless Radio State `52035999670` failed at the new test assertion (it supplied UNKNOWN link state while radio/mode were AP-allowed), now corrected. Exact Process `52035263682` on `147e737` reached the protected-daemon source ordering assertion; checker tuple order did not match the source order (DNS, AdGuardHome, AliyunDrive, Shadowsocks, ttyd, vlmcsd, iperf3), now corrected. DBDC `52033300944` attempt 2 still in progress; USB production `ff3e2ac` has exact XY-C1 L3 PASS.
+- Active source/test baseline before this workflow correction: main SHA `fc85ba9729191ac8c752be6523631751e5b30b11`. The guest-policy regression expectation and Process protected-optional startup tuple order were corrected here. Exact Wireless Radio State `52036192712` on `fc85ba9` then reached a stale workflow contract expecting `return -1;` from `wait_wifi_watchdog_update()`, whereas production correctly restores errno and returns `-status`; the workflow now checks that negative-errno contract. Process inventory `52036192726` PASS; Process fail-closed regression `52036192846` in progress at last poll. DBDC retry and XY-C1 USB L3 state are recorded below.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -53,11 +53,11 @@ This repository is developed continuously across GPT conversations. Recover once
 
 1. USB printer first-errno production fix: `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`; per-daemon errno isolation preserves u2ec/lpd/p910nd stop errno independently. Exact XY-C1 run `52033300845` passed firmware build, TRX verification and artifact upload for `ff3e2ac` (L3 verified for that exact source SHA).
 2. Storage hotplug checker correction `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4`; exact run `52034017273` PASS.
-3. Process checker corrections `d374870`, `dbc7bdb`, and ttyd diagnostic follow-up `147e737fdd08f0a7f65d57ff90393381abd230c4`. Exact Process `52035263682` on `147e737` reached the protected-optional source-order assertion and failed because checker tuple order differed from real C source order; this commit reorders the expectation.
-4. Guest-radio activation production fix `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: both bands route unreadable radio/mode policy to fail-closed guest rollback; blocked policy is a no-op only when guest VIF is confirmed DOWN; UP/UNKNOWN VIFs are cleaned up. The 2.4GHz mode-read error now records `mode_status`, not stale `radio_status`. Exact Wireless run `52035999670` failed only because its new test incorrectly classified UNKNOWN link state as blocked while AP policy was allowed; corrected now.
+3. Process checker corrections `d374870`, `dbc7bdb`, `147e737`, and `fc85ba9`. The protected optional-service feature tuple now follows source order; exact Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed regression `52036192846` was still IN_PROGRESS at last poll.
+4. Guest-radio activation production fix `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: both bands route unreadable radio/mode policy to fail-closed guest rollback; radio-OFF/non-AP mode remains a no-op only when guest VIF is confirmed DOWN; UP/UNKNOWN VIFs are cleaned up. The 2.4GHz mode-read error records `mode_status`. Guest helper regression expectation is corrected in `fc85ba9`; exact Wireless run `52036192712` reached a stale wait-contract check and failed because workflow expected `return -1;` while live code restores errno and returns `-status`. This workflow assertion is aligned in the current commit.
 5. Dev-log rotation `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete dated records to `docs/dev-log/2026/12/part-086.md`. AI handoff runs `52034471279`, `52034711388`, `52034983296` PASS.
-6. DBDC workflow `52033300944` initially failed only JCG-836PRO because upstream HTTP 503 downloading `sys/queue.h`; retry attempt 2 had JCG-Q10Pro PASS and JCG-836PRO IN_PROGRESS at last poll.
-7. Physical-router L4 NOT VERIFIED. Current-source firmware build and full local C/Python suite NOT RUN; remote Actions are validation evidence.
+6. DBDC workflow `52033300944` initially failed only JCG-836PRO due upstream HTTP 503 fetching `sys/queue.h`; the retry was still in progress at last poll.
+7. Physical-router L4 NOT VERIFIED. Current source firmware build and full local C/Python suite NOT RUN; remote Actions are validation evidence.
 
 
 ## Verification boundary
@@ -65,9 +65,9 @@ This repository is developed continuously across GPT conversations. Recover once
 - Prior exact PASS: Firewall `52030565631` (`dd3f14a`); PID1 `52031319289` (`b71f056`); SSH `52031583511` (`607bc9c`); networkmap `52031695061` (`1cf014c`); detect_internet `52032122213` (`0c7e043`); LLTD `52032343756` and ESRCH `52032343784` (`82d4b09`).
 - Storage hotplug exact `52034017273` on `93f9bdf` PASS.
 - USB printer production SHA `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`: exact XY-C1 `52033300845` passed firmware build, TRX verification and artifact upload.
-- Guest-radio activation SHA `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: Wireless run `52035999670` failed at a new host-test assertion because the test passed UNKNOWN guest state under AP-allowed radio/mode; expected vector corrected in current commit.
-- Process `52035263682` on `147e737` failed at the protected optional-boot feature tuple order; checker expectation now follows actual service source order.
-- AI handoff `52034471279`, `52034711388`, `52034983296` PASS. DBDC `52033300944` attempt 2 still in progress. Physical-router L4 NOT VERIFIED; current-source firmware L3 NOT VERIFIED.
+- Guest-radio activation production SHA `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`; exact Wireless `52036192712` on checker/test descendant `fc85ba9` failed at a stale workflow assertion expecting watchdog return `-1`; production returns negative errno. Current workflow assertion now requires errno restoration and `return -status;`, exact-head rerun pending.
+- Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed regression `52036192846` in progress at last poll.
+- AI handoff `52034471279`, `52034711388`, `52034983296` PASS. DBDC retry not yet confirmed complete. Physical-router L4 NOT VERIFIED; current-source firmware L3 NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
@@ -78,10 +78,10 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the exact Actions triggered by this checker/test follow-up. Confirm the Process optional-daemon ordering assertion passes and Wireless Radio State proceeds past the guest-policy host regression.
-- Continue guest-radio verification through subsequent fail-closed source-contract checks; compare any new assertion failure with actual C control flow and change only stale test expectations.
-- Poll DBDC retry `52033300944` attempt 2; do not change source for the upstream HTTP 503 if its retry succeeds.
-- Continue distinct caller-backed P1 work after these gates close. XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 NOT VERIFIED.
+Fetch live `main` and inspect Wireless Radio State after the watchdog wait contract correction. Confirm the guest-isolation policy host regression, blocked-radio/mode rollback checks, and watchdog negative-errno contract all pass.
+- Poll Process fail-closed regression `52036192846` and DBDC retry `52033300944` to final status.
+- If Wireless uncovers another stale workflow expectation, compare it with production semantics and align only that assertion. Then continue one independent caller-backed P1 task from `REFACTOR_ROADMAP.md`.
+- XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 remains NOT VERIFIED.
 
 
 ## Standing rules

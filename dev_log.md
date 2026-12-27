@@ -1,3 +1,10 @@
+## 2026-12-27 — Align watchdog wait contract with negative-errno return
+
+- Exact Wireless Radio State run `52036192712` on `fc85ba9` passed the guest-isolation host regression but failed the broader inline contract script at its watchdog wait assertion: it expected `return -1;`, while `wait_wifi_watchdog_update()` deliberately restores the failure errno and returns `-status` to PID 1. The production implementation matches the repository's negative-errno status convention; the workflow assertion was stale.
+- Update the workflow contract to require both `rc_service_lifecycle_restore_errno(status)` and `return -status;`. The Process checker tuple-order correction is in `fc85ba9`; Process inventory `52036192726` PASS, Process fail-closed regression `52036192846` IN_PROGRESS at last poll. This workflow-only correction awaits exact-head CI.
+
+---
+
 ## 2026-12-27 — Correct guest-policy test expectation and protected-boot source order
 
 - Exact Wireless Radio State run `52035999670` on `f7e0573` compiled and ran the preceding wireless suites, then the new guest policy test failed because it incorrectly expected an UNKNOWN guest link to trigger the blocked-policy helper while radio/mode still allowed AP operation. The helper is deliberately scoped to blocked/unreadable activation policy; the normal allowed-policy path performs its existing guest-state check. Correct the test to exercise UNKNOWN state with radio disabled and assert allowed-policy cases are not classified as blocked.
