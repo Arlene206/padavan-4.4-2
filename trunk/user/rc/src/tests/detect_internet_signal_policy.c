@@ -117,11 +117,11 @@ test_pidfile_signal_retries_only_the_startup_publication_race(void)
 }
 
 static int
-test_pause_treats_absence_as_noop_and_reports_identity_failure(void)
+test_pause_signal_failures_are_not_mistaken_for_confirmed_absence(void)
 {
 	CHECK(detect_internet_pause_error(0, EPERM) == 0);
-	CHECK(detect_internet_pause_error(-1, ENOENT) == 0);
-	CHECK(detect_internet_pause_error(-1, ESRCH) == 0);
+	CHECK(detect_internet_pause_error(-1, ENOENT) == ENOENT);
+	CHECK(detect_internet_pause_error(-1, ESRCH) == ESRCH);
 	CHECK(detect_internet_pause_error(-1, EPERM) == EPERM);
 	CHECK(detect_internet_pause_error(-1, 0) == EIO);
 	CHECK(detect_internet_pause_error(37, 0) == 37);
@@ -208,7 +208,7 @@ main(void)
 	CHECK(test_failed_one_shot_action_uses_fast_retry_cadence() == 0);
 	CHECK(test_launcher_and_pidfile_errors_are_normalized() == 0);
 	CHECK(test_pidfile_signal_retries_only_the_startup_publication_race() == 0);
-	CHECK(test_pause_treats_absence_as_noop_and_reports_identity_failure() == 0);
+	CHECK(test_pause_signal_failures_are_not_mistaken_for_confirmed_absence() == 0);
 	CHECK(test_resume_delay_store_failure_is_not_ignored() == 0);
 	CHECK(test_unknown_signals_and_invalid_arguments_are_ignored() == 0);
 	CHECK(test_alarm_timer_failure_is_normalized() == 0);

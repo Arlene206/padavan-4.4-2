@@ -29,16 +29,13 @@ detect_internet_pidfile_signal_retry_required(int operation_status,
 }
 
 /*
- * A missing monitor is a normal no-op during teardown. Other identity or
- * signalling failures must be visible to lifecycle callers that are about
- * to dismantle an interface while the monitor may still be active.
+ * The caller may skip signalling only after process inventory confirms ABSENT.
+ * Once RUNNING was observed, even ENOENT/ESRCH must remain visible: a failed
+ * readiness wait cannot be mistaken for proof that teardown is safe.
  */
 static inline int
 detect_internet_pause_error(int operation_status, int operation_errno)
 {
-	if (operation_status == 0 ||
-	    operation_errno == ENOENT || operation_errno == ESRCH)
-		return 0;
 	return detect_internet_operation_error(operation_status, operation_errno);
 }
 

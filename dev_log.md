@@ -1,3 +1,11 @@
+## 2026-12-27 — Keep failed pause readiness visible after RUNNING was observed
+
+- Follow-up review found the initial retry still passed a failed readiness wait through `detect_internet_pause_error()`, whose legacy ENOENT/ESRCH suppression could turn an unconfirmed RUNNING monitor into a successful pause. Confirmed ABSENT is already handled by the new inventory gate; once RUNNING was observed, signal/readiness failures must propagate.
+- Removed the second, errno-only absence shortcut. Updated policy regression and source contract to require ENOENT/ESRCH from a failed pause attempt to remain errors; only the tri-state inventory ABSENT branch may no-op.
+- Parent SHA: `43e3500e17c9ab71eeb6ea1dbb1907130e9c8123`. Exact-head Actions: THIS COMMIT.
+
+---
+
 ## 2026-12-27 — Close detect_internet startup/PID-file signal race
 
 - Concrete race: `process_inventory_scan()` can observe the detached monitor after `daemon()` but before `process_pidfile_write()`. Resume previously sent SIGUSR1 immediately and returned ENOENT; pause treated ENOENT as harmless absence, so an AP/LAN teardown could proceed while a live startup-in-progress monitor had not received SIGUSR2.

@@ -356,7 +356,9 @@ jobs:
           assert "detect_internet_pause_error" in notification_policy
           assert "test_notification_queue_failure_preserves_errno_or_falls_back" in test
           assert "test_launcher_and_pidfile_errors_are_normalized" in test
-          assert "test_pause_treats_absence_as_noop_and_reports_identity_failure" in test
+          assert "test_pause_signal_failures_are_not_mistaken_for_confirmed_absence" in test
+          pause_error_policy = body(notification_policy, "detect_internet_pause_error(int operation_status, int operation_errno)")
+          assert "return detect_internet_operation_error(operation_status, operation_errno);" in pause_error_policy
           assert '#include "detect_internet_notification_policy.h"' in detect
 
           resume_settings = body(detect, "di_on_sigusr1(void)")
