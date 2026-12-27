@@ -1116,6 +1116,39 @@ test_inactive_vif_cleanup_attempts_every_interface(void)
 }
 
 static int
+test_startup_cleanup_status_is_independent_of_primary_failure(void)
+{
+	static const char *const ifnames[] = { "apcli0" };
+	wireless_radio_disable_test_context_t context = {
+		NULL, ifnames, sizeof(ifnames) / sizeof(ifnames[0]), 0, 0
+	};
+	int all_started = 0;
+	int all_stopped, cleanup_status;
+
+	/* Successful cleanup stays independently successful after startup failed. */
+	all_stopped = wireless_radio_disable_interfaces(
+		ifnames, sizeof(ifnames) / sizeof(ifnames[0]),
+		wireless_radio_test_disable_interface, &context, 1);
+	all_started = wireless_radio_shutdown_status(all_started, all_stopped);
+	cleanup_status = wireless_radio_shutdown_result(all_stopped);
+	if (all_started || cleanup_status != 0 ||
+	    context.call_count != 1 || context.order_mismatch)
+		return 1;
+
+	/* A failed inactive-VIF stop must be reported even with that same prior failure. */
+	context.failed_ifname = "apcli0";
+	context.call_count = 0;
+	context.order_mismatch = 0;
+	all_stopped = wireless_radio_disable_interfaces(
+		ifnames, sizeof(ifnames) / sizeof(ifnames[0]),
+		wireless_radio_test_disable_interface, &context, 1);
+	all_started = wireless_radio_shutdown_status(all_started, all_stopped);
+	cleanup_status = wireless_radio_shutdown_result(all_stopped);
+	return all_started || cleanup_status != -EIO ||
+	       context.call_count != 1 || context.order_mismatch;
+}
+
+static int
 test_startup_failure_is_sticky(void)
 {
 	int all_started = 1;
@@ -2457,6 +2490,7 @@ main(void)
 	    test_inic_monitor_shutdown_failure_still_attempts_safe_teardown() ||
 	    test_incomplete_shutdown_is_reported() ||
 	    test_inactive_vif_cleanup_attempts_every_interface() ||
+	    test_startup_cleanup_status_is_independent_of_primary_failure() ||
 	    test_startup_failure_is_sticky() ||
 	    test_mlme_publish_failure_is_reported() ||
 	    test_incomplete_startup_is_reported() ||

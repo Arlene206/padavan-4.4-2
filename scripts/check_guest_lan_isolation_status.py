@@ -754,6 +754,32 @@ assert "if (!all_started)" in function_body(
     wifi, "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)"
 )
 
+# Inactive APCLI teardown must report rollback completeness separately from
+# an already-failed startup aggregate, so init_bridge can still block br0.
+startup_disable = function_body(
+    wifi, "static int\nwireless_startup_disable_interfaces("
+)
+startup_disable_compact = "".join(startup_disable.split())
+for token in (
+    "cleanup_succeeded=wireless_radio_disable_interfaces(",
+    "&context,1)",
+    "*all_started=wireless_radio_shutdown_status(*all_started,cleanup_succeeded);",
+    "returnwireless_radio_shutdown_result(cleanup_succeeded);",
+):
+    assert token in startup_disable_compact
+for signature in (
+    "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+    "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+):
+    inactive_body = function_body(wifi, signature)
+    inactive_compact = "".join(inactive_body.split())
+    assert "cleanup_status=wireless_startup_disable_interfaces(" in inactive_compact
+    assert "if(cleanup_status!=0&&cleanup_failure_status_out)" in inactive_compact
+    assert "*cleanup_failure_status_out=cleanup_status;" in inactive_compact
+assert "test_startup_cleanup_status_is_independent_of_primary_failure() ||" in (
+    RC / "tests/wireless_radio_policy.c"
+).read_text()
+
 # Public APIs remain source-compatible; the LAN bridge uses the explicit
 # cleanup-result wrappers so an incomplete APCLI rollback blocks bridge start.
 for public_signature, delegation in (

@@ -3652,10 +3652,10 @@ jobs:
           for call, operation in (
               ("start_wifi_ap_rt(rt_radio_on)", "2.4GHz AP radio startup"),
               ("start_wifi_wds_rt(rt_radio_on)", "2.4GHz WDS radio startup"),
-              ("start_wifi_apcli_rt(rt_radio_on)", "2.4GHz APCLI radio startup"),
+              ("start_wifi_apcli_rt_with_cleanup_status(rt_radio_on, &rt_apcli_cleanup_status)", "2.4GHz APCLI radio startup"),
               ("start_wifi_ap_wl(wl_radio_on)", "5GHz AP radio startup"),
               ("start_wifi_wds_wl(wl_radio_on)", "5GHz WDS radio startup"),
-              ("start_wifi_apcli_wl(wl_radio_on)", "5GHz APCLI radio startup"),
+              ("start_wifi_apcli_wl_with_cleanup_status(wl_radio_on, &wl_apcli_cleanup_status)", "5GHz APCLI radio startup"),
           ):
               status_variable = {
                   "start_wifi_ap_rt(rt_radio_on)": "rt_ap_start_status",

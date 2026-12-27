@@ -496,6 +496,7 @@ static const char *const wireless_rt_apcli_ifnames[] = {
 
 typedef struct wireless_startup_disable_context {
 	int bridge_managed;
+	int cleanup_status;
 } wireless_startup_disable_context_t;
 
 static int
@@ -526,19 +527,23 @@ wireless_startup_disable_interface(void *opaque, const char *ifname)
 	return 1;
 }
 
-static void
+static int
 wireless_startup_disable_interfaces(int *all_started,
 				    const char *const *ifnames,
 				    size_t count, int bridge_managed)
 {
 	wireless_startup_disable_context_t context;
+	int cleanup_succeeded;
 
 	if (!all_started)
-		return;
+		return -EINVAL;
 	context.bridge_managed = !!bridge_managed;
-	*all_started = wireless_radio_disable_interfaces(
+	cleanup_succeeded = wireless_radio_disable_interfaces(
 		ifnames, count, wireless_startup_disable_interface,
-		&context, *all_started);
+		&context, 1);
+	*all_started = wireless_radio_shutdown_status(
+		*all_started, cleanup_succeeded);
+	return wireless_radio_shutdown_result(cleanup_succeeded);
 }
 
 typedef struct wireless_apcli_cleanup_context {
@@ -2824,6 +2829,7 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 	int ssid_configured = 0, is_wisp = 0;
 	int sta_auto = 0, is_ap_mode = 0;
 	int bridge_attach_to_lan = 0, bridge_attach_status;
+	int cleanup_status;
 
 	mode_status = wireless_apcli_start_snapshot_status(
 		1, radio_on, 1, &i_mode_x, &ssid_configured, &is_wisp,
@@ -2874,10 +2880,12 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 		}
 #endif
 	} else {
-		wireless_startup_disable_interfaces(
+		cleanup_status = wireless_startup_disable_interfaces(
 			&all_started, wireless_wl_apcli_ifnames,
 			sizeof(wireless_wl_apcli_ifnames) / sizeof(wireless_wl_apcli_ifnames[0]),
 			1);
+		if (cleanup_status != 0 && cleanup_failure_status_out)
+			*cleanup_failure_status_out = cleanup_status;
 	}
 #endif
 #if BOARD_HAS_5G_RADIO
@@ -2978,10 +2986,12 @@ start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
 #endif
 	}
 else {
-		wireless_startup_disable_interfaces(
+		cleanup_status = wireless_startup_disable_interfaces(
 			&all_started, wireless_rt_apcli_ifnames,
 			sizeof(wireless_rt_apcli_ifnames) / sizeof(wireless_rt_apcli_ifnames[0]),
 			bridge_managed);
+		if (cleanup_status != 0 && cleanup_failure_status_out)
+			*cleanup_failure_status_out = cleanup_status;
 	}
 
 	return wireless_radio_startup_result(all_started);
