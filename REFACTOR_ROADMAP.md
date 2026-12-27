@@ -1,24 +1,9 @@
-## 2026-12-27 — Correct authorized-sibling PID-file batch regression (ACTIVE P1)
+## 2026-12-27 — Exact-head PID-file batch regression and handoff size gate (ACTIVE P1)
 
-- The batch revalidation implementation permits a live same-name sibling only when its PID/start-time pair is independently authorized by another validated RUNNING PID-file entry. A late, untracked generation remains UNKNOWN/EAGAIN; single-path checks remain PID-specific.
-- Exact Process fail-closed run #52053730484 on `ad628c4` failed in the new GNU89/ASan/UBSan PID-file regression because the authorized-sibling test expected RUNNING. The set API correctly returns ABSENT when the other batch member's stale PID-file generation is confirmed absent; sibling authorization prevents UNKNOWN but does not override that member result.
-- THIS atomic follow-up corrects the dedicated regression expectation to ABSENT; production source and workflow logic are unchanged. Process inventory #52053730458 on `ad628c4` PASS.
-- Next: validate Process fail-closed and Process inventory on the exact correction SHA. After both pass, close this PID-file slice and rotate to the next high-risk unaudited user-space module. Firmware L3/router L4 remain NOT VERIFIED.
----
-
-## 2026-12-27 — Update Process Actions for PID-file batch authority recheck (ACTIVE P1)
-
-- Batch PID-file revalidation now requires every live same-name process in the final inventory to have a different, already validated PID-file authority with an exact PID/start-time pair. The single-path API remains PID-specific. Regression covers a validated sibling and a new untracked same-name PID.
-- VPN server lifecycle #52053008663 on `dac7f98` PASS. Process inventory #52052839209 on `1fd00c5` PASS; Process fail-closed #52052839243 failed only because the workflow still searched for the moved PID-file entry declaration after the single-path reader. THIS commit updates that source-boundary assertion to the next batch-reader function.
-- Next: validate exact-head Process Actions, then rotate to another high-risk user-space area. Firmware L3/router L4 remain NOT VERIFIED.
-
----
-
-## 2026-12-27 — Validate Multi-WAN PID-file batch generation authority (ACTIVE P1)
-
-- Batch final-snapshot checks now allow another live same-name PPPD process only when a different PID-file entry was validated RUNNING with the exact PID/start-time generation. Untracked new generations remain UNKNOWN/EAGAIN; single-path checks stay PID-specific for other WAN sessions.
-- Regression added for a valid sibling and an untracked PID appearing only in the final inventory. Production/test commit `d306103`; fake-procfs declaration fix `1fd00c5`. VPN checker run #52052792377 on `d306103` failed only from an undefined checker variable; THIS commit corrects its source binding.
-- Exact Process #52052839243 and inventory #52052839209 on `1fd00c5` were pending. Next verify exact-head Process/VPN Actions, then rotate to another high-risk user-space area. Firmware L3/router L4 remain NOT VERIFIED.
+- Test correction `83614ec7795233c89e5402ebe1ce48031dabca09` makes the authorized-sibling batch case expect ABSENT for the stale member; production C is unchanged. The exact Process fail-closed run is still pending; Process inventory passed.
+- Process fail-closed #52054057712 IN_PROGRESS; Process inventory #52054057761 PASS; NVRAM transaction audit #52054057745 IN_PROGRESS, all on exact SHA `83614ec`.
+- AI handoff #52054057754 FAILED only because `REFACTOR_ROADMAP.md` was 131,243 bytes, 171 bytes above the 131,072-byte hard limit. THIS docs-only correction removes superseded PID-file checkpoints already carried by the handoff/dev log and one duplicate 2026-12-10 PID 1 record; the whole-repo module matrix and one complete PID 1 record are retained.
+- Next: validate this exact-SHA AI handoff run and finish Process fail-closed #52054057712. After Process fail-closed and inventory pass for the source/test SHA, close this slice and rotate to the next unaudited high-risk user-space module. Firmware L3/router L4 remain NOT VERIFIED.
 
 ---
 
@@ -45,16 +30,6 @@
 - Production SHA `4a76ac4`: PID 1 queue #48692477971, HTTPD #48692477991, Process lifecycle #48692478096, NVRAM #48692478005, wireless-radio #48692478112 and AI handoff #48692478130 PASS. XY-C1 #48692477634 completed PASS on the same source SHA: Build, TRX verification and artifact upload all succeeded. Artifact #16477182677, 12,998,452 bytes, SHA-256 `00c6ec005a9ef75a12c93e476fae9491a9d0f54c7174af9766297f9d269993b2`; TRX size 13,045,423 bytes. L3 VERIFIED for `4a76ac4` only; physical-router L4 remains NOT VERIFIED.
 - The `95c3467` test-only XY-C1 #48692938456 had Build/TRX/artifact skipped and is not a separate firmware build. Documentation SHA `1be7c0d` passed AI handoff #48693521202, 802.1x #48693521153 and six MiniUPnP regressions (#48693521145, #48693521126, #48693521176, #48693521252, #48693521179, #48693521226). The next docs checkpoint `3f03ff2` also passed AI handoff #48693806703, 802.1x #48693806887 and the same six MiniUPnP suites (#48693806917, #48693806704, #48693806803, #48693806733, #48693806712, #48693806633).
 - The WDS/APCLI/DBDC startup and rollback review is closed without another reproducible defect. Next queue: verify this new documentation commit's exact-head checks, then pursue a distinct caller-backed process/service lifecycle or network/router-state defect.
-
----
-
-## 2026-12-10 — PID 1 notification queue race fixed; XY-C1 L3 verified
-
-- Production fix `4a76ac4ced37e667e73154d4a958b7e11c374e58` serializes PID 1 queue-marker validation/removal under the `DIR_RC_INCOMPLETE` producer flock, preventing a new enqueue from being coalesced into a marker just before PID 1 removes it. Lock is released before dispatch; failures fail closed.
-- Regression commit `95c3467f4baa491ac524aa4bcec8c10491865859` adds a forked enqueue/dequeue contention test and source-order contract. Queue #48692938427 PASS; HTTPD #48692938375, Process lifecycle #48692938319, Process inventory fail-closed #48692938228, NVRAM #48692938234, AI handoff #48692938298 and workflow-size guard #48692938278 PASS.
-- Production SHA `4a76ac4`: PID 1 queue #48692477971, HTTPD #48692477991, Process lifecycle #48692478096, NVRAM #48692478005, wireless-radio #48692478112 and AI handoff #48692478130 PASS. XY-C1 #48692477634 completed PASS on the same source SHA: Build, TRX verification and artifact upload all succeeded. Artifact #16477182677, 12,998,452 bytes, SHA-256 `00c6ec005a9ef75a12c93e476fae9491a9d0f54c7174af9766297f9d269993b2`; TRX size 13,045,423 bytes. L3 VERIFIED for `4a76ac4` only; physical-router L4 remains NOT VERIFIED.
-- The `95c3467` test-only XY-C1 #48692938456 had Build/TRX/artifact skipped and is not a separate firmware build. Docs descendant `1be7c0d` passed AI handoff #48693521202, 802.1x #48693521153 and all six triggered MiniUPnP regressions (#48693521145, #48693521126, #48693521176, #48693521252, #48693521179, #48693521226).
-- The WDS/APCLI/DBDC startup and rollback review is closed without another reproducible defect. Next queue: verify this new documentation commit's AI handoff run, then pursue a distinct caller-backed process/service lifecycle or network/router-state defect.
 
 ---
 

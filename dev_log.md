@@ -1,3 +1,11 @@
+## 2026-12-27 12:06 Beijing — Reduce roadmap below handoff validator hard limit
+
+- Exact AI handoff run #52054057754 on source/test SHA `83614ec7795233c89e5402ebe1ce48031dabca09` failed at its sole validator: `REFACTOR_ROADMAP.md` was 131,243 bytes, 171 bytes above the 131,072-byte limit. No other failure was reported.
+- THIS docs-only commit removes two superseded PID-file work checkpoints already represented by the active handoff/development log, plus one duplicate 2026-12-10 PID 1 queue-race entry. It retains the full repository module matrix and one complete PID 1 validation record; the roadmap now measures 127629 UTF-8 bytes.
+- Source/test Process fail-closed #52054057712 and NVRAM #52054057745 were still IN_PROGRESS; Process inventory #52054057761 PASS. Exact-head AI validation and the Process regression result remain required. No local test, firmware L3 or hardware L4 claim.
+
+---
+
 ## 2026-12-27 12:03 Beijing — Correct authorized-sibling PID-file regression aggregate expectation
 
 - Exact Process fail-closed run #52053730484 on parent `ad628c4d9643ce00ea04d1acd9128f1dad6e3515` compiled the GNU89/ASan/UBSan PID-file regression, then failed at `test_process_pidfile_batch_recheck_allows_authorized_sibling()` because the test expected `PROCESS_PRESENCE_RUNNING`.

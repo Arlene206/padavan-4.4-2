@@ -5,12 +5,11 @@ This repository is developed continuously across GPT conversations. Recover once
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development target: `main` only.
-- Live `main` at the start of this checkpoint: `ad628c4d9643ce00ea04d1acd9128f1dad6e3515`; the atomic follow-up corrects a regression expectation exposed by its exact-head Process run. Re-fetch live main before any subsequent write.
+- Main parent for this checkpoint: `83614ec7795233c89e5402ebe1ce48031dabca09`; THIS docs-only follow-up repairs the exact-SHA handoff validator size failure. Re-fetch live main before any subsequent write.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
 - Legacy PR #1 work is already on main; do not repeat that audit.
 - Active P1 is shared Process PID-file identity and Multi-WAN batch generation revalidation. Production/test commit `d306103`, fake-procfs declaration fix `1fd00c5`, VPN checker scope fix `dac7f98`, Process workflow boundary/indentation fixes `6d44048` and `0b305e7`.
-- Exact Process run #52053251285 on `0b305e79d73721a1d296cd0370a401c697ad7b80` FAILED only at the shared-library/RC integration checker: its compact-source assertion expected `entries==NULL`, while the actual defensive condition is `(!entries&&entry_count!=0)`. The underlying C PID-file regression step completed before this source-checker failure.
-- Exact VPN run #52053008663 on `dac7f98` PASS. No local checkout/compiler is available; local test execution is NOT RUN. Firmware L3 and hardware L4 are NOT VERIFIED for this source SHA.
+- Exact source/test SHA `83614ec7795233c89e5402ebe1ce48031dabca09`: Process fail-closed #52054057712 IN_PROGRESS; Process inventory #52054057761 PASS; NVRAM audit #52054057745 IN_PROGRESS. AI handoff #52054057754 FAILED because the roadmap exceeded its 131,072-byte hard limit; THIS docs-only follow-up trims superseded/duplicate roadmap history. No local checkout/compiler is available; local test execution is NOT RUN. Firmware L3 and hardware L4 remain NOT VERIFIED.
 
 ## Engineering baseline and changes completed in this work series
 
@@ -53,17 +52,17 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-P1 — Finish shared Process PID-file batch generation revalidation.
+P1 — Finish shared Process PID-file batch generation revalidation, then rotate to another high-risk module.
 
-- Final batch snapshot permits another same-name process only when a different batch PID-file entry was already validated RUNNING with exact PID/start-time identity. An untracked generation or reused target PID is UNKNOWN/EAGAIN. Single-path reads remain PID-specific.
-- Exact Process fail-closed run #52053730484 on `ad628c4d9643ce00ea04d1acd9128f1dad6e3515` failed at the GNU89/ASan/UBSan PID-file regression: `test_process_pidfile_batch_recheck_allows_authorized_sibling()` expected `RUNNING`, but the set API correctly aggregates a confirmed stale member as `ABSENT`. A validated sibling only prevents an inconclusive `UNKNOWN/EAGAIN`; it does not make the stale PID-file entry RUNNING. The earlier batch regression already covers this authorized-sibling outcome. THIS atomic correction changes only the mistaken test expectation; production C is unchanged.
-- The final-inventory regression still requires an untracked same-name process generation to return UNKNOWN/EAGAIN. Process inventory run #52053730458 on the same parent passed.
+- Batch final-snapshot checks permit a live same-name sibling only when another batch PID-file entry was validated RUNNING with its exact PID/start-time pair. An untracked generation remains UNKNOWN/EAGAIN; single-path reads remain PID-specific.
+- Test/source commit `83614ec7795233c89e5402ebe1ce48031dabca09` changes the dedicated authorized-sibling test to expect ABSENT for its stale member; production C is unchanged.
+- Exact Process fail-closed #52054057712 on `83614ec` is IN_PROGRESS; Process inventory #52054057761 PASS; NVRAM #52054057745 IN_PROGRESS. Exact AI handoff #52054057754 failed solely on the roadmap byte limit; THIS commit removes superseded/duplicate roadmap entries and preserves the full module matrix.
 
 ## Verification boundary
 
-- On parent `ad628c4d9643ce00ea04d1acd9128f1dad6e3515`, Process inventory #52053730458 PASS. Process fail-closed #52053730484 FAILED at step 19, `Compile and run process PID-file identity record regression`, assertion in `test_process_pidfile_batch_recheck_allows_authorized_sibling()`: expected RUNNING rather than the set API's correct ABSENT aggregate. The failing binary compiled with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; preceding lifecycle and procfs regressions passed.
-- This commit corrects the test to expect ABSENT while retaining the authorized-sibling case. Exact-head Process Actions for this commit must complete before declaring the P1 slice validated. Other exact-parent push runs: LLTD, Service ESRCH, AP/router mode and HTTPD PASS; NVRAM transaction audit was PENDING at the checkpoint.
-- No local C/Python tests were run (no local checkout/toolchain). Firmware MIPS/uClibc L3 and physical-router L4 remain NOT VERIFIED.
+- Source/test SHA `83614ec7795233c89e5402ebe1ce48031dabca09`: Process inventory #52054057761 PASS; Process fail-closed #52054057712 IN_PROGRESS; NVRAM audit #52054057745 IN_PROGRESS.
+- AI handoff #52054057754 FAILED at its only validation step: `REFACTOR_ROADMAP.md is 131243 bytes; hard limit is 131072`. The docs-only follow-up removes stale duplicate history and keeps the roadmap below the limit; exact-head AI validation is required.
+- The authorized-sibling assertion correction has not yet received a completed Process fail-closed result. No local C/Python tests were run (no local checkout/toolchain). Firmware MIPS/uClibc L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -73,9 +72,9 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect push Actions whose `head_sha` exactly matches it, especially Process fail-closed and Process inventory. Confirm the corrected authorized-sibling regression returns ABSENT, the separate untracked-generation case remains UNKNOWN/EAGAIN, and the shared-library/RC source integration boundary passes. Inspect any failure's first causal step and log.
+Fetch live `main` and inspect the exact-head AI handoff run produced by THIS docs-only commit. Also recheck Process fail-closed #52054057712 on source/test SHA `83614ec7795233c89e5402ebe1ce48031dabca09` and NVRAM #52054057745. Confirm the docs validator passes with the trimmed roadmap and the corrected PID-file regression reaches its final result.
 
-A PENDING exact-head run is not a stop condition: continue an independent queued P1 task and return to it later. Once Process fail-closed and inventory pass on the same current SHA, close this batch PID-file slice and rotate to the next high-risk unaudited user-space module. Preserve the rule that a single-path PPPD read is PID-specific.
+A pending workflow is not a stop condition: continue an independent P1 source-backed task while it runs. If Process fail-closed and inventory both pass for the source/test SHA, close this PID-file batch slice and rotate to another unaudited high-risk user-space module. On any failure, inspect the first failing step/log and correct the cause without weakening exact PID/start-time authorization or single-path PPPD semantics.
 
 No firmware L3 or hardware L4 claim without exact-SHA build artifacts or physical-router evidence.
 
