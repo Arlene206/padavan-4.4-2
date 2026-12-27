@@ -200,6 +200,9 @@ require('DAT=$(iptables-save -t "$1") || return $?' in flush_iptables and
         "Shadowsocks firewall cleanup backend error propagation and atomic include regression: PASS" in start_status_test,
         "firewall cleanup must preserve save, rule-delete, chain-flush/delete and include-write errors")
 empty_firewall_include = shell_function(rules_script, "ss_publish_empty_firewall_include")
+require('ss_include_target_dir=${FWI%/*}' in empty_firewall_include and
+        'ss_include_target_name=${FWI##*/}' in empty_firewall_include,
+        "firewall include destination directory and basename must be parsed with complete shell parameter expansions")
 require('ss_create_private_stage_dir "$ss_include_target_dir" shadowsocks-iptables-clear' in empty_firewall_include and
         'printf \'#!/bin/sh\\n\' > "$ss_include_stage_dir/output"' in empty_firewall_include and
         'if mv -f "$ss_include_stage_dir/output" "$FWI"; then' in empty_firewall_include and

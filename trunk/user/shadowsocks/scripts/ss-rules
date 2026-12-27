@@ -65,7 +65,7 @@ ss_publish_empty_firewall_include() {
 	[ ! -L "$FWI" ] && [ ! -d "$FWI" ] || return 1
 	case "$FWI" in
 		*/*)
-			ss_include_target_dir=${FWI%/*
+			ss_include_target_dir=${FWI%/*}
 			ss_include_target_name=${FWI##*/}
 			[ -n "$ss_include_target_dir" ] || ss_include_target_dir=/
 			;;
