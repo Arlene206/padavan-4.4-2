@@ -4240,27 +4240,35 @@ assert not re.search(
     iappd_boot,
 )
 
-management_stop_start = iappd_boot.index("int management_stop_status, management_stop_errno;")
-management_stop_end = iappd_boot.index("if (vpn_server_boot_start_allowed)", management_stop_start)
-management_stop_block = iappd_boot[management_stop_start:management_stop_end]
-management_stop_compact = "".join(management_stop_block.split())
-for service_name, operation in (
-    ("HTTPD", "stop_httpd()"),
-    ("telnetd", "stop_telnetd()"),
-    ("SSH", "stop_sshd()"),
+protected_stop_start = services_source.index(
+    "services_protected_listener_boot_stop_functions[] = {"
+)
+protected_stop_end = services_source.index("};", protected_stop_start)
+protected_stop_registry = services_source[protected_stop_start:protected_stop_end]
+for service_name, operation, feature in (
+    ("HTTPD", "stop_httpd", None),
+    ("telnetd", "stop_telnetd", None),
+    ("SSH", "stop_sshd", "APP_SSHD"),
 ):
-    capture = "errno=0;management_stop_status=" + operation + ";management_stop_errno=errno;"
-    assert capture in management_stop_compact
-    assert (
-        "start_status=rc_service_start_status_with_errno("
-        "start_status,management_stop_status,management_stop_errno);"
-    ) in management_stop_compact
-    assert (
-        "rc_first_service_start_status(start_status,management_stop_status)"
-        not in management_stop_compact
-    )
-    assert service_name + " stop after firewall startup rejection failed (status=%d)" in management_stop_block
-print("Firewall-rejected management listener containment preserves stop errno: PASS")
+    assert operation in protected_stop_registry
+    if feature:
+        assert "#if defined(" + feature + ")" in protected_stop_registry
+
+boot_preflight = c_function_body(
+    services_source,
+    "services_prepare_boot_listener_policy(int allow_protected_listeners,"
+)
+boot_preflight_compact = "".join(boot_preflight.split())
+assert "firewall_startup_policy_stop_boot_listener_groups_if_denied(" in boot_preflight
+for token in (
+    "&protected_result", "&remote_result", "&upnp_result",
+    "protected_result.saved_errno", "remote_result.saved_errno",
+    "upnp_result.saved_errno", "first_errno=protected_result.saved_errno",
+    "if(status!=0)errno=first_errno;",
+):
+    assert token in boot_preflight_compact, token
+assert "protected wildcard listener pre-service containment failed" in boot_preflight
+print("Firewall-denied management listener registry is enforced before service startup: PASS")
 print("IAPPD RC restart, TPROXY load and post-start test status propagation: PASS")
 
 optional_boot_calls = (
