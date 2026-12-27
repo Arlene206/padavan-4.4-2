@@ -27,10 +27,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Aria2 FD9 follow-up commit 372a05c6da9b6f301d49ea7e6c0735427a815d25 repairs the stale process-identity source-contract marker and models the real inherited download fd 9 in the delayed-launch storage fixture. Its exact process-identity, storage-hotplug and lifecycle Actions were pending immediately after push; inspect them by exact head_sha before declaring PASS.
-- P1 PID 1 SIGCHLD fallback defect fixed in this slice: when SIGCHLD handler installation fails, init_main_loop now always exits its event-wait loop into the existing bounded WNOHANG/sleep polling path, even when the interactive console is available, no console child is tracked, and the wait mask was built successfully. The prior conditional could reach sigsuspend with no SIGCHLD handler to wake it, leaving child exits unreaped. Source contract now prohibits that conditional and pins the unconditional break before console-shell-reap handling and sigsuspend.
-- Exact PID1 Actions for this commit are pending. No complete local checkout or local shell/host C execution is available in this session; no target firmware runtime L3 or physical-router L4 is claimed.
-- Continue P1 RC/PID 1 startup-result propagation with a distinct caller-backed gap after exact-SHA verification. The shared PID-file ENOENT authority path has already been traced and correctly performs full procfs scans, stable authority rereads and UNKNOWN/EAGAIN for a live same-name process; do not repeat that audit.
+- Aria2 follow-up SHA 372a05c6da9b6f301d49ea7e6c0735427a815d25 ran process-identity #52181373909 and storage-hotplug #52181373987. Process-identity failed because its Python checker incorrectly asserted storage_app_start_status.sh fixture strings against the separate aria2_process_identity.sh content loaded as test. Storage-hotplug reached the delayed aria2 startup regression and exposed that its substituted aria_test_storage_pin() did not set aria_download_expected, unlike production aria_pin_start_directories(); the new identity helper therefore fell back to DIR_LINK/downloads instead of the already-selected sibling Downloads path and correctly returned UNKNOWN. This follow-up removes the misplaced checker assertions and makes the fixture publish aria_download_expected from its selected FD9 target.
+- P1 PID1 SIGCHLD fallback fix is on main at cee39850b09f3181d286f222f818750cc02e0e8f. Exact PID 1 emergency-shutdown-wait workflow #52181553393 completed SUCCESS; the XY-C1 firmware Build and several unrelated jobs were still in progress at last observation. The fix forces permanent one-second WNOHANG reaping if SIGCHLD handler installation failed, even with an idle console.
+- Follow-up Aria2 identity/storage/lifecycle Actions are pending on this new exact SHA. No local checkout or local test execution is available; no target runtime L3 or physical-router L4 is claimed.
+- Continue the P1 RC/PID1 queue with a new caller-backed defect after verifying exact SHA Actions. The shared PID-file ENOENT path has already been audited and has stable procfs/authority revalidation plus live-process EAGAIN coverage.
 
 ## Verification boundary and outstanding Actions
 
@@ -42,6 +42,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Check Aria2 process-identity, storage-hotplug and process-lifecycle workflows for SHA 372a05c6da9b6f301d49ea7e6c0735427a815d25 by exact head_sha; confirm checker and delayed procfs fixture fixes pass.
-2. Check PID 1 emergency-shutdown-wait regression and firmware XY-C1 Build for THIS COMMIT by exact head_sha. The PID1 contract must show unconditional polling before console-shell reap handling and sigsuspend; no local test is claimed.
-3. Continue P1 RC/PID 1 startup-result propagation with a new concrete defect, preserving first-error and rollback semantics. Do not re-audit the already-tested shared PID-file ENOENT path.
+1. Check Aria2 process-identity, storage-hotplug and process-lifecycle Actions for THIS COMMIT by exact head_sha. Confirm the source checker only inspects its own lifecycle fixture, and the storage startup fixture records aria_download_expected from the selected FD9 path.
+2. Check PID1 emergency-shutdown-wait and XY-C1 Build for commit cee39850b09f3181d286f222f818750cc02e0e8f by exact SHA; PID1 host regression had already passed.
+3. Resume P1 RC/PID1 startup-result propagation with a distinct concrete caller-backed defect, preserving first-error and cleanup semantics.

@@ -65,6 +65,9 @@ aria_test_storage_pin()
 	DIR_CFG="${DIR_LINK}/config"
 	DIR_DL1="$(dirname "$aria_test_root")/Downloads"
 	[ -d "$DIR_DL1" ] || DIR_DL1="${DIR_LINK}/downloads"
+	# Mirror aria_pin_start_directories(): publish the selected FD9 target
+	# for process identity checks during readiness and rollback.
+	aria_download_expected="$DIR_DL1"
 	exec 7< "$DIR_CFG" || return 1
 	exec 9< "$DIR_DL1" || return 1
 	DIR_CFG="/proc/self/fd/7/."

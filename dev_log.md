@@ -1,3 +1,10 @@
+## 2026-12-28 07:45 UTC+8 — Align Aria2 delayed-launch fixture with selected FD9 identity
+
+- Parent main: cee39850b09f3181d286f222f818750cc02e0e8f.
+- Exact SHA 372a05c6 process-identity #52181373909 failed only because the contract script's test variable referred to aria2_process_identity.sh while new assertions incorrectly searched for storage_app_start_status.sh lines. Removed those misplaced cross-file assertions; the dedicated storage workflow executes that fixture directly.
+- Exact SHA 372a05c6 storage-hotplug #52181373987 passed Aria2's isolated process-identity suite but failed delayed-launch readiness: this integration test substitutes aria_test_storage_pin() for production pinning and had not set aria_download_expected. FD9 was pinned to the sibling Downloads directory, but identity fallback looked under DIR_LINK/downloads. The fixture now records the selected DIR_DL1 as aria_download_expected, mirroring production pin selection.
+- PID1 emergency-shutdown-wait workflow #52181553393 on parent cee39850 completed SUCCESS. Exact Aria2 follow-up Actions pending on this commit; no local test or router validation claimed.
+---
 ## 2026-12-28 07:25 UTC+8 — Keep PID 1 reaping when SIGCHLD handler install fails with idle console
 
 - Parent main: 372a05c6da9b6f301d49ea7e6c0735427a815d25.
