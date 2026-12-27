@@ -37,6 +37,7 @@
 #include "wan_ifname_policy.h"
 #include "service_wait_policy.h"
 #include "service_start_status.h"
+#include "watchdog_signal_policy.h"
 #include "wireless_guest_isolation_policy.h"
 #include "wireless_guest_schedule_policy.h"
 #include "switch.h"
