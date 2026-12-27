@@ -1,3 +1,12 @@
+## 2026-12-26 — Propagate SmartDNS DNSMasq digest errors
+
+- Three DNSMasq configuration digest reads used `md5sum | awk` command substitutions; a failed md5sum could be hidden by successful awk. Added `smartdns_read_dnsmasq_md5()` to preserve md5sum status, require 32 hexadecimal characters and return EIO for malformed output.
+- Runtime snapshot returns before lifecycle changes on digest failure. Startup uses the existing transactional rollback. Stop aborts before firewall/daemon teardown and retains retry state.
+- Runtime regression covers helper success, md5sum status 75, malformed digest, and injected status 76 through the full snapshot. SmartDNS source checker verifies all call sites and ordering.
+- Parent `2623b3a` exact-head DNSMasq/Process/XY-C1 jobs were pending at last poll. Local shell tests NOT RUN.
+
+---
+
 ## 2026-12-26 — Restore SmartDNS runtime test compatibility marker
 
 - Exact e255 SHA `e255592f423dcdb8a789a276c16f9ba151fa9b4d` DNSMasq lifecycle run `52028684302` failed at step 3 in `scripts/check_smartdns_dnsmasq_config.py:155`: the expanded runtime snapshot regression renamed a historical stdout marker that the checker still validates.

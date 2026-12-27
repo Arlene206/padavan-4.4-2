@@ -14,6 +14,7 @@ READS="$T/reads"
 sed -n '/^smartdns_nvram_read_checked()/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^smartdns_validate_enable_selector()/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^smartdns_load_lifecycle_nvram_state()/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
+sed -n '/^smartdns_read_dnsmasq_md5()/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^smartdns_load_runtime_nvram_state()/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^smartdns_disable_ss_conflict()/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^smartdns_disable_after_start_failure()/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
@@ -67,6 +68,8 @@ nvram()
 IFCONFIG_STATUS=0
 IFCONFIG_LOG="$T/ifconfig.log"
 MD5SUM_LOG="$T/md5sum.log"
+MD5SUM_STATUS=0
+MD5SUM_OUTPUT=0123456789abcdef0123456789abcdef
 : > "$IFCONFIG_LOG"
 : > "$MD5SUM_LOG"
 ifconfig()
@@ -83,7 +86,8 @@ IFCONFIG
 md5sum()
 {
     printf '%s\n' "$1" >> "$MD5SUM_LOG"
-    printf '%s  %s\n' '0123456789abcdef' "$1"
+    [ "$MD5SUM_STATUS" -eq 0 ] || return "$MD5SUM_STATUS"
+    printf '%s  %s\n' "$MD5SUM_OUTPUT" "$1"
 }
 
 dnsmasq_Conf="$T/dnsmasq.conf"
@@ -99,6 +103,33 @@ sdns_force_qtype_soa sdns_prefetch_domain sdns_exp sdns_exp_ttl
 sdns_exp_ttl_max sdns_exp_prefetch_time sdnse_tcp_server sdnse_speed sdnse_name
 sdnse_address sdnse_ns sdns_ns sdnse_ipset sdnse_as sdnse_ipv6_server
 sdnse_ipc sdnse_cache sdns_adblock sdns_white sdns_black sdns_coredump'
+
+# The digest helper must preserve command errors and reject malformed output.
+if digest=$(smartdns_read_dnsmasq_md5); then :; else
+    fail "valid DNSMasq digest read failed"
+fi
+[ "$digest" = "$MD5SUM_OUTPUT" ] ||
+    fail "DNSMasq digest helper returned an unexpected digest"
+MD5SUM_STATUS=75
+if smartdns_read_dnsmasq_md5 >/dev/null; then
+    fail "DNSMasq digest helper hid md5sum failure"
+else
+    status=$?
+fi
+[ "$status" -eq 75 ] ||
+    fail "DNSMasq md5sum failure returned $status instead of 75"
+MD5SUM_STATUS=0
+MD5SUM_OUTPUT=malformed
+if smartdns_read_dnsmasq_md5 >/dev/null; then
+    fail "DNSMasq digest helper accepted malformed output"
+else
+    status=$?
+fi
+[ "$status" -eq 5 ] ||
+    fail "malformed DNSMasq digest returned $status instead of EIO"
+MD5SUM_OUTPUT=0123456789abcdef0123456789abcdef
+: > "$MD5SUM_LOG"
+echo "DNSMasq digest helper preserves md5sum status and validates a 32-digit digest: PASS"
 
 # Every checked snapshot key must fail closed and preserve its original errno.
 for FAIL_KEY in $KEYS; do
@@ -140,7 +171,7 @@ smartdns_load_runtime_nvram_state || fail "valid runtime snapshot was rejected"
     fail "valid runtime NVRAM values were not copied"
 [ "$IPS4" = 192.0.2.1 ] && [ "$IPS6" = 2001:db8::1/64 ] ||
     fail "LAN addresses were not captured for firewall cleanup"
-[ "$dnsmasq_md5" = 0123456789abcdef ] ||
+[ "$dnsmasq_md5" = 0123456789abcdef0123456789abcdef ] ||
     fail "DNSMasq baseline digest was not captured"
 [ "$(wc -l < "$READS")" -eq 47 ] ||
     fail "runtime snapshot did not read all 47 required NVRAM keys"
@@ -150,6 +181,26 @@ smartdns_load_runtime_nvram_state || fail "valid runtime snapshot was rejected"
     fail "valid runtime snapshot did not capture the DNSMasq digest exactly once"
 echo "valid runtime snapshot captures settings and LAN cleanup context: PASS"
 echo "valid runtime snapshot uses one consistent br0 interface query: PASS"
+
+# A failed md5sum must not be hidden by a successful awk at the end of a
+# pipeline; the runtime snapshot returns the md5sum status unchanged.
+: > "$IFCONFIG_LOG"
+: > "$MD5SUM_LOG"
+MD5SUM_STATUS=76
+action=start
+if smartdns_load_runtime_nvram_state; then
+    fail "runtime snapshot accepted a failed DNSMasq digest read"
+else
+    status=$?
+fi
+[ "$status" -eq 76 ] ||
+    fail "DNSMasq digest failure returned $status instead of 76"
+[ "$(wc -l < "$IFCONFIG_LOG")" -eq 1 ] ||
+    fail "DNSMasq digest failure skipped or repeated the br0 snapshot"
+[ "$(wc -l < "$MD5SUM_LOG")" -eq 1 ] ||
+    fail "DNSMasq digest failure did not stop at its single attempted read"
+echo "failed DNSMasq digest snapshot propagates the original status: PASS"
+MD5SUM_STATUS=0
 
 # A failed br0 query must abort the state snapshot with its own status. The
 # later digest read must not turn the failed interface query into success.

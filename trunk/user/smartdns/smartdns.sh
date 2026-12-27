@@ -99,6 +99,27 @@ smartdns_load_lifecycle_nvram_state()
 
 chn_Route="$storage_Path/chinadns/chnroute.txt"
 
+smartdns_read_dnsmasq_md5()
+{
+    local output digest digest_status
+
+    if output=$(md5sum "$dnsmasq_Conf"); then
+        :
+    else
+        digest_status=$?
+        return "$digest_status"
+    fi
+
+    digest=${output%% *}
+    case "$digest" in
+        ''|*[!0123456789abcdefABCDEF]*)
+            return 5
+            ;;
+    esac
+    [ "${#digest}" -eq 32 ] || return 5
+    printf '%s\n' "$digest"
+}
+
 smartdns_load_runtime_nvram_state()
 {
     smartdns_load_lifecycle_nvram_state || return $?
@@ -197,7 +218,12 @@ smartdns_load_runtime_nvram_state()
     fi
     IPS4="$(printf '%s\n' "$smartdns_lan_interface_snapshot" | grep "inet addr" | grep -v ":127" | grep "Bcast" | awk '{print $2}' | awk -F : '{print $2}')"
     IPS6="$(printf '%s\n' "$smartdns_lan_interface_snapshot" | grep "inet6 addr" | grep -v "fe80::" | grep "Global" | awk '{print $3}')"
-    dnsmasq_md5=$(md5sum "$dnsmasq_Conf" | awk '{ print $1 }')
+    if dnsmasq_md5=$(smartdns_read_dnsmasq_md5); then
+        :
+    else
+        dnsmasq_digest_status=$?
+        return "$dnsmasq_digest_status"
+    fi
     return 0
 }
 
@@ -1305,7 +1331,15 @@ Start_smartdns () {
         smartdns_start_config_rollback "$smartdns_stage_cleanup_status"
         return $?
     fi
-    if [ "$dnsmasq_md5" != $(md5sum "$dnsmasq_Conf" | awk '{ print $1 }') ] ; then
+    if dnsmasq_current_md5=$(smartdns_read_dnsmasq_md5); then
+        :
+    else
+        dnsmasq_digest_status=$?
+        logger -t "SmartDNS" "DNSMasq digest read failed during startup; rolling back (status=$dnsmasq_digest_status)"
+        smartdns_start_config_rollback "$dnsmasq_digest_status"
+        return $?
+    fi
+    if [ "$dnsmasq_md5" != "$dnsmasq_current_md5" ]; then
         logger -t "SmartDNS" "正在重启 DNSmasq 进程..."
         /sbin/restart_dhcpd >/dev/null 2>&1
         dnsmasq_restart_status=$?
@@ -1406,9 +1440,24 @@ Stop_smartdns () {
         return "$smartdns_dnsmasq_status"
     fi
 
-    if [ "$sdns_enable" = 0 ] &&
-       { [ "$smartdns_state_saved" = 1 ] ||
-         [ "$dnsmasq_md5" != $(md5sum "$dnsmasq_Conf" | awk '{ print $1 }') ]; } &&
+    dnsmasq_restart_needed=0
+    if [ "$sdns_enable" = 0 ]; then
+        if [ "$smartdns_state_saved" = 1 ]; then
+            dnsmasq_restart_needed=1
+        else
+            if dnsmasq_current_md5=$(smartdns_read_dnsmasq_md5); then
+                :
+            else
+                dnsmasq_digest_status=$?
+                logger -t "SmartDNS" "DNSMasq digest read failed during stop; preserving daemon and retry state (status=$dnsmasq_digest_status)"
+                return "$dnsmasq_digest_status"
+            fi
+            if [ "$dnsmasq_md5" != "$dnsmasq_current_md5" ]; then
+                dnsmasq_restart_needed=1
+            fi
+        fi
+    fi
+    if [ "$dnsmasq_restart_needed" = 1 ] &&
        [ "$smartdns_port53_handoff" = 0 ]; then
         logger -t "SmartDNS" "正在重启 DNSmasq 进程..."
         smartdns_restart_dnsmasq

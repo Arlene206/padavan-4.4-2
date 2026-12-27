@@ -137,6 +137,21 @@ assert 'SmartDNS failure blocked independent DDNSTO startup' in autostart_test
 assert 'SmartDNS failure blocked independent FRP startup' in autostart_test
 start = body(script, 'Start_smartdns () {', '\n}\n\nStop_smartdns')
 stop = body(script, 'Stop_smartdns () {', '\n}\n\nMain')
+runtime_nvram = body(script, 'smartdns_load_runtime_nvram_state()', '\n}\n\n')
+dnsmasq_md5_reader = body(script, 'smartdns_read_dnsmasq_md5()', '\n}')
+assert 'if output=$(md5sum "$dnsmasq_Conf"); then' in dnsmasq_md5_reader
+assert 'digest_status=$?' in dnsmasq_md5_reader and 'return "$digest_status"' in dnsmasq_md5_reader
+assert 'digest=${output%% *}' in dnsmasq_md5_reader
+assert '[ "${#digest}" -eq 32 ] || return 5' in dnsmasq_md5_reader
+assert 'if dnsmasq_md5=$(smartdns_read_dnsmasq_md5); then' in runtime_nvram
+assert 'return "$dnsmasq_digest_status"' in runtime_nvram
+assert 'if dnsmasq_current_md5=$(smartdns_read_dnsmasq_md5); then' in start
+assert 'smartdns_start_config_rollback "$dnsmasq_digest_status"' in start
+assert 'if dnsmasq_current_md5=$(smartdns_read_dnsmasq_md5); then' in stop
+assert 'return "$dnsmasq_digest_status"' in stop
+assert stop.index('dnsmasq_current_md5') < stop.index('Change_iptable stop')
+assert 'md5sum "$dnsmasq_Conf" | awk' not in script
+
 launch_process = body(script, 'smartdns_launch_process () {', '\n}\n\nsmartdns_restore_previous_instance')
 assert 'case "${sdns_coredump:-0}" in' in launch_process
 assert ' -S >/dev/null 2>&1 &' in launch_process

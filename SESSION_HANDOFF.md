@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: parent main SHA `7db3874385e7a3ffbc4b4fef5bf547eb521720db`; this atomic follow-up closes a SmartDNS br0 snapshot error-propagation gap and registers its runtime regression in Process CI. Fetch live `main` and exact-head Actions on takeover.
+- Active source/test baseline at this checkpoint: parent main SHA `2623b3a26f19037a2f67fe15f2421b074af5e0a1`; this follow-up hardens all SmartDNS DNSMasq MD5 reads so command and malformed-output failures cannot be hidden by awk pipelines. Fetch live `main` and exact-head Actions on takeover.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,20 +51,21 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Main source commit `e255592f423dcdb8a789a276c16f9ba151fa9b4d` implements the SmartDNS one-shot br0 interface snapshot and fail-closed error propagation.
-2. Exact-head Process lifecycle regression run `52028684361` was IN_PROGRESS at step 92 (out of 153) at last poll; Process lifecycle inventory run `52028684323` PASS. Do not confuse inventory-only PASS with the full lifecycle regression.
-3. Exact-head DNSMasq lifecycle run `52028684302` FAILED at step 3 because `scripts/check_smartdns_dnsmasq_config.py` requires the historical stdout marker `valid runtime snapshot captures settings and LAN cleanup context: PASS`. The expanded test had renamed that line while adding the stronger one-snapshot assertion. This follow-up restores the original marker and emits a separate message for the new one-query assertion; no test coverage is removed and no product behavior changes.
-4. Exact-head e255 other PASS: MiniUPnP network/lease `52028684534`, SSDP M-SEARCH `52028684399`, file-size guard `52028684474`, 802.1x event-loop/RADIUS `52028684410`, options parser `52028684342`, HTTPD security `52028684356`, AI handoff `52028684345`, UDP framing `52028684344`, NFQUEUE SSDP `52028684371`, select bounds `52028684340`. XY-C1 `52028684433` and USB storage `52028684318` were still running at last poll. Fail-closed umbrella `52028684361` still running.
-5. Exact ancestor `7db3874385e7a3ffbc4b4fef5bf547eb521720db` Process run `52028274914` FAILED step 128 in its 802.1x source-contract check. Comparing its exact checked-in Python checker and `net_wifi.c` blobs shows the asserted 5GHz launch string is present in compacted source, so the CI failure is not yet explained; rerun the current full Process workflow and investigate only if reproduced.
-6. XY-C1 source-equivalent L3 Build/TRX/artifact remains PASS only on ancestor `2d27400f63b4b92569e9291b085f09e88dc4f9bf`; current SHA L3 not verified yet. L4 hardware NOT VERIFIED.
+1. Exact parent SHA `e255592f423dcdb8a789a276c16f9ba151fa9b4d` contains the SmartDNS br0 snapshot fail-closed fix. Process inventory `52028684323` PASS; full Process regression `52028684361` was cancelled by a later push.
+2. Exact parent SHA `e255592` DNSMasq lifecycle `52028684302` FAILED only because `scripts/check_smartdns_dnsmasq_config.py` required a historical PASS marker. Follow-up `2623b3a` restored that marker and added a separate one-query message; run `52028914834` was IN_PROGRESS at last poll.
+3. New defect: runtime snapshot, `Start_smartdns()`, and `Stop_smartdns()` each used `md5sum "$dnsmasq_Conf" | awk ...`, so successful awk could mask md5sum failure. The new `smartdns_read_dnsmasq_md5()` helper preserves md5sum status, validates a 32-character hexadecimal digest, and returns EIO for malformed output. Runtime snapshot aborts before lifecycle work; start uses transactional rollback; stop preserves daemon/retry state before firewall/daemon teardown.
+4. Runtime snapshot regression tests helper success, original md5sum status 75, malformed-output EIO, and status 76 propagated through the full runtime loader. `check_smartdns_lifecycle.py` asserts all three call sites and stop ordering. Local tests NOT RUN.
+5. Exact `2623b3a` Actions pending at last poll: DNSMasq lifecycle `52028914834`, Process inventory `52028914657`, full Process regression `52028914783`, XY-C1 `52028914746`, plus MiniUPnP, USB storage, 802.1x and AI jobs. Require exact-head results after this commit.
+6. Ancestor `7db3874` Process run `52028274914` failed at an 802.1x source-contract assertion even though direct exact-blob matching found its expected 5GHz launch token in the exact source. The latest full Process job is authoritative for whether that issue reproduces.
+7. XY-C1 source-equivalent Build/TRX/artifact evidence remains only on ancestor `2d27400f63b4b92569e9291b085f09e88dc4f9bf`; current tree L3 not verified. L4 hardware NOT VERIFIED.
 
 ## Verification boundary
 
-- e255 exact-head Process lifecycle inventory `52028684323` PASS; full Process lifecycle regression `52028684361` was running at step 92/153 at last poll.
-- e255 DNSMasq lifecycle `52028684302` FAIL: step 3 assertion in `scripts/check_smartdns_dnsmasq_config.py:155` expected original pass marker. Test-only follow-up restores the expected line and separately reports one-query assertion.
-- e255 parallel PASS: MiniUPnP network/lease `52028684534`, SSDP M-SEARCH `52028684399`, workflow file-size guard `52028684474`, 802.1x event loop `52028684410`, options `52028684342`, HTTPD `52028684356`, AI handoff `52028684345`, UDP `52028684344`, NFQUEUE/SSDP `52028684371`, select `52028684340`. XY-C1 `52028684433`, USB storage `52028684318`, and umbrella process run `52028684361` were pending at last poll.
-- Exact ancestor `7db3874` Process run `52028274914` failed on a 5GHz 802.1x compact-source assertion; direct inspection confirmed the expected launch token exists in the exact source and checker blobs. Current full Process regression is the authoritative rerun.
-- L3 XY-C1 evidence only source-equivalent PASS on ancestor `2d27400`; L4 NOT VERIFIED. No local tests claimed.
+- e255 SmartDNS br0 snapshot fix: Process inventory `52028684323` PASS; full Process regression `52028684361` cancelled by superseding push; DNSMasq lifecycle `52028684302` failed only on historical output marker, restored in `2623b3a`.
+- Exact `2623b3a`: DNSMasq lifecycle `52028914834`, Process inventory `52028914657`, full Process regression `52028914783`, XY-C1 `52028914746`, and parallel regression jobs were queued/running at last poll.
+- This commit adds the checked MD5 helper, all call-site error propagation and shell/source regression coverage. Local tests NOT RUN.
+- Ancestor `7db3874` Process workflow failed a 5GHz 802.1x matcher present in its exact source/checker blobs; current full Process Actions must establish whether reproducible.
+- L3 XY-C1 source-equivalent PASS only on ancestor `2d27400`; L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -74,12 +75,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect Actions for its exact SHA:
-- Verify the full `process-lifecycle-regression` workflow and umbrella process run, especially step 128 and all subsequent lifecycle checks that were skipped on ancestor `7db3874`. The earlier 802.1x matcher must be reproduced or ruled out using exact-head logs.
-- Verify DNSMasq lifecycle now passes with the restored historical stdout marker and the additional one-query assertion.
-- Verify the SmartDNS runtime snapshot test runs inside Process CI and checks status 74 propagation / no later md5 read.
-- Continue any new independent failures in exact-head Actions; don't treat pending runs as PASS.
-- Then select the next caller-backed P1 issue in `REFACTOR_ROADMAP.md`; L4 remains open until physical router validation.
+Fetch live `main`, then inspect Actions attached to that exact SHA:
+- Verify the MD5 helper tests: normal digest, md5sum status 75, malformed digest EIO, and status 76 propagated through runtime NVRAM snapshot.
+- Verify exact-head DNSMasq lifecycle and full Process workflow, including current 802.1x source checker and all later lifecycle steps.
+- Verify e255 follow-up marker restoration in the DNSMasq test checker.
+- Resolve exact-head failures before selecting another caller-backed P1 defect from `REFACTOR_ROADMAP.md`; L4 remains open until physical router validation.
 
 ## Standing rules
 
