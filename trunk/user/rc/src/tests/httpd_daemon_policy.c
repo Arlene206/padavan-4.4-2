@@ -6,6 +6,17 @@
 #include "firewall_nvram_match_policy.h"
 #include "httpd_daemon_policy.h"
 
+static void test_httpd_lifecycle_errno_is_stable(void)
+{
+	/* Positive operation statuses are authoritative over stale errno. */
+	assert(httpd_lifecycle_operation_errno(ENOSPC, EACCES) == ENOSPC);
+	assert(httpd_lifecycle_operation_errno(ENOSPC, 0) == ENOSPC);
+	/* errno-style -1 failures retain their actual cause through lock release. */
+	assert(httpd_lifecycle_operation_errno(-1, EACCES) == EACCES);
+	assert(httpd_lifecycle_operation_errno(-1, 0) == EIO);
+	assert(httpd_lifecycle_operation_errno(0, EACCES) == 0);
+}
+
 static void test_launcher_failure_is_preserved(void)
 {
 	assert(httpd_start_postcondition(-1, 1) == -1);
@@ -423,6 +434,7 @@ test_start_config_rejects_invalid_arguments(void)
 
 int main(void)
 {
+	test_httpd_lifecycle_errno_is_stable();
 	test_start_config_reads_only_selected_listener_settings();
 	test_start_config_preserves_missing_key_defaults_and_http_only_builds();
 	test_start_config_reads_https_only_settings_when_selected();

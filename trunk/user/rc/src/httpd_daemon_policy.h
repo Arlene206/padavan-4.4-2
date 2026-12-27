@@ -107,6 +107,22 @@ httpd_start_config_read(httpd_nvram_int_reader_fn read_int, void *context,
 	return 0;
 }
 
+/*
+ * A lifecycle operation may return either an errno-style positive status or
+ * -1 with errno. Normalize before releasing its lock, because close/logging
+ * can overwrite errno and a stale caller errno must not replace a positive
+ * operation status.
+ */
+static inline int
+httpd_lifecycle_operation_errno(int operation_status, int operation_errno)
+{
+	if (operation_status == 0)
+		return 0;
+	if (operation_status > 0)
+		return operation_status;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 /* A successful _eval() only confirms that the launcher exited successfully;
  * the detached HTTPD child must also remain observable. */
 static inline int

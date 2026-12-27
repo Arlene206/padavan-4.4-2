@@ -257,6 +257,13 @@ jobs:
           assert "start_httpd_locked(restart_fw)" in start_entry
           assert "httpd_lifecycle_lock_finish" in start_entry
 
+          lock_finish = body(services, "httpd_lifecycle_lock_finish(int lock_fd")
+          assert "httpd_lifecycle_operation_errno(operation_status, errno)" in lock_finish
+          assert lock_finish.index("httpd_lifecycle_operation_errno") < lock_finish.index("httpd_lifecycle_lock_release")
+          assert "if (operation_status != 0) errno = operation_errno;" in lock_finish
+          assert "httpd_lifecycle_operation_errno" in policy
+          assert "test_httpd_lifecycle_errno_is_stable();" in test
+
           assert "kill_services(svcs, 3, 1)" in stop
           assert stop.index("kill_services(svcs, 3, 1)") < stop.index("httpd_stop_policy_publish_stopped")
           stop_publish = stop.index("publish_status = httpd_started_state_publish_status(0)")

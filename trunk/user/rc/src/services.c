@@ -3704,12 +3704,19 @@ httpd_lifecycle_lock_acquire_status(const char *operation, int *lock_fd)
 static int
 httpd_lifecycle_lock_finish(int lock_fd, int operation_status, const char *operation)
 {
+	int operation_errno = httpd_lifecycle_operation_errno(
+		operation_status, errno);
+
 	if (httpd_lifecycle_lock_release(lock_fd) != 0) {
 		int release_error = errno ? errno : EIO;
 		logmessage(LOGNAME, "HTTPD %s lifecycle lock release failed (errno=%d)", operation, release_error);
-		if (operation_status == 0)
+		if (operation_status == 0) {
 			operation_status = release_error;
+			operation_errno = release_error;
+		}
 	}
+	if (operation_status != 0)
+		errno = operation_errno;
 	return operation_status;
 }
 int
