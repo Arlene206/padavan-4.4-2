@@ -86,6 +86,26 @@ def main() -> None:
     require(setup_call >= 0 and setup_check > setup_call and setup_return > setup_check,
             "PID 1 must abort startup when WAN NVRAM setup fails")
 
+    # Required NCM/Sierra user-space sessions must return errno-style status,
+    # not leak system()'s encoded child wait status into WAN lifecycle callers.
+    for signature, command_name in (
+        ("ncm_control_network(const char* control_node, int is_start)", "NCM_conn.scr"),
+        ("sierra_control_network(const char* control_node, int is_start)", "Sierra_conn.scr"),
+    ):
+        control = function_body(usb_modem, signature)
+        command = 'wait_status = doSystem("/bin/comgt -d /dev/%s -s %s/ppp/3g/%s",'
+        command_at = control.index(command)
+        errno_clear_at = control.rfind("errno = 0;", 0, command_at)
+        errno_capture_at = control.index("command_errno = errno;", command_at)
+        normalize = "return rc_service_system_command_status(wait_status, command_errno);"
+        normalize_at = control.index(normalize, errno_capture_at)
+        require(f'"{command_name}"' in control and
+                "int wait_status, command_errno;" in control and
+                errno_clear_at < command_at < errno_capture_at < normalize_at,
+                f"{signature} must clear/capture errno and normalize the comgt wait status")
+        require("return doSystem(" not in control,
+                f"{signature} must not expose a raw system() wait status")
+
     remove = function_body(usb_modem, "safe_remove_usb_modem(void)")
     assignment = remove.find("publish_status = set_usb_modem_dev_wan(0, 0);")
     check = remove.find("if (publish_status != 0)", assignment)

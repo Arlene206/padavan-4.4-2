@@ -1363,15 +1363,25 @@ mbim_control_network(const char *control_node, int is_start)
 static int
 ncm_control_network(const char* control_node, int is_start)
 {
-	return doSystem("/bin/comgt -d /dev/%s -s %s/ppp/3g/%s",
+	int wait_status, command_errno;
+
+	errno = 0;
+	wait_status = doSystem("/bin/comgt -d /dev/%s -s %s/ppp/3g/%s",
 		control_node, MODEM_SCRIPTS_DIR, (is_start) ? "NCM_conn.scr" : "NCM_disconn.scr");
+	command_errno = errno;
+	return rc_service_system_command_status(wait_status, command_errno);
 }
 
 static int
 sierra_control_network(const char* control_node, int is_start)
 {
-	return doSystem("/bin/comgt -d /dev/%s -s %s/ppp/3g/%s",
+	int wait_status, command_errno;
+
+	errno = 0;
+	wait_status = doSystem("/bin/comgt -d /dev/%s -s %s/ppp/3g/%s",
 		control_node, MODEM_SCRIPTS_DIR, (is_start) ? "Sierra_conn.scr" : "Sierra_disconn.scr");
+	command_errno = errno;
+	return rc_service_system_command_status(wait_status, command_errno);
 }
 
 #if 0
