@@ -2520,28 +2520,29 @@ jobs:
           # The inic_enabled branch returns after a successful startup. The
           # force-disable path is therefore the tail after that branch, not an
           # explicit C "else" block; anchor it by its semantic comment.
-          disable_marker = "/* Force-disable path: always complete every fail-safe action. */"
+          disable_marker = "/* Force-disable path: confirm interface-down before bridge detach. */"
           disable_pos = inic.index(disable_marker)
           assert disable_pos >= 0, "start_inic_mii: missing force-disable path"
           disable_path = inic[disable_pos:]
-          down_call = "all_started = wireless_radio_startup_status("
-          down_argument = "all_started, wif_control_success(ifname_inic, 0));"
+          down_call = "cleanup_status = wireless_startup_disable_interfaces("
+          down_argument = "&all_started, inic_cleanup_ifnames,"
           assert down_call in disable_path and down_argument in disable_path, (
-              "start_inic_mii: rai0 interface-down failure must be included in returned status")
+              "start_inic_mii: rai0 must be down before a bridge detach is attempted")
           down_pos = disable_path.index(down_call)
           assert "test_inic_force_disable_interface_failure_is_sticky" in (
               (rc / "tests/wireless_radio_policy.c").read_text()
           )
           disable_steps = (
-              "wireless_bridge_membership_record(&all_started, ifname_inic, 0);",
-              "phy_isolate_inic(1)",
-              "phy_disable_inic(1)",
-              "cpu_gpio_set_pin(1, 0)",
+              "cleanup_status = wireless_startup_disable_interfaces(",
+              "operation_status = phy_isolate_inic(1);",
+              "operation_status = phy_disable_inic(1);",
+              "cpu_gpio_set_pin(1, 0);",
           )
           disable_positions = [disable_path.index(step, down_pos) for step in disable_steps]
           assert disable_positions == sorted(disable_positions), (
-              "start_inic_mii: failed rai0 shutdown must not skip fail-safe cleanup"
+              "start_inic_mii: force-disable must continue isolation/RGMII/reset after interface cleanup"
           )
+          assert "wireless_bridge_membership_record(&all_started, ifname_inic, 0);" not in disable_path
           assert down_pos < disable_path.index("return wireless_radio_startup_result(all_started);")
           assert "return;" not in disable_path, (
               "start_inic_mii: interface-down failure must not short-circuit reset cleanup"

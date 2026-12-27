@@ -1,3 +1,11 @@
+## 2026-12-27 — Align the remaining iNIC force-disable workflow contract
+
+- Wireless radio state run #52105531529 on `e29079a2f966e8d34fef38efa13c5e8d1df1cfc0` passed the policy/source checks and failed in a second embedded workflow contract that still expected the old force-disable comment and direct `wif_control_success()` shutdown. The source now uses the shared down-before-detach helper in both enabled-start rollback and explicit iNIC-disable paths.
+- Updated that remaining contract to require the shared helper, its `all_started` status channel, and continued isolation/RGMII/reset ordering; it also explicitly forbids the previous unconditional bridge detach.
+- The iNIC signal lifecycle run on the same source line passed after its stale signature assertion was corrected. Exact-head wireless rerun is pending.
+
+---
+
 ## 2026-12-27 — Keep iNIC force-disable bridge detach behind confirmed shutdown
 
 - A follow-up review of the other `start_inic_mii()` branch found the same unsafe detach ordering when `inic_disable` is set: it aggregated the interface-down result but still called `wireless_bridge_membership_record(..., 0)` even after down failed.
