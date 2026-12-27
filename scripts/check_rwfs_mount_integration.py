@@ -51,6 +51,27 @@ device_probe = attachment_presence.index("stat(ubi_path, &st)", class_status)
 assert class_probe < class_status < device_probe
 assert 'stat("/sys/class", &st)' not in attachment_presence
 assert "test_ubi_sysfs_class_status_fails_closed" in test
+assert "storage_rwfs_mtd_lookup_status" in policy
+assert "test_mtd_lookup_status_preserves_cause" in test
+
+# Both mount and unmount callers must capture errno before logging/cleanup,
+# normalize only the expected missing-partition case, and return the cause.
+for function, message in (
+    (mount, "cannot identify configured RWFS MTD partition"),
+    (unmount, "cannot identify RWFS MTD partition; refusing storage persistence"),
+):
+    lookup = function.index("mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);")
+    reset = function.rfind("errno = 0;", 0, lookup)
+    capture = function.index("mtd_lookup_errno = errno;", lookup)
+    status = function.index(
+        "storage_rwfs_mtd_lookup_status(mtd_rwfs, mtd_lookup_errno)", capture
+    )
+    gate = function.index("if (mtd_lookup_status != 0)", status)
+    restore_errno = function.index("errno = mtd_lookup_status;", gate)
+    log = function.index(message, restore_errno)
+    return_status = function.index("return mtd_lookup_status;", log)
+    assert 0 <= reset < lookup < capture < status < gate < restore_errno < log < return_status
+
 assert "ubiattach -p /dev/mtd%d -d %d" in attach
 assert "lstat(mountpoint, &st)" in prepare and "S_ISLNK(st.st_mode)" in prepare
 assert "S_ISDIR(st.st_mode)" in prepare

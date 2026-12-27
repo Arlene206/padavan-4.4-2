@@ -15,6 +15,20 @@ storage_rwfs_ubi_sysfs_class_status(int stat_status, int saved_errno,
 }
 
 /* Decode the checked NVRAM API's 1=present, 0=absent, -1=error result. */
+/*
+ * Keep a missing configured RWFS partition compatible with ENODEV, but do
+ * not erase I/O, permission, or procfs parse errors from the MTD lookup.
+ */
+static inline int
+storage_rwfs_mtd_lookup_status(int mtd_index, int lookup_errno)
+{
+	if (mtd_index >= 0)
+		return 0;
+	if (lookup_errno == ENOENT)
+		return ENODEV;
+	return lookup_errno > 0 ? lookup_errno : ENODEV;
+}
+
 static inline int
 storage_rwfs_mount_nvram_status(int api_result, int saved_errno,
 				const char *value, int *enabled)

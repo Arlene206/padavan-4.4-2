@@ -1128,6 +1128,7 @@ int mount_rwfs_partition(void)
 	};
 	int mtd_rwfs;
 	int mount_status;
+	int mtd_lookup_errno, mtd_lookup_status;
 	int mount_nvram_result, mount_nvram_errno, mount_enabled = 0;
 	char *mount_nvram_value = NULL;
 	const char *mp_rwfs = MP_MTD_RWFS;
@@ -1149,10 +1150,17 @@ int mount_rwfs_partition(void)
 	if (!mount_enabled)
 		return 0;
 
+	errno = 0;
 	mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);
-	if (mtd_rwfs < 0) {
-		logmessage(LOGNAME, "cannot identify configured RWFS MTD partition");
-		return ENODEV;
+	mtd_lookup_errno = errno;
+	mtd_lookup_status = storage_rwfs_mtd_lookup_status(
+		mtd_rwfs, mtd_lookup_errno);
+	if (mtd_lookup_status != 0) {
+		errno = mtd_lookup_status;
+		logmessage(LOGNAME,
+			   "cannot identify configured RWFS MTD partition (status=%d)",
+			   mtd_lookup_status);
+		return mtd_lookup_status;
 	}
 	if (mtd_rwfs < 3)
 		return 0;
@@ -1234,6 +1242,7 @@ int umount_rwfs_partition(void)
 {
 	int mtd_rwfs;
 	int operation_status;
+	int mtd_lookup_errno, mtd_lookup_status;
 	int detach_command_status = 0;
 	int ubi_before, ubi_after;
 	int mountpoint_check_status, rwfs_is_dir = 0;
@@ -1271,10 +1280,17 @@ int umount_rwfs_partition(void)
 		}
 	}
 
+	errno = 0;
 	mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);
-	if (mtd_rwfs < 0) {
-		logmessage(LOGNAME, "cannot identify RWFS MTD partition; refusing storage persistence");
-		return ENODEV;
+	mtd_lookup_errno = errno;
+	mtd_lookup_status = storage_rwfs_mtd_lookup_status(
+		mtd_rwfs, mtd_lookup_errno);
+	if (mtd_lookup_status != 0) {
+		errno = mtd_lookup_status;
+		logmessage(LOGNAME,
+			   "cannot identify RWFS MTD partition; refusing storage persistence (status=%d)",
+			   mtd_lookup_status);
+		return mtd_lookup_status;
 	}
 	if (mtd_rwfs < 3)
 		return 0;

@@ -55,6 +55,22 @@ test_ubi_sysfs_class_status_fails_closed(void)
 	assert(storage_rwfs_ubi_sysfs_class_status(-1, 0, 0) == EIO);
 }
 
+static void
+test_mtd_lookup_status_preserves_cause(void)
+{
+	/* A valid index makes any stale errno irrelevant. */
+	assert(storage_rwfs_mtd_lookup_status(5, EIO) == 0);
+
+	/* Missing the configured partition keeps the legacy ENODEV contract. */
+	assert(storage_rwfs_mtd_lookup_status(-1, ENOENT) == ENODEV);
+	assert(storage_rwfs_mtd_lookup_status(-1, 0) == ENODEV);
+
+	/* Actual procfs, permission, and parser failures must survive both callers. */
+	assert(storage_rwfs_mtd_lookup_status(-1, EIO) == EIO);
+	assert(storage_rwfs_mtd_lookup_status(-1, EACCES) == EACCES);
+	assert(storage_rwfs_mtd_lookup_status(-2, EINVAL) == EINVAL);
+}
+
 static void test_nvram_mount_selector(void)
 {
 	int enabled = 1;
@@ -82,4 +98,4 @@ static void test_nvram_mount_selector(void)
 	assert(storage_rwfs_mount_nvram_status(0, 0, NULL, NULL) == EINVAL);
 }
 
-int main(void) { test_ubi_sysfs_class_status_fails_closed(); test_nvram_mount_selector(); test_worker_result_decoder(); test_disabled_and_unsupported(); test_invalid(); test_module_states(); test_unknown_attachment(); test_existing_attachment(); test_attach_requires_postcondition(); test_no_mount_on_failed_attach(); test_mount_errors(); puts("RWFS UBI/module/mount fail-closed policy: PASS"); return 0; }
+int main(void) { test_mtd_lookup_status_preserves_cause(); test_ubi_sysfs_class_status_fails_closed(); test_nvram_mount_selector(); test_worker_result_decoder(); test_disabled_and_unsupported(); test_invalid(); test_module_states(); test_unknown_attachment(); test_existing_attachment(); test_attach_requires_postcondition(); test_no_mount_on_failed_attach(); test_mount_errors(); puts("RWFS UBI/module/mount fail-closed policy: PASS"); return 0; }
