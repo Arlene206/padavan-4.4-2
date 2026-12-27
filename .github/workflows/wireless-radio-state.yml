@@ -2465,10 +2465,13 @@ jobs:
           mii_else = rt_stop.index("#else", mii_start)
           mii_branch = rt_stop[mii_start:mii_else]
           generic_branch = rt_stop[mii_else:]
+          assert "wireless_guest_isolation_status_reset(&guest_cleanup);" in mii_branch
+          assert "wireless_guest_rt_ap_rollback(&guest_cleanup);" in mii_branch
+          assert "wireless_guest_isolation_status_result(&guest_cleanup)" in mii_branch
           assert_shutdown_calls(mii_branch, (
-              ("IFNAME_INIC_GUEST", "IFNAME_INIC_GUEST_VLAN"),
               ("IFNAME_INIC_MAIN", "IFNAME_INIC_MAIN"),
           ))
+          assert "wireless_stop_interface(IFNAME_INIC_GUEST, IFNAME_INIC_GUEST_VLAN)" not in mii_branch
           assert "phy_isolate_inic(1)" in mii_branch and "phy_disable_inic(1)" in mii_branch
           assert_shutdown_calls(generic_branch, (
               ("IFNAME_2G_APCLI", "IFNAME_2G_APCLI"),

@@ -1,3 +1,12 @@
+## 2026-12-27 — Use the AP/router-aware iNIC guest cleanup during radio restart
+
+- Found a related shutdown mismatch in `stop_wifi_all_rt()`: RT3352 MII always passed `IFNAME_INIC_GUEST_VLAN` to `wireless_stop_interface()`, but the established guest bridge policy maps AP mode to `IFNAME_2G_GUEST` and router mode to `IFNAME_INIC_GUEST_VLAN`. A restart from AP mode could therefore stop the iNIC guest VIF but leave its actual bridge port attached.
+- Reused `wireless_guest_rt_ap_rollback()`, which already selects the correct port from a checked AP/router mode snapshot and attempts both candidate ports when mode is unknown. Its down/detach/verify errors are folded into the whole-radio shutdown result, so restart aborts rather than treating incomplete cleanup as success.
+- Existing `wireless_guest_isolation_policy.c` regression `test_rt_rollback_bridge_plan_covers_unknown_mode()` covers AP, router, and unknown-mode candidate selection; existing rollback policy tests cover all-step attempts and failure aggregation. Updated the wireless source contract to require the shared rollback path and forbid the fixed-VLAN teardown.
+- Exact-head Actions are pending. No local GNU89/ASan, MIPS/TRX, or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Stop the RT3352 guest VIF before inactive-mode bridge cleanup
 
 - Found a fail-closed teardown gap in `start_wifi_ap_rt_internal()`: the WDS-only/APCLI-only/radio-off branch removed `rai0.1` from br0 directly in router mode, without first confirming that the iNIC guest VIF was down; AP mode skipped this guest cleanup branch entirely. The existing guest policy already provides the correct AP/router bridge-port mapping.

@@ -2318,9 +2318,17 @@ stop_wifi_all_rt(void)
 		all_stopped = 0;
 	}
 
-	/* Stop and detach each started bridge port after the switch is isolated. */
+	/*
+	 * Resolve the AP/router-specific bridge port before tearing down the
+	 * iNIC guest. If mode is unreadable, the shared rollback attempts both
+	 * possible bridge memberships and reports the uncertainty as failure.
+	 */
+	wireless_guest_isolation_status_t guest_cleanup;
+
+	wireless_guest_isolation_status_reset(&guest_cleanup);
+	wireless_guest_rt_ap_rollback(&guest_cleanup);
 	all_stopped = wireless_radio_shutdown_status(all_stopped,
-		wireless_stop_interface(IFNAME_INIC_GUEST, IFNAME_INIC_GUEST_VLAN));
+		wireless_guest_isolation_status_result(&guest_cleanup) == 0);
 	all_stopped = wireless_radio_shutdown_status(all_stopped,
 		wireless_stop_interface(IFNAME_INIC_MAIN, IFNAME_INIC_MAIN));
 	if (phy_disable_inic(1) != 0) {
