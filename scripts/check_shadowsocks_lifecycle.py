@@ -221,7 +221,7 @@ require('ss_cleanup_private_stage_dir "$1" all.save selected.save' in gen_includ
 require('ss_create_private_stage_dir "$ss_gen_target_dir" shadowsocks-iptables-save' in gen_include and
         'iptables-save > "$ss_gen_stage_dir/all.save"' in gen_include and
         'iptables-save -t "$ss_gen_table" > "$ss_gen_source"' in gen_include and
-        'grep -E "SS_SPEC_|^\\\\*|^COMMIT"' in gen_include and
+        'grep -E "SS_SPEC_|^\\*|^COMMIT"' in gen_include and
         'grep -F "SS_SPEC_" "$ss_gen_source"' in gen_include,
         "gen_include must snapshot each iptables-save invocation before filtering so backend errors are observable")
 require('if [ "$ss_gen_status" -ne 1 ]' in gen_include and
