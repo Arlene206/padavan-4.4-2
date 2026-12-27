@@ -1483,6 +1483,7 @@ IPSET_RULE_FIXTURE="$TMP_DIR/ss-rules-ipset-rule.sh"
 {
 	cat <<'EOF_IPSET_HEADER'
 #!/bin/sh
+. "$DNSMASQ_HELPER"
 ipt_n="mock_iptables -t nat"
 RUNMODE=${MOCK_RUNMODE:-all}
 server=198.51.100.18
@@ -1518,11 +1519,22 @@ ipset() {
 	fi
 	return 0
 }
+mock_awk_call=0
+awk() {
+	mock_awk_call=$((mock_awk_call + 1))
+	if [ "$mock_awk_call" -eq "${MOCK_AWK_FAIL_CALL:-0}" ]; then
+		return "${MOCK_AWK_FAIL_STATUS:-1}"
+	fi
+	command awk "$@"
+}
 mock_dnsmasq_dom_dir_dir() { return 0; }
 ss_dnsmasq_remove_exact_directive() { return 0; }
 gen_iplist() { printf '0.0.0.0/8\n'; }
 EOF_IPSET_HEADER
-	sed -n '/^ipset_r() {/,/^}/p' "$HERE/../scripts/ss-rules" |
+	sed -n \
+		-e '/^ss_build_domain_config() {/,/^}/p' \
+		-e '/^ss_publish_domain_configs() {/,/^}/p' \
+		-e '/^ipset_r() {/,/^}/p' "$HERE/../scripts/ss-rules" |
 		sed \
 			-e 's|/sbin/dnsmasq_dom_dir.sh|mock_dnsmasq_dom_dir_dir|g' \
 			-e "s|/tmp/dnsmasq.dom|$TMP_DIR/dnsmasq.dom|g" \
@@ -1535,8 +1547,17 @@ printf '%s\n' "$actual"
 EOF_IPSET_FOOTER
 } > "$IPSET_RULE_FIXTURE"
 mkdir -p "$TMP_DIR/dnsmasq.dom"
-: > "$TMP_DIR/ss_dom.sh"
-: > "$TMP_DIR/uss_dom.sh"
+cat > "$TMP_DIR/ss_dom.sh" <<'EOF_SS_DOM_INPUT'
+example.com
+!disabled.example
+
+ spaced.example  ignored-column
+EOF_SS_DOM_INPUT
+cat > "$TMP_DIR/uss_dom.sh" <<'EOF_USS_DOM_INPUT'
+white.example
+!blocked.example
+
+EOF_USS_DOM_INPUT
 : > "$TMP_DIR/dnsmasq.conf"
 
 : > "$CALL_LOG"
@@ -1548,6 +1569,14 @@ fi
 [ "$ipset_status" -eq 0 ] || fail "ipset_r returned failure for healthy RUNMODE=all"
 [ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 6 ] ||
 	fail "ipset_r did not issue all six RUNMODE=all nat commands"
+grep -Fqx 'server=/example.com/127.0.0.1#5353' "$TMP_DIR/dnsmasq.dom/ss_dom.conf" ||
+	fail "ipset_r changed the generated blacklist DNSMasq directive"
+grep -Fqx 'ipset=/spaced.example/blacklist' "$TMP_DIR/dnsmasq.dom/ss_dom.conf" ||
+	fail "ipset_r did not preserve first-token domain parsing"
+[ "$(grep -c '^server=' "$TMP_DIR/dnsmasq.dom/ss_dom.conf")" -eq 2 ] ||
+	fail "ipset_r included comments or empty lines in the blacklist DNSMasq config"
+[ "$(cat "$TMP_DIR/dnsmasq.dom/uss_dom.conf")" = 'ipset=/white.example/whitelist' ] ||
+	fail "ipset_r changed the generated whitelist DNSMasq directive"
 
 for failed_call in 1 2 3 4 5 6; do
 	: > "$CALL_LOG"
@@ -1580,6 +1609,32 @@ fi
 [ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 3 ] ||
 	fail "ipset_r continued with later router rules after ipset -R failed"
 echo "Shadowsocks ipset restore batch status propagation regression: PASS"
+
+# Domain-list generation must surface AWK/source failures while retaining
+# both previously published DNSMasq files.
+for failed_awk_call in 1 2; do
+	printf 'last-good-blacklist\n' > "$TMP_DIR/dnsmasq.dom/ss_dom.conf"
+	printf 'last-good-whitelist\n' > "$TMP_DIR/dnsmasq.dom/uss_dom.conf"
+	: > "$CALL_LOG"
+	if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+		MOCK_AWK_FAIL_CALL="$failed_awk_call" MOCK_AWK_FAIL_STATUS=63 \
+		sh "$IPSET_RULE_FIXTURE"); then
+		:
+	else
+		fail "ipset_r fixture could not execute domain AWK failure $failed_awk_call"
+	fi
+	[ "$ipset_status" -eq 63 ] ||
+		fail "ipset_r masked domain AWK failure $failed_awk_call (got $ipset_status)"
+	[ "$(cat "$TMP_DIR/dnsmasq.dom/ss_dom.conf")" = 'last-good-blacklist' ] ||
+		fail "ipset_r replaced the last-good blacklist after AWK failure $failed_awk_call"
+	[ "$(cat "$TMP_DIR/dnsmasq.dom/uss_dom.conf")" = 'last-good-whitelist' ] ||
+		fail "ipset_r replaced the last-good whitelist after AWK failure $failed_awk_call"
+	domain_stage_count=$(find "$TMP_DIR/dnsmasq.dom" -mindepth 1 -maxdepth 1 -type d \
+		-name '.shadowsocks-domain-config.*' | wc -l | tr -d ' ')
+	[ "$domain_stage_count" -eq 0 ] ||
+		fail "ipset_r left $domain_stage_count private domain config stages"
+done
+echo "Shadowsocks DNSMasq domain config failure propagation regression: PASS"
 
 
 # ipset -! tolerates duplicate members but still reports real backend failures.

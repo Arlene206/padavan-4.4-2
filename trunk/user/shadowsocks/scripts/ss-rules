@@ -121,6 +121,83 @@ flush_r() {
 	return 0
 }
 
+ss_build_domain_config() {
+	[ "$#" -eq 3 ] || return 2
+	local ss_domain_source="$1"
+	local ss_domain_output="$2"
+	local ss_domain_kind="$3"
+
+	case "$ss_domain_kind" in ss_dom|uss_dom) ;; *) return 2 ;; esac
+	if [ -f "$ss_domain_source" ]; then
+		case "$ss_domain_kind" in
+			ss_dom)
+				if awk '
+					substr($0, 1, 1) == "!" || length($0) == 0 { next }
+					{ printf("server=/%s/127.0.0.1#5353\nipset=/%s/blacklist\n", $1, $1) }
+				' "$ss_domain_source" > "$ss_domain_output"; then
+					return 0
+				else
+					return $?
+				fi
+				;;
+			uss_dom)
+				if awk '
+					substr($0, 1, 1) == "!" || length($0) == 0 { next }
+					{ printf("ipset=/%s/whitelist\n", $1) }
+				' "$ss_domain_source" > "$ss_domain_output"; then
+					return 0
+				else
+					return $?
+				fi
+				;;
+		esac
+	elif [ ! -e "$ss_domain_source" ] && [ ! -L "$ss_domain_source" ]; then
+		# These user-maintained lists are optional; a missing list means empty.
+		: > "$ss_domain_output"
+		return $?
+	else
+		return 1
+	fi
+}
+
+ss_publish_domain_configs() {
+	local ss_domain_stage_dir ss_domain_status
+
+	ss_create_private_stage_dir /tmp/dnsmasq.dom shadowsocks-domain-config || return $?
+	ss_domain_stage_dir=$SS_PRIVATE_STAGE_DIR
+
+	if ss_build_domain_config /etc/storage/ss_dom.sh \
+		"$ss_domain_stage_dir/ss_dom.conf" ss_dom; then :; else
+		ss_domain_status=$?
+		ss_cleanup_private_stage_dir "$ss_domain_stage_dir" ss_dom.conf uss_dom.conf || :
+		return "$ss_domain_status"
+	fi
+	if ss_build_domain_config /etc/storage/uss_dom.sh \
+		"$ss_domain_stage_dir/uss_dom.conf" uss_dom; then :; else
+		ss_domain_status=$?
+		ss_cleanup_private_stage_dir "$ss_domain_stage_dir" ss_dom.conf uss_dom.conf || :
+		return "$ss_domain_status"
+	fi
+
+	# Check both destinations before publishing either generated file.
+	[ ! -d /tmp/dnsmasq.dom/ss_dom.conf ] &&
+		[ ! -d /tmp/dnsmasq.dom/uss_dom.conf ] || {
+		ss_cleanup_private_stage_dir "$ss_domain_stage_dir" ss_dom.conf uss_dom.conf || :
+		return 1
+	}
+	if mv -f "$ss_domain_stage_dir/ss_dom.conf" /tmp/dnsmasq.dom/ss_dom.conf; then :; else
+		ss_domain_status=$?
+		ss_cleanup_private_stage_dir "$ss_domain_stage_dir" ss_dom.conf uss_dom.conf || :
+		return "$ss_domain_status"
+	fi
+	if mv -f "$ss_domain_stage_dir/uss_dom.conf" /tmp/dnsmasq.dom/uss_dom.conf; then :; else
+		ss_domain_status=$?
+		ss_cleanup_private_stage_dir "$ss_domain_stage_dir" ss_dom.conf uss_dom.conf || :
+		return "$ss_domain_status"
+	fi
+	ss_cleanup_private_stage_dir "$ss_domain_stage_dir" ss_dom.conf uss_dom.conf
+}
+
 ipset_r() {
 	/sbin/dnsmasq_dom_dir.sh || {
 		loger 3 "Refusing unsafe DNSMasq domain directory"
@@ -180,8 +257,7 @@ EOF
 	$ipt_n -I PREROUTING $SSNU -m comment --comment "$TAG" -j SS_SPEC_WAN_AC || return $?
 	ipset -N whitelist hash:net 2>/dev/null
 	ipset -N blacklist hash:net 2>/dev/null
-	cat /etc/storage/ss_dom.sh | grep -v '^!' | grep -v "^$" | awk '{printf("server=/%s/127.0.0.1#5353\nipset=/%s/blacklist\n", $1, $1 )}' > /tmp/dnsmasq.dom/ss_dom.conf
-	cat /etc/storage/uss_dom.sh | grep -v '^!' | grep -v "^$" | awk '{printf("ipset=/%s/whitelist\n", $1 )}' > /tmp/dnsmasq.dom/uss_dom.conf
+	ss_publish_domain_configs || return $?
 	$ipt_n -I SS_SPEC_WAN_AC 2 -m set --match-set blacklist dst -j SS_SPEC_WAN_FW || return $?
 	$ipt_n -I SS_SPEC_WAN_AC 2 -m set --match-set whitelist dst -j RETURN || return $?
 
