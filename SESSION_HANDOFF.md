@@ -1,21 +1,21 @@
 # 2026-12-27 接力检查点更新
 
 ## 当前基线与 CI
-- 当前父提交：`709f17a96355b50a274ff0fa14cb48fa3f085326`。
-- 精确 SHA Process run #52095104086（job `161082806138`）完整执行 156 steps，最后在 `scripts/check_process_lifecycle_integration.py:4149` 失败。AI handoff run #52095104156 PASS；同 SHA 其他已完成的独立工作流均 PASS。
-- 首个 traceback 的原因是检查器将 C 函数调用参数的换行当成连续字符串：实际 `logmessage()` 把三变量参数折行，旧断言直接寻找 `status, wait_status, errno` 连续文本。产品 C 的三字段诊断和 wait-status/errno 流程没有缺失。
-- 本次仅将参数断言改为用 `re.search` 允许逗号周围合法空白，仍要求变量按 status → raw wait status → errno 顺序传入；未修改产品 C 源码。
+- 当前父提交：`6802d4aaad0ebaeae3fc435698f7defd380420d7`。
+- 前一 SHA `709f17a96355b50a274ff0fa14cb48fa3f085326` 的 Process run #52095104086 在 156 steps 末尾失败，原因是 C 函数调用参数合法换行；AI handoff run #52095104156 PASS。
+- 本次为上一提交 regex 字符串转义的修正：Python raw regex 需要单个反斜线 `\s`。本次 checker 源码现在使用正确的空白匹配表达式，并仍要求变量按 normalized status → raw wait status → errno 顺序出现。没有产品 C 源码改动。
+- 前一 checker 修正提交 `6802d4aaad0ebaeae3fc435698f7defd380420d7` 的新 exact-head Actions 尚待结果；本次修正 exact-head Actions 待核验。
 
 ## 下一项第一任务
-1. 检查本修复的 exact-head Process lifecycle 和 AI handoff Actions；若失败继续根据第一个 traceback 修正契约或产品缺陷。
-2. 修复 WDS inactive cleanup 已确认问题：`start_wifi_wds_wl/rt()` 在成功读出配置后，当 `radio_on == 0` 或 mode 非 WDS 时直接返回，未 down 已不应活动的 WDS VIF。stop-failure rollback 会调用 `wireless_restart_restore_band()` 并重新进入该路径，因此残留 VIF 可能被误报告为已恢复且继续 up。补充通用 WDS active-state policy 单元测试，并保证 WL/RT 分支 inactive 时尝试所有 WDS VIF down；RT3352 MII 必须保持 `bridge_managed=0`，非 MII 和 5GHz 使用 bridge detach 语义。
-3. 随后继续 DBDC peer restore 与 RT3352 MII 编译条件路径审查；不重复已核对的 PID1、PID-file 与 shutdown/storage gate。
-4. 每次写入前重新读取 main，建立完整 tree + 单一 commit，以 expected SHA、force=false 快进更新；备份分支只读。
+1. 检查本次 checker regex fix 的 exact-head Process lifecycle 与 AI handoff Actions；不得将旧 SHA 的失败算到本次提交。
+2. 修复 WDS inactive cleanup：`start_wifi_wds_wl/rt()` 在成功读取配置后，radio-off 或非 WDS mode 分支直接返回而不 down 全部 WDS VIF；stop-failure rollback 通过 `wireless_restart_restore_band()` 重入该路径，可能将残留仍 up 的 VIF 错当成已恢复。增加 active-mode policy 单测和源检查，确保 inactive 分支仍遍历所有 WDS VIF。RT3352 MII 下不得调用桥接 detach（`bridge_managed=0`）；非 MII 和 5GHz 使用 down-success 后 detach。
+3. 随后继续 DBDC peer restore / RT3352 MII 条件路径审查；已核对 PID1/PID-file/shutdown gate 不要重审。
+4. 写入前刷新 main，用完整 tree + 单一 commit，expected SHA + force=false；冻结 backup 只读。
 
 ## 验证边界
-- 无本地完整 checkout；未运行本地 Python/C/GNU89、ASan/UBSan 或 MIPS build。
-- 父 SHA Process 的 155 个前序 steps 已通过；失败为 checker 的跨行参数格式断言。当前修复提交的 exact-head CI 待核验。
-- 无本轮 MIPS TRX/artifact 或实机证据；Firmware L3 / 硬件 L4 未验证。
+- 无完整本地 checkout；未执行本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建。
+- `6802d4a` 的 exact-head CI 结果尚待查询；前一 SHA 的 Process 失败归因于正则表达式文本转义错误。
+- 没有本轮 MIPS TRX/artifact 或实机结果；L3/L4 未验证。
 
 
 ---

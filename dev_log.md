@@ -1,3 +1,11 @@
+## 2026-12-27 — 修正跨行日志参数正则的转义
+
+- 父提交 `6802d4aaad0ebaeae3fc435698f7defd380420d7` 中 Python raw regex 被写成双反斜线，不能匹配实际空白字符；本次改为正确的 `r"\s*,\s*"`。
+- 该断言仍精确校验 normalized status、raw wait status、errno 三个实参顺序；不改产品 C。
+- 前一修正 commit 的 exact-head Actions 尚未在本次写入前取得最终结论；新 SHA Actions 待核验。
+
+---
+
 ## 2026-12-27 — 修正 IAPP/TPROXY 日志参数断言对跨行 C 调用的处理
 
 - 父 SHA `709f17a96355b50a274ff0fa14cb48fa3f085326` 的 Process run #52095104086 执行完 156 steps，最后在 checker 第 4149 行失败；AI handoff run #52095104156 PASS。

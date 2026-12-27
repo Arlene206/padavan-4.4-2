@@ -4147,8 +4147,8 @@ for status_name, wait_name, errno_name, command in (
     log_end = iappd_boot.index(");", message_at)
     log_body = iappd_boot[log_start:log_end]
     assert re.search(
-        re.escape(status_name) + r"\\s*,\\s*" +
-        re.escape(wait_name) + r"\\s*,\\s*" +
+        re.escape(status_name) + r"\s*,\s*" +
+        re.escape(wait_name) + r"\s*,\s*" +
         re.escape(errno_name),
         log_body,
     )
