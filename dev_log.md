@@ -1,3 +1,12 @@
+## 2026-12-27 — 更新 IAPP stop helper 的 Process source contract
+
+- Process regression #52087766049（exact SHA `2ee54af9c294fb94e8cf3894cecf2a5bf66141ca`）在 `scripts/check_process_lifecycle_integration.py:1693` 因检查 stop group 内直接出现 `system("/usr/bin/iappd.sh stop")` 而失败。
+- 当前 `services.c` 已将命令封装为 `stop_ralink_iappd_script()`，helper 清除 errno、保存 raw wait status/errno，并用 `rc_service_system_command_status()` 归一化；`stop_services()` 通过该 helper 调用。产品实现正确，问题仅是 checker 落后。
+- 更新 Process source contract 检查 helper 调用、命令本身和 errno/归一化顺序；未改变产品源码。
+- Parent SHA：`f62b550e0c73cd80649dc4f993803935a80c87e7`；新 SHA Process regression 待验证。
+
+---
+
 ## 2026-12-27 — 对齐 PID 1 dev_init wait-status source checker
 
 - Process regression #52087312374（exact SHA `fbc4179d21b8dc259735152ef5686182d8ab2afd`）于 `scripts/check_process_lifecycle_integration.py:87` 抛出 `ValueError: substring not found`。

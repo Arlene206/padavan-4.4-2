@@ -1,25 +1,27 @@
 # 2026-12-27 最新接力检查点
 
 ## 工程基线
-- 产品/测试基线：`7958126e5a1e8026b101fa4a58222869860cdeb8`。本基线新修复 `shutdown_router()` 对自定义关机脚本的 raw `system()` wait status 误当 errno/status 传播的问题，详见 `rc.c` 与 integration checker。
-- 另有 CI checker 修正待验证：Process regression 的 dev_init source assertion 已过时，实际 `init_main_loop()` 用 `dev_init_wait_status` 并通过 `rc_service_system_command_status()` 规范化；本提交对齐这一既有产品实现。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；main-only 开发。
+- 当前 parent/main：`f62b550e0c73cd80649dc4f993803935a80c87e7`。
+- 最近产品修复：`trunk/user/rc/src/usb_modem.c` 的 Huawei NCM、CDC-NCM、Sierra 用户态 comgt 控制命令不再把 `doSystem()` 的 raw wait status 泄漏给 WAN 启停生命周期；两条 helper 清 errno、捕获 errno，并以 `rc_service_system_command_status()` 返回正 errno 风格状态。WAN source checker 已补充对应断言。
+- `shutdown_router()` 的自定义关机脚本 wait-status normalization 已在 `7958126e...` 实施，Process lifecycle inventory run #52087648447 SUCCESS。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；继续 main-only，不重复启动审计。
 
 ## Exact-SHA CI
-- `fbc4179d...` Process #52087312374 FAIL 于 `scripts/check_process_lifecycle_integration.py:87`，Traceback 为 `ValueError: substring not found`。原因是 checker 仍期待旧 `dev_init_status = system(...)` 和 `rc_service_start_status_with_errno()`，而 `init.c` 现行代码使用独立 `dev_init_wait_status` 与 `rc_service_system_command_status()`。本提交同步为现行 code contract。
-- `9d2fd46a...` storage #52087369851 已执行完整 job 步骤清单；需核对最终 conclusion。
-- `7958126e...` 的 shutdown hook source correction 及其进程生命周期验证仍需新 SHA Actions 结果。
-- 上一代 `fbc4179d...` MiniUPnP parser/packet、LLTD、802.1x、workflow-size guard 均有独立 SUCCESS；Process regression 才是明确失败项。
+- `2ee54af9...` Process regression #52087766049 FAIL 在 `scripts/check_process_lifecycle_integration.py:1693`：旧断言直接搜索 stop group 内的 `system("/usr/bin/iappd.sh stop")`；实际 `services.c` 已封装为 `stop_ralink_iappd_script()`，封装函数内部正确清 errno、捕获 wait errno、调用 `rc_service_system_command_status()`。本提交将断言改为检查 helper 调用及其完整归一化顺序。
+- `2ee54af9...` AI handoff #52087765994 SUCCESS；MiniUPnP parser/SSDP/UDP/NFQUEUE、LLTD、802.1x、HTTPD auth、ESRCH、network/lease 和 MiniUPnP select 多项独立 workflow SUCCESS；Process regression 是明确失败项。
+- `f62b550e...` 当前已触发 Process regression #52088117142（queued）、USB modem WDM/NDIS physical identity #52088117066（in progress，检查时 1/40 steps）、WAN DHCP callback #52088117172（queued）、detect_link signal lifecycle #52088117232（queued）以及 XY-C1 build 等独立 Actions。
+- 早期 `fbc4179d...` Process regression 失败于 stale dev_init checker；该问题已由 `2ee54af9...` 对齐实际 `init.c` 的 `dev_init_wait_status` / `rc_service_system_command_status()`。`2ee...` Process 后续又暴露本节所述 IAPP stale assertion。
+- `9d2fd46a...` storage run #52087369851 被后续 push 取消，未取得完整最终 CI 结论；不可记为 PASS。
 
 ## 下一项第一任务
-1. 检查本提交 exact-head Process regression，确认 dev_init source checker 与 PID 1 当前实现对齐。
-2. 检查 `7958126e...` shutdown hook 修复在 Process regression 中的源契约；若新失败按 traceback 修复。
-3. 核对 `9d2fd46a...` USB storage run 最终状态及本提交触发的 storage run。
-4. 继续有证据地审查其余 raw `system()/doSystem()` caller；已抽样的 `rc.c`、`services.c`、`services_usb.c`、`net_wan.c`、`services_stor.c` 中仅发现自定义 shutdown hook diagnostics 问题已修，其他样本有明确归一化/tri-state 处理。
+1. 检查本提交 exact-head Process regression，确认 IAPP stop helper checker 不再假设裸 system() 调用。
+2. 核对 `f62b550e...` 上 USB modem WDM/NDIS physical identity 和 WAN DHCP callback Actions，确认 NCM/Sierra errno normalization checker/build 通过。
+3. Process workflow 若继续报 stale assertion，继续按实际 source helper 修改 checker，而不是改动已正确的产品实现。
+4. 后续审计剩余 raw `system()/doSystem()` callsites；已扫描 RC 子系统 36 个 C 源文件，优先检查有状态边界的 raw-status caller，勿对 best-effort 命令机械添加状态传播。
 
 ## 验证边界
-- 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或实机测试通过。
-- RC wait-status helper 已有测试覆盖 child wait statuses `256`、`32512`、signaled child `9` 归一为 `EIO`，以及 `system() == -1` 保留具体 errno；本提交 CI source contract 仍待验证。
+- 无完整本地 checkout/toolchain；未声称本地 Python checker、GNU89、ASan/UBSan、MIPS 或实机测试通过。
+- 关机 helper 所用 `rc_service_system_command_status()` 已有单元测试覆盖正常、子进程退出/信号及 system() errno failure。
 - L3 仅同一产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全 PASS；L4 实机验证未完成。
 ---
 
