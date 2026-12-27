@@ -1,24 +1,28 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本轮恢复时 live `main` HEAD：`086a7d743e753e6a7e663891a586e9d66e9a5c3b`；本提交为该 parent 上的检查器/接力记录原子修复，不修改产品 C 源码。
-- `backup/pre-plugin-overhaul-2026-11-14` 是冻结归档分支，已核对其保护说明；不得修改或删除。
-- 持续开发只允许直接更新 `main`，多文件修改使用完整 Git tree + 单一 commit，并通过 expected-SHA 非强制更新。
+- 本切片开始时 live `main`：`8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a`；本提交在该 parent 上新增 802.1X boot rollback 专项 CI workflow 和 source-contract checker。
+- `backup/pre-plugin-overhaul-2026-11-14` 是冻结归档分支，保持只读。
+- 多文件变更使用完整 Git tree + 单一 commit；`main` 只通过 expected-SHA、non-force 更新。
 
-## 当前工程切片
-- 修复 AliyunDrive WebDAV workflow 的真实 CI 阻断：`scripts/check_aliyundrive_webdav_lifecycle.py` 曾同时要求旧的单变量声明 `int aldriver_start_status;` 和当前实际声明 `int aldriver_start_status, aldriver_start_errno;`，两者不可能同时匹配。
-- 已重新检查 `trunk/user/rc/src/services.c`：`start_services_once()` 在 `protected_listeners_boot_start_allowed` 为真时调用 `start_aldriver()`，否则调用 `stop_aldriver()` 做 fail-closed containment；两条路径都捕获 errno 并通过 `rc_service_start_status_with_errno()` 汇总状态。公共 `start_aldriver()` 与 `restart_aldriver()` 也各自调用 `services_protected_listener_start_status()`。生产安全门仍在，问题仅是 checker 的过时声明断言。
-- 本提交删除旧单变量断言，保留成对 status/errno 声明、启动 gate、拒绝启动时 stop containment、errno 捕获与 aggregate status 断言；没有降低或删除安全检查。
-- 重复失败证据：WebDAV run #52067371551（parent `cd8efebf24b573f8fd5d25bb97e9525af89eaaf7`）与 #52067155424（parent `e51444cba9ab1f8d609ccd4b14d2ebf0af4e63b7c`）都在最终 checker 报相同声明断言失败，之前的 WebDAV host regression 与 dev_init 集成步骤已通过。
-- DHCPv6 checker 的另一个 NameError 已由 parent `086a7d743e753e6a7e663891a586e9d66e9a5c3b` 上的修复关闭：DHCPv6 IA run #52068351662 PASS，HTTPD run #52068351621 PASS。
+## 已关闭项目
+- AliyunDrive WebDAV checker 旧声明断言已修复；精确 SHA `8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a` 的 WebDAV lifecycle #52069004130 PASS，AI handoff #52069004067 PASS。
+- 同一 SHA 的 HTTPD security #52069004153、802.1x event-loop #52069004137，以及 MiniUPnP 六项回归 #52069004092/#52069004242/#52069004139/#52069004070/#52069004099/#52069004079 全部 PASS。
+- PID-file batch regression 已在 `83614ec7795233c89e5402ebe1ce48031dabca09` 关闭：Process fail-closed #52054057712、Process inventory #52054057761、NVRAM audit #52054057745 均 PASS。早先 AI handoff #52054057754 因 roadmap 超过 131,072-byte 限制失败；修正后的当前 parent AI handoff #52069004067 PASS。
+
+## 当前切片：802.1X boot rollback CI 覆盖
+- 既有生产实现不变：`services.c:start_services_once()` 对两个频段的 authenticator 启动失败都尝试停止 authenticator、执行整频段 shutdown retry，并用 `wireless_auth_start_rollback_status()` 判断清理是否完整；5GHz 清理未确认时阻止 2.4GHz authenticator 启动；任一频段清理失败都阻止后续 boot services。
+- `rc.c:init_router()` 在 `start_services_once()` 返回后检查 `wireless_auth_rollback_status`，非零即返回 `INIT_ROUTER_RESULT_FATAL`，不会进入后续 LED/服务启动。
+- 既有 C policy regression `trunk/user/rc/src/tests/wireless_auth_start_rollback_policy.c` 覆盖成功启动、成功 rollback、authenticator stop failure、radio shutdown failure、正负错误码、first-error 保留和 next-band gate。此前没有独立 workflow 确保它被编译运行并验证生产 caller 链。
+- 本切片只新增 `.github/workflows/wireless-auth-start-rollback.yml` 与 `scripts/check_wireless_auth_start_rollback.py`，并更新接力/路线图记录；没有修改产品 C 或既有策略实现。
 
 ## 下一会话第一项
-- 拉取 live `main`，按 exact head SHA 检查本次提交触发的 AliyunDrive WebDAV lifecycle Actions。若仍 FAIL，读取对应 job 完整日志后修；若 PASS，关闭此 checker 阻断并按 roadmap 继续下一个未完成的独立工程任务。不要重新审计已完成的 Shadowsocks `gen_include()`：当前源代码已有私有 staging、错误传播和原子发布实现。
-- 不要把较旧 SHA 的 PASS 当作新 SHA 的验证。当前无本地完整固件构建或路由器硬件验证证据。
+- 读取本提交 exact-head 的 `Wireless 802.1X boot rollback fail-closed regression` Actions。FAIL 时读取该 job 日志，修复真实问题；PASS 后关闭此覆盖缺口并从 roadmap 选下一个未完成的独立高风险任务。不要重做已关闭的 WebDAV、PID-file 或 Shadowsocks 审计。
+- 不要把 parent SHA 或历史 SHA 的 PASS 当成本提交验证。若 workflow 尚未结束，继续其他独立任务，不等待。
 
 ## 验证边界
-- 本轮没有本地仓库 checkout/toolchain，未声称本地运行完整 Python checker、MIPS build、固件生成或真实路由器运行。
-- 以本次原子提交触发的 GitHub Actions exact-head 结果作为 checker 修复验证；L3/L4 未验证。
+- 本环境没有本地完整仓库 checkout/toolchain；本地未执行该 C 测试、完整 checker、MIPS cross-build 或固件生成。以新提交触发的 exact-head Actions 为准。
+- 未验证实体路由器运行；L3 firmware 与 L4 hardware 均未验证。
 
 # 2026-12-26 接力检查点（最新）
 

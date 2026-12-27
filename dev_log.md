@@ -1,3 +1,12 @@
+## 2026-12-27 — 为 802.1X boot rollback 增加专用 fail-closed CI
+
+- 新增 `.github/workflows/wireless-auth-start-rollback.yml`，在 push/PR 触及 boot start、PID 1 caller、整频段 stop retry、policy 或 regression test 时执行；使用 GNU89 + `-Wall -Wextra -Werror` + ASan/UBSan 编译并运行现有 `wireless_auth_start_rollback_policy.c`。
+- 新增 `scripts/check_wireless_auth_start_rollback.py`，检查两个频段的 start errno 捕获、authenticator/整频段 cleanup 顺序、first-fatal-error 保留、5GHz→2.4GHz gate、剩余 boot service gate、PID 1 fatal return，以及 whole-band stop retry 语义。
+- 审计确认缺口是专用 CI 未覆盖既有 C policy regression 和完整生产 caller 链；产品 C 与既有策略测试没有更改。
+- parent SHA：`8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a`。新提交 Actions 尚待 exact-head 验证；本环境无完整 checkout/toolchain，未声称已本地运行 C test/checker/MIPS build。L3/L4 未验证。
+
+---
+
 ## 2026-12-27 — 修复 AliyunDrive WebDAV firewall gate source-checker 断言
 
 - WebDAV lifecycle runs #52067371551（SHA `cd8efebf24b573f8fd5d25bb97e9525af89eaaf7`）与 #52067155424（SHA `e51444cba9ab1f8d609ccd4b14d2ebf0af4e63b7c`）重复在 `scripts/check_aliyundrive_webdav_lifecycle.py` 的 boot firewall gate contract 失败；此前 shell lifecycle、dev_init 和 RC integration 步骤均通过。

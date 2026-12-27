@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Verify fail-closed 802.1X startup rollback is wired into router boot."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RC = ROOT / "trunk/user/rc/src"
+
+
+def function_body(source: str, signature: str) -> str:
+    """Return a C function body, skipping prototypes with the same signature."""
+    position = 0
+    while True:
+        start = source.find(signature, position)
+        if start < 0:
+            raise AssertionError("missing function definition: " + signature)
+        after = start + len(signature)
+        brace = source.find("{", after)
+        if brace < 0:
+            raise AssertionError("missing function body: " + signature)
+        if source.find(";", after, brace) >= 0:
+            position = after
+            continue
+        depth = 0
+        for cursor in range(brace, len(source)):
+            if source[cursor] == "{":
+                depth += 1
+            elif source[cursor] == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[brace + 1:cursor]
+        raise AssertionError("unterminated function: " + signature)
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+services = (RC / "services.c").read_text()
+router = (RC / "rc.c").read_text()
+wireless = (RC / "net_wifi.c").read_text()
+rollback_policy = (RC / "wireless_auth_start_rollback_policy.h").read_text()
+restart_policy = (RC / "wireless_restart_policy.h").read_text()
+policy_tests = (RC / "tests/wireless_auth_start_rollback_policy.c").read_text()
+
+require('#include "wireless_auth_start_rollback_policy.h"' in services,
+        "services.c must include the tested rollback policy")
+require("wireless_auth_start_rollback_status" in rollback_policy and
+        "wireless_auth_start_next_band_allowed" in rollback_policy,
+        "rollback policy API is incomplete")
+
+boot = function_body(services,
+                     "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+compact = "".join(boot.split())
+require("if(!fatal_rollback_status)" in compact and
+        "*fatal_rollback_status=0;" in compact,
+        "fatal rollback output must be validated and initialized")
+
+for prefix, band, whole_band in (("wl", "5GHz", 1), ("rt", "2.4GHz", 0)):
+    markers = (
+        f"{prefix}_auth_start_status=start_8021x_{prefix}();",
+        f"{prefix}_auth_start_errno=errno;",
+        f"if({prefix}_auth_start_status!=0){{",
+        f"{prefix}_auth_stop_status=stop_8021x_{prefix}();",
+        f"{prefix}_radio_stop_status=wireless_restart_stop_band_with_retry({whole_band});",
+        f"{prefix}_rollback_status=wireless_auth_start_rollback_status("
+        f"{prefix}_auth_start_status,{prefix}_auth_stop_status,"
+        f"{prefix}_radio_stop_status);",
+        f"if({prefix}_rollback_status!=0){{",
+        f"if(*fatal_rollback_status==0)*fatal_rollback_status={prefix}_rollback_status;",
+        "start_status=rc_service_start_status_with_errno("
+        f"start_status,{prefix}_auth_start_status,{prefix}_auth_start_errno);",
+    )
+    positions = []
+    for marker in markers:
+        require(marker in compact, f"{band} rollback contract missing: {marker}")
+        positions.append(compact.index(marker))
+    require(positions == sorted(positions),
+            f"{band} cleanup and startup errno aggregation order changed")
+
+next_gate = compact.index(
+    "if(!wireless_auth_start_next_band_allowed(*fatal_rollback_status))"
+)
+rt_start = compact.index("rt_auth_start_status=start_8021x_rt();")
+require(next_gate < rt_start and
+        "returnstart_status;" in compact[next_gate:rt_start],
+        "2.4GHz authenticator must remain gated by 5GHz rollback completion")
+
+fatal_gate = compact.index("if(*fatal_rollback_status!=0)")
+lan_probe = compact.index("lan_interface_readiness_status()")
+require(fatal_gate < lan_probe and
+        "returnstart_status;" in compact[fatal_gate:lan_probe],
+        "remaining boot services must not start after incomplete rollback")
+
+retry = function_body(wireless,
+                      "wireless_restart_stop_band_with_retry(int is_5g)")
+retry_compact = "".join(retry.split())
+first_stop = retry_compact.index(
+    "first_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();"
+)
+retry_gate = retry_compact.index("if(first_status==0)return0;", first_stop)
+second_stop = retry_compact.index(
+    "retry_status=is_5g?stop_wifi_all_wl():stop_wifi_all_rt();", retry_gate
+)
+retry_result = retry_compact.index(
+    "returnwireless_restart_stop_retry_status(first_status,retry_status);",
+    second_stop
+)
+require(first_stop < retry_gate < second_stop < retry_result,
+        "whole-band shutdown must retry after the first failed stop")
+restart_compact = "".join(restart_policy.split())
+require("if(retry_status==0)return0;" in restart_compact and
+        "returnfirst_status!=0?first_status:retry_status;" in restart_compact,
+        "retry must accept confirmed recovery and preserve failure otherwise")
+
+init = function_body(router, "init_router(void)")
+init_compact = "".join(init.split())
+start_call = init_compact.index(
+    "intservice_start_status=start_services_once(is_ap_mode,&wireless_auth_rollback_status);"
+)
+aggregate = init_compact.index(
+    "boot_services_status=rc_first_service_start_status(boot_services_status,service_start_status);",
+    start_call
+)
+fatal = init_compact.index("if(wireless_auth_rollback_status!=0)", aggregate)
+fatal_return = init_compact.index("returnINIT_ROUTER_RESULT_FATAL;", fatal)
+later_service = init_compact.index("notify_leds_detect_link();", fatal_return)
+require(start_call < aggregate < fatal < fatal_return < later_service,
+        "PID 1 must abort before later services after failed wireless rollback")
+
+cases = (
+    "test_successful_start_is_not_rolled_back",
+    "test_complete_rollback_is_recoverable",
+    "test_authenticator_stop_failure_is_fatal",
+    "test_positive_authenticator_stop_failure_is_fatal",
+    "test_radio_shutdown_failure_is_fatal",
+    "test_positive_radio_shutdown_failure_is_fatal",
+    "test_first_cleanup_error_is_preserved",
+    "test_next_band_allowed_after_complete_rollback",
+    "test_next_band_blocked_after_incomplete_rollback",
+)
+for case in cases:
+    require(f"{case}(void)" in policy_tests, "missing regression case: " + case)
+    require(f"{case}()" in policy_tests, "regression case is not called by main: " + case)
+
+print("Wireless 802.1X boot rollback source and caller contract: PASS")

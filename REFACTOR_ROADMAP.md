@@ -1,12 +1,11 @@
-## 2026-12-27 — Exact-head PID-file batch regression and handoff size gate (ACTIVE P1)
+## 2026-12-27 — Dedicated CI coverage for wireless 802.1X boot rollback (ACTIVE P1)
 
-- Test correction `83614ec7795233c89e5402ebe1ce48031dabca09` makes the authorized-sibling batch case expect ABSENT for the stale member; production C is unchanged. The exact Process fail-closed run is still pending; Process inventory passed.
-- Process fail-closed #52054057712 IN_PROGRESS; Process inventory #52054057761 PASS; NVRAM transaction audit #52054057745 IN_PROGRESS, all on exact SHA `83614ec`.
-- AI handoff #52054057754 FAILED only because `REFACTOR_ROADMAP.md` was 131,243 bytes, 171 bytes above the 131,072-byte hard limit. THIS docs-only correction removes superseded PID-file checkpoints already carried by the handoff/dev log and one duplicate 2026-12-10 PID 1 record; the whole-repo module matrix and one complete PID 1 record are retained.
-- Next: validate this exact-SHA AI handoff run and finish Process fail-closed #52054057712. After Process fail-closed and inventory pass for the source/test SHA, close this slice and rotate to the next unaudited high-risk user-space module. Firmware L3/router L4 remain NOT VERIFIED.
+- PID-file batch identity regression is CLOSED on exact SHA `83614ec7795233c89e5402ebe1ce48031dabca09`: Process fail-closed #52054057712 PASS, Process inventory #52054057761 PASS, and NVRAM transaction audit #52054057745 PASS. Earlier AI handoff #52054057754 failed only because the roadmap exceeded its 131,072-byte hard limit; corrected handoff on exact SHA `8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a` passed #52069004067. Current roadmap remains below the limit.
+- Current source parent `8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a`: WebDAV lifecycle #52069004130, AI handoff #52069004067, HTTPD security #52069004153, 802.1x event-loop #52069004137, and six MiniUPnP regressions (#52069004092/#52069004242/#52069004139/#52069004070/#52069004099/#52069004079) all PASS.
+- A coverage gap remains for 802.1X boot rollback: the fail-closed policy, C regression, 5GHz/2.4GHz cleanup/retry path, and PID 1 fatal gate already exist, but no dedicated workflow was found compiling/running that regression and checking the production caller chain. This slice adds a focused workflow and source-contract checker only; product C and existing policy tests are unchanged.
+- Next: inspect the new workflow on its exact commit SHA. Fix any genuine checker/test failure, then close this coverage slice. Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 ---
-
 ## 2026-12-26 — Propagate RC syslog timezone setup status
 
 - `start_syslogd_unlocked()` now reports `setenv_tz()` failures while still attempting local syslog; negative legacy results normalize to positive `EIO`. Source, logger policy regression and stale-checker correction are committed: `02eaed6`, `4e9400d`, current `fab29067e6d123b69e7057e1817d895d9e60eac0`.
