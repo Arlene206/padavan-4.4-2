@@ -27,10 +27,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Exact SHA 540016028c26798323615b652e51d7851dffd389: process inventory #52180980600 PASS, AI handoff #52180980519 PASS, HTTPD #52180980554 PASS, and completed MiniUPnP/802.1x checks PASS. XY-C1 #52180980570, Aria2 path-confinement #52180980671 and process lifecycle regression #52180980508 were still running at last check.
-- Two host-only Aria2 follow-up issues remain on 540016. Process-identity #52180980666 failed because check_aria2_process_identity.py still expected the retired single race marker after the test was split into independent status and stop cases. Storage hotplug #52180980619 reached the full launcher regression and exposed an incomplete procfs fixture: the fake delayed aria2c process recorded fd 7 but omitted inherited fd 9, so the new identity check correctly reported UNKNOWN during launch rollback. The fixture now records the actual pinned fd 9 target from the launcher and recreates /proc/123/fd/9; the checker is updated to assert both status and stop markers and fixture coverage.
-- Follow-up Actions are pending on the next exact SHA. No complete local checkout, local shell run, target firmware runtime L3 or physical-router L4 is available/claimed.
-- Next independent P1 item: fix PID 1's SIGCHLD-handler-failure idle-console path. init_main_loop currently only polls when noconsole || console_shell_pid || wait_mask_build_status != 0; with a usable console, no console child and successful mask creation, it can call sigsuspend despite no installed SIGCHLD handler, leaving child exits/zombies unwoken. Polling policy explicitly says no handler requires a permanent bounded poll. Make the polling guard unconditional before waiting, update the source contract, and verify PID1 regression Actions.
+- Aria2 FD9 follow-up commit 372a05c6da9b6f301d49ea7e6c0735427a815d25 repairs the stale process-identity source-contract marker and models the real inherited download fd 9 in the delayed-launch storage fixture. Its exact process-identity, storage-hotplug and lifecycle Actions were pending immediately after push; inspect them by exact head_sha before declaring PASS.
+- P1 PID 1 SIGCHLD fallback defect fixed in this slice: when SIGCHLD handler installation fails, init_main_loop now always exits its event-wait loop into the existing bounded WNOHANG/sleep polling path, even when the interactive console is available, no console child is tracked, and the wait mask was built successfully. The prior conditional could reach sigsuspend with no SIGCHLD handler to wake it, leaving child exits unreaped. Source contract now prohibits that conditional and pins the unconditional break before console-shell-reap handling and sigsuspend.
+- Exact PID1 Actions for this commit are pending. No complete local checkout or local shell/host C execution is available in this session; no target firmware runtime L3 or physical-router L4 is claimed.
+- Continue P1 RC/PID 1 startup-result propagation with a distinct caller-backed gap after exact-SHA verification. The shared PID-file ENOENT authority path has already been traced and correctly performs full procfs scans, stable authority rereads and UNKNOWN/EAGAIN for a live same-name process; do not repeat that audit.
 
 ## Verification boundary and outstanding Actions
 
@@ -42,7 +42,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Check Aria2 process-identity, storage-hotplug and process-lifecycle workflows for THIS COMMIT by exact head_sha. Confirm source-contract markers match the two independent FD9 race cases and the storage launcher fixture creates the actual inherited fd 9 target.
-2. Check d8fad/721b/540016 Aria2 path-confinement and XY-C1 results only against their own exact SHAs.
-3. Implement the PID 1 SIGCHLD fallback polling correction described above. Keep SIGCHLD-handler failure in permanent one-second WNOHANG polling even when an interactive recovery console is available; update check_pid1_signal_contract.py, then validate the PID1 workflow and firmware Build gate.
-4. Do not reopen the shared PID-file ENOENT path: it already performs complete and repeated procfs/authority validation and has live-process EAGAIN coverage.
+1. Check Aria2 process-identity, storage-hotplug and process-lifecycle workflows for SHA 372a05c6da9b6f301d49ea7e6c0735427a815d25 by exact head_sha; confirm checker and delayed procfs fixture fixes pass.
+2. Check PID 1 emergency-shutdown-wait regression and firmware XY-C1 Build for THIS COMMIT by exact head_sha. The PID1 contract must show unconditional polling before console-shell reap handling and sigsuspend; no local test is claimed.
+3. Continue P1 RC/PID 1 startup-result propagation with a new concrete defect, preserving first-error and rollback semantics. Do not re-audit the already-tested shared PID-file ENOENT path.

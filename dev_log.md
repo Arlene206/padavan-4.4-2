@@ -1,3 +1,10 @@
+## 2026-12-28 07:25 UTC+8 — Keep PID 1 reaping when SIGCHLD handler install fails with idle console
+
+- Parent main: 372a05c6da9b6f301d49ea7e6c0735427a815d25.
+- Found an integration gap in init_main_loop(): pid1_signal_reap_polling_required() correctly enabled permanent polling when SIGCHLD sigaction installation failed, but the event-wait loop broke into polling only when there was no console, a console child existed, or the wait mask failed. With an available idle console and a valid mask, PID 1 could enter sigsuspend even though no SIGCHLD handler could wake it; unrelated children could remain zombies indefinitely.
+- Fix: unconditional polling-mode break before console-shell reap handling and sigsuspend. The existing outer path performs bounded waitpid(WNOHANG) drains and one-second sleeps; polling cannot silently degrade into an unwakeable sigsuspend.
+- Source contract now requires that guard before console-shell reap handling and sigsuspend and forbids the prior conditional. Existing GNU89 sanitizer policy tests cover SIGCHLD install failure and persistent polling selection. Exact PID1 Actions pending on this commit; no local shell/C execution, router runtime L3 or physical L4 claimed.
+---
 ## 2026-12-28 07:05 UTC+8 — Repair Aria2 FD9 CI contract and delayed-process fixture
 
 - Parent main: 540016028c26798323615b652e51d7851dffd389.

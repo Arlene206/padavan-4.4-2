@@ -1546,10 +1546,11 @@ init_main_loop(void)
 		       !signal_state.alarm_pending &&
 		       !signal_state.reap_pending &&
 		       (!signal_state.shutdown_pending || shutdown_handled)) {
-			/* Poll while children exist; otherwise still launch a recovery shell. */
-			if (pid1_sigchld_reap_polling &&
-			    (noconsole || signal_state.console_shell_pid ||
-			     wait_mask_build_status != 0))
+			/*
+			 * Without a SIGCHLD handler, child exits cannot wake sigsuspend.
+			 * Keep bounded WNOHANG polling active even with an idle console.
+			 */
+			if (pid1_sigchld_reap_polling)
 				break;
 			if (pid1_signal_take_console_shell_reaped(&signal_state) &&
 			    !signal_state.shutdown_pending) {
