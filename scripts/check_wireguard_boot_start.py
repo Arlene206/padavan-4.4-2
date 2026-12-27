@@ -46,12 +46,15 @@ def main() -> None:
         "#if defined(APP_WIREGUARD)",
         "#endif",
     )
-    preflight = source[source.index(
-        "services_prepare_boot_listener_policy(int allow_protected_listeners,"
-    ):]
-    require("#if defined(APP_WIREGUARD)" in preflight and
-            "stop_wireguard" in preflight and "stop_vpn_server" in preflight and
-            "stop_upnp" in preflight and
+    remote_group = source[source.index(
+        "services_remote_listener_boot_stop_functions[]"
+    ):].split("};", 1)[0]
+    upnp_group = source[source.index(
+        "services_upnp_boot_stop_functions[]"
+    ):].split("};", 1)[0]
+    require("#if defined(APP_WIREGUARD)" in remote_group and
+            "stop_wireguard" in remote_group and "stop_vpn_server" in remote_group and
+            "stop_upnp" in upnp_group and
             "wireguard_start_status = start_wireguard();" in wireguard_boot and
             "if (vpn_server_boot_start_allowed)" in wireguard_boot and
             "wireguard_start_status = stop_wireguard();" not in wireguard_boot,
