@@ -41,6 +41,17 @@ static void test_router_teardown_preserves_earlier_address_read_error(void)
 	assert(rc_first_service_start_status(conntrack_status, 0) == EACCES);
 }
 
+static void test_ap_teardown_errno_survives_rollback_and_resume(void)
+{
+	assert(lan_restart_abort_errno(EACCES, EACCES, EBUSY, EBUSY) == EACCES);
+	assert(lan_restart_abort_errno(-1, 0, EBUSY, EBUSY) == EIO);
+	assert(lan_restart_abort_errno(0, 0, -1, EBUSY) == EBUSY);
+	assert(lan_restart_abort_errno(0, 0, 0, 0) == EIO);
+	errno = EBADF;
+	errno = lan_restart_abort_errno(-1, EACCES, -1, EBUSY);
+	assert(errno == EACCES);
+}
+
 static void test_router_rollback_requires_completed_ap_dhcp_stop(void)
 {
 	/* Failed old AP udhcpc stop: preserve the old bridge and keep DNSMasq down. */
@@ -65,6 +76,7 @@ int main(void)
 	test_first_failed_stop_preserves_chronological_error();
 	test_missing_errno_falls_back_safely();
 	test_router_teardown_preserves_earlier_address_read_error();
+	test_ap_teardown_errno_survives_rollback_and_resume();
 	test_router_rollback_requires_completed_ap_dhcp_stop();
 	puts("LAN restart stop-stage rollback policy: PASS");
 	return 0;

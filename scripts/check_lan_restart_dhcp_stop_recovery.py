@@ -104,4 +104,34 @@ require(
 )
 require("lan_restart_router_interface_restore_required" in POLICY, "missing router restore policy")
 require("lan_restart_dnsmasq_restore_allowed" in POLICY, "missing DNSMasq restore policy")
-print("LAN restart AP-DHCP stop recovery integration: PASS")
+require("lan_restart_abort_errno" in POLICY, "missing AP teardown errno policy")
+
+abort_restore = function_body(SOURCE, "lan_ap_teardown_abort_restore(int original_status, const char *reason)")
+abort_capture = abort_restore.find("original_errno = lan_restart_stop_errno(original_status, errno)")
+abort_log = abort_restore.find("restoring AP LAN after aborted teardown")
+restore_call = abort_restore.find("restore_status = start_lan(1, 1);")
+resume_call = abort_restore.find("resume_status = notify_run_detect_internet(2);")
+errno_restore = abort_restore.find("errno = failure_errno;")
+require(
+    abort_capture >= 0 and abort_capture < abort_log < restore_call < resume_call < errno_restore,
+    "AP rollback must capture and restore the initiating errno after rollback/resume diagnostics",
+)
+
+ap_branch = stop_body[stop_body.find("if (is_ap_mode) {", stop_body.find("stop_udhcpc_lan()")):]
+dhcp_call = stop_body.find("ap_dhcp_stop_status = stop_udhcpc_lan();")
+dhcp_capture = stop_body.find("ap_dhcp_stop_errno = lan_restart_stop_errno(ap_dhcp_stop_status, errno);")
+detector_capture = ap_branch.find("status_errno = lan_restart_stop_errno(status, errno);")
+monitor_call = ap_branch.find("monitor_resume_status = notify_run_detect_internet(2);")
+monitor_capture = ap_branch.find("monitor_resume_errno = errno;", monitor_call)
+final_log = ap_branch.find("refusing LAN teardown because AP DHCP/monitor preflight was incomplete")
+final_restore = ap_branch.find("errno = status_errno;", final_log)
+require(
+    dhcp_call >= 0 and dhcp_call < dhcp_capture < detector_capture < monitor_call <
+    monitor_capture < final_log < final_restore,
+    "AP DHCP/detector/monitor errors must be captured and restored around diagnostics",
+)
+require("gateway_errno = lan_restart_stop_errno(gateway_status, errno);" in stop_body,
+        "AP gateway snapshot errno is not captured before logging")
+require("pause_errno = lan_restart_stop_errno(pause_status, errno);" in stop_body,
+        "AP monitor pause errno is not captured before logging")
+print("LAN restart AP-DHCP stop recovery and errno integration: PASS")

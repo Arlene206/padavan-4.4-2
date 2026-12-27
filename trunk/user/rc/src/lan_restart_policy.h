@@ -12,6 +12,20 @@ lan_restart_stop_errno(int stop_status, int saved_errno)
 	return saved_errno > 0 ? saved_errno : EIO;
 }
 /* Remote logger participates only when LAN restart stopped it. */
+/* Keep the initiating errno across AP rollback and monitor resume. */
+static inline int
+lan_restart_abort_errno(int operation_status, int operation_errno,
+			int recovery_status, int recovery_errno)
+{
+	int saved_errno = lan_restart_stop_errno(operation_status, operation_errno);
+
+	if (saved_errno > 0)
+		return saved_errno;
+	saved_errno = lan_restart_stop_errno(recovery_status, recovery_errno);
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
+/* Remote logger participates only when LAN restart stopped it. */
 static inline int
 lan_restart_ancillary_stop_error(int log_remote,
 				 int logger_status, int logger_errno,

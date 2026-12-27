@@ -2594,7 +2594,9 @@ start_lan(int is_ap_mode, int do_wait)
 static int
 lan_ap_teardown_abort_restore(int original_status, const char *reason)
 {
-	int restore_status, resume_status = 0;
+	int original_errno = lan_restart_stop_errno(original_status, errno);
+	int restore_status, restore_errno = 0;
+	int resume_status = 0, resume_errno = 0, failure_errno;
 
 	/*
 	 * stop_lan() has already released the AP DHCP client. Re-run the normal
@@ -2603,17 +2605,26 @@ lan_ap_teardown_abort_restore(int original_status, const char *reason)
 	 */
 	logmessage(LOGNAME, "restoring AP LAN after aborted teardown (%s, status=%d)",
 		   reason, original_status);
+	errno = 0;
 	restore_status = start_lan(1, 1);
+	restore_errno = errno;
 	if (restore_status != 0) {
 		logmessage(LOGNAME, "AP LAN rollback incomplete after %s (status=%d)",
 			   reason, restore_status);
 		/* start_lan() may fail before reaching its monitor notification. */
+		errno = 0;
 		resume_status = notify_run_detect_internet(2);
+		resume_errno = errno;
 		if (resume_status != 0)
 			logmessage(LOGNAME, "AP Internet monitor resume after rollback failed (status=%d)",
 				   resume_status);
 	}
 
+	failure_errno = lan_restart_abort_errno(
+		original_status, original_errno, restore_status, restore_errno);
+	failure_errno = lan_restart_abort_errno(
+		failure_errno, failure_errno, resume_status, resume_errno);
+	errno = failure_errno;
 	return rc_first_service_start_status(
 		rc_first_service_start_status(original_status, restore_status),
 		resume_status);
@@ -2623,7 +2634,7 @@ static int
 stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 {
 	int conntrack_status = 0, route_status = 0, ipv6_status = 0;
-	int ap_dhcp_stop_status = -1;
+	int ap_dhcp_stop_status = -1, ap_dhcp_stop_errno = 0;
 	int gateway_status;
 	char ap_gateway[16] = "";
 	char lan_ip[16] = "";
@@ -2651,25 +2662,32 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 	}
 
 	if (is_ap_mode) {
+		errno = 0;
 		gateway_status = rc_wan_nvram_copy_value(
 			lan_nvram_get_checked, NULL, "lan_gateway_t",
 			ap_gateway, sizeof(ap_gateway));
 		if (gateway_status != 0) {
-			errno = gateway_status;
+			int gateway_errno = lan_restart_stop_errno(gateway_status, errno);
+
 			logmessage(LOGNAME,
 				   "cannot read AP gateway before LAN teardown (status=%d)",
 				   gateway_status);
+			errno = gateway_errno;
 			return gateway_status;
 		}
 
 		/* Keep Internet detection quiescent while AP DHCP is released. */
 		{
-			int pause_status = notify_pause_detect_internet();
+			int pause_status, pause_errno;
 
+			errno = 0;
+			pause_status = notify_pause_detect_internet();
 			if (pause_status != 0) {
+				pause_errno = lan_restart_stop_errno(pause_status, errno);
 				logmessage(LOGNAME,
 					   "refusing LAN teardown because Internet monitor pause failed (status=%d)",
 					   pause_status);
+				errno = pause_errno;
 				return pause_status;
 			}
 		}
@@ -2681,7 +2699,9 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 	 * and overwrite the router's static bridge address and default routes.
 	 * Always retire the LAN-specific client before either mode's teardown.
 	 */
+	errno = 0;
 	ap_dhcp_stop_status = stop_udhcpc_lan();
+	ap_dhcp_stop_errno = lan_restart_stop_errno(ap_dhcp_stop_status, errno);
 	lan_interface_start_status = rc_lan_interface_status_after_client_stop(
 		lan_interface_start_status, ap_dhcp_stop_status);
 	/* Router-mode recovery is safe only after the old AP client stopped. */
@@ -2691,48 +2711,41 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 	if (is_ap_mode) {
 		char *svcs[] = { "detect_wan", NULL };
 		int status = ap_dhcp_stop_status;
-		int monitor_resume_status;
+		int status_errno = ap_dhcp_stop_errno;
+		int monitor_resume_status, monitor_resume_errno;
 
-		if (status == 0)
+		if (status == 0) {
+			errno = 0;
 			status = kill_services(svcs, 3, 1);
+			status_errno = lan_restart_stop_errno(status, errno);
+		}
 		if (status != 0) {
 			if (rc_lan_ap_teardown_recovery_required(
 				    ap_dhcp_stop_status, status)) {
 				status = lan_ap_teardown_abort_restore(status,
 							       "WAN detector stop");
+				status_errno = errno > 0 ? errno : EIO;
 			} else {
 				/* DHCP stop failed or the client identity is unknown.
 				 * Do not launch a second client; just resume detection. */
+				errno = 0;
 				monitor_resume_status = notify_run_detect_internet(2);
+				monitor_resume_errno = errno;
+				status_errno = lan_restart_abort_errno(
+					status, status_errno, monitor_resume_status,
+					monitor_resume_errno);
 				if (monitor_resume_status != 0)
 					logmessage(LOGNAME,
 						   "Internet monitor resume failed after aborted AP DHCP stop (status=%d)",
 						   monitor_resume_status);
-				status = rc_first_service_start_status(status,
-								       monitor_resume_status);
+				status = rc_first_service_start_status(
+					status, monitor_resume_status);
 			}
 			logmessage(LOGNAME,
 				   "refusing LAN teardown because AP DHCP/monitor preflight was incomplete (status=%d)",
 				   status);
+			errno = status_errno;
 			return status;
-		}
-
-		/*
-		 * AP manual mode installs a default route through lan_gateway.
-		 * Remove the last active gateway before a restart can add a new one.
-		 * DHCP deconfig may already have removed it, so ESRCH is harmless.
-		 */
-		if (is_valid_ipv4(ap_gateway)) {
-			route_status = route_status_idempotent_delete(
-				route_del(IFNAME_BR, 0, "0.0.0.0", ap_gateway, "0.0.0.0"));
-			if (route_status != 0) {
-				logmessage(LOGNAME,
-					   "AP default gateway route cleanup failed (status=%d); restoring LAN",
-					   route_status);
-				status = lan_ap_teardown_abort_restore(
-					route_status, "gateway route cleanup");
-				return status;
-			}
 		}
 	} else {
 		/*
