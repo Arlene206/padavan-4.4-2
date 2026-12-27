@@ -564,7 +564,7 @@ int dhcp6c_ia_has_timerless_release_pending(struct dhcp6_if *ifp)
 	TAILQ_FOREACH(iac, &ifp->iaconf_list, link) {
 		TAILQ_FOREACH(ia, &iac->iadata, link) {
 			if (dhcp6c_ia_release_timerless_retry_required(
-			    ia->release_pending, ia->timer != NULL))
+			    ia->release_started, ia->release_pending, ia->timer != NULL))
 				return 1;
 		}
 	}

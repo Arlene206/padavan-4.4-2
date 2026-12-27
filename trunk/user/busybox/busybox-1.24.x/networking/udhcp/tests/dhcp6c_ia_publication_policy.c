@@ -387,9 +387,11 @@ test_release_preparation_failure_retries_before_local_cleanup(void)
 	release_started = 0;
 	release_pending = 1;
 	assert(dhcp6c_ia_release_retry_delay(release_pending, 0) == 0ULL);
-	assert(dhcp6c_ia_release_timerless_retry_required(release_pending, 0));
-	assert(!dhcp6c_ia_release_timerless_retry_required(release_pending, 1));
-	assert(!dhcp6c_ia_release_timerless_retry_required(0, 0));
+	assert(dhcp6c_ia_release_timerless_retry_required(0, release_pending, 0));
+	assert(!dhcp6c_ia_release_timerless_retry_required(0, release_pending, 1));
+	assert(!dhcp6c_ia_release_timerless_retry_required(0, 0, 0));
+	/* Release is already sent while prefix cleanup is still pending. */
+	assert(!dhcp6c_ia_release_timerless_retry_required(1, release_pending, 0));
 	assert(dhcp6c_ia_release_needs_prepare(release_started, release_pending, 0));
 	assert(!dhcp6c_ia_release_needs_prepare(release_started, release_pending, 1));
 	assert(!dhcp6c_ia_release_needs_prepare(1, release_pending, 0));

@@ -37,10 +37,10 @@ dhcp6c_ia_release_needs_prepare(int release_started, int release_pending,
 }
 
 static inline int
-dhcp6c_ia_release_timerless_retry_required(int release_pending,
-					  int timer_present)
+dhcp6c_ia_release_timerless_retry_required(int release_started,
+					  int release_pending, int timer_present)
 {
-	return release_pending && !timer_present;
+	return !release_started && release_pending && !timer_present;
 }
 
 static inline unsigned long long

@@ -458,7 +458,7 @@ release_cleanup = release_setup.index("if (ia->release_started)")
 assert release_fail < release_cleanup
 release_inventory = function_body(ia, "int dhcp6c_ia_has_timerless_release_pending(")
 assert "dhcp6c_ia_release_timerless_retry_required(" in release_inventory
-assert "ia->release_pending, ia->timer != NULL" in release_inventory
+assert "ia->release_started, ia->release_pending, ia->timer != NULL" in release_inventory
 free_resources = function_body(client, "static void free_resources(int force)")
 assert "if (!force && ev->state == DHCP6S_RELEASE)" in free_resources
 restart_check = function_body(client, "static void client6_check_restart(void)")
