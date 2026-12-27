@@ -2062,15 +2062,16 @@ jobs:
               ("intclear_all_addr6(void)", "ip -6 addr flush scope global"),
               ("intclear_all_route6(void)", "ip -6 route flush scope all"),
           ):
+              command_compact = "".join(command.split())
               expected = (
                   signature
                   + "{intwait_status,command_errno,status;errno=0;"
-                  + f'wait_status=doSystem("{command}");'
+                  + f'wait_status=doSystem("{command_compact}");'
                   + "command_errno=errno;status=rc_service_system_command_status("
                   + "wait_status,command_errno);if(status!=0)errno=status;returnstatus;}"
               )
               assert expected in net6_compact, signature
-          assert 'system("ip -6 route flush scope all")' not in net6_compact
+          assert 'system("ip-6routeflushscopeall")' not in net6_compact
           assert "int clear_if_neigh6(char *ifname);" in header
           assert "int clear_all_addr6(void);" in header
           assert "int clear_all_route6(void);" in header

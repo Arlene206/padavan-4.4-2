@@ -1,3 +1,10 @@
+## 2026-12-27 — 修复 WAN IPv6 compact source contract 的字符串归一化
+
+- WAN route #52081136308（SHA feca1edbc4426ff33a37e988409137392c84b10e）失败于完整函数 expected contract。定位到 `net6_compact = "".join(net6.split())` 会移除 C 字符串字面量内的空格，expected command 却仍保留 `ip -6 ...`，因此精确匹配必然失败。
+- 现将 expected command 用相同的 whitespace compaction 规则处理，且将 raw-system 反断言改为 compact 形式；生产代码未改。
+- Parent SHA：2923aa707f7b24b75bfa9a11682a33b2e0113908。
+
+---
 ## 2026-12-27 — 对齐 AliDDNS CA bootstrap 的 RC status contract
 
 - AliDDNS API transport run #52080881947（exact SHA 0298dcff23c46e710bc088841b23281306212b10）在 CA bootstrap compound source contract 失败。实际 shell implementation 的 stage extraction、trusted parent checks、CApath link identity、atomic publication、BusyBox mv -T 及 status tests 均满足 checker 的相关条件。
