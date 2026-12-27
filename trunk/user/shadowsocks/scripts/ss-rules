@@ -161,15 +161,15 @@ EOF
 }
 
 fw_rule() {
-	$ipt_n -N SS_SPEC_WAN_FW
-	$ipt_n -A SS_SPEC_WAN_FW -d 0.0.0.0/8 -j RETURN
-	$ipt_n -A SS_SPEC_WAN_FW -d 10.0.0.0/8 -j RETURN
-	$ipt_n -A SS_SPEC_WAN_FW -d 127.0.0.0/8 -j RETURN
-	$ipt_n -A SS_SPEC_WAN_FW -d 169.254.0.0/16 -j RETURN
-	$ipt_n -A SS_SPEC_WAN_FW -d 172.16.0.0/12 -j RETURN
-	$ipt_n -A SS_SPEC_WAN_FW -d 192.168.0.0/16 -j RETURN
-	$ipt_n -A SS_SPEC_WAN_FW -d 224.0.0.0/4 -j RETURN
-	$ipt_n -A SS_SPEC_WAN_FW -d 240.0.0.0/4 -j RETURN
+	$ipt_n -N SS_SPEC_WAN_FW || return $?
+	$ipt_n -A SS_SPEC_WAN_FW -d 0.0.0.0/8 -j RETURN || return $?
+	$ipt_n -A SS_SPEC_WAN_FW -d 10.0.0.0/8 -j RETURN || return $?
+	$ipt_n -A SS_SPEC_WAN_FW -d 127.0.0.0/8 -j RETURN || return $?
+	$ipt_n -A SS_SPEC_WAN_FW -d 169.254.0.0/16 -j RETURN || return $?
+	$ipt_n -A SS_SPEC_WAN_FW -d 172.16.0.0/12 -j RETURN || return $?
+	$ipt_n -A SS_SPEC_WAN_FW -d 192.168.0.0/16 -j RETURN || return $?
+	$ipt_n -A SS_SPEC_WAN_FW -d 224.0.0.0/4 -j RETURN || return $?
+	$ipt_n -A SS_SPEC_WAN_FW -d 240.0.0.0/4 -j RETURN || return $?
   	echo $LANCON
 	if [ "$LANCON" = "all" ];then
 	ipset -N fplan hash:net 2>/dev/null
@@ -183,8 +183,9 @@ fw_rule() {
 
 	$ipt_n -A SS_SPEC_WAN_FW -p tcp $PROXY_PORTS $lanbip \
 		-j REDIRECT --to-ports $local_port 2>/dev/null || {
+		status=$?
 		loger 3 "Can't redirect, please check the iptables."
-		exit 1
+		return "$status"
 	}
 	return $?
 }

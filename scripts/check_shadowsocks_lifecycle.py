@@ -174,6 +174,20 @@ require('if s5_port=$(nvram get socks5_port); then' in clear_iptable_fn and
         'command -v ip6tables' in clear_iptable_fn and
         'return "$ss_close_status"' in clear_iptable_fn,
         "SOCKS5 cleanup must validate the NVRAM port and preserve both firewall-family statuses")
+firewall_rules = shell_function(rules_script, "fw_rule")
+require(all(command in firewall_rules for command in (
+    "$ipt_n -N SS_SPEC_WAN_FW || return $?",
+    "$ipt_n -A SS_SPEC_WAN_FW -d 0.0.0.0/8 -j RETURN || return $?",
+    "$ipt_n -A SS_SPEC_WAN_FW -d 10.0.0.0/8 -j RETURN || return $?",
+    "$ipt_n -A SS_SPEC_WAN_FW -d 127.0.0.0/8 -j RETURN || return $?",
+    "$ipt_n -A SS_SPEC_WAN_FW -d 169.254.0.0/16 -j RETURN || return $?",
+    "$ipt_n -A SS_SPEC_WAN_FW -d 172.16.0.0/12 -j RETURN || return $?",
+    "$ipt_n -A SS_SPEC_WAN_FW -d 192.168.0.0/16 -j RETURN || return $?",
+    "$ipt_n -A SS_SPEC_WAN_FW -d 224.0.0.0/4 -j RETURN || return $?",
+    "$ipt_n -A SS_SPEC_WAN_FW -d 240.0.0.0/4 -j RETURN || return $?",
+    'return "$status"'
+)) and "Shadowsocks firewall bypass and redirect rule status propagation regression: PASS" in start_status_test,
+        "every bypass/redirect iptables operation must fail closed and preserve its exit status")
 access_control_rules = shell_function(rules_script, "ac_rule")
 require(all(command in access_control_rules for command in (
     "$ipt_n -N SS_SPEC_WAN_DG || return $?",

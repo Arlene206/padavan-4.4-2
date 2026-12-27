@@ -1158,3 +1158,61 @@ for failed_call in 1 2 3 4; do
 		fail "ac_rule continued after command $failed_call failed"
 done
 echo "Shadowsocks access-control rule creation status propagation regression: PASS"
+
+
+# The bypass and redirect rules are one atomic firewall stage: report the
+# first failing iptables command instead of returning only the final command.
+FW_RULE_FIXTURE="$TMP_DIR/ss-rules-fw-rule.sh"
+{
+	cat <<'EOF_FW_HEADER'
+#!/bin/sh
+ipt_n="mock_iptables -t nat"
+LANCON=
+LAN_FP_IP=
+PROXY_PORTS=--syn
+local_port=1080
+lanbip=
+mock_call=0
+mock_iptables() {
+	mock_call=$((mock_call + 1))
+	printf '%s\n' "$*" >> "$CALL_LOG"
+	if [ "$mock_call" -eq "$MOCK_FAIL_CALL" ]; then
+		return "$MOCK_FAIL_STATUS"
+	fi
+	return 0
+}
+loger() {
+	printf 'log:%s\n' "$*" >> "$CALL_LOG"
+	return 0
+}
+EOF_FW_HEADER
+	sed -n '/^fw_rule() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	cat <<'EOF_FW_FOOTER'
+if fw_rule; then actual=0; else actual=$?; fi
+printf '%s\n' "$actual"
+EOF_FW_FOOTER
+} > "$FW_RULE_FIXTURE"
+
+: > "$CALL_LOG"
+if fw_rule_output=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 sh "$FW_RULE_FIXTURE"); then
+	:
+else
+	fail "fw_rule rejected a successful firewall rule sequence"
+fi
+[ "$fw_rule_output" -eq 0 ] || fail "fw_rule did not report success for ten successful commands"
+[ "$(grep -c '^mock_iptables ' "$CALL_LOG")" -eq 10 ] ||
+	fail "fw_rule did not execute all eight bypass, chain and redirect commands"
+
+for failed_call in 1 2 3 4 5 6 7 8 9 10; do
+	: > "$CALL_LOG"
+	if fw_rule_output=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL="$failed_call" MOCK_FAIL_STATUS=47 sh "$FW_RULE_FIXTURE"); then
+		:
+	else
+		fail "fw_rule fixture could not execute failure case $failed_call"
+	fi
+	[ "$fw_rule_output" -eq 47 ] ||
+		fail "fw_rule masked iptables command $failed_call failure (got $fw_rule_output)"
+	[ "$(grep -c '^mock_iptables ' "$CALL_LOG")" -eq "$failed_call" ] ||
+		fail "fw_rule continued after iptables command $failed_call failed"
+done
+echo "Shadowsocks firewall bypass and redirect rule status propagation regression: PASS"
