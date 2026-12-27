@@ -123,6 +123,22 @@ for signature, unknown_text, stop_text in (
         assert log_at < restore_at < return_at
     assert "failure_errno=storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno);" in stop_body
 
+# The public MiniDLNA wrapper must preserve helper errno across storage-lock release.
+dms_public_stop = "".join(body("stop_dms(void)").split())
+dms_lock_failure = dms_public_stop.index("lock_errno=errno>0?errno:EIO;")
+dms_lock_log = dms_public_stop.index(
+    'logmessage("MiniDLNA","cannotacquirestorageoperationlock;refusingstandalonestop")'
+)
+dms_lock_restore = dms_public_stop.index(
+    "rc_service_lifecycle_restore_errno(lock_errno);", dms_lock_log
+)
+assert dms_lock_failure < dms_lock_log < dms_lock_restore < dms_public_stop.index("return-1;", dms_lock_restore)
+dms_stop_call = dms_public_stop.index("status=stop_dms_locked();")
+dms_capture = dms_public_stop.index("status_errno=errno>0?errno:EIO;", dms_stop_call)
+dms_unlock = dms_public_stop.index("file_unlock(storage_lock);", dms_capture)
+dms_restore = dms_public_stop.index("rc_service_lifecycle_restore_errno(status_errno);", dms_unlock)
+assert dms_stop_call < dms_capture < dms_unlock < dms_restore < dms_public_stop.index("returnstatus;", dms_restore)
+
 samba_start = "".join(body("samba_ensure_daemon(const char *daemon,").split())
 for diagnostic in (
     "%sprocessstateUNKNOWN;refusingstart/reload(errno=%d)",

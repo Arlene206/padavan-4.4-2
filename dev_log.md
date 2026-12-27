@@ -1,3 +1,11 @@
+## 2026-12-27 — Preserve MiniDLNA stop errno across storage lock
+
+- Caller-backed review found `stop_dms_locked()` already returns its inventory/kill failure in `errno`, but public `stop_dms()` returned directly after `file_unlock()`. The lock release (and the earlier lock-acquisition diagnostic) could clobber the authoritative stop cause before rc's caller observed it.
+- Updated the wrapper to normalize/capture lock and stop errno before diagnostics/unlock, then restore it after the storage lock is released. Stop status and single-inventory semantics are unchanged.
+- Added GNU89 coverage for the shared lifecycle errno restore helper and a source-contract check for lock-failure log/restore and stop-capture/unlock/restore order. Exact-SHA Storage daemon stop errno Actions must pass this wrapper slice.
+
+---
+
 ## 2026-12-27 — Align miniupnpd lock checker with normalized errno helper
 
 - Exact-SHA Process lifecycle regression #52130580603 on `92dea87adc20eb14c1744ab108025a38cfbcf5cf` passed its compile/test stages and failed the integration checker at the miniupnpd lifecycle lock contract.

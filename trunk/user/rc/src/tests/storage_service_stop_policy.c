@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "storage_service_stop_policy.h"
+#include "service_start_status.h"
 
 static int
 check_case(const char *name, int command_status, int daemon_running, int expected)
@@ -58,9 +59,25 @@ check_merged_status(const char *name, int current_status, int next_status, int e
 	return 0;
 }
 
+static int
+check_lifecycle_errno_restore(void)
+{
+	errno = EBADF;
+	rc_service_lifecycle_restore_errno(ENOENT);
+	if (errno != ENOENT)
+		return 1;
+
+	errno = EBADF;
+	rc_service_lifecycle_restore_errno(0);
+	return errno != EIO;
+}
+
 int
 main(void)
 {
+	if (check_lifecycle_errno_restore())
+		return 1;
+
 	if (storage_service_failed_start_may_leave_daemon(0) ||
 	    !storage_service_failed_start_may_leave_daemon(1) ||
 	    !storage_service_failed_start_may_leave_daemon(-1) ||

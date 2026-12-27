@@ -4742,17 +4742,24 @@ stop_dms_locked(void)
 int
 stop_dms(void)
 {
-	int storage_lock, status;
+	int storage_lock, status, status_errno = 0;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("MiniDLNA", "cannot acquire storage operation lock; refusing standalone stop");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
 	/* The locked helper owns final inventory; do not re-probe after unlock. */
 	status = stop_dms_locked();
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
 	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
 	return status;
 }
 
