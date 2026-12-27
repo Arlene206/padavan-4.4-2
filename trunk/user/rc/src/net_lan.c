@@ -2746,9 +2746,30 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 			}
 			logmessage(LOGNAME,
 				   "refusing LAN teardown because AP DHCP/monitor preflight was incomplete (status=%d)",
-				   status);
+			   status);
 			errno = status_errno;
 			return status;
+		}
+
+		/*
+		 * AP manual mode installs a default route through lan_gateway.
+		 * Remove the last active gateway before a restart can add a new one.
+		 * DHCP deconfig may already have removed it, so ESRCH is harmless.
+		 */
+		if (is_valid_ipv4(ap_gateway)) {
+			errno = 0;
+			route_status = route_status_idempotent_delete(
+				route_del(IFNAME_BR, 0, "0.0.0.0", ap_gateway, "0.0.0.0"));
+			if (route_status != 0) {
+				route_errno = lan_restart_stop_errno(route_status, errno);
+				logmessage(LOGNAME,
+					   "AP default gateway route cleanup failed (status=%d); restoring LAN",
+					   route_status);
+				errno = route_errno;
+				status = lan_ap_teardown_abort_restore(
+					route_status, "gateway route cleanup");
+				return status;
+			}
 		}
 	} else {
 		/*

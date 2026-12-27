@@ -975,8 +975,13 @@ jobs:
           assert primary_return > resume_log
           assert "Internet monitor resume failed after aborted AP DHCP stop" in stop_lan_body
           assert "int status = ap_dhcp_stop_status;" in stop_lan_body
-          assert "int monitor_resume_status;" in stop_lan_body
-          assert "int pause_status = notify_pause_detect_internet();" in stop_lan_body
+          assert "int monitor_resume_status, monitor_resume_errno;" in stop_lan_body
+          assert "int pause_status, pause_errno;" in stop_lan_body
+          assert "if (is_valid_ipv4(ap_gateway))" in stop_lan_body
+          ap_gateway_cleanup = stop_lan_body.index("route_status = route_status_idempotent_delete(")
+          ap_gateway_restore = stop_lan_body.index("lan_ap_teardown_abort_restore(\n\t\t\t\t\troute_status, \"gateway route cleanup\")")
+          assert ap_gateway_cleanup < ap_gateway_restore
+          assert "route_errno = lan_restart_stop_errno(route_status, errno);" in stop_lan_body
           ap_rollback = body(net_lan, "lan_ap_teardown_abort_restore(")
           assert "restore_status = start_lan(1, 1);" in ap_rollback
           assert "notify_run_detect_internet(2)" in ap_rollback

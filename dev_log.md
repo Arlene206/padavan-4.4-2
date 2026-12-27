@@ -1,3 +1,12 @@
+## 2026-12-27 — Restore AP gateway route cleanup and preserve rollback errno
+
+- Exact-SHA Actions on `1e37bea64f29b8e1b4db86a342d35caf08cbece7` exposed a real regression from the AP errno patch: the AP manual-mode default-gateway deletion block had been dropped while restructuring the preflight/rollback branch. The LAN DHCP deconfig checker failed because the legacy `is_valid_ipv4(ap_gateway)` cleanup path was no longer present; WAN route source-contract also still expected the old local declarations.
+- Restored the AP gateway route cleanup after the DHCP/detector stop gates and before LAN teardown. Route deletion failure now captures errno before logging, restores it for `lan_ap_teardown_abort_restore()`, and preserves it through rollback.
+- Updated WAN route source-contract assertions for the new monitor/pause errno locals and added checks binding AP gateway delete → errno capture → diagnostic → errno restore → AP rollback.
+- The LAN GNU89 Werror ASan/UBSan policy test passed on `1e37bea`, while WAN DHCP callback failed at the missing AP gateway cleanup source assertion. Exact-SHA LAN DHCP, WAN route and LAN bridge workflows must be rerun on this repair commit.
+
+---
+
 ## 2026-12-27 — Normalize legacy daemon diagnostics in storage errno checker
 
 - Exact-main Storage daemon stop errno run #52129989315 on `074aac1c0407caa92ed2f0603d7c595d93bcd68e`: storage C policy executable PASS; checker passed FTP/Samba blocks and later failed while locating legacy DMS/Firefly/Transmission/Aria stop diagnostics.
