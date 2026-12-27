@@ -1,3 +1,11 @@
+## 2026-12-27 — Fix compacted RStats signal assertion in process integration checker
+
+- Exact-head Process inventory/lifecycle run #52113311726 on `72e413af717c4086ac11160d799f4c39b756133c` passed all process scanner, PID identity, service lifecycle, wireless, bridge, notification, and detached-exec regressions. Its final integration checker failed because it searched the raw `services.c` source for a single-line `process_pidfile_signal(...)` call, while the production call is intentionally formatted across multiple lines.
+- The checker already validates the compacted notifier ordering and now also validates the RStats signal call against that same whitespace-normalized function body. This is a checker-only correction; production source is unchanged.
+- Parent SHA: `72e413af717c4086ac11160d799f4c39b756133c`. Exact-head Actions after correction: pending.
+
+---
+
 ## 2026-12-27 — Update process lifecycle checker for the RStats notifier move
 
 - Investigated Process inventory/lifecycle run #52112303788 on `5bf4bf5535eda1555ad748f870413bdcb4b3b99c`. All preceding process inventory, detached startup, shared-library, LAN/bridge, wireless and service policy regressions passed; the final integration checker failed at line 1414 because it still expected the time-change SIGHUP call inside `rstats.c`.

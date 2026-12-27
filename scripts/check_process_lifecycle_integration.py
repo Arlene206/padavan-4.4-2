@@ -1445,7 +1445,7 @@ for notification_test in (
     "test_rstats_time_notification_preserves_pidfile_signal_errors",
 ):
     assert notification_test in rstats_notification_test
-assert "process_pidfile_signal(RSTATS_PID_FILE, \"rstats\", SIGHUP)" in rstats_services_source
+assert 'process_pidfile_signal(RSTATS_PID_FILE,"rstats",SIGHUP)' in compact_rstats_time_notifier
 assert "kill_pidfile_s(RSTATS_PID_FILE" not in rstats_services_source
 assert 'process_pidfile_signal(RSTATS_PID_FILE, "rstats", sig)' in httpd_source
 assert "kill_pidfile_s(RSTATS_PID_FILE" not in httpd_source
