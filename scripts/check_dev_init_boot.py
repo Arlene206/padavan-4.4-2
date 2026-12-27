@@ -956,6 +956,37 @@ assert (
     "rc_first_service_start_status(boot_services_status,led_notify_status)"
     not in router_compact
 )
+assert (
+    "intcrond_status,crond_errno,crond_error;" in router_compact
+)
+assert (
+    "errno=0;crond_status=restart_crond();crond_errno=errno;"
+    in router_compact
+)
+crond_dispatch = router_compact.index("crond_status=restart_crond();")
+crond_capture = router_compact.index("crond_errno=errno;", crond_dispatch)
+crond_normalize = router_compact.index(
+    "crond_error=rc_service_start_failure_errno(crond_status,crond_errno);",
+    crond_capture,
+)
+crond_log = router_compact.index(
+    '"crond restart after initial crontab update failed (status=%d, errno=%d)"',
+    crond_normalize,
+)
+crond_merge = router_compact.index(
+    "rc_service_start_status_with_errno("
+    "boot_services_status,crond_status,crond_errno)",
+    crond_log,
+)
+assert (
+    crond_dispatch < crond_capture < crond_normalize < crond_log < crond_merge
+), "initial crond restart must preserve errno across diagnostics and boot aggregation"
+assert (
+    "rc_first_service_start_status(boot_services_status,crond_status)"
+    not in router_compact
+)
+assert "test_pid1_crond_restart_errno_reaches_boot_status" in service_start_status_test
+
 wins_boot_block = router.split(
     "#if defined (APP_SMBD) || defined (APP_NMBD)", 1
 )[1].split("#endif", 1)[0]

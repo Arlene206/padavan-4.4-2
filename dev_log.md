@@ -1,3 +1,13 @@
+## 2026-12-27 — Preserve crond restart errno in initial PID1 crontab activation
+
+- Callee contract confirmed: `restart_crond()` can return `-1` with errno when lifecycle-lock acquisition fails or a fail-closed daemon-stop/start postcondition is not verified. Its `crond_lifecycle_lock_finish()` captures/restores the saved errno across lock release and diagnostics. Positive status-style configuration/timezone failures are also returned unchanged.
+- The initial-crontab boot branch previously passed only `crond_status` to `rc_first_service_start_status()`, discarding the precise errno for negative failures. The caller now clears errno, invokes restart, captures errno immediately, normalizes diagnostics with `rc_service_start_failure_errno()`, and merges via `rc_service_start_status_with_errno()`.
+- Added `test_pid1_crond_restart_errno_reaches_boot_status()` to the existing host status regression and added a source-order/ABI check in `scripts/check_dev_init_boot.py`. The checker already participates in the XY-C1 firmware gate; `rc.c` changes trigger a full target build.
+- Parent `3b79d6ceaa9ce555f4ba97348af63c9fbb13eb54` Actions at last checkpoint: XY-C1 #52160141004 IN_PROGRESS, Process inventory #52160140674 QUEUED, Process lifecycle #52160140984 IN_PROGRESS, PID1 mdev #52160140967 QUEUED, AI docs #52160141188 QUEUED, detect_link signal lifecycle #52160140784 QUEUED; PID1 notification queue #52160140653 IN_PROGRESS.
+- No local compiler/test or physical hardware L4 result is claimed. The new commit must pass same-SHA mdev, Process, documentation and full MIPS/TRX/upload checks before verification claims.
+
+---
+
 ## 2026-12-27 — Preserve detect_link LED signal errno in PID1 boot result
 
 - Caller trace: `notify_leds_detect_link()` returns `process_pidfile_signal(DL_PID_FILE, "detect_link", SIGHUP)` directly. The shared PID-file signal API returns `0` or `-1` with errno. `init_router()` previously passed that `-1` into `rc_first_service_start_status()`, losing the concrete signal/PID-file failure and allowing subsequent diagnostics to clobber errno.

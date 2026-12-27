@@ -983,6 +983,32 @@ test_crond_positive_restart_error_reaches_boot_and_notification_status(void)
 }
 
 static void
+test_pid1_crond_restart_errno_reaches_boot_status(void)
+{
+	int boot_status = 0;
+	int crond_status, crond_errno, crond_error;
+
+	/* restart_crond() can fail with -1 and a precise lifecycle errno. */
+	errno = 0;
+	crond_status = -1;
+	errno = EBUSY;
+	crond_errno = errno;
+	crond_error = rc_service_start_failure_errno(crond_status, crond_errno);
+	assert(crond_error == EBUSY);
+
+	/* PID1 diagnostics must not overwrite the failure captured at the call site. */
+	errno = EBADF;
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, crond_status, crond_errno);
+	assert(boot_status == EBUSY);
+
+	/* Positive errno-style restart statuses continue to retain their own value. */
+	boot_status = rc_service_start_status_with_errno(0, EIO, EACCES);
+	assert(boot_status == EIO);
+	assert(rc_service_start_status_with_errno(ENETDOWN, -1, EACCES) == ENETDOWN);
+}
+
+static void
 test_initial_led_refresh_notification_failure_is_reported_while_startup_continues(void)
 {
 	int boot_status = 0;
@@ -1043,6 +1069,7 @@ main(void)
 	test_lan_restart_rollback_only_restarts_confirmed_stops();
 	test_ap_lan_teardown_rollback_requires_confirmed_dhcp_stop();
 	test_crond_positive_restart_error_reaches_boot_and_notification_status();
+	test_pid1_crond_restart_errno_reaches_boot_status();
 	test_initial_led_refresh_notification_failure_is_reported_while_startup_continues();
 	assert(rc_first_service_start_status(0, 0) == 0);
 	assert(rc_first_service_start_status(0, -1) == -1);

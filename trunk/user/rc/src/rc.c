@@ -4731,7 +4731,7 @@ init_router(void)
 		int crontab_status = init_crontab();
 
 		if (rc_crontab_update_requires_persistence(crontab_status)) {
-			int crond_status;
+			int crond_status, crond_errno, crond_error;
 
 			storage_save_status = write_storage_to_mtd();
 			if (storage_save_status != 0) {
@@ -4741,14 +4741,18 @@ init_router(void)
 					   storage_save_status);
 			}
 			/* Activate the in-memory crontab even if flash persistence failed. */
+			errno = 0;
 			crond_status = restart_crond();
+			crond_errno = errno;
 			if (crond_status != 0) {
-				boot_services_status = rc_first_service_start_status(
-					boot_services_status, crond_status);
+				crond_error = rc_service_start_failure_errno(
+					crond_status, crond_errno);
 				logmessage(LOGNAME,
-					   "crond restart after initial crontab update failed (status=%d)",
-					   crond_status);
+					   "crond restart after initial crontab update failed (status=%d, errno=%d)",
+					   crond_status, crond_error);
 			}
+			boot_services_status = rc_service_start_status_with_errno(
+				boot_services_status, crond_status, crond_errno);
 		} else if (crontab_status != 0) {
 			boot_services_status = rc_first_service_start_status(
 				boot_services_status, crontab_status);
