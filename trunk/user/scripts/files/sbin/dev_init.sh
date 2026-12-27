@@ -274,8 +274,11 @@ required_dir 700 /tmp/rc_action_incomplete || exit 1
 required_mount -t tmpfs tmpfs /var   -o size=$size_var || exit 1
 required_dir 777 /var/run || exit 1
 # file_lock() stores privileged storage-operation locks under /var/lock.
+# Reserve the global storage lock before mdev can start an unprivileged worker;
+# otherwise a pre-created /var/lock/storage.lock would permanently block hotplug.
 # Sticky ownership prevents unrelated users from unlinking a held lock inode.
 required_dir 1777 /var/lock || exit 1
+required_lock_file /var/lock/storage.lock || exit 1
 # Reserve a root-owned private namespace for the IAPP lifecycle transaction lock.
 required_dir 700 /var/lock/ralinkiappd || exit 1
 

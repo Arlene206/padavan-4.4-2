@@ -10,6 +10,21 @@ policy=$(sed -n '/^required_mount()/,/^}/p; /^required_dir()/,/^}/p; /^required_
 }
 eval "$policy"
 
+# The exact global lock used by file_lock("storage") must be root-created
+# before mdev can launch hotplug workers in the sticky /var/lock directory.
+dev_init_source="$repo_root/trunk/user/scripts/files/sbin/dev_init.sh"
+storage_dir_line=$(grep -nF 'required_dir 1777 /var/lock || exit 1' "$dev_init_source" | cut -d: -f1)
+storage_lock_line=$(grep -nF 'required_lock_file /var/lock/storage.lock || exit 1' "$dev_init_source" | cut -d: -f1)
+mdev_scan_line=$(grep -nF 'mdev -s || exit 1' "$dev_init_source" | cut -d: -f1)
+[ "$storage_dir_line" -lt "$storage_lock_line" ] || {
+	echo "storage lock must be provisioned after /var/lock exists" >&2
+	exit 48
+}
+[ "$storage_lock_line" -lt "$mdev_scan_line" ] || {
+	echo "storage lock must be provisioned before the first mdev scan" >&2
+	exit 49
+}
+
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' 0 HUP INT TERM
 
@@ -123,6 +138,15 @@ required_dir 700 /var/lock/ralinkiappd
 [ "$mkdir_calls" -eq 6 ] && [ "$chmod_calls" -eq 4 ] || exit 45
 [ "$mkdir_last_args" = "-p /var/lock/ralinkiappd" ] || exit 46
 [ "$chmod_last_args" = "700 /var/lock/ralinkiappd" ] || exit 47
+
+# Mirror the boot-created /var/lock/storage.lock using the same helper.
+required_lock_file "$tmpdir/storage.lock"
+[ -f "$tmpdir/storage.lock" ] && [ ! -L "$tmpdir/storage.lock" ] || exit 50
+[ "$(stat -c %a "$tmpdir/storage.lock")" = 600 ] || exit 51
+if required_lock_file "$tmpdir/storage.lock"; then
+	echo "storage operation lock was unexpectedly reused" >&2
+	exit 52
+fi
 
 # Lock creation is exclusive, private and umask-preserving. Existing files
 # and symlinks are rejected rather than truncated or followed.
