@@ -697,7 +697,6 @@ pidfile_identity_fake_dir_open(void *opaque, const char *path)
 }
 
 static int
-static int
 pidfile_identity_fake_dir_read(void *opaque, void *directory,
 			       char *name, size_t capacity)
 {
@@ -792,7 +791,6 @@ pidfile_identity_fake_dir_close(void *opaque, void *directory)
 }
 
 static int
-static int
 pidfile_identity_fake_read_file(void *opaque, const char *path,
 				char *buffer, size_t capacity, size_t *length)
 {
@@ -886,7 +884,6 @@ pidfile_identity_fake_process_init(
 	process->cmdline_length = (size_t)length + 1;
 }
 
-static void
 static void
 pidfile_identity_fake_init(struct pidfile_identity_fake_context *context,
 			   pid_t pid, const char *process_name,
