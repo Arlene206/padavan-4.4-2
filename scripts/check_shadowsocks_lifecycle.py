@@ -198,7 +198,9 @@ require('if ss_flush_data=$(iptables-save -t "$1"); then :; else' in flush_iptab
         'for chain in $(echo "$DAT" | awk' not in flush_iptables and
         'MOCK_FLUSH_GREP_FAIL_STATUS=67' in start_status_test and
         'MOCK_FLUSH_AWK_FAIL_STATUS=68' in start_status_test and
-        'flush_iptables nat || return $?' in flush_rules and        'flush_iptables mangle || return $?' in flush_rules and
+        flush_iptables.index("if ss_flush_chains=$(printf") < flush_iptables.index('if [ -n "$ss_flush_commands" ]') and
+        'flush_iptables nat || return $?' in flush_rules and
+        'flush_iptables mangle || return $?' in flush_rules and
         'ss_publish_empty_firewall_include || return $?' in flush_rules and
         "Shadowsocks firewall cleanup backend error propagation and atomic include regression: PASS" in start_status_test,
         "firewall cleanup must preserve save, rule-delete, chain-flush/delete and include-write errors")

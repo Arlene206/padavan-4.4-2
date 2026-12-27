@@ -1602,7 +1602,7 @@ lua() {
 	fi
 	lua_output_dir=${MOCK_GFW_OUTPUT%/*}
 	mkdir -p "$lua_output_dir" || return $?
-	lua_stage_pid=$
+	lua_stage_pid=$$
 	lua_stage_dir="$lua_output_dir/.gfwlist-stage.$lua_stage_pid.0"
 	mkdir "$lua_stage_dir" || return $?
 	if printf 'generated-gfw-list\n' > "$lua_stage_dir/gfwlist_list.conf"; then :; else
@@ -2124,7 +2124,8 @@ else
 	fail "flush_r fixture failed during injected awk error"
 fi
 [ "$flush_status" -eq 68 ] || fail "flush_r masked chain enumeration failure (got $flush_status)"
-[ "$(wc -l < "$IPTABLES_LOG" | tr -d ' ')" -eq 1 ] ||
+[ ! -s "$IPTABLES_LOG" ] ||
+	fail "flush_r deleted rules before completing chain enumeration" ||
 	fail "flush_r continued to chain deletion after awk failed"
 [ "$(cat "$FLUSH_AWK_SENTINEL")" = 'keep-last-good-awk' ] ||
 	fail "flush_r replaced the include after chain enumeration failed"

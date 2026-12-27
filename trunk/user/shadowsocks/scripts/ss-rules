@@ -138,18 +138,19 @@ flush_r() {
 				return "$ss_flush_status"
 			fi
 		fi
-		if ss_flush_commands=$(printf '%s\n' "$ss_flush_rules" | sed -e "s/^-A/iptables -t $1 -D/" -e 's/$$/ || return $?;/'); then
+		if ss_flush_commands=$(printf '%s\n' "$ss_flush_rules" | sed -e "s/^-A/iptables -t $1 -D/" -e 's/$/ || return $?;/'); then
 			:
 		else
 			return $?
-		fi
-		if [ -n "$ss_flush_commands" ]; then
-			eval "$ss_flush_commands" || return $?
 		fi
 		if ss_flush_chains=$(printf '%s\n' "$ss_flush_data" | awk '/^:SS_SPEC/{print $1}'); then
 			:
 		else
 			return $?
+		fi
+		# Finish all parsing before mutating live firewall state.
+		if [ -n "$ss_flush_commands" ]; then
+			eval "$ss_flush_commands" || return $?
 		fi
 		while IFS= read -r ss_flush_chain; do
 			[ -n "$ss_flush_chain" ] || continue
