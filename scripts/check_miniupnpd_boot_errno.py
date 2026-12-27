@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard PID 1's errno-preserving MiniUPnP boot start/containment calls."""
+"""Guard PID 1's errno-preserving MiniUPnP boot start and pre-service stop."""
 
 from pathlib import Path
 
@@ -34,53 +34,75 @@ def main() -> None:
         "if (upnp_boot_start_allowed) {",
         "\n\t\tlan_stp_read_status =",
     )
-    compact = "".join(upnp.split())
-
+    start_compact = "".join(upnp.split())
     start_capture = (
         "errno=0;upnp_start_status=start_upnp();upnp_start_errno=errno;"
-    )
-    stop_capture = (
-        "errno=0;upnp_stop_status=stop_upnp();upnp_stop_errno=errno;"
     )
     start_aggregate = (
         "start_status=rc_service_start_status_with_errno("
         "start_status,upnp_start_status,upnp_start_errno);"
     )
-    stop_aggregate = (
-        "start_status=rc_service_start_status_with_errno("
-        "start_status,upnp_stop_status,upnp_stop_errno);"
-    )
     require(
-        "intupnp_start_status,upnp_start_errno;" in compact
-        and "intupnp_stop_status,upnp_stop_errno;" in compact
-        and start_capture in compact
-        and stop_capture in compact
-        and start_aggregate in compact
-        and stop_aggregate in compact
-        and "rc_first_service_start_status(start_status,start_upnp())" not in compact
-        and "rc_first_service_start_status(start_status,upnp_stop_status)" not in compact,
-        "MiniUPnP boot start and firewall containment must use errno-aware first-error aggregation",
+        "intupnp_start_status,upnp_start_errno;" in start_compact
+        and start_capture in start_compact
+        and start_aggregate in start_compact
+        and "stop_upnp()" not in start_compact
+        and "upnp_stop_status" not in start_compact
+        and "rc_first_service_start_status(start_status,start_upnp())" not in start_compact,
+        "MiniUPnP boot launch must capture errno and preserve first-error status",
+    )
+    start_call = start_compact.index("upnp_start_status=start_upnp();")
+    start_errno = start_compact.index("upnp_start_errno=errno;", start_call)
+    start_merge = start_compact.index(start_aggregate, start_errno)
+    require(
+        start_call < start_errno < start_merge,
+        "MiniUPnP launch errno must be captured before aggregation",
     )
 
-    start_call = compact.index("upnp_start_status=start_upnp();")
-    start_errno = compact.index("upnp_start_errno=errno;", start_call)
-    start_merge = compact.index(start_aggregate, start_errno)
-    stop_call = compact.index("upnp_stop_status=stop_upnp();")
-    stop_errno = compact.index("upnp_stop_errno=errno;", stop_call)
-    stop_log = compact.index(
-        '"UPnPwasstoppedbecausebootfirewall/WANprerequisiteswerenotverified(status=%d,errno=%d)"',
-        stop_errno,
+    stop_registry = region(
+        source,
+        "services_upnp_boot_stop_functions[] = {",
+        "\n};",
     )
-    stop_merge = compact.index(stop_aggregate, stop_log)
-    stop_log_end = compact.index(");", stop_log)
     require(
-        "upnp_stop_status,upnp_stop_errno);" in compact[stop_log:stop_log_end + 2]
-        and start_call < start_errno < start_merge
-        and stop_call < stop_errno < stop_log < stop_merge,
-        "MiniUPnP operation errno must be captured before diagnostics and aggregation",
+        "stop_upnp" in stop_registry,
+        "denied UPnP must be stopped through its lifecycle-lock-owned callback",
     )
 
-    print("MiniUPnP PID 1 boot errno propagation contract: PASS")
+    preflight = region(
+        source,
+        "services_prepare_boot_listener_policy(int allow_protected_listeners,",
+        "\n}",
+    )
+    preflight_compact = "".join(preflight.split())
+    required = (
+        "firewall_startup_policy_stop_boot_listener_groups_if_denied(",
+        "allow_upnp",
+        "services_upnp_boot_stop_functions",
+        "&upnp_result",
+        "upnp_result.status",
+        "upnp_result.saved_errno",
+        "first_errno=upnp_result.saved_errno",
+        "if(status!=0)errno=first_errno;",
+        "returnstatus;",
+    )
+    for token in required:
+        require(token in preflight_compact, "UPnP pre-service stop contract missing: " + token)
+    require(
+        preflight.index("firewall_startup_policy_stop_boot_listener_groups_if_denied(")
+        < preflight.index("upnp_result.status")
+        < preflight.index("first_errno = upnp_result.saved_errno")
+        < preflight.index("if (status != 0)")
+        < preflight.index("return status;"),
+        "UPnP stop result must be captured and propagated before service startup",
+    )
+    require(
+        '"UPnP pre-service containment failed (status=%d errno=%d)"' in preflight
+        and "upnp_result.status, upnp_result.saved_errno" in preflight,
+        "UPnP pre-service stop failure must be logged with its saved errno",
+    )
+
+    print("MiniUPnP PID 1 boot errno and pre-service containment contract: PASS")
 
 
 if __name__ == "__main__":

@@ -1622,9 +1622,10 @@ assert "firewall_status = restart_firewall_rules(&router_mode);" in guarded_fire
 assert "update_upnp_locked(1)" in guarded_firewall_restart
 assert "update_upnp_locked(0)" in guarded_firewall_restart
 assert "miniupnpd_lifecycle_lock_finish(" in guarded_firewall_restart
-assert "mode_status = get_ap_mode_status(&is_ap_mode);" in guarded_firewall_restart
-assert "if (is_ap_mode) {" in guarded_firewall_restart
-assert "*firewall_rules_status_out = 0;" in guarded_firewall_restart
+assert "rc_upnp_firewall_restart_stop_if_not_router_mode( router_mode, stop_upnp_locked)" in guarded_firewall_restart
+assert "if (!router_mode)" in guarded_firewall_restart
+assert "int mode_status" not in guarded_firewall_restart
+assert "get_ap_mode_status(&is_ap_mode)" not in guarded_firewall_restart
 assert (
     guarded_firewall_restart.index("miniupnpd_lifecycle_lock_acquire()")
     < guarded_firewall_restart.index("miniupnpd_process_presence(&scan_error)")
@@ -1632,6 +1633,7 @@ assert (
         "preflight_status = miniupnpd_firewall_restart_preflight_status("
     )
     < guarded_firewall_restart.index("firewall_status = restart_firewall_rules(&router_mode);")
+    < guarded_firewall_restart.index("rc_upnp_firewall_restart_stop_if_not_router_mode(")
     < guarded_firewall_restart.index("update_upnp_locked(")
     < guarded_firewall_restart.rindex("miniupnpd_lifecycle_lock_finish(")
 )
