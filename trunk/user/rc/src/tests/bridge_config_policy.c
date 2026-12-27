@@ -111,7 +111,7 @@ static void test_callback_status_normalization(void)
 {
     assert(rc_bridge_config_operation_status(0, EIO) == 0);
     assert(rc_bridge_config_operation_status(EACCES, EBUSY) == EACCES);
-    assert(rc_bridge_config_operation_status(-EPERM, EACCES) == EPERM);
+    assert(rc_bridge_config_operation_status(-EINVAL, EACCES) == EINVAL);
     assert(rc_bridge_config_operation_status(-1, EACCES) == EACCES);
     assert(rc_bridge_config_operation_status(-1, 0) == EIO);
 }

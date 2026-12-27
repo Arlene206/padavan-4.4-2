@@ -9,7 +9,11 @@ typedef struct {
     int (*set_phy_igmp_snooping)(unsigned int);
 } rc_bridge_config_ops_t;
 
-/* Normalize mixed callback ABIs before recording or returning an error. */
+/*
+ * Normalize mixed callback ABIs before recording or returning an error.
+ * -1 is reserved for errno-style APIs; negative errno values are unambiguous
+ * only below -1 because EPERM is 1 on Linux.
+ */
 static inline int
 rc_bridge_config_operation_status(int operation_status, int operation_errno)
 {
