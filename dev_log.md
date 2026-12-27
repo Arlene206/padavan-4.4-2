@@ -1,3 +1,10 @@
+## 2026-12-27 — Align ttyd protected-boot diagnostic contract
+
+- Exact Process run `52034711451` on `dbc7bdb` passed the function-definition and compact SkipDBv2 corrections, then failed the protected optional-listener source assertion at line 4026. The APP_TTYD production branch logs both `status=%d` and `errno=%d` with `ttyd_start_status, ttyd_start_errno`; the checker still expected a status-only diagnostic.
+- Updated the expected diagnostic and added an explicit assertion that both values are passed. Production code unchanged. A source simulation against the live `start_services_once()` definition confirms exact message and arguments; exact-head Process rerun required. Full local Python checker execution NOT RUN.
+
+---
+
 ## 2026-12-26 — Update USB per-daemon errno isolation handoff
 
 - Current source/checkout main at checkpoint: `dbc7bdb215facc46ac51e81c33f96c37bdfacb28`.

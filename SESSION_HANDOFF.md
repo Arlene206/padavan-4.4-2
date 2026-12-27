@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `dbc7bdb215facc46ac51e81c33f96c37bdfacb28`; USB printer first-error capture is isolated per independent u2ec/lpd/p910nd stop; exact validation state: Current source SHA `dbc7bdb215facc46ac51e81c33f96c37bdfacb28`; Process no matching exact-head run; Storage checker parent #52034017273 completed/success; XY-C1 prior `#52033300845` completed/success; DBDC prior `#52033300944` in_progress/null.
+- Active source/test baseline before this checker correction: main parent SHA `ba5a3bc78aafcf560310736282ad783dcd6a3146` (documentation-only descendant of `dbc7bdb`). USB printer first-error capture is isolated across independent u2ec/lpd/p910nd stops; exact Process run `52034711451` on `dbc7bdb` reached the protected-listener checker and failed only because its APP_TTYD matcher omitted the production log's errno field. This commit corrects that matcher and checks both diagnostic arguments; exact-head rerun pending. Storage `52034017273` PASS; XY-C1 `52033300845` on USB production SHA `ff3e2ac` passed Build/TRX/artifact; DBDC `52033300944` attempt 2 was still in progress at last check.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,22 +51,23 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. USB printer stop errno fix: `ff3e2ac` captured first failing status/errno across diagnostic logs and group cleanup. Latest follow-up on this checkpoint clears errno before each independent daemon stop, avoiding leakage of the previously retained first errno into a later stop attempt. Process source checker asserts all three reset → stop → record sequences and final aggregate.
-2. Current exact-head Process run: no matching exact-head run. Inspect it before moving on; source changes in this slice are on `dbc7bdb215facc46ac51e81c33f96c37bdfacb28`.
-3. Storage checker fix: `93f9bdf` matches actual WAN reconnect errno ternary; parent Storage action #52034017273 completed/success. Confirm its exact-head result separately.
-4. XY-C1 prior run `#52033300845` completed/success; DBDC prior run `#52033300944` in_progress/null. DBDC JCG-836PRO previously hit external raw.githubusercontent.com HTTP503 fetching sys/queue.h; retry only the failed job after matrix completion.
-5. Process brace-aware start_services_once extraction fix: `d374870`; the earlier `ff3e2ac` Process run failed before that correction. Exact result is to be read from Actions.
-6. Local compiled tests NOT RUN; physical-router L4 NOT VERIFIED.
+1. USB printer first-errno production fix: `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`. It preserves the primary status+errno across each daemon stop, diagnostics, aggregate cleanup and transaction abort; the later per-daemon isolation follow-up clears errno before each independent u2ec/lpd/p910nd stop.
+2. Storage hotplug checker correction: `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4`; exact Storage run `52034017273` PASS.
+3. Process checker full-function extraction repair: `d374870e3eceb913f9049b4f111c7a66e582087a`; subsequent checker fixes in `dbc7bdb215facc46ac51e81c33f96c37bdfacb28` anchored to the actual `start_services_once(int is_ap_mode, int *fatal_rollback_status)` definition and compacted the SkipDBv2 diagnostic. Exact Process `52034711451` on `dbc7bdb` passed those assertions but failed later at line 4026 because APP_TTYD production logs `status=%d, errno=%d` while the checker expected status-only. This checker-only commit updates that diagnostic and asserts both log arguments; exact-head Process rerun required.
+4. Dev-log rotation commit `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete dated records to `docs/dev-log/2026/12/part-086.md`. Exact AI handoff runs `52034471279` on `c1e3b36`, `52034711388` on `dbc7bdb`, and `52034983296` on `ba5a3bc` PASS.
+5. XY-C1 production build run `52033300845` on USB printer source `ff3e2ac` passed Build XY-C1, TRX verification and artifact upload. L3 is verified for that exact production SHA; later commits in this checker/docs chain do not modify firmware product inputs.
+6. DBDC workflow `52033300944` first failed only JCG-836PRO because upstream raw.githubusercontent.com returned repeated HTTP 503 while downloading `sys/queue.h`; retry attempt 2 had JCG-836PRO job `160889543014` IN_PROGRESS and JCG-Q10Pro job `160889545650` PASS at the last poll. Check retry to final state.
+7. Physical-router L4 is NOT VERIFIED. Local compiled C/Python test execution NOT RUN; remote Actions are the available validation evidence.
 
 
 ## Verification boundary
 
-- Prior exact PASS: Firewall `52030565631` (`dd3f14a`); PID1 `52031319289` (`b71f056`); SSH `52031583511` (`607bc9c`); networkmap `52031695061` (`1cf014c`); detect_internet `52032122213` (`0c7e043`); LLTD `52032343756` and ESRCH `52032343784` (`82d4b09`); targeted MiniUPnP/HTTPD/802.1x family (`f2e9a97`).
-- Latest main SHA: `dbc7bdb215facc46ac51e81c33f96c37bdfacb28`; Process exact-head no matching exact-head run.
-- Storage checker parent `93f9bdf`: #52034017273 completed/success.
-- XY-C1 prior build `#52033300845`: completed/success. DBDC prior matrix `#52033300944`: in_progress/null.
-- USB per-daemon errno isolation is source-ordered and asserted by the Process checker; exact-head CI remains the validation gate.
-- Local C compile/tests NOT RUN; physical router L4 NOT VERIFIED.
+- Prior exact PASS: Firewall `52030565631` (`dd3f14a`); PID1 `52031319289` (`b71f056`); SSH `52031583511` (`607bc9c`); networkmap `52031695061` (`1cf014c`); detect_internet `52032122213` (`0c7e043`); LLTD `52032343756` and ESRCH `52032343784` (`82d4b09`).
+- Storage hotplug exact run `52034017273` on `93f9bdf` PASS.
+- USB printer production SHA `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`: exact XY-C1 `52033300845` passed Build XY-C1, TRX verification and artifact upload; L3 VERIFIED for this exact SHA only.
+- Process exact run `52034711451` on `dbc7bdb` FAILED at source-check step 129 / line 4026 on a stale APP_TTYD diagnostic matcher. Earlier IAPP function-selection and SkipDBv2 compact-token checks passed. This checker-only commit matches the actual status+errno diagnostic and validates both arguments; exact-head Process rerun pending.
+- AI handoff `52034471279` on `c1e3b36`, `52034711388` on `dbc7bdb`, and `52034983296` on `ba5a3bc` PASS. Related MiniUPnP/HTTPD/802.1x and ESRCH runs on those exact docs/checker descendants PASS.
+- DBDC matrix `52033300944` retry attempt 2: JCG-Q10Pro PASS; JCG-836PRO still IN_PROGRESS at last poll following an initial external HTTP 503. Physical router L4 NOT VERIFIED. Local C/Python full-suite NOT RUN.
 
 
 ## Mandatory handoff checkpoint
@@ -77,10 +78,10 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head Process Lifecycle Regression triggered by USB per-daemon errno isolation. Confirm it reaches and passes USB printer source-contract steps.
-2. Confirm Storage Hotplug for `93f9bdf` passes the real ternary errno check and downstream eject/removal assertions.
-3. Refresh XY-C1 and DBDC for the current source SHA. Retry only a failed DBDC matrix job after its parent finishes; distinguish upstream HTTP503 from code failure.
-4. Once these gates close, take the next caller-backed P1 item from `REFACTOR_ROADMAP.md`, add a focused regression and verify it. Physical-router L4 remains external.
+Fetch live `main` and inspect the exact-head Process Lifecycle Regression triggered by this APP_TTYD checker correction. Confirm the status+errno diagnostic assertion passes and the checker advances through all remaining source contracts.
+- Check DBDC workflow `52033300944` attempt 2; its only retried failure was the JCG-836PRO external `sys/queue.h` HTTP 503. Do not change source if the retry completes successfully.
+- Once these gates close, continue a distinct caller-backed P1 task from `REFACTOR_ROADMAP.md`; do not repeat already-PASS PID1/SSH/networkmap/detect-internet audits.
+- XY-C1 L3 is established only for USB production SHA `ff3e2ac`; physical-router L4 remains NOT VERIFIED.
 
 
 ## Standing rules

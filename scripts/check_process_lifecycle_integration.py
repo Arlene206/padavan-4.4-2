@@ -4011,7 +4011,7 @@ protected_optional_boot_calls = (
     ("APP_TTYD", "ttyd_start_status",
      "start_ttyd()", "stop_ttyd()",
      "ttyd startup skipped: router firewall startup was not verified",
-     "ttyd boot startup/containment failed (status=%d)"),
+     "ttyd boot startup/containment failed (status=%d, errno=%d)"),
 )
 protected_call_positions = []
 for feature, status_name, start_call, stop_call, skip_log, failure_log in protected_optional_boot_calls:
@@ -4024,6 +4024,9 @@ for feature, status_name, start_call, stop_call, skip_log, failure_log in protec
     check_at = feature_block.index("if (" + status_name + " != 0)")
     skip_at = feature_block.index(skip_log)
     failure_at = feature_block.index(failure_log)
+    if feature == "APP_TTYD":
+        failure_end = feature_block.index(");", failure_at)
+        assert "ttyd_start_status, ttyd_start_errno" in feature_block[failure_at:failure_end]
     errno_name = status_name.replace("_start_status", "_start_errno")
     feature_compact = "".join(feature_block.split())
     assert "int " + status_name + ", " + errno_name + ";" in feature_block
