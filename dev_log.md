@@ -1,3 +1,10 @@
+## 2026-12-28 09:05 UTC+8 — Rebase detect_link PID-file readiness fix onto current main
+
+- Parent main: 995cd354c1822c48a608f942d835c27dab99bdaa.
+- notify_reset_detect_link() retried PID-file ENOENT after readiness validation, but notify_leds_detect_link() returned one-shot SIGHUP failure. A live monitor whose validated PID file was not yet published could miss front-LED refresh.
+- Shared callback-based policy now retries only ENOENT after bounded process readiness, sends the same signal once, and preserves all other errors. SIGUSR1 reset and SIGHUP LED refresh both use the helper; GNU89/ASan tests and source contract cover both.
+- Exact detect-link-signal-stability Action pending on this commit. No local shell/C, target L3 or physical L4 validation claimed.
+---
 ## 2026-12-28 08:05 UTC+8 — Revert unconditional PID1 poll break that starved recovery-console lifecycle
 
 - Parent main: 3f9f3a5a70de48513f20948ace04948dc713ed31.

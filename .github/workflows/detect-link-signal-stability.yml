@@ -382,6 +382,9 @@ jobs:
           notify_policy = (rc / "detect_link_notification_policy.h").read_text()
           notify_test = (rc / "tests/detect_link_notification_policy.c").read_text()
           assert "detect_link_notification_status(" in notify_policy
+          assert "detect_link_signal_with_readiness_retry(" in notify_policy
+          assert "test_pidfile_signal_retries_only_enoent_after_readiness_wait" in notify_test
+          assert "test_pidfile_signal_retries_only_enoent_after_readiness_wait() == 0" in notify_test
           for marker in ("test_success_ignores_stale_errno",
                          "test_positive_launcher_status_is_preserved",
                          "test_signal_failure_preserves_errno",
@@ -392,12 +395,19 @@ jobs:
           led_notify = body(detect, "notify_leds_detect_link(void)")
           stop_notify = body(detect, "stop_detect_link(void)")
           show_leds = body(detect, "show_hide_front_leds(int is_show)")
-          assert 'process_pidfile_signal(DL_PID_FILE, "detect_link", SIGUSR1)' in reset_notify
+          signal_retry = body(detect, "dl_signal_with_readiness_retry(int signal_number)")
+          pidfile_signal = body(detect, "dl_pidfile_signal(void *context, int signal_number)")
+          pidfile_ready = body(detect, "dl_wait_for_pidfile_ready(void *context)")
+          assert "detect_link_signal_with_readiness_retry(" in signal_retry
+          assert 'process_pidfile_signal(DL_PID_FILE, "detect_link", signal_number)' in pidfile_signal
+          assert "detect_link_wait_for_ready()" in pidfile_ready
+          assert "dl_signal_with_readiness_retry(SIGUSR1)" in reset_notify
+          assert 'process_pidfile_signal(DL_PID_FILE, "detect_link", SIGUSR1)' not in reset_notify
           assert "int notify_reset_detect_link(void);" in header
           assert "detect_link_notification_status(status, saved_errno)" in reset_notify
           assert "return status;" in reset_notify
           assert "monitor reset start/notification failed" in reset_notify
-          assert 'return process_pidfile_signal(DL_PID_FILE, "detect_link", SIGHUP);' in led_notify
+          assert "return dl_signal_with_readiness_retry(SIGHUP);" in led_notify
           assert "void notify_leds_detect_link(void);" not in header
           assert "int notify_leds_detect_link(void);" in header
           assert "kill_pidfile_s(DL_PID_FILE" not in reset_notify + led_notify

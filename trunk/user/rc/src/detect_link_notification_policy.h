@@ -15,6 +15,45 @@ detect_link_notification_status(int operation_status, int saved_errno)
 }
 
 
+
+/*
+ * A live monitor can be visible in procfs before it publishes its validated
+ * PID file. Retry only ENOENT, and only after a bounded readiness wait.
+ */
+typedef int (*detect_link_pidfile_signal_fn)(void *context, int signal_number);
+typedef int (*detect_link_pidfile_ready_wait_fn)(void *context);
+
+static inline int
+detect_link_signal_with_readiness_retry(
+	int signal_number, detect_link_pidfile_signal_fn signal,
+	detect_link_pidfile_ready_wait_fn wait, void *context)
+{
+	int status, saved_errno;
+
+	if (!signal || !wait) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	errno = 0;
+	status = signal(context, signal_number);
+	saved_errno = errno;
+	if (status != 0 && saved_errno == ENOENT) {
+		errno = 0;
+		status = wait(context);
+		if (status == 0) {
+			errno = 0;
+			status = signal(context, signal_number);
+			saved_errno = errno;
+		} else {
+			saved_errno = errno > 0 ? errno :
+				(status > 0 ? status : EIO);
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
 /*
  * Run the monitor/hardware refresh only after successful NVRAM publication.
  * Preserve callback errors so RC commands do not report false success.

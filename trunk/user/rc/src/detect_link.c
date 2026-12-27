@@ -855,6 +855,28 @@ start_detect_link(void)
 	return 0;
 }
 
+
+static int
+dl_pidfile_signal(void *context, int signal_number)
+{
+	(void)context;
+	return process_pidfile_signal(DL_PID_FILE, "detect_link", signal_number);
+}
+
+static int
+dl_wait_for_pidfile_ready(void *context)
+{
+	(void)context;
+	return detect_link_wait_for_ready();
+}
+
+static int
+dl_signal_with_readiness_retry(int signal_number)
+{
+	return detect_link_signal_with_readiness_retry(
+		signal_number, dl_pidfile_signal, dl_wait_for_pidfile_ready, NULL);
+}
+
 int
 notify_reset_detect_link(void)
 {
@@ -880,18 +902,8 @@ notify_reset_detect_link(void)
         saved_errno = errno;
     } else if (action == PROCESS_PRESENCE_START_NOTIFY) {
         errno = 0;
-        status = process_pidfile_signal(DL_PID_FILE, "detect_link", SIGUSR1);
+        status = dl_signal_with_readiness_retry(SIGUSR1);
         saved_errno = errno;
-        if (status != 0 && saved_errno == ENOENT) {
-            status = detect_link_wait_for_ready();
-            if (status == 0) {
-                errno = 0;
-                status = process_pidfile_signal(DL_PID_FILE, "detect_link", SIGUSR1);
-                saved_errno = errno;
-            } else {
-                saved_errno = errno;
-            }
-        }
     } else {
         status = EIO;
         saved_errno = 0;
@@ -908,7 +920,7 @@ notify_reset_detect_link(void)
 int
 notify_leds_detect_link(void)
 {
-	return process_pidfile_signal(DL_PID_FILE, "detect_link", SIGHUP);
+	return dl_signal_with_readiness_retry(SIGHUP);
 }
 
 static int
