@@ -1021,3 +1021,88 @@ expect_cli_shutdown_status restart 62
 expect_cli_shutdown_status reserver 63
 
 echo "Shadowsocks CLI shutdown status regression: PASS"
+
+
+# Verify the real ss-rules cleanup entrypoint and startup pipeline preserve
+# their first failing operation status even when logging succeeds.
+RULES_SCRIPT="$HERE/../scripts/ss-rules"
+FLUSH_CASE_SCRIPT="$TMP_DIR/ss-rules-flush-case.sh"
+{
+	cat <<'EOF_FLUSH_HEADER'
+#!/bin/sh
+loger() { printf 'log:%s\n' "$*" >> "$CALL_LOG"; return 0; }
+flush_r() { return "${MOCK_FLUSH_STATUS:-0}"; }
+case "$1" in
+EOF_FLUSH_HEADER
+	sed -n '/^[[:space:]]*f)/,/^[[:space:]]*;;/p' "$RULES_SCRIPT"
+	cat <<'EOF_FLUSH_FOOTER'
+		*) exit 2 ;;
+esac
+EOF_FLUSH_FOOTER
+} > "$FLUSH_CASE_SCRIPT"
+
+if CALL_LOG="$CALL_LOG" MOCK_FLUSH_STATUS=0 sh "$FLUSH_CASE_SCRIPT" f; then
+	flush_actual=0
+else
+	flush_actual=$?
+fi
+[ "$flush_actual" -eq 0 ] || fail "ss-rules -f rejected successful cleanup"
+: > "$CALL_LOG"
+if CALL_LOG="$CALL_LOG" MOCK_FLUSH_STATUS=61 sh "$FLUSH_CASE_SCRIPT" f; then
+	flush_actual=0
+else
+	flush_actual=$?
+fi
+[ "$flush_actual" -eq 61 ] || fail "ss-rules -f masked cleanup failure (got $flush_actual)"
+grep -Fq 'Flush failed!' "$CALL_LOG" || fail "ss-rules -f did not log cleanup failure"
+
+PIPELINE_SCRIPT="$TMP_DIR/ss-rules-start-pipeline.sh"
+{
+	cat <<'EOF_PIPELINE_HEADER'
+#!/bin/sh
+loger() { printf 'log:%s\n' "$*" >> "$CALL_LOG"; return 0; }
+run_stage() {
+	printf '%s\n' "$1" >> "$CALL_LOG"
+	[ "$1" != "$MOCK_FAIL_STAGE" ] || return "$MOCK_FAIL_STATUS"
+	return 0
+}
+flush_r() { run_stage flush_r; }
+fw_rule() { run_stage fw_rule; }
+ipset_r() { run_stage ipset_r; }
+ac_rule() { run_stage ac_rule; }
+tp_rule() { run_stage tp_rule; }
+gen_include() { run_stage gen_include; }
+EOF_PIPELINE_HEADER
+	sed -n '/^if flush_r && fw_rule && ipset_r && ac_rule && tp_rule && gen_include; then$/,/^fi$/p' "$RULES_SCRIPT"
+} > "$PIPELINE_SCRIPT"
+
+: > "$CALL_LOG"
+if CALL_LOG="$CALL_LOG" MOCK_FAIL_STAGE=none MOCK_FAIL_STATUS=42 sh "$PIPELINE_SCRIPT"; then
+	pipeline_actual=0
+else
+	pipeline_actual=$?
+fi
+[ "$pipeline_actual" -eq 0 ] || fail "ss-rules accepted a healthy firewall pipeline as failure"
+for stage in flush_r fw_rule ipset_r ac_rule tp_rule gen_include; do
+	grep -Fqx "$stage" "$CALL_LOG" || fail "ss-rules skipped healthy stage $stage"
+done
+
+for failed_stage in flush_r fw_rule ipset_r ac_rule tp_rule gen_include; do
+	: > "$CALL_LOG"
+	if CALL_LOG="$CALL_LOG" MOCK_FAIL_STAGE="$failed_stage" MOCK_FAIL_STATUS=42 sh "$PIPELINE_SCRIPT"; then
+		pipeline_actual=0
+	else
+		pipeline_actual=$?
+	fi
+	[ "$pipeline_actual" -eq 42 ] ||
+		fail "ss-rules masked $failed_stage failure (got $pipeline_actual)"
+	grep -Fq 'Start failed!' "$CALL_LOG" ||
+		fail "ss-rules did not log $failed_stage failure"
+	awk -v failed="$failed_stage" '
+		$0 == failed { found=1; next }
+		found && ($0 == "fw_rule" || $0 == "ipset_r" || $0 == "ac_rule" ||
+		          $0 == "tp_rule" || $0 == "gen_include") { exit 1 }
+		END { if (!found) exit 2 }
+	' "$CALL_LOG" || fail "ss-rules continued after $failed_stage failed"
+done
+echo "Shadowsocks firewall and cleanup status propagation regression: PASS"

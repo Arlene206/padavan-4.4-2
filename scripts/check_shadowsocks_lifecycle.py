@@ -704,6 +704,30 @@ require(
     "rules() must preserve the original ss-rules exit status",
 )
 
+rules_script = read("trunk/user/shadowsocks/scripts/ss-rules")
+flush_case_start = rules_script.index("\n\t\tf)\n")
+flush_case_end = rules_script.index("\n\t\t\t;;", flush_case_start)
+flush_case = rules_script[flush_case_start:flush_case_end]
+require(
+    "if flush_r; then" in flush_case and 'status=$?' in flush_case
+    and 'exit "$status"' in flush_case,
+    "ss-rules -f must preserve the exact flush_r failure status",
+)
+firewall_pipeline = rules_script[rules_script.index(
+    "if flush_r && fw_rule && ipset_r && ac_rule && tp_rule && gen_include; then"
+):]
+require(
+    'status=$?' in firewall_pipeline and 'exit "$status"' in firewall_pipeline
+    and 'loger 3 "Start failed!"' in firewall_pipeline,
+    "ss-rules startup pipeline must preserve the original failed stage status",
+)
+require(
+    "Flush failed!" in startup_test and
+    "Shadowsocks firewall and cleanup status propagation regression: PASS" in startup_test and
+    "MOCK_FAIL_STAGE" in startup_test,
+    "host regression must cover exact -f and every firewall pipeline failure",
+)
+
 startup = script[script.index("ssp_record_start_failure() {"):script.index("ssp_close() {")]
 startup_test = read("trunk/user/shadowsocks/tests/start_status.sh")
 require("ss_dnsmasq_remove_exact_directive()" in startup_test and "FAIL_DNSMASQ_CLEANUP" in startup_test and

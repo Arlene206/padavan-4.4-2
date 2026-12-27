@@ -403,8 +403,13 @@ while getopts ":s:l:S:L:i:e:a:b:w:p:G:D:k:oOuUfgrczh" arg; do
 			LANCON=$OPTARG
 			;;
 		f)
-			flush_r
-			exit 0
+			if flush_r; then
+				exit 0
+			else
+				status=$?
+				loger 3 "Flush failed!"
+				exit "$status"
+			fi
 			;;
 		h)
 			usage 0
@@ -424,6 +429,10 @@ elif [ "$TPROXY" = 2 ]; then
 	: ${LOCAL_PORT:?"You must assign a port for the udp relay server."}
 fi
 
-flush_r && fw_rule && ipset_r && ac_rule && tp_rule && gen_include
-[ "$?" = 0 ] || loger 3 "Start failed!"
-exit $?
+if flush_r && fw_rule && ipset_r && ac_rule && tp_rule && gen_include; then
+	exit 0
+else
+	status=$?
+	loger 3 "Start failed!"
+	exit "$status"
+fi
