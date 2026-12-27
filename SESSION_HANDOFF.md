@@ -1,25 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`6d1f16b15ee31ac2591b03d58624b2a79edc5c73`；本次修复 procfs stat 长 comm 导致 inventory UNKNOWN/EPROTO，更新 parser、回归测试、SESSION_HANDOFF 与 dev log，完整 tree + 单一 commit + expected-SHA non-force 更新。
-- 备份 `backup/pre-plugin-overhaul-2026-11-14` 冻结只读；本对话启动恢复与 main/backup 核对已在起始完成一次。
-- 已知 exact-head 检查：`663f748...` WAN route PASS；`2923aa7...` AliDDNS PASS；`8f18222...` MTD PASS；`bfbd914...` Wireless radio-state PASS。
+- 当前 parent/main：`8d56cca8f8dc5c0434215c2277c09b1af8dad5b6`；本次修正 GPIO workflow 中对 `erase_storage()` 的 stale source assertion，单独 commit，完整 tree，expected-SHA non-force 更新。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复与 main/backup 核对本对话只做一次。
+- 产品提交 `8d56cca8f8dc5c0434215c2277c09b1af8dad5b6` 修复 procfs inventory 因长 `comm`（Actions PID 3 `pool_workqueue_release`）导致 EPROTO：保存 bounded prefix、标记截断，仍要求 argv evidence。
 
-## 本轮 Process inventory 根因与修复
-- `6d1f16b...` 的 process-lifecycle diagnostics 显示整个 procfs 扫描因 PID 3 `pool_workqueue_release` 的 `/proc/3/stat` 被 `proc_parse_stat()` 当作协议错误，导致 `test_process_pidfile_missing_file_requires_inventory()` 得到 UNKNOWN/EPROTO(71)，而测试预期 UNKNOWN/EAGAIN。
-- 根因：parser 把 `task->comm` 的长度硬性限制为 16 字节，并在任何进程 comm 超长时终止整个扫描。实际 Actions runner 的 procfs 提供了长于 15 字符的 kernel worker 名称，且其 cmdline 为空；它与被查询 daemon 不匹配，本不应使 inventory 失败。
-- 现截取安全的固定长度 comm 前缀并标记 `comm_truncated`；所有截断名称仍必须有现有 argv0/argv1 身份证据才能认定 daemon RUNNING。对无匹配身份的长 kernel comm 返回该 PID ABSENT，继续完整扫描，不降低 UNKNOWN fail-closed 或 PID/start-time revalidation。
-- 新测试：超长 comm + 完整 argv1 命中可识别 RUNNING；超长 kernel comm + empty cmdline + 查询其他 daemon 不会 abort scan。保留测试模式诊断以备其他 procfs protocol failure。
+## 本轮 CI 归因
+- `6d1f16b...` GPIO button run #52082856552 失败在 `scripts/check_gpio_btn_lifecycle.py`，因为 checker 仍要求 `erase_storage()` 直接 `return doSystem(...)`。
+- 实际 `rc.c` 在 `0298dcf...` 已把 save/erase wrapper 改成 errno reset、wait-status/errno capture、`rc_service_system_command_status()`、errno restore 和 normalized status return；MTD 专项 workflow #52081691437 已 PASS。
+- 本次将 GPIO checker 的 erase contract 同步到真实 wrapper 行为，检查调用状态、参数及顺序；不更改产品源文件。
 
 ## 下一步第一项
-1. 查询本提交 process-lifecycle inventory、Process inventory lifecycle、procps fail-closed Actions；确认原 EPROTO 回归通过且诊断没有新的误分类。
-2. 检查 GPIO button workflow #52082856552 的 exact-SHA 失败原因（旧 checker 对 `erase_storage()` 仍要求 raw `return doSystem`；生产函数已在 `0298dcf...` 标准化 wait status），更新 checker 到真实 status wrapper contract。
-3. 检查 `6d1f16b...` XY-C1 #52082856569、Wireless DBDC #52082856698、NVRAM audit #52082856580 的最终状态。
-4. 再继续 OpenVPN TAP/TUN helper 的 shell wait-status/errno normalization；不改变 process inventory UNKNOWN/ABSENT/RUNNING 语义。
+1. 检查本 GPIO checker commit exact-head Actions。
+2. 检查 `8d56cca...` Process lifecycle inventory #52083353559、Process inventory/lifecycle #52083353545、Shared procps scan #52083353577；读取失败日志并修复。
+3. 核对 `8d56cca...` XY-C1 #52083353566、VPN lifecycle #52083353732、Wireless DBDC #52083353737 等 pending runs。
+4. 之后继续 OpenVPN TAP/TUN shell command wait-status errno normalization；不改变 process presence 0/1/UNKNOWN 协议。
 
 ## 验证边界
-- 无完整本地 checkout；本次没有声称本地 C tests/ASan/UBSan 或 MIPS build 通过，等待 exact-head Actions。
-- L3 仅当同一 SHA XY-C1 Build、TRX verification、artifact upload 全 PASS；实体设备 L4 未验证。
+- 当前无完整本地 checkout；没有声称本地执行 C tests、ASan/UBSan 或交叉构建。以 exact-head GitHub Actions 为准。
+- L3 需要同一产品 SHA 的 XY-C1 Build、TRX verification、artifact upload 全 PASS；真实设备 L4 未验证。
 ---
 
 # 2026-12-26 接力检查点（最新）

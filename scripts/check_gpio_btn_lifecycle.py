@@ -273,7 +273,15 @@ assert "gpio_btn_timing_policy.c" in workflow
 # A failed flash erase must not commit the NVRAM reset marker or signal PID 1.
 assert '#include "factory_reset_policy.h"' in btn_action
 erase_storage_body = function_body(dispatcher, "int\nerase_storage(void)")
-assert 'return doSystem("/sbin/mtd_storage.sh %s", "erase");' in erase_storage_body
+erase_storage_compact = "".join(erase_storage_body.split())
+assert "intwait_status,command_errno,status;" in erase_storage_compact
+assert "errno=0;" in erase_storage_compact
+assert 'wait_status=doSystem("/sbin/mtd_storage.sh%s","erase");' in erase_storage_compact
+assert "command_errno=errno;" in erase_storage_compact
+assert "status=rc_service_system_command_status(wait_status,command_errno);" in erase_storage_compact
+assert "if(status!=0)errno=status;" in erase_storage_compact
+assert "returnstatus;" in erase_storage_compact
+assert erase_storage_compact.index("wait_status=doSystem(") < erase_storage_compact.index("command_errno=errno;") < erase_storage_compact.index("rc_service_system_command_status(") < erase_storage_compact.index("returnstatus;")
 assert "int erase_storage(void);" in header
 
 reset_restore = function_body(btn_action, "btn_reset_restore_rstats(void)")

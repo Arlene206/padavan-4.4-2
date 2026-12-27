@@ -1,3 +1,11 @@
+## 2026-12-27 — 对齐 GPIO factory-reset checker 到 MTD erase 状态规范化
+
+- GPIO button stability run #52082856552（SHA 6d1f16b...）在 `scripts/check_gpio_btn_lifecycle.py` 失败：checker 仍期待 `erase_storage()` 原始 `return doSystem(...)`。
+- 产品 `erase_storage()` 已在 `0298dcf...` 标准化 raw wait status/errno，并由 MTD workflow #52081691437 的 GNU89 + ASan/UBSan helper regression 与 source checker 验证通过。
+- GPIO checker 现在验证 errno reset、wait status 与 errno capture、`rc_service_system_command_status()`、失败 errno restore 和 normalized return 顺序；没有修改产品 C。
+- Parent SHA：8d56cca8f8dc5c0434215c2277c09b1af8dad5b6。
+
+---
 ## 2026-12-27 — 接受有界截断的长 procfs comm，修复 inventory 扫描误报
 
 - `6d1f16b...` test diagnostics 定位到 Actions runner 的 PID 3 `pool_workqueue_release`：`/proc/3/stat` 的 comm 长于本地 16 字节 identity 字段，旧 parser 返回 EPROTO，进而让任意 daemon 的 process inventory 扫描失败。
