@@ -3036,7 +3036,7 @@ for band, block, stop_auth, stop_radio, status_var, errno_var, call in (
         '(status=%d,errno=%d)",'
     )
     saved_errno_at = compact.index(f"{errno_var}=errno;")
-    normalized_errno = f"rc_service_start_failure_errno({status_var},0)"
+    normalized_errno = f"rc_service_start_failure_errno({status_var},{errno_var})"
     assert saved_errno_at < diagnostic_at
     assert normalized_errno in compact[diagnostic_at:]
     aggregate = (
