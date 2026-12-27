@@ -1029,6 +1029,38 @@ test_initial_led_refresh_notification_failure_is_reported_while_startup_continue
 	assert(rc_first_service_start_status(ENETDOWN, EIO) == ENETDOWN);
 }
 
+static int
+optware_start_failure_with_errno(void)
+{
+	errno = EMFILE;
+	return -1;
+}
+
+static void
+test_pid1_optware_start_errno_reaches_boot_status(void)
+{
+	int boot_status = 0;
+	int optware_start_status, optware_start_errno;
+
+	/* The worker-launch path returns -1 and restores the underlying pipe/fork errno. */
+	errno = 0;
+	optware_start_status = optware_start_failure_with_errno();
+	optware_start_errno = errno;
+	assert(optware_start_status == -1);
+	assert(optware_start_errno == EMFILE);
+
+	/* Later diagnostics must not overwrite the errno captured at the call site. */
+	errno = EBADF;
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, optware_start_status, optware_start_errno);
+	assert(boot_status == EMFILE);
+
+	/* Existing positive errno-style results and earlier boot failures stay authoritative. */
+	assert(rc_service_start_status_with_errno(0, EIO, EACCES) == EIO);
+	assert(rc_service_start_status_with_errno(ENETDOWN, -1, EACCES) == ENETDOWN);
+	assert(rc_service_start_status_with_errno(0, -1, 0) == EIO);
+}
+
 
 static void
 test_lan_restart_rollback_only_restarts_confirmed_stops(void)
@@ -1071,6 +1103,7 @@ main(void)
 	test_crond_positive_restart_error_reaches_boot_and_notification_status();
 	test_pid1_crond_restart_errno_reaches_boot_status();
 	test_initial_led_refresh_notification_failure_is_reported_while_startup_continues();
+	test_pid1_optware_start_errno_reaches_boot_status();
 	assert(rc_first_service_start_status(0, 0) == 0);
 	assert(rc_first_service_start_status(0, -1) == -1);
 	assert(rc_first_service_start_status(0, 17) == 17);

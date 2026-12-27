@@ -1,3 +1,13 @@
+## 2026-12-27 — Preserve MTD Optware worker errno in PID 1 boot status
+
+- Caller trace confirmed a distinct errno-loss path: `start_rwfs_optware()` forwards the `-1` returned by `rwfs_optware_start_worker()`; pipe/fork/signal-mask launch failures restore their saved errno. PID 1 previously merged only the negative sentinel with `rc_first_service_start_status()`, so later boot work could erase the actual launch cause.
+- The initial MTD Optware caller now clears errno, captures it immediately after the launch, includes the captured value in diagnostics, and merges through `rc_service_start_status_with_errno()`. Positive errno-style results remain authoritative; a `-1` without errno safely normalizes to EIO.
+- Added `test_pid1_optware_start_errno_reaches_boot_status()` and extended `scripts/check_dev_init_boot.py` to verify the producer's `-1/errno` ABI, call-site capture/log/merge order, and first-error preservation.
+- Exact parent `4d94904994ae38b579c0ceb225fcbac21e02067a` was created after fixing the stale Crond checker assertion from 9d run #52161611759. Its Crond lifecycle #52162215612, AI docs #52162215558 and nine other exact-head Actions were IN_PROGRESS at the last poll. Parent 9d Firewall Startup Stability #52161611871, PID1 mdev #52161611343, AI docs #52161611184, Process lifecycle #52161611358, Process inventory #52161611741 and USB hotplug #52161611927 PASSed. The current source SHA must be verified independently.
+- No local compiler/test, MIPS/TRX, artifact upload or physical hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Align crond lifecycle checker with errno-aware PID1 caller
 
 - Exact main SHA 9d79cc7b26325ea9b23a055f52ec0e01b6ca6bda Crond lifecycle run #52161611759 passed the GNU89/ASan/UBSan daemon policy, BusyBox child-wait policy, cross-process lifecycle-lock policy and crontab identity/concurrency regressions. Its final source checker failed at scripts/check_crond_lifecycle.py:361 because it still expected the old "(status=%d)" diagnostic after the PID1 crond caller had correctly changed to "(status=%d, errno=%d)".

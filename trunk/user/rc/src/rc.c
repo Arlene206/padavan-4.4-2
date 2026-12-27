@@ -4737,14 +4737,17 @@ init_router(void)
 	}
 
 	{
-		int optware_start_status = start_rwfs_optware();
+		int optware_start_status, optware_start_errno;
 
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, optware_start_status);
+		errno = 0;
+		optware_start_status = start_rwfs_optware();
+		optware_start_errno = errno;
 		if (optware_start_status != 0)
 			logmessage(LOGNAME,
-				   "initial MTD Optware startup could not be completed (status=%d)",
-				   optware_start_status);
+				   "initial MTD Optware startup could not be completed (status=%d, errno=%d)",
+				   optware_start_status, optware_start_errno);
+		boot_services_status = rc_service_start_status_with_errno(
+			boot_services_status, optware_start_status, optware_start_errno);
 	}
 	{
 		int crontab_status = init_crontab();

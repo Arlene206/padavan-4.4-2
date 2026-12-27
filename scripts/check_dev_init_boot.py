@@ -919,6 +919,18 @@ mtd_log_at = fatal_handler.index(
 )
 assert mtd_clear_at < mtd_call_at < mtd_capture_at < mtd_normalize_at < mtd_log_at
 assert "mtd_unlock_status, mtd_unlock_wait_status, mtd_unlock_errno);" in fatal_handler[mtd_log_at:]
+# The RWFS Optware worker has a -1/errno ABI; its PID 1 caller must not
+# collapse that sentinel into the generic first-error accumulator.
+optware_start_fn = c_function(common_ex, "int start_rwfs_optware(void)")
+optware_worker_fn = c_function(
+    common_ex, "static int\nrwfs_optware_start_worker(int revoke_mode)"
+)
+assert "start_status = rwfs_optware_start_worker(0);" in optware_start_fn
+assert "return start_status;" in optware_start_fn
+assert "saved_errno = errno > 0 ? errno : EIO;" in optware_worker_fn
+assert "errno = saved_errno;" in optware_worker_fn
+assert "return -1;" in optware_worker_fn
+
 # The dedicated errno-aware contract below binds both optional script callers.
 assert "intled_notify_status,led_notify_errno,led_notify_error;" in router_compact
 assert (
@@ -946,16 +958,34 @@ led_notify_merge = router_compact.index(
     led_notify_log,
 )
 optware_dispatch = router_compact.index(
-    "intoptware_start_status=start_rwfs_optware();"
+    "optware_start_status=start_rwfs_optware();"
+)
+optware_capture = router_compact.index(
+    "optware_start_errno=errno;", optware_dispatch
+)
+optware_log = router_compact.index(
+    '"initialMTDOptwarestartupcouldnotbecompleted(status=%d,errno=%d)"',
+    optware_capture,
+)
+optware_merge = router_compact.index(
+    "rc_service_start_status_with_errno("
+    "boot_services_status,optware_start_status,optware_start_errno)",
+    optware_log,
 )
 assert (
     led_notify_dispatch < led_notify_capture < led_notify_normalize
     < led_notify_log < led_notify_merge < optware_dispatch
-), "initial LED notification must capture errno before diagnostics and aggregation"
+    < optware_capture < optware_log < optware_merge
+), "PID1 must capture MTD Optware worker errno before logging and preserve it in boot status"
 assert (
     "rc_first_service_start_status(boot_services_status,led_notify_status)"
     not in router_compact
 )
+assert (
+    "rc_first_service_start_status(boot_services_status,optware_start_status)"
+    not in router_compact
+)
+assert "test_pid1_optware_start_errno_reaches_boot_status" in service_start_status_test
 assert (
     "intcrond_status,crond_errno,crond_error;" in router_compact
 )
@@ -1438,16 +1468,34 @@ led_notify_merge = router_compact.index(
     led_notify_log,
 )
 optware_dispatch = router_compact.index(
-    "intoptware_start_status=start_rwfs_optware();"
+    "optware_start_status=start_rwfs_optware();"
+)
+optware_capture = router_compact.index(
+    "optware_start_errno=errno;", optware_dispatch
+)
+optware_log = router_compact.index(
+    '"initialMTDOptwarestartupcouldnotbecompleted(status=%d,errno=%d)"',
+    optware_capture,
+)
+optware_merge = router_compact.index(
+    "rc_service_start_status_with_errno("
+    "boot_services_status,optware_start_status,optware_start_errno)",
+    optware_log,
 )
 assert (
     led_notify_dispatch < led_notify_capture < led_notify_normalize
     < led_notify_log < led_notify_merge < optware_dispatch
-), "initial LED notification must capture errno before diagnostics and aggregation"
+    < optware_capture < optware_log < optware_merge
+), "PID1 must capture MTD Optware worker errno before logging and preserve it in boot status"
 assert (
     "rc_first_service_start_status(boot_services_status,led_notify_status)"
     not in router_compact
 )
+assert (
+    "rc_first_service_start_status(boot_services_status,optware_start_status)"
+    not in router_compact
+)
+assert "test_pid1_optware_start_errno_reaches_boot_status" in service_start_status_test
 assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)
 assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
 assert router.index(autostart_dispatch) < router.index("one or more boot service startup operations failed")
@@ -1901,16 +1949,34 @@ led_notify_merge = router_compact.index(
     led_notify_log,
 )
 optware_dispatch = router_compact.index(
-    "intoptware_start_status=start_rwfs_optware();"
+    "optware_start_status=start_rwfs_optware();"
+)
+optware_capture = router_compact.index(
+    "optware_start_errno=errno;", optware_dispatch
+)
+optware_log = router_compact.index(
+    '"initialMTDOptwarestartupcouldnotbecompleted(status=%d,errno=%d)"',
+    optware_capture,
+)
+optware_merge = router_compact.index(
+    "rc_service_start_status_with_errno("
+    "boot_services_status,optware_start_status,optware_start_errno)",
+    optware_log,
 )
 assert (
     led_notify_dispatch < led_notify_capture < led_notify_normalize
     < led_notify_log < led_notify_merge < optware_dispatch
-), "initial LED notification must capture errno before diagnostics and aggregation"
+    < optware_capture < optware_log < optware_merge
+), "PID1 must capture MTD Optware worker errno before logging and preserve it in boot status"
 assert (
     "rc_first_service_start_status(boot_services_status,led_notify_status)"
     not in router_compact
 )
+assert (
+    "rc_first_service_start_status(boot_services_status,optware_start_status)"
+    not in router_compact
+)
+assert "test_pid1_optware_start_errno_reaches_boot_status" in service_start_status_test
 started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh", NULL)'
 autostart_dispatch = 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0")'
 assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)
@@ -2340,16 +2406,34 @@ led_notify_merge = router_compact.index(
     led_notify_log,
 )
 optware_dispatch = router_compact.index(
-    "intoptware_start_status=start_rwfs_optware();"
+    "optware_start_status=start_rwfs_optware();"
+)
+optware_capture = router_compact.index(
+    "optware_start_errno=errno;", optware_dispatch
+)
+optware_log = router_compact.index(
+    '"initialMTDOptwarestartupcouldnotbecompleted(status=%d,errno=%d)"',
+    optware_capture,
+)
+optware_merge = router_compact.index(
+    "rc_service_start_status_with_errno("
+    "boot_services_status,optware_start_status,optware_start_errno)",
+    optware_log,
 )
 assert (
     led_notify_dispatch < led_notify_capture < led_notify_normalize
     < led_notify_log < led_notify_merge < optware_dispatch
-), "initial LED notification must capture errno before diagnostics and aggregation"
+    < optware_capture < optware_log < optware_merge
+), "PID1 must capture MTD Optware worker errno before logging and preserve it in boot status"
 assert (
     "rc_first_service_start_status(boot_services_status,led_notify_status)"
     not in router_compact
 )
+assert (
+    "rc_first_service_start_status(boot_services_status,optware_start_status)"
+    not in router_compact
+)
+assert "test_pid1_optware_start_errno_reaches_boot_status" in service_start_status_test
 assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)
 assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
 assert router.index(autostart_dispatch) < router.index("one or more boot service startup operations failed")
