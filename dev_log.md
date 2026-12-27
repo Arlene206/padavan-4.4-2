@@ -1,3 +1,11 @@
+## 2026-12-27 — Refresh DNSMasq restart declaration contract
+
+- Exact-main DNSMasq run #52127497197 on `ab9ed7f61911676dd55a1bcbec99357f3321dc8b` passed through the restart stop-error capture check, then failed in the embedded source checker at Python line 692.
+- The checker still asserted the pre-existing local declaration `stop_status, stop_postcondition, arp_status;`; the current production function explicitly includes the already-implemented saved errno local: `stop_status, stop_errno, stop_postcondition, arp_status;`. Updated the source contract to match the current declaration. No production source change.
+- The checker now has three successive stale source-shape expectations corrected (explicit ARP branch, whitespace-normalized helper invocation, and restart local list). Validate the next exact-main run and continue only for any further concrete stale contracts.
+
+---
+
 ## 2026-12-27 — Normalize DNSMasq restart checker whitespace contract
 
 - Exact-main DNSMasq run #52127035381 on `58abd15e6d4ac563e71e6860739a3352faf54cce` passed the corrected stop-error regression and explicit ARP snapshot branch checks, then failed at the final restart source contract (Python line 616).
