@@ -38,7 +38,7 @@ router_compact=re.sub(r"\s+"," ",router_init)
 assert re.search(r"(?m)^int\s+retry_rwfs_optware\s*\(", common)
 assert not re.search(r"(?m)^int\s+int\s+retry_rwfs_optware\s*\(", common)
 assert "mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);" in mount
-assert "if (mtd_rwfs < 0)" in mount and "return ENODEV;" in mount
+assert "if (mtd_lookup_status != 0)" in mount and "return mtd_lookup_status;" in mount
 assert "rc_rwfs_mount_execute(" in mount and "rwfs_mount_ready = 1;" in mount
 assert "rwfs_mountpoint_created && rmdir(mp_rwfs) != 0" in mount
 assert "errno != ENOENT" in mount
