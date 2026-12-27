@@ -1,3 +1,12 @@
+## 2026-12-27 — 同步 storage checker 的 _eval 返回值文档契约
+
+- USB storage #52086697707（SHA `3e4215530d057920f3230cd1bd365ed9150f59c0`）在前 64 个步骤成功后，于 caller-graph checker 第 1249 行因旧 `_eval()` 注释短语断言失败。
+- 实际共享头文件 `trunk/user/shared/src/shutils.h` 的现行契约为 `command exit code, or errno if execution/waiting fails`；此前旧注释文本已更新，`_eval()` 实现与 errno 行为未被该断言覆盖或判定为有缺陷。
+- 将 storage workflow 的 source-contract 断言更新为现行头文件文案；无产品源码修改。
+- Parent SHA：`fbc4179d21b8dc259735152ef5686182d8ab2afd`；新 SHA 的 storage Actions 待验证。
+
+---
+
 ## 2026-12-27 — 恢复 Process workflow 并修正 PID 1 MTD source contract
 
 - Process lifecycle #52086564650（SHA `d365a19d4bda19f7b3c9baea26a9ede4c2cab085`）在 `scripts/check_process_lifecycle_integration.py:67` 因 MTD wait-status source assertion 过时而失败；`init.c::handle_sig_fatal()` 实际已使用 `mtd_unlock_wait_status`、errno capture 和 `rc_service_system_command_status()`。

@@ -1,24 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`d24f15b7d8b908fe4cdb9569f43a4ddb49983205`；本提交恢复 Process workflow YAML，并将 PID 1 MTD source-contract 修正写回正确的 `scripts/check_process_lifecycle_integration.py`。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；本轮启动恢复已完成，不重复审计。
-- `init.c::handle_sig_fatal()` 的产品实现未发现问题：先清 errno、保存 raw `system()` wait status 与 errno，再通过 `rc_service_system_command_status()` 规范化并记录三项诊断值。
+- 当前 parent/main：`fbc4179d21b8dc259735152ef5686182d8ab2afd`；本提交同步 storage workflow 的 `_eval()` 文档返回值契约。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；main-only 开发。
+- Process workflow YAML 已由 `fbc4179d...` 恢复，PID 1 MTD integration checker 也已修正到正确脚本路径；新 SHA 的 Actions 在最近一次查询时尚未出现在 run 列表。
 
 ## Exact-SHA CI
-- `d365a19d...` Process lifecycle #52086564650 曾在 integration checker line 67 失败：旧断言仍要求旧变量及 `rc_service_start_status_with_errno()`；本提交对齐当前 PID 1 实现。
-- `d24f15b7...` 的错误路径关联导致 Process workflow YAML 被 Python checker 内容覆盖；Process run #52087021132 未创建 job，AI handoff #52087023977 因 push/pull_request path filters 缺失而失败。本提交从完整父版本恢复 YAML，并把 MTD 变更放回实际 Python checker。
-- `3e421553...` USB storage #52086697707 在 64 个此前成功步骤后，于 inline checker 第 1249 行因旧 `_eval` 注释文案断言失败；`shutils.h` 当前文案为 `command exit code, or errno if execution/waiting fails`。该问题尚待下一原子提交修复。
-- `d24f15b7...` 的 MiniUPnP、802.1x、workflow-size guard 等独立检查已 PASS；HTTPD 当时仍 IN_PROGRESS。
+- `3e421553...` USB storage #52086697707 在前 64 个步骤通过后，最后在 inline checker 第 1249 行失败：断言要求旧注释 `return value of executed command or errno`。
+- 当前 `trunk/user/shared/src/shutils.h` 的 `_eval()` 声明明确写为 `command exit code, or errno if execution/waiting fails`；实现和 errno 行为未变，本提交只修正过时的文档字符串断言。
+- `d24f15b7...` 的 workflow YAML 路径覆盖错误已在 `fbc4179d...` 恢复；该 SHA 的 AI handoff / Process workflow 不再应缺失 YAML 事件过滤器。确切新 run 尚待查询。
+- 本提交触及 storage workflow 自身，应触发新的 USB storage exact-SHA Actions；不得把 `3e421553...` 的失败结果归到新 SHA。
 
 ## 下一项第一任务
-1. 检查本提交 exact-head Process workflow 和 AI handoff workflow；确认 YAML 恢复及 MTD integration contract 通过。
-2. 修复 storage workflow 中与当前 `shutils.h` 文档不一致的 `_eval` 返回值断言，再检查该 workflow 的新 SHA。
-3. 继续有证据地审查其它 errno-style command callers；此前对 `rc.c`、`services.c`、`net_wan6.c`、`services_usb.c` 的抽查已完成，但未覆盖全仓库。
+1. 检查本提交 exact-head USB storage workflow，确认 `_eval()` 文档断言通过；若后续 graph assertions 失败，定位下一条真实 traceback。
+2. 核验 `fbc4179d...` 的 Process lifecycle 与 AI handoff run，确认 YAML 恢复及 PID 1 MTD source contract。
+3. 继续审查尚未覆盖的 raw wait-status / errno-style caller 边界，保持 process presence tri-state 语义。
 
 ## 验证边界
 - 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或实机测试通过。
-- L3 仅同一产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全部 PASS；L4 实机验证未完成。
+- L3 仅同一产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全 PASS；L4 实机验证未完成。
 ---
 
 # 2026-12-26 接力检查点（最新）

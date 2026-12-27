@@ -2182,7 +2182,7 @@ jobs:
           assert stop_gate_pos < stop_abort_pos < swapoff_pos < unmount_gate_pos < unmount_abort_pos
           assert opt_umount.rindex("exit 0") > opt_umount.rindex("optware_lifecycle_lock_release")
 
-          assert "return value of executed command or errno" in shutils
+          assert "command exit code, or errno if execution/waiting fails" in shutils
           assert "extern int _eval(char *const argv[], char *path, int timeout, pid_t *ppid);" in shutils
           assert "_eval(argv, NULL, 0, NULL);" in shutils
 
