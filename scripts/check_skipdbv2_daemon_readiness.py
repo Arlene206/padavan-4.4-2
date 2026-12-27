@@ -12,6 +12,7 @@ test_runtime = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/daemonize_runtime.c")
 cmake = (ROOT / "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt").read_text(encoding="utf-8")
 services = (ROOT / "trunk/user/rc/src/services.c").read_text(encoding="utf-8")
 services_compact = "".join(services.split())
+skipdb_start = services.split("int\nstart_skipdbv2(void)", 1)[1].split("\n}", 1)[0]
 services_start = services.split(
     "start_services_once(int is_ap_mode, int *fatal_rollback_status)", 1
 )[1].split("\nint\nstop_services(int stopall)", 1)[0]

@@ -1,23 +1,23 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 live main：4bbe00664ad7c1a737847d52b06481b6a817a090。
+- 当前 live main：e4d9e6a5a6440e956ef6de2a2120023f8a75838a。
 - backup/pre-plugin-overhaul-2026-11-14 是冻结归档分支，未修改。
-- 多文件逻辑任务使用完整 Git tree + 单一 commit；main 仅 expected-SHA、non-force 更新。
+- 多文件变更采用完整 Git tree + 单一 commit；main 只通过 expected-SHA、non-force 更新。
 
-## 本轮确认
-- WireGuard boot checker 的空白归一化错误已在 4bbe00664ad7c1a737847d52b06481b6a817a090 修复；exact-head WireGuard lifecycle #52071185740 PASS，shell host regressions 和 source-contract checker 均通过。
-- 同 SHA 的 AI handoff #52071185716、802.1x event-loop #52071185717、MiniUPnP NFQUEUE #52071185735、SSDP header #52071185766、UDP framing #52071185690、select bounds #52071185682、network/lease #52071185761 已 PASS；HTTPD #52071185855 与 MiniUPnP options #52071185753 当时为 IN_PROGRESS。
-- SkipDBv2 第一处 stale GPIO contract 已在 76b705879476711bf59b9ee3398c05e5468c2705 修复，但 exact run #52071022481 后续进入第二处失败：scripts/check_skipdbv2_daemon_readiness.py 将带空格的 "SkipDBv2 boot startup failed" C 日志字面量放入 services_compact（"".join(services.split())），归一化时连字面量内部空格一起删除，导致断言不可能匹配。
-- 当前 services.c 的 SkipDBv2 boot path 正确捕获 start status/errno、打印日志、并通过 rc_service_start_status_with_errno() 汇总。此提交仅把 checker 改为在 APP_SKIPDBV2 实际 boot block 中做 compact status/errno sequence check，并在 raw source 上独立验证完整日志字面量；不改产品 C 或数据库实现。
+## 本轮已完成 / 验证
+- WireGuard boot checker 的字符串空白定位修复在 4bbe00664ad7c1a737847d52b06481b6a817a090 验证：#52071185740 PASS；同 SHA 的 HTTPD #52071185855、MiniUPnP options #52071185753、AI handoff #52071185716、802.1x #52071185857 和其余 MiniUPnP 检查均 PASS。
+- SkipDBv2 GPIO boot source contract 在 76b705879476711bf59b9ee3398c05e5468c2705 更新；APP_SKIPDBV2 block 的 compact/raw 日志检查在 e4d9e6a5a6440e956ef6de2a2120023f8a75838a 更新。
+- e4d9 exact-head SkipDBv2 run #52071314367：CMake build + 63/63 CTest + daemon readiness C runtime policy test 均通过；最后 Python checker 在 line 68 报 NameError，因为第二组函数级检查仍引用被前次修改移除的局部变量 skipdb_start。不是 SkipDBv2 产品逻辑失败。
+- 当前提交只恢复 skipdb_start 对 start_skipdbv2() 函数体的 extraction，供后续 process-presence retry 检查继续验证；保留单独的 skipdb_boot block contract。生产 C 未修改。
 
 ## 下一会话第一项
-- 检查本提交 exact-head SkipDBv2 Regression Actions；若仍 FAIL，读取完整 job 日志并修复下一条真实断言/代码问题。不要把旧的 #52030405725 或 #52071022481 当成本提交验证。
-- 同时确认 4bbe00664ad7c1a737847d52b06481b6a817a090 上仍处于 IN_PROGRESS 的 HTTPD #52071185855 与 MiniUPnP options #52071185753 最终结果。
-- SkipDBv2 PASS 后继续 roadmap 中下一个未关闭 caller-backed P1 任务。
+- 检查本提交 exact-head SkipDBv2 Regression Actions；若 FAIL，读完整日志继续修剩余 checker/test 问题；若 PASS，关闭 SkipDBv2 regression 阻断并更新此处/roadmap。
+- 然后继续审查尚未关闭的 PID 1 notification queue 历史失败 #52030405708：其旧 run 在源码契约检查阶段 ValueError，现有服务函数签名存在，需按旧 workflow 精确定位 failure 产生位置，不可删除断言。
+- 不重复已关闭的 PID1 batch identity、WebDAV、Wireless rollback、WireGuard checker 和 HTTPD/SSHD 已验证工作。
 
 ## 验证边界
-- 本环境无完整本地 checkout/toolchain；只在 connector 中对照了 services.c 实际 boot block 与 checker 的 expected markers，未本地执行 Python checker、CMake/CTest、MIPS 固件生成。
+- 本轮未在本地运行 6,003-byte Python checker、CMake/CTest 或 MIPS build；e4d9 exact-head 的 63/63 CTest 和 daemon readiness runtime regression 由 GitHub Actions 实际通过。
 - firmware L3 / hardware L4 均 NOT VERIFIED。
 
 # 2026-12-26 接力检查点（最新）

@@ -1,3 +1,11 @@
+## 2026-12-27 — 修复 SkipDBv2 readiness checker 中函数作用域变量丢失
+
+- SkipDBv2 run #52071314367（SHA e4d9e6a5a6440e956ef6de2a2120023f8a75838a）已完成 CMake build、63/63 CTest 和 daemon readiness runtime policy test，最后 checker line 68 因 NameError: skipdb_start 未定义失败。
+- 前一轮为独立检查 APP_SKIPDBV2 caller boot block 引入 skipdb_boot，但没有保留 start_skipdbv2() 函数体提取；后续 process-presence retry 断言仍需检查函数体。
+- 本次恢复 skipdb_start 函数体提取，并保留 skipdb_boot 的独立 status/errno/log contract。只改测试 checker，不改产品 C 或 SkipDBv2 daemon。
+
+---
+
 ## 2026-12-27 — 修复 SkipDBv2 readiness checker 的字符串归一化错误
 
 - SkipDBv2 Regression #52071022481（SHA 76b705879476711bf59b9ee3398c05e5468c2705）已越过 GPIO boot contract，随后在 check_skipdbv2_daemon_readiness.py 失败：checker 在 services_compact 中搜索包含空格的 C 日志字面量。

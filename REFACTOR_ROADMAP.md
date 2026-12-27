@@ -1,18 +1,10 @@
-## 2026-12-27 — Fix SkipDBv2 readiness checker string normalization
+## 2026-12-27 — Restore SkipDBv2 daemon readiness function scope after boot-block checker split (ACTIVE P1)
 
-- SkipDBv2 Regression #52071022481 on SHA 76b705879476711bf59b9ee3398c05e5468c2705 passed the previous GPIO boot source-contract assertion and then failed in check_skipdbv2_daemon_readiness.py: the expected "SkipDBv2 boot startup failed (status=%d)" literal was searched inside services_compact.
-- Root cause: services_compact strips all whitespace, including spaces inside C string literals. This made the checker compare an impossible normalized string, although the actual services.c APP_SKIPDBV2 boot block correctly captures start status and errno, logs the failure, and aggregates via rc_service_start_status_with_errno().
-- This slice scopes the check to the APP_SKIPDBV2 block, verifies the normalized status/errno call sequence separately from the raw log literal, and retains the guard against the legacy first-error aggregation. Product C and SkipDBv2 algorithms remain unchanged.
-- WireGuard checker fix at 4bbe00664ad7c1a737847d52b06481b6a817a090 is confirmed PASS by exact-head #52071185740. The new SkipDBv2 check must be verified on its own exact SHA. Firmware L3 / hardware L4 NOT VERIFIED.
+- Exact run #52071314367 on parent e4d9e6a5a6440e956ef6de2a2120023f8a75838a completed its CMake build, all 63/63 CTest cases, and daemon readiness runtime policy test successfully, then the source checker failed with NameError at line 68: skipdb_start had been removed when APP_SKIPDBV2 boot validation was split into a dedicated skipdb_boot block.
+- Fix: restore a separate extraction of start_skipdbv2() function body for process-presence retry assertions while retaining skipdb_boot for caller-side errno/log/status aggregation. Product code remains unchanged.
+- WireGuard exact run #52071185740 PASS; same SHA HTTPD #52071185855, MiniUPnP options #52071185753, AI handoff #52071185716, 802.1x #52071185857 and other MiniUPnP suites all PASS. Firmware L3 / hardware L4 NOT VERIFIED.
 
----## 2026-12-11 — Fail-closed IPTV bridge readiness; XY-C1 L3 verified
-
-- Bridge-bound IPTV listeners (igmpproxy, udpxy and xupnpd) require checked bridge configuration and confirmed br0 readiness across AP boot, router/AP restart and standalone WAN-triggered starts. Public udpxy/xupnpd starts check readiness under the serialized lifecycle lock.
-- Exact Process lifecycle #48780261130 PASS (150/150) after aligning the startup contract with bridge-config status → status copy → first-error aggregation. Exact main AI handoff #48780442104 PASS (7/7).
-- XY-C1 #48778365064 completed Build, TRX verification and artifact upload PASS on production source `1a9f74aec0aadae4cc0e21a6fa53d44b99f79515`. Artifact #16520136547: 13,001,553 bytes; SHA-256 `cbbddbf45ec92f83efed020f0b4f3dd716e56986a3d886bf4ec6d42752c8814b`. Firmware L3 verified for this exact source; physical-router L4 not tested.
-
----
-## 2026-12-10 — PID 1 notification queue race fixed; XY-C1 L3 verified
+---## 2026-12-10 — PID 1 notification queue race fixed; XY-C1 L3 verified
 
 - Production fix `4a76ac4ced37e667e73154d4a958b7e11c374e58` serializes PID 1 queue-marker validation/removal under the `DIR_RC_INCOMPLETE` producer flock, preventing a new enqueue from being coalesced into a marker just before PID 1 removes it. Lock is released before dispatch; failures fail closed.
 - Regression commit `95c3467f4baa491ac524aa4bcec8c10491865859` adds a forked enqueue/dequeue contention test and source-order contract. Queue #48692938427 PASS; HTTPD #48692938375, Process lifecycle #48692938319, Process inventory fail-closed #48692938228, NVRAM #48692938234, AI handoff #48692938298 and workflow-size guard #48692938278 PASS.
