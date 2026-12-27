@@ -219,6 +219,45 @@ ss_publish_domain_configs() {
 	ss_cleanup_private_stage_dir "$ss_domain_stage_dir" ss_dom.conf uss_dom.conf
 }
 
+ss_restore_router_ipset_batch() {
+	local ss_ipset_stage_dir ss_ipset_status ss_ipset_cleanup_status
+
+	ss_create_private_stage_dir /tmp shadowsocks-ipset-restore || return $?
+	ss_ipset_stage_dir=$SS_PRIVATE_STAGE_DIR
+	ss_ipset_status=0
+
+	if printf '%s\n' 'create ss_spec_wan_ac hash:net' > "$ss_ipset_stage_dir/batch"; then
+		:
+	else
+		ss_ipset_status=$?
+	fi
+	if [ "$ss_ipset_status" -eq 0 ]; then
+		if gen_iplist > "$ss_ipset_stage_dir/iplist"; then :; else
+			ss_ipset_status=$?
+		fi
+	fi
+	if [ "$ss_ipset_status" -eq 0 ]; then
+		if sed -e "s/^/add ss_spec_wan_ac /" "$ss_ipset_stage_dir/iplist" >> "$ss_ipset_stage_dir/batch"; then :; else
+			ss_ipset_status=$?
+		fi
+	fi
+	if [ "$ss_ipset_status" -eq 0 ]; then
+		if ipset -! -R < "$ss_ipset_stage_dir/batch"; then :; else
+			ss_ipset_status=$?
+		fi
+	fi
+
+	if ss_cleanup_private_stage_dir "$ss_ipset_stage_dir" batch iplist; then
+		:
+	else
+		ss_ipset_cleanup_status=$?
+		if [ "$ss_ipset_status" -eq 0 ]; then
+			ss_ipset_status=$ss_ipset_cleanup_status
+		fi
+	fi
+	return "$ss_ipset_status"
+}
+
 ipset_r() {
 	/sbin/dnsmasq_dom_dir.sh || {
 		loger 3 "Refusing unsafe DNSMasq domain directory"
@@ -231,10 +270,7 @@ ipset_r() {
 	$ipt_n -N SS_SPEC_WAN_AC || return $?
 	$ipt_n -I SS_SPEC_WAN_AC -p tcp ! --dport 53 -d $server -j RETURN || return $?
 	if [ "$RUNMODE" = "router" ] ;then
-	ipset -! -R <<-EOF || return $?
-		create ss_spec_wan_ac hash:net
-		$(gen_iplist | sed -e "s/^/add ss_spec_wan_ac /")
-EOF
+	ss_restore_router_ipset_batch || return $?
 	ipset -N china hash:net 2>/dev/null
 	# [2023-2-17] by simonchen
 	# 运行在router模式下也创建ipset:gfwlist

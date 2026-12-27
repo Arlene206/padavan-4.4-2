@@ -1504,7 +1504,11 @@ mock_iptables() {
 mock_ipset_call=0
 ipset() {
 	if [ "$1" = "-!" ] && [ "$2" = "-R" ]; then
-		cat >/dev/null
+		if [ -n "${MOCK_IPSET_RESTORE_INPUT:-}" ]; then
+			cat > "$MOCK_IPSET_RESTORE_INPUT"
+		else
+			cat >/dev/null
+		fi
 		printf 'ipset_restore\n' >> "$CALL_LOG"
 		if [ "${MOCK_IPSET_RESTORE_STATUS:-0}" -ne 0 ]; then
 			return "$MOCK_IPSET_RESTORE_STATUS"
@@ -1540,6 +1544,12 @@ lua() {
 	fi
 	printf 'generated-gfw-list\n' > "$MOCK_GFW_OUTPUT"
 }
+sed() {
+	if [ "${MOCK_SED_FAIL_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_SED_FAIL_STATUS"
+	fi
+	command sed "$@"
+}
 mock_awk_call=0
 awk() {
 	mock_awk_call=$((mock_awk_call + 1))
@@ -1550,15 +1560,22 @@ awk() {
 }
 mock_dnsmasq_dom_dir_dir() { return 0; }
 ss_dnsmasq_remove_exact_directive() { return 0; }
-gen_iplist() { printf '0.0.0.0/8\n'; }
+gen_iplist() {
+	if [ "${MOCK_GEN_IPLIST_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_GEN_IPLIST_STATUS"
+	fi
+	printf '0.0.0.0/8\n'
+}
 EOF_IPSET_HEADER
 	sed -n \
+		-e '/^ss_restore_router_ipset_batch() {/,/^}/p' \
 		-e '/^ss_prepare_gfwlist_config() {/,/^}/p' \
 		-e '/^ss_build_domain_config() {/,/^}/p' \
 		-e '/^ss_publish_domain_configs() {/,/^}/p' \
 		-e '/^ipset_r() {/,/^}/p' "$HERE/../scripts/ss-rules" |
 		sed \
 			-e 's|/sbin/dnsmasq_dom_dir.sh|mock_dnsmasq_dom_dir_dir|g' \
+			-e "s|ss_create_private_stage_dir /tmp shadowsocks-ipset-restore|ss_create_private_stage_dir $TMP_DIR shadowsocks-ipset-restore|g" \
 			-e "s|/tmp/dnsmasq.dom|$TMP_DIR/dnsmasq.dom|g" \
 			-e "s|/etc/storage/ss_dom.sh|$TMP_DIR/ss_dom.sh|g" \
 			-e "s|/etc/storage/uss_dom.sh|$TMP_DIR/uss_dom.sh|g" \
@@ -1636,6 +1653,348 @@ fi
 [ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 3 ] ||
 	fail "ipset_r continued with later router rules after ipset -R failed"
 echo "Shadowsocks ipset restore batch status propagation regression: PASS"
+
+# Build and validate the complete router restore batch before invoking ipset.
+IPSET_BATCH_INPUT="$TMP_DIR/router-ipset-batch.input"
+: > "$CALL_LOG"
+if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=router MOCK_IPSET_RESTORE_STATUS=0 \
+	MOCK_IPSET_RESTORE_INPUT="$IPSET_BATCH_INPUT" sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute successful staged restore case"
+fi
+[ "$ipset_status" -eq 0 ] || fail "ipset_r rejected a valid staged ipset batch"
+grep -Fqx 'create ss_spec_wan_ac hash:net' "$IPSET_BATCH_INPUT" ||
+	fail "ipset_r staged batch omitted set creation"
+grep -Fqx 'add ss_spec_wan_ac 0.0.0.0/8' "$IPSET_BATCH_INPUT" ||
+	fail "ipset_r staged batch omitted the generated address"
+router_stage_count=$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d \
+	-name '.shadowsocks-ipset-restore.*' | wc -l | tr -d ' ')
+[ "$router_stage_count" -eq 0 ] || fail "ipset_r left $router_stage_count private restore stages"
+
+for injected_status in 62 63; do
+	: > "$CALL_LOG"
+	if [ "$injected_status" -eq 62 ]; then
+		if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+			MOCK_RUNMODE=router MOCK_GEN_IPLIST_STATUS=62 sh "$IPSET_RULE_FIXTURE"); then
+			:
+		else
+			fail "ipset_r fixture could not execute gen_iplist failure case"
+		fi
+	else
+		if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+			MOCK_RUNMODE=router MOCK_SED_FAIL_STATUS=63 sh "$IPSET_RULE_FIXTURE"); then
+			:
+		else
+			fail "ipset_r fixture could not execute router batch sed failure case"
+		fi
+	fi
+	[ "$ipset_status" -eq "$injected_status" ] ||
+		fail "ipset_r masked router batch producer failure $injected_status (got $ipset_status)"
+	! grep -q '^ipset_restore
+# Domain-list generation must surface AWK/source failures while retaining
+# both previously published DNSMasq files.
+for failed_awk_call in 1 2; do
+	printf 'last-good-blacklist\n' > "$TMP_DIR/dnsmasq.dom/ss_dom.conf"
+	printf 'last-good-whitelist\n' > "$TMP_DIR/dnsmasq.dom/uss_dom.conf"
+	: > "$CALL_LOG"
+	if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+		MOCK_AWK_FAIL_CALL="$failed_awk_call" MOCK_AWK_FAIL_STATUS=63 \
+		sh "$IPSET_RULE_FIXTURE"); then
+		:
+	else
+		fail "ipset_r fixture could not execute domain AWK failure $failed_awk_call"
+	fi
+	[ "$ipset_status" -eq 63 ] ||
+		fail "ipset_r masked domain AWK failure $failed_awk_call (got $ipset_status)"
+	[ "$(cat "$TMP_DIR/dnsmasq.dom/ss_dom.conf")" = 'last-good-blacklist' ] ||
+		fail "ipset_r replaced the last-good blacklist after AWK failure $failed_awk_call"
+	[ "$(cat "$TMP_DIR/dnsmasq.dom/uss_dom.conf")" = 'last-good-whitelist' ] ||
+		fail "ipset_r replaced the last-good whitelist after AWK failure $failed_awk_call"
+	domain_stage_count=$(find "$TMP_DIR/dnsmasq.dom" -mindepth 1 -maxdepth 1 -type d \
+		-name '.shadowsocks-domain-config.*' | wc -l | tr -d ' ')
+	[ "$domain_stage_count" -eq 0 ] ||
+		fail "ipset_r left $domain_stage_count private domain config stages"
+done
+echo "Shadowsocks DNSMasq domain config failure propagation regression: PASS"
+
+# Router/GFW modes must stop when persistent GFWList setup or generation fails.
+GFW_OUTPUT="$TMP_DIR/dnsmasq.dom/gfwlist_list.conf"
+GFW_CONFIG="$TMP_DIR/gfwlist/gfwlist_list.conf"
+GFW_DIR="$TMP_DIR/gfwlist"
+: > "$CALL_LOG"
+if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=router MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
+	MOCK_GFW_OUTPUT="$GFW_OUTPUT" MOCK_GFW_MKDIR_STATUS=64 \
+	sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute GFWList mkdir failure case"
+fi
+[ "$gfw_status" -eq 64 ] || fail "ipset_r masked GFWList mkdir failure (got $gfw_status)"
+[ ! -e "$GFW_CONFIG" ] || fail "ipset_r copied GFWList after its directory creation failed"
+! grep -q '^lua:' "$CALL_LOG" || fail "ipset_r ran GFWList generation after mkdir failed"
+
+: > "$CALL_LOG"
+if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=router MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
+	MOCK_GFW_OUTPUT="$GFW_OUTPUT" MOCK_GFW_CP_STATUS=65 \
+	sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute GFWList copy failure case"
+fi
+[ "$gfw_status" -eq 65 ] || fail "ipset_r masked GFWList copy failure (got $gfw_status)"
+! grep -q '^lua:' "$CALL_LOG" || fail "ipset_r ran GFWList generation after its persistent source copy failed"
+
+: > "$CALL_LOG"
+if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=gfw MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
+	MOCK_GFW_OUTPUT="$GFW_OUTPUT" MOCK_GFW_LUA_STATUS=66 \
+	sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute GFWList Lua failure case"
+fi
+[ "$gfw_status" -eq 66 ] || fail "ipset_r masked GFWList generator failure (got $gfw_status)"
+grep -q '^lua:' "$CALL_LOG" || fail "ipset_r did not exercise the GFWList generator failure"
+[ ! -e "$GFW_OUTPUT" ] || fail "failed GFWList generation left a published output"
+echo "Shadowsocks GFWList setup status propagation regression: PASS"
+
+
+# ipset -! tolerates duplicate members but still reports real backend failures.
+# Every requested member must be added or the owning firewall stage must stop.
+for failed_add in 1 2 3 4 5 6; do
+	: > "$CALL_LOG"
+	if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+		MOCK_IPSET_FAIL_CALL="$failed_add" MOCK_IPSET_FAIL_STATUS=59 \
+		MOCK_LAN_GM_IP='198.51.100.10 198.51.100.11' \
+		MOCK_WAN_BP_IP='203.0.113.10 203.0.113.11' \
+		MOCK_WAN_FW_IP='192.0.2.10 192.0.2.11' \
+		sh "$IPSET_RULE_FIXTURE"); then
+		:
+	else
+		fail "ipset_r fixture could not execute ipset add failure $failed_add"
+	fi
+	[ "$ipset_status" -eq 59 ] ||
+		fail "ipset_r masked ipset add failure $failed_add (got $ipset_status)"
+	[ "$(grep -c '^ipset_add:' "$CALL_LOG")" -eq "$failed_add" ] ||
+		fail "ipset_r continued adding addresses after ipset failure $failed_add"
+done
+echo "Shadowsocks ipset address insertion status propagation regression: PASS"
+
+IPSET_CALL_LOG="$TMP_DIR/fw-ipset-calls.log"
+for lancon in all bip; do
+	for failed_add in 1 2; do
+		: > "$CALL_LOG"
+		: > "$IPSET_CALL_LOG"
+		if fw_rule_output=$(CALL_LOG="$CALL_LOG" IPSET_CALL_LOG="$IPSET_CALL_LOG" \
+			MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 MOCK_LANCON="$lancon" \
+			MOCK_LAN_FP_IP='192.0.2.10 192.0.2.11' \
+			MOCK_IPSET_FAIL_CALL="$failed_add" MOCK_IPSET_FAIL_STATUS=59 \
+			sh "$FW_RULE_FIXTURE"); then
+			:
+		else
+			fail "fw_rule fixture could not execute $lancon ipset add failure $failed_add"
+		fi
+		[ "$fw_rule_output" -eq 59 ] ||
+			fail "fw_rule masked $lancon ipset add failure $failed_add (got $fw_rule_output)"
+		[ "$(wc -l < "$IPSET_CALL_LOG" | tr -d ' ')" -eq "$failed_add" ] ||
+			fail "fw_rule continued adding fplan addresses after $lancon failure $failed_add"
+		[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 9 ] ||
+			fail "fw_rule continued with iptables commands after $lancon ipset failure $failed_add"
+	done
+done
+echo "Shadowsocks fplan address insertion status propagation regression: PASS"
+
+# LANCON=all inserts one additional fplan bypass rule. Its failure must stop
+# fw_rule before the later REDIRECT and preserve the iptables exit status.
+: > "$CALL_LOG"
+if fw_rule_output=$(CALL_LOG="$CALL_LOG" IPSET_CALL_LOG="$IPSET_CALL_LOG" \
+	MOCK_FAIL_CALL=10 MOCK_FAIL_STATUS=47 MOCK_LANCON=all \
+	MOCK_LAN_FP_IP='192.0.2.10 192.0.2.11' \
+	MOCK_IPSET_FAIL_CALL=0 MOCK_IPSET_FAIL_STATUS=59 sh "$FW_RULE_FIXTURE"); then
+	:
+else
+	fail "fw_rule fixture could not execute LANCON=all fplan rule failure"
+fi
+[ "$fw_rule_output" -eq 47 ] ||
+	fail "fw_rule masked LANCON=all fplan iptables failure (got $fw_rule_output)"
+[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 10 ] ||
+	fail "fw_rule continued to REDIRECT after LANCON=all fplan rule insertion failed"
+grep -Fq -- '-I SS_SPEC_WAN_FW -m set --match-set fplan src -j RETURN' "$CALL_LOG" ||
+	fail "fw_rule did not exercise the LANCON=all fplan bypass insertion"
+echo "Shadowsocks fplan firewall rule status propagation regression: PASS"
+
+
+# Cleanup must preserve the first backend failure from iptables-save, rule
+# deletion, chain flush/delete and the firewall include write.
+cat > "$MOCK_BIN/iptables-save" <<'EOF_FLUSH_IPTABLES_SAVE'
+#!/bin/sh
+if [ "$1" = "-t" ]; then table=$2; else table=all; fi
+printf '%s\n' "$table" >> "$SAVE_LOG"
+if [ "$MOCK_SAVE_FAIL_TABLE" = "$table" ]; then
+	exit "$MOCK_SAVE_FAIL_STATUS"
+fi
+printf '*%s\n' "$table"
+printf ':SS_SPEC_TEST - [0:0]\n'
+printf '%s\n' '-A PREROUTING -m comment --comment "SS_SPEC_TEST" -j SS_SPEC_TEST'
+printf 'COMMIT\n'
+EOF_FLUSH_IPTABLES_SAVE
+chmod 755 "$MOCK_BIN/iptables-save" || fail "could not create iptables-save mock"
+
+cat > "$MOCK_BIN/iptables" <<'EOF_FLUSH_IPTABLES'
+#!/bin/sh
+printf '%s\n' "$*" >> "$IPTABLES_LOG"
+case " $* " in
+	*" -D "*) operation=delete ;;
+	*" -F "*) operation=flush ;;
+	*" -X "*) operation=delete-chain ;;
+	*) operation=other ;;
+esac
+if [ "$MOCK_IPTABLES_FAIL_OP" = "$operation" ]; then
+	exit "$MOCK_IPTABLES_FAIL_STATUS"
+fi
+exit 0
+EOF_FLUSH_IPTABLES
+chmod 755 "$MOCK_BIN/iptables" || fail "could not create iptables mock"
+
+FLUSH_STATUS_FIXTURE="$TMP_DIR/ss-rules-flush-status.sh"
+{
+	cat <<'EOF_FLUSH_STATUS_HEADER'
+#!/bin/bash
+TAG=SS_SPEC_
+FWI="$MOCK_FWI"
+. "$DNSMASQ_HELPER"
+ss_dnsmasq_remove_exact_directive() { return 0; }
+ip() { return 0; }
+ipset() { return 0; }
+mv() {
+	if [ "${MOCK_FWI_MV_FAIL_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_FWI_MV_FAIL_STATUS"
+	fi
+	command mv "$@"
+}
+EOF_FLUSH_STATUS_HEADER
+	sed -n '/^ss_publish_empty_firewall_include() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	sed -n '/^flush_r() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	cat <<'EOF_FLUSH_STATUS_FOOTER'
+if flush_r; then actual=0; else actual=$?; fi
+printf '%s\n' "$actual"
+EOF_FLUSH_STATUS_FOOTER
+} > "$FLUSH_STATUS_FIXTURE"
+
+SAVE_LOG="$TMP_DIR/flush-save.log"
+IPTABLES_LOG="$TMP_DIR/flush-iptables.log"
+: > "$SAVE_LOG"
+: > "$IPTABLES_LOG"
+
+for save_case in 'nat:61:0' 'mangle:62:3'; do
+	save_table=${save_case%%:*}
+	save_rest=${save_case#*:}
+	save_status=${save_rest%%:*}
+	expected_calls=${save_rest#*:}
+	: > "$SAVE_LOG"
+	: > "$IPTABLES_LOG"
+	FLUSH_SENTINEL="$TMP_DIR/flush-save-failure"
+	printf 'keep-last-good\n' > "$FLUSH_SENTINEL"
+	if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+		MOCK_SAVE_FAIL_TABLE="$save_table" MOCK_SAVE_FAIL_STATUS="$save_status" \
+		MOCK_IPTABLES_FAIL_OP=none MOCK_IPTABLES_FAIL_STATUS=63 MOCK_FWI="$FLUSH_SENTINEL" \
+		bash "$FLUSH_STATUS_FIXTURE"); then
+		:
+	else
+		fail "flush_r fixture failed during iptables-save $save_table error case"
+	fi
+	[ "$flush_status" -eq "$save_status" ] ||
+		fail "flush_r masked iptables-save $save_table failure (got $flush_status)"
+	[ "$(tail -n 1 "$SAVE_LOG")" = "$save_table" ] ||
+		fail "flush_r continued beyond failed iptables-save $save_table"
+	[ "$(wc -l < "$IPTABLES_LOG" | tr -d ' ')" -eq "$expected_calls" ] ||
+		fail "flush_r issued iptables commands after failed iptables-save $save_table"
+	[ "$(cat "$FLUSH_SENTINEL")" = 'keep-last-good' ] ||
+		fail "flush_r replaced firewall state after iptables-save $save_table failed"
+done
+
+for operation_case in 'delete:63:1' 'flush:64:2' 'delete-chain:65:3'; do
+	operation=${operation_case%%:*}
+	operation_rest=${operation_case#*:}
+	operation_status=${operation_rest%%:*}
+	expected_calls=${operation_rest#*:}
+	: > "$SAVE_LOG"
+	: > "$IPTABLES_LOG"
+	if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+		MOCK_SAVE_FAIL_TABLE=none MOCK_SAVE_FAIL_STATUS=62 \
+		MOCK_IPTABLES_FAIL_OP="$operation" MOCK_IPTABLES_FAIL_STATUS="$operation_status" \
+		MOCK_FWI="$TMP_DIR/flush-$operation-failure" bash "$FLUSH_STATUS_FIXTURE"); then
+		:
+	else
+		fail "flush_r fixture failed during iptables $operation error case"
+	fi
+	[ "$flush_status" -eq "$operation_status" ] ||
+		fail "flush_r masked iptables $operation failure (got $flush_status)"
+	[ "$(wc -l < "$IPTABLES_LOG" | tr -d ' ')" -eq "$expected_calls" ] ||
+		fail "flush_r continued after iptables $operation failed"
+done
+
+: > "$SAVE_LOG"
+: > "$IPTABLES_LOG"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+	MOCK_SAVE_FAIL_TABLE=none MOCK_SAVE_FAIL_STATUS=62 \
+	MOCK_IPTABLES_FAIL_OP=none MOCK_IPTABLES_FAIL_STATUS=63 MOCK_FWI="$TMP_DIR" \
+	bash "$FLUSH_STATUS_FIXTURE"); then
+	:
+else
+	fail "flush_r fixture failed during firewall include write error case"
+fi
+[ "$flush_status" -ne 0 ] || fail "flush_r ignored an unwritable firewall include destination"
+
+: > "$SAVE_LOG"
+: > "$IPTABLES_LOG"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+	MOCK_SAVE_FAIL_TABLE=none MOCK_SAVE_FAIL_STATUS=62 \
+	MOCK_IPTABLES_FAIL_OP=none MOCK_IPTABLES_FAIL_STATUS=63 MOCK_FWI="$TMP_DIR/flush-success" \
+	bash "$FLUSH_STATUS_FIXTURE"); then
+	:
+else
+	fail "flush_r fixture failed during successful cleanup case"
+fi
+[ "$flush_status" -eq 0 ] || fail "flush_r rejected healthy iptables cleanup"
+[ "$(wc -l < "$IPTABLES_LOG" | tr -d ' ')" -eq 6 ] ||
+	fail "flush_r did not remove both nat and mangle rules/chains"
+[ "$(cat "$TMP_DIR/flush-success")" = '#!/bin/sh' ] ||
+	fail "flush_r did not recreate an exact empty firewall include after successful cleanup"
+
+# Failed atomic replacement must preserve the previously published include.
+FLUSH_ATOMIC_SENTINEL="$TMP_DIR/flush-atomic-last-good"
+printf 'keep-last-good-after-rename-failure\n' > "$FLUSH_ATOMIC_SENTINEL"
+: > "$SAVE_LOG"
+: > "$IPTABLES_LOG"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+	MOCK_SAVE_FAIL_TABLE=none MOCK_SAVE_FAIL_STATUS=62 \
+	MOCK_IPTABLES_FAIL_OP=none MOCK_IPTABLES_FAIL_STATUS=63 \
+	MOCK_FWI="$FLUSH_ATOMIC_SENTINEL" MOCK_FWI_MV_FAIL_STATUS=66 \
+	bash "$FLUSH_STATUS_FIXTURE"); then
+	:
+else
+	fail "flush_r fixture failed during injected include rename failure"
+fi
+[ "$flush_status" -eq 66 ] || fail "flush_r masked atomic include rename failure (got $flush_status)"
+[ "$(cat "$FLUSH_ATOMIC_SENTINEL")" = 'keep-last-good-after-rename-failure' ] ||
+	fail "flush_r truncated the last-good include before replacement was ready"
+flush_stage_count=$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d \
+	-name '.shadowsocks-iptables-clear.*' | wc -l | tr -d ' ')
+[ "$flush_stage_count" -eq 0 ] || fail "flush_r left $flush_stage_count private include staging directories"
+echo "Shadowsocks firewall cleanup backend error propagation and atomic include regression: PASS"
+ "$CALL_LOG" ||
+		fail "ipset_r invoked ipset -R with an incomplete batch after producer failure $injected_status"
+	router_stage_count=$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d \
+		-name '.shadowsocks-ipset-restore.*' | wc -l | tr -d ' ')
+	[ "$router_stage_count" -eq 0 ] ||
+		fail "ipset_r left $router_stage_count private restore stages after producer failure"
+done
+echo "Shadowsocks router ipset batch producer failure propagation regression: PASS"
 
 # Domain-list generation must surface AWK/source failures while retaining
 # both previously published DNSMasq files.

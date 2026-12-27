@@ -227,6 +227,14 @@ require('if awk ' in domain_config_builder and
         'ss_publish_domain_configs || return $?' in ipset_rules and
         "Shadowsocks DNSMasq domain config failure propagation regression: PASS" in start_status_test,
         "DNSMasq domain lists must use checked private staging and retain both last-good outputs on transform failure")
+router_ipset_batch = shell_function(rules_script, "ss_restore_router_ipset_batch")
+require('gen_iplist > "$ss_ipset_stage_dir/iplist"' in router_ipset_batch and
+        'sed -e "s/^/add ss_spec_wan_ac /" "$ss_ipset_stage_dir/iplist"' in router_ipset_batch and
+        'ipset -! -R < "$ss_ipset_stage_dir/batch"' in router_ipset_batch and
+        'ss_restore_router_ipset_batch || return $?' in ipset_rules and
+        '$(gen_iplist | sed' not in ipset_rules and
+        "Shadowsocks router ipset batch producer failure propagation regression: PASS" in start_status_test,
+        "router ipset restore must be built completely in a private stage and propagate generator/filter failures before ipset execution")
 require('ipset -! -R <<-EOF || return $?' in ipset_rules and
         "Shadowsocks ipset restore batch status propagation regression: PASS" in start_status_test and
         'MOCK_IPSET_RESTORE_STATUS=61' in start_status_test,
