@@ -383,6 +383,11 @@ proc_read_identity(const char *process_name, pid_t pid,
 			PROCESS_PRESENCE_ABSENT : PROCESS_PRESENCE_UNKNOWN;
 	}
 	if (proc_parse_stat(stat_buffer, stat_length, pid, identity, &state) != 0) {
+#ifdef PROCESS_PIDFILE_TESTING
+		fprintf(stderr,
+			"proc inventory stat parse failed: pid=%ld name=%s errno=%d data=%.*s\n",
+			(long)pid, process_name, errno, (int)stat_length, stat_buffer);
+#endif
 		*error = errno ? errno : EPROTO;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
@@ -414,6 +419,11 @@ proc_read_identity(const char *process_name, pid_t pid,
 	if (cmdline_length == 0) {
 		/* Empty cmdline cannot establish a userspace daemon identity. */
 		if (comm_matches) {
+#ifdef PROCESS_PIDFILE_TESTING
+			fprintf(stderr,
+				"proc inventory empty matching cmdline: pid=%ld name=%s comm=%s state=%c\n",
+				(long)pid, process_name, identity->comm, state);
+#endif
 			*error = EPROTO;
 			return PROCESS_PRESENCE_UNKNOWN;
 		}
@@ -422,6 +432,12 @@ proc_read_identity(const char *process_name, pid_t pid,
 	if (cmdline_length > 0) {
 		first_end = (char *)memchr(cmdline, '\0', cmdline_length);
 		if (!first_end) {
+#ifdef PROCESS_PIDFILE_TESTING
+			fprintf(stderr,
+				"proc inventory cmdline lacks NUL: pid=%ld name=%s length=%lu comm=%s\n",
+				(long)pid, process_name, (unsigned long)cmdline_length,
+				identity->comm);
+#endif
 			*error = EPROTO;
 			return PROCESS_PRESENCE_UNKNOWN;
 		}
@@ -429,6 +445,11 @@ proc_read_identity(const char *process_name, pid_t pid,
 		if (argv0_length == 0) {
 			/* A matching comm cannot replace the missing argv[0] evidence. */
 			if (comm_matches) {
+#ifdef PROCESS_PIDFILE_TESTING
+				fprintf(stderr,
+					"proc inventory empty matching argv0: pid=%ld name=%s comm=%s state=%c\n",
+					(long)pid, process_name, identity->comm, state);
+#endif
 				*error = EPROTO;
 				return PROCESS_PRESENCE_UNKNOWN;
 			}
@@ -733,8 +754,14 @@ process_inventory_scan_with_ops(const char *process_name,
 			non_init_pid_seen = 1;
 		state = proc_read_identity(process_name, pid, &identity, ops, context,
 					   &error);
-		if (state == PROCESS_PRESENCE_UNKNOWN)
+		if (state == PROCESS_PRESENCE_UNKNOWN) {
+#ifdef PROCESS_PIDFILE_TESTING
+			fprintf(stderr,
+				"proc inventory scan unknown: pid=%ld name=%s errno=%d\n",
+				(long)pid, process_name, error);
+#endif
 			goto failed;
+		}
 		if (state == PROCESS_PRESENCE_ABSENT)
 			continue;
 

@@ -1,26 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`8f182225e6679604a6e4ed5ec963da400e0a963e`；本次修正 XY-C1 firmware-update notification checker 中 IAPP stop contract，checker、handoff、dev log 同一 tree/commit，expected-SHA non-force 更新。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup 恢复和分支状态确认只完成一次。
-- 产品修复 `0298dcff23c46e710bc088841b23281306212b10` 标准化 MTD save/erase system wait status；`2b067d9...` 标准化无线 MLME RadioOn 状态。
+- 当前 parent/main：`d7fea819213178d34e48a2d2df906dd3fe972250`；本次增加仅在 `PROCESS_PIDFILE_TESTING` 下生效的 procfs inventory 诊断，不影响固件生产编译。完整 tree/单一 commit/expected-SHA non-force 更新。
+- 备份 `backup/pre-plugin-overhaul-2026-11-14` 冻结只读；启动恢复和 main/backup 核查已在对话开始时完成。
+- 最近产品修复：`2b067d9...` wireless MLME RadioOn wait status；`0298dcf...` MTD save/erase wait status。`bfbd914...` Wireless workflow test PASS，`663f748...` WAN route PASS，`2923aa7...` AliDDNS PASS，`8f18222...` MTD PASS。
 
-## 本轮 CI 结果
-- WAN route exact-head #52081521330（SHA `663f748e110a85512f06594041fea6f9dd80cc57`）SUCCESS，IPv6 compact command contract 通过。
-- Wireless radio state exact-head #52081083642（SHA `bfbd91400b33a9862fcea0364ad1e4adaeefaf32`）SUCCESS；XY-C1 #52081083635 FAIL 于 firmware notification checker IAPP stop source assertion。相同 IAPP stop stale assertion 导致 #52081136298（SHA `feca1ed...`）FAIL。
-- 根因：`stop_services()` 已不直接 `system("/usr/bin/iappd.sh stop")`，而是通过 `RECORD_SERVICE_STOP(..., stop_ralink_iappd_script())` 统一 stop error capture；helper 清零 errno、捕获 system wait status/errno、调用 `rc_service_system_command_status()` 并 restore errno。checker 仍按更旧的直接 system() 实现检查顺序。
-- 本提交把 checker 改成验证 `stop_ralink_iappd_script()` 的规范化 status contract，并验证该 helper 在 stop_services 中仍位于 mentohust 与 vlmcsd 之间；不改生产 C。
-- AliDDNS exact-head #52081428999（SHA `2923aa7...`）最近查询为 in_progress；WAN checker latest pass；XY-C1 #52081521267 (SHA 663f748...) in_progress。
+## Process inventory 当前阻塞
+- `d7fea819213178d34e48a2d2df906dd3fe972250` 的 process lifecycle run #52081944929 原始尝试和 rerun attempt 2 均在 `test_process_pidfile_missing_file_requires_inventory()` 失败：状态为 UNKNOWN，errno=EPROTO(71)，期望 UNKNOWN/EAGAIN。
+- 已确认 fail-closed 语义仍然保留；未知进程信息不会错误转换为 ABSENT/STOPPED。失败来自扫描某个 `/proc/<pid>` 时产生 EPROTO，尚未确定是 stat parser、cmdline 证据还是进程竞争。
+- 本提交只加 `PROCESS_PIDFILE_TESTING` 条件下的诊断输出（失败 PID/name/error，stat parse 的原始内容和若干 cmdline protocol errors），不改变生产逻辑。待 exact-head CI 给出具体 PID/阶段，再作最小源码修复或调整对竞争态的错误分类。
 
 ## 下一步第一项
-1. 检查本次 firmware notification checker 修复 exact-head XY-C1 Actions；确认 source check 通过并关注后续 build/TRX/artifact。
-2. 查 AliDDNS #52081428999 最终结果；若 FAIL 读取相应 job log。
-3. 查询 WAN/XY/MTD/Wireless 等最近提交的 exact-SHA Actions；避免跨 SHA 混淆。
-4. 继续审查 shell command status wrappers，不把 daemon process presence 探针的 0/1/3 协议归一化。
+1. 查询本诊断提交的 process-lifecycle exact-head Actions；从 log 读取 `proc inventory ...` 诊断行，定位 PID 和 EPROTO 来源。
+2. 修复具体 root cause，保留 UNKNOWN fail-closed、身份输出不变及 PID reuse 保护；再跑 GNU89 + ASan/UBSan。
+3. 同时核对 `d7fea819...` XY-C1 #52081944985 / AI handoff #52081944979 的最终结果。
+4. 后续再继续 OpenVPN `doSystem()` interface helper 的 wait-status/errno normalization review；不要混淆 process inventory exit-state 0/1/3 语义。
 
 ## 验证边界
-- 无完整本地 checkout；未声称本地 checker/C 编译通过。此次修正等待 exact-head XY-C1 Actions。
-- L3 仅在同一 SHA 的 Build、TRX verification、artifact upload 全 PASS 时成立；L4 实机仍未验证。
+- 无完整本地 checkout；本次只新增测试模式诊断，未声称本地运行 checker 或 C regression。
+- L3 只在同一产品 SHA 的 XY-C1 Build/TRX/artifact 全部 PASS 后成立；实体路由器 L4 未验证。
 ---
 
 # 2026-12-26 接力检查点（最新）

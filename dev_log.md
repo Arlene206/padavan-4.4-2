@@ -1,3 +1,11 @@
+## 2026-12-27 — 定位 process inventory EPROTO 失败
+
+- process-lifecycle exact-head run #52081944929 对 `d7fea819...` 的 attempt 1 和 attempt 2 均在 `test_process_pidfile_missing_file_requires_inventory()` 失败：`process_pidfile_read_identity()` 返回 UNKNOWN/EPROTO(71)，测试需要 UNKNOWN/EAGAIN。
+- fail-closed 状态没有发生降级：仍然是 UNKNOWN，identity 输出保持未发布。现有日志只能看到错误码，无法定位 `/proc` 扫描中哪个 PID/解析阶段引发 EPROTO。
+- 本提交在 `PROCESS_PIDFILE_TESTING` 编译时，记录失败 PID、process name、stat parse bytes，以及空 cmdline/argv0 或缺少 NUL 的匹配进程；非测试编译完全不启用诊断。
+- Parent SHA：d7fea819213178d34e48a2d2df906dd3fe972250。本提交不改变扫描逻辑或生产行为，待 Actions 回传阶段诊断后立即修 root cause。
+
+---
 ## 2026-12-27 — 修正 firmware notification IAPP stop source contract
 
 - XY-C1 #52081136298（SHA feca1edbc4426ff33a37e988409137392c84b10e）在 `check_firmware_update_notification.py` line 408 失败：checker 期待 `stop_services()` 直接调用 `system("/usr/bin/iappd.sh stop")`。
