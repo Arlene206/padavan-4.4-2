@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: parent main SHA `dd3f14a922625de3e12225220c1fb02d4e667a4d`; this follow-up corrects the Process checker’s multiline IAPP status-normalizer match and enables an exact-head rerun of the full Process suite.
+- Active source/test baseline at this checkpoint: main SHA `0076f6c3c9333a3a604efba353ca2e8ad6d04c2b`; the Process checker’s multiline IAPP status-normalizer contract is repaired. This slice fixes the PID 1 notification checker’s equivalent multiline ttyd status-aggregation matcher.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,22 +51,21 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact main SHA `dd3f14a922625de3e12225220c1fb02d4e667a4d` contains the runtime listener first-errno preservation fix and the Firewall-specific source-contract checker. Exact-head Firewall Startup Stability run `52030565631` on this SHA completed PASS.
-2. The Process lifecycle regression on parent `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`, run `52030405745`, reached step 129 after steps 1–128 PASS. Step 129 failed in `scripts/check_process_lifecycle_integration.py` because the checker compared a multiline `wireless_restart_system_status()` source call against a token with the newline/tabs removed. Raw checks for the system call, errno capture and log message passed; the ordering assertion failed only at `status_normalize in block`.
-3. Production `net_wifi.c` intentionally formats the normalizer over two lines:
-   `iappd_restart_status = wireless_restart_system_status(`
-   then `iappd_restart_status, iappd_restart_errno);`.
-   Updated the checker to build a whitespace-free view for the full ordering chain (clear errno → system() → errno capture → status normalization → diagnostic → sticky isolation status → return). Raw source assertions for call spelling, logs and error arguments remain intact.
-4. This checker file is already included in the Process workflow's push and pull_request path filters. The correction therefore triggers a new Process run on the new exact SHA. Parent run step 130–153 (including RC flash, LAN, USB printer, LAN auth, DNSMasq, WLAN NVRAM, procps, xl2tpd, xupnpd and wireless restart regressions) was skipped after step 129 and must execute on the new run.
-5. Exact `dd3f14a` Firewall Startup Stability `52030565631` PASS. No product source changes in this slice. Local test execution NOT RUN; exact-head Process CI is required.
-6. Current-source XY-C1 L3 remains NOT VERIFIED; historical source-equivalent evidence on `2d27400` is not current. L4 router hardware NOT VERIFIED.
+1. Product/test baseline remains the source tree from `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; later commits `dd3f14a` and `0076f6c` only changed checkers and handoff/log records. The runtime firewall first-errno preservation fix is validated by Firewall Startup Stability run `52030565631` on exact SHA `dd3f14a` (PASS).
+2. The Process lifecycle IAPP normalizer checker failure from parent `08b39b6` is corrected in `0076f6c`. Exact Process run `52031038732` is attached to `0076f6c3c9333a3a604efba353ca2e8ad6d04c2b` and was IN_PROGRESS at the last check; it must complete the full run, including steps 129–153 skipped on the parent.
+3. PID 1 notification queue run `52030405708` on the same product-source baseline failed only in the final inline Python source contract at line 449. The checker's raw `services_once.index()` could not match the multiline `rc_service_start_status_with_errno()` call in `start_services_once()`. Production captures the ttyd start/stop errno and aggregates the status; the source-order checker is now changed to use a whitespace-normalized view while retaining raw diagnostic/errno assertions.
+4. The PID 1 checker fix and updated checkpoint are committed together in this follow-up; no product C changed. The workflow file itself is a push-path trigger, so inspect its new exact-head Actions run.
+5. Other exact-parent `08b39b6` source-check failures remain for separate triage: SSH detached startup rollback (`52030405735`, `check_sshd_start_rollback.py:56`), networkmap signal lifecycle (`52030405531`, `check_networkmap_signals.py:507`), and detect_internet (`52030405813`, final inline source-contract `ValueError`). These have not been proven to be product-code failures; compare each expected token with the live source before changing code.
+6. Local tests NOT RUN. Current-source XY-C1 L3 NOT VERIFIED; L4 router hardware NOT VERIFIED.
 
 ## Verification boundary
 
 - Exact `dd3f14a` Firewall Startup Stability run `52030565631` PASS.
-- Parent `08b39b6` Process run `52030405745`: steps 1–128 PASS; step 129 FAILED on the checker’s multiline IAPP normalizer match; steps 130–153 SKIPPED.
-- This commit updates the Process checker only (plus handoff/log). Production C and C regression tree are unchanged. Local tests NOT RUN.
-- Exact-head Process rerun required. XY-C1 current-source L3 NOT VERIFIED; L4 NOT VERIFIED.
+- Exact current-head Process run `52031038732` on `0076f6c` was IN_PROGRESS at last poll; its full downstream step sequence must finish before the umbrella is called PASS.
+- Parent `08b39b6` PID 1 notification run `52030405708` failed at the final Python source matcher (line 449) after earlier C regression/source assertions passed. The corrected workflow matcher in this commit normalizes the multiline ttyd aggregation call; new exact-head run required.
+- Parent `08b39b6` SSH startup (`52030405735`), networkmap (`52030405531`) and detect_internet (`52030405813`) source checks also failed and remain queued for independent triage.
+- This slice changes the PID 1 workflow checker plus handoff/log only. Product source and tests unchanged; local tests NOT RUN.
+- Current-source XY-C1 L3 NOT VERIFIED; L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -76,11 +75,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect the push Actions attached to that exact SHA:
-- Process Lifecycle Regression: require step 129 to pass with whitespace-normalized source-order matching, then inspect all steps 130–153 that were skipped on `08b39b6`.
-- Confirm the existing firewall errno policy regression still passes in the Process run (and keep the exact `dd3f14a` Firewall Startup PASS as separate evidence).
-- Fix the first subsequent real failure without weakening fail-closed/source-contract assertions.
-- Once the full Process regression is green, select the next caller-backed P1 defect from `REFACTOR_ROADMAP.md`. XY-C1 L3/L4 remain separate verification gates.
+Fetch live `main`, then inspect Actions attached to that exact SHA:
+- PID 1 notification queue stability: confirm the normalized ttyd stop-capture → diagnostic → status-aggregation order check passes.
+- Process lifecycle run `52031038732` must complete on exact head `0076f6c`; inspect step 129 onward and repair the first real checker/runtime failure.
+- Continue exact-parent `08b39b6` checker triage, starting with SSH startup rollback, networkmap signal lifecycle, and detect_internet. Compare each failed literal/offset against current source; preserve the fail-closed runtime behavior.
+- Once those inherited validation failures are closed, continue a distinct caller-backed P1 RC/PID 1 lifecycle defect from `REFACTOR_ROADMAP.md`. XY-C1 L3/L4 remain separate gates.
 
 ## Standing rules
 

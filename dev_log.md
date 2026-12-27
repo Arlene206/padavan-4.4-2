@@ -1,3 +1,11 @@
+## 2026-12-27 — Normalize PID 1 ttyd status aggregation checker
+
+- Exact product-source parent `08b39b6`, PID 1 notification queue run `52030405708`, reached the final inline source contract and failed at line 449 with `ValueError: substring not found`. `start_services_once()` formats the `rc_service_start_status_with_errno()` aggregation call across two lines; the checker concatenated its expected string fragments but searched the raw source block.
+- Production captures both ttyd start/stop errno values and aggregates the result. Updated only the workflow checker to compare stop capture, failure diagnostic and aggregation in a whitespace-normalized view; raw log argument checks remain. A JS simulation against the current `services.c` confirmed the expected order.
+- Exact current-head Process run `52031038732` on `0076f6c` was IN_PROGRESS at last poll. Exact `dd3f14a` Firewall Startup Stability run `52030565631` PASS. Local shell/C workflow tests NOT RUN; this commit triggers the PID 1 workflow. XY-C1 L3 and router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-26 — Fix multiline IAPP restart status checker
 
 - Exact Process run `52030405745` on parent `08b39b6` passed steps 1–128, then failed step 129 in the IAPP restart source-contract check. The checker compared a raw source block against a normalizer token with all whitespace removed; the production call is intentionally split across two lines.

@@ -577,12 +577,24 @@ jobs:
           ttyd_log = services_once.index('"ttyd boot startup/containment failed (status=%d, errno=%d)"')
           ttyd_log_end = services_once.index(");", ttyd_log)
           assert "ttyd_start_status, ttyd_start_errno" in services_once[ttyd_log:ttyd_log_end]
-          ttyd_merge = services_once.index(
-              "start_status = rc_service_start_status_with_errno("
-              "start_status, ttyd_start_status, ttyd_start_errno);",
-              ttyd_stop_capture,
+          # The aggregation call is wrapped across two lines in the C source.
+          # Use one normalized view for ordering offsets; keep the raw log
+          # argument checks above so diagnostics and errno values stay exact.
+          services_once_compact = " ".join(services_once.split())
+          ttyd_stop_call_compact = " ".join(ttyd_stop_call.split())
+          ttyd_stop_at_compact = services_once_compact.index(ttyd_stop_call_compact)
+          ttyd_stop_capture_compact = services_once_compact.index(
+              "ttyd_start_errno = errno;", ttyd_stop_at_compact
           )
-          assert ttyd_stop_capture < ttyd_log < ttyd_merge
+          ttyd_log_compact = services_once_compact.index(
+              '"ttyd boot startup/containment failed (status=%d, errno=%d)"'
+          )
+          ttyd_merge = services_once_compact.index(
+              "start_status = rc_service_start_status_with_errno("
+              " start_status, ttyd_start_status, ttyd_start_errno);",
+              ttyd_stop_capture_compact,
+          )
+          assert ttyd_stop_capture_compact < ttyd_log_compact < ttyd_merge
           for name, launcher in (
               ("ttyd", 'eval("/usr/bin/ttyd.sh", "start")'),
                         ("ss_tunnel", 'eval("/usr/bin/ss-tunnel.sh","start")'),
