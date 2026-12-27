@@ -228,11 +228,21 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 		}
 
 #if ENABLE_FEATURE_DHCP6_AUTH
-		/* update authentication parameters */
+		/* Updating authentication state is required before accepting Reply. */
 		if (update_authparam(ia, authparam)) {
+			int auth_errno = errno;
+			int cleanup_status, cleanup_errno;
+
 			bb_info_msg("can't update authentication param for %s, ID: %u",
 				dhcp6optstr(iac->type), iac->iaid);
-			remove_ia(ia);
+			cleanup_status = remove_ia(ia);
+			cleanup_errno = errno;
+			ia_error = dhcp6c_ia_auth_failure_status(
+				-1, auth_errno, cleanup_status, cleanup_errno);
+			first_error = dhcp6c_ia_first_error(first_error, ia_error);
+			if (cleanup_status != 0)
+				bb_error_msg("can't complete IA cleanup after authentication failure (status=%d)",
+					     dhcp6c_ia_operation_error(cleanup_status, cleanup_errno));
 			continue;
 		}
 #endif
@@ -338,7 +348,13 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 		if (ia->ctl == NULL || !pref_isvalid(ia->ctl)) {
 			log1("%s-%u invalidated",
 				dhcp6optstr(ia->conf->type), ia->conf->iaid);
-			remove_ia(ia);
+			update_status = remove_ia(ia);
+			if (update_status != 0) {
+				ia_error = dhcp6c_ia_operation_error(update_status, errno);
+				first_error = dhcp6c_ia_first_error(first_error, ia_error);
+				bb_error_msg("can't complete invalidated IA cleanup (status=%d)",
+					     ia_error);
+			}
 			continue;
 		}
 

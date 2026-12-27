@@ -1,3 +1,12 @@
+## 2026-12-27 — Propagate DHCPv6 IA teardown failures to Reply retry
+
+- Found two ignored `remove_ia()` results inside `update_ia()`. On an authentication-state allocation failure, the client discarded the IA and continued with a zero aggregate status; similarly, an invalidated IA whose kernel address/prefix cleanup failed was retained as `cleanup_pending` but the containing Reply could still be acknowledged and its configuration callback run.
+- Authentication-state failure now contributes its original errno to the Reply result, while cleanup failure is logged and remains independently retryable. Invalidated-IA cleanup now normalizes and aggregates its failure. Both prevent accepting a Reply when required local state retirement did not complete.
+- Added GNU89 policy tests for authentication failure with successful/failed compensation and invalidated-IA cleanup retry; extended the exact-source checker to require both remove-result gates.
+- Parent SHA: `e9b91d027d088c797a763c683f8f4dae6ad26af5`. Exact-head DHCPv6 IA/Process/AI Actions: pending; no local MIPS/TRX or hardware result claimed.
+
+---
+
 ## 2026-12-27 — Fix compacted RStats signal assertion in process integration checker
 
 - Exact-head Process inventory/lifecycle run #52113311726 on `72e413af717c4086ac11160d799f4c39b756133c` passed all process scanner, PID identity, service lifecycle, wireless, bridge, notification, and detached-exec regressions. Its final integration checker failed because it searched the raw `services.c` source for a single-line `process_pidfile_signal(...)` call, while the production call is intentionally formatted across multiple lines.

@@ -162,6 +162,21 @@ dhcp6c_ia_operation_error(int status, int saved_errno)
 	return saved_errno > 0 ? saved_errno : EIO;
 }
 
+/*
+ * Updating authentication state is part of accepting an IA Reply. Preserve
+ * that primary error even if removing the now-unusable IA also fails; either
+ * failure must keep the Reply event retryable.
+ */
+static inline int
+dhcp6c_ia_auth_failure_status(int auth_status, int auth_errno,
+			      int cleanup_status, int cleanup_errno)
+{
+	int first_error = dhcp6c_ia_operation_error(auth_status, auth_errno);
+	int cleanup_error = dhcp6c_ia_operation_error(cleanup_status, cleanup_errno);
+
+	return dhcp6c_ia_first_error(first_error, cleanup_error);
+}
+
 static inline int
 dhcp6c_ia_nobinding_requires_request(int is_renew_or_rebind,
 				     int contains_nobinding)

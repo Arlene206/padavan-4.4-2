@@ -304,6 +304,29 @@ assert "dhcp6c_ia_operation_error(update_status, errno)" in update_ia
 assert "first_error = dhcp6c_ia_first_error(first_error, ia_error);" in update_ia
 assert "dhcp6c_ia_reply_reuse_allowed(ia->cleanup_pending)" in get_ia
 assert "errno = EBUSY;" in get_ia
+auth_failure = update_ia.index("if (update_authparam(ia, authparam))")
+auth_cleanup = update_ia.index("cleanup_status = remove_ia(ia);", auth_failure)
+auth_status = update_ia.index(
+    "dhcp6c_ia_auth_failure_status(-1, auth_errno, cleanup_status, cleanup_errno)",
+    auth_cleanup,
+)
+auth_retry = update_ia.index(
+    "first_error = dhcp6c_ia_first_error(first_error, ia_error);", auth_status
+)
+assert auth_failure < auth_cleanup < auth_status < auth_retry
+assert "test_authparam_failure_keeps_reply_retryable" in test
+assert "test_authparam_failure_keeps_reply_retryable();" in test
+assert "test_invalidated_ia_cleanup_failure_keeps_reply_retryable" in test
+invalidated = update_ia.index("if (ia->ctl == NULL || !pref_isvalid(ia->ctl))")
+invalid_cleanup = update_ia.index("update_status = remove_ia(ia);", invalidated)
+invalid_error = update_ia.index(
+    "ia_error = dhcp6c_ia_operation_error(update_status, errno);", invalid_cleanup
+)
+invalid_retry = update_ia.index(
+    "first_error = dhcp6c_ia_first_error(first_error, ia_error);", invalid_error
+)
+invalid_continue = update_ia.index("continue;", invalid_retry)
+assert invalidated < invalid_cleanup < invalid_error < invalid_retry < invalid_continue
 assert "return NULL;" in get_ia
 assert update_ia.index("if (ia == NULL)") < update_ia.index("dhcp6c_ia_reply_begin(")
 assert "ia_error = errno > 0 ? errno : EIO;" in update_ia

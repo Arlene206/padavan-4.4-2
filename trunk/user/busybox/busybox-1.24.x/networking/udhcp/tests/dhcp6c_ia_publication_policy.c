@@ -74,6 +74,28 @@ test_operation_error_is_retryable(void)
 }
 
 static void
+test_authparam_failure_keeps_reply_retryable(void)
+{
+	assert(dhcp6c_ia_auth_failure_status(-1, ENOMEM, 0, 0) == ENOMEM);
+	assert(dhcp6c_ia_auth_failure_status(-1, ENOMEM, -1, EBUSY) == ENOMEM);
+	assert(dhcp6c_ia_auth_failure_status(-1, 0, -1, EBUSY) == EIO);
+	assert(dhcp6c_ia_retry_required(
+		dhcp6c_ia_auth_failure_status(-1, ENOMEM, 0, 0)));
+	assert(dhcp6c_ia_retry_required(
+		dhcp6c_ia_auth_failure_status(-1, ENOMEM, -1, EBUSY)));
+}
+
+static void
+test_invalidated_ia_cleanup_failure_keeps_reply_retryable(void)
+{
+	int cleanup_error = dhcp6c_ia_operation_error(-1, EBUSY);
+
+	assert(cleanup_error == EBUSY);
+	assert(dhcp6c_ia_retry_required(cleanup_error));
+	assert(!dhcp6c_ia_retry_required(dhcp6c_ia_operation_error(0, EIO)));
+}
+
+static void
 test_control_socket_open_failure_is_retryable(void)
 {
 	static const int errors[] = { EMFILE, ENODEV, ENXIO, 0 };
@@ -528,6 +550,8 @@ main(void)
 {
 	test_partial_pd_failure_is_retried_without_reapplying_successes();
 	test_operation_error_is_retryable();
+	test_authparam_failure_keeps_reply_retryable();
+	test_invalidated_ia_cleanup_failure_keeps_reply_retryable();
 	test_control_socket_open_failure_is_retryable();
 	test_nobinding_is_detected_before_ia_suboption_application();
 	test_first_error_and_retry_gate();
