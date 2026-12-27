@@ -1,3 +1,12 @@
+## 2026-12-27 — Align compacted source assertions with LED/crond errno callers
+
+- Exact 3b PID1 mdev #52160140967 and AliyunDrive WebDAV #52160141043 failed at `scripts/check_dev_init_boot.py:939`, not in production tests: `router_compact` is formed by splitting all whitespace, including spaces inside C string literals. Updated all four LED diagnostic checks and the new crond diagnostic check to compare the actual whitespace-free compacted literals.
+- Exact 3b detect_link signal lifecycle #52160140784 and descendant a76 #52160447227 failed at inline workflow line 284 because it still required the old `int led_notify_status = notify_leds_detect_link();` declaration in the whole `rc.c` file. Updated the workflow assertion to the new declaration, explicit call assignment, immediate errno capture and errno-aware aggregate.
+- On a76, AI handoff documentation #52160447292 PASS; PID1 mdev #52160446969 and XY-C1 #52160447113 QUEUED; Process inventory #52160447120 PENDING. The new checker-only commit must be checked by exact SHA; it does not independently alter production firmware inputs.
+- No local test/build is claimed. The source checker mismatch did not establish a production code failure; it is being corrected here and will be re-run by the affected workflows.
+
+---
+
 ## 2026-12-27 — Preserve crond restart errno in initial PID1 crontab activation
 
 - Callee contract confirmed: `restart_crond()` can return `-1` with errno when lifecycle-lock acquisition fails or a fail-closed daemon-stop/start postcondition is not verified. Its `crond_lifecycle_lock_finish()` captures/restores the saved errno across lock release and diagnostics. Positive status-style configuration/timezone failures are also returned unchanged.

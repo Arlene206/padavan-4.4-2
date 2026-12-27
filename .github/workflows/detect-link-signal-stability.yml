@@ -411,7 +411,10 @@ jobs:
           tweaks = body(dispatcher, 'else if (strcmp(entry->d_name, RCN_RESTART_TWEAKS) == 0)')
           assert "rc_notify_merge_action_result(action_result, notify_leds_detect_link())" in tweaks
           assert "notify_leds_detect_link();" not in tweaks
-          assert "int led_notify_status = notify_leds_detect_link();" in dispatcher
+          assert "int led_notify_status, led_notify_errno, led_notify_error;" in dispatcher
+          assert "led_notify_status = notify_leds_detect_link();" in dispatcher
+          assert "led_notify_errno = errno;" in dispatcher
+          assert "rc_service_start_status_with_errno(" in dispatcher
           assert "if (led_notify_status != 0)" in dispatcher
           led_refresh = body(detect, "dl_refresh_front_led(void *context)")
           assert "return notify_leds_detect_link();" in led_refresh

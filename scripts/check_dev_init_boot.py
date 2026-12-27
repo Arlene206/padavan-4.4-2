@@ -937,7 +937,7 @@ led_notify_normalize = router_compact.index(
     led_notify_capture,
 )
 led_notify_log = router_compact.index(
-    '"initial detect_link LED refresh notification failed (status=%d errno=%d)"',
+    '"initialdetect_linkLEDrefreshnotificationfailed(status=%derrno=%d)"',
     led_notify_normalize,
 )
 led_notify_merge = router_compact.index(
@@ -970,7 +970,7 @@ crond_normalize = router_compact.index(
     crond_capture,
 )
 crond_log = router_compact.index(
-    '"crond restart after initial crontab update failed (status=%d, errno=%d)"',
+    '"crondrestartafterinitialcrontabupdatefailed(status=%d,errno=%d)"',
     crond_normalize,
 )
 crond_merge = router_compact.index(
@@ -1429,7 +1429,7 @@ led_notify_normalize = router_compact.index(
     led_notify_capture,
 )
 led_notify_log = router_compact.index(
-    '"initial detect_link LED refresh notification failed (status=%d errno=%d)"',
+    '"initialdetect_linkLEDrefreshnotificationfailed(status=%derrno=%d)"',
     led_notify_normalize,
 )
 led_notify_merge = router_compact.index(
@@ -1892,7 +1892,7 @@ led_notify_normalize = router_compact.index(
     led_notify_capture,
 )
 led_notify_log = router_compact.index(
-    '"initial detect_link LED refresh notification failed (status=%d errno=%d)"',
+    '"initialdetect_linkLEDrefreshnotificationfailed(status=%derrno=%d)"',
     led_notify_normalize,
 )
 led_notify_merge = router_compact.index(
@@ -2331,7 +2331,7 @@ led_notify_normalize = router_compact.index(
     led_notify_capture,
 )
 led_notify_log = router_compact.index(
-    '"initial detect_link LED refresh notification failed (status=%d errno=%d)"',
+    '"initialdetect_linkLEDrefreshnotificationfailed(status=%derrno=%d)"',
     led_notify_normalize,
 )
 led_notify_merge = router_compact.index(

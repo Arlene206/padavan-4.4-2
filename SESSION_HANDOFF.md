@@ -9,7 +9,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Base `main` for this PID1 crond restart errno-propagation fix: `3b79d6ceaa9ce555f4ba97348af63c9fbb13eb54` (`fix(rc): preserve detect_link LED signal errno`).
+- Base `main` for this caller-checker follow-up: `a76c8d3fed9a90f1ef461a7b50824823657e6484` (`fix(rc): preserve crond restart errno during boot`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
@@ -33,6 +33,8 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 - PID1 mdev security workflow issue on 88b was a missing include path: `service_start_status.c` includes `optional_daemon_policy.h`, which depends on `trunk/user/shared/src/process_inventory.h`. Commit `1000d6745c677b78b5e311b5c7be5720aa80aa31` added `-I trunk/user/shared/src`, asserted it in the workflow self-check, and tracked that header in push/PR path filters. Exact 1000d mdev run #52159618770 PASS and AI handoff docs #52159618648 PASS. Exact 1000d XY-C1 run #52159618674 completed success, but its job explicitly skipped `Build XY-C1`, `Verify TRX output`, and artifact upload (host-only validation because no firmware production input changed); this is NOT MIPS/TRX L3 evidence. WINS checker repair commit e04's XY-C1 #52159092873 failed before its source checker because raw.githubusercontent.com returned repeated HTTP 503 downloading `sys/queue.h`.
 
+- CI failures exposed by the LED/crond errno refactor are checker-contract drift, not production regressions: 3b mdev #52160140967 and AliyunDrive WebDAV #52160141043 both stopped in `scripts/check_dev_init_boot.py` because `router_compact` removes whitespace even inside C string literals; this commit fixes the four LED and one crond diagnostic assertions. 3b detect_link signal #52160140784 and descendant a76 #52160447227 failed the workflow's old `int led_notify_status = ...` assertion after PID1 correctly changed to a declaration + immediate errno capture; this commit updates that integration check to the new contract. On a76, AI docs #52160447292 PASS; PID1 mdev #52160446969 and XY-C1 #52160447113 were QUEUED; Process inventory #52160447120 was PENDING.
+
 ## Verification boundary
 
 - Only Actions with `head_sha` exactly matching the commit under test count as evidence.
@@ -42,7 +44,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head Actions for the crond errno fix. Require the PID1 mdev regression to compile/run `service_start_status.c`, Process inventory and lifecycle suites, AI docs, and XY-C1's full MIPS build + TRX verification + artifact upload on the same SHA. Inspect any failed logs.
+1. Fetch live main and inspect exact-head Actions for this checker alignment. Require PID1 mdev security, Process inventory/lifecycle, detect_link signal lifecycle, AI docs, and XY-C1's full MIPS build + TRX verification + artifact upload on the same SHA. Inspect each failure log; a host-only success or skipped firmware steps do not count as L3.
 2. Previous exact source SHA `3b79d6ceaa9ce555f4ba97348af63c9fbb13eb54` Actions at checkpoint: XY-C1 #52160141004 IN_PROGRESS, Process inventory #52160140674 QUEUED, Process lifecycle inventory #52160140984 IN_PROGRESS, PID1 mdev #52160140967 QUEUED, AI docs #52160141188 QUEUED, detect_link signal lifecycle #52160140784 QUEUED; PID1 notification queue #52160140653 was IN_PROGRESS. Reconcile these by their exact head SHA; do not infer their result from the descendant.
 3. Baseline `1000d6745c677b78b5e311b5c7be5720aa80aa31`: PID1 mdev #52159618770 PASS and AI docs #52159618648 PASS. XY-C1 #52159618674 overall success but Build XY-C1, TRX verification and artifact upload were SKIPPED (host-only; no production firmware input changed). On 88b, Process inventory #52159390051 PASS; XY-C1 #52159389977 remained IN_PROGRESS at last poll.
 4. The detect_link LED caller and its four checker copies were fixed in `3b79d6c`; this commit fixes the distinct crond restart errno path. Do not redo completed LED, WINS, SMP, boot-init checker or mdev include-path work.
