@@ -1181,8 +1181,9 @@ restart_crond_unlocked(void)
 			return timezone_status;
 	}
 
+	errno = 0;
 	stop_status = stop_crond_unlocked();
-	stop_errno = errno;
+	stop_errno = rc_service_stop_failure_errno(stop_status, errno);
 	process_state = crond_process_presence(&scan_error);
 	if (!crond_restart_can_start(stop_status, process_state)) {
 		logmessage(LOGNAME,
@@ -1234,6 +1235,29 @@ crond_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 	return status;
 }
 
+static int
+crond_stop_lifecycle_lock_finish(int lock_fd, int status, int operation_errno)
+{
+	int saved_errno = rc_service_stop_failure_errno(status, operation_errno);
+	int release_errno;
+
+	if (crond_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			logmessage(LOGNAME,
+				   "crond stop failed: cannot release lifecycle lock (errno=%d)",
+				   release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
+			return -1;
+		}
+	}
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(saved_errno);
+	else
+		errno = 0;
+	return status;
+}
+
 int
 start_crond(void)
 {
@@ -1256,7 +1280,7 @@ start_crond(void)
 int
 stop_crond(void)
 {
-	int lock_fd, status;
+	int lock_fd, status, stop_errno;
 
 	lock_fd = crond_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
@@ -1268,8 +1292,10 @@ stop_crond(void)
 		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
+	errno = 0;
 	status = stop_crond_unlocked();
-	return crond_lifecycle_lock_finish(lock_fd, status, "stop");
+	stop_errno = errno;
+	return crond_stop_lifecycle_lock_finish(lock_fd, status, stop_errno);
 }
 
 int

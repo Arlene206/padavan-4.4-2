@@ -1,3 +1,11 @@
+## 2026-12-27 — Normalize crond stop errno before inventory and lock cleanup
+
+- Caller-backed review found both `stop_crond()` and the stop phase inside `restart_crond_unlocked()` invoked `kill_services()` without first clearing errno. A nonzero stop result with errno unset could inherit stale errno; the public lock finisher also accepted the raw status/errno pair without the shared EIO fallback.
+- The public stop now clears errno, captures the operation result, and uses a stop-specific lock finisher based on `rc_service_stop_failure_errno()`; lock-release failure supersedes only a successful stop. The restart path also clears errno and normalizes the stop failure before its process inventory scan and diagnostics.
+- Added GNU89 policy checks for success, real errno, errno-less failure and positive shell wait status; the source checker now verifies both public and restart capture ordering. Exact-SHA crond Actions are pending; no local test claim.
+
+---
+
 ## 2026-12-27 — Normalize syslogd/klogd stop errno across logger lock cleanup
 
 - Caller-backed review found the direct `stop_syslogd()` and `stop_klogd()` wrappers did not clear errno before `kill_services()`. Their shared finish helper only preserved a preexisting errno/status and did not normalize an errno-less failure, so stale errno or zero could escape after a nonzero stop result.

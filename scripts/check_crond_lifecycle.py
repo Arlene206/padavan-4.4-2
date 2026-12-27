@@ -91,6 +91,13 @@ lock_finish = function_body(
 assert "crond_lifecycle_lock_release(lock_fd)" in lock_finish
 assert "cannot release lifecycle lock" in lock_finish
 assert lock_finish.index("logmessage(") < lock_finish.index("rc_service_lifecycle_restore_errno(release_errno)") < lock_finish.index("return -1;")
+stop_finish = function_body(
+    services, "crond_stop_lifecycle_lock_finish(int lock_fd, int status, int operation_errno)"
+)
+assert "rc_service_stop_failure_errno(status, operation_errno)" in stop_finish
+assert "crond_lifecycle_lock_release(lock_fd)" in stop_finish
+assert "rc_service_lifecycle_restore_errno(saved_errno)" in stop_finish
+assert "if (status == 0)" in stop_finish
 for public_name, internal_name in (
     ("start_crond(void)", "start_crond_unlocked()"),
     ("stop_crond(void)", "stop_crond_unlocked()"),
@@ -103,6 +110,16 @@ for public_name, internal_name in (
     assert public.index("logmessage(") < public.index(restore) < public.index("return -1;")
     assert internal_name in public
     assert "crond_lifecycle_lock_finish(" in public
+
+stop_public = function_body(services, "stop_crond(void)")
+stop_compact = "".join(stop_public.split())
+assert "errno=0;" in stop_compact
+assert "status=stop_crond_unlocked();" in stop_compact
+assert "stop_errno=errno;" in stop_compact
+assert "crond_stop_lifecycle_lock_finish(lock_fd,status,stop_errno)" in stop_compact
+assert stop_compact.index("errno=0;") < stop_compact.index("status=stop_crond_unlocked();")
+assert stop_compact.index("status=stop_crond_unlocked();") < stop_compact.index("stop_errno=errno;")
+assert stop_compact.index("stop_errno=errno;") < stop_compact.index("crond_stop_lifecycle_lock_finish(")
 
 assert "crond_lifecycle_lock_acquire()" in services
 assert "saved_errno > 0 ? saved_errno : EIO" in service_status
@@ -198,8 +215,11 @@ restart = function_body(services, "restart_crond_unlocked(void)")
 restart_enable_read = restart.index('"crond_enable", "1", 0, &enabled')
 restart_action = restart.index("crond_restart_action_for_configuration(config_status, enabled)")
 restart_timezone = restart.index("crond_prepare_timezone_unlocked()")
+stop_clear_errno = restart.index("errno = 0;")
 stop_call = restart.index("stop_status = stop_crond_unlocked();")
-stop_errno_capture = restart.index("stop_errno = errno;", stop_call)
+stop_errno_capture = restart.index(
+    "stop_errno = rc_service_stop_failure_errno(stop_status, errno);", stop_call
+)
 presence_scan = restart.index('process_state = crond_process_presence(&scan_error);')
 gate = restart.index("crond_restart_can_start(stop_status, process_state)")
 unconfirmed = restart.index("refusing crond restart: previous daemon absence is unconfirmed")
@@ -210,7 +230,7 @@ stop_diagnostic = restart.index("complete process inventory confirms absence", s
 stop_only = restart.index("if (action == CROND_RESTART_STOP_ONLY)", stop_diagnostic)
 disabled_return = restart.index("return stop_status;", stop_only)
 launch = restart.index("return start_crond_enabled_unlocked(1);", disabled_return)
-assert restart_enable_read < restart_action < restart_timezone < stop_call < stop_errno_capture < presence_scan < gate < unconfirmed < stop_return < unknown_errno < snapshot_busy < stop_diagnostic < stop_only < disabled_return < launch
+assert restart_enable_read < restart_action < restart_timezone < stop_clear_errno < stop_call < stop_errno_capture < presence_scan < gate < unconfirmed < stop_return < unknown_errno < snapshot_busy < stop_diagnostic < stop_only < disabled_return < launch
 assert "CROND_RESTART_ABORT" in restart and "CROND_RESTART_STOP_ONLY" in restart
 assert "crond_process_presence(&scan_error)" in restart
 assert "return process_state == PROCESS_PRESENCE_ABSENT;" in policy
@@ -373,7 +393,10 @@ for marker in (
     "test_detached_child_must_be_present",
     "test_start_probe_retries_transient_proc_identity_races",
     "test_restart_requires_confirmed_absence",
-    "crond daemon startup and restart policy: PASS",
+    "test_stop_failure_errno_is_normalized",
+    "rc_service_stop_failure_errno(-1, 0) == EIO",
+    "rc_service_stop_failure_errno(256, 0) == EIO",
+    "crond daemon startup, stop errno and restart policy: PASS",
 ):
     assert marker in test, marker
 

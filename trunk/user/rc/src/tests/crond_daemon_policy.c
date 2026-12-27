@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "crond_daemon_policy.h"
+#include "service_start_status.h"
 
 static void test_timezone_setup_failure_blocks_startup(void)
 {
@@ -38,6 +39,15 @@ static void test_restart_configuration_is_preflighted(void)
 	       CROND_RESTART_START);
 }
 
+static void test_stop_failure_errno_is_normalized(void)
+{
+	assert(rc_service_stop_failure_errno(0, EACCES) == 0);
+	assert(rc_service_stop_failure_errno(-1, EACCES) == EACCES);
+	assert(rc_service_stop_failure_errno(-1, 0) == EIO);
+	/* A positive system() wait status is not itself an errno. */
+	assert(rc_service_stop_failure_errno(256, 0) == EIO);
+}
+
 static void test_restart_requires_confirmed_absence(void)
 {
 	assert(crond_restart_can_start(0, PROCESS_PRESENCE_ABSENT));
@@ -71,6 +81,7 @@ int main(void)
 	test_start_probe_retries_transient_proc_identity_races();
 	test_restart_configuration_is_preflighted();
 	test_restart_requires_confirmed_absence();
-	puts("crond daemon startup and restart policy: PASS");
+	test_stop_failure_errno_is_normalized();
+	puts("crond daemon startup, stop errno and restart policy: PASS");
 	return 0;
 }

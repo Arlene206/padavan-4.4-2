@@ -13,6 +13,9 @@ Recover once, then execute. An audit is a means, not the default endpoint. Each 
 
 ## Active task
 
+The current caller-backed finding is in `stop_crond()` and the stop phase of `restart_crond_unlocked()`: they did not clear errno before `kill_services()`, allowing stale errno or an errno-less failure to escape. The pending atomic fix normalizes before lock cleanup and inventory scanning.
+
+
 The current caller-backed finding is in `stop_syslogd()` and `stop_klogd()`: they did not clear stale errno before `kill_services()`, and their shared lock finisher did not normalize errno-less failures. The current atomic change adds stop-specific error normalization while preserving lock-release failure precedence.
 
 
