@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 PID 1 dev_init wait-status source checker
+
+- Process regression #52087312374（exact SHA `fbc4179d21b8dc259735152ef5686182d8ab2afd`）于 `scripts/check_process_lifecycle_integration.py:87` 抛出 `ValueError: substring not found`。
+- `init.c::init_main_loop()` 实际用 `dev_init_wait_status = system(...)` 捕获 raw wait status、保存 errno，再调用 `rc_service_system_command_status()`；integration checker 仍按旧 `dev_init_status = system(...)` 和 `rc_service_start_status_with_errno()` 搜索。
+- 将 checker 的命令、errno capture 及 normalization source contract 同步到当前 PID 1 实现；与 `scripts/check_dev_init_boot.py` 的既有断言一致。仅修改测试脚本，不修改 PID 1 产品代码。
+- Parent SHA：`7958126e5a1e8026b101fa4a58222869860cdeb8`；新 SHA Process Actions 待验证。
+
+---
+
 ## 2026-12-27 — 同步 storage checker 的 _eval 返回值文档契约
 
 - USB storage #52086697707（SHA `3e4215530d057920f3230cd1bd365ed9150f59c0`）在前 64 个步骤成功后，于 caller-graph checker 第 1249 行因旧 `_eval()` 注释短语断言失败。

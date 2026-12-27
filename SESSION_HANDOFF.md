@@ -1,23 +1,25 @@
 # 2026-12-27 最新接力检查点
 
-## Git 状态
-- 当前 parent/main：`fbc4179d21b8dc259735152ef5686182d8ab2afd`；本提交同步 storage workflow 的 `_eval()` 文档返回值契约。
+## 工程基线
+- 产品/测试基线：`7958126e5a1e8026b101fa4a58222869860cdeb8`。本基线新修复 `shutdown_router()` 对自定义关机脚本的 raw `system()` wait status 误当 errno/status 传播的问题，详见 `rc.c` 与 integration checker。
+- 另有 CI checker 修正待验证：Process regression 的 dev_init source assertion 已过时，实际 `init_main_loop()` 用 `dev_init_wait_status` 并通过 `rc_service_system_command_status()` 规范化；本提交对齐这一既有产品实现。
 - 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；main-only 开发。
-- Process workflow YAML 已由 `fbc4179d...` 恢复，PID 1 MTD integration checker 也已修正到正确脚本路径；新 SHA 的 Actions 在最近一次查询时尚未出现在 run 列表。
 
 ## Exact-SHA CI
-- `3e421553...` USB storage #52086697707 在前 64 个步骤通过后，最后在 inline checker 第 1249 行失败：断言要求旧注释 `return value of executed command or errno`。
-- 当前 `trunk/user/shared/src/shutils.h` 的 `_eval()` 声明明确写为 `command exit code, or errno if execution/waiting fails`；实现和 errno 行为未变，本提交只修正过时的文档字符串断言。
-- `d24f15b7...` 的 workflow YAML 路径覆盖错误已在 `fbc4179d...` 恢复；该 SHA 的 AI handoff / Process workflow 不再应缺失 YAML 事件过滤器。确切新 run 尚待查询。
-- 本提交触及 storage workflow 自身，应触发新的 USB storage exact-SHA Actions；不得把 `3e421553...` 的失败结果归到新 SHA。
+- `fbc4179d...` Process #52087312374 FAIL 于 `scripts/check_process_lifecycle_integration.py:87`，Traceback 为 `ValueError: substring not found`。原因是 checker 仍期待旧 `dev_init_status = system(...)` 和 `rc_service_start_status_with_errno()`，而 `init.c` 现行代码使用独立 `dev_init_wait_status` 与 `rc_service_system_command_status()`。本提交同步为现行 code contract。
+- `9d2fd46a...` storage #52087369851 已执行完整 job 步骤清单；需核对最终 conclusion。
+- `7958126e...` 的 shutdown hook source correction 及其进程生命周期验证仍需新 SHA Actions 结果。
+- 上一代 `fbc4179d...` MiniUPnP parser/packet、LLTD、802.1x、workflow-size guard 均有独立 SUCCESS；Process regression 才是明确失败项。
 
 ## 下一项第一任务
-1. 检查本提交 exact-head USB storage workflow，确认 `_eval()` 文档断言通过；若后续 graph assertions 失败，定位下一条真实 traceback。
-2. 核验 `fbc4179d...` 的 Process lifecycle 与 AI handoff run，确认 YAML 恢复及 PID 1 MTD source contract。
-3. 继续审查尚未覆盖的 raw wait-status / errno-style caller 边界，保持 process presence tri-state 语义。
+1. 检查本提交 exact-head Process regression，确认 dev_init source checker 与 PID 1 当前实现对齐。
+2. 检查 `7958126e...` shutdown hook 修复在 Process regression 中的源契约；若新失败按 traceback 修复。
+3. 核对 `9d2fd46a...` USB storage run 最终状态及本提交触发的 storage run。
+4. 继续有证据地审查其余 raw `system()/doSystem()` caller；已抽样的 `rc.c`、`services.c`、`services_usb.c`、`net_wan.c`、`services_stor.c` 中仅发现自定义 shutdown hook diagnostics 问题已修，其他样本有明确归一化/tri-state 处理。
 
 ## 验证边界
 - 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或实机测试通过。
+- RC wait-status helper 已有测试覆盖 child wait statuses `256`、`32512`、signaled child `9` 归一为 `EIO`，以及 `system() == -1` 保留具体 errno；本提交 CI source contract 仍待验证。
 - L3 仅同一产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全 PASS；L4 实机验证未完成。
 ---
 
