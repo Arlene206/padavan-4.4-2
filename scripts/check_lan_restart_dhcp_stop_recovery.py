@@ -117,17 +117,18 @@ require(
     "AP rollback must capture and restore the initiating errno after rollback/resume diagnostics",
 )
 
-ap_branch = stop_body[stop_body.find("if (is_ap_mode) {", stop_body.find("stop_udhcpc_lan()")):]
+ap_branch_start = stop_body.find("if (is_ap_mode) {", stop_body.find("stop_udhcpc_lan()"))
+ap_branch = stop_body[ap_branch_start:]
 dhcp_call = stop_body.find("ap_dhcp_stop_status = stop_udhcpc_lan();")
 dhcp_capture = stop_body.find("ap_dhcp_stop_errno = lan_restart_stop_errno(ap_dhcp_stop_status, errno);")
-detector_capture = ap_branch.find("status_errno = lan_restart_stop_errno(status, errno);")
-monitor_call = ap_branch.find("monitor_resume_status = notify_run_detect_internet(2);")
-monitor_capture = ap_branch.find("monitor_resume_errno = errno;", monitor_call)
-final_log = ap_branch.find("refusing LAN teardown because AP DHCP/monitor preflight was incomplete")
-final_restore = ap_branch.find("errno = status_errno;", final_log)
+detector_capture = ap_branch_start + ap_branch.find("status_errno = lan_restart_stop_errno(status, errno);")
+monitor_call = ap_branch_start + ap_branch.find("monitor_resume_status = notify_run_detect_internet(2);")
+monitor_capture = ap_branch_start + ap_branch.find("monitor_resume_errno = errno;", monitor_call - ap_branch_start)
+final_log = ap_branch_start + ap_branch.find("refusing LAN teardown because AP DHCP/monitor preflight was incomplete")
+final_restore = ap_branch_start + ap_branch.find("errno = status_errno;", final_log - ap_branch_start)
 require(
-    dhcp_call >= 0 and dhcp_call < dhcp_capture < detector_capture < monitor_call <
-    monitor_capture < final_log < final_restore,
+    ap_branch_start >= 0 and dhcp_call >= 0 and dhcp_call < dhcp_capture <
+    detector_capture < monitor_call < monitor_capture < final_log < final_restore,
     "AP DHCP/detector/monitor errors must be captured and restored around diagnostics",
 )
 require("gateway_errno = lan_restart_stop_errno(gateway_status, errno);" in stop_body,

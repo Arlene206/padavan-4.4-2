@@ -1,3 +1,11 @@
+## 2026-12-27 — Correct LAN errno checker offset coordinates
+
+- Exact-SHA LAN workflow #52129177323 on `e5ed87694368dec29c6611993ff4847f5fd6cc62`: the GNU89 `-Wall -Wextra -Werror` ASan/UBSan LAN restart policy executable passed. The integration checker alone failed because it compared DHCP call offsets measured against the full stop function with monitor/diagnostic offsets measured against an AP-branch substring.
+- Corrected the checker to convert AP-branch positions back to the enclosing function's coordinate system before asserting DHCP stop → errno capture → detector stop capture → monitor resume capture → final log → errno restore order. No product source or regression policy changes.
+- The new checker fix is on the next exact-main SHA; rerun LAN workflow and inspect source checker outcome.
+
+---
+
 ## 2026-12-27 — Repair storage/Samba CI source-contracts after errno fix
 
 - Exact SHA `20f9c54a8edb4361e5c08791929fdd21f51293ab` results: vsftpd config PASS, storage-enable PASS, shared POSIX lock PASS; Storage daemon stop errno #52128170877 failed only at stale `errno=stop_errno;` matcher, and Samba config #52128170638 failed before assertions due an extra indentation level in the newly inserted embedded Python checker.
