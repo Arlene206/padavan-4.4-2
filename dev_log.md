@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 USB printer hook wait-status source contract
+
+- USB storage hotplug workflow #52083353836（SHA `8d56cca8f8dc5c0434215c2277c09b1af8dad5b6`）的 storage caller graph 已通过此前的 RWFS/MTD, reset_ss, restore-transaction, lock-boundary assertions，最终在 optional printer-hook source assertion 失败。
+- `services_usb.c::exec_printer_daemons()` 已正确把 `doSystem()` 返回的 raw wait status 单独存入 `hook_wait_status`，捕获 `hook_errno`，通过 `rc_service_system_command_status()` 变成 errno-style `start_status`，失败时恢复 errno，再聚合 first status。旧 checker 仍查找 `start_status = doSystem(...)`，随后在 `printer_start.index()` 抛出 ValueError。
+- 更新 `.github/workflows/storage-hotplug-stability.yml` 中的源契约，精确检查 wait-status、errno 捕获、normalization 与聚合的顺序；生产 C 逻辑没有改动。新 SHA 的 storage workflow 会重新运行该检查。
+- Parent SHA：`b94928706110cfbc2d2b847ba551c323add0b078`。未本地运行 Python workflow checker。
+
+---
+
 ## 2026-12-27 — 对齐 PID 1 copyscripts wait-status checker
 
 - Process lifecycle regression #52083353545（源 SHA `8d56cca8f8dc5c0434215c2277c09b1af8dad5b6`）中 PID 1 clock C policy 测试本身 PASS、dev_init shell regression PASS、copyscripts CA/sensitive-publication tests PASS；最后的 `scripts/check_dev_init_boot.py` 在旧 copyscripts source assertion 抛出 ValueError。

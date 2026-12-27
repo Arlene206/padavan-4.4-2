@@ -1422,9 +1422,22 @@ jobs:
           assert "start_status = start_u2ec();" in printer_start
           assert "start_status = start_lpd();" in printer_start
           assert printer_start.count("rc_first_service_start_status(") == 6
-          hook_launch = printer_start[printer_start.index('start_status = doSystem("%s %s", opt_printer_script, dev_lp);'):printer_start.index("start_status = start_p910nd(dev_lp);")]
+          hook_launch = printer_start[printer_start.index('hook_wait_status = doSystem("%s %s", opt_printer_script, dev_lp);'):printer_start.index("start_status = start_p910nd(dev_lp);")]
+          assert "int hook_wait_status, hook_errno;" in hook_launch
+          assert "errno = 0;" in hook_launch
+          assert "hook_errno = errno;" in hook_launch
+          hook_launch_compact = "".join(hook_launch.split())
+          assert "start_status=rc_service_system_command_status(hook_wait_status,hook_errno);" in hook_launch_compact
+          assert "errno = start_status;" in hook_launch
           assert "first_status = rc_first_service_start_status(first_status, start_status);" in hook_launch
-          assert hook_launch.index("if (start_status != 0)") < hook_launch.index("first_status = rc_first_service_start_status(")
+          assert (
+              hook_launch.index("errno = 0;")
+              < hook_launch.index("hook_wait_status = doSystem(")
+              < hook_launch.index("hook_errno = errno;")
+              < hook_launch_compact.index("rc_service_system_command_status(")
+              < hook_launch.index("if (start_status != 0)")
+              < hook_launch.index("first_status = rc_first_service_start_status(")
+          )
           assert "return first_status;" in printer_start
 
           assert '#include "usb_printer_lifecycle_lock.h"' in usb

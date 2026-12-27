@@ -1,27 +1,27 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 parent/main：`2fdef56385d87273dc4cce09eb2418a63834de2b`；本提交只修正 PID 1 启动流程 source checker，生产源码没有变化。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动协议、分支确认、接力资料恢复已在本对话开始完成，不要重复。
-- `8d56cca8f8dc5c0434215c2277c09b1af8dad5b6` 修复 process inventory 长 procfs comm 导致 EPROTO；`ec3c282...` 修复 GPIO MTD erase checker；`2fdef563...` 修复 OpenVPN TAP/TUN command wait-status normalization。
+- 本次 parent/main：`b94928706110cfbc2d2b847ba551c323add0b078`；本提交同步 USB storage workflow 内 printer hook 的 source checker 与实际 wait-status wrapper。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复及 main/backup 核查已在本对话初始阶段做过，不重复。
+- `8d56cca...` 修复 process inventory 长 procfs comm EPROTO；`ec3c282...` 修复 GPIO MTD checker；`2fdef563...` 修复 OpenVPN TAP/TUN raw wait-status；`b949287...` 修复 PID 1 copyscripts source checker。
 
-## 本轮 exact-SHA CI 状态
-- GPIO Button checker fix `ec3c282...`：run #52083439852 SUCCESS，GNU89 + ASan/UBSan policy tests 与 source checker 全部 PASS。
-- Process inventory/lifecycle workflow `8d56cca...`：Process inventory scanner C/ASan/UBSan #52083353559 PASS；Shared procps #52083353577 PASS；大套件 #52083353545 FAIL 于 `scripts/check_dev_init_boot.py:834` 的过时 copyscripts source assertion。PID1 clock C test 本身 PASS，dev_init 和 copyscripts shell tests PASS。
-- 该失败根因是 checker 未跟上实际 `rc.c::init_router()` 的 `system()` wait-status 捕获与 `rc_service_system_command_status()` 归一化。本提交同步该 contract，尚待新 SHA Actions。
-- OpenVPN fix `2fdef563...` 刚推送；`VPN server lifecycle` #52083738802 与 Process lifecycle inventory #52083738713 在最近查询时均 queued，等待 exact-head 结果。
+## 近期失败和修复状态
+- GPIO Button `ec3c282...` exact-head run #52083439852 SUCCESS。
+- Process inventory big workflow `8d56cca...` run #52083353545 曾因 PID1 copyscripts checker 过时失败；生产 `rc.c` 实际用 `system()` wait-status capture + `rc_service_system_command_status()`。同步 checker 的 commit `b949287...` 已在 main，但其 Process workflow #52083799440 上次查询 QUEUED，尚无 PASS 证据。
+- OpenVPN TAP/TUN normalization commit `2fdef563...`：已检查 diff，四个 helper 的每条直接 doSystem() 命令都捕获 wait status/errno 并经 `openvpn_command_wait_status()`；helper regression 覆盖 child exit 256 / system -1 errno；VPN server lifecycle #52083738802 在上次查询 QUEUED，待 exact-SHA 验证。
+- USB storage old run #52083353836 在大范围测试全部通过后，最后的 inline source checker 对 `exec_printer_daemons()` optional printer hook 仍期待 `start_status = doSystem(...)`；实际源码已改为 `hook_wait_status` + `hook_errno` + `rc_service_system_command_status()`。本提交更新 workflow checker，待新 SHA storage-hotplug run。
+- `8d56cca...` XY-C1、DBDC、NVRAM 等先前存在 in-progress/pending 项，后续重新查询真实状态；不得以其他 SHA 结果替代。
 
 ## 下一项第一任务
-1. 检查本提交 exact-head Process lifecycle regression 的 job/log；确认 `check_dev_init_boot.py` 通过，若另有失败继续定位并修复。
-2. 检查 OpenVPN `2fdef563...` 的 VPN server lifecycle #52083738802；验证 GNU89/ASan/UBSan helper tests 和 `check_vpn_server_lifecycle.py` source contract。
-3. 检查 `8d56cca...` 的 XY-C1 build/TRX/artifact、Wireless DBDC、NVRAM transaction exact-SHA 结果；PENDING 时继续独立任务。
-4. 后续继续审查其它 RC shell wrappers 的 raw wait-status/errno leak；不要混同 shell command status 与 daemon process presence 0/1/UNKNOWN。
+1. 检查本提交 exact-head USB storage workflow 的 `Verify whole storage caller graph...` 步骤；确认 printer hook contract pass，若仍失败根据新 log 修。
+2. 同时检查 `b949287...` Process inventory run #52083799440，`2fdef563...` VPN server lifecycle #52083738802，读取失败 job logs 再继续。
+3. 继续从 `doSystem()/system()` call graph 中筛查真正进入 errno-style caller 的 raw wait-status 泄漏；每项独立做源码修复、回归测试和对应 source checker，避免把 shell status 与 process inventory status 混淆。
+4. 复核 XY-C1 build/TRX/artifact 与 DBDC/NVRAM exact SHA 状态；PENDING 不阻塞独立任务。
 
 ## 验证边界
-- 当前没有完整本地 checkout/toolchain；未声称本地执行 Python checker、C tests、MIPS build 或实机验证。
-- Process inventory C/ASan/UBSan exact-head evidence #52083353559/#52083353577 PASS；Process full workflow #52083353545 在 8d56 SHA FAIL 于过时 checker；新 SHA 待验证。
-- GPIO fix exact-head evidence #52083439852 SUCCESS。
-- L3 需同一产品 SHA 的 XY-C1 Build、TRX verification、artifact upload 全 PASS；实体设备 L4 未验证。
+- 没有完整本地 checkout/toolchain；本轮未声称本地执行 Python、GNU89、ASan/UBSan 或 MIPS build。
+- GPIO exact-head #52083439852 SUCCESS；Process checker fix、OpenVPN normalization、USB hook checker 均等待各自准确 SHA Actions。
+- L3 需同一产品源 SHA 的 Build、TRX verify、artifact upload 全 PASS；实机 L4 未验证。
 
 ---
 
