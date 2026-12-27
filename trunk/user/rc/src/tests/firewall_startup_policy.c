@@ -45,6 +45,39 @@ test_firewall_failure_degrades_router_readiness(void)
 }
 
 static void
+test_firewall_restore_errno_is_captured_independently(void)
+{
+	int nat_status = -1, nat_errno;
+	int ipv4_status = -1, ipv4_errno;
+	int ipv6_status = -1, ipv6_errno;
+	int startup_status;
+
+	/* Simulate independent -1/errno restores before later operations clobber errno. */
+	errno = 0; errno = ENOSPC; nat_errno = errno;
+	errno = 0; errno = EACCES; ipv4_errno = errno;
+	errno = 0; errno = ETIMEDOUT; ipv6_errno = errno;
+	errno = EBADF;
+	nat_status = rc_service_start_failure_errno(nat_status, nat_errno);
+	ipv4_status = rc_service_start_failure_errno(ipv4_status, ipv4_errno);
+	ipv6_status = rc_service_start_failure_errno(ipv6_status, ipv6_errno);
+	assert(nat_status == ENOSPC);
+	assert(ipv4_status == EACCES);
+	assert(ipv6_status == ETIMEDOUT);
+	assert(rc_service_start_failure_errno(EPERM, 0) == EPERM);
+	assert(rc_service_start_failure_errno(-1, 0) == EIO);
+
+	startup_status = firewall_startup_policy_wan_failure_status(
+		0, 0, 1, ipv4_status, 1, ipv6_status, 1, nat_status, 0, 0, 0);
+	assert(startup_status == ENOSPC);
+	startup_status = firewall_startup_policy_wan_failure_status(
+		0, 0, 1, ipv4_status, 1, ipv6_status, 0, 0, 0, 0, 0);
+	assert(startup_status == EACCES);
+	startup_status = firewall_startup_policy_wan_failure_status(
+		0, 0, 1, 0, 1, ipv6_status, 0, 0, 0, 0, 0);
+	assert(startup_status == ETIMEDOUT);
+}
+
+static void
 test_switch_wan_readiness_is_always_required(void)
 {
 	/* Disabled firewall/NAT settings cannot bypass switch WAN readiness. */
@@ -456,6 +489,7 @@ main(void)
 	test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();
+	test_firewall_restore_errno_is_captured_independently();
 	test_switch_wan_readiness_is_always_required();
 	test_disabled_ipv6_requires_verified_global_disable();
 	return 0;

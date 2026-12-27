@@ -523,6 +523,22 @@ jobs:
           assert startup.index("firewall_snapshot_status = rc_read_firewall_boot_enabled_snapshot(") < startup.index("nat_restore_status = ipt_nat_default_with_snapshot(nat_required);")
           assert "nat_restore_status = ipt_nat_default();" not in startup
           assert "ipv4_filter_status = ipt_filter_default();" not in startup
+          startup_compact = "".join(startup.split())
+          assert "intnat_restore_status,nat_restore_errno;" in startup_compact
+          assert "intipv4_filter_status,ipv4_filter_errno;" in startup_compact
+          assert "intipv6_filter_errno;" in startup_compact
+          nat_call = startup_compact.index("nat_restore_status=ipt_nat_default_with_snapshot(nat_required);")
+          nat_capture = startup_compact.index("nat_restore_errno=errno;", nat_call)
+          nat_normalize = startup_compact.index("nat_restore_status=rc_service_start_failure_errno(nat_restore_status,nat_restore_errno);", nat_capture)
+          ipv4_call = startup_compact.index("ipv4_filter_status=ipt_filter_default_with_snapshot(firewall_enabled);")
+          ipv4_capture = startup_compact.index("ipv4_filter_errno=errno;", ipv4_call)
+          ipv4_normalize = startup_compact.index("ipv4_filter_status=rc_service_start_failure_errno(ipv4_filter_status,ipv4_filter_errno);", ipv4_capture)
+          ipv6_call = startup_compact.index("ipv6_filter_status=ip6t_filter_default_with_snapshot(firewall_enabled);")
+          ipv6_capture = startup_compact.index("ipv6_filter_errno=errno;", ipv6_call)
+          ipv6_normalize = startup_compact.index("ipv6_filter_status=rc_service_start_failure_errno(ipv6_filter_status,ipv6_filter_errno);", ipv6_capture)
+          policy_call = startup_compact.index("firewall_startup_status=firewall_startup_policy_wan_failure_status(")
+          assert nat_call < nat_capture < nat_normalize < ipv4_call < ipv4_capture < ipv4_normalize < ipv6_call < ipv6_capture < ipv6_normalize < policy_call
+          assert "test_firewall_restore_errno_is_captured_independently" in startup_test
           assert "firewall_startup_status =" in startup
           assert "firewall_startup_policy_wan_failure_status(" in startup
           assert "test_unreadable_firewall_enable_state_blocks_wan" in startup_test

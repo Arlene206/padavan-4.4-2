@@ -4566,10 +4566,13 @@ init_router(void)
 #endif
 
 	if (!is_ap_mode) {
-		int nat_restore_status;
+		int nat_restore_status, nat_restore_errno;
 		int nat_required = 0;
-		int ipv4_filter_status;
+		int ipv4_filter_status, ipv4_filter_errno;
 		int ipv6_filter_status = 0;
+#if defined (USE_IPV6)
+		int ipv6_filter_errno;
+#endif
 		int firewall_enabled = 0;
 		int firewall_enable_status, nat_enable_status;
 		int firewall_snapshot_status;
@@ -4591,15 +4594,31 @@ init_router(void)
 			boot_services_status = rc_first_service_start_status(
 				boot_services_status, firewall_snapshot_status);
 		}
+		errno = 0;
 		nat_restore_status = ipt_nat_default_with_snapshot(nat_required);
+		nat_restore_errno = errno;
+		if (nat_restore_status < 0)
+			nat_restore_status = rc_service_start_failure_errno(
+				nat_restore_status, nat_restore_errno);
+
+		errno = 0;
 		ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);
+		ipv4_filter_errno = errno;
+		if (ipv4_filter_status < 0)
+			ipv4_filter_status = rc_service_start_failure_errno(
+				ipv4_filter_status, ipv4_filter_errno);
 #if defined (USE_IPV6)
 		ipv6_filter_required = !ipv6_disable_required;
+		errno = 0;
 		ipv6_filter_status = ip6t_filter_default_with_snapshot(firewall_enabled);
+		ipv6_filter_errno = errno;
+		if (ipv6_filter_status < 0)
+			ipv6_filter_status = rc_service_start_failure_errno(
+				ipv6_filter_status, ipv6_filter_errno);
 #endif
 		if (nat_restore_status != 0)
-			logmessage(LOGNAME, "Initial IPv4 NAT table restore failed (NAT enabled=%d)",
-				   nat_required);
+			logmessage(LOGNAME, "Initial IPv4 NAT table restore failed (NAT enabled=%d status=%d)",
+				   nat_required, nat_restore_status);
 
 		firewall_startup_status =
 			firewall_startup_policy_wan_failure_status(

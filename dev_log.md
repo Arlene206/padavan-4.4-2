@@ -1,3 +1,14 @@
+## 2026-12-27 — Preserve firewall restore errno independently during PID1 startup
+
+- Caller-backed defect: `ipt_nat_default_with_snapshot()`, `ipt_filter_default_with_snapshot()` and `ip6t_filter_default_with_snapshot()` return `-1` with errno on rule-file/restore failures. `init_router()` previously invoked them sequentially and only later computed the WAN firewall failure status, so a later IPv4/IPv6 restore could overwrite the errno from an earlier failed operation.
+- Updated PID 1 to clear errno before each restore, capture it immediately after the call, and normalize only negative results via `rc_service_start_failure_errno()` before invoking the next restore. Positive status-style failures remain untouched; the firewall policy and boot aggregate receive stable positive statuses.
+- Added `test_firewall_restore_errno_is_captured_independently()` to the firewall policy regression, covering distinct saved errno values, later errno clobber, NAT-first failure precedence, IPv4/IPv6 filter failures, positive statuses and errno-less negative fallback.
+- Extended `.github/workflows/firewall-startup-stability.yml` to assert all three immediate capture/normalization sequences and their ordering before the policy aggregator.
+- Parent `f5b09b26b981a0f9d9c5f53d838579991587ed5b` exact push Actions: AI docs #52160758502, PID1 mdev #52160758612, detect_link #52160758514, AliyunDrive WebDAV #52160758504, Process inventory #52160758538 and all other completed suites PASS. XY-C1 #52160758768 was IN_PROGRESS at last poll; f5 changed only checker/workflow/docs, so a green host-only run is not MIPS/TRX evidence.
+- No local compiler/test or hardware L4 run is available. This source change requires exact-head Firewall Startup Stability and XY-C1 checks; L3/L4 remain unclaimed.
+
+---
+
 ## 2026-12-27 — Align compacted source assertions with LED/crond errno callers
 
 - Exact 3b PID1 mdev #52160140967 and AliyunDrive WebDAV #52160141043 failed at `scripts/check_dev_init_boot.py:939`, not in production tests: `router_compact` is formed by splitting all whitespace, including spaces inside C string literals. Updated all four LED diagnostic checks and the new crond diagnostic check to compare the actual whitespace-free compacted literals.
