@@ -5479,7 +5479,7 @@ int restart_itunes(void)
 	enum process_presence stop_presence;
 	int enable_status, mount_errno = 0, preflight_status;
 	int service_enabled = 0;
-	int restart_status = 0;
+	int restart_status = 0, restart_errno = 0;
 
 	/* Serialize Firefly's storage-backed database with safe storage removal. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
@@ -5505,14 +5505,15 @@ int restart_itunes(void)
 	preflight_status = storage_service_restart_preflight_status(
 		enable_status, mount_status, mount_errno);
 	if (preflight_status != 0) {
+		restart_errno = preflight_status > 0 ? preflight_status : EIO;
+		restart_status = preflight_status;
 		logmessage("Firefly",
 			   "restart preflight failed; preserving current daemon (status=%d)",
 			   preflight_status);
-		restart_status = preflight_status;
-		errno = preflight_status;
 		goto out;
 	}
 
+	errno = 0;
 	stop_status = stop_itunes_locked();
 	if (stop_status != 0) {
 		stop_errno = errno;
@@ -5522,15 +5523,15 @@ int restart_itunes(void)
 		if (!storage_service_restart_stop_compensated_by_absence(
 			    stop_status, stop_presence)) {
 			if (stop_presence == PROCESS_PRESENCE_UNKNOWN)
-				errno = stop_probe_errno > 0 ? stop_probe_errno : EIO;
+				restart_errno = stop_probe_errno > 0 ? stop_probe_errno : EIO;
 			else if (stop_presence == PROCESS_PRESENCE_RUNNING)
-				errno = EBUSY;
+				restart_errno = EBUSY;
 			else
-				errno = stop_errno > 0 ? stop_errno : EIO;
+				restart_errno = stop_errno > 0 ? stop_errno : EIO;
+			restart_status = stop_status;
 			logmessage("Firefly",
 				   "restart aborted because daemon absence is not confirmed (stop_status=%d, state=%d)",
 				   stop_status, stop_presence);
-			restart_status = stop_status;
 			goto out;
 		}
 		logmessage("Firefly",
@@ -5538,11 +5539,19 @@ int restart_itunes(void)
 			   stop_status);
 	}
 
-	if (service_enabled && mount_status > 0)
+	if (service_enabled && mount_status > 0) {
+		errno = 0;
 		restart_status = run_itunes_with_enable_state(service_enabled);
+		if (restart_status != 0)
+			restart_errno = rc_service_start_failure_errno(restart_status, errno);
+	}
 
 out:
+	if (restart_status != 0 && restart_errno == 0)
+		restart_errno = rc_service_start_failure_errno(restart_status, errno);
 	file_unlock(storage_lock);
+	if (restart_status != 0)
+		rc_service_lifecycle_restore_errno(restart_errno);
 	return restart_status;
 }
 #endif
@@ -5741,7 +5750,7 @@ int restart_torrent(void)
 	int restart_probe_errno, probe_status;
 	int enable_status, mount_errno = 0, preflight_status;
 	int service_enabled = 0;
-	int restart_status = 0;
+	int restart_status = 0, restart_errno = 0;
 
 	/* Hold the storage eject barrier through Transmission and firewall updates. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
@@ -5768,15 +5777,17 @@ int restart_torrent(void)
 	preflight_status = storage_service_restart_preflight_status(
 		enable_status, mount_status, mount_errno);
 	if (preflight_status != 0) {
+		restart_errno = preflight_status > 0 ? preflight_status : EIO;
+		restart_status = preflight_status;
 		logmessage("Transmission",
 			   "restart preflight failed; preserving current daemon (status=%d)",
 			   preflight_status);
-		restart_status = preflight_status;
-		errno = preflight_status;
 		goto out;
 	}
 
+	errno = 0;
 	is_run_before = is_torrent_run();
+	errno = 0;
 	stop_status = stop_torrent_locked();
 	if (stop_status != 0) {
 		stop_errno = errno;
@@ -5786,15 +5797,15 @@ int restart_torrent(void)
 		if (!storage_service_restart_stop_compensated_by_absence(
 			    stop_status, stop_presence)) {
 			if (stop_presence == PROCESS_PRESENCE_UNKNOWN)
-				errno = stop_probe_errno > 0 ? stop_probe_errno : EIO;
+				restart_errno = stop_probe_errno > 0 ? stop_probe_errno : EIO;
 			else if (stop_presence == PROCESS_PRESENCE_RUNNING)
-				errno = EBUSY;
+				restart_errno = EBUSY;
 			else
-				errno = stop_errno > 0 ? stop_errno : EIO;
+				restart_errno = stop_errno > 0 ? stop_errno : EIO;
+			restart_status = stop_status;
 			logmessage("Transmission",
 				   "restart aborted because daemon absence is not confirmed (stop_status=%d, state=%d)",
 				   stop_status, stop_presence);
-			restart_status = stop_status;
 			goto out;
 		}
 		logmessage("Transmission",
@@ -5802,8 +5813,12 @@ int restart_torrent(void)
 			   stop_status);
 	}
 
-	if (service_enabled && mount_status > 0)
+	if (service_enabled && mount_status > 0) {
+		errno = 0;
 		restart_status = run_torrent_with_enable_state(&daemon_started, service_enabled);
+		if (restart_status != 0)
+			restart_errno = rc_service_start_failure_errno(restart_status, errno);
+	}
 
 	errno = 0;
 	is_run_after = is_torrent_run();
@@ -5812,6 +5827,8 @@ int restart_torrent(void)
 	    is_run_after != PROCESS_PRESENCE_RUNNING) {
 		probe_status = restart_probe_errno > 0 ?
 			restart_probe_errno : EIO;
+		if (restart_errno == 0)
+			restart_errno = probe_status;
 		logmessage("Transmission",
 			   "cannot verify daemon after restart; skipping firewall/UPnP refresh (status=%d)",
 			   probe_status);
@@ -5819,15 +5836,25 @@ int restart_torrent(void)
 			restart_status, probe_status);
 	} else if (storage_service_start_firewall_refresh_needed(
 			   is_run_before, is_run_after, daemon_started)) {
+		errno = 0;
 		firewall_status = restart_firewall();
-		if (firewall_status != 0)
+		if (firewall_status != 0) {
+			int firewall_errno = rc_service_start_failure_errno(firewall_status, errno);
+
+			if (restart_errno == 0)
+				restart_errno = firewall_errno;
 			logmessage("Transmission", "Transmission firewall/UPnP refresh failed after restart (status=%d)",
 				   firewall_status);
+		}
 		restart_status = rc_first_service_start_status(restart_status, firewall_status);
 	}
 
 out:
+	if (restart_status != 0 && restart_errno == 0)
+		restart_errno = rc_service_start_failure_errno(restart_status, errno);
 	file_unlock(storage_lock);
+	if (restart_status != 0)
+		rc_service_lifecycle_restore_errno(restart_errno);
 	return restart_status;
 }
 #endif
@@ -6023,7 +6050,7 @@ int restart_aria(void)
 	int restart_probe_errno, probe_status;
 	int enable_status, mount_errno = 0, preflight_status;
 	int service_enabled = 0;
-	int restart_status = 0;
+	int restart_status = 0, restart_errno = 0;
 
 	/* Hold the storage eject barrier through Aria and firewall updates. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
@@ -6050,15 +6077,17 @@ int restart_aria(void)
 	preflight_status = storage_service_restart_preflight_status(
 		enable_status, mount_status, mount_errno);
 	if (preflight_status != 0) {
+		restart_errno = preflight_status > 0 ? preflight_status : EIO;
+		restart_status = preflight_status;
 		logmessage("Aria",
 			   "restart preflight failed; preserving current daemon (status=%d)",
 			   preflight_status);
-		restart_status = preflight_status;
-		errno = preflight_status;
 		goto out;
 	}
 
+	errno = 0;
 	is_run_before = is_aria_run();
+	errno = 0;
 	stop_status = stop_aria_locked();
 	if (stop_status != 0) {
 		stop_errno = errno;
@@ -6068,15 +6097,15 @@ int restart_aria(void)
 		if (!storage_service_restart_stop_compensated_by_absence(
 			    stop_status, stop_presence)) {
 			if (stop_presence == PROCESS_PRESENCE_UNKNOWN)
-				errno = stop_probe_errno > 0 ? stop_probe_errno : EIO;
+				restart_errno = stop_probe_errno > 0 ? stop_probe_errno : EIO;
 			else if (stop_presence == PROCESS_PRESENCE_RUNNING)
-				errno = EBUSY;
+				restart_errno = EBUSY;
 			else
-				errno = stop_errno > 0 ? stop_errno : EIO;
+				restart_errno = stop_errno > 0 ? stop_errno : EIO;
+			restart_status = stop_status;
 			logmessage("Aria",
 				   "restart aborted because daemon absence is not confirmed (stop_status=%d, state=%d)",
 				   stop_status, stop_presence);
-			restart_status = stop_status;
 			goto out;
 		}
 		logmessage("Aria",
@@ -6084,8 +6113,12 @@ int restart_aria(void)
 			   stop_status);
 	}
 
-	if (service_enabled && mount_status > 0)
+	if (service_enabled && mount_status > 0) {
+		errno = 0;
 		restart_status = run_aria_with_enable_state(&daemon_started, service_enabled);
+		if (restart_status != 0)
+			restart_errno = rc_service_start_failure_errno(restart_status, errno);
+	}
 
 	errno = 0;
 	is_run_after = is_aria_run();
@@ -6094,6 +6127,8 @@ int restart_aria(void)
 	    is_run_after != PROCESS_PRESENCE_RUNNING) {
 		probe_status = restart_probe_errno > 0 ?
 			restart_probe_errno : EIO;
+		if (restart_errno == 0)
+			restart_errno = probe_status;
 		logmessage("Aria",
 			   "cannot verify daemon after restart; skipping firewall/UPnP refresh (status=%d)",
 			   probe_status);
@@ -6101,15 +6136,25 @@ int restart_aria(void)
 			restart_status, probe_status);
 	} else if (storage_service_start_firewall_refresh_needed(
 			   is_run_before, is_run_after, daemon_started)) {
+		errno = 0;
 		firewall_status = restart_firewall();
-		if (firewall_status != 0)
+		if (firewall_status != 0) {
+			int firewall_errno = rc_service_start_failure_errno(firewall_status, errno);
+
+			if (restart_errno == 0)
+				restart_errno = firewall_errno;
 			logmessage("Aria", "Aria firewall/UPnP refresh failed after restart (status=%d)",
 				   firewall_status);
+		}
 		restart_status = rc_first_service_start_status(restart_status, firewall_status);
 	}
 
 out:
+	if (restart_status != 0 && restart_errno == 0)
+		restart_errno = rc_service_start_failure_errno(restart_status, errno);
 	file_unlock(storage_lock);
+	if (restart_status != 0)
+		rc_service_lifecycle_restore_errno(restart_errno);
 	return restart_status;
 }
 #endif

@@ -244,6 +244,73 @@ for public_signature, locked_call, daemon, diagnostic in (
     restore = public_stop.index("rc_service_lifecycle_restore_errno(status_errno);", unlock)
     assert stop_call < stop_capture < unlock < restore < public_stop.index("returnstatus;", restore)
 
+# Firefly, Transmission and Aria2 restart failures must preserve the first
+# preflight/stop/start/probe/firewall errno across diagnostics and file_unlock().
+for signature, stop_call, probe_call, start_call in (
+    ("restart_itunes(void)", "stop_itunes_locked();", "stop_presence=is_itunes_run();",
+     "restart_status=run_itunes_with_enable_state(service_enabled);"),
+    ("restart_torrent(void)", "stop_torrent_locked();", "stop_presence=is_torrent_run();",
+     "restart_status=run_torrent_with_enable_state(&daemon_started,service_enabled);"),
+    ("restart_aria(void)", "stop_aria_locked();", "stop_presence=is_aria_run();",
+     "restart_status=run_aria_with_enable_state(&daemon_started,service_enabled);"),
+):
+    operation = "".join(body(signature).split())
+    preflight = operation.index("restart_errno=preflight_status>0?preflight_status:EIO;")
+    preflight_log = operation.index("logmessage(", preflight)
+    stop = operation.index("stop_status=" + stop_call)
+    stop_errno = operation.index("stop_errno=errno;", stop)
+    probe = operation.index(probe_call, stop_errno)
+    probe_errno = operation.index("stop_probe_errno=errno;", probe)
+    stop_unknown_errno = operation.index(
+        "restart_errno=stop_probe_errno>0?stop_probe_errno:EIO;", probe_errno
+    )
+    stop_running_errno = operation.index("restart_errno=EBUSY;", stop_unknown_errno)
+    stop_command_errno = operation.index(
+        "restart_errno=stop_errno>0?stop_errno:EIO;", stop_running_errno
+    )
+    stop_log = operation.index("logmessage(", stop_command_errno)
+    start = operation.index(start_call)
+    start_errno = operation.index(
+        "restart_errno=rc_service_start_failure_errno(restart_status,errno);",
+        start,
+    )
+    out_capture = operation.index(
+        "if(restart_status!=0&&restart_errno==0)restart_errno=rc_service_start_failure_errno(restart_status,errno);"
+    )
+    unlock = operation.index("file_unlock(storage_lock);", out_capture)
+    restore = operation.index("rc_service_lifecycle_restore_errno(restart_errno);", unlock)
+    ret = operation.index("returnrestart_status;", restore)
+    assert preflight < preflight_log < stop < stop_errno < probe < probe_errno
+    assert probe_errno < stop_unknown_errno < stop_running_errno < stop_command_errno < stop_log
+    assert start < start_errno < out_capture < unlock < restore < ret
+    assert "restart_status=preflight_status;" in operation
+    assert "restart_status=stop_status;" in operation
+
+for signature, daemon in (
+    ("restart_torrent(void)", "Transmission"),
+    ("restart_aria(void)", "Aria"),
+):
+    operation = "".join(body(signature).split())
+    after_probe = operation.index(
+        "is_run_after=is_" + ("torrent" if daemon == "Transmission" else "aria") + "_run();"
+    )
+    probe_errno = operation.index("restart_probe_errno=errno;", after_probe)
+    unknown = operation.index("restart_errno=probe_status;", probe_errno)
+    firewall = operation.index("firewall_status=restart_firewall();", probe_errno)
+    firewall_errno = operation.index(
+        "firewall_errno=rc_service_start_failure_errno(firewall_status,errno);",
+        firewall,
+    )
+    firewall_log = operation.index("logmessage(", firewall_errno)
+    assert after_probe < probe_errno < unknown
+    assert firewall < firewall_errno < firewall_log
+    assert operation.index("if(restart_errno==0)restart_errno=firewall_errno;", firewall_errno) < firewall_log
+
+firefly_restart = "".join(body("restart_itunes(void)").split())
+assert "rc_service_start_failure_errno(restart_status,errno);" in firefly_restart
+assert "rc_service_lifecycle_restore_errno(restart_errno);" in firefly_restart
+assert "file_unlock(storage_lock);" in firefly_restart
+
 samba_start = "".join(body("samba_ensure_daemon(const char *daemon,").split())
 for diagnostic in (
     "%sprocessstateUNKNOWN;refusingstart/reload(errno=%d)",
