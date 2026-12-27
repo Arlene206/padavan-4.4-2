@@ -1646,15 +1646,19 @@ jobs:
           disable_pos = inic.index("/* Force-disable path:")
           disable_path = inic[disable_pos:]
           disabled_steps = (
-              "cleanup_status = wireless_startup_disable_interfaces(",
-              "operation_status = phy_isolate_inic(1);",
-              "operation_status = phy_disable_inic(1);",
+              "interface_cleanup_status = wireless_startup_disable_interfaces(",
+              "isolation_cleanup_status = phy_isolate_inic(1);",
+              "rgmii_cleanup_status = phy_disable_inic(1);",
+              "cleanup_status = wireless_inic_start_cleanup_failure_status(",
+              "*cleanup_failure_status_out = wireless_radio_status_merge(",
               "cpu_gpio_set_pin(1, 0)",
           )
           disabled_positions = [disable_path.index(step) for step in disabled_steps]
           assert disabled_positions == sorted(disabled_positions), (
-              "start_inic_mii: forced disable must confirm down-before-detach and complete isolation/RGMII/reset"
+              "start_inic_mii: force-disable must report interface/isolation/RGMII cleanup before reset"
           )
+          assert "if (cleanup_status != 0)" in disable_path
+          assert "test_inic_force_disable_failure_is_reported_to_bridge" in notification_test
           assert "wireless_bridge_membership_record(&all_started, ifname_inic, 0);" not in disable_path
           assert "return;" not in disable_path
 

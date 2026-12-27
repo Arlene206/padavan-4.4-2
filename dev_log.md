@@ -1,3 +1,11 @@
+## 2026-12-27 — Update the remaining embedded iNIC force-disable contract
+
+- Exact-head Wireless radio state run #52107996512 on `90629243d883983c05ac9345a1d0578e7bb729d6` reached the RT3352 iNIC source gate and failed with `ValueError: substring not found` in the force-disable ordering check. A second embedded checker in the same workflow still expected the pre-fix local variable `cleanup_status` for interface shutdown and `operation_status` for switch/RGMII cleanup.
+- Updated that remaining checker to require the explicit `interface_cleanup_status`, `isolation_cleanup_status`, `rgmii_cleanup_status`, combined rollback status and the cleanup-status output merge into the bridge gate; it also requires the bridge regression test and continues to forbid unconditional detach/early return.
+- The preceding current-SHA checks passed through the AP-client snapshot contract; the exact new workflow rerun will validate this source gate.
+
+---
+
 ## 2026-12-27 — Align iNIC force-disable source gate with explicit cleanup results
 
 - Exact-head Wireless radio state run #52107662520 on `e83ece921cc679d29f07a0808ccd0c6d29606e31` passed the policy binaries and preceding source checks, then failed at the embedded iNIC source assertion requiring `wireless_radio_status_success(operation_status)`.
