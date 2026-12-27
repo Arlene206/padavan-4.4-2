@@ -1484,7 +1484,7 @@ IPSET_RULE_FIXTURE="$TMP_DIR/ss-rules-ipset-rule.sh"
 	cat <<'EOF_IPSET_HEADER'
 #!/bin/sh
 ipt_n="mock_iptables -t nat"
-RUNMODE=all
+RUNMODE=${MOCK_RUNMODE:-all}
 server=198.51.100.18
 SSNU=4
 TAG=SS_SPEC_
@@ -1502,6 +1502,13 @@ mock_iptables() {
 }
 mock_ipset_call=0
 ipset() {
+	if [ "$1" = "-!" ] && [ "$2" = "-R" ]; then
+		cat >/dev/null
+		printf 'ipset_restore\n' >> "$CALL_LOG"
+		if [ "${MOCK_IPSET_RESTORE_STATUS:-0}" -ne 0 ]; then
+			return "$MOCK_IPSET_RESTORE_STATUS"
+		fi
+	fi
 	if [ "$1" = "-!" ] && [ "$2" = "add" ]; then
 		mock_ipset_call=$((mock_ipset_call + 1))
 		printf 'ipset_add:%s:%s\n' "$3" "$4" >> "$CALL_LOG"
@@ -1555,6 +1562,24 @@ for failed_call in 1 2 3 4 5 6; do
 		fail "ipset_r continued after nat command $failed_call failed"
 done
 echo "Shadowsocks ipset stage nat rule status propagation regression: PASS"
+
+# ipset -R batch restore must propagate its actual backend status, not a
+# generic 1, and must stop before adding any later RUNMODE=router rules.
+: > "$CALL_LOG"
+if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=router MOCK_IPSET_RESTORE_STATUS=61 \
+	sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute batch restore failure case"
+fi
+[ "$ipset_status" -eq 61 ] ||
+	fail "ipset_r masked ipset -R failure status (got $ipset_status)"
+[ "$(tail -n 1 "$CALL_LOG")" = "ipset_restore" ] ||
+	fail "ipset_r did not exercise the ipset -R batch restore"
+[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 3 ] ||
+	fail "ipset_r continued with later router rules after ipset -R failed"
+echo "Shadowsocks ipset restore batch status propagation regression: PASS"
 
 
 # ipset -! tolerates duplicate members but still reports real backend failures.

@@ -133,7 +133,7 @@ ipset_r() {
 	$ipt_n -N SS_SPEC_WAN_AC || return $?
 	$ipt_n -I SS_SPEC_WAN_AC -p tcp ! --dport 53 -d $server -j RETURN || return $?
 	if [ "$RUNMODE" = "router" ] ;then
-	ipset -! -R <<-EOF || return 1
+	ipset -! -R <<-EOF || return $?
 		create ss_spec_wan_ac hash:net
 		$(gen_iplist | sed -e "s/^/add ss_spec_wan_ac /")
 EOF

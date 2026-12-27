@@ -210,6 +210,10 @@ require('ss_create_private_stage_dir "$ss_include_target_dir" shadowsocks-iptabl
         "keep-last-good-after-rename-failure" in start_status_test,
         "firewall include reset must use a private same-directory stage and preserve last-good contents on rename failure")
 ipset_rules = shell_function(rules_script, "ipset_r")
+require('ipset -! -R <<-EOF || return $?' in ipset_rules and
+        "Shadowsocks ipset restore batch status propagation regression: PASS" in start_status_test and
+        'MOCK_IPSET_RESTORE_STATUS=61' in start_status_test,
+        "ipset_r must preserve the backend status from a failed batch ipset restore")
 ipset_rule_commands = [
     line.strip() for line in ipset_rules.splitlines()
     if line.strip().startswith("$ipt_n ")
