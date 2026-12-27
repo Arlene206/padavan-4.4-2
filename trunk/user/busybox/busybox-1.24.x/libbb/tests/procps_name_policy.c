@@ -60,6 +60,62 @@ test_invalid_policy_inputs_fail_closed(void)
 }
 
 static void
+test_comm_and_argv_must_identify_the_same_process(void)
+{
+	char short_comm[] = "dropbear";
+	char unrelated_comm[] = "worker";
+	char fifteen_byte_comm[] = "abcdefghijklmno";
+	char short_argv0[] = "/usr/sbin/dropbear\0-c\0/etc/dropbear.conf\0";
+	char spoofed_argv0[] = "/usr/sbin/dropbear\0--fake\0";
+	char spoofed_argv1[] = "/usr/bin/python\0/usr/sbin/dropbear\0";
+	char executable_argv0[] = "/usr/sbin/abcdefghijklmno\0";
+	char script_argv1[] = "/usr/bin/python\0/etc/scripts/abcdefghijklmno-helper\0";
+	char unrelated_script_argv1[] = "/usr/bin/python\0/etc/scripts/other-helper\0";
+	char malformed_argv[] = { '/', 'u', 's', 'r', '/', 's', 'b', 'i', 'n' };
+
+	/* Short comm is exact, and argv[0] can corroborate the executable. */
+	assert(procps_name_comm_argv_matches(
+		short_comm, short_argv0, sizeof(short_argv0) - 1U,
+		"dropbear") == 1);
+
+	/* Neither argv[0] nor argv[1] can spoof an unrelated comm. */
+	assert(procps_name_comm_argv_matches(
+		unrelated_comm, spoofed_argv0, sizeof(spoofed_argv0) - 1U,
+		"dropbear") == 0);
+	assert(procps_name_comm_argv_matches(
+		unrelated_comm, spoofed_argv1, sizeof(spoofed_argv1) - 1U,
+		"dropbear") == 0);
+
+	/* A full 15-byte comm is ambiguous; exact argv[0] resolves it. */
+	assert(procps_name_comm_argv_matches(
+		fifteen_byte_comm, executable_argv0,
+		sizeof(executable_argv0) - 1U, "abcdefghijklmno") == 1);
+
+	/* A longer script/app name needs the matching argv[1] basename. */
+	assert(procps_name_comm_argv_matches(
+		fifteen_byte_comm, script_argv1, sizeof(script_argv1) - 1U,
+		"abcdefghijklmno-helper") == 1);
+	assert(procps_name_comm_argv_matches(
+		fifteen_byte_comm, unrelated_script_argv1,
+		sizeof(unrelated_script_argv1) - 1U,
+		"abcdefghijklmno-helper") == 0);
+
+	/* A matching argv basename is insufficient when the comm prefix differs. */
+	assert(procps_name_comm_argv_matches(
+		unrelated_comm, executable_argv0,
+		sizeof(executable_argv0) - 1U, "abcdefghijklmno") == 0);
+	assert(procps_name_comm_argv_matches(
+		fifteen_byte_comm, malformed_argv, sizeof(malformed_argv),
+		"abcdefghijklmno-helper") == 0);
+	assert(procps_name_comm_argv_matches(
+		fifteen_byte_comm, NULL, 0, "abcdefghijklmno-helper") == 0);
+	assert(procps_name_comm_argv_matches(
+		fifteen_byte_comm, executable_argv0,
+		sizeof(executable_argv0) - 1U, NULL) == 0);
+}
+
+
+static void
 test_ifplugd_interface_argument_matches(void)
 {
 	char symlink_invocation[] = "/sbin/ifplugd\0-n\0-i\0eth0\0";
@@ -119,6 +175,7 @@ main(void)
 	test_matching_snapshot_is_authorized();
 	test_exec_or_generation_changes_are_skipped();
 	test_argv0_execve_changes_are_skipped();
+	test_comm_and_argv_must_identify_the_same_process();
 	test_ifplugd_interface_argument_matches();
 	test_vanished_process_is_skipped();
 	test_incomplete_reads_fail_closed();

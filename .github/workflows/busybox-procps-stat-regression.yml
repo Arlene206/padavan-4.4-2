@@ -325,6 +325,42 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: "$RUNNER_TEMP/busybox-procps-name-policy"
+      - name: Verify BusyBox process-name lookup corroborates argv with comm
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          finder = Path("trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c").read_text()
+          header = Path("trunk/user/busybox/busybox-1.24.x/include/procps_name_policy.h").read_text()
+          test = Path("trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_name_policy.c").read_text()
+
+          def function_body(source, signature):
+              start = source.index(signature)
+              opening = source.index("{", start)
+              depth = 0
+              for position in range(opening, len(source)):
+                  if source[position] == "{":
+                      depth += 1
+                  elif source[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[opening + 1:position]
+              raise AssertionError("incomplete function: " + signature)
+
+          comm_match = function_body(finder, "static int comm_match(")
+          status_match = function_body(
+              finder, "int FAST_FUNC procps_status_matches_name("
+          )
+          assert "procps_name_comm_argv_matches(" in comm_match
+          assert "p->comm, p->argv0, p->argv_len, procName" in comm_match
+          assert "return comm_match(p, procName);" in status_match
+          assert "p->argv0" not in status_match
+          assert "procps_name_comm_argv_matches" in header
+          assert "test_comm_and_argv_must_identify_the_same_process" in test
+
+          print("BusyBox comm-correlated argv process identity: PASS")
+          PY
+
       - name: Compile pidof single-result policy regression (GNU89, ASan, UBSan)
         run: |
           set -eu

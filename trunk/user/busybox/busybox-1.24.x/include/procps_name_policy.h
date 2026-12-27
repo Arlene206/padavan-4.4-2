@@ -41,6 +41,56 @@ procps_name_match_decide(int read_status, int same_generation,
 }
 
 /*
+ * Match comm and argv as one process identity. argv is a bounded, NUL-delimited
+ * /proc/PID/cmdline snapshot including argv[0] and any following arguments.
+ * A short comm is exact; a 15-byte comm is potentially truncated, so argv[0]
+ * (executables/symlinks) or argv[1] (scripts/BusyBox applets) must disambiguate.
+ * In both cases the comm prefix must corroborate the requested process name.
+ */
+static inline int
+procps_name_comm_argv_matches(const char *comm, const char *argv,
+                              size_t argv_length, const char *proc_name)
+{
+	size_t offset = 0;
+	unsigned int argument_index;
+
+	if (!comm || !proc_name || !proc_name[0])
+		return 0;
+	if (strncmp(comm, proc_name, 15U) != 0)
+		return 0;
+
+	if (comm[14] == '\0')
+		return 1;
+	if (!argv || argv_length == 0)
+		return 0;
+
+	for (argument_index = 0; argument_index < 2U; argument_index++) {
+		const char *argument, *argument_end;
+		size_t argument_length, basename_offset = 0, index;
+		size_t process_name_length = strlen(proc_name);
+
+		if (offset >= argv_length)
+			break;
+		argument = argv + offset;
+		argument_end = (const char *)memchr(
+			argument, '\0', argv_length - offset);
+		if (!argument_end)
+			return 0;
+		argument_length = (size_t)(argument_end - argument);
+		for (index = 0; index < argument_length; index++) {
+			if (argument[index] == '/')
+				basename_offset = index + 1U;
+		}
+		if (argument_length - basename_offset == process_name_length &&
+		    memcmp(argument + basename_offset, proc_name,
+			   process_name_length) == 0)
+			return 1;
+		offset += argument_length + 1U;
+	}
+	return 0;
+}
+
+/*
  * Match one short-option value in a stable NUL-delimited argv snapshot.
  * This follows getopt's leading '+' behavior: stop at the first positional
  * argument or "--". Supports symlink and BusyBox applet invocations.
