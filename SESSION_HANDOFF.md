@@ -9,32 +9,32 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent for the current syntax-only checker repair: `01411f155278d3767023cb68e7ed6947c45026ac`.
+- Parent for the CPU watchdog errno-contract repair: `4a0d5ccda4940428ef5c29993f595215e14fe44d`.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- PR #1 remains closed/unmerged.
-- Work uses GitHub Git object APIs; no complete local checkout is available.
+- PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
-## Active task and recent exact-SHA evidence
+## Active work and exact-SHA evidence
 
 - `450d0ddb03ef70aff64cc301bda33d2a581b3f8f` preserves captured errno from PID 1's required `detect_link` and `detect_internet` boot-monitor launches.
 - `a4d5f93c7bcf16676c891d14310fe316e240cf77` preserves captured errno from PID 1's optional `/etc/storage/started_script.sh` and `/usr/bin/autostart.sh` launches.
 - `cac04cd104df081a4c4c1b077651e6b8922c0d86` updates the XY-C1 boot-module checker for errno-aware monitor aggregation.
-- `5ece246666b2be4ba835c4786771fa034b5c04da` and `01411f155278d3767023cb68e7ed6947c45026ac` align AliyunDrive, AdGuardHome and Shadowsocks checker contracts with the existing centralized firewall listener containment design: stop functions are registered in `services_protected_listener_boot_stop_functions[]`; `services_prepare_boot_listener_policy()` performs central checked cleanup; and `init_router()` returns fatal before `start_services_once()` when containment cannot be confirmed. Per-service boot branches remain firewall-gated and use errno-aware startup aggregation. Do not reintroduce duplicate stop calls inside individual startup branches.
-- Exact `01411f155278d3767023cb68e7ed6947c45026ac` Actions: Shadowsocks proxy process lifecycle #52155736130 PASS; HTTPD Authentication/Security #52155736138 PASS; AdGuardHome config security #52155736055 FAIL only because `scripts/check_adguardhome_config.py` has a duplicated incomplete `require(... and` line, producing Python `SyntaxError: '(' was never closed` at line 549. The preceding AdGuardHome lifecycle, redirect, argv, PID and startup shell regressions all passed. This commit removes only that orphan line.
-- No product C is changed by the syntax repair. Parent Action results do not transfer to the resulting commit; check every new exact-head run.
+- `5ece246666b2be4ba835c4786771fa034b5c04da` and `01411f155278d3767023cb68e7ed6947c45026ac` align AliyunDrive, AdGuardHome and Shadowsocks checker contracts with centralized pre-service firewall listener containment. Stop callbacks are registered in `services_protected_listener_boot_stop_functions[]`; `services_prepare_boot_listener_policy()` performs checked cleanup; `init_router()` aborts before `start_services_once()` if containment is not confirmed. Per-service startup branches are firewall gated and use errno-aware aggregation; do not reintroduce duplicate listener stops into individual startup branches.
+- `40a185c094b4b527e906e09183397d79704d633a` repaired an AdGuardHome source-checker syntax error. Exact Actions on that SHA: AdGuardHome config security #52156047194 FAIL (the next commit corrected a bad source/compacted-string offset); AI handoff documentation #52156047212 PASS; HTTPD Authentication/Security #52156047164 PASS; MiniUPnP NFQUEUE #52156047210 PASS; select descriptor #52156047251 PASS; UDP receive framing #52156047242 PASS; M-SEARCH bounds #52156047181 PASS; options parser #52156047192 PASS; network/lease input #52156047196 PASS; 802.1x #52156047252 PASS.
+- `4a0d5ccda4940428ef5c29993f595215e14fe44d` corrected the AdGuardHome offset assertion by checking the marker in the compacted string. Exact-head AdGuardHome config security #52156242532 PASS and HTTPD authentication #52156242451 PASS.
+- P1 CPU-watchdog audit: `start_watchdog_cpu()` is in `trunk/user/rc/src/services.c`. It returns positive errno-style status values, so the previous `rc_first_service_start_status()` call retained numeric failure status. But the confirmed-ABSENT module postcondition returned `EIO` without synchronizing errno, unlike config/probe errors. This slice centralizes LOADED/ABSENT/UNKNOWN normalization, restores errno after diagnostics for failed postconditions, captures errno at the boot call site, and extends policy tests plus the watchdog workflow source contract.
 
 ## Verification boundary
 
-- Treat only Actions whose `head_sha` equals the commit under test as evidence for that commit.
-- Do not describe pending, queued, cancelled or superseded Actions as PASS.
-- No local Python compile, C compile, MIPS firmware build, TRX verification, artifact upload or physical router validation is claimed here.
+- Only Actions with `head_sha` exactly matching the commit under test count as evidence.
+- Do not treat queued, pending, cancelled or superseded workflows as PASS.
+- No local compiler/test, MIPS firmware build, TRX verification, artifact upload or physical router validation is claimed.
 - Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and all push Actions for the syntax-repair commit. Require the exact-head AdGuardHome config security, Shadowsocks, Firewall Startup Stability, AliyunDrive WebDAV and AI handoff documentation checks to pass; inspect any failed job log.
-2. If AdGuardHome still fails, inspect its precise log and fix only the demonstrated checker issue; do not change product C to satisfy a stale source assertion.
-3. Continue the P1 PID 1/service-start audit at `start_services_once()`'s `rc_first_service_start_status(start_status, start_watchdog_cpu())` call. First locate the actual `start_watchdog_cpu()` definition and establish its return/errno contract; prior searches in likely `trunk/user/rc/src/*.c` files did not locate it. Do not change the aggregator without proof of lost errno.
+1. Fetch live `main` and inspect every exact-head push Action for the CPU watchdog errno-contract commit. Require the watchdog signal/CPU policy regression, XY-C1 build/firmware validation and documentation checks to pass; inspect every failure log.
+2. If watchdog/CPU Actions pass, continue the next highest-priority caller-backed startup status audit without repeating monitor/optional-script, firewall-containment or AdGuard checker work already completed.
+3. Preserve this distinction: status-style functions returning positive errno codes retain their numeric failure through `rc_first_service_start_status()`; only negative `-1`-style failures require captured errno conversion. Do not "fix" working positive-status aggregation.
 4. Continue source/test → one complete Git tree/commit → exact-SHA Actions. Use non-forced expected-SHA updates only; no branches, PRs or force push.
 
 ## Prior completed verification

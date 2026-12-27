@@ -617,11 +617,14 @@ jobs:
           cpu_restart = body(services, "restart_watchdog_cpu(void)")
           assert 'module_smart_load("rt_timer_wdg", NULL)' in cpu_start
           assert 'is_module_loaded_status("rt_timer_wdg")' in cpu_start
-          assert "rc_watchdog_cpu_module_probe_error(module_status)" in cpu_start
+          assert "rc_watchdog_cpu_module_start_status(module_status)" in cpu_start
+          assert "errno = module_start_status;" in cpu_start
+          assert "return module_start_status;" in cpu_start
           assert "-module_status" not in cpu_start
           assert 'rc_watchdog_cpu_restart_verified("rt_timer_wdg", should_load,' in cpu_restart
           assert "rc_watchdog_cpu_module_probe_error" in cpu_policy
           assert "test_probe_error_normalization_is_bounded" in cpu_test
+          assert "test_module_start_requires_confirmed_loaded_state" in cpu_test
           for marker in (
               "test_enabled_module_already_loaded_is_success",
               "test_enabled_new_module_is_verified",
@@ -652,6 +655,13 @@ jobs:
           )
           assert watchdog_boot_contract in watchdog_boot_compact
           assert "rc_first_service_start_status(start_status,start_watchdog())" not in watchdog_boot_compact
+          watchdog_cpu_boot_contract = (
+              "errno=0;watchdog_cpu_start_status=start_watchdog_cpu();"
+              "watchdog_cpu_start_errno=errno;"
+              "start_status=rc_service_start_status_with_errno(start_status,watchdog_cpu_start_status,watchdog_cpu_start_errno);"
+          )
+          assert watchdog_cpu_boot_contract in watchdog_boot_compact
+          assert "rc_first_service_start_status(start_status,start_watchdog_cpu())" not in watchdog_boot_compact
           watchdog_start = body(watchdog, "start_watchdog(void)")
           assert 'launch_status = eval("/sbin/watchdog")' in watchdog_start
           assert "if (launch_status != 0)" in watchdog_start

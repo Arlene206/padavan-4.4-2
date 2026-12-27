@@ -195,6 +195,17 @@ test_probe_error_normalization_is_bounded(void)
 }
 
 static void
+test_module_start_requires_confirmed_loaded_state(void)
+{
+	/* Only the exact LOADED state is a successful start postcondition. */
+	assert(rc_watchdog_cpu_module_start_status(1) == 0);
+	assert(rc_watchdog_cpu_module_start_status(0) == EIO);
+	assert(rc_watchdog_cpu_module_start_status(2) == EIO);
+	assert(rc_watchdog_cpu_module_start_status(-EACCES) == EACCES);
+	assert(rc_watchdog_cpu_module_start_status(INT_MIN) == EIO);
+}
+
+static void
 test_invalid_probe_state_fails_closed(void)
 {
 	reset_case(1, 0, 0, 0, 0);
@@ -249,6 +260,7 @@ main(void)
 	test_absent_postcondition_wins_over_unloader_status();
 	test_unknown_module_state_is_not_treated_as_absent();
 	test_probe_error_normalization_is_bounded();
+	test_module_start_requires_confirmed_loaded_state();
 	test_invalid_probe_state_fails_closed();
 	test_invalid_inputs_fail_before_side_effects();
 	puts("RC watchdog module restart postcondition policy: PASS");

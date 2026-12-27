@@ -1,3 +1,13 @@
+## 2026-12-27 — Normalize CPU watchdog module-start status and errno
+
+- Follow-up audit located `start_watchdog_cpu()` in `services.c`. Its confirmed-ABSENT postcondition returned positive `EIO` but did not synchronize errno; config and UNKNOWN-probe failures already returned positive errno values with errno synchronized.
+- Added a policy mapping: only probe state LOADED succeeds; ABSENT and invalid positive states normalize to `EIO`, and negative probe errors are bounded and normalized. The production wrapper restores errno after diagnostics for every failed postcondition.
+- Replaced the direct boot-status aggregation with the common errno-aware helper and immediate errno capture. Positive status remains authoritative; capture also protects future negative-style failures.
+- Added GNU89/sanitizer policy test cases and strengthened the watchdog workflow source contract. Exact-head Actions for the resulting commit must be checked.
+- No local compile, full firmware/TRX or hardware validation is claimed.
+
+---
+
 ## 2026-12-27 — Repair AdGuardHome source-checker syntax after central containment update
 
 - Exact parent `01411f155278d3767023cb68e7ed6947c45026ac` AdGuardHome config security run #52155736055 failed before running the Python source contract: an orphan duplicate `require(... and` line caused `SyntaxError: '(' was never closed` at line 549.

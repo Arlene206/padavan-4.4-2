@@ -4643,7 +4643,7 @@ watchdog_cpu_config_enabled(int *should_load)
 int
 start_watchdog_cpu(void)
 {
-	int module_status, probe_error, should_load, config_status;
+	int module_status, module_start_status, should_load, config_status;
 
 	config_status = watchdog_cpu_config_enabled(&should_load);
 	if (config_status != 0) {
@@ -4661,16 +4661,19 @@ start_watchdog_cpu(void)
 	 */
 	(void)module_smart_load("rt_timer_wdg", NULL);
 	module_status = is_module_loaded_status("rt_timer_wdg");
-	probe_error = rc_watchdog_cpu_module_probe_error(module_status);
-	if (probe_error != 0) {
-		errno = probe_error;
-		logmessage(LOGNAME, "CPU watchdog module state probe failed (errno=%d)",
-			   probe_error);
-		return probe_error;
-	}
-	if (module_status != 1) {
-		logmessage(LOGNAME, "CPU watchdog module startup failed");
-		return EIO;
+	module_start_status = rc_watchdog_cpu_module_start_status(module_status);
+	if (module_start_status != 0) {
+		if (module_status < 0)
+			logmessage(LOGNAME,
+				   "CPU watchdog module state probe failed (errno=%d)",
+				   module_start_status);
+		else
+			logmessage(LOGNAME,
+				   "CPU watchdog module startup failed (status=%d)",
+				   module_start_status);
+		/* Keep errno aligned with the positive status-style return. */
+		errno = module_start_status;
+		return module_start_status;
 	}
 	return 0;
 }
@@ -5288,7 +5291,15 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		start_status = rc_service_start_status_with_errno(
 			start_status, lltd_start_status, lltd_start_errno);
 	}
-	start_status = rc_first_service_start_status(start_status, start_watchdog_cpu());
+	{
+		int watchdog_cpu_start_status, watchdog_cpu_start_errno;
+
+		errno = 0;
+		watchdog_cpu_start_status = start_watchdog_cpu();
+		watchdog_cpu_start_errno = errno;
+		start_status = rc_service_start_status_with_errno(
+			start_status, watchdog_cpu_start_status, watchdog_cpu_start_errno);
+	}
 	{
 		int crond_start_status, crond_start_errno;
 

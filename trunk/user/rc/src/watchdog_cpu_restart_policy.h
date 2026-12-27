@@ -31,6 +31,20 @@ rc_watchdog_cpu_module_probe_error(int probe_status)
 	return -probe_status;
 }
 
+/*
+ * A CPU watchdog start succeeds only when the module probe confirms LOADED.
+ * ABSENT and invalid positive states are failures; negative states carry errno.
+ */
+static inline int
+rc_watchdog_cpu_module_start_status(int probe_status)
+{
+	if (probe_status == 1)
+		return 0;
+	if (probe_status < 0)
+		return rc_watchdog_cpu_module_probe_error(probe_status);
+	return EIO;
+}
+
 
 typedef struct {
 	int (*load)(const char *module_name, const char *module_param);
