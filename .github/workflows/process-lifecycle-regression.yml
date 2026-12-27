@@ -3704,7 +3704,7 @@ jobs:
 
           rt_ap_record = 'rc_bridge_init_record(&bridge_status, "2.4GHz AP radio startup", rt_ap_start_status);'
           assert init_bridge.index("rt_ap_start_status = start_wifi_ap_rt_with_cleanup_status(") < init_bridge.index(rt_ap_record)
-          assert init_bridge.index(rt_ap_record) < init_bridge.index("operation_status = ifconfig(IFNAME_BR, IFUP, NULL, NULL);")
+          assert init_bridge.index(rt_ap_record) < init_bridge.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, ifconfig(IFNAME_BR, IFUP, NULL, NULL));")
           # Wireless config publication is required boot preparation too. These
           # calls return -1 when the atomic file publish fails; none may be dropped.
           for call, operation in (

@@ -1,3 +1,13 @@
+## 2026-12-28 06:40 CST (UTC+8) — Align WAN and PID1 lifecycle source markers
+
+- Base main: `c11c1894ae9fe6c4db71cbe07d55c02faf39a02c`; result: THIS COMMIT.
+- Exact c11 WAN run #52169751444 passed prior WAN-PVID/bridge/topology executables and failed only in the inline source verifier at line 122: it still searched for a direct `operation_status = switch_config_vlan(0)` and a raw `phy_ports_wan_power(0)` cleanup call. Runtime now captures VLAN status through `RC_BRIDGE_CAPTURE_STATUS` and uses the errno-normalized `rc_bridge_init_switch_power_status`; both assertions now match actual source, with whitespace-compacted ordering checks.
+- Exact 80f Process run #52169373669 passed earlier process/PID1 checks and failed at line 630 on the old direct bridge-up `ifconfig` marker. Updated it to require the `RC_BRIDGE_CAPTURE_STATUS` wrapper used by `init_bridge()`.
+- Exact 80f Process inventory #52169373865 PASSed. Exact 80f XY-C1 #52169373788 and DBDC #52169373805 were still building; exact c11 XY-C1 #52169751269 was in progress. No build/TRX/artifact PASS is claimed yet.
+- This is a checker-only slice; no C source changed and no physical router L4 is claimed.
+
+---
+
 ## 2026-12-28 06:25 CST (UTC+8) — Repair WAN route workflow block indentation
 
 - Base main: `b2db586082516352b879aca82a8c7cff5fc4042c`; result: THIS COMMIT.
