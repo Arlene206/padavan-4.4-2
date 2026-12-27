@@ -1286,8 +1286,12 @@ grep -Fqx -- '-I PREROUTING 1 -m comment --comment SS_SPEC_NAT -j RETURN' "$INCL
 	fail "gen_include did not include the nat-specific snapshot"
 grep -Fqx -- '-I OUTPUT 1 -m comment --comment SS_SPEC_MANGLE -j RETURN' "$INCLUDE_FWI" ||
 	fail "gen_include did not include the mangle-specific snapshot"
-grep -Fqx 'iptables-save -c | grep -v "SS_SPEC" | iptables-restore -c' "$INCLUDE_FWI" ||
-	fail "gen_include omitted the non-Shadowsocks restore command"
+grep -Fqx 'iptables-save -c > "$ss_restore_stage_dir/all.save"' "$INCLUDE_FWI" ||
+	fail "gen_include omitted the checked iptables-save snapshot"
+grep -Fqx 'grep -v "SS_SPEC" "$ss_restore_stage_dir/all.save" > "$ss_restore_stage_dir/non-shadowsocks.save"' "$INCLUDE_FWI" ||
+	fail "gen_include omitted the checked non-Shadowsocks rule filtering step"
+grep -Fqx 'iptables-restore -c < "$ss_restore_stage_dir/non-shadowsocks.save"' "$INCLUDE_FWI" ||
+	fail "gen_include omitted the checked non-Shadowsocks restore command"
 grep -Fqx 'iptables-restore -n <<-EOT' "$INCLUDE_FWI" ||
 	fail "gen_include omitted the private rule restore command"
 grep -Fqx 'EOT' "$INCLUDE_FWI" || fail "gen_include did not terminate the restore heredoc"
