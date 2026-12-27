@@ -994,15 +994,15 @@ test_proc_stat_comm_accepts_full_task_comm_buffer_with_argv_evidence(void)
 	const char *entries[] = { "123" };
 	const char process_name[] = "long-service-process-name";
 	const char argv0[] = "/usr/bin/worker";
-	char comm[sizeof("long-service-process-name")];
+	char comm[17];
 	char cmdline[128];
 	struct fake_context context;
 	struct process_snapshot snapshot;
 	size_t length;
 
-	memcpy(comm, process_name, sizeof(context.processes[0].stat_text));
+	memcpy(comm, process_name, sizeof(comm) - 1);
 	/* Expose exactly the fixed 16-byte task comm buffer without a NUL. */
-	comm[sizeof(context.processes[0].stat_text)] = '\0';
+	comm[sizeof(comm) - 1] = '\0';
 	fake_init(&context, entries, 1);
 	fake_add(&context, 123, comm, argv0);
 	memcpy(cmdline, argv0, sizeof(argv0));
