@@ -102,10 +102,15 @@ assert timeout < timeout_log < timeout_recovery
 assert "PROCESS_PRESENCE_ABSENT);" not in start[timeout_recovery:]
 
 run_internal = function_body(services, "run_telnetd_unlocked(void)")
+assert "errno = 0;" in run_internal
 stop = run_internal.index("stop_status = stop_telnetd_unlocked();")
+capture = run_internal.index("stop_errno = rc_service_start_failure_errno(stop_status, errno);")
 gate = run_internal.index("if (stop_status != 0)")
+diagnostic = run_internal.index("manual restart aborted")
+restore = run_internal.index("rc_service_lifecycle_restore_errno(stop_errno);")
+failed_return = run_internal.index("return stop_status;", restore)
 launch = run_internal.index("return start_telnetd_unlocked();")
-assert stop < gate < launch
+assert stop < gate < capture < diagnostic < restore < failed_return < launch
 assert "manual restart aborted" in run_internal
 
 protected_listener_functions = (

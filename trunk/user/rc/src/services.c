@@ -1585,11 +1585,16 @@ start_telnetd_unlocked(void);
 static int
 run_telnetd_unlocked(void)
 {
-	int stop_status = stop_telnetd_unlocked();
+	int stop_status, stop_errno;
 
+	/* A diagnostic must not replace the stop operation's primary errno. */
+	errno = 0;
+	stop_status = stop_telnetd_unlocked();
 	if (stop_status != 0) {
+		stop_errno = rc_service_start_failure_errno(stop_status, errno);
 		logmessage(LOGNAME, "telnetd manual restart aborted because stop failed (status=%d)",
 			   stop_status);
+		rc_service_lifecycle_restore_errno(stop_errno);
 		return stop_status;
 	}
 
