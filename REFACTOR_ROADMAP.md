@@ -1,3 +1,11 @@
+## 2026-12-27 — LAN bridge callback status and multicast selector validation (HOST/ACTIONS PASS; FIRMWARE BUILDS PENDING)
+
+- `rc_bridge_config_apply()` calls seven independent bridge/switch callbacks with mixed status conventions. The policy now clears/captures `errno` per callback, converts negative errno values below -1 and -1/errno failures to positive status, keeps attempting independent settings, and restores the first normalized failure after later callbacks. `-EPERM` is intentionally not used as a negative-errno test because Linux EPERM is 1 and `-EPERM` collides with the POSIX `-1` sentinel.
+- The persisted WebUI selector domain is now checked before any bridge/switch callback: `ether_igmp` is 0/1 and `ether_m2u` is 0/1/2. Invalid NVRAM values return EINVAL without altering output selectors or applying multicast settings. The integration checker verifies the C gate ordering and ties the accepted values to `Advanced_IPTV_Content.asp`.
+- Exact callback normalization: `086582d3` and `a50012d` LAN runs exposed the ambiguous `-EPERM` test expectation; `be3a71a1` corrected the regression and its LAN bridge #52186326554 PASS. Selector-validation source/test/checker is `71c7b667`; exact LAN bridge #52186625941 PASS, including GNU89/Werror, ASan/UBSan, and integrated source-contract coverage.
+- Exact `71c7b667` Process inventory #52186625816, NVRAM transaction #52186625873, AP/router #52186626042, HTTPD #52186625797, WAN route #52186625832, WAN DHCP #52186625828 and the listed LAN/network regression suites PASS. XY-C1 #52186625830 and DBDC #52186625946 remain IN_PROGRESS at the last poll; no firmware Build/TRX/artifact or hardware L3/L4 completion is claimed.
+
+---
 ## 2026-12-27 — APCLI and main-AP rollback completeness gates LAN bridge activation (HOST/ACTIONS PASS)
 
 - A failed APCLI start can leave a virtual client attached when interface-down cleanup fails; a failed main-AP M2U operation can leave a raised VIF attached. Both paths now propagate independent cleanup status to the required bridge-setup result so br0 remains down when rollback is unconfirmed. Optional AP startup remains degradable after successful rollback.
