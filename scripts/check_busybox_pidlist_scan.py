@@ -195,6 +195,11 @@ require("procps_name_comm_argv_matches(" in comm_matcher and
         "return comm_match(p, procName);" in name_matcher and
         "p->argv0" not in name_matcher,
         "the shared process-name matcher must correlate bounded argv with /proc stat comm")
+require("env_interpreter" in NAME_POLICY and
+        "argument_limit = 3U" in NAME_POLICY and
+        "argument_index == 1U" in NAME_POLICY and
+        "test_env_shebang_script_name_uses_argv2" in NAME_TEST,
+        "long env-shebang scripts must match their kernel-supplied argv[2] without accepting argv[1] spoofing")
 
 name_reader = body(FIND_PID, "static int procps_name_read_file(")
 name_stat = body(FIND_PID, "static int procps_name_read_stat(")

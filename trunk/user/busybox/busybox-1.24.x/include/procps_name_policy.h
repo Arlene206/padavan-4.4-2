@@ -64,30 +64,48 @@ procps_name_comm_argv_matches(const char *comm, const char *argv,
 	if (!argv || argv_length == 0)
 		return 0;
 
-	for (argument_index = 0; argument_index < 2U; argument_index++) {
-		const char *argument, *argument_end;
-		size_t argument_length, basename_offset = 0, index;
-		size_t process_name_length = strlen(proc_name);
+	{
+		unsigned int argument_limit = 2U;
+		int env_interpreter = 0;
 
-		if (offset >= argv_length)
-			break;
-		argument = argv + offset;
-		argument_end = (const char *)memchr(
-			argument, '\0', argv_length - offset);
-		if (!argument_end)
-			return 0;
-		argument_length = (size_t)(argument_end - argument);
-		for (index = 0; index < argument_length; index++) {
-			if (argument[index] == '/')
-				basename_offset = index + 1U;
+		for (argument_index = 0; argument_index < argument_limit;
+		     argument_index++) {
+			const char *argument, *argument_end;
+			size_t argument_length, basename_offset = 0, index;
+			size_t process_name_length = strlen(proc_name);
+
+			if (offset >= argv_length)
+				break;
+			argument = argv + offset;
+			argument_end = (const char *)memchr(
+				argument, '\0', argv_length - offset);
+			if (!argument_end)
+				return 0;
+			argument_length = (size_t)(argument_end - argument);
+			for (index = 0; index < argument_length; index++) {
+				if (argument[index] == '/')
+					basename_offset = index + 1U;
+			}
+
+			/* Linux inserts the script path at argv[2] for env shebangs. */
+			if (argument_index == 0U &&
+			    argument_length - basename_offset ==
+				    sizeof("env") - 1U &&
+			    memcmp(argument + basename_offset, "env",
+				   sizeof("env") - 1U) == 0) {
+				env_interpreter = 1;
+				argument_limit = 3U;
+			}
+
+			/* argv[1] is env's interpreter/option, not the script path. */
+			if (!(env_interpreter && argument_index == 1U) &&
+			    argument_length - basename_offset == process_name_length &&
+			    memcmp(argument + basename_offset, proc_name,
+				   process_name_length) == 0)
+				return 1;
+			offset += argument_length + 1U;
 		}
-		if (argument_length - basename_offset == process_name_length &&
-		    memcmp(argument + basename_offset, proc_name,
-			   process_name_length) == 0)
-			return 1;
-		offset += argument_length + 1U;
-	}
-	return 0;
+	}	return 0;
 }
 
 /*
