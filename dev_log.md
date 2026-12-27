@@ -1,3 +1,12 @@
+## 2026-12-27 — Align process-inventory watchdog contract with errno-aware startup
+
+- Exact main source SHA `02542541e529e9767cfddbf0cf044787ecd09e9d` failed Process inventory #52156804363 only at final integration step 130, after 129 prior steps passed (including the RC watchdog module-start policy regression). The checker still required the removed `probe_error` local and the obsolete direct `start_watchdog_cpu()` aggregation.
+- Updated `scripts/check_process_lifecycle_integration.py` to assert the current loaded/absent/unknown status normalization, diagnostic-before-errno-restore order, positive status return, immediate caller errno capture, and `rc_service_start_status_with_errno()` aggregation. Production C is unchanged.
+- AI handoff heading failure on the source SHA was repaired by `1bcec7732134cdac88cbf19c02de0e26ba0737c5`; all eight push Actions for that exact main SHA passed, including AI handoff #52157127283. USB hotplug #52156804952 passed. XY-C1 #52156804226 and Wireless DBDC #52156804966 were still running at the checkpoint.
+- This checker/doc slice is committed as THIS COMMIT; exact-head Actions remain to be checked after publication. No local checkout or local test was available; no new firmware L3 or hardware L4 claim is made.
+
+---
+
 ## 2026-12-27 — Restore required AI handoff heading after exact-check failure
 
 - Exact SHA `02542541e529e9767cfddbf0cf044787ecd09e9d` watchdog signal lifecycle #52156805028 PASS, Firewall Startup Stability #52156804957 PASS, and workflow file-size guard #52156804926 PASS.

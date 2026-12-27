@@ -9,7 +9,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main`: `02542541e529e9767cfddbf0cf044787ecd09e9d` (`fix(watchdog): preserve errno on absent CPU module`).
+- Current `main` before this checker repair: `1bcec7732134cdac88cbf19c02de0e26ba0737c5` (documentation-only descendant of production-source baseline `02542541e529e9767cfddbf0cf044787ecd09e9d`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
@@ -22,7 +22,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - `40a185c094b4b527e906e09183397d79704d633a` repaired an AdGuardHome source-checker syntax error. Exact Actions on that SHA: AdGuardHome config security #52156047194 FAIL (the next commit corrected a bad source/compacted-string offset); AI handoff documentation #52156047212 PASS; HTTPD Authentication/Security #52156047164 PASS; MiniUPnP NFQUEUE #52156047210 PASS; select descriptor #52156047251 PASS; UDP receive framing #52156047242 PASS; M-SEARCH bounds #52156047181 PASS; options parser #52156047192 PASS; network/lease input #52156047196 PASS; 802.1x #52156047252 PASS.
 - `4a0d5ccda4940428ef5c29993f595215e14fe44d` corrected the AdGuardHome offset assertion by checking the marker in the compacted string. Exact-head AdGuardHome config security #52156242532 PASS and HTTPD authentication #52156242451 PASS.
 - P1 CPU-watchdog audit: `start_watchdog_cpu()` is in `trunk/user/rc/src/services.c`. It returns positive errno-style status values, so the previous `rc_first_service_start_status()` call retained numeric failure status. But the confirmed-ABSENT module postcondition returned `EIO` without synchronizing errno, unlike config/probe errors. This slice centralizes LOADED/ABSENT/UNKNOWN normalization, restores errno after diagnostics for failed postconditions, captures errno at the boot call site, and extends policy tests plus the watchdog workflow source contract.
-- Exact-head Actions for `02542541e529e9767cfddbf0cf044787ecd09e9d`: watchdog signal lifecycle #52156805028 PASS; Firewall Startup Stability #52156804957 PASS; GitHub Actions Workflow File Size Guard #52156804926 PASS. AI handoff documentation #52156804937 FAILED only because this section used `## Active work and exact-SHA evidence` instead of the required `## Active task`; `scripts/check_ai_handoff_docs.py` enforces that literal heading and its run log confirms the mismatch. XY-C1 Firmware Validation #52156804226 was IN_PROGRESS at the last check; build, TRX verification and artifact upload must all pass on one production-source SHA before claiming L3.
+- Exact push Actions for production-source SHA `02542541e529e9767cfddbf0cf044787ecd09e9d` (all runs report event `push`, branch `main`, and this exact `head_sha`): the RC watchdog policy regression and other completed suites passed except Process inventory #52156804363, which failed only at final integration-check step 130. Its preceding 129 steps passed, including the CPU watchdog policy regression; the final checker still asserted the pre-change `probe_error` and direct aggregation source contract. AI handoff documentation #52156804937 also failed on the missing literal heading; it is corrected on main commit `1bcec7732134cdac88cbf19c02de0e26ba0737c5`, whose eight exact-head push Actions all PASS, including documentation #52157127283. USB storage hotplug #52156804952 subsequently PASSed. XY-C1 Firmware Validation #52156804226 and Wireless DBDC production cross-build #52156804966 remained IN_PROGRESS at the last check; do not infer L3 from a pending run.
 
 
 ## Verification boundary
@@ -34,10 +34,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect every exact-head push Action for the CPU watchdog errno-contract commit. Require the watchdog signal/CPU policy regression, XY-C1 build/firmware validation and documentation checks to pass; inspect every failure log.
-2. If watchdog/CPU Actions pass, continue the next highest-priority caller-backed startup status audit without repeating monitor/optional-script, firewall-containment or AdGuard checker work already completed.
-3. Preserve this distinction: status-style functions returning positive errno codes retain their numeric failure through `rc_first_service_start_status()`; only negative `-1`-style failures require captured errno conversion. Do not "fix" working positive-status aggregation.
-4. Continue source/test → one complete Git tree/commit → exact-SHA Actions. Use non-forced expected-SHA updates only; no branches, PRs or force push.
+1. Verify the exact-head Process inventory regression for THIS checker repair and inspect any failure log. The source SHA `02542541e529e9767cfddbf0cf044787ecd09e9d` still has XY-C1 run #52156804226 and Wireless DBDC build #52156804966 pending at the last checkpoint; revisit both by their exact `head_sha` without waiting idly.
+2. Once the checker repair passes, resume the P1 RC/PID 1 startup-result propagation audit in `REFACTOR_ROADMAP.md`: inspect remaining caller-backed boot/service status aggregation in `trunk/user/rc/src/`, starting from `start_services_once()` and tracing each concrete callee's return ABI, errno behavior, cleanup and retry path. Do not repeat monitor/optional-script, firewall-containment, AdGuard checker or CPU-watchdog work already completed.
+3. Preserve the return-contract distinction: positive errno-style statuses retain their numeric failure through `rc_first_service_start_status()`; only negative `-1`-style failures require captured errno conversion. Capture errno immediately before diagnostics only where the callee's contract requires it.
+4. Continue source/test → one complete Git tree/commit → exact-SHA push Actions. Use non-forced expected-SHA updates only; no branches, PRs or force push.
 
 ## Prior completed verification
 

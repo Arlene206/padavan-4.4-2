@@ -3140,16 +3140,41 @@ assert watchdog_start.index('module_smart_load("rt_timer_wdg", NULL)') < watchdo
     'module_status = is_module_loaded_status("rt_timer_wdg")'
 )
 assert "if (!module_smart_load(" not in watchdog_start
-assert "probe_error = rc_watchdog_cpu_module_probe_error(module_status);" in watchdog_start
-assert "if (probe_error != 0)" in watchdog_start
-assert "if (module_status < 0)" not in watchdog_start
-assert "return probe_error;" in watchdog_start
-assert "if (module_status != 1)" in watchdog_start
-assert "CPU watchdog module startup failed" in watchdog_start
-assert "return EIO;" in watchdog_start and "return 0;" in watchdog_start
+assert "module_start_status = rc_watchdog_cpu_module_start_status(module_status);" in watchdog_start
+assert "if (module_start_status != 0)" in watchdog_start
+assert "if (module_status < 0)" in watchdog_start
+assert "CPU watchdog module state probe failed (errno=%d)" in watchdog_start
+assert "CPU watchdog module startup failed (status=%d)" in watchdog_start
+watchdog_status_check_at = watchdog_start.index(
+    "module_start_status = rc_watchdog_cpu_module_start_status(module_status);"
+)
+watchdog_failure_at = watchdog_start.index("if (module_start_status != 0)")
+watchdog_diagnostic_at = watchdog_start.index(
+    "CPU watchdog module startup failed (status=%d)"
+)
+watchdog_errno_restore_at = watchdog_start.index(
+    "errno = module_start_status;", watchdog_diagnostic_at
+)
+watchdog_status_return_at = watchdog_start.index(
+    "return module_start_status;", watchdog_errno_restore_at
+)
+assert (
+    watchdog_status_check_at < watchdog_failure_at < watchdog_diagnostic_at
+    < watchdog_errno_restore_at < watchdog_status_return_at
+)
+assert "return 0;" in watchdog_start
+assert "probe_error = rc_watchdog_cpu_module_probe_error(module_status);" not in watchdog_start
 assert "is_module_loaded_status(const char *module_name)" in common_source
 assert "return is_module_loaded_status(module_name) > 0;" in common_source
-assert "rc_first_service_start_status(start_status, start_watchdog_cpu())" in boot_services
+watchdog_cpu_boot_contract = (
+    "errno=0;"
+    "watchdog_cpu_start_status=start_watchdog_cpu();"
+    "watchdog_cpu_start_errno=errno;"
+    "start_status=rc_service_start_status_with_errno("
+    "start_status,watchdog_cpu_start_status,watchdog_cpu_start_errno);"
+)
+assert watchdog_cpu_boot_contract in boot_services_compact
+assert "rc_first_service_start_status(start_status,start_watchdog_cpu())" not in boot_services_compact
 assert start_8021x_rt.index('start_status = eval("rtinicapd"') < start_8021x_rt.index(
     '802.1X 2.4GHz authenticator launch failed'
 )
