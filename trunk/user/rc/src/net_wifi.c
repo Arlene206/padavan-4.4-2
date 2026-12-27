@@ -2578,9 +2578,15 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	if (i_mode_x == 1 || i_mode_x == 3 || !radio_on)
 	{
 #if defined(USE_RT3352_MII)
-		if (!is_ap_mode)
-			cleanup_status = wireless_bridge_membership_record(
-				&all_started, IFNAME_INIC_GUEST_VLAN, 0);
+		/*
+		 * The iNIC guest VIF must be confirmed down before removing its
+		 * mode-specific bridge port (router VLAN or AP guest interface).
+		 */
+		cleanup_status = wireless_stop_interface(
+			wireless_guest_rt_interface_ifname(),
+			wireless_guest_rt_bridge_ifname(is_ap_mode)) ? 0 : -EIO;
+		all_started = wireless_radio_shutdown_status(
+			all_started, cleanup_status == 0);
 #else
 		cleanup_status = wireless_startup_disable_interfaces(
 			&all_started, wireless_rt_ap_ifnames,
@@ -2588,7 +2594,8 @@ start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 			1);
 #endif
 		if (cleanup_status != 0 && cleanup_failure_status_out)
-			*cleanup_failure_status_out = cleanup_status;
+			*cleanup_failure_status_out = wireless_radio_status_merge(
+				*cleanup_failure_status_out, cleanup_status);
 	}
 
 #if defined(USE_RT3352_MII)

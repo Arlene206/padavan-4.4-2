@@ -1,3 +1,11 @@
+## 2026-12-27 — Stop the RT3352 guest VIF before inactive-mode bridge cleanup
+
+- Found a fail-closed teardown gap in `start_wifi_ap_rt_internal()`: the WDS-only/APCLI-only/radio-off branch removed `rai0.1` from br0 directly in router mode, without first confirming that the iNIC guest VIF was down; AP mode skipped this guest cleanup branch entirely. The existing guest policy already provides the correct AP/router bridge-port mapping.
+- Changed the RT3352 branch to call `wireless_stop_interface()` with `wireless_guest_rt_interface_ifname()` and `wireless_guest_rt_bridge_ifname(is_ap_mode)`, so it downs the guest VIF first and detaches only after success. The shutdown result contributes to the sticky startup status and is merged into the cleanup-status output without overwriting an earlier failure.
+- Updated the wireless workflow contract for both AP internal variants. Exact-head Actions are pending; no local GNU89/ASan, MIPS/TRX or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Align the remaining iNIC force-disable workflow contract
 
 - Wireless radio state run #52105531529 on `e29079a2f966e8d34fef38efa13c5e8d1df1cfc0` passed the policy/source checks and failed in a second embedded workflow contract that still expected the old force-disable comment and direct `wif_control_success()` shutdown. The source now uses the shared down-before-detach helper in both enabled-start rollback and explicit iNIC-disable paths.

@@ -2847,13 +2847,14 @@ jobs:
               internal_body = "".join(function_body(
                   source, internal_name + "(int radio_on, int *cleanup_failure_status_out)"
               ).split())
-              assert "*cleanup_failure_status_out=cleanup_status;" in internal_body
+              assert "if(cleanup_status!=0&&cleanup_failure_status_out)" in internal_body
               if public_name == "start_wifi_ap_wl":
+                  assert "*cleanup_failure_status_out=cleanup_status;" in internal_body
                   assert "cleanup_status=wireless_startup_disable_interfaces(" in internal_body
               else:
-                  assert "cleanup_status=wireless_startup_disable_interfaces(" in internal_body or (
-                      "cleanup_status=wireless_bridge_membership_record(&all_started,IFNAME_INIC_GUEST_VLAN,0);" in internal_body
-                  )
+                  assert "*cleanup_failure_status_out=wireless_radio_status_merge(*cleanup_failure_status_out,cleanup_status);" in internal_body
+                  assert "cleanup_status=wireless_stop_interface(wireless_guest_rt_interface_ifname(),wireless_guest_rt_bridge_ifname(is_ap_mode))?0:-EIO;" in internal_body
+                  assert "all_started=wireless_radio_shutdown_status(all_started,cleanup_status==0);" in internal_body
           assert "test_main_ap_bridge_attach_failure_rolls_back_interface" in radio_test
 
           health = function_body(source, "check_inic_mii_rebooted(void)")
