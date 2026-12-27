@@ -2,7 +2,7 @@
 
 - Exact `lan-bridge-init-waits` run `52038728996` on `96db3124c412adefc89d8843d52d26c004cd492c` completed FAIL only in `scripts/check_bridge_init_waits.py:111`. All preceding compile/runtime steps passed: GNU89 ASan/UBSan bridge policy, shared service-wait, LAN restart policy, and LAN DHCP-stop integration.
 - Two older checker assertions (lines 111 and 389) still expected the bridge-up helper to consume `bridge_setup_status` directly. The production change deliberately merges `bridge_setup_status` and the new errno-preserving `radio_quiesce_status` into `bridge_required_status` first. Updated both stale expectations to assert the new gate input; the dedicated ordered source check continues to validate both radio shutdown paths and the merge order.
-- Production source unchanged in this checker-only follow-up. Exact Actions rerun pending.
+- Production source unchanged in this checker-only follow-up. Exact rerun `52038890837` on `3896157469e9ac764f6e12cd73c851fd202eed77` completed SUCCESS; AI handoff contract `52038890833` on the same SHA also completed SUCCESS.
 
 ---
 
