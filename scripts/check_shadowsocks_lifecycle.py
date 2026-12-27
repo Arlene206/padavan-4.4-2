@@ -210,6 +210,13 @@ require('ss_create_private_stage_dir "$ss_include_target_dir" shadowsocks-iptabl
         "keep-last-good-after-rename-failure" in start_status_test,
         "firewall include reset must use a private same-directory stage and preserve last-good contents on rename failure")
 ipset_rules = shell_function(rules_script, "ipset_r")
+gfw_prepare = shell_function(rules_script, "ss_prepare_gfwlist_config")
+require('if mkdir -p /etc/storage/gfwlist; then' in gfw_prepare and
+        'if cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_persistent_list"; then' in gfw_prepare and
+        'if lua /etc_ro/ss/gfwcreate.lua; then' in gfw_prepare and
+        ipset_rules.count("ss_prepare_gfwlist_config || return $?") == 2 and
+        "Shadowsocks GFWList setup status propagation regression: PASS" in start_status_test,
+        "both router and GFW modes must preserve mkdir, copy and Lua generator errors")
 domain_config_builder = shell_function(rules_script, "ss_build_domain_config")
 domain_config_publisher = shell_function(rules_script, "ss_publish_domain_configs")
 require('if awk ' in domain_config_builder and

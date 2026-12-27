@@ -121,6 +121,27 @@ flush_r() {
 	return 0
 }
 
+ss_prepare_gfwlist_config() {
+	local ss_gfw_persistent_list=/etc/storage/gfwlist/gfwlist_list.conf
+	local ss_gfw_runtime_list=/tmp/dnsmasq.dom/gfwlist_list.conf
+
+	[ ! -d "$ss_gfw_persistent_list" ] && [ ! -d "$ss_gfw_runtime_list" ] || return 1
+	if [ ! -f "$ss_gfw_persistent_list" ]; then
+		if mkdir -p /etc/storage/gfwlist; then :; else
+			return $?
+		fi
+		if cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_persistent_list"; then :; else
+			return $?
+		fi
+	fi
+	if [ ! -f "$ss_gfw_runtime_list" ]; then
+		if lua /etc_ro/ss/gfwcreate.lua; then :; else
+			return $?
+		fi
+	fi
+	[ -f "$ss_gfw_runtime_list" ] || return 1
+}
+
 ss_build_domain_config() {
 	[ "$#" -eq 3 ] || return 2
 	local ss_domain_source="$1"
@@ -224,13 +245,7 @@ EOF
 	$ipt_n -A SS_SPEC_WAN_AC -m set --match-set gfwlist dst -j SS_SPEC_WAN_FW || return $? # [2023-2-17] by simonchen (see below)
 	$ipt_n -A SS_SPEC_WAN_AC -m set --match-set gmlan src -m set ! --match-set china dst -j SS_SPEC_WAN_FW || return $?
 	$ipt_n -A SS_SPEC_WAN_AC -j SS_SPEC_WAN_FW || return $?
-	if [ ! -f "/etc/storage/gfwlist/gfwlist_list.conf" ] ; then
-	mkdir -p /etc/storage/gfwlist
-	cp -rf /etc_ro/gfwlist_list.conf /etc/storage/gfwlist/gfwlist_list.conf
-	fi
-	if [ ! -f "/tmp/dnsmasq.dom/gfwlist_list.conf" ] ; then
-	lua /etc_ro/ss/gfwcreate.lua
-	fi
+	ss_prepare_gfwlist_config || return $?
 	elif [ "$RUNMODE" = "gfw" ] ;then
 	ipset -N gfwlist hash:net 2>/dev/null
 	$ipt_n -A SS_SPEC_WAN_AC -m set --match-set china dst -j RETURN || return $?

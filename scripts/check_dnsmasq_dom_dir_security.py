@@ -32,6 +32,17 @@ assert "mkdir -p /tmp/dnsmasq.dom" not in autostart
 rules_start = rules.index("ipset_r() {")
 rules_end = rules.index("\n}\n", rules_start)
 rules_body = rules[rules_start:rules_end]
+gfw_prepare_start = rules.index("ss_prepare_gfwlist_config() {")
+gfw_prepare_end = rules.index("\n}\n", gfw_prepare_start)
+gfw_prepare = rules[gfw_prepare_start:gfw_prepare_end]
+assert 'mkdir -p /etc/storage/gfwlist' in gfw_prepare
+assert 'cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_persistent_list"' in gfw_prepare
+assert 'lua /etc_ro/ss/gfwcreate.lua' in gfw_prepare
+assert 'if mkdir -p /etc/storage/gfwlist; then' in gfw_prepare
+assert 'if cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_persistent_list"; then' in gfw_prepare
+assert 'if lua /etc_ro/ss/gfwcreate.lua; then' in gfw_prepare
+assert 'ss_prepare_gfwlist_config || return $?' in rules
+
 rules_guard = rules_body.index("/sbin/dnsmasq_dom_dir.sh")
 rules_domain_publish = rules_body.index("ss_publish_domain_configs || return $?")
 assert rules_guard < rules_domain_publish

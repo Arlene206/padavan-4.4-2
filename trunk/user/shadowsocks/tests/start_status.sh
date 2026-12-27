@@ -1519,6 +1519,27 @@ ipset() {
 	fi
 	return 0
 }
+mkdir() {
+	if [ "$1" = "-p" ] && [ "$2" = "$MOCK_GFW_DIR" ] &&
+		[ "${MOCK_GFW_MKDIR_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_GFW_MKDIR_STATUS"
+	fi
+	command mkdir "$@"
+}
+cp() {
+	if [ "$2" = "$MOCK_GFW_CONFIG" ] &&
+		[ "${MOCK_GFW_CP_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_GFW_CP_STATUS"
+	fi
+	command cp "$@"
+}
+lua() {
+	printf 'lua:%s\n' "$*" >> "$CALL_LOG"
+	if [ "${MOCK_GFW_LUA_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_GFW_LUA_STATUS"
+	fi
+	printf 'generated-gfw-list\n' > "$MOCK_GFW_OUTPUT"
+}
 mock_awk_call=0
 awk() {
 	mock_awk_call=$((mock_awk_call + 1))
@@ -1532,6 +1553,7 @@ ss_dnsmasq_remove_exact_directive() { return 0; }
 gen_iplist() { printf '0.0.0.0/8\n'; }
 EOF_IPSET_HEADER
 	sed -n \
+		-e '/^ss_prepare_gfwlist_config() {/,/^}/p' \
 		-e '/^ss_build_domain_config() {/,/^}/p' \
 		-e '/^ss_publish_domain_configs() {/,/^}/p' \
 		-e '/^ipset_r() {/,/^}/p' "$HERE/../scripts/ss-rules" |
@@ -1540,6 +1562,9 @@ EOF_IPSET_HEADER
 			-e "s|/tmp/dnsmasq.dom|$TMP_DIR/dnsmasq.dom|g" \
 			-e "s|/etc/storage/ss_dom.sh|$TMP_DIR/ss_dom.sh|g" \
 			-e "s|/etc/storage/uss_dom.sh|$TMP_DIR/uss_dom.sh|g" \
+			-e "s|/etc/storage/gfwlist|$TMP_DIR/gfwlist|g" \
+			-e "s|/etc_ro/gfwlist_list.conf|$TMP_DIR/gfwlist_default.conf|g" \
+			-e "s|/etc_ro/ss/gfwcreate.lua|$TMP_DIR/gfwcreate.lua|g" \
 			-e "s|/etc/storage/dnsmasq/dnsmasq.conf|$TMP_DIR/dnsmasq.conf|g"
 	cat <<'EOF_IPSET_FOOTER'
 if ipset_r; then actual=0; else actual=$?; fi
@@ -1547,6 +1572,8 @@ printf '%s\n' "$actual"
 EOF_IPSET_FOOTER
 } > "$IPSET_RULE_FIXTURE"
 mkdir -p "$TMP_DIR/dnsmasq.dom"
+mkdir -p "$TMP_DIR/gfwlist"
+printf 'example.org\n' > "$TMP_DIR/gfwlist_default.conf"
 cat > "$TMP_DIR/ss_dom.sh" <<'EOF_SS_DOM_INPUT'
 example.com
 !disabled.example
@@ -1635,6 +1662,49 @@ for failed_awk_call in 1 2; do
 		fail "ipset_r left $domain_stage_count private domain config stages"
 done
 echo "Shadowsocks DNSMasq domain config failure propagation regression: PASS"
+
+# Router/GFW modes must stop when persistent GFWList setup or generation fails.
+GFW_OUTPUT="$TMP_DIR/dnsmasq.dom/gfwlist_list.conf"
+GFW_CONFIG="$TMP_DIR/gfwlist/gfwlist_list.conf"
+GFW_DIR="$TMP_DIR/gfwlist"
+: > "$CALL_LOG"
+if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=router MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
+	MOCK_GFW_OUTPUT="$GFW_OUTPUT" MOCK_GFW_MKDIR_STATUS=64 \
+	sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute GFWList mkdir failure case"
+fi
+[ "$gfw_status" -eq 64 ] || fail "ipset_r masked GFWList mkdir failure (got $gfw_status)"
+[ ! -e "$GFW_CONFIG" ] || fail "ipset_r copied GFWList after its directory creation failed"
+! grep -q '^lua:' "$CALL_LOG" || fail "ipset_r ran GFWList generation after mkdir failed"
+
+: > "$CALL_LOG"
+if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=router MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
+	MOCK_GFW_OUTPUT="$GFW_OUTPUT" MOCK_GFW_CP_STATUS=65 \
+	sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute GFWList copy failure case"
+fi
+[ "$gfw_status" -eq 65 ] || fail "ipset_r masked GFWList copy failure (got $gfw_status)"
+! grep -q '^lua:' "$CALL_LOG" || fail "ipset_r ran GFWList generation after its persistent source copy failed"
+
+: > "$CALL_LOG"
+if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=gfw MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
+	MOCK_GFW_OUTPUT="$GFW_OUTPUT" MOCK_GFW_LUA_STATUS=66 \
+	sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute GFWList Lua failure case"
+fi
+[ "$gfw_status" -eq 66 ] || fail "ipset_r masked GFWList generator failure (got $gfw_status)"
+grep -q '^lua:' "$CALL_LOG" || fail "ipset_r did not exercise the GFWList generator failure"
+[ ! -e "$GFW_OUTPUT" ] || fail "failed GFWList generation left a published output"
+echo "Shadowsocks GFWList setup status propagation regression: PASS"
 
 
 # ipset -! tolerates duplicate members but still reports real backend failures.
