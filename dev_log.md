@@ -1,3 +1,13 @@
+## 2026-12-27 — Preserve storage-daemon lock errors across diagnostics
+
+- Confirmed a recurring public-wrapper defect: when storage-operation lock acquisition failed, several storage-daemon wrappers logged and returned without first saving/restoring `errno`. Because `logmessage()/syslog` can overwrite errno (documented in `service_start_status.h`), callers could lose the actual lock failure or receive a logger-induced code.
+- Fixed the lock-failure paths in FTP/Samba/NFS stop/start/reload/restart, MiniDLNA restart, Firefly restart, Transmission restart and Aria restart. The original errno is captured before logging, normalized to EIO when absent, and restored before returning using the existing lifecycle helper.
+- Extended `storage_service_stop_policy.c` with lock errno capture/clobber/restore cases and `check_storage_service_stop_errno.py` with exact source-order assertions for all ten wrappers. Existing final-daemon-state and fail-closed stop tests remain unchanged.
+- Parent main SHA: `656d9827a337c7fd04a3dd350b9598e202a0dada`. Exact commit Actions are pending the next session's first check; no local test/build was claimed. No firmware or hardware verification is claimed for this storage slice.
+- Next first task: query exact commit Actions, then inspect the `storage_start_applications()` lock-failure errno contract at the former line 7511 if current callers depend on it.
+
+---
+
 ## 2026-12-27 — Exact-source firmware build and current Actions checkpoint
 
 - Reconciled exact XY-C1 run #52146826359 for production commit `5dac71981e4ac616052ff455f113ebf9aafb078a`: job completed SUCCESS, including `Build XY-C1`, TRX output verification and artifact upload. This validates the SIGCHLD polling-fallback production fix through the repository's CI firmware build.

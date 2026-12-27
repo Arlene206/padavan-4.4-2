@@ -28,6 +28,30 @@ assert nfs.index("errno=0;") < nfs.index('status=eval("/usr/bin/nfsd.sh","stop")
 )
 assert nfs.endswith("returnstatus;")
 
+# Storage lock failures must be captured before logmessage()/syslog and
+# restored afterward. NFS/FTP/Samba wrappers return -1; the media-server
+# restart APIs return the normalized positive errno as their status.
+for signature, diagnostic, return_token in (
+    ("restart_ftpd(void)", 'logmessage("FTPserver","cannotacquirestorageoperationlock;refusingFTPrestart")', "return-1;"),
+    ("restart_smbd(void)", 'logmessage("SambaServer","cannotacquirestorageoperationlock;refusingSambarestart")', "return-1;"),
+    ("stop_nfsd(void)", 'logmessage("Storage","cannotacquirestorageoperationlock;refusingNFSstop")', "return-1;"),
+    ("run_nfsd(void)", 'logmessage("Storage","cannotacquirestorageoperationlock;refusingNFSstart")', "return-1;"),
+    ("reload_nfsd(void)", 'logmessage("Storage","cannotacquirestorageoperationlock;refusingNFSreload")', "return-1;"),
+    ("restart_nfsd(void)", 'logmessage("Storage","cannotacquirestorageoperationlock;refusingNFSrestart")', "return-1;"),
+    ("restart_dms(int force_rescan)", 'logmessage("MiniDLNA","cannotacquirestorageoperationlock;refusingrestart")', "returnlock_errno;"),
+    ("restart_itunes(void)", 'logmessage("Firefly","cannotacquirestorageoperationlock;refusingrestart")', "returnlock_errno;"),
+    ("restart_torrent(void)", 'logmessage("Transmission","cannotacquirestorageoperationlock;refusingrestart")', "returnlock_errno;"),
+    ("restart_aria(void)", 'logmessage("Aria","cannotacquirestorageoperationlock;refusingrestart")', "returnlock_errno;"),
+):
+    public_operation = "".join(body(signature).split())
+    lock_capture = public_operation.index("intlock_errno=errno>0?errno:EIO;")
+    lock_log = public_operation.index(diagnostic)
+    lock_restore = public_operation.index(
+        "rc_service_lifecycle_restore_errno(lock_errno);", lock_log
+    )
+    lock_return = public_operation.index(return_token, lock_restore)
+    assert lock_capture < lock_log < lock_restore < lock_return
+
 ftp = "".join(body("stop_ftp_locked(int *final_presence)").split())
 assert ftp.index("errno=0;status=kill_services(") < ftp.index(
     "stop_errno=rc_service_stop_failure_errno(status,errno);"

@@ -5,57 +5,39 @@ Recover once, then execute. Before context exhaustion, finish the current safe s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent `main` for this checkpoint: `632c1635920b4d0ad9e12b0e9eca8db4faf10ae4`.
+- Parent `main` for the current storage-daemon error-preservation slice: `656d9827a337c7fd04a3dd350b9598e202a0dada`.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- PR #1 remains closed/unmerged; repository searches returned no open PRs or issues.
-- There is no complete local checkout in this session. All build/test statements below are from the exact GitHub Actions runs, not local execution.
+- PR #1 remains closed/unmerged. No complete local checkout was used.
 
-## Completed production change and verification
+## Current production change
 
-- `5dac71981e4ac616052ff455f113ebf9aafb078a` — `fix(init): keep router startup on SIGCHLD polling fallback`.
-  - `init_signals()` used to merge failed SIGCHLD-handler installation into its required `first_status`. That poisoned PID 1's required signal-status gate and prevented `init_router()` startup even though the main loop had a bounded periodic child-reaping fallback.
-  - The fix removes only the SIGCHLD status from the required startup result. Required SIGUSR1/SIGALRM, shutdown/fatal and SIGPIPE signal setup errors remain fatal.
-  - Exact XY-C1 run #52146826359 completed SUCCESS: cross-build, `Build XY-C1`, TRX output verification and artifact upload all passed. Associated host regressions also passed. This is the production firmware build evidence for the source change.
-- `632c1635920b4d0ad9e12b0e9eca8db4faf10ae4` — `test(pid1): align startup source contracts with fallback barriers`.
-  - Updated PID 1 notification queue and mdev security source checkers for the shared pre-service protected-listener barrier and SIGCHLD polling fallback. These changes corrected stale checker expectations; they did not alter production C.
-  - Every push workflow reported for this exact SHA completed SUCCESS: PID 1 notification queue #52147590841, PID 1 mdev hotplug security #52147590883, HTTPD security #52147590820, all listed MiniUPnP framing/parser bounds suites, 802.1x RADIUS/event-loop safety #52147590960, workflow file-size guard #52147590932, and AI handoff documentation #52147590796.
-  - XY-C1 validation #52147590842 also reports SUCCESS, but build/TRX steps were skipped by change-based gating because this SHA changed only checkers/docs. Do not confuse it with the successful production build on `5dac719...`.
-- Earlier checker/containment alignment commits:
-  - `285bc34915b44bbc581ffe675f0e968f2dee8707` fixed UPnP/firewall stale source-check contracts.
-  - `5d2db47393516e4a64267ac75c286acdf6963720` fixed VPN lifecycle checker expectations for the pre-service remote-listener stop barrier.
-  - `24ebf6ef0c0895e92d2165e7cbf729d1bc36556e`, `caf75941edfd36ab6f053942c3d326f967dae5a0`, `cba1078178dac38ba3261d00c4e97bd06b52abbb`, and `c93ef0321696181128ecc919d91c0c5ddc8b21ff` are concurrent main-line changes to MiniUPnP mode handling and source checkers; their workflow outcomes were reconciled during this session.
+The current slice addresses a demonstrated errno-loss defect in public storage-daemon operations:
 
-## Current production source baseline
+- `logmessage()` may overwrite `errno`; `service_start_status.h` explicitly documents this and provides `rc_service_lifecycle_restore_errno()`.
+- Several storage-daemon operation wrappers did not follow that contract when `storage_operation_lock_acquire(file_lock)` failed. They logged the failure and then returned, causing callers to receive an unrelated errno; the restart wrappers returning `errno ? errno : EIO` could even return a logger-induced value.
+- Updated `services_stor.c` to capture the lock error before logging and restore it after diagnostics for FTP/Samba/NFS stop/start/reload/restart, MiniDLNA restart, Firefly restart, Transmission restart and Aria restart.
+- Extended the existing storage policy regression to exercise both a captured lock errno and the errno-less EIO fallback after a simulated clobber.
+- Extended `check_storage_service_stop_errno.py` to check the ordering for all ten public operation wrappers. Existing daemon final-state, destructive-follow-up and stop errno checks remain intact.
+- Parent source blobs: `services_stor.c` `b5b611f56280fd607b3535e181094d46e32f67a3`; `storage_service_stop_policy.c` `4c52df1940e43c4cf1a414b0d4b4b6e5c1410c47`.
 
-- `trunk/user/rc/src/init.c`: `21f3f307f5813b87d40f99f3fe67cb29eeb54c8e`.
-- `trunk/user/rc/src/services.c`: `504335822a833de5af9b79b8c22b3aff7d576e94`.
-- `trunk/user/rc/src/rc.c`: `8e16bfc9031747bc30379b718087d88a60a8f53a`.
-- PID 1 startup-result policy and signal fallback tests are already part of the repository and passed the exact SHA Actions described above.
-- Firewall/WAN/remote VPN/WireGuard/UPnP/ttyd pre-service containment is implemented and its host policy/source-check suites passed; do not re-audit it without new evidence.
-- DHCPv6 IA cleanup, Wi-Fi DBDC/APCLI rollback, SSHD startup rollback, PID-file process identity and process inventory/lifecycle contracts have already had extensive review in recent sessions. Do not repeat those broad audits without a concrete regression or new failure.
+## Exact first action for the next GPT
 
-## Next concrete task
-
-Continue with storage-daemon stop/rollback semantics, starting at `trunk/user/rc/src/services_stor.c`:
-
-1. Trace `stop_samba_locked()`, `stop_dms_locked()`, and their public callers through storage-operation lock acquisition/release and the callers that decide whether cleanup, fastpath state changes, restart or unmount may proceed.
-2. Specifically verify that UNKNOWN/FAILED/CHANGED/TIMEOUT daemon states never authorize destructive follow-up, and that the primary stop errno survives fastpath/lock cleanup.
-3. Inspect the existing storage service policy tests and workflow first. Add a regression and production fix only for a demonstrated contract violation; use a small atomic commit.
-4. After the change, check Actions for that exact commit SHA. PENDING is not PASS; keep moving on independent work instead of waiting idly.
-
-## Required workflow for the next GPT
-
-1. Fetch live `main` and backup refs once; read this handoff and the relevant test/workflow.
-2. Modify production source, add regression coverage, run the relevant Actions, create the full Git tree and one atomic commit, then update `main` with `force=false` and `expected_sha`.
-3. Check all Actions for the resulting exact SHA. On FAIL, read the failed job log and fix the real mismatch; do not weaken assertions to make CI green.
-4. Before ending, refresh this handoff only if the active task, latest SHA, CI state or first next action has changed.
+1. Fetch live `main` and check every Action for this slice's commit SHA. The `storage-service-stop-errno.yml` workflow must compile and run the policy test and pass the exact-source checker. Inspect job logs if anything fails.
+2. If PASS, continue to inspect the broader storage orchestrator around `storage_start_applications()` and its lock-failure event/error contract (around the former `services_stor.c:7511` site). That startup wrapper also logs a lock failure then returns `-1` without restoring captured errno; confirm whether a caller relies on errno before changing it, and add focused regression coverage if so.
+3. Continue the next independent, caller-backed storage operation issue; do not repeat the NFS process/mount inventory audit, which is already heavily covered by `nfsd_start_lifecycle.sh`.
+4. Use source/test → one atomic commit → exact-SHA push Actions. Pending is not PASS. No force push or speculative edits.
 
 ## Verification boundary
 
-- Exact firmware Build XY-C1 + TRX + artifact upload passed for production source SHA `5dac71981e4ac616052ff455f113ebf9aafb078a`.
-- Exact `632c163...` push Actions listed above all passed; its firmware build was skipped by gating.
-- No physical router bring-up, runtime fault injection on hardware, or L4 validation is claimed.
-- Do not claim local tests or builds; no local checkout was used.
+- The code in this commit is checked by the repository's host policy test and source-contract workflow; exact Actions state is recorded by the next session after querying the commit SHA.
+- The production source is distinct from the earlier firmware-validated SIGCHLD fix `5dac71981e4ac616052ff455f113ebf9aafb078a`.
+- No local build/test, MIPS/uClibc build, TRX, physical-router or L4 result is claimed for this slice.
+
+## Prior completed verification
+
+- `5dac71981e4ac616052ff455f113ebf9aafb078a`: XY-C1 build, TRX verification, artifact upload and associated host regressions completed SUCCESS.
+- `632c1635920b4d0ad9e12b0e9eca8db4faf10ae4`: all listed push Actions completed SUCCESS; XY-C1 Build/TRX steps on that checker/docs-only SHA were skipped by path gating.
+- Immutable backup `72f4f157a084f8184b9597ca5bf334b8080e5807` has not been modified.
 
 ## Mandatory handoff checkpoint
 

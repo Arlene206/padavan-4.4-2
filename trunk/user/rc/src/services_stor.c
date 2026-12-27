@@ -1432,7 +1432,10 @@ restart_ftpd(void)
 	/* Serialize stop/inventory/start with hotplug and safe storage removal. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("FTP server", "cannot acquire storage operation lock; refusing FTP restart");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
@@ -3403,7 +3406,10 @@ int restart_smbd(void)
 	/* Keep Samba's stop/inventory/start transaction inside the eject barrier. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Samba Server", "cannot acquire storage operation lock; refusing Samba restart");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
@@ -3971,7 +3977,10 @@ int stop_nfsd(void)
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Storage", "cannot acquire storage operation lock; refusing NFS stop");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
@@ -4053,7 +4062,10 @@ run_nfsd(void)
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Storage", "cannot acquire storage operation lock; refusing NFS start");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
@@ -4113,7 +4125,10 @@ reload_nfsd(void)
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Storage", "cannot acquire storage operation lock; refusing NFS reload");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
@@ -4134,7 +4149,10 @@ int restart_nfsd(void)
 	/* Serialize inventory, stop and restart with safe storage removal. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Storage", "cannot acquire storage operation lock; refusing NFS restart");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
@@ -5047,8 +5065,11 @@ int restart_dms(int force_rescan)
 	/* Serialize media-server restart with hotplug and safe storage removal. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("MiniDLNA", "cannot acquire storage operation lock; refusing restart");
-		return errno ? errno : EIO;
+		rc_service_lifecycle_restore_errno(lock_errno);
+		return lock_errno;
 	}
 
 	/*
@@ -5426,8 +5447,11 @@ int restart_itunes(void)
 	/* Serialize Firefly's storage-backed database with safe storage removal. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Firefly", "cannot acquire storage operation lock; refusing restart");
-		return errno ? errno : EIO;
+		rc_service_lifecycle_restore_errno(lock_errno);
+		return lock_errno;
 	}
 
 	/*
@@ -5685,8 +5709,11 @@ int restart_torrent(void)
 	/* Hold the storage eject barrier through Transmission and firewall updates. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Transmission", "cannot acquire storage operation lock; refusing restart");
-		return errno ? errno : EIO;
+		rc_service_lifecycle_restore_errno(lock_errno);
+		return lock_errno;
 	}
 
 	/*
@@ -5964,8 +5991,11 @@ int restart_aria(void)
 	/* Hold the storage eject barrier through Aria and firewall updates. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Aria", "cannot acquire storage operation lock; refusing restart");
-		return errno ? errno : EIO;
+		rc_service_lifecycle_restore_errno(lock_errno);
+		return lock_errno;
 	}
 
 	/*

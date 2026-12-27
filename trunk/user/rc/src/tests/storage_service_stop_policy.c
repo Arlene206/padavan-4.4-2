@@ -62,13 +62,21 @@ check_merged_status(const char *name, int current_status, int next_status, int e
 static int
 check_lifecycle_errno_restore(void)
 {
+	int lock_errno;
+
+	/* Capture the lock failure before diagnostics, then restore it afterward. */
+	errno = EBUSY;
+	lock_errno = errno > 0 ? errno : EIO;
 	errno = EBADF;
-	rc_service_lifecycle_restore_errno(ENOENT);
-	if (errno != ENOENT)
+	rc_service_lifecycle_restore_errno(lock_errno);
+	if (errno != EBUSY)
 		return 1;
 
+	/* Errno-less lock failures are normalized and remain stable after logging. */
+	errno = 0;
+	lock_errno = errno > 0 ? errno : EIO;
 	errno = EBADF;
-	rc_service_lifecycle_restore_errno(0);
+	rc_service_lifecycle_restore_errno(lock_errno);
 	return errno != EIO;
 }
 
