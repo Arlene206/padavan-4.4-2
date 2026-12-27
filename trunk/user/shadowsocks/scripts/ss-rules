@@ -151,14 +151,34 @@ flush_r() {
 ss_prepare_gfwlist_config() {
 	local ss_gfw_persistent_list=/etc/storage/gfwlist/gfwlist_list.conf
 	local ss_gfw_runtime_list=/tmp/dnsmasq.dom/gfwlist_list.conf
+	local ss_gfw_persistent_dir ss_gfw_stage_dir ss_gfw_status
 
 	[ ! -d "$ss_gfw_persistent_list" ] && [ ! -d "$ss_gfw_runtime_list" ] || return 1
 	if [ ! -f "$ss_gfw_persistent_list" ]; then
-		if mkdir -p /etc/storage/gfwlist; then :; else
+		ss_gfw_persistent_dir=${ss_gfw_persistent_list%/*}
+		if mkdir -p "$ss_gfw_persistent_dir"; then :; else
 			return $?
 		fi
-		if cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_persistent_list"; then :; else
+		ss_create_private_stage_dir "$ss_gfw_persistent_dir" shadowsocks-gfwlist-config || return $?
+		ss_gfw_stage_dir=$SS_PRIVATE_STAGE_DIR
+		if cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_stage_dir/gfwlist_list.conf"; then :; else
+			ss_gfw_status=$?
+			ss_cleanup_private_stage_dir "$ss_gfw_stage_dir" gfwlist_list.conf || :
+			return "$ss_gfw_status"
+		fi
+		if [ -f "$ss_gfw_stage_dir/gfwlist_list.conf" ] && [ ! -L "$ss_gfw_stage_dir/gfwlist_list.conf" ]; then
+			:
+		else
+			ss_cleanup_private_stage_dir "$ss_gfw_stage_dir" gfwlist_list.conf || :
+			return 1
+		fi
+		if mv -f "$ss_gfw_stage_dir/gfwlist_list.conf" "$ss_gfw_persistent_list"; then
+			ss_cleanup_private_stage_dir "$ss_gfw_stage_dir"
 			return $?
+		else
+			ss_gfw_status=$?
+			ss_cleanup_private_stage_dir "$ss_gfw_stage_dir" gfwlist_list.conf || :
+			return "$ss_gfw_status"
 		fi
 	fi
 	if [ ! -f "$ss_gfw_runtime_list" ]; then

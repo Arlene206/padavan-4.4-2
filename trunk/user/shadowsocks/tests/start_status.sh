@@ -1580,9 +1580,10 @@ mkdir() {
 	command mkdir "$@"
 }
 cp() {
-	if [ "$3" = "$MOCK_GFW_CONFIG" ] &&
+	if [ "$2" = "${MOCK_GFW_SOURCE:-}" ] && [ -n "${MOCK_GFW_SOURCE:-}" ] &&
 		[ "${MOCK_GFW_CP_STATUS:-0}" -ne 0 ]; then
-		return "$MOCK_GFW_CP_STATUS"
+			printf 'partial-gfwlist-copy\\n' > "$3" || return $?
+			return "$MOCK_GFW_CP_STATUS"
 	fi
 	command cp "$@"
 }
@@ -1715,6 +1716,11 @@ else
 	fail "ipset_r fixture could not execute successful staged restore case"
 fi
 [ "$ipset_status" -eq 0 ] || fail "ipset_r rejected a valid staged ipset batch"
+[ "$(cat "$TMP_DIR/gfwlist/gfwlist_list.conf")" = 'example.org' ] ||
+	fail "ipset_r did not atomically install the default persistent GFWList"
+gfw_stage_count=$(find "$GFW_DIR" -mindepth 1 -maxdepth 1 -type d \
+	-name '.shadowsocks-gfwlist-config.*' | wc -l | tr -d ' ')
+[ "$gfw_stage_count" -eq 0 ] || fail "GFWList setup left $gfw_stage_count private copy stages"
 grep -Fqx 'create ss_spec_wan_ac hash:net' "$IPSET_BATCH_INPUT" ||
 	fail "ipset_r staged batch omitted set creation"
 grep -Fqx 'add ss_spec_wan_ac 0.0.0.0/8' "$IPSET_BATCH_INPUT" ||
@@ -1799,6 +1805,7 @@ rm -f "$GFW_CONFIG" "$GFW_OUTPUT"
 : > "$CALL_LOG"
 if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
 	MOCK_RUNMODE=router MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
+	MOCK_GFW_SOURCE="$TMP_DIR/gfwlist_default.conf" \
 	MOCK_GFW_OUTPUT="$GFW_OUTPUT" MOCK_GFW_CP_STATUS=65 \
 	sh "$IPSET_RULE_FIXTURE"); then
 	:
@@ -1806,6 +1813,10 @@ else
 	fail "ipset_r fixture could not execute GFWList copy failure case"
 fi
 [ "$gfw_status" -eq 65 ] || fail "ipset_r masked GFWList copy failure (got $gfw_status)"
+[ ! -e "$GFW_CONFIG" ] || fail "ipset_r published a partial persistent GFWList after copy failure"
+gfw_stage_count=$(find "$GFW_DIR" -mindepth 1 -maxdepth 1 -type d \
+	-name '.shadowsocks-gfwlist-config.*' | wc -l | tr -d ' ')
+[ "$gfw_stage_count" -eq 0 ] || fail "GFWList copy failure left $gfw_stage_count private stages"
 ! grep -q '^lua:' "$CALL_LOG" || fail "ipset_r ran GFWList generation after its persistent source copy failed"
 
 rm -f "$GFW_OUTPUT"
