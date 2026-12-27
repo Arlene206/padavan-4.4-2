@@ -741,7 +741,7 @@ auto_connect_helper = function_body(
 )
 auto_connect_compact = "".join(auto_connect_helper.split())
 assert "failed to configure APCLI auto-connect" in auto_connect_helper
-assert "wireless_radio_command_error_status(wait_status, command_errno)" in auto_connect_compact
+assert "wireless_radio_command_error_status(wait_status,command_errno)" in auto_connect_compact
 assert "command_errno = errno;" in auto_connect_helper
 assert "errno = 0;" in auto_connect_helper
 

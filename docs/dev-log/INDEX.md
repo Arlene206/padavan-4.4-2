@@ -1,3 +1,10 @@
+## 2026-12-27 rolling-window rotation — part-088
+
+- [part-088.md](2026/12/part-088.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-27 — 修正 PID 1 wait-status checker 的多行参数匹配** through **2026-12-27 — Align DDNS lock checker with status-normalized errno handling**; 92692 UTF-8 bytes; Git blob `229c026cbe904f3da426bda8542b03f6af103a21`.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `c46558c9bba544bc6713f1f68c3193ece0b8fd26`). The oldest 100 complete records are preserved without rewriting; the newest 20 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-088.md` | 100 | 2026-12-27 — 修正 PID 1 wait-status checker 的多行参数匹配 → 2026-12-27 — Align DDNS lock checker with status-normalized errno handling | 92692 | `229c026cbe904f3da426bda8542b03f6af103a21` |
+
 ## 2026-12-27 rolling-window rotation — part-087
 
 - [part-087.md](2026/12/part-087.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-26 — Align SmartDNS startup rollback call-count checker** through **2026-12-27 — 修复 OpenVPN checker 函数体提取顺序**; 96243 UTF-8 bytes; Git blob `a3f2512096415013409d328d7dd9fb2c64332349`.
