@@ -1,3 +1,11 @@
+## 2026-12-27 — Rebuild the handoff document and restore section integrity
+
+- The previous `cac04cd104df081a4c4c1b077651e6b8922c0d86` checker correction used stale section offsets while rewriting `SESSION_HANDOFF.md`, and the resulting blob had overlapping/truncated headings. This is a documentation-only defect; it does not affect the checker source change in that commit.
+- Rebuilt `SESSION_HANDOFF.md` as a complete document with the required mandatory checkpoint wording, valid section order, current source/CI facts, and the next exact-SHA task. The checker correction remains pending its own CI.
+- At the time of this repair, `AI handoff documentation contract` #52153706279 was ${ai.status.toUpperCase()} and `XY-C1 Firmware Validation` #52153706224 was ${xy.status.toUpperCase()}; fetch exact current run statuses on the resulting commit.
+- No local compile/test or firmware validation is claimed.
+
+---
 ## 2026-12-27 — Align XY-C1 boot module checker with errno propagation
 
 - The a4d5f93c... XY-C1 run #52152887009 failed at `scripts/check_rc_boot_module_loads.py:102`, a stale assertion that `detect_link_start_status` should still use `rc_first_service_start_status()`. The monitor callers intentionally use `rc_service_start_status_with_errno()` after capturing errno.
