@@ -13,6 +13,9 @@ Recover once, then execute. An audit is a means, not the default endpoint. Each 
 
 ## Active task
 
+A caller-backed review also found `stop_networkmap()` did not clear errno before `kill_services()` and copied raw errno without EIO fallback. The current atomic commit uses the shared stop-failure normalizer, tests the fallback, and verifies lock-cleanup ordering.
+
+
 The latest caller-backed finding is in `stop_infosvr()`: stale errno was not cleared before `kill_services()`, and errno-less failures were not normalized before lifecycle-lock release. The pending atomic commit adds a normalizer, C regression, and exact source-order checker; verify infosvr Actions on its new SHA.
 
 

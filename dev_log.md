@@ -1,3 +1,11 @@
+## 2026-12-27 — Preserve networkmap stop errno across lifecycle lock cleanup
+
+- Caller-backed review found `stop_networkmap()` shared the infosvr stop-wrapper defect: it did not clear errno before `kill_services()`, then copied raw errno and returned after lifecycle-lock release. A stale errno could be mistaken for the stop result, while an errno-less failure could return without EIO.
+- The wrapper now clears errno before invoking the stop, captures with shared `rc_service_stop_failure_errno()`, and restores normalized failure errno after lock cleanup; successful stop clears errno. Daemon stop and identity semantics are unchanged.
+- Extended the GNU89 networkmap daemon policy regression and exact-source checker for success, real errno, EIO fallback and capture/restore ordering. The workflow already watches the shared status header. Exact-SHA Actions are pending; no local checkout claim.
+
+---
+
 ## 2026-12-27 — Clear stale errno and normalize infosvr stop failure before lock release
 
 - Caller-backed review of `stop_infosvr()` found two error-reporting gaps: unlike the sibling stop wrappers, it did not clear errno before `kill_services()`, so a stale errno could be mistaken for the stop result; it then copied raw errno, allowing a nonzero stop status with no errno to return without an explanatory errno.

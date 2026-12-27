@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "networkmap_daemon_policy.h"
+#include "service_start_status.h"
 
 struct fake_networkmap {
 	const enum process_presence *states;
@@ -106,6 +107,9 @@ main(void)
 	snapshot.count = 2;
 
 	test_start_probe_retries_transient_proc_identity_races();
+	assert(rc_service_stop_failure_errno(0, EACCES) == 0);
+	assert(rc_service_stop_failure_errno(-1, EACCES) == EACCES);
+	assert(rc_service_stop_failure_errno(-1, 0) == EIO);
 	assert(networkmap_start_allowed(PROCESS_PRESENCE_ABSENT));
 	assert(!networkmap_start_allowed(PROCESS_PRESENCE_RUNNING));
 	assert(!networkmap_start_allowed(PROCESS_PRESENCE_UNKNOWN));

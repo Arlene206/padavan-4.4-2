@@ -69,6 +69,7 @@ pid_policy = read("trunk/user/networkmap/src/networkmap_pid_file_policy.h")
 pid_test = read("trunk/user/networkmap/src/tests/networkmap_pid_file_policy.c")
 ibox_header = read("trunk/user/shared/src/include/ibox.h")
 test = read("trunk/user/networkmap/src/tests/networkmap_signal_policy.c")
+daemon_test = read("trunk/user/rc/src/tests/networkmap_daemon_policy.c")
 shared = read("trunk/user/networkmap/src/function.c")
 socket_timeout_policy = read("trunk/user/networkmap/src/networkmap_socket_timeout_policy.h")
 socket_timeout_test = read("trunk/user/networkmap/src/tests/networkmap_socket_timeout_policy.c")
@@ -532,6 +533,17 @@ restart_exhaustion_log = restart.index("networkmap restart could not refresh a s
 restart_exhaustion_restore = restart.index("rc_service_lifecycle_restore_errno(EAGAIN);", restart_exhaustion_log)
 restart_exhaustion_return = restart.index("return -1;", restart_exhaustion_restore)
 assert restart_exhaustion_log < restart_exhaustion_restore < restart_exhaustion_return
+
+stop_clear_errno = stop_wrapper.index("errno = 0;")
+stop_operation = stop_wrapper.index("status = stop_networkmap_unlocked();")
+stop_capture = stop_wrapper.index("saved_errno = rc_service_stop_failure_errno(status, errno);")
+stop_release = stop_wrapper.index("networkmap_lifecycle_lock_release(lock_fd)")
+stop_restore = stop_wrapper.index("rc_service_lifecycle_restore_errno(saved_errno);")
+stop_success_clear = stop_wrapper.index("errno = 0;", stop_restore)
+assert stop_clear_errno < stop_operation < stop_capture < stop_release < stop_restore < stop_success_clear
+assert "saved_errno = errno;" not in stop_wrapper
+assert "rc_service_stop_failure_errno(-1, 0) == EIO" in daemon_test
+assert '#include "service_start_status.h"' in daemon_test
 launch = start.index('launch_status = eval("/usr/sbin/networkmap"')
 initial_wait = start.index('service_start_probe_wait("networkmap", NETWORKMAP_START_INITIAL_WAIT_SECONDS)')
 post_launch_inventory = start.index('state = process_inventory_scan("networkmap", &snapshot);', launch)

@@ -1471,8 +1471,9 @@ stop_networkmap(void)
 		return -1;
 	}
 
+	errno = 0;
 	status = stop_networkmap_unlocked();
-	saved_errno = errno;
+	saved_errno = rc_service_stop_failure_errno(status, errno);
 	if (networkmap_lifecycle_lock_release(lock_fd) != 0) {
 		release_errno = errno > 0 ? errno : EIO;
 		if (status == 0) {
@@ -1483,7 +1484,10 @@ stop_networkmap(void)
 			return -1;
 		}
 	}
-	errno = saved_errno;
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(saved_errno);
+	else
+		errno = 0;
 	return status;
 }
 
