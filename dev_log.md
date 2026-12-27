@@ -1,3 +1,13 @@
+## 2026-12-27 — Preserve unknown netdevice-probe errors in SMP RPS/XPS setup
+
+- Caller-backed defect: `set_cpu_affinity()` used `is_interface_exist()` before optional RPS/XPS queue writes. That boolean wrapper returns false for every failed `get_interface_flags()` call, so EACCES/EPERM/socket/ioctl failures were silently misclassified as absent interfaces and startup could report success with CPU queue affinity unconfigured.
+- Added a checked probe policy: a successful flags query means present; only ENODEV/ENXIO means a known-absent optional netdevice; all other errors propagate, with errno-less failure normalized to EIO. Queue-file ENOENT remains independently optional. Both RPS and XPS loops continue attempting other interfaces while retaining the first non-optional failure.
+- Added GNU89 host regression cases for present, ENODEV/ENXIO, EACCES/EPERM/EIO, missing errno, ENOENT and invalid output; added a source-order checker and focused ASan/UBSan workflow. Added `smp.c` and its policy header to the XY-C1 path filter and detector unit test, ensuring this CONFIG_SMP production source triggers firmware validation.
+- Base main: `3697b6d203a538f0af372bf5e45712dcaa108c21`. Exact Actions for this atomic commit are pending publication and must be reconciled using its exact `head_sha`. On parent `3697b6d`, XY-C1 #52158167603, Process inventory #52158167239 and AI docs #52158166766 were QUEUED; PID1 mdev #52158167402 was IN_PROGRESS; PID1 notification #52158166783, Samba #52158167489 and AdGuardHome #52158166807 had PASSed. Parent `d0294d3` had all 12 exact-head Actions PASS.
+- No local checkout/compiler run is available. This source change and regression do not constitute a completed MIPS firmware build or physical-router test; L3/L4 are NOT VERIFIED.
+
+---
+
 ## 2026-12-27 — Preserve WINS startup errno in PID 1 boot aggregation
 
 - Exact parent `d0294d323ea3972b42633dc7c6ace37ba752a2f7` has all 12 push Actions PASS, including Process inventory #52157548112 and AI handoff documentation #52157547963. XY-C1 Firmware Validation #52156804226 and Wireless DBDC build #52156804966 remain IN_PROGRESS on their own older source SHA; no result is inferred for this commit.

@@ -165,6 +165,24 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(workflow.count(source_path), 1)
         self.assertFalse(is_non_firmware_input("trunk/user/rc/src/modem_qmi_owner_file.h"))
 
+    def test_smp_affinity_production_sources_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for production_path in (
+            "trunk/user/rc/src/smp.c",
+            "trunk/user/rc/src/smp_affinity_policy.h",
+        ):
+            with self.subTest(path=production_path):
+                self.assertEqual(workflow.count(f'      - "{production_path}"'), 1)
+                self.assertFalse(is_non_firmware_input(production_path))
+        for host_only_path in (
+            "trunk/user/rc/src/tests/smp_affinity_policy.c",
+            "scripts/check_smp_affinity_probe_status.py",
+            ".github/workflows/smp-affinity-probe-status.yml",
+        ):
+            with self.subTest(path=host_only_path):
+                self.assertEqual(workflow.count(f'      - "{host_only_path}"'), 1)
+                self.assertTrue(is_non_firmware_input(host_only_path))
+
     def test_wireless_guest_schedule_policy_header_triggers_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/rc/src/wireless_guest_schedule_policy.h"'

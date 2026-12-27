@@ -142,6 +142,20 @@ static const struct smp_trx_layout_t mt7621a_xps[] = {
 #error "undefined SoC with SMP!"
 #endif
 
+static int
+smp_affinity_probe_interface(const char *ifname, int *interface_exists)
+{
+	int flags, probe_errno, status;
+
+	errno = 0;
+	flags = get_interface_flags(ifname);
+	probe_errno = errno;
+	status = smp_affinity_interface_probe_result(
+		flags, probe_errno, interface_exists);
+	errno = status;
+	return status;
+}
+
 int
 set_cpu_affinity(void)
 {
@@ -151,13 +165,29 @@ set_cpu_affinity(void)
 		status = smp_affinity_record_status(status,
 			irq_affinity_set(mt7621a_irq[i].irq, mt7621a_irq[i].cpu_mask));
 	for (i = 0; i < ARRAY_SIZE(mt7621a_rps); i++) {
-		if (!is_interface_exist(mt7621a_rps[i].ifname))
+		int interface_exists, probe_status;
+
+		probe_status = smp_affinity_probe_interface(
+			mt7621a_rps[i].ifname, &interface_exists);
+		if (probe_status != 0) {
+			status = smp_affinity_record_status(status, probe_status);
+			continue;
+		}
+		if (!interface_exists)
 			continue;
 		status = smp_affinity_record_status(status,
 			rps_queue_set(mt7621a_rps[i].ifname, mt7621a_rps[i].cpu_mask));
 	}
 	for (i = 0; i < ARRAY_SIZE(mt7621a_xps); i++) {
-		if (!is_interface_exist(mt7621a_xps[i].ifname))
+		int interface_exists, probe_status;
+
+		probe_status = smp_affinity_probe_interface(
+			mt7621a_xps[i].ifname, &interface_exists);
+		if (probe_status != 0) {
+			status = smp_affinity_record_status(status, probe_status);
+			continue;
+		}
+		if (!interface_exists)
 			continue;
 		status = smp_affinity_record_status(status,
 			xps_queue_set(mt7621a_xps[i].ifname, mt7621a_xps[i].cpu_mask));
