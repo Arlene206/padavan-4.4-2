@@ -152,6 +152,32 @@ test_vpn_route_idempotence_does_not_hide_real_failures(void)
 	assert(route_status_accumulate(EIO, route_status_idempotent_delete(ESRCH)) == EIO);
 }
 
+
+static void
+test_wan_gateway_route_add_accepts_existing_routes(void)
+{
+	const int repeated_adds[] = { EEXIST, EEXIST, 0, EHOSTUNREACH };
+	int status = 0;
+	size_t attempts = 0, i;
+
+	for (i = 0; i < sizeof(repeated_adds) / sizeof(repeated_adds[0]); ++i) {
+		++attempts;
+		status = route_status_accumulate(
+			status, route_status_idempotent_add(repeated_adds[i]));
+	}
+	assert(attempts == sizeof(repeated_adds) / sizeof(repeated_adds[0]));
+	assert(status == EHOSTUNREACH);
+
+	status = 0;
+	for (i = 0; i < 3; ++i)
+		status = route_status_accumulate(
+			status, route_status_idempotent_add(EEXIST));
+	assert(status == 0);
+	assert(route_status_idempotent_add(EACCES) == EACCES);
+	assert(route_status_idempotent_add(EPERM) == EPERM);
+}
+
+
 static void
 test_vpn_server_remote_route_failure_survives_later_callback_work(void)
 {
@@ -371,6 +397,7 @@ main(void)
 	test_unconfigured_wan_does_not_authorize_remote_services();
 	test_vpn_server_restart_uses_remote_wan_readiness();
 	test_vpn_route_idempotence_does_not_hide_real_failures();
+	test_wan_gateway_route_add_accepts_existing_routes();
 	test_vpn_server_remote_route_failure_survives_later_callback_work();
 	test_vpn_server_custom_hook_failure_is_not_hidden();
 	test_wan_gateway_host_route_cleanup_matches_setup_conditions();

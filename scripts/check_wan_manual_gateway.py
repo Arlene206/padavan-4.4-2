@@ -21,6 +21,16 @@ def function_body(text: str, signature: str) -> str:
     raise AssertionError(f"unterminated function: {signature}")
 
 
+
+def require_idempotent_route_add(body: str, call: str, result: str = "route_status") -> None:
+    compact = "".join(body.split())
+    statement = (
+        f"{result}=route_add({call});"
+        f"{result}=route_status_idempotent_add({result});"
+    )
+    assert statement in compact, f"existing-route EEXIST handling missing: {call}"
+
+
 def main() -> None:
     gateway = function_body(
         SOURCE,
@@ -46,6 +56,41 @@ def main() -> None:
     first_route = compact.index("route_add(man_ifname,metric,", no_gateway)
     assert snapshot < gateway_decision < invalid_gate < status_merge
     assert status_merge < output_merge < errno_gate < failure_return < no_gateway < first_route
+
+    for call in (
+        'man_ifname,metric,man_gate,NULL,"255.255.255.255"',
+        'man_ifname,metric,"0.0.0.0",man_gate,"0.0.0.0"',
+        'man_ifname,metric,word,man_gate,"255.255.255.255"',
+    ):
+        require_idempotent_route_add(gateway, call)
+
+    wan_up = function_body(
+        SOURCE,
+        "wan_up_internal_with_route_status(char *wan_ifname, int unit,",
+    )
+    for call in (
+        'wan_ifname,1,wan_gate,NULL,"255.255.255.255"',
+        'wan_ifname,1,"0.0.0.0",wan_gate,"0.0.0.0"',
+    ):
+        require_idempotent_route_add(wan_up, call)
+
+    static_iptv_route = "".join(function_body(
+        SOURCE, "wan_viptv_static_add_default_route(void *opaque)"
+    ).split())
+    assert (
+        'returnroute_status_idempotent_add(route_add(context->ifname,10,"0.0.0.0",'
+        'context->gateway,"0.0.0.0"));'
+    ) in static_iptv_route
+
+    dhcp_iptv = function_body(
+        SOURCE, "udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)"
+    )
+    require_idempotent_route_add(
+        dhcp_iptv,
+        'man_ifname,10,"0.0.0.0",gw,"0.0.0.0"',
+        "route_result",
+    )
+
     man_up = "".join(function_body(
         SOURCE,
         "man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,",
@@ -145,7 +190,7 @@ def main() -> None:
     assert snapshot_failure < gateway_fallback < protocol_read < host_route_gate < dns_loop
     assert "cannot read MAN gateway fallback during teardown" in man_down
 
-    print("Static MAN gateways reject invalid snapshots and preserve tracked RFC3442 direct defaults: PASS")
+    print("WAN/MAN/IPTV gateway adds accept existing routes and preserve real failures: PASS")
 
 
 if __name__ == "__main__":

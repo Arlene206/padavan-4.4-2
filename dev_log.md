@@ -1,3 +1,11 @@
+## 2026-12-27 — Make WAN gateway route setup idempotent on existing routes
+
+- Parent main: `82d7641e87dc7d7a341d4bacf87f5882dbb3f427`; result: THIS COMMIT.
+- Direct MAN/WAN/IPTV gateway route adapters propagated `EEXIST` even though the shared route policy defines an already-installed identical route as success. Repeated interface setup or DHCP retry could therefore report route setup failure while the requested gateway route was already present.
+- Normalize only the affected route-add results with `route_status_idempotent_add()`; genuine errors such as `EACCES`, `EHOSTUNREACH` and `EIO` remain visible. Coverage includes MAN host/default/DNS, WAN host/default, static IPTV default and DHCP IPTV default routes.
+- Added a GNU89 policy regression and extended `check_wan_manual_gateway.py` to bind the idempotence requirement to every production call site. Exact-head WAN route workflow required; no local C/Python run is claimed because no complete checkout is available.
+---
+
 ## 2026-12-28 09:05 UTC+8 — Rebase detect_link PID-file readiness fix onto current main
 
 - Parent main: 995cd354c1822c48a608f942d835c27dab99bdaa.

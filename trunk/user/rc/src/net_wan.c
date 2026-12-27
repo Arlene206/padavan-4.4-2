@@ -3135,8 +3135,9 @@ wan_viptv_static_add_default_route(void *opaque)
 	if (!context || !context->ifname ||
 	    !wan_viptv_static_gateway_is_present(context->gateway))
 		return EINVAL;
-	return route_add(context->ifname, 10, "0.0.0.0",
-			 context->gateway, "0.0.0.0");
+	return route_status_idempotent_add(
+		route_add(context->ifname, 10, "0.0.0.0",
+			  context->gateway, "0.0.0.0"));
 }
 
 static int
@@ -5739,6 +5740,7 @@ add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_rout
 		    1, man_address_valid, man_netmask_valid,
 		    gateway_off_subnet)) {
 		route_status = route_add(man_ifname, metric, man_gate, NULL, "255.255.255.255");
+		route_status = route_status_idempotent_add(route_status);
 		status = route_status_accumulate(status, route_status);
 		if (gateway_route_status)
 			*gateway_route_status = route_status_accumulate(*gateway_route_status, route_status);
@@ -5749,6 +5751,7 @@ add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_rout
 
 	/* default route via default gateway */
 	route_status = route_add(man_ifname, metric, "0.0.0.0", man_gate, "0.0.0.0");
+	route_status = route_status_idempotent_add(route_status);
 	status = route_status_accumulate(status, route_status);
 	if (gateway_route_status)
 		*gateway_route_status = route_status_accumulate(*gateway_route_status, route_status);
@@ -5765,6 +5768,7 @@ add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_rout
 			    man_address_valid && man_netmask_valid &&
 			    !is_same_subnet(word, man_addr, man_mask)) {
 				route_status = route_add(man_ifname, metric, word, man_gate, "255.255.255.255");
+				route_status = route_status_idempotent_add(route_status);
 				status = route_status_accumulate(status, route_status);
 				if (route_status != 0)
 					logmessage(LOGNAME, "failed to add MAN DNS route %s via %s on %s (error=%d)",
@@ -6196,6 +6200,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 		    gateway_valid, wan_address_valid, wan_netmask_valid,
 		    ppp_index, gateway_off_subnet)) {
 		route_status = route_add(wan_ifname, 1, wan_gate, NULL, "255.255.255.255");
+		route_status = route_status_idempotent_add(route_status);
 		status = route_status_accumulate(status, route_status);
 		if (route_status != 0)
 			logmessage(LOGNAME, "failed to add WAN gateway host route %s on %s (error=%d)",
@@ -6205,6 +6210,7 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 	/* default route via default gateway */
 	if (gateway_valid) {
 		route_status = route_add(wan_ifname, 1, "0.0.0.0", wan_gate, "0.0.0.0");
+		route_status = route_status_idempotent_add(route_status);
 		status = route_status_accumulate(status, route_status);
 		if (route_status != 0)
 			logmessage(LOGNAME, "failed to add WAN default route via %s on %s (error=%d)",
@@ -10451,6 +10457,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		/* Default route via IPTV gateway (metric 10). */
 		if (dhcp_lease_ipv4_is_valid(gw)) {
 			route_result = route_add(man_ifname, 10, "0.0.0.0", gw, "0.0.0.0");
+			route_result = route_status_idempotent_add(route_result);
 			route_setup_status = route_status_accumulate(route_setup_status, route_result);
 			if (route_result != 0)
 				logmessage(log_prefix, "failed to add IPTV default route via %s (error=%d)",
