@@ -1,5 +1,28 @@
 # 2026-12-27 最新接力检查点
 
+## 当前 main / CI
+- 当前父 SHA：`dc0cc5bc67869d0be61183cdb938d64ae66ae94b`；上一项 DHCPv6 IA cleanup race 修复已通过 DHCPv6 IA publication #52098933715、Process lifecycle #52098933690、AI handoff #52098933716、WAN DHCP callback #52098933749、HTTPD #52098933896、802.1x #52098933755、MiniUPnP 六项及 NVRAM audit #52098933713。
+- XY-C1 Firmware Validation #52098933752 当时仍在运行；USB storage hotplug stability #52098933759 已报 failure，待读取 job log 定因，未当作本轮源码失败或成功。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`，未触碰。
+
+## 本次 APCLI rollback fail-closed 修复
+- 明确缺陷：APCLI startup 后置步骤失败时，`wireless_apcli_start_fail()` 会尝试 bring-interface-down；若 down 失败，策略保留 bridge membership，避免在 interface 仍 up 时提前 detach。但 `init_bridge()` 只记录 APCLI startup failure，不把 rollback completeness 计入 `bridge_setup_status`；桥 up gate 因而仍可能通过。guest rollback 管理 guest AP，不保证清理 APCLI。
+- 修复区分“APCLI 启动失败但 rollback 已完成”和“rollback 未完成”：内部 APCLI startup 实现独立返回 interface-down/detach cleanup status，原 public API 保持兼容；`init_bridge()` 仅当 cleanup status 非零时阻止 br0 up。可选 APCLI startup 失败但成功清理，不会阻断有线 LAN。
+- 增加 policy regression 和无线 workflow source-contract assertions。新 SHA exact-head Wireless/XY-C1 Actions 待检查。无本地 MIPS/TRX/硬件验证。
+
+## 下一项第一任务
+1. 检查新 SHA 的 Wireless radio state、XY-C1 和父提交 USB hotplug failure 的具体 job log；PENDING 时继续其他独立任务。
+2. Wireless host regression PASS 后，review LAN bridge bootstrap 其他 optional-interface rollback paths，只修有明确证据的 failed cleanup exposure。
+3. XY-C1 Build/TRX artifacts 才能标记 firmware L3；实机 L4 独立。备份分支只读。
+
+## 验证边界
+- 无本地完整 checkout；本次做源码/策略/CI 静态契约修改与 pre-commit checks。未声称 GNU89、ASan/UBSan、MIPS Build/TRX 或硬件通过。
+- 本次 exact-head Actions 待运行。
+
+---
+
+# 2026-12-27 最新接力检查点
+
 ## 当前 main / exact-SHA CI
 - 当前父 SHA：`beed5a48a9d76981d4582a7aa72fe65166f1611b`（`test(rc): preserve IAPP stop return assertion`）。
 - 父 SHA 所有 11 个触发的 Actions 工作流均 PASS，包括 Process lifecycle #52098145388、AI handoff #52098145408 和 Workflow Size Guard #52098145404；MiniUPnP 相关六项、802.1x、HTTPD 也均 PASS。

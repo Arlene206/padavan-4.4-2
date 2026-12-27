@@ -1,3 +1,11 @@
+## 2026-12-27 — Fail closed LAN bridge after incomplete APCLI startup rollback
+
+- APCLI startup rollback could fail to bring an interface DOWN while intentionally preserving bridge membership; init_bridge() recorded only the primary startup error and did not feed rollback completeness into the br0-up gate. Guest isolation rollback does not own APCLI.
+- Added independent cleanup-status results to internal APCLI startup routines while preserving existing public start_wifi_apcli_{wl,rt} APIs. init_bridge() keeps optional APCLI startup errors non-fatal when cleanup succeeds, but blocks LAN bridge activation when interface-down or bridge-detach cleanup is incomplete.
+- Added policy regressions and wireless-radio-state source-contract assertions. Exact-SHA Actions pending. No local firmware build or hardware result claimed.
+
+---
+
 ## 2026-12-27 — DHCPv6 IA teardown reactivation and stale prefix-cleanup marker
 
 - Audited the IA teardown/retry path after the exact-head Process lifecycle and AI handoff runs passed on `beed5a48a9d7`.

@@ -570,7 +570,7 @@ wireless_apcli_cleanup_bridge_detach(void *opaque)
 
 static int
 wireless_apcli_start_fail(const char *ifname, int bridge_managed,
-			  int primary_status)
+			  int primary_status, int *cleanup_failure_status_out)
 {
 	static const wireless_apcli_cleanup_ops_t cleanup_ops = {
 		wireless_apcli_cleanup_interface_down,
@@ -580,11 +580,17 @@ wireless_apcli_start_fail(const char *ifname, int bridge_managed,
 	int interface_status = 0, bridge_status = 0;
 	int cleanup_status, saved_errno = errno;
 
+	if (cleanup_failure_status_out)
+		*cleanup_failure_status_out = 0;
 	context.ifname = ifname;
 	context.bridge_managed = bridge_managed;
 	cleanup_status = wireless_apcli_start_cleanup_run(
 		primary_status, &cleanup_ops, &context,
 		&interface_status, &bridge_status);
+	if (cleanup_failure_status_out)
+		*cleanup_failure_status_out =
+			wireless_apcli_start_cleanup_failure_status(
+				interface_status, bridge_status);
 	if (interface_status != 0) {
 		logmessage(LOGNAME,
 			   "AP-client startup rollback could not bring %s down (status=%d)",
@@ -2806,9 +2812,11 @@ cleanup_wds:
 
 	return wireless_radio_startup_result(all_started);
 }
-int
-start_wifi_apcli_wl(int radio_on)
+static int
+start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 {
+	if (cleanup_failure_status_out)
+		*cleanup_failure_status_out = 0;
 #if BOARD_HAS_5G_RADIO
 	int all_started = 1;
 	const char *ifname_apcli = IFNAME_5G_APCLI;
@@ -2825,7 +2833,7 @@ start_wifi_apcli_wl(int radio_on)
 		logmessage(LOGNAME,
 			   "5GHz AP-client startup deferred: cannot verify mode/SSID/WISP snapshot (status=%d)",
 			   mode_status);
-		return wireless_apcli_start_fail(ifname_apcli, 1, -mode_status);
+		return wireless_apcli_start_fail(ifname_apcli, 1, -mode_status, cleanup_failure_status_out);
 	}
 
 	if (radio_on && (i_mode_x == 3 || i_mode_x == 4) && ssid_configured) {
@@ -2838,21 +2846,21 @@ start_wifi_apcli_wl(int radio_on)
 			logmessage(LOGNAME,
 				   "5GHz AP-client startup deferred: cannot verify AP/router mode for WISP bridge membership (status=%d)",
 				   bridge_attach_status);
-			return wireless_apcli_start_fail(ifname_apcli, 1, -bridge_attach_status);
+			return wireless_apcli_start_fail(ifname_apcli, 1, -bridge_attach_status, cleanup_failure_status_out);
 		}
 
 		if (!wif_control_success(ifname_apcli, 1))
-			return wireless_apcli_start_fail(ifname_apcli, 1, -EIO);
+			return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
 		wireless_bridge_membership_record(
 			&all_started, ifname_apcli, bridge_attach_to_lan);
 		if (!all_started)
-			return wireless_apcli_start_fail(ifname_apcli, 1, -EIO);
+			return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
 		if (sta_auto)
 #if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)
 		{
 			if (!wireless_radio_status_success(doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 3))) {
 				logmessage(LOGNAME, "failed to configure APCLI auto-connect on %s", ifname_apcli);
-				return wireless_apcli_start_fail(ifname_apcli, 1, -EIO);
+				return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
 			}
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 3");
 		}
@@ -2860,7 +2868,7 @@ start_wifi_apcli_wl(int radio_on)
 		{
 			if (!wireless_radio_status_success(doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 1))) {
 				logmessage(LOGNAME, "failed to configure APCLI auto-connect on %s", ifname_apcli);
-				return wireless_apcli_start_fail(ifname_apcli, 1, -EIO);
+				return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
 			}
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 1");
 		}
@@ -2880,8 +2888,27 @@ start_wifi_apcli_wl(int radio_on)
 }
 
 int
-start_wifi_apcli_rt(int radio_on)
+start_wifi_apcli_wl(int radio_on)
 {
+	return start_wifi_apcli_wl_internal(radio_on, NULL);
+}
+
+int
+start_wifi_apcli_wl_with_cleanup_status(int radio_on,
+					int *cleanup_failure_status_out)
+{
+	if (!cleanup_failure_status_out)
+		return -EINVAL;
+	return start_wifi_apcli_wl_internal(radio_on,
+					    cleanup_failure_status_out);
+}
+
+
+static int
+start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
+{
+	if (cleanup_failure_status_out)
+		*cleanup_failure_status_out = 0;
 	int all_started = 1;
 	const char *ifname_apcli = IFNAME_2G_APCLI;
 	int i_mode_x = 0, mode_status;
@@ -2905,7 +2932,7 @@ start_wifi_apcli_rt(int radio_on)
 		logmessage(LOGNAME,
 			   "2.4GHz AP-client startup deferred: cannot verify mode/SSID/WISP snapshot (status=%d)",
 			   mode_status);
-		return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -mode_status);
+		return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -mode_status, cleanup_failure_status_out);
 	}
 
 	if (radio_on && (i_mode_x == 3 || i_mode_x == 4) && ssid_configured) {
@@ -2919,23 +2946,23 @@ start_wifi_apcli_rt(int radio_on)
 			logmessage(LOGNAME,
 				   "2.4GHz AP-client startup deferred: cannot verify AP/router mode for WISP bridge membership (status=%d)",
 				   bridge_attach_status);
-			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -bridge_attach_status);
+			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -bridge_attach_status, cleanup_failure_status_out);
 		}
 
 #endif
 		if (!wif_control_success(ifname_apcli, 1))
-			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO);
+			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO, cleanup_failure_status_out);
 #if !defined(USE_RT3352_MII)
 		wireless_bridge_membership_record(
 			&all_started, ifname_apcli, bridge_attach_to_lan);
 		if (!all_started)
-			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO);
+			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO, cleanup_failure_status_out);
 		if (sta_auto)
 #if defined (USE_WID_2G) && (USE_WID_2G==7615 || USE_WID_2G==7915)
 		{
 			if (!wireless_radio_status_success(doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 3))) {
 				logmessage(LOGNAME, "failed to configure APCLI auto-connect on %s", ifname_apcli);
-				return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO);
+				return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO, cleanup_failure_status_out);
 			}
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 3");
 		}
@@ -2943,7 +2970,7 @@ start_wifi_apcli_rt(int radio_on)
 		{
 			if (!wireless_radio_status_success(doSystem("iwpriv %s set %s=%d", ifname_apcli, "ApCliAutoConnect", 1))) {
 				logmessage(LOGNAME, "failed to configure APCLI auto-connect on %s", ifname_apcli);
-				return wireless_apcli_start_fail(ifname_apcli, 1, -EIO);
+				return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
 			}
 			logmessage(LOGNAME, "Set ApCliAutoConnect to 1");
 		}
@@ -2959,6 +2986,23 @@ else {
 
 	return wireless_radio_startup_result(all_started);
 }
+
+int
+start_wifi_apcli_rt(int radio_on)
+{
+	return start_wifi_apcli_rt_internal(radio_on, NULL);
+}
+
+int
+start_wifi_apcli_rt_with_cleanup_status(int radio_on,
+					int *cleanup_failure_status_out)
+{
+	if (!cleanup_failure_status_out)
+		return -EINVAL;
+	return start_wifi_apcli_rt_internal(radio_on,
+					    cleanup_failure_status_out);
+}
+
 
 int
 reconnect_apcli(const char *ifname_apcli, int force)

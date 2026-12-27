@@ -469,8 +469,8 @@ jobs:
               assert compact.index("if(snapshot_status!=0)") < compact.index("wif_control_success(")
 
           for signature, band, need_router_mode, cleanup in (
-              ("start_wifi_apcli_wl(int radio_on)", "1", "1", "wireless_apcli_start_fail(ifname_apcli, 1, -mode_status)"),
-              ("start_wifi_apcli_rt(int radio_on)", "0", "bridge_managed", "wireless_apcli_start_fail(ifname_apcli, bridge_managed, -mode_status)"),
+              ("start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)", "1", "1", "wireless_apcli_start_fail(ifname_apcli, 1, -mode_status, cleanup_failure_status_out)"),
+              ("start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)", "0", "bridge_managed", "wireless_apcli_start_fail(ifname_apcli, bridge_managed, -mode_status, cleanup_failure_status_out)"),
           ):
               body = function_body(source, signature)
               compact = "".join(body.split())
@@ -1338,16 +1338,18 @@ jobs:
                   ("if (!wif_control_success(IFNAME_2G_MAIN, 1))",
                    ("wireless_bridge_membership_record(&all_started, IFNAME_2G_MAIN, 1)", "wif_control_m2u(0, IFNAME_2G_MAIN)")),
               )),
-              ("start_wifi_apcli_wl", (
+              ("start_wifi_apcli_wl_internal", (
                   ("if (!wif_control_success(ifname_apcli, 1))",
                    ("wireless_bridge_membership_record(&all_started, ifname_apcli,", "ApCliAutoConnect")),
               )),
-              ("start_wifi_apcli_rt", (
+              ("start_wifi_apcli_rt_internal", (
                   ("if (!wif_control_success(ifname_apcli, 1))",
                    ("wireless_bridge_membership_record(&all_started, ifname_apcli,", "ApCliAutoConnect")),
               )),
           ):
-              body = function_body(source, name + "(int radio_on)")
+              signature = (name + "(int radio_on, int *cleanup_failure_status_out)"
+                           if name.startswith("start_wifi_apcli") else name + "(int radio_on)")
+              body = function_body(source, signature)
               compact_body = "".join(body.split())
               for gate, effects in gates:
                   gate_pos = compact_body.index("".join(gate.split()))
@@ -1395,10 +1397,10 @@ jobs:
           assert "wireless_apcli_bridge_attach_status" in notification_policy
           assert "test_apcli_wisp_bridge_membership_fails_closed" in notification_test
           for signature, band, bridge_mode, rollback_call in (
-              ("start_wifi_apcli_wl(int radio_on)", "1", "1",
-               "return wireless_apcli_start_fail(ifname_apcli, 1, -bridge_attach_status);"),
-              ("start_wifi_apcli_rt(int radio_on)", "0", "bridge_managed",
-               "return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -bridge_attach_status);"),
+              ("start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)", "1", "1",
+               "return wireless_apcli_start_fail(ifname_apcli, 1, -bridge_attach_status, cleanup_failure_status_out);"),
+              ("start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)", "0", "bridge_managed",
+               "return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -bridge_attach_status, cleanup_failure_status_out);"),
           ):
               body = function_body(source, signature)
               compact = "".join(body.split())
@@ -1487,8 +1489,8 @@ jobs:
               (rc / "tests/wireless_radio_policy.c").read_text()
           )
 
-          for name in ("start_wifi_apcli_wl", "start_wifi_apcli_rt"):
-              body = function_body(source, name + "(int radio_on)")
+          for name in ("start_wifi_apcli_wl_internal", "start_wifi_apcli_rt_internal"):
+              body = function_body(source, name + "(int radio_on, int *cleanup_failure_status_out)")
               for mode in (3, 1):
                   command = ('doSystem("iwpriv %s set %s=%d", ifname_apcli, '
                              '"ApCliAutoConnect", ' + str(mode) + ')')
@@ -2094,9 +2096,11 @@ jobs:
           assert "wireless_radio_status_success(status)" in bridge_record
           for name in (
               "start_wifi_ap_rt", "start_wifi_ap_wl", "start_wifi_wds_rt",
-              "start_wifi_wds_wl", "start_wifi_apcli_rt", "start_wifi_apcli_wl",
+              "start_wifi_wds_wl", "start_wifi_apcli_rt_internal", "start_wifi_apcli_wl_internal",
           ):
-              body = function_body(source, name + "(int radio_on)")
+              signature = (name + "(int radio_on, int *cleanup_failure_status_out)"
+                           if name.startswith("start_wifi_apcli") else name + "(int radio_on)")
+              body = function_body(source, signature)
               compact_body = "".join(body.split())
               assert "br_add_del_if(" not in body, f"{name}: unchecked bridge call remains"
               assert "wireless_bridge_membership_record(&all_started," in compact_body
@@ -2180,8 +2184,8 @@ jobs:
               "start_wifi_ap_wl(int radio_on)",
               "start_wifi_wds_wl(int radio_on)",
               "start_wifi_wds_rt(int radio_on)",
-              "start_wifi_apcli_wl(int radio_on)",
-              "start_wifi_apcli_rt(int radio_on)",
+              "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+              "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)",
           ):
               body = function_body(source, signature)
               for match in re.finditer(
@@ -2207,6 +2211,29 @@ jobs:
           assert "test_apcli_cleanup_normalizes_absent_interface_and_bridge" in (
               (rc / "tests/wireless_radio_policy.c").read_text()
           )
+          apcli_cleanup_failure = function_body(
+              apcli_policy,
+              "wireless_apcli_start_cleanup_failure_status(int interface_status,"
+          )
+          assert "return wireless_radio_status_merge(interface_status, bridge_status);" in apcli_cleanup_failure
+          assert "wireless_apcli_start_cleanup_failure_status(interface_status,bridge_status)" in "".join(apcli_fail.split())
+
+          # An optional APCLI start error may leave the wired LAN available
+          # only when rollback has fully completed. Incomplete rollback gates br0.
+          init_bridge = function_body(
+              (rc / "net_lan.c").read_text(),
+              "init_bridge(int is_ap_mode, int *switch_wan_status)"
+          )
+          for band, call, result in (
+              ("2.4GHz", "start_wifi_apcli_rt_with_cleanup_status(", "rt_apcli_cleanup_status"),
+              ("5GHz", "start_wifi_apcli_wl_with_cleanup_status(", "wl_apcli_cleanup_status"),
+          ):
+              call_pos = init_bridge.index(call)
+              cleanup_gate = init_bridge.index("if (" + result + " != 0)", call_pos)
+              merge_pos = init_bridge.index("bridge_setup_status = rc_first_service_start_status(", cleanup_gate)
+              block_log = init_bridge.index("blocking LAN bridge because " + band + " AP-client rollback is incomplete", merge_pos)
+              assert call_pos < cleanup_gate < merge_pos < block_log
+              assert "int " + result + " = 0;" in init_bridge
 
           # APCLI rollback must not detach a bridge port unless the VIF-down
           # request is confirmed. A failed stop retains bridge membership.
@@ -2227,6 +2254,7 @@ jobs:
           )
           apcli_fail = function_body(source, "wireless_apcli_start_fail(")
           assert "keeping %s attached to %s because interface-down was not confirmed" in apcli_fail
+          assert "cleanup_failure_status_out" in apcli_fail
 
           # The periodic iNIC health check must surface failed recovery commands.
           inic_check = function_body(source, "check_inic_mii_rebooted(void)")

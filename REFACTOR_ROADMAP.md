@@ -1,3 +1,11 @@
+## 2026-12-27 — APCLI rollback completeness gates LAN bridge activation
+
+- A failed APCLI start can leave the virtual client attached when interface-down cleanup fails. Previously init_bridge() recorded only the primary startup error and did not feed independent cleanup status into required bridge-setup status, so br0 could still be raised with unknown APCLI state.
+- Preserve optional APCLI startup behavior when rollback succeeds; only failed interface-down or bridge-detach rollback contributes to bridge_setup_status and blocks br0.
+- Added policy regression and wireless-radio-state source-contract coverage. Exact-SHA host Actions pending; no MIPS/TRX or hardware L4 claim.
+
+---
+
 ## 2026-12-27 — DHCPv6 IA late-Reply and prefix cleanup-marker recovery
 
 - Fixed a teardown/reply race: an IA retained because kernel cleanup failed must not be reused by a late Reply with the same IAID. The reuse gate returns EBUSY through update_ia(), keeping the Reply event retryable until the old IA is removed.

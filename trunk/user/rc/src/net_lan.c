@@ -701,6 +701,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	int switch_wan_quiesce_status = 0;
 	int rt_ap_start_status = 0;
 	int wl_ap_start_status = 0;
+	int rt_apcli_cleanup_status = 0;
+	int wl_apcli_cleanup_status = 0;
 	int rt_guest_was_up = 0;
 	int wl_guest_was_up = 0;
 	int rt_guest_state_status;
@@ -1061,8 +1063,19 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	rc_bridge_init_record(&bridge_status, "2.4GHz AP radio startup", rt_ap_start_status);
 	operation_status = start_wifi_wds_rt(rt_radio_on);
 	rc_bridge_init_record(&bridge_status, "2.4GHz WDS radio startup", operation_status);
-	operation_status = start_wifi_apcli_rt(rt_radio_on);
+	operation_status = start_wifi_apcli_rt_with_cleanup_status(
+		rt_radio_on, &rt_apcli_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "2.4GHz APCLI radio startup", operation_status);
+	if (rt_apcli_cleanup_status != 0) {
+		rc_bridge_init_record(&bridge_status,
+			"2.4GHz APCLI startup rollback cleanup",
+			rt_apcli_cleanup_status);
+		bridge_setup_status = rc_first_service_start_status(
+			bridge_setup_status, rt_apcli_cleanup_status);
+		logmessage(LOGNAME,
+			   "blocking LAN bridge because 2.4GHz AP-client rollback is incomplete (status=%d)",
+			   rt_apcli_cleanup_status);
+	}
 #if BOARD_HAS_5G_RADIO
 	if (wl_guest_state_status == 0) {
 		wl_guest_start_attempted = wl_radio_on != 0;
@@ -1073,8 +1086,19 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	rc_bridge_init_record(&bridge_status, "5GHz AP radio startup", wl_ap_start_status);
 	operation_status = start_wifi_wds_wl(wl_radio_on);
 	rc_bridge_init_record(&bridge_status, "5GHz WDS radio startup", operation_status);
-	operation_status = start_wifi_apcli_wl(wl_radio_on);
+	operation_status = start_wifi_apcli_wl_with_cleanup_status(
+		wl_radio_on, &wl_apcli_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "5GHz APCLI radio startup", operation_status);
+	if (wl_apcli_cleanup_status != 0) {
+		rc_bridge_init_record(&bridge_status,
+			"5GHz APCLI startup rollback cleanup",
+			wl_apcli_cleanup_status);
+		bridge_setup_status = rc_first_service_start_status(
+			bridge_setup_status, wl_apcli_cleanup_status);
+		logmessage(LOGNAME,
+			   "blocking LAN bridge because 5GHz AP-client rollback is incomplete (status=%d)",
+			   wl_apcli_cleanup_status);
+	}
 #endif
 #else /* BOARD_2G_IN_SOC || defined (BOARD_MT7915_DBDC) */
 #if BOARD_HAS_5G_RADIO
@@ -1087,8 +1111,19 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	rc_bridge_init_record(&bridge_status, "5GHz AP radio startup", wl_ap_start_status);
 	operation_status = start_wifi_wds_wl(wl_radio_on);
 	rc_bridge_init_record(&bridge_status, "5GHz WDS radio startup", operation_status);
-	operation_status = start_wifi_apcli_wl(wl_radio_on);
+	operation_status = start_wifi_apcli_wl_with_cleanup_status(
+		wl_radio_on, &wl_apcli_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "5GHz APCLI radio startup", operation_status);
+	if (wl_apcli_cleanup_status != 0) {
+		rc_bridge_init_record(&bridge_status,
+			"5GHz APCLI startup rollback cleanup",
+			wl_apcli_cleanup_status);
+		bridge_setup_status = rc_first_service_start_status(
+			bridge_setup_status, wl_apcli_cleanup_status);
+		logmessage(LOGNAME,
+			   "blocking LAN bridge because 5GHz AP-client rollback is incomplete (status=%d)",
+			   wl_apcli_cleanup_status);
+	}
 #endif
 	if (rt_guest_state_status == 0) {
 		rt_guest_start_attempted = rt_radio_on != 0;
@@ -1099,8 +1134,19 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	rc_bridge_init_record(&bridge_status, "2.4GHz AP radio startup", rt_ap_start_status);
 	operation_status = start_wifi_wds_rt(rt_radio_on);
 	rc_bridge_init_record(&bridge_status, "2.4GHz WDS radio startup", operation_status);
-	operation_status = start_wifi_apcli_rt(rt_radio_on);
+	operation_status = start_wifi_apcli_rt_with_cleanup_status(
+		rt_radio_on, &rt_apcli_cleanup_status);
 	rc_bridge_init_record(&bridge_status, "2.4GHz APCLI radio startup", operation_status);
+	if (rt_apcli_cleanup_status != 0) {
+		rc_bridge_init_record(&bridge_status,
+			"2.4GHz APCLI startup rollback cleanup",
+			rt_apcli_cleanup_status);
+		bridge_setup_status = rc_first_service_start_status(
+			bridge_setup_status, rt_apcli_cleanup_status);
+		logmessage(LOGNAME,
+			   "blocking LAN bridge because 2.4GHz AP-client rollback is incomplete (status=%d)",
+			   rt_apcli_cleanup_status);
+	}
 #endif
 
 	if (rt_radio_on)

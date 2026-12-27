@@ -91,6 +91,50 @@ test_apcli_rollback_keeps_bridge_when_interface_stop_fails(void)
 }
 
 static int
+test_apcli_cleanup_failure_is_separate_from_primary_start_failure(void)
+{
+	static const wireless_apcli_cleanup_ops_t ops = {
+		wireless_apcli_test_bring_down,
+		wireless_apcli_test_detach
+	};
+	wireless_apcli_cleanup_test_context_t context;
+	int interface_status = 0, bridge_status = 0, cleanup_status;
+	int status;
+
+	context.events[0] = context.events[1] = 0;
+	context.event_count = 0;
+	context.down_status = 0;
+	context.detach_status = 0;
+	status = wireless_apcli_start_cleanup_run(
+		-ENETDOWN, &ops, &context, &interface_status, &bridge_status);
+	cleanup_status = wireless_apcli_start_cleanup_failure_status(
+		interface_status, bridge_status);
+	if (status != -ENETDOWN || cleanup_status != 0)
+		return 1;
+
+	context.event_count = 0;
+	context.down_status = -EBUSY;
+	context.detach_status = -EACCES;
+	status = wireless_apcli_start_cleanup_run(
+		-ENETDOWN, &ops, &context, &interface_status, &bridge_status);
+	cleanup_status = wireless_apcli_start_cleanup_failure_status(
+		interface_status, bridge_status);
+	if (status != -ENETDOWN || cleanup_status != -EBUSY ||
+	    context.event_count != 1 || bridge_status != 0)
+		return 1;
+
+	context.event_count = 0;
+	context.down_status = 0;
+	context.detach_status = -EACCES;
+	status = wireless_apcli_start_cleanup_run(
+		-ENETDOWN, &ops, &context, &interface_status, &bridge_status);
+	cleanup_status = wireless_apcli_start_cleanup_failure_status(
+		interface_status, bridge_status);
+	return status != -ENETDOWN || cleanup_status != -EACCES ||
+		context.event_count != 2;
+}
+
+static int
 test_apcli_cleanup_normalizes_absent_interface_and_bridge(void)
 {
 	if (wireless_apcli_cleanup_interface_status(0) != 0 ||
@@ -2364,6 +2408,7 @@ main(void)
 {
 	if (test_wireless_radio_mode_x_status() ||
 	    test_apcli_rollback_keeps_bridge_when_interface_stop_fails() ||
+	    test_apcli_cleanup_failure_is_separate_from_primary_start_failure() ||
 	    test_apcli_cleanup_normalizes_absent_interface_and_bridge() ||
 	    test_apcli_wisp_config_fails_closed() ||
 	    test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed() ||

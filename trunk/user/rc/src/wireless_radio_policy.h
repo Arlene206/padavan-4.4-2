@@ -641,6 +641,18 @@ wireless_apcli_cleanup_bridge_status(int bridge_managed, int operation_status)
 	return wireless_radio_bridge_membership_status(0, operation_status);
 }
 
+/*
+ * Report rollback completeness independently of the AP-client startup error.
+ * Optional APCLI startup may fail without blocking wired LAN, but br0 must
+ * remain down when the failed APCLI could not be brought DOWN.
+ */
+static inline int
+wireless_apcli_start_cleanup_failure_status(int interface_status,
+					    int bridge_status)
+{
+	return wireless_radio_status_merge(interface_status, bridge_status);
+}
+
 typedef int (*wireless_apcli_cleanup_step)(void *context);
 
 typedef struct wireless_apcli_cleanup_ops {
