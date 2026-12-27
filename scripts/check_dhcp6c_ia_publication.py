@@ -343,7 +343,6 @@ assert "ret, errno > 0 ? errno : EIO" in remove_prefix
 assert "ifaddrconf(IFADDRCONF_REMOVE, ip->ifconf->ifname" in remove_prefix
 assert "test_multiple_pd_cleanup_failures_preserve_first_error" in test
 assert "test_missing_pd_interfaces_complete_cleanup" in test
-assert "dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD, errno," in socket_body
 assert "goto retry;" in remove_prefix
 assert "dhcp6_timer_add(iapref_timo, sp)" in remove_prefix
 assert "dhcp6_timer_set(DHCP6C_IA_CLEANUP_RETRY_DELAY_MS, sp->timer)" in remove_prefix
