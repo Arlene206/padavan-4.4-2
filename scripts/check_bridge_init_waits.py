@@ -108,7 +108,7 @@ assert "return required_setup_status > 0 ? required_setup_status : EIO;" in " ".
 assert "return wait_status > 0 ? wait_status : EIO;" in " ".join(bridge_up_block_policy.split())
 assert "static int lan_bridge_start_allowed;" in lan
 assert "static int lan_bridge_start_block_status = EIO;" in lan
-assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status_after_guest_rollback( bridge_setup_status, bridge_wait_status, guest_rollback_status);" in bridge_compact
+assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status_after_guest_rollback( bridge_required_status, bridge_wait_status, guest_rollback_status);" in bridge_compact
 assert "bridge_wait_status = operation_status;" in bridge_compact
 assert "if (bridge_wait_status == 0)" in bridge_compact
 assert "guest_rollback_status = wireless_guest_init_bridge_fail_closed(" in bridge_compact
@@ -386,7 +386,7 @@ for marker in (
     "rc_bridge_init_wan_readiness_accumulate(EACCES, EIO) == EACCES",
 ):
     assert marker in test, marker
-assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status_after_guest_rollback( bridge_setup_status, bridge_wait_status, guest_rollback_status);" in bridge_compact
+assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status_after_guest_rollback( bridge_required_status, bridge_wait_status, guest_rollback_status);" in bridge_compact
 assert "bridge_wait_status = operation_status;" in bridge_compact
 assert "if (bridge_wait_status == 0)" in bridge_compact
 assert "guest_rollback_status = wireless_guest_init_bridge_fail_closed(" in bridge_compact

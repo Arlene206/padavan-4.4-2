@@ -71,6 +71,7 @@ This repository is developed continuously across GPT conversations. Recover once
 - DBDC retry attempt 2, run `52033300944`, completed SUCCESS.
 - Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed run `52037981273` on exact `44ec588f76ab13f34a9fbd951bfbfe4881341ef0` completed SUCCESS, validating the ordered VPN launch/errno-capture/diagnostic/aggregate contract.
 - Wireless Radio State `52036661345` on exact `1b961be100a4fa6ccf2e9b80d365639d330607c6` PASS. The earlier `52036441468` failure on `c58339f` was superseded by the corrected blocked-policy rollback/state-probe contract.
+- Temporary-radio bridge safety commit `96db3124c412adefc89d8843d52d26c004cd492c`: exact `lan-bridge-init-waits` run `52038728996` reached the source checker after all three GNU89 ASan/UBSan C executables passed (bridge policy, service-wait policy, LAN restart policy) and the DHCP-stop integration checker passed. It then FAILED at checker line 111 because two older assertions (lines 111 and 389) still expected the previous direct `bridge_setup_status` gate. Production and new policy regression compiled and passed; checker-only assertion correction now points at the new combined `bridge_required_status` gate. Exact rerun pending.
 - Physical-router L4 NOT VERIFIED; current-source firmware L3 NOT VERIFIED. Full local C/Python suite NOT RUN.
 
 
@@ -82,7 +83,7 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head Actions for the temporary-radio shutdown fail-closed change. Confirm `lan-bridge-init-waits` compiles/runs the GNU89 ASan/UBSan policy tests and the source checker validates both 2.4GHz and 5GHz errno-preserving shutdown gates. Inspect Process lifecycle if triggered by the same SHA.
+Fetch live `main` and inspect exact-head Actions for the checker-only follow-up to `96db312`. Rerun `lan-bridge-init-waits` to verify all three GNU89 ASan/UBSan C tests, the LAN DHCP-stop integration check, and the corrected source-order contract; inspect Process lifecycle for the same exact SHA if triggered.
 - The previous exact Process gate on `44ec588f76ab13f34a9fbd951bfbfe4881341ef0` passed (`52037981273`); the former VPN checker failure is closed.
 - Legacy PR #1 audit is complete and its HMAC/CA changes are already superseded by hardened main equivalents. Do not repeat the branch audit.
 - DBDC retry attempt 2 is PASS. XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 is NOT VERIFIED.
