@@ -144,10 +144,12 @@ parent_error_return = shell_compact.index("return-1;", parent_sync_wait)
 assert default_parent < parent_mask_recovery < parent_sync_wait < parent_error_return
 assert "pid1_signal_reap_polling_required(sigchld_handler_status)" in main_loop
 assert "pid1_sigchld_reap_polling=1;" in main_loop_compact
-assert "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid))break;" in main_loop_compact
+assert "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid||wait_mask_build_status!=0))break;" in main_loop_compact
 assert main_loop_compact.index(
-    "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid))break;"
+    "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid||wait_mask_build_status!=0))break;"
 ) < main_loop_compact.index("pid1_signal_take_console_shell_reaped(")
+assert "if(pid1_sigchld_reap_polling)break;" in main_loop_compact
+assert "failed shell start must not starve the periodic child drain" in main_loop
 assert "pid1_signal_console_shell_async_allowed(sigchld_handler_status,pid1_sigchld_reap_polling)" in main_loop_compact
 assert "signal_state.reap_pending=1;" in shell_compact
 assert "test_pid1_child_mask_restore_falls_back_and_reports_persistent_failure" in pid1_test
@@ -159,10 +161,12 @@ assert "if(restore_status==0||unblock_status==0)return0;" in restore_child_mask_
 assert "returnrestore_status;" in restore_child_mask_compact
 assert "pid1_signal_reap_polling_required(sigchld_handler_status)" in main_loop
 assert "pid1_sigchld_reap_polling=1;" in main_loop_compact
-assert "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid))break;" in main_loop_compact
+assert "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid||wait_mask_build_status!=0))break;" in main_loop_compact
 assert main_loop_compact.index(
-    "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid))break;"
+    "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid||wait_mask_build_status!=0))break;"
 ) < main_loop_compact.index("pid1_signal_take_console_shell_reaped(")
+assert "if(pid1_sigchld_reap_polling)break;" in main_loop_compact
+assert "failed shell start must not starve the periodic child drain" in main_loop
 assert "pid1_signal_console_shell_async_allowed(sigchld_handler_status,pid1_sigchld_reap_polling)" in main_loop_compact
 assert "signal_state.reap_pending||pid1_sigchld_reap_polling" in main_loop_compact
 assert "pid1_signal_reap_available_children(&signal_state,waitpid);" in main_loop_compact

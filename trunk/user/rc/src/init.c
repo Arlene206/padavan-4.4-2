@@ -1545,7 +1545,8 @@ init_main_loop(void)
 		       (!signal_state.shutdown_pending || shutdown_handled)) {
 			/* Poll while children exist; otherwise still launch a recovery shell. */
 			if (pid1_sigchld_reap_polling &&
-			    (noconsole || signal_state.console_shell_pid))
+			    (noconsole || signal_state.console_shell_pid ||
+			     wait_mask_build_status != 0))
 				break;
 			if (pid1_signal_take_console_shell_reaped(&signal_state) &&
 			    !signal_state.shutdown_pending) {
@@ -1584,6 +1585,8 @@ init_main_loop(void)
 						logmessage(LOGNAME,
 							   "cannot unblock PID 1 work signals for retry polling (status=%d)",
 							   mask_status);
+						if (pid1_sigchld_reap_polling)
+							break;
 						sleep(1U);
 						continue;
 					}
@@ -1659,6 +1662,8 @@ init_main_loop(void)
 							   mask_status);
 					}
 				}
+				if (pid1_sigchld_reap_polling)
+					break;
 				continue;
 			}
 			if (!wait_mask_ready) {
@@ -1671,6 +1676,8 @@ init_main_loop(void)
 					original_mask_ready ? NULL : &original_mask,
 					"retry blocking queued work signals");
 				if (mask_status != 0) {
+					if (pid1_sigchld_reap_polling)
+						break;
 					sleep(1);
 					continue;
 				}
@@ -1685,6 +1692,8 @@ init_main_loop(void)
 					"restore original mask for console shell");
 				if (mask_status != 0) {
 					wait_mask_ready = 0;
+					if (pid1_sigchld_reap_polling)
+						break;
 					sleep(1);
 					continue;
 				}
@@ -1698,8 +1707,15 @@ init_main_loop(void)
 					"reblock queued work signals after console shell");
 				if (mask_status == 0)
 					wait_mask_ready = 1;
-				else
+				else {
 					sleep(1);
+					if (pid1_sigchld_reap_polling)
+						break;
+				}
+				/* A failed shell start must not starve the periodic child drain. */
+				if (pid1_sigchld_reap_polling &&
+				    !signal_state.console_shell_pid)
+					break;
 			} else if (!signal_state.shutdown_pending) {
 				errno = 0;
 				if (sigsuspend(&original_mask) < 0 && errno != EINTR) {
