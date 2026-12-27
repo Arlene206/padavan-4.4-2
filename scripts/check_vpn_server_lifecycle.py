@@ -3401,9 +3401,31 @@ pidfile_batch_identity_check = pidfile_batch_compact.index(
     "process_pidfile_read_identity_from_snapshot(",
     pidfile_batch_refresh_scan,
 )
+pidfile_batch_recheck = pidfile_batch_compact.index("if(recheck_needed){")
+pidfile_batch_recheck_scan = pidfile_batch_compact.index(
+    "(void)(ops?process_inventory_scan_with_ops(process_name,&recheck_snapshot,ops,context):process_inventory_scan(process_name,&recheck_snapshot));",
+    pidfile_batch_recheck,
+)
+pidfile_batch_recheck_confirm = pidfile_batch_compact.index(
+    "process_pidfile_confirm_identity_absent(pidfile_paths[i],entries[i].pid,entries[i].start_time,&recheck_snapshot)",
+    pidfile_batch_recheck_scan,
+)
+pidfile_batch_recheck_release = pidfile_batch_compact.index(
+    "process_snapshot_release(&recheck_snapshot);", pidfile_batch_recheck_confirm
+)
+pidfile_batch_initial_release = pidfile_batch_compact.index(
+    "process_snapshot_release(&snapshot);", pidfile_batch_recheck_release
+)
+pidfile_batch_aggregate = pidfile_batch_compact.index(
+    "process_pidfile_set_state_init(&aggregate);", pidfile_batch_initial_release
+)
+require(pidfile_batch_recheck < pidfile_batch_recheck_scan <
+        pidfile_batch_recheck_confirm < pidfile_batch_recheck_release <
+        pidfile_batch_initial_release < pidfile_batch_aggregate,
+        "Multi-WAN PID absence rechecks must share one post-validation inventory before aggregate state is finalized")
 require(pidfile_batch_compact.count("process_inventory_scan(process_name,&snapshot);") == 2 and
         pidfile_batch_compact.count("state=ops?") == 2 and
-        pidfile_batch_compact.count("process_inventory_scan_with_ops(") == 2 and
+        pidfile_batch_compact.count("process_inventory_scan_with_ops(") == 3 and
         pidfile_batch_compact.count("if(retry_missing_snapshot){") == 1 and
         pidfile_batch_first_read < pidfile_batch_first_scan <
         pidfile_batch_absent_guard < pidfile_batch_missing_authority <
