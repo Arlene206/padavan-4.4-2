@@ -1187,8 +1187,16 @@ chmod 755 "$INCLUDE_MOCK_BIN/iptables-save"
 	cat <<'EOF_INCLUDE_HEADER'
 #!/bin/sh
 . "$DNSMASQ_HELPER"
+MOCK_AWK_CALL=0
 MOCK_GREP_CALL=0
 MOCK_SED_CALL=0
+awk() {
+	MOCK_AWK_CALL=$((MOCK_AWK_CALL + 1))
+	if [ "$MOCK_AWK_CALL" -eq "${MOCK_FAIL_AWK_CALL}" ]; then
+		return "${MOCK_FAIL_AWK_STATUS}"
+	fi
+	command awk "$@"
+}
 grep() {
 	MOCK_GREP_CALL=$((MOCK_GREP_CALL + 1))
 	if [ "$MOCK_GREP_CALL" -eq "${MOCK_FAIL_GREP_CALL}" ]; then
@@ -1223,35 +1231,37 @@ cat > "$INCLUDE_DIR/all.save" <<'EOF_ALL_SAVE'
 COMMIT
 *nat
 :PREROUTING ACCEPT [0:0]
--A PREROUTING -m comment --comment SS_SPEC_NAT -j ACCEPT
+-A PREROUTING -m comment --comment SS_SPEC_NAT_FULL_ONLY -j ACCEPT
 COMMIT
 *mangle
 :OUTPUT ACCEPT [0:0]
--A OUTPUT -m comment --comment SS_SPEC_MANGLE -j ACCEPT
+-A OUTPUT -m comment --comment SS_SPEC_MANGLE_FULL_ONLY -j ACCEPT
 COMMIT
 EOF_ALL_SAVE
 cat > "$INCLUDE_DIR/nat.save" <<'EOF_NAT_SAVE'
 *nat
 :PREROUTING ACCEPT [0:0]
--A PREROUTING -m comment --comment SS_SPEC_NAT -j RETURN
+-A PREROUTING -m comment --comment SS_SPEC_NAT_TABLE_ONLY -j RETURN
 -A INPUT -m comment --comment SS_SPEC_NAT_INPUT -j ACCEPT
 COMMIT
 EOF_NAT_SAVE
 cat > "$INCLUDE_DIR/mangle.save" <<'EOF_MANGLE_SAVE'
 *mangle
 :OUTPUT ACCEPT [0:0]
--A OUTPUT -m comment --comment SS_SPEC_MANGLE -j RETURN
+-A OUTPUT -m comment --comment SS_SPEC_MANGLE_TABLE_ONLY -j RETURN
 COMMIT
 EOF_MANGLE_SAVE
 
 run_gen_include() {
 	save_fail_call=$1
 	save_fail_status=$2
-	grep_fail_call=$3
-	grep_fail_status=$4
-	sed_fail_call=$5
-	sed_fail_status=$6
-	mv_fail_status=$7
+	awk_fail_call=$3
+	awk_fail_status=$4
+	grep_fail_call=$5
+	grep_fail_status=$6
+	sed_fail_call=$7
+	sed_fail_status=$8
+	mv_fail_status=$9
 	: > "$INCLUDE_CALL_LOG"
 	PATH="$INCLUDE_MOCK_BIN:$PATH" DNSMASQ_HELPER="$DNSMASQ_HELPER" FWI="$INCLUDE_FWI" \
 		MOCK_CALL_LOG="$INCLUDE_CALL_LOG" \
@@ -1260,6 +1270,8 @@ run_gen_include() {
 		MOCK_MANGLE_SAVE="$INCLUDE_DIR/mangle.save" \
 		MOCK_FAIL_SAVE_CALL="$save_fail_call" \
 		MOCK_FAIL_SAVE_STATUS="$save_fail_status" \
+		MOCK_FAIL_AWK_CALL="$awk_fail_call" \
+		MOCK_FAIL_AWK_STATUS="$awk_fail_status" \
 		MOCK_FAIL_GREP_CALL="$grep_fail_call" \
 		MOCK_FAIL_GREP_STATUS="$grep_fail_status" \
 		MOCK_FAIL_SED_CALL="$sed_fail_call" \
@@ -1276,16 +1288,23 @@ assert_no_include_stage_left() {
 
 printf 'stale-good-generation\n' > "$INCLUDE_FWI"
 : > "$INCLUDE_CALL_LOG"
-if run_gen_include 0 1 0 2 0 3 0; then include_actual=0; else include_actual=$?; fi
+if run_gen_include 0 1 0 55 0 2 0 3 0; then include_actual=0; else include_actual=$?; fi
 [ "$include_actual" -eq 0 ] || fail "gen_include rejected healthy iptables snapshots"
 grep -Fqx '*filter' "$INCLUDE_FWI" || fail "gen_include omitted the full-save filter table boundary"
-grep -Fqx '*nat' "$INCLUDE_FWI" || fail "gen_include omitted the full-save nat table boundary"
-grep -Fqx -- '-I PREROUTING 1 -m comment --comment SS_SPEC_NAT -j ACCEPT' "$INCLUDE_FWI" ||
-	fail "gen_include did not preserve the full-save PREROUTING position rewrite"
-grep -Fqx -- '-I PREROUTING 1 -m comment --comment SS_SPEC_NAT -j RETURN' "$INCLUDE_FWI" ||
-	fail "gen_include did not include the nat-specific snapshot"
-grep -Fqx -- '-I OUTPUT 1 -m comment --comment SS_SPEC_MANGLE -j RETURN' "$INCLUDE_FWI" ||
-	fail "gen_include did not include the mangle-specific snapshot"
+[ "$(grep -Fxc '*nat' "$INCLUDE_FWI")" -eq 1 ] ||
+	fail "gen_include emitted duplicate nat table sections"
+[ "$(grep -Fxc '*mangle' "$INCLUDE_FWI")" -eq 1 ] ||
+	fail "gen_include emitted duplicate mangle table sections"
+if grep -Fq 'SS_SPEC_NAT_FULL_ONLY' "$INCLUDE_FWI"; then
+	fail "gen_include replayed nat rules from the full-table snapshot"
+fi
+if grep -Fq 'SS_SPEC_MANGLE_FULL_ONLY' "$INCLUDE_FWI"; then
+	fail "gen_include replayed mangle rules from the full-table snapshot"
+fi
+[ "$(grep -Fc 'SS_SPEC_NAT_TABLE_ONLY' "$INCLUDE_FWI")" -eq 1 ] ||
+	fail "gen_include did not emit the nat-specific snapshot exactly once"
+[ "$(grep -Fc 'SS_SPEC_MANGLE_TABLE_ONLY' "$INCLUDE_FWI")" -eq 1 ] ||
+	fail "gen_include did not emit the mangle-specific snapshot exactly once"
 grep -Fq 'if iptables-save -c > "$ss_restore_stage_dir/all.save"; then :; else' "$INCLUDE_FWI" ||
 	fail "gen_include omitted the checked iptables-save snapshot"
 grep -Fq 'if grep -v "SS_SPEC" "$ss_restore_stage_dir/all.save" > "$ss_restore_stage_dir/non-shadowsocks.save"; then' "$INCLUDE_FWI" ||
@@ -1380,8 +1399,14 @@ if run_generated_include 0 0 0 0; then runtime_actual=0; else runtime_actual=$?;
 [ "$runtime_actual" -eq 0 ] || fail "generated include rejected valid non-Shadowsocks restore (got $runtime_actual)"
 cmp -s "$INCLUDE_DIR/runtime-expected-non-ss.save" "$INCLUDE_RUNTIME_NON_SS" ||
 	fail "generated include did not filter only SS_SPEC rules before restoring"
-grep -Fq -- '-I PREROUTING 1 -m comment --comment SS_SPEC_NAT -j RETURN' "$INCLUDE_RUNTIME_SS" ||
-	fail "generated include did not continue with the private Shadowsocks restore"
+[ "$(grep -Fc 'SS_SPEC_NAT_TABLE_ONLY' "$INCLUDE_RUNTIME_SS")" -eq 1 ] ||
+	fail "runtime include replayed nat rules more than once"
+[ "$(grep -Fc 'SS_SPEC_MANGLE_TABLE_ONLY' "$INCLUDE_RUNTIME_SS")" -eq 1 ] ||
+	fail "runtime include replayed mangle rules more than once"
+if grep -Fq 'SS_SPEC_NAT_FULL_ONLY' "$INCLUDE_RUNTIME_SS" ||
+   grep -Fq 'SS_SPEC_MANGLE_FULL_ONLY' "$INCLUDE_RUNTIME_SS"; then
+	fail "runtime include replayed nat/mangle rules from the full-table snapshot"
+fi
 [ "$(wc -l < "$INCLUDE_RUNTIME_CALLS" | tr -d ' ')" -eq 3 ] ||
 	fail "generated include did not run save, non-SS restore and SS restore exactly once"
 assert_no_runtime_restore_stage_left
@@ -1417,7 +1442,7 @@ echo "Shadowsocks generated firewall include atomic publication regression: PASS
 
 for failed_save_call in 1 2 3; do
 	printf 'last-good-save\n' > "$INCLUDE_FWI"
-	if run_gen_include "$failed_save_call" 51 0 2 0 3 0; then include_actual=0; else include_actual=$?; fi
+	if run_gen_include "$failed_save_call" 51 0 55 0 2 0 3 0; then include_actual=0; else include_actual=$?; fi
 	[ "$include_actual" -eq 51 ] ||
 		fail "gen_include masked iptables-save failure at call $failed_save_call (got $include_actual)"
 	[ "$(cat "$INCLUDE_FWI")" = "last-good-save" ] ||
@@ -1425,9 +1450,16 @@ for failed_save_call in 1 2 3; do
 	assert_no_include_stage_left
 done
 
-for failed_grep_call in 1 2 3; do
+printf 'last-good-awk\n' > "$INCLUDE_FWI"
+if run_gen_include 0 1 1 56 0 2 0 3 0; then include_actual=0; else include_actual=$?; fi
+[ "$include_actual" -eq 56 ] || fail "gen_include masked AWK table-selection failure (got $include_actual)"
+[ "$(cat "$INCLUDE_FWI")" = "last-good-awk" ] ||
+	fail "gen_include replaced the published file after AWK table-selection failure"
+assert_no_include_stage_left
+
+for failed_grep_call in 1 2; do
 	printf 'last-good-grep\n' > "$INCLUDE_FWI"
-	if run_gen_include 0 1 "$failed_grep_call" 52 0 3 0; then include_actual=0; else include_actual=$?; fi
+	if run_gen_include 0 1 0 55 "$failed_grep_call" 52 0 3 0; then include_actual=0; else include_actual=$?; fi
 	[ "$include_actual" -eq 52 ] ||
 		fail "gen_include masked grep failure at call $failed_grep_call (got $include_actual)"
 	[ "$(cat "$INCLUDE_FWI")" = "last-good-grep" ] ||
@@ -1437,7 +1469,7 @@ done
 
 for failed_sed_call in 1 2 3; do
 	printf 'last-good-sed\n' > "$INCLUDE_FWI"
-	if run_gen_include 0 1 0 2 "$failed_sed_call" 53 0; then include_actual=0; else include_actual=$?; fi
+	if run_gen_include 0 1 0 55 0 2 "$failed_sed_call" 53 0; then include_actual=0; else include_actual=$?; fi
 	[ "$include_actual" -eq 53 ] ||
 		fail "gen_include masked sed failure at call $failed_sed_call (got $include_actual)"
 	[ "$(cat "$INCLUDE_FWI")" = "last-good-sed" ] ||
@@ -1446,7 +1478,7 @@ for failed_sed_call in 1 2 3; do
 done
 
 printf 'last-good-rename\n' > "$INCLUDE_FWI"
-if run_gen_include 0 1 0 2 0 3 54; then include_actual=0; else include_actual=$?; fi
+if run_gen_include 0 1 0 55 0 2 0 3 54; then include_actual=0; else include_actual=$?; fi
 [ "$include_actual" -eq 54 ] || fail "gen_include masked atomic rename failure (got $include_actual)"
 [ "$(cat "$INCLUDE_FWI")" = "last-good-rename" ] ||
 	fail "gen_include damaged the previously published file after rename failure"
@@ -1456,7 +1488,7 @@ assert_no_include_stage_left
 : > "$INCLUDE_DIR/nat.save"
 : > "$INCLUDE_DIR/mangle.save"
 printf 'last-good-empty\n' > "$INCLUDE_FWI"
-if run_gen_include 0 1 0 2 0 3 0; then include_actual=0; else include_actual=$?; fi
+if run_gen_include 0 1 0 55 0 2 0 3 0; then include_actual=0; else include_actual=$?; fi
 [ "$include_actual" -eq 0 ] || fail "gen_include treated an empty SS_SPEC table selection as a backend error"
 grep -Fqx '*nat' "$INCLUDE_FWI" || fail "empty nat snapshot lost its table header"
 grep -Fqx '*mangle' "$INCLUDE_FWI" || fail "empty mangle snapshot lost its table header"

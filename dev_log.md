@@ -1,3 +1,11 @@
+## 2026-12-27 — Prevent duplicate Shadowsocks nat/mangle restore rules
+
+- Reviewed `gen_include()` end-to-end. The full `iptables-save` snapshot selected every `SS_SPEC_` rule, including nat/mangle, then `extract_rules nat` and `extract_rules mangle` appended those table-specific rules again. The generated script uses `iptables-restore -n`, so it does not flush existing tables; replaying duplicate rule blocks can install duplicate proxy rules.
+- The full snapshot now retains only non-nat/mangle tables. nat/mangle rules are supplied only by their dedicated snapshots. Distinct full-save-only/table-only markers check that each nat/mangle table and rule occurs once in the generated/runtime restore stream. AWK failure injection checks status propagation, last-good-file preservation and staging cleanup.
+- Parent SHA: `755f4cd4d764986aadd1933239a8925074f351da`. Source/host regression and exact-head Actions: pending.
+
+---
+
 ## 2026-12-27 — Update wireless workflow contract for generalized AP rollback
 
 - Exact-head Wireless radio state regression #52112303770 on `5bf4bf5535eda1555ad748f870413bdcb4b3b99c` reached the guest schedule/source-order step, then failed because its embedded workflow contract still named the previous bridge-attach-only rollback helper and policy. The AP rollback helper is now intentionally generalized: main-interface bring-up, bridge attach and post-attach M2U failures all use the same tested interface-down compensation policy.

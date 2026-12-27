@@ -591,19 +591,32 @@ gen_include() {
 		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
 		return "$ss_gen_status"
 	fi
-	if grep -E "SS_SPEC_|^\*|^COMMIT" "$ss_gen_stage_dir/all.save" > "$ss_gen_stage_dir/selected.save"; then
+	# nat/mangle are rebuilt from their table-specific snapshots below.
+	# Excluding them here prevents replaying the same SS_SPEC rules twice
+	# through the later iptables-restore -n transaction.
+	if awk '
+		/^\*/ {
+			table = substr($0, 2)
+			keep_table = (table != "nat" && table != "mangle")
+			if (keep_table)
+				print
+			next
+		}
+		/^COMMIT$/ {
+			if (keep_table)
+				print
+			next
+		}
+		/SS_SPEC_/ {
+			if (keep_table)
+				print
+		}
+	' "$ss_gen_stage_dir/all.save" > "$ss_gen_stage_dir/selected.save"; then
 		:
 	else
 		ss_gen_status=$?
-		if [ "$ss_gen_status" -ne 1 ]; then
-			ss_gen_include_cleanup "$ss_gen_stage_dir" || :
-			return "$ss_gen_status"
-		fi
-		: > "$ss_gen_stage_dir/selected.save" || {
-			ss_gen_status=$?
-			ss_gen_include_cleanup "$ss_gen_stage_dir" || :
-			return "$ss_gen_status"
-		}
+		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+		return "$ss_gen_status"
 	fi
 	if sed -e "s/^-A \(PREROUTING\)/-I \1 1/" \
 		"$ss_gen_stage_dir/selected.save" > "$ss_gen_stage_dir/output"; then

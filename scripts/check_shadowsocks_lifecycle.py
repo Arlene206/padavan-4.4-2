@@ -280,7 +280,9 @@ require('ss_cleanup_private_stage_dir "$1" all.save selected.save' in gen_includ
 require('ss_create_private_stage_dir "$ss_gen_target_dir" shadowsocks-iptables-save' in gen_include and
         'iptables-save > "$ss_gen_stage_dir/all.save"' in gen_include and
         'iptables-save -t "$ss_gen_table" > "$ss_gen_source"' in gen_include and
-        'grep -E "SS_SPEC_|^\\*|^COMMIT"' in gen_include and
+        'table != "nat" && table != "mangle"' in gen_include and
+        'keep_table' in gen_include and
+        'awk ' in gen_include and
         'grep -F "SS_SPEC_" "$ss_gen_source"' in gen_include,
         "gen_include must snapshot each iptables-save invocation before filtering so backend errors are observable")
 require('if [ "$ss_gen_status" -ne 1 ]' in gen_include and
@@ -301,8 +303,13 @@ require('iptables-save -c > "$ss_restore_stage_dir/all.save"' in gen_include and
         "Shadowsocks generated firewall include atomic publication regression: PASS" in start_status_test and
         "Shadowsocks generated firewall include failure and empty-table regressions: PASS" in start_status_test and
         "for failed_save_call in 1 2 3" in start_status_test and
-        "for failed_grep_call in 1 2 3" in start_status_test and
+        "for failed_grep_call in 1 2" in start_status_test and
         "for failed_sed_call in 1 2 3" in start_status_test and
+        "last-good-awk" in start_status_test and
+        "SS_SPEC_NAT_TABLE_ONLY" in start_status_test and
+        "SS_SPEC_MANGLE_TABLE_ONLY" in start_status_test and
+        "SS_SPEC_NAT_FULL_ONLY" in start_status_test and
+        "SS_SPEC_MANGLE_FULL_ONLY" in start_status_test and
         "last-good-rename" in start_status_test,
         "gen_include regression must inject each snapshot/filter/rename failure and preserve the last-good publication")
 
