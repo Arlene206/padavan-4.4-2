@@ -1105,7 +1105,190 @@ for failed_stage in flush_r fw_rule ipset_r ac_rule tp_rule gen_include; do
 		END { if (!found) exit 2 }
 	' "$CALL_LOG" || fail "ss-rules continued after $failed_stage failed"
 done
+
 echo "Shadowsocks firewall and cleanup status propagation regression: PASS"
+
+# gen_include must not publish partial snapshots when iptables-save/filtering,
+# extraction, or the final same-directory rename fails.
+RULES_SCRIPT="$HERE/../scripts/ss-rules"
+INCLUDE_FIXTURE="$TMP_DIR/ss-rules-gen-include.sh"
+INCLUDE_DIR="$TMP_DIR/ss-rules-include"
+INCLUDE_FWI="$INCLUDE_DIR/shadowsocks_iptables.save"
+INCLUDE_CALL_LOG="$TMP_DIR/ss-rules-gen-include.calls"
+mkdir -p "$INCLUDE_DIR"
+{
+	cat <<'EOF_INCLUDE_HEADER'
+#!/bin/sh
+. "$DNSMASQ_HELPER"
+MOCK_SAVE_CALL=0
+MOCK_GREP_CALL=0
+MOCK_SED_CALL=0
+iptables-save() {
+	MOCK_SAVE_CALL=$((MOCK_SAVE_CALL + 1))
+	printf 'save:%s\n' "$*" >> "$MOCK_CALL_LOG"
+	if [ "$MOCK_SAVE_CALL" -eq "${MOCK_FAIL_SAVE_CALL}" ]; then
+		return "${MOCK_FAIL_SAVE_STATUS}"
+	fi
+	case "$*" in
+		"") cat "$MOCK_ALL_SAVE" ;;
+		"-t nat") cat "$MOCK_NAT_SAVE" ;;
+		"-t mangle") cat "$MOCK_MANGLE_SAVE" ;;
+		*) return 64 ;;
+	esac
+}
+grep() {
+	MOCK_GREP_CALL=$((MOCK_GREP_CALL + 1))
+	if [ "$MOCK_GREP_CALL" -eq "${MOCK_FAIL_GREP_CALL}" ]; then
+		return "${MOCK_FAIL_GREP_STATUS}"
+	fi
+	command grep "$@"
+}
+sed() {
+	MOCK_SED_CALL=$((MOCK_SED_CALL + 1))
+	if [ "$MOCK_SED_CALL" -eq "${MOCK_FAIL_SED_CALL}" ]; then
+		return "${MOCK_FAIL_SED_STATUS}"
+	fi
+	command sed "$@"
+}
+mv() {
+	if [ "${MOCK_FAIL_MV_STATUS}" -ne 0 ]; then
+		return "$MOCK_FAIL_MV_STATUS"
+	fi
+	command mv "$@"
+}
+EOF_INCLUDE_HEADER
+	sed -n '/^ss_gen_include_cleanup() {/,/^}/p' "$RULES_SCRIPT"
+	sed -n '/^gen_include() {/,/^}/p' "$RULES_SCRIPT"
+	cat <<'EOF_INCLUDE_FOOTER'
+gen_include
+EOF_INCLUDE_FOOTER
+} > "$INCLUDE_FIXTURE"
+cat > "$INCLUDE_DIR/all.save" <<'EOF_ALL_SAVE'
+*filter
+:INPUT ACCEPT [0:0]
+-A INPUT -m comment --comment SS_SPEC_FILTER -j ACCEPT
+COMMIT
+*nat
+:PREROUTING ACCEPT [0:0]
+-A PREROUTING -m comment --comment SS_SPEC_NAT -j ACCEPT
+COMMIT
+*mangle
+:OUTPUT ACCEPT [0:0]
+-A OUTPUT -m comment --comment SS_SPEC_MANGLE -j ACCEPT
+COMMIT
+EOF_ALL_SAVE
+cat > "$INCLUDE_DIR/nat.save" <<'EOF_NAT_SAVE'
+*nat
+:PREROUTING ACCEPT [0:0]
+-A PREROUTING -m comment --comment SS_SPEC_NAT -j RETURN
+-A INPUT -m comment --comment SS_SPEC_NAT_INPUT -j ACCEPT
+COMMIT
+EOF_NAT_SAVE
+cat > "$INCLUDE_DIR/mangle.save" <<'EOF_MANGLE_SAVE'
+*mangle
+:OUTPUT ACCEPT [0:0]
+-A OUTPUT -m comment --comment SS_SPEC_MANGLE -j RETURN
+COMMIT
+EOF_MANGLE_SAVE
+
+run_gen_include() {
+	save_fail_call=$1
+	save_fail_status=$2
+	grep_fail_call=$3
+	grep_fail_status=$4
+	sed_fail_call=$5
+	sed_fail_status=$6
+	mv_fail_status=$7
+	DNSMASQ_HELPER="$DNSMASQ_HELPER" FWI="$INCLUDE_FWI" \
+		MOCK_CALL_LOG="$INCLUDE_CALL_LOG" \
+		MOCK_ALL_SAVE="$INCLUDE_DIR/all.save" \
+		MOCK_NAT_SAVE="$INCLUDE_DIR/nat.save" \
+		MOCK_MANGLE_SAVE="$INCLUDE_DIR/mangle.save" \
+		MOCK_FAIL_SAVE_CALL="$save_fail_call" \
+		MOCK_FAIL_SAVE_STATUS="$save_fail_status" \
+		MOCK_FAIL_GREP_CALL="$grep_fail_call" \
+		MOCK_FAIL_GREP_STATUS="$grep_fail_status" \
+		MOCK_FAIL_SED_CALL="$sed_fail_call" \
+		MOCK_FAIL_SED_STATUS="$sed_fail_status" \
+		MOCK_FAIL_MV_STATUS="$mv_fail_status" \
+		sh "$INCLUDE_FIXTURE"
+}
+
+assert_no_include_stage_left() {
+	stage_count=$(find "$INCLUDE_DIR" -mindepth 1 -maxdepth 1 -type d \
+		-name '.shadowsocks-iptables-save.*' | wc -l | tr -d ' ')
+	[ "$stage_count" -eq 0 ] || fail "gen_include left $stage_count private staging directories"
+}
+
+printf 'stale-good-generation\n' > "$INCLUDE_FWI"
+: > "$INCLUDE_CALL_LOG"
+if run_gen_include 0 1 0 2 0 3 0; then include_actual=0; else include_actual=$?; fi
+[ "$include_actual" -eq 0 ] || fail "gen_include rejected healthy iptables snapshots"
+grep -Fqx '*filter' "$INCLUDE_FWI" || fail "gen_include omitted the full-save filter table boundary"
+grep -Fqx '*nat' "$INCLUDE_FWI" || fail "gen_include omitted the full-save nat table boundary"
+grep -Fqx -- '-I PREROUTING 1 -m comment --comment SS_SPEC_NAT -j ACCEPT' "$INCLUDE_FWI" ||
+	fail "gen_include did not preserve the full-save PREROUTING position rewrite"
+grep -Fqx -- '-I PREROUTING 1 -m comment --comment SS_SPEC_NAT -j RETURN' "$INCLUDE_FWI" ||
+	fail "gen_include did not include the nat-specific snapshot"
+grep -Fqx -- '-I OUTPUT 1 -m comment --comment SS_SPEC_MANGLE -j RETURN' "$INCLUDE_FWI" ||
+	fail "gen_include did not include the mangle-specific snapshot"
+grep -Fqx 'iptables-save -c | grep -v "SS_SPEC" | iptables-restore -c' "$INCLUDE_FWI" ||
+	fail "gen_include omitted the non-Shadowsocks restore command"
+grep -Fqx 'iptables-restore -n <<-EOT' "$INCLUDE_FWI" ||
+	fail "gen_include omitted the private rule restore command"
+grep -Fqx 'EOT' "$INCLUDE_FWI" || fail "gen_include did not terminate the restore heredoc"
+[ "$(grep -c '^save:' "$INCLUDE_CALL_LOG")" -eq 3 ] ||
+	fail "gen_include did not capture the complete, nat and mangle snapshots exactly once"
+assert_no_include_stage_left
+echo "Shadowsocks generated firewall include atomic publication regression: PASS"
+
+for failed_save_call in 1 2 3; do
+	printf 'last-good-save\n' > "$INCLUDE_FWI"
+	if run_gen_include "$failed_save_call" 51 0 2 0 3 0; then include_actual=0; else include_actual=$?; fi
+	[ "$include_actual" -eq 51 ] ||
+		fail "gen_include masked iptables-save failure at call $failed_save_call (got $include_actual)"
+	[ "$(cat "$INCLUDE_FWI")" = "last-good-save" ] ||
+		fail "gen_include replaced the published file after iptables-save failure $failed_save_call"
+	assert_no_include_stage_left
+done
+
+for failed_grep_call in 1 2 3; do
+	printf 'last-good-grep\n' > "$INCLUDE_FWI"
+	if run_gen_include 0 1 "$failed_grep_call" 52 0 3 0; then include_actual=0; else include_actual=$?; fi
+	[ "$include_actual" -eq 52 ] ||
+		fail "gen_include masked grep failure at call $failed_grep_call (got $include_actual)"
+	[ "$(cat "$INCLUDE_FWI")" = "last-good-grep" ] ||
+		fail "gen_include published a partial file after grep failure $failed_grep_call"
+	assert_no_include_stage_left
+done
+
+for failed_sed_call in 1 2 3; do
+	printf 'last-good-sed\n' > "$INCLUDE_FWI"
+	if run_gen_include 0 1 0 2 "$failed_sed_call" 53 0; then include_actual=0; else include_actual=$?; fi
+	[ "$include_actual" -eq 53 ] ||
+		fail "gen_include masked sed failure at call $failed_sed_call (got $include_actual)"
+	[ "$(cat "$INCLUDE_FWI")" = "last-good-sed" ] ||
+		fail "gen_include published a partial file after sed failure $failed_sed_call"
+	assert_no_include_stage_left
+done
+
+printf 'last-good-rename\n' > "$INCLUDE_FWI"
+if run_gen_include 0 1 0 2 0 3 54; then include_actual=0; else include_actual=$?; fi
+[ "$include_actual" -eq 54 ] || fail "gen_include masked atomic rename failure (got $include_actual)"
+[ "$(cat "$INCLUDE_FWI")" = "last-good-rename" ] ||
+	fail "gen_include damaged the previously published file after rename failure"
+assert_no_include_stage_left
+
+# An empty nat/mangle selection is a legitimate snapshot (grep status 1).
+: > "$INCLUDE_DIR/nat.save"
+: > "$INCLUDE_DIR/mangle.save"
+printf 'last-good-empty\n' > "$INCLUDE_FWI"
+if run_gen_include 0 1 0 2 0 3 0; then include_actual=0; else include_actual=$?; fi
+[ "$include_actual" -eq 0 ] || fail "gen_include treated an empty SS_SPEC table selection as a backend error"
+grep -Fqx '*nat' "$INCLUDE_FWI" || fail "empty nat snapshot lost its table header"
+grep -Fqx '*mangle' "$INCLUDE_FWI" || fail "empty mangle snapshot lost its table header"
+assert_no_include_stage_left
+echo "Shadowsocks generated firewall include failure and empty-table regressions: PASS"
 
 
 # Each OUTPUT/PREROUTING access-control rule must report its own backend

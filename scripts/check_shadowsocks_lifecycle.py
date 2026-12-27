@@ -213,6 +213,33 @@ require('for ip in $LAN_GM_IP; do ipset -! add gmlan "$ip" || return $?; done' i
         'for ip in $WAN_FW_IP; do ipset -! add blacklist "$ip" || return $?; done' in ipset_rules and
         "Shadowsocks ipset address insertion status propagation regression: PASS" in start_status_test,
         "ipset_r must stop on real member insertion failures without masking the failing ipset status")
+gen_include_cleanup = shell_function(rules_script, "ss_gen_include_cleanup")
+gen_include = shell_function(rules_script, "gen_include")
+require('ss_cleanup_private_stage_dir "$1" all.save selected.save' in gen_include_cleanup and
+        'mangle.rules output' in gen_include_cleanup,
+        "gen_include must explicitly clean only its private snapshot and output files")
+require('ss_create_private_stage_dir "$ss_gen_target_dir" shadowsocks-iptables-save' in gen_include and
+        'iptables-save > "$ss_gen_stage_dir/all.save"' in gen_include and
+        'iptables-save -t "$ss_gen_table" > "$ss_gen_source"' in gen_include and
+        'grep -E "SS_SPEC_|^\\\\*|^COMMIT"' in gen_include and
+        'grep -F "SS_SPEC_" "$ss_gen_source"' in gen_include,
+        "gen_include must snapshot each iptables-save invocation before filtering so backend errors are observable")
+require('if [ "$ss_gen_status" -ne 1 ]' in gen_include and
+        'ss_gen_include_cleanup "$ss_gen_stage_dir" || :' in gen_include and
+        'return "$ss_gen_status"' in gen_include,
+        "gen_include must allow grep no-match but propagate real filtering/snapshot failures")
+require('if mv -f "$ss_gen_stage_dir/output" "$FWI"; then' in gen_include and
+        gen_include.index('if extract_rules nat;') < gen_include.index('if extract_rules mangle;') <
+        gen_include.index('if mv -f "$ss_gen_stage_dir/output" "$FWI";'),
+        "gen_include must publish only a complete full/nat/mangle snapshot using same-directory rename")
+require("Shadowsocks generated firewall include atomic publication regression: PASS" in start_status_test and
+        "Shadowsocks generated firewall include failure and empty-table regressions: PASS" in start_status_test and
+        "for failed_save_call in 1 2 3" in start_status_test and
+        "for failed_grep_call in 1 2 3" in start_status_test and
+        "for failed_sed_call in 1 2 3" in start_status_test and
+        "last-good-rename" in start_status_test,
+        "gen_include regression must inject each snapshot/filter/rename failure and preserve the last-good publication")
+
 fw_rules_for_ipset = shell_function(rules_script, "fw_rule")
 require(fw_rules_for_ipset.count('for ip in $LAN_FP_IP; do ipset -! add fplan "$ip" || return $?; done') == 2 and
         "Shadowsocks fplan address insertion status propagation regression: PASS" in start_status_test,

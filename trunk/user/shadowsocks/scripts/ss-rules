@@ -322,23 +322,132 @@ gen_spec_iplist() {
 EOF
 }
 
+ss_gen_include_cleanup() {
+	[ "$#" -eq 1 ] || return 2
+	ss_cleanup_private_stage_dir "$1" all.save selected.save \
+		nat.save nat.matches nat.rules mangle.save mangle.matches \
+		mangle.rules output
+}
+
 gen_include() {
-	#[ -n "$FWI" ] || return 0
-	iptables-save | grep -E "SS_SPEC_|^\*|^COMMIT" | sed -e "s/^-A \(PREROUTING\)/-I \1 1/" > $FWI
+	local ss_gen_target_dir ss_gen_target_name ss_gen_stage_dir
+	local ss_gen_status ss_gen_source ss_gen_matches ss_gen_rules
+
+	[ -n "$FWI" ] || return 2
+	[ ! -L "$FWI" ] && [ ! -d "$FWI" ] || return 1
+	case "$FWI" in
+		*/*)
+			ss_gen_target_dir=${FWI%/*}
+			ss_gen_target_name=${FWI##*/}
+			[ -n "$ss_gen_target_dir" ] || ss_gen_target_dir=/
+			;;
+		*)
+			ss_gen_target_dir=.
+			ss_gen_target_name=$FWI
+			;;
+	esac
+	[ -n "$ss_gen_target_name" ] || return 2
+	ss_create_private_stage_dir "$ss_gen_target_dir" shadowsocks-iptables-save || return $?
+	ss_gen_stage_dir=$SS_PRIVATE_STAGE_DIR
+
+	if iptables-save > "$ss_gen_stage_dir/all.save"; then :; else
+		ss_gen_status=$?
+		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+		return "$ss_gen_status"
+	fi
+	if grep -E "SS_SPEC_|^\*|^COMMIT" "$ss_gen_stage_dir/all.save" > "$ss_gen_stage_dir/selected.save"; then
+		:
+	else
+		ss_gen_status=$?
+		if [ "$ss_gen_status" -ne 1 ]; then
+			ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+			return "$ss_gen_status"
+		fi
+		: > "$ss_gen_stage_dir/selected.save" || {
+			ss_gen_status=$?
+			ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+			return "$ss_gen_status"
+		}
+	fi
+	if sed -e "s/^-A \(PREROUTING\)/-I \1 1/" \
+		"$ss_gen_stage_dir/selected.save" > "$ss_gen_stage_dir/output"; then
+		:
+	else
+		ss_gen_status=$?
+		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+		return "$ss_gen_status"
+	fi
+
 	extract_rules() {
-		echo "*$1"
-		iptables-save -t $1 | grep SS_SPEC_ |\
-			sed -e "s/^-A \(OUTPUT\|PREROUTING\)/-I \1 1/"
-		echo 'COMMIT'
+		local ss_gen_table="$1"
+		local ss_gen_status
+
+		case "$ss_gen_table" in nat|mangle) ;; *) return 2 ;; esac
+		ss_gen_source="$ss_gen_stage_dir/$ss_gen_table.save"
+		ss_gen_matches="$ss_gen_stage_dir/$ss_gen_table.matches"
+		ss_gen_rules="$ss_gen_stage_dir/$ss_gen_table.rules"
+		if iptables-save -t "$ss_gen_table" > "$ss_gen_source"; then :; else
+			return $?
+		fi
+		if grep -F "SS_SPEC_" "$ss_gen_source" > "$ss_gen_matches"; then
+			:
+		else
+			ss_gen_status=$?
+			if [ "$ss_gen_status" -ne 1 ]; then
+				return "$ss_gen_status"
+			fi
+			: > "$ss_gen_matches" || return $?
+		fi
+		printf '*%s\n' "$ss_gen_table" > "$ss_gen_rules" || return $?
+		sed -e "s/^-A \(OUTPUT\|PREROUTING\)/-I \1 1/" \
+			"$ss_gen_matches" >> "$ss_gen_rules" || return $?
+		printf 'COMMIT\n' >> "$ss_gen_rules" || return $?
+		return 0
 	}
-	cat <<-EOF >>$FWI
-	iptables-save -c | grep -v "SS_SPEC" | iptables-restore -c
-	iptables-restore -n <<-EOT
-	$(extract_rules nat)
-	$(extract_rules mangle)
-	EOT
-EOF
-	return 0
+	if extract_rules nat; then :; else
+		ss_gen_status=$?
+		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+		return "$ss_gen_status"
+	fi
+	if extract_rules mangle; then :; else
+		ss_gen_status=$?
+		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+		return "$ss_gen_status"
+	fi
+
+	if printf '%s\n' \
+		'iptables-save -c | grep -v "SS_SPEC" | iptables-restore -c' \
+		'iptables-restore -n <<-EOT' >> "$ss_gen_stage_dir/output"; then
+		:
+	else
+		ss_gen_status=$?
+		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+		return "$ss_gen_status"
+	fi
+	if cat "$ss_gen_stage_dir/nat.rules" >> "$ss_gen_stage_dir/output"; then :; else
+		ss_gen_status=$?
+		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+		return "$ss_gen_status"
+	fi
+	if cat "$ss_gen_stage_dir/mangle.rules" >> "$ss_gen_stage_dir/output"; then :; else
+		ss_gen_status=$?
+		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+		return "$ss_gen_status"
+	fi
+	if printf 'EOT\n' >> "$ss_gen_stage_dir/output"; then :; else
+		ss_gen_status=$?
+		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+		return "$ss_gen_status"
+	fi
+
+	if mv -f "$ss_gen_stage_dir/output" "$FWI"; then
+		ss_gen_include_cleanup "$ss_gen_stage_dir"
+		return $?
+	else
+		ss_gen_status=$?
+		ss_gen_include_cleanup "$ss_gen_stage_dir" || :
+		return "$ss_gen_status"
+	fi
 }
 
 while getopts ":s:l:S:L:i:e:a:b:w:p:G:D:k:oOuUfgrczh" arg; do
