@@ -1,10 +1,19 @@
+## 2026-12-27 — Repair process-lifecycle errno contract and refresh exact-SHA build status
+
+- Exact production SHA `4310a2e4fedeb52cc4dded401c86cd278c70caac` exposed a stale source assertion in `scripts/check_process_lifecycle_integration.py`: it expected literal errno zero for the WL/RT 802.1X start diagnostics even though `services.c` correctly passed the errno saved immediately after each start call. Updated the checker in `72bc5ce2bf4d098cd44ef50eff54a5d345a4b0dc` to expect `rc_service_start_failure_errno(status_var,errno_var)`; no product C source changed in this commit.
+- The failing process-lifecycle run #52119389122 on 4310 was a checker-contract failure. The corrected exact-head process-lifecycle workflow #52119872201 on 72bc passed. The other 72bc exact-head runs also passed: HTTPD #52119872022, Service lifecycle ESRCH #52119872045, and LLTD daemon lifecycle #52119872112.
+- Firmware CI on 4310: XY-C1 #52119389186 completed full Build + TRX verification + artifact upload; artifact #17980109403 (`XY-C1-firmware-4310a2e4fedeb52cc4dded401c86cd278c70caac`, 13,050,123 bytes). JCG-Q10Pro DBDC cross-build/TRX/artifact passed in #52119389142; JCG-836PRO was still building at the last poll.
+- Current main remains `72bc5ce2bf4d098cd44ef50eff54a5d345a4b0dc`; its product firmware inputs are unchanged from 4310 (only the process integration checker and handoff/development log changed after that production SHA). XY-C1 firmware L3 is therefore verified for the current product-source tree; no hardware L4 is claimed.
+
+---
+
 ## 2026-12-27 — Preserve original wireless authenticator errno in boot diagnostics
 
 - In `start_services_once()`, both wireless-band 802.1X startup paths already captured `wl_auth_start_errno` / `rt_auth_start_errno` immediately after their start calls, but passed literal `0` to `rc_service_start_failure_errno()` when formatting the startup-abort diagnostic. A negative operation status with a saved errno such as EACCES was therefore reported as fallback EIO.
 - Both diagnostics now consume the saved operation errno. Added workflow source-order assertions (start call → errno capture → diagnostic) and a C regression assertion that `rc_service_start_failure_errno(-1, EACCES)` preserves EACCES.
 - Commits: `41e522dda49aa6bf724e2871d75c6bfbfab14efb` (source + workflow contract), `4452aacec33985a38b45d5184d50ed05e92a15dd` (negative-status errno unit assertion).
-- Exact SHA `4452aace`: Process inventory `#52119097978`, HTTPD `#52119097995`, MTD `#52119098008`, NVRAM `#52119098025`, WAN route `#52119097998`, AP/router `#52119097986`, and XY-C1 host-only validation `#52119097977` succeeded. USB hotplug `#52119098002` was still running; the dedicated Process fail-closed run `#52119098038` was cancelled after the next push. XY-C1 Build/TRX/artifact steps were skipped.
-- No local native compile or MIPS/TRX build was performed in this environment. Do not infer the new unit assertion passed until an exact-head Actions run actually executes it.
+- Exact SHA `4452aace`: Process inventory `#52119097978`, HTTPD `#52119097995`, MTD `#52119098008`, NVRAM `#52119098025`, WAN route `#52119097998`, AP/router `#52119097986`, and USB hotplug `#52119098002` succeeded. XY-C1 `#52119097977` was host-only (Build/TRX/artifact skipped). The dedicated Process fail-closed run `#52119098038` was cancelled, but its `Compile and run RC boot service status aggregation regression` step (job `161159660488`) had already completed SUCCESS, so the new `(-1,EACCES)` C assertion did execute and pass.
+- No local native compile or MIPS/TRX build was performed in this environment; C regression execution above is from GitHub Actions.
 
 ---
 

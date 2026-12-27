@@ -1,35 +1,38 @@
-# 2026-12-27 最新接力检查点 — PID 1 / DHCPv6 / RC service lifecycle
+# 2026-12-27 最新接力检查点 — DHCPv6 / PID 1 / RC service lifecycle
 
-本节为最新状态，优先于本文后续历史检查点。main 基线：`4310a2e4fedeb52cc4dded401c86cd278c70caac`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`（只读，未修改）。
+本节是最新状态，优先于本文后续历史检查点。当前 `main`：`72bc5ce2bf4d098cd44ef50eff54a5d345a4b0dc`。冻结备份 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`（已核实只读、未修改）。
 
-## 本轮新增原子提交
+`main` 相对固件生产源码基线 `4310a2e4fedeb52cc4dded401c86cd278c70caac` 仅前进 2 个提交；Compare API 显示变更文件为 `SESSION_HANDOFF.md`、`dev_log.md`、`scripts/check_process_lifecycle_integration.py`。因此本检查点后的产品固件源码仍与 4310 完全一致；后续 CI checker 修复没有改变固件输入。
 
-- `3ba4a7c7f0e95cdcbc0dcb56e2ef455dc583206e` — DHCPv6 NoBinding 恢复必须先确保 IA retry watchdog，再进入 `IAS_REQUEST` / queue Request；timer 分配失败时保留 RENEW/REBIND 状态以便 retained Reply 重试。增加策略回归和 source-order checker。
-- `dc28c4252e98ad3f3c39dac0befde59a759e1449` — `SIGCHLD` handler 安装失败时启用 PID 1 周期性 child reaping；polling 只在 handler 已安装且 signal mask 恢复后关闭。增加策略 helper、单元测试和 source contract。
-- `e869dc6b5f9a1256216262a9a8bcc04e3c8c6ca4` — 修正 polling fallback 在无 console、wait mask 构造/恢复失败和 recovery shell 启动失败路径中可能 continue/starve child drain 的问题。
-- `f178d76116f5f7c9fed604b9fda4938fc38b77e0` — 对齐 PID 1 boot/HTTPD/notification workflow 中重复的旧 helper source assertions；修正 RStats notifier 所在源文件定位。
-- `3288becffbe3d95cbccd309766cd3608a92f79da` — RStats time notifier workflow contract 改为验证 `services.c::notify_rstats_time()` 的 checked NVRAM、daemon start、SIGHUP gating 和 lifecycle lock ordering。
-- `c74f0ca3c14176dac80123adc45fa5b2aa06ef7f` — 修正 multiline polling 条件在 boot source checker 中的 whitespace matching。
-- `41e522dda49aa6bf724e2871d75c6bfbfab14efb` — 修复 `start_services_once()` 中 5GHz/2.4GHz 802.1X startup failure diagnostics 传入常量 0，丢弃已捕获的 `wl_auth_start_errno` / `rt_auth_start_errno`；现在用保存的 errno 归一化。
-- `4452aacec33985a38b45d5184d50ed05e92a15dd` — 为 `rc_service_start_failure_errno(-1, EACCES)` 补充 regression，覆盖 negative operation status + saved errno。
-- 其他协作会话已在本轮 main 上提交 `8cda801147d35551663769ff20ea8b84b48c8319`、`961ca68da22fabf4aa1bc7da82d371cef9fb45ae`（mdev workflow contract）及最新 `4310a2e4fedeb52cc4dded401c86cd278c70caac`（detect_internet connect EINTR fresh-socket retry）。不要覆盖这些提交。
+## 本轮原子提交
 
-## 精确 SHA Actions 状态
+- `3ba4a7c7f0e95cdcbc0dcb56e2ef455dc583206e` — DHCPv6 NoBinding 恢复先确保 IA watchdog，再进入 `IAS_REQUEST` / queue Request；timer 分配失败时保留 RENEW/REBIND 状态，让 retained Reply 可重试。增加策略回归和 source-order checker。
+- `dc28c4252e98ad3f3c39dac0befde59a759e1449` — SIGCHLD handler 安装失败时启用 PID 1 周期性 child reaping；只有 handler 已安装且 signal mask 恢复后才能关闭 polling。增加策略 helper、单测和源码契约。
+- `e869dc6b5f9a1256216262a9a8bcc04e3c8c6ca4` — 修正 polling fallback 在无 console、wait mask 构造/恢复失败及 recovery shell 启动失败路径中可能 continue/starve child drain 的问题。
+- `f178d76116f5f7c9fed604b9fda4938fc38b77e0`、`3288becffbe3d95cbccd309766cd3608a92f79da`、`c74f0ca3c14176dac80123adc45fa5b2aa06ef7f` — 修正 PID 1 boot/HTTPD/notification/RStats source-contract 的旧函数签名、源文件位置和多行空白匹配。
+- `41e522dda49aa6bf724e2871d75c6bfbfab14efb` — 修复 `start_services_once()` 两个 802.1X startup failure diagnostic 传入常量 0、丢弃已捕获 errno 的问题；WL/RT 现在分别传入保存的 `wl_auth_start_errno` / `rt_auth_start_errno`。
+- `4452aacec33985a38b45d5184d50ed05e92a15dd` — 为 `rc_service_start_failure_errno(-1, EACCES)` 增加负状态码 + 保存 errno 回归断言。
+- `72bc5ce2bf4d098cd44ef50eff54a5d345a4b0dc` — 修复 `scripts/check_process_lifecycle_integration.py` 的过期断言：它仍期待 `rc_service_start_failure_errno(status_var,0)`，而生产代码已正确使用 `errno_var`。这是 CI contract 修复，不改产品 C 源码。
+- 协作会话还提交了 `8cda801147d35551663769ff20ea8b84b48c8319`、`961ca68da22fabf4aa1bc7da82d371cef9fb45ae`（mdev workflow contract），以及 `4310a2e4fedeb52cc4dded401c86cd278c70caac`（detect_internet connect EINTR 时使用有界 fresh-socket retry）。这些都已包含在当前 main，不要覆盖。
 
-- `3288bec`：RStats notifier/HTTPD/Workflow Size Guard/AI handoff 4 项均 PASS。
-- `961ca68`：PID 1 mdev security run `#52118475644` PASS；XY-C1 run `#52118475745` 实际仅 host-only validation，步骤中 Build XY-C1、TRX output verification、artifact upload 均 SKIPPED，不能据此登记 firmware L3。
-- `41e522d`：802.1X boot rollback `#52118859718`、Process inventory `#52118860027`、HTTPD `#52118860095` 及多项 daemon lifecycle Actions PASS；Wireless DBDC cross-build `#52118859964` 和 XY-C1 `#52118859741` 当时仍 in progress，稍后部分 run 被新 push supersede/cancel。
-- `4452aace`：Process lifecycle inventory `#52119097978`、AP/router checked-consumer `#52119097986`、WAN route `#52119097998`、HTTPD `#52119097995`、MTD integrity `#52119098008`、NVRAM audit `#52119098025` 均 PASS；XY-C1 `#52119097977` workflow SUCCESS，但其 Build XY-C1、TRX verify、artifact upload 明确 SKIPPED（host-only）；USB hotplug `#52119098002` 尚 in progress；Process fail-closed workflow `#52119098038` 被后续 push 取消，不能算 PASS 或 FAIL。
-- 当前 main `4310a2e` 的 WAN IPv4 `#52119389162`、AI handoff `#52119389128`、detect_internet singleton `#52119389086`、detect_internet signal lifecycle `#52119389119`、Workflow File Size Guard `#52119389133`、AP/router `#52119389067` 已 PASS；XY-C1 `#52119389186`、HTTPD `#52119389140`、NVRAM `#52119389188`、Process fail-closed `#52119389122`、Wireless DBDC `#52119389142`、Process inventory `#52119389120` 当时仍在运行。
-- 无本轮实机 L4 结果。当前无任何可据此确认的 firmware L3：最新 XY-C1 workflow 尚未完整显示 Build/TRX/artifact 的成功闭环；host-only run 不等于固件产物验证。
+## 精确 SHA Actions 结果
 
-## 验证边界与待办
+- `3ba4a7c`：WAN DHCP callback #52115828819、Process inventory #52115828756、DHCPv6 IA publication #52115828766、HTTPD #52115828765、NVRAM audit #52115828784、USB hotplug #52115828775、XY-C1 #52115828840 均 PASS。
+- `3288bec`：RStats notifier、HTTPD、Workflow Size Guard、AI handoff 共 4 项全部 PASS。
+- `41e522d`：802.1X boot rollback #52118859718、Process inventory #52118860027、HTTPD #52118860095、多项 daemon lifecycle/DNS/WireGuard/LLTD/FRP/ZeroTier 等均 PASS；XY-C1 #52118859741 和 DBDC #52118859964 也最终完整成功。
+- `4452aace`：Process inventory #52119097978、AP/router #52119097986、WAN route #52119097998、HTTPD #52119097995、MTD #52119098008、NVRAM #52119098025、USB hotplug #52119098002 均 PASS。XY-C1 #52119097977 的 workflow 成功但只做 host-only，Build/TRX/artifact 步骤 SKIPPED。Process fail-closed #52119098038 总体 CANCELLED；但 job #161159660488 的 `Compile and run RC boot service status aggregation regression` 步骤在取消前已明确 SUCCESS，故 `service_start_status.c` 的 `(-1,EACCES)` 断言确实执行并通过。不要把 job 总体 CANCELLED 误记成该 C 测试未执行。
+- `4310a2e`：WAN IPv4 #52119389162、AI handoff #52119389128、detect_internet singleton #52119389086、detect_internet signal #52119389119、NVRAM audit #52119389188、Workflow Size Guard #52119389133、AP/router #52119389067、Process inventory #52119389120、HTTPD #52119389140 均 PASS。Process fail-closed #52119389122 曾因旧的 errno source assertion 失败；该 checker 已在 72bc 修复，且 72bc exact-head 对应 workflow 已 PASS。
+- 固件闭环：XY-C1 run #52119389186 在生产源码 SHA `4310a2e` 上完整 SUCCESS；Build XY-C1、TRX output verification、artifact upload 三步均 SUCCESS。产物 #17980109403，名称 `XY-C1-firmware-4310a2e4fedeb52cc4dded401c86cd278c70caac`，大小 13,050,123 bytes，尚未过期。这满足该板型本轮 firmware L3（源码构建 + TRX 校验 + artifact 归档）；未做实机 L4。
+- Wireless DBDC run #52119389142：JCG-Q10Pro / `BOARD_MT7915_DBDC` build、TRX verify、artifact upload 全部 SUCCESS；JCG-836PRO / `BOARD_MT7615_DBDC` 截至本次检查仍在 Cross-build firmware，TRX/artifact 尚 pending。不要把整个 DBDC run 登记为完成。
+- 当前 main exact SHA `72bc5ce`：Process inventory/lifecycle #52119872201、HTTPD #52119872022、Service lifecycle ESRCH #52119872045、LLTD daemon lifecycle #52119872112 全部 PASS。
 
-- 本环境没有完整本地 checkout；本轮使用 GitHub API 完成源码审查、完整 tree/commit/CAS ref 写入和 source-level sanity checks。不能声称在本机完成了新的 GNU89/ASan/UBSan、MIPS build 或硬件验证。
-- 802.1X errno regression test 已写入，但对应的 Process fail-closed workflow `#52119098038` 因新 commit push 被取消；`4452` 的 Process inventory 独立工作流 PASS 不等于覆盖该 C unit test。需在后续相关 workflow/production build 中确认实际测试执行。
-- 下一位 GPT 第一动作：读取 live main 和精确 SHA Actions，优先检查 `4310a2e` 的 pending Process/HTTPD/NVRAM/XY-C1/Wireless DBDC jobs 与 `4452aace` USB hotplug；任何 FAIL 先读首个 failing step log。
-- 随后确认 `service_start_status.c` regression 在有效 exact-head workflow 中被真正编译执行；若 CI 无覆盖，补充可重复的 GNU89 host test step，再单独原子提交。
-- 继续 P1 RC/service lifecycle caller-backed 审查；不重复已关闭的 DHCPv6 NoBinding watchdog、PID 1 SIGCHLD polling、RStats notifier、802.1X boot errno diagnostics。保持备份分支只读；每个逻辑任务一个完整 tree/commit，使用 expected SHA + force=false。
+## 验证边界与下一项
+
+- 本环境没有完整本地 checkout；源码改动通过 GitHub Git Data API 以完整 tree/commit + expected SHA、force=false 更新 main。没有声称在本机完成 GNU89/ASan/UBSan、MIPS 构建或设备验证。上面提到的 C regression 执行来自所列 GitHub Actions 步骤。
+- 下一位 GPT 第一动作：读取 live main 和备份 ref；检查 DBDC #52119389142 的 JCG-836PRO 是否结束，成功时确认 TRX verification 与 artifact upload 均 PASS，失败时先读该 job 首个失败日志。
+- 随后继续 P1 RC/service lifecycle caller-backed 源码审查。已关闭的 DHCPv6 NoBinding watchdog、PID 1 SIGCHLD polling、RStats notifier、802.1X saved-errno 和其 source checker 不要重复审计。每个新缺陷按修改源码→测试→原子提交→exact-SHA Actions 推进。
+- 无已确认的实机 L4 结果。保持冻结备份只读。
+
 
 ---
 
