@@ -103,6 +103,24 @@ detect_internet_select_should_retry(int select_status, int select_error,
 	return select_status < 0 && select_error == EINTR && !pause_received;
 }
 
+#define DETECT_INTERNET_CONNECT_MAX_EINTR_RETRIES 8U
+
+/*
+ * A handled signal can interrupt nonblocking connect() before select(). The
+ * failed socket state is unspecified, so retry only with a fresh descriptor.
+ * Pause/termination controls unwind instead of starting another connection.
+ */
+static inline int
+detect_internet_connect_retry_fresh_socket(int connect_status,
+					   int connect_errno,
+					   int pause_received,
+					   unsigned int interruptions)
+{
+	return connect_status < 0 && connect_errno == EINTR &&
+	       !pause_received &&
+	       interruptions < DETECT_INTERNET_CONNECT_MAX_EINTR_RETRIES;
+}
+
 /*
  * Socket cleanup must not replace the error from connect/select/getsockopt.
  * A missing operation errno is reported as EIO rather than leaking close().

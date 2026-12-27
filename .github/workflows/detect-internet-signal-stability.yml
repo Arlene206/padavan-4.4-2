@@ -12,6 +12,7 @@ on:
       - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
       - "trunk/user/rc/src/detect_internet_host_policy.h"
       - "trunk/user/rc/src/tests/detect_internet_host_policy.c"
+      - "scripts/check_detect_internet_connect_eintr.py"
       - "trunk/user/rc/src/detect_internet_signal_policy.h"
       - "trunk/user/rc/src/detect_internet_nvram_policy.h"
       - "trunk/user/rc/src/tests/detect_internet_nvram_policy.c"
@@ -33,6 +34,7 @@ on:
       - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
       - "trunk/user/rc/src/detect_internet_host_policy.h"
       - "trunk/user/rc/src/tests/detect_internet_host_policy.c"
+      - "scripts/check_detect_internet_connect_eintr.py"
       - "trunk/user/rc/src/detect_internet_signal_policy.h"
       - "trunk/user/rc/src/detect_internet_nvram_policy.h"
       - "trunk/user/rc/src/tests/detect_internet_nvram_policy.c"
@@ -69,6 +71,8 @@ jobs:
             trunk/user/rc/src/tests/detect_internet_host_policy.c \
             -o /tmp/detect-internet-host-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/detect-internet-host-policy
+      - name: Check interrupted nonblocking connect retries use fresh sockets
+        run: python3 scripts/check_detect_internet_connect_eintr.py
       - name: Compile and run bounded detached-daemon readiness regression
         run: |
           set -eu

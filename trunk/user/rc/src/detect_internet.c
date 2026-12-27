@@ -108,12 +108,15 @@ static int
 di_connect_to_host(const struct sockaddr_in *p_sa_dst, int timeout)
 {
 	int fd, flags, ret, fd_status, saved_errno;
+	unsigned int connect_interruptions = 0U;
 	struct linger lgr;
 	struct timeval to;
 	fd_set rset;
 
 	ret = -1;
 
+
+retry_connect:
 	fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
 	if (fd < 0)
 		return ret;
@@ -148,6 +151,14 @@ di_connect_to_host(const struct sockaddr_in *p_sa_dst, int timeout)
 
 	/* try connect to host */
 	ret = connect(fd, (struct sockaddr *)p_sa_dst, sizeof(struct sockaddr_in));
+	if (detect_internet_connect_retry_fresh_socket(
+		    ret, errno, di_pause_received, connect_interruptions)) {
+		saved_errno = errno;
+		(void)close(fd);
+		++connect_interruptions;
+		errno = saved_errno;
+		goto retry_connect;
+	}
 	if (ret < 0 && errno != EINPROGRESS)
 		goto done_exit;
 

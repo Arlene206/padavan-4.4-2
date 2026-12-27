@@ -228,6 +228,19 @@ test_select_retries_only_non_pause_interruptions(void)
 }
 
 static void
+test_connect_eintr_restarts_on_fresh_socket_with_budget(void)
+{
+	assert(detect_internet_connect_retry_fresh_socket(-1, EINTR, 0, 0U));
+	assert(detect_internet_connect_retry_fresh_socket(
+		-1, EINTR, 0, DETECT_INTERNET_CONNECT_MAX_EINTR_RETRIES - 1U));
+	assert(!detect_internet_connect_retry_fresh_socket(
+		-1, EINTR, 0, DETECT_INTERNET_CONNECT_MAX_EINTR_RETRIES));
+	assert(!detect_internet_connect_retry_fresh_socket(-1, EINTR, 1, 0U));
+	assert(!detect_internet_connect_retry_fresh_socket(-1, EINPROGRESS, 0, 0U));
+	assert(!detect_internet_connect_retry_fresh_socket(0, EINTR, 0, 0U));
+}
+
+static void
 test_connect_failure_errno_survives_socket_close(void)
 {
 	/* Simulate close() overwriting errno after the primary operation failed. */
@@ -300,6 +313,7 @@ main(void)
 	test_poll_mode_uses_legacy_range_fallback();
 	test_select_fdset_bounds_before_fd_set();
 	test_select_retries_only_non_pause_interruptions();
+	test_connect_eintr_restarts_on_fresh_socket_with_budget();
 	test_connect_failure_errno_survives_socket_close();
 	test_ap_mode_backend_failure_defers_snapshot_commit();
 	test_invalid_policy_arguments_fail_closed();
