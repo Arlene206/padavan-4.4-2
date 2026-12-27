@@ -2711,9 +2711,22 @@ require("BZIP2_MODE=fail" in mtd_storage_backup_test and
         "MTD backup fixture must cover compression, size, stream, tar and successful archive")
 
 writer = body(rc, "write_storage_to_mtd(void)")
-require('return doSystem("/sbin/mtd_storage.sh %s", "save");' in writer and
-        "int write_storage_to_mtd(void);" in rc_header,
-        "RC MTD writer must propagate the storage script status")
+writer_compact = "".join(writer.split())
+writer_contract = (
+    "errno=0;",
+    'wait_status=doSystem("/sbin/mtd_storage.sh%s","save");',
+    "command_errno=errno;",
+    "status=rc_service_system_command_status(wait_status,command_errno);",
+    "if(status!=0)errno=status;",
+    "returnstatus;",
+)
+writer_positions = [writer_compact.find(token) for token in writer_contract]
+require(all(position >= 0 for position in writer_positions) and
+        writer_positions == sorted(writer_positions) and
+        "int write_storage_to_mtd(void);" in rc_header and
+        '#include "service_start_status.h"' in rc and
+        "static inline int\nrc_service_system_command_status(" in normalizer,
+        "RC MTD writer must capture, normalize and propagate the storage command wait status")
 time_save = body(rc, "storage_save_time(time_t delta)")
 for operation in ("mkstemp(temp_path)", 'fdopen(fd, "w")',
                   "fchmod(fd, 0644)", "fflush(fp)",
