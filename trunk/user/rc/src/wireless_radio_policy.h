@@ -409,6 +409,20 @@ wireless_radio_status_success(int operation_status)
 }
 
 /*
+ * doSystem() returns system(3)'s wait status, not an errno. Normalize command
+ * failures to EIO, except for a failed system() call whose errno is available.
+ */
+static inline int
+wireless_radio_command_error_status(int operation_status, int operation_errno)
+{
+	if (operation_status == 0)
+		return 0;
+	if (operation_status == -1 && operation_errno > 0)
+		return -operation_errno;
+	return -EIO;
+}
+
+/*
  * A missing optional WLAN VIF cannot remain a bridge member. Treat its
  * detach as already complete, but never hide ENODEV on an attach request or
  * any other bridge error.

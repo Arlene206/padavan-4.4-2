@@ -777,9 +777,14 @@ wireless_inic_radio_set_power(void *opaque, int is_on)
 	wireless_inic_radio_context_t *context = (wireless_inic_radio_context_t *)opaque;
 	int status = doSystem("iwpriv %s set %s=%d", context->ifname, "RadioOn", !!is_on);
 
-	if (!wireless_radio_status_success(status))
+	if (!wireless_radio_status_success(status)) {
+		int error_status = wireless_radio_command_error_status(status, errno);
+
+		errno = -error_status;
 		logmessage(LOGNAME, "2.4GHz iNIC RadioOn=%d failed (status=%d)", !!is_on, status);
-	return status;
+		return error_status;
+	}
+	return 0;
 }
 
 static int
@@ -820,8 +825,11 @@ wireless_inic_radio_prepare_on(void *opaque)
 	i_val = configured_txpower;
 	status = doSystem("iwpriv %s set %s=%d", context->ifname, "TxPower", i_val);
 	if (!wireless_radio_status_success(status)) {
+		int error_status = wireless_radio_command_error_status(status, errno);
+
+		errno = -error_status;
 		logmessage(LOGNAME, "2.4GHz iNIC TxPower=%d update failed (status=%d)", i_val, status);
-		return status;
+		return error_status;
 	}
 	return 0;
 }

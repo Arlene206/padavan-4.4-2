@@ -1561,10 +1561,16 @@ jobs:
           assert "wireless_bridge_membership_record(" in inic
           assert "if (!all_started)" in inic
           failure_path = inic[inic.index("fail_start:"):]
-          assert "failure_status = wireless_inic_start_failure_result(operation_status, errno);" in " ".join(failure_path.split())
+          assert "failure_status = wireless_inic_start_failure_result( operation_status, errno);" in " ".join(failure_path.split())
           assert "errno = -failure_status;" in failure_path
           assert "return failure_status;" in failure_path
           assert "test_inic_start_failure_preserves_primary_errno" in tests
+          set_power = function_body(source, "wireless_inic_radio_set_power(void *opaque, int is_on)")
+          prepare_on = function_body(source, "wireless_inic_radio_prepare_on(void *opaque)")
+          for command_body in (set_power, prepare_on):
+              assert "wireless_radio_command_error_status(status, errno)" in " ".join(command_body.split())
+              assert "errno = -error_status;" in command_body
+          assert "test_inic_command_wait_status_is_not_misreported_as_errno" in tests
           enabled_start = inic.index("operation_status = phy_disable_inic(0);")
           fail_start = inic.index("fail_start:")
           assert enabled_start < fail_start

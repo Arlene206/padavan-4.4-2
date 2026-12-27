@@ -1509,6 +1509,16 @@ test_inic_start_failure_preserves_primary_errno(void)
 	       wireless_inic_start_failure_result(-1, 0) != -EIO ||
 	       wireless_inic_start_failure_result(0, EIO) != -EIO;
 }
+
+static int
+test_inic_command_wait_status_is_not_misreported_as_errno(void)
+{
+	return wireless_radio_command_error_status(0, EACCES) != 0 ||
+	       wireless_radio_command_error_status(-1, ENOENT) != -ENOENT ||
+	       wireless_radio_command_error_status(-1, 0) != -EIO ||
+	       wireless_radio_command_error_status(256, 0) != -EIO ||
+	       wireless_radio_command_error_status(1, ENOSPC) != -EIO;
+}
 static int test_inic_radio_initial_isolation_failure_prevents_power_on(void)
 {
 	inic_radio_test_context_t c = { 0 };
@@ -2429,6 +2439,7 @@ main(void)
 	    test_inic_radio_start_disable_attempts_power_off_after_isolation_failure() ||
 	    test_inic_radio_power_off_failure_does_not_publish() ||
 	    test_inic_start_failure_preserves_primary_errno() ||
+	    test_inic_command_wait_status_is_not_misreported_as_errno() ||
 	    test_inic_radio_initial_isolation_failure_prevents_power_on() ||
 	    test_inic_radio_txpower_failure_rolls_back_without_unisolation() ||
 	    test_inic_radio_enable_publication_failure_rolls_back() ||
