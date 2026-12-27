@@ -5,6 +5,8 @@ on:
     branches:
       - main
     paths:
+      - "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_name_policy.h"
       - ".github/workflows/wireless-dbdc-build.yml"
       - "Makefile"
       - "trunk/Makefile"
@@ -46,6 +48,8 @@ on:
       - "trunk/configs/templates/JCG-Q10Pro.config"
   pull_request:
     paths:
+      - "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_name_policy.h"
       - ".github/workflows/wireless-dbdc-build.yml"
       - "Makefile"
       - "trunk/Makefile"
