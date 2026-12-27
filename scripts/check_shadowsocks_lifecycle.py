@@ -188,6 +188,17 @@ require(all(command in firewall_rules for command in (
     'return "$status"'
 )) and "Shadowsocks firewall bypass and redirect rule status propagation regression: PASS" in start_status_test,
         "every bypass/redirect iptables operation must fail closed and preserve its exit status")
+flush_rules = shell_function(rules_script, "flush_r")
+flush_iptables = flush_rules[flush_rules.index("flush_iptables() {"):flush_rules.index("\n\t}\n") + 3]
+require('DAT=$(iptables-save -t "$1") || return $?' in flush_iptables and
+        'eval "$(printf ' in flush_iptables and '|| return $?;' in flush_iptables and
+        '$ipt -F "${chain:1}" 2>/dev/null || return $?' in flush_iptables and
+        '$ipt -X "${chain:1}" || return $?' in flush_iptables and
+        'flush_iptables nat || return $?' in flush_rules and
+        'flush_iptables mangle || return $?' in flush_rules and
+        'echo \'#!/bin/sh\' > "$FWI" || return $?' in flush_rules and
+        "Shadowsocks firewall cleanup backend error propagation regression: PASS" in start_status_test,
+        "firewall cleanup must preserve save, rule-delete, chain-flush/delete and include-write errors")
 ipset_rules = shell_function(rules_script, "ipset_r")
 ipset_rule_commands = [
     line.strip() for line in ipset_rules.splitlines()

@@ -1413,3 +1413,130 @@ for lancon in all bip; do
 	done
 done
 echo "Shadowsocks fplan address insertion status propagation regression: PASS"
+
+
+# Cleanup must preserve the first backend failure from iptables-save, rule
+# deletion, chain flush/delete and the firewall include write.
+cat > "$MOCK_BIN/iptables-save" <<'EOF_FLUSH_IPTABLES_SAVE'
+#!/bin/sh
+if [ "$1" = "-t" ]; then table=$2; else table=all; fi
+printf '%s\n' "$table" >> "$SAVE_LOG"
+if [ "$MOCK_SAVE_FAIL_TABLE" = "$table" ]; then
+	exit "$MOCK_SAVE_FAIL_STATUS"
+fi
+printf '*%s\n' "$table"
+printf ':SS_SPEC_TEST - [0:0]\n'
+printf '%s\n' '-A PREROUTING -m comment --comment "SS_SPEC_TEST" -j SS_SPEC_TEST'
+printf 'COMMIT\n'
+EOF_FLUSH_IPTABLES_SAVE
+chmod 755 "$MOCK_BIN/iptables-save" || fail "could not create iptables-save mock"
+
+cat > "$MOCK_BIN/iptables" <<'EOF_FLUSH_IPTABLES'
+#!/bin/sh
+printf '%s\n' "$*" >> "$IPTABLES_LOG"
+case " $* " in
+	*" -D "*) operation=delete ;;
+	*" -F "*) operation=flush ;;
+	*" -X "*) operation=delete-chain ;;
+	*) operation=other ;;
+esac
+if [ "$MOCK_IPTABLES_FAIL_OP" = "$operation" ]; then
+	exit "$MOCK_IPTABLES_FAIL_STATUS"
+fi
+exit 0
+EOF_FLUSH_IPTABLES
+chmod 755 "$MOCK_BIN/iptables" || fail "could not create iptables mock"
+
+FLUSH_STATUS_FIXTURE="$TMP_DIR/ss-rules-flush-status.sh"
+{
+	cat <<'EOF_FLUSH_STATUS_HEADER'
+#!/bin/bash
+TAG=SS_SPEC_
+FWI="$MOCK_FWI"
+ss_dnsmasq_remove_exact_directive() { return 0; }
+ip() { return 0; }
+ipset() { return 0; }
+EOF_FLUSH_STATUS_HEADER
+	sed -n '/^flush_r() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	cat <<'EOF_FLUSH_STATUS_FOOTER'
+if flush_r; then actual=0; else actual=$?; fi
+printf '%s\n' "$actual"
+EOF_FLUSH_STATUS_FOOTER
+} > "$FLUSH_STATUS_FIXTURE"
+
+for save_case in 'nat:61:0' 'mangle:62:3'; do
+	save_table=${save_case%%:*}
+	save_rest=${save_case#*:}
+	save_status=${save_rest%%:*}
+	expected_calls=${save_rest#*:}
+	: > "$SAVE_LOG"
+	: > "$IPTABLES_LOG"
+	FLUSH_SENTINEL="$TMP_DIR/flush-save-failure"
+	printf 'keep-last-good\n' > "$FLUSH_SENTINEL"
+	if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+		MOCK_SAVE_FAIL_TABLE="$save_table" MOCK_SAVE_FAIL_STATUS="$save_status" \
+		MOCK_IPTABLES_FAIL_OP=none MOCK_IPTABLES_FAIL_STATUS=63 MOCK_FWI="$FLUSH_SENTINEL" \
+		bash "$FLUSH_STATUS_FIXTURE"); then
+		:
+	else
+		fail "flush_r fixture failed during iptables-save $save_table error case"
+	fi
+	[ "$flush_status" -eq "$save_status" ] ||
+		fail "flush_r masked iptables-save $save_table failure (got $flush_status)"
+	[ "$(tail -n 1 "$SAVE_LOG")" = "$save_table" ] ||
+		fail "flush_r continued beyond failed iptables-save $save_table"
+	[ "$(wc -l < "$IPTABLES_LOG" | tr -d ' ')" -eq "$expected_calls" ] ||
+		fail "flush_r issued iptables commands after failed iptables-save $save_table"
+	[ "$(cat "$FLUSH_SENTINEL")" = 'keep-last-good' ] ||
+		fail "flush_r replaced firewall state after iptables-save $save_table failed"
+done
+
+for operation_case in 'delete:63:1' 'flush:64:2' 'delete-chain:65:3'; do
+	operation=${operation_case%%:*}
+	operation_rest=${operation_case#*:}
+	operation_status=${operation_rest%%:*}
+	expected_calls=${operation_rest#*:}
+	: > "$SAVE_LOG"
+	: > "$IPTABLES_LOG"
+	if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+		MOCK_SAVE_FAIL_TABLE=none MOCK_SAVE_FAIL_STATUS=62 \
+		MOCK_IPTABLES_FAIL_OP="$operation" MOCK_IPTABLES_FAIL_STATUS="$operation_status" \
+		MOCK_FWI="$TMP_DIR/flush-$operation-failure" bash "$FLUSH_STATUS_FIXTURE"); then
+		:
+	else
+		fail "flush_r fixture failed during iptables $operation error case"
+	fi
+	[ "$flush_status" -eq "$operation_status" ] ||
+		fail "flush_r masked iptables $operation failure (got $flush_status)"
+	[ "$(wc -l < "$IPTABLES_LOG" | tr -d ' ')" -eq "$expected_calls" ] ||
+		fail "flush_r continued after iptables $operation failed"
+done
+
+: > "$SAVE_LOG"
+: > "$IPTABLES_LOG"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+	MOCK_SAVE_FAIL_TABLE=none MOCK_SAVE_FAIL_STATUS=62 \
+	MOCK_IPTABLES_FAIL_OP=none MOCK_IPTABLES_FAIL_STATUS=63 MOCK_FWI="$TMP_DIR" \
+	bash "$FLUSH_STATUS_FIXTURE"); then
+	:
+else
+	fail "flush_r fixture failed during firewall include write error case"
+fi
+[ "$flush_status" -ne 0 ] || fail "flush_r ignored an unwritable firewall include destination"
+
+: > "$SAVE_LOG"
+: > "$IPTABLES_LOG"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+	MOCK_SAVE_FAIL_TABLE=none MOCK_SAVE_FAIL_STATUS=62 \
+	MOCK_IPTABLES_FAIL_OP=none MOCK_IPTABLES_FAIL_STATUS=63 MOCK_FWI="$TMP_DIR/flush-success" \
+	bash "$FLUSH_STATUS_FIXTURE"); then
+	:
+else
+	fail "flush_r fixture failed during successful cleanup case"
+fi
+[ "$flush_status" -eq 0 ] || fail "flush_r rejected healthy iptables cleanup"
+[ "$(wc -l < "$IPTABLES_LOG" | tr -d ' ')" -eq 6 ] ||
+	fail "flush_r did not remove both nat and mangle rules/chains"
+[ "$(head -n 1 "$TMP_DIR/flush-success")" = '#!/bin/sh' ] ||
+	fail "flush_r did not recreate the firewall include after successful cleanup"
+echo "Shadowsocks firewall cleanup backend error propagation regression: PASS"

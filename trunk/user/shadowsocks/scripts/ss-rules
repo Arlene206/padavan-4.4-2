@@ -60,15 +60,16 @@ loger() {
 flush_r() {
 	flush_iptables() {
 		ipt="iptables -t $1"
-		DAT=$(iptables-save -t $1)
-		eval $(echo "$DAT" | grep "$TAG" | sed -e 's/^-A/$ipt -D/' -e 's/$/;/')
+		DAT=$(iptables-save -t "$1") || return $?
+		eval "$(printf '%s\\n' "$DAT" | grep "$TAG" | sed -e "s/^-A/$ipt -D/" -e 's/$/ || return $?;/')" || return $?;
 		for chain in $(echo "$DAT" | awk '/^:SS_SPEC/{print $1}'); do
-			$ipt -F ${chain:1} 2>/dev/null && $ipt -X ${chain:1}
+			$ipt -F "${chain:1}" 2>/dev/null || return $?
+			$ipt -X "${chain:1}" || return $?
 		done
 	}
 	ss_dnsmasq_remove_exact_directive /etc/storage/dnsmasq/dnsmasq.conf 'conf-dir=/tmp/dnsmasq.dom/' || return $?
-	flush_iptables nat
-	flush_iptables mangle
+	flush_iptables nat || return $?
+	flush_iptables mangle || return $?
 	ip rule del fwmark 0x01/0x01 table 100 2>/dev/null
 	ip route del local 0.0.0.0/0 dev lo table 100 2>/dev/null
 	ipset -X ss_spec_lan_ac 2>/dev/null
@@ -81,7 +82,9 @@ flush_r() {
 	ipset -X oversea 2>/dev/null
 	ipset -X blacklist 2>/dev/null
 	ipset -X whitelist 2>/dev/null
-	[ -n "$FWI" ] && echo '#!/bin/sh' >$FWI
+	if [ -n "$FWI" ]; then
+		echo '#!/bin/sh' > "$FWI" || return $?
+	fi
 	return 0
 }
 
