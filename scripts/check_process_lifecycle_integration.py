@@ -1285,7 +1285,11 @@ missing_identity_recheck = c_function_body(
 missing_identity_recheck_compact = "".join(missing_identity_recheck.split())
 assert "process_pidfile_read(path,&current_pid,&current_start_time)" in missing_identity_recheck_compact
 assert "process_pidfile_missing_snapshot_result(snapshot->state,snapshot->error,read_result,read_error)" in missing_identity_recheck_compact
-assert "process_pidfile_confirm_missing_identity_absent(path,&recheck_snapshot)" in pidfile_source
+pidfile_read_identity_body = c_function_body(
+    pidfile_source, "process_pidfile_read_identity("
+)
+pidfile_read_identity_compact = "".join(pidfile_read_identity_body.split())
+assert "process_pidfile_confirm_missing_identity_absent(path,&recheck_snapshot)" in pidfile_read_identity_compact
 assert "test_process_pidfile_batch_missing_authority_uses_shared_recheck" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "assert(fake.inventory_scans == 3)" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert pidfile_identity_helper_compact.count(
