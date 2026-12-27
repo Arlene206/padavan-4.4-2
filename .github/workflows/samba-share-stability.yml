@@ -786,7 +786,7 @@ jobs:
           public_samba_stop = function_body(stor, "int\nstop_samba(int force_stop)")
           assert public_samba_stop.index("stop_samba_locked(force_stop)") < public_samba_stop.index("file_unlock(storage_lock);")
           assert public_samba_stop.index("file_unlock(storage_lock);") < public_samba_stop.index("rc_service_lifecycle_restore_errno(status_errno);")
-                    stop_samba = function_body(stor, "stop_samba_locked(int force_stop)")
+          stop_samba = function_body(stor, "stop_samba_locked(int force_stop)")
           stop_samba_compact = "".join(stop_samba.split())
           assert 'samba_read_boolean_status("wins_enable",0,&wins_enabled)' in stop_samba_compact
           assert stop_samba_compact.index('samba_read_boolean_status("wins_enable",0,&wins_enabled)') < stop_samba_compact.index("stop_status=kill_services(svcs,5,1)")

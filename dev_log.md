@@ -1,3 +1,12 @@
+## 2026-12-27 — Repair storage/Samba CI source-contracts after errno fix
+
+- Exact SHA `20f9c54a8edb4361e5c08791929fdd21f51293ab` results: vsftpd config PASS, storage-enable PASS, shared POSIX lock PASS; Storage daemon stop errno #52128170877 failed only at stale `errno=stop_errno;` matcher, and Samba config #52128170638 failed before assertions due an extra indentation level in the newly inserted embedded Python checker.
+- Updated `scripts/check_storage_service_stop_errno.py` to assert the new intended contract: retain normalized errno in a local, log with that value, then restore via `rc_service_lifecycle_restore_errno()` before return for FTP and Samba.
+- Corrected the Samba embedded Python indentation. These are checker-only fixes; the production errno-preservation changes are unchanged. Both exact-SHA workflows must be rerun and pass before closing the storage slice.
+- WAN PPP errno fix `78a452ba82bf87f55b0183630e6821494d1636db`: WAN interface teardown #52128480723 PASS; other unrelated exact-SHA runs remain queued/in progress and should be checked independently.
+
+---
+
 ## 2026-12-27 — Preserve primary errno on aborted WAN PPP teardown
 
 - Caller-chain review found `stop_wan_ppp_locked()` resumed the Internet detector after any failure, then returned `wan_teardown_abort_status()` without restoring the error from the failing teardown step. Several failure branches logged before returning, and detector resume could overwrite the original `kill_services()` / VPN / callback-fencing / NVRAM errno. The outer VPN lifecycle wrapper faithfully preserved the now-clobbered value.
