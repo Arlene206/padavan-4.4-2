@@ -1,3 +1,48 @@
+# 2026-12-27 最新接力检查点 — Main / 固件验证 / 下一步
+
+本节是当前接力基线，优先于本文后续旧检查点。live `main`：`6d3bcc4ce6e9925b260bdb497f8eb72311aa7108`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`（只读，未修改）。
+
+## 源码基线与最近变更
+
+当前 main 与生产固件源码基线 `4310a2e4fedeb52cc4dded401c86cd278c70caac` 的比较：5 commits ahead / 0 behind；比较结果包含产品源码文件；不得直接沿用 4310 的固件 L3 结论作为当前产品树的验证。
+变更文件：
+- `SESSION_HANDOFF.md` (modified, +38/-0)
+- `dev_log.md` (modified, +19/-0)
+- `scripts/check_process_lifecycle_integration.py` (modified, +1/-1)
+- `trunk/user/wireguard/tests/wireguard_lifecycle.sh` (modified, +47/-0)
+- `trunk/user/wireguard/wireguard.sh` (modified, +37/-1)
+
+已完成的产品修复仍在历史中：DHCPv6 NoBinding watchdog-before-REQUEST；PID 1 SIGCHLD polling fallback；802.1X WL/RT startup errno preservation；detect_internet EINTR fresh-socket retry。除非新证据表明回归，不要重复修改已关闭项。
+
+## Firmware L3 产物证据（生产源码 SHA 4310a2e）
+
+- XY-C1 run #52119389186：build、TRX output verification、artifact upload 均 SUCCESS；artifact #17980109403，`XY-C1-firmware-4310a2e4fedeb52cc4dded401c86cd278c70caac`，13,050,123 bytes。
+- JCG-836PRO / `BOARD_MT7615_DBDC`：DBDC run #52119389142 job #161160496282，Cross-build、RC/TRX verify、artifact upload 均 SUCCESS；artifact #17980586961，21,637,571 bytes。
+- JCG-Q10Pro / `BOARD_MT7915_DBDC`：同一 run job #161160496685，Cross-build、RC/TRX verify、artifact upload 均 SUCCESS；artifact #17980192372，18,522,757 bytes。
+- 三个 artifact 在最近检查时均未过期。对 4310 产品源码达到 firmware L3；未执行实机 L4，不能宣称硬件验证通过。
+
+## 当前 Main exact-SHA Actions
+
+- Process inventory and lifecycle fail-closed regression #52122657033: in_progress
+- XY-C1 Firmware Validation #52122656958: in_progress
+- Process lifecycle inventory - 6d3bcc4ce6e9925b260bdb497f8eb72311aa7108 #52122656951: in_progress
+- WireGuard lifecycle and key staging regression #52122656930: in_progress
+
+## 近期提交 / 已知修复
+
+- `3ba4a7c7f0e95cdcbc0dcb56e2ef455dc583206e` — DHCPv6 NoBinding recovery 先确保 IA watchdog，再进入 IAS_REQUEST。
+- `dc28c4252e98ad3f3c39dac0befde59a759e1449`、`e869dc6b5f9a1256216262a9a8bcc04e3c8c6ca4` — PID 1 SIGCHLD handler 失败时周期性 child reaping，并避免 polling starvation。
+- `41e522dda49aa6bf724e2871d75c6bfbfab14efb`、`4452aacec33985a38b45d5184d50ed05e92a15dd` — 802.1X startup diagnostics 保留 WL/RT 已捕获 errno，并加入负状态码回归。
+- `72bc5ce2bf4d098cd44ef50eff54a5d345a4b0dc` — process lifecycle integration checker 改为匹配 saved errno。
+- `4310a2e4fedeb52cc4dded401c86cd278c70caac` — detect_internet connect EINTR 使用有界 fresh-socket retry。
+
+## 下一任务与验证边界
+
+当前环境没有完整本地 checkout；本轮未执行本机 GNU89/ASan/UBSan、MIPS 编译或设备测试。GitHub Actions 证据按上述具体 run/job/step 记录。
+下一位 GPT 应先核对 live main 与 backup，再检查当前 SHA 的 pending/failed workflow；然后继续 P1 RC/service lifecycle caller-backed review。最近对 `net_lan.c` bridge status path 的审查尚未确认高置信度缺陷，不要做猜测性修改。发现明确 bug 时按源码→回归测试→完整 tree 原子提交→expected-SHA、force=false 更新 main→检查 exact-SHA Actions 推进。
+
+---
+
 # 2026-12-27 最新接力检查点 — DHCPv6 / PID 1 / RC service lifecycle
 
 本节是最新状态，优先于本文后续历史检查点。当前 `main`：`72bc5ce2bf4d098cd44ef50eff54a5d345a4b0dc`。冻结备份 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`（已核实只读、未修改）。

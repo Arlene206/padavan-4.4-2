@@ -1,3 +1,13 @@
+## 2026-12-27 — DBDC dual-board firmware L3 and current-main handoff
+
+- Live main before this documentation checkpoint: `6d3bcc4ce6e9925b260bdb497f8eb72311aa7108`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- XY-C1 and both DBDC board families on production source SHA `4310a2e4fedeb52cc4dded401c86cd278c70caac` each completed firmware cross-build, TRX validation and artifact upload. XY-C1 artifact #17980109403 (13,050,123 bytes); JCG-836PRO #17980586961 (21,637,571 bytes); JCG-Q10Pro #17980192372 (18,522,757 bytes).
+- Firmware L3 is verified for these three boards at 4310; no hardware L4 is claimed.
+- This entry snapshots exact-SHA workflow state for current main `6d3bcc4ce6e9925b260bdb497f8eb72311aa7108`; see SESSION_HANDOFF.md for run IDs/status and the comparison against the firmware source baseline.
+- No new high-confidence defect was confirmed in the final bridge-startup source review; do not convert speculative observations into changes.
+
+---
+
 ## 2026-12-27 — Repair process-lifecycle errno contract and refresh exact-SHA build status
 
 - Exact production SHA `4310a2e4fedeb52cc4dded401c86cd278c70caac` exposed a stale source assertion in `scripts/check_process_lifecycle_integration.py`: it expected literal errno zero for the WL/RT 802.1X start diagnostics even though `services.c` correctly passed the errno saved immediately after each start call. Updated the checker in `72bc5ce2bf4d098cd44ef50eff54a5d345a4b0dc` to expect `rc_service_start_failure_errno(status_var,errno_var)`; no product C source changed in this commit.
