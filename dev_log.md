@@ -1,3 +1,10 @@
+## 2026-12-27 — 稳定 WAN IPv6 flush source contract
+
+- WAN route #52080708139（exact SHA bd05be44f68b6abd52c05a897fe4178c5b54b055）在更新后的 inline checker 中仍 FAIL，Python 报 line 1267。独立读取相同 SHA 的 net6.c 已确认 `clear_all_addr6()` 和 `clear_all_route6()` 均有 errno reset、wait status/errno capture、`rc_service_system_command_status()`、失败 errno restore 与规范返回。
+- 为绕开通用 `body()` 提取偏差，改成 whitespace-compacted full-function exact contract；仅修改 workflow source assertion，不更改网络 cleanup 产品逻辑。
+- Parent SHA：bfbd91400b33a9862fcea0364ad1e4adaeefaf32；新 exact-head WAN route regression 待验证。
+
+---
 ## 2026-12-27 — 修复 wireless source contract heredoc 缩进
 
 - Wireless radio state exact-head run #52080367428（SHA 2b067d9ac0c4c6fc672a54681551747785e6c70c）在最后一段 Python source contract 报 `IndentationError: unexpected indent`。注入块首行保留原断言行前缀并再次添加 YAML 的 10 空格，首行错误多缩进一级。

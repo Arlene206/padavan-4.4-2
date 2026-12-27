@@ -1,24 +1,25 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`0298dcff23c46e710bc088841b23281306212b10`；本次只调整 Wireless radio state workflow Python heredoc 的顶层缩进，单一 commit + 完整 tree + expected-SHA non-force 更新。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍只读；启动协议已恢复并检查一次。
-- 最新产品修复 `0298dcff23c46e710bc088841b23281306212b10` 正在触发多项 exact-head CI；MTD wrapper status regression、MTD workflow checker 与 RC `service_start_status.c` ASan/UBSan 已一并加入该提交。
+- 当前 parent/main：`bfbd91400b33a9862fcea0364ad1e4adaeefaf32`；本次只重构 WAN route workflow 的 IPv6 flush source checker，完整 tree/单一 commit/expected-SHA non-force 更新。
+- 备份 `backup/pre-plugin-overhaul-2026-11-14` 冻结只读；启动协议已恢复且分支核对只做一次。
+- 生产修复 `0298dcff23c46e710bc088841b23281306212b10`：RC storage MTD save/erase 的 raw `doSystem()` wait status 已改为规范 errno-style status；MTD workflow 增加 `service_start_status.c` ASan/UBSan helper regression 和 wrapper source contract，exact-head run 仍 queued。
 
-## CI 失败处理
-- `2b067d9...` Wireless radio state #52080367428 在新 MLME source assertion block 报 `IndentationError`，与 C 或测试无关。原因是替换点前残留了原断言的 10 个空格，导致第一行比脚本顶层多一级缩进；本提交仅修正这处 heredoc 缩进。
-- `2b067d9...` XY-C1 #52080367353 仍是旧 DDNS_TO checker 断言失败，已在 `136433e7c61f90ac5e8684d16f22345ebfb6807a` 修正；新 `136433e...` XY-C1 #52080634400 已进入 build job，待观察完成。
-- `bd05be4...` WAN route checker correction run #52080708139 仍 FAIL 于 updated inline checker line 1267。其当前 source snippets 显示 `errno=0` 存在，下一提交将去掉有歧义的通用 body extractor，改成对两个完整函数的 whitespace-normalized exact contract 验证。
+## CI 处理
+- `bd05be4...` WAN route run #52080708139 失败在通用 `body()` parser 派生的 `errno=0;` 断言；直接从 same-SHA net6.c 已确认两个函数确有 errno reset/capture 与 normalizer，上一 checker 仍未解释失败根因。
+- 本提交不再依赖函数体提取器识别两个短函数，改为在 net6.c whitespace-compacted source 中匹配 `clear_all_addr6` / `clear_all_route6` 的完整 signature+body contract；应避免 Python here-doc 函数体解析的偏差。
+- Wireless checker 的 heredoc 缩进修复提交 `bfbd914...`：之前 #52080367428 的唯一失败为 `IndentationError`，新 exact-head run 待出结果。
+- XY-C1 DDNS_TO checker fix `136433e...` 已触发 #52080634400，目前 build job in_progress；`0298dcf...` 最新 full CI 多数 queued。
 
 ## 下一步第一项
-1. 查本次 heredoc 缩进修复 exact-head Wireless radio state run；确保新的 MLME source assertions 运行。
-2. 更新 WAN route checker 的 function extraction，重新触发 exact-head route regression。
-3. 查 `136433e...` XY-C1 build/TRX/upload、`0298dcf...` MTD workflow + XY-C1/Wireless/route checks。
-4. 如 MTD checker/test 失败，读取具体 step logs；保持 storage status errno mapping 的实现不变，除非出现真实语义问题。
+1. 核对本次 WAN route checker commit exact-head run 是否通过；如有新失败读取具体 assert/job log。
+2. 核对 `bfbd914...` Wireless state exact-head、`136433e...` XY-C1 build/TRX/artifact，以及 `0298dcf...` MTD workflow run #52080882094。
+3. 跟进 `0298dcf...` XY-C1, WAN route, Wireless, AI handoff 和 Process lifecycle exact-head checks。
+4. 按相同 errno-domain 原则继续审查剩余 direct `system()` / `doSystem()` result consumers；process presence 的退出码 0/1/3 是探针协议，不要改为 errno。
 
 ## 验证边界
-- 无完整本地 checkout，本次没有本地运行 Python 或 C 测试；精确验证由 GitHub Actions 提供。
-- L3 只在同一 SHA Build、TRX verification、artifact upload 全 PASS 后成立；硬件 L4 未验证。
+- 无完整本地 checkout，未声称本地脚本/编译通过；以当前 exact SHA 的 Actions 为验证依据。
+- L3 只在同一 SHA Build、TRX verification、artifact upload 全 PASS 后成立；实体路由器 L4 未验证。
 ---
 
 # 2026-12-26 接力检查点（最新）

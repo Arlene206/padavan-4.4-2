@@ -2055,24 +2055,22 @@ jobs:
           should_publish = body(ipv6_policy, "ipv6_restart_should_publish_type(")
           assert "return restart_status == 0;" in should_publish
           clear_neigh = body(net6, "clear_if_neigh6(char *ifname)")
-          clear_addr_all = body(net6, "int clear_all_addr6(void)")
-          clear_route_all = body(net6, "int clear_all_route6(void)")
           assert "if (!ifname || !ifname[0])" in clear_neigh
           assert 'return eval("ip", "-6", "neigh", "flush", "dev", ifname);' in clear_neigh
-          for function_body, command in (
-              (clear_addr_all, "ip -6 addr flush scope global"),
-              (clear_route_all, "ip -6 route flush scope all"),
+          net6_compact = "".join(net6.split())
+          for signature, command in (
+              ("intclear_all_addr6(void)", "ip -6 addr flush scope global"),
+              ("intclear_all_route6(void)", "ip -6 route flush scope all"),
           ):
-              compact = "".join(function_body.split())
-              assert "intwait_status,command_errno,status;" in compact
-              assert "errno=0;" in compact
-              assert f'wait_status=doSystem("{command}");' in compact
-              assert "command_errno=errno;" in compact
-              assert "status=rc_service_system_command_status(wait_status,command_errno);" in compact
-              assert "if(status!=0)errno=status;" in compact
-              assert "returnstatus;" in compact
-              assert compact.index("wait_status=doSystem(") < compact.index("command_errno=errno;") < compact.index("rc_service_system_command_status(") < compact.index("returnstatus;")
-          assert 'system("ip -6 route flush scope all")' not in clear_route_all
+              expected = (
+                  signature
+                  + "{intwait_status,command_errno,status;errno=0;"
+                  + f'wait_status=doSystem("{command}");'
+                  + "command_errno=errno;status=rc_service_system_command_status("
+                  + "wait_status,command_errno);if(status!=0)errno=status;returnstatus;}"
+              )
+              assert expected in net6_compact, signature
+          assert 'system("ip -6 route flush scope all")' not in net6_compact
           assert "int clear_if_neigh6(char *ifname);" in header
           assert "int clear_all_addr6(void);" in header
           assert "int clear_all_route6(void);" in header
