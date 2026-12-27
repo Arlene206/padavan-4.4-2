@@ -98,9 +98,9 @@ for marker in (
 bridge_compact = " ".join(bridge.split())
 switch_reconcile = function_body(policy, "rc_bridge_init_switch_phy_reconcile(")
 switch_reconcile_compact = " ".join(switch_reconcile.split())
-assert "status = power_all(1);" in switch_reconcile_compact
+assert "status = rc_bridge_init_switch_power_status(power_all, 1);" in switch_reconcile_compact
 assert "if (status != 0)" in switch_reconcile_compact
-assert "quiesce_status = power_wan ? power_wan(0) : EINVAL;" in switch_reconcile_compact
+assert "quiesce_status = rc_bridge_init_switch_power_status(power_wan, 0);" in switch_reconcile_compact
 assert "*wan_quiesce_status = quiesce_status;" in switch_reconcile_compact
 assert "return status;" in switch_reconcile_compact
 assert "int switch_wan_quiesce_status = 0;" in bridge_compact

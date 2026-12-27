@@ -583,7 +583,7 @@ require("rc_bridge_init_wan_readiness_status" in bridge_init_policy and
         "test_wan_readiness_requires_confirmed_switch_isolation_and_phy" in bridge_init_test,
         "switch WAN readiness must preserve first error and have regression coverage")
 switch_restart = body(lan, "restart_switch_config_vlan(void)")
-restart_vlan_apply = switch_restart.index("operation_status = switch_config_vlan(0);")
+restart_vlan_apply = switch_restart.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(0));")
 restart_pvid_guard = switch_restart.index("if (operation_status == 0)", restart_vlan_apply)
 restart_pvid_sample = switch_restart.index(
     "pvid_wan_after = phy_vlan_pvid_wan_get();", restart_pvid_guard)
@@ -594,7 +594,11 @@ runtime_wan_restore = switch_restart.index(
     "rc_bridge_vlan_topology_restore_wan(", restart_full_return)
 restart_restore_failure = switch_restart.index(
     "if (operation_status != 0)", runtime_wan_restore)
-require("wan_quiesce_status = phy_ports_wan_power(0);" in switch_restart and
+restart_quiesce_retry = switch_restart.index(
+    "wan_quiesce_status = rc_bridge_init_switch_power_status(phy_ports_wan_power, 0);"
+)
+require(restart_quiesce_retry > restart_restore_failure and
+        "rc_bridge_init_switch_power_status(phy_ports_wan_power, 0);" in switch_restart and
         restart_vlan_apply < restart_pvid_guard < restart_pvid_sample <
         restart_full_wan < restart_full_return < runtime_wan_restore <
         restart_restore_failure and
@@ -602,7 +606,7 @@ require("wan_quiesce_status = phy_ports_wan_power(0);" in switch_restart and
         "runtime VLAN apply must keep WAN quiesced through PVID validation, delegate changed/unknown PVID to full restart, and restore locally only on the unchanged-PVID path")
 require("rc_bridge_vlan_topology_restore_wan" in bridge_init_policy and
         "if (topology_status != 0)" in bridge_init_policy and
-        "return power_wan(1);" in bridge_init_policy and
+        "return rc_bridge_init_switch_power_status(power_wan, 1);" in bridge_init_policy and
         "test_runtime_vlan_restore_reenables_wan_only_after_success" in bridge_init_test,
         "runtime WAN PHY restoration must be checked and covered by host failure-injection tests")
 require("test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition" in bridge_init_test and

@@ -1830,7 +1830,8 @@ restart_switch_config_vlan(void)
 			operation_status, phy_ports_wan_power);
 	start_status = rc_first_service_start_status(start_status, operation_status);
 	if (operation_status != 0) {
-		wan_quiesce_status = phy_ports_wan_power(0);
+		wan_quiesce_status = rc_bridge_init_switch_power_status(
+			phy_ports_wan_power, 0);
 		if (wan_quiesce_status != 0)
 			logmessage(LOGNAME,
 				   "VLAN topology update/WAN PHY restore failed (status=%d) and WAN PHY quiesce retry failed (status=%d)",

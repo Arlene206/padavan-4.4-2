@@ -1,3 +1,14 @@
+## 2026-12-28 05:40 CST (UTC+8) — Normalize runtime VLAN WAN cleanup and switch-policy contracts
+
+- Base main: `a158282880d1e6ec1bb935d1a2586bdf5f4c6134`; result: THIS COMMIT.
+- Exact a158 bridge #52167934674 passed the GNU89/ASan/UBSan bridge policy executable but failed only at checker line 101: it still expected the direct `power_all(1)` call even though production normalizes callback results through `rc_bridge_init_switch_power_status()`. Updated both power-up and cleanup callback contracts.
+- Exact a158 WAN route #52167934568 passed checked WAN-PVID sanitizer, bridge membership, VLAN topology fail-closed and IPv6 gate tests, then failed only at checker line 586 on the stale direct runtime VLAN call. Updated the assertion to require `RC_BRIDGE_CAPTURE_STATUS`; aligned WAN-restore policy expectation with the helper.
+- Caller audit found the last cleanup retry in `restart_switch_config_vlan()` still called `phy_ports_wan_power(0)` directly. RTL8367 may return Linux-style `-EINVAL` for invalid selector input; route this best-effort fail-safe callback through `rc_bridge_init_switch_power_status()` so diagnostics preserve normalized errno without replacing the original VLAN/restore failure.
+- Exact a158 AI docs, Wireless radio, Firewall Startup, HTTPD, Switch CLI, MiniUPnP suites, 802.1x and workflow-size guard PASS. Process inventory #52167934561 and XY-C1 #52167934525 remained IN_PROGRESS at last poll.
+- Older exact production-input SHA `549050e971202a57b9bc327584ed430d42c82bfd` is now fully validated: XY-C1 #52166221221 passed Build, TRX and artifact upload; DBDC #52166221470 passed both board builds, TRX/binary checks and artifact uploads. This firmware evidence applies to SHA 549 only, not descendant changes. No physical router L4 result is claimed.
+
+---
+
 ## 2026-12-28 05:12 CST (UTC+8) — Finish switch errno caller source-contract alignment
 
 - Base main: `c846bfe92f38f6a5d6b069310ddd1f99627aa2b1`; result: THIS COMMIT.
