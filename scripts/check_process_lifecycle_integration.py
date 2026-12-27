@@ -1321,7 +1321,7 @@ wrapper_restore = compact_read_identity_wrapper_body.index(
 )
 assert wrapper_save < wrapper_release < wrapper_restore
 assert "saved_errno = errno;" in compact_signal_identity_failure_body
-assert "saved_errno = saved_errno > 0 ? saved_errno : EIO;" in compact_signal_identity_failure_body
+assert "saved_errno = errno > 0 ? errno : EIO;" in compact_signal_identity_failure_body
 assert "errno = saved_errno;" in compact_signal_identity_failure_body
 assert "saved_errno = state == PROCESS_PRESENCE_UNKNOWN ? EIO : ESRCH;" not in pidfile_source
 assert "process_pidfile_write" in pidfile_header
