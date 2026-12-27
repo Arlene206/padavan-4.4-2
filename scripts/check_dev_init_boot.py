@@ -910,8 +910,7 @@ mtd_log_at = fatal_handler.index(
 )
 assert mtd_clear_at < mtd_call_at < mtd_capture_at < mtd_normalize_at < mtd_log_at
 assert "mtd_unlock_status, mtd_unlock_wait_status, mtd_unlock_errno);" in fatal_handler[mtd_log_at:]
-assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
-assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
+# The dedicated errno-aware contract below binds both optional script callers.
 led_notify_dispatch = router_compact.index(
     "intled_notify_status=notify_leds_detect_link();"
 )
