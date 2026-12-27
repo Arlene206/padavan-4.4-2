@@ -5,6 +5,25 @@
 typedef int (*rc_upnp_stop_fn)(void);
 
 /*
+ * A mode read failure is not proof that the router firewall is active.
+ * Return the original status but leave router_mode=0 so callers can contain
+ * WAN-facing UPnP before a process-inventory preflight can abort.
+ */
+static inline int
+rc_upnp_firewall_restart_router_mode_status(int mode_read_status,
+                                             int is_ap_mode,
+                                             int *router_mode)
+{
+    if (router_mode == NULL)
+        return EINVAL;
+    *router_mode = 0;
+    if (mode_read_status != 0)
+        return mode_read_status;
+    *router_mode = is_ap_mode ? 0 : 1;
+    return 0;
+}
+
+/*
  * The firewall rules helper reports router_mode=0 both for AP mode and when
  * mode cannot be verified. In either case, a live WAN-facing UPnP daemon must
  * be stopped while its lifecycle lock is held.

@@ -4185,6 +4185,8 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 	int upnp_errno = 0;
 	int saved_errno = 0;
 	int status;
+	int is_ap_mode = 0;
+	int mode_status, mode_errno = 0;
 	int router_mode = 0;
 	enum process_presence presence;
 
@@ -4199,6 +4201,34 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 		if (firewall_rules_status_out)
 			*firewall_rules_status_out = lock_errno;
 		return lock_errno;
+	}
+
+	errno = 0;
+	mode_status = get_ap_mode_status(&is_ap_mode);
+	mode_errno = errno;
+	mode_status = rc_upnp_firewall_restart_router_mode_status(
+		mode_status, is_ap_mode, &router_mode);
+	if (mode_status != 0 || !router_mode) {
+		firewall_status = mode_status;
+		if (firewall_rules_status_out)
+			*firewall_rules_status_out = firewall_status;
+		if (firewall_status != 0)
+			saved_errno = mode_errno > 0 ? mode_errno :
+				(firewall_status > 0 ? firewall_status : EIO);
+		errno = 0;
+		upnp_status = rc_upnp_firewall_restart_stop_if_not_router_mode(
+			router_mode, stop_upnp_locked);
+		upnp_errno = errno;
+		if (upnp_status != 0)
+			logmessage(LOGNAME,
+				   "UPnP containment failed while router mode was denied or unreadable (status=%d)",
+				   upnp_status);
+		status = rc_service_start_status_with_errno(
+			firewall_status, upnp_status, upnp_errno);
+		if (firewall_status != 0)
+			errno = saved_errno;
+		return miniupnpd_lifecycle_lock_finish(
+			lock_fd, status, "firewall restart mode preflight");
 	}
 
 	presence = miniupnpd_process_presence(&scan_error);
