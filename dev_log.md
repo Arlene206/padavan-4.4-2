@@ -1,3 +1,10 @@
+## 2026-12-27 — 修正 MTD checker 的 workflow step 名称
+
+- MTD run #52080882094（exact SHA 0298dcff23c46e710bc088841b23281306212b10）中此前的 MTD 专项 regressions 与 `service_start_status.c` GNU89/ASan/UBSan regression 均 PASS，源检查器最终因 workflow step-name 断言失败。
+- `scripts/check_mtd_storage_save.py` 期待不存在的 `Verify RC MTD save/erase wrappers normalize system wait status`；对应 checker 实际由 `Verify MTD storage load/save and backup safety contracts` 执行。仅改为真实 step 名称。
+- Parent SHA：663f748e110a85512f06594041fea6f9dd80cc57。
+
+---
 ## 2026-12-27 — 修复 WAN IPv6 compact source contract 的字符串归一化
 
 - WAN route #52081136308（SHA feca1edbc4426ff33a37e988409137392c84b10e）失败于完整函数 expected contract。定位到 `net6_compact = "".join(net6.split())` 会移除 C 字符串字面量内的空格，expected command 却仍保留 `ip -6 ...`，因此精确匹配必然失败。

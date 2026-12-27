@@ -745,5 +745,5 @@ for signature, operation in (
 
 assert "Compile and run RC LAN restart first-error aggregation regression" in mtd_workflow
 assert "trunk/user/rc/src/tests/service_start_status.c" in mtd_workflow
-assert "Verify RC MTD save/erase wrappers normalize system wait status" in mtd_workflow
+assert "Verify MTD storage load/save and backup safety contracts" in mtd_workflow
 print("MTD storage save/backup and bounded I/O retry/read/seek/erase/no-retry errno/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry/offset failure contracts: PASS")
