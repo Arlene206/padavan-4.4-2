@@ -429,9 +429,20 @@ jobs:
           assert "operation_status = start_detect_internet(delay_time);" in notify_run
           assert "operation_error = detect_internet_operation_error(-1, scan_error);" in notify_run
           assert "return operation_error;" in notify_run
-          compact_notify_run = "".join(notify_run.split())
-          assert 'operation_status=process_pidfile_signal(DI_PID_FILE,"detect_internet",SIGUSR1);' in compact_notify_run
-          compact_notify_run = "".join(notify_run.split())
+          signal_ready = body(detect, "detect_internet_signal_ready(int signal_number)")
+          signal_ready_compact = "".join(signal_ready.split())
+          first_signal = signal_ready_compact.index("status=process_pidfile_signal(DI_PID_FILE,\"detect_internet\",signal_number);")
+          first_errno = signal_ready_compact.index("saved_errno=errno;", first_signal)
+          retry_gate = signal_ready_compact.index("detect_internet_pidfile_signal_retry_required(status,saved_errno)", first_errno)
+          ready_wait = signal_ready_compact.index("status=detect_internet_wait_for_ready();", retry_gate)
+          retry_signal = signal_ready_compact.index("status=process_pidfile_signal(DI_PID_FILE,\"detect_internet\",signal_number);", ready_wait)
+          retry_errno = signal_ready_compact.index("saved_errno=errno;", retry_signal)
+          assert first_signal < first_errno < retry_gate < ready_wait < retry_signal < retry_errno
+          assert "errno=saved_errno;" in signal_ready_compact
+          assert "detect_internet_pidfile_signal_retry_required(" in notification_policy
+          assert "test_pidfile_signal_retries_only_the_startup_publication_race" in test
+          assert "CHECK(test_pidfile_signal_retries_only_the_startup_publication_race() == 0);" in test
+          assert 'operation_status=detect_internet_signal_ready(SIGUSR1);' in compact_notify_run
           assert "detect_internet_operation_error(" in compact_notify_run
           assert "operation_status,operation_errno" in compact_notify_run
           assert "monitor launch failed" in notify_run
@@ -442,7 +453,12 @@ jobs:
           notify_pause = body(detect, "notify_pause_detect_internet(void)")
           compact_notify_pause = "".join(notify_pause.split())
           assert "int\nnotify_pause_detect_internet(void)" in detect
-          assert 'operation_status=process_pidfile_signal(DI_PID_FILE,"detect_internet",SIGUSR2);' in compact_notify_pause
+          assert 'presence=process_inventory_scan("detect_internet",&snapshot);' in compact_notify_pause
+          assert "process_snapshot_release(&snapshot);" in compact_notify_pause
+          assert "if(presence==PROCESS_PRESENCE_ABSENT)return0;" in compact_notify_pause
+          assert "if(presence!=PROCESS_PRESENCE_RUNNING)" in compact_notify_pause
+          assert "detect_internet_operation_error(-1,scan_error)" in compact_notify_pause
+          assert "detect_internet_signal_ready(SIGUSR2)" in compact_notify_pause
           assert "detect_internet_pause_error(" in compact_notify_pause
           assert "operation_status,operation_errno" in compact_notify_pause
           assert "return operation_error;" in notify_pause

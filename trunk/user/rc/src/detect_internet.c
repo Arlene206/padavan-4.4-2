@@ -679,6 +679,35 @@ detect_internet_wait_for_ready(void)
 	return errno;
 }
 
+/*
+ * The detached monitor becomes visible in procfs before its validated PID file
+ * is published. A concurrent caller that sees RUNNING must wait for readiness
+ * when the first signal races that publication, then retry exactly once.
+ */
+static int
+detect_internet_signal_ready(int signal_number)
+{
+	int status, saved_errno;
+
+	errno = 0;
+	status = process_pidfile_signal(
+		DI_PID_FILE, "detect_internet", signal_number);
+	saved_errno = errno;
+	if (detect_internet_pidfile_signal_retry_required(status, saved_errno)) {
+		status = detect_internet_wait_for_ready();
+		if (status == 0) {
+			errno = 0;
+			status = process_pidfile_signal(
+				DI_PID_FILE, "detect_internet", signal_number);
+			saved_errno = errno;
+		} else {
+			saved_errno = errno > 0 ? errno : status;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
 static enum process_presence
 detect_internet_start_rollback_scan(void *context, int *scan_error)
 {
@@ -817,9 +846,7 @@ notify_run_detect_internet(int delay_time)
 				   "monitor launch failed (status=%d, errno=%d)",
 				   operation_status, operation_error);
 	} else if (action == PROCESS_PRESENCE_START_NOTIFY) {
-		errno = 0;
-		operation_status = process_pidfile_signal(
-			DI_PID_FILE, "detect_internet", SIGUSR1);
+		operation_status = detect_internet_signal_ready(SIGUSR1);
 		operation_errno = errno;
 		operation_error = detect_internet_operation_error(
 			operation_status, operation_errno);
@@ -839,11 +866,24 @@ notify_run_detect_internet(int delay_time)
 int
 notify_pause_detect_internet(void)
 {
-	int operation_status, operation_errno, operation_error;
+	struct process_snapshot snapshot;
+	enum process_presence presence;
+	int scan_error, operation_status, operation_errno, operation_error;
 
-	errno = 0;
-	operation_status = process_pidfile_signal(
-		DI_PID_FILE, "detect_internet", SIGUSR2);
+	presence = process_inventory_scan("detect_internet", &snapshot);
+	scan_error = snapshot.error;
+	process_snapshot_release(&snapshot);
+	if (presence == PROCESS_PRESENCE_ABSENT)
+		return 0;
+	if (presence != PROCESS_PRESENCE_RUNNING) {
+		operation_error = detect_internet_operation_error(-1, scan_error);
+		logmessage("detect_internet",
+			   "cannot verify monitor before pause (presence=%d, error=%d)",
+			   presence, operation_error);
+		return operation_error;
+	}
+
+	operation_status = detect_internet_signal_ready(SIGUSR2);
 	operation_errno = errno;
 	operation_error = detect_internet_pause_error(
 		operation_status, operation_errno);

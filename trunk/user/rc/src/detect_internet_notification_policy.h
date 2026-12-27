@@ -20,6 +20,14 @@ detect_internet_operation_error(int operation_status, int operation_errno)
 	return EIO;
 }
 
+/* A procfs-visible daemon may not have published its validated PID file yet. */
+static inline int
+detect_internet_pidfile_signal_retry_required(int operation_status,
+					      int operation_errno)
+{
+	return operation_status != 0 && operation_errno == ENOENT;
+}
+
 /*
  * A missing monitor is a normal no-op during teardown. Other identity or
  * signalling failures must be visible to lifecycle callers that are about

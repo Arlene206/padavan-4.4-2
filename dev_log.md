@@ -1,3 +1,11 @@
+## 2026-12-27 — Close detect_internet startup/PID-file signal race
+
+- Concrete race: `process_inventory_scan()` can observe the detached monitor after `daemon()` but before `process_pidfile_write()`. Resume previously sent SIGUSR1 immediately and returned ENOENT; pause treated ENOENT as harmless absence, so an AP/LAN teardown could proceed while a live startup-in-progress monitor had not received SIGUSR2.
+- Added a shared signal helper: retry only the ENOENT publication window after bounded stable-PID-file readiness, preserving status/errno. Pause now checks tri-state process inventory first, treats only confirmed ABSENT as a no-op, fails closed on UNKNOWN, and uses the same readiness retry for RUNNING.
+- Added GNU89 policy regression and workflow source-contract checks for one-shot retry and pause inventory gating. Parent SHA: `69dfac4558bc70b2a79c21f0306a311edd11c9da`. Exact-head Actions: THIS COMMIT. No local full checkout or target hardware test is claimed.
+
+---
+
 ## 2026-12-27 — Fix XY-C1 APCLI cross-build failure
 
 - XY-C1 build run #52107662375 on `e83ece921cc679d29f07a0808ccd0c6d29606e31` failed while compiling `net_wifi.c`: `start_wifi_apcli_rt_internal()` used `cleanup_status` in its radio-off cleanup branch but had no local declaration. The 5 GHz APCLI implementation already declares this variable; the 2.4 GHz implementation did not.

@@ -105,6 +105,18 @@ test_launcher_and_pidfile_errors_are_normalized(void)
 }
 
 static int
+test_pidfile_signal_retries_only_the_startup_publication_race(void)
+{
+	CHECK(!detect_internet_pidfile_signal_retry_required(0, ENOENT));
+	CHECK(detect_internet_pidfile_signal_retry_required(-1, ENOENT));
+	CHECK(detect_internet_pidfile_signal_retry_required(17, ENOENT));
+	CHECK(!detect_internet_pidfile_signal_retry_required(-1, ESRCH));
+	CHECK(!detect_internet_pidfile_signal_retry_required(-1, EACCES));
+	CHECK(!detect_internet_pidfile_signal_retry_required(0, 0));
+	return 0;
+}
+
+static int
 test_pause_treats_absence_as_noop_and_reports_identity_failure(void)
 {
 	CHECK(detect_internet_pause_error(0, EPERM) == 0);
@@ -195,6 +207,7 @@ main(void)
 	CHECK(test_notification_queue_failure_preserves_errno_or_falls_back() == 0);
 	CHECK(test_failed_one_shot_action_uses_fast_retry_cadence() == 0);
 	CHECK(test_launcher_and_pidfile_errors_are_normalized() == 0);
+	CHECK(test_pidfile_signal_retries_only_the_startup_publication_race() == 0);
 	CHECK(test_pause_treats_absence_as_noop_and_reports_identity_failure() == 0);
 	CHECK(test_resume_delay_store_failure_is_not_ignored() == 0);
 	CHECK(test_unknown_signals_and_invalid_arguments_are_ignored() == 0);
