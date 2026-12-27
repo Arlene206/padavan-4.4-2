@@ -28,7 +28,7 @@ ss_get_adbyby_insert_position() {
 		case "$ss_rest" in
 			*ADBYBY*)
 				case "$ss_line" in ''|*[!0-9]*) return 1 ;; esac
-				printf '%s\\n' "$((ss_line + 1))"
+				printf '%s\n' "$((ss_line + 1))"
 				return $?
 				;;
 		esac

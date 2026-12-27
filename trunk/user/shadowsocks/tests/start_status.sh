@@ -60,7 +60,7 @@ iptables() {
 	if [ "${MOCK_IPTABLES_FAIL_STATUS:-0}" -ne 0 ]; then
 		return "$MOCK_IPTABLES_FAIL_STATUS"
 	fi
-	printf '%s\\n' "$MOCK_IPTABLES_OUTPUT"
+	printf '%s\n' "$MOCK_IPTABLES_OUTPUT"
 }
 EOF_ADBYBY_HEADER
 	sed -n '/^ss_get_adbyby_insert_position() {/,/^}/p' "$HERE/../scripts/ss-rules"
@@ -69,7 +69,7 @@ ss_get_adbyby_insert_position
 EOF_ADBYBY_FOOTER
 } > "$ADBYBY_POSITION_FIXTURE"
 
-ADBYBY_RULES=$(printf '%s\\n' \
+ADBYBY_RULES=$(printf '%s\n' \
 	'Chain PREROUTING (policy ACCEPT)' \
 	'num  target     prot opt source               destination' \
 	'1    ACCEPT     all  --  anywhere             anywhere' \
