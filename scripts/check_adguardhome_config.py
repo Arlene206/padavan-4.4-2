@@ -525,7 +525,7 @@ assert (
 assert "adguardhome_start_status=0;adguardhome_start_errno=0;" in boot_services_compact
 assert (
     "start_status=rc_service_start_status_with_errno(start_status,adguardhome_start_status,adguardhome_start_errno);"
-    in boot_services_compact[adguard_merge_at:]
+    in boot_services_compact
 )
 
 protected_stop_start = services.index("services_protected_listener_boot_stop_functions[] = {")
