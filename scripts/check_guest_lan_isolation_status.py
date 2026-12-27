@@ -726,8 +726,8 @@ assert "if(sta_auto_status==0&&wisp_enabled)" in apcli_start_snapshot_compact
 assert "if(status==0&&end_status!=0)status=end_status;" in apcli_start_snapshot_compact
 
 for signature, band, bridge_mode in (
-    ("start_wifi_apcli_wl(int radio_on)", "1", "1"),
-    ("start_wifi_apcli_rt(int radio_on)", "0", "bridge_managed"),
+    ("start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)", "1", "1"),
+    ("start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)", "0", "bridge_managed"),
 ):
     body = function_body(wifi, signature)
     compact = "".join(body.split())
@@ -745,9 +745,31 @@ for signature, band, bridge_mode in (
     assert "failed to configure APCLI auto-connect" in body
     assert "if(sta_auto)" in compact
     assert compact.index(snapshot_call) < compact.index("wif_control_success(ifname_apcli,1)")
+    assert "cleanup_failure_status_out" in body
 
-assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_wl(int radio_on)")
-assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_rt(int radio_on)")
+assert "if (!all_started)" in function_body(
+    wifi, "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)"
+)
+assert "if (!all_started)" in function_body(
+    wifi, "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)"
+)
+
+# Public APIs remain source-compatible; the LAN bridge uses the explicit
+# cleanup-result wrappers so an incomplete APCLI rollback blocks bridge start.
+for public_signature, delegation in (
+    ("start_wifi_apcli_wl(int radio_on)", "start_wifi_apcli_wl_internal(radio_on,NULL)"),
+    ("start_wifi_apcli_rt(int radio_on)", "start_wifi_apcli_rt_internal(radio_on,NULL)"),
+):
+    wrapper = function_body(wifi, public_signature)
+    assert delegation in "".join(wrapper.split())
+for public_signature, delegation in (
+    ("start_wifi_apcli_wl_with_cleanup_status(int radio_on,", "start_wifi_apcli_wl_internal(radio_on,cleanup_failure_status_out)"),
+    ("start_wifi_apcli_rt_with_cleanup_status(int radio_on,", "start_wifi_apcli_rt_internal(radio_on,cleanup_failure_status_out)"),
+):
+    wrapper = function_body(wifi, public_signature)
+    wrapper_compact = "".join(wrapper.split())
+    assert "if(!cleanup_failure_status_out)return-EINVAL;" in wrapper_compact
+    assert delegation in wrapper_compact
 assert "test_apcli_rollback_keeps_bridge_when_interface_stop_fails" in (
     RC / "tests/wireless_radio_policy.c"
 ).read_text()
