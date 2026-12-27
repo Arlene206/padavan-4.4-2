@@ -1,3 +1,9 @@
+## 2026-12-27 — Align SSH startup inventory diagnostic checker
+
+- Parent `08b39b6` SSH detached startup workflow `52030405735` failed only at `scripts/check_sshd_start_rollback.py:56`: checker expected `cannot verify SSH startup (scan_error=%d)` but live `start_sshd_with_mode()` intentionally logs `cannot verify SSH startup (errno=%d)` with the normalized `start_errno`, then restores the same errno before targeted rollback.
+- Updated the checker to match the production diagnostic and assert `start_errno` is passed to the log call. This preserves the check that log → errno restore → rollback recovery remain ordered; no product C/test behavior changed. Source snippet was checked directly.
+- PID 1 notification queue Action `52031319289` on exact `b71f056` PASS. Process run `52031441041` on exact `707666d` IN_PROGRESS at last poll. SSH checker is in its dedicated workflow path filter; local test execution NOT RUN. XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Fix remaining multiline IAPP presence assertion
 
 - Exact Process run `52031038732` on `0076f6c` failed at step 129 / `scripts/check_process_lifecycle_integration.py:3017`. The previous checker follow-up compacted the ordering offsets but still asserted the multiline `wireless_restart_system_status()` token against the raw C block; the first presence assertion therefore still failed.

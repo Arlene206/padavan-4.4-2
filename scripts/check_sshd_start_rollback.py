@@ -53,7 +53,7 @@ mode_restore = start.index("rc_service_lifecycle_restore_errno(failure_errno);",
 mode_return = start.index("return stop_status != 0 ? stop_status : -1;", mode_restore)
 assert mode_gate < mode_log < mode_restore < mode_return
 
-startup_inventory_log = start.index("cannot verify SSH startup (scan_error=%d)")
+startup_inventory_log = start.index("cannot verify SSH startup (errno=%d)")
 startup_inventory_restore = start.index("rc_service_lifecycle_restore_errno(start_errno);", startup_inventory_log)
 startup_inventory_recover = start.index(
     'sshd_start_failure_recover(-1, "process inventory", NULL, NULL);',
