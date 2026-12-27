@@ -538,7 +538,13 @@ jobs:
               assert name + "();" not in event, name
 
           rstats_notify = function_body(services, "int\nnotify_rstats_time(void)")
-          assert 'return process_pidfile_signal(RSTATS_PID_FILE, "rstats", SIGHUP);' in rstats_notify
+          rstats_notify_compact = " ".join(rstats_notify.split())
+          assert "if (config_status == 0 && enabled)" in rstats_notify
+          assert "start_status = start_rstats_enabled_unlocked();" in rstats_notify
+          assert "if (start_status == 0)" in rstats_notify
+          assert 'signal_status = process_pidfile_signal( RSTATS_PID_FILE, "rstats", SIGHUP);' in rstats_notify_compact
+          assert "signal_errno = errno;" in rstats_notify
+          assert 'return rstats_lifecycle_lock_finish( lock_fd, status, "time notification");' in rstats_notify_compact
           assert "int notify_rstats_time(void);" in rc_header
           assert "void notify_rstats_time(void);" not in rc_header
           handler_compact = "".join(handler.split())
