@@ -1,3 +1,11 @@
+## 2026-12-27 — Update iNIC signal checker for the extended private rollback contract
+
+- Exact-head iNIC signal lifecycle run #52105283111 on `ba8b06fe5d8097dfe3e9d3f73d5d437044be1f89` passed both GNU89/ASan iNIC policy binaries and lifecycle-lock tests, then failed in `scripts/check_inicd_signals.py:385` because its source locator still expected the pre-extension three-argument `start_inic_mii()` signature.
+- Updated that checker locator to the new private four-argument signature; no production behavior changed. Wireless radio-state regression #52105283377 already PASS on the parent SHA.
+- Exact-head reruns are pending. No full local checkout, MIPS/TRX or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Gate RT3352 iNIC bridge readiness on complete startup rollback
 
 - Found a fail-closed gap in `start_inic_mii()`: after enabled-iNIC startup failed, the rollback logged but ignored `rai0` down/detach, switch-isolation and RGMII-disable failures. It also attempted bridge detach unconditionally, even when interface-down had not been confirmed. The enclosing AP path returned only the primary startup error, so `init_bridge()` could miss incomplete iNIC teardown and still expose `br0`.

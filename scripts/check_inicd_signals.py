@@ -382,7 +382,7 @@ assert "wireless_radio_restart_status(0, 256)" in read("trunk/user/rc/src/tests/
 # initialize, then apply the requested state through the same checked radio
 # transition used by runtime toggles. Radio-on must reapply RadioOn and TxPower
 # before the switch port is exposed; radio-off must complete before rai0 up.
-inic_start = function_body(wifi, "start_inic_mii(int inic_enabled, int radio_on, int requires_8021x)")
+inic_start = function_body(wifi, "start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_failure_status_out)")
 inic_start_compact = " ".join(inic_start.split())
 initial_isolate = "operation_status = phy_isolate_inic(1);"
 rgmii_enable = "operation_status = phy_disable_inic(0);"
