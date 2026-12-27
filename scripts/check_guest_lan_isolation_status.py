@@ -735,6 +735,16 @@ assert apcli_cleanup.index("wireless_apcli_start_cleanup_run(") < apcli_cleanup.
     "if (interface_status != 0)"
 ) < apcli_cleanup.index("if (bridge_status != 0)")
 
+auto_connect_helper = function_body(
+    wifi,
+    "wireless_apcli_configure_auto_connect(const char *ifname, int auto_connect)",
+)
+auto_connect_compact = "".join(auto_connect_helper.split())
+assert "failed to configure APCLI auto-connect" in auto_connect_helper
+assert "wireless_radio_command_error_status(wait_status, command_errno)" in auto_connect_compact
+assert "command_errno = errno;" in auto_connect_helper
+assert "errno = 0;" in auto_connect_helper
+
 apcli_start_snapshot = function_body(
     wifi, "static int\nwireless_apcli_start_snapshot_status(int is_5g, int radio_on,"
 )
@@ -771,7 +781,7 @@ for signature, band, bridge_mode in (
     assert "nvram_wlan_get_int(" not in body
     assert "wireless_apcli_start_fail(ifname_apcli," in body
     assert "if (mode_status != 0)" in body
-    assert "failed to configure APCLI auto-connect" in body
+    assert "wireless_apcli_configure_auto_connect(ifname_apcli," in compact
     assert "if(sta_auto)" in compact
     assert compact.index(snapshot_call) < compact.index("wif_control_success(ifname_apcli,1)")
     assert "cleanup_failure_status_out" in body
