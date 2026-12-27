@@ -628,7 +628,7 @@ assert "pid1_signal_reap_polling_required(sigchld_handler_status)" in loop
 assert "wait_mask_build_status != 0" in loop
 assert "if (pid1_sigchld_reap_polling &&" in loop
 assert loop.index("if (pid1_sigchld_reap_polling &&") < loop.index("pid1_signal_take_console_shell_reaped(")
-assert "if (pid1_sigchld_reap_polling && !signal_state.console_shell_pid)" in loop
+assert "if (pid1_sigchld_reap_polling && !signal_state.console_shell_pid)" in " ".join(loop.split())
 assert "pid1_signal_reap_polling_can_resume(" in loop
 assert loop.index("pid1_signal_reap_polling_can_resume(") < loop.index("pid1_sigchld_reap_polling = 0;")
 assert "init_signal_mask_update( SIG_UNBLOCK, &child_reap_mask, NULL," in " ".join(loop.split())
