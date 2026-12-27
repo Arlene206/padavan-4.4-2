@@ -1,3 +1,11 @@
+## 2026-12-26 — Align SmartDNS startup rollback call-count checker
+
+- Exact SHA `42216747759c87ce0faf5b1d56b7b99f492f358a`, DNSMasq lifecycle run `52029321712`, failed Python source assertion `start.count("smartdns_start_config_rollback") == 11` at line 468. The MD5 digest-read error branch correctly added one transactional rollback call, so actual count is 12.
+- Updated checker to require 12 and match the new digest-read startup rollback diagnostic. Runtime helper/status/format tests and the full runtime snapshot shell regression had completed successfully before this checker assertion.
+- Exact SHA Process run `52029321631` and XY-C1 run `52029321652` were still in progress at last poll. Local tests NOT RUN.
+
+---
+
 ## 2026-12-26 — Propagate SmartDNS DNSMasq digest errors
 
 - Three DNSMasq configuration digest reads used `md5sum | awk` command substitutions; a failed md5sum could be hidden by successful awk. Added `smartdns_read_dnsmasq_md5()` to preserve md5sum status, require 32 hexadecimal characters and return EIO for malformed output.

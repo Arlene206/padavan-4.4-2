@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: parent main SHA `2623b3a26f19037a2f67fe15f2421b074af5e0a1`; this follow-up hardens all SmartDNS DNSMasq MD5 reads so command and malformed-output failures cannot be hidden by awk pipelines. Fetch live `main` and exact-head Actions on takeover.
+- Active source/test baseline at this checkpoint: parent main SHA `42216747759c87ce0faf5b1d56b7b99f492f358a`; this checker-only follow-up updates the expected startup-rollback call count after adding the MD5-read rollback branch. Fetch live `main` and exact-head Actions on takeover.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,21 +51,20 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact parent SHA `e255592f423dcdb8a789a276c16f9ba151fa9b4d` contains the SmartDNS br0 snapshot fail-closed fix. Process inventory `52028684323` PASS; full Process regression `52028684361` was cancelled by a later push.
-2. Exact parent SHA `e255592` DNSMasq lifecycle `52028684302` FAILED only because `scripts/check_smartdns_dnsmasq_config.py` required a historical PASS marker. Follow-up `2623b3a` restored that marker and added a separate one-query message; run `52028914834` was IN_PROGRESS at last poll.
-3. New defect: runtime snapshot, `Start_smartdns()`, and `Stop_smartdns()` each used `md5sum "$dnsmasq_Conf" | awk ...`, so successful awk could mask md5sum failure. The new `smartdns_read_dnsmasq_md5()` helper preserves md5sum status, validates a 32-character hexadecimal digest, and returns EIO for malformed output. Runtime snapshot aborts before lifecycle work; start uses transactional rollback; stop preserves daemon/retry state before firewall/daemon teardown.
-4. Runtime snapshot regression tests helper success, original md5sum status 75, malformed-output EIO, and status 76 propagated through the full runtime loader. `check_smartdns_lifecycle.py` asserts all three call sites and stop ordering. Local tests NOT RUN.
-5. Exact `2623b3a` Actions pending at last poll: DNSMasq lifecycle `52028914834`, Process inventory `52028914657`, full Process regression `52028914783`, XY-C1 `52028914746`, plus MiniUPnP, USB storage, 802.1x and AI jobs. Require exact-head results after this commit.
-6. Ancestor `7db3874` Process run `52028274914` failed at an 802.1x source-contract assertion even though direct exact-blob matching found its expected 5GHz launch token in the exact source. The latest full Process job is authoritative for whether that issue reproduces.
-7. XY-C1 source-equivalent Build/TRX/artifact evidence remains only on ancestor `2d27400f63b4b92569e9291b085f09e88dc4f9bf`; current tree L3 not verified. L4 hardware NOT VERIFIED.
+1. Exact parent `42216747759c87ce0faf5b1d56b7b99f492f358a` introduces `smartdns_read_dnsmasq_md5()` and status-preserving call sites in runtime snapshot, startup rollback and stop preservation.
+2. Exact-head DNSMasq lifecycle run `52029321712` FAILED at step 3, `scripts/check_smartdns_dnsmasq_config.py:468`: the checker expected 11 calls to `smartdns_start_config_rollback`, but the new startup digest-error branch correctly adds a twelfth. The same checker now explicitly asserts the new digest failure rollback diagnostic and expects 12 calls; no production behavior or regression coverage is changed by this follow-up.
+3. Exact-head full Process workflow `52029321631` was IN_PROGRESS at step 4/153, Process lifecycle inventory `52029321704` was IN_PROGRESS, and XY-C1 firmware validation `52029321652` was IN_PROGRESS at dependency installation. Other Actions for this head were queued/running; don't mark them PASS until complete.
+4. The DNSMasq shell regression on `4221674` did execute successfully through the new digest helper success/status/malformed-output checks, full-loader status-76 propagation, one-shot br0, NVRAM and failure rollback output. The only failure was the stale count assertion at step 3.
+5. Ancestor `7db3874` Process run `52028274914` had failed at the 802.1x source checker; exact compact text was independently confirmed in its source. The current full Process run `52029321631` is the authoritative rerun.
+6. Current L3 target build is running on production source SHA `42216747759c87ce0faf5b1d56b7b99f492f358a`; historical source-equivalent Build/TRX evidence on `2d27400` is not current. L4 hardware NOT VERIFIED. Local tests NOT RUN.
 
 ## Verification boundary
 
-- e255 SmartDNS br0 snapshot fix: Process inventory `52028684323` PASS; full Process regression `52028684361` cancelled by superseding push; DNSMasq lifecycle `52028684302` failed only on historical output marker, restored in `2623b3a`.
-- Exact `2623b3a`: DNSMasq lifecycle `52028914834`, Process inventory `52028914657`, full Process regression `52028914783`, XY-C1 `52028914746`, and parallel regression jobs were queued/running at last poll.
-- This commit adds the checked MD5 helper, all call-site error propagation and shell/source regression coverage. Local tests NOT RUN.
-- Ancestor `7db3874` Process workflow failed a 5GHz 802.1x matcher present in its exact source/checker blobs; current full Process Actions must establish whether reproducible.
-- L3 XY-C1 source-equivalent PASS only on ancestor `2d27400`; L4 NOT VERIFIED.
+- Exact `4221674` DNSMasq lifecycle `52029321712` FAILED at step 3 only: checker expected 11 rollback calls while source correctly contains 12 after the new digest failure rollback branch. The checker-only correction is this commit.
+- Exact `4221674` full Process workflow `52029321631` in progress at step 4/153; Process inventory `52029321704` in progress; XY-C1 `52029321652` in progress at dependency setup.
+- Runtime SmartDNS shell tests on `4221674` passed up through md5 status 75, malformed digest EIO, full-loader status 76, br0 status 74 and remaining runtime snapshot regressions; only the Python checker count failed.
+- Ancestor `7db3874` Process 802.1x source-check failure not reproduced from exact file blobs; current full Process rerun pending.
+- Current exact-source L3 build pending; L4 NOT VERIFIED; no local run claimed.
 
 ## Mandatory handoff checkpoint
 
@@ -75,11 +74,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect Actions attached to that exact SHA:
-- Verify the MD5 helper tests: normal digest, md5sum status 75, malformed digest EIO, and status 76 propagated through runtime NVRAM snapshot.
-- Verify exact-head DNSMasq lifecycle and full Process workflow, including current 802.1x source checker and all later lifecycle steps.
-- Verify e255 follow-up marker restoration in the DNSMasq test checker.
-- Resolve exact-head failures before selecting another caller-backed P1 defect from `REFACTOR_ROADMAP.md`; L4 remains open until physical router validation.
+Fetch live `main` and inspect its exact-head Actions:
+- Require DNSMasq lifecycle to pass the updated 12-call startup rollback assertion and the digest-error-specific diagnostic matcher.
+- Poll full Process run through all 153 steps, including SmartDNS lifecycle/source checker, previous 802.1x gate, procps/xl2tpd/xupnpd and wireless checks.
+- Poll exact-source XY-C1 through Build, TRX verification and artifact upload; if any stage fails, inspect logs.
+- After P0 exact-SHA gates settle, continue a new caller-backed P1 service/startup defect from `REFACTOR_ROADMAP.md`; L4 hardware remains unverified.
 
 ## Standing rules
 
