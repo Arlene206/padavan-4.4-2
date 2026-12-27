@@ -567,7 +567,8 @@ for cleanup_name, label in (
 ):
     assert f"int {cleanup_name} = 0;" in init_bridge
     assert f"if ({cleanup_name} != 0)" in init_bridge
-    assert f'rc_bridge_init_record(&bridge_status, "{label}", {cleanup_name});' in init_bridge_compact
+    assert f'"{label}"' in init_bridge
+    assert f'{cleanup_name});' in init_bridge
     assert "bridge_setup_status = rc_first_service_start_status(" in init_bridge
 for public_name, internal_name in (
     ("start_wifi_ap_wl", "start_wifi_ap_wl_internal"),

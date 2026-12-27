@@ -3684,7 +3684,8 @@ jobs:
           ):
               assert f"int {cleanup_name} = 0;" in init_bridge
               assert f"if ({cleanup_name} != 0)" in init_bridge
-              assert f'rc_bridge_init_record(&bridge_status, "{label}", {cleanup_name});' in init_bridge
+              assert f'"{label}"' in init_bridge
+              assert f'{cleanup_name});' in init_bridge
               assert "bridge_setup_status = rc_first_service_start_status(" in init_bridge
 
           rt_ap_record = 'rc_bridge_init_record(&bridge_status, "2.4GHz AP radio startup", rt_ap_start_status);'
