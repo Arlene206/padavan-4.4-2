@@ -2774,7 +2774,7 @@ miniupnpd_lock_finish = c_function_body(
     "miniupnpd_lifecycle_lock_finish(int lock_fd, int operation_status,"
 )
 miniupnpd_lock_finish_compact = "".join(miniupnpd_lock_finish.split())
-assert "intsaved_errno=errno;" in miniupnpd_lock_finish_compact
+assert "intsaved_errno=miniupnpd_operation_errno(operation_status,errno);" in miniupnpd_lock_finish_compact
 assert "errno=saved_errno;" in miniupnpd_lock_finish_compact
 assert "errno=lock_errno;" in miniupnpd_lock_finish_compact
 

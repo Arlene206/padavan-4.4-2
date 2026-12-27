@@ -1,3 +1,11 @@
+## 2026-12-27 — Align miniupnpd lock checker with normalized errno helper
+
+- Exact-SHA Process lifecycle regression #52130580603 on `92dea87adc20eb14c1744ab108025a38cfbcf5cf` passed its compile/test stages and failed the integration checker at the miniupnpd lifecycle lock contract.
+- The C implementation already computes `saved_errno` through `miniupnpd_operation_errno(operation_status, errno)`, which preserves status/errno precedence, but the checker still required a direct `int saved_errno = errno;` assignment. Updated the compact source assertion to require the actual helper call. No production behavior changed.
+- Re-run the process-lifecycle exact-SHA integration checker; inspect any subsequent failure before treating this workflow as closed.
+
+---
+
 ## 2026-12-27 — Anchor storage unmount source contract to its definition
 
 - Exact-main Storage daemon stop errno run #52130197567 on `82945f006c7d665526fb814f1835cb179916b57e`: the GNU89 storage policy regression executable passed; the source checker failed while locating the invalid-topology diagnostic in `umount_stor_path_range()`.
