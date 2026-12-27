@@ -1174,9 +1174,15 @@ pidfile_identity_helper = c_function_body(
 pidfile_identity_helper_compact = "".join(pidfile_identity_helper.split())
 assert "process_pidfile_read(path,&current_pid,&current_start_time)" in pidfile_identity_helper_compact
 assert pidfile_identity_helper_compact.count("process_pidfile_confirm_absent(path,pid,start_time)") == 2
-pid_reuse_branch = pidfile_identity_helper_compact.split(
-    "if(snapshot->items[i].start_time!=start_time){", 1
-)[1].split("state=ops?", 1)[0]
+pid_reuse_start = pidfile_identity_helper_compact.index(
+    "if(snapshot->items[i].start_time!=start_time){"
+)
+pid_reuse_end = pidfile_identity_helper_compact.index(
+    "state=ops?", pid_reuse_start
+)
+pid_reuse_branch = pidfile_identity_helper_compact[
+    pid_reuse_start:pid_reuse_end
+]
 assert "errno=EAGAIN;" in pid_reuse_branch
 assert "return PROCESS_PRESENCE_UNKNOWN;" in pid_reuse_branch
 assert "process_pidfile_confirm_absent" not in pid_reuse_branch
