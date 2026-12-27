@@ -643,6 +643,10 @@ test_process_pidfile_missing_file_requires_inventory(const char *argv0)
 	errno = 0;
 	state = process_pidfile_read_identity(missing_path, process_name,
 					      &identity);
+	if (state != PROCESS_PRESENCE_UNKNOWN || errno != EAGAIN)
+		fprintf(stderr,
+			"missing PID-file inventory: state=%d errno=%d (%s)\n",
+			(int)state, errno, strerror(errno));
 	assert(state == PROCESS_PRESENCE_UNKNOWN);
 	assert(errno == EAGAIN);
 	assert(identity.pid == (pid_t)4321);

@@ -1,3 +1,11 @@
+## 2026-12-27 — 为真实 procfs PID-file 回归失败增加诊断信息
+
+- Process lifecycle run `#52075992004`（head `fefb1ca53c82da290f1b62aa54bf6b1be960d5bc`）的进程扫描/GNU89/ASan 相关步骤通过，但 PID-file 缺失文件测试在 `errno == EAGAIN` 断言失败。该测试会扫描 runner 的真实 `/proc`，故目前不能仅凭失败断定是 comm 长度边界还是运行时进程竞态。
+- 在失败断言前增加 state/errno/strerror 输出，保持原有严格断言不变，以便下一次 exact-head Actions 精确定位 UNKNOWN 错误来源；没有放宽产品行为或测试预期。
+- 父 SHA：`aec96ced3bf059521dac240703d5eb65e9dafba0`。本诊断变更的 Process lifecycle Actions 待运行；未声称本地测试通过。
+ 
+---
+
 ## 2026-12-27 — 修复 Wireless radio workflow 的未定义测试变量
 
 - Wireless radio state run #52076218422（exact head `80e2134b14c9fa786581feb5c7d53e4fa9992919`）在 `Compile and verify radio state publication gates` 的 Python 源码契约阶段失败，日志为 `NameError: name 'tests' is not defined`。
