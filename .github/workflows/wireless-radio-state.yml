@@ -1494,7 +1494,7 @@ jobs:
               "wireless_apcli_configure_auto_connect(const char *ifname, int auto_connect)",
           )
           auto_connect_compact = "".join(auto_connect_helper.split())
-          auto_connect_wait = "wait_status=doSystem(\"iwpriv %s set %s=%d\",ifname,\"ApCliAutoConnect\",auto_connect)"
+          auto_connect_wait = "wait_status=doSystem(\"iwpriv%sset%s=%d\",ifname,\"ApCliAutoConnect\",auto_connect)"
           auto_connect_normalize = "status=wireless_radio_command_error_status(wait_status,command_errno)"
           assert "errno=0;" in auto_connect_compact
           assert auto_connect_wait in auto_connect_compact
