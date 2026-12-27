@@ -1,3 +1,25 @@
+# 2026-12-27 接力检查点 — Samba checker 语法修复 / DDNS checker 更新
+
+当前本次提交的父 SHA：`ee4ac936ec9e709c72531a32f15737da674580d6`。备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持固定 SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`，不修改。
+
+## 已提交工作与 CI
+
+- `3124122fb9c3261ff27a3b6560bbdff8f02fd885`：Storage unmount checker 函数定位修复，Exact-SHA Storage #52130739805 PASS。
+- `c74abef3546330d2748eaa1b9835c39e13fe26b4`：Firefly/Transmission/Aria stop errno 修复。Storage #52131435388、Aria2 #52131435298、Transmission #52131435373 PASS；Process fail-closed #52131435407 最后失败于 Inadyn lock-finish 的 stale checker assertion，已由后续 checker 修复覆盖；XY-C1 #52131435305 与 DBDC #52131435353 后续仍需确认。
+- `8d1ad6be1d5f0c9973efa5a903697de1ec8aa840`：`restart_nmbd()` errno preservation 源码修复、C regression、source checker；Samba #52131991856 FAILED at Python syntax before evaluating the assertions. 本提交仅修复两条 assertion 的额外右括号，不改产品源码。#52131991817 process fail-closed、#52131991849 process inventory 等在当时仍 running。
+- `ee4ac936ec9e709c72531a32f15737da674580d6`：Process lifecycle checker 把 Inadyn `saved_errno` 旧断言改为当前 status/errno 归一化契约。Process fail-closed exact-SHA run #52132193561 刚触发，状态 Pending。
+- 历史 `92dea87` 的 AP/router、WAN DHCP callback、WAN route、LAN bridge、watchdog、NVRAM、XY-C1 与 Wireless DBDC 已查到 PASS；Process fail-closed 旧 run #52130580603 属于 MiniUPnP checker 旧断言，现已由 helper-aware assertion 修复。
+
+## 下一步
+
+1. 检查此提交的 Samba workflow exact-SHA run；应先通过 Python 源码检查，再执行 C policy build/运行。若继续失败，按第一个失败步骤日志修复。
+2. 检查 `ee4ac93` 的 Process lifecycle fail-closed 与其他 triggered runs，确认 Inadyn checker 修复是否闭环。
+3. 重查 `8d1ad6b` 仍在跑的 process inventory / fail-closed / NVRAM / XY-C1 / DBDC 等精确 SHA 结果；PENDING 不算 PASS。
+4. 继续 caller-backed service lifecycle errno/rollback 审查；不重复已完成的 Storage wrapper、MiniUPnP、DNSMasq、WAN DHCP/AP route 切片。
+5. 无完整 local checkout，不得声称本地 GNU89、MIPS/TRX 或实机测试。无同 SHA Build + TRX verify + artifact upload，不标记固件 L3；无硬件证据，L4 为 NOT VERIFIED。
+
+---
+
 # 2026-12-27 接力检查点 — Samba errno / DDNS lifecycle checker
 
 本节为当前有效检查点。当前提交父 SHA：`8d1ad6be1d5f0c9973efa5a903697de1ec8aa840`。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 固定在 `72f4f157a084f8184b9597ca5bf334b8080e5807`，保持只读。

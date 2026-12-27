@@ -1,3 +1,10 @@
+## 2026-12-27 — Repair Samba source-checker Python syntax
+
+- Exact-SHA Samba share configuration run #52131991856 on `8d1ad6be1d5f0c9973efa5a903697de1ec8aa840` reached the new source-contract step and failed before evaluating assertions: two newly added multiline `assert ... < restart.index(...)` expressions each had one extra closing parenthesis.
+- Corrected both nmbd/smbd inventory-order assertions to single-line expressions. This is a test-harness syntax correction; the `restart_nmbd()` implementation and errno contract are unchanged. The corrected workflow must be re-run on its own exact SHA.
+
+---
+
 ## 2026-12-27 — Align DDNS lock checker with status-normalized errno handling
 
 - Exact-SHA Process lifecycle fail-closed regression #52131435407 on `c74abef3546330d2748eaa1b9835c39e13fe26b4` completed every compile/policy check but the final source integration checker failed at `intsaved_errno=errno;` for `inadyn_lifecycle_lock_finish()`.
