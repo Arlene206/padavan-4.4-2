@@ -1,3 +1,12 @@
+## 2026-12-27 — 修正 IPv6 cleanup checker 的字符串空格误报
+
+- IPv6 service-type run #52078764608（exact head cc073ca0de8e166f77f896a05c1aa6473c226ac9）前 9 个编译和回归步骤全部 SUCCESS；第 10 步 checker 对两个 clear_all_* helper 报断言失败。
+- 根因：checker 删除整个 C 函数的所有空白字符时也删除了 shell command 字符串字面量内部的空格，然后与保留命令空格的 expected text 比较，造成误报。生产 net6.c 的两个 wait_status/doSystem 调用都正确。
+- 现改成对原始源文本比较完整命令调用，其他 wait errno capture、normalizer、errno restore、return 仍使用 compact contract。未更改产品源码；新提交 exact-head IPv6 workflow 待验证。
+- Parent SHA：9bc7f0d2c95ef36af324b0b00a5307099a394971。无本地 checkout，未声称本地 checker/build 通过。
+
+---
+
 ## 2026-12-27 — 规范化 LAN restart 与 DHCP-bound IAPP restart wait status
 
 - `full_restart_lan()` 和 `udhcpc_lan_bound()` 原先把 `system("/usr/bin/iappd.sh restart")` 的 raw wait status交给 `rc_service_start_status_with_errno()`；该 helper 保留正 status，因此子进程 exit(1) 会将 256 当成错误码向上返回。

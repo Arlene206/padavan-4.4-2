@@ -1,24 +1,23 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 LAN restart / DHCP-bound IAPP wait-status 修复父 SHA：dce3831afb7723523b6e59599a790a05956e2627；完整 tree + 单一 commit + expected-SHA non-force 更新 main。
-- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 只读。启动协议恢复和分支确认此前已完成一次，不重复审计。
-- 最近提交：`dce3831afb7723523b6e59599a790a05956e2627` 修复 USB printer optional hook status；`cc073ca0de8e166f77f896a05c1aa6473c226ac9` 修复 IPv6 global cleanup command status。
+- 本次 IPv6 workflow 静态检查修复父 SHA：9bc7f0d2c95ef36af324b0b00a5307099a394971；只改检查器、handoff、dev log，使用一个完整 tree、单一 commit、expected-SHA non-force 更新 main。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 继续只读。启动协议恢复与 main/备份状态确认此前已完成一次，不重复审计。
+- 最近产品修复：`9bc7f0d2c95ef36af324b0b00a5307099a394971` LAN 两处 IAPP restart wait status；`dce3831afb7723523b6e59599a790a05956e2627` USB printer optional hook；`cc073ca0de8e166f77f896a05c1aa6473c226ac9` IPv6 global cleanup。
 
-## 本轮发现与修复
-- `net_lan.c` 中两个 IAPP restart caller（`full_restart_lan()`、`udhcpc_lan_bound()`）虽然捕获 `errno`，但继续使用 `rc_service_start_status_with_errno()`；该 helper 有意保留正数 status，无法识别 `system(3)` raw wait status。因此 shell exit(1) 的 256 被错误传播为 errno-like status。
-- 两个 caller 现改用 `rc_service_system_command_status(wait_status, saved_errno)`，非零 child exit/信号统一变成 EIO，`system() == -1` 保留真实 errno。错误日志增加 raw wait_status 和原始 errno 字段；服务重启 first-status 与 DHCP callback继续流程不变。
-- Process lifecycle workflow 增加两个 production caller source-contract，检查调用、errno capture、normalizer、errno restore 和诊断日志。现有 `service_start_status.c` 已覆盖 wait status 256/32512/signal 和真实 errno。
-- USB printer fix `dce3831...` 的 18 个 exact-head workflow runs刚触发，多数 QUEUED，Process lifecycle inventory #52079202692 queued，XY-C1 #52079202670 queued；不得视为 PASS。
+## 本轮 CI 失败与修复
+- IPv6 service-type run `#52078764608`（exact SHA `cc073ca0de8e166f77f896a05c1aa6473c226ac9`）前 9 个 compile/regression 步骤全部 SUCCESS，包括新增加的 IPv6 cleanup wait-status GNU89 + ASan/UBSan regression。最后 checker 第 10 步失败在命令源码断言。
+- 根因是 checker 先对完整 C 函数 `"".join(cleanup.split())`，这会删除 C 字符串字面量内部的命令参数空格；但随后的 expected command 仍保留 `ip -6 route ...` 空格，所以即使生产源码正确也无法匹配。现改为先对原始函数文本精确匹配完整 `wait_status = doSystem("...");` 调用，再对非字符串状态传播表达式使用 compact 检查。生产 `net6.c` 不改。
+- XUPnPD run `#52078567447`（exact SHA `7880639391cb785f3b01760b26f9730accd69443`）的两项 C tests 均 SUCCESS，source contract 同样因为 compacting 删除 shell command 字符串中的空格而误报；下一项修复 XUPnPD checker，按 raw command literal 验证三个调用点。
 
 ## 下一步第一项
-1. 查询本次 LAN/DHCP IAPP fix exact-head Process inventory/lifecycle、XY-C1 和 AI handoff；FAIL 时读取具体 job log。
-2. 跟进 USB printer fix `dce3831afb7723523b6e59599a790a05956e2627` 的 Process lifecycle inventory #52079202692、Process regression #52079202730、XY-C1 #52079202670、AI handoff #52079202726。
-3. 重新查询 IPv6 `cc073ca0...` 和 XUPnD `7880639...` exact SHA runs；继续修复 RC/LAN caller 中未经规范化的 system() wait status，避免修改明确使用 0/1/3 的 process-presence probes。
+1. 检查本次 IPv6 checker 修复 SHA 的 IPv6 workflow、Process inventory/lifecycle、XY-C1 和 AI handoff Actions；FAIL 读取日志，不拿其他 SHA 替代。
+2. 修复 XUPnPD workflow 中 staging copy/discard 与 runtime Lua copy 的相同 compact-string checker 缺陷，然后检查 exact SHA Actions。
+3. 跟进 `9bc7f0d...` 两个 LAN IAPP wait-status caller exact-head Actions；继续识别其他明确的 errno-domain raw wait-status 泄漏，但保留 status probes 的 0/1/3 语义。
 
 ## 验证边界
-- 无完整本地 checkout；未声称本地 host test、GNU89 编译或 MIPS 交叉构建。当前改动等待 exact-head Actions。
-- L3 需要同一产品 SHA 的 XY-C1 build、TRX verification 与 artifact upload 全部 PASS；实体设备 L4 NOT VERIFIED。
+- 无本地完整 checkout，未声称本地运行 Python checker、GNU89/ASan/UBSan 或 MIPS 交叉构建；本次修复等待 exact-head Actions。
+- L3 只在同一产品 SHA 的 XY-C1 build、TRX verification、artifact upload 全部 PASS 后成立；实体路由器 L4 NOT VERIFIED。
 
 ---
 

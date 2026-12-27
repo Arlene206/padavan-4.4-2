@@ -127,8 +127,9 @@ for function_signature, command in (
     ("int clear_all_addr6(void)", 'ip -6 addr flush scope global'),
 ):
     cleanup = function_body(net6, function_signature)
+    cleanup_call = 'wait_status = doSystem("' + command + '");'
+    assert cleanup_call in cleanup
     cleanup_compact = "".join(cleanup.split())
-    assert 'wait_status=doSystem("' + command + '");' in cleanup_compact
     assert "command_errno=errno;" in cleanup_compact
     assert "status=rc_service_system_command_status(wait_status,command_errno);" in cleanup_compact
     assert "errno=status;" in cleanup_compact
