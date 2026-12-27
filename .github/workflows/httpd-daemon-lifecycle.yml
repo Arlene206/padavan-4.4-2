@@ -265,6 +265,34 @@ jobs:
           assert "httpd_lifecycle_operation_errno" in policy
           assert "test_httpd_lifecycle_errno_is_stable();" in test
 
+          # The lock-acquisition helper logs before returning a positive
+          # errno-style status; preserve errno for start/stop/restart callers.
+          lock_acquire = body(
+              services,
+              "httpd_lifecycle_lock_acquire_status(const char *operation, int *lock_fd)",
+          )
+          lock_acquire_compact = "".join(lock_acquire.split())
+          lock_capture = lock_acquire_compact.index("intlock_error=errno>0?errno:EIO;")
+          lock_log = lock_acquire_compact.index("logmessage(", lock_capture)
+          lock_restore = lock_acquire_compact.index(
+              "returnhttpd_lifecycle_lock_failure_restore_errno(lock_error);",
+              lock_log,
+          )
+          assert lock_capture < lock_log < lock_restore
+          lock_failure_policy = body(
+              policy,
+              "httpd_lifecycle_lock_failure_restore_errno(int saved_errno)",
+          )
+          lock_failure_policy_compact = "".join(lock_failure_policy.split())
+          assert "ifsaved_errno<=0)saved_errno=EIO;" in lock_failure_policy_compact
+          assert "errno=saved_errno;" in lock_failure_policy_compact
+          assert "returnsaved_errno;" in lock_failure_policy_compact
+          errno_test = body(test, "test_httpd_lifecycle_errno_is_stable(void)")
+          assert "errno=EBUSY;" in errno_test
+          assert "errno=EBADF;" in errno_test
+          assert "lock_status==EBUSY&&errno==EBUSY" in errno_test
+          assert "lock_status==EIO&&errno==EIO" in errno_test
+
           assert "errno = 0;" in stop
           assert "stop_errno = httpd_lifecycle_operation_errno(stop_status, errno);" in stop
           assert stop.index("stop_errno = httpd_lifecycle_operation_errno") < stop.index("logmessage(")

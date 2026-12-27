@@ -15,6 +15,24 @@ static void test_httpd_lifecycle_errno_is_stable(void)
 	assert(httpd_lifecycle_operation_errno(-1, EACCES) == EACCES);
 	assert(httpd_lifecycle_operation_errno(-1, 0) == EIO);
 	assert(httpd_lifecycle_operation_errno(0, EACCES) == 0);
+
+	/* Simulate logmessage() overwriting errno after lock failure capture. */
+	{
+		int lock_errno, lock_status;
+
+		errno = EBUSY;
+		lock_errno = errno > 0 ? errno : EIO;
+		errno = EBADF;
+		lock_status = httpd_lifecycle_lock_failure_restore_errno(lock_errno);
+		assert(lock_status == EBUSY && errno == EBUSY);
+
+		/* An errno-less lock failure must publish and restore EIO. */
+		errno = 0;
+		lock_errno = errno > 0 ? errno : EIO;
+		errno = EBADF;
+		lock_status = httpd_lifecycle_lock_failure_restore_errno(lock_errno);
+		assert(lock_status == EIO && errno == EIO);
+	}
 }
 
 static void test_launcher_failure_is_preserved(void)

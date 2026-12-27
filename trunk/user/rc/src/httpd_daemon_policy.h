@@ -123,6 +123,20 @@ httpd_lifecycle_operation_errno(int operation_status, int operation_errno)
 	return operation_errno > 0 ? operation_errno : EIO;
 }
 
+/*
+ * Lock acquisition failures are logged before being returned to callers.
+ * Preserve the original cause for callers that aggregate errno separately
+ * from the positive errno-style status.
+ */
+static inline int
+httpd_lifecycle_lock_failure_restore_errno(int saved_errno)
+{
+	if (saved_errno <= 0)
+		saved_errno = EIO;
+	errno = saved_errno;
+	return saved_errno;
+}
+
 /* A successful _eval() only confirms that the launcher exited successfully;
  * the detached HTTPD child must also remain observable. */
 static inline int

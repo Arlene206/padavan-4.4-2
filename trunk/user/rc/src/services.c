@@ -3815,9 +3815,10 @@ httpd_lifecycle_lock_acquire_status(const char *operation, int *lock_fd)
 	if (*lock_fd >= 0)
 		return 0;
 	{
-		int lock_error = errno ? errno : EIO;
+		int lock_error = errno > 0 ? errno : EIO;
+
 		logmessage(LOGNAME, "cannot acquire HTTPD %s lifecycle lock (errno=%d)", operation, lock_error);
-		return lock_error;
+		return httpd_lifecycle_lock_failure_restore_errno(lock_error);
 	}
 }
 static int
