@@ -57,6 +57,41 @@ loger() {
 	logger -st ss-rules[$$] -p$1 $2
 }
 
+ss_publish_empty_firewall_include() {
+	local ss_include_target_dir ss_include_target_name ss_include_stage_dir
+	local ss_include_status
+
+	[ -n "$FWI" ] || return 0
+	[ ! -L "$FWI" ] && [ ! -d "$FWI" ] || return 1
+	case "$FWI" in
+		*/*)
+			ss_include_target_dir=${FWI%/*
+			ss_include_target_name=${FWI##*/}
+			[ -n "$ss_include_target_dir" ] || ss_include_target_dir=/
+			;;
+		*)
+			ss_include_target_dir=.
+			ss_include_target_name=$FWI
+			;;
+	esac
+	[ -n "$ss_include_target_name" ] || return 2
+	ss_create_private_stage_dir "$ss_include_target_dir" shadowsocks-iptables-clear || return $?
+	ss_include_stage_dir=$SS_PRIVATE_STAGE_DIR
+	if printf '#!/bin/sh\n' > "$ss_include_stage_dir/output"; then :; else
+		ss_include_status=$?
+		ss_cleanup_private_stage_dir "$ss_include_stage_dir" output || :
+		return "$ss_include_status"
+	fi
+	if mv -f "$ss_include_stage_dir/output" "$FWI"; then
+		ss_cleanup_private_stage_dir "$ss_include_stage_dir" output
+		return $?
+	else
+		ss_include_status=$?
+		ss_cleanup_private_stage_dir "$ss_include_stage_dir" output || :
+		return "$ss_include_status"
+	fi
+}
+
 flush_r() {
 	flush_iptables() {
 		ipt="iptables -t $1"
@@ -82,9 +117,7 @@ flush_r() {
 	ipset -X oversea 2>/dev/null
 	ipset -X blacklist 2>/dev/null
 	ipset -X whitelist 2>/dev/null
-	if [ -n "$FWI" ]; then
-		echo '#!/bin/sh' > "$FWI" || return $?
-	fi
+	ss_publish_empty_firewall_include || return $?
 	return 0
 }
 

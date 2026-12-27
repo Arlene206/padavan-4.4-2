@@ -9,6 +9,7 @@ trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 
 DNSMASQ_HELPER="$HERE/../scripts/dnsmasq_config_lifecycle.sh"
 . "$DNSMASQ_HELPER"
+export DNSMASQ_HELPER
 
 sed -n \
 	-e '/^ss_cgroup_mkdir() {/,/^}/p' \
@@ -1640,10 +1641,18 @@ FLUSH_STATUS_FIXTURE="$TMP_DIR/ss-rules-flush-status.sh"
 #!/bin/bash
 TAG=SS_SPEC_
 FWI="$MOCK_FWI"
+. "$DNSMASQ_HELPER"
 ss_dnsmasq_remove_exact_directive() { return 0; }
 ip() { return 0; }
 ipset() { return 0; }
+mv() {
+	if [ "${MOCK_FWI_MV_FAIL_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_FWI_MV_FAIL_STATUS"
+	fi
+	command mv "$@"
+}
 EOF_FLUSH_STATUS_HEADER
+	sed -n '/^ss_publish_empty_firewall_include() {/,/^}/p' "$HERE/../scripts/ss-rules"
 	sed -n '/^flush_r() {/,/^}/p' "$HERE/../scripts/ss-rules"
 	cat <<'EOF_FLUSH_STATUS_FOOTER'
 if flush_r; then actual=0; else actual=$?; fi
@@ -1729,6 +1738,27 @@ fi
 [ "$flush_status" -eq 0 ] || fail "flush_r rejected healthy iptables cleanup"
 [ "$(wc -l < "$IPTABLES_LOG" | tr -d ' ')" -eq 6 ] ||
 	fail "flush_r did not remove both nat and mangle rules/chains"
-[ "$(head -n 1 "$TMP_DIR/flush-success")" = '#!/bin/sh' ] ||
-	fail "flush_r did not recreate the firewall include after successful cleanup"
-echo "Shadowsocks firewall cleanup backend error propagation regression: PASS"
+[ "$(cat "$TMP_DIR/flush-success")" = '#!/bin/sh' ] ||
+	fail "flush_r did not recreate an exact empty firewall include after successful cleanup"
+
+# Failed atomic replacement must preserve the previously published include.
+FLUSH_ATOMIC_SENTINEL="$TMP_DIR/flush-atomic-last-good"
+printf 'keep-last-good-after-rename-failure\n' > "$FLUSH_ATOMIC_SENTINEL"
+: > "$SAVE_LOG"
+: > "$IPTABLES_LOG"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+	MOCK_SAVE_FAIL_TABLE=none MOCK_SAVE_FAIL_STATUS=62 \
+	MOCK_IPTABLES_FAIL_OP=none MOCK_IPTABLES_FAIL_STATUS=63 \
+	MOCK_FWI="$FLUSH_ATOMIC_SENTINEL" MOCK_FWI_MV_FAIL_STATUS=66 \
+	bash "$FLUSH_STATUS_FIXTURE"); then
+	:
+else
+	fail "flush_r fixture failed during injected include rename failure"
+fi
+[ "$flush_status" -eq 66 ] || fail "flush_r masked atomic include rename failure (got $flush_status)"
+[ "$(cat "$FLUSH_ATOMIC_SENTINEL")" = 'keep-last-good-after-rename-failure' ] ||
+	fail "flush_r truncated the last-good include before replacement was ready"
+flush_stage_count=$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d \
+	-name '.shadowsocks-iptables-clear.*' | wc -l | tr -d ' ')
+[ "$flush_stage_count" -eq 0 ] || fail "flush_r left $flush_stage_count private include staging directories"
+echo "Shadowsocks firewall cleanup backend error propagation and atomic include regression: PASS"

@@ -196,9 +196,16 @@ require('DAT=$(iptables-save -t "$1") || return $?' in flush_iptables and
         '$ipt -X "${chain:1}" || return $?' in flush_iptables and
         'flush_iptables nat || return $?' in flush_rules and
         'flush_iptables mangle || return $?' in flush_rules and
-        'echo \'#!/bin/sh\' > "$FWI" || return $?' in flush_rules and
-        "Shadowsocks firewall cleanup backend error propagation regression: PASS" in start_status_test,
+        'ss_publish_empty_firewall_include || return $?' in flush_rules and
+        "Shadowsocks firewall cleanup backend error propagation and atomic include regression: PASS" in start_status_test,
         "firewall cleanup must preserve save, rule-delete, chain-flush/delete and include-write errors")
+empty_firewall_include = shell_function(rules_script, "ss_publish_empty_firewall_include")
+require('ss_create_private_stage_dir "$ss_include_target_dir" shadowsocks-iptables-clear' in empty_firewall_include and
+        'printf \'#!/bin/sh\\n\' > "$ss_include_stage_dir/output"' in empty_firewall_include and
+        'if mv -f "$ss_include_stage_dir/output" "$FWI"; then' in empty_firewall_include and
+        'ss_cleanup_private_stage_dir "$ss_include_stage_dir" output' in empty_firewall_include and
+        "keep-last-good-after-rename-failure" in start_status_test,
+        "firewall include reset must use a private same-directory stage and preserve last-good contents on rename failure")
 ipset_rules = shell_function(rules_script, "ipset_r")
 ipset_rule_commands = [
     line.strip() for line in ipset_rules.splitlines()
