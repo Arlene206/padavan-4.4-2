@@ -782,8 +782,11 @@ init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_sig
 		*sigchld_handler_status = init_signal_install_status(0, SIGCHLD, &sa);
 	else
 		*sigchld_handler_status = mask_status;
-	first_status = pid1_signal_status_merge(
-		first_status, *sigchld_handler_status);
+	/*
+	 * SIGCHLD is a recoverable supervision optimization: init_main_loop()
+	 * enables bounded periodic reaping when this handler cannot be installed.
+	 * Do not merge this status into first_status, which gates router startup.
+	 */
 
 	/* Event handlers only set their corresponding sig_atomic_t flags. */
 	memset(&sa, 0, sizeof(sa));

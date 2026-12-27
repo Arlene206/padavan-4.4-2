@@ -1,41 +1,42 @@
 # Cross-session execution mandate
 
-Recover once, then execute. Before context exhaustion, finish the current safe slice and update this handoff with the resulting source baseline, exact-SHA test evidence, and the next concrete task. Each logical task uses one atomic main commit: create all changed blobs and one complete Git tree before creating the commit, then advance `main` with a non-forced compare-and-swap using the expected SHA. Do not create development branches or PRs, and never alter the immutable backup.
+Recover once, then execute. Before context exhaustion, finish the current safe slice and update this handoff with the source baseline, exact-SHA test evidence, and the next concrete task. Each logical task uses one atomic main commit: create all changed blobs and one complete Git tree before creating the commit, then advance `main` with a non-forced compare-and-swap using the expected SHA. Do not create development branches or PRs, and never alter the immutable backup.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live parent `main` SHA for THIS checker/doc slice: `285bc34915b44bbc581ffe675f0e968f2dee8707`.
-- Active production/source baseline: `321d411cdc1621681fda58071423a78c142bed3c`; the intervening `285bc34915b44bbc581ffe675f0e968f2dee8707` commit aligned MiniUPnP and firewall source-checkers without changing production C.
+- Parent main SHA for the current PID 1 source slice: `cba1078178dac38ba3261d00c4e97bd06b52abbb`.
+- Production source under review: `trunk/user/rc/src/init.c` (parent blob `427c0f2c4b33ebadac2c9b83afe510e36631eadd`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- PR #1 remains closed/unmerged.
-- No complete local checkout is available. Do not claim local host tests, ASan, MIPS/uClibc build, TRX, firmware or hardware validation.
+- PR #1 remains closed/unmerged. No complete local checkout is available.
 
-## Active task and implementation state
+## Active task
 
-Close the exact-head validation of the boot firewall/WAN listener containment barrier. The implementation is already present on main and the related policy tests exist:
+Fix PID 1 startup being incorrectly blocked when SIGCHLD handler installation fails, while retaining bounded reaping fallback:
 
-- `trunk/user/rc/src/services.c`: `services_prepare_boot_listener_policy()` independently attempts protected wildcard, remote VPN/WireGuard, and UPnP stop groups. The remote stop registry contains `stop_vpn_server` and conditionally `stop_wireguard`; UPnP uses `stop_upnp` under its lifecycle lock. Each group records its own result and saved errno.
-- `trunk/user/rc/src/firewall_startup_policy.h` and `tests/firewall_startup_policy.c`: group execution preserves each errno, attempts later groups after an earlier failure, checks AP-mode cleanup of remote VPN and UPnP, and skips all groups only when all are authorized.
-- `trunk/user/rc/src/rc.c`: `init_router()` invokes the containment barrier and returns `INIT_ROUTER_RESULT_FATAL` on an unconfirmed stop before calling `start_services_once()`.
-- `start_services_once()` is intentionally responsible for startup, not the pre-service VPN stop. The old VPN checker assertion that expected `vpn_stop_status` inside that function was stale and is replaced in THIS commit by checks for the remote stop registry, saved errno, AP-mode tests, and PID 1's abort-before-start ordering.
-- Other stale UPnP/firewall assertions on parent `321d411` were repaired in commit `285bc34915b44bbc581ffe675f0e968f2dee8707`. Its exact-head Firewall Startup Stability #52145793747, MiniUPnP daemon lifecycle signal #52145793741, and MiniUPnP atomic configuration #52145793782 all completed SUCCESS.
-- On parent `285bc349...`, Process inventory #52145793773 and XY-C1 Firmware Validation #52145793762 were IN_PROGRESS at the last exact-head check. Treat them as pending until queried again.
-- Earlier VPN server lifecycle run #52145433223 on `321d411...` failed only because `scripts/check_vpn_server_lifecycle.py` expected the removed in-function VPN stop code. THIS commit repairs that checker; the VPN workflow result for THIS commit remains to be checked.
+- `init_signals()` installs SIGCHLD separately and reports its status through `sigchld_handler_status`.
+- `pid1_signal_reap_polling_required()` explicitly enables permanent bounded main-loop polling when installation fails; `pid1_signal_console_shell_async_allowed()` permits child supervision under that fallback.
+- The defect was merging `*sigchld_handler_status` into `first_status`. The caller merges `init_signals()`'s return into `signal_status`, and `signal_status==0` is a required gate before `init_router()`; thus an unavailable SIGCHLD handler disabled router services even though polling fallback was active.
+- This slice removes only that reaper-status merge, documents the recoverable fallback, strengthens the PID 1 source checker to prove SIGCHLD failure does not enter the required router-init gate, and extends the policy regression to test fallback-enabled child supervision. Required SIGUSR1/SIGALRM, shutdown/fatal and SIGPIPE setup failures remain required.
+
+## Recent validation / independent main updates
+
+- `5d2db47393516e4a64267ac75c286acdf6963720`: VPN lifecycle #52146218840 PASS and AI handoff docs #52146218825 PASS.
+- `24ebf6ef0c0895e92d2165e7cbf729d1bc36556e`: added AP/router-mode fail-closed preflight before MiniUPnP process scan. Firewall Startup #52146435235 PASS; VPN lifecycle #52146435206 PASS; HTTPD #52146435196 PASS; WAN route #52146435198 PASS. MiniUPnP daemon lifecycle #52146435188 failed only its stale checker assertion `int mode_status not in guarded_firewall_restart`; its five earlier policy/runtime steps passed.
+- `caf75941edfd36ab6f053942c3d326f967dae5a0`: removed those obsolete checker assertions.
+- `cba1078178dac38ba3261d00c4e97bd06b52abbb`: logs unreadable AP/router mode before attempting UPnP containment. Its MiniUPnP daemon lifecycle #52146738699, Process inventory #52146738675 and XY-C1 #52146738723 were queued at last check; other relevant runs were also queued.
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` SHA and query push Actions for THIS commit's exact SHA. Check VPN server lifecycle first, then Process inventory and AI handoff documentation; inspect the failed job logs for any genuine remaining contract mismatch. Do not count the parent `321d411` failure as the result of the corrected checker.
-2. Reconcile any pending Process inventory / XY-C1 runs on `285bc34915b44bbc581ffe675f0e968f2dee8707`; do not poll repeatedly or wait idly.
-3. Once the containment checks pass on the exact landed SHA, close this active barrier task and select the next high-priority stability defect from the whole-repository roadmap rather than re-auditing firewall/UPnP work.
-4. Continue source/test → one atomic commit → exact-SHA push Actions. Create complete Git trees and use non-forced expected-SHA updates only.
+1. Fetch live `main`, then query exact push Actions for the just-created PID 1 commit. Check PID 1 notification queue and HTTPD/security source-check runs first; inspect every failed job log.
+2. Reconcile MiniUPnP daemon lifecycle #52146738699, Process inventory #52146738675 and XY-C1 #52146738723 on `cba1078...`; also resolve pending runs from `caf7594...`. Continue other independent work rather than waiting.
+3. Continue the roadmap's P1 RC/PID 1 startup-result and service-lifecycle queue with a distinct caller-backed defect; do not reopen resolved firewall/UPnP slices without new evidence.
+4. Use source/test → one atomic commit → exact-SHA push Actions. Pending is not PASS; no local checkout/build/test claim.
 
 ## Verification boundary
 
-- THIS commit changes a Python source checker plus this handoff and `dev_log.md`; no production C change.
-- Existing firewall policy regressions passed through Firewall Startup Stability #52145793747 on parent `285bc349...`; no local execution is claimed.
-- Exact-head VPN and AI handoff documentation Actions for THIS commit are pending until queried.
-- Production firmware L3 is NOT VERIFIED; physical-router L4 is NOT VERIFIED.
+- This slice changes PID 1 production source, its policy regression and the exact-source checker; Actions for the resulting SHA are the validation source.
+- No local host test, ASan, MIPS/uClibc build, TRX, firmware L3 or hardware L4 result is claimed.
 
 ## Mandatory handoff checkpoint
 

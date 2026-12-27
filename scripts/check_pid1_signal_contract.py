@@ -78,6 +78,7 @@ assert "if(!sigusr1_status||!sigchld_handler_status||!optional_signal_status)" i
 assert "*sigusr1_status=EIO" in setup_compact
 assert "*sigchld_handler_status=EIO;" in setup_compact
 assert "*optional_signal_status=0;" in setup_compact
+assert "first_status=pid1_signal_status_merge(first_status,*sigchld_handler_status)" not in setup_compact
 assert "signals_event_required,ARRAY_SIZE(signals_event_required)" in setup_compact
 assert "pid1_signal_event_failure_is_optional(signals_event[i])" in setup_compact
 assert "*optional_signal_status=pid1_signal_status_merge(*optional_signal_status,status)" in setup_compact
@@ -104,6 +105,14 @@ poll_resume = body(policy, "pid1_signal_reap_polling_can_resume(")
 assert "sigchld_handler_status == 0 && mask_recovery_status == 0" in poll_resume
 assert "test_sigchld_failure_requires_persistent_reap_polling" in pid1_test
 main_loop_compact = "".join(main_loop.split())
+poll_gate_at = main_loop_compact.index("if(pid1_signal_reap_polling_required(sigchld_handler_status))")
+poll_enable_at = main_loop_compact.index("pid1_sigchld_reap_polling=1;", poll_gate_at)
+router_gate_at = main_loop_compact.index("if(dev_init_status==0&&nvram_node_result==0")
+router_call_at = main_loop_compact.index("router_init_status=init_router();", router_gate_at)
+router_gate = main_loop_compact[router_gate_at:router_call_at]
+assert poll_gate_at < poll_enable_at < router_gate_at
+assert "signal_status==0" in router_gate
+assert "sigchld_handler_status" not in router_gate
 assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status)")
 assert main_loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)") < main_loop_compact.index("control_signal(SIGUSR1,SIG_UNBLOCK)")
 signal_mask = body(policy, "pid1_signal_update_mask")

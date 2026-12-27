@@ -1,3 +1,12 @@
+## 2026-12-27 — Keep PID 1 router startup alive on SIGCHLD polling fallback
+
+- Caller-backed review found `init_signals()` merged `sigchld_handler_status` into its required `first_status`. That return is merged into PID 1's required `signal_status`, which gates `init_router()`; a failed SIGCHLD handler therefore disabled all router startup despite the explicit persistent bounded child-reaping fallback.
+- Removed only the SIGCHLD-to-required-status merge. Required shutdown/fatal, SIGPIPE, SIGUSR1 and SIGALRM setup failures remain unchanged. Extended the PID 1 policy regression to verify that failed handler installation selects polling and still permits async child tracking; strengthened the source checker to verify that the reaper status is excluded from both the required return and the router-init gate.
+- Parent `cba1078178dac38ba3261d00c4e97bd06b52abbb` logs unreadable AP/router mode before UPnP containment. Exact MiniUPnP daemon lifecycle #52146738699, Process inventory #52146738675 and XY-C1 #52146738723 were queued at the last check.
+- No local checkout/test/build claim. Exact-head Actions for this PID 1 change must be checked on its resulting SHA; firmware L3 and hardware L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-27 — Align VPN lifecycle checker with pre-service listener containment
 
 - The exact-head VPN server lifecycle run #52145433223 on `321d411cdc1621681fda58071423a78c142bed3c` failed because `scripts/check_vpn_server_lifecycle.py` still required VPN stop/errno aggregation inside `start_services_once()`. Production now performs fail-closed VPN/WireGuard teardown through `services_prepare_boot_listener_policy()` before ordinary service startup.

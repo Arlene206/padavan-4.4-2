@@ -649,6 +649,9 @@ test_sigchld_failure_requires_persistent_reap_polling(void)
 	assert(pid1_signal_reap_polling_required(0) == 0);
 	assert(pid1_signal_reap_polling_required(EIO) == 1);
 	assert(pid1_signal_reap_polling_required(EACCES) == 1);
+	/* The fallback authorizes child supervision without a SIGCHLD handler. */
+	assert(pid1_signal_console_shell_async_allowed(
+		       EIO, pid1_signal_reap_polling_required(EIO)) == 1);
 
 	/* Unblocking SIGCHLD cannot restore an action that was never installed. */
 	assert(pid1_signal_reap_polling_can_resume(0, 0) == 1);
