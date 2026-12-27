@@ -1,3 +1,11 @@
+## 2026-12-27 — Process inventory integration checker passes exact head
+
+- The checker-only logger stop contract correction in eaa9fdf3c76a5f9c9ab8a8067f2119cb8c8f4276 passed the exact-head Process inventory workflow #52136705140.
+- All 12 push workflows returned for eaa completed successfully; there were no failed or pending runs. Previous exact-head results remain: PID 1 notification #52136381304 and AI handoff docs #52136381220 passed on 38bf9960aa09ee6367a3f4dcc10ab2a52bd82beb; Logger #52134666163 passed on 0e7d03bc0afa14eabf61b68f34bd5c69781c0f1c; Crond #52135355028 passed on d20f33020451f6d255e9b90d9b6d2f92f8ed086c.
+- The stale logger assertion is resolved. No source C change in eaa; no local checkout/build/test or firmware/hardware result is claimed. Next source slice: compare DBDC restart_wifi_wl() / restart_wifi_rt() rollback with the tested wireless restart policy and fix only a demonstrated caller/policy mismatch.
+
+---
+
 ## 2026-12-27 — Align process-inventory integration checker with logger stop-specific finisher
 
 - Exact-SHA Process inventory run #52136120486 on `6f98381226c7032a3053fc65ae8a168f95c2afc0` passed the process inventory consumers, daemon policies, shared-shell regressions and the first 129 checks, then failed only at step 130 (`Verify shared-library and RC integration boundaries`), `scripts/check_process_lifecycle_integration.py:5779`. The integration checker still expected `logger_lifecycle_lock_finish()` on `stop_syslogd()` and `stop_klogd()`; production intentionally uses `logger_lifecycle_stop_lock_finish()` to normalize the captured stop errno. Dedicated Logger tests/checker already cover this newer API.
