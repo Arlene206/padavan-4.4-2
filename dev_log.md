@@ -1,3 +1,10 @@
+## 2026-12-28 07:05 UTC+8 — Repair Aria2 FD9 CI contract and delayed-process fixture
+
+- Parent main: 540016028c26798323615b652e51d7851dffd389.
+- Exact process-identity Action #52180980666 failed because the source contract still expected the pre-split FD9 reassignment output marker. It now asserts both current markers: status UNKNOWN and stop UNKNOWN on independently injected races.
+- Exact storage-hotplug Action #52180980619 passed all prior storage checks and the full Aria2 process-identity fixture cases, then failed in the later startup-status regression: the fake delayed aria2c procfs entry only created fd 7 despite the launcher inheriting fd 9. The new process identity check correctly classified that incomplete fixture UNKNOWN and blocked rollback. The fixture now captures fd 9's resolved target from the start-stop-daemon stub and creates /proc/123/fd/9 for the delayed daemon, matching the real inherited descriptor.
+- Shell syntax passed in both failing Actions; the two specific source-contract/fixture failures above are the reasons for the red conclusions. Exact follow-up Actions pending; no local shell or target L3/L4 claims.
+---
 ## 2026-12-28 06:45 UTC+8 — Isolate Aria2 FD9 race checks for status and stop
 
 - Parent main: `721b5ceb1c9acd312615b77b8754ea359a20ee65`.
