@@ -1,26 +1,25 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 parent/main：`02806aad405c8a55b1706c2617785ff56114f944`；本提交修正 Process workflow 对 `flash_firmware` 的函数名参数。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup recovery/main/backup 检查已在对话开始完成，不重复。
-- 最新产品修复 `7e744542...`：VPN client up/down optional script 的 raw wait status 现在统一归一化为 errno-style status。
-- 最新 checker 修复 `02806aad...`：USB printer hook 的 errno clear 检查从错误的子切片移到完整 `printer_start` 函数体。
+- 本次 parent/main：`d365a19d4bda19f7b3c9baea26a9ede4c2cab085`；本提交继续修正 USB printer hook source checker 的索引坐标一致性。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复与 main/backup 核查在本轮开头完成。
+- 产品修复 `7e744542...`：VPN client up/down script wait-status 归一化已被 VPN server lifecycle/route callback regressions 验证通过。
 
-## Exact-SHA CI
-- `7e744542...` VPN client DNS restore #52086050143 SUCCESS；VPN server lifecycle #52086050041 SUCCESS（含 route lease source checker 和 callback policy）；VPNC attach #52086050177 SUCCESS；Process inventory #52086050188 SUCCESS。
-- 同一 SHA 的 XY-C1 #52086050114、Wireless DBDC #52086050144 在最后查询仍 IN_PROGRESS；NVRAM transaction #52086050003 SUCCESS。
-- Process full lifecycle #52086049989 FAIL：firmware-update service snapshot and selective rollback C regression PASS，inline source checker 随后调用 `c_function_body(rc, "flash_firmware(void)")`，而 helper 自己会再追加 `(`，最终找不到 `flash_firmware(void)(`。本提交只将参数改为 `flash_firmware`。
-- USB storage on `02806aad...` #52086291937 上次查询 IN_PROGRESS；更早的 `7013c1...` fail 原因是 errno clear check 放在以 command 开始的 `hook_launch` 子片段内，本提交已改到完整函数体定位。
+## CI 状态
+- Shared `_eval` #52084956026 SUCCESS；GPIO #52085277003 SUCCESS；VPN server #52086050041 (7e74454) SUCCESS；VPN DNS restore #52086050143 SUCCESS；VPNC attach #52086050177 SUCCESS；Process inventory #52086050188 SUCCESS。
+- Process full #52086049989 (7e74454) FAIL 于 `flash_firmware` checker helper 收到带括号函数名；本提交 `d365a19...` 将参数改为裸函数名，等待新 SHA Process Actions #52086564650。
+- USB storage #52086291937 (02806aad) 失败于 printer hook ordering tuple：前述 checker 将完整函数的 absolute offsets 与 slice-relative offsets 混用。本提交统一为完整 `printer_start` offsets。
+- XY-C1 #52086050114 与 Wireless DBDC #52086050144 在最后一次检查仍 in_progress；NVRAM #52086050003 SUCCESS。
 
 ## 下一项第一任务
-1. 核验本提交 exact-head Process lifecycle，确认 firmware-update source checker 通过；若仍失败按新 log 修复。
-2. 核验 `02806aad...` USB storage workflow，确认 printer hook 顺序 contract pass。
-3. 复查 `7e744542...` XY-C1/DBDC 最终结果；PENDING 时继续其它独立任务。
-4. 继续有证据地处理 raw wait-status 和 errno-style return 的边界，保持 process presence tri-state 语义不变。
+1. 检查本提交 exact-head USB storage workflow，确认新的 hook-order assertion 通过；若仍失败，依次按 traceback 修。
+2. 检查 `d365a19...` Process lifecycle #52086564650 的完成状态，确认 `flash_firmware` source checker 新参数有效。
+3. 检查 `7e74454...` XY-C1/DBDC 是否完成；不要用不同 SHA 的 Build/TRX 结果拼接 L3。
+4. 继续审查剩余 errno-style shell command callers，保持 process presence tri-state 不变。
 
 ## 验证边界
-- 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或实机验证通过。
-- L3 仍需同一产品源 SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证未完成。
+- 无完整本地 checkout/toolchain；未声称本地 C/Python、MIPS 或硬件测试通过。
+- L3 仅同一产品源 SHA 的 XY-C1 build、TRX verify、artifact upload 全 PASS；L4 实机未完成。
 ---
 
 # 2026-12-26 接力检查点（最新）

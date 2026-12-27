@@ -1,3 +1,12 @@
+## 2026-12-27 — 统一 USB printer hook 顺序断言的索引坐标
+
+- USB storage #52086291937（SHA `02806aad405c8a55b1706c2617785ff56114f944`）在 printer hook checker 最后顺序元组失败，前置声明、errno clear 检查均已通过。
+- 失败原因是比较 `hook_errno_clear_at` / `hook_command_at`（相对完整 `printer_start`）与 `hook_launch.index(...)`（相对子切片 `hook_launch`）的偏移量，坐标基准不一致。
+- checker 现在统一从完整 `printer_start` 计算 errno capture、normalization、failure gate、aggregation 的绝对位置，并在同一坐标系中比较；hook 子切片仍负责校验局部语句确实存在。无生产代码修改。
+- Parent SHA：d365a19d4bda19f7b3c9baea26a9ede4c2cab085。当前 run fail 是 source-checker 索引逻辑问题，需新 SHA Actions 验证。
+
+---
+
 ## 2026-12-27 — 修正 firmware-update rollback checker 的函数名参数
 
 - Process inventory/lifecycle run #52086049989（SHA `7e7445422cd4ab04a12d4c193e349921fe9900c9`）中 firmware-update snapshot 和 selective rollback regression 本身 PASS，随后 inline checker 抛出 `AssertionError: missing function definition: flash_firmware(void)`。

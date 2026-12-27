@@ -1426,6 +1426,10 @@ jobs:
           assert "int hook_wait_status, hook_errno;" in usb
           hook_command_at = printer_start.index("hook_wait_status = doSystem(")
           hook_errno_clear_at = printer_start.rfind("errno = 0;", 0, hook_command_at)
+          hook_errno_capture_at = printer_start.index("hook_errno = errno;", hook_command_at)
+          hook_normalize_at = printer_start.index("rc_service_system_command_status(", hook_errno_capture_at)
+          hook_failure_gate_at = printer_start.index("if (start_status != 0)", hook_normalize_at)
+          hook_aggregate_at = printer_start.index("first_status = rc_first_service_start_status(", hook_failure_gate_at)
           assert hook_errno_clear_at >= 0
           assert "hook_errno = errno;" in hook_launch
           hook_launch_compact = "".join(hook_launch.split())
@@ -1435,10 +1439,10 @@ jobs:
           assert (
               hook_errno_clear_at
               < hook_command_at
-              < hook_launch.index("hook_errno = errno;")
-              < hook_launch_compact.index("rc_service_system_command_status(")
-              < hook_launch.index("if (start_status != 0)")
-              < hook_launch.index("first_status = rc_first_service_start_status(")
+              < hook_errno_capture_at
+              < hook_normalize_at
+              < hook_failure_gate_at
+              < hook_aggregate_at
           )
           assert "return first_status;" in printer_start
 
