@@ -1,20 +1,21 @@
 # 2026-12-27 接力检查点更新
 
 ## 当前基线
-- 本轮开发父提交：`main` SHA `9bbfb06e042c02ae23437e59f38c59ee4491f577`。本次仅修正 Process source checker 并更新连续开发记录，没有改动产品 C 源码。
-- Process lifecycle run #52090905566（失败 SHA `360030d395e8dd9e549db52814a4f67667c0b67c`，job `161069229487`）在 RC integration checker 中失败：`5GHz KickStaRssiLow command must preserve errno`。
-- 根因已确认：`net_wifi.c::start_8021x_wl()` 与 `start_8021x_rt()` 均先清零 errno、调用 `doSystem()`、立即捕获 errno，再使用 `rc_service_system_command_status()` 归一化原始 `system(3)` wait status。旧 checker 错误要求 `rc_service_start_status_with_errno()`；后者适用于 daemon/eval 启动返回值，不适用于 shell wait status。
-- `scripts/check_process_lifecycle_integration.py` 已按真实实现同步这两个频段和两个 RSSI 设置的共同断言，仍检查 errno 捕获及归一化调用；无产品 C 源码变更。
+- 本轮父提交：`main` SHA `e93c208dbd7170cbdff2a47ece81656facb58394`。本提交只修正 RC integration source checker，不修改产品 C 源码。
+- 父 SHA 的 Process lifecycle run #52093867229（job `161078764061`）FAIL：156-step job 已完成，最后的 `scripts/check_process_lifecycle_integration.py:3519` 抛出 `ValueError: substring not found`。
+- 根因已确认：真实 `rc.c::init_router()` 对 `copyscripts.sh` 的调用先写入 `copyscripts_wait_status = system(...)`，立即捕获 errno，再以 `rc_service_system_command_status()` 归一化 wait status；旧 checker 错误匹配 `copyscripts_status = system(...)` 和 `rc_service_start_status_with_errno()`。产品源码的错误传播和 first-error aggregation 已实现，不应为匹配旧断言而改动。
+- 本提交将 checker 对齐到 raw wait status → errno capture → system-command normalization → 三字段诊断 → boot first-error aggregation，并额外验证 raw wait status/errno 确实传给 normalizer、三字段诊断确实包含相应变量。
+- 父 SHA 的 AI handoff run #52093867245 PASS。Process run 失败是 checker 断言过时；不把父 SHA 结果当成本提交 CI 结果。
 
 ## 下一项第一任务
-1. 检查本次 checker 修复提交对应的 Process lifecycle 与 AI handoff push Actions；只接受 `head_sha` 等于本次提交 SHA 的结果。若失败，依据第一个因果 traceback/log 继续修复。
-2. PENDING 不阻塞独立工作；不空等。继续路线图 P1：RC/PID 1 启动结果传播和服务生命周期，先检查 `init_router()` 的 `setsid()` 失败门、`init_router_session_identity_matches()` 对 EPERM 的约束，以及到 PID 1 启动聚合的完整调用路径。
-3. 随后沿同一调用链检查 PID-file ENOENT 与 procfs UNKNOWN、signal-mask/child-reap 失败，以及 cleanup 后 first-error 是否在 caller 聚合中保留；每次只修复有源码证据的独立缺陷。
-4. 每次写入前重新读取 live `main`，使用完整 Git tree + 单一 commit，并以 expected SHA、force=false 更新 main。
+1. 检查本提交 Process lifecycle 与 AI handoff 的 exact-head push Actions；只有 `head_sha` 与新提交 SHA 相同才计入。若 Process 再失败，按首个 traceback 继续修正或调查真实缺陷。
+2. 不重复启动协议/备份审计。继续 P1：PID 1 `init_main_loop()` 的 `setsid()` EPERM identity gate、`init_router()` 调用门和 result aggregation 已对照源码与已有 CI 回归覆盖；当前未发现可证实缺陷。下一步沿 PID-file producer/consumer 调用链审查 ENOENT 与 procfs UNKNOWN 的区别，重点确认 UNKNOWN 不会被降格为 absent 或授权 signal/cleanup。
+3. 随后检查 child-reap/signal-mask 错误是否始终保留 pending supervision，以及各 shutdown/rollback cleanup first-error 是否继续传递到最终 caller；只修复可证明的问题。
+4. 每个任务重新读取 live `main`，构建完整 Git tree + 单一 commit，再用 expected SHA、force=false CAS 更新。
 
 ## 验证边界
-- 当前环境无完整本地 checkout；本轮未执行本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建。
-- 本次 exact-head Actions 尚需核验；旧 SHA 的 FAIL 不得归因到新提交。没有本轮 XY-C1 Build/TRX/artifact 或实机验证证据；Firmware L3 与硬件 L4 均未验证。
+- 当前环境没有完整本地 checkout；本轮未执行本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建。父 SHA CI 上的前序通过步骤不能替代新 SHA 测试。
+- 本提交的 Process 与 AI handoff exact-head Actions 待验证；没有本轮 XY-C1 Build/TRX/artifact 或实机验证证据。Firmware L3 与硬件 L4 均未验证。
 - 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 继续只读；所有开发仅在 `main`。
 
 ---

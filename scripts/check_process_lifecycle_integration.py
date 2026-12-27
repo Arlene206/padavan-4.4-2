@@ -3515,18 +3515,20 @@ detect_internet_errno_at = boot_router.index("int detect_internet_start_errno = 
 detect_internet_log_at = boot_router.index("detect_internet boot launch failed (status=%d, errno=%d)", detect_internet_errno_at)
 assert detect_internet_call_at < detect_internet_errno_at < detect_internet_log_at
 assert "detect_internet_start_status, detect_internet_start_errno);" in boot_router[detect_internet_log_at:]
-copyscripts_call = 'copyscripts_status = system("/usr/bin/copyscripts.sh");'
+# system(3) returns a wait status, so capture errno immediately and use
+# the system-command normalizer rather than the daemon/eval start normalizer.
+copyscripts_call = 'copyscripts_wait_status = system("/usr/bin/copyscripts.sh");'
 copyscripts_call_at = boot_router.index(copyscripts_call)
 copyscripts_errno_clear_at = boot_router.rfind("errno = 0;", 0, copyscripts_call_at)
 copyscripts_errno_capture_at = boot_router.index(
     "copyscripts_errno = errno;", copyscripts_call_at
 )
 copyscripts_normalize_at = boot_router.index(
-    "copyscripts_status = rc_service_start_status_with_errno(",
+    "copyscripts_status = rc_service_system_command_status(",
     copyscripts_errno_capture_at,
 )
 copyscripts_log_at = boot_router.index(
-    "startup script/CA trust-store preparation failed (status=%d, errno=%d)",
+    "startup script/CA trust-store preparation failed (status=%d, wait_status=%d, errno=%d)",
     copyscripts_normalize_at,
 )
 copyscripts_merge_at = boot_router.index(
@@ -3537,6 +3539,12 @@ assert (
     < copyscripts_errno_capture_at < copyscripts_normalize_at
     < copyscripts_log_at < copyscripts_merge_at
 )
+assert "copyscripts_wait_status, copyscripts_errno);" in boot_router[
+    copyscripts_normalize_at:copyscripts_log_at
+]
+assert "copyscripts_status, copyscripts_wait_status," in boot_router[
+    copyscripts_log_at:copyscripts_merge_at
+]
 assert "test_boot_start_errno_aggregation_preserves_errno_and_first_failure" in service_status_test
 assert boot_router.index("storage_load_time();") < boot_router.index(
     "int timezone_status = set_timezone();"

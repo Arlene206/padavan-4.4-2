@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 copyscripts.sh raw wait-status checker 契约
+
+- 父 SHA `e93c208dbd7170cbdff2a47ece81656facb58394` 的 Process run #52093867229（job `161078764061`）在最后的 RC integration checker 失败：`check_process_lifecycle_integration.py:3519` 因旧式 `copyscripts_status = system(...)` 查找不到当前源码而抛出 ValueError。
+- 实际 `rc.c::init_router()` 使用 `copyscripts_wait_status = system(...)`、立即保存 errno、调用 `rc_service_system_command_status()`，诊断输出 normalized status/raw wait status/errno，并把 normalized status 纳入 `boot_services_status` first-error 聚合。旧断言混用了 daemon start-status normalizer；产品实现无需修改。
+- 修正 checker 以验证当前变量、system wait-status normalizer、errno/raw wait status 参数传递、三字段日志和聚合顺序；补充明确的 raw 参数断言。
+- 本记录随本提交写入；新 SHA 的 Process 与 AI handoff exact-head CI 待核验。未执行本地完整 checkout/编译。
+
+---
+
 ## 2026-12-27 — 对齐 802.1X KickStaRssiLow shell wait-status checker 契约
 
 - Process run #52090905566（失败 SHA `360030d395e8dd9e549db52814a4f67667c0b67c`，job `161069229487`）在 RC integration checker 中报错：`5GHz KickStaRssiLow command must preserve errno`。
