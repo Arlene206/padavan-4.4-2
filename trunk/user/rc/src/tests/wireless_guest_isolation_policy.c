@@ -180,6 +180,21 @@ test_guest_activation_unknown_link_state_requires_rollback(void)
 }
 
 static void
+test_guest_activation_policy_blocked_state_rolls_back(void)
+{
+	assert(wireless_guest_activation_policy_rollback_required(EIO, 0, 2, 0, 0));
+	assert(wireless_guest_activation_policy_rollback_required(0, 1, 2, EACCES, 0));
+	assert(!wireless_guest_activation_policy_rollback_required(0, 0, 2, 0, 0));
+	assert(!wireless_guest_activation_policy_rollback_required(0, 1, 1, 0, 0));
+	assert(!wireless_guest_activation_policy_rollback_required(0, 1, 3, 0, 0));
+	assert(wireless_guest_activation_policy_rollback_required(0, 0, 2, 0, 1));
+	assert(wireless_guest_activation_policy_rollback_required(0, 1, 1, 0, 1));
+	assert(wireless_guest_activation_policy_rollback_required(0, 1, 3, 0, 1));
+	assert(wireless_guest_activation_policy_rollback_required(0, 0, 2, -EIO, 0));
+	assert(!wireless_guest_activation_policy_rollback_required(0, 1, 2, 0, 1));
+}
+
+static void
 test_guest_vif_must_be_down_when_main_ap_is_down(void)
 {
 	/* Main down + guest confirmed down is a harmless enable no-op. */
@@ -463,6 +478,7 @@ main(void)
 	test_interface_flag_read_errors_are_not_reported_as_down();
 	test_unknown_guest_link_state_still_requests_down();
 	test_guest_activation_unknown_link_state_requires_rollback();
+	test_guest_activation_policy_blocked_state_rolls_back();
 	test_guest_vif_must_be_down_when_main_ap_is_down();
 	test_router_guest_bridge_isolation_failure_rolls_back_requested_ap();
 	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();

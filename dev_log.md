@@ -1,3 +1,10 @@
+## 2026-12-27 — Fail closed when guest-radio activation policy is disabled or unreadable
+
+- Review of `control_guest_wl()` and `control_guest_rt()` found both enable paths returned early when radio/mode NVRAM reads failed, or when the radio was OFF / mode_x was 1 or 3. Those returns bypassed guest VIF state inspection and down/detach/verify rollback, allowing stale-UP or UNKNOWN guest APs to remain bridged while activation policy was unverified or disallowed. The 2.4GHz mode-read error also recorded `radio_status` instead of `mode_status`.
+- Added a shared policy helper and host regression cases: read failures always require rollback; a blocked radio/mode is a no-op only when the guest VIF is confirmed DOWN; UP or UNKNOWN state enters fail-closed rollback. Applied to 5GHz and 2.4GHz paths; RT3352 MII retains dual-candidate bridge cleanup when AP/router mode is unknown. Source-order simulation PASS; local C compiler/checker NOT RUN. Exact-head Wireless Radio State and Process Actions pending.
+
+---
+
 ## 2026-12-27 — Align ttyd protected-boot diagnostic contract
 
 - Exact Process run `52034711451` on `dbc7bdb` passed the function-definition and compact SkipDBv2 corrections, then failed the protected optional-listener source assertion at line 4026. The APP_TTYD production branch logs both `status=%d` and `errno=%d` with `ttyd_start_status, ttyd_start_errno`; the checker still expected a status-only diagnostic.

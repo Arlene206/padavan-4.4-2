@@ -169,6 +169,24 @@ wireless_guest_activation_unknown_requires_rollback(int guest_on, int state_stat
 }
 
 /*
+ * Unknown radio/mode configuration must fail closed. When activation is
+ * blocked, a confirmed-down guest stays a no-op; a live or unknown guest VIF
+ * must enter the normal down/detach/verify rollback sequence.
+ */
+static inline int
+wireless_guest_activation_policy_rollback_required(int policy_status,
+						   int radio_on, int mode_x,
+						   int guest_state_status,
+						   int guest_is_up)
+{
+	if (policy_status != 0)
+		return 1;
+	if (radio_on != 0 && mode_x != 1 && mode_x != 3)
+		return 0;
+	return guest_state_status != 0 || guest_is_up != 0;
+}
+
+/*
  * A main AP can be down during an incomplete radio transition. Do not treat
  * that as a harmless guest-enable no-op if the guest VIF is still live or
  * its link state cannot be read: both cases require fail-closed cleanup.

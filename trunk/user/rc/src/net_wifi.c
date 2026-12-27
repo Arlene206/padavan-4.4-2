@@ -4665,6 +4665,7 @@ control_guest_wl(int guest_on, int manual)
 	int operation_status;
 	int isolation_status;
 	int state_status;
+	int activation_policy_status = 0;
 	int main_is_up = 0;
 	int guest_is_up = 0;
 	int rollback_candidate = 0;
@@ -4676,6 +4677,7 @@ control_guest_wl(int guest_on, int manual)
 #if BOARD_HAS_5G_RADIO
 	if (guest_on) {
 		radio_status = wireless_nvram_get_int_status("wl_radio_x", &radio_on);
+		activation_policy_status = radio_status;
 		if (radio_status != 0) {
 			errno = radio_status;
 			logmessage(LOGNAME,
@@ -4683,20 +4685,43 @@ control_guest_wl(int guest_on, int manual)
 				   radio_status);
 			wireless_guest_isolation_status_record(&control_status,
 				"read 5GHz radio state before guest activation", radio_status);
-			return wireless_guest_isolation_control_result(0, &control_status);
+		} else {
+			mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
+			activation_policy_status = mode_status;
+			if (mode_status != 0) {
+				errno = mode_status;
+				logmessage(LOGNAME,
+					   "5GHz guest AP activation deferred: cannot read mode_x (status=%d)",
+					   mode_status);
+				wireless_guest_isolation_status_record(&control_status,
+					"read 5GHz radio mode before guest activation", mode_status);
+			}
 		}
-		mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
-		if (mode_status != 0) {
-			errno = mode_status;
-			logmessage(LOGNAME,
-				   "5GHz guest AP activation deferred: cannot read mode_x (status=%d)",
-				   mode_status);
+		if (wireless_guest_activation_policy_rollback_required(
+				activation_policy_status, radio_on, i_mode_x, 0, 0)) {
+			rollback_on_unknown = 1;
+			goto finish_wl;
+		}
+		if (!radio_on || i_mode_x == 1 || i_mode_x == 3) {
+			state_status = wireless_guest_interface_state_checked(ifname_ap,
+								      &guest_is_up);
 			wireless_guest_isolation_status_record(&control_status,
-				"read 5GHz radio mode before guest activation", mode_status);
-			return wireless_guest_isolation_control_result(0, &control_status);
-		}
-		if (i_mode_x == 1 || i_mode_x == 3 || !radio_on)
+				"inspect 5GHz guest AP state while radio activation is disabled",
+				state_status);
+			if (wireless_guest_activation_policy_rollback_required(
+				    0, radio_on, i_mode_x, state_status, guest_is_up)) {
+				if (state_status != 0) {
+					rollback_on_unknown = 1;
+				} else {
+					rollback_candidate = 1;
+					wireless_guest_isolation_status_record(&control_status,
+						"guest AP active while radio or mode disallows AP",
+						-ENETDOWN);
+				}
+				goto finish_wl;
+			}
 			return 0;
+		}
 	}
 
 	if (guest_on) {
@@ -4832,6 +4857,7 @@ control_guest_rt(int guest_on, int manual)
 	const char *ifname_ap = wireless_guest_rt_interface_ifname();
 	int radio_on = 0, radio_status;
 	int i_mode_x = 0, mode_status;
+	int activation_policy_status = 0;
 #if defined(USE_RT3352_MII)
 	int is_ap_mode = 0, ap_mode_status, ap_mode_known = 0;
 	const char *bridge_ifname = IFNAME_INIC_GUEST_VLAN;
@@ -4842,6 +4868,7 @@ control_guest_rt(int guest_on, int manual)
 	wireless_guest_isolation_status_reset(&control_status);
 	if (guest_on) {
 		radio_status = wireless_nvram_get_int_status("rt_radio_x", &radio_on);
+		activation_policy_status = radio_status;
 		if (radio_status != 0) {
 			errno = radio_status;
 			logmessage(LOGNAME,
@@ -4849,20 +4876,43 @@ control_guest_rt(int guest_on, int manual)
 				   radio_status);
 			wireless_guest_isolation_status_record(&control_status,
 				"read 2.4GHz radio state before guest activation", radio_status);
-			return wireless_guest_isolation_control_result(0, &control_status);
+		} else {
+			mode_status = wireless_nvram_get_int_status("rt_mode_x", &i_mode_x);
+			activation_policy_status = mode_status;
+			if (mode_status != 0) {
+				errno = mode_status;
+				logmessage(LOGNAME,
+					   "2.4GHz guest AP activation deferred: cannot read mode_x (status=%d)",
+					   mode_status);
+				wireless_guest_isolation_status_record(&control_status,
+					"read 2.4GHz radio mode before guest activation", mode_status);
+			}
 		}
-		mode_status = wireless_nvram_get_int_status("rt_mode_x", &i_mode_x);
-		if (mode_status != 0) {
-			errno = mode_status;
-			logmessage(LOGNAME,
-				   "2.4GHz guest AP activation deferred: cannot read mode_x (status=%d)",
-				   mode_status);
+		if (wireless_guest_activation_policy_rollback_required(
+				activation_policy_status, radio_on, i_mode_x, 0, 0)) {
+			rollback_on_unknown = 1;
+			goto finish_rt;
+		}
+		if (!radio_on || i_mode_x == 1 || i_mode_x == 3) {
+			state_status = wireless_guest_interface_state_checked(ifname_ap,
+								      &guest_is_up);
 			wireless_guest_isolation_status_record(&control_status,
-				"read 2.4GHz radio mode before guest activation", mode_status);
-			return wireless_guest_isolation_control_result(0, &control_status);
-		}
-		if (i_mode_x == 1 || i_mode_x == 3 || !radio_on)
+				"inspect 2.4GHz guest AP state while radio activation is disabled",
+				state_status);
+			if (wireless_guest_activation_policy_rollback_required(
+				    0, radio_on, i_mode_x, state_status, guest_is_up)) {
+				if (state_status != 0) {
+					rollback_on_unknown = 1;
+				} else {
+					rollback_candidate = 1;
+					wireless_guest_isolation_status_record(&control_status,
+						"guest AP active while radio or mode disallows AP",
+						-ENETDOWN);
+				}
+				goto finish_rt;
+			}
 			return 0;
+		}
 	}
 #if defined(USE_RT3352_MII)
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
