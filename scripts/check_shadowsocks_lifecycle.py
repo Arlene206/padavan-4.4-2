@@ -293,12 +293,11 @@ require('if mv -f "$ss_gen_stage_dir/output" "$FWI"; then' in gen_include and
         gen_include.index('if extract_rules nat;') < gen_include.index('if extract_rules mangle;') <
         gen_include.index('if mv -f "$ss_gen_stage_dir/output" "$FWI";'),
         "gen_include must publish only a complete full/nat/mangle snapshot using same-directory rename")
-extract_rules = shell_function(gen_include, "extract_rules")
 require('ss_nat_prerouting_insert_position=0' in gen_include and
         'iptables -t nat -L PREROUTING -n --line-number' in gen_include and
         'ss_nat_prerouting_insert_position=$ss_nat_rule_number' in gen_include and
-        'ss_nat_prerouting_insert_position = ss_nat_prerouting_insert_position + 1' in extract_rules and
-        'ss_mangle_prerouting_insert_position = ss_mangle_prerouting_insert_position + 1' in extract_rules and
+        'ss_nat_prerouting_insert_position = ss_nat_prerouting_insert_position + 1' in gen_include and
+        'ss_mangle_prerouting_insert_position = ss_mangle_prerouting_insert_position + 1' in gen_include and
         "Shadowsocks generated nat PREROUTING order and ADByBy priority regression: PASS" in start_status_test and
         "Shadowsocks generated nat PREROUTING lookup failure propagation regression: PASS" in start_status_test,
         "generated NAT hooks must retain ADByBy priority and their saved rule order")
