@@ -32,6 +32,9 @@ legacy_migration_test = (root / "trunk/user/rc/src/tests/rc_nvram_legacy_migrati
 result_policy = (root / "trunk/user/rc/src/init_router_result_policy.h").read_text()
 result_test = (root / "trunk/user/rc/src/tests/init_router_result_policy.c").read_text()
 script = (root / "trunk/user/scripts/files/sbin/dev_init.sh").read_text()
+file_lock_source = (root / "trunk/user/shared/src/bin_sem_asus.c").read_text()
+file_lock_directory_policy = (root / "trunk/user/shared/src/file_lock_directory_policy.h").read_text()
+storage_operation_lock = (root / "trunk/user/rc/src/storage_operation_lock.h").read_text()
 mtd_storage_script = (root / "trunk/user/scripts/files/sbin/mtd_storage.sh").read_text()
 copyscripts = (root / "trunk/user/scripts/files/usr/bin/copyscripts.sh").read_text()
 workflow = (root / ".github/workflows/process-lifecycle-regression.yml").read_text()
@@ -176,6 +179,8 @@ for command in required_mounts:
 
 var_run_guard = normalized.index("required_dir 777 /var/run || exit 1")
 var_lock_guard = normalized.index("required_dir 1777 /var/lock || exit 1")
+storage_lock_provision = normalized.index(
+    "required_lock_file /var/lock/storage.lock || exit 1")
 var_mount = normalized.index("required_mount -t tmpfs tmpfs /var -o size=$size_var || exit 1")
 tmp_guard = normalized.index("required_dir 1777 /tmp || exit 1")
 dhcp_route_state_provision = normalized.index(
@@ -186,8 +191,14 @@ watchdog_lock_provision = normalized.index(
 samba_lock_provision = normalized.index(
     "required_lock_file /tmp/samba-config.lock || exit 1")
 mdev_scan = normalized.index("mdev -s || exit 1")
-assert var_mount < var_run_guard < var_lock_guard < mdev_scan, (
-    "the root-owned sticky /var/lock directory must exist before device coldplug")
+file_lock = c_function(file_lock_source, "file_lock(char *tag)")
+file_lock_compact = " ".join(file_lock.split())
+assert '#define BIN_SEM_LOCK_DIR "/var/lock"' in file_lock_source
+assert '#define STORAGE_OPERATION_LOCK_TAG "storage"' in storage_operation_lock
+assert "file_lock_directory_policy_validate(&lock_dir_status)" in file_lock
+assert 'path_length = snprintf(fn, sizeof(fn), "%s/%s.lock", BIN_SEM_LOCK_DIR, tag);' in file_lock_compact
+assert var_mount < var_run_guard < var_lock_guard < storage_lock_provision < mdev_scan, (
+    "the exact /var/lock/storage.lock used by file_lock(\"storage\") must be root-provisioned before coldplug")
 assert tmp_guard < dhcp_route_state_provision < watchdog_lock_provision < mdev_scan, (
     "DHCP route ownership namespace must be root-provisioned before coldplug"
 )
