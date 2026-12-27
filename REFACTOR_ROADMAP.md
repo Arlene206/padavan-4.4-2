@@ -1,19 +1,11 @@
-## 2026-12-27 — Wireless 802.1X boot rollback CI coverage CLOSED
+## 2026-12-27 — SkipDBv2 Regression: align GPIO boot contract with errno tracking (ACTIVE P1)
 
-- Dedicated workflow and source-contract checker committed in `b7424f8100b7edc41f88504b54c423902828366d`. Exact-head workflow #52069989959 PASS: GNU89/Werror/ASan/UBSan C policy regression and production boot/PID 1 source contract both succeeded.
-- All workflows triggered by `b7424f8100b7edc41f88504b54c423902828366d` completed PASS: 802.1X boot rollback #52069989959; AI handoff #52069989924; workflow size guard #52069989998; HTTPD security #52069989887; 802.1x event-loop #52069989933; MiniUPnP suites #52069989954/#52069989945/#52069989899/#52069989859/#52069989920/#52069989938.
-- The existing policy regression is now compiled/run and its complete production caller chain is checked on every relevant push/PR path. Product C and the existing policy test were unchanged; this coverage gap is CLOSED.
-- PID-file batch identity regression remains CLOSED: #52054057712/#52054057761/#52054057745 PASS on `83614ec7795233c89e5402ebe1ce48031dabca09`. Firmware L3 and physical-router L4 remain NOT VERIFIED.
-- Next: continue a distinct caller-backed P1 service/network-state investigation; do not repeat completed PID 1, WebDAV, wireless rollback, or Shadowsocks audits.
-
----## 2026-12-26 — Propagate RC syslog timezone setup status
-
-- `start_syslogd_unlocked()` now reports `setenv_tz()` failures while still attempting local syslog; negative legacy results normalize to positive `EIO`. Source, logger policy regression and stale-checker correction are committed: `02eaed6`, `4e9400d`, current `fab29067e6d123b69e7057e1817d895d9e60eac0`.
-- Exact current-head Logger #51942410429 and Process inventory #51942410473 PASS; Process fail-closed #51942410417 and XY-C1 #51942410408 remain IN_PROGRESS. Prior XY #51941635594 on `02eaed6` was also IN_PROGRESS (Build/TRX/artifact not yet verified); no new L3 claim.
-- Next: inspect exact current-head Process and XY results/logs, then continue a distinct caller-backed P1 task. Previously completed PID 1/stop-services caller audits are not to be repeated without new evidence.
+- Historical SkipDBv2 Regression #52030405725 failed on SHA `08b39b616c5e6e662b119026acf3b8e3a1e0dc13` at a stale checker literal requiring `rc_first_service_start_status(start_status, start_gpio_btn());`.
+- Production `services.c` now captures `gpio_btn_start_status` and `gpio_btn_start_errno` separately, then aggregates with `rc_service_start_status_with_errno()`; this change was introduced to preserve the launcher errno through boot diagnostics. The old source-contract literal no longer represents current behavior.
+- This slice replaces that obsolete assertion with the exact declaration/call/errno-capture/aggregate block. Product code and SkipDBv2 regression binaries are not changed. Verify the SkipDBv2 workflow on the exact new SHA; later assertions may expose further independent drift.
+- Previously closed: 802.1X boot rollback dedicated CI (exact run #52069989959 PASS), WebDAV lifecycle (exact #52069004130 PASS), PID-file batch identity tests (#52054057712/#52054057761/#52054057745 PASS). Firmware L3 / hardware L4 remain NOT VERIFIED.
 
 ---
-
 
 ## 2026-12-11 — Fail-closed IPTV bridge readiness; XY-C1 L3 verified
 

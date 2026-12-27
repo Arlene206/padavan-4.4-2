@@ -3514,7 +3514,7 @@ checks = {
         "#if defined(APP_SKIPDBV2)",
         'doSystem("/usr/sbin/skipd -d /etc/storage/db");',
         "#endif",
-        "rc_first_service_start_status(start_status, start_gpio_btn());",
+        "\t\tint gpio_btn_start_status, gpio_btn_start_errno;\n\n\t\terrno = 0;\n\t\tgpio_btn_start_status = start_gpio_btn();\n\t\tgpio_btn_start_errno = errno;\n\t\tstart_status = rc_service_start_status_with_errno(\n\t\t\tstart_status, gpio_btn_start_status, gpio_btn_start_errno);",
     ],
     "trunk/linux-4.4.x/arch/mips/boot/dts/ralink/xy-c1.dts": [
         'compatible = "gpio-keys-polled";',

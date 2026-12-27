@@ -1,3 +1,11 @@
+## 2026-12-27 — 修复 SkipDBv2 workflow 中过时的 GPIO startup contract
+
+- 历史 SkipDBv2 Regression #52030405725 在 SHA `08b39b616c5e6e662b119026acf3b8e3a1e0dc13` 未能通过源码契约检查：checker 仍要求旧的 `rc_first_service_start_status(start_status, start_gpio_btn());`。
+- 当前 `services.c` 已采用 `gpio_btn_start_status/gpio_btn_start_errno`，在 `start_gpio_btn()` 后立即保存 errno，并通过 `rc_service_start_status_with_errno()` 聚合；生产代码本身是更新后的实现。
+- 本次仅将 `scripts/check_skipdbv2_regression.py` 的旧字符串替换为完整的新声明、启动、errno 保存和状态汇总代码块；未修改产品 C 或 SkipDBv2 数据库实现。新 SHA 的 SkipDBv2 Actions 待验证。
+
+---
+
 ## 2026-12-27 — 802.1X boot rollback 专项 CI exact-head 全部通过
 
 - 代码提交 `b7424f8100b7edc41f88504b54c423902828366d` 新增 `.github/workflows/wireless-auth-start-rollback.yml` 和 `scripts/check_wireless_auth_start_rollback.py`。专项 run #52069989959 PASS，编译/运行既有 GNU89 policy regression 与生产调用链 checker 两步均 PASS。

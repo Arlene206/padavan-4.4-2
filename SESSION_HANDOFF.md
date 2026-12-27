@@ -1,27 +1,28 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 live `main`：`b7424f8100b7edc41f88504b54c423902828366d`（802.1X boot rollback CI 覆盖提交）；备份分支 `backup/pre-plugin-overhaul-2026-11-14` 仍为冻结归档，未修改。
-- 本次代码、测试覆盖和先前接力记录更新均采用完整 tree + 单一 commit；main 更新通过 expected-SHA non-force。
-- 最近一次代码提交：`test(wireless): add dedicated 802.1x boot rollback CI`。
+- 本切片开始时 live `main`：`8ed71ba1e496765e6d867e635f8c0d4776e2f879`。
+- `backup/pre-plugin-overhaul-2026-11-14` 是冻结归档分支，保持只读。
+- 多文件变更使用完整 Git tree + 单一 commit；`main` 仅通过 expected-SHA、non-force 更新。
 
-## 本轮已关闭
-- 802.1X boot rollback 专项 workflow #52069989959 PASS；job 的 C policy regression 编译/执行与 production boot/PID 1 source-contract 两个步骤均 PASS。
-- 精确 SHA `b7424f8100b7edc41f88504b54c423902828366d` 的全部 push workflows 均 PASS：AI handoff #52069989924、workflow size guard #52069989998、HTTPD #52069989887、802.1x event-loop #52069989933、MiniUPnP #52069989954/#52069989945/#52069989899/#52069989859/#52069989920/#52069989938。
-- WebDAV checker 历史修复已在 parent `8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a` 验证：WebDAV #52069004130 与 AI handoff #52069004067 PASS。
-- PID-file batch identity slice 在 `83614ec7795233c89e5402ebe1ce48031dabca09` 的 Process fail-closed #52054057712、Process inventory #52054057761、NVRAM audit #52054057745 均 PASS。
+## 已关闭项目
+- 802.1X boot rollback 专项 CI 在 `b7424f8100b7edc41f88504b54c423902828366d` exact-head PASS：#52069989959；同 SHA 的 AI handoff、size guard、HTTPD、802.1x event-loop 和六项 MiniUPnP regression 也全部 PASS。
+- handoff 记录更新提交 `8ed71ba1e496765e6d867e635f8c0d4776e2f879` 的全部 Actions 已完成 PASS：#52070118777/#52070118901/#52070118701/#52070118669/#52070118717/#52070118712/#52070118893/#52070118733。
+- AliyunDrive WebDAV checker stale assertion 修复在 `8acc23c4842396aaa118ab4e91eb1b0f2ca3d95a` 验证 PASS：WebDAV #52069004130、AI handoff #52069004067。
+- PID-file batch identity regression 在 `83614ec7795233c89e5402ebe1ce48031dabca09` 的 Process fail-closed #52054057712、Process inventory #52054057761、NVRAM audit #52054057745 均 PASS。
 
-## 802.1X 回归覆盖交付
-- 新增 `.github/workflows/wireless-auth-start-rollback.yml`，GNU89 + Werror + ASan/UBSan 编译并执行既有 `wireless_auth_start_rollback_policy.c`。
-- 新增 `scripts/check_wireless_auth_start_rollback.py`，检查两频段启动 errno、authenticator/整频段清理、first fatal error、5GHz 到 2.4GHz gate、boot 后续服务 gate、PID 1 fatal return 和 stop retry。
-- 专项 Actions #52069989959 与同 SHA 的其他全部 push workflows PASS。产品 C 和已有 policy test 未修改；该测试覆盖缺口 CLOSED。
+## 当前切片：SkipDBv2 checker 的 GPIO boot-status 断言修复
+- 老的 SkipDBv2 workflow run #52030405725 在 SHA `08b39b616c5e6e662b119026acf3b8e3a1e0dc13` 失败，实际不是 SkipDB 编译/回归失败，而是 integration checker 要求旧调用 `rc_first_service_start_status(start_status, start_gpio_btn());`。
+- 当前生产 `services.c` 已将 GPIO button 启动改成明确的 status/errno 采集：声明 `gpio_btn_start_status, gpio_btn_start_errno`，清空 errno，调用 `start_gpio_btn()`，立即捕获 errno，再用 `rc_service_start_status_with_errno()` 汇总。旧 checker 字符串因而不再匹配。
+- 本提交只更新 `scripts/check_skipdbv2_regression.py` 对这一块的完整 source contract，要求保留 errno capture 和 status aggregation；没有改动产品 C、SkipDBv2 算法或既有 C regression。
 
 ## 下一会话第一项
-- 从 `REFACTOR_ROADMAP.md` 的 P1 queue 选取一个此前未审计、具有明确 caller/状态边界的 service 或 network-state 切片；开始前仅做必要的局部检查，不重复已关闭的 PID 1/stop-services、WebDAV、Shadowsocks、DHCP route 或 wireless rollback 审计。
-- 修改源码后补充回归，原子提交并检查 exact-SHA Actions；PENDING 时继续独立任务。
+- 检查本提交 exact-head 的 SkipDBv2 Regression Actions。若 FAIL，读取后续失败位置的日志并继续修正真实过时断言或产品问题；不要把旧 SHA 的 PASS/FAIL 当成新 SHA 结果。
+- 如果 SkipDBv2 workflow PASS，按 roadmap 选择下一个未完成的 caller-backed P1 切片。当前环境没有本地 MIPS toolchain，不能声称完成固件 L3 或路由器 L4。
 
 ## 验证边界
-- 当前 workflow 只验证主机侧 C policy 与源码调用契约；未执行 MIPS firmware build 或路由器实机运行。L3 firmware / L4 hardware 均 NOT VERIFIED。
+- 本环境未本地执行 521KB Python integration checker、SkipDBv2 CMake/CTest 或 MIPS firmware build；以本次提交触发的 exact-head Actions 为验证依据。
+- 未验证实体路由器运行；firmware L3 / hardware L4 均 NOT VERIFIED。
 
 # 2026-12-26 接力检查点（最新）
 
