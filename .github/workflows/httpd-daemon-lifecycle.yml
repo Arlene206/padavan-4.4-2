@@ -258,7 +258,8 @@ jobs:
           assert "httpd_lifecycle_lock_finish" in start_entry
 
           lock_finish = body(services, "httpd_lifecycle_lock_finish(int lock_fd")
-          assert "httpd_lifecycle_operation_errno(operation_status, errno)" in lock_finish
+          lock_finish_compact = "".join(lock_finish.split())
+          assert "httpd_lifecycle_operation_errno(operation_status,errno)" in lock_finish_compact
           assert lock_finish.index("httpd_lifecycle_operation_errno") < lock_finish.index("httpd_lifecycle_lock_release")
           assert "if (operation_status != 0) errno = operation_errno;" in lock_finish
           assert "httpd_lifecycle_operation_errno" in policy
