@@ -51,16 +51,16 @@ static inline int
 procps_name_comm_argv_matches(const char *comm, const char *argv,
                               size_t argv_length, const char *proc_name)
 {
-	size_t offset = 0;
+	size_t offset = 0, comm_length;
 	unsigned int argument_index;
 
 	if (!comm || !proc_name || !proc_name[0])
 		return 0;
+	comm_length = strlen(comm);
+	if (comm_length < 15U)
+		return strcmp(comm, proc_name) == 0;
 	if (strncmp(comm, proc_name, 15U) != 0)
 		return 0;
-
-	if (comm[14] == '\0')
-		return 1;
 	if (!argv || argv_length == 0)
 		return 0;
 
