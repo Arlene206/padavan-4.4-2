@@ -1,3 +1,11 @@
+## 2026-12-27 — 规范化 MLME RadioOn command wait status
+
+- `wireless_mlme_radio_set_power()` 原样返回 `doSystem()` 的 system(3) wait status；上层 `wireless_radio_normalize_error()` 把 child exit(1) 的 256 转成 -256，污染无线控制 errno domain。`system() == -1` 的 errno 也未被单独捕获，且调用前未清除 stale errno。
+- 现捕获 raw wait status 和 errno，调用 `wireless_radio_command_error_status()`；child exit/signal 映射 -EIO，system() 自身错误映射到对应负 errno，失败 errno 在日志前恢复。
+- policy test 的名称改为通用 command wait-status test；workflow 增加 MLME callback source contract，要求 errno reset/capture、normalizer、errno restore 和规范返回。
+- Parent SHA：5b6a6707a787cc51e2888b51d17ec46e5295474d。没有本地 checkout，未声称本地测试/编译通过；exact-head Actions 待验证。
+
+---
 ## 2026-12-27 — 修复 wireless 802.1X source matcher 的首匹配歧义
 
 - Wireless radio state run #52079381616（exact SHA 9bc7f0d2c95ef36af324b0b00a5307099a394971）在前序 policy regressions/source contracts 通过后，最终检查器的 802.1X `doSystem()` 命令计数断言失败。

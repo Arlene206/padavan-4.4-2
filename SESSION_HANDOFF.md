@@ -1,28 +1,28 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 wireless 802.1X command caller checker 修复父 SHA：f391953cd0666fc80d0202851c120d7d66fc14d6；workflow、handoff、dev log 以一个完整 Git tree + 单一 commit + expected-SHA non-force 更新 main。
-- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动协议恢复与 main/备份状态核对已在本对话开始时完成一次。
-- 最近产品修复：`9bc7f0d2c95ef36af324b0b00a5307099a394971` LAN IAPP restart wait status；`dce3831afb7723523b6e59599a790a05956e2627` USB printer optional-hook wait status；`cc073ca0de8e166f77f896a05c1aa6473c226ac9` IPv6 global cleanup wait status。
+- 本次 5GHz MLME shell wait-status 修复父 SHA：5b6a6707a787cc51e2888b51d17ec46e5295474d；生产 C、policy regression、wireless workflow source contract、handoff 和 dev log 使用一个完整 Git tree + 单一 commit + expected-SHA non-force 更新 main。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；启动恢复和 main/backup 核对本对话已执行一次，不重复。
+- 5b6a670... 已修复 Wireless workflow 函数提取首匹配歧义；其 Wireless radio state exact-head run #52080100067 当时 QUEUED。
 
-## 本轮 CI 失败与修复
-- Wireless radio state run `#52079381616`（exact SHA `9bc7f0d2c95ef36af324b0b00a5307099a394971`）前序 regression/source steps 成功，最后 Python source contract 在 802.1X 命令计数断言失败。
-- 根因：checker 使用 `function_body(source, "start_8021x_wl(")` / `_rt`，首个匹配位于 `wireless_restart_peer_restore_authenticator()` callback 的调用表达式，提取的是 callback 而非函数定义，造成 false failure。真实 `start_8021x_wl(void)` 和 `start_8021x_rt(void)` 定义各包含两处带 errno reset 的 `doSystem()` command。
-- 现用四个完整函数定义签名（iNIC RadioOn、TxPower 各 1 处；802.1X 两个 band 各 2 处），避免首个调用点遮蔽真实函数。仅修 checker，无产品 C 变化。
+## 本轮明确源码缺陷
+- `wireless_mlme_radio_set_power()` 直接把 `doSystem("iwpriv ... RadioOn")` 的 system(3) wait status返回给 `wireless_radio_state_transition()`；外层 `wireless_radio_normalize_error()` 会将 child exit(1) 的 256 变成 -256，而不是规范 errno-style -EIO。`system() == -1` 时也未保存 errno，且 stale errno 未清除。
+- 现捕获并清除 errno，统一调用已有 `wireless_radio_command_error_status()`：普通 child exit/信号 -> -EIO，system() 执行/等待失败 -> 真实负 errno；失败前恢复 errno，诊断保留 raw wait status 与 captured errno。
+- 扩展现有 policy regression 测试名称，并把 `wireless_mlme_radio_set_power()` 的状态捕获/normalizer/errno restore 纳入 workflow source contract。相关 helper 测试已覆盖 256、1、-1/ENOENT、-1/0 和 stale errno 场景。
 
-## 近期提交状态
-- `34e73664018ff3420c0d00f045f3ace0e31684c3` 更新 LAN DHCP callback checker；其 WAN DHCP callback #52079791087、AI handoff #52079791107 最近一次查询为 QUEUED。
-- `f391953cd0666fc80d0202851c120d7d66fc14d6` 更新 XUPnD startup checker 与 WAN route workflow path；提交后未见对应 push run 返回。
-- XUPnPD raw-command checker `f2b52d1...` 的 trusted-storage #52079690703 曾为 QUEUED；AI handoff #52079690567 SUCCESS。IPv6 checker `672fce6...` 的 service-type #52079626561 曾为 QUEUED，后续 handoff 报告其 SUCCESS，需 live 确认。
+## 前序 CI / 待跟进
+- WAN DHCP callback checker correction `34e7366...`：WAN callback #52079791087 queued；AI handoff #52079791107 cancelled（新 SHA 的 handoff 之后会重触发）。
+- XUPnD startup checker correction `f391953...`：WAN route #52080099853 / exact-head runs需核对；上一提交 trusted-storage #52079690703仍有queued记录。
+- IPv6 checker `672fce6...`：IPv6 service-type #52079626561 SUCCESS，其他独立安全 workflow 仍 pending/in_progress。
 
 ## 下一步第一项
-1. 查询本次 wireless checker commit 的 exact-head Wireless radio state 和 AI handoff Actions；FAIL 读取 job log。
-2. 确认 `34e7366...` WAN DHCP callback #52079791087、AI handoff #52079791107；核对 `f2b52d1...` XUPnPD #52079690703 与 `672fce6...` IPv6 #52079626561 最终状态。
-3. 继续审查 RC `system()` / `doSystem()` callers 的 errno-domain 传播，只修确证 raw wait-status 泄漏，不改变进程状态探测的 0/1/3 业务语义。
+1. 检查本次无线 MLME 产品修复 commit 的 wireless radio state regression、AI handoff、XY-C1 exact-head Actions；失败读 job log。
+2. 回查 5b6a670... wireless checker-only commit 的 #52080100067 和 34e7366... WAN DHCP callback #52079791087。
+3. 接着审计 RC `doSystem()` shell callers，重点检查直接返回 raw wait status 的 errno-domain API；process-presence probes 的 exit 0/1/3 语义不能被归一化覆盖。
 
 ## 验证边界
-- 无本地完整 checkout；未声称本地运行 Python checker、GNU89/ASan/UBSan 或 MIPS 交叉构建。本次只修 workflow source matcher，等价验证需 exact-head Actions。
-- L3 仅在同一产品 SHA 的 XY-C1 build、TRX verification、artifact upload 全部 PASS 后成立；实体路由器 L4 NOT VERIFIED。
+- 无完整本地 checkout；未声称本地执行 C regression、GNU89/ASan/UBSan 或 MIPS 交叉构建。本次源码修复须由 exact-head GitHub Actions 验证。
+- L3 只在同一产品 SHA 的 XY-C1 build、TRX verification、artifact upload 全部 PASS 后成立；实体路由器 L4 NOT VERIFIED。
 ---
 
 # 2026-12-26 接力检查点（最新）

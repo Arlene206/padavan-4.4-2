@@ -1572,7 +1572,14 @@ jobs:
           for command_body in (set_power, prepare_on):
               assert "wireless_radio_command_error_status(status, errno)" in " ".join(command_body.split())
               assert "errno = -error_status;" in command_body
-          assert "test_inic_command_wait_status_is_not_misreported_as_errno" in notification_test
+                    mlme_set_power = function_body(source, "wireless_mlme_radio_set_power(void *opaque, int is_on)")
+          mlme_set_power_compact = "".join(mlme_set_power.split())
+          assert "errno=0;" in mlme_set_power_compact
+          assert "command_errno=errno;" in mlme_set_power_compact
+          assert "error_status=wireless_radio_command_error_status(status,command_errno);" in mlme_set_power_compact
+          assert "errno=-error_status;" in mlme_set_power_compact
+          assert "returnerror_status;" in mlme_set_power_compact
+          assert "test_radio_command_wait_status_is_not_misreported_as_errno" in notification_test
           for signature, expected_commands in (
               ("wireless_inic_radio_set_power(void *opaque, int is_on)", 1),
               ("wireless_inic_radio_prepare_on(void *opaque)", 1),

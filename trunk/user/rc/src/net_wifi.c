@@ -692,17 +692,24 @@ wireless_mlme_radio_set_power(void *opaque, int is_on)
 {
 	wireless_mlme_radio_context_t *context =
 		(wireless_mlme_radio_context_t *)opaque;
-	int status;
+	int status, command_errno, error_status;
 
 	/* Keep boards without a 5GHz radio on the legacy state-only path. */
 	if (!context->ifname)
 		return 0;
+	errno = 0;
 	status = doSystem("iwpriv %s set %s=%d",
 			  context->ifname, "RadioOn", !!is_on);
-	if (!wireless_radio_status_success(status))
-		logmessage(LOGNAME, "%s RadioOn=%d failed (status=%d)",
-			   context->band_name, !!is_on, status);
-	return status;
+	command_errno = errno;
+	error_status = wireless_radio_command_error_status(status, command_errno);
+	if (error_status != 0) {
+		/* system() returns an encoded wait status for child failures. */
+		errno = -error_status;
+		logmessage(LOGNAME,
+			   "%s RadioOn=%d failed (status=%d errno=%d)",
+			   context->band_name, !!is_on, status, command_errno);
+	}
+	return error_status;
 }
 
 static int
