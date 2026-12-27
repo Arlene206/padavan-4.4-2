@@ -695,6 +695,36 @@ process_pidfile_signal_process_group(pid_t pid, int sig, void *context)
 
 
 static int
+process_pidfile_signal_identity_recheck(const char *process_name,
+                                        pid_t target_pid)
+{
+	struct process_snapshot snapshot;
+	enum process_presence state;
+	size_t i;
+	int pid_present = 0;
+	int failure_errno;
+
+	if (!process_name || !*process_name || target_pid <= 1) {
+		errno = EINVAL;
+		return -1;
+	}
+	state = process_inventory_scan(process_name, &snapshot);
+	for (i = 0; state == PROCESS_PRESENCE_RUNNING &&
+	     i < snapshot.count; i++) {
+		if (snapshot.items[i].pid == target_pid) {
+			pid_present = 1;
+			break;
+		}
+	}
+	failure_errno = process_pidfile_signal_recheck_errno(
+		state, snapshot.error, pid_present);
+	process_snapshot_release(&snapshot);
+	errno = failure_errno;
+	return -1;
+}
+
+
+static int
 process_pidfile_signal_identity_target(pid_t pid,
                                        unsigned long long start_time,
                                        const char *process_name, int sig,
@@ -738,11 +768,10 @@ process_pidfile_signal_identity_target(pid_t pid,
 		}
 		state = process_identity_validate(process_name, &snapshot.items[i]);
 		if (state != PROCESS_PRESENCE_RUNNING) {
-			saved_errno = errno;
-			if (state == PROCESS_PRESENCE_UNKNOWN)
-				saved_errno = saved_errno > 0 ? saved_errno : EIO;
-			else
-				saved_errno = ESRCH;
+			if (state == PROCESS_PRESENCE_ABSENT)
+				(void)process_pidfile_signal_identity_recheck(
+					process_name, snapshot.items[i].pid);
+			saved_errno = errno > 0 ? errno : EIO;
 			process_snapshot_release(&snapshot);
 			errno = saved_errno;
 			return -1;
@@ -780,11 +809,10 @@ process_pidfile_signal_identity_target(pid_t pid,
 			 */
 			state = process_identity_validate(process_name, &snapshot.items[i]);
 			if (state != PROCESS_PRESENCE_RUNNING) {
-				saved_errno = errno;
-				if (state == PROCESS_PRESENCE_UNKNOWN)
-					saved_errno = saved_errno > 0 ? saved_errno : EIO;
-				else
-					saved_errno = ESRCH;
+				if (state == PROCESS_PRESENCE_ABSENT)
+					(void)process_pidfile_signal_identity_recheck(
+						process_name, snapshot.items[i].pid);
+				saved_errno = errno > 0 ? errno : EIO;
 				process_snapshot_release(&snapshot);
 				errno = saved_errno;
 				return -1;

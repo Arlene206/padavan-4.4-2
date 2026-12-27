@@ -106,6 +106,25 @@ process_pidfile_fd_path_matches(const struct stat *opened,
 	return 0;
 }
 
+/*
+ * An identity can change after the initial inventory but before
+ * process_identity_validate() finishes. Re-scan before translating ABSENT
+ * into ESRCH: a same-name replacement at the same PID is still live.
+ */
+static inline int
+process_pidfile_signal_recheck_errno(enum process_presence presence,
+                                     int snapshot_error, int pid_present)
+{
+	if (presence == PROCESS_PRESENCE_UNKNOWN)
+		return snapshot_error > 0 ? snapshot_error : EIO;
+	if (presence == PROCESS_PRESENCE_RUNNING && pid_present)
+		return EAGAIN;
+	if ((presence == PROCESS_PRESENCE_RUNNING ||
+	     presence == PROCESS_PRESENCE_ABSENT) && !pid_present)
+		return ESRCH;
+	return EIO;
+}
+
 static inline int
 process_pidfile_target_matches(pid_t expected_pid,
 			       unsigned long long expected_start_time,

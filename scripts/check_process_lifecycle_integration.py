@@ -1263,6 +1263,17 @@ signal_reuse_branch = pidfile_signal_body_compact[
 assert "process_pidfile_target_matches(pid,start_time,snapshot.items[i].pid,snapshot.items[i].start_time)" in signal_reuse_branch
 assert "errno=ESRCH;" not in signal_reuse_branch
 assert "test_process_pidfile_signal_reused_generation_returns_eagain" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
+signal_recheck = c_function_body(
+    pidfile_source, "process_pidfile_signal_identity_recheck("
+)
+signal_recheck_compact = "".join(signal_recheck.split())
+assert "process_inventory_scan(process_name,&snapshot)" in signal_recheck_compact
+assert "snapshot.items[i].pid==target_pid" in signal_recheck_compact
+assert "process_pidfile_signal_recheck_errno(state,snapshot.error,pid_present)" in signal_recheck_compact
+assert pidfile_signal_body_compact.count(
+    "process_pidfile_signal_identity_recheck(process_name,snapshot.items[i].pid)"
+) == 2
+assert "test_process_pidfile_signal_recheck_errno_policy" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "process_pidfile_read(pidfile_path,&current_pid,&current_start_time)" in pidfile_signal_body_compact
 assert "process_pidfile_target_matches(pid,start_time,current_pid,current_start_time)" in pidfile_signal_body_compact
 first_identity_check = pidfile_signal_body_compact.index("process_identity_validate")

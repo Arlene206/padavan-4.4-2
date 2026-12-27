@@ -511,6 +511,26 @@ test_process_pidfile_signal_reused_generation_returns_eagain(const char *argv0)
 
 
 static void
+test_process_pidfile_signal_recheck_errno_policy(void)
+{
+	assert(process_pidfile_signal_recheck_errno(
+		PROCESS_PRESENCE_RUNNING, 0, 1) == EAGAIN);
+	assert(process_pidfile_signal_recheck_errno(
+		PROCESS_PRESENCE_RUNNING, 0, 0) == ESRCH);
+	assert(process_pidfile_signal_recheck_errno(
+		PROCESS_PRESENCE_ABSENT, 0, 0) == ESRCH);
+	assert(process_pidfile_signal_recheck_errno(
+		PROCESS_PRESENCE_UNKNOWN, EACCES, 0) == EACCES);
+	assert(process_pidfile_signal_recheck_errno(
+		PROCESS_PRESENCE_UNKNOWN, 0, 0) == EIO);
+	assert(process_pidfile_signal_recheck_errno(
+		(enum process_presence)7, 0, 0) == EIO);
+	assert(process_pidfile_signal_recheck_errno(
+		PROCESS_PRESENCE_ABSENT, 0, 1) == EIO);
+}
+
+
+static void
 test_process_pidfile_identity_signal_rejects_invalid_generation(void)
 {
 	errno = 0;
@@ -1179,6 +1199,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_set_daemon_appears_before_pidfile_publication(
 		argv[0]);
 	test_process_pidfile_signal_reused_generation_returns_eagain(argv[0]);
+	test_process_pidfile_signal_recheck_errno_policy();
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();
 	test_process_pidfile_set_state_policy();
