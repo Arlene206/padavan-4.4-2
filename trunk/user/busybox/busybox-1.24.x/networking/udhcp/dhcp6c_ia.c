@@ -68,6 +68,8 @@ struct ia {
 	/* internal parameters for renewal/rebinding */
 	iastate_t state;
 	int cleanup_pending;		/* cleanup retries outlive the IA event */
+	int release_pending;		/* retry Release preparation before local cleanup */
+	int release_started;		/* do not enqueue duplicate Release events */
 	struct dhcp6_timer *timer;
 
 	/* DHCP related parameters */
@@ -508,6 +510,7 @@ void release_all_ia(struct dhcp6_if *ifp)
 {
 	struct ia_conf *iac;
 	struct ia *ia, *ia_next;
+	unsigned long long retry_delay;
 
 	TAILQ_FOREACH(iac, &ifp->iaconf_list, link) {
 		for (ia = TAILQ_FIRST(&iac->iadata); ia; ia = ia_next) {
@@ -516,15 +519,37 @@ void release_all_ia(struct dhcp6_if *ifp)
 			log1("release an %s-%u",
 				dhcp6optstr(ia->conf->type), ia->conf->iaid);
 
-			prepare_iaevent(ia, DHCP6S_RELEASE);
+			if (dhcp6c_ia_release_needs_prepare(
+			    ia->release_started, ia->release_pending)) {
+				if (prepare_iaevent(ia, DHCP6S_RELEASE) == 0) {
+					ia->release_started = 1;
+				} else {
+					/*
+					 * Keep the server identity and IA data alive until
+					 * the Release exchange can actually be prepared.
+					 */
+					ia->release_pending = 1;
+					if (ia->timer == NULL)
+						ia->timer = dhcp6_timer_add(ia_timo, ia);
+					retry_delay = dhcp6c_ia_release_retry_delay(
+						ia->release_pending, ia->timer != NULL);
+					if (retry_delay != 0) {
+						dhcp6_timer_set(retry_delay, ia->timer);
+						bb_error_msg("can't prepare IA Release; retrying in %llu ms",
+							     retry_delay);
+					} else {
+						bb_error_msg("can't prepare IA Release; retry timer unavailable");
+					}
+				}
+			}
 
 			/*
-			 * The client MUST stop using all of the addresses
-			 * being released as soon as the client begins the
-			 * Release message exchange process.
-			 * [RFC3315 Section 18.1.6]
+			 * Stop using the IA only after the Release exchange is ready.
+			 * The event owns its copy of the IA data before local cleanup
+			 * can free the controller and prefix records.
 			 */
-			remove_ia(ia);
+			if (ia->release_started)
+				remove_ia(ia);
 		}
 	}
 }
@@ -561,10 +586,31 @@ static struct dhcp6_timer *ia_timo(void *arg)
 	int dhcpstate;
 	int event_prepared;
 	unsigned long long request_delay;
+	unsigned long long release_delay;
 	enum dhcp6c_ia_event_timer_action action;
 
 	log1("timeout for %s-%u, state=%s",
 	    dhcp6optstr(ia->conf->type), ia->conf->iaid, iastatestr(ia->state));
+
+	/* Retry failed Release event construction before discarding its IA data. */
+	if (ia->release_pending) {
+		if (prepare_iaevent(ia, DHCP6S_RELEASE) != 0) {
+			release_delay = dhcp6c_ia_release_retry_delay(
+				ia->release_pending, ia->timer != NULL);
+			if (release_delay != 0) {
+				dhcp6_timer_set(release_delay, ia->timer);
+				bb_error_msg("can't prepare IA Release; retrying in %llu ms",
+					     release_delay);
+			} else {
+				bb_error_msg("can't prepare IA Release; retry timer unavailable");
+			}
+			return ia->timer;
+		}
+		ia->release_pending = 0;
+		ia->release_started = 1;
+		remove_ia(ia);
+		return NULL;
+	}
 
 	/*
 	 * A NoBinding recovery Request has a finite MRC and MRT. This watchdog

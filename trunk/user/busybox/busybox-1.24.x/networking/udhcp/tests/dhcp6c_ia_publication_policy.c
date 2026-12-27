@@ -351,6 +351,45 @@ test_nobinding_request_has_a_bounded_retry_watchdog(void)
 }
 
 static void
+test_release_preparation_failure_retries_before_local_cleanup(void)
+{
+	int release_pending = 0;
+	int release_started = 0;
+	int cleanup_attempts = 0;
+	int prepare_attempts = 0;
+
+	assert(DHCP6C_IA_RELEASE_RETRY_DELAY_MS == 5000ULL);
+	assert(dhcp6c_ia_release_needs_prepare(release_started, release_pending));
+
+	/* Failed preparation must keep the IA data for a later attempt. */
+	++prepare_attempts;
+	release_pending = 1;
+	assert(dhcp6c_ia_release_retry_delay(release_pending, 1) == 5000ULL);
+	assert(!dhcp6c_ia_release_needs_prepare(release_started, release_pending));
+	assert(cleanup_attempts == 0);
+
+	/* Repeated allocation failure remains retryable and must not clean early. */
+	++prepare_attempts;
+	assert(dhcp6c_ia_release_retry_delay(release_pending, 1) == 5000ULL);
+	assert(cleanup_attempts == 0);
+
+	/* Once event construction succeeds, local cleanup starts exactly once. */
+	++prepare_attempts;
+	release_pending = 0;
+	release_started = 1;
+	++cleanup_attempts;
+	assert(dhcp6c_ia_release_retry_delay(release_pending, 1) == 0ULL);
+	assert(!dhcp6c_ia_release_needs_prepare(release_started, release_pending));
+	assert(prepare_attempts == 3 && cleanup_attempts == 1);
+
+	/* No timer means no unsafe free: the caller retains the pending IA. */
+	release_pending = 1;
+	assert(dhcp6c_ia_release_retry_delay(release_pending, 0) == 0ULL);
+	assert(!dhcp6c_ia_release_needs_prepare(release_started, release_pending));
+	assert(cleanup_attempts == 1);
+}
+
+static void
 test_ia_event_timer_is_retained_until_rebind_is_ready(void)
 {
 	assert(DHCP6C_IA_EVENT_RETRY_DELAY_MS == 5000ULL);
@@ -437,6 +476,7 @@ main(void)
 	test_missing_interface_completes_pending_address_removal();
 	test_unowned_ia_na_collision_is_never_claimed_or_removed();
 	test_owned_ia_na_address_can_be_reconciled_and_removed();
+	test_release_preparation_failure_retries_before_local_cleanup();
 	test_ia_event_timer_is_retained_until_rebind_is_ready();
 	test_nobinding_request_has_a_bounded_retry_watchdog();
 	test_same_reply_retry_preserves_first_monotonic_receipt_time();

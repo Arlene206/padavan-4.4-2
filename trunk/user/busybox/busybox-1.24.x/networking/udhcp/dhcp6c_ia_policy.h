@@ -16,6 +16,7 @@
  * before starting a replacement exchange so the original event has expired.
  */
 #define DHCP6C_IA_REQUEST_RETRY_DELAY_MS 240000ULL
+#define DHCP6C_IA_RELEASE_RETRY_DELAY_MS 5000ULL
 
 static inline unsigned long long
 dhcp6c_ia_request_retry_delay(int request_event_active, int timer_present)
@@ -24,6 +25,21 @@ dhcp6c_ia_request_retry_delay(int request_event_active, int timer_present)
 		return 0ULL;
 	return request_event_active ? DHCP6C_IA_REQUEST_RETRY_DELAY_MS :
 		DHCP6C_IA_EVENT_RETRY_DELAY_MS;
+}
+
+/* Retry Release setup without freeing the IA or duplicating an active event. */
+static inline int
+dhcp6c_ia_release_needs_prepare(int release_started, int release_pending)
+{
+	return !release_started && !release_pending;
+}
+
+static inline unsigned long long
+dhcp6c_ia_release_retry_delay(int release_pending, int timer_present)
+{
+	if (!release_pending || !timer_present)
+		return 0ULL;
+	return DHCP6C_IA_RELEASE_RETRY_DELAY_MS;
 }
 
 static inline int

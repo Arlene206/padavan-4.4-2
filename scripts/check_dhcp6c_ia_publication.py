@@ -444,8 +444,17 @@ assert "if (!TAILQ_EMPTY(&iac->iadata))" in pending_cleanup
 shutdown_check = function_body(client, "static void client6_check_shutdown(void)")
 assert "dhcp6c_ia_shutdown_ready(client6_has_pending_ia_cleanup(),!TAILQ_EMPTY(&client6_config.event_list))" in "".join(shutdown_check.split())
 assert "check_exit(1);" in shutdown_check
+assert "int release_pending;" in ia and "int release_started;" in ia
 release_setup = function_body(ia, "void release_all_ia(struct dhcp6_if *ifp)")
-assert "prepare_iaevent(ia, DHCP6S_RELEASE);" in release_setup
+assert "dhcp6c_ia_release_needs_prepare(" in release_setup
+assert "if (prepare_iaevent(ia, DHCP6S_RELEASE) == 0)" in release_setup
+assert "ia->release_pending = 1;" in release_setup
+assert "if (ia->timer == NULL)" in release_setup
+assert "dhcp6_timer_set(retry_delay, ia->timer);" in release_setup
+assert "if (ia->release_started)" in release_setup
+release_fail = release_setup.index("ia->release_pending = 1;")
+release_cleanup = release_setup.index("if (ia->release_started)")
+assert release_fail < release_cleanup
 free_resources = function_body(client, "static void free_resources(int force)")
 assert "if (!force && ev->state == DHCP6S_RELEASE)" in free_resources
 restart_check = function_body(client, "static void client6_check_restart(void)")
@@ -596,6 +605,12 @@ assert "DHCPv6 timer generation and callback invalidation policy: PASS" in timer
 
 # Keep the IA timer as the owner of T2/Rebind until the exchange is ready.
 ia_timeout = function_body(ia, "static struct dhcp6_timer *ia_timo(void *arg)")
+release_retry = ia_timeout.index("if (ia->release_pending)")
+release_prepare = ia_timeout.index("if (prepare_iaevent(ia, DHCP6S_RELEASE) != 0)", release_retry)
+release_success = ia_timeout.index("ia->release_pending = 0;", release_prepare)
+release_cleanup = ia_timeout.index("remove_ia(ia);", release_success)
+assert release_retry < release_prepare < release_success < release_cleanup
+assert "dhcp6c_ia_release_retry_delay(" in ia_timeout
 assert "ia->reply.t2_relative" in ia_timeout
 assert "dhcp6c_ia_reply_elapsed_since_apply_ms(" in ia_timeout
 assert "dhcp6c_ia_lifetime_remaining(" in ia_timeout
@@ -621,6 +636,11 @@ assert "dhcp6_timer_set(DHCP6C_IA_EVENT_RETRY_DELAY_MS, ia->timer);" in ia_timeo
 assert "if (ia->timer)" in ia_timeout[default_case:]
 assert "test_ia_event_timer_is_retained_until_rebind_is_ready" in test
 assert "DHCP6C_IA_EVENT_TIMER_RETRY_REBIND" in test
+
+assert "dhcp6c_ia_release_retry_delay" in policy
+assert "dhcp6c_ia_release_needs_prepare" in policy
+assert "test_release_preparation_failure_retries_before_local_cleanup" in test
+assert "dhcp6c_ia_release_retry_delay(release_pending, 1) == 5000ULL" in test
 
 # NoBinding starts a bounded REQUEST exchange. Keep an IA watchdog beyond
 # all MRC=10 retransmission intervals so server silence cannot orphan the IA.
