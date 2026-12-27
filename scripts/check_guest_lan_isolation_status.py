@@ -641,20 +641,30 @@ assert "wireless_guest_startup_rollback_candidate" in policy
 assert "interface_error != absent_error" in policy
 
 
-for signature, operations in (
-    ("start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)", (
-        "wireless_radio_status_success(wif_control_m2u(1, IFNAME_5G_MAIN))",
+for signature, main_assignment, guest_operation, main_ifname in (
+    (
+        "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+        "m2u_status = wif_control_m2u(1, IFNAME_5G_MAIN);",
         "wireless_radio_status_success(wif_control_m2u(1, IFNAME_5G_GUEST))",
-    )),
-    ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", (
-        "wireless_radio_status_success(wif_control_m2u(0, IFNAME_2G_MAIN))",
+        "IFNAME_5G_MAIN",
+    ),
+    (
+        "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+        "m2u_status = wif_control_m2u(0, IFNAME_2G_MAIN);",
         "wireless_radio_status_success(wif_control_m2u(0, IFNAME_2G_GUEST))",
-    )),
+        "IFNAME_2G_MAIN",
+    ),
 ):
     startup = function_body(wifi, signature)
-    for operation in operations:
-        assert operation in startup, operation
-        assert "wireless_radio_startup_status(all_started," in startup
+    compact_startup = "".join(startup.split())
+    assert "".join(main_assignment.split()) in compact_startup, main_assignment
+    assert "".join(guest_operation.split()) in compact_startup, guest_operation
+    assert "wireless_radio_startup_status(all_started," in compact_startup
+    main_m2u_rollback = (
+        "wireless_interface_start_failure_rollback("
+        f"{main_ifname},m2u_status,cleanup_failure_status_out);"
+    )
+    assert main_m2u_rollback in compact_startup, main_m2u_rollback
 
 guest_commands = {
     'radio2_guest_enable': 'ret = manual_change_guest_rt(1) < 0 ? -1 : 0;',

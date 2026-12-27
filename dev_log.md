@@ -1,3 +1,11 @@
+## 2026-12-27 — Align guest isolation source contract with main-AP rollback
+
+- Exact-head Wireless radio state regression #52112130677 on `aac43c87fe2b56e2b5a561aee7849b9c7c57a5db` failed in `scripts/check_guest_lan_isolation_status.py`: its AP-start checker still expected the old inline main-AP M2U expression. The source now stores the M2U status, rolls back the main VIF, and exposes rollback incompleteness to `init_bridge()`; the existing guest-VIF M2U expression remains inline.
+- Updated the source contract to verify the new main-AP assignment and fail-closed rollback call while preserving the independent guest AP assertion. Production code and runtime C tests are unchanged in this follow-up.
+- Parent SHA: `aac43c87fe2b56e2b5a561aee7849b9c7c57a5db`. Exact-head Actions after correction: pending.
+
+---
+
 ## 2026-12-27 — Repair compact-token assertion in RStats CI contract
 
 - The exact-head RStats workflow for `9fab3e8e9a75f621894735408f162f9690a30027` failed in the deferred-dispatch source contract. The checker removed all whitespace from `notify_rstats_time()` and then searched for a token that still contained spaces, so the assertion was unsatisfiable despite the expected return path being present. Aligned the assertion token with the compacted source representation.
