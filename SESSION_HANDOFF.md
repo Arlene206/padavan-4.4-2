@@ -9,21 +9,23 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Base main before the PID 1 monitor-start fix: `4e6a44e460a418e69e31d4184512ba9b1ffea064`.
+- Main before this boot-module checker correction: `d4e664a6650c81285b0a8a72f9d274718bf639ac`.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- PR #1 remains closed/unmerged. This session uses GitHub Git object APIs; no complete local checkout was used.
+- PR #1 remains closed/unmerged. No local checkout was used.
 
 ## Active task
 
-- `450d0ddb03ef70aff64cc301bda33d2a581b3f8f` fixes lost errno aggregation for the two required PID 1 monitor starts (`detect_link`, `detect_internet`). On that exact SHA, `detect_internet signal lifecycle` Action #52152385632 was still queued at the last poll; the related `detect_link` Action #52152385598 passed. `Process inventory` #52152385864 was cancelled after a later main push.
-- Exact `AI handoff documentation contract` Action #52152385672 for `450d0ddb...` failed because this handoff lacked the mandatory end-of-session accuracy checkpoint. Its log says exactly: `current handoff does not require an end-of-session accuracy checkpoint`. This document update adds the validator-required checkpoint section; verify its own exact-SHA AI Action.
-- `a4d5f93c7bcf16676c891d14310fe316e240cf77` is the current production-source checkpoint. It fixes PID 1 aggregation of preserved errno from `/etc/storage/started_script.sh` and `/usr/bin/autostart.sh`: both callers capture `errno` immediately after `start_detached_script()`, before diagnostics, and aggregate through `rc_service_start_status_with_errno()`.
-- Regression `test_optional_detached_script_errno_reaches_boot_status()` covers ENOENT, EACCES, diagnostic errno clobber, first-failure precedence and EIO fallback. `scripts/check_dev_init_boot.py` binds both call sites to capture → diagnostic → errno-aware aggregation. The Process workflow watches all three changed paths.
-- Exact Actions for `a4d5f93c...` at last poll: `detect_internet signal lifecycle` #52152887374 SUCCESS; USB storage hotplug #52152887187 IN_PROGRESS; Process inventory #52152887369 QUEUED; XY-C1 #52152887009 QUEUED; detect_link signal lifecycle #52152886989 QUEUED; Wireless DBDC production cross-build #52152887307 QUEUED. No production firmware L3 success is claimed.
-- Connector-only session: no local compile/test or target build was run. Physical router L4 remains NOT VERIFIED.
-## Verification boundary
+- `450d0ddb03ef70aff64cc301bda33## Active task
 
-- No local compiler or test execution is claimed; files were read and modified through GitHub APIs.
+- `450d0ddb03ef70aff64cc301bda33d2a581b3f8f` fixed the errno-aware boot aggregation of required `detect_link` and `detect_internet` monitor launches.
+- `a4d5f93c7bcf16676c891d14310fe316e240cf77` fixed errno propagation from PID 1's optional `started_script.sh` and `/usr/bin/autostart.sh` launchers.
+- Exact `a4d5f93c...` Process inventory run #52152889223 PASS; detect_link #52152886989 PASS; detect_internet #52152887374 PASS; USB storage hotplug #52152887187 PASS.
+- The exact a4d5 XY-C1 run #52152887009 failed at `scripts/check_rc_boot_module_loads.py:102`: its old source assertion still required `rc_first_service_start_status()` for `detect_link_start_status`, despite the intentional errno-aware aggregator from `450d0ddb...`. This was a source-checker failure before target firmware validation; preceding host C policy tests passed.
+- The same a4d5 mdev config run #52152887434 failed on stale optional-script assertions in `check_dev_init_boot.py`. Concurrent main commits `fe6e56de5d4b01a6a04dfb4e8a51fced95fb231e` and `d4e664a6650c81285b0a8a72f9d274718bf639ac` removed those stale expectations; mdev C regressions had passed before the checker failed.
+- Handoff validator issue is repaired: exact AI handoff documentation Action #52153350576 on descendant `52976175435f1d599117e0f4c2310db4f794e528` PASS.
+- This change updates the remaining XY-C1 module source checker to require captured errno and the errno-aware aggregator for both monitor launches. Exact current Actions are pending; no firmware Build/TRX/artifact PASS, local compile or hardware validation is claimed.
+
+ test execution is claimed; files were read and modified through GitHub APIs.
 - `.github/workflows/process-lifecycle-regression.yml` already watches `rc.c`, `service_start_status.c`, and `check_dev_init_boot.py`, compiles the policy test and runs the source checker.
 - Require exact-SHA Process inventory/lifecycle regression and XY-C1 Firmware Validation to pass before claiming compiled/target validation. Physical router L4 remains NOT VERIFIED.
 - Do not repeat the already traced `try_start_stor_apps()` hotplug errno audit or storage-daemon lock errno audit.
@@ -31,13 +33,12 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Exact first action for the next GPT
 
 1. Fetch live `main`; inspect the AI documentation workflow triggered by this checkpoint commit and require `AI handoff documentation contract` to pass. If it fails, inspect the exact job log; do not repeat the previous stale missing-checkpoint failure blindly.
-2. Reconcile the exact `a4d5f93c7bcf16676c891d14310fe316e240cf77` Actions: Process inventory #52152887369, XY-C1 #52152887009, detect_link #52152886989, detect_internet #52152887374 (already PASS), USB hotplug #52152887187 and Wireless DBDC #52152887307. Fetch full job logs for any failure. Pending is not PASS.
-3. Continue a distinct, caller-backed P1 RC/PID 1 service-start result path from `REFACTOR_ROADMAP.md`; do not repeat the two monitor or optional-script call-site audits already fixed in `450d0ddb...` and `a4d5f93c...`.
-4. Preserve the source/test → one complete Git tree/commit → exact-SHA Actions loop. Use a non-forced expected-SHA update only; no branches, PRs or force push.
+2. Reconcile the exact `a4d5f93c7bcf16676c891d14310fe316e240cf77` Actions: Process## Exact first action for the next GPT
 
-## Prior completed verification
+1. Check every push Action for this checker correction SHA. Require XY-C1 Firmware Validation, Process inventory and lifecycle regression, and AI handoff documentation to pass; inspect logs for any failure.
+2. Confirm `check_rc_boot_module_loads.py` now distinguishes the errno-aware detect_link/detect_internet merge from simple dnsmasq/WINS status aggregation.
+3. The a4d5 mdev checker failure was addressed by `fe6e56de...` and `d4e664a...`; inspect a current exact-head mdev action rather than changing that C source.
+4. After CI is clean, continue a distinct caller-backed P1 PID 1 or service-start result path from `REFACTOR_ROADMAP.md`. Do not repeat the already fixed monitor and optional-script caller audits.
+5. Continue source/test → one complete Git tree/commit → exact-SHA Actions. Use non-forced expected-SHA updates only; no branches, PRs or force push.
 
-- `4e57daaaed334794e46d0f018e68c7c81da87bfe`: storage-daemon lock errno regression PASS.
-- `314dd7d646c6ce90fed08bf7b821bdb8c38875fb`: AI handoff documentation contract PASS.
-- `5ac71981e4ac616052ff455f113ebf9aafb078a`: XY-C1 Build, TRX verification, and artifact upload PASS.
-- Immutable backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
+anged.

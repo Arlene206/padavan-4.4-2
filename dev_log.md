@@ -1,3 +1,11 @@
+## 2026-12-27 — Align XY-C1 boot module checker with errno propagation
+
+- The a4d5f93c... XY-C1 run #52152887009 failed at `scripts/check_rc_boot_module_loads.py:102`, a stale assertion that `detect_link_start_status` should still use `rc_first_service_start_status()`. The monitor callers intentionally use `rc_service_start_status_with_errno()` after capturing errno.
+- Updated the module checker to demand the captured `detect_link_start_errno`/`detect_internet_start_errno` and errno-aware merges, retaining simple aggregation checks for dnsmasq and WINS.
+- The a4d5f93c... mdev workflow #52152887434 failed later in `check_dev_init_boot.py` on old optional-script aggregator assertions. Concurrent commits `fe6e56de...` and `d4e664a...` removed those obsolete assertions; the preceding C tests passed.
+- Exact a4d5f93c Process inventory #52152889223, detect_link #52152886989, detect_internet #52152887374 and USB hotplug #52152887187 are PASS. No firmware build/trx artifact or local validation is claimed.
+
+---
 ## 2026-12-27 — PID 1 optional startup errno and mandatory handoff checkpoint
 
 - `a4d5f93c7bcf16676c891d14310fe316e240cf77` fixes both optional PID 1 script callers: persistent `started_script.sh` and `/usr/bin/autostart.sh` now capture the `start_detached_script()` errno before logging and use errno-aware first-error aggregation. Added C policy coverage and exact source assertions.

@@ -90,18 +90,30 @@ normalized_init = " ".join(init.split())
 assert "boot_services_status, rwfs_mount_status);" in normalized_init
 assert "boot_services_status, boot_modules_status);" in normalized_init
 assert normalized_init.index("boot_services_status = nvram_restore_optional_status;") < normalized_init.index("boot_services_status, rwfs_mount_status);") < normalized_init.index("boot_services_status, boot_modules_status);")
-for name, call in (
-    ("detect_link_start_status", "start_detect_link()"),
-    ("detect_internet_start_status", "start_detect_internet(0)"),
-    ("dnsmasq_start_status", "start_dns_dhcpd(is_ap_mode)"),
-    ("wins_start_status", "start_wins()"),
+for name, call, errno_name in (
+    ("detect_link_start_status", "start_detect_link()", "detect_link_start_errno"),
+    ("detect_internet_start_status", "start_detect_internet(0)", "detect_internet_start_errno"),
+    ("dnsmasq_start_status", "start_dns_dhcpd(is_ap_mode)", None),
+    ("wins_start_status", "start_wins()", None),
 ):
     assert f"{name} = {call};" in normalized_init, (
         f"init_router must capture {call}"
     )
-    assert f"boot_services_status, {name});" in normalized_init, (
-        f"init_router must aggregate {name}"
-    )
+    if errno_name:
+        assert f"int {errno_name} = errno;" in normalized_init, (
+            f"init_router must capture {name} errno before diagnostics"
+        )
+        assert (
+            f"rc_service_start_status_with_errno( boot_services_status, {name}, {errno_name});"
+            in normalized_init
+        ), f"init_router must aggregate {name} with its captured errno"
+        assert f"boot_services_status, {name});" not in normalized_init, (
+            f"init_router must not discard {name} errno"
+        )
+    else:
+        assert f"boot_services_status, {name});" in normalized_init, (
+            f"init_router must aggregate {name}"
+        )
 
 assert normalized_init.count("logger_start_status = start_logger(1);") == 2
 assert normalized_init.count(
