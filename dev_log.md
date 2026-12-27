@@ -1,3 +1,11 @@
+## 2026-12-27 — Keep iNIC force-disable bridge detach behind confirmed shutdown
+
+- A follow-up review of the other `start_inic_mii()` branch found the same unsafe detach ordering when `inic_disable` is set: it aggregated the interface-down result but still called `wireless_bridge_membership_record(..., 0)` even after down failed.
+- Replaced that direct detach with the shared `wireless_startup_disable_interfaces()` path. It keeps `rai0` attached on an unconfirmed down, aggregates the failure into the force-disable result, and still proceeds to switch isolation, RGMII disable and reset cleanup. Tightened the wireless workflow contract to prohibit the old unconditional detach.
+- Exact-head Actions for the new source/checker contract are pending; no local GNU89/ASan, MIPS/TRX or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Update iNIC signal checker for the extended private rollback contract
 
 - Exact-head iNIC signal lifecycle run #52105283111 on `ba8b06fe5d8097dfe3e9d3f73d5d437044be1f89` passed both GNU89/ASan iNIC policy binaries and lifecycle-lock tests, then failed in `scripts/check_inicd_signals.py:385` because its source locator still expected the pre-extension three-argument `start_inic_mii()` signature.

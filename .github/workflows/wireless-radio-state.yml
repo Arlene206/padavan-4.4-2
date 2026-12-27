@@ -1645,15 +1645,16 @@ jobs:
           disable_pos = inic.index("/* Force-disable path:")
           disable_path = inic[disable_pos:]
           disabled_steps = (
-              "wireless_bridge_membership_record(&all_started, ifname_inic, 0);",
+              "cleanup_status = wireless_startup_disable_interfaces(",
               "operation_status = phy_isolate_inic(1);",
               "operation_status = phy_disable_inic(1);",
               "cpu_gpio_set_pin(1, 0)",
           )
           disabled_positions = [disable_path.index(step) for step in disabled_steps]
           assert disabled_positions == sorted(disabled_positions), (
-              "start_inic_mii: forced disable must complete bridge/isolation/RGMII/reset"
+              "start_inic_mii: forced disable must confirm down-before-detach and complete isolation/RGMII/reset"
           )
+          assert "wireless_bridge_membership_record(&all_started, ifname_inic, 0);" not in disable_path
           assert "return;" not in disable_path
 
           ap_rt = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")

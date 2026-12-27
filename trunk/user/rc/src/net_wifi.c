@@ -1959,10 +1959,10 @@ fail_start:
 		return failure_status;
 	}
 
-	/* Force-disable path: always complete every fail-safe action. */
-	all_started = wireless_radio_startup_status(
-		all_started, wif_control_success(ifname_inic, 0));
-	wireless_bridge_membership_record(&all_started, ifname_inic, 0);
+	/* Force-disable path: confirm interface-down before bridge detach. */
+	cleanup_status = wireless_startup_disable_interfaces(
+		&all_started, inic_cleanup_ifnames,
+		sizeof(inic_cleanup_ifnames) / sizeof(inic_cleanup_ifnames[0]), 1);
 
 	operation_status = phy_isolate_inic(1);
 	if (operation_status != 0)
