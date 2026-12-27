@@ -4317,31 +4317,31 @@ assert optional_call_positions == sorted(optional_call_positions)
 protected_optional_boot_calls = (
     ("APP_DNSFORWARDER", "dnsforwarder_start_status",
      "start_dnsforwarder()", "stop_dnsforwarder()",
-     "DNS Forwarder startup skipped: router firewall startup was not verified",
+     "DNS Forwarder startup skipped: pre-service firewall listener containment completed",
      "DNS Forwarder boot startup/containment failed (status=%d)"),
     ("APP_ADGUARDHOME", "adguardhome_start_status",
      "start_adguardhome()", "stop_adguardhome()",
-     "AdGuardHome startup skipped: router firewall startup was not verified",
+     "AdGuardHome startup skipped: pre-service firewall listener containment completed",
      "AdGuardHome boot startup/containment failed (status=%d)"),
     ("APP_ALDRIVER", "aldriver_start_status",
      "start_aldriver()", "stop_aldriver()",
-     "AliyunDrive WebDAV startup skipped: router firewall startup was not verified",
+     "AliyunDrive WebDAV startup skipped: pre-service firewall listener containment completed",
      "AliyunDrive WebDAV boot startup/containment failed (status=%d)"),
     ("APP_SHADOWSOCKS", "shadowsocks_start_status",
      "start_ss_for_firmware_restore()", "stop_ss()",
-     "Shadowsocks startup skipped: router firewall startup was not verified",
+     "Shadowsocks startup skipped: pre-service firewall listener containment completed",
      "Shadowsocks boot startup/containment failed (status=%d)"),
     ("APP_TTYD", "ttyd_start_status",
      "start_ttyd()", "stop_ttyd()",
-     "ttyd startup skipped: router firewall startup was not verified",
+     "ttyd startup skipped: pre-service firewall listener containment completed",
      "ttyd boot startup/containment failed (status=%d, errno=%d)"),
     ("APP_VLMCSD", "vlmcsd_start_status",
      "start_vlmcsd()", "stop_vlmcsd()",
-     "vlmcsd startup skipped: router firewall startup was not verified",
+     "vlmcsd startup skipped: pre-service firewall listener containment completed",
      "vlmcsd boot startup/containment failed (status=%d)"),
     ("APP_IPERF3", "iperf3_start_status",
      "start_iperf3()", "stop_iperf3()",
-     "iperf3 startup skipped: router firewall startup was not verified",
+     "iperf3 startup skipped: pre-service firewall listener containment completed",
      "iperf3 boot startup/containment failed (status=%d)"),
 )
 protected_call_positions = []
@@ -4349,40 +4349,37 @@ for feature, status_name, start_call, stop_call, skip_log, failure_log in protec
     feature_at = iappd_boot.index("#if defined(" + feature + ")")
     feature_end = iappd_boot.index("#endif", feature_at)
     feature_block = iappd_boot[feature_at:feature_end]
-    gate_at = feature_block.index("if (protected_listeners_boot_start_allowed)")
-    start_at = feature_block.index(status_name + " = " + start_call)
-    stop_at = feature_block.index(status_name + " = " + stop_call)
-    check_at = feature_block.index("if (" + status_name + " != 0)")
-    skip_at = feature_block.index(skip_log)
-    failure_at = feature_block.index(failure_log)
-    if feature == "APP_TTYD":
-        failure_end = feature_block.index(");", failure_at)
-        assert "ttyd_start_status, ttyd_start_errno" in feature_block[failure_at:failure_end]
-    errno_name = status_name.replace("_start_status", "_start_errno")
     feature_compact = "".join(feature_block.split())
+    errno_name = status_name.replace("_start_status", "_start_errno")
+
+    gate_at = feature_block.index("if (protected_listeners_boot_start_allowed)")
+    denial_at = feature_block.index("} else {", gate_at)
+    start_at = feature_block.index(status_name + " = " + start_call, gate_at)
+    skip_at = feature_block.index(skip_log, denial_at)
+    denied_compact = "".join(feature_block[denial_at:].split())
+    check_at = feature_block.index("if (" + status_name + " != 0)")
+    failure_at = feature_block.index(failure_log, check_at)
+
     assert "int " + status_name + ", " + errno_name + ";" in feature_block
     start_capture = (
         "errno=0;" + status_name + "=" + start_call + ";" +
         errno_name + "=errno;"
     )
-    stop_capture = (
-        "errno=0;" + status_name + "=" + stop_call + ";" +
-        errno_name + "=errno;"
-    )
     assert start_capture in feature_compact
-    assert stop_capture in feature_compact
-    assert gate_at < start_at < stop_at < check_at < failure_at
-    assert skip_at < stop_at
+    assert gate_at < start_at < denial_at < skip_at < check_at < failure_at
+    assert status_name + "=0;" + errno_name + "=0;" in denied_compact
     assert (
-        "start_status=rc_service_start_status_with_errno("
+        "start_status=rc_service_start_status_with_errno(" +
         "start_status," + status_name + "," + errno_name + ");"
     ) in feature_compact
-    assert (
-        "rc_first_service_start_status(start_status," + status_name + ")"
-        not in feature_compact
-    )
+    assert "rc_first_service_start_status(start_status," + status_name + ")" not in feature_compact
     assert feature_block.count(start_call) == 1
-    assert feature_block.count(stop_call) == 1
+    assert stop_call not in feature_block
+    assert stop_call in protected_stop_registry
+    assert "#if defined(" + feature + ")" in protected_stop_registry
+    if feature == "APP_TTYD":
+        failure_end = feature_block.index(");", failure_at)
+        assert "ttyd_start_status, ttyd_start_errno" in feature_block[failure_at:failure_end]
     protected_call_positions.append(feature_at)
 assert protected_call_positions == sorted(protected_call_positions)
 standalone_boot_calls = {line.strip() for line in iappd_boot.splitlines()}
