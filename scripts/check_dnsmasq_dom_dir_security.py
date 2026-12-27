@@ -76,12 +76,16 @@ assert "mktemp" not in ad_body
 assert "mkdir -p /tmp/dnsmasq.dom" not in ad_body
 
 lua_text = gfwcreate.replace("\r\n", "\n")
-lua_guard = lua_text.index('os.execute("/sbin/dnsmasq_dom_dir.sh")')
-lua_stage = lua_text.index('io.popen("/sbin/dnsmasq_dom_dir.sh --stage", "r")')
+lua_output = lua_text.index('os.getenv("GFWLIST_OUTPUT") or "/tmp/dnsmasq.dom/gfwlist_list.conf"')
+lua_guard = lua_text.index('os.execute("/sbin/dnsmasq_dom_dir.sh " .. output_parent)')
+lua_stage = lua_text.index('io.popen("/sbin/dnsmasq_dom_dir.sh --stage " .. output_parent, "r")')
+assert 'not string.match(output_path, "^/[A-Za-z0-9_./%-]+$")' in lua_text
+assert 'path_part == "." or path_part == ".."' in lua_text
+assert 'os.rename(stage_file, output_path)' in lua_text
 lua_open = lua_text.index('io.open(stage_file, "w")')
 input_loop = lua_text.index("io.lines(")
 input_loop_end = lua_text.index("\n\tend", input_loop)
-assert lua_guard < input_loop < input_loop_end < lua_stage < lua_open
+assert lua_output < lua_guard < input_loop < input_loop_end < lua_stage < lua_open
 assert 'mkdir -m 700 "$dnsmasq_dom_stage_dir"' in helper
 assert "dnsmasq_dom_stage_dir=" in helper
 assert 'if ! printf \'%s\\n\' "$dnsmasq_dom_stage_dir/gfwlist_list.conf"; then' in helper
@@ -90,11 +94,12 @@ assert "stage-path publication failure cleanup: PASS" in stage_test
 assert '1>&-' in stage_test
 assert ".gfwlist-stage." + chr(36) * 2 + "." in helper
 assert "--stage" in helper and "dnsmasq_dom_attempt" in helper
-assert r"%.gfwlist%-stage%.%d+%.%d+" in lua_text
+assert 'local stage_prefix = output_dir .. "/.gfwlist-stage."' in lua_text
+assert 'string.match(stage_identity, "^%d+%.%d+$")' in lua_text
 assert 'assert_stage_path "$stage_file_one"' in stage_test
 assert 'assert_stage_path "$stage_concurrent_one"' in stage_test
 assert "concurrent stage allocators collided" in stage_test
-assert 'os.rename(stage_file, "/tmp/dnsmasq.dom/gfwlist_list.conf")' in lua_text
+assert 'os.rename(stage_file, output_path)' in lua_text
 assert 'os.execute("chmod 644 " .. stage_file)' in lua_text
 assert "out:close()" in lua_text and "discard_stage()" in lua_text
 assert "if next(domains) == nil then" in lua_text
