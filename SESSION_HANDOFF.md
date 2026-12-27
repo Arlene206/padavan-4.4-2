@@ -1,27 +1,22 @@
 # 2026-12-27 接力检查点更新
 
 ## 当前基线与 CI
-- 当前父提交：`f2410a03270ef601ef5755aef90c4d2193ca704c`（`test(rc): align copyscripts wait-status contract`）。
-- 此 SHA 的 Process lifecycle run #52094373337 FAIL（job `161080365612`，step 130）。前序 129 步均已运行；终点 traceback 为 `scripts/check_process_lifecycle_integration.py:4107` 对 IAPP restart 旧写法 `iappd_restart_status = system(...)` 的过时查找。
-- 经核对 `services.c::start_services_once()`，产品源码实际使用 `iappd_restart_wait_status = system(...)`、立即捕获 errno、调用 `rc_service_system_command_status(wait_status, errno)`、记录 normalized/raw/errno 三字段诊断，并通过 `rc_first_service_start_status()` 聚合。TPROXY load 与 IAPP test 同样采用这套 raw wait-status contract。本次仅更新 checker，不改产品 C。
-- 同 SHA 的 AI handoff #52094373319 PASS；其余 10 个关联回归工作流 PASS（ESRCH race、LLTD、HTTPD、MiniUPnP 相关及 802.1X）；Process FAIL 是其末端源码断言陈旧，非编译或 C 回归失败。
-
-## 已完成的审查范围
-- PID 1 `setsid()` EPERM 身份 gate、`init_router()` 启动门与 boot result aggregation：对照源码/测试，未发现可证实缺陷。
-- PID-file producer/consumer：ENOENT 与 procfs UNKNOWN/EAGAIN 保持区分；PID/start_time 身份在 signal 前多次复核；UNKNOWN 不授权 signal/cleanup。相关共享层与 RC service lifecycle 测试覆盖缺失 PID 文件、PID 重用、生成竞态、身份漂移；未发现可证实缺陷。
-- Child-reap/signal-mask 和 shutdown rollback：已检查核心路径的 EINTR/ECHILD/pending supervision、SIGCHLD mask restore fallback、shutdown first-error 与存储写入 gate；未发现可证实缺陷。
-- 目前审查 WDS/APCLI/DBDC：coherent NVRAM snapshots、按频段 fail-closed cleanup、APCLI interface-down 成功后再 detach、peer DBDC 仅在 stop 已确认时恢复、authenticator 启动失败后的 daemon/VIF 清理。相关纯策略测试存在；此项继续核对 source callsites 和构建矩阵，不把尚未完成的审查宣称关闭。
+- 当前父提交：`eaa163674eb34cc9aa5fc7eb78e00a7f1f0b3055`（`test(rc): align IAPP wait-status integration contract`）。
+- 前一 SHA `f2410a03270ef601ef5755aef90c4d2193ca704c` 的 Process run #52094373337 在最后的 RC integration checker 失败；提交 `eaa163674eb34cc9aa5fc7eb78e00a7f1f0b3055` 将三处命令切换为匹配 raw wait-status 变量。
+- 对 `eaa163674eb34cc9aa5fc7eb78e00a7f1f0b3055` 的检查器复核发现 `"".join(command.split())` 会删除 C 字符串字面量 `"modprobe xt_TPROXY"` 内部的空格。此提交仅修正 checker：对命令 statement 用 raw source 匹配，单独 compact 无字符串字面量的 normalizer / aggregate 表达式，验证 errno clear → raw system wait → errno capture → system-command normalize → diagnostic → first-status aggregation。
+- `eaa163674eb34cc9aa5fc7eb78e00a7f1f0b3055` 的 Process lifecycle 与 AI handoff exact-head Actions 在本补丁开始修复时均为运行中；其结果不得算成本提交结果。没有产品 C 源码修改。
 
 ## 下一项第一任务
-1. 验证本次修正 commit 的 Process lifecycle 与 AI handoff exact-head push Actions；必须确认 `head_sha` 精确匹配。
-2. 继续 WDS/APCLI/DBDC 审查，重点查 RT3352 MII 与非 MII 条件编译、可选 VIF down/detach 语义和失败后 first-error。只修复可证实的功能缺陷。
-3. 然后继续 REFACTOR_ROADMAP 的 RC/network-state P1；避免重新审计上述已核对的 PID-file/setsid 范围。
-4. 多文件改动仍采用完整 Git tree + 单一 commit + `expected_sha`、`force=false` 更新 main。冻结备份分支只读。
+1. 检查本提交 exact-head Process lifecycle 与 AI handoff Actions；若失败，读取首个 traceback/job log，继续修复。
+2. 继续 `WDS/APCLI/DBDC` 审查：重点验证 RT3352 MII 与非 MII 条件编译、可选 VIF down/detach 顺序、failed-stop 后 peer radio 是否会错误恢复，以及相关 first-error 传播；只修复可证实的功能缺陷。
+3. 随后继续 REFACTOR_ROADMAP 的 RC/network-state P1；不要重新审计已核对的 PID-file ENOENT/procfs UNKNOWN、setsid identity、PID1 wait/reap、shutdown storage gate。
+4. 每次写入重新读取 live `main`，完整 Git tree + 单一 commit，使用 expected SHA 和 `force=false`。冻结备份分支只读。
 
 ## 验证边界
-- 当前会话没有完整本地 checkout；没有本地 Python/C/GNU89、ASan/UBSan、MIPS firmware build/TRX/artifact 或实机运行结果。
-- 新 SHA CI 以真实 exact-head Actions 为准；父 SHA 的 CI 不代替新提交。
-- XY-C1 固件 L3 与硬件 L4 均未验证。
+- 无完整本地 checkout；本轮未执行本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建。
+- 本提交 exact-head Actions 待核验。
+- 无本轮 XY-C1 Build/TRX/artifact 或实机结果；Firmware L3 与硬件 L4 未验证。
+
 
 ---
 

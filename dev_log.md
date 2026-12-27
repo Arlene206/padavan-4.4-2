@@ -1,3 +1,11 @@
+## 2026-12-27 — 修正 PID 1 system 命令检查器对 C 字符串空格的误处理
+
+- 父 SHA `eaa163674eb34cc9aa5fc7eb78e00a7f1f0b3055` 的检查器对 system 命令参数调用 `"".join(command.split())`，会误删 C 字符串字面量 `"modprobe xt_TPROXY"` 中的空格。
+- 修改 `scripts/check_process_lifecycle_integration.py`：raw source 匹配三条命令及 errno clear/capture 顺序，normalizer 与 first-status aggregate 分别 compact 验证，并对照当前 `services.c::start_services_once()` 三个真实调用块确认。
+- 无产品 C 源码变更；无本地 checkout，未声称本地测试通过。新提交 exact-head Process/AI handoff Actions 待验证。
+
+---
+
 ## 2026-12-27 — 对齐 start_services_once IAPP/TPROXY raw wait-status checker
 
 - SHA `f2410a03270ef601ef5755aef90c4d2193ca704c` 的 Process run #52094373337（job `161080365612`）完成前 129 步后，在最后的 RC integration checker 失败：`check_process_lifecycle_integration.py:4107` 查找旧的 `iappd_restart_status = system(...)`。

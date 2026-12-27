@@ -4122,43 +4122,43 @@ for status_name, wait_name, errno_name, command in (
     ("iappd_test_status", "iappd_test_wait_status",
      "iappd_test_errno", 'system("/usr/bin/iappd.sh test")'),
 ):
-    command_compact = "".join(command.split())
-    capture = (
-        "errno=0;" + wait_name + "=" + command_compact + ";" +
-        errno_name + "=errno;"
+    # Match raw C source so spaces inside shell string literals are preserved.
+    call = wait_name + " = " + command + ";"
+    call_at = iappd_boot.index(call)
+    clear_at = iappd_boot.rfind("errno = 0;", 0, call_at)
+    capture_at = iappd_boot.index(errno_name + " = errno;", call_at)
+    normalize_at = iappd_boot.index(
+        status_name + " = rc_service_system_command_status(", capture_at
     )
-    normalize = (
+    normalize_end = iappd_boot.index(";", normalize_at)
+    normalize_compact = "".join(iappd_boot[normalize_at:normalize_end + 1].split())
+    assert normalize_compact == (
         status_name + "=rc_service_system_command_status(" +
         wait_name + "," + errno_name + ");"
     )
-    assert capture in iappd_boot_compact
-    assert normalize in iappd_boot_compact
-    assert "if (" + status_name + " != 0)" in iappd_boot
+    assert clear_at < call_at < capture_at < normalize_at
     message = {
         "iappd_restart_status": "Ralink IAPP restart command failed (status=%d, wait_status=%d, errno=%d)",
         "tproxy_module_status": "xt_TPROXY module load command failed (status=%d, wait_status=%d, errno=%d)",
         "iappd_test_status": "Ralink IAPP post-start test failed (status=%d, wait_status=%d, errno=%d)",
     }[status_name]
-    message_at = iappd_boot.index(message)
+    message_at = iappd_boot.index(message, normalize_end)
     log_start = iappd_boot.rfind("logmessage(LOGNAME,", 0, message_at)
     log_end = iappd_boot.index(");", message_at)
     log_body = iappd_boot[log_start:log_end]
-    assert status_name + ", " + wait_name in log_body
-    assert errno_name in log_body
+    assert status_name + ", " + wait_name + ", " + errno_name in log_body
     aggregate = (
         "start_status=rc_first_service_start_status(" +
         "start_status," + status_name + ");"
     )
     assert aggregate in iappd_boot_compact
+    aggregate_at = iappd_boot_compact.index(aggregate)
+    assert normalize_end < message_at < log_end
+    assert aggregate_at > normalize_at
     assert (
         "rc_service_start_status_with_errno(start_status," +
         status_name + "," + errno_name + ");"
     ) not in iappd_boot_compact
-    capture_at = iappd_boot_compact.index(capture)
-    normalize_at = iappd_boot_compact.index(normalize, capture_at)
-    log_at = iappd_boot_compact.index("logmessage(LOGNAME,", normalize_at)
-    aggregate_at = iappd_boot_compact.index(aggregate, log_at)
-    assert capture_at < normalize_at < log_at < aggregate_at
 assert not re.search(
     r'(?m)^\s*(?:iappd_restart_status|iappd_test_status|tproxy_module_status)\s*=\s*system\(',
     iappd_boot,
