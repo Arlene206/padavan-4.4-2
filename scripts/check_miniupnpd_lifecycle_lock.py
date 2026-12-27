@@ -345,10 +345,13 @@ for public_signature, diagnostic in (
     ("update_upnp_with_start_policy(int allow_start)", "refusing update (errno=%d)"),
     ("restart_upnp(void)", "refusing restart (errno=%d)"),
 ):
-    public = compact(body(SERVICES, public_signature))
+    # compact() collapses whitespace instead of removing it; use a token-only
+    # representation here so the exact lock branch and C expressions match.
+    public = "".join(body(SERVICES, public_signature).split())
+    diagnostic_compact = "".join(diagnostic.split())
     lock_branch = public[public.index("if(lock_fd<0)"):]
     capture = lock_branch.index("lock_errno=errno>0?errno:EIO;")
-    diagnostic_at = lock_branch.index(diagnostic)
+    diagnostic_at = lock_branch.index(diagnostic_compact)
     restore = lock_branch.index("miniupnpd_lock_failure_restore_errno(lock_errno)")
     assert capture < diagnostic_at < restore
     assert "returnminiupnpd_lock_failure_restore_errno(lock_errno);" in lock_branch[restore:]
