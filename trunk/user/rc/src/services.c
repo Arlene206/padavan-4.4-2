@@ -4541,7 +4541,8 @@ restart_watchdog_cpu(void)
 int
 start_skipdbv2(void)
 {
-	int preflight_status, launch_status, attempt, scan_error, launch_errno;
+	int preflight_status, launch_status, launch_wait_status;
+	int attempt, scan_error, launch_errno;
 	enum process_presence process_state;
 
 	preflight_status = optional_daemon_start_status("SkipDBv2", "skipd");
@@ -4551,11 +4552,16 @@ start_skipdbv2(void)
 		return preflight_status;
 
 	errno = 0;
-	launch_status = doSystem("/usr/sbin/skipd -d /etc/storage/db");
+	launch_wait_status = doSystem("/usr/sbin/skipd -d /etc/storage/db");
+	launch_errno = errno;
+	launch_status = rc_service_system_command_status(
+		launch_wait_status, launch_errno);
 	if (launch_status != 0) {
-		launch_errno = errno > 0 ? errno :
-			(launch_status > 0 ? launch_status : EIO);
-		logmessage(LOGNAME, "SkipDBv2 launcher failed (status=%d)", launch_status);
+		if (launch_errno <= 0)
+			launch_errno = launch_status;
+		logmessage(LOGNAME,
+			   "SkipDBv2 launcher failed (status=%d, wait_status=%d, errno=%d)",
+			   launch_status, launch_wait_status, launch_errno);
 		return optional_daemon_rollback_failed_start(
 			"skipd", launch_status, launch_errno);
 	}

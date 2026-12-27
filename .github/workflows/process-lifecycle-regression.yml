@@ -3327,6 +3327,12 @@ jobs:
 
           init_body = body(init, "init_router(void)")
           services_body = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+          skipdb_body = body(services, "start_skipdbv2(void)")
+          skipdb_compact = "".join(skipdb_body.split())
+          assert 'launch_wait_status=doSystem("/usr/sbin/skipd -d /etc/storage/db");' in skipdb_compact
+          assert "launch_status=rc_service_system_command_status(launch_wait_status,launch_errno);" in skipdb_compact
+          assert "if(launch_errno<=0)launch_errno=launch_status;" in skipdb_compact
+          assert 'optional_daemon_rollback_failed_start("skipd",launch_status,launch_errno)' in skipdb_compact
           assert "rc_service_system_command_status" in service_status
           assert "test_system_command_wait_status_is_normalized_to_errno" in regression
           assert "test_service_stop_system_wait_status_is_normalized" in regression
