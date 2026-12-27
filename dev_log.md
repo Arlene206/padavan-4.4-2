@@ -1,3 +1,11 @@
+## 2026-12-27 — Fix detect_internet checker local-variable regression
+
+- Exact-SHA Actions for `43e3500e17c9ab71eeb6ea1dbb1907130e9c8123`: GNU89/ASan policy binaries, checked host policy, detached-daemon readiness and NVRAM retry tests all passed; the embedded source-contract step failed with `NameError: compact_notify_run is not defined`. The replacement had removed the old assignment while retaining later assertions that consume it.
+- Restored the compact source variable assignment before those assertions. The workflow checker—not production C—caused this failure. Parent SHA: `0b3f7ca22b06fffa5c3f6e3617f5a9294ed55b1d`; exact-head Actions: THIS COMMIT.
+- No target hardware or local router build is claimed.
+
+---
+
 ## 2026-12-27 — Keep failed pause readiness visible after RUNNING was observed
 
 - Follow-up review found the initial retry still passed a failed readiness wait through `detect_internet_pause_error()`, whose legacy ENOENT/ESRCH suppression could turn an unconfirmed RUNNING monitor into a successful pause. Confirmed ABSENT is already handled by the new inventory gate; once RUNNING was observed, signal/readiness failures must propagate.

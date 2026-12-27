@@ -444,6 +444,7 @@ jobs:
           assert "detect_internet_pidfile_signal_retry_required(" in notification_policy
           assert "test_pidfile_signal_retries_only_the_startup_publication_race" in test
           assert "CHECK(test_pidfile_signal_retries_only_the_startup_publication_race() == 0);" in test
+          compact_notify_run = "".join(notify_run.split())
           assert 'operation_status=detect_internet_signal_ready(SIGUSR1);' in compact_notify_run
           assert "detect_internet_operation_error(" in compact_notify_run
           assert "operation_status,operation_errno" in compact_notify_run
