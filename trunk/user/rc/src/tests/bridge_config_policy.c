@@ -136,8 +136,44 @@ static void test_first_callback_errno_survives_later_operations(void)
     assert(call_count == 7 && failures == 3);
     assert(first_failure != NULL && strcmp(first_failure, "multicast_router") == 0);
 }
+static void test_multicast_selector_values(void)
+{
+    int bridge_m2u = -1;
+    int hardware_snooping = -1;
+
+    assert(rc_bridge_config_m2u_selectors_status(0, 0, &bridge_m2u,
+                                                  &hardware_snooping) == 0);
+    assert(bridge_m2u == 0 && hardware_snooping == 0);
+    assert(rc_bridge_config_m2u_selectors_status(1, 0, &bridge_m2u,
+                                                  &hardware_snooping) == 0);
+    assert(bridge_m2u == 0 && hardware_snooping == 0);
+    assert(rc_bridge_config_m2u_selectors_status(1, 1, &bridge_m2u,
+                                                  &hardware_snooping) == 0);
+    assert(bridge_m2u == 1 && hardware_snooping == 0);
+    assert(rc_bridge_config_m2u_selectors_status(1, 2, &bridge_m2u,
+                                                  &hardware_snooping) == 0);
+    assert(bridge_m2u == 0 && hardware_snooping == 1);
+    assert(rc_bridge_config_m2u_selectors_status(0, 2, &bridge_m2u,
+                                                  &hardware_snooping) == 0);
+    assert(bridge_m2u == 0 && hardware_snooping == 0);
+
+    bridge_m2u = 7;
+    hardware_snooping = 8;
+    assert(rc_bridge_config_m2u_selectors_status(2, 1, &bridge_m2u,
+                                                  &hardware_snooping) == EINVAL);
+    assert(bridge_m2u == 7 && hardware_snooping == 8);
+    assert(rc_bridge_config_m2u_selectors_status(1, -1, &bridge_m2u,
+                                                  &hardware_snooping) == EINVAL);
+    assert(rc_bridge_config_m2u_selectors_status(1, 3, &bridge_m2u,
+                                                  &hardware_snooping) == EINVAL);
+    assert(rc_bridge_config_m2u_selectors_status(1, 1, NULL,
+                                                  &hardware_snooping) == EINVAL);
+    assert(rc_bridge_config_m2u_selectors_status(1, 1, &bridge_m2u,
+                                                  NULL) == EINVAL);
+}
 int main(void)
 {
+    test_multicast_selector_values();
     test_all_bridge_operations_succeed();
     test_callback_status_normalization();
     test_first_callback_errno_survives_later_operations();

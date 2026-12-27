@@ -19,6 +19,7 @@ on:
       - "trunk/user/rc/src/tests/lan_restart_policy.c"
       - "scripts/check_lan_restart_dhcp_stop_recovery.py"
       - "scripts/check_bridge_init_waits.py"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_IPTV_Content.asp"
   pull_request:
     paths:
       - ".github/workflows/lan-bridge-init-waits.yml"
@@ -36,6 +37,7 @@ on:
       - "trunk/user/rc/src/tests/lan_restart_policy.c"
       - "scripts/check_lan_restart_dhcp_stop_recovery.py"
       - "scripts/check_bridge_init_waits.py"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_IPTV_Content.asp"
 
 permissions:
   contents: read

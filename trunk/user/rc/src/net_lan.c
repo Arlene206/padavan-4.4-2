@@ -1461,6 +1461,7 @@ config_bridge(int is_ap_mode)
     const char *first_failure = NULL;
     int multicast_router, multicast_querier, igmp_static_port;
     int igmp_snoop, wired_m2u, mr_enable = 0;
+    int multicast_to_unicast, hardware_igmp_snooping;
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
     int bridge_mode;
 #endif
@@ -1490,6 +1491,17 @@ config_bridge(int is_ap_mode)
         return status;
     }
 
+    status = rc_bridge_config_m2u_selectors_status(
+        igmp_snoop, wired_m2u, &multicast_to_unicast,
+        &hardware_igmp_snooping);
+    if (status != 0) {
+        logmessage(LOGNAME,
+                   "invalid LAN bridge multicast selectors (ether_igmp=%d ether_m2u=%d; status=%d)",
+                   igmp_snoop, wired_m2u, status);
+        errno = status;
+        return status;
+    }
+
     if (!is_ap_mode) {
         if (mr_enable) {
             multicast_router = 2;
@@ -1515,10 +1527,10 @@ config_bridge(int is_ap_mode)
 
     status = rc_bridge_config_apply(
         &ops, IFNAME_BR, wired_ifname, multicast_router, multicast_querier,
-        1, igmp_snoop ? 1 : 0,
-        (igmp_snoop && wired_m2u == 1) ? 1 : 0,
+        1, igmp_snoop,
+        multicast_to_unicast,
         igmp_static_port,
-        (igmp_snoop && wired_m2u == 2) ? 1 : 0,
+        hardware_igmp_snooping,
         &failure_count, &first_failure);
     if (status != 0)
         logmessage(LOGNAME,

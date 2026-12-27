@@ -24,6 +24,31 @@ rc_bridge_config_operation_status(int operation_status, int operation_errno)
     return operation_errno > 0 ? operation_errno : EIO;
 }
 
+/*
+ * Validate the persisted WebUI multicast selectors before any bridge or
+ * switch operation. Values outside the advertised enum must not silently
+ * degrade to "disabled" through the caller's boolean comparisons.
+ */
+static inline int
+rc_bridge_config_m2u_selectors_status(int igmp_snoop, int wired_m2u,
+                                      int *multicast_to_unicast,
+                                      int *hardware_igmp_snooping)
+{
+    int bridge_m2u;
+    int hardware_snooping;
+
+    if (!multicast_to_unicast || !hardware_igmp_snooping ||
+        (igmp_snoop != 0 && igmp_snoop != 1) ||
+        wired_m2u < 0 || wired_m2u > 2)
+        return EINVAL;
+
+    bridge_m2u = (igmp_snoop && wired_m2u == 1) ? 1 : 0;
+    hardware_snooping = (igmp_snoop && wired_m2u == 2) ? 1 : 0;
+    *multicast_to_unicast = bridge_m2u;
+    *hardware_igmp_snooping = hardware_snooping;
+    return 0;
+}
+
 static inline void
 rc_bridge_config_record_failure(int operation_status, const char *operation,
                                 int *first_status, int *failure_count,

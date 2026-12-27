@@ -35,6 +35,7 @@ policy = read("trunk/user/rc/src/bridge_init_policy.h")
 test = read("trunk/user/rc/src/tests/bridge_init_policy.c")
 bridge_config_policy = read("trunk/user/rc/src/bridge_config_policy.h")
 bridge_config_test = read("trunk/user/rc/src/tests/bridge_config_policy.c")
+iptv_config_ui = read("trunk/user/www/n56u_ribbon_fixed/Advanced_IPTV_Content.asp")
 wait_policy = read("trunk/user/rc/src/service_wait_policy.h")
 wait_test = read("trunk/user/rc/src/tests/service_wait_policy.c")
 workflow = read(".github/workflows/lan-bridge-init-waits.yml")
@@ -647,5 +648,41 @@ for path in (
     assert workflow.count(path) >= 2, path
 assert "Compile and run GNU89 bridge configuration error provenance regression" in workflow
 assert "python3 scripts/check_bridge_init_waits.py" in workflow
+
+
+# The NVRAM selector domain must match the WebUI and be validated before
+# any bridge/sysfs/switch callback can be invoked.
+m2u_selector_policy = function_body(
+    bridge_config_policy, "rc_bridge_config_m2u_selectors_status("
+)
+m2u_selector_policy_compact = "".join(m2u_selector_policy.split())
+assert "(igmp_snoop!=0&&igmp_snoop!=1)" in m2u_selector_policy_compact
+assert "wired_m2u<0||wired_m2u>2" in m2u_selector_policy_compact
+assert "*multicast_to_unicast=bridge_m2u;" in m2u_selector_policy_compact
+assert "*hardware_igmp_snooping=hardware_snooping;" in m2u_selector_policy_compact
+assert "test_multicast_selector_values" in "".join(bridge_config_test.split())
+
+m2u_select_start = iptv_config_ui.index('<select name="ether_m2u"')
+m2u_select_end = iptv_config_ui.index("</select>", m2u_select_start)
+m2u_select_html = iptv_config_ui[m2u_select_start:m2u_select_end]
+for option_value in ('<option value="0"', '<option value="1"', '<option value="2"'):
+    assert option_value in m2u_select_html, option_value
+assert 'value="1" name="ether_igmp"' in iptv_config_ui
+assert 'value="0" name="ether_igmp"' in iptv_config_ui
+
+config_bridge = function_body(lan, "config_bridge(int is_ap_mode)")
+config_bridge_compact = "".join(config_bridge.split())
+snapshot_call = config_bridge_compact.index("status=lan_bridge_multicast_nvram_snapshot(")
+selector_call = config_bridge_compact.index(
+    "status=rc_bridge_config_m2u_selectors_status(", snapshot_call
+)
+selector_error = config_bridge_compact.index("if(status!=0)", selector_call)
+selector_return = config_bridge_compact.index("returnstatus;", selector_error)
+bridge_apply = config_bridge_compact.index("status=rc_bridge_config_apply(", selector_error)
+assert snapshot_call < selector_call < selector_error < selector_return < bridge_apply
+assert "errno=status;" in config_bridge_compact[selector_error:selector_return]
+assert "multicast_to_unicast" in config_bridge_compact
+assert "hardware_igmp_snooping" in config_bridge_compact
+
 
 print("LAN bridge settle waits preserve full intervals and fail closed on errors: PASS")
