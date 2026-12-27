@@ -1,3 +1,13 @@
+## 2026-12-28 06:02 CST (UTC+8) — Align PID1 Process workflow with switch errno wrappers
+
+- Base main: `832ec35870d85c35103bc9088b5c17b2c22bd5b7`; result: THIS COMMIT.
+- Exact f98 Process inventory #52168255489 passed procfs readers and identity checks, PID1 boot-gate checks, Optware lifecycle tests, RWFS UBI attach/mount policy, RWFS/Optware readiness integration, shared-library/RC integration and flash MTD visibility. It failed only at embedded source-contract step 132, Python stdin line 396: the workflow still expected a direct operation_status = switch_config_vlan(1) in init_bridge(). That call is intentionally wrapped in RC_BRIDGE_CAPTURE_STATUS.
+- Updated the remaining related embedded Process workflow expectations: all three VLAN1 source/ordering markers, callback errno clear/capture/normalize counts and bridge-mode result, runtime VLAN0 apply marker, multiline WAN-quiesce cleanup helper, and WAN restore helper. Whitespace is compacted for the multiline callback contract.
+- Exact f98 WAN route's final whitespace-marker failure is repaired in parent 832; its C-level WAN-PVID, bridge, topology and IPv6-gate checks passed. Exact f98 XY-C1 #52168255691 and DBDC #52168255669 were still building, with TRX/upload pending. NVRAM #52168255456 and HTTPD #52168255417 PASSed.
+- No production source changes in this workflow-only slice; no new firmware artifact or hardware L4 result is claimed.
+
+---
+
 ## 2026-12-28 05:52 CST (UTC+8) — Make WAN restart source-order checks whitespace robust
 
 - Base main: `f98e78484fd5bb0ec26989fc797d1475ac7db10c`; result: THIS COMMIT.
