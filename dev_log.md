@@ -1,3 +1,11 @@
+## 2026-12-26 — Record DHCPv6 IA checker and WAN-renew validation checkpoints
+
+- DHCPv6 IA publication checker follow-up `fee7d3a9c969128f0c7c51e508b8e69d59f96b23` corrected a coordinate-space mismatch: the ifindex-close offset and the surrounding source-order offsets now all refer to the compacted source string. Exact workflow run `52024447515` completed SUCCESS; the change was checker-only.
+- Exact WAN DHCP callback run `52040177390` on production SHA `ac2c44e915e593ce5a3f81db55ab7bb5a989f91e` completed SUCCESS, including GNU89 ASan/UBSan policy tests and the DHCP deconfig/source-order checker.
+- Exact Process lifecycle `52040177223` and NVRAM transaction audit `52040177051` on `ac2c44e` also completed SUCCESS. XY-C1 firmware `52040177088` and DBDC cross-build `52040177318` were still IN_PROGRESS at this checkpoint; no L3 claim is made for `ac2c44e` yet.
+
+---
+
 ## 2026-12-26 — Require checked WAN identity before DHCP renewal metadata namespace selection
 
 - `udhcpc_renew()` used boolean `is_ifunit_man()` to choose between `wanx_` and `wan%d_`. That helper intentionally classifies an unreadable WAN protocol as manual PPP to preserve a conservative cleanup ABI; using that fallback for a metadata write can redirect an ordinary DHCP lease renewal into the unrelated MAN namespace.
