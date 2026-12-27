@@ -49,6 +49,7 @@
 #include "telnetd_lifecycle_lock.h"
 #include "sshd_lifecycle_lock.h"
 #include "rstats_lifecycle_lock.h"
+#include "rstats_notification_policy.h"
 #include "lltd_lifecycle_lock.h"
 #include "logger_lifecycle_lock.h"
 
@@ -3954,6 +3955,54 @@ rstats_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 	}
 	errno = saved_errno;
 	return status;
+}
+
+int
+notify_rstats_time(void)
+{
+	int lock_fd, config_status, enabled = 0;
+	int start_status = 0, start_errno = 0;
+	int signal_status = 0, signal_errno = 0;
+	int status;
+
+	lock_fd = rstats_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage("rstats",
+			   "time notification refused: cannot acquire lifecycle lock (errno=%d)",
+			   lock_status);
+		return lock_status;
+	}
+
+	config_status = service_nvram_match_status(
+		"rstats_enable", "1", 0, &enabled);
+	if (config_status == 0 && enabled) {
+		/*
+		 * Serialize with start/stop/restart, and wait for the validated
+		 * PID/start-time file before signalling a daemon still publishing.
+		 */
+		start_status = start_rstats_enabled_unlocked();
+		start_errno = errno;
+		if (start_status == 0) {
+			errno = 0;
+			signal_status = process_pidfile_signal(
+				RSTATS_PID_FILE, "rstats", SIGHUP);
+			signal_errno = errno;
+		}
+	}
+
+	status = rstats_time_notification_status(
+		config_status, enabled, start_status, start_errno,
+		signal_status, signal_errno);
+	if (status != 0)
+		logmessage("rstats",
+			   "time notification failed (config=%d enabled=%d start=%d start_errno=%d signal=%d signal_errno=%d status=%d)",
+			   config_status, enabled, start_status, start_errno,
+			   signal_status, signal_errno, status);
+	return rstats_lifecycle_lock_finish(
+		lock_fd, status, "time notification");
 }
 
 int

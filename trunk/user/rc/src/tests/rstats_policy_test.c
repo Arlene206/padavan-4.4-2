@@ -16,6 +16,7 @@
 #include "rstats_ap_mode_policy.h"
 #include "rstats_wisp_history_policy.h"
 #include "optional_daemon_policy.h"
+#include "rstats_notification_policy.h"
 
 static char last_temp[PATH_MAX];
 static int write_mode, write_calls;
@@ -860,6 +861,41 @@ static void test_wisp_history_skips_unknown_state(void)
 }
 
 
+static void
+test_rstats_time_notification_skips_disabled_optional_service(void)
+{
+	assert(rstats_time_notification_status(
+		0, 0, 0, 0, -1, ENOENT) == 0);
+	assert(rstats_time_notification_status(
+		0, 0, ETIMEDOUT, ETIMEDOUT, -1, EPERM) == 0);
+}
+
+static void
+test_rstats_time_notification_preserves_checked_config_and_start_errors(void)
+{
+	assert(rstats_time_notification_status(
+		EACCES, 0, 0, 0, 0, 0) == EACCES);
+	assert(rstats_time_notification_status(
+		0, 1, ETIMEDOUT, 0, 0, 0) == ETIMEDOUT);
+	assert(rstats_time_notification_status(
+		0, 1, -1, EBUSY, 0, 0) == EBUSY);
+	assert(rstats_time_notification_status(
+		0, 1, -1, 0, 0, 0) == EIO);
+}
+
+static void
+test_rstats_time_notification_preserves_pidfile_signal_errors(void)
+{
+	assert(rstats_time_notification_status(
+		0, 1, 0, 0, 0, EPERM) == 0);
+	assert(rstats_time_notification_status(
+		0, 1, 0, 0, -1, EACCES) == EACCES);
+	assert(rstats_time_notification_status(
+		0, 1, 0, 0, -1, 0) == EIO);
+	assert(rstats_time_notification_status(
+		0, 1, 0, 0, 17, EACCES) == 17);
+}
+
 static void test_pidfile_targeted_singleton_stop_requires_global_absence(void)
 {
   /*
@@ -881,6 +917,9 @@ static void test_pidfile_targeted_singleton_stop_requires_global_absence(void)
 
 int main(void) {
   test_pidfile_targeted_singleton_stop_requires_global_absence();
+  test_rstats_time_notification_skips_disabled_optional_service();
+  test_rstats_time_notification_preserves_checked_config_and_start_errors();
+  test_rstats_time_notification_preserves_pidfile_signal_errors();
   test_wisp_history_skips_unknown_state();
   test_ap_mode_cache_is_invalidated_on_read_failure();
   test_speed_counter_delta_tracks_interface_epochs_and_rollover();

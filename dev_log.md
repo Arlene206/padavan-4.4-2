@@ -1,3 +1,12 @@
+## 2026-12-27 — Make optional RStats time notifications respect service state
+
+- Found a concrete optional-service mismatch: `start_rstats()` and `restart_rstats()` honor the checked `rstats_enable` setting, but the `RCN_RESTART_TIME` path called `notify_rstats_time()` which unconditionally signalled `/var/run/rstats.pid`. With RStats intentionally disabled (or not started), an ordinary time update therefore reported ENOENT and failed even though no RStats work was required. A concurrent start could also be visible before its validated PID file was published.
+- Moved the RC notifier alongside RStats lifecycle management. It now acquires the same lifecycle lock, reads `rstats_enable` through the checked NVRAM API, treats confirmed disabled configuration as a successful no-op, and when enabled runs the existing bounded start/readiness gate before sending the PID/start-time-bound SIGHUP. Lock release and config/start/signal failures retain their status.
+- Added GNU89/ASan/UBSan policy regressions for disabled no-op, checked-config failure, readiness failure, and PID-file signal errno normalization; the RStats workflow now checks lifecycle-lock/config-gate/readiness/signal order and watches the new policy header.
+- Parent SHA: `e9f9051ef96f6044e5161061a044a647b91c77a6`. Exact-head Actions: THIS COMMIT. No local router build or hardware test is claimed.
+
+---
+
 ## 2026-12-27 — Update process lifecycle integration contract for injectable monitor signalling
 
 - Exact-head Process inventory and lifecycle fail-closed regression #52110242409 on `89abc14e884f3df61ff34c528daeee3febca5439` failed in its final source-contract step only: `check_process_lifecycle_integration.py:1376` still required direct SIGUSR1/SIGUSR2 calls inside `detect_internet.c`. The production wrapper now delegates to the injectable policy helper; callbacks own the PID-file signal and bounded readiness wait.
