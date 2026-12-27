@@ -566,6 +566,12 @@ wireless_radio_bridge_attach_failure_rollback(
 }
 
 static inline int
+wireless_radio_rollback_error_status(int rollback_status)
+{
+	return rollback_status > 0 ? -rollback_status : rollback_status;
+}
+
+static inline int
 wireless_radio_status_merge(int first_status, int next_status)
 {
 	return first_status != 0 ? first_status : next_status;

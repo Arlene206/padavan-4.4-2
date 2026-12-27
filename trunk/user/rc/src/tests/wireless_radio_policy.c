@@ -1007,6 +1007,15 @@ test_main_ap_bridge_attach_failure_rolls_back_interface(void)
 }
 
 static int
+test_radio_rollback_error_status_is_negative_and_lossless(void)
+{
+	return wireless_radio_rollback_error_status(0) != 0 ||
+	       wireless_radio_rollback_error_status(EIO) != -EIO ||
+	       wireless_radio_rollback_error_status(EBUSY) != -EBUSY ||
+	       wireless_radio_rollback_error_status(-EACCES) != -EACCES;
+}
+
+static int
 test_shutdown_failure_is_sticky(void)
 {
 	int all_stopped = 1;
@@ -2486,6 +2495,7 @@ main(void)
     test_early_marker_error_precedes_later_restart_failures() ||
 	    test_hw_nat_registration_failure_rolls_back_interface_activation() ||
 	    test_main_ap_bridge_attach_failure_rolls_back_interface() ||
+	    test_radio_rollback_error_status_is_negative_and_lossless() ||
 	    test_shutdown_failure_is_sticky() ||
 	    test_inic_monitor_shutdown_failure_still_attempts_safe_teardown() ||
 	    test_incomplete_shutdown_is_reported() ||

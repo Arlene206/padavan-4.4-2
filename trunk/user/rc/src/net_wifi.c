@@ -624,7 +624,8 @@ wireless_bridge_attach_rollback_down(void *context, const char *ifname)
 }
 
 static int
-wireless_bridge_start_failure_rollback(const char *ifname, int attach_status)
+wireless_bridge_start_failure_rollback(const char *ifname, int attach_status,
+				       int *cleanup_failure_status_out)
 {
 	int rollback_status = 0;
 	int saved_errno = errno;
@@ -632,10 +633,14 @@ wireless_bridge_start_failure_rollback(const char *ifname, int attach_status)
 	(void)wireless_radio_bridge_attach_failure_rollback(
 		ifname, attach_status, wireless_bridge_attach_rollback_down,
 		NULL, &rollback_status);
-	if (rollback_status != 0)
+	if (rollback_status != 0) {
+		if (cleanup_failure_status_out)
+			*cleanup_failure_status_out =
+				wireless_radio_rollback_error_status(rollback_status);
 		logmessage(LOGNAME,
 			   "failed to quiesce %s after LAN bridge attach failure (attach_status=%d, rollback_status=%d)",
 			   ifname, attach_status, rollback_status);
+	}
 	if (saved_errno > 0)
 		errno = saved_errno;
 	return attach_status;
@@ -2318,14 +2323,14 @@ stop_wifi_all_rt(void)
 	return wireless_radio_shutdown_result(all_stopped);
 }
 
-int 
-start_wifi_ap_wl(int radio_on)
+static int
+start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)
 {
 #if BOARD_HAS_5G_RADIO
 	int all_started = 1;
 	int i_mode_x = 0, mode_status;
 	int guest_allowed = 0, guest_status, mlme_status;
-	int isolation_status, bridge_status;
+	int isolation_status, bridge_status, cleanup_status;
 
 	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
 	if (mode_status != 0) {
@@ -2351,10 +2356,12 @@ start_wifi_ap_wl(int radio_on)
 	// check WDS only, ApCli only or Radio disabled
 	if (i_mode_x == 1 || i_mode_x == 3 || !radio_on)
 	{
-		wireless_startup_disable_interfaces(
+		cleanup_status = wireless_startup_disable_interfaces(
 			&all_started, wireless_wl_ap_ifnames,
 			sizeof(wireless_wl_ap_ifnames) / sizeof(wireless_wl_ap_ifnames[0]),
 			1);
+		if (cleanup_status != 0 && cleanup_failure_status_out)
+			*cleanup_failure_status_out = cleanup_status;
 	}
 
 	mlme_status = mlme_state_wl(radio_on);
@@ -2373,7 +2380,7 @@ start_wifi_ap_wl(int radio_on)
 		bridge_status = wireless_bridge_membership_record(
 			&all_started, IFNAME_5G_MAIN, 1);
 		if (bridge_status != 0) {
-			(void)wireless_bridge_start_failure_rollback(IFNAME_5G_MAIN, bridge_status);
+			(void)wireless_bridge_start_failure_rollback(IFNAME_5G_MAIN, bridge_status, cleanup_failure_status_out);
 			return wireless_radio_startup_result(all_started);
 		}
 		all_started = wireless_radio_startup_status(all_started,
@@ -2403,17 +2410,35 @@ start_wifi_ap_wl(int radio_on)
 #if BOARD_HAS_5G_RADIO
 	return wireless_radio_startup_result(all_started);
 #else
+	(void)cleanup_failure_status_out;
 	return 0;
 #endif
 }
 
-int 
-start_wifi_ap_rt(int radio_on)
+int
+start_wifi_ap_wl(int radio_on)
+{
+	return start_wifi_ap_wl_internal(radio_on, NULL);
+}
+
+int
+start_wifi_ap_wl_with_cleanup_status(int radio_on,
+					    int *cleanup_failure_status_out)
+{
+	if (!cleanup_failure_status_out)
+		return -EINVAL;
+	*cleanup_failure_status_out = 0;
+	return start_wifi_ap_wl_internal(radio_on, cleanup_failure_status_out);
+}
+
+static int
+start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)
 {
 	int all_started = 1;
 	int i_mode_x = 0, mode_status;
 	int guest_allowed = 0;
 	int isolation_status;
+	int cleanup_status = 0;
 #if !defined(USE_RT3352_MII)
 	int guest_status, mlme_status, bridge_status;
 #endif
@@ -2527,13 +2552,16 @@ start_wifi_ap_rt(int radio_on)
 	{
 #if defined(USE_RT3352_MII)
 		if (!is_ap_mode)
-			wireless_bridge_membership_record(&all_started, IFNAME_INIC_GUEST_VLAN, 0);
+			cleanup_status = wireless_bridge_membership_record(
+				&all_started, IFNAME_INIC_GUEST_VLAN, 0);
 #else
-		wireless_startup_disable_interfaces(
+		cleanup_status = wireless_startup_disable_interfaces(
 			&all_started, wireless_rt_ap_ifnames,
 			sizeof(wireless_rt_ap_ifnames) / sizeof(wireless_rt_ap_ifnames[0]),
 			1);
 #endif
+		if (cleanup_status != 0 && cleanup_failure_status_out)
+			*cleanup_failure_status_out = cleanup_status;
 	}
 
 #if defined(USE_RT3352_MII)
@@ -2601,7 +2629,7 @@ start_wifi_ap_rt(int radio_on)
 		bridge_status = wireless_bridge_membership_record(
 			&all_started, IFNAME_2G_MAIN, 1);
 		if (bridge_status != 0) {
-			(void)wireless_bridge_start_failure_rollback(IFNAME_2G_MAIN, bridge_status);
+			(void)wireless_bridge_start_failure_rollback(IFNAME_2G_MAIN, bridge_status, cleanup_failure_status_out);
 			return wireless_radio_startup_result(all_started);
 		}
 		all_started = wireless_radio_startup_status(all_started,
@@ -2630,6 +2658,22 @@ start_wifi_ap_rt(int radio_on)
 #endif
 
 	return wireless_radio_startup_result(all_started);
+}
+
+int
+start_wifi_ap_rt(int radio_on)
+{
+	return start_wifi_ap_rt_internal(radio_on, NULL);
+}
+
+int
+start_wifi_ap_rt_with_cleanup_status(int radio_on,
+					    int *cleanup_failure_status_out)
+{
+	if (!cleanup_failure_status_out)
+		return -EINVAL;
+	*cleanup_failure_status_out = 0;
+	return start_wifi_ap_rt_internal(radio_on, cleanup_failure_status_out);
 }
 
 static int

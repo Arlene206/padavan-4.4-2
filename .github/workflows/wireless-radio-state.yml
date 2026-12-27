@@ -157,8 +157,8 @@ jobs:
 
           # AP and guest controls read their mode through the scalar checked getter.
           for signature, key in (
-              ("start_wifi_ap_wl(int radio_on)", "wl_mode_x"),
-              ("start_wifi_ap_rt(int radio_on)", "rt_mode_x"),
+              ("start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)", "wl_mode_x"),
+              ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", "rt_mode_x"),
               ("control_guest_wl(int guest_on, int manual)", "wl_mode_x"),
               ("control_guest_rt(int guest_on, int manual)", "rt_mode_x"),
           ):
@@ -387,7 +387,7 @@ jobs:
                           return text[brace + 1:pos]
               raise AssertionError(f"unterminated function: {signature}")
 
-          start_wifi_ap_rt = function_body(source, "start_wifi_ap_rt(int radio_on)")
+          start_wifi_ap_rt = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
           assert 'wireless_nvram_get_int_status("rt_mode_x", &i_mode_x)' in start_wifi_ap_rt
           assert "if (mode_status != 0)" in start_wifi_ap_rt
           assert "get_mode_radio_rt()" not in start_wifi_ap_rt
@@ -443,7 +443,7 @@ jobs:
           assert "static int wireless_nvram_get_int_status(const char *name, int *value);" not in source
           assert "int wireless_nvram_get_int_status(const char *name, int *value);" in (rc / "rc.h").read_text()
           # AP startup still uses the scalar checked mode reader.
-          body = function_body(source, "start_wifi_ap_wl(int radio_on)")
+          body = function_body(source, "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)")
           assert 'wireless_nvram_get_int_status("wl_mode_x", &i_mode_x)' in body
           assert "if (mode_status != 0)" in body
           assert "return -mode_status;" in body
@@ -1330,11 +1330,11 @@ jobs:
               assert "wireless_guest_restart_fail_closed(" in body
 
           for name, gates in (
-              ("start_wifi_ap_wl", (
+              ("start_wifi_ap_wl_internal", (
                   ("if (!wif_control_success(IFNAME_5G_MAIN, 1))",
                    ("wireless_bridge_membership_record(&all_started, IFNAME_5G_MAIN, 1)", "wif_control_m2u(1, IFNAME_5G_MAIN)")),
               )),
-              ("start_wifi_ap_rt", (
+              ("start_wifi_ap_rt_internal", (
                   ("if (!wif_control_success(IFNAME_2G_MAIN, 1))",
                    ("wireless_bridge_membership_record(&all_started, IFNAME_2G_MAIN, 1)", "wif_control_m2u(0, IFNAME_2G_MAIN)")),
               )),
@@ -1348,7 +1348,7 @@ jobs:
               )),
           ):
               signature = (name + "(int radio_on, int *cleanup_failure_status_out)"
-                           if name.startswith("start_wifi_apcli") else name + "(int radio_on)")
+                           if name.startswith(("start_wifi_apcli", "start_wifi_ap")) else name + "(int radio_on)")
               body = function_body(source, signature)
               compact_body = "".join(body.split())
               for gate, effects in gates:
@@ -1371,7 +1371,7 @@ jobs:
           # Guest VIFs intentionally use the opposite order from main APs:
           # keep each guest DOWN, attach its bridge port, publish isolation,
           # and only then allow the driver to bring the guest VIF UP.
-          wl_start = function_body(source, "start_wifi_ap_wl(int radio_on)")
+          wl_start = function_body(source, "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)")
           wl_start_compact = "".join(wl_start.split())
           wl_down = wl_start_compact.index("wif_control_success(IFNAME_5G_GUEST,0)")
           wl_attach = wl_start_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_5G_GUEST,1)")
@@ -1379,7 +1379,7 @@ jobs:
           wl_up = wl_start_compact.index("wif_control_success(IFNAME_5G_GUEST,1)")
           assert wl_down < wl_attach < wl_stage < wl_up
 
-          rt_start = function_body(source, "start_wifi_ap_rt(int radio_on)")
+          rt_start = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
           rt_start_compact = "".join(rt_start.split())
           rt_down = rt_start_compact.index("wif_control_success(IFNAME_2G_GUEST,0)")
           rt_attach = rt_start_compact.index("wireless_bridge_membership_record(&all_started,IFNAME_2G_GUEST,1)")
@@ -1464,7 +1464,7 @@ jobs:
 
           # On RT3352 MII, the iNIC health monitor is part of radio readiness.
           # Preserve its launch error rather than logging and returning success.
-          inic_ap_start = function_body(source, "start_wifi_ap_rt(int radio_on)")
+          inic_ap_start = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
           monitor_gate = "if (inic_enabled) {"
           monitor_launch = "int inicd_start_status = start_inicd();"
           monitor_log = 'logmessage(LOGNAME, "failed to start iNIC health monitor (status=%d)",'
@@ -1649,7 +1649,7 @@ jobs:
           )
           assert "return;" not in disable_path
 
-          ap_rt = function_body(source, "start_wifi_ap_rt(int radio_on)")
+          ap_rt = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
           assert "operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x);" in ap_rt
           assert "int operation_status;" in ap_rt
           assert "if (operation_status < 0)" in ap_rt
@@ -2095,12 +2095,12 @@ jobs:
           assert "*all_started = wireless_radio_startup_status(" in bridge_record
           assert "wireless_radio_status_success(status)" in bridge_record
           for name in (
-              "start_wifi_ap_rt", "start_wifi_ap_wl",
+              "start_wifi_ap_rt_internal", "start_wifi_ap_wl_internal",
               "start_wifi_wds_rt_internal", "start_wifi_wds_wl_internal",
               "start_wifi_apcli_rt_internal", "start_wifi_apcli_wl_internal",
           ):
               signature = (name + "(int radio_on, int *cleanup_failure_status_out)"
-                           if name.startswith(("start_wifi_apcli", "start_wifi_wds"))
+                           if name.startswith(("start_wifi_ap", "start_wifi_apcli", "start_wifi_wds"))
                            else name + "(int radio_on)")
               body = function_body(source, signature)
               compact_body = "".join(body.split())
@@ -2191,7 +2191,7 @@ jobs:
 
           import re
           for signature in (
-              "start_wifi_ap_wl(int radio_on)",
+              "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)",
               "start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)",
               "start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)",
               "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
@@ -2738,7 +2738,7 @@ jobs:
           assert "wireless_guest_schedule_time_valid(weekend_time)" in config_policy
           assert "test_enabled_schedule_requires_complete_configuration" in test
 
-          wl = function_body(source, "start_wifi_ap_wl(int radio_on)")
+          wl = function_body(source, "start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)")
           wl_compact = "".join(wl.split())
           wl_read = "wireless_guest_allowed_checked(1,&guest_allowed)"
           assert wl_read in wl_compact
@@ -2758,7 +2758,7 @@ jobs:
           assert wl_compact.index(wl_publish_result) < wl_compact.index("wif_control_success(IFNAME_5G_MAIN,1)")
           assert "return-guest_status;" in wl_compact
 
-          rt = function_body(source, "start_wifi_ap_rt(int radio_on)")
+          rt = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
           rt_compact = "".join(rt.split())
           assert "is_guest_allowed_rt()" not in rt
           assert rt_compact.count("wireless_guest_allowed_checked(0,&guest_allowed)") == 2
@@ -2781,8 +2781,8 @@ jobs:
           assert "return-guest_status;" in nmi
 
           for signature, main_ifname in (
-              ("start_wifi_ap_wl(int radio_on)", "IFNAME_5G_MAIN"),
-              ("start_wifi_ap_rt(int radio_on)", "IFNAME_2G_MAIN"),
+              ("start_wifi_ap_wl_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_5G_MAIN"),
+              ("start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)", "IFNAME_2G_MAIN"),
           ):
               ap_start = function_body(source, signature)
               ap_compact = "".join(ap_start.split())
@@ -2791,7 +2791,7 @@ jobs:
                   f"&all_started,{main_ifname},1);"
               )
               rollback_call = (
-                  f"wireless_bridge_start_failure_rollback({main_ifname},bridge_status)"
+                  f"wireless_bridge_start_failure_rollback({main_ifname},bridge_status,cleanup_failure_status_out)"
               )
               assert bridge_record in ap_compact, signature
               assert rollback_call in ap_compact, signature
@@ -2818,6 +2818,33 @@ jobs:
               radio_policy, "wireless_radio_bridge_attach_failure_rollback("
           )
           assert "return attach_status;" in rollback_policy
+          rollback_helper = function_body(
+              source, "wireless_bridge_start_failure_rollback(const char *ifname, int attach_status,"
+          )
+          rollback_helper_compact = "".join(rollback_helper.split())
+          assert "if(rollback_status!=0){if(cleanup_failure_status_out)" in rollback_helper_compact
+          assert "*cleanup_failure_status_out=wireless_radio_rollback_error_status(rollback_status);" in rollback_helper_compact
+          assert "wireless_radio_rollback_error_status" in radio_policy
+          for public_name, internal_name in (
+              ("start_wifi_ap_wl", "start_wifi_ap_wl_internal"),
+              ("start_wifi_ap_rt", "start_wifi_ap_rt_internal"),
+          ):
+              public_body = "".join(function_body(source, public_name + "(int radio_on)").split())
+              assert f"return{internal_name}(radio_on,NULL);" in public_body
+              status_body = "".join(function_body(source, public_name + "_with_cleanup_status(int radio_on,").split())
+              assert "if(!cleanup_failure_status_out)return-EINVAL;" in status_body
+              assert "*cleanup_failure_status_out=0;" in status_body
+              assert f"return{internal_name}(radio_on,cleanup_failure_status_out);" in status_body
+              internal_body = "".join(function_body(
+                  source, internal_name + "(int radio_on, int *cleanup_failure_status_out)"
+              ).split())
+              assert "*cleanup_failure_status_out=cleanup_status;" in internal_body
+              if public_name == "start_wifi_ap_wl":
+                  assert "cleanup_status=wireless_startup_disable_interfaces(" in internal_body
+              else:
+                  assert "cleanup_status=wireless_startup_disable_interfaces(" in internal_body or (
+                      "cleanup_status=wireless_bridge_membership_record(&all_started,IFNAME_INIC_GUEST_VLAN,0);" in internal_body
+                  )
           assert "test_main_ap_bridge_attach_failure_rolls_back_interface" in radio_test
 
           health = function_body(source, "check_inic_mii_rebooted(void)")
@@ -2894,7 +2921,7 @@ jobs:
           inic_compact = "".join(inic.split())
           assert "wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x)" in inic_compact
           assert "nvram_wlan_get(" not in inic
-          ap_rt = function_body(source, "start_wifi_ap_rt(int radio_on)")
+          ap_rt = function_body(source, "start_wifi_ap_rt_internal(int radio_on, int *cleanup_failure_status_out)")
           ap_compact = "".join(ap_rt.split())
           ap_read = 'wireless_nvram_get_text_status("rt_auth_mode",&auth_mode)'
           ap_resolve = "wireless_auth_mode_resolve_status(auth_mode_status,auth_mode,&requires_8021x)"

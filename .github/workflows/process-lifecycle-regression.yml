@@ -3651,22 +3651,24 @@ jobs:
               assert signature in wifi, signature
           init_bridge_contract_compact = "".join(init_bridge.split())
           for call, operation in (
-              ("start_wifi_ap_rt(rt_radio_on)", "2.4GHz AP radio startup"),
+              ("start_wifi_ap_rt_with_cleanup_status(rt_radio_on, &rt_ap_cleanup_status)", "2.4GHz AP radio startup"),
               ("start_wifi_wds_rt_with_cleanup_status(rt_radio_on, &rt_wds_cleanup_status)", "2.4GHz WDS radio startup"),
               ("start_wifi_apcli_rt_with_cleanup_status(rt_radio_on, &rt_apcli_cleanup_status)", "2.4GHz APCLI radio startup"),
-              ("start_wifi_ap_wl(wl_radio_on)", "5GHz AP radio startup"),
+              ("start_wifi_ap_wl_with_cleanup_status(wl_radio_on, &wl_ap_cleanup_status)", "5GHz AP radio startup"),
               ("start_wifi_wds_wl_with_cleanup_status(wl_radio_on, &wl_wds_cleanup_status)", "5GHz WDS radio startup"),
               ("start_wifi_apcli_wl_with_cleanup_status(wl_radio_on, &wl_apcli_cleanup_status)", "5GHz APCLI radio startup"),
           ):
               status_variable = {
-                  "start_wifi_ap_rt(rt_radio_on)": "rt_ap_start_status",
-                  "start_wifi_ap_wl(wl_radio_on)": "wl_ap_start_status",
+                  "start_wifi_ap_rt_with_cleanup_status(rt_radio_on, &rt_ap_cleanup_status)": "rt_ap_start_status",
+                  "start_wifi_ap_wl_with_cleanup_status(wl_radio_on, &wl_ap_cleanup_status)": "wl_ap_start_status",
               }.get(call, "operation_status")
               expected = status_variable + " = " + call + ";"
               recorded = 'rc_bridge_init_record(&bridge_status, "' + operation + '", ' + status_variable + ');'
               assert "".join(expected.split()) in init_bridge_contract_compact, expected
               assert "".join(recorded.split()) in init_bridge_contract_compact, recorded
           for cleanup_name, wrapper in (
+              ("rt_ap_cleanup_status", "start_wifi_ap_rt_with_cleanup_status"),
+              ("wl_ap_cleanup_status", "start_wifi_ap_wl_with_cleanup_status"),
               ("rt_wds_cleanup_status", "start_wifi_wds_rt_with_cleanup_status"),
               ("wl_wds_cleanup_status", "start_wifi_wds_wl_with_cleanup_status"),
           ):
@@ -3676,8 +3678,17 @@ jobs:
               assert f"bridge_setup_status = rc_first_service_start_status(" in init_bridge
               assert cleanup_name in init_bridge
 
+          for cleanup_name, label in (
+              ("rt_ap_cleanup_status", "2.4GHz AP startup rollback cleanup"),
+              ("wl_ap_cleanup_status", "5GHz AP startup rollback cleanup"),
+          ):
+              assert f"int {cleanup_name} = 0;" in init_bridge
+              assert f"if ({cleanup_name} != 0)" in init_bridge
+              assert f'rc_bridge_init_record(&bridge_status, "{label}", {cleanup_name});' in init_bridge
+              assert "bridge_setup_status = rc_first_service_start_status(" in init_bridge
+
           rt_ap_record = 'rc_bridge_init_record(&bridge_status, "2.4GHz AP radio startup", rt_ap_start_status);'
-          assert init_bridge.index("rt_ap_start_status = start_wifi_ap_rt(rt_radio_on);") < init_bridge.index(rt_ap_record)
+          assert init_bridge.index("rt_ap_start_status = start_wifi_ap_rt_with_cleanup_status(") < init_bridge.index(rt_ap_record)
           assert init_bridge.index(rt_ap_record) < init_bridge.index("operation_status = ifconfig(IFNAME_BR, IFUP, NULL, NULL);")
           # Wireless config publication is required boot preparation too. These
           # calls return -1 when the atomic file publish fails; none may be dropped.

@@ -540,6 +540,10 @@ int wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,
 					   int guest_isolation_failed);
 int start_wifi_ap_wl(int radio_on);
 int start_wifi_ap_rt(int radio_on);
+int start_wifi_ap_wl_with_cleanup_status(int radio_on,
+					    int *cleanup_failure_status_out);
+int start_wifi_ap_rt_with_cleanup_status(int radio_on,
+					    int *cleanup_failure_status_out);
 int start_wifi_wds_wl(int radio_on);
 int start_wifi_wds_rt(int radio_on);
 int start_wifi_wds_wl_with_cleanup_status(int radio_on,
