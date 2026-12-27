@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <errno.h>
+#include <signal.h>
 
 #include "detect_link_notification_policy.h"
 
