@@ -122,6 +122,9 @@
 #include	<sys/time.h>
 #include	<time.h>
 #include	<sys/resource.h>
+#ifdef __linux__
+#include	<sys/prctl.h>
+#endif
 #include	<sys/stat.h>
 #include	<sys/socket.h>
 #include	<sys/select.h>
@@ -1003,6 +1006,18 @@ int main(int argc, char *argv[])
 	 * I disagree with the intention to add PERROR.  --Stef  */
 	if (!log_to_stdout)
 		openlog(p, LOG_PID, LOG_LPR);
+
+#ifdef __linux__
+	/*
+	 * argv[0] is rewritten to p910<port>d so the service inventory can
+	 * distinguish printer instances. Keep /proc/PID/stat comm in sync:
+	 * argv[0] is user-controlled metadata and is not sufficient identity.
+	 */
+	if (prctl(PR_SET_NAME, progname, 0, 0, 0) < 0) {
+		dolog(LOG_ERR, "cannot set process name to %s: %m\\n", progname);
+		return 1;
+	}
+#endif
 
 	/* A disconnected bidirectional client must not terminate the daemon. */
 	if (bidir && p910nd_install_sigpipe_policy() < 0) {

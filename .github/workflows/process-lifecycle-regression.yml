@@ -3800,9 +3800,14 @@ jobs:
           # completed lock acquisition and socket setup.
           assert "switch (fork())" in p910nd_server
           assert "default:" in p910nd_server and "exit(0);" in p910nd_server
-          # The process inventory identifies this daemon by its rewritten argv[0].
+          # p910nd rewrites argv[0] per port and mirrors that identity into Linux comm.
           assert 'strstr(progname, "p910n")' in p910nd_main
           assert "p[4] = lpnumber;" in p910nd_main
+          assert "#include\\t<sys/prctl.h>" in p910nd_source
+          assert "prctl(PR_SET_NAME, progname, 0, 0, 0)" in p910nd_main
+          assert p910nd_main.index("p[4] = lpnumber;") < p910nd_main.index(
+              "prctl(PR_SET_NAME, progname, 0, 0, 0)"
+          ) < p910nd_main.index("server(lpnumber)")
 
           port_prepare = p910nd_start.index("usb_printer_p910nd_port_from_device(")
           process_name = p910nd_start.index("usb_printer_p910nd_process_name(")
