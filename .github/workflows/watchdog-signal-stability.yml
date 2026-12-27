@@ -558,7 +558,16 @@ jobs:
           assert "signal_errno == ENOENT || signal_errno == ESRCH" in time_notify
           assert "nvram_set_int_temp" not in wifi_notify
           assert 'watchdog_wifi_signal_number(is_5ghz)' in wifi_notify
-          assert 'process_pidfile_signal(WD_PID_FILE, "watchdog", signal_number)' in wifi_notify
+          assert "watchdog_wifi_notification_error(" in wifi_notify
+          assert wifi_notify.count("process_pidfile_signal(") == 2
+          assert wifi_notify.index("process_pidfile_signal(") < wifi_notify.index(
+              "start_status = start_watchdog();"
+          ) < wifi_notify.rindex("process_pidfile_signal(")
+          assert "signal_errno == ENOENT || signal_errno == ESRCH" in wifi_notify
+          assert "errno = operation_error;" in wifi_notify
+          assert "return operation_error;" in wifi_notify
+          assert "watchdog_wifi_notification_error(" in policy
+          assert "test_wifi_notification_restarts_missing_watchdog_and_retries_signal" in test
           assert "watchdog_wifi_signal_number" in policy
           assert "test_wifi_band_signals_are_independent" in test
           assert "kill_pidfile_s(WD_PID_FILE" not in wifi_notify
