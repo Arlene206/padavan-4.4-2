@@ -1,3 +1,10 @@
+## 2026-12-27 — 修复 wireless source contract heredoc 缩进
+
+- Wireless radio state exact-head run #52080367428（SHA 2b067d9ac0c4c6fc672a54681551747785e6c70c）在最后一段 Python source contract 报 `IndentationError: unexpected indent`。注入块首行保留原断言行前缀并再次添加 YAML 的 10 空格，首行错误多缩进一级。
+- 仅去除该首行多余的 10 个空格；下一行仍是 heredoc 的顶层断言。未改 C 源码或策略逻辑。
+- Parent SHA：0298dcff23c46e710bc088841b23281306212b10；新 exact-head Wireless regression 待验证。
+
+---
 ## 2026-12-27 — 正规化 RC MTD save/erase 的 shell wait status
 
 - 代码审查发现 `write_storage_to_mtd()` / `erase_storage()` 直接将 `doSystem()` 的 system(3) wait status 返回 RC 调用者；child exit(1) 的 256 会污染 errno-style startup status，且调用者可能继承之前操作的 stale errno。

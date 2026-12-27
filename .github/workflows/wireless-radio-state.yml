@@ -1572,7 +1572,7 @@ jobs:
           for command_body in (set_power, prepare_on):
               assert "wireless_radio_command_error_status(status, errno)" in " ".join(command_body.split())
               assert "errno = -error_status;" in command_body
-                    mlme_set_power = function_body(source, "wireless_mlme_radio_set_power(void *opaque, int is_on)")
+          mlme_set_power = function_body(source, "wireless_mlme_radio_set_power(void *opaque, int is_on)")
           mlme_set_power_compact = "".join(mlme_set_power.split())
           assert "errno=0;" in mlme_set_power_compact
           assert "command_errno=errno;" in mlme_set_power_compact

@@ -1,26 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 RC MTD shell-command status 修复 parent/main：`bd05be44f68b6abd52c05a897fe4178c5b54b055`；RC C wrappers、MTD source checker/workflow、handoff/dev log 采用完整 tree + 单一 commit + expected-SHA non-force 更新。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；启动恢复与分支核对已完成一次。
-- 近期 checker 修复：`136433e7c61f90ac5e8684d16f22345ebfb6807a` 对齐 firmware-update DDNS_TO wait-status contract；`bd05be44f68b6abd52c05a897fe4178c5b54b055` 对齐 WAN IPv6 global flush checker。各自 exact-head Actions 已触发，状态需核查。
+- 当前 parent/main：`0298dcff23c46e710bc088841b23281306212b10`；本次只调整 Wireless radio state workflow Python heredoc 的顶层缩进，单一 commit + 完整 tree + expected-SHA non-force 更新。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍只读；启动协议已恢复并检查一次。
+- 最新产品修复 `0298dcff23c46e710bc088841b23281306212b10` 正在触发多项 exact-head CI；MTD wrapper status regression、MTD workflow checker 与 RC `service_start_status.c` ASan/UBSan 已一并加入该提交。
 
-## 本轮源码修复
-- `write_storage_to_mtd()` 与 `erase_storage()` 原样返回 `doSystem()` 的 system(3) wait status；shell 子进程 exit(1) 的 256 可能被 RC boot status 原样传播，且 firmware-update 路径可能读取到无关 stale errno。
-- 两个包装器现统一 `errno=0`、捕获 raw wait status 与 errno、调用 `rc_service_system_command_status()`，child exit/signal 标准化为 EIO、`system() == -1` 保留真实 errno，并在失败时恢复规范 errno。
-- MTD checker 现在对两个 RC wrapper 做源码顺序契约；MTD workflow 新增 service_start_status GNU89 + ASan/UBSan helper regression，该测试已覆盖 256/32512/signal wait status 和 system() -1 errno。
+## CI 失败处理
+- `2b067d9...` Wireless radio state #52080367428 在新 MLME source assertion block 报 `IndentationError`，与 C 或测试无关。原因是替换点前残留了原断言的 10 个空格，导致第一行比脚本顶层多一级缩进；本提交仅修正这处 heredoc 缩进。
+- `2b067d9...` XY-C1 #52080367353 仍是旧 DDNS_TO checker 断言失败，已在 `136433e7c61f90ac5e8684d16f22345ebfb6807a` 修正；新 `136433e...` XY-C1 #52080634400 已进入 build job，待观察完成。
+- `bd05be4...` WAN route checker correction run #52080708139 仍 FAIL 于 updated inline checker line 1267。其当前 source snippets 显示 `errno=0` 存在，下一提交将去掉有歧义的通用 body extractor，改成对两个完整函数的 whitespace-normalized exact contract 验证。
 
-## 近期 Actions / 下一步
-- `5b6a670...` Wireless radio state #52080100067 SUCCESS；同 SHA XY-C1 #52080100018 是 stale DDNS_TO checker failure（已由 `136433e...` 修正），XY build/TRX/artifact 未运行。
-- `f391953...` WAN route #52080039853 是 stale IPv6 global flush checker failure（已由 `bd05be4...` 修正）。
-- `2b067d9...` 无线 MLME RadioOn 归一化修复：iNIC signal lifecycle #52080367450 SUCCESS、USB modem identity #52080367541 SUCCESS、workflow-size guard #52080367437 SUCCESS；Wireless radio state、XY-C1、handoff 仍排队/待处理。
-- 第一项：查本次 storage wrapper commit 的 MTD exact-head run，以及 `136433e...` XY-C1 / `bd05be4...` WAN route exact-head runs；FAIL 读 job log。
-- 第二项：查 `2b067d9...` 的 Wireless radio state #52080367428、XY-C1 #52080367353、AI handoff #52080367463。
-- 第三项：继续审计 `doSystem()` wrappers 的 status-domain leakage；不要改变 process inventory probes 的退出码 0/1/3 语义或 storage persistence 顺序。
+## 下一步第一项
+1. 查本次 heredoc 缩进修复 exact-head Wireless radio state run；确保新的 MLME source assertions 运行。
+2. 更新 WAN route checker 的 function extraction，重新触发 exact-head route regression。
+3. 查 `136433e...` XY-C1 build/TRX/upload、`0298dcf...` MTD workflow + XY-C1/Wireless/route checks。
+4. 如 MTD checker/test 失败，读取具体 step logs；保持 storage status errno mapping 的实现不变，除非出现真实语义问题。
 
 ## 验证边界
-- 当前无完整本地 checkout；本次没有声称本地 Python checker/编译通过。实际 GNU89/ASan/UBSan 和 C source checks 由 exact-head Actions 执行。
-- L3 需要同一 SHA 的 XY-C1 Build、TRX verification、artifact upload 全 PASS；实际硬件 L4 未验证。
+- 无完整本地 checkout，本次没有本地运行 Python 或 C 测试；精确验证由 GitHub Actions 提供。
+- L3 只在同一 SHA Build、TRX verification、artifact upload 全 PASS 后成立；硬件 L4 未验证。
 ---
 
 # 2026-12-26 接力检查点（最新）
