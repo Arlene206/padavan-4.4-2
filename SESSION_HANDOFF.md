@@ -1,25 +1,26 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`663f748e110a85512f06594041fea6f9dd80cc57`；本次仅更正 MTD source-checker 对 workflow step 名称的错误期待，checker + 接力文件采用完整 tree、单一 commit、expected-SHA non-force 更新。
-- `backup/pre-plugin-overhaul-2026-11-14` 冻结只读；启动协议恢复和分支状态确认已完成一次。
-- 近期产品提交 `0298dcff23c46e710bc088841b23281306212b10` 修复 `write_storage_to_mtd()` 与 `erase_storage()` 的 raw wait-status 泄漏；该 SHA 的 GNU89 + ASan/UBSan `service_start_status.c` regression 已 PASS。
+- 当前 parent/main：`cd7a605b41abf1f7441d5933883ca788c2d4d19d`；本次为 MTD wrapper checker 与 workflow step label 对齐，checker/workflow/handoff/dev log 用完整 Git tree + 单一 commit + expected-SHA non-force 更新。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；本对话起始恢复及 main/backup 核查已做一次。
+- 产品修复 `0298dcff23c46e710bc088841b23281306212b10` 已把 MTD save/erase 的 raw shell wait status 标准化为 errno-style status。
 
-## 本轮 CI 状态与修复
-- MTD run #52080882094（SHA `0298dcf...`）MTD 专项回归、close/geometry/JFFS2 regressions、RC `service_start_status.c` GNU89+ASan+UBSan 均 PASS，最后 `scripts/check_mtd_storage_save.py` 失败在新增 step-name assertion。
-- 根因只是 checker 检查不存在的 `Verify RC MTD save/erase wrappers normalize system wait status`，实际运行整个 MTD checker 的步骤名为 `Verify MTD storage load/save and backup safety contracts`。现修改为真实 workflow name；C 源码和 test 未改。
-- WAN route exact-head #52081136308（SHA `feca1ed...`）最新失败点已查明：`.split()` 会压缩 C 字符串中的 `ip -6 ...` 参数空格，已在 `663f748...` 对 expected command 同样 compact，随后复测。
-- AliDDNS run #52080881947（SHA `0298dcf...`）已查明 CA source compound contract 的唯一 stale assertion：checker 期望直接 `copyscripts_status=system()`，实际 RC 已捕获 wait status/errno 并调用 `rc_service_system_command_status()`；`2923aa7...` 已更新 checker，exact-head run 待查。
+## 当前 CI 处理
+- MTD run #52080882094（SHA `0298dcf...`）先前所有 MTD/I/O regressions 与 RC `service_start_status.c` 的 GNU89+ASan+UBSan regression 均 PASS；最后 checker 失败是因脚本期待一个不存在的 step label。
+- `cd7a605...` 修正了 checker 的 label，但它只改 checker 源路径；为确保 workflow 能被 Actions 再次调度，本提交同时将该执行 step 命名为 `Verify MTD storage and RC shell-command status contracts`，checker 与 workflow 名称现在一致，workflow 文件本身也在 push/PR path filter 内。
+- WAN route `663f748...` exact-head #52081521330 queued，负责验证 IPv6 source-checker 字符串 compaction 修复。
+- AliDDNS `2923aa7...` exact-head #52081428999 queued，负责验证 RC wait-status source-contract 修复。
+- Wireless `bfbd914...` exact-head #52081083642 SUCCESS；其 XY-C1 #52081083635 仍 in_progress。
 
 ## 下一步第一项
-1. 检查 MTD checker correction exact-head workflow。
-2. 检查 `663f748...` WAN route exact-head workflow；若仍失败，读新的 assert。
-3. 检查 `2923aa7...` AliDDNS exact-head workflow。
-4. 继续确认 `bfbd914...` Wireless regression、`0298dcf...` XY-C1 的最终 build/TRX/artifact 状态。
+1. 查询本次 MTD workflow-name commit 的 exact-head MTD run；确认 wrapper source contract 与 GNU89/ASan/UBSan regression。
+2. 检查 `663f748...` WAN route #52081521330 和 `2923aa7...` AliDDNS #52081428999。
+3. 跟进 `bfbd914...` XY-C1 #52081083635、`feca1ed...` XY-C1 #52081136298 的最终 build/TRX/artifact 状态。
+4. 独立审查其他可能将 `system()/doSystem()` raw wait status 暴露到 errno-style API 的 RC callers；保持 process inventory exit 0/1/3 业务含义不变。
 
 ## 验证边界
-- 无完整本地 checkout，本次不声称本地 checker/C 编译通过；以 exact-head Actions 为准。
-- L3 仅在同一 SHA 的 firmware build、TRX verification 和 artifact upload 全 PASS 后成立；L4 实机未验证。
+- 无完整本地 checkout；没有声称在本地执行 Python/C 测试或 MIPS 交叉构建。本次更改由 Actions 对应 SHA 验证。
+- L3 仅当同一 SHA 的 XY-C1 Build、TRX verification、artifact upload 全 PASS；L4 实机未验证。
 ---
 
 # 2026-12-26 接力检查点（最新）

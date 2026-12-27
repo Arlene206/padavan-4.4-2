@@ -272,5 +272,5 @@ jobs:
             -o "$RUNNER_TEMP/service-start-status"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/service-start-status"
-      - name: Verify MTD storage load/save and backup safety contracts
+      - name: Verify MTD storage and RC shell-command status contracts
         run: python3 scripts/check_mtd_storage_save.py

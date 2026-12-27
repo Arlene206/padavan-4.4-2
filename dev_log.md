@@ -1,3 +1,10 @@
+## 2026-12-27 — 对齐 MTD checker / workflow step 名称并确保触发
+
+- `cd7a605b41abf1f7441d5933883ca788c2d4d19d` 修正了 MTD checker 的错误步骤名，但只修改脚本未见新 exact-head workflow run。
+- 本提交将 MTD workflow 最后 checker step 明确命名为 `Verify MTD storage and RC shell-command status contracts`，并同步 checker 的 step-name expectation。Workflow YAML 在自身 path filter 内，更新后会为新的 complete tree commit 触发 run。
+- Parent SHA：cd7a605b41abf1f7441d5933883ca788c2d4d19d。没有本地 checkout，待 exact-head Actions 验证。
+
+---
 ## 2026-12-27 — 修正 MTD checker 的 workflow step 名称
 
 - MTD run #52080882094（exact SHA 0298dcff23c46e710bc088841b23281306212b10）中此前的 MTD 专项 regressions 与 `service_start_status.c` GNU89/ASan/UBSan regression 均 PASS，源检查器最终因 workflow step-name 断言失败。
