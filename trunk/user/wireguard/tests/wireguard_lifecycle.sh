@@ -910,6 +910,16 @@ if grep -F -e 'ip link set dev wg0' -e 'wg set wg0 private-key' -e 'ip link add 
 	fail "start mutated an existing unmarked interface before rejecting orphan policy rules"
 fi
 assert_key_removed
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "stop deleted an existing interface while unmarked orphan policy rules remained"
+[ -f "$WG_TEST_ROUTE_RULE" ] && [ -f "$WG_TEST_SUPPRESS_RULE" ] || fail "stop removed unmarked orphan policy rules"
+[ -f "$WG_TEST_FIREWALL" ] || fail "stop removed firewall state while unmarked orphan policy rules remained"
+if grep -F -e 'ip link del dev wg0' -e 'iptables -t nat -D POSTROUTING' -e 'wg set wg0 fwmark off' "$WG_TEST_EVENTS" >/dev/null; then
+	fail "stop removed WireGuard recovery state after detecting unmarked orphan policy rules"
+fi
+echo "WireGuard stop preserves interface and firewall when unmarked orphan policy rules remain: PASS"
 echo "WireGuard start rejects orphan policy rules when an existing interface has fwmark off: PASS"
 
 # With policy routing absent, stale packet-mark rules are still enough to
