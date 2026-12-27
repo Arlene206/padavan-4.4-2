@@ -2262,7 +2262,7 @@ MOCK_IPSET_NAMES_FILE=${MOCK_IPSET_NAMES_FILE:-/dev/null}
 IP_LOG=${IP_LOG:-/dev/null}
 IPSET_LOG=${IPSET_LOG:-/dev/null}
 ip() {
-	printf '%s\\n' "$*" >> "$IP_LOG"
+	printf '%s\n' "$*" >> "$IP_LOG"
 	case "$*" in
 		"rule show")
 			[ "${MOCK_IP_RULE_SHOW_STATUS:-0}" -eq 0 ] || return "$MOCK_IP_RULE_SHOW_STATUS"
@@ -2284,7 +2284,7 @@ ip() {
 	esac
 }
 ipset() {
-	printf '%s\\n' "$*" >> "$IPSET_LOG"
+	printf '%s\n' "$*" >> "$IPSET_LOG"
 	case "$*" in
 		"list -name")
 			[ "${MOCK_IPSET_LIST_STATUS:-0}" -eq 0 ] || return "$MOCK_IPSET_LIST_STATUS"

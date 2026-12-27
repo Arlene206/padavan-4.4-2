@@ -1,3 +1,11 @@
+## 2026-12-27 — Fix newline formatting in Shadowsocks TPROXY fixture command logs
+
+- Base main: `21bc0e6063ec499f9372cb0418e28158188001d5`; this main also includes the separate Aria2 parallel-build-order regression/doc update and is preserved as the parent.
+- Exact Shadowsocks Action #52176054209 on `57a2444219b306107c043f5c52efb6893051622b`: all shell syntax and earlier startup/firewall regressions passed; the new test confirmed the injected ip-rule deletion status 71 was propagated, but then failed its command-log assertion.
+- Root cause: the generated fixture is built from a single-quoted heredoc; its two logging helpers used `printf '%s\\n'`, so printf wrote the two characters backslash+n instead of terminating each logged command. The deletion was attempted; only the diagnostic log format was wrong.
+- Corrected both `IP_LOG` and `IPSET_LOG` mock logger format strings to `printf '%s\n'`. No production source or TPROXY assertions changed. Exact-head Shadowsocks lifecycle workflow is pending.
+- No local shell run because no complete checkout is available; no target runtime or physical router L4 claim.
+---
 ## 2026-12-27 — Make aria2 parallel extraction ordering explicit
 
 - Base main: 57a2444219b306107c043f5c52efb6893051622b; result: THIS COMMIT.
