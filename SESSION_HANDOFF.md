@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline before this workflow correction: main SHA `fc85ba9729191ac8c752be6523631751e5b30b11`. The guest-policy regression expectation and Process protected-optional startup tuple order were corrected here. Exact Wireless Radio State `52036192712` on `fc85ba9` then reached a stale workflow contract expecting `return -1;` from `wait_wifi_watchdog_update()`, whereas production correctly restores errno and returns `-status`; the workflow now checks that negative-errno contract. Process inventory `52036192726` PASS; Process fail-closed regression `52036192846` in progress at last poll. DBDC retry and XY-C1 USB L3 state are recorded below.
+- Last Process checker/test baseline: `384e82a53bfa729270ffb6677fdaf595c0b2868f`; live `main` at this recovery was `1076fc1e7e5b5aad0abab2ceaf37cef711690130`, a documentation-only date alignment after that checker change. Always re-fetch live `main` before a write. Exact Process fail-closed run `52036734287` on `384e82a` completed FAIL at checker line 4496: the source checker expected VPN startup errno aggregation immediately after errno capture, but production intentionally emits a conditional status+errno diagnostic first. The production order is reset errno → launch → capture errno → failure diagnostic → first-error aggregation; checker-only correction pending.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -53,8 +53,8 @@ This repository is developed continuously across GPT conversations. Recover once
 
 1. USB printer first-errno production fix: `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`; per-daemon errno isolation preserves u2ec/lpd/p910nd stop errno independently. Exact XY-C1 run `52033300845` passed firmware build, TRX verification and artifact upload for `ff3e2ac` (L3 verified for that exact source SHA).
 2. Storage hotplug checker correction `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4`; exact run `52034017273` PASS.
-3. Process checker corrections `d374870`, `dbc7bdb`, `147e737`, and `fc85ba9`. Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed umbrella `52036192846` failed only because checker expected the infosvr errno ternary on one line; this commit now normalizes that branch before matching while retaining log→rollback order and the no-direct-return contract. Exact-head Process rerun pending.
-4. Guest-radio activation production fix `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: both bands route unreadable radio/mode policy to fail-closed guest rollback; radio-OFF/non-AP mode remains a no-op only when guest VIF is confirmed DOWN; UP/UNKNOWN VIFs are cleaned up. The 2.4GHz mode-read error records `mode_status`. Wireless workflow contract updates are in `c58339f` and `1b961be`; run `52036441468` on `c58339f` failed at an obsolete early-return expectation. Exact rerun after the replacement source-order assertions is pending.
+3. Process checker corrections `d374870`, `dbc7bdb`, `147e737`, `fc85ba9`, and `384e82a`. Process inventory `52036192726` on `fc85ba9` PASS. Exact Process fail-closed run `52036734287` on `384e82a` failed at line 4496: the checker required VPN startup errno aggregation to immediately follow errno capture, while production logs the startup status+errno before aggregation. The current correction replaces that brittle contiguous matcher with ordered assertions for errno reset/start, errno capture, conditional diagnostic, and first-error aggregation. Production source remains unchanged.
+4. Guest-radio activation production fix `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: both bands route unreadable radio/mode policy to fail-closed guest rollback; radio-OFF/non-AP mode remains a no-op only when guest VIF is confirmed DOWN; UP/UNKNOWN VIFs are cleaned up. The 2.4GHz mode-read error records `mode_status`. Corrected Wireless Radio State run `52036661345` on `1b961be100a4fa6ccf2e9b80d365639d330607c6` PASS; blocked-policy rollback and watchdog negative-errno contracts passed.
 5. DBDC workflow `52033300944` retry attempt 2 completed SUCCESS. Development-log rotation `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete dated records to `docs/dev-log/2026/12/part-086.md`.
 6. Physical-router L4 NOT VERIFIED. Current-source firmware build and complete local C/Python suite NOT RUN; remote Actions are validation evidence.
 
@@ -65,8 +65,8 @@ This repository is developed continuously across GPT conversations. Recover once
 - Storage hotplug exact `52034017273` on `93f9bdf` PASS.
 - USB printer production SHA `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`: exact XY-C1 `52033300845` passed firmware build, TRX verification and artifact upload.
 - DBDC retry attempt 2, run `52033300944`, completed SUCCESS.
-- Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed `52036192846` failed at checker line 4412 on the multiline infosvr ternary matcher; production source branch captures errno before logging and rollback. The current checker correction normalizes the ternary whitespace; exact rerun pending.
-- Wireless `52036441468` on `c58339f` failed at inline contract line 733 due an obsolete early-success-return expectation. Commit `1b961be` replaces old return/mode-gate assertions with the new blocked-policy rollback and guest interface probe order; exact rerun pending.
+- Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed run `52036734287` on exact `384e82a53bfa729270ffb6677fdaf595c0b2868f` completed FAIL in job `160895832094`, step 129, checker line 4496. The 128 preceding checks passed. The remaining failure is a brittle VPN startup matcher: production captures errno, emits the guarded failure diagnostic, then aggregates the status; the checker assumed no diagnostic between capture and aggregation. The present change asserts that full order.
+- Wireless Radio State `52036661345` on exact `1b961be100a4fa6ccf2e9b80d365639d330607c6` PASS. The earlier `52036441468` failure on `c58339f` was superseded by the corrected blocked-policy rollback/state-probe contract.
 - Physical-router L4 NOT VERIFIED; current-source firmware L3 NOT VERIFIED. Full local C/Python suite NOT RUN.
 
 
@@ -78,10 +78,9 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head Actions for the Process checker ternary normalization and Wireless guest-radio contract update.
-- Process should advance past infosvr errno capture, then compare any later checker failures with exact source statements before changing expectations.
-- Wireless should pass the blocked-policy ordering assertions for both bands and proceed through the remaining cleanup/rollback contracts.
-- DBDC retry attempt 2 is already PASS. After these gates close, continue one independent caller-backed P1 item from `REFACTOR_ROADMAP.md`. XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 is NOT VERIFIED.
+Fetch live `main` and inspect the exact-head Process fail-closed result after this VPN matcher correction. The previous exact failure was run `52036734287` on `384e82a`; the current production source already satisfies the intended errno/log/aggregate order.
+- After the Process gate closes, inventory the still-unmerged valid work from closed legacy PR #1. Its head `ba48e22609e0c81ad757b06756fe91d05f39cbf6` is 17 commits ahead of merge base `9d5a5cb4ab574c0e610ed7a0815c0b1ad749da74` and diverges from live main; comparison reports 13 changed paths. Inspect current-main equivalents and port only still-valid, compatible improvements directly to `main`; do not use the old branch or PR for development.
+- DBDC retry attempt 2 is PASS. XY-C1 L3 remains established only for USB production SHA `ff3e2ac`; physical-router L4 is NOT VERIFIED.
 
 
 ## Standing rules

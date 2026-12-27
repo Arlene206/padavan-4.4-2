@@ -1,3 +1,11 @@
+## 2026-12-26 — Match VPN startup diagnostic before boot error aggregation
+
+- Exact Process fail-closed run `52036734287` on `384e82a53bfa729270ffb6677fdaf595c0b2868f` passed the first 128 checks, then failed at step 129 / `scripts/check_process_lifecycle_integration.py:4496`. The checker expected the VPN start call, errno capture and aggregate helper to be contiguous.
+- Production `start_services_once()` correctly emits a conditional `VPN server boot startup failed (status, errno)` diagnostic between errno capture and `rc_service_start_status_with_errno()`. Replace the adjacency assertion with an ordered contract for errno reset/launch → errno capture → guarded diagnostic → first-error aggregation. Production source unchanged.
+- Source-order simulation against the live `services.c` passed. Full local Python checker NOT RUN (no local checkout); exact-head Process Actions after this checker-only correction pending.
+
+---
+
 ## 2026-12-26 — Normalize infosvr failure-branch ternary in Process checker
 
 - Exact Process fail-closed run `52036192846` on `fc85ba9` reached the infosvr launch contract and failed because the checker searched for the entire errno-capture ternary as one literal line. Production `start_infosvr_enabled_unlocked()` intentionally wraps the conditional expression across two lines; the status/errno capture, diagnostic, and rollback order are correct.

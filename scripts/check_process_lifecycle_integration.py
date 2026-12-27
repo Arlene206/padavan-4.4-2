@@ -2844,6 +2844,28 @@ for band, block, stop_auth, stop_radio, status_var, errno_var, call in (
 # LAN STP is a boot-time bridge mutation: an unreadable selector must not be
 # collapsed into the legacy "not disabled" result and must skip both writes.
 boot_services_compact = "".join(boot_services.split())
+# VPN startup logs its captured failure before aggregating the result. Keep
+# the errno propagation contract ordered without requiring adjacent calls.
+vpn_start_launch = boot_services_compact.index(
+    "errno=0;vpn_start_status=start_vpn_server();"
+)
+vpn_start_errno_capture = boot_services_compact.index(
+    "vpn_start_errno=errno;", vpn_start_launch
+)
+vpn_start_failure_diagnostic = boot_services_compact.index(
+    'if(vpn_start_status!=0)logmessage(LOGNAME,"VPNserverbootstartupfailed(status=%d,errno=%d)",vpn_start_status,vpn_start_errno);',
+    vpn_start_errno_capture,
+)
+vpn_start_aggregate = boot_services_compact.index(
+    "start_status=rc_service_start_status_with_errno(start_status,vpn_start_status,vpn_start_errno);",
+    vpn_start_failure_diagnostic,
+)
+assert (
+    vpn_start_launch
+    < vpn_start_errno_capture
+    < vpn_start_failure_diagnostic
+    < vpn_start_aggregate
+)
 
 for status_var, errno_var, setter, diagnostic in (
     ("bridge_stp_status", "bridge_stp_errno", "br_set_stp(IFNAME_BR, 1)",
@@ -4485,7 +4507,6 @@ for contract in (
 
     "errno=0;telnetd_start_status=start_telnetd();telnetd_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,telnetd_start_status,telnetd_start_errno);",
     "errno=0;sshd_start_status=start_sshd();sshd_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,sshd_start_status,sshd_start_errno);",
-    "errno=0;vpn_start_status=start_vpn_server();vpn_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,vpn_start_status,vpn_start_errno);",
     "errno=0;crond_start_status=start_crond();crond_start_errno=errno;start_status=rc_service_start_status_with_errno(start_status,crond_start_status,crond_start_errno);",
     "errno=0;networkmap_start_status=start_networkmap(1);networkmap_start_errno=errno;",
     "start_status=rc_service_start_status_with_errno(start_status,networkmap_start_status,networkmap_start_errno);",
