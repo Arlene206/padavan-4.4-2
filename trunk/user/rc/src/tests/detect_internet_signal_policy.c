@@ -139,6 +139,21 @@ test_resume_delay_store_failure_is_not_ignored(void)
 }
 
 static int
+test_resume_reset_failure_uses_fast_retry(void)
+{
+	/* Keep the retry cadence short until reset state reaches NVRAM. */
+	CHECK(detect_internet_resume_delay_seconds(EIO, 60) == 1UL);
+	CHECK(detect_internet_resume_delay_seconds(17, 120) == 1UL);
+
+	/* Successful reset preserves the configured delay, clamped to one. */
+	CHECK(detect_internet_resume_delay_seconds(0, 60) == 60UL);
+	CHECK(detect_internet_resume_delay_seconds(0, 1) == 1UL);
+	CHECK(detect_internet_resume_delay_seconds(0, 0) == 1UL);
+	CHECK(detect_internet_resume_delay_seconds(0, -5) == 1UL);
+	return 0;
+}
+
+static int
 test_unknown_signals_and_invalid_arguments_are_ignored(void)
 {
 	volatile sig_atomic_t events = 0;
@@ -210,6 +225,7 @@ main(void)
 	CHECK(test_pidfile_signal_retries_only_the_startup_publication_race() == 0);
 	CHECK(test_pause_signal_failures_are_not_mistaken_for_confirmed_absence() == 0);
 	CHECK(test_resume_delay_store_failure_is_not_ignored() == 0);
+	CHECK(test_resume_reset_failure_uses_fast_retry() == 0);
 	CHECK(test_unknown_signals_and_invalid_arguments_are_ignored() == 0);
 	CHECK(test_alarm_timer_failure_is_normalized() == 0);
 	CHECK(test_startup_timer_is_required_only_for_active_retry_work() == 0);

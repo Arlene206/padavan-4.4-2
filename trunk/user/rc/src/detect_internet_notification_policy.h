@@ -46,6 +46,15 @@ detect_internet_notification_error(int queue_status, int queue_errno)
 	return detect_internet_operation_error(queue_status, queue_errno);
 }
 
+/* A failed resume-state reset must be retried before the long probe delay. */
+static inline unsigned long
+detect_internet_resume_delay_seconds(int reset_status, int delay_seconds)
+{
+	if (reset_status != 0 || delay_seconds < 1)
+		return 1UL;
+	return (unsigned long)delay_seconds;
+}
+
 /* Retry one-shot action delivery independently of the normal probe cadence. */
 static inline unsigned long
 detect_internet_notification_next_period(unsigned long normal_period,

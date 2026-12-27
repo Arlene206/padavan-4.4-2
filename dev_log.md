@@ -1,3 +1,12 @@
+## 2026-12-27 — Retry failed Internet-monitor state reset promptly after resume
+
+- Found a lifecycle inconsistency in `di_on_sigusr1()`: it discarded the result of `di_reset_state()` and always armed the configured probe delay after resume. Startup already uses a one-second retry cadence when state reset/NVRAM publication fails; resume could otherwise leave the previously published Internet state stale for the full user-configured delay (which may be much longer).
+- Resume now captures and logs the reset result, still reloads settings and delay safely, then selects a one-second retry whenever reset publication failed. The normal configured delay remains unchanged after a successful reset, and the delay is clamped to at least one second.
+- Added host-policy regression coverage for failed reset, positive/negative status, normal delay and lower-bound cases; strengthened the embedded source contract to require reset result handling before settings/delay and the policy-controlled timer.
+- Exact-head Actions for this change are pending. No local firmware build or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Fix detect_internet checker local-variable regression
 
 - Exact-SHA Actions for `43e3500e17c9ab71eeb6ea1dbb1907130e9c8123`: GNU89/ASan policy binaries, checked host policy, detached-daemon readiness and NVRAM retry tests all passed; the embedded source-contract step failed with `NameError: compact_notify_run is not defined`. The replacement had removed the old assignment while retaining later assertions that consume it.

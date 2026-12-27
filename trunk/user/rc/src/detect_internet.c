@@ -583,12 +583,16 @@ di_on_timer(void)
 static void
 di_on_sigusr1(void)
 {
-	int delay_time, settings_status;
+	int delay_time, reset_status, settings_status;
 
 	di_pause_received = 0;
 
 	di_alarmtimer(0);
-	(void)di_reset_state();
+	reset_status = di_reset_state();
+	if (reset_status != 0)
+		logmessage("detect_internet",
+			   "cannot reset Internet connectivity state on resume (status=%d); retrying",
+			   reset_status);
 	settings_status = di_load_settings();
 	if (settings_status != 0) {
 		di_alarmtimer(1);
@@ -605,10 +609,8 @@ di_on_sigusr1(void)
 		di_alarmtimer(1);
 		return;
 	}
-	if (delay_time < 1)
-		delay_time = 1;
-
-	di_alarmtimer(delay_time);
+	di_alarmtimer(detect_internet_resume_delay_seconds(
+		reset_status, delay_time));
 }
 
 static void
