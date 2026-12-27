@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `f2e9a97aa19ad022adaaac8758c79a9532f10c8f`; PID1, SSH, networkmap and detect_internet exact-head regressions PASS on their respective SHAs. LLTD and service-lifecycle ESRCH, plus the MiniUPnP/HTTPD/802.1x suites, PASS on exact `f2e9a97`. Process run `52032733755` passed the LLTD and rstats contracts, then failed step129 on an IAPP checker assertion that compared a whitespace-stripped C body with a command literal containing spaces. This slice normalizes the expected command literal before comparison. USB printer first-errno loss across stop logging remains a confirmed next source fix.
+- Active source/test baseline at this checkpoint: main SHA `<NEW_SHA>`; USB printer stop failures now preserve the first errno from the identity-bound lifecycle stop through each diagnostic and across the u2ec/lpd/p910nd aggregate, then through the abort log and lifecycle-lock release. A Process regression source contract covers each boundary. Exact-head Actions for this commit are pending; previous `f2e9a97` Process run `52032733755` failed only on the now-fixed IAPP whitespace-normalization assertion.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,22 +51,27 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Production source baseline remains `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; descendants through `f2e9a97` are checker/documentation-only for the current run. Exact-head Firewall, PID1, SSH, networkmap and detect_internet regressions PASS on their respective SHAs; the suite of targeted MiniUPnP, HTTPD, 802.1x, LLTD, and ESRCH runs attached to `f2e9a97` PASS.
-2. Process run `52032733755` on exact `f2e9a97aa19ad022adaaac8758c79a9532f10c8f` reached step129 after 128 prior checks, including the now-fixed LLTD and rstats matcher contracts. It failed on the first IAPP errno-capture matcher because `iappd_boot_compact` removes whitespace inside string literals, while the expected `command` text retained spaces (`iappd.sh restart`, `modprobe xt_TPROXY`, `iappd.sh test`). This checker-only commit strips whitespace from each expected command before matching.
-3. Source simulation against live `start_services_once()` confirmed all three command/errno captures and status aggregations remain ordered after the normalization.
-4. Next production slice: fix USB printer group-stop errno loss across `logmessage()` and across later daemon-stop attempts in `services_usb.c`; add an equivalent focused source regression to the Process checker. Preserve the first stop errno through `usb_printer_lifecycle_finish()`.
-5. Local host tests NOT RUN. Current-source XY-C1 L3 NOT VERIFIED; physical router L4 NOT VERIFIED.
+1. Production baseline before this slice was `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; checker/documentation descendants through `738ce21` do not change runtime source. This commit adds the USB printer errno fix in `trunk/user/rc/src/services_usb.c` plus its Process integration regression.
+2. The bug: `service_lifecycle_stop()` reports a lifecycle result and errno, but `usb_printer_kill_services()` called `logmessage()` before returning and failed to restore that errno. The group recorder then kept only the first status, not its errno; later daemon stops/logs could overwrite errno; the start transaction's abort log could overwrite it again before `usb_printer_lifecycle_finish()` captured the operation error.
+3. The fix maps each lifecycle result with `service_lifecycle_result_errno()`, captures and restores errno after the lower-level diagnostic, records the first status and first errno while still attempting remaining independent daemon stops, publishes the aggregate errno, and restores it again after the start-abort diagnostic before lock cleanup.
+4. The Process checker now asserts each preservation boundary: lower-level stop/log/restore; first-error capture and recorder log/restore; aggregate status/errno publication; and start-abort log/restore/finish order.
+5. The prior exact Process run `52032733755` on `f2e9a97` failed step129 only because its IAPP command matcher compared a compact source block with whitespace-bearing shell command literals. Commit `738ce21` normalizes those literals; exact Process run `52033145997` on `738ce21` was IN_PROGRESS at the last poll. The current commit triggers a fresh exact-head Process run that validates both fixes.
+6. Local tests NOT RUN. Current-source XY-C1 L3 NOT VERIFIED; physical router L4 NOT VERIFIED.
+
+
 ## Verification boundary
 
-- Firewall Startup Stability exact `dd3f14a` run `52030565631` PASS.
-- PID1 notification queue exact `b71f056` run `52031319289` PASS.
-- SSH detached startup rollback exact `607bc9c` run `52031583511` PASS.
-- Networkmap signal lifecycle exact `1cf014c` run `52031695061` PASS.
-- Detect_internet signal lifecycle exact `0c7e043` run `52032122213` PASS.
-- LLTD daemon lifecycle `52032343756` and service-lifecycle ESRCH race `52032343784` PASS on exact `82d4b09`.
-- On exact `f2e9a97`, runs for MiniUPnP NFQUEUE `52032733792`, ESRCH `52032733796`, LLTD `52032733788`, MiniUPnP lease `52032733835`, AI handoff `52032733794`, M-SEARCH `52032733807`, options `52032733816`, select `52032733805`, UDP framing `52032733798`, HTTPD `52032733809`, and 802.1x `52032733848` all completed SUCCESS.
-- Process run `52032733755` on exact `f2e9a97` FAILED at step129, after the LLTD/rstats checks passed, because expected shell command literals were not compacted to match `iappd_boot_compact`. This commit fixes only that checker assertion; exact-head Process rerun required.
-- This slice changes Process checker + handoff/log only; production C/tests unchanged. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+- Exact `dd3f14a` Firewall Startup Stability `52030565631` PASS.
+- Exact `b71f056` PID1 notification queue `52031319289` PASS.
+- Exact `607bc9c` SSH detached startup rollback `52031583511` PASS.
+- Exact `1cf014c` networkmap signal lifecycle `52031695061` PASS.
+- Exact `0c7e043` detect_internet signal lifecycle `52032122213` PASS.
+- Exact `82d4b09` LLTD daemon lifecycle `52032343756` and service-lifecycle ESRCH race `52032343784` PASS.
+- The targeted MiniUPnP NFQUEUE, ESRCH, LLTD, MiniUPnP lease, AI handoff, M-SEARCH, options, select, UDP framing, HTTPD, and 802.1x Actions attached to exact `f2e9a97` completed SUCCESS.
+- Process `52032733755` on exact `f2e9a97` FAILED at step129 due the stale IAPP compact-command expectation, now corrected in `738ce21`. Process `52033145997` on exact `738ce21` was IN_PROGRESS at the last poll; it has to verify the IAPP correction before this product change's exact-head run.
+- This slice changes USB runtime source + Process source-check regression + handoff/log. Candidate-source ordering simulation passed; local compiled tests NOT RUN. XY-C1 L3/L4 NOT VERIFIED.
+
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
@@ -75,11 +80,13 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect Actions attached to that exact SHA:
-- Process Lifecycle Regression: confirm the normalized IAPP command capture assertions now pass, then inspect subsequent checks after step129.
-- Next production task is the USB printer first-errno fix in `trunk/user/rc/src/services_usb.c`: normalize `usb_printer_kill_services()` errno across logging; capture the first failed stop errno in `record_usb_printer_stop_status()` across later stop attempts; preserve it across the abort log in `usb_printer_spoolers_start_transaction()`; add source-level regression in Process checker.
-- Exact `f2e9a97` MiniUPnP, HTTPD, 802.1x, AI handoff, LLTD and ESRCH targeted runs are PASS; do not repeat those checks.
-- XY-C1 L3 and physical router L4 remain separate, unverified gates.
+Fetch live `main` and inspect Actions attached to the current exact SHA:
+- Process Lifecycle Regression: confirm the IAPP command matcher fixed in `738ce21` passes, then require the USB printer stop errno assertions in this commit to pass. Inspect any subsequent step129 failure from the live job log.
+- Verify the exact-head source build/regression triggered by `services_usb.c`; distinguish checker/source failures from toolchain/runtime failures.
+- The immediate next P1 candidate is a caller-backed service lifecycle or process-inventory defect from `REFACTOR_ROADMAP.md`; first verify the full USB errno fix, then move on without repeating already-PASS PID1/SSH/networkmap/detect_internet audits.
+- XY-C1 L3 and physical-router L4 remain separate, unverified gates.
+
+
 ## Standing rules
 
 - Modify source, add or extend the focused regression, commit one logical slice atomically, then inspect Actions for that exact SHA. If PASS, continue. If FAIL, read the job log and correct the cause. If PENDING, continue independent work.

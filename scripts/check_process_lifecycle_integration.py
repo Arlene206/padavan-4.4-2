@@ -5672,3 +5672,43 @@ assert services_stop_source.count(protected_listener_stop_prototype) == 1, (
     "protected-listener revoke helper must have exactly one forward declaration"
 )
 print("RC protected-listener revoke helper declaration precedes first use: PASS")
+
+# USB printer lifecycle diagnostics must not replace the operation errno. The
+# stop transaction continues across independent daemons but publishes the
+# first failing errno through both the public stop and restart paths.
+usb_kill_body = c_function_body(usb_services, "usb_printer_kill_services(")
+usb_kill_compact = "".join(usb_kill_body.split())
+assert "errno=0;" in usb_kill_compact
+assert "saved_errno=service_lifecycle_result_errno(result,errno);" in usb_kill_compact
+assert usb_kill_compact.index("saved_errno=service_lifecycle_result_errno(result,errno);") < usb_kill_compact.index("logmessage(") < usb_kill_compact.index("errno=saved_errno;") < usb_kill_compact.index("returnresult;")
+assert 'executable-boundUSBprinterstopincomplete(status=%d,errno=%d)' in usb_kill_compact
+assert "result,saved_errno);" in usb_kill_compact
+
+usb_record_body = c_function_body(
+    usb_services, "record_usb_printer_stop_status(int *first_status, int *first_errno"
+)
+usb_record_compact = "".join(usb_record_body.split())
+assert "operation_errno=service_lifecycle_result_errno(status,errno);" in usb_record_compact
+assert "if(*first_status==0){*first_status=status;*first_errno=operation_errno;}" in usb_record_compact
+assert usb_record_compact.index("*first_errno=operation_errno;") < usb_record_compact.index("logmessage(") < usb_record_compact.index("errno=*first_errno;")
+assert '%sstopfailed(status=%d,errno=%d)' in usb_record_compact
+
+usb_group_stop_body = c_function_body(usb_services, "stop_usb_printer_spoolers_unlocked(void)")
+usb_group_stop_compact = "".join(usb_group_stop_body.split())
+assert "intstop_status=0,stop_errno=0;" in usb_group_stop_compact
+for daemon_call in (
+    'record_usb_printer_stop_status(&stop_status,&stop_errno,"u2ec",stop_u2ec())',
+    'record_usb_printer_stop_status(&stop_status,&stop_errno,"lpd",stop_lpd())',
+    'record_usb_printer_stop_status(&stop_status,&stop_errno,"p910nd",stop_p910nd())',
+):
+    assert daemon_call in usb_group_stop_compact
+assert usb_group_stop_compact.index("errno=stop_status!=0?stop_errno:0;") < usb_group_stop_compact.index("returnstop_status;")
+
+usb_start_transaction = c_function_body(
+    usb_services, "usb_printer_spoolers_start_transaction(int call_fw)"
+)
+usb_start_transaction_compact = "".join(usb_start_transaction.split())
+assert "stop_errno=service_lifecycle_result_errno(stop_status,errno);" in usb_start_transaction_compact
+assert usb_start_transaction_compact.index("stop_errno=service_lifecycle_result_errno(stop_status,errno);") < usb_start_transaction_compact.index("logmessage(") < usb_start_transaction_compact.index("errno=stop_errno;") < usb_start_transaction_compact.index("returnusb_printer_lifecycle_finish(lock_fd,stop_status);")
+assert 'printerstartabortedbecauseanexistingdaemondidnotstop(status=%d,errno=%d)' in usb_start_transaction_compact
+print("USB printer group stop preserves the first errno across diagnostics and daemon attempts: PASS")

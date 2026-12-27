@@ -447,14 +447,17 @@ usb_printer_kill_services(char *service_names[], int wait_timeout,
 		usb_printer_service_sleep,
 		NULL
 	};
-	int result;
+	int result, saved_errno;
 
+	errno = 0;
 	result = service_lifecycle_stop(service_names, wait_timeout, forcekill,
 					&ops, NULL);
+	saved_errno = service_lifecycle_result_errno(result, errno);
 	if (result != SERVICE_LIFECYCLE_STOPPED)
 		logmessage(LOGNAME,
-			   "executable-bound USB printer stop incomplete (status=%d)",
-			   result);
+			   "executable-bound USB printer stop incomplete (status=%d, errno=%d)",
+			   result, saved_errno);
+	errno = saved_errno;
 	return result;
 }
 
@@ -1015,14 +1018,22 @@ exec_printer_daemons(int call_fw)
 }
 
 static void
-record_usb_printer_stop_status(int *first_status, const char *daemon,
-			       int status)
+record_usb_printer_stop_status(int *first_status, int *first_errno,
+			       const char *daemon, int status)
 {
+	int operation_errno;
+
 	if (status == 0)
 		return;
-	logmessage("USB Printer", "%s stop failed (status=%d)", daemon, status);
-	if (*first_status == 0)
+	operation_errno = service_lifecycle_result_errno(status, errno);
+	if (*first_status == 0) {
 		*first_status = status;
+		*first_errno = operation_errno;
+	}
+	logmessage("USB Printer",
+		   "%s stop failed (status=%d, errno=%d)",
+		   daemon, status, operation_errno);
+	errno = *first_errno;
 }
 
 /*
@@ -1033,15 +1044,16 @@ record_usb_printer_stop_status(int *first_status, const char *daemon,
 static int
 stop_usb_printer_spoolers_unlocked(void)
 {
-	int stop_status = 0;
+	int stop_status = 0, stop_errno = 0;
 
 #if defined(SRV_U2EC)
-	record_usb_printer_stop_status(&stop_status, "u2ec", stop_u2ec());
+	record_usb_printer_stop_status(&stop_status, &stop_errno, "u2ec", stop_u2ec());
 #endif
 #if defined(SRV_LPRD)
-	record_usb_printer_stop_status(&stop_status, "lpd", stop_lpd());
+	record_usb_printer_stop_status(&stop_status, &stop_errno, "lpd", stop_lpd());
 #endif
-	record_usb_printer_stop_status(&stop_status, "p910nd", stop_p910nd());
+	record_usb_printer_stop_status(&stop_status, &stop_errno, "p910nd", stop_p910nd());
+	errno = stop_status != 0 ? stop_errno : 0;
 	return stop_status;
 }
 
@@ -1131,7 +1143,7 @@ stop_usb_printer_spoolers(void)
 static int
 usb_printer_spoolers_start_transaction(int call_fw)
 {
-	int lock_fd, stop_status;
+	int lock_fd, stop_status, stop_errno;
 
 	lock_fd = usb_printer_lifecycle_lock_acquire();
 	if (lock_fd < 0)
@@ -1140,9 +1152,11 @@ usb_printer_spoolers_start_transaction(int call_fw)
 	errno = 0;
 	stop_status = stop_usb_printer_spoolers_unlocked();
 	if (stop_status != 0) {
+		stop_errno = service_lifecycle_result_errno(stop_status, errno);
 		logmessage("USB Printer",
-			   "printer start aborted because an existing daemon did not stop (status=%d)",
-			   stop_status);
+			   "printer start aborted because an existing daemon did not stop (status=%d, errno=%d)",
+			   stop_status, stop_errno);
+		errno = stop_errno;
 		return usb_printer_lifecycle_finish(lock_fd, stop_status);
 	}
 

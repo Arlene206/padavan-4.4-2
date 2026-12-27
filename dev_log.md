@@ -1,3 +1,9 @@
+## 2026-12-27 — Preserve the first errno in USB printer group teardown
+
+- `usb_printer_kill_services()` returned the identity-bound `service_lifecycle_stop()` result but logged before restoring its errno. `record_usb_printer_stop_status()` then retained only the first status; later u2ec/lpd/p910nd stop attempts and their logs could replace the originating errno. The start transaction also logged an abort before `usb_printer_lifecycle_finish()` captured errno.
+- The wrapper now clears stale errno before stop, normalizes the result with `service_lifecycle_result_errno()`, includes status+errno in the diagnostic, and restores errno before returning. The group recorder captures the first status+errno pair, continues all independent stop attempts, restores the first errno after each log, and publishes it from the aggregate. The start transaction captures/maps that errno before its abort log and restores it before lock cleanup.
+- Added Process source-contract checks for all four preservation boundaries. Candidate-source compact-order simulation passed. Exact `738ce21` Process run `52033145997` remained IN_PROGRESS at the last poll; this commit triggers new exact-head Actions. Local C compilation/tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Normalize IAPP command literals in Process checker
 
 - Exact Process run `52032733755` on `f2e9a97` passed the LLTD and rstats contracts, then failed step129 at `scripts/check_process_lifecycle_integration.py:3890`. The IAPP checker compares an operation string against `iappd_boot_compact`, which strips whitespace from the entire C block; expected command literals still contained spaces inside shell-command string literals.
