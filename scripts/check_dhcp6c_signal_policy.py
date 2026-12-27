@@ -49,12 +49,13 @@ require(loop.index("signal_snapshot_result == -2") <
         "restore failure must be distinguished before retryable errors")
 require(loop.index("DHCP6C_SIGNAL_SHUTDOWN") < loop.index("DHCP6C_SIGNAL_RESTART"),
         "shutdown must have precedence over simultaneous restart")
-exit_start = SOURCE.index("static void check_exit(int force)")
-exit_end = SOURCE.index("static int client6_has_pending_ia_cleanup", exit_start)
+exit_start = SOURCE.index("static void check_exit(int force)\\n{")
+exit_end = SOURCE.index("/* We have no existing event.  Do exit. */", exit_start)
 exit_body = SOURCE[exit_start:exit_end]
 require("ifp->shutting_down" in exit_body and
-        "dhcp6c_signal_shutdown_pending(&G.pending_signals)" in exit_body,
-        "completed Release must exit after the shutdown signal was consumed")
+        "dhcp6c_signal_shutdown_pending(&G.pending_signals)" in exit_body and
+        "dhcp6c_ia_shutdown_ready(client6_has_pending_ia_cleanup()" in exit_body,
+        "Release completion must defer exit until all IA cleanup has drained")
 require("volatile sig_atomic_t restart;" in HEADER and
         "volatile sig_atomic_t shutdown;" in HEADER and
         "dhcp6c_signal_requeue" in HEADER, "signal policy must use independent sig_atomic_t bits")
