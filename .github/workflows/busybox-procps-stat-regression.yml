@@ -5,6 +5,7 @@ on:
     branches:
       - main
     paths:
+      - "trunk/configs/boards/busybox.config"
       - ".github/workflows/busybox-procps-stat-regression.yml"
       - "scripts/check_busybox_procps_stat.py"
       - "trunk/user/busybox/busybox-1.24.x/include/sestatus_tty_policy.h"
@@ -84,6 +85,7 @@ on:
 
   pull_request:
     paths:
+      - "trunk/configs/boards/busybox.config"
       - ".github/workflows/busybox-procps-stat-regression.yml"
       - "scripts/check_busybox_procps_stat.py"
       - "trunk/user/busybox/busybox-1.24.x/include/sestatus_tty_policy.h"

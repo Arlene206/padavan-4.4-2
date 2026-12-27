@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BB = ROOT / "trunk/user/busybox/busybox-1.24.x"
+BUSYBOX_CONFIG = (ROOT / "trunk/configs/boards/busybox.config").read_text()
 KILL = (BB / "procps/kill.c").read_text()
 PIDOF = (BB / "procps/pidof.c").read_text()
 PIDOF_TESTSUITE = (BB / "testsuite/pidof.tests").read_text()
@@ -195,6 +196,9 @@ require("procps_name_comm_argv_matches(" in comm_matcher and
         "return comm_match(p, procName);" in name_matcher and
         "p->argv0" not in name_matcher,
         "the shared process-name matcher must correlate bounded argv with /proc stat comm")
+require("# CONFIG_FEATURE_PREFER_APPLETS is not set" in BUSYBOX_CONFIG and
+        "# CONFIG_FEATURE_SH_STANDALONE is not set" in BUSYBOX_CONFIG,
+        "comm-correlated process matching requires BusyBox applet preference and standalone shell modes to remain disabled")
 
 name_reader = body(FIND_PID, "static int procps_name_read_file(")
 name_stat = body(FIND_PID, "static int procps_name_read_stat(")
