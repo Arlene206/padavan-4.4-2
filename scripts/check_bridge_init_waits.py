@@ -84,6 +84,9 @@ for marker in (
     assert marker in test, marker
 bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
 capture_macro_start = lan.index("#define RC_BRIDGE_CAPTURE_STATUS(")
+assert "#undef RC_BRIDGE_CAPTURE_STATUS" not in lan
+assert capture_macro_start < lan.index("int" + chr(10) + "init_bridge(", capture_macro_start)
+assert capture_macro_start < lan.index("switch_config_link(void)", capture_macro_start)
 capture_macro_end = lan.index("int" + chr(10) + "init_bridge(", capture_macro_start)
 capture_macro = lan[capture_macro_start:capture_macro_end].replace(chr(92) + chr(10), " ")
 capture_macro_compact = " ".join(capture_macro.split())

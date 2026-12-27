@@ -9,17 +9,17 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main`: `832ec35870d85c35103bc9088b5c17b2c22bd5b7` (`test(rc): normalize WAN restart source checks`).
+- Current `main`: `1e3beb65b57d26a27ab7dfd43f134a2e7a346db0` (`test(rc): align PID1 VLAN error contracts`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
 
-- Exact f98 bridge #52168255499 PASSed. Exact f98 WAN route #52168255440 passed checked-WAN-PVID, bridge membership, VLAN topology fail-closed and IPv6-disable tests but failed its final source check because a wrapped rc_bridge_init_switch_power_status() helper call was expected on one line. Fixed in SHA 832ec35870d85c35103bc9088b5c17b2c22bd5b7 with whitespace normalization.
-- Exact f98 Process inventory #52168255489 failed only at step 132, embedded source checker line 396: it still asserted direct operation_status = switch_config_vlan(1) in PID1 init_bridge(). The same workflow contained three other stale contracts for that VLAN1 call, the policy callback final return, the runtime VLAN restart VLAN0 call/cleanup retry, and WAN restore helper. All known stale assertions are updated in this slice, including compacted whitespace for multi-line helper calls.
-- f98 Process inventory before the failed source step passed procfs/PID identity, PID1 boot gates, Optware lifecycle, RWFS UBI/mount and Optware readiness integration, shared-library/RC integration and flash MTD prototype checks. Remaining later test steps were skipped after the failure.
-- f98 XY-C1 #52168255691 had passed RC errno-helper include scope, RWFS/Optware integration and the other source contracts, with Build XY-C1 running and TRX/upload pending at last poll. DBDC #52168255669 had both JCG-836PRO and JCG-Q10Pro cross-builds running, TRX and uploads pending. NVRAM transaction #52168255456 and HTTPD Security #52168255417 completed PASS; other completed f98 network, wireless, switch, firewall, process inventory and doc checks mostly PASSed. The new 832 exact-head workflows were QUEUED at last poll.
-- Older production-input SHA 549050e971202a57b9bc327584ed430d42c82bfd is fully firmware validated: XY-C1 Build/TRX/artifact upload PASS; DBDC both JCG board builds, TRX/binary checks and artifact uploads PASS. Those artifacts apply to SHA 549 only. No physical router L4 result is claimed.
+- A production build exposed a blocker that host policy tests/source checks had not caught: exact f98 XY-C1 #52168255691 and DBDC #52168255669 both failed while linking rc because net_lan.o referenced undefined symbol RC_BRIDGE_CAPTURE_STATUS from switch_config_link/storm. In net_lan.c the macro is defined at line 700, used by init_bridge(), then explicitly #undef'd at line 1391 before later switch_config_* functions at lines 1552 onward use it. The preprocessor therefore left later invocations as function calls.
+- This slice removes the premature #undef and retains the macro for later switch configuration functions. The bridge source checker now rejects any premature #undef and verifies the macro remains in scope through switch_config_link(). The macro itself already declares its errno snapshot in its do/while block, so no caller-local state is required.
+- Exact f98 bridge #52168255499 PASS; WAN route #52168255440 passed C tests but had a whitespace-only source assertion failure, addressed in 832. Process inventory #52168255489 passed RWFS/Optware integration and earlier PID1 checks, then failed stale source assertions; 1e3 updated the embedded workflow contracts. The current 1e3 Process exact-head job is pending and will be cancelled/replaced by this production fix if concurrency policy applies.
+- Firmware validation on source f98 proves the failure: XY-C1 Build link error and DBDC JCG-836PRO link error both report undefined RC_BRIDGE_CAPTURE_STATUS; no L3 result. Earlier source SHA 549 had passed XY-C1 and both DBDC builds, but that does not cover later changes. All build artifacts for the newly fixed source must be regenerated.
+- No physical router L4 result is claimed.
 
 ## Verification boundary
 
@@ -29,7 +29,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Physical router L4 remains NOT VERIFIED.
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Process workflow on this commit. Require step 132's embedded LAN/VLAN/PID1 source-contract checks and the later downstream regressions to complete PASS. Also verify the queued exact 832 WAN route and AI docs workflows.
-2. Re-poll exact f98 XY-C1 and DBDC firmware jobs. At last poll, XY-C1 build and both DBDC cross-builds were in progress, TRX/artifacts pending. Require Build, TRX and upload PASS on the same source SHA before L3 credit. SHA 549 already has full artifacts, but not for subsequent production changes.
-3. Continue the caller error-propagation audit for phy_vlan_pvid_wan_get() from restart_switch_config_vlan() through full_restart_wan_with_start_status() and PID1 notification result merging. Confirm the negative PVID read return is intentionally preserved as the first action error; add focused tests if a conversion or overwrite defect is found. Keep complete-tree atomic commits on main with expected-SHA non-forced updates; backup stays immutable.
+1. Inspect exact-SHA XY-C1 and DBDC Actions for this fix. Confirm the linker no longer sees RC_BRIDGE_CAPTURE_STATUS as an external function, both firmware builds complete, TRX/binary validation passes, and artifacts upload. Reconcile exact-head Process, WAN route and LAN bridge regressions as well.
+2. Re-poll the outstanding 1e3 Process, NVRAM and other tests, noting if any are cancelled by the production commit. Do not infer PASS from skipped steps or stale SHA.
+3. Continue the PVID/error-propagation audit only after build-gate recovery: trace negative errno from phy_vlan_pvid_wan_get through restart_switch_config_vlan, full_restart_wan_with_start_status and PID1 result merging. Keep main-only atomic trees, expected-SHA non-forced updates, immutable backup.
 

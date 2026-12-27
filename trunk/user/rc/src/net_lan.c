@@ -1388,7 +1388,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   bridge_status.first_status, bridge_status.failure_count);
 	return rc_bridge_init_result(&bridge_status);
 }
-#undef RC_BRIDGE_CAPTURE_STATUS
+/* Keep RC_BRIDGE_CAPTURE_STATUS visible to switch_config_* below. */
 
 
 /*

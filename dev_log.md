@@ -1,3 +1,13 @@
+## 2026-12-28 06:12 CST (UTC+8) — Fix macro lifetime causing router link failures
+
+- Base main: 1e3beb65b57d26a27ab7dfd43f134a2e7a346db0; result: THIS COMMIT.
+- Exact f98 XY-C1 build #52168255691 and DBDC build #52168255669 failed in the RC link step with undefined references to RC_BRIDGE_CAPTURE_STATUS from switch_config_link and switch_config_storm. Root cause: the macro was defined before init_bridge(), but #undef'd after init_bridge() while additional switch_config_* functions later in net_lan.c were still wrapped with it. Those later invocations were compiled as unresolved function references.
+- Removed that premature #undef so the block-local do/while macro remains in scope for the later switch configuration routines. Updated check_bridge_init_waits.py to assert the macro is not undefined before switch_config_link(), preventing a recurrence.
+- This is a production compile/link defect, not a test-only or environmental failure. No local build was available; exact-SHA cross-builds must now verify the fix. Earlier SHA 549 firmware builds passed, but they predate the failing switch errno changes. No artifact from f98 or descendants is valid until the new same-SHA builds complete.
+- No router hardware test is claimed.
+
+---
+
 ## 2026-12-28 06:02 CST (UTC+8) — Align PID1 Process workflow with switch errno wrappers
 
 - Base main: `832ec35870d85c35103bc9088b5c17b2c22bd5b7`; result: THIS COMMIT.
