@@ -58,11 +58,7 @@
 
 --- a/configparse.c
 +++ b/configparse.c
-@@ -49,8 +49,11 @@ static int read_d_config(char *buf, int size)
-     char *delim = " ='\r\n";
-     char *delim2 = "\\x";
-     char *key;
-     char *value;
+@@ -53,4 +53,7 @@ static int read_d_config(char *buf, int size)
 -    if (strlen(key = strtok(buf, delim))) {
 -        value = strtok(NULL, delim);
 -    }
@@ -73,11 +69,7 @@
 +    if (value == NULL)
 +        return 1;
      drcom_config.keepalive1_mod = 0;
-@@ -157,9 +160,12 @@ static int read_p_config(char *buf, int size)
-     char *delim = " ='\r\n";
-     char *delim2 = "\\x";
-     char *key;
-     char *value;
+@@ -161,3 +164,6 @@ static int read_p_config(char *buf, int size)
 -    if (strlen(key = strtok(buf, delim))) {
 -        value = strtok(NULL, delim);
 -    }
@@ -87,5 +79,3 @@
 +    value = strtok(NULL, delim);
 +    if (value == NULL)
 +        return 1;
- 
-     if (strcmp(key, "server") == 0) {

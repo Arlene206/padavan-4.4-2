@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build patched dogcom and reject uninitialized CLI path warnings
         run: |
-          set -eu
+          set -euo pipefail
           make -C trunk/user/dogcom clean all HOST_NCPU=2 \
             CC="cc -Dlinux -O2 -Wall -Wextra" 2>&1 | tee "$RUNNER_TEMP/dogcom-build.log"
           if grep -E '(main|configparse)\.c:[0-9]+:[0-9]+: warning:.*(uninitialized|address)' \
@@ -31,7 +31,7 @@ jobs:
           fi
       - name: Exercise missing and invalid command-line paths
         run: |
-          set -eu
+          set -euo pipefail
           dogcom="trunk/user/dogcom/dogcom-1.6.2-pdv/dogcom"
           config="$RUNNER_TEMP/empty-dogcom.conf"
           : > "$config"
@@ -56,7 +56,7 @@ jobs:
 
       - name: Exercise blank and value-less lines in DHCP and PPPoE config files
         run: |
-          set -eu
+          set -euo pipefail
           dogcom_src="trunk/user/dogcom/dogcom-1.6.2-pdv"
           cc -std=gnu99 -O2 -Wall -Wextra -Wno-unused-parameter \
             -Werror=uninitialized -Werror=maybe-uninitialized \

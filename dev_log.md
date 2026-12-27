@@ -1,3 +1,11 @@
+## 2026-12-28 05:16 UTC+8 — Make dogcom parser patch context minimal and propagate CI build failures
+
+- Base main: `64657d732a1bf46999b25102aa07054eee6f8b43`; result: THIS COMMIT.
+- Exact Dogcom Actions #52172473604 failed on `64657d732a1bf46999b25102aa07054eee6f8b43`: `patch` reported configparse Hunk #1 failure at line 49 and Hunk #2 success only with fuzz 2. The CLI check then failed because the package binary was absent, while the compiler/patch build step appeared green: `make | tee` hid make's nonzero exit without pipefail; the parser harness was skipped.
+- Narrowed each configparse patch hunk to the exact three original tokenization lines, avoiding unrelated delimiter and neighboring-function context. Enabled `set -euo pipefail` across all three Dogcom workflow shell steps so package failures fail at their source.
+- Added Dogcom to the whole-repository module table with the prior SHA 457 host PASS and the current parser/target validation gaps.
+- L1: exact upstream tokenization blocks and patch hunk positions compared; no local checkout for L2. Exact-head Dogcom, XY-C1 and DBDC Actions on this commit are required. No L3/TRX/artifact or router L4 claim.
+---
 ## 2026-12-27 — Fix dogcom config parser patch hunk structure
 
 - Base main: 1d65a8398f87da55b46646b78d57e4a54574ef9f; result: THIS COMMIT.
