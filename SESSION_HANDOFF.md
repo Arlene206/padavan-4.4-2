@@ -1,36 +1,35 @@
 # 2026-12-27 最新接力检查点
 
 ## Cross-session execution mandate
-跨对话持续开发；恢复和备份分支审计已完成一次。继续 main-only、小步源码/回归/原子提交/精确 SHA Actions。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读。
+启动恢复与备份审计已在本开发链早期完成；继续 main-only，保持源码→测试→原子提交→精确 SHA Actions 循环。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读。
 
 ## Current repository state
-- Current main parent: `95654aa325148c84c6638dedeb2337a110e43485`.
-- Router custom shutdown hook, Ralink IAPP stop helper, USB modem NCM/Sierra command helpers, NDIS interface bring-up, and wireless hw_nat registration now normalize raw child wait status at their errno-style lifecycle boundaries.
-- The 100-record rolling log archive `docs/dev-log/2026/12/part-087.md` is preserved verbatim and indexed; root `dev_log.md` currently has 21 records after its rotation checkpoint.
+- Current main parent: `c480b1503bf458e6381dd5b185ea7feadba9d234`.
+- Current code includes normalized status handling for the custom firmware-update shutdown hook, router shutdown hook, Ralink IAPP stop helper, NCM/Sierra control commands, NDIS ifconfig bring-up and wireless hw_nat registration.
+- Developer-log archive `docs/dev-log/2026/12/part-087.md` stores the 100 oldest previous root entries, 96,243 UTF-8 bytes, SHA `a3f2512096415013409d328d7dd9fb2c64332349`; root contains 22 records after archive, within policy.
 
 ## Active task
-- Wireless radio-state failure on `f8d44f0...` was a stale checker literal: `check_wireless_radio_control_error.py` compacts all source whitespace but expected the command string with spaces retained. This commit changes only that expected literal to the actual compacted source form. The product source is unchanged.
-- Exact-head AI handoff check #52089733707 and dependent workflow runs were QUEUED/IN_PROGRESS at last lookup following the log archive commit `95654aa...`; check their final status.
-- On f8, WAN DHCP callback #52089406464 was SUCCESS; Process inventory #52089406412, XY-C1 #52089406474, and HTTPD #52089406428 were still running at the latest completed poll.
+- Process inventory regression #52089406412 failed on f8 at `scripts/check_process_lifecycle_integration.py:1790`: stale assertion expected the firmware-update custom shutdown hook to call `int script_status = doSystem(...)`. Product `flash_firmware()` already captures raw wait status/errno and normalizes through `rc_service_system_command_status()`. This commit updates source assertions to the current implementation; no product change.
+- Wireless radio state #52089815794 tests the compact hw_nat matcher fix from `c480b150...`; AI handoff #52089815806 tests the part-087 archive. Both were IN_PROGRESS at last check.
+- The earlier WAN DHCP callback #52089406464, XY-C1 #52089406474 and HTTPD #52089406428 all finished SUCCESS on f8. Do not project those results to this commit.
 
 ## Exact-SHA CI
-- `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`: WAN DHCP callback #52089406464 PASS; MiniUPnP select #52089406463, parser #52089406757, LLTD #52089406451, ESRCH race #52089406500, and NFQUEUE #52089406702 PASS.
-- Same SHA: Wireless radio-state #52089406479 FAIL only at `check_wireless_radio_control_error.py:107` due to compact-string mismatch, now corrected; AI handoff #52089406581 FAIL due to 120 root log records, corrected by part-087 batch rotation.
-- `95654aa325148c84c6638dedeb2337a110e43485`: AI handoff #52089733707 QUEUED at last exact-head fetch; archive is present with 100 records, 96,243 UTF-8 bytes, blob SHA `a3f2512096415013409d328d7dd9fb2c64332349`, and root log reduced to 20 prior entries plus one rotation entry.
-- `95654aa...` current-head MiniUPnP/SSDP/UDP/802.1x regressions were queued or in progress at last poll; reconcile by exact run SHA.
+- `c480b1503bf458e6381dd5b185ea7feadba9d234`: Wireless radio state #52089815794 and AI handoff #52089815806 IN_PROGRESS at the latest poll; other triggered MiniUPnP/802.1x workflows queued or running.
+- `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`: Process regression #52089406412 FAIL due to the stale firmware-update hook assertion; this commit corrects it. XY-C1 #52089406474 and HTTPD #52089406428 PASS; WAN DHCP callback #52089406464 PASS; MiniUPnP select/parser/NFQUEUE, LLTD and ESRCH race workflows PASS.
+- `f8...` Wireless radio state #52089406479 fail was checker whitespace only and fixed in `c480b150...`; that fix remains under exact-head CI.
 
 ## Verification boundary
-- No local full checkout/toolchain. Do not claim local Python/C/GNU89, ASan/UBSan, MIPS build, TRX, or physical router tests unless explicitly completed.
-- Existing wireless normalizer regression covers system() failure errno and child wait-status normalization. This commit changes the source checker expectation only, not product behavior.
-- Firmware L3 requires same-SHA XY-C1 build, TRX verification, and artifact upload; physical L4 remains unverified.
+- No complete local checkout/toolchain was available. Do not claim local Python/C/GNU89, ASan/UBSan, MIPS, TRX or physical router tests unless completed on an exact SHA.
+- The product firmware-update hook clears errno, captures raw wait status and errno, normalizes through `rc_service_system_command_status()`, logs all three values and restores first errno across background-service rollback. Existing common status regression covers wait and errno cases.
+- XY-C1 L3 requires same-SHA build, TRX verification and artifact upload. Physical router L4 is not verified.
 
 ## Exact first action for the next GPT
-1. Inspect the exact-head Wireless radio-state run triggered by this checker fix and verify the compact literal/source contract passes.
-2. Verify AI handoff docs #52089733707 against the new part-087 archive/index; check Process inventory, XY-C1, HTTPD, and WAN callback statuses still relevant to their own SHAs.
-3. If a new checker assertion fails, read its precise CI traceback, update only the stale contract, commit atomically, then inspect the new exact SHA. Keep independent development moving while jobs are pending.
+1. Inspect the exact-head Process regression run created by this checker update; confirm the firmware-update hook contract and continue to the next failed assertion if any.
+2. Inspect the wireless and AI handoff runs triggered by `c480b150...`; confirm compact hw_nat matching and part-087 archive inventory/index.
+3. Continue independent source review while workflows are queued; do not wait on PENDING jobs or invent results.
 
 ## Mandatory handoff checkpoint
-Before ending, inspect live main and current exact-head CI, and preserve the first actionable next task. A handoff edit is conditional on material change; do not create no-op commits.
+At session end inspect live main, exact-head Actions and the current active task. Only rewrite this checkpoint for material changes; preserve history and avoid no-op commits.
 
 ---
 

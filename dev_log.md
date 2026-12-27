@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 firmware-update shutdown hook 的 wait-status checker
+
+- Process regression #52089406412（SHA `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`）通过 buffered-write、Firefly、MiniDLNA、storage、PID identity、VPN、udhcpc、firmware snapshot 等多项合同后，在 `check_process_lifecycle_integration.py:1790` 失败。
+- 实际 `flash_firmware()` 中的自定义 shutdown hook 已使用 `script_wait_status`、立即捕获 `script_errno`，通过 `rc_service_system_command_status()` 得到 `script_status`，并将 errno 纳入 abort/rollback。旧 checker 仍要求裸 `int script_status = doSystem(...)`。
+- 更新 checker 检查 errno clear → raw wait call → errno capture → normalization → failure gate 顺序、三字段诊断以及停止 IGMP proxy 前失败门；同样将后续顺序引用改为真实 `script_call`。没有修改产品源码。
+- Parent SHA：`c480b1503bf458e6381dd5b185ea7feadba9d234`；新的 Process exact-head Actions 待验证。
+
+---
+
 ## 2026-12-27 — 修正 wireless hw_nat compact-source matcher
 
 - Wireless radio state #52089406479（SHA `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`）通过前面的 wireless radio/backend checks，最后在 `check_wireless_radio_control_error.py:107` 因 `hw_nat_call` 字符串匹配失败。

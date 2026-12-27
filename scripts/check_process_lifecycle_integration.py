@@ -1787,18 +1787,31 @@ assert stop_gate < flash.index('eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAM
 assert flash.index("vpn_server_lifecycle_lock_acquire()") < flash.index("stop_vpn_client_under_lifecycle_lock()")
 assert flash.index("stop_vpn_client_under_lifecycle_lock()") < flash.index("stop_vpn_server_under_lifecycle_lock()")
 assert flash.index("stop_vpn_server_under_lifecycle_lock()") < flash.rindex("vpn_server_lifecycle_lock_release(lock_fd)")
-assert "int script_status = doSystem(\"%s %d\", script_name, 0);" in flash
-assert "if (script_status != 0)" in flash
-assert "custom shutdown script failed" in flash
-assert flash.index("if (script_status != 0)") < flash.index("stop_igmpproxy(NULL)")
+assert "int script_wait_status, script_errno, script_status;" in flash
+script_call = 'script_wait_status = doSystem("%s %d", script_name, 0);'
+script_call_at = flash.index(script_call)
+script_errno_clear_at = flash.rfind("errno = 0;", 0, script_call_at)
+script_errno_capture_at = flash.index("script_errno = errno;", script_call_at)
+script_normalize_at = flash.index(
+    "script_status = rc_service_system_command_status(",
+    script_errno_capture_at,
+)
+script_failure_gate = flash.index("if (script_status != 0)", script_normalize_at)
+assert (
+    script_errno_clear_at < script_call_at < script_errno_capture_at
+    < script_normalize_at < script_failure_gate
+)
+assert "custom shutdown script failed (status=%d, wait_status=%d, errno=%d)" in flash
+assert script_failure_gate < flash.index("stop_igmpproxy(NULL)")
+assert "int script_status = doSystem(" not in flash
 assert "eapol_stop_status = stop_auth_eapol();" in flash
 assert "kabinet_stop_status = stop_auth_kabinet();" in flash
 assert "pppoe_stop_status = set_passthrough_pppoe(0);" in flash
 assert "eapol_stop_status != 0 || kabinet_stop_status != 0" in flash
 assert "auth_stop_status != 0 || pppoe_stop_status != 0" in flash
 assert "wpa_cli" not in flash and "wpa_supplicant" not in flash
-assert flash.index("set_passthrough_pppoe(0)") < flash.index("doSystem(\"%s %d\", script_name, 0)")
-assert flash.index("auth_stop_status = stop_8021x_all();") < flash.index("doSystem(\"%s %d\", script_name, 0)")
+assert flash.index("set_passthrough_pppoe(0)") < flash.index(script_call)
+assert flash.index("auth_stop_status = stop_8021x_all();") < flash.index(script_call)
 assert flash.index("stop_igmpproxy(NULL)") < flash.index("misc_stop_status = stop_misc();")
 assert flash.index("misc_stop_status = stop_misc();") < flash.index("storage_save_time(60)") < flash.index("write_storage_to_mtd()")
 misc_restore = c_function_body(rc_source, "firmware_update_restore_misc_services(int restore_detect_wan)")
