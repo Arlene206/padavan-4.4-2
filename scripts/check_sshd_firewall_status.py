@@ -294,13 +294,31 @@ assert "test_start_is_idempotent_only_for_selected_backend();" in TEST
 # bodies above deliberately stay unlocked for nested recovery operations.
 for public, internal in (
     ("start_sshd(void)", "start_sshd_unlocked()"),
-    ("stop_sshd(void)", "stop_sshd_unlocked()"),
     ("restart_sshd(void)", "restart_sshd_unlocked()"),
 ):
     entry = body(SERVICES, public)
     assert "sshd_lifecycle_lock_acquire()" in entry
     assert internal in entry
     assert "sshd_lifecycle_lock_finish(" in entry
+
+stop_entry = body(SERVICES, "stop_sshd(void)")
+stop_entry_compact = " ".join(stop_entry.split())
+stop_finish = body(
+    SERVICES,
+    "sshd_stop_lifecycle_lock_finish(int lock_fd, int status, int operation_errno)",
+)
+assert "sshd_lifecycle_lock_acquire()" in stop_entry
+assert "errno = 0;" in stop_entry
+assert "status = stop_sshd_unlocked();" in stop_entry
+assert "stop_errno = errno;" in stop_entry
+assert "sshd_stop_lifecycle_lock_finish(lock_fd, status, stop_errno)" in stop_entry_compact
+stop_call_at = stop_entry.index("status = stop_sshd_unlocked();")
+stop_capture_at = stop_entry.index("stop_errno = errno;", stop_call_at)
+stop_finish_at = stop_entry.index("sshd_stop_lifecycle_lock_finish(", stop_capture_at)
+assert stop_entry.index("errno = 0;") < stop_call_at < stop_capture_at < stop_finish_at
+assert "rc_service_stop_failure_errno(status, operation_errno)" in stop_finish
+assert "sshd_lifecycle_lock_release(lock_fd)" in stop_finish
+assert "if (status == 0)" in stop_finish
 
 print("SSH detached-child startup, tri-state restart preflight and firewall rollback: PASS")
 

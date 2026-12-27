@@ -1,3 +1,11 @@
+## 2026-12-27 — Separate SSH stop contract in the process lifecycle source checker
+
+- Exact-SHA Process inventory run #52135185771 on `91c034391e91fb1821d6610ccebc4249d9c70876` passed process-consumer inventory, daemon-policy checks, shared shell regressions and all earlier GNU89/ASan policy suites, then failed the SSH firewall policy checker at `scripts/check_sshd_firewall_status.py:303`. Its generic public-entry loop still required `sshd_lifecycle_lock_finish()` for `stop_sshd()`, but the production stop fix correctly uses `sshd_stop_lifecycle_lock_finish()`.
+- Removed only `stop_sshd()` from the generic start/restart finisher loop. Added dedicated stop assertions for errno reset, stop call, immediate errno capture, dedicated finisher, shared errno normalizer and lifecycle-lock release. No production C change; process inventory workflow must rerun on this exact commit.
+- The same outdated SSH expectation had separately failed PID 1 integration run #52134875323 and was corrected in `ef0302af9ccb179d702a08b0ac94be4cb44d44a3`. Exact Process inventory on 91c remained the only additional failing suite under investigation; no local test claim.
+
+---
+
 ## 2026-12-27 — Restore mandatory handoff checkpoint sections after AI docs contract failure
 
 - Exact-SHA AI handoff docs run #52135354981 on `d20f33020451f6d255e9b90d9b6d2f92f8ed086c` failed because the compact handoff rewrite had omitted the mandatory end-of-session accuracy checkpoint and the validator-required section headings. The checker requires the handoff itself to contain `Mandatory handoff checkpoint` and `The checkpoint is mandatory; a document edit is conditional.`, plus the canonical current-state, active-task, verification-boundary and first-action sections.
