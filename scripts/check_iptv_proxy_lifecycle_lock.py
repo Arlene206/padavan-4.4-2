@@ -216,10 +216,14 @@ listener_gate = body(SERVICES[gate_start:], "services_protected_listener_start_s
 assert "firewall_startup_policy_protected_listener_start_status(" in listener_gate
 assert 'services_protected_listener_start_status("UDPXY")' in NET
 assert 'services_protected_listener_start_status("XUPnPD")' in NET
-revoke_start = SERVICES.rindex("services_stop_protected_listeners_on_revoke(int allow_listeners)")
-revoke = body(SERVICES[revoke_start:], "services_stop_protected_listeners_on_revoke(int allow_listeners)")
-assert "stop_udpxy" in revoke
-assert "#if defined(APP_XUPNPD)" in revoke and "stop_xupnpd" in revoke
+protected_array_start = SERVICES.index(
+    "services_protected_listener_boot_stop_functions[] = {"
+)
+protected_array_end = SERVICES.index("};", protected_array_start)
+protected_listener_stops = SERVICES[protected_array_start:protected_array_end]
+assert "stop_udpxy" in protected_listener_stops
+assert "#if defined(APP_XUPNPD)" in protected_listener_stops
+assert "stop_xupnpd" in protected_listener_stops
 assert "int start_iptv_proxies(char *wan_ifname);" in RC_H
 assert "start_iptv_proxies(IFNAME_BR)" in SERVICES
 assert "start_udpxy(IFNAME_BR)" not in SERVICES
