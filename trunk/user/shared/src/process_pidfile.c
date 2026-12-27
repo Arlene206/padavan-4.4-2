@@ -721,8 +721,19 @@ process_pidfile_signal_identity_target(pid_t pid,
 		if (snapshot.items[i].pid != pid)
 			continue;
 		if (snapshot.items[i].start_time != start_time) {
+			/*
+			 * The PID is live under the requested process name, but it is a
+			 * different generation. Do not report ESRCH: callers may treat
+			 * ESRCH as a completed stop and tear down resources still in use.
+			 */
+			if (process_pidfile_target_matches(
+				    pid, start_time, snapshot.items[i].pid,
+				    snapshot.items[i].start_time) != 0)
+				saved_errno = errno > 0 ? errno : EIO;
+			else
+				saved_errno = EIO;
 			process_snapshot_release(&snapshot);
-			errno = ESRCH;
+			errno = saved_errno;
 			return -1;
 		}
 		state = process_identity_validate(process_name, &snapshot.items[i]);

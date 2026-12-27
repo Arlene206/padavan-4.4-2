@@ -1251,6 +1251,18 @@ assert "process_pidfile_fd_path_identity_policy" in (root / "trunk/user/shared/s
 assert "test_process_pidfile_fd_path_rejects_real_replacement" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 pidfile_signal_body = c_function_body(pidfile_source, "process_pidfile_signal_identity_target(")
 pidfile_signal_body_compact = "".join(pidfile_signal_body.split())
+signal_reuse_start = pidfile_signal_body_compact.index(
+    "if(snapshot.items[i].start_time!=start_time){"
+)
+signal_reuse_end = pidfile_signal_body_compact.index(
+    "state=process_identity_validate", signal_reuse_start
+)
+signal_reuse_branch = pidfile_signal_body_compact[
+    signal_reuse_start:signal_reuse_end
+]
+assert "process_pidfile_target_matches(pid,start_time,snapshot.items[i].pid,snapshot.items[i].start_time)" in signal_reuse_branch
+assert "errno=ESRCH;" not in signal_reuse_branch
+assert "test_process_pidfile_signal_reused_generation_returns_eagain" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "process_pidfile_read(pidfile_path,&current_pid,&current_start_time)" in pidfile_signal_body_compact
 assert "process_pidfile_target_matches(pid,start_time,current_pid,current_start_time)" in pidfile_signal_body_compact
 first_identity_check = pidfile_signal_body_compact.index("process_identity_validate")

@@ -465,6 +465,52 @@ test_process_pidfile_path_revalidation(void)
 }
 
 static void
+test_process_pidfile_signal_reused_generation_returns_eagain(const char *argv0)
+{
+	char pidfile_path[] = "/tmp/process-pidfile-signal-reused.XXXXXX";
+	const char *process_name;
+	const char *slash;
+	char record[64];
+	pid_t pid = 0;
+	unsigned long long start_time = 0;
+	ssize_t count;
+	int fd;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	fd = mkstemp(pidfile_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(pidfile_path) == 0);
+	assert(process_pidfile_write(pidfile_path, process_name) == 0);
+
+	fd = open(pidfile_path, O_RDONLY);
+	assert(fd >= 0);
+	count = read(fd, record, sizeof(record));
+	assert(count > 0 && (size_t)count < sizeof(record));
+	assert(close(fd) == 0);
+	assert(process_pidfile_parse_record(record, (size_t)count,
+					     &pid, &start_time) == 0);
+	assert(pid == getpid());
+	assert(start_time < ULLONG_MAX);
+
+	/*
+	 * A same-name process is visible at the recorded PID, but its start time
+	 * is different. This is a live replacement, not an ESRCH/no-process case.
+	 * Signal zero performs identity validation without delivering a signal.
+	 */
+	errno = 0;
+	assert(process_pidfile_signal_identity(
+		pid, start_time + 1ULL, process_name, 0, 0) == -1);
+	assert(errno == EAGAIN);
+	assert(unlink(pidfile_path) == 0);
+}
+
+
+static void
 test_process_pidfile_identity_signal_rejects_invalid_generation(void)
 {
 	errno = 0;
@@ -1132,6 +1178,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_set_publication_after_snapshot(argv[0]);
 	test_process_pidfile_set_daemon_appears_before_pidfile_publication(
 		argv[0]);
+	test_process_pidfile_signal_reused_generation_returns_eagain(argv[0]);
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();
 	test_process_pidfile_set_state_policy();
