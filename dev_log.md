@@ -1,3 +1,11 @@
+## 2026-12-27 — Restore mandatory active-task handoff section
+
+- Base main: `598e6df2db6f5a27100a67beac6e4000db73b82c`.
+- Exact AI handoff workflow #52176608823 on 598e completed FAIL; job log identifies the sole failure: `SESSION_HANDOFF.md` is missing the exact required `## Active task` section. The docs checker intentionally enforces this heading alongside Current repository state, Verification boundary and Exact first action.
+- Restored the section with the validated Aria2 path-confinement exact-SHA result and one explicitly marked suspected follow-up: check whether Aria2 process identity validates the live download-root FD 9 target as well as config-root FD 7. No source defect is declared until a host regression proves it.
+- Updated exact CI state: Aria2 path-confinement #52176174030 completed PASS on 21bc through parallel make, configure/compile, nested output/traversal rejection and MIPS/uClibc link-check; process lifecycle #52176335021 and XY-C1 #52176335167 completed PASS on cfb; Shadowsocks lifecycle #52176334986 passed on cfb.
+- Backup branch remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; no backup mutation.
+---
 ## 2026-12-27 — Record complete Shadowsocks TPROXY cleanup regression PASS
 
 - Exact main source/test SHA: `cfb474cbe136abc24d0e3476e8e7f1f0c67e34c4`.
