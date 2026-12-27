@@ -284,7 +284,7 @@ jobs:
               "httpd_lifecycle_lock_failure_restore_errno(int saved_errno)",
           )
           lock_failure_policy_compact = "".join(lock_failure_policy.split())
-          assert "ifsaved_errno<=0)saved_errno=EIO;" in lock_failure_policy_compact
+          assert "if(saved_errno<=0)saved_errno=EIO;" in lock_failure_policy_compact
           assert "errno=saved_errno;" in lock_failure_policy_compact
           assert "returnsaved_errno;" in lock_failure_policy_compact
           errno_test = "".join(
