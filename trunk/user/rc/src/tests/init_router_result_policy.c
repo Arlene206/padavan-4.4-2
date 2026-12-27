@@ -95,6 +95,8 @@ test_setsid_failure_requires_verified_session_state(void)
 
 	/* Both the process group and the session must identify PID 1. */
 	assert(init_router_session_identity_matches(1, 1, 1));
+	/* A non-init session leader must not impersonate PID 1. */
+	assert(!init_router_session_identity_matches(42, 42, 42));
 	assert(!init_router_session_identity_matches(0, 0, 0));
 	assert(!init_router_session_identity_matches(-1, -1, -1));
 	assert(!init_router_session_identity_matches(1, 1, 2));
@@ -102,6 +104,9 @@ test_setsid_failure_requires_verified_session_state(void)
 	assert(init_router_result_from_setsid(
 		       -1, EPERM,
 		       init_router_session_identity_matches(1, 1, 1)) == 0);
+	assert(init_router_result_from_setsid(
+		       -1, EPERM,
+		       init_router_session_identity_matches(42, 42, 42)) == EPERM);
 	assert(init_router_result_from_setsid(
 		       -1, EPERM,
 		       init_router_session_identity_matches(1, 1, 2)) == EPERM);

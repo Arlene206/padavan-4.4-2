@@ -31,7 +31,7 @@ static inline int
 init_router_session_identity_matches(pid_t pid, pid_t process_group,
 				     pid_t session)
 {
-	return pid > 0 && process_group == pid && session == pid;
+	return pid == (pid_t)1 && process_group == pid && session == pid;
 }
 
 /* EPERM is harmless only if PID 1 already owns its session and process group. */
