@@ -1,3 +1,11 @@
+## 2026-12-28 06:45 UTC+8 — Isolate Aria2 FD9 race checks for status and stop
+
+- Parent main: `721b5ceb1c9acd312615b77b8754ea359a20ee65`.
+- The 721b process-identity run exposed two test-harness issues: the source-contract checker retained the old success-marker string, and the reassignment test called status before stop, so its one-shot race was consumed before stop's independent observation.
+- Updated the source contract to require the new UNKNOWN markers. Split the test into independent reset-and-inject passes: one asserts process status returns UNKNOWN; the other injects the race inside `func_stop` and requires UNKNOWN, no signal, and an intact process fixture.
+- Production behavior remains fail-closed: a descriptor that was correct at the initial observation but changes before the final observation is classified UNKNOWN (2), not a definite unrelated process.
+- Exact follow-up Actions pending; no local shell, target runtime L3 or physical-router L4 claimed.
+---
 ## 2026-12-28 06:30 UTC+8 — Keep Aria2 FD9 reassignment UNKNOWN during identity revalidation
 
 - Parent main: `d8fad73557f0c03d4b7f87470c2f4bab57610c4a`.

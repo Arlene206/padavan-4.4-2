@@ -247,7 +247,8 @@ assert "aria_process_download_dir_identity || return 2" in process_scan
 assert 'ln -s "$download_dir" "$TEST_PROC_ROOT/$pid/fd/9"' in test
 assert "Aria2 excludes same-binary instance on another download directory: PASS" in test
 assert "Aria2 unreadable download fd fails closed: PASS" in test
-assert "Aria2 revalidates the pinned download fd before accepting daemon identity: PASS" in test
+assert "Aria2 process status preserves UNKNOWN after download-fd reassignment: PASS" in test
+assert "Aria2 stop fails closed on download-fd reassignment without signalling: PASS" in test
 assert "Aria2 status identity derives the preferred removable-volume Downloads directory: PASS" in test
 assert "Aria2 status rejects a non-selected removable-volume download directory: PASS" in test
 assert 'aria_identity_media_root="${ARIA_MEDIA_ROOT:-/media}"' in source

@@ -27,10 +27,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Aria2 path-confinement build regression #52180244835 is still in progress on exact source SHA `d8fad73557f0c03d4b7f87470c2f4bab57610c4a`; XY-C1 #52180244806 is also in progress. The path-confinement result is independent from the process-identity FD9 slice.
-- FD9 identity was implemented on d8fad, but exact process-identity workflow #52180244704 failed at the reassignment race: the final FD9 observation treated a mid-inspection descriptor change as a definite non-match, and its regression expected ABSENT. The safe classification is UNKNOWN because the observation changed after initially matching; this follow-up changes the final FD9 recheck to status 2 and asserts status/stop fail closed with no signal. Process lifecycle #52180244626 and storage hotplug #52180244692 encountered the same shared Aria2 fixture failure; their other preceding regression steps passed.
-- Exact follow-up process-identity Actions are pending on THIS COMMIT. d8fad AI handoff #52180244744 and the dedicated Process inventory workflow #52180244611 completed PASS. No local shell execution, target runtime L3 or physical-router L4 is claimed.
-- Once this fix is host-verified, continue the P1 RC/PID 1 startup-result queue by tracing the shared `process_pidfile_read_identity()` implementation and its callers; do not reopen completed work absent new evidence.
+- The d8fad Aria2 FD9 process-identity run failed at the injected descriptor reassignment; the 721b correction changed the final FD9 mismatch to UNKNOWN. On exact SHA `721b5ceb1c9acd312615b77b8754ea359a20ee65`, process-identity #52180788429 failed its source-contract check because one assertion still expected the removed old test marker; storage-hotplug #52180788468 reached the shared fixture and exposed that the test called status first, consumed the one-shot race, then called stop on a subsequent stable non-match (correctly ABSENT). The code correctly blocks actions for a raced snapshot; split status and stop into independent fresh race injections and update the checker to the new markers.
+- The Aria2 path-confinement workflow #52180788430, XY-C1 #52180788448 and process lifecycle #52180788423 were still running at last observation on 721b; do not treat their results as belonging to the follow-up commit.
+- The current follow-up separates process-status UNKNOWN from stop's own raced snapshot and requires stop to return UNKNOWN, preserve the process, and send no signal. Exact follow-up Actions are pending. No local shell, target runtime L3 or physical-router L4 is claimed.
+- After this host regression passes, resume the P1 RC/PID 1 startup-result queue. The shared PID-file missing-authority path has been traced and already scans procfs, returns UNKNOWN/EAGAIN for a live same-name process, and rechecks both the PID file and inventory before reporting ABSENT; continue to another distinct caller-backed gap rather than re-auditing this completed policy.
 
 ## Verification boundary and outstanding Actions
 
@@ -42,6 +42,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Check process-identity, process-lifecycle regression and storage hotplug workflows for THIS COMMIT by exact `head_sha`. Confirm the FD9 reassignment fixture reports UNKNOWN, stop returns UNKNOWN, no signal is sent, and the removable-volume Downloads/status tests pass.
-2. Check the still-running Aria2 path-confinement #52180244835 and XY-C1 #52180244806 only as historical d8fad SHA runs; do not attribute them to the follow-up commit.
-3. Continue P1 RC/PID 1 startup-result work: locate the shared `process_pidfile_read_identity()` implementation and trace ENOENT against a complete procfs inventory, plus callers and their first-error/rollback policy. Keep main-only atomic commits and immutable backup.
+1. Check process-identity, process-lifecycle regression and storage hotplug workflows for THIS COMMIT by exact `head_sha`. Confirm both independent FD9 race tests pass: status returns UNKNOWN and stop itself returns UNKNOWN, with no signal and the process preserved.
+2. Check prior d8fad/721b Aria2 path-confinement and XY-C1 workflow results against their own exact SHAs only.
+3. Continue P1 RC/PID 1 startup-result propagation by inspecting checked status/error aggregation and PID1 signal-mask/child-reap callers for a new concrete regression gap. The shared PID-file ENOENT implementation and its live-process regression are already in place; avoid reopening absent new evidence.
