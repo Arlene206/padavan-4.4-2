@@ -1058,12 +1058,14 @@ require("storage_optware_revoke_hooks_complete" in optware_policy and
         "worker_stop_status == 0" in optware_policy,
         "MTD revoke completion policy must fail closed on hook or worker errors")
 
-revoke_callback = c_function_body(
-    rc_services, "services_stop_protected_listeners_on_revoke(int allow_listeners)\n{"
+protected_stop_array_start = rc_services.index(
+    "services_protected_listener_boot_stop_functions[] = {"
 )
-require("#if defined(USE_NAND_FLASH)\n\t\trequest_rwfs_optware_firewall_revoke,\n#endif" in
-        revoke_callback,
-        "protected-listener revoke callback must queue the NAND Optware worker stop")
+protected_stop_array_end = rc_services.index("};", protected_stop_array_start)
+protected_listener_stops = rc_services[protected_stop_array_start:protected_stop_array_end]
+require("#if defined(USE_NAND_FLASH)\n\trequest_rwfs_optware_firewall_revoke,\n#endif" in
+        protected_listener_stops,
+        "protected-listener stop registry must queue the NAND Optware worker stop")
 require("int request_rwfs_optware_firewall_revoke(void);" in rc_header,
         "rc.h must expose the deferred firewall-revocation request")
 require("storage_optware_mtd_revoke_resume_allowed" in optware_policy and
@@ -1091,13 +1093,18 @@ revoke_request = c_function_body(rc_storage, "int request_storage_optware_firewa
 revoke_start = c_function_body(rc_storage, "static int storage_optware_revoke_start_worker(void)")
 revoke_finish = c_function_body(rc_storage, "static int storage_optware_revoke_finish(int result_status)")
 revoke_retry = c_function_body(rc_storage, "static void storage_optware_revoke_retry(void)")
-revoke_callback = c_function_body(rc_services, "services_stop_protected_listeners_on_revoke(int allow_listeners)\n{")
+protected_stop_array_start = rc_services.index(
+    "services_protected_listener_boot_stop_functions[] = {"
+)
+protected_stop_array_end = rc_services.index("};", protected_stop_array_start)
+protected_listener_stops = rc_services[protected_stop_array_start:protected_stop_array_end]
 require("storage_optware_revoke_pending=1;" in "".join(revoke_request.split()) and
         "init_schedule_alarm_earliest(1U);" in "".join(revoke_request.split()) and
         "system(" not in revoke_request and "optware_lifecycle_stop_services" not in revoke_request,
         "firewall callback must only queue removable Optware revocation")
-require("request_storage_optware_firewall_revoke," in revoke_callback,
-        "protected-listener revoke must queue removable Optware teardown")
+require("#if defined(USE_STORAGE)\n\trequest_storage_optware_firewall_revoke,\n#endif" in
+        protected_listener_stops,
+        "protected-listener stop registry must queue removable Optware teardown")
 require(revoke_start.index("fork()") < revoke_start.index("setpgid(child,child)") < revoke_start.index("write(control_pipe[1]") and
         'system("/usr/bin/opt-revoke.sh")' in revoke_start,
         "stop hooks must run only after the private process group is installed")
