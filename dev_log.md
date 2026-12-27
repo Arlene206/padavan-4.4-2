@@ -1,3 +1,11 @@
+## 2026-12-28 — Exact-head host validation of LAN DNS resolver fix
+
+- Main source SHA: `4d33c54345cb68525323cc31bda157e9da22d77a` (`fix(rc): normalize LAN DNS before foreach`).
+- Exact WAN DHCP callback workflow #52173463939 PASS on the same SHA. It covers DHCP interface rollback, static IPTV/config publication, DHCPv6 config, file-write status, PPP callback locking/publication, PPPoE-MWAN identity, detached startup rollback, DHCPv6 generation fencing, LAN DHCP callback status, and WAN publication/retry ordering.
+- Exact 4d33 host validation also PASS: NVRAM transaction audit #52173464145; process inventory/lifecycle #52173463858; DNSMasq #52173463966; WAN route status #52173464142; firewall startup #52173463955; HTTPD #52173464005; 802.1x #52173464021; wireless radio #52173463870; LAN bridge settle #52173463873; plus the MiniUPnP, switch, Samba, detect_link/detect_internet, IPv6 and resolver regressions enumerated in SESSION_HANDOFF.md.
+- Exact-source XY-C1 #52173463850 still had Build active and DBDC #52173464020 still had both board builds active at last poll. TRX/binary verification and artifact uploads remain pending; no current-tree L3 pass is claimed.
+- Dogcom parser/CLI L2 remains PASS on exact SHA `1bef6e1` (#52172811333); no L4 physical router validation.
+---
 ## 2026-12-27 — Fix LAN DHCP resolver foreach macro argument precedence
 
 - Base main: 1bef6e18e09bf041b94fd1322d5fb50d99827469; result: THIS COMMIT.

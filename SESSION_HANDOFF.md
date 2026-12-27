@@ -4,33 +4,34 @@ Recover once, then execute. Before context exhaustion, finish the current safe s
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, compare this handoff with the current main SHA and exact-head Actions, and record material changes before ending. If all checkpoint facts and the first action are already accurate, explicitly conclude the checkpoint with no file change and no no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live main and backup, compare this handoff with the current main SHA and exact-head Actions, and record material changes before ending. If all checkpoint facts and the first action are already accurate, conclude the checkpoint with no file change and no no-op commit.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main` before this slice: `1bef6e18e09bf041b94fd1322d5fb50d99827469` (`fix(dogcom): isolate parser hunks and fail fast in CI`); this slice creates a new complete-tree main commit.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- PR #1 remains closed/unmerged; all valid work was ported directly to main in `74b66ff960457379518d13c723c44a3515e6a228`. No complete local checkout is available.
+- Current `main`: `4d33c54345cb68525323cc31bda157e9da22d77a` (`fix(rc): normalize LAN DNS before foreach`), parent `1bef6e18e09bf041b94fd1322d5fb50d99827469`.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- PR #1 remains closed/unmerged; valid work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`. No complete local checkout is available; use GitHub Git objects for main-only complete-tree atomic commits.
+
+## Completed work and exact-SHA evidence
+
+- Dogcom CLI path guards were committed at `457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e`; CLI host regression #52171229394 PASS.
+- DHCP/PPPoE parser guards were committed at `855f04b79706231d988baff9e23fd24c817d4b43`. An intermediate patch failed because of hunk context/count problems (#52172152042, #52172473604); the final minimal three-line tokenization hunks plus `set -euo pipefail` in all three Dogcom workflow shell steps are in `1bef6e18e09bf041b94fd1322d5fb50d99827469`. Exact Dogcom workflow #52172811333 PASS on 1bef: patch application, package build, compiler-warning gate, all CLI invalid-path cases, DHCP and PPPoE blank/whitespace/value-less parser tests.
+- Main was advanced by a concurrent, independent LAN fix to `4d33c54345cb68525323cc31bda157e9da22d77a`: normalize NULL `lan_dns` to `""` before passing it to the legacy unparenthesized `foreach` macro. Source-order regression assertions were added to `scripts/check_lan_dhcp_deconfig.py`.
+- Exact same-SHA WAN DHCP callback workflow #52173463939 PASS on 4d33, including DHCP interface rollback, static IPTV, altnet/config publication, DHCPv6 publication, file-write status, PPP callback locking/atomic publication, PPP IPv4 state, PPPoE-MWAN link identity, detached-daemon rollback, DHCPv6 generation fencing, LAN DHCP callback status, retry-intent latch and WAN publication ordering.
+- Exact 4d33 host actions PASS: NVRAM transaction audit #52173464145; process inventory/lifecycle #52173463858; DNSMasq lifecycle #52173463966; WAN route operation status #52173464142; detect_link #52173463846; AP/router mode #52173464006; MiniUPnP M-SEARCH #52173463849, select bounds #52173463941, NFQUEUE SSDP #52173464066, UDP framing #52173464236, parser whitespace #52173463877, and network/lease input #52173463928; IPv6 service-type #52173463943; workflow/AI handoff #52173464082; Firewall Startup #52173463955; 802.1x #52173464021; LAN bridge settle #52173463873; Samba #52173463964; switch CLI ioctl #52173463960; HTTPD #52173464005; detect_internet #52173464085; wireless radio #52173463870; watchdog signals #52173464014; manual LAN resolver route #52173464166; RTL8367C VLAN #52173463920.
+- Exact same-SHA production runs on 4d33: XY-C1 #52173463850 remained `in_progress` at last check with `Build XY-C1` active; TRX verification and artifact upload pending. DBDC #52173464020 had both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 cross-build steps `in_progress`; TRX/binary verification and artifact uploads pending. Their setup, board-selection, mirrored udns archive/SHA and firmware-update restore guard steps had passed. Do not claim current-tree L3 until Build, TRX and artifact upload all pass on the same SHA.
+- No physical router L4 validation is claimed.
 
 ## Active task
 
-- Dogcom CLI and DHCP/PPPoE parser safety patch is now valid on exact SHA 1bef. Dogcom host workflow #52172811333 PASS; patch applied, package built, compiler warning gate passed, four CLI invalid-path cases and DHCP/PPPoE blank/whitespace/value-less parser harness completed successfully.
-- Exact 1bef host checks PASS: Process lifecycle inventory #52172811699, MiniUPnP select descriptor #52172811257, NFQUEUE SSDP #52172811601, SSDP M-SEARCH bounds #52172811290, workflow-size guard #52172811353, MiniUPnP lease/text input #52172811266, 802.1x #52172811276, HTTPD #52172811346, AI docs #52172811359, UDP receive framing #52172811335 and MiniUPnP parser whitespace #52172811321.
-- Exact 1bef XY-C1 #52172811298 and DBDC #52172811271 were still in progress: XY Build step active; JCG-Q10Pro and JCG-836PRO cross-builds active; TRX/binary checks and artifact uploads pending. No L3 result yet.
-- A separate exact 80f DBDC production build log #161320629402 exposed a real compiler diagnostic at net_lan.c:3651: `-Waddress` (address of lan_dns always true) and `-Wpointer/int` mismatch. Root cause is passing `lan_dns ? lan_dns : \"\"` directly to the unparenthesized `foreach(word, wordlist, next)` macro; `&wordlist[...]` binds before `?:`, so the expansion changes both type and control flow. The fix normalizes NULL into the parameter first, then passes the plain `lan_dns` identifier to foreach.
-- Extended scripts/check_lan_dhcp_deconfig.py to assert the NULL normalization precedes foreach and that the macro receives a simple identifier, preventing regression of the precedence bug.
-- Dogcom parser helper plan was not used: exact SHA 1bef minimal three-line unified hunks applied successfully and the full exact-head Dogcom workflow passed. Keep the working patch-based solution; no helper artifact was added.
-- No router L4 validation is claimed.
-## Verification boundary
-
-- Exact SHA 1bef dogcom CLI/parser host regression PASS (#52172811333).
-- Exact SHA 1bef Process inventory and inspected host regression workflows PASS; XY-C1 #52172811298 and DBDC #52172811271 are still in progress at last check, with Build active and TRX/artifact steps pending.
-- LAN DNS macro argument bug has a source regression assertion, but the fix is not yet Actions-validated until the new exact-head WAN DHCP callback workflow passes.
-- No local MIPS build or physical router L4 validation claimed.
+- Dogcom parser/CLI L2 is closed on exact SHA 1bef. The LAN DNS macro-precedence fix is committed on 4d33 and its exact-source WAN DHCP callback regression passed.
+- P1 boot/service lifecycle review has been resumed. `init.c` setsid error handling correctly allows EPERM only after PID/process-group/session identity validation; required boot environment, device/NVRAM, signal and startup statuses gate router readiness. Reviewed `init_router()`, `start_services_once()`, LAN readiness, firewall/WAN prerequisites, RWFS/Optware, daemon readiness, and shared process/PID-file identity paths; no new distinct reproducible defect was confirmed in that slice. Avoid repeating closed audits without new evidence.
+- A scoped RC `foreach` audit found only simple string-buffer identifiers at live call sites. `fill_static_routes()` zero-terminates the buffer before filling and clears it on failure. Optional txqueuelen tuning and the disabled iNIC MII block are not required startup gates.
+- Main has no open issues or open PRs. Existing `work/*` branches are historical; do not reuse or mutate them.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head WAN DHCP callback-stability regression for this LAN DNS macro fix; require the source checker and all lease/deconfig/resolver tests to PASS.
-2. Poll exact 1bef XY-C1 and DBDC production jobs through firmware Build, TRX/RC verification and artifact upload. Credit L3 only for all required steps on the same source SHA.
-3. Continue from any new compiler warning or source failure found in those builds. Dogcom parser/CLI regression is PASS on exact SHA 1bef. Keep main-only complete-tree atomic commits with expected-SHA non-forced updates and leave backup unchanged.
+1. Poll exact-source XY-C1 #52173463850 and DBDC #52173464020 for SHA `4d33c54345cb68525323cc31bda157e9da22d77a`. On failure, inspect the failing job log and fix the concrete compiler/build/verification defect; on success require all TRX/binary checks and artifact uploads before recording L3.
+2. Continue a distinct P1 network/router-state or service-lifecycle source audit. Do not re-audit the closed DHCP route, DHCPv6 IA cleanup, APCLI/main-AP rollback, WDS/APCLI/DBDC startup, Dogcom parser, or LAN DNS macro slices without new evidence.
+3. Preserve main-only atomic complete trees, expected-SHA non-forced ref updates and immutable backup. Record the exact tested SHA for every PASS; no local test, MIPS build, artifact, or hardware result may be claimed unless actually observed.
