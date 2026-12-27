@@ -1,3 +1,12 @@
+## 2026-12-27 — Align crond lifecycle checker with errno-aware PID1 caller
+
+- Exact main SHA 9d79cc7b26325ea9b23a055f52ec0e01b6ca6bda Crond lifecycle run #52161611759 passed the GNU89/ASan/UBSan daemon policy, BusyBox child-wait policy, cross-process lifecycle-lock policy and crontab identity/concurrency regressions. Its final source checker failed at scripts/check_crond_lifecycle.py:361 because it still expected the old "(status=%d)" diagnostic after the PID1 crond caller had correctly changed to "(status=%d, errno=%d)".
+- Updated the source checker to require the errno-bearing diagnostic and assert immediate errno capture, normalization, logging and errno-aware first-error aggregation order. This repairs test-contract drift; no production code changes are needed for this failure.
+- Exact parent 9d push Actions: Firewall Startup Stability #52161611871 PASS; PID1 mdev #52161611343 PASS; AI handoff docs #52161611184 PASS; Process lifecycle inventory #52161611358 PASS. Process inventory #52161611741, XY-C1 #52161611859, Wireless DBDC #52161611774, USB hotplug #52161611927 and iNIC #52161611366 were IN_PROGRESS at last poll. Checker repair must be checked on its own exact commit SHA.
+- No local test or build is claimed.
+
+---
+
 ## 2026-12-27 — Preserve firewall restore errno independently during PID1 startup
 
 - Caller-backed defect: `ipt_nat_default_with_snapshot()`, `ipt_filter_default_with_snapshot()` and `ip6t_filter_default_with_snapshot()` return `-1` with errno on rule-file/restore failures. `init_router()` previously invoked them sequentially and only later computed the WAN firewall failure status, so a later IPv4/IPv6 restore could overwrite the errno from an earlier failed operation.
