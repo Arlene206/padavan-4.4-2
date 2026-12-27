@@ -4,14 +4,13 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development branch `main` only.
-- Live `main` at this checkpoint: `dac7f98fd46e4062120a7fd168645c44d952b3f1`; this workflow/docs commit is based on that exact parent. Re-fetch the branch before any further write.
+- Repository: `Arlene206/padavan-4.4-2`; development target: `main` only.
+- Live `main` at this checkpoint: `6d44048eafa56b4508b1ce1d051945eda27363d2`; this commit repairs an indentation error in the Process workflow's inline Python and is based on that exact parent.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
-- Legacy PR #1 work is already on main; do not repeat that audit.
-- Active P1 is shared Process PID-file identity and Multi-WAN batch generation revalidation. Implementation/test commit `d306103`, fake-procfs declaration follow-up `1fd00c5`, VPN checker scope fix `dac7f98`.
-- VPN server lifecycle #52053008663 on exact `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS. Process inventory #52052839209 on exact `1fd00c5` PASS. Process fail-closed #52052839243 on `1fd00c5` FAILED only in its inline source-boundary assertion: it still expected `struct process_pidfile_read_entry` after the single-path wrapper, but the production patch correctly moved that type before the recheck helper.
-- THIS COMMIT changes the Process workflow boundary marker to end the single-path function at `process_pidfile_read_identity_set_internal()`, while retaining the batch policy assertions and regression-name check. Exact-head Process validation must be re-run.
-- No local checkout/compiler was available. Local C/Python tests are NOT RUN. Firmware L3 and router L4 are NOT VERIFIED for this source SHA.
+- Legacy PR #1 changes are already present on main; no repeat audit needed.
+- Active P1: shared Process PID-file identity and Multi-WAN batch generation revalidation. Source/test commit `d306103`; fake-procfs declaration fix `1fd00c5`; VPN checker-scope correction `dac7f98`; Process workflow-boundary update `6d44048`.
+- Exact VPN server lifecycle #52053008663 on parent `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS. Process inventory #52052839209 on `1fd00c5` PASS. Process fail-closed #52052839243 on `1fd00c5` FAILED at a stale boundary lookup. Workflow update `6d44048` then failed before jobs could start because the replacement multiline Python statement was indented outside the YAML literal block. THIS COMMIT corrects the indentation.
+- No local checkout/compiler is available; local tests are NOT RUN. Firmware L3 and hardware L4 are NOT VERIFIED for this SHA.
 
 ## Engineering baseline and changes completed in this work series
 
@@ -56,18 +55,18 @@ This repository is developed continuously across GPT conversations. Recover once
 
 P1 — Complete shared Process PID-file batch generation revalidation.
 
-- `process_pidfile_confirm_identity_absent()` now receives optional batch authorities. In batch mode, any different live same-name PID in the final procfs inventory must match a different entry already validated RUNNING with the exact PID/start-time generation; otherwise result is UNKNOWN/EAGAIN. The stale target PID remains UNKNOWN/EAGAIN when reused.
-- The single-path API passes `NULL, 0` and preserves PID-specific behavior, so another WAN's PPPD process does not block the current link.
-- Regression `test_process_pidfile_batch_recheck_rejects_untracked_generation` covers a valid sibling and an extra same-name process appearing only in the final scan.
-- Source checker, VPN caller checker and Process workflow assertions are aligned with the implementation. THIS COMMIT only corrects the Process workflow's outdated function-boundary marker after moving the entry structure earlier in the C file.
+- Final batch snapshot confirms a stale PID-file target only if every other same-name live PID is authorized by a different batch entry already validated RUNNING with exact PID/start-time identity. The same stale target PID being live/reused remains UNKNOWN/EAGAIN.
+- Single-path checks pass `NULL, 0`, retaining per-WAN PID-specific behavior; another PPPD link does not block the current one.
+- GNU89 regression `test_process_pidfile_batch_recheck_rejects_untracked_generation` covers a validated sibling and an untracked same-name process appearing only in the final scan.
+- Current failure is test plumbing: after correcting the relocated struct boundary, the workflow YAML was invalid because the continuation lines in the inline Python call lost their required indentation. THIS COMMIT only restores YAML/Python indentation.
 
 ## Verification boundary
 
 - Exact Process inventory #52052839209 on `1fd00c590616509ed857fd5ca19e6083f66c5131` PASS.
-- Exact Process fail-closed #52052839243 on `1fd00c5` FAILED in the final inline Python source-contract step with `ValueError: substring not found` at the former boundary lookup for `struct process_pidfile_read_entry`. The preceding GNU89 `-Werror`, ASan/UBSan PID-file test binary compiled and ran successfully, printing `process PID-file record regression: PASS`. This does not make the whole workflow pass; THIS COMMIT updates the boundary to the actual batch-reader function.
-- Exact VPN server lifecycle #52053008663 on parent `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS after fixing the checker binding. The VPN checker failure on `d306103` was a NameError and is superseded by that passing exact-head run.
-- Other parent validation on `c381708`: Process fail-closed #52051779417 PASS (156/156); Service ESRCH #52051779407, LLTD #52051779405 and HTTPD #52051779412 PASS.
-- No local tests or firmware L3/router L4 are claimed for the current source SHA.
+- Exact Process fail-closed #52052839243 on `1fd00c5` failed at the inline source-contract boundary with `ValueError: substring not found`; its preceding GNU89 `-Werror`, ASan/UBSan PID-file test binary compiled and ran with `process PID-file record regression: PASS`.
+- Workflow-file update #52053159052 on `6d44048eafa56b4508b1ce1d051945eda27363d2` failed before starting jobs because the new multiline Python statement was dedented out of the YAML `run: |` block. No test result can be inferred from that run. THIS COMMIT restores indentation and must be validated by a new exact-head Process run.
+- VPN lifecycle #52053008663 on exact `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS.
+- Parent `c381708` Process #52051779417 PASS (156/156), Service ESRCH #52051779407 PASS, LLTD #52051779405 PASS, HTTPD #52051779412 PASS. No local tests or firmware L3/router L4 are claimed for the current SHA.
 
 ## Mandatory handoff checkpoint
 
@@ -77,11 +76,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the Process inventory/fail-closed push runs whose `head_sha` exactly matches that SHA. Confirm the inline Process source contract recognizes the relocated PID-file entry structure and the batch final recheck, and that the GNU89 `-Werror`, ASan/UBSan PID-file regression remains green, including the new untracked-generation case.
+Fetch live `main`, then inspect the Process inventory/fail-closed run whose head SHA exactly matches it. Confirm the workflow YAML loads and its inline Python locates `process_pidfile_read_identity_set_internal()` as the single-path wrapper boundary. Confirm the C PID-file identity regression, especially the batch sibling allowlist/untracked-generation test, remains green under GNU89, `-Werror`, ASan and UBSan.
 
-If Process fails, inspect its first failing assertion/log and align the contract with the code without weakening the batch-only authority rule or single-path PID-specific semantics. The VPN server lifecycle already passed on parent `dac7f98`; recheck exact-head after the new workflow commit if it triggers that workflow. If pending, continue a distinct P1 task and return to the run. Once all Process/VPN checks pass, rotate to another uncompleted high-risk user-space area.
+If it fails, inspect the first causal failure (YAML parse, source-contract, or C test) and repair that layer without weakening batch PID-file authority or per-WAN single-path semantics. VPN server lifecycle passed on parent `dac7f98`; recheck an exact-head run if triggered by the next commit. If PENDING, continue an independent P1 task and return to it after validation.
 
-No firmware L3 or hardware L4 claim without exact-SHA build artifacts or physical-router evidence.
+No firmware L3 or hardware L4 claim without exact-SHA build/artifact/boot evidence.
 
 ## Standing rules
 

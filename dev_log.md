@@ -1,3 +1,11 @@
+## 2026-12-27 11:53 Beijing — Restore YAML block indentation in Process source contract
+
+- The updated inline Process source contract in `6d44048eafa56b4508b1ce1d051945eda27363d2` correctly changed the function boundary from the relocated `struct process_pidfile_read_entry` to `process_pidfile_read_identity_set_internal()`, but the two continuation lines were inadvertently dedented outside the workflow's YAML `run: |` block.
+- GitHub Actions run #52053159052 therefore failed before creating any jobs; it is a workflow syntax/indentation failure, not a test result. THIS commit restores the Python continuation indentation under the YAML block. Exact-head Process Actions must be checked after the repair.
+- VPN server lifecycle #52053008663 on parent `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS. The Process PID-file C regression on `1fd00c5` compiled/executed successfully before its final inline source-contract step failed at the old boundary. No local run; firmware L3/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-27 11:52 Beijing — Align Process Actions with relocated PID-file entry declaration
 
 - Exact Process inventory #52052839209 on `1fd00c590616509ed857fd5ca19e6083f66c5131` PASS. Process fail-closed #52052839243 on that SHA failed at the final inline Python structural check with `ValueError: substring not found`: the workflow expected `struct process_pidfile_read_entry` after `process_pidfile_read_identity()`, but the production fix intentionally moved the entry type before `process_pidfile_confirm_identity_absent()`. The preceding GNU89 `-Werror`, ASan/UBSan PID-file binary compiled and executed successfully, reporting `process PID-file record regression: PASS`.

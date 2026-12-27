@@ -1,3 +1,11 @@
+## 2026-12-27 — Repair Process workflow's relocated entry boundary assertion (ACTIVE P1)
+
+- The batch PID-file authority guard and new GNU89 regression are in place. The Process workflow now ends the single-reader source slice at `process_pidfile_read_identity_set_internal()`, since the entry structure was moved before the identity-confirmation helper.
+- First workflow update `6d44048` failed before job creation because its multiline Python continuation was dedented outside YAML's `run: |` block. THIS commit restores indentation; exact-head Process Actions are required.
+- Next: verify Process Actions, then continue the PID-file batch review and rotate to another high-risk user-space area. Firmware L3/router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-27 — Update Process Actions for PID-file batch authority recheck (ACTIVE P1)
 
 - Batch PID-file revalidation now requires every live same-name process in the final inventory to have a different, already validated PID-file authority with an exact PID/start-time pair. The single-path API remains PID-specific. Regression covers a validated sibling and a new untracked same-name PID.
