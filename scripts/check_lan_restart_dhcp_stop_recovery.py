@@ -135,4 +135,14 @@ require("gateway_errno = lan_restart_stop_errno(gateway_status, errno);" in stop
         "AP gateway snapshot errno is not captured before logging")
 require("pause_errno = lan_restart_stop_errno(pause_status, errno);" in stop_body,
         "AP monitor pause errno is not captured before logging")
+require("conntrack_errno = lan_restart_stop_errno(lan_ip_status, errno);" in stop_body,
+        "router-mode old LAN address errno is not saved before logging")
+router_gate = stop_body.find("if (ap_dhcp_stop_status != 0)")
+router_capture = stop_body.find("failure_errno = lan_restart_abort_errno(", router_gate)
+router_log = stop_body.find("refusing router-mode LAN teardown", router_gate)
+router_restore = stop_body.find("errno = failure_errno;", router_log)
+require(
+    router_gate >= 0 and router_gate < router_capture < router_log < router_restore,
+    "router-mode DHCP stop refusal must restore the first LAN-address/DHCP errno",
+)
 print("LAN restart AP-DHCP stop recovery and errno integration: PASS")

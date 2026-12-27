@@ -1,3 +1,11 @@
+## 2026-12-27 — Preserve first error on router-mode AP DHCP refusal
+
+- A narrow follow-up found the router-mode refusal path could overwrite an earlier old-LAN-address snapshot errno with the later AP udhcpc-stop errno, then lose that cause again in its diagnostic log.
+- Captured the checked address-read errno before logging and used `lan_restart_abort_errno()` to preserve the chronological first failure when AP DHCP stop also fails. The refusal status and no-teardown behavior are unchanged.
+- Added a focused GNU89 errno-precedence case and bound the checker to capture → log → restore order.
+
+---
+
 ## 2026-12-27 — Correct LAN errno checker offset coordinates
 
 - Exact-SHA LAN workflow #52129177323 on `e5ed87694368dec29c6611993ff4847f5fd6cc62`: the GNU89 `-Wall -Wextra -Werror` ASan/UBSan LAN restart policy executable passed. The integration checker alone failed because it compared DHCP call offsets measured against the full stop function with monitor/diagnostic offsets measured against an AP-branch substring.

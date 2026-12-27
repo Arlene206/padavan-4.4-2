@@ -2634,6 +2634,7 @@ static int
 stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 {
 	int conntrack_status = 0, route_status = 0, ipv6_status = 0;
+	int conntrack_errno = 0;
 	int ap_dhcp_stop_status = -1, ap_dhcp_stop_errno = 0;
 	int gateway_status;
 	char ap_gateway[16] = "";
@@ -2649,15 +2650,17 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 	 * Save its old address before deconfig replaces temporary metadata.
 	 */
 	if (!is_ap_mode) {
+		errno = 0;
 		lan_ip_status = rc_wan_nvram_copy_value(
 			lan_nvram_get_checked, NULL, "lan_ipaddr_t",
 			lan_ip, sizeof(lan_ip));
 		if (lan_ip_status != 0) {
-			errno = lan_ip_status;
 			conntrack_status = lan_ip_status;
+			conntrack_errno = lan_restart_stop_errno(lan_ip_status, errno);
 			logmessage(LOGNAME,
 				   "cannot read old LAN address for conntrack cleanup (status=%d)",
 				   lan_ip_status);
+			errno = conntrack_errno;
 		}
 	}
 
@@ -2754,9 +2757,14 @@ stop_lan_with_teardown_state(int is_ap_mode, int *interface_teardown_started)
 		 * the bridge after the router's static address/routes are applied.
 		 */
 		if (ap_dhcp_stop_status != 0) {
+			int failure_errno = lan_restart_abort_errno(
+				conntrack_status, conntrack_errno,
+				ap_dhcp_stop_status, ap_dhcp_stop_errno);
+
 			logmessage(LOGNAME,
 				   "refusing router-mode LAN teardown because the previous AP DHCP client did not stop (status=%d)",
 				   ap_dhcp_stop_status);
+			errno = failure_errno;
 			return rc_first_service_start_status(conntrack_status,
 						ap_dhcp_stop_status);
 		}
