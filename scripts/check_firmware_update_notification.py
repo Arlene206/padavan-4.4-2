@@ -237,8 +237,14 @@ assert "FIRMWARE_UPDATE_SERVICE_DDNSTO" in ddnsto_snapshot
 assert "CONFIG_FIRMWARE_INCLUDE_DDNSTO" in cflags and "APP_DDNSTO" in cflags
 ddnsto_starter = block(rc_source, "firmware_update_start_ddnsto(void)")
 assert 'system("/usr/bin/ddnsto.sh start")' in ddnsto_starter
-assert "WIFEXITED(wait_status)" in ddnsto_starter
-assert "firmware_update_ddnsto_process_presence" in ddnsto_starter
+assert "int wait_status, wait_errno, scan_error = 0, start_status;" in ddnsto_starter
+assert "wait_errno = errno;" in ddnsto_starter
+assert "start_status = rc_service_system_command_status(wait_status, wait_errno);" in ddnsto_starter
+ddnsto_launch_result = ddnsto_starter.index("if (start_status != 0)")
+ddnsto_process_probe = ddnsto_starter.index("firmware_update_ddnsto_process_presence(&scan_error)")
+assert ddnsto_starter.index("wait_status = system(") < ddnsto_starter.index("wait_errno = errno;") < ddnsto_starter.index("rc_service_system_command_status(") < ddnsto_launch_result < ddnsto_process_probe
+assert "errno = start_status;" in ddnsto_starter[ddnsto_launch_result:ddnsto_process_probe]
+assert "return start_status;" in ddnsto_starter[ddnsto_launch_result:ddnsto_process_probe]
 ddnsto_restore = block(rc_source, "firmware_update_restore_ddnsto_service(")
 assert "firmware_update_service_should_restore" in ddnsto_restore
 assert "firmware_update_service_restore_action" in ddnsto_restore

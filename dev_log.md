@@ -1,3 +1,11 @@
+## 2026-12-27 — 对齐 firmware-update DDNS_TO source checker 到规范化 wait status
+
+- XY-C1 run #52080100018（exact SHA 5b6a6707a787cc51e2888b51d17ec46e5295474d）在 source checker `scripts/check_firmware_update_notification.py` 第 240 行失败。前序 compile-time/policy regression 步骤通过；失败断言要求 `WIFEXITED(wait_status)` 出现在 DDNS_TO start wrapper。
+- 生产 `firmware_update_start_ddnsto()` 用 `system()` 捕获 wait status 与 errno，调用 `rc_service_system_command_status()`，非零则恢复 errno 并快返；只有成功后才运行独立 process-presence 检查。子进程 0/1/3 语义由 `firmware_update_ddnsto_process_presence()` 单独处理。
+- Checker 现检查实际规范化与顺序，不再错误要求启动 wrapper 重复解码 wait status。没有修改产品 C；新 exact-head XY-C1 待跑。
+- Parent SHA：2b067d9ac0c4c6fc672a54681551747785e6c70c。无本地 checkout，未本地执行 checker/build。
+
+---
 ## 2026-12-27 — 规范化 MLME RadioOn command wait status
 
 - `wireless_mlme_radio_set_power()` 原样返回 `doSystem()` 的 system(3) wait status；上层 `wireless_radio_normalize_error()` 把 child exit(1) 的 256 转成 -256，污染无线控制 errno domain。`system() == -1` 的 errno 也未被单独捕获，且调用前未清除 stale errno。

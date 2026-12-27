@@ -1,28 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 5GHz MLME shell wait-status 修复父 SHA：5b6a6707a787cc51e2888b51d17ec46e5295474d；生产 C、policy regression、wireless workflow source contract、handoff 和 dev log 使用一个完整 Git tree + 单一 commit + expected-SHA non-force 更新 main。
-- 备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；启动恢复和 main/backup 核对本对话已执行一次，不重复。
-- 5b6a670... 已修复 Wireless workflow 函数提取首匹配歧义；其 Wireless radio state exact-head run #52080100067 当时 QUEUED。
+- 当前 parent/main：`2b067d9ac0c4c6fc672a54681551747785e6c70c`；本次只更新 firmware-update notification checker 与接力记录，采用完整 tree、单一 commit、expected-SHA non-force 更新。
+- `backup/pre-plugin-overhaul-2026-11-14` 保持冻结只读；启动协议与 main/备份确认已完成，不重复审计。
+- 上一产品提交 `2b067d9ac0c4c6fc672a54681551747785e6c70c` 规范化 5GHz MLME RadioOn wait status；exact-head Wireless/XY-C1 等 workflow 已触发，最新查询仍主要 queued/pending。iNIC signal lifecycle #52080367450 SUCCESS，USB modem identity #52080367541 SUCCESS，workflow-size guard #52080367437 SUCCESS。
 
-## 本轮明确源码缺陷
-- `wireless_mlme_radio_set_power()` 直接把 `doSystem("iwpriv ... RadioOn")` 的 system(3) wait status返回给 `wireless_radio_state_transition()`；外层 `wireless_radio_normalize_error()` 会将 child exit(1) 的 256 变成 -256，而不是规范 errno-style -EIO。`system() == -1` 时也未保存 errno，且 stale errno 未清除。
-- 现捕获并清除 errno，统一调用已有 `wireless_radio_command_error_status()`：普通 child exit/信号 -> -EIO，system() 执行/等待失败 -> 真实负 errno；失败前恢复 errno，诊断保留 raw wait status 与 captured errno。
-- 扩展现有 policy regression 测试名称，并把 `wireless_mlme_radio_set_power()` 的状态捕获/normalizer/errno restore 纳入 workflow source contract。相关 helper 测试已覆盖 256、1、-1/ENOENT、-1/0 和 stale errno 场景。
-
-## 前序 CI / 待跟进
-- WAN DHCP callback checker correction `34e7366...`：WAN callback #52079791087 queued；AI handoff #52079791107 cancelled（新 SHA 的 handoff 之后会重触发）。
-- XUPnD startup checker correction `f391953...`：WAN route #52080099853 / exact-head runs需核对；上一提交 trusted-storage #52079690703仍有queued记录。
-- IPv6 checker `672fce6...`：IPv6 service-type #52079626561 SUCCESS，其他独立安全 workflow 仍 pending/in_progress。
+## CI 失败归因 / 修复
+- `5b6a6707a787cc51e2888b51d17ec46e5295474d` 的 Wireless radio state #52080100067 SUCCESS；同 SHA XY-C1 #52080100018 FAIL 在 notification source checker，GNU89/ASan/UBSan 与前序策略回归步骤 1–26 均 PASS，build/TRX/artifact steps 57–59 被跳过。
+- 失效断言要求 `firmware_update_start_ddnsto()` 自己调用 `WIFEXITED(wait_status)`；实际函数正确把 `system()` raw wait status 和 errno 交给 `rc_service_system_command_status()`，并在 process-inventory postcondition 之前失败快返。`WIFEXITED/WEXITSTATUS` 只应出现在 status/process-presence probe 内，不能要求对启动命令重复解析。
+- 已更新 checker 验证 wait-status/errno capture、标准化 helper、错误快返与 process-presence 顺序；没有改变生产 DDNS_TO 行为。新提交 exact-head XY-C1 Actions 待验证。
+- `f391953cd0666fc80d0202851c120d7d66fc14d6` 的 WAN route #52080039853 FAIL 也已定位到 inline checker 对 IPv6 global flush 旧 raw doSystem 返回字面量的断言；生产代码已经做 wait-status normalization。下一项应更新该 checker。
 
 ## 下一步第一项
-1. 检查本次无线 MLME 产品修复 commit 的 wireless radio state regression、AI handoff、XY-C1 exact-head Actions；失败读 job log。
-2. 回查 5b6a670... wireless checker-only commit 的 #52080100067 和 34e7366... WAN DHCP callback #52079791087。
-3. 接着审计 RC `doSystem()` shell callers，重点检查直接返回 raw wait status 的 errno-domain API；process-presence probes 的 exit 0/1/3 语义不能被归一化覆盖。
+1. 检查本次 notification checker 修复提交的 exact-head XY-C1：如 PASS，继续确认 Build、TRX、artifact；如 FAIL 读 log。
+2. 独立修复 `f391953...` WAN route workflow 对 `clear_all_addr6/route6` 的 stale raw-return source contract，改为捕获 wait status、errno、`rc_service_system_command_status()` 与 errno restore 顺序。
+3. 跟进 `2b067d9...` Wireless radio state #52080367428、XY-C1 #52080367353、AI handoff #52080367463 和 pending/in-progress actions；继续审查 `write_storage_to_mtd()` / `erase_storage()` raw wait-status errno-domain 泄漏。
 
 ## 验证边界
-- 无完整本地 checkout；未声称本地执行 C regression、GNU89/ASan/UBSan 或 MIPS 交叉构建。本次源码修复须由 exact-head GitHub Actions 验证。
-- L3 只在同一产品 SHA 的 XY-C1 build、TRX verification、artifact upload 全部 PASS 后成立；实体路由器 L4 NOT VERIFIED。
+- 无完整本地 checkout；未声称本地执行 Python checker、GNU89/ASan/UBSan 或 MIPS build。本次仅修改静态断言，待对应 exact-head CI。
+- L3 需要同一 SHA 的 XY-C1 Build、TRX verification、artifact upload 均 PASS；实体设备 L4 未验证。
 ---
 
 # 2026-12-26 接力检查点（最新）
