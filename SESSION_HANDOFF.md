@@ -4,17 +4,13 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only.
-- Current `main` checkpoint: `63e344767ef62f6615fc1cddf87cdadd0766a1df` (production source and test descendants of `bbbf53080a402b5d3827d8d8cbceef00a6f02b7b`; final source commit adds the missing watchdog policy header include in `net_wifi.c`). Exact Process lifecycle `52043588497` PASS (156/156), Wireless radio state `52043588457` PASS (26/26), watchdog signal lifecycle `52043588534` PASS (17/17), and NVRAM transaction audit `52043588486` PASS (25/25). XY-C1 `52043588469` and both-board DBDC `52043588507` are IN_PROGRESS; no firmware L3 claim for this SHA yet.
-- Closed legacy PR #1 audit is complete: its HMAC helper/OpenSSL 3 EVP_MAC path and CA trust-store staging are already present on `main` in more complete, hardened form; do not port the divergent PR branch.
-- Temporary-radio shutdown fix `96db3124c412adefc89d8843d52d26c004cd492c` is validated by exact `lan-bridge-init-waits` run `52038890837` on checker follow-up SHA `3896157469e9ac764f6e12cd73c851fd202eed77` (PASS). All three GNU89 ASan/UBSan regression executables and both Python integration/source checks passed. The first bridge run `52038728996` failed only at two stale checker assertions; checker-only correction `3896157` made the exact rerun green.
-- Exact Process fail-closed run `52038728807` on production SHA `96db312` passed its first 128 steps and found a stale LAN bridge contract at checker line 2302. Checker-only correction `6b8c90d3ca5fbdbbe3e621fd2ae272b884edb954` now asserts the `bridge_setup_status` + `radio_quiesce_status` merge and both band cleanup calls. Exact Process rerun `52039254036` on `6b8c90d` completed SUCCESS.
-- Exact production SHA `96db3124c412adefc89d8843d52d26c004cd492c` has now passed DBDC cross-build run `52038728718` for both JCG-836PRO (`BOARD_MT7615_DBDC`) and JCG-Q10Pro (`BOARD_MT7915_DBDC`), and XY-C1 run `52038728750` including Build XY-C1, TRX output verification and artifact upload. Firmware L3 is verified for `96db312` itself; physical-router L4 remains unverified.
-- DHCP renew namespace production fix `ac2c44e915e593ce5a3f81db55ab7bb5a989f91e` is validated by exact WAN DHCP callback run `52040177390` (SUCCESS). Its GNU89 ASan/UBSan NVRAM policy compile/run and `check_lan_dhcp_deconfig.py` identity/error-gate/prefix/snapshot source-order checks passed.
-- On exact `ac2c44e`, Process lifecycle `52040177223`, NVRAM transaction audit `52040177051`, WAN DHCP callback `52040177390`, XY-C1 Build/TRX/artifact `52040177088`, and both DBDC board builds `52040177318` all completed SUCCESS. Firmware L3 is verified for `ac2c44e` itself.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
-- Do not create feature branches, temporary branches, PRs, or force-pushes.
+- Repository: `Arlene206/padavan-4.4-2`; development target: `main` only.
+- Live `main` at checkpoint: `1fd00c590616509ed857fd5ca19e6083f66c5131`; this documentation/checker commit is based on that exact parent. Fetch the live ref before the next write.
+- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
+- Legacy PR #1 changes are already present on main; do not repeat that audit.
+- Active P1: shared Process PID-file identity and Multi-WAN batch generation revalidation. Production/test commit `d3061031f03cb744bc725a7d93f7739543e83165` added a validated-sibling allowlist and final-snapshot race regression. Follow-up `1fd00c590616509ed857fd5ca19e6083f66c5131` removed duplicate fake-procfs declarations before compile validation.
+- VPN server lifecycle run #52052792377 on `d3061031` FAILED in the Python source checker: new assertion referenced undefined `pidfile_source` rather than the already-loaded `process_pidfile`. THIS COMMIT corrects the binding. Exact-head Process run #52052839243 and Process inventory #52052839209 on `1fd00c5` were IN PROGRESS at takeover.
+- No local checkout/compiler is available; local tests are NOT RUN. Firmware L3 and hardware L4 are not claimed for this source chain.
 
 ## Engineering baseline and changes completed in this work series
 
@@ -57,38 +53,19 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. USB printer first-errno production fix: `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`; per-daemon errno isolation preserves u2ec/lpd/p910nd stop errno independently. Exact XY-C1 run `52033300845` passed firmware build, TRX verification and artifact upload for `ff3e2ac` (L3 verified for that exact source SHA).
-2. Storage hotplug checker correction `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4`; exact run `52034017273` PASS.
-3. Process checker corrections `d374870`, `dbc7bdb`, `147e737`, `fc85ba9`, `384e82a`, `44ec588`, and `6b8c90d`. Exact Process fail-closed run `52037981273` on `44ec588` PASS. The initial `52038728807` on production `96db312` exposed a stale bridge-gate matcher at line2302; exact checker follow-up run `52039254036` on `6b8c90d` completed SUCCESS.
-4. Guest-radio activation production fix `f7e05732dcc4fba803b5b7f36b0e2d846aa32d37`: both bands route unreadable radio/mode policy to fail-closed guest rollback; radio-OFF/non-AP mode remains a no-op only when guest VIF is confirmed DOWN; UP/UNKNOWN VIFs are cleaned up. The 2.4GHz mode-read error records `mode_status`. Corrected Wireless Radio State run `52036661345` on `1b961be100a4fa6ccf2e9b80d365639d330607c6` PASS; blocked-policy rollback and watchdog negative-errno contracts passed.
-5. DBDC workflow `52033300944` retry attempt 2 completed SUCCESS. Development-log rotation `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete dated records to `docs/dev-log/2026/12/part-086.md`.
-6. Legacy closed PR #1 audit: HMAC signing helper uses current OpenSSL 3 EVP_MAC with streaming/zeroization and dedicated regression coverage; CA bootstrap has stronger validation/atomic publication and caller error propagation on main. The old PR branch is superseded; no port needed.
-7. Temporary radio-main cleanup is now part of the LAN bridge fail-closed prerequisite for both bands. Regression covers positive status, negative errno, missing errno, first-error precedence and the final bridge-up block. Exact bridge suite `52038890837` on `3896157` PASS; three GNU89 ASan/UBSan binaries plus DHCP-stop and source-order integration checks succeeded. Initial stale checker failure `52038728996` on `96db312` was corrected in `3896157`.
-8. Watchdog Wi-Fi notification recovery — production commit `fa4c30e129343c70d11de918972ab9fcfabe54f2`. `notify_watchdog_wifi()` now returns errno-style status, restarts the daemon only through its tri-state/readiness gate when the PID-file identity is absent/stale, and retries the exact band signal against the new PID/start-time identity. Manual radio/guest ON transitions abort before NVRAM/runtime mutation unless notification succeeds. Policy regression and Process source-order checks passed; later watchdog workflow checker fixes are recorded below.
-9. Manual radio-toggle readiness gate — production commit `bbbf53080a402b5d3827d8d8cbceef00a6f02b7b`. `manual_toggle_radio_operation()` previously discarded the result of `notify_watchdog_wifi()` and could activate radio while watchdog state notification had failed. It now requires confirmed notification for ON before either radio-control call; OFF remains allowed even when notification fails. Added GNU89/ASan/UBSan coverage for ON/OFF and invalid selectors, plus Process, watchdog and Wireless source-order assertions. The exact `bbbf` XY-C1 `52042795822` and DBDC `52042795765` builds exposed a real compile/link defect: `net_wifi.c` used a `static inline` policy helper without including its header (implicit declaration + undefined reference).
-10. Firmware build dependency correction — production commit `63e344767ef62f6615fc1cddf87cdadd0766a1df` adds `#include "watchdog_signal_policy.h"` to `net_wifi.c`, making the helper visible to the translation unit. Exact current-SHA Process `52043588497` PASS (156/156), Wireless radio `52043588457` PASS (26/26), watchdog signal `52043588534` PASS (17/17), and NVRAM audit `52043588486` PASS (25/25). XY-C1 `52043588469` was still at Build XY-C1 (56/63 workflow steps) and DBDC `52043588507` had both board builds at Cross-build firmware (8/14 each) at last poll. Do not claim firmware L3 until XY Build, TRX verification, artifact upload and both DBDC board builds all PASS on this exact SHA.
-- Historical firmware L3 is verified for production SHA `96db3124c412adefc89d8843d52d26c004cd492c` by exact XY-C1 Build/TRX/artifact run `52038728750` and DBDC cross-build `52038728718`; this does not establish L3 for later source commits.
-10. DHCPv6 IA checker follow-up `fee7d3a9c969128f0c7c51e508b8e69d59f96b23` fixes mixed coordinate spaces when checking source offsets (`ifindex_close` now comes from the same compacted source as the other offsets). Exact run `52024447515` completed SUCCESS; no production source changed in that checker-only commit.
-- Physical-router L4 NOT VERIFIED. Complete local C/Python suite NOT RUN; remote Actions are validation evidence.
+P1 — Enforce PID-file authority across the shared Multi-WAN PPPD batch recheck.
 
+- `process_pidfile_confirm_identity_absent()` receives an optional validated-entry set. In batch mode, a same-number target PID remains UNKNOWN/EAGAIN; every other live same-name process must match a different batch entry already validated RUNNING with the exact PID/start-time generation. A malformed RUNNING snapshot (zero count or NULL items) is UNKNOWN/EIO.
+- The single-path API passes `NULL, 0`, retaining PID-specific semantics so another WAN's PPPD instance does not block the current link.
+- Regression `test_process_pidfile_batch_recheck_rejects_untracked_generation` verifies a PID-file-authorized sibling remains allowed while an extra same-name PID appearing only in the final scan is UNKNOWN/EAGAIN.
+- Process integration, Process Actions inline source assertions, and VPN caller checker cover the new helper contract. Commit chain: implementation/test `d306103`; declaration fix `1fd00c5`; VPN checker-scope correction in THIS COMMIT.
 
 ## Verification boundary
 
-- Prior exact PASS: Firewall `52030565631` (`dd3f14a`); PID1 `52031319289` (`b71f056`); SSH `52031583511` (`607bc9c`); networkmap `52031695061` (`1cf014c`); detect_internet `52032122213` (`0c7e043`); LLTD `52032343756` and ESRCH `52032343784` (`82d4b09`).
-- Storage hotplug exact `52034017273` on `93f9bdf` PASS.
-- USB printer production SHA `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`: exact XY-C1 `52033300845` passed firmware build, TRX verification and artifact upload.
-- DBDC retry attempt 2, run `52033300944`, completed SUCCESS.
-- Process inventory `52036192726` on `fc85ba9` PASS. Process fail-closed run `52037981273` on exact `44ec588f76ab13f34a9fbd951bfbfe4881341ef0` completed SUCCESS, validating the ordered VPN launch/errno-capture/diagnostic/aggregate contract.
-- Wireless Radio State `52036661345` on exact `1b961be100a4fa6ccf2e9b80d365639d330607c6` PASS. The earlier `52036441468` failure on `c58339f` was superseded by the corrected blocked-policy rollback/state-probe contract.
-- Temporary-radio bridge safety production SHA `96db3124c412adefc89d8843d52d26c004cd492c`: initial `lan-bridge-init-waits` run `52038728996` failed at checker line 111 after all three GNU89 ASan/UBSan C executables and the LAN DHCP-stop integration check passed. Two stale `bridge_setup_status` literals were corrected in checker-only commit `3896157469e9ac764f6e12cd73c851fd202eed77`; exact `lan-bridge-init-waits` rerun `52038890837` on that SHA completed SUCCESS, and AI handoff contract `52038890833` also completed SUCCESS.
-- Exact Process fail-closed run `52038728807` on production `96db312` completed FAIL at step 129, checker line 2302, after 128 preceding checks passed. This was a stale `bridge_setup_status` expectation. Checker-only commit `6b8c90d3ca5fbdbbe3e621fd2ae272b884edb954` updates the contract to validate the `bridge_required_status` merge; exact Process rerun `52039254036` on that SHA completed SUCCESS.
-- DBDC cross-build `52038728718` on exact production SHA `96db3124c412adefc89d8843d52d26c004cd492c`: JCG-836PRO and JCG-Q10Pro jobs completed SUCCESS.
-- XY-C1 firmware validation `52038728750` on the same exact SHA `96db3124c412adefc89d8843d52d26c004cd492c`: Build XY-C1, Verify TRX output, and upload-artifact all completed SUCCESS. Firmware L3 verified for this SHA.
-- DHCP renewal namespace fix exact WAN callback run `52040177390` on `ac2c44e915e593ce5a3f81db55ab7bb5a989f91e` completed SUCCESS. The GNU89 ASan/UBSan NVRAM policy regression and `check_lan_dhcp_deconfig.py` source-order checker both passed.
-- Exact `ac2c44e` Process lifecycle `52040177223`, NVRAM transaction audit `52040177051`, WAN DHCP callback `52040177390`, XY-C1 Build/TRX/artifact `52040177088`, and DBDC both-board builds `52040177318` all completed SUCCESS; L3 is verified for `ac2c44e`.
-- DHCPv6 IA publication checker correction `fee7d3a9c969128f0c7c51e508b8e69d59f96b23`: exact run `52024447515` completed SUCCESS. The correction keeps source offsets in one compacted coordinate space; it changed the checker only, not production firmware inputs.
-- Physical-router L4 NOT VERIFIED; complete local C/Python suite NOT RUN.
-
+- Parent `c381708578e2e7c71377769b3d060540c7d8609e`: Process inventory/fail-closed #52051779417 PASS (156/156); Service ESRCH #52051779407 PASS; LLTD #52051779405 PASS; HTTPD #52051779412 PASS.
+- Production/test commit `d3061031f03cb744bc725a7d93f7739543e83165`: VPN server lifecycle #52052792377 FAILED at the added source assertion with `NameError: name 'pidfile_source' is not defined`. All preceding VPN lifecycle checks in that job passed. Exact-head Process on that SHA was cancelled by the follow-up and did not validate its test binary.
+- Test declaration follow-up `1fd00c590616509ed857fd5ca19e6083f66c5131`: duplicate fake-procfs declaration prefixes were removed. Exact Process fail-closed #52052839243 and Process inventory #52052839209 were IN PROGRESS at last poll; inspect their outcomes. Exact VPN on `1fd00c5` had not been triggered.
+- No local GNU89/Python tests were run (no checkout/toolchain). Firmware MIPS/uClibc L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -98,11 +75,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Poll the exact current production-source SHA `63e344767ef62f6615fc1cddf87cdadd0766a1df`: XY-C1 run `52043588469` and DBDC run `52043588507`. Process `52043588497` PASS (156/156), Wireless radio `52043588457` PASS (26/26), watchdog signal `52043588534` PASS (17/17), and NVRAM audit `52043588486` PASS (25/25). At the last poll XY-C1 was at Build XY-C1 (56/63 steps) and both DBDC board jobs were at Cross-build firmware (8/14 each); their job logs were not downloadable while in progress. The prior `bbbf530` firmware build failure was an undefined reference caused by the missing static-inline header include; source correction is in `63e344`. Do not claim L3 until XY Build/TRX/artifact and both DBDC board builds all PASS on `63e344`. Continue an independent caller-backed P1 task while builds run; don't repeat closed PID 1, stop-services or WDS/APCLI/DBDC audits.
-- Firmware L3 has been verified separately for USB printer SHA `ff3e2ac` and temporary-radio bridge SHA `96db312`; this does not transfer to later commits.
-- Process bridge gate follow-up `52039254036` on `6b8c90d`, bridge suite `52038890837` and AI handoff `52038890833` on `3896157` all PASS. Legacy PR #1 audit is complete; do not repeat it.
-- Physical-router L4 NOT VERIFIED; complete local C/Python suite NOT RUN.
+Fetch live `main` and inspect exact-head Process inventory/fail-closed and VPN server lifecycle push runs triggered by THIS COMMIT. The GNU89 `-Werror`, ASan/UBSan PID-file binary must compile and pass the validated-sibling/untracked-generation regression. The VPN checker must resolve the shared source through `process_pidfile` and pass all Multi-WAN batch assertions.
 
+If either run fails, inspect the first causal job/log and fix the actual issue without weakening PID-file authority or single-path per-WAN semantics. If pending, continue an independent uncompleted P1 task and return to the runs. After Process and VPN pass, move on from this PID-file series to a distinct high-risk user-space task.
+
+Do not claim L3 or L4 without exact-SHA firmware artifacts or physical-router evidence.
 
 ## Standing rules
 

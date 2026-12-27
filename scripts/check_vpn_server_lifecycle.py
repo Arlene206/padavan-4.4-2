@@ -3436,8 +3436,8 @@ require(pidfile_batch_compact.count("process_inventory_scan(process_name,&snapsh
         "process_pidfile_set_state_record(" in pidfile_batch and
         "process_pidfile_set_state_result(" in pidfile_batch,
         "Multi-WAN PID identity batch must reuse one initial procfs snapshot and at most one ENOENT-gated shared refresh")
-require("process_pidfile_batch_pid_is_authorized(" in pidfile_source and
-        "process_pidfile_batch_pid_is_authorized(entries,entry_count,snapshot->items[i].pid,snapshot->items[i].start_time)" in "".join(pidfile_source.split()),
+require("process_pidfile_batch_pid_is_authorized(" in process_pidfile and
+        "process_pidfile_batch_pid_is_authorized(entries,entry_count,snapshot->items[i].pid,snapshot->items[i].start_time)" in "".join(process_pidfile.split()),
         "Multi-WAN PID batch rechecks must authorize sibling processes only by validated PID/start-time authority")
 require("state->permanent_error" in pidfile_set_policy and
         "state->saw_retryable_unknown" in pidfile_set_policy and

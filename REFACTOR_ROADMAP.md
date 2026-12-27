@@ -1,3 +1,11 @@
+## 2026-12-27 — Validate Multi-WAN PID-file batch generation authority (ACTIVE P1)
+
+- Batch final-snapshot checks now allow another live same-name PPPD process only when a different PID-file entry was validated RUNNING with the exact PID/start-time generation. Untracked new generations remain UNKNOWN/EAGAIN; single-path checks stay PID-specific for other WAN sessions.
+- Regression added for a valid sibling and an untracked PID appearing only in the final inventory. Production/test commit `d306103`; fake-procfs declaration fix `1fd00c5`. VPN checker run #52052792377 on `d306103` failed only from an undefined checker variable; THIS commit corrects its source binding.
+- Exact Process #52052839243 and inventory #52052839209 on `1fd00c5` were pending. Next verify exact-head Process/VPN Actions, then rotate to another high-risk user-space area. Firmware L3/router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-26 — Propagate RC syslog timezone setup status
 
 - `start_syslogd_unlocked()` now reports `setenv_tz()` failures while still attempting local syslog; negative legacy results normalize to positive `EIO`. Source, logger policy regression and stale-checker correction are committed: `02eaed6`, `4e9400d`, current `fab29067e6d123b69e7057e1817d895d9e60eac0`.

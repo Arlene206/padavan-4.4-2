@@ -1,3 +1,11 @@
+## 2026-12-27 11:50 Beijing — Fix VPN checker scope after batch PID authority change
+
+- VPN lifecycle #52052792377 on `d3061031f03cb744bc725a7d93f7739543e83165` failed at the added source assertion with `NameError: pidfile_source is not defined`; the shared PID-file source is already loaded as `process_pidfile`. THIS checker commit corrects the existing binding and retains the helper-name and compact policy assertions.
+- The preceding test patch added batch-only authorization of same-name procfs generations by exact PID/start-time entries already validated RUNNING, while single-path reads remain PID-specific. Follow-up `1fd00c590616509ed857fd5ca19e6083f66c5131` removed duplicate fake-procfs declaration prefixes before compile validation.
+- Exact Process #52052839243 and Process inventory #52052839209 on `1fd00c5` were IN PROGRESS at last poll. Parent Process #52051779417 on `c381708` passed 156/156; Service ESRCH #52051779407, LLTD #52051779405 and HTTPD #52051779412 also passed. Fresh exact-head Process/VPN runs are required. Local tests not run; firmware L3/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-26 — Gate manual radio-toggle ON on watchdog readiness; repair firmware include dependency
 
 - Production commit bbbf53080a402b5d3827d8d8cbceef00a6f02b7b fixes a caller-backed gap in manual_toggle_radio_operation(): the function previously discarded notify_watchdog_wifi() status and could proceed with radio activation after watchdog notification failed. ON now requires a successful notification before the radio-control functions; OFF remains available despite notification failure.
