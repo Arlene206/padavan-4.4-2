@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 PID 1 copyscripts wait-status checker
+
+- Process lifecycle regression #52083353545（源 SHA `8d56cca8f8dc5c0434215c2277c09b1af8dad5b6`）中 PID 1 clock C policy 测试本身 PASS、dev_init shell regression PASS、copyscripts CA/sensitive-publication tests PASS；最后的 `scripts/check_dev_init_boot.py` 在旧 copyscripts source assertion 抛出 ValueError。
+- `rc.c::init_router()` 已使用 `copyscripts_wait_status = system(...)`，单独捕获 `copyscripts_errno`，再通过 `rc_service_system_command_status()` 归一化，并把结果汇入 boot first-error 状态。checker 仍要求旧式 `copyscripts_status = system()` + `rc_service_start_status_with_errno()`。
+- 更新 checker 检查当前 wait-status/errno 捕获、system-command normalization、详细日志及 boot status aggregation 的顺序；不改产品逻辑。由新提交 exact-head Process workflow 重新验证。
+- Parent SHA：`2fdef56385d87273dc4cce09eb2418a63834de2b`。未本地运行 Python checker；故不声称本地 PASS。
+
+---
+
 ## 2026-12-27 — 归一化 OpenVPN TAP/TUN shell command wait status
 
 - 审计确认四个 interface helper 将 `doSystem()` 原始 system(3) wait status 直接传播到 errno-style startup/rollback status。child exit(1) 会产生 256，可能被错误地当成 errno。

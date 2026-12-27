@@ -830,16 +830,18 @@ assert "smp_affinity_policy.h" in workflow and "smp_affinity_policy.c" in workfl
 assert "Compile and run SMP affinity status regression" in workflow
 assert 'trunk/user/rc/src/smp.c' in workflow
 
-copyscripts_call = 'copyscripts_status = system("/usr/bin/copyscripts.sh");'
+# PID 1 captures the raw shell wait status separately from errno and normalizes
+# it before aggregating the required startup result.
+copyscripts_call = 'copyscripts_wait_status = system("/usr/bin/copyscripts.sh");'
 copyscripts_call_at = router.index(copyscripts_call)
 copyscripts_clear_at = router.rfind("errno = 0;", 0, copyscripts_call_at)
 copyscripts_capture_at = router.index("copyscripts_errno = errno;", copyscripts_call_at)
 copyscripts_normalize_at = router.index(
-    "copyscripts_status = rc_service_start_status_with_errno(",
+    "copyscripts_status = rc_service_system_command_status(",
     copyscripts_capture_at,
 )
 copyscripts_log_at = router.index(
-    "startup script/CA trust-store preparation failed (status=%d, errno=%d)",
+    "startup script/CA trust-store preparation failed (status=%d, wait_status=%d, errno=%d)",
     copyscripts_normalize_at,
 )
 copyscripts_merge_at = router.index(
@@ -847,11 +849,13 @@ copyscripts_merge_at = router.index(
     copyscripts_log_at,
 )
 assert "int copyscripts_status, copyscripts_errno;" in router
+assert "int copyscripts_wait_status;" in router
 assert (
     copyscripts_clear_at < copyscripts_call_at < copyscripts_capture_at
     < copyscripts_normalize_at < copyscripts_log_at < copyscripts_merge_at
 )
-assert "copyscripts_status, copyscripts_errno);" in router[copyscripts_log_at:]
+assert "copyscripts_wait_status, copyscripts_errno);" in router[copyscripts_normalize_at:]
+assert "copyscripts_status, copyscripts_wait_status, copyscripts_errno);" in router[copyscripts_log_at:]
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 
 # PID 1's own device/filesystem initialization and emergency MTD reboot helper
