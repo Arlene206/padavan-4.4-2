@@ -1,9 +1,11 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "firmware_update_service_snapshot_policy.h"
 #include "firmware_update_vpn_service.h"
+#include "service_start_status.h"
 
 static void
 record_all_absent(struct firmware_update_service_snapshot *snapshot)
@@ -960,6 +962,30 @@ test_restore_postcondition_requires_confirmed_running_state(void)
 }
 
 static void
+test_firmware_update_shell_wait_status_is_normalized(void)
+{
+	const int child_wait_statuses[] = { 256, 32512, 9 };
+	int normalized_status;
+	int i;
+
+	/* exit(1), exit(127), and signal termination are wait statuses, not errno. */
+	for (i = 0; i < (int)(sizeof(child_wait_statuses) /
+				 sizeof(child_wait_statuses[0])); i++) {
+		normalized_status = rc_service_system_command_status(
+			child_wait_statuses[i], 0);
+		assert(normalized_status == EIO);
+		assert(firmware_update_service_restore_postcondition_status(
+			normalized_status, PROCESS_PRESENCE_ABSENT, 0) == EIO);
+	}
+
+	/* system() execution/wait failure retains its actual errno. */
+	normalized_status = rc_service_system_command_status(-1, ENOENT);
+	assert(normalized_status == ENOENT);
+	assert(firmware_update_service_restore_postcondition_status(
+		normalized_status, PROCESS_PRESENCE_ABSENT, 0) == ENOENT);
+}
+
+static void
 test_usb_printer_restore_postcondition_handles_device_removal(void)
 {
 	/* A detached printer needs no daemon, but a failed stop remains visible. */
@@ -1048,6 +1074,7 @@ main(void)
 {
 	test_only_previously_running_services_are_restored();
 	test_restore_postcondition_requires_confirmed_running_state();
+	test_firmware_update_shell_wait_status_is_normalized();
 	test_group_restore_postcondition_preserves_launcher_failure();
 	test_usb_printer_restore_postcondition_handles_device_removal();
 	test_vpn_l2tp_snapshot_ignores_unrelated_shared_xl2tpd();

@@ -2267,22 +2267,14 @@ static int
 firmware_update_start_ddnsto(void)
 {
 	enum process_presence presence;
-	int wait_status, scan_error = 0, start_status;
+	int wait_status, wait_errno, scan_error = 0, start_status;
 
 	errno = 0;
 	wait_status = system("/usr/bin/ddnsto.sh start");
-	if (wait_status == -1) {
-		start_status = errno > 0 ? errno : EIO;
-		errno = start_status;
-		return start_status;
-	}
-	if (!WIFEXITED(wait_status)) {
-		errno = EIO;
-		return EIO;
-	}
-	start_status = WEXITSTATUS(wait_status);
+	wait_errno = errno;
+	start_status = rc_service_system_command_status(wait_status, wait_errno);
 	if (start_status != 0) {
-		errno = EIO;
+		errno = start_status;
 		return start_status;
 	}
 
@@ -2411,22 +2403,14 @@ static int
 firmware_update_start_iappd(void)
 {
 	enum process_presence presence;
-	int wait_status, scan_error = 0, start_status;
+	int wait_status, wait_errno, scan_error = 0, start_status;
 
 	errno = 0;
 	wait_status = system("/usr/bin/iappd.sh start");
-	if (wait_status == -1) {
-		start_status = errno > 0 ? errno : EIO;
-		errno = start_status;
-		return start_status;
-	}
-	if (!WIFEXITED(wait_status)) {
-		errno = EIO;
-		return EIO;
-	}
-	start_status = WEXITSTATUS(wait_status);
+	wait_errno = errno;
+	start_status = rc_service_system_command_status(wait_status, wait_errno);
 	if (start_status != 0) {
-		errno = EIO;
+		errno = start_status;
 		return start_status;
 	}
 	presence = firmware_update_iappd_process_presence(&scan_error);

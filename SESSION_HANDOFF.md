@@ -1,23 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次修复前 live `main` 父 SHA：`89e99e93ce4a560195f363ad6d0e38af5c34c921`；提交仅修改 Wireless radio workflow 的源检查器，以及本文件和开发日志，不修改产品源码。
-- 冻结归档分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；此前已完成一次启动协议恢复和备份分支确认，下轮不要重复全量启动审计。
-- 最近产品变化包括 RC 的 `system(3)` wait-status 规范化（`b859f1af8c7c4fa987be2fbdfd056d4d4f99f537`）和 HDD tuning 通知命令状态传播（`89e99e93ce4a560195f363ad6d0e38af5c34c921`）。
+- 本次 RC 源码修复前 live `main` 父 SHA：`b680e67081649c7f6aea06efcb21fda75d9d6ed5`。本提交包含 `rc.c`、固件更新回滚策略回归、Process lifecycle workflow 源契约，以及接力记录；使用单 tree/单 commit/expected-SHA non-force 更新。
+- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；项目启动恢复和分支确认此前已完成一次，不要重复启动审计。
+- 父 SHA `b680e67081649c7f6aea06efcb21fda75d9d6ed5` 统一修复 PID 1 的 dev_init 与 MTD unlock shell wait status 错误传播。
 
-## 本轮发现与修复
-- Wireless radio state run #52076218422 在精确 SHA `80e2134b14c9fa786581feb5c7d53e4fa9992919` 失败。失败 job `161022120541` 在 “Compile and verify radio state publication gates” 的 Python source-contract 块报 `NameError: name 'tests' is not defined`；前面的 GNU89 policy tests 和多项 source contracts 已通过。
-- 根因：该 heredoc 将测试文件载入变量 `notification_test`，但两条 iNIC 断言错误引用另一个未定义的 `tests`。已把这两条断言改为读取既有的 `notification_test`；断言覆盖内容未删减，生产 C 未修改。
-- 本修复属于 workflow checker 缺陷；父 SHA 为 `89e99e93ce4a560195f363ad6d0e38af5c34c921`。新提交的 exact-head Actions 必须重新验证，不得用旧 SHA 的结果代替。
+## 本轮已完成与新修复
+- Wireless radio workflow 的 NameError 修复提交：`aec96ced3bf059521dac240703d5eb65e9dafba0`。该 SHA 的 Wireless run #52076594684、XY-C1 #52076594652、AI handoff #52076594710 上次检查均为 QUEUED；状态需按原 SHA 查询，不能推断为 PASS。
+- 新发现 `firmware_update_start_ddnsto()` 与 `firmware_update_start_iappd()` 对 `system(3)` 的处理将 `WEXITSTATUS(wait_status)` 原值作为启动错误返回（例如 shell exit 1 被误当作 errno EPERM），尽管同时把 `errno` 设置为 EIO。child wait status 不是 errno，与现有 `rc_service_system_command_status()` 契约不一致。
+- 本提交两处统一使用 `rc_service_system_command_status(wait_status, wait_errno)`：正常非零 exit / signal 规范化为 EIO，`system() == -1` 保留真实 errno。新增回归覆盖 exit(1)、exit(127)、signal 和 ENOENT；Process workflow 源码契约确保两个生产 wrapper 使用 normalizer 且不再直接返回 WEXITSTATUS。
+- 本修复父 SHA：`b680e67081649c7f6aea06efcb21fda75d9d6ed5`；新 SHA 的 Process lifecycle regression、AI handoff 和 XY-C1 Actions 尚待 exact-head 验证。当前无本地 checkout，未声称本地编译或执行测试。
 
 ## 下一步第一项
-1. 获取 live `main` SHA，检查本次提交对应的 push Actions；优先确认 Wireless radio state regression 和 AI handoff documentation contract。任何 FAIL 都先读取失败 job 日志并修复。
-2. 检查同一 SHA 的 XY-C1 Firmware Validation 结果。仅当 Build XY-C1、TRX verification 和 artifact upload 在同一精确产品源码 SHA 全部 PASS 时，才可标记该 SHA 的 L3 VERIFIED。
-3. 关闭该 CI 修复后，按 roadmap 的 P1 优先级继续 RC/PID 1 启动结果传播与服务生命周期工作；沿 caller→callee→状态发布→回滚/清理追踪，优先处理新证据支持的缺陷，不重复已完成的 MTD、DHCPv6 checker、SkipDBv2 或 MiniUPnP 工作。
+1. 检查本次提交 exact SHA 的 Process inventory/lifecycle regression 与 XY-C1 Firmware Validation；失败先读取日志并修复。
+2. 同时继续跟进 Wireless radio run #52076594684（其 exact head 是前一提交 `aec96ced3bf059521dac240703d5eb65e9dafba0`），确认前一 workflow checker 修复是否通过；该 run 不代表本次新 SHA。
+3. 然后继续 roadmap 的 P1 RC/PID 1 启动结果传播与服务生命周期检查，沿 caller→callee→状态发布→回滚/清理追踪，只处理新证据支持的缺陷。
 
 ## 验证边界
-- 当前环境无本地 checkout，因此没有本地运行 Python checker、GNU89 编译或测试；本次修改等待 GitHub Actions exact-head 结果。
-- 未执行 MIPS/uClibc 目标构建以外的可替代证明；L3 当前未由本次 workflow-only 修改建立。实体路由器 L4 NOT VERIFIED。
+- 本次无本地 checkout；GNU89/ASan/UBSan policy test、source checker 和目标固件构建均等待 exact-head Actions。
+- 只有同一精确产品 SHA 的 XY-C1 Build、TRX verification、artifact upload 全部 PASS 才能标记 L3 VERIFIED；实体路由器 L4 NOT VERIFIED。
 
 ---
 

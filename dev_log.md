@@ -1,3 +1,12 @@
+## 2026-12-27 — 规范化固件更新回滚中 iAPP / DDNSTO shell wait status
+
+- `firmware_update_start_ddnsto()` 与 `firmware_update_start_iappd()` 旧实现把 `WEXITSTATUS(system_wait_status)` 直接作为正数启动失败返回，虽然 `errno` 被设置为 EIO；例如 shell exit 1 会伪装为 errno EPERM，破坏启动错误的 errno 语义。
+- 两个 wrapper 现统一调用 `rc_service_system_command_status(wait_status, wait_errno)`：成功返回 0，`system() == -1` 保留实际 errno，其余 child nonzero exit / signal 统一返回 EIO。原有进程 postcondition 检查仍在成功启动后执行。
+- 新增 firmware-update policy 回归覆盖 wait status 256、32512、9 与 `system() == -1/ENOENT`，并验证错误传递到 restore postcondition；Process workflow 源码契约检查两个生产 wrapper 均使用 normalizer 且不再直接处理 WEXITSTATUS。
+- Parent SHA：`b680e67081649c7f6aea06efcb21fda75d9d6ed5`。本次 Process lifecycle、AI handoff 和 XY-C1 exact-head Actions 待验证；无本地 checkout，未声称执行编译/测试；L3/L4 未验证。
+
+---
+
 ## 2026-12-27 — 为真实 procfs PID-file 回归失败增加诊断信息
 
 - Process lifecycle run `#52075992004`（head `fefb1ca53c82da290f1b62aa54bf6b1be960d5bc`）的进程扫描/GNU89/ASan 相关步骤通过，但 PID-file 缺失文件测试在 `errno == EAGAIN` 断言失败。该测试会扫描 runner 的真实 `/proc`，故目前不能仅凭失败断定是 comm 长度边界还是运行时进程竞态。

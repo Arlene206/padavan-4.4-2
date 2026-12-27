@@ -2964,6 +2964,20 @@ jobs:
               )
               postcondition = helper_body.index(postcondition_name, probe)
               assert launch < probe < postcondition
+          for starter_name, command in (
+              ("firmware_update_start_iappd", "/usr/bin/iappd.sh start"),
+              ("firmware_update_start_ddnsto", "/usr/bin/ddnsto.sh start"),
+          ):
+              starter_body = c_function_body(rc, starter_name)
+              starter_compact = "".join(starter_body.split())
+              assert 'wait_status=system("' + command + '");' in starter_compact
+              assert "wait_errno=errno;" in starter_compact
+              assert "start_status=rc_service_system_command_status(wait_status,wait_errno);" in starter_compact
+              assert "errno=start_status;" in starter_compact
+              assert "WEXITSTATUS(wait_status)" not in starter_body
+              assert "WIFEXITED(wait_status)" not in starter_body
+          assert "test_firmware_update_shell_wait_status_is_normalized" in snapshot_test
+          assert "test_firmware_update_shell_wait_status_is_normalized();" in snapshot_test
           assert "test_restore_action_requires_original_running_and_current_absence" in snapshot_test
           snapshot_body = c_function_body(rc, "firmware_update_snapshot_background_services")
           restore_dispatch = c_function_body(rc, "firmware_update_restore_background_services")
