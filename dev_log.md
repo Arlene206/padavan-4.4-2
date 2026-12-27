@@ -1,3 +1,11 @@
+## 2026-12-27 — Update process lifecycle integration contract for injectable monitor signalling
+
+- Exact-head Process inventory and lifecycle fail-closed regression #52110242409 on `89abc14e884f3df61ff34c528daeee3febca5439` failed in its final source-contract step only: `check_process_lifecycle_integration.py:1376` still required direct SIGUSR1/SIGUSR2 calls inside `detect_internet.c`. The production wrapper now delegates to the injectable policy helper; callbacks own the PID-file signal and bounded readiness wait.
+- Updated the cross-module checker to verify the PID-file callback, readiness callback, policy helper's signal/wait/re-signal order and the runtime regression presence. No product behavior changed in this checker-only repair.
+- Parent SHA: `b015699f9ad7845647948bb9a471a7a5c6902209`. Exact-head Actions: THIS COMMIT.
+
+---
+
 ## 2026-12-27 — Exercise the monitor PID-file signal retry at runtime
 
 - Follow-up test review found that the publication-race regression only unit-tested the ENOENT predicate; the actual signal → readiness wait → one-shot retry and errno preservation were protected only by a source-text assertion.

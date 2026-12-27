@@ -1372,9 +1372,33 @@ assert "process_pidfile_signal" in pidfile_header
 detect_internet_source = (root / "trunk/user/rc/src/detect_internet.c").read_text()
 httpd_source = (root / "trunk/user/httpd/src/web_ex.c").read_text()
 assert "process_pidfile_write(DI_PID_FILE, \"detect_internet\")" in detect_internet_source
-compact_detect_internet = "".join(detect_internet_source.split())
-assert 'process_pidfile_signal(DI_PID_FILE,"detect_internet",SIGUSR1)' in compact_detect_internet
-assert 'process_pidfile_signal(DI_PID_FILE,"detect_internet",SIGUSR2)' in compact_detect_internet
+detect_internet_signal_callback = c_function_body(
+    detect_internet_source,
+    "detect_internet_pidfile_signal(void *context, int signal_number)"
+)
+compact_detect_internet_signal_callback = "".join(
+    detect_internet_signal_callback.split()
+)
+assert 'process_pidfile_signal(DI_PID_FILE,"detect_internet",signal_number)' in compact_detect_internet_signal_callback
+detect_internet_wait_callback = c_function_body(
+    detect_internet_source,
+    "detect_internet_pidfile_ready_wait(void *context)"
+)
+assert "return detect_internet_wait_for_ready();" in detect_internet_wait_callback
+detect_internet_signal_ready = c_function_body(
+    detect_internet_source, "detect_internet_signal_ready(int signal_number)"
+)
+assert "detect_internet_signal_with_readiness_retry(" in detect_internet_signal_ready
+notification_policy = (root / "trunk/user/rc/src/detect_internet_notification_policy.h").read_text()
+signal_retry_policy = c_function_body(
+    notification_policy, "detect_internet_signal_with_readiness_retry("
+)
+compact_signal_retry_policy = "".join(signal_retry_policy.split())
+assert "status=signal(context,signal_number);" in compact_signal_retry_policy
+assert "status=wait(context);" in compact_signal_retry_policy
+assert "detect_internet_pidfile_signal_retry_required(status,saved_errno)" in compact_signal_retry_policy
+assert compact_signal_retry_policy.index("status=signal(context,signal_number);") < compact_signal_retry_policy.index("status=wait(context);") < compact_signal_retry_policy.rindex("status=signal(context,signal_number);")
+assert "test_signal_retries_only_after_pidfile_publication_wait" in (root / "trunk/user/rc/src/tests/detect_internet_signal_policy.c").read_text()
 assert "kill_pidfile_s(DI_PID_FILE" not in detect_internet_source
 assert 'process_pidfile_signal("/var/run/detect_internet.pid", "detect_internet", SIGHUP)' in httpd_source
 assert 'kill_pidfile_s("/var/run/detect_internet.pid"' not in httpd_source
