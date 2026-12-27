@@ -245,15 +245,11 @@ proc_parse_stat(const char *buffer, size_t length, pid_t expected_pid,
 	memset(identity, 0, sizeof(*identity));
 	comm_length = (size_t)(right - left - 1);
 	/*
-	 * task->comm is a fixed TASK_COMM_LEN-byte buffer. Accept a field that
-	 * fills all 16 bytes; the final byte may be visible when the kernel
-	 * exposes a full-width name. Such names remain truncated here and must
-	 * be disambiguated by argv evidence. Longer fields cannot fit the buffer.
+	 * Most Linux kernels cap task comm at TASK_COMM_LEN, but procfs may
+	 * expose longer names (notably kernel workers on some hosts). Keep only
+	 * the bounded prefix and require argv evidence for every truncated name;
+	 * an unrelated long comm must not abort the whole process inventory.
 	 */
-	if (comm_length > sizeof(identity->comm)) {
-		errno = EPROTO;
-		return -1;
-	}
 	copy_length = comm_length;
 	if (copy_length > sizeof(identity->comm) - 1)
 		copy_length = sizeof(identity->comm) - 1;

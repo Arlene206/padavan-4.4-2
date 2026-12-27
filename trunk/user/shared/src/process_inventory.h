@@ -38,7 +38,7 @@ struct process_identity {
 	unsigned long long argv1_hash;
 	unsigned long long argv2_hash;
 	char comm[16];
-	/* Full 15-byte Linux comm may be truncated and needs argv evidence. */
+	/* Truncated comm prefixes need argv evidence, even if procfs reports >15 bytes. */
 	unsigned char comm_truncated;
 };
 

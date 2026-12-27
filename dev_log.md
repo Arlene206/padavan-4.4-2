@@ -1,3 +1,11 @@
+## 2026-12-27 — 接受有界截断的长 procfs comm，修复 inventory 扫描误报
+
+- `6d1f16b...` test diagnostics 定位到 Actions runner 的 PID 3 `pool_workqueue_release`：`/proc/3/stat` 的 comm 长于本地 16 字节 identity 字段，旧 parser 返回 EPROTO，进而让任意 daemon 的 process inventory 扫描失败。
+- 移除超长 comm 的硬失败；仍只保存 `identity->comm` 固定缓冲区内的前缀，并标记 `comm_truncated`。现有匹配逻辑要求截断 comm 同时有精确 argv0 basename 或 argv1 证据，不能仅凭前缀判定 RUNNING。
+- 回归将原 `rejects_more_than_task_comm_buffer` 改为“long comm + argv1 evidence 可判 RUNNING”，并增加 `pool_workqueue_release` 式 unmatched kernel worker（empty cmdline）不得中止针对 dnsmasq 的 scan 测试。
+- Parent SHA：6d1f16b15ee31ac2591b03d58624b2a79edc5c73。未本地运行 C/ASan/UBSan；待 Actions exact-head 验证。
+
+---
 ## 2026-12-27 — 定位 process inventory EPROTO 失败
 
 - process-lifecycle exact-head run #52081944929 对 `d7fea819...` 的 attempt 1 和 attempt 2 均在 `test_process_pidfile_missing_file_requires_inventory()` 失败：`process_pidfile_read_identity()` 返回 UNKNOWN/EPROTO(71)，测试需要 UNKNOWN/EAGAIN。

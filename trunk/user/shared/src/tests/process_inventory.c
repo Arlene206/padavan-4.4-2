@@ -1023,7 +1023,7 @@ test_proc_stat_comm_accepts_full_task_comm_buffer_with_argv_evidence(void)
 
 
 static void
-test_proc_stat_comm_rejects_more_than_task_comm_buffer(void)
+test_proc_stat_comm_truncates_names_longer_than_task_comm_buffer(void)
 {
 	const char *entries[] = { "123" };
 	const char process_name[] = "long-service-process-name";
@@ -1045,9 +1045,28 @@ test_proc_stat_comm_rejects_more_than_task_comm_buffer(void)
 
 	assert(process_inventory_scan_with_ops(process_name, &snapshot,
 						&fake_ops, &context) ==
-	       PROCESS_PRESENCE_UNKNOWN);
-	assert(snapshot.error == EPROTO);
+	       PROCESS_PRESENCE_RUNNING);
+	assert(snapshot.count == 1);
+	assert(snapshot.items[0].comm_truncated == 1);
+	assert(!strcmp(snapshot.items[0].comm, "long-service-pr"));
+	process_snapshot_release(&snapshot);
+}
+
+
+static void
+test_long_kernel_comm_without_matching_identity_does_not_abort_scan(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "pool_workqueue_release", "/usr/bin/worker");
+	context.processes[0].cmdline_length = 0;
+	assert(run_scan_for(&context, &snapshot, "dnsmasq") ==
+	       PROCESS_PRESENCE_ABSENT);
 	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(snapshot.error == 0);
 }
 
 
@@ -1348,7 +1367,8 @@ main(void)
 	test_argv0_basename_does_not_spoof_unrelated_comm();
 	test_argv1_argument_does_not_spoof_truncated_comm();
 	test_proc_stat_comm_accepts_full_task_comm_buffer_with_argv_evidence();
-	test_proc_stat_comm_rejects_more_than_task_comm_buffer();
+	test_proc_stat_comm_truncates_names_longer_than_task_comm_buffer();
+	test_long_kernel_comm_without_matching_identity_does_not_abort_scan();
 	test_long_truncated_comm_requires_matching_argv1();
 	test_long_truncated_comm_rejects_unmatched_argv1();
 	test_exact_max_length_comm_requires_argv_identity();

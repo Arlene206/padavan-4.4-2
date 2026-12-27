@@ -1,24 +1,25 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`d7fea819213178d34e48a2d2df906dd3fe972250`；本次增加仅在 `PROCESS_PIDFILE_TESTING` 下生效的 procfs inventory 诊断，不影响固件生产编译。完整 tree/单一 commit/expected-SHA non-force 更新。
-- 备份 `backup/pre-plugin-overhaul-2026-11-14` 冻结只读；启动恢复和 main/backup 核查已在对话开始时完成。
-- 最近产品修复：`2b067d9...` wireless MLME RadioOn wait status；`0298dcf...` MTD save/erase wait status。`bfbd914...` Wireless workflow test PASS，`663f748...` WAN route PASS，`2923aa7...` AliDDNS PASS，`8f18222...` MTD PASS。
+- 当前 parent/main：`6d1f16b15ee31ac2591b03d58624b2a79edc5c73`；本次修复 procfs stat 长 comm 导致 inventory UNKNOWN/EPROTO，更新 parser、回归测试、SESSION_HANDOFF 与 dev log，完整 tree + 单一 commit + expected-SHA non-force 更新。
+- 备份 `backup/pre-plugin-overhaul-2026-11-14` 冻结只读；本对话启动恢复与 main/backup 核对已在起始完成一次。
+- 已知 exact-head 检查：`663f748...` WAN route PASS；`2923aa7...` AliDDNS PASS；`8f18222...` MTD PASS；`bfbd914...` Wireless radio-state PASS。
 
-## Process inventory 当前阻塞
-- `d7fea819213178d34e48a2d2df906dd3fe972250` 的 process lifecycle run #52081944929 原始尝试和 rerun attempt 2 均在 `test_process_pidfile_missing_file_requires_inventory()` 失败：状态为 UNKNOWN，errno=EPROTO(71)，期望 UNKNOWN/EAGAIN。
-- 已确认 fail-closed 语义仍然保留；未知进程信息不会错误转换为 ABSENT/STOPPED。失败来自扫描某个 `/proc/<pid>` 时产生 EPROTO，尚未确定是 stat parser、cmdline 证据还是进程竞争。
-- 本提交只加 `PROCESS_PIDFILE_TESTING` 条件下的诊断输出（失败 PID/name/error，stat parse 的原始内容和若干 cmdline protocol errors），不改变生产逻辑。待 exact-head CI 给出具体 PID/阶段，再作最小源码修复或调整对竞争态的错误分类。
+## 本轮 Process inventory 根因与修复
+- `6d1f16b...` 的 process-lifecycle diagnostics 显示整个 procfs 扫描因 PID 3 `pool_workqueue_release` 的 `/proc/3/stat` 被 `proc_parse_stat()` 当作协议错误，导致 `test_process_pidfile_missing_file_requires_inventory()` 得到 UNKNOWN/EPROTO(71)，而测试预期 UNKNOWN/EAGAIN。
+- 根因：parser 把 `task->comm` 的长度硬性限制为 16 字节，并在任何进程 comm 超长时终止整个扫描。实际 Actions runner 的 procfs 提供了长于 15 字符的 kernel worker 名称，且其 cmdline 为空；它与被查询 daemon 不匹配，本不应使 inventory 失败。
+- 现截取安全的固定长度 comm 前缀并标记 `comm_truncated`；所有截断名称仍必须有现有 argv0/argv1 身份证据才能认定 daemon RUNNING。对无匹配身份的长 kernel comm 返回该 PID ABSENT，继续完整扫描，不降低 UNKNOWN fail-closed 或 PID/start-time revalidation。
+- 新测试：超长 comm + 完整 argv1 命中可识别 RUNNING；超长 kernel comm + empty cmdline + 查询其他 daemon 不会 abort scan。保留测试模式诊断以备其他 procfs protocol failure。
 
 ## 下一步第一项
-1. 查询本诊断提交的 process-lifecycle exact-head Actions；从 log 读取 `proc inventory ...` 诊断行，定位 PID 和 EPROTO 来源。
-2. 修复具体 root cause，保留 UNKNOWN fail-closed、身份输出不变及 PID reuse 保护；再跑 GNU89 + ASan/UBSan。
-3. 同时核对 `d7fea819...` XY-C1 #52081944985 / AI handoff #52081944979 的最终结果。
-4. 后续再继续 OpenVPN `doSystem()` interface helper 的 wait-status/errno normalization review；不要混淆 process inventory exit-state 0/1/3 语义。
+1. 查询本提交 process-lifecycle inventory、Process inventory lifecycle、procps fail-closed Actions；确认原 EPROTO 回归通过且诊断没有新的误分类。
+2. 检查 GPIO button workflow #52082856552 的 exact-SHA 失败原因（旧 checker 对 `erase_storage()` 仍要求 raw `return doSystem`；生产函数已在 `0298dcf...` 标准化 wait status），更新 checker 到真实 status wrapper contract。
+3. 检查 `6d1f16b...` XY-C1 #52082856569、Wireless DBDC #52082856698、NVRAM audit #52082856580 的最终状态。
+4. 再继续 OpenVPN TAP/TUN helper 的 shell wait-status/errno normalization；不改变 process inventory UNKNOWN/ABSENT/RUNNING 语义。
 
 ## 验证边界
-- 无完整本地 checkout；本次只新增测试模式诊断，未声称本地运行 checker 或 C regression。
-- L3 只在同一产品 SHA 的 XY-C1 Build/TRX/artifact 全部 PASS 后成立；实体路由器 L4 未验证。
+- 无完整本地 checkout；本次没有声称本地 C tests/ASan/UBSan 或 MIPS build 通过，等待 exact-head Actions。
+- L3 仅当同一 SHA XY-C1 Build、TRX verification、artifact upload 全 PASS；实体设备 L4 未验证。
 ---
 
 # 2026-12-26 接力检查点（最新）
