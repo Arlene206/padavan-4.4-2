@@ -1705,6 +1705,9 @@ fi
 echo "Shadowsocks ipset restore batch status propagation regression: PASS"
 
 # Build and validate the complete router restore batch before invoking ipset.
+GFW_OUTPUT="$TMP_DIR/dnsmasq.dom/gfwlist_list.conf"
+GFW_CONFIG="$TMP_DIR/gfwlist/gfwlist_list.conf"
+GFW_DIR="$TMP_DIR/gfwlist"
 IPSET_BATCH_INPUT="$TMP_DIR/router-ipset-batch.input"
 : > "$CALL_LOG"
 if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
@@ -1718,6 +1721,8 @@ fi
 [ "$ipset_status" -eq 0 ] || fail "ipset_r rejected a valid staged ipset batch"
 [ "$(cat "$TMP_DIR/gfwlist/gfwlist_list.conf")" = 'example.org' ] ||
 	fail "ipset_r did not atomically install the default persistent GFWList"
+[ "$(cat "$GFW_OUTPUT")" = 'generated-gfw-list' ] ||
+	fail "ipset_r did not generate the runtime GFWList after installing its default"
 gfw_stage_count=$(find "$GFW_DIR" -mindepth 1 -maxdepth 1 -type d \
 	-name '.shadowsocks-gfwlist-config.*' | wc -l | tr -d ' ')
 [ "$gfw_stage_count" -eq 0 ] || fail "GFWList setup left $gfw_stage_count private copy stages"
@@ -1784,9 +1789,6 @@ done
 echo "Shadowsocks DNSMasq domain config failure propagation regression: PASS"
 
 # Router/GFW modes must stop when persistent GFWList setup or generation fails.
-GFW_OUTPUT="$TMP_DIR/dnsmasq.dom/gfwlist_list.conf"
-GFW_CONFIG="$TMP_DIR/gfwlist/gfwlist_list.conf"
-GFW_DIR="$TMP_DIR/gfwlist"
 rm -f "$GFW_CONFIG" "$GFW_OUTPUT"
 : > "$CALL_LOG"
 if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \

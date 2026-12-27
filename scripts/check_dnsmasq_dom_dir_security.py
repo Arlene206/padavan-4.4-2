@@ -35,11 +35,11 @@ rules_body = rules[rules_start:rules_end]
 gfw_prepare_start = rules.index("ss_prepare_gfwlist_config() {")
 gfw_prepare_end = rules.index("\n}\n", gfw_prepare_start)
 gfw_prepare = rules[gfw_prepare_start:gfw_prepare_end]
-assert 'mkdir -p /etc/storage/gfwlist' in gfw_prepare
-assert 'cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_persistent_list"' in gfw_prepare
-assert 'lua /etc_ro/ss/gfwcreate.lua' in gfw_prepare
-assert 'if mkdir -p /etc/storage/gfwlist; then' in gfw_prepare
-assert 'if cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_persistent_list"; then' in gfw_prepare
+assert 'ss_gfw_persistent_dir=${ss_gfw_persistent_list%/*}' in gfw_prepare
+assert 'if mkdir -p "$ss_gfw_persistent_dir"; then' in gfw_prepare
+assert 'ss_create_private_stage_dir "$ss_gfw_persistent_dir" shadowsocks-gfwlist-config' in gfw_prepare
+assert 'if cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_stage_dir/gfwlist_list.conf"; then' in gfw_prepare
+assert 'mv -f "$ss_gfw_stage_dir/gfwlist_list.conf" "$ss_gfw_persistent_list"' in gfw_prepare
 assert 'if lua /etc_ro/ss/gfwcreate.lua; then' in gfw_prepare
 assert 'ss_prepare_gfwlist_config || return $?' in rules
 

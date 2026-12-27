@@ -214,6 +214,8 @@ gfw_prepare = shell_function(rules_script, "ss_prepare_gfwlist_config")
 require('ss_create_private_stage_dir "$ss_gfw_persistent_dir" shadowsocks-gfwlist-config || return $?' in gfw_prepare and
         'if cp -rf /etc_ro/gfwlist_list.conf "$ss_gfw_stage_dir/gfwlist_list.conf"; then' in gfw_prepare and
         'mv -f "$ss_gfw_stage_dir/gfwlist_list.conf" "$ss_gfw_persistent_list"' in gfw_prepare and
+        'if ss_cleanup_private_stage_dir "$ss_gfw_stage_dir"; then :; else' in gfw_prepare and
+        'if [ ! -f "$ss_gfw_runtime_list" ]; then' in gfw_prepare and
         'ss_cleanup_private_stage_dir "$ss_gfw_stage_dir" gfwlist_list.conf || :' in gfw_prepare and
         'if lua /etc_ro/ss/gfwcreate.lua; then' in gfw_prepare and
         "MOCK_GFW_SOURCE=\"$TMP_DIR/gfwlist_default.conf\"" in start_status_test and

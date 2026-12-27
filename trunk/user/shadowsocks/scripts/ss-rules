@@ -173,8 +173,10 @@ ss_prepare_gfwlist_config() {
 			return 1
 		fi
 		if mv -f "$ss_gfw_stage_dir/gfwlist_list.conf" "$ss_gfw_persistent_list"; then
-			ss_cleanup_private_stage_dir "$ss_gfw_stage_dir"
-			return $?
+			if ss_cleanup_private_stage_dir "$ss_gfw_stage_dir"; then :; else
+				ss_gfw_status=$?
+				return "$ss_gfw_status"
+			fi
 		else
 			ss_gfw_status=$?
 			ss_cleanup_private_stage_dir "$ss_gfw_stage_dir" gfwlist_list.conf || :
