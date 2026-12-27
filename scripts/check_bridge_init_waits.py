@@ -79,6 +79,18 @@ for marker in (
 ):
     assert marker in test, marker
 bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
+capture_macro_start = lan.index("#define RC_BRIDGE_CAPTURE_STATUS(")
+capture_macro_end = lan.index("\\n\\nint\\ninit_bridge(", capture_macro_start)
+capture_macro = lan[capture_macro_start:capture_macro_end].replace("\\\\n", " ")
+capture_macro_compact = " ".join(capture_macro.split())
+for marker in (
+    "errno = 0;",
+    "(status_lvalue) = (operation);",
+    "rc_bridge_operation_errno = errno;",
+    "(status_lvalue) = rc_bridge_init_operation_status( (status_lvalue), rc_bridge_operation_errno);",
+    "if ((status_lvalue) != 0) errno = (status_lvalue);",
+):
+    assert marker in capture_macro_compact, marker
 bridge_compact = " ".join(bridge.split())
 switch_reconcile = function_body(policy, "rc_bridge_init_switch_phy_reconcile(")
 switch_reconcile_compact = " ".join(switch_reconcile.split())
@@ -419,8 +431,7 @@ assert "if (bridge_wait_status == 0)" in bridge_compact
 five_wait = bridge_compact.index("radio_settle_status = service_wait_microseconds(500000U);")
 five_status = bridge_compact.index("radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);", five_wait)
 five_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "wait for 5GHz radio settle", radio_settle_status);', five_status)
-five_down = bridge_compact.index("operation_status = ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL);", five_record)
-five_down_reset = bridge_compact.rindex("errno = 0;", five_record, five_down)
+five_down = bridge_compact.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL));", five_record)
 five_down_errno = bridge_compact.index("radio_down_errno = errno;", five_down)
 five_down_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "restore 5GHz main interface down", operation_status);', five_down)
 five_down_quiesce = bridge_compact.index("radio_quiesce_status = rc_bridge_init_radio_quiesce_status( radio_quiesce_status, operation_status, radio_down_errno);", five_down_record)
@@ -430,8 +441,7 @@ five_config = bridge_compact.index("gen_ralink_config_5g(0)", five_restore_gate)
 two_wait = bridge_compact.index("radio_settle_status = service_wait_microseconds(500000U);", five_wait + 1)
 two_status = bridge_compact.index("radio_settle_status = rc_bridge_init_wait_status(radio_settle_status, errno);", two_wait)
 two_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "wait for 2.4GHz radio settle", radio_settle_status);', two_status)
-two_down = bridge_compact.index("operation_status = ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL);", two_record)
-two_down_reset = bridge_compact.rindex("errno = 0;", two_record, two_down)
+two_down = bridge_compact.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL));", two_record)
 two_down_errno = bridge_compact.index("radio_down_errno = errno;", two_down)
 two_down_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "restore 2.4GHz main interface down", operation_status);', two_down)
 two_down_quiesce = bridge_compact.index("radio_quiesce_status = rc_bridge_init_radio_quiesce_status( radio_quiesce_status, operation_status, radio_down_errno);", two_down_record)
@@ -445,8 +455,8 @@ bridge_gate_calculation = bridge_compact.index("lan_bridge_start_block_status = 
 bridge_status_gate = bridge_compact.index("if (lan_bridge_start_block_status == 0)", bridge_gate_calculation)
 bridge_up = bridge_compact.index("ifconfig(IFNAME_BR, IFUP, NULL, NULL)", bridge_status_gate)
 
-assert initial_record < five_wait < five_status < five_record < five_down_reset < five_down < five_down_errno < five_down_record < five_down_quiesce < five_restore_gate < five_config
-assert five_config < two_wait < two_status < two_record < two_down_reset < two_down < two_down_errno < two_down_record < two_down_quiesce < two_restore_gate < two_config
+assert initial_record < five_wait < five_status < five_record < five_down < five_down_errno < five_down_record < five_down_quiesce < five_restore_gate < five_config
+assert five_config < two_wait < two_status < two_record < two_down < two_down_errno < two_down_record < two_down_quiesce < two_restore_gate < two_config
 assert two_config < guest_isolation < guest_rollback < bridge_required_capture < bridge_gate_calculation < bridge_status_gate < bridge_up
 assert bridge_compact.count("radio_quiesce_status = rc_bridge_init_radio_quiesce_status(") == 2
 assert "int radio_quiesce_status = 0;" in bridge_compact

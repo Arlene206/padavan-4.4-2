@@ -1,3 +1,13 @@
+## 2026-12-28 04:14 CST (UTC+8) — Align bridge wireless teardown checks with errno capture wrapper
+
+- Base main: `0457c7159ade822cb3ab57490195dc1e9b28306f`; result: THIS COMMIT.
+- Exact-main bridge run #52164936805 on `0457c7159ade822cb3ab57490195dc1e9b28306f` passed GNU89 bridge policy, shared EINTR wait, LAN restart stop-stage and AP-DHCP recovery tests, then failed at `scripts/check_bridge_init_waits.py:422`. The checker still expected direct `operation_status = ifconfig(...)` calls and a separate errno clear for the 5 GHz and 2.4 GHz temporary AP interface teardown paths.
+- Production `init_bridge()` already invokes both teardown calls through `RC_BRIDGE_CAPTURE_STATUS`, which clears/captures errno, normalizes negative status and restores the normalized failure before the caller snapshots `radio_down_errno`. Updated the source contract to require the wrapper at both call sites and validate the macro's clear/capture/normalize/restore semantics.
+- Exact 0457 AliyunDrive lifecycle run #52164936984 PASS, including the repaired PID1 source checker. Of 15 exact-head Actions, 11 completed PASS, the bridge workflow failed as above, and XY-C1 #52164936838, Process inventory #52164936801 and USB hotplug #52164936807 were still in progress at the last check.
+- Checker-only change; no production C source changed. The exact-head bridge rerun and XY-C1 include-scope/RWFS-Optware integration remain required. No local test, MIPS/TRX/artifact or hardware L4 result is claimed.
+
+---
+
 ## 2026-12-27 — Repair bridge and PID1 source checker integration
 
 - Exact main `565e177b28c2624c3a2d6d01f83b6947ec48b833` Actions exposed two test-only defects in the prior checker update. LAN bridge wait run #52164483271 could not parse `scripts/check_bridge_init_waits.py` because capture-string concatenation had mismatched quotes. AliyunDrive lifecycle run #52164483289 passed its CLI and daemon regressions; its pre-mdev lock-policy shell tests emitted expected fail-closed diagnostics and printed PASS, but `check_dev_init_boot.py` then raised `NameError: bridge_policy_test is not defined`.
