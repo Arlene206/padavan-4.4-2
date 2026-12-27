@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `<NEW_SHA>`; USB printer stop failures now preserve the first errno from the identity-bound lifecycle stop through each diagnostic and across the u2ec/lpd/p910nd aggregate, then through the abort log and lifecycle-lock release. A Process regression source contract covers each boundary. Exact-head Actions for this commit are pending; previous `f2e9a97` Process run `52032733755` failed only on the now-fixed IAPP whitespace-normalization assertion.
+- Active source/test baseline at this checkpoint: main SHA `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`; USB printer stop failures now preserve the first errno from the identity-bound lifecycle stop through each diagnostic and across the u2ec/lpd/p910nd aggregate, then through the abort log and lifecycle-lock release. A Process regression source contract covers each boundary. Exact-head Actions for this commit are pending; previous `f2e9a97` Process run `52032733755` failed only on the now-fixed IAPP whitespace-normalization assertion.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -66,10 +66,13 @@ This repository is developed continuously across GPT conversations. Recover once
 - Exact `607bc9c` SSH detached startup rollback `52031583511` PASS.
 - Exact `1cf014c` networkmap signal lifecycle `52031695061` PASS.
 - Exact `0c7e043` detect_internet signal lifecycle `52032122213` PASS.
-- Exact `82d4b09` LLTD daemon lifecycle `52032343756` and service-lifecycle ESRCH race `52032343784` PASS.
-- The targeted MiniUPnP NFQUEUE, ESRCH, LLTD, MiniUPnP lease, AI handoff, M-SEARCH, options, select, UDP framing, HTTPD, and 802.1x Actions attached to exact `f2e9a97` completed SUCCESS.
-- Process `52032733755` on exact `f2e9a97` FAILED at step129 due the stale IAPP compact-command expectation, now corrected in `738ce21`. Process `52033145997` on exact `738ce21` was IN_PROGRESS at the last poll; it has to verify the IAPP correction before this product change's exact-head run.
-- This slice changes USB runtime source + Process source-check regression + handoff/log. Candidate-source ordering simulation passed; local compiled tests NOT RUN. XY-C1 L3/L4 NOT VERIFIED.
+- Exact `82d4b09` LLTD daemon lifecycle `52032343756` and service-lifecycle ESRCH `52032343784` PASS.
+- Targeted MiniUPnP NFQUEUE `52032733792`, ESRCH `52032733796`, LLTD `52032733788`, MiniUPnP lease `52032733835`, AI handoff `52032733794`, M-SEARCH `52032733807`, options `52032733816`, select `52032733805`, UDP framing `52032733798`, HTTPD `52032733809`, and 802.1x `52032733848` all completed SUCCESS on exact `f2e9a97`.
+- Process `52032733755` on exact `f2e9a97` FAILED at step129 on the expected-IAPP-command whitespace matcher; fixed in `738ce21`. Exact Process `52033145997` on `738ce21` was superseded while in progress by the USB source slice.
+- Exact current-head `ff3e2ac` Process regression `52033300816` is IN_PROGRESS: 74 steps completed; step 75 `Compile and run RC logger startup result policy regression` was running at last poll. It exercises the IAPP normalization correction and the USB stop errno regression later in the full suite.
+- Exact current-head XY-C1 cross-build `52033300845` IN_PROGRESS. Storage hotplug `52033300838` IN_PROGRESS at step15.
+- DBDC cross-build run `52033300944` is still IN_PROGRESS overall. Its JCG-836PRO matrix job failed only because repeated HTTP 503 responses from `raw.githubusercontent.com/bminor/glibc/master/misc/sys/queue.h` prevented downloading `sys/queue.h`; the JCG-Q10Pro matrix job was still building. A failed-job rerun was rejected with HTTP 403 because the containing matrix workflow was still running; rerun once the workflow completes.
+- USB source/order simulation and checker assertion simulation passed against the candidate code. Local C compilation/tests NOT RUN. XY-C1 L3 not yet confirmed for this exact code SHA; physical router L4 NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
@@ -80,11 +83,13 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect Actions attached to the current exact SHA:
-- Process Lifecycle Regression: confirm the IAPP command matcher fixed in `738ce21` passes, then require the USB printer stop errno assertions in this commit to pass. Inspect any subsequent step129 failure from the live job log.
-- Verify the exact-head source build/regression triggered by `services_usb.c`; distinguish checker/source failures from toolchain/runtime failures.
-- The immediate next P1 candidate is a caller-backed service lifecycle or process-inventory defect from `REFACTOR_ROADMAP.md`; first verify the full USB errno fix, then move on without repeating already-PASS PID1/SSH/networkmap/detect_internet audits.
-- XY-C1 L3 and physical-router L4 remain separate, unverified gates.
+Fetch live `main` and exact-head Actions:
+- Process `52033300816` on `ff3e2ac`: inspect completion, especially the new USB printer first-errno source contract and every downstream process step. Repair any actual checker/runtime failure.
+- XY-C1 run `52033300845`: require the cross-build and firmware/TRX checks to complete on `ff3e2ac`; this remains the exact production source SHA for L3.
+- Storage hotplug `52033300838`: verify the full storage regression.
+- DBDC matrix run `52033300944`: once the overall run finishes, rerun only failed JCG-836PRO job `160884675860`, whose only failure was an external repeated GitHub raw-content 503 while downloading `sys/queue.h`; do not change source for this network error.
+- Continue to the next distinct caller-backed P1 from `REFACTOR_ROADMAP.md` after these gates. Do not repeat already-PASS PID1/SSH/networkmap/detect-internet audits.
+- Physical router L4 remains a separate unverified gate.
 
 
 ## Standing rules

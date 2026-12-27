@@ -1,3 +1,10 @@
+## 2026-12-27 — Correct USB errno fix checkpoint SHA and Actions frontier
+
+- Corrected the active `SESSION_HANDOFF.md` source/test baseline from a placeholder to exact commit `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`.
+- At this checkpoint, exact-head Process run `52033300816` was in progress with 74 successful steps and step75 running; XY-C1 `52033300845` and storage hotplug `52033300838` were still in progress.
+- DBDC matrix `52033300944` had one JCG-836PRO cross-build failure caused solely by repeated HTTP 503 fetching `sys/queue.h` from raw.githubusercontent.com; its sibling build remained in progress. A rerun request for job `160884675860` returned 403 because the parent matrix workflow had not yet completed. Retry after completion; no source change is warranted for this external outage.
+- The USB first-errno implementation and candidate-source checker simulation passed. Local C compile/test NOT RUN; XY-C1 L3 and hardware L4 remain unverified at this checkpoint.
+---
 ## 2026-12-27 — Preserve the first errno in USB printer group teardown
 
 - `usb_printer_kill_services()` returned the identity-bound `service_lifecycle_stop()` result but logged before restoring its errno. `record_usb_printer_stop_status()` then retained only the first status; later u2ec/lpd/p910nd stop attempts and their logs could replace the originating errno. The start transaction also logged an abort before `usb_printer_lifecycle_finish()` captured errno.
