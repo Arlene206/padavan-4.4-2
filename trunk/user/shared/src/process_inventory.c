@@ -444,14 +444,17 @@ proc_read_identity(const char *process_name, pid_t pid,
 			argv2_length = (size_t)(third_end - third);
 			identity->argv2_hash = proc_hash(third, argv2_length);
 		}
-		/* argv1 is only a fallback for a genuinely matching long comm prefix. */
-		matched = !strcmp(proc_basename(argv0), process_name) ||
+		/*
+		 * argv identity is supplemental evidence, not a replacement for
+		 * comm identity. Otherwise execve(..., argv0="sshd") lets an
+		 * unrelated executable suppress a daemon start.
+		 */
+		matched = (!identity->comm_truncated && comm_matches) ||
+			  (identity->comm_truncated && comm_matches &&
+			   !strcmp(proc_basename(argv0), process_name)) ||
 			  (identity->comm_truncated && argv1_length > 0 &&
-			   !strncmp(identity->comm, process_name,
-				    sizeof(identity->comm) - 1) &&
-			   !strcmp(proc_basename(second), process_name)) ||
-			  (!identity->comm_truncated &&
-			   !strcmp(identity->comm, process_name));
+			   comm_matches &&
+			   !strcmp(proc_basename(second), process_name));
 		ops->release(context, argv0);
 	} else if (!identity->comm_truncated &&
 		   !strcmp(identity->comm, process_name)) {

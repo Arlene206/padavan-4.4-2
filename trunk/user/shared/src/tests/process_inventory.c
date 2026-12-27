@@ -926,6 +926,28 @@ test_partial_match_then_readdir_error_is_unknown(void)
 
 
 static void
+test_argv0_basename_does_not_spoof_unrelated_comm(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "worker", "/usr/sbin/dnsmasq");
+	assert(run_scan_for(&context, &snapshot, "dnsmasq") ==
+	       PROCESS_PRESENCE_ABSENT);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+
+	/* The same argv[0]-only spoof must not bypass a truncated comm either. */
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "unrelated-worke", "/usr/sbin/dnsmasq");
+	assert(run_scan_for(&context, &snapshot, "dnsmasq") ==
+	       PROCESS_PRESENCE_ABSENT);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+
+static void
 test_argv1_argument_does_not_spoof_truncated_comm(void)
 {
 	const char *entries[] = { "123" };
@@ -1236,6 +1258,7 @@ main(void)
 	test_process_inventory_null_snapshot_sets_einval();
 	test_process_inventory_presence_errno();
 	test_argv2_role_argument_is_captured_and_revalidated();
+	test_argv0_basename_does_not_spoof_unrelated_comm();
 	test_argv1_argument_does_not_spoof_truncated_comm();
 	test_long_truncated_comm_requires_matching_argv1();
 	test_long_truncated_comm_rejects_unmatched_argv1();

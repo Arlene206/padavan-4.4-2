@@ -1046,6 +1046,8 @@ jobs:
           source = Path("trunk/user/shared/src/process_inventory.c").read_text()
           assert "comm_length >= sizeof(identity->comm) - 1" in source
           assert "identity->comm_truncated && argv1_length > 0" in source
+          assert "identity->comm_truncated && comm_matches" in source
+          assert "(!identity->comm_truncated && comm_matches)" in source
           assert "(!identity->comm_truncated &&" in source
           identity_start = source.index("proc_read_identity(const char *process_name")
           identity_body_start = source.index("{", identity_start)
@@ -1057,6 +1059,7 @@ jobs:
           test = Path("trunk/user/shared/src/tests/process_inventory.c").read_text()
           assert "test_empty_cmdline_with_matching_comm_is_unknown" in test
           assert "test_empty_argv0_with_matching_comm_is_unknown" in test
+          assert "test_argv0_basename_does_not_spoof_unrelated_comm" in test
           start = source.index("proc_default_read_file(")
           opening = source.index("{", start)
           depth = 0
