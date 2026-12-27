@@ -107,6 +107,9 @@ storage_app_start_status_test = (root / "trunk/user/scripts/tests/storage_app_st
 syslogd_source = (root / "trunk/user/busybox/busybox-1.24.x/sysklogd/syslogd.c").read_text()
 klogd_source = (root / "trunk/user/busybox/busybox-1.24.x/sysklogd/klogd.c").read_text()
 rstats_source = (root / "trunk/user/rc/src/rstats.c").read_text()
+rstats_services_source = (root / "trunk/user/rc/src/services.c").read_text()
+rstats_notification_policy = (root / "trunk/user/rc/src/rstats_notification_policy.h").read_text()
+rstats_notification_test = (root / "trunk/user/rc/src/tests/rstats_policy_test.c").read_text()
 lldt_main_source = (root / "trunk/user/lldt/src/main.c").read_text()
 lldt_osl_source = (root / "trunk/user/lldt/src/osl-linux.c").read_text()
 lldt_pidfile_policy = (root / "trunk/user/lldt/src/lldt_pidfile_policy.h").read_text()
@@ -1411,8 +1414,39 @@ assert "kill_pidfile_s(DL_PID_FILE" not in detect_link_source
 
 rstats_source = (root / "trunk/user/rc/src/rstats.c").read_text()
 assert "process_pidfile_write(RSTATS_PID_FILE, \"rstats\")" in rstats_source
-assert "process_pidfile_signal(RSTATS_PID_FILE, \"rstats\", SIGHUP)" in rstats_source
+assert "notify_rstats_time(void)" not in rstats_source
 assert "kill_pidfile_s(RSTATS_PID_FILE" not in rstats_source
+
+# The time notifier belongs to services.c, where it can serialize with the
+# optional daemon lifecycle and honor the checked rstats_enable setting.
+rstats_time_notifier = c_function_body(
+    rstats_services_source, "notify_rstats_time(void)"
+)
+compact_rstats_time_notifier = "".join(rstats_time_notifier.split())
+assert "rstats_lifecycle_lock_acquire()" in compact_rstats_time_notifier
+assert "rstats_lifecycle_lock_finish(" in compact_rstats_time_notifier
+assert 'service_nvram_match_status("rstats_enable","1",0,&enabled)' in compact_rstats_time_notifier
+assert "if(config_status==0&&enabled)" in compact_rstats_time_notifier
+config_gate = compact_rstats_time_notifier.index("if(config_status==0&&enabled)")
+ready_start = compact_rstats_time_notifier.index(
+    "start_rstats_enabled_unlocked()", config_gate
+)
+pid_signal = compact_rstats_time_notifier.index(
+    'process_pidfile_signal(RSTATS_PID_FILE,"rstats",SIGHUP)', ready_start
+)
+assert config_gate < ready_start < pid_signal
+assert "rstats_time_notification_status(" in compact_rstats_time_notifier
+assert "returnrstats_lifecycle_lock_finish(" in compact_rstats_time_notifier
+assert "rstats_time_notification_status(" in rstats_notification_policy
+assert "if (!enabled)" in rstats_notification_policy
+for notification_test in (
+    "test_rstats_time_notification_skips_disabled_optional_service",
+    "test_rstats_time_notification_preserves_checked_config_and_start_errors",
+    "test_rstats_time_notification_preserves_pidfile_signal_errors",
+):
+    assert notification_test in rstats_notification_test
+assert "process_pidfile_signal(RSTATS_PID_FILE, \"rstats\", SIGHUP)" in rstats_services_source
+assert "kill_pidfile_s(RSTATS_PID_FILE" not in rstats_services_source
 assert 'process_pidfile_signal(RSTATS_PID_FILE, "rstats", sig)' in httpd_source
 assert "kill_pidfile_s(RSTATS_PID_FILE" not in httpd_source
 assert 'process_pidfile_signal("/var/run/lpdparent.pid", "lpd", SIGUSR2)' in httpd_source

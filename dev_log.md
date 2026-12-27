@@ -1,3 +1,11 @@
+## 2026-12-27 — Update process lifecycle checker for the RStats notifier move
+
+- Investigated Process inventory/lifecycle run #52112303788 on `5bf4bf5535eda1555ad748f870413bdcb4b3b99c`. All preceding process inventory, detached startup, shared-library, LAN/bridge, wireless and service policy regressions passed; the final integration checker failed at line 1414 because it still expected the time-change SIGHUP call inside `rstats.c`.
+- The actual RStats fix moved `notify_rstats_time()` into `services.c` so it can hold the lifecycle lock, read `rstats_enable` through the checked NVRAM API, await validated daemon readiness, and then signal the PID/start-time identity. Updated the cross-module checker to assert that ownership and ordering, confirm the daemon continues to publish its PID from `rstats.c`, reject legacy unsafe signalling, and verify the disabled-service/error policy regressions.
+- Checker-only repair; no production code changed. Parent SHA: `66daf8c22cce61b82bb71fdc5b5bc14cf7311e91`. Exact-head Process lifecycle and related Actions: THIS COMMIT.
+
+---
+
 ## 2026-12-27 — Prevent duplicate Shadowsocks nat/mangle restore rules
 
 - Reviewed `gen_include()` end-to-end. The full `iptables-save` snapshot selected every `SS_SPEC_` rule, including nat/mangle, then `extract_rules nat` and `extract_rules mangle` appended those table-specific rules again. The generated script uses `iptables-restore -n`, so it does not flush existing tables; replaying duplicate rule blocks can install duplicate proxy rules.
