@@ -1,3 +1,11 @@
+## 2026-12-27 — Restore mandatory pre-exhaustion handoff checkpoint wording
+
+- Exact AI handoff documentation run #52140280036 on `8a33485fef5542136900d6325dc6e862db5b27b8` failed because `SESSION_HANDOFF.md` omitted the required phrase `Before context exhaustion`. The existing checkpoint sections and other mandatory checkpoint phrases were retained.
+- Restored the required phrase in the handoff lead, explicitly tying it to a safe-slice commit, exact-SHA test evidence, and the next concrete task. No production source or tests changed.
+- This documentation-only correction must be checked on its own exact SHA; do not count the parent Actions as validation of the new commit.
+
+---
+
 ## 2026-12-27 — Correct whitespace-normalized APCLI source assertion
 
 - Exact Wireless radio state run #52139722198 on `ac9a0c941f1d5962822958fd9a2b9a37294858f6` passed the radio/interface policy, EEPROM/LED argument, Ralink SKU publication, country-code, bridge-membership and guest-LAN status regressions. It failed only in `scripts/check_guest_lan_isolation_status.py:744`: the checker removed all whitespace from the function body, but its expected APCLI error-normalizer token still contained a space after the comma.

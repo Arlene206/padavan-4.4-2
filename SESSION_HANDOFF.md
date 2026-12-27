@@ -1,6 +1,6 @@
 # Cross-session execution mandate
 
-Recover once, then execute. An audit is a means, not the default endpoint. Each logical task uses one atomic main commit: create all changed blobs and one complete Git tree before creating the commit, then advance `main` with a non-forced compare-and-swap using the expected SHA. Do not create development branches or PRs, and never alter the immutable backup.
+Recover once, then execute. Before context exhaustion, finish the current safe slice and update this handoff with the resulting commit SHA, exact-SHA test evidence, and the next concrete task. An audit is a means, not the default endpoint. Each logical task uses one atomic main commit: create all changed blobs and one complete Git tree before creating the commit, then advance `main` with a non-forced compare-and-swap using the expected SHA. Do not create development branches or PRs, and never alter the immutable backup.
 
 ## Current repository state
 
