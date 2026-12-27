@@ -1,3 +1,11 @@
+## 2026-12-27 — 修复 Wireless radio workflow YAML 缩进
+
+- 前一提交 `67b75f48cce1b69af928cf714c65ba1053942f5d` 更新 iNIC TxPower 源检查断言时，后两行没有保留 YAML `run: |` 的缩进，导致 Actions 将 workflow 文件本身标记为失败且没有创建 job（run `#52076116742`，jobs 为空）。
+- 已把新增的两条断言缩进恢复到与同一 Python heredoc 其余语句一致；断言内容不变。接下来验证该修复的 Actions 是否重新启动实际 Wireless radio state workflow。
+- 父 SHA：`67b75f48cce1b69af928cf714c65ba1053942f5d`。尚未宣称 YAML lint 或 Actions 通过。
+ 
+---
+
 ## 2026-12-27 — 更新 iNIC TxPower 命令失败传播的源检查契约
 
 - `wireless-radio-state` run `#52075818760` on `5b9fc9fc91a1fba0e74d057746d0ef7223886ab4` reached the final Python source-contract stage; its line 456 assertion still required `wireless_inic_radio_prepare_on()` to return the raw `system(3)` wait status.

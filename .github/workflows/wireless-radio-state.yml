@@ -813,8 +813,8 @@ jobs:
           prepare_on = function_body(source, mii_helpers[2])
           assert '"TxPower"' in prepare_on and "doSystem(" in prepare_on
           assert "return error_status;" in prepare_on
-assert "wireless_radio_command_error_status(status, errno)" in " ".join(prepare_on.split())
-assert "errno = -error_status;" in prepare_on
+          assert "wireless_radio_command_error_status(status, errno)" in " ".join(prepare_on.split())
+          assert "errno = -error_status;" in prepare_on
           publish = function_body(source, mii_helpers[3])
           assert "status = mlme_state_rt(!!is_on);" in publish
           assert "if (status != 0)" in publish
