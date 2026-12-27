@@ -989,6 +989,36 @@ test_argv1_argument_does_not_spoof_truncated_comm(void)
 }
 
 static void
+test_proc_stat_comm_rejects_more_than_task_comm_limit(void)
+{
+	const char *entries[] = { "123" };
+	const char process_name[] = "long-service-process-name";
+	const char argv0[] = "/usr/bin/worker";
+	char cmdline[128];
+	struct fake_context context;
+	struct process_snapshot snapshot;
+	size_t length;
+
+	fake_init(&context, entries, 1);
+	/* A kernel proc stat comm field cannot exceed TASK_COMM_LEN - 1. */
+	fake_add(&context, 123, process_name, argv0);
+	memcpy(cmdline, argv0, sizeof(argv0));
+	length = sizeof(argv0);
+	memcpy(cmdline + length, process_name, sizeof(process_name));
+	length += sizeof(process_name);
+	memcpy(context.processes[0].cmdline, cmdline, length);
+	context.processes[0].cmdline_length = length;
+
+	/* Even matching argv evidence cannot legitimize malformed procfs comm. */
+	assert(process_inventory_scan_with_ops(process_name, &snapshot,
+						&fake_ops, &context) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EPROTO);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+
+static void
 test_long_truncated_comm_requires_matching_argv1(void)
 {
 	const char *entries[] = { "123" };
@@ -1284,6 +1314,7 @@ main(void)
 	test_argv2_role_argument_is_captured_and_revalidated();
 	test_argv0_basename_does_not_spoof_unrelated_comm();
 	test_argv1_argument_does_not_spoof_truncated_comm();
+	test_proc_stat_comm_rejects_more_than_task_comm_limit();
 	test_long_truncated_comm_requires_matching_argv1();
 	test_long_truncated_comm_rejects_unmatched_argv1();
 	test_exact_max_length_comm_requires_argv_identity();

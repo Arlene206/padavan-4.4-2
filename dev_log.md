@@ -1,3 +1,11 @@
+## 2026-12-27 — procfs task comm 超过内核上限时 fail closed
+
+- Linux 4.4 `fs/proc/array.c` 通过 `get_task_comm(tcomm, task)` 把固定大小 `task->comm` 输出为 `/proc/PID/stat` 的 comm；`TASK_COMM_LEN == 16`（含 NUL），因此可见字段最多 15 字节。现有 parser 把任意更长 comm 当作普通 15 字节截断候选，可能在 argv1 恰好匹配时将伪造/损坏 stat 记录接受为 RUNNING。
+- `proc_parse_stat()` 现在明确拒绝 `comm_length > sizeof(identity->comm)-1`，返回 EPROTO；合法 15 字节截断名仍通过 argv 证据消歧。新增回归构造超长 comm 且提供匹配 argv1，必须得到 UNKNOWN、EPROTO 且不发布部分快照。
+- 父 SHA：`5b9fc9fc91a1fba0e74d057746d0ef7223886ab4`。进程生命周期精确 SHA Actions 待验证；未在本地执行编译/测试。
+ 
+---
+
 ## 2026-12-27 — procfs stat PID 字段拒绝符号与前导空白
 
 - 发现 `proc_parse_stat()` 用 `strtol()` 比较 PID 数值，但未先限制 PID token 的词法格式；`+123 (comm) ...` 与 ` 123 (comm) ...` 会被转换为 PID 123 并接受，尽管 `/proc/PID/stat` PID 字段是无符号十进制 token。对强调 fail-closed 的进程身份扫描器，这会把格式损坏/伪造的 stat 记录误当作有效快照。
