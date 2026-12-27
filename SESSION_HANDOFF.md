@@ -1,23 +1,28 @@
 # 2026-12-27 最新接力检查点
 
 ## 当前提交与 CI
-- 当前开发父提交：`f2b36fc88fcb2dc2c041eafc77b70ebf304d3a7e`。
-- Process lifecycle run #52096570382（job `161087565465`，head SHA 精确匹配）已完成 156 steps；只有最后的 `Verify LAN startup error propagation through PID 1 and LAN restart` 失败（step 132），traceback 为内嵌 Python 第 308 行。
-- 失败断言对 `skipdb_body` 去除所有空白后，仍要求匹配带有内部空格的 shell 字符串 `"/usr/sbin/skipd -d /etc/storage/db"`。压缩必然删除字符串字面量中的空格；产品源码实际正确保存 `launch_wait_status = doSystem(...)`、捕获 errno 并通过 `rc_service_system_command_status()` 归一化。
-- 本次只将 command assertion 改为对原始 `skipdb_body` 精确匹配，保留后续 status normalizer / rollback compact 检查。没有产品 C 源码修改。
-- 同 SHA AI handoff run #52096570431 PASS。旧 SHA 的 Process FAIL 不得归因于本次提交。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 仍只读。
+- 当前开发父提交：`3fa0e60aa930e14724a5695633c3fac470d3ef69`。
+- Process lifecycle run #52097067727（job `161089085863`，head SHA 精确匹配）在 156 steps 的最终集成脚本中失败，traceback 指向内嵌 Python line 318。
+- 根因：`services.c::stop_ralink_iappd_script()` 实际代码将原始 `system("/usr/bin/iappd.sh stop")` wait status 保存为 `wait_status`，立即捕获 `wait_errno`，使用 `rc_service_system_command_status()` 归一化；workflow checker 却对 `iappd_stop_compact` 检查仍含空格的 C 字符串字面量 `"/usr/bin/iappd.sh stop"`。压缩删掉了字面量内部空格，属于 checker 过时断言。
+- 本次只把这条命令检查改为对原始 `iappd_stop` 精确匹配；errno capture、normalizer、return status 的 compact 断言保持。没有产品 C 源码修改。
+- 同 SHA 独立 AI handoff run #52097067677 PASS；其他独立工作流也均 PASS（见 Actions）。Process 其余前序步骤已通过，失败只在该检查断言。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 未修改。
+
+## WAN6 / DHCP route ownership 检查进度
+- 已复核 `net.c::route_manip()` 和 `route_add()/route_del()`：错误时以正 errno-style status 返回（包括 socket/ioctl/参数错误）；成功返回 0。调用者应读取返回 status，而不是依赖 `errno` 副作用。
+- `dhcp_route_ownership_cleanup_snapshot_ex()` 中 shared owner 只移除当前 owner reference；route delete 失败保留 manifest entry；manifest pre-publish save 失败会逆序 restore 已删除 route；parent-dir fsync 在 rename 后失败会返回错误，不能假设旧 manifest 仍在。WAN transition wrapper 会检查返回 status 并走 rollback；目前未确认产品行为缺陷。
+- 下一步继续逐个检查 WAN / IPTV cleanup 调用是否忽略 route helper 返回状态、或者错误用 `errno` 取代返回值；若无可观察缺陷，继续其他独立网络生命周期任务。
 
 ## 下一项第一任务
-1. 核验本次提交 exact-head Process lifecycle 和 AI handoff Actions；若失败，读取第一条因果 traceback，区分真实缺陷与 source-checker 文本处理错误。
-2. 继续 DHCP route ownership cleanup 的 caller/status 语义检查：核实 `route_add()`/`route_del()` 返回约定与 manifest cleanup rollback 是否一致；目前没有已证实产品缺陷，勿仅因 errno 被后续回调改写就修改 status-only API。
-3. 继续检查 WAN/IPTV 上层 caller 是否错误依赖 errno 而忽略返回 status；只有发现可观察错误后再添加 policy regression 和源码修复。
-4. 每次写入前重新获取 live `main`，创建完整 Git tree + 单一 commit，以 expected SHA、`force=false` 快进更新。冻结备份分支只读。
+1. 检查本次新 SHA 的 Process lifecycle 与 AI handoff exact-head Actions；如果 Process 仍失败，读取首个 traceback/log 并按实际 C source 修正。
+2. 完成 DHCP route ownership cleanup caller 审查：确认 `wan_dhcp_delete_old_dhcp_routes()`、`wan_dhcp_restore_old_routes()`、`control_dhcp_routes()` 及 IPTV route teardown 都传播 positive status；没有确证不改产品代码。
+3. 继续 REFACTOR_ROADMAP 中尚未完成的网络状态/路由边界；不要重审已关闭的 WDS/APCLI/DBDC、PID1 wait/reap、PID-file ENOENT/procfs UNKNOWN、setsid identity、shutdown storage gate。
+4. 每次写入前刷新 live `main`，以完整 Git tree + 单一 commit，expected SHA + `force=false` 更新；冻结备份只读。
 
 ## 验证边界
-- 当前环境没有完整本地 checkout；没有本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建结果。
-- 父 SHA Process 前 155 steps 已通过；最后一步失败的确切原因是 compact C 文本误删命令字符串中的空格。新提交 exact-head Actions 待验证。
-- 没有本轮 XY-C1 Build/TRX/artifact 或实机结果；Firmware L3 与硬件 L4 未验证。
+- 当前没有完整本地 checkout；没有本地 Python/C/GNU89、ASan/UBSan 或 MIPS build 结果。
+- 父 SHA Process 失败只由 IAPP stop checker 对命令字符串内部空格的错误压缩匹配触发；本修复的新 SHA exact-head Actions 待核验。
+- 没有本轮 XY-C1 Build/TRX/artifact 或实机证据；Firmware L3 / 硬件 L4 未验证。
 
 
 ---

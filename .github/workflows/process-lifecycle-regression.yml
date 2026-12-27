@@ -3392,7 +3392,7 @@ jobs:
           assert "test_service_stop_system_wait_status_is_normalized();" in regression
           iappd_stop = body(services, "stop_ralink_iappd_script(void)")
           iappd_stop_compact = "".join(iappd_stop.split())
-          assert 'wait_status=system("/usr/bin/iappd.sh stop");' in iappd_stop_compact
+          assert 'wait_status = system("/usr/bin/iappd.sh stop");' in iappd_stop
           assert "wait_errno=errno;" in iappd_stop_compact
           assert "status=rc_service_system_command_status(wait_status,wait_errno);" in iappd_stop_compact
           assert "errno=status;" in iappd_stop_compact

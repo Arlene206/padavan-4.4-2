@@ -1,3 +1,12 @@
+## 2026-12-27 — 修正 IAPP stop 命令 checker 对 C 字符串空格的误处理
+
+- 父 SHA `3fa0e60aa930e14724a5695633c3fac470d3ef69` 的 Process run #52097067727（job `161089085863`）在最终集成 Python 脚本 line 318 失败。
+- `services.c::stop_ralink_iappd_script()` 实际语句为 `wait_status = system("/usr/bin/iappd.sh stop");`；旧 checker 把压缩后的 `iappd_stop_compact` 与含字符串内部空格的命令比较，必然失败。
+- 改为对 raw `iappd_stop` 匹配该 statement；errno 捕获、`rc_service_system_command_status()` 与 status return 断言保留。产品 C 源码未修改。
+- 同 SHA AI handoff #52097067677 PASS；新 SHA exact-head Actions 待核验。
+
+---
+
 ## 2026-12-27 — 修正 SkipDB 命令断言压缩 C 字符串字面量的问题
 
 - 父 SHA `f2b36fc88fcb2dc2c041eafc77b70ebf304d3a7e` 的 Process run #52096570382（job `161087565465`）156 steps 中仅 step 132 失败，traceback 为内嵌 Python 第 308 行。
