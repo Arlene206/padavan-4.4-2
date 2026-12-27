@@ -4375,7 +4375,8 @@ for feature, status_name, start_call, stop_call, skip_log, failure_log in protec
     assert "rc_first_service_start_status(start_status," + status_name + ")" not in feature_compact
     assert feature_block.count(start_call) == 1
     assert stop_call not in feature_block
-    assert stop_call in protected_stop_registry
+    registry_symbol = stop_call[:-2] if stop_call.endswith("()") else stop_call
+    assert registry_symbol in protected_stop_registry
     assert "#if defined(" + feature + ")" in protected_stop_registry
     if feature == "APP_TTYD":
         failure_end = feature_block.index(");", failure_at)
