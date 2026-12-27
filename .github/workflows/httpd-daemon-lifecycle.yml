@@ -264,6 +264,10 @@ jobs:
           assert "httpd_lifecycle_operation_errno" in policy
           assert "test_httpd_lifecycle_errno_is_stable();" in test
 
+          assert "errno = 0;" in stop
+          assert "stop_errno = httpd_lifecycle_operation_errno(stop_status, errno);" in stop
+          assert stop.index("stop_errno = httpd_lifecycle_operation_errno") < stop.index("logmessage(")
+          assert stop.index("logmessage(") < stop.index("errno = stop_errno;") < stop.index("return stop_status;")
           assert "kill_services(svcs, 3, 1)" in stop
           assert stop.index("kill_services(svcs, 3, 1)") < stop.index("httpd_stop_policy_publish_stopped")
           stop_publish = stop.index("publish_status = httpd_started_state_publish_status(0)")

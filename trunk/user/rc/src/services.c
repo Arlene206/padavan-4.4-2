@@ -3743,12 +3743,16 @@ static int
 stop_httpd_locked(void)
 {
 	char* svcs[] = { "httpd", NULL };
-	int stop_status = kill_services(svcs, 3, 1);
+	int stop_status, stop_errno;
 	int publish_status;
 
+	errno = 0;
+	stop_status = kill_services(svcs, 3, 1);
+	stop_errno = httpd_lifecycle_operation_errno(stop_status, errno);
 	if (!httpd_stop_policy_publish_stopped(stop_status)) {
 		logmessage(LOGNAME, "HTTPD did not stop cleanly; retaining service state (status=%d)",
 			   stop_status);
+		errno = stop_errno;
 		return stop_status;
 	}
 
