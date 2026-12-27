@@ -9,17 +9,18 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main`: `1e3beb65b57d26a27ab7dfd43f134a2e7a346db0` (`test(rc): align PID1 VLAN error contracts`).
+- Current `main` before this slice: `80f172cafca549a02b2a09433c4af0977996db8e` (`fix(rc): keep switch status macro in scope`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
 
-- A production build exposed a blocker that host policy tests/source checks had not caught: exact f98 XY-C1 #52168255691 and DBDC #52168255669 both failed while linking rc because net_lan.o referenced undefined symbol RC_BRIDGE_CAPTURE_STATUS from switch_config_link/storm. In net_lan.c the macro is defined at line 700, used by init_bridge(), then explicitly #undef'd at line 1391 before later switch_config_* functions at lines 1552 onward use it. The preprocessor therefore left later invocations as function calls.
-- This slice removes the premature #undef and retains the macro for later switch configuration functions. The bridge source checker now rejects any premature #undef and verifies the macro remains in scope through switch_config_link(). The macro itself already declares its errno snapshot in its do/while block, so no caller-local state is required.
-- Exact f98 bridge #52168255499 PASS; WAN route #52168255440 passed C tests but had a whitespace-only source assertion failure, addressed in 832. Process inventory #52168255489 passed RWFS/Optware integration and earlier PID1 checks, then failed stale source assertions; 1e3 updated the embedded workflow contracts. The current 1e3 Process exact-head job is pending and will be cancelled/replaced by this production fix if concurrency policy applies.
-- Firmware validation on source f98 proves the failure: XY-C1 Build link error and DBDC JCG-836PRO link error both report undefined RC_BRIDGE_CAPTURE_STATUS; no L3 result. Earlier source SHA 549 had passed XY-C1 and both DBDC builds, but that does not cover later changes. All build artifacts for the newly fixed source must be regenerated.
-- No physical router L4 result is claimed.
+- Production linker blocker fixed in main SHA `80f172cafca549a02b2a09433c4af0977996db8e`: the premature `#undef RC_BRIDGE_CAPTURE_STATUS` after `init_bridge()` was removed so subsequent `switch_config_link()`, `switch_config_storm()`, `switch_config_vlan()` and runtime VLAN restart callers are expanded correctly. `scripts/check_bridge_init_waits.py` now guards the macro's scope.
+- Evidence motivating the fix: exact f98 XY-C1 #52168255691 and DBDC #52168255669 failed at the RC link with undefined references to `RC_BRIDGE_CAPTURE_STATUS`; JCG-836PRO was the failing DBDC board while JCG-Q10Pro had not completed at the last poll. These are source compile/link failures, not test harness errors.
+- Exact 832 WAN route #52168724325 passed the checked WAN-PVID, bridge membership, VLAN topology fail-closed and IPv6-gate executables, then failed only at the inline policy contract because it expected direct `return ops->set_bridge_mode(...)` and `return power_wan(1)`. Production now captures/normalizes both callbacks. This slice updates those two obsolete assertions to require the errno-normalized policy calls.
+- Exact 80f Actions at last poll: LAN bridge and wireless settle wait #52169373750 completed PASS; XY-C1 #52169373788 and DBDC #52169373805 were building; WAN route #52169373593 was still running through its compiled regressions; Process lifecycle #52169373669 and Process inventory #52169373865 were queued/running; remaining host workflows were queued or in progress. These statuses are exact-head only and are not PASS claims.
+- Exact 1e3 host Actions had AI docs, HTTPD, 802.1x, workflow-size guard and completed MiniUPnP checks PASS; Process #52169024269 was still in progress when superseded. f98 XY/DBDC failures remain diagnosis evidence only; they do not represent the fixed 80f source.
+- Older production-input SHA `549050e971202a57b9bc327584ed430d42c82bfd` has complete XY-C1 and both JCG DBDC Build/TRX/binary/artifact passes. They validate SHA 549 only. No physical router L4 validation is claimed.
 
 ## Verification boundary
 
@@ -29,7 +30,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Physical router L4 remains NOT VERIFIED.
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA XY-C1 and DBDC Actions for this fix. Confirm the linker no longer sees RC_BRIDGE_CAPTURE_STATUS as an external function, both firmware builds complete, TRX/binary validation passes, and artifacts upload. Reconcile exact-head Process, WAN route and LAN bridge regressions as well.
-2. Re-poll the outstanding 1e3 Process, NVRAM and other tests, noting if any are cancelled by the production commit. Do not infer PASS from skipped steps or stale SHA.
-3. Continue the PVID/error-propagation audit only after build-gate recovery: trace negative errno from phy_vlan_pvid_wan_get through restart_switch_config_vlan, full_restart_wan_with_start_status and PID1 result merging. Keep main-only atomic trees, expected-SHA non-forced updates, immutable backup.
-
+1. Inspect exact-head WAN route, Process lifecycle, XY-C1 and DBDC Actions after the macro-scope fix and WAN checker repair. Require all source and host regressions to pass, then verify Build + TRX/binary checks + artifact upload on the same SHA for XY-C1 and both JCG boards.
+2. If a board still fails, inspect the first causal compiler/linker error and implement a source fix. Do not reuse SHA 549 artifacts as validation for later source.
+3. Continue the PVID error audit from `phy_vlan_pvid_wan_get()` through `switch_status_vlan_pvid_read_error()`, `restart_switch_config_vlan()`, and PID1 action-result merging. Verify negative error convention, errno preservation and first-error precedence; add focused regression coverage if a real loss exists. Keep main-only complete-tree commits with non-forced expected-SHA updates and leave backup immutable.

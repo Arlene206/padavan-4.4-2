@@ -881,7 +881,8 @@ jobs:
           assert "phy_vlan_rule_set(" not in switch_vlan
           assert "phy_bridge_mode(" not in switch_vlan
           assert "status = ops->power_wan(0);" in bridge_init_policy
-          assert "return ops->set_bridge_mode(bridge_mode, isolated_mode);" in bridge_init_policy
+          assert "status = ops->set_bridge_mode(bridge_mode, isolated_mode);" in bridge_init_policy
+assert "return rc_bridge_init_operation_status(status, operation_errno);" in bridge_init_policy
           assert "test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition" in bridge_init_test
           assert "test_switch_phy_power_stays_quiesced_after_incomplete_setup" in bridge_init_test
           bridge_start = body(net_lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
@@ -937,7 +938,7 @@ jobs:
           )
           assert "full_restart_wan() owns the WAN PHY restore on this path" in restart_vlan
           assert "test_runtime_vlan_restore_reenables_wan_only_after_success" in bridge_init_test
-          assert "return power_wan(1);" in bridge_init_policy
+          assert "return rc_bridge_init_switch_power_status(power_wan, 1);" in bridge_init_policy
           full_wan_restart = body(wan, "full_restart_wan_with_start_status(int *remote_service_status_out)")
           full_wan_restart_compact = "".join(full_wan_restart.split())
           full_wan_vlan = full_wan_restart_compact.index("switch_vlan_status=switch_config_vlan(0);")

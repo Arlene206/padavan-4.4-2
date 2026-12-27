@@ -1,3 +1,13 @@
+## 2026-12-28 06:18 CST (UTC+8) — Align WAN route policy contracts with captured switch callbacks
+
+- Base main: `80f172cafca549a02b2a09433c4af0977996db8e`; result: THIS COMMIT.
+- Exact 832 WAN route #52168724325 passed its checked WAN-PVID, bridge membership, topology fail-closed and IPv6-gate compiled tests, then failed in the inline source checker at Python line 82. The checker expected the old direct callback return; production captures callback errno and returns `rc_bridge_init_operation_status(status, operation_errno)`. Its WAN-restore assertion likewise expected a raw `power_wan(1)` call while the helper now returns `rc_bridge_init_switch_power_status(power_wan, 1)`.
+- Updated the WAN route workflow's source contracts to require the captured/normalized bridge-mode callback and normalized WAN restore helper. No production C changes in this slice.
+- Main 80f contains the production fix for the f98 XY-C1/DBDC linker failure caused by the premature `#undef RC_BRIDGE_CAPTURE_STATUS`. Exact 80f XY-C1 #52169373788, DBDC #52169373805 and WAN route #52169373593 were still IN_PROGRESS at the last poll; LAN bridge #52169373750 PASSed. Exact-head statuses must be checked again after this workflow-only change.
+- No local compiler or full firmware build is claimed; no hardware L4 result is claimed. Older SHA 549 artifacts do not validate this source.
+
+---
+
 ## 2026-12-28 06:12 CST (UTC+8) — Fix macro lifetime causing router link failures
 
 - Base main: 1e3beb65b57d26a27ab7dfd43f134a2e7a346db0; result: THIS COMMIT.
