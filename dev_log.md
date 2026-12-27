@@ -1,3 +1,11 @@
+## 2026-12-27 — 修复 DHCPv6 IA 多前缀清理检查器的换行误报
+
+- 精确 SHA `95c9d90bfe76fef13226473a4b9527b2a8da9fe5` 的 DHCPv6 IA workflow #52073668038 中，GNU89/ASan 策略回归和 DHCPv6 运行时/状态测试均通过；最终 `check_dhcp6c_ia_publication.py` 在 line 472 因源码参数跨行而断言失败。
+- `dhcp6c_ia_retry_timerless_prefix_cleanup()` 实际正确把 `ia->cleanup_pending`、`sp->cleanup_pending` 和 timer 状态传入新策略；checker 只在这一项参数匹配前规范化函数体空白，保留调用和遍历断言。没有删除断言，也未改变 DHCPv6 产品逻辑。
+- 父 main SHA：`ed7a4bba953038e992ea9430b419d8da6b2d350a`。本次修复后的 DHCPv6 exact-head Actions 待验证；未声称本地运行完整 checker 或固件编译。
+ 
+---
+
 ## 2026-12-27 — 修复 MTD restore 回归测试未加载生产进程身份函数
 
 - 历史精确 SHA `0ea986ce0f442578b5f23462727197870e104ca7` 的 MTD storage workflow #51558433898 与 USB storage hotplug workflow #51558434152 均在 restore regression 失败；失败点是测试 shell 直接调用 `func_rstats_identity`，但该函数仅定义在子进程执行的 mtd_storage.sh 中，外层测试 shell 从未加载它。
