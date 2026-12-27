@@ -1,3 +1,11 @@
+## 2026-12-27 — 修正 WAN IPv6 global flush source contract
+
+- WAN route run #52080039853（exact SHA f391953cd0666fc80d0202851c120d7d66fc14d6）在 inline Python 源码断言失败；`clear_all_addr6()` / `clear_all_route6()` 已捕获 `doSystem()` raw wait status 和 errno，调用 `rc_service_system_command_status()`，失败时恢复 errno，返回规范 status。
+- 旧 checker 仍要求直接 `return doSystem("ip -6 addr/route flush...");`，与实际已标准化的实现冲突。现按两个函数分别校验 errno reset、wait-status capture、errno capture、normalizer、errno restore 与最终 return 顺序。
+- 仅修 `.github/workflows/wan-route-status.yml` 静态契约，不改产品源码；新 exact-head WAN route run 待验证。
+- Parent SHA：136433e7c61f90ac5e8684d16f22345ebfb6807a。
+
+---
 ## 2026-12-27 — 对齐 firmware-update DDNS_TO source checker 到规范化 wait status
 
 - XY-C1 run #52080100018（exact SHA 5b6a6707a787cc51e2888b51d17ec46e5295474d）在 source checker `scripts/check_firmware_update_notification.py` 第 240 行失败。前序 compile-time/policy regression 步骤通过；失败断言要求 `WIFEXITED(wait_status)` 出现在 DDNS_TO start wrapper。

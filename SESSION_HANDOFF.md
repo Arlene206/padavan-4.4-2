@@ -1,24 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`2b067d9ac0c4c6fc672a54681551747785e6c70c`；本次只更新 firmware-update notification checker 与接力记录，采用完整 tree、单一 commit、expected-SHA non-force 更新。
-- `backup/pre-plugin-overhaul-2026-11-14` 保持冻结只读；启动协议与 main/备份确认已完成，不重复审计。
-- 上一产品提交 `2b067d9ac0c4c6fc672a54681551747785e6c70c` 规范化 5GHz MLME RadioOn wait status；exact-head Wireless/XY-C1 等 workflow 已触发，最新查询仍主要 queued/pending。iNIC signal lifecycle #52080367450 SUCCESS，USB modem identity #52080367541 SUCCESS，workflow-size guard #52080367437 SUCCESS。
+- 本次 WAN IPv6 cleanup source-contract 修复 parent/main：`136433e7c61f90ac5e8684d16f22345ebfb6807a`；workflow、handoff、dev log 使用完整 tree + 单一 commit + expected-SHA non-force 更新。
+- `backup/pre-plugin-overhaul-2026-11-14` 冻结只读；本对话 startup recovery 和分支确认只做过一次。
+- 近期产品提交 `2b067d9ac0c4c6fc672a54681551747785e6c70c` 修复 5GHz MLME RadioOn wait-status errno domain。该 SHA iNIC signal lifecycle #52080367450 SUCCESS、USB modem identity #52080367541 SUCCESS、workflow size guard #52080367437 SUCCESS；Wireless radio state / XY-C1 / AI handoff 仍待确认。
 
-## CI 失败归因 / 修复
-- `5b6a6707a787cc51e2888b51d17ec46e5295474d` 的 Wireless radio state #52080100067 SUCCESS；同 SHA XY-C1 #52080100018 FAIL 在 notification source checker，GNU89/ASan/UBSan 与前序策略回归步骤 1–26 均 PASS，build/TRX/artifact steps 57–59 被跳过。
-- 失效断言要求 `firmware_update_start_ddnsto()` 自己调用 `WIFEXITED(wait_status)`；实际函数正确把 `system()` raw wait status 和 errno 交给 `rc_service_system_command_status()`，并在 process-inventory postcondition 之前失败快返。`WIFEXITED/WEXITSTATUS` 只应出现在 status/process-presence probe 内，不能要求对启动命令重复解析。
-- 已更新 checker 验证 wait-status/errno capture、标准化 helper、错误快返与 process-presence 顺序；没有改变生产 DDNS_TO 行为。新提交 exact-head XY-C1 Actions 待验证。
-- `f391953cd0666fc80d0202851c120d7d66fc14d6` 的 WAN route #52080039853 FAIL 也已定位到 inline checker 对 IPv6 global flush 旧 raw doSystem 返回字面量的断言；生产代码已经做 wait-status normalization。下一项应更新该 checker。
+## 本轮 CI 修复
+- `136433e7c61f90ac5e8684d16f22345ebfb6807a` 修复 DDNS_TO startup checker。之前 XY-C1 #52080100018 在 stale `WIFEXITED(wait_status)` wrapper assertion 失败，现检查 captured wait status/errno、`rc_service_system_command_status()`、错误快返与 process-presence 的实际顺序。
+- WAN route status run #52080039853（exact SHA `f391953cd0666fc80d0202851c120d7d66fc14d6`）失败于 workflow inline source checker；生产 `clear_all_addr6()` / `clear_all_route6()` 已将 `doSystem()` wait status 与 errno 规范化，但 checker 仍要求直接 `return doSystem(...)`，期望过时。现改为逐函数验证 errno reset/capture、normalizer、errno restore 和 status return。
+- 两项均为 checker-only 修正，不修改产品 IPv6 cleanup 或 DDNS_TO C 运行逻辑。
 
 ## 下一步第一项
-1. 检查本次 notification checker 修复提交的 exact-head XY-C1：如 PASS，继续确认 Build、TRX、artifact；如 FAIL 读 log。
-2. 独立修复 `f391953...` WAN route workflow 对 `clear_all_addr6/route6` 的 stale raw-return source contract，改为捕获 wait status、errno、`rc_service_system_command_status()` 与 errno restore 顺序。
-3. 跟进 `2b067d9...` Wireless radio state #52080367428、XY-C1 #52080367353、AI handoff #52080367463 和 pending/in-progress actions；继续审查 `write_storage_to_mtd()` / `erase_storage()` raw wait-status errno-domain 泄漏。
+1. 检查 `136433e...` 上的 exact-head XY-C1 notification checker；继续检查 build/TRX/artifact 是否全部完成。
+2. 检查本次 WAN route checker 修复 exact-head run；若 PASS，回查其他 `f391953...` pending 的 Process inventory 与 MiniUPnP results。
+3. 跟进 `2b067d9...` Wireless radio state #52080367428、XY-C1 #52080367353、AI handoff #52080367463；PENDING 时继续独立 source audit。
+4. 修复 `write_storage_to_mtd()` / `erase_storage()` 将 `doSystem()` 原始 wait status 作为 RC API 返回值的问题；补充回归覆盖和 workflow source contract，保持已有 storage persistence sequencing。
 
 ## 验证边界
-- 无完整本地 checkout；未声称本地执行 Python checker、GNU89/ASan/UBSan 或 MIPS build。本次仅修改静态断言，待对应 exact-head CI。
-- L3 需要同一 SHA 的 XY-C1 Build、TRX verification、artifact upload 均 PASS；实体设备 L4 未验证。
+- 无完整本地 checkout，未声称本地 checker、GNU89/ASan/UBSan 或 MIPS build 执行通过。本次更改仅 workflow assertions，等待 exact-head Actions。
+- L3 需要同一 SHA 的 XY-C1 Build、TRX verification、artifact upload 全 PASS；L4 实体设备尚未验证。
 ---
 
 # 2026-12-26 接力检查点（最新）
