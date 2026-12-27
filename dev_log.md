@@ -1,3 +1,9 @@
+## 2026-12-27 — Correct detect_internet LAN DHCP identity gate matcher
+
+- Parent detect_internet signal run `52030405813` failed at inline Python line 502 in `.github/workflows/detect-internet-signal-stability.yml`. The checker searched for `errno != ENOENT && errno != ESRCH`, but `stop_udhcpc_lan()` stores `errno > 0 ? errno : EIO` in `signal_errno` and gates against `signal_errno != ENOENT && signal_errno != ESRCH`.
+- Updated the workflow contract to match `signal_errno` and strengthened it to assert signal errno capture → ENOENT/ESRCH identity gate → diagnostic → `rc_service_lifecycle_restore_errno(signal_errno)` → return, all before the separate 300ms deconfig grace wait. Source-order simulation against current `net_lan.c` passed. No production C changed.
+- Exact PID1 `52031319289` on `b71f056`, SSH `52031583511` on `607bc9c`, and networkmap `52031695061` on `1cf014c` PASS. Process `52031838269` on `9678426` QUEUED at last poll. Exact-head detect-internet run required. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Fix Process checker initialization order
 
 - Exact Process run `52031441041` on `707666d` passed its previous IAPP multiline matcher and then failed at checker line 3365 with `NameError: service_status_test is not defined`. The fixture file was loaded only later in the same top-level script.
