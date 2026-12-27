@@ -89,18 +89,19 @@ def main() -> None:
     # The NDIS ifconfig helper is also a required system() operation.
     # Do not merge its encoded wait status into the errno-style WAN result.
     launch = function_body(usb_modem, "launch_wan_usbnet(int unit)")
-    interface_call = "interface_wait_status = doSystem("
-    interface_call_at = launch.index(interface_call)
-    interface_errno_clear_at = launch.rfind("errno = 0;", 0, interface_call_at)
-    interface_errno_capture_at = launch.index("interface_command_errno = errno;", interface_call_at)
+    launch_compact = "".join(launch.split())
+    interface_call = "interface_wait_status=doSystem("
+    interface_call_at = launch_compact.index(interface_call)
+    interface_errno_clear_at = launch_compact.rfind("errno=0;", 0, interface_call_at)
+    interface_errno_capture_at = launch_compact.index("interface_command_errno=errno;", interface_call_at)
     interface_normalize = (
-        "interface_status = rc_service_system_command_status("
-        "interface_wait_status, interface_command_errno);"
+        "interface_status=rc_service_system_command_status("
+        "interface_wait_status,interface_command_errno);"
     )
-    interface_normalize_at = launch.index(interface_normalize, interface_errno_capture_at)
-    interface_failure_gate = launch.index("if (interface_status != 0)", interface_normalize_at)
+    interface_normalize_at = launch_compact.index(interface_normalize, interface_errno_capture_at)
+    interface_failure_gate = launch_compact.index("if(interface_status!=0)", interface_normalize_at)
     require(
-        "ifconfig %s mtu %d up %s" in launch
+        '"ifconfig%smtu%d up%s"' in launch_compact
         and interface_errno_clear_at < interface_call_at < interface_errno_capture_at
         < interface_normalize_at < interface_failure_gate
         and '"USB modem WAN interface %s bring-up failed (status=%d, wait_status=%d, errno=%d)"' in launch,
