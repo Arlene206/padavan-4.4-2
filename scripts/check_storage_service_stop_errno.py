@@ -33,7 +33,7 @@ assert ftp.index("errno=0;status=kill_services(") < ftp.index(
     "stop_errno=rc_service_stop_failure_errno(status,errno);"
 )
 assert "failure_errno=storage_service_stop_failure_errno(status,stop_errno,final_state,probe_errno);" in ftp
-ftp_log = ftp.index('logmessage("FTP server",')
+ftp_log = ftp.index('logmessage("FTPserver",')
 ftp_restore = ftp.index("rc_service_lifecycle_restore_errno(failure_errno);", ftp_log)
 ftp_return = ftp.index("returnresult;", ftp_restore)
 assert ftp_log < ftp_restore < ftp_return
@@ -42,7 +42,7 @@ samba = "".join(body("stop_samba_locked(int force_stop)").split())
 assert samba.index("errno=0;stop_status=kill_services(") < samba.index(
     "stop_errno=rc_service_stop_failure_errno(stop_status,errno);"
 )
-stop_log = samba.index('logmessage("Samba Server","one or more requested Samba daemons did not stop")')
+stop_log = samba.index('logmessage("SambaServer","one or more requested Samba daemons did not stop")')
 stop_restore = samba.index("rc_service_lifecycle_restore_errno(stop_errno);", stop_log)
 stop_return = samba.index("returnstop_status;", stop_restore)
 assert stop_log < stop_restore < stop_return

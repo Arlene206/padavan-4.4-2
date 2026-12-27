@@ -1,3 +1,11 @@
+## 2026-12-27 — Fix whitespace normalization in storage errno checker
+
+- Exact-SHA Storage daemon stop errno run #52128680041 on `dd91b3f9c471b5ddfea81b470a38f60f7ec78773`: GNU89 storage policy test PASS; checker failed because it compacts function bodies with `"".join(body.split())` but its new FTP/Samba log-message searches still included spaces inside the quoted component names.
+- Updated the two source-contract strings to their normalized spellings (`FTPserver` and `SambaServer`). This is a checker-only correction; production code and the C regression remain unchanged.
+- Re-run the storage stop errno workflow on the next exact main SHA to close this CI thread.
+
+---
+
 ## 2026-12-27 — Preserve first error on router-mode AP DHCP refusal
 
 - A narrow follow-up found the router-mode refusal path could overwrite an earlier old-LAN-address snapshot errno with the later AP udhcpc-stop errno, then lose that cause again in its diagnostic log.
