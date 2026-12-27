@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `9678426f727c2869f1d93cac0de1a1c790abf904`; PID 1, SSH and networkmap source-check workflows now have exact-head PASS results on their respective earlier commits. The Process checker fixture declaration is moved before its first use. This slice fixes the detect_internet checker’s stale `errno` variable-name matcher.
+- Active source/test baseline at this checkpoint: main SHA `c439a2819b6718f2563a5391549dbdde23161074`; PID 1, SSH and networkmap source-check workflows have exact-head PASS results on their respective earlier commits. The Process checker fixture declaration is moved before first use; exact Process run remains active. Detect_internet now matches `signal_errno`; its first rerun exposed only a follow-up assertion-order NameError, fixed in this slice.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,22 +51,21 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Product source/test baseline remains `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; descendants through `9678426` modify source checkers/docs only. Exact firewall first-errno Actions on `dd3f14a` PASS.
-2. Confirmed exact-head checker fixes: PID 1 notification queue `52031319289` on `b71f056` PASS; SSH detached startup rollback `52031583511` on `607bc9c` PASS; networkmap signal lifecycle `52031695061` on `1cf014c` PASS.
-3. Process lifecycle run `52031838269` on exact `9678426f727c2869f1d93cac0de1a1c790abf904` was QUEUED at last poll. Previous run `52031441041` on `707666d` failed only after reaching a new `NameError: service_status_test is not defined`; this commit moves the fixture read before its first use. Require the new run to advance through steps 130–153.
-4. Detect_internet signal workflow run `52030405813` on parent `08b39b6` failed at inline checker line 502 because it searched `errno != ENOENT && errno != ESRCH`, while actual `stop_udhcpc_lan()` uses the scoped local `signal_errno`. This commit now checks the real `signal_errno` condition and explicitly verifies the saved-error → identity gate → diagnostic → errno restore → return sequence before the independent deconfig wait path. No production C changed.
-5. Continue from exact current CI evidence; no repeat of already-PASS PID1/SSH/networkmap audits. Local C/Python execution NOT RUN; current-source XY-C1 L3 NOT VERIFIED; physical router L4 NOT VERIFIED.
+1. Product-source baseline remains `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; commits through `c439a28` changed checker/docs only. Firewall, PID1, SSH and networkmap workflows have exact prior PASS results.
+2. Process run `52031838269` on exact `9678426f727c2869f1d93cac0de1a1c790abf904` was IN_PROGRESS at last poll. It should now pass the earlier IAPP assertion and `service_status_test` initialization; inspect step129 and then all steps130–153.
+3. Detect_internet run `52031905228` on exact `c439a2819b6718f2563a5391549dbdde23161074` passed compiled GNU89 policy tests (steps3–6), then failed step7 with `NameError: lan_release_wait is not defined`. The checker had introduced an order assertion before assigning `lan_release_wait`; this commit moves that assignment above the assertion, retaining the full signal_errno identity-gate → diagnostic → errno restore → early return → grace wait ordering.
+4. Exact previous checker validations: PID1 `52031319289` on `b71f056` PASS; SSH `52031583511` on `607bc9c` PASS; networkmap `52031695061` on `1cf014c` PASS. Do not repeat these.
+5. Local tests NOT RUN. Current-source XY-C1 L3 NOT VERIFIED; physical router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- Exact `dd3f14a` Firewall Startup Stability run `52030565631` PASS.
-- Exact `b71f056` PID 1 notification queue run `52031319289` PASS.
-- Exact `607bc9c` SSH detached startup rollback run `52031583511` PASS.
-- Exact `1cf014c` networkmap signal lifecycle run `52031695061` PASS.
-- Process run `52031838269` on `9678426` QUEUED at last poll. Prior `707666d` run `52031441041` failed step129 on a `NameError` from a checker fixture declaration below its first use; correction is in current checker.
-- Detect_internet parent run `52030405813` failed from stale `errno` vs `signal_errno` token; corrected matcher and stronger scoped errno-restoration assertions committed in this slice; exact-head workflow pending.
-- This slice changes only detect-internet workflow checker plus handoff/log; production source and C tests unchanged. Local tests NOT RUN.
-- Current-source XY-C1 L3 NOT VERIFIED; L4 NOT VERIFIED.
+- Firewall Startup Stability exact `dd3f14a` run `52030565631` PASS.
+- PID1 exact `b71f056` run `52031319289` PASS.
+- SSH exact `607bc9c` run `52031583511` PASS.
+- Networkmap exact `1cf014c` run `52031695061` PASS.
+- Process `52031838269` on `9678426` IN_PROGRESS at last poll; steps129–153 pending.
+- Detect_internet exact `c439a28` run `52031905228` FAILED step7 only because the new order assertion referenced `lan_release_wait` before its assignment. C policy compile/runtime steps3–6 PASSED. This slice fixes the Python assertion order; exact-head rerun required.
+- This slice updates the workflow checker and handoff/log only; production C/tests unchanged. Local tests NOT RUN. XY-C1 L3/L4 NOT VERIFIED.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
@@ -76,10 +75,10 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 ## Exact first action for the next GPT
 
 Fetch live `main` and inspect exact-head Actions:
-- Detect_internet signal lifecycle: confirm `signal_errno` identity-gate matcher and full normal-context dispatch/wakeup/service wiring contract PASS.
-- Process Lifecycle Regression `52031838269` on `9678426`: verify fixture NameError is gone and steps 130–153 execute; repair the next failure if any.
-- Networkmap exact `52031695061` on `1cf014c`, SSH exact `52031583511` on `607bc9c`, and PID1 exact `52031319289` on `b71f056` are PASS; do not repeat those checks.
-- After CI checker cleanup, return to one real P1 RC/PID1 code task from `REFACTOR_ROADMAP.md`, with caller-backed regression tests. XY-C1 L3/L4 remain separate gates.
+- Detect_internet new rerun: confirm step7 gets past `lan_release_wait` and all normal-context dispatch/wakeup/service wiring assertions pass.
+- Process `52031838269` on exact `9678426`: inspect the completed run, step129 and downstream steps130–153. Repair the first failure without weakening safety contracts.
+- Firewall, PID1, SSH and networkmap exact runs above are PASS; no repeat audit needed.
+- After checker gates close, make the next distinct caller-backed P1 RC/service or network/router-state source fix from `REFACTOR_ROADMAP.md`. XY-C1 L3 and hardware L4 remain separate.
 ## Standing rules
 
 - Modify source, add or extend the focused regression, commit one logical slice atomically, then inspect Actions for that exact SHA. If PASS, continue. If FAIL, read the job log and correct the cause. If PENDING, continue independent work.

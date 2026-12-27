@@ -1,3 +1,9 @@
+## 2026-12-27 — Fix detect_internet checker assertion initialization order
+
+- Exact detect_internet run `52031905228` on `c439a28` passed all four GNU89 compile/runtime regression steps, then failed step7 with `NameError: lan_release_wait is not defined`. The new scoped-errno order assertion referred to that offset before its subsequent assignment.
+- Moved the `lan_release_wait` offset lookup immediately before the assertion. This is a checker-only ordering repair; the enforced source sequence remains release signal → capture scoped `signal_errno` → absent/stale identity gate → diagnostic → errno restore → return → grace wait. Production C unchanged; new exact-head workflow required.
+- Process run `52031838269` on `9678426` was still in progress at last poll. PID1 `52031319289`, SSH `52031583511`, and networkmap `52031695061` exact ancestor runs PASS. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Correct detect_internet LAN DHCP identity gate matcher
 
 - Parent detect_internet signal run `52030405813` failed at inline Python line 502 in `.github/workflows/detect-internet-signal-stability.yml`. The checker searched for `errno != ENOENT && errno != ESRCH`, but `stop_udhcpc_lan()` stores `errno > 0 ? errno : EIO` in `signal_errno` and gates against `signal_errno != ENOENT && signal_errno != ESRCH`.

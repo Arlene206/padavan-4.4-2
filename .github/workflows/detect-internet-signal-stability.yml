@@ -591,8 +591,8 @@ jobs:
           lan_identity_log = lan_dhcp_stop.index("refusing LAN DHCP stop: PID identity is unknown", lan_identity_gate)
           lan_identity_restore = lan_dhcp_stop.index("rc_service_lifecycle_restore_errno(signal_errno);", lan_identity_log)
           lan_identity_return = lan_dhcp_stop.index("return -1;", lan_identity_restore)
-          assert lan_release < lan_signal_errno < lan_identity_gate < lan_identity_log < lan_identity_restore < lan_identity_return < lan_release_wait
           lan_release_wait = lan_dhcp_stop.index("service_wait_microseconds(300000U)")
+          assert lan_release < lan_signal_errno < lan_identity_gate < lan_identity_log < lan_identity_restore < lan_identity_return < lan_release_wait
           lan_wait_failure = lan_dhcp_stop.index("if (wait_status != 0)", lan_release_wait)
           lan_wait_errno = lan_dhcp_stop.index("wait_status = errno > 0 ? errno : EIO;", lan_wait_failure)
           lan_wait_log = lan_dhcp_stop.index("refusing LAN DHCP stop: deconfig grace wait failed", lan_wait_errno)
