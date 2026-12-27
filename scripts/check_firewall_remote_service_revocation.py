@@ -116,6 +116,63 @@ assert "#if defined(APP_WIREGUARD)" in remote_stops
 assert "stop_wireguard" in remote_stops
 assert "firewall_startup_policy_stop_protected_listeners_if_denied(" in remote_stop_body
 
+protected_array_start = SERVICES.index(
+    "services_protected_listener_boot_stop_functions[] = {"
+)
+protected_array_end = SERVICES.index("};", protected_array_start)
+protected_stops = SERVICES[protected_array_start:protected_array_end]
+for stop_call in (
+    "request_rwfs_optware_firewall_revoke",
+    "request_storage_optware_firewall_revoke",
+    "stop_httpd",
+    "stop_telnetd",
+    "stop_udpxy",
+    "stop_smartdns",
+    "stop_xupnpd",
+    "services_stop_frps",
+    "stop_sshd",
+    "stop_dnsforwarder",
+    "stop_adguardhome",
+    "stop_ss",
+    "stop_ttyd",
+    "stop_aldriver",
+    "stop_vlmcsd",
+    "stop_iperf3",
+):
+    assert stop_call in protected_stops
+for macro, stop_call in (
+    ("USE_NAND_FLASH", "request_rwfs_optware_firewall_revoke"),
+    ("USE_STORAGE", "request_storage_optware_firewall_revoke"),
+    ("APP_SMARTDNS", "stop_smartdns"),
+    ("APP_XUPNPD", "stop_xupnpd"),
+    ("APP_FRP", "services_stop_frps"),
+    ("APP_SSHD", "stop_sshd"),
+    ("APP_DNSFORWARDER", "stop_dnsforwarder"),
+    ("APP_ADGUARDHOME", "stop_adguardhome"),
+    ("APP_SHADOWSOCKS", "stop_ss"),
+    ("APP_TTYD", "stop_ttyd"),
+    ("APP_ALDRIVER", "stop_aldriver"),
+    ("APP_VLMCSD", "stop_vlmcsd"),
+    ("APP_IPERF3", "stop_iperf3"),
+):
+    assert "#if defined(" + macro + ")" in protected_stops
+    assert stop_call in protected_stops
+
+boot_preflight = body(
+    SERVICES,
+    "services_prepare_boot_listener_policy(int allow_protected_listeners,",
+)
+assert "firewall_startup_policy_stop_boot_listener_groups_if_denied(" in boot_preflight
+for token in (
+    "&protected_result", "&remote_result", "&upnp_result",
+    "services_protected_listener_boot_stop_functions",
+    "services_remote_listener_boot_stop_functions",
+    "services_upnp_boot_stop_functions",
+    "protected_result.saved_errno", "remote_result.saved_errno",
+    "upnp_result.saved_errno",
+):
+    assert token in boot_preflight
+
 boot_setter = body(SERVICES, "services_set_vpn_server_boot_start_allowed(")
 assert "vpn_server_runtime_start_allowed = vpn_server_boot_start_allowed;" in boot_setter
 remote_gate = body(SERVICES, "services_remote_listener_start_status(")
