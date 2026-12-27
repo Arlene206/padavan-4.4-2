@@ -2528,7 +2528,7 @@ jobs:
           disable_pos = inic.index(disable_marker)
           assert disable_pos >= 0, "start_inic_mii: missing force-disable path"
           disable_path = inic[disable_pos:]
-          down_call = "cleanup_status = wireless_startup_disable_interfaces("
+          down_call = "interface_cleanup_status = wireless_startup_disable_interfaces("
           down_argument = "&all_started, inic_cleanup_ifnames,"
           assert down_call in disable_path and down_argument in disable_path, (
               "start_inic_mii: rai0 must be down before a bridge detach is attempted")
@@ -2537,14 +2537,20 @@ jobs:
               (rc / "tests/wireless_radio_policy.c").read_text()
           )
           disable_steps = (
-              "cleanup_status = wireless_startup_disable_interfaces(",
-              "operation_status = phy_isolate_inic(1);",
-              "operation_status = phy_disable_inic(1);",
+              "interface_cleanup_status = wireless_startup_disable_interfaces(",
+              "isolation_cleanup_status = phy_isolate_inic(1);",
+              "rgmii_cleanup_status = phy_disable_inic(1);",
+              "cleanup_status = wireless_inic_start_cleanup_failure_status(",
+              "*cleanup_failure_status_out = wireless_radio_status_merge(",
               "cpu_gpio_set_pin(1, 0);",
           )
           disable_positions = [disable_path.index(step, down_pos) for step in disable_steps]
           assert disable_positions == sorted(disable_positions), (
-              "start_inic_mii: force-disable must continue isolation/RGMII/reset after interface cleanup"
+              "start_inic_mii: force-disable must continue and report interface/isolation/RGMII cleanup before reset"
+          )
+          assert "if (cleanup_status != 0)" in disable_path
+          assert "test_inic_force_disable_failure_is_reported_to_bridge" in (
+              (rc / "tests/wireless_radio_policy.c").read_text()
           )
           assert "wireless_bridge_membership_record(&all_started, ifname_inic, 0);" not in disable_path
           assert down_pos < disable_path.index("return wireless_radio_startup_result(all_started);")

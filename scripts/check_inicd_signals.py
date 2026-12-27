@@ -412,6 +412,26 @@ assert inic_start_compact.index(radio_on_transition) < inic_start_compact.index(
 assert "phy_isolate_inic(0)" not in inic_start_compact
 assert "wireless_inic_radio_disable_hardware(" not in inic_start_compact
 assert 'doSystem("iwpriv %s set %s=%d", ifname_inic, "RadioOn", 0)' not in inic_start_compact
+
+# A disabled iNIC must report incomplete port/VIF teardown through the
+# cleanup-status output so init_bridge() cannot expose br0 on uncertainty.
+disable_marker = "/* Force-disable path: confirm interface-down before bridge detach. */"
+disable_pos = inic_start.index(disable_marker)
+disable_path = inic_start[disable_pos:]
+disable_steps = (
+    "interface_cleanup_status = wireless_startup_disable_interfaces(",
+    "isolation_cleanup_status = phy_isolate_inic(1);",
+    "rgmii_cleanup_status = phy_disable_inic(1);",
+    "cleanup_status = wireless_inic_start_cleanup_failure_status(",
+    "*cleanup_failure_status_out = wireless_radio_status_merge(",
+)
+disable_positions = [disable_path.index(step) for step in disable_steps]
+assert disable_positions == sorted(disable_positions)
+assert "if (cleanup_status != 0)" in disable_path
+assert "test_inic_force_disable_failure_is_reported_to_bridge" in read(
+    "trunk/user/rc/src/tests/wireless_radio_policy.c"
+)
+
 radio_policy_test = read("trunk/user/rc/src/tests/wireless_radio_policy.c")
 assert "test_inic_radio_enable_orders_power_before_unisolation_and_publication" in radio_policy_test
 assert "test_inic_radio_disable_isolates_before_power_off_and_publication" in radio_policy_test

@@ -1960,23 +1960,41 @@ fail_start:
 	}
 
 	/* Force-disable path: confirm interface-down before bridge detach. */
-	cleanup_status = wireless_startup_disable_interfaces(
+	interface_cleanup_status = wireless_startup_disable_interfaces(
 		&all_started, inic_cleanup_ifnames,
 		sizeof(inic_cleanup_ifnames) / sizeof(inic_cleanup_ifnames[0]), 1);
 
-	operation_status = phy_isolate_inic(1);
-	if (operation_status != 0)
+	isolation_cleanup_status = phy_isolate_inic(1);
+	if (isolation_cleanup_status != 0)
 		logmessage(LOGNAME, "failed to isolate disabled iNIC port (status=%d)",
-			   operation_status);
+			   isolation_cleanup_status);
 	all_started = wireless_radio_startup_status(
-		all_started, wireless_radio_status_success(operation_status));
+		all_started, wireless_radio_status_success(isolation_cleanup_status));
 
-	operation_status = phy_disable_inic(1);
-	if (operation_status != 0)
+	rgmii_cleanup_status = phy_disable_inic(1);
+	if (rgmii_cleanup_status != 0)
 		logmessage(LOGNAME, "failed to disable iNIC RGMII port (status=%d)",
-			   operation_status);
+			   rgmii_cleanup_status);
 	all_started = wireless_radio_startup_status(
-		all_started, wireless_radio_status_success(operation_status));
+		all_started, wireless_radio_status_success(rgmii_cleanup_status));
+
+	/*
+	 * An incomplete iNIC disable is a LAN-bridge safety failure, not merely
+	 * an optional AP startup error. Feed the complete teardown result to the
+	 * same bridge gate used by startup rollback.
+	 */
+	cleanup_status = wireless_inic_start_cleanup_failure_status(
+		interface_cleanup_status, isolation_cleanup_status,
+		rgmii_cleanup_status);
+	if (cleanup_status != 0) {
+		if (cleanup_failure_status_out)
+			*cleanup_failure_status_out = wireless_radio_status_merge(
+				*cleanup_failure_status_out, cleanup_status);
+		logmessage(LOGNAME,
+			   "iNIC force-disable rollback incomplete (interface=%d isolation=%d rgmii=%d)",
+			   interface_cleanup_status, isolation_cleanup_status,
+			   rgmii_cleanup_status);
+	}
 
 	/* Raise iNIC reset pin regardless of preceding cleanup failures. */
 	cpu_gpio_set_pin(1, 0);

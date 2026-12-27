@@ -1,3 +1,11 @@
+## 2026-12-27 — Propagate incomplete forced iNIC disable into the LAN bridge gate
+
+- Found a fail-closed gap in `start_inic_mii()` when `inic_disable=1`: the code correctly attempted guest/main VIF shutdown, switch isolation and RGMII disable, and returned a failed primary status if any step failed, but did not publish that teardown failure through `cleanup_failure_status_out`. `init_bridge()` deliberately treats optional radio-start errors separately from incomplete rollback, so it could otherwise bring up `br0` after an unverified iNIC force-disable.
+- The force-disable path now captures all three cleanup results, keeps attempting later steps, normalizes/aggregates them with `wireless_inic_start_cleanup_failure_status()`, and merges any failure into the AP cleanup channel consumed by `bridge_setup_status`. Reset still runs regardless.
+- Added a policy regression proving force-disable cleanup reaches the bridge status channel and preserves an earlier failure. Updated both wireless and iNIC source-contract checks. Exact-head Actions are pending; no local GNU89/ASan, MIPS/TRX or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Follow AP/router-aware iNIC guest shutdown in source contracts
 
 - Exact-head Wireless radio state run #52106758197 and iNIC signal lifecycle run #52106758109 on `fb420c2a0b10c25426fd7f4f902d18b2f09401cf` failed only in their final shutdown source assertions: both still searched for the removed fixed `wireless_stop_interface(IFNAME_INIC_GUEST, IFNAME_INIC_GUEST_VLAN)` call. Production `stop_wifi_all_rt()` now delegates guest teardown to `wireless_guest_rt_ap_rollback(&guest_cleanup)`, which selects the verified AP/router bridge port and attempts both candidate ports when mode is unknown.

@@ -1623,6 +1623,28 @@ test_inic_start_cleanup_failure_is_separate_from_primary(void)
 }
 
 static int
+test_inic_force_disable_failure_is_reported_to_bridge(void)
+{
+	int cleanup_failure_status_out = 0;
+	int cleanup_status;
+
+	cleanup_status = wireless_inic_start_cleanup_failure_status(
+		0, EACCES, ENOSPC);
+	if (cleanup_status != -EACCES)
+		return 1;
+
+	cleanup_failure_status_out = wireless_radio_status_merge(
+		cleanup_failure_status_out, cleanup_status);
+	if (cleanup_failure_status_out != cleanup_status)
+		return 1;
+
+	/* A previous cleanup failure keeps precedence over this later failure. */
+	cleanup_failure_status_out = wireless_radio_status_merge(
+		-EBUSY, cleanup_status);
+	return cleanup_failure_status_out != -EBUSY;
+}
+
+static int
 test_radio_command_wait_status_is_not_misreported_as_errno(void)
 {
 	return wireless_radio_command_error_status(0, EACCES) != 0 ||
@@ -2555,6 +2577,7 @@ main(void)
 	    test_inic_radio_power_off_failure_does_not_publish() ||
 	    test_inic_start_failure_preserves_primary_errno() ||
 	    test_inic_start_cleanup_failure_is_separate_from_primary() ||
+	    test_inic_force_disable_failure_is_reported_to_bridge() ||
 	    test_radio_command_wait_status_is_not_misreported_as_errno() ||
 	    test_inic_radio_initial_isolation_failure_prevents_power_on() ||
 	    test_inic_radio_txpower_failure_rolls_back_without_unisolation() ||
