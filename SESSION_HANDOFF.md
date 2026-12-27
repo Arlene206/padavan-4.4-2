@@ -9,11 +9,13 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before the errno-helper include cleanup: `3c2c73f3f779fcc2d97da96621585625216ecd79` (`fix(rc): preserve bridge setup operation errno`).
+- Current `main` before the bridge wait checker repair: `4a6b4e9d580c2cbd68cc0967cc3fc8fd118b494d` (`fix(rc): remove duplicate errno helper include`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
+
+- Exact bridge workflow on source SHA 3c2c73f3f779fcc2d97da96621585625216ecd79: run #52164075818 compiled and passed the GNU89 bridge policy regression, shared EINTR service-wait regression, LAN restart stop-stage regression and AP-DHCP teardown ordering, then failed only in scripts/check_bridge_init_waits.py:319. The checker expected direct operation_status = set_interface_hwaddr(...) assignments; the production source intentionally uses RC_BRIDGE_CAPTURE_STATUS(...) to snapshot/normalize errno before recording. No production compile or policy test failed. The checker now accepts the wrapper for the 12 errno-bearing calls while retaining direct assignment requirements for the three nonwrapped operations.
 
 - Exact parent ce044d263895069659a00309439e8ced0455a6db XY-C1 run #52163639584 stopped at `scripts/check_service_start_errno_header.py`: `net_lan.c` contained two direct service_start_status.h includes (the loopback slice added a duplicate because one already existed). All preceding XY-C1 native policy regressions passed; RWFS/Optware checks and firmware build/TRX/upload were skipped. Removed the redundant second include; the existing direct include remains, so the include-scope contract is restored.
 
@@ -56,7 +58,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and check exact-head Actions for the bridge errno slice and include-cleanup commit. Confirm the service_start_status include-scope check now passes, then inspect bridge-policy and XY-C1 results. Require a completed MIPS cross-build, TRX verification and artifact upload before claiming firmware validation.
-2. Parent ce044d263895069659a00309439e8ced0455a6db XY-C1 run #52163639584 failed only at the direct-include policy because net_lan.c had a duplicate service_start_status.h include. All preceding native policy regressions passed; RWFS/Optware validation and firmware outputs were skipped. The duplicate was removed in the next commit. Its exact parent Process inventory #52163639496 and the majority of regression workflows passed; Wireless DBDC #52163639549 and UDP framing #52163639324 were still running, while NVRAM audit #52163639667 was cancelled.
-3. The bridge slice on 3c2c73f3f779fcc2d97da96621585625216ecd79 wraps 18 legacy -1/errno operations before first-error recording and adds policy unit/source-contract checks. It has not yet received a complete exact-head CI result.
-4. Next source audit: inspect create_vlan_iface(), gen_ralink_config_*(), switch_config_*() and bridge wait/guest rollback helpers for additional negative errno ABI paths. Trace each producer before modifying its caller. Keep complete-tree, atomic main-only commits with non-forced expected-SHA updates; backup remains immutable.
+1. Fetch live main and inspect exact-head push Actions after the bridge wait checker repair. Confirm the bridge workflow passes its final source contract, and confirm XY-C1 passes the service-start include-scope check then RWFS/Optware integration before considering MIPS build/TRX/upload.
+2. Source SHA 3c2c73f3f779fcc2d97da96621585625216ecd79 bridge workflow #52164075818: GNU89 bridge policy regression, shared EINTR wait regression, LAN restart stop-stage regression and AP-DHCP teardown ordering all PASS; only final scripts/check_bridge_init_waits.py:319 failed on an obsolete direct-assignment expectation. The checker now accepts RC_BRIDGE_CAPTURE_STATUS for errno-bearing operations while retaining direct-assignment requirements for the three nonwrapped operations.
+3. Current main baseline for the checker repair: 4a6b4e9d580c2cbd68cc0967cc3fc8fd118b494d, which removed the redundant service_start_status.h include after XY-C1 parent ce run #52163639584 failed the include-scope check. Verify the include-scope step on descendant exact SHA.
+4. Continue the caller ABI audit after the checker repair: inspect create_vlan_iface(), gen_ralink_config_*(), switch_config_*() and bridge wait/guest rollback helpers. Trace each producer's errno and cleanup behavior before changing callers. Atomic main-only commits; immutable backup unchanged; no development branches or PRs.

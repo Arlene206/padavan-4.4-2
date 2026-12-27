@@ -298,25 +298,34 @@ for marker in (
 bridge_up_policy = function_body(policy, "rc_bridge_init_bridge_up_allowed(")
 assert "return rc_bridge_init_bridge_up_block_status(" in " ".join(bridge_up_policy.split())
 assert "int bridge_setup_status = 0;" in bridge
-for call, operation in (
-    ("set_interface_hwaddr(IFNAME_MAC, lan_hwaddr)", "set MAC interface address"),
-    ("ifconfig(IFNAME_MAC, IFUP, NULL, NULL)", "bring up MAC interface"),
-    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create MAC VLAN1"),
-    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create AP MAC VLAN1"),
-    ("init_bridge_add_bridge(IFNAME_BR)", "create LAN bridge"),
-    ("br_set_stp(IFNAME_BR, 0)", "set LAN bridge STP"),
-    ("br_set_fd(IFNAME_BR, 2)", "set LAN bridge forward delay"),
-    ("set_interface_hwaddr(IFNAME_BR, lan_hwaddr)", "set LAN bridge address"),
-    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create GMAC2 VLAN1"),
-    ("br_add_del_if(IFNAME_BR, \"eth2.1\", 1)", "attach GMAC2 VLAN1"),
-    ("br_add_del_if(IFNAME_BR, IFNAME_LAN, 1)", "attach router LAN port"),
-    ("br_add_del_if(IFNAME_BR, IFNAME_LAN, 1)", "attach AP LAN port"),
-    ("br_add_del_if(IFNAME_BR, IFNAME_MAC, 1)", "attach AP MAC port"),
-    ("ifconfig(IFNAME_MAC2, IFUP, NULL, NULL)", "bring up GMAC2 secondary interface"),
-    ("br_add_del_if(IFNAME_BR, IFNAME_MAC2, 1)", "attach GMAC2 secondary interface"),
+for call, operation, captured_errno in (
+    ("set_interface_hwaddr(IFNAME_MAC, lan_hwaddr)", "set MAC interface address", True),
+    ("ifconfig(IFNAME_MAC, IFUP, NULL, NULL)", "bring up MAC interface", True),
+    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create MAC VLAN1", False),
+    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create AP MAC VLAN1", False),
+    ("init_bridge_add_bridge(IFNAME_BR)", "create LAN bridge", False),
+    ("br_set_stp(IFNAME_BR, 0)", "set LAN bridge STP", True),
+    ("br_set_fd(IFNAME_BR, 2)", "set LAN bridge forward delay", True),
+    ("set_interface_hwaddr(IFNAME_BR, lan_hwaddr)", "set LAN bridge address", True),
+    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create GMAC2 VLAN1", False),
+    ("br_add_del_if(IFNAME_BR, \"eth2.1\", 1)", "attach GMAC2 VLAN1", True),
+    ("br_add_del_if(IFNAME_BR, IFNAME_LAN, 1)", "attach router LAN port", True),
+    ("br_add_del_if(IFNAME_BR, IFNAME_LAN, 1)", "attach AP LAN port", True),
+    ("br_add_del_if(IFNAME_BR, IFNAME_MAC, 1)", "attach AP MAC port", True),
+    ("ifconfig(IFNAME_MAC2, IFUP, NULL, NULL)", "bring up GMAC2 secondary interface", True),
+    ("br_add_del_if(IFNAME_BR, IFNAME_MAC2, 1)", "attach GMAC2 secondary interface", True),
 ):
-    capture = "operation_status = " + call + '; rc_bridge_init_record(&bridge_status, "' + operation + '", operation_status); bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);'
+    if captured_errno:
+        capture = "RC_BRIDGE_CAPTURE_STATUS(operation_status, " + call + "); rc_bridge_init_record(&bridge_status, \"" + operation + "\", operation_status); bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);'
+    else:
+        capture = "operation_status = " + call + '; rc_bridge_init_record(&bridge_status, \"" + operation + "\", operation_status); bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);'
     assert capture in bridge_compact, operation
+
+bridge_operation_status = function_body(policy, "rc_bridge_init_operation_status(")
+assert "if (operation_status >= 0)" in bridge_operation_status
+assert "return operation_errno > 0 ? operation_errno : EIO;" in bridge_operation_status
+assert "rc_bridge_init_operation_status(-1, EACCES) == EACCES" in test
+assert "rc_bridge_init_operation_status(-1, 0) == EIO" in test
 
 # The required iNIC MII prerequisite is intentionally wrapped in a block;
 # assert its status merge independently so multiline formatting is harmless.

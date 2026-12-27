@@ -1,3 +1,11 @@
+## 2026-12-27 — Align bridge init wait checker with errno-capturing operation wrapper
+
+- Exact bridge run #52164075818 for source SHA 3c2c73f3f779fcc2d97da96621585625216ecd79 compiled and passed the GNU89 bridge policy regression, shared EINTR service-wait regression, LAN restart stop-stage regression and AP-DHCP teardown-order check. Its final scripts/check_bridge_init_waits.py step failed at line 319 because the checker expected operation_status = set_interface_hwaddr(...) while the bridge source now intentionally invokes the operation through RC_BRIDGE_CAPTURE_STATUS(...).
+- Updated the source checker to distinguish the 12 legacy errno-bearing calls that must use the capture wrapper from the three create_vlan_iface()/init_bridge_add_bridge() calls that retain their own result policy. Added direct assertions for the bridge operation-status normalizer and its -1/errno unit tests.
+- This is checker drift; the bridge policy executable itself passed. The repair must be evaluated on its own exact head SHA. No local build or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Remove duplicate service-start errno helper include
 
 - XY-C1 run #52163639584 for parent ce044d263895069659a00309439e8ced0455a6db reached the service-start helper include-scope check after all preceding native policy regressions passed, then failed because net_lan.c had two direct service_start_status.h includes. One was already present before the loopback errno fix; the second was redundant.
