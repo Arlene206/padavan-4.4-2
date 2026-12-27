@@ -909,9 +909,19 @@ require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_par
         "copyscripts_seed_status=0" in copy_scripts and
         'if [ "$copyscripts_ca_status" -ne 0 ] || [ "$copyscripts_seed_status" -ne 0 ]; then' in copy_scripts and
         copy_scripts.rstrip().endswith("exit 0") and
-        'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in rc_router and
-        'boot_services_status = rc_first_service_start_status(' in rc_router and
-        "boot_services_status=rc_first_service_start_status(boot_services_status,copyscripts_status);" in rc_router_compact,
+        "int copyscripts_status, copyscripts_errno;" in rc_router and
+        "int copyscripts_wait_status;" in rc_router and
+        "errno = 0;" in rc_router and
+        'copyscripts_wait_status = system("/usr/bin/copyscripts.sh");' in rc_router and
+        "copyscripts_errno = errno;" in rc_router and
+        "copyscripts_status = rc_service_system_command_status(" in rc_router and
+        "copyscripts_wait_status, copyscripts_errno);" in rc_router and
+        "if (copyscripts_status != 0)" in rc_router and
+        "boot_services_status=rc_first_service_start_status(boot_services_status,copyscripts_status);" in rc_router_compact and
+        rc_router.index("errno = 0;", rc_router.index("copyscripts_wait_status = system(") - 200) < rc_router.index("copyscripts_wait_status = system(") and
+        rc_router.index("copyscripts_wait_status = system(") < rc_router.index("copyscripts_errno = errno;") <
+            rc_router.index("rc_service_system_command_status(", rc_router.index("copyscripts_wait_status = system(")) <
+            rc_router.index("boot_services_status = rc_first_service_start_status(", rc_router.index("copyscripts_wait_status = system(")),
         "CA extraction must validate an isolated stage and atomically publish checked CApath entries before boot readiness")
 require('ensure_trusted_child_directory() {' in copy_scripts and
         'ensure_storage_subdir "/etc/storage/dnsmasq.oversea"' in copy_scripts and

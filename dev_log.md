@@ -1,3 +1,11 @@
+## 2026-12-27 — 对齐 AliDDNS CA bootstrap 的 RC status contract
+
+- AliDDNS API transport run #52080881947（exact SHA 0298dcff23c46e710bc088841b23281306212b10）在 CA bootstrap compound source contract 失败。实际 shell implementation 的 stage extraction、trusted parent checks、CApath link identity、atomic publication、BusyBox mv -T 及 status tests 均满足 checker 的相关条件。
+- 唯一不匹配是 checker 期待旧的 `int copyscripts_status = system(...)`。当前 `init_router()` 已正确清零 errno、单独捕获 `copyscripts_wait_status` 和 `copyscripts_errno`，以 `rc_service_system_command_status()` 规范化，并将错误并入 `boot_services_status`。
+- 已更新 checker 检查真实 status capture/normalization/aggregation 顺序；不改产品 CA/RC 逻辑。新 exact-head AliDDNS workflow 待验证。
+- Parent SHA：feca1edbc4426ff33a37e988409137392c84b10e。
+
+---
 ## 2026-12-27 — 稳定 WAN IPv6 flush source contract
 
 - WAN route #52080708139（exact SHA bd05be44f68b6abd52c05a897fe4178c5b54b055）在更新后的 inline checker 中仍 FAIL，Python 报 line 1267。独立读取相同 SHA 的 net6.c 已确认 `clear_all_addr6()` 和 `clear_all_route6()` 均有 errno reset、wait status/errno capture、`rc_service_system_command_status()`、失败 errno restore 与规范返回。
