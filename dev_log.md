@@ -1,3 +1,12 @@
+## 2026-12-26 — Align compact 802.1x failure diagnostic matcher
+
+- Exact a02 SHA Process run `52029739265`, job `160873041925`, failed at source-contract step 128. The checker compacted `services.c` but its expected diagnostic literal used `802.1X authenticator launch failed`; actual code logs `802.1X startup failed`, which the same checker already asserted in its readable form.
+- Corrected the compact diagnostic literal for both radio bands. No production C or test behavior changed; the existing launch errno capture, normalization and rollback-order checks remain intact.
+- Exact a02 parallel PASS: 802.1x event loop `52029739358`, AI handoff `52029739268`, HTTPD `52029739441`, service ESRCH `52029739294`, LLTD `52029739288`, MiniUPnP options `52029739266`, select `52029739274`, UDP `52029739347`, SSDP M-SEARCH `52029739402`.
+- Process steps 129–152 were skipped after step 128. Local tests NOT RUN; exact-head Process rerun required.
+
+---
+
 ## 2026-12-26 — Fix compact 802.1x checker launch token
 
 - Exact production SHA `42216747759c87ce0faf5b1d56b7b99f492f358a`, Process workflow `52029321631`, failed step 128. The Python checker removes all whitespace from the function body but its expected compact launch token retained spaces after the commas in `eval(...)`; that assertion could never match either band.

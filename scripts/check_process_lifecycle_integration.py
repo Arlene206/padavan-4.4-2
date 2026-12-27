@@ -2823,8 +2823,8 @@ for band, block, stop_auth, stop_radio, status_var, errno_var, call in (
     assert f"if ({status_var} != 0)" in block
     assert f"errno=0;{status_var}={call};{errno_var}=errno;" in compact
     diagnostic_at = compact.index(
-        f'logmessage(LOGNAME,"{band}bootstartupaborted:802.1Xauthenticator'
-        'launchfailed(status=%d,errno=%d)",'
+        f'logmessage(LOGNAME,"{band}bootstartupaborted:802.1Xstartupfailed'
+        '(status=%d,errno=%d)",'
     )
     saved_errno_at = compact.index(f"{errno_var}=errno;")
     normalized_errno = f"rc_service_start_failure_errno({status_var},0)"
