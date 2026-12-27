@@ -2666,7 +2666,7 @@ jobs:
           assert "refusing to unmount RWFS" in rwfs_stop
           assert "errno != EINVAL && errno != ENOENT" in rwfs_stop
           assert "storage_optware_ubi_detach_complete(ubi_before, ubi_after)" in rwfs_stop
-          assert "return ENODEV;" in rwfs_stop and "return 0;" in rwfs_stop
+          assert "return mtd_lookup_status;" in rwfs_stop and "return 0;" in rwfs_stop
           assert "start_rwfs_optware(void)" in common_ex
           assert "retry_rwfs_optware(void)" in common_ex
 
@@ -3349,7 +3349,7 @@ jobs:
           assert "refusing to unmount RWFS" in rwfs_stop
           assert "errno != EINVAL && errno != ENOENT" in rwfs_stop
           assert "storage_optware_ubi_detach_complete(ubi_before, ubi_after)" in rwfs_stop
-          assert "return ENODEV;" in rwfs_stop and "return 0;" in rwfs_stop
+          assert "return mtd_lookup_status;" in rwfs_stop and "return 0;" in rwfs_stop
           assert "start_rwfs_optware(void)" in common_ex
           assert "retry_rwfs_optware(void)" in common_ex
 
