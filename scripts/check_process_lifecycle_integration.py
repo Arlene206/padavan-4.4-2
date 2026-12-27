@@ -3014,7 +3014,7 @@ for band, block in (("5GHz", restart_wifi_wl), ("2.4GHz", restart_wifi_rt)):
     )
     assert system_call in block
     assert errno_capture in block
-    assert status_normalize in block
+    assert "".join(status_normalize.split()) in "".join(block.split())
     assert "if (iappd_restart_status != 0)" in block
     message = "Ralink IAPP restart after " + band + " wireless restart failed (status=%d, errno=%d)"
     assert message in block

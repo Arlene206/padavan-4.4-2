@@ -1,3 +1,9 @@
+## 2026-12-27 — Fix remaining multiline IAPP presence assertion
+
+- Exact Process run `52031038732` on `0076f6c` failed at step 129 / `scripts/check_process_lifecycle_integration.py:3017`. The previous checker follow-up compacted the ordering offsets but still asserted the multiline `wireless_restart_system_status()` token against the raw C block; the first presence assertion therefore still failed.
+- Updated the presence assertion to normalize whitespace in both the expected call and live function block. A source-order simulation against both `restart_wifi_wl()` and `restart_wifi_rt()` confirmed errno clear → system() → errno capture → normalized status call → failure gate → status merge → return.
+- PID 1 notification queue run `52031319289` on exact `b71f056` was IN_PROGRESS at last poll; its ttyd matcher was fixed separately in parent `b71f056`. Exact `dd3f14a` Firewall Startup run `52030565631` PASS. No product C changed; local host tests NOT RUN. Current-source L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Normalize PID 1 ttyd status aggregation checker
 
 - Exact product-source parent `08b39b6`, PID 1 notification queue run `52030405708`, reached the final inline source contract and failed at line 449 with `ValueError: substring not found`. `start_services_once()` formats the `rc_service_start_status_with_errno()` aggregation call across two lines; the checker concatenated its expected string fragments but searched the raw source block.
