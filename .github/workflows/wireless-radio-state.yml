@@ -167,8 +167,8 @@ jobs:
 
           # WDS mode/apply/count are intentionally read together in one NVRAM transaction.
           for signature, band in (
-              ("start_wifi_wds_wl(int radio_on)", 1),
-              ("start_wifi_wds_rt(int radio_on)", 0),
+              ("start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)", 1),
+              ("start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)", 0),
           ):
               body = function_body(source, signature)
               compact = "".join(body.split())
@@ -451,8 +451,8 @@ jobs:
 
           # WDS callers consume the coherent mode/apply/count transaction instead.
           for signature, band in (
-              ("start_wifi_wds_wl(int radio_on)", 1),
-              ("start_wifi_wds_rt(int radio_on)", 0),
+              ("start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)", 1),
+              ("start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)", 0),
           ):
               body = function_body(source, signature)
               compact = "".join(body.split())
@@ -1507,16 +1507,16 @@ jobs:
                       )
 
           for name, ifnames in (
-              ("start_wifi_wds_wl", (
+              ("start_wifi_wds_wl_internal", (
                   "IFNAME_5G_WDS3", "IFNAME_5G_WDS2",
                   "IFNAME_5G_WDS1", "IFNAME_5G_WDS0",
               )),
-              ("start_wifi_wds_rt", (
+              ("start_wifi_wds_rt_internal", (
                   "IFNAME_2G_WDS3", "IFNAME_2G_WDS2",
                   "IFNAME_2G_WDS1", "IFNAME_2G_WDS0",
               )),
           ):
-              body = function_body(source, name + "(int radio_on)")
+              body = function_body(source, name + "(int radio_on, int *cleanup_failure_status_out)")
               assert "return;" not in body and "return -EIO;" not in body, (
                   f"{name}: one WDS failure must not block remaining WDS interfaces"
               )
@@ -2106,10 +2106,10 @@ jobs:
               assert "wireless_bridge_membership_record(&all_started," in compact_body
               assert "wireless_radio_startup_result(all_started)" in body
           for name, ifnames in (
-              ("start_wifi_wds_rt", ("IFNAME_2G_WDS3", "IFNAME_2G_WDS2", "IFNAME_2G_WDS1", "IFNAME_2G_WDS0")),
-              ("start_wifi_wds_wl", ("IFNAME_5G_WDS3", "IFNAME_5G_WDS2", "IFNAME_5G_WDS1", "IFNAME_5G_WDS0")),
+              ("start_wifi_wds_rt_internal", ("IFNAME_2G_WDS3", "IFNAME_2G_WDS2", "IFNAME_2G_WDS1", "IFNAME_2G_WDS0")),
+              ("start_wifi_wds_wl_internal", ("IFNAME_5G_WDS3", "IFNAME_5G_WDS2", "IFNAME_5G_WDS1", "IFNAME_5G_WDS0")),
           ):
-              body = function_body(source, name + "(int radio_on)")
+              body = function_body(source, name + "(int radio_on, int *cleanup_failure_status_out)")
               compact_body = "".join(body.split())
               assert compact_body.count("wireless_bridge_membership_record(&all_started,") == 4
               for ifname in ifnames:
@@ -2119,10 +2119,10 @@ jobs:
           # WDS count zero must not start WDS0; every excluded VIF is
           # disabled, and a partial start failure rolls back the full group.
           for name, band, array_name, prefix in (
-              ("start_wifi_wds_wl", 1, "wireless_wl_wds_ifnames", "IFNAME_5G"),
-              ("start_wifi_wds_rt", 0, "wireless_rt_wds_ifnames", "IFNAME_2G"),
+              ("start_wifi_wds_wl_internal", 1, "wireless_wl_wds_ifnames", "IFNAME_5G"),
+              ("start_wifi_wds_rt_internal", 0, "wireless_rt_wds_ifnames", "IFNAME_2G"),
           ):
-              wds_body = function_body(source, name + "(int radio_on)")
+              wds_body = function_body(source, name + "(int radio_on, int *cleanup_failure_status_out)")
               compact_wds = "".join(wds_body.split())
               for iface_index, array_index, suffix in (
                   (3, 0, "WDS3"), (2, 1, "WDS2"),
@@ -2203,7 +2203,7 @@ jobs:
                   assert args.count(",") >= 3, (signature, args)
 
           assert "wireless_bridge_membership_record(&all_started, IFNAME_5G_WDS3, 0)" not in (
-              function_body(source, "start_wifi_wds_wl(int radio_on)")
+              function_body(source, "start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)")
           )
 
           # APCLI cleanup treats an absent optional VIF/bridge port as

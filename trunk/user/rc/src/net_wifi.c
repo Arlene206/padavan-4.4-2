@@ -2632,10 +2632,11 @@ start_wifi_ap_rt(int radio_on)
 	return wireless_radio_startup_result(all_started);
 }
 
-int
-start_wifi_wds_wl(int radio_on)
+static int
+start_wifi_wds_wl_internal(int radio_on, int *cleanup_failure_status_out)
 {
 	int all_started = 1;
+	int cleanup_status;
 #if BOARD_HAS_5G_RADIO
 	int interface_started;
 	int i_mode_x = 0, snapshot_status, wds_count = 4;
@@ -2695,10 +2696,12 @@ start_wifi_wds_wl(int radio_on)
 	}
 
 cleanup_wds:
-	wireless_startup_disable_interfaces(
+	cleanup_status = wireless_startup_disable_interfaces(
 		&all_started, wireless_wl_wds_ifnames,
 		sizeof(wireless_wl_wds_ifnames) / sizeof(wireless_wl_wds_ifnames[0]),
 		1);
+	if (cleanup_status != 0 && cleanup_failure_status_out)
+		*cleanup_failure_status_out = cleanup_status;
 	if (snapshot_status != 0)
 		return wireless_radio_status_merge(-snapshot_status,
 					   wireless_radio_startup_result(all_started));
@@ -2708,9 +2711,27 @@ cleanup_wds:
 }
 
 int
-start_wifi_wds_rt(int radio_on)
+start_wifi_wds_wl(int radio_on)
+{
+	return start_wifi_wds_wl_internal(radio_on, NULL);
+}
+
+int
+start_wifi_wds_wl_with_cleanup_status(int radio_on,
+					int *cleanup_failure_status_out)
+{
+	if (!cleanup_failure_status_out)
+		return -EINVAL;
+	*cleanup_failure_status_out = 0;
+	return start_wifi_wds_wl_internal(radio_on, cleanup_failure_status_out);
+}
+
+
+static int
+start_wifi_wds_rt_internal(int radio_on, int *cleanup_failure_status_out)
 {
 	int all_started = 1;
+	int cleanup_status;
 	int interface_started;
 	int i_mode_x = 0, snapshot_status, wds_count = 4;
 
@@ -2801,15 +2822,19 @@ start_wifi_wds_rt(int radio_on)
 
 cleanup_wds:
 #if !defined(USE_RT3352_MII)
-	wireless_startup_disable_interfaces(
+	cleanup_status = wireless_startup_disable_interfaces(
 		&all_started, wireless_rt_wds_ifnames,
 		sizeof(wireless_rt_wds_ifnames) / sizeof(wireless_rt_wds_ifnames[0]),
 		1);
+	if (cleanup_status != 0 && cleanup_failure_status_out)
+		*cleanup_failure_status_out = cleanup_status;
 #else
-	wireless_startup_disable_interfaces(
+	cleanup_status = wireless_startup_disable_interfaces(
 		&all_started, wireless_rt_wds_ifnames,
 		sizeof(wireless_rt_wds_ifnames) / sizeof(wireless_rt_wds_ifnames[0]),
 		0);
+	if (cleanup_status != 0 && cleanup_failure_status_out)
+		*cleanup_failure_status_out = cleanup_status;
 #endif
 	if (snapshot_status != 0)
 		return wireless_radio_status_merge(-snapshot_status,
@@ -2817,6 +2842,23 @@ cleanup_wds:
 
 	return wireless_radio_startup_result(all_started);
 }
+
+int
+start_wifi_wds_rt(int radio_on)
+{
+	return start_wifi_wds_rt_internal(radio_on, NULL);
+}
+
+int
+start_wifi_wds_rt_with_cleanup_status(int radio_on,
+					int *cleanup_failure_status_out)
+{
+	if (!cleanup_failure_status_out)
+		return -EINVAL;
+	*cleanup_failure_status_out = 0;
+	return start_wifi_wds_rt_internal(radio_on, cleanup_failure_status_out);
+}
+
 static int
 start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 {
