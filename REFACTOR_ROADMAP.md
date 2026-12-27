@@ -1,3 +1,11 @@
+## 2026-12-27 — Update Process Actions for PID-file batch authority recheck (ACTIVE P1)
+
+- Batch PID-file revalidation now requires every live same-name process in the final inventory to have a different, already validated PID-file authority with an exact PID/start-time pair. The single-path API remains PID-specific. Regression covers a validated sibling and a new untracked same-name PID.
+- VPN server lifecycle #52053008663 on `dac7f98` PASS. Process inventory #52052839209 on `1fd00c5` PASS; Process fail-closed #52052839243 failed only because the workflow still searched for the moved PID-file entry declaration after the single-path reader. THIS commit updates that source-boundary assertion to the next batch-reader function.
+- Next: validate exact-head Process Actions, then rotate to another high-risk user-space area. Firmware L3/router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-27 — Validate Multi-WAN PID-file batch generation authority (ACTIVE P1)
 
 - Batch final-snapshot checks now allow another live same-name PPPD process only when a different PID-file entry was validated RUNNING with the exact PID/start-time generation. Untracked new generations remain UNKNOWN/EAGAIN; single-path checks stay PID-specific for other WAN sessions.

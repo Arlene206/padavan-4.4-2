@@ -4,13 +4,14 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development target: `main` only.
-- Live `main` at checkpoint: `1fd00c590616509ed857fd5ca19e6083f66c5131`; this documentation/checker commit is based on that exact parent. Fetch the live ref before the next write.
+- Repository: `Arlene206/padavan-4.4-2`; development branch `main` only.
+- Live `main` at this checkpoint: `dac7f98fd46e4062120a7fd168645c44d952b3f1`; this workflow/docs commit is based on that exact parent. Re-fetch the branch before any further write.
 - Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
-- Legacy PR #1 changes are already present on main; do not repeat that audit.
-- Active P1: shared Process PID-file identity and Multi-WAN batch generation revalidation. Production/test commit `d3061031f03cb744bc725a7d93f7739543e83165` added a validated-sibling allowlist and final-snapshot race regression. Follow-up `1fd00c590616509ed857fd5ca19e6083f66c5131` removed duplicate fake-procfs declarations before compile validation.
-- VPN server lifecycle run #52052792377 on `d3061031` FAILED in the Python source checker: new assertion referenced undefined `pidfile_source` rather than the already-loaded `process_pidfile`. THIS COMMIT corrects the binding. Exact-head Process run #52052839243 and Process inventory #52052839209 on `1fd00c5` were IN PROGRESS at takeover.
-- No local checkout/compiler is available; local tests are NOT RUN. Firmware L3 and hardware L4 are not claimed for this source chain.
+- Legacy PR #1 work is already on main; do not repeat that audit.
+- Active P1 is shared Process PID-file identity and Multi-WAN batch generation revalidation. Implementation/test commit `d306103`, fake-procfs declaration follow-up `1fd00c5`, VPN checker scope fix `dac7f98`.
+- VPN server lifecycle #52053008663 on exact `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS. Process inventory #52052839209 on exact `1fd00c5` PASS. Process fail-closed #52052839243 on `1fd00c5` FAILED only in its inline source-boundary assertion: it still expected `struct process_pidfile_read_entry` after the single-path wrapper, but the production patch correctly moved that type before the recheck helper.
+- THIS COMMIT changes the Process workflow boundary marker to end the single-path function at `process_pidfile_read_identity_set_internal()`, while retaining the batch policy assertions and regression-name check. Exact-head Process validation must be re-run.
+- No local checkout/compiler was available. Local C/Python tests are NOT RUN. Firmware L3 and router L4 are NOT VERIFIED for this source SHA.
 
 ## Engineering baseline and changes completed in this work series
 
@@ -53,19 +54,20 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-P1 — Enforce PID-file authority across the shared Multi-WAN PPPD batch recheck.
+P1 — Complete shared Process PID-file batch generation revalidation.
 
-- `process_pidfile_confirm_identity_absent()` receives an optional validated-entry set. In batch mode, a same-number target PID remains UNKNOWN/EAGAIN; every other live same-name process must match a different batch entry already validated RUNNING with the exact PID/start-time generation. A malformed RUNNING snapshot (zero count or NULL items) is UNKNOWN/EIO.
-- The single-path API passes `NULL, 0`, retaining PID-specific semantics so another WAN's PPPD instance does not block the current link.
-- Regression `test_process_pidfile_batch_recheck_rejects_untracked_generation` verifies a PID-file-authorized sibling remains allowed while an extra same-name PID appearing only in the final scan is UNKNOWN/EAGAIN.
-- Process integration, Process Actions inline source assertions, and VPN caller checker cover the new helper contract. Commit chain: implementation/test `d306103`; declaration fix `1fd00c5`; VPN checker-scope correction in THIS COMMIT.
+- `process_pidfile_confirm_identity_absent()` now receives optional batch authorities. In batch mode, any different live same-name PID in the final procfs inventory must match a different entry already validated RUNNING with the exact PID/start-time generation; otherwise result is UNKNOWN/EAGAIN. The stale target PID remains UNKNOWN/EAGAIN when reused.
+- The single-path API passes `NULL, 0` and preserves PID-specific behavior, so another WAN's PPPD process does not block the current link.
+- Regression `test_process_pidfile_batch_recheck_rejects_untracked_generation` covers a valid sibling and an extra same-name process appearing only in the final scan.
+- Source checker, VPN caller checker and Process workflow assertions are aligned with the implementation. THIS COMMIT only corrects the Process workflow's outdated function-boundary marker after moving the entry structure earlier in the C file.
 
 ## Verification boundary
 
-- Parent `c381708578e2e7c71377769b3d060540c7d8609e`: Process inventory/fail-closed #52051779417 PASS (156/156); Service ESRCH #52051779407 PASS; LLTD #52051779405 PASS; HTTPD #52051779412 PASS.
-- Production/test commit `d3061031f03cb744bc725a7d93f7739543e83165`: VPN server lifecycle #52052792377 FAILED at the added source assertion with `NameError: name 'pidfile_source' is not defined`. All preceding VPN lifecycle checks in that job passed. Exact-head Process on that SHA was cancelled by the follow-up and did not validate its test binary.
-- Test declaration follow-up `1fd00c590616509ed857fd5ca19e6083f66c5131`: duplicate fake-procfs declaration prefixes were removed. Exact Process fail-closed #52052839243 and Process inventory #52052839209 were IN PROGRESS at last poll; inspect their outcomes. Exact VPN on `1fd00c5` had not been triggered.
-- No local GNU89/Python tests were run (no checkout/toolchain). Firmware MIPS/uClibc L3 and physical-router L4 remain NOT VERIFIED.
+- Exact Process inventory #52052839209 on `1fd00c590616509ed857fd5ca19e6083f66c5131` PASS.
+- Exact Process fail-closed #52052839243 on `1fd00c5` FAILED in the final inline Python source-contract step with `ValueError: substring not found` at the former boundary lookup for `struct process_pidfile_read_entry`. The preceding GNU89 `-Werror`, ASan/UBSan PID-file test binary compiled and ran successfully, printing `process PID-file record regression: PASS`. This does not make the whole workflow pass; THIS COMMIT updates the boundary to the actual batch-reader function.
+- Exact VPN server lifecycle #52053008663 on parent `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS after fixing the checker binding. The VPN checker failure on `d306103` was a NameError and is superseded by that passing exact-head run.
+- Other parent validation on `c381708`: Process fail-closed #52051779417 PASS (156/156); Service ESRCH #52051779407, LLTD #52051779405 and HTTPD #52051779412 PASS.
+- No local tests or firmware L3/router L4 are claimed for the current source SHA.
 
 ## Mandatory handoff checkpoint
 
@@ -75,11 +77,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head Process inventory/fail-closed and VPN server lifecycle push runs triggered by THIS COMMIT. The GNU89 `-Werror`, ASan/UBSan PID-file binary must compile and pass the validated-sibling/untracked-generation regression. The VPN checker must resolve the shared source through `process_pidfile` and pass all Multi-WAN batch assertions.
+Fetch live `main` and inspect the Process inventory/fail-closed push runs whose `head_sha` exactly matches that SHA. Confirm the inline Process source contract recognizes the relocated PID-file entry structure and the batch final recheck, and that the GNU89 `-Werror`, ASan/UBSan PID-file regression remains green, including the new untracked-generation case.
 
-If either run fails, inspect the first causal job/log and fix the actual issue without weakening PID-file authority or single-path per-WAN semantics. If pending, continue an independent uncompleted P1 task and return to the runs. After Process and VPN pass, move on from this PID-file series to a distinct high-risk user-space task.
+If Process fails, inspect its first failing assertion/log and align the contract with the code without weakening the batch-only authority rule or single-path PID-specific semantics. The VPN server lifecycle already passed on parent `dac7f98`; recheck exact-head after the new workflow commit if it triggers that workflow. If pending, continue a distinct P1 task and return to the run. Once all Process/VPN checks pass, rotate to another uncompleted high-risk user-space area.
 
-Do not claim L3 or L4 without exact-SHA firmware artifacts or physical-router evidence.
+No firmware L3 or hardware L4 claim without exact-SHA build artifacts or physical-router evidence.
 
 ## Standing rules
 

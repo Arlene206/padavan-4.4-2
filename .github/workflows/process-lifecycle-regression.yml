@@ -1228,7 +1228,10 @@ jobs:
           assert "process_pidfile_missing_snapshot_result(" in pidfile
           assert "process_pidfile_missing_snapshot_result(" in pidfile_header
           identity_start = pidfile.index("\nenum process_presence\nprocess_pidfile_read_identity(")
-          identity_end = pidfile.index("\nstruct process_pidfile_read_entry", identity_start)
+          identity_end = pidfile.index(
+    "\nstatic enum process_presence\nprocess_pidfile_read_identity_set_internal(",
+    identity_start,
+)
           identity = pidfile[identity_start:identity_end]
           scan = identity.index("state = process_inventory_scan(process_name, &snapshot);")
           identity_call = identity.index("process_pidfile_read_identity_from_snapshot(")

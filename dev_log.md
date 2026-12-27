@@ -1,3 +1,11 @@
+## 2026-12-27 11:52 Beijing — Align Process Actions with relocated PID-file entry declaration
+
+- Exact Process inventory #52052839209 on `1fd00c590616509ed857fd5ca19e6083f66c5131` PASS. Process fail-closed #52052839243 on that SHA failed at the final inline Python structural check with `ValueError: substring not found`: the workflow expected `struct process_pidfile_read_entry` after `process_pidfile_read_identity()`, but the production fix intentionally moved the entry type before `process_pidfile_confirm_identity_absent()`. The preceding GNU89 `-Werror`, ASan/UBSan PID-file binary compiled and executed successfully, reporting `process PID-file record regression: PASS`.
+- THIS commit changes the inline Process workflow boundary to the next batch-reader function, preserving the single-path and batch recheck assertions and new regression coverage.
+- VPN server lifecycle #52053008663 on exact parent `dac7f98fd46e4062120a7fd168645c44d952b3f1` PASS after fixing the checker binding in `scripts/check_vpn_server_lifecycle.py`. Parent Process inventory/fail-closed and Service ESRCH, LLTD, HTTPD checks on `c381708` were PASS. Fresh exact-head Process validation is still required. Local tests were not run; firmware L3/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-27 11:50 Beijing — Fix VPN checker scope after batch PID authority change
 
 - VPN lifecycle #52052792377 on `d3061031f03cb744bc725a7d93f7739543e83165` failed at the added source assertion with `NameError: pidfile_source is not defined`; the shared PID-file source is already loaded as `process_pidfile`. THIS checker commit corrects the existing binding and retains the helper-name and compact policy assertions.
