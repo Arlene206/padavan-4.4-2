@@ -3551,7 +3551,7 @@ wireless_restart_peer_stop_interfaces(void *opaque)
 
 	if (!context)
 		return -EINVAL;
-	return context->is_5g ? stop_wifi_all_wl() : stop_wifi_all_rt();
+	return wireless_restart_stop_band_with_retry(context->is_5g);
 }
 
 static void
