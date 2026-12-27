@@ -29,6 +29,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/rstats-stability.yml"
+      - "trunk/user/rc/src/rstats_notification_policy.h"
       - "trunk/user/rc/src/rstats.c"
       - "trunk/user/rc/src/services.c"
       - "scripts/check_optional_daemon_restart_recovery.py"

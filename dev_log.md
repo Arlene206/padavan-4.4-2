@@ -1,3 +1,10 @@
+## 2026-12-27 — Include RStats notification policy in pull-request triggers
+
+- Post-commit trigger audit found the new RStats policy header was included in the push filter and workflow's watched-path contract, but not the pull-request filter. Added the missing PR path so edits to the policy run the same GNU89/ASan/UBSan and source-contract suite before merge.
+- Parent SHA: `3e0f97e95b21adc1a57d013520053132383e911d`. Exact-head Actions: THIS COMMIT.
+
+---
+
 ## 2026-12-27 — Make optional RStats time notifications respect service state
 
 - Found a concrete optional-service mismatch: `start_rstats()` and `restart_rstats()` honor the checked `rstats_enable` setting, but the `RCN_RESTART_TIME` path called `notify_rstats_time()` which unconditionally signalled `/var/run/rstats.pid`. With RStats intentionally disabled (or not started), an ordinary time update therefore reported ENOENT and failed even though no RStats work was required. A concurrent start could also be visible before its validated PID file was published.
