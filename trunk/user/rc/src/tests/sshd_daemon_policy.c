@@ -5,6 +5,17 @@
 
 #include "firewall_nvram_match_policy.h"
 #include "sshd_daemon_policy.h"
+#include "service_start_status.h"
+
+static void
+test_public_stop_errno_is_normalized(void)
+{
+	assert(rc_service_stop_failure_errno(0, EACCES) == 0);
+	assert(rc_service_stop_failure_errno(-1, EACCES) == EACCES);
+	assert(rc_service_stop_failure_errno(-1, 0) == EIO);
+	/* A positive system() wait status is not itself an errno. */
+	assert(rc_service_stop_failure_errno(256, 0) == EIO);
+}
 
 static void test_process_name_selection_follows_enabled_mode(void)
 {
@@ -294,6 +305,7 @@ test_sshd_enable_mode_rejects_unsupported_values(void)
 
 int main(void)
 {
+	test_public_stop_errno_is_normalized();
 	test_checked_sshd_enable_mode_read();
 	test_sshd_enable_mode_rejects_unsupported_values();
 	test_process_name_selection_follows_enabled_mode();

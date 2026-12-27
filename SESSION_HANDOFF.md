@@ -13,6 +13,9 @@ Recover once, then execute. An audit is a means, not the default endpoint. Each 
 
 ## Active task
 
+The current caller-backed finding is `stop_sshd()`: it did not clear errno before the direct stop operation and used the shared start/restart lock finisher, which could retain stale errno or fail to synthesize EIO. This atomic change gives public SSH stop its own normalized finisher; restart and mode-switch stop paths already clear errno and retain failure fallback.
+
+
 The logger source fix is in place; the first logger run passed both C/ASan binaries and failed only because the Python checker still routed stop wrappers through the old start/finish expectation. The pending checker-only commit separates the stop-specific finish contract from start wrappers.
 
 

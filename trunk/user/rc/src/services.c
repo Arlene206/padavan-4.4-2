@@ -1931,10 +1931,33 @@ sshd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 	return status;
 }
 
+static int
+sshd_stop_lifecycle_lock_finish(int lock_fd, int status, int operation_errno)
+{
+	int saved_errno = rc_service_stop_failure_errno(status, operation_errno);
+	int release_errno;
+
+	if (sshd_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			logmessage(LOGNAME,
+				   "SSH stop failed: cannot release lifecycle lock (errno=%d)",
+				   release_errno);
+			rc_service_lifecycle_restore_errno(release_errno);
+			return -1;
+		}
+	}
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(saved_errno);
+	else
+		errno = 0;
+	return status;
+}
+
 int
 stop_sshd(void)
 {
-	int lock_fd, status;
+	int lock_fd, status, stop_errno;
 
 	lock_fd = sshd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
@@ -1946,8 +1969,10 @@ stop_sshd(void)
 		rc_service_lifecycle_restore_errno(lock_status);
 		return -1;
 	}
+	errno = 0;
 	status = stop_sshd_unlocked();
-	return sshd_lifecycle_lock_finish(lock_fd, status, "stop");
+	stop_errno = errno;
+	return sshd_stop_lifecycle_lock_finish(lock_fd, status, stop_errno);
 }
 
 static int

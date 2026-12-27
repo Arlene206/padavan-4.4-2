@@ -1,3 +1,11 @@
+## 2026-12-27 — Normalize public SSH stop errno across lifecycle lock release
+
+- Caller-backed review found `stop_sshd()` still called `stop_sshd_unlocked()` without clearing errno. Its shared start/restart finisher preserves positive status or the ambient errno, so a stale errno could be reported after an errno-less stop failure, while an empty errno could escape without EIO.
+- Added a stop-specific lock finisher that normalizes the captured operation result with `rc_service_stop_failure_errno()`, preserves that cause over lock-release cleanup, and lets lock-release failure replace only a successful stop. Public stop clears errno before invoking the operation. Existing start/restart finisher and restart's already-cleared stop phase are unchanged.
+- Added GNU89 policy coverage for success, operation errno, errno-less failure and positive shell wait status, plus source-order assertions. Exact-SHA SSH Actions are pending; no local test claim.
+
+---
+
 ## 2026-12-27 — Scope logger legacy finish checker to start wrappers
 
 - Exact-SHA logger run #52134365978 on `9ed39602b2c1d699b7d28d0120e501ef519f7421` passed both GNU89/ASan policy binaries and the cross-process lock regression, then failed the Python source checker because its older generic loop still required `logger_lifecycle_lock_finish()` for syslogd/klogd stop wrappers.

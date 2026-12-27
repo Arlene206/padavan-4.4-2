@@ -141,6 +141,12 @@ finish = body(services, "sshd_lifecycle_lock_finish(int lock_fd, int status, con
 assert "sshd_lifecycle_lock_release(lock_fd)" in finish
 assert "cannot release lifecycle lock" in finish
 assert finish.index("logmessage(") < finish.index("rc_service_lifecycle_restore_errno(release_errno)") < finish.index("return -1;")
+stop_finish = body(
+    services, "sshd_stop_lifecycle_lock_finish(int lock_fd, int status, int operation_errno)"
+)
+assert "rc_service_stop_failure_errno(status, operation_errno)" in stop_finish
+assert "sshd_lifecycle_lock_release(lock_fd)" in stop_finish
+assert "rc_service_lifecycle_restore_errno(saved_errno)" in stop_finish
 
 # A checked sshd_enable read returns a positive errno. Do not collapse that
 # first-service status to -1: later service starts may overwrite errno before
@@ -196,7 +202,7 @@ assert "firewall_stop_scan_error" not in restart
 assert "firewall_stop_state" not in restart
 assert "sshd_restart_mode_postcondition" in policy
 assert "sshd_restart_final_state_requires_stop" in policy
-for public, internal in (("start_sshd(void)", "start_sshd_unlocked()"), ("stop_sshd(void)", "stop_sshd_unlocked()"), ("restart_sshd(void)", "restart_sshd_unlocked()")):
+for public, internal in (("start_sshd(void)", "start_sshd_unlocked()"), ("restart_sshd(void)", "restart_sshd_unlocked()")):
     public_body = body(services, public)
     assert "sshd_lifecycle_lock_acquire()" in public_body
     assert internal in public_body
@@ -206,6 +212,18 @@ for public, internal in (("start_sshd(void)", "start_sshd_unlocked()"), ("stop_s
     lock_restore = public_body.index("rc_service_lifecycle_restore_errno(lock_status)", lock_log)
     lock_return = public_body.index("return -1;", lock_restore)
     assert lock_log < lock_restore < lock_return
+
+stop_public = body(services, "stop_sshd(void)")
+stop_compact = "".join(stop_public.split())
+assert "errno=0;" in stop_compact
+assert "status=stop_sshd_unlocked();" in stop_compact
+assert "stop_errno=errno;" in stop_compact
+assert "sshd_stop_lifecycle_lock_finish(lock_fd,status,stop_errno)" in stop_compact
+assert stop_compact.index("errno=0;") < stop_compact.index("status=stop_sshd_unlocked();")
+assert stop_compact.index("status=stop_sshd_unlocked();") < stop_compact.index("stop_errno=errno;")
+assert stop_compact.index("stop_errno=errno;") < stop_compact.index("sshd_stop_lifecycle_lock_finish(")
+assert "rc_service_stop_failure_errno(-1, 0) == EIO" in test
+
 for marker in ("test_rejects_symlink", "test_rejects_hard_link", "test_serializes_processes_and_reports_timeout", "sshd lifecycle lock regression: PASS"):
     assert marker in lock_test
 
