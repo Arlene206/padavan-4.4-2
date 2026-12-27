@@ -1,3 +1,11 @@
+## 2026-12-27 — Align Samba errno regression with helper's errno-only contract
+
+- Exact-SHA Samba run #52132857245 on `68a009c1e0594231e6af5f2caf77c1f41aa03e2e` passed the GNU89 builds and the earlier Samba policy binaries, then failed the added assertion expecting positive status `ETIMEDOUT` to override a nonzero operation errno `EACCES`.
+- `rc_service_stop_failure_errno()` deliberately reports a nonzero operation errno when present; it is an errno normalizer, not a status-precedence helper. Corrected the regression to expect `EACCES`. The operation-error capture/restore across snapshot and lock cleanup remains covered.
+- The Samba workflow must be re-run on the new exact SHA. AI handoff docs #52132857211, Process inventory #52132857198, HTTPD #52132857159, workflow size guard #52132857237, AP/router #52132857220, 802.1x #52132857224, and MiniUPnP option/network/select/NFQUEUE/M-SEARCH/UDP runs on 68a all PASS; NVRAM #52132857197 and XY-C1 #52132857254 were still in progress at last poll.
+
+---
+
 ## 2026-12-27 — Correct the remaining Samba checker quote and assert positive status precedence
 
 - Exact-SHA Samba run #52132485672 on `c455737e8b076291dad2dad8327c27d0b30d6c94` now parsed the Python checker but failed at the nmbd inventory-order assertion: the previous correction left an extra single quote after the function call, causing an unterminated string.

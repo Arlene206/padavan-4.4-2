@@ -5,7 +5,7 @@ Recover once, then execute. An audit is a means, not the default endpoint. Each 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA for this checkpoint: `642435fe49568fbe95a0a7654f34da0261c122b4`.
+- Parent main SHA for this checkpoint: `68a009c1e0594231e6af5f2caf77c1f41aa03e2e`.
 - Immutable branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never update, rename, merge, or delete it.
 - PR #1 remains closed/unmerged; relevant trust/HMAC work is already in main.
 - Follow `AI_BOOTSTRAP_PROMPT.md`, `AI_DEVELOPMENT_PROTOCOL.md`, and `REFACTOR_ROADMAP.md`; `dev_log.md` is newest-first and archived records are indexed by `docs/dev-log/INDEX.md`.
@@ -21,7 +21,8 @@ Recover once, then execute. An audit is a means, not the default endpoint. Each 
 - `ee4ac936ec9e709c72531a32f15737da674580d6`: updated the Inadyn lock-finish checker to match the real status/errno precedence. Process fail-closed #52132193561 subsequently passed.
 - `8e1b3459694c350f8fdad39366e3406568d4b939`: partially corrected Samba checker syntax; a remaining quote typo was then exposed by the next run.
 - `c455737e8b076291dad2dad8327c27d0b30d6c94`: expanded Samba cleanup-boundary C test. Samba #52132485672 failed because the nmbd ordering assertion had an extra trailing quote. AP/router #52132485635, MiniUPnP select #52132485637, HTTPD #52132485718, and related completed suites passed; Process inventory #52132485759 passed. NVRAM #52132485740 and XY-C1 #52132485599 were still in progress at last poll.
-- `642435fe49568fbe95a0a7654f34da0261c122b4`: compacted the handoff after AI docs #52132193509 found a 67,273-byte file over the 65,536-byte limit. New compact handoff is about 6.2 KiB; verify its exact-SHA documentation run.
+- `642435fe49568fbe95a0a7654f34da0261c122b4`: compacted the handoff after AI docs #52132193509 found a 67,273-byte file over the 65,536-byte limit. Exact-SHA AI docs #52132694244 PASS.
+- `68a009c1e0594231e6af5f2caf77c1f41aa03e2e`: second Samba checker syntax correction and cleanup errno regression; AI docs #52132857211 PASS, Samba #52132857245 FAIL because the test incorrectly expected positive status to override nonzero errno. The helper's actual contract uses nonzero operation errno, and the assertion is corrected in the present commit.
 
 ### Older exact-SHA status
 
@@ -38,7 +39,7 @@ Recover once, then execute. An audit is a means, not the default endpoint. Each 
 
 ## Exact first action for the next GPT
 
-1. Check the live main SHA and the new exact-SHA Samba run triggered by the updated policy test. Confirm Python checker syntax, C/GNU89/ASan tests, and source-contract assertions; fix the first real failing step from its log.
+1. Check the new exact-SHA Samba run triggered by the corrected policy test. Confirm Python checker syntax, C/GNU89/ASan tests, and source-contract assertions; fix the first real failing step from its log.
 2. Check the AI handoff documentation action after compaction, plus any new exact-SHA Process lifecycle run. The previous c74 failure was a stale checker assertion, and ee4ac subsequently passed.
 3. Poll outstanding c455 NVRAM and XY-C1 results, plus c74 XY-C1/DBDC if unfinished.
 4. Continue caller-backed RC/service lifecycle review from untested direct `services.c` stop callers; trace errors through diagnostics, rollback, process snapshots, and lock cleanup. Implement only evidenced defects with regression coverage.
