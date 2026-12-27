@@ -1,12 +1,11 @@
-## 2026-12-27 — SkipDBv2 Regression: align GPIO boot contract with errno tracking (ACTIVE P1)
+## 2026-12-27 — Fix WireGuard boot checker ordering against raw C source (ACTIVE P1)
 
-- Historical SkipDBv2 Regression #52030405725 failed on SHA `08b39b616c5e6e662b119026acf3b8e3a1e0dc13` at a stale checker literal requiring `rc_first_service_start_status(start_status, start_gpio_btn());`.
-- Production `services.c` now captures `gpio_btn_start_status` and `gpio_btn_start_errno` separately, then aggregates with `rc_service_start_status_with_errno()`; this change was introduced to preserve the launcher errno through boot diagnostics. The old source-contract literal no longer represents current behavior.
-- This slice replaces that obsolete assertion with the exact declaration/call/errno-capture/aggregate block. Product code and SkipDBv2 regression binaries are not changed. Verify the SkipDBv2 workflow on the exact new SHA; later assertions may expose further independent drift.
-- Previously closed: 802.1X boot rollback dedicated CI (exact run #52069989959 PASS), WebDAV lifecycle (exact #52069004130 PASS), PID-file batch identity tests (#52054057712/#52054057761/#52054057745 PASS). Firmware L3 / hardware L4 remain NOT VERIFIED.
+- Historical WireGuard lifecycle run #52030405900 on SHA 08b39b616c5e6e662b119026acf3b8e3a1e0dc13 reached all host shell regressions successfully, then failed in scripts/check_wireguard_boot_start.py with ValueError: substring not found.
+- Root cause: the checker searched log strings containing spaces in wireguard_boot_compact = "".join(wireguard_boot.split()). That normalization removes spaces inside C string literals too, so the expected log literal can never match. The source already captures start/stop errno before the corresponding diagnostics.
+- This slice changes the ordering assertions to locate calls, saved errno and log literals in raw wireguard_boot text; compact text remains used for C whitespace-insensitive wiring checks. No product source or runtime policy is changed.
+- Separate SkipDBv2 checker fix was committed at 76b705879476711bf59b9ee3398c05e5468c2705; exact run #52071022481 was IN_PROGRESS at the time of this update. Its final result remains to be confirmed. Firmware L3 / hardware L4 NOT VERIFIED.
 
 ---
-
 ## 2026-12-11 — Fail-closed IPTV bridge readiness; XY-C1 L3 verified
 
 - Bridge-bound IPTV listeners (igmpproxy, udpxy and xupnpd) require checked bridge configuration and confirmed br0 readiness across AP boot, router/AP restart and standalone WAN-triggered starts. Public udpxy/xupnpd starts check readiness under the serialized lifecycle lock.

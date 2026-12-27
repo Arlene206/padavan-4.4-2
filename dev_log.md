@@ -1,3 +1,12 @@
+## 2026-12-27 — 修复 WireGuard boot checker 对 C 字符串空格的错误定位
+
+- 历史 WireGuard lifecycle run #52030405900（SHA 08b39b616c5e6e662b119026acf3b8e3a1e0dc13）在 shell regressions 已通过后，失败于 check_wireguard_boot_start.py 的 ValueError。
+- 根因是 checker 搜索日志文本时错误使用 wireguard_boot_compact；该变量删除所有空白字符，也删除了 C 日志字符串内部的空格，因而不可能匹配原始日志 literal。
+- 修复将 start/stop 调用、errno 保存和日志顺序比较改为在 raw wireguard_boot 文本中定位；compact source contract 保留不变。产品 C 未修改。
+- 前一提交 76b705879476711bf59b9ee3398c05e5468c2705 修正 SkipDBv2 checker；run #52071022481 当时仍为 IN_PROGRESS，等待 exact-head 结果确认。
+
+---
+
 ## 2026-12-27 — 修复 SkipDBv2 workflow 中过时的 GPIO startup contract
 
 - 历史 SkipDBv2 Regression #52030405725 在 SHA `08b39b616c5e6e662b119026acf3b8e3a1e0dc13` 未能通过源码契约检查：checker 仍要求旧的 `rc_first_service_start_status(start_status, start_gpio_btn());`。

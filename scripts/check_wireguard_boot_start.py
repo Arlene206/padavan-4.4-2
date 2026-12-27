@@ -69,12 +69,14 @@ def main() -> None:
             "start_status,wireguard_start_status,wireguard_start_errno);" in wireguard_boot_compact and
             "rc_first_service_start_status(start_status,wireguard_start_status)" not in wireguard_boot_compact,
             "WireGuard boot and containment results must retain launcher errno in the first-error aggregate")
-    start_call_at = wireguard_boot_compact.index("wireguard_start_status=start_wireguard();")
-    start_errno_at = wireguard_boot_compact.index("wireguard_start_errno=errno;", start_call_at)
-    start_log_at = wireguard_boot_compact.index('"WireGuard boot startup failed (status=%d)"', start_errno_at)
-    stop_call_at = wireguard_boot_compact.index("wireguard_start_status=stop_wireguard();")
-    stop_errno_at = wireguard_boot_compact.index("wireguard_start_errno=errno;", stop_call_at)
-    stop_log_at = wireguard_boot_compact.index('"WireGuard containment after firewall/WAN rejection failed (status=%d)"', stop_errno_at)
+    # Search ordering in raw source: whitespace normalization above also strips
+    # spaces inside C string literals, so those log messages cannot match compact.
+    start_call_at = wireguard_boot.index("wireguard_start_status = start_wireguard();")
+    start_errno_at = wireguard_boot.index("wireguard_start_errno = errno;", start_call_at)
+    start_log_at = wireguard_boot.index('"WireGuard boot startup failed (status=%d)"', start_errno_at)
+    stop_call_at = wireguard_boot.index("wireguard_start_status = stop_wireguard();")
+    stop_errno_at = wireguard_boot.index("wireguard_start_errno = errno;", stop_call_at)
+    stop_log_at = wireguard_boot.index('"WireGuard containment after firewall/WAN rejection failed (status=%d)"', stop_errno_at)
     require(start_call_at < start_errno_at < start_log_at and
             stop_call_at < stop_errno_at < stop_log_at,
             "WireGuard launcher errno must be captured before diagnostics can overwrite it")
