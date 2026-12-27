@@ -61,7 +61,7 @@ flush_r() {
 	flush_iptables() {
 		ipt="iptables -t $1"
 		DAT=$(iptables-save -t "$1") || return $?
-		eval "$(printf '%s\n' "$DAT" | grep "$TAG" | sed -e "s/^-A/$ipt -D/" -e 's/$/ || return $?;/')" || return $?;
+		eval "$(printf '%s\n' "$DAT" | grep "^-A .*${TAG}" | sed -e "s/^-A/$ipt -D/" -e 's/$/ || return $?;/')" || return $?;
 		for chain in $(echo "$DAT" | awk '/^:SS_SPEC/{print $1}'); do
 			$ipt -F "${chain:1}" 2>/dev/null || return $?
 			$ipt -X "${chain:1}" || return $?

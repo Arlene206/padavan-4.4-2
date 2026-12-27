@@ -191,7 +191,7 @@ require(all(command in firewall_rules for command in (
 flush_rules = shell_function(rules_script, "flush_r")
 flush_iptables = flush_rules[flush_rules.index("flush_iptables() {"):flush_rules.index("\n\t}\n") + 3]
 require('DAT=$(iptables-save -t "$1") || return $?' in flush_iptables and
-        'eval "$(printf ' in flush_iptables and '|| return $?;' in flush_iptables and
+        'eval "$(printf ' in flush_iptables and 'grep "^-A .*${TAG}"' in flush_iptables and '|| return $?;' in flush_iptables and
         '$ipt -F "${chain:1}" 2>/dev/null || return $?' in flush_iptables and
         '$ipt -X "${chain:1}" || return $?' in flush_iptables and
         'flush_iptables nat || return $?' in flush_rules and
