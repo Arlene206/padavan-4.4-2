@@ -101,7 +101,7 @@ def main() -> None:
     interface_normalize_at = launch_compact.index(interface_normalize, interface_errno_capture_at)
     interface_failure_gate = launch_compact.index("if(interface_status!=0)", interface_normalize_at)
     require(
-        '"ifconfig%smtu%d up%s"' in launch_compact
+        '"ifconfig%smtu%dup%s"' in launch_compact
         and interface_errno_clear_at < interface_call_at < interface_errno_capture_at
         < interface_normalize_at < interface_failure_gate
         and '"USB modem WAN interface %s bring-up failed (status=%d, wait_status=%d, errno=%d)"' in launch,

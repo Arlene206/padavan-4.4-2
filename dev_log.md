@@ -1,3 +1,12 @@
+## 2026-12-27 — 修正 Wireless hw_nat 与 NDIS checker 的过时源码预期
+
+- bb81cd94 Wireless radio state #52088628096 FAIL：workflow 旧 inline guards 仍要求 int hw_nat_status = doSystem(...)，并要求后续紧凑 source check 直接包含裸 doSystem("iwpriv ...")。实际产品实现已保存 raw wait status/errno 并使用 wireless_radio_command_error_status() 归一化，再向回滚传递负 errno。本提交更新这两个 guard，保留 errno 顺序、诊断与回滚检查。
+- bb81cd94 的 USB modem identity / Process 回归因旧 check_modem_wan_start_status.py 断言 raw ifconfig 调用失败；a9affd05 已更新为 normalized ifconfig sequence，USB modem identity #52088906039 SUCCESS。
+- a9affd05 WAN DHCP callback #52088905995 进一步暴露 check_usb_modem_dev_wan_status.py 精确匹配 normalizer 空白的问题：C 函数调用跨行。本提交用 whitespace-compacted body 验证 call/capture/normalization/failure order，且仍要求命令字符串和三字段失败日志。
+- Parent SHA：e6160c55208923ad25ecf9b7c67dd72873e80f8b；本提交无线、WAN 与 Process exact-SHA Actions 待验证。
+
+---
+
 ## 2026-12-27 — 对齐 NDIS ifconfig wait-status checker 的多行调用契约
 
 - `91f7e4bc...` 的 Process regression #52088313132、WAN DHCP callback #52088313140 和 USB modem identity #52088313083 均因 stale checker 停在 NDIS ifconfig 行匹配：产品实现已改为多行 `interface_wait_status = doSystem(`、保存 errno、调用 `rc_service_system_command_status()`，但两个 checker 仍寻找旧的单行 `interface_status = doSystem(...)`。
