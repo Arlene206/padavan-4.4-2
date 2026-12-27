@@ -1115,27 +1115,30 @@ INCLUDE_FIXTURE="$TMP_DIR/ss-rules-gen-include.sh"
 INCLUDE_DIR="$TMP_DIR/ss-rules-include"
 INCLUDE_FWI="$INCLUDE_DIR/shadowsocks_iptables.save"
 INCLUDE_CALL_LOG="$TMP_DIR/ss-rules-gen-include.calls"
-mkdir -p "$INCLUDE_DIR"
+INCLUDE_MOCK_BIN="$TMP_DIR/ss-rules-gen-include-bin"
+mkdir -p "$INCLUDE_DIR" "$INCLUDE_MOCK_BIN"
+cat > "$INCLUDE_MOCK_BIN/iptables-save" <<'EOF_INCLUDE_SAVE_MOCK'
+#!/bin/sh
+save_call=$(wc -l < "$MOCK_CALL_LOG")
+save_call=$((save_call + 1))
+printf 'save:%s\n' "$*" >> "$MOCK_CALL_LOG"
+if [ "$save_call" -eq "$MOCK_FAIL_SAVE_CALL" ]; then
+	exit "$MOCK_FAIL_SAVE_STATUS"
+fi
+case "$*" in
+	"") cat "$MOCK_ALL_SAVE" ;;
+	"-t nat") cat "$MOCK_NAT_SAVE" ;;
+	"-t mangle") cat "$MOCK_MANGLE_SAVE" ;;
+	*) exit 64 ;;
+esac
+EOF_INCLUDE_SAVE_MOCK
+chmod 755 "$INCLUDE_MOCK_BIN/iptables-save"
 {
 	cat <<'EOF_INCLUDE_HEADER'
 #!/bin/sh
 . "$DNSMASQ_HELPER"
-MOCK_SAVE_CALL=0
 MOCK_GREP_CALL=0
 MOCK_SED_CALL=0
-iptables-save() {
-	MOCK_SAVE_CALL=$((MOCK_SAVE_CALL + 1))
-	printf 'save:%s\n' "$*" >> "$MOCK_CALL_LOG"
-	if [ "$MOCK_SAVE_CALL" -eq "${MOCK_FAIL_SAVE_CALL}" ]; then
-		return "${MOCK_FAIL_SAVE_STATUS}"
-	fi
-	case "$*" in
-		"") cat "$MOCK_ALL_SAVE" ;;
-		"-t nat") cat "$MOCK_NAT_SAVE" ;;
-		"-t mangle") cat "$MOCK_MANGLE_SAVE" ;;
-		*) return 64 ;;
-	esac
-}
 grep() {
 	MOCK_GREP_CALL=$((MOCK_GREP_CALL + 1))
 	if [ "$MOCK_GREP_CALL" -eq "${MOCK_FAIL_GREP_CALL}" ]; then
@@ -1199,7 +1202,8 @@ run_gen_include() {
 	sed_fail_call=$5
 	sed_fail_status=$6
 	mv_fail_status=$7
-	DNSMASQ_HELPER="$DNSMASQ_HELPER" FWI="$INCLUDE_FWI" \
+	: > "$INCLUDE_CALL_LOG"
+	PATH="$INCLUDE_MOCK_BIN:$PATH" DNSMASQ_HELPER="$DNSMASQ_HELPER" FWI="$INCLUDE_FWI" \
 		MOCK_CALL_LOG="$INCLUDE_CALL_LOG" \
 		MOCK_ALL_SAVE="$INCLUDE_DIR/all.save" \
 		MOCK_NAT_SAVE="$INCLUDE_DIR/nat.save" \
