@@ -1,3 +1,11 @@
+## 2026-12-27 — Normalize legacy daemon diagnostics in storage errno checker
+
+- Exact-main Storage daemon stop errno run #52129989315 on `074aac1c0407caa92ed2f0603d7c595d93bcd68e`: storage C policy executable PASS; checker passed FTP/Samba blocks and later failed while locating legacy DMS/Firefly/Transmission/Aria stop diagnostics.
+- The checker normalizes complete function bodies by removing all whitespace, including spaces inside diagnostic string literals. Two shared `stop_text` values were still written with spaces, so their lookup cannot match the compacted source. Normalized both the process-state and process-identity diagnostic strings.
+- Checker-only change. Re-run on the next exact SHA; continue through subsequent errors only when the log identifies a concrete stale source matcher.
+
+---
+
 ## 2026-12-27 — Preserve first errno through final router LAN cleanup
 
 - Caller-backed review found the router-mode nonfatal teardown sequence could return the correct first failure status while losing its errno: conntrack flush, route deletion, optional IPv6 cleanup and bridge shutdown each logged or proceeded to later cleanup without retaining the original cause.

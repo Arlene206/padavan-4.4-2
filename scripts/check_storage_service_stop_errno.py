@@ -102,16 +102,16 @@ assert "kill_services(" not in aria_stopped
 for signature, unknown_text, stop_text in (
     ("stop_dms_locked(void)",
      "refusingname-widestopbecausedaemonpresenceisunknown(errno=%d)",
-     "daemon did not stop cleanly or process state is unknown (errno=%d)"),
+     "daemondidnotstopcleanlyorprocessstateisunknown(errno=%d)"),
     ("stop_itunes_locked(void)",
      "refusingPID-filestopbecausedaemonexecutableidentityisunknown(errno=%d)",
-     "daemon did not stop cleanly or process state is unknown (errno=%d)"),
+     "daemondidnotstopcleanlyorprocessstateisunknown(errno=%d)"),
     ("stop_torrent_locked(void)",
      "refusingstopbecausedaemonidentityisunknown(errno=%d)",
-     "daemon did not stop cleanly or process identity is unknown (errno=%d)"),
+     "daemondidnotstopcleanlyorprocessidentityisunknown(errno=%d)"),
     ("stop_aria_locked(void)",
      "refusingstopbecausedaemonidentityisunknown(errno=%d)",
-     "daemon did not stop cleanly or process state is unknown (errno=%d)"),
+     "daemondidnotstopcleanlyorprocessstateisunknown(errno=%d)"),
 ):
     stop_body = "".join(body(signature).split())
     for diagnostic in (unknown_text, stop_text):
