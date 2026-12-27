@@ -189,8 +189,14 @@ smartdns_load_runtime_nvram_state()
         sdns_coredump=$smartdns_nvram_value
     fi
 
-    IPS4="$(ifconfig br0 | grep "inet addr" | grep -v ":127" | grep "Bcast" | awk '{print $2}' | awk -F : '{print $2}')"
-    IPS6="$(ifconfig br0 | grep "inet6 addr" | grep -v "fe80::" | grep "Global" | awk '{print $3}')"
+    if smartdns_lan_interface_snapshot=$(ifconfig br0); then
+        :
+    else
+        smartdns_lan_interface_status=$?
+        return "$smartdns_lan_interface_status"
+    fi
+    IPS4="$(printf '%s\n' "$smartdns_lan_interface_snapshot" | grep "inet addr" | grep -v ":127" | grep "Bcast" | awk '{print $2}' | awk -F : '{print $2}')"
+    IPS6="$(printf '%s\n' "$smartdns_lan_interface_snapshot" | grep "inet6 addr" | grep -v "fe80::" | grep "Global" | awk '{print $3}')"
     dnsmasq_md5=$(md5sum "$dnsmasq_Conf" | awk '{ print $1 }')
     return 0
 }

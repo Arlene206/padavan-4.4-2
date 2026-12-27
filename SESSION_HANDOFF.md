@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: parent main SHA `b57dc372feff9953a9887f6ca16f0e6d64ca1375`; this atomic follow-up corrects two stale UPnP diagnostic literals in the Process checker and updates handoff/log. Fetch live `main` and exact-head Actions on takeover.
+- Active source/test baseline at this checkpoint: parent main SHA `7db3874385e7a3ffbc4b4fef5bf547eb521720db`; this atomic follow-up closes a SmartDNS br0 snapshot error-propagation gap and registers its runtime regression in Process CI. Fetch live `main` and exact-head Actions on takeover.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,21 +51,21 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact parent SHA `6a5f58f1727e5ce7ea1d0edfc434130400a29313` corrected the previous USB modem reconnect matcher. Its exact-head Process Inventory run `52027765662` then advanced through the preceding source and policy assertions, including XY-C1 MIPS/uClibc source-trigger coverage, and failed at step 128, `Verify shared-library and RC integration boundaries`.
-2. The actual failure is a stale checker diagnostic literal at `scripts/check_process_lifecycle_integration.py:2577`: the checker expected compact strings ending in `errnod`, while `trunk/user/rc/src/services_ex.c:update_upnp_locked()` logs `(errno %d)`. After whitespace compaction, the exact source tokens are `errno%d`. Both the process-inventory-unknown diagnostic and the mapping-reload-signal diagnostic had the missing percent sign; the other three UPnP diagnostics matched. This atomic follow-up changes only those two expected literals to `errno%d`; errno restoration and return-order assertions remain intact. No product C behavior is changed.
-3. Exact SHA `6a5f58f` Process Inventory `52027765662` FAILED at step 128 with `ValueError: substring not found`; later independent workflow steps were skipped by the failed gate. The failure log showed all prior assertions in the shared-library/RC integration checker passed through the preceding WAN/PPP and XY-C1 source-trigger checks.
-4. Other exact SHA `6a5f58f` workflows PASS: UDP `52027765691`, SSDP M-SEARCH `52027765709`, options `52027765838`, select `52027765804`, HTTPD security `52027765844`, service ESRCH `52027765713`, LLTD `52027765764`, NFQUEUE/SSDP `52027765779`, 802.1x `52027765806`, network/lease `52027765647`, and AI handoff `52027765686`.
-5. Parent documentation-only SHA `b57dc372feff9953a9887f6ca16f0e6d64ca1375` has exact-head PASS for its eight triggered workflows: AI handoff `52028087844`, network/lease `52028087930`, NFQUEUE/SSDP `52028087854`, options `52028087827`, UDP `52028087869`, select `52028087920`, SSDP M-SEARCH `52028087921`, and 802.1x `52028087961`. The Process path-filtered workflow was not triggered by that documentation-only commit.
-6. XY-C1 source-equivalent L3 Build/TRX/artifact evidence remains PASS on ancestor `2d27400f63b4b92569e9291b085f09e88dc4f9bf`, not on the current full tree. L4 physical router/hardware remains NOT VERIFIED.
-7. This atomic follow-up changes the Process checker, handoff and dev log only. No product C change; local checkout/test execution is unavailable and local tests are NOT RUN. The new commit's exact-head Actions must validate the checker fix and execute the workflow steps skipped after step 128.
+1. Exact parent SHA `6a5f58f1727e5ce7ea1d0edfc434130400a29313` Process Inventory run `52027765662` FAILED at step 128 because the Python checker had two stale UPnP diagnostic literals. The following checker-only commit `7db3874385e7a3ffbc4b4fef5bf547eb521720db` corrected both expected strings from `errnod` to `errno%d`.
+2. Exact-head Process run `52028274914` on `7db3874` was IN_PROGRESS at the last poll, with job `160868322336` at step 4 (`Validate Shadowsocks fail-closed process-group status`). Its result was not yet available; it is an ancestor run, not evidence for this source update.
+3. New source defect: `smartdns_load_runtime_nvram_state()` ran two separate `ifconfig br0 | grep | awk` pipelines for IPv4 and IPv6. Because POSIX pipeline status is the last `awk`, a failing `ifconfig` could be hidden and an empty address snapshot treated as successful. The function could then advance into SmartDNS start/stop/restart cleanup with no valid LAN snapshot, and the original interface-query error was lost.
+4. This atomic change executes `ifconfig br0` once, returns its exact nonzero status immediately on failure, and parses both address values from that same captured output. The runtime snapshot regression now injects status 74, asserts the failure is preserved, asserts no subsequent DNSMasq digest read occurs, and verifies the successful IPv4/IPv6 values come from one interface query. The existing shell regression is now wired into the Process lifecycle job.
+5. The preceding exact `6a5f58f` parallel Actions passed: UDP `52027765691`, SSDP M-SEARCH `52027765709`, options `52027765838`, select `52027765804`, HTTPD `52027765844`, service ESRCH `52027765713`, LLTD `52027765764`, NFQUEUE/SSDP `52027765779`, 802.1x `52027765806`, network/lease `52027765647`, and AI handoff `52027765686`. Parent documentation-only SHA `b57dc37` had eight triggered workflows PASS; Process was not triggered by its path filters.
+6. XY-C1 source-equivalent L3 Build/TRX/artifact evidence remains PASS on ancestor `2d27400f63b4b92569e9291b085f09e88dc4f9bf`, not on current full tree. L4 hardware is NOT VERIFIED.
+7. This commit changes SmartDNS shell source, its runtime snapshot regression, Process workflow registration, handoff and dev log. Local checkout/test execution is unavailable; local tests are NOT RUN. Exact-head Process Actions must run both SmartDNS shell tests, the source checker, and the later lifecycle regressions.
 
 ## Verification boundary
 
-- Exact SHA `6a5f58f1727e5ce7ea1d0edfc434130400a29313`: Process Inventory `52027765662` FAILED at step 128, `scripts/check_process_lifecycle_integration.py:2577`, because two compacted diagnostic literals expected `errnod` rather than the actual source token `errno%d`. The earlier contracts in that gate passed up to this stale matcher; subsequent independent steps were skipped.
-- Same SHA PASS: UDP `52027765691`, SSDP M-SEARCH `52027765709`, options `52027765838`, select `52027765804`, HTTPD `52027765844`, service ESRCH `52027765713`, LLTD `52027765764`, NFQUEUE/SSDP `52027765779`, 802.1x `52027765806`, network/lease `52027765647`, and AI handoff `52027765686`.
-- Parent documentation-only SHA `b57dc372feff9953a9887f6ca16f0e6d64ca1375`: eight triggered workflows PASS (AI handoff, network/lease, NFQUEUE/SSDP, options, UDP, select, SSDP M-SEARCH, 802.1x); Process was not triggered by path filters.
-- XY-C1 source-equivalent Build/TRX/artifact PASS on ancestor `2d27400`; qualified L3 evidence only, not exact full-tree validation. L4 NOT VERIFIED.
-- This follow-up updates only two checker literals, handoff and dev log. Local tests NOT RUN. The new exact-head Process run must pass step 128 and complete all following lifecycle regressions.
+- Exact SHA `6a5f58f` Process Inventory `52027765662` FAILED at the UPnP source-contract check (step 128) due two stale compact diagnostic literals; the checker-only correction is commit `7db3874`.
+- Exact SHA `7db3874385e7a3ffbc4b4fef5bf547eb521720db` Process Inventory run `52028274914` was IN_PROGRESS at last poll, step 4; this is not evidence for the new source commit.
+- Other verified runs: exact `6a5f58f` UDP `52027765691`, SSDP M-SEARCH `52027765709`, options `52027765838`, select `52027765804`, HTTPD `52027765844`, service ESRCH `52027765713`, LLTD `52027765764`, NFQUEUE/SSDP `52027765779`, 802.1x `52027765806`, network/lease `52027765647`, AI handoff `52027765686` PASS. Exact `b57dc37` had eight triggered workflow PASS; its Process path filter did not trigger.
+- SmartDNS source/test/workflow update is committed on this tip; local shell regression NOT RUN. Exact-head Process result is pending.
+- XY-C1 source-equivalent Build/TRX/artifact PASS only on ancestor `2d27400`; L3 is not re-established for this source SHA. L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -75,10 +75,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect push Actions whose `head_sha` exactly matches it:
-- Process Inventory: verify the two UPnP errno diagnostic literals now match `errno%d`; require step 128 to complete and then inspect all later steps that were skipped on `6a5f58f`, including the BusyBox procps, xl2tpd, xupnpd, wireless restart/system-status and final lifecycle regressions. Fix the first real failure rather than weakening contracts.
-- Once the full Process workflow is green, continue a distinct caller-backed P1 service/startup defect from `REFACTOR_ROADMAP.md`; do not reopen completed PID identity, WAN IPv6, wireless or lifecycle contracts without new evidence.
-- XY-C1 L3 evidence is source-equivalent PASS on ancestor `2d27400`; L4 remains NOT VERIFIED pending router hardware validation.
+Fetch live `main`, then inspect push Actions attached to that exact `head_sha`:
+- Process Inventory on the current source SHA: require the newly registered `smartdns_runtime_nvram_snapshot.sh` test to pass alongside `smartdns_process_lifecycle.sh` and `check_smartdns_lifecycle.py`; then inspect every step through the end of the workflow, especially all steps that were skipped after step 128 on `6a5f58f`. Fix the first real failure without weakening any fail-closed assertion.
+- Also poll ancestor Process run `52028274914` only as diagnostic history; do not treat it as exact-current-source evidence.
+- After the full Process regression passes, continue a distinct caller-backed P1 RC/PID1 or service lifecycle issue from `REFACTOR_ROADMAP.md`; do not reopen already-completed contracts without new evidence.
+- XY-C1 L3 evidence remains source-equivalent PASS on ancestor `2d27400`; L4 remains NOT VERIFIED pending router hardware.
 
 ## Standing rules
 

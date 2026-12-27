@@ -1,3 +1,12 @@
+## 2026-12-26 — Preserve SmartDNS br0 snapshot failures
+
+- `smartdns_load_runtime_nvram_state()` previously ran two separate `ifconfig br0 | ... | awk` pipelines. Pipeline status came from the final `awk`, hiding a failed `ifconfig`; the function could return success with empty/stale LAN address variables and lose the actual interface-query error before a SmartDNS lifecycle transition.
+- Now captures `ifconfig br0` once, returns its exact nonzero status before the DNSMasq digest read, and parses both IPv4/IPv6 from the same snapshot.
+- Extended `smartdns_runtime_nvram_snapshot.sh` with an injected status-74 failure case and assertions that no later digest read occurs; the successful snapshot case asserts a single consistent interface read. Wired the regression into Process CI.
+- Parent `7db3874` Process run `52028274914` was IN_PROGRESS at last poll (step 4); it is ancestor evidence only. This source commit's exact-head Process run must validate the new test and full downstream lifecycle suite. Local tests NOT RUN.
+
+---
+
 ## 2026-12-26 — Fix UPnP errno diagnostic literals in Process checker
 
 - Exact SHA `6a5f58f1727e5ce7ea1d0edfc434130400a29313`, Process Inventory run `52027765662`, FAILED at step 128 / `scripts/check_process_lifecycle_integration.py:2577`: two expected compact diagnostic strings omitted the percent sign in `(errno %d)`. Production `update_upnp_locked()` emits the correct `errno %d`; after whitespace compaction the matching token is `errno%d`.

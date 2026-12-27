@@ -897,6 +897,8 @@ jobs:
           sh -n trunk/user/smartdns/smartdns_process_lifecycle.sh
           sh -n trunk/user/smartdns/tests/smartdns_process_lifecycle.sh
           sh trunk/user/smartdns/tests/smartdns_process_lifecycle.sh
+          sh -n trunk/user/smartdns/tests/smartdns_runtime_nvram_snapshot.sh
+          sh trunk/user/smartdns/tests/smartdns_runtime_nvram_snapshot.sh
           python3 scripts/check_smartdns_lifecycle.py
       - name: Validate Adbyby stop postcondition and cleanup gate
         run: |

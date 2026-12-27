@@ -64,9 +64,16 @@ nvram()
     printf '%s\n' "$value"
 }
 
+IFCONFIG_STATUS=0
+IFCONFIG_LOG="$T/ifconfig.log"
+MD5SUM_LOG="$T/md5sum.log"
+: > "$IFCONFIG_LOG"
+: > "$MD5SUM_LOG"
 ifconfig()
 {
     [ "$1" = br0 ] || return 2
+    printf '%s\n' br0 >> "$IFCONFIG_LOG"
+    [ "$IFCONFIG_STATUS" -eq 0 ] || return "$IFCONFIG_STATUS"
     cat <<'IFCONFIG'
 br0 Link encap:Ethernet
           inet addr:192.0.2.1  Bcast:192.0.2.255  Mask:255.255.255.0
@@ -75,6 +82,7 @@ IFCONFIG
 }
 md5sum()
 {
+    printf '%s\n' "$1" >> "$MD5SUM_LOG"
     printf '%s  %s\n' '0123456789abcdef' "$1"
 }
 
@@ -136,7 +144,33 @@ smartdns_load_runtime_nvram_state || fail "valid runtime snapshot was rejected"
     fail "DNSMasq baseline digest was not captured"
 [ "$(wc -l < "$READS")" -eq 47 ] ||
     fail "runtime snapshot did not read all 47 required NVRAM keys"
-echo "valid runtime snapshot captures settings and LAN cleanup context: PASS"
+[ "$(wc -l < "$IFCONFIG_LOG")" -eq 1 ] ||
+    fail "IPv4 and IPv6 state did not share one br0 interface snapshot"
+[ "$(wc -l < "$MD5SUM_LOG")" -eq 1 ] ||
+    fail "valid runtime snapshot did not capture the DNSMasq digest exactly once"
+echo "valid runtime snapshot captures settings and one consistent LAN snapshot: PASS"
+
+# A failed br0 query must abort the state snapshot with its own status. The
+# later digest read must not turn the failed interface query into success.
+: > "$READS"
+: > "$IFCONFIG_LOG"
+: > "$MD5SUM_LOG"
+IFCONFIG_STATUS=74
+action=start
+if smartdns_load_runtime_nvram_state; then
+    fail "runtime snapshot accepted a failed br0 interface query"
+else
+    status=$?
+fi
+[ "$status" -eq 74 ] ||
+    fail "br0 interface query failure returned $status instead of 74"
+[ "$(wc -l < "$IFCONFIG_LOG")" -eq 1 ] ||
+    fail "failed br0 interface query was retried or skipped"
+[ ! -s "$MD5SUM_LOG" ] ||
+    fail "DNSMasq digest was read after the br0 snapshot had failed"
+echo "failed br0 interface snapshot aborts before subsequent state reads: PASS"
+
+IFCONFIG_STATUS=0
 
 # Explicit stop restores its persisted state without consulting live NVRAM.
 : > "$READS"
@@ -148,6 +182,8 @@ smartdns_load_runtime_nvram_state || fail "explicit stop depended on live NVRAM"
     fail "explicit stop did not select saved-state cleanup"
 [ "$IPS4" = 192.0.2.1 ] && [ "$IPS6" = 2001:db8::1/64 ] ||
     fail "explicit stop skipped non-NVRAM cleanup context"
+[ "$(wc -l < "$IFCONFIG_LOG")" -eq 2 ] ||
+    fail "explicit stop did not take exactly one fresh br0 snapshot"
 echo "explicit stop remains independent of live configuration NVRAM: PASS"
 
 # SS DNS-conflict shutdown must preserve a failed NVRAM write status. The
