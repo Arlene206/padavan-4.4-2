@@ -5204,39 +5204,51 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 #endif
 	{
 		int iappd_restart_status, iappd_restart_errno;
+		int iappd_restart_wait_status;
 
 		errno = 0;
-		iappd_restart_status = system("/usr/bin/iappd.sh restart");
+		iappd_restart_wait_status = system("/usr/bin/iappd.sh restart");
 		iappd_restart_errno = errno;
+		iappd_restart_status = rc_service_system_command_status(
+			iappd_restart_wait_status, iappd_restart_errno);
 		if (iappd_restart_status != 0)
-			logmessage(LOGNAME, "Ralink IAPP restart command failed (status=%d, errno=%d)",
-				   iappd_restart_status, iappd_restart_errno);
-		start_status = rc_service_start_status_with_errno(
-			start_status, iappd_restart_status, iappd_restart_errno);
+			logmessage(LOGNAME, "Ralink IAPP restart command failed (status=%d, wait_status=%d, errno=%d)",
+				   iappd_restart_status, iappd_restart_wait_status,
+				   iappd_restart_errno);
+		start_status = rc_first_service_start_status(
+			start_status, iappd_restart_status);
 	}
 	{
 		int tproxy_module_status, tproxy_module_errno;
+		int tproxy_module_wait_status;
 
 		errno = 0;
-		tproxy_module_status = system("modprobe xt_TPROXY");
+		tproxy_module_wait_status = system("modprobe xt_TPROXY");
 		tproxy_module_errno = errno;
+		tproxy_module_status = rc_service_system_command_status(
+			tproxy_module_wait_status, tproxy_module_errno);
 		if (tproxy_module_status != 0)
-			logmessage(LOGNAME, "xt_TPROXY module load command failed (status=%d, errno=%d)",
-				   tproxy_module_status, tproxy_module_errno);
-		start_status = rc_service_start_status_with_errno(
-			start_status, tproxy_module_status, tproxy_module_errno);
+			logmessage(LOGNAME, "xt_TPROXY module load command failed (status=%d, wait_status=%d, errno=%d)",
+				   tproxy_module_status, tproxy_module_wait_status,
+				   tproxy_module_errno);
+		start_status = rc_first_service_start_status(
+			start_status, tproxy_module_status);
 	}
 	{
 		int iappd_test_status, iappd_test_errno;
+		int iappd_test_wait_status;
 
 		errno = 0;
-		iappd_test_status = system("/usr/bin/iappd.sh test");
+		iappd_test_wait_status = system("/usr/bin/iappd.sh test");
 		iappd_test_errno = errno;
+		iappd_test_status = rc_service_system_command_status(
+			iappd_test_wait_status, iappd_test_errno);
 		if (iappd_test_status != 0)
-			logmessage(LOGNAME, "Ralink IAPP post-start test failed (status=%d, errno=%d)",
-				   iappd_test_status, iappd_test_errno);
-		start_status = rc_service_start_status_with_errno(
-			start_status, iappd_test_status, iappd_test_errno);
+			logmessage(LOGNAME, "Ralink IAPP post-start test failed (status=%d, wait_status=%d, errno=%d)",
+				   iappd_test_status, iappd_test_wait_status,
+				   iappd_test_errno);
+		start_status = rc_first_service_start_status(
+			start_status, iappd_test_status);
 	}
 	return start_status;
 }

@@ -3026,6 +3026,8 @@ jobs:
           auth_regression = Path("trunk/user/802.1x/src/tests/auth_startup_handshake.c").read_text()
           auth_config = Path("trunk/user/802.1x/src/config.c").read_text()
           init = (rc / "rc.c").read_text()
+          services = (rc / "services.c").read_text()
+          service_status = (rc / "service_start_status.h").read_text()
           header = (rc / "rc.h").read_text()
           regression = (rc / "tests/service_start_status.c").read_text()
           net = (rc / "net.c").read_text()
@@ -3303,6 +3305,18 @@ jobs:
           assert "return status;" in loopback
 
           init_body = body(init, "init_router(void)")
+          services_body = body(services, "start_services_once(int is_ap_mode, int *fatal_rollback_status)")
+          assert "rc_service_system_command_status" in service_status
+          assert "test_system_command_wait_status_is_normalized_to_errno" in regression
+          for command_marker in (
+              'system("/usr/bin/iappd.sh restart")',
+              'system("modprobe xt_TPROXY")',
+              'system("/usr/bin/iappd.sh test")',
+          ):
+              assert command_marker in services_body
+          assert services_body.count("rc_service_system_command_status(") >= 3
+          assert 'system("/usr/bin/copyscripts.sh")' in init_body
+          assert "copyscripts_status = rc_service_system_command_status(" in init_body
           assert "int lan_start_status = start_lan(is_ap_mode, 0);" in init_body
           assert "boot_services_status = rc_first_service_start_status(" in init_body
           assert "int loopback_start_status = init_loopback();" in init_body

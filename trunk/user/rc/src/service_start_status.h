@@ -38,6 +38,20 @@ rc_service_start_failure_errno(int status, int operation_errno)
 }
 
 /*
+ * system(3) returns a wait status for child failures, not an errno. Only a
+ * return of -1 describes a system() execution/wait failure and carries errno.
+ */
+static inline int
+rc_service_system_command_status(int system_status, int system_errno)
+{
+	if (system_status == 0)
+		return 0;
+	if (system_status == -1 && system_errno > 0)
+		return system_errno;
+	return EIO;
+}
+
+/*
  * Preserve the first boot error while upgrading errno-style daemon wrapper
  * failures (-1) to their saved positive errno. Positive status-returning
  * services remain authoritative over unrelated errno values.
