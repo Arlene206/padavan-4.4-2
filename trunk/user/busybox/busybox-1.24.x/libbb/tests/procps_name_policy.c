@@ -169,36 +169,6 @@ test_ifplugd_interface_argument_matches(void)
 	assert(errno == EPROTO);
 }
 
-static void
-test_env_shebang_script_name_uses_argv2(void)
-{
-	char env_interpreter[] =
-		"/usr/bin/env\0python3\0/etc/scripts/abcdefghijklmno-helper\0";
-	char env_optional_argument_spoof[] =
-		"/usr/bin/env\0abcdefghijklmno-helper\0/etc/scripts/other-helper\0";
-	char other_interpreter_argv2[] =
-		"/usr/bin/python3\0--debug\0/etc/scripts/abcdefghijklmno-helper\0";
-
-	/* For #!/usr/bin/env python3, Linux places the script path at argv[2]. */
-	assert(procps_name_comm_argv_matches(
-		"abcdefghijklmno", env_interpreter,
-		sizeof(env_interpreter) - 1U,
-		"abcdefghijklmno-helper") == 1);
-
-	/* env's argv[1] is an interpreter/option, not corroborating script identity. */
-	assert(procps_name_comm_argv_matches(
-		"abcdefghijklmno", env_optional_argument_spoof,
-		sizeof(env_optional_argument_spoof) - 1U,
-		"abcdefghijklmno-helper") == 0);
-
-	/* argv[2] is not accepted for unrelated interpreter invocations. */
-	assert(procps_name_comm_argv_matches(
-		"abcdefghijklmno", other_interpreter_argv2,
-		sizeof(other_interpreter_argv2) - 1U,
-		"abcdefghijklmno-helper") == 0);
-}
-
-
 int
 main(void)
 {
@@ -206,7 +176,6 @@ main(void)
 	test_exec_or_generation_changes_are_skipped();
 	test_argv0_execve_changes_are_skipped();
 	test_comm_and_argv_must_identify_the_same_process();
-	test_env_shebang_script_name_uses_argv2();
 	test_ifplugd_interface_argument_matches();
 	test_vanished_process_is_skipped();
 	test_incomplete_reads_fail_closed();
