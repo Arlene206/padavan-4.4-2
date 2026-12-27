@@ -250,29 +250,28 @@ jobs:
           stop_helper = services.split(
               "static int\nservices_stop_protected_listeners_on_revoke(int allow_listeners)", 1
           )[1].split("\n}", 1)[0]
+          assert "firewall_startup_policy_stop_protected_listeners_if_denied(" in stop_helper
+          protected_array = services.split(
+              "services_protected_listener_boot_stop_functions[]", 1
+          )[1].split("};", 1)[0]
           for stop_call in (
-              "stop_httpd", "stop_telnetd", "stop_sshd", "stop_dnsforwarder",
-              "stop_adguardhome", "stop_ss", "stop_ttyd", "stop_aldriver",
-              "stop_vlmcsd", "stop_iperf3",
+              "stop_httpd", "stop_telnetd", "stop_udpxy", "stop_sshd",
+              "stop_dnsforwarder", "stop_adguardhome", "stop_ss", "stop_ttyd",
+              "stop_aldriver", "stop_vlmcsd", "stop_iperf3",
           ):
-              if stop_call == "stop_sshd":
-                  assert "#if defined(APP_SSHD)" in stop_helper and stop_call in stop_helper
-              elif stop_call == "stop_dnsforwarder":
-                  assert "#if defined(APP_DNSFORWARDER)" in stop_helper and stop_call in stop_helper
-              elif stop_call == "stop_adguardhome":
-                  assert "#if defined(APP_ADGUARDHOME)" in stop_helper and stop_call in stop_helper
-              elif stop_call == "stop_ss":
-                  assert "#if defined(APP_SHADOWSOCKS)" in stop_helper and stop_call in stop_helper
-              elif stop_call == "stop_ttyd":
-                  assert "#if defined(APP_TTYD)" in stop_helper and stop_call in stop_helper
-              elif stop_call == "stop_aldriver":
-                  assert "#if defined(APP_ALDRIVER)" in stop_helper and stop_call in stop_helper
-              elif stop_call == "stop_vlmcsd":
-                  assert "#if defined(APP_VLMCSD)" in stop_helper and stop_call in stop_helper
-              elif stop_call == "stop_iperf3":
-                  assert "#if defined(APP_IPERF3)" in stop_helper and stop_call in stop_helper
-              else:
-                  assert stop_call in stop_helper
+              assert stop_call in protected_array
+          for macro, stop_call in (
+              ("APP_SSHD", "stop_sshd"),
+              ("APP_DNSFORWARDER", "stop_dnsforwarder"),
+              ("APP_ADGUARDHOME", "stop_adguardhome"),
+              ("APP_SHADOWSOCKS", "stop_ss"),
+              ("APP_TTYD", "stop_ttyd"),
+              ("APP_ALDRIVER", "stop_aldriver"),
+              ("APP_VLMCSD", "stop_vlmcsd"),
+              ("APP_IPERF3", "stop_iperf3"),
+          ):
+              assert "#if defined(" + macro + ")" in protected_array
+              assert stop_call in protected_array
           assert "test_runtime_listener_revocation_stops_existing_listeners" in startup_test
 
           notifications = router.split("void\nhandle_notifications(void)", 1)[1]
@@ -362,9 +361,6 @@ jobs:
               "stop_wireguard()", "stop_upnp()",
           ):
               assert stop_call not in boot
-          protected_array = services.split(
-              "services_protected_listener_boot_stop_functions[]", 1
-          )[1].split("};", 1)[0]
           remote_array = services.split(
               "services_remote_listener_boot_stop_functions[]", 1
           )[1].split("};", 1)[0]
