@@ -648,8 +648,18 @@ gen_include() {
 			: > "$ss_gen_matches" || return $?
 		fi
 		printf '*%s\n' "$ss_gen_table" > "$ss_gen_rules" || return $?
-		sed -e "s/^-A \(OUTPUT\|PREROUTING\)/-I \1 1/" \
-			"$ss_gen_matches" >> "$ss_gen_rules" || return $?
+		case "$ss_gen_table" in
+			nat)
+				sed -e "s/^-A \(OUTPUT\)/-I \1 \$((ss_nat_output_insert_position++))/" \
+					-e "s/^-A \(PREROUTING\)/-I \1 \$((ss_nat_prerouting_insert_position++))/" \
+					"$ss_gen_matches" >> "$ss_gen_rules" || return $?
+				;;
+			mangle)
+				sed -e "s/^-A \(OUTPUT\)/-I \1 \$((ss_mangle_output_insert_position++))/" \
+					-e "s/^-A \(PREROUTING\)/-I \1 \$((ss_mangle_prerouting_insert_position++))/" \
+					"$ss_gen_matches" >> "$ss_gen_rules" || return $?
+				;;
+		esac
 		printf 'COMMIT\n' >> "$ss_gen_rules" || return $?
 		return 0
 	}
@@ -703,6 +713,30 @@ gen_include() {
 	fi
 	exit "$ss_restore_status"
 ) || exit $?
+# Insert the saved Shadowsocks hooks after restored non-Shadowsocks rules.
+ss_nat_output_insert_position=1
+ss_nat_prerouting_insert_position=1
+ss_mangle_output_insert_position=1
+ss_mangle_prerouting_insert_position=1
+if ss_nat_prerouting_listing=$(iptables -t nat -L PREROUTING -n --line-number); then
+	:
+else
+	ss_restore_status=$?
+	exit "$ss_restore_status"
+fi
+while IFS=' ' read -r ss_nat_rule_number ss_nat_rule_rest; do
+	case "$ss_nat_rule_rest" in
+		*ADBYBY*)
+			case "$ss_nat_rule_number" in
+				''|*[!0-9]*) exit 1 ;;
+			esac
+			ss_nat_prerouting_insert_position=$((ss_nat_rule_number + 1))
+			break
+			;;
+	esac
+done <<-EOF_SS_ADBYBY
+$ss_nat_prerouting_listing
+EOF_SS_ADBYBY
 iptables-restore -n <<-EOT
 EOF_SS_RESTORE
 	} >> "$ss_gen_stage_dir/output"; then

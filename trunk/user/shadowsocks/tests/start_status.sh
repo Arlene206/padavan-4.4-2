@@ -1241,7 +1241,8 @@ EOF_ALL_SAVE
 cat > "$INCLUDE_DIR/nat.save" <<'EOF_NAT_SAVE'
 *nat
 :PREROUTING ACCEPT [0:0]
--A PREROUTING -m comment --comment SS_SPEC_NAT_TABLE_ONLY -j RETURN
+-A PREROUTING -m comment --comment SS_SPEC_NAT_TABLE_ONLY -j SS_SPEC_WAN_AC
+-A PREROUTING -m comment --comment SS_SPEC_NAT_SECOND_TABLE_ONLY -j SS_SPEC_WAN_DG
 -A INPUT -m comment --comment SS_SPEC_NAT_INPUT -j ACCEPT
 COMMIT
 EOF_NAT_SAVE
@@ -1314,6 +1315,8 @@ grep -Fq 'if iptables-restore -c < "$ss_restore_stage_dir/non-shadowsocks.save";
 grep -Fqx 'iptables-restore -n <<-EOT' "$INCLUDE_FWI" ||
 	fail "gen_include omitted the private rule restore command"
 grep -Fqx 'EOT' "$INCLUDE_FWI" || fail "gen_include did not terminate the restore heredoc"
+grep -Fq 'ss_nat_prerouting_insert_position++' "$INCLUDE_FWI" ||
+	fail "gen_include did not defer NAT PREROUTING positions until after non-Shadowsocks restore"
 [ "$(grep -c '^save:' "$INCLUDE_CALL_LOG")" -eq 3 ] ||
 	fail "gen_include did not capture the complete, nat and mangle snapshots exactly once"
 assert_no_include_stage_left
@@ -1323,6 +1326,7 @@ assert_no_include_stage_left
 INCLUDE_RUNTIME_BIN="$TMP_DIR/ss-rules-runtime-bin"
 INCLUDE_RUNTIME_CALLS="$INCLUDE_DIR/runtime.calls"
 INCLUDE_RUNTIME_SAVE="$INCLUDE_DIR/runtime-all.save"
+INCLUDE_RUNTIME_NAT_PREROUTING="$INCLUDE_DIR/runtime-nat-prerouting.list"
 INCLUDE_RUNTIME_NON_SS="$INCLUDE_DIR/runtime-non-ss.save"
 INCLUDE_RUNTIME_SS="$INCLUDE_DIR/runtime-ss.save"
 INCLUDE_RUNTIME_RUN="$INCLUDE_DIR/runtime-include.sh"
@@ -1355,6 +1359,19 @@ case "$*" in
 	*) exit 64 ;;
 esac
 EOF_RUNTIME_RESTORE
+cat > "$INCLUDE_RUNTIME_BIN/iptables" <<'EOF_RUNTIME_IPTABLES'
+#!/bin/sh
+printf 'iptables:%s\n' "$*" >> "$MOCK_RUNTIME_CALLS"
+if [ "${MOCK_RUNTIME_IPTABLES_STATUS:-0}" -ne 0 ]; then
+	exit "$MOCK_RUNTIME_IPTABLES_STATUS"
+fi
+case "$*" in
+	"-t nat -L PREROUTING -n --line-number")
+		cat "$MOCK_RUNTIME_NAT_PREROUTING"
+		;;
+	*) exit 64 ;;
+esac
+EOF_RUNTIME_IPTABLES
 cat > "$INCLUDE_RUNTIME_BIN/grep" <<'EOF_RUNTIME_GREP'
 #!/bin/sh
 if [ "${MOCK_RUNTIME_GREP_STATUS:-0}" -ne 0 ]; then
@@ -1363,7 +1380,7 @@ fi
 exec "$MOCK_RUNTIME_GREP_BINARY" "$@"
 EOF_RUNTIME_GREP
 chmod 755 "$INCLUDE_RUNTIME_BIN/iptables-save" "$INCLUDE_RUNTIME_BIN/iptables-restore" \
-	"$INCLUDE_RUNTIME_BIN/grep" || fail "could not create runtime restore mocks"
+	"$INCLUDE_RUNTIME_BIN/iptables" "$INCLUDE_RUNTIME_BIN/grep" || fail "could not create runtime restore mocks"
 cat > "$INCLUDE_RUNTIME_SAVE" <<'EOF_RUNTIME_ALL'
 *filter
 :INPUT ACCEPT [0:0]
@@ -1377,6 +1394,17 @@ cat > "$INCLUDE_DIR/runtime-expected-non-ss.save" <<'EOF_RUNTIME_EXPECTED'
 -A INPUT -m comment --comment USER_RULE -j ACCEPT
 COMMIT
 EOF_RUNTIME_EXPECTED
+cat > "$INCLUDE_RUNTIME_NAT_PREROUTING" <<'EOF_RUNTIME_NAT_PREROUTING'
+Chain PREROUTING (policy ACCEPT)
+num  pkts bytes target     prot opt in     out     source               destination
+12   0    0     RETURN     all  --  *      *       0.0.0.0/0            0.0.0.0/0 /* ADBYBY */
+EOF_RUNTIME_NAT_PREROUTING
+cat > "$INCLUDE_DIR/runtime-expected-calls" <<'EOF_RUNTIME_CALLS'
+save:-c
+restore:-c
+iptables:-t nat -L PREROUTING -n --line-number
+restore:-n
+EOF_RUNTIME_CALLS
 run_generated_include() {
 	PATH="$INCLUDE_RUNTIME_BIN:$PATH" MOCK_RUNTIME_CALLS="$INCLUDE_RUNTIME_CALLS" \
 		MOCK_RUNTIME_GREP_BINARY="$SYSTEM_GREP" \
@@ -1385,6 +1413,8 @@ run_generated_include() {
 		MOCK_RUNTIME_SS="$INCLUDE_RUNTIME_SS" \
 		MOCK_RUNTIME_SAVE_STATUS="$1" MOCK_RUNTIME_GREP_STATUS="$2" \
 		MOCK_RUNTIME_RESTORE_C_STATUS="$3" MOCK_RUNTIME_RESTORE_N_STATUS="$4" \
+		MOCK_RUNTIME_IPTABLES_STATUS="${5:-0}" \
+		MOCK_RUNTIME_NAT_PREROUTING="$INCLUDE_RUNTIME_NAT_PREROUTING" \
 		sh "$INCLUDE_RUNTIME_RUN"
 }
 assert_no_runtime_restore_stage_left() {
@@ -1399,6 +1429,12 @@ if run_generated_include 0 0 0 0; then runtime_actual=0; else runtime_actual=$?;
 [ "$runtime_actual" -eq 0 ] || fail "generated include rejected valid non-Shadowsocks restore (got $runtime_actual)"
 cmp -s "$INCLUDE_DIR/runtime-expected-non-ss.save" "$INCLUDE_RUNTIME_NON_SS" ||
 	fail "generated include did not filter only SS_SPEC rules before restoring"
+cmp -s "$INCLUDE_DIR/runtime-expected-calls" "$INCLUDE_RUNTIME_CALLS" ||
+	fail "generated include did not query the restored NAT chain between non-SS and SS restores"
+grep -Fqx -- '-I PREROUTING 13 -m comment --comment SS_SPEC_NAT_TABLE_ONLY -j SS_SPEC_WAN_AC' "$INCLUDE_RUNTIME_SS" ||
+	fail "generated include did not restore the first NAT hook immediately after ADByBy"
+grep -Fqx -- '-I PREROUTING 14 -m comment --comment SS_SPEC_NAT_SECOND_TABLE_ONLY -j SS_SPEC_WAN_DG' "$INCLUDE_RUNTIME_SS" ||
+	fail "generated include did not preserve the second NAT hook's relative order"
 [ "$(grep -Fc 'SS_SPEC_NAT_TABLE_ONLY' "$INCLUDE_RUNTIME_SS")" -eq 1 ] ||
 	fail "runtime include replayed nat rules more than once"
 [ "$(grep -Fc 'SS_SPEC_MANGLE_TABLE_ONLY' "$INCLUDE_RUNTIME_SS")" -eq 1 ] ||
@@ -1407,9 +1443,34 @@ if grep -Fq 'SS_SPEC_NAT_FULL_ONLY' "$INCLUDE_RUNTIME_SS" ||
    grep -Fq 'SS_SPEC_MANGLE_FULL_ONLY' "$INCLUDE_RUNTIME_SS"; then
 	fail "runtime include replayed nat/mangle rules from the full-table snapshot"
 fi
-[ "$(wc -l < "$INCLUDE_RUNTIME_CALLS" | tr -d ' ')" -eq 3 ] ||
-	fail "generated include did not run save, non-SS restore and SS restore exactly once"
+[ "$(wc -l < "$INCLUDE_RUNTIME_CALLS" | tr -d ' ')" -eq 4 ] ||
+	fail "generated include did not run save, non-SS restore, NAT lookup and SS restore exactly once"
 assert_no_runtime_restore_stage_left
+
+cat > "$INCLUDE_RUNTIME_NAT_PREROUTING" <<'EOF_RUNTIME_NO_ADBYBY'
+Chain PREROUTING (policy ACCEPT)
+num  pkts bytes target     prot opt in     out     source               destination
+EOF_RUNTIME_NO_ADBYBY
+: > "$INCLUDE_RUNTIME_CALLS"
+if run_generated_include 0 0 0 0; then runtime_actual=0; else runtime_actual=$?; fi
+[ "$runtime_actual" -eq 0 ] || fail "generated include rejected a NAT chain without an ADByBy rule"
+grep -Fqx -- '-I PREROUTING 1 -m comment --comment SS_SPEC_NAT_TABLE_ONLY -j SS_SPEC_WAN_AC' "$INCLUDE_RUNTIME_SS" ||
+	fail "generated include did not default the first NAT hook to position one"
+grep -Fqx -- '-I PREROUTING 2 -m comment --comment SS_SPEC_NAT_SECOND_TABLE_ONLY -j SS_SPEC_WAN_DG' "$INCLUDE_RUNTIME_SS" ||
+	fail "generated include did not preserve multiple NAT hooks when ADByBy is absent"
+assert_no_runtime_restore_stage_left
+echo "Shadowsocks generated nat PREROUTING order and ADByBy priority regression: PASS"
+
+: > "$INCLUDE_RUNTIME_CALLS"
+if run_generated_include 0 0 0 0 65; then runtime_actual=0; else runtime_actual=$?; fi
+[ "$runtime_actual" -eq 65 ] || fail "generated include masked NAT PREROUTING listing failure (got $runtime_actual)"
+[ "$(wc -l < "$INCLUDE_RUNTIME_CALLS" | tr -d ' ')" -eq 3 ] ||
+	fail "generated include attempted SS rule restore after NAT PREROUTING listing failed"
+if grep -Fq 'restore:-n' "$INCLUDE_RUNTIME_CALLS"; then
+	fail "generated include restored Shadowsocks rules after NAT PREROUTING listing failed"
+fi
+assert_no_runtime_restore_stage_left
+echo "Shadowsocks generated nat PREROUTING lookup failure propagation regression: PASS"
 
 : > "$INCLUDE_RUNTIME_CALLS"
 if run_generated_include 61 0 0 0; then runtime_actual=0; else runtime_actual=$?; fi
