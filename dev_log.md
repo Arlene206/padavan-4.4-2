@@ -1,3 +1,12 @@
+## 2026-12-27 — Record complete Shadowsocks TPROXY cleanup regression PASS
+
+- Exact main source/test SHA: `cfb474cbe136abc24d0e3476e8e7f1f0c67e34c4`.
+- Exact Shadowsocks lifecycle Action #52176334986 COMPLETED SUCCESS. All steps passed: shell syntax; full `start_status.sh` including the injected TPROXY fwmark rule, local route and ipset deletion failures plus successful cleanup; exact DNSMasq directive cleanup; bounded process lifecycle; lifecycle lock/action serialization; adblock config publication; shutdown ordering and ROMFS integration.
+- Exact AI handoff Action #52176334993 and process inventory Action #52176334970 also completed SUCCESS on cfb.
+- XY-C1 #52176335167 and process lifecycle #52176335021 were still in progress at the latest poll; record their final exact-head states separately. This commit changed only tests/docs, not production firmware inputs.
+- Aria2 follow-up Action #52176174030 on SHA `21bc0e6` had passed source patch application and the parallel-make dependency regression; upstream configure/compile was in progress. Its firmware XY action was host-only with production Build/TRX/artifact correctly skipped for test/docs-only changes.
+- The quoted-heredoc mock logger fix is the last test adjustment: its `IP_LOG` and `IPSET_LOG` printf format strings now use one backslash before `n`, so injected command logs have true line boundaries. No production Shadowsocks source changes in this follow-up. No local tests or physical router L4 claimed.
+---
 ## 2026-12-27 — Fix newline formatting in Shadowsocks TPROXY fixture command logs
 
 - Base main: `21bc0e6063ec499f9372cb0418e28158188001d5`; this main also includes the separate Aria2 parallel-build-order regression/doc update and is preserved as the parent.
