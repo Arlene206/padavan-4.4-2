@@ -1,3 +1,12 @@
+## 2026-12-27 — 同步 PID 1 dev_init/MTD wait-status 静态检查契约
+
+- AliyunDrive WebDAV lifecycle run `#52076974426`（exact head `74753ba501abb36d6a599629d3fb1ea08a5831d4`）中，二进制 QEMU、WebDAV 生命周期和 shell policy regressions 均通过，随后 `scripts/check_dev_init_boot.py` 因仍断言旧的 `mtd_unlock_status = system(...)` 而失败。
+- 父提交 `b680e67081649c7f6aea06efcb21fda75d9d6ed5` 已将 PID 1 dev_init/MTD unlock 转为独立 wait status 变量并使用 `rc_service_system_command_status()`。检查器尚有多处旧断言（包含后续不会执行到的 dev_init 和 MTD call/order/normalizer/log contracts）。
+- 本次更新全部 11 处 dev_init 源码字符串、MTD wait-status 变量、normalizer 断言和日志格式顺序；未改产品源码。AliyunDrive 和 Process Actions 将在此修复 SHA 上重新验证。
+- Parent SHA：`d5cc64b17054d79a00d34794deadab2182da33f8`。未在本地运行完整 checker；不声称测试/构建通过。L3/L4 未验证。
+
+---
+
 ## 2026-12-27 — 修正 full-width comm 回归夹具缓冲区长度
 
 - 在 `aa8ce4b5eb7f3c04a1fa9614372e9492154dfe78` 的新测试夹具中，comm 缓冲区终止符误用了 fake stat 文本缓冲区的 sizeof，导致写越界。立即改为明确的 17 字节本地数组：复制 16 个可见字节并在索引 16 终止；生产代码逻辑不变。

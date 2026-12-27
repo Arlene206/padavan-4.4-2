@@ -320,9 +320,9 @@ assert script.rstrip().endswith("exit 0")
 assert script.index("/etc/storage/start_script.sh") < script.rindex("exit 0")
 
 fatal_shutdown = c_function(init, "handle_sig_fatal(int sig)")
-assert "mtd_unlock_status = system(\"/bin/mtd_write -r unlock mtd1\");" in fatal_shutdown
+assert "mtd_unlock_wait_status = system(\"/bin/mtd_write -r unlock mtd1\");" in fatal_shutdown
 assert "if (mtd_unlock_status != 0)" in fatal_shutdown
-mtd_helper_call = fatal_shutdown.index("mtd_unlock_status = system(")
+mtd_helper_call = fatal_shutdown.index("mtd_unlock_wait_status = system(")
 mtd_failure_log = fatal_shutdown.index("MTD unlock/reboot helper failed", mtd_helper_call)
 mtd_reboot_fallback = fatal_shutdown.index("reboot(RB_AUTOBOOT);", mtd_failure_log)
 assert mtd_helper_call < mtd_failure_log < mtd_reboot_fallback
@@ -504,8 +504,8 @@ assert "init_router_result_first_error(early_boot_status, early_sysctl_status)" 
 assert "console_status = init_console(0);" in loop
 assert "if (console_status != 0)" in loop
 assert "init_router_result_first_error(early_boot_status, console_status)" in loop_compact
-assert loop_compact.index("early_boot_status = init_time();") < loop_compact.index('dev_init_status = system("dev_init.sh')
-assert loop_compact.index("early_boot_status = init_time();") < loop_compact.index('dev_init_status = system("dev_init.sh') < loop_compact.index("init_nodes(&optional_node_status)") < loop_compact.index("mdev_status = init_mdev();") < loop_compact.index("early_sysctl_status = init_sysctl();") < loop_compact.index("init_router_result_first_error(early_boot_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, mdev_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, early_sysctl_status)") < loop_compact.index("router_init_status = init_router();")
+assert loop_compact.index("early_boot_status = init_time();") < loop_compact.index('dev_init_wait_status = system("dev_init.sh')
+assert loop_compact.index("early_boot_status = init_time();") < loop_compact.index('dev_init_wait_status = system("dev_init.sh') < loop_compact.index("init_nodes(&optional_node_status)") < loop_compact.index("mdev_status = init_mdev();") < loop_compact.index("early_sysctl_status = init_sysctl();") < loop_compact.index("init_router_result_first_error(early_boot_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, mdev_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, early_sysctl_status)") < loop_compact.index("router_init_status = init_router();")
 for token in ("ops->read_time(NULL)", "ops->to_local_time(&current_time, &broken_down)",
               "ops->make_time(&broken_down)", "ops->set_system_time(&normalized_time)",
               "errno > 0 ? errno : EIO", "errno > 0 ? errno : EOVERFLOW",
@@ -522,7 +522,7 @@ for case in ("test_normalizes_invalid_clock", "test_preserves_valid_rtc_clock",
     assert case in clock_test and case + "();" in clock_test, (
         "PID 1 clock regression missing: " + case)
 
-assert 'dev_init_status = system("dev_init.sh -l")' in loop
+assert 'dev_init_wait_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status)")
@@ -858,14 +858,14 @@ assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" 
 # must not leak a raw system() -1 when the shell cannot be launched or waited.
 assert '#include "service_start_status.h"' in init
 pid1_main_loop = c_function(init, "init_main_loop(void)")
-dev_init_call = 'dev_init_status = system("dev_init.sh");'
-dev_init_alt_call = 'dev_init_status = system("dev_init.sh -l");'
+dev_init_call = 'dev_init_wait_status = system("dev_init.sh");'
+dev_init_alt_call = 'dev_init_wait_status = system("dev_init.sh -l");'
 dev_init_call_at = pid1_main_loop.index(dev_init_call)
 dev_init_alt_at = pid1_main_loop.index(dev_init_alt_call)
 dev_init_clear_at = pid1_main_loop.rfind("errno = 0;", 0, dev_init_call_at)
 dev_init_capture_at = pid1_main_loop.index("dev_init_errno = errno;", dev_init_alt_at)
 dev_init_normalize_at = pid1_main_loop.index(
-    "dev_init_status = rc_service_start_status_with_errno(",
+    "dev_init_status = rc_service_system_command_status(",
     dev_init_capture_at,
 )
 dev_init_log_at = pid1_main_loop.index(
@@ -880,20 +880,20 @@ assert "dev_init_status, dev_init_errno);" in pid1_main_loop[dev_init_log_at:]
 assert "dev_init_status == 0" in pid1_main_loop
 
 fatal_handler = c_function(init, "handle_sig_fatal(int sig)")
-mtd_call = 'mtd_unlock_status = system("/bin/mtd_write -r unlock mtd1");'
+mtd_call = 'mtd_unlock_wait_status = system("/bin/mtd_write -r unlock mtd1");'
 mtd_call_at = fatal_handler.index(mtd_call)
 mtd_clear_at = fatal_handler.rfind("errno = 0;", 0, mtd_call_at)
 mtd_capture_at = fatal_handler.index("mtd_unlock_errno = errno;", mtd_call_at)
 mtd_normalize_at = fatal_handler.index(
-    "mtd_unlock_status = rc_service_start_status_with_errno(",
+    "mtd_unlock_status = rc_service_system_command_status(",
     mtd_capture_at,
 )
 mtd_log_at = fatal_handler.index(
-    "MTD unlock/reboot helper failed (status=%d, errno=%d)",
+    "MTD unlock/reboot helper failed (status=%d, wait_status=%d, errno=%d)",
     mtd_normalize_at,
 )
 assert mtd_clear_at < mtd_call_at < mtd_capture_at < mtd_normalize_at < mtd_log_at
-assert "mtd_unlock_status, mtd_unlock_errno);" in fatal_handler[mtd_log_at:]
+assert "mtd_unlock_status, mtd_unlock_wait_status, mtd_unlock_errno);" in fatal_handler[mtd_log_at:]
 assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
 led_notify_dispatch = router_compact.index(
@@ -938,7 +938,7 @@ assert "autostart_status" in router and "started_script_status" in router
 assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
 for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
     assert token in result_test, "missing router result regression: " + token
-assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
+assert loop_compact.index("dev_init_wait_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
 assert "pid1_signal_alarm_schedule_earliest_with_ops" in signal_policy
@@ -1140,7 +1140,7 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
               "st.st_uid = 1000", "st.st_gid = 1000",
               "st.st_nlink = 2", "rc_boot_device_node_is_secure(NULL"):
     assert token in boot_device_test, "missing optional node policy regression: " + token
-assert 'dev_init_status = system("dev_init.sh -l")' in loop
+assert 'dev_init_wait_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status)")
@@ -1347,7 +1347,7 @@ assert "autostart_status" in router and "started_script_status" in router
 assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
 for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
     assert token in result_test, "missing router result regression: " + token
-assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
+assert loop_compact.index("dev_init_wait_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
 assert "pid1_signal_alarm_schedule_earliest_with_ops" in signal_policy
@@ -1781,7 +1781,7 @@ assert "autostart_status" in router and "started_script_status" in router
 assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
 for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
     assert token in result_test, "missing router result regression: " + token
-assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
+assert loop_compact.index("dev_init_wait_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
 assert "pid1_signal_alarm_schedule_earliest_with_ops" in signal_policy
@@ -1983,7 +1983,7 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
               "st.st_uid = 1000", "st.st_gid = 1000",
               "st.st_nlink = 2", "rc_boot_device_node_is_secure(NULL"):
     assert token in boot_device_test, "missing optional node policy regression: " + token
-assert 'dev_init_status = system("dev_init.sh -l")' in loop
+assert 'dev_init_wait_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status)")
@@ -2190,7 +2190,7 @@ assert "autostart_status" in router and "started_script_status" in router
 assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
 for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
     assert token in result_test, "missing router result regression: " + token
-assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
+assert loop_compact.index("dev_init_wait_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "pid1_signal_alarm_schedule_earliest" in signal_policy
 assert "pid1_signal_alarm_schedule_earliest_with_ops" in signal_policy

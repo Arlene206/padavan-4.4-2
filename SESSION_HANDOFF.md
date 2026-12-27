@@ -1,24 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 services.c 修复前 live `main` 父 SHA：`74753ba501abb36d6a599629d3fb1ea08a5831d4`；提交将以一个完整 tree 和单一 commit 更新 main，使用 `expected_sha` 且 `force=false`。
-- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 保持只读。启动协议恢复及备份分支确认此前已完成一次，不要重复全量启动审计。
-- 最近相关提交：`74753ba501abb36d6a599629d3fb1ea08a5831d4` 规范化固件更新回滚中的 iAPP/DDNSTO 启动 shell wait status；`b680e67081649c7f6aea06efcb21fda75d9d6ed5` 规范化 PID 1 dev_init/MTD unlock。
+- 本次 PID 1 检查器修复前 live `main` 父 SHA：`d5cc64b17054d79a00d34794deadab2182da33f8`；提交只修正与 PID 1 最新实现不同步的静态契约和接力记录。
+- 备份分支 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动协议恢复和分支确认此前已完成一次，不重复审计。
+- 最近产品提交：`8120749c77dad491662ee70c34f06b65106603c5` 规范化 stop_services 中 IAPP stop shell wait status；`74753ba501abb36d6a599629d3fb1ea08a5831d4` 规范化 firmware rollback 的 iAPP/DDNSTO start status；`b680e67081649c7f6aea06efcb21fda75d9d6ed5` 规范化 PID 1 dev_init/MTD unlock system wait status。
 
-## 本轮发现与修复
-- `stop_services()` 的唯一直接 `system()` stop hook 是 `system("/usr/bin/iappd.sh stop")`。它经 `RECORD_SERVICE_STOP` 清除 errno 后直接把 system(3) 原始 wait status 当成服务 stop status 返回；例如 exit(1) 产生 256，而服务生命周期错误码应为 EIO。上层虽已通过 `rc_service_stop_failure_errno()` 得到 EIO errno，但 `stop_services()` 返回值仍泄漏 wait status。
-- 新增 `stop_ralink_iappd_script()`：捕获 errno、调用 `rc_service_system_command_status()`，失败时同步恢复规范化 errno；stop 聚合宏仍捕获单个 hook 的 status/errno，并保留 first failure。
-- `service_start_status.c` 新增回归覆盖 exit(1)、exit(127)、signal 和 `system() == -1/ENOENT` 在 stop 错误聚合中的规范化；Process workflow 增加 wrapper 源契约，确保原始 wait status 不再直接进入 `RECORD_SERVICE_STOP`。
-- 父 SHA：`74753ba501abb36d6a599629d3fb1ea08a5831d4`。上一提交 `74753ba501abb36d6a599629d3fb1ea08a5831d4` 的 Process inventory/lifecycle 和 XY-C1 Actions 曾为 QUEUED；必须独立按 exact SHA 查询，不能用新提交或别的 SHA 结果替代。
+## CI 失败原因与本轮修复
+- AliyunDrive WebDAV lifecycle run `#52076974426` 对精确 SHA `74753ba501abb36d6a599629d3fb1ea08a5831d4` 失败。WebDAV/QEMU 与 lifecycle shell regressions 全部通过；`dev_init_boot_policy.sh` 也通过。随后 `scripts/check_dev_init_boot.py` 在旧断言 `mtd_unlock_status = system(...)` 失败，因为上游 PID 1 实现已改为 `mtd_unlock_wait_status = system(...)` + `rc_service_system_command_status()`。这是静态检查器过期，不是运行时回归。
+- 检查器还存在后续未执行到的旧契约：dev_init 原始 `system()` 结果变量、MTD helper 旧 normalizer、旧日志格式和调用顺序。已同步更新全部 11 处 dev_init 字符串以及 MTD 断言，检查 wait status 捕获后通过统一 normalizer 规范化，再检查日志与重启回退顺序；未改产品源码。
+- 修复父 SHA：`d5cc64b17054d79a00d34794deadab2182da33f8`。提交后应查询 AliyunDrive WebDAV lifecycle 与 Process inventory/lifecycle exact-head Actions；不得把 `74753ba...` 的失败当作新 SHA 的结果。
+- `74753ba...` 的 Process inventory/lifecycle jobs 已被后续 main push concurrency 取消；XY-C1 曾为 QUEUED，尚未证明 PASS。之前 `aec96ced3bf059521dac240703d5eb65e9dafba0` 的 Wireless run #52076594684 已 SUCCESS。
 
 ## 下一步第一项
-1. 获取本次提交 live main SHA，查询该 exact SHA 的 Process inventory/lifecycle regression、Process lifecycle inventory 和 XY-C1 Firmware Validation；失败先读取具体 job 日志。
-2. 跟进前一提交 `74753ba501abb36d6a599629d3fb1ea08a5831d4` 的 Actions 结果，再继续审查 `rc.c`/ `services.c` 尚未规范化的 `system()` 调用；区分 status probe 的 0/1 语义，不对状态查询盲目套用 EIO normalizer。
-3. 继续 roadmap P1 RC/PID 1 服务生命周期，追踪 caller→callee→状态发布→回滚/清理，发现明确缺陷即实施。
+1. 查询本次检查器修复提交的 AliyunDrive WebDAV lifecycle 与 Process inventory/lifecycle exact-head Actions；失败就读取 job 日志并修正，pending 则继续独立任务。
+2. 对 `8120749...` 的 Process/XY-C1 结果继续追踪。L3 只按同一精确产品 SHA 的 Build、TRX verification、artifact upload 全部 PASS 计算。
+3. 继续审查 RC/services 的 system() status 处理，区分 status probes 的显式 0/1/3 语义；对普通 start/stop child wait status 使用统一 errno-style normalizer。
 
 ## 验证边界
-- 当前环境无本地 checkout；未声称本地 GNU89/ASan/UBSan 或交叉编译已执行。本提交待 GitHub Actions exact-head 验证。
-- L3 仅在同一产品 SHA 的 Build XY-C1、TRX verification、artifact upload 全部 PASS 后成立；实体路由器 L4 NOT VERIFIED。
+- 无本地完整 checkout，未声称本地执行 Python checker/GNU89/ASan/UBSan 或 MIPS 交叉编译；本次 checker 修复等待 GitHub Actions exact-head 运行。
+- 当前 L3 未建立，实体路由器 L4 NOT VERIFIED。
 
 ---
 
