@@ -38,6 +38,36 @@ main(void)
 	assert(rc_logger_start_status_with_wait(-1, 23, 29) == -1);
 	assert(rc_logger_start_status_with_wait(0, -1, 29) == -1);
 
+	/* Later logger phases must not overwrite the first failed phase's errno. */
+	{
+		int failure_errno = 0;
+
+		assert(rc_logger_start_status_with_errno(
+			-1, EACCES, 0, 0, 0, 0, &failure_errno) == -1);
+		assert(failure_errno == EACCES);
+
+		assert(rc_logger_start_status_with_errno(
+			-1, ENOENT, EBUSY, EBUSY, -1, ENODEV,
+			&failure_errno) == -1);
+		assert(failure_errno == ENOENT);
+
+		assert(rc_logger_start_status_with_errno(
+			0, 0, -1, EINTR, -1, ENODEV,
+			&failure_errno) == -1);
+		assert(failure_errno == EINTR);
+
+		assert(rc_logger_start_status_with_errno(
+			0, 0, 0, 0, -1, ENODEV,
+			&failure_errno) == -1);
+		assert(failure_errno == ENODEV);
+
+		assert(rc_logger_start_status_with_errno(
+			0, 0, 0, 0, 0, 0, &failure_errno) == 0);
+		assert(failure_errno == 0);
+		assert(rc_logger_start_status_with_errno(
+			-1, EACCES, 0, 0, 0, 0, NULL) == EINVAL);
+	}
+
 	assert(rc_logger_remote_start_deferred(0, "", &defer_until_lan) == 0);
 	assert(defer_until_lan == 0);
 	assert(rc_logger_remote_start_deferred(0, "192.0.2.10", &defer_until_lan) == 0);

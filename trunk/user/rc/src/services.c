@@ -4402,10 +4402,10 @@ restart_lltd(void)
 int
 start_logger(int showinfo)
 {
-	int syslog_status;
-	int klog_status;
-	int settle_status = 0;
-	int lock_fd, status;
+	int syslog_status, syslog_errno;
+	int klog_status, klog_errno;
+	int settle_status = 0, settle_errno = 0;
+	int lock_fd, status, status_errno = 0;
 
 
 	lock_fd = logger_lifecycle_lock_acquire();
@@ -4419,15 +4419,20 @@ start_logger(int showinfo)
 		return lock_status;
 	}
 
-	/* Attempt both daemons even if the first launch fails. */
+	/* Capture each phase before waits, diagnostics or the next daemon start. */
+	errno = 0;
 	syslog_status = start_syslogd_unlocked();
+	syslog_errno = errno;
 
 	if (showinfo)
 	{
 		/* Preserve the logger settling interval even when a signal arrives. */
+		errno = 0;
 		settle_status = service_wait_microseconds(300000U);
+		settle_errno = errno;
 		if (settle_status != 0) {
-			settle_status = errno > 0 ? errno : EIO;
+			settle_status = settle_errno > 0 ? settle_errno : EIO;
+			settle_errno = settle_status;
 			logmessage(LOGNAME, "logger settling wait failed (status=%d)", settle_status);
 		}
 		
@@ -4439,13 +4444,19 @@ start_logger(int showinfo)
 		logmessage(LOGNAME, "firmware version: %s", nvram_safe_get("firmver_sub"));
 	}
 
+	errno = 0;
 	klog_status = start_klogd_unlocked();
+	klog_errno = errno;
 	if (syslog_status != 0)
 		logmessage(LOGNAME, "syslogd startup/configuration incomplete (status=%d)", syslog_status);
 	if (klog_status != 0)
 		logmessage(LOGNAME, "klogd startup failed (status=%d)", klog_status);
 
-	status = rc_logger_start_status_with_wait(syslog_status, settle_status, klog_status);
+	status = rc_logger_start_status_with_errno(
+		syslog_status, syslog_errno, settle_status, settle_errno,
+		klog_status, klog_errno, &status_errno);
+	if (status != 0)
+		errno = status_errno;
 	return logger_lifecycle_lock_finish(lock_fd, status, "start logger");
 }
 

@@ -2030,12 +2030,20 @@ assert 'nvram_safe_get("log_ipaddr")' not in syslogd_start
 assert 'nvram_safe_get_int("log_port"' not in syslogd_start
 assert 'logmessage(LOGNAME, "syslogd startup/configuration incomplete (status=%d)", syslog_status);' in logger_start
 assert 'logmessage(LOGNAME, "klogd startup failed (status=%d)", klog_status);' in logger_start
-assert "status = rc_logger_start_status_with_wait(syslog_status, settle_status, klog_status);" in logger_start
+logger_start_compact = "".join(logger_start.split())
+assert "errno=0;syslog_status=start_syslogd_unlocked();syslog_errno=errno;" in logger_start_compact
+assert "errno=0;settle_status=service_wait_microseconds(300000U);settle_errno=errno;" in logger_start_compact
+assert "errno=0;klog_status=start_klogd_unlocked();klog_errno=errno;" in logger_start_compact
+assert ("status=rc_logger_start_status_with_errno(syslog_status,syslog_errno,"
+        "settle_status,settle_errno,klog_status,klog_errno,&status_errno);") in logger_start_compact
+assert "if(status!=0)errno=status_errno;" in logger_start_compact
 assert 'logger_lifecycle_lock_finish(lock_fd, status, "start logger")' in logger_start
 assert "service_wait_microseconds(300000U)" in logger_start
 assert "usleep(300000)" not in logger_start
-assert "settle_status = errno > 0 ? errno : EIO;" in logger_start
+assert "settle_status = settle_errno > 0 ? settle_errno : EIO;" in logger_start
 assert "rc_logger_start_status_with_wait" in logger_policy
+assert "rc_logger_start_status_with_errno" in logger_policy
+assert "rc_logger_start_status_with_errno" in logger_test
 assert "rc_logger_nvram_address_status" in logger_policy
 assert "rc_logger_nvram_port_status" in logger_policy
 assert "return 0;" not in logger_start

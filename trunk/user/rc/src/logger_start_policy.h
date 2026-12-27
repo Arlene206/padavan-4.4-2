@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "service_start_status.h"
+
 /* Preserve the first failure while attempting both logger daemons. */
 static inline int
 rc_logger_start_status(int syslog_status, int klog_status)
@@ -43,6 +45,38 @@ rc_logger_start_status_with_wait(int syslog_status, int wait_status,
 	if (wait_status != 0)
 		return wait_status;
 	return klog_status;
+}
+
+/*
+ * Retain the errno belonging to the first failed logger phase. Starting klogd
+ * and reporting diagnostics must not replace an earlier syslogd or wait error.
+ */
+static inline int
+rc_logger_start_status_with_errno(int syslog_status, int syslog_errno,
+				  int wait_status, int wait_errno,
+				  int klog_status, int klog_errno,
+				  int *failure_errno)
+{
+	int status;
+
+	if (!failure_errno)
+		return EINVAL;
+
+	status = rc_logger_start_status_with_wait(
+		syslog_status, wait_status, klog_status);
+	if (syslog_status != 0)
+		*failure_errno = rc_service_start_failure_errno(
+			syslog_status, syslog_errno);
+	else if (wait_status != 0)
+		*failure_errno = rc_service_start_failure_errno(
+			wait_status, wait_errno);
+	else if (klog_status != 0)
+		*failure_errno = rc_service_start_failure_errno(
+			klog_status, klog_errno);
+	else
+		*failure_errno = 0;
+
+	return status;
 }
 
 /* Checked NVRAM reads use 1=present, 0=missing, -1=backend/close error. */
