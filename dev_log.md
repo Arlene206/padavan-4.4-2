@@ -1,3 +1,12 @@
+## 2026-12-27 — Revoke MiniUPnP when live router-mode authorization is lost
+
+- Parent main: 485424e1aafe7bd30df7f6f7c56ca7e9d6ef4dd9; result: bc432e5f74ebdae1c7947f570d9cfe91260be0db.
+- Runtime mode/NVRAM refresh failure could bypass the locked firewall+UPnP restart path while the generic protected-listener revocation left miniupnpd running. The boot-only UPnP allow flag also did not prevent a later AP-mode or unreadable-mode restart.
+- Runtime protected-listener refresh now invokes the MiniUPnP lifecycle-locked stop when current router mode is unknown or AP; every UPnP start/update also requires a fresh checked read proving router mode. Invalid state fails closed, with errno and first-stop error propagation preserved.
+- Added MiniUPnP mode-policy regressions for router/AP/invalid/read-error cases and extended check_upnp_firewall_restart.py to bind both runtime revoke and start authorization to production callers.
+- Exact Firewall Startup #52190652864 PASS. Exact bc432 push Actions: 41/44 PASS; XY-C1 #52190652873, DBDC #52190652877 and USB storage #52190652824 remain IN_PROGRESS; no failed/cancelled run at checkpoint. Firmware L3 on bc432 and physical-router L4 are not yet verified. Product source changed; no local checkout/test execution claimed.
+---
+
 ## 2026-12-27 — Make WAN gateway route setup idempotent on existing routes
 
 - Parent main: `82d7641e87dc7d7a341d4bacf87f5882dbb3f427`; result: THIS COMMIT.
