@@ -1286,11 +1286,11 @@ grep -Fqx -- '-I PREROUTING 1 -m comment --comment SS_SPEC_NAT -j RETURN' "$INCL
 	fail "gen_include did not include the nat-specific snapshot"
 grep -Fqx -- '-I OUTPUT 1 -m comment --comment SS_SPEC_MANGLE -j RETURN' "$INCLUDE_FWI" ||
 	fail "gen_include did not include the mangle-specific snapshot"
-grep -Fqx 'iptables-save -c > "$ss_restore_stage_dir/all.save"' "$INCLUDE_FWI" ||
+grep -Fqx 'if iptables-save -c > "$ss_restore_stage_dir/all.save"; then :; else' "$INCLUDE_FWI" ||
 	fail "gen_include omitted the checked iptables-save snapshot"
-grep -Fqx 'grep -v "SS_SPEC" "$ss_restore_stage_dir/all.save" > "$ss_restore_stage_dir/non-shadowsocks.save"' "$INCLUDE_FWI" ||
+grep -Fqx 'if grep -v "SS_SPEC" "$ss_restore_stage_dir/all.save" > "$ss_restore_stage_dir/non-shadowsocks.save"; then' "$INCLUDE_FWI" ||
 	fail "gen_include omitted the checked non-Shadowsocks rule filtering step"
-grep -Fqx 'iptables-restore -c < "$ss_restore_stage_dir/non-shadowsocks.save"' "$INCLUDE_FWI" ||
+grep -Fqx 'if iptables-restore -c < "$ss_restore_stage_dir/non-shadowsocks.save"; then' "$INCLUDE_FWI" ||
 	fail "gen_include omitted the checked non-Shadowsocks restore command"
 grep -Fqx 'iptables-restore -n <<-EOT' "$INCLUDE_FWI" ||
 	fail "gen_include omitted the private rule restore command"
