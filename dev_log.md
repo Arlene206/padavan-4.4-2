@@ -1,3 +1,11 @@
+## 2026-12-27 — 修正 hw_nat diagnostic compact-string assertion
+
+- Wireless radio state #52089815794（SHA c480b1503bf458e6381dd5b185ea7feadba9d234）已通过 hw_nat command/wait-status/rollback 顺序断言，随后因 diagnostic string check 失败。
+- check_wireless_radio_control_error.py 检查的是经过 compact() 的 wif_control() 函数体，诊断字符串内部空格同样被删除。将期望字面量改为 "%s:hardwareNATregistrationfailedfor%s(status=%d,wait_status=%d,errno=%d)"；用当前 net_wifi.c 紧凑源码比对通过。
+- 没有产品源码修改；Parent SHA：f5a4a0ac9c908ec9a628dbba78417480c745b9d7；新的 Wireless radio state Actions 待验证。
+
+---
+
 ## 2026-12-27 — 对齐 firmware-update shutdown hook 的 wait-status checker
 
 - Process regression #52089406412（SHA `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`）通过 buffered-write、Firefly、MiniDLNA、storage、PID identity、VPN、udhcpc、firmware snapshot 等多项合同后，在 `check_process_lifecycle_integration.py:1790` 失败。

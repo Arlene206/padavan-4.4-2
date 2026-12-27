@@ -1,35 +1,35 @@
 # 2026-12-27 最新接力检查点
 
 ## Cross-session execution mandate
-启动恢复与备份审计已在本开发链早期完成；继续 main-only，保持源码→测试→原子提交→精确 SHA Actions 循环。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读。
+启动恢复与备份审计已在本开发链早期完成；继续 main-only，源码→回归→原子提交→精确 SHA Actions。冻结备份 backup/pre-plugin-overhaul-2026-11-14 只读。
 
 ## Current repository state
-- Current main parent: `c480b1503bf458e6381dd5b185ea7feadba9d234`.
-- Current code includes normalized status handling for the custom firmware-update shutdown hook, router shutdown hook, Ralink IAPP stop helper, NCM/Sierra control commands, NDIS ifconfig bring-up and wireless hw_nat registration.
-- Developer-log archive `docs/dev-log/2026/12/part-087.md` stores the 100 oldest previous root entries, 96,243 UTF-8 bytes, SHA `a3f2512096415013409d328d7dd9fb2c64332349`; root contains 22 records after archive, within policy.
+- Current main: f5a4a0ac9c908ec9a628dbba78417480c745b9d7.
+- Product wait-status normalization is implemented for firmware-update and router shutdown hooks, IAPP stop, USB modem NCM/Sierra control and NDIS ifconfig bring-up, and wireless hw_nat registration.
+- Rolling archive docs/dev-log/2026/12/part-087.md retains 100 complete old records; root log has 23 dated records (within 20–119 policy).
 
 ## Active task
-- Process inventory regression #52089406412 failed on f8 at `scripts/check_process_lifecycle_integration.py:1790`: stale assertion expected the firmware-update custom shutdown hook to call `int script_status = doSystem(...)`. Product `flash_firmware()` already captures raw wait status/errno and normalizes through `rc_service_system_command_status()`. This commit updates source assertions to the current implementation; no product change.
-- Wireless radio state #52089815794 tests the compact hw_nat matcher fix from `c480b150...`; AI handoff #52089815806 tests the part-087 archive. Both were IN_PROGRESS at last check.
-- The earlier WAN DHCP callback #52089406464, XY-C1 #52089406474 and HTTPD #52089406428 all finished SUCCESS on f8. Do not project those results to this commit.
+- The wireless checker on c480b150 failed after the compact hw_nat command assertion was corrected: the diagnostic format assertion still retained spaces, while wif is the whitespace-compacted function body. This commit changes that expected diagnostic literal to the whitespace-free source representation. Product source is unchanged.
+- Process lifecycle checker failure on f8d44f0 found a stale firmware-update shutdown hook assertion; f5a4a0a updates it to test the current errno-clear / raw-wait / errno-capture / normalizer / fail-gate sequence. Its exact-head run #52089958521 was queued at the last poll.
 
 ## Exact-SHA CI
-- `c480b1503bf458e6381dd5b185ea7feadba9d234`: Wireless radio state #52089815794 and AI handoff #52089815806 IN_PROGRESS at the latest poll; other triggered MiniUPnP/802.1x workflows queued or running.
-- `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`: Process regression #52089406412 FAIL due to the stale firmware-update hook assertion; this commit corrects it. XY-C1 #52089406474 and HTTPD #52089406428 PASS; WAN DHCP callback #52089406464 PASS; MiniUPnP select/parser/NFQUEUE, LLTD and ESRCH race workflows PASS.
-- `f8...` Wireless radio state #52089406479 fail was checker whitespace only and fixed in `c480b150...`; that fix remains under exact-head CI.
+- c480b1503bf458e6381dd5b185ea7feadba9d234: AI handoff #52089815806 SUCCESS; HTTPD #52089815762, MiniUPnP options/select/SSDP/UDP/NFQUEUE/network/lease, and 802.1x Actions SUCCESS. Wireless state #52089815794 FAIL solely on the compact diagnostic-string assertion, now corrected.
+- 95654aa325148c84c6638dedeb2337a110e43485: AI handoff #52089733707 SUCCESS; archive count/index were accepted.
+- f5a4a0ac9c908ec9a628dbba78417480c745b9d7: Process #52089958521 and AI handoff #52089958560 were QUEUED at last poll; other triggered checks were also queued. Exact outcomes remain pending.
+- f8d44f0: XY-C1 build #52089406474 and HTTPD #52089406428 PASS; WAN callback #52089406464 PASS. Process #52089406412 failed on the stale firmware hook checker; wireless #52089406479 failed on the compact command literal before the additional diagnostic assertion was reached.
 
 ## Verification boundary
-- No complete local checkout/toolchain was available. Do not claim local Python/C/GNU89, ASan/UBSan, MIPS, TRX or physical router tests unless completed on an exact SHA.
-- The product firmware-update hook clears errno, captures raw wait status and errno, normalizes through `rc_service_system_command_status()`, logs all three values and restores first errno across background-service rollback. Existing common status regression covers wait and errno cases.
-- XY-C1 L3 requires same-SHA build, TRX verification and artifact upload. Physical router L4 is not verified.
+- No local full checkout/toolchain was available; do not claim local Python/C/GNU89, ASan/UBSan, MIPS, TRX or physical-router tests without exact evidence.
+- The wireless normalizer helper C regression already covers system() failure errno and child wait-status mapping; current changes only align source checker strings to the compact representation.
+- Firmware L3 requires same-SHA XY-C1 build, TRX verification and artifact upload. Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
-1. Inspect the exact-head Process regression run created by this checker update; confirm the firmware-update hook contract and continue to the next failed assertion if any.
-2. Inspect the wireless and AI handoff runs triggered by `c480b150...`; confirm compact hw_nat matching and part-087 archive inventory/index.
-3. Continue independent source review while workflows are queued; do not wait on PENDING jobs or invent results.
+1. Verify the exact-head Wireless radio state run from this checker update; if it passes, proceed to the next source-status boundary instead of further whitespace-only checker churn.
+2. Inspect Process run #52089958521 on f5a4a0a; fix the next real stale assertion from its exact traceback.
+3. Reconcile AI handoff #52089958560 and remaining queued f5 runs; keep PENDING jobs from blocking independent implementation.
 
 ## Mandatory handoff checkpoint
-At session end inspect live main, exact-head Actions and the current active task. Only rewrite this checkpoint for material changes; preserve history and avoid no-op commits.
+At the end, inspect live main and exact-head Actions; update this checkpoint only for material state changes. Do not create no-op commits.
 
 ---
 

@@ -123,7 +123,7 @@ def main() -> None:
         "hw_nat registration must clear/capture errno and pass normalized status into rollback",
     )
     require(
-        '"%s: hardware NAT registration failed for %s (status=%d, wait_status=%d, errno=%d)"' in wif
+        '"%s:hardwareNATregistrationfailedfor%s(status=%d,wait_status=%d,errno=%d)"' in wif
         and "rc_service_lifecycle_restore_errno(-hw_nat_status);" in wif,
         "hw_nat registration failure must preserve useful diagnostics and errno after logging",
     )
