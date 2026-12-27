@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` (documentation-only descendant of the `93f9bdf` checker baseline). Process checker uses brace-aware C extraction; its exact `d374870` run exposed that the generic `start_services_once(` token matched a preceding comment, followed by a whitespace-compacted SkipDBv2 matcher retaining spaces inside a C string literal. Both checker-only defects are corrected in the current change. Storage hotplug exact run `52034017273` on `93f9bdf` PASS. Log overflow was repaired and AI handoff contract run `52034471279` on `c1e3b36` PASS.
+- Active source/test baseline at this checkpoint: main SHA `dbc7bdb215facc46ac51e81c33f96c37bdfacb28`; USB printer first-error capture is isolated per independent u2ec/lpd/p910nd stop; exact validation state: Current source SHA `dbc7bdb215facc46ac51e81c33f96c37bdfacb28`; Process no matching exact-head run; Storage checker parent #52034017273 completed/success; XY-C1 prior `#52033300845` completed/success; DBDC prior `#52033300944` in_progress/null.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,24 +51,22 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. The USB printer first-errno production fix is in `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`. It preserves the primary status+errno across each daemon stop, diagnostics, aggregate cleanup and transaction abort.
-2. Storage hotplug checker fix is in `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4`; exact Storage run `52034017273` PASS.
-3. Process checker fix `d374870e3eceb913f9049b4f111c7a66e582087a` repaired the SkipDBv2 full-function extraction. Its exact run `52033876191` then revealed two additional checker defects: the generic signature search matched a doc comment before the C function, and the compact SkipDBv2 matcher retained whitespace inside a diagnostic string. Both are addressed in the current checker change; exact-head Process rerun is required.
-4. Development-log rolling rotation commit `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` archived 101 complete records into `docs/dev-log/2026/12/part-086.md`; exact AI handoff contract `52034471279` on that SHA PASS.
-5. XY-C1 workflow `52034017257` on `93f9bdf` passed host checks, but Build XY-C1, TRX verification and artifact upload were skipped by the firmware-input detector. This is host-only evidence, not L3.
-6. Earlier DBDC matrix `52033300944` had a JCG-836PRO cross-build failure caused by upstream HTTP 503 fetching `sys/queue.h`; inspect whether its parent has completed before retrying only that failed matrix job.
-7. Local C/Python test execution NOT RUN. Actual MIPS/uClibc firmware L3 and physical-router L4 NOT VERIFIED.
+1. USB printer stop errno fix: `ff3e2ac` captured first failing status/errno across diagnostic logs and group cleanup. Latest follow-up on this checkpoint clears errno before each independent daemon stop, avoiding leakage of the previously retained first errno into a later stop attempt. Process source checker asserts all three reset → stop → record sequences and final aggregate.
+2. Current exact-head Process run: no matching exact-head run. Inspect it before moving on; source changes in this slice are on `dbc7bdb215facc46ac51e81c33f96c37bdfacb28`.
+3. Storage checker fix: `93f9bdf` matches actual WAN reconnect errno ternary; parent Storage action #52034017273 completed/success. Confirm its exact-head result separately.
+4. XY-C1 prior run `#52033300845` completed/success; DBDC prior run `#52033300944` in_progress/null. DBDC JCG-836PRO previously hit external raw.githubusercontent.com HTTP503 fetching sys/queue.h; retry only the failed job after matrix completion.
+5. Process brace-aware start_services_once extraction fix: `d374870`; the earlier `ff3e2ac` Process run failed before that correction. Exact result is to be read from Actions.
+6. Local compiled tests NOT RUN; physical-router L4 NOT VERIFIED.
 
 
 ## Verification boundary
 
-- Firewall exact `dd3f14a` `52030565631` PASS; PID1 exact `b71f056` `52031319289` PASS; SSH exact `607bc9c` `52031583511` PASS; networkmap exact `1cf014c` `52031695061` PASS; detect_internet exact `0c7e043` `52032122213` PASS.
-- LLTD daemon lifecycle `52032343756` and service-lifecycle ESRCH `52032343784` PASS on `82d4b09`.
-- Targeted MiniUPnP, LLTD, storage lease, AI handoff, M-SEARCH, options, select, UDP framing, HTTPD and 802.1x suites on `f2e9a97` PASS.
-- Exact Storage hotplug `52034017273` on `93f9bdfc118a3540b3ca8bea60db7c8a23a52bd4` PASS.
-- Exact Process `52033876191` on `d374870e3eceb913f9049b4f111c7a66e582087a` FAILED step129 on checker false positives. Both the function-signature anchor and compact diagnostic token are corrected in the current commit; next run must pass the full Process source contract.
-- Exact XY-C1 `52034017257` on `93f9bdf`: host checks PASS; Build/TRX/artifact steps SKIPPED, so L3 not verified.
-- Exact AI handoff `52034471279` on `c1e3b36e179f51d98b95a5cde8d30933aecac8f3` PASS after lossless dev-log rotation. Local C/tests NOT RUN; hardware L4 NOT VERIFIED.
+- Prior exact PASS: Firewall `52030565631` (`dd3f14a`); PID1 `52031319289` (`b71f056`); SSH `52031583511` (`607bc9c`); networkmap `52031695061` (`1cf014c`); detect_internet `52032122213` (`0c7e043`); LLTD `52032343756` and ESRCH `52032343784` (`82d4b09`); targeted MiniUPnP/HTTPD/802.1x family (`f2e9a97`).
+- Latest main SHA: `dbc7bdb215facc46ac51e81c33f96c37bdfacb28`; Process exact-head no matching exact-head run.
+- Storage checker parent `93f9bdf`: #52034017273 completed/success.
+- XY-C1 prior build `#52033300845`: completed/success. DBDC prior matrix `#52033300944`: in_progress/null.
+- USB per-daemon errno isolation is source-ordered and asserted by the Process checker; exact-head CI remains the validation gate.
+- Local C compile/tests NOT RUN; physical router L4 NOT VERIFIED.
 
 
 ## Mandatory handoff checkpoint
@@ -79,11 +77,10 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect Actions for that exact SHA:
-- Confirm the Process source checker passes with the full function-definition signature and compact SkipDBv2 diagnostic token. The preceding exact failure was checker-only: a doc-comment match plus whitespace mismatch in a compacted string literal.
-- Confirm AI handoff validation remains green after the `part-086` archive rotation.
-- After Process validation, continue one distinct caller-backed P1 task from the whole-repository roadmap. Do not repeat already-PASS PID1/SSH/networkmap/detect-internet audits. Revisit the DBDC JCG-836PRO external-503 matrix only if its parent has completed; rerun only the failed job.
-- Physical router L4 remains separate; no current-source XY-C1 L3 result is claimed.
+1. Fetch live `main` and inspect exact-head Process Lifecycle Regression triggered by USB per-daemon errno isolation. Confirm it reaches and passes USB printer source-contract steps.
+2. Confirm Storage Hotplug for `93f9bdf` passes the real ternary errno check and downstream eject/removal assertions.
+3. Refresh XY-C1 and DBDC for the current source SHA. Retry only a failed DBDC matrix job after its parent finishes; distinguish upstream HTTP503 from code failure.
+4. Once these gates close, take the next caller-backed P1 item from `REFACTOR_ROADMAP.md`, add a focused regression and verify it. Physical-router L4 remains external.
 
 
 ## Standing rules

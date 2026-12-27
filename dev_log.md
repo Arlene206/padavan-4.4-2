@@ -1,3 +1,10 @@
+## 2026-12-26 — Update USB per-daemon errno isolation handoff
+
+- Current source/checkout main at checkpoint: `dbc7bdb215facc46ac51e81c33f96c37bdfacb28`.
+- Exact-head Process status: no matching exact-head run; Storage checker parent `93f9bdf`: #52034017273 completed/success.
+- XY-C1 prior run #52033300845: completed/success; DBDC prior run #52033300944: in_progress/null.
+- The USB group-stop follow-up resets errno before each independent daemon stop and records the fresh operation errno while retaining the first failure. Local compiled C tests were not run; exact-head Actions and router hardware remain the validation boundary.
+---
 ## 2026-12-27 — Anchor Process boot matcher to the actual function definition
 
 - Exact Process run `52033876191` on `d374870` passed the earlier SkipDBv2 extraction stage, then failed at the IAPP/TProxy boot contract because `c_function_body(..., "start_services_once("` matched the preceding documentation comment and extracted the unrelated `services_protected_listener_start_status()` body.
