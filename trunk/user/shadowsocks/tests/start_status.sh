@@ -1527,7 +1527,7 @@ mkdir() {
 	command mkdir "$@"
 }
 cp() {
-	if [ "$2" = "$MOCK_GFW_CONFIG" ] &&
+	if [ "$3" = "$MOCK_GFW_CONFIG" ] &&
 		[ "${MOCK_GFW_CP_STATUS:-0}" -ne 0 ]; then
 		return "$MOCK_GFW_CP_STATUS"
 	fi
