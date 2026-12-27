@@ -213,11 +213,31 @@ def check_ralink_iappd_rc_shutdown_registration():
 
     stop_call = (
         'RECORD_SERVICE_STOP(&stop_status, &stop_errno, "Ralink IAPP", '
-        'system("/usr/bin/iappd.sh stop"));'
+        'stop_ralink_iappd_script());'
     )
-    assert stop_call in " ".join(stop_body.split())
-    assert stop_body.index("system(\"/usr/bin/iappd.sh stop\")") < stop_body.index(
+    stop_compact = "".join(stop_body.split())
+    assert "".join(stop_call.split()) in stop_compact
+    assert stop_body.index("stop_ralink_iappd_script()") < stop_body.index(
         "return stop_status;"
+    )
+
+    iappd_stop = extract_c_function_body(
+        services, "stop_ralink_iappd_script(void)"
+    )
+    stop_command = 'wait_status = system("/usr/bin/iappd.sh stop");'
+    stop_command_at = iappd_stop.index(stop_command)
+    stop_errno_capture = iappd_stop.index("wait_errno = errno;", stop_command_at)
+    stop_normalize = iappd_stop.index(
+        "status = rc_service_system_command_status(wait_status, wait_errno);",
+        stop_errno_capture,
+    )
+    stop_errno_restore = iappd_stop.index("errno = status;", stop_normalize)
+    stop_return = iappd_stop.index("return status;", stop_errno_restore)
+    assert "int wait_status, wait_errno, status;" in iappd_stop
+    assert iappd_stop.index("errno = 0;") < stop_command_at
+    assert (
+        stop_command_at < stop_errno_capture < stop_normalize
+        < stop_errno_restore < stop_return
     )
 
     makefile = IAPPD_MAKEFILE.read_text()

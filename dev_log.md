@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 Ralink IAPP stop checker 与 wait-status wrapper
+
+- Process lifecycle #52084185863（SHA `122f000e08f0e168a35cdc415c095b6977fcea57`）通过 Process inventory、GNU89/ASan/UBSan policy tests 和 Ralink IAPP shell regression 后，失败于 `scripts/check_optional_app_start_status.py:218`。
+- 产品 `services.c` 已将直接 `system("iappd.sh stop")` 放入 `stop_ralink_iappd_script()`，捕获 raw wait status 和 errno，再由 `rc_service_system_command_status()` 归一化；`stop_services()` 通过 `RECORD_SERVICE_STOP` 调该 helper。旧 checker 仍期望 macro 直接包含 system()，因此错误失败。
+- 更新 checker 校验 stop_services 的 helper 调用以及 helper 的 errno 清零、wait-status 捕获、归一化、errno 恢复和返回顺序；不改产品实现。新 exact-head Process Actions 待运行。
+- Parent SHA：`5d514fb1f76421eff5ca906e512d75085430dc52`。未本地执行 Python checker。
+
+---
+
 ## 2026-12-27 — 对齐 OpenVPN TAP bridge checker 与命令状态归一化
 
 - OpenVPN PID-file authority #52083738706（产品 SHA `2fdef56385d87273dc4cce09eb2418a63834de2b`）在 missing PID-file authority 和 shared procfs argv regression 后通过，但 TAP bridge step 的 checker 因 `openvpn_tapif_stop()` 已不再直接 `return doSystem(...)` 而抛出 ValueError。

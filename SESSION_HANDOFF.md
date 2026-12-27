@@ -1,27 +1,27 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`122f000e08f0e168a35cdc415c095b6977fcea57`；本提交同步 OpenVPN TAP bridge source checker 与现有 command wait-status normalization。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复与 main/backup 确认已在本对话开头完成，不重复。
-- 已落地：`8d56cca...` process inventory 长 comm；`ec3c282...` GPIO checker；`2fdef563...` TAP/TUN wait status normalization；`b949287...` PID1 checker 初步同步；`3cf2307...` USB printer checker；`1bfee518...` VPN checker stop-body extraction；`122f000...` PID1 multiline diagnostic checker。
+- 本次 parent/main：`5d514fb1f76421eff5ca906e512d75085430dc52`；本提交只同步 Ralink IAPP lifecycle checker 与已存在的 wait-status wrapper。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup restore/main/backup 核查已在对话开头完成，不重复。
+- 近期代码/检查器 commits：`8d56cca...` process inventory long comm；`ec3c282...` GPIO checker；`2fdef563...` OpenVPN TAP/TUN wait-status；`b949287...` PID1 checker sync；`3cf2307...` USB printer checker；`1bfee518...` VPN checker stop helper extraction；`122f000...` PID1 multiline args checker；`5d514fb...` TAP stop bridge checker.
 
-## 最新 CI
-- GPIO `ec3c282...` #52083439852 PASS。
-- PID1 mdev #52084185899（SHA `122f000...`）SUCCESS；Process #52084185863 与 AliyunDrive #52084185963 当时 in_progress。PID1 checker 本次改为 compact whitespace check，后续需检查完整 Actions。
-- VPN server lifecycle `1bfee518...` #52084133614 SUCCESS，覆盖先前 `tap_stop` NameError。
-- OpenVPN PID-file authority `2fdef563...` #52083738706 FAILED only in stale bridge checker: it expected `return doSystem()`, although the implementation normalizes wait status. This commit aligns checker; next SHA must rerun.
-- USB storage #52084034350 on `3cf2307...` cancelled after next push superseded it; newer #52084185922 on `122f000...` was in progress at last check.
+## CI 结果
+- GPIO #52083439852 (ec3c282) SUCCESS。
+- PID1 mdev #52084185899 (122f000) SUCCESS；AliyunDrive #52084185963 SUCCESS。Process #52084185863 (122f000) FAIL at stale Ralink IAPP source assertion after process inventory, policy binaries and Ralink shell regression had passed. This commit aligns that checker.
+- VPN server lifecycle #52084133614 (1bfee518) SUCCESS (fixes earlier undefined tap_stop/tun_stop).
+- OpenVPN PID-file authority on 2fdef SHA failed only at old TAP stop checker expecting raw `return doSystem()`; checker sync commit `5d514fb...` triggered a new exact-head run #52084349656 queued at last check.
+- USB storage #52084185922 (122f000) still in progress at last check; its source checker had not reported failure.
 
 ## 下一项第一任务
-1. 检查本提交 exact-head OpenVPN PID-file authority run，确认 bridge checker 对 TAP command normalization 通过。
-2. 检查 `122f000...` Process full run #52084185863、AliyunDrive #52084185963 和 USB storage #52084185922 的最终结果；针对真实新失败继续修。
-3. 若 OpenVPN PID-file workflow 仍 FAIL，读取最新失败 job logs；之后复查其他 caller 对 raw system wait status 的 errno-domain 使用。
-4. 检查 `2fdef563...` OpenVPN server checker fix `1bfee518...` exact-head #52084133614 已 PASS；继续保持 process presence 0/1/UNKNOWN 与 shell exit status 分离。
+1. Verify exact-head Process lifecycle Actions after this Ralink checker sync; fix any next actual failed checker or test from logs.
+2. Verify OpenVPN PID-file authority for `5d514fb...` #52084349656; it should re-run `check_openvpn_tap_bridge_status.py` against normalized TAP stop.
+3. Check USB storage #52084185922 and complete current pending checks; then inspect any newly exposed independent failures.
+4. Continue source-level raw wait-status audit where shell wait values cross errno-style interfaces. Keep shell status distinct from process-presence ABSENT/RUNNING/UNKNOWN states.
 
 ## 验证边界
-- 没有完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或设备测试通过。
-- GPIO run #52083439852 PASS；VPN server #52084133614 PASS；PID1 mdev #52084185899 PASS。其他待完成运行只按各自 SHA 标记。
-- L3 需同一产品源 SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证未完成。
+- No complete local checkout/toolchain; no claim of local Python, GNU89, ASan/UBSan, MIPS or hardware tests.
+- Exact PASS currently: GPIO #52083439852; VPN server #52084133614; PID1 mdev #52084185899; AliyunDrive #52084185963.
+- L3 only after same product SHA XY-C1 build, TRX verification and artifact upload all PASS; no physical-router L4 verification.
 
 ---
 
