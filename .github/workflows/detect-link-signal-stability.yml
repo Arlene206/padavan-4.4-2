@@ -266,8 +266,8 @@ jobs:
           assert start_detect.count("detect_link_start_failure_recover") == 2
           assert '"launcher"' in start_detect and '"readiness"' in start_detect
           reset_notify = body(detect, "notify_reset_detect_link(void)")
-          assert "saved_errno == ENOENT" in reset_notify
-          assert "detect_link_wait_for_ready()" in reset_notify
+          # ENOENT/readiness retry is encapsulated in the shared signal policy.
+          assert "dl_signal_with_readiness_retry(SIGUSR1)" in reset_notify
           ready_test = (rc / "tests/service_daemon_wait_policy.c").read_text()
           for marker in ("test_absent_pid_file_then_stable_ready_identity",
                          "test_transient_daemon_exit_is_not_reported_ready",
