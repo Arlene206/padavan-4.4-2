@@ -121,13 +121,45 @@ ss_publish_empty_firewall_include() {
 
 flush_r() {
 	flush_iptables() {
-		ipt="iptables -t $1"
-		DAT=$(iptables-save -t "$1") || return $?
-		eval "$(printf '%s\n' "$DAT" | grep "^-A .*${TAG}" | sed -e "s/^-A/$ipt -D/" -e 's/$/ || return $?;/')" || return $?;
-		for chain in $(echo "$DAT" | awk '/^:SS_SPEC/{print $1}'); do
-			$ipt -F "${chain:1}" 2>/dev/null || return $?
-			$ipt -X "${chain:1}" || return $?
-		done
+		local ss_flush_data ss_flush_rules ss_flush_commands ss_flush_chains
+		local ss_flush_status ss_flush_chain
+
+		case "$1" in nat|mangle) ;; *) return 2 ;; esac
+		if ss_flush_data=$(iptables-save -t "$1"); then :; else
+			return $?
+		fi
+		if ss_flush_rules=$(printf '%s\n' "$ss_flush_data" | grep "^-A .*${TAG}"); then
+			:
+		else
+			ss_flush_status=$?
+			if [ "$ss_flush_status" -eq 1 ]; then
+				ss_flush_rules=""
+			else
+				return "$ss_flush_status"
+			fi
+		fi
+		if ss_flush_commands=$(printf '%s\n' "$ss_flush_rules" | sed -e "s/^-A/iptables -t $1 -D/" -e 's/$$/ || return $?;/'); then
+			:
+		else
+			return $?
+		fi
+		if [ -n "$ss_flush_commands" ]; then
+			eval "$ss_flush_commands" || return $?
+		fi
+		if ss_flush_chains=$(printf '%s\n' "$ss_flush_data" | awk '/^:SS_SPEC/{print $1}'); then
+			:
+		else
+			return $?
+		fi
+		while IFS= read -r ss_flush_chain; do
+			[ -n "$ss_flush_chain" ] || continue
+			case "$ss_flush_chain" in :SS_SPEC*) ;; *) continue ;; esac
+			ss_flush_chain=${ss_flush_chain#:}
+			iptables -t "$1" -F "$ss_flush_chain" 2>/dev/null || return $?
+			iptables -t "$1" -X "$ss_flush_chain" || return $?
+		done <<EOF_FLUSH_CHAINS
+$ss_flush_chains
+EOF_FLUSH_CHAINS
 	}
 	ss_dnsmasq_remove_exact_directive /etc/storage/dnsmasq/dnsmasq.conf 'conf-dir=/tmp/dnsmasq.dom/' || return $?
 	flush_iptables nat || return $?

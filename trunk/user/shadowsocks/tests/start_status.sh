@@ -2032,6 +2032,18 @@ TAG=SS_SPEC_
 FWI="$MOCK_FWI"
 . "$DNSMASQ_HELPER"
 ss_dnsmasq_remove_exact_directive() { return 0; }
+grep() {
+	if [ "${MOCK_FLUSH_GREP_FAIL_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_FLUSH_GREP_FAIL_STATUS"
+	fi
+	command grep "$@"
+}
+awk() {
+	if [ "${MOCK_FLUSH_AWK_FAIL_STATUS:-0}" -ne 0 ]; then
+		return "$MOCK_FLUSH_AWK_FAIL_STATUS"
+	fi
+	command awk "$@"
+}
 ip() { return 0; }
 ipset() { return 0; }
 mv() {
@@ -2080,6 +2092,42 @@ for save_case in 'nat:61:0' 'mangle:62:3'; do
 	[ "$(cat "$FLUSH_SENTINEL")" = 'keep-last-good' ] ||
 		fail "flush_r replaced firewall state after iptables-save $save_table failed"
 done
+
+# Parser errors must not be treated as empty rule/chain lists.
+: > "$SAVE_LOG"
+: > "$IPTABLES_LOG"
+FLUSH_GREP_SENTINEL="$TMP_DIR/flush-grep-failure"
+printf 'keep-last-good-grep\n' > "$FLUSH_GREP_SENTINEL"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+	MOCK_SAVE_FAIL_TABLE=none MOCK_SAVE_FAIL_STATUS=62 \
+	MOCK_IPTABLES_FAIL_OP=none MOCK_IPTABLES_FAIL_STATUS=63 \
+	MOCK_FLUSH_GREP_FAIL_STATUS=67 MOCK_FWI="$FLUSH_GREP_SENTINEL" bash "$FLUSH_STATUS_FIXTURE"); then
+	:
+else
+	fail "flush_r fixture failed during injected grep error"
+fi
+[ "$flush_status" -eq 67 ] || fail "flush_r masked grep failure (got $flush_status)"
+[ ! -s "$IPTABLES_LOG" ] || fail "flush_r changed firewall rules after grep failed"
+[ "$(cat "$FLUSH_GREP_SENTINEL")" = 'keep-last-good-grep' ] ||
+	fail "flush_r replaced the include after grep failed"
+
+: > "$SAVE_LOG"
+: > "$IPTABLES_LOG"
+FLUSH_AWK_SENTINEL="$TMP_DIR/flush-awk-failure"
+printf 'keep-last-good-awk\n' > "$FLUSH_AWK_SENTINEL"
+if flush_status=$(PATH="$MOCK_BIN:$PATH" SAVE_LOG="$SAVE_LOG" IPTABLES_LOG="$IPTABLES_LOG" \
+	MOCK_SAVE_FAIL_TABLE=none MOCK_SAVE_FAIL_STATUS=62 \
+	MOCK_IPTABLES_FAIL_OP=none MOCK_IPTABLES_FAIL_STATUS=63 \
+	MOCK_FLUSH_AWK_FAIL_STATUS=68 MOCK_FWI="$FLUSH_AWK_SENTINEL" bash "$FLUSH_STATUS_FIXTURE"); then
+	:
+else
+	fail "flush_r fixture failed during injected awk error"
+fi
+[ "$flush_status" -eq 68 ] || fail "flush_r masked chain enumeration failure (got $flush_status)"
+[ "$(wc -l < "$IPTABLES_LOG" | tr -d ' ')" -eq 1 ] ||
+	fail "flush_r continued to chain deletion after awk failed"
+[ "$(cat "$FLUSH_AWK_SENTINEL")" = 'keep-last-good-awk' ] ||
+	fail "flush_r replaced the include after chain enumeration failed"
 
 for operation_case in 'delete:63:1' 'flush:64:2' 'delete-chain:65:3'; do
 	operation=${operation_case%%:*}

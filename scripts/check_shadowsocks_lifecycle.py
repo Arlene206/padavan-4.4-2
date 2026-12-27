@@ -190,12 +190,15 @@ require(all(command in firewall_rules for command in (
         "every bypass/redirect iptables operation must fail closed and preserve its exit status")
 flush_rules = shell_function(rules_script, "flush_r")
 flush_iptables = flush_rules[flush_rules.index("flush_iptables() {"):flush_rules.index("\n\t}\n") + 3]
-require('DAT=$(iptables-save -t "$1") || return $?' in flush_iptables and
-        'eval "$(printf ' in flush_iptables and 'grep "^-A .*${TAG}"' in flush_iptables and '|| return $?;' in flush_iptables and
-        '$ipt -F "${chain:1}" 2>/dev/null || return $?' in flush_iptables and
-        '$ipt -X "${chain:1}" || return $?' in flush_iptables and
-        'flush_iptables nat || return $?' in flush_rules and
-        'flush_iptables mangle || return $?' in flush_rules and
+require('if ss_flush_data=$(iptables-save -t "$1"); then :; else' in flush_iptables and
+        'if ss_flush_rules=$(printf' in flush_iptables and
+        '[ "$ss_flush_status" -eq 1 ]' in flush_iptables and
+        'if ss_flush_chains=$(printf' in flush_iptables and
+        'while IFS= read -r ss_flush_chain' in flush_iptables and
+        'for chain in $(echo "$DAT" | awk' not in flush_iptables and
+        'MOCK_FLUSH_GREP_FAIL_STATUS=67' in start_status_test and
+        'MOCK_FLUSH_AWK_FAIL_STATUS=68' in start_status_test and
+        'flush_iptables nat || return $?' in flush_rules and        'flush_iptables mangle || return $?' in flush_rules and
         'ss_publish_empty_firewall_include || return $?' in flush_rules and
         "Shadowsocks firewall cleanup backend error propagation and atomic include regression: PASS" in start_status_test,
         "firewall cleanup must preserve save, rule-delete, chain-flush/delete and include-write errors")
