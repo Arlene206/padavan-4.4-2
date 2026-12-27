@@ -59,6 +59,7 @@
 #include "text_file_compare_policy.h"
 #include "shutils_fd2str_policy.h"
 #include "shutils_eval_redirect_policy.h"
+#include "shutils_eval_wait_status_policy.h"
 
 /* Activate 64-bit file support on Linux/32bit plus others */
 #define _FILE_OFFSET_BITS 64
@@ -793,10 +794,7 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 				perror("waitpid");
 				return wait_error;
 			}
-			if (WIFEXITED(status))
-				return WEXITSTATUS(status);
-			else
-				return status;
+			return shutils_eval_wait_status_result(status);
 		}
 	}
 }

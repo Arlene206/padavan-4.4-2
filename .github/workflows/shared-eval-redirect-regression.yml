@@ -9,6 +9,8 @@ on:
       - "trunk/user/shared/src/tests/shutils_sync_wait_policy.c"
       - "trunk/user/shared/src/shutils_eval_redirect_policy.h"
       - "trunk/user/shared/src/tests/shutils_eval_redirect_policy.c"
+      - "trunk/user/shared/src/shutils_eval_wait_status_policy.h"
+      - "trunk/user/shared/src/tests/shutils_eval_wait_status_policy.c"
       - "scripts/check_shutils_eval_redirect.py"
       - ".github/workflows/shared-eval-redirect-regression.yml"
   pull_request:
@@ -18,6 +20,8 @@ on:
       - "trunk/user/shared/src/tests/shutils_sync_wait_policy.c"
       - "trunk/user/shared/src/shutils_eval_redirect_policy.h"
       - "trunk/user/shared/src/tests/shutils_eval_redirect_policy.c"
+      - "trunk/user/shared/src/shutils_eval_wait_status_policy.h"
+      - "trunk/user/shared/src/tests/shutils_eval_wait_status_policy.c"
       - "scripts/check_shutils_eval_redirect.py"
       - ".github/workflows/shared-eval-redirect-regression.yml"
 
@@ -34,6 +38,14 @@ jobs:
             trunk/user/shared/src/tests/shutils_eval_redirect_policy.c \
             -o /tmp/shutils-eval-redirect-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/shutils-eval-redirect-policy
+      - name: Compile and run _eval child wait-status normalization regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/shutils_eval_wait_status_policy.c \
+            -o /tmp/shutils-eval-wait-status-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/shutils-eval-wait-status-policy
       - name: Compile and run synchronous _eval wait cleanup regression
         run: |
           set -eu

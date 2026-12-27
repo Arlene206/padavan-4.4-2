@@ -73,7 +73,7 @@ extern int recreate_passwd_unix_snapshot_locked(
  * @param	path	NULL, ">output", or ">>output"
  * @param	timeout	seconds to wait before timing out or 0 for no timeout
  * @param	ppid	NULL to wait for child termination or pointer to pid
- * @return	return value of executed command or errno
+ * @return	command exit code, or errno if execution/waiting fails
  */
 extern int _eval(char *const argv[], char *path, int timeout, pid_t *ppid);
 

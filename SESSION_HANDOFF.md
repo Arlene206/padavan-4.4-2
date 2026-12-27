@@ -1,26 +1,29 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`08969a061364341d5f1778264add9e835734b8a1`；本提交修复 USB storage workflow 内 printer hook source checker 的切片边界。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup recovery 与 main/backup 检查已完成，不重复。
-- 已落地重要修复：process inventory 长 comm (#8d56cca)；GPIO MTD checker (#ec3c282)；OpenVPN TAP/TUN wait status (#2fdef563)；PID1 checker (#122f000)；OpenVPN bridge checker (#5d514fb)；Ralink IAPP stop checker (#08969a0)。
+- 本次 parent/main：`a2290586381568dee9c365f75372062cd7583bd3`；本提交修复 shared `_eval()` 在子进程被信号终止时泄漏 raw waitpid status。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup recovery 和 main/backup 检查已经做过，不重复。
+- 先前修复：process inventory 长 comm (#8d56cca)；OpenVPN TAP/TUN status normalization (#2fdef563)；PID1 checker (#122f000)；OpenVPN bridge checker (#5d514fb)；Ralink IAPP checker (#08969a0)；USB printer checker slice fix (#a229058)。
 
-## CI 状态
+## 已验证 CI
 - GPIO #52083439852 SUCCESS。
-- PID1 mdev #52084185899 (SHA 122f000) SUCCESS；AliyunDrive #52084185963 SUCCESS。
-- OpenVPN server lifecycle #52084133614 (1bfee518) SUCCESS；OpenVPN PID-file authority #52084349656 (5d514fb) SUCCESS。
-- Process lifecycle #52084185863 (122f000) 在所有先前阶段通过后，因 `check_optional_app_start_status.py` 仍假设 stop_services 宏直接包裹 `system(iappd stop)` 而失败；本提交的父 SHA 08969a0 已将 checker 改为检查 `stop_ralink_iappd_script()` 的规范化 wait-status。
-- USB storage #52084185922 (122f000) 的大部分编译/回归均 PASS，但 graph checker 在 printer hook assertion 失败；原因是将函数切片起点设在 doSystem 调用后，仍在切片内寻找前置的局部声明。本提交把 declaration check 移到整个函数体。
-- OpenVPN bridge checker fix #5d514fb 的 PID-file workflow SUCCESS。
+- PID1 mdev #52084185899 (122f000) SUCCESS；AliyunDrive #52084185963 (122f000) SUCCESS。
+- OpenVPN server lifecycle #52084133614 SUCCESS；OpenVPN PID-file authority #52084349656 (5d514fb) SUCCESS。
+- Process lifecycle #52084462649 (08969a0) still running at last check; USB storage #52084686554 (a229058) queued after the prior run failed at a printer hook declaration-scope assertion.
+
+## 本提交：_eval signal termination
+- `_eval()` returned raw waitpid status whenever WIFEXITED was false. For SIGTERM this commonly becomes 15 and can be mistaken for errno 15. The new policy maps abnormal child termination to EIO while preserving normal exit codes.
+- Real fork/waitpid regression covers exit 0/7 passthrough and SIGTERM → EIO; shared-eval workflow compiles it with GNU89 + ASan/UBSan. Exact-head run pending.
 
 ## 下一项第一任务
-1. 核验当前 SHA 的 USB storage exact-head Actions，确认声明边界断言修复；如继续失败按下一个 traceback 修。
-2. 核验 `08969a0...` Process lifecycle workflow #52084462649，确认 Ralink IAPP checker 修复后通过；如有新失败看日志。
-3. 继续审查与修复独立产品缺陷；避免仅重复检查和文档整理。对 `doSystem()` 返回值维持 system wait-status 与 errno-style API 的分离。
+1. Check the exact-head Shared `_eval` workflow for this commit; inspect logs if source checker or sanitizer regression fails.
+2. Check Process run #52084462649 (08969a0) and USB storage #52084686554 (a229058); continue from the first concrete failure rather than waiting on unrelated queued jobs.
+3. Continue auditing RC service command boundaries for abnormal child termination, preserving command status vs process-presence tri-state.
+4. Keep changes atomic; update handoff/dev_log with exact SHA and run status.
 
 ## 验证边界
-- 无完整本地 checkout/toolchain；未声称本地 Python/GNU89/ASan/UBSan/MIPS/硬件测试通过。
-- L3 仍需同一产品 SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证未完成。
+- No full local checkout/toolchain; no local test/compile success claimed.
+- L3 requires same-source SHA XY-C1 build, TRX verification and artifact upload all PASS; L4 hardware remains unverified.
 
 ---
 

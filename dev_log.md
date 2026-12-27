@@ -1,3 +1,12 @@
+## 2026-12-27 — 修复 _eval 被信号终止子进程返回 raw wait status
+
+- 审查 `shutils.c::_eval()` 发现同步子进程退出处理仅对 `WIFEXITED` 解码；否则直接返回 `waitpid()` raw status。SIGTERM 的状态值通常为 15，会被调用者误认成 errno 15。
+- 新增 `shutils_eval_wait_status_policy.h`：正常退出保留 `WEXITSTATUS`；子进程非正常终止统一返回并设置 `EIO`。`_eval()` 公共返回边界使用该策略，waitpid 本身错误仍保留实际 errno。
+- 新增真实 fork/waitpid regression：正常 exit 0/7 保留，SIGTERM → EIO；扩展 shared-eval workflow 的 GNU89 + ASan/UBSan 步骤和 source checker，并更新 API 返回契约。
+- Parent SHA：a2290586381568dee9c365f75372062cd7583bd3。无本地完整 checkout，未声称本地编译/运行；由新 SHA Actions 验证。
+
+---
+
 ## 2026-12-27 — 修正 USB printer hook checker 的声明切片边界
 
 - USB storage run #52084185922（SHA `122f000e08f0e168a35cdc415c095b6977fcea57`）的 storage caller graph 仍在 printer hook contract assertion 失败；前序 RWFS/MTD、Optware、storage eject、printer daemon regression 与 source graph assertions 均通过。

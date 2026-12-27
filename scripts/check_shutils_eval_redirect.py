@@ -27,6 +27,7 @@ def body(text: str, marker: str) -> str:
 
 try:
     assert '#include "shutils_eval_redirect_policy.h"' in source
+    assert '#include "shutils_eval_wait_status_policy.h"' in source
     child = body(source, "_eval(char *const argv[]")
     compact = " ".join(child.split())
     assert "redirect_status = shutils_eval_redirect_with_ops(" in compact
@@ -43,6 +44,18 @@ try:
     assert "int exec_error = errno > 0 ? errno : EIO;" in compact
     assert "_exit(shutils_eval_exec_exit_status(exec_error));" in compact
     assert "exit(errno);" not in compact
+    assert "return shutils_eval_wait_status_result(status);" in compact
+    wait_policy = " ".join((shared / "shutils_eval_wait_status_policy.h").read_text().split())
+    assert "if (WIFEXITED(wait_status)) return WEXITSTATUS(wait_status);" in wait_policy
+    assert "errno = EIO; return EIO;" in wait_policy
+    wait_test = (shared / "tests/shutils_eval_wait_status_policy.c").read_text()
+    for marker in (
+        "test_normal_exit_codes_are_preserved",
+        "test_signal_termination_maps_to_errno",
+        "WIFSIGNALED(wait_status)",
+        "_eval child wait-status normalization regression: PASS",
+    ):
+        assert marker in wait_test, f"missing wait-status regression: {marker}"
     compact_policy = " ".join((shared / "shutils_eval_redirect_policy.h").read_text().split())
     assert "return exec_errno > 0 && exec_errno <= 255 ? exec_errno : EIO;" in compact_policy
     for marker in (
