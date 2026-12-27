@@ -750,7 +750,7 @@ jobs:
           assert "returnfirst_status;" in signal_init_compact
           assert "usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);" in main_loop_compact
           assert "signal_status=pid1_signal_status_merge(signal_status,init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status));" in main_loop_compact
-          assert "run_shell(0,pid1_signal_console_shell_async_allowed(sigchld_handler_status))" in main_loop_compact
+          assert "run_shell(0,pid1_signal_console_shell_async_allowed(sigchld_handler_status,pid1_sigchld_reap_polling))" in main_loop_compact
           assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status)")
           assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)" in main_loop_compact
           assert main_loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)") < main_loop_compact.index("control_signal(SIGUSR1,SIG_UNBLOCK)")

@@ -556,8 +556,13 @@ assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
 usr1_unblock_policy = c_function(signal_policy, "pid1_signal_usr1_unblock_allowed(")
 console_shell_mode_policy = c_function(signal_policy, "pid1_signal_console_shell_async_allowed(")
-assert "return sigchld_handler_status == 0;" in console_shell_mode_policy
-assert "test_console_shell_async_mode_requires_sigchld_handler();" in signal_test
+assert "return sigchld_handler_status == 0 || reap_polling != 0;" in console_shell_mode_policy
+assert "test_console_shell_async_mode_uses_handler_or_polling();" in signal_test
+assert "test_sigchld_failure_requires_persistent_reap_polling();" in signal_test
+poll_required_policy = c_function(signal_policy, "pid1_signal_reap_polling_required(")
+assert "return sigchld_handler_status != 0;" in poll_required_policy
+poll_resume_policy = c_function(signal_policy, "pid1_signal_reap_polling_can_resume(")
+assert "sigchld_handler_status == 0 && mask_recovery_status == 0" in poll_resume_policy
 assert "handler_status == 0 && block_status == 0" in usr1_unblock_policy
 assert "pid1_signal_usr1_unblock_allowed(0, 0) == 1" in signal_test
 assert "pid1_signal_usr1_unblock_allowed(EIO, 0) == 0" in signal_test
@@ -619,13 +624,18 @@ assert "return first_status;" in signal_init
 assert "!signal_state.reap_pending" in loop
 assert "if ((signal_state.reap_pending || pid1_sigchld_reap_polling) &&" in loop
 assert "pid1_signal_reap_available_children(&signal_state, waitpid);" in loop
-assert "if (pid1_sigchld_reap_polling)" in loop
-assert loop.index("if (pid1_sigchld_reap_polling)") < loop.index("pid1_signal_take_console_shell_reaped(")
+assert "pid1_signal_reap_polling_required(sigchld_handler_status)" in loop
+assert "wait_mask_build_status != 0" in loop
+assert "if (pid1_sigchld_reap_polling &&" in loop
+assert loop.index("if (pid1_sigchld_reap_polling &&") < loop.index("pid1_signal_take_console_shell_reaped(")
+assert "if (pid1_sigchld_reap_polling && !signal_state.console_shell_pid)" in loop
+assert "pid1_signal_reap_polling_can_resume(" in loop
+assert loop.index("pid1_signal_reap_polling_can_resume(") < loop.index("pid1_sigchld_reap_polling = 0;")
 assert "init_signal_mask_update( SIG_UNBLOCK, &child_reap_mask, NULL," in " ".join(loop.split())
 assert "pid1_sigchld_reap_polling = 0;" in loop
 assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)" in loop
-assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status))" in " ".join(loop.split())
+assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status, pid1_sigchld_reap_polling))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
 assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
@@ -1179,8 +1189,13 @@ assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
 usr1_unblock_policy = c_function(signal_policy, "pid1_signal_usr1_unblock_allowed(")
 console_shell_mode_policy = c_function(signal_policy, "pid1_signal_console_shell_async_allowed(")
-assert "return sigchld_handler_status == 0;" in console_shell_mode_policy
-assert "test_console_shell_async_mode_requires_sigchld_handler();" in signal_test
+assert "return sigchld_handler_status == 0 || reap_polling != 0;" in console_shell_mode_policy
+assert "test_console_shell_async_mode_uses_handler_or_polling();" in signal_test
+assert "test_sigchld_failure_requires_persistent_reap_polling();" in signal_test
+poll_required_policy = c_function(signal_policy, "pid1_signal_reap_polling_required(")
+assert "return sigchld_handler_status != 0;" in poll_required_policy
+poll_resume_policy = c_function(signal_policy, "pid1_signal_reap_polling_can_resume(")
+assert "sigchld_handler_status == 0 && mask_recovery_status == 0" in poll_resume_policy
 assert "handler_status == 0 && block_status == 0" in usr1_unblock_policy
 assert "pid1_signal_usr1_unblock_allowed(0, 0) == 1" in signal_test
 assert "pid1_signal_usr1_unblock_allowed(EIO, 0) == 0" in signal_test
@@ -1203,7 +1218,7 @@ for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
 assert "return first_status;" in signal_init
 assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)" in loop
-assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status))" in " ".join(loop.split())
+assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status, pid1_sigchld_reap_polling))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
 assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
@@ -2022,8 +2037,13 @@ assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
 usr1_unblock_policy = c_function(signal_policy, "pid1_signal_usr1_unblock_allowed(")
 console_shell_mode_policy = c_function(signal_policy, "pid1_signal_console_shell_async_allowed(")
-assert "return sigchld_handler_status == 0;" in console_shell_mode_policy
-assert "test_console_shell_async_mode_requires_sigchld_handler();" in signal_test
+assert "return sigchld_handler_status == 0 || reap_polling != 0;" in console_shell_mode_policy
+assert "test_console_shell_async_mode_uses_handler_or_polling();" in signal_test
+assert "test_sigchld_failure_requires_persistent_reap_polling();" in signal_test
+poll_required_policy = c_function(signal_policy, "pid1_signal_reap_polling_required(")
+assert "return sigchld_handler_status != 0;" in poll_required_policy
+poll_resume_policy = c_function(signal_policy, "pid1_signal_reap_polling_can_resume(")
+assert "sigchld_handler_status == 0 && mask_recovery_status == 0" in poll_resume_policy
 assert "handler_status == 0 && block_status == 0" in usr1_unblock_policy
 assert "pid1_signal_usr1_unblock_allowed(0, 0) == 1" in signal_test
 assert "pid1_signal_usr1_unblock_allowed(EIO, 0) == 0" in signal_test
@@ -2046,7 +2066,7 @@ for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
 assert "return first_status;" in signal_init
 assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)" in loop
-assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status))" in " ".join(loop.split())
+assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status, pid1_sigchld_reap_polling))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
 assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact

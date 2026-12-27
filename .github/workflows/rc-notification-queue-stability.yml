@@ -537,7 +537,7 @@ jobs:
               assert "rc_notify_merge_action_result(action_result, " + name + "())" in event, name
               assert name + "();" not in event, name
 
-          rstats_notify = function_body(rstats, "int notify_rstats_time(void)")
+          rstats_notify = function_body(services, "int\nnotify_rstats_time(void)")
           assert 'return process_pidfile_signal(RSTATS_PID_FILE, "rstats", SIGHUP);' in rstats_notify
           assert "int notify_rstats_time(void);" in rc_header
           assert "void notify_rstats_time(void);" not in rc_header
