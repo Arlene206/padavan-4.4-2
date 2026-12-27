@@ -1,3 +1,11 @@
+## 2026-12-27 — Preserve normalized spaces in multiline wireless source assertion
+
+- The follow-up exact-head Wireless run #52104403774 showed the prior checker edit still failed: `init_bridge_compact` is built with `" ".join(init_bridge.split())`, which collapses newlines to one space rather than deleting all spaces. The previous expected string omitted spaces and therefore did not match the normalized production call.
+- Corrected the assertion to compare against the actual normalization contract while retaining exact operation label and cleanup-status arguments. The failure gate and status aggregation assertions remain unchanged; this remains a checker-only repair.
+- The new SHA's exact-head Actions are pending. No product source, local full-checkout, MIPS/TRX, or hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Match multiline AP rollback records in wireless source checker
 
 - Exact-head Wireless radio state run #52104041924 on `1d1e0308dec2` failed only at `scripts/check_guest_lan_isolation_status.py:570`: the checker searched a whitespace-sensitive one-line `rc_bridge_init_record()` expression, while `net_lan.c::init_bridge()` correctly formats the call across lines.
