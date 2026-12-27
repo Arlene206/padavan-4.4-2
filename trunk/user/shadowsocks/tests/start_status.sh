@@ -1602,6 +1602,25 @@ for lancon in all bip; do
 done
 echo "Shadowsocks fplan address insertion status propagation regression: PASS"
 
+# LANCON=all inserts one additional fplan bypass rule. Its failure must stop
+# fw_rule before the later REDIRECT and preserve the iptables exit status.
+: > "$CALL_LOG"
+if fw_rule_output=$(CALL_LOG="$CALL_LOG" IPSET_CALL_LOG="$IPSET_CALL_LOG" \
+	MOCK_FAIL_CALL=10 MOCK_FAIL_STATUS=47 MOCK_LANCON=all \
+	MOCK_LAN_FP_IP='192.0.2.10 192.0.2.11' \
+	MOCK_IPSET_FAIL_CALL=0 MOCK_IPSET_FAIL_STATUS=59 sh "$FW_RULE_FIXTURE"); then
+	:
+else
+	fail "fw_rule fixture could not execute LANCON=all fplan rule failure"
+fi
+[ "$fw_rule_output" -eq 47 ] ||
+	fail "fw_rule masked LANCON=all fplan iptables failure (got $fw_rule_output)"
+[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 10 ] ||
+	fail "fw_rule continued to REDIRECT after LANCON=all fplan rule insertion failed"
+grep -Fq -- '-I SS_SPEC_WAN_FW -m set --match-set fplan src -j RETURN' "$CALL_LOG" ||
+	fail "fw_rule did not exercise the LANCON=all fplan bypass insertion"
+echo "Shadowsocks fplan firewall rule status propagation regression: PASS"
+
 
 # Cleanup must preserve the first backend failure from iptables-save, rule
 # deletion, chain flush/delete and the firewall include write.

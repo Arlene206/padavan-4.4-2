@@ -210,7 +210,7 @@ fw_rule() {
 	if [ "$LANCON" = "all" ];then
 	ipset -N fplan hash:net 2>/dev/null
 	for ip in $LAN_FP_IP; do ipset -! add fplan "$ip" || return $?; done
-	$ipt_n -I SS_SPEC_WAN_FW -m set --match-set fplan src -j RETURN
+	$ipt_n -I SS_SPEC_WAN_FW -m set --match-set fplan src -j RETURN || return $?
 	elif [ "$LANCON" = "bip" ];then
 	ipset -N fplan hash:net 2>/dev/null
 	for ip in $LAN_FP_IP; do ipset -! add fplan "$ip" || return $?; done

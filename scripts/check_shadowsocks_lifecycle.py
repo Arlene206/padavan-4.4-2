@@ -252,8 +252,11 @@ require("Shadowsocks generated firewall include atomic publication regression: P
 
 fw_rules_for_ipset = shell_function(rules_script, "fw_rule")
 require(fw_rules_for_ipset.count('for ip in $LAN_FP_IP; do ipset -! add fplan "$ip" || return $?; done') == 2 and
-        "Shadowsocks fplan address insertion status propagation regression: PASS" in start_status_test,
-        "both fplan modes must stop on the first ipset member insertion error")
+        '$ipt_n -I SS_SPEC_WAN_FW -m set --match-set fplan src -j RETURN || return $?' in fw_rules_for_ipset and
+        "Shadowsocks fplan address insertion status propagation regression: PASS" in start_status_test and
+        "Shadowsocks fplan firewall rule status propagation regression: PASS" in start_status_test and
+        'MOCK_FAIL_CALL=10 MOCK_FAIL_STATUS=47 MOCK_LANCON=all' in start_status_test,
+        "both fplan member loops and the LANCON=all iptables bypass insertion must preserve failures")
 tproxy_rules = shell_function(rules_script, "tp_rule").replace("\\\n", " ")
 tproxy_commands = [
     line.strip() for line in tproxy_rules.splitlines()
