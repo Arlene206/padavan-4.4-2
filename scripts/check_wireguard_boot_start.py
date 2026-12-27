@@ -46,29 +46,28 @@ def main() -> None:
         "#if defined(APP_WIREGUARD)",
         "#endif",
     )
-    require("#if defined(APP_WIREGUARD)" in boot and
+    preflight = source[source.index(
+        "services_prepare_boot_listener_policy(int allow_protected_listeners,"
+    ):]
+    require("#if defined(APP_WIREGUARD)" in preflight and
+            "stop_wireguard" in preflight and "stop_vpn_server" in preflight and
+            "stop_upnp" in preflight and
             "wireguard_start_status = start_wireguard();" in wireguard_boot and
             "if (vpn_server_boot_start_allowed)" in wireguard_boot and
-            "wireguard_start_status = stop_wireguard();" in wireguard_boot,
-            "WireGuard is a WAN-reachable VPN listener and must share the verified firewall/WAN boot gate")
+            "wireguard_start_status = stop_wireguard();" not in wireguard_boot,
+            "WireGuard and UPnP denied-stop cleanup must complete in the pre-service boot barrier")
     wireguard_boot_compact = "".join(wireguard_boot.split())
     start_capture = (
         "errno=0;wireguard_start_status=start_wireguard();"
         "wireguard_start_errno=errno;"
     )
-    stop_capture = (
-        "errno=0;wireguard_start_status=stop_wireguard();"
-        "wireguard_start_errno=errno;"
-    )
     require('"WireGuard boot startup failed (status=%d)"' in boot and
-            '"WireGuard containment after firewall/WAN rejection failed (status=%d)"' in boot and
             "intwireguard_start_status,wireguard_start_errno;" in wireguard_boot_compact and
             start_capture in wireguard_boot_compact and
-            stop_capture in wireguard_boot_compact and
             "start_status=rc_service_start_status_with_errno("
             "start_status,wireguard_start_status,wireguard_start_errno);" in wireguard_boot_compact and
             "rc_first_service_start_status(start_status,wireguard_start_status)" not in wireguard_boot_compact,
-            "WireGuard boot and containment results must retain launcher errno in the first-error aggregate")
+            "WireGuard boot startup must retain launcher errno in the first-error aggregate")
     # Search ordering in raw source: whitespace normalization above also strips
     # spaces inside C string literals, so those log messages cannot match compact.
     start_call_at = wireguard_boot.index("wireguard_start_status = start_wireguard();")

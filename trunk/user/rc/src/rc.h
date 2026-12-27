@@ -636,6 +636,7 @@ int restart_watchdog_cpu(void);
 int start_skipdbv2(void);
 #endif
 int start_services_once(int is_ap_mode, int *fatal_rollback_status);
+int services_prepare_boot_listener_policy(int allow_protected_listeners, int allow_remote_listeners, int allow_upnp);
 void services_set_upnp_boot_start_allowed(int allow_upnp_start);
 int services_upnp_start_authorization_status(void);
 void services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start);

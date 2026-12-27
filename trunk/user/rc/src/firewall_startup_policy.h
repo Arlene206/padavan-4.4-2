@@ -137,6 +137,11 @@ firewall_startup_policy_protected_listener_start_status(int start_allowed)
 }
 
 typedef int (*firewall_startup_policy_listener_stop_fn)(void);
+struct firewall_startup_policy_listener_stop_result {
+	int status;
+	int saved_errno;
+};
+
 
 /*
  * Runtime authorization can be revoked after boot. Blocking future starts is
@@ -188,6 +193,69 @@ firewall_startup_policy_stop_protected_listeners_if_denied(
 		errno = incoming_errno;
 	return first_status;
 }
+
+/* Capture each denied group independently; never short-circuit cleanup. */
+static inline void
+firewall_startup_policy_run_listener_stop_group(
+	int start_allowed,
+	const firewall_startup_policy_listener_stop_fn *stop_functions,
+	size_t stop_count,
+	struct firewall_startup_policy_listener_stop_result *result)
+{
+	result->status = 0;
+	result->saved_errno = 0;
+	errno = 0;
+	result->status = firewall_startup_policy_stop_protected_listeners_if_denied(
+		start_allowed, stop_functions, stop_count);
+	result->saved_errno = errno;
+	if (result->status != 0 && result->saved_errno <= 0)
+		result->saved_errno = result->status > 0 ? result->status : EIO;
+}
+
+/* Run protected, remote-VPN and UPnP stop groups independently. */
+static inline int
+firewall_startup_policy_stop_boot_listener_groups_if_denied(
+	int protected_allowed,
+	const firewall_startup_policy_listener_stop_fn *protected_functions,
+	size_t protected_count,
+	struct firewall_startup_policy_listener_stop_result *protected_result,
+	int remote_allowed,
+	const firewall_startup_policy_listener_stop_fn *remote_functions,
+	size_t remote_count,
+	struct firewall_startup_policy_listener_stop_result *remote_result,
+	int upnp_allowed,
+	const firewall_startup_policy_listener_stop_fn *upnp_functions,
+	size_t upnp_count,
+	struct firewall_startup_policy_listener_stop_result *upnp_result)
+{
+	int incoming_errno = errno;
+	int first_status = 0, first_errno = 0;
+
+	if (!protected_result || !remote_result || !upnp_result) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	firewall_startup_policy_run_listener_stop_group(
+		protected_allowed, protected_functions, protected_count, protected_result);
+	firewall_startup_policy_run_listener_stop_group(
+		remote_allowed, remote_functions, remote_count, remote_result);
+	firewall_startup_policy_run_listener_stop_group(
+		upnp_allowed, upnp_functions, upnp_count, upnp_result);
+
+	if (protected_result->status != 0) {
+		first_status = protected_result->status;
+		first_errno = protected_result->saved_errno;
+	} else if (remote_result->status != 0) {
+		first_status = remote_result->status;
+		first_errno = remote_result->saved_errno;
+	} else if (upnp_result->status != 0) {
+		first_status = upnp_result->status;
+		first_errno = upnp_result->saved_errno;
+	}
+	errno = first_status != 0 ? first_errno : incoming_errno;
+	return first_status;
+}
+
 
 /*
  * Do not inherit an AP boot exception after switching into router mode.

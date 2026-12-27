@@ -4948,37 +4948,8 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 		}
 #endif
 	} else {
-		int management_stop_status, management_stop_errno;
-
 		logmessage(LOGNAME,
-			   "firewall-protected listeners skipped: router firewall startup was not verified");
-		errno = 0;
-		management_stop_status = stop_httpd();
-		management_stop_errno = errno;
-		if (management_stop_status != 0)
-			logmessage(LOGNAME, "HTTPD stop after firewall startup rejection failed (status=%d)",
-				   management_stop_status);
-		start_status = rc_service_start_status_with_errno(
-			start_status, management_stop_status, management_stop_errno);
-
-		errno = 0;
-		management_stop_status = stop_telnetd();
-		management_stop_errno = errno;
-		if (management_stop_status != 0)
-			logmessage(LOGNAME, "telnetd stop after firewall startup rejection failed (status=%d)",
-				   management_stop_status);
-		start_status = rc_service_start_status_with_errno(
-			start_status, management_stop_status, management_stop_errno);
-#if defined(APP_SSHD)
-		errno = 0;
-		management_stop_status = stop_sshd();
-		management_stop_errno = errno;
-		if (management_stop_status != 0)
-			logmessage(LOGNAME, "SSH stop after firewall startup rejection failed (status=%d)",
-				   management_stop_status);
-		start_status = rc_service_start_status_with_errno(
-			start_status, management_stop_status, management_stop_errno);
-#endif
+			   "firewall-protected listeners remain stopped after the pre-service containment check");
 	}
 	if (vpn_server_boot_start_allowed) {
 		int vpn_start_status, vpn_start_errno;
@@ -4991,23 +4962,9 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				   vpn_start_status, vpn_start_errno);
 		start_status = rc_service_start_status_with_errno(
 			start_status, vpn_start_status, vpn_start_errno);
-	} else {
-		int vpn_stop_status, vpn_stop_errno;
-
-		if (!is_ap_mode)
-			logmessage(LOGNAME,
-				   "VPN server boot startup skipped: firewall/WAN prerequisites were not verified");
-		/* Repeated initialization and AP transitions must remove a stale
-		 * remote listener, not merely skip its next launch. */
-		errno = 0;
-		vpn_stop_status = stop_vpn_server();
-		vpn_stop_errno = errno;
-		if (vpn_stop_status != 0)
-			logmessage(LOGNAME,
-				   "VPN server containment after boot authorization rejection failed (status=%d)",
-				   vpn_stop_status);
-		start_status = rc_service_start_status_with_errno(
-			start_status, vpn_stop_status, vpn_stop_errno);
+	} else if (!is_ap_mode) {
+		logmessage(LOGNAME,
+			   "VPN server boot startup skipped: firewall/WAN prerequisites were not verified; pre-service containment was completed");
 	}
 	{
 		int watchdog_start_status, watchdog_start_errno;
@@ -5044,25 +5001,13 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			/*
 			 * start_upnp() owns the MiniUPnP lifecycle lock and rechecks
 			 * process presence under it. A pre-lock is_upnp_run() check can
-			 * race with stop_upnp() and leave UPnP stopped after boot.
+			 * race with a concurrent stop operation and leave UPnP stopped after boot.
 			 */
 			errno = 0;
 			upnp_start_status = start_upnp();
 			upnp_start_errno = errno;
 			start_status = rc_service_start_status_with_errno(
 				start_status, upnp_start_status, upnp_start_errno);
-		} else {
-			int upnp_stop_status, upnp_stop_errno;
-
-			errno = 0;
-			upnp_stop_status = stop_upnp();
-			upnp_stop_errno = errno;
-			if (upnp_stop_status != 0)
-				logmessage(LOGNAME,
-					   "UPnP was stopped because boot firewall/WAN prerequisites were not verified (status=%d, errno=%d)",
-					   upnp_stop_status, upnp_stop_errno);
-			start_status = rc_service_start_status_with_errno(
-				start_status, upnp_stop_status, upnp_stop_errno);
 		}
 
 		lan_stp_read_status = service_nvram_match_status(
@@ -5146,10 +5091,9 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			dnsforwarder_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
-				   "DNS Forwarder startup skipped: router firewall startup was not verified");
-			errno = 0;
-			dnsforwarder_start_status = stop_dnsforwarder();
-			dnsforwarder_start_errno = errno;
+				   "DNS Forwarder startup skipped: pre-service firewall listener containment completed");
+			dnsforwarder_start_status = 0;
+			dnsforwarder_start_errno = 0;
 		}
 		if (dnsforwarder_start_status != 0)
 			logmessage(LOGNAME, "DNS Forwarder boot startup/containment failed (status=%d)",
@@ -5173,10 +5117,9 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			adguardhome_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
-				   "AdGuardHome startup skipped: router firewall startup was not verified");
-			errno = 0;
-			adguardhome_start_status = stop_adguardhome();
-			adguardhome_start_errno = errno;
+				   "AdGuardHome startup skipped: pre-service firewall listener containment completed");
+			adguardhome_start_status = 0;
+			adguardhome_start_errno = 0;
 		}
 		if (adguardhome_start_status != 0)
 			logmessage(LOGNAME,
@@ -5199,14 +5142,9 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 					   wireguard_start_status);
 		} else {
 			logmessage(LOGNAME,
-				   "WireGuard startup skipped: router firewall or WAN prerequisites were not verified");
-			errno = 0;
-			wireguard_start_status = stop_wireguard();
-			wireguard_start_errno = errno;
-			if (wireguard_start_status != 0)
-				logmessage(LOGNAME,
-					   "WireGuard containment after firewall/WAN rejection failed (status=%d)",
-					   wireguard_start_status);
+				   "WireGuard startup skipped: pre-service firewall/WAN listener containment completed");
+			wireguard_start_status = 0;
+			wireguard_start_errno = 0;
 		}
 		start_status = rc_service_start_status_with_errno(
 			start_status, wireguard_start_status, wireguard_start_errno);
@@ -5236,10 +5174,9 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			aldriver_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
-				   "AliyunDrive WebDAV startup skipped: router firewall startup was not verified");
-			errno = 0;
-			aldriver_start_status = stop_aldriver();
-			aldriver_start_errno = errno;
+				   "AliyunDrive WebDAV startup skipped: pre-service firewall listener containment completed");
+			aldriver_start_status = 0;
+			aldriver_start_errno = 0;
 		}
 		if (aldriver_start_status != 0)
 			logmessage(LOGNAME, "AliyunDrive WebDAV boot startup/containment failed (status=%d)",
@@ -5263,10 +5200,9 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			shadowsocks_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
-				   "Shadowsocks startup skipped: router firewall startup was not verified");
-			errno = 0;
-			shadowsocks_start_status = stop_ss();
-			shadowsocks_start_errno = errno;
+				   "Shadowsocks startup skipped: pre-service firewall listener containment completed");
+			shadowsocks_start_status = 0;
+			shadowsocks_start_errno = 0;
 		}
 		if (shadowsocks_start_status != 0)
 			logmessage(LOGNAME,
@@ -5286,10 +5222,9 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			ttyd_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
-				   "ttyd startup skipped: router firewall startup was not verified");
-			errno = 0;
-			ttyd_start_status = stop_ttyd();
-			ttyd_start_errno = errno;
+				   "ttyd startup skipped: pre-service firewall listener containment completed");
+			ttyd_start_status = 0;
+			ttyd_start_errno = 0;
 		}
 		if (ttyd_start_status != 0)
 			logmessage(LOGNAME, "ttyd boot startup/containment failed (status=%d, errno=%d)", ttyd_start_status, ttyd_start_errno);
@@ -5307,10 +5242,9 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			vlmcsd_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
-				   "vlmcsd startup skipped: router firewall startup was not verified");
-			errno = 0;
-			vlmcsd_start_status = stop_vlmcsd();
-			vlmcsd_start_errno = errno;
+				   "vlmcsd startup skipped: pre-service firewall listener containment completed");
+			vlmcsd_start_status = 0;
+			vlmcsd_start_errno = 0;
 		}
 		if (vlmcsd_start_status != 0)
 			logmessage(LOGNAME, "vlmcsd boot startup/containment failed (status=%d)",
@@ -5329,10 +5263,9 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 			iperf3_start_errno = errno;
 		} else {
 			logmessage(LOGNAME,
-				   "iperf3 startup skipped: router firewall startup was not verified");
-			errno = 0;
-			iperf3_start_status = stop_iperf3();
-			iperf3_start_errno = errno;
+				   "iperf3 startup skipped: pre-service firewall listener containment completed");
+			iperf3_start_status = 0;
+			iperf3_start_errno = 0;
 		}
 		if (iperf3_start_status != 0)
 			logmessage(LOGNAME, "iperf3 boot startup/containment failed (status=%d)",
@@ -5608,70 +5541,133 @@ stop_misc(void)
  * These are the same wildcard-bound listeners contained during boot when the
  * router INPUT firewall cannot be verified.
  */
+
+static const firewall_startup_policy_listener_stop_fn
+services_remote_listener_boot_stop_functions[] = {
+	stop_vpn_server,
+#if defined(APP_WIREGUARD)
+	stop_wireguard,
+#endif
+};
+
+static const firewall_startup_policy_listener_stop_fn
+services_protected_listener_boot_stop_functions[] = {
+#if defined(USE_NAND_FLASH)
+	request_rwfs_optware_firewall_revoke,
+#endif
+#if defined(USE_STORAGE)
+	request_storage_optware_firewall_revoke,
+#endif
+	stop_httpd,
+	stop_telnetd,
+	stop_udpxy,
+#if defined(APP_SMARTDNS)
+	stop_smartdns,
+#endif
+#if defined(APP_XUPNPD)
+	stop_xupnpd,
+#endif
+#if defined(APP_FRP)
+	services_stop_frps,
+#endif
+#if defined(APP_SSHD)
+	stop_sshd,
+#endif
+#if defined(APP_DNSFORWARDER)
+	stop_dnsforwarder,
+#endif
+#if defined(APP_ADGUARDHOME)
+	stop_adguardhome,
+#endif
+#if defined(APP_SHADOWSOCKS)
+	stop_ss,
+#endif
+#if defined(APP_TTYD)
+	stop_ttyd,
+#endif
+#if defined(APP_ALDRIVER)
+	stop_aldriver,
+#endif
+#if defined(APP_VLMCSD)
+	stop_vlmcsd,
+#endif
+#if defined(APP_IPERF3)
+	stop_iperf3,
+#endif
+};
+
+static const firewall_startup_policy_listener_stop_fn
+services_upnp_boot_stop_functions[] = {
+	stop_upnp
+};
+
 static int
 services_stop_remote_listeners_on_revoke(int allow_remote_listeners)
 {
-	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
-		stop_vpn_server,
-#if defined(APP_WIREGUARD)
-		stop_wireguard,
-#endif
-	};
-
 	return firewall_startup_policy_stop_protected_listeners_if_denied(
-		allow_remote_listeners, stop_functions,
-		sizeof(stop_functions) / sizeof(stop_functions[0]));
+		allow_remote_listeners, services_remote_listener_boot_stop_functions,
+		sizeof(services_remote_listener_boot_stop_functions) /
+		sizeof(services_remote_listener_boot_stop_functions[0]));
 }
 
 static int
 services_stop_protected_listeners_on_revoke(int allow_listeners)
 {
-	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
-#if defined(USE_NAND_FLASH)
-		request_rwfs_optware_firewall_revoke,
-#endif
-#if defined(USE_STORAGE)
-		request_storage_optware_firewall_revoke,
-#endif
-		stop_httpd,
-		stop_telnetd,
-		stop_udpxy,
-#if defined(APP_SMARTDNS)
-		stop_smartdns,
-#endif
-#if defined(APP_XUPNPD)
-		stop_xupnpd,
-#endif
-#if defined(APP_FRP)
-		services_stop_frps,
-#endif
-#if defined(APP_SSHD)
-		stop_sshd,
-#endif
-#if defined(APP_DNSFORWARDER)
-		stop_dnsforwarder,
-#endif
-#if defined(APP_ADGUARDHOME)
-		stop_adguardhome,
-#endif
-#if defined(APP_SHADOWSOCKS)
-		stop_ss,
-#endif
-#if defined(APP_TTYD)
-		stop_ttyd,
-#endif
-#if defined(APP_ALDRIVER)
-		stop_aldriver,
-#endif
-#if defined(APP_VLMCSD)
-		stop_vlmcsd,
-#endif
-#if defined(APP_IPERF3)
-		stop_iperf3,
-#endif
-	};
-
 	return firewall_startup_policy_stop_protected_listeners_if_denied(
-		allow_listeners, stop_functions,
-		sizeof(stop_functions) / sizeof(stop_functions[0]));
+		allow_listeners, services_protected_listener_boot_stop_functions,
+		sizeof(services_protected_listener_boot_stop_functions) /
+		sizeof(services_protected_listener_boot_stop_functions[0]));
+}
+
+/* Stop each denied listener class before start_services_once() can launch it. */
+int
+services_prepare_boot_listener_policy(int allow_protected_listeners,
+				      int allow_remote_listeners,
+				      int allow_upnp)
+{
+	struct firewall_startup_policy_listener_stop_result protected_result;
+	struct firewall_startup_policy_listener_stop_result remote_result;
+	struct firewall_startup_policy_listener_stop_result upnp_result;
+	int status, first_errno;
+
+	errno = 0;
+	status = firewall_startup_policy_stop_boot_listener_groups_if_denied(
+		allow_protected_listeners,
+		services_protected_listener_boot_stop_functions,
+		sizeof(services_protected_listener_boot_stop_functions) /
+		sizeof(services_protected_listener_boot_stop_functions[0]),
+		&protected_result,
+		allow_remote_listeners,
+		services_remote_listener_boot_stop_functions,
+		sizeof(services_remote_listener_boot_stop_functions) /
+		sizeof(services_remote_listener_boot_stop_functions[0]),
+		&remote_result,
+		allow_upnp,
+		services_upnp_boot_stop_functions,
+		sizeof(services_upnp_boot_stop_functions) /
+		sizeof(services_upnp_boot_stop_functions[0]),
+		&upnp_result);
+
+	if (protected_result.status != 0)
+		logmessage(LOGNAME,
+			   "protected wildcard listener pre-service containment failed (status=%d errno=%d)",
+			   protected_result.status, protected_result.saved_errno);
+	if (remote_result.status != 0)
+		logmessage(LOGNAME,
+			   "remote VPN listener pre-service containment failed (status=%d errno=%d)",
+			   remote_result.status, remote_result.saved_errno);
+	if (upnp_result.status != 0)
+		logmessage(LOGNAME,
+			   "UPnP pre-service containment failed (status=%d errno=%d)",
+			   upnp_result.status, upnp_result.saved_errno);
+
+	if (protected_result.status != 0)
+		first_errno = protected_result.saved_errno;
+	else if (remote_result.status != 0)
+		first_errno = remote_result.saved_errno;
+	else
+		first_errno = upnp_result.saved_errno;
+	if (status != 0)
+		errno = first_errno;
+	return status;
 }

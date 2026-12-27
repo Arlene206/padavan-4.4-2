@@ -336,9 +336,14 @@ jobs:
           assert "firewall_status=restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status);" in compact_cli_firewall
           assert "ret=rc_first_service_start_status(firewall_status,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_rules_status))" in compact_cli_firewall
 
+
           start = services.index("start_services_once(int is_ap_mode")
           stop = services.index("\nint\nstop_services", start)
           boot = services[start:stop]
+          preflight_start = services.index(
+              "services_prepare_boot_listener_policy(int allow_protected_listeners,"
+          )
+          preflight = services[preflight_start:]
           gate = "if (protected_listeners_boot_start_allowed)"
           assert gate in boot
           for listener in (
@@ -351,24 +356,59 @@ jobs:
           for stop_call in (
               "stop_httpd()", "stop_telnetd()", "stop_sshd()", "stop_dnsforwarder()",
               "stop_adguardhome()", "stop_ss()", "stop_ttyd()", "stop_aldriver()",
-              "stop_vlmcsd()", "stop_iperf3()",
+              "stop_vlmcsd()", "stop_iperf3()", "stop_vpn_server()",
+              "stop_wireguard()", "stop_upnp()",
           ):
-              assert stop_call in boot
-          assert "if (protected_listeners_boot_start_allowed)" in boot
-          for macro, start_call, stop_call in (
-              ("APP_DNSFORWARDER", "start_dnsforwarder()", "stop_dnsforwarder()"),
-              ("APP_ADGUARDHOME", "start_adguardhome()", "stop_adguardhome()"),
-              ("APP_SHADOWSOCKS", "start_ss_for_firmware_restore()", "stop_ss()"),
-              ("APP_ALDRIVER", "start_aldriver()", "stop_aldriver()"),
-              ("APP_VLMCSD", "start_vlmcsd()", "stop_vlmcsd()"),
-              ("APP_IPERF3", "start_iperf3()", "stop_iperf3()"),
+              assert stop_call not in boot
+          protected_array = services.split(
+              "services_protected_listener_boot_stop_functions[]", 1
+          )[1].split("};", 1)[0]
+          remote_array = services.split(
+              "services_remote_listener_boot_stop_functions[]", 1
+          )[1].split("};", 1)[0]
+          upnp_array = services.split(
+              "services_upnp_boot_stop_functions[]", 1
+          )[1].split("};", 1)[0]
+          for stop_call in (
+              "stop_httpd", "stop_telnetd", "stop_udpxy", "stop_sshd",
+              "stop_dnsforwarder", "stop_adguardhome", "stop_ss",
+              "stop_ttyd", "stop_aldriver", "stop_vlmcsd", "stop_iperf3",
+          ):
+              assert stop_call in protected_array
+          assert "stop_vpn_server" in remote_array
+          assert "stop_wireguard" in remote_array
+          assert "stop_upnp" in upnp_array
+          for group_array in (
+              "services_protected_listener_boot_stop_functions",
+              "services_remote_listener_boot_stop_functions",
+              "services_upnp_boot_stop_functions",
+          ):
+              assert group_array in services
+          assert "firewall_startup_policy_stop_boot_listener_groups_if_denied" in preflight
+          assert "protected_result.saved_errno" in preflight
+          assert "remote_result.saved_errno" in preflight
+          assert "upnp_result.saved_errno" in preflight
+          assert boot.index(gate) < boot.index("start_httpd(0)")
+          for macro, start_call in (
+              ("APP_DNSFORWARDER", "start_dnsforwarder()"),
+              ("APP_ADGUARDHOME", "start_adguardhome()"),
+              ("APP_SHADOWSOCKS", "start_ss_for_firmware_restore()"),
+              ("APP_ALDRIVER", "start_aldriver()"),
+              ("APP_VLMCSD", "start_vlmcsd()"),
+              ("APP_IPERF3", "start_iperf3()"),
           ):
               section = boot[boot.index("#if defined(" + macro + ")"):]
               section = section[:section.index("#endif")]
-              assert "if (protected_listeners_boot_start_allowed)" in section
-              assert start_call in section and stop_call in section
-          assert boot.index(gate) < boot.index("start_httpd(0)")
-          print("Router inbound listeners require verified firewall; AP-mode listeners remain available: PASS")
+              assert gate in section and start_call in section
+          router_boot = router[router.index("init_router(void)"):]
+          preflight_call = router_boot.index("services_prepare_boot_listener_policy(")
+          service_call = router_boot.index("start_services_once(", preflight_call)
+          fatal_gate = router_boot.index("if (boot_listener_containment_status != 0)", preflight_call)
+          fatal_return = router_boot.index("return INIT_ROUTER_RESULT_FATAL;", fatal_gate)
+          assert preflight_call < fatal_gate < fatal_return < service_call
+          assert "upnp_start_allowed);" in router_boot[preflight_call:service_call]
+          assert "test_boot_listener_preflight_ap_mode_still_stops_remote_and_upnp" in startup_test
+          print("Router inbound listeners require pre-service containment; AP-mode UPnP remains stopped: PASS")
           PY
 
       - name: Verify persistent and optional boot scripts require firewall authorization

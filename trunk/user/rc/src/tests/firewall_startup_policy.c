@@ -297,6 +297,127 @@ test_runtime_listener_revocation_stops_existing_listeners(void)
 	assert(errno == EINVAL);
 }
 
+
+static int boot_listener_stop_calls[3];
+
+static int
+boot_listener_protected_stop_failure(void)
+{
+	boot_listener_stop_calls[0]++;
+	errno = EACCES;
+	return -1;
+}
+
+static int
+boot_listener_remote_stop_failure(void)
+{
+	boot_listener_stop_calls[1]++;
+	errno = ENOENT;
+	return -1;
+}
+
+static int
+boot_listener_upnp_stop_failure(void)
+{
+	boot_listener_stop_calls[2]++;
+	errno = EBUSY;
+	return -1;
+}
+
+static void
+test_boot_listener_preflight_attempts_all_groups_and_preserves_each_errno(void)
+{
+	const firewall_startup_policy_listener_stop_fn protected_functions[] = {
+		boot_listener_protected_stop_failure
+	};
+	const firewall_startup_policy_listener_stop_fn remote_functions[] = {
+		boot_listener_remote_stop_failure
+	};
+	const firewall_startup_policy_listener_stop_fn upnp_functions[] = {
+		boot_listener_upnp_stop_failure
+	};
+	struct firewall_startup_policy_listener_stop_result protected_result;
+	struct firewall_startup_policy_listener_stop_result remote_result;
+	struct firewall_startup_policy_listener_stop_result upnp_result;
+
+	boot_listener_stop_calls[0] = 0;
+	boot_listener_stop_calls[1] = 0;
+	boot_listener_stop_calls[2] = 0;
+	errno = EDOM;
+	assert(firewall_startup_policy_stop_boot_listener_groups_if_denied(
+		0, protected_functions, 1, &protected_result,
+		0, remote_functions, 1, &remote_result,
+		0, upnp_functions, 1, &upnp_result) == -1);
+	assert(boot_listener_stop_calls[0] == 1);
+	assert(boot_listener_stop_calls[1] == 1);
+	assert(boot_listener_stop_calls[2] == 1);
+	assert(protected_result.status == -1 && protected_result.saved_errno == EACCES);
+	assert(remote_result.status == -1 && remote_result.saved_errno == ENOENT);
+	assert(upnp_result.status == -1 && upnp_result.saved_errno == EBUSY);
+	assert(errno == EACCES);
+}
+
+static void
+test_boot_listener_preflight_ap_mode_still_stops_remote_and_upnp(void)
+{
+	const firewall_startup_policy_listener_stop_fn protected_functions[] = {
+		boot_listener_protected_stop_failure
+	};
+	const firewall_startup_policy_listener_stop_fn remote_functions[] = {
+		boot_listener_remote_stop_failure
+	};
+	const firewall_startup_policy_listener_stop_fn upnp_functions[] = {
+		boot_listener_upnp_stop_failure
+	};
+	struct firewall_startup_policy_listener_stop_result protected_result;
+	struct firewall_startup_policy_listener_stop_result remote_result;
+	struct firewall_startup_policy_listener_stop_result upnp_result;
+
+	boot_listener_stop_calls[0] = 0;
+	boot_listener_stop_calls[1] = 0;
+	boot_listener_stop_calls[2] = 0;
+	assert(firewall_startup_policy_stop_boot_listener_groups_if_denied(
+		1, protected_functions, 1, &protected_result,
+		0, remote_functions, 1, &remote_result,
+		0, upnp_functions, 1, &upnp_result) == -1);
+	assert(boot_listener_stop_calls[0] == 0);
+	assert(boot_listener_stop_calls[1] == 1);
+	assert(boot_listener_stop_calls[2] == 1);
+	assert(protected_result.status == 0);
+	assert(remote_result.saved_errno == ENOENT);
+	assert(upnp_result.saved_errno == EBUSY);
+}
+
+static void
+test_boot_listener_preflight_skips_all_groups_when_authorized(void)
+{
+	const firewall_startup_policy_listener_stop_fn protected_functions[] = {
+		boot_listener_protected_stop_failure
+	};
+	const firewall_startup_policy_listener_stop_fn remote_functions[] = {
+		boot_listener_remote_stop_failure
+	};
+	const firewall_startup_policy_listener_stop_fn upnp_functions[] = {
+		boot_listener_upnp_stop_failure
+	};
+	struct firewall_startup_policy_listener_stop_result protected_result;
+	struct firewall_startup_policy_listener_stop_result remote_result;
+	struct firewall_startup_policy_listener_stop_result upnp_result;
+
+	boot_listener_stop_calls[0] = 0;
+	boot_listener_stop_calls[1] = 0;
+	boot_listener_stop_calls[2] = 0;
+	errno = EDOM;
+	assert(firewall_startup_policy_stop_boot_listener_groups_if_denied(
+		1, protected_functions, 1, &protected_result,
+		1, remote_functions, 1, &remote_result,
+		1, upnp_functions, 1, &upnp_result) == 0);
+	assert(boot_listener_stop_calls[0] == 0);
+	assert(boot_listener_stop_calls[1] == 0);
+	assert(boot_listener_stop_calls[2] == 0);
+	assert(errno == EDOM);
+}
+
 int
 main(void)
 {
@@ -326,6 +447,9 @@ main(void)
 	test_runtime_protected_listener_start_requires_verified_firewall();
 	test_runtime_listener_refresh_does_not_reuse_ap_boot_exception();
 	test_runtime_listener_revocation_stops_existing_listeners();
+	test_boot_listener_preflight_attempts_all_groups_and_preserves_each_errno();
+	test_boot_listener_preflight_ap_mode_still_stops_remote_and_upnp();
+	test_boot_listener_preflight_skips_all_groups_when_authorized();
 	test_runtime_listener_revocation_preserves_first_errno();
 	test_runtime_listener_revocation_restores_errno_on_success();
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();

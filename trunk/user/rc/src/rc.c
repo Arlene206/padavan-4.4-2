@@ -4661,6 +4661,26 @@ init_router(void)
 		is_ap_mode, firewall_startup_status, wan_remote_service_status);
 	services_set_upnp_boot_start_allowed(upnp_start_allowed);
 	{
+		int boot_listener_containment_status, boot_listener_containment_errno;
+
+		errno = 0;
+		boot_listener_containment_status = services_prepare_boot_listener_policy(
+			boot_scripts_start_allowed, vpn_server_start_allowed,
+			upnp_start_allowed);
+		boot_listener_containment_errno = errno;
+		if (boot_listener_containment_status != 0) {
+			if (boot_listener_containment_errno <= 0)
+				boot_listener_containment_errno =
+					boot_listener_containment_status > 0 ?
+					boot_listener_containment_status : EIO;
+			logmessage(LOGNAME,
+				   "Router initialization stopped: denied listener containment was not confirmed (status=%d errno=%d)",
+				   boot_listener_containment_status, boot_listener_containment_errno);
+			errno = boot_listener_containment_errno;
+			return INIT_ROUTER_RESULT_FATAL;
+		}
+	}
+	{
 		int service_start_status = start_services_once(
 			is_ap_mode, &wireless_auth_rollback_status);
 

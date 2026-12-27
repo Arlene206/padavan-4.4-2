@@ -177,4 +177,42 @@ remote_policy = compact(body(POLICY, "firewall_startup_policy_remote_service_run
 for token in ("boot_remote_services_allowed!=0","current_mode_read_status==0","current_is_ap_mode==0","current_firewall_status==0"):
     assert token in remote_policy
 
+
+# Boot cleanup is a separate fatal pre-service phase.
+RC_SOURCE = (RC / "rc.c").read_text()
+boot_preflight = body(
+    SERVICES,
+    "services_prepare_boot_listener_policy(int allow_protected_listeners,",
+)
+assert "firewall_startup_policy_stop_boot_listener_groups_if_denied(" in boot_preflight
+for group in (
+    "protected_result.status", "remote_result.status", "upnp_result.status",
+    "protected_result.saved_errno", "remote_result.saved_errno", "upnp_result.saved_errno",
+):
+    assert group in boot_preflight
+for group_array in (
+    "services_protected_listener_boot_stop_functions",
+    "services_remote_listener_boot_stop_functions",
+    "services_upnp_boot_stop_functions",
+):
+    assert group_array in boot_preflight
+
+init_router = body(RC_SOURCE, "init_router(void)")
+preflight_call = init_router.index("services_prepare_boot_listener_policy(")
+errno_capture = init_router.index("boot_listener_containment_errno = errno;", preflight_call)
+fatal_gate = init_router.index("if (boot_listener_containment_status != 0)", preflight_call)
+fatal_return = init_router.index("return INIT_ROUTER_RESULT_FATAL;", fatal_gate)
+service_start = init_router.index("start_services_once(", preflight_call)
+assert preflight_call < errno_capture < fatal_gate < fatal_return < service_start
+
+start_services = body(
+    SERVICES, "start_services_once(int is_ap_mode, int *fatal_rollback_status)"
+)
+for late_stop in (
+    "stop_httpd()", "stop_telnetd()", "stop_sshd()", "stop_vpn_server()",
+    "stop_wireguard()", "stop_upnp()", "stop_dnsforwarder()", "stop_adguardhome()",
+    "stop_ss()", "stop_ttyd()", "stop_aldriver()", "stop_vlmcsd()", "stop_iperf3()",
+):
+    assert late_stop not in start_services
+
 print("Remote VPN listener runtime firewall/AP revocation contract: PASS")
