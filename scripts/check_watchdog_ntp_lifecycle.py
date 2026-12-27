@@ -484,7 +484,16 @@ _wifi_signal_policy = read("trunk/user/rc/src/watchdog_signal_policy.h")
 _wifi_signal_test = read("trunk/user/rc/src/tests/watchdog_signal_policy.c")
 _wifi_notify = function_body(_ntp_watchdog, "notify_watchdog_wifi(int is_5ghz)")
 assert "watchdog_wifi_signal_number(is_5ghz)" in _wifi_notify
-assert 'process_pidfile_signal(WD_PID_FILE, "watchdog", signal_number)' in _wifi_notify
+assert "watchdog_wifi_notification_error(" in _wifi_notify
+assert _wifi_notify.count("process_pidfile_signal(") == 2
+assert _wifi_notify.index("process_pidfile_signal(") < _wifi_notify.index(
+    "start_status = start_watchdog();"
+) < _wifi_notify.rindex("process_pidfile_signal(")
+assert "signal_errno == ENOENT || signal_errno == ESRCH" in _wifi_notify
+assert "errno = operation_error;" in _wifi_notify
+assert "return operation_error;" in _wifi_notify
+assert "watchdog_wifi_notification_error(" in _wifi_signal_policy
+assert "test_wifi_notification_restarts_missing_watchdog_and_retries_signal" in _wifi_signal_test
 assert "nvram_set_int_temp" not in _wifi_notify
 assert "wd_notify_id" not in _ntp_watchdog
 assert "return is_5ghz ? SIGUSR2 : SIGUSR1;" in _wifi_signal_policy
