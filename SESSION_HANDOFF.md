@@ -9,19 +9,27 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before this checker compatibility follow-up: `df1f65c04c666e874c5db76dffe676e3ac825d16` (`fix(rc): normalize switch backend errno returns`).
+- Current `main`: `c846bfe92f38f6a5d6b069310ddd1f99627aa2b1` (`test(rc): align bridge VLAN capture contracts`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
 
-- Exact SHA `df1f65c04c666e874c5db76dffe676e3ac825d16` was published with the switch negative-errno normalization and its three exact-head Actions (LAN bridge wait, Process inventory, Switch CLI regression) were QUEUED at last poll.
-- Exact parent 549 bridge run #52166221182 passed GNU89/ASan/UBSan bridge policy, EINTR wait, LAN restart stop-stage and AP-DHCP recovery before its source checker failed at line 425: a dedicated CPU VLAN2 assertion expected the old direct assignment. Fixed in df1. Process run #52166221004 failed its embedded workflow at line 508 because its line filter included the direct-call semicolon, so wrapped macro calls were not counted; changed the filter to match the call expression. WAN route run #52166221033 failed at `check_wan_vlan_setup.py:552` on the same stale direct VLAN2 contract; updated it to the wrapper call.
-- The production switch errno slice is commit `df1f65c04c666e874c5db76dffe676e3ac825d16`: normalizes `-1/errno` and `-errno`; wraps base/storm/link PHY calls, AP switch bridge mode, runtime iNIC isolation and VLAN restart callers; policy callbacks now capture/normalize. GNU89/ASan/UBSan compile/run had passed on 549 before the bridge source-checker failure.
-- On 549, XY-C1 #52166221221 had passed RWFS mount/Optware integration and was BUILDING XY-C1; TRX/artifact pending. DBDC #52166221470 had both board builds running, TRX/artifact pending. Exact df1 bridge, Process and Switch CLI Actions were QUEUED. No firmware-artifact or L4 status is claimed.
+- Production commit `df1f65c04c666e874c5db76dffe676e3ac825d16` normalized switch return conventions (`-1/errno` and Linux-style `-errno`), captured errno at bridge caller/callback boundaries, and added GNU89 policy regressions. Exact-head Process inventory #52167116096 PASSed.
+- df1f65 Actions exposed source-contract drift after intentional `RC_BRIDGE_CAPTURE_STATUS` conversions: bridge wait #52167116160 expected raw iNIC isolation; wireless radio #52167116002, Firewall Startup #52167116107 and WAN route #52167116041 expected direct `switch_config_vlan(1)`; HTTPD #52167115969 and Switch CLI #52167116078 expected direct runtime VLAN restart. Those checker markers are updated here.
+- WAN VLAN policy checker also rejected the new per-callback errno capture/normalization sequence. It now verifies exactly three capture/normalize boundaries while retaining WAN quiesce, ordered rule application, fail-fast handling and bridge-mode-last checks.
+- AI handoff docs #52167115968 failed because the mandatory `## Verification boundary` section had been dropped from the shortened handoff. Restored the complete prior handoff structure and retained the required checkpoint/governance rules. Parent c846's 12 exact-head push workflows were all QUEUED at last poll.
+- No local compiler, MIPS/TRX/artifact or physical router result is claimed. Exact-head Actions after these checker repairs remain required.
+
+## Verification boundary
+
+- Only Actions with `head_sha` exactly matching the commit under test count as evidence.
+- Do not treat queued, pending, cancelled or superseded workflows as PASS.
+- No local compiler/test, MIPS firmware build, TRX verification, artifact upload or physical router validation is claimed.
+- Physical router L4 remains NOT VERIFIED.
 ## Exact first action for the next GPT
 
-1. Check exact-head Actions for `df1f65c04c666e874c5db76dffe676e3ac825d16`: LAN bridge wait, Process inventory/lifecycle and Switch CLI. Then verify the two checker-only corrections in this commit on their own exact SHA: Process bridge-member call count and WAN VLAN2 caller contract.
-2. Follow XY-C1 #52166221221 and DBDC #52166221470 on production-input SHA 549. Both passed/ran the host-side checks but firmware builds were still running, with TRX and artifact uploads pending. Report L3 only after same-SHA Build, TRX and artifact-upload success.
-3. Continue the switch ABI audit into `phy_vlan_pvid_wan_get()` consumers and switch CLI callers. Verify whether every negative-errno return is normalized at its call boundary; add policy/source regressions for any demonstrated loss. Maintain main-only complete-tree commits, expected-SHA non-forced updates, and preserve the immutable backup.
+1. Inspect exact-head Actions for `c846bfe92f38f6a5d6b069310ddd1f99627aa2b1` and this follow-up commit. Require bridge wait, guest LAN isolation, WAN route, Firewall Startup, HTTPD auth, Switch CLI and AI handoff docs to pass after the source-contract/structure repairs.
+2. Verify same-SHA XY-C1 and DBDC firmware workflows independently. The 549 XY-C1 #52166221221 and DBDC #52166221470 runs had passed their host-side checks and were still building firmware; TRX and artifact upload had not been confirmed. Do not grant L3 unless Build, TRX and upload all PASS on one exact production-input SHA.
+3. Continue the switch ABI audit around `phy_vlan_pvid_wan_get()`, especially `restart_switch_config_vlan()`, `full_restart_wan()` and switch CLI consumers. Trace negative errno across read failure, VLAN reconfiguration, WAN reconciliation and cleanup. Add focused regression coverage before changing call sites. Keep main-only atomic trees, expected-SHA non-forced ref updates, and the immutable backup unchanged.
 

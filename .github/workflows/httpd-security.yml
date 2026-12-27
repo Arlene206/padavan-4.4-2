@@ -1309,7 +1309,7 @@ jobs:
           pvid_before_error = lan_restart_compact.index("if (pvid_wan_before < 0)", pvid_before)
           pvid_before_return = lan_restart_compact.index("return pvid_wan_before;", pvid_before_error)
           vlan_notify = lan_restart_compact.index("notify_reset_detect_link();", pvid_before_return)
-          vlan_change = lan_restart_compact.index("operation_status = switch_config_vlan(0);", vlan_notify)
+          vlan_change = lan_restart_compact.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(0));", vlan_notify)
           pvid_after = lan_restart_compact.index("pvid_wan_after = phy_vlan_pvid_wan_get();", vlan_change)
           pvid_after_error = lan_restart_compact.index("if (pvid_wan_after < 0)", pvid_after)
           pvid_error_record = lan_restart_compact.index("switch_status_vlan_pvid_read_error(", pvid_after_error)

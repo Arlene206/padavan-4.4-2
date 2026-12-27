@@ -521,18 +521,26 @@ require("lan_nvram_get_int_before_vlan_apply(" not in switch_vlan_code and
         "switch VLAN setup must consume the atomic snapshot rather than independent getters")
 
 vlan_transaction = body(bridge_init_policy, "rc_bridge_vlan_topology_apply(")
-require(vlan_transaction.index("status = ops->power_wan(0);") <
-        vlan_transaction.index("for (rule_id = 0; rule_id < rule_count; ++rule_id)") and
-        "if (status != 0)" in vlan_transaction and
-        "return ops->set_bridge_mode(bridge_mode, isolated_mode);" in vlan_transaction,
-        "switch VLAN topology must quiesce WAN first, abort on the first failed rule, and apply bridge mode last")
+quiesce = vlan_transaction.index("status = ops->power_wan(0);")
+rule_loop = vlan_transaction.index("for (rule_id = 0; rule_id < rule_count; ++rule_id)")
+first_rule = vlan_transaction.index("status = ops->set_vlan_rule(", rule_loop)
+first_rule_error = vlan_transaction.index("if (status != 0)", first_rule)
+first_rule_abort = vlan_transaction.index("return status;", first_rule_error)
+bridge_mode = vlan_transaction.index("status = ops->set_bridge_mode(", rule_loop)
+bridge_mode_result = vlan_transaction.index(
+    "return rc_bridge_init_operation_status(status, operation_errno);", bridge_mode
+)
+require(quiesce < rule_loop < first_rule < first_rule_error < first_rule_abort < bridge_mode < bridge_mode_result and
+        vlan_transaction.count("errno = 0;") == 3 and
+        vlan_transaction.count("rc_bridge_init_operation_status(") == 3,
+        "switch VLAN topology must capture callback errno, quiesce WAN first, abort on the first failed rule, and apply bridge mode last")
 switch_startup = body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
 switch_startup_compact = " ".join(switch_startup.split())
 require("if (switch_wan_status) *switch_wan_status = EIO;" in switch_startup_compact and
         "int switch_config_status = 0;" in switch_startup_compact and
         "switch_vlan_setup_status" not in switch_startup_compact,
         "switch WAN readiness must default closed and preserve aggregate switch status before bridge preflight")
-vlan_config = switch_startup_compact.index("operation_status = switch_config_vlan(1);")
+vlan_config = switch_startup_compact.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(1));")
 vlan_aggregate = switch_startup_compact.index("switch_config_status = rc_first_service_start_status( switch_config_status, operation_status);", vlan_config)
 vlan_record = switch_startup_compact.index('rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);', vlan_aggregate)
 switch_aggregations = []

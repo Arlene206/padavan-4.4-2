@@ -4755,7 +4755,7 @@ jobs:
           before_error = body.index("if (pvid_wan_before < 0)", before_read)
           before_return = body.index("return pvid_wan_before;", before_error)
           notify = body.index("notify_reset_detect_link();")
-          vlan_reconfigure = body.index("operation_status = switch_config_vlan(0);")
+          vlan_reconfigure = body.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(0));")
           after_read = body.index("pvid_wan_after = phy_vlan_pvid_wan_get();")
           after_error = body.index("if (pvid_wan_after < 0)", after_read)
           read_error = body.index("switch_status_vlan_pvid_read_error(", after_error)

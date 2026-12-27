@@ -56,7 +56,7 @@ assert probe_reset < probe < probe_errno < probe_gate < probe_failure < probe_re
 assert inic_reset.index("if (inic_isolation_reset_required)") < inic_reset.index(
     "phy_isolate_inic(0)"
 )
-reset_call = inic_reset.index("operation_status = phy_isolate_inic(0);")
+reset_call = inic_reset.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, phy_isolate_inic(0));")
 reset_status = inic_reset.index("rc_bridge_init_inic_isolation_reset_status(", reset_call)
 reset_failure = inic_reset.index("if (status != 0)", reset_status)
 reset_errno = inic_reset.index("errno = status;", reset_failure)

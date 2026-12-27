@@ -890,7 +890,7 @@ jobs:
           assert "if (switch_wan_status) *switch_wan_status = EIO;" in bridge_start_compact
           assert "int switch_config_status = 0;" in bridge_start_compact
           assert "switch_vlan_setup_status" not in bridge_start_compact
-          vlan_config = bridge_start_compact.index("operation_status = switch_config_vlan(1);")
+          vlan_config = bridge_start_compact.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(1));")
           vlan_aggregate = bridge_start_compact.index(
               "switch_config_status = rc_first_service_start_status( switch_config_status, operation_status);",
               vlan_config)

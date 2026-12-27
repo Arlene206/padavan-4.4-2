@@ -662,7 +662,7 @@ jobs:
           assert "int switch_config_status = 0;" in bridge_compact
           assert "switch_vlan_setup_status" not in bridge_compact
           assert "int init_bridge(int is_ap_mode, int *switch_wan_status);" in rc_header
-          vlan_config = bridge_compact.index("operation_status = switch_config_vlan(1);")
+          vlan_config = bridge_compact.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(1));")
           vlan_aggregate = bridge_compact.index("switch_config_status = rc_first_service_start_status( switch_config_status, operation_status);", vlan_config)
           vlan_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);', vlan_aggregate)
           phy_reconcile = bridge_compact.index("switch_power_status = rc_bridge_init_switch_phy_reconcile(")

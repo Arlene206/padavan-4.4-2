@@ -533,7 +533,7 @@ init_bridge_compact = " ".join(init_bridge.split())
 assert "if (switch_wan_status) *switch_wan_status = EIO;" in init_bridge_compact
 assert "int switch_config_status = 0;" in init_bridge_compact
 assert "switch_vlan_setup_status" not in init_bridge_compact
-vlan_config = init_bridge_compact.index("operation_status = switch_config_vlan(1);")
+vlan_config = init_bridge_compact.index("RC_BRIDGE_CAPTURE_STATUS(operation_status, switch_config_vlan(1));")
 vlan_aggregate = init_bridge_compact.index("switch_config_status = rc_first_service_start_status( switch_config_status, operation_status);", vlan_config)
 vlan_record = init_bridge_compact.index('rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);', vlan_aggregate)
 switch_aggregations = []

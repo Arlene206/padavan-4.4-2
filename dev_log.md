@@ -1,3 +1,14 @@
+## 2026-12-28 05:12 CST (UTC+8) — Finish switch errno caller source-contract alignment
+
+- Base main: `c846bfe92f38f6a5d6b069310ddd1f99627aa2b1`; result: THIS COMMIT.
+- Exact df1 LAN bridge #52167116160 failed at `check_bridge_init_waits.py:59`: the checker still expected direct `operation_status = phy_isolate_inic(0)`; updated it to require the errno-capture macro.
+- Exact df1 Wireless radio #52167116002, Firewall Startup #52167116107 and WAN route #52167116041 had stale direct `switch_config_vlan(1)` source assertions. HTTPD security #52167115969 and Switch CLI #52167116078 expected the old direct runtime VLAN-restart assignment. Updated these contracts.
+- WAN route's `check_wan_vlan_setup.py` rejected the new policy callback code because it expected direct return of `set_bridge_mode`; the policy now explicitly clears/captures errno and normalizes each callback result. The test now verifies all three errno-capture boundaries while retaining WAN quiesce, ordered VLAN rules, fail-fast and bridge-mode-last sequencing.
+- AI handoff docs #52167115968 failed because the required `## Verification boundary` section was absent after an earlier handoff rewrite. Restored the complete cross-session structure and kept current/next task facts updated. Process inventory #52167116096 on df1 PASSed.
+- Checker/doc-only slice; no production C source changed. Exact c846 and descendant Actions must validate all repairs. No local compiler, MIPS/TRX/artifact or L4 result is claimed.
+
+---
+
 ## 2026-12-28 04:52 CST (UTC+8) — Align Process and WAN VLAN source contracts with captured calls
 
 - Base main: `df1f65c04c666e874c5db76dffe676e3ac825d16`; result: THIS COMMIT.
