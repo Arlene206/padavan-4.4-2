@@ -151,6 +151,8 @@ firewall_startup_policy_stop_protected_listeners_if_denied(
 {
 	size_t i;
 	int first_status = 0;
+	int first_errno = 0;
+	int incoming_errno = errno;
 
 	if (start_allowed)
 		return 0;
@@ -160,11 +162,30 @@ firewall_startup_policy_stop_protected_listeners_if_denied(
 	}
 
 	for (i = 0; i < stop_count; i++) {
-		int status = stop_functions[i] ? stop_functions[i]() : EINVAL;
+		int status;
+		int operation_errno;
 
-		if (status != 0 && first_status == 0)
+		if (stop_functions[i]) {
+			errno = 0;
+			status = stop_functions[i]();
+			operation_errno = errno;
+		} else {
+			status = EINVAL;
+			operation_errno = EINVAL;
+		}
+
+		if (status != 0 && first_status == 0) {
 			first_status = status;
+			first_errno = operation_errno;
+			if (first_status < 0 && first_errno == 0)
+				first_errno = EIO;
+		}
 	}
+
+	if (first_status != 0)
+		errno = first_errno;
+	else
+		errno = incoming_errno;
 	return first_status;
 }
 

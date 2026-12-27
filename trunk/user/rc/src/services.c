@@ -101,12 +101,18 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 			vpn_server_boot_start_allowed, mode_read_status,
 			is_ap_mode, firewall_status);
 	int stop_status, remote_stop_status;
+	int stop_errno, remote_stop_errno;
+	int incoming_errno = errno;
 
 	protected_listeners_boot_start_allowed = allow_listeners;
 	vpn_server_runtime_start_allowed = allow_remote_listeners;
+	errno = 0;
 	stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);
+	stop_errno = errno;
+	errno = 0;
 	remote_stop_status =
 		services_stop_remote_listeners_on_revoke(allow_remote_listeners);
+	remote_stop_errno = errno;
 	if (!allow_listeners)
 		logmessage(LOGNAME,
 			   "keeping wildcard-bound listeners blocked after runtime firewall refresh (boot mode status=%d AP=%d firewall=%d; current mode status=%d AP=%d firewall=%d)",
@@ -127,6 +133,19 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		logmessage(LOGNAME,
 			   "remote VPN listener containment after runtime authorization revocation failed (status=%d)",
 			   remote_stop_status);
+	if (stop_status != 0) {
+		if (stop_status < 0)
+			rc_service_lifecycle_restore_errno(stop_errno);
+		else
+			errno = stop_errno;
+	} else if (remote_stop_status != 0) {
+		if (remote_stop_status < 0)
+			rc_service_lifecycle_restore_errno(remote_stop_errno);
+		else
+			errno = remote_stop_errno;
+	} else {
+		errno = incoming_errno;
+	}
 	return rc_first_service_start_status(stop_status, remote_stop_status);
 }
 

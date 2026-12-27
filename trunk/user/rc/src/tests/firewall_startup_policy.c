@@ -215,6 +215,63 @@ runtime_listener_stop_third(void)
 	return 0;
 }
 
+static int
+runtime_listener_stop_errno_first(void)
+{
+	runtime_listener_stop_calls++;
+	errno = EACCES;
+	return -1;
+}
+
+static int
+runtime_listener_stop_errno_second(void)
+{
+	runtime_listener_stop_calls++;
+	errno = ENOENT;
+	return -1;
+}
+
+static int
+runtime_listener_stop_errno_success(void)
+{
+	runtime_listener_stop_calls++;
+	errno = EINTR;
+	return 0;
+}
+
+static void
+test_runtime_listener_revocation_preserves_first_errno(void)
+{
+	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
+		runtime_listener_stop_errno_first,
+		runtime_listener_stop_errno_second,
+		runtime_listener_stop_errno_success
+	};
+	size_t stop_count = sizeof(stop_functions) / sizeof(stop_functions[0]);
+
+	runtime_listener_stop_calls = 0;
+	errno = EBUSY;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		0, stop_functions, stop_count) == -1);
+	assert(runtime_listener_stop_calls == 3);
+	assert(errno == EACCES);
+}
+
+static void
+test_runtime_listener_revocation_restores_errno_on_success(void)
+{
+	const firewall_startup_policy_listener_stop_fn stop_functions[] = {
+		runtime_listener_stop_errno_success
+	};
+
+	runtime_listener_stop_calls = 0;
+	errno = EBUSY;
+	assert(firewall_startup_policy_stop_protected_listeners_if_denied(
+		0, stop_functions, 1) == 0);
+	assert(runtime_listener_stop_calls == 1);
+	assert(errno == EBUSY);
+}
+
 static void
 test_runtime_listener_revocation_stops_existing_listeners(void)
 {
@@ -269,6 +326,8 @@ main(void)
 	test_runtime_protected_listener_start_requires_verified_firewall();
 	test_runtime_listener_refresh_does_not_reuse_ap_boot_exception();
 	test_runtime_listener_revocation_stops_existing_listeners();
+	test_runtime_listener_revocation_preserves_first_errno();
+	test_runtime_listener_revocation_restores_errno_on_success();
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall();
 	test_unreadable_firewall_enable_state_blocks_wan();

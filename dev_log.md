@@ -1,3 +1,13 @@
+## 2026-12-26 — Preserve first errno during runtime firewall listener revocation
+
+- `firewall_startup_policy_stop_protected_listeners_if_denied()` attempted every stop hook but let later callbacks overwrite errno from the first failed hook. A first `-1/EACCES` could therefore return `-1` with unrelated `ENOENT` or success-hook errno.
+- It now clears errno before each callback, records the first failure’s errno, restores it after the full best-effort loop, uses EIO if a negative status had no errno, and restores the caller’s original errno on complete success.
+- `services_refresh_protected_listeners_runtime_policy()` now captures the protected and remote-VPN stop groups independently and restores errno corresponding to the first nonzero status after logging both outcomes.
+- Added tests for first errno surviving later failures/success and for incoming errno surviving all-success cleanup. Wired ASan/UBSan compile/run and path triggers for push + pull_request. Local tests NOT RUN.
+- Previous a02 Process run `52029739265` failed at step 128 on stale 802.1x diagnostic text; checker correction was committed in `1117cbd`, exact-head validation still needed.
+
+---
+
 ## 2026-12-26 — Align compact 802.1x failure diagnostic matcher
 
 - Exact a02 SHA Process run `52029739265`, job `160873041925`, failed at source-contract step 128. The checker compacted `services.c` but its expected diagnostic literal used `802.1X authenticator launch failed`; actual code logs `802.1X startup failed`, which the same checker already asserted in its readable form.

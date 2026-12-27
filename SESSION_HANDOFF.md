@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: parent main SHA `a02ce7b1eba7a46ed7b6b3e99d920eaf5a15cf53`; this follow-up aligns the compacted 802.1x diagnostic matcher with the actual production log string. No product C change. Fetch live `main` and exact-head Actions on takeover.
+- Active source/test baseline at this checkpoint: parent main SHA `1117cbd0f4a2c9ad4c0cb2a8248fed10dbdd9b4e`; this source slice preserves the first errno across fail-closed runtime listener stop callbacks and across both revocation groups. Exact-head Process CI is wired to the new regression.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,19 +51,21 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Exact parent SHA `a02ce7b1eba7a46ed7b6b3e99d920eaf5a15cf53` contains the 5GHz/2.4GHz 802.1x compact launch-token correction and SmartDNS DNSMasq digest fail-closed work.
-2. Exact-head Process workflow `52029739265` FAILED at step 128, job `160873041925`, in `scripts/check_process_lifecycle_integration.py:2825`. The compacted-source matcher expected a log text saying `802.1X authenticator launch failed`, but the actual production source and already-passing human-readable contract say `802.1X startup failed`. Updated only the compact token to the actual source wording for both bands; source errno capture, normalized errno, cleanup order and first-error aggregation assertions remain unchanged.
-3. Exact a02 parallel Actions PASS: 802.1x event-loop `52029739358`, AI handoff `52029739268`, HTTPD security `52029739441`, service ESRCH `52029739294`, LLTD `52029739288`, MiniUPnP options `52029739266`, select `52029739274`, UDP `52029739347`, SSDP M-SEARCH `52029739402`. Process is the only observed failure in this group; later Process steps after 128 were skipped.
-4. Exact e20 DNSMasq lifecycle `52029455615` PASS (26/26); AI `52029455543`, 802.1x event loop `52029455519`, MiniUPnP SSDP/select/network-lease/UDP/options/NFQUEUE and HTTPD checks PASS. These remain ancestor evidence for production SmartDNS, not current a02 Process status.
-5. This commit is checker/handoff/log only. Local test execution NOT RUN. Exact-head Process rerun must complete step 128 and all later steps.
-6. XY-C1 current-source L3 remains NOT VERIFIED; earlier source-equivalent pass on `2d27400` is historical only. L4 hardware NOT VERIFIED.
+1. Exact parent SHA `1117cbd0f4a2c9ad4c0cb2a8248fed10dbdd9b4e` fixed the Process checker’s compact 802.1x failure diagnostic. Its Process workflow `52029739265` still needs an exact rerun after that checker fix; the previous failure was step 128, and steps 129–152 were skipped.
+2. A production error-propagation defect was found in `firewall_startup_policy_stop_protected_listeners_if_denied()`: it ran every revocation stop hook but returned the first status while later callbacks could overwrite `errno`. This particularly lost the real errno from stop hooks that return `-1` after lock failures. The runtime wrapper then called the protected-listener and remote-VPN revocation groups sequentially; the second group could overwrite errno from the first group even though the returned status favored the first.
+3. This commit resets errno before each stop callback, captures the first failing callback’s errno, restores it after all best-effort stops, and preserves the caller’s errno when all callbacks succeed. Runtime wrapper captures both groups independently, continues both cleanup groups, logs both outcomes, and finally restores errno belonging to the first nonzero returned status (negative errno-style failures normalize missing errno to EIO).
+4. Added C regression cases for: first hook returns -1/EACCES; later hook returns -1/ENOENT; final successful hook mutates errno; first errno must remain EACCES and all three callbacks must execute. A successful cleanup group must restore incoming errno despite a callback mutating errno. Existing positive-status, all-callback, allow-start and NULL-hook tests remain.
+5. Added workflow path coverage and an ASan/UBSan compile+run step for `firewall_startup_policy.c` in both push and pull_request path filters.
+6. Exact a02 parallel Actions PASS: 802.1x event-loop `52029739358`, AI `52029739268`, HTTPD `52029739441`, service ESRCH `52029739294`, LLTD `52029739288`, MiniUPnP options `52029739266`, select `52029739274`, UDP `52029739347`, SSDP M-SEARCH `52029739402`. Its Process run `52029739265` failed step 128 on a stale diagnostic token, fixed in `1117cbd`; exact-head rerun still required.
+7. Exact e20 DNSMasq lifecycle `52029455615` PASS (26/26) remains older source evidence. Current source XY-C1 L3 NOT VERIFIED; historical source-equivalent pass `2d27400` is not current. L4 hardware NOT VERIFIED. Local test execution NOT RUN.
 
 ## Verification boundary
 
-- Exact a02 Process workflow `52029739265` FAILED at step 128 due a stale compact 802.1x diagnostic literal; actual source string is `802.1X startup failed`, not `802.1X authenticator launch failed`. This follow-up fixes checker wording only.
-- Exact a02 parallel PASS: 802.1x event loop `52029739358`, AI `52029739268`, HTTPD `52029739441`, service ESRCH `52029739294`, LLTD `52029739288`, MiniUPnP options/select/UDP/SSDP `52029739266`, `52029739274`, `52029739347`, `52029739402`.
-- Exact e20 DNSMasq lifecycle PASS (26/26) and sibling checks remain ancestor evidence. No product change; local tests NOT RUN.
-- Current XY-C1 L3 NOT VERIFIED; L4 NOT VERIFIED.
+- Exact a02 Process `52029739265` FAILED at step 128 on a stale diagnostic token; corrected in `1117cbd`, but that correction has not yet received exact-head Actions validation.
+- Exact a02 sibling Actions PASS: 802.1x event loop `52029739358`, AI `52029739268`, HTTPD `52029739441`, ESRCH `52029739294`, LLTD `52029739288`, MiniUPnP options/select/UDP/SSDP `52029739266`, `52029739274`, `52029739347`, `52029739402`.
+- Exact e20 DNSMasq lifecycle `52029455615` PASS (26/26); ancestor only.
+- Runtime listener errno change has new ASan/UBSan test wired to Process workflow; local C test NOT RUN.
+- Current exact-source L3 XY-C1 NOT VERIFIED; L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -73,11 +75,11 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect Actions on that exact SHA:
-- Require Process step 128 to pass with both corrected compact 802.1x matchers; then inspect every following step (129–152), including RC/USB/printer, DNSMasq, procps, xl2tpd/xupnpd and wireless regressions.
-- Diagnose any subsequent Process failure from its exact job log; don't weaken source-contract assertions.
-- After the full Process regression is green, continue the active runtime firewall revocation errno-preservation defect in `firewall_startup_policy_stop_protected_listeners_if_denied()`.
-- XY-C1 L3 requires same-SHA Build/TRX/artifact; L4 requires router hardware.
+Fetch live `main`, then inspect push Actions for that exact SHA:
+- Require the compact 802.1x checker fix from `1117cbd` to pass step 128; inspect all subsequent Process steps, especially previously skipped 129–152.
+- Confirm the newly wired `firewall_startup_policy.c` ASan/UBSan regression passes and tests first-errno preservation after later stop hooks run, plus incoming errno restoration on success.
+- Confirm Process source-check steps see the runtime wrapper save/restore errno across protected and remote stop groups.
+- Fix any subsequent exact-head failure before moving to another caller-backed P1 issue; XY-C1 L3 and L4 remain unverified.
 
 ## Standing rules
 
