@@ -1,39 +1,39 @@
-## 2026-12-27 — Normalize infosvr failure-branch ternary in Process checker
+## 2026-12-26 — Normalize infosvr failure-branch ternary in Process checker
 
 - Exact Process fail-closed run `52036192846` on `fc85ba9` reached the infosvr launch contract and failed because the checker searched for the entire errno-capture ternary as one literal line. Production `start_infosvr_enabled_unlocked()` intentionally wraps the conditional expression across two lines; the status/errno capture, diagnostic, and rollback order are correct.
 - Normalize whitespace only for the ternary assertion, retain raw-source ordering checks for the log and rollback call, and keep the no-raw-start-status-return assertion. This is checker-only; exact Process rerun pending. Local Python suite NOT RUN.
 
 ---
 
-## 2026-12-27 — Update wireless workflow contract for fail-closed guest activation
+## 2026-12-26 — Update wireless workflow contract for fail-closed guest activation
 
 - Exact Wireless run `52036441468` on `c58339f` passed earlier checks, including watchdog errno restoration, then failed at inline source assertion line 733. The assertion still required the removed early `return wireless_guest_isolation_control_result(0, ...)`; the guest-radio fix now routes unreadable radio/mode state into rollback and checks stale/UNKNOWN guest VIFs before treating disabled radio/non-AP mode as a no-op.
 - Replaced the obsolete return/mode-gate contract with ordering assertions for radio/mode errno capture, the activation-policy rollback gate, the disabled-mode guest interface probe, and the blocked-state rollback gate. Production source unchanged. Local workflow script execution NOT RUN; exact-head Wireless CI pending.
 
 ---
 
-## 2026-12-27 — Align watchdog wait contract with negative-errno return
+## 2026-12-26 — Align watchdog wait contract with negative-errno return
 
 - Exact Wireless Radio State run `52036192712` on `fc85ba9` passed the guest-isolation host regression but failed the broader inline contract script at its watchdog wait assertion: it expected `return -1;`, while `wait_wifi_watchdog_update()` deliberately restores the failure errno and returns `-status` to PID 1. The production implementation matches the repository's negative-errno status convention; the workflow assertion was stale.
 - Update the workflow contract to require both `rc_service_lifecycle_restore_errno(status)` and `return -status;`. The Process checker tuple-order correction is in `fc85ba9`; Process inventory `52036192726` PASS, Process fail-closed regression `52036192846` IN_PROGRESS at last poll. This workflow-only correction awaits exact-head CI.
 
 ---
 
-## 2026-12-27 — Correct guest-policy test expectation and protected-boot source order
+## 2026-12-26 — Correct guest-policy test expectation and protected-boot source order
 
 - Exact Wireless Radio State run `52035999670` on `f7e0573` compiled and ran the preceding wireless suites, then the new guest policy test failed because it incorrectly expected an UNKNOWN guest link to trigger the blocked-policy helper while radio/mode still allowed AP operation. The helper is deliberately scoped to blocked/unreadable activation policy; the normal allowed-policy path performs its existing guest-state check. Correct the test to exercise UNKNOWN state with radio disabled and assert allowed-policy cases are not classified as blocked.
 - Exact Process run `52035263682` on `147e737` failed the protected optional-daemon checker ordering assertion. Production startup order is DNS Forwarder → AdGuardHome → AliyunDrive → Shadowsocks → ttyd → vlmcsd → iperf3; the checker tuple had vlmcsd/iperf3 too early. Reorder the expected matrix to source order. Both fixes are test/checker-only; exact-head reruns pending.
 
 ---
 
-## 2026-12-27 — Fail closed when guest-radio activation policy is disabled or unreadable
+## 2026-12-26 — Fail closed when guest-radio activation policy is disabled or unreadable
 
 - Review of `control_guest_wl()` and `control_guest_rt()` found both enable paths returned early when radio/mode NVRAM reads failed, or when the radio was OFF / mode_x was 1 or 3. Those returns bypassed guest VIF state inspection and down/detach/verify rollback, allowing stale-UP or UNKNOWN guest APs to remain bridged while activation policy was unverified or disallowed. The 2.4GHz mode-read error also recorded `radio_status` instead of `mode_status`.
 - Added a shared policy helper and host regression cases: read failures always require rollback; a blocked radio/mode is a no-op only when the guest VIF is confirmed DOWN; UP or UNKNOWN state enters fail-closed rollback. Applied to 5GHz and 2.4GHz paths; RT3352 MII retains dual-candidate bridge cleanup when AP/router mode is unknown. Source-order simulation PASS; local C compiler/checker NOT RUN. Exact-head Wireless Radio State and Process Actions pending.
 
 ---
 
-## 2026-12-27 — Align ttyd protected-boot diagnostic contract
+## 2026-12-26 — Align ttyd protected-boot diagnostic contract
 
 - Exact Process run `52034711451` on `dbc7bdb` passed the function-definition and compact SkipDBv2 corrections, then failed the protected optional-listener source assertion at line 4026. The APP_TTYD production branch logs both `status=%d` and `errno=%d` with `ttyd_start_status, ttyd_start_errno`; the checker still expected a status-only diagnostic.
 - Updated the expected diagnostic and added an explicit assertion that both values are passed. Production code unchanged. A source simulation against the live `start_services_once()` definition confirms exact message and arguments; exact-head Process rerun required. Full local Python checker execution NOT RUN.
@@ -47,93 +47,93 @@
 - XY-C1 prior run #52033300845: completed/success; DBDC prior run #52033300944: in_progress/null.
 - The USB group-stop follow-up resets errno before each independent daemon stop and records the fresh operation errno while retaining the first failure. Local compiled C tests were not run; exact-head Actions and router hardware remain the validation boundary.
 ---
-## 2026-12-27 — Anchor Process boot matcher to the actual function definition
+## 2026-12-26 — Anchor Process boot matcher to the actual function definition
 
 - Exact Process run `52033876191` on `d374870` passed the earlier SkipDBv2 extraction stage, then failed at the IAPP/TProxy boot contract because `c_function_body(..., "start_services_once("` matched the preceding documentation comment and extracted the unrelated `services_protected_listener_start_status()` body.
 - Anchor the checker to the complete definition signature `start_services_once(int is_ap_mode, int *fatal_rollback_status)`. The next compact-token assertion also contained spaces inside the diagnostic literal even though its source block is whitespace-compacted; align that one expected literal to its compact representation. A source-level simulation confirms IAPP restart → TPROXY load → IAPP test order and the complete SkipDBv2 errno/status contract. Production C unchanged; exact-head Process rerun required. Full local checker/test execution NOT RUN.
 
 ---
 
-## 2026-12-27 — Align USB modem reconnect errno checker to production ternary
+## 2026-12-26 — Align USB modem reconnect errno checker to production ternary
 
 - Storage hotplug run `52033300838` on `ff3e2ac` failed at step64 in `scripts/check_storage_safe_remove.py:1040`. The checker expected separate `if (status > 0) errno = status; else errno = errno-or-EIO` statements, but live `safe_remove_usb_device()` uses the equivalent ternary `wan_reconnect_errno = wan_reconnect_status > 0 ? wan_reconnect_status : (errno > 0 ? errno : EIO);`.
 - Updated only the checker to assert the exact ternary. The order contract still requires reconnect call → nonzero failure gate → errno mapping → status+errno diagnostic → `rc_service_lifecycle_restore_errno()` → failure return, followed by the independent success return. A normalized source simulation against current `services_usb.c` confirmed the exact token and order.
 - Process checker full-function extraction repair is `d374870`; exact-head Process and Storage Actions are pending. No product source changed in this slice; local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Use brace-aware extraction for SkipDBv2 boot contract
+## 2026-12-26 — Use brace-aware extraction for SkipDBv2 boot contract
 
 - Exact Process run `52033300816` on `ff3e2ac` failed at step129 / `scripts/check_process_lifecycle_integration.py:3952`, after the IAPP/TProxy startup assertions passed. The SkipDBv2 matcher failed because `iappd_boot` used `.split("\\n}\\n", 1)`, truncating `start_services_once()` at the first nested closing block rather than the end of the C function.
 - Replaced that extraction with the existing `c_function_body(services_source, "start_services_once(")` parser, which tracks C braces while respecting comments and string/character literals. The source-level intent and SkipDBv2 errno/status assertions are unchanged; Process exact-head rerun required.
 - Storage hotplug exact run `52033300838` separately failed step64 because the checker expects an `if/else` errno mapping while current source uses the equivalent ternary; queued as a separate checker-only fix. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Correct USB errno fix checkpoint SHA and Actions frontier
+## 2026-12-26 — Correct USB errno fix checkpoint SHA and Actions frontier
 
 - Corrected the active `SESSION_HANDOFF.md` source/test baseline from a placeholder to exact commit `ff3e2ac758a887b85ccba04e9b61b2af7cb8669a`.
 - At this checkpoint, exact-head Process run `52033300816` was in progress with 74 successful steps and step75 running; XY-C1 `52033300845` and storage hotplug `52033300838` were still in progress.
 - DBDC matrix `52033300944` had one JCG-836PRO cross-build failure caused solely by repeated HTTP 503 fetching `sys/queue.h` from raw.githubusercontent.com; its sibling build remained in progress. A rerun request for job `160884675860` returned 403 because the parent matrix workflow had not yet completed. Retry after completion; no source change is warranted for this external outage.
 - The USB first-errno implementation and candidate-source checker simulation passed. Local C compile/test NOT RUN; XY-C1 L3 and hardware L4 remain unverified at this checkpoint.
 ---
-## 2026-12-27 — Preserve the first errno in USB printer group teardown
+## 2026-12-26 — Preserve the first errno in USB printer group teardown
 
 - `usb_printer_kill_services()` returned the identity-bound `service_lifecycle_stop()` result but logged before restoring its errno. `record_usb_printer_stop_status()` then retained only the first status; later u2ec/lpd/p910nd stop attempts and their logs could replace the originating errno. The start transaction also logged an abort before `usb_printer_lifecycle_finish()` captured errno.
 - The wrapper now clears stale errno before stop, normalizes the result with `service_lifecycle_result_errno()`, includes status+errno in the diagnostic, and restores errno before returning. The group recorder captures the first status+errno pair, continues all independent stop attempts, restores the first errno after each log, and publishes it from the aggregate. The start transaction captures/maps that errno before its abort log and restores it before lock cleanup.
 - Added Process source-contract checks for all four preservation boundaries. Candidate-source compact-order simulation passed. Exact `738ce21` Process run `52033145997` remained IN_PROGRESS at the last poll; this commit triggers new exact-head Actions. Local C compilation/tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Normalize IAPP command literals in Process checker
+## 2026-12-26 — Normalize IAPP command literals in Process checker
 
 - Exact Process run `52032733755` on `f2e9a97` passed the LLTD and rstats contracts, then failed step129 at `scripts/check_process_lifecycle_integration.py:3890`. The IAPP checker compares an operation string against `iappd_boot_compact`, which strips whitespace from the entire C block; expected command literals still contained spaces inside shell-command string literals.
 - Updated the checker to normalize each expected `command` literal before constructing the errno-reset → command → errno-capture matcher. A source simulation against live `start_services_once()` verified the three IAPP/TProxy operation sequences and their later `rc_service_start_status_with_errno()` aggregation order.
 - No production source changed; exact-head Process rerun required. The next source task is USB printer stop first-errno preservation across logging and sequential daemon stops. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Normalize rstats launch rollback source-order matcher
+## 2026-12-26 — Normalize rstats launch rollback source-order matcher
 
 - Exact Process run `52032343792` on `82d4b09` passed the LLTD multiline launch/errno/log/rollback contract and the preceding 127 assertions, then failed at `scripts/check_process_lifecycle_integration.py:3768`. The next raw matcher missed the wrapped `optional_daemon_rollback_failed_start("rstats", start_status, start_errno)` call in `start_rstats_enabled_unlocked()`.
 - Updated the checker to compare the rstats launch call, errno normalization, full diagnostic call and rollback call in the already whitespace-compacted function body. The corresponding compact-token sequence was simulated against live `services.c` and all four offsets matched in order. Production C unchanged.
 - LLTD daemon lifecycle run `52032343756` and service-lifecycle ESRCH race run `52032343784` both PASS on exact `82d4b09`; detect_internet exact `52032122213` PASS on `0c7e043`. Exact-head Process rerun required; local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Normalize LLTD launch rollback source-order matcher
+## 2026-12-26 — Normalize LLTD launch rollback source-order matcher
 
 - Exact Process run `52031838269` on `9678426` failed step129 at `scripts/check_process_lifecycle_integration.py:3627`. The checker searched the raw function for a one-line `optional_daemon_rollback_failed_start("lld2d", start_status, start_errno)` call, but production formats the return call across two lines.
 - Changed the checker to match the launch call, errno normalization, complete diagnostic call and rollback call in the whitespace-compacted function body. The compact diagnostic token accounts for whitespace removal inside string literals; a simulation against live `start_lltd_enabled_unlocked()` confirmed all four tokens and their exact order. No production code changed.
 - Detect_internet exact run `52032122213` on `0c7e043` PASS. PID1 `52031319289`, SSH `52031583511`, networkmap `52031695061` PASS on exact ancestors. New exact-head Process run required; local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Fix detect_internet checker assertion initialization order
+## 2026-12-26 — Fix detect_internet checker assertion initialization order
 
 - Exact detect_internet run `52031905228` on `c439a28` passed all four GNU89 compile/runtime regression steps, then failed step7 with `NameError: lan_release_wait is not defined`. The new scoped-errno order assertion referred to that offset before its subsequent assignment.
 - Moved the `lan_release_wait` offset lookup immediately before the assertion. This is a checker-only ordering repair; the enforced source sequence remains release signal → capture scoped `signal_errno` → absent/stale identity gate → diagnostic → errno restore → return → grace wait. Production C unchanged; new exact-head workflow required.
 - Process run `52031838269` on `9678426` was still in progress at last poll. PID1 `52031319289`, SSH `52031583511`, and networkmap `52031695061` exact ancestor runs PASS. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Correct detect_internet LAN DHCP identity gate matcher
+## 2026-12-26 — Correct detect_internet LAN DHCP identity gate matcher
 
 - Parent detect_internet signal run `52030405813` failed at inline Python line 502 in `.github/workflows/detect-internet-signal-stability.yml`. The checker searched for `errno != ENOENT && errno != ESRCH`, but `stop_udhcpc_lan()` stores `errno > 0 ? errno : EIO` in `signal_errno` and gates against `signal_errno != ENOENT && signal_errno != ESRCH`.
 - Updated the workflow contract to match `signal_errno` and strengthened it to assert signal errno capture → ENOENT/ESRCH identity gate → diagnostic → `rc_service_lifecycle_restore_errno(signal_errno)` → return, all before the separate 300ms deconfig grace wait. Source-order simulation against current `net_lan.c` passed. No production C changed.
 - Exact PID1 `52031319289` on `b71f056`, SSH `52031583511` on `607bc9c`, and networkmap `52031695061` on `1cf014c` PASS. Process `52031838269` on `9678426` QUEUED at last poll. Exact-head detect-internet run required. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Fix Process checker initialization order
+## 2026-12-26 — Fix Process checker initialization order
 
 - Exact Process run `52031441041` on `707666d` passed its previous IAPP multiline matcher and then failed at checker line 3365 with `NameError: service_status_test is not defined`. The fixture file was loaded only later in the same top-level script.
 - Moved the single `service_start_status.c` fixture read immediately after root-path initialization and removed the late assignment. This preserves marker assertions while ensuring the variable exists before its first use. No production source changed; new exact-head Process CI required.
 - Exact SSH run `52031583511` on `607bc9c` PASS; exact PID1 run `52031319289` on `b71f056` PASS. Networkmap exact `1cf014c` run `52031695061` was IN_PROGRESS at last poll. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Align networkmap launch errno diagnostic checker
+## 2026-12-26 — Align networkmap launch errno diagnostic checker
 
 - Parent `08b39b6` networkmap signal run `52030405531` failed at `scripts/check_networkmap_signals.py:507`: the checker expected `networkmap launch failed (status=%d)` with only `launch_status`, while live `start_networkmap_unlocked()` logs `networkmap launch failed (status=%d, errno=%d)` with both `launch_status` and `launch_errno` before the targeted rollback.
 - Updated the source contract to match the actual diagnostic, assert `launch_errno` is present in the log arguments, and retain eval → errno normalization → diagnostic → rollback ordering. A source-order simulation against current `services.c` passed; no product source changed.
 - PID 1 run `52031319289` on `b71f056` PASS. Process run `52031441041` on `707666d` and dedicated SSH run after `607bc9c` were still pending/in progress at last poll. Local tests NOT RUN; networkmap exact-head Action required. XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Align SSH startup inventory diagnostic checker
+## 2026-12-26 — Align SSH startup inventory diagnostic checker
 
 - Parent `08b39b6` SSH detached startup workflow `52030405735` failed only at `scripts/check_sshd_start_rollback.py:56`: checker expected `cannot verify SSH startup (scan_error=%d)` but live `start_sshd_with_mode()` intentionally logs `cannot verify SSH startup (errno=%d)` with the normalized `start_errno`, then restores the same errno before targeted rollback.
 - Updated the checker to match the production diagnostic and assert `start_errno` is passed to the log call. This preserves the check that log → errno restore → rollback recovery remain ordered; no product C/test behavior changed. Source snippet was checked directly.
 - PID 1 notification queue Action `52031319289` on exact `b71f056` PASS. Process run `52031441041` on exact `707666d` IN_PROGRESS at last poll. SSH checker is in its dedicated workflow path filter; local test execution NOT RUN. XY-C1 L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Fix remaining multiline IAPP presence assertion
+## 2026-12-26 — Fix remaining multiline IAPP presence assertion
 
 - Exact Process run `52031038732` on `0076f6c` failed at step 129 / `scripts/check_process_lifecycle_integration.py:3017`. The previous checker follow-up compacted the ordering offsets but still asserted the multiline `wireless_restart_system_status()` token against the raw C block; the first presence assertion therefore still failed.
 - Updated the presence assertion to normalize whitespace in both the expected call and live function block. A source-order simulation against both `restart_wifi_wl()` and `restart_wifi_rt()` confirmed errno clear → system() → errno capture → normalized status call → failure gate → status merge → return.
 - PID 1 notification queue run `52031319289` on exact `b71f056` was IN_PROGRESS at last poll; its ttyd matcher was fixed separately in parent `b71f056`. Exact `dd3f14a` Firewall Startup run `52030565631` PASS. No product C changed; local host tests NOT RUN. Current-source L3/L4 NOT VERIFIED.
 ---
-## 2026-12-27 — Normalize PID 1 ttyd status aggregation checker
+## 2026-12-26 — Normalize PID 1 ttyd status aggregation checker
 
 - Exact product-source parent `08b39b6`, PID 1 notification queue run `52030405708`, reached the final inline source contract and failed at line 449 with `ValueError: substring not found`. `start_services_once()` formats the `rc_service_start_status_with_errno()` aggregation call across two lines; the checker concatenated its expected string fragments but searched the raw source block.
 - Production captures both ttyd start/stop errno values and aggregates the result. Updated only the workflow checker to compare stop capture, failure diagnostic and aggregation in a whitespace-normalized view; raw log argument checks remain. A JS simulation against the current `services.c` confirmed the expected order.
