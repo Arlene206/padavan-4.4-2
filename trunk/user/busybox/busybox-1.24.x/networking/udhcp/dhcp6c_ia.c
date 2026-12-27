@@ -505,20 +505,20 @@ static int reestablish_ia(struct ia *ia)
 	}
 
 	/*
-	 * Enter Request recovery before constructing the event. If local
-	 * allocation/authentication setup fails, keep (or create) an IA timer
-	 * to retry preparation instead of orphaning the IA.
+	 * Allocate the watchdog before committing to REQUEST recovery or
+	 * queueing the Request event. If allocation fails, leave the previous
+	 * RENEW/REBIND state intact so the retained NoBinding Reply can retry
+	 * this transition instead of being mistaken for an active Request.
 	 */
-	ia->state = IAS_REQUEST;
-	ret = prepare_iaevent(ia, DHCP6S_REQUEST);
-
 	if (ia->timer == NULL)
 		ia->timer = dhcp6_timer_add(ia_timo, ia);
-	if (ia->timer == NULL) {
+	if (!dhcp6c_ia_request_start_allowed(ia->timer != NULL)) {
 		errno = ENOMEM;
-		return ret != 0 ? ret : -1;
+		return -1;
 	}
 
+	ia->state = IAS_REQUEST;
+	ret = prepare_iaevent(ia, DHCP6S_REQUEST);
 	request_delay = dhcp6c_ia_request_retry_delay(ret == 0,
 						     ia->timer != NULL);
 	if (request_delay != 0)

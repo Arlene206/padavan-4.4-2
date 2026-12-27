@@ -27,6 +27,12 @@ dhcp6c_ia_request_retry_delay(int request_event_active, int timer_present)
 		DHCP6C_IA_EVENT_RETRY_DELAY_MS;
 }
 
+/* A NoBinding recovery must not enter IAS_REQUEST without a retry watchdog. */
+static inline int dhcp6c_ia_request_start_allowed(int watchdog_timer_present)
+{
+	return watchdog_timer_present != 0;
+}
+
 /* Retry Release setup without freeing the IA or duplicating an active event. */
 static inline int
 dhcp6c_ia_release_needs_prepare(int release_started, int release_pending,

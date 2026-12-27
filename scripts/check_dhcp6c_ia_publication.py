@@ -720,16 +720,25 @@ update_ia_body = function_body(ia, "int update_ia(struct dhcp6_list *iahead")
 assert "typedef enum {IAS_ACTIVE, IAS_RENEW, IAS_REBIND, IAS_REQUEST}" in ia
 assert "DHCP6C_IA_REQUEST_RETRY_DELAY_MS 240000ULL" in policy
 assert "dhcp6c_ia_request_retry_delay" in policy
+assert "dhcp6c_ia_request_start_allowed" in policy
 assert "dhcp6c_ia_request_nobinding_is_duplicate" in policy
 assert "prepare_iaevent(ia, DHCP6S_REQUEST)" in ia_timeout
 assert "dhcp6_timer_set(request_delay, ia->timer);" in ia_timeout
-request_state = reestablish.index("ia->state = IAS_REQUEST;")
-request_prepared = reestablish.index("ret = prepare_iaevent(ia, DHCP6S_REQUEST);")
-watchdog_start = reestablish.index("if (ia->timer == NULL)", request_prepared)
+watchdog_start = reestablish.index("if (ia->timer == NULL)")
+watchdog_add = reestablish.index("ia->timer = dhcp6_timer_add(ia_timo, ia);", watchdog_start)
+watchdog_gate = reestablish.index(
+    "if (!dhcp6c_ia_request_start_allowed(ia->timer != NULL))", watchdog_add
+)
+request_state = reestablish.index("ia->state = IAS_REQUEST;", watchdog_gate)
+request_prepared = reestablish.index("ret = prepare_iaevent(ia, DHCP6S_REQUEST);", request_state)
 delay_select = reestablish.index(
-    "request_delay = dhcp6c_ia_request_retry_delay(ret == 0,", watchdog_start)
+    "request_delay = dhcp6c_ia_request_retry_delay(ret == 0,", request_prepared
+)
 watchdog_set = reestablish.index("dhcp6_timer_set(request_delay, ia->timer);", delay_select)
-assert request_state < request_prepared < watchdog_start < delay_select < watchdog_set
+assert watchdog_start < watchdog_add < watchdog_gate < request_state < request_prepared < delay_select < watchdog_set
+assert "errno = ENOMEM;" in reestablish[watchdog_gate:request_state]
+assert "test_nobinding_request_requires_watchdog_before_state_transition" in test
+assert "test_nobinding_request_requires_watchdog_before_state_transition();" in test
 assert "dhcp6_timer_remove(&ia->timer);" not in reestablish
 assert "return ret;" in reestablish[watchdog_set:]
 assert "dhcp6c_ia_request_nobinding_is_duplicate(" in update_ia_body

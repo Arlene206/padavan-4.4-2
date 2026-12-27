@@ -377,6 +377,23 @@ test_owned_ia_na_address_can_be_reconciled_and_removed(void)
 }
 
 static void
+test_nobinding_request_requires_watchdog_before_state_transition(void)
+{
+	enum { TEST_IAS_RENEW, TEST_IAS_REQUEST };
+	int state = TEST_IAS_RENEW;
+
+	/* Timer allocation failure must leave RENEW/REBIND retryable. */
+	if (dhcp6c_ia_request_start_allowed(0))
+		state = TEST_IAS_REQUEST;
+	assert(state == TEST_IAS_RENEW);
+
+	/* Only an available watchdog permits the REQUEST state transition. */
+	if (dhcp6c_ia_request_start_allowed(1))
+		state = TEST_IAS_REQUEST;
+	assert(state == TEST_IAS_REQUEST);
+}
+
+static void
 test_nobinding_request_has_a_bounded_retry_watchdog(void)
 {
 	assert(DHCP6C_IA_REQUEST_RETRY_DELAY_MS == 240000ULL);
@@ -575,6 +592,7 @@ main(void)
 	test_late_reply_cannot_reuse_ia_during_pending_teardown();
 	test_successful_lease_refresh_cancels_stale_prefix_cleanup();
 	test_ia_event_timer_is_retained_until_rebind_is_ready();
+	test_nobinding_request_requires_watchdog_before_state_transition();
 	test_nobinding_request_has_a_bounded_retry_watchdog();
 	test_same_reply_retry_preserves_first_monotonic_receipt_time();
 	test_fully_applied_reply_is_skipped_until_a_new_xid();
