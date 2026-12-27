@@ -1,3 +1,11 @@
+## 2026-12-27 — Fail closed when Aria2 source preparation patches fail
+
+- Base main: `34b48536b4b0bcae0cd93d7d99bb6079a569edf0`; exact task: Aria2 package `extract_test` error propagation.
+- Defect: the Makefile recipe used one compound shell command without fail-fast handling. A failed `disable-doc-test.patch` could be masked by a subsequent successful `storage-path-confinement.patch` invocation, reporting extraction success for an incorrectly prepared upstream tree.
+- Fix: begin the real `extract_test` recipe with `set -eu`, so archive extraction and required patch failures stop the recipe. The idempotent storage patch remains allowed to succeed either through forward application or a successful reverse dry-run.
+- Regression: extended `tests/parallel_build_order.sh` to execute the real Make target in a temporary package directory, with fake tar, a deliberately failing doc patch (exit 23), and a successful later storage patch. The test requires Make to return failure. The exact-head Aria2 path workflow must run this and the upstream build/path-confinement/MIPS smoke tests.
+- No local host test/build was run because no complete checkout is available. Exact Actions for this source/test commit are pending; no L3/L4 claim.
+---
 ## 2026-12-28 — Exact-head host validation of LAN DNS resolver fix
 
 - Main source SHA: `4d33c54345cb68525323cc31bda157e9da22d77a` (`fix(rc): normalize LAN DNS before foreach`).
