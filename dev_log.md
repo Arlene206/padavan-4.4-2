@@ -1,3 +1,12 @@
+## 2026-12-28 05:52 CST (UTC+8) — Make WAN restart source-order checks whitespace robust
+
+- Base main: `f98e78484fd5bb0ec26989fc797d1475ac7db10c`; result: THIS COMMIT.
+- Exact f98 WAN route #52168255440 passed checked WAN-PVID, bridge membership, VLAN topology fail-closed and IPv6 disable-gate executables, then failed only at `check_wan_vlan_setup.py:597`. The checker searched for the new helper call on a single line; the production call intentionally wraps arguments onto the next line. The source-order assertions now use whitespace-compacted function text, preserving the requirement that cleanup WAN re-quiesce occurs after a failed restore.
+- Exact f98 LAN bridge #52168255499 PASSed. Process #52168255489, XY-C1 #52168255691, DBDC #52168255669 and NVRAM #52168255456 remained IN_PROGRESS at last poll; HTTPD #52168255417 completed PASS. Other finished f98 host regressions and AI docs passed.
+- Earlier production-input SHA 549 firmware evidence is complete: XY-C1 Build/TRX/artifact upload PASS; DBDC both JCG builds, TRX/binary checks and artifact uploads PASS. No later SHA artifact is implied and no physical router test is claimed.
+
+---
+
 ## 2026-12-28 05:40 CST (UTC+8) — Normalize runtime VLAN WAN cleanup and switch-policy contracts
 
 - Base main: `a158282880d1e6ec1bb935d1a2586bdf5f4c6134`; result: THIS COMMIT.
