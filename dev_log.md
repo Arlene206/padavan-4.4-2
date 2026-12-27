@@ -1,3 +1,12 @@
+## 2026-12-27 — 修正 USB printer hook checker 的声明切片边界
+
+- USB storage run #52084185922（SHA `122f000e08f0e168a35cdc415c095b6977fcea57`）的 storage caller graph 仍在 printer hook contract assertion 失败；前序 RWFS/MTD、Optware、storage eject、printer daemon regression 与 source graph assertions 均通过。
+- 根因是 checker 先将 `hook_launch` 切片起点设为 `hook_wait_status = doSystem(...)`，随后错误地要求该切片包含位于命令之前的局部声明 `int hook_wait_status, hook_errno;`。
+- 将声明断言改为检查完整 `printer_start` 函数体；wait-status command、errno capture、normalization、error gate 与 first-status aggregation 仍只在 hook 子切片中按顺序检查。不改生产源码。
+- Parent SHA：`08969a061364341d5f1778264add9e835734b8a1`。Actions 已通过的独立步骤不因该 checker 修正重新解释；新 SHA storage workflow 待验证。
+
+---
+
 ## 2026-12-27 — 对齐 Ralink IAPP stop checker 与 wait-status wrapper
 
 - Process lifecycle #52084185863（SHA `122f000e08f0e168a35cdc415c095b6977fcea57`）通过 Process inventory、GNU89/ASan/UBSan policy tests 和 Ralink IAPP shell regression 后，失败于 `scripts/check_optional_app_start_status.py:218`。

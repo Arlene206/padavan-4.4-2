@@ -1,27 +1,26 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 parent/main：`5d514fb1f76421eff5ca906e512d75085430dc52`；本提交只同步 Ralink IAPP lifecycle checker 与已存在的 wait-status wrapper。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup restore/main/backup 核查已在对话开头完成，不重复。
-- 近期代码/检查器 commits：`8d56cca...` process inventory long comm；`ec3c282...` GPIO checker；`2fdef563...` OpenVPN TAP/TUN wait-status；`b949287...` PID1 checker sync；`3cf2307...` USB printer checker；`1bfee518...` VPN checker stop helper extraction；`122f000...` PID1 multiline args checker；`5d514fb...` TAP stop bridge checker.
+- 当前 parent/main：`08969a061364341d5f1778264add9e835734b8a1`；本提交修复 USB storage workflow 内 printer hook source checker 的切片边界。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup recovery 与 main/backup 检查已完成，不重复。
+- 已落地重要修复：process inventory 长 comm (#8d56cca)；GPIO MTD checker (#ec3c282)；OpenVPN TAP/TUN wait status (#2fdef563)；PID1 checker (#122f000)；OpenVPN bridge checker (#5d514fb)；Ralink IAPP stop checker (#08969a0)。
 
-## CI 结果
-- GPIO #52083439852 (ec3c282) SUCCESS。
-- PID1 mdev #52084185899 (122f000) SUCCESS；AliyunDrive #52084185963 SUCCESS。Process #52084185863 (122f000) FAIL at stale Ralink IAPP source assertion after process inventory, policy binaries and Ralink shell regression had passed. This commit aligns that checker.
-- VPN server lifecycle #52084133614 (1bfee518) SUCCESS (fixes earlier undefined tap_stop/tun_stop).
-- OpenVPN PID-file authority on 2fdef SHA failed only at old TAP stop checker expecting raw `return doSystem()`; checker sync commit `5d514fb...` triggered a new exact-head run #52084349656 queued at last check.
-- USB storage #52084185922 (122f000) still in progress at last check; its source checker had not reported failure.
+## CI 状态
+- GPIO #52083439852 SUCCESS。
+- PID1 mdev #52084185899 (SHA 122f000) SUCCESS；AliyunDrive #52084185963 SUCCESS。
+- OpenVPN server lifecycle #52084133614 (1bfee518) SUCCESS；OpenVPN PID-file authority #52084349656 (5d514fb) SUCCESS。
+- Process lifecycle #52084185863 (122f000) 在所有先前阶段通过后，因 `check_optional_app_start_status.py` 仍假设 stop_services 宏直接包裹 `system(iappd stop)` 而失败；本提交的父 SHA 08969a0 已将 checker 改为检查 `stop_ralink_iappd_script()` 的规范化 wait-status。
+- USB storage #52084185922 (122f000) 的大部分编译/回归均 PASS，但 graph checker 在 printer hook assertion 失败；原因是将函数切片起点设在 doSystem 调用后，仍在切片内寻找前置的局部声明。本提交把 declaration check 移到整个函数体。
+- OpenVPN bridge checker fix #5d514fb 的 PID-file workflow SUCCESS。
 
 ## 下一项第一任务
-1. Verify exact-head Process lifecycle Actions after this Ralink checker sync; fix any next actual failed checker or test from logs.
-2. Verify OpenVPN PID-file authority for `5d514fb...` #52084349656; it should re-run `check_openvpn_tap_bridge_status.py` against normalized TAP stop.
-3. Check USB storage #52084185922 and complete current pending checks; then inspect any newly exposed independent failures.
-4. Continue source-level raw wait-status audit where shell wait values cross errno-style interfaces. Keep shell status distinct from process-presence ABSENT/RUNNING/UNKNOWN states.
+1. 核验当前 SHA 的 USB storage exact-head Actions，确认声明边界断言修复；如继续失败按下一个 traceback 修。
+2. 核验 `08969a0...` Process lifecycle workflow #52084462649，确认 Ralink IAPP checker 修复后通过；如有新失败看日志。
+3. 继续审查与修复独立产品缺陷；避免仅重复检查和文档整理。对 `doSystem()` 返回值维持 system wait-status 与 errno-style API 的分离。
 
 ## 验证边界
-- No complete local checkout/toolchain; no claim of local Python, GNU89, ASan/UBSan, MIPS or hardware tests.
-- Exact PASS currently: GPIO #52083439852; VPN server #52084133614; PID1 mdev #52084185899; AliyunDrive #52084185963.
-- L3 only after same product SHA XY-C1 build, TRX verification and artifact upload all PASS; no physical-router L4 verification.
+- 无完整本地 checkout/toolchain；未声称本地 Python/GNU89/ASan/UBSan/MIPS/硬件测试通过。
+- L3 仍需同一产品 SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证未完成。
 
 ---
 
