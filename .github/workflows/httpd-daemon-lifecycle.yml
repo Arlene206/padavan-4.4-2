@@ -287,7 +287,9 @@ jobs:
           assert "ifsaved_errno<=0)saved_errno=EIO;" in lock_failure_policy_compact
           assert "errno=saved_errno;" in lock_failure_policy_compact
           assert "returnsaved_errno;" in lock_failure_policy_compact
-          errno_test = body(test, "test_httpd_lifecycle_errno_is_stable(void)")
+          errno_test = "".join(
+              body(test, "test_httpd_lifecycle_errno_is_stable(void)").split()
+          )
           assert "errno=EBUSY;" in errno_test
           assert "errno=EBADF;" in errno_test
           assert "lock_status==EBUSY&&errno==EBUSY" in errno_test
