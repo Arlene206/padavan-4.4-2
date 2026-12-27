@@ -991,10 +991,19 @@ exec_printer_daemons(int call_fw)
 					first_status = rc_first_service_start_status(
 						first_status, script_check_status);
 				} else if (script_exists) {
-					start_status = doSystem("%s %s", opt_printer_script, dev_lp);
-					if (start_status != 0)
-						logmessage("USB Printer", "optional printer hook failed for %s (status=%d)",
-							   dev_lp, start_status);
+					int hook_wait_status, hook_errno;
+
+					errno = 0;
+					hook_wait_status = doSystem("%s %s", opt_printer_script, dev_lp);
+					hook_errno = errno;
+					start_status = rc_service_system_command_status(
+						hook_wait_status, hook_errno);
+					if (start_status != 0) {
+						errno = start_status;
+						logmessage("USB Printer",
+							   "optional printer hook failed for %s (status=%d, wait_status=%d, errno=%d)",
+							   dev_lp, start_status, hook_wait_status, hook_errno);
+					}
 					first_status = rc_first_service_start_status(first_status, start_status);
 				}
 			}

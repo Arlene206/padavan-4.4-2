@@ -1,3 +1,12 @@
+## 2026-12-27 — 规范化 USB printer optional hook shell wait status
+
+- `exec_printer_daemons()` 原先将 `doSystem("/opt/bin/on_hotplug_printer.sh ...")` 的 raw wait status直接存进 `first_status`；hook exit(1) 会将 256 作为服务启动错误返回，误入 errno-domain。
+- 现捕获 hook wait status/errno，使用 `rc_service_system_command_status()`：非零 child exit/信号转换为 EIO，`system() == -1` 保留真实 errno；失败 errno 同步写回，日志保留 normalized status/raw wait status/errno。
+- 可选 hook 失败后仍继续启动核心 printer daemon，first-failure aggregation 的语义保持不变。Process lifecycle source checker 新增 production caller contract；既有 `service_start_status.c` 已测试 normalizer 边界。
+- Parent SHA：cc073ca0de8e166f77f896a05c1aa6473c226ac9。没有本地 checkout，未声称测试/编译通过；本次 Process/XY-C1/AI exact-head runs 待验证。
+
+---
+
 ## 2026-12-27 — 规范化 IPv6 全局路由/地址清理 wait status
 
 - `net6.c` 的 `clear_all_route6()` 与 `clear_all_addr6()` 原样返回 `doSystem()` 的 system(3) wait status；IPv6 disable 的 `rc_ipv6_disable_cleanup_apply()` 聚合回调以及 IPv6 enable 清理路径会把 raw exit(1)=256 当成 errno-style status 向上返回。
