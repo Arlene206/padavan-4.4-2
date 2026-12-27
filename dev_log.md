@@ -1,3 +1,11 @@
+## 2026-12-27 — PID 1 optional startup errno and mandatory handoff checkpoint
+
+- `a4d5f93c7bcf16676c891d14310fe316e240cf77` fixes both optional PID 1 script callers: persistent `started_script.sh` and `/usr/bin/autostart.sh` now capture the `start_detached_script()` errno before logging and use errno-aware first-error aggregation. Added C policy coverage and exact source assertions.
+- Exact-head `detect_internet signal lifecycle` Action #52152887374 PASS. At last poll, Process inventory #52152887369, XY-C1 #52152887009, detect_link #52152886989 and Wireless DBDC #52152887307 were QUEUED; USB hotplug #52152887187 was IN_PROGRESS. No Build/TRX/artifact PASS or local test result is claimed.
+- The earlier `450d0ddb03ef70aff64cc301bda33d2a581b3f8f` AI handoff Action #52152385672 failed because the handoff omitted the validator-required end-of-session checkpoint. Its exact job log reported `current handoff does not require an end-of-session accuracy checkpoint`; this update restores the mandatory heading and sentence and must be checked on its own exact SHA.
+- No local compiler, host regression, MIPS cross-build or physical router test was executed in this connector-only session.
+
+---
 ## 2026-12-27 — Preserve PID 1 monitor launcher errno in boot status
 
 - Caller-backed review found that `init_router()` captured `errno` after both `start_detect_link()` and `start_detect_internet(0)`, logged it, but merged only the returned status with `rc_first_service_start_status()`.
