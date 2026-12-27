@@ -103,7 +103,7 @@ def main() -> None:
     # hw_nat registration is a required shell operation. Keep its raw
     # wait status diagnostic-only and propagate a normalized negative errno.
     wif = compact(function_body(source, "wif_control(const char *wifname, int is_up)"))
-    hw_nat_call = 'hw_nat_wait_status=doSystem("iwpriv %s set hw_nat_register=%d",wifname,1);'
+    hw_nat_call = 'hw_nat_wait_status=doSystem("iwpriv%ssethw_nat_register=%d",wifname,1);'
     hw_nat_call_at = wif.index(hw_nat_call)
     hw_nat_errno_clear_at = wif.rfind("errno=0;", 0, hw_nat_call_at)
     hw_nat_errno_capture_at = wif.index("hw_nat_errno=errno;", hw_nat_call_at)

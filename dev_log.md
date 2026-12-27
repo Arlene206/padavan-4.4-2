@@ -1,3 +1,11 @@
+## 2026-12-27 — 修正 wireless hw_nat compact-source matcher
+
+- Wireless radio state #52089406479（SHA `f8d44f016c4d65687c7f10fb2ebda4902cb121b3`）通过前面的 wireless radio/backend checks，最后在 `check_wireless_radio_control_error.py:107` 因 `hw_nat_call` 字符串匹配失败。
+- 根因是 checker 对 C 函数体执行 `compact()`，删除字符串字面量中的空格；期望值却保留 `"iwpriv %s set hw_nat_register=%d"`。将期望形式改成 compact source literal `"iwpriv%ssethw_nat_register=%d"`。用当前 `net_wifi.c` 源片段人工比对确认两者一致；没有修改产品代码。
+- Parent SHA：`95654aa325148c84c6638dedeb2337a110e43485`；新的 wireless exact-head Actions 待验证。
+
+---
+
 ## 2026-12-27 — Rotate the rolling developer log window
 
 - Preserved the oldest 100 of the 120 dated root records verbatim, reordered chronologically in `docs/dev-log/2026/12/part-087.md`; the archive contains 96243 UTF-8 bytes and is indexed by its Git blob SHA.
