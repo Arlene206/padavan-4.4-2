@@ -1,3 +1,9 @@
+## 2026-12-27 — Align USB modem reconnect errno checker to production ternary
+
+- Storage hotplug run `52033300838` on `ff3e2ac` failed at step64 in `scripts/check_storage_safe_remove.py:1040`. The checker expected separate `if (status > 0) errno = status; else errno = errno-or-EIO` statements, but live `safe_remove_usb_device()` uses the equivalent ternary `wan_reconnect_errno = wan_reconnect_status > 0 ? wan_reconnect_status : (errno > 0 ? errno : EIO);`.
+- Updated only the checker to assert the exact ternary. The order contract still requires reconnect call → nonzero failure gate → errno mapping → status+errno diagnostic → `rc_service_lifecycle_restore_errno()` → failure return, followed by the independent success return. A normalized source simulation against current `services_usb.c` confirmed the exact token and order.
+- Process checker full-function extraction repair is `d374870`; exact-head Process and Storage Actions are pending. No product source changed in this slice; local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Use brace-aware extraction for SkipDBv2 boot contract
 
 - Exact Process run `52033300816` on `ff3e2ac` failed at step129 / `scripts/check_process_lifecycle_integration.py:3952`, after the IAPP/TProxy startup assertions passed. The SkipDBv2 matcher failed because `iappd_boot` used `.split("\\n}\\n", 1)`, truncating `start_services_once()` at the first nested closing block rather than the end of the C function.
