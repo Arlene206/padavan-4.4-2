@@ -597,7 +597,7 @@ bridge_config_normalizer = function_body(
 )
 bridge_config_normalizer_compact = "".join(bridge_config_normalizer.split())
 assert "if(operation_status>=0)returnoperation_status;" in bridge_config_normalizer_compact
-assert "if(operation_status< -1)return-operation_status;" in bridge_config_normalizer_compact
+assert "if(operation_status<-1)return-operation_status;" in bridge_config_normalizer_compact
 assert "returnoperation_errno>0?operation_errno:EIO;" in bridge_config_normalizer_compact
 assert bridge_config_apply_compact.count("errno=0;") == 7
 assert bridge_config_apply_compact.count("operation_errno=errno;") == 7
