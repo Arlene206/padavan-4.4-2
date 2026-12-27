@@ -1756,8 +1756,7 @@ assert 'trunk/user/rc/src/smp.c' in workflow
 
 assert "int copyscripts_status, copyscripts_errno;" in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
-assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
-assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
+# Optional launchers are covered by errno-aware contracts below.
 led_notify_dispatch = router_compact.index(
     "intled_notify_status=notify_leds_detect_link();"
 )
@@ -2172,8 +2171,7 @@ assert "return -1;" not in router
 router_compact = "".join(router.split())
 assert "int copyscripts_status, copyscripts_errno;" in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
-assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
-assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
+# Optional launchers are covered by errno-aware contracts below.
 led_notify_dispatch = router_compact.index(
     "intled_notify_status=notify_leds_detect_link();"
 )
