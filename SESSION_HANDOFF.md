@@ -1,25 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 parent/main：`d365a19d4bda19f7b3c9baea26a9ede4c2cab085`；本提交继续修正 USB printer hook source checker 的索引坐标一致性。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复与 main/backup 核查在本轮开头完成。
-- 产品修复 `7e744542...`：VPN client up/down script wait-status 归一化已被 VPN server lifecycle/route callback regressions 验证通过。
+- 当前 parent/main：`3e4215530d057920f3230cd1bd365ed9150f59c0`；本提交同步 PID 1 fatal-handler MTD 解锁命令的 wait-status / errno source contract。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；本轮启动恢复已完成，不重复审计。
+- 产品 `init.c::handle_sig_fatal()` 本身已有正确实现：捕获 raw wait status 与 errno，并通过 `rc_service_system_command_status()` 归一化；本提交只修 checker，不改产品行为。
 
-## CI 状态
-- Shared `_eval` #52084956026 SUCCESS；GPIO #52085277003 SUCCESS；VPN server #52086050041 (7e74454) SUCCESS；VPN DNS restore #52086050143 SUCCESS；VPNC attach #52086050177 SUCCESS；Process inventory #52086050188 SUCCESS。
-- Process full #52086049989 (7e74454) FAIL 于 `flash_firmware` checker helper 收到带括号函数名；本提交 `d365a19...` 将参数改为裸函数名，等待新 SHA Process Actions #52086564650。
-- USB storage #52086291937 (02806aad) 失败于 printer hook ordering tuple：前述 checker 将完整函数的 absolute offsets 与 slice-relative offsets 混用。本提交统一为完整 `printer_start` offsets。
-- XY-C1 #52086050114 与 Wireless DBDC #52086050144 在最后一次检查仍 in_progress；NVRAM #52086050003 SUCCESS。
+## Exact-SHA CI
+- `d365a19d...` Process lifecycle #52086564650 FAIL 于 `scripts/check_process_lifecycle_integration.py:67`：前面的 firmware-update snapshot/selective-rollback 检查已通过，随后旧 checker 仍期望旧版 MTD 命令变量和归一化 helper。
+- 根因由当前 `init.c` 与既有 `check_dev_init_boot.py` 对照确认；本提交使 integration checker 检查当前 `mtd_unlock_wait_status`、errno 捕获、`rc_service_system_command_status()` 和完整诊断参数。
+- 当前 parent SHA `3e421553...` 的 USB storage #52086697707 仍 IN_PROGRESS；最近一次 job 检查停在 BusyBox 1.24.2 构建及 ash lifecycle 回归，之前 storage/Optware 步骤已通过。
+- 同一 `3e421553...` 的 workflow-size guard #52086697617、storage YAML syntax #52086697601、HTTPD #52086697562、802.1x #52086697566、AI handoff #52086697789，以及已触发的 MiniUPnP regressions 均 SUCCESS。
 
 ## 下一项第一任务
-1. 检查本提交 exact-head USB storage workflow，确认新的 hook-order assertion 通过；若仍失败，依次按 traceback 修。
-2. 检查 `d365a19...` Process lifecycle #52086564650 的完成状态，确认 `flash_firmware` source checker 新参数有效。
-3. 检查 `7e74454...` XY-C1/DBDC 是否完成；不要用不同 SHA 的 Build/TRX 结果拼接 L3。
-4. 继续审查剩余 errno-style shell command callers，保持 process presence tri-state 不变。
+1. 检查本提交 exact-head Process inventory/lifecycle Actions；若新 checker 后还有失败，读取 failed job log 并按真实 traceback 修复。
+2. 检查 USB storage #52086697707 的最终结果；它针对 `3e421553...`，不可把旧 SHA 的结果归到新 SHA。
+3. 继续沿 errno-style caller 边界审查；已抽查 `rc.c`、`services.c`、`net_wan6.c`、`services_usb.c`，所见 wait status 均已规范化、显式解码为 tri-state，或仅作为非 errno 布尔结果使用，审查尚未覆盖全仓库。
 
 ## 验证边界
-- 无完整本地 checkout/toolchain；未声称本地 C/Python、MIPS 或硬件测试通过。
-- L3 仅同一产品源 SHA 的 XY-C1 build、TRX verify、artifact upload 全 PASS；L4 实机未完成。
+- 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或实机测试通过。
+- L3 仅同一产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全部 PASS；L4 实机验证未完成。
 ---
 
 # 2026-12-26 接力检查点（最新）

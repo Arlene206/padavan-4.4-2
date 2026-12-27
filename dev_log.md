@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 PID 1 MTD fatal-handler wait-status checker
+
+- Process lifecycle #52086564650（exact SHA `d365a19d4bda19f7b3c9baea26a9ede4c2cab085`）已通过此前的 firmware-update snapshot/selective-rollback 回归及相关源检查，最终在 `scripts/check_process_lifecycle_integration.py:67` 失败。
+- `init.c::handle_sig_fatal()` 当前执行 `mtd_unlock_wait_status = system(...)`，捕获 `mtd_unlock_errno`，调用 `rc_service_system_command_status()`，并在日志中同时报告 normalized status、raw wait status 和 errno。integration checker 仍要求旧的 `mtd_unlock_status = system(...)` 与 `rc_service_start_status_with_errno()`。
+- 将 source contract 与同仓库 `check_dev_init_boot.py` 的现行断言对齐，检查 errno 清零 → wait-status 调用 → errno 捕获 → system-command normalization → 完整诊断参数顺序。仅修改 checker，不修改 PID 1 产品代码。
+- Parent SHA：`3e4215530d057920f3230cd1bd365ed9150f59c0`。新 SHA Process Actions 待验证；无本地 checkout，不声称本地执行 checker。
+  
+---
+
 ## 2026-12-27 — 统一 USB printer hook 顺序断言的索引坐标
 
 - USB storage #52086291937（SHA `02806aad405c8a55b1706c2617785ff56114f944`）在 printer hook checker 最后顺序元组失败，前置声明、errno clear 检查均已通过。
