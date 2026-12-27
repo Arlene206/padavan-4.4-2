@@ -1,3 +1,11 @@
+## 2026-12-27 — Fix XY-C1 APCLI cross-build failure
+
+- XY-C1 build run #52107662375 on `e83ece921cc679d29f07a0808ccd0c6d29606e31` failed while compiling `net_wifi.c`: `start_wifi_apcli_rt_internal()` used `cleanup_status` in its radio-off cleanup branch but had no local declaration. The 5 GHz APCLI implementation already declares this variable; the 2.4 GHz implementation did not.
+- Added the missing local and moved the cleanup-output initialization after the complete declaration block, preserving GNU89 declaration ordering. Added a source-contract assertion so this function must declare `cleanup_status` before its first statement.
+- This is a compile fix plus a source-regression guard; exact-head XY-C1/DBDC and workflow Actions will validate it. No local firmware build or device result is claimed.
+
+---
+
 ## 2026-12-27 — Update the remaining embedded iNIC force-disable contract
 
 - Exact-head Wireless radio state run #52107996512 on `90629243d883983c05ac9345a1d0578e7bb729d6` reached the RT3352 iNIC source gate and failed with `ValueError: substring not found` in the force-disable ordering check. A second embedded checker in the same workflow still expected the pre-fix local variable `cleanup_status` for interface shutdown and `operation_status` for switch/RGMII cleanup.

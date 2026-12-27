@@ -3062,8 +3062,6 @@ start_wifi_apcli_wl_with_cleanup_status(int radio_on,
 static int
 start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
 {
-	if (cleanup_failure_status_out)
-		*cleanup_failure_status_out = 0;
 	int all_started = 1;
 	const char *ifname_apcli = IFNAME_2G_APCLI;
 	int i_mode_x = 0, mode_status;
@@ -3073,6 +3071,10 @@ start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
 	int bridge_attach_to_lan = 0, bridge_attach_status;
 #endif
 	int bridge_managed;
+	int cleanup_status;
+
+	if (cleanup_failure_status_out)
+		*cleanup_failure_status_out = 0;
 
 #if defined(USE_RT3352_MII)
 	bridge_managed = 0;
