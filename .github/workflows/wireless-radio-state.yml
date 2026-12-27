@@ -1089,7 +1089,9 @@ jobs:
               assert "if(radio_status!=0)" in compact
               assert checked_mode in compact, f"{signature}: guest activation must verify radio mode"
               assert "if (mode_status != 0)" in body
-              assert "return wireless_guest_isolation_control_result(0, &control_status);" in body
+              assert "activation_policy_status = radio_status;" in body
+              assert "activation_policy_status = mode_status;" in body
+              assert "wireless_guest_activation_policy_rollback_required(" in body
               assert "read " + band + " radio mode before guest activation" in body
               body_compact = "".join(body.split())
               reset_pos = body_compact.index("wireless_guest_isolation_status_reset(&control_status)")
@@ -1098,10 +1100,24 @@ jobs:
               radio_error_pos = compact.index("if(radio_status!=0)", radio_read_pos)
               read_pos = compact.index(checked_mode, radio_error_pos)
               error_pos = compact.index("if(mode_status!=0)", read_pos)
-              mode_gate_pos = compact.index("if(i_mode_x==1||i_mode_x==3||!radio_on)", error_pos)
-              interface_pos = compact.index("wireless_guest_interface_state_checked(", mode_gate_pos)
+              policy_error_pos = compact.index(
+                  "if(wireless_guest_activation_policy_rollback_required(activation_policy_status,radio_on,i_mode_x,0,0))",
+                  error_pos
+              )
+              blocked_mode_pos = compact.index(
+                  "if(!radio_on||i_mode_x==1||i_mode_x==3)", policy_error_pos
+              )
+              interface_pos = compact.index(
+                  "wireless_guest_interface_state_checked(ifname_ap,&guest_is_up)",
+                  blocked_mode_pos
+              )
+              blocked_state_pos = compact.index(
+                  "if(wireless_guest_activation_policy_rollback_required(0,radio_on,i_mode_x,state_status,guest_is_up))",
+                  interface_pos
+              )
               assert reset_pos < guest_gate_pos
-              assert guest_gate_pos < radio_read_pos < radio_error_pos < read_pos < error_pos < mode_gate_pos < interface_pos
+              assert guest_gate_pos < radio_read_pos < radio_error_pos < read_pos < error_pos
+              assert error_pos < policy_error_pos < blocked_mode_pos < interface_pos < blocked_state_pos
               assert "read " + band + " radio state before guest activation" in body
               legacy = "get_mode_radio_wl()" if band == "5GHz" else "get_mode_radio_rt()"
               assert legacy not in body

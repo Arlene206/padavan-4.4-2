@@ -1,3 +1,10 @@
+## 2026-12-27 — Update wireless workflow contract for fail-closed guest activation
+
+- Exact Wireless run `52036441468` on `c58339f` passed earlier checks, including watchdog errno restoration, then failed at inline source assertion line 733. The assertion still required the removed early `return wireless_guest_isolation_control_result(0, ...)`; the guest-radio fix now routes unreadable radio/mode state into rollback and checks stale/UNKNOWN guest VIFs before treating disabled radio/non-AP mode as a no-op.
+- Replaced the obsolete return/mode-gate contract with ordering assertions for radio/mode errno capture, the activation-policy rollback gate, the disabled-mode guest interface probe, and the blocked-state rollback gate. Production source unchanged. Local workflow script execution NOT RUN; exact-head Wireless CI pending.
+
+---
+
 ## 2026-12-27 — Align watchdog wait contract with negative-errno return
 
 - Exact Wireless Radio State run `52036192712` on `fc85ba9` passed the guest-isolation host regression but failed the broader inline contract script at its watchdog wait assertion: it expected `return -1;`, while `wait_wifi_watchdog_update()` deliberately restores the failure errno and returns `-status` to PID 1. The production implementation matches the repository's negative-errno status convention; the workflow assertion was stale.
