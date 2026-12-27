@@ -44,6 +44,7 @@ test_service_start_failure_errno_is_captured_before_diagnostics(void)
 	assert(errno == EACCES);
 
 	assert(rc_service_start_failure_errno(17, 0) == 17);
+	assert(rc_service_start_failure_errno(-1, EACCES) == EACCES);
 	assert(rc_service_start_failure_errno(-1, 0) == EIO);
 	assert(rc_service_start_failure_errno(0, ENOENT) == ENOENT);
 }
