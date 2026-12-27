@@ -1,24 +1,27 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 live main：e4d9e6a5a6440e956ef6de2a2120023f8a75838a。
-- backup/pre-plugin-overhaul-2026-11-14 是冻结归档分支，未修改。
-- 多文件变更采用完整 Git tree + 单一 commit；main 只通过 expected-SHA、non-force 更新。
+- 本次工作开始时 live `main`：`a0ca22b1ce0ded62697bcb830b36b8600bbac612`；接力文件更新将形成该 SHA 的文档专用后继提交。
+- 当前产品源码基线仍是 `95c9d90bfe76fef13226473a4b9527b2a8da9fe5`；其后的 `ed7a4bb`、`a0ca22b` 只改测试/检查器与开发日志，不改变固件产品输入。
+- `backup/pre-plugin-overhaul-2026-11-14` 是冻结归档分支，本轮未写入。多文件改动继续使用完整 Git tree、单一 commit、expected-SHA non-force 更新。
+- 本开发链的启动协议恢复和备份分支确认已完成一次；下轮不要重复全量启动审计。
 
-## 本轮已完成 / 验证
-- WireGuard boot checker 的字符串空白定位修复在 4bbe00664ad7c1a737847d52b06481b6a817a090 验证：#52071185740 PASS；同 SHA 的 HTTPD #52071185855、MiniUPnP options #52071185753、AI handoff #52071185716、802.1x #52071185857 和其余 MiniUPnP 检查均 PASS。
-- SkipDBv2 GPIO boot source contract 在 76b705879476711bf59b9ee3398c05e5468c2705 更新；APP_SKIPDBV2 block 的 compact/raw 日志检查在 e4d9e6a5a6440e956ef6de2a2120023f8a75838a 更新。
-- e4d9 exact-head SkipDBv2 run #52071314367：CMake build + 63/63 CTest + daemon readiness C runtime policy test 均通过；最后 Python checker 在 line 68 报 NameError，因为第二组函数级检查仍引用被前次修改移除的局部变量 skipdb_start。不是 SkipDBv2 产品逻辑失败。
-- 当前提交只恢复 skipdb_start 对 start_skipdbv2() 函数体的 extraction，供后续 process-presence retry 检查继续验证；保留单独的 skipdb_boot block contract。生产 C 未修改。
+## 本轮已完成 / 精确 SHA 验证
+- MTD restore 测试：`ed7a4bba953038e992ea9430b419d8da6b2d350a` 修复测试父 shell 未 source 生产 `func_rstats_identity()` 的假失败；只从路径重写后的 sandbox 脚本提取 helper。MTD storage #52073747664 PASS，USB storage hotplug #52073747609 PASS（包含 MTD restore staging/rollback 步骤）。
+- DHCPv6 IA 多前缀清理：产品修复在 `95c9d90bfe76fef13226473a4b9527b2a8da9fe5`；检查器曾因跨行参数匹配失败，`a0ca22b1ce0ded62697bcb830b36b8600bbac612` 仅规范化该函数体空白后匹配，未删减断言、未改产品 C。DHCPv6 IA #52073862475 在 `a0ca22b` PASS。
+- `a0ca22b` exact-head：AI handoff #52073862412、HTTPD #52073862467、802.1x #52073862644、MiniUPnP network/lease #52073862626、options #52073862546、SSDP M-SEARCH #52073862517、select #52073862505、UDP framing #52073862500、NFQUEUE #52073862484 均 PASS。
+- 之前 SkipDBv2 checker 作用域修复在 `389c92173fd7d22fd9c7e026fec74dc9365539a7`，SkipDBv2 Regression #52071546230 PASS。NVRAM audit #52073668037、Process inventory #52073668008、HTTPD #52073668034、WAN DHCP callback #52073667987 在产品 SHA `95c9d90` 均 PASS。
 
 ## 下一会话第一项
-- 检查本提交 exact-head SkipDBv2 Regression Actions；若 FAIL，读完整日志继续修剩余 checker/test 问题；若 PASS，关闭 SkipDBv2 regression 阻断并更新此处/roadmap。
-- 然后继续审查尚未关闭的 PID 1 notification queue 历史失败 #52030405708：其旧 run 在源码契约检查阶段 ValueError，现有服务函数签名存在，需按旧 workflow 精确定位 failure 产生位置，不可删除断言。
-- 不重复已关闭的 PID1 batch identity、WebDAV、Wireless rollback、WireGuard checker 和 HTTPD/SSHD 已验证工作。
+- 继续检查 XY-C1 Firmware Validation #52073668047（head SHA `95c9d90bfe76fef13226473a4b9527b2a8da9fe5`）。最近状态：Cross-build job #161014002900 的 Build XY-C1 正在运行，TRX verification 和 artifact upload 尚 pending。若 FAIL，先读失败 job logs 并修复；若 PASS，L3 仅对该产品 SHA 成立。
+- XY-C1 之后继续 roadmap 的 P1 RC/PID 1 启动结果传播与服务生命周期审查，沿 caller→callee→状态发布→回滚/清理完整追踪；优先实施能复现的缺陷，不重复已 PASS 的 MTD restore、DHCPv6 checker、SkipDBv2 和 MiniUPnP 检查器工作。
 
 ## 验证边界
-- 本轮未在本地运行 6,003-byte Python checker、CMake/CTest 或 MIPS build；e4d9 exact-head 的 63/63 CTest 和 daemon readiness runtime regression 由 GitHub Actions 实际通过。
-- firmware L3 / hardware L4 均 NOT VERIFIED。
+- 本轮没有本地 checkout，因此没有声称本地执行 shell、Python、GNU89 或完整固件编译；上述是 GitHub Actions 对列明 SHA 的实际结果。
+- XY-C1 尚未完成，当前产品基线新的 L3 未确认；实体路由器 / MIPS 设备运行 L4 未验证。
+- 不得把不同 SHA 的 PASS 合并成当前 main 全部 PASS；按 exact head SHA 记录。
+
+---
 
 # 2026-12-26 接力检查点（最新）
 
