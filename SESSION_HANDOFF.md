@@ -1,25 +1,26 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 parent/main：`1bfee51885e3c5f72e280fd09cd759a87206c98a`；本提交只修正 PID1 copyscripts source checker 的格式敏感比较。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复及 main/backup 核查已在对话开始时完成。
-- 最近：`8d56cca...` process inventory 长 comm fix；`ec3c282...` GPIO MTD checker；`2fdef563...` OpenVPN TAP/TUN command wait-status fix；`b949287...` PID1 checker 首次同步；`3cf2307...` USB printer checker；`1bfee518...` 修复 OpenVPN checker 缺失 stop-body 定义。
+- 当前 parent/main：`122f000e08f0e168a35cdc415c095b6977fcea57`；本提交同步 OpenVPN TAP bridge source checker 与现有 command wait-status normalization。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复与 main/backup 确认已在本对话开头完成，不重复。
+- 已落地：`8d56cca...` process inventory 长 comm；`ec3c282...` GPIO checker；`2fdef563...` TAP/TUN wait status normalization；`b949287...` PID1 checker 初步同步；`3cf2307...` USB printer checker；`1bfee518...` VPN checker stop-body extraction；`122f000...` PID1 multiline diagnostic checker。
 
-## CI 当前事实
-- GPIO exact-head #52083439852 PASS。
-- PID1 checker commit `b949287...` 的 Process #52083799440、mdev #52083799409、AliyunDrive #52083799396 均因 line 858 多行 logger 参数 substring 检查失败；wait-status normalization 主断言已过。本提交将日志实参改为 whitespace-insensitive 比较，待新 SHA Actions。
-- OpenVPN `2fdef563...` VPN server #52083738802 失败原因 `tap_stop` 未定义；后续 commit `1bfee518...` 已在 checker 中添加 TAP/TUN stop function body definitions，新的 VPN run #52084133614 queued，待验证。
-- OpenVPN PID-file authority #52083738706 失败在 TAP bridge attach/detach error-propagation step，需查看日志进一步定位。
-- USB storage checker fix `3cf2307...` run #52084034350 未最终验证；检查 source graph step 状态。
+## 最新 CI
+- GPIO `ec3c282...` #52083439852 PASS。
+- PID1 mdev #52084185899（SHA `122f000...`）SUCCESS；Process #52084185863 与 AliyunDrive #52084185963 当时 in_progress。PID1 checker 本次改为 compact whitespace check，后续需检查完整 Actions。
+- VPN server lifecycle `1bfee518...` #52084133614 SUCCESS，覆盖先前 `tap_stop` NameError。
+- OpenVPN PID-file authority `2fdef563...` #52083738706 FAILED only in stale bridge checker: it expected `return doSystem()`, although the implementation normalizes wait status. This commit aligns checker; next SHA must rerun.
+- USB storage #52084034350 on `3cf2307...` cancelled after next push superseded it; newer #52084185922 on `122f000...` was in progress at last check.
 
 ## 下一项第一任务
-1. 检查本提交 exact-head Process inventory/lifecycle、PID1 mdev、AliyunDrive runs，先确保 `check_dev_init_boot.py` 通过，再按具体失败日志继续。
-2. 检查 `1bfee518...` 后的 OpenVPN VPN server lifecycle #52084133614，以及 `2fdef563...` PID-file authority 失败日志；确认桥接错误传播测试具体卡在哪个 assertion。
-3. 检查 `3cf2307...` USB storage workflow #52084034350 的 source checker pass/fail。
-4. 继续从 `doSystem()/system()` 调用图筛查 raw wait-status 被当作 errno 的 caller；PENDING 时推进其它独立修复。
+1. 检查本提交 exact-head OpenVPN PID-file authority run，确认 bridge checker 对 TAP command normalization 通过。
+2. 检查 `122f000...` Process full run #52084185863、AliyunDrive #52084185963 和 USB storage #52084185922 的最终结果；针对真实新失败继续修。
+3. 若 OpenVPN PID-file workflow 仍 FAIL，读取最新失败 job logs；之后复查其他 caller 对 raw system wait status 的 errno-domain 使用。
+4. 检查 `2fdef563...` OpenVPN server checker fix `1bfee518...` exact-head #52084133614 已 PASS；继续保持 process presence 0/1/UNKNOWN 与 shell exit status 分离。
 
 ## 验证边界
-- 无完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或实机测试结果。
+- 没有完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或设备测试通过。
+- GPIO run #52083439852 PASS；VPN server #52084133614 PASS；PID1 mdev #52084185899 PASS。其他待完成运行只按各自 SHA 标记。
 - L3 需同一产品源 SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证未完成。
 
 ---

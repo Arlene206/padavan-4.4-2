@@ -54,9 +54,19 @@ def main() -> None:
     detach = tap_stop.index("status = br_add_del_if(IFNAME_BR, ifname, 0);")
     detach_check = tap_stop.index("if (status != 0)", detach)
     detach_return = tap_stop.index("return status;", detach_check)
-    remove_device = tap_stop.index('return doSystem("%s %s --dev %s"', detach)
+    remove_command = tap_stop.index('status = doSystem("%s %s --dev %s"', detach)
+    remove_errno_clear = tap_stop.rindex("errno = 0;", 0, remove_command)
+    remove_errno_capture = tap_stop.index("command_errno = errno;", remove_command)
+    remove_normalize = tap_stop.index(
+        "return openvpn_command_wait_status(status, command_errno);",
+        remove_errno_capture,
+    )
+    assert "int status, present, probe_status, command_errno;" in tap_stop
     assert tap_stop.count("br_add_del_if(") == 1
-    assert interface_down < down_check < detach < detach_check < detach_return < remove_device
+    assert (
+        interface_down < down_check < detach < detach_check < detach_return
+        < remove_errno_clear < remove_command < remove_errno_capture < remove_normalize
+    )
 
     helper = function_body(netutils, "br_add_del_if_internal(const char *brname")
     satisfied = helper.index("if (bridge_membership_request_satisfied(is_add, membership))")

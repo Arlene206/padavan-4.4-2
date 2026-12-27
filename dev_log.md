@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 OpenVPN TAP bridge checker 与命令状态归一化
+
+- OpenVPN PID-file authority #52083738706（产品 SHA `2fdef56385d87273dc4cce09eb2418a63834de2b`）在 missing PID-file authority 和 shared procfs argv regression 后通过，但 TAP bridge step 的 checker 因 `openvpn_tapif_stop()` 已不再直接 `return doSystem(...)` 而抛出 ValueError。
+- 生产函数现在先清零 errno，捕获 `doSystem()` 的 raw wait status 与 errno，再返回 `openvpn_command_wait_status(status, command_errno)`；该 helper 使用 `rc_service_system_command_status()` 将系统 wait result 转为 errno-style status。旧 checker 仍期待 raw direct return。
+- 更新 `scripts/check_openvpn_tap_bridge_status.py`，保留 interface-down → bridge detach → failure propagation 顺序断言，并检查 remove-device command 的 errno clear、wait-status capture、normalized return 顺序；不改产品 C。
+- Parent SHA：`122f000e08f0e168a35cdc415c095b6977fcea57`。无本地 checkout，未声称本地执行 Python checker。
+
+---
+
 ## 2026-12-27 — 修正 PID 1 wait-status checker 的多行参数匹配
 
 - `b949287...` 的 Process inventory/lifecycle #52083799440、PID 1 mdev #52083799409、AliyunDrive lifecycle #52083799396 均因同一条 checker 断言失败。
