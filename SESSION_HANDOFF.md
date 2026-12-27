@@ -9,11 +9,13 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` before the loopback errno slice: `48d50cc8f4c726aea5bfc7749c54c28dcce8be38` (`test(rc): align startup errno integration checkers`).
+- Current `main` before the bridge operation errno slice: `ce044d263895069659a00309439e8ced0455a6db` (`fix(rc): preserve loopback interface failure errno`).
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged. Work uses GitHub Git object APIs; no complete local checkout is available.
 
 ## Active task
+
+- P1 bridge setup errno loss fixed in this slice: `init_bridge()` previously passed legacy `-1` results from `ifconfig()`, `set_interface_hwaddr()`, bridge membership ioctls and bridge sysfs parameter writes directly to `rc_bridge_init_record()`. Later setup/logging could overwrite the errno while the bridge result retained only `-1`. All 18 affected operation calls now clear/capture errno and normalize negative returns through `rc_bridge_init_operation_status()` before recording; the special bridge-create EEXIST probe retains its idempotency policy and normalizes its final failure. Added bridge-policy unit coverage and source-contract assertions.
 
 - P1 loopback interface errno loss fixed in this slice: `ifconfig()` returns `-1` with errno for raw socket/name failures but positive errno for ioctl failures. `init_loopback()` previously logged and returned `-1` directly; PID 1 then merged the sentinel, losing the actual cause. It now captures errno immediately and normalizes the failure through `rc_service_start_failure_errno()` before logging and returning. Added a `service_start_status.c` regression and an integration-checker call-order/ABI contract.
 
@@ -52,10 +54,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head Actions for the latest commit. The loopback errno fix must pass PID1 mdev / Process inventory source checks and the XY-C1 full cross-build, TRX verification and artifact upload; pending is not PASS.
-2. Parent 48d50cc8f4c726aea5bfc7749c54c28dcce8be38: Crond lifecycle #52163064046 PASS; AI docs #52163064048 PASS; MiniUPnP options #52163064091, UDP framing #52163064114, NFQUEUE #52163064071, network/lease text #52163064076, M-SEARCH bounds #52163064086, 802.1x #52163064119 and HTTPD security #52163064066 PASS. XY-C1 #52163064068 had completed all source checks through RWFS/Optware integration and was still running the firmware build; TRX/upload pending. Process inventory #52163064061 and MiniUPnP select #52163064018 were in progress. These results validate only 48, not descendants.
-3. Next production audit: inspect init_bridge() ifconfig() and other kernel-operation call sites against their return/errno ABI. rc_bridge_init_record() currently preserves only the raw status; do not broaden the change without tracing all operation wrappers and cleanup paths. The module loaders return positive status values through rc_module_load_verified(); route_add() returns positive errno-style status.
-4. Keep one complete Git tree/commit per logical change and non-forced expected-SHA update of main. Never touch the immutable backup or create branches/PRs. No local compile or router hardware result is claimed.
+1. Fetch live main and inspect exact-head push Actions for the bridge operation errno slice. Require PID1 mdev, Process inventory/lifecycle, bridge/VLAN regression and XY-C1 full MIPS build/TRX verification/artifact upload to pass. Pending workflows do not count.
+2. Parent ce044d263895069659a00309439e8ced0455a6db is the loopback errno-normalization commit. Its 32 exact-head workflows were newly queued when inspected; do not attribute their eventual results to the descendant until the exact head SHA matches.
+3. This slice wraps all 18 known legacy negative-status operations inside init_bridge(): nine ifconfig(), two set_interface_hwaddr(), five br_add_del_if(), one br_set_stp() and one br_set_fd(). It also normalizes the special br_add_del_bridge() failure after the EEXIST probe. The next audit should inspect create_vlan_iface(), gen_ralink_config_*(), switch_config_*() and bridge wait/guest rollback helpers for additional raw -1/errno return paths, tracing each producer before changing callers.
+4. Keep main-only atomic updates: full tree, one commit, expected-SHA non-forced ref update. Backup branch stays immutable; no development branches or PRs. No local build/hardware test is claimed.
 
 ## Prior completed verification
 

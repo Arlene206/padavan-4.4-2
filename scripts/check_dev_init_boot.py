@@ -1051,6 +1051,20 @@ assert "int status, operation_errno;" in loopback_init_fn
 assert "errno = 0;" in loopback_init_fn
 assert loopback_call < loopback_capture < loopback_normalize < loopback_restore < loopback_log
 assert "test_loopback_start_preserves_first_required_failure" in service_start_status_test
+bridge_init_fn = c_function(net_lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
+assert "operation_status = ifconfig(" not in bridge_init_fn
+assert "operation_status = set_interface_hwaddr(" not in bridge_init_fn
+assert "operation_status = br_add_del_if(" not in bridge_init_fn
+assert "operation_status = br_set_stp(" not in bridge_init_fn
+assert "operation_status = br_set_fd(" not in bridge_init_fn
+assert bridge_init_fn.count("RC_BRIDGE_CAPTURE_STATUS(operation_status, ifconfig(") == 9
+assert bridge_init_fn.count("RC_BRIDGE_CAPTURE_STATUS(operation_status, set_interface_hwaddr(") == 2
+assert bridge_init_fn.count("RC_BRIDGE_CAPTURE_STATUS(operation_status, br_add_del_if(") == 5
+assert bridge_init_fn.count("RC_BRIDGE_CAPTURE_STATUS(operation_status, br_set_stp(") == 1
+assert bridge_init_fn.count("RC_BRIDGE_CAPTURE_STATUS(operation_status, br_set_fd(") == 1
+assert "rc_bridge_init_operation_status(status, saved_errno)" in net_lan
+assert "test_legacy_bridge_operation_errno_is_normalized_before_recording" in bridge_policy_test
+assert "rc_bridge_init_operation_status(-1, ENETDOWN)" in bridge_policy_test
 assert "rc_service_start_failure_errno(\n\t\tinterface_operation_status, interface_operation_errno)" in service_start_status_test
 
 started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh", NULL)'

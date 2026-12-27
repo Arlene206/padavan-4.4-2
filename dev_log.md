@@ -1,3 +1,13 @@
+## 2026-12-27 — Normalize bridge setup legacy errno failures before aggregation
+
+- Continued the PID 1 bridge setup audit and traced mixed legacy ABIs: ifconfig() and set_interface_hwaddr() can return -1 with errno; br_add_del_if_internal() can return -1 for socket/name/membership queries; br_set_stp()/br_set_fd() return the fput_int() status, which can be -1 with errno. init_bridge() had been recording these raw negatives in rc_bridge_init_status_t, then doing further setup/logging before returning the first status.
+- Added rc_bridge_init_operation_status(), preserving existing zero and positive status values while translating only a negative status to its captured positive errno or EIO. A local RC_BRIDGE_CAPTURE_STATUS macro clears stale errno, invokes the operation, snapshots errno immediately, normalizes and restores the positive failure before rc_bridge_init_record(). Wrapped all 18 affected operations (9 ifconfig, 2 set_interface_hwaddr, 5 bridge membership, 1 STP and 1 forward-delay operation). The bridge-create EEXIST probe path now normalizes its final failure after preserving the idempotency check.
+- Added bridge_init_policy.c unit coverage for zero/positive/negative normalization and the first-error record surviving later errno clobber. Extended check_dev_init_boot.py to require all 18 call sites use the capture macro and verify the bridge-create failure normalization.
+- Parent exact SHA ce044d263895069659a00309439e8ced0455a6db was freshly pushed: all 32 Actions were queued at the last poll. Its result must be checked independently; the previous parent 48 had Crond lifecycle PASS and XY-C1 source validations through RWFS/Optware but the firmware build was still running at last poll.
+- No local compiler/test, MIPS/TRX artifact or router hardware result is claimed.
+
+---
+
 ## 2026-12-27 — Preserve loopback ifconfig errno in PID 1 startup status
 
 - Audited the PID 1 loopback prerequisite and traced its callee ABI to trunk/user/shared/src/netutils.c: ifconfig() returns positive errno for ioctl failures, but can return -1 with the saved errno for socket or interface-name failures.

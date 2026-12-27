@@ -1076,6 +1076,26 @@ test_bridge_settle_wait_status_is_fail_closed(void)
 	assert(rc_bridge_init_result(&status) == EINTR);
 }
 
+static void
+test_legacy_bridge_operation_errno_is_normalized_before_recording(void)
+{
+	rc_bridge_init_status_t status;
+	int operation_status;
+
+	assert(rc_bridge_init_operation_status(0, EACCES) == 0);
+	assert(rc_bridge_init_operation_status(EBUSY, EACCES) == EBUSY);
+	assert(rc_bridge_init_operation_status(-1, EACCES) == EACCES);
+	assert(rc_bridge_init_operation_status(-1, 0) == EIO);
+
+	/* The normalized errno survives later diagnostics in the first-error record. */
+	rc_bridge_init_status_reset(&status);
+	operation_status = rc_bridge_init_operation_status(-1, ENETDOWN);
+	rc_bridge_init_record(&status, "bring up bridge interface", operation_status);
+	errno = EBADF;
+	assert(status.first_status == ENETDOWN);
+	assert(rc_bridge_init_result(&status) == ENETDOWN);
+}
+
 int
 main(void)
 {
@@ -1114,6 +1134,7 @@ main(void)
 	test_temporary_radio_shutdown_failure_blocks_bridge_up();
 	test_radio_config_restore_requires_settle_and_interface_shutdown();
 	test_bridge_settle_wait_status_is_fail_closed();
+	test_legacy_bridge_operation_errno_is_normalized_before_recording();
 	test_lan_interface_bound_services_require_confirmed_readiness();
 	test_unconfirmed_wan_quiesce_blocks_lan_bridge();
 	test_bridge_up_requires_core_setup_and_wait();

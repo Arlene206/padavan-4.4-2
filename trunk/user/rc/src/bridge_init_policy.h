@@ -74,6 +74,14 @@ rc_bridge_init_status_reset(rc_bridge_init_status_t *status)
 	status->first_operation = NULL;
 }
 
+static inline int
+rc_bridge_init_operation_status(int operation_status, int operation_errno)
+{
+	if (operation_status >= 0)
+		return operation_status;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 static inline void
 rc_bridge_init_record(rc_bridge_init_status_t *status, const char *operation,
 		      int operation_status)
