@@ -81,6 +81,7 @@ static void test_invalid_schedule_config_requests_fail_closed_off(void)
 
 	assert(watchdog_wireless_schedule_config_error_requires_shutdown(EINVAL));
 	assert(watchdog_wireless_schedule_config_error_requires_shutdown(EOVERFLOW));
+	assert(watchdog_wireless_schedule_config_error_requires_shutdown(ENAMETOOLONG));
 	assert(!watchdog_wireless_schedule_config_error_requires_shutdown(EIO));
 	assert(!watchdog_wireless_schedule_config_error_requires_shutdown(EACCES));
 

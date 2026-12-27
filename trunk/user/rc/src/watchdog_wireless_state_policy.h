@@ -50,11 +50,15 @@ watchdog_wireless_reload_marker_status(int read_status, int marker,
 	return 0;
 }
 
-/* Invalid persisted schedule fields are known-bad, not transient read failures. */
+/*
+ * Invalid persisted schedule fields are known-bad, not transient read failures.
+ * rc_wan_nvram_copy_value() reports bounded-string truncation as ENAMETOOLONG.
+ */
 static inline int
 watchdog_wireless_schedule_config_error_requires_shutdown(int status)
 {
-	return status == EINVAL || status == EOVERFLOW;
+	return status == EINVAL || status == EOVERFLOW ||
+		status == ENAMETOOLONG;
 }
 
 /*
