@@ -607,15 +607,21 @@ void dhcp6c_ia_retry_timerless_prefix_cleanup(struct dhcp6_if *ifp)
 	TAILQ_FOREACH(iac, &ifp->iaconf_list, link) {
 		for (ia = TAILQ_FIRST(&iac->iadata); ia != NULL; ia = ia_next) {
 			ia_next = TAILQ_NEXT(ia, link);
-			if (ia->ctl == NULL)
-				continue;
-
-			for (sp = TAILQ_FIRST(&ia->ctl->iaprefix_head);
-			     sp != NULL; sp = sp_next) {
-				sp_next = TAILQ_NEXT(sp, link);
-				if (dhcp6c_ia_prefix_cleanup_timerless_retry_required(
-				    sp->cleanup_pending, sp->timer != NULL))
-					(void)remove_iaprefix(sp, ia->ctl->type);
+			if (ia->ctl != NULL) {
+				for (sp = TAILQ_FIRST(&ia->ctl->iaprefix_head);
+				     sp != NULL; sp = sp_next) {
+					sp_next = TAILQ_NEXT(sp, link);
+					/*
+					 * Once IA teardown has started, every remaining prefix is
+					 * owned by that cleanup, not only the first failed entry.
+					 * Otherwise retry just prefixes whose watchdog allocation
+					 * failed.
+					 */
+					if (dhcp6c_ia_prefix_cleanup_retry_required(
+					    ia->cleanup_pending, sp->cleanup_pending,
+					    sp->timer != NULL))
+						(void)remove_iaprefix(sp, ia->ctl->type);
+				}
 			}
 
 			/* Match iapref_timo(): an empty or invalid IA must be freed. */

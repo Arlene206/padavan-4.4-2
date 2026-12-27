@@ -51,6 +51,17 @@ dhcp6c_ia_prefix_cleanup_timerless_retry_required(int cleanup_pending,
 	return cleanup_pending && !timer_present;
 }
 
+/* A pending IA teardown must resume every prefix after a partial cleanup. */
+static inline int
+dhcp6c_ia_prefix_cleanup_retry_required(int ia_cleanup_pending,
+						int cleanup_pending,
+						int timer_present)
+{
+	return ia_cleanup_pending ||
+		dhcp6c_ia_prefix_cleanup_timerless_retry_required(
+			cleanup_pending, timer_present);
+}
+
 static inline unsigned long long
 dhcp6c_ia_release_retry_delay(int release_pending, int timer_present)
 {

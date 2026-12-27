@@ -467,12 +467,17 @@ assert "sp->cleanup_pending, sp->timer != NULL" in prefix_cleanup_inventory
 prefix_cleanup_retry = function_body(ia, "void dhcp6c_ia_retry_timerless_prefix_cleanup(")
 assert "remove_iaprefix(sp, ia->ctl->type)" in prefix_cleanup_retry
 assert "TAILQ_NEXT(sp, link)" in prefix_cleanup_retry
+assert "if (ia->ctl != NULL)" in prefix_cleanup_retry
+assert "dhcp6c_ia_prefix_cleanup_retry_required(" in prefix_cleanup_retry
+assert "ia->cleanup_pending, sp->cleanup_pending, sp->timer != NULL" in prefix_cleanup_retry
 assert "pref_isvalid(ia->ctl)" in prefix_cleanup_retry
 remove_prefix = function_body(ia, "static int remove_iaprefix(struct iaprefix *sp, int type)")
 assert "sp->cleanup_pending = 1;" in remove_prefix
 assert "dhcp6_timer_add(iapref_timo, sp)" in remove_prefix
 assert "dhcp6c_ia_prefix_cleanup_timerless_retry_required" in policy
+assert "dhcp6c_ia_prefix_cleanup_retry_required" in policy
 assert "test_prefix_cleanup_retries_without_a_watchdog_timer" in test
+assert "test_ia_cleanup_retries_all_remaining_prefixes" in test
 free_resources = function_body(client, "static void free_resources(int force)")
 assert "if (!force && ev->state == DHCP6S_RELEASE)" in free_resources
 restart_check = function_body(client, "static void client6_check_restart(void)")
