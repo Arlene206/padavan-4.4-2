@@ -882,7 +882,7 @@ jobs:
           assert "phy_bridge_mode(" not in switch_vlan
           assert "status = ops->power_wan(0);" in bridge_init_policy
           assert "status = ops->set_bridge_mode(bridge_mode, isolated_mode);" in bridge_init_policy
-assert "return rc_bridge_init_operation_status(status, operation_errno);" in bridge_init_policy
+          assert "return rc_bridge_init_operation_status(status, operation_errno);" in bridge_init_policy
           assert "test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition" in bridge_init_test
           assert "test_switch_phy_power_stays_quiesced_after_incomplete_setup" in bridge_init_test
           bridge_start = body(net_lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")

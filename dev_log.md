@@ -1,3 +1,13 @@
+## 2026-12-28 06:25 CST (UTC+8) — Repair WAN route workflow block indentation
+
+- Base main: `b2db586082516352b879aca82a8c7cff5fc4042c`; result: THIS COMMIT.
+- Exact b2db WAN workflow run #52169604714 completed as failure with zero jobs; GitHub could not schedule the embedded workflow because the newly added Python `assert rc_bridge_init_operation_status(...)` line lost the ten-space indentation required inside the YAML literal block.
+- Restored the assertion's indentation so it aligns with adjacent Python statements in the `python3 - <<'PY'` step. No source code changed.
+- The policy expectation itself remains correct: bridge-mode callback errno is captured and normalized, and WAN restore uses `rc_bridge_init_switch_power_status`. The next exact-head run must parse and execute those assertions before this check is credited.
+- The 80f macro-scope production fix is still awaiting exact-head XY-C1/DBDC Build/TRX/artifact verification; no L3 or router L4 success is claimed.
+
+---
+
 ## 2026-12-28 06:18 CST (UTC+8) — Align WAN route policy contracts with captured switch callbacks
 
 - Base main: `80f172cafca549a02b2a09433c4af0977996db8e`; result: THIS COMMIT.
