@@ -174,6 +174,14 @@ require('if s5_port=$(nvram get socks5_port); then' in clear_iptable_fn and
         'command -v ip6tables' in clear_iptable_fn and
         'return "$ss_close_status"' in clear_iptable_fn,
         "SOCKS5 cleanup must validate the NVRAM port and preserve both firewall-family statuses")
+access_control_rules = shell_function(rules_script, "ac_rule")
+require(all(command in access_control_rules for command in (
+    "$ipt_n -N SS_SPEC_WAN_DG || return $?",
+    "$ipt_n -A SS_SPEC_WAN_DG -p tcp -j $OUTPUT || return $?",
+    '$ipt_n -I OUTPUT 1 -p tcp -m comment --comment "$TAG" -j SS_SPEC_WAN_DG || return $?',
+    '$ipt_n -I PREROUTING $(($SSNU+1)) -m comment --comment "$TAG" -j SS_SPEC_WAN_DG || return $?'
+)) and "Shadowsocks access-control rule creation status propagation regression: PASS" in start_status_test,
+        "each OUTPUT/PREROUTING rule creation must fail closed and preserve the first iptables error")
 require(' -C INPUT -p tcp --dport "$ss_iptables_port" -j ACCEPT' in remove_input_rules and
         ' -D INPUT -p tcp --dport "$ss_iptables_port" -j ACCEPT' in remove_input_rules and
         'while [ "$ss_iptables_attempt" -lt 32 ]; do' in remove_input_rules and

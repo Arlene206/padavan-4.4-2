@@ -1106,3 +1106,55 @@ for failed_stage in flush_r fw_rule ipset_r ac_rule tp_rule gen_include; do
 	' "$CALL_LOG" || fail "ss-rules continued after $failed_stage failed"
 done
 echo "Shadowsocks firewall and cleanup status propagation regression: PASS"
+
+
+# Each OUTPUT/PREROUTING access-control rule must report its own backend
+# failure; a later successful iptables command must not hide an earlier one.
+AC_RULE_FIXTURE="$TMP_DIR/ss-rules-ac-rule.sh"
+{
+	cat <<'EOF_AC_HEADER'
+#!/bin/sh
+ipt_n="mock_iptables -t nat"
+OUTPUT=SS_SPEC_WAN_AC
+TAG=SS_SPEC_
+SSNU=7
+mock_call=0
+mock_iptables() {
+	mock_call=$((mock_call + 1))
+	printf '%s\n' "$*" >> "$CALL_LOG"
+	if [ "$mock_call" -eq "$MOCK_FAIL_CALL" ]; then
+		return "$MOCK_FAIL_STATUS"
+	fi
+	return 0
+}
+EOF_AC_HEADER
+	sed -n '/^ac_rule() {/,/^}/p' "$HERE/../scripts/ss-rules"
+	cat <<'EOF_AC_FOOTER'
+if ac_rule; then actual=0; else actual=$?; fi
+printf '%s\n' "$actual"
+EOF_AC_FOOTER
+} > "$AC_RULE_FIXTURE"
+
+: > "$CALL_LOG"
+if ac_rule_output=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=43 sh "$AC_RULE_FIXTURE"); then
+	:
+else
+	fail "ac_rule rejected successful access-control rule creation"
+fi
+[ "$ac_rule_output" -eq 0 ] || fail "ac_rule did not return success for four successful commands"
+[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 4 ] ||
+	fail "ac_rule did not create all four OUTPUT/PREROUTING commands"
+
+for failed_call in 1 2 3 4; do
+	: > "$CALL_LOG"
+	if ac_rule_output=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL="$failed_call" MOCK_FAIL_STATUS=43 sh "$AC_RULE_FIXTURE"); then
+		:
+	else
+		fail "ac_rule fixture could not execute failure case $failed_call"
+	fi
+	[ "$ac_rule_output" -eq 43 ] ||
+		fail "ac_rule masked command $failed_call failure (got $ac_rule_output)"
+	[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq "$failed_call" ] ||
+		fail "ac_rule continued after command $failed_call failed"
+done
+echo "Shadowsocks access-control rule creation status propagation regression: PASS"
