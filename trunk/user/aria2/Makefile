@@ -36,7 +36,11 @@ extract_test: download_test
 	( set -eu; \
 	if [ ! -d $(SRC_NAME) ]; then \
 		tar xf $(SRC_NAME).tar.xz; \
-		patch -d $(SRC_NAME) -p1 -i ../disable-doc-test.patch; \
+	fi; \
+	if patch --batch --forward -N -d $(SRC_NAME) -p1 -i ../disable-doc-test.patch; then \
+		:; \
+	else \
+		patch --batch --reverse --dry-run -d $(SRC_NAME) -p1 -i ../disable-doc-test.patch; \
 	fi; \
 	if patch --batch --forward -N -d $(SRC_NAME) -p1 -i ../storage-path-confinement.patch; then \
 		:; \

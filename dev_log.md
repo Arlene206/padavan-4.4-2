@@ -1,3 +1,11 @@
+## 2026-12-27 — Make Aria2 source patch preparation recoverable after interruption
+
+- Base main: `95443ee499c9e240836310b118038915778d8034`; task: make the Aria2 extraction recipe recover from a partially prepared upstream source tree.
+- New defect: the first fail-fast fix stopped immediately on a failed required documentation patch, but that patch was still nested inside the source-directory-absent branch. After tar had created the directory, a failed patch or interrupted build caused retries to skip the patch permanently.
+- Fix: keep tar extraction conditional, but always apply `disable-doc-test.patch` with the same idempotent forward-apply / reverse-dry-run verification used for `storage-path-confinement.patch`. `set -eu` continues to propagate failed archive/patch preparation.
+- Regression: extended the existing make-driven test to simulate (1) failed documentation patch with a later successful storage patch, (2) retry on the already-extracted directory, and (3) idempotent verification of an already-applied patch. It invokes the actual `extract_test` target with deterministic fake tools.
+- Prior exact-head Aria2 workflow #52174695013 on SHA `95443ee` passed source checkout, dependency setup, upstream download, patch application, and the package setup/regression step; configure/compile was still running. This new fix needs its own exact-SHA workflow. No local host build; no L3/L4 claim.
+---
 ## 2026-12-27 — Fail closed when Aria2 source preparation patches fail
 
 - Base main: `34b48536b4b0bcae0cd93d7d99bb6079a569edf0`; exact task: Aria2 package `extract_test` error propagation.
