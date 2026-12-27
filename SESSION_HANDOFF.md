@@ -1,25 +1,26 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 parent/main：`468d5abf40aebd866f40243bc9f1a0022d7df3c2`；本提交同步 GPIO `_eval()` 与 Process firmware-update service startup 的 source checker。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复、main/backup 核查在本对话开始已完成，不重复。
-- 最近产品修复：`8d56cca...` process inventory 长 comm；`2fdef563...` OpenVPN TAP/TUN wait-status；`468d5ab...` `_eval()` abnormal child wait status。
+- 本次 parent/main：`cb0d4c9f4dc8fad6579da67655ed0e35b9987958`；本提交仅修正 USB printer hook declaration checker 的函数体切片边界。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup recovery 与 main/backup 检查已在本对话开头完成。
+- 产品修复 `_eval()` signal wait-status normalization 位于 `468d5ab...`；本次不更改该逻辑。
 
 ## Exact-SHA CI
-- Shared `_eval` workflow #52084956026（SHA `468d5ab...`）SUCCESS：GNU89 + ASan/UBSan 新增 SIGTERM→EIO regression、原有 redirection 和 wait cleanup、source checker。
-- GPIO #52084956162（同 SHA）FAIL 仅在旧 checker 要求 `WEXITSTATUS(status)` 仍位于 `_eval()` 函数体；实际已抽到 `shutils_eval_wait_status_result()`。C policy binaries 全 PASS。本提交同步 checker 和 GPIO workflow path filter。
-- Process lifecycle #52084462649（SHA `08969a0...`）FAIL 在 firmware-update snapshot inline Python line 340；根因是 checker `"".join(starter_body.split())` 删除了 C 字符串 literal 内的空格，却拿含空格的 iappd/ddnsto shell command 进行匹配。本提交改为原始函数体匹配。
-- Process new inventory/lifecycle #52084956211、inventory #52084956034、XY-C1 #52084956179、DBDC #52084956057、NVRAM #52084956123 等在最后查询仍为 IN_PROGRESS；USB storage #52084956111 QUEUED。不得将不同 SHA 的结果混用。
+- Shared `_eval` regression #52084956026（SHA 468d5ab）SUCCESS，包含 GNU89/ASan/UBSan 的 SIGTERM→EIO policy test。
+- GPIO #52085277003（SHA `cb0d4c9...`）SUCCESS：修正 checker 直接依赖 WEXITSTATUS 后，新 helper contract 被接受。
+- Process lifecycle #52085277009（SHA cb0d4c）最后查询 IN_PROGRESS；之前 08969a0 workflow #52084462649 的 firmware update checker whitespace false-negative 已在 cb0d4c 修复，等待新 SHA 运行结果。
+- USB storage #52084956111（SHA 468d5ab）FAIL 于 `printer_start` 局部声明断言；声明在原始源码中存在，但函数体切片检查未可靠涵盖。当前提交改为检查完整源文件。
+- 468d5ab XY-C1 #52084956179 与 DBDC #52084956057 最后仍为 IN_PROGRESS；NVRAM #52084956123 SUCCESS。L3 尚无结论。
 
 ## 下一项第一任务
-1. 查本提交 exact-head GPIO 和 Process lifecycle Actions；若再 FAIL，取具体日志定位，不能仅按猜测改 checker。
-2. 查 468d SHA 的 Process inventory / XY-C1 / Wireless DBDC / NVRAM 是否完成；PENDING 不阻塞其它独立工作。
-3. 继续有依据地审查 `doSystem()` / `system()` 与 errno-style API 边界；保持 shell wait status、命令 exit code、process presence tri-state 三者分离。
-4. 每个逻辑修复按完整 tree、单一 commit、expected-SHA non-force 更新 main；及时保持本文件与 `dev_log.md` 的事实同步。
+1. 核验本提交 exact-head USB storage workflow；如再失败，定位下一个具体 traceback。
+2. 核验 `cb0d4c9...` Process lifecycle #52085277009 的最终状态及失败日志；GPIO 已 exact-head SUCCESS。
+3. 检查 XY-C1、DBDC 的对应 SHA 构建结果；仍 pending 时继续其它独立任务。
+4. 继续 review 有证据支持的 shell command wait-status 与 errno 交界；不混淆 process presence 状态。
 
 ## 验证边界
-- 当前没有完整本地 checkout/toolchain；未声称本地 Python、GNU89、ASan/UBSan、MIPS 或硬件验证。
-- L3 必须同一产品 source SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证仍未完成。
+- 无完整本地 checkout/toolchain；没有声称本地编译、checker、MIPS 或硬件测试通过。
+- L3 仅在同一 source SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS 后才能判定；L4 设备验证未完成。
 ---
 
 # 2026-12-26 接力检查点（最新）

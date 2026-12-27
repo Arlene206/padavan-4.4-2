@@ -1,3 +1,12 @@
+## 2026-12-27 — 修正 USB printer hook 声明检测的函数体切片误差
+
+- USB storage #52084956111（SHA `468d5abf40aebd866f40243bc9f1a0022d7df3c2`）的 caller graph 检查在 line 491 失败；前置 RWFS/MTD、daemon 与 stop policy regression 均通过。
+- 第二次检查表明 `services_usb.c` 中声明 `int hook_wait_status, hook_errno;` 确实存在，但 `function_body()` 生成的 `printer_start` 片段未稳定包含该局部声明（嵌套函数体抽取边界不适合检查作用域声明）。
+- 将该声明断言改为在完整 `services_usb.c` 源文件文本中检查；命令调用及 errno normalization 顺序仍在 hook 子片段中检查。纯 checker 修复，不改产品代码。
+- Parent SHA：cb0d4c9f4dc8fad6579da67655ed0e35b9987958。新 SHA USB storage workflow 待验证。
+
+---
+
 ## 2026-12-27 — 同步 GPIO 与 firmware-update wait-status source contracts
 
 - Exact SHA `468d5abf40aebd866f40243bc9f1a0022d7df3c2` 的 Shared `_eval` workflow #52084956026 SUCCESS：GNU89/ASan/UBSan 的 redirection、signaled-child normalization、synchronous wait cleanup 与 source contract 全部通过。

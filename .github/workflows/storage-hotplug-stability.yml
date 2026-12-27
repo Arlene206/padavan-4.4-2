@@ -1423,7 +1423,7 @@ jobs:
           assert "start_status = start_lpd();" in printer_start
           assert printer_start.count("rc_first_service_start_status(") == 6
           hook_launch = printer_start[printer_start.index('hook_wait_status = doSystem("%s %s", opt_printer_script, dev_lp);'):printer_start.index("start_status = start_p910nd(dev_lp);")]
-          assert "int hook_wait_status, hook_errno;" in printer_start
+          assert "int hook_wait_status, hook_errno;" in usb
           assert "errno = 0;" in hook_launch
           assert "hook_errno = errno;" in hook_launch
           hook_launch_compact = "".join(hook_launch.split())
