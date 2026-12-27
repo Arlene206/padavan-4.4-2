@@ -5,11 +5,15 @@ This repository is developed continuously across GPT conversations. Recover once
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development target: `main` only.
-- Main parent for this checkpoint: `83614ec7795233c89e5402ebe1ce48031dabca09`; THIS docs-only follow-up repairs the exact-SHA handoff validator size failure. Re-fetch live main before any subsequent write.
-- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
-- Legacy PR #1 work is already on main; do not repeat that audit.
-- Active P1 is shared Process PID-file identity and Multi-WAN batch generation revalidation. Production/test commit `d306103`, fake-procfs declaration fix `1fd00c5`, VPN checker scope fix `dac7f98`, Process workflow boundary/indentation fixes `6d44048` and `0b305e7`.
-- Exact source/test SHA `83614ec7795233c89e5402ebe1ce48031dabca09`: Process fail-closed #52054057712 IN_PROGRESS; Process inventory #52054057761 PASS; NVRAM audit #52054057745 IN_PROGRESS. AI handoff #52054057754 FAILED because the roadmap exceeded its 131,072-byte hard limit; THIS docs-only follow-up trims superseded/duplicate roadmap history. No local checkout/compiler is available; local test execution is NOT RUN. Firmware L3 and hardware L4 remain NOT VERIFIED.
+- Current `main`: `9e3723f162cbe5f95e3747b7afb1135dfcd5c5f7`. Re-fetch live ref before every write.
+- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
+- Legacy PR #1 is already merged; do not repeat that audit.
+- Process PID-file fail-closed #52056641236 PASS and inventory #52056641271 PASS on source SHA `762c234324a662f90120acdaa5c07237f5ccb55c`; DNSMasq #52056641239 PASS on the same SHA.
+- Shadowsocks source/test commit `762c234324a662f90120acdaa5c07237f5ccb55c` fixed two real status-masking paths in `ss-rules`; checker correction `7282685d970b81e067e12b86fdaf4363f26a3710`. Exact Shadowsocks #52056718065 PASS and HTTPD #52056718049 PASS on `728268...`. The first Shadowsocks run failed only at a checker variable-order mistake; corrected before the passing run.
+- DHCPv6 lifecycle source/test commit `85a765334f9886bbdb79dbe6f243948d064f71c5` prevents Release Reply/MRC-timeout completion from exiting before retained IA kernel-cleanup timers drain. Checker follow-ups: `3145c38c21e752157eb8c3b4cb683be16efe8978`, `015a8f9fb920b037a8d0cb99e538e3e1a2e34868`, `dc3f25920c4526d9935bb8ee1816df9343075b86`, and current `9e3723f162cbe5f95e3747b7afb1135dfcd5c5f7`.
+- Exact DHCPv6 IA #52057403823 PASS and HTTPD Authentication/Security #52057403816 PASS on current main SHA `9e3723f...`; the host job compiled and ran GNU89 `-Werror`, ASan/UBSan policy tests, then passed signal, startup and IA source-contract checks.
+- On source SHA `85a7653...`: Process inventory #52057221982 PASS; WAN DHCP callback #52057222167 PASS; udhcpc script status #52057222149 PASS; DHCPv6 script retry #52057222098 PASS; DHCPv6 config durability #52057221951 PASS; USB/storage hotplug #52057222047 PASS. XY-C1 #52057222101 remained IN_PROGRESS at Build; NVRAM #52057221994 remained IN_PROGRESS at raw ioctl/kernel caller audit. Older XY-C1 #52056641281 on `762c234...` also remained IN_PROGRESS at Build.
+- No local checkout/toolchain is available; local tests are NOT RUN. Firmware L3 is NOT VERIFIED until exact-source Build/TRX/artifact pass. Physical-router hardware L4 remains NOT VERIFIED.
 
 ## Engineering baseline and changes completed in this work series
 
@@ -52,17 +56,23 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-P1 — Finish shared Process PID-file batch generation revalidation, then rotate to another high-risk module.
+The DHCPv6 Release/IA cleanup exit race is fixed and its current exact-head host workflow is PASS.
 
-- Batch final-snapshot checks permit a live same-name sibling only when another batch PID-file entry was validated RUNNING with its exact PID/start-time pair. An untracked generation remains UNKNOWN/EAGAIN; single-path reads remain PID-specific.
-- Test/source commit `83614ec7795233c89e5402ebe1ce48031dabca09` changes the dedicated authorized-sibling test to expect ABSENT for its stale member; production C is unchanged.
-- Exact Process fail-closed #52054057712 on `83614ec` is IN_PROGRESS; Process inventory #52054057761 PASS; NVRAM #52054057745 IN_PROGRESS. Exact AI handoff #52054057754 failed solely on the roadmap byte limit; THIS commit removes superseded/duplicate roadmap entries and preserves the full module matrix.
+- Before the fix, `client6_timo()` and `client6_recvreply()` called non-forced `check_exit(0)` after a Release event timed out or completed. That gate checked shutdown signal/event state but not the IA list. If `remove_ia()` retained an IA while kernel address/prefix deletion retried, the final Release event could exit before the cleanup timer ran.
+- `check_exit(0)` now requires `dhcp6c_ia_shutdown_ready(client6_has_pending_ia_cleanup(), !TAILQ_EMPTY(&client6_config.event_list))`; the callback returns to the main loop while IA cleanup is pending, allowing shutdown to finish only after both IAs and Release events drain.
+- The IA policy test explicitly covers Release completion with pending IA cleanup; both IA and signal source checkers require the guard.
+- Do not re-audit completed DHCPv6 callback errno, DUID cleanup, malformed IA lifetime, per-prefix retry, timer traversal or script retry work without new evidence.
+
+Next independent work: inspect the remaining DHCPv6 teardown edge around `release_all_ia()` / `prepare_iaevent(DHCP6S_RELEASE)`. Determine whether allocation/authentication preparation failure can leave a remote binding active without a recoverable retry, while preserving immediate local kernel cleanup. Reproduce it in a focused test before changing production behavior; do not assume the ignored return is a bug.
 
 ## Verification boundary
 
-- Source/test SHA `83614ec7795233c89e5402ebe1ce48031dabca09`: Process inventory #52054057761 PASS; Process fail-closed #52054057712 IN_PROGRESS; NVRAM audit #52054057745 IN_PROGRESS.
-- AI handoff #52054057754 FAILED at its only validation step: `REFACTOR_ROADMAP.md is 131243 bytes; hard limit is 131072`. The docs-only follow-up removes stale duplicate history and keeps the roadmap below the limit; exact-head AI validation is required.
-- The authorized-sibling assertion correction has not yet received a completed Process fail-closed result. No local C/Python tests were run (no local checkout/toolchain). Firmware MIPS/uClibc L3 and physical-router L4 remain NOT VERIFIED.
+- Current main `9e3723f162cbe5f95e3747b7afb1135dfcd5c5f7`: DHCPv6 IA #52057403823 PASS; HTTPD #52057403816 PASS.
+- Shadowsocks status propagation #52056718065 PASS on source/test lineage `762c234...` with checker correction `728268...`. Process fail-closed #52056641236, Process inventory #52056641271, DNSMasq #52056641239 and HTTPD #52056641233 PASS on exact `762c234...`.
+- Additional exact `85a7653...` runs PASS: Process inventory #52057221982, WAN DHCP callback #52057222167, udhcpc script status #52057222149, DHCPv6 script retry #52057222098, DHCPv6 config durability #52057221951 and storage hotplug #52057222047.
+- Pending at last poll: XY-C1 #52057222101 on `85a7653...` at Build; NVRAM #52057221994 on `85a7653...` at raw ioctl/kernel caller audit; older XY-C1 #52056641281 on `762c234...` at Build. Continue independent work rather than waiting.
+- Earlier DHCPv6 runs #52057222173, #52057247227, #52057292690 and #52057379852 failed while the signal source checker's function-boundary/newline matching was being corrected. Final exact-head #52057403823 on `9e3723f...` passed every step; do not carry those earlier checker failures forward as current failures.
+- Local tests NOT RUN. No MIPS/uClibc firmware L3 or physical-router L4 claim without exact-head evidence.
 
 ## Mandatory handoff checkpoint
 
@@ -72,9 +82,10 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the exact-head AI handoff run produced by THIS docs-only commit. Also recheck Process fail-closed #52054057712 on source/test SHA `83614ec7795233c89e5402ebe1ce48031dabca09` and NVRAM #52054057745. Confirm the docs validator passes with the trimmed roadmap and the corrected PID-file regression reaches its final result.
-
-A pending workflow is not a stop condition: continue an independent P1 source-backed task while it runs. If Process fail-closed and inventory both pass for the source/test SHA, close this PID-file batch slice and rotate to another unaudited high-risk user-space module. On any failure, inspect the first failing step/log and correct the cause without weakening exact PID/start-time authorization or single-path PPPD semantics.
+1. Fetch live `main`, frozen backup ref and exact-head Actions once; do not repeat the full startup audit.
+2. Recheck XY-C1 #52057222101 and NVRAM #52057221994 on `85a7653...`, plus older XY-C1 #52056641281 on `762c234...`. Record Build/TRX/artifact outcomes; no L3 claim unless all required target steps passed.
+3. Continue the focused `release_all_ia()` / `prepare_iaevent()` teardown investigation above. Implement only if a concrete, testable failure mode is confirmed.
+4. Keep atomic source→test→commit→exact-SHA Actions loops. If an Action is pending, continue another independent task. Update this handoff and the newest-first dev log when materially changed.
 
 No firmware L3 or hardware L4 claim without exact-SHA build artifacts or physical-router evidence.
 

@@ -1,3 +1,21 @@
+## 2026-12-27 12:50 Beijing — Gate DHCPv6 Release exit on outstanding IA cleanup
+
+- Found a shutdown race in `dhcp6c.c`: Release MRC timeout and valid Release Reply both remove the Release event then call `check_exit(0)`. The old non-forced gate checked shutdown signalling and the event list but not the IA list. If `remove_ia()` retained an IA while kernel address/delegated-prefix deletion retried, an empty event list could exit before the IA cleanup timer completed, bypassing `client6_check_shutdown()`.
+- Production/test commit `85a765334f9886bbdb79dbe6f243948d064f71c5` now makes non-forced exit require `dhcp6c_ia_shutdown_ready(client6_has_pending_ia_cleanup(), pending_events)`. Added a GNU89 policy regression for Release completion with pending IA cleanup; both IA and signal source checkers enforce the guard.
+- Checker-only follow-ups `3145c38c21e752157eb8c3b4cb683be16efe8978`, `015a8f9fb920b037a8d0cb99e538e3e1a2e34868`, `dc3f25920c4526d9935bb8ee1816df9343075b86` and `9e3723f162cbe5f95e3747b7afb1135dfcd5c5f7` align function-boundary and forward-declaration checks. Earlier attempts failed only at those stale checker boundaries; final exact main run #52057403823 PASS and HTTPD #52057403816 PASS.
+- On source SHA `85a7653...`, Process inventory #52057221982, WAN DHCP callback #52057222167, udhcpc status #52057222149, DHCPv6 script retry #52057222098, DHCPv6 config durability #52057221951 and storage hotplug #52057222047 PASS. XY-C1 #52057222101 remained at Build and NVRAM #52057221994 at raw ioctl/kernel-caller audit at last poll; old XY-C1 #52056641281 on `762c234...` also remained at Build.
+- Local tests NOT RUN; firmware L3 and hardware L4 NOT VERIFIED.
+
+---
+
+## 2026-12-27 12:38 Beijing — Preserve Shadowsocks firewall cleanup failure statuses
+
+- Production commit `762c234324a662f90120acdaa5c07237f5ccb55c` fixes two status-masking paths in `trunk/user/shadowsocks/scripts/ss-rules`: `-f` no longer reports success when `flush_r` fails, and the six-stage firewall startup pipeline preserves the failed stage status even when logging succeeds.
+- Added shell regression coverage for successful/failing `-f` cleanup and every startup stage, plus source-checker assertions. First exact workflow #52056641231 failed only because a checker variable was read before initialization; checker fix `7282685d970b81e067e12b86fdaf4363f26a3710` moved the read ahead of use.
+- Corrected Shadowsocks #52056718065 PASS and HTTPD #52056718049 PASS on `728268...`. Process fail-closed #52056641236, Process inventory #52056641271 and DNSMasq #52056641239 PASS on `762c234...`. XY-C1 #52056641281 remained IN_PROGRESS at Build; no firmware L3/hardware L4 claim.
+
+---
+
 ## 2026-12-27 12:06 Beijing — Reduce roadmap below handoff validator hard limit
 
 - Exact AI handoff run #52054057754 on source/test SHA `83614ec7795233c89e5402ebe1ce48031dabca09` failed at its sole validator: `REFACTOR_ROADMAP.md` was 131,243 bytes, 171 bytes above the 131,072-byte limit. No other failure was reported.
