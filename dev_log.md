@@ -1,3 +1,11 @@
+## 2026-12-27 — Normalize DNSMasq restart checker whitespace contract
+
+- Exact-main DNSMasq run #52127035381 on `58abd15e6d4ac563e71e6860739a3352faf54cce` passed the corrected stop-error regression and explicit ARP snapshot branch checks, then failed at the final restart source contract (Python line 616).
+- The assertion searched for `dnsmasq_primary_error_errno(stop_status, stop_errno)` as one contiguous source string, but the production call is line-wrapped. Changed the assertion to check the already whitespace-normalized `restart_compact` view; behavior and production source are unchanged.
+- This is a checker-format mismatch, not a DNSMasq lifecycle defect. The next exact-main run must complete all C regressions and the full Python source-contract gate before closure.
+
+---
+
 ## 2026-12-27 — Preserve Samba nmbd stop errno across diagnostics
 
 - Exact-main DNSMasq checker follow-up is on commit `58abd15e6d4ac563e71e6860739a3352faf54cce`; its DNSMasq regression was queued at handoff time and the corrected source-contract now checks the actual explicit ARP snapshot branch, not the removed ternary spelling.

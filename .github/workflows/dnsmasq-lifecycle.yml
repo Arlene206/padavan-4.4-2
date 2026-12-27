@@ -1178,7 +1178,7 @@ jobs:
           restart_compact = "".join(restart_locked.split())
           assert "stop_errno=stop_status!=0?dnsmasq_primary_error_errno(stop_status,errno):0;" in restart_compact
           assert restart_locked.index("stop_errno = stop_status != 0") < restart_locked.index("dnsmasq_process_presence(&scan_error)", restart_locked.index("stop_dns_dhcpd_locked_with_snapshot"))
-          assert "dnsmasq_primary_error_errno(stop_status, stop_errno)" in restart_locked
+          assert "dnsmasq_primary_error_errno(stop_status,stop_errno)" in restart_compact
           assert restart_locked.index("errno = stop_postcondition;") > restart_locked.index("logmessage(")
           assert "dnsmasq_stop_result_errno" in policy
           assert "dnsmasq_stop_result_errno(-1, EACCES, EIO, ENOSPC) == EACCES" in restart_test
