@@ -1,3 +1,17 @@
+## 2026-12-27 — Continue Shadowsocks firewall-stage failure propagation
+
+- Fixed `ac_rule()`: all four OUTPUT/PREROUTING iptables operations now return immediately with the original failing status. Source/test/checker commit `879e8e5a406a1d52712c72670e0381e94e991699`.
+- Fixed `fw_rule()`: chain creation, eight bypass rules and REDIRECT now preserve backend failures. Added a per-command fixture; corrected its command-count assertion and logger-output isolation in `4c0323f02ac90d8f6284e9bc3d4a2e566b198582`, `e2439eaf1583edd85cd133f2dae3ef26c421554a` and `b58976af509fb831cfcbd37ea77ed6a6eccec3a3`.
+- Fixed TPROXY rule/route setup: each `ip rule add`, `ip route add` and iptables operation is guarded across router/gfw/oversea/all modes. Source/test/checker commit `70f5528d5fe4d0b09cb20f6b3bfd1cd0203acf01`.
+- Fixed `ipset_r()` NAT command propagation (18 commands) and added dynamic failure tests for RUNMODE=all. Source/test/checker commit `357b27175e65af6b70138b1b71c563c12f56982f`.
+- Fixed ipset member insertion status in `ipset_r()` gmlan/whitelist/blacklist loops and both `fw_rule()` fplan loops; arguments are now quoted. Added per-member failure fixtures and source contracts. Source/test/checker commit `b068ed3f3aefc5c61311f7d585ada970ac3d0d6c`.
+
+
+- Exact source SHA `b068ed3...` host workflow was checked PASS after correcting the earlier firewall fixture failures. Exact current-head run states are in `SESSION_HANDOFF.md`; do not infer PASS for a newer SHA from older runs.
+- Local tests NOT RUN (no checkout/toolchain); target firmware L3 and physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-27 12:50 Beijing — Gate DHCPv6 Release exit on outstanding IA cleanup
 
 - Found a shutdown race in `dhcp6c.c`: Release MRC timeout and valid Release Reply both remove the Release event then call `check_exit(0)`. The old non-forced gate checked shutdown signalling and the event list but not the IA list. If `remove_ia()` retained an IA while kernel address/delegated-prefix deletion retried, an empty event list could exit before the IA cleanup timer completed, bypassing `client6_check_shutdown()`.

@@ -5,15 +5,19 @@ This repository is developed continuously across GPT conversations. Recover once
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development target: `main` only.
-- Current `main`: `9e3723f162cbe5f95e3747b7afb1135dfcd5c5f7`. Re-fetch live ref before every write.
-- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
-- Legacy PR #1 is already merged; do not repeat that audit.
-- Process PID-file fail-closed #52056641236 PASS and inventory #52056641271 PASS on source SHA `762c234324a662f90120acdaa5c07237f5ccb55c`; DNSMasq #52056641239 PASS on the same SHA.
-- Shadowsocks source/test commit `762c234324a662f90120acdaa5c07237f5ccb55c` fixed two real status-masking paths in `ss-rules`; checker correction `7282685d970b81e067e12b86fdaf4363f26a3710`. Exact Shadowsocks #52056718065 PASS and HTTPD #52056718049 PASS on `728268...`. The first Shadowsocks run failed only at a checker variable-order mistake; corrected before the passing run.
-- DHCPv6 lifecycle source/test commit `85a765334f9886bbdb79dbe6f243948d064f71c5` prevents Release Reply/MRC-timeout completion from exiting before retained IA kernel-cleanup timers drain. Checker follow-ups: `3145c38c21e752157eb8c3b4cb683be16efe8978`, `015a8f9fb920b037a8d0cb99e538e3e1a2e34868`, `dc3f25920c4526d9935bb8ee1816df9343075b86`, and current `9e3723f162cbe5f95e3747b7afb1135dfcd5c5f7`.
-- Exact DHCPv6 IA #52057403823 PASS and HTTPD Authentication/Security #52057403816 PASS on current main SHA `9e3723f...`; the host job compiled and ran GNU89 `-Werror`, ASan/UBSan policy tests, then passed signal, startup and IA source-contract checks.
-- On source SHA `85a7653...`: Process inventory #52057221982 PASS; WAN DHCP callback #52057222167 PASS; udhcpc script status #52057222149 PASS; DHCPv6 script retry #52057222098 PASS; DHCPv6 config durability #52057221951 PASS; USB/storage hotplug #52057222047 PASS. XY-C1 #52057222101 remained IN_PROGRESS at Build; NVRAM #52057221994 remained IN_PROGRESS at raw ioctl/kernel caller audit. Older XY-C1 #52056641281 on `762c234...` also remained IN_PROGRESS at Build.
-- No local checkout/toolchain is available; local tests are NOT RUN. Firmware L3 is NOT VERIFIED until exact-source Build/TRX/artifact pass. Physical-router hardware L4 remains NOT VERIFIED.
+- Code baseline before this handoff update: `b068ed3f3aefc5c61311f7d585ada970ac3d0d6c` (`unknown`). The documentation commit will become the new main head; fetch live refs before further writes.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only forever.
+- Legacy PR #1 is already merged; do not repeat the startup audit.
+- Process PID-file fail-closed #52056641236 PASS and inventory #52056641271 PASS on `762c234...`; DNSMasq #52056641239 PASS on the same source lineage.
+- Shadowsocks `-f` and startup pipeline status propagation source/test `762c234...`; exact corrected Shadowsocks #52056718065 PASS and HTTPD #52056718049 PASS on `728268...`.
+- DHCPv6 Release/IA cleanup exit race source/test `85a7653...`; final exact-head DHCPv6 IA #52057403823 PASS and HTTPD #52057403816 PASS on `9e3723f...`.
+- Continued Shadowsocks rule error-propagation work includes `ac_rule()`, `fw_rule()`, all TPROXY rule/route commands, the 18-command `ipset_r()` NAT stage, and member insertion loops for `gmlan`, `whitelist`, `blacklist`, and `fplan`. See the newest `dev_log.md` entry for individual source/test commits.
+- Shadowsocks `ac_rule()` now stops on each of its four OUTPUT/PREROUTING rule creation errors (source `879e8e5...`).
+- `fw_rule()` now preserves chain/bypass/redirect rule failures; TPROXY `ip rule`/`ip route`/iptables operations stop on first failure across all run modes (`70f5528...`).
+- `ipset_r()` now guards its 18 NAT iptables calls (source `357b271...`); the `fw_rule()` success/failure fixture count assertions were corrected in `4c0323f...`, `e2439ea...` and `b58976a...`.
+- `ipset_r()` and both `fw_rule()` fplan member loops now preserve `ipset -! add` failures with quoted member arguments and regression tests (source/test/checker `b068ed3...`).
+- Prior exact Shadowsocks status: `b068ed3...` passed its host lifecycle workflow after the fixture correction commits; the current exact-head status is listed in Verification boundary.
+- Local checkout/toolchain is unavailable in this session; local tests are NOT RUN. Firmware L3 is NOT VERIFIED without exact-source target Build/TRX/artifact pass. Physical-router hardware L4 remains NOT VERIFIED.
 
 ## Engineering baseline and changes completed in this work series
 
@@ -56,23 +60,39 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-The DHCPv6 Release/IA cleanup exit race is fixed and its current exact-head host workflow is PASS.
+The current Shadowsocks lifecycle slice hardens error propagation across the firewall rule stages and cleanup:
 
-- Before the fix, `client6_timo()` and `client6_recvreply()` called non-forced `check_exit(0)` after a Release event timed out or completed. That gate checked shutdown signal/event state but not the IA list. If `remove_ia()` retained an IA while kernel address/prefix deletion retried, the final Release event could exit before the cleanup timer ran.
-- `check_exit(0)` now requires `dhcp6c_ia_shutdown_ready(client6_has_pending_ia_cleanup(), !TAILQ_EMPTY(&client6_config.event_list))`; the callback returns to the main loop while IA cleanup is pending, allowing shutdown to finish only after both IAs and Release events drain.
-- The IA policy test explicitly covers Release completion with pending IA cleanup; both IA and signal source checkers require the guard.
-- Do not re-audit completed DHCPv6 callback errno, DUID cleanup, malformed IA lifetime, per-prefix retry, timer traversal or script retry work without new evidence.
+- `ac_rule()` now returns the first failed iptables operation instead of only the final OUTPUT/PREROUTING status.
+- `fw_rule()` now propagates chain creation, bypass-rule and redirect failures; TPROXY route/rule and mangle operations stop at the first error in each run mode.
+- `ipset_r()` now guards its NAT iptables operations, and its gmlan/whitelist/blacklist member loops preserve actual ipset failures. Both fplan insertion branches do the same.
+- A regression suite exercises each failure position and checks exact backend exit-status preservation. Some earlier workflow attempts failed in fixture assertions (mode output, mocked command counting, and test logger output); those were corrected in follow-up test-only commits. The current exact-head workflow result is recorded below.
 
-Next independent work: inspect the remaining DHCPv6 teardown edge around `release_all_ia()` / `prepare_iaevent(DHCP6S_RELEASE)`. Determine whether allocation/authentication preparation failure can leave a remote binding active without a recoverable retry, while preserving immediate local kernel cleanup. Reproduce it in a focused test before changing production behavior; do not assume the ignored return is a bug.
+Next independent source task: inspect `gen_include()` and the remaining teardown/restore path. It still needs a focused audit of `iptables-save` pipeline failures and output publication semantics unless the current source already contains the private staged/atomic implementation. Do not change restore format or table ordering without a regression that proves equivalence.
 
 ## Verification boundary
 
-- Current main `9e3723f162cbe5f95e3747b7afb1135dfcd5c5f7`: DHCPv6 IA #52057403823 PASS; HTTPD #52057403816 PASS.
-- Shadowsocks status propagation #52056718065 PASS on source/test lineage `762c234...` with checker correction `728268...`. Process fail-closed #52056641236, Process inventory #52056641271, DNSMasq #52056641239 and HTTPD #52056641233 PASS on exact `762c234...`.
-- Additional exact `85a7653...` runs PASS: Process inventory #52057221982, WAN DHCP callback #52057222167, udhcpc script status #52057222149, DHCPv6 script retry #52057222098, DHCPv6 config durability #52057221951 and storage hotplug #52057222047.
-- Pending at last poll: XY-C1 #52057222101 on `85a7653...` at Build; NVRAM #52057221994 on `85a7653...` at raw ioctl/kernel caller audit; older XY-C1 #52056641281 on `762c234...` at Build. Continue independent work rather than waiting.
-- Earlier DHCPv6 runs #52057222173, #52057247227, #52057292690 and #52057379852 failed while the signal source checker's function-boundary/newline matching was being corrected. Final exact-head #52057403823 on `9e3723f...` passed every step; do not carry those earlier checker failures forward as current failures.
-- Local tests NOT RUN. No MIPS/uClibc firmware L3 or physical-router L4 claim without exact-head evidence.
+Current code baseline before this handoff update: `b068ed3f3aefc5c61311f7d585ada970ac3d0d6c`.
+
+Exact current-head Actions:
+- #52058839427 Process lifecycle inventory - b068ed3f3aefc5c61311f7d585ada970ac3d0d6c: completed/success (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+- #52058839424 XY-C1 Firmware Validation: in_progress/PENDING (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+- #52058839437 DNSMasq domain directory security regression: completed/success (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+- #52058839396 HTTPD Authentication and Security Regression: completed/success (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+- #52058839415 Shadowsocks proxy process lifecycle regression: completed/success (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+- #52058839452 Process inventory and lifecycle fail-closed regression: completed/success (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+
+Exact `b068ed3f3aefc5c61311f7d585ada970ac3d0d6c` Actions:
+- #52058839427 Process lifecycle inventory - b068ed3f3aefc5c61311f7d585ada970ac3d0d6c: completed/success (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+- #52058839424 XY-C1 Firmware Validation: in_progress/PENDING (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+- #52058839437 DNSMasq domain directory security regression: completed/success (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+- #52058839396 HTTPD Authentication and Security Regression: completed/success (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+- #52058839415 Shadowsocks proxy process lifecycle regression: completed/success (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+- #52058839452 Process inventory and lifecycle fail-closed regression: completed/success (head b068ed3f3aefc5c61311f7d585ada970ac3d0d6c)
+
+- Prior Shadowsocks run #52058839415 on `b068ed3f3aefc5c61311f7d585ada970ac3d0d6c`: completed/success.
+- DHCPv6 Release/IA regression #52057403823 PASS and HTTPD #52057403816 PASS on `9e3723f...`.
+- Earlier Shadowsocks/Process/DNSMasq evidence remains in the historical entries below; do not relabel a run from an older SHA as current-head verification.
+- Host Actions are not a substitute for target firmware validation. Local tests NOT RUN; no new MIPS/uClibc firmware L3 or physical-router L4 claim.
 
 ## Mandatory handoff checkpoint
 
@@ -82,12 +102,12 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, frozen backup ref and exact-head Actions once; do not repeat the full startup audit.
-2. Recheck XY-C1 #52057222101 and NVRAM #52057221994 on `85a7653...`, plus older XY-C1 #52056641281 on `762c234...`. Record Build/TRX/artifact outcomes; no L3 claim unless all required target steps passed.
-3. Continue the focused `release_all_ia()` / `prepare_iaevent()` teardown investigation above. Implement only if a concrete, testable failure mode is confirmed.
-4. Keep atomic source→test→commit→exact-SHA Actions loops. If an Action is pending, continue another independent task. Update this handoff and the newest-first dev log when materially changed.
+1. Fetch live `main` and the exact-head Actions once; do not repeat the full repository startup audit.
+2. Resolve any current-head PENDING/FAIL Actions before adding more changes. If they remain pending, continue an independent task rather than waiting.
+3. Continue with `gen_include()` restore-snapshot/error propagation and publication semantics, unless the current source already contains the private staged/atomic version. Add a fixture that proves table snapshots, restore-file format/order, original error status and no replacement on failure.
+4. Keep small source→regression→atomic commit→exact-SHA Actions loops. Update this handoff and the newest-first dev log after material changes.
 
-No firmware L3 or hardware L4 claim without exact-SHA build artifacts or physical-router evidence.
+No firmware L3 or hardware L4 claim without exact-SHA target build artifacts or physical-router evidence.
 
 ## Standing rules
 
