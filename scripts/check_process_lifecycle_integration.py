@@ -3762,12 +3762,15 @@ assert "process_presence_start_retryable_unknown(process_state,start_errno)" in 
 assert 'cannot verify rstats readiness (errno=%d)' in rstats_start_impl
 assert "start_errno);" in rstats_start_impl[ rstats_start_impl.index("cannot verify rstats readiness"): ]
 rstats_launch_call = 'start_status = eval("/sbin/rstats");'
-rstats_launch_at = rstats_start_impl.index(rstats_launch_call)
-rstats_errno_at = rstats_start_impl.index("start_errno = errno > 0 ? errno :", rstats_launch_at)
-rstats_log_at = rstats_start_impl.index('"rstats daemon launch failed (status=%d, errno=%d)"', rstats_errno_at)
-rstats_rollback_at = rstats_start_impl.index('optional_daemon_rollback_failed_start("rstats", start_status, start_errno)', rstats_log_at)
+rstats_launch_compact = "".join(rstats_launch_call.split())
+rstats_errno_compact = "start_errno=errno>0?errno:(start_status>0?start_status:EIO);"
+rstats_log_compact = 'logmessage(LOGNAME,"rstatsdaemonlaunchfailed(status=%d,errno=%d)",start_status,start_errno);'
+rstats_rollback_compact = 'returnoptional_daemon_rollback_failed_start("rstats",start_status,start_errno);'
+rstats_launch_at = compact_rstats_start_impl.index(rstats_launch_compact)
+rstats_errno_at = compact_rstats_start_impl.index(rstats_errno_compact, rstats_launch_at)
+rstats_log_at = compact_rstats_start_impl.index(rstats_log_compact, rstats_errno_at)
+rstats_rollback_at = compact_rstats_start_impl.index(rstats_rollback_compact, rstats_log_at)
 assert rstats_launch_at < rstats_errno_at < rstats_log_at < rstats_rollback_at
-assert "start_status, start_errno);" in rstats_start_impl[rstats_log_at:rstats_rollback_at]
 
 
 rstats_main = c_function_body(rstats_source, "int rstats_main(int argc, char *argv[])")

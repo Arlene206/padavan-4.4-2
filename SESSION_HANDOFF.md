@@ -6,7 +6,7 @@ This repository is developed continuously across GPT conversations. Recover once
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Development branch: `main` only.
-- Active source/test baseline at this checkpoint: main SHA `0c7e043297e6ce58de3aaaea153e00648c24629c`; PID1, SSH and networkmap checker workflows have exact-head PASS results on their respective commits. Detect_internet run `52032122213` on this exact SHA PASS. Process run `52031838269` on `9678426` failed at step129 because the LLTD launch rollback call is multiline; this slice normalizes that source-order matcher.
+- Active source/test baseline at this checkpoint: main SHA `82d4b0925c9f7cb4c863ea5c1c8cb0e178b26cc0`; PID1, SSH, networkmap and detect_internet exact-head regression runs PASS on their respective SHAs. LLTD daemon lifecycle and service-lifecycle ESRCH race runs both PASS on `82d4b09`. Process run `52032343792` on `82d4b09` passed the LLTD contract, then failed step129 on the next raw multiline matcher for rstats rollback; this slice normalizes that rstats source-order contract.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be changed.
 - Do not create feature branches, temporary branches, PRs, or force-pushes.
 
@@ -51,11 +51,12 @@ This repository is developed continuously across GPT conversations. Recover once
 
 ## Active task
 
-1. Product-source baseline remains `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; descendants through `0c7e043` changed source checkers/docs only. Firewall, PID1, SSH and networkmap source-check workflows have exact PASS results on their respective heads.
-2. Process run `52031838269` on exact `9678426f727c2869f1d93cac0de1a1c790abf904` completed FAILED at step129 after all preceding integration assertions passed. Traceback at `scripts/check_process_lifecycle_integration.py:3627` showed a raw matcher could not find `optional_daemon_rollback_failed_start("lld2d", start_status, start_errno)` because production `start_lltd_enabled_unlocked()` wraps the rollback call across lines. This commit uses the already-normalized function view for launch → errno normalization → complete log call → rollback ordering.
-3. Detect_internet run `52032122213` on exact `0c7e043297e6ce58de3aaaea153e00648c24629c` COMPLETED SUCCESS, including the corrected `signal_errno` identity gate and assertion ordering.
-4. The LLTD change is checker-only; production C and C tests are unchanged. Require exact-head Process rerun to pass step129 and execute steps130–153.
-5. Local tests NOT RUN. Current-source XY-C1 L3 NOT VERIFIED; physical router L4 NOT VERIFIED.
+1. Product-source baseline remains `08b39b616c5e6e662b119026acf3b8e3a1e0dc13`; descendants through `82d4b09` changed only source checkers/docs. Firewall, PID1, SSH, networkmap and detect_internet exact-head regressions have PASS evidence on their respective commits.
+2. LLTD daemon lifecycle (`52032343756`) and service-lifecycle ESRCH race (`52032343784`) both PASS on exact `82d4b0925c9f7cb4c863ea5c1c8cb0e178b26cc0`.
+3. Process run `52032343792` on exact `82d4b09` completed FAILED at step129 after 127 preceding checks passed. The LLTD multiline rollback matcher from `82d4b09` passed. The next raw checker match at `scripts/check_process_lifecycle_integration.py:3768` could not find `optional_daemon_rollback_failed_start("rstats", start_status, start_errno)` because `start_rstats_enabled_unlocked()` wraps the call across lines. This commit moves launch, errno, diagnostic and rollback offsets to the existing whitespace-compacted source body.
+4. No production C changed in this slice. Require exact-head Process rerun to advance past step129 and execute the remaining integration steps.
+5. A distinct USB printer stop-result errno-preservation issue is under review; no production change is included until its caller/result contract is fully confirmed.
+6. Local tests NOT RUN. Current-source XY-C1 L3 NOT VERIFIED; physical router L4 NOT VERIFIED.
 ## Verification boundary
 
 - Firewall Startup Stability exact `dd3f14a` run `52030565631` PASS.
@@ -63,8 +64,9 @@ This repository is developed continuously across GPT conversations. Recover once
 - SSH detached startup rollback exact `607bc9c` run `52031583511` PASS.
 - Networkmap signal lifecycle exact `1cf014c` run `52031695061` PASS.
 - Detect_internet exact `0c7e043` run `52032122213` PASS.
-- Process `52031838269` on `9678426` FAILED at step129: checker raw match missed a two-line LLTD rollback call. Current commit compacts all four sequence tokens before checking their order; exact-head Process rerun required.
-- This slice changes `scripts/check_process_lifecycle_integration.py` and checkpoint/log only; production C/tests unchanged. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+- LLTD daemon lifecycle run `52032343756` and service-lifecycle ESRCH race run `52032343784` PASS on exact `82d4b09`.
+- Process exact `82d4b09` run `52032343792` FAILED at step129 on the rstats multiline rollback token; the LLTD matcher passed. This commit normalizes the next call sequence, exact-head rerun required.
+- This slice updates the Process checker plus handoff/log only; production sources and C tests unchanged. Local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
@@ -74,10 +76,10 @@ Before ending a session, inspect the live main ref, relevant exact-head Actions,
 ## Exact first action for the next GPT
 
 Fetch live `main`, then inspect exact-head Actions:
-- Process Lifecycle Regression: require the compact LLTD launch/errno/log/rollback matcher to pass on the new SHA, then execute and inspect all remaining steps130–153.
-- Detect_internet `52032122213` on `0c7e043` is PASS; no rerun needed.
-- PID1, SSH and networkmap exact-head runs are already PASS; no repeat audit.
-- Once inherited CI gates close, continue a distinct caller-backed P1 service/network/router-state defect from `REFACTOR_ROADMAP.md`, with focused regression coverage. XY-C1 L3 and physical-router L4 remain separate.
+- Process Lifecycle Regression: confirm the compact rstats launch/errno/log/rollback matcher passes on the new SHA; then inspect every downstream step after 129.
+- LLTD daemon lifecycle and service-lifecycle ESRCH race are PASS on exact `82d4b09`; do not repeat those runs.
+- Continue the USB printer stop-result review only after confirming caller reliance on errno; if fixing it, save `service_lifecycle_result_errno(result, errno)` before logging, restore errno after log, and extend the Process source contract.
+- Once Process checker gates are clear, return to a distinct caller-backed P1 RC/service/network defect from `REFACTOR_ROADMAP.md`. XY-C1 L3/L4 remain separate gates.
 ## Standing rules
 
 - Modify source, add or extend the focused regression, commit one logical slice atomically, then inspect Actions for that exact SHA. If PASS, continue. If FAIL, read the job log and correct the cause. If PENDING, continue independent work.

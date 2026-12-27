@@ -1,3 +1,9 @@
+## 2026-12-27 — Normalize rstats launch rollback source-order matcher
+
+- Exact Process run `52032343792` on `82d4b09` passed the LLTD multiline launch/errno/log/rollback contract and the preceding 127 assertions, then failed at `scripts/check_process_lifecycle_integration.py:3768`. The next raw matcher missed the wrapped `optional_daemon_rollback_failed_start("rstats", start_status, start_errno)` call in `start_rstats_enabled_unlocked()`.
+- Updated the checker to compare the rstats launch call, errno normalization, full diagnostic call and rollback call in the already whitespace-compacted function body. The corresponding compact-token sequence was simulated against live `services.c` and all four offsets matched in order. Production C unchanged.
+- LLTD daemon lifecycle run `52032343756` and service-lifecycle ESRCH race run `52032343784` both PASS on exact `82d4b09`; detect_internet exact `52032122213` PASS on `0c7e043`. Exact-head Process rerun required; local tests NOT RUN; XY-C1 L3/L4 NOT VERIFIED.
+---
 ## 2026-12-27 — Normalize LLTD launch rollback source-order matcher
 
 - Exact Process run `52031838269` on `9678426` failed step129 at `scripts/check_process_lifecycle_integration.py:3627`. The checker searched the raw function for a one-line `optional_daemon_rollback_failed_start("lld2d", start_status, start_errno)` call, but production formats the return call across two lines.
