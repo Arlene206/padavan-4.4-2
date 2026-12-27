@@ -1,3 +1,11 @@
+## 2026-12-27 — Update wireless workflow contract for generalized AP rollback
+
+- Exact-head Wireless radio state regression #52112303770 on `5bf4bf5535eda1555ad748f870413bdcb4b3b99c` reached the guest schedule/source-order step, then failed because its embedded workflow contract still named the previous bridge-attach-only rollback helper and policy. The AP rollback helper is now intentionally generalized: main-interface bring-up, bridge attach and post-attach M2U failures all use the same tested interface-down compensation policy.
+- Updated the workflow contract to check generic rollback, uncertain main-VIF bring-up rollback, M2U failure cleanup, MLME fail-closed ordering and the dedicated M2U regression marker. No production behavior changed in this checker-only commit.
+- Parent SHA: `5bf4bf5535eda1555ad748f870413bdcb4b3b99c`. Exact-head Actions after correction: pending.
+
+---
+
 ## 2026-12-27 — Align guest isolation source contract with main-AP rollback
 
 - Exact-head Wireless radio state regression #52112130677 on `aac43c87fe2b56e2b5a561aee7849b9c7c57a5db` failed in `scripts/check_guest_lan_isolation_status.py`: its AP-start checker still expected the old inline main-AP M2U expression. The source now stores the M2U status, rolls back the main VIF, and exposes rollback incompleteness to `init_bridge()`; the existing guest-VIF M2U expression remains inline.

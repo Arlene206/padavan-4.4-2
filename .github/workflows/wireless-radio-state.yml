@@ -2821,7 +2821,15 @@ jobs:
                   f"&all_started,{main_ifname},1);"
               )
               rollback_call = (
-                  f"wireless_bridge_start_failure_rollback({main_ifname},bridge_status,cleanup_failure_status_out)"
+                  f"wireless_interface_start_failure_rollback({main_ifname},bridge_status,cleanup_failure_status_out)"
+              )
+              m2u_band = 1 if main_ifname == "IFNAME_5G_MAIN" else 0
+              m2u_assignment = f"m2u_status=wif_control_m2u({m2u_band},{main_ifname});"
+              m2u_rollback = (
+                  f"wireless_interface_start_failure_rollback({main_ifname},m2u_status,cleanup_failure_status_out);"
+              )
+              bringup_rollback = (
+                  f"wireless_interface_start_failure_rollback({main_ifname},-EIO,cleanup_failure_status_out);"
               )
               assert bridge_record in ap_compact, signature
               assert rollback_call in ap_compact, signature
@@ -2833,6 +2841,23 @@ jobs:
               )
               assert attach_pos < failure_gate < rollback_pos < return_pos, signature
 
+              # The main AP interface is already UP/attached when M2U is
+              # configured; failed setup must down it and report failed
+              # compensation independently to init_bridge().
+              bringup_pos = ap_compact.index(f"if(!wif_control_success({main_ifname},1)){{")
+              bringup_rollback_pos = ap_compact.index(bringup_rollback, bringup_pos)
+              m2u_pos = ap_compact.index(m2u_assignment, bringup_rollback_pos)
+              m2u_failure_pos = ap_compact.index("if(m2u_status!=0){", m2u_pos)
+              m2u_rollback_pos = ap_compact.index(m2u_rollback, m2u_failure_pos)
+              m2u_return_pos = ap_compact.index(
+                  "returnwireless_radio_startup_result(all_started);", m2u_rollback_pos
+              )
+              assert bringup_pos < bringup_rollback_pos < m2u_pos < m2u_failure_pos < m2u_rollback_pos < m2u_return_pos
+              mlme_failure_pos = ap_compact.index(
+                  "if(mlme_status!=0)returnwireless_radio_startup_result(all_started);"
+              )
+              assert mlme_failure_pos < bringup_pos, signature
+
           rollback_down = function_body(
               source, "wireless_bridge_attach_rollback_down(void *context, const char *ifname)"
           )
@@ -2843,15 +2868,16 @@ jobs:
           rollback_guard_end = source.index("#endif /* BOARD_HAS_5G_RADIO || !defined(USE_RT3352_MII) */", rollback_guard_pos)
           membership_helper_pos = source.index("static int\nwireless_bridge_membership_record(", rollback_guard_end)
           assert rollback_guard_pos < rollback_guard_end < membership_helper_pos
-          assert "wireless_bridge_start_failure_rollback" in source[rollback_guard_pos:rollback_guard_end]
+          assert "wireless_interface_start_failure_rollback" in source[rollback_guard_pos:rollback_guard_end]
           rollback_policy = function_body(
-              radio_policy, "wireless_radio_bridge_attach_failure_rollback("
+              radio_policy, "wireless_radio_registration_failure_rollback("
           )
-          assert "return attach_status;" in rollback_policy
+          assert "return registration_status;" in rollback_policy
           rollback_helper = function_body(
-              source, "wireless_bridge_start_failure_rollback(const char *ifname, int attach_status,"
+              source, "wireless_interface_start_failure_rollback(const char *ifname, int startup_status,"
           )
           rollback_helper_compact = "".join(rollback_helper.split())
+          assert "wireless_radio_registration_failure_rollback(" in rollback_helper_compact
           assert "if(rollback_status!=0){if(cleanup_failure_status_out)" in rollback_helper_compact
           assert "*cleanup_failure_status_out=wireless_radio_rollback_error_status(rollback_status);" in rollback_helper_compact
           assert "wireless_radio_rollback_error_status" in radio_policy
@@ -2877,6 +2903,7 @@ jobs:
                   assert "cleanup_status=wireless_stop_interface(wireless_guest_rt_interface_ifname(),wireless_guest_rt_bridge_ifname(is_ap_mode))?0:-EIO;" in internal_body
                   assert "all_started=wireless_radio_shutdown_status(all_started,cleanup_status==0);" in internal_body
           assert "test_main_ap_bridge_attach_failure_rolls_back_interface" in radio_test
+          assert "test_main_ap_m2u_failure_rolls_back_interface" in radio_test
 
           health = function_body(source, "check_inic_mii_rebooted(void)")
           assert "wireless_guest_allowed_checked(0, &guest_allowed)" in health
