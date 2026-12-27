@@ -1238,7 +1238,7 @@ batch_recheck_scan = pidfile_identity_set_compact.index(
     batch_recheck,
 )
 batch_recheck_confirm = pidfile_identity_set_compact.index(
-    "process_pidfile_confirm_identity_absent(pidfile_paths[i],entries[i].pid,entries[i].start_time,&recheck_snapshot)",
+    "process_pidfile_confirm_identity_absent(pidfile_paths[i],entries[i].pid,entries[i].start_time,&recheck_snapshot,entries,path_count)",
     batch_recheck_scan,
 )
 batch_release_recheck = pidfile_identity_set_compact.index(
@@ -1277,6 +1277,9 @@ identity_recheck = c_function_body(
 identity_recheck_compact = "".join(identity_recheck.split())
 assert "snapshot->state==PROCESS_PRESENCE_UNKNOWN" in identity_recheck_compact
 assert "snapshot->items[i].pid==pid" in identity_recheck_compact
+assert "process_pidfile_batch_pid_is_authorized(entries,entry_count,snapshot->items[i].pid,snapshot->items[i].start_time)" in identity_recheck_compact
+assert "snapshot->state==PROCESS_PRESENCE_RUNNING&&(snapshot->count==0||!snapshot->items)" in identity_recheck_compact
+assert "entries==NULL&&entry_count!=0" in identity_recheck_compact
 assert "errno=EAGAIN;" in identity_recheck_compact
 assert "process_pidfile_confirm_absent(path,pid,start_time)" in identity_recheck_compact
 missing_identity_recheck = c_function_body(
@@ -1291,9 +1294,10 @@ pidfile_read_identity_body = c_function_body(
 pidfile_read_identity_compact = "".join(pidfile_read_identity_body.split())
 assert "process_pidfile_confirm_missing_identity_absent(path,&recheck_snapshot)" in pidfile_read_identity_compact
 assert "test_process_pidfile_batch_missing_authority_uses_shared_recheck" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
+assert "test_process_pidfile_batch_recheck_rejects_untracked_generation" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "assert(fake.inventory_scans == 3)" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "process_pidfile_confirm_identity_absent" not in pidfile_identity_helper_compact
-assert "process_pidfile_confirm_identity_absent(path,pid,start_time,&recheck_snapshot)" in pidfile_read_identity_compact
+assert "process_pidfile_confirm_identity_absent(path,pid,start_time,&recheck_snapshot,NULL,0)" in pidfile_read_identity_compact
 assert "*needs_absence_recheck=1" in pidfile_identity_helper_compact
 assert "test_process_pidfile_pid_reuse_after_snapshot_is_unknown" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "expose_process_after_scan = 1" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()

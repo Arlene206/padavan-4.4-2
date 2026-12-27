@@ -670,10 +670,13 @@ struct pidfile_identity_fake_process {
 
 struct pidfile_identity_fake_context {
 	struct pidfile_identity_fake_process process;
+	struct pidfile_identity_fake_process extra_process;
 	int directory_index;
 	unsigned int inventory_scans;
 	int expose_process;
 	int expose_process_after_scan;
+	int expose_extra_process;
+	int expose_extra_process_after_scan;
 	char process_name[64];
 	int replace_process_after_scan;
 	unsigned long long replacement_start_time;
@@ -694,25 +697,25 @@ pidfile_identity_fake_dir_open(void *opaque, const char *path)
 }
 
 static int
+static int
 pidfile_identity_fake_dir_read(void *opaque, void *directory,
 			       char *name, size_t capacity)
 {
 	struct pidfile_identity_fake_context *context =
 		(struct pidfile_identity_fake_context *)opaque;
-	int length;
+	pid_t listed_pid;
+	int entry_index, length;
 
 	assert(directory == context);
-	pid_t listed_pid;
-
-	if (context->directory_index++)
+	entry_index = context->directory_index++;
+	if (entry_index == 0) {
+		listed_pid = context->expose_process ?
+			context->process.pid : context->process.pid + 1;
+	} else if (entry_index == 1 && context->expose_extra_process) {
+		listed_pid = context->extra_process.pid;
+	} else {
 		return 0;
-	/*
-	 * Keep the fake procfs inventory complete even while the target daemon
-	 * is hidden. The unrelated numeric PID is a valid task entry whose stat
-	 * file returns ENOENT, so the scan can conclusively report ABSENT.
-	 */
-	listed_pid = context->expose_process ?
-		context->process.pid : context->process.pid + 1;
+	}
 	length = snprintf(name, capacity, "%ld", (long)listed_pid);
 	if (length < 0 || (size_t)length >= capacity) {
 		errno = ENAMETOOLONG;
@@ -771,6 +774,10 @@ pidfile_identity_fake_dir_close(void *opaque, void *directory)
 		context->expose_process_after_scan = 0;
 		context->expose_process = 1;
 	}
+	if (context->expose_extra_process_after_scan) {
+		context->expose_extra_process_after_scan = 0;
+		context->expose_extra_process = 1;
+	}
 	if (context->replace_process_after_scan) {
 		length = snprintf(context->process.stat_text,
 				  sizeof(context->process.stat_text),
@@ -785,12 +792,13 @@ pidfile_identity_fake_dir_close(void *opaque, void *directory)
 }
 
 static int
+static int
 pidfile_identity_fake_read_file(void *opaque, const char *path,
 				char *buffer, size_t capacity, size_t *length)
 {
 	struct pidfile_identity_fake_context *context =
 		(struct pidfile_identity_fake_context *)opaque;
-	struct pidfile_identity_fake_process *process = &context->process;
+	struct pidfile_identity_fake_process *process;
 	char kind[16];
 	long pid;
 	const char *value;
@@ -800,7 +808,12 @@ pidfile_identity_fake_read_file(void *opaque, const char *path,
 		errno = EINVAL;
 		return -1;
 	}
-	if ((pid_t)pid != process->pid) {
+	if ((pid_t)pid == context->process.pid) {
+		process = &context->process;
+	} else if (context->expose_extra_process &&
+		   (pid_t)pid == context->extra_process.pid) {
+		process = &context->extra_process;
+	} else {
 		errno = ENOENT;
 		return -1;
 	}
@@ -855,6 +868,26 @@ static const struct process_inventory_ops pidfile_identity_fake_ops = {
 };
 
 static void
+pidfile_identity_fake_process_init(
+	struct pidfile_identity_fake_process *process, pid_t pid,
+	const char *process_name, const char *argv0,
+	unsigned long long start_time)
+{
+	int length;
+
+	memset(process, 0, sizeof(*process));
+	process->pid = pid;
+	length = snprintf(process->stat_text, sizeof(process->stat_text),
+			  "%ld (%s) S 1 123 123 0 0 0 0 0 0 0 10 20 0 0 20 0 1 0 %llu 1024 1",
+			  (long)pid, process_name, start_time);
+	assert(length > 0 && (size_t)length < sizeof(process->stat_text));
+	length = snprintf(process->cmdline, sizeof(process->cmdline), "%s", argv0);
+	assert(length > 0 && (size_t)length + 1 < sizeof(process->cmdline));
+	process->cmdline_length = (size_t)length + 1;
+}
+
+static void
+static void
 pidfile_identity_fake_init(struct pidfile_identity_fake_context *context,
 			   pid_t pid, const char *process_name,
 			   const char *argv0, unsigned long long start_time)
@@ -863,21 +896,34 @@ pidfile_identity_fake_init(struct pidfile_identity_fake_context *context,
 
 	memset(context, 0, sizeof(*context));
 	context->expose_process = 1;
-	context->process.pid = pid;
 	length = snprintf(context->process_name, sizeof(context->process_name),
 			  "%s", process_name);
 	assert(length > 0 && (size_t)length < sizeof(context->process_name));
-	length = snprintf(context->process.stat_text,
-			  sizeof(context->process.stat_text),
-			  "%ld (%s) S 1 123 123 0 0 0 0 0 0 0 10 20 0 0 20 0 1 0 %llu 1024 1",
-			  (long)pid, process_name, start_time);
-	assert(length > 0 &&
-	       (size_t)length < sizeof(context->process.stat_text));
-	length = snprintf(context->process.cmdline,
-			  sizeof(context->process.cmdline), "%s", argv0);
-	assert(length > 0 && (size_t)length + 1 <
-	       sizeof(context->process.cmdline));
-	context->process.cmdline_length = (size_t)length + 1;
+	pidfile_identity_fake_process_init(&context->process, pid,
+					  process_name, argv0, start_time);
+}
+
+static void
+pidfile_identity_test_rewrite_record(const char *path, pid_t pid,
+				     unsigned long long start_time)
+{
+	char record[64];
+	size_t offset = 0;
+	int fd, length;
+
+	length = snprintf(record, sizeof(record), "%ld %llu\n",
+			  (long)pid, start_time);
+	assert(length > 0 && (size_t)length < sizeof(record));
+	fd = open(path, O_WRONLY | O_TRUNC);
+	assert(fd >= 0);
+	while (offset < (size_t)length) {
+		ssize_t count = write(fd, record + offset, (size_t)length - offset);
+		if (count < 0 && errno == EINTR)
+			continue;
+		assert(count > 0);
+		offset += (size_t)count;
+	}
+	assert(close(fd) == 0);
 }
 
 static void
@@ -1154,6 +1200,86 @@ test_process_pidfile_pid_reuse_during_identity_validation_is_unknown(
 
 
 static void
+test_process_pidfile_batch_recheck_rejects_untracked_generation(
+	const char *argv0)
+{
+	char stale_path[] = "/tmp/process-pidfile-batch-stale.XXXXXX";
+	char live_path[] = "/tmp/process-pidfile-batch-live.XXXXXX";
+	const char *pidfile_paths[2];
+	const char *process_name;
+	const char *slash;
+	struct pidfile_identity_fake_context fake;
+	pid_t live_pid = 0, stale_pid, extra_pid;
+	unsigned long long live_start_time = 0;
+	char record[64];
+	int stale_fd, live_fd, scan_error;
+	enum process_presence state;
+	ssize_t count;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	stale_fd = mkstemp(stale_path);
+	live_fd = mkstemp(live_path);
+	assert(stale_fd >= 0 && live_fd >= 0);
+	assert(close(stale_fd) == 0 && close(live_fd) == 0);
+	assert(unlink(stale_path) == 0 && unlink(live_path) == 0);
+	assert(process_pidfile_write(stale_path, process_name) == 0);
+	assert(process_pidfile_write(live_path, process_name) == 0);
+
+	live_fd = open(live_path, O_RDONLY);
+	assert(live_fd >= 0);
+	count = read(live_fd, record, sizeof(record));
+	assert(count > 0 && (size_t)count < sizeof(record));
+	assert(close(live_fd) == 0);
+	assert(process_pidfile_parse_record(record, (size_t)count,
+					    &live_pid, &live_start_time) == 0);
+	assert(live_pid == getpid());
+	stale_pid = live_pid + (pid_t)1000;
+	extra_pid = live_pid + (pid_t)2000;
+	assert(stale_pid > 1 && stale_pid != live_pid);
+	assert(extra_pid > 1 && extra_pid != live_pid &&
+	       extra_pid != stale_pid);
+	pidfile_identity_test_rewrite_record(
+		stale_path, stale_pid, live_start_time + 100ULL);
+	pidfile_paths[0] = stale_path;
+	pidfile_paths[1] = live_path;
+
+	/* A validated sibling process is authorized for the shared batch. */
+	pidfile_identity_fake_init(&fake, live_pid, process_name, argv0,
+				   live_start_time);
+	scan_error = -1;
+	errno = EINTR;
+	state = process_pidfile_read_identity_set_with_ops(
+		pidfile_paths, 2, process_name, &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_ABSENT);
+	assert(scan_error == 0 && errno == 0);
+	assert(fake.inventory_scans == 2);
+
+	/* A same-name PID appearing only in the final scan is not authorized. */
+	pidfile_identity_fake_init(&fake, live_pid, process_name, argv0,
+				   live_start_time);
+	pidfile_identity_fake_process_init(&fake.extra_process, extra_pid,
+					  process_name, argv0,
+					  live_start_time + 200ULL);
+	fake.expose_extra_process_after_scan = 1;
+	scan_error = 0;
+	errno = 0;
+	state = process_pidfile_read_identity_set_with_ops(
+		pidfile_paths, 2, process_name, &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EAGAIN && errno == EAGAIN);
+	assert(fake.inventory_scans == 2);
+
+	assert(unlink(stale_path) == 0);
+	assert(unlink(live_path) == 0);
+}
+
+static void
 test_process_pidfile_batch_missing_authority_uses_shared_recheck(
 	const char *argv0)
 {
@@ -1373,6 +1499,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_identity_set(argv[0]);
 	test_process_pidfile_pid_reuse_generation_change_is_unknown(argv[0]);
 	test_process_pidfile_pid_reuse_after_snapshot_is_unknown(argv[0]);
+	test_process_pidfile_batch_recheck_rejects_untracked_generation(argv[0]);
 	test_process_pidfile_batch_missing_authority_uses_shared_recheck(argv[0]);
 	test_process_pidfile_pid_reuse_during_identity_validation_is_unknown(argv[0]);
 	test_process_pidfile_set_publication_after_snapshot(argv[0]);

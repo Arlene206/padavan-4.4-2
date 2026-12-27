@@ -261,14 +261,46 @@ process_pidfile_confirm_missing_identity_absent(
 }
 
 
-static enum process_presence
-process_pidfile_confirm_identity_absent(
-	const char *path, pid_t pid, unsigned long long start_time,
-	const struct process_snapshot *snapshot)
+struct process_pidfile_read_entry {
+	pid_t pid;
+	unsigned long long start_time;
+	enum process_presence state;
+	int valid;
+	int read_result;
+	int read_error;
+	int state_error;
+	int needs_absence_recheck;
+};
+
+static int
+process_pidfile_batch_pid_is_authorized(
+	const struct process_pidfile_read_entry *entries, size_t entry_count,
+	pid_t pid, unsigned long long start_time)
 {
 	size_t i;
 
-	if (!path || !*path || !snapshot) {
+	if (!entries)
+		return 0;
+	for (i = 0; i < entry_count; i++) {
+		if (entries[i].valid &&
+		    entries[i].state == PROCESS_PRESENCE_RUNNING &&
+		    entries[i].pid == pid &&
+		    entries[i].start_time == start_time)
+			return 1;
+	}
+	return 0;
+}
+
+static enum process_presence
+process_pidfile_confirm_identity_absent(
+	const char *path, pid_t pid, unsigned long long start_time,
+	const struct process_snapshot *snapshot,
+	const struct process_pidfile_read_entry *entries, size_t entry_count)
+{
+	size_t i;
+
+	if (!path || !*path || !snapshot ||
+	    (!entries && entry_count != 0)) {
 		errno = EINVAL;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
@@ -281,10 +313,24 @@ process_pidfile_confirm_identity_absent(
 		errno = EIO;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
+	if (snapshot->state == PROCESS_PRESENCE_RUNNING &&
+	    (snapshot->count == 0 || !snapshot->items)) {
+		errno = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
 	for (i = 0; snapshot->state == PROCESS_PRESENCE_RUNNING &&
 	     i < snapshot->count; i++) {
-		if (snapshot->items[i].pid == pid) {
-			/* A same-name replacement is live; the stale record is inconclusive. */
+		if (snapshot->items[i].pid == pid ||
+		    (entries &&
+		     !process_pidfile_batch_pid_is_authorized(
+			entries, entry_count, snapshot->items[i].pid,
+			snapshot->items[i].start_time))) {
+			/*
+			 * A reused target PID remains inconclusive. For a batch,
+			 * every other live same-name process must be independently
+			 * authorized by another validated PID-file entry. Single
+			 * reads remain PID-specific for multi-instance daemons.
+			 */
 			errno = EAGAIN;
 			return PROCESS_PRESENCE_UNKNOWN;
 		}
@@ -443,7 +489,7 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 				path, &recheck_snapshot);
 		else
 			state = process_pidfile_confirm_identity_absent(
-				path, pid, start_time, &recheck_snapshot);
+				path, pid, start_time, &recheck_snapshot, NULL, 0);
 		saved_errno = errno;
 		process_snapshot_release(&recheck_snapshot);
 		errno = saved_errno;
@@ -453,17 +499,6 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 	errno = saved_errno;
 	return state;
 }
-
-struct process_pidfile_read_entry {
-	pid_t pid;
-	unsigned long long start_time;
-	enum process_presence state;
-	int valid;
-	int read_result;
-	int read_error;
-	int state_error;
-	int needs_absence_recheck;
-};
 
 static enum process_presence
 process_pidfile_read_identity_set_internal(
@@ -620,7 +655,8 @@ process_pidfile_read_identity_set_internal(
 				entries[i].state =
 					process_pidfile_confirm_identity_absent(
 						pidfile_paths[i], entries[i].pid,
-						entries[i].start_time, &recheck_snapshot);
+						entries[i].start_time, &recheck_snapshot,
+						entries, path_count);
 			entries[i].state_error =
 				entries[i].state == PROCESS_PRESENCE_UNKNOWN ?
 				(errno > 0 ? errno : EIO) : 0;

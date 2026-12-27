@@ -1306,6 +1306,9 @@ jobs:
           assert "test_process_pidfile_pid_reuse_after_snapshot_is_unknown" in regression
           assert "test_process_pidfile_pid_reuse_during_identity_validation_is_unknown" in regression
           assert "test_process_pidfile_batch_missing_authority_uses_shared_recheck" in regression
+          assert "test_process_pidfile_batch_recheck_rejects_untracked_generation" in regression
+          assert "process_pidfile_batch_pid_is_authorized(" in pidfile
+          assert "entries, path_count);" in pidfile
           assert "assert(fake.inventory_scans == 3)" in regression
 
           print("shared PID identity refreshes absent procfs snapshots before declaring a missing PID file stopped: PASS")
