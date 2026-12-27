@@ -1602,7 +1602,8 @@ lua() {
 	fi
 	lua_output_dir=${MOCK_GFW_OUTPUT%/*}
 	mkdir -p "$lua_output_dir" || return $?
-	lua_stage_dir="$lua_output_dir/.gfwlist-stage.$.0"
+	lua_stage_pid=$
+	lua_stage_dir="$lua_output_dir/.gfwlist-stage.$lua_stage_pid.0"
 	mkdir "$lua_stage_dir" || return $?
 	if printf 'generated-gfw-list\n' > "$lua_stage_dir/gfwlist_list.conf"; then :; else
 		lua_status=$?
