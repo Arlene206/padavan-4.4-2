@@ -1,3 +1,12 @@
+## 2026-12-27 — 归一化 VPN client up/down hook 的 shell wait status
+
+- 检查确认 `ipup_vpnc_main()` / `ipdown_vpnc_main()` 是 RC applet `ip-up.vpnc` / `ip-down.vpnc` 的返回函数；RC dispatcher 将 applet 返回值经 `rc_timezone_command_result()` 返回。
+- 两个 callback 曾将 `doSystem()` 的原始 `system(3)` wait status 传给 `route_status_accumulate()`；child exit 1 的 raw wait status 常见为 256，若作为 applet exit status 返回，会被低 8 位截断为 0，导致调用者误判成功。
+- 新增 `vpn_client_callback_script_status()`：清空 errno、捕获 raw wait status 与 errno、经 `rc_service_system_command_status()` 归一化为 errno-style status；up/down 使用相同 helper，既有 down cleanup 次序不变。新增回归覆盖 0/256/15/-1+errno，并扩展 VPN source checker 与 workflow path filters。
+- Parent SHA：7013c1cc085b5f52031da627fcd8792a25b1bb59。本提交尚未运行；无本地完整 checkout，不声称本地测试通过。
+
+---
+
 ## 2026-12-27 — 修正 USB printer hook 声明检测的函数体切片误差
 
 - USB storage #52084956111（SHA `468d5abf40aebd866f40243bc9f1a0022d7df3c2`）的 caller graph 检查在 line 491 失败；前置 RWFS/MTD、daemon 与 stop policy regression 均通过。

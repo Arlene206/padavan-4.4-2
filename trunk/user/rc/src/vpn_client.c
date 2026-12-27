@@ -1723,6 +1723,20 @@ vpn_client_callback_lifecycle_enter(const char *ifname, int *lifecycle_fd)
 	return 1;
 }
 
+static int
+vpn_client_callback_script_status(const char *script_name, const char *action)
+{
+	int wait_status, command_errno, status;
+
+	errno = 0;
+	wait_status = doSystem("%s %s", script_name, action);
+	command_errno = errno;
+	status = rc_service_system_command_status(wait_status, command_errno);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
 int
 ipup_vpnc_main(int argc, char **argv)
 {
@@ -1855,7 +1869,7 @@ ipup_vpnc_main(int argc, char **argv)
 			logmessage(VPNC_LOG_NAME, "cannot inspect VPN client up hook (status=%d)",
 				   route_status);
 		} else if (run_script) {
-			route_status = doSystem("%s %s", script_name, "up");
+			route_status = vpn_client_callback_script_status(script_name, "up");
 			status = route_status_accumulate(status, route_status);
 			if (route_status != 0)
 				logmessage(VPNC_LOG_NAME, "VPN client up hook failed (status=%d)", route_status);
@@ -1974,7 +1988,7 @@ ipdown_vpnc_main(int argc, char **argv)
 			logmessage(VPNC_LOG_NAME, "cannot inspect VPN client down hook (status=%d)",
 				   route_status);
 		} else if (run_script) {
-			route_status = doSystem("%s %s", script_name, "down");
+			route_status = vpn_client_callback_script_status(script_name, "down");
 			status = route_status_accumulate(status, route_status);
 			if (route_status != 0)
 				logmessage(VPNC_LOG_NAME, "VPN client down hook failed (status=%d)", route_status);

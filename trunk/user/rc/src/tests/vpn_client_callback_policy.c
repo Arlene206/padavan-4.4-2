@@ -4,6 +4,18 @@
 #include <sys/types.h>
 
 #include "vpn_client_callback_policy.h"
+#include "service_start_status.h"
+
+static void
+test_callback_script_wait_status_is_normalized(void)
+{
+	/* system(3) exposes a wait status; child exit 1 is commonly 256. */
+	assert(rc_service_system_command_status(0, 0) == 0);
+	assert(rc_service_system_command_status(256, 0) == EIO);
+	assert(rc_service_system_command_status(15, 0) == EIO);
+	assert(rc_service_system_command_status(-1, ENOENT) == ENOENT);
+	assert(rc_service_system_command_status(-1, 0) == EIO);
+}
 
 static void
 test_optional_script_presence_preserves_inspection_errors(void)
@@ -66,6 +78,7 @@ main(void)
 		"ppp10", NULL, (pid_t)12345, (pid_t)12345));
 
 	test_optional_script_presence_preserves_inspection_errors();
+	test_callback_script_wait_status_is_normalized();
 	puts("VPN client PPP callback identity policy: PASS");
 	return 0;
 }

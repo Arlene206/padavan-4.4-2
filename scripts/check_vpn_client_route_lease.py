@@ -179,6 +179,32 @@ assert up_publish < up_published_gate < up_apply
 assert up.count("vpn_client_route_lease_publish_record_ex(") == 1
 assert up.count("vpn_client_route_lease_apply_record(&route_lease, 1)") == 1
 
+callback_runner = body(vpn, "vpn_client_callback_script_status(")
+assert "wait_status = doSystem(\"%s %s\", script_name, action);" in callback_runner
+assert "command_errno = errno;" in callback_runner
+assert "status = rc_service_system_command_status(wait_status, command_errno);" in callback_runner
+assert "if (status != 0)" in callback_runner
+assert "errno = status;" in callback_runner
+assert "return status;" in callback_runner
+callback_test = read("trunk/user/rc/src/tests/vpn_client_callback_policy.c")
+service_status = read("trunk/user/rc/src/service_start_status.h")
+assert "test_callback_script_wait_status_is_normalized" in callback_test
+assert "system_status == 0" in service_status
+assert "system_status == -1 && system_errno > 0" in service_status
+assert "return EIO;" in service_status
+
+up = body(vpn, "ipup_vpnc_main(")
+up_hook = 'vpn_client_callback_script_status(script_name, "up")'
+up_hook_at = up.index(up_hook)
+up_hook_aggregate = up.index("route_status_accumulate(status, route_status)", up_hook_at)
+assert up_hook_at < up_hook_aggregate
+
+down = body(vpn, "ipdown_vpnc_main(")
+down_hook = 'vpn_client_callback_script_status(script_name, "down")'
+down_hook_at = down.index(down_hook)
+down_hook_aggregate = down.index("route_status_accumulate(status, route_status)", down_hook_at)
+assert down_hook_at < down_hook_aggregate
+
 down = body(vpn, "ipdown_vpnc_main(")
 down_build = down.index("vpn_client_route_lease_build_record(")
 down_publish = down.index("vpn_client_route_lease_publish_record_ex(", down_build)

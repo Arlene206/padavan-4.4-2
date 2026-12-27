@@ -1,26 +1,30 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 本次 parent/main：`cb0d4c9f4dc8fad6579da67655ed0e35b9987958`；本提交仅修正 USB printer hook declaration checker 的函数体切片边界。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；startup recovery 与 main/backup 检查已在本对话开头完成。
-- 产品修复 `_eval()` signal wait-status normalization 位于 `468d5ab...`；本次不更改该逻辑。
+- 本次 parent/main：`7013c1cc085b5f52031da627fcd8792a25b1bb59`；本提交修复 VPN client up/down optional script 的 raw system wait-status 泄漏，新增共享归一化 helper 与回归。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复和 main/backup 初始检查已完成，不重复。
+- 已有修复：process inventory 长 comm、OpenVPN TAP/TUN command status、shared `_eval` signaled child → EIO、GPIO/PID1/USB/OpenVPN source checker sync。
+
+## 本提交：VPN client callback wait status
+- RC applet table 将 `ip-up.vpnc` / `ip-down.vpnc` 映射到 `ipup_vpnc_main` / `ipdown_vpnc_main`；dispatcher 直接返回 applet callback status。
+- 原 up/down hook 把 `doSystem()` raw wait result 作为 `route_status` 累积。子进程 exit 1 的 raw wait status 256 可经退出码低 8 位截断为 0。现在映射为 EIO；system() -1 时保留实际 errno。
+- 新增 callback policy test，覆盖 0、256、signal status 15、-1+ENOENT、-1+0；source checker 校验共享 wrapper 和 up/down 两侧调用顺序。
 
 ## Exact-SHA CI
-- Shared `_eval` regression #52084956026（SHA 468d5ab）SUCCESS，包含 GNU89/ASan/UBSan 的 SIGTERM→EIO policy test。
-- GPIO #52085277003（SHA `cb0d4c9...`）SUCCESS：修正 checker 直接依赖 WEXITSTATUS 后，新 helper contract 被接受。
-- Process lifecycle #52085277009（SHA cb0d4c）最后查询 IN_PROGRESS；之前 08969a0 workflow #52084462649 的 firmware update checker whitespace false-negative 已在 cb0d4c 修复，等待新 SHA 运行结果。
-- USB storage #52084956111（SHA 468d5ab）FAIL 于 `printer_start` 局部声明断言；声明在原始源码中存在，但函数体切片检查未可靠涵盖。当前提交改为检查完整源文件。
-- 468d5ab XY-C1 #52084956179 与 DBDC #52084956057 最后仍为 IN_PROGRESS；NVRAM #52084956123 SUCCESS。L3 尚无结论。
+- Shared `_eval` #52084956026 (468d5ab) SUCCESS；GPIO #52085277003 (cb0d4c9) SUCCESS。
+- VPN server lifecycle #52084133614 (1bfee518) SUCCESS；OpenVPN PID-file authority #52084349656 (5d514fb) SUCCESS。
+- Process lifecycle #52085277009 (cb0d4c9) FAIL 于 inline checker 对 `flash_firmware(void)` 的函数签名提取；前面的 firmware-update selective rollback regression PASS。下一项需按真实定义修正 checker signature。
+- USB storage #52085513995 (7013c1) 在上一查询时 IN_PROGRESS；workflow syntax #52085513977 SUCCESS，其它多个快速回归 PASS。
 
 ## 下一项第一任务
-1. 核验本提交 exact-head USB storage workflow；如再失败，定位下一个具体 traceback。
-2. 核验 `cb0d4c9...` Process lifecycle #52085277009 的最终状态及失败日志；GPIO 已 exact-head SUCCESS。
-3. 检查 XY-C1、DBDC 的对应 SHA 构建结果；仍 pending 时继续其它独立任务。
-4. 继续 review 有证据支持的 shell command wait-status 与 errno 交界；不混淆 process presence 状态。
+1. 核验本提交 exact-head VPN lifecycle Actions；若 checker 失败按日志修。
+2. 修复 Process lifecycle checker 对 `flash_firmware(void)` 的错误函数签名识别，保留已通过的 firmware-update snapshot/rollback regression。
+3. 检查 USB storage #52085513995 完成结果；新失败只按实际日志修。
+4. 继续 audit 其它 command wait-status 进入 errno-style caller 的路径；独立逻辑切片小步提交。
 
 ## 验证边界
-- 无完整本地 checkout/toolchain；没有声称本地编译、checker、MIPS 或硬件测试通过。
-- L3 仅在同一 source SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS 后才能判定；L4 设备验证未完成。
+- 当前无完整本地 checkout/toolchain；未声称本地 GNU89/ASan/UBSan/MIPS/设备测试结果。
+- L3 需同一源 SHA 的 XY-C1 build、TRX verification、artifact upload 全 PASS；L4 实机验证未完成。
 ---
 
 # 2026-12-26 接力检查点（最新）
