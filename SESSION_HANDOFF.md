@@ -5,38 +5,33 @@ Recover once, then execute. Before context exhaustion, finish the current safe s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA for the current PID 1 source slice: `cba1078178dac38ba3261d00c4e97bd06b52abbb`.
-- Production source under review: `trunk/user/rc/src/init.c` (parent blob `427c0f2c4b33ebadac2c9b83afe510e36631eadd`).
+- Parent main SHA for this checker slice: `c93ef0321696181128ecc919d91c0c5ddc8b21ff`.
+- Current production startup source: `trunk/user/rc/src/init.c` blob `21f3f307f5813b87d40f99f3fe67cb29eeb54c8e`; `trunk/user/rc/src/services.c` blob `504335822a833de5af9b79b8c22b3aff7d576e94`; `trunk/user/rc/src/rc.c` blob `8e16bfc9031747bc30379b718087d88a60a8f53a`.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 remains closed/unmerged. No complete local checkout is available.
 
-## Active task
+## Active tasks
 
-Fix PID 1 startup being incorrectly blocked when SIGCHLD handler installation fails, while retaining bounded reaping fallback:
+1. Close stale source contracts following the pre-service protected-listener barrier and SIGCHLD polling fallback:
+   - On parent `5dac71981e4ac616052ff455f113ebf9aafb078a`, PID 1 notification queue #52146826265 compiled and ran all host regressions successfully but its source contract still expected `stop_ttyd()` inside `start_services_once()`. Production registers `stop_ttyd` in `services_protected_listener_boot_stop_functions[]`, and `services_prepare_boot_listener_policy()` performs revocation before `start_services_once()`. This commit updates the checker to verify that barrier, errno propagation and launch ordering.
+   - PID 1 mdev security #52146826301 passed the compiled host and boot-shell tests but its source checker still required SIGCHLD handler failure to be merged into required startup status. The corrected checker verifies polling fallback is enabled before the router gate and SIGCHLD status is excluded from that gate.
+   - DNS Forwarder checker was already corrected in concurrent commit `c93ef0321696181128ecc919d91c0c5ddc8b21ff` to validate the same pre-service stop registry rather than a duplicate stop inside `start_services_once()`.
 
-- `init_signals()` installs SIGCHLD separately and reports its status through `sigchld_handler_status`.
-- `pid1_signal_reap_polling_required()` explicitly enables permanent bounded main-loop polling when installation fails; `pid1_signal_console_shell_async_allowed()` permits child supervision under that fallback.
-- The defect was merging `*sigchld_handler_status` into `first_status`. The caller merges `init_signals()`'s return into `signal_status`, and `signal_status==0` is a required gate before `init_router()`; thus an unavailable SIGCHLD handler disabled router services even though polling fallback was active.
-- This slice removes only that reaper-status merge, documents the recoverable fallback, strengthens the PID 1 source checker to prove SIGCHLD failure does not enter the required router-init gate, and extends the policy regression to test fallback-enabled child supervision. Required SIGUSR1/SIGALRM, shutdown/fatal and SIGPIPE setup failures remain required.
-
-## Recent validation / independent main updates
-
-- `5d2db47393516e4a64267ac75c286acdf6963720`: VPN lifecycle #52146218840 PASS and AI handoff docs #52146218825 PASS.
-- `24ebf6ef0c0895e92d2165e7cbf729d1bc36556e`: added AP/router-mode fail-closed preflight before MiniUPnP process scan. Firewall Startup #52146435235 PASS; VPN lifecycle #52146435206 PASS; HTTPD #52146435196 PASS; WAN route #52146435198 PASS. MiniUPnP daemon lifecycle #52146435188 failed only its stale checker assertion `int mode_status not in guarded_firewall_restart`; its five earlier policy/runtime steps passed.
-- `caf75941edfd36ab6f053942c3d326f967dae5a0`: removed those obsolete checker assertions.
-- `cba1078178dac38ba3261d00c4e97bd06b52abbb`: logs unreadable AP/router mode before attempting UPnP containment. Its MiniUPnP daemon lifecycle #52146738699, Process inventory #52146738675 and XY-C1 #52146738723 were queued at last check; other relevant runs were also queued.
+2. Preserve the production SIGCHLD fallback repair from `5dac71981e4ac616052ff455f113ebf9aafb078a`: `init_signals()` records SIGCHLD handler installation status separately; failure enables bounded periodic reaping and must not poison the required startup result. Required shutdown/fatal, SIGPIPE, SIGUSR1 and SIGALRM setup failures remain required.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, then query exact push Actions for the just-created PID 1 commit. Check PID 1 notification queue and HTTPD/security source-check runs first; inspect every failed job log.
-2. Reconcile MiniUPnP daemon lifecycle #52146738699, Process inventory #52146738675 and XY-C1 #52146738723 on `cba1078...`; also resolve pending runs from `caf7594...`. Continue other independent work rather than waiting.
-3. Continue the roadmap's P1 RC/PID 1 startup-result and service-lifecycle queue with a distinct caller-backed defect; do not reopen resolved firewall/UPnP slices without new evidence.
-4. Use source/test → one atomic commit → exact-SHA push Actions. Pending is not PASS; no local checkout/build/test claim.
+1. Fetch live `main` and query push Actions for the newly created SHA. Inspect PID 1 notification queue and PID 1 mdev security first; correct any remaining source checker failures without weakening runtime assertions.
+2. Reconcile DNS Forwarder run #52147377841 and HTTPD Security #52147377793 on `c93ef0321696181128ecc919d91c0c5ddc8b21ff`; at the last check DNS was QUEUED and HTTPD IN_PROGRESS.
+3. Reconcile outstanding exact-SHA work from `5dac719...`, especially XY-C1 Firmware Validation #52146826359, NVRAM transaction audit #52146826168, USB storage hotplug #52146826302, Wireless DBDC cross-build #52146826337 and MiniUPnP NFQUEUE #52146826490. Pending is not PASS; do not wait idly.
+4. Continue a distinct P1 RC/PID1 startup-result or service-lifecycle defect from `REFACTOR_ROADMAP.md`; do not repeat completed firewall/UPnP audits without new evidence.
+5. Use source/test → one atomic commit → exact-SHA push Actions, with full tree creation and non-forced expected-SHA update only.
 
 ## Verification boundary
 
-- This slice changes PID 1 production source, its policy regression and the exact-source checker; Actions for the resulting SHA are the validation source.
-- No local host test, ASan, MIPS/uClibc build, TRX, firmware L3 or hardware L4 result is claimed.
+- This slice changes GitHub Actions source-contract checks plus this handoff and development log; it does not change production C.
+- On `5dac719...`, PID 1 notification host/policy regressions all passed before the stale ttyd source assertion. PID 1 mdev host policy and boot-shell tests all passed before the stale SIGCHLD aggregate assertion.
+- No local host test, ASan, MIPS/uClibc build, TRX, firmware L3 or hardware L4 result is claimed. Production firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

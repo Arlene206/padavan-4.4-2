@@ -290,6 +290,14 @@ jobs:
               assert token in boot_device_test, token
           assert 'nvram_node_result = init_nodes(&optional_node_status);' in main_loop
           main_loop_compact = "".join(main_loop.split())
+          poll_gate_at = main_loop_compact.index("if(pid1_signal_reap_polling_required(sigchld_handler_status))")
+          poll_enable_at = main_loop_compact.index("pid1_sigchld_reap_polling=1;", poll_gate_at)
+          router_gate_at = main_loop_compact.index("if(dev_init_status==0&&nvram_node_result==0")
+          router_call_at = main_loop_compact.index("router_init_status=init_router();", router_gate_at)
+          router_gate = main_loop_compact[router_gate_at:router_call_at]
+          assert poll_gate_at < poll_enable_at < router_gate_at
+          assert "signal_status==0" in router_gate
+          assert "sigchld_handler_status" not in router_gate
           optional_node_merge = "early_boot_status=init_router_result_first_error(early_boot_status,optional_node_status);"
           mdev_status_merge = "early_boot_status=init_router_result_first_error(early_boot_status,mdev_status);"
           early_sysctl_merge = "early_boot_status=init_router_result_first_error(early_boot_status,early_sysctl_status);"
@@ -359,7 +367,7 @@ jobs:
           event_handler_setup = init[event_handler_start:event_handler_end]
           assert "&sa.sa_mask, signals_event_required, ARRAY_SIZE(signals_event_required)" in event_handler_setup
           assert "&sa.sa_mask, signals_shutdown, ARRAY_SIZE(signals_shutdown)" in event_handler_setup
-          assert "first_status=pid1_signal_status_merge(first_status,*sigchld_handler_status)" in signal_init_compact
+          assert "first_status=pid1_signal_status_merge(first_status,*sigchld_handler_status)" not in signal_init_compact
           assert "returnfirst_status;" in signal_init_compact
           signal_mask = body(pid1_policy, "pid1_signal_update_mask")
           signal_mask_control = body(init, "control_signal(int sig, int how)")

@@ -1,3 +1,12 @@
+## 2026-12-27 — Align PID 1 and listener source checks with startup barriers
+
+- Exact SHA `5dac71981e4ac616052ff455f113ebf9aafb078a` exposed two stale integration-check contracts. PID 1 notification queue #52146826265 passed its compiled policy and enqueue regressions but failed because its source checker still expected `stop_ttyd()` inside `start_services_once()`; production registers ttyd in the wildcard-listener stop group and runs fail-closed containment before starting services. Updated the checker to verify registry membership, saved-errno containment, fatal-before-start ordering, and the separately authorized/errno-aggregated ttyd launch.
+- PID 1 mdev security #52146826301 passed the compiled policy and boot shell regressions but failed because its source checker still required SIGCHLD handler failure to merge into required startup status. Updated the contract to require polling fallback before the router gate and to ensure SIGCHLD status does not gate router startup.
+- DNS Forwarder launch #52146826273 failed its stale assertion that stop occurred inside `start_services_once()`. Concurrent main commit `c93ef0321696181128ecc919d91c0c5ddc8b21ff` already aligned that checker with the shared pre-service protected-listener registry. Its exact-head DNS Forwarder run #52147377841 was QUEUED and HTTPD Security #52147377793 IN_PROGRESS at the last check.
+- No production C changed in this checker slice. No local checkout/build/test claim. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-27 — Keep PID 1 router startup alive on SIGCHLD polling fallback
 
 - Caller-backed review found `init_signals()` merged `sigchld_handler_status` into its required `first_status`. That return is merged into PID 1's required `signal_status`, which gates `init_router()`; a failed SIGCHLD handler therefore disabled all router startup despite the explicit persistent bounded child-reaping fallback.
