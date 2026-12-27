@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 802.1X KickStaRssiLow shell wait-status checker 契约
+
+- Process run #52090905566（失败 SHA `360030d395e8dd9e549db52814a4f67667c0b67c`，job `161069229487`）在 RC integration checker 中报错：`5GHz KickStaRssiLow command must preserve errno`。
+- 实际 5GHz 与 2.4GHz `start_8021x_*` 均先设 `errno=0`，调用 `doSystem()`，立即保存 errno，再用 `rc_service_system_command_status()` 归一化 raw `system(3)` wait status。旧检查错误使用 `rc_service_start_status_with_errno()`（daemon/eval start wrapper），属于过时 source contract。
+- 更新 `scripts/check_process_lifecycle_integration.py` 的共同双频段断言，继续验证调用和 errno 捕获顺序；没有修改产品 C 代码，不声称本地测试通过。
+- Parent main SHA：`9bbfb06e042c02ae23437e59f38c59ee4491f577`；新提交的 Process 与 AI handoff exact-head Actions 待验证。
+
+---
+
 ## 2026-12-27 — Process lifecycle 暴露 5GHz KickStaRssiLow errno 检查失败
 
 - Exact SHA `360030d395e8dd9e549db52814a4f67667c0b67c` 的 Process run #52090905566（job `161069229487`）失败，CI 报告：`5GHz KickStaRssiLow command must preserve errno`。

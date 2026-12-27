@@ -2927,6 +2927,8 @@ for band, function_body, daemon, interface_name in (
     assert launch_at < errno_at < normalize_at < log_at
 
     prefix = "wl" if band == "5GHz" else "rt"
+    # doSystem() returns system(3) wait status; use its command normalizer,
+    # not the daemon/eval start-status normalizer used above.
     for setting, variable in (
         ("KickStaRssiLow", f"{prefix}_KickStaRssiLow"),
         ("AssocReqRssiThres", f"{prefix}_AssocReqRssiThres"),
@@ -2935,7 +2937,7 @@ for band, function_body, daemon, interface_name in (
             f'errno=0;status=doSystem("iwpriv%sset%s=%d",'
             f'wifname,"{setting}",{variable});'
             "operation_errno=errno;"
-            "status=rc_service_start_status_with_errno(0,status,operation_errno);"
+            "status=rc_service_system_command_status(status,operation_errno);"
         )
         assert operation in compact, f"{band} {setting} command must preserve errno"
     assert "return start_status;" in function_body

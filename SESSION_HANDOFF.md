@@ -1,19 +1,21 @@
 # 2026-12-27 接力检查点更新
 
 ## 当前基线
-- `main`: `360030d395e8dd9e549db52814a4f67667c0b67c`。
-- Process lifecycle regression #52090905566（job `161069229487`）在该 SHA 失败，新增失败信息为：`5GHz KickStaRssiLow command must preserve errno`。
-- 本次未提交源码修复：需要先对照 `trunk/user/rc/src/net_wifi.c` 中 5GHz KickStaRssiLow 的执行、errno 捕获/恢复逻辑与 CI 断言，判定是产品边界缺陷还是过时 source contract；不能仅凭错误文案猜测并修改产品代码。
+- 本轮开发父提交：`main` SHA `9bbfb06e042c02ae23437e59f38c59ee4491f577`。本次仅修正 Process source checker 并更新连续开发记录，没有改动产品 C 源码。
+- Process lifecycle run #52090905566（失败 SHA `360030d395e8dd9e549db52814a4f67667c0b67c`，job `161069229487`）在 RC integration checker 中失败：`5GHz KickStaRssiLow command must preserve errno`。
+- 根因已确认：`net_wifi.c::start_8021x_wl()` 与 `start_8021x_rt()` 均先清零 errno、调用 `doSystem()`、立即捕获 errno，再使用 `rc_service_system_command_status()` 归一化原始 `system(3)` wait status。旧 checker 错误要求 `rc_service_start_status_with_errno()`；后者适用于 daemon/eval 启动返回值，不适用于 shell wait status。
+- `scripts/check_process_lifecycle_integration.py` 已按真实实现同步这两个频段和两个 RSSI 设置的共同断言，仍检查 errno 捕获及归一化调用；无产品 C 源码变更。
 
 ## 下一项第一任务
-1. 打开 Process job `161069229487` 的失败日志，定位该断言对应的 Python 检查表达式和 workflow 行号。
-2. 检查 `net_wifi.c` 5GHz 与 2.4GHz 两处 `KickStaRssiLow` 设置路径，确认 raw wait status、errno capture、normalize、日志后 errno restore 的顺序；对照 2.4GHz 路径及既有 `wireless_radio_command_error_status()` / `rc_service_lifecycle_restore_errno()` 约定。
-3. 若产品源码确有缺陷，修改源码并补回归；若仅断言陈旧，更新对应 checker。按源码→测试→单次完整 tree/commit→CAS 更新 main→核验新 SHA Actions。
-4. 本 SHA 其余 exact-head Actions 需按其 run metadata 单独核对；不得把旧 SHA 的 PASS 归给新提交。
+1. 检查本次 checker 修复提交对应的 Process lifecycle 与 AI handoff push Actions；只接受 `head_sha` 等于本次提交 SHA 的结果。若失败，依据第一个因果 traceback/log 继续修复。
+2. PENDING 不阻塞独立工作；不空等。继续路线图 P1：RC/PID 1 启动结果传播和服务生命周期，先检查 `init_router()` 的 `setsid()` 失败门、`init_router_session_identity_matches()` 对 EPERM 的约束，以及到 PID 1 启动聚合的完整调用路径。
+3. 随后沿同一调用链检查 PID-file ENOENT 与 procfs UNKNOWN、signal-mask/child-reap 失败，以及 cleanup 后 first-error 是否在 caller 聚合中保留；每次只修复有源码证据的独立缺陷。
+4. 每次写入前重新读取 live `main`，使用完整 Git tree + 单一 commit，并以 expected SHA、force=false 更新 main。
 
 ## 验证边界
-- 本轮未完成新的源码修改或测试；未声称本地测试、MIPS 构建或实机验证通过。
-- 冻结备份分支 `backup/pre-plugin-overhaul-2026-11-14` 继续只读；main-only 开发。
+- 当前环境无完整本地 checkout；本轮未执行本地 Python/C/GNU89、ASan/UBSan 或 MIPS 构建。
+- 本次 exact-head Actions 尚需核验；旧 SHA 的 FAIL 不得归因到新提交。没有本轮 XY-C1 Build/TRX/artifact 或实机验证证据；Firmware L3 与硬件 L4 均未验证。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 继续只读；所有开发仅在 `main`。
 
 ---
 
