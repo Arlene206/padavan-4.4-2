@@ -337,6 +337,8 @@ jobs:
           assert "ret=rc_first_service_start_status(firewall_status,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_rules_status))" in compact_cli_firewall
 
 
+          router = open("trunk/user/rc/src/rc.c", encoding="utf-8").read()
+          startup_test = open("trunk/user/rc/src/tests/firewall_startup_policy.c", encoding="utf-8").read()
           start = services.index("start_services_once(int is_ap_mode")
           stop = services.index("\nint\nstop_services", start)
           boot = services[start:stop]
