@@ -1,3 +1,11 @@
+## 2026-12-27 — Align DDNS lock checker with status-normalized errno handling
+
+- Exact-SHA Process lifecycle fail-closed regression #52131435407 on `c74abef3546330d2748eaa1b9835c39e13fe26b4` completed every compile/policy check but the final source integration checker failed at `intsaved_errno=errno;` for `inadyn_lifecycle_lock_finish()`.
+- The production helper intentionally normalizes errno from the operation result: success starts with zero, positive return statuses are errno values, and negative statuses use the saved errno or EIO. A failed lock release becomes the result only if the operation itself succeeded. The checker still required the older unconditional errno copy, so this was a stale assertion, not a production failure.
+- Updated the checker to assert the current status/errno precedence, capture-before-release, release-error fallback, and final errno restoration. A separate prior-SHA #52130580603 failure at the old MiniUPnP saved-errno assertion is already corrected by the existing helper-aware contract; it will be rechecked on the new exact SHA.
+
+---
+
 ## 2026-12-27 — Preserve Samba nmbd restart errno through diagnostics and storage unlock
 
 - Caller-backed review found `restart_nmbd()` could return failure while losing its originating errno: inventory/config/reload failures were logged before capture, and the common exit released process snapshots plus the shared storage lock without restoring the operation error.

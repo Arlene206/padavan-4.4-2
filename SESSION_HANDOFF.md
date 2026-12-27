@@ -1,3 +1,30 @@
+# 2026-12-27 接力检查点 — Samba errno / DDNS lifecycle checker
+
+本节为当前有效检查点。当前提交父 SHA：`8d1ad6be1d5f0c9973efa5a903697de1ec8aa840`。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 固定在 `72f4f157a084f8184b9597ca5bf334b8080e5807`，保持只读。
+
+## 最近源码提交与状态
+
+- `3124122fb9c3261ff27a3b6560bbdff8f02fd885`：Storage unmount checker 使用函数完整定义签名；Exact-SHA Storage daemon stop errno #52130739805 PASS（GNU89 policy C binary + source checker）。
+- `c74abef3546330d2748eaa1b9835c39e13fe26b4`：Firefly / Transmission / Aria public stop wrapper 修复 errno 经 storage lock release 丢失；Storage #52131435388、Aria2 #52131435298、Transmission #52131435373 PASS。Process lifecycle fail-closed #52131435407 的所有 C/host checks 通过，最终 integration checker 因 DDNS lock finish 旧断言失败；XY-C1 #52131435305、Wireless DBDC #52131435353 当时仍 pending。
+- `8d1ad6be1d5f0c9973efa5a903697de1ec8aa840`：新增 `restart_nmbd()` operation errno 保存，跨 inventory/config/reload 日志、snapshot release 与 storage unlock 恢复；新增 Samba regression 和 checker 断言。Samba run #52131991856 和该 SHA 的其他 push Actions 在最后检查时均 queued/pending，尚无 PASS 结果。
+- Process fail-closed 历史失败定位清楚：#52130580603（92dea）是 MiniUPnP checker 仍要求旧的 `int saved_errno=errno`，生产代码实际用 `miniupnpd_operation_errno(operation_status, errno)`；此 MiniUPnP checker 已在此前 helper-aware commit 修复。#52131435407 (c74) 则同类 stale check 位于 `inadyn_lifecycle_lock_finish()`，本次仅修 checker 断言，生产 Inadyn errno 逻辑保留。
+- `92dea87adc20eb14c1744ab108025a38cfbcf5cf` 的 AP/router、WAN DHCP callback、WAN route、LAN bridge、watchdog、NVRAM 等关键 suite 均有 PASS 记录；XY-C1 #52130580203 与 Wireless DBDC #52130580518 在最后可见结果仍 pending，需要重查。此历史 SHA 的 Process fail-closed FAIL 为 stale checker，不能当产品逻辑失败。
+
+## 本次 checker 修复
+
+- `scripts/check_process_lifecycle_integration.py`：把 `inadyn_lifecycle_lock_finish()` 的旧 unconditional errno capture 断言替换为真实 contract：success/positive-status/negative-status precedence、capture-before-release、release failure fallback 和最终 errno restoration。
+- 这是 checker-only 变更；新 exact-head Process lifecycle run 必须验证，不能将 c74 的旧 FAIL 直接标为 PASS。
+
+## 下一步
+
+1. 检查本次 DDNS checker 修复提交的 Process lifecycle fail-closed exact-SHA Actions；如 FAIL，读取首个失败日志并按新证据修。
+2. 检查 `8d1ad6b` Samba share configuration stability exact-SHA run，确认 `restart_nmbd()` 回归与 source-order assertions PASS；不要以 queued/pending 当作完成。
+3. 查询 c74 XY-C1 / Wireless DBDC 及 92dea XY-C1 / Wireless DBDC workflow 终态；有未完成 build 时继续独立调用点审查，不干等。
+4. 继续从 RC/service lifecycle 的直接 stop caller 深挖可复现的 errno/rollback 问题；避免再审已确认闭环的 Storage wrappers、MiniUPnP、DNSMasq、WAN DHCP 与 AP route slices。
+5. 当前无完整 local checkout；不声称本地 GNU89、MIPS/TRX 或实机测试。L3 需要同一 production SHA 的固件构建、TRX 验证与 artifact 证据；无设备证据时 L4 保持 NOT VERIFIED。
+
+---
+
 # 2026-12-27 接力检查点 — Samba nmbd restart errno 修复
 
 本节为当前有效基线。写入前 live `main` 为 `c74abef3546330d2748eaa1b9835c39e13fe26b4`；冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 为 `72f4f157a084f8184b9597ca5bf334b8080e5807`，保持只读。源码只在 main 上通过完整 tree 原子提交。

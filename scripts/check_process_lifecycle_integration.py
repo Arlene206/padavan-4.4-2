@@ -5218,7 +5218,13 @@ ddns_lock_finish = c_function_body(
     "inadyn_lifecycle_lock_finish(int lock_fd, int operation_status,"
 )
 ddns_lock_finish_compact = "".join(ddns_lock_finish.split())
-assert "intsaved_errno=errno;" in ddns_lock_finish_compact
+assert "intsaved_errno=operation_status==0?0:(operation_status>0?operation_status:(errno>0?errno:EIO));" in ddns_lock_finish_compact
+ddns_release_at = ddns_lock_finish_compact.index(
+    "if(inadyn_lifecycle_lock_release(lock_fd)!=0)"
+)
+assert ddns_lock_finish_compact.index("intsaved_errno=") < ddns_release_at
+assert "if(operation_status==0){operation_status=release_error;saved_errno=release_error;}" in ddns_lock_finish_compact
+assert ddns_lock_finish_compact.index("errno=saved_errno;") > ddns_release_at
 assert "errno=saved_errno;" in ddns_lock_finish_compact
 assert "saved_errno=release_error;" in ddns_lock_finish_compact
 
