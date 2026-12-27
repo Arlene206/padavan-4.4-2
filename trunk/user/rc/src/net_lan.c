@@ -3648,7 +3648,9 @@ lan_publish_resolver_auto(char *lan_gateway, char *lan_dname, char *lan_dns)
 			dns_count++;
 		}
 	} else {
-		foreach(word, lan_dns ? lan_dns : "", next) {
+		if (!lan_dns)
+			lan_dns = "";
+		foreach(word, lan_dns, next) {
 			if (resolver_ipv4_nameserver_is_usable(word)) {
 				fprintf(fp, "nameserver %s\n", word);
 				dns_count++;

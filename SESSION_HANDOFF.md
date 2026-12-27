@@ -9,28 +9,28 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main` before this slice: `64657d732a1bf46999b25102aa07054eee6f8b43` (`fix(dogcom): correct parser patch hunks`); this slice creates a new complete-tree main commit.
+- `main` before this slice: `1bef6e18e09bf041b94fd1322d5fb50d99827469` (`fix(dogcom): isolate parser hunks and fail fast in CI`); this slice creates a new complete-tree main commit.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - PR #1 remains closed/unmerged; all valid work was ported directly to main in `74b66ff960457379518d13c723c44a3515e6a228`. No complete local checkout is available.
 
 ## Active task
 
-- Dogcom CLI path guards remain implemented; exact SHA 457 host regression #52171229394 PASS.
-- Exact SHA 64657 Dogcom workflow #52172473604 FAILED. Build step misleadingly reported success because `make | tee` did not enable pipefail; the log shows configparse Hunk #1 failed at line 49, Hunk #2 succeeded with fuzz 2, the CLI step then failed because the binary did not exist, and the DHCP/PPPoE parser regression step was skipped.
-- The failed first hunk depended on a wide delimiter/context block despite only replacing the three tokenization lines. This follow-up narrows both parser hunks to the exact three-line source blocks and correct line positions, retaining the existing DHCP/PPPoE guard logic. The Dogcom workflow now enables `set -euo pipefail` in each shell step so package/patch failures cannot be hidden by `tee`.
-- On SHA 64657, unrelated exact-head checks passed: 802.1x #52172473536, AI handoff #52172473520, Process inventory #52172473571 and MiniUPnP suites #52172473470, #52172473517, #52172473526, #52172473558, #52172473570, #52172473480. XY-C1 #52172473523 and DBDC #52172473531 were still running at last observation. They used the failed patch and cannot validate this follow-up.
-- The module inventory now includes Dogcom; no L3 or physical router L4 validation is claimed.
-
+- Dogcom CLI and DHCP/PPPoE parser safety patch is now valid on exact SHA 1bef. Dogcom host workflow #52172811333 PASS; patch applied, package built, compiler warning gate passed, four CLI invalid-path cases and DHCP/PPPoE blank/whitespace/value-less parser harness completed successfully.
+- Exact 1bef host checks PASS: Process lifecycle inventory #52172811699, MiniUPnP select descriptor #52172811257, NFQUEUE SSDP #52172811601, SSDP M-SEARCH bounds #52172811290, workflow-size guard #52172811353, MiniUPnP lease/text input #52172811266, 802.1x #52172811276, HTTPD #52172811346, AI docs #52172811359, UDP receive framing #52172811335 and MiniUPnP parser whitespace #52172811321.
+- Exact 1bef XY-C1 #52172811298 and DBDC #52172811271 were still in progress: XY Build step active; JCG-Q10Pro and JCG-836PRO cross-builds active; TRX/binary checks and artifact uploads pending. No L3 result yet.
+- A separate exact 80f DBDC production build log #161320629402 exposed a real compiler diagnostic at net_lan.c:3651: `-Waddress` (address of lan_dns always true) and `-Wpointer/int` mismatch. Root cause is passing `lan_dns ? lan_dns : \"\"` directly to the unparenthesized `foreach(word, wordlist, next)` macro; `&wordlist[...]` binds before `?:`, so the expansion changes both type and control flow. The fix normalizes NULL into the parameter first, then passes the plain `lan_dns` identifier to foreach.
+- Extended scripts/check_lan_dhcp_deconfig.py to assert the NULL normalization precedes foreach and that the macro receives a simple identifier, preventing regression of the precedence bug.
+- Dogcom parser helper plan was not used: exact SHA 1bef minimal three-line unified hunks applied successfully and the full exact-head Dogcom workflow passed. Keep the working patch-based solution; no helper artifact was added.
+- No router L4 validation is claimed.
 ## Verification boundary
 
-- Exact SHA 457 Dogcom CLI host regression PASS.
-- Exact SHA 64657 Dogcom CI FAIL; patch application did not complete and parser harness was skipped. Do not infer L2 success from the build step's prior green label because its pipeline masked the make status.
-- This follow-up changes patch hunk scope and CI failure propagation; exact-head reruns must prove patch application, compiler warning gate, CLI invalid-path tests, and DHCP/PPPoE parser harness all PASS.
-- Exact SHA 64657 XY-C1/DBDC runs were pending when checked and are stale for the new commit. Require same-SHA target Build, TRX/binary checks and artifact upload before L3.
-- No local host test or MIPS build; no physical router L4.
+- Exact SHA 1bef dogcom CLI/parser host regression PASS (#52172811333).
+- Exact SHA 1bef Process inventory and inspected host regression workflows PASS; XY-C1 #52172811298 and DBDC #52172811271 are still in progress at last check, with Build active and TRX/artifact steps pending.
+- LAN DNS macro argument bug has a source regression assertion, but the fix is not yet Actions-validated until the new exact-head WAN DHCP callback workflow passes.
+- No local MIPS build or physical router L4 validation claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Dogcom workflow for this commit. Confirm `patch -N -p1` applies both parser hunks, the warning gate is clean, four CLI error cases pass, and the DHCP and PPPoE blank/whitespace/value-less parser tests both execute and pass.
-2. Inspect same-SHA XY-C1 and both JCG DBDC board builds through Build, TRX/RC verification and artifact upload.
-3. Fix any remaining exact-head failure before closing Dogcom; then resume the highest-priority independent P1 item in the roadmap (RC/PID 1 startup-result propagation or service lifecycle). Continue main-only atomic commits and preserve the immutable backup.
+1. Inspect exact-head WAN DHCP callback-stability regression for this LAN DNS macro fix; require the source checker and all lease/deconfig/resolver tests to PASS.
+2. Poll exact 1bef XY-C1 and DBDC production jobs through firmware Build, TRX/RC verification and artifact upload. Credit L3 only for all required steps on the same source SHA.
+3. Continue from any new compiler warning or source failure found in those builds. Dogcom parser/CLI regression is PASS on exact SHA 1bef. Keep main-only complete-tree atomic commits with expected-SHA non-forced updates and leave backup unchanged.

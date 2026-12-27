@@ -1,3 +1,15 @@
+## 2026-12-27 — Fix LAN DHCP resolver foreach macro argument precedence
+
+- Base main: 1bef6e18e09bf041b94fd1322d5fb50d99827469; result: THIS COMMIT.
+- Exact 80f DBDC cross-build log #161320629402 emitted two net_lan.c:3651 diagnostics: `-Waddress` because address of lan_dns always evaluated true, and pointer/integer mismatch in the conditional expression.
+- Root cause: foreach expands `&wordlist[strspn(wordlist, " ")]` without parenthesizing its macro argument. Passing `lan_dns ? lan_dns : ""` changes C operator binding; the expression becomes `&lan_dns ? lan_dns : ...`, making the address test always true and causing pointer/integer mismatch.
+- Normalize a NULL DHCP lease DNS pointer to the empty string in a separate statement, then pass the simple `lan_dns` identifier to foreach. This preserves the existing empty-list behavior and lets the macro skip leading spaces correctly.
+- Added source regression assertions in check_lan_dhcp_deconfig.py to require the NULL fallback before the foreach invocation and forbid passing the conditional expression directly.
+- Exact SHA 1bef Dogcom host workflow #52172811333 PASS, including main.c/configparse.c patch application, compiler warning gate, four CLI invalid-path cases and DHCP/PPPoE blank/missing-value parser tests. Exact 1bef host checks Process inventory #52172811699, HTTPD #52172811346, 802.1x #52172811276, AI docs #52172811359 and listed MiniUPnP suites PASS.
+- Exact 1bef XY-C1 #52172811298 and DBDC #52172811271 were still building at last poll; TRX and artifact checks remained pending. No L3 pass claimed.
+- No local firmware build or physical router L4 validation claimed.
+
+---
 ## 2026-12-28 05:16 UTC+8 — Make dogcom parser patch context minimal and propagate CI build failures
 
 - Base main: `64657d732a1bf46999b25102aa07054eee6f8b43`; result: THIS COMMIT.
