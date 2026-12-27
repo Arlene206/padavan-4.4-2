@@ -1,3 +1,12 @@
+## 2026-12-26 — Fix compact 802.1x checker launch token
+
+- Exact production SHA `42216747759c87ce0faf5b1d56b7b99f492f358a`, Process workflow `52029321631`, failed step 128. The Python checker removes all whitespace from the function body but its expected compact launch token retained spaces after the commas in `eval(...)`; that assertion could never match either band.
+- Corrected expected 5GHz and 2.4GHz launch tokens to the whitespace-free representation. The required order (eval → errno capture → normalize → diagnostic) remains asserted; no product C source changed.
+- Exact e20 SHA `e20e8e41bdcba746f1d676e40d61c3902ceee155`: DNSMasq lifecycle `52029455615` PASS (26/26); AI handoff, 802.1x event loop, MiniUPnP SSDP/UDP/options/select/network/lease/NFQUEUE and HTTPD checks all PASS. Process workflow did not trigger on e20 because its checker was unchanged.
+- Exact 422 Process inventory `52029321704` PASS; XY-C1 `52029321652` was still building at last poll. Process steps 129–152 were skipped after step 128. Local tests NOT RUN.
+
+---
+
 ## 2026-12-26 — Align SmartDNS startup rollback call-count checker
 
 - Exact SHA `42216747759c87ce0faf5b1d56b7b99f492f358a`, DNSMasq lifecycle run `52029321712`, failed Python source assertion `start.count("smartdns_start_config_rollback") == 11` at line 468. The MD5 digest-read error branch correctly added one transactional rollback call, so actual count is 12.

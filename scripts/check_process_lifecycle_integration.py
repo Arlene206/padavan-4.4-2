@@ -2763,7 +2763,7 @@ for band, function_body, daemon, interface_name in (
 ):
     compact = "".join(function_body.split())
     launch = (
-        f'errno=0;start_status=eval("{daemon}", "-i", {interface_name});'
+        f'errno=0;start_status=eval("{daemon}","-i",{interface_name});'
         "operation_errno=errno;"
         "start_status=rc_service_start_status_with_errno(0,start_status,operation_errno);"
     )
