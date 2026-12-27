@@ -352,9 +352,8 @@ for public_signature, diagnostic in (
     lock_branch = public[public.index("if(lock_fd<0)"):]
     capture = lock_branch.index("lock_errno=errno>0?errno:EIO;")
     diagnostic_at = lock_branch.index(diagnostic_compact)
-    restore = lock_branch.index("miniupnpd_lock_failure_restore_errno(lock_errno)")
+    restore = lock_branch.index("returnminiupnpd_lock_failure_restore_errno(lock_errno);")
     assert capture < diagnostic_at < restore
-    assert "returnminiupnpd_lock_failure_restore_errno(lock_errno);" in lock_branch[restore:]
     if "firewall_rules_status_out" in public_signature:
         output = lock_branch.index("*firewall_rules_status_out=lock_errno;")
         assert diagnostic_at < output < restore
