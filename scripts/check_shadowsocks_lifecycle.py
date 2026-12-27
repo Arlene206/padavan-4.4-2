@@ -229,6 +229,7 @@ require('ss_create_private_stage_dir "$ss_gfw_persistent_dir" shadowsocks-gfwlis
         "partial-gfwlist-copy" in start_status_test and
         ipset_rules.count("ss_prepare_gfwlist_config || return $?") == 2 and
         "Shadowsocks GFWList setup status propagation regression: PASS" in start_status_test,
+        "Shadowsocks GFWList successful staged publication regression: PASS" in start_status_test and
         "both router and GFW modes must preserve mkdir, copy and Lua generator errors")
 domain_config_builder = shell_function(rules_script, "ss_build_domain_config")
 domain_config_publisher = shell_function(rules_script, "ss_publish_domain_configs")

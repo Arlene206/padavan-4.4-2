@@ -1836,6 +1836,30 @@ grep -q '^lua:' "$CALL_LOG" || fail "ipset_r did not exercise the GFWList genera
 [ ! -e "$GFW_OUTPUT" ] || fail "failed GFWList generation left a published output"
 echo "Shadowsocks GFWList setup status propagation regression: PASS"
 
+# Successful GFWList setup must atomically publish both persistent and
+# runtime files, and leave no private staging directories behind.
+rm -f "$GFW_CONFIG" "$GFW_OUTPUT"
+: > "$CALL_LOG"
+if gfw_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+	MOCK_RUNMODE=router MOCK_GFW_DIR="$GFW_DIR" MOCK_GFW_CONFIG="$GFW_CONFIG" \
+	MOCK_GFW_OUTPUT="$GFW_OUTPUT" sh "$IPSET_RULE_FIXTURE"); then
+	:
+else
+	fail "ipset_r fixture could not execute successful GFWList setup"
+fi
+[ "$gfw_status" -eq 0 ] || fail "ipset_r rejected successful GFWList setup"
+[ "$(cat "$GFW_CONFIG")" = 'example.org' ] ||
+	fail "ipset_r did not publish the complete persistent GFWList source"
+[ "$(cat "$GFW_OUTPUT")" = 'generated-gfw-list' ] ||
+	fail "ipset_r did not publish the generated runtime GFWList output"
+gfw_copy_stage_count=$(find "$GFW_DIR" -mindepth 1 -maxdepth 1 -type d \
+	-name '.shadowsocks-gfwlist-copy.*' | wc -l | tr -d ' ')
+gfw_output_stage_count=$(find "$TMP_DIR/dnsmasq.dom" -mindepth 1 -maxdepth 1 -type d \
+	-name '.shadowsocks-gfwlist-output.*' | wc -l | tr -d ' ')
+[ "$gfw_copy_stage_count" -eq 0 ] && [ "$gfw_output_stage_count" -eq 0 ] ||
+	fail "ipset_r left private GFWList staging directories after successful publication"
+echo "Shadowsocks GFWList successful staged publication regression: PASS"
+
 
 # ipset -! tolerates duplicate members but still reports real backend failures.
 # Every requested member must be added or the owning firewall stage must stop.
