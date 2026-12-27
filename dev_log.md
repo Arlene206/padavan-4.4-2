@@ -1,3 +1,14 @@
+## 2026-12-26 — Recover dropped watchdog Wi-Fi state notifications
+
+- Found a caller-backed lifecycle gap: notify_watchdog_wifi() silently discarded ENOENT/ESRCH from the identity-bound PID-file signal. A stopped/missing watchdog therefore missed manual radio/guest state changes, while callers continued their transition without first restoring the monitor.
+- notify_watchdog_wifi() now returns normalized errno-style status. On ENOENT/ESRCH it invokes the existing start_watchdog() tri-state/process-identity/readiness path, then retries the same band notification against the published PID/start-time identity. Other errors remain fatal and visible.
+- Manual radio/guest ON transitions now require successful watchdog notification before NVRAM writes or runtime activation. Direct runtime radio toggle remains best-effort so an OFF request can still shut hardware down when watchdog recovery fails.
+- Added watchdog_wifi_notification_error() policy and GNU89/ASan/UBSan cases for valid/invalid bands, stale identity recovery, start/retry errors and errno normalization. Extended Process source integration checks and the Process workflow path filters/test step.
+- Exact Process 52041623371 PASS (156/156), Wireless radio 52041623200 PASS (26/26), LAN/settle 52041623161 PASS (9/9), detect_link 52041623505 PASS (14/14). Stale checker-only expectations were corrected in 94d0a7c, 74f6b63, and b7cf009; exact watchdog signal workflow 52042133318 on b7cf009 PASS (17/17), AI handoff 52042133307 PASS (7/7), HTTPD auth 52042133282 PASS (59/59), and workflow-size guard 52042133285 PASS (5/5).
+- XY-C1 52041623440 and DBDC 52041623241 are still IN_PROGRESS on production SHA fa4c30e129343c70d11de918972ab9fcfabe54f2; no L3 claim yet. Earlier exact ac2c44e firmware validation has since completed: XY-C1 52040177088 and both-board DBDC 52040177318 PASS, so L3 is verified for ac2c44e only. Physical-router L4 NOT VERIFIED; local full C/Python suite NOT RUN.
+
+---
+
 ## 2026-12-26 — Record DHCPv6 IA checker and WAN-renew validation checkpoints
 
 - DHCPv6 IA publication checker follow-up `fee7d3a9c969128f0c7c51e508b8e69d59f96b23` corrected a coordinate-space mismatch: the ifindex-close offset and the surrounding source-order offsets now all refer to the compacted source string. Exact workflow run `52024447515` completed SUCCESS; the change was checker-only.
