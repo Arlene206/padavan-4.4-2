@@ -1294,6 +1294,7 @@ pidfile_read_identity_body = c_function_body(
 pidfile_read_identity_compact = "".join(pidfile_read_identity_body.split())
 assert "process_pidfile_confirm_missing_identity_absent(path,&recheck_snapshot)" in pidfile_read_identity_compact
 assert "test_process_pidfile_batch_missing_authority_uses_shared_recheck" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
+assert "test_process_pidfile_batch_recheck_allows_authorized_sibling" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "test_process_pidfile_batch_recheck_rejects_untracked_generation" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "assert(fake.inventory_scans == 3)" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "process_pidfile_confirm_identity_absent" not in pidfile_identity_helper_compact

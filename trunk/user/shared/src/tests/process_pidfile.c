@@ -1277,6 +1277,76 @@ test_process_pidfile_batch_recheck_rejects_untracked_generation(
 }
 
 static void
+test_process_pidfile_batch_recheck_allows_authorized_sibling(const char *argv0)
+{
+	char live_path[] = "/tmp/process-pidfile-batch-live.XXXXXX";
+	char stale_path[] = "/tmp/process-pidfile-batch-stale.XXXXXX";
+	const char *pidfile_paths[2];
+	const char *process_name;
+	const char *slash;
+	struct pidfile_identity_fake_context fake;
+	pid_t live_pid = 0, stale_pid;
+	unsigned long long live_start_time = 0;
+	char record[64];
+	ssize_t count, written;
+	int live_fd, stale_fd, scan_error;
+	int record_length;
+	enum process_presence state;
+
+	assert(argv0 != NULL && *argv0 != 0);
+	slash = strrchr(argv0, '/');
+	process_name = slash ? slash + 1 : argv0;
+	assert(*process_name != 0);
+
+	live_fd = mkstemp(live_path);
+	assert(live_fd >= 0);
+	assert(close(live_fd) == 0);
+	assert(unlink(live_path) == 0);
+	assert(process_pidfile_write(live_path, process_name) == 0);
+
+	live_fd = open(live_path, O_RDONLY);
+	assert(live_fd >= 0);
+	count = read(live_fd, record, sizeof(record));
+	assert(count > 0 && (size_t)count < sizeof(record));
+	assert(close(live_fd) == 0);
+	assert(process_pidfile_parse_record(record, (size_t)count,
+					     &live_pid, &live_start_time) == 0);
+	assert(live_pid == getpid());
+
+	stale_fd = mkstemp(stale_path);
+	assert(stale_fd >= 0);
+	stale_pid = live_pid + 100000;
+	assert(stale_pid > 1 && stale_pid != live_pid);
+	record_length = snprintf(record, sizeof(record), "%ld %llu\n",
+				 (long)stale_pid, live_start_time + 1ULL);
+	assert(record_length > 0 && (size_t)record_length < sizeof(record));
+	written = write(stale_fd, record, (size_t)record_length);
+	assert(written == record_length);
+	assert(close(stale_fd) == 0);
+
+	/*
+	 * The final shared procfs snapshot contains the live sibling process.
+	 * It is safe to ignore that same-name process only because another
+	 * batch entry has already validated its exact PID/start-time identity.
+	 */
+	pidfile_identity_fake_init(&fake, live_pid, process_name, argv0,
+				   live_start_time);
+	pidfile_paths[0] = live_path;
+	pidfile_paths[1] = stale_path;
+	scan_error = -1;
+	errno = 0;
+	state = process_pidfile_read_identity_set_with_ops(
+		pidfile_paths, 2, process_name, &scan_error,
+		&pidfile_identity_fake_ops, &fake);
+	assert(state == PROCESS_PRESENCE_RUNNING);
+	assert(scan_error == 0);
+
+	assert(unlink(live_path) == 0);
+	assert(unlink(stale_path) == 0);
+}
+
+
+static void
 test_process_pidfile_batch_missing_authority_uses_shared_recheck(
 	const char *argv0)
 {
@@ -1497,6 +1567,7 @@ int main(int argc, char **argv)
 	test_process_pidfile_pid_reuse_generation_change_is_unknown(argv[0]);
 	test_process_pidfile_pid_reuse_after_snapshot_is_unknown(argv[0]);
 	test_process_pidfile_batch_recheck_rejects_untracked_generation(argv[0]);
+	test_process_pidfile_batch_recheck_allows_authorized_sibling(argv[0]);
 	test_process_pidfile_batch_missing_authority_uses_shared_recheck(argv[0]);
 	test_process_pidfile_pid_reuse_during_identity_validation_is_unknown(argv[0]);
 	test_process_pidfile_set_publication_after_snapshot(argv[0]);
