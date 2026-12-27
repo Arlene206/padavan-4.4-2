@@ -117,12 +117,28 @@ assert ' -b "$bind_address" -p "$bind_port" ' in launcher_script
 assert "int dnsforwarder_start_status, dnsforwarder_start_errno;" in dns_boot_block
 assert "if (protected_listeners_boot_start_allowed)" in dns_boot_block
 assert "dnsforwarder_start_status = start_dnsforwarder();" in dns_boot_block
-assert "dnsforwarder_start_status = stop_dnsforwarder();" in dns_boot_block
-assert "DNS Forwarder startup skipped: router firewall startup was not verified" in dns_boot_block
+assert "DNS Forwarder startup skipped: pre-service firewall listener containment completed" in dns_boot_block
+
+# A denied wildcard-bound daemon is stopped by the pre-service listener
+# barrier before start_services_once(), not inside its start-status block.
+protected_stop_registry = services.split(
+    "services_protected_listener_boot_stop_functions[]", 1
+)[1].split("};", 1)[0]
+assert "#if defined(APP_DNSFORWARDER)" in protected_stop_registry
+assert "stop_dnsforwarder" in protected_stop_registry
+boot_listener_preflight = function_body(
+    services,
+    "services_prepare_boot_listener_policy(int allow_protected_listeners,",
+)
+boot_listener_preflight_compact = "".join(boot_listener_preflight.split())
+assert "firewall_startup_policy_stop_boot_listener_groups_if_denied(" in boot_listener_preflight
+assert "services_protected_listener_boot_stop_functions" in boot_listener_preflight
+assert "&protected_result" in boot_listener_preflight
+assert "protected_result.saved_errno" in boot_listener_preflight
+assert "return status;" in boot_listener_preflight
 assert "DNS Forwarder boot startup/containment failed (status=%d)" in dns_boot_block
 dns_boot_block_compact = "".join(dns_boot_block.split())
 assert "errno=0;dnsforwarder_start_status=start_dnsforwarder();dnsforwarder_start_errno=errno;" in dns_boot_block_compact
-assert "errno=0;dnsforwarder_start_status=stop_dnsforwarder();dnsforwarder_start_errno=errno;" in dns_boot_block_compact
 assert ("start_status=rc_service_start_status_with_errno("
         "start_status,dnsforwarder_start_status,dnsforwarder_start_errno);") in dns_boot_block_compact
 assert "rc_first_service_start_status(start_status,dnsforwarder_start_status)" not in dns_boot_block_compact
