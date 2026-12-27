@@ -1,3 +1,10 @@
+## 2026-12-27 — PID1 reap-queue checker delimiter correction
+
+- Follow-up to `628c62876082ec1c8dfd592c8f1708793fc0f2b3`: make the source checker delimit the queue helper at the literal `#endif` token. This avoids an escaped-newline mismatch in the checker while leaving the new queue validation, runtime tests, and fail-closed production behavior unchanged.
+- Parent SHA: `628c62876082ec1c8dfd592c8f1708793fc0f2b3`. Re-run the BusyBox PID1 reap-queue workflow on this exact checker SHA; no local execution is claimed.
+ 
+---
+
 ## 2026-12-27 — BusyBox PID 1 拒绝损坏的 deferred-reap PID 批次
 
 - 发现 `init_reap_queue_drain()` 只验证 count/capacity，却没有验证每个 queued PID。若队列内容损坏为 0/负数或无法往返转换的 pid_t，旧实现会把错误元素复制出去并清空队列；`mark_terminated()` 会忽略非正 PID，导致旧 action 的 PID generation 未被清除，后续 fork 可能复用 PID 时破坏 PID1 reap 边界。

@@ -102,7 +102,7 @@ assert "queue->count = 0;" in QUEUE
 drain_policy = section(
     QUEUE,
     "init_reap_queue_drain(struct init_reap_queue *queue",
-    "\\n#endif",
+    "#endif",
 )
 assert "stored_pid = queue->pids[i];" in drain_policy
 assert "pid = (pid_t)stored_pid;" in drain_policy
