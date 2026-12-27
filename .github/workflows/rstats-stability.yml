@@ -487,7 +487,7 @@ jobs:
           pid_signal = compact_notify_rstats_time.index('process_pidfile_signal(RSTATS_PID_FILE,"rstats",SIGHUP)', ready_start)
           assert config_gate < ready_start < pid_signal
           assert "rstats_time_notification_status(" in compact_notify_rstats_time
-          assert "return rstats_lifecycle_lock_finish(" in compact_notify_rstats_time
+          assert "returnrstats_lifecycle_lock_finish(" in compact_notify_rstats_time
           assert "int notify_rstats_time(void);" in header
           assert "int notify_rstats_time(void)" not in rstats
           notification_policy = (src / "rstats_notification_policy.h").read_text()

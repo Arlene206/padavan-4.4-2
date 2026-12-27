@@ -1,3 +1,11 @@
+## 2026-12-27 — Repair compact-token assertion in RStats CI contract
+
+- The exact-head RStats workflow for `9fab3e8e9a75f621894735408f162f9690a30027` failed in the deferred-dispatch source contract. The checker removed all whitespace from `notify_rstats_time()` and then searched for a token that still contained spaces, so the assertion was unsatisfiable despite the expected return path being present. Aligned the assertion token with the compacted source representation.
+- Regression: the existing `rstats-stability` job reruns its GNU89 tests and the complete deferred-dispatch/atomic-storage source contract.
+- Parent SHA: `9fab3e8e9a75f621894735408f162f9690a30027`. Exact-head Actions: pending.
+
+---
+
 ## 2026-12-27 — Include RStats notification policy in pull-request triggers
 
 - Post-commit trigger audit found the new RStats policy header was included in the push filter and workflow's watched-path contract, but not the pull-request filter. Added the missing PR path so edits to the policy run the same GNU89/ASan/UBSan and source-contract suite before merge.
