@@ -191,12 +191,67 @@ require("errno=0;vpn_start_status=start_vpn_server();vpn_start_errno=errno;" in 
         "start_status=rc_service_start_status_with_errno(start_status,vpn_start_status,vpn_start_errno);" in boot_services_compact and
         "rc_first_service_start_status(start_status,vpn_start_status)" not in boot_services_compact,
         "boot must log VPN startup failures and preserve captured errno in first-error aggregation")
-vpn_stop_boot_compact = boot_services_compact
-require("int vpn_stop_status, vpn_stop_errno;" in boot_services and
-        "errno=0;vpn_stop_status=stop_vpn_server();vpn_stop_errno=errno;" in vpn_stop_boot_compact and
-        "start_status=rc_service_start_status_with_errno(start_status,vpn_stop_status,vpn_stop_errno);" in vpn_stop_boot_compact and
-        "rc_first_service_start_status(start_status,vpn_stop_status)" not in vpn_stop_boot_compact,
-        "firewall/WAN-rejected VPN containment must preserve stop errno in the first-error aggregate")
+# VPN/WireGuard revocation is a separate pre-service barrier, not part of
+# start_services_once(): every denied remote listener must be stopped before
+# any later service startup can expose it.
+remote_stop_registry = services.split(
+    "services_remote_listener_boot_stop_functions[] = {", 1
+)[1].split("\n};", 1)[0]
+require("stop_vpn_server" in remote_stop_registry and
+        "#if defined(APP_WIREGUARD)" in remote_stop_registry and
+        "stop_wireguard" in remote_stop_registry,
+        "pre-service remote listener registry must contain VPN and guarded WireGuard stop hooks")
+
+boot_listener_preflight = body_definition(
+    services, "services_prepare_boot_listener_policy("
+)
+boot_listener_preflight_compact = "".join(boot_listener_preflight.split())
+for token in (
+    "firewall_startup_policy_stop_boot_listener_groups_if_denied(",
+    "allow_remote_listeners,",
+    "services_remote_listener_boot_stop_functions,",
+    "&remote_result,",
+    "remote_result.status",
+    "remote_result.saved_errno",
+    "first_errno=remote_result.saved_errno",
+    "if(status!=0)errno=first_errno;",
+    "returnstatus;",
+):
+    require(token in boot_listener_preflight_compact,
+            "remote VPN pre-service stop contract missing: " + token)
+require('"remote VPN listener pre-service containment failed (status=%d errno=%d)"' in
+        boot_listener_preflight and
+        "remote_result.status, remote_result.saved_errno" in boot_listener_preflight,
+        "remote VPN containment failure must be logged with the captured operation errno")
+
+firewall_startup_policy_test = read(
+    "trunk/user/rc/src/tests/firewall_startup_policy.c"
+)
+for marker in (
+    "test_boot_listener_preflight_attempts_all_groups_and_preserves_each_errno",
+    "test_boot_listener_preflight_ap_mode_still_stops_remote_and_upnp",
+):
+    require(marker in firewall_startup_policy_test and marker + "();" in firewall_startup_policy_test,
+            "boot listener policy regression is missing or not invoked: " + marker)
+
+init_router = body_definition(rc, "init_router(void)")
+containment_call = init_router.index(
+    "boot_listener_containment_status = services_prepare_boot_listener_policy("
+)
+containment_failure = init_router.index(
+    "if (boot_listener_containment_status != 0)", containment_call
+)
+containment_fatal = init_router.index(
+    "return INIT_ROUTER_RESULT_FATAL;", containment_failure
+)
+service_start = init_router.index(
+    "start_services_once(", containment_call
+)
+require(containment_call < containment_failure < containment_fatal < service_start,
+        "PID 1 must abort on unconfirmed listener containment before starting services")
+require("stop_vpn_server()" not in boot_services and
+        "stop_wireguard()" not in boot_services,
+        "remote listener teardown must not be deferred into ordinary service startup")
 net_ppp=read("trunk/user/rc/src/net_ppp.c")
 xl2tpd_control_fifo=read("trunk/user/rc/src/vpn_client_control_fifo.h")
 xl2tpd_control_policy=read("trunk/user/rc/src/xl2tpd_control_policy.h")

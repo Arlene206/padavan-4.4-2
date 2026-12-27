@@ -1,45 +1,42 @@
 # Cross-session execution mandate
 
-Recover once, then execute. Before context exhaustion, finish the current safe slice and update this handoff with the resulting commit SHA, exact-SHA test evidence, and the next concrete task. An audit is a means, not the default endpoint. Each logical task uses one atomic main commit: create all changed blobs and one complete Git tree before creating the commit, then advance `main` with a non-forced compare-and-swap using the expected SHA. Do not create development branches or PRs, and never alter the immutable backup.
+Recover once, then execute. Before context exhaustion, finish the current safe slice and update this handoff with the resulting source baseline, exact-SHA test evidence, and the next concrete task. Each logical task uses one atomic main commit: create all changed blobs and one complete Git tree before creating the commit, then advance `main` with a non-forced compare-and-swap using the expected SHA. Do not create development branches or PRs, and never alter the immutable backup.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA for this checker correction: `ac9a0c941f1d5962822958fd9a2b9a37294858f6`.
+- Live parent `main` SHA for THIS checker/doc slice: `285bc34915b44bbc581ffe675f0e968f2dee8707`.
+- Active production/source baseline: `321d411cdc1621681fda58071423a78c142bed3c`; the intervening `285bc34915b44bbc581ffe675f0e968f2dee8707` commit aligned MiniUPnP and firewall source-checkers without changing production C.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - PR #1 remains closed/unmerged.
-- No complete local checkout is available; do not claim local build/ASan, MIPS/uClibc, TRX, firmware or hardware verification.
+- No complete local checkout is available. Do not claim local host tests, ASan, MIPS/uClibc build, TRX, firmware or hardware validation.
 
-## Active task
+## Active task and implementation state
 
-The latest Wireless radio state run exposed a checker-only whitespace mismatch:
+Close the exact-head validation of the boot firewall/WAN listener containment barrier. The implementation is already present on main and the related policy tests exist:
 
-- Production APCLI auto-connect command handling was updated in `44932cc38d5a738b4f978ee201cfa2a82553a6ba` to clear errno, capture it immediately after `doSystem()`, normalize wait/system errors, and propagate the normalized status into startup rollback.
-- The following checker adjustment `ac9a0c941f1d5962822958fd9a2b9a37294858f6` compared a whitespace-stripped function body against a token that still contained one space after the comma.
-- Exact Wireless radio state run #52139722198 on ac9a failed only at `scripts/check_guest_lan_isolation_status.py:744`, after the radio/interface, EEPROM/LED, SKU publication, region, bridge membership and guest-isolation regressions passed. This commit corrects the compact expected token; production source is unchanged.
-- On parent ac9a, Process inventory #52139722132 was IN_PROGRESS and HTTPD Authentication/Security #52139722169 was SUCCESS. Do not treat pending as pass.
-
-## Recent milestones
-
-- `6dadda1e727ca5b9023918450d9cab0a9113b320`: DBDC peer-band restoration retry fix.
-- `44932cc38d5a738b4f978ee201cfa2a82553a6ba`: APCLI command errno normalization in startup rollback.
-- `ac9a0c941f1d5962822958fd9a2b9a37294858f6`: APCLI source checker adjusted; failed only its whitespace assertion.
-- `eaa9fdf3c76a5f9c9ab8a8067f2119cb8c8f4276`: Process inventory logger stop checker corrected; exact Process inventory PASS.
-- PID 1 notification #52136381304 and AI docs #52136381220 passed on `38bf9960aa09ee6367a3f4dcc10ab2a52bd82beb`.
-- Logger #52134666163 passed on `0e7d03bc0afa14eabf61b68f34bd5c69781c0f1c`; Crond #52135355028 passed on `d20f33020451f6d255e9b90d9b6d2f92f8ed086c`.
+- `trunk/user/rc/src/services.c`: `services_prepare_boot_listener_policy()` independently attempts protected wildcard, remote VPN/WireGuard, and UPnP stop groups. The remote stop registry contains `stop_vpn_server` and conditionally `stop_wireguard`; UPnP uses `stop_upnp` under its lifecycle lock. Each group records its own result and saved errno.
+- `trunk/user/rc/src/firewall_startup_policy.h` and `tests/firewall_startup_policy.c`: group execution preserves each errno, attempts later groups after an earlier failure, checks AP-mode cleanup of remote VPN and UPnP, and skips all groups only when all are authorized.
+- `trunk/user/rc/src/rc.c`: `init_router()` invokes the containment barrier and returns `INIT_ROUTER_RESULT_FATAL` on an unconfirmed stop before calling `start_services_once()`.
+- `start_services_once()` is intentionally responsible for startup, not the pre-service VPN stop. The old VPN checker assertion that expected `vpn_stop_status` inside that function was stale and is replaced in THIS commit by checks for the remote stop registry, saved errno, AP-mode tests, and PID 1's abort-before-start ordering.
+- Other stale UPnP/firewall assertions on parent `321d411` were repaired in commit `285bc34915b44bbc581ffe675f0e968f2dee8707`. Its exact-head Firewall Startup Stability #52145793747, MiniUPnP daemon lifecycle signal #52145793741, and MiniUPnP atomic configuration #52145793782 all completed SUCCESS.
+- On parent `285bc349...`, Process inventory #52145793773 and XY-C1 Firmware Validation #52145793762 were IN_PROGRESS at the last exact-head check. Treat them as pending until queried again.
+- Earlier VPN server lifecycle run #52145433223 on `321d411...` failed only because `scripts/check_vpn_server_lifecycle.py` expected the removed in-function VPN stop code. THIS commit repairs that checker; the VPN workflow result for THIS commit remains to be checked.
 
 ## Exact first action for the next GPT
 
-1. Query push Actions for the exact main SHA created by THIS COMMIT; verify Wireless radio state first. If it fails, inspect the precise failed step and fix the next real contract issue without weakening production assertions.
-2. Poll Process inventory and HTTPD Authentication/Security runs triggered by parent ac9a; check whether their pending states changed.
-3. Resume the boot firewall/WAN listener containment task: move protected wildcard, VPN/WireGuard and UPnP stop checks to a pre-service startup phase, capture errno for each independent group, and abort PID 1 initialization if any denied listener group cannot be confirmed stopped. Include AP-mode UPnP cleanup. Add policy tests and source-checker coverage.
-4. Continue source/test → one atomic commit → exact-SHA Actions. Use complete Git tree/commit creation and non-forced expected-SHA CAS. Pending means continue independent work.
+1. Fetch the live `main` SHA and query push Actions for THIS commit's exact SHA. Check VPN server lifecycle first, then Process inventory and AI handoff documentation; inspect the failed job logs for any genuine remaining contract mismatch. Do not count the parent `321d411` failure as the result of the corrected checker.
+2. Reconcile any pending Process inventory / XY-C1 runs on `285bc34915b44bbc581ffe675f0e968f2dee8707`; do not poll repeatedly or wait idly.
+3. Once the containment checks pass on the exact landed SHA, close this active barrier task and select the next high-priority stability defect from the whole-repository roadmap rather than re-auditing firewall/UPnP work.
+4. Continue source/test → one atomic commit → exact-SHA push Actions. Create complete Git trees and use non-forced expected-SHA updates only.
 
 ## Verification boundary
 
-- This checker correction makes no production C change. No local test/build result is claimed.
+- THIS commit changes a Python source checker plus this handoff and `dev_log.md`; no production C change.
+- Existing firewall policy regressions passed through Firewall Startup Stability #52145793747 on parent `285bc349...`; no local execution is claimed.
+- Exact-head VPN and AI handoff documentation Actions for THIS commit are pending until queried.
 - Production firmware L3 is NOT VERIFIED; physical-router L4 is NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live repository state before ending and record the current task, commit SHA, tests, exact-SHA CI states and the exact first action for the next GPT. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. The checkpoint is mandatory; a document edit is conditional. If these facts and the exact first action remain accurate, leave the handoff untouched and do not create a no-op commit.
+Every session MUST inspect live repository state before ending and record the active task, source baseline, exact-SHA Actions states and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. The checkpoint is mandatory; a document edit is conditional. If these facts and the exact first action remain accurate, leave the handoff untouched and do not create a no-op commit.

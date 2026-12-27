@@ -1,3 +1,12 @@
+## 2026-12-27 — Align VPN lifecycle checker with pre-service listener containment
+
+- The exact-head VPN server lifecycle run #52145433223 on `321d411cdc1621681fda58071423a78c142bed3c` failed because `scripts/check_vpn_server_lifecycle.py` still required VPN stop/errno aggregation inside `start_services_once()`. Production now performs fail-closed VPN/WireGuard teardown through `services_prepare_boot_listener_policy()` before ordinary service startup.
+- Replaced the stale assertion with source-contract checks for the guarded VPN/WireGuard stop registry, independent remote-group errno capture/logging, the existing AP-mode/all-groups policy regressions, and `init_router()` aborting before `start_services_once()`. No production C changed.
+- Parent `285bc34915b44bbc581ffe675f0e968f2dee8707`: Firewall Startup Stability #52145793747 PASS; MiniUPnP daemon lifecycle signal #52145793741 PASS; MiniUPnP atomic configuration #52145793782 PASS. Process inventory #52145793773 and XY-C1 Firmware Validation #52145793762 were PENDING at last check. VPN and AI handoff documentation Actions for THIS COMMIT must be checked on its exact SHA.
+- No complete local checkout or local tests/build were available; firmware L3 and hardware L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-27 — Restore mandatory pre-exhaustion handoff checkpoint wording
 
 - Exact AI handoff documentation run #52140280036 on `8a33485fef5542136900d6325dc6e862db5b27b8` failed because `SESSION_HANDOFF.md` omitted the required phrase `Before context exhaustion`. The existing checkpoint sections and other mandatory checkpoint phrases were retained.
