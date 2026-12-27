@@ -537,11 +537,31 @@ pid1_signal_take_console_shell_reaped(pid1_signal_state_t *state)
 	return 1;
 }
 
-/* Detached console tracking is safe only when PID 1 can reap SIGCHLD. */
+/*
+ * If SIGCHLD installation fails, signal delivery cannot wake PID 1. Keep a
+ * permanent, bounded main-loop poll rather than leaving terminated children
+ * as zombies.
+ */
 static inline int
-pid1_signal_console_shell_async_allowed(int sigchld_handler_status)
+pid1_signal_reap_polling_required(int sigchld_handler_status)
 {
-	return sigchld_handler_status == 0;
+	return sigchld_handler_status != 0;
+}
+
+/* Polling can stop only after an installed handler is usable and unblocked. */
+static inline int
+pid1_signal_reap_polling_can_resume(int sigchld_handler_status,
+				    int mask_recovery_status)
+{
+	return sigchld_handler_status == 0 && mask_recovery_status == 0;
+}
+
+/* A detached console child is safe with either an installed handler or polling. */
+static inline int
+pid1_signal_console_shell_async_allowed(int sigchld_handler_status,
+					int reap_polling)
+{
+	return sigchld_handler_status == 0 || reap_polling != 0;
 }
 
 typedef pid_t (*pid1_signal_waitpid_fn)(pid_t, int *, int);

@@ -1418,6 +1418,12 @@ init_main_loop(void)
 	/* Setup signal handlers while SIGUSR1 is blocked. */
 	signal_status = pid1_signal_status_merge(
 		signal_status, init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status));
+	if (pid1_signal_reap_polling_required(sigchld_handler_status)) {
+		pid1_sigchld_reap_polling = 1;
+		logmessage(LOGNAME,
+			   "PID 1 SIGCHLD handler unavailable; enabling periodic child reaping (status=%d)",
+			   sigchld_handler_status);
+	}
 	if (signal_status != 0)
 		logmessage(LOGNAME,
 			   "PID 1 signal setup incomplete (status=%d); router startup disabled",
@@ -1537,8 +1543,9 @@ init_main_loop(void)
 		       !signal_state.alarm_pending &&
 		       !signal_state.reap_pending &&
 		       (!signal_state.shutdown_pending || shutdown_handled)) {
-			/* Poll and attempt recovery before any blocking or console delay. */
-			if (pid1_sigchld_reap_polling)
+			/* Poll while children exist; otherwise still launch a recovery shell. */
+			if (pid1_sigchld_reap_polling &&
+			    (noconsole || signal_state.console_shell_pid))
 				break;
 			if (pid1_signal_take_console_shell_reaped(&signal_state) &&
 			    !signal_state.shutdown_pending) {
@@ -1683,7 +1690,8 @@ init_main_loop(void)
 				}
 				wait_mask_ready = 0;
 				if (run_shell(0, pid1_signal_console_shell_async_allowed(
-					    sigchld_handler_status)) < 0)
+					    sigchld_handler_status,
+					    pid1_sigchld_reap_polling)) < 0)
 					sleep(1);
 				mask_status = init_signal_mask_update(
 					SIG_BLOCK, &wait_mask, NULL,
@@ -1727,11 +1735,12 @@ init_main_loop(void)
 					mask_recovery_status = init_signal_mask_update(
 						SIG_UNBLOCK, &child_reap_mask, NULL,
 						"restore SIGCHLD delivery for child reaping");
-				if (mask_recovery_status == 0) {
+				if (pid1_signal_reap_polling_can_resume(
+					    sigchld_handler_status, mask_recovery_status)) {
 					pid1_sigchld_reap_polling = 0;
 					logmessage(LOGNAME,
 						   "PID 1 restored SIGCHLD delivery; normal child supervision resumed");
-				} else {
+				} else if (sigchld_handler_status == 0) {
 					logmessage(LOGNAME,
 						   "PID 1 child polling remains active until SIGCHLD delivery can be restored (status=%d)",
 						   mask_recovery_status);

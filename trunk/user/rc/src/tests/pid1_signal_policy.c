@@ -644,11 +644,28 @@ test_pid1_emergency_shutdown_blocks_then_terminates_then_waits(void)
 }
 
 static void
-test_console_shell_async_mode_requires_sigchld_handler(void)
+test_sigchld_failure_requires_persistent_reap_polling(void)
 {
-	assert(pid1_signal_console_shell_async_allowed(0) == 1);
-	assert(pid1_signal_console_shell_async_allowed(EIO) == 0);
-	assert(pid1_signal_console_shell_async_allowed(EACCES) == 0);
+	assert(pid1_signal_reap_polling_required(0) == 0);
+	assert(pid1_signal_reap_polling_required(EIO) == 1);
+	assert(pid1_signal_reap_polling_required(EACCES) == 1);
+
+	/* Unblocking SIGCHLD cannot restore an action that was never installed. */
+	assert(pid1_signal_reap_polling_can_resume(0, 0) == 1);
+	assert(pid1_signal_reap_polling_can_resume(0, EBUSY) == 0);
+	assert(pid1_signal_reap_polling_can_resume(EIO, 0) == 0);
+	assert(pid1_signal_reap_polling_can_resume(EACCES, EBUSY) == 0);
+}
+
+static void
+test_console_shell_async_mode_uses_handler_or_polling(void)
+{
+	assert(pid1_signal_console_shell_async_allowed(0, 0) == 1);
+	assert(pid1_signal_console_shell_async_allowed(0, 1) == 1);
+	assert(pid1_signal_console_shell_async_allowed(EIO, 0) == 0);
+	assert(pid1_signal_console_shell_async_allowed(EACCES, 0) == 0);
+	assert(pid1_signal_console_shell_async_allowed(EIO, 1) == 1);
+	assert(pid1_signal_console_shell_async_allowed(EACCES, 1) == 1);
 }
 
 static void
@@ -1150,7 +1167,8 @@ main(void)
 	assert(pid1_signal_usr1_unblock_allowed(EIO, 0) == 0);
 	assert(pid1_signal_usr1_unblock_allowed(0, EACCES) == 0);
 	assert(pid1_signal_usr1_unblock_allowed(EIO, EACCES) == 0);
-	test_console_shell_async_mode_requires_sigchld_handler();
+	test_sigchld_failure_requires_persistent_reap_polling();
+	test_console_shell_async_mode_uses_handler_or_polling();
 	test_optional_event_signal_failure_classification();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
 	test_pid1_alarm_schedule_uses_precise_deadlines();
