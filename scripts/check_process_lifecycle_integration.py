@@ -1222,8 +1222,8 @@ assert (
     pidfile_identity_set_compact.count(
         "process_inventory_scan(process_name,&snapshot);"
     ) == 2
-    and pidfile_identity_set_compact.count("state=ops?") == 2
-    and pidfile_identity_set_compact.count("process_inventory_scan_with_ops(") == 2
+    and pidfile_identity_set_compact.count("state=ops?") == 3
+    and pidfile_identity_set_compact.count("process_inventory_scan_with_ops(") == 3
     and pidfile_identity_set_compact.count("if(retry_missing_snapshot){") == 1
     and pidfile_batch_first_read < pidfile_batch_first_scan
     < pidfile_batch_absent_guard < pidfile_batch_missing_authority
@@ -1232,6 +1232,31 @@ assert (
     < pidfile_batch_identity_check
     and "process_pidfile_read_identity_from_snapshot(" in pidfile_identity_set_compact
 )
+batch_recheck = pidfile_identity_set_compact.index("if(recheck_needed){")
+batch_recheck_scan = pidfile_identity_set_compact.index(
+    "state=ops?process_inventory_scan_with_ops(process_name,&recheck_snapshot,ops,context):process_inventory_scan(process_name,&recheck_snapshot);",
+    batch_recheck,
+)
+batch_recheck_confirm = pidfile_identity_set_compact.index(
+    "process_pidfile_confirm_identity_absent(pidfile_paths[i],entries[i].pid,entries[i].start_time,&recheck_snapshot)",
+    batch_recheck_scan,
+)
+batch_release_recheck = pidfile_identity_set_compact.index(
+    "process_snapshot_release(&recheck_snapshot);", batch_recheck_confirm
+)
+batch_release_initial = pidfile_identity_set_compact.index(
+    "process_snapshot_release(&snapshot);", batch_release_recheck
+)
+batch_aggregate = pidfile_identity_set_compact.index(
+    "process_pidfile_set_state_init(&aggregate);", batch_release_initial
+)
+assert (
+    batch_recheck < batch_recheck_scan < batch_recheck_confirm
+    < batch_release_recheck < batch_release_initial < batch_aggregate
+)
+assert pidfile_identity_set_compact.count(
+    "process_pidfile_confirm_identity_absent("
+) == 1
 assert "process_pidfile_set_state_record(" in pidfile_identity_set_compact
 assert "process_pidfile_set_state_result(" in pidfile_identity_set_compact
 assert "process_identity_validate_with_ops(" in pidfile_identity_helper_compact
@@ -1249,15 +1274,14 @@ identity_recheck = c_function_body(
     pidfile_source, "process_pidfile_confirm_identity_absent("
 )
 identity_recheck_compact = "".join(identity_recheck.split())
-assert "process_inventory_scan_with_ops(process_name,&snapshot,ops,context)" in identity_recheck_compact
-assert "snapshot.items[i].pid==pid" in identity_recheck_compact
-assert "if(pid_present)" in identity_recheck_compact
+assert "snapshot->state==PROCESS_PRESENCE_UNKNOWN" in identity_recheck_compact
+assert "snapshot->items[i].pid==pid" in identity_recheck_compact
 assert "errno=EAGAIN;" in identity_recheck_compact
 assert "process_pidfile_confirm_absent(path,pid,start_time)" in identity_recheck_compact
-assert "process_pidfile_confirm_identity_absent(path,process_name,pid,start_time,ops,context)" in pidfile_identity_helper_compact
 assert pidfile_identity_helper_compact.count(
-    "process_pidfile_confirm_identity_absent(path,process_name,pid,start_time,ops,context)"
+    "process_pidfile_confirm_identity_absent(path,pid,start_time,snapshot)"
 ) == 2
+assert "*needs_absence_recheck=1" in pidfile_identity_helper_compact
 assert "test_process_pidfile_pid_reuse_after_snapshot_is_unknown" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "expose_process_after_scan = 1" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "test_process_pidfile_pid_reuse_during_identity_validation_is_unknown" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
