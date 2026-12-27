@@ -60,6 +60,10 @@ def body(source, signature):
 assert '#include "logger_lifecycle_lock.h"' in services
 finish = body(services, "logger_lifecycle_lock_finish(int lock_fd, int status, const char *operation)")
 assert "logger_lifecycle_lock_release(lock_fd)" in finish and "if (status == 0)" in finish
+stop_finish = body(services, "logger_lifecycle_stop_lock_finish(int lock_fd, int status, int operation_errno,")
+assert "rc_service_stop_failure_errno(status, operation_errno)" in stop_finish
+assert "logger_lifecycle_lock_release(lock_fd)" in stop_finish
+assert "rc_service_lifecycle_restore_errno(saved_errno)" in stop_finish
 
 for public, internal in (
     ("stop_syslogd(void)", "stop_syslogd_unlocked()"),
@@ -70,6 +74,20 @@ for public, internal in (
     wrapper = body(services, public)
     assert "logger_lifecycle_lock_acquire()" in wrapper
     assert internal in wrapper and "logger_lifecycle_lock_finish(" in wrapper
+
+for public, internal in (
+    ("stop_syslogd(void)", "stop_syslogd_unlocked()"),
+    ("stop_klogd(void)", "stop_klogd_unlocked()"),
+):
+    wrapper = body(services, public)
+    compact = "".join(wrapper.split())
+    assert "errno=0;" in compact
+    assert internal in wrapper
+    assert "stop_errno=errno;" in compact
+    assert "logger_lifecycle_stop_lock_finish(" in wrapper
+    assert "rc_service_stop_failure_errno(status,operation_errno)" not in compact
+    assert compact.index("errno=0;") < compact.index(internal) < compact.index("stop_errno=errno;")
+    assert compact.index("stop_errno=errno;") < compact.index("logger_lifecycle_stop_lock_finish(")
 
 start = body(services, "start_logger(int showinfo)")
 assert "logger_lifecycle_lock_acquire()" in start

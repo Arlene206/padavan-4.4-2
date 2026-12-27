@@ -25,6 +25,11 @@ main(void)
 	int defer_until_lan;
 
 	test_syslog_timezone_status_is_propagated();
+	/* A kill hook may fail without errno; never reuse stale errno or a wait status. */
+	assert(rc_service_stop_failure_errno(0, EACCES) == 0);
+	assert(rc_service_stop_failure_errno(-1, EACCES) == EACCES);
+	assert(rc_service_stop_failure_errno(-1, 0) == EIO);
+	assert(rc_service_stop_failure_errno(256, 0) == EIO);
 	assert(rc_logger_start_status(0, 0) == 0);
 	assert(rc_logger_start_status(17, 0) == 17);
 	assert(rc_logger_start_status(0, 23) == 23);

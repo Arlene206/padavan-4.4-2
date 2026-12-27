@@ -708,28 +708,58 @@ logger_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 	return status;
 }
 
+static int
+logger_lifecycle_stop_lock_finish(int lock_fd, int status, int operation_errno,
+				  const char *operation)
+{
+	int saved_errno = rc_service_stop_failure_errno(status, operation_errno);
+	int release_errno;
+
+	if (logger_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			status = -1;
+			saved_errno = release_errno;
+		}
+		logmessage(LOGNAME,
+			   "logger %s lifecycle lock release failed (errno=%d)",
+			   operation, release_errno);
+	}
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(saved_errno);
+	else
+		errno = 0;
+	return status;
+}
+
 int
 stop_syslogd(void)
 {
-	int lock_fd, status;
+	int lock_fd, status, stop_errno;
 
 	lock_fd = logger_lifecycle_lock_acquire();
 	if (lock_fd < 0)
 		return errno > 0 ? errno : EIO;
+	errno = 0;
 	status = stop_syslogd_unlocked();
-	return logger_lifecycle_lock_finish(lock_fd, status, "stop syslogd");
+	stop_errno = errno;
+	return logger_lifecycle_stop_lock_finish(
+		lock_fd, status, stop_errno, "stop syslogd");
 }
 
 int
 stop_klogd(void)
 {
-	int lock_fd, status;
+	int lock_fd, status, stop_errno;
 
 	lock_fd = logger_lifecycle_lock_acquire();
 	if (lock_fd < 0)
 		return errno > 0 ? errno : EIO;
+	errno = 0;
 	status = stop_klogd_unlocked();
-	return logger_lifecycle_lock_finish(lock_fd, status, "stop klogd");
+	stop_errno = errno;
+	return logger_lifecycle_stop_lock_finish(
+		lock_fd, status, stop_errno, "stop klogd");
 }
 
 int

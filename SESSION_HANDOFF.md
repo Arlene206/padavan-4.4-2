@@ -13,6 +13,9 @@ Recover once, then execute. An audit is a means, not the default endpoint. Each 
 
 ## Active task
 
+The current caller-backed finding is in `stop_syslogd()` and `stop_klogd()`: they did not clear stale errno before `kill_services()`, and their shared lock finisher did not normalize errno-less failures. The current atomic change adds stop-specific error normalization while preserving lock-release failure precedence.
+
+
 A caller-backed review also found `stop_networkmap()` did not clear errno before `kill_services()` and copied raw errno without EIO fallback. The current atomic commit uses the shared stop-failure normalizer, tests the fallback, and verifies lock-cleanup ordering.
 
 

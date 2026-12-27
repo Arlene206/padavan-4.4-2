@@ -1,3 +1,11 @@
+## 2026-12-27 — Normalize syslogd/klogd stop errno across logger lock cleanup
+
+- Caller-backed review found the direct `stop_syslogd()` and `stop_klogd()` wrappers did not clear errno before `kill_services()`. Their shared finish helper only preserved a preexisting errno/status and did not normalize an errno-less failure, so stale errno or zero could escape after a nonzero stop result.
+- Both wrappers now clear errno before the operation, capture it immediately afterward, and use a stop-specific lock-finisher that applies `rc_service_stop_failure_errno()`, preserves the normalized failure over lock-release logging, and lets lock-release failure replace only a successful stop. Start wrappers keep their existing status semantics.
+- Extended the GNU89 logger policy regression for success, operation errno, errno-less failure and a positive shell wait status; updated the source-contract checker for capture-before-lock-release and restoration. Exact-SHA logger Actions are pending; no local test claim.
+
+---
+
 ## 2026-12-27 — Preserve networkmap stop errno across lifecycle lock cleanup
 
 - Caller-backed review found `stop_networkmap()` shared the infosvr stop-wrapper defect: it did not clear errno before `kill_services()`, then copied raw errno and returned after lifecycle-lock release. A stale errno could be mistaken for the stop result, while an errno-less failure could return without EIO.
