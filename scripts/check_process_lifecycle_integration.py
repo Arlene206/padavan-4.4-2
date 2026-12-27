@@ -2008,22 +2008,26 @@ net_lan_dhcp = (root / "trunk/user/rc/src/net_lan.c").read_text()
 lan_bound = c_function_body(
     net_lan_dhcp, "udhcpc_lan_bound(char *lan_ifname, int is_renew)"
 )
-lan_bound_iappd_call = 'iappd_status = system("/usr/bin/iappd.sh restart");'
+lan_bound_iappd_call = 'iappd_wait_status = system("/usr/bin/iappd.sh restart");'
 lan_bound_iappd_at = lan_bound.index(lan_bound_iappd_call)
 lan_bound_iappd_clear = lan_bound.rfind("errno = 0;", 0, lan_bound_iappd_at)
 lan_bound_iappd_capture = lan_bound.index("iappd_errno = errno;", lan_bound_iappd_at)
 lan_bound_iappd_normalize = lan_bound.index(
-    "iappd_status = rc_service_start_status_with_errno(",
+    "iappd_status = rc_service_system_command_status(",
     lan_bound_iappd_capture,
 )
 lan_bound_iappd_log = lan_bound.index(
-    "IAPP daemon restart after lease update failed on %s (status=%d, errno=%d)",
+    "IAPP daemon restart after lease update failed on %s (status=%d, wait_status=%d, errno=%d)",
     lan_bound_iappd_normalize,
 )
 assert (
     lan_bound_iappd_clear < lan_bound_iappd_at
     < lan_bound_iappd_capture < lan_bound_iappd_normalize
     < lan_bound_iappd_log
+)
+assert (
+    "iappd_status = rc_service_start_status_with_errno(" not in lan_bound
+    and "iappd_status = system(" not in lan_bound
 )
 # The DHCP lease has already been committed to kernel/NVRAM. Do not return
 # the ancillary IAPPD restart failure and desynchronize BusyBox's lease.

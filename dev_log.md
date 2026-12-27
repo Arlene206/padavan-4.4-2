@@ -1,3 +1,12 @@
+## 2026-12-27 — 对齐 LAN DHCP lease IAPP wait-status source contract
+
+- Process regression #52089958521（SHA f5a4a0a）已通过 firmware-update shutdown hook 新断言，随后在 `check_process_lifecycle_integration.py:2012` 失败。
+- 实际 `net_lan.c::udhcpc_lan_bound()` 使用 `iappd_wait_status = system(...)`、errno capture 和 `rc_service_system_command_status()`，失败时记录 normalized status/raw wait status/errno；旧 checker 仍匹配旧的 iappd_status 赋值及旧 normalizer 名称。
+- 更新 checker 以检查当前调用变量、errno clear/capture/normalization 顺序和三字段日志；lease 已提交后 IAPP restart 失败仍只记录诊断，不返回 ancillary failure。无产品源码修改。
+- Parent SHA：39714e047397ffe77af0c831ff05ccec17d5a754；新的 Process regression exact SHA 待验证。
+
+---
+
 ## 2026-12-27 — 修正 hw_nat diagnostic compact-string assertion
 
 - Wireless radio state #52089815794（SHA c480b1503bf458e6381dd5b185ea7feadba9d234）已通过 hw_nat command/wait-status/rollback 顺序断言，随后因 diagnostic string check 失败。
