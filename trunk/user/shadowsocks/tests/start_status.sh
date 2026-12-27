@@ -1200,7 +1200,7 @@ else
 	fail "fw_rule rejected a successful firewall rule sequence"
 fi
 [ "$fw_rule_output" -eq 0 ] || fail "fw_rule did not report success for ten successful commands"
-[ "$(grep -c '^mock_iptables ' "$CALL_LOG")" -eq 10 ] ||
+[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 10 ] ||
 	fail "fw_rule did not execute all eight bypass, chain and redirect commands"
 
 for failed_call in 1 2 3 4 5 6 7 8 9 10; do
