@@ -24,12 +24,13 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Shadowsocks TPROXY cleanup hardening: `cce4a69e18c9daabec788fa8a1c92fe81d5a93e2`. Exact fixture corrections landed in `57a2444219b306107c043f5c52efb6893051622b` (line continuations) and `cfb474cbe136abc24d0e3476e8e7f1f0c67e34c4` (quoted-heredoc mock loggers). Exact Shadowsocks Action #52176334986 on cfb completed SUCCESS: shell syntax, full startup status regression including injected TPROXY policy-rule/route/ipset delete failures and successful cleanup, DNSMasq directive cleanup, bounded process lifecycle, lifecycle lock/action serialization, adblock publication, and shutdown ordering/ROMFS integration all PASS.
 - AI handoff contract #52176334993 on cfb completed SUCCESS. Process inventory #52176334970 on cfb completed SUCCESS.
 
+
 ## Active task
 
-- Aria2 path-confinement implementation and host regression remain validated on exact SHA `21bc0e6063ec499f9372cb0418e28158188001d5`: workflow #52176174030 completed PASS through parallel-make dependency ordering, upstream configure/compile, nested-output/traversal rejection, and the shipped MIPS/uClibc helper link-check.
-- Confirmed process-identity gap: FD 7 config-root identity was checked, but FD 9 download-root identity was not bound to the expected managed directory even though argv required `--dir=/proc/self/fd/9/.`. This slice adds expected-root derivation, initial/final FD 9 inode validation, scan-level root stability checks, and regression cases for wrong, unreadable and reassigned FD 9 plus the removable-volume `Downloads` preference used by separate status invocations. Exact process-identity Action on THIS COMMIT is pending; local shell execution is unavailable because no complete checkout exists.
-- First follow-up after exact-SHA validation: resume the P1 caller-backed network/service-lifecycle queue with a distinct defect; do not reopen completed Aria2 path-confinement or prior fixed modules without new failure evidence.
-- No target router runtime or physical L4 has been performed for this slice.
+- Aria2 path-confinement build regression #52180244835 is still in progress on exact source SHA `d8fad73557f0c03d4b7f87470c2f4bab57610c4a`; XY-C1 #52180244806 is also in progress. The path-confinement result is independent from the process-identity FD9 slice.
+- FD9 identity was implemented on d8fad, but exact process-identity workflow #52180244704 failed at the reassignment race: the final FD9 observation treated a mid-inspection descriptor change as a definite non-match, and its regression expected ABSENT. The safe classification is UNKNOWN because the observation changed after initially matching; this follow-up changes the final FD9 recheck to status 2 and asserts status/stop fail closed with no signal. Process lifecycle #52180244626 and storage hotplug #52180244692 encountered the same shared Aria2 fixture failure; their other preceding regression steps passed.
+- Exact follow-up process-identity Actions are pending on THIS COMMIT. d8fad AI handoff #52180244744 and the dedicated Process inventory workflow #52180244611 completed PASS. No local shell execution, target runtime L3 or physical-router L4 is claimed.
+- Once this fix is host-verified, continue the P1 RC/PID 1 startup-result queue by tracing the shared `process_pidfile_read_identity()` implementation and its callers; do not reopen completed work absent new evidence.
 
 ## Verification boundary and outstanding Actions
 
@@ -41,6 +42,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Check the Aria2 process-identity push workflow for THIS COMMIT by exact `head_sha`; its run must include shell syntax, the source-contract checker, Optware lock regression and the FD 7/FD 9 lifecycle regression. If it failed, inspect the first failed step and repair it on main; if pending, continue independent P1 work.
-2. After the FD 9 slice is host-verified, select a distinct P1 network/service-lifecycle defect from the current roadmap and trace its production callers, rollback/error propagation and regression coverage.
-3. Preserve main-only complete-tree atomic commits, non-forced expected-SHA updates and the immutable backup. Do not repeat completed Dogcom, LAN DNS macro, DHCPv6 IA, DHCP route, wireless teardown, Shadowsocks TPROXY or Aria2 path-confinement work absent new evidence.
+1. Check process-identity, process-lifecycle regression and storage hotplug workflows for THIS COMMIT by exact `head_sha`. Confirm the FD9 reassignment fixture reports UNKNOWN, stop returns UNKNOWN, no signal is sent, and the removable-volume Downloads/status tests pass.
+2. Check the still-running Aria2 path-confinement #52180244835 and XY-C1 #52180244806 only as historical d8fad SHA runs; do not attribute them to the follow-up commit.
+3. Continue P1 RC/PID 1 startup-result work: locate the shared `process_pidfile_read_identity()` implementation and trace ENOENT against a complete procfs inventory, plus callers and their first-error/rollback policy. Keep main-only atomic commits and immutable backup.

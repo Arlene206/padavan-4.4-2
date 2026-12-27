@@ -281,11 +281,13 @@ make_proc 123 aria2c "$TEST_BIN" 2059
 TEST_DOWNLOAD_FD_CHANGE_ON_STAT=1
 export TEST_DOWNLOAD_FD_CHANGE_ON_STAT
 if aria_process_state; then state=0; else state=$?; fi
-[ "$state" -eq 1 ] || fail "download fd reassignment was accepted as the managed daemon ($state)"
+[ "$state" -eq 2 ] || fail "download fd reassignment during inspection must remain UNKNOWN ($state)"
 [ -e "$TEST_DOWNLOAD_FD_CHANGE_TRIGGERED" ] || fail "download fd reassignment injection did not run"
-func_stop > "$TMP_DIR/reassigned-download-stop.out" || fail "reassigned download fd should be a no-op stop"
+if func_stop > "$TMP_DIR/reassigned-download-stop.out"; then fail "stop accepted an unstable download fd observation"; else state=$?; fi
+[ "$state" -eq 2 ] || fail "stop did not fail closed on reassigned download fd ($state)"
 [ ! -s "$EVENTS" ] || fail "process with reassigned download fd received a signal"
-echo "Aria2 revalidates the pinned download fd before accepting daemon identity: PASS"
+[ -d "$TEST_PROC_ROOT/123" ] || fail "process with unstable download fd was removed"
+echo "Aria2 download-fd reassignment remains UNKNOWN and blocks lifecycle signals: PASS"
 
 # Status derives the same removable-volume Downloads sibling selected at startup.
 mkdir -p "$TEST_MEDIA_ROOT/disk/aria/config" "$TEST_MEDIA_ROOT/disk/aria/downloads" "$TEST_MEDIA_ROOT/disk/Downloads"

@@ -1,3 +1,10 @@
+## 2026-12-28 06:30 UTC+8 — Keep Aria2 FD9 reassignment UNKNOWN during identity revalidation
+
+- Parent main: `d8fad73557f0c03d4b7f87470c2f4bab57610c4a`.
+- Exact process-identity Action #52180244704 on d8fad failed only at the injected FD9 reassignment case. The initial FD9 stat matched, then the fixture changed its procfs descriptor target before the final observation. Treating that changed observation as a definite non-match could misreport the live candidate as ABSENT.
+- The final FD9 recheck now returns UNKNOWN (2) when the descriptor differs from the initially matching target. Regression requires `aria_process_state` and stop to return UNKNOWN, send no signal, and preserve the live fixture process. The same test is exercised by process-lifecycle #52180244626 and storage-hotplug #52180244692.
+- Exact follow-up Actions pending; no local shell, router runtime L3 or physical L4 claimed.
+---
 ## 2026-12-28 06:10 UTC+8 — Bind Aria2 daemon identity to pinned download-root FD 9
 
 - Base main: `542ac619a769ecc30301ffa7a5eb5da072f49b5e`; result: THIS COMMIT.

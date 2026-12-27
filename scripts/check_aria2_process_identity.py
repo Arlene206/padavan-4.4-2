@@ -239,7 +239,9 @@ assert "aria_process_download_dir_identity()" in source
 assert 'aria_identity_download_fd="$aria_identity_dir/fd/9"' in identity
 assert '[ "$aria_actual_download_dir_identity" = "$aria_expected_download_dir_identity" ] || return 3' in identity
 assert "aria_identity_final_download_dir_identity=$(stat -L -c '%d:%i' \"$aria_identity_download_fd\" 2>/dev/null)" in identity
-assert '[ "$aria_identity_final_download_dir_identity" = "$aria_actual_download_dir_identity" ] || return 3' in identity
+assert '[ "$aria_identity_final_download_dir_identity" = "$aria_actual_download_dir_identity" ] || return 2' in identity
+assert "descriptor that changes after the initial match is an unstable observation" in identity
+assert "Aria2 download-fd reassignment remains UNKNOWN and blocks lifecycle signals: PASS" in test
 assert "aria_expected_download_dir_identity_initial" in process_scan
 assert "aria_process_download_dir_identity || return 2" in process_scan
 assert 'ln -s "$download_dir" "$TEST_PROC_ROOT/$pid/fd/9"' in test

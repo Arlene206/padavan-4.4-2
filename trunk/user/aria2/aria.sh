@@ -334,7 +334,9 @@ aria_process_identity_matches()
 		[ -d "$aria_identity_dir" ] && return 2
 		return 1
 	}
-	[ "$aria_identity_final_download_dir_identity" = "$aria_actual_download_dir_identity" ] || return 3
+	# A descriptor that changes after the initial match is an unstable observation,
+	# not proof that the process is unrelated. Keep all lifecycle actions blocked.
+	[ "$aria_identity_final_download_dir_identity" = "$aria_actual_download_dir_identity" ] || return 2
 	aria_process_download_dir_identity || return 2
 	[ "$aria_expected_download_dir_identity" = "$aria_expected_download_dir_identity_initial" ] || return 2
 	aria_process_cmdline_matches "$aria_identity_pid" || return $?
