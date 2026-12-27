@@ -1,3 +1,11 @@
+## 2026-12-27 — Preserve legacy storage daemon stop errno across lock release
+
+- The public Firefly, Transmission and Aria2 stop wrappers had the same caller-visible errno defect as the MiniDLNA wrapper: each returned immediately after `file_unlock()`, and each lock-acquisition failure logged before returning without restoring the original errno.
+- Updated all three wrappers to normalize/capture lock failure before logging, capture each locked stop helper's errno before releasing the storage lock, and restore it after unlock. The strict PID/executable identity stop helpers, final-state checks and status values are unchanged.
+- Extended `check_storage_service_stop_errno.py` with source-order assertions for all three public wrappers. The shared GNU89 storage policy executable already exercises the `rc_service_lifecycle_restore_errno()` helper; exact-SHA Storage Actions will validate the combined caller contract.
+
+---
+
 ## 2026-12-27 — Preserve MiniDLNA stop errno across storage lock
 
 - Caller-backed review found `stop_dms_locked()` already returns its inventory/kill failure in `errno`, but public `stop_dms()` returned directly after `file_unlock()`. The lock release (and the earlier lock-acquisition diagnostic) could clobber the authoritative stop cause before rc's caller observed it.

@@ -139,6 +139,27 @@ dms_unlock = dms_public_stop.index("file_unlock(storage_lock);", dms_capture)
 dms_restore = dms_public_stop.index("rc_service_lifecycle_restore_errno(status_errno);", dms_unlock)
 assert dms_stop_call < dms_capture < dms_unlock < dms_restore < dms_public_stop.index("returnstatus;", dms_restore)
 
+# Firefly, Transmission and Aria2 must preserve locked-helper errno through
+# storage-lock release, and retain lock-acquisition errno across diagnostics.
+for public_signature, locked_call, daemon, diagnostic in (
+    ("stop_itunes(void)", "stop_itunes_locked();", "Firefly",
+     'logmessage("Firefly","cannotacquirestorageoperationlock;refusingstandalonestop")'),
+    ("stop_torrent(void)", "stop_torrent_locked();", "Transmission",
+     'logmessage("Transmission","cannotacquirestorageoperationlock;refusingstandalonestop")'),
+    ("stop_aria(void)", "stop_aria_locked();", "Aria",
+     'logmessage("Aria","cannotacquirestorageoperationlock;refusingstandalonestop")'),
+):
+    public_stop = "".join(body(public_signature).split())
+    lock_capture = public_stop.index("lock_errno=errno>0?errno:EIO;")
+    lock_log = public_stop.index(diagnostic)
+    lock_restore = public_stop.index("rc_service_lifecycle_restore_errno(lock_errno);", lock_log)
+    assert lock_capture < lock_log < lock_restore < public_stop.index("return-1;", lock_restore)
+    stop_call = public_stop.index("status=" + locked_call)
+    stop_capture = public_stop.index("status_errno=errno>0?errno:EIO;", stop_call)
+    unlock = public_stop.index("file_unlock(storage_lock);", stop_capture)
+    restore = public_stop.index("rc_service_lifecycle_restore_errno(status_errno);", unlock)
+    assert stop_call < stop_capture < unlock < restore < public_stop.index("returnstatus;", restore)
+
 samba_start = "".join(body("samba_ensure_daemon(const char *daemon,").split())
 for diagnostic in (
     "%sprocessstateUNKNOWN;refusingstart/reload(errno=%d)",

@@ -5189,17 +5189,24 @@ stop_itunes_locked(void)
 int
 stop_itunes(void)
 {
-	int storage_lock, status;
+	int storage_lock, status, status_errno = 0;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Firefly", "cannot acquire storage operation lock; refusing standalone stop");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
 	/* The locked helper owns final inventory; do not re-probe after unlock. */
 	status = stop_itunes_locked();
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
 	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
 	return status;
 }
 
@@ -5549,17 +5556,24 @@ static int stop_torrent_locked(void)
 int
 stop_torrent(void)
 {
-	int storage_lock, status;
+	int storage_lock, status, status_errno = 0;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Transmission", "cannot acquire storage operation lock; refusing standalone stop");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
 	/* The locked helper owns final inventory; do not re-probe after unlock. */
 	status = stop_torrent_locked();
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
 	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
 	return status;
 }
 
@@ -5825,17 +5839,24 @@ static int stop_aria_locked(void)
 int
 stop_aria(void)
 {
-	int storage_lock, status;
+	int storage_lock, status, status_errno = 0;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Aria", "cannot acquire storage operation lock; refusing standalone stop");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
 	/* The locked helper owns final inventory; do not re-probe after unlock. */
 	status = stop_aria_locked();
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
 	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
 	return status;
 }
 
