@@ -1222,7 +1222,7 @@ assert (
     pidfile_identity_set_compact.count(
         "process_inventory_scan(process_name,&snapshot);"
     ) == 2
-    and pidfile_identity_set_compact.count("state=ops?") == 3
+    and pidfile_identity_set_compact.count("state=ops?") == 2
     and pidfile_identity_set_compact.count("process_inventory_scan_with_ops(") == 3
     and pidfile_identity_set_compact.count("if(retry_missing_snapshot){") == 1
     and pidfile_batch_first_read < pidfile_batch_first_scan
@@ -1234,7 +1234,7 @@ assert (
 )
 batch_recheck = pidfile_identity_set_compact.index("if(recheck_needed){")
 batch_recheck_scan = pidfile_identity_set_compact.index(
-    "state=ops?process_inventory_scan_with_ops(process_name,&recheck_snapshot,ops,context):process_inventory_scan(process_name,&recheck_snapshot);",
+    "(void)(ops?process_inventory_scan_with_ops(process_name,&recheck_snapshot,ops,context):process_inventory_scan(process_name,&recheck_snapshot));",
     batch_recheck,
 )
 batch_recheck_confirm = pidfile_identity_set_compact.index(
