@@ -1,3 +1,11 @@
+## 2026-12-27 — 正规化 RC MTD save/erase 的 shell wait status
+
+- 代码审查发现 `write_storage_to_mtd()` / `erase_storage()` 直接将 `doSystem()` 的 system(3) wait status 返回 RC 调用者；child exit(1) 的 256 会污染 errno-style startup status，且调用者可能继承之前操作的 stale errno。
+- 两个 wrapper 现清零 errno，捕获 wait status 与 operation errno，调用 `rc_service_system_command_status()`；普通 child failure -> EIO，system() 自身失败 -> operation errno，失败时恢复 errno。
+- MTD source checker 验证两个 wrapper 都按该顺序调用 helper；MTD workflow 额外执行 `tests/service_start_status.c` GNU89 + ASan/UBSan regression，其已有测试覆盖 child exit/signal 与 `system() == -1` errno 映射。
+- Parent SHA：bd05be44f68b6abd52c05a897fe4178c5b54b055。没有本地 checkout，不声称本地编译通过。
+
+---
 ## 2026-12-27 — 修正 WAN IPv6 global flush source contract
 
 - WAN route run #52080039853（exact SHA f391953cd0666fc80d0202851c120d7d66fc14d6）在 inline Python 源码断言失败；`clear_all_addr6()` / `clear_all_route6()` 已捕获 `doSystem()` raw wait status 和 errno，调用 `rc_service_system_command_status()`，失败时恢复 errno，返回规范 status。

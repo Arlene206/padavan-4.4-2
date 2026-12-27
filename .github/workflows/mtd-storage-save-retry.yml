@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/mtd-storage-save-retry.yml"
       - "scripts/check_mtd_storage_save.py"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/service_start_status.h"
+      - "trunk/user/rc/src/tests/service_start_status.c"
       - "trunk/user/scripts/files/sbin/mtd_storage.sh"
       - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
       - "trunk/user/scripts/tests/mtd_storage_load_transaction.sh"
@@ -57,6 +60,9 @@ on:
     paths:
       - ".github/workflows/mtd-storage-save-retry.yml"
       - "scripts/check_mtd_storage_save.py"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/service_start_status.h"
+      - "trunk/user/rc/src/tests/service_start_status.c"
       - "trunk/user/scripts/files/sbin/mtd_storage.sh"
       - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
       - "trunk/user/scripts/tests/mtd_storage_load_transaction.sh"
@@ -258,5 +264,13 @@ jobs:
             trunk/user/mtd_write/tests/mtd_jffs2_io.c \
             -o "$RUNNER_TEMP/mtd-jffs2-io-test"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-jffs2-io-test"
+      - name: Compile and run RC LAN restart first-error aggregation regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/service_start_status.c \
+            -o "$RUNNER_TEMP/service-start-status"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/service-start-status"
       - name: Verify MTD storage load/save and backup safety contracts
         run: python3 scripts/check_mtd_storage_save.py

@@ -1212,13 +1212,29 @@ nvram_convert_misc_values(void)
 int
 write_storage_to_mtd(void)
 {
-	return doSystem("/sbin/mtd_storage.sh %s", "save");
+	int wait_status, command_errno, status;
+
+	errno = 0;
+	wait_status = doSystem("/sbin/mtd_storage.sh %s", "save");
+	command_errno = errno;
+	status = rc_service_system_command_status(wait_status, command_errno);
+	if (status != 0)
+		errno = status;
+	return status;
 }
 
 int
 erase_storage(void)
 {
-	return doSystem("/sbin/mtd_storage.sh %s", "erase");
+	int wait_status, command_errno, status;
+
+	errno = 0;
+	wait_status = doSystem("/sbin/mtd_storage.sh %s", "erase");
+	command_errno = errno;
+	status = rc_service_system_command_status(wait_status, command_errno);
+	if (status != 0)
+		errno = status;
+	return status;
 }
 
 int

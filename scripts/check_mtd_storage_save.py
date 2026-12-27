@@ -709,4 +709,41 @@ assert "Compile and run BusyBox archive path-safety regression" in mtd_workflow
 assert "cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined" in mtd_workflow
 assert 'ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/bb-safe-extract-path-test"' in mtd_workflow
 
+
+# The RC wrappers expose errno-style status, never raw system(3) wait status.
+rc_source = (ROOT / "trunk/user/rc/src/rc.c").read_text()
+service_status_header = (ROOT / "trunk/user/rc/src/service_start_status.h").read_text()
+assert "rc_service_system_command_status" in service_status_header
+
+def rc_function_body(signature):
+    start = rc_source.index(signature)
+    brace = rc_source.index("{", start)
+    depth = 0
+    for pos in range(brace, len(rc_source)):
+        if rc_source[pos] == "{":
+            depth += 1
+        elif rc_source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return rc_source[brace + 1:pos]
+    raise AssertionError("unterminated RC function: " + signature)
+
+for signature, operation in (
+    ("write_storage_to_mtd(void)", "save"),
+    ("erase_storage(void)", "erase"),
+):
+    wrapper = rc_function_body(signature)
+    compact = "".join(wrapper.split())
+    assert "intwait_status,command_errno,status;" in compact, signature
+    assert "errno=0;" in compact, signature
+    assert f'wait_status=doSystem("/sbin/mtd_storage.sh%s","{operation}");' in compact, signature
+    assert "command_errno=errno;" in compact, signature
+    assert "status=rc_service_system_command_status(wait_status,command_errno);" in compact, signature
+    assert "if(status!=0)errno=status;" in compact, signature
+    assert "returnstatus;" in compact, signature
+    assert compact.index("wait_status=doSystem(") < compact.index("command_errno=errno;") < compact.index("rc_service_system_command_status(") < compact.index("returnstatus;")
+
+assert "Compile and run RC LAN restart first-error aggregation regression" in mtd_workflow
+assert "trunk/user/rc/src/tests/service_start_status.c" in mtd_workflow
+assert "Verify RC MTD save/erase wrappers normalize system wait status" in mtd_workflow
 print("MTD storage save/backup and bounded I/O retry/read/seek/erase/no-retry errno/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry/offset failure contracts: PASS")
