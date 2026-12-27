@@ -5,7 +5,19 @@
 #include <process_inventory.h>
 #include "process_presence_start_policy.h"
 #include "detached_daemon_start_policy.h"
+#include "service_start_status.h"
 
+/* Normalize system(3)'s encoded wait result before it enters errno-style
+ * TUN/TAP lifecycle APIs; restore the normalized errno for callers. */
+static inline int
+openvpn_command_wait_status(int wait_status, int command_errno)
+{
+	int status = rc_service_system_command_status(wait_status, command_errno);
+
+	if (status != 0)
+		errno = status;
+	return status;
+}
 #define OPENVPN_START_ROLLBACK_CONFIRM_SCANS 2
 #define OPENVPN_START_ROLLBACK_CONFIRM_WAIT_SECONDS 1
 

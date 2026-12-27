@@ -1592,7 +1592,7 @@ openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,
 		    int *interface_created)
 {
 	int created = 0;
-	int status, present, probe_status;
+	int status, present, probe_status, command_errno;
 
 	if (!interface_created) {
 		errno = EINVAL;
@@ -1604,7 +1604,10 @@ openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,
 	if (probe_status != 0)
 		return probe_status;
 	if (!present) {
+		errno = 0;
 		status = doSystem("%s %s --dev %s", OPENVPN_EXE, "--mktun", ifname);
+		command_errno = errno;
+		status = openvpn_command_wait_status(status, command_errno);
 		if (status != 0)
 			return status;
 		created = 1;
@@ -1617,7 +1620,10 @@ openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,
 		if (status != 0)
 			return status;
 	}
+	errno = 0;
 	status = doSystem("ifconfig %s %s %s", ifname, "0.0.0.0", "promisc up");
+	command_errno = errno;
+	status = openvpn_command_wait_status(status, command_errno);
 	if (status != 0) {
 		/* Keep any newly-created device/bridge membership until the caller
 		 * confirms two complete process-inventory scans show ABSENT. */
@@ -1630,7 +1636,7 @@ openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,
 static int
 openvpn_tapif_stop(const char *ifname)
 {
-	int status, present, probe_status;
+	int status, present, probe_status, command_errno;
 
 	probe_status = openvpn_interface_presence_read(ifname, &present);
 	if (probe_status != 0)
@@ -1644,14 +1650,17 @@ openvpn_tapif_stop(const char *ifname)
 	status = br_add_del_if(IFNAME_BR, ifname, 0);
 	if (status != 0)
 		return status;
-	return doSystem("%s %s --dev %s", OPENVPN_EXE, "--rmtun", ifname);
+	errno = 0;
+	status = doSystem("%s %s --dev %s", OPENVPN_EXE, "--rmtun", ifname);
+	command_errno = errno;
+	return openvpn_command_wait_status(status, command_errno);
 }
 
 static int
 openvpn_tunif_start(const char *ifname, int is_server, int *interface_created)
 {
 	int created = 0;
-	int status, present, probe_status;
+	int status, present, probe_status, command_errno;
 
 	if (!interface_created) {
 		errno = EINVAL;
@@ -1663,7 +1672,10 @@ openvpn_tunif_start(const char *ifname, int is_server, int *interface_created)
 	if (probe_status != 0)
 		return probe_status;
 	if (!present) {
+		errno = 0;
 		status = doSystem("%s %s --dev %s", OPENVPN_EXE, "--mktun", ifname);
+		command_errno = errno;
+		status = openvpn_command_wait_status(status, command_errno);
 		if (status != 0)
 			return status;
 		created = 1;
@@ -1676,7 +1688,7 @@ openvpn_tunif_start(const char *ifname, int is_server, int *interface_created)
 static int
 openvpn_tunif_stop(const char *ifname)
 {
-	int status, present, probe_status;
+	int status, present, probe_status, command_errno;
 
 	probe_status = openvpn_interface_presence_read(ifname, &present);
 	if (probe_status != 0)
@@ -1687,7 +1699,10 @@ openvpn_tunif_stop(const char *ifname)
 	status = ifconfig(ifname, 0, NULL, NULL);
 	if (status != 0)
 		return status;
-	return doSystem("%s %s --dev %s", OPENVPN_EXE, "--rmtun", ifname);
+	errno = 0;
+	status = doSystem("%s %s --dev %s", OPENVPN_EXE, "--rmtun", ifname);
+	command_errno = errno;
+	return openvpn_command_wait_status(status, command_errno);
 }
 
 /* Resolve a PID file without recursively treating another missing role's

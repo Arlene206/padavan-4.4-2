@@ -354,6 +354,25 @@ test_cleanup_requires_absence_and_ownership(void)
 		(enum process_presence)99, 1));
 }
 
+static void
+test_openvpn_command_wait_status_uses_errno_domain(void)
+{
+	errno = EBUSY;
+	assert(openvpn_command_wait_status(0, 0) == 0);
+
+	errno = EBUSY;
+	assert(openvpn_command_wait_status(256, 0) == EIO);
+	assert(errno == EIO);
+
+	errno = EBUSY;
+	assert(openvpn_command_wait_status(-1, ENOENT) == ENOENT);
+	assert(errno == ENOENT);
+
+	errno = EBUSY;
+	assert(openvpn_command_wait_status(-1, 0) == EIO);
+	assert(errno == EIO);
+}
+
 int
 main(void)
 {
@@ -369,6 +388,7 @@ main(void)
 	test_missing_operations_fail_closed();
 	test_existing_role_preflight_never_restarts_or_stops_it();
 	test_cleanup_requires_absence_and_ownership();
+	test_openvpn_command_wait_status_uses_errno_domain();
 	puts("OpenVPN startup rollback inventory and ownership regression: PASS");
 	return 0;
 }

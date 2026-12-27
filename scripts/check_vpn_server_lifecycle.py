@@ -2267,6 +2267,18 @@ ordered(tun_start,[
     "if (status != 0)", "created = 1;", "*interface_created = created;",
     "set_vpn_balancing(ifname, is_server)",
 ], "OpenVPN TUN start requires confirmed absence before creating")
+for command_body, expected_count, label in (
+    (tap_start, 2, "TAP start"),
+    (tun_start, 1, "TUN start"),
+    (tap_stop, 1, "TAP stop"),
+    (tun_stop, 1, "TUN stop"),
+):
+    compact = "".join(command_body.split())
+    require(compact.count("errno=0;") == expected_count and
+            compact.count("command_errno=errno;") == expected_count and
+            compact.count("openvpn_command_wait_status(status,command_errno)") == expected_count,
+            f"OpenVPN {label} must normalize every raw system wait status")
+
 require("is_interface_exist(" not in tap_start and "is_interface_exist(" not in tun_start,
         "OpenVPN startup must not collapse unknown interface state into absence")
 

@@ -1,24 +1,24 @@
 # 2026-12-27 最新接力检查点
 
 ## Git 状态
-- 当前 parent/main：`8d56cca8f8dc5c0434215c2277c09b1af8dad5b6`；本次修正 GPIO workflow 中对 `erase_storage()` 的 stale source assertion，单独 commit，完整 tree，expected-SHA non-force 更新。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 只读；启动恢复与 main/backup 核对本对话只做一次。
-- 产品提交 `8d56cca8f8dc5c0434215c2277c09b1af8dad5b6` 修复 procfs inventory 因长 `comm`（Actions PID 3 `pool_workqueue_release`）导致 EPROTO：保存 bounded prefix、标记截断，仍要求 argv evidence。
+- 当前 parent/main：`ec3c282fbec229e4f873aeabde596d7ca8becbd7`；本次修复 OpenVPN TAP/TUN 的 raw `doSystem()` wait status 泄漏，修改生产 C、回归测试、source checker、handoff/dev log，使用完整 Git tree + 单一 commit + expected-SHA non-force 更新。
+- 备份 `backup/pre-plugin-overhaul-2026-11-14` 冻结只读；启动恢复及 main/backup 核查已在本对话起始完成一次。
+- 最近产品修复 `8d56cca...`：procfs inventory 现容忍有界超长 comm 前缀，并且仍要求截断名字有 argv 证据；`ec3c282...` 修正 GPIO workflow 对 MTD erase status helper 的 stale assertion。
 
-## 本轮 CI 归因
-- `6d1f16b...` GPIO button run #52082856552 失败在 `scripts/check_gpio_btn_lifecycle.py`，因为 checker 仍要求 `erase_storage()` 直接 `return doSystem(...)`。
-- 实际 `rc.c` 在 `0298dcf...` 已把 save/erase wrapper 改成 errno reset、wait-status/errno capture、`rc_service_system_command_status()`、errno restore 和 normalized status return；MTD 专项 workflow #52081691437 已 PASS。
-- 本次将 GPIO checker 的 erase contract 同步到真实 wrapper 行为，检查调用状态、参数及顺序；不更改产品源文件。
+## 本轮 OpenVPN 源码修复
+- `openvpn_tapif_start()`、`openvpn_tunif_start()`、`openvpn_tapif_stop()`、`openvpn_tunif_stop()` 直接返回/传播 `doSystem()` 的 system(3) raw wait status。子进程 exit(1) 的 256 会进入 errno-style `interface_status` 和 rollback failure handling，造成错误码域污染；调用前也没有清除 stale errno。
+- 新增 `openvpn_command_wait_status()`，基于 `rc_service_system_command_status()` 将 child exit/signal 映射为 EIO、`system() == -1` 保留捕获 errno，并在失败时恢复规范 errno。四个 helper 的每个直接 shell 调用均清 errno、捕获 errno 后归一化。
+- 扩展 OpenVPN rollback policy regression 覆盖成功、child exit 256、`system() == -1` + ENOENT、`system() == -1` + 零 errno；workflow source contract 验证 TAP/TUN start/stop 所有 shell calls 都经过 helper。
 
 ## 下一步第一项
-1. 检查本 GPIO checker commit exact-head Actions。
-2. 检查 `8d56cca...` Process lifecycle inventory #52083353559、Process inventory/lifecycle #52083353545、Shared procps scan #52083353577；读取失败日志并修复。
-3. 核对 `8d56cca...` XY-C1 #52083353566、VPN lifecycle #52083353732、Wireless DBDC #52083353737 等 pending runs。
-4. 之后继续 OpenVPN TAP/TUN shell command wait-status errno normalization；不改变 process presence 0/1/UNKNOWN 协议。
+1. 检查本次 OpenVPN lifecycle commit exact-head `vpn-server-stability` run、GNU89/ASan/UBSan policy tests、source checker。
+2. 查询 `8d56cca...` process-lifecycle inventory / process inventory lifecycle / procps fail-closed；验证 long-comm regression解决 #52081944929 类 EPROTO。
+3. 检查 `ec3c282...` GPIO button exact-head action，确认修复旧 erase wrapper assertion 后 pass。
+4. 若 OpenVPN checks 通过，继续 audit only caller-backed raw wait-status leaks；禁止将 daemon process presence 0/1/UNKNOWN 探针当成 command errno。
 
 ## 验证边界
-- 当前无完整本地 checkout；没有声称本地执行 C tests、ASan/UBSan 或交叉构建。以 exact-head GitHub Actions 为准。
-- L3 需要同一产品 SHA 的 XY-C1 Build、TRX verification、artifact upload 全 PASS；真实设备 L4 未验证。
+- 无完整本地 checkout；没有本地执行 OpenVPN GNU89/ASan/UBSan 或 MIPS build 的声明。结果以本提交 exact-head Actions 为准。
+- L3 仅在同一 SHA 的 XY-C1 Build、TRX verification、artifact upload 全 PASS 后成立；实机 L4 未验证。
 ---
 
 # 2026-12-26 接力检查点（最新）

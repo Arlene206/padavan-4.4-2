@@ -1,3 +1,11 @@
+## 2026-12-27 — 归一化 OpenVPN TAP/TUN shell command wait status
+
+- 审计确认四个 interface helper 将 `doSystem()` 原始 system(3) wait status 直接传播到 errno-style startup/rollback status。child exit(1) 会产生 256，可能被错误地当成 errno。
+- 新增 `openvpn_command_wait_status()`，委托 `rc_service_system_command_status()`，将 child exit/signal 映射 EIO、保存 system() 自身 errno，并恢复规范 errno。TAP/TUN start/stop 所有直接 `doSystem()` 调用现在都清 errno、捕获 errno、归一化状态。
+- `openvpn_start_rollback_policy.c` 新增 helper regression，覆盖 success、256、-1/ENOENT、-1/0；`check_vpn_server_lifecycle.py` 新增每个函数的精确调用计数/顺序契约。
+- Parent SHA：ec3c282fbec229e4f873aeabde596d7ca8becbd7。无完整本地 checkout，未声称本地编译/测试通过。
+
+---
 ## 2026-12-27 — 对齐 GPIO factory-reset checker 到 MTD erase 状态规范化
 
 - GPIO button stability run #52082856552（SHA 6d1f16b...）在 `scripts/check_gpio_btn_lifecycle.py` 失败：checker 仍期待 `erase_storage()` 原始 `return doSystem(...)`。
