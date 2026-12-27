@@ -5,35 +5,37 @@ Recover once, then execute. Before context exhaustion, finish the current safe s
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent `main` for the current syntax repair: `769a59910e598972c241c9e897d56a824ce76edb`.
+- Base main before the PID 1 monitor-start fix: `4e6a44e460a418e69e31d4184512ba9b1ffea064`.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- PR #1 remains closed/unmerged. No complete local checkout was used.
+- PR #1 remains closed/unmerged. This session uses GitHub Git object APIs; no complete local checkout was used.
 
 ## Active task
 
-- The current `main` contained an invalid duplicated return type, `int int restart_ftpd(void)`, introduced by the FTP restart errno commit `bdd54ad044e68b402b186d060975ebaa760bddcd`. This slice removes only the extra `int` token.
-- The surrounding FTP restart errno fix keeps the first failure across enable-state reads, storage preflight, stop/probe, restart launch, firewall reconciliation, diagnostics and storage-lock release; its behavior is unchanged by this syntax correction.
-- Latest parent `769a59910e598972c241c9e897d56a824ce76edb` Actions were mostly queued/in progress when checked. The relevant `XY-C1 Firmware Validation` run was queued, so there is no production cross-build evidence yet. `USB storage hotplug` run #52151462405 for ancestor `bdd54ad...` was IN_PROGRESS at last check.
-- The previous checker-only storage hotplug correction commit `33b3b00dfd4a7d638c8f48d20337dad78e0d54de` had its run cancelled when a newer main commit arrived; it must be validated again on this source-bearing descendant.
-- A separate MiniUPnP errno-preservation slice is on this parent; its exact `MiniUPnP daemon lifecycle` run #52151658661 was IN_PROGRESS. The handoff heading repair `314dd7d646c6ce90fed08bf7b821bdb8c38875fb` had passed AI handoff Action #52150765688.
+Preserve the real launch errno for PID 1's required `detect_link` and `detect_internet` startup:
+
+- In `init_router()`, both launch blocks captured `errno` immediately after the launcher call and included it in diagnostics, but merged only the returned status through `rc_first_service_start_status()`.
+- `start_detect_link()` and `start_detect_internet()` can return `-1` after exec/readiness failure while preserving the actual positive errno. Their rollback helpers restore the captured error after diagnostics.
+- The old merge discarded an available errno and degraded causes such as `ENOENT` to raw `-1` in `boot_services_status`.
+- This slice changes both merges to `rc_service_start_status_with_errno()`, adds regression coverage for ENOENT/EACCES, diagnostic errno clobber, first-failure precedence and EIO fallback, and extends `check_dev_init_boot.py` to assert both exact call sites.
+- Source parent: `4e6a44e460a418e69e31d4184512ba9b1ffea064`. Fetch the resulting commit SHA and exact Actions before claiming validation.
 
 ## Verification boundary
 
-- The duplicate C type specifier is a confirmed syntax defect. This patch is a one-token source repair; no local host compile or target compiler was run from this connector-only session.
-- Require the exact SHA `XY-C1 Firmware Validation` Build, TRX verification and artifact upload before claiming L3. Physical router validation remains NOT VERIFIED.
-- The storage hotplug checker now asserts the lock errno capture → diagnostic → restore → return contract; its run on the checker commit was cancelled by later pushes, so verify it again at the new exact SHA.
+- No local compiler or test execution is claimed; files were read and modified through GitHub APIs.
+- `.github/workflows/process-lifecycle-regression.yml` already watches `rc.c`, `service_start_status.c`, and `check_dev_init_boot.py`, compiles the policy test and runs the source checker.
+- Require exact-SHA Process inventory/lifecycle regression and XY-C1 Firmware Validation to pass before claiming compiled/target validation. Physical router L4 remains NOT VERIFIED.
+- Do not repeat the already traced `try_start_stor_apps()` hotplug errno audit or storage-daemon lock errno audit.
 
 ## Exact first action for the next GPT
 
-1. Query every push Action for the syntax-repair SHA. Require `XY-C1 Firmware Validation` to complete Build, TRX verification and artifact upload, and require `USB storage hotplug stability regression` and `AI handoff documentation contract` to pass. Inspect every failed job log before changing source or checker assertions.
-2. Poll the parent `769a59910e598972c241c9e897d56a824ce76edb` `MiniUPnP daemon lifecycle` run #52151658661 and the `USB storage hotplug` run #52151462405 only for useful failure context; they do not validate this commit.
-3. After exact-head failures are repaired, continue the next distinct caller-backed P1 issue from `REFACTOR_ROADMAP.md`, prioritizing RC/PID 1 startup propagation and service lifecycle first-error/rollback. Do not repeat the `try_start_stor_apps()` or storage lock errno audits.
-4. Continue source/test → one atomic full Git tree/commit → exact-SHA Actions. Pending CI does not block independent engineering; no force push, no PR, and no development branch.
+1. Fetch live `main` and query every push Action for this PID 1 monitor-start fix SHA. Require `Process inventory and lifecycle fail-closed regression`, `XY-C1 Firmware Validation`, `AI handoff documentation contract`, and affected dependent workflows to pass; inspect full job logs for any failure.
+2. Confirm the exact checker binds both monitor launchers to the errno-aware aggregator, and the `service_start_status.c` regression compiles and passes.
+3. Continue the next distinct caller-backed P1 RC/PID 1 startup or service-lifecycle rollback defect from `REFACTOR_ROADMAP.md`. Do not change policy speculatively.
+4. Continue source/test → one complete Git tree/commit → exact-SHA Actions. Pending CI does not block independent work; no force push, PR, or development branch.
 
 ## Prior completed verification
 
-- Storage-daemon lock-failure errno preservation commit `4e57daaaed334794e46d0f018e68c7c81da87bfe`: exact `storage-service-stop-errno` Action #52150420704 PASS.
-- Handoff heading repair commit `314dd7d646c6ce90fed08bf7b821bdb8c38875fb`: exact AI handoff documentation Action #52150765688 PASS.
-- Earlier PID 1 SIGCHLD repair `5dac71981e4ac616052ff455f113ebf9aafb078a`: XY-C1 Build, TRX verification and artifact upload PASS.
+- `4e57daaaed334794e46d0f018e68c7c81da87bfe`: storage-daemon lock errno regression PASS.
+- `314dd7d646c6ce90fed08bf7b821bdb8c38875fb`: AI handoff documentation contract PASS.
+- `5ac71981e4ac616052ff455f113ebf9aafb078a`: XY-C1 Build, TRX verification, and artifact upload PASS.
 - Immutable backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
-

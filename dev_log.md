@@ -1,3 +1,12 @@
+## 2026-12-27 — Preserve PID 1 monitor launcher errno in boot status
+
+- Caller-backed review found that `init_router()` captured `errno` after both `start_detect_link()` and `start_detect_internet(0)`, logged it, but merged only the returned status with `rc_first_service_start_status()`.
+- Both helpers can return `-1` after exec/readiness failure while preserving positive errno through detached-daemon rollback. The old merge discarded the cause and recorded raw `-1`.
+- Changed both call sites to `rc_service_start_status_with_errno()`; added regression coverage for captured ENOENT/EACCES, diagnostic errno clobber, first-failure precedence and EIO fallback; added exact-source assertions to `check_dev_init_boot.py`.
+- Parent main: `4e6a44e460a418e69e31d4184512ba9b1ffea064`. Exact Actions pending; no local compile/test or target-build result is claimed.
+
+---
+
 ## 2026-12-27 — Fix duplicate return type in FTP restart wrapper
 
 - Current `main` introduced `int int restart_ftpd(void)` in the FTP restart errno commit `bdd54ad044e68b402b186d060975ebaa760bddcd`. This is invalid C and blocks compiling `services_stor.c`.

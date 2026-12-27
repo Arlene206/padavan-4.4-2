@@ -4515,8 +4515,8 @@ init_router(void)
 		if (detect_link_start_status != 0)
 			logmessage(LOGNAME, "detect_link boot launch failed (status=%d, errno=%d)",
 				   detect_link_start_status, detect_link_start_errno);
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, detect_link_start_status);
+		boot_services_status = rc_service_start_status_with_errno(
+			boot_services_status, detect_link_start_status, detect_link_start_errno);
 	}
 	{
 		int detect_internet_start_status = start_detect_internet(0);
@@ -4524,8 +4524,8 @@ init_router(void)
 		if (detect_internet_start_status != 0)
 			logmessage(LOGNAME, "detect_internet boot launch failed (status=%d, errno=%d)",
 				   detect_internet_start_status, detect_internet_start_errno);
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, detect_internet_start_status);
+		boot_services_status = rc_service_start_status_with_errno(
+			boot_services_status, detect_internet_start_status, detect_internet_start_errno);
 	}
 	{
 		int lan_start_status = start_lan(is_ap_mode, 0);

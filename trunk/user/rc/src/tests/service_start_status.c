@@ -134,6 +134,38 @@ test_boot_start_errno_aggregation_preserves_errno_and_first_failure(void)
 }
 
 static void
+test_pid1_required_monitor_launch_errno_reaches_boot_status(void)
+{
+	int boot_status = 0;
+	int detect_link_status = -1;
+	int detect_link_errno;
+	int detect_internet_status = -1;
+	int detect_internet_errno;
+
+	/* The launch helpers can return -1 but preserve the real exec/readiness errno. */
+	errno = 0;
+	errno = ENOENT;
+	detect_link_errno = errno;
+	errno = EBADF; /* A following diagnostic must not change the captured cause. */
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, detect_link_status, detect_link_errno);
+	assert(boot_status == ENOENT);
+
+	errno = 0;
+	errno = EACCES;
+	detect_internet_errno = errno;
+	errno = EBADF;
+	boot_status = rc_service_start_status_with_errno(
+		boot_status, detect_internet_status, detect_internet_errno);
+	assert(boot_status == ENOENT);
+
+	boot_status = rc_service_start_status_with_errno(ENETDOWN, -1, EACCES);
+	assert(boot_status == ENETDOWN);
+	boot_status = rc_service_start_status_with_errno(0, -1, 0);
+	assert(boot_status == EIO);
+}
+
+static void
 test_service_lifecycle_restore_errno_survives_diagnostics(void)
 {
 	int saved_errno = rc_service_start_failure_errno(-1, ENOENT);
@@ -915,6 +947,7 @@ main(void)
 	test_system_command_wait_status_is_normalized_to_errno();
 	test_service_stop_system_wait_status_is_normalized();
 	test_boot_start_errno_aggregation_preserves_errno_and_first_failure();
+	test_pid1_required_monitor_launch_errno_reaches_boot_status();
 	test_service_enable_mode_preserves_previous_state_on_read_error();
 	test_optional_daemon_start_preflight_is_idempotent_and_fail_closed();
 	test_lan_restart_rollback_only_restarts_confirmed_stops();

@@ -17,6 +17,7 @@ net_lan = (root / "trunk/user/rc/src/net_lan.c").read_text()
 wan_nvram_policy = (root / "trunk/user/rc/src/wan_nvram_status_policy.h").read_text()
 wan_nvram_test = (root / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
+service_start_status_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_text()
 tcp_policy = (root / "trunk/user/rc/src/tcp_tweaks_policy.h").read_text()
 tcp_test = (root / "trunk/user/rc/src/tests/tcp_tweaks_policy.c").read_text()
 gai_policy = (root / "trunk/user/rc/src/libc_gai_policy.h").read_text()
@@ -2463,3 +2464,29 @@ assert "optional startup script %s could not be launched (status=%d)" in detache
 assert 'start_detached_script("/etc/storage/started_script.sh", NULL);' in router
 assert 'start_detached_script("/usr/bin/autostart.sh", vpn_server_start_allowed ? "1" : "0");' in router
 print("Optional detached startup script launch failures are logged without changing boot policy: PASS")
+
+
+# Preserve exec/readiness errno from both required PID 1 monitor launches.
+router_start = c_function(rc, "init_router(void)")
+router_start_compact = "".join(router_start.split())
+for service, launch_call, diagnostic in (
+    ("detect_link", "start_detect_link()", "detect_linkbootlaunchfailed(status=%d,errno=%d)"),
+    ("detect_internet", "start_detect_internet(0)", "detect_internetbootlaunchfailed(status=%d,errno=%d)"),
+):
+    status_var = service + "_start_status"
+    errno_var = service + "_start_errno"
+    launch = "int" + status_var + "=" + launch_call + ";"
+    capture = "int" + errno_var + "=errno;"
+    merge = "boot_services_status=rc_service_start_status_with_errno(boot_services_status," + status_var + "," + errno_var + ");"
+    legacy = "boot_services_status=rc_first_service_start_status(boot_services_status," + status_var + ");"
+    launch_at = router_start_compact.index(launch)
+    capture_at = router_start_compact.index(capture, launch_at)
+    log_at = router_start_compact.index(diagnostic, capture_at)
+    merge_at = router_start_compact.index(merge, log_at)
+    assert launch_at < capture_at < log_at < merge_at
+    assert legacy not in router_start_compact
+
+regression_case = "test_pid1_required_monitor_launch_errno_reaches_boot_status"
+assert regression_case in service_start_status_test
+assert regression_case + "();" in service_start_status_test
+print("PID 1 detect_link/detect_internet launch errno reaches first boot status: PASS")
