@@ -1692,7 +1692,17 @@ for injected_status in 62 63; do
 	fi
 	[ "$ipset_status" -eq "$injected_status" ] ||
 		fail "ipset_r masked router batch producer failure $injected_status (got $ipset_status)"
-	! grep -q '^ipset_restore# both previously published DNSMasq files.
+	! grep -q 'ipset_restore' "$CALL_LOG" ||
+		fail "ipset_r invoked ipset -R with an incomplete batch after producer failure $injected_status"
+	router_stage_count=$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d \
+		-name '.shadowsocks-ipset-restore.*' | wc -l | tr -d ' ')
+	[ "$router_stage_count" -eq 0 ] ||
+		fail "ipset_r left $router_stage_count private restore stages after producer failure"
+done
+echo "Shadowsocks router ipset batch producer failure propagation regression: PASS"
+
+# Domain-list generation must surface AWK/source failures while retaining
+# both previously published DNSMasq files.
 for failed_awk_call in 1 2; do
 	printf 'last-good-blacklist\n' > "$TMP_DIR/dnsmasq.dom/ss_dom.conf"
 	printf 'last-good-whitelist\n' > "$TMP_DIR/dnsmasq.dom/uss_dom.conf"
