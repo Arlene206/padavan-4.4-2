@@ -1,3 +1,11 @@
+## 2026-12-27 — 修正 firmware notification IAPP stop source contract
+
+- XY-C1 #52081136298（SHA feca1edbc4426ff33a37e988409137392c84b10e）在 `check_firmware_update_notification.py` line 408 失败：checker 期待 `stop_services()` 直接调用 `system("/usr/bin/iappd.sh stop")`。
+- 源码实际通过 `RECORD_SERVICE_STOP()` 调用 `stop_ralink_iappd_script()`；此 helper 已捕获 wait status / errno、清除 stale errno、调用 `rc_service_system_command_status()`，失败时恢复 errno-style status。`stop_services()` 中 helper 的相对顺序是 mentohust → Ralink IAPP → vlmcsd。
+- 更新 checker 验证新的真实 helper 和调用顺序，不改 services.c 行为；新 exact-head XY-C1 验证待完成。
+- Parent SHA：8f182225e6679604a6e4ed5ec963da400e0a963e。
+
+---
 ## 2026-12-27 — 对齐 MTD checker / workflow step 名称并确保触发
 
 - `cd7a605b41abf1f7441d5933883ca788c2d4d19d` 修正了 MTD checker 的错误步骤名，但只修改脚本未见新 exact-head workflow run。

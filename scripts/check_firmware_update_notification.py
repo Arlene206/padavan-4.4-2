@@ -405,9 +405,20 @@ iappd_test_action = block(iappd_source, "test_running()")
 assert "process_state" in iappd_test_action
 assert 'test) test_running; exit $? ;;' in iappd_source
 iappd_stop_group = block(services_source, "stop_services(int stopall)")
-assert 'system("/usr/bin/iappd.sh stop")' in iappd_stop_group
-assert iappd_stop_group.index("stop_mentohust()") < iappd_stop_group.index('system("/usr/bin/iappd.sh stop")')
-assert iappd_stop_group.index('system("/usr/bin/iappd.sh stop")') < iappd_stop_group.index("stop_vlmcsd()")
+iappd_stop_compact = "".join(iappd_stop_group.split())
+iappd_stop_script = block(services_source, "stop_ralink_iappd_script(void)")
+iappd_stop_script_compact = "".join(iappd_stop_script.split())
+assert "RECORD_SERVICE_STOP(&stop_status,&stop_errno,\"RalinkIAPP\",stop_ralink_iappd_script());" in iappd_stop_compact
+assert iappd_stop_group.index("stop_mentohust()") < iappd_stop_group.index("stop_ralink_iappd_script()")
+assert iappd_stop_group.index("stop_ralink_iappd_script()") < iappd_stop_group.index("stop_vlmcsd()")
+assert "intwait_status,wait_errno,status;" in iappd_stop_script_compact
+assert "errno=0;" in iappd_stop_script_compact
+assert 'wait_status=system("/usr/bin/iappd.shstop");' in iappd_stop_script_compact
+assert "wait_errno=errno;" in iappd_stop_script_compact
+assert "status=rc_service_system_command_status(wait_status,wait_errno);" in iappd_stop_script_compact
+assert "if(status!=0)errno=status;" in iappd_stop_script_compact
+assert "returnstatus;" in iappd_stop_script_compact
+assert iappd_stop_script_compact.index("errno=0;") < iappd_stop_script_compact.index("wait_status=system(") < iappd_stop_script_compact.index("wait_errno=errno;") < iappd_stop_script_compact.index("rc_service_system_command_status(") < iappd_stop_script_compact.index("returnstatus;")
 iappd_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
 assert iappd_order.index("FIRMWARE_UPDATE_SERVICE_VLMCSD") < iappd_order.index("FIRMWARE_UPDATE_SERVICE_IAPPD")
 assert iappd_order.index("FIRMWARE_UPDATE_SERVICE_IAPPD") < iappd_order.index("FIRMWARE_UPDATE_SERVICE_MENTOHUST")
