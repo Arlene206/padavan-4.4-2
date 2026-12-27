@@ -1997,12 +1997,22 @@ stop_dns_dhcpd_locked_with_snapshot(
 	int snapshot_status)
 {
 	char* svcs[] = { "dnsmasq", NULL };
-	int status, arp_status;
+	int status, stop_status, stop_errno;
+	int arp_status = 0, arp_errno = 0, operation_errno;
 
-	status = kill_services(svcs, 3, 1);
+	/* kill_services() can return a negative lifecycle result with errno. */
+	errno = 0;
+	stop_status = kill_services(svcs, 3, 1);
+	stop_errno = errno;
+	status = stop_status;
 	if (dnsmasq_stop_policy_should_clear_arp(status)) {
-		arp_status = snapshot_status ? snapshot_status :
-			arpbind_clear(previous_ethers);
+		if (snapshot_status) {
+			arp_status = snapshot_status;
+		} else {
+			errno = 0;
+			arp_status = arpbind_clear(previous_ethers);
+			arp_errno = errno;
+		}
 		if (arp_status != 0)
 			logmessage(LOGNAME,
 				   "DNSMasq stopped but owned static ARP cleanup was incomplete (errno=%d)",
@@ -2011,6 +2021,12 @@ stop_dns_dhcpd_locked_with_snapshot(
 	} else {
 		logmessage(LOGNAME, "DNSMasq did not stop cleanly; retaining static ARP bindings");
 	}
+	operation_errno = dnsmasq_stop_result_errno(
+		stop_status, stop_errno, arp_status, arp_errno);
+	if (status != 0)
+		errno = operation_errno;
+	else
+		errno = 0;
 	return status;
 }
 
@@ -2156,7 +2172,7 @@ restart_dhcpd_locked(void)
 {
 	int was_running, service_enabled = 0;
 	int is_ap_mode, ap_mode_status, prepare_status;
-	int stop_status, stop_postcondition, arp_status;
+	int stop_status, stop_errno, stop_postcondition, arp_status;
 	int rollback_status, restore_daemon_status;
 	int scan_error = 0, launch_status, start_status;
 	struct dnsmasq_static_arp_snapshot previous_ethers, current_ethers;
@@ -2202,11 +2218,16 @@ restart_dhcpd_locked(void)
 	}
 
 	stop_status = stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0);
+	stop_errno = stop_status != 0 ?
+		dnsmasq_primary_error_errno(stop_status, errno) : 0;
 	final_presence = dnsmasq_process_presence(&scan_error);
 	stop_postcondition = dnsmasq_restart_policy_stop_status(stop_status, final_presence);
 	if (stop_postcondition != 0) {
 		if (final_presence == PROCESS_PRESENCE_UNKNOWN && scan_error != 0)
 			stop_postcondition = scan_error;
+		else if (stop_status != 0)
+			stop_postcondition = dnsmasq_primary_error_errno(
+				stop_status, stop_errno);
 		logmessage(LOGNAME,
 			   "DNSMasq stop incomplete (stop_status=%d, presence=%d, scan_error=%d); refusing duplicate launch",
 			   stop_status, final_presence, scan_error);

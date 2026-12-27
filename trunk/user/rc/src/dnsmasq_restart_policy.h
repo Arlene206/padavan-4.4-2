@@ -58,6 +58,19 @@ dnsmasq_stop_policy_cleanup_status(int stop_status, int arp_cleanup_status)
 	return stop_status != 0 ? stop_status : arp_cleanup_status;
 }
 
+/* Preserve the daemon-stop error ahead of any secondary ARP cleanup failure. */
+static int
+dnsmasq_stop_result_errno(int stop_status, int stop_errno,
+			  int arp_cleanup_status, int arp_cleanup_errno)
+{
+	if (stop_status != 0)
+		return dnsmasq_primary_error_errno(stop_status, stop_errno);
+	if (arp_cleanup_status != 0)
+		return dnsmasq_primary_error_errno(
+			arp_cleanup_status, arp_cleanup_errno);
+	return 0;
+}
+
 enum dnsmasq_restart_action {
 	DNSMASQ_RESTART_ABORT = 0,
 	DNSMASQ_RESTART_KEEP_RUNNING,
