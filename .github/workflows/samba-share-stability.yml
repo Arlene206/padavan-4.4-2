@@ -775,13 +775,27 @@ jobs:
                         "Samba process action and identity-bound signal policy: PASS"):
               assert token in process_test
 
-          stop_samba = function_body(stor, "stop_samba_locked(int force_stop)")
+          ftp_stop = function_body(stor, "stop_ftp_locked(int *final_presence)")
+          ftp_capture = ftp_stop.index("failure_errno = storage_service_stop_failure_errno(")
+          ftp_diagnostic = ftp_stop.index("logmessage(")
+          ftp_restore = ftp_stop.index("rc_service_lifecycle_restore_errno(failure_errno);")
+          assert ftp_capture < ftp_diagnostic < ftp_restore < ftp_stop.index("return result;")
+          public_ftp_stop = function_body(stor, "int\nstop_ftp(void)")
+          assert public_ftp_stop.index("stop_ftp_locked(&final_presence)") < public_ftp_stop.index("file_unlock(storage_lock);")
+          assert public_ftp_stop.index("file_unlock(storage_lock);") < public_ftp_stop.index("rc_service_lifecycle_restore_errno(status_errno);")
+          public_samba_stop = function_body(stor, "int\nstop_samba(int force_stop)")
+          assert public_samba_stop.index("stop_samba_locked(force_stop)") < public_samba_stop.index("file_unlock(storage_lock);")
+          assert public_samba_stop.index("file_unlock(storage_lock);") < public_samba_stop.index("rc_service_lifecycle_restore_errno(status_errno);")
+                    stop_samba = function_body(stor, "stop_samba_locked(int force_stop)")
           stop_samba_compact = "".join(stop_samba.split())
           assert 'samba_read_boolean_status("wins_enable",0,&wins_enabled)' in stop_samba_compact
           assert stop_samba_compact.index('samba_read_boolean_status("wins_enable",0,&wins_enabled)') < stop_samba_compact.index("stop_status=kill_services(svcs,5,1)")
           assert 'nvram_match("wins_enable","1")' not in stop_samba_compact
           assert "stop_status = kill_services(svcs, 5, 1)" in stop_samba
           assert "if (stop_status != 0)" in stop_samba
+          stop_diagnostic = stop_samba.index('logmessage("Samba Server", "one or more requested Samba daemons did not stop")')
+          stop_restore = stop_samba.index("rc_service_lifecycle_restore_errno(stop_errno);")
+          assert stop_diagnostic < stop_restore < stop_samba.index("return stop_status;", stop_restore)
           assert 'samba_require_daemon_absent("smbd", "after stop")' in stop_samba
           assert stop_samba.index('samba_require_daemon_absent("smbd"') < stop_samba.index("if (!svcs[nmbdidx])")
           assert 'samba_require_daemon_absent("wsdd2", "after stop")' in stop_samba

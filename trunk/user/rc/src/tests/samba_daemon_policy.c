@@ -114,7 +114,10 @@ test_stop_errno_survives_diagnostic_logging(void)
 	errno = ENOENT;
 	stop_errno = rc_service_stop_failure_errno(-1, errno);
 	assert(stop_errno == ENOENT);
-	errno = EBADF;
+	errno = EBADF; /* The diagnostic logger may overwrite errno. */
+	rc_service_lifecycle_restore_errno(stop_errno);
+	assert(errno == ENOENT);
+	errno = EACCES; /* Storage-lock release is another cleanup boundary. */
 	rc_service_lifecycle_restore_errno(stop_errno);
 	assert(errno == ENOENT);
 

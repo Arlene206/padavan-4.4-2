@@ -863,7 +863,7 @@ static int
 stop_ftp_locked(int *final_presence)
 {
 	char* svcs[] = { "vsftpd", NULL };
-	int status, final_state, stop_errno, probe_errno, result;
+	int status, final_state, stop_errno, probe_errno, result, failure_errno;
 
 	errno = 0;
 	status = kill_services(svcs, 3, 1);
@@ -876,11 +876,12 @@ stop_ftp_locked(int *final_presence)
 
 	result = ftp_stop_status_result(status, final_state);
 	if (result != 0) {
-		errno = storage_service_stop_failure_errno(status, stop_errno,
+		failure_errno = storage_service_stop_failure_errno(status, stop_errno,
 						  final_state, probe_errno);
 		logmessage("FTP server",
 			   "vsftpd stop incomplete (command status=%d, final state=%d, errno=%d)",
-			   status, final_state, errno);
+			   status, final_state, failure_errno);
+		rc_service_lifecycle_restore_errno(failure_errno);
 		return result;
 	}
 	return 0;
@@ -944,23 +945,34 @@ int
 stop_ftp(void)
 {
 	int storage_lock, status, final_presence;
-	int firewall_status = 0;
+	int firewall_status = 0, status_errno = 0;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("FTP server", "cannot acquire storage operation lock; refusing standalone FTP stop");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
 	status = stop_ftp_locked(&final_presence);
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
 	if (ftp_stop_should_reconcile_firewall(final_presence)) {
+		errno = 0;
 		firewall_status = control_ftp_fw();
-		if (firewall_status != 0)
+		if (firewall_status != 0) {
+			if (status_errno == 0)
+				status_errno = rc_service_start_failure_errno(firewall_status, errno);
 			logmessage("FTP server", "firewall/UPnP refresh failed after FTP stop (status=%d)",
 				   firewall_status);
+		}
 	}
 	status = rc_first_service_start_status(status, firewall_status);
 	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
 	return status;
 }
 
@@ -2666,8 +2678,8 @@ stop_samba_locked(int force_stop)
 			   fastpath_status);
 
 	if (stop_status != 0) {
-		errno = stop_errno;
 		logmessage("Samba Server", "one or more requested Samba daemons did not stop");
+		rc_service_lifecycle_restore_errno(stop_errno);
 		return stop_status;
 	}
 
@@ -2695,16 +2707,23 @@ fastpath_result:
 int
 stop_samba(int force_stop)
 {
-	int storage_lock, status;
+	int storage_lock, status, status_errno = 0;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Samba Server", "cannot acquire storage operation lock; refusing standalone Samba stop");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
 	status = stop_samba_locked(force_stop);
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
 	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
 	return status;
 }
 
@@ -6004,11 +6023,14 @@ int
 stop_ftpsamba(void)
 {
 #if defined (APP_FTPD) || defined (APP_SMBD)
-	int storage_lock, status = 0;
+	int storage_lock, status = 0, status_errno = 0;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage("Storage", "cannot acquire storage operation lock; refusing FTP/Samba stop");
+		rc_service_lifecycle_restore_errno(lock_errno);
 		return -1;
 	}
 
@@ -6017,20 +6039,35 @@ stop_ftpsamba(void)
 		int final_presence, firewall_status = 0;
 
 		status = stop_ftp_locked(&final_presence);
+		if (status != 0)
+			status_errno = errno > 0 ? errno : EIO;
 		if (ftp_stop_should_reconcile_firewall(final_presence)) {
+			errno = 0;
 			firewall_status = control_ftp_fw();
-			if (firewall_status != 0)
+			if (firewall_status != 0) {
+				if (status_errno == 0)
+					status_errno = rc_service_start_failure_errno(firewall_status, errno);
 				logmessage("Storage", "firewall/UPnP refresh failed after FTP/Samba stop (status=%d)",
 					   firewall_status);
+			}
 			status = rc_first_service_start_status(status, firewall_status);
 		}
 	}
 #endif
 #if defined (APP_SMBD)
-	status = storage_service_stop_status_merge(status, stop_samba_locked(0));
+	{
+		int samba_status = stop_samba_locked(0);
+		int samba_errno = rc_service_stop_failure_errno(samba_status, errno);
+
+		if (status == 0 && samba_status != 0)
+			status_errno = samba_errno;
+		status = storage_service_stop_status_merge(status, samba_status);
+	}
 #endif
 
 	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
 	return status;
 #else
 	return 0;

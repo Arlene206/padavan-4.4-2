@@ -1,3 +1,12 @@
+## 2026-12-27 — Preserve storage FTP/Samba stop errno through logs and lock release
+
+- Caller-backed review of `services_stor.c` found lost-errno paths: `stop_ftp_locked()` logged after computing its normalized failure but returned without restoring it; `stop_samba_locked()` logged after assigning the saved `kill_services()` errno, then returned. The public FTP/Samba wrappers also released the shared storage lock after failure without re-establishing the caller-visible errno, while FTP firewall refresh or a later Samba stop could overwrite an earlier FTP error.
+- Corrected the locked helpers to restore saved errno after diagnostics. Public and combined wrappers now preserve the first failure errno across optional firewall reconciliation, subsequent Samba cleanup, lock release, and lock-acquisition diagnostics. Status aggregation and daemon-stop policy remain unchanged.
+- Extended the GNU89 Samba policy regression's simulated logger/lock-release clobber coverage and the Samba workflow's source-order checks for the real FTP/Samba call paths. Exact-SHA Samba Actions must pass before this slice is closed.
+- DNSMasq declaration-contract correction is on main SHA `4841dbef37dd8c0f95b30bac85d7c417593d026f`; its exact run #52127782124 was still in progress when this work began.
+
+---
+
 ## 2026-12-27 — Refresh DNSMasq restart declaration contract
 
 - Exact-main DNSMasq run #52127497197 on `ab9ed7f61911676dd55a1bcbec99357f3321dc8b` passed through the restart stop-error capture check, then failed in the embedded source checker at Python line 692.
