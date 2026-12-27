@@ -897,8 +897,8 @@ assert_status 0 "$status"
 # interface; stop must preserve it rather than deleting the only recovery handle.
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE"
 : > "$WG_TEST_INTERFACE"
-printf '51820\\n' > "$WG_TEST_ROUTE_RULE"
-printf '51820\\n' > "$WG_TEST_SUPPRESS_RULE"
+printf '51820\n' > "$WG_TEST_ROUTE_RULE"
+printf '51820\n' > "$WG_TEST_SUPPRESS_RULE"
 set_firewall_count 1
 : > "$WG_TEST_EVENTS"
 if /bin/sh "$script" start; then status=0; else status=$?; fi
@@ -916,7 +916,7 @@ echo "WireGuard start rejects orphan policy rules when an existing interface has
 # block an in-place start and stop while fwmark reports off.
 rm -f "$WG_TEST_ROUTE_RULE" "$WG_TEST_SUPPRESS_RULE" "$WG_TEST_ROUTE_TABLE" "$WG_TEST_ROUTE_MARK" "$WG_TEST_RAW_FILTER" "$WG_TEST_CONNMARK_SAVE" "$WG_TEST_CONNMARK_RESTORE"
 : > "$WG_TEST_INTERFACE"
-printf '1\\n' > "$WG_TEST_CONNMARK_SAVE"
+printf '1\n' > "$WG_TEST_CONNMARK_SAVE"
 set_firewall_count 1
 : > "$WG_TEST_EVENTS"
 if /bin/sh "$script" start; then status=0; else status=$?; fi
