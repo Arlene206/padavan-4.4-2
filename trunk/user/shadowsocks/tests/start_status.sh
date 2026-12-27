@@ -1167,8 +1167,8 @@ FW_RULE_FIXTURE="$TMP_DIR/ss-rules-fw-rule.sh"
 	cat <<'EOF_FW_HEADER'
 #!/bin/sh
 ipt_n="mock_iptables -t nat"
-LANCON=
-LAN_FP_IP=
+LANCON=${MOCK_LANCON:-}
+LAN_FP_IP=${MOCK_LAN_FP_IP:-}
 PROXY_PORTS=--syn
 local_port=1080
 lanbip=
@@ -1178,6 +1178,17 @@ mock_iptables() {
 	printf '%s\n' "$*" >> "$CALL_LOG"
 	if [ "$mock_call" -eq "$MOCK_FAIL_CALL" ]; then
 		return "$MOCK_FAIL_STATUS"
+	fi
+	return 0
+}
+mock_ipset_call=0
+ipset() {
+	if [ "$1" = "-!" ] && [ "$2" = "add" ]; then
+		mock_ipset_call=$((mock_ipset_call + 1))
+		printf 'ipset_add:%s:%s\n' "$3" "$4" >> "$IPSET_CALL_LOG"
+		if [ "$mock_ipset_call" -eq "${MOCK_IPSET_FAIL_CALL:-0}" ]; then
+			return "${MOCK_IPSET_FAIL_STATUS:-1}"
+		fi
 	fi
 	return 0
 }
@@ -1289,9 +1300,9 @@ RUNMODE=all
 server=198.51.100.18
 SSNU=4
 TAG=SS_SPEC_
-LAN_GM_IP=
-WAN_BP_IP=
-WAN_FW_IP=
+LAN_GM_IP=${MOCK_LAN_GM_IP:-}
+WAN_BP_IP=${MOCK_WAN_BP_IP:-}
+WAN_FW_IP=${MOCK_WAN_FW_IP:-}
 mock_call=0
 mock_iptables() {
 	mock_call=$((mock_call + 1))
@@ -1301,7 +1312,17 @@ mock_iptables() {
 	fi
 	return 0
 }
-ipset() { return 0; }
+mock_ipset_call=0
+ipset() {
+	if [ "$1" = "-!" ] && [ "$2" = "add" ]; then
+		mock_ipset_call=$((mock_ipset_call + 1))
+		printf 'ipset_add:%s:%s\n' "$3" "$4" >> "$CALL_LOG"
+		if [ "$mock_ipset_call" -eq "${MOCK_IPSET_FAIL_CALL:-0}" ]; then
+			return "${MOCK_IPSET_FAIL_STATUS:-1}"
+		fi
+	fi
+	return 0
+}
 mock_dnsmasq_dom_dir_dir() { return 0; }
 ss_dnsmasq_remove_exact_directive() { return 0; }
 gen_iplist() { printf '0.0.0.0/8\n'; }
@@ -1346,3 +1367,49 @@ for failed_call in 1 2 3 4 5 6; do
 		fail "ipset_r continued after nat command $failed_call failed"
 done
 echo "Shadowsocks ipset stage nat rule status propagation regression: PASS"
+
+
+# ipset -! tolerates duplicate members but still reports real backend failures.
+# Every requested member must be added or the owning firewall stage must stop.
+for failed_add in 1 2 3 4 5 6; do
+	: > "$CALL_LOG"
+	if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
+		MOCK_IPSET_FAIL_CALL="$failed_add" MOCK_IPSET_FAIL_STATUS=59 \
+		MOCK_LAN_GM_IP='198.51.100.10 198.51.100.11' \
+		MOCK_WAN_BP_IP='203.0.113.10 203.0.113.11' \
+		MOCK_WAN_FW_IP='192.0.2.10 192.0.2.11' \
+		sh "$IPSET_RULE_FIXTURE"); then
+		:
+	else
+		fail "ipset_r fixture could not execute ipset add failure $failed_add"
+	fi
+	[ "$ipset_status" -eq 59 ] ||
+		fail "ipset_r masked ipset add failure $failed_add (got $ipset_status)"
+	[ "$(grep -c '^ipset_add:' "$CALL_LOG")" -eq "$failed_add" ] ||
+		fail "ipset_r continued adding addresses after ipset failure $failed_add"
+done
+echo "Shadowsocks ipset address insertion status propagation regression: PASS"
+
+IPSET_CALL_LOG="$TMP_DIR/fw-ipset-calls.log"
+for lancon in all bip; do
+	for failed_add in 1 2; do
+		: > "$CALL_LOG"
+		: > "$IPSET_CALL_LOG"
+		if fw_rule_output=$(CALL_LOG="$CALL_LOG" IPSET_CALL_LOG="$IPSET_CALL_LOG" \
+			MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 MOCK_LANCON="$lancon" \
+			MOCK_LAN_FP_IP='192.0.2.10 192.0.2.11' \
+			MOCK_IPSET_FAIL_CALL="$failed_add" MOCK_IPSET_FAIL_STATUS=59 \
+			sh "$FW_RULE_FIXTURE"); then
+			:
+		else
+			fail "fw_rule fixture could not execute $lancon ipset add failure $failed_add"
+		fi
+		[ "$fw_rule_output" -eq 59 ] ||
+			fail "fw_rule masked $lancon ipset add failure $failed_add (got $fw_rule_output)"
+		[ "$(wc -l < "$IPSET_CALL_LOG" | tr -d ' ')" -eq "$failed_add" ] ||
+			fail "fw_rule continued adding fplan addresses after $lancon failure $failed_add"
+		[ "$(wc -l < "$CALL_LOG" | tr -d ' ')" -eq 9 ] ||
+			fail "fw_rule continued with iptables commands after $lancon ipset failure $failed_add"
+	done
+done
+echo "Shadowsocks fplan address insertion status propagation regression: PASS"

@@ -93,7 +93,7 @@ ipset_r() {
 	ipset -N china hash:net 2>/dev/null
 	ipset -N gmlan hash:net 2>/dev/null
 	ipset -N gfwlist hash:net 2>/dev/null
-	for ip in $LAN_GM_IP; do ipset -! add gmlan $ip; done
+	for ip in $LAN_GM_IP; do ipset -! add gmlan "$ip" || return $?; done
 	$ipt_n -N SS_SPEC_WAN_AC || return $?
 	$ipt_n -I SS_SPEC_WAN_AC -p tcp ! --dport 53 -d $server -j RETURN || return $?
 	if [ "$RUNMODE" = "router" ] ;then
@@ -149,8 +149,8 @@ EOF
 	$ipt_n -I SS_SPEC_WAN_AC 2 -m set --match-set blacklist dst -j SS_SPEC_WAN_FW || return $?
 	$ipt_n -I SS_SPEC_WAN_AC 2 -m set --match-set whitelist dst -j RETURN || return $?
 
-	for ip in $WAN_BP_IP; do ipset -! add whitelist $ip; done
-	for ip in $WAN_FW_IP; do ipset -! add blacklist $ip; done
+	for ip in $WAN_BP_IP; do ipset -! add whitelist "$ip" || return $?; done
+	for ip in $WAN_FW_IP; do ipset -! add blacklist "$ip" || return $?; done
 	
 	ss_dnsmasq_remove_exact_directive /etc/storage/dnsmasq/dnsmasq.conf 'conf-dir=/tmp/dnsmasq.dom/' || return $?
 cat >> /etc/storage/dnsmasq/dnsmasq.conf << EOF
@@ -173,11 +173,11 @@ fw_rule() {
   	echo $LANCON
 	if [ "$LANCON" = "all" ];then
 	ipset -N fplan hash:net 2>/dev/null
-	for ip in $LAN_FP_IP; do ipset -! add fplan $ip ; done
+	for ip in $LAN_FP_IP; do ipset -! add fplan "$ip" || return $?; done
 	$ipt_n -I SS_SPEC_WAN_FW -m set --match-set fplan src -j RETURN
 	elif [ "$LANCON" = "bip" ];then
 	ipset -N fplan hash:net 2>/dev/null
-	for ip in $LAN_FP_IP; do ipset -! add fplan $ip ; done
+	for ip in $LAN_FP_IP; do ipset -! add fplan "$ip" || return $?; done
 	lanbip="-m set --match-set fplan src"
 	fi
 
