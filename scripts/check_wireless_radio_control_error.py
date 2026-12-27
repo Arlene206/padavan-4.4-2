@@ -100,6 +100,36 @@ def main() -> None:
         require("return-EIO;" not in branch,
                 f"{signature}: must not collapse a backend error to generic EIO")
 
+    # hw_nat registration is a required shell operation. Keep its raw
+    # wait status diagnostic-only and propagate a normalized negative errno.
+    wif = compact(function_body(source, "wif_control(const char *wifname, int is_up)"))
+    hw_nat_call = 'hw_nat_wait_status=doSystem("iwpriv %s set hw_nat_register=%d",wifname,1);'
+    hw_nat_call_at = wif.index(hw_nat_call)
+    hw_nat_errno_clear_at = wif.rfind("errno=0;", 0, hw_nat_call_at)
+    hw_nat_errno_capture_at = wif.index("hw_nat_errno=errno;", hw_nat_call_at)
+    hw_nat_normalize = (
+        "hw_nat_status=wireless_radio_command_error_status("
+        "hw_nat_wait_status,hw_nat_errno);"
+    )
+    hw_nat_normalize_at = wif.index(hw_nat_normalize, hw_nat_errno_capture_at)
+    hw_nat_failure_gate = wif.index("if(hw_nat_status!=0)", hw_nat_normalize_at)
+    hw_nat_rollback = (
+        "wireless_radio_registration_failure_rollback(wifname,hw_nat_status,"
+    )
+    hw_nat_rollback_at = wif.index(hw_nat_rollback, hw_nat_failure_gate)
+    require(
+        hw_nat_errno_clear_at < hw_nat_call_at < hw_nat_errno_capture_at <
+        hw_nat_normalize_at < hw_nat_failure_gate < hw_nat_rollback_at,
+        "hw_nat registration must clear/capture errno and pass normalized status into rollback",
+    )
+    require(
+        '"%s: hardware NAT registration failed for %s (status=%d, wait_status=%d, errno=%d)"' in wif
+        and "rc_service_lifecycle_restore_errno(-hw_nat_status);" in wif,
+        "hw_nat registration failure must preserve useful diagnostics and errno after logging",
+    )
+    require("int hw_nat_status = doSystem(" not in wif,
+            "hw_nat registration must not expose raw system() status")
+
     # The watchdog-notification settling wait is consumed by the manual
     # radio/guest state-change APIs. Preserve the wait's exact errno in both
     # the negative RC return value and errno after logging.

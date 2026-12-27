@@ -1,28 +1,29 @@
 # 2026-12-27 最新接力检查点
 
 ## 工程基线
-- 当前 parent/main：`f62b550e0c73cd80649dc4f993803935a80c87e7`。
-- 最近产品修复：`trunk/user/rc/src/usb_modem.c` 的 Huawei NCM、CDC-NCM、Sierra 用户态 comgt 控制命令不再把 `doSystem()` 的 raw wait status 泄漏给 WAN 启停生命周期；两条 helper 清 errno、捕获 errno，并以 `rc_service_system_command_status()` 返回正 errno 风格状态。WAN source checker 已补充对应断言。
-- `shutdown_router()` 的自定义关机脚本 wait-status normalization 已在 `7958126e...` 实施，Process lifecycle inventory run #52087648447 SUCCESS。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；继续 main-only，不重复启动审计。
+- 当前 parent/main：`91f7e4bcdb9e05f5b2f308c018d6b3c94cf4af49`。
+- USB modem 两轮源码修复：`f62b550e...` 将 NCM/Sierra comgt control helpers 的 raw wait status 归一化为正 errno；`91f7e4bc...` 将 NDIS ifconfig bring-up 的 raw wait status 归一化并完整记录 wait status/errno。
+- `adebcd6a...` 修正 Process checker 对 Ralink IAPP stop helper 的过时断言：服务停用已封装为清 errno、捕获 wait errno、调用 `rc_service_system_command_status()` 的 helper。
+- `7958126e...` 的 `shutdown_router()` 自定义关机脚本 raw wait-status 修复已经落地；Process lifecycle inventory #52087648447 SUCCESS。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持只读；仅 main 继续小步原子开发。
 
 ## Exact-SHA CI
-- `2ee54af9...` Process regression #52087766049 FAIL 在 `scripts/check_process_lifecycle_integration.py:1693`：旧断言直接搜索 stop group 内的 `system("/usr/bin/iappd.sh stop")`；实际 `services.c` 已封装为 `stop_ralink_iappd_script()`，封装函数内部正确清 errno、捕获 wait errno、调用 `rc_service_system_command_status()`。本提交将断言改为检查 helper 调用及其完整归一化顺序。
-- `2ee54af9...` AI handoff #52087765994 SUCCESS；MiniUPnP parser/SSDP/UDP/NFQUEUE、LLTD、802.1x、HTTPD auth、ESRCH、network/lease 和 MiniUPnP select 多项独立 workflow SUCCESS；Process regression 是明确失败项。
-- `f62b550e...` 当前已触发 Process regression #52088117142（queued）、USB modem WDM/NDIS physical identity #52088117066（in progress，检查时 1/40 steps）、WAN DHCP callback #52088117172（queued）、detect_link signal lifecycle #52088117232（queued）以及 XY-C1 build 等独立 Actions。
-- 早期 `fbc4179d...` Process regression 失败于 stale dev_init checker；该问题已由 `2ee54af9...` 对齐实际 `init.c` 的 `dev_init_wait_status` / `rc_service_system_command_status()`。`2ee...` Process 后续又暴露本节所述 IAPP stale assertion。
-- `9d2fd46a...` storage run #52087369851 被后续 push 取消，未取得完整最终 CI 结论；不可记为 PASS。
+- `f62b550e...` USB modem WDM/NDIS physical identity #52088117066 SUCCESS；WAN DHCP callback #52088117172 SUCCESS，验证了 NCM/Sierra command normalization source/test path。
+- `2ee54af9...` Process regression #52087766049 FAIL 于 stale IAPP assertion（line 1693）；`adebcd6a...` 已改为检查 helper 调用及 helper 内完整 errno/wait-status normalization 顺序。
+- `f62b550e...` Process inventory/regression run 被后续提交取消，未得出 PASS/FAIL 终态。
+- `91f7e4bc...` 精确 SHA Actions 曾检查为全部 in progress，包括 Process regression #52088313132、Process lifecycle inventory #52088313146、WAN DHCP callback #52088313140、USB modem WDM/NDIS #52088313083，以及 XY-C1 firmware validation；它们现在可能因后续 push 而取消，最终状态须按各 run metadata 核对。
+- `adebcd6a...` AI handoff #52088224399 SUCCESS；MiniUPnP parser/SSDP/UDP/NFQUEUE、LLTD、802.1x、HTTPD auth、ESRCH、network/lease 和 MiniUPnP select 多个独立 Actions SUCCESS。
 
 ## 下一项第一任务
-1. 检查本提交 exact-head Process regression，确认 IAPP stop helper checker 不再假设裸 system() 调用。
-2. 核对 `f62b550e...` 上 USB modem WDM/NDIS physical identity 和 WAN DHCP callback Actions，确认 NCM/Sierra errno normalization checker/build 通过。
-3. Process workflow 若继续报 stale assertion，继续按实际 source helper 修改 checker，而不是改动已正确的产品实现。
-4. 后续审计剩余 raw `system()/doSystem()` callsites；已扫描 RC 子系统 36 个 C 源文件，优先检查有状态边界的 raw-status caller，勿对 best-effort 命令机械添加状态传播。
+1. 检查本提交 wireless-radio-state exact-SHA Actions，确认 hw_nat raw wait status 正规化 source contract 和现有 C helper regression。
+2. 核对 `91f7e4bc...` USB modem/Process/XY-C1 run 的取消或完成状态；不要把旧 SHA 的成功归给新 SHA。
+3. Process regression 如继续暴露旧源码字符串断言，按实际 helper 边界修正 checker。
+4. 继续审计 RC 36 个 C 源文件的剩余 raw `system()/doSystem()` callsites；已确认 DNSMasq static-ARP 调用先清 errno 并保存 errno，勿重复修改。
 
 ## 验证边界
-- 无完整本地 checkout/toolchain；未声称本地 Python checker、GNU89、ASan/UBSan、MIPS 或实机测试通过。
-- 关机 helper 所用 `rc_service_system_command_status()` 已有单元测试覆盖正常、子进程退出/信号及 system() errno failure。
-- L3 仅同一产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全 PASS；L4 实机验证未完成。
+- 无完整本地 checkout/toolchain；本对话未声称本地 Python checker、GNU89、ASan/UBSan、MIPS 或实机测试通过。
+- `wireless_radio_command_error_status()` 的既有 C test 覆盖成功、`system()==-1` 保存具体 errno、child wait status 映射 `-EIO`；新增 source checker 锁定 hw_nat 具体调用路径。
+- L3 仅相同产品 SHA 的 XY-C1 build、TRX verify、artifact upload 全 PASS；L4 实机验证未完成。
 ---
 
 # 2026-12-26 接力检查点（最新）

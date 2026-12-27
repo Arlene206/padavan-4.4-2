@@ -1,3 +1,12 @@
+## 2026-12-27 — 归一化 hw_nat 无线接口注册的 raw wait status
+
+- 扫描 `net_wifi.c` 时发现 `wif_control()` 在接口 UP 后调用 `iwpriv ... hw_nat_register`，将 `doSystem()` 的 shell wait status 原样传入接口回滚 policy；例如子进程 exit 1 的 wait status 256 会作为错误状态外泄，而不是无线 RC 层的负 errno 状态。
+- 现先清 errno、保存 raw wait status/errno，调用既有 `wireless_radio_command_error_status()`（system 调用失败保留具体 errno，子进程失败为 `-EIO`），再将 normalized status 交给原有 interface rollback。日志同时保留 normalized status、wait status、errno；回滚及日志之后恢复 errno。
+- 更新 `scripts/check_wireless_radio_control_error.py`，要求检查实际 hw_nat 调用的清理/捕获/归一化顺序、传递至回滚的状态及 errno 恢复。既有 `wireless_radio_policy.c` 已覆盖 normalization helper 边界。
+- Parent SHA：`91f7e4bcdb9e05f5b2f308c018d6b3c94cf4af49`；新 wireless-radio-state exact-SHA Actions 待验证。
+
+---
+
 ## 2026-12-27 — 更新 IAPP stop helper 的 Process source contract
 
 - Process regression #52087766049（exact SHA `2ee54af9c294fb94e8cf3894cecf2a5bf66141ca`）在 `scripts/check_process_lifecycle_integration.py:1693` 因检查 stop group 内直接出现 `system("/usr/bin/iappd.sh stop")` 而失败。

@@ -65,23 +65,29 @@ wif_control(const char *wifname, int is_up)
 #if defined (USE_MT7615_AP) || defined (USE_MT7915_AP) || defined (USE_MT76X2_AP)
 	/* Register only an interface that was actually brought up. */
 	if (ret == 0 && is_up && is_module_loaded("hw_nat")) {
-		int hw_nat_status = doSystem("iwpriv %s set hw_nat_register=%d",
-					     wifname, 1);
+		int hw_nat_wait_status, hw_nat_errno, hw_nat_status;
+		int rollback_status = 0;
 
+		errno = 0;
+		hw_nat_wait_status = doSystem("iwpriv %s set hw_nat_register=%d",
+					      wifname, 1);
+		hw_nat_errno = errno;
+		hw_nat_status = wireless_radio_command_error_status(
+			hw_nat_wait_status, hw_nat_errno);
 		if (hw_nat_status != 0) {
-			int rollback_status = 0;
-
 			ret = wireless_radio_registration_failure_rollback(
 				wifname, hw_nat_status,
 				wireless_radio_force_interface_down, NULL,
 				&rollback_status);
 			logmessage(LOGNAME,
-				   "%s: hardware NAT registration failed for %s (status=%d)",
-				   __func__, wifname, hw_nat_status);
+				   "%s: hardware NAT registration failed for %s (status=%d, wait_status=%d, errno=%d)",
+				   __func__, wifname, hw_nat_status, hw_nat_wait_status,
+				   hw_nat_errno);
 			if (rollback_status != 0)
 				logmessage(LOGNAME,
 					   "%s: failed to bring %s down after hardware NAT registration failure (status=%d)",
 					   __func__, wifname, rollback_status);
+			rc_service_lifecycle_restore_errno(-hw_nat_status);
 		}
 	}
 #endif
