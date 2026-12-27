@@ -989,19 +989,22 @@ test_argv1_argument_does_not_spoof_truncated_comm(void)
 }
 
 static void
-test_proc_stat_comm_rejects_more_than_task_comm_limit(void)
+test_proc_stat_comm_accepts_full_task_comm_buffer_with_argv_evidence(void)
 {
 	const char *entries[] = { "123" };
 	const char process_name[] = "long-service-process-name";
 	const char argv0[] = "/usr/bin/worker";
+	char comm[sizeof("long-service-process-name")];
 	char cmdline[128];
 	struct fake_context context;
 	struct process_snapshot snapshot;
 	size_t length;
 
+	memcpy(comm, process_name, sizeof(context.processes[0].stat_text));
+	/* Expose exactly the fixed 16-byte task comm buffer without a NUL. */
+	comm[sizeof(context.processes[0].stat_text)] = '\0';
 	fake_init(&context, entries, 1);
-	/* A kernel proc stat comm field cannot exceed TASK_COMM_LEN - 1. */
-	fake_add(&context, 123, process_name, argv0);
+	fake_add(&context, 123, comm, argv0);
 	memcpy(cmdline, argv0, sizeof(argv0));
 	length = sizeof(argv0);
 	memcpy(cmdline + length, process_name, sizeof(process_name));
@@ -1009,7 +1012,37 @@ test_proc_stat_comm_rejects_more_than_task_comm_limit(void)
 	memcpy(context.processes[0].cmdline, cmdline, length);
 	context.processes[0].cmdline_length = length;
 
-	/* Even matching argv evidence cannot legitimize malformed procfs comm. */
+	assert(process_inventory_scan_with_ops(process_name, &snapshot,
+						&fake_ops, &context) ==
+	       PROCESS_PRESENCE_RUNNING);
+	assert(snapshot.count == 1);
+	assert(snapshot.items[0].comm_truncated == 1);
+	assert(!strcmp(snapshot.items[0].comm, "long-service-pr"));
+	process_snapshot_release(&snapshot);
+}
+
+
+static void
+test_proc_stat_comm_rejects_more_than_task_comm_buffer(void)
+{
+	const char *entries[] = { "123" };
+	const char process_name[] = "long-service-process-name";
+	const char argv0[] = "/usr/bin/worker";
+	const char comm[] = "long-service-proc";
+	char cmdline[128];
+	struct fake_context context;
+	struct process_snapshot snapshot;
+	size_t length;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, comm, argv0);
+	memcpy(cmdline, argv0, sizeof(argv0));
+	length = sizeof(argv0);
+	memcpy(cmdline + length, process_name, sizeof(process_name));
+	length += sizeof(process_name);
+	memcpy(context.processes[0].cmdline, cmdline, length);
+	context.processes[0].cmdline_length = length;
+
 	assert(process_inventory_scan_with_ops(process_name, &snapshot,
 						&fake_ops, &context) ==
 	       PROCESS_PRESENCE_UNKNOWN);
@@ -1314,7 +1347,8 @@ main(void)
 	test_argv2_role_argument_is_captured_and_revalidated();
 	test_argv0_basename_does_not_spoof_unrelated_comm();
 	test_argv1_argument_does_not_spoof_truncated_comm();
-	test_proc_stat_comm_rejects_more_than_task_comm_limit();
+	test_proc_stat_comm_accepts_full_task_comm_buffer_with_argv_evidence();
+	test_proc_stat_comm_rejects_more_than_task_comm_buffer();
 	test_long_truncated_comm_requires_matching_argv1();
 	test_long_truncated_comm_rejects_unmatched_argv1();
 	test_exact_max_length_comm_requires_argv_identity();

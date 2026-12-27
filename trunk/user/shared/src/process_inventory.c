@@ -245,11 +245,12 @@ proc_parse_stat(const char *buffer, size_t length, pid_t expected_pid,
 	memset(identity, 0, sizeof(*identity));
 	comm_length = (size_t)(right - left - 1);
 	/*
-	 * Linux TASK_COMM_LEN is 16 including the terminating NUL. procfs
-	 * prints that fixed-size task->comm buffer, so a comm field longer than
-	 * 15 visible bytes is malformed rather than another truncated name.
+	 * task->comm is a fixed TASK_COMM_LEN-byte buffer. Accept a field that
+	 * fills all 16 bytes; the final byte may be visible when the kernel
+	 * exposes a full-width name. Such names remain truncated here and must
+	 * be disambiguated by argv evidence. Longer fields cannot fit the buffer.
 	 */
-	if (comm_length > sizeof(identity->comm) - 1) {
+	if (comm_length > sizeof(identity->comm)) {
 		errno = EPROTO;
 		return -1;
 	}

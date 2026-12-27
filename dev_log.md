@@ -1,3 +1,11 @@
+## 2026-12-27 — 接受 TASK_COMM_LEN 完整 16 字节字段，仍拒绝超界记录
+
+- 后续真实 procfs PID-file 回归显示，之前把 comm 上限设为 15 个可见字节过于严格：task->comm 是 16 字节固定缓冲区，完整占用该缓冲区时 proc stat 字段可能呈现 16 字节。进程扫描会因为一个这样的任务而整体 UNKNOWN，阻止 PID-file 缺失路径继续确认当前服务身份。
+- 现在仅拒绝超过 16 字节的 comm；15/16 字节都按截断身份处理，仍必须通过 argv0/argv1 证据匹配，不能仅凭前缀接受。测试增加完整 16 字节无 NUL 字段+argv1 的成功案例，并保留 17 字节字段 EPROTO / 不发布部分快照的拒绝案例。
+- 父 SHA：`8120749c77dad491662ee70c34f06b65106603c5`。Process inventory 与 PID-file exact-head Actions 待验证；另保留 PID-file 测试失败时的 errno/state 诊断输出，以便识别是否还有其他 procfs 竞态。未声称本地编译或测试。
+ 
+---
+
 ## 2026-12-27 — 规范化 stop_services() 中 iAPP shell wait status
 
 - `stop_services()` 原先把唯一直接 system(3) stop hook `/usr/bin/iappd.sh stop` 的 raw wait status 直接作为服务停止结果返回；exit(1) 会产生 256，而不是 errno-style EIO，尽管外层 stop failure errno 聚合能兜底。
