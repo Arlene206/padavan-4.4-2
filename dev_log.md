@@ -1,3 +1,11 @@
+## 2026-12-28 06:10 UTC+8 — Bind Aria2 daemon identity to pinned download-root FD 9
+
+- Base main: `542ac619a769ecc30301ffa7a5eb5da072f49b5e`; result: THIS COMMIT.
+- Confirmed gap in `trunk/user/aria2/aria.sh`: process identity verified the executable, start time, config-root fd 7 and required argv, but never verified that inherited download-root fd 9 referred to the service-selected managed download directory. A same-binary process could reuse the expected argv while pointing fd 9 elsewhere.
+- Fix: derive the service-selected downloads directory (including the legacy removable-volume `Downloads` preference), compare its device/inode with `/proc/<pid>/fd/9`, recheck fd 9 during each identity observation, and verify the expected directory identity remains stable across the complete procfs scan.
+- Regression extends `aria2_process_identity.sh` and `check_aria2_process_identity.py`: matching, wrong, unreadable and reassigned fd 9 cases, plus exact derivation of the removable-volume `Downloads` preference during separate status invocations; workflow covers shell syntax, source contract and lifecycle tests.
+- Exact Aria2 process-identity push Action: pending at commit creation; inspect only a run whose `head_sha` equals this commit. No local shell execution (no complete checkout), no target firmware L3 and no physical-router L4 claimed.
+---
 ## 2026-12-27 — Restore mandatory active-task handoff section
 
 - Base main: `598e6df2db6f5a27100a67beac6e4000db73b82c`.

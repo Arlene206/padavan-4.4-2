@@ -26,22 +26,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Aria2 path-confinement implementation and its host regression are validated on exact SHA `21bc0e6063ec499f9372cb0418e28158188001d5`: workflow #52176174030 completed PASS through upstream configure/compile, safe nested-output/traversal rejection, and the shipped MIPS/uClibc helper link-check.
-- Next source audit: verify that the daemon process-identity check binds the actual download-root descriptor `/proc/<pid>/fd/9` to the service's expected download directory, not merely the literal `--dir=/proc/self/fd/9/.` argv plus config-root descriptor 7. Current code review shows FD 7 identity is checked; FD 9 identity appears not to be checked. Treat this as a suspected false-positive process-identity gap until a focused host regression proves it; no source fix has been made yet.
-- No complete local checkout is available; host Actions are the executable verification route.
+- Aria2 path-confinement implementation and host regression remain validated on exact SHA `21bc0e6063ec499f9372cb0418e28158188001d5`: workflow #52176174030 completed PASS through parallel-make dependency ordering, upstream configure/compile, nested-output/traversal rejection, and the shipped MIPS/uClibc helper link-check.
+- Confirmed process-identity gap: FD 7 config-root identity was checked, but FD 9 download-root identity was not bound to the expected managed directory even though argv required `--dir=/proc/self/fd/9/.`. This slice adds expected-root derivation, initial/final FD 9 inode validation, scan-level root stability checks, and regression cases for wrong, unreadable and reassigned FD 9 plus the removable-volume `Downloads` preference used by separate status invocations. Exact process-identity Action on THIS COMMIT is pending; local shell execution is unavailable because no complete checkout exists.
+- First follow-up after exact-SHA validation: resume the P1 caller-backed network/service-lifecycle queue with a distinct defect; do not reopen completed Aria2 path-confinement or prior fixed modules without new failure evidence.
+- No target router runtime or physical L4 has been performed for this slice.
 
 ## Verification boundary and outstanding Actions
 
 - Shadowsocks source and full host startup/lifecycle L2 PASS on exact SHA cfb (#52176334986); no target router runtime or physical L4.
-- Aria2 full compile/confinement/MIPS helper check passed on 43dd. The 21bc descendant's Aria2 action #52176174030 passed patch application and Make dependency regression but compile was still running at the last poll; inspect the final nested-output test and shipped-toolchain step. The 21bc XY-C1 workflow #52176173949 was host-only; its Build/TRX/artifact steps were skipped because no production firmware inputs changed.
+- Aria2 full compile/confinement/MIPS helper check passed on exact SHA `21bc0e6063ec499f9372cb0418e28158188001d5`: #52176174030 completed PASS through configure/compile, nested-output/traversal rejection and shipped MIPS/uClibc helper link-check. XY-C1 #52176173949 was host-only; Build/TRX/artifacts were correctly skipped because that commit changed only Aria2 tests/docs.
 - On exact source/test SHA cfb, XY-C1 #52176335167 and process lifecycle #52176335021 both COMPLETED SUCCESS. The current commit changed only Shadowsocks tests/docs, not firmware production inputs.
 - Production firmware L3 evidence for source commit 4d33 remains valid as stated above. No hardware L4 is claimed.
 - No local shell test or local MIPS build was run; there is no full checkout.
 
 ## Exact first action for the next GPT
 
-1. Inspect the AI handoff Action triggered by this checkpoint repair; require the documentation validator to pass with the restored `## Active task` heading.
-2. Continue the Aria2 process-identity audit described above. Prove or dismiss the FD 9 identity gap with a focused test before changing source.
-3. The storage-path confinement path already passed on exact SHA 21bc; avoid reopening completed traversal/link checks unless new failure evidence appears.
-4. Continue a distinct P1 network/service-lifecycle defect. Do not repeat completed Dogcom, LAN DNS macro, DHCPv6 IA, DHCP route, wireless teardown, Shadowsocks TPROXY or completed Aria2 slices absent new evidence.
-5. Keep main-only atomic complete-tree commits, expected-SHA non-forced ref updates and immutable backup. Record only exact SHA test evidence; never invent local/hardware results.
+1. Check the Aria2 process-identity push workflow for THIS COMMIT by exact `head_sha`; its run must include shell syntax, the source-contract checker, Optware lock regression and the FD 7/FD 9 lifecycle regression. If it failed, inspect the first failed step and repair it on main; if pending, continue independent P1 work.
+2. After the FD 9 slice is host-verified, select a distinct P1 network/service-lifecycle defect from the current roadmap and trace its production callers, rollback/error propagation and regression coverage.
+3. Preserve main-only complete-tree atomic commits, non-forced expected-SHA updates and the immutable backup. Do not repeat completed Dogcom, LAN DNS macro, DHCPv6 IA, DHCP route, wireless teardown, Shadowsocks TPROXY or Aria2 path-confinement work absent new evidence.

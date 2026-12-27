@@ -98,6 +98,46 @@ aria_process_config_dir_identity()
 	return 0
 }
 
+# Resolve the same managed download directory selected by aria_pin_start_directories().
+# During startup/readiness, use the path captured while fd 9 was pinned. A later
+# status invocation derives the preferred removable-volume Downloads sibling.
+aria_process_download_dir_identity()
+{
+	if [ -n "${aria_download_expected:-}" ]; then
+		aria_download_identity_path="$aria_download_expected"
+	else
+		aria_download_identity_path="$DIR_LINK/downloads"
+		if [ -L "$DIR_LINK" ]; then
+			aria_storage_identity_target=$(readlink "$DIR_LINK") || return 2
+			aria_identity_media_root="${ARIA_MEDIA_ROOT:-/media}"
+			case "$aria_storage_identity_target" in
+				"$aria_identity_media_root"/*/aria) ;;
+				*) return 2 ;;
+			esac
+			aria_volume_identity=${aria_storage_identity_target#"$aria_identity_media_root"/}
+			aria_volume_identity=${aria_volume_identity%/aria}
+			case "$aria_volume_identity" in
+				""|.|..|*/*) return 2 ;;
+			esac
+			aria_volume_identity_root="$aria_identity_media_root/$aria_volume_identity"
+			[ ! -L "$aria_volume_identity_root" ] &&
+				[ -d "$aria_volume_identity_root" ] || return 2
+			aria_sibling_downloads="$aria_volume_identity_root/Downloads"
+			[ ! -L "$aria_sibling_downloads" ] || return 2
+			if [ -d "$aria_sibling_downloads" ]; then
+				aria_download_identity_path="$aria_sibling_downloads"
+			fi
+		fi
+	fi
+	[ -n "$aria_download_identity_path" ] &&
+		[ ! -L "$aria_download_identity_path" ] &&
+		[ -d "$aria_download_identity_path" ] || return 2
+	aria_expected_download_dir_identity=$(stat -L -c '%d:%i' "$aria_download_identity_path" 2>/dev/null) || return 2
+	case "$aria_expected_download_dir_identity" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	return 0
+}
 
 # Count argv tokens whose bytes begin with an option-name prefix. Each
 # argv element is NUL-delimited in the hexdump string, so this avoids parsing
@@ -238,6 +278,26 @@ aria_process_identity_matches()
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
 	esac
 	[ "$aria_actual_config_dir_identity" = "$aria_expected_config_dir_identity" ] || return 3
+
+	# argv pins --dir to fd 9, but the inherited descriptor itself must also
+	# name the service-selected managed download directory.
+	if [ -z "${aria_expected_download_dir_identity:-}" ]; then
+		aria_process_download_dir_identity || return 2
+		aria_expected_download_dir_identity_initial="$aria_expected_download_dir_identity"
+	fi
+	aria_identity_download_fd="$aria_identity_dir/fd/9"
+	[ -L "$aria_identity_download_fd" ] || {
+		[ -d "$aria_identity_dir" ] && return 3
+		return 1
+	}
+	aria_actual_download_dir_identity=$(stat -L -c '%d:%i' "$aria_identity_download_fd" 2>/dev/null) || {
+		[ -d "$aria_identity_dir" ] && return 2
+		return 1
+	}
+	case "$aria_actual_download_dir_identity" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	[ "$aria_actual_download_dir_identity" = "$aria_expected_download_dir_identity" ] || return 3
 	aria_process_cmdline_matches "$aria_identity_pid" || return $?
 	aria_identity_initial_cmdline_hex="$aria_identity_cmdline_hex"
 
@@ -270,6 +330,13 @@ aria_process_identity_matches()
 		return 1
 	}
 	[ "$aria_identity_final_config_dir_identity" = "$aria_actual_config_dir_identity" ] || return 3
+	aria_identity_final_download_dir_identity=$(stat -L -c '%d:%i' "$aria_identity_download_fd" 2>/dev/null) || {
+		[ -d "$aria_identity_dir" ] && return 2
+		return 1
+	}
+	[ "$aria_identity_final_download_dir_identity" = "$aria_actual_download_dir_identity" ] || return 3
+	aria_process_download_dir_identity || return 2
+	[ "$aria_expected_download_dir_identity" = "$aria_expected_download_dir_identity_initial" ] || return 2
 	aria_process_cmdline_matches "$aria_identity_pid" || return $?
 	[ "$aria_identity_cmdline_hex" = "$aria_identity_initial_cmdline_hex" ] || return 2
 	if aria_proc_stat "$aria_identity_pid"; then
@@ -298,10 +365,15 @@ aria_process_state_once()
 		[ -x "$aria_process_root" ] || return 2
 	aria_expected_config_dir_identity=
 	aria_expected_config_dir_identity_initial=
-	# A not-yet-published config tree is compatible with a proven-empty
-	# process inventory. Any live aria2c candidate must validate fd 7 below.
+	aria_expected_download_dir_identity=
+	aria_expected_download_dir_identity_initial=
+	# Not-yet-published storage is compatible with a proven-empty inventory.
+	# Every live candidate must match both inherited storage-root descriptors.
 	if aria_process_config_dir_identity; then
 		aria_expected_config_dir_identity_initial="$aria_expected_config_dir_identity"
+	fi
+	if aria_process_download_dir_identity; then
+		aria_expected_download_dir_identity_initial="$aria_expected_download_dir_identity"
 	fi
 	aria_expected_exe=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
 	case "$aria_expected_exe" in
@@ -368,6 +440,8 @@ aria_process_state_once()
 
 	aria_process_config_dir_identity || return 2
 	[ "$aria_expected_config_dir_identity" = "$aria_expected_config_dir_identity_initial" ] || return 2
+	aria_process_download_dir_identity || return 2
+	[ "$aria_expected_download_dir_identity" = "$aria_expected_download_dir_identity_initial" ] || return 2
 	aria_expected_exe_after=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
 	[ "$aria_expected_exe_after" = "$aria_expected_exe" ] || return 2
 	aria_expected_exe_path_after=$(readlink -f "$SVC_PATH" 2>/dev/null) || return 2

@@ -47,15 +47,17 @@ required_match = identity.index(
     '[ "$aria_stat_start_time" != "$aria_identity_required_start" ]'
 )
 config_fd_stat = identity.index('aria_actual_config_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_config_fd" 2>/dev/null)')
+download_fd_stat = identity.index('aria_actual_download_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_download_fd" 2>/dev/null)')
 cmdline_check = identity.index('aria_process_cmdline_matches "$aria_identity_pid"')
 start_match_pos = identity.index('[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ]')
 final_exe_pos = identity.index('aria_identity_final_exe=$(stat -L -c \'%d:%i\' "$aria_identity_dir/exe"')
 final_inode_match = identity.index('[ "$aria_identity_final_exe" = "$aria_actual_exe" ]')
 final_config_fd = identity.index('aria_identity_final_config_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_config_fd" 2>/dev/null)')
+final_download_fd = identity.index('aria_identity_final_download_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_download_fd" 2>/dev/null)')
 final_stat = identity.index('aria_proc_stat "$aria_identity_pid"', second_stat + 1)
 final_cmdline_check = identity.index('aria_process_cmdline_matches "$aria_identity_pid"', cmdline_check + 1)
 final_cmdline_stable = identity.index('[ "$aria_identity_cmdline_hex" = "$aria_identity_initial_cmdline_hex" ] || return 2')
-assert first_stat < exe_stat < config_fd_stat < cmdline_check < second_stat < start_match_pos < final_exe_pos < final_inode_match < final_config_fd < final_cmdline_check < final_cmdline_stable < final_stat < required_match
+assert first_stat < exe_stat < config_fd_stat < download_fd_stat < cmdline_check < second_stat < start_match_pos < final_exe_pos < final_inode_match < final_config_fd < final_download_fd < final_cmdline_check < final_cmdline_stable < final_stat < required_match
 assert "aria_process_exe_identity_matches()" in source
 assert "CONFIG_READLINK=y" in busybox_config
 assert "CONFIG_FEATURE_READLINK_FOLLOW=y" in busybox_config
@@ -231,5 +233,21 @@ assert "func_stop || exit 1" not in source
 assert "optware_lifecycle_lock_leave_daemon_service" in source
 assert "K95aria2" in lifecycle_test and "K95transmission" in lifecycle_test
 assert "service controller blocked or bypassed the startup lifecycle lock" in lifecycle_test
+
+
+assert "aria_process_download_dir_identity()" in source
+assert 'aria_identity_download_fd="$aria_identity_dir/fd/9"' in identity
+assert '[ "$aria_actual_download_dir_identity" = "$aria_expected_download_dir_identity" ] || return 3' in identity
+assert "aria_identity_final_download_dir_identity=$(stat -L -c '%d:%i' \"$aria_identity_download_fd\" 2>/dev/null)" in identity
+assert '[ "$aria_identity_final_download_dir_identity" = "$aria_actual_download_dir_identity" ] || return 3' in identity
+assert "aria_expected_download_dir_identity_initial" in process_scan
+assert "aria_process_download_dir_identity || return 2" in process_scan
+assert 'ln -s "$download_dir" "$TEST_PROC_ROOT/$pid/fd/9"' in test
+assert "Aria2 excludes same-binary instance on another download directory: PASS" in test
+assert "Aria2 unreadable download fd fails closed: PASS" in test
+assert "Aria2 revalidates the pinned download fd before accepting daemon identity: PASS" in test
+assert "Aria2 status identity derives the preferred removable-volume Downloads directory: PASS" in test
+assert "Aria2 status rejects a non-selected removable-volume download directory: PASS" in test
+assert 'aria_identity_media_root="${ARIA_MEDIA_ROOT:-/media}"' in source
 
 print("Aria2 executable/PID-reuse source contract: PASS")

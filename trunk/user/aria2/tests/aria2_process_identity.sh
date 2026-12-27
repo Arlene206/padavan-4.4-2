@@ -17,11 +17,15 @@ TEST_BIN="$TMP_DIR/bin/aria2c"
 TEST_SPOOF_BIN="/bin/sleep"
 TEST_CONFIG_DIR="$TMP_DIR/storage/config"
 TEST_OTHER_CONFIG_DIR="$TMP_DIR/storage/manual-config"
+TEST_DOWNLOAD_DIR="$TMP_DIR/storage/downloads"
+TEST_OTHER_DOWNLOAD_DIR="$TMP_DIR/storage/manual-downloads"
+TEST_MEDIA_ROOT="$TMP_DIR/media"
+ARIA_MEDIA_ROOT="$TMP_DIR/media"
 DIR_LINK="$TMP_DIR/storage"
 SVC_PATH="$TEST_BIN"
 ARIA_PROC_ROOT="$TEST_PROC_ROOT"
-export DIR_LINK SVC_PATH ARIA_PROC_ROOT TEST_PROC_ROOT TEST_BIN TEST_SPOOF_BIN
-mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin" "$TEST_CONFIG_DIR" "$TEST_OTHER_CONFIG_DIR"
+export DIR_LINK SVC_PATH ARIA_PROC_ROOT TEST_PROC_ROOT TEST_BIN TEST_SPOOF_BIN ARIA_MEDIA_ROOT
+mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin" "$TEST_CONFIG_DIR" "$TEST_OTHER_CONFIG_DIR" "$TEST_DOWNLOAD_DIR" "$TEST_OTHER_DOWNLOAD_DIR"
 : > "$TEST_BIN"
 chmod 755 "$TEST_BIN"
 EVENTS="$TMP_DIR/events"
@@ -31,7 +35,8 @@ TEST_HEXDUMP_CALLS="$TMP_DIR/hexdump-calls"
 TEST_EXE_REUSE_TRIGGERED="$TMP_DIR/exe-reuse-triggered"
 TEST_FULL_SCAN_REUSE_TRIGGERED="$TMP_DIR/full-scan-reuse-triggered"
 TEST_FULL_SCAN_NONMATCH_TRIGGERED="$TMP_DIR/full-scan-nonmatch-triggered"
-export TEST_EXE_REUSE_TRIGGERED TEST_FULL_SCAN_REUSE_TRIGGERED TEST_FULL_SCAN_NONMATCH_TRIGGERED
+TEST_DOWNLOAD_FD_CHANGE_TRIGGERED="$TMP_DIR/download-fd-change-triggered"
+export TEST_EXE_REUSE_TRIGGERED TEST_FULL_SCAN_REUSE_TRIGGERED TEST_FULL_SCAN_NONMATCH_TRIGGERED TEST_DOWNLOAD_FD_CHANGE_TRIGGERED
 : > "$EVENTS"; : > "$TEST_START_LOG"
 cat > "$TMP_DIR/bin/start-stop-daemon" <<'EOF'
 #!/bin/sh
@@ -40,6 +45,17 @@ exit 0
 EOF
 cat > "$TMP_DIR/bin/stat" <<'EOF'
 #!/bin/sh
+if [ "${TEST_DOWNLOAD_FD_CHANGE_ON_STAT:-0}" = 1 ] &&
+   [ "${4:-}" = "$TEST_PROC_ROOT/123/fd/9" ] &&
+   [ ! -e "$TEST_DOWNLOAD_FD_CHANGE_TRIGGERED" ]; then
+  : > "$TEST_DOWNLOAD_FD_CHANGE_TRIGGERED"
+  /usr/bin/stat "$@"
+  test_download_fd_stat_status=$?
+  if [ "$test_download_fd_stat_status" -eq 0 ]; then
+    ln -sfn "$TEST_OTHER_DOWNLOAD_DIR" "$TEST_PROC_ROOT/123/fd/9"
+  fi
+  exit "$test_download_fd_stat_status"
+fi
 if [ "${TEST_FULL_SCAN_REUSE_ON_STAT:-0}" = 1 ] &&
    [ "${4:-}" = "$TEST_PROC_ROOT/124/exe" ] &&
    [ ! -e "$TEST_FULL_SCAN_REUSE_TRIGGERED" ]; then
@@ -115,10 +131,11 @@ hexdump() {
 }
 
 make_proc() {
-  pid=$1; comm=$2; exe=$3; start=$4; config_dir=${5:-$TEST_CONFIG_DIR}
+  pid=$1; comm=$2; exe=$3; start=$4; config_dir=${5:-$TEST_CONFIG_DIR}; download_dir=${6:-$TEST_DOWNLOAD_DIR}
   mkdir -p "$TEST_PROC_ROOT/$pid/fd"
   ln -s "$exe" "$TEST_PROC_ROOT/$pid/exe"
   ln -s "$config_dir" "$TEST_PROC_ROOT/$pid/fd/7"
+  ln -s "$download_dir" "$TEST_PROC_ROOT/$pid/fd/9"
   printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' "$pid" "$comm" "$start" > "$TEST_PROC_ROOT/$pid/stat"
   printf '%s\000' "$TEST_BIN" "-D" "--enable-rpc=true" \
     "--conf-path=/proc/self/fd/3" "--dir=/proc/self/fd/9/." \
@@ -128,14 +145,15 @@ make_proc() {
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"; mkdir -p "$TEST_PROC_ROOT"
   : > "$EVENTS"; : > "$TEST_START_LOG"
-  rm -f "$TEST_EXE_REUSE_TRIGGERED" "$TEST_FULL_SCAN_REUSE_TRIGGERED" "$TEST_FULL_SCAN_NONMATCH_TRIGGERED"
+  rm -f "$TEST_EXE_REUSE_TRIGGERED" "$TEST_FULL_SCAN_REUSE_TRIGGERED" "$TEST_FULL_SCAN_NONMATCH_TRIGGERED" "$TEST_DOWNLOAD_FD_CHANGE_TRIGGERED"
   TEST_EXE_REUSE_ON_STAT=0
   TEST_FULL_SCAN_REUSE_ON_STAT=0
   TEST_FULL_SCAN_NONMATCH_ON_STAT=0
+  TEST_DOWNLOAD_FD_CHANGE_ON_STAT=0
   TEST_EXE_IDENTITY_MODE=live
   TEST_EXE_LINK_MODE=live
   : > "$TEST_EXE_STAT_READS"
-  export TEST_EXE_REUSE_ON_STAT TEST_FULL_SCAN_REUSE_ON_STAT TEST_FULL_SCAN_NONMATCH_ON_STAT TEST_EXE_IDENTITY_MODE TEST_EXE_LINK_MODE
+  export TEST_EXE_REUSE_ON_STAT TEST_FULL_SCAN_REUSE_ON_STAT TEST_FULL_SCAN_NONMATCH_ON_STAT TEST_DOWNLOAD_FD_CHANGE_ON_STAT TEST_EXE_IDENTITY_MODE TEST_EXE_LINK_MODE
   TEST_TERM_STUCK=0; TEST_SIGNAL_STATUS=0
   make_proc 1 init "$TEST_SPOOF_BIN" 1001
 }
@@ -231,6 +249,70 @@ if func_stop > "$TMP_DIR/unreadable-config-stop.out"; then fail "stop accepted a
 [ "$state" -eq 2 ] || fail "stop should fail closed on unreadable config fd ($state)"
 [ ! -s "$EVENTS" ] || fail "process with unreadable config fd received a signal"
 echo "Aria2 unreadable config fd fails closed: PASS"
+
+# A matching config tree and argv do not authenticate a daemon whose fd 9
+# points at another download directory.
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 2057 "$TEST_CONFIG_DIR" "$TEST_OTHER_DOWNLOAD_DIR"
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 1 ] || fail "same-binary process with another download directory was accepted ($state)"
+func_stop > "$TMP_DIR/other-download-stop.out" || fail "other-download instance should be a no-op stop"
+[ ! -s "$EVENTS" ] || fail "same-binary instance on another download directory received a signal"
+[ -d "$TEST_PROC_ROOT/123" ] || fail "unmanaged download-root instance was removed"
+echo "Aria2 excludes same-binary instance on another download directory: PASS"
+
+# A live candidate with an unreadable fd 9 is UNKNOWN and must not be signalled.
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 2058
+rm "$TEST_PROC_ROOT/123/fd/9"
+ln -s "$TMP_DIR/missing-downloads" "$TEST_PROC_ROOT/123/fd/9"
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 2 ] || fail "unreadable download fd should make identity UNKNOWN ($state)"
+if aria_status; then status=0; else status=$?; fi
+[ "$status" -eq 2 ] || fail "status did not preserve UNKNOWN for an unreadable download fd ($status)"
+if func_stop > "$TMP_DIR/unreadable-download-stop.out"; then fail "stop accepted an unreadable download fd"; else state=$?; fi
+[ "$state" -eq 2 ] || fail "stop should fail closed on unreadable download fd ($state)"
+[ ! -s "$EVENTS" ] || fail "process with unreadable download fd received a signal"
+echo "Aria2 unreadable download fd fails closed: PASS"
+
+# Reassigning fd 9 during inspection must invalidate the mixed observation.
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 2059
+TEST_DOWNLOAD_FD_CHANGE_ON_STAT=1
+export TEST_DOWNLOAD_FD_CHANGE_ON_STAT
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 1 ] || fail "download fd reassignment was accepted as the managed daemon ($state)"
+[ -e "$TEST_DOWNLOAD_FD_CHANGE_TRIGGERED" ] || fail "download fd reassignment injection did not run"
+func_stop > "$TMP_DIR/reassigned-download-stop.out" || fail "reassigned download fd should be a no-op stop"
+[ ! -s "$EVENTS" ] || fail "process with reassigned download fd received a signal"
+echo "Aria2 revalidates the pinned download fd before accepting daemon identity: PASS"
+
+# Status derives the same removable-volume Downloads sibling selected at startup.
+mkdir -p "$TEST_MEDIA_ROOT/disk/aria/config" "$TEST_MEDIA_ROOT/disk/aria/downloads" "$TEST_MEDIA_ROOT/disk/Downloads"
+ln -s "$TEST_MEDIA_ROOT/disk/aria" "$TMP_DIR/managed-aria"
+DIR_LINK="$TMP_DIR/managed-aria"
+export DIR_LINK
+reset_state
+unset aria_download_expected
+make_proc 123 aria2c "$TEST_BIN" 2060 "$TEST_MEDIA_ROOT/disk/aria/config" "$TEST_MEDIA_ROOT/disk/Downloads"
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 0 ] || fail "status did not recognize the selected removable-volume Downloads descriptor ($state)"
+echo "Aria2 status identity derives the preferred removable-volume Downloads directory: PASS"
+
+# Matching argv with fd 9 pointing at the in-tree fallback must not be considered managed.
+reset_state
+unset aria_download_expected
+make_proc 123 aria2c "$TEST_BIN" 2061 "$TEST_MEDIA_ROOT/disk/aria/config" "$TEST_MEDIA_ROOT/disk/aria/downloads"
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 1 ] || fail "status accepted in-tree downloads instead of the selected removable-volume Downloads directory ($state)"
+func_stop > "$TMP_DIR/wrong-volume-download-stop.out" || fail "wrong volume download root should be a no-op stop"
+[ ! -s "$EVENTS" ] || fail "daemon with the wrong volume download root received a signal"
+echo "Aria2 status rejects a non-selected removable-volume download directory: PASS"
+
+DIR_LINK="$TMP_DIR/storage"
+export DIR_LINK
+unset ARIA_MEDIA_ROOT
+
 
 # Matching executable and config inode are insufficient when the daemon was
 # launched with another config/session descriptor contract.
