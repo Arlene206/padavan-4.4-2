@@ -1709,7 +1709,7 @@ IPSET_BATCH_INPUT="$TMP_DIR/router-ipset-batch.input"
 if ipset_status=$(CALL_LOG="$CALL_LOG" MOCK_FAIL_CALL=0 MOCK_FAIL_STATUS=47 \
 	MOCK_RUNMODE=router MOCK_IPSET_RESTORE_STATUS=0 \
 	MOCK_IPSET_RESTORE_INPUT="$IPSET_BATCH_INPUT" \
-	MOCK_GFW_OUTPUT="$TMP_DIR/router-gfwlist-output" sh "$IPSET_RULE_FIXTURE"); then
+	MOCK_GFW_OUTPUT="$TMP_DIR/dnsmasq.dom/gfwlist_list.conf" sh "$IPSET_RULE_FIXTURE"); then
 	:
 else
 	fail "ipset_r fixture could not execute successful staged restore case"
