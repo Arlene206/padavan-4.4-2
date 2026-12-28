@@ -1249,7 +1249,7 @@ jobs:
           assert "test_transient_route_restore_failure_is_retried" in wan_route_test
           assert "test_persistent_route_restore_failure_preserves_primary_error" in wan_route_test
 
-          wan_down_body = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+          wan_down_body = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
           assert "route_status = flush_conntrack_table(wan_addr);" in wan_down_body
           assert "status = route_status_accumulate(status, route_status);" in wan_down_body
           deconfig_body = body(wan, "udhcpc_deconfig(char *wan_ifname, int is_zcip)")
@@ -1476,7 +1476,7 @@ jobs:
           assert "man_down_internal(man_ifname, unit, 0)" in public_man_down
           assert "MAN route teardown incomplete" in public_man_down
 
-          wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+          wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
           assert "static int" + chr(10) + "wan_down_internal(" in wan
           assert "char wan_addr[16], wan_gate[16], wan_mask[16];" in wan_down
           assert "int wan_addr_status, wan_gate_status, wan_mask_status;" in wan_down
@@ -1558,7 +1558,7 @@ jobs:
           assert wan_down.index("del_dhcp_routes_by_prefix(prefix") < wan_down.index("del_static_wan_routes(")
           assert wan_down.index("del_static_wan_routes(") < wan_down.index("control_wan_led_isp_state(0, 0)")
           public_wan_down = body(wan, "wan_down(char *wan_ifname, int unit, int is_static)")
-          assert "wan_down_internal(wan_ifname, unit, is_static)" in public_wan_down
+          assert "wan_down_internal(wan_ifname, unit, is_static, 0)" in public_wan_down
           assert "WAN route teardown incomplete" in public_wan_down
 
           gateway_add = body(wan, "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)")
@@ -1605,7 +1605,7 @@ jobs:
           assert 'notify_rc_status("restart_firewall_wan")' in notification_status
           assert "status != 0" in notification_status
           assert "return status;" in notification_status
-          wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+          wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
           vpn_stop_notify = wan_down.index('route_status = notify_rc_status("stop_vpn_client");')
           vpn_stop_merge = wan_down.index("status = route_status_accumulate(status, route_status);", vpn_stop_notify)
           vpn_stop_continue = wan_down.index("proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);")
@@ -1693,7 +1693,7 @@ jobs:
           assert "void wan_up(char *wan_ifname, int unit, int is_static);" not in header
 
           public_wan_down = body(wan, "wan_down(char *wan_ifname, int unit, int is_static)")
-          assert "wan_down_internal(wan_ifname, unit, is_static)" in public_wan_down
+          assert "wan_down_internal(wan_ifname, unit, is_static, 0)" in public_wan_down
           assert "return status;" in public_wan_down
           assert "int wan_down(char *wan_ifname, int unit, int is_static);" in header
           assert "void wan_down(char *wan_ifname, int unit, int is_static);" not in header
@@ -1969,7 +1969,7 @@ jobs:
 
           deconfig = body(wan, "udhcpc_deconfig(char *wan_ifname, int is_zcip)")
           assert "cleanup_status = man_down_internal(wan_ifname, unit, reset_man_address)" in deconfig
-          assert "cleanup_status = wan_down_internal(wan_ifname, unit, 0)" in deconfig
+          assert "cleanup_status = wan_down_internal(wan_ifname, unit, 0, 0)" in deconfig
           assert "returnroute_status_accumulate(route_status_accumulate(route_status_accumulate(proto_status,interface_status),conntrack_status),cleanup_status);" in "".join(deconfig.split())
 
           paths = (
@@ -2287,7 +2287,7 @@ jobs:
           # DHCP down events are already committed: failed monitor pause is
           # retained as the first callback error while teardown still proceeds.
           man_down = body(wan, "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)")
-          wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+          wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
           for name, teardown, first_cleanup in (
               ("MAN", man_down, "snapshot_status = wan_man_gateway_snapshot("),
               ("WAN", wan_down, 'route_status = set_nvram_value_status("vpnc_dns_t", "")'),

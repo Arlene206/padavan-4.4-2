@@ -1,3 +1,11 @@
+## 2026-12-27 — Align WAN route workflow with deferred internal-down API
+
+- Parent: `57ed6f38cef0fb3a8a85380ee89384c8084461f0`. WAN route operation status regression #52208802955 passed earlier script-level PPPoE and route contracts, then failed in the workflow inline source contract at Python `body()` with `ValueError: substring not found`. The inline checker still had four old 3-argument `wan_down_internal` definition lookups, two old public-wrapper call assertions, and one old DHCP deconfig call assertion.
+- Updated all seven inline contracts: function extraction now matches the 4-argument internal signature; ordinary public `wan_down()` and DHCP lease teardown explicitly pass defer=0; whole-WAN stop continues using defer=1. No product C source changed.
+- On exact parent `57ed6f38cef0fb3a8a85380ee89384c8084461f0`, HTTPD #52208802951 PASS, AI handoff #52208802974 PASS, LLTD #52208802928 PASS and all seven MiniUPnP regressions PASS. Process lifecycle #52208803245, XY-C1 #52208803031 and 802.1x event-loop #52208803077 were still IN_PROGRESS at last poll. No MIPS L3 or physical L4 claim.
+
+---
+
 ## 2026-12-27 — Fix WAN wrapper and firmware-auth checker contracts
 
 - Parent: `799089df32a8436f05059b4a870fbcbf8eda1e4e`. WAN route-status #52208476267 failed at the PPPoE-MWAN source contract after all preceding detector/control tests passed: the checker still expected the public `wan_down()` wrapper to call the now-four-argument `wan_down_internal()` with three arguments. The real wrapper correctly calls `wan_down_internal(wan_ifname, unit, is_static, 0)` and returns the saved status. Updated the checker to assert each public wrapper's exact internal call and status return.

@@ -57,22 +57,22 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Active task
 
 - P1 wireless 802.1X boot rollback and normal PID 1 shutdown preserve each band's authenticator until VIF teardown is confirmed.
-- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown. Internal `wan_down_internal()` has the defer flag; public `wan_down()` deliberately passes `0` so ordinary route-down callbacks retain immediate authenticator cleanup.
-- P1 firmware preparation preserves EAPOL/Kabinet/802.1X while WAN/AP interfaces remain up; PPPoE relay keeps its checked stop gate. Source fix `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`.
-- WAN route-status #52208476267 exposed a stale public-wrapper assertion in `check_pppoe_mwan_status.py`: the checker expected a 3-arg internal call, while the actual public wrapper correctly passes defer=0 and returns status. This commit aligns the wrapper contract.
-- Process lifecycle #52208388017 reached the optional-app checker after preceding shell/C tests passed, then found a Python `IndentationError` in the newly added firmware auth-retention assertions; this commit restores the required function indentation.
+- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown. `stop_wan_locked()` uses internal defer=1; public `wan_down()` and DHCP callbacks use internal defer=0.
+- P1 firmware preparation preserves EAPOL/Kabinet/802.1X while WAN/AP interfaces remain up; PPPoE relay retains a checked stop/abort gate. Firmware source fix `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`.
+- Script-level WAN checkers now match the 4-argument `wan_down_internal()` API. The WAN route workflow also retained seven stale inline contracts (four definition lookups, two wrapper calls, one DHCP deconfig call); this commit updates them to the current defer=0/defer=1 semantics.
+- Process optional-app checker now asserts six stop captures and auth-daemon retention; its indentation was corrected in parent `57ed6f38`.
 
 ## Verification boundary
 
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no complete local checkout exists.
-- WAN route-status #52208476267 on `799089df32a8436f05059b4a870fbcbf8eda1e4e` passed prior detector/PPP/L2TP regressions, then failed at `check_pppoe_mwan_status.py` because its public wrapper contract did not allow `wan_down_internal(..., 0)`; verified source wrapper returns status. Checker corrected here.
-- Process lifecycle #52208388017 on `d78593dcc69fc3e7ac193b7777b6f9744def8b09` passed ttyd, SCUT credentials and optional-daemon C regressions, then failed at `check_optional_app_start_status.py:194` due malformed indentation introduced with the new six-count/auth-retention assertions; syntax corrected here.
-- Exact-head WAN route-status and Process fail-closed reruns after this checker commit are pending. No full firmware build, MIPS L3 or physical-router L4 claim.
+- WAN route #52208802955 on `57ed6f38cef0fb3a8a85380ee89384c8084461f0` passed earlier DNS/VLAN/firewall/PPP contracts then failed in the inline checker with `ValueError: substring not found`. The workflow contained four old 3-argument internal-definition lookups, two old public-wrapper calls and one old DHCP deconfig call. They are corrected here to the current 4-argument API.
+- Exact parent `57ed6f38`: HTTPD #52208802951 PASS; AI docs #52208802974 PASS; LLTD #52208802928 PASS; MiniUPnP NFQUEUE #52208802954, option parser #52208803147, UDP datagram #52208803223, descriptor #52208802924, SSDP header #52208802900 and network/lease text #52208802931 all PASS. Process #52208803245, XY-C1 #52208803031 and 802.1x event-loop #52208803077 remained IN_PROGRESS at last poll.
+- Exact-head WAN route and Process reruns after this workflow/checker correction are pending. No full firmware build, MIPS L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Confirm this paired checker repair is live main and the immutable backup is unchanged.
-2. Check exact-head WAN route-status; confirm `wan_down()` wrapper's 4-argument internal call with defer=0 and returned status now pass, then inspect the next WAN assertion if any.
-3. Check exact-head Process fail-closed; confirm optional-app checker parses and six stop-capture/auth-preservation contracts pass, then inspect later lifecycle steps.
-4. Check HTTPD, DBDC and XY-C1 exact-SHA statuses and build artifacts; distinguish host checks from production firmware Build/TRX and MIPS L3.
-5. Continue with caller-backed fixes. Physical-router L4 remains unverified.
+1. Verify this workflow contract correction is the live main tip and immutable backup unchanged.
+2. Check exact-head WAN route operation regression; confirm all four internal function-body lookups and defer=0 wrapper/DHCP calls pass, then inspect the next step.
+3. Check exact-head Process lifecycle #52208803245; confirm optional-app Python parses and auth-preservation assertions pass. Recheck XY-C1 and 802.1x event-loop.
+4. Continue caller-backed source work; keep host CI, production firmware Build/TRX and MIPS L3 separate.
+5. Physical-router L4 remains unverified.
