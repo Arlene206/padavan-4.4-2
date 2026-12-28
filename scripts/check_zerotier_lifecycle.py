@@ -96,6 +96,8 @@ require("return escaped[0]" in parser_fixture_body,
 wait_body = function_body(script, "zerotier_wait_stopped()")
 kill_body = function_body(script, "kill_z()")
 start_body = function_body(script, "start_zero()")
+prepare_start_body = function_body(script, "zerotier_prepare_start_config()")
+launch_prepared_body = function_body(script, "zerotier_launch_prepared()")
 stop_body = function_body(script, "stop_zero()")
 planet_body = function_body(script, "zerotier_publish_planet_base64()")
 planet_import_body = function_body(script, "zerotier_import_planet_file()")
@@ -274,8 +276,9 @@ require(kill_body.index('zerotier_signal_all TERM') < kill_body.index('zerotier_
         "TERM grace period and force-stop absence postcondition are out of order")
 require('return 1' not in kill_body or 'zerotier_wait_stopped' in kill_body,
         "stop failure must propagate the bounded absence result")
-require('if ! kill_z; then' in start_body and
-        start_body.index('if ! kill_z; then') < start_body.index("start_instance 'zerotier'"),
+require('if ! kill_z; then' in launch_prepared_body and
+        launch_prepared_body.index('if ! kill_z; then') <
+        launch_prepared_body.index("start_instance 'zerotier'"),
         "start must not launch a new daemon unless the previous daemon is absent")
 
 orbit_rollback_body = function_body(script, "zerotier_rollback_failed_start()")
@@ -505,12 +508,13 @@ for key, temporary_name, public_name in startup_settings:
     startup_publish_positions.append(start_settings_body.index(publish_expression))
 require(max(startup_read_positions) < min(startup_publish_positions),
         "startup settings must all be read successfully before any consumer-visible selector is published")
-require('if ! zerotier_load_start_settings; then' in start_body and
-        'if ! zerotier_read_nat_enabled; then' in start_body and
-        'if ! zerotier_preflight_static_routes; then' in start_body and
-        'if ! kill_z; then' in start_body and
-        'if ! zerotier_replay_firewall_state; then' in start_body and
-        "start_instance 'zerotier'" in start_body and
+require('if ! zerotier_load_start_settings; then' in prepare_start_body and
+        'if ! zerotier_read_nat_enabled; then' in prepare_start_body and
+        'if ! zerotier_preflight_static_routes; then' in prepare_start_body and
+        'if ! zerotier_static_route_state_preflight_cleanup; then' in prepare_start_body and
+        'if ! kill_z; then' in launch_prepared_body and
+        'if ! zerotier_replay_firewall_state; then' in launch_prepared_body and
+        "start_instance 'zerotier'" in launch_prepared_body and
         'if ! zerotier_load_start_settings; then' not in start_instance_body and
         'if ! zerotier_prepare_config_directory; then' in start_instance_body and
         'if ! zerotier_prepare_identity; then' in start_instance_body and
@@ -518,12 +522,14 @@ require('if ! zerotier_load_start_settings; then' in start_body and
         'if ! add_join "$zt_network_id"; then' in start_instance_body and
         'zt_network_id="$(nvram get zerotier_id)"' not in start_instance_body,
         "startup settings and network selectors must be checked before any service stop or launch")
-startup_gate_position = start_body.index('if ! zerotier_load_start_settings; then')
-require(startup_gate_position < start_body.index('if ! zerotier_read_nat_enabled; then') <
-        start_body.index('if ! zerotier_preflight_static_routes; then') <
-        start_body.index('if ! kill_z; then') <
-        start_body.index('if ! zerotier_replay_firewall_state; then') <
-        start_body.index("start_instance 'zerotier'"),
+startup_gate_position = prepare_start_body.index('if ! zerotier_load_start_settings; then')
+require(startup_gate_position < prepare_start_body.index('if [ -n "$enablemoonserv" ] &&') <
+        prepare_start_body.index('if ! zerotier_read_nat_enabled; then') <
+        prepare_start_body.index('if ! zerotier_preflight_static_routes; then') <
+        prepare_start_body.index('if ! zerotier_static_route_state_preflight_cleanup; then') and
+        launch_prepared_body.index('if ! kill_z; then') <
+        launch_prepared_body.index('if ! zerotier_replay_firewall_state; then') <
+        launch_prepared_body.index("start_instance 'zerotier'"),
         "all ZeroTier startup config preflights must precede stopping the old daemon")
 for marker in ("startup settings read error was accepted",
                "startup accepted invalid Moon-enable selector",
@@ -683,13 +689,12 @@ require('return 0' in moon_id_body and
         '*[!0123456789abcdefABCDEF]*' in moon_id_body and
         '[ "${#1}" -eq 10 ]' in moon_id_body,
         "Moon identity selector must be empty or exactly ten hexadecimal digits")
-require('if [ -n "$enablemoonserv" ] &&' in start_body and
-        'zerotier_preflight_moon_settings "$enablemoonserv"' in start_body and
-        start_body.index('zerotier_preflight_moon_settings "$enablemoonserv"') <
-        start_body.index('if ! kill_z; then') and
-        start_body.index('zt_moon_use_preflight=1') <
-        start_body.index("start_instance 'zerotier'") <
-        start_body.index('zt_moon_use_preflight=0'),
+require('if [ -n "$enablemoonserv" ] &&' in prepare_start_body and
+        'zerotier_preflight_moon_settings "$enablemoonserv"' in prepare_start_body and
+        launch_prepared_body.index('if ! kill_z; then') >= 0 and
+        launch_prepared_body.index('zt_moon_use_preflight=1') <
+        launch_prepared_body.index("start_instance 'zerotier'") <
+        launch_prepared_body.index('zt_moon_use_preflight=0'),
         "start_zero must preflight Moon selectors before kill and scope their snapshot to the replacement start")
 require('if ! zerotier_moon_ipv4_is_valid "$ip_addr"; then' in creat_moon_body and
         'zerotier_moon_id_is_valid' not in creat_moon_body,
