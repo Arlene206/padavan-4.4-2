@@ -1,44 +1,48 @@
-# Current authoritative handoff — 2026-12-28 (continuous development checkpoint)
+# Current authoritative handoff — 2026-12-28 (WAN monitor readiness checkpoint)
 
-Startup recovery, protocol review, and the initial main/backup comparison were completed once in this work period. Do not repeat the startup audit. The next GPT must read the current live main ref because this checkpoint commit itself advances main.
+Startup recovery, protocol review, and the initial main/backup comparison were completed once in this work period. Do not repeat that audit. Continue from the live `main` ref and use the exact commit/run identifiers below.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development is on `main` only.
-- Source/checker parent immediately before this documentation checkpoint: `0ff1a9ff88d8b4f75028aa87e106b8028c80c909`. This commit is the parent of the present docs-only checkpoint; after it lands, read live main rather than treating this parent SHA as the current ref.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it.
-- PR #1 remains closed/unmerged. No development branch, force push, or PR is part of this workflow.
+- Repository: `Arlene206/padavan-4.4-2`; development is main-only.
+- Source/workflow commit immediately before this documentation checkpoint: `fae77d6e22cd13ddfb9bedd9519faadd2fcea997`. This docs commit advances main; inspect the live ref before the next write.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only.
+- PR #1 remains closed/unmerged. No branch, PR, force push, or direct non-CAS ref update is part of the development workflow.
+- Current source change is limited to `trunk/user/rc/src/net_wan.c` plus its regression workflow. No local firmware build or router access was available.
 
 ## Work completed in this continuation
 
-- OpenVPN TAP rollback: product commit `5d8d6626b45f1c4e27da074a7b025582ff9a6eac` tracks bridge-membership ownership separately from interface ownership. Failed startup detaches only membership created by that attempt, only when the TAP device pre-existed and the daemon is confirmed absent. It does not bring down or destroy a pre-existing TAP device. Regression policy/test and lifecycle source contracts were added; VPN server lifecycle run #52359177409 PASS on checker descendant `e58a716bc972faeb1f1710ca78549559e5ecee34`.
-- LAN restart first-error handling: product commit `a7758743f9763ea43ede93abf597ca0f32fc69da` preserves the earliest failure through VPN/DNSMasq preflight abort and rollback. Follow-up checker commits `371ec647dbc31806818421206684bbb451e326e4`, `fdb715e93c57bf5bd2eff7193669fa03b1ab1bab`, `48ec32496baa7a4442c64c1bf979fa6787669805`, `42cb0255d7ddfad724917c3706c319c89c59a2bf`, and `ee3b2b7b478a8688e1f983bf968fdfb176f0f576` align source contracts with first-error status and errno semantics. DNSMasq run #52359951601 PASS; HTTPD security run #52359744691 PASS.
-- Watchdog debounce: product commit `2154671329d0f44ac26fedf60fb8e60f71fb224a` fixes a real UNKNOWN-scan bug: a failed/unknown process inventory previously left the “missing” counter intact, allowing ABSENT → UNKNOWN → ABSENT to satisfy a two-observation restart threshold. The shared policy now counts only consecutive confirmed ABSENT scans and resets on RUNNING, UNKNOWN, or invalid states. A GNU89/ASan/UBSan C regression covers streak reset, saturation, and invalid states. The initial workflow compile omitted the shared-header include directory; workflow commit `572ab56c0403b4779416b0da36941c4a0d02639e` adds `-I trunk/user/shared/src`. Watchdog regression run #52360912131 PASS on that workflow-integrated SHA.
-- Process-lifecycle checker follow-up: run #52360712395 exposed the old `PROCESS_PRESENCE_START_NEW` literal assertion, which no longer represented the new debounce helper. Commit `cd93d012ab47b55501078dbeb1d4e265bbf70ecd` rewrites the source contract to validate helper ordering and the regression test; commit `0ff1a9ff88d8b4f75028aa87e106b8028c80c909` corrects the checker to use its defined `root` path. The exact-head process-lifecycle rerun #52361641693 was still IN_PROGRESS at this checkpoint. Earlier run #52360712395 failed only at that stale checker assertion after the other integration checks passed.
-- On exact main parent `0ff1a9ff88d8b4f75028aa87e106b8028c80c909`, LLTD lifecycle #52361641736 PASS, service ESRCH race #52361641744 PASS, and HTTPD security #52361641759 PASS.
+- Fixed a real `detect_wan` startup race in `net_wan.c`. `start_detect_wan_if_absent()` previously mapped generic process-inventory RUNNING to unconditional success, even though the daemon may still be between daemonization and publication of its validated `/var/run/detect_wan.pid` identity. The shared helper `detect_wan_wait_for_ready()` now confirms PID-file/process identity for both a new launch and an already-visible monitor; transient `EAGAIN` is retried within the existing bounded postcondition window, and other UNKNOWN states fail closed.
+- Preserved launcher failures: a failed `eval("detect_wan")` is returned as a failure and cannot be masked by a racing PID-file belonging to another monitor.
+- Added GNU89 `-Werror`, ASan/UBSan execution of the shared detached-daemon readiness regression to `.github/workflows/detect-wan-arp-stability.yml`, plus inline source-contract assertions for the existing-monitor readiness branch and launch-failure ordering. Added the shared policy/test to both push and pull-request path filters and the checker path manifest.
+- Atomic source/workflow commit: `fae77d6e22cd13ddfb9bedd9519faadd2fcea997` (parent `b33ea7b95d89670bf68fe9ab21bc8d55abfd72ba`).
 
 ## Active task
 
-The watchdog product fix and focused policy regression are implemented; its exact workflow passed after correcting the compiler include path. The remaining closeout is the exact-head Process inventory/lifecycle run #52361641693, which exercises the updated umbrella integration checker. Do not revert the new source behavior to satisfy the obsolete literal assertion; update source contracts to test the current policy semantics.
+Validate the WAN readiness fix on its exact SHA. The change has been committed, the workflow trigger/contract preflight passed, and the workflow-size guard passed. Do not regard the WAN regression or firmware build as passed until their exact-head Actions report success.
 
 ## Verification boundary
 
-- Exact host CI evidence: watchdog signal lifecycle #52360912131 PASS on `572ab56c0403b4779416b0da36941c4a0d02639e`; OpenVPN server lifecycle #52359177409 PASS on `e58a716bc972faeb1f1710ca78549559e5ecee34`; DNSMasq #52359951601 PASS on `42cb0255d7ddfad724917c3706c319c89c59a2bf`; HTTPD #52359744691 PASS on `48ec32496baa7a4442c64c1bf979fa6787669805`; current-parent LLTD #52361641736, service ESRCH #52361641744, and HTTPD #52361641759 all PASS on `0ff1a9ff88d8b4f75028aa87e106b8028c80c909`.
-- Process inventory/lifecycle #52361641693 was IN_PROGRESS on the same parent when this checkpoint was prepared. The earlier run #52360712395 failed at a now-corrected source-check assertion; do not present it as a C runtime failure.
-- Exact-source XY-C1 firmware validation #52360712630 and Wireless DBDC production cross-build #52360712389 were still IN_PROGRESS on product SHA `2154671329d0f44ac26fedf60fb8e60f71fb224a`. L3 is NOT VERIFIED until that exact product-source run completes all required Build, TRX verification, and artifact steps. No local full firmware build is claimed.
+- Exact source SHA: `fae77d6e22cd13ddfb9bedd9519faadd2fcea997`.
+- `WAN gateway ARP probe socket stability regression` run #52367750946: IN_PROGRESS at checkpoint. Its job includes the new “Compile and run GNU89 detached-daemon readiness regression” step, followed by the WAN source-contract check.
+- `GitHub Actions Workflow File Size Guard` run #52367750931: PASS on the exact SHA above.
+- `Process lifecycle inventory` run #52367751636 and `Process inventory and lifecycle fail-closed regression` run #52367750531: QUEUED on the exact SHA above.
+- `XY-C1 Firmware Validation` run #52367751783: IN_PROGRESS on the exact SHA above. This is the production-source rebuild needed to refresh the prior L3 evidence after the `net_wan.c` change; L3 remains NOT VERIFIED until build, TRX verification, and artifact upload all pass.
+- `AI handoff documentation contract` run #52367751755: QUEUED on source SHA `fae77d6e22cd13ddfb9bedd9519faadd2fcea997`; the present documentation commit will trigger a new exact-head check.
+- Host-side preflight verified unique replacement anchors and exactly one push/PR/checker-manifest entry for each new workflow path. No local compiler/test execution is claimed; the hosted Actions run is the authoritative runtime test.
+- Historical focused CI evidence remains as previously recorded below. In particular, OpenVPN server #52359177409, DNSMasq #52359951601, HTTPD #52359744691, watchdog #52360912131, and Process/LLTD/service ESRCH/HTTPD checks on their respective exact SHAs were PASS. These are not blanket claims about current-head Actions.
 - No physical router validation was performed. L4 remains NOT VERIFIED.
-- AI handoff documentation run #52360912079 failed because the handoff lacked the validator's required `## Current repository state` section heading. This update supplies that heading and the other required current-task/verification/next-action headings; confirm the new documentation commit's exact-head AI handoff run before marking it closed.
 
 ## Exact first action for the next GPT
 
-1. Poll Process inventory/lifecycle #52361641693 for source/checker parent `0ff1a9ff88d8b4f75028aa87e106b8028c80c909`. If it fails, inspect the failed step and logs, make the smallest checker or source correction, then rerun the exact new SHA.
-2. Poll XY-C1 #52360712630 and Wireless DBDC #52360712389 on product SHA `2154671329d0f44ac26fedf60fb8e60f71fb224a`; verify Build, TRX and artifact results before any L3 claim.
-3. Check the AI handoff documentation contract triggered by this docs checkpoint. The prior failure was the missing required heading described above.
-4. Continue a separate caller-backed P1 RC/service-lifecycle or network/router-state defect while other runs are PENDING. Do not re-open completed DHCPv6 IA, Aria2 FD9, WDS/APCLI/DBDC radio rollback, Askfirst descriptor, or USB printer child-reap work without new failing evidence.
+1. Poll WAN run #52367750946 on `fae77d6e22cd13ddfb9bedd9519faadd2fcea997`. If it fails, inspect the failed job step/log, fix the cause with a minimal source/test change, then check the new exact SHA.
+2. Poll XY-C1 #52367751783 and the process runs #52367751636 and #52367750531. Mark L3 only after the exact-source build, TRX verification, and artifact upload all pass.
+3. Poll the AI handoff contract generated by this docs commit. The prior historical failure was due to a missing `## Current repository state` heading; this record supplies the required section.
+4. Continue a separate, caller-backed P1 defect while unrelated checks are PENDING. Do not repeat startup restoration or re-audit already-closed areas without new failing evidence.
 
 ## Mandatory handoff checkpoint
 
-Before ending the next session, compare live main, this handoff, and exact-head Actions. The checkpoint is mandatory; a document edit is conditional. Keep the backup read-only, use one complete Git tree/commit per logical slice, and advance main only through non-forced compare-and-swap with the expected SHA. A PENDING run is not a reason to stop independent work.
+Before ending the next session, record the live main SHA, the exact source/test commit, each relevant exact-SHA Actions result, and the next concrete source task. Keep the backup branch untouched. Each logical change must be one complete Git tree/commit and main must advance only with `force:false` and `expected_sha`. A PENDING run is not a reason to stop independent work.
 
 ---
 

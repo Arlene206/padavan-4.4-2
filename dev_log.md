@@ -1,3 +1,10 @@
+## 2026-12-28 — detect_wan existing-process startup now requires PID-file readiness
+
+- Product/workflow commit `fae77d6e22cd13ddfb9bedd9519faadd2fcea997` fixes the idempotent-start race where generic process inventory returned RUNNING and `PROCESS_PRESENCE_START_NOTIFY` caused success before the daemon published its validated `/var/run/detect_wan.pid` identity.
+- Both newly launched and already-visible monitor paths now use the bounded PID-file readiness check. Non-`EAGAIN` UNKNOWN states fail closed; launcher failure remains a failure and cannot be hidden by a racing PID-file from another process.
+- The WAN workflow now compiles/runs the shared detached-daemon postcondition regression with GNU89, `-Werror`, ASan and UBSan, and checks production wiring plus push/PR path filters. Host preflight: replacement anchors and workflow path manifests PASS.
+- Exact-SHA status at checkpoint: WAN run #52367750946 IN_PROGRESS; workflow-size guard #52367750931 PASS; process runs #52367751636 and #52367750531 QUEUED; XY-C1 firmware #52367751783 IN_PROGRESS. No local build/test is claimed. Physical-router L4 remains unverified.
+
 ## 2026-12-28 — Watchdog missing-service debounce now breaks on UNKNOWN inventory
 
 - Product commit `2154671329d0f44ac26fedf60fb8e60f71fb224a` adds a shared saturating streak helper and applies it to HTTPD and DNSMasq recovery. Only consecutive confirmed ABSENT scans count; RUNNING, UNKNOWN, and invalid states reset the streak. Regression coverage includes ABSENT → UNKNOWN → ABSENT, threshold saturation, and invalid enum values.
