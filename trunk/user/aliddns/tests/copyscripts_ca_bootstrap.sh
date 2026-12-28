@@ -278,6 +278,7 @@ reset_case
 command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
 printf '%s' "old CA bundle" > "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
 printf '%s' "old trust anchor" > "$COPYSCRIPTS_CERT_DIR/certs/old-anchor.pem"
+command ln -s old-anchor.pem "$COPYSCRIPTS_CERT_DIR/certs/a-old-hash"
 command ln -s old-anchor.pem "$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash"
 MOCK_TAR_MODE=transaction-output
 MV_FAIL_DESTINATION="$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash"
