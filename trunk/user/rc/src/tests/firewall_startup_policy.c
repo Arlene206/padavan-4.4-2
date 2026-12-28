@@ -465,6 +465,32 @@ test_boot_listener_preflight_skips_all_groups_when_authorized(void)
 	assert(boot_listener_stop_calls[2] == 0);
 	assert(errno == EDOM);
 }
+static void
+test_ap_boot_listener_runtime_mode_reconciliation(void)
+{
+	assert(!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		0, 1, 0, 1, FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED));
+	/* A direct restart can be the first event after AP-to-router transition. */
+	assert(firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		0, 1, 0, 0, FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED));
+	assert(!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		0, 1, 0, 0, FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED));
+	/* Return to AP requires a fresh containment pass before access is restored. */
+	assert(firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		0, 1, 0, 1, FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED));
+	assert(!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		0, 1, 0, 1, FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED));
+	/* Unreadable mode is refreshed once, then remains fail-closed. */
+	assert(firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		0, 1, EIO, 0, FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED));
+	assert(!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		0, 1, EIO, 0, FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED));
+	assert(!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		0, 0, 0, 0, FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED));
+	assert(!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+		EIO, 1, 0, 0, FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED));
+}
+
 
 int
 main(void)
@@ -495,6 +521,7 @@ main(void)
 	test_runtime_protected_listener_start_requires_verified_firewall();
 	test_runtime_listener_refresh_does_not_reuse_ap_boot_exception();
 	test_wan_only_router_transition_revokes_ap_boot_listener_exception();
+	test_ap_boot_listener_runtime_mode_reconciliation();
 	test_runtime_listener_revocation_stops_existing_listeners();
 	test_boot_listener_preflight_attempts_all_groups_and_preserves_each_errno();
 	test_boot_listener_preflight_ap_mode_still_stops_remote_and_upnp();

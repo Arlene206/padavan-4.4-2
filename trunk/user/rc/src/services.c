@@ -70,6 +70,9 @@ static int protected_listeners_boot_start_allowed;
 static int protected_listeners_boot_mode_read_status = EIO;
 static int protected_listeners_boot_is_ap_mode;
 static int protected_listeners_boot_firewall_startup_status = EIO;
+/* Last fully contained live-mode state for the temporary AP boot exception. */
+static int protected_listeners_ap_boot_runtime_state =
+	FIREWALL_STARTUP_AP_BOOT_RUNTIME_UNVERIFIED;
 
 void
 services_set_protected_listeners_boot_policy(int mode_read_status,
@@ -79,6 +82,10 @@ services_set_protected_listeners_boot_policy(int mode_read_status,
 	protected_listeners_boot_mode_read_status = mode_read_status;
 	protected_listeners_boot_is_ap_mode = is_ap_mode;
 	protected_listeners_boot_firewall_startup_status = firewall_startup_status;
+	protected_listeners_ap_boot_runtime_state =
+		mode_read_status == 0 && is_ap_mode ?
+		FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED :
+		FIREWALL_STARTUP_AP_BOOT_RUNTIME_UNVERIFIED;
 	protected_listeners_boot_start_allowed =
 		firewall_startup_policy_protected_listeners_boot_allowed_checked(
 			mode_read_status, is_ap_mode, firewall_startup_status);
@@ -154,6 +161,24 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		logmessage(LOGNAME,
 			   "UPnP containment after runtime mode revocation failed (status=%d)",
 			   upnp_stop_status);
+	/*
+	 * Record a mode only after every required containment stop succeeded.
+	 * Failures stay retryable; AP authorization returns only after remote and
+	 * UPnP listeners have also been confirmed stopped.
+	 */
+	if (protected_listeners_boot_mode_read_status == 0 &&
+	    protected_listeners_boot_is_ap_mode) {
+		if (stop_status == 0 && remote_stop_status == 0 &&
+		    upnp_stop_status == 0) {
+			protected_listeners_ap_boot_runtime_state =
+				mode_read_status == 0 && is_ap_mode ?
+				FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED :
+				FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED;
+		} else {
+			protected_listeners_ap_boot_runtime_state =
+				FIREWALL_STARTUP_AP_BOOT_RUNTIME_UNVERIFIED;
+		}
+	}
 	if (stop_status != 0) {
 		if (stop_status < 0)
 			rc_service_lifecycle_restore_errno(stop_errno);
@@ -190,6 +215,9 @@ services_revoke_ap_boot_listener_exception_on_router_mode(int mode_read_status,
 		protected_listeners_boot_is_ap_mode,
 		mode_read_status, is_ap_mode))
 		return 0;
+	if (protected_listeners_ap_boot_runtime_state ==
+	    FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED)
+		return 0;
 
 	logmessage(LOGNAME,
 		   "revoking AP-boot listener exception before router-mode service restart");
@@ -205,7 +233,32 @@ services_revoke_ap_boot_listener_exception_on_router_mode(int mode_read_status,
 int
 services_protected_listener_start_status(const char *service_name)
 {
-	int status = firewall_startup_policy_protected_listener_start_status(
+	int status;
+
+	/*
+	 * A direct service restart can be the first event after AP-to-router
+	 * mode change. Reconcile live mode at this shared launch gate so HTTPD,
+	 * telnetd, SSH and optional listeners cannot reuse the AP boot exception.
+	 */
+	if (protected_listeners_boot_mode_read_status == 0 &&
+	    protected_listeners_boot_is_ap_mode) {
+		int is_ap_mode = 0;
+		int mode_read_status;
+
+		errno = 0;
+		mode_read_status = get_ap_mode_status(&is_ap_mode);
+		if (firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+			    protected_listeners_boot_mode_read_status,
+			    protected_listeners_boot_is_ap_mode,
+			    mode_read_status, is_ap_mode,
+			    protected_listeners_ap_boot_runtime_state)) {
+			status = services_refresh_protected_listeners_runtime_policy(
+				mode_read_status, is_ap_mode, EIO);
+			if (status != 0)
+				return status;
+		}
+	}
+	status = firewall_startup_policy_protected_listener_start_status(
 		protected_listeners_boot_start_allowed);
 
 	if (status != 0) {

@@ -272,6 +272,31 @@ firewall_startup_policy_router_transition_from_ap_boot_requires_revocation(
 		current_mode_read_status == 0 && current_is_ap_mode == 0;
 }
 
+#define FIREWALL_STARTUP_AP_BOOT_RUNTIME_UNVERIFIED 0
+#define FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED 1
+#define FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED 2
+
+/*
+ * AP-mode boot authorization is a temporary local-listener exception, not
+ * a permanent grant. Reconcile it whenever the live mode leaves the last
+ * fully contained state; a revoked exception remains fail-closed until AP
+ * mode is positively re-verified.
+ */
+static inline int
+firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+	int boot_mode_read_status, int boot_is_ap_mode,
+	int current_mode_read_status, int current_is_ap_mode,
+	int runtime_state)
+{
+	if (boot_mode_read_status != 0 || !boot_is_ap_mode)
+		return 0;
+	if (current_mode_read_status != 0)
+		return runtime_state != FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED;
+	if (current_is_ap_mode)
+		return runtime_state != FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED;
+	return runtime_state != FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED;
+}
+
 /*
  * Do not inherit an AP boot exception after switching into router mode.
  * Router listeners remain eligible only if router-mode firewall prerequisites
