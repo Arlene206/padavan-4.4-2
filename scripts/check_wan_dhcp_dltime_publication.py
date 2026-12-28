@@ -224,6 +224,7 @@ assert "dhcp_lease_resolver_refresh_required" in Path(
 ).read_text()
 assert "test_dhcp_lease_resolver_refresh_retries_unchanged_lease" in test_source
 assert "test_dhcp_lease_resolver_refresh_retries_unchanged_lease();" in test_source
+assert "test_viptv_dhcp_renew_preserves_valid_optional_lease_options" in test_source
 assert "reconciling unchanged DNS/domain lease" in renew
 assert "dltime_names, dltime_values, 1" in renew[renew_dltime:]
 assert "if (nvram_status != 0)" in renew[renew_dltime:]
@@ -255,7 +256,7 @@ assert "wan_nvram_transaction_end_callback" in snapshot
 
 for signature, bound_call, include_options in (
     ("udhcpc_renew(char *wan_ifname)", "returnudhcpc_bound(", True),
-    ("udhcpc_viptv_renew(char *man_ifname)", "returnudhcpc_viptv_bound(", False),
+    ("udhcpc_viptv_renew(char *man_ifname)", "returnudhcpc_viptv_bound(", True),
 ):
     renew_body = function_body(source, signature)
     compact = "".join(renew_body.split())
