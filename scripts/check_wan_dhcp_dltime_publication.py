@@ -301,8 +301,7 @@ for renew_body, bound_call in (
     rfc_routes = renew_body.index('safe_getenv("staticroutes")')
     rfc_validation = renew_body.index("dhcp_lease_route_text_is_safe(lease_routes_rfc)", rfc_routes)
     rfc_compare = renew_body.index(
-        'strcmp(previous_state.routes_rfc, lease_routes_rfc ? lease_routes_rfc : "") != 0',
-        rfc_validation,
+        "dhcp_lease_route_text_snapshot_matches(", rfc_validation
     )
     ms_routes = renew_body.index('value = safe_getenv("msstaticroutes");', rfc_compare)
     effective_ms = renew_body.index(
@@ -311,8 +310,7 @@ for renew_body, bound_call in (
     )
     ms_validation = renew_body.index("dhcp_lease_route_text_is_safe(value)", effective_ms)
     ms_compare = renew_body.index(
-        "strcmp(previous_state.routes_ms, lease_routes_ms_effective) != 0",
-        ms_validation,
+        "dhcp_lease_route_text_snapshot_matches(", ms_validation
     )
     legacy_routes = renew_body.index('value = safe_getenv("routes");', ms_compare)
     legacy_effective = renew_body.index(
@@ -321,8 +319,7 @@ for renew_body, bound_call in (
     )
     legacy_validation = renew_body.index("dhcp_lease_route_text_is_safe(value)", legacy_effective)
     legacy_compare = renew_body.index(
-        "strcmp(previous_state.routes, lease_routes_effective) != 0",
-        legacy_validation,
+        "dhcp_lease_route_text_snapshot_matches(", legacy_validation
     )
     gateway_select = renew_body.index(
         "nvram_status = dhcp_lease_gateway_option_select("
@@ -336,6 +333,10 @@ for renew_body, bound_call in (
     assert "dhcp_lease_effective_legacy_route_list(" in renew_body
     assert "lease_routes_ms" in renew_body and "lease_routes_ms_effective" in renew_body
     assert "lease_routes_rfc" in renew_body
+    assert renew_body.count("dhcp_lease_route_text_snapshot_matches(") == 3
+    assert "strcmp(previous_state.routes_rfc" not in renew_body
+    assert "strcmp(previous_state.routes_ms" not in renew_body
+    assert "strcmp(previous_state.routes," not in renew_body
     assert "previous_state.gateway, gateway_buf" in renew_body
     assert bound_call in renew_body[gateway_select:mtu_parse]
     assert "dhcp_lease_router_is_changed(" not in renew_body
