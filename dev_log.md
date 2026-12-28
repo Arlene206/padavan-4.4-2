@@ -1,3 +1,12 @@
+## 2026-12-28 — Align boot rollback regression with radio-first failure precedence
+
+- Parent: `a17cd09170f744dff875ab65577e95d336cbe1d7`. Exact 802.1X boot rollback run #52202724820 compiled and passed its GNU89/ASan/UBSan policy executable, but the Python source checker rejected an over-specific contiguous branch string: production correctly logs an auth-stop error inside the allowed branch before its closing brace.
+- Exact Wireless restart marker run #52202724773 failed its host preflight because `test_boot_auth_rollback_uses_confirmed_radio_stop_retry()` still expected the old authenticator-first error priority. The new boot contract intentionally preserves the failed band-down status when auth teardown is skipped; auth-stop error becomes primary only after band-down is confirmed.
+- Adjusted the checker to verify the gate, auth-stop call and `-ECANCELED` alternate branch in order, without requiring them to be adjacent. Updated the restart-policy regression to assert radio-error precedence for failed band-down and auth-error precedence after confirmed shutdown.
+- This commit is a test/checker correction only. Exact-head Actions must rerun; no local compiler/test or firmware L3 result is claimed.
+
+---
+
 ## 2026-12-28 — Keep 802.1X running until boot radio teardown is confirmed
 
 - Base main: `6225621bbff71ffaa5d3180dbb34655589a9cff8`. Audit evidence: `start_8021x_wl()` / `start_8021x_rt()` are invoked only after each main AP VIF is confirmed UP; the old boot failure path stopped the authenticator before attempting whole-band VIF shutdown, which could leave an active AP without its 802.1X daemon when radio teardown failed.

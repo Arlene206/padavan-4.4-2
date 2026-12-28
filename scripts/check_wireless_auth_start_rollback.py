@@ -82,13 +82,16 @@ for prefix, band, whole_band in (("wl", "5GHz", 1), ("rt", "2.4GHz", 0)):
         positions.append(compact.index(marker))
     require(positions == sorted(positions),
             f"{band} radio-before-auth cleanup and startup errno order changed")
-    branch = (
-        f"if(wireless_auth_start_cleanup_authenticator_allowed({prefix}_radio_stop_status))"
-        f"{{{prefix}_auth_stop_status=stop_8021x_{prefix}();}}"
-        f"else{{{prefix}_auth_stop_status=-ECANCELED;"
+    auth_gate = (
+        f"if(wireless_auth_start_cleanup_authenticator_allowed({prefix}_radio_stop_status)){{"
     )
-    require(branch in compact,
-            f"{band} authenticator cleanup must be skipped while radio shutdown is uncertain")
+    auth_stop_call = f"{prefix}_auth_stop_status=stop_8021x_{prefix}();"
+    skip_auth_branch = f"}}else{{{prefix}_auth_stop_status=-ECANCELED;"
+    require(auth_gate in compact and auth_stop_call in compact and
+            skip_auth_branch in compact and
+            compact.index(auth_gate) < compact.index(auth_stop_call) <
+            compact.index(skip_auth_branch),
+            f"{band} authenticator cleanup must be gated by confirmed radio shutdown")
     require(
         f'{prefix}_auth_stop_status=-ECANCELED;logmessage(LOGNAME,"{band} boot rollback keeps 802.1X active'
         in compact,

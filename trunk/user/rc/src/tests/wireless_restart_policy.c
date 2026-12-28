@@ -928,9 +928,14 @@ test_boot_auth_rollback_uses_confirmed_radio_stop_retry(void)
         wireless_auth_start_rollback_status(-EACCES, 0, retry_status) != -EBUSY)
         return 1;
 
-    /* Authenticator cleanup remains the first and higher-priority failure. */
+    /* An unconfirmed radio-down result outranks skipped authenticator cleanup. */
+    if (wireless_auth_start_rollback_status(
+            -EACCES, -ECANCELED, retry_status) != -EBUSY)
+        return 1;
+
+    /* Once every radio interface is confirmed down, auth-stop failure is fatal. */
     return wireless_auth_start_rollback_status(
-        -EACCES, -EPERM, retry_status) != -EPERM;
+        -EACCES, -EPERM, 0) != -EPERM;
 }
 
 static int

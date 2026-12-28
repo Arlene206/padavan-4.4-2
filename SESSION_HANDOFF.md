@@ -56,19 +56,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- P1 wireless 802.1X boot rollback ordering: fixed the boot-only fail-open sequence in `start_services_once()`. After a start failure, the complete band VIF set is stopped (with the existing retry) before attempting to stop the authenticator.
-- If band shutdown is not confirmed, the authenticator remains running, auth cleanup is recorded as `-ECANCELED`, the radio shutdown error remains primary, and the existing fatal rollback gate prevents the other band's authenticator and all remaining boot services from starting.
-- The old behavior was unsafe because `start_8021x_wl()` / `start_8021x_rt()` only attempt daemon launch after verifying the corresponding main AP VIF is UP; stopping the daemon first could leave that AP active without its required authenticator when VIF teardown failed.
+- P1 wireless 802.1X boot rollback ordering is source-fixed in `a17cd09170f744dff875ab65577e95d336cbe1d7`: after a failed auth launch, stop/retry all band VIFs first; stop the authenticator only after radio-down is confirmed. If radio shutdown is uncertain, leave 802.1X running, record `-ECANCELED`, preserve the radio error, and trip PID 1's fatal rollback gate.
+- CI has exposed two test-contract issues in that source commit, not a source compile error: the 802.1X C policy executable passed but its Python checker used an over-specific contiguous branch assertion; Wireless restart marker's host test retained the former auth-first error precedence. Both are corrected in this checkpoint commit.
+- The next independent review remains P1 RC/PID1 startup-result propagation, beginning with the already-traced `rc.c::init_router()` callers and any remaining caller-backed ignored cleanup errors.
 
 ## Verification boundary
 
-- Main parent for this source correction: `6225621bbff71ffaa5d3180dbb34655589a9cff8`; immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- The parent `6225621bbff71ffaa5d3180dbb34655589a9cff8` passed its exact push checks, including Wireless restart marker #52202015418, Wireless radio state #52202015401, 802.1x event-loop/RADIUS #52202015392, and XY-C1 Firmware Validation #52202015702. The marker/radio checker whitespace repairs are therefore validated on that parent, not on this new source SHA.
-- This source change updates `services.c`, the tested rollback policy/header, its GNU89 regression, and the source-contract checker. Exact-head Actions for this checkpoint commit are pending and must be checked by `head_sha`; no local checkout/compile is available. No MIPS L3 or physical-router L4 claim is made.
+- Current source SHA before this test-contract checkpoint: `a17cd09170f744dff875ab65577e95d336cbe1d7`; immutable backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent exact Actions: 802.1X boot rollback #52202724820 FAILED only in its source checker after the GNU89/ASan/UBSan policy executable PASS; Wireless restart marker #52202724773 failed its host preflight with `Wireless restart preflight regression: FAIL`. Logs traced the causes to an outdated contiguous checker assertion and the outdated auth-first priority expectation in `test_boot_auth_rollback_uses_confirmed_radio_stop_retry()`.
+- This commit changes only the restart regression expectation, boot rollback source checker, dev log, handoff and roadmap. Exact-head reruns are pending. XY-C1 #52202724752 and Wireless DBDC cross-build #52202724457 were in progress on the parent at last poll and must be checked against the current production SHA; no local compile, MIPS L3 or physical-router L4 is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and the immutable backup; use only `main` for further work.
-2. Check the exact-head push run for `Wireless 802.1X boot rollback fail-closed regression`, then inspect XY-C1 Build, TRX verification and artifact upload for the same production SHA. Diagnose any failed job from its step/log output; do not infer a green build from a host-only policy test.
-3. If those checks pass, continue the P1 PID 1/RC startup-result audit at `rc.c::init_router()`: trace `load_wireless_modules()`, `init_bridge()`, `init_ipv6_with_type()`, `start_lan()`, and `start_dns_dhcpd()` into their concrete cleanup/retry paths; fix only a caller-backed ignored error or incomplete rollback with a regression.
-4. Do not reopen the completed band-before-auth DBDC peer restore, guest bridge selector/callback, or APCLI/main-AP rollback slices without new evidence. Physical-router L4 remains unverified.
+1. Refresh `main` and the immutable backup; check exact-head `Wireless 802.1X boot rollback fail-closed regression` and `Wireless restart NVRAM marker failure regression`. Their earlier failures were traced to test/checker contracts and are repaired in this commit; verify both PASS on the same current SHA.
+2. Check exact-head XY-C1 Build, TRX verification and artifact upload, plus Wireless DBDC cross-build. Do not infer firmware success from host-only tests.
+3. Resume P1 `rc.c::init_router()` review at remaining status-bearing initialization calls, with priority on module load readiness, bridge and DNS/LAN service rollback consumers. Implement only a reproducible bug with a regression.
+4. Do not reopen already validated wireless DBDC peer restore, guest isolation/bridge selector, APCLI rollback, or band-before-auth boot fix unless fresh test evidence changes it. Physical-router L4 remains unverified.
