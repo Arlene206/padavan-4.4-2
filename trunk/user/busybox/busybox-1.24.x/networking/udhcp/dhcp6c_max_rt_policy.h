@@ -35,6 +35,22 @@ dhcp6c_max_rt_milliseconds(uint32_t configured_seconds)
  * Record a validated server override for this interface and, when the
  * matching exchange is already active, update its live retransmission cap.
  */
+/*
+ * RFC 9915 Table 5 permits SOL_MAX_RT in Advertise and Reply, while
+ * INF_MAX_RT is valid only in Reply. Ignore either option in other messages.
+ */
+static inline int
+dhcp6c_max_rt_message_allowed(int option_code, int message_type,
+	int advertise_type, int reply_type)
+{
+	if (option_code == DHCP6C_SOL_MAX_RT_OPTION)
+		return message_type == advertise_type ||
+			message_type == reply_type;
+	if (option_code == DHCP6C_INF_MAX_RT_OPTION)
+		return message_type == reply_type;
+	return 0;
+}
+
 static inline int
 dhcp6c_max_rt_apply(uint32_t *configured_seconds,
 	long *active_max_retrans_time, uint32_t received_seconds,

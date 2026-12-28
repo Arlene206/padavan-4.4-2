@@ -27,6 +27,34 @@ test_max_rt_value_range_and_defaults(void)
 }
 
 static void
+test_max_rt_options_are_restricted_to_valid_message_types(void)
+{
+	const int advertise = 1;
+	const int reply = 2;
+	const int solicit = 3;
+	const int information_request = 4;
+
+	assert(dhcp6c_max_rt_message_allowed(DHCP6C_SOL_MAX_RT_OPTION,
+	    advertise, advertise, reply));
+	assert(dhcp6c_max_rt_message_allowed(DHCP6C_SOL_MAX_RT_OPTION,
+	    reply, advertise, reply));
+	assert(!dhcp6c_max_rt_message_allowed(DHCP6C_SOL_MAX_RT_OPTION,
+	    solicit, advertise, reply));
+	assert(!dhcp6c_max_rt_message_allowed(DHCP6C_SOL_MAX_RT_OPTION,
+	    information_request, advertise, reply));
+
+	assert(dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION,
+	    reply, advertise, reply));
+	assert(!dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION,
+	    advertise, advertise, reply));
+	assert(!dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION,
+	    solicit, advertise, reply));
+	assert(!dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION,
+	    information_request, advertise, reply));
+	assert(!dhcp6c_max_rt_message_allowed(999, reply, advertise, reply));
+}
+
+static void
 test_server_override_is_persisted_and_applied_only_to_matching_exchange(void)
 {
 	uint32_t configured_seconds = 0U;
@@ -67,7 +95,8 @@ int
 main(void)
 {
 	test_max_rt_value_range_and_defaults();
-	test_server_override_is_persisted_and_applied_only_to_matching_exchange();
+	test_max_rt_options_are_restricted_to_valid_message_types();
+		test_server_override_is_persisted_and_applied_only_to_matching_exchange();
 	test_only_matching_exchange_requests_max_rt_option();
 	puts("DHCPv6 SOL_MAX_RT/INF_MAX_RT negotiation policy: PASS");
 	return 0;

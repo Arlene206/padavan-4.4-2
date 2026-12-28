@@ -249,6 +249,14 @@ assert "dhcp6c_max_rt_milliseconds" in max_rt_policy
 assert "dhcp6c_max_rt_apply" in max_rt_policy
 assert "test_server_override_is_persisted_and_applied_only_to_matching_exchange" in max_rt_test
 assert "test_server_override_is_persisted_and_applied_only_to_matching_exchange();" in max_rt_test
+assert "dhcp6c_max_rt_message_allowed" in max_rt_policy
+assert "test_max_rt_options_are_restricted_to_valid_message_types" in max_rt_test
+assert "test_max_rt_options_are_restricted_to_valid_message_types();" in max_rt_test
+recv_body = function_body(client, "static void client6_recv(void)")
+sol_apply = recv_body.index("dhcp6c_max_rt_message_allowed(DHCP6C_SOL_MAX_RT_OPTION")
+inf_apply = recv_body.index("dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION")
+assert "DH6_ADVERTISE, DH6_REPLY" in recv_body[sol_apply:sol_apply + 180]
+assert "DH6_ADVERTISE, DH6_REPLY" in recv_body[inf_apply:inf_apply + 180]
 assert "dhcp6c_max_rt_request_option" in max_rt_policy
 assert "tests/dhcp6c_max_rt_policy.c" in workflow
 assert "test_max_rt_value_range_and_defaults" in max_rt_test
