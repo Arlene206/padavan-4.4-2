@@ -3327,7 +3327,7 @@ flash_firmware(void)
 	const char *script_name = SCRIPT_SHUTDOWN;
 	int lock_fd, lock_errno, stop_status = 0, release_status, release_errno, saved_errno = 0;
 	int vpn_client_stop_status, vpn_server_stop_status;
-	int eapol_stop_status, kabinet_stop_status, auth_stop_status, pppoe_stop_status;
+	int pppoe_stop_status;
 	int upnp_stop_status, service_stop_status;
 	int storage_time_status, storage_mtd_status;
 	int flash_status;
@@ -3469,27 +3469,19 @@ flash_firmware(void)
 	 * These independent stop attempts must all run, while errno reports the
 	 * first failure rather than the last attempted daemon's result.
 	 */
-	errno = 0;
-	eapol_stop_status = stop_auth_eapol();
-	saved_errno = firmware_update_stop_first_errno(
-		eapol_stop_status, errno, saved_errno);
-	errno = 0;
-	kabinet_stop_status = stop_auth_kabinet();
-	saved_errno = firmware_update_stop_first_errno(
-		kabinet_stop_status, errno, saved_errno);
-	errno = 0;
-	auth_stop_status = stop_8021x_all();
-	saved_errno = firmware_update_stop_first_errno(
-		auth_stop_status, errno, saved_errno);
+	/*
+	 * Firmware preparation does not tear down WAN or per-band wireless
+	 * interfaces. Keep their authenticators running until mtd_write requests
+	 * the reboot; stopping them here would leave active interfaces without
+	 * authentication if a later preparation step aborts the update.
+	 */
 	errno = 0;
 	pppoe_stop_status = set_passthrough_pppoe(0);
 	saved_errno = firmware_update_stop_first_errno(
 		pppoe_stop_status, errno, saved_errno);
-	if (eapol_stop_status != 0 || kabinet_stop_status != 0 ||
-	    auth_stop_status != 0 || pppoe_stop_status != 0) {
+	if (pppoe_stop_status != 0) {
 		logmessage(LOGNAME,
-			   "firmware update aborted: WAN/AP authentication or PPPoE relay daemons did not stop (EAPOL=%d, kabinet=%d, 802.1X=%d, relay=%d, first errno=%d)",
-			   eapol_stop_status, kabinet_stop_status, auth_stop_status,
+			   "firmware update aborted: PPPoE relay daemon did not stop (status=%d, first errno=%d)",
 			   pppoe_stop_status, saved_errno ? saved_errno : EIO);
 		firmware_update_restore_background_services(&background_services);
 		rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);

@@ -9,7 +9,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Product-source baseline: WAN teardown source commit `73a92b2ee23aff69c1bec9f5b763ab62a98884ae` adds static/protocol-unknown preliminary route-down deferral on top of `a45cbc8e`; earlier boot rollback and PID 1 auth-order fixes remain in its ancestry. This commit updates CI source-checker signatures only.
+- Product-source baseline now includes the WAN static/protocol-unknown route-down auth deferral (`73a92b2ee23aff69c1bec9f5b763ab62a98884ae`) and this firmware-update authenticator-preservation fix (parent `4411d0d976bd6407a3ee5d159b7b9b9910a83d83`). Earlier boot rollback and PID 1 auth-order fixes remain in the ancestry.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`.
 - No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions; no local build/test execution is claimed.
@@ -57,21 +57,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Active task
 
 - P1 wireless 802.1X boot rollback and normal PID 1 shutdown stop each band's VIFs before its authenticator; uncertain teardown preserves the daemon.
-- P1 WAN teardown defers Kabinet cleanup during the preliminary static/protocol-unknown route-down call; EAPOL/Kabinet are stopped only after checked whole-WAN ifdown. Public `wan_down()` and DHCP callbacks retain immediate route/lease cleanup.
-- Parent source SHA `73a92b2ee23aff69c1bec9f5b763ab62a98884ae` exposed two stale function-body lookups: the WAN teardown inline checker expected a one-line four-argument declaration, while `check_wan_dns_read_status.py` expected the old three-argument declaration. This commit changes both to a prefix matching the current multiline definition; no product C source changes here.
-- Next independent source task: `flash_firmware()` still stops EAPOL/Kabinet/802.1X before later fallible update preparation, although firmware preparation does not bring WAN/AP interfaces down.
+- P1 WAN teardown includes the preliminary static/protocol-unknown route-down deferral and final all-interface ifdown gate. Public `wan_down()` and DHCP callbacks retain immediate auth cleanup.
+- P1 firmware-update preparation now preserves EAPOL, Kabinet and wireless 802.1X while WAN/AP interfaces remain up. `flash_firmware()` still checks and stops PPPoE relay; background services retain existing rollback handling on preparation errors. This source/checker fix is in THIS COMMIT.
+- Parent checker fix `4411d0d976bd6407a3ee5d159b7b9b9910a83d83` updates both stale WAN function-body lookups. Its 12 exact-head push workflows were QUEUED at last poll.
 
 ## Verification boundary
 
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; no complete local checkout exists.
-- Parent exact source SHA `73a92b2ee23aff69c1bec9f5b763ab62a98884ae`: WAN teardown #52206256612 FAIL at inline source-checker line 142 because its exact one-line signature did not match the multiline function definition; WAN route-status #52206256607 FAIL at `check_wan_dns_read_status.py:203` because it expected the old three-argument signature. Preceding policy and compile steps passed in both jobs.
-- On `73a92b2e`, 802.1x event-loop #52206256294, AI docs #52206256329 and workflow-size guard #52206256685 PASS; DBDC #52206256625 and XY-C1 #52206256414 were IN_PROGRESS at the last poll.
-- The checker corrections in this commit still require exact-head Actions. No current-main MIPS L3 or physical-router L4 result is claimed.
+- WAN source parent `73a92b2ee23aff69c1bec9f5b763ab62a98884ae`: WAN teardown #52206256612 and WAN route-status #52206256607 failed only because two source checkers had stale `wan_down_internal()` signature lookups; preceding policy and compile checks passed. Both lookups are fixed in parent `4411d0d9`.
+- On `73a92b2e`, 802.1x event-loop #52206256294, AI docs #52206256329 and workflow-size #52206256685 PASS; DBDC #52206256625 and XY-C1 #52206256414 were still IN_PROGRESS at last poll.
+- Checker-fix commit `4411d0d976bd6407a3ee5d159b7b9b9910a83d83` had 12 push Actions QUEUED at last poll, including WAN teardown and WAN route-status. This firmware source change has not been verified by exact-head Actions yet. No current-tree MIPS L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Confirm this checker correction is the live main tip and the immutable backup has not moved.
-2. Verify exact-head WAN teardown and WAN route-status workflows; inspect any further failures from exact job logs. Recheck Process lifecycle inventory/fail-closed and HTTPD against the same SHA.
-3. Continue the independent `flash_firmware()` fix: keep EAPOL/Kabinet/802.1X alive through fallible firmware preparation because WAN/AP interfaces are not brought down; preserve the checked PPPoE-relay stop.
-4. Recheck DBDC and XY-C1 builds on their exact source SHA and record Build/TRX/artifact separately.
+1. Confirm this firmware-update source/checker commit is the live main tip and backup remains immutable.
+2. Check exact-head Wireless 802.1X boot rollback; its GNU89/Werror/ASan/UBSan policy test and new `flash_firmware()` source contract must pass. Then check HTTPD, Process inventory/fail-closed and AI docs.
+3. Recheck WAN teardown and WAN route-status for parent `4411d0d9`; confirm both deferred-auth function-signature repairs pass. Diagnose any unrelated failures from exact logs.
+4. Recheck DBDC and XY-C1 builds against their exact source SHA; record Build/TRX/artifact independently from host checks.
 5. Physical-router L4 remains unverified.

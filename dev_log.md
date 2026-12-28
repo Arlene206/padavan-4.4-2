@@ -1,3 +1,12 @@
+## 2026-12-28 — Keep WAN and wireless authenticators alive through firmware preparation
+
+- Parent: `4411d0d976bd6407a3ee5d159b7b9b9910a83d83`. Review of `flash_firmware()` showed it stopped EAPOL, Kabinet and both wireless 802.1X authenticators, although neither `stop_services(0)` nor `stop_misc()` takes WAN/AP interfaces down. Subsequent custom-script, storage, persistence or flash-preparation errors can abort, leaving still-active interfaces without their authentication daemons.
+- Removed those premature authenticator stops. They now remain alive until successful `mtd_write -r` requests reboot; checked PPPoE-relay stop and its abort gate remain. Existing background-service snapshot and rollback behavior is preserved.
+- Extended `check_wireless_auth_start_rollback.py` to reject authenticator stops in firmware preparation and require PPPoE stop failure to abort before the irreversible write. No local C build is available. Exact-head wireless rollback, HTTPD, process inventory and docs checks are pending.
+- Checker compatibility commit `4411d0d976bd6407a3ee5d159b7b9b9910a83d83` was pushed immediately before this source change; its 12 push Actions were QUEUED at last poll. WAN source run #52206256612 and WAN route-status #52206256607 on parent `73a92b2e` exposed the two stale signatures now repaired in `4411d0d9`. No MIPS L3 or physical L4 claim.
+
+---
+
 ## 2026-12-28 — Align WAN source checkers with deferred-auth teardown signature
 
 - Parent: `76cb8b52853acf17a24dcbe9455907860a9001b9`. The static/protocol-unknown route-down fix changed `wan_down_internal()` to take a fourth `defer_authenticator_stop` parameter and wraps the definition across lines. WAN teardown #52206256612 failed at its route-deferral assertion (inline Python line 142); WAN route-status #52206256607 failed at `check_wan_dns_read_status.py:203`. Both failures were stale function-body lookups; preceding policy/compile checks passed.

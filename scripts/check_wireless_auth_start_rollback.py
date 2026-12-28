@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify fail-closed 802.1X startup rollback is wired into router boot."""
+"""Verify fail-closed 802.1X startup, shutdown and firmware update paths."""
 
 from pathlib import Path
 
@@ -147,6 +147,29 @@ fatal_return = init_compact.index("returnINIT_ROUTER_RESULT_FATAL;", fatal)
 later_service = init_compact.index("notify_leds_detect_link();", fatal_return)
 require(start_call < aggregate < fatal < fatal_return < later_service,
         "PID 1 must abort before later services after failed wireless rollback")
+
+
+# Firmware preparation does not bring WAN/AP interfaces down. Keep their
+# authenticators running through fallible preparation; successful mtd_write
+# requests reboot, which takes down the interfaces and their daemons together.
+firmware = function_body(router, "flash_firmware(void)")
+firmware_compact = "".join(firmware.split())
+for auth_stop in (
+    "stop_auth_eapol();",
+    "stop_auth_kabinet();",
+    "stop_8021x_all();",
+):
+    require(auth_stop not in firmware_compact,
+            "firmware update must keep WAN/AP authenticators alive until reboot: " + auth_stop)
+pppoe_stop = firmware_compact.index("pppoe_stop_status=set_passthrough_pppoe(0);")
+pppoe_gate = firmware_compact.index("if(pppoe_stop_status!=0){", pppoe_stop)
+flash_write = firmware_compact.index(
+    'flash_status=eval("/tmp/mtd_write","-r","write",FW_IMG_NAME,FW_MTD_NAME);'
+)
+require(pppoe_stop < pppoe_gate < flash_write,
+        "PPPoE relay stop failure must abort before the irreversible firmware write")
+require("firmware_update_restore_background_services(&background_services)" in firmware_compact,
+        "firmware-update failure must retain background-service rollback")
 
 cases = (
     "test_authenticator_stop_requires_confirmed_radio_shutdown",
