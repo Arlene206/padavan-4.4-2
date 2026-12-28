@@ -1,3 +1,12 @@
+## 2026-12-28 19:57 UTC+8 — Update all PID 1 boot checkers for SIGUSR2 safety output
+
+- Exact SHA `794e636499e5d4dc6b2f33c8528af424f73a699d` exposed two stale consumer contracts after the SIGUSR2 fail-closed source change:
+  - `check_pid1_signal_contract.py` still asserted the three-output `init_signals()` call at one compact call-site ordering check.
+  - `check_dev_init_boot.py` contained three stale function signatures, 14 stale call-site expectations and the old assumption that reserved SIGUSR2 blocking failure was always optional. It now checks the fourth handler-status output, the handler-or-block safety policy, both-failed startup gating, and the existing degraded case where the handler is already installed.
+- Production and policy regression code are unchanged in this commit. Exact SHA `794e...` Actions `PID 1 emergency shutdown grace wait regression` failed in the stale signal checker; `PID 1 mdev hotplug configuration security regression` failed in the stale boot checker. The mdev staging/regex/descriptor host tests passed before its boot checker stopped. Fresh exact-head runs must verify the corrected contracts and all host regressions.
+
+---
+
 ## 2026-12-28 20:10 UTC+8 — Fail closed when PID 1 loses both SIGUSR2 protections
 
 - Caller-backed defect: `SIGUSR2` installation failures are classified as optional because a successfully installed no-op handler is safe; the main loop separately attempts to block SIGUSR2 as fallback. However, those results were never combined. If both `sigaction(SIGUSR2)` and `sigprocmask(SIG_BLOCK, SIGUSR2)` fail, startup still proceeded with SIGUSR2's terminating default disposition, allowing a reserved notification signal to terminate PID 1.

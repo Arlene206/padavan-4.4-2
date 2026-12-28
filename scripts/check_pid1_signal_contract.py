@@ -133,7 +133,7 @@ router_gate = main_loop_compact[router_gate_at:router_call_at]
 assert poll_gate_at < poll_enable_at < router_gate_at
 assert "signal_status==0" in router_gate
 assert "sigchld_handler_status" not in router_gate
-assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status)")
+assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)")
 usr1_release_allowed_at = main_loop_compact.index(
     "pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)"
 )
