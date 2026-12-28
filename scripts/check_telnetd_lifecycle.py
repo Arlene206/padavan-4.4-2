@@ -228,7 +228,8 @@ assert "int stop_telnetd(void);" in header
 assert "int start_telnetd(void);" in header
 assert "int run_telnetd(void);" in header
 command = dispatcher.split('else if (!strcmp(base, "run_telnetd"))', 1)[1]
-assert "ret = run_telnetd();" in command
+assert "notify_rc_status(RCN_RESTART_TELNETD)" in command
+assert "run_telnetd()" not in command
 
 filters = workflow.split("jobs:", 1)[0]
 push, pull = filters.split("  pull_request:", 1)

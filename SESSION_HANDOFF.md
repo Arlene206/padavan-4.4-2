@@ -5,36 +5,39 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Last engineering baseline: `7952825e215644d88460a39488b490c4b5eae181`. This slice adds the `restart_vpn_server` child-alias forwarding fix and extends the Firewall Startup source contract. The resulting atomic main commit is the new engineering baseline.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. PR #1 is closed/unmerged; its CA-bootstrap and AliDDNS HMAC core changes are already superseded/ported in current main. Legacy work refs are not development targets.
-- Recent work fixed process-local listener policy for `/sbin/run_telnetd` and `/sbin/restart_firewall` in `7952825e215644d88460a39488b490c4b5eae181`. This continuation fixes the analogous VPN-server authorization context. Do not repeat the already completed AP-mode, WAN-only, LAN restart, IPTV restart, and generic notification-order audits without new evidence.
+- Last source commit: `e1537ebd1f93f0b677f2b8ea7696cf6a95c5a79e`; it routes `run_telnetd`, `restart_firewall`, and `restart_vpn_server` alias entrypoints through PID 1's notifier handlers so process-local boot-policy state is not read from a short-lived child.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. PR #1 remains closed/unmerged; AliDDNS CA bootstrap/HMAC core changes are superseded/ported on main.
 
 ## Active task
 
-- Fixed three installed RC aliases that incorrectly executed process-local policy-sensitive work in short-lived caller processes:
-  - `/sbin/run_telnetd` now queues `RCN_RESTART_TELNETD`.
-  - `/sbin/restart_firewall` now queues `RCN_RESTART_FIREWALL`.
-  - `/sbin/restart_vpn_server` now queues `RCN_RESTART_VPNSVR`.
-- PID 1's existing notification handlers perform actual service/firewall work using its persistent boot snapshot and lifecycle serialization. The firewall handler retains NAT-module reload and protected-listener refresh; the VPN server handler retains its authorization check.
-- The Firewall Startup workflow source contract checks all three aliases forward to PID 1 and that the existing notifier handlers own the actual operations.
-- Re-fetch exact-head Actions for the resulting `main` SHA. The parent SHA `7952825e215644d88460a39488b490c4b5eae181` had 60 push runs queried with no FAIL observed at first poll, but many were queued/in progress; none substitutes for the new SHA.
+- The first exact-head Actions poll for `e1537ebd1f93f0b677f2b8ea7696cf6a95c5a79e` returned 60 push workflows: 43 PASS, 11 IN_PROGRESS, and 6 FAIL.
+- The six failures were stale source contracts rather than compile failures:
+  - Telnetd lifecycle expected a direct `run_telnetd()` CLI call.
+  - VPN server lifecycle expected a direct `restart_vpn_server()` CLI call.
+  - Firewall Startup's new VPN handler assertion used a brittle event terminator.
+  - Modem/WAN and Process inventory both failed because the modem checker expected direct firewall lifecycle work in the child alias.
+  - PID 1 notification queue still expected the old direct telnetd call.
+- This slice aligns the checkers with the PID 1 queue handoff while retaining checks that the notifier handler performs each operation and aggregates its result. The new atomic main commit is the verification target.
+- Parent-SHA Actions are not validation for the corrected checker revision. Re-enumerate push Actions for the new exact main SHA and repair any residual FAIL.
 
 ## Verification boundary
 
-- Source review: PASS. The defect is demonstrated by the symlink manifest, default-initialized static authorization state in child processes, and the VPN start path's call to `services_remote_listener_start_status()`.
-- Local compile/host regression: NOT RUN (no complete local checkout available). Automated verification is via the expanded Firewall Startup source contract and exact-head Actions.
-- MIPS firmware Build/TRX/artifact validation: PENDING until the exact new SHA's relevant Actions finish.
+- Source review: PASS; each corrected expectation follows main() alias dispatch and the PID 1 notifier branch.
+- On the parent SHA, related focused C compile/test steps passed before the stale Python/source assertions failed. The revised source-contract checks have not yet run.
+- Local full checkout/host suite: NOT AVAILABLE; no local build is claimed.
+- MIPS firmware Build/TRX/artifact validation: PENDING for the new exact SHA. Older-SHA XY-C1/DBDC results cannot be carried forward.
 - Physical-router L4: NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, enumerate exact-SHA push Actions, and inspect Firewall Startup Stability plus XY-C1/DBDC target-build results. Triage any FAIL from the first causal log; do not count results from older SHAs.
-2. After this CI slice is closed, inspect remaining direct `main()` aliases such as `restart_dns`, `restart_dhcpd`, `restart_vpn_client`, and `restart_networkmap` for process-local state, runtime authorization, and PID 1 ownership. Keep only caller-backed findings.
-3. Maintain main-only atomic commits; do not create development branches or PRs.
+1. Fetch live main and query `/actions/runs?head_sha=<that SHA>`. Confirm Firewall Startup, Telnetd lifecycle, VPN server lifecycle, modem/WAN, Process inventory, and PID 1 notification queue. Inspect the first causal failure log and repair if needed.
+2. Confirm XY-C1 Firmware Validation and Wireless DBDC production cross-build finish on the exact same SHA, including Build, TRX verification, and artifact upload.
+3. Once CI is clear, resume caller-backed review of remaining RC aliases such as `restart_dns`, `restart_dhcpd`, `restart_vpn_client`, and `restart_networkmap`. Do not repeat the three fixed aliases.
+4. Keep main-only atomic commits; never create development branches or PRs.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live `main`, this handoff, and relevant exact-head Actions before ending. A document edit is conditional; if the checkpoint and first action remain accurate, leave the files untouched and make no no-op commit.
+Every session MUST inspect live main, this handoff, and exact-head Actions before ending. A document edit is conditional; when checkpoint facts and first action are already accurate, leave files untouched and make no no-op commit.
 
 
 ---

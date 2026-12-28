@@ -1686,16 +1686,9 @@ for marker in (
 cli_pos = RC_SOURCE.index('else if (!strcmp(base, "restart_firewall"))')
 cli_end = RC_SOURCE.index('else if (!strcmp(base, "radio2_toggle"))', cli_pos)
 cli_firewall = RC_SOURCE[cli_pos:cli_end]
-assert "int firewall_rules_status = 0;" in cli_firewall
-assert "int firewall_status = restart_firewall_with_upnp_lifecycle_lock_status(" in cli_firewall
-assert "int mode_status = get_ap_mode_status(&current_is_ap_mode);" in cli_firewall
-assert "services_refresh_protected_listeners_runtime_policy(" in cli_firewall
-assert "mode_status, current_is_ap_mode, firewall_rules_status" in cli_firewall
-cli_firewall_compact = compact(cli_firewall)
-assert "ret = rc_first_service_start_status(" in cli_firewall_compact
-assert "firewall_status, services_refresh_protected_listeners_runtime_policy(" in cli_firewall_compact
-assert "mode_status, current_is_ap_mode, firewall_rules_status));" in cli_firewall_compact
-assert cli_firewall.index("firewall_status = restart_firewall_with_upnp_lifecycle_lock_status(") < cli_firewall.index("get_ap_mode_status(&current_is_ap_mode)") < cli_firewall.index("ret = rc_first_service_start_status(")
+assert "notify_rc_status(RCN_RESTART_FIREWALL)" in cli_firewall
+assert "restart_firewall_with_upnp_lifecycle_lock_status(" not in cli_firewall
+assert "services_refresh_protected_listeners_runtime_policy(" not in cli_firewall
 
 sshd_restart = compact(body(SERVICES_SOURCE, "restart_sshd_unlocked(void)"))
 assert "firewall_status = restart_firewall();" in sshd_restart

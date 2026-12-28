@@ -1,3 +1,14 @@
+## 2026-12-28 21:51 UTC+8 — Align legacy source contracts with PID 1 RC alias dispatch
+
+- Parent main: `e1537ebd1f93f0b677f2b8ea7696cf6a95c5a79e`; result: THIS COMMIT.
+- Exact-SHA Actions for `e1537ebd1f93f0b677f2b8ea7696cf6a95c5a79e` exposed stale source contracts, not runtime or compile failures. Telnetd lifecycle expected the CLI alias to call `run_telnetd()`; VPN server lifecycle expected a direct `restart_vpn_server()`; the modem/WAN checker expected the CLI alias to perform the firewall lifecycle inline; the notification-queue workflow also expected the old direct telnetd call. Those expectations contradict the deliberate PID 1 queue handoff.
+- Updated the affected scripts/workflows to require `notify_rc_status(RCN_RESTART_TELNETD)`, `notify_rc_status(RCN_RESTART_VPNSVR)`, or `notify_rc_status(RCN_RESTART_FIREWALL)` in the short-lived alias while retaining assertions that PID 1 handlers perform the operation and aggregate results.
+- Corrected the Firewall Startup regression's VPN dispatch slice to inspect bytes immediately following the exact `RCN_RESTART_VPNSVR` handler marker. The former end-marker split was brittle.
+- Parent-SHA Actions: Firewall Startup, VPN server lifecycle, telnetd lifecycle, modem/WAN, PID 1 notification queue, and Process inventory failed at source assertions. Related focused C compile/regression steps passed before these failures. The six stale source-contract failures are being corrected together.
+- No full local checkout is available; no local build/host test is claimed. Fresh exact-head Actions are required; firmware results from older SHAs do not carry forward.
+
+---
+
 ## 2026-12-28 21:45 UTC+8 — Keep direct VPN server restart in PID 1
 
 - Parent main: `7952825e215644d88460a39488b490c4b5eae181`; result: THIS COMMIT.

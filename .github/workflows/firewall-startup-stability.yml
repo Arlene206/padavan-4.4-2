@@ -338,11 +338,9 @@ jobs:
           )[1].split("\n\telse if", 1)[0]
           assert "notify_rc_status(RCN_RESTART_VPNSVR)" in direct_vpn_server
           assert "restart_vpn_server()" not in direct_vpn_server
-          vpn_server_dispatch = notifications.split(
-              "else if (strcmp(entry->d_name, RCN_RESTART_VPNSVR) == 0)", 1
-          )[1].split(
-              "else if (strcmp(entry->d_name, RCN_RESTART_VPNCLI) == 0)", 1
-          )[0]
+          vpn_server_marker = "else if (strcmp(entry->d_name, RCN_RESTART_VPNSVR) == 0)"
+          vpn_server_offset = notifications.index(vpn_server_marker)
+          vpn_server_dispatch = notifications[vpn_server_offset:vpn_server_offset + 400]
           assert "restart_vpn_server()" in vpn_server_dispatch
 
           # LAN restart may be the only event after AP boot -> router mode.
