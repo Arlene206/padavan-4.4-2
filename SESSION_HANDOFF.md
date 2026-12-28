@@ -1,41 +1,56 @@
-# Current authoritative handoff — 2026-12-28 (CA trust-store transaction rollback + wireless bridge errno)
+# Current authoritative handoff — 2026-12-28 (CA rollback idempotence + SkipDBv2 readiness)
 
-This section supersedes the older checkpoints below. Startup recovery, protocol review, the main/backup comparison, and the immutable-backup check have already been completed in this development continuation. Do not repeat that recovery audit. The current main head before this handoff-only update is `6aad3d8ef94595a559c206fbe5d4d26f0c78d8c1`; fetch the live `main` ref before the next code write.
+This section supersedes the older checkpoints below. Startup recovery, protocol review, main/backup comparison, and the immutable-backup check have already been completed once in this continuation. Do not repeat that recovery audit. The live code baseline checked for this checkpoint is `b8d8b390f664199365e7f4171beba3d4642b0122`; always fetch the live `main` ref before any subsequent write.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development remains main-only.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it has not been modified.
-- PR #1 remains closed/unmerged. Do not create branches or PRs, and do not force-push.
-- Latest production-source change in this continuation is `82127bec70a7dfae34ae7e291171637533e734d0`; `6aad3d8ef94595a559c206fbe5d4d26f0c78d8c1` adds regression coverage only.
-- No local full checkout, firmware build, or physical router was available. All test claims below are from exact-SHA GitHub Actions.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains untouched and must stay read-only.
+- PR #1 remains closed/unmerged. Do not create branches or PRs; do not force-push.
+- This continuation's completed code changes are `e7282cdc8679fca22cd49e8dc450f45732dda18f` (CA rollback source) and `b8d8b390f664199365e7f4171beba3d4642b0122` (SkipDBv2 existing-process readiness). `dc8900f2c91a747a2631a91327deee6dc3e7fc13` is a CA regression-fixture correction; `16e8aa3c205aeb20a0c273324e9e1358b6b0f527` and `b93ad97f2871cfe9e776ccfcbab67dba072625a4` align WAN source-check contracts.
+- No local full firmware checkout/build or physical router was available. Build and test statements below come from exact-SHA GitHub Actions only.
 
 ## Work completed in this continuation
 
-- Wireless guest-bridge error normalization: product commit `0c7890ba8988e837e1a64551b59131af805fb371` captures the raw `br_add_del_if()` errno, normalizes it to the RC negative-errno convention, and preserves the normalized failure through status aggregation. The first exact-source Wireless and Process fail-closed runs failed only on stale guest-bridge source-contract assertions; checker commits `37eb372cd17495dbfd12dcfddf1308fb0cb4206b` and `1061aa4f4b8b5a33473e87495dcb0200ffed5253` aligned the standalone and inline workflow contracts. Wireless radio state run #52372057427 passed on `1061aa4`; XY-C1 #52371543721 and both-board DBDC cross-build #52371543693 passed on source `0c7890b`.
-- CA trust-store partial-publication rollback: product commit `66762b9165ccade63feb59e17cc60cd1d974ddcf` added a private backup/journal and rolls back already-published certificate files and hash links when a later rename fails. Follow-up `82127bec70a7dfae34ae7e291171637533e734d0` corrected a shell comment in the new rollback helper. Regression commit `6aad3d8ef94595a559c206fbe5d4d26f0c78d8c1` adds a second injected failure: when rollback itself cannot restore an old leaf, the test confirms that the private stage and the only recoverable backup are retained, independent old links are still restored, and a recovery warning is emitted.
-- The OpenVPN TAP membership ownership change remains in `5d8d6626b45f1c4e27da074a7b025582ff9a6eac`; stale checker assertions were repaired by follow-up commits, and VPN server lifecycle run #52359177409 passed on checker descendant `e58a716bc972faeb1f1710ca78549559e5ecee34`. Do not reopen this closed item without new failing evidence.
+- CA trust-store rollback retry idempotence: `e7282cdc8679fca22cd49e8dc450f45732dda18f` replaces rollback-time per-entry "restored" markers with a pre-publication manifest of original certificate/hash leaves. If a retry occurs after an original backup has already been moved back, the manifest lets rollback preserve that restored leaf instead of deleting it as newly published data. It still removes genuinely new leaves and reports missing original leaves.
+- CA regression fixture follow-up: the first exact e728 AliDDNS run #52375538493 exposed a fixture error, not a product-code failure: the second rollback attempt did not recreate the pre-existing `a-old-hash` link consumed by the first successful restore. `dc8900f2c91a747a2631a91327deee6dc3e7fc13` corrected the fixture and asserted the original manifest plus restored hash link. Exact dc890 AliDDNS #52375967329, HTTPD #52375967317, and Process lifecycle inventory #52375967408 passed.
+- CA production firmware boundary: XY-C1 Firmware Validation #52375538341 passed on exact production source SHA e728, including Build XY-C1, TRX verification and artifact upload. Artifact #18083602770, 13,059,060 bytes. This verifies L3 for the CA production change at e728; the later dc890 change is test-fixture-only.
+- SkipDBv2 existing-daemon readiness: `b8d8b390f664199365e7f4171beba3d4642b0122` fixes `start_skipdbv2()` returning success immediately when a process-name scan reports RUNNING. A pre-existing process now receives the same bounded readiness recheck as a newly launched process, but only a daemon confirmed ABSENT before this invocation can be rolled back. UNKNOWN preflight remains fail-closed. Policy regression distinguishes probe-required from rollback-allowed states.
+- Exact b8d8 host checks: SkipDBv2 Regression #52379026289 PASS; Process lifecycle inventory #52379026301 PASS; AliDDNS #52379026159 PASS; HTTPD #52379026106 PASS; DHCPv6 IA #52379027224 PASS; WAN route operation status #52379027083 PASS; plus the exact-head AI handoff docs, wireless 802.1X rollback and the other completed host suites visible on the b8d8 push. No completed run in the current b8d8 run set reported a failure at this checkpoint.
 
 ## Active task
 
-The CA rollback logic and its two failure-injection paths are covered by the current exact-head AliDDNS run. The remaining verification gap is the XY-C1 firmware build for the CA production-source SHA `82127bec70a7dfae34ae7e291171637533e734d0`. Continue other independent source work while that build is pending; do not claim L3 until TRX verification and artifact upload also pass.
+The b8d8 exact-source validation is still running for firmware and two-board/network-dependent suites. Continue independent source work rather than waiting. Do not claim current-main firmware L3 until the exact b8d8 XY-C1 Build, TRX verification and artifact upload all pass.
 
 ## Verification boundary
 
-- Current main before this documentation update: `6aad3d8ef94595a559c206fbe5d4d26f0c78d8c1`.
-- AliDDNS run #52373693856 on `6aad3d8`: PASS. This includes shell syntax, all AliDDNS lifecycle regressions, the CA trust-store bootstrap regression (including partial-publication rollback and rollback-failure backup retention), and the RC/transport/CA contract step.
-- Process lifecycle inventory #52373693788 on `6aad3d`: PASS.
-- HTTPD Authentication/Security #52373693756 on `6aad3d`: PASS.
-- On production source `82127bec70a7dfae34ae7e291171637533e734d0`: AliDDNS #52372769149, Process inventory/lifecycle fail-closed #52372769139, Process lifecycle inventory #52372769319, HTTPD #52372769266, FRP #52372769199, and Adbyby #52372769080: PASS.
-- XY-C1 Firmware Validation #52372769268 on `82127bec`: IN_PROGRESS at this checkpoint. Build XY-C1 is running; TRX verification and artifact upload are still pending. Do not mark L3 verified yet.
-- XY-C1 #52371543721 and DBDC #52371543693 both passed on wireless source `0c7890b`; these are earlier source-bound results and do not replace the pending CA-source build on `82127bec`.
+- Code baseline checked: `b8d8b390f664199365e7f4171beba3d4642b0122`.
+- SkipDBv2 Regression #52379026289: PASS; focused configure/build, regression suite, daemon-readiness regression and source-order contract all passed.
+- Process lifecycle inventory #52379026301: PASS.
+- XY-C1 Firmware Validation #52379026068: IN_PROGRESS at the `Build XY-C1` step; all preceding integration/source/policy checks passed. TRX verification and artifact upload remain PENDING.
+- Both-board Wireless DBDC cross-build #52379026608: IN_PROGRESS at firmware cross-build on both JCG-Q10Pro (MT7915 DBDC) and JCG-836PRO (MT7615 DBDC); binary/TRX checks and artifact uploads are PENDING.
+- USB storage hotplug stability #52379026869: IN_PROGRESS; the numerous earlier compile/runtime and source checks passed; final storage eject/persistence check remains running.
+- CA production source e728 has separate exact XY-C1 L3 PASS as recorded above. Do not transfer that L3 claim to b8d8.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run #52372769268 for exact source SHA `82127bec70a7dfae34ae7e291171637533e734d0`. Inspect the build log if it fails; if it passes, verify that TRX validation and artifact upload also completed successfully before recording L3.
-2. Then resume caller-backed source work on the next unresolved P1 path. Do not repeat the already completed wireless bridge, OpenVPN TAP ownership, or CA rollback reviews unless a new exact-head failure supplies new evidence.
-3. Any new logical change must follow source/test → one complete Git tree and atomic commit → `main` update with `force:false` and `expected_sha` → exact-SHA Actions. PENDING does not block independent work; never claim a test/build/CI result that was not observed.
+1. Check the exact b8d8 runs #52379026068 (XY-C1), #52379026608 (both DBDC boards) and #52379026869 (USB hotplug). If any fails, inspect its exact job log and fix the source/checker cause; if they pass, record only the scope proven by those exact SHA results. Do not wait on them before independent work.
+2. Continue with a caller-backed lifecycle review of `start_vlmcsd_with_mode()` / `start_iperf3_with_mode()` in `trunk/user/rc/src/services.c` and their shell entry points. Verify every startup/restart/firmware-restore caller and whether PID 1 serialization is the complete lock boundary. The wrappers/scripts appear not to share an explicit lifecycle lock; do not change code until all supported call paths prove a real concurrent start/stop race. Add a regression if the race is confirmed.
+3. Do not reopen the completed wireless bridge errno, OpenVPN TAP ownership, or CA rollback work absent a new exact-head failure. For every new logical fix, use source → regression test → one complete Git tree and atomic commit → non-forced `main` compare-and-swap with `expected_sha` → exact-SHA Actions. PENDING does not block independent work.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, confirm the active task, exact-head Actions, verification boundary and exact first action. If these facts remain accurate, leave this handoff untouched; do not create a no-op commit or commit merely to synchronize a documented SHA with live main.
+
+# Cross-session execution mandate
+
+This repository is one continuous engineering effort across GPT conversations. Recover once, then execute. An audit is a means, not the default endpoint. Spend the session on source changes, regression tests and exact verification rather than repeating completed recovery or writing summaries as a substitute for implementation.
+
+- One logical slice, one atomic main commit. When several files belong to one change, create all blobs, one complete tree and one commit; update main only through a non-forced compare-and-swap using the expected prior SHA.
+- Keep moving when unrelated workflows are PENDING. If an exact-SHA workflow FAILs, inspect the job log, find the cause, repair and retest before treating that slice as closed.
+- Before context exhaustion, finish the current safe slice, checkpoint the exact commit/test/CI state and leave the next GPT a precise first action. Do not ask the user what to do next.
+- The execution loop is modify source → test → atomic commit → inspect Actions for that exact SHA; PASS continues, FAIL is investigated, PENDING permits independent work.
 
 ---
 

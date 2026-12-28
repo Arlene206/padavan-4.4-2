@@ -1,3 +1,15 @@
+## 2026-12-28 — Recheck SkipDBv2 readiness when a daemon is already visible
+
+- Mainline fix: `b8d8b390f664199365e7f4171beba3d4642b0122` changes `start_skipdbv2()` so an existing process is not accepted as ready solely because the first procfs inventory finds it. Pre-existing RUNNING and newly launched daemons use the same bounded recheck; only a process confirmed ABSENT before this call is eligible for startup rollback. UNKNOWN inventory still aborts fail-closed.
+- Added policy coverage for probe-required versus rollback-allowed preflight states and updated the exact source contract. SkipDBv2 Regression #52379026289 PASS and Process lifecycle inventory #52379026301 PASS on b8d8.
+- Exact b8d8 XY-C1 #52379026068 was at Build XY-C1 with all preceding source/policy checks passed; TRX/artifact pending. Two-board DBDC #52379026608 was building both boards; USB hotplug #52379026869 was running its final storage eject/persistence check. Current-main firmware L3 remains pending; physical-router L4 is not verified.
+
+## 2026-12-28 — Make CA trust-store rollback retries idempotent
+
+- Production fix: `e7282cdc8679fca22cd49e8dc450f45732dda18f` records a pre-publication manifest of original certificate/hash leaves. Retries can distinguish an original leaf already restored from a new leaf whose staged replacement was consumed, preventing a retry from deleting the restored original.
+- The first exact e728 AliDDNS run #52375538493 found a regression-fixture omission: the retry fixture had not recreated an original `a-old-hash` link already consumed by the first successful restore. Test-only commit `dc8900f2c91a747a2631a91327deee6dc3e7fc13` fixed the fixture and asserts the preserved original manifest/link. Exact dc890 AliDDNS #52375967329, HTTPD #52375967317 and Process lifecycle #52375967408 PASS.
+- Exact production-source XY-C1 #52375538341 PASS on e728: Build, TRX verification and artifact upload. Artifact #18083602770 (13,059,060 bytes). L3 is verified for the CA production-source SHA e728 only; physical-router L4 remains not verified.
+
 ## 2026-12-28 — Make AliDDNS CA trust-store publication recoverable after partial rename failure
 
 - Product commit `66762b9165ccade63feb59e17cc60cd1d974ddcf` adds a private journal and per-leaf backups while publishing the validated CA bundle, certificate files and hash links. If any later rename fails, the rollback restores old leaves and removes newly-added leaves. If rollback itself is incomplete, it preserves the stage and any remaining original backups instead of deleting the only recovery copy. Shell-comment correction: `82127bec70a7dfae34ae7e291171637533e734d0`.
