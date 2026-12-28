@@ -60,6 +60,7 @@ rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 net_lan6 = (ROOT / "trunk/user/rc/src/net_lan6.c").read_text()
 lan6_policy = (ROOT / "trunk/user/rc/src/lan_addr6_reload_policy.h").read_text()
 lan6_snapshot_policy = (ROOT / "trunk/user/rc/src/lan6_reset_snapshot_policy.h").read_text()
+lan6_host_address_policy = (ROOT / "trunk/user/rc/src/lan6_host_address_text_policy.h").read_text()
 lan6_snapshot_test = (ROOT / "trunk/user/rc/src/tests/lan6_reset_snapshot_policy.c").read_text()
 net_lan = (ROOT / "trunk/user/rc/src/net_lan.c").read_text()
 storage = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
@@ -1003,7 +1004,7 @@ for signature, diagnostic in (
 lan_publish = "".join(function_body(net_lan6, "int store_lan_addr6(char *lan_addr6_new)").split())
 assert "lan6_host_address_text_status(lan_addr6_new)" in lan_publish
 lan_host_validator = function_body(
-    lan6_snapshot_policy, "static inline int" + chr(10) + "lan6_host_address_text_status("
+    lan6_host_address_policy, "static inline int" + chr(10) + "lan6_host_address_text_status("
 )
 assert "inet_pton(AF_INET6, address_text, &parsed_address)" in lan_host_validator
 assert "prefix_length > 128U" in lan_host_validator

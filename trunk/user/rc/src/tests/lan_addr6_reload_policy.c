@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "lan_addr6_reload_policy.h"
-#include "lan6_reset_snapshot_policy.h"
+#include "lan6_host_address_text_policy.h"
 
 static int clear_status, add_status, restore_status;
 static int clear_attempts, add_attempts, restore_attempts, operation_order;
