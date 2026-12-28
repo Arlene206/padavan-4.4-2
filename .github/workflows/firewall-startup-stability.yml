@@ -86,7 +86,6 @@ on:
       - "trunk/user/rc/src/tests/firewall_startup_policy.c"
       - ".github/workflows/firewall-startup-stability.yml"
       - "trunk/user/rc/src/net_lan.c"
-      - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/tests/bridge_init_policy.c"
