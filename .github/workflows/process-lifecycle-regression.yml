@@ -2721,8 +2721,8 @@ jobs:
               "static int\\nfirmware_update_snapshot_eapol_service", 1
           )[0]
           iptv_group_snapshot = net.split(
-              "int\\niptv_proxy_daemon_group_snapshot_status(", 1
-          )[1].split("\\n\\nstruct iptv_proxy_stop_request", 1)[0]
+              "int\niptv_proxy_daemon_group_snapshot_status(", 1
+          )[1].split("\n\nstruct iptv_proxy_stop_request", 1)[0]
           assert all('"' + name + '"' in iptv_group_snapshot for name in (
               "igmpproxy", "udpxy", "msd_lite", "xupnpd"
           ))
