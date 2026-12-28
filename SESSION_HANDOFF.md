@@ -59,19 +59,20 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - P1 wireless 802.1X boot rollback and normal PID 1 shutdown stop each band's VIFs before its authenticator; uncertain teardown preserves the daemon.
 - P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown. Public route-down/DHCP callbacks retain normal auth cleanup.
 - P1 firmware update now keeps EAPOL/Kabinet/802.1X alive while WAN/AP interfaces stay up; PPPoE relay still uses a checked stop/abort gate. Source fix `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`, exact Wireless 802.1X rollback #52207026123 PASS.
-- The Process lifecycle integration checker still encoded the old firmware behavior; this commit updates it to assert authenticator retention and checked PPPoE teardown.
+- Process lifecycle checker now asserts firmware auth daemons stay running through fallible preparation; current parent source SHA `b5bb50ef` is covered by Wireless boot rollback PASS. WAN route-status checker had an orphaned assertion message after its auth-deferral update; this commit removes the dangling line following an exact Actions `IndentationError`.
 
 ## Verification boundary
 
-- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no full local checkout exists.
-- Exact parent `22fbc0fbcd77a31aff673dd94821616c8eb67bfd`: Wireless 802.1X boot rollback #52207026123 PASS. WAN route-status #52207026433 QUEUED; Process inventory #52207025610 IN_PROGRESS; Process fail-closed #52207026466 QUEUED; HTTPD #52207026097 QUEUED; AI docs #52207026341 QUEUED; DBDC #52207025532 QUEUED; XY-C1 #52207025602 QUEUED.
-- The Process lifecycle checker update in this commit has not yet been run at this exact SHA. WAN route-status #52206690995 on ancestor `4411d0d9` previously failed on the obsolete unconditional auth-stop assertion; that assertion was corrected in parent `22fbc0fb`.
-- No local full compile, MIPS L3 firmware validation, or physical-router L4 is claimed.
+- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no complete local checkout exists.
+- Parent WAN route-status #52207026433 on `22fbc0fbcd77a31aff673dd94821616c8eb67bfd` failed only at Python parse time: `scripts/check_wan_dns_read_status.py:463` had an orphaned stale assertion string. Its preceding PPP/WAN policy checks passed. This commit removes that line; exact-head rerun is pending.
+- Process lifecycle inventory #52207025610 on `22fbc0fb` PASS; Wireless 802.1X boot rollback #52207026123 on `22fbc0fb` PASS. On parent `77cd0d8e`, Process fail-closed #52207222971 was IN_PROGRESS, HTTPD #52207222891 QUEUED, and 802.1x event-loop #52207222886 IN_PROGRESS at last poll.
+- Firmware auth-preservation source fix remains `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`; Process lifecycle checker changed in `77cd0d8e165f3a0332c20e913f525b77ff812239`, exact fail-closed run pending.
+- No local C full build, current-main MIPS L3 firmware validation, or physical-router L4 is claimed.
 
 ## Exact first action for the next GPT
 
-1. Confirm this Process lifecycle checker update is the live main tip and immutable backup is unchanged.
-2. Check exact-head Process lifecycle inventory and Process fail-closed regression; verify obsolete firmware auth-stop assertions are gone and all remaining firmware rollback/errno contracts pass.
-3. Check exact-head WAN route-status; it must pass the deferred Kabinet gate assertion corrected in `22fbc0fb`. Recheck HTTPD and AI docs.
-4. Recheck DBDC and XY-C1 firmware builds, keeping Build/TRX/artifact results separate from host regressions.
-5. Continue only with caller-backed defects; physical-router L4 remains unverified.
+1. Confirm the syntax-repair commit is the live main tip and the immutable backup is unchanged.
+2. Check exact-head WAN route-status and WAN teardown; confirm the DNS checker parses and the deferred Kabinet-stop condition passes.
+3. Check Process lifecycle fail-closed #52207222971, HTTPD #52207222891 and 802.1x event-loop #52207222886 on their exact SHA; inspect any failure logs.
+4. Check exact-head AI docs, DBDC and XY-C1 Build/TRX/artifact outcomes. Distinguish host CI from firmware L3.
+5. Continue with the next concrete, caller-backed lifecycle defect; physical-router L4 remains unverified.

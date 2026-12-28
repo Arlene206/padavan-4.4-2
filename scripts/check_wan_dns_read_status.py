@@ -460,7 +460,6 @@ wan_down_compact = "".join(wan_down.split())
 require("if(wan_teardown_route_authenticator_stop_allowed(defer_authenticator_stop,auth_status!=0||auth_mode==1)){" in wan_down_compact and
         "route_status=stop_auth_kabinet();" in wan_down_compact,
         "Kabinet cleanup must defer the defensive stop during whole-WAN teardown until checked interface shutdown")
-        "Kabinet teardown must attempt defensive stop when auth mode is unknown")
 assert 'get_wan_unit_value_int(unit, "auth_mode")' not in source
 wan_up_protocol = "".join(body(source, "wan_up_internal_with_route_status(char *wan_ifname, int unit,").split())
 modem_helper = "".join(body(source, "is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)").split())

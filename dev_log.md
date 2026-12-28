@@ -1,3 +1,11 @@
+## 2026-12-28 — Remove orphaned WAN DNS checker assertion from auth deferral repair
+
+- Parent: `77cd0d8e165f3a0332c20e913f525b77ff812239`. WAN route-status #52207026433 (source commit `22fbc0fbcd77a31aff673dd94821616c8eb67bfd`) reached the corrected deferred-auth check but failed parsing `scripts/check_wan_dns_read_status.py:463`: the previous assertion's message line remained orphaned after its condition was replaced, causing an `IndentationError`.
+- Removed only that obsolete continuation line; the new route-auth deferral assertion remains intact. This is a checker syntax repair, not a production-source change.
+- On parent `77cd0d8e165f3a0332c20e913f525b77ff812239`, Process lifecycle inventory #52207025610 PASS and Wireless 802.1X boot rollback #52207026123 PASS (both on ancestor source SHA `22fbc0fb`); exact Process fail-closed #52207222971 was IN_PROGRESS. WAN route-status rerun on this new checker SHA is pending. No local compile, MIPS L3 or physical L4 claim.
+
+---
+
 ## 2026-12-28 — Align Process lifecycle firmware contract with retained authenticators
 
 - Parent: `22fbc0fbcd77a31aff673dd94821616c8eb67bfd`. The new `flash_firmware()` source behavior is intentionally auth-preserving, but `check_process_lifecycle_integration.py` still required `stop_auth_eapol()`, `stop_auth_kabinet()` and `stop_8021x_all()` before custom-script/flash preparation, and expected their old aggregate failure message.
