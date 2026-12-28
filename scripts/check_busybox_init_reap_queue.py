@@ -536,7 +536,9 @@ for test_name in (
     "test_preserves_invalid_flag_result",
     "test_clears_flags_across_duplicated_console_descriptors",
 ):
-    assert f"static void {test_name}(void)" in ASKFIRST_TEST, test_name
+    assert re.search(
+        rf"static void\\s+{re.escape(test_name)}\\(void\\)", ASKFIRST_TEST
+    ), test_name
     assert f"{test_name}();" in ASKFIRST_TEST, test_name
 
 # A queued PID is no longer safe to match after PID1 can fork again. Drain
