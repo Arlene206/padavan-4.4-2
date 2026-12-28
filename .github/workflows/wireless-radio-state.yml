@@ -1188,20 +1188,22 @@ jobs:
                                       ("control_guest_rt", "finish_rt")):
               body = function_body(source, name + "(int guest_on, int manual)")
               assert finish_label + ":" in body
+              assert "wireless_guest_bridge_membership_record(&control_status," in body
+              assert "br_add_del_if(" not in body, f"{name}: raw bridge status bypasses errno normalization"
               up_gate = "if (!wif_control_success(ifname_ap, 1))"
               assert up_gate in body, f"{name}: missing interface-up failure gate"
               up_pos = body.index(up_gate)
               up_record = body.index("wireless_guest_isolation_status_record(&control_status", up_pos)
               up_jump = body.index("goto " + finish_label + ";", up_record)
               publish = body.index("is_ap_changed = 1;", up_pos)
-              attach = body.index("br_add_del_if(", up_pos)
+              attach = body.index("wireless_guest_bridge_membership_record(&control_status,", up_pos)
               assert up_pos < up_record < up_jump < publish < attach, f"{name}: failed interface-up may publish bridge/scheduler state"
 
               down_gate = "if (!wif_control_success(ifname_ap, 0))"
               assert down_gate in body, f"{name}: missing interface-down status gate"
               down_pos = body.index(down_gate)
               down_record = body.index("wireless_guest_isolation_status_record(&control_status", down_pos)
-              detach = body.index("br_add_del_if(", down_record)
+              detach = body.index("wireless_guest_bridge_membership_record(&control_status,", down_record)
               assert down_pos < down_record < detach, f"{name}: interface-down failure must not skip bridge detach"
               assert "goto " + finish_label + ";" not in body[down_record:detach]
 
@@ -2222,6 +2224,25 @@ jobs:
               netutils_source, "vconfig_del_if(const char *vifname)")
           assert "ret = ioctl(sockfd, SIOCSIFVLAN, &ifr)" in vlan_delete
           assert "return ret;" in vlan_delete
+
+          guest_bridge_record = function_body(
+              source,
+              "wireless_guest_bridge_membership_record(",
+          )
+          guest_bridge_record_compact = "".join(guest_bridge_record.split())
+          guest_bridge_record_order = (
+              "errno=0;",
+              "operation_status=br_add_del_if(IFNAME_BR,ifname,is_add);",
+              "operation_errno=errno;",
+              "status_code=wireless_radio_bridge_membership_operation_status(is_add,operation_status,operation_errno);",
+              "wireless_guest_isolation_record(status,operation,status_code);",
+              "errno=status_code!=0?-status_code:0;",
+          )
+          assert all(marker in guest_bridge_record_compact for marker in guest_bridge_record_order)
+          assert [guest_bridge_record_compact.index(marker) for marker in guest_bridge_record_order] == sorted(
+              guest_bridge_record_compact.index(marker) for marker in guest_bridge_record_order
+          )
+          assert "test_guest_bridge_membership_preserves_syscall_errno" in guest_test
 
           # Bridge membership is part of radio readiness; preserve ioctl failures.
           bridge_record = function_body(

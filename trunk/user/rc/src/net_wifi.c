@@ -5137,6 +5137,24 @@ static void
 wireless_guest_isolation_record(wireless_guest_isolation_status_t *status,
 				const char *operation, int operation_status);
 
+static int
+wireless_guest_bridge_membership_record(wireless_guest_isolation_status_t *status,
+				       const char *operation,
+				       const char *ifname, int is_add)
+{
+	int operation_status, operation_errno, status_code;
+
+	errno = 0;
+	operation_status = br_add_del_if(IFNAME_BR, ifname, is_add);
+	operation_errno = errno;
+	status_code = wireless_radio_bridge_membership_operation_status(
+		is_add, operation_status, operation_errno);
+	wireless_guest_isolation_record(status, operation, status_code);
+	/* Preserve the normalized failure across logging/status aggregation. */
+	errno = status_code != 0 ? -status_code : 0;
+	return status_code;
+}
+
 int
 control_guest_wl(int guest_on, int manual)
 {
@@ -5253,9 +5271,8 @@ control_guest_wl(int guest_on, int manual)
 		} else {
 			rollback_candidate = 1;
 		}
-		operation_status = br_add_del_if(IFNAME_BR, ifname_ap, 1);
-		wireless_guest_isolation_record(&control_status,
-			"attach 5GHz guest AP to LAN bridge", operation_status);
+		operation_status = wireless_guest_bridge_membership_record(&control_status,
+			"attach 5GHz guest AP to LAN bridge", ifname_ap, 1);
 		if (operation_status != 0)
 			goto finish_wl;
 		if (!guest_is_up) {
@@ -5284,9 +5301,8 @@ control_guest_wl(int guest_on, int manual)
 				is_ap_changed = 1;
 			}
 		}
-		operation_status = br_add_del_if(IFNAME_BR, ifname_ap, 0);
-		wireless_guest_isolation_record(&control_status,
-			"detach 5GHz guest AP from LAN bridge", operation_status);
+		operation_status = wireless_guest_bridge_membership_record(&control_status,
+			"detach 5GHz guest AP from LAN bridge", ifname_ap, 0);
 	}
 finish_wl:
 	isolation_status = restart_guest_lan_isolation();
@@ -5473,16 +5489,15 @@ control_guest_rt(int guest_on, int manual)
 		}
 #if defined(USE_RT3352_MII)
 		if (ap_mode_known && !is_ap_mode) {
-			operation_status = br_add_del_if(IFNAME_BR, IFNAME_INIC_GUEST_VLAN, 1);
-			wireless_guest_isolation_record(&control_status,
-				"attach iNIC guest VLAN to LAN bridge", operation_status);
+			operation_status = wireless_guest_bridge_membership_record(&control_status,
+				"attach iNIC guest VLAN to LAN bridge",
+				IFNAME_INIC_GUEST_VLAN, 1);
 			if (operation_status != 0)
 				goto finish_rt;
 		}
 #else
-		operation_status = br_add_del_if(IFNAME_BR, ifname_ap, 1);
-		wireless_guest_isolation_record(&control_status,
-			"attach 2.4GHz guest AP to LAN bridge", operation_status);
+		operation_status = wireless_guest_bridge_membership_record(&control_status,
+			"attach 2.4GHz guest AP to LAN bridge", ifname_ap, 1);
 		if (operation_status != 0)
 			goto finish_rt;
 #endif
@@ -5517,9 +5532,9 @@ control_guest_rt(int guest_on, int manual)
 #if defined(USE_RT3352_MII)
 		if (ap_mode_known) {
 			/* The active bridge port differs between AP and router mode. */
-			operation_status = br_add_del_if(IFNAME_BR, bridge_ifname, 0);
-			wireless_guest_isolation_record(&control_status,
-				"detach 2.4GHz guest bridge port from LAN bridge", operation_status);
+			operation_status = wireless_guest_bridge_membership_record(&control_status,
+				"detach 2.4GHz guest bridge port from LAN bridge",
+				bridge_ifname, 0);
 		} else {
 			/*
 			 * A failed mode read must not leave either possible guest
@@ -5530,9 +5545,8 @@ control_guest_rt(int guest_on, int manual)
 						   IFNAME_INIC_GUEST_VLAN, &control_status);
 		}
 #else
-		operation_status = br_add_del_if(IFNAME_BR, ifname_ap, 0);
-		wireless_guest_isolation_record(&control_status,
-			"detach 2.4GHz guest AP from LAN bridge", operation_status);
+		operation_status = wireless_guest_bridge_membership_record(&control_status,
+			"detach 2.4GHz guest AP from LAN bridge", ifname_ap, 0);
 #endif
 	}
 

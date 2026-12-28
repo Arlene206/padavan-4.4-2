@@ -303,6 +303,20 @@ test_absent_guest_bridge_port_cleanup_is_idempotent(void)
 }
 
 static void
+test_guest_bridge_membership_preserves_syscall_errno(void)
+{
+	/* Adds must fail closed; an absent optional port is idempotent only on delete. */
+	assert(wireless_radio_bridge_membership_operation_status(1, -1, EACCES) ==
+		-EACCES);
+	assert(wireless_radio_bridge_membership_operation_status(1, -1, ENODEV) ==
+		-ENODEV);
+	assert(wireless_radio_bridge_membership_operation_status(0, -1, ENODEV) ==
+		0);
+	assert(wireless_radio_bridge_membership_operation_status(0, -1, EACCES) ==
+		-EACCES);
+}
+
+static void
 test_guest_bridge_detach_preserves_syscall_errno(void)
 {
 	/* Socket/ioctl failures use -1 plus errno, not a negative errno result. */
@@ -505,6 +519,7 @@ main(void)
 	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();
 	test_unknown_ap_dhcp_state_is_reported_and_dropped();
 	test_absent_guest_bridge_port_cleanup_is_idempotent();
+	test_guest_bridge_membership_preserves_syscall_errno();
 	test_guest_bridge_detach_preserves_syscall_errno();
 	test_failed_local_guest_rollback_escalates_globally();
 	test_rt_rollback_bridge_plan_covers_unknown_mode();

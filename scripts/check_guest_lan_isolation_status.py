@@ -296,7 +296,8 @@ for signature, finish_label in (
     ("int\ncontrol_guest_rt(int guest_on, int manual)", "finish_rt"),
 ):
     body = function_body(wifi, signature)
-    assert "br_add_del_if(" in body
+    assert "wireless_guest_bridge_membership_record(&control_status," in body
+    assert "br_add_del_if(" not in body
     assert "wireless_guest_isolation_status_record(&control_status" in body
     assert "restart_guest_lan_isolation()" in body
     assert "rollback_candidate = 1;" in body
@@ -342,9 +343,27 @@ for signature, finish_label in (
     down_gate = "if (!wif_control_success(ifname_ap, 0))"
     down_pos = body.index(down_gate)
     down_record = body.index("wireless_guest_isolation_status_record(&control_status", down_pos)
-    detach_pos = body.index("br_add_del_if(", down_record)
+    detach_pos = body.index("wireless_guest_bridge_membership_record(&control_status,", down_record)
     assert down_pos < down_record < detach_pos
     assert "goto " + finish_label + ";" not in body[down_record:detach_pos]
+
+guest_bridge_record = function_body(
+    wifi, "static int\nwireless_guest_bridge_membership_record("
+)
+guest_bridge_record_compact = "".join(guest_bridge_record.split())
+guest_bridge_record_order = (
+    "errno=0;",
+    "operation_status=br_add_del_if(IFNAME_BR,ifname,is_add);",
+    "operation_errno=errno;",
+    "status_code=wireless_radio_bridge_membership_operation_status(is_add,operation_status,operation_errno);",
+    "wireless_guest_isolation_record(status,operation,status_code);",
+    "errno=status_code!=0?-status_code:0;",
+)
+assert all(marker in guest_bridge_record_compact for marker in guest_bridge_record_order)
+assert [guest_bridge_record_compact.index(marker) for marker in guest_bridge_record_order] == sorted(
+    guest_bridge_record_compact.index(marker) for marker in guest_bridge_record_order
+)
+assert "test_guest_bridge_membership_preserves_syscall_errno" in regression
 
 bring_down = function_body(wifi, "wireless_guest_rollback_bring_down(void *context)")
 verify_down = function_body(wifi, "wireless_guest_rollback_verify_down(void *context)")
@@ -1015,7 +1034,7 @@ assert inic_down < inic_vlan_attach < inic_stage < inic_up
 wl_control = function_body(wifi, "control_guest_wl(int guest_on, int manual)")
 wl_control_compact = "".join(wl_control.split())
 wl_preflight = wl_control_compact.index("if(guest_is_up){isolation_status=restart_guest_lan_isolation();")
-wl_attach = wl_control_compact.index("br_add_del_if(IFNAME_BR,ifname_ap,1)")
+wl_attach = wl_control_compact.index("wireless_guest_bridge_membership_record(&control_status,")
 wl_stage = wl_control_compact.index("stage5GHzguestisolationbeforeAPactivation")
 wl_enable = wl_control_compact.index("wif_control_success(ifname_ap,1)")
 assert wl_preflight < wl_attach < wl_stage < wl_enable
@@ -1026,8 +1045,9 @@ rt_preflight = rt_control_compact.index("if(guest_is_up){isolation_status=restar
 rt_stage = rt_control_compact.index("stage2.4GHzguestisolationbeforeAPactivation")
 rt_enable = rt_control_compact.index("wif_control_success(ifname_ap,1)")
 assert rt_preflight < rt_stage < rt_enable
-assert rt_control_compact.index("br_add_del_if(IFNAME_BR,IFNAME_INIC_GUEST_VLAN,1)") < rt_stage
-assert rt_control_compact.index("br_add_del_if(IFNAME_BR,ifname_ap,1)") < rt_stage
+rt_first_attach = rt_control_compact.index("wireless_guest_bridge_membership_record(&control_status,")
+rt_second_attach = rt_control_compact.index("wireless_guest_bridge_membership_record(&control_status,", rt_first_attach + 1)
+assert rt_first_attach < rt_stage and rt_second_attach < rt_stage
 
 
 # iNIC watchdog recovery must not bypass the verified guest enable path.
