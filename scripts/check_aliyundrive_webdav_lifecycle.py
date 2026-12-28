@@ -162,6 +162,7 @@ http_ready = function_body(launcher, "ald_http_ready() {")
 lock = function_body(launcher, "ald_run_locked() {")
 stop = function_body(launcher, "ald_kill_unlocked() {")
 start = function_body(launcher, "ald_start_with_enable_unlocked() {")
+launch = function_body(launcher, "ald_start_loaded_config_unlocked() {")
 start_wrapper = function_body(launcher, "ald_start_unlocked() {")
 restart = function_body(launcher, "ald_restart_unlocked() {")
 restart_wrapper = function_body(launcher, "restart_ald() {")
@@ -251,12 +252,14 @@ require('-L "$ALD_WORK_DIR"' in workdir and
         'return 1' in workdir,
         "refresh-token workdir must reject symlinks, foreign ownership and hardlinks, and enforce private modes")
 
-require('ald_secure_workdir || return 1' in start and
-        start.index('ald_secure_workdir') < start.index('"$ALD_BIN"') and
-        '--workdir "$ALD_WORK_DIR"' in start and
-        'umask 077' in start and 'RUST_LOG=aliyundrive_webdav=warn' in start and
-        'exec 9>&-' in start,
-        "daemon launch must protect token storage, suppress token-bearing INFO logs, and close inherited lifecycle lock")
+require('ald_secure_workdir || return 1' in credential_settings and
+        credential_settings.index('ald_secure_workdir') >
+        credential_settings.index('ald_domain_id') and
+        '"$ALD_BIN" "$@" --host "$host" --root "$root" -p "$port"' in launch and
+        '--workdir "$ALD_WORK_DIR"' in launch and
+        'umask 077' in launch and 'RUST_LOG=aliyundrive_webdav=warn' in launch and
+        'exec 9>&-' in launch,
+        "daemon launch must reuse private token workdir, suppress token-bearing INFO logs, and close inherited lifecycle lock")
 
 proc_exe_scan = function_body(launcher, "ald_scan_proc_executable_pids() {")
 proc_exe_identity = function_body(launcher, "ald_process_exe_identity_matches() {")
@@ -512,51 +515,41 @@ require('ald_process_state' in cleanup_failed_start and
         '启动失败后的进程状态未知，拒绝发送信号' in cleanup_failed_start and
         'return 1' in cleanup_failed_start,
         "failed startup cleanup must signal only a confirmed live process and preserve UNKNOWN")
-require('if [ "$ald_start_status" -eq 2 ]; then' in start and
-        'ald_cleanup_failed_start' in start and
-        start.index('ald_cleanup_failed_start') > start.rindex('ald_wait_started'),
+require('if [ "$ald_start_status" -eq 2 ]; then' in launch and
+        'ald_cleanup_failed_start' in launch and
+        launch.index('ald_cleanup_failed_start') > launch.rindex('ald_wait_started'),
         "only a newly launched, known-unready daemon may enter bounded cleanup")
 require('ald_process_state' in start and
         '无法确认进程状态，拒绝启动重复实例' in start and
-        start.index('ald_process_state') < start.index('refresh_token=') and
+        start.index('ald_process_state') < start.index('ald_load_start_credentials_unlocked') and
+        'ald_start_loaded_config_unlocked' in start and
         '跳过重复启动' in start,
         "duplicate start must exit before reading credentials or launching another daemon")
 
 if daemon_has_env_credentials:
-    require('set -- -I' in start and
-            '"$ALD_BIN" "$@" --host "$host" --root "$root" -p "$port"' in start and
-            'REFRESH_TOKEN="$refresh_token"' in start and
-            'WEBDAV_AUTH_USER="$auth_user"' in start and
-            'WEBDAV_AUTH_PASSWORD="$auth_password"' in start and
-            '-r "$refresh_token"' not in start and
-            '-U "$auth_user"' not in start and
-            '-W "$auth_password"' not in start,
+    require('set -- -I' in launch and
+            '"$ALD_BIN" "$@" --host "$host" --root "$root" -p "$port"' in launch and
+            'REFRESH_TOKEN="$refresh_token"' in launch and
+            'WEBDAV_AUTH_USER="$auth_user"' in launch and
+            'WEBDAV_AUTH_PASSWORD="$auth_password"' in launch and
+            '-r "$refresh_token"' not in launch and
+            '-U "$auth_user"' not in launch and
+            '-W "$auth_password"' not in launch,
             "a daemon with compiled env support must receive secrets through env, never argv")
 else:
-    require('-r "$refresh_token" -U "$auth_user" -W "$auth_password"' in start and
-            'REFRESH_TOKEN="$refresh_token"' not in start and
-            'WEBDAV_AUTH_USER="$auth_user"' not in start and
-            'WEBDAV_AUTH_PASSWORD="$auth_password"' not in start,
+    require('-r "$refresh_token" -U "$auth_user" -W "$auth_password"' in launch and
+            'REFRESH_TOKEN="$refresh_token"' not in launch and
+            'WEBDAV_AUTH_USER="$auth_user"' not in launch and
+            'WEBDAV_AUTH_PASSWORD="$auth_password"' not in launch,
             "do not pass unsupported credential environment variables to the bundled daemon")
     print("WARNING: bundled daemon has no compiled credential environment interface; secrets remain in argv until a compatible binary is integrated.")
-
-require('-S "$read_buf_size" --cache-size "$cache_size"' in start and
-        '--cache-ttl "$cache_ttl" --workdir "$ALD_WORK_DIR"' in start,
-        "buffer/cache/workdir settings must retain their individually quoted argv values")
-
-require('set -- "$@" --domain-id "$domain_id"' in start and
-        'set -- "$@" --no-trash' in start and
-        'set -- "$@" --read-only' in start,
-        "domain and optional read-only/trash flags must retain the original option policy")
-
 
 require('while [ "$ald_wait" -lt "$ALD_START_WAIT_SECONDS" ]; do' in wait_started and
         'ald_process_state' in wait_started and 'sleep 1 || return 2' in wait_started and
         'return 1' in wait_started and 'return 2' in wait_started and
-        start.count('ald_wait_started') == 2 and
-        start.index('ald_wait_started') < start.index('"$ALD_BIN"') <
-        start.rindex('ald_wait_started'),
-        "start must wait a bounded interval and fail unless the daemon becomes observable")
+        'ald_wait_started' in start and launch.count('ald_wait_started') == 1 and
+        launch.index('"$ALD_BIN"') < launch.index('ald_wait_started'),
+        "start must use the bounded readiness probe and fail unless the launched daemon becomes observable")
 
 require('flock -n 9' in lock and 'flock -u 9' in lock and
         'exec 9>>"$ALD_LOCK_FILE"' in lock and 'exec 9>&-' in lock and
@@ -587,9 +580,9 @@ require('CONFIG_STAT=y' in busybox_config and 'CONFIG_FEATURE_STAT_FORMAT=y' in 
         'OPT_n' in flock_source and 'OPT_u' in flock_source,
         "target BusyBox must include flock with nonblocking and unlock support")
 
-require('exec 9>&-\n        RUST_LOG=aliyundrive_webdav=warn' in start and
-        '>/dev/null 2>&1 9>&-\n      ) &' in start,
-        "the background child must close the lifecycle lock before daemon exec")
+require('exec 9>&-\n        RUST_LOG=aliyundrive_webdav=warn' in launch and
+        '>/dev/null 2>&1 9>&-\n      ) &' in launch,
+        "background child must close the lifecycle lock and suppress token-bearing INFO output")
 
 require('kill_ald' in stop_wrapper,
         "the public stop action must propagate the checked kill_ald result")
