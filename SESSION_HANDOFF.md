@@ -56,23 +56,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- P1 wireless 802.1X boot rollback and PID 1 shutdown preserve each band's authenticator until its VIF teardown is confirmed.
-- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown; the whole-WAN path uses defer=1, ordinary public route-down and DHCP callbacks use defer=0.
-- P1 firmware preparation retains EAPOL/Kabinet/802.1X while WAN/AP interfaces remain active, and retains a checked PPPoE-relay stop/abort path. Product source fix `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`.
-- WAN route workflow inline contracts were aligned to the 4-argument internal API in `e0343c65`; WAN route operation status regression #52209157612 PASS on that exact SHA.
-- Process firmware checkers are being aligned to auth retention: optional-app count/absence checks fixed in `57ed6f38`; this commit updates `check_firmware_update_notification.py` to remove the three obsolete authenticator stop calls from its ordered stop list, while checking absence and PPPoE rollback semantics.
+- P1 firmware preparation preserves EAPOL/Kabinet/802.1X while WAN/AP interfaces remain active; checked PPPoE-relay stop/abort and background-service rollback remain.
+- WAN whole-interface teardown defers Kabinet cleanup until confirmed managed-interface ifdown. The wan_down_internal() definition wraps its fourth defer_authenticator_stop parameter onto a second line; source checkers should use the stable three-argument prefix plus comma, not an exact one-line signature.
+- Exact Process lifecycle #52209380154 on parent bfa0ed5a61e6a638180e7b985bb1cff960024dec FAILED only at scripts/check_process_lifecycle_integration.py:2246: a stale exact-string function-definition lookup could not match the wrapped four-argument signature. All preceding shared-process, WAN, service-lifecycle and firmware snapshot/rollback steps passed. This checker-only repair uses c_function_body() to skip the earlier prototype and extract the multiline definition.
+- The preceding firmware-notification checker repair is in bfa0ed5; the new failure is a separate stale source-contract lookup, not a product C failure.
 
 ## Verification boundary
 
-- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no complete local checkout exists.
-- Exact WAN parent `e0343c65cd840575571642d51bab1bf9c94bab5d`: WAN route #52209157612 PASS; HTTPD #52209157488 PASS; 802.1x event-loop #52209157544 PASS; AI docs #52209157661 PASS; workflow-size #52209157523 PASS; MiniUPnP tests #52209157468/#52209157510/#52209157466/#52209157464/#52209157472/#52209157463 PASS. XY-C1 #52209157521 remained IN_PROGRESS at last poll.
-- Process lifecycle #52208803245 on `57ed6f38` passed optional-app auth-retention and firmware snapshot/rollback checks, then failed only at `check_firmware_update_notification.py:556` because its stop sequence still required the three intentionally removed auth-daemon stops. Corrected here; exact rerun pending.
-- No full firmware build, current MIPS L3 or physical-router L4 claim.
+- Main parent for this change: bfa0ed5a61e6a638180e7b985bb1cff960024dec. Immutable backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it. No local checkout is available, so do not claim local compilation or tests.
+- Exact bfa0ed5 push checks: HTTPD #52209380112, MiniUPnP network/lease text #52209380113, AI handoff #52209380171, MiniUPnP UDP framing #52209380149, select bounds #52209380080, SSDP bounds #52209380069, 802.1x event loop #52209380271, MiniUPnP parser #52209380090 and NFQUEUE framing #52209380152 PASS.
+- Process lifecycle #52209380154 completed FAILURE at step 130, “Verify shared-library and RC integration boundaries”. The precise traceback is IndexError while splitting for the former one-line wan_down_internal signature; actual definition wraps the fourth parameter onto the next line. Prior steps including RC WAN/LAN teardown, service lifecycle, notification rollback and detached-exec checks passed.
+- XY-C1 #52209380106 was IN_PROGRESS at “Build XY-C1” at last poll; check its final Build/TRX/artifact outcome on its exact bfa0ed5 SHA. Do not claim firmware L3 until all three succeed on one production SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Verify this notification-checker fix is current main and immutable backup unchanged.
-2. Check exact-head Process lifecycle inventory/fail-closed; confirm the notification checker passes the six remaining stop-order checks and new auth-retention/PPPoE rollback assertions, then inspect further failures.
-3. Recheck WAN route, HTTPD, 802.1x event-loop, workflow-size and AI docs on the new SHA.
-4. Recheck XY-C1 Build/TRX/artifact results; do not equate host CI with firmware L3 or router L4.
-5. Continue concrete caller-backed fixes. Physical-router L4 remains unverified.
+1. Confirm the checker-fix commit and its follow-up handoff SHA are on main; the immutable backup above must remain unchanged.
+2. Inspect the exact-head Process lifecycle rerun for this checker repair. If another stale assertion appears, use the traceback and current source to fix it rather than weakening production checks.
+3. Check XY-C1 #52209380106 for exact bfa0ed5 Build, TRX verification and artifact upload results; do not transfer a result to a different SHA.
+4. Continue with a distinct caller-backed production defect after the current process/WAN/authenticator slice is verified.

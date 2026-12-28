@@ -1,3 +1,10 @@
+## 2026-12-28 — Repair Process lifecycle checker for multiline deferred-auth WAN teardown
+
+- Parent: bfa0ed5a61e6a638180e7b985bb1cff960024dec. Exact Process lifecycle run #52209380154 completed FAILURE at step 130, “Verify shared-library and RC integration boundaries”, after all earlier scanner, service-lifecycle, WAN/LAN teardown, firmware snapshot/rollback and detached-exec regressions passed. The traceback was IndexError at scripts/check_process_lifecycle_integration.py:2246: the checker split on a one-line wan_down_internal(..., int defer_authenticator_stop) definition, while the actual definition wraps the fourth parameter onto the next line.
+- Replaced the exact-string split with the existing c_function_body() extractor and a stable three-argument declaration prefix ending in a comma. The helper skips the earlier prototype and extracts the wrapped definition; downstream auth-deferral source assertions are unchanged.
+- Checker-only repair; no product C changed. Exact-head Process lifecycle rerun is pending. XY-C1 #52209380106 on source bfa0ed5a61e6a638180e7b985bb1cff960024dec was at Build XY-C1 at last poll. Exact other bfa0 checks (HTTPD #52209380112, MiniUPnP #52209380113/#52209380149/#52209380080/#52209380069/#52209380090/#52209380152, AI handoff #52209380171 and 802.1x #52209380271) passed. No current MIPS L3 or physical-router L4 claim.
+
+---
 ## 2026-12-27 — Align firmware notification checker with authenticator retention
 
 - Parent: `e0343c65cd840575571642d51bab1bf9c94bab5d`. Process lifecycle regression #52208803245 on `57ed6f38cef0fb3a8a85380ee89384c8084461f0` passed the optional-app checker after the indentation repair, and passed firmware service snapshot/rollback contracts, then failed at `check_firmware_update_notification.py:556`: its ordered `stop_calls` tuple still contained the EAPOL, Kabinet and 802.1X stop calls removed by the firmware auth-preservation fix.
