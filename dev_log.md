@@ -1,3 +1,11 @@
+## 2026-12-28 — Align PID 1 boot checker with recovery-console wait-mask fallback
+
+- Parent main SHA: `9a6cf09de7ea42fde3c2cc5838c3da1569c6b90c`. Exact mdev configuration workflow #52229428992 failed at job 161513611324, step "Check PID 1 boot initialization status contract", `scripts/check_dev_init_boot.py:633`.
+- The preceding GNU89/Werror/ASan/UBSan tests for mdev config staging, device regex, mdev retry, OpenVPN TUN identity, boot device nodes, PID 1 signal and console policy, init_router result merge, file presence, and service start status all passed. Failure was a stale source checker asserting an inline `if (pid1_sigchld_reap_polling && ...)` gate before shell-reaped handling.
+- Updated the checker to require the new `pid1_signal_reap_polling_should_yield()` helper and its exact policy/test coverage, assert it precedes console-shell reap processing, and verify wait-mask failure gates and performs synchronous `run_shell(0, 0)` recovery. The separate failed-shell-start drain guard remains required.
+- Exact PID 1 emergency workflow #52229428890 PASS and HTTPD workflow #52229429272 PASS on parent `9a6cf09`. This checker repair is pending exact-head mdev CI; no local compiler or MIPS/router validation was performed.
+
+
 ## 2026-12-28 — Restore opening brace in PID 1 console policy test
 
 - Parent main SHA: `120516886cc119a9cdb59e46d2fd78d6ad2a8ab5`. Review of the preceding source diff found the inserted test-policy functions had replaced the old test's opening brace as well as its declaration; the original async-mode test signature was left immediately before assertions without its function body brace.

@@ -629,8 +629,24 @@ assert "if ((signal_state.reap_pending || pid1_sigchld_reap_polling) &&" in loop
 assert "pid1_signal_reap_available_children(&signal_state, waitpid);" in loop
 assert "pid1_signal_reap_polling_required(sigchld_handler_status)" in loop
 assert "wait_mask_build_status != 0" in loop
-assert "if (pid1_sigchld_reap_polling &&" in loop
-assert loop.index("if (pid1_sigchld_reap_polling &&") < loop.index("pid1_signal_take_console_shell_reaped(")
+poll_yield = c_function(signal_policy, "pid1_signal_reap_polling_should_yield(")
+poll_yield_compact = "".join(poll_yield.split())
+assert "returnreap_polling!=0&&(noconsole!=0||console_shell_pid>0);" in poll_yield_compact
+poll_yield_at = loop.index("pid1_signal_reap_polling_should_yield(")
+console_reaped_at = loop.index("pid1_signal_take_console_shell_reaped(")
+assert poll_yield_at < console_reaped_at
+assert "test_reap_polling_preserves_interactive_console_restart_path" in signal_test
+assert "test_wait_mask_failure_keeps_interactive_console_recovery_available" in signal_test
+recovery_start = c_function(
+    signal_policy, "pid1_signal_console_shell_recovery_start_allowed(")
+recovery_start_compact = "".join(recovery_start.split())
+assert "returnwait_mask_build_status!=0&&!noconsole&&!shutdown_pending&&console_shell_pid<=0;" in recovery_start_compact
+wait_mask_failure_at = loop.index("if (wait_mask_build_status != 0) {")
+wait_mask_retry_at = loop.index(
+    "mask_status = init_signal_mask_update(", wait_mask_failure_at)
+wait_mask_failure_branch = loop[wait_mask_failure_at:wait_mask_retry_at]
+assert "pid1_signal_console_shell_recovery_start_allowed(" in wait_mask_failure_branch
+assert "run_shell(0, 0)" in wait_mask_failure_branch
 assert "if (pid1_sigchld_reap_polling && !signal_state.console_shell_pid)" in " ".join(loop.split())
 assert "pid1_signal_reap_polling_can_resume(" in loop
 assert loop.index("pid1_signal_reap_polling_can_resume(") < loop.index("pid1_sigchld_reap_polling = 0;")

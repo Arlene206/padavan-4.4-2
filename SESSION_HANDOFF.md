@@ -56,21 +56,22 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- PID 1 interactive recovery-console starvation when the queued-work signal mask cannot be built; the behavioral fix and new policy tests are committed in `120516886cc119a9cdb59e46d2fd78d6ad2a8ab5`.
-- A follow-up review of that commit's diff found the insertion had left the original `test_console_shell_async_mode_uses_handler_or_polling()` signature without its opening brace. THIS COMMIT restores that brace; all newly added test functions and their main() calls remain intact.
-- The exact initial PID 1 workflow #52229344207 on `1205168` was IN_PROGRESS (still setting up checkout) at time of correction. Inspect that run separately; it may complete from the previous tree and fail compilation. This repair SHA needs its own exact PID1 and HTTPD CI.
-- The fixed runtime path now lets polling yield only for a child outstanding or no usable console; a wait-mask build failure with a usable console starts `run_shell(0, 0)` synchronously, and the policy/checker assert both decisions.
-- WAN route #52228692542 PASS on `50f03d642ac421ab348404f9d74f0cb73de76d23`; WAN teardown #52228576387 PASS on ancestor `038706d3973ad63a9f34f21724ed833303c7e131`. Parent XY-C1 #52228692594 later completed separately; see run history. No L3 claim for this PID1 source change.
+- PID 1 recovery-console starvation fix is now committed and its two principal runtime source changes were exercised by exact Actions.
+- Runtime behavior fix commit: `120516886cc119a9cdb59e46d2fd78d6ad2a8ab5`; test syntax correction: `9a6cf09de7ea42fde3c2cc5838c3da1569c6b90c`.
+- Exact corrected PID 1 emergency shutdown run #52229428890 PASS: synchronous recovery-shell wait fallback, GNU89/Werror/ASan/UBSan PID 1 signal policy, source ordering and emergency shutdown wait ordering all pass. Exact HTTPD run #52229429272 PASS.
+- Exact mdev config workflow #52229428992 failed only at `scripts/check_dev_init_boot.py` line 633. All preceding GNU89/Werror/ASan/UBSan mdev, device regex, deferred retry, TUN, boot device, PID 1 signal and console policy, boot result merge and service start status tests PASSed. The source checker still expected the removed inline condition `if (pid1_sigchld_reap_polling && ...)`; it did not yet model `pid1_signal_reap_polling_should_yield()` or the synchronous `run_shell(0, 0)` fallback on wait-mask failure.
+- THIS COMMIT updates only that stale checker block: it verifies the new helper body and its tests, asserts polling-yield precedes shell-reaped processing, and verifies the wait-mask-failure branch is gated and performs synchronous shell recovery. It retains the separate failed-shell-start child-drain guard.
+- Parent 50f03 WAN route run #52228692542 PASS; WAN teardown #52228576387 PASS on its checker ancestor. Prior SoftEther commit `d2fea017d689713f9add4ddfbd8f74692864a669` exact host regression PASS #52228027639.
 
 ## Verification boundary
 
-- Parent main SHA: `120516886cc119a9cdb59e46d2fd78d6ad2a8ab5`.
+- Parent main SHA: `9a6cf09de7ea42fde3c2cc5838c3da1569c6b90c`.
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- The fixed test file must compile under GNU89/Werror/ASan/UBSan and both PID1 source-contract workflows must pass on THIS COMMIT's exact SHA.
-- No local compiler/test, MIPS L3 or router L4 was performed.
-
+- The updated `check_dev_init_boot.py` and full `init-mdev-security.yml` job must PASS on this commit's exact SHA. PID 1 emergency shutdown and HTTPD jobs already PASS on parent `9a6cf09`; no local compiler or full firmware build performed.
+- XY-C1 on `9a6cf09` run #52229428977 remained IN_PROGRESS at last check; do not infer L3 status.
+ 
 ## Exact first action for the next GPT
 
-1. Inspect the original exact PID1 workflow #52229344207 to see whether it hit the test compile before/after this fix; then inspect THIS COMMIT's exact PID1 emergency-shutdown and HTTPD source-contract Actions.
-2. If any exact check fails, retrieve the failed job log and repair without weakening the console/reaper guarantees.
-3. Continue the P1 RC/PID 1 startup-result propagation queue with a distinct caller-backed defect while unrelated Actions are pending.
+1. Inspect exact-head PID 1 mdev configuration security run and confirm the updated `check_dev_init_boot.py` checker contract passes. If it fails, use the log to fix remaining stale assertions without weakening behavioral coverage.
+2. Poll the exact-head XY-C1 cross-build and any still-running checks independently; distinguish host PASS from target build PASS.
+3. Continue the P1 RC/PID 1 startup-result propagation queue with a separate caller-backed defect while unrelated Actions are pending.
