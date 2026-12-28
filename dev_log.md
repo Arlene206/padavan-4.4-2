@@ -1,3 +1,11 @@
+## 2026-12-28 — Align detect-internet source contract with deferred WAN teardown API
+
+- Parent: `06bce7d05f6374fab6c90851b1625702c07e84ad`. Historical detect-internet workflow runs #52206256280 (`73a92b2e`) and #52206789711 (`b5bb50ef`) both failed at the normal-context/service-wiring source-check step with `ValueError: substring not found`; the inline checker still extracted `wan_down_internal(char *wan_ifname, int unit, int is_static)` using the obsolete three-argument signature. Current production definition has a fourth `defer_authenticator_stop` parameter on a wrapped line.
+- Updated the single workflow `body()` matcher to the stable three-argument prefix ending in a comma. This keeps the full source-body assertion while accepting the current four-argument signature; no production source changed.
+- Exact parent `06bce7d` Actions PASS: USB modem identity #52212107545, DNSMasq lifecycle #52212107578, HTTPD #52212107529, 802.1x #52212107556, MiniUPnP SSDP #52212107636, NFQUEUE #52212107482, options #52212107546, UDP #52212107602, AI handoff #52212107542, network/lease text #52212107547, select #52212107581 and workflow-size guard #52212107614. Process #52211535715 PASS on `56996e0`; WAN DHCP callback #52211805324 PASS on `6552606`.
+- Verified the previously pending combined production-source XY-C1 run #52209380106 on `bfa0ed5`: Build XY-C1, TRX verification and artifact upload all PASS. Artifact #18016406775, 13,053,038 bytes. Later descendants in this development slice changed checker/test/workflow/handoff files only. This supports XY-C1 L3 for the combined production tree; physical-router L4 remains NOT VERIFIED. Exact-head detect-internet CI is pending after this workflow edit.
+
+---
 ## 2026-12-28 — Synchronize USB modem and DNSMasq source checks with deferred WAN-down API
 
 - Parent: 655260606407e4f47b6f75dd13c2961d94bcbf8d. Exact Process lifecycle #52211535715 PASS on 56996e08eca51194b503ea1a2833e519b4817392. Exact WAN DHCP callback #52211805324 PASS on 655260606407e4f47b6f75dd13c2961d94bcbf8d. The WAN callback workflow fix corrected the old three-argument deconfig call and two old signature extractors.

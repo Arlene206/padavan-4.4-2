@@ -509,7 +509,7 @@ jobs:
           wan_pause_return = wan_stop.index("return pause_status;", wan_pause_gate)
           wan_fence = wan_stop.index("invalidate_wan_ppp_callback_session()")
           assert wan_pause < wan_pause_gate < wan_pause_return < wan_fence
-          wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+          wan_down = body(wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
           wan_pause_call = wan_down.index("route_status = notify_pause_detect_internet();")
           wan_pause_accumulate = wan_down.index("status = route_status_accumulate(status, route_status);", wan_pause_call)
           wan_pause_log = wan_down.index("Internet monitor pause incomplete during WAN teardown", wan_pause_accumulate)
