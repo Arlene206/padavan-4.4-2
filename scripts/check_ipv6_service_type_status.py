@@ -1004,6 +1004,31 @@ lan_host_validator = function_body(
 assert "inet_pton(AF_INET6, address_text, &parsed_address)" in lan_host_validator
 assert "prefix_length > 128U" in lan_host_validator
 assert "test_host_address_text_validation_rejects_malformed_or_injectable_values" in lan6_snapshot_test
+# Reject malformed input before reading current state or publishing to NVRAM.
+lan_publish_validate = lan_publish.index(
+    "status=lan6_host_address_text_status(lan_addr6_new);"
+)
+lan_publish_read = lan_publish.index(
+    'status=lan6_read_config_value_status("lan_addr6",lan_addr6_old,sizeof(lan_addr6_old));'
+)
+lan_publish_write = lan_publish.index(
+    'api_result=nvram_set_temp("lan_addr6",lan_addr6_new);'
+)
+assert lan_publish_validate < lan_publish_read < lan_publish_write
+lan_snapshot_publish = "".join(
+    function_body(
+        lan6_snapshot_policy,
+        "static inline int" + chr(10) + "lan6_host_address_snapshot_publish_status("
+    ).split()
+)
+lan_snapshot_validate = lan_snapshot_publish.index(
+    "lan6_host_address_text_status(address)"
+)
+lan_snapshot_copy = lan_snapshot_publish.index(
+    "memcpy(host_address,address,length)"
+)
+lan_snapshot_selector = lan_snapshot_publish.rindex("*ipv6_type=selected_type;")
+assert lan_snapshot_validate < lan_snapshot_copy < lan_snapshot_selector
 publish_log = lan_publish.index("cannotpublishupdatedLANaddresstoNVRAM(status=%d)")
 publish_restore = lan_publish.index("rc_service_lifecycle_restore_errno(status);", publish_log)
 assert publish_log < publish_restore < lan_publish.index("return-1;", publish_restore)
