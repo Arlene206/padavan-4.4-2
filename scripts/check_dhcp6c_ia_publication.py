@@ -58,6 +58,9 @@ socket = read(BASE + "dhcp6c_socket.c")
 header = read(BASE + "dhcp6c.h")
 policy = read(BASE + "dhcp6c_ia_policy.h")
 reply_status_policy = read(BASE + "dhcp6c_reply_status_policy.h")
+max_rt_policy = read(BASE + "dhcp6c_max_rt_policy.h")
+max_rt_test = read(BASE + "tests/dhcp6c_max_rt_policy.c")
+dhcp_header = read(BASE + "dhcp6.h")
 config_header = read(BASE + "dhcp6c_config.h")
 test = read(BASE + "tests/dhcp6c_ia_publication_policy.c")
 config = read(BASE + "dhcp6c_config.c")
@@ -228,6 +231,34 @@ assert '#include "dhcp6c_reply_status_policy.h"' in test
 assert "dhcp6c_reply_status_requires_retry" in reply_status_policy
 assert "dhcp6c_reply_status_is_unspecfail" in reply_status_policy
 assert "dhcp6c_reply_status_retry_limit" in reply_status_policy
+
+assert "D6_OPT_SOL_MAX_RT" in dhcp_header
+assert "D6_OPT_INF_MAX_RT" in dhcp_header
+assert "#define D6_OPT_SOL_MAX_RT" in dhcp_header
+assert "#define D6_OPT_INF_MAX_RT" in dhcp_header
+assert "D6_OPT__MAX" in dhcp_header and "D6_OPT_INF_MAX_RT" in dhcp_header
+assert "int64_t sol_max_rt;" in dhcp_header
+assert "int64_t inf_max_rt;" in dhcp_header
+assert "uint32_t sol_max_rt;" in config_header
+assert "uint32_t inf_max_rt;" in config_header
+assert "DHCP6C_MAX_RT_MIN_SECONDS       60U" in max_rt_policy
+assert "DHCP6C_MAX_RT_DEFAULT_SECONDS   3600U" in max_rt_policy
+assert "DHCP6C_MAX_RT_MAX_SECONDS       86400U" in max_rt_policy
+assert "dhcp6c_max_rt_value_valid" in max_rt_policy
+assert "dhcp6c_max_rt_milliseconds" in max_rt_policy
+assert "dhcp6c_max_rt_request_option" in max_rt_policy
+assert "tests/dhcp6c_max_rt_policy.c" in workflow
+assert "test_max_rt_value_range_and_defaults" in max_rt_test
+assert "test_only_matching_exchange_requests_max_rt_option" in max_rt_test
+assert "DHCPv6 SOL_MAX_RT/INF_MAX_RT negotiation policy: PASS" in max_rt_test
+assert '#include "dhcp6c_max_rt_policy.h"' in client
+assert '#include "dhcp6c_max_rt_policy.h"' in common
+assert '[D6_OPT_SOL_MAX_RT]     = { DHCP6_LISTVAL_NUM, sizeof(uint32_t) }' in common
+assert '[D6_OPT_INF_MAX_RT]     = { DHCP6_LISTVAL_NUM, sizeof(uint32_t) }' in common
+assert "optinfo->sol_max_rt = -1;" in common
+assert "optinfo->inf_max_rt = -1;" in common
+assert "dst->sol_max_rt = src->sol_max_rt;" in common
+assert "dst->inf_max_rt = src->inf_max_rt;" in common
 assert "test_retryable_top_level_reply_status_keeps_transaction" in test
 assert "test_retryable_top_level_reply_status_keeps_transaction();" in test
 assert "test_no_resource_status_rejects_IA_leases" in test

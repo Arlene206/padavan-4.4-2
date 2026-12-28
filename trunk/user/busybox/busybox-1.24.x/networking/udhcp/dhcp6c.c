@@ -42,6 +42,7 @@
 #include "udhcp_select_fd_policy.h"
 #include "dhcp6c_ia_policy.h"
 #include "dhcp6c_reply_status_policy.h"
+#include "dhcp6c_max_rt_policy.h"
 #include "dhcp6c_script_retry_policy.h"
 #include "dhcp6c_option_bounds_policy.h"
 #include "dhcp6c_auth.h"
@@ -275,6 +276,7 @@ void dhcp6_remove_event(struct dhcp6_event *ev)
 static void dhcp6_remove_evdata(struct dhcp6_event *ev)
 {
 	struct dhcp6_eventdata *evd;
+	int max_rt_option;
 
 	while ((evd = TAILQ_FIRST(&ev->data_list)) != NULL) {
 		TAILQ_REMOVE(&ev->data_list, evd, link);
@@ -909,6 +911,21 @@ void client6_send(struct dhcp6_event *ev)
 		goto end;
 	}
 
+	/*
+	 * RFC 8415 requires SOL_MAX_RT in every Solicit ORO and INF_MAX_RT
+	 * in every Information-request ORO, independent of user configuration.
+	 */
+	max_rt_option = dhcp6c_max_rt_request_option(
+		ev->state, DHCP6S_SOLICIT, DHCP6S_INFOREQ);
+	if (max_rt_option != 0 &&
+	    dhcp6_find_listval(&optinfo.reqopt_list, DHCP6_LISTVAL_NUM,
+		&max_rt_option, 0) == NULL &&
+	    dhcp6_add_listval(&optinfo.reqopt_list, 0, DHCP6_LISTVAL_NUM,
+		&max_rt_option, NULL) == NULL) {
+		bb_error_msg("can't request DHCPv6 retransmission override");
+		goto end;
+	}
+
 	/* configuration information specified as event data */
 	evd = TAILQ_FIRST(&ev->data_list);
 	while (evd) {
@@ -1088,6 +1105,26 @@ static void client6_recv(void)
 		goto fail;
 	}
 #endif
+
+	/*
+	 * RFC 8415 requires valid maximum-retransmission options to be
+	 * honored even when the Advertise/Reply is otherwise unusable or
+	 * carries a failure Status Code. Keep overrides per interface.
+	 */
+	if (optinfo.sol_max_rt >= 0 &&
+	    dhcp6c_max_rt_value_valid((uint32_t)optinfo.sol_max_rt)) {
+		ifp->sol_max_rt = (uint32_t)optinfo.sol_max_rt;
+		if (ev->state == DHCP6S_SOLICIT)
+			ev->max_retrans_time = (long)dhcp6c_max_rt_milliseconds(
+				ifp->sol_max_rt);
+	}
+	if (optinfo.inf_max_rt >= 0 &&
+	    dhcp6c_max_rt_value_valid((uint32_t)optinfo.inf_max_rt)) {
+		ifp->inf_max_rt = (uint32_t)optinfo.inf_max_rt;
+		if (ev->state == DHCP6S_INFOREQ)
+			ev->max_retrans_time = (long)dhcp6c_max_rt_milliseconds(
+				ifp->inf_max_rt);
+	}
 
 	switch (dh6->dh6_msgtype) {
 	case DH6_ADVERTISE:

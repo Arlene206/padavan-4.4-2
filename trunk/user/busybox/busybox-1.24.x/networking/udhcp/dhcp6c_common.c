@@ -41,6 +41,7 @@
 #include "dhcp6c_script_retry_policy.h"
 #include "dhcp6c_option_bounds_policy.h"
 #include "dhcp6c_timer_policy.h"
+#include "dhcp6c_max_rt_policy.h"
 
 static unsigned int timer_check_generation;
 static unsigned long long timer_list_generation;
@@ -102,6 +103,8 @@ const struct dhcp6_option_typelen_t dhcp6_option_typelens[D6_OPT__MAX+1] = {
 //	[D6_OPT_SUBSCRIBER_ID]  = { 0, 0 },
 //	[D6_OPT_CLIENT_FQDN]    = { 0, 0 },
 	[D6_OPT_NTP_SERVER]     = { 0, 0 },	/* RFC 5908 nested suboptions */
+	[D6_OPT_SOL_MAX_RT]     = { DHCP6_LISTVAL_NUM, sizeof(uint32_t) },
+	[D6_OPT_INF_MAX_RT]     = { DHCP6_LISTVAL_NUM, sizeof(uint32_t) },
 };
 
 int dhcp6_copy_list(struct dhcp6_list *dst, const struct dhcp6_list *src)
@@ -917,6 +920,8 @@ void dhcp6_init_options(struct dhcp6_optinfo *optinfo)
 	optinfo->pref = -1;
 	optinfo->elapsed_time = -1;
 	optinfo->refreshtime = -1;
+	optinfo->sol_max_rt = -1;
+	optinfo->inf_max_rt = -1;
 
 	TAILQ_INIT(&optinfo->ia_list);
 	TAILQ_INIT(&optinfo->reqopt_list);
@@ -963,6 +968,8 @@ void dhcp6_copy_options(struct dhcp6_optinfo *dst, struct dhcp6_optinfo *src)
 	dst->rapidcommit = src->rapidcommit;
 	dst->elapsed_time = src->elapsed_time;
 	dst->refreshtime = src->refreshtime;
+	dst->sol_max_rt = src->sol_max_rt;
+	dst->inf_max_rt = src->inf_max_rt;
 	dst->pref = src->pref;
 
 	if (src->relaymsg_msg != NULL) {
@@ -1342,6 +1349,32 @@ int dhcp6_get_options(struct dhcp6opt *p, struct dhcp6opt *ep,
 				bb_info_msg("duplicated %s", dhcp6optstr(opt));
 			} else
 				optinfo->refreshtime = (int64_t)u1.val32;
+			break;
+
+		case D6_OPT_SOL_MAX_RT:
+		case D6_OPT_INF_MAX_RT:
+			if (optlen != sizeof(u1.val32))
+				goto malformed;
+			move_from_unaligned32(u1.val32, cp);
+			u1.val32 = ntohl(u1.val32);
+			if (!dhcp6c_max_rt_value_valid(u1.val32)) {
+				bb_info_msg("ignoring invalid %s value (%u)",
+				    dhcp6optstr(opt), u1.val32);
+				break;
+			}
+			if (opt == D6_OPT_SOL_MAX_RT) {
+				if (optinfo->sol_max_rt != -1) {
+					bb_info_msg("duplicated %s", dhcp6optstr(opt));
+					break;
+				}
+				optinfo->sol_max_rt = (int64_t)u1.val32;
+			} else {
+				if (optinfo->inf_max_rt != -1) {
+					bb_info_msg("duplicated %s", dhcp6optstr(opt));
+					break;
+				}
+				optinfo->inf_max_rt = (int64_t)u1.val32;
+			}
 			break;
 
 		case D6_OPT_RECONF_ACCEPT:
@@ -1821,11 +1854,13 @@ void dhcp6_set_timeoparam(struct dhcp6_event *ev)
 	switch (ev->state) {
 	case DHCP6S_SOLICIT:
 		ev->init_retrans = 1000;
-		ev->max_retrans_time = 120000;
+		ev->max_retrans_time = (long)dhcp6c_max_rt_milliseconds(
+			ev->ifp->sol_max_rt);
 		break;
 	case DHCP6S_INFOREQ:
 		ev->init_retrans = 1000;
-		ev->max_retrans_time = 120000;
+		ev->max_retrans_time = (long)dhcp6c_max_rt_milliseconds(
+			ev->ifp->inf_max_rt);
 		break;
 	case DHCP6S_REQUEST:
 		ev->init_retrans = 1000;
@@ -2018,6 +2053,8 @@ static const char *dh6_opts_strings[D6_OPT__MAX+1] = {
  [D6_OPT_SUBSCRIBER_ID]		= "subscriber ID",
  [D6_OPT_ERO]				= "Relay agent echo request",
  [D6_OPT_NTP_SERVER]		= "NTP server",
+ [D6_OPT_SOL_MAX_RT]		= "SOL_MAX_RT",
+ [D6_OPT_INF_MAX_RT]		= "INF_MAX_RT",
 };
 
 #define genstr        (&bb_common_bufsiz1[COMMON_BUFSIZE / 2])

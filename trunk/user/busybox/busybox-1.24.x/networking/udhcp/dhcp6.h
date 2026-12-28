@@ -140,6 +140,8 @@ struct dhcp6_optinfo {
 	int pref;						/* server preference */
 	int32_t elapsed_time;			/* elapsed time (from client to server only) */
 	int64_t refreshtime;			/* info refresh time for stateless options */
+	int64_t sol_max_rt;			/* SOL_MAX_RT seconds, -1 if absent */
+	int64_t inf_max_rt;			/* INF_MAX_RT seconds, -1 if absent */
 
 	struct dhcp6_list ia_list;		/* list of IA_PD/IA_NA */
 	struct dhcp6_list reqopt_list;	/* options in option request */
@@ -281,7 +283,9 @@ struct dhcp6_relay {
 #define D6_OPT_BOOTFILE_PARAM		60			/* RFC5970 */
 #define D6_OPT_CLIENT_ARCH_TYPE		61			/* RFC5970 */
 #define D6_OPT_NII					62			/* RFC5970 */
-#define D6_OPT__MAX					D6_OPT_NII
+#define D6_OPT_SOL_MAX_RT			82			/* RFC7083 */
+#define D6_OPT_INF_MAX_RT		83			/* RFC7083 */
+#define D6_OPT__MAX					D6_OPT_INF_MAX_RT
 
 /* The followings are KAME specific. */
 

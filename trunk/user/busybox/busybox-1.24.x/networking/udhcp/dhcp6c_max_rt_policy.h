@@ -1,0 +1,44 @@
+/* DHCPv6 SOL_MAX_RT and INF_MAX_RT parameter policy (RFC 8415/RFC 7083). */
+#ifndef DHCP6C_MAX_RT_POLICY_H
+#define DHCP6C_MAX_RT_POLICY_H
+
+#include <stdint.h>
+
+#define DHCP6C_MAX_RT_MIN_SECONDS       60U
+#define DHCP6C_MAX_RT_DEFAULT_SECONDS   3600U
+#define DHCP6C_MAX_RT_MAX_SECONDS       86400U
+#define DHCP6C_SOL_MAX_RT_OPTION        82
+#define DHCP6C_INF_MAX_RT_OPTION        83
+
+static inline int
+dhcp6c_max_rt_value_valid(uint32_t seconds)
+{
+	return seconds >= DHCP6C_MAX_RT_MIN_SECONDS &&
+	       seconds <= DHCP6C_MAX_RT_MAX_SECONDS;
+}
+
+/* A zero interface value means that no server override has been received. */
+static inline uint32_t
+dhcp6c_max_rt_resolve(uint32_t configured_seconds)
+{
+	return dhcp6c_max_rt_value_valid(configured_seconds) ?
+		configured_seconds : DHCP6C_MAX_RT_DEFAULT_SECONDS;
+}
+
+static inline unsigned long
+dhcp6c_max_rt_milliseconds(uint32_t configured_seconds)
+{
+	return (unsigned long)dhcp6c_max_rt_resolve(configured_seconds) * 1000UL;
+}
+
+static inline int
+dhcp6c_max_rt_request_option(int state, int solicit_state, int inforeq_state)
+{
+	if (state == solicit_state)
+		return DHCP6C_SOL_MAX_RT_OPTION;
+	if (state == inforeq_state)
+		return DHCP6C_INF_MAX_RT_OPTION;
+	return 0;
+}
+
+#endif /* DHCP6C_MAX_RT_POLICY_H */

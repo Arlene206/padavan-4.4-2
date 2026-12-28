@@ -102,6 +102,9 @@ struct dhcp6_if {
 	/* configuration parameters */
 	uint32_t send_flags;
 	uint32_t allow_flags;
+	/* Retain server retransmission overrides across configuration reloads. */
+	uint32_t sol_max_rt;
+	uint32_t inf_max_rt;
 #define DHCIFF_INFO_ONLY    0x1
 #define DHCIFF_RAPID_COMMIT 0x2
 
