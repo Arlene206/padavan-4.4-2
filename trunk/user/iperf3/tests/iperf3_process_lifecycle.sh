@@ -421,7 +421,22 @@ concurrent_stop_pid=$!
     fail "iperf3 stop bypassed the lock held by an in-progress detached start"
 }
 : > "$IPERF3_TEST_LAUNCH_RELEASE"
-wait "$concurrent_start_pid" || fail "iperf3 locked startup failed"
+if wait "$concurrent_start_pid"; then
+    :
+else
+    concurrent_start_status=$?
+    wait "$concurrent_stop_pid" || :
+    echo "iperf3 concurrent start exit status: $concurrent_start_status" >&2
+    echo "--- concurrent start output ---" >&2
+    cat "$TMP_DIR/concurrent-start.log" >&2
+    echo "--- concurrent stop output ---" >&2
+    cat "$TMP_DIR/concurrent-stop.log" >&2
+    echo "--- lifecycle events ---" >&2
+    cat "$EVENTS" >&2
+    echo "--- logger output ---" >&2
+    cat "$IPERF3_TEST_LOGS" >&2
+    fail "iperf3 locked startup failed"
+fi
 wait "$concurrent_stop_pid" || fail "iperf3 lock waiter failed after startup"
 [ -e "$TMP_DIR/stop-finished" ] || fail "iperf3 stop did not complete after lock release"
 [ ! -d "$PROC_ROOT/450" ] || fail "serialized iperf3 stop left the newly started server running"
