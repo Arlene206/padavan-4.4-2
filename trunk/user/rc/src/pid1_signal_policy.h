@@ -458,6 +458,18 @@ pid1_signal_usr1_unblock_allowed(int handler_status, int block_status)
 	return handler_status == 0 && block_status == 0;
 }
 
+/* Preserve the earliest failure in the SIGUSR1 release sequence. */
+static inline int
+pid1_signal_usr1_unblock_status(int handler_status, int block_status,
+				int unblock_status)
+{
+	if (handler_status != 0)
+		return handler_status;
+	if (block_status != 0)
+		return block_status;
+	return unblock_status;
+}
+
 /*
  * Emergency shutdown is terminal for PID 1. Block catchable signals before
  * terminating children so SIGCHLD cannot interrupt and shorten the reboot

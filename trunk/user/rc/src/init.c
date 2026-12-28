@@ -1270,6 +1270,7 @@ init_main_loop(void)
 	struct timespec fallback_remaining, fallback_wait_request;
 	int sigchld_handler_status = EIO;
 	int usr1_block_status;
+	int usr1_unblock_status;
 	int wait_mask_build_status = 0;
 	int wait_mask_ready = 0;
 	int original_mask_ready = 0;
@@ -1446,6 +1447,28 @@ init_main_loop(void)
 			   mask_status);
 	}
 
+	/*
+	 * Release SIGUSR1 before router startup. Its handler only records a
+	 * sig_atomic_t flag; queued work is drained later by the main loop after
+	 * router_ready is established. Treat release failure as a required host
+	 * prerequisite so services never start without their notification path.
+	 */
+	if (pid1_signal_usr1_unblock_allowed(usr1_handler_status,
+					     usr1_block_status)) {
+		mask_status = control_signal(SIGUSR1, SIG_UNBLOCK);
+		usr1_unblock_status = pid1_signal_usr1_unblock_status(
+			usr1_handler_status, usr1_block_status, mask_status);
+	} else {
+		usr1_unblock_status = pid1_signal_usr1_unblock_status(
+			usr1_handler_status, usr1_block_status, 0);
+	}
+	signal_status = pid1_signal_status_merge(signal_status,
+						 usr1_unblock_status);
+	if (usr1_unblock_status != 0)
+		logmessage(LOGNAME,
+			   "PID 1 SIGUSR1 release failed; router startup disabled (status=%d)",
+			   usr1_unblock_status);
+
 	/* Required host prerequisites gate router init; service errors are degraded, not fatal. */
 	if (dev_init_status == 0 && nvram_node_result == 0 &&
 	    directory_status == 0 && session_status == 0 && environment_status == 0 && signal_status == 0)
@@ -1473,29 +1496,6 @@ init_main_loop(void)
 		logmessage(LOGNAME,
 			   "Router startup reached ready state with degraded service status; PID 1 event handling remains enabled");
 
-	/*
-	 * Only release SIGUSR1 after both the pre-install block and matching
-	 * event-handler installation succeeded. Otherwise keep it blocked.
-	 */
-	if (pid1_signal_usr1_unblock_allowed(usr1_handler_status,
-					     usr1_block_status)) {
-		mask_status = control_signal(SIGUSR1, SIG_UNBLOCK);
-		if (mask_status != 0) {
-			signal_status = pid1_signal_status_merge(signal_status, mask_status);
-			router_ready = 0;
-			logmessage(LOGNAME,
-				   "PID 1 cannot unblock SIGUSR1; router notifications disabled (status=%d)",
-				   mask_status);
-		}
-	} else {
-		signal_status = pid1_signal_status_merge(
-			signal_status, usr1_handler_status != 0 ?
-			usr1_handler_status : usr1_block_status);
-		router_ready = 0;
-		logmessage(LOGNAME,
-			   "PID 1 skipped SIGUSR1 unblock (handler status=%d, block status=%d); router notifications disabled",
-			   usr1_handler_status, usr1_block_status);
-	}
 
 	/*
 	 * Build the queued-work mask before using it. A failed mask operation

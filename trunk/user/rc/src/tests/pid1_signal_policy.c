@@ -1163,6 +1163,21 @@ test_pid1_synchronous_child_wait_backoff_is_bounded(void)
 	assert(fake.calls == SERVICE_WAIT_MAX_INTERRUPTS + 1U);
 }
 
+static void
+test_usr1_unblock_failure_is_a_router_startup_error(void)
+{
+	assert(pid1_signal_usr1_unblock_status(0, 0, 0) == 0);
+	assert(pid1_signal_usr1_unblock_status(0, 0, EIO) == EIO);
+	assert(pid1_signal_usr1_unblock_status(EACCES, 0, EIO) == EACCES);
+	assert(pid1_signal_usr1_unblock_status(0, EBUSY, EIO) == EBUSY);
+	assert(pid1_signal_usr1_unblock_status(EACCES, EBUSY, EIO) == EACCES);
+
+	/* The startup gate consumes this status before calling init_router(). */
+	assert(pid1_signal_status_merge(0,
+		pid1_signal_usr1_unblock_status(0, 0, EIO)) == EIO);
+}
+
+
 int
 main(void)
 {
@@ -1170,6 +1185,7 @@ main(void)
 	assert(pid1_signal_usr1_unblock_allowed(EIO, 0) == 0);
 	assert(pid1_signal_usr1_unblock_allowed(0, EACCES) == 0);
 	assert(pid1_signal_usr1_unblock_allowed(EIO, EACCES) == 0);
+	test_usr1_unblock_failure_is_a_router_startup_error();
 	test_sigchld_failure_requires_persistent_reap_polling();
 	test_console_shell_async_mode_uses_handler_or_polling();
 	test_optional_event_signal_failure_classification();

@@ -1,3 +1,12 @@
+## 2026-12-28 — Gate router startup on successful SIGUSR1 release
+
+- Parent main: `10c7d79b46e8bd09ffd4b0dc57562a59603ea90b`; result: THIS COMMIT.
+- `init_main_loop()` previously called `init_router()` before releasing SIGUSR1. If the final `control_signal(SIGUSR1, SIG_UNBLOCK)` failed, PID 1 only cleared `router_ready`; services already started remained running while restart/configuration/hotplug notifications were permanently ignored.
+- The event handler only records a `sig_atomic_t` pending flag, and the main loop drains queued notifications only after router readiness. Move the release operation to immediately before the required-prerequisite gate. Pending signals remain represented by the flag until the normal event loop runs; an unblock error is merged into required `signal_status` and prevents all router service startup.
+- Added `pid1_signal_usr1_unblock_status()`, GNU89 tests for unblock error and first-error preservation, and source-contract checks asserting the unblock/merge occur before `init_router()`.
+- The parent SHA had eight exact-head push Actions PASS; this implementation must be validated by the exact-head PID 1 emergency-shutdown-wait Action. No local compile/test is claimed because no complete checkout is available.
+---
+
 ## 2026-12-28 08:19 UTC+8 — Fix compact IPv6 service-type identifier
 
 - Parent main: `292d7eb2cf99b72f140128d396f9316abe10f16d`; result: `f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e`.

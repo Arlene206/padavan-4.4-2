@@ -9,10 +9,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Current main source baseline: `f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e` (the IPv6 checker now matches the MTU-gated native-IPoE branches after compacting the extracted C body and preserving the `ipv6_is_sit` identifier).
+- Current main source baseline: this commit, descended from `10c7d79b46e8bd09ffd4b0dc57562a59603ea90b`; PID 1 now releases SIGUSR1 before calling `init_router()`, so a failed release is included in required signal prerequisites and prevents router services from starting without their notification path.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`.
-- No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions for verification; no local build/test execution is claimed.
+- No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions; no local build/test execution is claimed.
 
 ## Completed work and exact-SHA evidence
 
@@ -49,38 +49,34 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - MiniUPnP runtime-mode revocation: `bc432e5f74ebdae1c7947f570d9cfe91260be0db` lifecycle-lock-stops UPnP when live router mode is AP/unknown and revalidates mode before every start/update. Exact Firewall Startup #52190652864 PASS.
 
 
+- PID 1 SIGUSR1 release failure now gates router startup: this commit moves the checked unblock operation before `init_router()`. The handler only records an atomic flag, and notifications remain queued until the main loop runs after router readiness. A failed unblock is merged into required `signal_status`; it can no longer leave daemons running while PID 1 silently disables their notification path. Added GNU89 policy regression and source-order checker assertions.
+
+
 
 ## Active task
 
-- Current main: `f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e`.
-- Current CI follow-through: validate the IPv6 service-type source checker after several stale source-contract mismatches. Product source gates static MAN/physical IPoE native IPv6 on successful physical custom MTU; PPP IPv6 remains independent and disabled-mode cleanup remains reachable.
-- The checker compacts the `start_wan_internal()` function body before searching; all compacted branch tokens now use the actual `ipv6_is_sit` identifier. Exact-`f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e` IPv6 service-type #52194035710 and HTTPD #52194035714 were IN_PROGRESS at last poll.
-- The exact-292 IPv6 Action #52193917276 failed only because the new compacted selector token typo used `ipv6_issit`; `f5fb9ad` corrects it. The preceding 655/5f failures were similarly checker-only mismatches; all GNU89/ASan/UBSan policy tests passed before the checker step.
-- BusyBox PID 1 unexpected waitpid errors fail closed; exact GNU89/ASan/UBSan regression #52192803183 PASS.
-- No complete local checkout; no local compile/test claim. Physical-router L4 is not verified.
-- Continue with a distinct caller-backed P1 lifecycle defect only when concrete evidence is available. Do not reopen completed WAN route-add, static-MTU, DHCPv6, LAN bridge, wireless schedule, RWFS or MiniUPnP fixes without new evidence.
+- Current main includes this PID 1 startup fix (parent `10c7d79b46e8bd09ffd4b0dc57562a59603ea90b`).
+- Defect addressed: SIGUSR1 was unblocked only after `init_router()` had already started services. If the final `sigprocmask(SIG_UNBLOCK)` failed, PID 1 set `router_ready=0` and left already-started services running without processing their restart/configuration/hotplug notifications. That was an inconsistent partial startup.
+- The SIGUSR1 handler only records a `sig_atomic_t` flag. Release now occurs before the required-prerequisite gate and before `init_router()`; any pending notification remains queued as a flag and is drained by the normal main loop once router readiness is established. An unblock error is merged into required `signal_status`, preventing service startup.
+- Added `pid1_signal_usr1_unblock_status()` and GNU89 regression coverage for successful release, unblock failure, and first-error preservation. `check_pid1_signal_contract.py` now binds release/aggregation ordering to the router-init gate.
+- No complete local checkout exists; no local compilation is claimed. The exact-head PID 1 Actions are the required verification source. Physical-router L4 is not verified.
+- Continue with a distinct caller-backed P1 lifecycle issue only when concrete evidence is available; do not reopen completed WAN MTU, route-add, DHCPv6, LAN bridge, wireless, RWFS, BusyBox waitpid, or MiniUPnP work without new evidence.
 
 ## Verification boundary and outstanding Actions
 
-- Exact current main `f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e`: 2 push Actions were `0 in_progress` at last poll: IPv6 service-type #52194035710 and HTTPD #52194035714. Recheck by exact `head_sha`; this is the current verification boundary.
-- Exact `292d7eb2cf99b72f140128d396f9316abe10f16d`: IPv6 service-type #52193917276 failed only in the checker after all GNU89/ASan/UBSan C policy regressions passed. The searched compact string misspelled `ipv6_is_sit` as `ipv6_issit`; corrected in f5.
-- Exact `5f77627c08ad20e173883793455cbfe3e3305ef2`: IPv6 service-type #52193701754 failed only because a compacted body was searched with a spaced error-branch token; corrected in cec. Exact cec then exposed the two selector identifier typos corrected in 292/f5.
-- Exact `655da5367bd85f285d42984b92cb689af51f80ce`: IPv6 service-type #52193541545 failed only at a source-checker lookup for the new MTU gate after C regressions passed. The compact-body checker follow-ups began in 5f.
-- Exact `c853434e9ed7621c2745702454be809620b9fb15`: 33 push runs; 29 success, two IN_PROGRESS (DBDC #52193377546, XY-C1 #52193377294), one failure (IPv6 checker #52193377188; stale old combined branch expectation), one cancelled (HTTPD #52193377287). The checker failure is corrected in descendants; do not transfer statuses to f5.
-- Exact `1649c1466eb0c3a9427d528fc0912b347577fa44`: ten runs, nine success and one cancelled (HTTPD #52193285575). WAN route #52193285602 PASS; AI docs #52193285583, 802.1x #52193285595 and MiniUPnP checks PASS.
-- Exact `2731ea1ac8ecd9668c725dee03f84714e8431e9c`: 15 runs, 14 success and one IN_PROGRESS (XY-C1 #52192803270). BusyBox PID1 #52192803183, USB #52192803173, NVRAM audit #52192803199 and Process inventory #52192803245 PASS.
-- Exact `f15ffaa2802f4511316f57acb3bcc44a7d2980b0`: 33 runs, 28 success, two IN_PROGRESS (XY-C1 #52192626670 and DBDC #52192626757), two cancelled (NVRAM #52192626840 and USB #52192626851), one WAN route failure #52192626824 due only to the stale duplicate test-name assertion removed in 1649.
-- Exact `4afe26c7eb5179ebfc1e0f74c78df4b6abf8ff5b`: WAN route #52192011069 PASS and HTTPD #52192011084 PASS. Earlier 40bb WAN route #52191771002 exposed the conditional-compilation brace-parser issue fixed in 4afe; exact 227 WAN route #52191621777 exposed the stale checker return contract fixed in 40bb.
-- Exact `db75cb37ce88c783b8d944d8f898469d8a2614c2`: USB storage #52191527093 PASS, workflow syntax #52191527022 PASS, AI docs #52191527024 PASS, workflow-size #52191526979 PASS; HTTPD #52191527045 cancelled.
-- Exact `ae0aed9a38deb01076ee54cea60024a5ebd41cfe`: WAN DHCP callback #52191269587 PASS, WAN IPv4 connectivity #52191269229 PASS and WAN sysfs #52191269114 PASS.
-- Historical exact `82dcc03a79a292c81a1bb5b7178edef9b32a3a20`: XY-C1 #52188363998 PASS (Build + TRX + artifact) and DBDC #52188363944 PASS (both production cross-builds + TRX/artifact). L3 is verified only for this exact historical SHA.
-- Current-main firmware L3 is NOT VERIFIED: f5 is a checker-only commit and did not trigger XY-C1/DBDC; c853 firmware results remain pending on a different SHA. Physical-router L4 remains NOT VERIFIED.
+- Exact parent `10c7d79b46e8bd09ffd4b0dc57562a59603ea90b`: eight push Actions completed successfully, including AI handoff documentation #52194194681, MiniUPnP UDP #52194194641, NFQUEUE #52194194636, SSDP header #52194194626, 802.1x #52194194650, select descriptor #52194194663, MiniUPnP network text #52194194647 and options parser #52194194690.
+- Current commit changes `init.c`, `pid1_signal_policy.h`, `tests/pid1_signal_policy.c`, and `check_pid1_signal_contract.py`; `.github/workflows/pid1-emergency-shutdown-wait.yml` watches all these paths and should run the GNU89/ASan/UBSan signal regressions plus ordering checker. Its status must be checked by exact `head_sha`.
+- Exact-f5 IPv6 service-type #52194035710 PASS and HTTPD #52194035714 PASS. These were checker/source descendants only; no current-main firmware L3 is inferred.
+- Exact `2731ea1ac8ecd9668c725dee03f84714e8431e9c` BusyBox PID1 reap #52192803183 PASS; Process inventory #52192803245, USB #52192803173 and NVRAM audit #52192803199 PASS.
+- Exact `c853434e9ed7621c2745702454be809620b9fb15` static IPoE native IPv6 MTU source remains integrated; its old run set included one stale-checker failure #52193377188 and pending XY-C1 #52193377294 / DBDC #52193377546. These statuses do not validate this commit.
+- Historical exact `82dcc03a79a292c81a1bb5b7178edef9b32a3a20`: XY-C1 #52188363998 PASS and DBDC #52188363944 PASS; this is L3 only for that exact historical SHA.
+- Current-main firmware L3 and physical-router L4 remain NOT VERIFIED.
 - Immutable backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
 
 ## Exact first action for the next GPT
 
-1. Poll exact-`f5fb9adb4eebfa7dd2aa558fa95d0cbee7a9951e` IPv6 service-type #52194035710 and HTTPD #52194035714; verify their `head_sha`. Inspect the job log if either fails. The compacted selector typo was fixed in f5.
-2. Recheck c853 XY-C1 #52193377294 and DBDC #52193377546 separately; their results are on c853 and must not be described as exact-f5 firmware validation.
-3. Refresh live main and backup before any new write. Continue another concrete P1 source task only when a caller-backed defect is confirmed; do not repeat completed audits.
-4. Keep `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only, and update this handoff again before context exhaustion.
+1. Poll the exact commit's PID 1 emergency-shutdown-wait Action and verify its `head_sha`. Inspect any failed step/log; the critical assertions are GNU89/ASan/UBSan policy tests and that SIGUSR1 release plus error aggregation precede `init_router()`.
+2. Confirm the exact-commit Action inventory before claiming PASS; the parent `10c7d79b46e8bd09ffd4b0dc57562a59603ea90b` had eight successes but does not validate this source change.
+3. Refresh live main and backup before any write. Continue with a concrete caller-backed P1 defect while pending Actions run; do not reopen completed audit slices without new evidence.
+4. Keep `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only and maintain this handoff in the next source commit.
 

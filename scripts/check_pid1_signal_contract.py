@@ -114,7 +114,23 @@ assert poll_gate_at < poll_enable_at < router_gate_at
 assert "signal_status==0" in router_gate
 assert "sigchld_handler_status" not in router_gate
 assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status)")
-assert main_loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)") < main_loop_compact.index("control_signal(SIGUSR1,SIG_UNBLOCK)")
+usr1_release_allowed_at = main_loop_compact.index(
+    "pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)"
+)
+usr1_release_call_at = main_loop_compact.index(
+    "control_signal(SIGUSR1,SIG_UNBLOCK)"
+)
+usr1_release_status_at = main_loop_compact.index(
+    "pid1_signal_usr1_unblock_status(usr1_handler_status,usr1_block_status,mask_status)"
+)
+usr1_release_gate_at = main_loop_compact.index(
+    "if(dev_init_status==0&&nvram_node_result==0"
+)
+assert usr1_release_allowed_at < usr1_release_call_at < usr1_release_status_at < usr1_release_gate_at
+assert "signal_status=pid1_signal_status_merge(signal_status,usr1_unblock_status)" in main_loop_compact
+assert "pid1_signal_usr1_unblock_status(int handler_status,int block_status,int unblock_status)" in "".join(policy.split())
+assert "test_usr1_unblock_failure_is_a_router_startup_error" in pid1_test
+assert "test_usr1_unblock_failure_is_a_router_startup_error();" in pid1_test
 signal_mask = body(policy, "pid1_signal_update_mask")
 signal_mask_control = body(init, "control_signal(int sig, int how)")
 signal_mask_setup = body(init, "init_signal_mask_update(int how,")
