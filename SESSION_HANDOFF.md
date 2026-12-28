@@ -4,24 +4,22 @@
 
 ## Verified repository state
 - Repository: `Arlene206/padavan-4.4-2`
-- Main parent for this correction: `4e04afe9b517383875328174013443a2938dc6c6` (documentation-only tip).
-- Product/test baseline before this correction: `bd3c88101b717e76a0ef25bc3c935294b827806b`.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- PR #1 is closed and unmerged; no legacy PR work is being used as a development target.
-- Exact-head FRP Actions on `bd3c881`: archive download/checksum/cache regression PASS; extraction regression FAILED at the idempotence case (run `52292437713`). The HTTPD security workflow on the same SHA completed SUCCESS (run `52292437738`). MiniUPnP, process-inventory, AI-handoff and 802.1x checks listed in the preceding checkpoint completed SUCCESS.
-- The AI handoff documentation workflow on parent `4e04afe9b517383875328174013443a2938dc6c6` was IN_PROGRESS (run `52292626887`). This correction changes the handoff again and requires its own exact-head result.
-- FRP failure diagnosis: the test intended to forbid a second extraction tar operation, but put a tar stub first in PATH and re-ran `make extra_test`. Its verified-download prerequisite correctly rechecks the cached archive with `tar -tzf`; the stub made the cache look invalid, so the downloader discarded it and attempted a real release download (404). This was a fixture isolation defect, not evidence of a production extraction failure.
-- The idempotence case is corrected to invoke `frp_extract.sh` directly with a complete package and tar forbidden. The source checker enforces this separation. A local isolated invocation and full helper shell-syntax check passed; the full repository test awaits the exact-head Actions run.
+- Source/test baseline: `bd3c88101b717e76a0ef25bc3c935294b827806b`; FRP idempotence fixture repair: `615c21134f17b9dd68bafad463ff496111470bbd`.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
+- Exact-head FRP run `52293231376` on `615c211`: archive download/extraction, asynchronous startup, crontab, boot, config, process stop, lock and CA seed regressions all passed; only `scripts/check_frp_lifecycle.py` failed because its comment anchor was stale after the test comment changed. This is a checker-only mismatch.
+- Exact-head AI handoff run `52293231222` on `615c211`: SUCCESS. MiniUPnP SSDP M-SEARCH, options parser, network/lease, UDP framing, select descriptor, NFQUEUE framing and 802.1x safety runs on this SHA: SUCCESS. HTTPD security `52293231263` and Process lifecycle inventory `52293231352` were still running at last inspection; verify their latest states when useful.
+- The checker anchor is corrected to the new test comment in this commit. Inspect the next exact-head FRP workflow and confirm the full checker passes.
+- Local environment does not contain a complete repository checkout; only the exact helper syntax and isolated extractor idempotence behavior were run locally. No firmware L3/L4 validation is claimed or applicable to this test-only checker correction.
 
 ## First tasks for the next continuation
-1. Inspect the FRP lifecycle and AI handoff Actions triggered by this commit, matching `head_sha` to live `main`. Repair any new exact-head failure; never reuse the parent SHA's results. If checks are pending, continue the independent RC task rather than waiting.
-2. Resume the P1 RC boot-result propagation review at `trunk/user/rc/src/rc.c:init_router()` and `trunk/user/rc/src/services.c:start_services_once()`. Trace startup/rollback results that can affect bridge/router readiness through the PID 1 result gate. Earlier broad inspection did not prove a defect; make no speculative change. Add a narrow host regression and source fix only when a missed failure path is demonstrated.
+1. Inspect the FRP lifecycle retry triggered by this commit and the pending HTTPD/process-inventory checks, matching each run's `head_sha` to live `main`. Fix any causal failure; do not promote parent results to this SHA.
+2. Resume the P1 RC boot-result propagation review at `trunk/user/rc/src/rc.c:init_router()` and `trunk/user/rc/src/services.c:start_services_once()`. Trace startup and rollback results affecting bridge/router readiness through PID 1's result gate. Earlier inspection did not prove a new defect; do not speculate. Add a narrow host regression and source fix only when a missed failure path is demonstrated.
 
 ## Avoid repeated work
 - Do not repeat the startup recovery or immutable-backup audit.
 - Do not re-audit iNIC compensation or PID 1 SIGUSR2 handler/block policy without new evidence.
 - Keep the strict cycle: source/test change -> relevant host test -> atomic complete tree/commit -> expected-SHA non-forced main update -> exact-commit Actions.
-- Distinguish local isolated checks from full regression, L3 target build and L4 hardware validation; never infer one from another.
+- Distinguish host regression, L3 target build and L4 hardware validation; never infer one from another.
 
 ---
 

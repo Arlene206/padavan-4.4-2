@@ -108,7 +108,7 @@ for marker in ('mktemp -d "./.$FRP_NAME.extract.XXXXXX"',
                '[ -s "$frp_staged_package/$frp_binary" ]',
                "trap 'frp_cleanup_stage' 0"):
     require(marker in frp_extract_helper, f"FRP extraction helper omits {marker}")
-frp_idempotence_case = frp_extract_test.partition("# A complete package is reused;")[2].partition(
+frp_idempotence_case = frp_extract_test.partition("# A complete package is reused by the extractor")[2].partition(
     'echo "FRP complete extraction is idempotent: PASS"')[0]
 require('cp "$repo_root/trunk/user/frp/frp_download.sh" "$fixture_dir/frp_download.sh"' in frp_extract_test and
         'archive_sha256=$(sha256sum "$archive"' in frp_extract_test and

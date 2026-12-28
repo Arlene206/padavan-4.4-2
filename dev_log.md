@@ -1,3 +1,12 @@
+## 2026-12-28 20:19 UTC+8 — Align FRP idempotence source-check anchor
+
+- Parent main: `615c21134f17b9dd68bafad463ff496111470bbd`; result: THIS COMMIT.
+- Exact-head FRP run `52293231376` reran the complete download, extraction, asynchronous startup, crontab, boot, config, process-stop, lock, and CA-seeding regressions successfully. The final Python source-contract step failed because the checker searched for the old comment text `# A complete package is reused;` after the test comment changed to `# A complete package is reused by the extractor ...`. Its case extraction therefore returned an empty string; the test itself passed.
+- Updated the checker anchor to the current test comment. The direct extractor invocation and no-Make requirement remain enforced. AI handoff contract `52293231222` passed on the same parent SHA.
+- Validation: inspected the exact failing traceback and source strings; verified the corrected anchor selects the idempotence block and its direct extractor call. Full FRP workflow must rerun on this commit. No product source changed; L3/L4 are not applicable.
+
+---
+
 ## 2026-12-28 20:17 UTC+8 — Isolate FRP extraction idempotence from downloader cache validation
 
 - Parent main: `4e04afe9b517383875328174013443a2938dc6c6`; source/test baseline: `bd3c88101b717e76a0ef25bc3c935294b827806b`; result: THIS COMMIT.
