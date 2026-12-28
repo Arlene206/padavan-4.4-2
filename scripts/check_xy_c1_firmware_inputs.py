@@ -33,6 +33,8 @@ FIRMWARE_VALIDATION_CHECKERS = {
     # The PID1 boot module caller checker gates source return/errno behavior;
     # changes to its assertions must also run the full target MIPS build.
     "scripts/check_rc_boot_module_loads.py",
+    # GPIO discovery is production shared code; checker changes must run a target build.
+    "scripts/check_gpio_scan_cache.py",
     # PID1 boot/init assertions cover the SMP RPS/XPS caller status contract;
     # changing this checker must be accompanied by a full target MIPS build.
     "scripts/check_dev_init_boot.py",

@@ -72,13 +72,19 @@ class FirmwareInputPathTests(unittest.TestCase):
 
     def test_gpio_scan_cache_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        detector = (ROOT / "scripts/check_xy_c1_firmware_inputs.py").read_text()
         for source_path in (
             "trunk/user/shared/src/gpioutils.c",
+            "trunk/user/shared/src/gpioutils.h",
             "trunk/user/shared/src/gpio_scan_cache_policy.h",
+            "scripts/check_gpio_scan_cache.py",
         ):
             with self.subTest(path=source_path):
                 self.assertEqual(workflow.count(f'      - "{source_path}"'), 1)
                 self.assertFalse(is_non_firmware_input(source_path))
+
+        # The production source-contract checker itself is a build gate.
+        self.assertIn('"scripts/check_gpio_scan_cache.py"', detector)
 
         # The dedicated GPIO workflow covers the host-only regression; only
         # production source/header edits should require a target cross-build.

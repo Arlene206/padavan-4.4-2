@@ -145,6 +145,8 @@ on:
       - "trunk/user/mtd_write/src/mtd_jffs2_io.h"
       - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"
       - "trunk/user/shared/src/gpioutils.c"
+      - "trunk/user/shared/src/gpioutils.h"
+      - "scripts/check_gpio_scan_cache.py"
       - "trunk/user/shared/src/gpio_scan_cache_policy.h"
       - "trunk/user/shared/src/pids.c"
       - "trunk/user/shared/src/bin_sem_asus.c"
