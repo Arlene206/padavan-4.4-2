@@ -1,3 +1,11 @@
+## 2026-12-28 18:49 UTC+8 — Align storage safe-remove checker with locked FTP/download starts
+
+- Exact-head USB storage hotplug run #52278511383 on `041e202905da4ae79cf8609d4c2715531e54f02a` failed in `scripts/check_storage_safe_remove.py`, not product code: it still expected the public FTP wrapper to directly return from its enable-state helper. Production `run_ftp()`, `run_torrent()` and `run_aria()` serialize through `storage_operation_lock_acquire(file_lock)`, call their checked start-state helper, capture operation errno, unlock, and restore errno.
+- Updated all stale FTP/Transmission/Aria wrapper assertions, including the later API-signature check, to verify lock → checked helper → unlock → errno restoration, and corrected the checker’s newline-separated C signature lookup. The hotplug workflow already triggers on this checker path for both push and pull requests.
+- Exact run #52278511383 failure evidence: job #161672670802, step 64, assertion at old line 1346. This checker-only repair is committed separately; exact-head Actions will verify it. No product C source, firmware build or router validation changed.
+
+---
+
 ## 2026-12-28 — LAN IPv6 input validation and router hostname fallback hardening
 
 - `cf1417e0c5b639ef5d96dc73a086eec20552ad59` introduced strict validation of LAN IPv6 literals and optional `/0..128` CIDR suffixes before storage or host-address snapshot publication. Follow-up `83c1e093187fb7ba00e6888e1ce40d9b41edab50` corrected C regression literals; `502409914cbd16757329f7366d1922d200469d45` added `<arpa/inet.h>` after the first compile exposed missing declarations; `51a95d4b0777b6b0abf4bd77ca60d3decf050808` strengthened source-order checks; `6cafcf4c8d6add1685008835f58b16d47a03e47a` extended validation to legacy host and SLAAC-prefix accessors.

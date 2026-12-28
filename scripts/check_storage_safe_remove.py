@@ -1343,8 +1343,15 @@ require("ftp_read_enabled_status(&ftp_enabled)" in ftp_enable_wrapper and
         "return run_ftp_with_enable_state(started, ftp_enabled);" in ftp_enable_wrapper,
         "FTP checked wrapper must pass its validated enable snapshot to the runner")
 ftp_wrapper = body(storage, "run_ftp(void)")
-require("return run_ftp_with_start_state(NULL);" in ftp_wrapper,
-        "public FTP start wrapper must delegate to the checked start-state helper")
+ftp_wrapper_compact = "".join(ftp_wrapper.split())
+ftp_lock_at = ftp_wrapper_compact.index("storage_operation_lock_acquire(file_lock)")
+ftp_helper_at = ftp_wrapper_compact.index("status=run_ftp_with_start_state(NULL);")
+ftp_errno_at = ftp_wrapper_compact.index("status_errno=errno>0?errno:EIO;")
+ftp_unlock_at = ftp_wrapper_compact.index("file_unlock(storage_lock);")
+ftp_restore_at = ftp_wrapper_compact.index("rc_service_lifecycle_restore_errno(status_errno);")
+require(ftp_lock_at < ftp_helper_at < ftp_errno_at < ftp_unlock_at < ftp_restore_at and
+        "returnstatus;" in ftp_wrapper_compact,
+        "public FTP start wrapper must serialize checked startup with storage eject and preserve errno")
 for signature, daemon, stop_callback in (
         ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "minidlnad", "stop_dms_locked"),
         ("run_itunes_with_enable_state(int service_enabled)", "mt-daapd", "stop_itunes_locked"),
@@ -1366,8 +1373,15 @@ for wrapper_signature, helper_name in (
         ("run_torrent(void)", "run_torrent_with_start_state"),
         ("run_aria(void)", "run_aria_with_start_state")):
     wrapper_body = body(storage, wrapper_signature)
-    require("return " + helper_name + "(NULL);" in wrapper_body,
-            "public " + wrapper_signature + " wrapper must delegate to checked private helper")
+    wrapper_compact = "".join(wrapper_body.split())
+    lock_at = wrapper_compact.index("storage_operation_lock_acquire(file_lock)")
+    helper_at = wrapper_compact.index("status=" + helper_name + "(NULL);")
+    errno_at = wrapper_compact.index("status_errno=errno>0?errno:EIO;")
+    unlock_at = wrapper_compact.index("file_unlock(storage_lock);")
+    restore_at = wrapper_compact.index("rc_service_lifecycle_restore_errno(status_errno);")
+    require(lock_at < helper_at < errno_at < unlock_at < restore_at and
+            "returnstatus;" in wrapper_compact,
+            "public " + wrapper_signature + " must serialize checked startup with storage eject and preserve errno")
 
 rollback = body(storage, "static int\nstorage_rollback_failed_start(")
 rollback_compact = "".join(rollback.split())
@@ -1469,8 +1483,15 @@ require("ftp_read_enabled_status(&ftp_enabled)" in ftp_enable_wrapper and
         "return run_ftp_with_enable_state(started, ftp_enabled);" in ftp_enable_wrapper,
         "FTP checked wrapper must pass its validated enable snapshot to the runner")
 ftp_wrapper = body(storage, "run_ftp(void)")
-require("return run_ftp_with_start_state(NULL);" in ftp_wrapper,
-        "public FTP start wrapper must delegate to the checked start-state helper")
+ftp_wrapper_compact = "".join(ftp_wrapper.split())
+ftp_lock_at = ftp_wrapper_compact.index("storage_operation_lock_acquire(file_lock)")
+ftp_helper_at = ftp_wrapper_compact.index("status=run_ftp_with_start_state(NULL);")
+ftp_errno_at = ftp_wrapper_compact.index("status_errno=errno>0?errno:EIO;")
+ftp_unlock_at = ftp_wrapper_compact.index("file_unlock(storage_lock);")
+ftp_restore_at = ftp_wrapper_compact.index("rc_service_lifecycle_restore_errno(status_errno);")
+require(ftp_lock_at < ftp_helper_at < ftp_errno_at < ftp_unlock_at < ftp_restore_at and
+        "returnstatus;" in ftp_wrapper_compact,
+        "public FTP start wrapper must serialize checked startup with storage eject and preserve errno")
 for signature, daemon in (
         ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "minidlnad"),
         ("run_itunes_with_enable_state(int service_enabled)", "mt-daapd"),
@@ -1489,12 +1510,19 @@ for signature, daemon in (
 for daemon in ("torrent", "aria"):
     helper = body(storage, "run_{}_with_enable_state(int *started, int service_enabled)".format(daemon))
     enable_wrapper = body(storage, "run_{}_with_start_state(int *started)".format(daemon))
-    wrapper = body(storage, "int run_{}(void)".format(daemon))
+    wrapper = body(storage, "int\\nrun_{}(void)".format(daemon))
+    wrapper_compact = "".join(wrapper.split())
+    helper_call = "status=run_{}_with_start_state(NULL);".format(daemon)
+    lock_at = wrapper_compact.index("storage_operation_lock_acquire(file_lock)")
+    helper_at = wrapper_compact.index(helper_call)
+    unlock_at = wrapper_compact.index("file_unlock(storage_lock);")
+    errno_restore_at = wrapper_compact.index("rc_service_lifecycle_restore_errno(status_errno);")
     require("*started = 0;" in helper and "*started = 1;" in helper and
             "storage_service_enabled_status(" in enable_wrapper and
             "return run_{}_with_enable_state(started, service_enabled);".format(daemon) in enable_wrapper and
-            "return run_{}_with_start_state(NULL);".format(daemon) in wrapper,
-            "public run_{} API must preserve its signature and reuse the checked enable snapshot".format(daemon))
+            lock_at < helper_at < unlock_at < errno_restore_at and
+            "returnstatus;" in wrapper_compact,
+            "public run_{} API must preserve its checked enable snapshot and serialize startup with storage eject".format(daemon))
 
 # Media/download helpers preserve launch/readiness failures and attempt a
 # process-identity-checked rollback before returning a failed start.
