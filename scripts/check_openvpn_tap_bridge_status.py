@@ -36,12 +36,14 @@ def main() -> None:
     openvpn = (ROOT / "trunk/user/rc/src/vpn_openvpn.c").read_text()
     netutils = (ROOT / "trunk/user/shared/src/netutils.c").read_text()
     netutils_header = (ROOT / "trunk/user/shared/src/netutils.h").read_text()
+    rollback_policy = (ROOT / "trunk/user/rc/src/openvpn_start_rollback_policy.h").read_text()
+    rollback_test = (ROOT / "trunk/user/rc/src/tests/openvpn_start_rollback_policy.c").read_text()
 
     assert "extern int       br_add_del_if(" in netutils_header
     assert "extern int       br_add_del_if_tracked(" in netutils_header
 
     tap_start = function_body(openvpn, "openvpn_tapif_start(const char *ifname")
-    attach = tap_start.index("status = br_add_del_if(IFNAME_BR, ifname, 1);")
+    attach = tap_start.index("status = br_add_del_if_tracked(IFNAME_BR, ifname, 1,")
     attach_guard = tap_start.rindex("if (insert_to_bridge)", 0, attach)
     attach_check = tap_start.index("if (status != 0)", attach)
     attach_return = tap_start.index("return status;", attach_check)
@@ -61,8 +63,9 @@ def main() -> None:
     assert "bridge_membership_created" in rollback
     assert "openvpn_start_rollback_cleanup_bridge_membership(" in rollback
     assert "openvpn_tapif_detach_from_bridge(ifname)" in rollback
-    assert "openvpn_start_rollback_cleanup_bridge_membership" in openvpn
-    assert "test_bridge_membership_cleanup_requires_ownership_and_absence" not in rollback
+    assert "openvpn_start_rollback_cleanup_bridge_membership" in rollback_policy
+    assert "bridge_membership_created == 1 && interface_created == 0" in rollback_policy
+    assert "test_bridge_membership_cleanup_requires_ownership_and_absence" in rollback_test
 
     for signature, interface_name in (
         ("start_openvpn_server(void)", "IFNAME_SERVER_TAP"),
