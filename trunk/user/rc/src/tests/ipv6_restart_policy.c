@@ -22,6 +22,12 @@ check_dhcp6c_stop_gate(int stop_status, int expected)
 	assert(ipv6_restart_may_continue_after_dhcp6c_stop(stop_status) == expected);
 }
 
+static void
+check_dnsmasq_start_gate(int stop_status, int expected)
+{
+	assert(ipv6_restart_may_start_dnsmasq_after_stop(stop_status) == expected);
+}
+
 int
 main(void)
 {
@@ -35,6 +41,10 @@ main(void)
 	check_dhcp6c_stop_gate(EBUSY, 0);
 	check_dhcp6c_stop_gate(EIO, 0);
 	check_dhcp6c_stop_gate(-1, 0);
-	puts("IPv6 restart runtime-mode and DHCPv6 stop-failure policy: PASS");
+	check_dnsmasq_start_gate(0, 1);
+	check_dnsmasq_start_gate(EBUSY, 0);
+	check_dnsmasq_start_gate(EIO, 0);
+	check_dnsmasq_start_gate(-1, 0);
+	puts("IPv6 restart runtime-mode, DHCPv6 stop-failure and DNSMasq stop gate policy: PASS");
 	return 0;
 }

@@ -187,6 +187,27 @@ assert (
 assert "check_dhcp6c_stop_gate(EBUSY, 0);" in restart_test
 assert "check_dhcp6c_stop_gate(EIO, 0);" in restart_test
 
+# The IPv6-disabled branch must not spawn DNSMasq if its previous stop failed.
+assert "ipv6_restart_may_start_dnsmasq_after_stop(" in restart_policy
+assert "return stop_status == 0;" in function_body(
+    restart_policy, "ipv6_restart_may_start_dnsmasq_after_stop("
+)
+assert "check_dnsmasq_start_gate(0, 1);" in restart_test
+assert "check_dnsmasq_start_gate(EBUSY, 0);" in restart_test
+assert "check_dnsmasq_start_gate(EIO, 0);" in restart_test
+assert "check_dnsmasq_start_gate(-1, 0);" in restart_test
+disabled_branch_start = restart.index("if (ipv6_type == IPV6_DISABLED)")
+disabled_branch_end = restart.index("\n\t} else {", disabled_branch_start)
+disabled_branch = restart[disabled_branch_start:disabled_branch_end]
+dnsmasq_start_gate = disabled_branch.index(
+    "if (ipv6_restart_may_start_dnsmasq_after_stop(dnsmasq_stop_status))"
+)
+dnsmasq_start_call = disabled_branch.index(
+    "dnsmasq_start_status = start_dns_dhcpd_locked(0);"
+)
+assert dnsmasq_start_gate < dnsmasq_start_call
+assert "IPv6 disable is not restarting DNSMasq because the previous stop was not confirmed" in disabled_branch
+
 up = function_body(wan6, "int wan6_up(char *wan_ifname, int unit)")
 snapshot_read = up.index("wan6_read_startup_snapshot(unit, &startup_snapshot)")
 snapshot_error = up.index("if (status != 0)", snapshot_read)

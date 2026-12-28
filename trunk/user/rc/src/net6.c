@@ -501,12 +501,18 @@ full_restart_ipv6(int ipv6_type_old)
 			logmessage(LOGNAME, "IPv6 disable could not refresh firewall/UPnP mappings (status=%d)",
 				   operation_status);
 		restart_status = rc_first_service_start_status(restart_status, operation_status);
-		dnsmasq_start_status = start_dns_dhcpd_locked(0);
-		if (dnsmasq_start_status != 0)
-			logmessage(LOGNAME, "IPv6 disable completed but DNSMasq did not restart (status=%d)",
-				   dnsmasq_start_status);
-		restart_status = rc_first_service_start_status(restart_status,
+		if (ipv6_restart_may_start_dnsmasq_after_stop(dnsmasq_stop_status)) {
+			dnsmasq_start_status = start_dns_dhcpd_locked(0);
+			if (dnsmasq_start_status != 0)
+				logmessage(LOGNAME, "IPv6 disable completed but DNSMasq did not restart (status=%d)",
+					   dnsmasq_start_status);
+			restart_status = rc_first_service_start_status(restart_status,
 								dnsmasq_start_status);
+		} else {
+			logmessage(LOGNAME,
+				   "IPv6 disable is not restarting DNSMasq because the previous stop was not confirmed (status=%d)",
+				   dnsmasq_stop_status);
+		}
 		lock_release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);
 		if (lock_release_status != 0) {
 			dnsmasq_lock_errno = errno ? errno : EIO;
