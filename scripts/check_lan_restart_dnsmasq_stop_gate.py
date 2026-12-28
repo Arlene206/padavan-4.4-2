@@ -105,11 +105,12 @@ for forbidden in (
 upnp_release = upnp_abort.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)")
 upnp_vpn_restore = upnp_abort.index("restart_vpn_server()")
 assert upnp_release < upnp_vpn_restore
-assert upnp_abort.index("errno = upnp_stop_errno;") > upnp_vpn_restore
+upnp_first_errno = "errno = restart_status > 0 ? restart_status : upnp_stop_errno;"
+assert upnp_abort.index(upnp_first_errno) > upnp_vpn_restore
 assert "rc_service_restart_after_stop(logger_stop_status)" in upnp_abort
 assert "start_logger(0)" in upnp_abort
 upnp_bridge_restore = assert_bridge_service_restore_gate(upnp_abort)
-assert upnp_vpn_restore < upnp_bridge_restore < upnp_abort.index("errno = upnp_stop_errno;")
+assert upnp_vpn_restore < upnp_bridge_restore < upnp_abort.index(upnp_first_errno)
 
 
 ancillary = restart.index("ancillary_stop_error = lan_restart_ancillary_stop_error(")

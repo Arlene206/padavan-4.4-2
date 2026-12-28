@@ -114,10 +114,12 @@ for gate, status in (
     ("if (lan_stp_status != 0)", "lan_stp_status"),
     ("if (vpn_status != 0)", "vpn_status"),
 ):
-    block = restart_body.split(gate, 1)[1].split("\n\t}", 1)[0]
+    gate_offset = restart_body.index(gate)
+    block = function_body(restart_body[gate_offset:], gate)
+    block_compact = " ".join(block.split())
     require(
-        f"rc_first_service_start_status(\n\t\t\t\trestart_status, {status})" in block
-        and "return restart_status;" in block,
+        f"rc_first_service_start_status( restart_status, {status})" in block_compact
+        and "return restart_status;" in block_compact,
         f"{status} early abort does not preserve an earlier restart error",
     )
 lock_failure = restart_body.split("if (dnsmasq_lock < 0)", 1)[1].split("\n\t}", 1)[0]
