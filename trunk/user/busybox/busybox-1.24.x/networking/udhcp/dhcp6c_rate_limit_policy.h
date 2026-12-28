@@ -24,6 +24,13 @@ struct dhcp6c_rate_limit_state {
 	int initialized;
 };
 
+/* A valid Advertise replaces a queued retry only for its Solicit exchange. */
+static inline int
+dhcp6c_rate_limit_pending_after_advert(int pending, int accepted, int soliciting)
+{
+	return pending && !(accepted && soliciting);
+}
+
 static inline void
 dhcp6c_rate_limit_reset(struct dhcp6c_rate_limit_state *state,
 	unsigned long long now_ms)

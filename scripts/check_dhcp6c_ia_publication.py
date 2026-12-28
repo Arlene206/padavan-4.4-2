@@ -290,6 +290,12 @@ assert pending_gate < timeouts_increment
 assert "client6_send(ev);" in rate_timer[pending_gate:timeouts_increment]
 assert "if (!ev->rate_limit_pending)" in rate_timer
 assert "if (!ev->rate_limit_pending)" in rate_advert
+assert "dhcp6c_rate_limit_pending_after_advert(" in rate_advert
+assert rate_advert.index("*sp = newserver;") < rate_advert.index(
+    "dhcp6c_rate_limit_pending_after_advert(") < rate_advert.index(
+    "if (newserver->pref == D6_OPT_PREF_MAX)")
+assert "test_accepted_advert_cancels_only_superseded_solicit_retry" in rate_limit_test
+assert "test_accepted_advert_cancels_only_superseded_solicit_retry();" in rate_limit_test
 assert "test_advertise_max_rt_values_require_consensus" in max_rt_test
 assert "test_advertise_max_rt_values_require_consensus();" in max_rt_test
 assert "sol_max_rt_advertise;" in config_header

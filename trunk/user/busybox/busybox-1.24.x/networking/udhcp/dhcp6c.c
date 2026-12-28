@@ -1307,6 +1307,12 @@ static int client6_recvadvert(const struct dhcp6_if *ifp, struct dhcp6_event *ev
 	newserver->next = *sp;
 	*sp = newserver;
 
+	/* An accepted Advertise supersedes a deferred retransmission of the
+	 * outstanding Solicit. A Preference-255 Request below may be deferred
+	 * independently by client6_send(). */
+	ev->rate_limit_pending = dhcp6c_rate_limit_pending_after_advert(
+		ev->rate_limit_pending, 1, ev->state == DHCP6S_SOLICIT);
+
 	if (newserver->pref == D6_OPT_PREF_MAX) {
 		/*
 		 * If the client receives an Advertise message that includes a

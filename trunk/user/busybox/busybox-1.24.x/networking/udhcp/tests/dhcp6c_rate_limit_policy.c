@@ -57,6 +57,15 @@ test_interfaces_have_independent_buckets(void)
 }
 
 static void
+test_accepted_advert_cancels_only_superseded_solicit_retry(void)
+{
+	assert(dhcp6c_rate_limit_pending_after_advert(1, 1, 1) == 0);
+	assert(dhcp6c_rate_limit_pending_after_advert(1, 1, 0) == 1);
+	assert(dhcp6c_rate_limit_pending_after_advert(1, 0, 1) == 1);
+	assert(dhcp6c_rate_limit_pending_after_advert(0, 1, 1) == 0);
+}
+
+static void
 test_clock_rollback_does_not_mint_tokens(void)
 {
 	struct dhcp6c_rate_limit_state state = { 0U, 0ULL, 0 };
@@ -79,6 +88,7 @@ main(void)
 	test_initial_burst_and_refill();
 	test_idle_period_refills_full_burst();
 	test_interfaces_have_independent_buckets();
+	test_accepted_advert_cancels_only_superseded_solicit_retry();
 	test_clock_rollback_does_not_mint_tokens();
 	puts("DHCPv6 transmit rate-limit policy: PASS");
 	return 0;
