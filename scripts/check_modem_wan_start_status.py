@@ -1023,9 +1023,14 @@ assert "status = add_address(context);" in reload_apply
 assert "if (read_status != 0) return read_status;" in reload_snapshot
 assert "rc_lan_addr6_reload_apply_with_recovery(" in reload_snapshot
 reload_lan = compact(body(NET_LAN6_SOURCE, "reload_lan_addr6(void)"))
-snapshot_read = reload_lan.index("lan6_read_config_value_status(")
-snapshot_apply = reload_lan.index("rc_lan_addr6_reload_from_snapshot_with_recovery(")
-assert '"lan_addr6"' in reload_lan[snapshot_read:snapshot_apply]
+snapshot_read = reload_lan.index("lan6_read_service_option_snapshot(")
+snapshot_disabled = reload_lan.index("ipv6_type==IPV6_DISABLED", snapshot_read)
+snapshot_apply = reload_lan.index(
+    "rc_lan_addr6_reload_from_snapshot_with_recovery(", snapshot_disabled
+)
+assert '"lan_addr6"' in reload_lan[snapshot_read:snapshot_disabled]
+assert snapshot_read < snapshot_disabled < snapshot_apply
+assert "lan6_read_config_value_status(" not in reload_lan
 assert "clear_lan_addr6_for_reload" in reload_lan[snapshot_apply:]
 assert "add_lan_addr6_for_reload" in reload_lan[snapshot_apply:]
 assert "restore_lan_addr6_for_reload" in reload_lan[snapshot_apply:]

@@ -724,8 +724,9 @@ callback_required = (
 for path in required + callback_required:
     assert path in push, "missing push path: " + path
     assert path in pr, "missing pull_request path: " + path
+xy_trigger = xy.split("\\njobs:", 1)[0]
 for path in required[1:]:
-    assert xy.count('"' + path + '"') == 1, "missing/duplicate XY-C1 path: " + path
+    assert xy_trigger.count('"' + path + '"') == 1, "missing/duplicate XY-C1 trigger path: " + path
 
 # Manual LAN resolver policy and its regression sources are explicit XY-C1
 # inputs so production changes trigger a firmware build, not just host tests.
@@ -770,7 +771,7 @@ hostname_missing = host_body_compact.index("if (!lan_hname)", hostname_read)
 hostname_saved = host_body_compact.index("saved_errno = errno ? errno : EIO;", hostname_missing)
 hostname_return = host_body_compact.index("return saved_errno;", hostname_saved)
 assert hostname_read < hostname_missing < hostname_saved < hostname_return
-assert hostname_return < host_body_compact.index("get_ipv6_type_status(")
+assert hostname_return < host_body_compact.index("get_lan_addr6_host_snapshot_status(")
 assert hostname_return < host_body_compact.index("dnsmasq_file_open(hostname_temp)")
 assert "lan_kernel_names_apply(lan_hname, lan_dname," in host_body
 assert "int hosts_lock = prelocked_hosts_lock;" in host_body

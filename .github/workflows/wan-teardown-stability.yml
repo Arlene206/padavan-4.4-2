@@ -110,8 +110,14 @@ jobs:
           assert "snapshot.prefix_size" in reset_lan6
           assert "lan6_read_reset_snapshot(&snapshot)" in reset_lan6
           assert reset_lan6.index("if (status != 0)") < reset_lan6.index('nvram_set_temp("lan_addr6", addr6s)')
-          assert 'lan6_read_config_value_status(\n\t\t"lan_addr6"' in reload_lan6
-          assert "rc_lan_addr6_reload_from_snapshot_with_recovery(" in reload_lan6
+          reload_snapshot_read = reload_lan6.index("lan6_read_service_option_snapshot(")
+          reload_disabled = reload_lan6.index("ipv6_type == IPV6_DISABLED", reload_snapshot_read)
+          reload_apply = reload_lan6.index(
+              "rc_lan_addr6_reload_from_snapshot_with_recovery(", reload_disabled
+          )
+          assert 'lan6_read_service_option_snapshot(\n\t\t"lan_addr6"' in reload_lan6
+          assert reload_snapshot_read < reload_disabled < reload_apply
+          assert "lan6_read_config_value_status(" not in reload_lan6
           assert "rc_lan_addr6_reload_from_snapshot_with_recovery(" in lan6_policy
           assert "rc_lan_addr6_reload_apply_with_recovery(" in lan6_policy
           assert "restore_lan_addr6_for_reload" in reload_lan6

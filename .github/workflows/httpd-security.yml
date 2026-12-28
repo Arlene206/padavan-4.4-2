@@ -2247,7 +2247,7 @@ jobs:
           assert "return saved_errno;" in hosts_update
           assert "|| !lan_hname" not in hosts_update
           assert hosts_update.index("lan_hname = get_our_hostname();") < hosts_update.index("if (!lan_hname)") < hosts_update.index('"lan_domain"')
-          assert hosts_update.index("return ipv6_type_status;") < hosts_update.index("get_lan_addr6_host_snapshot_status(")
+          assert hosts_update.index("get_lan_addr6_host_snapshot_status(") < hosts_update.index("return ipv6_type_status;")
           assert hosts_update.index("return saved_errno;") < hosts_update.index("dnsmasq_file_open(hostname_temp)")
           assert '#include "dnsmasq_domain_policy.h"' in net_wan
           assert 'dnsmasq_file_publish_pair(staged_hostname_fp, hostname_temp,' in hosts_update
