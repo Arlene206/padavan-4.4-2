@@ -6374,22 +6374,22 @@ jobs:
           assert "iptv_proxy_lifecycle_lock_release(" not in wan_stop_compact
           assert 'run_wan_stop_under_vpn_lifecycle_lock(stop_wan_locked,"WANstop")' in wan_stop_compact
           stop_compact = "".join(stop_wan.split())
-          dhcp_signal = stop_compact.index("operation_status = signal_services_with_pidfiles(")
+          dhcp_signal = stop_compact.index("operation_status=signal_services_with_pidfiles(")
           dhcp_grace = stop_compact.index("service_wait_microseconds(300000U)", dhcp_signal)
-          dhcp_stop = stop_compact.index("operation_status = kill_services_with_pidfiles(", dhcp_grace)
-          iptv_lock_acquire = stop_compact.index("iptv_lock_fd = iptv_proxy_lifecycle_lock_acquire();", dhcp_stop)
+          dhcp_stop = stop_compact.index("operation_status=kill_services_with_pidfiles(", dhcp_grace)
+          iptv_lock_acquire = stop_compact.index("iptv_lock_fd=iptv_proxy_lifecycle_lock_acquire();", dhcp_stop)
           iptv_proxy_stop = stop_compact.index(
-              "iptv_stop_status = stop_iptv_proxies_locked_for_wan_teardown();",
+              "iptv_stop_status=stop_iptv_proxies_locked_for_wan_teardown();",
               iptv_lock_acquire,
           )
           wan_daemon_kill = stop_compact.index(
-              "operation_status = kill_services(svcs_wan, 3, 1);",
+              "operation_status=kill_services(svcs_wan,3,1);",
               iptv_proxy_stop,
           )
           interface_teardown = stop_compact.index(
               "wan_teardown_ifdown_interfaces(", wan_daemon_kill
           )
-          clear_state = stop_compact.index("stop_status = clear_wan_state_status();", interface_teardown)
+          clear_state = stop_compact.index("stop_status=clear_wan_state_status();", interface_teardown)
           success_unlock = stop_compact.index(
               "iptv_proxy_lifecycle_lock_release(iptv_lock_fd)", clear_state
           )
@@ -6398,7 +6398,7 @@ jobs:
               "iptv_proxy_lifecycle_lock_release(iptv_lock_fd)", abort_label
           )
           monitor_resume = stop_compact.index(
-              "resume_status = notify_run_detect_internet(2);", abort_unlock
+              "resume_status=notify_run_detect_internet(2);", abort_unlock
           )
           assert (
               dhcp_signal < dhcp_grace < dhcp_stop < iptv_lock_acquire
@@ -6406,8 +6406,8 @@ jobs:
               < clear_state < success_unlock
           )
           assert abort_label < abort_unlock < monitor_resume
-          assert "int iptv_lock_fd = -1;" in stop_wan
-          assert "if (iptv_lock_fd >= 0)" in stop_wan
+          assert "intiptv_lock_fd=-1;" in stop_compact
+          assert "if(iptv_lock_fd>=0)" in stop_compact
           assert "int pause_status, pause_errno, resume_status;" in stop_wan
           wan_auth_stop = body(stop_wan, "if (wan_teardown_authenticator_stop_allowed(ifdown_status))")
           assert "int eapol_stop_status, kabinet_stop_status;" in wan_auth_stop
