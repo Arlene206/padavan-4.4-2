@@ -760,6 +760,32 @@ wireless_restore_failure_test_fail_closed(void *opaque, int status)
     context->fail_closed_status = status;
 }
 
+
+static int
+test_auth_start_failure_cleanup_retries_orphaned_daemon(void)
+{
+    /* Failed authenticator cleanup must request a second fail-closed pass. */
+    if (wireless_restart_auth_start_cleanup_status(-EBUSY, 0) != -EBUSY ||
+        !wireless_restart_auth_start_cleanup_requires_fail_closed(-EBUSY, 0))
+        return 1;
+
+    /* Radio teardown failure also needs recovery even when auth was stopped. */
+    if (wireless_restart_auth_start_cleanup_status(0, -ENODEV) != -ENODEV ||
+        !wireless_restart_auth_start_cleanup_requires_fail_closed(0, -ENODEV))
+        return 1;
+
+    /* Preserve the first status when both teardown stages fail. */
+    if (wireless_restart_auth_start_cleanup_status(-EBUSY, -ENODEV) != -EBUSY ||
+        !wireless_restart_auth_start_cleanup_requires_fail_closed(-EBUSY, -ENODEV))
+        return 1;
+
+    if (wireless_restart_auth_start_cleanup_status(0, 0) != 0 ||
+        wireless_restart_auth_start_cleanup_requires_fail_closed(0, 0))
+        return 1;
+
+    return 0;
+}
+
 static int
 test_partial_stop_restore_failure_restarts_full_shutdown(void)
 {
