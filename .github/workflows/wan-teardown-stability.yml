@@ -211,6 +211,23 @@ jobs:
           assert "test_authenticators_stop_only_after_all_wan_interfaces_are_down" in teardown_test
           auth_gate_policy = function_body(wan_teardown_policy, "wan_teardown_authenticator_stop_allowed(")
           assert "return ifdown_status == 0;" in auth_gate_policy
+          deferred_route_down = "stop_status = wan_down_internal(man_ifname, unit, 1, 1);"
+          assert deferred_route_down in stop
+          assert stop.index(deferred_route_down) < stop.index(teardown)
+          route_down = function_body(
+              source,
+              "wan_down_internal(char *wan_ifname, int unit, int is_static, int defer_authenticator_stop)",
+          )
+          route_down_compact = "".join(route_down.split())
+          assert (
+              "if(wan_teardown_route_authenticator_stop_allowed("
+              "defer_authenticator_stop,auth_status!=0||auth_mode==1)){"
+          ) in route_down_compact
+          assert "route_status=stop_auth_kabinet();" in route_down_compact
+          route_auth_policy = function_body(
+              wan_teardown_policy, "wan_teardown_route_authenticator_stop_allowed(")
+          assert "return !defer_until_ifdown && auth_required;" in route_auth_policy
+          assert "test_route_authenticator_stop_is_deferred_for_whole_wan_teardown" in teardown_test
           assert "callback_cleanup_status = remove_cb_links();" in stop
           assert "callbacks=%d" in stop
           assert stop.index("remove_cb_links();") < stop.index(failure_gate)

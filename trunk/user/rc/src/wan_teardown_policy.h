@@ -258,4 +258,16 @@ wan_teardown_authenticator_stop_allowed(int ifdown_status)
 	return ifdown_status == 0;
 }
 
+/*
+ * Route teardown inside stop_wan_locked() is preliminary. Its Kabinet auth
+ * cleanup waits for the later checked all-WAN ifdown; normal lease-down
+ * callbacks keep the existing immediate cleanup behavior.
+ */
+static inline int
+wan_teardown_route_authenticator_stop_allowed(int defer_until_ifdown,
+					       int auth_required)
+{
+	return !defer_until_ifdown && auth_required;
+}
+
 #endif

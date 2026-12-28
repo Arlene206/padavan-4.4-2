@@ -3921,6 +3921,8 @@ remove_cb_links(void)
 
 static int
 wan_up_internal_with_route_status(char *, int, int, int *);
+static int
+wan_down_internal(char *, int, int, int);
 
 /*
  * reset_wan_vars_status() clears the prior error marker before staging the
@@ -5298,7 +5300,7 @@ stop_wan_locked(void)
 	if ((proto_status != 0 || wan_proto == IPV4_WAN_PROTO_IPOE_STATIC) &&
 	    manual_ifname_is_current_wan) {
 		errno = 0;
-		stop_status = wan_down(man_ifname, unit, 1);
+		stop_status = wan_down_internal(man_ifname, unit, 1, 1);
 		if (stop_status != 0) {
 			stop_errno = wan_teardown_first_error_errno(
 				stop_errno, stop_status, errno);
@@ -6518,7 +6520,8 @@ wan_up(char *wan_ifname, int unit, int is_static)
 }
 
 static int
-wan_down_internal(char *wan_ifname, int unit, int is_static)
+wan_down_internal(char *wan_ifname, int unit, int is_static,
+		  int defer_authenticator_stop)
 {
 	static const struct rc_wan_nvram_value statistics_clear_values[] = {
 		{ "uptime", "0" }, { "dltime", "0" },
@@ -6627,18 +6630,29 @@ wan_down_internal(char *wan_ifname, int unit, int is_static)
 				   wan_ifname, route_status);
 	}
 
-	/* Stop explicitly enabled auth; on read failure, stop defensively too. */
+	/*
+	 * A DHCP/route-down callback may stop Kabinet authentication immediately.
+	 * The explicit stop_wan path defers this cleanup until every managed WAN
+	 * interface has passed its checked ifdown, so a live endpoint never loses
+	 * its authenticator on an aborted whole-WAN teardown.
+	 */
 	if (modem_status != 0 || (!modem_unit_id && (proto_status != 0 ||
 			wan_proto == IPV4_WAN_PROTO_IPOE_STATIC ||
 			wan_proto == IPV4_WAN_PROTO_IPOE_DHCP))) {
 		auth_status = get_wan_unit_value_int_status(unit, "auth_mode", &auth_mode);
 		if (auth_status != 0) {
 			status = route_status_accumulate(status, auth_status);
-			logmessage(LOGNAME,
-				   "cannot read WAN Kabinet auth mode during teardown (status=%d); stopping defensively",
-				   auth_status);
+			if (defer_authenticator_stop)
+				logmessage(LOGNAME,
+					   "cannot read WAN Kabinet auth mode during teardown (status=%d); deferring defensive stop until checked interface shutdown",
+					   auth_status);
+			else
+				logmessage(LOGNAME,
+					   "cannot read WAN Kabinet auth mode during teardown (status=%d); stopping defensively",
+					   auth_status);
 		}
-		if (auth_status != 0 || auth_mode == 1) {
+		if (wan_teardown_route_authenticator_stop_allowed(
+				defer_authenticator_stop, auth_status != 0 || auth_mode == 1)) {
 			route_status = stop_auth_kabinet();
 			status = route_status_accumulate(status, route_status);
 			if (route_status != 0)
@@ -6889,7 +6903,7 @@ wan_down_internal(char *wan_ifname, int unit, int is_static)
 int
 wan_down(char *wan_ifname, int unit, int is_static)
 {
-	int status = wan_down_internal(wan_ifname, unit, is_static);
+	int status = wan_down_internal(wan_ifname, unit, is_static, 0);
 
 	if (status != 0)
 		logmessage(LOGNAME, "WAN route teardown incomplete on %s (error=%d)",
@@ -9300,7 +9314,7 @@ udhcpc_deconfig(char *wan_ifname, int is_zcip)
 	if (is_man)
 		cleanup_status = man_down_internal(wan_ifname, unit, reset_man_address);
 	else
-		cleanup_status = wan_down_internal(wan_ifname, unit, 0);
+		cleanup_status = wan_down_internal(wan_ifname, unit, 0, 0);
 
 	if (cleanup_status != 0)
 		logmessage(log_prefix, "route teardown incomplete on %s (error=%d)",

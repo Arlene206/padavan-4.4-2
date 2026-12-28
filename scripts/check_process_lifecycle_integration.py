@@ -2235,9 +2235,20 @@ wan_start = c_function_body(
 wan_up = net_wan.split("wan_up_internal_with_route_status(char *wan_ifname, int unit,", 1)[1].split(
     "\nint\nwan_up(", 1
 )[0]
-wan_down = net_wan.split("wan_down_internal(char *wan_ifname, int unit, int is_static)", 1)[1].split(
-    "\nint\nwan_down(", 1
-)[0]
+wan_down = net_wan.split(
+    "wan_down_internal(char *wan_ifname, int unit, int is_static, int defer_authenticator_stop)",
+    1
+)[1].split("\nint\nwan_down(", 1)[0]
+wan_down_compact = "".join(wan_down.split())
+wan_stop = c_function_body(net_wan, "stop_wan_locked(void)")
+assert "stop_status = wan_down_internal(man_ifname, unit, 1, 1);" in wan_stop
+assert wan_stop.index("stop_status = wan_down_internal(man_ifname, unit, 1, 1);") < wan_stop.index(
+    "ifdown_status = wan_teardown_ifdown_interfaces("
+)
+assert (
+    "if(wan_teardown_route_authenticator_stop_allowed("
+    "defer_authenticator_stop,auth_status!=0||auth_mode==1)){"
+) in wan_down_compact
 # Compare source tokens rather than relying on indentation after
 # a multiline call's opening parenthesis.
 wan_start_compact = "".join(wan_start.split())

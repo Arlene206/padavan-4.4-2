@@ -9,7 +9,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Current production source baseline: WAN authentication teardown fix `a45cbc8e5a6b1618603db7001b21baac61fdc6bb`, with earlier 802.1X boot rollback and PID 1 shutdown fixes retained in its ancestry. Live `main` tip before this checker repair is `b5c7f06faaa29ec6b7e59f556c381eac4321e277` (workflow/records only; no new product C source change).
+- Product-source baseline before this patch: WAN authentication teardown fix `a45cbc8e5a6b1618603db7001b21baac61fdc6bb`, with 802.1X boot rollback and PID 1 shutdown fixes in its ancestry. Parent `740d9863e89bf052b19c56123b549aad94ded34d` is the HTTPD checker/documentation correction; this session adds the static-route deferral source slice.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`.
 - No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions; no local build/test execution is claimed.
@@ -56,22 +56,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- P1 wireless 802.1X boot rollback and normal PID 1 shutdown preserve the authenticator until each band's VIF teardown is confirmed. Earlier source fixes remain in the ancestry of the current WAN source baseline; dedicated boot rollback #52203997658 PASS and Process lifecycle integration #52204233208 PASS.
-- P1 WAN teardown source fix `a45cbc8e5a6b1618603db7001b21baac61fdc6bb` keeps EAPOL/Kabinet daemons running until all managed WAN interfaces are confirmed down. An ifdown failure preserves authentication and resumes monitoring; successful ifdown attempts both auth stops and aggregates errors.
-- HTTPD exact-head run #52205002161 failed on `b5c7f06faaa29ec6b7e59f556c381eac4321e277` only because the shared checker still expected the old outer-scope EAPOL/Kabinet declarations. The actual source correctly scopes those declarations inside `if (wan_teardown_authenticator_stop_allowed(ifdown_status))`; this commit updates the checker to assert the outer pause/resume declaration and inner auth declaration separately. Keep the RC source path trigger because the HTTPD workflow reads `net_wan.c`.
-- Exact WAN teardown #52205002248 PASS on `b5c7f06faaa29ec6b7e59f556c381eac4321e277`; Process inventory #52204804757 PASS on the WAN source SHA.
+- P1 wireless 802.1X boot rollback and normal PID 1 shutdown preserve the authenticator until each band's VIF teardown is confirmed.
+- P1 WAN teardown now covers the static/protocol-unknown preliminary route-down phase as well as the final all-interface ifdown. `stop_wan_locked()` passes a defer flag to `wan_down_internal()` so it does not stop Kabinet during preliminary cleanup; the daemon is stopped only after all managed WAN interfaces are confirmed down. Public `wan_down()` and DHCP lease callbacks retain their immediate non-deferred auth cleanup semantics.
+- Added a GNU89 policy regression and exact source-order checks in the WAN and Process lifecycle workflows. HTTPD's stale declaration assertion was corrected in parent `740d9863e89bf052b19c56123b549aad94ded34d`.
 
 ## Verification boundary
 
-- Current product-source baseline: `a45cbc8e5a6b1618603db7001b21baac61fdc6bb`. This commit changes the HTTPD workflow source contract and canonical records only.
-- Exact WAN teardown #52205002248 PASS on `b5c7f06faaa29ec6b7e59f556c381eac4321e277`; Process inventory #52204804757 PASS on `a45cbc8e5a6b1618603db7001b21baac61fdc6bb`; 802.1X boot rollback #52203997658 PASS on its exact source SHA; Process lifecycle integration #52204233208 PASS on its exact checker SHA.
-- HTTPD #52205002161 FAIL on `b5c7f06faaa29ec6b7e59f556c381eac4321e277` only at the stale declaration assertion in “Verify bounded service termination and WAN stop failure gates”; the preceding 47 job steps passed. Exact-head rerun is required after this repair.
-- XY-C1 #52204804692 and Wireless DBDC #52204804740 remained IN_PROGRESS on `a45cbc8e5a6b1618603db7001b21baac61fdc6bb` at last check. No local build, current-tree MIPS L3, or physical-router L4 claim.
+- Parent checkpoint: `740d9863e89bf052b19c56123b549aad94ded34d`; immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- WAN workflow on `b5c7f06faaa29ec6b7e59f556c381eac4321e277`: #52205002248 PASS. HTTPD #52205002161 failed on that SHA at a stale declaration-scope assertion; parent `740d9863e89bf052b19c56123b549aad94ded34d` corrects it by checking the nested auth-stop block.
+- This commit fixes the remaining static/protocol-unknown route path that could stop Kabinet before final WAN interface teardown. Exact-head WAN, Process lifecycle, HTTPD and XY-C1 Actions are pending. No local compile, MIPS L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and immutable backup; confirm this checker/record commit is the current main tip.
-2. Check exact-head HTTPD Authentication and Security Regression; confirm the previously failing “bounded service termination and WAN stop failure gates” step now passes. Check AI handoff docs and workflow-size guard on the same SHA.
-3. Recheck XY-C1 #52204804692 and Wireless DBDC #52204804740 on exact source SHA `a45cbc8e5a6b1618603db7001b21baac61fdc6bb`; record the real Build/TRX/artifact result without inferring L3 from host checks.
-4. Continue the P1 startup/shutdown review only for a concrete, caller-backed ordering or status-propagation defect; preserve completed 802.1X and WAN authentication rollback gates.
-5. Keep the backup immutable. Physical-router L4 remains unverified.
+1. Refresh live `main` and immutable backup; check exact-head WAN teardown, Process lifecycle, HTTPD security and XY-C1 firmware Actions for the static-route auth-deferral commit.
+2. Inspect any failed job log, particularly the new four-argument `wan_down_internal()` contract, defer gate, and whether the final ifdown gate remains the only place the whole-WAN path stops Kabinet.
+3. Recheck any still-running XY-C1 / Wireless DBDC production builds from the prior WAN source milestone.
+4. Continue only with a caller-backed startup/shutdown defect and a regression. Keep physical-router L4 explicitly unverified.
