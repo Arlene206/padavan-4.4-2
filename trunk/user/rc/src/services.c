@@ -315,14 +315,49 @@ services_reconcile_protected_listener_boot_mode(void)
 int
 services_protected_listener_start_status(const char *service_name)
 {
-	int status = firewall_startup_policy_protected_listener_start_status(
-		protected_listeners_boot_start_allowed);
+	int is_ap_mode = 0;
+	int mode_read_status;
+	int status;
+
+	/*
+	 * This is the final authorization boundary and runs inside several
+	 * service lifecycle locks. Keep it side-effect-free apart from latching
+	 * stale state: global listener-stop reconciliation runs before dispatch,
+	 * never while a per-service lock is held.
+	 */
+	errno = 0;
+	mode_read_status = get_ap_mode_status(&is_ap_mode);
+	status = firewall_startup_policy_protected_listener_live_start_status(
+		protected_listeners_boot_mode_read_status,
+		protected_listeners_boot_is_ap_mode,
+		protected_listeners_runtime_mode_state,
+		protected_listeners_boot_start_allowed,
+		mode_read_status, is_ap_mode);
+
+	if (mode_read_status != 0 ||
+	    (mode_read_status == 0 && is_ap_mode &&
+	     protected_listeners_runtime_mode_state !=
+		FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED) ||
+	    (mode_read_status == 0 && !is_ap_mode &&
+	     protected_listeners_runtime_mode_state !=
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED)) {
+		/*
+		 * Force the next PID 1 pre-dispatch pass to complete containment.
+		 * Do not call the stop registry here: callers may own a service lock.
+		 */
+		protected_listeners_runtime_mode_state =
+			FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
+		protected_listeners_boot_start_allowed = 0;
+	}
 
 	if (status != 0) {
 		errno = status;
 		logmessage(LOGNAME,
-			   "refusing %s startup because router firewall readiness is unverified (status=%d)",
-			   service_name ? service_name : "protected listener", status);
+			   "refusing %s startup because live mode containment or router firewall authorization is unverified (mode_status=%d AP=%d runtime_state=%d authorization=%d status=%d)",
+			   service_name ? service_name : "protected listener",
+			   mode_read_status, is_ap_mode,
+			   protected_listeners_runtime_mode_state,
+			   protected_listeners_boot_start_allowed, status);
 	}
 	return status;
 }

@@ -136,6 +136,33 @@ firewall_startup_policy_protected_listener_start_status(int start_allowed)
 	return start_allowed ? 0 : EACCES;
 }
 
+/*
+ * A cached router grant is not enough after a mode transition. Local
+ * listeners may start in AP only after the AP containment pass completed;
+ * router mode requires the original router boot grant and a verified router
+ * runtime state. Unknown or transitional state remains fail-closed.
+ */
+static inline int
+firewall_startup_policy_protected_listener_live_start_status(
+	int boot_mode_read_status, int boot_is_ap_mode,
+	int runtime_mode_state, int start_allowed,
+	int current_mode_read_status, int current_is_ap_mode)
+{
+	if (current_mode_read_status != 0)
+		return current_mode_read_status > 0 ? current_mode_read_status : EIO;
+	if (current_is_ap_mode == 1)
+		return runtime_mode_state ==
+			FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED &&
+		       start_allowed == 1 ? 0 : EACCES;
+	if (current_is_ap_mode != 0)
+		return EINVAL;
+	if (boot_mode_read_status != 0 || boot_is_ap_mode ||
+	    runtime_mode_state != FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED ||
+	    start_allowed != 1)
+		return EACCES;
+	return 0;
+}
+
 typedef int (*firewall_startup_policy_listener_stop_fn)(void);
 struct firewall_startup_policy_listener_stop_result {
 	int status;

@@ -175,6 +175,45 @@ test_runtime_protected_listener_start_requires_verified_firewall(void)
 }
 
 static void
+test_protected_listener_live_mode_gate_requires_containment(void)
+{
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		0, 0, FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED,
+		1, 0, 0) == 0);
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		0, 0, FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED,
+		1, 0, 0) == EACCES);
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		0, 0, FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED,
+		1, 0, 1) == EACCES);
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		0, 0, FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED,
+		1, 0, 1) == 0);
+	/* AP-to-router cannot reuse a local AP exception or a stale AP grant. */
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		0, 1, FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED,
+		1, 0, 0) == EACCES);
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		0, 1, FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED,
+		0, 0, 0) == EACCES);
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		EIO, 0, FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED,
+		1, 0, 0) == EACCES);
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		0, 0, FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED,
+		1, EIO, 0) == EIO);
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		0, 0, FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED,
+		1, -1, 0) == EIO);
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		0, 0, FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED,
+		1, 0, 2) == EINVAL);
+	assert(firewall_startup_policy_protected_listener_live_start_status(
+		0, 0, FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED,
+		0, 0, 0) == EACCES);
+}
+
+static void
 test_runtime_listener_refresh_does_not_reuse_ap_boot_exception(void)
 {
 	/* AP boot is allowed locally, but does not authorize a later router mode. */
@@ -559,6 +598,7 @@ main(void)
 	test_upnp_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_protected_listeners_require_verified_router_firewall();
 	test_runtime_protected_listener_start_requires_verified_firewall();
+	test_protected_listener_live_mode_gate_requires_containment();
 	test_runtime_listener_refresh_does_not_reuse_ap_boot_exception();
 	test_wan_only_router_transition_revokes_ap_boot_listener_exception();
 	test_ap_boot_listener_runtime_mode_reconciliation();

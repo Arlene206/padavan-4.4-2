@@ -191,6 +191,15 @@ assert "test_remote_listener_start_requires_live_router_mode" in (
     (RC / "tests/firewall_startup_policy.c").read_text()
 )
 
+protected_gate = body(SERVICES, "services_protected_listener_start_status(const char *service_name)")
+assert "get_ap_mode_status(&is_ap_mode)" in protected_gate
+assert "firewall_startup_policy_protected_listener_live_start_status(" in protected_gate
+assert "FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED" in protected_gate
+assert "protected_listeners_boot_start_allowed = 0;" in protected_gate
+assert "test_protected_listener_live_mode_gate_requires_containment" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
+
 mode_reconcile = body(SERVICES, "services_reconcile_protected_listener_boot_mode(void)")
 assert "firewall_startup_policy_runtime_listener_mode_refresh_required(" in mode_reconcile
 assert "protected_listeners_runtime_mode_state" in mode_reconcile
