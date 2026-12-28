@@ -7640,10 +7640,12 @@ start_stor_apps(void)
 }
 
 
-/* A failed service-stop preflight leaves the storage mounted. Restore the
- * configured storage daemons that were stopped earlier in the sequence before
- * releasing the operation lock; start routines are tri-state/idempotent and
- * refuse duplicate launches when a daemon is still RUNNING or UNKNOWN. */
+/* A failed service-stop preflight leaves storage mounted. PID 1 can
+ * restore stopped daemons synchronously because it owns authoritative LAN
+ * readiness; short-lived RC applets must return a retry request so their
+ * caller can queue a PID 1 start after releasing storage_operation_lock.
+ * Start routines remain tri-state/idempotent and refuse duplicate launches
+ * when a daemon is still RUNNING or UNKNOWN. */
 static int
 storage_queue_rollback_start_retry(const char *operation, int *saved_errno)
 {
