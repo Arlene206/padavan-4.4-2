@@ -1054,6 +1054,7 @@ static void stop_handler(int sig UNUSED_PARAM)
 
 	while (1) {
 		pid_t wpid;
+		int wait_error;
 
 		if (bb_got_signal == SIGCONT)
 			break;
@@ -1068,13 +1069,23 @@ static void stop_handler(int sig UNUSED_PARAM)
 		 * waitable until SIGCONT resumes the main loop.
 		 */
 		if (init_reap_queue_has_capacity(&pending_reaped_children)) {
+			errno = 0;
 			wpid = wait_any_nohang(NULL);
-			if (wpid > 0
-			 && init_reap_queue_push(&pending_reaped_children, wpid) != 0) {
-				message(L_LOG | L_CONSOLE,
-					"cannot queue reaped init child %d from PID1 stop handler",
-					wpid);
-				pause_and_low_level_reboot(RB_HALT_SYSTEM);
+			if (wpid > 0) {
+				if (init_reap_queue_push(&pending_reaped_children, wpid) != 1) {
+					message(L_LOG | L_CONSOLE,
+						"cannot queue reaped init child %d from PID1 stop handler",
+						wpid);
+					pause_and_low_level_reboot(RB_HALT_SYSTEM);
+				}
+			} else {
+				wait_error = init_waitpid_unexpected_error(wpid, errno);
+				if (wait_error != 0) {
+					message(L_LOG | L_CONSOLE,
+						"cannot inspect init child status from PID1 stop handler: %s",
+						strerror(wait_error));
+					pause_and_low_level_reboot(RB_HALT_SYSTEM);
+				}
 			}
 		}
 		sleep(1);

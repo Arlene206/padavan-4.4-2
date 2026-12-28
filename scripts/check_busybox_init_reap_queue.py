@@ -33,8 +33,14 @@ stop_handler = section(
 assert "wait_any_nohang(NULL)" in stop_handler
 assert "init_reap_queue_has_capacity" in stop_handler
 assert "if (wpid > 0" in stop_handler
-assert "init_reap_queue_push(&pending_reaped_children, wpid) != 0" in stop_handler
+assert "init_reap_queue_push(&pending_reaped_children, wpid) != 1" in stop_handler
 assert "cannot queue reaped init child" in stop_handler
+assert "wait_error = init_waitpid_unexpected_error(wpid, errno);" in stop_handler
+assert "cannot inspect init child status from PID1 stop handler" in stop_handler
+assert stop_handler.index("wait_any_nohang(NULL)") < stop_handler.index(
+    "init_waitpid_unexpected_error(wpid, errno)"
+)
+assert "errno = 0;" in stop_handler
 assert "init_reap_queue_push" in stop_handler
 assert "if (signal(SIGCONT, record_signo) == SIG_ERR)" in stop_handler
 assert "cannot install PID1 SIGCONT handler" in stop_handler
