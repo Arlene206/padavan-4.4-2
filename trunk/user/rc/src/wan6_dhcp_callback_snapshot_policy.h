@@ -99,4 +99,16 @@ wan6_dhcp_callback_snapshot_read_with(
 	return status;
 }
 
+/*
+ * Resolver refresh may acquire the DNSMasq lifecycle lock. The IPv6 restart
+ * path takes that lock before stopping dhcp6c, so a callback must release its
+ * session fence before it can wait for resolver/DNSMasq reconciliation.
+ */
+static inline int
+wan6_dhcp_callback_refresh_dns_after_unlock(int refresh_required,
+					    int unlock_status)
+{
+	return refresh_required != 0 && unlock_status == 0;
+}
+
 #endif /* PADAVAN_WAN6_DHCP_CALLBACK_SNAPSHOT_POLICY_H */

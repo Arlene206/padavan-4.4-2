@@ -315,6 +315,32 @@ assert "wan6_dhcp_callback_snapshot_read_with(" in callback_reader
 callback_main = function_body(wan6, "int dhcp6c_main(int argc, char **argv)")
 assert "wan6_read_dhcp_callback_snapshot(&callback_snapshot)" in callback_main
 assert "callback_snapshot.ipv6_type" in callback_main
+callback_dns_pending = callback_main.index(
+    "dns_refresh_pending = wan6_dns_refresh_required(dns_status);"
+)
+callback_session_unlock = callback_main.index(
+    "dhcp6c_callback_session_unlock(callback_fd)", callback_dns_pending
+)
+callback_dns_defer = callback_main.index(
+    "wan6_dhcp_callback_refresh_dns_after_unlock(", callback_session_unlock
+)
+callback_dns_refresh = callback_main.index(
+    'refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0)',
+    callback_dns_defer,
+)
+callback_error_return = callback_main.index(
+    "if (callback_status < 0)", callback_dns_refresh
+)
+assert (
+    callback_dns_pending < callback_session_unlock < callback_dns_defer
+    < callback_dns_refresh < callback_error_return
+)
+assert "refresh_resolvconf_nonfatal(" not in callback_main[:callback_session_unlock]
+callback_refresh_policy = function_body(
+    wan6_callback_policy, "wan6_dhcp_callback_refresh_dns_after_unlock("
+)
+assert "refresh_required != 0 && unlock_status == 0" in callback_refresh_policy
+assert "test_dns_refresh_waits_until_callback_lock_is_released" in wan6_callback_test
 assert "callback_snapshot.lan6_auto" in callback_main
 assert "callback_snapshot.dns6_auto" in callback_main
 assert "get_ipv6_type_status(" not in callback_main

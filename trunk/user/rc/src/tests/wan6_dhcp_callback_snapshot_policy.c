@@ -296,6 +296,15 @@ test_missing_service_selector_means_disabled_without_flag_reads(void)
 	assert(snapshot.lan6_auto == 0 && snapshot.dns6_auto == 0);
 }
 
+static void
+test_dns_refresh_waits_until_callback_lock_is_released(void)
+{
+	assert(wan6_dhcp_callback_refresh_dns_after_unlock(1, 0) == 1);
+	assert(wan6_dhcp_callback_refresh_dns_after_unlock(0, 0) == 0);
+	assert(wan6_dhcp_callback_refresh_dns_after_unlock(1, EBUSY) == 0);
+	assert(wan6_dhcp_callback_refresh_dns_after_unlock(1, -1) == 0);
+}
+
 int
 main(void)
 {
@@ -307,6 +316,7 @@ main(void)
 	test_non_boolean_auto_flag_is_rejected();
 	test_close_error_invalidates_the_whole_callback_snapshot();
 	test_missing_service_selector_means_disabled_without_flag_reads();
+	test_dns_refresh_waits_until_callback_lock_is_released();
 	puts("WAN DHCPv6 callback configuration snapshot regression: PASS");
 	return 0;
 }

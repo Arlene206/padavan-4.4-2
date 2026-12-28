@@ -2518,6 +2518,7 @@ int dhcp6c_main(int argc, char **argv)
 	int ipv6_type, dns6_auto, lan6_auto;
 	int callback_fd, unlock_status, callback_status = 0, saved_errno = 0;
 	int dns_status, dns_errno, settings_status, lan_addr_status, unlock_errno;
+	int dns_refresh_pending = 0;
 	unsigned long generation;
 	char *dns6_new;
 	char addr6s[INET6_ADDRSTRLEN + 5];
@@ -2606,9 +2607,8 @@ int dhcp6c_main(int argc, char **argv)
 	if (dns6_auto) {
 		dns6_new = getenv("new_domain_name_servers");
 		dns_status = store_wan_dns6(dns6_new);
-		if (wan6_dns_refresh_required(dns_status))
-			refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0);
-		else if (dns_status < 0) {
+		dns_refresh_pending = wan6_dns_refresh_required(dns_status);
+		if (!dns_refresh_pending && dns_status < 0) {
 			dns_errno = errno ? errno : EIO;
 			if (callback_status == 0) {
 				callback_status = dns_status;
@@ -2622,6 +2622,20 @@ int dhcp6c_main(int argc, char **argv)
 
 	unlock_status = dhcp6c_callback_session_unlock(callback_fd);
 	unlock_errno = unlock_status != 0 ? (errno > 0 ? errno : EIO) : 0;
+
+	/*
+	 * The IPv6 restart path owns the DNSMasq lifecycle lock before stopping
+	 * dhcp6c. Never wait for that lock while holding the callback-session
+	 * lock: release the callback fence first, then reconcile resolver state.
+	 */
+	if (wan6_dhcp_callback_refresh_dns_after_unlock(
+		dns_refresh_pending, unlock_status)) {
+		refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0);
+	} else if (dns_refresh_pending) {
+		logmessage("DHCPv6 WAN Client",
+			   "skipping DNS reconciliation because callback-session unlock was not confirmed (status=%d)",
+			   unlock_status);
+	}
 	if (callback_status < 0) {
 		if (unlock_status != 0)
 			logmessage("DHCPv6 WAN Client",
