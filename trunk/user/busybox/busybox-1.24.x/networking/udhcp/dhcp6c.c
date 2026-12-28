@@ -294,6 +294,10 @@ int client6_start(struct dhcp6_if *ifp)
 	if (!dhcp6c_ia_client_start_allowed(ifp->shutting_down, ifp->restart_pending))
 		return 0;
 
+	/* Each new Solicit exchange gets a fresh Advertise consistency set. */
+	dhcp6c_max_rt_advertise_reset(&ifp->sol_max_rt_advertise);
+	dhcp6c_max_rt_advertise_reset(&ifp->inf_max_rt_advertise);
+
 	/* create an event for the initial delay */
 	ev = dhcp6_create_event(ifp, DHCP6S_INIT);
 
@@ -1107,22 +1111,42 @@ static void client6_recv(void)
 #endif
 
 	/*
-	 * RFC 8415 requires valid maximum-retransmission options to be
-	 * honored even when the Advertise/Reply is otherwise unusable or
-	 * carries a failure Status Code. Keep overrides per interface.
+	 * RFC 9915 requires processing both options in Advertise and Reply,
+	 * even when those messages carry a failure Status Code or are
+	 * otherwise discarded. Advertise values are reconciled across the
+	 * complete Solicit round; Reply values immediately update the link.
 	 */
 	if (optinfo.sol_max_rt >= 0 &&
 	    dhcp6c_max_rt_message_allowed(DHCP6C_SOL_MAX_RT_OPTION,
-		dh6->dh6_msgtype, DH6_ADVERTISE, DH6_REPLY))
-		dhcp6c_max_rt_apply(&ifp->sol_max_rt, &ev->max_retrans_time,
-			(uint32_t)optinfo.sol_max_rt,
-			ev->state == DHCP6S_SOLICIT);
+		dh6->dh6_msgtype, DH6_ADVERTISE, DH6_REPLY)) {
+		if (dh6->dh6_msgtype == DH6_ADVERTISE) {
+			if (dhcp6c_max_rt_advertise_update(
+				    &ifp->sol_max_rt_advertise,
+				    (uint32_t)optinfo.sol_max_rt, &ifp->sol_max_rt) &&
+			    ev->state == DHCP6S_SOLICIT)
+				ev->max_retrans_time = (long)dhcp6c_max_rt_milliseconds(
+					ifp->sol_max_rt);
+		} else {
+			dhcp6c_max_rt_apply(&ifp->sol_max_rt,
+				&ev->max_retrans_time,
+				(uint32_t)optinfo.sol_max_rt,
+				ev->state == DHCP6S_SOLICIT);
+		}
+	}
 	if (optinfo.inf_max_rt >= 0 &&
 	    dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION,
-		dh6->dh6_msgtype, DH6_ADVERTISE, DH6_REPLY))
-		dhcp6c_max_rt_apply(&ifp->inf_max_rt, &ev->max_retrans_time,
-			(uint32_t)optinfo.inf_max_rt,
-			ev->state == DHCP6S_INFOREQ);
+		dh6->dh6_msgtype, DH6_ADVERTISE, DH6_REPLY)) {
+		if (dh6->dh6_msgtype == DH6_ADVERTISE) {
+			dhcp6c_max_rt_advertise_update(
+				&ifp->inf_max_rt_advertise,
+				(uint32_t)optinfo.inf_max_rt, &ifp->inf_max_rt);
+		} else {
+			dhcp6c_max_rt_apply(&ifp->inf_max_rt,
+				&ev->max_retrans_time,
+				(uint32_t)optinfo.inf_max_rt,
+				ev->state == DHCP6S_INFOREQ);
+		}
+	}
 
 	switch (dh6->dh6_msgtype) {
 	case DH6_ADVERTISE:

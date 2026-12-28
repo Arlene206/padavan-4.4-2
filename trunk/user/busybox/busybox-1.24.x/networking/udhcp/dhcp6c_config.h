@@ -84,6 +84,8 @@ struct pool_conf {
 	struct in6_addr max;
 };
 
+#include "dhcp6c_max_rt_policy.h"
+
 /* per-interface information */
 struct dhcp6_if {
 /*	struct dhcp6_if *next;*/
@@ -105,6 +107,9 @@ struct dhcp6_if {
 	/* Retain server retransmission overrides across configuration reloads. */
 	uint32_t sol_max_rt;
 	uint32_t inf_max_rt;
+	/* Per-Solicit aggregation of values received in Advertise messages. */
+	struct dhcp6c_max_rt_advertise_state sol_max_rt_advertise;
+	struct dhcp6c_max_rt_advertise_state inf_max_rt_advertise;
 #define DHCIFF_INFO_ONLY    0x1
 #define DHCIFF_RAPID_COMMIT 0x2
 

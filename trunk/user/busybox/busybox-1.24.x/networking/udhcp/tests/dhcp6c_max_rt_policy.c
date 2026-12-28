@@ -44,14 +44,59 @@ test_max_rt_options_are_restricted_to_valid_message_types(void)
 	    information_request, advertise, reply));
 
 	assert(dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION,
-	    reply, advertise, reply));
-	assert(!dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION,
 	    advertise, advertise, reply));
+	assert(dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION,
+	    reply, advertise, reply));
 	assert(!dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION,
 	    solicit, advertise, reply));
 	assert(!dhcp6c_max_rt_message_allowed(DHCP6C_INF_MAX_RT_OPTION,
 	    information_request, advertise, reply));
 	assert(!dhcp6c_max_rt_message_allowed(999, reply, advertise, reply));
+}
+
+static void
+test_advertise_max_rt_values_require_consensus(void)
+{
+	struct dhcp6c_max_rt_advertise_state state;
+	uint32_t configured_seconds = 0U;
+
+	dhcp6c_max_rt_advertise_reset(&state);
+	assert(!state.seen);
+	assert(!state.conflict);
+	assert(dhcp6c_max_rt_advertise_update(&state, 7200U,
+	    &configured_seconds));
+	assert(state.seen && !state.conflict);
+	assert(state.value == 7200U);
+	assert(configured_seconds == 7200U);
+
+	/* Every Advertise carrying the option must agree. */
+	assert(dhcp6c_max_rt_advertise_update(&state, 7200U,
+	    &configured_seconds));
+	assert(configured_seconds == 7200U);
+	assert(dhcp6c_max_rt_advertise_update(&state, 3600U,
+	    &configured_seconds));
+	assert(state.conflict);
+	assert(configured_seconds == 0U);
+	assert(dhcp6c_max_rt_resolve(configured_seconds) == 3600U);
+
+	/* A later matching Advertise cannot clear an already observed conflict. */
+	assert(dhcp6c_max_rt_advertise_update(&state, 7200U,
+	    &configured_seconds));
+	assert(configured_seconds == 0U);
+	assert(state.conflict);
+
+	/* Invalid values are ignored and cannot create or clear a conflict. */
+	assert(!dhcp6c_max_rt_advertise_update(&state, 59U,
+	    &configured_seconds));
+	assert(configured_seconds == 0U);
+	assert(state.conflict);
+
+	/* A fresh Solicit round starts a new independent consensus set. */
+	dhcp6c_max_rt_advertise_reset(&state);
+	assert(!state.seen && !state.conflict);
+	assert(dhcp6c_max_rt_advertise_update(&state, 86400U,
+	    &configured_seconds));
+	assert(configured_seconds == 86400U);
 }
 
 static void
@@ -96,7 +141,8 @@ main(void)
 {
 	test_max_rt_value_range_and_defaults();
 	test_max_rt_options_are_restricted_to_valid_message_types();
-		test_server_override_is_persisted_and_applied_only_to_matching_exchange();
+	test_advertise_max_rt_values_require_consensus();
+	test_server_override_is_persisted_and_applied_only_to_matching_exchange();
 	test_only_matching_exchange_requests_max_rt_option();
 	puts("DHCPv6 SOL_MAX_RT/INF_MAX_RT negotiation policy: PASS");
 	return 0;

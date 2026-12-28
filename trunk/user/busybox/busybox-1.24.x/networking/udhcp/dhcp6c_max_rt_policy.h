@@ -1,4 +1,4 @@
-/* DHCPv6 SOL_MAX_RT and INF_MAX_RT parameter policy (RFC 8415/RFC 7083). */
+/* DHCPv6 SOL_MAX_RT and INF_MAX_RT parameter policy (RFC 9915). */
 #ifndef DHCP6C_MAX_RT_POLICY_H
 #define DHCP6C_MAX_RT_POLICY_H
 
@@ -36,19 +36,63 @@ dhcp6c_max_rt_milliseconds(uint32_t configured_seconds)
  * matching exchange is already active, update its live retransmission cap.
  */
 /*
- * RFC 9915 Table 5 permits SOL_MAX_RT in Advertise and Reply, while
- * INF_MAX_RT is valid only in Reply. Ignore either option in other messages.
+ * RFC 9915 Section 18.2.9 requires processing both options in Advertise;
+ * Section 18.2.10 requires processing both in Reply.
  */
 static inline int
 dhcp6c_max_rt_message_allowed(int option_code, int message_type,
 	int advertise_type, int reply_type)
 {
-	if (option_code == DHCP6C_SOL_MAX_RT_OPTION)
+	if (option_code == DHCP6C_SOL_MAX_RT_OPTION ||
+	    option_code == DHCP6C_INF_MAX_RT_OPTION)
 		return message_type == advertise_type ||
 			message_type == reply_type;
-	if (option_code == DHCP6C_INF_MAX_RT_OPTION)
-		return message_type == reply_type;
 	return 0;
+}
+
+struct dhcp6c_max_rt_advertise_state {
+	uint32_t value;
+	int seen;
+	int conflict;
+};
+
+/*
+ * RFC 9915 Section 18.2.9: use a value from Advertise messages only when all
+ * Advertise messages containing that option agree. A conflict selects the
+ * protocol default (represented by zero) for the rest of this Solicit round.
+ */
+static inline void
+dhcp6c_max_rt_advertise_reset(struct dhcp6c_max_rt_advertise_state *state)
+{
+	state->value = 0U;
+	state->seen = 0;
+	state->conflict = 0;
+}
+
+static inline int
+dhcp6c_max_rt_advertise_update(
+	struct dhcp6c_max_rt_advertise_state *state,
+	uint32_t received_seconds, uint32_t *configured_seconds)
+{
+	if (!dhcp6c_max_rt_value_valid(received_seconds))
+		return 0;
+
+	if (state->conflict) {
+		*configured_seconds = 0U;
+		return 1;
+	}
+
+	if (!state->seen) {
+		state->value = received_seconds;
+		state->seen = 1;
+	} else if (state->value != received_seconds) {
+		state->conflict = 1;
+		*configured_seconds = 0U;
+		return 1;
+	}
+
+	*configured_seconds = state->value;
+	return 1;
 }
 
 static inline int
