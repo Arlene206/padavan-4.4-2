@@ -245,7 +245,10 @@ if [ "$1" == "-l" ] ; then
 	size_var="1M"
 fi
 
-required_mount -t tmpfs tmpfs /dev   -o size=8K || exit 1
+# /dev is a privileged namespace. The sticky tmpfs default (01777) still
+# lets other users squat on device names that have not been created yet.
+# Individual device-node modes control access; the directory itself stays private.
+required_mount -t tmpfs tmpfs /dev   -o size=8K,mode=0755 || exit 1
 # Linux 4.4 tmpfs defaults its root directory to 01777. Keep the
 # system configuration namespace private before publishing trusted CA files.
 required_mount -t tmpfs tmpfs /etc   -o size=$size_etc,noatime,mode=0755 || exit 1

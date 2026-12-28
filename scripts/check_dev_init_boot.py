@@ -171,7 +171,7 @@ normalized = [" ".join(line.split()) for line in script.splitlines()]
 required_mounts = (
     "required_mount -t proc proc /proc || exit 1",
     "required_mount -t sysfs sysfs /sys || exit 1",
-    "required_mount -t tmpfs tmpfs /dev -o size=8K || exit 1",
+    "required_mount -t tmpfs tmpfs /dev -o size=8K,mode=0755 || exit 1",
     "required_mount -t tmpfs tmpfs /etc -o size=$size_etc,noatime,mode=0755 || exit 1",
     "required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1",
     "required_mount -t tmpfs tmpfs /tmp -o size=$size_tmp || exit 1",
@@ -194,7 +194,13 @@ watchdog_lock_provision = normalized.index(
     "required_lock_file /tmp/watchdog.lock || exit 1")
 samba_lock_provision = normalized.index(
     "required_lock_file /tmp/samba-config.lock || exit 1")
+dev_mount = normalized.index(
+    "required_mount -t tmpfs tmpfs /dev -o size=8K,mode=0755 || exit 1"
+)
 mdev_scan = normalized.index("mdev -s || exit 1")
+assert dev_mount < mdev_scan, (
+    "/dev must be mounted without world-writable sticky permissions before mdev coldplug"
+)
 file_lock = c_function(file_lock_source, "file_lock(char *tag)")
 file_lock_compact = " ".join(file_lock.split())
 assert '#define BIN_SEM_LOCK_DIR "/var/lock"' in file_lock_source
