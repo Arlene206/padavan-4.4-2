@@ -1240,6 +1240,53 @@ init_schedule_alarm_earliest(unsigned int seconds)
 	}
 }
 
+/*
+ * Restore PID 1's pre-wait signal mask. If that fails, explicitly unblock the
+ * full queued-work set. If both operations fail, keep reaping children and
+ * retry the unblock before the main loop can wait or re-block those signals.
+ */
+static int
+init_main_loop_restore_work_mask(int *original_mask_ready,
+				 int *wait_mask_ready,
+				 int *work_mask_recovery_pending,
+				 const sigset_t *original_mask,
+				 const sigset_t *wait_mask,
+				 const char *operation)
+{
+	int fallback_status = 0;
+	int restore_status;
+
+	if (!original_mask_ready || !wait_mask_ready ||
+	    !work_mask_recovery_pending || !wait_mask || !operation ||
+	    (*original_mask_ready && !original_mask))
+		return EINVAL;
+	if (!*original_mask_ready)
+		return 0;
+
+	restore_status = pid1_signal_alarm_fallback_wait_restore_mask(
+		*original_mask_ready, original_mask, wait_mask,
+		sigprocmask, &fallback_status);
+	if (restore_status == 0)
+		return 0;
+
+	*wait_mask_ready = 0;
+	signal_state.reap_pending = 1;
+	if (fallback_status == 0) {
+		/* The previous saved mask is no longer authoritative; capture a fresh one. */
+		*original_mask_ready = 0;
+		logmessage(LOGNAME,
+			   "PID 1 could not %s (status=%d); queued-work signals were safely unblocked",
+			   operation, restore_status);
+	} else {
+		*work_mask_recovery_pending = 1;
+		pid1_sigchld_reap_polling = 1;
+		logmessage(LOGNAME,
+			   "PID 1 could not %s or unblock queued-work signals (status=%d, fallback_status=%d); bounded recovery polling active",
+			   operation, restore_status, fallback_status);
+	}
+	return restore_status;
+}
+
 
 void
 init_main_loop(void)
@@ -1274,6 +1321,7 @@ init_main_loop(void)
 	int wait_mask_build_status = 0;
 	int wait_mask_ready = 0;
 	int original_mask_ready = 0;
+	int work_mask_recovery_pending = 0;
 	init_mdev_retry_state_t mdev_retry_state = { 0 };
 	int i;
 	sigset_t wait_mask, original_mask;
@@ -1541,8 +1589,35 @@ init_main_loop(void)
 
 	/* Loop forever */
 	for (;;) {
+		/*
+		 * A failed SIG_SETMASK plus failed SIG_UNBLOCK must never strand PID 1
+		 * with notifications and child-exit signals permanently blocked.
+		 * Retry outside the wait loop, with one-second pacing and child polling.
+		 */
+		if (work_mask_recovery_pending) {
+			mask_status = init_signal_mask_update(
+				SIG_UNBLOCK, &wait_mask, NULL,
+				"retry unblocking queued work signals after mask recovery failure");
+			if (mask_status == 0) {
+				work_mask_recovery_pending = 0;
+				original_mask_ready = 0;
+				wait_mask_ready = 0;
+				signal_state.reap_pending = 1;
+				logmessage(LOGNAME,
+					   "PID 1 restored queued-work signal delivery; normal event waiting may resume");
+			} else {
+				pid1_sigchld_reap_polling = 1;
+				signal_state.reap_pending = 1;
+				logmessage(LOGNAME,
+					   "PID 1 queued-work signal unblock retry failed (status=%d); continuing bounded recovery polling",
+					   mask_status);
+				sleep(1U);
+			}
+		}
+
 		/* Wait until an event or a deferred shutdown request is pending. */
-		while (!signal_state.usr1_pending &&
+		while (!work_mask_recovery_pending &&
+		       !signal_state.usr1_pending &&
 		       !signal_state.alarm_pending &&
 		       !signal_state.reap_pending &&
 		       (!signal_state.shutdown_pending || shutdown_handled)) {
@@ -1580,16 +1655,12 @@ init_main_loop(void)
 				 * subtracted from the original deadline across every interruption.
 				 */
 				if (original_mask_ready) {
-					mask_status =
-						pid1_signal_alarm_fallback_wait_restore_mask(
-							original_mask_ready, &original_mask,
-							sigprocmask);
+					mask_status = init_main_loop_restore_work_mask(
+						&original_mask_ready, &wait_mask_ready,
+						&work_mask_recovery_pending,
+						&original_mask, &wait_mask,
+						"restore the original mask for retry polling");
 					if (mask_status != 0) {
-						logmessage(LOGNAME,
-							   "cannot unblock PID 1 work signals for retry polling (status=%d)",
-							   mask_status);
-						if (pid1_sigchld_reap_polling)
-							break;
 						sleep(1U);
 						continue;
 					}
@@ -1704,14 +1775,13 @@ init_main_loop(void)
 			if (!noconsole && !signal_state.shutdown_pending &&
 			    !signal_state.console_shell_pid) {
 				/* Keep console setup from starving a signal that arrives now. */
-				mask_status = init_signal_mask_update(
-					SIG_SETMASK, &original_mask, NULL,
-					"restore original mask for console shell");
+				mask_status = init_main_loop_restore_work_mask(
+					&original_mask_ready, &wait_mask_ready,
+					&work_mask_recovery_pending,
+					&original_mask, &wait_mask,
+					"restore the original mask before console shell startup");
 				if (mask_status != 0) {
-					wait_mask_ready = 0;
-					if (pid1_sigchld_reap_polling)
-						break;
-					sleep(1);
+					sleep(1U);
 					continue;
 				}
 				wait_mask_ready = 0;
@@ -1736,12 +1806,18 @@ init_main_loop(void)
 			} else if (!signal_state.shutdown_pending) {
 				errno = 0;
 				if (sigsuspend(&original_mask) < 0 && errno != EINTR) {
-					mask_status = errno > 0 ? errno : EIO;
+					int suspend_error_status = errno > 0 ? errno : EIO;
+
 					wait_mask_ready = 0;
+					(void)init_main_loop_restore_work_mask(
+						&original_mask_ready, &wait_mask_ready,
+						&work_mask_recovery_pending,
+						&original_mask, &wait_mask,
+						"recover the queued-work mask after sigsuspend failure");
 					logmessage(LOGNAME,
 						   "PID 1 sigsuspend failed; retrying mask setup (status=%d)",
-						   mask_status);
-					sleep(1);
+						   suspend_error_status);
+					sleep(1U);
 				}
 			}
 		}

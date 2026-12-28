@@ -1,3 +1,13 @@
+## 2026-12-28 — Recover PID 1 queued-work signals after failed mask restoration
+
+- Parent main SHA: `0c5a433b3e98ff35d987c163cd57f52b08f4e7c7`. A saved `SIG_SETMASK` restore failure in PID 1's alarm fallback, console launch or sigsuspend error path could leave SIGUSR1, SIGALRM, SIGCHLD and shutdown notifications inside the queued-work mask. The old code only activated polling for some SIGCHLD-handler failure cases; successful handler installation did not protect against the complete work set remaining blocked.
+- Added a policy fallback that explicitly attempts `SIG_UNBLOCK` of the complete queued-work set after saved-mask restoration fails, preserving the primary restore errno. The PID 1 wrapper invalidates the stale saved mask and forces child reaping when that fallback succeeds; if both syscalls fail, the main loop skips waits, enters bounded one-second recovery polling and retries unblocking the full set before event waiting resumes.
+- Applied the wrapper to alarm-deadline polling, recovery-console startup and non-EINTR `sigsuspend` failure. Added policy regressions for fallback success and dual-failure status preservation, plus source-contract checks for all three callsites and the persistent retry gate. No normal-success signal behavior is changed.
+- The ZeroTier storage checker marker correction from parent `4a1d81e` is present in this tree (`TEST_ZT_LAUNCH_STATUS=23`). Exact storage and PID 1 CI for THIS COMMIT are pending; no local checkout, GNU89 test, ASan/UBSan or hardware test was run.
+- XY-C1 Build, TRX verification and artifact upload PASS on exact product tree `ecb020014a323b71db962815005e119f59a3d249` (#52229915525, artifact #18024032260). Checker-only #52231681109 skipped firmware steps. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-28 — Correct ZeroTier restart regression marker in storage integration checker
 
 - Parent main SHA: `4a1d81e75ef9c31594f59750faf8d483896ad9fc`. USB storage run #52231680910 completed the preceding storage safety checks and failed only at the final ZeroTier regression-presence assertion.

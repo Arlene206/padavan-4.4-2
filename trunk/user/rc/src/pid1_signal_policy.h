@@ -310,11 +310,34 @@ pid1_signal_alarm_fallback_clear(pid1_signal_alarm_fallback_state_t *state)
 static inline int
 pid1_signal_alarm_fallback_wait_restore_mask(
 	int original_mask_ready, const sigset_t *original_mask,
-	pid1_signal_mask_fn update)
+	const sigset_t *wait_mask, pid1_signal_mask_fn update,
+	int *fallback_status_out)
 {
+	int restore_status;
+	int fallback_status = 0;
+
+	if (fallback_status_out)
+		*fallback_status_out = 0;
 	if (!original_mask_ready)
 		return 0;
-	return pid1_signal_update_mask(update, SIG_SETMASK, original_mask, NULL);
+	if (!original_mask || !wait_mask) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	restore_status = pid1_signal_update_mask(
+		update, SIG_SETMASK, original_mask, NULL);
+	if (restore_status != 0)
+		fallback_status = pid1_signal_update_mask(
+			update, SIG_UNBLOCK, wait_mask, NULL);
+	if (fallback_status_out)
+		*fallback_status_out = fallback_status;
+	/* Keep the original restore error primary even when fallback succeeds. */
+	if (restore_status != 0) {
+		errno = restore_status;
+		return restore_status;
+	}
+	return 0;
 }
 
 static inline int

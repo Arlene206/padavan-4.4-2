@@ -992,8 +992,10 @@ struct fake_pid1_alarm_fallback_mask {
 	int calls;
 	int fail_call;
 	int fail_errno;
-	int how[4];
-	sigset_t sets[4];
+	int fail_call_2;
+	int fail_errno_2;
+	int how[8];
+	sigset_t sets[8];
 	sigset_t current;
 };
 
@@ -1012,12 +1014,15 @@ fake_pid1_alarm_fallback_mask_update(int how, const sigset_t *set,
 
 	if (old_set)
 		*old_set = fake_alarm_fallback_mask.current;
-	if (call_number <= 4) {
+	if (call_number <= 8) {
 		fake_alarm_fallback_mask.how[call_number - 1] = how;
 		fake_alarm_fallback_mask.sets[call_number - 1] = *set;
 	}
-	if (fake_alarm_fallback_mask.fail_call == call_number) {
-		errno = fake_alarm_fallback_mask.fail_errno;
+	if (fake_alarm_fallback_mask.fail_call == call_number ||
+	    fake_alarm_fallback_mask.fail_call_2 == call_number) {
+		errno = fake_alarm_fallback_mask.fail_call == call_number ?
+			fake_alarm_fallback_mask.fail_errno :
+			fake_alarm_fallback_mask.fail_errno_2;
 		return -1;
 	}
 	if (!set) {
@@ -1053,6 +1058,7 @@ static void
 test_pid1_alarm_fallback_unblocks_and_reblocks_work_signals(void)
 {
 	sigset_t original_mask, wait_mask;
+	int fallback_status;
 
 	memset(&fake_alarm_fallback_mask, 0,
 	       sizeof(fake_alarm_fallback_mask));
@@ -1067,16 +1073,20 @@ test_pid1_alarm_fallback_unblocks_and_reblocks_work_signals(void)
 	assert(sigaddset(&wait_mask, SIGPWR) == 0);
 	fake_alarm_fallback_mask.current = wait_mask;
 
-	/* If setup never captured a mask, the helpers leave the process untouched. */
+	/* If setup never captured a mask, the helper leaves the process untouched. */
+	fallback_status = EIO;
 	assert(pid1_signal_alarm_fallback_wait_restore_mask(
-		       0, NULL, NULL) == 0);
+		       0, NULL, NULL, NULL, &fallback_status) == 0);
+	assert(fallback_status == 0);
 	assert(pid1_signal_alarm_fallback_wait_block_mask(
 		       0, NULL, NULL) == 0);
 	assert(fake_alarm_fallback_mask.calls == 0);
 
-	/* The original mask lets termination, notifications and reaping interrupt polling. */
+	/* The original mask normally restores the delivery policy in one operation. */
 	assert(pid1_signal_alarm_fallback_wait_restore_mask(
-		       1, &original_mask, fake_pid1_alarm_fallback_mask_update) == 0);
+		       1, &original_mask, &wait_mask,
+		       fake_pid1_alarm_fallback_mask_update, &fallback_status) == 0);
+	assert(fallback_status == 0);
 	assert(fake_alarm_fallback_mask.calls == 1);
 	assert(fake_alarm_fallback_mask.how[0] == SIG_SETMASK);
 	assert(sigismember(&fake_alarm_fallback_mask.current, SIGTERM) == 0);
@@ -1096,12 +1106,41 @@ test_pid1_alarm_fallback_unblocks_and_reblocks_work_signals(void)
 	assert(sigismember(&fake_alarm_fallback_mask.current, SIGALRM) == 1);
 	assert(sigismember(&fake_alarm_fallback_mask.current, SIGCHLD) == 1);
 
+	/* A failed saved-mask restore falls back to unblocking the complete work set. */
 	fake_alarm_fallback_mask.fail_call = 3;
 	fake_alarm_fallback_mask.fail_errno = EPERM;
 	errno = 0;
 	assert(pid1_signal_alarm_fallback_wait_restore_mask(
-		       1, &original_mask, fake_pid1_alarm_fallback_mask_update) == EPERM);
-	assert(errno == EPERM);
+		       1, &original_mask, &wait_mask,
+		       fake_pid1_alarm_fallback_mask_update, &fallback_status) == EPERM);
+	assert(errno == EPERM && fallback_status == 0);
+	assert(fake_alarm_fallback_mask.calls == 4);
+	assert(fake_alarm_fallback_mask.how[2] == SIG_SETMASK);
+	assert(fake_alarm_fallback_mask.how[3] == SIG_UNBLOCK);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGUSR1) == 0);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGALRM) == 0);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGCHLD) == 0);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGTERM) == 0);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGQUIT) == 0);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGUSR2) == 1);
+
+	/* When both syscalls fail, retain the original restore error and fallback error. */
+	fake_alarm_fallback_mask.current = wait_mask;
+	fake_alarm_fallback_mask.fail_call = 5;
+	fake_alarm_fallback_mask.fail_errno = EPERM;
+	fake_alarm_fallback_mask.fail_call_2 = 6;
+	fake_alarm_fallback_mask.fail_errno_2 = EBUSY;
+	errno = 0;
+	assert(pid1_signal_alarm_fallback_wait_restore_mask(
+		       1, &original_mask, &wait_mask,
+		       fake_pid1_alarm_fallback_mask_update, &fallback_status) == EPERM);
+	assert(errno == EPERM && fallback_status == EBUSY);
+	assert(fake_alarm_fallback_mask.calls == 6);
+	assert(fake_alarm_fallback_mask.how[4] == SIG_SETMASK);
+	assert(fake_alarm_fallback_mask.how[5] == SIG_UNBLOCK);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGUSR1) == 1);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGALRM) == 1);
+	assert(sigismember(&fake_alarm_fallback_mask.current, SIGCHLD) == 1);
 }
 
 static void

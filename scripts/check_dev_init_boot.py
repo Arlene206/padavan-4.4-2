@@ -652,6 +652,36 @@ assert "pid1_signal_reap_polling_can_resume(" in loop
 assert loop.index("pid1_signal_reap_polling_can_resume(") < loop.index("pid1_sigchld_reap_polling = 0;")
 assert "init_signal_mask_update( SIG_UNBLOCK, &child_reap_mask, NULL," in " ".join(loop.split())
 assert "pid1_sigchld_reap_polling = 0;" in loop
+restore_work_mask = c_function(
+    signal_policy, "pid1_signal_alarm_fallback_wait_restore_mask(")
+restore_work_mask_compact = "".join(restore_work_mask.split())
+restore_saved_at = restore_work_mask_compact.index(
+    "pid1_signal_update_mask(update,SIG_SETMASK,original_mask,NULL)")
+restore_fallback_at = restore_work_mask_compact.index(
+    "pid1_signal_update_mask(update,SIG_UNBLOCK,wait_mask,NULL)")
+assert restore_saved_at < restore_fallback_at
+assert "fallback_status_out" in restore_work_mask
+assert "errno=restore_status;" in restore_work_mask_compact
+restore_loop_helper = c_function(
+    init, "init_main_loop_restore_work_mask(")
+restore_loop_helper_compact = "".join(restore_loop_helper.split())
+assert "pid1_signal_alarm_fallback_wait_restore_mask(" in restore_loop_helper
+assert "*original_mask_ready=0;" in restore_loop_helper_compact
+assert "*work_mask_recovery_pending=1;" in restore_loop_helper_compact
+assert "pid1_sigchld_reap_polling=1;" in restore_loop_helper_compact
+assert loop.count("init_main_loop_restore_work_mask(") == 3
+assert "int work_mask_recovery_pending = 0;" in loop
+assert "while (!work_mask_recovery_pending &&" in loop
+assert "if (work_mask_recovery_pending)" in loop
+recovery_block = loop[loop.index("if (work_mask_recovery_pending) {"):
+                     loop.index("/* Wait until an event or a deferred shutdown request is pending. */")]
+assert "SIG_UNBLOCK, &wait_mask, NULL" in recovery_block
+assert "work_mask_recovery_pending = 0;" in recovery_block
+assert "sleep(1U);" in recovery_block
+assert "fake_alarm_fallback_mask.fail_call_2 = 6" in signal_test
+assert "fallback_status == EBUSY" in signal_test
+assert "fake_alarm_fallback_mask.how[5] == SIG_UNBLOCK" in signal_test
+assert "queued-work signals were safely unblocked" in restore_loop_helper
 assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)" in loop
 assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status, pid1_sigchld_reap_polling))" in " ".join(loop.split())
