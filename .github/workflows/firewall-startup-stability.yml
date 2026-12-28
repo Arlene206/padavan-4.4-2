@@ -421,10 +421,9 @@ jobs:
           )[1].split(
               'else if (!strcmp(base, "radio2_toggle"))', 1
           )[0]
-          assert "services_refresh_protected_listeners_runtime_policy(" in cli_firewall
-          compact_cli_firewall = "".join(cli_firewall.split())
-          assert "firewall_status=restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status);" in compact_cli_firewall
-          assert "ret=rc_first_service_start_status(firewall_status,services_refresh_protected_listeners_runtime_policy(mode_status,current_is_ap_mode,firewall_rules_status))" in compact_cli_firewall
+          assert "notify_rc_status(RCN_RESTART_FIREWALL)" in cli_firewall
+          assert "restart_firewall_with_upnp_lifecycle_lock_status(" not in cli_firewall
+          assert "services_refresh_protected_listeners_runtime_policy(" not in cli_firewall
 
 
           router = open("trunk/user/rc/src/rc.c", encoding="utf-8").read()

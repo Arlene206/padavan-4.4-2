@@ -5,39 +5,33 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Last source commit: `e1537ebd1f93f0b677f2b8ea7696cf6a95c5a79e`; it routes `run_telnetd`, `restart_firewall`, and `restart_vpn_server` alias entrypoints through PID 1's notifier handlers so process-local boot-policy state is not read from a short-lived child.
+- Latest commit before this slice: `08f9b619500adf61832b880cf57505cc015d0510`. It updated five legacy source-contract locations to check the direct RC aliases enqueue `RCN_RESTART_TELNETD`, `RCN_RESTART_VPNSVR`, and `RCN_RESTART_FIREWALL` and retained PID 1 handler assertions.
 - Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. PR #1 remains closed/unmerged; AliDDNS CA bootstrap/HMAC core changes are superseded/ported on main.
 
 ## Active task
 
-- The first exact-head Actions poll for `e1537ebd1f93f0b677f2b8ea7696cf6a95c5a79e` returned 60 push workflows: 43 PASS, 11 IN_PROGRESS, and 6 FAIL.
-- The six failures were stale source contracts rather than compile failures:
-  - Telnetd lifecycle expected a direct `run_telnetd()` CLI call.
-  - VPN server lifecycle expected a direct `restart_vpn_server()` CLI call.
-  - Firewall Startup's new VPN handler assertion used a brittle event terminator.
-  - Modem/WAN and Process inventory both failed because the modem checker expected direct firewall lifecycle work in the child alias.
-  - PID 1 notification queue still expected the old direct telnetd call.
-- This slice aligns the checkers with the PID 1 queue handoff while retaining checks that the notifier handler performs each operation and aggregates its result. The new atomic main commit is the verification target.
-- Parent-SHA Actions are not validation for the corrected checker revision. Re-enumerate push Actions for the new exact main SHA and repair any residual FAIL.
+- On `08f9b619500adf61832b880cf57505cc015d0510`, the corrected Telnetd, VPN server, modem/WAN, PID 1 notification queue and AI handoff checks passed. Firewall Startup exposed one additional obsolete assertion in the later portion of its inline Python check: it still required the child `restart_firewall` alias to call firewall rebuild/refresh helpers directly.
+- This slice replaces that remaining check with the PID 1 queue contract. The earlier checks still assert that PID 1's `RCN_RESTART_FIREWALL` branch performs NAT reload, locked firewall work and protected-listener refresh, and merges the status.
+- The next atomic commit is the new validation target. Re-fetch its exact-head runs; don't count previous SHA passes.
 
 ## Verification boundary
 
-- Source review: PASS; each corrected expectation follows main() alias dispatch and the PID 1 notifier branch.
-- On the parent SHA, related focused C compile/test steps passed before the stale Python/source assertions failed. The revised source-contract checks have not yet run.
-- Local full checkout/host suite: NOT AVAILABLE; no local build is claimed.
-- MIPS firmware Build/TRX/artifact validation: PENDING for the new exact SHA. Older-SHA XY-C1/DBDC results cannot be carried forward.
+- Source review: PASS; only the old child-side source expectation was stale.
+- Exact parent SHA: Telnetd lifecycle, VPN server lifecycle, modem/WAN, PID 1 notification queue, and AI handoff contract passed. Firewall Startup failed at the remaining inline alias assertion. XY-C1 and multiple other runs were still IN_PROGRESS at last poll.
+- Local full checkout/host suite: NOT AVAILABLE; no local build claimed.
+- MIPS firmware Build/TRX/artifact validation: PENDING on current exact SHA.
 - Physical-router L4: NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and query `/actions/runs?head_sha=<that SHA>`. Confirm Firewall Startup, Telnetd lifecycle, VPN server lifecycle, modem/WAN, Process inventory, and PID 1 notification queue. Inspect the first causal failure log and repair if needed.
-2. Confirm XY-C1 Firmware Validation and Wireless DBDC production cross-build finish on the exact same SHA, including Build, TRX verification, and artifact upload.
-3. Once CI is clear, resume caller-backed review of remaining RC aliases such as `restart_dns`, `restart_dhcpd`, `restart_vpn_client`, and `restart_networkmap`. Do not repeat the three fixed aliases.
-4. Keep main-only atomic commits; never create development branches or PRs.
+1. Query all push Actions for the new main SHA. Verify Firewall Startup and confirm the already-corrected Telnetd, VPN server, modem/WAN, Process inventory, PID 1 notification queue and AI handoff checks.
+2. Confirm XY-C1 Firmware Validation and Wireless DBDC production cross-build on the exact same SHA, including Build, TRX verification and artifact upload; investigate any FAIL from first causal logs.
+3. Once CI is closed, resume caller-backed inspection of remaining direct RC aliases `restart_dns`, `restart_dhcpd`, `restart_vpn_client` and `restart_networkmap`; avoid repeating the three fixed aliases.
+4. Continue main-only atomic commits. Never create development branches or PRs.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live main, this handoff, and exact-head Actions before ending. A document edit is conditional; when checkpoint facts and first action are already accurate, leave files untouched and make no no-op commit.
+Every session MUST inspect live main, this handoff, and exact-head Actions before ending. The document edit is conditional; when checkpoint facts and first action remain accurate, leave files untouched and make no no-op commit.
 
 
 ---

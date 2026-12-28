@@ -1,3 +1,13 @@
+## 2026-12-28 21:53 UTC+8 — Remove the remaining inline-firewall CLI source expectation
+
+- Parent main: `08f9b619500adf61832b880cf57505cc015d0510`; result: THIS COMMIT.
+- Exact-head checks on `08f9b619500adf61832b880cf57505cc015d0510` validated the telnetd checker, VPN checker, modem/WAN source contract, notification-queue workflow, and AI handoff contract. Firewall Startup still found a second, older inline Python assertion later in the same step that required the `restart_firewall` alias to run the full firewall lifecycle in the child process.
+- Replaced that stale assertion with the same queue contract: the alias must enqueue `RCN_RESTART_FIREWALL` and must not call the firewall refresh implementation. Existing assertions separately inspect the PID 1 notification handler for NAT reload, serialized firewall rebuild, protected-listener refresh, and result propagation.
+- At checkpoint, the Firewall Startup step was the sole confirmed fail on this SHA; XY-C1 cross-build and several lifecycle jobs remained in progress. No firmware result is claimed.
+- No local checkout is available. Re-run the corrected Firewall Startup workflow on the new exact SHA, then close out the still-running jobs and continue independent caller-backed review.
+
+---
+
 ## 2026-12-28 21:51 UTC+8 — Align legacy source contracts with PID 1 RC alias dispatch
 
 - Parent main: `e1537ebd1f93f0b677f2b8ea7696cf6a95c5a79e`; result: THIS COMMIT.
