@@ -674,12 +674,19 @@ wireless_interface_start_failure_rollback(const char *ifname, int startup_status
 static int
 wireless_bridge_membership_record(int *all_started, const char *ifname, int is_add)
 {
-	int status = wireless_radio_bridge_membership_status(
-		is_add, br_add_del_if(IFNAME_BR, ifname, is_add));
+	int operation_status, operation_errno, status;
 
-	if (status != 0)
+	operation_status = br_add_del_if(IFNAME_BR, ifname, is_add);
+	operation_errno = errno;
+	status = wireless_radio_bridge_membership_operation_status(
+		is_add, operation_status, operation_errno);
+	if (status != 0) {
 		logmessage(LOGNAME, "%s: failed to %s wireless interface %s %s (status=%d)",
 			   __func__, is_add ? "attach" : "detach", ifname, IFNAME_BR, status);
+		errno = -status;
+	} else {
+		errno = 0;
+	}
 
 	*all_started = wireless_radio_startup_status(
 		*all_started, wireless_radio_status_success(status));
@@ -3054,10 +3061,12 @@ start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)
 
 		if (!wif_control_success(ifname_apcli, 1))
 			return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
-		wireless_bridge_membership_record(
+		bridge_attach_status = wireless_bridge_membership_record(
 			&all_started, ifname_apcli, bridge_attach_to_lan);
-		if (!all_started)
-			return wireless_apcli_start_fail(ifname_apcli, 1, -EIO, cleanup_failure_status_out);
+		if (bridge_attach_status != 0)
+			return wireless_apcli_start_fail(
+				ifname_apcli, 1, bridge_attach_status,
+				cleanup_failure_status_out);
 		if (sta_auto)
 #if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)
 		{
@@ -3158,10 +3167,12 @@ start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)
 		if (!wif_control_success(ifname_apcli, 1))
 			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO, cleanup_failure_status_out);
 #if !defined(USE_RT3352_MII)
-		wireless_bridge_membership_record(
+		bridge_attach_status = wireless_bridge_membership_record(
 			&all_started, ifname_apcli, bridge_attach_to_lan);
-		if (!all_started)
-			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO, cleanup_failure_status_out);
+		if (bridge_attach_status != 0)
+			return wireless_apcli_start_fail(
+				ifname_apcli, bridge_managed, bridge_attach_status,
+				cleanup_failure_status_out);
 		if (sta_auto)
 #if defined (USE_WID_2G) && (USE_WID_2G==7615 || USE_WID_2G==7915)
 		{

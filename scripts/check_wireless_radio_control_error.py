@@ -233,6 +233,58 @@ def main() -> None:
         "missing main AP M2U rollback regression",
     )
 
+    # AP-client bridge membership failures must retain their errno through
+    # the rollback transaction instead of collapsing to generic -EIO.
+    membership_body = compact(function_body(
+        source, "wireless_bridge_membership_record(int *all_started, const char *ifname, int is_add)"
+    ))
+    raw_bridge_call = "operation_status=br_add_del_if(IFNAME_BR,ifname,is_add);"
+    errno_capture = "operation_errno=errno;"
+    status_normalize = (
+        "status=wireless_radio_bridge_membership_operation_status("
+        "is_add,operation_status,operation_errno);"
+    )
+    require(
+        raw_bridge_call in membership_body and
+        errno_capture in membership_body and
+        status_normalize in membership_body and
+        "errno=-status;" in membership_body,
+        "bridge membership helper must capture errno and return a normalized negative RC status",
+    )
+    require(
+        "wireless_radio_bridge_membership_operation_status" in policy and
+        "test_bridge_membership_operation_status_preserves_errno" in tests and
+        "test_bridge_membership_operation_status_preserves_errno()" in compact(tests),
+        "missing bridge membership errno-preservation policy regression",
+    )
+    for signature, bridge_managed in (
+        (
+            "start_wifi_apcli_wl_internal(int radio_on, int *cleanup_failure_status_out)",
+            "1",
+        ),
+        (
+            "start_wifi_apcli_rt_internal(int radio_on, int *cleanup_failure_status_out)",
+            "bridge_managed",
+        ),
+    ):
+        apcli = compact(function_body(source, signature))
+        bridge_record = (
+            "bridge_attach_status=wireless_bridge_membership_record("
+            "&all_started,ifname_apcli,bridge_attach_to_lan);"
+        )
+        bridge_failure = (
+            "if(bridge_attach_status!=0)returnwireless_apcli_start_fail("
+            f"ifname_apcli,{bridge_managed},bridge_attach_status,cleanup_failure_status_out);"
+        )
+        record_at = apcli.index(bridge_record)
+        failure_at = apcli.index(bridge_failure, record_at)
+        require(record_at < failure_at,
+                f"{signature}: AP-client bridge membership error must reach rollback unchanged")
+        require(
+            "wireless_apcli_start_fail(ifname_apcli," + bridge_managed + ",-EIO," not in apcli,
+            f"{signature}: bridge membership failure must not be collapsed to generic -EIO",
+        )
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 

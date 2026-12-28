@@ -439,6 +439,23 @@ wireless_radio_bridge_membership_status(int is_add, int operation_status)
  * A VIF that has already disappeared is down for shutdown purposes. Keep
  * every other ioctl/socket error visible so incomplete teardown stays fatal.
  */
+/*
+ * Bridge helpers return -1 with errno for ioctl/socket failures. Convert that
+ * pair to the RC negative-errno convention before startup rollback merges it.
+ */
+static inline int
+wireless_radio_bridge_membership_operation_status(int is_add,
+						  int operation_status,
+						  int operation_errno)
+{
+	int status = wireless_radio_bridge_membership_status(
+		is_add, operation_status);
+
+	if (status == -1)
+		return operation_errno > 0 ? -operation_errno : -EIO;
+	return wireless_radio_normalize_error(status);
+}
+
 static inline int
 wireless_radio_interface_stop_succeeded(int operation_status)
 {

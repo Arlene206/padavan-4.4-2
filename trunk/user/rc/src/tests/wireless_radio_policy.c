@@ -2099,6 +2099,46 @@ test_optional_bridge_port_detach_is_idempotent(void)
 }
 
 static int
+test_bridge_membership_operation_status_preserves_errno(void)
+{
+	static const wireless_apcli_cleanup_ops_t ops = {
+		wireless_apcli_test_bring_down,
+		wireless_apcli_test_detach
+	};
+	wireless_apcli_cleanup_test_context_t context;
+	int interface_status = 0, bridge_status = 0, cleanup_status;
+	int status;
+
+	if (wireless_radio_bridge_membership_operation_status(1, -1, EACCES) !=
+	    -EACCES ||
+	    wireless_radio_bridge_membership_operation_status(1, -1, 0) !=
+	    -EIO ||
+	    wireless_radio_bridge_membership_operation_status(1, -ENODEV, 0) !=
+	    -ENODEV ||
+	    wireless_radio_bridge_membership_operation_status(0, -ENODEV, 0) !=
+	    0 ||
+	    wireless_radio_bridge_membership_operation_status(1, EACCES, 0) !=
+	    -EACCES ||
+	    wireless_radio_bridge_membership_operation_status(1, 0, EIO) != 0)
+		return 1;
+
+	context.events[0] = context.events[1] = 0;
+	context.event_count = 0;
+	context.down_status = 0;
+	context.detach_status = 0;
+	status = wireless_apcli_start_cleanup_run(
+		wireless_radio_bridge_membership_operation_status(1, -1, EBUSY),
+		&ops, &context, &interface_status, &bridge_status);
+	cleanup_status = wireless_apcli_start_cleanup_failure_status(
+		interface_status, bridge_status);
+	if (status != -EBUSY || cleanup_status != 0 ||
+	    context.event_count != 2)
+		return 1;
+
+	return 0;
+}
+
+static int
 test_radio_interface_stop_accepts_absent_vifs_only(void)
 {
 	if (!wireless_radio_interface_stop_succeeded(0) ||
@@ -2550,6 +2590,7 @@ main(void)
 	    test_radio_nvram_write_runtime_reconciliation_requires_readback() ||
 	    test_guest_flag_change_gate_fails_closed_and_detects_changes() ||
 	    test_optional_bridge_port_detach_is_idempotent() ||
+	    test_bridge_membership_operation_status_preserves_errno() ||
 	    test_radio_interface_stop_accepts_absent_vifs_only() ||
 	    test_wireless_radio_main_ap_vif_gate_ignores_other_vifs() ||
 	    test_wireless_radio_main_ap_recheck_detects_up_to_down_race() ||
