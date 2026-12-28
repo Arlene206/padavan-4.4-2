@@ -1107,7 +1107,7 @@ jobs:
           )
           hw_nat_present_gate = "if(module_status==0&&module_loaded){"
           hw_nat_errno_clear = "errno=0;"
-          hw_nat_command = 'hw_nat_wait_status=doSystem("iwpriv% ssethw_nat_register=%d",'.replace("% s", "%")
+          hw_nat_command = 'hw_nat_wait_status=doSystem("iwpriv%ssethw_nat_register=%d",'
           hw_nat_errno_capture = "hw_nat_errno=errno;"
           hw_nat_normalize = "hw_nat_status=wireless_radio_command_error_status("
           hw_nat_failure_gate = "if(hw_nat_status!=0){"
