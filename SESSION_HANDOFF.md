@@ -62,13 +62,14 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Verification boundary
 
-- Current source SHA before checker normalization: `7f384e65dc5e142b229f3531831903254b32d29b`; immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Exact Actions on this parent: Wireless restart NVRAM marker #52203153023 PASS; 802.1X boot rollback #52203152972 failed only at the final log-text source assertion, after the GNU89/ASan/UBSan policy test and radio-before-auth ordering checks passed. The failure came from comparing a whitespace-containing literal against `"".join(boot.split())`; the expected fragment is normalized in this commit.
-- XY-C1 Firmware Validation #52203152991 and both Wireless DBDC build jobs #52203152999 were in progress at the last poll. This checker-only commit requires fresh exact-head CI and firmware checks; no local test, MIPS L3 or hardware L4 result is claimed.
+- Parent for this checker correction: `f493ff63057788bf91f50f9e33cbea847efa8316`; immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Dedicated `Wireless 802.1X boot rollback fail-closed regression` on `f493ff63057788bf91f50f9e33cbea847efa8316`: PASS (#52203316059), including GNU89/ASan/UBSan policy test and dedicated source checker.
+- Broad `Process inventory and lifecycle fail-closed regression` on source SHA `a17cd09170f744dff875ab65577e95d336cbe1d7` failed at its old checker after the wireless auth C regression had passed. Exact failure: `rollback helper does not preserve cleanup errors`; the checker also expected outdated test names/banner. This commit corrects those stale contracts. A new exact-head process-lifecycle run is required.
+- XY-C1 firmware validation (#52202724752) and Wireless DBDC cross-build (#52202724457) on the source SHA `a17cd091...` were still running at the last poll. Physical-router L4 remains unverified; no local build is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh `main` and the immutable backup; check exact-head `Wireless 802.1X boot rollback fail-closed regression` and `Wireless restart NVRAM marker failure regression`. Their earlier failures were traced to test/checker contracts and are repaired in this commit; verify both PASS on the same current SHA.
-2. Check exact-head XY-C1 Build, TRX verification and artifact upload, plus Wireless DBDC cross-build. Do not infer firmware success from host-only tests.
-3. Resume P1 `rc.c::init_router()` review at remaining status-bearing initialization calls, with priority on module load readiness, bridge and DNS/LAN service rollback consumers. Implement only a reproducible bug with a regression.
-4. Do not reopen already validated wireless DBDC peer restore, guest isolation/bridge selector, APCLI rollback, or band-before-auth boot fix unless fresh test evidence changes it. Physical-router L4 remains unverified.
+1. Refresh live `main` and immutable backup. Check the exact-head `Process inventory and lifecycle fail-closed regression`; the stale 802.1X checker assertions and C test names/banner were updated in this checkpoint.
+2. Poll XY-C1 Firmware Validation #52202724752 and Wireless DBDC production cross-build #52202724457 for source SHA `a17cd09170f744dff875ab65577e95d336cbe1d7`; verify all required target builds and TRX/artifact steps, not only host tests.
+3. Continue the P1 `rc.c::init_router()` error-propagation review only where a caller-backed ignored status or incomplete rollback is found. Previous pass traced `load_wireless_modules()`, `init_bridge()`, `init_ipv6_with_type()`, `start_lan()` and `start_dns_dhcpd()`; no independent reproducible defect was established there.
+4. Do not reopen the verified boot band-before-auth rollback or already-completed DBDC peer restore, guest bridge selector, APCLI rollback, and PID 1 signal/wait slices without new evidence. Physical-router L4 remains outstanding.

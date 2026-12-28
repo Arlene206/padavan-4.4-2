@@ -1,3 +1,11 @@
+## 2026-12-28 — Align process-lifecycle gate with radio-first 802.1X rollback
+
+- Parent: `f493ff63057788bf91f50f9e33cbea847efa8316`. The source fix in `a17cd09170f744dff875ab65577e95d336cbe1d7` passed the dedicated 802.1X policy executable, but the broad process-lifecycle workflow #52202724788 stopped at its older source checker.
+- The stale checker required the former `if (auth_stop_status != 0)` branch and enumerated pre-change test names/output. Current policy intentionally returns a failed band shutdown first, then returns auth-stop failure only once radio shutdown is confirmed. Updated ordered source checks and synchronized the checker’s required C regression names and PASS banner with the actual test file.
+- No production source changed in this checkpoint. Exact-head Process inventory / lifecycle Actions must pass before considering the boot rollback slice fully CI-validated. The dedicated 802.1X regression on `f493ff63057788bf91f50f9e33cbea847efa8316` is PASS (#52203316059); physical router L4 is not verified.
+
+---
+
 ## 2026-12-28 — Normalize the 802.1X checker’s logged-message contract
 
 - Parent: `7f384e65dc5e142b229f3531831903254b32d29b`. Exact Wireless restart marker run #52203153023 now PASS, including the updated radio-first rollback-precedence regression.

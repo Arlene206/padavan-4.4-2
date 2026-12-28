@@ -121,25 +121,32 @@ require(compact.index(gate) < compact.index("start_httpd(0)"),
         "HTTP daemon starts before rollback is checked")
 
 policy_body = body(policy, "wireless_auth_start_rollback_status(")
-require("if (start_status == 0)" in policy_body and
-        "if (auth_stop_status != 0)" in policy_body and
-        "return auth_stop_status;" in policy_body and
-        "return radio_stop_status;" in policy_body,
-        "rollback helper does not preserve cleanup errors")
+policy_markers = (
+    "if (start_status == 0)",
+    "if (radio_stop_status != 0)",
+    "return radio_stop_status;",
+    "return auth_stop_status;",
+)
+require(all(marker in policy_body for marker in policy_markers) and
+        [policy_body.index(marker) for marker in policy_markers] ==
+        sorted(policy_body.index(marker) for marker in policy_markers),
+        "rollback helper must preserve radio shutdown failure and later auth-stop failure")
 next_band_body = body(policy, "wireless_auth_start_next_band_allowed(")
 require("return fatal_rollback_status == 0;" in next_band_body,
         "next-band policy must reject every nonzero rollback result")
 for case in (
+    "test_authenticator_stop_requires_confirmed_radio_shutdown",
     "test_successful_start_is_not_rolled_back",
     "test_complete_rollback_is_recoverable",
-    "test_authenticator_stop_failure_is_fatal",
+    "test_authenticator_stop_failure_is_fatal_after_radio_shutdown",
+    "test_positive_authenticator_stop_failure_is_fatal_after_radio_shutdown",
     "test_radio_shutdown_failure_is_fatal",
-    "test_positive_authenticator_stop_failure_is_fatal",
     "test_positive_radio_shutdown_failure_is_fatal",
+    "test_radio_error_precedes_skipped_authenticator_cleanup",
     "test_first_cleanup_error_is_preserved",
     "test_next_band_allowed_after_complete_rollback",
     "test_next_band_blocked_after_incomplete_rollback",
-    "Wireless 802.1X failed-start rollback fail-closed policy: PASS",
+    "Wireless 802.1X failed-start rollback policy: PASS",
 ):
     require(case in test, "missing C regression " + case)
 
