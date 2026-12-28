@@ -181,6 +181,27 @@ static void test_runtime_mode_authorization_fails_closed(void)
 	assert(miniupnpd_runtime_mode_authorization_status(0, -1) == EINVAL);
 }
 
+static void test_runtime_firewall_authorization_revokes_and_restores(void)
+{
+	assert(miniupnpd_runtime_firewall_authorization_status(1, 0, 0, 0) == 0);
+	assert(miniupnpd_runtime_firewall_authorization_status(0, 0, 0, 0) == EACCES);
+	assert(miniupnpd_runtime_firewall_authorization_status(1, 0, 0, EIO) == EIO);
+	assert(miniupnpd_runtime_firewall_authorization_status(1, 0, 0, -1) == EIO);
+	assert(miniupnpd_runtime_firewall_authorization_status(1, EACCES, 0, 0) == EACCES);
+	assert(miniupnpd_runtime_firewall_authorization_status(1, 0, 1, 0) == EPERM);
+	assert(miniupnpd_runtime_firewall_authorization_status(1, 0, 2, 0) == EINVAL);
+}
+
+static void test_runtime_start_requires_latest_firewall_grant(void)
+{
+	assert(miniupnpd_runtime_start_authorization_status(1, 1, 0, 0) == 0);
+	assert(miniupnpd_runtime_start_authorization_status(0, 1, 0, 0) == EACCES);
+	assert(miniupnpd_runtime_start_authorization_status(1, 0, 0, 0) == EACCES);
+	assert(miniupnpd_runtime_start_authorization_status(1, 1, EIO, 0) == EIO);
+	assert(miniupnpd_runtime_start_authorization_status(1, 1, 0, 1) == EPERM);
+	assert(miniupnpd_runtime_start_authorization_status(1, 1, 0, 2) == EINVAL);
+}
+
 static void test_invalid_callbacks_fail_without_side_effects(void)
 {
 	reset_case(0, 0);
@@ -206,6 +227,8 @@ int main(void)
 	test_invalid_callbacks_fail_without_side_effects();
 	test_firewall_restart_preflight_rejects_unknown_inventory();
 	test_runtime_mode_authorization_fails_closed();
+	test_runtime_firewall_authorization_revokes_and_restores();
+	test_runtime_start_requires_latest_firewall_grant();
 	puts("RC UPnP/firewall restart preflight, serialization and result policy: PASS");
 	return 0;
 }

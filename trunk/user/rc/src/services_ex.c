@@ -4216,6 +4216,8 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 	mode_status = rc_upnp_firewall_restart_router_mode_status(
 		mode_status, is_ap_mode, &router_mode);
 	if (mode_status != 0 || !router_mode) {
+		/* Close the runtime start gate before attempting lifecycle-lock stop. */
+		services_set_upnp_runtime_start_allowed(0);
 		if (mode_status != 0)
 			logmessage(LOGNAME,
 				   "cannot verify AP/router mode during UPnP firewall restart (status=%d errno=%d); attempting containment",
@@ -4257,6 +4259,8 @@ restart_firewall_with_upnp_lifecycle_lock_status(int *firewall_rules_status_out)
 	}
 
 	firewall_status = restart_firewall_rules(&router_mode);
+	services_set_upnp_runtime_start_allowed(
+		router_mode == 1 && firewall_status == 0);
 	if (firewall_rules_status_out)
 		*firewall_rules_status_out = firewall_status;
 	if (firewall_status != 0)
@@ -4343,6 +4347,8 @@ restart_firewall_locked(void)
 	int firewall_status;
 
 	firewall_status = restart_firewall_rules(&router_mode);
+	services_set_upnp_runtime_start_allowed(
+		router_mode == 1 && firewall_status == 0);
 	return rc_upnp_restart_after_firewall_locked(
 		firewall_status, router_mode, start_upnp_locked);
 }

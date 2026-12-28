@@ -77,6 +77,11 @@ assert "*firewall_rules_status_out = firewall_status;" in guarded
 assert "preserving existing UPnP mappings" in guarded
 assert "update_upnp_with_start_policy(" not in guarded
 
+compact_guarded = "".join(guarded.split())
+assert "services_set_upnp_runtime_start_allowed(router_mode==1&&firewall_status==0);" in compact_guarded
+locked_restart = function_body(services, "restart_firewall_locked(void)")
+assert "services_set_upnp_runtime_start_allowed(" in locked_restart
+
 assert "miniupnpd_firewall_restart_preflight_status" in policy
 assert "PROCESS_PRESENCE_ABSENT" in policy
 assert "PROCESS_PRESENCE_RUNNING" in policy
@@ -97,16 +102,18 @@ runtime_auth = function_body(
 compact_refresh = "".join(runtime_refresh.split())
 compact_auth = "".join(runtime_auth.split())
 assert (
-    "miniupnpd_runtime_mode_authorization_status(mode_read_status,is_ap_mode)"
+    "miniupnpd_runtime_firewall_authorization_status(upnp_boot_start_allowed,mode_read_status,is_ap_mode,firewall_status)"
     in compact_refresh
 )
-assert "if(upnp_mode_status!=0){errno=0;upnp_stop_status=stop_upnp();" in compact_refresh
+assert "services_set_upnp_runtime_start_allowed(allow_upnp);" in compact_refresh
+assert "if(!allow_upnp){errno=0;upnp_stop_status=stop_upnp();" in compact_refresh
 assert "upnp_stop_status" in compact_refresh
 assert "get_ap_mode_status(&is_ap_mode)" in compact_auth
 assert (
-    "miniupnpd_runtime_mode_authorization_status(mode_status,is_ap_mode)"
+    "miniupnpd_runtime_start_authorization_status(upnp_boot_start_allowed,upnp_runtime_start_allowed,mode_status,is_ap_mode)"
     in compact_auth
 )
+assert "services_set_upnp_runtime_start_allowed(int allow_upnp_start)" in runtime_services
 assert "test_runtime_mode_authorization_fails_closed" in tests
 assert "miniupnpd_runtime_mode_authorization_status" in policy
 

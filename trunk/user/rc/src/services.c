@@ -60,6 +60,8 @@
 
 /* Boot-only gates set by init_router() after firewall/WAN readiness is known. */
 static int upnp_boot_start_allowed;
+/* Runtime firewall/mode revocation is independent from immutable boot policy. */
+static int upnp_runtime_start_allowed;
 /* Fail closed until PID 1 explicitly verifies the remote-service prerequisites. */
 static int vpn_server_boot_start_allowed;
 /* Runtime revocation is separate from immutable boot authorization. */
@@ -122,14 +124,18 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		firewall_startup_policy_remote_service_runtime_refresh_allowed(
 			vpn_server_boot_start_allowed, mode_read_status,
 			is_ap_mode, firewall_status);
-	int upnp_mode_status =
-		miniupnpd_runtime_mode_authorization_status(mode_read_status, is_ap_mode);
+	int upnp_authorization_status =
+		miniupnpd_runtime_firewall_authorization_status(
+			upnp_boot_start_allowed, mode_read_status, is_ap_mode,
+			firewall_status);
+	int allow_upnp = upnp_authorization_status == 0;
 	int stop_status, remote_stop_status, upnp_stop_status = 0;
 	int stop_errno, remote_stop_errno, upnp_stop_errno = 0;
 	int incoming_errno = errno;
 
 	protected_listeners_boot_start_allowed = allow_listeners;
 	vpn_server_runtime_start_allowed = allow_remote_listeners;
+	services_set_upnp_runtime_start_allowed(allow_upnp);
 	errno = 0;
 	stop_status = services_stop_protected_listeners_on_revoke(allow_listeners);
 	stop_errno = errno;
@@ -139,9 +145,10 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 	remote_stop_errno = errno;
 	/*
 	 * UPnP has a dedicated lifecycle lock and is not part of the other
-	 * listener groups. Revoke it when current router/AP mode is not verified.
+	 * listener groups. Revoke it when current mode or firewall authorization
+	 * is not verified; do this before any later start/update can acquire it.
 	 */
-	if (upnp_mode_status != 0) {
+	if (!allow_upnp) {
 		errno = 0;
 		upnp_stop_status = stop_upnp();
 		upnp_stop_errno = errno;
@@ -166,13 +173,13 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 		logmessage(LOGNAME,
 			   "remote VPN listener containment after runtime authorization revocation failed (status=%d)",
 			   remote_stop_status);
-	if (upnp_mode_status != 0)
+	if (!allow_upnp)
 		logmessage(LOGNAME,
-			   "UPnP authorization revoked because current AP/router mode is denied (status=%d)",
-			   upnp_mode_status);
+			   "UPnP authorization revoked because boot, live mode, or runtime firewall policy is denied (status=%d)",
+			   upnp_authorization_status);
 	if (upnp_stop_status != 0)
 		logmessage(LOGNAME,
-			   "UPnP containment after runtime mode revocation failed (status=%d)",
+			   "UPnP containment after runtime firewall/mode revocation failed (status=%d)",
 			   upnp_stop_status);
 	/*
 	 * Record a mode only after every required containment stop succeeded.
@@ -393,28 +400,36 @@ void
 services_set_upnp_boot_start_allowed(int allow_upnp_start)
 {
 	upnp_boot_start_allowed = allow_upnp_start != 0;
+	upnp_runtime_start_allowed = upnp_boot_start_allowed;
+}
+
+/* Called by the MiniUPnP firewall transaction while its lifecycle lock is held. */
+void
+services_set_upnp_runtime_start_allowed(int allow_upnp_start)
+{
+	upnp_runtime_start_allowed =
+		allow_upnp_start == 1 && upnp_boot_start_allowed == 1;
 }
 
 int
 services_upnp_start_authorization_status(void)
 {
 	int is_ap_mode = 0;
-	int mode_status = 0;
-	int status = firewall_startup_policy_protected_listener_start_status(
-		upnp_boot_start_allowed);
+	int mode_status;
+	int status;
 
-	if (status == 0) {
-		errno = 0;
-		mode_status = get_ap_mode_status(&is_ap_mode);
-		status = miniupnpd_runtime_mode_authorization_status(
-			mode_status, is_ap_mode);
-	}
+	errno = 0;
+	mode_status = get_ap_mode_status(&is_ap_mode);
+	status = miniupnpd_runtime_start_authorization_status(
+		upnp_boot_start_allowed, upnp_runtime_start_allowed,
+		mode_status, is_ap_mode);
 
 	if (status != 0) {
 		errno = status;
 		logmessage(LOGNAME,
-			   "refusing UPnP startup because boot firewall/WAN or live router-mode authorization was not granted (mode status=%d AP=%d status=%d)",
-			   mode_status, is_ap_mode, status);
+			   "refusing UPnP startup/update because boot and current firewall/mode authorization were not granted (mode status=%d AP=%d boot=%d runtime=%d status=%d)",
+			   mode_status, is_ap_mode, upnp_boot_start_allowed,
+			   upnp_runtime_start_allowed, status);
 	}
 	return status;
 }

@@ -38,4 +38,44 @@ miniupnpd_runtime_mode_authorization_status(int mode_read_status,
 	return 0;
 }
 
+/*
+ * UPnP port mappings are safe only while the boot grant, live router mode,
+ * and latest firewall restore are all verified. A failed runtime restore
+ * revokes the grant until a later successful restore explicitly re-enables it.
+ */
+static inline int
+miniupnpd_runtime_firewall_authorization_status(int boot_allowed,
+                                                int mode_read_status,
+                                                int is_ap_mode,
+                                                int firewall_status)
+{
+	int status = miniupnpd_runtime_mode_authorization_status(
+		mode_read_status, is_ap_mode);
+
+	if (status != 0)
+		return status;
+	if (boot_allowed != 1)
+		return EACCES;
+	if (firewall_status != 0)
+		return firewall_status > 0 ? firewall_status : EIO;
+	return 0;
+}
+
+/* Start/update callers also require the latest runtime firewall grant. */
+static inline int
+miniupnpd_runtime_start_authorization_status(int boot_allowed,
+                                              int runtime_allowed,
+                                              int mode_read_status,
+                                              int is_ap_mode)
+{
+	int status = miniupnpd_runtime_mode_authorization_status(
+		mode_read_status, is_ap_mode);
+
+	if (status != 0)
+		return status;
+	if (boot_allowed != 1 || runtime_allowed != 1)
+		return EACCES;
+	return 0;
+}
+
 #endif /* MINIUPNPD_FIREWALL_RESTART_POLICY_H */
