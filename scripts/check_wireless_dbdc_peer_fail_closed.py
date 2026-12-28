@@ -69,4 +69,23 @@ assert "test_dbdc_peer_fail_closed_retries_every_cleanup_stage" in tests
 assert "test_dbdc_peer_fail_closed_retries_every_cleanup_stage()" in tests
 assert all("return-EINVAL;" in callback for callback in callback_bodies)
 
+peer_restore = compact(body(policy, "wireless_restart_peer_restore_run("))
+restore_interface_stop = "*interface_cleanup_status=operations->stop_interfaces(context);"
+restore_authenticator_stop = "*auth_cleanup_status=operations->stop_authenticator(context);"
+assert peer_restore.index(restore_interface_stop) < peer_restore.index(restore_authenticator_stop)
+assert "if(*interface_cleanup_status==0)*auth_cleanup_status=operations->stop_authenticator(context);" in peer_restore
+assert "else*auth_cleanup_status=-ECANCELED;" in peer_restore
+assert "if(*interface_cleanup_status!=0)operations->fail_closed(context,*interface_cleanup_status);" in peer_restore
+assert "else if(*auth_cleanup_status!=0)operations->fail_closed(context,*auth_cleanup_status);" in peer_restore
+assert peer_restore.index("wireless_restart_rollback_status(status,*interface_cleanup_status)") < (
+    peer_restore.index("wireless_restart_rollback_status(status,*auth_cleanup_status)")
+)
+peer_restore_test = compact(body(
+    tests, "test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)"
+))
+assert peer_restore_test.index("WIRELESS_PEER_STOP_INTERFACES") < peer_restore_test.index(
+    "WIRELESS_PEER_STOP_AUTH"
+)
+assert "auth_cleanup_status!=-ECANCELED" in peer_restore_test
+
 print("DBDC peer final authenticator/radio fail-closed cleanup contract: PASS")

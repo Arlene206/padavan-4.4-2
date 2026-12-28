@@ -476,6 +476,7 @@ wireless_peer_test_fail_closed(void *opaque, int status)
 }
 
 static int
+static int
 test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 {
 	static const wireless_restart_peer_restore_ops_t operations = {
@@ -523,6 +524,7 @@ test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 	    context.fail_closed_status != -ENODEV)
 		return 1;
 
+	/* Stop restored VIFs before stopping a failed authenticator. */
 	memset(&context, 0, sizeof(context));
 	context.auth_start_status = -EIO;
 	context.auth_stop_status = -EBUSY;
@@ -533,15 +535,15 @@ test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 	if (status != -EIO || context.event_count != 5 ||
 	    context.events[0] != WIRELESS_PEER_RESTORE_BAND ||
 	    context.events[1] != WIRELESS_PEER_START_AUTH ||
-	    context.events[2] != WIRELESS_PEER_STOP_AUTH ||
-	    context.events[3] != WIRELESS_PEER_STOP_INTERFACES ||
+	    context.events[2] != WIRELESS_PEER_STOP_INTERFACES ||
+	    context.events[3] != WIRELESS_PEER_STOP_AUTH ||
 	    context.events[4] != WIRELESS_PEER_FAIL_CLOSED ||
 	    auth_start_status != -EIO || auth_cleanup_status != -EBUSY ||
 	    interface_cleanup_status != 0 || context.fail_closed_calls != 1 ||
 	    context.fail_closed_status != -EBUSY)
 		return 1;
 
-	/* VIF cleanup failure also enters fail-closed when daemon shutdown succeeds. */
+	/* If VIF teardown is uncertain, do not stop the authenticator yet. */
 	memset(&context, 0, sizeof(context));
 	context.auth_start_status = -EIO;
 	context.auth_stop_status = 0;
@@ -549,15 +551,18 @@ test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 	status = wireless_restart_peer_restore_run(
 		&operations, &context, &auth_start_status,
 		&auth_cleanup_status, &interface_cleanup_status);
-	if (status != -EIO || context.event_count != 5 ||
-	    context.events[4] != WIRELESS_PEER_FAIL_CLOSED ||
+	if (status != -EIO || context.event_count != 4 ||
+	    context.events[0] != WIRELESS_PEER_RESTORE_BAND ||
+	    context.events[1] != WIRELESS_PEER_START_AUTH ||
+	    context.events[2] != WIRELESS_PEER_STOP_INTERFACES ||
+	    context.events[3] != WIRELESS_PEER_FAIL_CLOSED ||
 	    context.fail_closed_calls != 1 ||
 	    context.fail_closed_status != -ENODEV ||
-	    auth_cleanup_status != 0 ||
+	    auth_cleanup_status != -ECANCELED ||
 	    interface_cleanup_status != -ENODEV)
 		return 1;
 
-	/* The first cleanup error wins when both cleanup stages fail. */
+	/* Interface failure wins and still skips authenticator teardown. */
 	memset(&context, 0, sizeof(context));
 	context.auth_start_status = -EIO;
 	context.auth_stop_status = -EBUSY;
@@ -565,11 +570,12 @@ test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 	status = wireless_restart_peer_restore_run(
 		&operations, &context, &auth_start_status,
 		&auth_cleanup_status, &interface_cleanup_status);
-	if (status != -EIO || context.event_count != 5 ||
-	    context.events[4] != WIRELESS_PEER_FAIL_CLOSED ||
+	if (status != -EIO || context.event_count != 4 ||
+	    context.events[2] != WIRELESS_PEER_STOP_INTERFACES ||
+	    context.events[3] != WIRELESS_PEER_FAIL_CLOSED ||
 	    context.fail_closed_calls != 1 ||
-	    context.fail_closed_status != -EBUSY ||
-	    auth_cleanup_status != -EBUSY ||
+	    context.fail_closed_status != -ENODEV ||
+	    auth_cleanup_status != -ECANCELED ||
 	    interface_cleanup_status != -ENODEV)
 		return 1;
 

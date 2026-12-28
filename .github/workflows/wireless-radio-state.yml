@@ -1923,23 +1923,26 @@ jobs:
               "operations->stop_interfaces(context)", peer_restore_failure_gate
           )
           peer_auth_start = peer_restore_helper.index("operations->start_authenticator(context)")
-          peer_auth_stop = peer_restore_helper.index(
-              "operations->stop_authenticator(context)", peer_auth_start
-          )
           peer_interface_stop = peer_restore_helper.index(
-              "operations->stop_interfaces(context)", peer_auth_stop
+              "operations->stop_interfaces(context)", peer_auth_start
+          )
+          peer_auth_stop = peer_restore_helper.index(
+              "operations->stop_authenticator(context)", peer_interface_stop
           )
           assert (
               peer_restore_band < peer_restore_failure_gate
               < peer_restore_failure_cleanup < peer_auth_start
-              < peer_auth_stop < peer_interface_stop
+              < peer_interface_stop < peer_auth_stop
           )
+          assert "if (*interface_cleanup_status == 0)" in peer_restore_helper
+          assert "else *auth_cleanup_status = -ECANCELED;" in peer_restore_helper
           assert "operations->fail_closed(context, *interface_cleanup_status)" in peer_restore_helper
           assert "operations->fail_closed(context, *auth_cleanup_status)" in peer_restore_helper
           assert "test_dbdc_peer_restore_orders_cleanup_and_fails_closed" in peer_restore_main
           assert "test_dbdc_authenticator_restore_mask_requires_confirmed_stops" in peer_restore_main
           assert "WIRELESS_PEER_EVENT_AUTH_STOP" in peer_restore_test
           assert "WIRELESS_PEER_EVENT_INTERFACE_STOP" in peer_restore_test
+          assert "auth_cleanup_status != -ECANCELED" in peer_restore_test
           assert "context.fail_closed_status != -EACCES" in peer_restore_test
           assert "wireless_restart_auth_restore_mask" in notification_test
           print("DBDC peer restore ordering, cleanup and fail-closed regression contract: PASS")

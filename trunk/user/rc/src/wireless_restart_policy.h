@@ -365,24 +365,29 @@ wireless_restart_peer_restore_run(
 
     *auth_start_status = operations->start_authenticator(context);
     if (*auth_start_status != 0) {
-        *auth_cleanup_status = operations->stop_authenticator(context);
-        *interface_cleanup_status = operations->stop_interfaces(context);
         /*
-         * Authenticator shutdown is the first cleanup operation. If its
-         * postcondition is unknown, fail closed even when all VIFs stopped.
-         * Otherwise, an interface cleanup failure is the fail-closed trigger.
+         * A peer authenticator must remain available while any restored VIF
+         * may still be active. Confirm interface teardown first; if it fails,
+         * skip the initial daemon stop and let fail-closed recovery retry the
+         * band shutdown before stopping 802.1X.
          */
-        if (*auth_cleanup_status != 0)
-            operations->fail_closed(context, *auth_cleanup_status);
-        else if (*interface_cleanup_status != 0)
+        *interface_cleanup_status = operations->stop_interfaces(context);
+        if (*interface_cleanup_status == 0)
+            *auth_cleanup_status = operations->stop_authenticator(context);
+        else
+            *auth_cleanup_status = -ECANCELED;
+
+        if (*interface_cleanup_status != 0)
             operations->fail_closed(context, *interface_cleanup_status);
+        else if (*auth_cleanup_status != 0)
+            operations->fail_closed(context, *auth_cleanup_status);
 
         status = wireless_restart_rollback_status(
             status, *auth_start_status);
         status = wireless_restart_rollback_status(
-            status, *auth_cleanup_status);
-        status = wireless_restart_rollback_status(
             status, *interface_cleanup_status);
+        status = wireless_restart_rollback_status(
+            status, *auth_cleanup_status);
     }
 
     return status;

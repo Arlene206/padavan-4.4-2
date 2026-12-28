@@ -2434,7 +2434,7 @@ test_dbdc_peer_restore_orders_cleanup_and_fails_closed(void)
 	    !wireless_peer_restore_test_events_match(&context, expected, 3))
 		return 1;
 
-	/* Authenticator cleanup is ordered before interface cleanup. */
+	/* Interface shutdown must precede authenticator shutdown. */
 	wireless_peer_restore_test_reset(&context);
 	context.auth_start_status = -EIO;
 	context.auth_stop_status = -EACCES;
@@ -2443,8 +2443,8 @@ test_dbdc_peer_restore_orders_cleanup_and_fails_closed(void)
 		&auth_cleanup_status, &interface_cleanup_status);
 	expected[0] = WIRELESS_PEER_EVENT_RESTORE;
 	expected[1] = WIRELESS_PEER_EVENT_AUTH_START;
-	expected[2] = WIRELESS_PEER_EVENT_AUTH_STOP;
-	expected[3] = WIRELESS_PEER_EVENT_INTERFACE_STOP;
+	expected[2] = WIRELESS_PEER_EVENT_INTERFACE_STOP;
+	expected[3] = WIRELESS_PEER_EVENT_AUTH_STOP;
 	expected[4] = WIRELESS_PEER_EVENT_FAIL_CLOSED;
 	if (status != -EIO || auth_start_status != -EIO ||
 	    auth_cleanup_status != -EACCES || interface_cleanup_status != 0 ||
@@ -2452,25 +2452,25 @@ test_dbdc_peer_restore_orders_cleanup_and_fails_closed(void)
 	    !wireless_peer_restore_test_events_match(&context, expected, 5))
 		return 1;
 
-	/* If auth cleanup succeeds, a failed VIF cleanup is still fail-closed. */
+	/* Never stop 802.1X while interface shutdown is uncertain. */
 	wireless_peer_restore_test_reset(&context);
 	context.auth_start_status = -EIO;
+	context.auth_stop_status = 0;
 	context.interface_stop_status = -EBUSY;
 	status = wireless_restart_peer_restore_run(
 		&operations, &context, &auth_start_status,
 		&auth_cleanup_status, &interface_cleanup_status);
 	expected[0] = WIRELESS_PEER_EVENT_RESTORE;
 	expected[1] = WIRELESS_PEER_EVENT_AUTH_START;
-	expected[2] = WIRELESS_PEER_EVENT_AUTH_STOP;
-	expected[3] = WIRELESS_PEER_EVENT_INTERFACE_STOP;
-	expected[4] = WIRELESS_PEER_EVENT_FAIL_CLOSED;
-	if (status != -EIO || auth_cleanup_status != 0 ||
-	    interface_cleanup_status != -EBUSY || context.fail_closed_count != 1 ||
-	    context.fail_closed_status != -EBUSY ||
-	    !wireless_peer_restore_test_events_match(&context, expected, 5))
+	expected[2] = WIRELESS_PEER_EVENT_INTERFACE_STOP;
+	expected[3] = WIRELESS_PEER_EVENT_FAIL_CLOSED;
+	if (status != -EIO || auth_start_status != -EIO ||
+	    auth_cleanup_status != -ECANCELED || interface_cleanup_status != -EBUSY ||
+	    context.fail_closed_count != 1 || context.fail_closed_status != -EBUSY ||
+	    !wireless_peer_restore_test_events_match(&context, expected, 4))
 		return 1;
 
-	/* When both cleanup stages fail, report the first cleanup failure. */
+	/* An auth stop error must not override a failed VIF shutdown. */
 	wireless_peer_restore_test_reset(&context);
 	context.auth_start_status = -EIO;
 	context.auth_stop_status = -EACCES;
@@ -2478,10 +2478,10 @@ test_dbdc_peer_restore_orders_cleanup_and_fails_closed(void)
 	status = wireless_restart_peer_restore_run(
 		&operations, &context, &auth_start_status,
 		&auth_cleanup_status, &interface_cleanup_status);
-	if (status != -EIO || auth_cleanup_status != -EACCES ||
+	if (status != -EIO || auth_cleanup_status != -ECANCELED ||
 	    interface_cleanup_status != -EBUSY || context.fail_closed_count != 1 ||
-	    context.fail_closed_status != -EACCES ||
-	    !wireless_peer_restore_test_events_match(&context, expected, 5))
+	    context.fail_closed_status != -EBUSY ||
+	    !wireless_peer_restore_test_events_match(&context, expected, 4))
 		return 1;
 
 	/* The helper rejects incomplete operations/output contracts. */

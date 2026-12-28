@@ -319,7 +319,20 @@ jobs:
           peer_restore_policy = peer_policy[policy_start:]
           assert failed_restore < cleanup < auth_start
           assert "return wireless_restart_rollback_status(" in peer_policy[cleanup:auth_start]
+          auth_failure = peer_restore_policy.index("if (*auth_start_status != 0)")
+          auth_interface_stop = peer_restore_policy.index(
+              "*interface_cleanup_status = operations->stop_interfaces(context);", auth_failure
+          )
+          auth_daemon_stop = peer_restore_policy.index(
+              "*auth_cleanup_status = operations->stop_authenticator(context);", auth_interface_stop
+          )
+          assert auth_failure < auth_interface_stop < auth_daemon_stop
+          assert "if (*interface_cleanup_status == 0)" in peer_restore_policy
+          assert "else *auth_cleanup_status = -ECANCELED;" in peer_restore_policy
+          assert "wireless_restart_rollback_status(status, *interface_cleanup_status)" in peer_restore_policy
+          assert "wireless_restart_rollback_status(status, *auth_cleanup_status)" in peer_restore_policy
           assert "test_dbdc_peer_restore_runs_auth_and_preserves_restore_error" in peer_tests
+          assert "auth_cleanup_status != -ECANCELED" in peer_tests
           assert "incomplete_operations.fail_closed = NULL" in peer_tests
 
           for signature, primary_band, peer_band, peer_radio in (
