@@ -89,13 +89,27 @@ while callback_end < len(SOURCE):
     callback_end += 1
 require(depth == 0, "dhcp6c_main body must be complete")
 callback = SOURCE[callback_open + 1:callback_end]
-refresh_gate = "if (wan6_dns_refresh_required(dns_status))"
-require(refresh_gate in callback,
+refresh_pending = "dns_refresh_pending = wan6_dns_refresh_required(dns_status);"
+session_unlock = "unlock_status = dhcp6c_callback_session_unlock(callback_fd);"
+refresh_gate = "if (wan6_dhcp_callback_refresh_dns_after_unlock("
+refresh_call = 'refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0);'
+require(refresh_pending in callback,
         "unchanged successful DHCPv6 DNS leases must retry resolver reconciliation")
+require(session_unlock in callback and refresh_gate in callback and refresh_call in callback,
+        "resolver reconciliation must be deferred until after callback-session unlock")
 require(callback.index("dns_status = store_wan_dns6(dns6_new);") <
+        callback.index(refresh_pending) <
+        callback.index(session_unlock) <
         callback.index(refresh_gate) <
-        callback.index('refresh_resolvconf_nonfatal("DHCPv6 DNS reconciliation", 0);'),
-        "resolver reconciliation must follow the checked DNS store result")
+        callback.index(refresh_call),
+        "DHCPv6 DNS reconciliation must follow the checked store and release its session lock first")
+CALLBACK_POLICY = (ROOT / "trunk/user/rc/src/wan6_dhcp_callback_snapshot_policy.h").read_text()
+CALLBACK_TEST = (ROOT / "trunk/user/rc/src/tests/wan6_dhcp_callback_snapshot_policy.c").read_text()
+require("refresh_required != 0 && unlock_status == 0" in CALLBACK_POLICY,
+        "DNS refresh must require a confirmed callback-session unlock")
+require("test_dns_refresh_waits_until_callback_lock_is_released" in CALLBACK_TEST and
+        "test_dns_refresh_waits_until_callback_lock_is_released();" in CALLBACK_TEST,
+        "callback lock ordering needs a regression test")
 require("wan6_dns_refresh_required" in POLICY,
         "DHCPv6 resolver retry policy must be explicit")
 require("test_resolver_refresh_retries_after_unchanged_dhcpv6_dns_lease" in TEST and
