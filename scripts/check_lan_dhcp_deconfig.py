@@ -544,22 +544,31 @@ networkmap_gate = bound.index(
 )
 assert networkmap_probe < unknown_probe_log < retry_policy < networkmap_gate
 assert "networkmap_retry_pending = 0;" not in bound[networkmap_probe:retry_policy]
-pending_gate = bound.index("if (networkmap_retry_pending)", networkmap_gate)
-pending_queue = bound.index(
+networkmap_queue = bound.index(
     "networkmap_retry_status = notify_rc_status(RCN_RESTART_NETWORKMAP);",
-    pending_gate,
+    networkmap_gate,
 )
-direct_start = bound.index("networkmap_status = restart_networkmap();", pending_gate)
-direct_failure = bound.index("if (networkmap_status != 0)", direct_start)
-deferred_queue = bound.index(
-    "networkmap_retry_status = notify_rc_status(RCN_RESTART_NETWORKMAP);",
-    direct_failure,
+networkmap_queue_failure = bound.index(
+    "if (networkmap_retry_status != 0)", networkmap_queue
 )
-callback_return = bound.index("return lan_dhcp_bound_callback_status(0, hosts_status);", deferred_queue)
-assert iappd_start < iappd_failure < iappd_log < networkmap_probe < networkmap_gate < pending_gate
-assert pending_gate < pending_queue < direct_start < direct_failure < deferred_queue < callback_return
+networkmap_queue_log = bound.index(
+    "networkmap refresh notification after lease update failed on",
+    networkmap_queue_failure
+)
+callback_return = bound.index(
+    "return lan_dhcp_bound_callback_status(0, hosts_status);",
+    networkmap_queue_log,
+)
+assert iappd_start < iappd_failure < iappd_log < networkmap_probe < networkmap_gate < networkmap_queue
+assert networkmap_queue < networkmap_queue_failure < networkmap_queue_log < callback_return
 assert bound.count('system("/usr/bin/iappd.sh restart")') == 1
-assert bound.count("restart_networkmap()") == 1
+# udhcpc runs in a short-lived rc process: PID 1 alone owns the confirmed
+# lan_interface_start_status snapshot required by networkmap's start guard.
+assert "Always queue the refresh." in bound
+assert "only PID 1" in bound
+assert bound.count("notify_rc_status(RCN_RESTART_NETWORKMAP)") == 1
+assert "restart_networkmap()" not in bound
+assert "networkmap_status" not in bound
 assert "lan_dhcp_networkmap_request_required(" in bound
 assert "lan_dhcp_networkmap_request_required(int address_changed, int is_renew," in callback_policy
 assert "lan_dhcp_networkmap_retry_required(" in bound
