@@ -5525,7 +5525,7 @@ stop_wan_ppp(void)
 int
 stop_wan(void)
 {
-	int lock_fd, result, saved_errno, release_errno;
+	int result, saved_errno;
 
 	/*
 	 * The VPN lifecycle barrier must cover PPP/VPN teardown. The IPTV proxy
