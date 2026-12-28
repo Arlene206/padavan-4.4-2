@@ -1566,6 +1566,11 @@ fi
 # Restart must preflight every replacement setting before stopping the healthy daemon.
 TEST_RUNNING=1
 TEST_ENABLE=1
+# The preceding secure-workdir regression intentionally left private modes;
+# this failure-path fixture starts from permissive modes to detect mutation.
+chmod 755 "$ALD_WORK_DIR"
+printf '%s' "old-token" > "$ALD_WORK_DIR/refresh_token"
+chmod 644 "$ALD_WORK_DIR/refresh_token"
 for TEST_NVRAM_FAIL_KEY in ald_host ald_port ald_refresh_token ald_auth_user \
   ald_auth_password ald_read_buffer_size ald_cache_size ald_cache_ttl \
   ald_root ald_domain_id ald_no_trash ald_read_only; do
