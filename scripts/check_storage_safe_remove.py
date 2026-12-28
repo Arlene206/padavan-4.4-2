@@ -2379,8 +2379,19 @@ require("storage_optware_ubi_detach_complete(ubi_before, ubi_after)" in rwfs_unm
         "UBI detach must require confirmed absence")
 ubi_presence = body(common_ex_source, "rwfs_ubi_attachment_presence(int mtd_rwfs, int *presence)")
 require('"/sys/class/ubi/ubi%d"' in ubi_presence and '"%s/mtd_num"' in ubi_presence and
-        'fscanf(fp, "%d", &attached_mtd)' in ubi_presence,
+        'mtd_num_scan_result = fscanf(fp, "%d", &attached_mtd)' in ubi_presence,
         "UBI identity must be read from its kernel mtd_num attribute")
+scan_call = ubi_presence.index('mtd_num_scan_result = fscanf(fp, "%d", &attached_mtd)')
+scan_errno_clear = ubi_presence.rfind("errno = 0;", 0, scan_call)
+scan_errno_capture = ubi_presence.index("mtd_num_scan_errno = errno;", scan_call)
+scan_status = ubi_presence.index("storage_rwfs_mtd_num_read_status(", scan_errno_capture)
+require(ubi_presence.index('fp = fopen(mtd_path, "r")') < scan_errno_clear <
+        scan_call < scan_errno_capture < scan_status and
+        "errno = mtd_num_scan_status;" in ubi_presence[scan_status:],
+        "UBI mtd_num parsing must clear and capture errno before closing the file")
+require("test_mtd_num_read_status_preserves_operation_errno" in rwfs_mount_policy_test and
+        "assert(storage_rwfs_mtd_num_read_status(EOF, 0) == EIO);" in rwfs_mount_policy_test,
+        "UBI mtd_num scan errno normalization must have stale-errno and missing-errno regressions")
 require("optware_lifecycle_mount_matches()" in opt_lock and
         "NF != 6" in opt_lock and "found > 1" in opt_lock and
         'print "unknown"' in opt_lock and 'print "different"' in opt_lock and

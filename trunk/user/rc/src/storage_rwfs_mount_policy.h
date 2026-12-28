@@ -29,6 +29,15 @@ storage_rwfs_mtd_lookup_status(int mtd_index, int lookup_errno)
 	return lookup_errno > 0 ? lookup_errno : ENODEV;
 }
 
+/* fscanf() is successful only when the integer conversion count is one. */
+static inline int
+storage_rwfs_mtd_num_read_status(int scan_result, int scan_errno)
+{
+	if (scan_result == 1)
+		return 0;
+	return scan_errno > 0 ? scan_errno : EIO;
+}
+
 static inline int
 storage_rwfs_mount_nvram_status(int api_result, int saved_errno,
 				const char *value, int *enabled)

@@ -71,6 +71,20 @@ test_mtd_lookup_status_preserves_cause(void)
 	assert(storage_rwfs_mtd_lookup_status(-2, EINVAL) == EINVAL);
 }
 
+static void
+test_mtd_num_read_status_preserves_operation_errno(void)
+{
+	/* Successful conversion ignores any unrelated errno left by earlier I/O. */
+	assert(storage_rwfs_mtd_num_read_status(1, EACCES) == 0);
+
+	/* Malformed input and read errors retain only errno from this scan. */
+	assert(storage_rwfs_mtd_num_read_status(0, EINVAL) == EINVAL);
+	assert(storage_rwfs_mtd_num_read_status(EOF, EIO) == EIO);
+	assert(storage_rwfs_mtd_num_read_status(EOF, 0) == EIO);
+	assert(storage_rwfs_mtd_num_read_status(0, ENOMEM) == ENOMEM);
+	assert(storage_rwfs_mtd_num_read_status(2, 0) == EIO);
+}
+
 static void test_nvram_mount_selector(void)
 {
 	int enabled = 1;
@@ -98,4 +112,4 @@ static void test_nvram_mount_selector(void)
 	assert(storage_rwfs_mount_nvram_status(0, 0, NULL, NULL) == EINVAL);
 }
 
-int main(void) { test_mtd_lookup_status_preserves_cause(); test_ubi_sysfs_class_status_fails_closed(); test_nvram_mount_selector(); test_worker_result_decoder(); test_disabled_and_unsupported(); test_invalid(); test_module_states(); test_unknown_attachment(); test_existing_attachment(); test_attach_requires_postcondition(); test_no_mount_on_failed_attach(); test_mount_errors(); puts("RWFS UBI/module/mount fail-closed policy: PASS"); return 0; }
+int main(void) { test_mtd_lookup_status_preserves_cause(); test_ubi_sysfs_class_status_fails_closed(); test_mtd_num_read_status_preserves_operation_errno(); test_nvram_mount_selector(); test_worker_result_decoder(); test_disabled_and_unsupported(); test_invalid(); test_module_states(); test_unknown_attachment(); test_existing_attachment(); test_attach_requires_postcondition(); test_no_mount_on_failed_attach(); test_mount_errors(); puts("RWFS UBI/module/mount fail-closed policy: PASS"); return 0; }

@@ -1,3 +1,12 @@
+## 2026-12-27 — Preserve errno from RWFS UBI mtd_num parsing
+
+- Parent main SHA: 87eed80fa1493a80277ae03662f7058842472922. The /sys/class/ubi/ubiN/mtd_num probe did not clear errno before fscanf(). Matching failures and EOF can leave errno unset, so stale errno from earlier sysfs/file operations could be returned as the cause of a malformed or unreadable UBI identity.
+- Clear errno immediately before the conversion, capture it immediately afterward, and normalize every non-single-conversion result to the captured positive errno or EIO. Keep the UBI presence result UNKNOWN on parse failure; no detach or storage-persistence authorization is added.
+- Added GNU89 regression cases for successful conversion with stale errno, malformed input, EOF with a real errno, EOF without errno, read error, and unexpected conversion count. The existing storage-hotplug workflow already compiles this policy test; its source contract now verifies production ordering and propagation.
+- Exact-head host and XY-C1 results for the new commit are pending. No local checkout/compiler or physical-router L4 test is claimed.
+
+---
+
 ## 2026-12-28 — Preserve NVRAM read errno during legacy-setting migration
 
 - Parent main SHA: `46866eec9a638c21e95fc1600b7c4581227a3c02`. `nvram_legacy_get_copy()` claimed to return negative errno-style errors but collapsed every `rc_nvram_policy_read()` failure into `-EIO`, losing the actual backend error from `nvram_get_checked()`.

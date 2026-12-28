@@ -1189,6 +1189,7 @@ rwfs_ubi_attachment_presence(int mtd_rwfs, int *presence)
 	FILE *fp;
 	int attached_mtd, path_len;
 	int class_stat_status, class_stat_errno, class_status;
+	int mtd_num_scan_result, mtd_num_scan_errno, mtd_num_scan_status;
 
 	if (mtd_rwfs < 0 || !presence)
 		return EINVAL;
@@ -1225,10 +1226,15 @@ rwfs_ubi_attachment_presence(int mtd_rwfs, int *presence)
 	fp = fopen(mtd_path, "r");
 	if (!fp)
 		return errno ? errno : EIO;
-	if (fscanf(fp, "%d", &attached_mtd) != 1) {
-		int saved_errno = errno ? errno : EIO;
+	errno = 0;
+	mtd_num_scan_result = fscanf(fp, "%d", &attached_mtd);
+	mtd_num_scan_errno = errno;
+	mtd_num_scan_status = storage_rwfs_mtd_num_read_status(
+		mtd_num_scan_result, mtd_num_scan_errno);
+	if (mtd_num_scan_status != 0) {
 		(void)fclose(fp);
-		return saved_errno;
+		errno = mtd_num_scan_status;
+		return mtd_num_scan_status;
 	}
 	if (fclose(fp) != 0)
 		return errno ? errno : EIO;
