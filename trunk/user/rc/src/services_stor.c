@@ -5440,6 +5440,7 @@ run_itunes_with_enable_state(int service_enabled)
 	int config_status;
 	int path_length;
 	int link_status;
+	int authorization_status;
 
 	if (!service_enabled)
 		return 0;
@@ -5449,8 +5450,10 @@ run_itunes_with_enable_state(int service_enabled)
 	 * intentionally exempts media-item requests from password checks. Keep
 	 * this storage-backed listener behind the protected-listener firewall gate.
 	 */
-	if (services_protected_listener_start_status("Firefly") != 0)
-		return -1;
+	authorization_status =
+		services_protected_listener_start_status("Firefly");
+	if (authorization_status != 0)
+		return authorization_status;
 
 	process_state = is_itunes_run();
 	if (process_state == PROCESS_PRESENCE_RUNNING)

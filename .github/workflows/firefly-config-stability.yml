@@ -246,7 +246,8 @@ jobs:
 
           firefly_start = body(source, "run_itunes_with_enable_state(")
           firefly_start_compact = "".join(firefly_start.split())
-          assert 'services_protected_listener_start_status("Firefly")!=0' in firefly_start_compact
+          assert 'authorization_status=services_protected_listener_start_status("Firefly");' in firefly_start_compact
+          assert 'if(authorization_status!=0)returnauthorization_status;' in firefly_start_compact
           assert firefly_start_compact.index('services_protected_listener_start_status("Firefly")') < firefly_start_compact.index("is_itunes_run()")
           protected_registry_start = services.index("services_protected_listener_boot_stop_functions[] = {")
           protected_registry_end = services.index("\n};", protected_registry_start)
