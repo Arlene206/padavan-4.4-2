@@ -140,11 +140,12 @@ for forbidden in ("stop_upnp()", "stop_dns_dhcpd_locked()", "stop_lan(", "start_
 ancillary_release = ancillary_abort.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)")
 ancillary_vpn_restore = ancillary_abort.index("restart_vpn_server()")
 assert ancillary_release < ancillary_vpn_restore
-assert ancillary_abort.index("errno = ancillary_stop_error;") > ancillary_vpn_restore
+ancillary_first_errno = "errno = restart_status > 0 ? restart_status : ancillary_stop_error;"
+assert ancillary_abort.index(ancillary_first_errno) > ancillary_vpn_restore
 assert "rc_service_restart_after_stop(logger_stop_status)" in ancillary_abort
 assert "start_logger(0)" in ancillary_abort
 ancillary_bridge_restore = assert_bridge_service_restore_gate(ancillary_abort)
-assert ancillary_vpn_restore < ancillary_bridge_restore < ancillary_abort.index("errno = ancillary_stop_error;")
+assert ancillary_vpn_restore < ancillary_bridge_restore < ancillary_abort.index(ancillary_first_errno)
 
 stop = restart.index("dnsmasq_status = stop_dns_dhcpd_locked();")
 errno_capture = restart.index(
@@ -184,7 +185,8 @@ for forbidden in (
 release = gate.index("dnsmasq_lifecycle_lock_release(dnsmasq_lock)")
 vpn_restore = gate.index("restart_vpn_server()")
 assert release < vpn_restore
-assert gate.index("errno = dnsmasq_abort_errno;") > vpn_restore
+dnsmasq_first_errno = "errno = restart_status > 0 ? restart_status : dnsmasq_abort_errno;"
+assert gate.index(dnsmasq_first_errno) > vpn_restore
 assert "start_upnp()" not in gate
 for required in (
     "PROCESS_PRESENCE_RUNNING",
