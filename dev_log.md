@@ -1,3 +1,11 @@
+## 2026-12-27 — Preserve IPoE DNS teardown semantics for NDIS WAN
+
+- Follow-up to 04821c3fa606e3269163e2781f404bd13ad4a864: rechecked the transport identities against `is_ifunit_modem_status()` and WAN startup. `modem_unit_id == 2` is the verified USB NDIS interface, which uses IPoE and owns its indexed DHCP DNS lease; it must retain the existing unconditional IPoE DNS cleanup. `modem_unit_id == 1` is the RAS/PPP interface and uses the shared MAN DNS snapshot policy. The earlier restriction to wired-only was too broad and risked retaining stale NDIS DNS after disconnect.
+- Refined `wan_teardown_force_clear_dns_snapshot()` to allow verified wired (0) and NDIS (2) IPoE paths, while RAS PPP (1), unreadable identity/protocol and non-IPoE modes use the checked global MAN DNS decision. Added regression coverage for both static and DHCP NDIS paths and RAS preservation. The workflow checker verifies production uses the identity-aware helper.
+- Exact-head WAN teardown Actions for this correction are pending after commit. No local compiler run or physical-router L4 test is claimed.
+
+---
+
 ## 2026-12-27 — Keep USB-modem DNS teardown separate from wired MAN state
 
 - Parent main SHA: a0344af0d03b43cb658d22798a2576b437c84c66. WAN-down used only the configured IPoE protocol and checked-read success to force-clear the indexed WAN DNS snapshot. It omitted the already checked modem identity, even though WAN-up publishes global MAN route state only for a verified non-modem interface. An NDIS USB modem configured with an IPoE protocol could therefore be mistaken for wired MAN and clear its own DNS snapshot without checking whether global MAN DNS was still present.

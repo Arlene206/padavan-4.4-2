@@ -25,16 +25,16 @@ wan_teardown_invalidate_man_gateway_snapshot(char *gateway, char *address,
 
 
 /*
- * Static/DHCP IPoE on the wired WAN always clears its indexed DNS snapshot.
- * A USB-modem WAN must not claim that the global wired MAN DNS is still present
- * merely because its configured protocol selector also says IPoE.
+ * Static/DHCP IPoE clears its indexed lease DNS on both wired and NDIS WANs.
+ * A RAS modem is PPP and uses the shared MAN DNS snapshot decision instead.
  */
 static inline int
 wan_teardown_force_clear_dns_snapshot(int modem_status, int modem_unit_id,
 				      int protocol_status,
 				      int is_static_ipoe, int is_dhcp_ipoe)
 {
-	return modem_status == 0 && modem_unit_id == 0 && protocol_status == 0 &&
+	return modem_status == 0 &&
+		(modem_unit_id == 0 || modem_unit_id == 2) && protocol_status == 0 &&
 		(is_static_ipoe || is_dhcp_ipoe);
 }
 

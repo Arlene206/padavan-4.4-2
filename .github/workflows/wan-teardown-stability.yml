@@ -228,8 +228,8 @@ jobs:
           force_clear_policy = function_body(
               wan_teardown_policy, "wan_teardown_force_clear_dns_snapshot("
           )
-          assert "modem_unit_id == 0" in force_clear_policy
-          assert "test_modem_wan_does_not_force_clear_man_dns_snapshot" in teardown_test
+          assert "(modem_unit_id == 0 || modem_unit_id == 2)" in " ".join(force_clear_policy.split())
+          assert "test_ras_ppp_wan_uses_global_man_dns_snapshot" in teardown_test
           assert (
               "if(wan_teardown_route_authenticator_stop_allowed("
               "defer_authenticator_stop,auth_status!=0||auth_mode==1)){"
