@@ -1,3 +1,12 @@
+## 2026-12-28 — Refresh XY-C1 LAN IPv6 snapshot source-contract checks
+
+- Parent main SHA: `0110e7b9542bdad38d4df0fd8e6cc7ed6189918e`. XY-C1 run #52229428977 on `9a6cf09de7ea42fde3c2cc5838c3da1569c6b90c` failed at "Verify LAN IPv6 NVRAM publication failures propagate" before the Build XY-C1 step.
+- Root cause: `.github/workflows/xy-c1-firmware-validation.yml` used stale split tokens `lan6_read_reset_snapshot(int ipv6_type,` and `static int`, although the production API is now `lan6_read_reset_snapshot(struct lan6_reset_snapshot *snapshot)` followed by `int reset_lan6_vars(void)`. It also sliced reset_lan6_vars up to a removed function boundary and expected the old two-argument call. The resulting embedded Python raised `IndexError: list index out of range`.
+- Updated the workflow to inspect the actual one-argument snapshot helper and validate `ip6_service`, address/prefix/auto values, transaction callbacks, snapshot selector publication, and the call `lan6_read_reset_snapshot(&snapshot)`. No production C changed and coverage was strengthened around snapshot completeness.
+- At parent 0110, exact mdev #52229738251, process lifecycle #52229738163, XY-C1 #52229738207, HTTPD #52229738302 and USB storage #52229738236 were in progress; AP/mode, MiniUPnP and AI handoff checks reported PASS. Earlier 9a6 PID1 emergency #52229428890 and HTTPD #52229429272 PASS.
+- No local MIPS build or router test was performed.
+
+
 ## 2026-12-28 — Align PID 1 boot checker with recovery-console wait-mask fallback
 
 - Parent main SHA: `9a6cf09de7ea42fde3c2cc5838c3da1569c6b90c`. Exact mdev configuration workflow #52229428992 failed at job 161513611324, step "Check PID 1 boot initialization status contract", `scripts/check_dev_init_boot.py:633`.

@@ -56,22 +56,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- PID 1 recovery-console starvation fix is now committed and its two principal runtime source changes were exercised by exact Actions.
-- Runtime behavior fix commit: `120516886cc119a9cdb59e46d2fd78d6ad2a8ab5`; test syntax correction: `9a6cf09de7ea42fde3c2cc5838c3da1569c6b90c`.
-- Exact corrected PID 1 emergency shutdown run #52229428890 PASS: synchronous recovery-shell wait fallback, GNU89/Werror/ASan/UBSan PID 1 signal policy, source ordering and emergency shutdown wait ordering all pass. Exact HTTPD run #52229429272 PASS.
-- Exact mdev config workflow #52229428992 failed only at `scripts/check_dev_init_boot.py` line 633. All preceding GNU89/Werror/ASan/UBSan mdev, device regex, deferred retry, TUN, boot device, PID 1 signal and console policy, boot result merge and service start status tests PASSed. The source checker still expected the removed inline condition `if (pid1_sigchld_reap_polling && ...)`; it did not yet model `pid1_signal_reap_polling_should_yield()` or the synchronous `run_shell(0, 0)` fallback on wait-mask failure.
-- THIS COMMIT updates only that stale checker block: it verifies the new helper body and its tests, asserts polling-yield precedes shell-reaped processing, and verifies the wait-mask-failure branch is gated and performs synchronous shell recovery. It retains the separate failed-shell-start child-drain guard.
-- Parent 50f03 WAN route run #52228692542 PASS; WAN teardown #52228576387 PASS on its checker ancestor. Prior SoftEther commit `d2fea017d689713f9add4ddfbd8f74692864a669` exact host regression PASS #52228027639.
+- The PID 1 wait-mask recovery-console fix and source-checker contract are committed. PID 1 emergency shutdown #52229428890 and HTTPD #52229429272 PASS on predecessor `9a6cf09de7ea42fde3c2cc5838c3da1569c6b90c`.
+- Mdev boot-contract checker repair commit `0110e7b9542bdad38d4df0fd8e6cc7ed6189918e` updates `scripts/check_dev_init_boot.py` to assert the new polling-yield and synchronous console recovery policies. Exact runs on 0110: mdev #52229738251 IN_PROGRESS, process lifecycle #52229738163 IN_PROGRESS, XY-C1 #52229738207 IN_PROGRESS, HTTPD #52229738302 IN_PROGRESS, USB storage #52229738236 IN_PROGRESS; AP/mode-related and MiniUPnP host checks PASS.
+- XY-C1 run #52229428977 on 9a6 failed before Build XY-C1 at the embedded source-contract step: its checker still expected the removed two-argument `lan6_read_reset_snapshot(int ipv6_type, ...)` and used invalid split delimiters. The same old workflow asserted the old call in `reset_lan6_vars()`. THIS COMMIT changes the workflow's assertions to inspect the current one-argument `lan6_read_reset_snapshot(&snapshot)` and ensure it snapshots `ip6_service`, static mode, address, prefix size and transaction begin/get/end before publishing state. It fixes test-source drift only; product C is unchanged.
+- The exact XY-C1 9a6 workflow did not reach firmware compilation: the source-contract failure skipped Build XY-C1, TRX output and artifact steps. A new exact-head XY-C1 run must complete for a real cross-build result.
+- 9a6 mdev #52229428992 failed at stale `check_dev_init_boot.py` assertion after all unit tests passed. The checker repair is committed as 0110; its exact mdev rerun is currently #52229738251. Parent process-lifecycle #52229429064 failed at that same checker assertion, not the clock regression: the PID 1 clock policy compile/test itself printed PASS.
+- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
 
 ## Verification boundary
 
-- Parent main SHA: `9a6cf09de7ea42fde3c2cc5838c3da1569c6b90c`.
-- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- The updated `check_dev_init_boot.py` and full `init-mdev-security.yml` job must PASS on this commit's exact SHA. PID 1 emergency shutdown and HTTPD jobs already PASS on parent `9a6cf09`; no local compiler or full firmware build performed.
-- XY-C1 on `9a6cf09` run #52229428977 remained IN_PROGRESS at last check; do not infer L3 status.
- 
+- Parent main SHA: `0110e7b9542bdad38d4df0fd8e6cc7ed6189918e`.
+- This workflow-only XY checker repair must pass its embedded Python source contract before the XY-C1 MIPS cross-build stage can run. No local compiler, full firmware build or router L4 test was run.
+- Other 0110 Actions listed above were in progress at handoff update. Confirm exact statuses and do not infer target validation from host-only tests.
+
 ## Exact first action for the next GPT
 
-1. Inspect exact-head PID 1 mdev configuration security run and confirm the updated `check_dev_init_boot.py` checker contract passes. If it fails, use the log to fix remaining stale assertions without weakening behavioral coverage.
-2. Poll the exact-head XY-C1 cross-build and any still-running checks independently; distinguish host PASS from target build PASS.
-3. Continue the P1 RC/PID 1 startup-result propagation queue with a separate caller-backed defect while unrelated Actions are pending.
+1. Inspect exact-head XY-C1 #52229738207 and mdev #52229738251; if the checker still fails, retrieve each failed job log and repair the precise assertion.
+2. Confirm process lifecycle #52229738163 and HTTPD #52229738302, then inspect cross-build output/log and distinguish successful host checks from actual MIPS build.
+3. Continue a new caller-backed P1 RC/PID 1 defect once these checker adjustments validate; avoid reopening already fixed WAN/SoftEther work without new evidence.
