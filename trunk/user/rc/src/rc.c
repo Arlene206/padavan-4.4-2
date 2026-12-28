@@ -5427,6 +5427,7 @@ handle_notifications(void)
 		else if (!strcmp(entry->d_name, RCN_RESTART_IPTV))
 		{
 			int is_ap_mode = 0, ap_mode_status;
+			int listener_policy_status;
 			int firewall_status = 0;
 			int firewall_rules_status = 0;
 
@@ -5442,8 +5443,24 @@ handle_notifications(void)
 				action_result = rc_notify_merge_action_result(
 						action_result, ap_mode_status);
 			} else {
-				action_result = rc_notify_merge_action_result(
-						action_result, restart_iptv(is_ap_mode));
+				/*
+				 * An IPTV notification can be the only event delivered for an
+				 * AP-boot to router-mode transition. Revoke the AP boot listener
+				 * exception before starting wildcard-bound IPTV proxies.
+				 */
+				listener_policy_status =
+					services_revoke_ap_boot_listener_exception_on_router_mode(
+						ap_mode_status, is_ap_mode);
+				if (listener_policy_status != 0) {
+					logmessage(LOGNAME,
+						   "IPTV restart skipped because AP-boot listener containment failed (status=%d)",
+						   listener_policy_status);
+					action_result = rc_notify_merge_action_result(
+						action_result, listener_policy_status);
+				} else {
+					action_result = rc_notify_merge_action_result(
+							action_result, restart_iptv(is_ap_mode));
+				}
 				/* The IPTV restart can overlap a router/AP mode change. Re-read
 				 * the mode before deciding whether firewall rules were applied. */
 				ap_mode_status = get_ap_mode_status(&is_ap_mode);
