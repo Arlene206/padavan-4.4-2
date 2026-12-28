@@ -585,7 +585,9 @@ static void storage_optware_revoke_retry(void)
 static int create_mp_link_status(char *search_dir, char *link_path,
 				 int force_first_valid);
 static int storage_rollback_stor_apps_after_stop_failure(
-	const char *operation, int stop_status);
+	const char *operation, int stop_status, int *retry_storage_start);
+static int storage_queue_rollback_start_retry(const char *operation,
+					      int *saved_errno);
 
 static int
 is_valid_storage_device(const char *devname)
@@ -6791,7 +6793,8 @@ storage_schedule_ejected_cleanup_retry(void)
 }
 
 static int
-umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
+umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps,
+			      int *retry_storage_start)
 {
 	FILE *procpt;
 	char line[512], devname[32], mpname[256];
@@ -6961,7 +6964,7 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 		if (stop_status != 0) {
 			saved_errno = storage_ejected_first_errno(saved_errno, errno);
 			rollback_status = storage_rollback_stor_apps_after_stop_failure(
-				"physical hotplug eject", stop_status);
+				"physical hotplug eject", stop_status, retry_storage_start);
 			logmessage("Storage",
 				   "ejected-device cleanup aborted because storage services did not stop (stop=%d, rollback=%d)",
 				   stop_status, rollback_status);
@@ -7084,7 +7087,8 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 int
 umount_ejected(void)
 {
-	int storage_lock, result, saved_errno;
+	int storage_lock, result, saved_errno = 0;
+	int retry_storage_start = 0;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock == -1) {
@@ -7096,10 +7100,13 @@ umount_ejected(void)
 		return -1;
 	}
 
-	result = umount_ejected_locked(0, 1);
+	result = umount_ejected_locked(0, 1, &retry_storage_start);
 	if (result != 0)
 		saved_errno = storage_ejected_first_errno(0, errno);
 	file_unlock(storage_lock);
+	if (retry_storage_start)
+		(void)storage_queue_rollback_start_retry("physical hotplug eject",
+							 &saved_errno);
 	if (result != 0) {
 		storage_schedule_ejected_cleanup_retry();
 		errno = saved_errno;
@@ -7638,15 +7645,58 @@ start_stor_apps(void)
  * releasing the operation lock; start routines are tri-state/idempotent and
  * refuse duplicate launches when a daemon is still RUNNING or UNKNOWN. */
 static int
+storage_queue_rollback_start_retry(const char *operation, int *saved_errno)
+{
+	int retry_status, retry_errno;
+
+	errno = 0;
+	retry_status = rc_notify_schedule_deferred_hotplug_retry(
+		"on_hotplug_mass_storage");
+	if (retry_status == 0) {
+		logmessage("Storage",
+			   "queued storage application restart with PID 1 after %s",
+			   operation ? operation : "failed storage-stop rollback");
+		return 0;
+	}
+
+	retry_errno = retry_status > 0 ? retry_status : (errno > 0 ? errno : EIO);
+	logmessage("Storage",
+		   "cannot queue storage application restart with PID 1 after %s (status=%d, errno=%d)",
+		   operation ? operation : "failed storage-stop rollback",
+		   retry_status, retry_errno);
+	if (saved_errno && *saved_errno == 0)
+		*saved_errno = retry_errno;
+	errno = retry_errno;
+	return retry_errno;
+}
+
+
+static int
 storage_rollback_stor_apps_after_stop_failure(const char *operation,
-						      int stop_status)
+						      int stop_status,
+						      int *retry_storage_start)
 {
 	int saved_errno, start_status, result;
 
+	if (retry_storage_start)
+		*retry_storage_start = 0;
 	if (stop_status == 0)
 		return 0;
 
 	saved_errno = errno ? errno : EIO;
+	if (storage_rollback_start_defer_to_pid1((int)getpid())) {
+		if (!retry_storage_start) {
+			errno = EINVAL;
+			return storage_service_stop_status_merge(stop_status, -1);
+		}
+		*retry_storage_start = 1;
+		logmessage("Storage",
+			   "storage application rollback after %s deferred to PID 1 because bridge readiness is process-local (stop=%d)",
+			   operation ? operation : "failed stop", stop_status);
+		errno = saved_errno;
+		return stop_status;
+	}
+
 	start_status = start_stor_apps();
 	result = storage_service_stop_status_merge(stop_status, start_status);
 	if (start_status != 0)
@@ -8272,7 +8322,7 @@ on_deferred_hotplug_dev(void)
 int
 safe_remove_stor_device(int port_b, int port_e, const char *dev_name, int do_spindown)
 {
-	int storage_lock, retry_notify_status;
+	int storage_lock;
 	int port, has_mounted_port = 0, has_swapon_port = 0;
 	int has_requested_disk = 0;
 	int unmount_status = 0, ejected_status = 0, mount_count = 0;
@@ -8324,7 +8374,7 @@ safe_remove_stor_device(int port_b, int port_e, const char *dev_name, int do_spi
 			if (stop_status != 0) {
 				saved_errno = errno ? errno : EIO;
 				rollback_status = storage_rollback_stor_apps_after_stop_failure(
-					"targeted safe removal", stop_status);
+					"targeted safe removal", stop_status, &retry_storage_start);
 				logmessage("Storage",
 					   "safe removal aborted because storage services did not stop (stop=%d, rollback=%d)",
 					   stop_status, rollback_status);
@@ -8341,7 +8391,7 @@ safe_remove_stor_device(int port_b, int port_e, const char *dev_name, int do_spi
 
 		if (has_mounted_port) {
 			errno = 0;
-			ejected_status = umount_ejected_locked(1, 0);
+			ejected_status = umount_ejected_locked(1, 0, &retry_storage_start);
 			if (ejected_status != 0 && saved_errno == 0)
 				saved_errno = errno ? errno : EIO;
 			if (unmount_status != 0 || ejected_status != 0)
@@ -8382,28 +8432,8 @@ safe_remove_stor_device(int port_b, int port_e, const char *dev_name, int do_spi
 out:
 	free_disk_data(disks_info);
 	file_unlock(storage_lock);
-	if (retry_storage_start) {
-		/*
-		 * This entry point can run in a short-lived rc applet. Its alarm
-		 * cannot drive PID 1's deferred storage callback; enqueue the retry
-		 * through the shared notification queue after releasing storage_lock.
-		 */
-		errno = 0;
-		retry_notify_status = notify_rc_status("on_hotplug_mass_storage");
-		if (retry_notify_status != 0) {
-			int notify_errno = errno ? errno : EIO;
-
-			logmessage("Storage",
-				   "cannot queue storage application restart after safe removal (status=%d, errno=%d)",
-				   retry_notify_status, notify_errno);
-			if (saved_errno == 0)
-				saved_errno = notify_errno;
-		} else {
-			logmessage("Storage",
-				   "queued storage application restart with PID 1 after safe removal (start status=%d)",
-				   start_status);
-		}
-	}
+	if (retry_storage_start)
+		(void)storage_queue_rollback_start_retry("safe removal", &saved_errno);
 	if (result != 0) {
 		errno = saved_errno ? saved_errno : EIO;
 		return -1;
@@ -8416,7 +8446,7 @@ int
 safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,
 					    struct disk_info_t **snapshot_out)
 {
-	int storage_lock;
+	int storage_lock, retry_storage_start = 0;
 	disk_info_t *disks_info = NULL;
 	int path_status, fallback_status, mount_count;
 	int stop_status, rollback_status, home_status;
@@ -8445,7 +8475,7 @@ safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,
 	if (stop_status != 0) {
 		saved_errno = errno ? errno : EIO;
 		rollback_status = storage_rollback_stor_apps_after_stop_failure(
-			"eject-all", stop_status);
+			"eject-all", stop_status, &retry_storage_start);
 		logmessage("Storage",
 			   "eject-all aborted because storage services did not stop (stop=%d, rollback=%d)",
 			   stop_status, rollback_status);
@@ -8504,6 +8534,8 @@ out:
 	}
 	free_disk_data(disks_info);
 	file_unlock(storage_lock);
+	if (retry_storage_start)
+		(void)storage_queue_rollback_start_retry("eject-all", &saved_errno);
 	if (result != 0)
 		errno = saved_errno ? saved_errno : EIO;
 	else

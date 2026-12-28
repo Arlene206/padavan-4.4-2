@@ -861,6 +861,9 @@ require(
 )
 deferred_storage_policy = read("trunk/user/rc/src/storage_deferred_start_policy.h")
 deferred_storage_test = read("trunk/user/rc/src/tests/storage_deferred_start_policy.c")
+require("storage_rollback_start_defer_to_pid1" in deferred_storage_policy and
+        "test_external_rollback_defers_to_pid1();" in deferred_storage_test,
+        "external-applet storage rollback must have PID 1 policy regression")
 for token in ("storage_deferred_event_action_should_run",
               "storage_deferred_event_ack_status",
               "storage_deferred_retry_queue_status",
@@ -1136,37 +1139,61 @@ require("storage_safe_remove_complete(path_status, fallback_status, mount_count)
         "eject must use the fail-closed postcondition")
 require("return result;" in eject, "eject must return operation status")
 rollback = body(storage, "storage_rollback_stor_apps_after_stop_failure(")
+rollback_defer = rollback.index("if (storage_rollback_start_defer_to_pid1((int)getpid()))")
+rollback_queue_flag = rollback.index("*retry_storage_start = 1;", rollback_defer)
+rollback_defer_return = rollback.index("return stop_status;", rollback_queue_flag)
+rollback_start = rollback.index("start_status = start_stor_apps();")
 require("saved_errno = errno ? errno : EIO;" in rollback and
-        "start_status = start_stor_apps();" in rollback and
+        rollback_defer < rollback_queue_flag < rollback_defer_return < rollback_start and
         "storage_service_stop_status_merge(stop_status, start_status)" in rollback and
         "errno = saved_errno;" in rollback,
-        "failed storage-stop preflight must restore already-stopped peers and preserve the original error")
+        "failed stop rollback must defer external-applet starts to PID 1 and preserve the first error")
 targeted_eject = body(storage, "safe_remove_stor_device(")
 targeted_eject_contract = " ".join(targeted_eject.split())
 targeted_rollback = targeted_eject.index("storage_rollback_stor_apps_after_stop_failure(")
 targeted_unlock = targeted_eject.index("file_unlock(storage_lock);", targeted_rollback)
-require('storage_rollback_stor_apps_after_stop_failure( "targeted safe removal", stop_status)' in targeted_eject_contract and
+require('storage_rollback_stor_apps_after_stop_failure( "targeted safe removal", stop_status, &retry_storage_start)' in targeted_eject_contract and
         targeted_rollback < targeted_unlock,
-        "targeted eject must roll back stopped storage services before releasing the operation lock")
+        "targeted eject must retain the rollback request before releasing the operation lock")
 eject_contract = " ".join(eject.split())
 eject_rollback = eject.index("storage_rollback_stor_apps_after_stop_failure(")
 eject_abort = eject.index("goto out;", eject_rollback)
-require('storage_rollback_stor_apps_after_stop_failure( "eject-all", stop_status)' in eject_contract and
+require('storage_rollback_stor_apps_after_stop_failure( "eject-all", stop_status, &retry_storage_start)' in eject_contract and
         eject_rollback < eject_abort,
-        "eject-all must restore stopped storage services before aborting the operation")
+        "eject-all must retain the rollback request before aborting the operation")
 require("storage_ejected_storage_start_retry_required( mount_count, start_status)" in targeted_eject_contract and
         "storage_ejected_may_restart_apps(unmount_status, ejected_status, mount_count)" in targeted_eject_contract and
         "storage_ejected_storage_start_retry_required( mount_count, 0)" not in targeted_eject_contract,
         "targeted eject must retry failed app starts after successful cleanup, but never restart from unknown/failed cleanup")
 retry_schedule = targeted_eject.rsplit("if (retry_storage_start)", 1)[-1]
-require('notify_rc_status("on_hotplug_mass_storage")' in retry_schedule and
-        "nvram_set_int_temp(" not in retry_schedule and "alarm(5);" not in retry_schedule and
-        "cannot queue storage application restart after safe removal" in retry_schedule and
-        "queued storage application restart with PID 1 after safe removal" in retry_schedule and
-        "saved_errno = notify_errno;" in retry_schedule,
-        "targeted eject must queue a PID 1 restart and report notification failure without using the short-lived applet alarm")
-require(targeted_eject.rfind("file_unlock(storage_lock);") < targeted_eject.rfind("if (retry_storage_start)"),
-        "deferred storage retry must be scheduled only after releasing the storage operation lock")
+rollback_queue = body(storage, "storage_queue_rollback_start_retry(const char *operation, int *saved_errno)")
+require('storage_queue_rollback_start_retry("safe removal", &saved_errno)' in retry_schedule and
+        'rc_notify_schedule_deferred_hotplug_retry( "on_hotplug_mass_storage")' in
+        " ".join(rollback_queue.split()) and
+        "cannot queue storage application restart with PID 1" in rollback_queue and
+        "if (saved_errno && *saved_errno == 0)" in rollback_queue,
+        "targeted eject rollback must use the checked PID 1 retry queue and preserve its first errno")
+require("nvram_set_int_temp(" not in retry_schedule and "alarm(5);" not in retry_schedule and
+        targeted_eject.rfind("file_unlock(storage_lock);") <
+        targeted_eject.rfind("storage_queue_rollback_start_retry("),
+        "deferred storage retry must be queued only after releasing the storage operation lock")
+
+eject_all_rollback = body(storage, "safe_remove_all_stor_devices_with_snapshot(int do_spindown, int *eject_complete,")
+require('storage_rollback_stor_apps_after_stop_failure( "eject-all", stop_status, &retry_storage_start)' in
+        " ".join(eject_all_rollback.split()) and
+        'storage_queue_rollback_start_retry("eject-all", &saved_errno)' in eject_all_rollback and
+        eject_all_rollback.index("file_unlock(storage_lock);") <
+        eject_all_rollback.index("storage_queue_rollback_start_retry("),
+        "eject-all rollback retry must be queued after releasing the storage operation lock")
+ejected_wrapper = body(storage, "umount_ejected(void)")
+require("umount_ejected_locked(0, 1, &retry_storage_start)" in ejected_wrapper and
+        ejected_wrapper.index("file_unlock(storage_lock);") <
+        ejected_wrapper.index("storage_queue_rollback_start_retry("),
+        "physical hotplug rollback retry must be queued after releasing the storage operation lock")
+locked_eject = body(storage, "umount_ejected_locked(")
+require('storage_rollback_stor_apps_after_stop_failure( "physical hotplug eject", stop_status, retry_storage_start)' in
+        " ".join(locked_eject.split()),
+        "physical eject must propagate the retry request to its lock owner")
 
 require("int safe_remove_all_stor_devices(int do_spindown);" in rc_header,
         "RC header must expose the checked eject result")

@@ -75,4 +75,15 @@ storage_deferred_retry_queue_status(int marker_result, int marker_errno,
 		(marker_result > 0 ? marker_result : EIO);
 }
 
+/*
+ * Bridge-bound storage services depend on LAN readiness owned by PID 1.
+ * A short-lived RC applet must defer rollback starts to PID 1 rather than
+ * treating its process-local default bridge-readiness state as authoritative.
+ */
+static inline int
+storage_rollback_start_defer_to_pid1(int process_id)
+{
+	return process_id != 1;
+}
+
 #endif /* PADAVAN_STORAGE_DEFERRED_START_POLICY_H */
