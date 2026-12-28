@@ -85,6 +85,7 @@ struct pool_conf {
 };
 
 #include "dhcp6c_max_rt_policy.h"
+#include "dhcp6c_rate_limit_policy.h"
 
 /* per-interface information */
 struct dhcp6_if {
@@ -110,6 +111,7 @@ struct dhcp6_if {
 	/* Per-Solicit aggregation of values received in Advertise messages. */
 	struct dhcp6c_max_rt_advertise_state sol_max_rt_advertise;
 	struct dhcp6c_max_rt_advertise_state inf_max_rt_advertise;
+	struct dhcp6c_rate_limit_state tx_rate_limit;
 #define DHCIFF_INFO_ONLY    0x1
 #define DHCIFF_RAPID_COMMIT 0x2
 
@@ -158,6 +160,7 @@ struct dhcp6_event {
 	long max_retrans_time;
 	long max_retrans_dur;
 	int timeouts;				/* number of timeouts */
+	int rate_limit_pending;		/* send deferred by interface rate limiter */
 
 	uint32_t xid;				/* current transaction ID */
 	int state;

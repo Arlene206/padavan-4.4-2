@@ -60,6 +60,8 @@ policy = read(BASE + "dhcp6c_ia_policy.h")
 reply_status_policy = read(BASE + "dhcp6c_reply_status_policy.h")
 max_rt_policy = read(BASE + "dhcp6c_max_rt_policy.h")
 max_rt_test = read(BASE + "tests/dhcp6c_max_rt_policy.c")
+rate_limit_policy = read(BASE + "dhcp6c_rate_limit_policy.h")
+rate_limit_test = read(BASE + "tests/dhcp6c_rate_limit_policy.c")
 dhcp_header = read(BASE + "dhcp6.h")
 config_header = read(BASE + "dhcp6c_config.h")
 test = read(BASE + "tests/dhcp6c_ia_publication_policy.c")
@@ -260,6 +262,34 @@ assert "dhcp6c_max_rt_message_allowed" in max_rt_policy
 assert "struct dhcp6c_max_rt_advertise_state" in max_rt_policy
 assert "dhcp6c_max_rt_advertise_reset" in max_rt_policy
 assert "dhcp6c_max_rt_advertise_update" in max_rt_policy
+
+assert "DHCP6C_RATE_LIMIT_BURST 20U" in rate_limit_policy
+assert "DHCP6C_RATE_LIMIT_REFILL_INTERVAL_MS 1000ULL" in rate_limit_policy
+assert "dhcp6c_rate_limit_reset" in rate_limit_policy
+assert "dhcp6c_rate_limit_allow" in rate_limit_policy
+assert "test_initial_burst_and_refill" in rate_limit_test
+assert "test_idle_period_refills_full_burst" in rate_limit_test
+assert "test_interfaces_have_independent_buckets" in rate_limit_test
+assert "test_clock_rollback_does_not_mint_tokens" in rate_limit_test
+assert "DHCPv6 transmit rate-limit policy: PASS" in rate_limit_test
+assert '#include "dhcp6c_rate_limit_policy.h"' in config_header
+assert "struct dhcp6c_rate_limit_state tx_rate_limit;" in config_header
+assert "int rate_limit_pending;" in config_header
+rate_send = function_body(client, "void client6_send(struct dhcp6_event *ev)")
+rate_timer = function_body(client, "static struct dhcp6_timer *client6_timo(void *arg)")
+rate_advert = function_body(client, "static int client6_recvadvert(")
+rate_gate = rate_send.index("dhcp6c_rate_limit_allow")
+packet_build = rate_send.index("len = sizeof(struct dhcp6);")
+assert rate_gate < packet_build
+assert "ev->rate_limit_pending = 1;" in rate_send
+assert "dhcp6_timer_set(rate_limit_wait_ms, ev->timer)" in rate_send
+assert "monotonic_ms()" in rate_send[rate_gate:packet_build]
+pending_gate = rate_timer.index("if (ev->rate_limit_pending)")
+timeouts_increment = rate_timer.index("ev->timeouts++")
+assert pending_gate < timeouts_increment
+assert "client6_send(ev);" in rate_timer[pending_gate:timeouts_increment]
+assert "if (!ev->rate_limit_pending)" in rate_timer
+assert "if (!ev->rate_limit_pending)" in rate_advert
 assert "test_advertise_max_rt_values_require_consensus" in max_rt_test
 assert "test_advertise_max_rt_values_require_consensus();" in max_rt_test
 assert "sol_max_rt_advertise;" in config_header
@@ -1007,6 +1037,8 @@ required_paths = (
     BASE + "dhcp6c_common.c",
     BASE + "dhcp6.h",
     BASE + "dhcp6c_max_rt_policy.h",
+    BASE + "dhcp6c_rate_limit_policy.h",
+    BASE + "tests/dhcp6c_rate_limit_policy.c",
     BASE + "tests/dhcp6c_max_rt_policy.c",
     BASE + "dhcp6c_timer_policy.h",
     BASE + "tests/dhcp6c_timer_traversal_policy.c",

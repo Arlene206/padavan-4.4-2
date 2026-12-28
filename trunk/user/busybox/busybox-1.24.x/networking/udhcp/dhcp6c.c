@@ -605,6 +605,20 @@ static struct dhcp6_timer *client6_timo(void *arg)
 	int state = ev->state;
 
 	ifp = ev->ifp;
+
+	/*
+	 * A rate-limited send has already consumed its timeout attempt. Retry
+	 * the queued message without incrementing the MRC counter a second time.
+	 * client6_send() either transmits it or arms the next token wait.
+	 */
+	if (ev->rate_limit_pending) {
+		ev->rate_limit_pending = 0;
+		client6_send(ev);
+		if (!ev->rate_limit_pending)
+			dhcp6_reset_timer(ev);
+		return ev->timer;
+	}
+
 	ev->timeouts++;
 
 	/*
@@ -683,7 +697,8 @@ static struct dhcp6_timer *client6_timo(void *arg)
 		break;
 	}
 
-	dhcp6_reset_timer(ev);
+	if (!ev->rate_limit_pending)
+		dhcp6_reset_timer(ev);
 
 	return ev->timer;
 }
@@ -839,7 +854,24 @@ void client6_send(struct dhcp6_event *ev)
 	struct dhcp6_optinfo optinfo;
 	ssize_t optlen, len;
 	struct dhcp6_eventdata *evd;
+	struct dhcp6_if *rate_ifp;
+	unsigned long long rate_limit_wait_ms;
 	int max_rt_option;
+
+	/*
+	 * RFC 9915 Section 14.1 rate-limits client messages per interface.
+	 * Share one token bucket across all concurrent exchanges on this link.
+	 */
+	rate_ifp = (struct dhcp6_if *)ifp;
+	if (!dhcp6c_rate_limit_allow(&rate_ifp->tx_rate_limit,
+		monotonic_ms(), &rate_limit_wait_ms)) {
+		ev->rate_limit_pending = 1;
+		dhcp6_timer_set(rate_limit_wait_ms, ev->timer);
+		bb_info_msg("rate limiting DHCPv6 transmit on %s; retry in %llu ms",
+		    ifp->ifname, rate_limit_wait_ms);
+		return;
+	}
+	ev->rate_limit_pending = 0;
 
 	len = sizeof(struct dhcp6);
 	memset(dh6, 0, len);
@@ -1299,7 +1331,8 @@ static int client6_recvadvert(const struct dhcp6_if *ifp, struct dhcp6_event *ev
 		client6_send(ev);
 
 		dhcp6_set_timeoparam(ev);
-		dhcp6_reset_timer(ev);
+		if (!ev->rate_limit_pending)
+			dhcp6_reset_timer(ev);
 	} else if (ev->servers->next == NULL) {
 		unsigned long long elapsed, timo;
 
