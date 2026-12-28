@@ -2068,11 +2068,22 @@ jobs:
               assert peer_auth_merge in restart_compact
               assert own_band_merge in restart_compact
               assert own_cleanup_merge in restart_compact
+              # Scope every status merge to this peer-authenticator startup
+              # failure branch. The function also contains a separate
+              # peer-interface failure branch with the same status variables.
+              peer_cleanup_seed_pos = restart_compact.rindex(peer_cleanup_seed)
+              peer_auth_merge_pos = restart_compact.index(
+                  peer_auth_merge, peer_cleanup_seed_pos
+              )
+              own_band_merge_pos = restart_compact.index(
+                  own_band_merge, peer_auth_merge_pos
+              )
+              own_cleanup_merge_pos = restart_compact.index(
+                  own_cleanup_merge, own_band_merge_pos
+              )
               assert (
-                  restart_compact.index(peer_cleanup_seed)
-                  < restart_compact.index(peer_auth_merge)
-                  < restart_compact.index(own_band_merge)
-                  < restart_compact.index(own_cleanup_merge)
+                  peer_cleanup_seed_pos < peer_auth_merge_pos
+                  < own_band_merge_pos < own_cleanup_merge_pos
               )
               guards = []
               calls = []
