@@ -1,3 +1,11 @@
+## 2026-12-27 — Align firmware notification checker with authenticator retention
+
+- Parent: `e0343c65cd840575571642d51bab1bf9c94bab5d`. Process lifecycle regression #52208803245 on `57ed6f38cef0fb3a8a85380ee89384c8084461f0` passed the optional-app checker after the indentation repair, and passed firmware service snapshot/rollback contracts, then failed at `check_firmware_update_notification.py:556`: its ordered `stop_calls` tuple still contained the EAPOL, Kabinet and 802.1X stop calls removed by the firmware auth-preservation fix.
+- Reduced the ordered stop list to the six remaining operations (VPN client/server, VPN-lock release, UPnP, checked services and PPPoE relay); replaced the obsolete auth-stop failure block with explicit assertions that those daemon stops remain absent and that PPPoE-relay stop failure restores background services and errno before aborting.
+- No product C changed. Exact-head Process rerun on this checker update is pending. WAN route workflow #52209157612 PASS on parent `e0343c65cd840575571642d51bab1bf9c94bab5d`; HTTPD #52209157488, 802.1x event-loop #52209157544, AI docs #52209157661 and workflow-size #52209157523 also PASS. XY-C1 #52209157521 remained IN_PROGRESS. No MIPS L3 or physical L4 claim.
+
+---
+
 ## 2026-12-27 — Align WAN route workflow with deferred internal-down API
 
 - Parent: `57ed6f38cef0fb3a8a85380ee89384c8084461f0`. WAN route operation status regression #52208802955 passed earlier script-level PPPoE and route contracts, then failed in the workflow inline source contract at Python `body()` with `ValueError: substring not found`. The inline checker still had four old 3-argument `wan_down_internal` definition lookups, two old public-wrapper call assertions, and one old DHCP deconfig call assertion.

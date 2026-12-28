@@ -56,23 +56,23 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- P1 wireless 802.1X boot rollback and normal PID 1 shutdown preserve each band's authenticator until VIF teardown is confirmed.
-- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown. `stop_wan_locked()` uses internal defer=1; public `wan_down()` and DHCP callbacks use internal defer=0.
-- P1 firmware preparation preserves EAPOL/Kabinet/802.1X while WAN/AP interfaces remain up; PPPoE relay retains a checked stop/abort gate. Firmware source fix `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`.
-- Script-level WAN checkers now match the 4-argument `wan_down_internal()` API. The WAN route workflow also retained seven stale inline contracts (four definition lookups, two wrapper calls, one DHCP deconfig call); this commit updates them to the current defer=0/defer=1 semantics.
-- Process optional-app checker now asserts six stop captures and auth-daemon retention; its indentation was corrected in parent `57ed6f38`.
+- P1 wireless 802.1X boot rollback and PID 1 shutdown preserve each band's authenticator until its VIF teardown is confirmed.
+- P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown; the whole-WAN path uses defer=1, ordinary public route-down and DHCP callbacks use defer=0.
+- P1 firmware preparation retains EAPOL/Kabinet/802.1X while WAN/AP interfaces remain active, and retains a checked PPPoE-relay stop/abort path. Product source fix `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`.
+- WAN route workflow inline contracts were aligned to the 4-argument internal API in `e0343c65`; WAN route operation status regression #52209157612 PASS on that exact SHA.
+- Process firmware checkers are being aligned to auth retention: optional-app count/absence checks fixed in `57ed6f38`; this commit updates `check_firmware_update_notification.py` to remove the three obsolete authenticator stop calls from its ordered stop list, while checking absence and PPPoE rollback semantics.
 
 ## Verification boundary
 
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no complete local checkout exists.
-- WAN route #52208802955 on `57ed6f38cef0fb3a8a85380ee89384c8084461f0` passed earlier DNS/VLAN/firewall/PPP contracts then failed in the inline checker with `ValueError: substring not found`. The workflow contained four old 3-argument internal-definition lookups, two old public-wrapper calls and one old DHCP deconfig call. They are corrected here to the current 4-argument API.
-- Exact parent `57ed6f38`: HTTPD #52208802951 PASS; AI docs #52208802974 PASS; LLTD #52208802928 PASS; MiniUPnP NFQUEUE #52208802954, option parser #52208803147, UDP datagram #52208803223, descriptor #52208802924, SSDP header #52208802900 and network/lease text #52208802931 all PASS. Process #52208803245, XY-C1 #52208803031 and 802.1x event-loop #52208803077 remained IN_PROGRESS at last poll.
-- Exact-head WAN route and Process reruns after this workflow/checker correction are pending. No full firmware build, MIPS L3 or physical-router L4 result is claimed.
+- Exact WAN parent `e0343c65cd840575571642d51bab1bf9c94bab5d`: WAN route #52209157612 PASS; HTTPD #52209157488 PASS; 802.1x event-loop #52209157544 PASS; AI docs #52209157661 PASS; workflow-size #52209157523 PASS; MiniUPnP tests #52209157468/#52209157510/#52209157466/#52209157464/#52209157472/#52209157463 PASS. XY-C1 #52209157521 remained IN_PROGRESS at last poll.
+- Process lifecycle #52208803245 on `57ed6f38` passed optional-app auth-retention and firmware snapshot/rollback checks, then failed only at `check_firmware_update_notification.py:556` because its stop sequence still required the three intentionally removed auth-daemon stops. Corrected here; exact rerun pending.
+- No full firmware build, current MIPS L3 or physical-router L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Verify this workflow contract correction is the live main tip and immutable backup unchanged.
-2. Check exact-head WAN route operation regression; confirm all four internal function-body lookups and defer=0 wrapper/DHCP calls pass, then inspect the next step.
-3. Check exact-head Process lifecycle #52208803245; confirm optional-app Python parses and auth-preservation assertions pass. Recheck XY-C1 and 802.1x event-loop.
-4. Continue caller-backed source work; keep host CI, production firmware Build/TRX and MIPS L3 separate.
-5. Physical-router L4 remains unverified.
+1. Verify this notification-checker fix is current main and immutable backup unchanged.
+2. Check exact-head Process lifecycle inventory/fail-closed; confirm the notification checker passes the six remaining stop-order checks and new auth-retention/PPPoE rollback assertions, then inspect further failures.
+3. Recheck WAN route, HTTPD, 802.1x event-loop, workflow-size and AI docs on the new SHA.
+4. Recheck XY-C1 Build/TRX/artifact results; do not equate host CI with firmware L3 or router L4.
+5. Continue concrete caller-backed fixes. Physical-router L4 remains unverified.

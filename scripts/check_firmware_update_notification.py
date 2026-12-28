@@ -538,9 +538,6 @@ stop_calls = (
     "release_status = vpn_server_lifecycle_lock_release(lock_fd);",
     "upnp_stop_status = stop_upnp();",
     "service_stop_status = stop_services(0);",
-    "eapol_stop_status = stop_auth_eapol();",
-    "kabinet_stop_status = stop_auth_kabinet();",
-    "auth_stop_status = stop_8021x_all();",
     "pppoe_stop_status = set_passthrough_pppoe(0);",
 )
 for index, call in enumerate(stop_calls):
@@ -571,13 +568,16 @@ assert "errno = saved_errno > 0 ? saved_errno : EIO;" in service_status_header
 release_failure = block(flash, "if (release_status != 0)")
 assert "release_errno = errno;" in flash
 assert "release_errno = EIO;" in release_failure
-auth_stop_failure = block(
-    flash,
-    "if (eapol_stop_status != 0 || kabinet_stop_status != 0 ||",
-)
-assert "rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);" in auth_stop_failure
-assert "firmware_update_restore_background_services(&background_services);" in auth_stop_failure
-assert "first errno=%d" in auth_stop_failure
+assert "stop_auth_eapol();" not in flash
+assert "stop_auth_kabinet();" not in flash
+assert "stop_8021x_all();" not in flash
+pppoe_stop_failure = block(flash, "if (pppoe_stop_status != 0)")
+assert "PPPoE relay daemon did not stop" in pppoe_stop_failure
+assert "saved_errno ? saved_errno : EIO" in pppoe_stop_failure
+assert "rc_service_lifecycle_restore_errno(saved_errno > 0 ? saved_errno : EIO);" in pppoe_stop_failure
+assert "firmware_update_restore_background_services(&background_services);" in pppoe_stop_failure
+assert "first errno=%d" in pppoe_stop_failure
+assert "return -1;" in pppoe_stop_failure
 assert "firmware_update_stop_first_errno(0, EACCES, 0) == 0" in stop_policy_test
 assert "firmware_update_stop_first_errno(1, 0, 0) == EIO" in stop_policy_test
 assert "first_errno == EBUSY" in stop_policy_test
