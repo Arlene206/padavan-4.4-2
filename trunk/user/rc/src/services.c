@@ -447,11 +447,105 @@ services_set_vpn_server_boot_start_allowed(int allow_vpn_server_start)
  * only after a successful router-mode restore, and only when immutable boot
  * policy originally granted remote service startup.
  */
+static int
+services_publish_vpn_server_runtime_authorization(int allow)
+{
+	static const char authorization_allowed[] = "1\n";
+	static const char authorization_denied[] = "0\n";
+	const char *payload = allow ? authorization_allowed : authorization_denied;
+	const size_t payload_length = 2;
+	char temporary[] = "/tmp/.wireguard.runtime-authorized.XXXXXX";
+	struct stat directory_status, file_status;
+	size_t written = 0;
+	ssize_t write_status;
+	int descriptor = -1;
+	int saved_errno;
+
+	if (geteuid() != 0) {
+		errno = EPERM;
+		goto fail;
+	}
+	if (lstat("/tmp", &directory_status) != 0)
+		goto fail;
+	if (!S_ISDIR(directory_status.st_mode) || directory_status.st_uid != 0 ||
+	    ((directory_status.st_mode & 0022) != 0 &&
+	     (directory_status.st_mode & 01000) == 0)) {
+		errno = EPERM;
+		goto fail;
+	}
+
+	descriptor = mkstemp(temporary);
+	if (descriptor < 0)
+		goto fail;
+	if (fchmod(descriptor, 0600) != 0 ||
+	    fstat(descriptor, &file_status) != 0)
+		goto fail;
+	if (!S_ISREG(file_status.st_mode) || file_status.st_uid != 0 ||
+	    (file_status.st_mode & 0777) != 0600 || file_status.st_nlink != 1) {
+		errno = EPERM;
+		goto fail;
+	}
+
+	while (written < payload_length) {
+		write_status = write(descriptor, payload + written,
+				     payload_length - written);
+		if (write_status < 0 && errno == EINTR)
+			continue;
+		if (write_status <= 0) {
+			if (write_status == 0)
+				errno = EIO;
+			goto fail;
+		}
+		written += (size_t)write_status;
+	}
+	if (close(descriptor) != 0) {
+		descriptor = -1;
+		goto fail;
+	}
+	descriptor = -1;
+
+	if (rename(temporary, "/tmp/.wireguard.runtime-authorized") != 0)
+		goto fail;
+	if (lstat("/tmp/.wireguard.runtime-authorized", &file_status) != 0)
+		goto fail;
+	if (!S_ISREG(file_status.st_mode) || file_status.st_uid != 0 ||
+	    (file_status.st_mode & 0777) != 0600 || file_status.st_nlink != 1 ||
+	    file_status.st_size != (off_t)payload_length) {
+		errno = EPERM;
+		goto fail;
+	}
+
+	return 0;
+
+fail:
+	saved_errno = errno ? errno : EIO;
+	if (descriptor >= 0)
+		close(descriptor);
+	unlink(temporary);
+	/* A failed update must not leave an older authorization grant in place. */
+	unlink("/tmp/.wireguard.runtime-authorized");
+	errno = saved_errno;
+	return -1;
+}
+
 void
 services_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)
 {
-	vpn_server_runtime_start_allowed =
+	int runtime_allowed =
 		allow_vpn_server_start == 1 && vpn_server_boot_start_allowed == 1;
+	int publish_errno;
+
+	if (services_publish_vpn_server_runtime_authorization(runtime_allowed) != 0) {
+		publish_errno = errno ? errno : EIO;
+		vpn_server_runtime_start_allowed = 0;
+		logmessage(LOGNAME,
+			   "cannot publish WireGuard runtime authorization; refusing remote VPN startup (errno=%d)",
+			   publish_errno);
+		errno = publish_errno;
+		return;
+	}
+
+	vpn_server_runtime_start_allowed = runtime_allowed;
 }
 
 static int optional_daemon_start_status(const char *service_name, const char *process_name);

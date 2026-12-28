@@ -10,6 +10,8 @@ WG_FIREWALL_CHECK="-t nat -C POSTROUTING -o wg0 -j MASQUERADE"
 WG_FIREWALL_DELETE="-t nat -D POSTROUTING -o wg0 -j MASQUERADE"
 WG_LIFECYCLE_LOCK_WAIT_SECONDS=10
 WG_LIFECYCLE_LOCK_FILE=/tmp/.wireguard.lifecycle.lock
+WG_RUNTIME_AUTH_FILE=/tmp/.wireguard.runtime-authorized
+WG_RUNTIME_AUTH_UID=0
 WG_ROUTE_MARK_START=51820
 WG_ROUTE_MARK_END=59999
 WG_ROUTE_PREF_BASE=10000
@@ -96,14 +98,30 @@ require_commands()
 	return 0
 }
 
+wg_runtime_authorization_check()
+{
+	wg_runtime_uid=$(id -u 2>/dev/null) || return 77
+	[ "$wg_runtime_uid" = "$WG_RUNTIME_AUTH_UID" ] || return 77
+	[ -f "$WG_RUNTIME_AUTH_FILE" ] && [ ! -L "$WG_RUNTIME_AUTH_FILE" ] || return 77
+	wg_runtime_metadata=$(stat -c '%u %a %h %s' "$WG_RUNTIME_AUTH_FILE" 2>/dev/null) || return 77
+	[ "$wg_runtime_metadata" = "$WG_RUNTIME_AUTH_UID 600 1 2" ] || return 77
+	IFS= read -r wg_runtime_authorized < "$WG_RUNTIME_AUTH_FILE" || return 77
+	[ "$wg_runtime_authorized" = "1" ] || return 77
+	return 0
+}
+
 wg_lifecycle_locked_action()
 {
 	case "$1" in
-		start) start_wg ;;
+		start)
+			wg_runtime_authorization_check || return $?
+			start_wg
+			;;
 		stop) stop_wg ;;
 		restart)
 			# Do not start again if teardown could not be completed.
 			stop_wg || return $?
+			wg_runtime_authorization_check || return $?
 			start_wg
 			;;
 		*) return 2 ;;

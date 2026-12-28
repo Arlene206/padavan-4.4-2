@@ -40,6 +40,7 @@ def main() -> None:
         "\n#endif",
     )
     launcher = (ROOT / "trunk/user/wireguard/wireguard.sh").read_text()
+    wireguard_test = (ROOT / "trunk/user/wireguard/tests/wireguard_lifecycle.sh").read_text()
 
     wireguard_boot = region(
         boot,
@@ -97,6 +98,62 @@ def main() -> None:
             "WireGuard mutating actions must share the lifecycle lock")
     require("stop_wg || return $?" in launcher,
             "WireGuard restart must abort startup when teardown fails")
+    runtime_publisher = region(
+        source,
+        "static int\\nservices_publish_vpn_server_runtime_authorization(int allow)",
+        "\\nvoid\\nservices_set_vpn_server_boot_start_allowed",
+    )
+    runtime_setter = region(
+        source,
+        "void\\nservices_set_vpn_server_runtime_start_allowed(int allow_vpn_server_start)",
+        "\\nstatic int optional_daemon_start_status",
+    )
+    runtime_auth = region(
+        launcher,
+        "wg_runtime_authorization_check()",
+        "\\nwg_lifecycle_locked_action()",
+    )
+    locked_action = region(
+        launcher,
+        "wg_lifecycle_locked_action()",
+        "\\n# RC boot and delayed autostart can both request WireGuard transitions.",
+    )
+    require(
+        '"/tmp/.wireguard.runtime-authorized"' in runtime_publisher and
+        'lstat("/tmp", &directory_status)' in runtime_publisher and
+        'directory_status.st_uid != 0' in runtime_publisher and
+        'mkstemp(temporary)' in runtime_publisher and
+        'fchmod(descriptor, 0600)' in runtime_publisher and
+        'rename(temporary, "/tmp/.wireguard.runtime-authorized")' in runtime_publisher and
+        'unlink("/tmp/.wireguard.runtime-authorized")' in runtime_publisher,
+        "WireGuard authorization marker must be atomically root-owned, private and fail-closed",
+    )
+    require(
+        "services_publish_vpn_server_runtime_authorization(runtime_allowed)" in runtime_setter and
+        "vpn_server_runtime_start_allowed = 0;" in runtime_setter,
+        "runtime authorization publication failure must deny future RC starts",
+    )
+    require(
+        "WG_RUNTIME_AUTH_FILE=/tmp/.wireguard.runtime-authorized" in launcher and
+        "WG_RUNTIME_AUTH_UID=0" in launcher and
+        "stat -c '%u %a %h %s' \"$WG_RUNTIME_AUTH_FILE\"" in runtime_auth and
+        '[ ! -L "$WG_RUNTIME_AUTH_FILE" ]' in runtime_auth and
+        '[ "$wg_runtime_metadata" = "$WG_RUNTIME_AUTH_UID 600 1 2" ]' in runtime_auth,
+        "WireGuard shell authorization marker must reject unsafe ownership, links, mode or contents",
+    )
+    require(
+        "wg_runtime_authorization_check || return $?" in locked_action and
+        locked_action.index("stop_wg || return $?") < locked_action.index("wg_runtime_authorization_check || return $?"),
+        "WireGuard start/restart must revalidate authorization under the lifecycle lock",
+    )
+    require(
+        "WG_TEST_RUNTIME_AUTH_FILE" in wireguard_test and
+        "assert_status 77 \"$status\"" in wireguard_test and
+        "chmod 644 \"$WG_TEST_RUNTIME_AUTH_FILE\"" in wireguard_test and
+        "symlinked runtime authorization target was modified" in wireguard_test,
+        "WireGuard lifecycle host tests must cover revoked and unsafe runtime authorization markers",
+    )
+
 
     print("WireGuard boot and serialized lifecycle source contract: PASS")
 
