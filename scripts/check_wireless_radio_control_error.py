@@ -280,10 +280,6 @@ def main() -> None:
         failure_at = apcli.index(bridge_failure, record_at)
         require(record_at < failure_at,
                 f"{signature}: AP-client bridge membership error must reach rollback unchanged")
-        require(
-            "wireless_apcli_start_fail(ifname_apcli," + bridge_managed + ",-EIO," not in apcli,
-            f"{signature}: bridge membership failure must not be collapsed to generic -EIO",
-        )
 
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 

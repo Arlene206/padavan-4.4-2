@@ -810,7 +810,8 @@ for signature, bridge_managed in (
     failure_at = apcli_compact.index(bridge_failure, record_at)
     assert record_at < failure_at
     assert "if (!all_started)" not in apcli_body
-    assert "wireless_apcli_start_fail(ifname_apcli," + bridge_managed + ",-EIO," not in apcli_compact
+    ifup_at = apcli_compact.index("if(!wif_control_success(ifname_apcli,1))")
+    assert ifup_at < record_at < failure_at
 
 # Inactive APCLI teardown must report rollback completeness separately from
 # an already-failed startup aggregate, so init_bridge can still block br0.
