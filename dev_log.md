@@ -1,3 +1,11 @@
+## 2026-12-28 20:09 UTC+8 — Fix PID 1 boot checker whitespace normalization
+
+- Exact-head `1eae0a3dc1ae70234b2127cdae6be4cec1c6621e` passed the RC boot/WAN/firewall/LAN policy regression, but mdev configuration failed in `scripts/check_dev_init_boot.py:695`. Three copies normalized source using `" ".join(loop.split())` but compared the four-argument `init_signals()` call and the preceding SIGUSR1 block using whitespace-free tokens.
+- Added a separate `loop_minified` source view in all three checker sections and routed only the no-whitespace call/order assertions through it. Kept `loop_compact` unchanged for assertions that intentionally retain token spacing. No firmware source changed.
+- The exact-head failure is mdev workflow run `#52291599878`, job `#161716243089`, step 13. A later main commit `729ac13f210047f0002c34af9fe1153330f5eb63` independently fixed FRP archive sequencing; this checker patch is based on that current main. Fresh PID1/mdev and HTTPD checks are required.
+
+---
+
 ## 2026-12-28 20:16 UTC+8 — Serialize FRP archive download before extraction
 
 - Parent main: `1eae0a3dc1ae70234b2127cdae6be4cec1c6621e`; result: THIS COMMIT.
