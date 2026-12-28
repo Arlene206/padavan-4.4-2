@@ -57,18 +57,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Active task
 
 - P1 wireless 802.1X boot rollback and normal PID 1 shutdown preserve the authenticator until each band's VIF teardown is confirmed.
-- P1 WAN teardown now covers the static/protocol-unknown preliminary route-down phase as well as the final all-interface ifdown. `stop_wan_locked()` passes a defer flag to `wan_down_internal()` so it does not stop Kabinet during preliminary cleanup; the daemon is stopped only after all managed WAN interfaces are confirmed down. Public `wan_down()` and DHCP lease callbacks retain their immediate non-deferred auth cleanup semantics.
-- Added a GNU89 policy regression and exact source-order checks in the WAN and Process lifecycle workflows. HTTPD's stale declaration assertion was corrected in parent `740d9863e89bf052b19c56123b549aad94ded34d`.
+- P1 WAN teardown covers both the final all-interface ifdown and the preliminary static/protocol-unknown route-down phase. Commit `73a92b2ee23aff69c1bec9f5b763ab62a98884ae` passes an explicit defer flag through `stop_wan_locked()` to `wan_down_internal()`; Kabinet is stopped only after all managed WAN interfaces are down. Public `wan_down()` and DHCP lease callbacks retain their normal immediate auth cleanup.
+- Regression additions: GNU89 policy case `test_route_authenticator_stop_is_deferred_for_whole_wan_teardown`, plus WAN and Process lifecycle source-order checks. HTTPD's stale WAN declaration assertion was corrected in parent `740d9863e89bf052b19c56123b549aad94ded34d`.
 
 ## Verification boundary
 
-- Parent checkpoint: `740d9863e89bf052b19c56123b549aad94ded34d`; immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- WAN workflow on `b5c7f06faaa29ec6b7e59f556c381eac4321e277`: #52205002248 PASS. HTTPD #52205002161 failed on that SHA at a stale declaration-scope assertion; parent `740d9863e89bf052b19c56123b549aad94ded34d` corrects it by checking the nested auth-stop block.
-- This commit fixes the remaining static/protocol-unknown route path that could stop Kabinet before final WAN interface teardown. Exact-head WAN, Process lifecycle, HTTPD and XY-C1 Actions are pending. No local compile, MIPS L3 or physical-router L4 result is claimed.
+- Production source fix: `73a92b2ee23aff69c1bec9f5b763ab62a98884ae` (parent `740d9863e89bf052b19c56123b549aad94ded34d`). Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Prior exact-head WAN workflow on `b5c7f06faaa29ec6b7e59f556c381eac4321e277`: #52205002248 PASS. HTTPD #52205002161 failed on that earlier SHA due a stale declaration-scope assertion; its workflow contract was corrected by parent `740d9863e89bf052b19c56123b549aad94ded34d`.
+- For `73a92b2ee23aff69c1bec9f5b763ab62a98884ae`, exact-head WAN, Process lifecycle, HTTPD and XY-C1 Actions have not yet been verified in this handoff. The new policy test/source assertions are present but no local compile or workflow test result is claimed.
+- No local compile, MIPS L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and immutable backup; check exact-head WAN teardown, Process lifecycle, HTTPD security and XY-C1 firmware Actions for the static-route auth-deferral commit.
-2. Inspect any failed job log, particularly the new four-argument `wan_down_internal()` contract, defer gate, and whether the final ifdown gate remains the only place the whole-WAN path stops Kabinet.
-3. Recheck any still-running XY-C1 / Wireless DBDC production builds from the prior WAN source milestone.
-4. Continue only with a caller-backed startup/shutdown defect and a regression. Keep physical-router L4 explicitly unverified.
+1. Refresh live `main` and immutable backup; confirm the current tip and check exact-head push Actions for `73a92b2ee23aff69c1bec9f5b763ab62a98884ae`.
+2. Inspect WAN teardown, Process lifecycle, HTTPD security, XY-C1 firmware and Wireless DBDC jobs for this SHA. Diagnose any failed step from its logs; do not infer compile success from source-contract tests.
+3. Verify the new `wan_down_internal(..., defer_authenticator_stop)` source contract and GNU89 policy regression, especially that the static route-down path does not stop Kabinet before the final all-interface ifdown.
+4. Continue the P1 service lifecycle audit only for another concrete caller-backed defect with regression coverage. Physical-router L4 remains unverified.

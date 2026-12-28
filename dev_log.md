@@ -3,7 +3,7 @@
 - Parent: `740d9863e89bf052b19c56123b549aad94ded34d`. The initial WAN fix moved EAPOL and Kabinet teardown after the final all-interface ifdown, but static/protocol-unknown WAN teardown has an earlier route cleanup: `stop_wan_locked()` calls `wan_down()`, whose `wan_down_internal()` could still stop Kabinet before final ifdown.
 - Added an explicit defer flag used only by the whole-WAN static route-down path. The preliminary route cleanup continues recording auth-mode read errors but does not stop Kabinet. After all managed WAN interfaces are confirmed down, the existing final gate stops EAPOL and Kabinet. Public `wan_down()` and DHCP lease callbacks pass `0`, preserving normal route/lease-down behavior.
 - Added a GNU89 policy regression for the defer decision and source-order assertions in both the WAN and Process lifecycle checkers. The HTTPD workflow declaration assertion was corrected in parent `740d9863e89bf052b19c56123b549aad94ded34d`.
-- Exact-head WAN, Process lifecycle, HTTPD and XY-C1 Actions are pending. No local compile or hardware test is claimed.
+- Exact-head WAN, Process lifecycle, HTTPD and XY-C1 Actions for this SHA are not yet verified; no workflow result is claimed. No local compile or hardware test is claimed.
 
 ---
 
