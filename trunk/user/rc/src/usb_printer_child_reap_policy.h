@@ -54,6 +54,21 @@ usb_printer_sigchld_restore_mask_with_ops(
     return 0;
 }
 
+/*
+ * Do not treat a daemon-name scan as proof of rollback while the direct
+ * pre-exec child may still be alive, or while PID1's SIGCHLD mask is unknown.
+ * Prefer the first cleanup error so callers retain deterministic errno.
+ */
+static inline int
+usb_printer_exec_cleanup_status(int reap_status, int mask_restore_status)
+{
+    if (reap_status != 0)
+        return reap_status > 0 ? reap_status : EIO;
+    if (mask_restore_status != 0)
+        return mask_restore_status > 0 ? mask_restore_status : EIO;
+    return 0;
+}
+
 typedef pid_t (*usb_printer_waitpid_fn)(pid_t child, int *status, int options);
 
 /*

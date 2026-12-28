@@ -553,6 +553,7 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 	int pipe_flags, exec_error = 0, read_error = 0, saved_error;
 	int scan_error = 0, start_status, signal_reset_status;
 	int sigchld_mask_status, mask_restore_status;
+	int cleanup_status;
 	sigset_t saved_sigmask;
 	pid_t child;
 	size_t received = 0, written = 0;
@@ -646,6 +647,13 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 			logmessage(LOGNAME,
 				   "cannot restore SIGCHLD mask after USB printer fork failure (fork_status=%d, mask_status=%d)",
 				   saved_error, mask_restore_status);
+		cleanup_status = usb_printer_exec_cleanup_status(0, mask_restore_status);
+		if (cleanup_status != 0) {
+			close(exec_pipe[0]);
+			close(exec_pipe[1]);
+			errno = cleanup_status;
+			return saved_error;
+		}
 		close(exec_pipe[0]);
 		close(exec_pipe[1]);
 		errno = saved_error;
@@ -696,6 +704,21 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 			logmessage(LOGNAME,
 				   "cannot restore SIGCHLD mask after USB printer exec-pipe read failure (read_status=%d, mask_status=%d)",
 				   read_error, mask_restore_status);
+		cleanup_status = usb_printer_exec_cleanup_status(
+			reap_status, mask_restore_status);
+		if (cleanup_status != 0) {
+			/*
+			 * The child may still be between fork() and execv(). A process
+			 * name scan can report ABSENT before that child becomes visible,
+			 * so never claim rollback until exact-child cleanup and mask
+			 * restoration have both completed.
+			 */
+			logmessage(LOGNAME,
+				   "deferring USB printer name-based rollback because exact-child cleanup is incomplete (read_status=%d, cleanup_status=%d)",
+				   read_error, cleanup_status);
+			errno = cleanup_status;
+			return read_error;
+		}
 		errno = read_error;
 		return usb_printer_daemon_start_failure_recover(
 			process_name, read_error);
@@ -730,6 +753,15 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 			logmessage(LOGNAME,
 				   "cannot restore SIGCHLD mask after failed USB printer exec (exec_status=%d, mask_status=%d)",
 				   saved_exec_error, mask_restore_status);
+		cleanup_status = usb_printer_exec_cleanup_status(
+			reap_status, mask_restore_status);
+		if (cleanup_status != 0) {
+			logmessage(LOGNAME,
+				   "failed USB printer exec cleanup incomplete (exec_status=%d, cleanup_status=%d)",
+				   saved_exec_error, cleanup_status);
+			errno = cleanup_status;
+			return saved_exec_error;
+		}
 		errno = saved_exec_error;
 		return saved_exec_error;
 	}
@@ -737,6 +769,7 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 	/* A partial status write can only come from the failed-exec _exit path. */
 	{
 		int child_status, reap_status;
+		int partial_cleanup_status;
 
 		reap_status = usb_printer_reap_failed_exec_child(child, &child_status, waitpid);
 		if (reap_status != 0)
@@ -749,6 +782,15 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 			logmessage(LOGNAME,
 				   "cannot restore SIGCHLD mask after partial USB printer exec error (mask_status=%d)",
 				   mask_restore_status);
+		partial_cleanup_status = usb_printer_exec_cleanup_status(
+			reap_status, mask_restore_status);
+		if (partial_cleanup_status != 0) {
+			logmessage(LOGNAME,
+				   "partial USB printer exec cleanup incomplete (cleanup_status=%d)",
+				   partial_cleanup_status);
+			errno = partial_cleanup_status;
+			return EIO;
+		}
 	}
 	errno = EIO;
 	return usb_printer_daemon_start_failure_recover(process_name, EIO);

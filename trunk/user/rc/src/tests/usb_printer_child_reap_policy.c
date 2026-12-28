@@ -88,6 +88,18 @@ fake_waitpid_no_child(pid_t child, int *status, int options)
 }
 
 static int
+test_exec_cleanup_status_requires_both_operations(void)
+{
+    CHECK(usb_printer_exec_cleanup_status(0, 0) == 0);
+    CHECK(usb_printer_exec_cleanup_status(ECHILD, 0) == ECHILD);
+    CHECK(usb_printer_exec_cleanup_status(0, EPERM) == EPERM);
+    CHECK(usb_printer_exec_cleanup_status(ECHILD, EPERM) == ECHILD);
+    CHECK(usb_printer_exec_cleanup_status(-1, 0) == EIO);
+    CHECK(usb_printer_exec_cleanup_status(0, -1) == EIO);
+    return 0;
+}
+
+static int
 test_waitpid_retries_eintr(void)
 {
     int status = 0;
@@ -401,6 +413,7 @@ test_real_running_child_is_terminated_and_reaped(void)
 int
 main(void)
 {
+    CHECK(test_exec_cleanup_status_requires_both_operations() == 0);
     CHECK(test_waitpid_retries_eintr() == 0);
     CHECK(test_waitpid_eintr_retries_are_bounded() == 0);
     CHECK(test_invalid_arguments_fail() == 0);
