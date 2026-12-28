@@ -1,3 +1,11 @@
+## 2026-12-28 — Align optional-app checker with firmware auth retention
+
+- Parent: `0f896c37a4b06c97bf7c3671be83ca9f3bde4095`. Process lifecycle fail-closed #52207986029 on `aab859c14e470b197c000abd5c68746b848c4e89` passed the modem/WAN checks and multiple optional-daemon policy tests, then failed in `check_optional_app_start_status.py:188`: it still expected nine `firmware_update_stop_first_errno()` captures, counting the three EAPOL/Kabinet/802.1X stop paths removed by the firmware auth-preservation fix.
+- Updated the expected explicit stop count to six (VPN client, VPN server, VPN lock release, UPnP, checked services and PPPoE relay), and added direct assertions that the three WAN/AP authenticator stops remain absent from firmware preparation.
+- No product C change. Exact Process fail-closed rerun on the updated source-checker SHA is pending; WAN route status also pending after the latest detect_wan lookup correction. No MIPS L3 or router L4 claim.
+
+---
+
 ## 2026-12-28 — Update WAN detect_wan checker for deferred teardown signature
 
 - Parent: `aab859c14e470b197c000abd5c68746b848c4e89`. WAN route-status #52207986136 passed DNS/read-status, VLAN/bridge and firewall contracts, then failed at `scripts/check_wan_detect_wan_status.py:264` because its `wan_down_internal()` lookup still expected the old 3-argument signature. The current definition has a fourth `defer_authenticator_stop` parameter.
