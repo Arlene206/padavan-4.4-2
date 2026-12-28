@@ -79,6 +79,7 @@ on:
       - "scripts/check_firewall_ip_nvram_status.py"
       - "scripts/check_firewall_remote_service_revocation.py"
       - "scripts/check_firewall_autostart_gate.py"
+      - "scripts/check_rc_service_alias_dispatch.py"
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
       - "trunk/user/rc/src/firewall_startup_policy.h"
       - "trunk/user/rc/src/service_start_status.h"
@@ -167,6 +168,7 @@ on:
       - "scripts/check_firewall_ip_nvram_status.py"
       - "scripts/check_firewall_remote_service_revocation.py"
       - "scripts/check_firewall_autostart_gate.py"
+      - "scripts/check_rc_service_alias_dispatch.py"
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
       - "trunk/user/rc/src/firewall_startup_policy.h"
       - "trunk/user/rc/src/service_start_status.h"
@@ -184,6 +186,12 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Verify DHCP restart alias uses PID 1 AP-mode preflight
+        run: |
+          set -eu
+          python3 scripts/check_rc_service_alias_dispatch.py
+          python3 -m py_compile scripts/check_rc_service_alias_dispatch.py
 
       - name: Verify remote VPN listener runtime authorization and revocation
         run: |

@@ -1,3 +1,12 @@
+## 2026-12-28 — Route DHCP daemon restart alias through PID 1
+
+- Parent main: `8a56bf821f4e914bac3611f523427413de60f2f9`; result: THIS COMMIT.
+- Caller-backed review found that the short-lived `restart_dhcpd` RC applet called `restart_dhcpd()` directly, bypassing PID 1's `RCN_RESTART_DHCPD` dispatch. That dispatch performs a checked AP/router-mode read, refreshes AP-mode hosts, and starts DNSMasq only after the host refresh succeeds. The service's own lifecycle lock did not provide this PID 1 mode/host context.
+- Routed the applet through `notify_rc_status(RCN_RESTART_DHCPD)`. Added `scripts/check_rc_service_alias_dispatch.py` to pin the child queueing contract and PID 1's unknown-mode fail-closed / AP-host-refresh / router-mode behavior; wired the checker and path filter into Firewall Startup push and pull_request validation.
+- No complete repository checkout or firmware build is available here. Exact-head Actions must validate this commit; MIPS Build/TRX/artifact L3 and physical-router L4 are not claimed.
+
+---
+
 ## 2026-12-28 21:53 UTC+8 — Remove the remaining inline-firewall CLI source expectation
 
 - Parent main: `08f9b619500adf61832b880cf57505cc015d0510`; result: THIS COMMIT.

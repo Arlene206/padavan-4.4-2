@@ -6946,7 +6946,8 @@ main(int argc, char **argv)
 		ret = restart_dns();
 	}
 	else if (!strcmp(base, "restart_dhcpd")) {
-		ret = restart_dhcpd();
+		/* Run PID 1's AP-mode host refresh before restarting DNSMasq. */
+		ret = notify_rc_status(RCN_RESTART_DHCPD);
 	}
 	else if (!strcmp(base, "restart_vpn_server")) {
 		/* Run in PID 1 so VPN authorization uses the established boot snapshot. */

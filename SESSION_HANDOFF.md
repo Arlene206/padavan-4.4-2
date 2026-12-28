@@ -5,34 +5,31 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Latest commit before this slice: `08f9b619500adf61832b880cf57505cc015d0510`. It updated five legacy source-contract locations to check the direct RC aliases enqueue `RCN_RESTART_TELNETD`, `RCN_RESTART_VPNSVR`, and `RCN_RESTART_FIREWALL` and retained PID 1 handler assertions.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged. PR #1 remains closed/unmerged; AliDDNS CA bootstrap/HMAC core changes are superseded/ported on main.
+- Parent main for this slice: `8a56bf821f4e914bac3611f523427413de60f2f9`. This parent routes protected FTP, NFS, Firefly, Transmission, Aria, and Samba startup aliases through PID 1. NFS retains its distinct `RCN_RUN_NFSD` event rather than conflating start with restart.
+- On parent `8a56bf8`, AI handoff #52312945081 and Process inventory #52312945141 passed. Firewall Startup #52312946489, Workflow File Size Guard #52312946195, XY-C1 #52312946329, DBDC #52312946279, and several other push runs were still IN_PROGRESS/queued at inspection. They do not validate this slice.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. PR #1 remains closed/unmerged; its superseded AliDDNS bootstrap/HMAC changes are already ported or superseded on main.
 
 ## Active task
 
-- On `08f9b619500adf61832b880cf57505cc015d0510`, the corrected Telnetd, VPN server, modem/WAN, PID 1 notification queue and AI handoff checks passed. Firewall Startup exposed one additional obsolete assertion in the later portion of its inline Python check: it still required the child `restart_firewall` alias to call firewall rebuild/refresh helpers directly.
-- This slice replaces that remaining check with the PID 1 queue contract. The earlier checks still assert that PID 1's `RCN_RESTART_FIREWALL` branch performs NAT reload, locked firewall work and protected-listener refresh, and merges the status.
-- The next atomic commit is the new validation target. Re-fetch its exact-head runs; don't count previous SHA passes.
+- A short-lived RC child invoking `restart_dhcpd` called `restart_dhcpd()` directly. This skipped PID 1's `RCN_RESTART_DHCPD` branch, which checks AP/router mode, refreshes AP-mode hosts, and gates DNSMasq restart on successful host refresh.
+- This slice changes the alias dispatch, adds `scripts/check_rc_service_alias_dispatch.py`, and adds exact push/PR path-filtered Firewall Startup execution.
+- Already-routed context-sensitive aliases include `run_telnetd`, `restart_vpn_server`, `restart_vpn_client`, `restart_firewall`, and protected optional-service start aliases. Do not repeat those fixes. `restart_dns` and `restart_networkmap` remain direct candidates for caller-backed review.
 
 ## Verification boundary
 
-- Source review: PASS; only the old child-side source expectation was stale.
-- Exact parent SHA: Telnetd lifecycle, VPN server lifecycle, modem/WAN, PID 1 notification queue, and AI handoff contract passed. Firewall Startup failed at the remaining inline alias assertion. XY-C1 and multiple other runs were still IN_PROGRESS at last poll.
-- Local full checkout/host suite: NOT AVAILABLE; no local build claimed.
-- MIPS firmware Build/TRX/artifact validation: PENDING on current exact SHA.
-- Physical-router L4: NOT VERIFIED.
+- Pre-publication structural check against the fetched production source confirmed the child alias queues `RCN_RESTART_DHCPD`; PID 1 fails closed on unreadable mode, requires AP host refresh before AP-mode restart, and retains the router-mode restart branch. The Python checker itself is validated by the new exact-head workflow run.
+- No complete local firmware checkout/build is available; no MIPS compile or router behavior is claimed.
+- Query push-triggered Actions for the exact new main SHA. Parent SHA results are historical only. XY-C1 Build/TRX/artifact status must be checked on the exact product-source SHA; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Query all push Actions for the new main SHA. Verify Firewall Startup and confirm the already-corrected Telnetd, VPN server, modem/WAN, Process inventory, PID 1 notification queue and AI handoff checks.
-2. Confirm XY-C1 Firmware Validation and Wireless DBDC production cross-build on the exact same SHA, including Build, TRX verification and artifact upload; investigate any FAIL from first causal logs.
-3. Once CI is closed, resume caller-backed inspection of remaining direct RC aliases `restart_dns`, `restart_dhcpd`, `restart_vpn_client` and `restart_networkmap`; avoid repeating the three fixed aliases.
-4. Continue main-only atomic commits. Never create development branches or PRs.
+1. Fetch live `main` and query every push Action on that exact SHA. Confirm Firewall Startup, Workflow File Size Guard, and AI handoff documentation; inspect first causal logs for any FAIL. Check whether XY-C1 production Build/TRX/artifact validation ran for the product-source SHA; do not infer L3 from host-only or skipped jobs.
+2. Continue caller-backed alias review with `restart_dns` and `restart_networkmap`: establish all shipped launchers/callers and whether either path requires PID 1-owned boot authorization or notification sequencing. Do not modify aliases that already have the required lifecycle locking and no extra PID 1 state.
+3. Continue main-only small atomic engineering slices. Never create development branches/PRs or modify the immutable backup.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live main, this handoff, and exact-head Actions before ending. The document edit is conditional; when checkpoint facts and first action remain accurate, leave files untouched and make no no-op commit.
-
+Every session MUST inspect the live repository state and exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. If it remains accurate, leave it untouched and do not create a no-op commit.
 
 ---
 
