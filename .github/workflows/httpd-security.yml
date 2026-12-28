@@ -859,11 +859,24 @@ jobs:
           rt_start = wifi.index("restart_wifi_rt(int radio_on, int need_reload_conf)")
           rt_end = wifi.index("\nint is_need_8021x", rt_start)
           rt_restart = wifi[rt_start:rt_end]
-          assert "wireless_restart_preflight(need_reload_conf, gen_ralink_config_5g)" in wl_restart
-          assert "wireless_restart_preflight(need_reload_conf, gen_ralink_config_2g)" in rt_restart
-          assert wl_restart.index("wireless_restart_preflight") < wl_restart.index("stop_8021x_wl")
-          assert rt_restart.index("wireless_restart_preflight") < rt_restart.index("stop_8021x_rt")
-          assert "return -1;" in wl_restart and "return -1;" in rt_restart
+          for restart, generator, authenticator_stop in (
+              (wl_restart, "gen_ralink_config_5g", "stop_8021x_wl"),
+              (rt_restart, "gen_ralink_config_2g", "stop_8021x_rt"),
+          ):
+              compact = "".join(restart.split())
+              preflight = (
+                  "preflight_status=wireless_restart_preflight("
+                  "need_reload_conf," + generator + ");"
+              )
+              failure_gate = "if(preflight_status<0){"
+              assert preflight in compact
+              assert failure_gate in compact
+              preflight_pos = compact.index(preflight)
+              failure_pos = compact.index(failure_gate, preflight_pos)
+              return_pos = compact.index("returnpreflight_status;", failure_pos)
+              stop_pos = compact.index(authenticator_stop + "();", return_pos)
+              assert preflight_pos < failure_pos < return_pos < stop_pos
+              assert "return -1;" in restart
           for restart in (wl_restart, rt_restart):
               compact = "".join(restart.split())
               assert "isolation_status=restart_guest_lan_isolation();" in compact

@@ -1089,11 +1089,24 @@ jobs:
                            "manual_change_radio_rt(", "manual_change_radio_wl("):
               assert raw_call not in rc_main
 
-          for name, generator in (("restart_wifi_wl", "gen_ralink_config_5g"),
-                                  ("restart_wifi_rt", "gen_ralink_config_2g")):
+          for name, generator, authenticator_stop in (
+              ("restart_wifi_wl", "gen_ralink_config_5g", "stop_8021x_wl"),
+              ("restart_wifi_rt", "gen_ralink_config_2g", "stop_8021x_rt"),
+          ):
               body = function_body(source, name + "(int radio_on, int need_reload_conf)")
-              assert "wireless_restart_preflight(need_reload_conf, " + generator + ")" in body
-              assert body.index("wireless_restart_preflight(") < body.index("return -1;") < body.index("stop_8021x_")
+              compact = "".join(body.split())
+              preflight = (
+                  "preflight_status=wireless_restart_preflight("
+                  + "need_reload_conf," + generator + ");"
+              )
+              failure_gate = "if(preflight_status<0){"
+              assert preflight in compact
+              assert failure_gate in compact
+              preflight_pos = compact.index(preflight)
+              failure_pos = compact.index(failure_gate, preflight_pos)
+              return_pos = compact.index("returnpreflight_status;", failure_pos)
+              stop_pos = compact.index(authenticator_stop + "();", return_pos)
+              assert preflight_pos < failure_pos < return_pos < stop_pos
 
           interface_control = function_body(source, "wif_control(const char *wifname, int is_up)")
           assert "ret = ifconfig(wifname, is_up ? IFUP : 0, NULL, NULL);" in interface_control
