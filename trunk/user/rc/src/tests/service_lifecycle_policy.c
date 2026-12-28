@@ -1545,6 +1545,37 @@ test_overlapping_name_and_pidfile_notifications_signal_once(void)
 }
 
 
+static void
+test_overlapping_name_and_pidfile_kill_targets_signal_once(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target targets[2];
+
+	memset(&service, 0, sizeof(service));
+	service.name = "pppd";
+	service.present = 1;
+	service.pidfile_path = "/var/run/ppp10.pid";
+	service.pidfile_present = 1;
+	fake_setup(&context, &service, 1);
+	memset(targets, 0, sizeof(targets));
+	targets[0].name = service.name;
+	targets[1].name = service.name;
+	targets[1].pidfile = service.pidfile_path;
+
+	/*
+	 * Keep the fake daemon alive across both signals: duplicate target
+	 * selectors must not receive repeated TERM or KILL in one stop pass.
+	 */
+	assert(service_lifecycle_stop_targets(targets, 2, &fake_ops, &context,
+					      1, 1) == SERVICE_LIFECYCLE_TIMEOUT);
+	assert(context.term_signals == 1);
+	assert(context.kill_signals == 1);
+	process_snapshot_release(&targets[0].initial);
+	process_snapshot_release(&targets[1].initial);
+}
+
+
 int
 main(void)
 {
@@ -1591,6 +1622,7 @@ main(void)
 	test_absent_pidfile_does_not_block_service_stop();
 	test_overlapping_name_and_pidfile_targets_signal_once();
 	test_overlapping_name_and_pidfile_notifications_signal_once();
+	test_overlapping_name_and_pidfile_kill_targets_signal_once();
 	test_entrypoint_errno_contracts();
 	test_result_errno_mapping();
 	return 0;
