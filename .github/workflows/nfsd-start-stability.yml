@@ -101,6 +101,13 @@ jobs:
                           return source[start:index + 1]
               raise AssertionError("unterminated function: " + signature)
 
+          nfs_start = function_body(service, "run_nfsd_enabled_locked(int enabled)")
+          nfs_start_compact = "".join(nfs_start.split())
+          nfs_start_gate = nfs_start_compact.index('services_protected_listener_start_status("NFS")')
+          nfs_export_publish = nfs_start_compact.index("write_nfsd_exports()")
+          assert nfs_start_gate < nfs_export_publish
+          assert "if(authorization_status!=0)returnauthorization_status;" in nfs_start_compact
+
           mount_status = function_body(script, "func_mount_status()")
           assert 'awk -v mountpoint="$expected_mountpoint"' in mount_status
           assert "$2 == mountpoint" in mount_status

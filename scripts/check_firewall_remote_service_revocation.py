@@ -124,6 +124,7 @@ protected_array_start = SERVICES.index(
 protected_array_end = SERVICES.index("};", protected_array_start)
 protected_stops = SERVICES[protected_array_start:protected_array_end]
 for stop_call in (
+    "stop_nfsd",
     "stop_aria",
     "request_rwfs_optware_firewall_revoke",
     "request_storage_optware_firewall_revoke",
@@ -144,6 +145,7 @@ for stop_call in (
 ):
     assert stop_call in protected_stops
 for macro, stop_call in (
+    ("USE_STORAGE) && defined(APP_NFSD", "stop_nfsd"),
     ("USE_STORAGE) && defined(APP_ARIA", "stop_aria"),
     ("USE_NAND_FLASH", "request_rwfs_optware_firewall_revoke"),
     ("USE_STORAGE", "request_storage_optware_firewall_revoke"),
@@ -324,5 +326,17 @@ aria_authorization = aria_start.index(
 aria_process_probe = aria_start.index("process_state=is_aria_run();")
 assert aria_support < aria_authorization < aria_process_probe
 assert "if(authorization_status!=0)returnauthorization_status;" in aria_start
+
+
+# NFS RPC services also use wildcard listeners. Gate export publication/start
+# on the same firewall snapshot, and keep stop_nfsd in the revocation registry.
+nfs_start_body = body(STORAGE_SOURCE, "run_nfsd_enabled_locked(int enabled)")
+nfs_start = compact(nfs_start_body)
+nfs_authorization = nfs_start.index(
+    'services_protected_listener_start_status("NFS")'
+)
+nfs_export_write = nfs_start.index("write_nfsd_exports()")
+assert nfs_authorization < nfs_export_write
+assert "if(authorization_status!=0)returnauthorization_status;" in nfs_start
 
 print("Remote VPN listener runtime firewall/AP revocation and WAN-mode transition contract: PASS")

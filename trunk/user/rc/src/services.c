@@ -5619,6 +5619,9 @@ services_remote_listener_boot_stop_functions[] = {
 
 static const firewall_startup_policy_listener_stop_fn
 services_protected_listener_boot_stop_functions[] = {
+#if defined(USE_STORAGE) && defined(APP_NFSD)
+	stop_nfsd,
+#endif
 #if defined(USE_STORAGE) && defined(APP_ARIA)
 	stop_aria,
 #endif

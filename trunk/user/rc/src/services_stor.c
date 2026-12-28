@@ -4104,12 +4104,17 @@ nfsd_enabled_config_read(int *enabled)
 static int
 run_nfsd_enabled_locked(int enabled)
 {
+	int authorization_status;
 	int export_status;
 	int command_status = -1;
 	int failure_errno;
 
 	if (!enabled)
 		return 0;
+
+	authorization_status = services_protected_listener_start_status("NFS");
+	if (authorization_status != 0)
+		return authorization_status;
 
 	errno = 0;
 	export_status = write_nfsd_exports();
