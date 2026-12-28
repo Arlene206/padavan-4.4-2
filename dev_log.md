@@ -1,3 +1,20 @@
+## 2026-12-28 — Revalidate PID-file authority before mapping a missing signal target to ESRCH
+
+- Parent main SHA: `2c47e82e7bbfd5f2d065939a0188bae863dcbfe4`; product-source commit: `a10247ccda3b3609d9298b40fb884462d41336b1`. A path-backed PID signal returned ESRCH as soon as the first procfs inventory no longer contained the originally captured PID. If a replacement daemon had published a new PID-file generation during that scan, stop callers could interpret ESRCH as completed shutdown and skip the required DHCP RELEASE/deconfig.
+- The no-match branch now re-reads the current PID-file authority through `process_pidfile_read_identity()`, which performs complete procfs and PID-file revalidation. A live/new generation maps to EAGAIN; UNKNOWN retains its original positive error or EIO; only confirmed ABSENT maps to ESRCH. Pathless identity signaling keeps its original behavior.
+- Added `process_pidfile_signal_missing_target_errno()`, GNU89 regression cases for ABSENT/RUNNING/UNKNOWN/invalid presence, and workflow source-order assertions requiring the recheck before the ESRCH decision. The first checker attempt had over-escaped newline literals; checker-only commit `5c849fb65f0430bf05b6456cf4c2ff0d8094337f` corrected them.
+- Exact Process inventory/lifecycle regression #52243164049 PASS (156/156) on 5c849; HTTPD #52243164036, workflow-size #52243163992 and AI handoff #52243164205 PASS. XY-C1 #52243080870 and DBDC #52243080935 remain IN_PROGRESS on source SHA a10247c. No local compiler or physical-router test is claimed.
+
+---
+
+## 2026-12-28 — Use BusyBox effective lease duration in IPTV BOUND callback
+
+- Parent main SHA: `bac97137dd6e1bd264e8d603442edc95cddc5e33`; product-source commit: `64927b9fc87fec05413f5e66436344923df945d7`. The IPTV `udhcpc_viptv_bound()` callback initialized the event lease duration to zero when BusyBox omitted DHCP option 51, even though BusyBox applies a 3600-second default. It also logged malformed supplied values and continued with a partially valid BOUND transition.
+- IPTV BOUND now uses the shared `dhcp_lease_effective_duration_seconds()` policy. Omitted option 51 resolves to the effective 3600-second default; malformed values return their error before retry-marker, interface or route mutation. Extended the WAN lease-duration checker to enforce the production ordering.
+- The first exact WAN run #52242062969 exposed only a compact-source checker token-spacing mismatch. Checker-only commit `2c47e82e7bbfd5f2d065939a0188bae863dcbfe4` corrected the token; exact WAN DHCP callback #52242316693 and HTTPD #52242316811 then PASS. No local compiler or physical-router L4 result is claimed.
+
+---
+
 ## 2026-12-28 — Preserve detect_internet notification errno across diagnostics
 
 - Parent main SHA: `f6cdcde09a7f6ca085d9bee1d1c73ca3ec712cd5`; product fix: `56121e9b41f2183cb0733d2ef7c191a8dd918d12`. WAN teardown already captured and restored the pause error in `stop_wan_locked()`, but `notify_pause_detect_internet()` normalized the signal failure, logged it, and returned without restoring errno. A logger-side errno change could therefore cross the API boundary and replace the original signal/inventory failure. The same provenance issue existed for errors returned by `notify_run_detect_internet()`.

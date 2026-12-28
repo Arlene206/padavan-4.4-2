@@ -9,12 +9,17 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Latest integrated product-source baseline: `56121e9b41f2183cb0733d2ef7c191a8dd918d12` (parent `f6cdcde09a7f6ca085d9bee1d1c73ca3ec712cd5`). It fixes the WAN teardown errno chain: `notify_run_detect_internet()` and `notify_pause_detect_internet()` now restore their normalized error to `errno` after diagnostic logging, so `stop_wan_locked()` cannot capture a logger-clobbered errno. GNU89 regression and exact-source contract are included. Latest overall `main` HEAD is `fadcc1c9473cd718d891ecd0978cb898b71786f1`; commits `85271da0f7797cb8000cf37ee189fb256513cd2b` and `fadcc1c9473cd718d891ecd0978cb898b71786f1` are checker-only CI alignment changes after the product-source baseline. The earlier WAN DNS policy at `114f584e9382928bc0a1b0b31ebd0dc1f420a4a2` remains valid: wired and NDIS IPoE (modem identities 0 and 2) clear their indexed lease DNS, while RAS/PPP identity 1 follows checked global MAN DNS. The wired-only intermediate `04821c3fa606e3269163e2781f404bd13ad4a864` remains superseded.
+- Latest integrated product-source SHA: `a10247ccda3b3609d9298b40fb884462d41336b1` (parent `2c47e82e7bbfd5f2d065939a0188bae863dcbfe4`). It closes a PID-file signal race: when the captured PID is absent from the first procfs inventory, path-backed signaling re-reads the current PID-file authority and identity before returning ESRCH. A changed/live generation returns retryable EAGAIN; UNKNOWN preserves its error; only confirmed ABSENT maps to ESRCH. The exact process lifecycle regression passed on checker-only successor `5c849fb65f0430bf05b6456cf4c2ff0d8094337f`.
+- Earlier in this source tree, IPTV DHCP BOUND now uses the shared BusyBox effective lease-duration policy (`64927b9fc87fec05413f5e66436344923df945d7`): omitted option 51 resolves to the 3600-second default, while malformed supplied values fail closed before state mutation. The exact WAN callback workflow passed on checker-only successor `2c47e82e7bbfd5f2d065939a0188bae863dcbfe4`.
+- Latest overall `main`: `5c849fb65f0430bf05b6456cf4c2ff0d8094337f`; this last commit only corrects newline escapes in the PID-file source-contract checker. Main is the sole development branch; no work branch or PR is used.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- PR #1 remains closed/unmerged; valid work is on main. No feature branch or PR is used.
-- No complete local checkout/compiler run is claimed. Use GitHub Git-data APIs for atomic commits and exact-head Actions; do not infer local test/build results.
+- PR #1 remains closed/unmerged.
+- No complete local checkout/compiler run is claimed. Use exact-head GitHub Actions for host/firmware validation. Physical-router L4 remains NOT VERIFIED.
 
 ## Completed work and exact-SHA evidence
+
+- PID-file signal authority race: source commit `a10247ccda3b3609d9298b40fb884462d41336b1`; exact Process inventory/lifecycle fail-closed regression #52243164049 PASS (156/156 steps) on checker-only successor `5c849fb65f0430bf05b6456cf4c2ff0d8094337f`. HTTPD #52243164036, workflow-size #52243163992 and AI handoff docs #52243164205 also PASS on `5c849fb`. The corresponding XY-C1 #52243080870 and DBDC #52243080935 firmware runs are still IN_PROGRESS on product SHA `a10247c`; no L3 claim yet.
+- IPTV DHCP lease default: product commit `64927b9fc87fec05413f5e66436344923df945d7`; after correcting the compact-source assertion in `2c47e82e7bbfd5f2d065939a0188bae863dcbfe4`, WAN DHCP callback #52242316693 and HTTPD security #52242316811 PASS. No local compiler or L4 hardware result is claimed.
 
 - Dogcom CLI path hardening: `457dbc9efb1af94c7b67bf065f9dd2b7950c4e9e`; CLI host regression #52171229394 PASS.
 - Dogcom DHCP/PPPoE parser guards plus fail-fast workflow: `1bef6e18e09bf041b94fd1322d5fb50d99827469`; exact Dogcom #52172811333 PASS (patch application, build/warning gate, CLI invalid-path cases, both parser modes).
@@ -59,26 +64,25 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Product-source baseline: `56121e9b41f2183cb0733d2ef7c191a8dd918d12`; latest overall `main`: `fadcc1c9473cd718d891ecd0978cb898b71786f1`. The new production fix preserves the first normalized detect_internet notification error across logging in both resume/start and pause paths. This closes the errno-propagation gap that could otherwise cause WAN teardown to record a diagnostic logger's errno instead of the original pause failure.
-- The WAN DHCP RENEW route-whitespace fix is `7212a8c0994b279f017ffe86a7d36d34d71482d7`; both WAN and IPTV route-option comparisons use the canonical trailing-space matcher. Exact WAN DHCP callback #52240138580 on `d1a06557cd49a46b378efbcf9166d8e66a192b3f`: PASS. A temporary IPTV optional-lease snapshot expansion in `63d7fec2f7328ddeb2e99df0d9ef9423eadbb710` was disproved by source inspection and fully reverted by `2a658497d2358138e72f2e51a8062fa9b85fda80`; IPTV RENEW only consumes retry/address/route/gateway/MTU state, so its optional DNS/domain/WINS/lease snapshot flag correctly remains zero. Do not reintroduce that expansion or its artificial test.
-- Exact product-source Actions on `56121e9b41f2183cb0733d2ef7c191a8dd918d12`: detect_internet signal lifecycle #52240764346 PASS; process lifecycle inventory #52240764255 PASS; WAN IPv4 connectivity #52240764267 PASS; AP/router checked-consumer #52240764278 PASS; NVRAM transaction audit #52240764302 PASS; workflow-size #52240764348 PASS; AI handoff #52240764336 PASS. WAN DHCP callback #52240138580 PASS on the earlier checker-only successor `d1a06557...`.
-- Exact current-main checker-only successor Actions on `85271da0f7797cb8000cf37ee189fb256513cd2b`: HTTPD Security #52240876887 PASS; workflow-size #52240876911 PASS; AI handoff docs #52240876941 PASS. On latest `fadcc1c9473cd718d891ecd0978cb898b71786f1`: Service lifecycle ESRCH #52241304834 PASS, LLTD lifecycle #52241304893 PASS, HTTPD Security #52241304948 PASS. Process inventory/fail-closed #52241304910 was still IN_PROGRESS at the last poll.
-- Earlier failures were stale source-contract assertions, not demonstrated product failures: process inventory #52240764222 expected the removed direct `return operation_error;`; fadcc1c updates that checker to require both errno-restoring helper calls. HTTPD #52240764251 expected the pre-fix WAN stop declaration; `85271da0...` updates it and the exact HTTPD run #52240876887 passed.
-- XY-C1 Firmware Validation #52240764259 and Wireless DBDC production cross-build #52240764332 remain IN_PROGRESS on the exact product-source tree `56121e9b41f2183cb0733d2ef7c191a8dd918d12`. Do not claim L3 until both XY-C1 Build/TRX/artifact upload and both JCG DBDC board builds/TRX/artifact upload complete on this same source tree. Physical router L4 is NOT VERIFIED.
-- No full local checkout/compiler run or physical-router test was performed. Existing unrelated `work/*` refs were not used or modified. Immutable backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Product fix `a10247ccda3b3609d9298b40fb884462d41336b1`: path-backed `process_pidfile_signal_identity_target()` previously returned ESRCH immediately when the first process inventory no longer contained the PID read from the PID file. A replacement daemon could have published a new PID-file generation during that scan; stop policy treated ESRCH as completed shutdown and could skip DHCP RELEASE/deconfig. The no-match branch now performs a complete `process_pidfile_read_identity()` authority/identity recheck. A live/new generation maps to EAGAIN, UNKNOWN preserves its positive errno or EIO, and only confirmed ABSENT maps to ESRCH. Identity-only calls without a path keep their prior behavior.
+- Added the shared result-mapping policy, GNU89 regression cases for ABSENT/RUNNING/UNKNOWN/invalid presence, and source-order checks that require the no-match path to re-read the PID authority. Exact Process inventory/lifecycle regression #52243164049 passed all 156 steps on successor `5c849fb65f0430bf05b6456cf4c2ff0d8094337f`.
+- IPTV DHCP BOUND source fix `64927b9fc87fec05413f5e66436344923df945d7` now publishes the effective 3600-second BusyBox default when option 51 is omitted and fails closed on malformed supplied lease duration. The compact-source checker was corrected in `2c47e82e7bbfd5f2d065939a0188bae863dcbfe4`; exact WAN callback #52242316693 and HTTPD #52242316811 passed.
+- Exact `5c849fb` checks: Process lifecycle #52243164049 PASS (156/156); HTTPD #52243164036 PASS; workflow-size #52243163992 PASS; AI handoff #52243164205 PASS.
+- Firmware L3 remains open: XY-C1 #52243080870 and Wireless DBDC #52243080935 are IN_PROGRESS on exact product-source SHA `a10247ccda3b3609d9298b40fb884462d41336b1`. Require XY-C1 Build + TRX verification + artifact upload and both JCG DBDC board build/TRX/artifact steps to PASS on that same SHA. Physical L4 remains NOT VERIFIED.
+- No complete local checkout/compiler run was performed; no local test result is claimed.
 
 ## Verification boundary
 
-- Latest overall main SHA: `fadcc1c9473cd718d891ecd0978cb898b71786f1`.
-- Latest integrated product-source SHA: `56121e9b41f2183cb0733d2ef7c191a8dd918d12`.
-- Product-source exact-head: detect_internet signal lifecycle #52240764346 PASS; process lifecycle inventory #52240764255 PASS; WAN IPv4 #52240764267 PASS; AP/router #52240764278 PASS; NVRAM #52240764302 PASS.
-- Checker/doc-only follow-ups: HTTPD #52240876887, workflow-size #52240876911 and AI docs #52240876941 PASS on 85271; ESRCH #52241304834, LLTD #52241304893 and HTTPD #52241304948 PASS on fad. Process inventory #52241304910 was IN_PROGRESS at last observation.
-- XY-C1 #52240764259 and Wireless DBDC #52240764332 remain IN_PROGRESS on 56121; no L3 completion claim. Physical L4 remains NOT VERIFIED.
-- No local full checkout, local cross-build, or hardware validation is claimed.
+- Latest overall main SHA: `5c849fb65f0430bf05b6456cf4c2ff0d8094337f`.
+- Latest integrated product-source SHA: `a10247ccda3b3609d9298b40fb884462d41336b1`.
+- Exact-head process validation on checker-only successor `5c849fb`: Process lifecycle #52243164049 PASS (156/156); HTTPD #52243164036 PASS; workflow-size #52243163992 PASS; AI docs #52243164205 PASS.
+- Exact-head WAN validation on checker-only successor `2c47e82e7bbfd5f2d065939a0188bae863dcbfe4`: WAN DHCP callback #52242316693 PASS; HTTPD #52242316811 PASS. This validates product-source commit `64927b9`.
+- XY-C1 #52243080870 and DBDC #52243080935 remain IN_PROGRESS on product source `a10247c`; no firmware L3 completion claim until all required Build/TRX/artifact steps finish. Physical L4 remains NOT VERIFIED.
+- No local full checkout, local compiler/cross-build, or physical-router validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Poll #52241304910 for `fadcc1c9473cd718d891ecd0978cb898b71786f1`; inspect its job/log and repair only a demonstrated failure.
-2. Poll XY-C1 #52240764259 and Wireless DBDC #52240764332 on product-source SHA `56121e9b41f2183cb0733d2ef7c191a8dd918d12`; confirm full Build, TRX and artifact-upload steps before recording L3.
-3. While firmware jobs remain pending, continue an independent caller-backed process/service lifecycle review; do not reopen the corrected IPTV snapshot hypothesis, completed WAN DNS identity policy, or previous PID1/PPP work without new evidence.
-4. Keep the immutable backup untouched and continue one complete Git tree/commit per logical task with non-forced expected-SHA updates.
+1. Poll XY-C1 run #52243080870 and Wireless DBDC run #52243080935 on exact product-source SHA `a10247ccda3b3609d9298b40fb884462d41336b1`. Confirm XY-C1 Build/TRX/artifact upload and both JCG DBDC board builds/TRX/artifact steps before recording L3; inspect failed job logs instead of inferring status.
+2. Re-fetch live `main` and immutable backup before any new write. If firmware runs are still pending, continue a separate caller-backed WAN/VIPTV lifecycle-lock review, especially serialization of `launch_viptv_wan()` and `stop_udhcpc_pidfile()`; do not change code without a reproducible race and regression.
+3. Keep main-only atomic commits: all changed blobs in one complete Git tree, one commit, then non-forced `update_ref` with expected SHA. Leave backup untouched. L4 remains NOT VERIFIED.
+
