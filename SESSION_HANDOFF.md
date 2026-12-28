@@ -63,7 +63,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Verification boundary
 
-- Current main before this handoff commit: `197179a044dc5b0bf03c5f0524ea864397f81915`.
+- Product-source baseline: `1f09da88f2f18d4771773b56a89ec25c75b4d406` (DBDC peer restore ordering); focused test corrections through `197179a044dc5b0bf03c5f0524ea864397f81915`; live main before this validator repair: `ddc171e3e9a4e1931d055832fa2ecb55335004c8`.
 - Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
 - Exact-push workflow status snapshots:
 - 4ffed43fd80414a941a852e4bf4a21f98196feb4: iNIC signal lifecycle stability regression #52199687327 completed/success; Wireless restart NVRAM marker failure regression #52199687439 completed/success; AP/router mode checked-consumer regression #52199687392 completed/success; Wireless 802.1X boot rollback fail-closed regression #52199687397 completed/success; watchdog signal lifecycle stability regression #52199687389 completed/success; Process lifecycle inventory - 4ffed43fd80414a941a852e4bf4a21f98196feb4 #52199687490 completed/success; HTTPD Authentication and Security Regression #52199687446 completed/success; USB modem WDM/NDIS physical identity stability #52199687345 completed/success; Wireless radio state regression #52199687334 completed/failure; NVRAM transaction boundary audit #52199687469 completed/success; Process inventory and lifecycle fail-closed regression #52199687387 completed/success; Wireless DBDC production cross-build #52199687399 completed/success; XY-C1 Firmware Validation #52199687451 completed/success
@@ -75,8 +75,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and the immutable backup; this handoff commit advances `main` from the parent SHA recorded above.
-2. Check the exact-SHA Actions results for the wireless peer-restore / DBDC rollback commits and repair any remaining failing validator before changing product code.
-3. Continue the P1 `net_wifi.c` runtime startup review: trace `start_wifi_ap_wl_internal()` / `start_wifi_ap_rt_internal()` cleanup-status outputs and all callers, and confirm failed partial VIF startup cannot leave a main AP active when rollback is uncertain. Implement only a reproducible defect with a regression test.
+1. Refresh live `main` and the immutable backup; use only `main` for further development.
+2. Check exact-head `push` Actions for this validator-repair commit, especially Wireless restart NVRAM marker and Wireless radio state. The previous failures were inline checker whitespace false negatives; repair any further causal failure rather than treating prior SHAs as validation. Wireless DBDC production cross-build #52200622362 on SHA `8032fc25d233d9f2ad300f10ecb9e15106fd3575` was still pending at the last check; inspect it once when useful but do not wait idly.
+3. Once the marker and radio-state workflows pass on the current exact SHA, continue the P1 `net_wifi.c` runtime startup review: trace `start_wifi_ap_wl_internal()` / `start_wifi_ap_rt_internal()` cleanup-status outputs and all callers, and confirm failed partial VIF startup cannot leave a main AP active when rollback is uncertain. Implement only a reproducible defect with a regression test.
 4. Do not repeat completed APCLI/main-AP rollback, LAN bridge callback/multicast selector, PID 1 signal release, BusyBox waitpid, WAN MTU, DHCPv6 IA, route-idempotence, or the band-before-auth DBDC rollback slices unless new evidence appears.
-

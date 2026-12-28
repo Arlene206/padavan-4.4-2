@@ -1,3 +1,12 @@
+## 2026-12-28 09:24 UTC+8 — Normalize DBDC peer-restore source contracts
+
+- Base main: `ddc171e3e9a4e1931d055832fa2ecb55335004c8`; result: THIS COMMIT.
+- Exact push failures traced to workflow-only whitespace assumptions: Wireless restart NVRAM marker #52201231813 (SHA `197179a044dc5b0bf03c5f0524ea864397f81915`, step 8) and Wireless radio state #52200532097 (SHA `1f09da88f2f18d4771773b56a89ec25c75b4d406`, step 6); the earlier radio-state run #52199687334 had the same assertion. Production legitimately places the `else` and `-ECANCELED` assignment on separate lines.
+- Updated both `.github/workflows/wireless-restart-marker.yml` and `.github/workflows/wireless-radio-state.yml` to compact whitespace before checking the required cancellation branch. The semantic assertion is preserved; no product C or test source changed.
+- No complete local checkout is available, so no local compile/test is claimed. Exact-head push Actions for THIS COMMIT are pending. Wireless DBDC production cross-build #52200622362 on SHA `8032fc25d233d9f2ad300f10ecb9e15106fd3575` was still in progress at the last check.
+
+---
+
 ## 2026-12-27 — Order DBDC peer restore teardown safely
 
 - Fixed the DBDC peer restore failure path so it stops the peer-band interfaces before stopping the 802.1X authenticator. If interface shutdown is uncertain, the initial authenticator stop is skipped and recorded as `-ECANCELED`; the fail-closed callback retries band shutdown before retrying auth teardown.

@@ -1935,7 +1935,7 @@ jobs:
               < peer_interface_stop < peer_auth_stop
           )
           assert "if (*interface_cleanup_status == 0)" in peer_restore_helper
-          assert "else *auth_cleanup_status = -ECANCELED;" in peer_restore_helper
+          assert "else*auth_cleanup_status=-ECANCELED;" in "".join(peer_restore_helper.split())
           assert "operations->fail_closed(context, *interface_cleanup_status)" in peer_restore_helper
           assert "operations->fail_closed(context, *auth_cleanup_status)" in peer_restore_helper
           assert "test_dbdc_peer_restore_orders_cleanup_and_fails_closed" in peer_restore_main

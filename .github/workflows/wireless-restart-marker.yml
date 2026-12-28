@@ -328,7 +328,7 @@ jobs:
           )
           assert auth_failure < auth_interface_stop < auth_daemon_stop
           assert "if (*interface_cleanup_status == 0)" in peer_restore_policy
-          assert "else *auth_cleanup_status = -ECANCELED;" in peer_restore_policy
+          assert "else*auth_cleanup_status=-ECANCELED;" in "".join(peer_restore_policy.split())
           peer_restore_compact = "".join(peer_restore_policy.split())
           assert "wireless_restart_rollback_status(status,*interface_cleanup_status)" in peer_restore_compact
           assert "wireless_restart_rollback_status(status,*auth_cleanup_status)" in peer_restore_compact
