@@ -70,6 +70,22 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/shared/tests/bin_sem_asus_file_lock.c"
         ))
 
+    def test_gpio_scan_cache_production_sources_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for source_path in (
+            "trunk/user/shared/src/gpioutils.c",
+            "trunk/user/shared/src/gpio_scan_cache_policy.h",
+        ):
+            with self.subTest(path=source_path):
+                self.assertEqual(workflow.count(f'      - "{source_path}"'), 1)
+                self.assertFalse(is_non_firmware_input(source_path))
+
+        # The dedicated GPIO workflow covers the host-only regression; only
+        # production source/header edits should require a target cross-build.
+        self.assertTrue(is_non_firmware_input(
+            "trunk/user/shared/tests/gpio_scan_cache_policy.c"
+        ))
+
     def test_networkmap_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/networkmap/**"'
