@@ -1089,8 +1089,17 @@ static void reload_inittab(void)
 	sig_atomic_t pending_count;
 	int i, signal_error;
 
-	sigemptyset(&tstp_set);
-	sigaddset(&tstp_set, SIGTSTP);
+	if (sigemptyset(&tstp_set) != 0)
+		signal_error = errno > 0 ? errno : EIO;
+	else if (sigaddset(&tstp_set, SIGTSTP) != 0)
+		signal_error = errno > 0 ? errno : EIO;
+	else
+		signal_error = 0;
+	if (signal_error != 0) {
+		message(L_LOG, "cannot initialize SIGTSTP mask before reloading inittab: %s",
+			strerror(signal_error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
 	if (sigprocmask(SIG_BLOCK, &tstp_set, &old_set) != 0) {
 		signal_error = errno > 0 ? errno : EIO;
 		message(L_LOG, "cannot block SIGTSTP before reloading inittab: %s",
@@ -1587,13 +1596,29 @@ int init_main(int argc UNUSED_PARAM, char **argv)
 
 		/* Stop handler must allow only SIGCONT inside itself */
 		memset(&sa, 0, sizeof(sa));
-		sigfillset(&sa.sa_mask);
-		sigdelset(&sa.sa_mask, SIGCONT);
+		if (sigfillset(&sa.sa_mask) != 0)
+			signal_error = errno > 0 ? errno : EIO;
+		else if (sigdelset(&sa.sa_mask, SIGCONT) != 0)
+			signal_error = errno > 0 ? errno : EIO;
+		else
+			signal_error = 0;
+		if (signal_error != 0) {
+			message(L_LOG | L_CONSOLE,
+				"cannot initialize PID1 stop-handler signal mask: %s",
+				strerror(signal_error));
+			pause_and_low_level_reboot(RB_HALT_SYSTEM);
+		}
 		sa.sa_handler = stop_handler;
 		/* NB: sa_flags doesn't have SA_RESTART.
 		 * It must be able to interrupt wait().
 		 */
-		sigaction_set(SIGTSTP, &sa); /* pause */
+		if (sigaction_set(SIGTSTP, &sa) != 0) {
+			signal_error = errno > 0 ? errno : EIO;
+			message(L_LOG | L_CONSOLE,
+				"cannot install PID1 SIGTSTP reaper handler: %s",
+				strerror(signal_error));
+			pause_and_low_level_reboot(RB_HALT_SYSTEM);
+		}
 		/* Does not work as intended, at least in 2.6.20.
 		 * SIGSTOP is simply ignored by init:
 		 */

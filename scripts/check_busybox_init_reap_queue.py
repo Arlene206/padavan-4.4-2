@@ -94,6 +94,11 @@ for test_name in (
     assert f"{test_name}();" in TEST, test_name
 
 reload = section(SOURCE, "static void reload_inittab(void)", "static int check_delayed_sigs(void)")
+reload_mask_setup = reload[:reload.index("if (sigprocmask(SIG_BLOCK")]
+assert "if (sigemptyset(&tstp_set) != 0)" in reload_mask_setup
+assert "else if (sigaddset(&tstp_set, SIGTSTP) != 0)" in reload_mask_setup
+assert "cannot initialize SIGTSTP mask before reloading inittab" in reload_mask_setup
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in reload_mask_setup
 assert reload.index("sigprocmask(SIG_BLOCK") < reload.index("parse_inittab();")
 assert "init_reap_queue_drain(" in reload
 assert "sigprocmask(SIG_SETMASK, &old_set, NULL)" in reload
@@ -157,6 +162,25 @@ assert "halt_reboot_pwoff(shutdown_signal)" in urgent_wait
 assert "exec_restart_action()" in urgent_wait
 assert "reload_inittab()" not in urgent_wait
 assert "run_actions(CTRLALTDEL)" not in urgent_wait
+
+main_signal_setup = section(
+    SOURCE,
+    "/* Set up signal handlers */",
+    "/* Now run everything that needs to be run */",
+)
+stop_handler_setup = section(
+    main_signal_setup,
+    "/* Stop handler must allow only SIGCONT inside itself */",
+    "/* Does not work as intended",
+)
+assert "if (sigfillset(&sa.sa_mask) != 0)" in stop_handler_setup
+assert "else if (sigdelset(&sa.sa_mask, SIGCONT) != 0)" in stop_handler_setup
+assert stop_handler_setup.index("sigfillset(&sa.sa_mask)") < stop_handler_setup.index("sigdelset(&sa.sa_mask, SIGCONT)")
+assert "cannot initialize PID1 stop-handler signal mask" in stop_handler_setup
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in stop_handler_setup
+assert "if (sigaction_set(SIGTSTP, &sa) != 0)" in stop_handler_setup
+assert "cannot install PID1 SIGTSTP reaper handler" in stop_handler_setup
+assert "sigaction_set(SIGSTOP, &sa)" in stop_handler_setup
 
 signal_install = section(
     SOURCE,
