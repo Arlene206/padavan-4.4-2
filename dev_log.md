@@ -1,3 +1,11 @@
+## 2026-12-28 — Align WAN teardown LAN IPv6 source contract with transactional snapshot
+
+- Parent main SHA: `04b1c31414b1b7df78d82a29cb6bd00ad9f40526`. Exact WAN interface teardown run #52228392792 failed in job 161510263835 at the embedded Python source contract, line 34. Both PPPoE-MWAN managed-interface reconciliation and the preceding LAN IPv6 address reload regression passed.
+- Root cause is a stale workflow assertion: it still expected `lan6_read_reset_snapshot(ipv6_type, &snapshot)`, but the new one-generation transaction deliberately moved the service selector read inside `lan6_read_reset_snapshot(&snapshot)`. Production code's new snapshot regression and the IPv6 service-type workflow passed on the parent SHA. Updated the single assertion to the current helper signature; other ordering, failure-before-write, and prefix-bounds checks remain intact.
+- Checker/workflow/handoff files are committed atomically in THIS COMMIT. Exact-head WAN teardown Actions are pending; no product C changed, no local tests or MIPS/router validation performed.
+- Previous SoftEther source/test commit `d2fea017d689713f9add4ddfbd8f74692864a669` exact runtime-staging run #52228027639 PASS (host shell syntax and full regression).
+
+
 ## 2026-12-28 — Isolate SoftEther daemon configuration staging
 
 - Base main SHA: `713495e6471652a29a0378f0f10d23ca38271b9a`. `func_start()` previously copied both persisted daemon configs on every invocation, so a malformed/unreadable client config could block server startup (and vice versa), while `vpncmd` unnecessarily depended on both. Copying both could also overwrite the peer daemon's live runtime config.

@@ -56,19 +56,20 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- SoftEtherVPN per-service configuration isolation in `trunk/user/softethervpn/softethervpn.sh`.
-- Previous `func_start()` staged both `vpn_client.config` and `vpn_server.config` for every executable. A malformed or unreadable client config could block server startup (and vice versa), while `vpncmd` unnecessarily depended on both daemon configs. Copying both also risked overwriting the peer daemon's runtime configuration.
-- This commit selects only `vpn_server.config` for `vpnserver`, only `vpn_client.config` for `vpnclient`, and neither for `vpncmd`; unsupported executable selectors fail closed. Regression coverage invokes the actual helper with fake executables and poisoned unrelated symlinks, checking both daemon directions and config-free `vpncmd`.
-- Existing `softethervpn-staging.yml` already covers source and test paths on push/pull_request; no workflow change is needed. No local checkout or local shell test is available.
+- Repair the WAN interface teardown workflow's stale LAN IPv6 source contract after the atomic LAN IPv6 selector/config snapshot change.
+- Exact parent `04b1c31414b1b7df78d82a29cb6bd00ad9f40526` WAN interface teardown run #52228392792 failed at its source-contract Python block (job 161510263835, assertion line 34). Its only reported failure was an obsolete expected call `lan6_read_reset_snapshot(ipv6_type, &snapshot)`; production now intentionally resolves `ip6_service` inside one NVRAM transaction via `lan6_read_reset_snapshot(&snapshot)`.
+- This commit updates that one assertion to the current one-argument helper signature. It does not weaken the test: the checker still requires the complete snapshot before publishing `lan_addr6`, the bounded prefix formatter, and the failure gate before NVRAM write. No product C source changes.
+- Prior SoftEther slice `d2fea017d689713f9add4ddfbd8f74692864a669` is HOST VERIFIED: exact push run #52228027639 PASS (shell syntax and full staging regression). No MIPS L3 or router L4 claim.
 
 ## Verification boundary
 
-- Pre-slice main parent: `713495e6471652a29a0378f0f10d23ca38271b9a`; immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- Exact-host SoftEther runtime staging and shell syntax must pass on this commit's exact push SHA before this slice is marked HOST VERIFIED.
-- XY-C1 #52227024523 and DBDC #52227024538 were still IN_PROGRESS on product-source SHA `3a3426c3bede1f1ccd701191fe37aec77a405fde` at last check. This SoftEther change has no L3 or physical-router L4 verification.
+- Parent main SHA: `04b1c31414b1b7df78d82a29cb6bd00ad9f40526`.
+- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- The WAN teardown source-contract + PPPoE-MWAN regression must pass on this repair commit's exact push SHA. No local checkout/test, MIPS L3 or router L4 was performed.
+- The parent SHA also has independent Actions still running (XY-C1 #52228392882, Process inventory #52228392819, HTTPD #52228392855, NVRAM #52228392798, WAN route #52228392778, Process lifecycle #52228392748, Wireless DBDC #52228392758, DNSMasq #52228392769). Do not block on those; inspect exact runs when convenient.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head `SoftEtherVPN runtime staging security` push run for THIS COMMIT; if it fails, fetch its job log and repair the regression/source contract without weakening coverage.
-2. Confirm other Actions triggered by this source/test change; leave independent queued/running jobs pending rather than waiting idly.
-3. Once SoftEther staging passes, rotate to a distinct high-risk module from the whole-userland ledger; do not resume closed WAN resolver or plugin-preflight work absent new evidence.
+1. Inspect this commit's exact-head `WAN interface teardown stability regression` run. If it fails, fetch the failed job log and fix the remaining stale source contract without relaxing behavioral assertions.
+2. Confirm the exact-head PPPoE-MWAN managed-interface reconciliation and WAN teardown regression are both PASS; then return to the P1 RC/PID 1 startup-result propagation queue and pursue a distinct caller-backed defect.
+3. Leave unrelated in-progress Actions pending while implementing independent work; record exact SHAs and run IDs in the next handoff.
