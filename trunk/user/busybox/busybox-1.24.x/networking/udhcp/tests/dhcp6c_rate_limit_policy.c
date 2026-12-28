@@ -75,6 +75,14 @@ test_accepted_advert_cancels_only_superseded_solicit_retry(void)
 }
 
 static void
+test_valid_reply_cancels_deferred_retransmit_before_local_retry(void)
+{
+	assert(dhcp6c_rate_limit_pending_after_valid_reply(1, 1) == 0);
+	assert(dhcp6c_rate_limit_pending_after_valid_reply(0, 1) == 0);
+	assert(dhcp6c_rate_limit_pending_after_valid_reply(1, 0) == 1);
+}
+
+static void
 test_clock_rollback_does_not_mint_tokens(void)
 {
 	struct dhcp6c_rate_limit_state state = { 0U, 0ULL, 0 };
@@ -99,6 +107,7 @@ main(void)
 	test_interfaces_have_independent_buckets();
 	test_accepted_advert_cancels_only_superseded_solicit_retry();
 	test_deferred_solicit_does_not_extend_advertise_collection_window();
+	test_valid_reply_cancels_deferred_retransmit_before_local_retry();
 	test_clock_rollback_does_not_mint_tokens();
 	puts("DHCPv6 transmit rate-limit policy: PASS");
 	return 0;

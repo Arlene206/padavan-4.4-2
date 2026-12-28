@@ -1435,6 +1435,12 @@ static int client6_recvreply(struct dhcp6_if *ifp, struct dhcp6_event *ev,
 		return -1;
 	}
 
+	/* A valid Reply completes any queued retransmission of this exchange.
+	 * Local IA/script retries below must use their own bounded timer, not the
+	 * stale token-wait fast path in client6_timo(). */
+	ev->rate_limit_pending = dhcp6c_rate_limit_pending_after_valid_reply(
+		ev->rate_limit_pending, 1);
+
 
 	/* Apply addresses and delegated prefixes before acknowledging the Reply.
 	 * If a kernel operation fails, keep the exchange alive and retry the same

@@ -278,6 +278,7 @@ assert "int rate_limit_pending;" in config_header
 rate_send = function_body(client, "void client6_send(struct dhcp6_event *ev)")
 rate_timer = function_body(client, "static struct dhcp6_timer *client6_timo(void *arg)")
 rate_advert = function_body(client, "static int client6_recvadvert(")
+rate_reply = function_body(client, "static int client6_recvreply(")
 rate_gate = rate_send.index("dhcp6c_rate_limit_allow")
 packet_build = rate_send.index("len = sizeof(struct dhcp6);")
 assert rate_gate < packet_build
@@ -302,6 +303,12 @@ assert rate_advert.index("*sp = newserver;") < rate_advert.index(
     "if (newserver->pref == D6_OPT_PREF_MAX)")
 assert "test_accepted_advert_cancels_only_superseded_solicit_retry" in rate_limit_test
 assert "test_accepted_advert_cancels_only_superseded_solicit_retry();" in rate_limit_test
+assert "dhcp6c_rate_limit_pending_after_valid_reply(" in rate_reply
+assert rate_reply.index("if (retry_server_reply)") < rate_reply.index(
+    "dhcp6c_rate_limit_pending_after_valid_reply(") < rate_reply.index(
+    "ia_status = update_ia(")
+assert "test_valid_reply_cancels_deferred_retransmit_before_local_retry" in rate_limit_test
+assert "test_valid_reply_cancels_deferred_retransmit_before_local_retry();" in rate_limit_test
 assert "test_advertise_max_rt_values_require_consensus" in max_rt_test
 assert "test_advertise_max_rt_values_require_consensus();" in max_rt_test
 assert "sol_max_rt_advertise;" in config_header

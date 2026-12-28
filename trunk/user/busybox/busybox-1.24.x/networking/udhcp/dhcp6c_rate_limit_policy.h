@@ -41,6 +41,13 @@ dhcp6c_rate_limit_advertise_wait_ms(int deferred_solicit,
 	return init_retrans_ms - elapsed_ms;
 }
 
+/* An accepted Reply supersedes any queued retransmission of that exchange. */
+static inline int
+dhcp6c_rate_limit_pending_after_valid_reply(int pending, int valid_reply)
+{
+	return pending && !valid_reply;
+}
+
 static inline void
 dhcp6c_rate_limit_reset(struct dhcp6c_rate_limit_state *state,
 	unsigned long long now_ms)
