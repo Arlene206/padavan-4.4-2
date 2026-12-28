@@ -1,3 +1,31 @@
+## 2026-12-28 — Discard full-bucket DHCPv6 rate-limit idle credit
+
+- Parent main: `933bc1d94435ac158d30c67ec5ba6b062944039c`; result: `fbb9b7957af431861578c1ed2d4295eba8518611`.
+- Found that fractional idle refill time could accumulate while the token bucket was already full. Draining the burst then inherited that idle credit and could issue the next token earlier than one complete refill interval after the burst.
+- Reset the refill baseline to the current monotonic time whenever a send consumes from a full bucket. Added a regression that waits almost one interval while full, drains the burst, and verifies the full refill delay; updated the source checker.
+- Exact fbb SHA DHCPv6 workflow #52340678706: rate-limit GNU89/Werror/ASan/UBSan compile/run and source integration checker PASS; remaining job steps were in progress/pending. XY-C1 #52340678636 had not reached Build XY-C1; L3 pending.
+
+## 2026-12-28 — Cancel deferred DHCPv6 retransmission after a valid Reply
+
+- Parent main: `22a194c5f8656104cb25ef94804ea2339ca458cc`; result: `933bc1d94435ac158d30c67ec5ba6b062944039c`.
+- A valid Reply could arrive while a retransmission was waiting for a token. If IA application or the configuration script then failed, the callback scheduled a bounded local retry, but the stale `rate_limit_pending` fast path could bypass that delay and send immediately when a token became available.
+- Clear the superseded retransmission state immediately after the Reply passes retryable Status-Code handling and before IA/script work. Added the policy helper, GNU89 regression cases and exact source-order assertions.
+- Exact SHA Reply script retry #52339492759 and IA publication/source integration #52339492714 PASS; rate-limit policy compile/run and source checker PASS. XY-C1 #52339492718 was still building at checkpoint; TRX/artifact pending.
+
+## 2026-12-28 — Preserve the DHCPv6 Advertise collection deadline under rate limiting
+
+- Parent main: `c9ff7d1901f96c9dead6c5883c94e4ab25bb1ba8`; result: `22a194c5f8656104cb25ef94804ea2339ca458cc`.
+- The token-wait timer replaces the expired Solicit timer. When the first Advertise arrived, calculating the collection interval from that replacement timer extended the already-expired Solicit retransmission deadline.
+- Capture whether the incoming Advertise supersedes a deferred Solicit before clearing the pending flag. The policy helper now returns zero collection delay for that expired exchange and otherwise retains the normal remaining interval. Added GNU89 boundary tests and source-order checks.
+- Exact-SHA validation passed, including DHCPv6 policy/integration checks and XY-C1 Build, TRX verification and artifact upload on this product-source SHA. This evidence predates later source fixes.
+
+## 2026-12-28 — Advance DHCPv6 Solicit after an accepted Advertise
+
+- Parent main: `404d711bd0c67a7314bbc78f0bdd2d8a83b5aa34`; result: `c9ff7d1901f96c9dead6c5883c94e4ab25bb1ba8`.
+- An accepted Advertise did not supersede a queued Solicit retransmission. The timer fast path could therefore resend the old Solicit rather than progressing to the selected server's Request.
+- Added a state-specific pending-retry transition: clear only for an accepted Advertise while the exchange is SOLICIT; preserve pending state for unrelated exchanges. Added GNU89 policy cases and source-integration assertions.
+- Exact-head DHCPv6 regression/source checks passed. Later follow-ups refined the Advertise collection deadline and valid-Reply local retry handling; the newest SHA remains the current firmware-validation target.
+
 ## 2026-12-28 — Revalidate WireGuard remote starts against live AP/router mode
 
 - Parent main: `4c31abc67bd653b7985fb435dc45cc6dc34bf4a8`; result: `f2aa97c24bb33e9dc7b1ee56a565b5f2a2c7c66c`.

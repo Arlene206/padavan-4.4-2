@@ -2,42 +2,44 @@
 
 > Startup recovery and the main/backup audit were completed once. Do not repeat them.
 
-## Current repository state
+## Repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Current main/source commit: `f2aa97c24bb33e9dc7b1ee56a565b5f2a2c7c66c`; parent `4c31abc67bd653b7985fb435dc45cc6dc34bf4a8` fixed discarded factory EEPROM readback failures in `set_wired_mac`, `set_wireless_mac` and `set_wireless_cc`.
-- The new source fix closes a router-to-AP race at the shared remote-listener start boundary. WireGuard previously consumed a process-local authorization bit last updated at boot/firewall refresh, without re-reading live AP/router mode; a per-service restart could therefore run before the queued firewall/WAN transition refresh and reuse stale router authorization.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only. PR #1 remains closed/unmerged.
-- Previous product-source SHA `d1205500fc7507507d44e98168c7f6aafde3d6e8` passed XY-C1 Build/TRX/artifact and both DBDC JCG-Q10Pro/MT7915 + JCG-836PRO/MT7615 Build/TRX/artifact jobs. Later source SHAs `4c31abc` and `f2aa97c` each changed product C and require their own current-head production validation.
-- Exact push Actions on `f2aa97c`: 45 runs observed, 36 completed PASS and 9 in progress, with no completed failures at the last poll. Firewall Startup #52318729309 PASS (including the GNU89 firewall policy regression and updated remote-listener source checker); WireGuard lifecycle #52318729716 PASS. XY-C1 #52318729378 was building; DBDC #52318729852 had both board builds in progress.
-- The earlier EEPROM source SHA `4c31abc` had 19 Actions observed: 15 PASS, 2 cancelled, and XY-C1 #52318558235 plus DBDC #52318558396 still building at the last poll. Its production build result is superseded for current-head validation by `f2aa97c`.
-- No full local checkout is available: a direct GitHub clone attempt failed because this environment could not resolve github.com. Physical-router L4 remains NOT VERIFIED.
+- Latest product-source commit: `fbb9b7957af431861578c1ed2d4295eba8518611`; parent: `933bc1d94435ac158d30c67ec5ba6b062944039c`.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. PR #1 remains closed/unmerged.
+- Four atomic DHCPv6 source commits in the current work sequence:
+  - `c9ff7d1901f96c9dead6c5883c94e4ab25bb1ba8` — clear a deferred Solicit retransmission after an accepted Advertise, so the client progresses to Request rather than retransmitting a superseded Solicit.
+  - `22a194c5f8656104cb25ef94804ea2339ca458cc` — preserve the already-expired Solicit deadline when calculating the Advertise collection window; token-bucket waiting must not extend that protocol window.
+  - `933bc1d94435ac158d30c67ec5ba6b062944039c` — clear a deferred retransmission after a valid Reply before local IA/script retry scheduling; local retry delay must not be bypassed by the stale token-wait fast path.
+  - `fbb9b7957af431861578c1ed2d4295eba8518611` — discard fractional idle refill credit whenever a send consumes from a full token bucket; a partially accumulated full-bucket idle interval must not shorten the next refill delay after the burst is drained.
+- Each source task used a complete Git tree/atomic commit with the prior main SHA as parent, followed by a non-forced expected-SHA ref update. The first three tasks changed `dhcp6c.c`, its rate-limit policy/test and the integration checker; the fourth changed the shared rate-limit policy, regression test and checker.
+- Caller-backed review revisited RC/PID1 wait/child supervision, process-pidfile state, DHCPv6 startup rollback, WAN route status separation, and IPv4 DHCP callback publication. No additional reproducible defect was confirmed in those reviewed paths; avoid repeating those audits without a new lead.
 
-## Active task
+## Exact-SHA verification
 
-- `services_remote_listener_start_status()` trusted `vpn_server_runtime_start_allowed`, a cached value set at boot or a completed runtime firewall refresh. Unlike the VPN-server's own locked start path, the generic WireGuard gate did not re-read the current AP/router mode.
-- During router-to-AP transition, a queued WireGuard restart could be serviced before `RCN_RESTART_FIREWALL` / WAN refresh revoked the cached authorization, allowing a remote listener to start against stale router-mode policy.
-- Added `firewall_startup_policy_remote_listener_start_status()`: remote starts require the cached runtime grant, a successful live mode read, and current router mode. `services_remote_listener_start_status()` now reads the mode on every remote start and latches the runtime authorization closed on AP or unknown mode. Returning to router mode cannot reuse stale permission; only a successful firewall/WAN runtime refresh can grant it again.
-- Added GNU89 policy cases for router allow, AP deny, mode-read errors, revoked authorization, and malformed authorization values. Updated `check_firewall_remote_service_revocation.py` to pin the live mode read, fail-closed latch, and regression test.
-
-## Verification boundary
-
-- Local isolated policy regression: `cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined` and the six policy cases PASS.
-- Exact SHA `f2aa97c`: Firewall Startup and WireGuard lifecycle workflows PASS. The Firewall Startup run compiled and executed `firewall_startup_policy.c`, and the remote-listener source checker passed. At the last all-workflow poll, 36/45 Actions were PASS, 9 remained in progress, no failures were reported; XY-C1 and both DBDC builds had not completed.
-- No local full repository build or MIPS build is claimed. Product Build/TRX/artifact validation must pass on `f2aa97c` before L3 is claimed. Physical-router L4 remains NOT VERIFIED.
+- Latest SHA `fbb9b7957af431861578c1ed2d4295eba8518611` Actions observed:
+  - DHCPv6 IA publication/delegated-prefix retry #52340678706 — `in_progress`. The DHCPv6 transmit rate-limit policy compile/run and source integration checker steps are completed `success`; subsequent packet-info and rollback checks were still running/pending.
+  - XY-C1 Firmware Validation #52340678636 — `in_progress`; its cross-build job had not yet reached Build XY-C1. TRX verification and artifact upload were pending.
+  - HTTPD Authentication/Security #52340678792 — `in_progress`.
+  - Process lifecycle inventory #52340678606 — `in_progress`.
+  - USB storage hotplug #52340678600 — `in_progress`.
+  - NVRAM transaction audit #52340678582 — `in_progress`.
+- On the immediate parent product-source SHA `933bc1d94435ac158d30c67ec5ba6b062944039c`, the DHCPv6 Reply script retry, DHCPv6 IA publication/source integration, DHCPv6 client configuration, BusyBox udhcpc event script, HTTPD, WAN DHCP callback, process inventory, NVRAM and USB storage workflows all completed PASS. Those results validate the parent only; fbb's updated rate-limit policy has its own exact-head Actions now running.
+- Earlier SHA `22a194c5f8656104cb25ef94804ea2339ca458cc` completed XY-C1 Build, TRX verification and artifact upload, but that evidence predates the valid-Reply and full-bucket rate-limit fixes and cannot be reused for `fbb9b795`.
+- The exact-head fbb DHCPv6 run compiled and ran the transmit rate-limit regression with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; it PASSed. The source integration checker also PASSed.
+- L3 for latest SHA `fbb9b795`: PENDING exact-head XY-C1 Build/TRX/artifact. Physical-router L4 remains NOT VERIFIED. No local full firmware build is claimed.
 
 ## Exact first action for the next GPT
 
-1. Poll all push Actions for exact main SHA `f2aa97c24bb33e9dc7b1ee56a565b5f2a2c7c66c`; investigate and fix any real failure rather than waiting on unrelated queued jobs.
-2. Confirm XY-C1 #52318729378 and both Wireless DBDC board builds in #52318729852 reach successful Build, TRX verification, and artifact upload. Inspect artifact names and sizes before recording L3.
-3. Check the remaining exact-SHA workflow results, especially AP/router mode, NVRAM transaction, process lifecycle and USB storage checks.
-4. Continue caller-backed RC/network-state review for one independent concrete defect. Do not repeat the completed radio-alias or direct storage-service alias audits.
-5. Keep each logical task to one complete Git tree and commit, then advance main with non-forced expected-SHA CAS. Never create a development branch/PR or modify the immutable backup.
-
+1. Poll exact-SHA runs #52340678706, #52340678636, #52340678792, #52340678606, #52340678600 and #52340678582 for `fbb9b7957af431861578c1ed2d4295eba8518611`. Inspect and fix any actual failed step; do not infer completion from the parent SHA.
+2. Confirm XY-C1 Build, TRX verification and artifact upload on this exact SHA before claiming L3. Do not transfer artifacts from `22a194c5` or `933bc1d`.
+3. Continue caller-backed review of physical WAN/IPTV DHCP BOUND/renew publication and rollback, especially how retry-marker publication composes with the reverse NVRAM snapshot on `snapshot_publication_failed`. Implement only a demonstrated defect with a regression test.
+4. Keep one logical task per complete Git tree/commit, update main only through non-forced expected-SHA CAS, and verify exact-head Actions. Do not alter the immutable backup.
+5. No full local firmware build or physical-router test is claimed. L4 remains unverified.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live `main`, this handoff and exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. If all facts and the first action remain accurate, do not create a no-op commit.
+Every session MUST inspect live main, this handoff and exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. If all facts and the first action remain accurate, do not create a no-op commit.
 
 ---
 
