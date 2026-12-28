@@ -71,6 +71,13 @@ dhcp6c_rate_limit_allow(struct dhcp6c_rate_limit_state *state,
 	}
 
 	if (now_ms >= state->last_refill_ms) {
+		/*
+		 * Discard fractional refill time while the bucket is full. Keeping
+		 * that idle credit would let the next burst consume a token almost
+		 * immediately instead of waiting a full refill interval.
+		 */
+		if (state->tokens == DHCP6C_RATE_LIMIT_BURST)
+			state->last_refill_ms = now_ms;
 		elapsed_ms = now_ms - state->last_refill_ms;
 		refill_tokens = elapsed_ms / DHCP6C_RATE_LIMIT_REFILL_INTERVAL_MS;
 		if (refill_tokens != 0ULL) {

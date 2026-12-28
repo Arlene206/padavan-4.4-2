@@ -269,6 +269,8 @@ assert "dhcp6c_rate_limit_reset" in rate_limit_policy
 assert "dhcp6c_rate_limit_allow" in rate_limit_policy
 assert "test_initial_burst_and_refill" in rate_limit_test
 assert "test_idle_period_refills_full_burst" in rate_limit_test
+assert "test_full_bucket_discards_partial_idle_refill_before_burst" in rate_limit_test
+assert "test_full_bucket_discards_partial_idle_refill_before_burst();" in rate_limit_test
 assert "test_interfaces_have_independent_buckets" in rate_limit_test
 assert "test_clock_rollback_does_not_mint_tokens" in rate_limit_test
 assert "DHCPv6 transmit rate-limit policy: PASS" in rate_limit_test

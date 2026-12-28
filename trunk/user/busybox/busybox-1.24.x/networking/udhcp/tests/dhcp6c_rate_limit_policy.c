@@ -41,6 +41,30 @@ test_idle_period_refills_full_burst(void)
 }
 
 static void
+test_full_bucket_discards_partial_idle_refill_before_burst(void)
+{
+	struct dhcp6c_rate_limit_state state = { 0U, 0ULL, 0 };
+	unsigned long long wait_ms = 0ULL;
+	unsigned long long burst_ms = 100ULL +
+		DHCP6C_RATE_LIMIT_REFILL_INTERVAL_MS - 1ULL;
+	unsigned int i;
+
+	dhcp6c_rate_limit_reset(&state, 100ULL);
+	for (i = 0; i < DHCP6C_RATE_LIMIT_BURST; i++)
+		assert(dhcp6c_rate_limit_allow(&state, burst_ms, &wait_ms));
+
+	/* The fractional time spent idle while full cannot shorten this wait. */
+	assert(!dhcp6c_rate_limit_allow(&state, burst_ms + 1ULL, &wait_ms));
+	assert(wait_ms == DHCP6C_RATE_LIMIT_REFILL_INTERVAL_MS - 1ULL);
+	assert(!dhcp6c_rate_limit_allow(
+		&state, burst_ms + DHCP6C_RATE_LIMIT_REFILL_INTERVAL_MS - 1ULL,
+		&wait_ms));
+	assert(wait_ms == 1ULL);
+	assert(dhcp6c_rate_limit_allow(
+		&state, burst_ms + DHCP6C_RATE_LIMIT_REFILL_INTERVAL_MS, &wait_ms));
+}
+
+static void
 test_interfaces_have_independent_buckets(void)
 {
 	struct dhcp6c_rate_limit_state first = { 0U, 0ULL, 0 };
@@ -104,6 +128,7 @@ main(void)
 {
 	test_initial_burst_and_refill();
 	test_idle_period_refills_full_burst();
+	test_full_bucket_discards_partial_idle_refill_before_burst();
 	test_interfaces_have_independent_buckets();
 	test_accepted_advert_cancels_only_superseded_solicit_retry();
 	test_deferred_solicit_does_not_extend_advertise_collection_window();
