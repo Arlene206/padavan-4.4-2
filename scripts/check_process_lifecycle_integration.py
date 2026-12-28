@@ -3894,8 +3894,8 @@ for recovery_body in (watchdog_httpd, watchdog_dnsmasq):
     streak_update = recovery_body.index("process_presence_absence_streak_update(")
     inventory_abort = recovery_body.index("if (action == PROCESS_PRESENCE_START_ABORT)")
     assert streak_update < inventory_abort
-assert "PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS 2" in (root / "process_presence_start_policy.h").read_text()
-assert "test_watchdog_recovery_requires_consecutive_confirmed_absence();" in (root / "tests/process_presence_start_policy.c").read_text()
+assert "PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS 2" in (root / "trunk/user/rc/src/process_presence_start_policy.h").read_text()
+assert "test_watchdog_recovery_requires_consecutive_confirmed_absence();" in (root / "trunk/user/rc/src/tests/process_presence_start_policy.c").read_text()
 assert "dnsmasq_missing = 0;" in watchdog_dnsmasq
 assert "PROCESS_PRESENCE_START_ABORT" in watchdog_start
 assert "already_running = (action == PROCESS_PRESENCE_START_NOTIFY);" in watchdog_start
