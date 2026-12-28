@@ -1,3 +1,11 @@
+## 2026-12-28 — Complete modem checker migration to deferred WAN teardown
+
+- Parent: `c7cbeeed5b50aef488c0ca0a70db0ca31c190e65`. Review of the updated `check_modem_wan_start_status.py` found one remaining stale order assertion at line 1318: although the expected stop call at line 1313 had been updated, the subsequent ordering check still searched for the removed `wan_down(man_ifname, unit, 1)` call.
+- Updated the ordering assertion to require `wan_down_internal(man_ifname, unit, 1, 1)` before USB modem shutdown, matching the real `stop_wan_locked()` implementation and preserving the interface/authenticator ordering contract. No product source changed.
+- Exact current-parent Process rerun after the earlier first assertion fix is still pending; WAN route-status rerun after firewall checker updates is still pending. No local build or L3/L4 claim.
+
+---
+
 ## 2026-12-28 — Align WAN shutdown and firewall checkers with deferred-auth API
 
 - Parent: `c77451c6ba62f6f8c98548e6c1ceec67563b7e90`. Process fail-closed #52207582233 on `65cf5529e713df09594309944c5fb09162365e60` passed the modem definition lookup after its fix, then failed at `check_modem_wan_start_status.py:1313`: it still expected `stop_wan_locked()` to call the 3-argument public `wan_down()`, while the implementation now calls `wan_down_internal(man_ifname, unit, 1, 1)` to defer Kabinet stop until the later checked interface-down phase.
