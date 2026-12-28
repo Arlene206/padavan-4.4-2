@@ -257,7 +257,9 @@ required_mount -t tmpfs tmpfs /etc   -o size=$size_etc,noatime,mode=0755 || exit
 mount -t tmpfs tmpfs /home  -o size=1M,mode=0755
 required_mount -t tmpfs tmpfs /media -o size=8K,mode=0755 || exit 1
 required_dir 755 /media || exit 1
-mount -t tmpfs tmpfs /mnt   -o size=8K
+# /mnt is a root-managed mount point; mounted filesystems set their own
+# permissions below it, so the mount-point namespace need not be world-writable.
+mount -t tmpfs tmpfs /mnt   -o size=8K,mode=0755
 required_mount -t tmpfs tmpfs /tmp   -o size=$size_tmp || exit 1
 required_dir 1777 /tmp || exit 1
 # Provision the DHCP route manifest namespace before any unprivileged workers
