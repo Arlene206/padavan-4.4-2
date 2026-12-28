@@ -11245,7 +11245,9 @@ udhcpc_renew(char *wan_ifname)
 	lease_routes_rfc = safe_getenv("staticroutes");
 	if (lease_routes_rfc && !dhcp_lease_route_text_is_safe(lease_routes_rfc))
 		return udhcpc_bound(wan_ifname, 1);
-	if (strcmp(previous_state.routes_rfc, lease_routes_rfc ? lease_routes_rfc : "") != 0)
+	if (!dhcp_lease_route_text_snapshot_matches(
+		    previous_state.routes_rfc,
+		    lease_routes_rfc ? lease_routes_rfc : ""))
 		return udhcpc_bound(wan_ifname, 1);
 	value = safe_getenv("msstaticroutes");
 	lease_routes_ms = value;
@@ -11253,7 +11255,8 @@ udhcpc_renew(char *wan_ifname)
 		lease_routes_rfc != NULL, value);
 	if (!lease_routes_rfc && value && !dhcp_lease_route_text_is_safe(value))
 		return udhcpc_bound(wan_ifname, 1);
-	if (strcmp(previous_state.routes_ms, lease_routes_ms_effective) != 0)
+	if (!dhcp_lease_route_text_snapshot_matches(
+		    previous_state.routes_ms, lease_routes_ms_effective))
 		return udhcpc_bound(wan_ifname, 1);
 	value = safe_getenv("routes");
 	lease_routes_effective = dhcp_lease_effective_legacy_route_list(
@@ -11261,7 +11264,8 @@ udhcpc_renew(char *wan_ifname)
 	if (!lease_routes_rfc && !lease_routes_ms && value &&
 	    !dhcp_lease_route_text_is_safe(value))
 		return udhcpc_bound(wan_ifname, 1);
-	if (strcmp(previous_state.routes, lease_routes_effective) != 0)
+	if (!dhcp_lease_route_text_snapshot_matches(
+		    previous_state.routes, lease_routes_effective))
 		return udhcpc_bound(wan_ifname, 1);
 	value = getenv("router");
 	nvram_status = dhcp_lease_gateway_option_select(
@@ -11501,7 +11505,9 @@ udhcpc_viptv_renew(char *man_ifname)
 	lease_routes_rfc = safe_getenv("staticroutes");
 	if (lease_routes_rfc && !dhcp_lease_route_text_is_safe(lease_routes_rfc))
 		return udhcpc_viptv_bound(man_ifname, 1);
-	if (strcmp(previous_state.routes_rfc, lease_routes_rfc ? lease_routes_rfc : "") != 0)
+	if (!dhcp_lease_route_text_snapshot_matches(
+		    previous_state.routes_rfc,
+		    lease_routes_rfc ? lease_routes_rfc : ""))
 		return udhcpc_viptv_bound(man_ifname, 1);
 
 	value = safe_getenv("msstaticroutes");
@@ -11510,7 +11516,8 @@ udhcpc_viptv_renew(char *man_ifname)
 		lease_routes_rfc != NULL, value);
 	if (!lease_routes_rfc && value && !dhcp_lease_route_text_is_safe(value))
 		return udhcpc_viptv_bound(man_ifname, 1);
-	if (strcmp(previous_state.routes_ms, lease_routes_ms_effective) != 0)
+	if (!dhcp_lease_route_text_snapshot_matches(
+		    previous_state.routes_ms, lease_routes_ms_effective))
 		return udhcpc_viptv_bound(man_ifname, 1);
 
 	value = safe_getenv("routes");
@@ -11519,7 +11526,8 @@ udhcpc_viptv_renew(char *man_ifname)
 	if (!lease_routes_rfc && !lease_routes_ms && value &&
 	    !dhcp_lease_route_text_is_safe(value))
 		return udhcpc_viptv_bound(man_ifname, 1);
-	if (strcmp(previous_state.routes, lease_routes_effective) != 0)
+	if (!dhcp_lease_route_text_snapshot_matches(
+		    previous_state.routes, lease_routes_effective))
 		return udhcpc_viptv_bound(man_ifname, 1);
 
 	value = getenv("router");

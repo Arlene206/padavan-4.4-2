@@ -1141,6 +1141,30 @@ dhcp_lease_classless_default_gateway(const char *route_list, char *gateway,
  * Either present option supersedes legacy Static Routes option 33, including
  * when the selected classless list is empty.
  */
+/*
+ * BOUND stores route option text after trim_r(), while BusyBox RENEW may
+ * append one harmless trailing separator. Compare the same effective text so
+ * formatting-only changes do not tear down and rebuild an otherwise stable
+ * lease and its routes.
+ */
+static inline int
+dhcp_lease_route_text_snapshot_matches(const char *snapshot,
+					 const char *option)
+{
+	size_t snapshot_length, option_length;
+
+	if (!snapshot || !option)
+		return 0;
+	snapshot_length = strlen(snapshot);
+	option_length = strlen(option);
+	while (snapshot_length > 0 && snapshot[snapshot_length - 1] == ' ')
+		--snapshot_length;
+	while (option_length > 0 && option[option_length - 1] == ' ')
+		--option_length;
+	return snapshot_length == option_length &&
+		memcmp(snapshot, option, snapshot_length) == 0;
+}
+
 static inline char *
 dhcp_lease_effective_legacy_route_list(int classless_routes_present, char *routes)
 {

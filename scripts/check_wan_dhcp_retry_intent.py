@@ -92,6 +92,23 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
 verify_callback("udhcpc_bound", "wan_ifname", "prefix")
 verify_callback("udhcpc_viptv_bound", "man_ifname", '"manv_"')
 
+# BOUND snapshots trim route text before storing it, while DHCP RENEW permits a
+# single harmless trailing separator. Both renew paths must compare the
+# canonical route content rather than spuriously rerunning the destructive
+# BOUND route transition for formatting-only differences.
+for renew_name in ("udhcpc_renew", "udhcpc_viptv_renew"):
+    renew_body = function_region(renew_name)
+    require(
+        renew_body.count("dhcp_lease_route_text_snapshot_matches(") == 3,
+        f"{renew_name} compares RFC, Microsoft and legacy route snapshots canonically",
+    )
+    require(
+        "strcmp(previous_state.routes_rfc" not in renew_body and
+        "strcmp(previous_state.routes_ms" not in renew_body and
+        "strcmp(previous_state.routes," not in renew_body,
+        f"{renew_name} does not treat harmless route-option trailing spaces as lease changes",
+    )
+
 # The previous WAN lease is untrusted persisted state. Apply the same strict
 # usable-unicast validation on both delete and rollback paths.
 route_restore = function_region("wan_dhcp_restore_old_routes")

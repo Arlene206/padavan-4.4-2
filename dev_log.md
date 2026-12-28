@@ -1,3 +1,11 @@
+## 2026-12-27 — Avoid DHCP RENEW route churn from trailing separators
+
+- Parent main SHA: 9a466a89b0aa0eec3842d7e3e10c671948c191a5. The WAN and IPTV BOUND callbacks store DHCP route-option strings after trim_r(), while both RENEW callbacks compared raw BusyBox environment strings using strcmp(). The route validators explicitly accept a single trailing space as harmless, so an otherwise identical option such as "0.0.0.0/0 192.0.2.1 " was treated as changed and unnecessarily forced the full BOUND transition, tearing down and reinstalling the current route inventory.
+- Added dhcp_lease_route_text_snapshot_matches() to compare route text after removing trailing spaces from both sides. Both ordinary WAN and IPTV RENEW now use it for RFC3442, Microsoft and legacy route snapshots; route parsing and validation remain unchanged, and materially changed route contents still trigger BOUND.
+- Added GNU89 policy cases for exact match, trailing-space equivalence in either snapshot, empty values, changed next hop and NULL inputs. Extended check_wan_dhcp_retry_intent.py to require all six production comparisons to use the helper. Exact WAN DHCP callback Actions are pending; no local compiler or physical-router L4 test is claimed.
+
+---
+
 ## 2026-12-27 — Preserve IPoE DNS teardown semantics for NDIS WAN
 
 - Follow-up to 04821c3fa606e3269163e2781f404bd13ad4a864: rechecked the transport identities against `is_ifunit_modem_status()` and WAN startup. `modem_unit_id == 2` is the verified USB NDIS interface, which uses IPoE and owns its indexed DHCP DNS lease; it must retain the existing unconditional IPoE DNS cleanup. `modem_unit_id == 1` is the RAS/PPP interface and uses the shared MAN DNS snapshot policy. The earlier restriction to wired-only was too broad and risked retaining stale NDIS DNS after disconnect.

@@ -1499,6 +1499,19 @@ main(void)
 		first, sizeof(first)) == EINVAL);
 	assert(first[0] == '\0');
 
+	/* RENEW compares the canonical route snapshot, not harmless trailing spaces. */
+	assert(dhcp_lease_route_text_snapshot_matches(
+		"192.0.2.0/24 198.51.100.1", "192.0.2.0/24 198.51.100.1"));
+	assert(dhcp_lease_route_text_snapshot_matches(
+		"192.0.2.0/24 198.51.100.1", "192.0.2.0/24 198.51.100.1 "));
+	assert(dhcp_lease_route_text_snapshot_matches(
+		"192.0.2.0/24 198.51.100.1 ", "192.0.2.0/24 198.51.100.1"));
+	assert(dhcp_lease_route_text_snapshot_matches("", ""));
+	assert(!dhcp_lease_route_text_snapshot_matches(
+		"192.0.2.0/24 198.51.100.1", "192.0.2.0/24 198.51.100.2"));
+	assert(!dhcp_lease_route_text_snapshot_matches(NULL, ""));
+	assert(!dhcp_lease_route_text_snapshot_matches("", NULL));
+
 	/* Route installation must not fall back to option 249 when 121 exists. */
 	assert(strcmp(dhcp_lease_effective_ms_route_list(
 		1, "0.0.0.0/0 198.51.100.10"), "") == 0);
