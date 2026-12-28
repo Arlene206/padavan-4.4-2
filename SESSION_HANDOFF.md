@@ -9,9 +9,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Latest integrated product-source baseline: d18377921801a87e898420b173c73b11ebc3cd57 (RWFS UBI mtd_num scan now clears and captures errno around fscanf; non-conversion failure retains the scan errno or EIO). The parent product baseline was 87eed80fa1493a80277ae03662f7058842472922. Current live main must still be fetched on every takeover.
+- Latest integrated product-source baseline: 114f584e9382928bc0a1b0b31ebd0dc1f420a4a2. Latest code changes are the RWFS UBI mtd_num errno fix from d18377921801a87e898420b173c73b11ebc3cd57 and the WAN DNS teardown policy refactor from 114f584e9382928bc0a1b0b31ebd0dc1f420a4a2. The latter preserves unconditional DNS cleanup for wired and NDIS IPoE (modem identities 0 and 2) while RAS/PPP (identity 1) follows the checked global MAN DNS decision. The intermediate 04821c3fa606e3269163e2781f404bd13ad4a864 wired-only gating interpretation was corrected by 114f584e; do not reintroduce it.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- PR #1 remains closed/unmerged; valid prior work is on main. No feature branch or PR is used.
+- PR #1 remains closed/unmerged; valid work is on main. No feature branch or PR is used.
 - No complete local checkout/compiler run is claimed. Use GitHub Git-data APIs for atomic commits and exact-head Actions; do not infer local test/build results.
 
 ## Completed work and exact-SHA evidence
@@ -54,21 +54,29 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 
 
+- RWFS UBI mtd_num scan errno fix: source/test/checker commit `d18377921801a87e898420b173c73b11ebc3cd57`; exact USB storage #52237010350 and process lifecycle #52237010277 PASS, process inventory #52237010272 PASS. Firmware XY-C1 #52237010339 and DBDC #52237010286 were still IN_PROGRESS at last poll.
+- WAN DNS teardown policy identity refinement: `04821c3fa606e3269163e2781f404bd13ad4a864` was an intermediate wired-only interpretation and is superseded. Corrected policy + regressions + workflow source contract are in `114f584e9382928bc0a1b0b31ebd0dc1f420a4a2`. Exact WAN teardown #52237953472 and WAN route status #52237953462 PASS; exact process inventory #52237953484, NVRAM audit #52237953539, AP/router #52237953654, HTTPD #52237953483, 802.1x #52237953603, AI docs #52237953532, workflow-size #52237953589 and MiniUPnP runs #52237953470/#52237953492/#52237953518/#52237953521/#52237953534/#52237953549 PASS. XY-C1 #52237953526 and DBDC #52237953490 remain IN_PROGRESS.
+
 ## Active task
 
-- Product fix commit: d18377921801a87e898420b173c73b11ebc3cd57 (parent 87eed80fa1493a80277ae03662f7058842472922). In common_ex.c, rwfs_ubi_attachment_presence() previously called fscanf() without clearing errno, so malformed mtd_num content or EOF could return stale errno from an earlier sysfs/file operation. The call now clears errno, captures it immediately after conversion, and returns the actual scan error or EIO while leaving UBI presence UNKNOWN; no detach/persistence authorization is relaxed.
-- Regression: storage_rwfs_mount_policy.h adds the fscanf result normalizer; storage_rwfs_mount_policy.c covers successful conversion despite stale errno, malformed input, EOF with/without errno, read error, and unexpected conversion count. check_storage_safe_remove.py binds production ordering and test presence. Existing storage-hotplug workflow compiles the GNU89/Werror test.
-- Exact-head USB storage #52237010350 was QUEUED at last poll; process lifecycle #52237010277 QUEUED; XY-C1 #52237010339 QUEUED; DBDC #52237010286 IN_PROGRESS; inventory #52237010272 QUEUED. These target the exact product commit above. No PASS is claimed while queued/running.
-- On parent SHA 87eed80, XY-C1 #52235101863 and Wireless DBDC #52235101552 both completed SUCCESS; AdGuardHome config regression #52235102082 was still IN_PROGRESS. Prior XY-C1 evidence is not transferred to the new source commit.
-- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- Product-source baseline: 114f584e9382928bc0a1b0b31ebd0dc1f420a4a2 (parent 04821c3fa606e3269163e2781f404bd13ad4a864). `net_wan.c` now delegates the forced WAN DNS-snapshot clear decision to `wan_teardown_force_clear_dns_snapshot()` in `wan_teardown_policy.h`: checked wired IPoE (modem identity 0) and NDIS IPoE (identity 2) force-clear the indexed lease DNS; RAS PPP (identity 1) uses the checked global `wanx_dns` policy. This preserves NDIS lease cleanup and avoids applying the IPoE shortcut to the RAS PPP path.
+- Added `wan_teardown_policy.c` regressions for wired and NDIS static/DHCP IPoE, RAS PPP, invalid protocol and failed modem identity reads. `.github/workflows/wan-teardown-stability.yml` asserts production wiring. A prior intermediate commit (04821c3) briefly used wired-only gating; that was corrected in 114f584e and must not be restored.
+- Exact-head WAN teardown #52237953472 PASS; WAN route status #52237953462 PASS; NVRAM boundary audit #52237953539 PASS; process inventory #52237953484 PASS; AP/router mode #52237953654 PASS; HTTPD #52237953483 PASS; 802.1x #52237953603 PASS; workflow-size #52237953589 PASS; AI handoff docs #52237953532 PASS. The associated MiniUPnP regression runs #52237953470, #52237953492, #52237953518, #52237953521, #52237953534 and #52237953549 also PASS.
+- Exact-head XY-C1 firmware validation #52237953526 and Wireless DBDC production cross-build #52237953490 remain IN_PROGRESS. No L3 Build/TRX/artifact claim for 114f584e9382928bc0a1b0b31ebd0dc1f420a4a2 until both board images and artifact upload complete.
+- Previous storage-source commit d18377921801a87e898420b173c73b11ebc3cd57 has exact USB storage #52237010350 PASS, process lifecycle #52237010277 PASS, inventory #52237010272 PASS, watchdog #52237010665 PASS and handoff docs #52237010346 PASS. XY-C1 #52237010339 and DBDC #52237010286 remain IN_PROGRESS at last poll; these results are for d183, not the newer WAN source SHA.
+- No local full checkout/compiler run and no physical-router L4 test have been performed.
 
 ## Verification boundary
 
-- Exact source commit: d18377921801a87e898420b173c73b11ebc3cd57; parent main SHA: 87eed80fa1493a80277ae03662f7058842472922.
-- USB storage hotplug stability #52237010350: QUEUED on the exact source SHA at last poll; includes the new GNU89 policy test and updated storage source-contract checker.
-- Process lifecycle #52237010277: QUEUED; process inventory #52237010272: QUEUED; XY-C1 firmware validation #52237010339: QUEUED; Wire
+- Exact product source SHA: 114f584e9382928bc0a1b0b31ebd0dc1f420a4a2; immediate parent: 04821c3fa606e3269163e2781f404bd13ad4a864.
+- WAN interface teardown regression #52237953472: COMPLETED SUCCESS on the exact SHA, including the GNU89/Werror teardown-policy regression and production source checker.
+- WAN route operation #52237953462: PASS; NVRAM transaction boundary #52237953539: PASS; process inventory #52237953484: PASS; AP/router #52237953654: PASS; HTTPD #52237953483: PASS; 802.1x #52237953603: PASS; AI docs #52237953532 and workflow-size #52237953589: PASS. MiniUPnP runs listed in Active task also PASS.
+- XY-C1 #52237953526: IN_PROGRESS; Wireless DBDC #52237953490: IN_PROGRESS on the exact source SHA. Build/TRX/artifact upload remain unverified until those exact runs complete.
+- On storage source SHA d18377921801a87e898420b173c73b11ebc3cd57, USB storage #52237010350, process lifecycle #52237010277 and process inventory #52237010272 completed SUCCESS. XY-C1 #52237010339 and DBDC #52237010286 were still IN_PROGRESS at last poll.
+- No local checkout, target cross-build, or physical-router L4 test was run locally. Physical L4 remains NOT VERIFIED.
+
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB storage run #52237010350 for d18377921801a87e898420b173c73b11ebc3cd57. If it fails, inspect the failing job log and fix only a demonstrated source/test/checker issue.
-2. Check process lifecycle #52237010277, inventory #52237010272, DBDC #52237010286 and XY-C1 #52237010339 on the same SHA; do not claim L3 until Build, TRX verification and artifact upload pass on the exact product tree.
-3. While unrelated jobs are pending, continue with a distinct caller-backed RC/service-lifecycle defect review (next target: trace start/stop and rollback status propagation in net_wan.c). Do not reopen already completed PID1, ZeroTier or WAN fixes without new evidence.
+1. Poll exact-SHA XY-C1 run #52237953526 and DBDC run #52237953490 for 114f584e9382928bc0a1b0b31ebd0dc1f420a4a2. Confirm Build, TRX verification and artifact upload on this same tree; inspect and fix only a demonstrated failure.
+2. While either build remains pending, continue the next independent caller-backed review in `net_wan.c`: compare `udhcpc_viptv_bound()` and `udhcpc_viptv_renew()` lease snapshot, rollback and optional-option handling against the already-reviewed WAN DHCP path. Do not assume the 6rd absence path is broken: `wan6_sixrd_dhcp_option_changed_status()` explicitly preserves state for absent/malformed optional options.
+3. Keep the immutable backup untouched; do not repeat startup recovery or reopen completed PID1, ZeroTier, WAN storage or PPP rollback work without new evidence.
