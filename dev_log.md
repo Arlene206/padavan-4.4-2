@@ -1,3 +1,12 @@
+## 2026-12-28 20:22 UTC+8 — Adapt FRP extraction tests to verified-download prerequisite
+
+- Parent main: `6cc508d45afb3c1e85ebcd193dbfebd1708476e1`; result: THIS COMMIT.
+- Exact-head FRP workflow `52291768838` on `729ac13f210047f0002c34af9fe1153330f5eb63` passed all archive download/checksum/cache tests and shell syntax checks, then failed at the first extraction test because the isolated Makefile fixture did not include the newly required `frp_download.sh` prerequisite. The failure is a harness setup mismatch; the production Make dependency is still needed to serialize parallel builds.
+- Each Make-based fixture now copies the downloader as well as the extractor, computes the generated fixture archive's SHA-256, and passes it through to the prerequisite. The downloader therefore validates and reuses the local archive cache without network access before the extraction regression runs. The checker enforces this for the normal, partial-failure and traversal fixtures.
+- Re-run the FRP lifecycle workflow on this exact commit; the previous run's download regression was PASS and extraction failed before reaching the extractor.
+ 
+---
+
 ## 2026-12-28 20:09 UTC+8 — Fix PID 1 boot checker whitespace normalization
 
 - Exact-head `1eae0a3dc1ae70234b2127cdae6be4cec1c6621e` passed the RC boot/WAN/firewall/LAN policy regression, but mdev configuration failed in `scripts/check_dev_init_boot.py:695`. Three copies normalized source using `" ".join(loop.split())` but compared the four-argument `init_signals()` call and the preceding SIGUSR1 block using whitespace-free tokens.

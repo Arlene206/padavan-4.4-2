@@ -18,8 +18,15 @@ name=frp-fixture
 work="$test_root/work"
 mockbin="$test_root/mockbin"
 mkdir -p "$work" "$mockbin"
-cp "$repo_root/trunk/user/frp/Makefile" "$work/Makefile"
-cp "$repo_root/trunk/user/frp/frp_extract.sh" "$work/frp_extract.sh"
+
+copy_helpers()
+{
+	fixture_dir=$1
+	cp "$repo_root/trunk/user/frp/Makefile" "$fixture_dir/Makefile"
+	cp "$repo_root/trunk/user/frp/frp_download.sh" "$fixture_dir/frp_download.sh"
+	cp "$repo_root/trunk/user/frp/frp_extract.sh" "$fixture_dir/frp_extract.sh"
+}
+copy_helpers "$work"
 
 make_fixture()
 {
@@ -34,11 +41,12 @@ make_fixture()
 fixture="$test_root/fixture"
 archive="$work/$name.tar.gz"
 make_fixture "$fixture" "$archive"
+archive_sha256=$(sha256sum "$archive" | awk '{print $1}')
 
 run_extract()
 (
 	cd "$work"
-	make --no-print-directory FRP_NAME="$name" extra_test
+	make --no-print-directory FRP_NAME="$name" FRP_SHA256="$archive_sha256" extra_test
 )
 
 run_extract
@@ -58,7 +66,7 @@ MOCK_NO_TAR
 chmod 0700 "$mockbin/tar"
 (
 	cd "$work"
-	PATH="$mockbin:$PATH" make --no-print-directory FRP_NAME="$name" extra_test
+	PATH="$mockbin:$PATH" make --no-print-directory FRP_NAME="$name" FRP_SHA256="$archive_sha256" extra_test
 ) || fail "complete package was not safely reused"
 echo "FRP complete extraction is idempotent: PASS"
 
@@ -67,8 +75,7 @@ echo "FRP complete extraction is idempotent: PASS"
 failed_work="$test_root/failed-work"
 failed_bin="$test_root/failed-bin"
 mkdir -p "$failed_work" "$failed_bin"
-cp "$repo_root/trunk/user/frp/Makefile" "$failed_work/Makefile"
-cp "$repo_root/trunk/user/frp/frp_extract.sh" "$failed_work/frp_extract.sh"
+copy_helpers "$failed_work"
 cp "$archive" "$failed_work/$name.tar.gz"
 cat > "$failed_bin/tar" <<'MOCK_PARTIAL_TAR'
 #!/bin/sh
@@ -94,7 +101,7 @@ MOCK_PARTIAL_TAR
 chmod 0700 "$failed_bin/tar"
 if (
 	cd "$failed_work"
-	FRP_REAL_TAR="$real_tar" FRP_NAME="$name" PATH="$failed_bin:$PATH" make --no-print-directory FRP_NAME="$name" extra_test
+	FRP_REAL_TAR="$real_tar" FRP_NAME="$name" PATH="$failed_bin:$PATH" make --no-print-directory FRP_NAME="$name" FRP_SHA256="$archive_sha256" extra_test
 ) >/dev/null 2>&1; then
 	fail "injected partial extraction was accepted"
 fi
@@ -107,7 +114,7 @@ echo "FRP failed extraction leaves no partial package: PASS"
 # Retry after a failed extraction must be able to publish a complete package.
 (
 	cd "$failed_work"
-	make --no-print-directory FRP_NAME="$name" extra_test
+	make --no-print-directory FRP_NAME="$name" FRP_SHA256="$archive_sha256" extra_test
 ) || fail "retry after failed extraction did not succeed"
 [ -s "$failed_work/$name/frpc" ] && [ -s "$failed_work/$name/frps" ] ||
 	fail "retry published an incomplete package"
@@ -117,8 +124,7 @@ echo "FRP extraction retry after failure: PASS"
 unsafe_work="$test_root/unsafe-work"
 unsafe_bin="$test_root/unsafe-bin"
 mkdir -p "$unsafe_work" "$unsafe_bin"
-cp "$repo_root/trunk/user/frp/Makefile" "$unsafe_work/Makefile"
-cp "$repo_root/trunk/user/frp/frp_extract.sh" "$unsafe_work/frp_extract.sh"
+copy_helpers "$unsafe_work"
 cp "$archive" "$unsafe_work/$name.tar.gz"
 cat > "$unsafe_bin/tar" <<'MOCK_UNSAFE_TAR'
 #!/bin/sh
@@ -131,7 +137,7 @@ MOCK_UNSAFE_TAR
 chmod 0700 "$unsafe_bin/tar"
 if (
 	cd "$unsafe_work"
-	FRP_NAME="$name" FRP_EXTRACT_WAS_RUN="$test_root/extract-ran" PATH="$unsafe_bin:$PATH" make --no-print-directory FRP_NAME="$name" extra_test
+	FRP_NAME="$name" FRP_EXTRACT_WAS_RUN="$test_root/extract-ran" PATH="$unsafe_bin:$PATH" make --no-print-directory FRP_NAME="$name" FRP_SHA256="$archive_sha256" extra_test
 ) >/dev/null 2>&1; then
 	fail "path-traversing archive member was accepted"
 fi
