@@ -1,3 +1,11 @@
+## 2026-12-28 — Update lifecycle integration contract for radio-first auth teardown
+
+- Parent: `b44991fb0f474b2f75b0f8a3f05602ec0a0043b8`. The Process lifecycle run on the previous checker checkpoint (#52203596754) reached the broad RC integration suite and found a stale boot-order assertion: it still required stopping 802.1X before the radio VIFs. Its shutdown sub-suite also required the old `stop_8021x_all()` call before radio teardown.
+- Rewrote those source-contract assertions in `scripts/check_process_lifecycle_integration.py` to verify the current fail-closed invariant for both bands in boot rollback and PID 1 shutdown: stop VIFs first, stop 802.1X only inside the confirmed-radio-down gate, otherwise preserve the daemon and record `-ECANCELED`. The integration checker still verifies status aggregation and the MTD persistence gate.
+- Production source is unchanged in this checker checkpoint. Process lifecycle exact-head rerun is required; on source SHA `87313a18e50129d6cc39074190478f366b335cc1`, the dedicated Wireless 802.1X boot rollback workflow #52203997658 and Wireless restart marker #52203997592 are PASS. XY-C1, Process inventory and other target Actions were still running/queued at last poll.
+
+---
+
 ## 2026-12-28 — Preserve 802.1X through uncertain shutdown radio teardown
 
 - Parent/source SHA: `87313a18e50129d6cc39074190478f366b335cc1`. A second concrete fail-open ordering defect was found in `shutdown_router()`: PID 1 previously called `stop_8021x_all()` before `stop_wifi_all_wl()` / `stop_wifi_all_rt()`. If any VIF teardown failed, a still-active AP could lose its 802.1X authenticator.

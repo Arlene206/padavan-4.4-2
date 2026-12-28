@@ -3076,10 +3076,24 @@ for band, block, stop_auth, stop_radio, status_var, errno_var, call in (
         f"start_status,{status_var},{errno_var});"
     )
     assert aggregate in compact
-    assert compact.index(f"if({status_var}!=0)") < compact.index(stop_auth) < compact.index(stop_radio)
-    assert compact.index(stop_radio) < compact.index(aggregate), (
-        f"{band} boot status must be aggregated after rollback is attempted"
+    prefix = "wl" if band == "5GHz" else "rt"
+    radio_stop_status = (
+        f"{prefix}_radio_stop_status=wireless_restart_stop_band_with_retry("
+        f"{1 if band == '5GHz' else 0});"
     )
+    auth_gate = (
+        "if(wireless_auth_cleanup_authenticator_allowed("
+        f"{prefix}_radio_stop_status))"
+    )
+    skipped_auth_cleanup = f"{prefix}_auth_stop_status=-ECANCELED;"
+    assert compact.index(f"if({status_var}!=0)") < compact.index(radio_stop_status)
+    assert (
+        compact.index(radio_stop_status)
+        < compact.index(auth_gate)
+        < compact.index(stop_auth)
+        < compact.index(skipped_auth_cleanup)
+        < compact.index(aggregate)
+    ), f"{band} boot rollback must stop VIFs before gated authenticator cleanup"
 
 # LAN STP is a boot-time bridge mutation: an unreadable selector must not be
 # collapsed into the legacy "not disabled" result and must skip both writes.
@@ -3346,15 +3360,31 @@ assert "test_restart_failure_wait_status_is_normalized_and_sticky" in radio_poli
 assert "wireless_radio_restart_status(0, 256) >= 0" in radio_policy_test
 assert "wireless_radio_restart_status(-EACCES, 256) != -EACCES" in radio_policy_test
 shutdown_router = rc_source.split("shutdown_router(int level)", 1)[1].split("\n}\n", 1)[0]
-assert "auth_stop_status = stop_8021x_all();" in shutdown_router
-assert "auth_stop_status == 0" in shutdown_router
-assert "int wifi_wl_stop_status = 0, wifi_rt_stop_status = 0;" in shutdown_router
-assert "wifi_wl_stop_status = stop_wifi_all_wl();" in shutdown_router
-assert "wifi_rt_stop_status = stop_wifi_all_rt();" in shutdown_router
+shutdown_compact = "".join(shutdown_router.split())
+assert "stop_8021x_all()" not in shutdown_compact
+assert "auth_stop_status==0" in shutdown_compact
+assert "intauth_stop_status,wl_auth_stop_status,rt_auth_stop_status;" in shutdown_compact
+for band, radio_stop, auth_gate, auth_stop, skipped in (
+    ("5GHz", "wifi_wl_stop_status=stop_wifi_all_wl();",
+     "if(wireless_auth_cleanup_authenticator_allowed(wifi_wl_stop_status)){",
+     "wl_auth_stop_status=stop_8021x_wl();",
+     "else{wl_auth_stop_status=-ECANCELED;"),
+    ("2.4GHz", "wifi_rt_stop_status=stop_wifi_all_rt();",
+     "if(wireless_auth_cleanup_authenticator_allowed(wifi_rt_stop_status)){",
+     "rt_auth_stop_status=stop_8021x_rt();",
+     "else{rt_auth_stop_status=-ECANCELED;"),
+):
+    markers = (radio_stop, auth_gate, auth_stop, skipped)
+    assert all(marker in shutdown_compact for marker in markers), (
+        band + " shutdown 802.1X/radio gate missing"
+    )
+    positions = [shutdown_compact.index(marker) for marker in markers]
+    assert positions == sorted(positions), (
+        band + " shutdown must confirm band VIF teardown before stopping 802.1X"
+    )
+assert "auth_stop_status=rc_first_service_start_status(wl_auth_stop_status,rt_auth_stop_status);" in shutdown_compact
 assert "wifi_wl_stop_status != 0" in shutdown_router
 assert "wifi_rt_stop_status != 0" in shutdown_router
-assert "wifi_wl_stop_status == 0" in shutdown_router
-assert "wifi_rt_stop_status == 0" in shutdown_router
 assert "int lan_stop_status = 0;" in shutdown_router
 assert "lan_stop_status = stop_lan(is_ap_mode);" in shutdown_router
 assert "if (lan_stop_status != 0)" in shutdown_router
@@ -3371,8 +3401,11 @@ assert shutdown_router.index("if (lan_stop_status != 0)") < mtd_gate_pos
 assert shutdown_router.count("stop_lan(is_ap_mode);") == 1
 assert shutdown_router.count("stop_wifi_all_wl();") == 1
 assert shutdown_router.count("stop_wifi_all_rt();") == 1
-assert shutdown_router.index("auth_stop_status = stop_8021x_all();") < shutdown_router.index(
-    "auth_stop_status == 0"
+assert shutdown_router.index("wifi_wl_stop_status = stop_wifi_all_wl();") < shutdown_router.index(
+    "wl_auth_stop_status = stop_8021x_wl();"
+)
+assert shutdown_router.index("wifi_rt_stop_status = stop_wifi_all_rt();") < shutdown_router.index(
+    "rt_auth_stop_status = stop_8021x_rt();"
 )
 assert '"trunk/user/rc/src/net_wifi.c"' in process_workflow
 assert '"trunk/user/rc/src/rc.c"' in process_workflow
