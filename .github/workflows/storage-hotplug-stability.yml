@@ -1140,7 +1140,7 @@ jobs:
               assert marker in home_link_test and marker + "();" in home_link_test
           assert "storage home-directory link restoration status: PASS" in home_link_test
 
-          eject = function_body(storage, "umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)")
+          eject = function_body(storage, "umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps, int *retry_storage_start)")
           assert "home_status = restore_home_dir()" in eject
           assert "if (home_status != 0)" in eject
           assert "return restore_home_dir() == 0 ? 0 : -1;" in eject
@@ -1226,7 +1226,7 @@ jobs:
           assert 'nvram_set_int_temp("usb_unplug_ms", 1);' in retry_scheduler
           assert "alarm(5);" in retry_scheduler
           public_eject = function_body(storage, "umount_ejected(void)")
-          assert "umount_ejected_locked(0, 1)" in public_eject
+          assert "umount_ejected_locked(0, 1, &retry_storage_start)" in public_eject
           assert public_eject.count("storage_schedule_ejected_cleanup_retry();") == 2
           assert public_eject.index("storage_schedule_ejected_cleanup_retry();") < public_eject.index("return -1;")
           cleanup_errno_snapshot = public_eject.index("saved_errno = storage_ejected_first_errno(0, errno);")
@@ -1260,7 +1260,7 @@ jobs:
           storage_start = deferred_storage.index("storage_start_result = try_start_stor_apps();")
           assert deferred_code.index(unplug_read) < deferred_code.index(hotplug_read) < deferred_code.index(optware_read) < deferred_code.index("storage_deferred_start_dispatch_status(") < storage_start
           targeted_eject = function_body(storage, "safe_remove_stor_device(")
-          assert "umount_ejected_locked(1, 0)" in targeted_eject
+          assert "umount_ejected_locked(1, 0, &retry_storage_start)" in targeted_eject
 
           swap_header = function_body(policy, "storage_ejected_parse_swaps_header(")
           assert "Filename" in swap_header and "Priority" in swap_header
@@ -1720,16 +1720,16 @@ jobs:
               assert body.count("file_unlock(storage_lock);") == 1
               assert body.rindex("file_unlock(storage_lock);") < body.rindex("file_unlock(isLock);")
 
-          storage_locked = function_body(storage, "umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)")
+          storage_locked = function_body(storage, "umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps, int *retry_storage_start)")
           wrapper = function_body(storage, "umount_ejected(void)")
           assert "storage_stage_ejected_partitions(&partitions)" in storage_locked
           assert "storage_operation_lock_acquire(file_lock)" in wrapper
-          assert wrapper.index("storage_operation_lock_acquire(file_lock)") < wrapper.index("umount_ejected_locked(0, 1)")
+          assert wrapper.index("storage_operation_lock_acquire(file_lock)") < wrapper.index("umount_ejected_locked(0, 1, &retry_storage_start)")
           assert "file_unlock(storage_lock);" in wrapper
 
           safe_remove = function_body(storage, "safe_remove_stor_device(")
           assert safe_remove.index("storage_operation_lock_acquire(file_lock)") < safe_remove.index("read_disk_data_checked(&disks_info)")
-          assert "umount_ejected_locked(1, 0)" in safe_remove
+          assert "umount_ejected_locked(1, 0, &retry_storage_start)" in safe_remove
           assert "if (storage_ejected_may_restart_apps(unmount_status, ejected_status, mount_count))" in safe_remove
           assert "safe removal did not complete" in safe_remove
           assert "storage_ejected_may_restart_apps(0, 0, 3)" in ejected_policy_test
@@ -1752,6 +1752,12 @@ jobs:
           assert "refusing fallback unmount" in remove_all
           assert "count_stor_mountpoint()" in remove_all
           assert remove_all.count("file_unlock(storage_lock);") == 1
+          assert "storage_queue_rollback_start_retry(\"eject-all\", &saved_errno)" in remove_all
+          assert remove_all.index("file_unlock(storage_lock);") < remove_all.index("storage_queue_rollback_start_retry(")
+          assert "storage_queue_rollback_start_retry(\"safe removal\", &saved_errno)" in safe_remove
+          assert safe_remove.index("file_unlock(storage_lock);") < safe_remove.index("storage_queue_rollback_start_retry(")
+          assert "storage_queue_rollback_start_retry(\"physical hotplug eject\", &saved_errno)" in wrapper
+          assert wrapper.index("file_unlock(storage_lock);") < wrapper.index("storage_queue_rollback_start_retry(")
 
           # Deferred removable-storage startup preserves a tri-state inventory,
           # separates integrated app work from Optware work, and observes the
@@ -2223,7 +2229,7 @@ jobs:
           assert "_eval(argv, NULL, 0, NULL);" in shutils
 
           for name, body in (
-              ("ejected-device cleanup", function_body(storage, "umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)")),
+              ("ejected-device cleanup", function_body(storage, "umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps, int *retry_storage_start)")),
               ("safe-removal disk cleanup", function_body(storage, "storage_unmount_staged_disk_mounts(")),
           ):
               hook = body.index('hook_status = eval("/usr/bin/opt-umount.sh"')
@@ -2383,7 +2389,7 @@ jobs:
           assert "free_disk_data(disks_info);" in safe_remove[cleanup:]
           assert "file_unlock(storage_lock);" in safe_remove[cleanup:]
           assert "errno = saved_errno ? saved_errno : EIO;" in safe_remove[cleanup:]
-          assert safe_remove.index("umount_stor_path_range(") < safe_remove.index("umount_ejected_locked(1, 0)")
+          assert safe_remove.index("umount_stor_path_range(") < safe_remove.index("umount_ejected_locked(1, 0, &retry_storage_start)")
           assert "unmount_status != 0 || ejected_status != 0" in safe_remove
           assert "mount_count < 0 || unmount_status != 0 || ejected_status != 0" in safe_remove
 

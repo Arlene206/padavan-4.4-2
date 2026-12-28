@@ -1,3 +1,9 @@
+## 2026-12-28 — Storage rollback PID 1 dispatch workflow contract repair
+- Corrected the storage hotplug workflow's call-graph assertions for the new `umount_ejected_locked(..., retry_storage_start)` contract and added checks that physical eject, targeted safe removal, and eject-all queue rollback with PID 1 only after releasing the storage operation lock.
+- Product source changed in the preceding implementation milestone (`4f357395602805db7bd6507e34a4c16494846c57`); this commit changes workflow regression coverage and the chronological log only.
+- CI evidence: the exact-source storage run for `372daea961eba6642331623bf323cb7d73d39970` failed because the inline checker still requested the pre-change function signature. The corrected workflow is committed separately; its exact-head rerun is pending.
+- Validation: all six stale signature/call anchors and the three new lock-release ordering assertions were checked before commit. Host workflow execution is delegated to the exact-main GitHub Actions run.
+
 ## 2026-12-28 — Restore handoff status sections after exact docs failure
 
 - Exact AI handoff documentation run #52404403128 on 93042ae1d1954239bbfc2975a0c2d91c79d2d79a failed because SESSION_HANDOFF.md did not contain the required ## Current repository state heading. The checkpoint wording was present; the validator independently requires four stable section headings.
