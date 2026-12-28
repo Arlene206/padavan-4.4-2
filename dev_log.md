@@ -1,3 +1,10 @@
+## 2026-12-28 19:32 UTC+8 — Update iNIC startup and health workflow contracts
+
+- The production-call-site follow-up moved both `start_inic_mii()` transitions and the periodic `check_inic_mii_rebooted()` fail-closed shutdown to the status-reporting API. Updated the wireless regression workflow's embedded source contracts to require those report-bearing callers, the two startup calls, aggregation into the existing bridge cleanup result, and health cleanup logging.
+- This is a source-contract change only; the production change is in `6ff681f8af04cc8b36d1714df811037284b43076`. The previous commit's exact-head workflow result will be recorded separately from this contract run.
+
+---
+
 ## 2026-12-28 19:31 UTC+8 — Capture iNIC rollback errors at startup and health-recovery callers
 
 - Follow-up call-site review found two remaining production users of the compatibility wrapper that intentionally discards the new cleanup output: `start_inic_mii()` (radio-off/radio-on startup) and `check_inic_mii_rebooted()` (periodic fail-closed radio disable).

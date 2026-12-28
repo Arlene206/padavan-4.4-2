@@ -1602,16 +1602,16 @@ jobs:
           assert "if (operation_status != 0)" in inic
           assert "if (!wif_control_success(ifname_inic, 1))" in inic
           assert "operation_status = phy_isolate_inic(1);" in inic
-          assert "wireless_inic_radio_transition(0," in inic
-          assert "wireless_inic_radio_transition(1," in inic
+          assert "wireless_inic_radio_transition_report_cleanup(" in inic
+          assert inic.count("wireless_inic_radio_transition_report_cleanup(") == 2
           assert "radio_context.ifname = ifname_inic;" in inic
           assert 'doSystem("iwpriv %s set %s=%d",' not in inic
           initial_isolate = inic.index("operation_status = phy_isolate_inic(1);")
           rgmii_enable = inic.index("operation_status = phy_disable_inic(0);")
-          radio_off_transition = inic.index("wireless_inic_radio_transition(0,")
+          radio_off_transition = inic.index("wireless_inic_radio_transition_report_cleanup(")
           rai0_up = inic.index("if (!wif_control_success(ifname_inic, 1))")
           rai0_config = inic.index("update_inic_mii();")
-          radio_on_transition = inic.index("wireless_inic_radio_transition(1,")
+          radio_on_transition = inic.index("wireless_inic_radio_transition_report_cleanup(", radio_off_transition + 1)
           success_bridge = inic.index(
               "wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,")
           assert initial_isolate < rgmii_enable
@@ -1659,8 +1659,8 @@ jobs:
           for effect in (
               "operation_status = phy_isolate_inic(1);",
               "update_inic_mii();",
-              "wireless_inic_radio_transition(0,",
-              "wireless_inic_radio_transition(1,",
+              "wireless_inic_radio_transition_report_cleanup(",",
+              "wireless_inic_radio_transition_report_cleanup(",",
               "wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,",
           ):
               assert fail_start > inic.index(effect), (
@@ -2442,7 +2442,7 @@ jobs:
           disabled_gate = "if (!radio_enabled)"
           radio_context_decl = "wireless_inic_radio_context_t radio_context;"
           radio_context_set = "radio_context.ifname = IFNAME_INIC_MAIN;"
-          disable_call = "status = wireless_inic_radio_transition(0, &wireless_inic_radio_ops,"
+          disable_call = "status = wireless_inic_radio_transition_report_cleanup(0, &wireless_inic_radio_ops, &radio_context, &radio_cleanup_status);"
           assert radio_read_call in inic_check_compact
           assert radio_parse_call in inic_check_compact
           assert radio_error_gate in inic_check_compact
@@ -2452,6 +2452,8 @@ jobs:
           assert disable_call in inic_check_compact
           assert 'doSystem("iwpriv %s set %s=%d", IFNAME_INIC_MAIN' not in inic_check_compact
           assert "iNIC radio fail-closed disable incomplete" in inic_check
+          assert "fail-closed cleanup=%d" in inic_check
+          assert "radio_cleanup_status" in inic_check
           assert "return radio_read_status;" in inic_check
           assert "get_mlme_radio_rt()" not in inic_check
           assert "get_mode_radio_rt()" not in inic_check
