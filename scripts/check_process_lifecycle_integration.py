@@ -2244,7 +2244,7 @@ wan_up = net_wan.split("wan_up_internal_with_route_status(char *wan_ifname, int 
     "\nint\nwan_up(", 1
 )[0]
 wan_down = c_function_body(
-    net_wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
+    net_wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,"
 )
 wan_down_compact = "".join(wan_down.split())
 wan_stop = c_function_body(net_wan, "stop_wan_locked(void)")

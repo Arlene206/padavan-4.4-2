@@ -1,3 +1,11 @@
+## 2026-12-28 — Repair WAN checker syntax and harden Aria2 fd9 reassignment regression
+
+- Parent: 9d667502ae58eaf7ec0809daea3e0818a7320ea0. Process run #52210101901 failed at integration boundary verification because scripts/check_process_lifecycle_integration.py contained an unmatched close parenthesis in the c_function_body() WAN-down lookup. Balanced the call, keeping the stable three-argument prefix matcher.
+- Aria2/Process run #52180788423 on source 721b5ceb1c9acd312615b77b8754ea359a20ee65 exposed a test failure after prior optional-daemon, ttyd, iperf3, autostart, PPP, WAN and firmware checks passed: check_aria2_reload() ran aria2_process_identity.sh and the stop fd9-reassignment scenario returned success instead of UNKNOWN. The status fd9-reassignment scenario passed. The test-only stat interposer now explicitly unlinks/recreates fd9 rather than relying on ln -sfn; both paths assert the target actually changed and the stop failure reports status, fd9 target and signals. Production Aria2 source is unchanged pending this stronger reproduction.
+- The dedicated Aria2 identity run #52180788429 on 721b5 stopped earlier on a stale marker assertion. Later checker revisions (5400160/372a05c/3f9f3a5) contain the current markers; no exact-head Aria2 Action had run yet on 9d6675.
+- Exact 9d6675 independent PASSes: AI handoff #52210101998, HTTPD #52210101947, MiniUPnP text #52210102039, UDP #52210101999, select #52210102019, SSDP #52210101883, parser #52210102051, LLTD #52210101991, 802.1x #52210101973, NFQUEUE #52210102281 and ESRCH #52210101872. Process #52210101901 failed only at the checker syntax error above. No local test or firmware L3/L4 claim.
+
+---
 ## 2026-12-28 — Repair Process lifecycle checker for multiline deferred-auth WAN teardown
 
 - Parent: bfa0ed5a61e6a638180e7b985bb1cff960024dec. Exact Process lifecycle run #52209380154 completed FAILURE at step 130, “Verify shared-library and RC integration boundaries”, after all earlier scanner, service-lifecycle, WAN/LAN teardown, firmware snapshot/rollback and detached-exec regressions passed. The traceback was IndexError at scripts/check_process_lifecycle_integration.py:2246: the checker split on a one-line wan_down_internal(..., int defer_authenticator_stop) definition, while the actual definition wraps the fourth parameter onto the next line.

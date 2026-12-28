@@ -56,21 +56,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- P1 firmware preparation preserves EAPOL/Kabinet/802.1X while WAN/AP interfaces remain active; checked PPPoE-relay stop/abort and background-service rollback remain.
-- WAN whole-interface teardown defers Kabinet cleanup until confirmed managed-interface ifdown. The wan_down_internal() definition wraps its fourth defer_authenticator_stop parameter onto a second line; source checkers should use the stable three-argument prefix plus comma, not an exact one-line signature.
-- Exact Process lifecycle #52209380154 on parent bfa0ed5a61e6a638180e7b985bb1cff960024dec FAILED only at scripts/check_process_lifecycle_integration.py:2246: a stale exact-string function-definition lookup could not match the wrapped four-argument signature. All preceding shared-process, WAN, service-lifecycle and firmware snapshot/rollback steps passed. This checker-only repair uses c_function_body() to skip the earlier prototype and extract the multiline definition.
-- The preceding firmware-notification checker repair is in bfa0ed5; the new failure is a separate stale source-contract lookup, not a product C failure.
+- P1 WAN teardown defers EAPOL/Kabinet stop until managed interfaces are confirmed down; P1 firmware preparation retains EAPOL/Kabinet/802.1X until the irreversible reboot write, with PPPoE-relay abort and service rollback retained.
+- Process lifecycle run #52210101901 on 9d667502ae58eaf7ec0809daea3e0818a7320ea0 failed at integration-boundary verification because the new c_function_body() lookup had an unmatched closing parenthesis at line 2248. The call is now balanced; no production C defect was implicated.
+- Aria2 binds process identity to inherited download-root fd 9 and revalidates it before signaling. Process run #52180788423 on source 721b5ceb1c9acd312615b77b8754ea359a20ee65 found the status fd9-reassignment case passed but stop accepted the unstable observation. The test double is changed from ln -sfn to explicit rm + ln and both tests verify the target; failure diagnostics include status, fd9 target and signal log. Recheck exact-head Process and Aria2 Actions before changing production logic.
+- The old Aria2 source-checker marker failure on 721b5 was subsequently corrected in later checker revisions; the shell fixture now needs to reach and pass its actual fd9 stop-race case.
 
 ## Verification boundary
 
-- Main parent for this change: bfa0ed5a61e6a638180e7b985bb1cff960024dec. Immutable backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it. No local checkout is available, so do not claim local compilation or tests.
-- Exact bfa0ed5 push checks: HTTPD #52209380112, MiniUPnP network/lease text #52209380113, AI handoff #52209380171, MiniUPnP UDP framing #52209380149, select bounds #52209380080, SSDP bounds #52209380069, 802.1x event loop #52209380271, MiniUPnP parser #52209380090 and NFQUEUE framing #52209380152 PASS.
-- Process lifecycle #52209380154 completed FAILURE at step 130, “Verify shared-library and RC integration boundaries”. The precise traceback is IndexError while splitting for the former one-line wan_down_internal signature; actual definition wraps the fourth parameter onto the next line. Prior steps including RC WAN/LAN teardown, service lifecycle, notification rollback and detached-exec checks passed.
-- XY-C1 #52209380106 was IN_PROGRESS at “Build XY-C1” at last poll; check its final Build/TRX/artifact outcome on its exact bfa0ed5 SHA. Do not claim firmware L3 until all three succeed on one production SHA. Physical-router L4 remains NOT VERIFIED.
+- Current main parent: 9d667502ae58eaf7ec0809daea3e0818a7320ea0. Immutable backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807. No local checkout; do not claim local tests/builds.
+- Exact 9d667502 PASS: AI handoff #52210101998, HTTPD #52210101947, MiniUPnP text #52210102039, MiniUPnP UDP #52210101999, select #52210102019, SSDP #52210101883, parser #52210102051, LLTD #52210101991, 802.1x #52210101973, NFQUEUE #52210102281, ESRCH service lifecycle #52210101872. Process #52210101901 failed only at the checker syntax error.
+- Aria2/Process run #52180788423 on 721b5 failed inside check_optional_app_start_status.py -> check_aria2_reload() with `stop accepted an unstable download fd observation`; preceding optional-app, PPP, WAN, firmware rollback and detached-exec checks passed. Aria2 identity run #52180788429 on that old SHA stopped earlier on a stale checker marker and did not run tests.
+- XY-C1 #52209380106 on bfa0ed5 was still IN_PROGRESS at last poll; check exact Build, TRX verification and artifact upload. No firmware L3 or physical-router L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Confirm the checker-fix commit and its follow-up handoff SHA are on main; the immutable backup above must remain unchanged.
-2. Inspect the exact-head Process lifecycle rerun for this checker repair. If another stale assertion appears, use the traceback and current source to fix it rather than weakening production checks.
-3. Check XY-C1 #52209380106 for exact bfa0ed5 Build, TRX verification and artifact upload results; do not transfer a result to a different SHA.
-4. Continue with a distinct caller-backed production defect after the current process/WAN/authenticator slice is verified.
+1. Confirm this commit is on main and immutable backup is unchanged.
+2. Inspect exact-head Process lifecycle and Aria2 executable identity Actions. If fd9 stop regression persists, use diagnostics to decide between fixture error and a production identity race; never weaken fail-closed behavior.
+3. Poll XY-C1 #52209380106 on exact bfa0ed5 SHA.
+4. Continue with the next caller-backed defect after these failures are resolved.

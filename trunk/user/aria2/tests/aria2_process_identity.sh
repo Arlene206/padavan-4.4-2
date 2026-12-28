@@ -52,7 +52,12 @@ if [ "${TEST_DOWNLOAD_FD_CHANGE_ON_STAT:-0}" = 1 ] &&
   /usr/bin/stat "$@"
   test_download_fd_stat_status=$?
   if [ "$test_download_fd_stat_status" -eq 0 ]; then
-    ln -sfn "$TEST_OTHER_DOWNLOAD_DIR" "$TEST_PROC_ROOT/123/fd/9"
+    if ! rm -f "$TEST_PROC_ROOT/123/fd/9"; then
+  exit 1
+fi
+if ! ln -s "$TEST_OTHER_DOWNLOAD_DIR" "$TEST_PROC_ROOT/123/fd/9"; then
+  exit 1
+fi
   fi
   exit "$test_download_fd_stat_status"
 fi
@@ -283,6 +288,8 @@ export TEST_DOWNLOAD_FD_CHANGE_ON_STAT
 if aria_process_state; then state=0; else state=$?; fi
 [ "$state" -eq 2 ] || fail "download fd reassignment during status must remain UNKNOWN ($state)"
 [ -e "$TEST_DOWNLOAD_FD_CHANGE_TRIGGERED" ] || fail "download fd reassignment injection did not run for status"
+[ "$(readlink "$TEST_PROC_ROOT/123/fd/9")" = "$TEST_OTHER_DOWNLOAD_DIR" ] ||
+  fail "status fd reassignment fixture did not replace the inherited directory"
 [ ! -s "$EVENTS" ] || fail "status signalled a process with unstable download fd"
 [ -d "$TEST_PROC_ROOT/123" ] || fail "status removed a process with unstable download fd"
 echo "Aria2 process status preserves UNKNOWN after download-fd reassignment: PASS"
@@ -293,12 +300,15 @@ make_proc 123 aria2c "$TEST_BIN" 2060
 TEST_DOWNLOAD_FD_CHANGE_ON_STAT=1
 export TEST_DOWNLOAD_FD_CHANGE_ON_STAT
 if func_stop > "$TMP_DIR/reassigned-download-stop.out"; then
-  fail "stop accepted an unstable download fd observation"
+  fail "stop accepted an unstable download fd observation (fd9=$(readlink "$TEST_PROC_ROOT/123/fd/9"), events=$(cat "$EVENTS"))"
 else
   state=$?
 fi
-[ "$state" -eq 2 ] || fail "stop did not fail closed on reassigned download fd ($state)"
+[ "$state" -eq 2 ] ||
+  fail "stop did not fail closed on reassigned download fd (status=$state, fd9=$(readlink "$TEST_PROC_ROOT/123/fd/9"), events=$(cat "$EVENTS"))"
 [ -e "$TEST_DOWNLOAD_FD_CHANGE_TRIGGERED" ] || fail "download fd reassignment injection did not run for stop"
+[ "$(readlink "$TEST_PROC_ROOT/123/fd/9")" = "$TEST_OTHER_DOWNLOAD_DIR" ] ||
+  fail "stop fd reassignment fixture did not replace the inherited directory"
 [ ! -s "$EVENTS" ] || fail "stop signalled a process with unstable download fd"
 [ -d "$TEST_PROC_ROOT/123" ] || fail "stop removed a process with unstable download fd"
 echo "Aria2 stop fails closed on download-fd reassignment without signalling: PASS"
