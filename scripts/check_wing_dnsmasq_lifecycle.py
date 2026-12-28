@@ -65,7 +65,8 @@ rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 services = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
 assert '$(LN) rc $(ROMFSDIR)/sbin/restart_dhcpd' in rc_makefile
 assert 'else if (!strcmp(base, "restart_dhcpd"))' in rc
-assert "ret = restart_dhcpd();" in rc
+assert 'ret = notify_rc_status(RCN_RESTART_DHCPD);' in rc
+assert "ret = restart_dhcpd();" not in rc
 restart_dhcpd = function_body(services, "restart_dhcpd(void)")
 assert "dnsmasq_lifecycle_lock_acquire()" in restart_dhcpd
 assert "status = restart_dhcpd_locked();" in restart_dhcpd

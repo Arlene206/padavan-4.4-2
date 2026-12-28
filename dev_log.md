@@ -1,3 +1,12 @@
+## 2026-12-28 — Align Wing lifecycle contract with PID 1 DHCP dispatch
+
+- Parent main: `fb28d1bb28ce691763b0260a79fd67e2a17b3197`; result: THIS COMMIT.
+- Exact push run `#52314257630` failed only at `scripts/check_wing_dnsmasq_lifecycle.py:68`: all preceding DNSMasq C/policy regressions and Wing shell regressions passed, but this second checker still required the `restart_dhcpd` child alias to call `restart_dhcpd()` directly.
+- Updated that assertion to require `notify_rc_status(RCN_RESTART_DHCPD)` and forbid the stale direct return path. The existing check that the underlying `restart_dhcpd(void)` function owns the DNSMasq lifecycle lock is retained; no product source behavior changed in this validation-only repair.
+- New push Actions must validate the updated checker. MIPS L3 and physical-router L4 are not claimed by this script-only commit.
+
+---
+
 ## 2026-12-28 — Align DNSMasq source contract with PID 1 DHCP restart dispatch
 
 - Parent main: `dcad132e84d8c49726e7091d09d179078877027c`; result: THIS COMMIT.
