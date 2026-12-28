@@ -5,6 +5,7 @@
 #ifndef LAN6_RESET_SNAPSHOT_POLICY_H
 #define LAN6_RESET_SNAPSHOT_POLICY_H
 #include <errno.h>
+#include <arpa/inet.h>
 #include <stddef.h>
 #include <string.h>
 #include "ipv6_service_type_policy.h"
