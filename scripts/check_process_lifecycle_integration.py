@@ -2650,7 +2650,7 @@ print("AP LAN detect_internet pause rollback on failed teardown: PASS")
 lan_restart_transaction = net_lan_dhcp.split("int\nfull_restart_lan(void)", 1)[1].split("\n}\n", 1)[0]
 lan_vpn_stop = lan_restart_transaction.index("vpn_status = stop_vpn_server()")
 lan_vpn_failure = lan_restart_transaction.index("if (vpn_status != 0)", lan_vpn_stop)
-lan_vpn_abort = lan_restart_transaction.index("return vpn_status;", lan_vpn_failure)
+lan_vpn_abort = lan_restart_transaction.index("return restart_status;", lan_vpn_failure)
 lan_first_other_stop = lan_restart_transaction.index("lltd_stop_status = stop_lltd();")
 assert lan_vpn_stop < lan_vpn_failure < lan_vpn_abort < lan_first_other_stop
 assert lan_restart_transaction.count("stop_vpn_server();") == 1
