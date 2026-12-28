@@ -1,3 +1,8 @@
+## 2026-12-28 — Storage workflow stale DMS dispatch contract repair
+- The exact-source USB storage hotplug run `#52407976565` on `a507e2415806e0e8ce651b4285b7622df127ca9b` completed 64/66 checks and failed the final broad caller-graph checker at stdin line 901. The checker still expected `ret = restart_dms(0);`, while current `rc.c` dispatches `RCN_RESTART_DMS` via `action_result = rc_notify_merge_action_result(action_result, restart_dms(0));`.
+- Updated the workflow contract to check the actual DMS notification branch and merged action result. The preceding assertion continues to verify that restart notification calls merge their action result.
+- This is a workflow-only change; storage production sources remain at `a507e2415806e0e8ce651b4285b7622df127ca9b`. The corrected storage workflow exact-head run is pending.
+
 ## 2026-12-28 — Refresh handoff for targeted-eject PID 1 ownership
 
 - Live source checkpoint: `a507e2415806e0e8ce651b4285b7622df127ca9b`. External RC applets now defer successful targeted-eject storage-app restarts to PID 1; the event is queued after the storage operation lock is released, and queue failure turns an otherwise successful safe removal into failure while preserving the first errno.
