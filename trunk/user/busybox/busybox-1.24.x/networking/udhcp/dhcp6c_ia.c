@@ -131,6 +131,7 @@ static int iapref_renew(struct iactl *, struct dhcp6_ia *,
         struct dhcp6_eventdata *);
 static ALWAYS_INLINE int pref_isvalid(struct iactl *);
 static uint32_t pref_duration(struct iactl *);
+static uint32_t valid_duration(struct iactl *);
 static int pref_cleanup(struct iactl *);
 static struct dhcp6_timer *iapref_timo(void *);
 static int add_ifprefix(struct iaprefix *,
