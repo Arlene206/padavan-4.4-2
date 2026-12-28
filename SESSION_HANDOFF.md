@@ -11,7 +11,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Repository: Arlene206/padavan-4.4-2.
 - Latest integrated product-source SHA: `a10247ccda3b3609d9298b40fb884462d41336b1` (parent `2c47e82e7bbfd5f2d065939a0188bae863dcbfe4`). It closes a PID-file signal race: when the captured PID is absent from the first procfs inventory, path-backed signaling re-reads the current PID-file authority and identity before returning ESRCH. A changed/live generation returns retryable EAGAIN; UNKNOWN preserves its error; only confirmed ABSENT maps to ESRCH. The exact process lifecycle regression passed on checker-only successor `5c849fb65f0430bf05b6456cf4c2ff0d8094337f`.
 - Earlier in this source tree, IPTV DHCP BOUND now uses the shared BusyBox effective lease-duration policy (`64927b9fc87fec05413f5e66436344923df945d7`): omitted option 51 resolves to the 3600-second default, while malformed supplied values fail closed before state mutation. The exact WAN callback workflow passed on checker-only successor `2c47e82e7bbfd5f2d065939a0188bae863dcbfe4`.
-- Latest overall `main`: `5c849fb65f0430bf05b6456cf4c2ff0d8094337f`; this last commit only corrects newline escapes in the PID-file source-contract checker. Main is the sole development branch; no work branch or PR is used.
+- Latest overall `main`: `8a46e4c6fc4f4c0be259196a36ac0b735a6cf382`; this last commit only corrects newline escapes in the PID-file source-contract checker. Main is the sole development branch; no work branch or PR is used.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - PR #1 remains closed/unmerged.
 - No complete local checkout/compiler run is claimed. Use exact-head GitHub Actions for host/firmware validation. Physical-router L4 remains NOT VERIFIED.
@@ -73,9 +73,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Verification boundary
 
-- Latest overall main SHA: `5c849fb65f0430bf05b6456cf4c2ff0d8094337f`.
+- Latest overall main SHA: `8a46e4c6fc4f4c0be259196a36ac0b735a6cf382`.
 - Latest integrated product-source SHA: `a10247ccda3b3609d9298b40fb884462d41336b1`.
-- Exact-head process validation on checker-only successor `5c849fb`: Process lifecycle #52243164049 PASS (156/156); HTTPD #52243164036 PASS; workflow-size #52243163992 PASS; AI docs #52243164205 PASS.
+- Exact-head process validation on checker-only successor `5c849fb`: Process lifecycle #52243164049 PASS (156/156); HTTPD #52243164036 PASS; workflow-size #52243163992 PASS; AI docs #52243164205 PASS. The current documentation-only main commit `8a46e4c6fc4f4c0be259196a36ac0b735a6cf382` passed AI handoff #52243763882.
 - Exact-head WAN validation on checker-only successor `2c47e82e7bbfd5f2d065939a0188bae863dcbfe4`: WAN DHCP callback #52242316693 PASS; HTTPD #52242316811 PASS. This validates product-source commit `64927b9`.
 - XY-C1 #52243080870 and DBDC #52243080935 remain IN_PROGRESS on product source `a10247c`; no firmware L3 completion claim until all required Build/TRX/artifact steps finish. Physical L4 remains NOT VERIFIED.
 - No local full checkout, local compiler/cross-build, or physical-router validation is claimed.
