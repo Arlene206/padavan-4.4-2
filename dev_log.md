@@ -1,3 +1,12 @@
+## 2026-12-28 18:52 UTC+8 — Gate the firmware-rollback Shadowsocks listener
+
+- Found a security gap outside the normal boot path: `start_services_once()` already calls the special `start_ss_for_firmware_restore()` under `protected_listeners_boot_start_allowed`, but `firmware_update_restore_shadowsocks_service()` also calls it during rollback, when that boot guard is not necessarily active. The wrapper previously launched `shadowsocks.sh start-for-firmware-restore` without rechecking the firewall authorization.
+- Added the same `services_protected_listener_start_status("Shadowsocks")` fail-closed gate used by normal start/restart before dispatching the locked restore launcher. The script’s no-global-node/local-only success mapping remains unchanged.
+- Extended the firewall startup workflow’s source-contract regression to prove the authorization check precedes the shell launch and that firmware rollback continues to call the guarded wrapper rather than bypassing it. Validation is through exact-head Actions; no firmware build or router test is claimed.
+- Base: `38304c1a904728c30ab828dd92411edf85781842`. The USB safe-remove checker follow-up `38304c1a904728c30ab828dd92411edf85781842` has outstanding Actions; this source fix is an independent task and does not wait for those runs.
+
+---
+
 ## 2026-12-28 18:51 UTC+8 — Correct newline-independent storage checker lookup
 
 - Follow-up to `ab4b2c544c436b2c41ff2c48159d62827d6cdba7`: the Transmission/Aria wrapper contract now locates public C functions by their unique `run_* (void)` signature token, matching the checker’s other function-body lookups. This avoids a Python escaped-newline mismatch while keeping the lock/helper/unlock/errno assertions intact.

@@ -2696,6 +2696,10 @@ int start_ss(void)
 /* Firmware rollback's local-only success mapping lives in the locked launcher. */
 int start_ss_for_firmware_restore(void)
 {
+	int status = services_protected_listener_start_status("Shadowsocks");
+
+	if (status != 0)
+		return status;
 	return eval("/usr/bin/shadowsocks.sh", "start-for-firmware-restore");
 }
 

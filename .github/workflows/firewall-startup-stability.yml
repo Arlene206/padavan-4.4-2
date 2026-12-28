@@ -398,7 +398,29 @@ jobs:
               section = boot[boot.index("#if defined(" + macro + ")"):]
               section = section[:section.index("#endif")]
               assert gate in section and start_call in section
-          router_boot = router[router.index("init_router(void)"):]
+
+          # Firmware rollback is not necessarily inside the boot-start guard.
+          # Its special Shadowsocks launcher must perform the same firewall
+          # authorization before the local-only restore path can bind sockets.
+          ss_restore_start = services.split(
+              "int start_ss_for_firmware_restore(void)", 1
+          )[1].split("\n}", 1)[0]
+          ss_restore_compact = "".join(ss_restore_start.split())
+          ss_restore_gate = ss_restore_compact.index(
+              'services_protected_listener_start_status("Shadowsocks");'
+          )
+          ss_restore_deny = ss_restore_compact.index("if(status!=0)returnstatus;")
+          ss_restore_launch = ss_restore_compact.index(
+              'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore");'
+          )
+          assert ss_restore_gate < ss_restore_deny < ss_restore_launch
+          firmware_restore_start = router.split(
+              "firmware_update_start_shadowsocks(void)", 1
+          )[1].split("\n}", 1)[0]
+          assert "start_ss_for_firmware_restore();" in firmware_restore_start
+          assert "/usr/bin/shadowsocks.sh" not in firmware_restore_start
+
+          router_boot = router[router.index("init_router(void)"): ]
           preflight_call = router_boot.index("services_prepare_boot_listener_policy(")
           service_call = router_boot.index("start_services_once(", preflight_call)
           fatal_gate = router_boot.index("if (boot_listener_containment_status != 0)", preflight_call)
