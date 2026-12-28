@@ -3508,6 +3508,7 @@ miniupnpd_read_nvram_integer(const char *name, int default_value,
 static enum miniupnpd_lan_interface_status
 miniupnpd_lan_interface_check_live(const char *ifname, const char *expected_ip)
 {
+	enum miniupnpd_lan_interface_status index_status;
 	struct in_addr configured_address;
 	struct sockaddr_in *interface_address;
 	struct ifreq request;
@@ -3522,9 +3523,15 @@ miniupnpd_lan_interface_check_live(const char *ifname, const char *expected_ip)
 	    configured_address.s_addr == 0)
 		return MINIUPNPD_LAN_INTERFACE_INVALID;
 
+	errno = 0;
 	interface_index = if_nametoindex(ifname);
-	if (interface_index == 0)
-		return MINIUPNPD_LAN_INTERFACE_MISSING;
+	index_status = miniupnpd_lan_interface_index_status(
+		interface_index, errno);
+	if (index_status != MINIUPNPD_LAN_INTERFACE_READY) {
+		if (index_status == MINIUPNPD_LAN_INTERFACE_UNAVAILABLE)
+			errno = errno > 0 ? errno : EIO;
+		return index_status;
+	}
 
 	socket_fd = socket(AF_INET, SOCK_DGRAM, 0);
 	if (socket_fd < 0)

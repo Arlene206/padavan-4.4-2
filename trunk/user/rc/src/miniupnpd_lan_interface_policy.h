@@ -1,6 +1,7 @@
 #ifndef MINIUPNPD_LAN_INTERFACE_POLICY_H
 #define MINIUPNPD_LAN_INTERFACE_POLICY_H
 
+#include <errno.h>
 #include <net/if.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -31,6 +32,22 @@ miniupnpd_lan_ifname_is_valid(const char *ifname)
 			return 0;
 	}
 	return 1;
+}
+
+/*
+ * A zero if_nametoindex() result proves absence only for the documented
+ * missing-interface errors. Permission, resource and errno-less failures
+ * leave interface presence UNKNOWN and must not be collapsed to ENODEV.
+ */
+static inline enum miniupnpd_lan_interface_status
+miniupnpd_lan_interface_index_status(unsigned int interface_index,
+				     int saved_errno)
+{
+	if (interface_index != 0)
+		return MINIUPNPD_LAN_INTERFACE_READY;
+	if (saved_errno == ENODEV || saved_errno == ENXIO)
+		return MINIUPNPD_LAN_INTERFACE_MISSING;
+	return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;
 }
 
 static inline enum miniupnpd_lan_interface_status

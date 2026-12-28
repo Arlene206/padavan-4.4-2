@@ -84,9 +84,20 @@ jobs:
               raise AssertionError(f"incomplete C function: {marker}")
 
           probe = function_body(source, "miniupnpd_lan_interface_check_live(")
+          assert "errno = 0;" in probe
           assert "if_nametoindex(ifname)" in probe
+          index_probe = probe.index("if_nametoindex(ifname)")
+          index_policy = probe.index("miniupnpd_lan_interface_index_status(")
+          assert index_probe < index_policy < probe.index("socket(AF_INET, SOCK_DGRAM, 0)")
+          assert "errno > 0 ? errno : EIO" in probe
           assert "SIOCGIFFLAGS" in probe and "SIOCGIFADDR" in probe
           assert "miniupnpd_lan_interface_readiness_status(" in probe
+          lan_policy = Path("trunk/user/rc/src/miniupnpd_lan_interface_policy.h").read_text()
+          assert "saved_errno == ENODEV || saved_errno == ENXIO" in lan_policy
+          assert "return MINIUPNPD_LAN_INTERFACE_UNAVAILABLE;" in lan_policy
+          lan_test = Path("trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c").read_text()
+          assert "miniupnpd_lan_interface_index_status(0, EACCES)" in lan_test
+          assert "miniupnpd_lan_interface_index_status(0, 0)" in lan_test
 
           start = function_body(source, "start_upnp_locked(void)")
           snapshot = start.index('miniupnpd_copy_nvram_value(\n\t\t     "lan_ifname"')

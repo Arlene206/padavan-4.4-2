@@ -343,6 +343,21 @@ static void
 test_miniupnpd_lan_interface_readiness_policy(void)
 {
 	const uint32_t lan_ipv4 = 0xc0a80101U;
+	assert(miniupnpd_lan_interface_index_status(3, 0) ==
+	       MINIUPNPD_LAN_INTERFACE_READY);
+	assert(miniupnpd_lan_interface_index_status(0, ENODEV) ==
+	       MINIUPNPD_LAN_INTERFACE_MISSING);
+	assert(miniupnpd_lan_interface_index_status(0, ENXIO) ==
+	       MINIUPNPD_LAN_INTERFACE_MISSING);
+	assert(miniupnpd_lan_interface_index_status(0, EACCES) ==
+	       MINIUPNPD_LAN_INTERFACE_UNAVAILABLE);
+	assert(miniupnpd_lan_interface_index_status(0, EPERM) ==
+	       MINIUPNPD_LAN_INTERFACE_UNAVAILABLE);
+	assert(miniupnpd_lan_interface_index_status(0, EIO) ==
+	       MINIUPNPD_LAN_INTERFACE_UNAVAILABLE);
+	assert(miniupnpd_lan_interface_index_status(0, 0) ==
+	       MINIUPNPD_LAN_INTERFACE_UNAVAILABLE);
+
 
 	assert(miniupnpd_lan_ifname_is_valid("br0"));
 	assert(!miniupnpd_lan_ifname_is_valid(NULL));
