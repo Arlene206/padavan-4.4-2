@@ -1,3 +1,12 @@
+## 2026-12-28 20:03 UTC+8 — Prevent syslog format-string interpretation of rendered messages
+
+- Parent main: `4b9feb5b18b0632428cd8355e417fbc3344d1961`; result: THIS COMMIT.
+- Caller-visible defect in `shutils.c::logmessage()`: it first rendered the caller's message into `buf`, then passed that buffer as the `syslog()` format string. Any percent conversion embedded in a logged value (for example a hostname, NVRAM value or network-supplied label) was parsed a second time as a format directive with no matching arguments; this is a format-string vulnerability and can cause memory disclosure or writes.
+- Pass the completed message through the literal `"%s"` format. Extended `shutils_log_errno.c` to assert the literal format and verify that untrusted `%s`, `%n` and `%` sequences remain plain message text while the caller's `errno` is preserved.
+- The existing `process-lifecycle-regression.yml` already path-filters both changed source and test and compiles/runs this regression. No local complete checkout is available; exact-head Actions are the verification gate.
+
+---
+
 ## 2026-12-28 20:00 UTC+8 — Make PID 1 checker signature extraction tolerate wrapped declarations
 
 - Parent main: `bcc984e7eba1f0c91530351ff9e45ed8667c8abe`; result: THIS COMMIT.
