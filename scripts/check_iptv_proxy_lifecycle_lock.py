@@ -333,7 +333,7 @@ viptv_bound = body(NET_WAN, "udhcpc_viptv_bound(char *man_ifname, int is_renew_m
 assert "multicast_status = start_igmpproxy(man_ifname);" in viptv_bound
 viptv_deconfig = body(NET_WAN, "udhcpc_viptv_deconfig(char *man_ifname)")
 assert "multicast_status = stop_igmpproxy(man_ifname);" in viptv_deconfig
-wan_down = body(NET_WAN, "static int\nwan_down_internal(")
+wan_down = body(NET_WAN, "static int\nwan_down_internal(char *wan_ifname, int unit, int is_static,")
 assert "route_status = stop_igmpproxy(wan_ifname);" in wan_down
 
 print("IPTV callback-before-WAN-stop lock ordering and checked proxy shutdown contract: PASS")
