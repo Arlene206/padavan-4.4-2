@@ -86,6 +86,7 @@ on:
       - "trunk/user/rc/src/tests/firewall_startup_policy.c"
       - ".github/workflows/firewall-startup-stability.yml"
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/tests/bridge_init_policy.c"
@@ -174,6 +175,7 @@ on:
       - "trunk/user/rc/src/tests/firewall_startup_policy.c"
       - ".github/workflows/firewall-startup-stability.yml"
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/tests/bridge_init_policy.c"
   workflow_dispatch:
@@ -238,6 +240,7 @@ jobs:
           header = (root / "rc.h").read_text()
           startup_test = (root / "tests/firewall_startup_policy.c").read_text()
           lan = (root / "net_lan.c").read_text()
+          net = (root / "net.c").read_text()
 
           assert "firewall_startup_policy_protected_listeners_boot_allowed" in policy
           assert "firewall_startup_policy_protected_listeners_boot_allowed_checked" in policy
@@ -317,6 +320,21 @@ jobs:
           assert "notify_rc_status(RCN_RESTART_FIREWALL)" in direct_firewall
           assert "restart_firewall_with_upnp_lifecycle_lock_status(" not in direct_firewall
           assert "services_refresh_protected_listeners_runtime_policy(" not in direct_firewall
+
+          firewall_wrapper = net.split("int\\nrestart_firewall(void)", 1)[1].split("\\n}", 1)[0]
+          assert "getpid() != 1" in firewall_wrapper
+          assert "notify_rc_status(RCN_RESTART_FIREWALL)" in firewall_wrapper
+          assert "return restart_firewall_with_upnp_lifecycle_lock();" in firewall_wrapper
+
+          direct_vpn_client = main.split(
+              'else if (!strcmp(base, "restart_vpn_client")) {', 1
+          )[1].split("\\n\\telse if", 1)[0]
+          assert "notify_rc_status(RCN_RESTART_VPNCLI)" in direct_vpn_client
+          assert "restart_vpn_client()" not in direct_vpn_client
+          vpn_client_marker = "else if (strcmp(entry->d_name, RCN_RESTART_VPNCLI) == 0)"
+          vpn_client_offset = notifications.index(vpn_client_marker)
+          vpn_client_dispatch = notifications[vpn_client_offset:vpn_client_offset + 400]
+          assert "restart_vpn_client()" in vpn_client_dispatch
 
           telnetd_dispatch = notifications.split(
               "else if (strcmp(entry->d_name, RCN_RESTART_TELNETD) == 0)", 1

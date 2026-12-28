@@ -6949,7 +6949,8 @@ main(int argc, char **argv)
 		ret = notify_rc_status(RCN_RESTART_VPNSVR);
 	}
 	else if (!strcmp(base, "restart_vpn_client")) {
-		ret = restart_vpn_client();
+		/* Its firewall refresh must share PID 1's UPnP boot authorization. */
+		ret = notify_rc_status(RCN_RESTART_VPNCLI);
 	}
 	else if (!strcmp(base, "restart_networkmap")) {
 		ret = restart_networkmap();

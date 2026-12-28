@@ -2843,6 +2843,13 @@ restart_firewall_rules(int *router_mode)
 int
 restart_firewall(void)
 {
+	/*
+	 * UPnP authorization is a boot snapshot owned by PID 1. A short-lived
+	 * RC applet must defer the complete firewall/UPnP transaction rather
+	 * than interpreting its uninitialized copy of that snapshot as DENY.
+	 */
+	if (getpid() != 1)
+		return notify_rc_status(RCN_RESTART_FIREWALL);
 	return restart_firewall_with_upnp_lifecycle_lock();
 }
 
