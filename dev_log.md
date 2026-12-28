@@ -1,3 +1,11 @@
+## 2026-12-28 — Repair PID 1 source-contract whitespace check
+
+- Parent source commit: `87185e4ad369458a10cc7e5ffe471f100caf28e8`; checker correction: `dbe081e5c0bd05b2b01ad7b210b6b3f37f1dbe1d`.
+- Exact PID 1 run #52194847393 failed after the GNU89/ASan/UBSan synchronous-wait and signal-policy binaries passed. The failure was a checker false negative: the assertion removed all whitespace from the policy header but retained spaces in the expected C prototype.
+- Replaced the impossible compact-signature comparison with helper-body assertions for handler-error precedence, block-error precedence and unblock-status fallback. No product C file changed.
+- Exact `dbe081e5` PID 1 emergency-shutdown grace wait #52195006073 passed every job step; HTTPD authentication/security #52195005986 also passed. No local compile/build or firmware L3/L4 is claimed.
+- A bounded follow-up review of `start_services_once()`, shutdown stop aggregation and the target Linux 4.4 route insertion path found no further reproducible defect; next source focus is `net_wifi.c` runtime restart/reload and DBDC rollback.
+---
 ## 2026-12-28 — Gate router startup on successful SIGUSR1 release
 
 - Parent main: `10c7d79b46e8bd09ffd4b0dc57562a59603ea90b`; result: THIS COMMIT.
