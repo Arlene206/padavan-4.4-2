@@ -3466,10 +3466,6 @@ flash_firmware(void)
 		return -1;
 	}
 	/*
-	 * These independent stop attempts must all run, while errno reports the
-	 * first failure rather than the last attempted daemon's result.
-	 */
-	/*
 	 * Firmware preparation does not tear down WAN or per-band wireless
 	 * interfaces. Keep their authenticators running until mtd_write requests
 	 * the reboot; stopping them here would leave active interfaces without

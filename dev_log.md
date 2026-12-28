@@ -1,3 +1,11 @@
+## 2026-12-28 — Align WAN DNS checker with deferred authenticator policy
+
+- Parent: `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`. The first WAN checker repair correctly made the deferred-auth function lookup pass: WAN teardown #52206691047 PASS on checker-fix SHA `4411d0d976bd6407a3ee5d159b7b9b9910a83d83`. WAN route-status #52206690995 then reached its next assertion and failed because `check_wan_dns_read_status.py:459` still required an unconditional `auth_status != 0 || auth_mode == 1` stop condition.
+- Updated that assertion to require the actual `wan_teardown_route_authenticator_stop_allowed(defer_authenticator_stop, ...)` gate and Kabinet stop call. Also removed an obsolete firmware-update comment that still described multiple stop attempts after auth-daemon stops were removed.
+- Firmware auth-preservation source contract #52206790330 PASS on this exact parent SHA. HTTPD #52206790164 was PENDING; Process fail-closed #52206790334 IN_PROGRESS; Process inventory #52206790357 and AI docs #52206789732 QUEUED; DBDC #52206789965 QUEUED and XY-C1 #52206790211 IN_PROGRESS. No MIPS L3 or physical L4 claim.
+
+---
+
 ## 2026-12-28 — Keep WAN and wireless authenticators alive through firmware preparation
 
 - Parent: `4411d0d976bd6407a3ee5d159b7b9b9910a83d83`. Review of `flash_firmware()` showed it stopped EAPOL, Kabinet and both wireless 802.1X authenticators, although neither `stop_services(0)` nor `stop_misc()` takes WAN/AP interfaces down. Subsequent custom-script, storage, persistence or flash-preparation errors can abort, leaving still-active interfaces without their authentication daemons.

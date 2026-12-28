@@ -456,7 +456,10 @@ require("if (auth_status != 0)" in wan_up and "start_auth_kabinet()" in wan_up,
 wan_down = " ".join(body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static,").split())
 require('get_wan_unit_value_int_status(unit, "auth_mode", &auth_mode)' in wan_down,
         "Kabinet teardown must use checked auth-mode reads")
-require("if (auth_status != 0 || auth_mode == 1)" in wan_down and "stop_auth_kabinet()" in wan_down,
+wan_down_compact = "".join(wan_down.split())
+require("if(wan_teardown_route_authenticator_stop_allowed(defer_authenticator_stop,auth_status!=0||auth_mode==1)){" in wan_down_compact and
+        "route_status=stop_auth_kabinet();" in wan_down_compact,
+        "Kabinet cleanup must defer the defensive stop during whole-WAN teardown until checked interface shutdown")
         "Kabinet teardown must attempt defensive stop when auth mode is unknown")
 assert 'get_wan_unit_value_int(unit, "auth_mode")' not in source
 wan_up_protocol = "".join(body(source, "wan_up_internal_with_route_status(char *wan_ifname, int unit,").split())
@@ -477,7 +480,7 @@ require(identity_error in wan_up_protocol and identity_return in wan_up_protocol
         wan_up_protocol.index("set_wan_unit_value(unit,\"uptime\"") and
         "is_ifunit_modem(wan_ifname,unit)" not in wan_up_protocol,
         "WAN-up must fail closed on unreadable modem identity before protocol/runtime changes")
-print("EAPOL/Kabinet auth-mode reads fail closed and teardown remains defensive: PASS")
+print("EAPOL/Kabinet auth-mode reads are checked and whole-WAN teardown defers auth stop: PASS")
 
 
 # Per-unit WAN protocol must be copied with one checked NVRAM transaction.
