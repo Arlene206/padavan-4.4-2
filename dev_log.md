@@ -1,3 +1,10 @@
+## 2026-12-28 — Align reusable storage checker with PID 1 retry helper
+
+- The corrected storage hotplug run `#52408700079` on `fb87c658d6d1f9428874d7bc7ca35f2debc0f670` passed the DMS notification assertion and all preceding checks, then failed inside `scripts/check_storage_safe_remove.py:3565`.
+- The final checker block still expected the obsolete direct `notify_rc_status("on_hotplug_mass_storage")` call and an old error string in `safe_remove_stor_device()`. Current source routes through `storage_queue_rollback_start_retry("safe removal", &saved_errno)`, which calls `rc_notify_schedule_deferred_hotplug_retry("on_hotplug_mass_storage")` and records `cannot queue storage application restart with PID 1`. The checker already validates the helper chain and errno preservation earlier in the same script.
+- Updated the duplicate safe-remove block to assert the wrapper call, post-unlock ordering, no short-lived `alarm(5)`/NVRAM retry marker, and the helper's actual failure message.
+- This is regression-checker-only; no product source or workflow source changed. Exact storage rerun is required.
+
 ## 2026-12-28 — Storage workflow stale DMS dispatch contract repair
 - The exact-source USB storage hotplug run `#52407976565` on `a507e2415806e0e8ce651b4285b7622df127ca9b` completed 64/66 checks and failed the final broad caller-graph checker at stdin line 901. The checker still expected `ret = restart_dms(0);`, while current `rc.c` dispatches `RCN_RESTART_DMS` via `action_result = rc_notify_merge_action_result(action_result, restart_dms(0));`.
 - Updated the workflow contract to check the actual DMS notification branch and merged action result. The preceding assertion continues to verify that restart notification calls merge their action result.

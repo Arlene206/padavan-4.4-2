@@ -3562,15 +3562,16 @@ safe_remove_start = storage.index(
 safe_remove_end = storage.index("\n}\n", safe_remove_start)
 safe_remove_body = storage[safe_remove_start:safe_remove_end]
 safe_remove_retry = safe_remove_body[safe_remove_body.index("if (retry_storage_start)"): ]
-require("notify_rc_status(\"on_hotplug_mass_storage\")" in safe_remove_retry,
+safe_remove_queue = 'storage_queue_rollback_start_retry("safe removal", &saved_errno)'
+require(safe_remove_queue in safe_remove_retry,
         "safe removal must queue storage restart through PID 1")
 require(safe_remove_body.index("file_unlock(storage_lock);") <
-        safe_remove_body.index('notify_rc_status("on_hotplug_mass_storage")'),
-        "safe-removal retry notification must happen after releasing storage lock")
+        safe_remove_body.index(safe_remove_queue),
+        "safe-removal retry queue must happen after releasing storage lock")
 require('nvram_set_int_temp("usb_hotplug_ms", 1)' not in safe_remove_retry and
         "alarm(5)" not in safe_remove_retry,
         "safe-removal caller must not rely on a short-lived process alarm")
-require("cannot queue storage application restart after safe removal" in safe_remove_retry,
+require("cannot queue storage application restart with PID 1" in rollback_queue,
         "safe-removal retry queue failure must be reported")
 
 # USB topology enumeration is a single snapshot used by modem safe-eject and
