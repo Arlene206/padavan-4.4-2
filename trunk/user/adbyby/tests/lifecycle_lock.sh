@@ -104,9 +104,14 @@ adbyby_lifecycle_lock_run B 2 || fail "B action failed"
 [ "$(stat -c '%h' "$lock_file")" = 1 ] || fail "lock has extra hard links"
 lock_inode=$(stat -c '%i' "$lock_file")
 if ( : >&9 ) 2>/dev/null; then fail "FD 9 leaked after success"; fi
-# A scheduled G refresh may only recycle an already-running daemon.
-# This closes the race where a stale cron entry survives firewall-revoke cleanup.
+# A scheduled G refresh may only recycle an enabled, already-running daemon.
+# This closes races where stale cron survives service-disable or firewall-revoke cleanup.
 : > "$events"
+test_enable=0
+test_process_state=RUNNING
+adbyby_lifecycle_lock_run G 2 || fail "G action failed for disabled daemon"
+[ ! -s "$events" ] || fail "G resurrected a disabled daemon"
+test_enable=1
 test_process_state=ABSENT
 adbyby_lifecycle_lock_run G 2 || fail "G action failed for absent daemon"
 [ ! -s "$events" ] || fail "G resurrected an absent daemon after stop/revocation"

@@ -3067,7 +3067,11 @@ adbyby_lifecycle_locked_action() {
 		E) addscripts ;;
 		F) hosts_ads ;;
 		G)
-			# Scheduled refresh is not an authorization to resurrect a stopped proxy.
+			# A stale scheduled job must not revive a disabled or revoked proxy.
+			if [ "$adbyby_enable" != "1" ]; then
+				logger -t "adbyby" "Skipping scheduled rules refresh because Adbyby is disabled."
+				return 0
+			fi
 			adbyby_cron_process_state=$(adbyby_process_state) ||
 				adbyby_cron_process_state=UNKNOWN
 			case "$adbyby_cron_process_state" in

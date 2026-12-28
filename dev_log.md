@@ -1,3 +1,11 @@
+## 2026-12-28 19:12 UTC+8 — Also suppress Adbyby cron refresh when the service selector is disabled
+
+- Tightened the cron-only `G` guard: even if a stale process is still visible during the interval before a queued stop notification is handled, a disabled `adbyby_enable` selector now makes the scheduled refresh a no-op. The process snapshot checks from the previous commit still require `RUNNING`; `ABSENT` remains a no-op and `UNKNOWN` fails closed.
+- Added the disabled-but-running case to `tests/lifecycle_lock.sh` and the source contract. This prevents an old cron invocation from reactivating a service that has already been disabled in NVRAM.
+- Base: `1d2eeec49ba5ed91bf51b6fc222c6761a164c564`; exact-head Adbyby and dependent workflows will validate this change.
+
+---
+
 ## 2026-12-28 19:10 UTC+8 — Normalize the Adbyby stop-wrapper source contract
 
 - Exact-head USB storage hotplug run #52281379610 on `aa6f44179659900afe4492e7ff26e2b9b42a45aa` passed caller-graph validation through step 63, then step 64 failed only because the optional-service checker compared `stop_adbyby()` against a whitespace-sensitive string. The new wrapper correctly returns `eval("/usr/bin/adbyby.sh", "stop")`; the checker still expected the legacy no-space formatting.

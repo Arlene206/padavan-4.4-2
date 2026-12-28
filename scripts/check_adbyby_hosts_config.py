@@ -770,10 +770,11 @@ for marker in ("start ignored a failed transient NVRAM reset",
 require("updateadb" in lock_run and "restart" in lock_run,
         "restart and update use lifecycle lock")
 require('G)' in locked_action and
+        'if [ "$adbyby_enable" != "1" ]; then' in locked_action and
         'RUNNING) adbyby_uprules' in locked_action and
         'ABSENT)' in locked_action and
         'updateadb) adbyby_uprules' in locked_action,
-        "scheduled G refresh must not relaunch an absent or unknown daemon; RC updateadb remains gated")
+        "scheduled G refresh must not relaunch a disabled, absent or unknown daemon; RC updateadb remains gated")
 restart_authorization = restart_adbyby.index(
     "adbyby_start_authorization_status();"
 )
