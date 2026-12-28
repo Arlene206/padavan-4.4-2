@@ -359,6 +359,21 @@ test_no_resource_status_rejects_IA_leases(void)
 }
 
 static void
+test_nested_resource_status_requires_success_before_lease_update(void)
+{
+	/* No nested Status Code is implicit Success; explicit failures are not. */
+	assert(dhcp6c_ia_resource_status_allows_lease_update(0U));
+	assert(!dhcp6c_ia_resource_status_allows_lease_update(1U));
+	assert(!dhcp6c_ia_resource_status_allows_lease_update(2U));
+	assert(!dhcp6c_ia_resource_status_allows_lease_update(3U));
+	assert(!dhcp6c_ia_resource_status_allows_lease_update(4U));
+	assert(!dhcp6c_ia_resource_status_allows_lease_update(5U));
+	assert(!dhcp6c_ia_resource_status_allows_lease_update(6U));
+	assert(!dhcp6c_ia_resource_status_allows_lease_update(7U));
+	assert(!dhcp6c_ia_resource_status_allows_lease_update(0xffffU));
+}
+
+static void
 test_invalid_ia_timer_values_keep_reply_retryable(void)
 {
 	int status;
@@ -665,6 +680,7 @@ main(void)
 	test_first_error_and_retry_gate();
 	test_retryable_top_level_reply_status_keeps_transaction();
 		test_no_resource_status_rejects_IA_leases();
+	test_nested_resource_status_requires_success_before_lease_update();
 	test_invalid_ia_timer_values_keep_reply_retryable();
 	test_default_ia_timer_ratios_do_not_overflow();
 	test_preferred_lifetime_uses_monotonic_elapsed_time();

@@ -21,6 +21,17 @@ dhcp6c_ia_status_allows_lease_update(uint16_t status_code)
 }
 
 /*
+ * IAADDR and IAPREFIX carry their own operation status in nested options.
+ * An absent Status Code is implicit success; an explicit non-success must
+ * never be treated as a granted/renewed resource.
+ */
+static inline int
+dhcp6c_ia_resource_status_allows_lease_update(uint16_t status_code)
+{
+	return status_code == 0U;
+}
+
+/*
  * A REQUEST exchange has MRC=10 and MRT=30 seconds. Its ten jittered
  * retransmission intervals can span about 196 seconds; leave four minutes
  * before starting a replacement exchange so the original event has expired.

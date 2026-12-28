@@ -178,6 +178,21 @@ assert "ip->ifconf == pif" in installed
 
 update_prefix = function_body(ia, "static int update_prefix6(struct ia *ia,")
 add_ifprefix = function_body(ia, "static int add_ifprefix(struct iaprefix *iaprefix,")
+assert "struct dhcp6_listval *status;" in update_prefix
+assert "TAILQ_FOREACH(status, &lv->sublist, link)" in update_prefix
+assert "dhcp6c_ia_resource_status_allows_lease_update(" in update_prefix
+resource_status_compact = "".join(update_prefix.split())
+resource_scan = resource_status_compact.index("TAILQ_FOREACH(status,&lv->sublist,link)")
+resource_reject = resource_status_compact.index("if(!dhcp6c_ia_resource_status_allows_lease_update(", resource_scan)
+resource_skip = resource_status_compact.index("errno=0;return0;", resource_reject)
+lifetime_validation = resource_status_compact.index("if(!dhcp6c_ia_lifetimes_valid(")
+controller_creation = resource_status_compact.index("if(iac==NULL)")
+assert resource_scan < resource_reject < resource_skip < lifetime_validation < controller_creation
+assert resource_skip < resource_status_compact.index("if(refresh_lease||spcreate)")
+assert resource_skip < resource_status_compact.index("add_ifprefix(sp,&install_info,pif)")
+assert "copyin_option(opt, (struct dhcp6opt *)(cp + tlen), np," in common
+assert "case D6_OPT_STATUS_CODE:" in common
+
 assert "if (lv->lvtype == DHCP6_LISTVAL_PREFIX6)" in update_prefix
 assert "ifprefix_is_installed(sp, pif)" in update_prefix
 assert "dhcp6c_ia_pd_target_needs_apply(" in update_prefix
@@ -228,6 +243,9 @@ assert "ia->reply.t1_relative" in update_ia
 assert "dhcp6c_ia_lifetime_remaining(ia->t1, elapsed_ms" in update_ia
 assert "int ia_error = 0, update_status, timer_status;" in update_ia
 assert "dhcp6c_ia_status_allows_lease_update" in policy
+assert "dhcp6c_ia_resource_status_allows_lease_update" in policy
+assert "test_nested_resource_status_requires_success_before_lease_update" in test
+assert "test_nested_resource_status_requires_success_before_lease_update();" in test
 assert '#include "dhcp6c_reply_status_policy.h"' in client
 assert '#include "dhcp6c_reply_status_policy.h"' in test
 assert "dhcp6c_reply_status_requires_retry" in reply_status_policy

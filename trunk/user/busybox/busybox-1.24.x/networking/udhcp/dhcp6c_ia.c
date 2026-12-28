@@ -875,6 +875,7 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 {
 	struct iactl *iac = (struct iactl *)(*ctlp);
 	struct iaprefix *sp;
+	struct dhcp6_listval *status;
 	struct dhcp6_prefix pinfo;
 	struct prefix_ifconf *pif;
 	struct dhcp6_prefix install_info;
@@ -882,6 +883,23 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 	unsigned long long now_ms, elapsed_ms;
 	uint32_t remaining_pltime, remaining_vltime;
 	char p[INET6_ADDRSTRLEN];
+
+	/*
+	 * IAADDR and IAPREFIX Status Codes describe this individual resource,
+	 * not the enclosing IA. Preserve any previously applied lease and skip
+	 * this resource unless every explicit nested status is Success.
+	 */
+	TAILQ_FOREACH(status, &lv->sublist, link) {
+		if (status->lvtype != DHCP6_LISTVAL_NUM16)
+			continue;
+		if (!dhcp6c_ia_resource_status_allows_lease_update(
+		    status->val_num16)) {
+			bb_info_msg("skipping DHCPv6 IA resource with status code %s",
+			    dhcp6stcodestr(status->val_num16));
+			errno = 0;
+			return 0;
+		}
+	}
 
 	switch (lv->lvtype) {
 		case DHCP6_LISTVAL_PREFIX6:
