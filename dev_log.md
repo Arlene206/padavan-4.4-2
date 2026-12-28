@@ -1,3 +1,11 @@
+## 2026-12-28 — Preserve PID 1 interactive recovery console when wait-mask construction fails
+
+- Parent main SHA: `50f03d642ac421ab348404f9d74f0cb73de76d23`. The periodic SIGCHLD gate included `wait_mask_build_status != 0`, so it broke out before consuming `console_shell_reaped`. The subsequent wait-mask-failure branch only slept/continued, preventing initial recovery-shell launch and respawn despite a usable console.
+- Added a tested polling-yield policy that yields only for a live console child or an unavailable console; added a recovery-start gate requiring an actual wait-mask build failure, interactive console, no pending shutdown and no outstanding shell PID. The failure branch now launches `run_shell(0, 0)`, using synchronous exact-child wait independently of the broken queued-work mask.
+- Source contract explicitly checks yield ordering and synchronous fallback; GNU89/Werror/ASan/UBSan validation is pending exact-head Actions. No local compiler/test, MIPS L3 or router L4 was performed.
+- Preceding WAN checker-only work is verified: WAN route #52228692542 PASS on `50f03d642ac421ab348404f9d74f0cb73de76d23`; WAN teardown #52228576387 PASS on `038706d3973ad63a9f34f21724ed833303c7e131`. Parent XY-C1 #52228692594 was still IN_PROGRESS; no L3 claim.
+
+
 ## 2026-12-28 — Align WAN route DHCPv6 lifetime contract with transactional snapshot
 
 - Parent main SHA: `038706d3973ad63a9f34f21724ed833303c7e131`. Earlier parent SHA `04b1c31414b1b7df78d82a29cb6bd00ad9f40526` had WAN route status run #52228392778 fail at job 161510264131, embedded Python line 1532. All preceding native route, DHCPv6, callback lifecycle and source-order regressions reached PASS.

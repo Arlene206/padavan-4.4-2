@@ -661,8 +661,26 @@ test_sigchld_failure_requires_persistent_reap_polling(void)
 }
 
 static void
-test_console_shell_async_mode_uses_handler_or_polling(void)
+test_reap_polling_preserves_interactive_console_restart_path(void)
 {
+	assert(pid1_signal_reap_polling_should_yield(1, 1, 0) == 1);
+	assert(pid1_signal_reap_polling_should_yield(1, 0, 1234) == 1);
+	assert(pid1_signal_reap_polling_should_yield(1, 0, 0) == 0);
+	assert(pid1_signal_reap_polling_should_yield(0, 0, 1234) == 0);
+}
+
+static void
+test_wait_mask_failure_keeps_interactive_console_recovery_available(void)
+{
+	assert(pid1_signal_console_shell_recovery_start_allowed(EIO, 0, 0, 0) == 1);
+	assert(pid1_signal_console_shell_recovery_start_allowed(0, 0, 0, 0) == 0);
+	assert(pid1_signal_console_shell_recovery_start_allowed(EIO, 1, 0, 0) == 0);
+	assert(pid1_signal_console_shell_recovery_start_allowed(EIO, 0, 1, 0) == 0);
+	assert(pid1_signal_console_shell_recovery_start_allowed(EIO, 0, 0, 1234) == 0);
+}
+
+static void
+test_console_shell_async_mode_uses_handler_or_polling(void)
 	assert(pid1_signal_console_shell_async_allowed(0, 0) == 1);
 	assert(pid1_signal_console_shell_async_allowed(0, 1) == 1);
 	assert(pid1_signal_console_shell_async_allowed(EIO, 0) == 0);
@@ -1187,6 +1205,8 @@ main(void)
 	assert(pid1_signal_usr1_unblock_allowed(EIO, EACCES) == 0);
 	test_usr1_unblock_failure_is_a_router_startup_error();
 	test_sigchld_failure_requires_persistent_reap_polling();
+	test_reap_polling_preserves_interactive_console_restart_path();
+	test_wait_mask_failure_keeps_interactive_console_recovery_available();
 	test_console_shell_async_mode_uses_handler_or_polling();
 	test_optional_event_signal_failure_classification();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();

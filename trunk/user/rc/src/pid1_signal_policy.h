@@ -568,6 +568,30 @@ pid1_signal_reap_polling_can_resume(int sigchld_handler_status,
 	return sigchld_handler_status == 0 && mask_recovery_status == 0;
 }
 
+/* Polling yields only while a child needs reaping or no console can be used. */
+static inline int
+pid1_signal_reap_polling_should_yield(int reap_polling, int noconsole,
+				      int console_shell_pid)
+{
+	return reap_polling != 0 &&
+		(noconsole != 0 || console_shell_pid > 0);
+}
+
+/*
+ * If the queued-work mask cannot be built, keep the interactive recovery
+ * console alive through the synchronous exact-child wait path instead of
+ * sleeping forever before the first shell or a later respawn.
+ */
+static inline int
+pid1_signal_console_shell_recovery_start_allowed(int wait_mask_build_status,
+						 int noconsole,
+						 int shutdown_pending,
+						 int console_shell_pid)
+{
+	return wait_mask_build_status != 0 && !noconsole &&
+		!shutdown_pending && console_shell_pid <= 0;
+}
+
 /* A detached console child is safe with either an installed handler or polling. */
 static inline int
 pid1_signal_console_shell_async_allowed(int sigchld_handler_status,

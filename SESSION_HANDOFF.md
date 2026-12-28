@@ -56,23 +56,20 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Close two stale WAN workflow source contracts caused by the transactional LAN IPv6 selector/config snapshot on main.
-- Parent `04b1c31414b1b7df78d82a29cb6bd00ad9f40526` exposed two checker-only failures:
-  - WAN teardown #52228392792, job 161510263835: obsolete call expected `lan6_read_reset_snapshot(ipv6_type, &snapshot)`; current production API intentionally resolves selector and dependent settings inside one transaction using `lan6_read_reset_snapshot(&snapshot)`.
-  - WAN route #52228392778, job 161510264131: obsolete assertion expected `rc_lan_addr6_lifetime_status(status, is_static, irt)`; current `get_lan_dhcp6s_irt_status()` now obtains `ipv6_type` and `is_static` in the same checked snapshot, checks snapshot read failure and disabled mode, then uses `rc_lan_addr6_lifetime_status(0, snapshot.is_static, irt)`.
-- Commit `038706d3973ad63a9f34f21724ed833303c7e131` repaired the WAN teardown signature assertion. Its exact WAN teardown run #52228576387 was still IN_PROGRESS at last check; AI handoff #52228576378, MiniUPnP text #52228576395, workflow size #52228576317, and NFQUEUE #52228576336 had PASSed.
-- THIS COMMIT updates the WAN route assertion to verify the new snapshot → status check → disabled gate → lifetime policy order. This does not loosen coverage and changes no product source.
-- Prior SoftEther commit `d2fea017d689713f9add4ddfbd8f74692864a669` exact runtime-staging run #52228027639 PASS (host shell syntax and regression). No MIPS L3 or router L4 claim.
+- PID 1 interactive recovery-console starvation when the queued-work signal mask cannot be built.
+- Confirmed control-flow defect in `init_main_loop()`: a failed `wait_mask_build_status` forced periodic SIGCHLD polling to break before `pid1_signal_take_console_shell_reaped()`; the `!wait_mask_ready` branch also slept and continued forever without calling `run_shell()`. Thus an available console could not launch its initial recovery shell or respawn it after exit when construction of the queued-work mask failed.
+- THIS COMMIT makes periodic reaping yield only while no console is available or a console child is still outstanding. When mask construction fails, main context starts the recovery shell through synchronous exact-child `run_shell(0, 0)`, gated against shutdown, missing console and duplicate child. New GNU89 policy tests cover both decisions; the source checker pins the branch and ordering.
+- Previous WAN repair validation: exact WAN route run #52228692542 PASS on `50f03d642ac421ab348404f9d74f0cb73de76d23`; WAN teardown run #52228576387 PASS on checker ancestor `038706d3973ad63a9f34f21724ed833303c7e131`. Other non-firmware checks on `50f03d6` completed PASS. XY-C1 #52228692594 was still IN_PROGRESS at last check; no L3 claim.
 
 ## Verification boundary
 
-- Parent main SHA: `038706d3973ad63a9f34f21724ed833303c7e131`.
+- Parent main SHA: `50f03d642ac421ab348404f9d74f0cb73de76d23`.
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- The WAN route status regression and WAN interface teardown regression must both pass on an exact current-head SHA. No local checkout/test, MIPS L3 or router L4 was performed.
-- The previous repair's unrelated Actions were still running (HTTPD #52228576299, MiniUPnP select #52228576296, 802.1x #52228576293, UDP #52228576366, options #52228576332 and SSDP #52228576320). Do not block on these.
+- PID 1 policy GNU89/Werror/ASan/UBSan tests and source-contract workflows must pass on THIS COMMIT's exact push SHA. No local shell/compiler run or MIPS/router validation was performed.
+- XY-C1 #52228692594 on parent `50f03d6` was still in progress at handoff preparation. This slice has no firmware production validation claim.
 
 ## Exact first action for the next GPT
 
-1. Inspect this commit's exact-head WAN route status and WAN interface teardown runs. Diagnose any failed step using its job log; do not weaken snapshot consistency or status-order assertions.
-2. Verify the previously pending WAN teardown run #52228576387 separately; it belongs to commit `038706d`, not this one.
-3. Once both WAN checks pass, return to the P1 RC/PID 1 startup-result propagation queue and continue with a distinct caller-backed defect; leave unrelated PENDING Actions running while doing independent work.
+1. Inspect THIS COMMIT's exact PID 1 emergency-shutdown and HTTPD source-contract Actions. If either fails, fetch its job log and fix the exact regression without relaxing reaper/console ordering assertions.
+2. Verify the parent XY-C1 build separately; it validates a different production SHA and must not be conflated with this checker/test slice.
+3. Continue the P1 RC/PID 1 startup-result propagation queue with a distinct caller-backed defect; leave unrelated pending Actions running while implementing independent work.

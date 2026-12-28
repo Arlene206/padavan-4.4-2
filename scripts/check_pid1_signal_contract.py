@@ -99,6 +99,14 @@ assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status" in main_loop
 console_mode = body(policy, "pid1_signal_console_shell_async_allowed(")
 assert "return sigchld_handler_status == 0 || reap_polling != 0;" in console_mode
 assert "test_console_shell_async_mode_uses_handler_or_polling" in pid1_test
+poll_yield = body(policy, "pid1_signal_reap_polling_should_yield(")
+poll_yield_compact = "".join(poll_yield.split())
+assert "returnreap_polling!=0&&(noconsole!=0||console_shell_pid>0);" in poll_yield_compact
+recovery_start = body(policy, "pid1_signal_console_shell_recovery_start_allowed(")
+recovery_start_compact = "".join(recovery_start.split())
+assert "returnwait_mask_build_status!=0&&!noconsole&&!shutdown_pending&&console_shell_pid<=0;" in recovery_start_compact
+assert "test_reap_polling_preserves_interactive_console_restart_path" in pid1_test
+assert "test_wait_mask_failure_keeps_interactive_console_recovery_available" in pid1_test
 poll_required = body(policy, "pid1_signal_reap_polling_required(")
 assert "return sigchld_handler_status != 0;" in poll_required
 poll_resume = body(policy, "pid1_signal_reap_polling_can_resume(")
@@ -172,10 +180,15 @@ parent_error_return = shell_compact.index("return-1;", parent_sync_wait)
 assert default_parent < parent_mask_recovery < parent_sync_wait < parent_error_return
 assert "pid1_signal_reap_polling_required(sigchld_handler_status)" in main_loop
 assert "pid1_sigchld_reap_polling=1;" in main_loop_compact
-assert "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid||wait_mask_build_status!=0))break;" in main_loop_compact
+assert "if(pid1_signal_reap_polling_should_yield(pid1_sigchld_reap_polling,noconsole,signal_state.console_shell_pid))break;" in main_loop_compact
 assert main_loop_compact.index(
-    "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid||wait_mask_build_status!=0))break;"
+    "if(pid1_signal_reap_polling_should_yield(pid1_sigchld_reap_polling,noconsole,signal_state.console_shell_pid))break;"
 ) < main_loop_compact.index("pid1_signal_take_console_shell_reaped(")
+wait_mask_failure_at = main_loop_compact.index("if(wait_mask_build_status!=0){")
+wait_mask_retry_at = main_loop_compact.index("mask_status=init_signal_mask_update(SIG_BLOCK,&wait_mask", wait_mask_failure_at)
+wait_mask_failure_branch = main_loop_compact[wait_mask_failure_at:wait_mask_retry_at]
+assert "pid1_signal_console_shell_recovery_start_allowed(wait_mask_build_status,noconsole,signal_state.shutdown_pending,signal_state.console_shell_pid)" in wait_mask_failure_branch
+assert "run_shell(0,0)" in wait_mask_failure_branch
 assert "if(pid1_sigchld_reap_polling)break;" in main_loop_compact
 assert "failed shell start must not starve the periodic child drain" in main_loop
 assert "pid1_signal_console_shell_async_allowed(sigchld_handler_status,pid1_sigchld_reap_polling)" in main_loop_compact
@@ -189,10 +202,15 @@ assert "if(restore_status==0||unblock_status==0)return0;" in restore_child_mask_
 assert "returnrestore_status;" in restore_child_mask_compact
 assert "pid1_signal_reap_polling_required(sigchld_handler_status)" in main_loop
 assert "pid1_sigchld_reap_polling=1;" in main_loop_compact
-assert "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid||wait_mask_build_status!=0))break;" in main_loop_compact
+assert "if(pid1_signal_reap_polling_should_yield(pid1_sigchld_reap_polling,noconsole,signal_state.console_shell_pid))break;" in main_loop_compact
 assert main_loop_compact.index(
-    "if(pid1_sigchld_reap_polling&&(noconsole||signal_state.console_shell_pid||wait_mask_build_status!=0))break;"
+    "if(pid1_signal_reap_polling_should_yield(pid1_sigchld_reap_polling,noconsole,signal_state.console_shell_pid))break;"
 ) < main_loop_compact.index("pid1_signal_take_console_shell_reaped(")
+wait_mask_failure_at = main_loop_compact.index("if(wait_mask_build_status!=0){")
+wait_mask_retry_at = main_loop_compact.index("mask_status=init_signal_mask_update(SIG_BLOCK,&wait_mask", wait_mask_failure_at)
+wait_mask_failure_branch = main_loop_compact[wait_mask_failure_at:wait_mask_retry_at]
+assert "pid1_signal_console_shell_recovery_start_allowed(wait_mask_build_status,noconsole,signal_state.shutdown_pending,signal_state.console_shell_pid)" in wait_mask_failure_branch
+assert "run_shell(0,0)" in wait_mask_failure_branch
 assert "if(pid1_sigchld_reap_polling)break;" in main_loop_compact
 assert "failed shell start must not starve the periodic child drain" in main_loop
 assert "pid1_signal_console_shell_async_allowed(sigchld_handler_status,pid1_sigchld_reap_polling)" in main_loop_compact
