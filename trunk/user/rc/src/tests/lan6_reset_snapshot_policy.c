@@ -234,6 +234,15 @@ test_option_snapshot_failures_clear_outputs_and_close_transaction(void)
 	char option_value[16] = "stale";
 	int type = 99;
 
+	/* Selector read errors must not be mistaken for disabled IPv6. */
+	init_fake(&f, "dhcp6");
+	f.fail_key = "ip6_service";
+	assert(read_service_option(
+		&f, "ip6_lan_radv", &type, option_value,
+		sizeof(option_value)) == EIO);
+	assert(type == 0 && option_value[0] == '\0');
+	assert(f.begins == 1 && f.reads == 1 && f.ends == 1 && !f.active);
+
 	init_fake(&f, "dhcp6");
 	f.fail_key = "ip6_lan_radv";
 	assert(read_service_option(
