@@ -700,7 +700,7 @@ int restart_dnsforwarder(void);
 #endif
 #if defined(APP_ADBYBY)
 int stop_adbyby(void);
-void start_adbyby(void);
+int start_adbyby(void);
 int restart_adbyby(void);
 int update_adb(void);
 #endif

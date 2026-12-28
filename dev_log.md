@@ -1,3 +1,12 @@
+## 2026-12-28 19:03 UTC+8 — Gate Adbyby's transparent proxy on firewall readiness
+
+- Caller-graph review found Adbyby was absent from the protected wildcard-listener group: `start_adbyby()`, firmware-update restore and the `restart`/`updateadb` paths could relaunch its transparent TCP/8118 proxy without `services_protected_listener_start_status()`. Runtime firewall revocation therefore also omitted an already-running Adbyby process.
+- Converted `start_adbyby()` to a status-returning API, routed firmware restore through it, and applied one fail-closed authorization helper to start/restart/rule-update launches. If authorization is denied, the helper invokes the script's serialized stop/cleanup path before returning the original denial (or the stop failure).
+- Added `stop_adbyby` to the protected listener stop group, covering both boot pre-service containment and runtime revocation. Added a dedicated Python source-contract regression and wired it into the firewall workflow for push/PR changes.
+- Exact current base: `009ce7c6ad0d630cabccaf1b4376b0393de40e31`; workflow remains below the 128 KiB file-size guard (`130263` bytes). Exact-head Actions and XY-C1/DBDC builds are required for validation; no firmware build or router validation is claimed here.
+
+---
+
 ## 2026-12-28 18:57 UTC+8 — Align storage caller graph with Firefly start-state helper
 
 - Exact-main USB storage hotplug run #52279726766, job #161676791273, failed at step 64 after all 63 preceding steps passed (including GNU89/ASan/UBSan policy tests, shell syntax, BusyBox ash lifecycle tests, storage operation-lock source checks and whole-caller-graph checks).

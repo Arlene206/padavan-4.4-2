@@ -41,6 +41,7 @@ on:
       - "trunk/user/rc/src/firewall_vts_lport_policy.h"
       - "trunk/user/rc/src/tests/firewall_vts_lport_policy.c"
       - "trunk/user/rc/src/services.c"
+      - "scripts/check_firewall_adbyby_listener.py"
       - "trunk/user/rc/src/services_ex.c"
       - "scripts/check_upnp_firewall_restart.py"
       - "trunk/user/rc/src/firewall_nvram_match_policy.h"
@@ -127,6 +128,7 @@ on:
       - "trunk/user/rc/src/firewall_vts_lport_policy.h"
       - "trunk/user/rc/src/tests/firewall_vts_lport_policy.c"
       - "trunk/user/rc/src/services.c"
+      - "scripts/check_firewall_adbyby_listener.py"
       - "trunk/user/rc/src/services_ex.c"
       - "scripts/check_upnp_firewall_restart.py"
       - "trunk/user/rc/src/firewall_nvram_match_policy.h"
@@ -187,6 +189,11 @@ jobs:
           set -eu
           python3 scripts/check_firewall_remote_service_revocation.py
           python3 -m py_compile scripts/check_firewall_remote_service_revocation.py
+      - name: Verify Adbyby protected-listener startup and revocation
+        run: |
+          set -eu
+          python3 scripts/check_firewall_adbyby_listener.py
+          python3 -m py_compile scripts/check_firewall_adbyby_listener.py
 
       - name: Verify firewall IP inputs fail closed on NVRAM errors
         run: python3 scripts/check_firewall_ip_nvram_status.py

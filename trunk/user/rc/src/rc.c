@@ -2217,8 +2217,12 @@ typedef int (*firmware_update_service_start_fn)(void);
 static int
 firmware_update_start_adbyby(void)
 {
-	/* The Adbyby script owns firewall/DNS state and the lifecycle lock. */
-	return eval("/usr/bin/adbyby.sh", "start");
+#if defined(APP_ADBYBY)
+	/* Reuse the same firewall-gated entry point as runtime starts. */
+	return start_adbyby();
+#else
+	return 0;
+#endif
 }
 
 static int

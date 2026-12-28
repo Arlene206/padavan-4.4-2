@@ -3294,32 +3294,78 @@ int restart_wireguard(void){
 #endif
 
 #if defined(APP_ADBYBY)
-int stop_adbyby(void){
-	return eval("/usr/bin/adbyby.sh","stop");
+int stop_adbyby(void)
+{
+	return eval("/usr/bin/adbyby.sh", "stop");
 }
 
-void start_adbyby(void){
+/*
+ * Adbyby's transparent proxy accepts redirected LAN traffic on TCP/8118.
+ * Treat its launcher as a protected listener just like the other wildcard
+ * services; when authorization is revoked, stop any existing instance before
+ * returning the denial so a failed firewall rebuild cannot leave it exposed.
+ */
+static int
+adbyby_start_authorization_status(void)
+{
+	int status = services_protected_listener_start_status("Adbyby");
+	int status_errno, stop_status;
+
+	if (status == 0)
+		return 0;
+
+	status_errno = errno > 0 ? errno : status;
+	errno = 0;
+	stop_status = stop_adbyby();
+	if (stop_status != 0)
+		return stop_status;
+	errno = status_errno;
+	return status;
+}
+
+int
+start_adbyby(void)
+{
 	int start_status;
 	int adbyby_mode;
 	int config_status = service_enabled_mode_status(
 		"Adbyby", "adbyby_enable", &adbyby_mode);
 
 	if (config_status != 0)
-		return;
-	if (adbyby_mode == 1) {
-		start_status = eval("/usr/bin/adbyby.sh","start");
-		if (start_status != 0)
-			logmessage(LOGNAME, "Adbyby launcher failed (status=%d)", start_status);
-	}
+		return config_status;
+	if (adbyby_mode != 1)
+		return 0;
+
+	config_status = adbyby_start_authorization_status();
+	if (config_status != 0)
+		return config_status;
+
+	start_status = eval("/usr/bin/adbyby.sh", "start");
+	if (start_status != 0)
+		logmessage(LOGNAME, "Adbyby launcher failed (status=%d)", start_status);
+	return start_status;
 }
 
-int restart_adbyby(void){
+int
+restart_adbyby(void)
+{
 	/* One launcher owns stop/start atomically with cron and manual actions. */
-	return eval("/usr/bin/adbyby.sh","restart");
+	int status = adbyby_start_authorization_status();
+
+	if (status != 0)
+		return status;
+	return eval("/usr/bin/adbyby.sh", "restart");
 }
 
-int update_adb(void){
-	return eval("/usr/bin/adbyby.sh","updateadb");
+int
+update_adb(void)
+{
+	/* updateadb stops and relaunches the daemon, so it needs the same gate. */
+	int status = adbyby_start_authorization_status();
+
+	if (status != 0)
+		return status;
+	return eval("/usr/bin/adbyby.sh", "updateadb");
 }
 #endif
 
@@ -5667,6 +5713,9 @@ services_protected_listener_boot_stop_functions[] = {
 #endif
 #if defined(APP_ADGUARDHOME)
 	stop_adguardhome,
+#endif
+#if defined(APP_ADBYBY)
+	stop_adbyby,
 #endif
 #if defined(APP_SHADOWSOCKS)
 	stop_ss,
