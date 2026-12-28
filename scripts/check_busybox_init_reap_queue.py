@@ -42,9 +42,9 @@ assert "wait_any_nohang(NULL)" in stop_handler
 assert "init_reap_queue_has_capacity" in stop_handler
 assert "if (wpid > 0" in stop_handler
 assert "init_reap_queue_push(&pending_reaped_children, wpid) != 1" in stop_handler
-assert "cannot queue reaped init child" in stop_handler
+assert 'stop_handler_fail("PID1: cannot queue a reaped child\\n"' in stop_handler
 assert "wait_error = init_waitpid_unexpected_error(wpid, errno);" in stop_handler
-assert "cannot inspect init child status from PID1 stop handler" in stop_handler
+assert 'stop_handler_fail("PID1: cannot inspect child status\\n"' in stop_handler
 assert stop_handler.index("wait_any_nohang(NULL)") < stop_handler.index(
     "init_waitpid_unexpected_error(wpid, errno)"
 )
@@ -59,7 +59,7 @@ assert "signal(SIGCONT, SIG_DFL) == SIG_ERR" in stop_handler
 assert stop_handler.index("signal(SIGCONT, record_signo)") < stop_handler.index("sigprocmask(SIG_UNBLOCK, &init_sigcont_unblock_set, NULL)")
 assert stop_handler.index("sigprocmask(SIG_UNBLOCK, &init_sigcont_unblock_set, NULL)") < stop_handler.index("while (1)")
 assert stop_handler.index("while (1)") < stop_handler.index("signal(SIGCONT, SIG_DFL)")
-assert "cannot unblock PID1 SIGCONT after arming its handler" in stop_handler
+assert 'stop_handler_fail("PID1: cannot unblock SIGCONT after handler installation\\n"' in stop_handler
 stop_handler_code = re.sub(r"/\*.*?\*/|//[^\n]*", "", stop_handler, flags=re.DOTALL)
 assert "mark_terminated(" not in stop_handler_code
 assert "message(" not in stop_handler_code
