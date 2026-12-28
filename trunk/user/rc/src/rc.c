@@ -1934,43 +1934,35 @@ firmware_update_snapshot_usb_printer_service(
 #endif
 }
 
-
 static int
 firmware_update_snapshot_iptv_service(
 	struct firmware_update_service_snapshot *snapshot)
 {
-	static const char *const process_names[] = {
-		"igmpproxy", "udpxy", "msd_lite", "xupnpd"
+	enum process_presence members[] = {
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN
 	};
-	enum process_presence members[
-		sizeof(process_names) / sizeof(process_names[0])];
-	struct process_snapshot process;
 	enum process_presence presence;
-	size_t i;
 	int scan_error;
 
 	if (!snapshot) {
 		errno = EINVAL;
 		return -1;
 	}
-	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
-		memset(&process, 0, sizeof(process));
-		members[i] = process_inventory_scan(process_names[i], &process);
-		scan_error = process.error;
-		process_snapshot_release(&process);
-		if (members[i] == PROCESS_PRESENCE_UNKNOWN) {
-			if (scan_error <= 0)
-				scan_error = EIO;
-			(void)firmware_update_service_snapshot_record(
-				snapshot, FIRMWARE_UPDATE_SERVICE_IPTV,
-				PROCESS_PRESENCE_UNKNOWN);
-			errno = scan_error;
-			logmessage(LOGNAME,
-				   "firmware update aborted: cannot snapshot IPTV proxy %s (errno=%d)",
-				   process_names[i], scan_error);
-			rc_service_lifecycle_restore_errno(scan_error);
-			return -1;
-		}
+	scan_error = iptv_proxy_daemon_group_snapshot_status(
+		members, sizeof(members) / sizeof(members[0]));
+	if (scan_error != 0) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		(void)firmware_update_service_snapshot_record(
+			snapshot, FIRMWARE_UPDATE_SERVICE_IPTV,
+			PROCESS_PRESENCE_UNKNOWN);
+		errno = scan_error;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot snapshot IPTV proxy group (errno=%d)",
+			   scan_error);
+		rc_service_lifecycle_restore_errno(scan_error);
+		return -1;
 	}
 	presence = firmware_update_service_group_snapshot_presence(
 		members, sizeof(members) / sizeof(members[0]));
@@ -2538,20 +2530,16 @@ firmware_update_restore_vpn_service(
 
 
 
-
 static void
 firmware_update_restore_iptv_service(
 	const struct firmware_update_service_snapshot *snapshot)
 {
-	static const char *const process_names[] = {
-		"igmpproxy", "udpxy", "msd_lite", "xupnpd"
+	enum process_presence members[] = {
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN
 	};
-	struct process_snapshot process;
-	enum process_presence members[
-		sizeof(process_names) / sizeof(process_names[0])];
 	enum firmware_update_service_restore_action action;
 	enum process_presence restored_presence;
-	size_t i;
 	int scan_error, is_ap_mode, mode_status, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
@@ -2559,19 +2547,15 @@ firmware_update_restore_iptv_service(
 		    snapshot, FIRMWARE_UPDATE_SERVICE_IPTV))
 		return;
 
-	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
-		memset(&process, 0, sizeof(process));
-		members[i] = process_inventory_scan(process_names[i], &process);
-		scan_error = process.error;
-		process_snapshot_release(&process);
-		if (members[i] == PROCESS_PRESENCE_UNKNOWN) {
-			if (scan_error <= 0)
-				scan_error = EIO;
-			logmessage(LOGNAME,
-				   "firmware update rollback cannot inspect IPTV proxy %s (errno=%d); refusing group restart",
-				   process_names[i], scan_error);
-			return;
-		}
+	scan_error = iptv_proxy_daemon_group_snapshot_status(
+		members, sizeof(members) / sizeof(members[0]));
+	if (scan_error != 0) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot inspect IPTV proxy group (errno=%d); refusing group restart",
+			   scan_error);
+		return;
 	}
 
 	action = firmware_update_iptv_restore_action(
@@ -2596,24 +2580,13 @@ firmware_update_restore_iptv_service(
 	errno = 0;
 	status = restart_iptv(is_ap_mode);
 
-	/* The IPTV orchestration may partially succeed; verify the whole group. */
 	/*
-	 * If any probe fails, unvisited entries must remain UNKNOWN rather than
-	 * reusing the pre-restart snapshot and falsely proving the group is live.
+	 * The restart path owns the lifecycle lock for its transition. Reacquire
+	 * it for a coherent postcondition snapshot so a DHCP callback cannot make
+	 * the verifier combine pre- and post-transition process generations.
 	 */
-	for (i = 0; i < sizeof(members) / sizeof(members[0]); i++)
-		members[i] = PROCESS_PRESENCE_UNKNOWN;
-	scan_error = 0;
-	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
-		memset(&process, 0, sizeof(process));
-		members[i] = process_inventory_scan(process_names[i], &process);
-		if (members[i] == PROCESS_PRESENCE_UNKNOWN) {
-			scan_error = process.error > 0 ? process.error : EIO;
-			process_snapshot_release(&process);
-			break;
-		}
-		process_snapshot_release(&process);
-	}
+	scan_error = iptv_proxy_daemon_group_snapshot_status(
+		members, sizeof(members) / sizeof(members[0]));
 	restored_presence = firmware_update_service_group_snapshot_presence(
 		members, sizeof(members) / sizeof(members[0]));
 	restore_status = firmware_update_service_restore_group_postcondition_status(

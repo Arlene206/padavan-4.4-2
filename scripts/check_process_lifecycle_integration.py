@@ -1679,6 +1679,39 @@ firmware_snapshot = c_function_body(
 firmware_restore = c_function_body(
     rc_source, "firmware_update_restore_background_services("
 )
+iptv_net_source = (root / "trunk/user/rc/src/net.c").read_text()
+
+# IPTV proxy group state must be sampled under the same lifecycle lock used by
+# BOUND/DECONFIG callbacks and proxy start/stop paths; unlocked per-daemon
+# scans can observe a mixture of generations during a group transition.
+iptv_group_scan = c_function_body(
+    iptv_net_source, "iptv_proxy_daemon_group_snapshot_status("
+)
+iptv_group_scan_compact = "".join(iptv_group_scan.split())
+assert (
+    iptv_group_scan_compact.index(
+        'net_iptv_proxy_lifecycle_lock_acquire("snapshotIPTVproxygroup")'
+    )
+    < iptv_group_scan_compact.index("process_inventory_scan(process_names[i],&process)")
+    < iptv_group_scan_compact.index("process_inventory_presence_errno(")
+    < iptv_group_scan_compact.index(
+        'net_iptv_proxy_lifecycle_lock_finish(lock_fd,status,"groupsnapshot")'
+    )
+)
+assert "PROCESS_PRESENCE_UNKNOWN" in iptv_group_scan_compact
+assert "process_snapshot_release(&process)" in iptv_group_scan_compact
+assert '#include <process_inventory.h>' in rc_header
+assert "iptv_proxy_daemon_group_snapshot_status(" in rc_header
+iptv_snapshot = c_function_body(
+    rc_source, "firmware_update_snapshot_iptv_service("
+)
+iptv_restore = c_function_body(
+    rc_source, "firmware_update_restore_iptv_service("
+)
+assert "iptv_proxy_daemon_group_snapshot_status(" in iptv_snapshot
+assert "process_inventory_scan(" not in iptv_snapshot
+assert iptv_restore.count("iptv_proxy_daemon_group_snapshot_status(") == 2
+assert "process_inventory_scan(" not in iptv_restore
 
 # Teardown failures abort the firmware update and run best-effort background
 # service restoration. That rollback can change errno, so restore the first

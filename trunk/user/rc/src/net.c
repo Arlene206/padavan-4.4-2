@@ -1908,6 +1908,68 @@ stop_iptv_proxies_locked_for_wan_teardown(void)
 	return stop_igmpproxy_locked(NULL);
 }
 
+/*
+ * Firmware update snapshots must observe the IPTV proxy group atomically
+ * with respect to BOUND/DECONFIG callbacks and normal proxy start/stop paths.
+ * Those paths all use this same lifecycle lock; without it a scan can combine
+ * members from opposite sides of a concurrent group transition.
+ */
+int
+iptv_proxy_daemon_group_snapshot_status(enum process_presence *members_out,
+					size_t member_count)
+{
+	static const char *const process_names[] = {
+		"igmpproxy", "udpxy", "msd_lite", "xupnpd"
+	};
+	struct process_snapshot process;
+	int lock_fd, status, scan_error;
+	size_t i;
+
+	if (!members_out ||
+	    member_count != sizeof(process_names) / sizeof(process_names[0])) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	for (i = 0; i < member_count; i++)
+		members_out[i] = PROCESS_PRESENCE_UNKNOWN;
+
+	lock_fd = net_iptv_proxy_lifecycle_lock_acquire(
+		"snapshot IPTV proxy group");
+	if (lock_fd < 0)
+		return errno > 0 ? errno : EIO;
+
+	status = 0;
+	for (i = 0; i < member_count; i++) {
+		memset(&process, 0, sizeof(process));
+		members_out[i] = process_inventory_scan(process_names[i], &process);
+		scan_error = process.error;
+		process_snapshot_release(&process);
+		status = process_inventory_presence_errno(
+			members_out[i], scan_error, 0);
+		if (status != 0) {
+			logmessage(LOGNAME,
+				   "cannot snapshot IPTV proxy %s under lifecycle lock (status=%d)",
+				   process_names[i], status);
+			break;
+		}
+	}
+
+	if (status != 0)
+		errno = status;
+	else
+		errno = 0;
+	status = net_iptv_proxy_lifecycle_lock_finish(
+		lock_fd, status, "group snapshot");
+	if (status != 0) {
+		if (status < 0)
+			status = errno > 0 ? errno : EIO;
+		errno = status;
+		return status;
+	}
+	errno = 0;
+	return 0;
+}
+
 
 struct iptv_proxy_stop_request {
 	char *wan_ifname;
