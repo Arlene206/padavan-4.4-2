@@ -185,6 +185,8 @@ jobs:
           assert dhcp_signal < dhcp_grace < dhcp_stop < iptv_acquire < iptv_stop
           assert iptv_stop < wan_daemon_stop < ifdown < clear_state < success_release
           assert abort_label < abort_release < resume_monitor
+          viptv_bound = function_body(source, "udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)")
+          assert "multicast_status = start_igmpproxy(man_ifname);" in viptv_bound
           viptv_deconfig = function_body(source, "udhcpc_viptv_deconfig(char *man_ifname)")
           assert "multicast_status = stop_igmpproxy(man_ifname);" in viptv_deconfig
           usb_modem = (rc / "usb_modem.c").read_text()
@@ -576,6 +578,7 @@ jobs:
               "trunk/user/rc/src/udhcpc_stop_policy.h",
               "trunk/user/rc/src/tests/udhcpc_stop_policy.c",
               "scripts/check_wan_manual_gateway.py",
+              "scripts/check_iptv_proxy_lifecycle_lock.py",
               "trunk/user/pppoe/mwan.sh",
               "trunk/user/pppoe/tests/mwan_lifecycle.sh",
           )

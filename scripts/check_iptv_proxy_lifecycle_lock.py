@@ -329,6 +329,8 @@ for proxy_name in ('"igmpproxy"', '"xupnpd"', '"udpxy"', '"msd_lite"'):
 wan_proxy_adapter = body(NET, "stop_iptv_proxies_locked_for_wan_teardown(void)")
 assert "return stop_igmpproxy_locked(NULL);" in wan_proxy_adapter
 assert "net_iptv_proxy_lifecycle_lock_acquire(" not in wan_proxy_adapter
+viptv_bound = body(NET_WAN, "udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)")
+assert "multicast_status = start_igmpproxy(man_ifname);" in viptv_bound
 viptv_deconfig = body(NET_WAN, "udhcpc_viptv_deconfig(char *man_ifname)")
 assert "multicast_status = stop_igmpproxy(man_ifname);" in viptv_deconfig
 wan_down = body(NET_WAN, "static int\nwan_down_internal(")
