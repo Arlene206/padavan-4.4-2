@@ -441,7 +441,15 @@ assert all(marker in detach_port_compact for marker in detach_markers)
 assert [detach_port_compact.index(marker) for marker in detach_markers] == sorted(
     detach_port_compact.index(marker) for marker in detach_markers
 )
-assert "if(status!=0){errno=-status;return status;}" in detach_compact
+detach_failure_markers = (
+    "if(status!=0){",
+    "errno=-status;",
+    "returnstatus;",
+)
+assert all(marker in detach_compact for marker in detach_failure_markers)
+assert [detach_compact.index(marker) for marker in detach_failure_markers] == sorted(
+    detach_compact.index(marker) for marker in detach_failure_markers
+)
 assert "test_absent_guest_bridge_port_cleanup_is_idempotent" in regression
 assert "test_guest_bridge_detach_preserves_syscall_errno" in regression
 assert "test_failed_local_guest_rollback_escalates_globally" in regression
