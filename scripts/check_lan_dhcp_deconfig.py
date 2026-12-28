@@ -552,7 +552,7 @@ networkmap_queue_failure = bound.index(
     "if (networkmap_retry_status != 0)", networkmap_queue
 )
 networkmap_queue_log = bound.index(
-    "networkmap refresh notification after lease update failed on",
+    "networkmap refresh notification failed on %s",
     networkmap_queue_failure
 )
 callback_return = bound.index(
