@@ -1482,6 +1482,7 @@ enum inic_radio_test_event {
 };
 typedef struct inic_radio_test_context {
 	int radio_on_status, radio_off_status, isolate_status, unisolate_status;
+	int isolate_rollback_status, radio_off_rollback_status, radio_on_seen;
 	int prepare_status, publish_status, publish_rollback_status;
 	int event_count, events[8], publish_count, published_state;
 	int publish_commit_on_error[2];
@@ -1494,13 +1495,23 @@ static void inic_radio_record(inic_radio_test_context_t *c, int e)
 static int inic_radio_test_set_power(void *p, int on)
 {
 	inic_radio_test_context_t *c = (inic_radio_test_context_t *)p;
+
 	inic_radio_record(c, on ? INIC_EVENT_RADIO_ON : INIC_EVENT_RADIO_OFF);
-	return on ? c->radio_on_status : c->radio_off_status;
+	if (on) {
+		c->radio_on_seen = 1;
+		return c->radio_on_status;
+	}
+	if (c->radio_on_seen && c->radio_off_rollback_status != 0)
+		return c->radio_off_rollback_status;
+	return c->radio_off_status;
 }
 static int inic_radio_test_set_isolation(void *p, int isolated)
 {
 	inic_radio_test_context_t *c = (inic_radio_test_context_t *)p;
+
 	inic_radio_record(c, isolated ? INIC_EVENT_ISOLATE : INIC_EVENT_UNISOLATE);
+	if (isolated && c->radio_on_seen && c->isolate_rollback_status != 0)
+		return c->isolate_rollback_status;
 	return isolated ? c->isolate_status : c->unisolate_status;
 }
 static int inic_radio_test_prepare_on(void *p)
@@ -1568,6 +1579,63 @@ static int test_inic_radio_unisolation_failure_rolls_back_and_preserves_cause(vo
 	return wireless_inic_radio_transition(1, &inic_radio_test_ops, &c) != EACCES ||
 	       !inic_radio_events_equal(&c, e, 6) || c.publish_count != 0;
 }
+
+static int
+test_inic_radio_unisolation_rollback_failures_are_reported_separately(void)
+{
+	inic_radio_test_context_t c = { 0 };
+	int cleanup_status = 0;
+	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_ON,
+		INIC_EVENT_PREPARE_ON, INIC_EVENT_UNISOLATE,
+		INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF };
+
+	c.unisolate_status = EACCES;
+	c.isolate_rollback_status = ENOSPC;
+	c.radio_off_rollback_status = EBUSY;
+	if (wireless_inic_radio_transition_report_cleanup(
+		    1, &inic_radio_test_ops, &c, &cleanup_status) != EACCES)
+		return 1;
+	return cleanup_status != ENOSPC ||
+	       !inic_radio_events_equal(&c, e, 6) || c.publish_count != 0;
+}
+
+static int
+test_inic_radio_disable_cleanup_failure_is_reported_separately(void)
+{
+	inic_radio_test_context_t c = { 0 };
+	int cleanup_status = 0;
+	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF };
+
+	c.isolate_status = EACCES;
+	c.radio_off_status = EBUSY;
+	if (wireless_inic_radio_transition_report_cleanup(
+		    0, &inic_radio_test_ops, &c, &cleanup_status) != EACCES)
+		return 1;
+	return cleanup_status != EBUSY ||
+	       !inic_radio_events_equal(&c, e, 2) || c.publish_count != 0;
+}
+
+static int
+test_inic_radio_publish_rollback_failures_are_reported_separately(void)
+{
+	inic_radio_test_context_t c = { 0 };
+	int cleanup_status = 0;
+	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_ON,
+		INIC_EVENT_PREPARE_ON, INIC_EVENT_UNISOLATE,
+		INIC_EVENT_PUBLISH_ON, INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF };
+
+	c.publish_status = EIO;
+	c.publish_commit_on_error[0] = 1;
+	c.isolate_rollback_status = ENOSPC;
+	c.radio_off_rollback_status = EBUSY;
+	if (wireless_inic_radio_transition_report_cleanup(
+		    1, &inic_radio_test_ops, &c, &cleanup_status) != EIO)
+		return 1;
+	return cleanup_status != ENOSPC ||
+	       !inic_radio_events_equal(&c, e, 7) || c.publish_count != 1 ||
+	       c.published_state != 1;
+}
+
 static int test_inic_radio_isolation_failure_still_powers_off_without_publishing(void)
 {
 	inic_radio_test_context_t c = { 0 };
@@ -2641,7 +2709,9 @@ main(void)
 	    test_inic_radio_disable_isolates_before_power_off_and_publication() ||
 	    test_inic_radio_power_on_failure_rolls_back_without_publishing() ||
 	    test_inic_radio_unisolation_failure_rolls_back_and_preserves_cause() ||
+	    test_inic_radio_unisolation_rollback_failures_are_reported_separately() ||
 	    test_inic_radio_isolation_failure_still_powers_off_without_publishing() ||
+	    test_inic_radio_disable_cleanup_failure_is_reported_separately() ||
 	    test_inic_radio_start_disable_attempts_power_off_after_isolation_failure() ||
 	    test_inic_radio_power_off_failure_does_not_publish() ||
 	    test_inic_start_failure_preserves_primary_errno() ||
@@ -2651,6 +2721,7 @@ main(void)
 	    test_inic_radio_initial_isolation_failure_prevents_power_on() ||
 	    test_inic_radio_txpower_failure_rolls_back_without_unisolation() ||
 	    test_inic_radio_enable_publication_failure_rolls_back() ||
+	    test_inic_radio_publish_rollback_failures_are_reported_separately() ||
 	    test_inic_radio_disable_publication_failure_is_reported() ||
 	    test_inic_radio_enable_publication_rollback_write_failure_preserves_cause() ||
 	    test_inic_radio_enable_publish_retry_skipped_when_power_rollback_fails() ||

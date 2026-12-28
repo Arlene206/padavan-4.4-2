@@ -61,7 +61,7 @@ def main() -> None:
     rt_apply = compact(function_body(source, "mlme_radio_rt_apply(int is_on)"))
     require("if(!wifname)return-ENODEV;" in rt_apply,
             "missing 2.4GHz control interface must remain a failure, not become a no-op success")
-    inic_call = rt_apply.index("wireless_inic_radio_transition(")
+    inic_call = rt_apply.index("wireless_inic_radio_transition_report_cleanup(")
     inic_failure = rt_apply.index("if(status!=0)", inic_call)
     inic_preserve = rt_apply.index(
         "returnwireless_radio_normalize_error(status);", inic_failure
@@ -69,6 +69,21 @@ def main() -> None:
     inic_success = rt_apply.index("return0;", inic_preserve)
     require(inic_call < inic_failure < inic_preserve < inic_success,
             "iNIC apply must preserve switch, driver, TxPower and NVRAM errors")
+    require(
+        "intcleanup_status=0;" in rt_apply and
+        "fail-closedcleanup=%d" in rt_apply and
+        "&cleanup_status" in rt_apply,
+        "iNIC apply must log a secondary fail-closed rollback failure without replacing the primary error",
+    )
+    inic_policy = compact(function_body(
+        policy, "wireless_inic_radio_transition_report_cleanup("
+    ))
+    require(
+        "cleanup_status_out" in inic_policy and
+        "wireless_radio_status_merge(" in inic_policy and
+        "wireless_inic_radio_disable_hardware_report_cleanup(" in inic_policy,
+        "iNIC transition must propagate failed isolation/power-off/publication compensation separately",
+    )
     require("returnwireless_mlme_radio_apply(&context,LED_SW2G,is_on);" in rt_apply,
             "non-iNIC 2.4GHz apply must forward the normalized transition status")
     require("return1;" not in rt_apply,
@@ -158,6 +173,9 @@ def main() -> None:
         "test_radio_state_transition_preserves_primary_and_rollback_errors",
         "test_radio_state_transition_read_failure_prevents_power_change",
         "test_inic_radio_unisolation_failure_rolls_back_and_preserves_cause",
+        "test_inic_radio_unisolation_rollback_failures_are_reported_separately",
+        "test_inic_radio_disable_cleanup_failure_is_reported_separately",
+        "test_inic_radio_publish_rollback_failures_are_reported_separately",
         "test_inic_radio_txpower_failure_rolls_back_without_unisolation",
     ):
         require(regression in tests, f"missing C regression: {regression}")

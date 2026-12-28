@@ -1,3 +1,11 @@
+## 2026-12-28 19:11 UTC+8 — Preserve iNIC fail-closed rollback errors
+
+- Audited the RT3352 iNIC radio transition path: a failed switch-isolation, radio power, TxPower preparation, or MLME publication starts compensating isolation/power-off operations, but the helper discarded secondary compensation errors. A failed unisolation/publication could therefore leave the security-boundary state unconfirmed while the caller logged only the initiating error.
+- Added a status-reporting iNIC transition variant while preserving the existing helper signature; it keeps the initiating operation error primary and reports the first failed rollback step separately. The RT3352 caller now logs both statuses. Added host regressions for unisolation rollback, disable shutdown, and publication rollback failures, plus a source contract assertion.
+- No firmware or physical-device test is claimed. Exact-head Wireless radio state Actions are required to validate this change after commit.
+
+---
+
 ## 2026-12-28 19:14 UTC+8 — Align optional-start checker with Adbyby's status-returning API
 
 - Exact-main process-inventory run #52282839225, job #161687069346, passed preceding lifecycle and shell/host regressions, then failed step 90 in `scripts/check_optional_app_start_status.py`: the checker still classified both DDNS.to and Adbyby as legacy `void` wrappers and demanded a bare `return;`. Adbyby was deliberately converted to `int start_adbyby(void)` with checked status propagation in `aa6f441`; its header and firmware-restore callers were updated accordingly.

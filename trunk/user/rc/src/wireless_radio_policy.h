@@ -869,30 +869,59 @@ typedef struct wireless_inic_radio_ops {
  * MLME power-off after isolation, but preserve isolation failure as primary.
  */
 static inline int
-wireless_inic_radio_disable_hardware(const wireless_inic_radio_ops_t *ops,
-                                     void *context)
+wireless_inic_radio_disable_hardware_report_cleanup(
+	const wireless_inic_radio_ops_t *ops, void *context,
+	int *cleanup_status_out)
 {
-    int isolation_status;
-    int power_status;
+	int isolation_status;
+	int power_status;
 
-    if (!ops || !ops->set_power || !ops->set_isolation)
-        return -EINVAL;
-    isolation_status = ops->set_isolation(context, 1);
-    power_status = ops->set_power(context, 0);
-    if (isolation_status != 0)
-        return isolation_status;
-    return power_status;
+	if (cleanup_status_out)
+		*cleanup_status_out = 0;
+	if (!ops || !ops->set_power || !ops->set_isolation)
+		return -EINVAL;
+	isolation_status = ops->set_isolation(context, 1);
+	power_status = ops->set_power(context, 0);
+	/*
+	 * Isolation is the first shutdown operation. Keep its error primary, but
+	 * never discard a failed power-off attempt made to compensate for it.
+	 */
+	if (isolation_status != 0) {
+		if (cleanup_status_out)
+			*cleanup_status_out = power_status;
+		return isolation_status;
+	}
+	return power_status;
 }
 
 static inline int
-wireless_inic_radio_transition(int is_on, const wireless_inic_radio_ops_t *ops,
-			       void *context)
+wireless_inic_radio_disable_hardware(const wireless_inic_radio_ops_t *ops,
+                                     void *context)
+{
+	return wireless_inic_radio_disable_hardware_report_cleanup(
+		ops, context, NULL);
+}
+
+/*
+ * Report compensation failures separately from the initiating operation.
+ * A switch/driver ioctl can fail after partially changing hardware; callers
+ * must be able to distinguish the original failure from an unconfirmed
+ * isolate/power-off rollback instead of silently losing the latter.
+ */
+static inline int
+wireless_inic_radio_transition_report_cleanup(
+	int is_on, const wireless_inic_radio_ops_t *ops, void *context,
+	int *cleanup_status_out)
 {
 	int isolation_status;
 	int power_status;
 	int prepare_status;
 	int publish_status;
+	int cleanup_status;
+	int retry_publish_status;
 
+	if (cleanup_status_out)
+		*cleanup_status_out = 0;
 	if (!ops || !ops->set_power || !ops->set_isolation || !ops->publish)
 		return -EINVAL;
 
@@ -903,33 +932,49 @@ wireless_inic_radio_transition(int is_on, const wireless_inic_radio_ops_t *ops,
 		 */
 		isolation_status = ops->set_isolation(context, 1);
 		if (isolation_status != 0) {
-			(void)ops->set_power(context, 0);
+			/* Power-off is still required when isolation cannot be confirmed. */
+			power_status = ops->set_power(context, 0);
+			if (cleanup_status_out)
+				*cleanup_status_out = power_status;
 			return isolation_status;
 		}
 		power_status = ops->set_power(context, 1);
 		if (power_status != 0) {
 			/* The failed command may have changed radio hardware partially. */
-			(void)ops->set_power(context, 0);
+			cleanup_status = ops->set_power(context, 0);
+			if (cleanup_status_out)
+				*cleanup_status_out = cleanup_status;
 			return power_status;
 		}
 		if (ops->prepare_on) {
 			prepare_status = ops->prepare_on(context);
 			if (prepare_status != 0) {
 				/* Do not expose the radio when its configured power was rejected. */
-				(void)ops->set_isolation(context, 1);
-				(void)ops->set_power(context, 0);
+				isolation_status = ops->set_isolation(context, 1);
+				power_status = ops->set_power(context, 0);
+				cleanup_status = wireless_radio_status_merge(
+					isolation_status, power_status);
+				if (cleanup_status_out)
+					*cleanup_status_out = cleanup_status;
 				return prepare_status;
 			}
 		}
 		isolation_status = ops->set_isolation(context, 0);
 		if (isolation_status != 0) {
-			/* Best-effort fail-closed rollback; preserve the original cause. */
-			(void)ops->set_isolation(context, 1);
-			(void)ops->set_power(context, 0);
+			/* Best-effort fail-closed rollback; preserve its first failed step. */
+			cleanup_status = ops->set_isolation(context, 1);
+			power_status = ops->set_power(context, 0);
+			cleanup_status = wireless_radio_status_merge(
+				cleanup_status, power_status);
+			if (cleanup_status_out)
+				*cleanup_status_out = cleanup_status;
 			return isolation_status;
 		}
 	} else {
-		power_status = wireless_inic_radio_disable_hardware(ops, context);
+		power_status = wireless_inic_radio_disable_hardware_report_cleanup(
+			ops, context, &cleanup_status);
+		if (cleanup_status_out)
+			*cleanup_status_out = cleanup_status;
 		if (power_status != 0)
 			return power_status;
 	}
@@ -940,21 +985,38 @@ wireless_inic_radio_transition(int is_on, const wireless_inic_radio_ops_t *ops,
 			/*
 			 * The failed publish may already have changed NVRAM before a
 			 * later close/lock error. Keep the radio isolated and powered
-			 * off; republish OFF only after the power rollback succeeds.
+			 * off; republish OFF only after power rollback succeeds.
 			 */
-			(void)ops->set_isolation(context, 1);
+			isolation_status = ops->set_isolation(context, 1);
 			power_status = ops->set_power(context, 0);
-			if (power_status == 0)
-				(void)ops->publish(context, 0);
+			cleanup_status = wireless_radio_status_merge(
+				isolation_status, power_status);
+			if (power_status == 0) {
+				retry_publish_status = ops->publish(context, 0);
+				cleanup_status = wireless_radio_status_merge(
+					cleanup_status, retry_publish_status);
+			}
 		} else {
-			/* Hardware is already isolated and off; retry the idempotent
-			 * state write in case the first failure happened after commit.
+			/*
+			 * Hardware is already isolated and off; retain a failed retry
+			 * separately so the caller can report incomplete state repair.
 			 */
-			(void)ops->publish(context, 0);
+			cleanup_status = ops->publish(context, 0);
 		}
+		if (cleanup_status_out)
+			*cleanup_status_out = cleanup_status;
 		return publish_status;
 	}
 	return 0;
+}
+
+/* Preserve the existing policy helper interface for current callers/tests. */
+static inline int
+wireless_inic_radio_transition(int is_on, const wireless_inic_radio_ops_t *ops,
+			       void *context)
+{
+	return wireless_inic_radio_transition_report_cleanup(
+		is_on, ops, context, NULL);
 }
 
 /*

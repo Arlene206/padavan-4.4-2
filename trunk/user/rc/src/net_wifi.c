@@ -949,13 +949,14 @@ mlme_radio_rt_apply(int is_on)
 	 */
 	context.ifname = wifname;
 	{
-		int status = wireless_inic_radio_transition(
-			is_on, &wireless_inic_radio_ops, &context);
+		int cleanup_status = 0;
+		int status = wireless_inic_radio_transition_report_cleanup(
+			is_on, &wireless_inic_radio_ops, &context, &cleanup_status);
 
 		if (status != 0) {
 			logmessage(LOGNAME,
-				   "2.4GHz iNIC radio transition incomplete (requested=%d, status=%d)",
-				   !!is_on, status);
+				   "2.4GHz iNIC radio transition incomplete (requested=%d, status=%d, fail-closed cleanup=%d)",
+				   !!is_on, status, cleanup_status);
 			return wireless_radio_normalize_error(status);
 		}
 	}
