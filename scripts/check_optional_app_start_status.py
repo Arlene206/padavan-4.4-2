@@ -291,6 +291,10 @@ def check_ralink_iappd_rc_shutdown_registration():
 def check_vlmcsd():
     source = VLM_SCRIPT.read_text()
     assert '. "$PROCESS_LIFECYCLE_LIB" || exit 127' in source
+    assert "pl_lifecycle_lock_acquire vlmcsd" in source
+    assert "pl_lifecycle_lock_release" in source
+    assert "vlmcsd_run_locked start" in source
+    assert 'vlmcsd 8>&- -A 30d -R 30d' in source
     assert "pl_process_state vlmcsd" in source
     assert "pl_wait_started vlmcsd 1 4 1" in source
     assert "pl_stop_named vlmcsd 3 2" in source
@@ -317,6 +321,8 @@ def check_vlmcsd():
 
     with tempfile.TemporaryDirectory(prefix="vlmcsd-start-") as tmp:
         base = Path(tmp)
+        lock_root = base / "locks"
+        lock_root.mkdir(mode=0o700)
         bin_dir = mock_bin(base / "bin")
         executable(bin_dir / "logger", """#!/bin/sh
 printf '%s\\n' "$*" >> "$MOCK_LOG"
@@ -405,6 +411,7 @@ exit "${MOCK_SLEEP_STATUS:-0}"
             "MOCK_PROC_STAT_FIELDS": proc_stat_fields,
             "PL_PROC_ROOT": str(proc_root),
             "PROCESS_LIFECYCLE_LIB": str(lifecycle_wrapper),
+            "PL_LIFECYCLE_LOCK_ROOT": str(lock_root),
         })
 
         # The detached launcher must preserve its own failure status.
