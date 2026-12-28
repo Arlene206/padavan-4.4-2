@@ -1390,7 +1390,8 @@ static int check_delayed_sigs(void)
 		}
 		if (events < 0) {
 			message(L_LOG, "invalid delayed init signal state");
-			return sigs_seen;
+			/* A corrupt snapshot may have discarded a shutdown request. */
+			pause_and_low_level_reboot(RB_HALT_SYSTEM);
 		}
 		if (events == 0)
 			return sigs_seen;

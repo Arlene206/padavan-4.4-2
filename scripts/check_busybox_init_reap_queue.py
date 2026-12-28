@@ -207,6 +207,12 @@ restore_failure = delayed[restore_start:restore_end]
 assert "init_signal_pending_restore(&pending_init_signals" in restore_failure
 assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in restore_failure
 assert "return sigs_seen" not in restore_failure
+invalid_state_start = delayed.index("if (events < 0)")
+invalid_state_end = delayed.index("if (events == 0)", invalid_state_start)
+invalid_state = delayed[invalid_state_start:invalid_state_end]
+assert "invalid delayed init signal state" in invalid_state
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in invalid_state
+assert "return sigs_seen" not in invalid_state
 assert "static void pause_and_low_level_reboot(unsigned magic) NORETURN;" in SOURCE
 assert "bb_got_signal" not in delayed
 assert delayed.index("INIT_SIGNAL_PENDING_SHUTDOWN") < delayed.index(
@@ -225,6 +231,25 @@ assert "volatile sig_atomic_t events" in SIGNAL_PENDING
 assert "pending->events |= flag" in SIGNAL_PENDING
 assert "pending->events = 0;" in SIGNAL_PENDING
 assert "The main loop" in SIGNAL_PENDING
+
+state_validation = section(
+    SIGNAL_PENDING,
+    "static inline int\ninit_signal_pending_state_is_valid",
+    "/* Return 1 when recorded",
+)
+assert "events < 0" in state_validation
+assert "(events & valid_events) != events" in state_validation
+assert "INIT_SIGNAL_PENDING_SHUTDOWN" in state_validation
+assert "init_signal_pending_shutdown_signal_valid" in state_validation
+assert "SIGTERM" in SIGNAL_PENDING and "SIGUSR1" in SIGNAL_PENDING
+for helper_start, helper_end in (
+    ("init_signal_pending_record(struct init_signal_pending *pending", "/* Caller blocks"),
+    ("init_signal_pending_take(struct init_signal_pending *pending", "/*\n * While waitfor()"),
+    ("init_signal_pending_take_urgent(struct init_signal_pending *pending", "/* Requeue"),
+):
+    helper = section(SIGNAL_PENDING, helper_start, helper_end)
+    assert "init_signal_pending_state_is_valid(pending)" in helper
+
 for test_name in (
     "test_collects_distinct_delayed_events",
     "test_coalesces_repeated_events_without_losing_other_events",
@@ -233,6 +258,7 @@ for test_name in (
     "test_ignores_unhandled_signals_and_rejects_invalid_state",
     "test_take_urgent_keeps_reload_and_ctrl_alt_del_pending",
     "test_take_urgent_handles_restart_without_clearing_deferred_events",
+    "test_rejects_corrupt_pending_state",
 ):
     assert f"static void {test_name}(void)" in SIGNAL_TEST, test_name
     assert f"{test_name}();" in SIGNAL_TEST, test_name

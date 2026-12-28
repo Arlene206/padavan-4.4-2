@@ -123,6 +123,48 @@ static void test_ignores_unhandled_signals_and_rejects_invalid_state(void)
 	assert(init_signal_pending_restore(&pending, (sig_atomic_t)-1, 0) == -1);
 }
 
+static void test_rejects_corrupt_pending_state(void)
+{
+	struct init_signal_pending pending = {0};
+	int shutdown_signal = 123;
+
+	/* Unknown positive bits are not a valid delayed-signal event batch. */
+	pending.events = (sig_atomic_t)0x10;
+	assert(!init_signal_pending_state_is_valid(&pending));
+	assert(init_signal_pending_take(&pending, &shutdown_signal) == (sig_atomic_t)-1);
+	assert(init_signal_pending_take_urgent(&pending, &shutdown_signal) == (sig_atomic_t)-1);
+	assert(init_signal_pending_record(&pending, SIGTERM) == -1);
+	assert(init_signal_pending_restore(&pending, 0, 0) == -1);
+	assert(pending.events == (sig_atomic_t)0x10);
+	assert(shutdown_signal == 123);
+
+	/* A negative/corrupt event word must also remain untouched. */
+	pending.events = (sig_atomic_t)-1;
+	assert(init_signal_pending_take(&pending, &shutdown_signal) == (sig_atomic_t)-1);
+	assert(pending.events == (sig_atomic_t)-1);
+
+	/* Shutdown metadata is valid only alongside a recognized shutdown flag. */
+	pending.events = INIT_SIGNAL_PENDING_SHUTDOWN;
+	pending.shutdown_signal = 0;
+	assert(init_signal_pending_take(&pending, &shutdown_signal) == (sig_atomic_t)-1);
+	pending.shutdown_signal = SIGCHLD;
+	assert(init_signal_pending_take_urgent(&pending, &shutdown_signal) == (sig_atomic_t)-1);
+
+	pending.events = INIT_SIGNAL_PENDING_HUP;
+	pending.shutdown_signal = SIGTERM;
+	assert(init_signal_pending_state_is_valid(&pending) == 0);
+	assert(init_signal_pending_take(&pending, &shutdown_signal) == (sig_atomic_t)-1);
+
+	/* A valid shutdown batch still preserves the exact reboot mode. */
+	pending.events = INIT_SIGNAL_PENDING_SHUTDOWN;
+	pending.shutdown_signal = SIGUSR2;
+	assert(init_signal_pending_state_is_valid(&pending));
+	assert(init_signal_pending_take(&pending, &shutdown_signal)
+	       == INIT_SIGNAL_PENDING_SHUTDOWN);
+	assert(shutdown_signal == SIGUSR2);
+	assert(pending.events == 0 && pending.shutdown_signal == 0);
+}
+
 int main(void)
 {
 	test_collects_distinct_delayed_events();
@@ -132,5 +174,6 @@ int main(void)
 	test_take_urgent_keeps_reload_and_ctrl_alt_del_pending();
 test_take_urgent_handles_restart_without_clearing_deferred_events();
 test_ignores_unhandled_signals_and_rejects_invalid_state();
+test_rejects_corrupt_pending_state();
 	return 0;
 }
