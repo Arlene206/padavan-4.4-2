@@ -1276,13 +1276,13 @@ jobs:
           assert [detach_port_compact.index(marker) for marker in detach_markers] == sorted(
               detach_port_compact.index(marker) for marker in detach_markers
           )
-                              alternate_detach_pos = detach_compact.index(
+          alternate_detach_pos = detach_compact.index(
               "alternate_status=wireless_guest_rollback_detach_bridge_port(rollback->alternate_bridge_ifname);"
           )
           primary_errno_pos = detach_compact.index("errno=-status;", alternate_detach_pos)
           primary_return_pos = detach_compact.index("returnstatus;", primary_errno_pos)
           assert alternate_detach_pos < primary_errno_pos < primary_return_pos
-assert "test_absent_guest_bridge_port_cleanup_is_idempotent" in guest_test
+          assert "test_absent_guest_bridge_port_cleanup_is_idempotent" in guest_test
           assert "test_guest_bridge_detach_preserves_syscall_errno" in guest_test
           assert "test_failed_local_guest_rollback_escalates_globally" in guest_test
           assert "wireless_guest_rollback_failure_requires_global_rollback" in guest_policy
