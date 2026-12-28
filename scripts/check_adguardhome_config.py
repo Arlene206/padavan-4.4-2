@@ -200,13 +200,19 @@ require("ADG_WORKDIR='/etc/storage/AdGuardHome'" in script and
         'chmod 700 "$adg_work_dir"' in workdir_prepare and
         'return 1' in workdir_prepare,
         "AdGuardHome working directory must be persistent, launcher-owned, non-symlink and mode 0700")
+restart_preflight = function_body(script, "adg_prepare_restart_start_config() {")
 require('if ! getconfig; then' in start and 'adg_read_redirect_mode || {' in start and
-        'adg_start_redirect_snapshot=1' in start and 'if ! adg_prepare_workdir; then' in start and
+        'adg_start_redirect_snapshot=1' in start and
+        'adg_prepare_workdir' in start and
+        'if [ "$adg_start_uses_restart_preflight" != 1 ] && ! adg_prepare_workdir; then' in start and
         'if ! set_iptable; then' in start and
         start.index('if ! getconfig; then') < start.index('adg_read_redirect_mode || {') <
-        start.index('if ! adg_prepare_workdir; then') < start.index('if ! set_iptable; then') <
-        start.index('if ! change_dns; then') < start.index('AdGuardHome -c "$adg_file"'),
-        "startup must validate persistent data storage before firewall, resolver and daemon effects")
+        start.index('adg_start_redirect_snapshot=1') < start.index('if ! set_iptable; then') <
+        start.index('if ! change_dns; then') < start.index('AdGuardHome -c "$adg_file"') and
+        'if ! getconfig; then' in restart_preflight and
+        'adg_read_redirect_mode' in restart_preflight and
+        'adg_prepare_workdir' in restart_preflight,
+        "direct start and restart must validate persistent data/config before firewall, resolver and daemon effects")
 require('nvram get adg_redirect' not in script,
         "legacy unchecked redirect-selector reads must not remain in the launcher")
 require('adg_create_private_stage_dir "$adg_dns_parent" "adg-dns-config"' in dns_update and
