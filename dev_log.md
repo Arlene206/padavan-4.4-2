@@ -1,3 +1,13 @@
+## 2026-12-28 — Revalidate WireGuard remote starts against live AP/router mode
+
+- Parent main: `4c31abc67bd653b7985fb435dc45cc6dc34bf4a8`; result: `f2aa97c24bb33e9dc7b1ee56a565b5f2a2c7c66c`.
+- Found a router-to-AP race in the generic remote-listener launch gate. WireGuard relied on the process-local `vpn_server_runtime_start_allowed` snapshot from boot or the last firewall refresh; unlike VPN-server startup, this gate did not read live AP/router mode. A queued WireGuard restart could run before the mode-transition firewall/WAN notification and reuse a stale router grant.
+- Added a checked live-mode policy function and made `services_remote_listener_start_status()` fail closed on AP or unreadable mode, latching cached authorization to denied until a successful firewall/WAN refresh grants it again. Added GNU89 policy cases and tightened the remote-listener source checker.
+- Exact-SHA Firewall Startup #52318729309 PASS, including compilation/execution of `firewall_startup_policy.c` and the updated source checker; WireGuard lifecycle #52318729716 PASS. An isolated GNU89 `-Wall -Wextra -Werror -fsanitize=address,undefined` policy regression also PASS. At last exact-head poll, 36/45 workflows completed PASS, 9 were still running, and no failures were reported.
+- XY-C1 #52318729378 and DBDC #52318729852 were still building on this source SHA; Build/TRX/artifact L3 is not yet claimed. No full local checkout was available (clone failed because github.com DNS could not resolve); router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-28 — Propagate factory EEPROM post-write verification failures
 
 - Parent main: `2059bc6a39d48687443b5f0096171c46d9f90e22`; result: THIS COMMIT.

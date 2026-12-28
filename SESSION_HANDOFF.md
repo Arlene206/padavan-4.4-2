@@ -5,28 +5,35 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Current parent: `2059bc6a39d48687443b5f0096171c46d9f90e22`; this slice fixes failure reporting in factory EEPROM setters, with no change to the backup or PR state.
-- Parent product/source SHA `d1205500fc7507507d44e98168c7f6aafde3d6e8` has completed Build/TRX/artifact validation: XY-C1 run #52315867514 passed and uploaded artifact `XY-C1-firmware-d1205500fc7507507d44e98168c7f6aafde3d6e8`; DBDC run #52315867363 passed both JCG-Q10Pro/MT7915 and JCG-836PRO/MT7615 jobs and uploaded both artifacts. The 2059bc6 documentation/CI repair SHA did not trigger a production build (Build/TRX steps skipped because product sources were unchanged).
-- Exact-head Actions on parent `2059bc6`: HTTPD Authentication, Wireless Radio State, Firewall Startup, DNSMasq lifecycle, Workflow File Size Guard, AI handoff and XY-C1 workflow were green; XY-C1's run on 2059 was host-only/skipped production Build because it contained no product-source changes.
+- Current main/source commit: `f2aa97c24bb33e9dc7b1ee56a565b5f2a2c7c66c`; parent `4c31abc67bd653b7985fb435dc45cc6dc34bf4a8` fixed discarded factory EEPROM readback failures in `set_wired_mac`, `set_wireless_mac` and `set_wireless_cc`.
+- The new source fix closes a router-to-AP race at the shared remote-listener start boundary. WireGuard previously consumed a process-local authorization bit last updated at boot/firewall refresh, without re-reading live AP/router mode; a per-service restart could therefore run before the queued firewall/WAN transition refresh and reuse stale router authorization.
 - Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only. PR #1 remains closed/unmerged.
+- Previous product-source SHA `d1205500fc7507507d44e98168c7f6aafde3d6e8` passed XY-C1 Build/TRX/artifact and both DBDC JCG-Q10Pro/MT7915 + JCG-836PRO/MT7615 Build/TRX/artifact jobs. Later source SHAs `4c31abc` and `f2aa97c` each changed product C and require their own current-head production validation.
+- Exact push Actions on `f2aa97c`: 45 runs observed, 36 completed PASS and 9 in progress, with no completed failures at the last poll. Firewall Startup #52318729309 PASS (including the GNU89 firewall policy regression and updated remote-listener source checker); WireGuard lifecycle #52318729716 PASS. XY-C1 #52318729378 was building; DBDC #52318729852 had both board builds in progress.
+- The earlier EEPROM source SHA `4c31abc` had 19 Actions observed: 15 PASS, 2 cancelled, and XY-C1 #52318558235 plus DBDC #52318558396 still building at the last poll. Its production build result is superseded for current-head validation by `f2aa97c`.
+- No full local checkout is available: a direct GitHub clone attempt failed because this environment could not resolve github.com. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-- `set_wired_mac`, `set_wireless_mac`, and `set_wireless_cc` wrote factory MTD data then called their corresponding read/validation helper, but discarded the helper's return value. A read failure or invalid EEPROM content could therefore produce CLI exit status 0.
-- This commit adds an adapter to return the first nonzero write/readback status, uses it in all three setters, adds GNU89 regression cases, and extends `check_eeprom_mtd_read_policy.py` to require the failure-propagation order in each production caller.
-- The existing `eeprom-mtd-read-policy` workflow compiles `eeprom_mtd_read_policy.c` and runs the production integration checker whenever `ralink.c`, the policy header, test, or checker changes.
+- `services_remote_listener_start_status()` trusted `vpn_server_runtime_start_allowed`, a cached value set at boot or a completed runtime firewall refresh. Unlike the VPN-server's own locked start path, the generic WireGuard gate did not re-read the current AP/router mode.
+- During router-to-AP transition, a queued WireGuard restart could be serviced before `RCN_RESTART_FIREWALL` / WAN refresh revoked the cached authorization, allowing a remote listener to start against stale router-mode policy.
+- Added `firewall_startup_policy_remote_listener_start_status()`: remote starts require the cached runtime grant, a successful live mode read, and current router mode. `services_remote_listener_start_status()` now reads the mode on every remote start and latches the runtime authorization closed on AP or unknown mode. Returning to router mode cannot reuse stale permission; only a successful firewall/WAN runtime refresh can grant it again.
+- Added GNU89 policy cases for router allow, AP deny, mode-read errors, revoked authorization, and malformed authorization values. Updated `check_firewall_remote_service_revocation.py` to pin the live mode read, fail-closed latch, and regression test.
 
 ## Verification boundary
 
-- Pre-publication structural assertions pin each setter's checked MTD write, corresponding readback call, combined status check, explicit error return, and success return only after verification. The policy test covers zero, positive, and negative statuses.
-- No local full firmware checkout is available. The new exact-SHA EEPROM workflow and product Build/TRX validation must pass before claiming the source fix fully validated; parent d120550's builds validate only the previous product source. Physical-router L4 remains NOT VERIFIED.
+- Local isolated policy regression: `cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined` and the six policy cases PASS.
+- Exact SHA `f2aa97c`: Firewall Startup and WireGuard lifecycle workflows PASS. The Firewall Startup run compiled and executed `firewall_startup_policy.c`, and the remote-listener source checker passed. At the last all-workflow poll, 36/45 Actions were PASS, 9 remained in progress, no failures were reported; XY-C1 and both DBDC builds had not completed.
+- No local full repository build or MIPS build is claimed. Product Build/TRX/artifact validation must pass on `f2aa97c` before L3 is claimed. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and query all push Actions for that exact SHA. Verify the EEPROM MTD exact-read/write policy workflow and inspect any failure logs.
-2. Confirm XY-C1 and Wireless DBDC production Build/TRX/artifact jobs ran on the new product-source SHA, not merely on parent d120550 or docs-only 2059bc6. Inspect uploaded artifact names/sizes.
-3. Continue caller-backed review of factory EEPROM operations and other direct RC aliases only where a concrete error/locking invariant is established. Do not repeat completed startup recovery or prior alias audits.
-4. Keep main-only atomic commits. Never create development branches/PRs or modify the immutable backup.
+1. Poll all push Actions for exact main SHA `f2aa97c24bb33e9dc7b1ee56a565b5f2a2c7c66c`; investigate and fix any real failure rather than waiting on unrelated queued jobs.
+2. Confirm XY-C1 #52318729378 and both Wireless DBDC board builds in #52318729852 reach successful Build, TRX verification, and artifact upload. Inspect artifact names and sizes before recording L3.
+3. Check the remaining exact-SHA workflow results, especially AP/router mode, NVRAM transaction, process lifecycle and USB storage checks.
+4. Continue caller-backed RC/network-state review for one independent concrete defect. Do not repeat the completed radio-alias or direct storage-service alias audits.
+5. Keep each logical task to one complete Git tree and commit, then advance main with non-forced expected-SHA CAS. Never create a development branch/PR or modify the immutable backup.
+
 
 ## Mandatory handoff checkpoint
 
