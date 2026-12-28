@@ -405,8 +405,25 @@ require('get_wan_unit_value_int_status(unit,"man_mtu",&man_mtu)' in wanx_start_c
         "MAN MTU must use checked NVRAM reads")
 require(wanx_start.index("if (nvram_status != 0)") < wanx_start.index("wan_static_ipv4_snapshot("),
         "MAN MTU read errors must stop before address snapshot/client setup")
-require("return nvram_status" in wanx_start,
-        "MAN MTU read errors must propagate to the launch caller")
+man_mtu_failure = wanx_start_compact.index("if(nvram_status!=0)")
+man_mtu_publish = wanx_start_compact.index(
+    'publish_status=wan_nvram_int_temp_status("wanx_err",1);',
+    man_mtu_failure,
+)
+man_mtu_publish_merge = wanx_start_compact.index(
+    "launch_status=route_status_accumulate(launch_status,publish_status);",
+    man_mtu_publish,
+)
+man_mtu_cause_merge = wanx_start_compact.index(
+    "launch_status=route_status_accumulate(launch_status,nvram_status);",
+    man_mtu_failure,
+)
+man_mtu_return = wanx_start_compact.index("returnlaunch_status;", man_mtu_publish_merge)
+require(
+    man_mtu_failure < man_mtu_cause_merge < man_mtu_publish
+    < man_mtu_publish_merge < man_mtu_return,
+    "MAN MTU read errors must preserve the read cause, republish wanx_err=1, and return the accumulated status",
+)
 wan_start = " ".join(function_body_at_column_zero_terminator(source, "start_wan_internal(int *remote_service_status_out)").split())
 wan_start_compact = "".join(wan_start.split())
 mtu_read_call = 'get_wan_unit_value_int_status(unit,"mtu",&wan_mtu)'
