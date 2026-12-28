@@ -5,6 +5,35 @@
 #include "process_presence_start_policy.h"
 
 static void
+test_watchdog_recovery_requires_consecutive_confirmed_absence(void)
+{
+	int streak;
+
+	streak = process_presence_absence_streak_update(
+		0, PROCESS_PRESENCE_ABSENT);
+	assert(streak == 1);
+	streak = process_presence_absence_streak_update(
+		streak, PROCESS_PRESENCE_UNKNOWN);
+	assert(streak == 0);
+	streak = process_presence_absence_streak_update(
+		streak, PROCESS_PRESENCE_ABSENT);
+	assert(streak == 1);
+	streak = process_presence_absence_streak_update(
+		streak, PROCESS_PRESENCE_ABSENT);
+	assert(streak == PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS);
+	streak = process_presence_absence_streak_update(
+		streak, PROCESS_PRESENCE_ABSENT);
+	assert(streak == PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS);
+
+	assert(process_presence_absence_streak_update(
+		1, PROCESS_PRESENCE_RUNNING) == 0);
+	assert(process_presence_absence_streak_update(
+		1, (enum process_presence)9) == 0);
+	assert(process_presence_absence_streak_update(-1,
+		PROCESS_PRESENCE_ABSENT) == 1);
+}
+
+static void
 test_start_status_preserves_launch_and_inventory_failures(void)
 {
 	assert(process_presence_start_status_for_action(
@@ -86,6 +115,7 @@ main(void)
 	assert(PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS == 1);
 	assert(PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS == 1);
 	assert(PROCESS_PRESENCE_START_PROBE_ATTEMPTS == 4);
+	test_watchdog_recovery_requires_consecutive_confirmed_absence();
 	test_detached_daemon_start_requires_confirmed_presence();
 	test_pidfile_readiness_requires_a_verified_executable_identity();
 	test_only_pidfile_publication_eagain_is_retryable();

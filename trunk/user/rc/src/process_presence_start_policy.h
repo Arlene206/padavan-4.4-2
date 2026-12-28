@@ -12,6 +12,23 @@ enum process_presence_start_action {
 	PROCESS_PRESENCE_START_NOTIFY = 1
 };
 
+#define PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS 2
+
+/* Only consecutive, confirmed ABSENT scans count toward watchdog recovery.
+ * RUNNING, UNKNOWN and invalid states all break the absence streak. */
+static inline int
+process_presence_absence_streak_update(int previous_streak,
+				       enum process_presence presence)
+{
+	if (presence != PROCESS_PRESENCE_ABSENT)
+		return 0;
+	if (previous_streak < 0)
+		return 1;
+	if (previous_streak >= PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS)
+		return PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS;
+	return previous_streak + 1;
+}
+
 static inline enum process_presence_start_action
 process_presence_start_action_for_state(enum process_presence presence)
 {

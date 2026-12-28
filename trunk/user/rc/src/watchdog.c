@@ -1090,6 +1090,8 @@ static void httpd_process_check(void)
 	scan_error = snapshot.error;
 	process_snapshot_release(&snapshot);
 	action = process_presence_start_action_for_state(presence);
+	httpd_missing = process_presence_absence_streak_update(
+		httpd_missing, presence);
 	if (action == PROCESS_PRESENCE_START_ABORT) {
 		logmessage("watchdog",
 			   "skipping HTTPD recovery because process inventory is unknown (error=%d)",
@@ -1097,11 +1099,6 @@ static void httpd_process_check(void)
 		return;
 	}
 	httpd_is_run = (action == PROCESS_PRESENCE_START_NOTIFY);
-
-	if (!httpd_is_run)
-		httpd_missing++;
-	else
-		httpd_missing = 0;
 
 	if (httpd_missing == 1)
 		return;
@@ -1145,18 +1142,16 @@ dnsmasq_process_check(void)
 	scan_error = snapshot.error;
 	process_snapshot_release(&snapshot);
 	action = process_presence_start_action_for_state(presence);
+	dnsmasq_missing = process_presence_absence_streak_update(
+		dnsmasq_missing, presence);
 	if (action == PROCESS_PRESENCE_START_ABORT) {
 		logmessage("watchdog",
 			   "skipping DNSMasq recovery because process inventory is unknown (error=%d)",
 			   scan_error ? scan_error : EIO);
 		return;
 	}
-	if (action == PROCESS_PRESENCE_START_NEW)
-		dnsmasq_missing++;
-	else
-		dnsmasq_missing = 0;
 
-	if (dnsmasq_missing > 1) {
+	if (dnsmasq_missing >= PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS) {
 		dnsmasq_missing = 0;
 		logmessage("watchdog", "dnsmasq is missing, start again!");
 		start_status = start_dns_dhcpd(0);

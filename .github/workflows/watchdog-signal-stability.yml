@@ -138,6 +138,14 @@ jobs:
             trunk/user/rc/src/tests/rc_io_retry_policy.c \
             -o /tmp/rc-io-retry-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
+      - name: Compile and run process presence and watchdog debounce regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/process_presence_start_policy.c \
+            -o /tmp/process-presence-start-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/process-presence-start-policy
       - name: Compile and run GNU89 signal deferral policy regression
         run: |
           set -eu
@@ -503,6 +511,24 @@ jobs:
                          "PROCESS_PRESENCE_UNKNOWN", "(enum process_presence)7"):
               assert marker in presence_test
           assert "PROCESS_PRESENCE_START_ABORT" in presence_policy
+          assert "#define PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS 2" in presence_policy
+          assert "process_presence_absence_streak_update" in presence_test
+          assert "test_watchdog_recovery_requires_consecutive_confirmed_absence();" in presence_test
+          httpd_recovery = body(watchdog, "httpd_process_check(void)")
+          dnsmasq_recovery = body(watchdog, "dnsmasq_process_check(void)")
+          for recovery_body, counter_name in (
+              (httpd_recovery, "httpd_missing"),
+              (dnsmasq_recovery, "dnsmasq_missing"),
+          ):
+              streak_update = recovery_body.index(
+                  "process_presence_absence_streak_update("
+              )
+              inventory_abort = recovery_body.index(
+                  "if (action == PROCESS_PRESENCE_START_ABORT)"
+              )
+              assert streak_update < inventory_abort
+              assert counter_name + "++" not in recovery_body
+          assert "dnsmasq_missing >= PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS" in dnsmasq_recovery
           handler = body(watchdog, "catch_sig_watchdog(int sig)")
           assert "watchdog_record_signal(&wd_pending_events, sig)" in handler
           for forbidden in ("watchdog_on_timer(", "watchdog_on_sighup(",
