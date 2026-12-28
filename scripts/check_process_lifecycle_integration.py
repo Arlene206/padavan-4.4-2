@@ -2999,7 +2999,8 @@ for body, process_name in ((di_notify, "detect_internet"), (dl_notify, "detect_l
     assert "PROCESS_PRESENCE_START_NOTIFY" in body
     assert "skipping start/notification because process inventory is unknown" in body
     assert "pids(" not in body
-assert "return operation_error;" in di_notify
+assert di_notify.count("detect_internet_operation_result(operation_error);") == 2
+assert "return operation_error;" not in di_notify
 assert "operation_error = detect_internet_operation_error(-1, scan_error);" in di_notify
 assert 'process_inventory_scan("detect_wan", &snapshot)' in wan_gateway_start
 assert "scan_error = snapshot.error;" in wan_gateway_start
