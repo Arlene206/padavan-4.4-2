@@ -54,6 +54,15 @@ detect_internet_read_int_setting(detect_internet_nvram_get_fn get_value,
  */
 
 /*
+ * Declared before the snapshot reader, which composes this endpoint helper.
+ */
+static inline int
+detect_internet_read_endpoint(detect_internet_nvram_get_fn get_value,
+			      void *context, const char *address_key,
+			      const char *port_key, char *address,
+			      size_t address_size, int *port);
+
+/*
  * Read all probe endpoints and the poll selector under one NVRAM transaction.
  * Per-endpoint copies alone do not prevent a concurrent update from combining
  * an address from one configuration generation with a port from another.
