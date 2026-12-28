@@ -2,44 +2,50 @@
 
 > Startup recovery and the main/backup audit were completed once. Do not repeat them.
 
-## Repository state
+## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Latest product-source commit: `fbb9b7957af431861578c1ed2d4295eba8518611`; parent: `933bc1d94435ac158d30c67ec5ba6b062944039c`.
-- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. PR #1 remains closed/unmerged.
-- Four atomic DHCPv6 source commits in the current work sequence:
-  - `c9ff7d1901f96c9dead6c5883c94e4ab25bb1ba8` — clear a deferred Solicit retransmission after an accepted Advertise, so the client progresses to Request rather than retransmitting a superseded Solicit.
-  - `22a194c5f8656104cb25ef94804ea2339ca458cc` — preserve the already-expired Solicit deadline when calculating the Advertise collection window; token-bucket waiting must not extend that protocol window.
-  - `933bc1d94435ac158d30c67ec5ba6b062944039c` — clear a deferred retransmission after a valid Reply before local IA/script retry scheduling; local retry delay must not be bypassed by the stale token-wait fast path.
-  - `fbb9b7957af431861578c1ed2d4295eba8518611` — discard fractional idle refill credit whenever a send consumes from a full token bucket; a partially accumulated full-bucket idle interval must not shorten the next refill delay after the burst is drained.
-- Each source task used a complete Git tree/atomic commit with the prior main SHA as parent, followed by a non-forced expected-SHA ref update. The first three tasks changed `dhcp6c.c`, its rate-limit policy/test and the integration checker; the fourth changed the shared rate-limit policy, regression test and checker.
-- Caller-backed review revisited RC/PID1 wait/child supervision, process-pidfile state, DHCPv6 startup rollback, WAN route status separation, and IPv4 DHCP callback publication. No additional reproducible defect was confirmed in those reviewed paths; avoid repeating those audits without a new lead.
+- Current main: `3ad19ffa76757d1673965fe13fa88b5ef338c2a6` (source commit, parent `1f11bb6bac0cea04d90b2e6a32313852501a72a0`).
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged. PR #1 remains closed/unmerged.
+- Latest product-source change `3ad19ffa`: `aria_process_state_once()` now returns ABSENT after a complete, stable procfs scan proves there are no managed Aria2 candidates, before requiring the storage config/download roots. A live verified daemon still requires both storage identities to remain stable. This follows the existing source comment and fixes the pre-publication startup case.
+- Previous DHCPv6 source commits in this work sequence:
+  - `c9ff7d1901f96c9dead6c5883c94e4ab25bb1ba8` — clear deferred Solicit retransmission after accepted Advertise.
+  - `22a194c5f8656104cb25ef94804ea2339ca458cc` — preserve the expired Solicit deadline when calculating the Advertise collection window.
+  - `933bc1d94435ac158d30c67ec5ba6b062944039c` — clear stale deferred retransmission after valid Reply before scheduling bounded IA/script retries.
+  - `fbb9b7957af431861578c1ed2d4295eba8518611` — discard fractional idle refill credit while the DHCPv6 token bucket is full.
+- Every source task above used one complete Git tree and atomic commit, followed by a non-forced expected-SHA update to main. The immutable backup was not touched.
 
-## Exact-SHA verification
+## Active task
 
-- Latest SHA `fbb9b7957af431861578c1ed2d4295eba8518611` Actions observed:
-  - DHCPv6 IA publication/delegated-prefix retry #52340678706 — `in_progress`. The DHCPv6 transmit rate-limit policy compile/run and source integration checker steps are completed `success`; subsequent packet-info and rollback checks were still running/pending.
-  - XY-C1 Firmware Validation #52340678636 — `in_progress`; its cross-build job had not yet reached Build XY-C1. TRX verification and artifact upload were pending.
-  - HTTPD Authentication/Security #52340678792 — `in_progress`.
-  - Process lifecycle inventory #52340678606 — `in_progress`.
-  - USB storage hotplug #52340678600 — `in_progress`.
-  - NVRAM transaction audit #52340678582 — `in_progress`.
-- On the immediate parent product-source SHA `933bc1d94435ac158d30c67ec5ba6b062944039c`, the DHCPv6 Reply script retry, DHCPv6 IA publication/source integration, DHCPv6 client configuration, BusyBox udhcpc event script, HTTPD, WAN DHCP callback, process inventory, NVRAM and USB storage workflows all completed PASS. Those results validate the parent only; fbb's updated rate-limit policy has its own exact-head Actions now running.
-- Earlier SHA `22a194c5f8656104cb25ef94804ea2339ca458cc` completed XY-C1 Build, TRX verification and artifact upload, but that evidence predates the valid-Reply and full-bucket rate-limit fixes and cannot be reused for `fbb9b795`.
-- The exact-head fbb DHCPv6 run compiled and ran the transmit rate-limit regression with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; it PASSed. The source integration checker also PASSed.
-- L3 for latest SHA `fbb9b795`: PENDING exact-head XY-C1 Build/TRX/artifact. Physical-router L4 remains NOT VERIFIED. No local full firmware build is claimed.
+- Aria2 process inventory regression `3ad19ffa` is implemented and its dedicated Actions test passed. The former ordering made a fully empty daemon inventory appear UNKNOWN when `/mnt/aria` had not yet been published, even though storage publication is part of startup after the process-state check. The source and checker were changed together; the existing shell regression already covers an absent daemon with an unpublished storage directory.
+- A concurrent documentation-only commit `1f11bb6` failed its AI handoff-documentation check because it renamed the required heading `## Current repository state` to `## Repository state`. Restore the exact checker contract in this handoff and confirm the repair commit's Actions.
+- Caller-backed review of WAN/IPTV DHCP retry-marker preflight, BOUND publication rollback and the optional 6rd reverse snapshot found no additional reproducible defect in this pass. The code currently latches retry markers before interface/route mutation, leaves them pending across snapshot-abort paths, and uses captured route ownership for rollback. Continue only with a concrete new failure mode; do not repeat the same audit.
+
+## Verification boundary
+
+- Exact source SHA `3ad19ffa76757d1673965fe13fa88b5ef338c2a6`:
+  - Aria2 executable identity lifecycle #52341500991 — PASS.
+  - Aria2 path confinement build regression #52341500970 — PASS.
+  - Process inventory and lifecycle fail-closed regression #52341500977 — PASS.
+  - Process lifecycle inventory #52341501184 — PASS.
+  - HTTPD authentication/security #52341501007 — PASS.
+  - USB storage hotplug #52341500772 — PASS.
+  - Storage file leaf no-follow #52341501097 — PASS.
+  - XY-C1 Firmware Validation #52341500965 — PENDING at last poll; Build XY-C1 still running; TRX verification and artifact upload had not started.
+- DHCPv6 IA publication/rate-limit workflow #52340678706 on exact source SHA `fbb9b7957af431861578c1ed2d4295eba8518611` — PASS, including the GNU89/`-Werror`/ASan/UBSan rate-limit test and source integration checker.
+- Documentation workflow on `1f11bb6` failed because the required current-state heading was absent. This handoff repair must itself pass its exact-head Actions before the documentation contract can be marked green.
+- L3 is NOT VERIFIED for `3ad19ffa`: the exact-head XY-C1 Build/TRX/artifact job is still pending. No full local firmware build or physical-router L4 test is claimed.
 
 ## Exact first action for the next GPT
 
-1. Poll exact-SHA runs #52340678706, #52340678636, #52340678792, #52340678606, #52340678600 and #52340678582 for `fbb9b7957af431861578c1ed2d4295eba8518611`. Inspect and fix any actual failed step; do not infer completion from the parent SHA.
-2. Confirm XY-C1 Build, TRX verification and artifact upload on this exact SHA before claiming L3. Do not transfer artifacts from `22a194c5` or `933bc1d`.
-3. Continue caller-backed review of physical WAN/IPTV DHCP BOUND/renew publication and rollback, especially how retry-marker publication composes with the reverse NVRAM snapshot on `snapshot_publication_failed`. Implement only a demonstrated defect with a regression test.
-4. Keep one logical task per complete Git tree/commit, update main only through non-forced expected-SHA CAS, and verify exact-head Actions. Do not alter the immutable backup.
-5. No full local firmware build or physical-router test is claimed. L4 remains unverified.
+1. Poll the documentation-repair commit's exact-SHA Actions; confirm the AI handoff checker passes and inspect any failure rather than assuming the heading repair is sufficient.
+2. Poll XY-C1 run #52341500965 for `3ad19ffa76757d1673965fe13fa88b5ef338c2a6`; verify Build XY-C1, TRX output and artifact upload before recording L3 PASS.
+3. Continue from the WAN/IPTV DHCP callback stability workflow if a concrete retry-marker / rollback defect is identified. Existing BOUND, RENEW and reverse-snapshot paths were reviewed; no new code change is justified without a reproducer.
+4. Continue the source → regression → atomic commit → exact-SHA Actions loop. Main only, non-forced expected-SHA update; never alter the immutable backup.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live main, this handoff and exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. If all facts and the first action remain accurate, do not create a no-op commit.
+Every session MUST inspect live main, this handoff and exact-head Actions before ending. Record material changes and one concrete next task. The checkpoint is mandatory; a document edit is conditional. If all facts and the first action remain accurate, do not create a no-op commit.
 
 ---
 

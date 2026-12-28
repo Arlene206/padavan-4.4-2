@@ -1,3 +1,11 @@
+## 2026-12-28 — Treat an empty Aria2 process inventory as absent before storage publication
+
+- Parent main: `1f11bb6bac0cea04d90b2e6a32313852501a72a0`; result: `3ad19ffa76757d1673965fe13fa88b5ef338c2a6`.
+- Found that `aria_process_state_once()` performed a complete procfs scan, but then required the configured storage config/download directories before checking whether any verified managed daemon existed. This contradicted its comment and existing shell regression: before `/mnt/aria` is published, an empty inventory should be ABSENT, not UNKNOWN, so startup can proceed to storage publication.
+- Reordered validation: recheck executable inode/path stability, return ABSENT for an empty verified candidate set, and require stable config/download directory identities only when a live candidate exists. Extended `scripts/check_aria2_process_identity.py` to enforce the ordering. Existing `aria2_process_identity.sh` regression covers an absent daemon with an unpublished storage path.
+- Exact 3ad Actions: Aria2 process identity #52341500991, path confinement build #52341500970, process lifecycle #52341500977, process inventory #52341501184, HTTPD #52341501007, USB storage #52341500772 and storage no-follow #52341501097 all PASS. XY-C1 firmware run #52341500965 remained in progress at handoff; Build/TRX/artifact are not yet verified.
+- Repaired handoff title/sections after documentation-only parent #1f11bb6 failed because `## Current repository state` was missing. Verify this documentation repair commit's exact-head Actions.
+ 
 ## 2026-12-28 — Discard full-bucket DHCPv6 rate-limit idle credit
 
 - Parent main: `933bc1d94435ac158d30c67ec5ba6b062944039c`; result: `fbb9b7957af431861578c1ed2d4295eba8518611`.
