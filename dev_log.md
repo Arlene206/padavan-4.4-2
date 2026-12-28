@@ -1,3 +1,10 @@
+## 2026-12-28 — Restore explicit atomic-main-commit handoff rule
+
+- Exact AI handoff docs run `#52409731681` on `b8b834e7f467f42692832cb38a430459439d5c73` failed because the handoff described complete-tree commits but omitted the validator-required phrase `one atomic main commit`.
+- Clarified the cross-session mandate: every logical source/test slice is one atomic main commit built from one complete Git tree, advanced with a non-forced `expected_sha` compare-and-swap.
+- On production source SHA `a507e2415806e0e8ce651b4285b7622df127ca9b`, XY-C1 `#52407976198` completed SUCCESS and both DBDC board jobs in `#52407976212` completed SUCCESS. Exact storage checker rerun `#52409731619` was IN_PROGRESS at the last poll.
+- This is a documentation-contract correction only; it changes no product source or regression behavior and triggers a new exact-head AI docs run.
+
 ## 2026-12-28 — Restore mandatory handoff checkpoint declaration
 
 - Exact AI handoff docs run `#52409385679` on `ccdbecadb63862f5ff91f546cc5721fb9704d0d5` failed because `SESSION_HANDOFF.md` described the end-of-session check but omitted the validator-required statement `The checkpoint is mandatory; a document edit is conditional.`.

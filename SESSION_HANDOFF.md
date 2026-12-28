@@ -64,7 +64,7 @@ Before ending a session, inspect live repository state and exact-head Actions re
 
 # Cross-session execution mandate
 
-Continue the same repository work across GPT conversations: recover once, then execute. Every logical source/test slice uses one complete Git tree and one commit, advanced through a non-forced compare-and-swap. Before context exhaustion, finish the safe current slice and record commit SHA, test evidence, CI state, and next concrete task. Do not ask the user what to do next.
+Continue the same repository work across GPT conversations: recover once, then execute. Every logical source/test slice is one atomic main commit built from one complete Git tree, advanced through a non-forced compare-and-swap with expected_sha. Before context exhaustion, finish the safe current slice and record commit SHA, test evidence, CI state, and next concrete task. Do not ask the user what to do next.
 
 ## Continuity constraints
 
