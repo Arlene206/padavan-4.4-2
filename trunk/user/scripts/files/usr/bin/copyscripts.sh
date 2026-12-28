@@ -56,7 +56,7 @@ cleanup_ca_trust_stage() {
 	return 0
 }
 
-/* Roll back every CA leaf changed by an interrupted publication. */
+# Roll back every CA leaf changed by an interrupted publication.
 rollback_ca_trust_stage() {
 	copyscripts_ca_rollback_stage_certs=$1
 	copyscripts_ca_rollback_live_dir=$2
