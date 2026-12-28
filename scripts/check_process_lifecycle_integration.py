@@ -3883,7 +3883,19 @@ assert httpd_stop < httpd_inventory < httpd_restart_gate < httpd_restart.index(
 assert "enum process_presence stopped_state;" in httpd_restart
 assert "httpd_lifecycle_lock_finish(lock_fd, status, \"restart\")" in httpd_restart
 assert "PROCESS_PRESENCE_START_ABORT" in watchdog_dnsmasq
-assert "PROCESS_PRESENCE_START_NEW" in watchdog_dnsmasq
+assert "process_presence_absence_streak_update(" in watchdog_httpd
+assert "process_presence_absence_streak_update(" in watchdog_dnsmasq
+assert "httpd_missing = process_presence_absence_streak_update(" in watchdog_httpd
+assert "dnsmasq_missing = process_presence_absence_streak_update(" in watchdog_dnsmasq
+assert "dnsmasq_missing >= PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS" in watchdog_dnsmasq
+assert "httpd_missing++" not in watchdog_httpd
+assert "dnsmasq_missing++" not in watchdog_dnsmasq
+for recovery_body in (watchdog_httpd, watchdog_dnsmasq):
+    streak_update = recovery_body.index("process_presence_absence_streak_update(")
+    inventory_abort = recovery_body.index("if (action == PROCESS_PRESENCE_START_ABORT)")
+    assert streak_update < inventory_abort
+assert "PROCESS_PRESENCE_ABSENCE_CONFIRMATIONS 2" in (repo_root / "process_presence_start_policy.h").read_text()
+assert "test_watchdog_recovery_requires_consecutive_confirmed_absence();" in (repo_root / "tests/process_presence_start_policy.c").read_text()
 assert "dnsmasq_missing = 0;" in watchdog_dnsmasq
 assert "PROCESS_PRESENCE_START_ABORT" in watchdog_start
 assert "already_running = (action == PROCESS_PRESENCE_START_NOTIFY);" in watchdog_start
