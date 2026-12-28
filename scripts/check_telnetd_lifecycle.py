@@ -150,9 +150,14 @@ assert restore_gate < restore_deny < restore_launch
 gate_helper = function_body(
     services, "services_protected_listener_start_status(const char *service_name)"
 )
-assert "firewall_startup_policy_protected_listener_start_status(" in gate_helper
+assert "get_ap_mode_status(&is_ap_mode)" in gate_helper
+assert "firewall_startup_policy_protected_listener_live_start_status(" in gate_helper
 assert "protected_listeners_boot_start_allowed" in gate_helper
+assert "firewall_startup_policy_runtime_listener_mode_state_matches(" in gate_helper
 assert "errno = status;" in gate_helper
+assert "test_protected_listener_live_mode_gate_requires_containment" in read(
+    "trunk/user/rc/src/tests/firewall_startup_policy.c"
+)
 
 firmware_adguard = function_body(
     dispatcher, "firmware_update_start_adguardhome(void)"

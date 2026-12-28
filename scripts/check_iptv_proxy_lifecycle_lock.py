@@ -213,7 +213,13 @@ assert "int services_protected_listener_start_status(const char *service_name);"
 assert "static int\\nservices_protected_listener_start_status(" not in SERVICES
 gate_start = SERVICES.rindex("services_protected_listener_start_status(const char *service_name)")
 listener_gate = body(SERVICES[gate_start:], "services_protected_listener_start_status(")
-assert "firewall_startup_policy_protected_listener_start_status(" in listener_gate
+assert "get_ap_mode_status(&is_ap_mode)" in listener_gate
+assert "firewall_startup_policy_protected_listener_live_start_status(" in listener_gate
+assert "firewall_startup_policy_runtime_listener_mode_state_matches(" in listener_gate
+assert "protected_listeners_boot_start_allowed = 0;" in listener_gate
+assert "test_protected_listener_live_mode_gate_requires_containment" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
 assert 'services_protected_listener_start_status("UDPXY")' in NET
 assert 'services_protected_listener_start_status("XUPnPD")' in NET
 protected_array_start = SERVICES.index(
