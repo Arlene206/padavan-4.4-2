@@ -363,7 +363,7 @@ jobs:
 
           for alias, event in (
               ("run_ftp", "RCN_RESTART_FTPD"),
-              ("run_nfsd", "RCN_RESTART_NFSD"),
+              ("run_nfsd", "RCN_RUN_NFSD"),
               ("run_firefly", "RCN_RESTART_ITUNES"),
               ("run_transmission", "RCN_RESTART_TRMD"),
               ("run_aria", "RCN_RESTART_ARIA"),
@@ -380,6 +380,7 @@ jobs:
           for event, operation in (
               ("RCN_RESTART_FTPD", "restart_ftpd()"),
               ("RCN_RESTART_NFSD", "restart_nfsd()"),
+              ("RCN_RUN_NFSD", "run_nfsd()"),
               ("RCN_RESTART_ITUNES", "restart_itunes()"),
               ("RCN_RESTART_TRMD", "restart_torrent()"),
               ("RCN_RESTART_ARIA", "restart_aria()"),

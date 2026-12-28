@@ -405,7 +405,15 @@ jobs:
           assert "void run_nfsd(void);" not in rc_header
           assert "int reload_nfsd(void);" in rc_header
           assert "void reload_nfsd(void);" not in rc_header
-          assert "notify_rc_status(RCN_RESTART_NFSD)" in rc_source
+          assert "notify_rc_status(RCN_RUN_NFSD)" in rc_source
+          run_nfsd_handler_marker = "else if (strcmp(entry->d_name, RCN_RUN_NFSD) == 0)"
+          run_nfsd_handler_offset = rc_source.index(run_nfsd_handler_marker)
+          run_nfsd_handler = rc_source[run_nfsd_handler_offset:rc_source.index(
+              "else if (strcmp(entry->d_name, RCN_RESTART_NFSD) == 0)",
+              run_nfsd_handler_offset,
+          )]
+          assert "run_nfsd()" in run_nfsd_handler
+          assert "restart_nfsd()" not in run_nfsd_handler
 
           # Safe-removal and hotplug callers already own storage.lock; they
           # must use the internal helpers rather than recursively locking.

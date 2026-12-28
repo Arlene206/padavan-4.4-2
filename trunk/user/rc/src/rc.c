@@ -5752,6 +5752,10 @@ handle_notifications(void)
 		}
 #endif
 #if defined(APP_NFSD)
+		else if (strcmp(entry->d_name, RCN_RUN_NFSD) == 0)
+		{
+			action_result = rc_notify_merge_action_result(action_result, run_nfsd());
+		}
 		else if (strcmp(entry->d_name, RCN_RESTART_NFSD) == 0)
 		{
 			action_result = rc_notify_merge_action_result(action_result, restart_nfsd());
@@ -6866,7 +6870,7 @@ main(int argc, char **argv)
 #endif
 #if defined(APP_NFSD)
 	else if (!strcmp(base, "run_nfsd")) {
-		ret = notify_rc_status(RCN_RESTART_NFSD);
+		ret = notify_rc_status(RCN_RUN_NFSD);
 	}
 #endif
 #if defined(APP_MINIDLNA)
