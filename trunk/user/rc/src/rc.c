@@ -6945,7 +6945,8 @@ main(int argc, char **argv)
 		ret = restart_dhcpd();
 	}
 	else if (!strcmp(base, "restart_vpn_server")) {
-		ret = restart_vpn_server();
+		/* Run in PID 1 so VPN authorization uses the established boot snapshot. */
+		ret = notify_rc_status(RCN_RESTART_VPNSVR);
 	}
 	else if (!strcmp(base, "restart_vpn_client")) {
 		ret = restart_vpn_client();

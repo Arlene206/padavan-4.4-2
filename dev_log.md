@@ -1,3 +1,12 @@
+## 2026-12-28 21:45 UTC+8 — Keep direct VPN server restart in PID 1
+
+- Parent main: `7952825e215644d88460a39488b490c4b5eae181`; result: THIS COMMIT.
+- Continued the RC alias caller trace and found `/sbin/restart_vpn_server` called `restart_vpn_server()` in the short-lived alias process. `start_vpn_server_locked()` checks `services_remote_listener_start_status()`, which reads PID 1's process-local firewall/WAN authorization snapshot. In a child process that flag is default-denied; restart can stop the running server and then refuse to relaunch it even when PID 1 had verified the prerequisites. The PID 1 `RCN_RESTART_VPNSVR` handler already owns the intended restart.
+- Changed the alias to enqueue `RCN_RESTART_VPNSVR`. Extended the Firewall Startup source contract to assert the direct alias forwards and the PID 1 handler dispatches `restart_vpn_server()`.
+- Exact parent-SHA `7952825e215644d88460a39488b490c4b5eae181` push Actions were queried: 60 runs returned, with no FAIL observed at the poll; most relevant runs were still queued/in progress. Those do not validate this commit. Local checkout/host suite unavailable; no compile or MIPS firmware result is claimed. Check fresh exact-head Firewall Startup and XY-C1/DBDC Actions.
+
+---
+
 ## 2026-12-28 21:43 UTC+8 — Route context-sensitive service aliases through PID 1
 
 - Parent main: `6a5fd6b486711ba153fa5f409f5c6cf7c37ecde2`; result: THIS COMMIT.
