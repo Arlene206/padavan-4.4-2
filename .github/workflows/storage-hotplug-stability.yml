@@ -1708,7 +1708,7 @@ jobs:
           assert "S_ISDIR(dir_status->st_mode)" in lock_directory_policy
           assert "S_ISVTX" in lock_directory_policy
           dev_init_normalized = [" ".join(line.split()) for line in dev_init.splitlines()]
-          var_mount = dev_init_normalized.index("required_mount -t tmpfs tmpfs /var -o size=$size_var || exit 1")
+          var_mount = dev_init_normalized.index("required_mount -t tmpfs tmpfs /var -o size=$size_var,mode=0755 || exit 1")
           var_lock = dev_init_normalized.index("required_dir 1777 /var/lock || exit 1")
           mdev_scan = dev_init_normalized.index("mdev -s || exit 1")
           assert var_mount < var_lock < mdev_scan
