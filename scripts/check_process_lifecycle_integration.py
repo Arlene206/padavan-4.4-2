@@ -5858,7 +5858,7 @@ assert logmessage_compact.index("saved_errno=errno;") < logmessage_compact.index
 assert logmessage_compact.index("va_end(args);") < logmessage_compact.index("errno=saved_errno;")
 assert logmessage_compact.index("closelog();") < logmessage_compact.index("errno=saved_errno;")
 for marker in ("errno = EBUSY;", "errno = ENOMEM;", "errno = ENOSPC;",
-               'logmessage("errno-test", "probe %d", 17)',
+               'logmessage("errno-test", "probe %d: %s", 17, untrusted_value)',
                "assert(errno == EACCES)"):
     assert marker in shared_log_errno_test
 assert "trunk/user/shared/src/tests/shutils_log_errno.c" in process_workflow
