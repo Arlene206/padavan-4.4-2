@@ -1951,15 +1951,25 @@ zerotier_lock_execute = body(zerotier_script, "zerotier_lifecycle_lock_execute()
 zerotier_restart_action = zerotier_locked_action.split("restart)", 1)[1].split(";;", 1)[0]
 restart_order = (
     zerotier_restart_action.index("zerotier_read_enable_state || return $?"),
+    zerotier_restart_action.index('if [ "$zt_enable_value" = 1 ]; then'),
+    zerotier_restart_action.index("if zerotier_prepare_start_config; then"),
+    zerotier_restart_action.index("zt_restart_preflight_status=$?"),
+    zerotier_restart_action.index('return "$zt_restart_preflight_status"'),
     zerotier_restart_action.index("if stop_zero; then :; else"),
+    zerotier_restart_action.index("zt_restart_stop_status=$?"),
+    zerotier_restart_action.index('return "$zt_restart_stop_status"'),
     zerotier_restart_action.index('[ "$zt_enable_value" = 1 ] || return 0'),
-    zerotier_restart_action.index("start_zero"),
+    zerotier_restart_action.index("zerotier_launch_prepared"),
 )
 require(restart_order == tuple(sorted(restart_order)) and
+        zerotier_restart_action.count("zerotier_prepare_start_config") == 1 and
+        zerotier_restart_action.count("zerotier_launch_prepared") == 1 and
+        "start_zero" not in zerotier_restart_action and
+        "zt_restart_preflight_status=$?" in zerotier_restart_action and
+        'return "$zt_restart_preflight_status"' in zerotier_restart_action and
         "zt_restart_stop_status=$?" in zerotier_restart_action and
-        'return "$zt_restart_stop_status"' in zerotier_restart_action and
-        zerotier_restart_action.count("start_zero") == 1,
-        "ZeroTier restart must check selector, preserve stop failure, and start only after successful stop")
+        'return "$zt_restart_stop_status"' in zerotier_restart_action,
+        "ZeroTier restart must preflight replacement config before stop, preserve preflight/stop errors, and launch only after successful stop")
 require('zerotier_lifecycle_lock_execute "$zt_lock_file" "$zt_wait_seconds" zerotier_lifecycle_locked_action "$zt_action"' in zerotier_lock_run and
         "zerotier_lifecycle_lock_prepare" in zerotier_lock_run and
         "flock -n 9" in zerotier_lock_execute and
@@ -1967,10 +1977,11 @@ require('zerotier_lifecycle_lock_execute "$zt_lock_file" "$zt_wait_seconds" zero
         "exec 9>&-" in zerotier_lock_execute,
         "ZeroTier lifecycle action must remain inside the bounded operation lock")
 require("TEST_ZT_ENABLE_STATUS=19" in zerotier_test and
+        "TEST_ZT_PREPARE_STATUS=29" in zerotier_test and
         "TEST_ZT_STOP_STATUS=17" in zerotier_test and
         "TEST_ZT_START_STATUS=23" in zerotier_test and
         "ZeroTier restart selector, ordering or failure propagation regression" in zerotier_test,
-        "ZeroTier restart regression must cover selector, stop and start errors")
+        "ZeroTier restart regression must cover selector, preflight, stop and launch errors")
 require('RECORD_SERVICE_STOP(&stop_status, &stop_errno, "ZeroTier", stop_zerotier())' in stop_all,
         "stop_services must aggregate ZeroTier stop status")
 

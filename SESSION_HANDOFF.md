@@ -9,7 +9,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Latest integrated product-source baseline before the active SoftEther slice: `3a3426c3bede1f1ccd701191fe37aec77a405fde`. It includes WAN/MAN resolver-status propagation (exact WAN route #52214799019 PASS on checker descendant `422e74e`), FRP/ZeroTier restart preflight (exact FRP #52221796249 and ZeroTier #52221796294 PASS on `b60cd07`), WAN ARP identity/config snapshot checks (exact current-main WAN ARP #52227103553 PASS), and atomic Internet-probe NVRAM settings (exact signal lifecycle #52227024603 PASS on `3a3426c`). XY-C1 #52227024523 and DBDC #52227024538 on `3a3426c` were still IN_PROGRESS at last check; no L3 claim is made.
+- Latest integrated product-source baseline: `50f03d642ac421ab348404f9d74f0cb73de76d23` (PID 1 retains interactive recovery-console launch/respawn when wait-mask construction fails). It includes the earlier transactional LAN IPv6 selector snapshot (`04b1c31414b1b7df78d82a29cb6bd00ad9f40526`) and SoftEther per-daemon configuration staging (`d2fea017d689713f9add4ddfbd8f74692864a669`); later commits `1205168`, `9a6cf09`, `0110e7b` and `ecb0200` contain test, checker, workflow and handoff corrections, not additional product C changes. Current live `main` must still be fetched on every takeover.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`.
 - No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions; no local build/test execution is claimed.
@@ -56,21 +56,20 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- The PID 1 wait-mask recovery-console fix and source-checker contract are committed. PID 1 emergency shutdown #52229428890 and HTTPD #52229429272 PASS on predecessor `9a6cf09de7ea42fde3c2cc5838c3da1569c6b90c`.
-- Mdev boot-contract checker repair commit `0110e7b9542bdad38d4df0fd8e6cc7ed6189918e` updates `scripts/check_dev_init_boot.py` to assert the new polling-yield and synchronous console recovery policies. Exact runs on 0110: mdev #52229738251 IN_PROGRESS, process lifecycle #52229738163 IN_PROGRESS, XY-C1 #52229738207 IN_PROGRESS, HTTPD #52229738302 IN_PROGRESS, USB storage #52229738236 IN_PROGRESS; AP/mode-related and MiniUPnP host checks PASS.
-- XY-C1 run #52229428977 on 9a6 failed before Build XY-C1 at the embedded source-contract step: its checker still expected the removed two-argument `lan6_read_reset_snapshot(int ipv6_type, ...)` and used invalid split delimiters. The same old workflow asserted the old call in `reset_lan6_vars()`. THIS COMMIT changes the workflow's assertions to inspect the current one-argument `lan6_read_reset_snapshot(&snapshot)` and ensure it snapshots `ip6_service`, static mode, address, prefix size and transaction begin/get/end before publishing state. It fixes test-source drift only; product C is unchanged.
-- The exact XY-C1 9a6 workflow did not reach firmware compilation: the source-contract failure skipped Build XY-C1, TRX output and artifact steps. A new exact-head XY-C1 run must complete for a real cross-build result.
-- 9a6 mdev #52229428992 failed at stale `check_dev_init_boot.py` assertion after all unit tests passed. The checker repair is committed as 0110; its exact mdev rerun is currently #52229738251. Parent process-lifecycle #52229429064 failed at that same checker assertion, not the clock regression: the PID 1 clock policy compile/test itself printed PASS.
+- Product-source baseline: `50f03d642ac421ab348404f9d74f0cb73de76d23`; active descendants are test/checker/workflow changes. Current main before this correction was `ecb020014a323b71db962815005e119f59a3d249`.
+- USB storage hotplug run #52229738236 on exact parent `0110e7b9542bdad38d4df0fd8e6cc7ed6189918e` failed at `scripts/check_storage_safe_remove.py:1956`, after the preceding storage teardown checks passed. The failure was a stale ZeroTier restart source assertion requiring `start_zero`; current `zerotier_lifecycle_locked_action()` uses `zerotier_prepare_start_config()` before `stop_zero()`, then `zerotier_launch_prepared()` after a confirmed successful stop.
+- THIS COMMIT updates the integrated storage checker to require the actual staged-restart sequence, verify both preflight and stop errno propagation, ensure disabled mode does not launch, and check that the ZeroTier regression contains the preparation-failure case. No production source or runtime test was weakened or changed.
+- Exact-main checks on predecessor `ecb0200`: Process inventory/lifecycle #52229915593 PASS; HTTPD #52229915533 PASS; AI handoff #52229915627 PASS; workflow size #52229915565 PASS. XY-C1 #52229915525 was IN_PROGRESS at last observation with all source-contract/pre-build steps PASS and Build XY-C1 running. Earlier mdev #52229738251 PASS on `0110e7b`.
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
 
 ## Verification boundary
 
-- Parent main SHA: `0110e7b9542bdad38d4df0fd8e6cc7ed6189918e`.
-- This workflow-only XY checker repair must pass its embedded Python source contract before the XY-C1 MIPS cross-build stage can run. No local compiler, full firmware build or router L4 test was run.
-- Other 0110 Actions listed above were in progress at handoff update. Confirm exact statuses and do not infer target validation from host-only tests.
+- Parent main SHA for THIS COMMIT: `ecb020014a323b71db962815005e119f59a3d249`.
+- Exact-head storage-hotplug Actions for THIS COMMIT are pending. The previous storage run #52229738236 failed only at the stale ZeroTier integration assertion in the final source checker; preceding host/runtime checks passed. No local checkout is available, so the Python checker was not run locally.
+- XY-C1 run #52229915525 is a `push` run on exact predecessor `ecb0200`; its Build XY-C1 step was still in progress, with TRX and artifact steps pending. Do not report L3 until Build, TRX verification and artifact upload all pass on one exact production-source SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head XY-C1 #52229738207 and mdev #52229738251; if the checker still fails, retrieve each failed job log and repair the precise assertion.
-2. Confirm process lifecycle #52229738163 and HTTPD #52229738302, then inspect cross-build output/log and distinguish successful host checks from actual MIPS build.
-3. Continue a new caller-backed P1 RC/PID 1 defect once these checker adjustments validate; avoid reopening already fixed WAN/SoftEther work without new evidence.
+1. Inspect the exact-main storage-hotplug run triggered by THIS COMMIT; if it fails, read the failed job log and fix the specific assertion without reducing behavior coverage.
+2. Reconcile XY-C1 #52229915525; if it completed, verify Build XY-C1, TRX verification and artifact upload all passed on its exact SHA. If it remains pending, continue independent work rather than polling repeatedly.
+3. Resume the P1 RC/PID 1 startup-result propagation queue with a distinct caller-backed defect; otherwise continue the P1 service lifecycle/rollback queue. Do not reopen already completed WAN/SoftEther slices without new evidence.

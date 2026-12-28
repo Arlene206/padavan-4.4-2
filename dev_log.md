@@ -1,3 +1,13 @@
+## 2026-12-28 — Align storage hotplug ZeroTier restart contract with staged launch
+
+- Parent main SHA: `ecb020014a323b71db962815005e119f59a3d249`. USB storage hotplug run #52229738236 on `0110e7b9542bdad38d4df0fd8e6cc7ed6189918e` failed in `scripts/check_storage_safe_remove.py` at line 1956: the checker searched for `start_zero`, which no longer exists in the lifecycle-locked restart action.
+- Current production flow validates `zerotier_enable`, stages replacement configuration with `zerotier_prepare_start_config()`, stops the old daemon, honors disabled mode, then launches only the prepared configuration with `zerotier_launch_prepared()`. The existing shell regression injects preflight failure (29), stop failure (17), disabled restart and launch failure (23), verifying ordering and preserved status.
+- Updated the integrated storage source contract to assert the current preflight/stop/launch order and both failure returns, and strengthened its test-presence check for preflight failure coverage. No firmware C or shell source changed; no behavior test was removed or skipped.
+- Exact predecessor `ecb0200`: Process inventory/lifecycle #52229915593 PASS, HTTPD #52229915533 PASS, AI handoff #52229915627 PASS and workflow-size guard #52229915565 PASS. XY-C1 #52229915525 was still IN_PROGRESS at last observation (Build XY-C1 active; TRX/artifact pending). Exact storage-hotplug validation for THIS COMMIT is pending.
+- No local checkout or local test run was available. No MIPS L3 or physical-router L4 result is claimed.
+
+---
+
 ## 2026-12-28 — Refresh XY-C1 LAN IPv6 snapshot source-contract checks
 
 - Parent main SHA: `0110e7b9542bdad38d4df0fd8e6cc7ed6189918e`. XY-C1 run #52229428977 on `9a6cf09de7ea42fde3c2cc5838c3da1569c6b90c` failed at "Verify LAN IPv6 NVRAM publication failures propagate" before the Build XY-C1 step.
