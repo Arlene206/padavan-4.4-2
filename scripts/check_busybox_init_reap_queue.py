@@ -32,10 +32,13 @@ stop_handler = section(
 )
 assert "wait_any_nohang(NULL)" in stop_handler
 assert "init_reap_queue_has_capacity" in stop_handler
+assert "if (wpid > 0" in stop_handler
+assert "init_reap_queue_push(&pending_reaped_children, wpid) != 0" in stop_handler
+assert "cannot queue reaped init child" in stop_handler
 assert "init_reap_queue_push" in stop_handler
 assert "if (signal(SIGCONT, record_signo) == SIG_ERR)" in stop_handler
 assert "cannot install PID1 SIGCONT handler" in stop_handler
-assert stop_handler.count("pause_and_low_level_reboot(RB_HALT_SYSTEM)") >= 3
+assert stop_handler.count("pause_and_low_level_reboot(RB_HALT_SYSTEM)") >= 4
 assert "if (sigemptyset(&sigcont_set) != 0)" in stop_handler
 assert "else if (sigaddset(&sigcont_set, SIGCONT) != 0)" in stop_handler
 assert "if (signal(SIGCONT, SIG_DFL) == SIG_ERR)" in stop_handler

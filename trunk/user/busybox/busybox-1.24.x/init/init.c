@@ -1069,8 +1069,13 @@ static void stop_handler(int sig UNUSED_PARAM)
 		 */
 		if (init_reap_queue_has_capacity(&pending_reaped_children)) {
 			wpid = wait_any_nohang(NULL);
-			if (wpid > 0)
-				(void)init_reap_queue_push(&pending_reaped_children, wpid);
+			if (wpid > 0
+			 && init_reap_queue_push(&pending_reaped_children, wpid) != 0) {
+				message(L_LOG | L_CONSOLE,
+					"cannot queue reaped init child %d from PID1 stop handler",
+					wpid);
+				pause_and_low_level_reboot(RB_HALT_SYSTEM);
+			}
 		}
 		sleep(1);
 	}
