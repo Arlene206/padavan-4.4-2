@@ -641,7 +641,7 @@ assert "return stop_status;" in stop_services
 networkmap_alias = function_body(
     rc, 'else if (!strcmp(base, "restart_networkmap"))'
 )
-networkmap_alias_compact = re.sub(r"\\s+", "", networkmap_alias)
+networkmap_alias_compact = re.sub(r"\s+", "", networkmap_alias)
 assert "notify_rc_status(RCN_RESTART_NETWORKMAP)" in networkmap_alias_compact
 assert "restart_networkmap()" not in networkmap_alias_compact
 assert "int start_networkmap(int first_call);" in rc_header
