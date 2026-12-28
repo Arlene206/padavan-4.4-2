@@ -65,4 +65,32 @@ assert "returnnvram_status;" in renew_compact[renew_lease_resolve:renew_lease_fo
 assert 'snprintf(lease_text,sizeof(lease_text),"%s",previous_state.lease);' not in renew_compact
 assert "ignoring invalid DHCP lease duration" not in renew
 
-print("WAN DHCP bound and fast-renew effective lease-duration publication: PASS")
+viptv_bound_start = source.index(
+    "static int" + chr(10) +
+    "udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)"
+)
+viptv_bound_end = source.index(
+    chr(10) + "static int" + chr(10) + "udhcpc_viptv_renew(",
+    viptv_bound_start,
+)
+viptv_bound = source[viptv_bound_start:viptv_bound_end]
+viptv_bound_compact = compact(viptv_bound)
+viptv_lease_read = viptv_bound_compact.index('value=getenv("lease");')
+viptv_lease_resolve = viptv_bound_compact.index(
+    "snapshot_status=dhcp_lease_effective_duration_seconds("
+)
+viptv_lease_return = viptv_bound_compact.index(
+    "return snapshot_status;", viptv_lease_resolve
+)
+viptv_lease_assign = viptv_bound_compact.index(
+    "lease_dur=(int)parsed_value;", viptv_lease_return
+)
+viptv_retry_latch = viptv_bound_compact.index(
+    "dhcp_wan_bound_retry_markers_prepare("
+)
+assert viptv_lease_read < viptv_lease_resolve < viptv_lease_return
+assert viptv_lease_return < viptv_lease_assign < viptv_retry_latch
+assert "errno=snapshot_status;" in viptv_bound_compact[viptv_lease_resolve:viptv_lease_assign]
+assert "dhcp_lease_decimal_is_valid(value,0U,2147483647U,&parsed_value)" not in viptv_bound_compact
+
+print("WAN and IPTV DHCP bound/renew effective lease-duration contract: PASS")

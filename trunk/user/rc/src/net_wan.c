@@ -10349,17 +10349,19 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	is_changed = strcmp(old_ip, ip) != 0;
 
 
-	lease_dur = 0;
 	dhcp_mtu = 0;
 	mtu_seen = 0;
 	value = getenv("lease");
-	if (value) {
-		value = trim_r(value);
-		if (!dhcp_lease_decimal_is_valid(value, 0U, 2147483647U, &parsed_value))
-			logmessage(log_prefix, "ignoring invalid DHCP lease duration on %s", man_ifname);
-		else
-			lease_dur = (int)parsed_value;
+	snapshot_status = dhcp_lease_effective_duration_seconds(
+		value ? trim_r(value) : NULL, &parsed_value);
+	if (snapshot_status != 0) {
+		logmessage(log_prefix,
+			   "%s (%s) rejected invalid DHCP lease duration (status=%d)",
+			   udhcpc_state, man_ifname, snapshot_status);
+		errno = snapshot_status;
+		return snapshot_status;
 	}
+	lease_dur = (int)parsed_value;
 	value = getenv("mtu");
 	mtu_seen = 1;
 	if (value)
