@@ -1483,13 +1483,15 @@ jobs:
           dnsmasq_acquire = lan_restart.index("dnsmasq_lock = dnsmasq_lifecycle_lock_acquire();")
           assert vpn_preflight < dnsmasq_acquire
           vpn_failure = lan_restart.index("if (vpn_status != 0)", vpn_preflight)
-          vpn_return = lan_restart.index("return vpn_status;", vpn_failure)
+          vpn_return = lan_restart.index("return restart_status;", vpn_failure)
           assert vpn_return < dnsmasq_acquire
           lock_failure = lan_restart.index("if (dnsmasq_lock < 0)", dnsmasq_acquire)
           lock_return = lan_restart.index("return restart_status;", lock_failure)
           assert 'lan_restart_record_status(&restart_status, "restore VPN after DNSMasq lock failure",' in lan_restart[lock_failure:lock_return]
           assert "restart_vpn_server());" in lan_restart[lock_failure:lock_return]
-          assert "errno = dnsmasq_lock_errno;" in lan_restart[lock_failure:lock_return]
+          assert "restart_status = rc_first_service_start_status(" in lan_restart[lock_failure:lock_return]
+          assert "restart_status = dnsmasq_lock_errno;" not in lan_restart[lock_failure:lock_return]
+          assert "errno = restart_status > 0 ? restart_status : dnsmasq_lock_errno;" in lan_restart[lock_failure:lock_return]
           assert 'refresh_resolvconf_nonfatal("WAN down", 0)' in wan_down
 
           print("DNSMasq postconditions and RC service status propagation contract: PASS")
