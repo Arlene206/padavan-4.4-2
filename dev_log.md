@@ -1,3 +1,11 @@
+## 2026-12-28 — Find resolver status aggregation after the refresh call
+
+- Parent: `768edafd7cba5e343f8c33ce55a57dc6336f0729`. Exact WAN route #52214599122 on `768edafd` fixed startup matcher escaping, then failed at the WAN-up assertion. The function had several earlier `route_status_accumulate()` calls, so matching the first occurrence incorrectly treated an unrelated pre-refresh merge as the resolver result merge.
+- Updated the WAN/MAN up/down source checks to search for the aggregate specifically after the resolver call. The up checks still require the DHCP route-only snapshot before resolver refresh; the down checks still require the later independent cleanup operation after aggregation.
+- This is a checker-only correction; production C is unchanged. Exact-head WAN route Actions must pass before the resolver-status slice is considered complete.
+
+---
+
 ## 2026-12-28 — Correct resolver source matcher regex escaping
 
 - Parent: `ea1a2b60a6120e6f7bcf3ac0ac112e999de2a9b7`. The first regex-based repair in `ea1a2b6` retained two literal backslashes in Python raw regex strings because the source was generated through an escaped template. The exact WAN route run #52214484062 was queued when this was found; its final result must be recorded independently and is not treated as PASS.

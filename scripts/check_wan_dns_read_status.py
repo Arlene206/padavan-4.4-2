@@ -245,6 +245,9 @@ require(start_refresh is not None and start_merge is not None and
         start_remote_status.start() < start_return,
         "WAN startup must report resolver failures while retaining its checked remote-service readiness gate")
 
+aggregate_pattern = (
+    r'status\s*=\s*route_status_accumulate\(\s*status\s*,\s*route_status\s*\)\s*;'
+)
 for signature, reason in (
     ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "WAN up"),
     ("man_up_internal_with_route_status(char *man_ifname, int unit, int is_static,", "MAN up"),
@@ -258,15 +261,19 @@ for signature, reason in (
         r'route_status\s*=\s*refresh_resolvconf_nonfatal\(\s*"'
         + re.escape(reason) + r'"\s*,\s*0\s*\)\s*;', event
     )
-    aggregate = re.search(
-        r'status\s*=\s*route_status_accumulate\(\s*status\s*,\s*route_status\s*\)\s*;',
-        event
+    aggregate_after_refresh = (
+        re.search(aggregate_pattern, event[refresh.end():])
+        if refresh is not None else None
+    )
+    aggregate_position = (
+        refresh.end() + aggregate_after_refresh.start()
+        if refresh is not None and aggregate_after_refresh is not None else -1
     )
     result_return = event.find("return status;")
     require(lease_route_snapshot is not None and refresh is not None and
-            aggregate is not None and result_return >= 0 and
+            aggregate_after_refresh is not None and result_return >= 0 and
             lease_route_snapshot.start() < refresh.start() <
-            aggregate.start() < result_return,
+            aggregate_position < result_return,
             reason + " must report resolver failure after preserving route-only DHCP lease acceptance")
 
 for signature, reason, cleanup_pattern in (
@@ -280,17 +287,22 @@ for signature, reason, cleanup_pattern in (
         r'route_status\s*=\s*refresh_resolvconf_nonfatal\(\s*"'
         + re.escape(reason) + r'"\s*,\s*0\s*\)\s*;', event
     )
-    aggregate = re.search(
-        r'status\s*=\s*route_status_accumulate\(\s*status\s*,\s*route_status\s*\)\s*;',
-        event
+    aggregate_after_refresh = (
+        re.search(aggregate_pattern, event[refresh.end():])
+        if refresh is not None else None
+    )
+    aggregate_position = (
+        refresh.end() + aggregate_after_refresh.start()
+        if refresh is not None and aggregate_after_refresh is not None else -1
     )
     later_cleanup = re.search(cleanup_pattern, event)
     result_return = event.find("return status;")
-    require(refresh is not None and aggregate is not None and
+    require(refresh is not None and aggregate_after_refresh is not None and
             later_cleanup is not None and result_return >= 0 and
-            refresh.start() < aggregate.start() < later_cleanup.start() <
+            refresh.start() < aggregate_position < later_cleanup.start() <
             result_return,
             reason + " must report resolver failure and continue independent teardown work")
+
 
 
 resolver = body(source, "update_resolvconf(int is_first_run, int do_not_notify)")
