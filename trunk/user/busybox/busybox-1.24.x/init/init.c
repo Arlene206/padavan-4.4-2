@@ -211,6 +211,8 @@ static pid_t delayed_kill_child_pid;
  * mutable inittab list from signal context. */
 static struct init_reap_queue pending_reaped_children;
 static struct init_signal_pending pending_init_signals;
+/* Built before installing stop_handler; only used to unblock SIGCONT there. */
+static sigset_t init_sigcont_unblock_set;
 
 static const char *log_console = VC_5;
 
@@ -1011,46 +1013,47 @@ static void exec_restart_action(void)
 }
 
 /* The SIGSTOP/SIGTSTP handler
- * NB: inside it, all signals except SIGCONT are masked
- * via appropriate setup in sigaction().
+ * NB: all signals are masked on entry. SIGCONT is explicitly unblocked
+ * only after its temporary handler has been installed.
  */
+static void stop_handler_fail(const char *text, size_t length)
+{
+	const char *cursor = text;
+
+	/* write() is async-signal-safe; avoid message(), stdio and strerror(). */
+	while (length != 0) {
+		ssize_t written = write(STDERR_FILENO, cursor, length);
+
+		if (written > 0) {
+			cursor += written;
+			length -= (size_t)written;
+		} else if (written < 0 && errno == EINTR) {
+			continue;
+		} else {
+			break;
+		}
+	}
+	pause_and_low_level_reboot(RB_HALT_SYSTEM);
+}
+
 static void stop_handler(int sig UNUSED_PARAM)
 {
-	sigset_t sigcont_set;
 	smallint saved_bb_got_signal;
 	int saved_errno;
-	int signal_error;
 
 	saved_bb_got_signal = bb_got_signal;
 	saved_errno = errno;
-	if (signal(SIGCONT, record_signo) == SIG_ERR) {
-		int signal_error = errno > 0 ? errno : EIO;
-
-		message(L_LOG | L_CONSOLE,
-			"cannot install PID1 SIGCONT handler: %s",
-			strerror(signal_error));
-		pause_and_low_level_reboot(RB_HALT_SYSTEM);
-	}
+	if (signal(SIGCONT, record_signo) == SIG_ERR)
+		stop_handler_fail("PID1: cannot install SIGCONT handler\n",
+				  sizeof("PID1: cannot install SIGCONT handler\n") - 1);
 	/*
 	 * SIGCONT is blocked by the stop handler's sa_mask on entry. Arm its
 	 * temporary handler before unblocking it, so an early continue request
 	 * remains pending instead of being lost under SIGCONT's default action.
 	 */
-	if (sigemptyset(&sigcont_set) != 0)
-		signal_error = errno > 0 ? errno : EIO;
-	else if (sigaddset(&sigcont_set, SIGCONT) != 0)
-		signal_error = errno > 0 ? errno : EIO;
-	else
-		signal_error = 0;
-	if (signal_error == 0
-	 && sigprocmask(SIG_UNBLOCK, &sigcont_set, NULL) != 0)
-		signal_error = errno > 0 ? errno : EIO;
-	if (signal_error != 0) {
-		message(L_LOG | L_CONSOLE,
-			"cannot unblock PID1 SIGCONT after arming its handler: %s",
-			strerror(signal_error));
-		pause_and_low_level_reboot(RB_HALT_SYSTEM);
-	}
+	if (sigprocmask(SIG_UNBLOCK, &init_sigcont_unblock_set, NULL) != 0)
+		stop_handler_fail("PID1: cannot unblock SIGCONT after handler installation\n",
+				  sizeof("PID1: cannot unblock SIGCONT after handler installation\n") - 1);
 
 	while (1) {
 		pid_t wpid;
@@ -1072,33 +1075,22 @@ static void stop_handler(int sig UNUSED_PARAM)
 			errno = 0;
 			wpid = wait_any_nohang(NULL);
 			if (wpid > 0) {
-				if (init_reap_queue_push(&pending_reaped_children, wpid) != 1) {
-					message(L_LOG | L_CONSOLE,
-						"cannot queue reaped init child %d from PID1 stop handler",
-						wpid);
-					pause_and_low_level_reboot(RB_HALT_SYSTEM);
-				}
+				if (init_reap_queue_push(&pending_reaped_children, wpid) != 1)
+					stop_handler_fail("PID1: cannot queue a reaped child\n",
+							  sizeof("PID1: cannot queue a reaped child\n") - 1);
 			} else {
 				wait_error = init_waitpid_unexpected_error(wpid, errno);
-				if (wait_error != 0) {
-					message(L_LOG | L_CONSOLE,
-						"cannot inspect init child status from PID1 stop handler: %s",
-						strerror(wait_error));
-					pause_and_low_level_reboot(RB_HALT_SYSTEM);
-				}
+				if (wait_error != 0)
+					stop_handler_fail("PID1: cannot inspect child status\n",
+							  sizeof("PID1: cannot inspect child status\n") - 1);
 			}
 		}
 		sleep(1);
 	}
 
-	if (signal(SIGCONT, SIG_DFL) == SIG_ERR) {
-		int signal_error = errno > 0 ? errno : EIO;
-
-		message(L_LOG | L_CONSOLE,
-			"cannot restore PID1 SIGCONT default action: %s",
-			strerror(signal_error));
-		pause_and_low_level_reboot(RB_HALT_SYSTEM);
-	}
+	if (signal(SIGCONT, SIG_DFL) == SIG_ERR)
+		stop_handler_fail("PID1: cannot restore SIGCONT default action\n",
+				  sizeof("PID1: cannot restore SIGCONT default action\n") - 1);
 	errno = saved_errno;
 	bb_got_signal = saved_bb_got_signal;
 }
@@ -1647,6 +1639,19 @@ int init_main(int argc UNUSED_PARAM, char **argv)
 		int signal_error;
 
 		/* Stop handler arms SIGCONT before explicitly unblocking it. */
+		if (sigemptyset(&init_sigcont_unblock_set) != 0)
+			signal_error = errno > 0 ? errno : EIO;
+		else if (sigaddset(&init_sigcont_unblock_set, SIGCONT) != 0)
+			signal_error = errno > 0 ? errno : EIO;
+		else
+			signal_error = 0;
+		if (signal_error != 0) {
+			message(L_LOG | L_CONSOLE,
+				"cannot prepare PID1 SIGCONT unblock mask: %s",
+				strerror(signal_error));
+			pause_and_low_level_reboot(RB_HALT_SYSTEM);
+		}
+
 		memset(&sa, 0, sizeof(sa));
 		if (sigfillset(&sa.sa_mask) != 0)
 			signal_error = errno > 0 ? errno : EIO;

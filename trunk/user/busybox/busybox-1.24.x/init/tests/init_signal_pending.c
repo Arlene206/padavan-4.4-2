@@ -171,6 +171,7 @@ static void test_rejects_corrupt_pending_state(void)
 }
 
 static volatile sig_atomic_t pending_sigcont_seen;
+static sigset_t pending_sigcont_unblock_set;
 static int pending_sigcont_ready_fd = -1;
 static int pending_sigcont_release_fd = -1;
 
@@ -187,7 +188,6 @@ static void pending_sigcont_test_handler(int signo)
  */
 static void pending_sigcont_stop_test_handler(int signo)
 {
-	sigset_t sigcont_set;
 	char marker = 'R';
 	char release = 0;
 
@@ -198,10 +198,7 @@ static void pending_sigcont_stop_test_handler(int signo)
 		_exit(102);
 	if (signal(SIGCONT, pending_sigcont_test_handler) == SIG_ERR)
 		_exit(103);
-	if (sigemptyset(&sigcont_set) != 0
-	 || sigaddset(&sigcont_set, SIGCONT) != 0)
-		_exit(104);
-	if (sigprocmask(SIG_UNBLOCK, &sigcont_set, NULL) != 0)
+	if (sigprocmask(SIG_UNBLOCK, &pending_sigcont_unblock_set, NULL) != 0)
 		_exit(105);
 	while (!pending_sigcont_seen)
 		pause();
@@ -229,6 +226,9 @@ static void test_pending_sigcont_during_handler_setup_is_delivered(void)
 		pending_sigcont_ready_fd = ready_pipe[1];
 		pending_sigcont_release_fd = release_pipe[0];
 		pending_sigcont_seen = 0;
+		if (sigemptyset(&pending_sigcont_unblock_set) != 0
+		 || sigaddset(&pending_sigcont_unblock_set, SIGCONT) != 0)
+			_exit(107);
 		memset(&sa, 0, sizeof(sa));
 		if (sigfillset(&sa.sa_mask) != 0)
 			_exit(107);

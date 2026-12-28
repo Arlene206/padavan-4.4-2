@@ -25,6 +25,14 @@ def section(text, start_marker, end_marker):
     return text[start:end]
 
 
+stop_handler_fail = section(
+    SOURCE,
+    "static void stop_handler_fail(const char *text, size_t length)",
+    "static void stop_handler(int sig UNUSED_PARAM)",
+)
+assert "write(STDERR_FILENO, cursor, length)" in stop_handler_fail
+assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in stop_handler_fail
+
 stop_handler = section(
     SOURCE,
     "static void stop_handler(int sig UNUSED_PARAM)",
@@ -43,18 +51,19 @@ assert stop_handler.index("wait_any_nohang(NULL)") < stop_handler.index(
 assert "errno = 0;" in stop_handler
 assert "init_reap_queue_push" in stop_handler
 assert "if (signal(SIGCONT, record_signo) == SIG_ERR)" in stop_handler
-assert "cannot install PID1 SIGCONT handler" in stop_handler
-assert stop_handler.count("pause_and_low_level_reboot(RB_HALT_SYSTEM)") >= 4
-assert "if (sigemptyset(&sigcont_set) != 0)" in stop_handler
-assert "else if (sigaddset(&sigcont_set, SIGCONT) != 0)" in stop_handler
-assert "if (signal(SIGCONT, SIG_DFL) == SIG_ERR)" in stop_handler
-assert "cannot restore PID1 SIGCONT default action" in stop_handler
-assert stop_handler.index("signal(SIGCONT, record_signo)") < stop_handler.index("sigprocmask(SIG_UNBLOCK, &sigcont_set, NULL)")
-assert stop_handler.index("sigprocmask(SIG_UNBLOCK, &sigcont_set, NULL)") < stop_handler.index("while (1)")
+assert stop_handler.count("stop_handler_fail(") >= 5
+assert "sigemptyset" not in stop_handler
+assert "sigaddset" not in stop_handler
+assert "sigprocmask(SIG_UNBLOCK, &init_sigcont_unblock_set, NULL)" in stop_handler
+assert "signal(SIGCONT, SIG_DFL) == SIG_ERR" in stop_handler
+assert stop_handler.index("signal(SIGCONT, record_signo)") < stop_handler.index("sigprocmask(SIG_UNBLOCK, &init_sigcont_unblock_set, NULL)")
+assert stop_handler.index("sigprocmask(SIG_UNBLOCK, &init_sigcont_unblock_set, NULL)") < stop_handler.index("while (1)")
 assert stop_handler.index("while (1)") < stop_handler.index("signal(SIGCONT, SIG_DFL)")
 assert "cannot unblock PID1 SIGCONT after arming its handler" in stop_handler
 stop_handler_code = re.sub(r"/\*.*?\*/|//[^\n]*", "", stop_handler, flags=re.DOTALL)
 assert "mark_terminated(" not in stop_handler_code
+assert "message(" not in stop_handler_code
+assert "strerror(" not in stop_handler_code
 assert "update_utmp_DEAD_PROCESS" not in stop_handler_code
 assert stop_handler.index("init_reap_queue_has_capacity") < stop_handler.index(
     "wait_any_nohang(NULL)"
@@ -188,6 +197,11 @@ main_signal_setup = section(
     "/* Set up signal handlers */",
     "/* Now run everything that needs to be run */",
 )
+assert "static sigset_t init_sigcont_unblock_set;" in SOURCE
+assert "sigemptyset(&init_sigcont_unblock_set)" in main_signal_setup
+assert "sigaddset(&init_sigcont_unblock_set, SIGCONT)" in main_signal_setup
+assert main_signal_setup.index("sigemptyset(&init_sigcont_unblock_set)") < main_signal_setup.index("sigaddset(&init_sigcont_unblock_set, SIGCONT)")
+assert main_signal_setup.index("sigaddset(&init_sigcont_unblock_set, SIGCONT)") < main_signal_setup.index("sigaction_set(SIGTSTP, &sa)")
 stop_handler_setup = section(
     main_signal_setup,
     "/* Stop handler arms SIGCONT before explicitly unblocking it. */",
@@ -310,6 +324,15 @@ for test_name in (
 assert "init_signal_pending.h" in WORKFLOW
 assert "tests/init_signal_pending.c" in WORKFLOW
 assert "Compile and run delayed signal accumulator regression" in WORKFLOW
+assert "static sigset_t pending_sigcont_unblock_set;" in SIGNAL_TEST
+test_sigcont_handler = section(
+    SIGNAL_TEST,
+    "static void pending_sigcont_stop_test_handler(int signo)",
+    "static void test_pending_sigcont_during_handler_setup_is_delivered(void)",
+)
+assert "sigprocmask(SIG_UNBLOCK, &pending_sigcont_unblock_set, NULL)" in test_sigcont_handler
+assert "sigemptyset" not in test_sigcont_handler
+assert "sigaddset" not in test_sigcont_handler
 
 print("BusyBox PID1 deferred reap queue and signal-context contract: PASS")
 
