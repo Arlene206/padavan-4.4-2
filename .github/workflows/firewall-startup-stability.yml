@@ -311,6 +311,8 @@ jobs:
           assert "firewall_startup_policy_protected_listener_live_start_status(" in protected_gate
           assert "protected_listeners_runtime_mode_state = " in protected_gate
           assert "FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED" in protected_gate
+          assert "firewall_startup_policy_runtime_listener_mode_state_matches(" in protected_gate
+          assert "test_runtime_listener_mode_state_matches_only_contained_mode" in startup_test
           assert "test_protected_listener_live_mode_gate_requires_containment" in startup_test
           assert "test_ap_boot_listener_runtime_mode_reconciliation" in startup_test
 

@@ -334,13 +334,9 @@ services_protected_listener_start_status(const char *service_name)
 		protected_listeners_boot_start_allowed,
 		mode_read_status, is_ap_mode);
 
-	if (mode_read_status != 0 ||
-	    (mode_read_status == 0 && is_ap_mode &&
-	     protected_listeners_runtime_mode_state !=
-		FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED) ||
-	    (mode_read_status == 0 && !is_ap_mode &&
-	     protected_listeners_runtime_mode_state !=
-		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED)) {
+	if (!firewall_startup_policy_runtime_listener_mode_state_matches(
+		    protected_listeners_runtime_mode_state,
+		    mode_read_status, is_ap_mode)) {
 		/*
 		 * Force the next PID 1 pre-dispatch pass to complete containment.
 		 * Do not call the stop registry here: callers may own a service lock.

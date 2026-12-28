@@ -324,6 +324,23 @@ firewall_startup_policy_runtime_listener_mode_refresh_required(
 	       runtime_mode_state != FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;
 }
 
+/* A state can be treated as settled only for the mode it actually contains. */
+static inline int
+firewall_startup_policy_runtime_listener_mode_state_matches(
+	int runtime_mode_state, int current_mode_read_status,
+	int current_is_ap_mode)
+{
+	if (current_mode_read_status != 0)
+		return runtime_mode_state ==
+			FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED;
+	if (current_is_ap_mode == 1)
+		return runtime_mode_state == FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED;
+	if (current_is_ap_mode != 0)
+		return 0;
+	return runtime_mode_state == FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED ||
+	       runtime_mode_state == FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;
+}
+
 /*
  * AP-mode boot authorization is a temporary local-listener exception, not
  * a permanent grant. Reconcile it whenever the live mode leaves the last

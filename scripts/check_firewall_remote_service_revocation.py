@@ -196,6 +196,10 @@ assert "get_ap_mode_status(&is_ap_mode)" in protected_gate
 assert "firewall_startup_policy_protected_listener_live_start_status(" in protected_gate
 assert "FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED" in protected_gate
 assert "protected_listeners_boot_start_allowed = 0;" in protected_gate
+assert "firewall_startup_policy_runtime_listener_mode_state_matches(" in protected_gate
+assert "test_runtime_listener_mode_state_matches_only_contained_mode" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
 assert "test_protected_listener_live_mode_gate_requires_containment" in (
     (RC / "tests/firewall_startup_policy.c").read_text()
 )

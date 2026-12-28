@@ -542,6 +542,31 @@ test_ap_boot_listener_runtime_mode_reconciliation(void)
 }
 
 static void
+test_runtime_listener_mode_state_matches_only_contained_mode(void)
+{
+	assert(firewall_startup_policy_runtime_listener_mode_state_matches(
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED, 0, 0));
+	assert(firewall_startup_policy_runtime_listener_mode_state_matches(
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED, 0, 0));
+	assert(!firewall_startup_policy_runtime_listener_mode_state_matches(
+		FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED, 0, 0));
+	assert(firewall_startup_policy_runtime_listener_mode_state_matches(
+		FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED, 0, 1));
+	assert(!firewall_startup_policy_runtime_listener_mode_state_matches(
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED, 0, 1));
+	assert(firewall_startup_policy_runtime_listener_mode_state_matches(
+		FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED, EIO, 0));
+	assert(!firewall_startup_policy_runtime_listener_mode_state_matches(
+		FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED, EIO, 0));
+	assert(!firewall_startup_policy_runtime_listener_mode_state_matches(
+		FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED, 0, 0));
+	assert(!firewall_startup_policy_runtime_listener_mode_state_matches(
+		FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED, 0, 0));
+	assert(!firewall_startup_policy_runtime_listener_mode_state_matches(
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED, 0, 2));
+}
+
+static void
 test_router_boot_listener_runtime_mode_reconciliation(void)
 {
 	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
@@ -612,6 +637,7 @@ main(void)
 	test_vpn_server_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_remote_vpn_runtime_refresh_requires_verified_boot_and_router_firewall();
 	test_remote_listener_start_requires_live_router_mode();
+	test_runtime_listener_mode_state_matches_only_contained_mode();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();
 	test_firewall_restore_errno_is_captured_independently();
