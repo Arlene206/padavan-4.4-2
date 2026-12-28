@@ -83,22 +83,39 @@ echo "vlmcsd rollback keeps UNKNOWN sticky across later ABSENT samples: PASS"
 # interval before the daemon becomes visible in procfs.
 LOCK_TEST_DIR="$TEST_ROOT/concurrent-lock"
 mkdir -m 700 "$LOCK_TEST_DIR"
-(
-    . "$TEST_ROOT/functions.sh"
-    logger() { :; }
-    func_start() {
-        : > "$LOCK_TEST_DIR/start-entered"
-        lock_wait=0
-        while [ ! -e "$LOCK_TEST_DIR/release-start" ]; do
-            /bin/sleep 0.02
-            lock_wait=$((lock_wait + 1))
-            [ "$lock_wait" -lt 200 ] || return 2
-        done
-        : > "$LOCK_TEST_DIR/running"
-        return 0
-    }
-    vlmcsd_run_locked start
-) &
+export TEST_ROOT LOCK_TEST_DIR
+# Use separate shell processes, not POSIX subshells: the shared lock helper
+# validates /proc/$/fd/8, and $ remains the parent PID in a subshell.
+cat > "$TEST_ROOT/start-locked.sh" <<'START'
+#!/bin/sh
+. "$TEST_ROOT/functions.sh"
+logger() { :; }
+func_start() {
+    : > "$LOCK_TEST_DIR/start-entered"
+    lock_wait=0
+    while [ ! -e "$LOCK_TEST_DIR/release-start" ]; do
+        /bin/sleep 0.02
+        lock_wait=$((lock_wait + 1))
+        [ "$lock_wait" -lt 200 ] || return 2
+    done
+    : > "$LOCK_TEST_DIR/running"
+    return 0
+}
+vlmcsd_run_locked start
+START
+cat > "$TEST_ROOT/stop-locked.sh" <<'STOP'
+#!/bin/sh
+. "$TEST_ROOT/functions.sh"
+logger() { :; }
+func_stop() {
+    : > "$LOCK_TEST_DIR/stop-entered"
+    rm -f "$LOCK_TEST_DIR/running"
+    return 0
+}
+vlmcsd_run_locked stop
+STOP
+chmod 700 "$TEST_ROOT/start-locked.sh" "$TEST_ROOT/stop-locked.sh"
+"$TEST_ROOT/start-locked.sh" &
 lock_start_pid=$!
 lock_wait=0
 while [ ! -e "$LOCK_TEST_DIR/start-entered" ]; do
@@ -111,16 +128,7 @@ while [ ! -e "$LOCK_TEST_DIR/start-entered" ]; do
     }
 done
 
-(
-    . "$TEST_ROOT/functions.sh"
-    logger() { :; }
-    func_stop() {
-        : > "$LOCK_TEST_DIR/stop-entered"
-        rm -f "$LOCK_TEST_DIR/running"
-        return 0
-    }
-    vlmcsd_run_locked stop
-) &
+"$TEST_ROOT/stop-locked.sh" &
 lock_stop_pid=$!
 /bin/sleep 0.1
 [ ! -e "$LOCK_TEST_DIR/stop-entered" ] || {
