@@ -476,7 +476,6 @@ wireless_peer_test_fail_closed(void *opaque, int status)
 }
 
 static int
-static int
 test_dbdc_peer_restore_runs_auth_and_preserves_restore_error(void)
 {
 	static const wireless_restart_peer_restore_ops_t operations = {
