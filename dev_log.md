@@ -1,3 +1,9 @@
+## 2026-12-28 — Storage rollback caller-graph signature matcher repair
+- The exact SHA storage run `#52406162878` on `8ad5b91f6af9c22f0bb3afab28063789b9e970b7` completed with 64 of 65 steps passing; only the final caller-graph checker failed because its function parser searched for a one-line signature while the actual three-argument `umount_ejected_locked` definition wraps the final parameter onto a continuation line.
+- Updated the reusable `scripts/check_storage_safe_remove.py` function lookups to locate `umount_ejected_locked(` independent of formatting, and aligned the public and targeted eject call assertions with the retry out-parameter.
+- Updated all three storage-workflow inline function lookups to the same formatting-independent function-name anchor. The checker still parses the function body and separately validates the out-parameter flow and queue-after-unlock ordering.
+- This commit changes regression contracts and this log only; production changes remain in `4f357395602805db7bd6507e34a4c16494846c57`. The corrected storage and HTTPD exact-head workflows will be checked separately; no hardware validation is claimed.
+
 ## 2026-12-28 — HTTPD storage safe-eject checker contract repair
 - The exact-head HTTPD regression on `4c277df185008a00857912f380468ca5b9e5b6dd` reached the storage safe-eject source checker and failed with `ValueError: substring not found`: its duplicated inline extraction still requested the old two-argument `umount_ejected_locked` signature after the storage implementation added the deferred-retry output parameter.
 - Updated both inline function-boundary searches and the separate inventory-policy extraction to the three-argument signature. The public physical-eject call assertion now checks `&retry_storage_start` and verifies the PID 1 retry is queued only after `storage_operation_lock` is released.

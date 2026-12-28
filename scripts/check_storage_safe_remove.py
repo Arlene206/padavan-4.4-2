@@ -606,7 +606,7 @@ require("storage_ejected_mountpoint_depth(" in mount_order_policy and
         "mount release ordering must compare path depth")
 for collector in (
         body(storage, "storage_stage_unmount_mounts("),
-        body(storage, "umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)"),
+        body(storage, "umount_ejected_locked("),
 ):
     require("insert_position = &head;" in collector and
             "storage_ejected_mountpoint_precedes_unmount(" in collector and
@@ -624,7 +624,7 @@ require("storage_ejected_mountpoint_precedes_unmount(" in ejected_policy_test an
 for snapshot_name, proc_path, parser_name, complete_name in (
     ("storage_stage_ejected_swaps(", "PROC_SWAPS_FILE", "storage_ejected_parse_swap_line(", "storage_ejected_inventory_complete("),
     ("storage_stage_ejected_partitions(", "PROC_PARTITIONS_FILE", "storage_ejected_parse_partition_line(", "storage_ejected_partition_inventory_complete("),
-    ("umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)", "PROC_MOUNTS_FILE", "storage_ejected_parse_mount_line(", "storage_ejected_inventory_complete("),
+    ("umount_ejected_locked(", "PROC_MOUNTS_FILE", "storage_ejected_parse_mount_line(", "storage_ejected_inventory_complete("),
 ):
     snapshot = body(storage, snapshot_name)
     open_call = snapshot.index("procpt = fopen(" + proc_path + ",")
@@ -701,7 +701,7 @@ require('strcmp(type, "partition") != 0' in ejected_swap_parser and
 
 ejected = body(
     storage,
-    "umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)",
+    "umount_ejected_locked(",
 )
 ejected_swap_stage = body(storage, "storage_stage_ejected_swaps(")
 require(
@@ -804,7 +804,7 @@ require(
     "physical unplug cleanup must schedule a distinct unmount retry",
 )
 ejected_public = body(storage, "umount_ejected(void)")
-ejected_operation = ejected_public.index("result = umount_ejected_locked(0, 1);")
+ejected_operation = ejected_public.index("result = umount_ejected_locked(0, 1, &retry_storage_start);")
 ejected_error_gate = ejected_public.index("if (result != 0)", ejected_operation)
 ejected_error_snapshot = ejected_public.index(
     "saved_errno = storage_ejected_first_errno(0, errno);",
@@ -818,7 +818,7 @@ ejected_retry = ejected_public.index(
 ejected_restore_errno = ejected_public.index("errno = saved_errno;", ejected_retry)
 ejected_return = ejected_public.index("return result;", ejected_restore_errno)
 require(
-    "umount_ejected_locked(0, 1)" in ejected_public
+    "umount_ejected_locked(0, 1, &retry_storage_start)" in ejected_public
     and ejected_public.count("storage_schedule_ejected_cleanup_retry();") == 2
     and ejected_public.index("storage_schedule_ejected_cleanup_retry();")
         < ejected_public.index("return -1;")
@@ -1090,7 +1090,7 @@ require(
     "USB eject numeric parser must reject suffixes and overflow without modifying the result",
 )
 require(
-    "umount_ejected_locked(1, 0)" in targeted_eject
+    "umount_ejected_locked(1, 0, &retry_storage_start)" in targeted_eject
     and "if (storage_ejected_may_restart_apps(unmount_status, ejected_status, mount_count))" in targeted_eject
     and "static int\nstorage_ejected_may_restart_apps" in ejected_policy
     and "storage_ejected_may_restart_apps(0, 0, 3)" in ejected_policy_test
