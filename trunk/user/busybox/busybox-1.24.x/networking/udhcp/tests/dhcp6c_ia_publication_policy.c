@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stddef.h>
 #include "dhcp6c_ia_policy.h"
+#include "dhcp6c_reply_status_policy.h"
 
 struct fake_target {
 	int id;
@@ -283,6 +284,30 @@ test_config_reload_waits_for_pending_ia_and_release_cleanup(void)
 	assert(!dhcp6c_ia_restart_ready(0, 1));
 	assert(!dhcp6c_ia_restart_ready(1, 1));
 	assert(dhcp6c_ia_restart_ready(0, 0));
+}
+
+static void
+test_retryable_top_level_reply_status_keeps_transaction(void)
+{
+	assert(dhcp6c_reply_status_requires_retry(1U)); /* UnspecFail */
+	assert(dhcp6c_reply_status_requires_retry(5U)); /* UseMulticast */
+	assert(!dhcp6c_reply_status_requires_retry(0U));
+	assert(!dhcp6c_reply_status_requires_retry(2U));
+	assert(!dhcp6c_reply_status_requires_retry(3U));
+	assert(!dhcp6c_reply_status_requires_retry(4U));
+	assert(!dhcp6c_reply_status_requires_retry(6U));
+	assert(!dhcp6c_reply_status_requires_retry(7U));
+
+	assert(dhcp6c_reply_status_is_unspecfail(1U));
+	assert(!dhcp6c_reply_status_is_unspecfail(5U));
+	assert(!dhcp6c_reply_status_is_unspecfail(0U));
+
+	/* Existing REQUEST MRC is retained; only unbounded exchanges are capped. */
+	assert(dhcp6c_reply_status_retry_limit(10L, 3L) == 10L);
+	assert(dhcp6c_reply_status_retry_limit(0L, 0L) == 10L);
+	assert(dhcp6c_reply_status_retry_limit(0L, 4L) == 14L);
+	assert(dhcp6c_reply_status_retry_limit(0L, -1L) == 10L);
+	assert(dhcp6c_reply_status_retry_limit(0L, LONG_MAX) == LONG_MAX);
 }
 
 static void
@@ -603,7 +628,8 @@ main(void)
 	test_control_socket_open_failure_is_retryable();
 	test_nobinding_is_detected_before_ia_suboption_application();
 	test_first_error_and_retry_gate();
-	test_no_resource_status_rejects_IA_leases();
+	test_retryable_top_level_reply_status_keeps_transaction();
+		test_no_resource_status_rejects_IA_leases();
 	test_invalid_ia_timer_values_keep_reply_retryable();
 	test_default_ia_timer_ratios_do_not_overflow();
 	test_preferred_lifetime_uses_monotonic_elapsed_time();

@@ -41,6 +41,7 @@
 #include "dhcp6c.h"
 #include "udhcp_select_fd_policy.h"
 #include "dhcp6c_ia_policy.h"
+#include "dhcp6c_reply_status_policy.h"
 #include "dhcp6c_script_retry_policy.h"
 #include "dhcp6c_option_bounds_policy.h"
 #include "dhcp6c_auth.h"
@@ -1268,6 +1269,7 @@ static int client6_recvreply(struct dhcp6_if *ifp, struct dhcp6_event *ev,
 	struct dhcp6_listval *lv;
 	int state, script_status = 0;
 	int ia_status = 0;
+	int retry_server_reply = 0, retry_server_unspecfail = 0;
 
 	state = ev->state;
 	if (state != DHCP6S_INFOREQ &&
@@ -1301,6 +1303,35 @@ static int client6_recvreply(struct dhcp6_if *ifp, struct dhcp6_event *ev,
 	 */
 	TAILQ_FOREACH(lv, &optinfo->stcode_list, link) {
 		bb_info_msg("status code: %s", dhcp6stcodestr(lv->val_num16));
+		if (state != DHCP6S_RELEASE &&
+		    dhcp6c_reply_status_requires_retry(lv->val_num16)) {
+			retry_server_reply = 1;
+			if (dhcp6c_reply_status_is_unspecfail(lv->val_num16))
+				retry_server_unspecfail = 1;
+		}
+	}
+
+	/*
+	 * UnspecFail requires bounded retries to the same server. Solicit and
+	 * Information-request otherwise have no MRC; cap those exchanges while
+	 * preserving their current XID and retransmission timer. Request already
+	 * has an MRC, while Renew/Rebind are bounded by their IA lease deadlines.
+	 *
+	 * UseMulticast is also retryable. client6_send() already sends to
+	 * All_DHCP_Relay_Agents_and_Servers, so leaving this event active makes
+	 * its existing timer retransmit the original message over multicast.
+	 * Release is deliberately exempt: a valid Release Reply completes it
+	 * regardless of Status Code.
+	 */
+	if (retry_server_reply) {
+		if (retry_server_unspecfail &&
+		    (state == DHCP6S_SOLICIT || state == DHCP6S_INFOREQ)) {
+			ev->max_retrans_cnt = dhcp6c_reply_status_retry_limit(
+				ev->max_retrans_cnt, ev->timeouts);
+		}
+		bb_info_msg("server returned retryable DHCPv6 Reply status; keeping %s transaction active",
+		    dhcp6_event_statestr(ev));
+		return -1;
 	}
 
 

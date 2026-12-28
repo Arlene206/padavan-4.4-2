@@ -57,6 +57,7 @@ select_fd_policy = read(BASE + "udhcp_select_fd_policy.h")
 socket = read(BASE + "dhcp6c_socket.c")
 header = read(BASE + "dhcp6c.h")
 policy = read(BASE + "dhcp6c_ia_policy.h")
+reply_status_policy = read(BASE + "dhcp6c_reply_status_policy.h")
 config_header = read(BASE + "dhcp6c_config.h")
 test = read(BASE + "tests/dhcp6c_ia_publication_policy.c")
 config = read(BASE + "dhcp6c_config.c")
@@ -222,6 +223,13 @@ assert "ia->reply.t1_relative" in update_ia
 assert "dhcp6c_ia_lifetime_remaining(ia->t1, elapsed_ms" in update_ia
 assert "int ia_error = 0, update_status, timer_status;" in update_ia
 assert "dhcp6c_ia_status_allows_lease_update" in policy
+assert '#include "dhcp6c_reply_status_policy.h"' in client
+assert '#include "dhcp6c_reply_status_policy.h"' in test
+assert "dhcp6c_reply_status_requires_retry" in reply_status_policy
+assert "dhcp6c_reply_status_is_unspecfail" in reply_status_policy
+assert "dhcp6c_reply_status_retry_limit" in reply_status_policy
+assert "test_retryable_top_level_reply_status_keeps_transaction" in test
+assert "test_retryable_top_level_reply_status_keeps_transaction();" in test
 assert "test_no_resource_status_rejects_IA_leases" in test
 assert "test_no_resource_status_rejects_IA_leases();" in test
 assert "int no_resources_available = 0;" in update_ia
@@ -387,6 +395,19 @@ assert renew_failure_cleanup.index("free(evd);") < renew_failure_cleanup.index("
 assert event_data_queue > renew_prepare
 
 reply = function_body(client, "static int client6_recvreply(struct dhcp6_if *ifp, struct dhcp6_event *ev,")
+status_scan = reply.index("TAILQ_FOREACH(lv, &optinfo->stcode_list, link)")
+retry_gate = reply.index("if (retry_server_reply)")
+apply_begin = reply.index("ia_status = update_ia(")
+assert "state != DHCP6S_RELEASE" in reply[status_scan:retry_gate]
+assert "dhcp6c_reply_status_requires_retry(lv->val_num16)" in reply[status_scan:retry_gate]
+assert "dhcp6c_reply_status_is_unspecfail(lv->val_num16)" in reply[status_scan:retry_gate]
+assert "dhcp6c_reply_status_retry_limit(" in reply[retry_gate:apply_begin]
+assert "ev->max_retrans_cnt" in reply[retry_gate:apply_begin]
+assert "state == DHCP6S_SOLICIT || state == DHCP6S_INFOREQ" in reply[retry_gate:apply_begin]
+assert "return -1;" in reply[retry_gate:apply_begin]
+assert status_scan < retry_gate < apply_begin
+send_body = function_body(client, "void client6_send(struct dhcp6_event *ev)")
+assert "dst = G.sa6_allagent->u.sin6;" in send_body
 apply_begin = reply.index("ia_status = update_ia(")
 script_begin = reply.index("if (ifp->scriptpath != NULL")
 apply_block = reply[apply_begin:script_begin]
