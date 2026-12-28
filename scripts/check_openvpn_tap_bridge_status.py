@@ -59,7 +59,7 @@ def main() -> None:
     assert "if (!present)" in detach_only
     assert "br_add_del_if(IFNAME_BR, ifname, 0)" in detach_only
 
-    rollback = function_body(openvpn, "openvpn_start_rollback_failed(")
+    rollback = function_body(openvpn, "static int\nopenvpn_start_rollback_failed(")
     assert "bridge_membership_created" in rollback
     assert "openvpn_start_rollback_cleanup_bridge_membership(" in rollback
     assert "openvpn_tapif_detach_from_bridge(ifname)" in rollback
