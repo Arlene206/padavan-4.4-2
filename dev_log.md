@@ -1,3 +1,12 @@
+## 2026-12-28 — LAN IPv6 input validation and router hostname fallback hardening
+
+- `cf1417e0c5b639ef5d96dc73a086eec20552ad59` introduced strict validation of LAN IPv6 literals and optional `/0..128` CIDR suffixes before storage or host-address snapshot publication. Follow-up `83c1e093187fb7ba00e6888e1ce40d9b41edab50` corrected C regression literals; `502409914cbd16757329f7366d1922d200469d45` added `<arpa/inet.h>` after the first compile exposed missing declarations; `51a95d4b0777b6b0abf4bd77ca60d3decf050808` strengthened source-order checks; `6cafcf4c8d6add1685008835f58b16d47a03e47a` extended validation to legacy host and SLAAC-prefix accessors.
+- `5a29eb6cc07d4f5312bbaf2d5b765d5b38bcdaf7` validates the independently sourced `productid` fallback in `get_our_hostname()` before returning it to `/etc/hosts`, kernel hostname and DHCP consumers. Invalid/empty fallback values now return `EINVAL`. `scripts/check_lan_dhcp_deconfig.py` asserts checked-read/error handling, validation, rejection and publication ordering.
+- Exact host regressions on `5a29eb6`: WAN DHCP callback #52263071582 PASS (LAN DHCP deconfig and kernel hostname tests), DNSMasq #52263071547 PASS, WAN route #52263071527 PASS, daemon EINTR #52263071528 PASS, WAN teardown #52263071580 PASS, XUPnPD #52263071481 PASS, MiniUPnP #52263071622 PASS, HTTPD #52263071714 PASS, Firewall Startup #52263071634 PASS, AP/router #52263071642 PASS, process lifecycle #52263071584 PASS, inventory #52263071703 PASS, NVRAM audit #52263071518 PASS.
+- USB storage #52263071591, XY-C1 #52263071563 and DBDC #52263071537 were IN_PROGRESS at the last checkpoint. Current L3 remains PENDING until exact-SHA XY-C1 build/TRX/artifact and both DBDC board build/TRX/artifact steps complete. Earlier `c68cbc` L3 PASS predates current source changes; do not reuse it as proof for `5a29eb6`.
+- Immutable backup remains unchanged. No local firmware build or physical-router L4 result is claimed.
+
+---
 ## 2026-12-28 — Exact-SHA firmware validation completed
 
 - Firmware Actions for production-source SHA `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` have now completed successfully. XY-C1 #52258606274 PASS for Build XY-C1, TRX verification and artifact upload. Wireless DBDC #52258606419 PASS for both JCG-836PRO / BOARD_MT7615_DBDC and JCG-Q10Pro / BOARD_MT7915_DBDC cross-builds and both artifact uploads.
