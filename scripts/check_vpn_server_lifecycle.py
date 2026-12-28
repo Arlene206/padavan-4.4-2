@@ -2313,7 +2313,10 @@ ordered(tap_start,[
     "if (probe_status != 0)", "return probe_status;", "if (!present)",
     'doSystem("%s %s --dev %s", OPENVPN_EXE, "--mktun", ifname)',
     "if (status != 0)", "created = 1;", "*interface_created = created;",
-    "if (insert_to_bridge)", "br_add_del_if(IFNAME_BR, ifname, 1)",
+    "if (insert_to_bridge)",
+    "br_add_del_if_tracked(IFNAME_BR, ifname, 1,",
+    "bridge_membership_created)",
+    "if (status != 0)", "return status;",
     'doSystem("ifconfig %s %s %s", ifname, "0.0.0.0", "promisc up")',
     "if (status != 0)", "return status;", "set_vpn_balancing(ifname, is_server)",
 ], "OpenVPN TAP start requires confirmed absence before creating")
