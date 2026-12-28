@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "wireless_guest_isolation_policy.h"
+#include "wireless_radio_policy.h"
 
 static void
 test_empty_and_success_status(void)
@@ -302,6 +303,24 @@ test_absent_guest_bridge_port_cleanup_is_idempotent(void)
 }
 
 static void
+test_guest_bridge_detach_preserves_syscall_errno(void)
+{
+	/* Socket/ioctl failures use -1 plus errno, not a negative errno result. */
+	assert(wireless_guest_bridge_detach_status(
+		wireless_radio_bridge_membership_operation_status(0, -1, EACCES)) ==
+		-EACCES);
+	assert(wireless_guest_bridge_detach_status(
+		wireless_radio_bridge_membership_operation_status(0, -1, ENODEV)) ==
+		0);
+	assert(wireless_guest_bridge_detach_status(
+		wireless_radio_bridge_membership_operation_status(0, -1, 0)) ==
+		-EIO);
+	/* An already-absent interface is idempotent even in the direct form. */
+	assert(wireless_radio_bridge_membership_operation_status(0, -ENODEV, 0) ==
+		0);
+}
+
+static void
 test_failed_local_guest_rollback_escalates_globally(void)
 {
 	assert(!wireless_guest_rollback_failure_requires_global_rollback(0, 0));
@@ -486,6 +505,7 @@ main(void)
 	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();
 	test_unknown_ap_dhcp_state_is_reported_and_dropped();
 	test_absent_guest_bridge_port_cleanup_is_idempotent();
+	test_guest_bridge_detach_preserves_syscall_errno();
 	test_failed_local_guest_rollback_escalates_globally();
 	test_rt_rollback_bridge_plan_covers_unknown_mode();
 	test_guest_ipv6_input_allows_only_neighbor_and_router_discovery();

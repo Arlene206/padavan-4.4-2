@@ -181,6 +181,31 @@ wireless_guest_rollback_bring_down(void *context)
 }
 
 static int
+wireless_guest_rollback_detach_bridge_port(const char *bridge_ifname)
+{
+	int operation_status, operation_errno, status;
+
+	if (!bridge_ifname || !bridge_ifname[0])
+		return -EINVAL;
+
+	/*
+	 * br_add_del_if() returns -1 with errno for socket/ioctl failures.
+	 * Normalize the pair before applying the optional-port ENODEV policy.
+	 */
+	errno = 0;
+	operation_status = br_add_del_if(IFNAME_BR, bridge_ifname, 0);
+	operation_errno = errno;
+	status = wireless_radio_bridge_membership_operation_status(
+		0, operation_status, operation_errno);
+	status = wireless_guest_bridge_detach_status(status);
+	if (status != 0)
+		errno = -status;
+	else
+		errno = 0;
+	return status;
+}
+
+static int
 wireless_guest_rollback_detach_bridge(void *context)
 {
 	wireless_guest_rollback_context_t *rollback =
@@ -189,16 +214,21 @@ wireless_guest_rollback_detach_bridge(void *context)
 
 	if (!rollback || !rollback->bridge_ifname)
 		return -EINVAL;
-	status = wireless_guest_bridge_detach_status(
-		br_add_del_if(IFNAME_BR, rollback->bridge_ifname, 0));
+	status = wireless_guest_rollback_detach_bridge_port(
+		rollback->bridge_ifname);
 	if (!rollback->alternate_bridge_ifname ||
 	    strcmp(rollback->bridge_ifname, rollback->alternate_bridge_ifname) == 0)
 		return status;
 
 	/* Attempt both possible memberships even if the first inventory fails. */
-	alternate_status = wireless_guest_bridge_detach_status(
-		br_add_del_if(IFNAME_BR, rollback->alternate_bridge_ifname, 0));
-	return status != 0 ? status : alternate_status;
+	alternate_status = wireless_guest_rollback_detach_bridge_port(
+		rollback->alternate_bridge_ifname);
+	if (status != 0) {
+		/* The second attempt must not overwrite the primary cleanup errno. */
+		errno = -status;
+		return status;
+	}
+	return alternate_status;
 }
 
 static int
