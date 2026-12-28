@@ -2261,6 +2261,21 @@ test_bridge_membership_operation_status_preserves_errno(void)
 	    wireless_radio_bridge_membership_operation_status(1, 0, EIO) != 0)
 		return 1;
 
+	/*
+	 * APCLI teardown first confirms interface-down, then normalizes the
+	 * bridge ioctl's -1/errno pair before treating an absent port as success.
+	 */
+	if (wireless_apcli_cleanup_bridge_status(
+		    1, wireless_radio_bridge_membership_operation_status(
+			    0, -1, ENODEV)) != 0 ||
+	    wireless_apcli_cleanup_bridge_status(
+		    1, wireless_radio_bridge_membership_operation_status(
+			    0, -1, EACCES)) != -EACCES ||
+	    wireless_apcli_cleanup_bridge_status(
+		    1, wireless_radio_bridge_membership_operation_status(
+			    0, -1, 0)) != -EIO)
+		return 1;
+
 	context.events[0] = context.events[1] = 0;
 	context.event_count = 0;
 	context.down_status = 0;

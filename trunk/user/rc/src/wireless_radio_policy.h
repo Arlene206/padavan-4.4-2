@@ -659,9 +659,10 @@ wireless_radio_disable_interfaces(
  * attempting the remaining configured interfaces.
  */
 /*
- * A partially started AP-client must be disabled and detached from LAN even
- * when the first cleanup step fails. Preserve the original startup failure,
- * but still attempt the independent bridge cleanup.
+ * A partially started AP-client must be confirmed DOWN before its bridge port
+ * is detached. If interface shutdown fails, keep the port attached rather than
+ * exposing an active, unbridged VIF. Preserve the startup error and report
+ * incomplete cleanup separately.
  */
 /*
  * AP-client rollback is idempotent when the interface or its optional bridge

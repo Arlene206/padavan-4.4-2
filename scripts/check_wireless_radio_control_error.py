@@ -320,6 +320,41 @@ def main() -> None:
         require(record_at < failure_at,
                 f"{signature}: AP-client bridge membership error must reach rollback unchanged")
 
+    # AP-client rollback uses the same -1/errno bridge contract as normal
+    # membership changes. An absent optional bridge port is already detached;
+    # other errno values must remain visible to the caller.
+    apcli_cleanup = compact(function_body(
+        source, "wireless_apcli_cleanup_bridge_detach(void *opaque)"
+    ))
+    cleanup_clear_errno = "errno=0;"
+    cleanup_raw_bridge = "operation_status=br_add_del_if(IFNAME_BR,context->ifname,0);"
+    cleanup_capture_errno = "operation_errno=errno;"
+    cleanup_normalize = (
+        "status=wireless_radio_bridge_membership_operation_status("
+        "0,operation_status,operation_errno);"
+    )
+    cleanup_policy = "returnwireless_apcli_cleanup_bridge_status(1,status);"
+    cleanup_order = (
+        cleanup_clear_errno,
+        cleanup_raw_bridge,
+        cleanup_capture_errno,
+        cleanup_normalize,
+        cleanup_policy,
+    )
+    require(
+        all(marker in apcli_cleanup for marker in cleanup_order) and
+        [apcli_cleanup.index(marker) for marker in cleanup_order] ==
+        sorted(apcli_cleanup.index(marker) for marker in cleanup_order),
+        "AP-client bridge cleanup must normalize br_add_del_if errno before the optional-port policy",
+    )
+    require(
+        "wireless_apcli_cleanup_bridge_status(1," in compact(tests) and
+        "0,-1,ENODEV" in compact(tests) and
+        "0,-1,EACCES" in compact(tests) and
+        "0,-1,0" in compact(tests),
+        "missing AP-client optional bridge detach errno regression",
+    )
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 

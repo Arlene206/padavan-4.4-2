@@ -566,11 +566,22 @@ wireless_apcli_cleanup_bridge_detach(void *opaque)
 {
 	wireless_apcli_cleanup_context_t *context =
 		(wireless_apcli_cleanup_context_t *)opaque;
+	int operation_status, operation_errno, status;
 
 	if (!context->bridge_managed)
 		return wireless_apcli_cleanup_bridge_status(0, 0);
-	return wireless_apcli_cleanup_bridge_status(
-		1, br_add_del_if(IFNAME_BR, context->ifname, 0));
+
+	/*
+	 * br_add_del_if() uses the -1/errno syscall convention. Normalize it
+	 * before applying the idempotent optional-port detach policy so ENODEV
+	 * means the AP-client bridge port has already disappeared.
+	 */
+	errno = 0;
+	operation_status = br_add_del_if(IFNAME_BR, context->ifname, 0);
+	operation_errno = errno;
+	status = wireless_radio_bridge_membership_operation_status(
+		0, operation_status, operation_errno);
+	return wireless_apcli_cleanup_bridge_status(1, status);
 }
 
 static int
