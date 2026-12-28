@@ -3747,9 +3747,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	int restart_status = 0;
 	int stop_status, rollback_status;
 	int auth_band_cleanup_status = 0;
-	int peer_band_cleanup_status = 0;
 	int auth_daemon_cleanup_status = 0;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+	int peer_band_cleanup_status = 0;
 	int rollback_peer_status = 0;
 	int auth_restore_mask;
 	int auth_peer_cleanup_status = 0;
@@ -4030,9 +4030,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int restart_status = 0;
 	int stop_status, rollback_status;
 	int auth_band_cleanup_status = 0;
-	int peer_band_cleanup_status = 0;
 	int auth_daemon_cleanup_status = 0;
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+	int peer_band_cleanup_status = 0;
 	int rollback_peer_status = 0;
 	int auth_restore_mask;
 	int auth_peer_cleanup_status = 0;
