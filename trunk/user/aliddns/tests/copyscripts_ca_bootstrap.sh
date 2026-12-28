@@ -9,6 +9,7 @@ FUNCTIONS="$TEST_DIR/functions.sh"
 : > "$FUNCTIONS"
 sed -n -e '/^ensure_trusted_child_directory() {/,/^}/p' \
 	-e '/^cleanup_ca_trust_stage() {/,/^}/p' \
+	-e '/^rollback_ca_trust_stage() {/,/^}/p' \
 	-e '/^install_ca_trust_store() {/,/^}/p' "$SOURCE" > "$FUNCTIONS"
 . "$FUNCTIONS"
 
@@ -18,6 +19,8 @@ export COPYSCRIPTS_CERT_ARCHIVE COPYSCRIPTS_CERT_DIR
 MOCK_MKDIR_FAIL=0
 MOCK_TAR_MODE=success
 TAR_CALLS=0
+MV_FAIL_DESTINATION=
+MV_FAIL_ONCE=0
 LOG="$TEST_DIR/log"
 
 logger() {
@@ -29,6 +32,15 @@ mkdir() {
 		return 1
 	fi
 	command mkdir "$@"
+}
+
+mv() {
+	if [ "$MV_FAIL_ONCE" -eq 1 ] && [ "$#" -eq 3 ] &&
+	   [ "$3" = "$MV_FAIL_DESTINATION" ]; then
+		MV_FAIL_ONCE=0
+		return 1
+	fi
+	command mv "$@"
 }
 
 tar() {
@@ -52,6 +64,14 @@ tar() {
 			command mkdir -p "$copyscripts_tar_extract_dir/certs"
 			printf '%s\n' "partial CA bundle" > "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
 			return 2
+			;;
+		transaction-output)
+			command mkdir -p "$copyscripts_tar_extract_dir/certs"
+			printf '%s' "new CA bundle" > "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
+			printf '%s' "new trust anchor" > "$copyscripts_tar_extract_dir/certs/new-anchor.pem"
+			command ln -s new-anchor.pem "$copyscripts_tar_extract_dir/certs/00-new-hash"
+			command ln -s new-anchor.pem "$copyscripts_tar_extract_dir/certs/zz-fail-hash"
+			return 0
 			;;
 		missing-output)
 			return 0
@@ -91,6 +111,8 @@ reset_case() {
 	TAR_CALLS=0
 	MOCK_MKDIR_FAIL=0
 	MOCK_TAR_MODE=success
+	MV_FAIL_DESTINATION=
+	MV_FAIL_ONCE=0
 }
 
 # A successful extraction is accepted only after the expected bundle is readable.
@@ -204,6 +226,34 @@ if install_ca_trust_store; then fail "symlink CA bundle was accepted"; fi
 [ ! -L "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] &&
 [ ! -e "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
 	fail "symlink at staged bundle path was published into the live trust store"
+
+# A late hash-link rename failure must roll back every earlier file and link.
+# Existing CA leaves are restored; new files and links from the rejected archive
+# are removed, so the live CApath cannot be left as a mixed partial generation.
+reset_case
+command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
+printf '%s' "old CA bundle" > "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+printf '%s' "old trust anchor" > "$COPYSCRIPTS_CERT_DIR/certs/old-anchor.pem"
+command ln -s old-anchor.pem "$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash"
+MOCK_TAR_MODE=transaction-output
+MV_FAIL_DESTINATION="$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash"
+MV_FAIL_ONCE=1
+if install_ca_trust_store; then fail "partial CA publication failure was accepted"; fi
+[ "$MV_FAIL_ONCE" -eq 0 ] || fail "failure injection did not reach late hash-link publication"
+[ "$(cat "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt")" = "old CA bundle" ] ||
+	fail "failed CA publication did not restore the previous CA bundle"
+[ "$(cat "$COPYSCRIPTS_CERT_DIR/certs/old-anchor.pem")" = "old trust anchor" ] ||
+	fail "failed CA publication changed an unrelated existing trust anchor"
+[ ! -e "$COPYSCRIPTS_CERT_DIR/certs/new-anchor.pem" ] ||
+	fail "failed CA publication left a newly-added certificate file"
+[ ! -e "$COPYSCRIPTS_CERT_DIR/certs/00-new-hash" ] &&
+[ ! -L "$COPYSCRIPTS_CERT_DIR/certs/00-new-hash" ] ||
+	fail "failed CA publication left an earlier newly-added hash link"
+[ -L "$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash" ] &&
+[ "$COPYSCRIPTS_CERT_DIR/certs/zz-fail-hash" -ef "$COPYSCRIPTS_CERT_DIR/certs/old-anchor.pem" ] ||
+	fail "failed CA publication did not restore the replaced hash link"
+[ "$(find "$COPYSCRIPTS_CERT_DIR" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ] ||
+	fail "successful CA publication rollback left its private stage directory behind"
 
 echo "CA trust-store bootstrap success regression: PASS"
 echo "CA trust-store bootstrap failure propagation regression: PASS"

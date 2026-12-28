@@ -56,6 +56,47 @@ cleanup_ca_trust_stage() {
 	return 0
 }
 
+/* Roll back every CA leaf changed by an interrupted publication. */
+rollback_ca_trust_stage() {
+	copyscripts_ca_rollback_stage_certs=$1
+	copyscripts_ca_rollback_live_dir=$2
+	copyscripts_ca_rollback_backup_dir=$3
+	copyscripts_ca_rollback_journal_dir=$4
+	copyscripts_ca_rollback_status=0
+
+	for copyscripts_ca_rollback_marker in "$copyscripts_ca_rollback_journal_dir"/* "$copyscripts_ca_rollback_journal_dir"/.[!.]* "$copyscripts_ca_rollback_journal_dir"/..?*; do
+		[ -e "$copyscripts_ca_rollback_marker" ] || [ -L "$copyscripts_ca_rollback_marker" ] || continue
+		copyscripts_ca_rollback_name=${copyscripts_ca_rollback_marker##*/}
+		copyscripts_ca_rollback_staged="$copyscripts_ca_rollback_stage_certs/$copyscripts_ca_rollback_name"
+		copyscripts_ca_rollback_backup="$copyscripts_ca_rollback_backup_dir/$copyscripts_ca_rollback_name"
+		copyscripts_ca_rollback_destination="$copyscripts_ca_rollback_live_dir/$copyscripts_ca_rollback_name"
+
+		if [ -e "$copyscripts_ca_rollback_backup" ] || [ -L "$copyscripts_ca_rollback_backup" ]; then
+			if [ -e "$copyscripts_ca_rollback_destination" ] || [ -L "$copyscripts_ca_rollback_destination" ]; then
+				if ! rm -f "$copyscripts_ca_rollback_destination"; then
+					logger -t "启动脚本" "无法移除失败发布的 CA 条目：$copyscripts_ca_rollback_destination"
+					copyscripts_ca_rollback_status=1
+					continue
+				fi
+			fi
+			if ! mv -fT "$copyscripts_ca_rollback_backup" "$copyscripts_ca_rollback_destination"; then
+				logger -t "启动脚本" "无法恢复原 CA 条目：$copyscripts_ca_rollback_destination"
+				copyscripts_ca_rollback_status=1
+			fi
+		elif [ ! -e "$copyscripts_ca_rollback_staged" ] && [ ! -L "$copyscripts_ca_rollback_staged" ]; then
+			# No backup plus a consumed staged entry means a new leaf was added.
+			if [ -e "$copyscripts_ca_rollback_destination" ] || [ -L "$copyscripts_ca_rollback_destination" ]; then
+				if ! rm -f "$copyscripts_ca_rollback_destination"; then
+					logger -t "启动脚本" "无法移除新增的 CA 条目：$copyscripts_ca_rollback_destination"
+					copyscripts_ca_rollback_status=1
+				fi
+			fi
+		fi
+	done
+
+	return "$copyscripts_ca_rollback_status"
+}
+
 install_ca_trust_store() {
 	copyscripts_cert_archive="${COPYSCRIPTS_CERT_ARCHIVE:-/etc_ro/certs.tgz}"
 	copyscripts_cert_dir="${COPYSCRIPTS_CERT_DIR:-/etc/ssl}"
@@ -135,7 +176,11 @@ install_ca_trust_store() {
 	copyscripts_ca_stage_contents="$copyscripts_ca_stage_dir/contents"
 	copyscripts_ca_stage_certs="$copyscripts_ca_stage_contents/certs"
 	copyscripts_ca_stage_bundle="$copyscripts_ca_stage_certs/ca-certificates.crt"
+	copyscripts_ca_backup_dir="$copyscripts_ca_stage_dir/backup"
+	copyscripts_ca_journal_dir="$copyscripts_ca_stage_dir/journal"
 	copyscripts_ca_install_status=0
+	copyscripts_ca_rollback_required=0
+	copyscripts_ca_rollback_failed=0
 
 	if ! (umask 077; mkdir "$copyscripts_ca_stage_contents"); then
 		logger -t "启动脚本" "无法创建私有 CA 归档暂存目录"
@@ -236,12 +281,44 @@ install_ca_trust_store() {
 			copyscripts_ca_install_status=1
 		fi
 	fi
+
+	if [ "$copyscripts_ca_install_status" -eq 0 ]; then
+		# Pre-create a private journal for every staged leaf before changing the
+		# live trust store. Marker filenames preserve arbitrary certificate names.
+		if ! (umask 077; mkdir "$copyscripts_ca_backup_dir" &&
+		      mkdir "$copyscripts_ca_journal_dir"); then
+			logger -t "启动脚本" "无法分配 CA 发布回滚目录"
+			copyscripts_ca_install_status=1
+		fi
+	fi
+	if [ "$copyscripts_ca_install_status" -eq 0 ]; then
+		for copyscripts_ca_entry in "$copyscripts_ca_stage_certs"/* "$copyscripts_ca_stage_certs"/.[!.]* "$copyscripts_ca_stage_certs"/..?*; do
+			[ -e "$copyscripts_ca_entry" ] || [ -L "$copyscripts_ca_entry" ] || continue
+			copyscripts_ca_entry_name=${copyscripts_ca_entry##*/}
+			if ! (umask 077; : > "$copyscripts_ca_journal_dir/$copyscripts_ca_entry_name"); then
+				logger -t "启动脚本" "无法记录 CA 发布回滚条目：$copyscripts_ca_entry_name"
+				copyscripts_ca_install_status=1
+				break
+			fi
+		done
+	fi
+	if [ "$copyscripts_ca_install_status" -eq 0 ]; then
+		copyscripts_ca_rollback_required=1
+	fi
 	if [ "$copyscripts_ca_install_status" -eq 0 ]; then
 		for copyscripts_ca_entry in "$copyscripts_ca_stage_certs"/* "$copyscripts_ca_stage_certs"/.[!.]* "$copyscripts_ca_stage_certs"/..?*; do
 			[ -e "$copyscripts_ca_entry" ] || [ -L "$copyscripts_ca_entry" ] || continue
 			[ -L "$copyscripts_ca_entry" ] && continue
 			copyscripts_ca_entry_name=${copyscripts_ca_entry##*/}
 			copyscripts_ca_destination="$copyscripts_ca_certs_dir/$copyscripts_ca_entry_name"
+			copyscripts_ca_backup="$copyscripts_ca_backup_dir/$copyscripts_ca_entry_name"
+			if [ -e "$copyscripts_ca_destination" ] || [ -L "$copyscripts_ca_destination" ]; then
+				if ! mv -fT "$copyscripts_ca_destination" "$copyscripts_ca_backup"; then
+					logger -t "启动脚本" "无法暂存原 CA 证书文件：$copyscripts_ca_entry_name"
+					copyscripts_ca_install_status=1
+					break
+				fi
+			fi
 			if ! mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"; then
 				logger -t "启动脚本" "无法原子发布 CA 证书文件：$copyscripts_ca_entry_name"
 				copyscripts_ca_install_status=1
@@ -254,6 +331,14 @@ install_ca_trust_store() {
 			[ -L "$copyscripts_ca_entry" ] || continue
 			copyscripts_ca_entry_name=${copyscripts_ca_entry##*/}
 			copyscripts_ca_destination="$copyscripts_ca_certs_dir/$copyscripts_ca_entry_name"
+			copyscripts_ca_backup="$copyscripts_ca_backup_dir/$copyscripts_ca_entry_name"
+			if [ -e "$copyscripts_ca_destination" ] || [ -L "$copyscripts_ca_destination" ]; then
+				if ! mv -fT "$copyscripts_ca_destination" "$copyscripts_ca_backup"; then
+					logger -t "启动脚本" "无法暂存原 CA 哈希链接：$copyscripts_ca_entry_name"
+					copyscripts_ca_install_status=1
+					break
+				fi
+			fi
 			if ! mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"; then
 				logger -t "启动脚本" "无法原子发布 CA 哈希链接：$copyscripts_ca_entry_name"
 				copyscripts_ca_install_status=1
@@ -262,8 +347,21 @@ install_ca_trust_store() {
 		done
 	fi
 
-	if ! cleanup_ca_trust_stage "$copyscripts_ca_stage_dir"; then
-		copyscripts_ca_install_status=1
+	if [ "$copyscripts_ca_install_status" -ne 0 ] &&
+	   [ "$copyscripts_ca_rollback_required" -eq 1 ]; then
+		if ! rollback_ca_trust_stage "$copyscripts_ca_stage_certs" \
+			"$copyscripts_ca_certs_dir" "$copyscripts_ca_backup_dir" \
+			"$copyscripts_ca_journal_dir"; then
+			logger -t "启动脚本" "CA 发布回滚不完整；保留原件和暂存目录供恢复：$copyscripts_ca_stage_dir"
+			copyscripts_ca_rollback_failed=1
+		else
+			copyscripts_ca_rollback_required=0
+		fi
+	fi
+	if [ "$copyscripts_ca_rollback_failed" -eq 0 ]; then
+		if ! cleanup_ca_trust_stage "$copyscripts_ca_stage_dir"; then
+			copyscripts_ca_install_status=1
+		fi
 	fi
 	if [ "$copyscripts_ca_install_status" -ne 0 ]; then
 		return 1
