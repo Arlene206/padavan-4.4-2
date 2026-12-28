@@ -191,7 +191,7 @@ lan6_host_address_text_status(const char *address)
 	if (address_length >= sizeof(address_text))
 		return ENAMETOOLONG;
 	memcpy(address_text, address, address_length);
-	address_text[address_length] = '\\0';
+	address_text[address_length] = '\0';
 
 	if (slash) {
 		prefix = slash + 1;
@@ -227,6 +227,7 @@ lan6_host_address_snapshot_publish_status(
 {
 	const char *slash;
 	size_t length;
+	int status;
 
 	if (!host_address || host_address_size == 0 || !ipv6_type)
 		return EINVAL;
@@ -243,9 +244,9 @@ lan6_host_address_snapshot_publish_status(
 		return 0;
 	}
 
-	length = 0;
-	if (lan6_host_address_text_status(address) != 0)
-		return lan6_host_address_text_status(address);
+	status = lan6_host_address_text_status(address);
+	if (status != 0)
+		return status;
 	slash = strchr(address, '/');
 	length = slash ? (size_t)(slash - address) : strlen(address);
 	if (length >= host_address_size)

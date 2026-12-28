@@ -323,7 +323,7 @@ test_host_address_text_validation_rejects_malformed_or_injectable_values(void)
 		"2001:db8::1/129",
 		"2001:db8::1/64/extra",
 		"2001:db8::1/64\\n192.0.2.9 bad.example",
-		"2001:db8::1\\n192.0.2.9 bad.example",
+		"2001:db8::1\n192.0.2.9 bad.example",
 		"2001:db8::1 with-space"
 	};
 	size_t i;
@@ -372,9 +372,9 @@ test_host_address_and_service_type_publish_atomically(void)
 	strcpy(host_address, "stale");
 	ipv6_type = 99;
 	assert(lan6_host_address_snapshot_publish_status(
-		       0, 2, 0, "2001:db8::1\\n192.0.2.9 bad.example",
+		       0, 2, 0, "2001:db8::1\n192.0.2.9 bad.example",
 		       host_address, sizeof(host_address), &ipv6_type) == EINVAL);
-	assert(ipv6_type == 0 && host_address[0] == '\\0');
+	assert(ipv6_type == 0 && host_address[0] == '\0');
 
 	/* Enabled service without a derived address remains a valid empty result. */
 	ipv6_type = 99;
