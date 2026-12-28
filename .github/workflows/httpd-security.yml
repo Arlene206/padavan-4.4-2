@@ -6371,7 +6371,7 @@ jobs:
           )
           wan_lock_release = wan_stop_compact.index("iptv_proxy_lifecycle_lock_release(lock_fd)")
           assert wan_lock_acquire < wan_vpn_stop < wan_lock_release
-          assert "int pause_status, resume_status;" in stop_wan
+          assert "int pause_status, pause_errno, resume_status;" in stop_wan
           wan_auth_stop = body(stop_wan, "if (wan_teardown_authenticator_stop_allowed(ifdown_status))")
           assert "int eapol_stop_status, kabinet_stop_status;" in wan_auth_stop
           assert "return wan_teardown_abort_status(stop_status, resume_status);" in stop_wan
