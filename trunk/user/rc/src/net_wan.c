@@ -6999,7 +6999,8 @@ full_restart_wan_with_start_status(int *remote_service_status_out)
 	int wan_restore_quiesce_status;
 	int route_flush_status;
 	int route_ifname_status;
-	int is_ap_mode, ap_mode_status, ifname_status;
+	int is_ap_mode = 0, ap_mode_status, ifname_status;
+	int listener_policy_status;
 	unsigned int route_ifname_count;
 	char man_ifname[16], man_ifname_nvram[16];
 	char *route_ifnames[2];
@@ -7013,10 +7014,31 @@ full_restart_wan_with_start_status(int *remote_service_status_out)
 		logmessage(LOGNAME,
 			   "aborting full WAN restart because AP/router mode cannot be verified (status=%d)",
 			   ap_mode_status);
-		return ap_mode_status;
+		/*
+		 * A WAN restart can be the only notification delivered for a mode
+		 * transition. Do not leave wildcard listeners running when the mode
+		 * read fails: revoke them using the same runtime policy as netfilter.
+		 */
+		listener_policy_status =
+			services_refresh_protected_listeners_runtime_policy(
+				ap_mode_status, is_ap_mode, EIO);
+		return rc_first_service_start_status(
+			ap_mode_status, listener_policy_status);
 	}
-	if (is_ap_mode)
-		return 0;
+	if (is_ap_mode) {
+		/*
+		 * Router-only VPN and UPnP listeners must be stopped on AP transition.
+		 * AP-local management listeners remain allowed by the runtime policy.
+		 */
+		listener_policy_status =
+			services_refresh_protected_listeners_runtime_policy(
+				0, is_ap_mode, EIO);
+		if (listener_policy_status != 0)
+			logmessage(LOGNAME,
+				   "listener containment incomplete during AP-mode WAN restart (status=%d)",
+				   listener_policy_status);
+		return listener_policy_status;
+	}
 
 	/*
 	 * Read the route-flush interface before stopping WAN or changing router

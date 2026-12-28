@@ -8,6 +8,7 @@ SERVICES = (RC / "services.c").read_text()
 VPN = (RC / "vpn_server.c").read_text()
 POLICY = (RC / "firewall_startup_policy.h").read_text()
 HEADER = (RC / "rc.h").read_text()
+WAN_SOURCE = (RC / "net_wan.c").read_text()
 
 
 def body(source: str, signature: str) -> str:
@@ -275,4 +276,35 @@ for late_stop in (
 ):
     assert late_stop not in start_services
 
-print("Remote VPN listener runtime firewall/AP revocation contract: PASS")
+# A standalone WAN restart can be the only notification delivered for a
+# router/AP mode transition. Its early AP and unreadable-mode exits must run
+# the same listener revocation policy as a netfilter refresh.
+wan_restart = body(
+    WAN_SOURCE, "full_restart_wan_with_start_status(int *remote_service_status_out)"
+)
+wan_restart_compact = compact(wan_restart)
+assert "int is_ap_mode = 0, ap_mode_status, ifname_status;" in wan_restart
+mode_read = wan_restart_compact.index("ap_mode_status=get_ap_mode_status(&is_ap_mode);")
+mode_failure = wan_restart_compact.index("if(ap_mode_status!=0)", mode_read)
+mode_failure_refresh = wan_restart_compact.index(
+    "services_refresh_protected_listeners_runtime_policy(",
+    mode_failure,
+)
+mode_failure_return = wan_restart_compact.index(
+    "returnrc_first_service_start_status(ap_mode_status,listener_policy_status);",
+    mode_failure_refresh,
+)
+assert mode_read < mode_failure < mode_failure_refresh < mode_failure_return
+assert "services_refresh_protected_listeners_runtime_policy(ap_mode_status,is_ap_mode,EIO)" in wan_restart_compact
+ap_mode_gate = wan_restart_compact.index("if(is_ap_mode)", mode_failure_return)
+ap_mode_refresh = wan_restart_compact.index(
+    "services_refresh_protected_listeners_runtime_policy(",
+    ap_mode_gate,
+)
+ap_mode_return = wan_restart_compact.index(
+    "returnlistener_policy_status;", ap_mode_refresh
+)
+assert ap_mode_gate < ap_mode_refresh < ap_mode_return
+assert "services_refresh_protected_listeners_runtime_policy(0,is_ap_mode,EIO)" in wan_restart_compact
+
+print("Remote VPN listener runtime firewall/AP revocation and WAN-mode transition contract: PASS")
