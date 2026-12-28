@@ -86,7 +86,7 @@ func_start(){
 		return 2
 	fi
 
-	if vlmcsd -A 30d -R 30d; then
+	if vlmcsd 8>&- -A 30d -R 30d; then
 		if pl_wait_started vlmcsd 1 4 1; then
 			logger -st "vlmcsd" "KMS Activation server is running."
 			return 0
@@ -119,21 +119,50 @@ func_stop(){
 	fi
 }
 
-case "$1" in
-start)
-	func_start
-	;;
-stop)
-	func_stop
-	;;
-restart)
-	if func_stop; then
-		func_start
+# Keep process inventory, launch readiness, rollback and stop inside one
+# per-daemon lock. PID 1 and direct rc commands can both revoke this listener.
+vlmcsd_run_locked()
+{
+	vlmcsd_action="$1"
+	if pl_lifecycle_lock_acquire vlmcsd; then
+		:
 	else
-		stop_status=$?
-		logger -st "vlmcsd" "KMS Activation server restart aborted because stop failed (status=$stop_status)."
-		exit "$stop_status"
+		vlmcsd_lock_status=$?
+		logger -st "vlmcsd" "Cannot acquire KMS Activation server lifecycle lock (status=$vlmcsd_lock_status)."
+		return "$vlmcsd_lock_status"
 	fi
+
+	vlmcsd_action_status=0
+	case "$vlmcsd_action" in
+		start)
+			func_start || vlmcsd_action_status=$?
+			;;
+		stop)
+			func_stop || vlmcsd_action_status=$?
+			;;
+		restart)
+			if func_stop; then
+				func_start || vlmcsd_action_status=$?
+			else
+				vlmcsd_action_status=$?
+				logger -st "vlmcsd" "KMS Activation server restart aborted because stop failed (status=$vlmcsd_action_status)."
+			fi
+			;;
+	esac
+
+	if pl_lifecycle_lock_release; then
+		:
+	else
+		vlmcsd_release_status=$?
+		logger -st "vlmcsd" "Cannot release KMS Activation server lifecycle lock (status=$vlmcsd_release_status)."
+		[ "$vlmcsd_action_status" -ne 0 ] || vlmcsd_action_status=$vlmcsd_release_status
+	fi
+	return "$vlmcsd_action_status"
+}
+
+case "$1" in
+start|stop|restart)
+	vlmcsd_run_locked "$1"
 	;;
 *)
 	echo "Usage: $0 { start | stop | restart }"

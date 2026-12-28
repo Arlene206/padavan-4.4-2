@@ -5,6 +5,10 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SCRIPT="$SCRIPT_DIR/../iperf3.sh"
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/iperf3-process.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
+PROCESS_LIFECYCLE_LIB="$SCRIPT_DIR/../../shared/scripts/process_lifecycle.sh"
+PL_LIFECYCLE_LOCK_ROOT="$TMP_DIR/lifecycle-locks"
+mkdir -m 700 "$PL_LIFECYCLE_LOCK_ROOT"
+export PROCESS_LIFECYCLE_LIB PL_LIFECYCLE_LOCK_ROOT
 
 BIN_DIR="$TMP_DIR/bin"
 PROC_ROOT="$TMP_DIR/proc"
@@ -24,6 +28,22 @@ write_stat 1 init
 cat > "$BIN_DIR/start-stop-daemon" <<'STUB'
 #!/bin/sh
 printf 'start:%s\n' "$*" >> "$IPERF3_TEST_EVENTS"
+if [ "${IPERF3_TEST_HOLD_LAUNCH:-0}" -eq 1 ]; then
+    : > "$IPERF3_TEST_LAUNCH_ENTERED"
+    while [ ! -e "$IPERF3_TEST_LAUNCH_RELEASE" ]; do
+        /bin/sleep 0.02
+    done
+    launch_status=${IPERF3_LAUNCH_STATUS:-0}
+    if [ "$launch_status" -eq 0 ]; then
+        launch_pid=${IPERF3_TEST_SERVER_PID:-450}
+        mkdir -p "$IPERF3_TEST_PROC_ROOT/$launch_pid"
+        printf '%s (iperf3) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
+            "$launch_pid" "${launch_pid}00" > "$IPERF3_TEST_PROC_ROOT/$launch_pid/stat"
+        ln -s "$IPERF3_TEST_BIN" "$IPERF3_TEST_PROC_ROOT/$launch_pid/exe"
+        printf '%s\000-s\000' "$IPERF3_TEST_BIN" > "$IPERF3_TEST_PROC_ROOT/$launch_pid/cmdline"
+    fi
+    exit "$launch_status"
+fi
 exit "${IPERF3_LAUNCH_STATUS:-0}"
 STUB
 
@@ -83,8 +103,12 @@ IPERF3_TEST_SLEEP_COUNT="$TMP_DIR/sleep-count"
 IPERF3_TEST_LATE_MARKER="$TMP_DIR/late-child-created"
 IPERF3_TEST_PROC_ROOT="$PROC_ROOT"
 IPERF3_TEST_BIN="$TMP_DIR/iperf3"
+IPERF3_TEST_LAUNCH_ENTERED="$TMP_DIR/launch-entered"
+IPERF3_TEST_LAUNCH_RELEASE="$TMP_DIR/launch-release"
+IPERF3_TEST_SERVER_PID=450
 export IPERF3_TEST_SLEEP_COUNT IPERF3_TEST_LATE_MARKER
 export IPERF3_TEST_PROC_ROOT IPERF3_TEST_BIN
+export IPERF3_TEST_LAUNCH_ENTERED IPERF3_TEST_LAUNCH_RELEASE IPERF3_TEST_SERVER_PID
 export IPERF3_BIN="$TMP_DIR/iperf3"
 PATH="$BIN_DIR:$PATH"
 export PATH
@@ -362,5 +386,47 @@ grep -Fqx 'signal:-TERM 399' "$EVENTS" || fail "launcher-failure late child did 
 grep -Fq 'server launcher failed (status=7)' "$IPERF3_TEST_LOGS" || fail "original launcher failure status was not logged"
 unset IPERF3_LAUNCH_STATUS IPERF3_TEST_LATE_PID IPERF3_TEST_LATE_AFTER_SLEEP
 echo "iperf3 launcher failure preserves status and rolls back late detached child: PASS"
+
+
+# Race a stop against the interval after start-stop-daemon has forked but
+# before the server child is visible. Without the shared service lock, stop
+# reports ABSENT and returns before startup publishes the process.
+rm -rf "$PROC_ROOT/450"
+rm -f "$IPERF3_TEST_LAUNCH_ENTERED" "$IPERF3_TEST_LAUNCH_RELEASE" "$TMP_DIR/stop-finished"
+: > "$EVENTS"
+IPERF3_TEST_HOLD_LAUNCH=1
+export IPERF3_TEST_HOLD_LAUNCH
+run_action start > "$TMP_DIR/concurrent-start.log" 2>&1 &
+concurrent_start_pid=$!
+launch_wait=0
+while [ ! -e "$IPERF3_TEST_LAUNCH_ENTERED" ]; do
+    /bin/sleep 0.02
+    launch_wait=$((launch_wait + 1))
+    [ "$launch_wait" -lt 200 ] || {
+        : > "$IPERF3_TEST_LAUNCH_RELEASE"
+        wait "$concurrent_start_pid" || :
+        fail "iperf3 concurrent-start fixture never entered the detached launcher"
+    }
+done
+(
+    run_action stop
+    : > "$TMP_DIR/stop-finished"
+) > "$TMP_DIR/concurrent-stop.log" 2>&1 &
+concurrent_stop_pid=$!
+/bin/sleep 0.1
+[ ! -e "$TMP_DIR/stop-finished" ] || {
+    : > "$IPERF3_TEST_LAUNCH_RELEASE"
+    wait "$concurrent_start_pid" || :
+    wait "$concurrent_stop_pid" || :
+    fail "iperf3 stop bypassed the lock held by an in-progress detached start"
+}
+: > "$IPERF3_TEST_LAUNCH_RELEASE"
+wait "$concurrent_start_pid" || fail "iperf3 locked startup failed"
+wait "$concurrent_stop_pid" || fail "iperf3 lock waiter failed after startup"
+[ -e "$TMP_DIR/stop-finished" ] || fail "iperf3 stop did not complete after lock release"
+[ ! -d "$PROC_ROOT/450" ] || fail "serialized iperf3 stop left the newly started server running"
+grep -Fqx 'signal:-TERM 450' "$EVENTS" || fail "serialized iperf3 stop did not signal the published server"
+unset IPERF3_TEST_HOLD_LAUNCH
+echo "iperf3 start/stop operations share one cross-process lifecycle lock: PASS"
 
 echo "iperf3 exact executable/argv stop, start_time identity, UNKNOWN inventory, bounded TERM/KILL and startup readiness: PASS"

@@ -2,10 +2,11 @@
 set -eu
 TEST_ROOT=$(mktemp -d /tmp/vlmcsd-start-rollback.XXXXXX)
 trap 'rm -rf "$TEST_ROOT"' EXIT HUP INT TERM
-: > "$TEST_ROOT/process-lifecycle.sh"
-PROCESS_LIFECYCLE_LIB="$TEST_ROOT/process-lifecycle.sh"
-export PROCESS_LIFECYCLE_LIB
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PROCESS_LIFECYCLE_LIB="$SCRIPT_DIR/../../shared/scripts/process_lifecycle.sh"
+PL_LIFECYCLE_LOCK_ROOT="$TEST_ROOT/locks"
+mkdir -m 700 "$PL_LIFECYCLE_LOCK_ROOT"
+export PROCESS_LIFECYCLE_LIB PL_LIFECYCLE_LOCK_ROOT
 sed '/^case "$1" in/,$d' "$SCRIPT_DIR/../vlmcsd.sh" > "$TEST_ROOT/functions.sh"
 . "$TEST_ROOT/functions.sh"
 
@@ -76,3 +77,61 @@ if func_start; then status=0; else status=$?; fi
 [ "$TEST_STATE" = absent ] || fail "UNKNOWN fixture did not return to ABSENT"
 grep -F "state=1 unknown=1" "$TEST_LOG" >/dev/null || fail "later ABSENT samples erased UNKNOWN"
 echo "vlmcsd rollback keeps UNKNOWN sticky across later ABSENT samples: PASS"
+
+# A direct rc command can revoke this listener while PID 1 starts it. The
+# script-level lock must serialize both operations, including the startup
+# interval before the daemon becomes visible in procfs.
+LOCK_TEST_DIR="$TEST_ROOT/concurrent-lock"
+mkdir -m 700 "$LOCK_TEST_DIR"
+(
+    . "$TEST_ROOT/functions.sh"
+    logger() { :; }
+    func_start() {
+        : > "$LOCK_TEST_DIR/start-entered"
+        lock_wait=0
+        while [ ! -e "$LOCK_TEST_DIR/release-start" ]; do
+            /bin/sleep 0.02
+            lock_wait=$((lock_wait + 1))
+            [ "$lock_wait" -lt 200 ] || return 2
+        done
+        : > "$LOCK_TEST_DIR/running"
+        return 0
+    }
+    vlmcsd_run_locked start
+) &
+lock_start_pid=$!
+lock_wait=0
+while [ ! -e "$LOCK_TEST_DIR/start-entered" ]; do
+    /bin/sleep 0.02
+    lock_wait=$((lock_wait + 1))
+    [ "$lock_wait" -lt 200 ] || {
+        : > "$LOCK_TEST_DIR/release-start"
+        wait "$lock_start_pid" || :
+        fail "locked VLMCSd start did not reach its launch phase"
+    }
+done
+
+(
+    . "$TEST_ROOT/functions.sh"
+    logger() { :; }
+    func_stop() {
+        : > "$LOCK_TEST_DIR/stop-entered"
+        rm -f "$LOCK_TEST_DIR/running"
+        return 0
+    }
+    vlmcsd_run_locked stop
+) &
+lock_stop_pid=$!
+/bin/sleep 0.1
+[ ! -e "$LOCK_TEST_DIR/stop-entered" ] || {
+    : > "$LOCK_TEST_DIR/release-start"
+    wait "$lock_start_pid" || :
+    wait "$lock_stop_pid" || :
+    fail "VLMCSd stop bypassed the lock held by an in-progress start"
+}
+: > "$LOCK_TEST_DIR/release-start"
+wait "$lock_start_pid" || fail "VLMCSd locked start failed"
+wait "$lock_stop_pid" || fail "VLMCSd lock waiter failed after startup"
+[ -e "$LOCK_TEST_DIR/stop-entered" ] || fail "VLMCSd stop never acquired the released lock"
+[ ! -e "$LOCK_TEST_DIR/running" ] || fail "serialized VLMCSd stop left the server running"
+echo "vlmcsd start/stop operations share one cross-process lifecycle lock: PASS"

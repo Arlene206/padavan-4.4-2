@@ -1,5 +1,12 @@
 #!/bin/sh
 
+PROCESS_LIFECYCLE_LIB="${PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}"
+if [ ! -r "$PROCESS_LIFECYCLE_LIB" ]; then
+    echo "iperf3 process lifecycle helper is unavailable" >&2
+    exit 127
+fi
+. "$PROCESS_LIFECYCLE_LIB" || exit 127
+
 IPERF3_BIN="${IPERF3_BIN:-/bin/iperf3}"
 IPERF3_PROC_ROOT="${IPERF3_PROC_ROOT:-/proc}"
 LOG_TAG="iperf3"
@@ -336,7 +343,7 @@ func_start() {
             ;;
     esac
 
-    if start-stop-daemon -S -b -x "$IPERF3_BIN" -- -s; then
+    if start-stop-daemon 8>&- -S -b -x "$IPERF3_BIN" -- -s; then
         :
     else
         launch_status=$?
@@ -499,21 +506,49 @@ func_stop() {
     done
 }
 
+# Protect procfs discovery, detached startup/readiness and identity-safe stop
+# as one operation. Direct rc commands may revoke this listener concurrently
+# with PID 1 notifications, so neither caller is a sufficient lock boundary.
+iperf3_run_locked() {
+    if pl_lifecycle_lock_acquire iperf3; then
+        :
+    else
+        lock_status=$?
+        log_message "Cannot acquire lifecycle lock (status=$lock_status); refusing $1"
+        return "$lock_status"
+    fi
+
+    action_status=0
+    case "$1" in
+        start)
+            func_start || action_status=$?
+            ;;
+        stop)
+            func_stop || action_status=$?
+            ;;
+        restart)
+            if func_stop; then
+                func_start || action_status=$?
+            else
+                action_status=$?
+                log_message "restart aborted because stop failed (status=$action_status)"
+            fi
+            ;;
+    esac
+
+    if pl_lifecycle_lock_release; then
+        :
+    else
+        release_status=$?
+        log_message "Cannot release lifecycle lock (status=$release_status)"
+        [ "$action_status" -ne 0 ] || action_status=$release_status
+    fi
+    return "$action_status"
+}
+
 case "$1" in
-    start)
-        func_start
-        ;;
-    stop)
-        func_stop
-        ;;
-    restart)
-        if func_stop; then
-            func_start
-        else
-            stop_status=$?
-            log_message "restart aborted because stop failed (status=$stop_status)"
-            exit "$stop_status"
-        fi
+    start|stop|restart)
+        iperf3_run_locked "$1"
         ;;
     *)
         echo "Usage: $0 { start | stop | restart }"
