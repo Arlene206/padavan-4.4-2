@@ -58,7 +58,7 @@ for stage in "$work"/."$name".extract.*; do
 done
 echo "FRP extraction publishes a complete package: PASS"
 
-# A complete package is reused; no second tar operation is necessary.
+# A complete package is reused by the extractor without any tar operation.
 cat > "$mockbin/tar" <<'MOCK_NO_TAR'
 #!/bin/sh
 exit 90
@@ -66,7 +66,7 @@ MOCK_NO_TAR
 chmod 0700 "$mockbin/tar"
 (
 	cd "$work"
-	PATH="$mockbin:$PATH" make --no-print-directory FRP_NAME="$name" FRP_SHA256="$archive_sha256" extra_test
+	PATH="$mockbin:$PATH" FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" /bin/sh ./frp_extract.sh
 ) || fail "complete package was not safely reused"
 echo "FRP complete extraction is idempotent: PASS"
 

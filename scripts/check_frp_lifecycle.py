@@ -108,12 +108,16 @@ for marker in ('mktemp -d "./.$FRP_NAME.extract.XXXXXX"',
                '[ -s "$frp_staged_package/$frp_binary" ]',
                "trap 'frp_cleanup_stage' 0"):
     require(marker in frp_extract_helper, f"FRP extraction helper omits {marker}")
+frp_idempotence_case = frp_extract_test.partition("# A complete package is reused;")[2].partition(
+    'echo "FRP complete extraction is idempotent: PASS"')[0]
 require('cp "$repo_root/trunk/user/frp/frp_download.sh" "$fixture_dir/frp_download.sh"' in frp_extract_test and
         'archive_sha256=$(sha256sum "$archive"' in frp_extract_test and
-        frp_extract_test.count('FRP_SHA256="$archive_sha256"') == 5 and
+        frp_extract_test.count('FRP_SHA256="$archive_sha256"') == 4 and
+        'PATH="$mockbin:$PATH" FRP_NAME="$name" FRP_ARCHIVE="$name.tar.gz" /bin/sh ./frp_extract.sh' in frp_idempotence_case and
+        'make --no-print-directory' not in frp_idempotence_case and
         'copy_helpers "$failed_work"' in frp_extract_test and
         'copy_helpers "$unsafe_work"' in frp_extract_test,
-        "FRP extraction fixtures must satisfy the verified-download prerequisite using their local archive cache")
+        "FRP extraction idempotence must isolate the extractor from the verified-download prerequisite")
 for marker in ("FRP extraction publishes a complete package: PASS",
                "FRP complete extraction is idempotent: PASS",
                "FRP failed extraction leaves no partial package: PASS",

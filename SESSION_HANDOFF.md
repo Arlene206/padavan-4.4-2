@@ -1,46 +1,27 @@
 # Current authoritative handoff — 2026-12-28
 
-> Supersedes older task/status notes below where they conflict. Startup recovery and the main/backup audit were already completed once in this pass; do not repeat broad restoration checks.
+> Startup recovery and the main/backup audit were completed once for this continuation. Continue from live GitHub state; do not repeat broad restoration checks.
 
 ## Verified repository state
 - Repository: `Arlene206/padavan-4.4-2`
-- `main`: `bd3c88101b717e76a0ef25bc3c935294b827806b`
-- `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (untouched).
-- Exact-main push Actions:
-- HTTPD Authentication and Security Regression: in_progress / pending (run #7795, id 52292437738)
-- FRP asynchronous startup lifecycle regression: completed / failure (run #927, id 52292437713)
-- MiniUPnP NFQUEUE SSDP packet framing regression: completed / success (run #4335, id 52292437741)
-- AI handoff documentation contract: completed / success (run #11497, id 52292437695)
-- MiniUPnP options parser whitespace and pointer safety: completed / success (run #1897, id 52292437834)
-- MiniUPnP network and lease text input safety: completed / success (run #1924, id 52292437740)
-- MiniUPnP SSDP M-SEARCH header bounds regression: completed / success (run #1896, id 52292437793)
-- Process lifecycle inventory - bd3c88101b717e76a0ef25bc3c935294b827806b: completed / success (run #8069, id 52292437998)
-- MiniUPnP UDP datagram receive framing regression: completed / success (run #4361, id 52292437730)
-- MiniUPnP select descriptor bounds regression: completed / success (run #4485, id 52292437774)
-- 802.1x event-loop, descriptor and RADIUS safety: completed / success (run #4363, id 52292437768)
+- Main parent for this correction: `4e04afe9b517383875328174013443a2938dc6c6` (documentation-only tip).
+- Product/test baseline before this correction: `bd3c88101b717e76a0ef25bc3c935294b827806b`.
+- Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+- PR #1 is closed and unmerged; no legacy PR work is being used as a development target.
+- Exact-head FRP Actions on `bd3c881`: archive download/checksum/cache regression PASS; extraction regression FAILED at the idempotence case (run `52292437713`). The HTTPD security workflow on the same SHA completed SUCCESS (run `52292437738`). MiniUPnP, process-inventory, AI-handoff and 802.1x checks listed in the preceding checkpoint completed SUCCESS.
+- The AI handoff documentation workflow on parent `4e04afe9b517383875328174013443a2938dc6c6` was IN_PROGRESS (run `52292626887`). This correction changes the handoff again and requires its own exact-head result.
+- FRP failure diagnosis: the test intended to forbid a second extraction tar operation, but put a tar stub first in PATH and re-ran `make extra_test`. Its verified-download prerequisite correctly rechecks the cached archive with `tar -tzf`; the stub made the cache look invalid, so the downloader discarded it and attempted a real release download (404). This was a fixture isolation defect, not evidence of a production extraction failure.
+- The idempotence case is corrected to invoke `frp_extract.sh` directly with a complete package and tar forbidden. The source checker enforces this separation. A local isolated invocation and full helper shell-syntax check passed; the full repository test awaits the exact-head Actions run.
 
-## Completed source slices
-- iNIC radio cleanup reporting:
-  - `8d0e754e6108c2be912930ea5dd3b1db308842da` adds the status-reporting iNIC transition path while preserving the compatibility wrapper and retaining the initiating failure as primary.
-  - `6ff681f8af04cc8b36d1714df811037284b43076` migrates RT3352 MLME, startup radio off/on and periodic recovery callers; startup folds failed radio compensation into the existing rollback gate.
-  - Host coverage was added for initial isolation, radio power-on, TxPower preparation, unisolation, disable, publication rollback and OFF publication retry compensation.
-  - Exact SHA `5733b70831f2193cc7c08f2b4fc8bdb22450cfa9` Wireless radio policy regression PASS. XY-C1 cross-build/TRX/artifact validation passed on production revisions `8d0e754...` and `6ff681f...`.
-- PID 1 reserved SIGUSR2:
-  - `794e636499e5d4dc6b2f33c8528af424f73a699d` makes startup require at least one working protection: the no-op handler or fallback block. If both fail, startup is gated before router initialization. Host policy regressions were added.
-  - PID 1 emergency shutdown and HTTPD security checks passed at `f17a9368f4116a2db97402a8cfc574d665470e3d`.
-- PID1 source-checker formatting:
-  - `6cc508d45afb3c1e85ebcd193dbfebd1708476e1` introduces a whitespace-free source view in all three duplicated `check_dev_init_boot.py` sections so four-argument `init_signals()` / ordering assertions match wrapped C source.
-  - Previous exact SHA `1eae0a3dc1ae70234b2127cdae6be4cec1c6621e` failed mdev configuration at `check_dev_init_boot.py:695` on this formatting mismatch. The checker repair must be verified against the exact `main` SHA above; do not treat a parent SHA PASS as current SHA PASS.
-
-## First task for next GPT
-1. Finish every exact-head Action listed above. Confirm the mdev configuration / PID1 boot checker passes after the whitespace fix. If it still fails, inspect the exact failing step and fix only the stale contract; the preceding failure identified a checker token-normalization mismatch, not a demonstrated SIGUSR2 source regression.
-2. When checks are green, resume the P1 RC boot-result propagation audit at `trunk/user/rc/src/rc.c:init_router()` and `trunk/user/rc/src/services.c:start_services_once()`. Trace every startup and rollback status that can affect bridge/router readiness through to the PID 1 result gate. Earlier broad inspection did not prove a new defect; make no speculative change. Add a narrow host regression and source fix only when a concrete missed failure path is demonstrated.
+## First tasks for the next continuation
+1. Inspect the FRP lifecycle and AI handoff Actions triggered by this commit, matching `head_sha` to live `main`. Repair any new exact-head failure; never reuse the parent SHA's results. If checks are pending, continue the independent RC task rather than waiting.
+2. Resume the P1 RC boot-result propagation review at `trunk/user/rc/src/rc.c:init_router()` and `trunk/user/rc/src/services.c:start_services_once()`. Trace startup/rollback results that can affect bridge/router readiness through the PID 1 result gate. Earlier broad inspection did not prove a defect; make no speculative change. Add a narrow host regression and source fix only when a missed failure path is demonstrated.
 
 ## Avoid repeated work
-- Do not repeat startup protocol recovery or backup branch audit.
-- Do not re-audit iNIC compensation or the SIGUSR2 handler/block policy without new test evidence.
-- Keep the strict cycle: source change -> relevant host test -> atomic complete tree/commit -> expected-SHA non-forced main update -> exact-commit Actions.
-- Record PENDING/FAIL accurately. Never promote a parent commit's PASS to a child SHA.
+- Do not repeat the startup recovery or immutable-backup audit.
+- Do not re-audit iNIC compensation or PID 1 SIGUSR2 handler/block policy without new evidence.
+- Keep the strict cycle: source/test change -> relevant host test -> atomic complete tree/commit -> expected-SHA non-forced main update -> exact-commit Actions.
+- Distinguish local isolated checks from full regression, L3 target build and L4 hardware validation; never infer one from another.
 
 ---
 

@@ -1,3 +1,12 @@
+## 2026-12-28 20:17 UTC+8 — Isolate FRP extraction idempotence from downloader cache validation
+
+- Parent main: `4e04afe9b517383875328174013443a2938dc6c6`; source/test baseline: `bd3c88101b717e76a0ef25bc3c935294b827806b`; result: THIS COMMIT.
+- Exact-head FRP workflow `52292437713` on the source/test baseline failed at the extraction-idempotence case. The test prepended a tar mock that rejects every tar command, then invoked `make extra_test`; the newly required `download_test` prerequisite correctly re-validates the cached archive with `tar -tzf`, rejects it under the mock, and attempts the real release URL (404 in CI). This is a test-isolation defect, not a demonstrated production extraction failure.
+- The idempotence fixture now invokes `frp_extract.sh` directly while the tar mock rejects all tar use. The standalone FRP source checker requires that isolated invocation and rejects reintroducing the Make downloader prerequisite into this case. Other Make-based fixtures continue to verify their pinned local archive cache.
+- Local validation: `sh -n` on the complete production `frp_extract.sh` and an isolated complete-package idempotence invocation with tar forbidden both PASS. The full repository regression was not run locally because a complete checkout is unavailable; verify the exact-head FRP Actions on this commit. No product firmware source changed; L3/L4 are not applicable to this test-only correction.
+
+---
+
 ## 2026-12-28 20:22 UTC+8 — Adapt FRP extraction tests to verified-download prerequisite
 
 - Parent main: `6cc508d45afb3c1e85ebcd193dbfebd1708476e1`; result: THIS COMMIT.
