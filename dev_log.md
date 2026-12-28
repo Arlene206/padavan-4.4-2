@@ -1,3 +1,10 @@
+## 2026-12-28 — Remove obsolete firmware authenticator stops from detect-internet contract
+
+- Parent: `c9a82f785029efd3d272726288a06838a5e599aa`. Exact detect-internet run #52212954883 passed the updated four-argument `wan_down_internal()` source extraction and reached later firmware shutdown-order assertions, then failed at inline Python line 492: `flash.index()` could not find the next expected `eapol_stop_status` call.
+- The workflow duplicated an older firmware stop-order tuple that still included EAPOL, Kabinet and 802.1x stop calls. Current `flash_firmware()` deliberately does not stop those authenticators because WAN/AP interfaces remain active until reboot. Replaced the stale nine-entry tuple with the six real checked operations: VPN client, VPN server, lifecycle-lock release, UPnP, checked services and PPPoE relay. Added an exact stop-capture count assertion and explicit checks that all three authenticator stop calls remain absent.
+- The prior exact detect workflow passed the WAN signature matcher and failed only at this stale duplicate tuple. The corrected workflow should re-run on this new SHA. No production C changed. XY-C1 #52209380106 PASS on combined production tree `bfa0ed5` (Build/TRX/artifact; artifact #18016406775). Physical-router L4 remains NOT VERIFIED.
+
+---
 ## 2026-12-28 — Align detect-internet source contract with deferred WAN teardown API
 
 - Parent: `06bce7d05f6374fab6c90851b1625702c07e84ad`. Historical detect-internet workflow runs #52206256280 (`73a92b2e`) and #52206789711 (`b5bb50ef`) both failed at the normal-context/service-wiring source-check step with `ValueError: substring not found`; the inline checker still extracted `wan_down_internal(char *wan_ifname, int unit, int is_static)` using the obsolete three-argument signature. Current production definition has a fourth `defer_authenticator_stop` parameter on a wrapped line.

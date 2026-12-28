@@ -56,20 +56,20 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- WAN whole-interface teardown defers EAPOL/Kabinet until every managed interface is confirmed down. Ordinary WAN/DHCP deconfig still uses immediate cleanup. Firmware update preparation keeps EAPOL/Kabinet/802.1x alive until the irreversible reboot write.
+- WAN whole-interface teardown defers EAPOL/Kabinet until every managed interface is confirmed down; ordinary WAN/DHCP deconfig remains immediate. Firmware update preparation keeps EAPOL/Kabinet/802.1x alive until irreversible reboot write.
 - Process lifecycle #52211535715 PASS on `56996e08eca51194b503ea1a2833e519b4817392`; WAN DHCP callback #52211805324 PASS on `655260606407e4f47b6f75dd13c2961d94bcbf8d`; USB modem identity #52212107545 and DNSMasq lifecycle #52212107578 PASS on `06bce7d05f6374fab6c90851b1625702c07e84ad`.
-- The detect-internet signal workflow had two earlier failures (#52206256280 on `73a92b2e`, #52206789711 on `b5bb50ef`) at its source-contract step: a stale `body()` matcher expected the old three-argument `wan_down_internal()` definition and raised `ValueError: substring not found`. Updated the single matcher in `.github/workflows/detect-internet-signal-stability.yml` to use the stable three-argument prefix plus comma, matching the wrapped four-argument definition. No production C changed in this checker-only commit.
-- XY-C1 firmware validation #52209380106 PASS on source SHA `bfa0ed5a61e6a638180e7b985bb1cff960024dec`: Build XY-C1, TRX verification and artifact upload all PASS. Artifact `18016406775` (`XY-C1-firmware-bfa0ed5a61e6a638180e7b985bb1cff960024dec`, 13,053,038 bytes). Subsequent main commits in this slice changed only checkers/tests/workflows/handoff, not firmware production inputs. This verifies the combined WAN/authenticator + firmware-auth-preservation production tree at XY-C1 L3; physical router L4 remains NOT VERIFIED.
+- Detect-internet run #52212954883 on `c9a82f785029efd3d272726288a06838a5e599aa` passed the corrected `wan_down_internal()` signature extraction, then failed later at inline Python line 492. The duplicate `flash_firmware()` contract still ordered three authenticator stop calls removed by the firmware auth-preservation fix. Replaced that stale nine-operation tuple with the six actual checked stop operations and added explicit assertions that EAPOL/Kabinet/802.1x stops stay absent.
+- Combined firmware production tree XY-C1 #52209380106 PASS on `bfa0ed5a61e6a638180e7b985bb1cff960024dec`: Build XY-C1, TRX verification and artifact upload all PASS; artifact #18016406775 (13,053,038 bytes). Descendants in this slice changed checkers/tests/workflows/docs only; router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Parent for the detect-internet workflow matcher fix: `06bce7d05f6374fab6c90851b1625702c07e84ad`. Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`. No local checkout is available; do not claim local builds/tests.
+- Parent for this detect-internet workflow correction: `c9a82f785029efd3d272726288a06838a5e599aa`. Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Exact `06bce7d` Actions PASS: USB modem identity #52212107545, DNSMasq lifecycle #52212107578, HTTPD #52212107529, 802.1x #52212107556, MiniUPnP SSDP #52212107636, NFQUEUE #52212107482, options #52212107546, UDP #52212107602, AI handoff #52212107542, network/lease text #52212107547, select #52212107581 and workflow-size guard #52212107614.
-- Exact Process lifecycle #52211535715 PASS on `56996e0`; exact WAN DHCP callback #52211805324 PASS on `6552606`. Exact XY-C1 #52209380106 on `bfa0ed5` PASS with Build/TRX/artifact. Detect-internet workflow matcher is fixed in this commit; its new exact-head run must still be checked.
-- Firmware L3: XY-C1 Build + TRX + artifact PASS on `bfa0ed5` combined production-source tree. Physical-router L4 remains NOT VERIFIED.
+- Detect-internet #52212954883 failed at the duplicate firmware stop-order contract after the old WAN function signature matcher was fixed; this commit removes only stale EAPOL/Kabinet/802.1x tuple entries and strengthens explicit absence assertions. New exact-head run remains pending.
+- Process #52211535715 PASS on `56996e0`; WAN DHCP #52211805324 PASS on `6552606`. XY-C1 #52209380106 PASS on `bfa0ed5` with Build/TRX/artifact (artifact #18016406775). No local build performed; no physical-router L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Confirm this workflow/checker commit and its handoff are on `main`, with the backup unchanged.
-2. Inspect the exact-head detect-internet signal workflow. If it exposes another stale assertion, fix it against the real implementation and rerun.
-3. Continue with a concrete, caller-backed production defect rather than broad speculative edits. Any firmware-input change must be validated by the matching XY-C1 Build/TRX/artifact workflow.
+1. Confirm this workflow-contract fix and handoff are on `main`; keep the backup unchanged.
+2. Inspect exact-head detect-internet run. If another stale matcher appears, update the source contract rather than weakening behavior checks.
+3. Continue with an independently reproducible production defect; firmware-input changes must receive same-source XY-C1 Build/TRX/artifact validation.
