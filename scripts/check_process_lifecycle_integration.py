@@ -400,7 +400,7 @@ for public_signature, key, delegation in (
     assert "return enable_status;" in wrapper
     assert delegation.replace(" ", "") in wrapper_compact
 
-aria_public_wrapper = c_function_body(storage_services, "int run_aria(void)")
+aria_public_wrapper = c_function_body(storage_services, "run_aria(void)")
 aria_public_compact = "".join(aria_public_wrapper.split())
 assert "storage_operation_lock_acquire(file_lock)" in aria_public_compact
 assert aria_public_compact.index("storage_operation_lock_acquire(file_lock)") < aria_public_compact.index(
