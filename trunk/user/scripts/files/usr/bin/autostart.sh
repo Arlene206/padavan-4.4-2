@@ -279,12 +279,59 @@ logger -t "自动启动" "正在启动 SmartDNS..."
 run_optional_start "SmartDNS" /usr/bin/smartdns.sh start
 fi
 
+# AliDDNS must only consume a CA bundle under a trusted directory chain.
+# Match the firmware trust-store publisher's owner, mode and hard-link checks;
+# checking only the leaf would still follow a symlinked or writable parent.
+autostart_ca_directory_is_trusted()
+{
+	_autostart_ca_check_path=$1
+	[ -n "$_autostart_ca_check_path" ] || return 1
+	[ ! -L "$_autostart_ca_check_path" ] && [ -d "$_autostart_ca_check_path" ] || return 1
+	_autostart_ca_check_info=$(stat -c '%u %a' "$_autostart_ca_check_path") || return 1
+	set -- $_autostart_ca_check_info
+	[ "$#" -eq 2 ] || return 1
+	[ "$1" = "$_autostart_ca_uid" ] || return 1
+	_autostart_ca_check_mode=$((0$2))
+	[ $((_autostart_ca_check_mode & 0022)) -eq 0 ] || return 1
+	return 0
+}
+
+autostart_ca_bundle_trusted()
+{
+	_autostart_ca_cert_dir=${1:-/etc/ssl}
+	case "$_autostart_ca_cert_dir" in
+		/*) ;;
+		*) return 1 ;;
+	esac
+	_autostart_ca_parent=${_autostart_ca_cert_dir%/*}
+	[ -n "$_autostart_ca_parent" ] || _autostart_ca_parent=/
+	_autostart_ca_certs_dir="$_autostart_ca_cert_dir/certs"
+	_autostart_ca_bundle="$_autostart_ca_certs_dir/ca-certificates.crt"
+	_autostart_ca_uid=$(id -u) || return 1
+
+	autostart_ca_directory_is_trusted "$_autostart_ca_parent" || return 1
+	autostart_ca_directory_is_trusted "$_autostart_ca_cert_dir" || return 1
+	autostart_ca_directory_is_trusted "$_autostart_ca_certs_dir" || return 1
+	[ ! -L "$_autostart_ca_bundle" ] &&
+		[ -f "$_autostart_ca_bundle" ] &&
+		[ -s "$_autostart_ca_bundle" ] &&
+		[ -r "$_autostart_ca_bundle" ] || return 1
+
+	_autostart_ca_bundle_info=$(stat -c '%u %a %h' "$_autostart_ca_bundle") || return 1
+	set -- $_autostart_ca_bundle_info
+	[ "$#" -eq 3 ] || return 1
+	[ "$1" = "$_autostart_ca_uid" ] && [ "$3" = 1 ] || return 1
+	_autostart_ca_bundle_mode=$((0$2))
+	[ $((_autostart_ca_bundle_mode & 0022)) -eq 0 ] || return 1
+	return 0
+}
+
 if autostart_nvram_enabled aliddns_enable; then
-	if [ ! -L /etc/ssl/certs/ca-certificates.crt ] && [ -f /etc/ssl/certs/ca-certificates.crt ] && [ -s /etc/ssl/certs/ca-certificates.crt ] && [ -r /etc/ssl/certs/ca-certificates.crt ]; then
+	if autostart_ca_bundle_trusted; then
 		logger -t "自动启动" "正在启动阿里 ddns..."
 		run_optional_start "AliDDNS" /usr/bin/aliddns.sh start
 	else
-		logger -t "自动启动" "AliDDNS autostart skipped: CA trust bundle is not readable (missing, empty or not a regular file)"
+		logger -t "自动启动" "AliDDNS autostart skipped: CA trust bundle is not readable or not trusted (missing, empty, linked or unsafe path)"
 	fi
 fi
 

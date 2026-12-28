@@ -359,6 +359,56 @@ grep -Fxq 'frp-notify' "$AUTOSTART_CALLS" || {
 }
 rm -f "$TMP_DIR/ssl/certs/ca-certificates.crt"
 
+# A readable leaf does not make an untrusted CA path safe. Reject symlinked
+# directory components, writable parent directories, writable bundles and
+# hard-linked bundles before invoking the AliDDNS daemon.
+expect_ca_path_rejected()
+{
+	_ca_rejection_reason=$1
+	: > "$AUTOSTART_LOG"
+	: > "$AUTOSTART_CALLS"
+	sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 ||
+		fail "autostart failed while rejecting $_ca_rejection_reason"
+	if grep -Fxq 'aliddns:start' "$AUTOSTART_CALLS"; then
+		fail "AliDDNS started with $_ca_rejection_reason"
+	fi
+	grep -Fq 'AliDDNS autostart skipped: CA trust bundle is not readable or not trusted' "$AUTOSTART_LOG" ||
+		fail "AliDDNS did not log $_ca_rejection_reason"
+}
+
+mkdir -p "$TMP_DIR/ssl-external/certs"
+printf 'external CA bundle\n' > "$TMP_DIR/ssl-external/certs/ca-certificates.crt"
+mv "$TMP_DIR/ssl" "$TMP_DIR/ssl-real"
+ln -s "$TMP_DIR/ssl-external" "$TMP_DIR/ssl"
+expect_ca_path_rejected "a symlinked CA root directory"
+rm "$TMP_DIR/ssl"
+mv "$TMP_DIR/ssl-real" "$TMP_DIR/ssl"
+
+mv "$TMP_DIR/ssl/certs" "$TMP_DIR/ssl/certs-real"
+ln -s "$TMP_DIR/ssl-external/certs" "$TMP_DIR/ssl/certs"
+expect_ca_path_rejected "a symlinked CA certs directory"
+rm "$TMP_DIR/ssl/certs"
+mv "$TMP_DIR/ssl/certs-real" "$TMP_DIR/ssl/certs"
+
+chmod 777 "$TMP_DIR"
+expect_ca_path_rejected "a group/world-writable CA parent directory"
+chmod 700 "$TMP_DIR"
+chmod 777 "$TMP_DIR/ssl"
+expect_ca_path_rejected "a group/world-writable CA root directory"
+chmod 755 "$TMP_DIR/ssl"
+chmod 777 "$TMP_DIR/ssl/certs"
+expect_ca_path_rejected "a group/world-writable CA certs directory"
+chmod 755 "$TMP_DIR/ssl/certs"
+
+printf 'unsafe writable CA bundle\n' > "$TMP_DIR/ssl/certs/ca-certificates.crt"
+chmod 666 "$TMP_DIR/ssl/certs/ca-certificates.crt"
+expect_ca_path_rejected "a group/world-writable CA bundle"
+chmod 644 "$TMP_DIR/ssl/certs/ca-certificates.crt"
+ln "$TMP_DIR/ssl/certs/ca-certificates.crt" "$TMP_DIR/ca-bundle-hardlink"
+expect_ca_path_rejected "a hard-linked CA bundle"
+rm "$TMP_DIR/ca-bundle-hardlink"
+rm -f "$TMP_DIR/ssl/certs/ca-certificates.crt"
+
 : > "$AUTOSTART_LOG"
 : > "$AUTOSTART_CALLS"
 printf 'test CA bundle\n' > "$TMP_DIR/ssl/certs/ca-certificates.crt"
