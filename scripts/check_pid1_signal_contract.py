@@ -128,7 +128,10 @@ usr1_release_gate_at = main_loop_compact.index(
 )
 assert usr1_release_allowed_at < usr1_release_call_at < usr1_release_status_at < usr1_release_gate_at
 assert "signal_status=pid1_signal_status_merge(signal_status,usr1_unblock_status)" in main_loop_compact
-assert "pid1_signal_usr1_unblock_status(int handler_status,int block_status,int unblock_status)" in "".join(policy.split())
+usr1_unblock_policy = body(policy, "pid1_signal_usr1_unblock_status(")
+assert "if (handler_status != 0)" in usr1_unblock_policy
+assert "if (block_status != 0)" in usr1_unblock_policy
+assert "return unblock_status;" in usr1_unblock_policy
 assert "test_usr1_unblock_failure_is_a_router_startup_error" in pid1_test
 assert "test_usr1_unblock_failure_is_a_router_startup_error();" in pid1_test
 signal_mask = body(policy, "pid1_signal_update_mask")
