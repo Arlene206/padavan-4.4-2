@@ -101,7 +101,7 @@ jobs:
           assert "strcmp(stored_value, \"1\") == 0" in policy
           for public_signature, key, delegation in (
               ("run_dms(int force_rescan)", '"apps_dms"', "run_dms_with_enable_state(force_rescan, service_enabled)"),
-              ("run_itunes(void)", '"apps_itunes"', "run_itunes_with_enable_state(service_enabled)"),
+              ("run_itunes_with_start_state(void)", '"apps_itunes"', "run_itunes_with_enable_state(service_enabled)"),
               ("run_torrent_with_start_state(int *started)", '"trmd_enable"', "run_torrent_with_enable_state(started, service_enabled)"),
               ("run_aria_with_start_state(int *started)", '"aria_enable"', "run_aria_with_enable_state(started, service_enabled)"),
           ):
@@ -120,11 +120,24 @@ jobs:
               assert "unlink(link_path)" not in media_start
               assert "create_mp_link_status(dest_dir,link_path,0)" not in media_compact
           for public_signature, delegation in (
-              ("int run_torrent(void)", "return run_torrent_with_start_state(NULL);"),
               ("int run_aria(void)", "return run_aria_with_start_state(NULL);"),
           ):
               wrapper = body(source, public_signature)
               assert delegation in wrapper
+
+          # Public Firefly and Transmission entry points now take the storage
+          # operation lock; checked NVRAM reads live in their internal helpers.
+          for public_signature, helper_call in (
+              ("run_itunes(void)", "run_itunes_with_start_state()"),
+              ("run_torrent(void)", "run_torrent_with_start_state(NULL)"),
+          ):
+              wrapper = body(source, public_signature)
+              compact = "".join(wrapper.split())
+              lock_at = compact.index("storage_operation_lock_acquire(file_lock)")
+              helper_at = compact.index(helper_call)
+              unlock_at = compact.index("file_unlock(storage_lock)")
+              assert lock_at < helper_at < unlock_at
+              assert "rc_service_lifecycle_restore_errno(status_errno);" in wrapper
           for marker in ('storage_service_enable_value_status(EIO, "", &enabled)',
                          'storage_service_enable_value_status(-1, "1", &enabled)',
                          'storage_service_enable_value_status(0, "01", &enabled)'):
@@ -197,9 +210,10 @@ jobs:
           firefly_runner = body(source, "run_itunes_with_enable_state(int service_enabled)")
           assert "storage_service_enabled_status(" not in firefly_runner
           assert "if (!service_enabled)" in firefly_runner
-          firefly_wrapper = body(source, "run_itunes(void)")
-          assert 'storage_service_enabled_status("apps_itunes"' in "".join(firefly_wrapper.split())
-          assert "run_itunes_with_enable_state(service_enabled)" in "".join(firefly_wrapper.split())
+          firefly_wrapper = body(source, "run_itunes_with_start_state(void)")
+          firefly_compact = "".join(firefly_wrapper.split())
+          assert 'storage_service_enabled_status("apps_itunes"' in firefly_compact
+          assert "run_itunes_with_enable_state(service_enabled)" in firefly_compact
 
           # Shared failed-start rollback must keep a complete daemon inventory
           # stable across the detached-launch grace window for every storage app.
