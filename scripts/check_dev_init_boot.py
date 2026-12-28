@@ -705,7 +705,7 @@ router_init_at = loop_compact.index("router_init_status = init_router();")
 sigusr2_block = loop_compact[sigusr2_block_at:router_init_at]
 assert "optional_signal_status = pid1_signal_status_merge( optional_signal_status, mask_status)" in sigusr2_block
 assert "sigusr2_safety_status = pid1_signal_reserved_event_safety_status( sigusr2_handler_status, mask_status)" in sigusr2_block
-assert "signal_status = pid1_signal_status_merge( signal_status, sigusr2_safety_status)" in sigusr2_block
+assert "signal_status = pid1_signal_status_merge(signal_status, sigusr2_safety_status)" in sigusr2_block
 assert "PID 1 could not block reserved SIGUSR2" in loop
 assert "PID 1 cannot safely handle reserved SIGUSR2" in loop
 assert "signal_status = pid1_signal_status_merge(signal_status, mask_status)" not in sigusr2_block

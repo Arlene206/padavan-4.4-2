@@ -1,3 +1,14 @@
+## 2026-12-28 — Align SIGUSR2 and IPv6 restart checker contracts
+
+- Parent main: `7ae4c12c86d81da922aa21369c0560e7ca310c66`; result: THIS COMMIT.
+- Exact-head checks on `7ae4c12c`: DNSMasq lifecycle #52298210915 PASS; Firewall Startup #52298210933 PASS; Process lifecycle inventory #52298211040 PASS; WAN DHCP callback #52298211086 PASS; HTTPD security #52298210941 PASS; AP/router checked-consumer #52298211010 PASS; IPv6 service-type #52298210863 PASS. XY-C1 #52298210965, Wireless DBDC #52298211042, Process inventory #52298210812 and NVRAM #52298211032 were still IN_PROGRESS at inspection.
+- Two exact-head checker failures were isolated:
+  - PID 1 / mdev / process consumers failed in `scripts/check_dev_init_boot.py` at the SIGUSR2 merge assertion because `sigusr2_block` is whitespace-collapsed, but the expected token incorrectly includes a space immediately after `pid1_signal_status_merge(`. Production `init.c` calls `pid1_signal_status_merge(signal_status, sigusr2_safety_status)`; corrected the source contract to match that exact compact form. The PID 1 clock-init and dev_init shell regressions passed before the checker error.
+  - WAN route #52298211002 passed all C policy regressions and failed only its final inline checker: the expected IPv6 policy-test output still used the previous message, while the new DNSMasq stop-gate test correctly prints `IPv6 restart runtime-mode, DHCPv6 stop-failure and DNSMasq stop gate policy: PASS`. Updated the workflow assertion to the actual output; the new production stop gate and unit cases remain unchanged.
+- This commit changes only two test contracts. Structural pre-commit checks verified the exact production SIGUSR2 merge spelling and the IPv6 test's current PASS string. Re-run Process/mdev/Aliyun WebDAV/ WAN-route Actions on this exact commit. No firmware build or hardware validation is claimed.
+
+---
+
 ## 2026-12-28 20:37 UTC+8 — Revoke AP-boot listener exception on a WAN-only router-mode transition
 
 - Parent main: `60acc090c0a6f94948357593712b964265f44623`; result: THIS COMMIT.

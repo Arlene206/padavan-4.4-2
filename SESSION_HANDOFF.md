@@ -1,25 +1,25 @@
 # Current authoritative handoff — 2026-12-28
 
-> Startup recovery and the main/backup audit were completed once for this continuation. Do not repeat broad restoration checks.
+> Startup recovery and the main/backup audit were completed once. Do not repeat them.
 
 ## Verified repository state
 - Repository: `Arlene206/padavan-4.4-2`
-- Parent main for the current source fix: `60acc090c0a6f94948357593712b964265f44623`.
-- Previous FRP test isolation repair: `615c21134f17b9dd68bafad463ff496111470bbd`; checker anchor repair: `60acc090c0a6f94948357593712b964265f44623`.
+- Parent main for these checker repairs: `7ae4c12c86d81da922aa21369c0560e7ca310c66`.
+- Product-source work retained: `1f7059f8eb112b56f781580ce0f7c8c3ac619825` revokes AP-boot protected-listener permission on a WAN-only AP-to-router transition; `7ae4c12c86d81da922aa21369c0560e7ca310c66` gates IPv6-disabled DNSMasq restart on confirmed prior stop.
 - Immutable backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. PR #1 remains closed/unmerged.
-- Exact-head Actions on `60acc090`: 10/10 push workflows SUCCESS, 0 pending, 0 failures (FRP lifecycle, HTTPD security, process inventory, MiniUPnP safety, 802.1x, and AI handoff included).
-- RC init_router/start_services_once/PID 1 readiness trace and LAN bridge/guest isolation review found no demonstrated unpropagated failure. No speculative source change was made there.
-- New confirmed defect in progress: on AP-boot -> router-mode transition, a standalone WAN restart did not revoke the AP-only protected-listener exception. Existing runtime policy intentionally denies this transition, but the router-mode branch did not invoke it. Current commit adds a fail-closed revocation before WAN side effects, with policy, host, and source-contract tests. Parent is `60acc090c0a6f94948357593712b964265f44623`; exact-head Actions are pending until this commit lands.
+- Exact-head `7ae4c12` results: DNSMasq, Firewall Startup, Process lifecycle inventory, WAN DHCP callback, HTTPD security, AP/router checked-consumer and IPv6 service-type all PASS. WAN route failed only because its inline checker expected the old IPv6 test message; Process/mdev/Aliyun WebDAV exact-parent runs also failed at the same stale SIGUSR2 source-check token. Both checker defects are corrected in this commit; exact-head Actions pending.
+- At last inspection on `7ae4c12`, XY-C1, Wireless DBDC, Process inventory/lifecycle fail-closed and NVRAM transaction runs remained in progress. Recheck only if relevant, matching exact SHA.
+- The AP-boot -> router transition fix was validated by its host unit/source contract in the Process/Firewall workflows on `7ae4c12`; no full firmware build or router hardware/L4 validation is claimed for that source fix.
 
 ## First tasks for the next continuation
-1. Verify this commit's firewall-startup-stability workflow, including the updated `firewall_startup_policy.c`, `check_firewall_remote_service_revocation.py`, and WAN transition source contract. Also inspect all other exact-head Actions and match every `head_sha` to live `main`.
-2. If PASS, continue the caller-backed runtime mode transition review around `full_restart_wan_with_start_status()` and `services_refresh_protected_listeners_runtime_policy()`, especially whether a current-router mode transition with previous firewall authorization revoked stays fail-closed. Do not reset a failed runtime firewall authorization using a guessed success status.
-3. No further new defect proven yet; continue from the above finding, not the earlier completed RC boot/bridge review.
+1. Verify all Actions triggered by this checker-contract commit, especially Process lifecycle/mdev/Aliyun WebDAV SIGUSR2 contracts and WAN route IPv6 output contract. Match every run's `head_sha` to live main; repair any additional causal failure.
+2. Continue the P1 service lifecycle review from the roadmap with caller-backed evidence. The protected-listener runtime state trace found no reset path that could reauthorize a router boot after a prior firewall failure; do not add speculative code.
+3. Confirm whether XY-C1 Build/TRX/artifact and Wireless DBDC target builds from the exact production-source SHA `7ae4c12` complete; host-only success is not L3 evidence. Hardware L4 remains separate.
 
 ## Avoid repeated work
-- Do not repeat startup recovery, immutable-backup audit, iNIC compensation audit, or PID 1 SIGUSR2 handler/block review without new evidence.
-- Keep strict cycle: source + regression -> test -> complete atomic Git tree/commit -> non-forced `main` ref update with expected SHA -> exact-commit Actions.
-- Distinguish host regression, L3 target build and L4 hardware validation. The current task is a source/policy host regression, not L3/L4 validation.
+- Do not repeat startup recovery, immutable-backup audit, iNIC compensation audit or PID 1 SIGUSR2 handler/block policy review.
+- Keep the cycle: source/test -> relevant local regression -> one complete Git tree/commit -> non-forced expected-SHA `main` update -> exact-commit Actions.
+- Keep checker-only validation separate from firmware L3 and router hardware L4. This commit changes contracts only.
 
 ---
 

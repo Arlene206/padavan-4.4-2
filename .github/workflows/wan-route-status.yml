@@ -2126,7 +2126,7 @@ jobs:
               "check_runtime_type(-1, 0, 1, 0)",
               "check_dhcp6c_stop_gate(EBUSY, 0)",
               "check_dhcp6c_stop_gate(EIO, 0)",
-              "IPv6 restart runtime-mode and DHCPv6 stop-failure policy: PASS",
+              "IPv6 restart runtime-mode, DHCPv6 stop-failure and DNSMasq stop gate policy: PASS",
           ):
               assert marker in ipv6_test, marker
 
