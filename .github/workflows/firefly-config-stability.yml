@@ -237,9 +237,9 @@ jobs:
           # requests are explicitly exempt from password checks, and the
           # generated default config has no general.password entry.
           assert "server.sin_addr.s_addr = htonl(INADDR_ANY);" in firefly_io
-          daap_auth = body(daap_plugin, "plugin_auth(")
-          assert 'strncasecmp(uri,"/databases/1/items/",19)==0' in "".join(daap_auth.split())
-          assert 'pi_ws_matchesrole(pwsc,username,password,"user")' in daap_auth
+          daap_plugin_compact = "".join(daap_plugin.split())
+          assert 'if(strncasecmp(uri,"/databases/1/items/",19)==0)returnTRUE;' in daap_plugin_compact
+          assert 'returnpi_ws_matchesrole(pwsc,username,password,"user");' in daap_plugin_compact
           defaults = body(config, "firefly_config_write_defaults(")
           assert '"admin_pw"' in defaults
           assert '"password"' not in defaults
