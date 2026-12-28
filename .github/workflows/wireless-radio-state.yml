@@ -838,6 +838,7 @@ jobs:
           assert "return status;" in publish and "return 0;" in publish
           assert "test_inic_radio_enable_publication_failure_rolls_back" in notification_test
           assert "test_inic_radio_disable_publication_failure_is_reported" in notification_test
+          assert "test_inic_radio_disable_publish_retry_failure_is_reported_separately" in notification_test
           assert "test_mlme_publish_failure_is_reported" in notification_test
 
           inic_transition = function_body(notification_policy,

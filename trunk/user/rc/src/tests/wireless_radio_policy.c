@@ -1794,6 +1794,26 @@ static int test_inic_radio_disable_publication_failure_is_reported(void)
 }
 
 static int
+test_inic_radio_disable_publish_retry_failure_is_reported_separately(void)
+{
+	inic_radio_test_context_t c = { 0 };
+	int cleanup_status = 0;
+	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF,
+		INIC_EVENT_PUBLISH_OFF, INIC_EVENT_PUBLISH_OFF };
+
+	/* Keep the old published ON state when both OFF writes fail. */
+	c.published_state = 1;
+	c.publish_status = EIO;
+	c.publish_rollback_status = ENOSPC;
+	if (wireless_inic_radio_transition_report_cleanup(
+		    0, &inic_radio_test_ops, &c, &cleanup_status) != EIO)
+		return 1;
+	return cleanup_status != ENOSPC ||
+	       !inic_radio_events_equal(&c, e, 4) || c.publish_count != 2 ||
+	       c.published_state != 1;
+}
+
+static int
 test_inic_radio_enable_publication_rollback_write_failure_preserves_cause(void)
 {
 	inic_radio_test_context_t c = { 0 };
@@ -2723,6 +2743,7 @@ main(void)
 	    test_inic_radio_enable_publication_failure_rolls_back() ||
 	    test_inic_radio_publish_rollback_failures_are_reported_separately() ||
 	    test_inic_radio_disable_publication_failure_is_reported() ||
+	    test_inic_radio_disable_publish_retry_failure_is_reported_separately() ||
 	    test_inic_radio_enable_publication_rollback_write_failure_preserves_cause() ||
 	    test_inic_radio_enable_publish_retry_skipped_when_power_rollback_fails() ||
 	    test_inic_radio_policy_rejects_incomplete_operations() ||

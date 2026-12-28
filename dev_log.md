@@ -1,3 +1,11 @@
+## 2026-12-28 19:40 UTC+8 — Cover failed OFF-state publication retry reporting
+
+- Review of the new iNIC report API identified one uncovered branch: after hardware is isolated and powered off, the first MLME OFF-state publish can fail and the retry can fail too. The helper returns the first publish error as primary and reports the second write through `cleanup_status_out`, but the existing test only exercised that path through the compatibility wrapper.
+- Added a regression that starts with the old published ON state and forces both OFF writes to fail; it requires the primary `EIO`, secondary `ENOSPC`, both publish attempts, and unchanged published ON state. Registered it in the C test runner, standalone source checker, and Wireless Actions contract.
+- Exact SHA `4504a5d0538334191e23355f4fff638de7846fdf`: Wireless radio state regression PASS; iNIC signal lifecycle stability PASS; AI handoff doc contract PASS; Actions file-size guard PASS. XY-C1 firmware validation remained in progress at last poll. The added branch regression needs a fresh exact-head run.
+
+---
+
 ## 2026-12-28 19:36 UTC+8 — Fix final iNIC rollback consumer test contracts
 
 - Exact-head `1a9855c867b210cacf8dd088cfa072d3ea1239cb` confirmed the updated wireless source assertions now reach the periodic iNIC health section, but failed because the workflow searched a raw multiline function body using a whitespace-normalized call token. The follow-on ordering assertion also mixed raw and compact offsets. Switched the call/error/return ordering check to one compact source string.

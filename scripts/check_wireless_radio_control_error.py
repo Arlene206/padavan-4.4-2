@@ -193,6 +193,7 @@ def main() -> None:
         "test_inic_radio_unisolation_rollback_failures_are_reported_separately",
         "test_inic_radio_disable_cleanup_failure_is_reported_separately",
         "test_inic_radio_publish_rollback_failures_are_reported_separately",
+        "test_inic_radio_disable_publish_retry_failure_is_reported_separately",
         "test_inic_radio_txpower_failure_rolls_back_without_unisolation",
     ):
         require(regression in tests, f"missing C regression: {regression}")
