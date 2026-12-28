@@ -38,6 +38,7 @@ def main() -> None:
     netutils_header = (ROOT / "trunk/user/shared/src/netutils.h").read_text()
 
     assert "extern int       br_add_del_if(" in netutils_header
+    assert "extern int       br_add_del_if_tracked(" in netutils_header
 
     tap_start = function_body(openvpn, "openvpn_tapif_start(const char *ifname")
     attach = tap_start.index("status = br_add_del_if(IFNAME_BR, ifname, 1);")
@@ -45,8 +46,31 @@ def main() -> None:
     attach_check = tap_start.index("if (status != 0)", attach)
     attach_return = tap_start.index("return status;", attach_check)
     configure = tap_start.index('status = doSystem("ifconfig', attach)
-    assert tap_start.count("br_add_del_if(") == 1
+    assert tap_start.count("br_add_del_if_tracked(") == 1
+    assert "int *bridge_membership_created" in tap_start
+    assert "*bridge_membership_created = 0;" in tap_start
     assert attach_guard < attach < attach_check < attach_return < configure
+
+    detach_only = function_body(
+        openvpn, "openvpn_tapif_detach_from_bridge(const char *ifname")
+    assert "openvpn_interface_presence_read(ifname, &present)" in detach_only
+    assert "if (!present)" in detach_only
+    assert "br_add_del_if(IFNAME_BR, ifname, 0)" in detach_only
+
+    rollback = function_body(openvpn, "openvpn_start_rollback_failed(")
+    assert "bridge_membership_created" in rollback
+    assert "openvpn_start_rollback_cleanup_bridge_membership(" in rollback
+    assert "openvpn_tapif_detach_from_bridge(ifname)" in rollback
+    assert "openvpn_start_rollback_cleanup_bridge_membership" in openvpn
+    assert "test_bridge_membership_cleanup_requires_ownership_and_absence" not in rollback
+
+    for signature, interface_name in (
+        ("start_openvpn_server(void)", "IFNAME_SERVER_TAP"),
+        ("start_openvpn_client(void)", "IFNAME_CLIENT_TAP"),
+    ):
+        start_body = function_body(openvpn, signature)
+        assert f"openvpn_tapif_start({interface_name}" in start_body
+        assert "&bridge_membership_created" in start_body
 
     tap_stop = function_body(openvpn, "openvpn_tapif_stop(const char *ifname")
     interface_down = tap_stop.index("status = ifconfig(ifname, 0, NULL, NULL);")

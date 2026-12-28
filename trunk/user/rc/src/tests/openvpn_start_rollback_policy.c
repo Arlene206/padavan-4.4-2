@@ -355,6 +355,23 @@ test_cleanup_requires_absence_and_ownership(void)
 }
 
 static void
+test_bridge_membership_cleanup_requires_ownership_and_absence(void)
+{
+	assert(openvpn_start_rollback_cleanup_bridge_membership(
+		PROCESS_PRESENCE_ABSENT, 1, 0));
+	assert(!openvpn_start_rollback_cleanup_bridge_membership(
+		PROCESS_PRESENCE_ABSENT, 0, 0));
+	assert(!openvpn_start_rollback_cleanup_bridge_membership(
+		PROCESS_PRESENCE_ABSENT, 1, 1));
+	assert(!openvpn_start_rollback_cleanup_bridge_membership(
+		PROCESS_PRESENCE_RUNNING, 1, 0));
+	assert(!openvpn_start_rollback_cleanup_bridge_membership(
+		PROCESS_PRESENCE_UNKNOWN, 1, 0));
+	assert(!openvpn_start_rollback_cleanup_bridge_membership(
+		(enum process_presence)99, 1, 0));
+}
+
+static void
 test_openvpn_command_wait_status_uses_errno_domain(void)
 {
 	errno = EBUSY;
@@ -388,6 +405,7 @@ main(void)
 	test_missing_operations_fail_closed();
 	test_existing_role_preflight_never_restarts_or_stops_it();
 	test_cleanup_requires_absence_and_ownership();
+	test_bridge_membership_cleanup_requires_ownership_and_absence();
 	test_openvpn_command_wait_status_uses_errno_domain();
 	puts("OpenVPN startup rollback inventory and ownership regression: PASS");
 	return 0;
