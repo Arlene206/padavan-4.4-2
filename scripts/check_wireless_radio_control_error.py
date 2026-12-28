@@ -89,6 +89,23 @@ def main() -> None:
     require("return1;" not in rt_apply,
             "2.4GHz MLME apply must use the RC status contract, not boolean success")
 
+    inic_start = compact(function_body(
+        source, "start_inic_mii(int inic_enabled, int radio_on,"
+    ))
+    require(
+        inic_start.count("wireless_inic_radio_transition_report_cleanup(") == 2 and
+        "wireless_radio_rollback_error_status(radio_transition_cleanup_status)" in inic_start and
+        "radio-transition=%d" in inic_start,
+        "iNIC startup must preserve and report radio-transition rollback failures",
+    )
+    inic_health = compact(function_body(source, "check_inic_mii_rebooted(void)"))
+    require(
+        "wireless_inic_radio_transition_report_cleanup(" in inic_health and
+        "fail-closedcleanup=%d" in inic_health and
+        "&radio_cleanup_status" in inic_health,
+        "periodic iNIC radio recovery must report secondary fail-closed cleanup failures",
+    )
+
     for signature, apply_name, wan_call, guard in (
         (
             "control_radio_wl(int radio_on, int manual)",

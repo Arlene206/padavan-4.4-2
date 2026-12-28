@@ -1,3 +1,11 @@
+## 2026-12-28 19:31 UTC+8 — Capture iNIC rollback errors at startup and health-recovery callers
+
+- Follow-up call-site review found two remaining production users of the compatibility wrapper that intentionally discards the new cleanup output: `start_inic_mii()` (radio-off/radio-on startup) and `check_inic_mii_rebooted()` (periodic fail-closed radio disable).
+- Migrated both to `wireless_inic_radio_transition_report_cleanup()`. Startup now merges a failed transition compensation into its existing bridge-gating cleanup result, preserving the primary startup errno; startup and health logs include the secondary cleanup result. The standalone source contract now requires both callers to consume the report API.
+- The previous workflow-contract correction `c3b9e3ae7e30c48cbeae142c49741aa9a37a6d41` passed its exact-head Wireless radio run #52285510000. This expanded production change requires fresh source, host-regression and firmware checks; no firmware/device result is claimed.
+
+---
+
 ## 2026-12-28 19:29 UTC+8 — Repair workflow Python syntax after helper-contract update
 
 - Exact-head Wireless radio run #52285290271 exposed a syntax error in the previous workflow-checker commit: the string replacement updated the iNIC helper signature but dropped the closing parenthesis of the multi-line `function_body()` call. The run passed earlier workflow checks and the C wireless-policy regression, then stopped at embedded Python line 468 with `SyntaxError: '(' was never closed`.

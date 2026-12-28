@@ -1865,6 +1865,7 @@ start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_
 	int cleanup_all_stopped = 1;
 	int interface_cleanup_status, isolation_cleanup_status;
 	int rgmii_cleanup_status, cleanup_status;
+	int radio_transition_cleanup_status = 0;
 
 	if (inic_enabled) {
 		/* release iNIC reset pin */
@@ -1905,12 +1906,13 @@ start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_
 		 * publishes MLME state only after isolation and RadioOn=0 both succeed.
 		 */
 		if (!radio_on) {
-			operation_status = wireless_inic_radio_transition(0,
-				&wireless_inic_radio_ops, &radio_context);
+			operation_status = wireless_inic_radio_transition_report_cleanup(
+				0, &wireless_inic_radio_ops, &radio_context,
+				&radio_transition_cleanup_status);
 			if (operation_status != 0) {
 				logmessage(LOGNAME,
-					   "failed to isolate and disable iNIC MLME radio (status=%d)",
-					   operation_status);
+					   "failed to isolate and disable iNIC MLME radio (status=%d, cleanup=%d)",
+					   operation_status, radio_transition_cleanup_status);
 				goto fail_start;
 			}
 		}
@@ -1931,12 +1933,13 @@ start_inic_mii(int inic_enabled, int radio_on, int requires_8021x, int *cleanup_
 			 * RadioOn default. Reapply RadioOn and checked TxPower while isolated;
 			 * the shared transition removes isolation and publishes state last.
 			 */
-			operation_status = wireless_inic_radio_transition(1,
-				&wireless_inic_radio_ops, &radio_context);
+			operation_status = wireless_inic_radio_transition_report_cleanup(
+				1, &wireless_inic_radio_ops, &radio_context,
+				&radio_transition_cleanup_status);
 			if (operation_status != 0) {
 				logmessage(LOGNAME,
-					   "failed to enable and expose iNIC MLME radio (status=%d)",
-					   operation_status);
+					   "failed to enable and expose iNIC MLME radio (status=%d, cleanup=%d)",
+					   operation_status, radio_transition_cleanup_status);
 				goto fail_start;
 			}
 		}
@@ -1976,14 +1979,17 @@ fail_start:
 		cleanup_status = wireless_inic_start_cleanup_failure_status(
 			interface_cleanup_status, isolation_cleanup_status,
 			rgmii_cleanup_status);
+		cleanup_status = wireless_radio_status_merge(
+			cleanup_status, wireless_radio_rollback_error_status(
+				radio_transition_cleanup_status));
 		if (cleanup_status != 0) {
 			if (cleanup_failure_status_out)
 				*cleanup_failure_status_out = wireless_radio_status_merge(
 					*cleanup_failure_status_out, cleanup_status);
 			logmessage(LOGNAME,
-				   "iNIC startup rollback incomplete (interface=%d isolation=%d rgmii=%d)",
+				   "iNIC startup rollback incomplete (interface=%d isolation=%d rgmii=%d radio-transition=%d)",
 				   interface_cleanup_status, isolation_cleanup_status,
-				   rgmii_cleanup_status);
+				   rgmii_cleanup_status, radio_transition_cleanup_status);
 		}
 		/* Reset is safe to assert even when one of the cleanup steps failed. */
 		cpu_gpio_set_pin(1, 0);
@@ -2051,6 +2057,7 @@ check_inic_mii_rebooted(void)
 	int guest_is_up;
 	int guest_allowed;
 	int status;
+	int radio_cleanup_status = 0;
 
 	/*
 	 * The legacy getters collapse NVRAM backend errors to zero. Never turn an
@@ -2076,12 +2083,13 @@ check_inic_mii_rebooted(void)
 		 * radio-off and publishing the disabled state.
 		 */
 		radio_context.ifname = IFNAME_INIC_MAIN;
-		status = wireless_inic_radio_transition(0, &wireless_inic_radio_ops,
-							&radio_context);
+		status = wireless_inic_radio_transition_report_cleanup(
+			0, &wireless_inic_radio_ops, &radio_context,
+			&radio_cleanup_status);
 		if (status != 0) {
 			logmessage(LOGNAME,
-				   "iNIC radio fail-closed disable incomplete (status=%d)",
-				   status);
+				   "iNIC radio fail-closed disable incomplete (status=%d, fail-closed cleanup=%d)",
+				   status, radio_cleanup_status);
 			return wireless_radio_restart_status(0, status);
 		}
 		return 0;
