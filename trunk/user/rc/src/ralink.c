@@ -217,7 +217,7 @@ int
 set_wired_mac(int is_wan, const char *mac)
 {
 	unsigned char ea[ETHER_ADDR_LEN] = {0};
-	int i_offset;
+	int i_offset, write_status, verify_status, status;
 
 	if (is_wan && get_wired_mac_is_single()) {
 		printf("This device has only single wired MAC-address!\n");
@@ -231,14 +231,20 @@ set_wired_mac(int is_wan, const char *mac)
 	}
 
 	i_offset = get_wired_mac_e2p_offset(is_wan);
-	if (flash_mtd_write(MTD_PART_NAME_FACTORY, i_offset, ea, ETHER_ADDR_LEN) == 0) {
-		if (get_wired_mac(is_wan) == 0)
-			puts("\nPlease reboot router!");
-	} else {
+	write_status = flash_mtd_write(MTD_PART_NAME_FACTORY, i_offset, ea, ETHER_ADDR_LEN);
+	if (!eeprom_mtd_write_complete(write_status)) {
 		puts("Write MAC to EEPROM FAILED!");
-		return -1;
+		return eeprom_mtd_write_verify_status(write_status, 0);
 	}
 
+	verify_status = get_wired_mac(is_wan);
+	status = eeprom_mtd_write_verify_status(write_status, verify_status);
+	if (status != 0) {
+		puts("Verify MAC from EEPROM FAILED!");
+		return status;
+	}
+
+	puts("\nPlease reboot router!");
 	return 0;
 }
 
@@ -287,7 +293,7 @@ int
 set_wireless_mac(int is_5ghz, const char *mac)
 {
 	unsigned char ea[ETHER_ADDR_LEN] = {0};
-	int i_offset;
+	int i_offset, write_status, verify_status, status;
 
 	if (!mac || !ether_atoe(mac, ea) || !eeprom_factory_mac_valid(ea)) {
 		printf("MAC [%s] is not a valid unicast MAC address!\n",
@@ -296,14 +302,20 @@ set_wireless_mac(int is_5ghz, const char *mac)
 	}
 
 	i_offset = get_wireless_mac_e2p_offset(is_5ghz);
-	if (flash_mtd_write(MTD_PART_NAME_FACTORY, i_offset, ea, ETHER_ADDR_LEN) == 0) {
-		if (get_wireless_mac(is_5ghz) == 0)
-			puts("\nPlease reboot router!");
-	} else {
+	write_status = flash_mtd_write(MTD_PART_NAME_FACTORY, i_offset, ea, ETHER_ADDR_LEN);
+	if (!eeprom_mtd_write_complete(write_status)) {
 		puts("Write MAC to EEPROM FAILED!");
-		return -1;
+		return eeprom_mtd_write_verify_status(write_status, 0);
 	}
 
+	verify_status = get_wireless_mac(is_5ghz);
+	status = eeprom_mtd_write_verify_status(write_status, verify_status);
+	if (status != 0) {
+		puts("Verify MAC from EEPROM FAILED!");
+		return status;
+	}
+
+	puts("\nPlease reboot router!");
 	return 0;
 }
 
@@ -332,7 +344,7 @@ get_wireless_cc(void)
 int
 set_wireless_cc(const char *cc)
 {
-	int i, cc_valid;
+	int i, cc_valid, write_status, verify_status, status;
 	unsigned char CC[4];
 
 	if (!cc) {
@@ -356,11 +368,17 @@ set_wireless_cc(const char *cc)
 	memset(&CC[0], toupper(cc[0]), 1);
 	memset(&CC[1], toupper(cc[1]), 1);
 
-	if (flash_mtd_write(MTD_PART_NAME_FACTORY, OFFSET_COUNTRY_CODE, CC, 2) == 0) {
-		get_wireless_cc();
-	} else {
+	write_status = flash_mtd_write(MTD_PART_NAME_FACTORY, OFFSET_COUNTRY_CODE, CC, 2);
+	if (!eeprom_mtd_write_complete(write_status)) {
 		puts("Write Country Code to EEPROM FAILED!");
-		return -1;
+		return eeprom_mtd_write_verify_status(write_status, 0);
+	}
+
+	verify_status = get_wireless_cc();
+	status = eeprom_mtd_write_verify_status(write_status, verify_status);
+	if (status != 0) {
+		puts("Verify Country Code from EEPROM FAILED!");
+		return status;
 	}
 
 	return 0;

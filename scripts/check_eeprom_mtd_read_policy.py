@@ -100,6 +100,32 @@ def main() -> None:
         write_at = caller.index("flash_mtd_write(", valid_at)
         assert "if(!mac||!ether_atoe(mac,ea)||!eeprom_factory_mac_valid(ea))" in caller
         assert valid_at < write_at, signature
+    # Factory MTD setters must propagate post-write read/validation failures.
+    for signature, getter in (
+        ("set_wired_mac(int is_wan, const char *mac)", "get_wired_mac(is_wan)"),
+        ("set_wireless_mac(int is_5ghz, const char *mac)", "get_wireless_mac(is_5ghz)"),
+        ("set_wireless_cc(const char *cc)", "get_wireless_cc()"),
+    ):
+        caller = "".join(function_body(ralink_source, signature).split())
+        write_at = caller.index("write_status=flash_mtd_write(")
+        write_guard = caller.index("if(!eeprom_mtd_write_complete(write_status))", write_at)
+        write_failure = caller.index("returneeprom_mtd_write_verify_status(write_status,0);", write_guard)
+        readback_at = caller.index(f"verify_status={getter};", write_guard)
+        status_at = caller.index(
+            "status=eeprom_mtd_write_verify_status(write_status,verify_status);",
+            readback_at,
+        )
+        result_guard = caller.index("if(status!=0)", status_at)
+        failure_return = caller.index("returnstatus;", result_guard)
+        assert write_at < write_guard < write_failure < readback_at < status_at < result_guard < failure_return
+        assert caller.index("return0;", failure_return) > failure_return
+        assert "Verify " in function_body(ralink_source, signature)
+    assert "eeprom_mtd_write_verify_status(int write_status, int verify_status)" in policy
+    assert "return write_status != 0 ? write_status : verify_status;" in policy
+    assert "eeprom_mtd_write_verify_status(0, -1) == -1" in (
+        ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c"
+    ).read_text()
+
     country_get = "".join(function_body(ralink_source, "get_wireless_cc(void)").split())
     assert country_get.index("CC[0]==0xff&&CC[1]==0xff") < country_get.index("eeprom_factory_country_code_valid((constchar*)CC)")
     assert country_get.index("eeprom_factory_country_code_valid((constchar*)CC)") < country_get.rindex('printf("EEPROMCC:%s')

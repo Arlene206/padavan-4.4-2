@@ -40,6 +40,15 @@ eeprom_mtd_write_complete(int write_status)
 	return write_status == 0;
 }
 
+/* A successful MTD write is not enough when the setter also reads the
+ * programmed factory value for validation/display. Propagate either failure
+ * to the CLI caller instead of reporting a successful operation. */
+static inline int
+eeprom_mtd_write_verify_status(int write_status, int verify_status)
+{
+	return write_status != 0 ? write_status : verify_status;
+}
+
 /* Preserve the first failed NVRAM publication result while attempting all
  * required writes; callers must not continue with partial factory state. */
 static inline int

@@ -1,3 +1,12 @@
+## 2026-12-28 — Propagate factory EEPROM post-write verification failures
+
+- Parent main: `2059bc6a39d48687443b5f0096171c46d9f90e22`; result: THIS COMMIT.
+- Caller review found that `set_wired_mac`, `set_wireless_mac`, and `set_wireless_cc` invoked their corresponding EEPROM read/validation helpers after a successful MTD write but discarded the helpers' failure status. A failed or invalid readback therefore still returned CLI status 0 and falsely reported the setter as successful.
+- Added `eeprom_mtd_write_verify_status()`; all three setters now preserve write failures and propagate readback failures, printing an explicit verification error and returning nonzero. The EEPROM policy regression exercises success, negative/positive write errors, and negative/positive readback errors; the existing source checker pins all three caller paths.
+- The existing EEPROM MTD workflow already compiles the GNU89 policy regression and runs the production integration checker on changes to these files. Parent firmware validation: XY-C1 #52315867514 passed Build/TRX/artifact; DBDC #52315867363 passed both board Build/TRX/artifact jobs. This source change requires its own exact-SHA firmware/build checks; hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-28 — Align radio restart CI contracts with PID 1 dispatch
 
 - Parent main: `d1205500fc7507507d44e98168c7f6aafde3d6e8`; result: THIS COMMIT.
