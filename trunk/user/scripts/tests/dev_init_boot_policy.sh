@@ -21,6 +21,11 @@ dev_mount_line=$(grep -nF 'required_mount -t tmpfs tmpfs /dev   -o size=8K,mode=
 	echo "/dev tmpfs must be private before mdev coldplug" >&2
 	exit 54
 }
+var_tmp_mode_line=$(grep -nF 'mkdir -p -m 1777 /var/tmp' "$dev_init_source" | cut -d: -f1)
+[ -n "$var_tmp_mode_line" ] || {
+	echo "/var/tmp must be sticky to protect cross-user temporary files" >&2
+	exit 55
+}
 [ "$storage_dir_line" -lt "$storage_lock_line" ] || {
 	echo "storage lock must be provisioned after /var/lock exists" >&2
 	exit 48

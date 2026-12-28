@@ -301,7 +301,7 @@ mkdir -p -m 777 /var/private
 mkdir -p -m 700 /var/empty
 mkdir -p -m 777 /var/lib
 mkdir -p -m 777 /var/log
-mkdir -p -m 777 /var/tmp
+mkdir -p -m 1777 /var/tmp
 mkdir -p -m 777 /var/spool
 mkdir -p -m 777 /var/lib/misc
 mkdir -p -m 777 /var/state

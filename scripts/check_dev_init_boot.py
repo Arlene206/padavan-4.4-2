@@ -181,6 +181,13 @@ required_mounts = (
 for command in required_mounts:
     assert command in normalized, "missing required mount guard: " + command
 
+assert "mkdir -p -m 1777 /var/tmp" in normalized, (
+    "/var/tmp must retain sticky world-writable temporary-file semantics"
+)
+assert "mkdir -p -m 777 /var/tmp" not in normalized, (
+    "non-sticky world-writable /var/tmp permits users to remove each other's temporary files"
+)
+
 var_run_guard = normalized.index("required_dir 777 /var/run || exit 1")
 var_lock_guard = normalized.index("required_dir 1777 /var/lock || exit 1")
 storage_lock_provision = normalized.index(
