@@ -139,6 +139,15 @@ test_empty_management_interface_still_tears_down_wan_targets(void)
 }
 
 static void
+test_authenticators_stop_only_after_all_wan_interfaces_are_down(void)
+{
+	assert(wan_teardown_authenticator_stop_allowed(0) == 1);
+	assert(wan_teardown_authenticator_stop_allowed(-1) == 0);
+	assert(wan_teardown_authenticator_stop_allowed(EIO) == 0);
+	assert(wan_teardown_authenticator_stop_allowed(EBUSY) == 0);
+}
+
+static void
 test_invalid_required_inputs_fail_without_side_effects(void)
 {
 	struct fake_context context = { { NULL, NULL, NULL }, { 0, 0, 0 }, 0 };
@@ -389,6 +398,7 @@ main(void)
 	test_second_or_third_failure_is_reported();
 	test_duplicate_names_are_attempted_once();
 	test_empty_management_interface_still_tears_down_wan_targets();
+	test_authenticators_stop_only_after_all_wan_interfaces_are_down();
 	test_invalid_required_inputs_fail_without_side_effects();
 	test_wan_bridge_lookup_distinguishes_absence_from_errors();
 	test_status_update_handles_errno_and_ioctl_failures();

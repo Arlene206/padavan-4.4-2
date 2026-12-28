@@ -5030,7 +5030,7 @@ stop_wan_locked(void)
 	int callback_cleanup_status, modem_status, ifname_status;
 	int is_usb_modem, is_ndis_modem = 0;
 	int manual_ifname_is_current_wan = 0;
-	int pause_status, eapol_stop_status, kabinet_stop_status, resume_status;
+	int pause_status, resume_status;
 	int operation_status, iptv_stop_status;
 	int operation_errno = 0, resume_errno, abort_errno;
 	int stop_errno = 0, proto_errno = 0, ifdown_errno = 0;
@@ -5287,24 +5287,6 @@ stop_wan_locked(void)
 		goto abort_resume_detect;
 
 	errno = 0;
-	eapol_stop_status = stop_auth_eapol();
-	if (eapol_stop_status != 0) {
-		stop_errno = wan_teardown_first_error_errno(
-			stop_errno, eapol_stop_status, errno);
-		logmessage(LOGNAME, "WAN teardown could not stop EAPOL authentication (status=%d)", eapol_stop_status);
-	}
-	errno = 0;
-	kabinet_stop_status = stop_auth_kabinet();
-	if (kabinet_stop_status != 0) {
-		stop_errno = wan_teardown_first_error_errno(
-			stop_errno, kabinet_stop_status, errno);
-		logmessage(LOGNAME, "WAN teardown could not stop kabinet authentication (status=%d)", kabinet_stop_status);
-	}
-	if (eapol_stop_status != 0 || kabinet_stop_status != 0) {
-		stop_status = eapol_stop_status != 0 ? eapol_stop_status : kabinet_stop_status;
-		goto abort_resume_detect;
-	}
-	errno = 0;
 	stop_status = set_passthrough_pppoe(0);
 	if (stop_status != 0) {
 		stop_errno = wan_teardown_first_error_errno(
@@ -5343,6 +5325,44 @@ stop_wan_locked(void)
 	if (ifdown_status != 0)
 		ifdown_errno = wan_teardown_first_error_errno(
 			ifdown_errno, ifdown_status, errno);
+
+	/*
+	 * Keep WAN authentication active while any managed interface may still
+	 * be up. A failed ifdown must not leave a live WAN endpoint unauthenticated.
+	 */
+	if (wan_teardown_authenticator_stop_allowed(ifdown_status)) {
+		int eapol_stop_status, kabinet_stop_status;
+
+		errno = 0;
+		eapol_stop_status = stop_auth_eapol();
+		if (eapol_stop_status != 0) {
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, eapol_stop_status, errno);
+			logmessage(LOGNAME,
+				   "WAN teardown could not stop EAPOL authentication (status=%d)",
+				   eapol_stop_status);
+		}
+		errno = 0;
+		kabinet_stop_status = stop_auth_kabinet();
+		if (kabinet_stop_status != 0) {
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, kabinet_stop_status, errno);
+			logmessage(LOGNAME,
+				   "WAN teardown could not stop kabinet authentication (status=%d)",
+				   kabinet_stop_status);
+		}
+		if (eapol_stop_status != 0)
+			stop_status = rc_first_service_start_status(
+				stop_status, eapol_stop_status);
+		if (kabinet_stop_status != 0)
+			stop_status = rc_first_service_start_status(
+				stop_status, kabinet_stop_status);
+	} else {
+		logmessage(LOGNAME,
+			   "preserving WAN authentication daemons because WAN interface shutdown is unconfirmed (status=%d)",
+			   ifdown_status);
+	}
+
 	errno = 0;
 	callback_cleanup_status = remove_cb_links();
 	if (callback_cleanup_status != 0)

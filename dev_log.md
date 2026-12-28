@@ -1,3 +1,11 @@
+## 2026-12-28 — Keep WAN authentication active until interface teardown is confirmed
+
+- Parent: `e7bc20c1c7362d7f4352a39e66ef6f7dea95c14b`. Review found `stop_wan_locked()` stopped `wpa_supplicant/wpa_cli` and `lanauth` before attempting the final checked `wan_teardown_ifdown_interfaces()`. On a later ifdown failure, the function aborted and resumed only the Internet monitor, leaving a WAN interface potentially active after its authentication daemons had been stopped.
+- Moved both authentication stops after the complete managed-interface ifdown attempt, gated on `ifdown_status == 0`. When any interface remains uncertain, EAPOL and Kabinet daemons are preserved, the existing interface error controls the abort, and the monitor resumes. Successful ifdown still attempts both independent auth cleanups and propagates their first failure.
+- Added a policy regression and exact source-order assertions to `.github/workflows/wan-teardown-stability.yml`. Exact-head WAN, process-lifecycle and firmware Actions are pending. No local build is available; no device validation is claimed.
+
+---
+
 ## 2026-12-28 — Update lifecycle integration contract for radio-first auth teardown
 
 - Parent: `b44991fb0f474b2f75b0f8a3f05602ec0a0043b8`. The Process lifecycle run on the previous checker checkpoint (#52203596754) reached the broad RC integration suite and found a stale boot-order assertion: it still required stopping 802.1X before the radio VIFs. Its shutdown sub-suite also required the old `stop_8021x_all()` call before radio teardown.

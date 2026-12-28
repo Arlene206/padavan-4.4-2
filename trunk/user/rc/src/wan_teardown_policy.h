@@ -247,4 +247,15 @@ wan_teardown_ifdown_interfaces(const char *management_ifname,
 	return result;
 }
 
+/*
+ * Wired EAPOL and Kabinet authentication are tied to the WAN endpoint. Keep
+ * them running until every managed WAN interface is confirmed down; a failed
+ * ifdown means at least one endpoint may still be active.
+ */
+static inline int
+wan_teardown_authenticator_stop_allowed(int ifdown_status)
+{
+	return ifdown_status == 0;
+}
+
 #endif

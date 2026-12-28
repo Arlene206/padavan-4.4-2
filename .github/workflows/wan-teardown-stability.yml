@@ -202,6 +202,15 @@ jobs:
           teardown_path = stop[stop.index(teardown):stop.index("remove_cb_links();")]
           assert "usbnet_ifname" in teardown_path
           assert stop.index(teardown) < stop.index("remove_cb_links();")
+          auth_gate = "if (wan_teardown_authenticator_stop_allowed(ifdown_status)) {"
+          eapol_stop = "eapol_stop_status = stop_auth_eapol();"
+          kabinet_stop = "kabinet_stop_status = stop_auth_kabinet();"
+          assert stop.index(teardown) < stop.index(auth_gate) < stop.index(eapol_stop)
+          assert stop.index(eapol_stop) < stop.index(kabinet_stop) < stop.index("callback_cleanup_status = remove_cb_links();")
+          assert "preserving WAN authentication daemons because WAN interface shutdown is unconfirmed" in stop
+          assert "test_authenticators_stop_only_after_all_wan_interfaces_are_down" in teardown_test
+          auth_gate_policy = function_body(wan_teardown_policy, "wan_teardown_authenticator_stop_allowed(")
+          assert "return ifdown_status == 0;" in auth_gate_policy
           assert "callback_cleanup_status = remove_cb_links();" in stop
           assert "callbacks=%d" in stop
           assert stop.index("remove_cb_links();") < stop.index(failure_gate)
