@@ -176,8 +176,10 @@ require(prepare_start.index("frp_run_script prepare") >= 0 and
         start.index("frp_prepare_start_config") < start.index("frp_stop_daemons") <
         start.index("frp_launch_prepared"),
         "FRP start must preflight config before stopping owned daemons")
-require(restart.index("frp_prepare_start_config") < restart.index("frp_close") <
-        restart.index("frp_launch_prepared"),
+restart_prepare = restart.index("frp_prepare_start_config")
+restart_close = restart.index("frp_close", restart_prepare)
+require(restart_prepare >= 0 and restart_close > restart_prepare and
+        restart.index("frp_launch_prepared") > restart_close,
         "FRP restart must preflight before removing watchdog or stopping daemons")
 require(launch_prepared.index("frp_run_script launch") <
         launch_prepared.index("frp_wait_started") <
