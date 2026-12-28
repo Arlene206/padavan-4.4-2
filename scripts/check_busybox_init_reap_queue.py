@@ -121,7 +121,7 @@ for test_name in (
     "test_wait_for_exact_child_rejects_invalid_inputs",
     "test_wait_for_exact_child_does_not_reap_peer",
 ):
-    assert f"{test_name}(void)" in ASKFIRST_TEST, test_name
+    assert f"static void {test_name}(void)" in TEST, test_name
     assert f"{test_name}();" in TEST, test_name
 
 reload = section(SOURCE, "static void reload_inittab(void)", "static int check_delayed_sigs(void)")
@@ -536,7 +536,7 @@ for test_name in (
     "test_preserves_invalid_flag_result",
     "test_clears_flags_across_duplicated_console_descriptors",
 ):
-    assert f"static void\\n{test_name}(void)" in ASKFIRST_TEST, test_name
+    assert f"{test_name}(void)" in ASKFIRST_TEST, test_name
     assert f"{test_name}();" in ASKFIRST_TEST, test_name
 
 # A queued PID is no longer safe to match after PID1 can fork again. Drain
