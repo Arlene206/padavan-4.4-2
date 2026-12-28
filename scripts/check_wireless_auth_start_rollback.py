@@ -47,7 +47,7 @@ policy_tests = (RC / "tests/wireless_auth_start_rollback_policy.c").read_text()
 require('#include "wireless_auth_start_rollback_policy.h"' in services,
         "services.c must include the tested rollback policy")
 require("wireless_auth_start_rollback_status" in rollback_policy and
-        "wireless_auth_start_cleanup_authenticator_allowed" in rollback_policy and
+        "wireless_auth_cleanup_authenticator_allowed" in rollback_policy and
         "wireless_auth_start_next_band_allowed" in rollback_policy,
         "rollback policy API is incomplete")
 
@@ -64,7 +64,7 @@ for prefix, band, whole_band in (("wl", "5GHz", 1), ("rt", "2.4GHz", 0)):
         f"{prefix}_auth_start_errno=errno;",
         f"if({prefix}_auth_start_status!=0){{",
         f"{prefix}_radio_stop_status=wireless_restart_stop_band_with_retry({whole_band});",
-        "if(wireless_auth_start_cleanup_authenticator_allowed("
+        "if(wireless_auth_cleanup_authenticator_allowed("
         f"{prefix}_radio_stop_status)){{",
         f"{prefix}_auth_stop_status=stop_8021x_{prefix}();",
         f"}}else{{{prefix}_auth_stop_status=-ECANCELED;",
@@ -83,7 +83,7 @@ for prefix, band, whole_band in (("wl", "5GHz", 1), ("rt", "2.4GHz", 0)):
     require(positions == sorted(positions),
             f"{band} radio-before-auth cleanup and startup errno order changed")
     auth_gate = (
-        f"if(wireless_auth_start_cleanup_authenticator_allowed({prefix}_radio_stop_status)){{"
+        f"if(wireless_auth_cleanup_authenticator_allowed({prefix}_radio_stop_status)){{"
     )
     auth_stop_call = f"{prefix}_auth_stop_status=stop_8021x_{prefix}();"
     skip_auth_branch = f"}}else{{{prefix}_auth_stop_status=-ECANCELED;"

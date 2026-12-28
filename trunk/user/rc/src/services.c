@@ -4871,7 +4871,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				   wl_auth_start_status,
 				   rc_service_start_failure_errno(wl_auth_start_status, wl_auth_start_errno));
 			wl_radio_stop_status = wireless_restart_stop_band_with_retry(1);
-			if (wireless_auth_start_cleanup_authenticator_allowed(
+			if (wireless_auth_cleanup_authenticator_allowed(
 					wl_radio_stop_status)) {
 				wl_auth_stop_status = stop_8021x_wl();
 				if (wl_auth_stop_status != 0)
@@ -4922,7 +4922,7 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				   rt_auth_start_status,
 				   rc_service_start_failure_errno(rt_auth_start_status, rt_auth_start_errno));
 			rt_radio_stop_status = wireless_restart_stop_band_with_retry(0);
-			if (wireless_auth_start_cleanup_authenticator_allowed(
+			if (wireless_auth_cleanup_authenticator_allowed(
 					rt_radio_stop_status)) {
 				rt_auth_stop_status = stop_8021x_rt();
 				if (rt_auth_stop_status != 0)

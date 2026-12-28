@@ -150,6 +150,37 @@ for case in (
 ):
     require(case in test, "missing C regression " + case)
 
+
+shutdown_body = body(rc_source, "shutdown_router(int level)")
+compact_shutdown = "".join(shutdown_body.split())
+require("stop_8021x_all()" not in compact_shutdown,
+        "shutdown must not stop all authenticators before band teardown")
+for band, radio_stop, auth_gate, auth_stop, skipped in (
+    ("5GHz", "wifi_wl_stop_status=stop_wifi_all_wl();",
+     "if(wireless_auth_cleanup_authenticator_allowed(wifi_wl_stop_status)){",
+     "wl_auth_stop_status=stop_8021x_wl();",
+     "else{wl_auth_stop_status=-ECANCELED;"),
+    ("2.4GHz", "wifi_rt_stop_status=stop_wifi_all_rt();",
+     "if(wireless_auth_cleanup_authenticator_allowed(wifi_rt_stop_status)){",
+     "rt_auth_stop_status=stop_8021x_rt();",
+     "else{rt_auth_stop_status=-ECANCELED;"),
+):
+    markers = (radio_stop, auth_gate, auth_stop, skipped)
+    require(all(marker in compact_shutdown for marker in markers),
+            band + " shutdown radio/authenticator safety gate is incomplete")
+    positions = [compact_shutdown.index(marker) for marker in markers]
+    require(positions == sorted(positions),
+            band + " shutdown must confirm VIF teardown before stopping 802.1X")
+    require(f"keeping{band}802.1Xactivebecauseradioshutdownisunconfirmed" in compact_shutdown,
+            band + " shutdown must log that the authenticator is intentionally kept alive")
+require("auth_stop_status=rc_first_service_start_status(wl_auth_stop_status,rt_auth_stop_status);" in compact_shutdown,
+        "shutdown must aggregate both per-band authenticator cleanup results")
+require("auth_stop_status==0" in compact_shutdown,
+        "shutdown persistence gate must retain authenticator cleanup failure")
+cleanup_body = body(policy, "wireless_auth_cleanup_authenticator_allowed(")
+require("return radio_stop_status == 0;" in cleanup_body,
+        "shared authenticator cleanup gate must require confirmed band shutdown")
+
 init_body = body(rc_source, "init_router(void)")
 compact_init = "".join(init_body.split())
 require("intwireless_auth_rollback_status=0;" in compact_init,

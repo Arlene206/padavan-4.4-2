@@ -7,7 +7,7 @@
  * down; otherwise the remaining AP could be exposed without authentication.
  */
 static inline int
-wireless_auth_start_cleanup_authenticator_allowed(int radio_stop_status)
+wireless_auth_cleanup_authenticator_allowed(int radio_stop_status)
 {
     return radio_stop_status == 0;
 }

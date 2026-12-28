@@ -94,6 +94,7 @@ extern int mtk_esw_node_status(void);
 #include "ipv6_boot_policy.h"
 #include "router_runtime_nvram_reset_policy.h"
 #include "wireless_radio_policy.h"
+#include "wireless_auth_start_rollback_policy.h"
 #include "logger_start_policy.h"
 #include "timezone_env_policy.h"
 #include "storage_time_file_policy.h"
@@ -4863,7 +4864,8 @@ shutdown_router(int level)
 	int storage_remove_status = 0;
 	int misc_stop_status, service_stop_status = 0, printer_stop_status = 0;
 	int wan_stop_status, lan_wan_stop_status = 0;
-	int auth_stop_status, logger_stop_status = 0;
+	int auth_stop_status, wl_auth_stop_status, rt_auth_stop_status;
+	int logger_stop_status = 0;
 	int wifi_wl_stop_status = 0, wifi_rt_stop_status = 0;
 	int lan_stop_status = 0;
 	int forward_stop_status = 0;
@@ -4950,23 +4952,49 @@ shutdown_router(int level)
 			lan_wan_stop_status, forward_stop_status);
 	}
 
-	auth_stop_status = stop_8021x_all();
-	if (auth_stop_status != 0)
-		logmessage(LOGNAME, "802.1X shutdown incomplete; continuing power-down without storage persistence");
-
 	if (level < 2) {
 		logger_stop_status = stop_logger();
 		if (logger_stop_status != 0)
 			logmessage(LOGNAME, "logger shutdown incomplete; continuing power-down without storage persistence");
 	}
 
-	/* Radio teardown is a prerequisite for safe storage persistence. */
+	/*
+	 * Keep each 802.1X authenticator alive until every VIF in its band is
+	 * confirmed down. If radio teardown is uncertain, stopping the daemon
+	 * could leave an active AP without authentication during shutdown.
+	 */
 	wifi_wl_stop_status = stop_wifi_all_wl();
 	if (wifi_wl_stop_status != 0)
 		logmessage(LOGNAME, "5GHz radio shutdown incomplete; continuing power-down without storage persistence");
+	if (wireless_auth_cleanup_authenticator_allowed(wifi_wl_stop_status)) {
+		wl_auth_stop_status = stop_8021x_wl();
+		if (wl_auth_stop_status != 0)
+			logmessage(LOGNAME, "5GHz 802.1X shutdown incomplete (status=%d)", wl_auth_stop_status);
+	} else {
+		wl_auth_stop_status = -ECANCELED;
+		logmessage(LOGNAME,
+			   "keeping 5GHz 802.1X active because radio shutdown is unconfirmed (status=%d)",
+			   wifi_wl_stop_status);
+	}
+
 	wifi_rt_stop_status = stop_wifi_all_rt();
 	if (wifi_rt_stop_status != 0)
 		logmessage(LOGNAME, "2.4GHz radio shutdown incomplete; continuing power-down without storage persistence");
+	if (wireless_auth_cleanup_authenticator_allowed(wifi_rt_stop_status)) {
+		rt_auth_stop_status = stop_8021x_rt();
+		if (rt_auth_stop_status != 0)
+			logmessage(LOGNAME, "2.4GHz 802.1X shutdown incomplete (status=%d)", rt_auth_stop_status);
+	} else {
+		rt_auth_stop_status = -ECANCELED;
+		logmessage(LOGNAME,
+			   "keeping 2.4GHz 802.1X active because radio shutdown is unconfirmed (status=%d)",
+			   wifi_rt_stop_status);
+	}
+	auth_stop_status = rc_first_service_start_status(
+		wl_auth_stop_status, rt_auth_stop_status);
+	if (auth_stop_status != 0)
+		logmessage(LOGNAME, "802.1X shutdown incomplete; continuing power-down without storage persistence (status=%d)",
+			   auth_stop_status);
 
 	/*
 	 * LAN teardown is part of the persistence consistency boundary. In AP

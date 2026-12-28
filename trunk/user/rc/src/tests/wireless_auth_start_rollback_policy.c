@@ -22,9 +22,10 @@ expect_status(const char *name, int start_status, int auth_stop_status,
 static int
 test_authenticator_stop_requires_confirmed_radio_shutdown(void)
 {
-    return wireless_auth_start_cleanup_authenticator_allowed(0) &&
-           !wireless_auth_start_cleanup_authenticator_allowed(-EIO) &&
-           !wireless_auth_start_cleanup_authenticator_allowed(EBUSY) ? 0 : 1;
+    /* The same confirmed-radio-down rule protects boot rollback and shutdown. */
+    return wireless_auth_cleanup_authenticator_allowed(0) &&
+           !wireless_auth_cleanup_authenticator_allowed(-EIO) &&
+           !wireless_auth_cleanup_authenticator_allowed(EBUSY) ? 0 : 1;
 }
 
 static int
