@@ -9,7 +9,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Product-source baseline before this patch: WAN authentication teardown fix `a45cbc8e5a6b1618603db7001b21baac61fdc6bb`, with 802.1X boot rollback and PID 1 shutdown fixes in its ancestry. Parent `740d9863e89bf052b19c56123b549aad94ded34d` is the HTTPD checker/documentation correction; this session adds the static-route deferral source slice.
+- Product-source baseline: WAN teardown source commit `73a92b2ee23aff69c1bec9f5b763ab62a98884ae` adds static/protocol-unknown preliminary route-down deferral on top of `a45cbc8e`; earlier boot rollback and PID 1 auth-order fixes remain in its ancestry. This commit updates CI source-checker signatures only.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - PR #1 remains closed/unmerged; valid prior work was ported directly to main at `74b66ff960457379518d13c723c44a3515e6a228`.
 - No complete local checkout exists. Use GitHub Git-data APIs for atomic commits and exact-head Actions; no local build/test execution is claimed.
@@ -56,20 +56,22 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- P1 wireless 802.1X boot rollback and normal PID 1 shutdown preserve the authenticator until each band's VIF teardown is confirmed.
-- P1 WAN teardown covers both the final all-interface ifdown and the preliminary static/protocol-unknown route-down phase. Commit `73a92b2ee23aff69c1bec9f5b763ab62a98884ae` passes an explicit defer flag through `stop_wan_locked()` to `wan_down_internal()`; Kabinet is stopped only after all managed WAN interfaces are down. Public `wan_down()` and DHCP lease callbacks retain their normal immediate auth cleanup.
-- Regression additions: GNU89 policy case `test_route_authenticator_stop_is_deferred_for_whole_wan_teardown`, plus WAN and Process lifecycle source-order checks. HTTPD's stale WAN declaration assertion was corrected in parent `740d9863e89bf052b19c56123b549aad94ded34d`.
+- P1 wireless 802.1X boot rollback and normal PID 1 shutdown stop each band's VIFs before its authenticator; uncertain teardown preserves the daemon.
+- P1 WAN teardown defers Kabinet cleanup during the preliminary static/protocol-unknown route-down call; EAPOL/Kabinet are stopped only after checked whole-WAN ifdown. Public `wan_down()` and DHCP callbacks retain immediate route/lease cleanup.
+- Parent source SHA `73a92b2ee23aff69c1bec9f5b763ab62a98884ae` exposed two stale function-body lookups: the WAN teardown inline checker expected a one-line four-argument declaration, while `check_wan_dns_read_status.py` expected the old three-argument declaration. This commit changes both to a prefix matching the current multiline definition; no product C source changes here.
+- Next independent source task: `flash_firmware()` still stops EAPOL/Kabinet/802.1X before later fallible update preparation, although firmware preparation does not bring WAN/AP interfaces down.
 
 ## Verification boundary
 
-- Production source fix: `73a92b2ee23aff69c1bec9f5b763ab62a98884ae` (parent `740d9863e89bf052b19c56123b549aad94ded34d`). Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Prior exact-head WAN workflow on `b5c7f06faaa29ec6b7e59f556c381eac4321e277`: #52205002248 PASS. HTTPD #52205002161 failed on that earlier SHA due a stale declaration-scope assertion; its workflow contract was corrected by parent `740d9863e89bf052b19c56123b549aad94ded34d`.
-- For `73a92b2ee23aff69c1bec9f5b763ab62a98884ae`, exact-head WAN, Process lifecycle, HTTPD and XY-C1 Actions have not yet been verified in this handoff. The new policy test/source assertions are present but no local compile or workflow test result is claimed.
-- No local compile, MIPS L3 or physical-router L4 result is claimed.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; no complete local checkout exists.
+- Parent exact source SHA `73a92b2ee23aff69c1bec9f5b763ab62a98884ae`: WAN teardown #52206256612 FAIL at inline source-checker line 142 because its exact one-line signature did not match the multiline function definition; WAN route-status #52206256607 FAIL at `check_wan_dns_read_status.py:203` because it expected the old three-argument signature. Preceding policy and compile steps passed in both jobs.
+- On `73a92b2e`, 802.1x event-loop #52206256294, AI docs #52206256329 and workflow-size guard #52206256685 PASS; DBDC #52206256625 and XY-C1 #52206256414 were IN_PROGRESS at the last poll.
+- The checker corrections in this commit still require exact-head Actions. No current-main MIPS L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and immutable backup; confirm the current tip and check exact-head push Actions for `73a92b2ee23aff69c1bec9f5b763ab62a98884ae`.
-2. Inspect WAN teardown, Process lifecycle, HTTPD security, XY-C1 firmware and Wireless DBDC jobs for this SHA. Diagnose any failed step from its logs; do not infer compile success from source-contract tests.
-3. Verify the new `wan_down_internal(..., defer_authenticator_stop)` source contract and GNU89 policy regression, especially that the static route-down path does not stop Kabinet before the final all-interface ifdown.
-4. Continue the P1 service lifecycle audit only for another concrete caller-backed defect with regression coverage. Physical-router L4 remains unverified.
+1. Confirm this checker correction is the live main tip and the immutable backup has not moved.
+2. Verify exact-head WAN teardown and WAN route-status workflows; inspect any further failures from exact job logs. Recheck Process lifecycle inventory/fail-closed and HTTPD against the same SHA.
+3. Continue the independent `flash_firmware()` fix: keep EAPOL/Kabinet/802.1X alive through fallible firmware preparation because WAN/AP interfaces are not brought down; preserve the checked PPPoE-relay stop.
+4. Recheck DBDC and XY-C1 builds on their exact source SHA and record Build/TRX/artifact separately.
+5. Physical-router L4 remains unverified.

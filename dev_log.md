@@ -1,3 +1,11 @@
+## 2026-12-28 — Align WAN source checkers with deferred-auth teardown signature
+
+- Parent: `76cb8b52853acf17a24dcbe9455907860a9001b9`. The static/protocol-unknown route-down fix changed `wan_down_internal()` to take a fourth `defer_authenticator_stop` parameter and wraps the definition across lines. WAN teardown #52206256612 failed at its route-deferral assertion (inline Python line 142); WAN route-status #52206256607 failed at `check_wan_dns_read_status.py:203`. Both failures were stale function-body lookups; preceding policy/compile checks passed.
+- Updated the WAN teardown inline check and all seven DNS/read-status lookups to match the stable three-argument prefix plus comma. No product C source changed in this checker repair.
+- On source parent `73a92b2ee23aff69c1bec9f5b763ab62a98884ae`, 802.1x event-loop #52206256294, AI docs #52206256329 and workflow-size guard #52206256685 PASS. DBDC #52206256625 and XY-C1 #52206256414 remained IN_PROGRESS at last poll. No current-main MIPS L3 or physical L4 claim.
+
+---
+
 ## 2026-12-28 — Defer static-route WAN auth cleanup until interface down
 
 - Parent: `740d9863e89bf052b19c56123b549aad94ded34d`. The initial WAN fix moved EAPOL and Kabinet teardown after the final all-interface ifdown, but static/protocol-unknown WAN teardown has an earlier route cleanup: `stop_wan_locked()` calls `wan_down()`, whose `wan_down_internal()` could still stop Kabinet before final ifdown.

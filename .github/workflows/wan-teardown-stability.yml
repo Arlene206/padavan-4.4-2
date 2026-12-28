@@ -216,7 +216,7 @@ jobs:
           assert stop.index(deferred_route_down) < stop.index(teardown)
           route_down = function_body(
               source,
-              "wan_down_internal(char *wan_ifname, int unit, int is_static, int defer_authenticator_stop)",
+              "wan_down_internal(char *wan_ifname, int unit, int is_static,",
           )
           route_down_compact = "".join(route_down.split())
           assert (

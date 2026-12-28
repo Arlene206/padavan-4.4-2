@@ -200,7 +200,7 @@ require(stop_proto_read in stop_wan and
         "if((proto_status!=0||wan_proto==IPV4_WAN_PROTO_IPOE_STATIC)" in stop_wan,
         "WAN stop must retain protocol errors after independent cleanup and use conservative WAN-down cleanup")
 
-wan_down = "".join(body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static)").split())
+wan_down = "".join(body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static,").split())
 down_proto_read = "proto_status=get_wan_unit_proto_checked_status(unit,&wan_proto)"
 require(down_proto_read in wan_down and
         "status=route_status_accumulate(status,proto_status)" in wan_down and
@@ -453,7 +453,7 @@ require('get_wan_unit_value_int_status(unit, "auth_mode", &auth_mode)' in wan_up
         "Kabinet startup must use checked auth-mode reads")
 require("if (auth_status != 0)" in wan_up and "start_auth_kabinet()" in wan_up,
         "Kabinet startup must not run when mode read fails")
-wan_down = " ".join(body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static)").split())
+wan_down = " ".join(body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static,").split())
 require('get_wan_unit_value_int_status(unit, "auth_mode", &auth_mode)' in wan_down,
         "Kabinet teardown must use checked auth-mode reads")
 require("if (auth_status != 0 || auth_mode == 1)" in wan_down and "stop_auth_kabinet()" in wan_down,
@@ -846,7 +846,7 @@ require("if (auth_status != 0) {" in wan_start and
 
 # WAN teardown must not treat a failed global MAN DNS read as an empty DNS
 # setting, because that would erase the per-WAN demand-PPP DNS snapshot.
-wan_down = body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+wan_down = body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
 wan_down_compact = "".join(wan_down.split())
 dns_policy = body(
     (ROOT / "trunk/user/rc/src/wan_teardown_policy.h").read_text(),
@@ -916,7 +916,7 @@ for token in (
     require(token in match_reader, "checked exact-match reader missing " + token)
 for signature, phase in (
     ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "WAN-up"),
-    ("wan_down_internal(char *wan_ifname, int unit, int is_static)", "WAN-down"),
+    ("wan_down_internal(char *wan_ifname, int unit, int is_static,", "WAN-down"),
 ):
     event = "".join(body(source, signature).split())
     read = 'get_nvram_match_checked_status("pppoemwan_enable","1",&pppoemwan_enabled);'
@@ -942,7 +942,7 @@ print("WAN PPPoE-MWAN event gates preserve checked exact-string NVRAM status: PA
 
 
 # Route ownership must use one locked tuple; PPP keeps a checked address for conntrack.
-wan_down = body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+wan_down = body(source, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
 wan_down_compact = "".join(wan_down.split())
 route_snapshot = body(source, "wan_unit_route_snapshot(int unit,")
 route_snapshot_compact = "".join(route_snapshot.split())
@@ -1152,7 +1152,7 @@ wan_ipv6_callers = (
     ("start_wan_internal(int *remote_service_status_out)", "rc_first_service_start_status"),
     ("stop_wan_locked(void)", "goto abort_resume_detect"),
     ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "route_status_accumulate"),
-    ("wan_down_internal(char *wan_ifname, int unit, int is_static)", "wan6_down"),
+    ("wan_down_internal(char *wan_ifname, int unit, int is_static,", "wan6_down"),
 )
 for signature, required_effect in wan_ipv6_callers:
     caller = "".join(function_body_at_column_zero_terminator(source, signature).split())
@@ -1177,7 +1177,7 @@ require(stop_mode_error < stop_mode_fence < stop_mode_abort,
         "WAN stop must fence DHCPv6 callbacks before aborting on a mode-read error")
 down_mode = "".join(
     function_body_at_column_zero_terminator(
-        source, "wan_down_internal(char *wan_ifname, int unit, int is_static)"
+        source, "wan_down_internal(char *wan_ifname, int unit, int is_static,"
     ).split()
 )
 require(down_mode.index("ipv6_status=wan6_down(wan_ifname,unit)") <
