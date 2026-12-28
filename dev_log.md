@@ -1,3 +1,9 @@
+## 2026-12-28 — Defer successful targeted-eject restarts to PID 1
+- Follow-up source review found the same process-local LAN-readiness defect on the successful path: `ejata`/`ejmmc` call `safe_remove_stor_device()` from short-lived RC applets, and after unmounting one disk that function directly called `start_stor_apps()` for other remaining mounts. That could falsely fail Samba/bridge-bound daemon startup even when PID 1 owns valid LAN readiness.
+- Generalized the process-context policy to `storage_start_apps_defer_to_pid1()`; external applets now mark a PID 1 restart request instead of invoking storage-daemon startup locally. PID 1 may still start services synchronously. The retry queue remains after the operation-lock release, and a queue failure now changes an otherwise-successful safe-remove result to failure while preserving its errno.
+- Extended the policy unit test and both reusable and inline workflow source contracts to cover the successful targeted-eject branch, queue-after-unlock ordering, and queue-failure propagation.
+- The preceding exact-head storage run `#52406829054` on `4ece7a9090cd77f2c34243ee1f68fed161e70c91` passed 62 checks and failed only because the inline physical-eject assertion did not normalize a wrapped argument; that assertion was fixed in concurrent commit `ddeb09fb9a1230fc57787b2ee13ff619db966544`. The new source change and its exact-head CI are pending.
+
 ## 2026-12-28 — Make physical-eject rollback assertion formatting-independent
 
 - Exact-head USB storage hotplug run #52406829054 on `4ece7a9090cd77f2c34243ee1f68fed161e70c91` passed its first 62 checks and failed only at the inline caller-graph assertion for `umount_ejected()`: the source correctly calls `storage_queue_rollback_start_retry("physical hotplug eject", &saved_errno)` after releasing the lock, but wraps the second argument onto a continuation line.

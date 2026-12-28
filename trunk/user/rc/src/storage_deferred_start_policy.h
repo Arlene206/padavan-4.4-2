@@ -77,11 +77,11 @@ storage_deferred_retry_queue_status(int marker_result, int marker_errno,
 
 /*
  * Bridge-bound storage services depend on LAN readiness owned by PID 1.
- * A short-lived RC applet must defer rollback starts to PID 1 rather than
- * treating its process-local default bridge-readiness state as authoritative.
+ * Short-lived RC applets must defer both successful-eject restarts and
+ * failed-stop rollback starts rather than trusting process-local readiness.
  */
 static inline int
-storage_rollback_start_defer_to_pid1(int process_id)
+storage_start_apps_defer_to_pid1(int process_id)
 {
 	return process_id != 1;
 }

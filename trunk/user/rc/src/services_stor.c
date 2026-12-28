@@ -7686,7 +7686,7 @@ storage_rollback_stor_apps_after_stop_failure(const char *operation,
 		return 0;
 
 	saved_errno = errno ? errno : EIO;
-	if (storage_rollback_start_defer_to_pid1((int)getpid())) {
+	if (storage_start_apps_defer_to_pid1((int)getpid())) {
 		if (!retry_storage_start) {
 			errno = EINVAL;
 			return storage_service_stop_status_merge(stop_status, -1);
@@ -8404,14 +8404,20 @@ safe_remove_stor_device(int port_b, int port_e, const char *dev_name, int do_spi
 			if (mount_count < 0 && saved_errno == 0)
 				saved_errno = errno ? errno : EIO;
 			if (storage_ejected_may_restart_apps(unmount_status, ejected_status, mount_count)) {
-				errno = 0;
-				start_status = start_stor_apps();
-				if (start_status != 0) {
-					if (saved_errno == 0)
-						saved_errno = errno ? errno : EIO;
-					logmessage("Storage", "storage services failed to restart after safe removal (status=%d)", start_status);
-					retry_storage_start = storage_ejected_storage_start_retry_required(
-						mount_count, start_status);
+				if (storage_start_apps_defer_to_pid1((int)getpid())) {
+					retry_storage_start = 1;
+					logmessage("Storage",
+						   "storage services restart after safe removal deferred to PID 1 because bridge readiness is process-local");
+				} else {
+					errno = 0;
+					start_status = start_stor_apps();
+					if (start_status != 0) {
+						if (saved_errno == 0)
+							saved_errno = errno ? errno : EIO;
+						logmessage("Storage", "storage services failed to restart after safe removal (status=%d)", start_status);
+						retry_storage_start = storage_ejected_storage_start_retry_required(
+							mount_count, start_status);
+					}
 				}
 #if defined(APP_NFSD)
 			} else if (mount_count == 0 && unmount_status == 0 && ejected_status == 0) {
@@ -8434,8 +8440,11 @@ safe_remove_stor_device(int port_b, int port_e, const char *dev_name, int do_spi
 out:
 	free_disk_data(disks_info);
 	file_unlock(storage_lock);
-	if (retry_storage_start)
-		(void)storage_queue_rollback_start_retry("safe removal", &saved_errno);
+	if (retry_storage_start) {
+		if (storage_queue_rollback_start_retry("safe removal", &saved_errno) != 0 &&
+		    result == 0)
+			result = -1;
+	}
 	if (result != 0) {
 		errno = saved_errno ? saved_errno : EIO;
 		return -1;

@@ -1756,6 +1756,8 @@ jobs:
           assert remove_all.index("file_unlock(storage_lock);") < remove_all.index("storage_queue_rollback_start_retry(")
           assert "storage_queue_rollback_start_retry(\"safe removal\", &saved_errno)" in safe_remove
           assert safe_remove.index("file_unlock(storage_lock);") < safe_remove.index("storage_queue_rollback_start_retry(")
+          retry_queue_block = safe_remove[safe_remove.index("if (retry_storage_start)"): ]
+          assert "result == 0" in retry_queue_block and "result = -1;" in retry_queue_block
           wrapper_compact = "".join(wrapper.split())
           assert 'storage_queue_rollback_start_retry("physicalhotplugeject",&saved_errno)' in wrapper_compact
           assert wrapper_compact.index("file_unlock(storage_lock);") < wrapper_compact.index("storage_queue_rollback_start_retry(")
@@ -2069,7 +2071,12 @@ jobs:
           assert deferred_start.rindex("file_unlock(storage_lock);") < deferred_start.index("storage_optware_start_async()")
 
           safe_remove = function_body(storage, "safe_remove_stor_device(")
-          assert "start_status = start_stor_apps();" in safe_remove
+          targeted_restart_gate = safe_remove.index("if (storage_ejected_may_restart_apps(")
+          targeted_defer_gate = safe_remove.index("if (storage_start_apps_defer_to_pid1((int)getpid()))", targeted_restart_gate)
+          targeted_defer_flag = safe_remove.index("retry_storage_start = 1;", targeted_defer_gate)
+          targeted_start_call = safe_remove.index("start_status = start_stor_apps();", targeted_defer_gate)
+          assert targeted_restart_gate < targeted_defer_gate < targeted_defer_flag < targeted_start_call
+          assert "storage services restart after safe removal deferred to PID 1" in safe_remove[targeted_defer_gate:targeted_start_call]
           assert "storage services failed to restart after safe removal" in safe_remove
 
           service_start_test = (rc_dir / "tests/service_start_status.c").read_text()
