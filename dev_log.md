@@ -1,3 +1,11 @@
+## 2026-12-28 20:10 UTC+8 — Fail closed when PID 1 loses both SIGUSR2 protections
+
+- Caller-backed defect: `SIGUSR2` installation failures are classified as optional because a successfully installed no-op handler is safe; the main loop separately attempts to block SIGUSR2 as fallback. However, those results were never combined. If both `sigaction(SIGUSR2)` and `sigprocmask(SIG_BLOCK, SIGUSR2)` fail, startup still proceeded with SIGUSR2's terminating default disposition, allowing a reserved notification signal to terminate PID 1.
+- Added a small policy that permits degraded startup when either the no-op handler is installed or the signal is blocked, but promotes simultaneous failure to a required signal prerequisite. `init_signals()` now reports SIGUSR2 handler status separately; the main-loop startup gate merges the fallback-safety result before `init_router()`. Added host regression cases for either-safe path and the both-failed case, plus standalone and inline workflow source contracts.
+- Parent exact SHA: `6f090335d49816b616741cc73d1f5a6a1bc68aad`; all its push Actions were completed/success, including PID 1/HTTPD and wireless tests. XY-C1 on that tests-only SHA ran host validation only; firmware image validation for production SHA `6ff681f8af04cc8b36d1714df811037284b43076` passed XY-C1 cross-build/TRX/artifact upload. This SIGUSR2 fix requires a fresh exact-head Actions run.
+
+---
+
 ## 2026-12-28 19:46 UTC+8 — Complete iNIC fail-closed rollback-output coverage
 
 - The report API had regressions for unisolation, disable and publication compensation, but three earlier failure branches still had legacy-wrapper tests only: initial isolation failure followed by failed power-off, failed radio power-on followed by failed power-off, and TxPower preparation failure followed by failed isolation/power-off.

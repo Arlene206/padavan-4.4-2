@@ -474,6 +474,18 @@ pid1_signal_event_failure_is_optional(int signal_number)
 	return signal_number == SIGHUP || signal_number == SIGUSR2;
 }
 
+/*
+ * SIGUSR2 has a terminating default disposition. Its failed no-op handler
+ * installation is recoverable only when PID 1 successfully blocks it.
+ */
+static inline int
+pid1_signal_reserved_event_safety_status(int handler_status, int block_status)
+{
+	if (handler_status == 0 || block_status == 0)
+		return 0;
+	return handler_status;
+}
+
 /* A default SIGUSR1 disposition terminates PID 1; release only after safe setup. */
 static inline int
 pid1_signal_usr1_unblock_allowed(int handler_status, int block_status)

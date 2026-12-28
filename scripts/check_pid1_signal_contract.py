@@ -43,7 +43,7 @@ shutdown = body(init, "catch_sig_shutdown(int sig)")
 reap = body(init, "catch_sig_reap(int sig)")
 fatal = body(init, "handle_sig_fatal(int sig)")
 main_loop = body(init, "init_main_loop(void)")
-setup = body(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status)")
+setup = body(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status, int *sigusr2_handler_status)")
 assert "pid1_signal_record_event(&signal_state, sig);" in event
 assert not any(token in event for token in ("printf(", "dprintf(", "strsignal(", "notify_shutdown", "shutdown_router("))
 assert "pid1_signal_record_shutdown(&signal_state, sig);" in shutdown
@@ -73,11 +73,20 @@ for token in (
 assert "pid1_signal_install_action(sigaction, signal_number, action)" in init
 optional_event_policy = body(policy, "pid1_signal_event_failure_is_optional(int signal_number)")
 assert "return signal_number == SIGHUP || signal_number == SIGUSR2;" in optional_event_policy
+reserved_event = body(policy, "pid1_signal_reserved_event_safety_status(int handler_status, int block_status)")
+assert "handler_status == 0 || block_status == 0" in reserved_event
+assert "return handler_status;" in reserved_event
 assert "test_optional_event_signal_failure_classification" in pid1_test
-assert "if(!sigusr1_status||!sigchld_handler_status||!optional_signal_status)" in setup_compact
+assert "test_sigusr2_requires_handler_or_successful_block" in pid1_test
+assert "test_sigusr2_requires_handler_or_successful_block();" in pid1_test
+assert "if(!sigusr1_status||!sigchld_handler_status||!optional_signal_status||!sigusr2_handler_status)" in setup_compact
 assert "*sigusr1_status=EIO" in setup_compact
 assert "*sigchld_handler_status=EIO;" in setup_compact
 assert "*optional_signal_status=0;" in setup_compact
+assert "*sigusr2_handler_status=EIO;" in setup_compact
+assert "signals_event[i]==SIGUSR2" in setup_compact
+assert "*sigusr2_handler_status=status" in setup_compact
+assert "*sigusr2_handler_status=mask_status" in setup_compact
 assert "first_status=pid1_signal_status_merge(first_status,*sigchld_handler_status)" not in setup_compact
 assert "signals_event_required,ARRAY_SIZE(signals_event_required)" in setup_compact
 assert "pid1_signal_event_failure_is_optional(signals_event[i])" in setup_compact
@@ -94,7 +103,10 @@ assert "&sa.sa_mask, signals_shutdown, ARRAY_SIZE(signals_shutdown)" in event_ha
 assert "handle_sig_fatal((int)signal_state.shutdown_signal);" in main_loop
 assert "signal_state.shutdown_pending && !shutdown_handled" in main_loop
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK);" in main_loop
-assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)" in main_loop
+assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status, &sigusr2_handler_status)" in main_loop
+assert "pid1_signal_reserved_event_safety_status(sigusr2_handler_status, mask_status)" in main_loop
+assert "signal_status = pid1_signal_status_merge(signal_status, sigusr2_safety_status)" in main_loop
+assert "PID 1 cannot safely handle reserved SIGUSR2" in main_loop
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status" in main_loop
 console_mode = body(policy, "pid1_signal_console_shell_async_allowed(")
 assert "return sigchld_handler_status == 0 || reap_polling != 0;" in console_mode

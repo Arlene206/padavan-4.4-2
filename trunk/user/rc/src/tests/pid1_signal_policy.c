@@ -713,6 +713,20 @@ test_optional_event_signal_failure_classification(void)
 	assert(!pid1_signal_event_failure_is_optional(SIGTERM));
 }
 
+static void
+test_sigusr2_requires_handler_or_successful_block(void)
+{
+	assert(pid1_signal_reserved_event_safety_status(0, 0) == 0);
+	assert(pid1_signal_reserved_event_safety_status(EIO, 0) == 0);
+	assert(pid1_signal_reserved_event_safety_status(0, EBUSY) == 0);
+	assert(pid1_signal_reserved_event_safety_status(EIO, EBUSY) == EIO);
+	assert(pid1_signal_reserved_event_safety_status(ENOSYS, EACCES) == ENOSYS);
+
+	/* The startup gate must treat simultaneous loss of both protections as fatal. */
+	assert(pid1_signal_status_merge(0,
+		pid1_signal_reserved_event_safety_status(EIO, EBUSY)) == EIO);
+}
+
 
 
 static struct itimerval fake_pid1_alarm_timer;
@@ -1263,6 +1277,7 @@ main(void)
 	test_wait_mask_failure_keeps_interactive_console_recovery_available();
 	test_console_shell_async_mode_uses_handler_or_polling();
 	test_optional_event_signal_failure_classification();
+	test_sigusr2_requires_handler_or_successful_block();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
 	test_pid1_alarm_schedule_uses_precise_deadlines();
 	test_pid1_alarm_scheduler_failure_preserves_interrupted_remainder();

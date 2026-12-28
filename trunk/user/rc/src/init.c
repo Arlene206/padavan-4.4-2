@@ -720,7 +720,8 @@ init_signal_install_status(int first_status, int signal_number,
 }
 
 static int
-init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status)
+init_signals(int *sigusr1_status, int *sigchld_handler_status,
+	     int *optional_signal_status, int *sigusr2_handler_status)
 {
 	int i;
 	int first_status = 0;
@@ -728,12 +729,14 @@ init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_sig
 	int status;
 	struct sigaction sa;
 
-	if (!sigusr1_status || !sigchld_handler_status || !optional_signal_status)
+	if (!sigusr1_status || !sigchld_handler_status || !optional_signal_status ||
+	    !sigusr2_handler_status)
 		return EINVAL;
 	/* Keep asynchronous console supervision disabled until SIGCHLD is installed. */
 	*sigusr1_status = EIO;
 	*sigchld_handler_status = EIO;
 	*optional_signal_status = 0;
+	*sigusr2_handler_status = EIO;
 
 	/* Prevent nested lifecycle handlers from observing partial state. */
 	memset(&sa, 0, sizeof(sa));
@@ -807,6 +810,8 @@ init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_sig
 			status = init_signal_install_status(0, signals_event[i], &sa);
 			if (signals_event[i] == SIGUSR1)
 				*sigusr1_status = status;
+			if (signals_event[i] == SIGUSR2)
+				*sigusr2_handler_status = status;
 			if (pid1_signal_event_failure_is_optional(signals_event[i])) {
 				if (status != 0)
 					logmessage(LOGNAME,
@@ -821,6 +826,7 @@ init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_sig
 	} else {
 		/* The event mask failure prevented every event handler install. */
 		*sigusr1_status = mask_status;
+		*sigusr2_handler_status = mask_status;
 		first_status = pid1_signal_status_merge(first_status, mask_status);
 	}
 
@@ -1313,6 +1319,8 @@ init_main_loop(void)
 	int optional_signal_status = 0;
 	int mask_status;
 	int usr1_handler_status = EIO;
+	int sigusr2_handler_status = EIO;
+	int sigusr2_safety_status;
 	int fallback_status;
 	struct timespec fallback_remaining, fallback_wait_request;
 	int sigchld_handler_status = EIO;
@@ -1469,7 +1477,8 @@ init_main_loop(void)
 
 	/* Setup signal handlers while SIGUSR1 is blocked. */
 	signal_status = pid1_signal_status_merge(
-		signal_status, init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status));
+		signal_status, init_signals(&usr1_handler_status, &sigchld_handler_status,
+					    &optional_signal_status, &sigusr2_handler_status));
 	if (pid1_signal_reap_polling_required(sigchld_handler_status)) {
 		pid1_sigchld_reap_polling = 1;
 		logmessage(LOGNAME,
@@ -1485,15 +1494,27 @@ init_main_loop(void)
 	if (signal_status == 0 && init_mdev_retry_state_is_pending(&mdev_retry_state))
 		init_schedule_alarm_earliest(INIT_MDEV_RETRY_DELAY_SECONDS);
 
-	/* SIGUSR2 is reserved and its event handler currently has no router action. */
+	/*
+	 * SIGUSR2 is reserved and its event handler currently has no router
+	 * action. A successful no-op handler or a successful block is sufficient;
+	 * if both protections fail, retain the first error as a required startup
+	 * failure instead of leaving SIGUSR2's terminating default disposition.
+	 */
 	mask_status = control_signal(SIGUSR2, SIG_BLOCK);
-	if (mask_status != 0) {
+	sigusr2_safety_status = pid1_signal_reserved_event_safety_status(
+		sigusr2_handler_status, mask_status);
+	signal_status = pid1_signal_status_merge(signal_status, sigusr2_safety_status);
+	if (mask_status != 0)
 		optional_signal_status = pid1_signal_status_merge(
 			optional_signal_status, mask_status);
+	if (sigusr2_safety_status != 0)
 		logmessage(LOGNAME,
-			   "PID 1 could not block reserved SIGUSR2; its no-op handler remains installed (status=%d)",
+			   "PID 1 cannot safely handle reserved SIGUSR2; router startup disabled (handler=%d, block=%d)",
+			   sigusr2_handler_status, mask_status);
+	else if (mask_status != 0)
+		logmessage(LOGNAME,
+			   "PID 1 could not block reserved SIGUSR2; its installed no-op handler remains active (status=%d)",
 			   mask_status);
-	}
 
 	/*
 	 * Release SIGUSR1 before router startup. Its handler only records a
