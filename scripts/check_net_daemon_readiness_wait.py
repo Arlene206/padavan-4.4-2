@@ -47,7 +47,10 @@ assert "test_repeated_sleep_eintr_is_bounded" in WAIT_TEST
 wan_wait = function_body(WAN_SOURCE, "detect_wan_startup_wait(void *context, unsigned int seconds)")
 assert "return service_wait_seconds(seconds);" in wan_wait
 assert "sleep(" not in wan_wait
+wan_ready = function_body(WAN_SOURCE, "detect_wan_wait_for_ready(void)")
+assert "detect_wan_startup_wait" in wan_ready
+assert "detached_daemon_start_postcondition_with_ops" in wan_ready
 wan_start = function_body(WAN_SOURCE, "start_detect_wan_with_readiness(void)")
-assert "detect_wan_startup_wait" in wan_start
-assert "detached_daemon_start_postcondition_with_ops" in wan_start
-print("IPTV proxy and xupnpd startup waits preserve EINTR remainders: PASS")
+assert "startup_status = detect_wan_wait_for_ready();" in wan_start
+assert "if (launch_status != 0)" in wan_start
+print("IPTV proxy, xupnpd and detect_wan startup waits preserve EINTR remainders: PASS")

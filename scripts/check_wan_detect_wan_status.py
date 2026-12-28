@@ -135,8 +135,14 @@ decision = starter.index(
 )
 start_gate = starter.index("if (action == PROCESS_PRESENCE_START_NEW)", decision)
 launch = starter.index("status = start_detect_wan_with_readiness();", start_gate)
+notify_gate = starter.index(
+    "else if (action == PROCESS_PRESENCE_START_NOTIFY)", launch
+)
+notify_ready = starter.index(
+    "status = detect_wan_wait_for_ready();", notify_gate
+)
 status_map = starter.index(
-    "status = process_presence_start_status_for_action(", launch
+    "status = process_presence_start_status_for_action(", notify_ready
 )
 failure_gate = starter.index("if (status != 0)", status_map)
 unknown_gate = starter.index("if (action == PROCESS_PRESENCE_START_ABORT)", failure_gate)
@@ -148,20 +154,22 @@ launch_diagnostic = starter.index(
     "WAN gateway ARP checker startup incomplete", unknown_diagnostic
 )
 require(
-    scan < release < decision < start_gate < launch < status_map
-    < failure_gate < unknown_gate < unknown_diagnostic < launch_diagnostic,
-    "the shared idempotent starter must map UNKNOWN/RUNNING/ABSENT and log its results in order",
+    scan < release < decision < start_gate < launch < notify_gate < notify_ready
+    < status_map < failure_gate < unknown_gate < unknown_diagnostic < launch_diagnostic,
+    "the shared starter must confirm readiness for START_NEW and START_NOTIFY before diagnostics",
 )
 require(WAN.count('eval("detect_wan")') == 1,
         "the daemonizing gateway ARP launcher must be invoked exactly once")
 require(
-    "action, scan_error, status" in starter[status_map:failure_gate],
-    "UNKNOWN status mapping must receive the inventory error and launch result",
+    "action, scan_error, 0" in starter[status_map:failure_gate],
+    "UNKNOWN status mapping must receive the inventory error and preserve fail-closed status",
 )
 require(
     "PROCESS_PRESENCE_START_NEW" in starter[start_gate:launch]
+    and "PROCESS_PRESENCE_START_NOTIFY" in starter[notify_gate:notify_ready]
+    and "status = detect_wan_wait_for_ready();" in starter[notify_gate:status_map]
     and "return status;" in starter[launch_diagnostic:],
-    "only ABSENT may launch, and all outcomes must reach the caller",
+    "only ABSENT may launch; existing and new monitors must pass readiness and return status",
 )
 require(
     "status);" in starter[unknown_diagnostic:launch_diagnostic],
@@ -172,8 +180,10 @@ require(
 # proof that the detached monitor is alive and ready.
 presence_scan = body(WAN, "detect_wan_startup_presence(void *context, int *scan_error)")
 startup_wait = body(WAN, "detect_wan_startup_wait(void *context, unsigned int seconds)")
+ready = body(WAN, "detect_wan_wait_for_ready(void)")
 startup = body(WAN, "start_detect_wan_with_readiness(void)")
 presence_compact = "".join(presence_scan.split())
+ready_compact = "".join(ready.split())
 require('#include "detached_daemon_start_policy.h"' in WAN
         and 'process_pidfile_read_identity("/var/run/detect_wan.pid","detect_wan",&identity)' in presence_compact
         and "presence==PROCESS_PRESENCE_UNKNOWN" in presence_compact
@@ -191,14 +201,20 @@ require("SERVICE_WAIT_MAX_INTERRUPTS" in WAIT_POLICY
         "shared startup waits must preserve the unslept duration and bound repeated EINTR")
 require(WAIT_WORKFLOW.count('"trunk/user/rc/src/net_wan.c"') >= 2,
         "startup-wait regression must run for net_wan.c changes on push and pull request")
+require("detect_wan_startup_presence(NULL, &scan_error)" in ready
+        and "presence == PROCESS_PRESENCE_RUNNING" in ready
+        and "presence == PROCESS_PRESENCE_UNKNOWN && scan_error != EAGAIN" in ready
+        and "detached_daemon_start_postcondition_with_ops(" in ready
+        and "detect_wan_startup_wait" in ready
+        and "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in ready
+        and "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in ready
+        and "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in ready,
+        "new and already-running gateway monitors must pass the bounded PID-file readiness postcondition")
 require('launch_status = eval("detect_wan");' in startup
-        and "detached_daemon_start_postcondition_with_ops(" in startup
-        and "detect_wan_startup_presence" in startup
-        and "detect_wan_startup_wait" in startup
-        and "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in startup
-        and "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in startup
-        and "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in startup,
-        "detached detect_wan startup must require a bounded RUNNING postcondition")
+        and "if (launch_status != 0)" in startup
+        and "startup_status = detect_wan_wait_for_ready();" in startup
+        and "launch_errno > 0 ? launch_errno : EIO" in startup,
+        "failed detached launch must remain an error; only successful launches may wait for readiness")
 require("test_delayed_daemon_appearance_is_accepted" in DETACHED_TEST
         and "test_absent_child_times_out" in DETACHED_TEST
         and "test_unknown_inventory_fails_closed" in DETACHED_TEST
