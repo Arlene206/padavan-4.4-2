@@ -59,6 +59,26 @@ static void test_router_dhcp_refusal_keeps_first_errno(void)
 	assert(lan_restart_abort_errno(-1, 0, EBUSY, EBUSY) == EIO);
 }
 
+static void test_full_restart_preserves_remote_setting_error(void)
+{
+	int restart_status = 0;
+
+	/* A deferred remote-logger read error is recorded before WAN/STP/VPN checks. */
+	restart_status = rc_first_service_start_status(restart_status, EACCES);
+	restart_status = rc_first_service_start_status(restart_status, EBUSY);
+	restart_status = rc_first_service_start_status(restart_status, EPERM);
+	assert(restart_status == EACCES);
+
+	/* A later lifecycle-lock failure must not replace that earlier error. */
+	restart_status = rc_first_service_start_status(restart_status, ENOLCK);
+	assert(restart_status == EACCES);
+
+	/* Without an earlier error, each preflight failure remains authoritative. */
+	restart_status = rc_first_service_start_status(0, EBUSY);
+	restart_status = rc_first_service_start_status(restart_status, EPERM);
+	assert(restart_status == EBUSY);
+}
+
 static void test_router_cleanup_keeps_first_errno(void)
 {
 	int first_errno;
@@ -101,6 +121,7 @@ int main(void)
 	test_router_teardown_preserves_earlier_address_read_error();
 	test_ap_teardown_errno_survives_rollback_and_resume();
 	test_router_dhcp_refusal_keeps_first_errno();
+	test_full_restart_preserves_remote_setting_error();
 	test_router_cleanup_keeps_first_errno();
 	test_router_rollback_requires_completed_ap_dhcp_stop();
 	puts("LAN restart stop-stage rollback policy: PASS");

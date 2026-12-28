@@ -106,6 +106,37 @@ require("lan_restart_router_interface_restore_required" in POLICY, "missing rout
 require("lan_restart_dnsmasq_restore_allowed" in POLICY, "missing DNSMasq restore policy")
 require("lan_restart_abort_errno" in POLICY, "missing AP teardown errno policy")
 
+# full_restart_lan records a deferred remote-syslog NVRAM error before WAN,
+# STP, VPN and lifecycle-lock preflight. Later aborts must return that first
+# error rather than replacing it with the error that happened to abort work.
+for gate, status in (
+    ("if (wan_err_status != 0)", "wan_err_status"),
+    ("if (lan_stp_status != 0)", "lan_stp_status"),
+    ("if (vpn_status != 0)", "vpn_status"),
+):
+    block = restart_body.split(gate, 1)[1].split("\n\t}", 1)[0]
+    require(
+        f"rc_first_service_start_status(\n\t\t\t\trestart_status, {status})" in block
+        and "return restart_status;" in block,
+        f"{status} early abort does not preserve an earlier restart error",
+    )
+lock_failure = restart_body.split("if (dnsmasq_lock < 0)", 1)[1].split("\n\t}", 1)[0]
+require(
+    "rc_first_service_start_status(\n\t\t\trestart_status, dnsmasq_lock_errno)" in lock_failure
+    and "restart_status = dnsmasq_lock_errno;" not in lock_failure,
+    "DNSMasq lock failure can overwrite an earlier restart error",
+)
+for fallback in ("ancillary_stop_error", "upnp_stop_errno", "dnsmasq_abort_errno"):
+    require(
+        f"errno = restart_status > 0 ? restart_status : {fallback};" in restart_body,
+        f"{fallback} abort does not restore the first restart errno",
+    )
+require(
+    "test_full_restart_preserves_remote_setting_error" in
+    (ROOT / "trunk/user/rc/src/tests/lan_restart_policy.c").read_text(encoding="utf-8"),
+    "missing first-error regression for full_restart_lan preflight aborts",
+)
+
 abort_restore = function_body(SOURCE, "lan_ap_teardown_abort_restore(int original_status, const char *reason)")
 abort_capture = abort_restore.find("original_errno = lan_restart_stop_errno(original_status, errno)")
 abort_log = abort_restore.find("restoring AP LAN after aborted teardown")

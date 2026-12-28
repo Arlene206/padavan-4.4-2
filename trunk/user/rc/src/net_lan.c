@@ -3005,10 +3005,14 @@ full_restart_lan(void)
 		wan_err_status = get_wan_unit_value_int_status(0, "err",
 							      &is_wan_err);
 		if (wan_err_status != 0) {
+			restart_status = rc_first_service_start_status(
+				restart_status, wan_err_status);
 			logmessage(LOGNAME,
-				   "LAN restart aborted because WAN error state cannot be read (status=%d)",
-				   wan_err_status);
-			return wan_err_status;
+				   "LAN restart aborted because WAN error state cannot be read (status=%d, first_status=%d)",
+				   wan_err_status, restart_status);
+			errno = restart_status > 0 ? restart_status :
+				(wan_err_status > 0 ? wan_err_status : EIO);
+			return restart_status;
 		}
 
 		errno = 0;
@@ -3017,10 +3021,14 @@ full_restart_lan(void)
 		lan_stp_status = rc_wan_nvram_read_int_status(
 			api_result, saved_errno, lan_stp_value, 0, &is_lan_stp);
 		if (lan_stp_status != 0) {
+			restart_status = rc_first_service_start_status(
+				restart_status, lan_stp_status);
 			logmessage(LOGNAME,
-				   "LAN restart aborted because bridge STP state cannot be read (status=%d)",
-				   lan_stp_status);
-			return lan_stp_status;
+				   "LAN restart aborted because bridge STP state cannot be read (status=%d, first_status=%d)",
+				   lan_stp_status, restart_status);
+			errno = restart_status > 0 ? restart_status :
+				(lan_stp_status > 0 ? lan_stp_status : EIO);
+			return restart_status;
 		}
 	}
 
@@ -3029,9 +3037,13 @@ full_restart_lan(void)
 	 * VPN -> DNSMasq; acquiring them in reverse order can deadlock both paths. */
 	vpn_status = stop_vpn_server();
 	if (vpn_status != 0) {
-		logmessage(LOGNAME, "LAN restart aborted because VPN server teardown was incomplete (status=%d)",
-			   vpn_status);
-		return vpn_status;
+		restart_status = rc_first_service_start_status(
+			restart_status, vpn_status);
+		logmessage(LOGNAME, "LAN restart aborted because VPN server teardown was incomplete (status=%d, first_status=%d)",
+			   vpn_status, restart_status);
+		errno = restart_status > 0 ? restart_status :
+			(vpn_status > 0 ? vpn_status : EIO);
+		return restart_status;
 	}
 
 	/* Serialize LAN teardown/reconfiguration with independent DNSMasq RC applets. */
@@ -3041,10 +3053,11 @@ full_restart_lan(void)
 		logmessage(LOGNAME, "cannot acquire DNSMasq lifecycle lock after VPN preflight (errno=%d)",
 			   dnsmasq_lock_errno);
 		/* VPN was stopped successfully; restore it because LAN work never began. */
-		restart_status = dnsmasq_lock_errno;
+		restart_status = rc_first_service_start_status(
+			restart_status, dnsmasq_lock_errno);
 		lan_restart_record_status(&restart_status, "restore VPN after DNSMasq lock failure",
 					  restart_vpn_server());
-		errno = dnsmasq_lock_errno;
+		errno = restart_status > 0 ? restart_status : dnsmasq_lock_errno;
 		return restart_status;
 	}
 
@@ -3103,7 +3116,7 @@ full_restart_lan(void)
 			rc_service_restart_after_stop(lltd_stop_status),
 			rc_service_restart_after_stop(infosvr_stop_status),
 			rc_service_restart_after_stop(networkmap_stop_status));
-		errno = ancillary_stop_error;
+		errno = restart_status > 0 ? restart_status : ancillary_stop_error;
 		return restart_status;
 	}
 	upnp_stop_status = stop_upnp();
@@ -3138,7 +3151,7 @@ full_restart_lan(void)
 			rc_service_restart_after_stop(lltd_stop_status),
 			rc_service_restart_after_stop(infosvr_stop_status),
 			rc_service_restart_after_stop(networkmap_stop_status));
-		errno = upnp_stop_errno;
+		errno = restart_status > 0 ? restart_status : upnp_stop_errno;
 		return restart_status;
 	}
 	/* Preserve DNSMasq status for its start gate and aggregate it separately. */
@@ -3218,7 +3231,7 @@ full_restart_lan(void)
 			rc_service_restart_after_stop(lltd_stop_status),
 			rc_service_restart_after_stop(infosvr_stop_status),
 			rc_service_restart_after_stop(networkmap_stop_status));
-		errno = dnsmasq_abort_errno;
+		errno = restart_status > 0 ? restart_status : dnsmasq_abort_errno;
 		return restart_status;
 	}
 	lan_status = stop_lan_with_teardown_state(
@@ -3280,6 +3293,8 @@ full_restart_lan(void)
 			rc_service_restart_after_stop(lltd_stop_status),
 			rc_service_restart_after_stop(infosvr_stop_status),
 			rc_service_restart_after_stop(networkmap_stop_status));
+		errno = restart_status > 0 ? restart_status :
+			(lan_status > 0 ? lan_status : EIO);
 		return restart_status;
 	}
 
@@ -3414,6 +3429,8 @@ full_restart_lan(void)
 					  signal_services_by_identity(httpd_services, SIGUSR1));
 	}
 
+	if (restart_status != 0)
+		errno = restart_status > 0 ? restart_status : EIO;
 	return restart_status;
 }
 
