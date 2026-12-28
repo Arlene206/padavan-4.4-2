@@ -1767,6 +1767,57 @@ static int test_inic_radio_txpower_failure_rolls_back_without_unisolation(void)
 	       !inic_radio_events_equal(&c, e, 5) || c.publish_count != 0;
 }
 
+static int
+test_inic_radio_initial_isolation_rollback_failure_is_reported_separately(void)
+{
+	inic_radio_test_context_t c = { 0 };
+	int cleanup_status = 0;
+	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF };
+
+	c.isolate_status = EACCES;
+	c.radio_off_status = EBUSY;
+	if (wireless_inic_radio_transition_report_cleanup(
+		    1, &inic_radio_test_ops, &c, &cleanup_status) != EACCES)
+		return 1;
+	return cleanup_status != EBUSY ||
+	       !inic_radio_events_equal(&c, e, 2) || c.publish_count != 0;
+}
+
+static int
+test_inic_radio_power_enable_rollback_failure_is_reported_separately(void)
+{
+	inic_radio_test_context_t c = { 0 };
+	int cleanup_status = 0;
+	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_ON,
+		INIC_EVENT_RADIO_OFF };
+
+	c.radio_on_status = EACCES;
+	c.radio_off_rollback_status = EBUSY;
+	if (wireless_inic_radio_transition_report_cleanup(
+		    1, &inic_radio_test_ops, &c, &cleanup_status) != EACCES)
+		return 1;
+	return cleanup_status != EBUSY ||
+	       !inic_radio_events_equal(&c, e, 3) || c.publish_count != 0;
+}
+
+static int
+test_inic_radio_txpower_rollback_failures_are_reported_separately(void)
+{
+	inic_radio_test_context_t c = { 0 };
+	int cleanup_status = 0;
+	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_ON,
+		INIC_EVENT_PREPARE_ON, INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF };
+
+	c.prepare_status = EACCES;
+	c.isolate_rollback_status = ENOSPC;
+	c.radio_off_rollback_status = EBUSY;
+	if (wireless_inic_radio_transition_report_cleanup(
+		    1, &inic_radio_test_ops, &c, &cleanup_status) != EACCES)
+		return 1;
+	return cleanup_status != ENOSPC ||
+	       !inic_radio_events_equal(&c, e, 5) || c.publish_count != 0;
+}
+
 static int test_inic_radio_enable_publication_failure_rolls_back(void)
 {
 	inic_radio_test_context_t c = { 0 };
@@ -2728,6 +2779,7 @@ main(void)
 	    test_inic_radio_enable_orders_power_before_unisolation_and_publication() ||
 	    test_inic_radio_disable_isolates_before_power_off_and_publication() ||
 	    test_inic_radio_power_on_failure_rolls_back_without_publishing() ||
+	    test_inic_radio_power_enable_rollback_failure_is_reported_separately() ||
 	    test_inic_radio_unisolation_failure_rolls_back_and_preserves_cause() ||
 	    test_inic_radio_unisolation_rollback_failures_are_reported_separately() ||
 	    test_inic_radio_isolation_failure_still_powers_off_without_publishing() ||
@@ -2739,7 +2791,9 @@ main(void)
 	    test_inic_force_disable_failure_is_reported_to_bridge() ||
 	    test_radio_command_wait_status_is_not_misreported_as_errno() ||
 	    test_inic_radio_initial_isolation_failure_prevents_power_on() ||
+	    test_inic_radio_initial_isolation_rollback_failure_is_reported_separately() ||
 	    test_inic_radio_txpower_failure_rolls_back_without_unisolation() ||
+	    test_inic_radio_txpower_rollback_failures_are_reported_separately() ||
 	    test_inic_radio_enable_publication_failure_rolls_back() ||
 	    test_inic_radio_publish_rollback_failures_are_reported_separately() ||
 	    test_inic_radio_disable_publication_failure_is_reported() ||

@@ -1,3 +1,11 @@
+## 2026-12-28 19:46 UTC+8 — Complete iNIC fail-closed rollback-output coverage
+
+- The report API had regressions for unisolation, disable and publication compensation, but three earlier failure branches still had legacy-wrapper tests only: initial isolation failure followed by failed power-off, failed radio power-on followed by failed power-off, and TxPower preparation failure followed by failed isolation/power-off.
+- Added report-API host regressions for all three, checking that the initiating error remains primary and the first compensation error is exposed separately. Registered the tests in the C runner, standalone source checker and Wireless Actions contract. No production code changed.
+- Parent SHA `5733b70831f2193cc7c08f2b4fc8bdb22450cfa9` exact-head Wireless radio regression PASS, including the OFF-publication retry test; XY-C1 firmware cross-build/TRX/artifact PASS on production commit `8d0e754e6108c2be912930ea5dd3b1db308842da` and follow-up production commit `6ff681f8af04cc8b36d1714df811037284b43076`. Fresh host regression is required for these additional tests.
+
+---
+
 ## 2026-12-28 19:40 UTC+8 — Cover failed OFF-state publication retry reporting
 
 - Review of the new iNIC report API identified one uncovered branch: after hardware is isolated and powered off, the first MLME OFF-state publish can fail and the retry can fail too. The helper returns the first publish error as primary and reports the second write through `cleanup_status_out`, but the existing test only exercised that path through the compatibility wrapper.
