@@ -31,6 +31,16 @@ dhcp6c_rate_limit_pending_after_advert(int pending, int accepted, int soliciting
 	return pending && !(accepted && soliciting);
 }
 
+/* A deferred Solicit already passed its retransmission deadline. */
+static inline unsigned long long
+dhcp6c_rate_limit_advertise_wait_ms(int deferred_solicit,
+	unsigned long long elapsed_ms, unsigned long long init_retrans_ms)
+{
+	if (deferred_solicit || elapsed_ms > init_retrans_ms)
+		return 0ULL;
+	return init_retrans_ms - elapsed_ms;
+}
+
 static inline void
 dhcp6c_rate_limit_reset(struct dhcp6c_rate_limit_state *state,
 	unsigned long long now_ms)

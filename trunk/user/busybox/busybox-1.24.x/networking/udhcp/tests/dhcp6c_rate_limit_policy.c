@@ -57,6 +57,15 @@ test_interfaces_have_independent_buckets(void)
 }
 
 static void
+test_deferred_solicit_does_not_extend_advertise_collection_window(void)
+{
+	assert(dhcp6c_rate_limit_advertise_wait_ms(1, 100ULL, 1000ULL) == 0ULL);
+	assert(dhcp6c_rate_limit_advertise_wait_ms(0, 100ULL, 1000ULL) == 900ULL);
+	assert(dhcp6c_rate_limit_advertise_wait_ms(0, 1000ULL, 1000ULL) == 0ULL);
+	assert(dhcp6c_rate_limit_advertise_wait_ms(0, 1001ULL, 1000ULL) == 0ULL);
+}
+
+static void
 test_accepted_advert_cancels_only_superseded_solicit_retry(void)
 {
 	assert(dhcp6c_rate_limit_pending_after_advert(1, 1, 1) == 0);
@@ -89,6 +98,7 @@ main(void)
 	test_idle_period_refills_full_burst();
 	test_interfaces_have_independent_buckets();
 	test_accepted_advert_cancels_only_superseded_solicit_retry();
+	test_deferred_solicit_does_not_extend_advertise_collection_window();
 	test_clock_rollback_does_not_mint_tokens();
 	puts("DHCPv6 transmit rate-limit policy: PASS");
 	return 0;

@@ -291,6 +291,12 @@ assert "client6_send(ev);" in rate_timer[pending_gate:timeouts_increment]
 assert "if (!ev->rate_limit_pending)" in rate_timer
 assert "if (!ev->rate_limit_pending)" in rate_advert
 assert "dhcp6c_rate_limit_pending_after_advert(" in rate_advert
+assert "deferred_solicit = ev->rate_limit_pending && ev->state == DHCP6S_SOLICIT;" in rate_advert
+assert "dhcp6c_rate_limit_advertise_wait_ms(" in rate_advert
+assert rate_advert.index("deferred_solicit =") < rate_advert.index(
+    "ev->rate_limit_pending = dhcp6c_rate_limit_pending_after_advert(")
+assert "test_deferred_solicit_does_not_extend_advertise_collection_window" in rate_limit_test
+assert "test_deferred_solicit_does_not_extend_advertise_collection_window();" in rate_limit_test
 assert rate_advert.index("*sp = newserver;") < rate_advert.index(
     "dhcp6c_rate_limit_pending_after_advert(") < rate_advert.index(
     "if (newserver->pref == D6_OPT_PREF_MAX)")

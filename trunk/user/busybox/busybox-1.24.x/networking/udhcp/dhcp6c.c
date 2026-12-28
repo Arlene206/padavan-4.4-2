@@ -1202,6 +1202,7 @@ static int client6_recvadvert(const struct dhcp6_if *ifp, struct dhcp6_event *ev
 	struct dhcp6_serverinfo *newserver, **sp;
 	struct dhcp6_eventdata *evd;
 	int have_ia = -1;
+	int deferred_solicit;
 
 	/*
 	 * The requesting router MUST ignore any Advertise message that
@@ -1307,6 +1308,10 @@ static int client6_recvadvert(const struct dhcp6_if *ifp, struct dhcp6_event *ev
 	newserver->next = *sp;
 	*sp = newserver;
 
+	/* The token-wait timer replaced the expired Solicit retransmission
+	 * deadline. Preserve that it already expired before recalculating the
+	 * Advertise collection window below. */
+	deferred_solicit = ev->rate_limit_pending && ev->state == DHCP6S_SOLICIT;
 	/* An accepted Advertise supersedes a deferred retransmission of the
 	 * outstanding Solicit. A Preference-255 Request below may be deferred
 	 * independently by client6_send(). */
@@ -1347,10 +1352,8 @@ static int client6_recvadvert(const struct dhcp6_if *ifp, struct dhcp6_event *ev
 		 * the client can collect other servers until IRT elapses.
 		 */
 		elapsed = ev->retrans - dhcp6_timer_rest(ev->timer);
-		if (elapsed <= ev->init_retrans)
-			timo = ev->init_retrans - elapsed;
-		else
-			timo = 0;
+		timo = dhcp6c_rate_limit_advertise_wait_ms(
+			deferred_solicit, elapsed, ev->init_retrans);
 
 		log1("reset timer for %s to %d.%03d",
 		    ifp->ifname, (int )(timo/1000ULL), (int )(timo%1000ULL));
