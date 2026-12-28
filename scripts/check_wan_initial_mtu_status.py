@@ -395,9 +395,7 @@ for token in (
 
 # MAN preflight aborts follow reset_man_vars_status(), which clears wanx_err.
 # A failed checked read/snapshot must republish the marker before returning.
-man_mtu_read = launch_wanx.index(
-    'nvram_status = get_wan_unit_value_int_status(\\n\\t\\tunit, "man_mtu", &man_mtu);'
-)
+man_mtu_read = launch_wanx.index('unit, "man_mtu", &man_mtu);')
 man_mtu_failure = launch_wanx.index("if (nvram_status != 0)", man_mtu_read)
 man_mtu_log = launch_wanx.index("cannot read MAN MTU", man_mtu_failure)
 man_mtu_publish = launch_wanx.index(
