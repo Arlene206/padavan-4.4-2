@@ -637,13 +637,17 @@ assert "lan_dhcp_networkmap_request_required(0, 1, 0) == 0" in callback_test
 assert "lan_dhcp_networkmap_request_required(0, 1, 1) == 1" in callback_test
 
 networkmap_retry_probe = c_function_body(
+    lan, "lan_dhcp_networkmap_retry_marker_probe("
+)
+assert "rc_notify_queue_marker_is_safe_at(" in networkmap_retry_probe
+assert "saved_errno == ENOENT" in networkmap_retry_probe
+networkmap_retry_pending = c_function_body(
     lan, "lan_dhcp_networkmap_retry_pending(void)"
 )
-assert "rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0)" in networkmap_retry_probe
-assert "rc_notify_queue_marker_is_safe_at(" in networkmap_retry_probe
-assert "RCN_RESTART_NETWORKMAP" in networkmap_retry_probe
-assert "saved_errno == ENOENT" in networkmap_retry_probe
-assert "close(dir_fd)" in networkmap_retry_probe
+assert "rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0)" in networkmap_retry_pending
+assert "LAN_DHCP_NETWORKMAP_RETRY_MARKER" in networkmap_retry_pending
+assert "RCN_RESTART_NETWORKMAP" in networkmap_retry_pending
+assert "close(dir_fd)" in networkmap_retry_pending
 assert '#include <rc_notify_queue.h>' in lan
 assert '#defineRCN_RESTART_NETWORKMAP"restart_networkmap"' in "".join(notify_header.split())
 assert "rc_notify_event_name_is_safe" in notify_queue_header
