@@ -276,6 +276,27 @@ firewall_startup_policy_router_transition_from_ap_boot_requires_revocation(
 #define FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED 1
 #define FIREWALL_STARTUP_AP_BOOT_RUNTIME_EXCEPTION_REVOKED 2
 
+/* Reconcile router-boot mode changes before any queued service operation. */
+#define FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED 0
+#define FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED 1
+#define FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED 2
+#define FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED 3
+#define FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED 4
+
+static inline int
+firewall_startup_policy_runtime_listener_mode_refresh_required(
+	int runtime_mode_state, int current_mode_read_status,
+	int current_is_ap_mode)
+{
+	if (current_mode_read_status != 0)
+		return runtime_mode_state !=
+			FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED;
+	if (current_is_ap_mode)
+		return runtime_mode_state != FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED;
+	return runtime_mode_state != FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED &&
+	       runtime_mode_state != FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;
+}
+
 /*
  * AP-mode boot authorization is a temporary local-listener exception, not
  * a permanent grant. Reconcile it whenever the live mode leaves the last

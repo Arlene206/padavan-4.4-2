@@ -73,6 +73,9 @@ static int protected_listeners_boot_firewall_startup_status = EIO;
 /* Last fully contained live-mode state for the temporary AP boot exception. */
 static int protected_listeners_ap_boot_runtime_state =
 	FIREWALL_STARTUP_AP_BOOT_RUNTIME_UNVERIFIED;
+/* Last fully contained live mode for router-boot listener authorization. */
+static int protected_listeners_runtime_mode_state =
+	FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
 
 void
 services_set_protected_listeners_boot_policy(int mode_read_status,
@@ -86,6 +89,16 @@ services_set_protected_listeners_boot_policy(int mode_read_status,
 		mode_read_status == 0 && is_ap_mode ?
 		FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED :
 		FIREWALL_STARTUP_AP_BOOT_RUNTIME_UNVERIFIED;
+	if (mode_read_status != 0)
+		protected_listeners_runtime_mode_state =
+			FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
+	else if (is_ap_mode)
+		protected_listeners_runtime_mode_state =
+			FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED;
+	else
+		protected_listeners_runtime_mode_state = firewall_startup_status == 0 ?
+			FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED :
+			FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;
 	protected_listeners_boot_start_allowed =
 		firewall_startup_policy_protected_listeners_boot_allowed_checked(
 			mode_read_status, is_ap_mode, firewall_startup_status);
@@ -179,6 +192,25 @@ services_refresh_protected_listeners_runtime_policy(int mode_read_status,
 				FIREWALL_STARTUP_AP_BOOT_RUNTIME_UNVERIFIED;
 		}
 	}
+	if (protected_listeners_boot_mode_read_status == 0) {
+		if (stop_status == 0 && remote_stop_status == 0 &&
+		    upnp_stop_status == 0) {
+			if (mode_read_status != 0)
+				protected_listeners_runtime_mode_state =
+					FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED;
+			else if (is_ap_mode)
+				protected_listeners_runtime_mode_state =
+					FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED;
+			else
+				protected_listeners_runtime_mode_state = allow_listeners ?
+					FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED :
+					FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED;
+		} else {
+			/* Retry containment before dispatching another operation. */
+			protected_listeners_runtime_mode_state =
+				FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED;
+		}
+	}
 	if (stop_status != 0) {
 		if (stop_status < 0)
 			rc_service_lifecycle_restore_errno(stop_errno);
@@ -241,18 +273,32 @@ services_reconcile_protected_listener_boot_mode(void)
 	int is_ap_mode = 0;
 	int mode_read_status;
 	int status;
+	int refresh_required;
 
-	if (protected_listeners_boot_mode_read_status != 0 ||
-	    !protected_listeners_boot_is_ap_mode)
+	if (protected_listeners_boot_mode_read_status != 0)
 		return 0;
 
 	errno = 0;
 	mode_read_status = get_ap_mode_status(&is_ap_mode);
-	if (!firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
-		    protected_listeners_boot_mode_read_status,
-		    protected_listeners_boot_is_ap_mode,
-		    mode_read_status, is_ap_mode,
-		    protected_listeners_ap_boot_runtime_state))
+	if (protected_listeners_boot_is_ap_mode) {
+		refresh_required =
+			firewall_startup_policy_ap_boot_listener_runtime_refresh_required(
+				protected_listeners_boot_mode_read_status,
+				protected_listeners_boot_is_ap_mode,
+				mode_read_status, is_ap_mode,
+				protected_listeners_ap_boot_runtime_state);
+	} else {
+		/*
+		 * Router-boot authorization also needs pre-dispatch reconciliation:
+		 * a service notification can overtake the queued firewall refresh
+		 * after the live mode changes to AP.
+		 */
+		refresh_required =
+			firewall_startup_policy_runtime_listener_mode_refresh_required(
+				protected_listeners_runtime_mode_state,
+				mode_read_status, is_ap_mode);
+	}
+	if (!refresh_required)
 		return 0;
 
 	status = services_refresh_protected_listeners_runtime_policy(

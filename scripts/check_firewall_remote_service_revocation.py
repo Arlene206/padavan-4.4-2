@@ -191,6 +191,13 @@ assert "test_remote_listener_start_requires_live_router_mode" in (
     (RC / "tests/firewall_startup_policy.c").read_text()
 )
 
+mode_reconcile = body(SERVICES, "services_reconcile_protected_listener_boot_mode(void)")
+assert "firewall_startup_policy_runtime_listener_mode_refresh_required(" in mode_reconcile
+assert "protected_listeners_runtime_mode_state" in mode_reconcile
+assert "test_router_boot_listener_runtime_mode_reconciliation" in (
+    (RC / "tests/firewall_startup_policy.c").read_text()
+)
+
 wireguard_gate = body(SERVICES, "wireguard_start_authorization_status(void)")
 assert 'services_remote_listener_start_status("WireGuard")' in wireguard_gate
 for signature, action in (("int start_wireguard(void)", "start"), ("int restart_wireguard(void)", "restart")):

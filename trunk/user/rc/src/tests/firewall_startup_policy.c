@@ -502,6 +502,35 @@ test_ap_boot_listener_runtime_mode_reconciliation(void)
 		EIO, 1, 0, 0, FIREWALL_STARTUP_AP_BOOT_RUNTIME_AP_AUTHORIZED));
 }
 
+static void
+test_router_boot_listener_runtime_mode_reconciliation(void)
+{
+	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED, 0, 0));
+	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED, 0, 0));
+	assert(firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED, 0, 1));
+	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED, 0, 1));
+	/* AP-to-router requires a denied firewall pass before router services return. */
+	assert(firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_AP_CONTAINED, 0, 0));
+	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_DENIED, 0, 0));
+	/* Unknown mode is contained once, then reconciled after it becomes known. */
+	assert(firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_ROUTER_AUTHORIZED, EIO, 0));
+	assert(!firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED, EIO, 0));
+	assert(firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED, 0, 1));
+	assert(firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_UNKNOWN_CONTAINED, 0, 0));
+	assert(firewall_startup_policy_runtime_listener_mode_refresh_required(
+		FIREWALL_STARTUP_RUNTIME_MODE_UNVERIFIED, 0, 0));
+}
+
 
 int
 main(void)
@@ -533,6 +562,7 @@ main(void)
 	test_runtime_listener_refresh_does_not_reuse_ap_boot_exception();
 	test_wan_only_router_transition_revokes_ap_boot_listener_exception();
 	test_ap_boot_listener_runtime_mode_reconciliation();
+	test_router_boot_listener_runtime_mode_reconciliation();
 	test_runtime_listener_revocation_stops_existing_listeners();
 	test_boot_listener_preflight_attempts_all_groups_and_preserves_each_errno();
 	test_boot_listener_preflight_ap_mode_still_stops_remote_and_upnp();

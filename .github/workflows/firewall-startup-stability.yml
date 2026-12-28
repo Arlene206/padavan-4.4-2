@@ -300,6 +300,9 @@ jobs:
           assert "firewall_startup_policy_ap_boot_listener_runtime_refresh_required(" in reconcile
           assert "services_refresh_protected_listeners_runtime_policy(" in reconcile
           assert "protected_listeners_ap_boot_runtime_state" in reconcile
+          assert "firewall_startup_policy_runtime_listener_mode_refresh_required(" in reconcile
+          assert "protected_listeners_runtime_mode_state" in reconcile
+          assert "test_router_boot_listener_runtime_mode_reconciliation" in startup_test
           protected_gate = services.split(
               "services_protected_listener_start_status(const char *service_name)", 1
           )[1].split("\n}", 1)[0]
