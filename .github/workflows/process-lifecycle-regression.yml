@@ -2913,19 +2913,23 @@ jobs:
               restore_postcondition
           )
           iptv_rollback = c_function_body(rc, "firmware_update_restore_iptv_service")
-          assert "status = restart_iptv(is_ap_mode);" in iptv_rollback
-          assert iptv_rollback.index("status = restart_iptv(is_ap_mode);") < iptv_rollback.index(
-              "members[i] = process_inventory_scan(process_names[i], &process);",
-              iptv_rollback.index("status = restart_iptv(is_ap_mode);")
+          iptv_pre_scan = iptv_rollback.index(
+              "scan_error = iptv_proxy_daemon_group_snapshot_status("
           )
-          assert "firmware_update_service_group_snapshot_presence(" in iptv_rollback
-          postscan = iptv_rollback.index("/* The IPTV orchestration may partially succeed; verify the whole group. */")
-          unknown_init = iptv_rollback.index("members[i] = PROCESS_PRESENCE_UNKNOWN;", postscan)
-          postscan_loop = iptv_rollback.index(
-              "members[i] = process_inventory_scan(process_names[i], &process);", postscan
+          iptv_restart = iptv_rollback.index("status = restart_iptv(is_ap_mode);")
+          iptv_post_scan = iptv_rollback.index(
+              "scan_error = iptv_proxy_daemon_group_snapshot_status(", iptv_restart
           )
-          assert unknown_init < postscan_loop
-          assert "firmware_update_service_restore_group_postcondition_status(" in iptv_rollback
+          assert iptv_pre_scan < iptv_restart < iptv_post_scan
+          assert iptv_rollback.count("iptv_proxy_daemon_group_snapshot_status(") == 2
+          assert "process_inventory_scan(" not in iptv_rollback
+          postscan_presence = iptv_rollback.index(
+              "firmware_update_service_group_snapshot_presence(", iptv_post_scan
+          )
+          postscan_status = iptv_rollback.index(
+              "firmware_update_service_restore_group_postcondition_status(", postscan_presence
+          )
+          assert iptv_post_scan < postscan_presence < postscan_status
           for group_helper in (
               "firmware_update_restore_shadowsocks_service",
               "firmware_update_restore_frp_service",
