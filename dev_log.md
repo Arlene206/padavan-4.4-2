@@ -1,3 +1,11 @@
+## 2026-12-28 — Update WAN VLAN checker for deferred route teardown
+
+- Parent: `65cf5529e713df09594309944c5fb09162365e60`. WAN route-status #52207406680 on `d4d08320a4c37cdea5eaa0770608cb0c03a6c65d` passed the earlier DNS/read-status contracts after the syntax repair, then failed in `scripts/check_wan_vlan_setup.py:1086`: the checker still searched for the old three-argument `wan_down_internal()` definition.
+- Updated its WAN teardown function lookup to the new stable declaration prefix with the deferred-auth argument. No product C change in this checker follow-up.
+- Process fail-closed #52207222971 on `77cd0d8e` had earlier failed on a similar stale lookup in `check_modem_wan_start_status.py:1143`, corrected in `65cf5529`; exact Process rerun for that fix is pending. Exact route-status rerun including this new checker correction is pending. No MIPS L3 or physical L4 claim.
+
+---
+
 ## 2026-12-28 — Update modem/WAN source checker for deferred route teardown
 
 - Parent: `d4d08320a4c37cdea5eaa0770608cb0c03a6c65d`. Process lifecycle fail-closed run #52207222971 on ancestor `77cd0d8e165f3a0332c20e913f525b77ff812239` reached “Compile and run RC boot service status aggregation regression” and failed in `scripts/check_modem_wan_start_status.py:1143`: the WAN-down function lookup still used the old three-argument signature. Earlier GNU89/Werror/ASan/UBSan policy compiles and preceding boot/WAN regressions passed.

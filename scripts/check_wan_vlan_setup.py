@@ -1081,7 +1081,7 @@ for signature, operation, description in (
     ("man_up_internal_with_route_status(char *man_ifname, int unit,", "start_igmpproxy(man_ifname)", "MAN startup"),
     ("man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)", "stop_igmpproxy(man_ifname)", "MAN teardown"),
     ("wan_up_internal_with_route_status(char *wan_ifname, int unit,", "start_igmpproxy(wan_ifname)", "WAN startup"),
-    ("wan_down_internal(char *wan_ifname, int unit, int is_static)", "stop_igmpproxy(wan_ifname)", "WAN teardown"),
+    ("wan_down_internal(char *wan_ifname, int unit, int is_static,", "stop_igmpproxy(wan_ifname)", "WAN teardown"),
 ):
     function = body(wan, signature)
     require(f"route_status = {operation};" in function and

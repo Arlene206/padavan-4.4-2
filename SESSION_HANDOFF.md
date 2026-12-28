@@ -59,20 +59,19 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - P1 wireless 802.1X boot rollback and normal PID 1 shutdown stop each band's VIFs before its authenticator; uncertain teardown preserves the daemon.
 - P1 WAN teardown defers preliminary static/protocol-unknown Kabinet cleanup until checked whole-WAN ifdown. Public route-down/DHCP callbacks retain normal auth cleanup.
 - P1 firmware update now keeps EAPOL/Kabinet/802.1X alive while WAN/AP interfaces stay up; PPPoE relay still uses a checked stop/abort gate. Source fix `b5bb50efe1efc357913ab1e7d87e630bd5d3b700`, exact Wireless 802.1X rollback #52207026123 PASS.
-- Process lifecycle checker now asserts firmware auth daemons stay running through fallible preparation; firmware source `b5bb50ef` has Wireless boot rollback PASS. WAN DNS checker orphaned string was removed in `d4d08320`, which is under exact-head WAN route-status validation. Process fail-closed #52207222971 then exposed another stale three-argument `wan_down_internal()` lookup in `check_modem_wan_start_status.py:1143`; this commit updates that source checker.
+- Process lifecycle checker now asserts firmware auth daemons stay running through fallible preparation; firmware source `b5bb50ef` has Wireless boot rollback PASS. WAN DNS checker orphaned string was removed in `d4d08320`, which is under exact-head WAN route-status validation. Process fail-closed #52207222971 exposed a stale three-argument lookup in `check_modem_wan_start_status.py:1143`, fixed in `65cf5529`. WAN route-status #52207406680 then passed the corrected DNS checker but exposed the same stale signature in `check_wan_vlan_setup.py:1084`; this commit fixes that lookup.
 
 ## Verification boundary
 
-- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no complete local checkout exists.
-- WAN route-status #52207026433 on `22fbc0fb` failed on the orphaned assertion continuation at `check_wan_dns_read_status.py:463`; removed in `d4d08320`. Exact-head WAN route-status #52207406680 on `d4d08320` was IN_PROGRESS after checkout/PPP callback checks.
-- Process fail-closed #52207222971 on `77cd0d8e` failed at `check_modem_wan_start_status.py:1143` because it retained the old 3-argument WAN function lookup. This follow-up updates it to the 4-argument declaration prefix. Preceding GNU89/Werror/ASan/UBSan policy tests and service/WAN regressions passed.
-- Process lifecycle inventory #52207025610 on `22fbc0fb` PASS; Wireless 802.1X boot rollback #52207026123 on `22fbc0fb` PASS; LLTD #52207222964 on `77cd0d8e` PASS.
-- No full local build, current-tree MIPS L3, or physical-router L4 claim.
+- Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; no full local checkout exists.
+- WAN route-status #52207026433 on `22fbc0fb` failed due to the orphaned assertion message in `check_wan_dns_read_status.py:463`; syntax repaired in `d4d08320`. Exact route-status #52207406680 on `d4d08320` then passed the DNS-mode/read-status assertions and failed at `check_wan_vlan_setup.py:1086` because the WAN-down definition lookup still used the old 3-argument signature; this commit updates it.
+- Process fail-closed #52207222971 on `77cd0d8e` failed at `check_modem_wan_start_status.py:1143` for the same stale function signature; corrected in `65cf5529`. Exact rerun of Process fail-closed on that correction is pending.
+- Process lifecycle inventory #52207025610 PASS; Wireless 802.1X boot rollback #52207026123 PASS; LLTD #52207222964 PASS. No firmware MIPS L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Confirm this source-checker fix is current main and the immutable backup unchanged.
-2. Check exact-head Process fail-closed, specifically `check_modem_wan_start_status.py`; then inspect for any remaining old three-argument `wan_down_internal()` lookups across source-checking scripts.
-3. Check exact-head WAN route-status and WAN teardown after the d4d08320 orphaned-line repair; confirm all DNS/auth-deferral checks pass.
-4. Check exact-head HTTPD, AI docs, Wireless DBDC and XY-C1 Build/TRX/artifact runs; distinguish host checks from firmware L3.
-5. Continue concrete caller-backed lifecycle defects. Physical-router L4 remains unverified.
+1. Verify this WAN VLAN checker correction is live main and immutable backup unchanged.
+2. Check exact-head WAN route-status; confirm it gets past `check_wan_vlan_setup.py` and inspect any next assertion failure. Check WAN teardown as well.
+3. Check exact-head Process fail-closed rerun after `65cf5529`; confirm modem WAN checker no longer uses the old signature, and repair any further stale source contracts.
+4. Check HTTPD, AI docs, 802.1x event-loop, DBDC and XY-C1 exact SHA outcomes; distinguish host checks from firmware Build/TRX/artifact and L3.
+5. Continue concrete caller-backed defects. Physical-router L4 remains unverified.
