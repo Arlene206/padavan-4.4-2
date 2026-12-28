@@ -102,7 +102,17 @@ mode_error = full_wan.index("if (ap_mode_status != 0)", mode_read)
 mode_noop = full_wan.index("if (is_ap_mode)", mode_error)
 router_mode_update = full_wan.index("update_router_mode()")
 assert mode_read < mode_error < mode_noop < router_mode_update
-assert "return ap_mode_status;" in full_wan[mode_error:mode_noop]
+assert "services_refresh_protected_listeners_runtime_policy(" in full_wan[mode_noop:router_mode_update]
+assert "return listener_policy_status;" in full_wan[mode_noop:router_mode_update]
+mode_error_block = full_wan[mode_error:mode_noop]
+mode_error_refresh = mode_error_block.index(
+    "services_refresh_protected_listeners_runtime_policy("
+)
+mode_error_return = mode_error_block.index(
+    "return rc_first_service_start_status(ap_mode_status, listener_policy_status);"
+)
+assert mode_error_refresh < mode_error_return
+assert "ap_mode_status, is_ap_mode, EIO" in mode_error_block
 assert router_mode_update < full_wan.index("stop_wan()")
 assert full_wan.count("update_router_mode()") == 1
 
