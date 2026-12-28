@@ -377,6 +377,7 @@ jobs:
           assert "detect_internet_notification_error" in notification_policy
           assert "detect_internet_operation_error" in notification_policy
           assert "detect_internet_pause_error" in notification_policy
+          assert "detect_internet_operation_result" in policy
           assert "test_notification_queue_failure_preserves_errno_or_falls_back" in test
           assert "test_launcher_and_pidfile_errors_are_normalized" in test
           assert "test_pause_signal_failures_are_not_mistaken_for_confirmed_absence" in test
@@ -449,16 +450,21 @@ jobs:
           delay_gate = notify_run_compact.index("if(delay_write_status!=0)", delay_errno)
           delay_normalize = notify_run_compact.index(
               "detect_internet_operation_error(delay_write_status,delay_write_errno)", delay_gate)
-          delay_return = notify_run_compact.index("returnoperation_error;", delay_normalize)
+          delay_log = notify_run_compact.index("cannotstoreInternetmonitorresumedelay", delay_normalize)
+          delay_return = notify_run_compact.index(
+              "returndetect_internet_operation_result(operation_error);", delay_log)
           process_scan = notify_run_compact.index("process_inventory_scan(", delay_write)
-          assert delay_write < delay_errno < delay_gate < delay_normalize < delay_return < process_scan
+          assert delay_write < delay_errno < delay_gate < delay_normalize < delay_log < delay_return < process_scan
           assert "cannot store Internet monitor resume delay" in notify_run
           assert "test_resume_delay_store_failure_is_not_ignored" in test
           assert "CHECK(test_resume_delay_store_failure_is_not_ignored() == 0);" in test
           assert "int\nnotify_run_detect_internet(int delay_time)" in detect
           assert "operation_status = start_detect_internet(delay_time);" in notify_run
           assert "operation_error = detect_internet_operation_error(-1, scan_error);" in notify_run
-          assert "return operation_error;" in notify_run
+          assert notify_run.count("detect_internet_operation_result(operation_error)") == 2
+          assert "return operation_error;" not in notify_run
+          assert "test_notification_result_restores_errno_after_logging" in test
+          assert "CHECK(test_notification_result_restores_errno_after_logging() == 0);" in test
           signal_callback = body(detect, "detect_internet_pidfile_signal(void *context, int signal_number)")
           wait_callback = body(detect, "detect_internet_pidfile_ready_wait(void *context)")
           signal_ready = body(detect, "detect_internet_signal_ready(int signal_number)")
@@ -498,7 +504,8 @@ jobs:
           assert "detect_internet_signal_ready(SIGUSR2)" in compact_notify_pause
           assert "detect_internet_pause_error(" in compact_notify_pause
           assert "operation_status,operation_errno" in compact_notify_pause
-          assert "return operation_error;" in notify_pause
+          assert notify_pause.count("detect_internet_operation_result(operation_error)") == 2
+          assert "return operation_error;" not in notify_pause
           assert "(void)process_pidfile_signal(" not in notify_pause
 
           assert "notify_run_detect_internet(" in wan

@@ -885,7 +885,7 @@ notify_run_detect_internet(int delay_time)
 		logmessage("detect_internet",
 			   "cannot store Internet monitor resume delay (status=%d, errno=%d)",
 			   delay_write_status, operation_error);
-		return operation_error;
+		return detect_internet_operation_result(operation_error);
 	}
 
 	presence = process_inventory_scan("detect_internet", &snapshot);
@@ -917,7 +917,7 @@ notify_run_detect_internet(int delay_time)
 			   "skipping start/notification because process inventory is unknown (error=%d)",
 			   operation_error);
 	}
-	return operation_error;
+	return detect_internet_operation_result(operation_error);
 }
 
 int
@@ -937,7 +937,7 @@ notify_pause_detect_internet(void)
 		logmessage("detect_internet",
 			   "cannot verify monitor before pause (presence=%d, error=%d)",
 			   presence, operation_error);
-		return operation_error;
+		return detect_internet_operation_result(operation_error);
 	}
 
 	operation_status = detect_internet_signal_ready(SIGUSR2);
@@ -948,7 +948,7 @@ notify_pause_detect_internet(void)
 		logmessage("detect_internet",
 			   "monitor pause signal failed (status=%d, errno=%d)",
 			   operation_status, operation_error);
-	return operation_error;
+	return detect_internet_operation_result(operation_error);
 }
 
 int

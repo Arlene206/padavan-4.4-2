@@ -236,6 +236,21 @@ test_pause_signal_failures_are_not_mistaken_for_confirmed_absence(void)
 }
 
 static int
+test_notification_result_restores_errno_after_logging(void)
+{
+	/* logmessage() may alter errno after the initiating operation failed. */
+	errno = EBADF;
+	CHECK(detect_internet_operation_result(ENOSPC) == ENOSPC);
+	CHECK(errno == ENOSPC);
+
+	/* Successful notifications do not make errno part of the API contract. */
+	errno = EBUSY;
+	CHECK(detect_internet_operation_result(0) == 0);
+	CHECK(errno == EBUSY);
+	return 0;
+}
+
+static int
 test_resume_delay_store_failure_is_not_ignored(void)
 {
 	CHECK(detect_internet_operation_error(0, EACCES) == 0);
@@ -332,6 +347,7 @@ main(void)
 	CHECK(test_pidfile_signal_retries_only_the_startup_publication_race() == 0);
 	CHECK(test_signal_retries_only_after_pidfile_publication_wait() == 0);
 	CHECK(test_pause_signal_failures_are_not_mistaken_for_confirmed_absence() == 0);
+	CHECK(test_notification_result_restores_errno_after_logging() == 0);
 	CHECK(test_resume_delay_store_failure_is_not_ignored() == 0);
 	CHECK(test_resume_reset_failure_uses_fast_retry() == 0);
 	CHECK(test_unknown_signals_and_invalid_arguments_are_ignored() == 0);

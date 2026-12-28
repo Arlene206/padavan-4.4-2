@@ -75,4 +75,13 @@ detect_internet_initial_timer_seconds(int auto_run_time, int settings_status,
 	return 0UL;
 }
 
+/* Keep callback status and errno consistent after diagnostics can alter errno. */
+static inline int
+detect_internet_operation_result(int operation_error)
+{
+	if (operation_error != 0)
+		errno = operation_error > 0 ? operation_error : EIO;
+	return operation_error;
+}
+
 #endif /* DETECT_INTERNET_SIGNAL_POLICY_H */
