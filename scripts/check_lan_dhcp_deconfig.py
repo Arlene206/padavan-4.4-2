@@ -605,10 +605,13 @@ retry_unlock = c_function_body(
 )
 assert "rc_notify_queue_lock_release(context->lock_fd)" in retry_unlock
 assert "close(context->lock_fd)" in retry_unlock
-assert (
-    "lan_dhcp_networkmap_retry_mark_pending( networkmap_retry_status )"
-    in compact(bound)
+retry_mark_call = bound.index(
+    "lan_dhcp_networkmap_retry_mark_pending(", networkmap_queue_failure
 )
+retry_mark_argument = bound.index(
+    "networkmap_retry_status", retry_mark_call
+)
+assert networkmap_queue_failure < retry_mark_call < retry_mark_argument < callback_return
 assert "test_failed_networkmap_queue_persists_retry_marker" in callback_test
 assert "fixture.unlock_calls == 2" in callback_test
 assert "lan_dhcp_networkmap_request_required(" in bound
