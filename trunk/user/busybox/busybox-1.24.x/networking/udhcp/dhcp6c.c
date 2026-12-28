@@ -1111,20 +1111,14 @@ static void client6_recv(void)
 	 * honored even when the Advertise/Reply is otherwise unusable or
 	 * carries a failure Status Code. Keep overrides per interface.
 	 */
-	if (optinfo.sol_max_rt >= 0 &&
-	    dhcp6c_max_rt_value_valid((uint32_t)optinfo.sol_max_rt)) {
-		ifp->sol_max_rt = (uint32_t)optinfo.sol_max_rt;
-		if (ev->state == DHCP6S_SOLICIT)
-			ev->max_retrans_time = (long)dhcp6c_max_rt_milliseconds(
-				ifp->sol_max_rt);
-	}
-	if (optinfo.inf_max_rt >= 0 &&
-	    dhcp6c_max_rt_value_valid((uint32_t)optinfo.inf_max_rt)) {
-		ifp->inf_max_rt = (uint32_t)optinfo.inf_max_rt;
-		if (ev->state == DHCP6S_INFOREQ)
-			ev->max_retrans_time = (long)dhcp6c_max_rt_milliseconds(
-				ifp->inf_max_rt);
-	}
+	if (optinfo.sol_max_rt >= 0)
+		dhcp6c_max_rt_apply(&ifp->sol_max_rt, &ev->max_retrans_time,
+			(uint32_t)optinfo.sol_max_rt,
+			ev->state == DHCP6S_SOLICIT);
+	if (optinfo.inf_max_rt >= 0)
+		dhcp6c_max_rt_apply(&ifp->inf_max_rt, &ev->max_retrans_time,
+			(uint32_t)optinfo.inf_max_rt,
+			ev->state == DHCP6S_INFOREQ);
 
 	switch (dh6->dh6_msgtype) {
 	case DH6_ADVERTISE:

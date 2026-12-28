@@ -246,6 +246,9 @@ assert "DHCP6C_MAX_RT_DEFAULT_SECONDS   3600U" in max_rt_policy
 assert "DHCP6C_MAX_RT_MAX_SECONDS       86400U" in max_rt_policy
 assert "dhcp6c_max_rt_value_valid" in max_rt_policy
 assert "dhcp6c_max_rt_milliseconds" in max_rt_policy
+assert "dhcp6c_max_rt_apply" in max_rt_policy
+assert "test_server_override_is_persisted_and_applied_only_to_matching_exchange" in max_rt_test
+assert "test_server_override_is_persisted_and_applied_only_to_matching_exchange();" in max_rt_test
 assert "dhcp6c_max_rt_request_option" in max_rt_policy
 assert "tests/dhcp6c_max_rt_policy.c" in workflow
 assert "test_max_rt_value_range_and_defaults" in max_rt_test

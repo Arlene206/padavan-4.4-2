@@ -31,6 +31,25 @@ dhcp6c_max_rt_milliseconds(uint32_t configured_seconds)
 	return (unsigned long)dhcp6c_max_rt_resolve(configured_seconds) * 1000UL;
 }
 
+/*
+ * Record a validated server override for this interface and, when the
+ * matching exchange is already active, update its live retransmission cap.
+ */
+static inline int
+dhcp6c_max_rt_apply(uint32_t *configured_seconds,
+	long *active_max_retrans_time, uint32_t received_seconds,
+	int active_exchange)
+{
+	if (!dhcp6c_max_rt_value_valid(received_seconds))
+		return 0;
+
+	*configured_seconds = received_seconds;
+	if (active_exchange)
+		*active_max_retrans_time =
+			dhcp6c_max_rt_milliseconds(received_seconds);
+	return 1;
+}
+
 static inline int
 dhcp6c_max_rt_request_option(int state, int solicit_state, int inforeq_state)
 {
