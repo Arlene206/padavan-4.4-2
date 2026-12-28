@@ -247,7 +247,7 @@ assert "if(reset_status!=0)" in shell_compact and "_exit(126);" in shell_compact
 fatal = body(init, "handle_sig_fatal(int sig)")
 assert "reset_status = reset_signals();" in fatal
 assert "wait_mask_build_status" in main_loop
-assert "if(!wait_mask_ready)" in main_loop_compact
+assert "if(!wait_mask_ready&&!signal_state.shutdown_pending)" in main_loop_compact
 assert "original_mask_ready?NULL:&original_mask" in main_loop_compact
 mask_recovery = body(init, "init_main_loop_restore_work_mask(")
 mask_recovery_compact = "".join(mask_recovery.split())
