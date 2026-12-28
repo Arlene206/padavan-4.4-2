@@ -400,11 +400,12 @@ for public_signature, key, delegation in (
     assert "return enable_status;" in wrapper
     assert delegation.replace(" ", "") in wrapper_compact
 
-for public_signature, delegation in (
-    ("int run_aria(void)", "return run_aria_with_start_state(NULL);"),
-):
-    public_wrapper = c_function_body(storage_services, public_signature)
-    assert delegation in public_wrapper
+aria_public_wrapper = c_function_body(storage_services, "int run_aria(void)")
+aria_public_compact = "".join(aria_public_wrapper.split())
+assert "storage_operation_lock_acquire(file_lock)" in aria_public_compact
+assert aria_public_compact.index("storage_operation_lock_acquire(file_lock)") < aria_public_compact.index(
+    "run_aria_with_start_state(NULL)") < aria_public_compact.index("file_unlock(storage_lock)")
+assert "rc_service_lifecycle_restore_errno(status_errno);" in aria_public_wrapper
 
 firefly_public_wrapper = c_function_body(storage_services, "run_itunes(void)")
 firefly_public_compact = "".join(firefly_public_wrapper.split())

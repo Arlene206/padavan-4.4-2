@@ -119,15 +119,10 @@ jobs:
               assert "storage_media_link_publish(dest_dir,link_path,0)" in media_compact
               assert "unlink(link_path)" not in media_start
               assert "create_mp_link_status(dest_dir,link_path,0)" not in media_compact
-          for public_signature, delegation in (
-              ("int run_aria(void)", "return run_aria_with_start_state(NULL);"),
-          ):
-              wrapper = body(source, public_signature)
-              assert delegation in wrapper
-
-          # Public Firefly and Transmission entry points now take the storage
-          # operation lock; checked NVRAM reads live in their internal helpers.
+          # Public Aria, Firefly and Transmission entry points share the
+          # storage operation lock with USB removal and firewall revocation.
           for public_signature, helper_call in (
+              ("run_aria(void)", "run_aria_with_start_state(NULL)"),
               ("run_itunes(void)", "run_itunes_with_start_state()"),
               ("run_torrent(void)", "run_torrent_with_start_state(NULL)"),
           ):

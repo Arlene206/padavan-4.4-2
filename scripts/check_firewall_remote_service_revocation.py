@@ -9,6 +9,7 @@ VPN = (RC / "vpn_server.c").read_text()
 POLICY = (RC / "firewall_startup_policy.h").read_text()
 HEADER = (RC / "rc.h").read_text()
 WAN_SOURCE = (RC / "net_wan.c").read_text()
+STORAGE_SOURCE = (RC / "services_stor.c").read_text()
 
 
 def body(source: str, signature: str) -> str:
@@ -123,6 +124,7 @@ protected_array_start = SERVICES.index(
 protected_array_end = SERVICES.index("};", protected_array_start)
 protected_stops = SERVICES[protected_array_start:protected_array_end]
 for stop_call in (
+    "stop_aria",
     "request_rwfs_optware_firewall_revoke",
     "request_storage_optware_firewall_revoke",
     "stop_httpd",
@@ -142,6 +144,7 @@ for stop_call in (
 ):
     assert stop_call in protected_stops
 for macro, stop_call in (
+    ("USE_STORAGE) && defined(APP_ARIA", "stop_aria"),
     ("USE_NAND_FLASH", "request_rwfs_optware_firewall_revoke"),
     ("USE_STORAGE", "request_storage_optware_firewall_revoke"),
     ("APP_SMARTDNS", "stop_smartdns"),
@@ -306,5 +309,20 @@ ap_mode_return = wan_restart_compact.index(
 )
 assert ap_mode_gate < ap_mode_refresh < ap_mode_return
 assert "services_refresh_protected_listeners_runtime_policy(0,is_ap_mode,EIO)" in wan_restart_compact
+
+
+# Aria2 enables RPC on all interfaces. Require firewall authorization before
+# any process-presence fast path, and register its locked stop for revocation.
+aria_start_body = body(
+    STORAGE_SOURCE, "run_aria_with_enable_state(int *started, int service_enabled)"
+)
+aria_start = compact(aria_start_body)
+aria_support = aria_start.index("storage_daemon_binary_support_status(")
+aria_authorization = aria_start.index(
+    'services_protected_listener_start_status("Aria")'
+)
+aria_process_probe = aria_start.index("process_state=is_aria_run();")
+assert aria_support < aria_authorization < aria_process_probe
+assert "if(authorization_status!=0)returnauthorization_status;" in aria_start
 
 print("Remote VPN listener runtime firewall/AP revocation and WAN-mode transition contract: PASS")

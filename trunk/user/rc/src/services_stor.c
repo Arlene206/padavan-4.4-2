@@ -6110,6 +6110,7 @@ run_aria_with_enable_state(int *started, int service_enabled)
 	char *link_path = "/mnt/aria";
 	char *dest_dir = "aria";
 	int process_state;
+	int authorization_status;
 	int process_error;
 	int launch_status;
 	int launch_errno;
@@ -6136,6 +6137,16 @@ run_aria_with_enable_state(int *started, int service_enabled)
 		if (!binary_supported)
 			return 0;
 	}
+
+	/*
+	 * Aria2 enables its RPC listener on all interfaces. The launcher ensures
+	 * RPC authentication, but that does not replace the firewall readiness
+	 * gate used for other wildcard-bound management listeners.
+	 */
+	authorization_status =
+		services_protected_listener_start_status("Aria");
+	if (authorization_status != 0)
+		return authorization_status;
 
 	process_state = is_aria_run();
 	if (process_state == PROCESS_PRESENCE_RUNNING)
@@ -6188,9 +6199,28 @@ run_aria_with_start_state(int *started)
 	return run_aria_with_enable_state(started, service_enabled);
 }
 
-int run_aria(void)
+int
+run_aria(void)
 {
-	return run_aria_with_start_state(NULL);
+	int storage_lock, status, status_errno = 0;
+
+	storage_lock = storage_operation_lock_acquire(file_lock);
+	if (storage_lock < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
+		logmessage("Aria",
+			   "cannot acquire storage operation lock; refusing standalone start");
+		rc_service_lifecycle_restore_errno(lock_errno);
+		return -1;
+	}
+
+	status = run_aria_with_start_state(NULL);
+	if (status != 0)
+		status_errno = errno > 0 ? errno : EIO;
+	file_unlock(storage_lock);
+	if (status != 0)
+		rc_service_lifecycle_restore_errno(status_errno);
+	return status;
 }
 
 int restart_aria(void)
