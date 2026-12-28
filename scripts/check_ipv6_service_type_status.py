@@ -795,23 +795,26 @@ man_ppp_selector = man_launch.index("is_wan_ipv6_if_ppp_status(&ipv6_is_ppp)", m
 assert man_type < man_error < man_disabled < man_cleanup < man_native < man_ppp_selector
 
 ipoe_start = function_body(net_wan, "start_wan_internal(int *remote_service_status_out)")
-ipoe_type = ipoe_start.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
-ipoe_error = ipoe_start.index("if (ipv6_type_status != 0)", ipoe_type)
-ipoe_disabled_gate = ipoe_start.index("else if (ipv6_is_sit < 0)", ipoe_error)
-ipoe_disabled_cleanup = ipoe_start.index(
-    "wan6_up(wan_ifname, unit)", ipoe_disabled_gate
+ipoe_start_compact = "".join(ipoe_start.split())
+ipoe_type = ipoe_start_compact.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
+ipoe_error = ipoe_start_compact.index("if (ipv6_type_status != 0)", ipoe_type)
+ipoe_disabled_gate = ipoe_start_compact.index("else if (ipv6_is_sit < 0)", ipoe_error)
+ipoe_disabled_cleanup = ipoe_start_compact.index(
+    "wan6_up(wan_ifname,unit)", ipoe_disabled_gate
 )
-ipoe_native_gate = ipoe_start.index(
+ipoe_native_gate = ipoe_start_compact.index(
     "else if (ipv6_is_sit == 0)", ipoe_disabled_cleanup
 )
-ipoe_ppp_selector = ipoe_start.index(
+ipoe_ppp_selector = ipoe_start_compact.index(
     "is_wan_ipv6_if_ppp_status(&ipv6_is_ppp)", ipoe_native_gate
 )
-ipoe_mtu_gate = ipoe_start.index(
-    "wan_static_ipv6_setup_allowed(static_ipoe_mtu_status, ipv6_is_ppp)",
+ipoe_mtu_gate = ipoe_start_compact.index(
+    "wan_static_ipv6_setup_allowed(static_ipoe_mtu_status,ipv6_is_ppp)",
     ipoe_ppp_selector,
 )
-ipoe_native_up = ipoe_start.index("wan6_up(wan_ifname, unit)", ipoe_mtu_gate)
+ipoe_native_up = ipoe_start_compact.index(
+    "wan6_up(wan_ifname,unit)", ipoe_mtu_gate
+)
 assert (
     ipoe_type < ipoe_error < ipoe_disabled_gate < ipoe_disabled_cleanup
     < ipoe_native_gate < ipoe_ppp_selector < ipoe_mtu_gate < ipoe_native_up
