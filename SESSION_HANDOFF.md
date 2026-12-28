@@ -9,12 +9,20 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2.
-- Latest integrated WAN/process source: `ae1b2aa55ef08a3849f7d37b963173a0a439cbbd`. The WAN teardown lock-order fix itself is `b61333d400b6e0786724b22a8d37827ebbcc99eb`; `ae1b2aa` only removes now-unused wrapper locals. Later descendants `88dbacb`, `9071b68` and `66b9a77` update regression contracts/workflow checks, not production source.
-- WAN teardown now lets both WAN and VIPTV DHCP RELEASE/deconfig callbacks complete before taking the shared IPTV proxy lifecycle lock. The lock remains held across checked proxy stop, WAN daemon stop, interface shutdown and WAN-state publication; success and abort paths release it before returning/resuming the monitor. This prevents waiting for a DHCP callback that is itself blocked acquiring the lock held by teardown.
-- Earlier integrated fixes remain: IPTV BOUND applies BusyBox's effective 3600-second lease default and fails closed on malformed option 51 (`64927b9fc87fec05413f5e66436344923df945d7`); path-backed PID-file signaling revalidates PID-file authority before mapping a missing process to ESRCH (`a10247ccda3b3609d9298b40fb884462d41336b1`).
-- Latest overall `main`: `66b9a775bd6d937a2beef398c49634a14c512084`. Main is the sole development branch; no work branch or PR is used.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. PR #1 remains closed/unmerged.
-- No complete local checkout/compiler run is claimed. Physical-router L4 remains NOT VERIFIED.
+- Latest overall `main`: `0191e4fb9a0925d09da909cb924152529bb481f5`.
+- Latest integrated product-source SHA: `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2`. Its production changes are the LAN IPv6 snapshot publication fix, DHCPv6 callback/DNSMasq lock-order fix, and fail-closed IPv6 restart gate. Commit `0191e4f` is validation-only follow-up; it does not alter product C source.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. PR #1 remains closed/unmerged. No development branch is used.
+- Full local firmware checkout/build is not claimed. Physical-router L4 remains NOT VERIFIED.
+
+## Latest completed work — 2026-12-28 continuation
+
+- LAN IPv6 host snapshot: `4b09348a686920b994fe608f4884f998f57cdb22` makes the host address and IPv6 selector an atomic publication result. Read/length errors leave an empty address and disabled selector; added C regressions and source checks.
+- DHCPv6 callback lock ordering: `33882115a3ab6102dcab9e1e6aa7a92b8306fb33` defers resolver/DNSMasq reconciliation until after releasing the DHCPv6 callback-session fence. The restart path owns the DNSMasq lifecycle lock before stopping dhcp6c; callback-side DNS refresh while holding the callback fence created the opposite lock order. Added an unlock gate and regression coverage.
+- IPv6 restart fail-closed: `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2` stops dhcp6c before any LLTD/HTTPD/UPnP/DNSMasq or global IPv6 teardown. If stop or callback-generation fencing fails, it releases the DNSMasq lock, preserves the primary errno and returns without changing dependent services/configuration. Added GNU89 policy tests and source-order assertions.
+- Validation repair commits: `5138237b82e956d49f9d3fb95b636be5ea81f3eb` and `9ae518da6e3719a76108febdae0bee3ba78e1a05` align DHCPv6 DNS callback ordering checks; `0191e4fb9a0925d09da909cb924152529bb481f5` aligns stop-failure lifecycle checkers and the WAN-route workflow's expected regression output. The earlier `47e65fc71fac3118ee539f6130638ff4ada88971` repaired the LAN DHCP checker/workflow contract after the source snapshot change.
+- Exact Actions on validation SHA `0191e4f`: WAN route #52258942234 PASS; DHCPv6 IA/delegated-prefix #52258942257 PASS; AI handoff #52258942155 PASS; HTTPD #52258942159 PASS; IPv6 service-type #52258942147 PASS; WAN DHCP callback #52258942157 PASS. Workflow-size guard #52258942179 was IN_PROGRESS at checkpoint. XY-C1 #52258942181 completed successfully as host-only validation; its Build XY-C1, TRX and artifact steps were SKIPPED because this SHA contains only checker/workflow edits, so this is not firmware evidence.
+- Exact Actions on product-source SHA `c68cbc`: process-lifecycle inventory #52258606451 PASS; process fail-closed #52258606415 PASS; HTTPD #52258606340 PASS; NVRAM transaction #52258606390 PASS; DNSMasq lifecycle #52258606385 PASS; AP/router mode #52258606368 PASS; Firewall Startup #52258606350 PASS; workflow-size #52258606418 PASS; AI handoff #52258606366 PASS. Earlier IPv6 #52258606417, WAN route #52258606460 and WAN callback #52258606533 failed on stale checker expectations; the corresponding exact-SHA validation suite on `0191e4f` now passes.
+- Firmware on product-source SHA `c68cbc`: XY-C1 #52258606274 and Wireless DBDC #52258606419 remained IN_PROGRESS at last poll. XY Build was in progress with TRX/artifact pending; both DBDC board cross-builds were in progress with artifact uploads pending. Do not claim firmware L3 until all required builds, TRX verification and artifact uploads succeed on their exact source SHA. L4 remains NOT VERIFIED.
 
 ## Completed work and exact-SHA evidence
 
@@ -70,23 +78,22 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- Completed WAN/VIPTV teardown lock-order fix: source commit `b61333d400b6e0786724b22a8d37827ebbcc99eb`; `ae1b2aa55ef08a3849f7d37b963173a0a439cbbd` removes unused locals after the move. WAN shutdown now signals DHCP clients, allows the 300 ms RELEASE/deconfig grace, reaps the client processes, and only then acquires the IPTV proxy lifecycle lock. It holds that lock through identity-checked proxy stop, WAN daemon shutdown, interface teardown and WAN state clearing; both success and abort release it. This removes the callback-lock deadlock while retaining VPN lifecycle serialization.
-- Regression work: standalone IPTV lock checker and WAN teardown workflow check both DHCP callback lock use and callback-before-lock ordering. HTTPD workflow's duplicate source contract was updated too. After fixing stale function extraction and compact-token assertions, exact WAN teardown #52245692890, Firewall Startup #52245692863, Process lifecycle #52245692891, HTTPD #52246313481, workflow-size #52246313634 and AI handoff #52246313570 all PASS.
-- The separate caller-backed review of `launch_viptv_wan()` and `stop_udhcpc_pidfile()` is complete with no additional proven defect: launch rollback stops/reaps the child before VLAN rollback; the stop path sends SIGUSR2, waits for callback grace, then generation-aware stops/reaps. Do not repeat this review absent new evidence.
-- Firmware status on product-source SHA `ae1b2aa55ef08a3849f7d37b963173a0a439cbbd`: DBDC #52245307125 PASS for both JCG board Build/TRX/artifact paths. XY-C1 #52245307153 remains IN_PROGRESS at Build XY-C1; TRX and artifact steps pending.
-- No local checkout/compiler run was performed; physical-router L4 remains NOT VERIFIED.
+- The LAN IPv6 host snapshot publication, DHCPv6 callback/DNSMasq lock-order, and IPv6 restart fail-closed slices are implemented and committed. Their regression contracts were repaired and the latest exact-SHA host suites on `0191e4fb9a0925d09da909cb924152529bb481f5` pass.
+- The product-source head remains `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2`; checker-only head `0191e4f` does not alter product source. Firmware XY-C1 and both DBDC board builds on `c68cbc` were still running at the last checkpoint.
+- Do not repeat the previous WAN/VIPTV or DHCPv6 callback lock-order audits absent new evidence. The next code slice should be a distinct caller-backed P1 in RC startup/result propagation or router/network-state transitions.
 
 ## Verification boundary
 
-- Latest overall main SHA: `66b9a775bd6d937a2beef398c49634a14c512084`.
-- Latest integrated product-source SHA: `ae1b2aa55ef08a3849f7d37b963173a0a439cbbd` (WAN callback lock-order change introduced in `b61333d400b6e0786724b22a8d37827ebbcc99eb`; no later product-source modifications).
-- Exact host Actions: WAN teardown #52245692890 PASS; Firewall Startup #52245692863 PASS; Process lifecycle #52245692891 PASS (on checker successor `88dbacb`). Current-main HTTPD #52246313481 PASS, workflow-size #52246313634 PASS, AI docs #52246313570 PASS (on `66b9a77`). PID signal lifecycle #52243164049 PASS (156/156); IPTV lease WAN callback #52242316693 and HTTPD #52242316811 PASS on their checker successors.
-- Firmware exact source SHA `ae1b2aa55ef08a3849f7d37b963173a0a439cbbd`: DBDC #52245307125 PASS, both JCG boards completed Build + TRX + artifact upload. XY-C1 #52245307153 remains IN_PROGRESS at Build XY-C1; TRX and upload are pending. Firmware L3 is not yet complete for this source until XY-C1 finishes successfully.
-- No complete local checkout, local compile/cross-build, or physical-router validation is claimed. Physical-router L4 remains NOT VERIFIED.
+- Latest overall `main`: `0191e4fb9a0925d09da909cb924152529bb481f5`.
+- Latest integrated product-source SHA: `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2`; `0191e4f` only updates test contracts/workflow expectations.
+- Exact host Actions on `0191e4f`: WAN route, DHCPv6 IA/delegated-prefix, AI handoff, HTTPD, IPv6 service-type and WAN DHCP callback all PASS (#52258942234, #52258942257, #52258942155, #52258942159, #52258942147, #52258942157). Workflow-size #52258942179 was IN_PROGRESS at last poll. XY-C1 #52258942181 was host-only; firmware build/TRX/artifact were SKIPPED.
+- Exact production-source firmware Actions on `c68cbc`: XY-C1 #52258606274 and Wireless DBDC #52258606419 were IN_PROGRESS at last poll. Build/TRX/artifact are not yet confirmed. Do not promote L3.
+- No full local firmware build or physical-router testing is claimed. Physical-router L4 remains NOT VERIFIED.
+- Immutable backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run #52245307153 on exact product-source SHA `ae1b2aa55ef08a3849f7d37b963173a0a439cbbd`. Confirm Build XY-C1, TRX output verification and artifact upload all complete successfully; inspect job logs if Build stalls or fails. DBDC #52245307125 is already PASS for both JCG boards.
-2. Once firmware status is settled, continue with a distinct caller-backed P1 network/router-state or process/service lifecycle defect. Do not repeat the completed DHCP callback/IPTV lock-order audit unless new evidence identifies another race.
-3. Keep main-only atomic commits: create every changed blob and one complete Git tree before one commit, then update `main` non-forced with the expected SHA. Never modify the immutable backup. L4 remains NOT VERIFIED.
+1. Poll XY-C1 #52258606274 and DBDC #52258606419 on exact product-source SHA `c68cbcbe86b5fbda8f69ac757e9dd7732fbd43b2`. Confirm XY Build, TRX verification and artifact upload, and both DBDC board builds plus artifact uploads. Inspect job logs if any step fails. Do not use the host-only XY run #52258942181 as firmware evidence.
+2. Poll workflow-size #52258942179 on current checker head `0191e4fb9a0925d09da909cb924152529bb481f5`.
+3. After those gates, continue a distinct P1 caller-backed source fix in RC startup/result propagation or router/network-state consistency. Do not repeat completed callback/IPTV lock-order reviews without new evidence. Use one complete Git tree/commit and non-forced expected-SHA update; never modify the backup.
 
