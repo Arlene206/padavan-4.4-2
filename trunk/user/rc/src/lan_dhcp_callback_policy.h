@@ -1,6 +1,8 @@
 #ifndef PADAVAN_LAN_DHCP_CALLBACK_POLICY_H
 #define PADAVAN_LAN_DHCP_CALLBACK_POLICY_H
 
+#include <errno.h>
+
 #include "dhcp_lease_policy.h"
 
 /* Four runtime identity keys are published as one compensatable tuple. */
@@ -146,6 +148,61 @@ lan_dhcp_networkmap_request_required(int address_changed, int is_renew,
 {
 	return retry_pending ||
 		lan_dhcp_networkmap_refresh_required(address_changed, is_renew);
+}
+
+/*
+ * If the notification queue rejected a request, retain its incomplete marker
+ * so the next DHCP callback can retry even when the address is unchanged.
+ * The caller supplies the same lock used by PID 1's marker cleanup.
+ */
+typedef int (*lan_dhcp_networkmap_retry_operation_fn)(void *context);
+
+static inline int
+lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+	int queue_status,
+	lan_dhcp_networkmap_retry_operation_fn lock_operation,
+	lan_dhcp_networkmap_retry_operation_fn marker_operation,
+	lan_dhcp_networkmap_retry_operation_fn unlock_operation,
+	void *context)
+{
+	int status, marker_errno, saved_errno, unlock_status;
+
+	if (queue_status == 0)
+		return 0;
+	if (!lock_operation || !marker_operation || !unlock_operation) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	errno = 0;
+	status = lock_operation(context);
+	if (status != 0) {
+		saved_errno = status > 0 ? status : (errno > 0 ? errno : EIO);
+		errno = saved_errno;
+		return saved_errno;
+	}
+
+	errno = 0;
+	status = marker_operation(context);
+	marker_errno = errno;
+	errno = 0;
+	unlock_status = unlock_operation(context);
+
+	if (status != 0) {
+		saved_errno = status > 0 ? status :
+			(marker_errno > 0 ? marker_errno : EIO);
+		errno = saved_errno;
+		return saved_errno;
+	}
+	if (unlock_status != 0) {
+		saved_errno = unlock_status > 0 ? unlock_status :
+			(errno > 0 ? errno : EIO);
+		errno = saved_errno;
+		return saved_errno;
+	}
+
+	errno = 0;
+	return 0;
 }
 
 static inline int

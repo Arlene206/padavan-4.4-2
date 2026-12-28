@@ -569,6 +569,48 @@ assert "only PID 1" in bound
 assert bound.count("notify_rc_status(RCN_RESTART_NETWORKMAP)") == 1
 assert "restart_networkmap()" not in bound
 assert "networkmap_status" not in bound
+
+retry_marker_policy = c_function_body(
+    callback_policy, "lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops("
+)
+for token in (
+    "if (queue_status == 0)",
+    "lock_operation(context)",
+    "marker_operation(context)",
+    "unlock_operation(context)",
+    "marker_errno > 0 ? marker_errno : EIO",
+):
+    assert token in retry_marker_policy, token
+retry_marker = c_function_body(
+    lan, "lan_dhcp_networkmap_retry_mark_pending("
+)
+for token in (
+    "rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0)",
+    "lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(",
+    "lan_dhcp_networkmap_retry_marker_lock",
+    "lan_dhcp_networkmap_retry_marker_create",
+    "lan_dhcp_networkmap_retry_marker_unlock",
+):
+    assert token in retry_marker, token
+retry_lock = c_function_body(
+    lan, "lan_dhcp_networkmap_retry_marker_lock("
+)
+assert "rc_notify_queue_lock_acquire(context->dir_fd, 0)" in retry_lock
+retry_create = c_function_body(
+    lan, "lan_dhcp_networkmap_retry_marker_create("
+)
+assert "rc_notify_queue_touch_at(" in retry_create
+retry_unlock = c_function_body(
+    lan, "lan_dhcp_networkmap_retry_marker_unlock("
+)
+assert "rc_notify_queue_lock_release(context->lock_fd)" in retry_unlock
+assert "close(context->lock_fd)" in retry_unlock
+assert (
+    "lan_dhcp_networkmap_retry_mark_pending( networkmap_retry_status )"
+    in compact(bound)
+)
+assert "test_failed_networkmap_queue_persists_retry_marker" in callback_test
+assert "fixture.unlock_calls == 2" in callback_test
 assert "lan_dhcp_networkmap_request_required(" in bound
 assert "lan_dhcp_networkmap_request_required(int address_changed, int is_renew," in callback_policy
 assert "lan_dhcp_networkmap_retry_required(" in bound

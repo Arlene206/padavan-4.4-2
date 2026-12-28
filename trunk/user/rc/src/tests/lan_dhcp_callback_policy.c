@@ -177,6 +177,113 @@ test_networkmap_probe_failure_conservatively_requeues(void)
 	assert(lan_dhcp_networkmap_retry_required(-ENOENT) == 1);
 }
 
+struct lan_dhcp_networkmap_retry_fixture {
+	int lock_status;
+	int lock_errno;
+	int marker_status;
+	int marker_errno;
+	int unlock_status;
+	int unlock_errno;
+	int lock_calls;
+	int marker_calls;
+	int unlock_calls;
+};
+
+static int
+lan_dhcp_networkmap_retry_test_lock(void *opaque)
+{
+	struct lan_dhcp_networkmap_retry_fixture *fixture =
+		(struct lan_dhcp_networkmap_retry_fixture *)opaque;
+
+	++fixture->lock_calls;
+	if (fixture->lock_status != 0)
+		errno = fixture->lock_errno;
+	return fixture->lock_status;
+}
+
+static int
+lan_dhcp_networkmap_retry_test_marker(void *opaque)
+{
+	struct lan_dhcp_networkmap_retry_fixture *fixture =
+		(struct lan_dhcp_networkmap_retry_fixture *)opaque;
+
+	++fixture->marker_calls;
+	if (fixture->marker_status != 0)
+		errno = fixture->marker_errno;
+	return fixture->marker_status;
+}
+
+static int
+lan_dhcp_networkmap_retry_test_unlock(void *opaque)
+{
+	struct lan_dhcp_networkmap_retry_fixture *fixture =
+		(struct lan_dhcp_networkmap_retry_fixture *)opaque;
+
+	++fixture->unlock_calls;
+	if (fixture->unlock_status != 0)
+		errno = fixture->unlock_errno;
+	return fixture->unlock_status;
+}
+
+static void
+test_failed_networkmap_queue_persists_retry_marker(void)
+{
+	struct lan_dhcp_networkmap_retry_fixture fixture = {0};
+
+	/* A successful queue already owns a completion marker; do no extra work. */
+	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+		0, lan_dhcp_networkmap_retry_test_lock,
+		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_unlock, &fixture) == 0);
+	assert(fixture.lock_calls == 0 && fixture.marker_calls == 0);
+	assert(fixture.unlock_calls == 0);
+
+	/* A failed queue must durably mark the action for the next DHCP event. */
+	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+		-1, lan_dhcp_networkmap_retry_test_lock,
+		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_unlock, &fixture) == 0);
+	assert(fixture.lock_calls == 1 && fixture.marker_calls == 1);
+	assert(fixture.unlock_calls == 1);
+
+	/* Lock failure must not try to publish an unlocked marker. */
+	fixture.lock_status = -1;
+	fixture.lock_errno = EACCES;
+	fixture.marker_status = 0;
+	fixture.unlock_status = 0;
+	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+		-1, lan_dhcp_networkmap_retry_test_lock,
+		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_unlock, &fixture) == EACCES);
+	assert(fixture.marker_calls == 1 && fixture.unlock_calls == 1);
+	assert(errno == EACCES);
+
+	/* Marker failure still releases the shared lock and preserves its errno. */
+	fixture.lock_status = 0;
+	fixture.marker_status = -1;
+	fixture.marker_errno = ENOSPC;
+	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+		-1, lan_dhcp_networkmap_retry_test_lock,
+		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_unlock, &fixture) == ENOSPC);
+	assert(fixture.unlock_calls == 2);
+	assert(errno == ENOSPC);
+
+	/* A failed unlock is reported even if the pending marker was created. */
+	fixture.marker_status = 0;
+	fixture.unlock_status = -1;
+	fixture.unlock_errno = EIO;
+	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+		-1, lan_dhcp_networkmap_retry_test_lock,
+		lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_unlock, &fixture) == EIO);
+	assert(errno == EIO);
+
+	assert(lan_dhcp_networkmap_retry_record_on_queue_failure_with_ops(
+		-1, NULL, lan_dhcp_networkmap_retry_test_marker,
+		lan_dhcp_networkmap_retry_test_unlock, &fixture) == EINVAL);
+}
+
 static void
 test_transaction_failure_remains_fatal(void)
 {
@@ -323,6 +430,7 @@ main(void)
 	test_networkmap_refreshes_changed_address_renewals();
 	test_networkmap_pending_refresh_retries_unchanged_renew();
 	test_networkmap_probe_failure_conservatively_requeues();
+	test_failed_networkmap_queue_persists_retry_marker();
 	test_transaction_failure_remains_fatal();
 	puts("LAN DHCP runtime/deconfig metadata, networkmap and ancillary callback policy: PASS");
 	return 0;
