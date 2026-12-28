@@ -1,3 +1,14 @@
+## 2026-12-28 15:00 EST — PID 1 dispatch, DHCP retry durability, and GPIO discovery recovery
+
+- `68b2032b1f7d0d67cb9e6de509a2d56956030583` routes Samba and MiniDLNA aliases through PID 1; `f8d39f45c026808db24622ab09ae19b8675669f8` does the same for the networkmap restart alias. This keeps `br0` readiness decisions in PID 1 rather than short-lived RC applets. Follow-up source-contract commits: `b262cf02e6f682debc7d8a9aa7c4dd2de100a01f`, `b725e1ad969db147616707153ae8fba9263da575`, `06bf873387b20599c87ad0ce3de5ee8f8814cdb8`.
+- `e6bf87abb9b21b97a8b2c94bbd6dba307363bfa1` queues DHCP-bound networkmap refreshes to PID 1. Descendant commits `b60ee8d7ebf729cb8057cb9847124d320069aa32`, `59faeb46f2ddc18feab39ebe8c03e2784c869d43`, `9501b680ba8052e61d9c17574f7f266aa1fbb09c`, `f16a8ad20e921dc5f5d476abf1f925db82ea64a8`, `66439e8593a0317a97fddcb262e8dbc14713895b`, and `e26f8193ca235b1a415db79c6034050f0e6af1f1` add durable retry-marker handling and align exact source contracts.
+- GPIO defect: the LED/button sysfs scanners previously cached an empty mask even when opening or completely reading their directories failed, preventing later retries. `5397aed3974d338fe3aeea0b0d311af45ab99cdf` changes them to publish only complete successful scans and adds a policy regression, static source checker, and dedicated workflow. That initial commit's test compile exposed a missing `<stddef.h>`; `2383ea198fc27683ad624d1a3dc08b544073b323` corrects it.
+- Local GNU89 `-Wall -Wextra -Werror` ASan/UBSan policy test: PASS. Exact GPIO regression #52402863262, process inventory #52402863305 and NVRAM transaction audit #52402863276 on SHA `2383ea1`: PASS.
+- `82e3b7bff96c0fa39f4b20dbcd4d41a38917c368` extends XY-C1 firmware path filtering to the GPIO production source/header and adds a detector test. Exact process inventory #52403534225 and workflow-size guard #52403534260: PASS. XY-C1 #52403534149 was IN_PROGRESS at last poll (host checks passed, Build XY-C1 running; TRX and artifact upload pending). DBDC #52402753653 on source SHA `5397aed` also remained IN_PROGRESS. No L3 or physical-router L4 claim is made.
+- Next focused task: resolve the actual declaration/definition and status contract of the unchecked `init_gpio_leds_buttons()` call in `init_router()`; only change it if a real result-propagation defect is proven.
+ 
+---
+
 ## 2026-12-28 — Close AliDDNS CA trust-path startup gap and correct /etc tmpfs permissions
 
 - `c46a07b845f8c1d86ece42ed4642e8a47395345c` gates AliDDNS autostart on trusted CA directory ancestry and bundle metadata, with regression coverage for symlinked directories, writable components/bundle and hard links.
