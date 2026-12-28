@@ -59,6 +59,8 @@ wan6_callback_test = (ROOT / "trunk/user/rc/src/tests/wan6_dhcp_callback_snapsho
 rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 net_lan6 = (ROOT / "trunk/user/rc/src/net_lan6.c").read_text()
 lan6_policy = (ROOT / "trunk/user/rc/src/lan_addr6_reload_policy.h").read_text()
+lan6_snapshot_policy = (ROOT / "trunk/user/rc/src/lan6_reset_snapshot_policy.h").read_text()
+lan6_snapshot_test = (ROOT / "trunk/user/rc/src/tests/lan6_reset_snapshot_policy.c").read_text()
 net_lan = (ROOT / "trunk/user/rc/src/net_lan.c").read_text()
 storage = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
 nfs_export_policy = (ROOT / "trunk/user/rc/src/storage_nfs_export_policy.h").read_text()
@@ -394,37 +396,41 @@ assert "return status;" in lan6_reader
 assert "get_ipv6_type()" not in net_lan6
 
 reset_lan6 = function_body(net_lan6, "int reset_lan6_vars(void)")
-service_read = reset_lan6.index("get_lan6_service_type(&ipv6_type)")
-service_error = reset_lan6.index("if (service_status != 0)", service_read)
-service_return = reset_lan6.index("return service_status;", service_error)
-lan_config_read = reset_lan6.index("lan6_read_reset_snapshot(ipv6_type, &snapshot)")
+lan_config_read = reset_lan6.index("lan6_read_reset_snapshot(&snapshot)")
 lan_config_error = reset_lan6.index("if (status != 0)", lan_config_read)
 lan_config_return = reset_lan6.index("return status;", lan_config_error)
 lan_publish = reset_lan6.index('nvram_set_temp("lan_addr6", addr6s)')
-assert service_read < service_error < service_return < lan_config_read
+assert "get_lan6_service_type(" not in reset_lan6
 assert lan_config_read < lan_config_error < lan_config_return < lan_publish
-snapshot = function_body(net_lan6, "lan6_read_reset_snapshot(int ipv6_type,")
-assert "rc_wan_nvram_copy_snapshot(" in snapshot
-assert "lan6_snapshot_transaction_begin" in snapshot
-assert "lan6_snapshot_transaction_get" in snapshot
-assert "lan6_snapshot_transaction_end" in snapshot
+snapshot = function_body(net_lan6, "lan6_read_reset_snapshot(struct lan6_reset_snapshot *snapshot)")
+assert "lan6_reset_snapshot_read_with(" in snapshot
+assert "snapshot->ipv6_type" in snapshot
 assert "rc_lan_addr6_static_mode_status(" in snapshot
 assert "rc_lan_addr6_legacy_prefix_size(" in snapshot
-assert 'nvram_safe_get("ip6_lan_addr")' not in reset_lan6
-assert 'nvram_get_int("ip6_lan_size")' not in reset_lan6
-
-for signature in (
-    "int is_lan_radv_on(void)",
-    "int is_lan_addr6_static(void)",
+snapshot_reader = function_body(lan6_snapshot_policy, "lan6_reset_snapshot_read_with(")
+for setting in ("service_key", "auto_key", "address_key", "size_key"):
+    assert setting in snapshot_reader
+assert snapshot_reader.index("begin_transaction(context)") < snapshot_reader.index("get_value, context, service_key")
+assert snapshot_reader.index("get_value, context, service_key") < snapshot_reader.index("get_value, context, address_key")
+assert snapshot_reader.index("end_transaction(context)") > snapshot_reader.index("get_value, context, service_key")
+assert "ipv6_service_type_parse_status(" in snapshot_reader
+assert "native_static_type" in snapshot_reader and "sixin4_type" in snapshot_reader
+for marker in (
+    "test_service_and_dynamic_config_share_generation",
+    "test_static_tunnel_and_excluded_modes_keep_dependency_rules",
+    "test_missing_and_unknown_service_fall_back_to_disabled",
+    "test_transaction_failure_never_publishes_partial_values",
 ):
-    getter = function_body(net_lan6, signature)
-    read = getter.index("get_lan6_service_type(&ipv6_type)")
-    error = getter.index("if (status != 0", read)
-    assert read < error
-    assert "return -1;" in getter[error:]
-assert "lan_addr6_static_for_type(ipv6_type)" in function_body(
-    net_lan6, "int is_lan_addr6_static(void)"
-)
+    assert marker in lan6_snapshot_test
+getter = function_body(net_lan6, "int is_lan_radv_on(void)")
+read = getter.index("get_lan6_service_type(&ipv6_type)")
+error = getter.index("if (status != 0", read)
+assert read < error and "return -1;" in getter[error:]
+
+static_getter = function_body(net_lan6, "int is_lan_addr6_static(void)")
+assert "lan6_read_reset_snapshot(&snapshot)" in static_getter
+assert "get_lan6_service_type(" not in static_getter
+assert "return snapshot.is_static;" in static_getter
 
 dhcp_mode_wrapper = function_body(net_lan6, "int get_lan_dhcp6s_mode(void)")
 assert "status = get_lan_dhcp6s_mode_status(&mode);" in dhcp_mode_wrapper
@@ -446,16 +452,14 @@ assert 'nvram_get_int("ip6_lan_dhcp")' not in dhcp_mode_getter
 dhcp_irt = function_body(
     net_lan6, "int get_lan_dhcp6s_irt_status(int *irt)"
 )
-irt_service_read = dhcp_irt.index("get_lan6_service_type(&ipv6_type)")
-irt_service_error = dhcp_irt.index("if (status != 0)", irt_service_read)
-irt_static_read = dhcp_irt.index("lan_addr6_static_for_type(ipv6_type)", irt_service_error)
-irt_status_resolve = dhcp_irt.index(
-    "status = is_static < 0 ? (errno > 0 ? errno : EIO) : 0;",
-    irt_static_read)
+irt_snapshot_read = dhcp_irt.index("lan6_read_reset_snapshot(&snapshot)")
+irt_snapshot_error = dhcp_irt.index("if (status != 0)", irt_snapshot_read)
+irt_disabled = dhcp_irt.index("snapshot.ipv6_type == IPV6_DISABLED", irt_snapshot_error)
 irt_policy_apply = dhcp_irt.index(
-    "return rc_lan_addr6_lifetime_status(status, is_static, irt);",
-    irt_status_resolve)
-assert irt_service_read < irt_service_error < irt_static_read < irt_status_resolve < irt_policy_apply
+    "return rc_lan_addr6_lifetime_status(0, snapshot.is_static, irt);",
+    irt_disabled)
+assert irt_snapshot_read < irt_snapshot_error < irt_disabled < irt_policy_apply
+assert "get_lan6_service_type(" not in dhcp_irt
 assert "rc_lan_addr6_lifetime_status(" in lan6_policy
 irt_wrapper = function_body(net_lan6, "int get_lan_dhcp6s_irt(void)")
 assert "get_lan_dhcp6s_irt_status(&irt)" in irt_wrapper
@@ -838,18 +842,17 @@ assert sit_delete < sit_route_cleanup < sit_create
 # Error-returning legacy getters use errno as their failure channel.
 # Diagnostics must not replace the checked read/publish cause.
 lan_static_getter = function_body(
-    net_lan6, "lan_addr6_static_for_type(int ipv6_type)"
+    net_lan6, "int is_lan_addr6_static(void)"
 )
 lan_static_compact = "".join(lan_static_getter.split())
-for diagnostic in (
-    "cannotreadLANaddressmodesnapshot(status=%d)",
-):
-    log_at = lan_static_compact.index(diagnostic)
-    restore_at = lan_static_compact.index(
-        "rc_service_lifecycle_restore_errno(status);", log_at
-    )
-    return_at = lan_static_compact.index("return-1;", restore_at)
-    assert log_at < restore_at < return_at
+log_at = lan_static_compact.index(
+    "cannotreadLANaddressmodesnapshot(status=%d)"
+)
+restore_at = lan_static_compact.index(
+    "rc_service_lifecycle_restore_errno(status);", log_at
+)
+return_at = lan_static_compact.index("return-1;", restore_at)
+assert log_at < restore_at < return_at
 
 radv_getter_error = function_body(net_lan6, "int is_lan_radv_on(void)")
 radv_compact = "".join(radv_getter_error.split())
@@ -868,7 +871,8 @@ assert "if(ipv6_type==IPV6_DISABLED){errno=EHOSTDOWN;return-1;}" in radv_compact
 static_wrapper = "".join(
     function_body(net_lan6, "int is_lan_addr6_static(void)").split()
 )
-assert "if(status!=0){errno=status;return-1;}" in static_wrapper
+assert "lan6_read_reset_snapshot(&snapshot)" in static_wrapper
+assert "rc_service_lifecycle_restore_errno(status);" in static_wrapper
 
 for signature, diagnostic in (
     ("int get_lan_dhcp6s_mode(void)", "cannotreadDHCPv6servermode(status=%d)"),

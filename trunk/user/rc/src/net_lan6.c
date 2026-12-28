@@ -33,6 +33,7 @@
 #include "rc.h"
 #include "service_start_status.h"
 #include "lan_addr6_reload_policy.h"
+#include "lan6_reset_snapshot_policy.h"
 #include "wan_nvram_status_policy.h"
 
 #if defined (USE_IPV6)
@@ -57,6 +58,7 @@ get_lan6_service_type(int *ipv6_type)
 #define LAN6_RESET_AUTO_SIZE 16
 
 struct lan6_reset_snapshot {
+	int ipv6_type;
 	int is_static;
 	int prefix_size;
 	char address[LAN6_RESET_ADDRESS_SIZE];
@@ -113,121 +115,66 @@ lan6_read_config_value_status(const char *param_name, char *value,
  * lan_addr6, preventing a transient backend error from erasing valid state.
  */
 static int
-lan6_read_reset_snapshot(int ipv6_type,
-			 struct lan6_reset_snapshot *snapshot)
+lan6_read_reset_snapshot(struct lan6_reset_snapshot *snapshot)
 {
-	static const char *const static_names[2] = {
-		"ip6_lan_addr", "ip6_lan_size"
+	static const char *const service_names[5] = {
+		"static", "dhcp6", "6in4", "6to4", "6rd"
 	};
-	static const char *const dynamic_names[3] = {
-		"ip6_lan_auto", "ip6_lan_addr", "ip6_lan_size"
-	};
-	struct rc_wan_nvram_snapshot_field fields[3];
 	struct nvram_transaction transaction;
 	char auto_value[LAN6_RESET_AUTO_SIZE] = {0};
 	char address[LAN6_RESET_ADDRESS_SIZE] = {0};
 	char size_text[LAN6_RESET_INTEGER_SIZE] = {0};
-	const char *const *names;
-	char *destinations[3];
-	size_t destination_sizes[3];
-	unsigned int count, i;
 	int disabled, excluded, forced_static, status;
 
 	if (!snapshot)
 		return EINVAL;
 	memset(snapshot, 0, sizeof(*snapshot));
+	snapshot->ipv6_type = IPV6_DISABLED;
 
-	disabled = (ipv6_type == IPV6_DISABLED);
-	excluded = (ipv6_type == IPV6_6TO4 || ipv6_type == IPV6_6RD);
-	forced_static = (ipv6_type == IPV6_NATIVE_STATIC ||
-			 ipv6_type == IPV6_6IN4);
-
-	if (disabled || excluded) {
-		return rc_lan_addr6_static_mode_status(
-			disabled, excluded, forced_static, 0, "",
-			&snapshot->is_static);
-	}
-
-	if (forced_static) {
-		names = static_names;
-		destinations[0] = address;
-		destinations[1] = size_text;
-		destination_sizes[0] = sizeof(address);
-		destination_sizes[1] = sizeof(size_text);
-		count = 2;
-	} else {
-		names = dynamic_names;
-		destinations[0] = auto_value;
-		destinations[1] = address;
-		destinations[2] = size_text;
-		destination_sizes[0] = sizeof(auto_value);
-		destination_sizes[1] = sizeof(address);
-		destination_sizes[2] = sizeof(size_text);
-		count = 3;
-	}
-
-	for (i = 0; i < count; ++i) {
-		fields[i].param_name = names[i];
-		fields[i].destination = destinations[i];
-		fields[i].destination_size = destination_sizes[i];
-	}
-	status = rc_wan_nvram_copy_snapshot(
-		fields, count, lan6_snapshot_transaction_begin,
-		lan6_snapshot_transaction_get, lan6_snapshot_transaction_end,
-		&transaction);
+	status = lan6_reset_snapshot_read_with(
+		service_names,
+		(unsigned int)(sizeof(service_names) / sizeof(service_names[0])),
+		IPV6_DISABLED, IPV6_NATIVE_STATIC,
+		IPV6_NATIVE_STATIC, IPV6_6IN4, IPV6_6TO4, IPV6_6RD,
+		"ip6_service", "ip6_lan_auto", "ip6_lan_addr", "ip6_lan_size",
+		lan6_snapshot_transaction_begin,
+		lan6_snapshot_transaction_get,
+		lan6_snapshot_transaction_end, &transaction,
+		&snapshot->ipv6_type,
+		auto_value, sizeof(auto_value), address, sizeof(address),
+		size_text, sizeof(size_text));
 	if (status != 0)
 		return status;
 
+	disabled = (snapshot->ipv6_type == IPV6_DISABLED);
+	excluded = (snapshot->ipv6_type == IPV6_6TO4 ||
+		    snapshot->ipv6_type == IPV6_6RD);
+	forced_static = (snapshot->ipv6_type == IPV6_NATIVE_STATIC ||
+			 snapshot->ipv6_type == IPV6_6IN4);
 	status = rc_lan_addr6_static_mode_status(
 		disabled, excluded, forced_static, 0, auto_value,
 		&snapshot->is_static);
+	if (status != 0 || !snapshot->is_static)
+		return status;
+
+	status = rc_lan_addr6_legacy_prefix_size(
+		0, size_text, &snapshot->prefix_size);
 	if (status != 0)
 		return status;
-	if (!snapshot->is_static)
-		return 0;
-
-	status = rc_lan_addr6_legacy_prefix_size(0, size_text,
-					       &snapshot->prefix_size);
-	if (status != 0)
-		return status;
-	return rc_wan_nvram_copy_text(address, snapshot->address,
-				      sizeof(snapshot->address));
-}
-
-
-static int
-lan_addr6_static_for_type(int ipv6_type)
-{
-	struct lan6_reset_snapshot snapshot;
-	int status;
-
-	status = lan6_read_reset_snapshot(ipv6_type, &snapshot);
-	if (status != 0) {
-		errno = status;
-		logmessage("LAN IPv6",
-			   "cannot read LAN address mode snapshot (status=%d)",
-			   status);
-		rc_service_lifecycle_restore_errno(status);
-		return -1;
-	}
-	return snapshot.is_static;
+	return rc_wan_nvram_copy_text(
+		address, snapshot->address, sizeof(snapshot->address));
 }
 
 int reset_lan6_vars(void)
 {
 	int api_result, saved_errno, status;
-	int ipv6_type, service_status;
-	int parse_status, address_text_ok;
+		int parse_status, address_text_ok;
 	struct in6_addr addr6;
 	struct lan6_reset_snapshot snapshot;
 	char addr6_text[INET6_ADDRSTRLEN];
 	char addr6s[INET6_ADDRSTRLEN] = {0};
 
-	service_status = get_lan6_service_type(&ipv6_type);
-	if (service_status != 0)
-		return service_status;
-
-	status = lan6_read_reset_snapshot(ipv6_type, &snapshot);
+	status = lan6_read_reset_snapshot(&snapshot);
 	if (status != 0) {
 		errno = status;
 		logmessage("LAN IPv6",
@@ -332,15 +279,19 @@ int is_lan_radv_on(void)
 
 int is_lan_addr6_static(void)
 {
-	int ipv6_type, status;
+	struct lan6_reset_snapshot snapshot;
+	int status;
 
-	status = get_lan6_service_type(&ipv6_type);
+	status = lan6_read_reset_snapshot(&snapshot);
 	if (status != 0) {
 		errno = status;
+		logmessage("LAN IPv6",
+			   "cannot read LAN address mode snapshot (status=%d)",
+			   status);
+		rc_service_lifecycle_restore_errno(status);
 		return -1;
 	}
-
-	return lan_addr6_static_for_type(ipv6_type);
+	return snapshot.is_static;
 }
 
 int get_lan_dhcp6s_mode_status(int *mode)
@@ -389,20 +340,19 @@ int get_lan_dhcp6s_mode(void)
 
 int get_lan_dhcp6s_irt_status(int *irt)
 {
-	int ipv6_type, is_static, status;
+	struct lan6_reset_snapshot snapshot;
+	int status;
 
 	if (!irt)
 		return EINVAL;
 	*irt = 600;
-	status = get_lan6_service_type(&ipv6_type);
+	status = lan6_read_reset_snapshot(&snapshot);
 	if (status != 0)
 		return status;
-	if (ipv6_type == IPV6_DISABLED)
+	if (snapshot.ipv6_type == IPV6_DISABLED)
 		return EHOSTDOWN;
 
-	is_static = lan_addr6_static_for_type(ipv6_type);
-	status = is_static < 0 ? (errno > 0 ? errno : EIO) : 0;
-	return rc_lan_addr6_lifetime_status(status, is_static, irt);
+	return rc_lan_addr6_lifetime_status(0, snapshot.is_static, irt);
 }
 
 int get_lan_dhcp6s_irt(void)

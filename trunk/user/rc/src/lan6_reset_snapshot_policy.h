@@ -1,0 +1,101 @@
+/*
+ * Resolve the LAN IPv6 service selector and its dependent reset settings
+ * under one NVRAM transaction; never combine values from different UI commits.
+ */
+#ifndef LAN6_RESET_SNAPSHOT_POLICY_H
+#define LAN6_RESET_SNAPSHOT_POLICY_H
+#include <errno.h>
+#include <stddef.h>
+#include "ipv6_service_type_policy.h"
+#include "wan_nvram_status_policy.h"
+#define LAN6_RESET_SERVICE_VALUE_SIZE 32
+
+static inline int
+lan6_reset_snapshot_read_with(
+	const char *const *service_names, unsigned int service_count,
+	int disabled_type, int first_enabled_type,
+	int native_static_type, int sixin4_type,
+	int six2four_type, int sixrd_type,
+	const char *service_key, const char *auto_key,
+	const char *address_key, const char *size_key,
+	rc_wan_nvram_transaction_fn begin_transaction,
+	rc_wan_nvram_get_fn get_value,
+	rc_wan_nvram_transaction_fn end_transaction, void *context,
+	int *ipv6_type,
+	char *auto_value, size_t auto_size,
+	char *address, size_t address_size,
+	char *prefix_size, size_t prefix_size_size)
+{
+	char service_value[LAN6_RESET_SERVICE_VALUE_SIZE] = {0};
+	int selected_type = disabled_type;
+	int api_result, saved_errno, status, end_status;
+	int needs_address;
+
+	if (!ipv6_type || !auto_value || auto_size == 0 ||
+	    !address || address_size == 0 ||
+	    !prefix_size || prefix_size_size == 0)
+		return EINVAL;
+
+	*ipv6_type = disabled_type;
+	auto_value[0] = '\0';
+	address[0] = '\0';
+	prefix_size[0] = '\0';
+
+	if (!service_names || service_count == 0 ||
+	    !service_key || !service_key[0] ||
+	    !auto_key || !auto_key[0] ||
+	    !address_key || !address_key[0] ||
+	    !size_key || !size_key[0] ||
+	    !begin_transaction || !get_value || !end_transaction)
+		return EINVAL;
+
+	errno = 0;
+	api_result = begin_transaction(context);
+	saved_errno = errno;
+	status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status != 0)
+		return status;
+
+	status = rc_wan_nvram_copy_value(
+		get_value, context, service_key,
+		service_value, sizeof(service_value));
+	if (status == 0) {
+		/* Missing/unknown selectors retain the legacy disabled fallback. */
+		status = ipv6_service_type_parse_status(
+			1, 0, service_value, service_names, service_count,
+			disabled_type, first_enabled_type, &selected_type);
+	}
+
+	needs_address = (selected_type != disabled_type &&
+		selected_type != six2four_type && selected_type != sixrd_type);
+	if (status == 0 && needs_address) {
+		if (selected_type != native_static_type &&
+		    selected_type != sixin4_type)
+			status = rc_wan_nvram_copy_value(
+				get_value, context, auto_key, auto_value, auto_size);
+		if (status == 0)
+			status = rc_wan_nvram_copy_value(
+				get_value, context, address_key, address, address_size);
+		if (status == 0)
+			status = rc_wan_nvram_copy_value(
+				get_value, context, size_key,
+				prefix_size, prefix_size_size);
+	}
+
+	errno = 0;
+	api_result = end_transaction(context);
+	saved_errno = errno;
+	end_status = rc_wan_nvram_write_status(api_result, saved_errno);
+	if (status == 0)
+		status = end_status;
+	if (status != 0) {
+		auto_value[0] = '\0';
+		address[0] = '\0';
+		prefix_size[0] = '\0';
+		return status;
+	}
+
+	*ipv6_type = selected_type;
+	return 0;
+}
+#endif /* LAN6_RESET_SNAPSHOT_POLICY_H */
