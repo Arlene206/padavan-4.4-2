@@ -681,6 +681,7 @@ test_wait_mask_failure_keeps_interactive_console_recovery_available(void)
 
 static void
 test_console_shell_async_mode_uses_handler_or_polling(void)
+{
 	assert(pid1_signal_console_shell_async_allowed(0, 0) == 1);
 	assert(pid1_signal_console_shell_async_allowed(0, 1) == 1);
 	assert(pid1_signal_console_shell_async_allowed(EIO, 0) == 0);

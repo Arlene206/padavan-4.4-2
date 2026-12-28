@@ -1,3 +1,11 @@
+## 2026-12-28 — Restore opening brace in PID 1 console policy test
+
+- Parent main SHA: `120516886cc119a9cdb59e46d2fd78d6ad2a8ab5`. Review of the preceding source diff found the inserted test-policy functions had replaced the old test's opening brace as well as its declaration; the original async-mode test signature was left immediately before assertions without its function body brace.
+- Restored the missing opening brace. No product-source or policy behavior changed; all new polling-yield and wait-mask fallback assertions remain.
+- Exact initial PID1 run #52229344207 on the parent SHA was in setup/checkout, with compile step still pending when this correction was committed. The original run must be inspected; corrected source requires its own exact-head checks.
+- No local compiler/test, MIPS L3 or router L4 was performed.
+
+
 ## 2026-12-28 — Preserve PID 1 interactive recovery console when wait-mask construction fails
 
 - Parent main SHA: `50f03d642ac421ab348404f9d74f0cb73de76d23`. The periodic SIGCHLD gate included `wait_mask_build_status != 0`, so it broke out before consuming `console_shell_reaped`. The subsequent wait-mask-failure branch only slept/continued, preventing initial recovery-shell launch and respawn despite a usable console.

@@ -56,20 +56,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- PID 1 interactive recovery-console starvation when the queued-work signal mask cannot be built.
-- Confirmed control-flow defect in `init_main_loop()`: a failed `wait_mask_build_status` forced periodic SIGCHLD polling to break before `pid1_signal_take_console_shell_reaped()`; the `!wait_mask_ready` branch also slept and continued forever without calling `run_shell()`. Thus an available console could not launch its initial recovery shell or respawn it after exit when construction of the queued-work mask failed.
-- THIS COMMIT makes periodic reaping yield only while no console is available or a console child is still outstanding. When mask construction fails, main context starts the recovery shell through synchronous exact-child `run_shell(0, 0)`, gated against shutdown, missing console and duplicate child. New GNU89 policy tests cover both decisions; the source checker pins the branch and ordering.
-- Previous WAN repair validation: exact WAN route run #52228692542 PASS on `50f03d642ac421ab348404f9d74f0cb73de76d23`; WAN teardown run #52228576387 PASS on checker ancestor `038706d3973ad63a9f34f21724ed833303c7e131`. Other non-firmware checks on `50f03d6` completed PASS. XY-C1 #52228692594 was still IN_PROGRESS at last check; no L3 claim.
+- PID 1 interactive recovery-console starvation when the queued-work signal mask cannot be built; the behavioral fix and new policy tests are committed in `120516886cc119a9cdb59e46d2fd78d6ad2a8ab5`.
+- A follow-up review of that commit's diff found the insertion had left the original `test_console_shell_async_mode_uses_handler_or_polling()` signature without its opening brace. THIS COMMIT restores that brace; all newly added test functions and their main() calls remain intact.
+- The exact initial PID 1 workflow #52229344207 on `1205168` was IN_PROGRESS (still setting up checkout) at time of correction. Inspect that run separately; it may complete from the previous tree and fail compilation. This repair SHA needs its own exact PID1 and HTTPD CI.
+- The fixed runtime path now lets polling yield only for a child outstanding or no usable console; a wait-mask build failure with a usable console starts `run_shell(0, 0)` synchronously, and the policy/checker assert both decisions.
+- WAN route #52228692542 PASS on `50f03d642ac421ab348404f9d74f0cb73de76d23`; WAN teardown #52228576387 PASS on ancestor `038706d3973ad63a9f34f21724ed833303c7e131`. Parent XY-C1 #52228692594 later completed separately; see run history. No L3 claim for this PID1 source change.
 
 ## Verification boundary
 
-- Parent main SHA: `50f03d642ac421ab348404f9d74f0cb73de76d23`.
+- Parent main SHA: `120516886cc119a9cdb59e46d2fd78d6ad2a8ab5`.
 - Immutable backup remains `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- PID 1 policy GNU89/Werror/ASan/UBSan tests and source-contract workflows must pass on THIS COMMIT's exact push SHA. No local shell/compiler run or MIPS/router validation was performed.
-- XY-C1 #52228692594 on parent `50f03d6` was still in progress at handoff preparation. This slice has no firmware production validation claim.
+- The fixed test file must compile under GNU89/Werror/ASan/UBSan and both PID1 source-contract workflows must pass on THIS COMMIT's exact SHA.
+- No local compiler/test, MIPS L3 or router L4 was performed.
 
 ## Exact first action for the next GPT
 
-1. Inspect THIS COMMIT's exact PID 1 emergency-shutdown and HTTPD source-contract Actions. If either fails, fetch its job log and fix the exact regression without relaxing reaper/console ordering assertions.
-2. Verify the parent XY-C1 build separately; it validates a different production SHA and must not be conflated with this checker/test slice.
-3. Continue the P1 RC/PID 1 startup-result propagation queue with a distinct caller-backed defect; leave unrelated pending Actions running while implementing independent work.
+1. Inspect the original exact PID1 workflow #52229344207 to see whether it hit the test compile before/after this fix; then inspect THIS COMMIT's exact PID1 emergency-shutdown and HTTPD source-contract Actions.
+2. If any exact check fails, retrieve the failed job log and repair without weakening the console/reaper guarantees.
+3. Continue the P1 RC/PID 1 startup-result propagation queue with a distinct caller-backed defect while unrelated Actions are pending.
