@@ -1016,8 +1016,10 @@ static void exec_restart_action(void)
  */
 static void stop_handler(int sig UNUSED_PARAM)
 {
+	sigset_t sigcont_set;
 	smallint saved_bb_got_signal;
 	int saved_errno;
+	int signal_error;
 
 	saved_bb_got_signal = bb_got_signal;
 	saved_errno = errno;
@@ -1026,6 +1028,26 @@ static void stop_handler(int sig UNUSED_PARAM)
 
 		message(L_LOG | L_CONSOLE,
 			"cannot install PID1 SIGCONT handler: %s",
+			strerror(signal_error));
+		pause_and_low_level_reboot(RB_HALT_SYSTEM);
+	}
+	/*
+	 * SIGCONT is blocked by the stop handler's sa_mask on entry. Arm its
+	 * temporary handler before unblocking it, so an early continue request
+	 * remains pending instead of being lost under SIGCONT's default action.
+	 */
+	if (sigemptyset(&sigcont_set) != 0)
+		signal_error = errno > 0 ? errno : EIO;
+	else if (sigaddset(&sigcont_set, SIGCONT) != 0)
+		signal_error = errno > 0 ? errno : EIO;
+	else
+		signal_error = 0;
+	if (signal_error == 0
+	 && sigprocmask(SIG_UNBLOCK, &sigcont_set, NULL) != 0)
+		signal_error = errno > 0 ? errno : EIO;
+	if (signal_error != 0) {
+		message(L_LOG | L_CONSOLE,
+			"cannot unblock PID1 SIGCONT after arming its handler: %s",
 			strerror(signal_error));
 		pause_and_low_level_reboot(RB_HALT_SYSTEM);
 	}
@@ -1608,11 +1630,9 @@ int init_main(int argc UNUSED_PARAM, char **argv)
 		struct sigaction sa;
 		int signal_error;
 
-		/* Stop handler must allow only SIGCONT inside itself */
+		/* Stop handler arms SIGCONT before explicitly unblocking it. */
 		memset(&sa, 0, sizeof(sa));
 		if (sigfillset(&sa.sa_mask) != 0)
-			signal_error = errno > 0 ? errno : EIO;
-		else if (sigdelset(&sa.sa_mask, SIGCONT) != 0)
 			signal_error = errno > 0 ? errno : EIO;
 		else
 			signal_error = 0;

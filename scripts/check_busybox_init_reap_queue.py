@@ -35,11 +35,14 @@ assert "init_reap_queue_has_capacity" in stop_handler
 assert "init_reap_queue_push" in stop_handler
 assert "if (signal(SIGCONT, record_signo) == SIG_ERR)" in stop_handler
 assert "cannot install PID1 SIGCONT handler" in stop_handler
-assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in stop_handler
+assert "if (sigemptyset(&sigcont_set) != 0)" in stop_handler
+assert "else if (sigaddset(&sigcont_set, SIGCONT) != 0)" in stop_handler
 assert "if (signal(SIGCONT, SIG_DFL) == SIG_ERR)" in stop_handler
 assert "cannot restore PID1 SIGCONT default action" in stop_handler
-assert stop_handler.index("signal(SIGCONT, record_signo)") < stop_handler.index("while (1)")
+assert stop_handler.index("signal(SIGCONT, record_signo)") < stop_handler.index("sigprocmask(SIG_UNBLOCK, &sigcont_set, NULL)")
+assert stop_handler.index("sigprocmask(SIG_UNBLOCK, &sigcont_set, NULL)") < stop_handler.index("while (1)")
 assert stop_handler.index("while (1)") < stop_handler.index("signal(SIGCONT, SIG_DFL)")
+assert "cannot unblock PID1 SIGCONT after arming its handler" in stop_handler
 stop_handler_code = re.sub(r"/\*.*?\*/|//[^\n]*", "", stop_handler, flags=re.DOTALL)
 assert "mark_terminated(" not in stop_handler_code
 assert "update_utmp_DEAD_PROCESS" not in stop_handler_code
@@ -181,8 +184,8 @@ stop_handler_setup = section(
     "/* Does not work as intended",
 )
 assert "if (sigfillset(&sa.sa_mask) != 0)" in stop_handler_setup
-assert "else if (sigdelset(&sa.sa_mask, SIGCONT) != 0)" in stop_handler_setup
-assert stop_handler_setup.index("sigfillset(&sa.sa_mask)") < stop_handler_setup.index("sigdelset(&sa.sa_mask, SIGCONT)")
+assert "sigdelset(&sa.sa_mask, SIGCONT)" not in stop_handler_setup
+assert "if (sigfillset(&sa.sa_mask) != 0)" in stop_handler_setup
 assert "cannot initialize PID1 stop-handler signal mask" in stop_handler_setup
 assert "pause_and_low_level_reboot(RB_HALT_SYSTEM)" in stop_handler_setup
 assert "if (sigaction_set(SIGTSTP, &sa) != 0)" in stop_handler_setup
@@ -291,6 +294,7 @@ for test_name in (
     "test_take_urgent_keeps_reload_and_ctrl_alt_del_pending",
     "test_take_urgent_handles_restart_without_clearing_deferred_events",
     "test_rejects_corrupt_pending_state",
+    "test_pending_sigcont_during_handler_setup_is_delivered",
 ):
     assert f"static void {test_name}(void)" in SIGNAL_TEST, test_name
     assert f"{test_name}();" in SIGNAL_TEST, test_name

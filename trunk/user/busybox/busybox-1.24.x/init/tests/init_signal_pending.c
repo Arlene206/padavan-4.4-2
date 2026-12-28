@@ -1,6 +1,11 @@
 #include <assert.h>
+#include <errno.h>
 #include <stddef.h>
 #include <signal.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "init_signal_pending.h"
 
@@ -165,6 +170,103 @@ static void test_rejects_corrupt_pending_state(void)
 	assert(pending.events == 0 && pending.shutdown_signal == 0);
 }
 
+static volatile sig_atomic_t pending_sigcont_seen;
+static int pending_sigcont_ready_fd = -1;
+static int pending_sigcont_release_fd = -1;
+
+static void pending_sigcont_test_handler(int signo)
+{
+	(void)signo;
+	pending_sigcont_seen = 1;
+}
+
+/*
+ * Model PID 1's SIGTSTP handler entry: SIGCONT is initially blocked by
+ * sa_mask, the parent sends it while this handler is paused, and the handler
+ * arms the temporary action before unblocking the pending signal.
+ */
+static void pending_sigcont_stop_test_handler(int signo)
+{
+	sigset_t sigcont_set;
+	char marker = 'R';
+	char release = 0;
+
+	(void)signo;
+	if (write(pending_sigcont_ready_fd, &marker, 1) != 1)
+		_exit(101);
+	if (read(pending_sigcont_release_fd, &release, 1) != 1 || release != 'G')
+		_exit(102);
+	if (signal(SIGCONT, pending_sigcont_test_handler) == SIG_ERR)
+		_exit(103);
+	if (sigemptyset(&sigcont_set) != 0
+	 || sigaddset(&sigcont_set, SIGCONT) != 0)
+		_exit(104);
+	if (sigprocmask(SIG_UNBLOCK, &sigcont_set, NULL) != 0)
+		_exit(105);
+	while (!pending_sigcont_seen)
+		pause();
+	if (signal(SIGCONT, SIG_DFL) == SIG_ERR)
+		_exit(106);
+}
+
+static void test_pending_sigcont_during_handler_setup_is_delivered(void)
+{
+	int ready_pipe[2], release_pipe[2];
+	int attempts, status, wait_result;
+	char marker;
+	char release = 'G';
+	pid_t child;
+
+	assert(pipe(ready_pipe) == 0);
+	assert(pipe(release_pipe) == 0);
+	child = fork();
+	assert(child >= 0);
+	if (child == 0) {
+		struct sigaction sa;
+
+		close(ready_pipe[0]);
+		close(release_pipe[1]);
+		pending_sigcont_ready_fd = ready_pipe[1];
+		pending_sigcont_release_fd = release_pipe[0];
+		pending_sigcont_seen = 0;
+		memset(&sa, 0, sizeof(sa));
+		if (sigfillset(&sa.sa_mask) != 0)
+			_exit(107);
+		sa.sa_handler = pending_sigcont_stop_test_handler;
+		sa.sa_flags = 0;
+		if (sigaction(SIGTSTP, &sa, NULL) != 0)
+			_exit(108);
+		if (kill(getpid(), SIGTSTP) != 0)
+			_exit(109);
+		_exit(pending_sigcont_seen ? 0 : 110);
+	}
+
+	close(ready_pipe[1]);
+	close(release_pipe[0]);
+	assert(read(ready_pipe[0], &marker, 1) == 1);
+	assert(marker == 'R');
+	/* Deliver SIGCONT before the child installs its temporary handler. */
+	assert(kill(child, SIGCONT) == 0);
+	assert(write(release_pipe[1], &release, 1) == 1);
+	close(ready_pipe[0]);
+	close(release_pipe[1]);
+
+	for (attempts = 0; attempts < 500; attempts++) {
+		wait_result = waitpid(child, &status, WNOHANG);
+		if (wait_result == child)
+			break;
+		assert(wait_result == 0 || (wait_result < 0 && errno == EINTR));
+		usleep(10000);
+	}
+	if (attempts == 500) {
+		(void)kill(child, SIGKILL);
+		(void)waitpid(child, &status, 0);
+		assert(!"child lost early SIGCONT and remained in stop handler");
+	}
+	assert(WIFEXITED(status));
+	assert(WEXITSTATUS(status) == 0);
+}
+
 int main(void)
 {
 	test_collects_distinct_delayed_events();
@@ -175,5 +277,6 @@ int main(void)
 test_take_urgent_handles_restart_without_clearing_deferred_events();
 test_ignores_unhandled_signals_and_rejects_invalid_state();
 test_rejects_corrupt_pending_state();
+	test_pending_sigcont_during_handler_setup_is_delivered();
 	return 0;
 }
