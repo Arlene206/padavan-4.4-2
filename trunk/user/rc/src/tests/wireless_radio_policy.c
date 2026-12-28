@@ -2256,6 +2256,10 @@ test_bridge_membership_operation_status_preserves_errno(void)
 	    -ENODEV ||
 	    wireless_radio_bridge_membership_operation_status(0, -ENODEV, 0) !=
 	    0 ||
+	    wireless_radio_bridge_membership_operation_status(0, -1, ENODEV) !=
+	    0 ||
+	    wireless_radio_bridge_membership_operation_status(0, -1, EACCES) !=
+	    -EACCES ||
 	    wireless_radio_bridge_membership_operation_status(1, EACCES, 0) !=
 	    -EACCES ||
 	    wireless_radio_bridge_membership_operation_status(1, 0, EIO) != 0)

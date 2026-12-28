@@ -2323,23 +2323,29 @@ jobs:
               (rc / "tests/wireless_radio_policy.c").read_text()
           )
 
-          # A bridge-managed VIF stays attached until its down request is
-          # confirmed. Device removal (ENODEV) is already a completed stop.
+          # A bridge-managed VIF stays attached until down is confirmed.
+          # A detach race that reports ENODEV is already a completed detach.
           stop_body = "".join(function_body(
               source,
               "wireless_stop_interface(const char *ifname, const char *bridge_ifname)",
           ).split())
-          down_pos = stop_body.index("ret=wif_control(ifname,0);")
-          stop_gate = stop_body.index(
-              "if(!wireless_radio_interface_stop_succeeded(ret)){", down_pos
+          stop_order = (
+              "ret=wif_control(ifname,0);",
+              "if(!wireless_radio_interface_stop_succeeded(ret)){",
+              "if(ret==ENODEV){errno=0;return1;}",
+              "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
+              "operation_errno=errno;",
+              "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
+              "if(status!=0){errno=-status;",
           )
-          missing_gate = stop_body.index("if(ret==ENODEV)return1;", stop_gate)
-          detach_pos = stop_body.index(
-              "ret=br_add_del_if(IFNAME_BR,bridge_ifname,0);", missing_gate
+          assert all(marker in stop_body for marker in stop_order)
+          assert [stop_body.index(marker) for marker in stop_order] == sorted(
+              stop_body.index(marker) for marker in stop_order
           )
-          assert down_pos < stop_gate < missing_gate < detach_pos
-          assert "return0;" in stop_body[stop_gate:missing_gate]
-          assert "return1;" in stop_body[missing_gate:detach_pos]
+          assert "failed to detach %s from %s after shutdown" in stop_body
+          compact_tests = "".join((rc / "tests/wireless_radio_policy.c").read_text().split())
+          assert "wireless_radio_bridge_membership_operation_status(0,-1,ENODEV)" in compact_tests
+          assert "wireless_radio_bridge_membership_operation_status(0,-1,EACCES)" in compact_tests
 
           import re
           for signature in (
@@ -2571,26 +2577,28 @@ jobs:
           assert inic_check.rstrip().endswith("return 0;")
           assert "test_restart_failure_wait_status_is_normalized_and_sticky" in notification_test
 
-          stop_helper = function_body(
+          stop_helper = "".join(function_body(
               source,
-              "wireless_stop_interface(const char *ifname, const char *bridge_ifname)")
-          down_call = "ret = wif_control(ifname, 0)"
-          status_gate = "if (!wireless_radio_interface_stop_succeeded(ret))"
-          absent_gate = "if (ret == ENODEV)"
-          detach_call = "ret = br_add_del_if(IFNAME_BR, bridge_ifname, 0)"
-          assert down_call in stop_helper
-          assert status_gate in stop_helper
-          assert absent_gate in stop_helper
-          assert detach_call in stop_helper
-          assert stop_helper.index(down_call) < stop_helper.index(status_gate)
-          assert stop_helper.index(status_gate) < stop_helper.index(absent_gate)
-          assert stop_helper.index(absent_gate) < stop_helper.index(detach_call)
-          absent_branch = stop_helper[stop_helper.index(absent_gate):stop_helper.index(detach_call)]
-          assert "return 1;" in absent_branch
+              "wireless_stop_interface(const char *ifname, const char *bridge_ifname)",
+          ).split())
+          stop_order = (
+              "ret=wif_control(ifname,0)",
+              "if(!wireless_radio_interface_stop_succeeded(ret))",
+              "if(ret==ENODEV){errno=0;return1;}",
+              "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
+              "operation_errno=errno;",
+              "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
+              "if(status!=0){errno=-status;",
+          )
+          assert all(marker in stop_helper for marker in stop_order)
+          assert [stop_helper.index(marker) for marker in stop_order] == sorted(
+              stop_helper.index(marker) for marker in stop_order
+          )
           assert "failed to bring %s down before bridge detach" in stop_helper
           assert "failed to detach %s from %s after shutdown" in stop_helper
-          assert stop_helper.index(detach_call) < stop_helper.index("if (ret != 0)")
-          assert stop_helper.index("if (ret != 0)") < stop_helper.rindex("return 1;")
+          compact_tests = "".join((rc / "tests/wireless_radio_policy.c").read_text().split())
+          assert "wireless_radio_bridge_membership_operation_status(0,-1,ENODEV)" in compact_tests
+          assert "wireless_radio_bridge_membership_operation_status(0,-1,EACCES)" in compact_tests
 
           def assert_shutdown_calls(body, interfaces):
               normalized = " ".join(body.split())
@@ -3709,20 +3717,25 @@ jobs:
               "wireless_stop_interface(const char *ifname, const char *bridge_ifname)",
           )
           compact = "".join(body.split())
-          down = "ret=wif_control(ifname,0)"
-          status_gate = "if(!wireless_radio_interface_stop_succeeded(ret))"
-          absent = "if(ret==ENODEV)"
-          detach = "ret=br_add_del_if(IFNAME_BR,bridge_ifname,0)"
-          assert down in compact and status_gate in compact and absent in compact
-          assert detach in compact
-          assert compact.index(down) < compact.index(status_gate) < compact.index(absent) < compact.index(detach)
-          assert "return1;" in compact[compact.index(absent):compact.index(detach)]
-          assert "wireless_radio_interface_stop_succeeded" in policy
-          assert "operation_status == 0 || operation_status == ENODEV" in policy
-          assert "test_radio_interface_stop_accepts_absent_vifs_only" in tests
-          assert "wireless_radio_interface_stop_succeeded(ENODEV)" in tests
-          assert "wireless_radio_interface_stop_succeeded(EACCES)" in tests
-          print("Optional wireless VIF ENODEV shutdown contract: PASS")
+          stop_order = (
+              "ret=wif_control(ifname,0)",
+              "if(!wireless_radio_interface_stop_succeeded(ret))",
+              "if(ret==ENODEV){errno=0;return1;}",
+              "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
+              "operation_errno=errno;",
+              "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
+              "if(status!=0){errno=-status;",
+          )
+          assert all(marker in compact for marker in stop_order)
+          assert [compact.index(marker) for marker in stop_order] == sorted(
+              compact.index(marker) for marker in stop_order
+          )
+          compact_tests = "".join(tests.split())
+          assert "wireless_radio_bridge_membership_operation_status" in policy
+          assert "test_bridge_membership_operation_status_preserves_errno" in tests
+          assert "wireless_radio_bridge_membership_operation_status(0,-1,ENODEV)" in compact_tests
+          assert "wireless_radio_bridge_membership_operation_status(0,-1,EACCES)" in compact_tests
+          print("Optional wireless VIF ENODEV shutdown and bridge errno contract: PASS")
           PY
 
       - name: Verify RT3352 iNIC shutdown continues fail-safe teardown after monitor failure

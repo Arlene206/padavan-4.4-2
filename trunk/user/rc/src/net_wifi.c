@@ -474,7 +474,7 @@ wireless_guest_restart_fail_closed(int isolation_status)
 static int
 wireless_stop_interface(const char *ifname, const char *bridge_ifname)
 {
-	int ret;
+	int ret, operation_status, operation_errno, status;
 
 	ret = wif_control(ifname, 0);
 	if (!wireless_radio_interface_stop_succeeded(ret)) {
@@ -486,18 +486,28 @@ wireless_stop_interface(const char *ifname, const char *bridge_ifname)
 	/*
 	 * stop_wifi_all_* visits optional AP-client, WDS and guest VIF names.
 	 * An absent netdevice is already down and cannot still be a bridge port;
-	 * do not turn ENODEV from SIOCGIFFLAGS into a radio-shutdown failure.
+	 * do not turn ENODEV from either the down probe or bridge detach into a
+	 * radio-shutdown failure.
 	 */
-	if (ret == ENODEV)
+	if (ret == ENODEV) {
+		errno = 0;
 		return 1;
+	}
 
-	ret = br_add_del_if(IFNAME_BR, bridge_ifname, 0);
-	if (ret != 0) {
+	/* br_add_del_if() reports ioctl/socket failures as -1 plus errno. */
+	errno = 0;
+	operation_status = br_add_del_if(IFNAME_BR, bridge_ifname, 0);
+	operation_errno = errno;
+	status = wireless_radio_bridge_membership_operation_status(
+		0, operation_status, operation_errno);
+	if (status != 0) {
+		errno = -status;
 		logmessage(LOGNAME, "%s: failed to detach %s from %s after shutdown (status=%d)",
-			   __func__, bridge_ifname, IFNAME_BR, ret);
+			   __func__, bridge_ifname, IFNAME_BR, status);
 		return 0;
 	}
 
+	errno = 0;
 	return 1;
 }
 

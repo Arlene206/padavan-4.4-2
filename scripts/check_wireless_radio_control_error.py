@@ -355,6 +355,33 @@ def main() -> None:
         "missing AP-client optional bridge detach errno regression",
     )
 
+    # Shutdown uses the same -1/errno bridge normalization as APCLI rollback.
+    # A VIF can disappear after its down probe but before SIOCBRDELIF; that
+    # ENODEV is already detached, while other failures must remain fatal.
+    stop_interface = compact(function_body(
+        source, "wireless_stop_interface(const char *ifname, const char *bridge_ifname)"
+    ))
+    stop_order = (
+        "ret=wif_control(ifname,0)",
+        "if(!wireless_radio_interface_stop_succeeded(ret))",
+        "if(ret==ENODEV){errno=0;return1;}",
+        "errno=0;operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);",
+        "operation_errno=errno;",
+        "status=wireless_radio_bridge_membership_operation_status(0,operation_status,operation_errno);",
+        "if(status!=0){errno=-status;",
+    )
+    require(
+        all(marker in stop_interface for marker in stop_order) and
+        [stop_interface.index(marker) for marker in stop_order] ==
+        sorted(stop_interface.index(marker) for marker in stop_order),
+        "wireless shutdown must normalize bridge detach errno and tolerate a raced-away optional VIF",
+    )
+    require(
+        "wireless_radio_bridge_membership_operation_status(0,-1,ENODEV)" in compact(tests) and
+        "wireless_radio_bridge_membership_operation_status(0,-1,EACCES)" in compact(tests),
+        "missing wireless shutdown bridge-detach ENODEV/errno regression",
+    )
+
     print("Wireless radio-control exact error propagation and AP startup rollback contract: PASS")
 
 
