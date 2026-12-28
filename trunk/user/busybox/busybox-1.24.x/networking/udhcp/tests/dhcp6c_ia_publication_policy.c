@@ -361,6 +361,12 @@ test_no_resource_status_rejects_IA_leases(void)
 static void
 test_nested_resource_status_requires_success_before_lease_update(void)
 {
+	/* Only the NUM16 representation of the Status Code option is applicable. */
+	assert(dhcp6c_ia_resource_status_entry_is_applicable(1, 1));
+	assert(!dhcp6c_ia_resource_status_entry_is_applicable(0, 1));
+	assert(!dhcp6c_ia_resource_status_entry_is_applicable(1, 0));
+	assert(!dhcp6c_ia_resource_status_entry_is_applicable(0, 0));
+
 	/* No nested Status Code is implicit Success; explicit failures are not. */
 	assert(dhcp6c_ia_resource_status_allows_lease_update(0U));
 	assert(!dhcp6c_ia_resource_status_allows_lease_update(1U));

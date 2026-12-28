@@ -890,7 +890,10 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 	 * this resource unless every explicit nested status is Success.
 	 */
 	TAILQ_FOREACH(status, &lv->sublist, link) {
-		if (status->lvtype != DHCP6_LISTVAL_NUM16)
+		/* Ignore non-Status-Code suboptions, even if their payload is NUM16. */
+		if (!dhcp6c_ia_resource_status_entry_is_applicable(
+		    status->dh6optype == D6_OPT_STATUS_CODE,
+		    status->lvtype == DHCP6_LISTVAL_NUM16))
 			continue;
 		if (!dhcp6c_ia_resource_status_allows_lease_update(
 		    status->val_num16)) {

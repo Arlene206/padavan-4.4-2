@@ -181,6 +181,12 @@ add_ifprefix = function_body(ia, "static int add_ifprefix(struct iaprefix *iapre
 assert "struct dhcp6_listval *status;" in update_prefix
 assert "TAILQ_FOREACH(status, &lv->sublist, link)" in update_prefix
 assert "dhcp6c_ia_resource_status_allows_lease_update(" in update_prefix
+assert "dhcp6c_ia_resource_status_entry_is_applicable(" in update_prefix
+assert "status->dh6optype == D6_OPT_STATUS_CODE" in update_prefix
+assert "status->lvtype == DHCP6_LISTVAL_NUM16" in update_prefix
+assert "dhcp6c_ia_resource_status_entry_is_applicable" in policy
+assert "dhcp6c_ia_resource_status_entry_is_applicable(1, 1)" in test
+assert "dhcp6c_ia_resource_status_entry_is_applicable(1, 0)" in test
 resource_status_compact = "".join(update_prefix.split())
 resource_scan = resource_status_compact.index("TAILQ_FOREACH(status,&lv->sublist,link)")
 resource_reject = resource_status_compact.index("if(!dhcp6c_ia_resource_status_allows_lease_update(", resource_scan)

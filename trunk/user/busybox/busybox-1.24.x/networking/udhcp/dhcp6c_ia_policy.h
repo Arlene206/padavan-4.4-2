@@ -31,6 +31,14 @@ dhcp6c_ia_resource_status_allows_lease_update(uint16_t status_code)
 	return status_code == 0U;
 }
 
+/* Other nested numeric options are not IAADDR/IAPREFIX Status Codes. */
+static inline int
+dhcp6c_ia_resource_status_entry_is_applicable(int is_status_code,
+					       int is_num16)
+{
+	return is_status_code && is_num16;
+}
+
 /*
  * A REQUEST exchange has MRC=10 and MRT=30 seconds. Its ten jittered
  * retransmission intervals can span about 196 seconds; leave four minutes
