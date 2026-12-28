@@ -14,6 +14,7 @@ tr -d '\r' < "$repo_root/trunk/user/frp/frp_script.sh" |
 	-e '/^frp_prepare_runtime_dir()$/,/^}/p' \
 	-e '/^frp_create_private_stage_dir()$/,/^}/p' \
 	-e '/^frp_validate_config_target()$/,/^}/p' \
+	-e '/^frp_validate_published_config()$/,/^}/p' \
 	-e '/^frp_stage_client_config()$/,/^}/p' \
 	-e '/^frp_stage_server_config()$/,/^}/p' \
 	-e '/^frp_publish_staged_config()$/,/^}/p' \
@@ -168,6 +169,31 @@ grep -Fqx "dashboard_user = $frp_dashboard_user" "$frp_server_tmp" ||
 	fail "Dashboard user was not substituted into the staged config"
 grep -Fqx "dashboard_pwd = $frp_dashboard_password" "$frp_server_tmp" ||
 	fail "Dashboard password was not substituted into the staged config"
+
+# launch mode accepts only private, owner-pinned, single-link regular config files.
+frp_published_fixture="$frp_runtime_dir/myfrpc.ini"
+printf 'published config\n' > "$frp_published_fixture"
+chmod 0600 "$frp_published_fixture"
+frp_validate_published_config "$frp_published_fixture" "$(id -u)" ||
+	fail "valid private published config was rejected"
+chmod 0644 "$frp_published_fixture"
+if frp_validate_published_config "$frp_published_fixture" "$(id -u)"; then
+	fail "world-readable published config was accepted"
+fi
+chmod 0600 "$frp_published_fixture"
+ln "$frp_published_fixture" "$frp_runtime_dir/published-hardlink"
+if frp_validate_published_config "$frp_published_fixture" "$(id -u)"; then
+	fail "hard-linked published config was accepted"
+fi
+rm -f "$frp_runtime_dir/published-hardlink"
+mv "$frp_published_fixture" "$frp_runtime_dir/published-target"
+ln -s "$frp_runtime_dir/published-target" "$frp_published_fixture"
+if frp_validate_published_config "$frp_published_fixture" "$(id -u)"; then
+	fail "symlink published config was accepted"
+fi
+rm -f "$frp_published_fixture"
+mv "$frp_runtime_dir/published-target" "$frp_published_fixture"
+echo "FRP launch mode revalidates config ownership, privacy and link count: PASS"
 
 # Same-directory rename replaces each complete config and keeps mode 0600.
 printf 'old client config\n' > "$frp_runtime_dir/myfrpc.ini"

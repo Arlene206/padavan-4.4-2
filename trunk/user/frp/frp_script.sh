@@ -3,6 +3,10 @@
 # FRP runtime configs contain the shared token and (for FRPS) dashboard
 # credentials. Change all placeholders before enabling either service.
 umask 077
+frp_script_mode=${1:-start}
+case "${1:-}" in
+	start|prepare|launch) shift ;;
+esac
 frp_read_enable_selectors()
 {
 	frpc_enable=$(nvram get_checked frpc_enable) || return $?
@@ -11,13 +15,28 @@ frp_read_enable_selectors()
 	case "$frps_enable" in 0|1) ;; *) return 1 ;; esac
 	return 0
 }
-if frp_read_enable_selectors; then
-	:
-else
-	frp_enable_read_status=$?
-	logger -t "frp" "无法可靠读取FRP启用状态，拒绝生成配置或启动服务。"
-	exit "$frp_enable_read_status"
-fi
+case "$frp_script_mode" in
+	start)
+		[ "$#" -eq 0 ] || exit 2
+		if frp_read_enable_selectors; then
+			:
+		else
+			frp_enable_read_status=$?
+			logger -t "frp" "无法可靠读取FRP启用状态，拒绝生成配置或启动服务。"
+			exit "$frp_enable_read_status"
+		fi
+		;;
+	prepare|launch)
+		[ "$#" -eq 2 ] || exit 2
+		frpc_enable=$1
+		frps_enable=$2
+		case "$frpc_enable" in 0|1) ;; *) exit 2 ;; esac
+		case "$frps_enable" in 0|1) ;; *) exit 2 ;; esac
+		;;
+	*)
+		exit 2
+		;;
+esac
 frp_token='CHANGE_ME_TO_A_UNIQUE_RANDOM_TOKEN'
 frp_dashboard_user='CHANGE_ME'
 frp_dashboard_password='CHANGE_ME_TO_A_UNIQUE_PASSWORD'
@@ -124,6 +143,22 @@ frp_validate_config_target()
 		return 1
 	fi
 	return 0
+}
+
+# launch mode only consumes configs that completed the earlier prepare phase.
+# Require a root-owned, private, single-link regular file before any daemon exec.
+frp_validate_published_config()
+{
+	frp_published_path="$1"
+	frp_published_owner=${2:-0}
+	frp_config_target="$frp_published_path"
+	frp_validate_config_target "$frp_published_path" || return 1
+	frp_published_info=$(stat -c '%u %a %h' "$frp_published_path") || return 1
+	set -- $frp_published_info
+	[ "$#" -eq 3 ] &&
+		[ "$1" = "$frp_published_owner" ] &&
+		[ "$2" = 600 ] &&
+		[ "$3" = 1 ]
 }
 
 frp_stage_client_config()
@@ -373,44 +408,67 @@ trap 'exit 1' HUP INT TERM
 # The serialized launcher owns stop-before-start and disabled cleanup.
 # Do not signal by comm name here: only frp.sh stops exact owned argv.
 
-if ! frp_validate_credentials; then
-	logger -t "frp" "FRP令牌或Dashboard凭据仍为示例值或不符合安全格式，拒绝启动。"
-	exit 1
-fi
-if ! frp_prepare_runtime_dir "$frp_runtime_dir" 0; then
-	logger -t "frp" "FRP运行目录不是root拥有的安全目录，拒绝写入配置。"
-	exit 1
+if [ "$frp_script_mode" = "launch" ]; then
+	# Do not reread NVRAM or publish configuration after the old daemons stop.
+	# Revalidate the prepared files to reject path, ownership, mode or link races.
+	if ! frp_prepare_runtime_dir "$frp_runtime_dir" 0; then
+		logger -t "frp" "FRP运行目录不再满足安全要求，拒绝启动。"
+		exit 1
+	fi
+	if [ "$frpc_enable" = "1" ] &&
+	   ! frp_validate_published_config "$frp_runtime_dir/myfrpc.ini" 0; then
+		logger -t "frp" "FRPC已发布配置不再满足安全要求，拒绝启动。"
+		exit 1
+	fi
+	if [ "$frps_enable" = "1" ] &&
+	   ! frp_validate_published_config "$frp_runtime_dir/myfrps.ini" 0; then
+		logger -t "frp" "FRPS已发布配置不再满足安全要求，拒绝启动。"
+		exit 1
+	fi
+else
+	if ! frp_validate_credentials; then
+		logger -t "frp" "FRP令牌或Dashboard凭据仍为示例值或不符合安全格式，拒绝启动。"
+		exit 1
+	fi
+	if ! frp_prepare_runtime_dir "$frp_runtime_dir" 0; then
+		logger -t "frp" "FRP运行目录不是root拥有的安全目录，拒绝写入配置。"
+		exit 1
+	fi
+
+	# Validate every destination and stage every enabled config before replacing
+	# any live config or stopping a currently running daemon.
+	if [ "$frpc_enable" = "1" ]; then
+		frp_validate_config_target "$frp_runtime_dir/myfrpc.ini" || {
+			logger -t "frp" "FRPC配置目标不是安全的普通文件路径。"
+			exit 1
+		}
+		frp_stage_client_config || {
+			logger -t "frp" "FRPC配置暂存失败，保留现有配置和运行中的服务。"
+			exit 1
+		}
+	fi
+	if [ "$frps_enable" = "1" ]; then
+		frp_validate_config_target "$frp_runtime_dir/myfrps.ini" || {
+			logger -t "frp" "FRPS配置目标不是安全的普通文件路径。"
+			exit 1
+		}
+		frp_stage_server_config || {
+			logger -t "frp" "FRPS配置暂存失败，保留现有配置和运行中的服务。"
+			exit 1
+		}
+	fi
+
+	if ! frp_publish_enabled_configs; then
+		logger -t "frp" "FRP配置对发布失败，拒绝启动服务。"
+		exit 1
+	fi
+	if [ "$frp_script_mode" = "prepare" ]; then
+		exit 0
+	fi
 fi
 
-# Validate every destination and stage every enabled config before replacing
-# any live config or stopping a currently running daemon.
-if [ "$frpc_enable" = "1" ]; then
-	frp_validate_config_target "$frp_runtime_dir/myfrpc.ini" || {
-		logger -t "frp" "FRPC配置目标不是安全的普通文件路径。"
-		exit 1
-	}
-	frp_stage_client_config || {
-		logger -t "frp" "FRPC配置暂存失败，保留现有配置和运行中的服务。"
-		exit 1
-	}
-fi
-if [ "$frps_enable" = "1" ]; then
-	frp_validate_config_target "$frp_runtime_dir/myfrps.ini" || {
-		logger -t "frp" "FRPS配置目标不是安全的普通文件路径。"
-		exit 1
-	}
-	frp_stage_server_config || {
-		logger -t "frp" "FRPS配置暂存失败，保留现有配置和运行中的服务。"
-		exit 1
-	}
-fi
-
-if ! frp_publish_enabled_configs; then
-	logger -t "frp" "FRP配置对发布失败，拒绝启动服务。"
-	exit 1
-fi
-
-# The lifecycle-locked launcher has already stopped exact owned daemons.
+# start remains backward-compatible and performs both phases in one process.
+# The serialized launcher separates prepare and launch around safe teardown.
 if [ "$frpc_enable" = "1" ]; then
 	frpc -c "$frp_runtime_dir/myfrpc.ini" 2>&1 &
 fi

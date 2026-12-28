@@ -411,7 +411,7 @@ frp_run_script()
 		logger -t "frp" "无法将FRP配置脚本收紧为仅所有者可访问，拒绝执行。"
 		return 1
 	fi
-	/bin/sh "$frp_script_path" 9>&-
+	/bin/sh "$frp_script_path" "$@" 9>&-
 }
 
 # Add/remove only FRP's exact watchdog entry. Stage outside the crontabs scan
@@ -524,23 +524,25 @@ frp_wait_started()
 	return 1
 }
 
-frp_start ()
+frp_prepare_start_config()
 {
-	if [ "$frpc_enable" = "0" ] && [ "$frps_enable" = "0" ]; then
-		frp_close
-		return $?
+	if frp_run_script prepare "$frpc_enable" "$frps_enable"; then
+		return 0
+	else
+		frp_prepare_status=$?
 	fi
+	logger -t "frp" "FRP启动配置预检失败(status=$frp_prepare_status)，保留现有守护进程和watchdog。"
+	return "$frp_prepare_status"
+}
 
-	if ! frp_stop_daemons; then
-		logger -t "frp" "旧FRP进程未能安全停止，拒绝启动替代实例。"
-		return 1
-	fi
-	if frp_run_script; then
+frp_launch_prepared()
+{
+	if frp_run_script launch "$frpc_enable" "$frps_enable"; then
 		:
 	else
 		frp_launch_status=$?
-		logger -t "frp" "FRP启动脚本执行失败(status=$frp_launch_status)，保留现有crontab。"
-		frp_stop_daemons || logger -t "frp" "启动脚本失败后的FRP残留进程清理未完成。"
+		logger -t "frp" "FRP启动阶段失败(status=$frp_launch_status)，保留已验证配置。"
+		frp_stop_daemons || logger -t "frp" "启动阶段失败后的FRP残留进程清理未完成。"
 		return "$frp_launch_status"
 	fi
 	if ! frp_wait_started; then
@@ -556,6 +558,50 @@ frp_start ()
 	[ "$frpc_enable" != "1" ] || logger -t "frp" "frpc启动成功"
 	[ "$frps_enable" != "1" ] || logger -t "frp" "frps启动成功"
 	return 0
+}
+
+frp_start ()
+{
+	if [ "$frpc_enable" = "0" ] && [ "$frps_enable" = "0" ]; then
+		frp_close
+		return $?
+	fi
+
+	if frp_prepare_start_config; then
+		:
+	else
+		frp_prepare_status=$?
+		return "$frp_prepare_status"
+	fi
+	if ! frp_stop_daemons; then
+		logger -t "frp" "旧FRP进程未能安全停止，拒绝启动替代实例。"
+		return 1
+	fi
+	frp_launch_prepared
+}
+
+frp_restart ()
+{
+	if [ "$frpc_enable" = "0" ] && [ "$frps_enable" = "0" ]; then
+		frp_close
+		return $?
+	fi
+
+	# Config/NVRAM/filesystem checks must finish before removing watchdog
+	# supervision or stopping either currently healthy daemon.
+	if frp_prepare_start_config; then
+		:
+	else
+		frp_prepare_status=$?
+		return "$frp_prepare_status"
+	fi
+	if frp_close; then
+		:
+	else
+		frp_restart_stop_status=$?
+		return "$frp_restart_stop_status"
+	fi
+	frp_launch_prepared
 }
 
 frp_any_running()
@@ -990,8 +1036,7 @@ frp_lifecycle_locked_action()
 			frp_close
 			;;
 		restart)
-			frp_close || return $?
-			frp_start
+			frp_restart
 			;;
 		C)
 			check_frp

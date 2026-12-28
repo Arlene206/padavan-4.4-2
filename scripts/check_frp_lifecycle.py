@@ -166,20 +166,34 @@ require('FRP_WATCHDOG_CRON=' in source and
 start = function_body(source, "frp_start ()")
 disabled_guard = 'if [ "$frpc_enable" = "0" ] && [ "$frps_enable" = "0" ]; then'
 require(disabled_guard in start and
-        start.index(disabled_guard) < start.index("frp_run_script") and
-        "frp_close" in start[start.index(disabled_guard):start.index("frp_run_script")],
+        start.index(disabled_guard) < start.index("frp_prepare_start_config") and
+        "frp_close" in start[start.index(disabled_guard):start.index("frp_prepare_start_config")],
         "a start request with both FRP roles disabled must clean up without running user code")
-require(start.index("frp_stop_daemons") < start.index("frp_run_script") <
-        start.index("frp_wait_started") < start.index("frp_manage_watchdog_cron add"),
-        "FRP start must stop owned daemons, launch, verify bounded readiness, then publish watchdog")
-launch_failure = start[start.index("if frp_run_script; then"):start.index("if ! frp_wait_started; then")]
+prepare_start = function_body(source, "frp_prepare_start_config()")
+launch_prepared = function_body(source, "frp_launch_prepared()")
+restart = function_body(source, "frp_restart ()")
+require(prepare_start.index("frp_run_script prepare") >= 0 and
+        start.index("frp_prepare_start_config") < start.index("frp_stop_daemons") <
+        start.index("frp_launch_prepared"),
+        "FRP start must preflight config before stopping owned daemons")
+require(restart.index("frp_prepare_start_config") < restart.index("frp_close") <
+        restart.index("frp_launch_prepared"),
+        "FRP restart must preflight before removing watchdog or stopping daemons")
+require(launch_prepared.index("frp_run_script launch") <
+        launch_prepared.index("frp_wait_started") <
+        launch_prepared.index("frp_manage_watchdog_cron add"),
+        "FRP launch must verify bounded readiness before publishing watchdog")
+launch_failure = launch_prepared[launch_prepared.index("if frp_run_script launch"):launch_prepared.index("if ! frp_wait_started; then")]
 require('frp_launch_status=$?' in launch_failure and
         'frp_stop_daemons || logger' in launch_failure and
-        'return "$frp_launch_status"' in launch_failure,
-        "FRP launcher failure must roll back partially started roles and preserve the launcher status")
+        'return "$frp_launch_status"' in launch_failure and
+        'frp_prepare_status=$?' in prepare_start and
+        '保留现有守护进程和watchdog' in prepare_start,
+        "FRP launch failure must roll back partial roles and preflight failure must preserve current service")
 require("FRP launcher failure rolls back partially started roles and preserves exit status: PASS" in
-        (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text(),
-        "FRP lifecycle regression must cover partial launcher failure cleanup")
+        (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text() and
+        "FRP restart preflight preserves healthy daemons and watchdog on config failure: PASS" in test,
+        "FRP lifecycle regression must cover partial launch rollback and restart preflight preservation")
 require("FRP_START_WAIT_ATTEMPTS=5" in source and
         "frp_service_running frpc" in function_body(source, "frp_wait_started()") and
         "frp_service_running frps" in function_body(source, "frp_wait_started()"),
@@ -329,8 +343,9 @@ require(lock_execute.index("flock -n 9") < lock_execute.index('"$@"') <
         "FRP lifecycle lock must enclose the complete operation and release afterward")
 lock_action = function_body(source, "frp_lifecycle_locked_action()")
 require("frp_refresh_nvram_state" in lock_action and
-        "frp_close || return $?" in lock_action and
-        "frp_start" in lock_action and "check_frp" in lock_action,
+        "frp_close" in lock_action and
+        "frp_start" in lock_action and "frp_restart" in lock_action and
+        "check_frp" in lock_action,
         "start/stop/restart/watchdog actions must share one refreshed locked dispatcher")
 lock_run = function_body(source, "frp_lifecycle_lock_run()")
 require("frp_lifecycle_lock_prepare" in lock_run and
@@ -344,7 +359,7 @@ require('command() { return 127; }' in lock_test and
         "missing flock status changed" in lock_test,
         "FRP lock regression must cover ash without command builtin and missing flock")
 run_script = function_body(source, "frp_run_script()")
-require('/bin/sh "$frp_script_path" 9>&-' in run_script,
+require('/bin/sh "$frp_script_path" "$@" 9>&-' in run_script,
         "operator script and daemon children must not retain the launcher lock descriptor")
 for marker in ("stable private inode", "symlink lock path", "hard-linked lock path",
                "contended lock action", "action failure status", "inherited lock FD 9"):
@@ -406,7 +421,7 @@ for path in paths:
 run_script = function_body(source, "frp_run_script()")
 require('[ -L "$frp_script_path" ]' in run_script and
         '[ ! -f "$frp_script_path" ]' in run_script and
-        '/bin/sh "$frp_script_path" 9>&-' in run_script,
+        '/bin/sh "$frp_script_path" "$@" 9>&-' in run_script,
         "FRP runner must refuse symlink/non-regular custom scripts before root execution")
 
 # Shutdown/reboot must stop both daemons regardless of their enable flags.
@@ -757,11 +772,28 @@ require('[ -L "$frp_check_dir" ]' in runtime_dir and
         'chmod 700 "$frp_check_dir"' in runtime_dir,
         "FRP runtime directory must reject symlinks/non-root ownership and enforce mode 0700")
 validate_credentials = function_body(frp_template, "frp_validate_credentials()")
+validate_published = function_body(frp_template, "frp_validate_published_config()")
 require("CHANGE_ME_TO_A_UNIQUE_RANDOM_TOKEN" in validate_credentials and
         "CHANGE_ME_TO_A_UNIQUE_PASSWORD" in validate_credentials and
         '${#frp_token}' in validate_credentials and
         '${#frp_dashboard_password}' in validate_credentials,
         "FRP must fail closed on sample credentials and short/unsafe values")
+require('frp_script_mode=${1:-start}' in frp_template and
+        'prepare|launch)' in frp_template and
+        '[ "$#" -eq 2 ] || exit 2' in frp_template and
+        'if [ "$frp_script_mode" = "prepare" ]; then' in frp_template and
+        'if [ "$frp_script_mode" = "launch" ]; then' in frp_template,
+        "FRP script must retain default mode and expose strict prepare/launch operations")
+require("stat -c '%u %a %h'" in validate_published and
+        '[ "$2" = 600 ]' in validate_published and
+        '[ "$3" = 1 ]' in validate_published,
+        "FRP launch mode must require private single-link published configs")
+launch_mode = frp_template[frp_template.index('if [ "$frp_script_mode" = "launch" ]; then'):]
+require('frp_validate_published_config "$frp_runtime_dir/myfrpc.ini" 0' in launch_mode and
+        'frp_validate_published_config "$frp_runtime_dir/myfrps.ini" 0' in launch_mode and
+        launch_mode.index('frp_validate_published_config "$frp_runtime_dir/myfrpc.ini" 0') <
+        launch_mode.index('frpc -c "$frp_runtime_dir/myfrpc.ini"'),
+        "FRP launch must validate enabled config files before starting either daemon")
 client_stage = function_body(frp_template, "frp_stage_client_config()")
 server_stage = function_body(frp_template, "frp_stage_server_config()")
 for body, name, role in ((client_stage, "myfrpc.ini", "client"),
@@ -793,6 +825,7 @@ require('[ -n "$frp_client_backup" ] && [ -e "$frp_client_backup" ]' in rollback
         'rmdir "$frp_server_stage_dir"' in function_body(frp_template, "frp_cleanup_config_stages()"),
         "FRP pair rollback and EXIT cleanup must restore old files and retain backups if recovery fails")
 for marker in ("FRP private runtime directory and credential config publication: PASS",
+               "FRP launch mode revalidates config ownership, privacy and link count: PASS",
                "Exclusive mkdir allocation retries collisions",
                "private staging allocation failure",
                "FRP private backup allocation failure preserves both live configs: PASS",

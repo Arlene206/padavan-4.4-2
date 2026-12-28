@@ -142,6 +142,7 @@ kill()
 {
 	signal="$1"
 	pid="$2"
+	printf '%s:%s\n' "$signal" "$pid" >> "$ACTION_LOG"
 	case "$signal:$pid" in
 		-TERM:301) [ "$CLIENT_TERM" = "1" ] && remove_process 301 ;;
 		-TERM:302) [ "$SERVER_TERM" = "1" ] && remove_process 302 ;;
@@ -160,31 +161,61 @@ sleep()
 	fi
 	return 0
 }
+PREPARE_CALLS=0
+TEST_PREPARE_STATUS=0
+TEST_REQUIRE_OLD_PROCESSES_STOPPED=0
+ACTION_LOG="$test_root/lifecycle-actions"
+: > "$ACTION_LOG"
 frp_run_script()
 {
-	LAUNCH_CALLS=$((LAUNCH_CALLS + 1))
-	case "$TEST_LAUNCH_MODE" in
-		immediate)
-			[ "$frpc_enable" != "1" ] || add_process 301 frpc /tmp/frp/myfrpc.ini
-			[ "$frps_enable" != "1" ] || add_process 302 frps /tmp/frp/myfrps.ini
+	case "$1" in
+		prepare)
+			PREPARE_CALLS=$((PREPARE_CALLS + 1))
+			[ "$#" -eq 3 ] || return 2
+			[ "$2" = "$frpc_enable" ] && [ "$3" = "$frps_enable" ] || return 2
+			printf 'prepare\n' >> "$ACTION_LOG"
+			return "$TEST_PREPARE_STATUS"
 			;;
-		delayed) : ;;
-		partial)
-			[ "$frpc_enable" != "1" ] || add_process 301 frpc /tmp/frp/myfrpc.ini
-			;;
-		partial-fail)
-			[ "$frpc_enable" != "1" ] || add_process 301 frpc /tmp/frp/myfrpc.ini
-			return 23
+		launch)
+			LAUNCH_CALLS=$((LAUNCH_CALLS + 1))
+			[ "$#" -eq 3 ] || return 2
+			[ "$2" = "$frpc_enable" ] && [ "$3" = "$frps_enable" ] || return 2
+			printf 'launch\n' >> "$ACTION_LOG"
+			if [ "$TEST_REQUIRE_OLD_PROCESSES_STOPPED" = "1" ] &&
+			   { [ -d "$FRP_PROC_ROOT/301" ] || [ -d "$FRP_PROC_ROOT/302" ]; }; then
+				return 61
+			fi
+			case "$TEST_LAUNCH_MODE" in
+				immediate)
+					[ "$frpc_enable" != "1" ] || add_process 301 frpc /tmp/frp/myfrpc.ini
+					[ "$frps_enable" != "1" ] || add_process 302 frps /tmp/frp/myfrps.ini
+					;;
+				delayed) : ;;
+				partial)
+					[ "$frpc_enable" != "1" ] || add_process 301 frpc /tmp/frp/myfrpc.ini
+					;;
+				partial-fail)
+					[ "$frpc_enable" != "1" ] || add_process 301 frpc /tmp/frp/myfrpc.ini
+					return 23
+					;;
+				*) return 2 ;;
+			esac
+			return 0
 			;;
 		*) return 2 ;;
 	esac
-	return 0
 }
 frp_manage_watchdog_cron()
 {
 	case "$1" in
-		add) WATCHDOG_ADDS=$((WATCHDOG_ADDS + 1)) ;;
-		remove) WATCHDOG_REMOVES=$((WATCHDOG_REMOVES + 1)) ;;
+		add)
+			WATCHDOG_ADDS=$((WATCHDOG_ADDS + 1))
+			printf 'watchdog-add\n' >> "$ACTION_LOG"
+			;;
+		remove)
+			WATCHDOG_REMOVES=$((WATCHDOG_REMOVES + 1))
+			printf 'watchdog-remove\n' >> "$ACTION_LOG"
+			;;
 		*) return 2 ;;
 	esac
 	return 0
@@ -198,8 +229,8 @@ expect_check_notify()
 	check_frp || fail "$label: check_frp propagated a notification failure"
 	[ "$NOTIFY_CALLS" -eq "$expected" ] ||
 		fail "$label: expected $expected PID1 notification(s), got $NOTIFY_CALLS"
-	[ "$LAUNCH_CALLS" -eq 0 ] ||
-		fail "$label: watchdog launched FRP without passing through PID1"
+	[ "$LAUNCH_CALLS" -eq 0 ] && [ "$PREPARE_CALLS" -eq 0 ] ||
+		fail "$label: watchdog launched or prepared FRP without passing through PID1"
 }
 
 clear_processes
@@ -360,5 +391,50 @@ frp_start || fail "server-only readiness failed"
 frp_service_running frps || fail "server-only daemon is absent"
 frp_service_running frpc && fail "disabled client was unexpectedly started"
 
+# Restart must finish config/NVRAM/filesystem preflight before watchdog or daemon teardown.
+clear_processes
+add_process 301 frpc /tmp/frp/myfrpc.ini
+add_process 302 frps /tmp/frp/myfrps.ini
+frpc_enable=1
+frps_enable=1
+TEST_LAUNCH_MODE=immediate
+TEST_PREPARE_STATUS=73
+TEST_REQUIRE_OLD_PROCESSES_STOPPED=0
+PREPARE_CALLS=0
+LAUNCH_CALLS=0
+WATCHDOG_REMOVES=0
+WATCHDOG_ADDS=0
+: > "$ACTION_LOG"
+if frp_lifecycle_locked_action restart; then
+	fail "restart ignored a failed config preflight"
+else
+	restart_status=$?
+fi
+[ "$restart_status" -eq 73 ] || fail "restart did not preserve the config preflight status"
+[ "$PREPARE_CALLS" -eq 1 ] && [ "$LAUNCH_CALLS" -eq 0 ] || fail "restart launched without a successful preflight"
+[ "$WATCHDOG_REMOVES" -eq 0 ] && [ "$WATCHDOG_ADDS" -eq 0 ] || fail "failed restart preflight changed watchdog supervision"
+[ -d "$FRP_PROC_ROOT/301" ] && [ -d "$FRP_PROC_ROOT/302" ] || fail "failed restart preflight stopped a healthy FRP role"
+[ "$(cat "$ACTION_LOG")" = prepare ] || fail "failed restart preflight performed work beyond config validation"
+
+TEST_PREPARE_STATUS=0
+TEST_REQUIRE_OLD_PROCESSES_STOPPED=1
+PREPARE_CALLS=0
+LAUNCH_CALLS=0
+WATCHDOG_REMOVES=0
+WATCHDOG_ADDS=0
+: > "$ACTION_LOG"
+frp_lifecycle_locked_action restart || fail "restart with valid preflight did not complete"
+[ "$PREPARE_CALLS" -eq 1 ] && [ "$LAUNCH_CALLS" -eq 1 ] || fail "valid restart did not use exactly one prepare and launch phase"
+[ "$WATCHDOG_REMOVES" -eq 1 ] && [ "$WATCHDOG_ADDS" -eq 1 ] || fail "valid restart did not replace watchdog supervision once"
+frp_service_running frpc || fail "valid restart did not relaunch FRPC"
+frp_service_running frps || fail "valid restart did not relaunch FRPS"
+[ "$(sed -n '1p' "$ACTION_LOG")" = prepare ] || fail "restart did not preflight before teardown"
+[ "$(grep -n '^watchdog-remove
+echo "FRP asynchronous daemon startup uses bounded readiness and fail-closed cleanup: PASS"
+ "$ACTION_LOG" | cut -d: -f1)" -lt "$(grep -n '^launch
+echo "FRP asynchronous daemon startup uses bounded readiness and fail-closed cleanup: PASS"
+ "$ACTION_LOG" | cut -d: -f1)" ] || fail "restart launched before removing old watchdog"
+grep -Eq '^-TERM:' "$ACTION_LOG" || fail "restart launch occurred without stopping old daemon generations"
+echo "FRP restart preflight preserves healthy daemons and watchdog on config failure: PASS"
 echo "FRP watchdog detects missing roles and queues one PID1 notification: PASS"
 echo "FRP asynchronous daemon startup uses bounded readiness and fail-closed cleanup: PASS"
