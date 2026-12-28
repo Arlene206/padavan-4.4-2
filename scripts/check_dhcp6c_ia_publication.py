@@ -220,7 +220,19 @@ assert "ia->t2 = ia->reply.t2;" in update_ia
 assert "dhcp6c_ia_reply_mark_applied(&ia->reply, ia->t1, ia->t2," in update_ia
 assert "ia->reply.t1_relative" in update_ia
 assert "dhcp6c_ia_lifetime_remaining(ia->t1, elapsed_ms" in update_ia
-assert "int ia_error = 0, update_status;" in update_ia
+assert "int ia_error = 0, update_status, timer_status;" in update_ia
+assert "dhcp6c_ia_timer_values_status" in policy
+assert "dhcp6c_ia_timer_values_status" in test
+assert "test_invalid_ia_timer_values_keep_reply_retryable" in test
+assert "test_invalid_ia_timer_values_keep_reply_retryable();" in test
+assert "timer_status = dhcp6c_ia_timer_values_status(" in update_ia
+invalid_timer = update_ia.index("if (timer_status != 0)")
+invalid_timer_status = update_ia.index(
+    "first_error = dhcp6c_ia_first_error(first_error, timer_status);",
+    invalid_timer)
+invalid_timer_skip = update_ia.index("continue;", invalid_timer_status)
+assert invalid_timer < invalid_timer_status < invalid_timer_skip
+assert "retaining Reply for retry" in update_ia
 assert "dhcp6c_ia_first_error(ia_error" in update_ia
 assert "first_error = dhcp6c_ia_first_error(first_error, ia_error);" in update_ia
 assert "if (ia_error != 0)" in update_ia

@@ -184,7 +184,7 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 	struct dhcp6_listval *iav, *siav;
 
 	TAILQ_FOREACH(iav, iahead, link) {
-		int ia_error = 0, update_status;
+		int ia_error = 0, update_status, timer_status;
 		int is_renew_or_rebind, is_request, no_binding_found = 0;
 		int new_reply;
 		unsigned long long elapsed_ms;
@@ -204,9 +204,13 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 		 * [RFC3315 22.4]
 		 * We apply the same rule to IA_PD as well.
 		 */
-		if (iav->val_ia.t2 != 0 && iav->val_ia.t1 > iav->val_ia.t2) {
-			bb_info_msg("invalid IA: T1(%u) > T2(%u)",
-			    iav->val_ia.t1, iav->val_ia.t2);
+		timer_status = dhcp6c_ia_timer_values_status(
+			iav->val_ia.t1, iav->val_ia.t2);
+		if (timer_status != 0) {
+			first_error = dhcp6c_ia_first_error(first_error, timer_status);
+			bb_error_msg("discarding %s-%u with invalid T1(%u) > T2(%u); retaining Reply for retry",
+				dhcp6optstr(iac->type), iac->iaid,
+				iav->val_ia.t1, iav->val_ia.t2);
 			continue;
 		}
 

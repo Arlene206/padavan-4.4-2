@@ -286,6 +286,24 @@ test_config_reload_waits_for_pending_ia_and_release_cleanup(void)
 }
 
 static void
+test_invalid_ia_timer_values_keep_reply_retryable(void)
+{
+	int status;
+
+	assert(dhcp6c_ia_timer_values_status(0U, 0U) == 0);
+	assert(dhcp6c_ia_timer_values_status(1800U, 0U) == 0);
+	assert(dhcp6c_ia_timer_values_status(0U, 1U) == 0);
+	assert(dhcp6c_ia_timer_values_status(1800U, 1800U) == 0);
+	assert(dhcp6c_ia_timer_values_status(1800U, 3600U) == 0);
+
+	status = dhcp6c_ia_timer_values_status(3601U, 3600U);
+	assert(status == EINVAL);
+	assert(dhcp6c_ia_retry_required(status));
+	assert(dhcp6c_ia_first_error(0, status) == EINVAL);
+	assert(dhcp6c_ia_timer_values_status(0xffffffffU, 0xfffffffeU) == EINVAL);
+}
+
+static void
 test_default_ia_timer_ratios_do_not_overflow(void)
 {
 	assert(dhcp6c_ia_t2_from_duration(0U) == 0U);
@@ -572,6 +590,7 @@ main(void)
 	test_control_socket_open_failure_is_retryable();
 	test_nobinding_is_detected_before_ia_suboption_application();
 	test_first_error_and_retry_gate();
+	test_invalid_ia_timer_values_keep_reply_retryable();
 	test_default_ia_timer_ratios_do_not_overflow();
 	test_preferred_lifetime_uses_monotonic_elapsed_time();
 	test_prefix_expiry_is_required_for_finite_lifetimes();

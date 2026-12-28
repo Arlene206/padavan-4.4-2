@@ -117,6 +117,17 @@ dhcp6c_ia_event_timer_action(int is_rebind, int event_prepared,
 }
 
 /*
+ * Invalid server T1/T2 values discard the IA option. Report the malformed
+ * tuple so the Reply exchange remains retryable, especially while IAS_REBIND
+ * has no separate IA watchdog after its event was prepared.
+ */
+static inline int
+dhcp6c_ia_timer_values_status(uint32_t t1, uint32_t t2)
+{
+	return t2 != 0U && t1 > t2 ? EINVAL : 0;
+}
+
+/*
  * Calculate the 4/5 and 5/8 timer ratios without overflowing 32-bit DHCP
  * lifetime fields before division. Quotient/remainder arithmetic is exact.
  */
