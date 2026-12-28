@@ -1,3 +1,10 @@
+## 2026-12-28 — Close AliDDNS CA trust-path startup gap and correct /etc tmpfs permissions
+
+- `c46a07b845f8c1d86ece42ed4642e8a47395345c` gates AliDDNS autostart on trusted CA directory ancestry and bundle metadata, with regression coverage for symlinked directories, writable components/bundle and hard links.
+- Linux 4.4 tmpfs defaults its mount-root mode to `01777`. That made the otherwise-correct `/etc/ssl` parent check reject the firmware's normal `/etc` path. `a43367388d2f150f22a75cfb8ba8b712d757a5a0` explicitly mounts `/etc` with `mode=0755`, updates the source checker and adds a sticky-mode parent regression.
+- The first c46a AliDDNS run #52388370704 failed on the old static contract, not the new runtime test; `6527f3bf9e3a08464b29071631f4b1d4472b6e4b` aligned the checker and exact AliDDNS #52388827116 plus HTTPD #52388827131 passed. Other c46a host suites listed in the handoff passed.
+- Exact a433 Actions had not appeared at checkpoint; c46a XY-C1 #52388370809 was still building. No current a433 firmware L3 or physical-router L4 is claimed. No local build/test is claimed.
+
 ## 2026-12-28 — Recheck SkipDBv2 readiness when a daemon is already visible
 
 - Mainline fix: `b8d8b390f664199365e7f4171beba3d4642b0122` changes `start_skipdbv2()` so an existing process is not accepted as ready solely because the first procfs inventory finds it. Pre-existing RUNNING and newly launched daemons use the same bounded recheck; only a process confirmed ABSENT before this call is eligible for startup rollback. UNKNOWN inventory still aborts fail-closed.
