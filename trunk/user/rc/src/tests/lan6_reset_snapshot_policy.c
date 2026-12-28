@@ -242,6 +242,18 @@ test_option_snapshot_failures_clear_outputs_and_close_transaction(void)
 	assert(type == 0 && option_value[0] == '\0');
 	assert(f.begins == 1 && f.reads == 2 && f.ends == 1 && !f.active);
 
+	/* Preserve the primary option-read error if transaction close also fails. */
+	init_fake(&f, "dhcp6");
+	f.fail_key = "ip6_lan_radv";
+	f.end_errno = EBUSY;
+	option_value[0] = 'x';
+	type = 99;
+	assert(read_service_option(
+		&f, "ip6_lan_radv", &type, option_value,
+		sizeof(option_value)) == EIO);
+	assert(type == 0 && option_value[0] == '\0');
+	assert(f.begins == 1 && f.reads == 2 && f.ends == 1 && !f.active);
+
 	init_fake(&f, "dhcp6");
 	f.end_errno = EBUSY;
 	option_value[0] = 'x';
