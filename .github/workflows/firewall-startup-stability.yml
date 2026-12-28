@@ -331,7 +331,7 @@ jobs:
           iptv_mode_recheck = compact_iptv.index(iptv_mode_read, iptv_restart)
           iptv_revoke_branch = compact_iptv[iptv_revoke_gate:iptv_restart]
           assert "action_result=rc_notify_merge_action_result(action_result,listener_policy_status)" in iptv_revoke_branch
-          assert "IPTV restart skipped because AP-boot listener containment failed" in iptv_revoke_branch
+          assert "IPTVrestartskippedbecauseAP-bootlistenercontainmentfailed" in iptv_revoke_branch
           assert "}else{" in iptv_revoke_branch
           iptv_router_gate = compact_iptv.index("if(ap_mode_status==0&&!is_ap_mode)", iptv_mode_recheck)
           iptv_firewall_apply = compact_iptv.index("firewall_status=restart_firewall_with_upnp_lifecycle_lock_status(&firewall_rules_status);", iptv_router_gate)
