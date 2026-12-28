@@ -2043,14 +2043,20 @@ jobs:
               peer_auth = "rt" if name == "restart_wifi_wl" else "wl"
               assert f"auth_daemon_cleanup_status=stop_8021x_{own_auth}();" in restart_compact
               assert f"auth_peer_cleanup_status=stop_8021x_{peer_auth}();" in restart_compact
-              assert "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)" in restart_compact
-              peer_cleanup_seed = "rollback_status=auth_peer_cleanup_status;"
-              own_cleanup_merge = (
-                  "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)"
-              )
+              peer_cleanup_seed = "rollback_status=auth_band_cleanup_status;"
+              peer_auth_merge = "wireless_restart_rollback_status(rollback_status,auth_peer_cleanup_status)"
+              own_band_merge = "wireless_restart_rollback_status(rollback_status,peer_band_cleanup_status)"
+              own_cleanup_merge = "wireless_restart_rollback_status(rollback_status,auth_daemon_cleanup_status)"
               assert peer_cleanup_seed in restart_compact
+              assert peer_auth_merge in restart_compact
+              assert own_band_merge in restart_compact
               assert own_cleanup_merge in restart_compact
-              assert restart_compact.index(peer_cleanup_seed) < restart_compact.index(own_cleanup_merge)
+              assert (
+                  restart_compact.index(peer_cleanup_seed)
+                  < restart_compact.index(peer_auth_merge)
+                  < restart_compact.index(own_band_merge)
+                  < restart_compact.index(own_cleanup_merge)
+              )
               guards = []
               calls = []
               token = "wireless_restart_start_failure_requires_guest_fail_closed("

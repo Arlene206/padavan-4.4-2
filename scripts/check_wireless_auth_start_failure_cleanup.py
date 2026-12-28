@@ -107,4 +107,44 @@ for signature, peer_auth, own_auth, peer_band, own_band in (
     own_auth_pos = function.index(own_auth, own_auth_gate)
     assert peer_band_pos < peer_auth_gate < peer_auth_pos < own_band_pos < own_auth_gate < own_auth_pos
 
+# The DBDC peer-interface startup can fail after the primary authenticator is
+# already active. Bring the primary band down before stopping that daemon too.
+for signature, peer_start, peer_band, primary_band, primary_auth in (
+    (
+        "restart_wifi_wl(int radio_on, int need_reload_conf)",
+        "if(start_wifi_ap_rt(rt_radio_on)<0||",
+        "wireless_restart_stop_band_with_retry(0)",
+        "wireless_restart_stop_band_with_retry(1)",
+        "auth_daemon_cleanup_status=stop_8021x_wl();",
+    ),
+    (
+        "restart_wifi_rt(int radio_on, int need_reload_conf)",
+        "if(start_wifi_ap_wl(wl_radio_on)<0||",
+        "wireless_restart_stop_band_with_retry(1)",
+        "wireless_restart_stop_band_with_retry(0)",
+        "auth_daemon_cleanup_status=stop_8021x_rt();",
+    ),
+):
+    function = compact(body(source, signature))
+    peer_start_pos = function.index(peer_start)
+    peer_band_pos = function.index(
+        "auth_band_cleanup_status=" + peer_band + ";", peer_start_pos
+    )
+    primary_band_pos = function.index(
+        "peer_band_cleanup_status=" + primary_band + ";", peer_band_pos
+    )
+    auth_gate_pos = function.index(
+        "if(wireless_restart_auth_start_cleanup_authenticator_allowed(peer_band_cleanup_status))",
+        primary_band_pos,
+    )
+    auth_stop_pos = function.index(primary_auth, auth_gate_pos)
+    fail_closed_pos = function.index(
+        "wireless_restart_auth_start_failure_fail_closed(", auth_stop_pos
+    )
+    assert (
+        peer_start_pos < peer_band_pos < primary_band_pos
+        < auth_gate_pos < auth_stop_pos < fail_closed_pos
+    ), signature
+    assert "peer_band_cleanup_status!=0||auth_daemon_cleanup_status!=0" in function
+
 print("Wireless 802.1X startup-failure daemon retry contract: PASS")
