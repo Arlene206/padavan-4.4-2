@@ -502,7 +502,15 @@ jobs:
           assert "reconnect deadline retained" in deferred
           assert 'nvram_set_int_temp("deferred_wanup_t"' not in source
 
-          assert "int pause_status, resume_status;" in stop
+          assert "int pause_status, pause_errno, resume_status;" in stop
+          pause_capture = stop.index(
+              "pause_errno = wan_teardown_first_error_errno(0, pause_status, errno)"
+          )
+          pause_log = stop.index("Internet monitor pause failed", pause_capture)
+          pause_restore = stop.index("errno = pause_errno;", pause_log)
+          pause_return = stop.index("return pause_status;", pause_restore)
+          assert pause_capture < pause_log < pause_restore < pause_return
+          assert "test_full_wan_pause_failure_preserves_errno_across_logging" in teardown_test
           assert "int eapol_stop_status, kabinet_stop_status;" in stop
           assert "resume_status = notify_run_detect_internet(2);" in stop
           assert "Internet monitor resume failed after aborted WAN teardown" in stop

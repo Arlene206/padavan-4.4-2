@@ -5035,7 +5035,7 @@ stop_wan_locked(void)
 	int callback_cleanup_status, modem_status, ifname_status;
 	int is_usb_modem, is_ndis_modem = 0;
 	int manual_ifname_is_current_wan = 0;
-	int pause_status, resume_status;
+	int pause_status, pause_errno, resume_status;
 	int operation_status, iptv_stop_status;
 	int operation_errno = 0, resume_errno, abort_errno;
 	int stop_errno = 0, proto_errno = 0, ifdown_errno = 0;
@@ -5132,9 +5132,11 @@ stop_wan_locked(void)
 	errno = 0;
 	pause_status = notify_pause_detect_internet();
 	if (pause_status != 0) {
+		pause_errno = wan_teardown_first_error_errno(0, pause_status, errno);
 		logmessage(LOGNAME,
 			   "refusing WAN teardown because Internet monitor pause failed (status=%d)",
 			   pause_status);
+		errno = pause_errno;
 		return pause_status;
 	}
 	errno = 0;

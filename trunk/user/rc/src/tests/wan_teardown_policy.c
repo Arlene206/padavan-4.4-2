@@ -210,6 +210,25 @@ test_man_dns_route_policy_fails_closed_on_unknown_protocol(void)
 }
 
 static void
+test_full_wan_pause_failure_preserves_errno_across_logging(void)
+{
+	int pause_errno;
+
+	/* Inventory errors may be returned as status with errno unset. */
+	pause_errno = wan_teardown_first_error_errno(0, EACCES, 0);
+	assert(pause_errno == EACCES);
+
+	/* A diagnostic which changes errno must not replace the captured failure. */
+	errno = pause_errno;
+	errno = EBADF;
+	errno = pause_errno;
+	assert(errno == EACCES);
+
+	/* A signal failure's errno takes precedence over an opaque negative status. */
+	assert(wan_teardown_first_error_errno(0, -1, EBUSY) == EBUSY);
+}
+
+static void
 test_protocol_error_survives_successful_independent_wan_teardown(void)
 {
 	assert(wan_teardown_first_error_status(0, EIO, 0, 0) == EIO);
@@ -433,6 +452,7 @@ main(void)
 	test_gateway_host_route_requires_a_complete_checked_snapshot();
 	test_gateway_host_route_rejects_invalid_address_and_netmask();
 	test_man_dns_route_policy_fails_closed_on_unknown_protocol();
+	test_full_wan_pause_failure_preserves_errno_across_logging();
 	test_protocol_error_survives_successful_independent_wan_teardown();
 	test_abort_status_preserves_primary_and_reports_resume_failures();
 	test_teardown_abort_errno_preserves_primary_and_normalizes_failures();
