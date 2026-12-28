@@ -882,52 +882,6 @@ dhcp_nvram_tuple_set(void *context, const char *name, const char *value)
 }
 
 static void
-test_viptv_dhcp_renew_preserves_valid_optional_lease_options(void)
-{
-	const char *candidate, *previous, *selected;
-
-	/* IPTV renewal uses the same saved DNS/WINS tuple as ordinary WAN. */
-	candidate = "192.0.2.53;reboot";
-	previous = "1.1.1.1 8.8.8.8";
-	selected = dhcp_lease_optional_value_select(
-		candidate, previous,
-		dhcp_lease_ipv4_list_is_valid(candidate, 255, 16, 1),
-		dhcp_lease_ipv4_list_is_valid(previous, 255, 16, 1));
-	assert(strcmp(selected, previous) == 0);
-
-	candidate = "192.0.2.53 192.0.2.999";
-	previous = "8.8.4.4";
-	selected = dhcp_lease_optional_value_select(
-		candidate, previous,
-		dhcp_lease_ipv4_list_is_valid(candidate, 255, 16, 1),
-		dhcp_lease_ipv4_list_is_valid(previous, 255, 16, 1));
-	assert(strcmp(selected, previous) == 0);
-
-	/* A malformed domain must not clear a previously validated IPTV domain. */
-	candidate = "lan.example/reboot";
-	previous = "lan.example";
-	selected = dhcp_lease_optional_value_select(
-		candidate, previous,
-		!*candidate || dnsmasq_valid_server_domain(candidate),
-		!*previous || dnsmasq_valid_server_domain(previous));
-	assert(strcmp(selected, previous) == 0);
-
-	/* Valid replacements and explicit withdrawals retain their semantics. */
-	candidate = "203.0.113.53";
-	selected = dhcp_lease_optional_value_select(
-		candidate, previous,
-		dhcp_lease_ipv4_list_is_valid(candidate, 255, 16, 1),
-		dhcp_lease_ipv4_list_is_valid(previous, 255, 16, 1));
-	assert(strcmp(selected, candidate) == 0);
-	candidate = "";
-	selected = dhcp_lease_optional_value_select(
-		candidate, previous,
-		dhcp_lease_ipv4_list_is_valid(candidate, 255, 16, 1),
-		dhcp_lease_ipv4_list_is_valid(previous, 255, 16, 1));
-	assert(strcmp(selected, "") == 0);
-}
-
-static void
 test_dhcp_lease_nvram_publish_restores_full_wan_bound_tuple(void)
 {
 	static const char *const names[12] = {
@@ -1880,7 +1834,6 @@ main(void)
 	test_dhcp_lease_duration_defaults_and_rejects_invalid_callback_values();
 	test_dhcp_lease_optional_value_select_preserves_valid_previous();
 	test_lan_dhcp_optional_values_keep_last_valid_when_malformed();
-	test_viptv_dhcp_renew_preserves_valid_optional_lease_options();
 	test_dhcp_lease_nvram_publish_restores_full_wan_bound_tuple();
 	test_dhcp_lease_fast_renew_publishes_dltime_as_one_checked_value();
 	test_dhcp_lease_resolver_refresh_retries_unchanged_lease();

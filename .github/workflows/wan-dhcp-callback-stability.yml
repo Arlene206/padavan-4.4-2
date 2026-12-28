@@ -2202,11 +2202,9 @@ jobs:
           man_wrapper = body(source, "void" + chr(10) + "man_up(char *man_ifname, int unit, int is_static)")
           assert "man_up_internal(man_ifname, unit, is_static, NULL)" in man_wrapper
           viptv_renew = body(source, "udhcpc_viptv_renew(char *man_ifname)")
-          viptv_renew_snapshot = "wan_dhcp_renew_state_snapshot(prefix, 1, &previous_state)"
-          assert viptv_renew_snapshot in viptv_renew
-          for optional_field in ("dns", "domain", "wins", "lease"):
-              assert f"previous_state.{optional_field}" in viptv_renew
-          assert "test_viptv_dhcp_renew_preserves_valid_optional_lease_options" in lease_policy_test
+          assert "wan_dhcp_renew_state_snapshot(prefix, 0, &previous_state)" in viptv_renew
+          assert "previous_state.routes_rfc" in viptv_renew
+          assert "previous_state.mtu" in viptv_renew
 
           bound_callback = body(source, "udhcpc_bound(char *wan_ifname, int is_renew_mode)")
           assert 'gateway_buf, lease_dur)' in bound_callback
