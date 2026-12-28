@@ -526,6 +526,9 @@ int get_lan_addr6_host_status(char *p_addr6s, size_t p_addr6s_size)
 		"lan_addr6", lan_addr6, sizeof(lan_addr6));
 	if (status != 0)
 		return status;
+	status = lan6_host_address_text_status(lan_addr6);
+	if (status != 0)
+		return status;
 	if (!lan_addr6[0])
 		return 0;
 
@@ -592,6 +595,8 @@ char *get_lan_addr6_prefix(char *p_addr6s)
 	}
 	status = lan6_read_config_value_status(
 		"lan_addr6", lan_addr6, sizeof(lan_addr6));
+	if (status == 0)
+		status = lan6_host_address_text_status(lan_addr6);
 	if (status != 0) {
 		errno = status;
 		return NULL;

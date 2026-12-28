@@ -1015,6 +1015,31 @@ lan_publish_write = lan_publish.index(
     'api_result=nvram_set_temp("lan_addr6",lan_addr6_new);'
 )
 assert lan_publish_validate < lan_publish_read < lan_publish_write
+
+host_getter = "".join(
+    function_body(net_lan6, "int get_lan_addr6_host_status(").split()
+)
+host_getter_read = host_getter.index(
+    'status=lan6_read_config_value_status("lan_addr6",lan_addr6,sizeof(lan_addr6));'
+)
+host_getter_validate = host_getter.index(
+    "status=lan6_host_address_text_status(lan_addr6);"
+)
+host_getter_split = host_getter.index("slash=strchr(lan_addr6,'/');")
+assert host_getter_read < host_getter_validate < host_getter_split
+
+prefix_getter = "".join(
+    function_body(net_lan6, "char *get_lan_addr6_prefix(char *p_addr6s)").split()
+)
+prefix_getter_read = prefix_getter.index(
+    'status=lan6_read_config_value_status("lan_addr6",lan_addr6,sizeof(lan_addr6));'
+)
+prefix_getter_validate = prefix_getter.index(
+    "status=lan6_host_address_text_status(lan_addr6);"
+)
+prefix_getter_parse = prefix_getter.index("ipv6_from_string(lan_addr6,&addr6)>=0")
+assert prefix_getter_read < prefix_getter_validate < prefix_getter_parse
+
 lan_snapshot_publish = "".join(
     function_body(
         lan6_snapshot_policy,
