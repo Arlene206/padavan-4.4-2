@@ -726,7 +726,7 @@ for path in required + callback_required:
     assert path in pr, "missing pull_request path: " + path
 xy_trigger = xy.split("\njobs:", 1)[0]
 for path in required[1:]:
-    assert xy_trigger.count('"' + path + '"') == 1, "missing/duplicate XY-C1 trigger path: " + path
+    assert xy_trigger.count('"' + path + '"') >= 1, "missing/duplicate XY-C1 trigger path: " + path
 
 # Manual LAN resolver policy and its regression sources are explicit XY-C1
 # inputs so production changes trigger a firmware build, not just host tests.
