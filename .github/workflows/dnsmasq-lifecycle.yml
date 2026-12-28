@@ -1450,7 +1450,7 @@ jobs:
           wan_ppp_stop = function_body(net_wan, "stop_wan_ppp_locked(void)")
           vpn_client_stop_under_lock = function_body(vpn_client, "stop_vpn_client_under_lifecycle_lock(void)")
           lan_restart = function_body(net_lan, "full_restart_lan(void)")
-          wan_down = function_body(net_wan, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+          wan_down = function_body(net_wan, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
           assert "stop_vpn_client_under_lifecycle_lock()" in wan_stop
           assert "stop_vpn_client_under_lifecycle_lock()" in wan_ppp_stop
           assert "stop_vpn_client()" not in wan_stop

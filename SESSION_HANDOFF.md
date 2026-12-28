@@ -56,19 +56,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- WAN teardown source now performs the preliminary static route cleanup via `wan_down_internal(man_ifname, unit, 1, 1)` and defers EAPOL/Kabinet cleanup until all managed interfaces are confirmed down. Ordinary DHCP deconfig uses `wan_down_internal(wan_ifname, unit, 0, 0)` and retains immediate authenticator cleanup.
-- Process full regression was rerun on 56996e08eca51194b503ea1a2833e519b4817392 after fixing its stale WAN teardown assertions; run #52211535715 was still in progress at last poll. Exact previous dff3 Process #52210926405 had failed at old 3-argument API expectations; commit 56996e0 updates the contract to reflect the actual deferred-auth ordering.
-- A separate WAN DHCP callback workflow still carried three stale references to the old 3-argument WAN teardown API: one deconfig call assertion and two `wan_down_internal` function-body extractors. Those assertions are updated to the fourth `defer_authenticator_stop` argument and the stable function-definition prefix. Exact older WAN callback runs #52206256558/#52206790306 failed at the old 3-argument deconfig assertion; the rerun is triggered by this workflow correction.
-- Aria2 executable identity #52210926272 PASS; USB storage hotplug #52210926338 PASS; process inventory #52210926418 PASS; Aria2 path-confinement build #52210926356 PASS. XY-C1 #52210926375 only passed host validation: firmware Build, TRX and artifact steps were skipped because no firmware inputs changed.
+- WAN full-interface teardown defers EAPOL/Kabinet until all managed interfaces are confirmed down. WAN DHCP callback checker has been aligned with the four-argument API.
+- Exact Process lifecycle run #52211535715 PASS on 56996e08eca51194b503ea1a2833e519b4817392, including the updated deferred WAN-auth teardown order contract.
+- Exact WAN DHCP callback run #52211805324 PASS on 655260606407e4f47b6f75dd13c2961d94bcbf8d after its deconfig and definition matchers were updated for `wan_down_internal(..., defer_authenticator_stop)`.
+- Two other older workflow contracts still used the obsolete three-argument `wan_down_internal` definition: USB modem identity (`usb-modem-identity-stability.yml`) and DNSMasq lifecycle (`dnsmasq-lifecycle.yml`). USB modem old run #52206256434 failed with `ValueError: substring not found` at this exact body extraction; DNSMasq runs #52206256469/#52206790321 failed at this same obsolete function body signature after earlier DNSMasq tests passed. Updated both to use the stable three-argument prefix ending with a comma, so they can extract the wrapped four-argument definition. Their exact-head reruns are pending.
+- Exact 6552606 PASS: WAN DHCP callback #52211805324, 802.1x #52211805242, workflow file-size guard #52211805252, HTTPD #52211807130, MiniUPnP text #52211805219, UDP #52211805207, options parser #52211805380, select #52211805235, NFQUEUE #52211805278, AI handoff #52211805343 and SSDP headers #52211805291. Aria2 identity, USB hotplug, process inventory and Aria2 path build also PASS on prior exact dff3 SHA.
 
 ## Verification boundary
 
-- Current main parent: 56996e08eca51194b503ea1a2833e519b4817392. Immutable backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807. No local checkout; do not claim local builds/tests.
-- Exact dff3 Aria2 identity #52210926272, USB hotplug #52210926338, process inventory #52210926418, Aria2 path build #52210926356 and the listed MiniUPnP/802.1x/AI checks passed. Process #52210926405 failed at a stale Process checker contract; fixed in 56996e0, whose exact Process run #52211535715 was in progress at last poll.
-- XY-C1 #52210926375: Build XY-C1/TRX/artifact steps SKIPPED. There is no current MIPS firmware L3 or physical-router L4 verification.
+- Current parent for this change: 655260606407e4f47b6f75dd13c2961d94bcbf8d. Immutable backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807. No local checkout; do not claim local builds/tests.
+- Process lifecycle #52211535715 completed SUCCESS on 56996e0. WAN DHCP callback #52211805324 completed SUCCESS on 6552606. Other listed 6552606 Actions completed SUCCESS.
+- The USB modem identity and DNSMasq lifecycle stale matcher fixes in the next commit need exact-head validation. No current MIPS firmware L3 or physical-router L4 claim; the earlier XY-C1 #52210926375 on dff3 was host-only with firmware build/TRX/artifact steps skipped.
 
 ## Exact first action for the next GPT
 
-1. Confirm the next commit is on main and the immutable backup is unchanged.
-2. Check exact-head WAN DHCP callback and Process lifecycle runs. Repair further stale source contracts against the current four-argument WAN teardown API; preserve the production defer-until-ifdown behavior.
-3. Continue with the next independently reproducible production defect. Make the next actual firmware-input source change trigger the XY-C1 Build/TRX/artifact gate.
+1. Confirm the checker-fix commit and handoff are on main; immutable backup remains unchanged.
+2. Inspect exact-head USB modem identity and DNSMasq lifecycle Actions. Repair any further stale source contract against the actual current WAN signatures while retaining production checks.
+3. Check for any other independently triggered WAN teardown workflows still expecting obsolete signatures.
+4. Continue with a distinct caller-backed production defect; the next firmware-input change should run the actual XY-C1 build/TRX/artifact gate.

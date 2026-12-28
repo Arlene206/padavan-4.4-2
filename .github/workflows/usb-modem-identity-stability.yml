@@ -1117,7 +1117,7 @@ jobs:
               returned = lifecycle.index("return modem_status;", failed)
               side_effect = lifecycle.index(stop_before)
               assert selected < failed < returned < side_effect, signature + " must abort before side effects"
-          teardown = body(wan_network, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
+          teardown = body(wan_network, "wan_down_internal(char *wan_ifname, int unit, int is_static,")
           assert "status = route_status_accumulate(status, modem_status);" in teardown
           assert "if (modem_status != 0 || modem_unit_id == 2 ||" in teardown
           assert "wan_dns_read_status = route_status_accumulate(proto_status, modem_status);" in teardown

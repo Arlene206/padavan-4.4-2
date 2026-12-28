@@ -1,3 +1,10 @@
+## 2026-12-28 — Synchronize USB modem and DNSMasq source checks with deferred WAN-down API
+
+- Parent: 655260606407e4f47b6f75dd13c2961d94bcbf8d. Exact Process lifecycle #52211535715 PASS on 56996e08eca51194b503ea1a2833e519b4817392. Exact WAN DHCP callback #52211805324 PASS on 655260606407e4f47b6f75dd13c2961d94bcbf8d. The WAN callback workflow fix corrected the old three-argument deconfig call and two old signature extractors.
+- Audited remaining directly relevant workflows and found stale function-body signatures in `.github/workflows/usb-modem-identity-stability.yml` and `.github/workflows/dnsmasq-lifecycle.yml`. USB modem run #52206256434 failed at the exact `wan_down_internal(...three args...)` body lookup; DNSMasq runs #52206256469 and #52206790321 failed at the same obsolete signature in `function_body()`. Changed each matcher to the stable prefix `wan_down_internal(char *wan_ifname, int unit, int is_static,`, which handles the multiline fourth defer flag. Each stale occurrence was unique; production C is unchanged.
+- Exact 6552606 pass set: WAN DHCP callback #52211805324, 802.1x #52211805242, workflow-size guard #52211805252, HTTPD #52211807130, MiniUPnP text #52211805219, UDP #52211805207, options #52211805380, select #52211805235, NFQUEUE #52211805278, AI handoff #52211805343, SSDP headers #52211805291. USB modem/DNSMasq reruns are pending on this checker-only commit.
+
+---
 ## 2026-12-28 — Update WAN DHCP callback checks for the four-argument WAN teardown API
 
 - Parent: 56996e08eca51194b503ea1a2833e519b4817392. The WAN callback workflow on earlier production SHAs (runs #52206256558 and #52206790306) failed at the ordinary DHCP deconfig source contract, which still expected `wan_down_internal(wan_ifname, unit, 0)` while current code calls `wan_down_internal(wan_ifname, unit, 0, 0)`. Two later source-body extractions in the same workflow also used the obsolete three-argument signature and would fail after the first assertion.
