@@ -581,7 +581,7 @@ require('CONFIG_STAT=y' in busybox_config and 'CONFIG_FEATURE_STAT_FORMAT=y' in 
         "target BusyBox must include flock with nonblocking and unlock support")
 
 require('exec 9>&-\n        RUST_LOG=aliyundrive_webdav=warn' in launch and
-        '>/dev/null 2>&1 9>&-\n      ) &' in launch,
+        '>/dev/null 2>&1 9>&-\n  ) &' in launch,
         "background child must close the lifecycle lock and suppress token-bearing INFO output")
 
 require('kill_ald' in stop_wrapper,
