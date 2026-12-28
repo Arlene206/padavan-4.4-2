@@ -1488,6 +1488,63 @@ test_absent_pidfile_does_not_block_service_stop(void)
 	process_snapshot_release(&targets[1].initial);
 }
 
+static void
+test_overlapping_name_and_pidfile_targets_signal_once(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target targets[2];
+
+	memset(&service, 0, sizeof(service));
+	service.name = "detect_internet";
+	service.present = 1;
+	service.stop_on_term = 2;
+	service.pidfile_path = "/var/run/detect_internet.pid";
+	service.pidfile_present = 1;
+	fake_setup(&context, &service, 1);
+	memset(targets, 0, sizeof(targets));
+	targets[0].name = service.name;
+	targets[1].name = service.name;
+	targets[1].pidfile = service.pidfile_path;
+
+	assert(service_lifecycle_stop_targets(targets, 2, &fake_ops, &context,
+					      2, 0) == SERVICE_LIFECYCLE_STOPPED);
+	/* The process remains alive during the grace period, exposing duplicate TERM. */
+	assert(context.term_signals == 1);
+	assert(context.kill_signals == 0);
+	assert(context.total_sleeps == 2);
+	process_snapshot_release(&targets[0].initial);
+	process_snapshot_release(&targets[1].initial);
+}
+
+
+static void
+test_overlapping_name_and_pidfile_notifications_signal_once(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target targets[2];
+
+	memset(&service, 0, sizeof(service));
+	service.name = "detect_link";
+	service.present = 1;
+	service.pidfile_path = "/var/run/detect_link.pid";
+	service.pidfile_present = 1;
+	fake_setup(&context, &service, 1);
+	memset(targets, 0, sizeof(targets));
+	targets[0].name = service.name;
+	targets[1].name = service.name;
+	targets[1].pidfile = service.pidfile_path;
+
+	assert(service_lifecycle_notify_targets(targets, 2, &fake_ops, &context,
+						SIGUSR1) == SERVICE_LIFECYCLE_STOPPED);
+	assert(context.notification_signals == 1);
+	assert(context.term_signals == 0 && context.kill_signals == 0);
+	process_snapshot_release(&targets[0].initial);
+	process_snapshot_release(&targets[1].initial);
+}
+
+
 int
 main(void)
 {
@@ -1532,6 +1589,8 @@ main(void)
 	test_pidfile_replacement_after_identity_absence_recheck_blocks_stop_success();
 	test_removed_pidfile_while_process_runs_blocks_stop_success();
 	test_absent_pidfile_does_not_block_service_stop();
+	test_overlapping_name_and_pidfile_targets_signal_once();
+	test_overlapping_name_and_pidfile_notifications_signal_once();
 	test_entrypoint_errno_contracts();
 	test_result_errno_mapping();
 	return 0;

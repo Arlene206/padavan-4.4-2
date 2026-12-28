@@ -402,9 +402,38 @@ service_lifecycle_signal_targets(struct service_lifecycle_target *targets,
 				 const struct service_lifecycle_ops *ops,
 				 void *context, int signal_number)
 {
-	size_t i, j;
+	struct process_identity *signalled_identities = NULL;
+	size_t i, j, k, identity_capacity = 0, signalled_count = 0;
 	enum process_presence state;
-	int signal_status, signal_errno;
+	enum service_lifecycle_result result = SERVICE_LIFECYCLE_STOPPED;
+	int signal_status, signal_errno, duplicate;
+	int saved_errno;
+
+	/*
+	 * A transaction can select the same daemon through both its process-name
+	 * inventory and its PID-file authority. Reserve the complete signal
+	 * deduplication set before the first signal so allocation failure remains
+	 * fail-closed and cannot leave a partially signalled service group.
+	 */
+	for (i = 0; i < count; i++) {
+		if (targets[i].initial.count > (size_t)-1 - identity_capacity) {
+			errno = EOVERFLOW;
+			return SERVICE_LIFECYCLE_FAILED;
+		}
+		identity_capacity += targets[i].initial.count;
+	}
+	if (identity_capacity > (size_t)-1 / sizeof(*signalled_identities)) {
+		errno = EOVERFLOW;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	if (identity_capacity != 0) {
+		signalled_identities = (struct process_identity *)malloc(
+			identity_capacity * sizeof(*signalled_identities));
+		if (!signalled_identities) {
+			errno = ENOMEM;
+			return SERVICE_LIFECYCLE_UNKNOWN;
+		}
+	}
 
 	for (i = 0; i < count; i++) {
 		if (signal_number == SIGTERM && targets[i].force_only)
@@ -414,12 +443,36 @@ service_lifecycle_signal_targets(struct service_lifecycle_target *targets,
 			state = service_lifecycle_validate_identity(
 				&targets[i], ops, context,
 				&targets[i].initial.items[j]);
-			if (state == PROCESS_PRESENCE_UNKNOWN)
-				return SERVICE_LIFECYCLE_UNKNOWN;
+			if (state == PROCESS_PRESENCE_UNKNOWN) {
+				result = SERVICE_LIFECYCLE_UNKNOWN;
+				goto done;
+			}
 			if (state == PROCESS_PRESENCE_ABSENT)
 				continue;
-			if (state != PROCESS_PRESENCE_RUNNING)
-				return SERVICE_LIFECYCLE_UNKNOWN;
+			if (state != PROCESS_PRESENCE_RUNNING) {
+				errno = EIO;
+				result = SERVICE_LIFECYCLE_UNKNOWN;
+				goto done;
+			}
+
+			/*
+			 * Overlapping selectors must not deliver duplicate TERM/KILL or
+			 * notification signals to the same process generation. The
+			 * current selector is still revalidated above, so PID-file
+			 * authority remains enforced even when another selector already
+			 * signalled this exact identity.
+			 */
+			duplicate = 0;
+			for (k = 0; k < signalled_count; k++) {
+				if (service_lifecycle_identity_equal(
+					    &signalled_identities[k],
+					    &targets[i].initial.items[j])) {
+					duplicate = 1;
+					break;
+				}
+			}
+			if (duplicate)
+				continue;
 
 			/*
 			 * The process can exit after identity validation but before
@@ -441,19 +494,31 @@ service_lifecycle_signal_targets(struct service_lifecycle_target *targets,
 						errno = 0;
 						continue;
 					}
-					if (state == PROCESS_PRESENCE_UNKNOWN)
-						return SERVICE_LIFECYCLE_UNKNOWN;
+					if (state == PROCESS_PRESENCE_UNKNOWN) {
+						result = SERVICE_LIFECYCLE_UNKNOWN;
+						goto done;
+					}
 					if (state != PROCESS_PRESENCE_RUNNING) {
 						errno = EIO;
-						return SERVICE_LIFECYCLE_UNKNOWN;
+						result = SERVICE_LIFECYCLE_UNKNOWN;
+						goto done;
 					}
 				}
 				errno = signal_errno;
-				return SERVICE_LIFECYCLE_FAILED;
+				result = SERVICE_LIFECYCLE_FAILED;
+				goto done;
 			}
+
+			signalled_identities[signalled_count++] =
+				targets[i].initial.items[j];
 		}
 	}
-	return SERVICE_LIFECYCLE_STOPPED;
+
+done:
+	saved_errno = errno;
+	free(signalled_identities);
+	errno = saved_errno;
+	return result;
 }
 
 static inline int
