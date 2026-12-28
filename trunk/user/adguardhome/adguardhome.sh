@@ -186,10 +186,19 @@ adg_lifecycle_locked_action() {
       stop_adg
       ;;
     restart)
-      # Read and validate the enable selector before stopping a healthy daemon.
+      # Validate every start prerequisite before stopping a healthy daemon.
       adg_read_enable_state || return $?
+      if [ "$adg_enable_value" = 1 ]; then
+        if adg_prepare_restart_start_config; then
+          :
+        else
+          adg_restart_preflight_status=$?
+          return "$adg_restart_preflight_status"
+        fi
+      fi
       # Stop + optional start is one transaction under one inter-process lock.
       if ! stop_adg; then
+        adg_restart_preflight_ready=0
         return 1
       fi
       if [ "$adg_enable_value" = 1 ]; then
@@ -698,7 +707,36 @@ adg_prepare_workdir() {
   return 0
 }
 
+# Restart validates all local prerequisites while the old daemon still runs.
+# Pin the redirect selector and reuse the same config/workdir validation after stop.
+adg_prepare_restart_start_config() {
+  adg_restart_preflight_ready=0
+  adg_start_redirect_snapshot=0
+
+  if ! getconfig; then
+    logger -t "AdGuardHome" "重启前配置准备失败，保留现有服务"
+    return 1
+  fi
+  if adg_read_redirect_mode; then
+    :
+  else
+    adg_restart_preflight_status=$?
+    logger -t "AdGuardHome" "重启前DNS重定向配置预检失败，保留现有服务"
+    return "$adg_restart_preflight_status"
+  fi
+  adg_restart_redirect_mode=$adg_redirect_mode
+  if ! adg_prepare_workdir; then
+    logger -t "AdGuardHome" "重启前持久工作目录预检失败，保留现有服务"
+    return 1
+  fi
+
+  adg_restart_preflight_ready=1
+  return 0
+}
+
 start_adg(){
+  adg_start_uses_restart_preflight=${adg_restart_preflight_ready:-0}
+  adg_restart_preflight_ready=0
   adg_start_redirect_snapshot=0
   # Avoid duplicate daemon instances and repeated DNS/firewall mutations.
   if adg_process_state; then
@@ -712,19 +750,24 @@ start_adg(){
     return 1
   fi
 
-  # Do not alter resolver/firewall state until the credential-bearing config
-  # has been validated, privately published and made owner-readable only.
-  if ! getconfig; then
-    logger -t "AdGuardHome" "配置准备失败，取消启动"
-    return 1
+  if [ "$adg_start_uses_restart_preflight" = 1 ]; then
+    # Reuse the exact config and redirect-policy snapshot checked before stop.
+    adg_redirect_mode=$adg_restart_redirect_mode
+  else
+    # Do not alter resolver/firewall state until the credential-bearing config
+    # has been validated, privately published and made owner-readable only.
+    if ! getconfig; then
+      logger -t "AdGuardHome" "配置准备失败，取消启动"
+      return 1
+    fi
+    adg_read_redirect_mode || {
+      adg_redirect_status=$?
+      logger -t "AdGuardHome" "DNS重定向配置预检失败，取消启动"
+      return "$adg_redirect_status"
+    }
   fi
-  adg_read_redirect_mode || {
-    adg_redirect_status=$?
-    logger -t "AdGuardHome" "DNS重定向配置预检失败，取消启动"
-    return "$adg_redirect_status"
-  }
   adg_start_redirect_snapshot=1
-  if ! adg_prepare_workdir; then
+  if [ "$adg_start_uses_restart_preflight" != 1 ] && ! adg_prepare_workdir; then
     adg_start_redirect_snapshot=0
     logger -t "AdGuardHome" "持久工作目录准备失败，取消启动"
     return 1
@@ -1497,11 +1540,14 @@ adg_restore_traffic_state() {
 stop_adg(){
   logger -t "AdGuardHome" "停止 AdGuardHome"
 
-  # Validate the policy and process inventory before removing a live service's
-  # traffic path. UNKNOWN must not be treated as ABSENT or trigger teardown.
-  if ! adg_read_redirect_mode; then
-    logger -t "AdGuardHome" "无法确认DNS重定向模式，取消停止"
-    return 1
+  # Restart pins the next-start selector before stop; direct stops read it here.
+  if [ "${adg_restart_preflight_ready:-0}" = 1 ]; then
+    adg_redirect_mode=$adg_restart_redirect_mode
+  else
+    if ! adg_read_redirect_mode; then
+      logger -t "AdGuardHome" "无法确认DNS重定向模式，取消停止"
+      return 1
+    fi
   fi
   adg_stop_redirect_mode=$adg_redirect_mode
   if adg_process_state; then

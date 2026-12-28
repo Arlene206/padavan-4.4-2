@@ -449,3 +449,136 @@ adg_lifecycle_locked_action() { [ "$1" = start ]; }
   fail "restored PID-reuse start_time fixture was not preserved"
 
 echo "AdGuardHome start_time is sampled before and after executable/argv validation: PASS"
+
+# Restart configuration and workdir preflight must complete before any traffic
+# teardown or daemon stop; the same validated snapshot is reused by the start.
+(
+  set -- check
+  . "$SCRIPT" >/dev/null
+  set --
+
+  ADG_TEST_RESTART_BIN="$TMP_DIR/adguardhome-restart-bin"
+  ADG_TEST_RESTART_MARKER="$TMP_DIR/adguardhome-restart-started"
+  mkdir -p "$ADG_TEST_RESTART_BIN"
+  cat > "$ADG_TEST_RESTART_BIN/AdGuardHome" <<'MOCK'
+#!/bin/sh
+printf '%s\n' "$*" > "$ADG_TEST_RESTART_MARKER"
+MOCK
+  chmod 755 "$ADG_TEST_RESTART_BIN/AdGuardHome"
+  PATH="$ADG_TEST_RESTART_BIN:$PATH"
+  export PATH ADG_TEST_RESTART_MARKER
+  ADG_CONFIG_FILE="$TMP_DIR/restart-adg.sh"
+  ADG_WORKDIR="$TMP_DIR/restart-work"
+  ADG_PROC_ROOT="$TMP_DIR/restart-proc"
+  ADG_EXECUTABLE="$ADG_TEST_RESTART_BIN/AdGuardHome"
+  export ADG_CONFIG_FILE ADG_WORKDIR ADG_PROC_ROOT ADG_EXECUTABLE
+
+  ADG_TEST_FAIL_STAGE=
+  ADG_TEST_CONFIG_READS=0
+  ADG_TEST_REDIRECT_READS=0
+  ADG_TEST_WORKDIR_READS=0
+  ADG_TEST_CLEAR_CALLS=0
+  ADG_TEST_DEL_CALLS=0
+  ADG_TEST_STOP_CALLS=0
+  ADG_TEST_SET_IPTABLE_CALLS=0
+  ADG_TEST_CHANGE_DNS_CALLS=0
+  adg_read_enable_state() { adg_enable_value=1; return 0; }
+  logger() { :; }
+  getconfig() {
+    ADG_TEST_CONFIG_READS=$((ADG_TEST_CONFIG_READS + 1))
+    [ "$ADG_TEST_FAIL_STAGE" != config ] || return 1
+    adg_file="$ADG_CONFIG_FILE"
+    return 0
+  }
+  adg_read_redirect_mode() {
+    ADG_TEST_REDIRECT_READS=$((ADG_TEST_REDIRECT_READS + 1))
+    [ "$ADG_TEST_FAIL_STAGE" != redirect ] || return 22
+    adg_redirect_mode=2
+    return 0
+  }
+  adg_prepare_workdir() {
+    ADG_TEST_WORKDIR_READS=$((ADG_TEST_WORKDIR_READS + 1))
+    [ "$ADG_TEST_FAIL_STAGE" != workdir ] || return 1
+    return 0
+  }
+  adg_process_state() { return 1; }
+  clear_iptable() { ADG_TEST_CLEAR_CALLS=$((ADG_TEST_CLEAR_CALLS + 1)); return 0; }
+  del_dns() { ADG_TEST_DEL_CALLS=$((ADG_TEST_DEL_CALLS + 1)); return 0; }
+  adg_stop_daemon() { ADG_TEST_STOP_CALLS=$((ADG_TEST_STOP_CALLS + 1)); return 0; }
+  set_iptable() {
+    [ "$adg_start_redirect_snapshot" = 1 ] && [ "$adg_redirect_mode" = 2 ] || \
+      fail "restart did not reuse its preflight redirect snapshot for firewall setup"
+    ADG_TEST_SET_IPTABLE_CALLS=$((ADG_TEST_SET_IPTABLE_CALLS + 1))
+    return 0
+  }
+  change_dns() {
+    [ "$adg_start_redirect_snapshot" = 1 ] && [ "$adg_redirect_mode" = 2 ] || \
+      fail "restart did not reuse its preflight redirect snapshot for resolver setup"
+    ADG_TEST_CHANGE_DNS_CALLS=$((ADG_TEST_CHANGE_DNS_CALLS + 1))
+    return 0
+  }
+  adg_wait_started() {
+    [ "$adg_start_redirect_snapshot" = 1 ] && [ "$adg_redirect_mode" = 2 ] || \
+      fail "daemon startup ran without the preflight redirect snapshot"
+    return 0
+  }
+
+  for ADG_TEST_FAIL_STAGE in config redirect workdir; do
+    ADG_TEST_CONFIG_READS=0
+    ADG_TEST_REDIRECT_READS=0
+    ADG_TEST_WORKDIR_READS=0
+    ADG_TEST_CLEAR_CALLS=0
+    ADG_TEST_DEL_CALLS=0
+    ADG_TEST_STOP_CALLS=0
+    ADG_TEST_SET_IPTABLE_CALLS=0
+    ADG_TEST_CHANGE_DNS_CALLS=0
+    adg_restart_preflight_ready=0
+    adg_start_redirect_snapshot=0
+    if adg_lifecycle_locked_action restart; then
+      fail "restart accepted a failing $ADG_TEST_FAIL_STAGE preflight"
+    else
+      ADG_TEST_FAILURE_STATUS=$?
+    fi
+    case "$ADG_TEST_FAIL_STAGE" in
+      redirect) [ "$ADG_TEST_FAILURE_STATUS" -eq 22 ] || fail "redirect-preflight errno was not preserved" ;;
+      *) [ "$ADG_TEST_FAILURE_STATUS" -eq 1 ] || fail "$ADG_TEST_FAIL_STAGE preflight returned the wrong status" ;;
+    esac
+    [ "$ADG_TEST_CLEAR_CALLS" -eq 0 ] &&
+    [ "$ADG_TEST_DEL_CALLS" -eq 0 ] &&
+    [ "$ADG_TEST_STOP_CALLS" -eq 0 ] &&
+    [ "$ADG_TEST_SET_IPTABLE_CALLS" -eq 0 ] &&
+    [ "$ADG_TEST_CHANGE_DNS_CALLS" -eq 0 ] &&
+    [ "$adg_restart_preflight_ready" -eq 0 ] &&
+    [ "$adg_start_redirect_snapshot" -eq 0 ] ||
+      fail "restart touched traffic or the daemon after $ADG_TEST_FAIL_STAGE preflight failure"
+  done
+
+  ADG_TEST_FAIL_STAGE=
+  ADG_TEST_CONFIG_READS=0
+  ADG_TEST_REDIRECT_READS=0
+  ADG_TEST_WORKDIR_READS=0
+  ADG_TEST_CLEAR_CALLS=0
+  ADG_TEST_DEL_CALLS=0
+  ADG_TEST_STOP_CALLS=0
+  ADG_TEST_SET_IPTABLE_CALLS=0
+  ADG_TEST_CHANGE_DNS_CALLS=0
+  rm -f "$ADG_TEST_RESTART_MARKER"
+  adg_lifecycle_locked_action restart || fail "restart with valid preflight did not complete"
+  ADG_TEST_START_PID=$!
+  wait "$ADG_TEST_START_PID"
+  [ "$ADG_TEST_CONFIG_READS" -eq 1 ] &&
+  [ "$ADG_TEST_REDIRECT_READS" -eq 1 ] &&
+  [ "$ADG_TEST_WORKDIR_READS" -eq 1 ] &&
+  [ "$ADG_TEST_CLEAR_CALLS" -eq 1 ] &&
+  [ "$ADG_TEST_DEL_CALLS" -eq 1 ] &&
+  [ "$ADG_TEST_STOP_CALLS" -eq 1 ] &&
+  [ "$ADG_TEST_SET_IPTABLE_CALLS" -eq 1 ] &&
+  [ "$ADG_TEST_CHANGE_DNS_CALLS" -eq 1 ] &&
+  [ "$adg_start_redirect_snapshot" -eq 0 ] &&
+  [ "$adg_restart_preflight_ready" -eq 0 ] &&
+  [ "$adg_stop_redirect_mode" -eq 2 ] &&
+  [ -s "$ADG_TEST_RESTART_MARKER" ] ||
+    fail "successful restart reread config or failed to reuse its single preflight snapshot"
+)
+echo "AdGuardHome restart preflight preserves the healthy daemon on config/redirect/workdir errors: PASS"
+
