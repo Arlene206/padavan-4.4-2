@@ -183,8 +183,8 @@ assert (
     < lltd_stop_after_dhcp < httpd_stop_after_dhcp < upnp_stop_after_dhcp
     < dnsmasq_stop_after_dhcp < ipv6_cleanup_after_dhcp
 )
-assert "test_dhcp6c_stop_gate(EBUSY, 0);" in restart_test
-assert "test_dhcp6c_stop_gate(EIO, 0);" in restart_test
+assert "check_dhcp6c_stop_gate(EBUSY, 0);" in restart_test
+assert "check_dhcp6c_stop_gate(EIO, 0);" in restart_test
 
 up = function_body(wan6, "int wan6_up(char *wan_ifname, int unit)")
 snapshot_read = up.index("wan6_read_startup_snapshot(unit, &startup_snapshot)")

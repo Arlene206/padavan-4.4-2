@@ -328,12 +328,34 @@ restart_end = NET6_SOURCE.index("int ipv6_from_string(", restart_start)
 restart_body = "".join(NET6_SOURCE[restart_start:restart_end].split())
 assert "intrestart_status=0,restart_errno=0,operation_status,lock_release_status;" in restart_body
 restart_stop = restart_body.index("operation_status=stop_dhcp6c();")
-restart_capture = restart_body.index("restart_errno=rc_service_start_status_with_errno(0,operation_status,errno);", restart_stop)
-restart_log = restart_body.index('logmessage(LOGNAME,"IPv6restartcouldnotstopDHCPv6client(status=%d)",operation_status);', restart_capture)
-restart_aggregate = restart_body.index("restart_status=rc_first_service_start_status(restart_status,operation_status);", restart_log)
-restart_restore = restart_body.index("rc_service_lifecycle_restore_errno(restart_errno);", restart_aggregate)
+restart_gate = restart_body.index(
+    "if(!ipv6_restart_may_continue_after_dhcp6c_stop(operation_status))",
+    restart_stop,
+)
+restart_capture = restart_body.index(
+    "restart_errno=rc_service_start_status_with_errno(0,operation_status,errno);",
+    restart_gate,
+)
+restart_aggregate = restart_body.index(
+    "restart_status=rc_first_service_start_status(restart_status,operation_status);",
+    restart_capture,
+)
+restart_log = restart_body.index(
+    'logmessage(LOGNAME,"IPv6restartrefused:cannotstopDHCPv6client(status=%d);preservingexistingIPv6/WANservices",operation_status);',
+    restart_aggregate,
+)
+restart_unlock = restart_body.index(
+    "dnsmasq_lifecycle_lock_release(dnsmasq_lock);", restart_log
+)
+restart_restore = restart_body.index(
+    "rc_service_lifecycle_restore_errno(restart_errno);", restart_unlock
+)
 restart_return = restart_body.index("returnrestart_status;", restart_restore)
-assert restart_stop < restart_capture < restart_log < restart_aggregate < restart_restore < restart_return
+assert (
+    restart_stop < restart_gate < restart_capture < restart_aggregate
+    < restart_log < restart_unlock < restart_restore < restart_return
+)
+assert "if(!ipv6_restart_may_continue_after_dhcp6c_stop(operation_status))" in restart_body
 
 
 
