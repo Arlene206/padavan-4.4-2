@@ -1,3 +1,12 @@
+## 2026-12-28 — Keep 802.1X running until boot radio teardown is confirmed
+
+- Base main: `6225621bbff71ffaa5d3180dbb34655589a9cff8`. Audit evidence: `start_8021x_wl()` / `start_8021x_rt()` are invoked only after each main AP VIF is confirmed UP; the old boot failure path stopped the authenticator before attempting whole-band VIF shutdown, which could leave an active AP without its 802.1X daemon when radio teardown failed.
+- Reordered both boot rollback paths in `start_services_once()`: stop and retry all band interfaces first; stop the authenticator only when the band-down result is confirmed. If shutdown remains uncertain, record `-ECANCELED`, explicitly keep the authenticator alive, and let the existing fatal rollback gate block the other band and all later services.
+- Updated `wireless_auth_start_rollback_policy.h`, its GNU89 regression cases, and `check_wireless_auth_start_rollback.py` to assert the radio-before-auth invariant and radio-error precedence.
+- Exact-head Actions for this source commit are pending. No local checkout is available, so no local compiler/test result is claimed. XY-C1 MIPS Build/TRX/artifact and physical-router L4 remain unverified.
+
+---
+
 ## 2026-12-28 09:24 UTC+8 — Normalize DBDC peer-restore source contracts
 
 - Base main: `ddc171e3e9a4e1931d055832fa2ecb55335004c8`; result: THIS COMMIT.

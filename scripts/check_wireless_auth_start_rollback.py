@@ -47,6 +47,7 @@ policy_tests = (RC / "tests/wireless_auth_start_rollback_policy.c").read_text()
 require('#include "wireless_auth_start_rollback_policy.h"' in services,
         "services.c must include the tested rollback policy")
 require("wireless_auth_start_rollback_status" in rollback_policy and
+        "wireless_auth_start_cleanup_authenticator_allowed" in rollback_policy and
         "wireless_auth_start_next_band_allowed" in rollback_policy,
         "rollback policy API is incomplete")
 
@@ -62,8 +63,11 @@ for prefix, band, whole_band in (("wl", "5GHz", 1), ("rt", "2.4GHz", 0)):
         f"{prefix}_auth_start_status=start_8021x_{prefix}();",
         f"{prefix}_auth_start_errno=errno;",
         f"if({prefix}_auth_start_status!=0){{",
-        f"{prefix}_auth_stop_status=stop_8021x_{prefix}();",
         f"{prefix}_radio_stop_status=wireless_restart_stop_band_with_retry({whole_band});",
+        "if(wireless_auth_start_cleanup_authenticator_allowed("
+        f"{prefix}_radio_stop_status)){{",
+        f"{prefix}_auth_stop_status=stop_8021x_{prefix}();",
+        f"}}else{{{prefix}_auth_stop_status=-ECANCELED;",
         f"{prefix}_rollback_status=wireless_auth_start_rollback_status("
         f"{prefix}_auth_start_status,{prefix}_auth_stop_status,"
         f"{prefix}_radio_stop_status);",
@@ -77,7 +81,19 @@ for prefix, band, whole_band in (("wl", "5GHz", 1), ("rt", "2.4GHz", 0)):
         require(marker in compact, f"{band} rollback contract missing: {marker}")
         positions.append(compact.index(marker))
     require(positions == sorted(positions),
-            f"{band} cleanup and startup errno aggregation order changed")
+            f"{band} radio-before-auth cleanup and startup errno order changed")
+    branch = (
+        f"if(wireless_auth_start_cleanup_authenticator_allowed({prefix}_radio_stop_status))"
+        f"{{{prefix}_auth_stop_status=stop_8021x_{prefix}();}}"
+        f"else{{{prefix}_auth_stop_status=-ECANCELED;"
+    )
+    require(branch in compact,
+            f"{band} authenticator cleanup must be skipped while radio shutdown is uncertain")
+    require(
+        f'{prefix}_auth_stop_status=-ECANCELED;logmessage(LOGNAME,"{band} boot rollback keeps 802.1X active'
+        in compact,
+        f"{band} skipped authenticator teardown must be explicitly logged",
+    )
 
 next_gate = compact.index(
     "if(!wireless_auth_start_next_band_allowed(*fatal_rollback_status))"
@@ -130,12 +146,14 @@ require(start_call < aggregate < fatal < fatal_return < later_service,
         "PID 1 must abort before later services after failed wireless rollback")
 
 cases = (
+    "test_authenticator_stop_requires_confirmed_radio_shutdown",
     "test_successful_start_is_not_rolled_back",
     "test_complete_rollback_is_recoverable",
-    "test_authenticator_stop_failure_is_fatal",
-    "test_positive_authenticator_stop_failure_is_fatal",
+    "test_authenticator_stop_failure_is_fatal_after_radio_shutdown",
+    "test_positive_authenticator_stop_failure_is_fatal_after_radio_shutdown",
     "test_radio_shutdown_failure_is_fatal",
     "test_positive_radio_shutdown_failure_is_fatal",
+    "test_radio_error_precedes_skipped_authenticator_cleanup",
     "test_first_cleanup_error_is_preserved",
     "test_next_band_allowed_after_complete_rollback",
     "test_next_band_blocked_after_incomplete_rollback",

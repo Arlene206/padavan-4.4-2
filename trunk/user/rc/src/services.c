@@ -4870,12 +4870,20 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				   "5GHz boot startup aborted: 802.1X startup failed (status=%d, errno=%d)",
 				   wl_auth_start_status,
 				   rc_service_start_failure_errno(wl_auth_start_status, wl_auth_start_errno));
-			wl_auth_stop_status = stop_8021x_wl();
-			if (wl_auth_stop_status != 0)
-				logmessage(LOGNAME,
-					   "5GHz boot rollback could not stop 802.1X authenticator (status=%d)",
-				   wl_auth_stop_status);
 			wl_radio_stop_status = wireless_restart_stop_band_with_retry(1);
+			if (wireless_auth_start_cleanup_authenticator_allowed(
+					wl_radio_stop_status)) {
+				wl_auth_stop_status = stop_8021x_wl();
+				if (wl_auth_stop_status != 0)
+					logmessage(LOGNAME,
+						   "5GHz boot rollback could not stop 802.1X authenticator (status=%d)",
+						   wl_auth_stop_status);
+			} else {
+				wl_auth_stop_status = -ECANCELED;
+				logmessage(LOGNAME,
+						   "5GHz boot rollback keeps 802.1X active because radio interface shutdown is unconfirmed (status=%d)",
+						   wl_radio_stop_status);
+			}
 			if (wl_radio_stop_status != 0)
 				logmessage(LOGNAME,
 					   "5GHz boot rollback could not stop wireless interfaces (status=%d)",
@@ -4913,12 +4921,20 @@ start_services_once(int is_ap_mode, int *fatal_rollback_status)
 				   "2.4GHz boot startup aborted: 802.1X startup failed (status=%d, errno=%d)",
 				   rt_auth_start_status,
 				   rc_service_start_failure_errno(rt_auth_start_status, rt_auth_start_errno));
-			rt_auth_stop_status = stop_8021x_rt();
-			if (rt_auth_stop_status != 0)
-				logmessage(LOGNAME,
-					   "2.4GHz boot rollback could not stop 802.1X authenticator (status=%d)",
-				   rt_auth_stop_status);
 			rt_radio_stop_status = wireless_restart_stop_band_with_retry(0);
+			if (wireless_auth_start_cleanup_authenticator_allowed(
+					rt_radio_stop_status)) {
+				rt_auth_stop_status = stop_8021x_rt();
+				if (rt_auth_stop_status != 0)
+					logmessage(LOGNAME,
+						   "2.4GHz boot rollback could not stop 802.1X authenticator (status=%d)",
+						   rt_auth_stop_status);
+			} else {
+				rt_auth_stop_status = -ECANCELED;
+				logmessage(LOGNAME,
+						   "2.4GHz boot rollback keeps 802.1X active because radio interface shutdown is unconfirmed (status=%d)",
+						   rt_radio_stop_status);
+			}
 			if (rt_radio_stop_status != 0)
 				logmessage(LOGNAME,
 					   "2.4GHz boot rollback could not stop wireless interfaces (status=%d)",
