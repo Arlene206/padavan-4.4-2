@@ -115,7 +115,6 @@ on:
       - "scripts/check_firmware_update_notification.py"
       - "scripts/check_service_start_errno_header.py"
       - "trunk/user/rc/src/net_lan6.c"
-      - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/lan6_reset_snapshot_policy.h"
       - "trunk/user/rc/src/tests/lan6_reset_snapshot_policy.c"
