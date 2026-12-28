@@ -1,3 +1,9 @@
+## 2026-12-28 — Restore canonical AI handoff section headings
+
+- Documentation checkpoint `617e5fbff9fc33d51043683593bd5d2047348d9f` passed seven exact-head host regressions, including MiniUPnP and 802.1x suites, but AI handoff docs #52195474600 failed because the handoff headings had been renamed from the validator's required `## Active task` and `## Verification boundary`.
+- Restore both stable headings and retain the precise first-next-GPT-action section. This is a documentation-validator compatibility repair; no product source changed. Exact follow-up AI handoff run must be checked by SHA.
+- Exact select descriptor #52195474562, SSDP header #52195474559, network/lease text #52195474581, options parser #52195474599, NFQUEUE/SSDP framing #52195474594, UDP datagram #52195474557, and 802.1x #52195474606 all PASS on the parent SHA. Firmware L3/L4 not claimed.
+---
 ## 2026-12-28 — Repair PID 1 source-contract whitespace check
 
 - Parent source commit: `87185e4ad369458a10cc7e5ffe471f100caf28e8`; checker correction: `dbe081e5c0bd05b2b01ad7b210b6b3f37f1dbe1d`.

@@ -54,7 +54,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 
 
-## Current checkpoint
+## Active task
 
 - Source baseline validated this session: `dbe081e5c0bd05b2b01ad7b210b6b3f37f1dbe1d` (parent source fix `87185e4ad369458a10cc7e5ffe471f100caf28e8`; latest commit changes the source-contract checker only). This handoff/dev-log update is a separate documentation-only atomic commit on top of that baseline.
 - Exact-head push Actions on `dbe081e5`: PID 1 emergency shutdown grace wait #52195006073 SUCCESS; HTTPD authentication/security #52195005986 SUCCESS. PID 1 job steps 3–6 all completed: synchronous wait fallback, signal policy tests, signal/session source contract, and emergency shutdown ordering. The HTTPD job completed successfully.
@@ -64,7 +64,14 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - No complete local checkout exists. No local build/test is claimed. The exact-head Actions above are host regressions only; current-main firmware L3 and physical-router L4 remain NOT VERIFIED.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
 
-## First task for the next GPT
+## Verification boundary
+
+- Exact source/checker baseline `dbe081e5c0bd05b2b01ad7b210b6b3f37f1dbe1d`: PID 1 emergency shutdown grace wait #52195006073 PASS; HTTPD authentication/security #52195005986 PASS.
+- Documentation-only checkpoint `617e5fbff9fc33d51043683593bd5d2047348d9f`: MiniUPnP select descriptor #52195474562 PASS; MiniUPnP SSDP header #52195474559 PASS; MiniUPnP network/lease input #52195474581 PASS; MiniUPnP options parser #52195474599 PASS; MiniUPnP NFQUEUE/SSDP framing #52195474594 PASS; MiniUPnP UDP datagram #52195474557 PASS; 802.1x event-loop/RADIUS #52195474606 PASS. AI handoff documentation #52195474600 failed only because this record used renamed headings instead of required stable `## Active task` and `## Verification boundary`; restore the required headings and rerun on the correction commit.
+- No complete local checkout exists. No local compile/build is claimed. This documentation-only SHA does not validate firmware source or establish firmware L3. Physical-router L4 remains NOT VERIFIED.
+- Immutable backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain unchanged.
+
+## Exact first action for the next GPT
 
 1. Refresh live `main` and the immutable backup. The documentation checkpoint commit will be the new `main` head above source baseline `dbe081e5`; do not assume its SHA.
 2. Continue the P1 network/wireless/router-state review in `trunk/user/rc/src/net_wifi.c`, focusing on runtime restart/reload, rollback and per-interface DBDC state restoration. Trace actual callers and failure paths first; implement only a reproducible defect with a regression.
