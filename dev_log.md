@@ -1,3 +1,10 @@
+## 2026-12-28 — Export Aria2 fd9 race target into the stat interposer
+
+- Parent: 6c2d5d9b91721dedb65060306f978853997ee1e1. The corrected Process checker syntax is now on main. Exact Aria2 run #52210746599 reached the shell identity suite, passed the source contract and lifecycle-lock checks, then failed at the new status-case fd9 link-target assertion.
+- Root cause is in the test harness: `TEST_OTHER_DOWNLOAD_DIR` is referenced by the external `stat` wrapper but was not exported to that subprocess. The marker therefore appeared but the link replacement used an empty target and never mutated fd9. Exported the variable; retained explicit unlink/recreate and target assertions in status and stop cases. This explains the earlier #52180788423 `stop accepted an unstable download fd observation`: the old injection never changed fd9, so that failure was not a valid product-code race reproduction. No production Aria2 source change.
+- Exact 6c2d5d9 Process lifecycle #52210746651, process inventory #52210746587 and XY-C1 #52210746677 were still in progress at last poll; AI handoff #52210746565 passed. Aria2 #52210746599 failed only at the new fixture target assertion, after source-contract and lock tests passed. Re-run all exact-head gates after this fixture fix.
+
+---
 ## 2026-12-28 — Repair WAN checker syntax and harden Aria2 fd9 reassignment regression
 
 - Parent: 9d667502ae58eaf7ec0809daea3e0818a7320ea0. Process run #52210101901 failed at integration boundary verification because scripts/check_process_lifecycle_integration.py contained an unmatched close parenthesis in the c_function_body() WAN-down lookup. Balanced the call, keeping the stable three-argument prefix matcher.

@@ -56,21 +56,21 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Active task
 
-- P1 WAN teardown defers EAPOL/Kabinet stop until managed interfaces are confirmed down; P1 firmware preparation retains EAPOL/Kabinet/802.1X until the irreversible reboot write, with PPPoE-relay abort and service rollback retained.
-- Process lifecycle run #52210101901 on 9d667502ae58eaf7ec0809daea3e0818a7320ea0 failed at integration-boundary verification because the new c_function_body() lookup had an unmatched closing parenthesis at line 2248. The call is now balanced; no production C defect was implicated.
-- Aria2 binds process identity to inherited download-root fd 9 and revalidates it before signaling. Process run #52180788423 on source 721b5ceb1c9acd312615b77b8754ea359a20ee65 found the status fd9-reassignment case passed but stop accepted the unstable observation. The test double is changed from ln -sfn to explicit rm + ln and both tests verify the target; failure diagnostics include status, fd9 target and signal log. Recheck exact-head Process and Aria2 Actions before changing production logic.
-- The old Aria2 source-checker marker failure on 721b5 was subsequently corrected in later checker revisions; the shell fixture now needs to reach and pass its actual fd9 stop-race case.
+- P1 WAN teardown defers EAPOL/Kabinet stop until managed interfaces are confirmed down; firmware preparation retains EAPOL/Kabinet/802.1X until irreversible reboot write and preserves abort rollback.
+- Process lifecycle run #52210101901 on 9d6675 failed from a syntax typo in the new checker extraction; balanced in 6c2d5d9. The current exact-head Process lifecycle rerun is still in progress.
+- Aria2 binds daemon identity to inherited download-root fd 9 and revalidates it before signaling. On 6c2d5d9, dedicated Aria2 workflow #52210746599 reached the race fixture and failed at the status case's new link-target assertion. Root cause: TEST_OTHER_DOWNLOAD_DIR is consumed by the external stat interposer but had not been exported, so the mutation command received an empty target and did not replace fd9. Export the fixture variable and preserve explicit rm + ln; both status and stop tests assert the actual target. Production Aria2 code remains unchanged.
+- Previous Process run #52180788423 on 721b5 reported `stop accepted an unstable download fd observation`; that test did not actually mutate fd9 because of the same unexported variable, so it was a false-positive/invalid race injection rather than evidence that production stop accepted reassigned descriptors. Re-run exact-head Process + Aria2 before closing this item.
 
 ## Verification boundary
 
-- Current main parent: 9d667502ae58eaf7ec0809daea3e0818a7320ea0. Immutable backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807. No local checkout; do not claim local tests/builds.
-- Exact 9d667502 PASS: AI handoff #52210101998, HTTPD #52210101947, MiniUPnP text #52210102039, MiniUPnP UDP #52210101999, select #52210102019, SSDP #52210101883, parser #52210102051, LLTD #52210101991, 802.1x #52210101973, NFQUEUE #52210102281, ESRCH service lifecycle #52210101872. Process #52210101901 failed only at the checker syntax error.
-- Aria2/Process run #52180788423 on 721b5 failed inside check_optional_app_start_status.py -> check_aria2_reload() with `stop accepted an unstable download fd observation`; preceding optional-app, PPP, WAN, firmware rollback and detached-exec checks passed. Aria2 identity run #52180788429 on that old SHA stopped earlier on a stale checker marker and did not run tests.
-- XY-C1 #52209380106 on bfa0ed5 was still IN_PROGRESS at last poll; check exact Build, TRX verification and artifact upload. No firmware L3 or physical-router L4 claim.
+- Current parent: 6c2d5d9b91721dedb65060306f978853997ee1e1. Immutable backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807. No local checkout; do not claim local build/test.
+- Exact 6c2d5d9 Aria2 executable identity #52210746599 FAILED at race fixture status target assertion; source contract and lock tests passed. Process lifecycle #52210746651 and process inventory #52210746587 were still running at last poll. XY-C1 #52210746677 was still running. AI handoff #52210746565 PASS.
+- On exact parent 9d6675, AI handoff, HTTPD, MiniUPnP text/UDP/parser/select/SSDP/NFQUEUE, LLTD, 802.1x and ESRCH service lifecycle checks all PASS; Process #52210101901 failed only on the now-corrected syntax typo.
+- XY-C1 #52209380106 on bfa0ed5 remains to be checked for exact Build/TRX/artifact outcomes. No firmware L3 or physical-router L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Confirm this commit is on main and immutable backup is unchanged.
-2. Inspect exact-head Process lifecycle and Aria2 executable identity Actions. If fd9 stop regression persists, use diagnostics to decide between fixture error and a production identity race; never weaken fail-closed behavior.
-3. Poll XY-C1 #52209380106 on exact bfa0ed5 SHA.
-4. Continue with the next caller-backed defect after these failures are resolved.
+1. Confirm this export fix is on main and backup is unchanged.
+2. Inspect exact-head Aria2 executable identity and Process lifecycle / inventory Actions. If a genuinely mutated fd9 does not remain fail-closed, inspect production identity flow and fix it.
+3. Confirm XY-C1 build, TRX verification and artifact upload on one exact production SHA.
+4. Continue with a separate caller-backed production defect.

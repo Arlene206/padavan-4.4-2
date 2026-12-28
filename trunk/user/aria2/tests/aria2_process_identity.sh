@@ -24,7 +24,7 @@ ARIA_MEDIA_ROOT="$TMP_DIR/media"
 DIR_LINK="$TMP_DIR/storage"
 SVC_PATH="$TEST_BIN"
 ARIA_PROC_ROOT="$TEST_PROC_ROOT"
-export DIR_LINK SVC_PATH ARIA_PROC_ROOT TEST_PROC_ROOT TEST_BIN TEST_SPOOF_BIN ARIA_MEDIA_ROOT
+export DIR_LINK SVC_PATH ARIA_PROC_ROOT TEST_PROC_ROOT TEST_BIN TEST_SPOOF_BIN ARIA_MEDIA_ROOT TEST_OTHER_DOWNLOAD_DIR
 mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin" "$TEST_CONFIG_DIR" "$TEST_OTHER_CONFIG_DIR" "$TEST_DOWNLOAD_DIR" "$TEST_OTHER_DOWNLOAD_DIR"
 : > "$TEST_BIN"
 chmod 755 "$TEST_BIN"
@@ -53,11 +53,11 @@ if [ "${TEST_DOWNLOAD_FD_CHANGE_ON_STAT:-0}" = 1 ] &&
   test_download_fd_stat_status=$?
   if [ "$test_download_fd_stat_status" -eq 0 ]; then
     if ! rm -f "$TEST_PROC_ROOT/123/fd/9"; then
-  exit 1
-fi
-if ! ln -s "$TEST_OTHER_DOWNLOAD_DIR" "$TEST_PROC_ROOT/123/fd/9"; then
-  exit 1
-fi
+      exit 1
+    fi
+    if ! ln -s "$TEST_OTHER_DOWNLOAD_DIR" "$TEST_PROC_ROOT/123/fd/9"; then
+      exit 1
+    fi
   fi
   exit "$test_download_fd_stat_status"
 fi
