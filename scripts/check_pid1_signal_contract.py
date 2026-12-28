@@ -105,7 +105,7 @@ assert "signal_state.shutdown_pending && !shutdown_handled" in main_loop
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK);" in main_loop
 main_loop_compact = "".join(main_loop.split())
 assert "init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status,&sigusr2_handler_status)" in main_loop_compact
-assert "pid1_signal_reserved_event_safety_status(sigusr2_handler_status, mask_status)" in main_loop
+assert "pid1_signal_reserved_event_safety_status(sigusr2_handler_status,mask_status)" in main_loop_compact
 assert "signal_status = pid1_signal_status_merge(signal_status, sigusr2_safety_status)" in main_loop
 assert "PID 1 cannot safely handle reserved SIGUSR2" in main_loop
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status" in main_loop

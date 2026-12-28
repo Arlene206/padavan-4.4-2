@@ -1,3 +1,11 @@
+## 2026-12-28 20:42 UTC+8 — Normalize wrapped SIGUSR2 safety-policy call assertion
+
+- Fresh exact-head PID 1/HTTPD Actions against the previous checker commit still stopped at `check_pid1_signal_contract.py:108`: the source call to `pid1_signal_reserved_event_safety_status()` is wrapped across lines, while the checker compared a spaced single-line token against the raw function body.
+- The previous commit normalized the main-loop body for the four-output `init_signals()` call; reused that normalized body for the safety-policy call. This removes a formatting-dependent false negative without weakening the required fail-closed assertion.
+- Main was advanced concurrently by another session to `46147e55e67eeab21ea7d7749f517800c98d4383`; the patch is based on that exact head. New exact-head emergency-wait, HTTPD, and mdev/boot runs are required after this commit.
+
+---
+
 ## 2026-12-28 20:07 UTC+8 — Normalize wrapped PID 1 signal setup guard in boot checker
 
 - Parent main: `227c28471210d91e939d5280161624055af5a184`; result: THIS COMMIT.
